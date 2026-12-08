@@ -48,25 +48,35 @@ def invoke_kernel(kernel, request):
                 request_sha256=hashlib.sha256(payload).hexdigest())
 
 
-def _build(root, plan_bytes, kernel, require_active):
-    require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Invalid plan bytes or byte budget')
-    plan = strict_loads(plan_bytes.decode('utf-8'))
-    me.schema('range-constraint-plan-v1.schema.json').validate(plan)
-    require(type(plan['schema_version']) is int, 'Plan version must be integer')
-    resolved = me.resolve_packet(root, plan['packet_record_id'], require_active=require_active)
+def qualify_evidence(root, packet_record_id, component_id, bounds, conditions, *, require_active=True):
+    """Shared R8 qualification, without a synthetic numerical query.
+
+    Returned eligibility is field/identity/condition consistency only. It does
+    not prove that a caller's chosen field applies to a circuit output port.
+    """
+    root = me.policy(root, require_active)
+    validator = me.schema('range-constraint-plan-v1.schema.json')
+    for key, value in (('bounds', bounds), ('conditions', conditions), ('component_id', component_id)):
+        validator.evolve(schema=validator.schema['properties'][key]).validate(value)
+    with eb.verification_scope(root):
+        return deepcopy(_qualify(root, packet_record_id, component_id, bounds, conditions, require_active))
+
+
+def _qualify(root, packet_record_id, component_id, bounds, conditions, require_active):
+    resolved = me.resolve_packet(root, packet_record_id, require_active=require_active)
     packet = resolved['packet']
-    require(plan['component_id'] in packet['coverage']['selected_component_ids'], 'Unknown selected component')
+    require(component_id in packet['coverage']['selected_component_ids'], 'Unknown selected component')
     available, qualifications, units = {}, {}, []
     for side in ('lower', 'upper'):
-        endpoint = plan['bounds'][side]
+        endpoint = bounds[side]
         reasons, association, quantity = [], None, None
         if endpoint is None:
             reasons.append('bound-not-declared')
         else:
             index = endpoint['association_index']
-            require(type(index) is int and index < len(packet['associations']), 'Invalid association index')
+            require(type(index) is int and 0 <= index < len(packet['associations']), 'Invalid association index')
             association = packet['associations'][index]
-            require(association['link']['component_id'] == plan['component_id'], 'Bound component mismatch')
+            require(association['link']['component_id'] == component_id, 'Bound component mismatch')
             unit = association['field_unit']
             field = unit['field']
             require(field['field'] == endpoint['expected_field'], 'Bound parameter name mismatch')
@@ -79,9 +89,9 @@ def _build(root, plan_bytes, kernel, require_active):
             if field['value_state'] != 'known': reasons.append('value-not-known')
             if field['assessment'] == 'rejected': reasons.append('rejected-field')
             if unit['semantic_check']['state'] != 'rule-supported': reasons.append('semantic-support-incomplete')
-            if not plan['conditions'] or not field['conditions']:
+            if not conditions or not field['conditions']:
                 reasons.append('conditions-unspecified')
-            elif not same_json(plan['conditions'], field['conditions']): reasons.append('condition-declarations-differ')
+            elif not same_json(conditions, field['conditions']): reasons.append('condition-declarations-differ')
             value = field['value']
             if type(value) not in (str, int, float): reasons.append('not-a-decimal-value')
             if field['unit'] not in ('V', 'mV', 'uV', 'A', 'mA', 'uA'):
@@ -102,6 +112,17 @@ def _build(root, plan_bytes, kernel, require_active):
                 available[side] = None
                 qualifications[side]['eligible'] = False
                 qualifications[side]['reason_codes'].append('bound-source-or-revision-conflict')
+    return dict(resolved=resolved, available=available, qualifications=qualifications)
+
+
+def _build(root, plan_bytes, kernel, require_active):
+    require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Invalid plan bytes or byte budget')
+    plan = strict_loads(plan_bytes.decode('utf-8'))
+    me.schema('range-constraint-plan-v1.schema.json').validate(plan)
+    require(type(plan['schema_version']) is int, 'Plan version must be integer')
+    qualified = qualify_evidence(root, plan['packet_record_id'], plan['component_id'],
+                                 plan['bounds'], plan['conditions'], require_active=require_active)
+    resolved, available, qualifications = (qualified[k] for k in ('resolved', 'available', 'qualifications'))
     calculation = invoke_kernel(kernel, dict(schema_version=1, request_id=plan['check_id'],
                                               requested=plan['requested'], available=available))
     result = dict(schema_version=1, kind='range-constraint-evaluation', plan=plan,

@@ -83,6 +83,18 @@ class RangeTests(unittest.TestCase):
         self.assertEqual(value['engineering_approval'], 'not-evaluated')
         self.assertTrue(value['qualifications']['lower']['eligible'])
 
+    def test_shared_qualification_needs_no_kernel_and_rejects_negative_or_boolean_index(self):
+        with patch.object(rc, 'invoke_kernel', side_effect=AssertionError('Qualification must not calculate')):
+            value = rc.qualify_evidence(self.root, self.plan['packet_record_id'], self.plan['component_id'],
+                                       self.plan['bounds'], self.plan['conditions'])
+        self.assertEqual(value['available']['upper'], dict(value='3.6', unit='V'))
+        for bad in (-1, True, len(value['resolved']['packet']['associations'])):
+            bounds = copy.deepcopy(self.plan['bounds'])
+            bounds['upper']['association_index'] = bad
+            with self.assertRaises(Exception):
+                rc.qualify_evidence(self.root, self.plan['packet_record_id'], self.plan['component_id'],
+                                    bounds, self.plan['conditions'])
+
     def test_exact_decimal_just_over_boundary_not_rounded(self):
         self.plan['requested']['upper']['value'] = '3.60000000000000000000000000000001'
         self.assertEqual(self.build()['calculation']['response']['status'], 'outside')

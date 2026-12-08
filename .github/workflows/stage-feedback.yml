@@ -25,6 +25,8 @@ jobs:
           ./core/range/build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./core/change/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./core/power/build.ps1
       - name: Behavioral tests
         # Tests generate synthetic documents; original licensed sources stay private.
         # All project-controlled CI outputs also stay on D:.
@@ -40,6 +42,10 @@ jobs:
           ./.venv/Scripts/python.exe -m unittest core.range.tests.test_cli -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -m unittest core.change.tests.test_cli -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m unittest core.power.tests.test_cli -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_power_connection_chain.py --kernel .runtime/power-k1-kernel/build/eda_power_cli.exe --run-dir .runtime/jlceda-r11-qa/ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_range_constraint_chain.py --kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --run-dir .runtime/jlceda-r8-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

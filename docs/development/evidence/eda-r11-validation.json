@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R11",
+  "scope": "Synthetic declared two-instance DC interface model; not engineering or AI acceptance",
+  "full_python_suite": {
+    "tests": 303,
+    "seconds": 181.359,
+    "passed": true
+  },
+  "power_consumer_suite": {
+    "tests": 17,
+    "seconds": 38.282,
+    "passed": true
+  },
+  "native_kernel": {
+    "ctest": 1,
+    "cli_blackbox_methods": 8,
+    "missing_combinations": 64,
+    "fixed_seed_decimal_cases": 100,
+    "sha256": "f37e40c26ad68224dbf993f018e14e74c9f9ee82432c41aa9bc16151d0973904",
+    "model": "nonnegative steady-state DC, one source one sink"
+  },
+  "actual_cli": {
+    "archive_restore_equal": true,
+    "command_count_scope": "logged optimized CLI subprocesses; fixture and source revision API calls excluded",
+    "commands": 22,
+    "doctors_passed": true,
+    "eda_design_invocations": 0,
+    "expected_failures": 4,
+    "fixture": "developer-authored-synthetic",
+    "historical_recomputation_equal": true,
+    "kernel_sha256": "f37e40c26ad68224dbf993f018e14e74c9f9ee82432c41aa9bc16151d0973904",
+    "limits": [
+      "Synthetic declared operating points only; not AI extraction accuracy, physical module reuse, EDA writes, simulation or hardware acceptance."
+    ],
+    "model_invocations": 0,
+    "rejection_zero_authority_writes": true,
+    "result": "compatible-under-declared-model",
+    "retrieval_units_unchanged": true,
+    "schema_version": 1,
+    "stale_dependency_rejected": true,
+    "unexpected_failures": 0
+  },
+  "review": {
+    "kind": "independent-ai-code-review",
+    "human_review": false,
+    "independent_probe_methods": 10,
+    "final_report_pending": false,
+    "unresolved_blockers": 0,
+    "final_probe_seconds": 22.115,
+    "independently_repeated_qa_methods": 17,
+    "independently_repeated_range_methods": 16,
+    "independently_repeated_cli_commands": 22
+  },
+  "development_failure": {
+    "retained_log": ".runtime/jlceda-r11-full-suite.log",
+    "tests": 302,
+    "errors": 1,
+    "cause": "External-pin fixture had inconsistent pin map identity and number before its 9/9 correction; final frozen suite rerun is separate evidence."
+  },
+  "evidence_files": [
+    {
+      "path": ".runtime/jlceda-r11-full-final.log",
+      "sha256": "0d383d2570792ca267a6f0608ca93121f66f5149dc6c24937a4556b00b7e317f",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-qa/unit-tests-qa5.log",
+      "sha256": "318cea8aa2862068c1eaecccab63b1292d7f74906fd9254325dcb92fbf065017",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-qa/chain-qa3/summary.json",
+      "sha256": "16391962506553a7e2a99c14c2046c663c88d076b07ca84f290d12e0a0c961f3",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-qa/chain-qa3/commands.json",
+      "sha256": "da4b44cdb308a5ed23a533c3c737ff697fb3f41cdd099ee144d1ec72a3c6945f",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-kernel/cli-tests.log",
+      "sha256": "1c824a6482247b2cf28681a5ac60d7875dd78ec94fd7ff51375baad79afcd987",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-kernel/ctest.log",
+      "sha256": "818cf1027fa321346fe037433aa41a14592ca77ed42e95b6c7db6678f224bc1c",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-review/independent-probes-final.log",
+      "sha256": "febe86326a94c8b0ac872152d0138300df213d0836499ad00684b75ae54fef9f",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-review/final-review.json",
+      "sha256": "a775a6a77be9e36fdb0ff0eea86531ed53989852583f6a3ff854354fa8cd9847",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-review/reviewed-hashes.json",
+      "sha256": "c3229c3c02f00c8b7222dd79989d771078f6a6e42201598a8e35710b42b1e04a",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-review/implementation-review.md",
+      "sha256": "717d715bb09affcc28153d8b65fad66bb3fbd1f47c3f4eaa1c3b70ddcc867c1d",
+      "publicly_distributed": false
+    }
+  ],
+  "implementation_files": [
+    {
+      "path": "docs/knowledge/power-connections-v1.md",
+      "sha256": "8227611dfef18dcf07161806814b9cb3c3f3f9f48da7722ba9fd07ae7b5c9725"
+    },
+    {
+      "path": "core/power/README.md",
+      "sha256": "5a816b444f2c02ce96d8955886c8a04080c16ee35483d11179470f3f1c959716"
+    },
+    {
+      "path": "scripts/power_connections.py",
+      "sha256": "ae47ebe38766fa73577286a36046b66c1ee7069426d3994688e9ab5301406cde"
+    },
+    {
+      "path": "scripts/range_constraints.py",
+      "sha256": "b1dbcf0ce9166b3677983f516129fb640f36b1729813cbbeafb8954041efca0b"
+    },
+    {
+      "path": "scripts/verify_power_connection_chain.py",
+      "sha256": "c27243b1481d9cc6fd4f45659a97d6c6dabdba192e6d94a0c3e1e38c25a38287"
+    },
+    {
+      "path": "tests/test_power_connections.py",
+      "sha256": "3edf0fd344c02e6fe51fde9828ce45d1faa6d7fab0bb7929d2972dfeea094774"
+    },
+    {
+      "path": "tests/test_range_constraints.py",
+      "sha256": "7e25afe317ffb9ab56a6b347520e5053d2fe5b02eef195c4f0d7ef1f3f49ec58"
+    },
+    {
+      "path": "knowledge/schemas/power-pair-request-v1.schema.json",
+      "sha256": "ab9549ee6c4aa5ab6034449e40e935b2764f027bf360e96061a48072ef89d728"
+    },
+    {
+      "path": "knowledge/schemas/power-pair-result-v1.schema.json",
+      "sha256": "a72bd461e073c27a4f8dc30b5d33c94e4fe487c5903858836538c5eb3347be4f"
+    },
+    {
+      "path": "knowledge/schemas/power-port-profile-plan-v1.schema.json",
+      "sha256": "9404394ca2f1dbbb88e99fb51fd802c966de7aacb2b32ca645e0bb3070809000"
+    },
+    {
+      "path": "knowledge/schemas/power-port-profile-v1.schema.json",
+      "sha256": "e5020fb47d560c6dc172372d211672ed0a43aae8d8b53773f03957dc8ddbe374"
+    },
+    {
+      "path": "knowledge/schemas/power-connection-plan-v1.schema.json",
+      "sha256": "d7018c6c9a7607b78f1884c67024b615ab0199ba44d64a584f0a0cee8e10cc67"
+    },
+    {
+      "path": "knowledge/schemas/power-connection-v1.schema.json",
+      "sha256": "97448d81d62dc407401e27855b832def3879aecbf61bdb92ee8968aa8c730290"
+    }
+  ],
+  "unsupported": [
+    "natural-language intent extraction",
+    "automatic module function recognition",
+    "authenticated port applicability",
+    "multi-load aggregate budget",
+    "parallel sources",
+    "EDA writes",
+    "SPICE or PCB simulation",
+    "real four-layer project acceptance",
+    "industrial certification"
+  ]
+}

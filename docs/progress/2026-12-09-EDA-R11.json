@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R11",
+  "title": "JSON电源端口证据、C++单对直流相容及不可变重算",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "实现及本地合成验证完成，待发布与精确实现CI观测；只关闭端口/单对连接子包，不关闭整体Agent、M3选型或M4工程组装。",
+  "work_completed": [
+    "新增六份版本化JSON合同，分别约束端口计划/归档、连接计划/归档与C++请求/结果，内嵌合同漂移测试贯通消费者。",
+    "复用R6/R7精确组件/引脚/网络和字段原证据；R8公开共享资格函数不作虚构数值探测，R11另核对输出/输入与保证连续供流/最坏需求角色。",
+    "C++20复用原range Decimal，比较源完整输出包络包含于负载允许输入以及保证电流覆盖最坏需求；unknown/incomplete和已知反例分开。",
+    "两隔离实例连接提案、profile/result各单记录归档；源和负载全依赖、评测隔离、默认有效性、显式历史与同内核重算。",
+    "补充端口外部边界保守阻断、NC/同网/未知诊断、实际-O CLI备份恢复、独立AI失败探针和CI构建/验证入口。"
+  ],
+  "problems": [
+    "组件供电字段不证明模块输出，普通max/开关限流不证明连续供流；工况同名或两个范围相交也不能证明组合相容。",
+    "仅保存export外部成员而不阻断，可能遗漏负载/供源；两个独立pair成功不能代表多负载总预算通过。",
+    "单父header不能自动表达负载侧依赖；重哈希的伪造归档和执行文件替换可能绕过仅哈希存在检查。",
+    "首轮全套发现期间夹具仍在修正，302项中1项因external pin ID/number不一致报错；原日志保留，不能写成当时通过。"
+  ],
+  "solutions": [
+    "严格数量角色、recommended/rule-supported和各侧工况资格；用途/降额/场景保持未认证声明，C++只给声明模型下相容。",
+    "端口touch到boundary-export/external成员即模型不完整，保留全图事实；多负载/并联源明确unsupported，待独立图预算合同。",
+    "显式双侧依赖闭包，从原字段/导出重建并逐载荷规范字节比较；执行文件逐调用及操作身份核对，替换反例拒绝。",
+    "夹具改为精确9/9后冻结代码与测试，重新运行完整套件及专项和实际CLI，不重写失败记录。"
+  ],
+  "validation": [
+    "冻结版本全套Python 303项通过，181.359秒；最终端口专项17项通过，38.282秒。",
+    "MSVC Release/CTest1项通过；真实C++CLI黑盒8方法通过，覆盖六值64种缺失组合、100组固定种子Decimal独立基线及协议/schema反例。",
+    "实际-O CLI 22次：18成功、4预期拒绝、0意外失败；恢复权威字节/重算一致、索引无污染、双doctor通过，拒绝零权威增写。",
+    "独立AI审查实际10个自主失败探针通过（22.115秒），另分别重跑17专项、16个R8回归、8个内核黑盒及22命令恢复链；结论在声明范围内无未解阻断，含持久exe替换、操作内临时替换恢复、同URI伪造/双侧修订和返回隔离。",
+    "GitHub发布与精确实现CI尚待本工作包后续观测，不以本地测试代替远端成功。"
+  ],
+  "remaining_limits": [
+    "用途、降额和跨侧scenario只是调用者未认证声明，不是自动功能识别或工程审核；首版严格字段名会降低真实手册覆盖。",
+    "单向非负稳态DC、一个source/sink、直接共参考；无多负载总预算、负压、并联、压降、回流、瞬态、热或EMI。",
+    "无实际EDA工程连接/保存重载、最终选型、模型仿真、真实四层电源工程或制造验收；模型调用0，EDA设计写入0。",
+    "原件/私有权威库/备份/运行日志不公开；哈希不认证来源，候选状态不升级，单元测试不证明工业准确率。"
+  ],
+  "research_basis": [
+    "P1/P5结构与参数出处分层、P2回原证据动机在K02/S05/S04端口消费者中延续，E02/E06只有开发合成先决验证。",
+    "DC不等式、角色白名单、边界阻断和不可变重算为工程决定；五篇论文没有证明模块组合算法。BEIR独立标签、Lost in the Middle实际模型证据位置实验仍待执行。"
+  ],
+  "next_goals": [
+    "建立多负载总电流和显式连接图合同，覆盖正负端跨接、共享供源/回路及未知边界，不能累计pair结果冒充整机通过。",
+    "接入用户选择的真实四层电源工程，补功能/端口工况与模型出处，逐步串联主动选型、实际宿主和仿真验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/power-connections-v1.md",
+    "core/power/README.md",
+    "scripts/power_connections.py",
+    "scripts/range_constraints.py",
+    "scripts/verify_power_connection_chain.py",
+    "tests/test_power_connections.py",
+    "tests/test_range_constraints.py",
+    "knowledge/schemas/power-pair-request-v1.schema.json",
+    "knowledge/schemas/power-pair-result-v1.schema.json",
+    "knowledge/schemas/power-port-profile-plan-v1.schema.json",
+    "knowledge/schemas/power-port-profile-v1.schema.json",
+    "knowledge/schemas/power-connection-plan-v1.schema.json",
+    "knowledge/schemas/power-connection-v1.schema.json",
+    "docs/development/evidence/eda-r11-validation.json"
+  ]
+}

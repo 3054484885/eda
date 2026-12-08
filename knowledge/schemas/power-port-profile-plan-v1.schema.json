@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "power-port-profile-plan-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "profile_id",
+    "packet_record_id",
+    "direction",
+    "positive",
+    "reference",
+    "applicability",
+    "conditions",
+    "voltage",
+    "current"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "kind": {
+      "const": "power-port-profile-plan"
+    },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "packet_record_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "direction": {
+      "enum": [
+        "source",
+        "sink",
+        "unknown"
+      ]
+    },
+    "positive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id",
+        "pin_id"
+      ],
+      "properties": {
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        },
+        "pin_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id",
+        "pin_id"
+      ],
+      "properties": {
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        },
+        "pin_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        }
+      }
+    },
+    "applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "rationale"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "caller-declared-applicable",
+            "incomplete"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "maxProperties": 32,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "[^ \\t\\r\\n\\f\\v]"
+      }
+    },
+    "voltage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meaning",
+        "lower",
+        "upper"
+      ],
+      "properties": {
+        "meaning": {
+          "enum": [
+            "output-envelope",
+            "acceptable-input",
+            "unknown"
+          ]
+        },
+        "lower": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "association_index",
+                "expected_field"
+              ],
+              "properties": {
+                "association_index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expected_field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "[^ \\t\\r\\n\\f\\v]"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "upper": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "association_index",
+                "expected_field"
+              ],
+              "properties": {
+                "association_index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expected_field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "[^ \\t\\r\\n\\f\\v]"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "current": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meaning",
+        "bound",
+        "derating"
+      ],
+      "properties": {
+        "meaning": {
+          "enum": [
+            "guaranteed-continuous-capacity",
+            "worst-continuous-demand",
+            "unknown"
+          ]
+        },
+        "bound": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "association_index",
+                "expected_field"
+              ],
+              "properties": {
+                "association_index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expected_field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "[^ \\t\\r\\n\\f\\v]"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derating": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "rationale"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "caller-declared-applicable",
+                "incomplete"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "[^ \\t\\r\\n\\f\\v]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

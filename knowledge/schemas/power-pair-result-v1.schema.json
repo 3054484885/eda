@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "power-pair-result-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "status",
+    "voltage_status",
+    "current_status",
+    "reason_codes",
+    "normalized"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "request_id": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "status": {
+      "enum": [
+        "compatible-under-declared-model",
+        "incompatible",
+        "indeterminate",
+        "invalid"
+      ]
+    },
+    "voltage_status": {
+      "enum": [
+        "covered",
+        "outside",
+        "indeterminate",
+        "invalid"
+      ]
+    },
+    "current_status": {
+      "enum": [
+        "covered",
+        "outside",
+        "indeterminate",
+        "invalid"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "pattern": "[^ \\t\\r\\n\\f\\v]"
+      }
+    },
+    "normalized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_voltage_lower",
+        "source_voltage_upper",
+        "sink_voltage_lower",
+        "sink_voltage_upper",
+        "source_guaranteed_current",
+        "sink_worst_current"
+      ],
+      "properties": {
+        "source_voltage_lower": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_voltage_upper": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sink_voltage_lower": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sink_voltage_upper": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_guaranteed_current": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sink_worst_current": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
