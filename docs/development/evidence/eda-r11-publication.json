@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R11",
+  "implementation_commit": "a2a930ae572d168acd280deb70d101c6e4a57451",
+  "remote": "git@github.com:3054484885/eda.git",
+  "branch": "main",
+  "remote_implementation_verified": true,
+  "run_id": 48123699428,
+  "job_id": 147680877349,
+  "run_status": "completed",
+  "run_conclusion": "success",
+  "head_sha": "a2a930ae572d168acd280deb70d101c6e4a57451",
+  "run_url": "https://github.com/3054484885/eda/actions/runs/48123699428",
+  "job_url": "https://github.com/3054484885/eda/actions/runs/48123699428/job/147680877349",
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/setup-python@v5",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Build exact decimal C++ consumer kernel",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Behavioral tests",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Native EDA adapter synthetic contract and transport tests",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Validate stage reports and changed-code feedback",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/setup-python@v5",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "ci_scope": [
+    "Three C++ Release builds and CTest",
+    "Full Python behavioral suite and three native CLI suites",
+    "R8/R9/R10/R11 actual synthetic CLI recovery chains and earlier foundation chains",
+    "TypeScript EDA synthetic contract/transport tests",
+    "Stage feedback changed-code gate"
+  ],
+  "local_validation": "docs/development/evidence/eda-r11-validation.json",
+  "snapshots": [
+    {
+      "path": ".runtime/jlceda-r11-github-run-final.json",
+      "sha256": "316cfad5c7490a5efa4ab4fc4f30f1ac02455e66dfc800d669de4f8eaa9ad698",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-github-jobs-final.json",
+      "sha256": "d3c5dd85b43260ddcf56e5259a7db6ff7f0310f9cd8faed160bbb2a50efb8b67",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r11-remote-implementation.txt",
+      "sha256": "d7b9dd3bc08c6eeef916d1e20b78effa48cd617389b195c58dbcc3400a5ca8ca",
+      "publicly_distributed": false
+    }
+  ],
+  "receipt_commit_ci_observed": false,
+  "limits": [
+    "Observed CI is for exact implementation commit, not the subsequent documentation receipt.",
+    "Synthetic contract/numerical/recovery checks are not AI accuracy, human engineering review, real EDA writes, simulation or industrial acceptance.",
+    "Original licensed documents, private stores, binaries, models and full runtime logs remain private on D:."
+  ]
+}

@@ -3,8 +3,8 @@
   "phase_id": "EDA-R11",
   "title": "JSON电源端口证据、C++单对直流相容及不可变重算",
   "date": "2026-12-09",
-  "status": "in_progress",
-  "scope": "实现及本地合成验证完成，待发布与精确实现CI观测；只关闭端口/单对连接子包，不关闭整体Agent、M3选型或M4工程组装。",
+  "status": "completed",
+  "scope": "完成并发布端口/单对连接子包，精确实现提交CI已观测成功；不关闭整体Agent、M3选型或M4工程组装。",
   "work_completed": [
     "新增六份版本化JSON合同，分别约束端口计划/归档、连接计划/归档与C++请求/结果，内嵌合同漂移测试贯通消费者。",
     "复用R6/R7精确组件/引脚/网络和字段原证据；R8公开共享资格函数不作虚构数值探测，R11另核对输出/输入与保证连续供流/最坏需求角色。",
@@ -29,7 +29,7 @@
     "MSVC Release/CTest1项通过；真实C++CLI黑盒8方法通过，覆盖六值64种缺失组合、100组固定种子Decimal独立基线及协议/schema反例。",
     "实际-O CLI 22次：18成功、4预期拒绝、0意外失败；恢复权威字节/重算一致、索引无污染、双doctor通过，拒绝零权威增写。",
     "独立AI审查实际10个自主失败探针通过（22.115秒），另分别重跑17专项、16个R8回归、8个内核黑盒及22命令恢复链；结论在声明范围内无未解阻断，含持久exe替换、操作内临时替换恢复、同URI伪造/双侧修订和返回隔离。",
-    "GitHub发布与精确实现CI尚待本工作包后续观测，不以本地测试代替远端成功。"
+    "实现a2a930ae572d168acd280deb70d101c6e4a57451已核对远端main；Actions48123699428/job147680877349及每个返回步骤均completed/success，覆盖三个C++构建、全套行为与实际CLI链、TS合成适配器和阶段反馈。后续回执提交CI未另行宣称已观测。"
   ],
   "remaining_limits": [
     "用途、降额和跨侧scenario只是调用者未认证声明，不是自动功能识别或工程审核；首版严格字段名会降低真实手册覆盖。",
@@ -66,6 +66,7 @@
     "knowledge/schemas/power-port-profile-v1.schema.json",
     "knowledge/schemas/power-connection-plan-v1.schema.json",
     "knowledge/schemas/power-connection-v1.schema.json",
-    "docs/development/evidence/eda-r11-validation.json"
+    "docs/development/evidence/eda-r11-validation.json",
+    "docs/development/evidence/eda-r11-publication.json"
   ]
 }
