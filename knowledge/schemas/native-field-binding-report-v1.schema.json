@@ -1,0 +1,749 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reconstructable native field binding report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "adapter",
+    "plan",
+    "plan_sha256",
+    "plan_bytes_hex",
+    "native_run_record_id",
+    "native_run_sha256",
+    "structure_record_id",
+    "structure_sha256",
+    "source_record_id",
+    "source_sha256",
+    "implementation",
+    "assertions_sha256",
+    "assertions",
+    "diagnostics",
+    "counts",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "adapter": {
+      "const": "native-field-binding-v1"
+    },
+    "plan": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Explicit native field binding plan v1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "plan_id",
+        "native_run_record_id",
+        "bindings"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "native-field-binding-plan"
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_run_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "page",
+              "table_id",
+              "row_index",
+              "statistic",
+              "parameter_column",
+              "category",
+              "category_evidence",
+              "condition_evidence"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "table_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "row_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "statistic": {
+                "enum": [
+                  "MIN",
+                  "TYP",
+                  "MAX"
+                ]
+              },
+              "parameter_column": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "category": {
+                "enum": [
+                  "recommended",
+                  "absolute-maximum",
+                  "typical",
+                  "other"
+                ]
+              },
+              "category_evidence": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "page",
+                      "block_id",
+                      "quote"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "block_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "quote": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "condition_evidence": {
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "page",
+                    "block_id",
+                    "quote"
+                  ],
+                  "properties": {
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "block_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "plan_bytes_hex": {
+      "type": "string",
+      "pattern": "^(?:[a-f0-9]{2})+$"
+    },
+    "native_run_record_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "native_run_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "structure_record_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "structure_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_record_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "assertions_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "assertions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Field assertions v3 with explicit semantic binding",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "set_id",
+        "fields",
+        "structure_record_id",
+        "source_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "set_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/properties/assertions/$defs/field"
+          }
+        },
+        "structure_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "$defs": {
+        "field": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entity",
+            "field",
+            "category",
+            "value",
+            "unit",
+            "conditions",
+            "evidence",
+            "assessment",
+            "value_state",
+            "reason",
+            "supporting_evidence",
+            "semantic_binding"
+          ],
+          "properties": {
+            "entity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "manufacturer",
+                "mpn",
+                "package",
+                "document_revision"
+              ],
+              "properties": {
+                "manufacturer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "mpn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "package": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "pin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "document_revision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                }
+              }
+            },
+            "field": {
+              "type": "string",
+              "minLength": 1
+            },
+            "category": {
+              "enum": [
+                "absolute-maximum",
+                "recommended",
+                "typical",
+                "pin",
+                "package",
+                "reference-circuit",
+                "other"
+              ]
+            },
+            "value": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "conditions": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            "assessment": {
+              "enum": [
+                "extracted",
+                "reviewed",
+                "validated",
+                "rejected"
+              ]
+            },
+            "review": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reviewer",
+                "method",
+                "reviewer_kind",
+                "reviewed_at"
+              ],
+              "properties": {
+                "reviewer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "method": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reviewer_kind": {
+                  "enum": [
+                    "human",
+                    "ai",
+                    "rule"
+                  ]
+                },
+                "reviewed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "evidence": {
+              "oneOf": [
+                {
+                  "$ref": "#/properties/assertions/$defs/anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "value_state": {
+              "enum": [
+                "known",
+                "unknown",
+                "nc"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "supporting_evidence": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/properties/assertions/$defs/support"
+              }
+            },
+            "semantic_binding": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/properties/assertions/$defs/tableBinding"
+                }
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "value_state": {
+                    "const": "known"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "$ref": "#/properties/assertions/$defs/anchor"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "value_state": {
+                    "enum": [
+                      "unknown",
+                      "nc"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  },
+                  "unit": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "value_state": {
+                    "const": "nc"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "category": {
+                    "const": "pin"
+                  },
+                  "entity": {
+                    "required": [
+                      "pin"
+                    ]
+                  },
+                  "evidence": {
+                    "$ref": "#/properties/assertions/$defs/anchor"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "assessment": {
+                    "enum": [
+                      "reviewed",
+                      "validated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "review"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "assessment": {
+                    "const": "validated"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "review": {
+                    "properties": {
+                      "reviewer_kind": {
+                        "const": "human"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "category": {
+                    "const": "pin"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "entity": {
+                    "required": [
+                      "pin"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "anchor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "structure_record_id",
+            "page",
+            "block_id",
+            "quote"
+          ],
+          "properties": {
+            "structure_record_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "block_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "support": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "structure_record_id",
+            "page",
+            "block_id",
+            "quote",
+            "role"
+          ],
+          "properties": {
+            "structure_record_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "block_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1
+            },
+            "role": {
+              "enum": [
+                "header",
+                "value-row",
+                "condition",
+                "footnote",
+                "identity",
+                "context"
+              ]
+            }
+          }
+        },
+        "tableBinding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "row",
+            "value_column",
+            "parameter_column",
+            "unit_column",
+            "category_support",
+            "condition_supports"
+          ],
+          "properties": {
+            "kind": {
+              "const": "table-cell"
+            },
+            "row": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value_column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "parameter_column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unit_column": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "category_support": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "condition_supports": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "state",
+          "reasons",
+          "assignment_basis",
+          "condition_coverage"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "known",
+              "unknown"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignment_basis": {
+            "type": "string"
+          },
+          "condition_coverage": {
+            "const": "not-evaluated"
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "known",
+        "unknown"
+      ],
+      "properties": {
+        "known": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

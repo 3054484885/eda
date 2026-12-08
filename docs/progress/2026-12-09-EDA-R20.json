@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R20",
+  "date": "2026-12-09",
+  "title": "原生统计候选到可回链字段的显式JSON绑定",
+  "status": "in_progress",
+  "scope": "M2候选理解与T05消费链增量；显式开发计划驱动，不关闭自动模型识别、独立准确性验收、完整原生字段合同或比赛Agent。",
+  "work_completed": [
+    "新增计划与报告JSON合同，原生报告/原PDF重建后绑定同表同一行参数、统计值、单位和完整类别/条件出处。",
+    "导出既有字段v3候选，known仅表示词法取得，保持extracted、semantic_binding=null和requires-review；困难请求保留unknown。",
+    "报告以native-run为父不可变归档；增加verify-fields显式消费守卫，核原生依赖状态及字段完整等价，不改变旧普通字段接口。",
+    "编写真文档隔离CLI协议及跨R7/R8消费者测试；保留完整上下文、省略与恢复检查。"
+  ],
+  "problems": [
+    "旧字段v3只能绑定原表格，无法完整表达合并格分离的原生词；null绑定不能自证参数语义。",
+    "普通字段导入父记录固定为structure，native-run修订不会自动传播到已导入字段。",
+    "原生值可能仍是统计列推断；Unicode单位、跨行参数和参考电压合并条件不能强行变成已知工程参数。"
+  ],
+  "solutions": [
+    "将完整原生绑定保留在可重算报告，兼容导出仅为待审候选；R8继续要求rule-supported，因此不接受本轮候选进行数值设计。",
+    "原生来源消费者显式调用verify-fields，默认重建并核对所有依赖当前有效和字段原文集合相等；文档明确旧接口不自动核验。",
+    "每一请求都有字段或unknown，保存原参数名、同一行单位和原文上下文，不向下补值，不用几何恢复代替独立标签。"
+  ],
+  "validation": [
+    "冻结实现的聚焦22项及跨R7/R8消费者1项独立重跑通过（23.454秒）；独立AI反例检查13项通过；真实协议独立回读110项通过，核命令/日志哈希、原库字节、完整上下文与恢复；非人工标签。",
+    "真实LM317已见开发资料运行33次CLI：8请求得到6个known词法候选和2个unknown，均未升级工程审核；不构成自动模型识别准确率。",
+    "110个权威文件备份恢复逐字节一致，785个检索单元完整快照相等；完整字段上下文/回链保留，200字符预算整体省略；原始私有源库未改。",
+    "最终整仓 python -m unittest discover -s tests -v：468项通过，292.280秒；日志.runtime/jlceda-r20-validation/full-tests-final.txt。测试不构成AI准确性或工业认证。",
+    "前阶段R19B精确提交7e62c09c33d7d92bdd6ee1099fedeb7652ca750c的GitHub Actions已completed/success，10个step成功；回执随本轮公开。"
+  ],
+  "remaining_limits": [
+    "计划是开发输入，未执行自动语言模型提取、独立人工标签、家族隔离效果评测或OCR。",
+    "既有v3导入字段不具备原生祖先自动失效传播；本轮消费守卫需要显式调用，完整新字段合同及所有消费者迁移尚未完成。",
+    "conditions保存原块但不解释工况适用域，空条件不表示无条件；统计列推断和原表参数判定仍须复核。",
+    "真实宿主全D盘运行、用户指定四层电源工程、原工程保存重开/DRC及硬件验收仍未完成。"
+  ],
+  "research_basis": [
+    "沿用既有全文审读：DocEDA表示分层、Hardware Descriptions适配方向、MuaLLM原证据回链，落实到计划/报告、原词与字段分离和完整上下文。",
+    "具体JSON合同、同页同范围限制、消费守卫和R8资格判断是工程决定，不称为论文证明或模型复现。",
+    "BEIR独立标签及Lost in the Middle证据位置实验本轮没有新增。"
+  ],
+  "next_goals": [
+    "建立能够完整承载原生绑定和依赖的字段合同，并迁移检索、模块与数值资格消费者，避免长期依靠旁路报告。",
+    "在实际模型与文档家族隔离资料上生成/评审绑定计划，分报参数、单位、类别、条件、来源支持和unknown，不把开发选中项作为独立金标准。",
+    "取得用户选定四层电源完整工程并解决宿主目录约束，推进真实模块提取、选型与原工程复验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/native-field-bindings-v1.md",
+    "knowledge/schemas/native-field-binding-plan-v1.schema.json",
+    "knowledge/schemas/native-field-binding-report-v1.schema.json",
+    "scripts/native_field_bindings.py",
+    "scripts/verify_native_field_bindings.py",
+    "tests/test_native_binding_consumers.py",
+    "docs/development/evidence/eda-r19b-publication.json",
+    "tests/test_native_field_bindings.py",
+    "docs/development/evidence/eda-r20-native-field-bindings.json"
+  ]
+}

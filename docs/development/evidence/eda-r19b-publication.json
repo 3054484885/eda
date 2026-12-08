@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R19B",
+  "commit": "7e62c09c33d7d92bdd6ee1099fedeb7652ca750c",
+  "run_id": 48168260565,
+  "status": "completed",
+  "conclusion": "success",
+  "observed_at_utc": "2026-12-08T21:54:48.4995681Z",
+  "evidence_source": "GitHub Actions REST API",
+  "jobs": [
+    {
+      "job_id": 147838928475,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Build exact decimal C++ consumer kernel",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Behavioral tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Native EDA adapter synthetic contract and transport tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Validate stage reports and changed-code feedback",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "number": 15,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "scope": "Public synthetic and behavioral checks; no original licensed documents, real EDA host or hardware acceptance"
+}
