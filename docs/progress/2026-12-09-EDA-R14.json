@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R14",
+  "title": "严格源码预检适配与官方格式来源冲突",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "交付可运行的离线严格源码诊断入口；R13真实工程接入与整体研发目标保持未完成。",
+  "work_completed": [
+    "安装官方中文格式Skill，固定Git修订与750文件清单，不安装npm依赖，不改EDA安装包。",
+    "实现TypeScript源码预检及Node CLI，固定两种官方严格参数，保留源/Node/依赖库存前后指纹和原始诊断。",
+    "校验单值JSON、重复键、有限安全数字、路径/字节身份、退出码/ok/错误数及byCode计数一致性，截断或变更保持unknown。",
+    "对真实历史四份设计源文件实跑两工具八次，分别对照冻结原生输出，保留三次严格失败与五次带告警的格式通过。",
+    "复用JSON基座完成八文件快照、十八份unverified诊断归档及备份恢复；含八次适配器共三十三条实际命令。",
+    "独立AI审阅新旧格式来源，完成十四个合成探针与十四次no-schema工具调用，保留日志判优/删除/跨段与文档差异。",
+    "核对R13提交435323c的精确GitHub运行48134812507、job147720337873及返回步骤全部success，另存发布回执。"
+  ],
+  "problems": [
+    "同一原件在旧工具返回PCB五项错误，新Skill返回PCB六项与面板一项错误；工具版本不能当兼容性结论。",
+    "安装说明与新Skill对判优键/client方向/删除编码不同，新校验器也没有实现文档声明的全部协同语义。",
+    "普通启动的数据/缓存根涉及C盘，已审阅开关与工程库目录设置不能证明全部重定向；真实宿主未启动。",
+    "尚无用户首个四层电源项目，历史双层夹具不具有电源功能验证意义。"
+  ],
+  "solutions": [
+    "分别冻结工具身份和严格结果，不猜补META.folder等缺失值、不用lenient覆盖失败。",
+    "不归并有效日志当前态、不将历史载荷当有效网表；将不一致保留为来源冲突，等待宿主副本实验。",
+    "CLI仅在D盘创建新报告并拒绝源/工具目录污染；预安装Node只读例外保留真实路径与指纹，进程本身不声称沙箱。",
+    "诊断统一pipeline-run/unverified并排除检索，恢复后核对权威字节，不新增竞争存储。",
+    "宿主隔离依赖继续未完成；不改全局配置、安装或许可语义，独立离线研发继续推进。",
+    "独立AI审查发现docs数组内null/空对象可能误报通过，现逐项校验必要类型/计数/起始行，并补充畸形及逐字段缺失负例。"
+  ],
+  "validation": [
+    "八次真实适配调用均取得完整诊断；五passed/三failed，输入和依赖前后相等，解析值与各自冻结原生结果相等。",
+    "三十三条实际命令通过其预期退出条件；两个doctor通过、零检索单元、恢复objects/records逐字节一致。",
+    "本轮实际Python全仓320项通过，232.964秒；修复文档项校验后TS构建与Node适配器67项通过、0跳过，13065.562ms；此前66项日志保留。",
+    "十四个规则探针与十四次no-schema调用仅验证工具解析局部行为，不证明完整格式或真实宿主协议。",
+    "本轮Git发布/CI尚待核对，R13精确提交CI已实际成功；两者分别报告。",
+    "最终代码另跑八次官方适配调用，五格式通过/三格式失败，与此前冻结诊断一致；这八次不计入原33命令归档恢复实验。",
+    "独立AI审查修复后14组聚焦测试通过，163项原验收证据核对通过；审查者未重跑官方工具，也不构成人工工程验收。"
+  ],
+  "remaining_limits": [
+    "没有真实宿主工程读取、可编辑模块生成、保存重开或逐脚对账；R13退出条件未关闭。",
+    "原始manifest/ecfg、工程级跨文件关系、日志协同当前态、拓扑、ERC/DRC、仿真和四层电源均未验收。",
+    "对照只覆盖明确固定工具与四份历史源文件，不推断所有版本/厂商格式兼容。",
+    "源/依赖/Node指纹及AI审查不等于发布者认证、人工审核、AI准确率或工业标准验收。",
+    "全部原件、完整日志、私有对象/记录/备份与技能安装均留D盘，公开只发布代码、说明和脱敏摘要。"
+  ],
+  "research_basis": [
+    "P1/P5结构与出处分层、P2回查原证据方向用于K02/S05/S06的原工程/格式资料/工具诊断分离；这是工程接入策略，不是论文算法复现。",
+    "E10真实宿主持久化与逐脚对账仍未完成；P3独立检索标签、P4实际模型位置扰动和真实四层验证未新增。"
+  ],
+  "next_goals": [
+    "取得保留正常激活与官方CLI桥的D盘隔离运行方法，实测工作路径和端点一致性。",
+    "用新副本做宿主读取、保存重开，收敛META.folder等格式差异与日志删除/跨段语义。",
+    "由选定四层电源工程提取有边界模块，生成可编辑候选、逐脚核对并接入仿真；不以诊断通过替代这些目标。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-preflight-adapter.md",
+    "docs/development/evidence/eda-r14-source-adapter.json",
+    "docs/development/evidence/eda-r13-publication.json",
+    "adapters/jlceda/src/source-preflight.ts",
+    "adapters/jlceda/src/source-preflight-cli.ts",
+    "adapters/jlceda/test/source-preflight.test.mjs",
+    "adapters/jlceda/README.md"
+  ]
+}

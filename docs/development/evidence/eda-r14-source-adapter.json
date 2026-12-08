@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R14",
+  "status": "in_progress",
+  "scope": "Offline strict source adapter, official source conflicts and isolated JSON recovery; R13 live integration remains incomplete",
+  "installation": {
+    "repository": "easyeda/easyeda-format-skill",
+    "commit": "e640ab3ec6fbb00c320cee36ccdfe64d4d97be5f",
+    "subdirectory": "skill_zh-cn",
+    "files": 750,
+    "npm_dependencies_installed": false,
+    "application_modified": false
+  },
+  "native_adapter": {
+    "calls": 8,
+    "diagnostics_completed": 8,
+    "format_passed": 5,
+    "format_failed": 3,
+    "host_actions": 0,
+    "model_invocations": 0,
+    "results": [
+      {
+        "tool_kind": "installed-cli",
+        "source_extension": ".epan2",
+        "format_result": "passed",
+        "counts": {
+          "error": 0,
+          "warning": 1,
+          "info": 0,
+          "byCode": {
+            "COMPANION_MISSING": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 14,
+        "tool_entry_sha256": "80596f87f890c042379764dfcc77032457614df73117387988dd8c35c5a4e37c"
+      },
+      {
+        "tool_kind": "installed-cli",
+        "source_extension": ".epcb2",
+        "format_result": "failed",
+        "counts": {
+          "error": 5,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 5,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 14,
+        "tool_entry_sha256": "80596f87f890c042379764dfcc77032457614df73117387988dd8c35c5a4e37c"
+      },
+      {
+        "tool_kind": "installed-cli",
+        "source_extension": ".esch2",
+        "format_result": "passed",
+        "counts": {
+          "error": 0,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 14,
+        "tool_entry_sha256": "80596f87f890c042379764dfcc77032457614df73117387988dd8c35c5a4e37c"
+      },
+      {
+        "tool_kind": "installed-cli",
+        "source_extension": ".esch2",
+        "format_result": "passed",
+        "counts": {
+          "error": 0,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 14,
+        "tool_entry_sha256": "80596f87f890c042379764dfcc77032457614df73117387988dd8c35c5a4e37c"
+      },
+      {
+        "tool_kind": "format-skill",
+        "source_extension": ".epan2",
+        "format_result": "failed",
+        "counts": {
+          "error": 1,
+          "warning": 1,
+          "info": 0,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "COMPANION_MISSING": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 750,
+        "tool_entry_sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+      },
+      {
+        "tool_kind": "format-skill",
+        "source_extension": ".epcb2",
+        "format_result": "failed",
+        "counts": {
+          "error": 6,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 6,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 750,
+        "tool_entry_sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+      },
+      {
+        "tool_kind": "format-skill",
+        "source_extension": ".esch2",
+        "format_result": "passed",
+        "counts": {
+          "error": 0,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 750,
+        "tool_entry_sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+      },
+      {
+        "tool_kind": "format-skill",
+        "source_extension": ".esch2",
+        "format_result": "passed",
+        "counts": {
+          "error": 0,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "source_and_dependencies_equal": true,
+        "dependency_files": 750,
+        "tool_entry_sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+      }
+    ],
+    "final_implementation_recheck": {
+      "calls": 8,
+      "diagnostics_completed": 8,
+      "format_passed": 5,
+      "format_failed": 3,
+      "baseline_values_equal": true,
+      "note": "Additional final-code rerun, separate from original 33-command archive exercise."
+    }
+  },
+  "protocol_review": {
+    "role": "independent AI source/validator review, not human engineering validation",
+    "synthetic_probes": 14,
+    "actual_cli_calls": 14,
+    "schema_checks_in_probe_calls": false,
+    "source_conflict_retained": true,
+    "host_protocol_verified": false
+  },
+  "archive": {
+    "commands_including_adapter": 33,
+    "pipeline_run_records": 18,
+    "full_snapshot_files": 8,
+    "record_status": "unverified",
+    "doctor_ok": true,
+    "restored_doctor_ok": true,
+    "searchable_units": 0,
+    "restored_searchable_units": 0,
+    "authority_byte_equal": true,
+    "main_corpus_modified": false
+  },
+  "tests": {
+    "python_baseline": {
+      "passed": 320,
+      "duration_seconds": 232.964,
+      "current_run": true
+    },
+    "adapter_tests": {
+      "passed": 67,
+      "skipped": 0,
+      "failed": 0,
+      "duration_ms": 13065.562,
+      "current_run": true,
+      "note": "Final implementation after malformed document-item review fix; previous 66-test log retained."
+    }
+  },
+  "evidence_files": [
+    {
+      "path": ".runtime/jlceda-r14-acceptance/native-summary.json",
+      "sha256": "a7ea286daefb52942e1891a74ad788a76e83d924fe3e4815072cdf73795babf0",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-acceptance/archive-summary.json",
+      "sha256": "06bf3f72401bd885c9a9279de77f5621233f81fdf72a25f9188a70408d37cb27",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-acceptance/commands.json",
+      "sha256": "92b589cbb9d63513fd1e5532a03bccbb1997c69f84f80b094da180b4b0ae8ab7",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-acceptance/protocol-review.zip",
+      "sha256": "d6ec11d607d237ecb7ed334997b9a67346f50050fe650ae9cb2d3917608838de",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-source/installation.json",
+      "sha256": "cb4fabe789268aef282a9f0a4898825cac1c64e59d7087f3f286e6dbd2d5a273",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-review/fingerprints.json",
+      "sha256": "65d3e2fd749ac39c6e59da6694578463a2aa5e4cc1e9a61749ef0dec0fc4ddc4",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-host-review/static-evidence.json",
+      "sha256": "a22513b2778cb9641695191ceaa08cfdc53e2d22503034b04dd12a7ed0baa2d2",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-validation/python-tests.txt",
+      "sha256": "6f4aba6af87a78c41736a3a51c7b744c4819ef9d49ad91bf251be7b568e8e089",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-validation/adapter-tests.txt",
+      "sha256": "2a00f83ed26f96d8d2da85e3784f78ed4550213b2bb676883f1665bc947c9b3f",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-validation/adapter-tests-final.txt",
+      "sha256": "e1e2bfa8af1f4f0a2ebaa71dadd6d57e60d4f77b49b3bf7ef56f229a66052776",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-final-native/summary.json",
+      "sha256": "c47d1a6abd0805e9a40e27c121c58dfd0197dfc7db983e9cbe98d8e58ddf1bb6",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-adapter-review/review.md",
+      "sha256": "ec33a49a902a21982a7f6517c029738a427fd8982d6a8556cf743bb3fada2bbf",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-adapter-review/acceptance-audit.json",
+      "sha256": "59a0d8c80df1fc582bd879e2d034b3e2677a2603888c0cfcbe73ac7849cb412e",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-adapter-review/final-reviewed-hashes.json",
+      "sha256": "d14edb86303c7e82eeadad74c2f548bb71f0c6442e9ac8548d8330075fbe5c9c",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-adapter-review/final-focused-tests.txt",
+      "sha256": "47c82457e40a1d203b1cfb41dbbc2956f2867a389805d80fbda6e4edcd4c2682",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-adapter-review/doc-shape-after.txt",
+      "sha256": "15212588377c3eb812eff3812b9f242da393113216491b61f9bef0785c7a92b9",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r14-adapter-review/final-existing-reports-check.txt",
+      "sha256": "a74d8e4b8d8d432627c56e7e0c8906d275bb2cd65875efb401286ca09bba6c73",
+      "publicly_distributed": false
+    }
+  ],
+  "limits": [
+    "Historical two-layer smoke fixture, not the user-selected four-layer power case.",
+    "No effective log materialization, topology generation, host read/save/reopen, electrical checks, DRC, simulation or engineering acceptance.",
+    "Eight diagnostic reports are separate tool/file observations, not whole-project passes. All five passed observations still include warnings/information.",
+    "Directory and runtime fingerprints are observations, not publisher authentication, a process sandbox or proof against transient swaps.",
+    "Restored archive contains evidence, not a reinstallable toolchain or system image. Original sources/private records/tools/backups remain local."
+  ],
+  "implementation_review": {
+    "reviewer": "independent AI agent; not human engineering approval",
+    "focused_tests_passed": 14,
+    "duration_ms": 12613.3861,
+    "acceptance_checks_passed": 163,
+    "finding": "Malformed docs entries could be accepted; fixed and negative tests added. Original counterexample now rejected.",
+    "final_opinion": "No unresolved implementation blocker in reviewed offline scope",
+    "official_tools_rerun_by_reviewer": false
+  }
+}
