@@ -1,0 +1,35 @@
+{
+  "review_type": "Independent AI read-only code review and isolated execution",
+  "human_review": false,
+  "issue": {
+    "severity": "P2",
+    "trigger": "Replace packet instruction with prior-label/ranking content, recompute packet identity, bind new ballots",
+    "before": "Accepted and export_ready=true",
+    "after": {
+      "accepted": false,
+      "case": "packet_instruction_changed_rehashed",
+      "message": "Packet presentation instruction mismatch"
+    },
+    "status": "closed"
+  },
+  "independent_cli": {
+    "blind_test_verified": false,
+    "both_doctors_ok": true,
+    "expected_failures": 2,
+    "pending_conflict_outputs_absent": true,
+    "restored_packet_identical": true,
+    "restored_qrels_identical": true,
+    "restored_rankings_metrics_identical": true,
+    "schema_version": 1,
+    "scope": "Synthetic CLI contract/restore; no human labels or real relevance",
+    "seconds": 16.28957019999507,
+    "status": "completed",
+    "steps": 20,
+    "unjudged_adjudication_omitted": true
+  },
+  "limits": [
+    "Independent CLI run compared recall/MRR/holes/config/rankings; root later added explicit nDCG and full packet/ballot/adjudication archive restoration checks and reran final verifier under -O",
+    "No real human labels or independent real-model pool execution"
+  ],
+  "raw_probes_local": "D:/gptwork/eda-core/eda/.runtime/m2b-review"
+}

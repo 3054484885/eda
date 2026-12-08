@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "M2-B1",
+  "title": "JSON多通道候选池、双审裁决工具与真实待审资料准备",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "完成M2-B评审准备子包：不可变多通道池、评审展示包、声明式双审/裁决、标签新修订导出及恢复。真实独立人工标注与检索效果验收没有完成；整体M2和硬件Agent继续研发。",
+  "work_completed": [
+    "以单一JSON Schema定义不可变候选池交换包、展示包、评审/裁决ballot；独立CLI复用现有冻结语料与JSON权威，不改变既有原件/字段记录。",
+    "多配置召回按query_id/chunk_id取并集，记录模式/向量身份/逐题排名；展示包保留证据载荷与定位，移除方法/排名/旧qrels/answerability，按seed确定顺序。",
+    "至少两份不同声明ID的完整评审；pending、unjudged、judged0–3分开，正相关须逐字引文与理由。分歧用第三声明ID绑定全部原ballot裁决，未完成不得导出。",
+    "导出全新评测v2：不复制种子qrels，保留父哈希/split/tuned_on；无正相关保持unjudged，未判不写0。报告逐题逐通道未判比例，归档池/ballot/裁决/qrels均使用既有排除类别。 导出同时归档完整展示包及评审输入，并返回其独立记录ID。",
+    "真实65页/1191单元复用M2-A固定向量，6题4通道各top10合并240次返回为129个候选；评审包与两个空模板已在D盘生成，129项全部pending、0项judged，不生成新准确率。"
+  ],
+  "problems": [
+    "M2-A开发目标仅3个候选字段，返回未判比例极高；直接比较通道指标会受到候选池与漏标偏差影响。",
+    "独立审查复现P2：修改展示instruction并重新计算packet_id后仍可接受，可能把旧标签/排名重新注入展示包。",
+    "双审ID或独立声明不能认证真实人员或关系；池内全0也不能证明全语料无答案，不能靠导出工具制造独立金标。",
+    "新增输出路径反例首轮误把项目TEMP内路径当作允许范围之外，151项初轮1失败；实际环境已将TEMP重定向到仓库.runtime，测试夹具假设错误。"
+  ],
+  "solutions": [
+    "提供四通道补标池、完整来源回查与覆盖报告，为后续独立标注准备材料；本轮不调参、不填假人工标签、不宣称检索收益。",
+    "展示指令固定唯一常量并在validate_packet精确核对；新增重哈希攻击回归，原探针根代理和独立AI均重放为拒绝。池历史生产者hash保留，修复后生成及校验展示包，不改旧归档。",
+    "所有身份保持unverified，blind_test_verified=false；AI/developer不得声明独立人工，空模板不是人员参与证据。裁决unjudged省略qrels，无正标签保留答案存在性未知。",
+    "反例改用仓库artifacts下明确不允许的路径，验证拒绝且不创建文件；保留初轮失败日志，本次151项最终全通过。恢复验证使用显式require，Python -O不会移除检查。"
+  ],
+  "validation": [
+    "全套151项行为测试通过，42.707秒，Python3.14.6 exit0；本包10项专项覆盖不可变归档/完整并集、展示篡改、pending/冲突、裁决输入绑定、未判/0、假引文/bool/重复/缺项/身份、旧快照与拒绝覆盖。 新增验证器-O模式失败判断和越界输出拒绝。",
+    "最终公共合成CLI20步含2次预期失败通过：未完成/分歧时不创建目标qrels，裁决unjudged不写0；恢复前后packet/qrels/原ballot/裁决/池引用/排序/Recall/MRR/nDCG/Holes/配置身份相等，两边doctor通过。该入口已加入CI，无模型下载。 最终执行为Python -O，20步累计15.426秒。",
+    "真实待审池完成生成/展示/模板/比较；恢复演练8步含1次预期失败，恢复packet与pending报告相等，两边doctor通过；pending导出拒绝且目标文件不存在。",
+    "独立AI原反例重放拒绝，另行20步CLI/恢复通过，16.290秒；独立验证未覆盖新增nDCG显式比较，根代理最终verifier已补并重跑。不是人审、盲标或工程核验。"
+  ],
+  "remaining_limits": [
+    "真实129项尚未人工判断，独立标注、分歧处理和新检索成绩待完成。四通道有限top10之外仍可有相关证据，不能称全语料召回。",
+    "展示隔离是文件内容层面，尚无账户权限/签名认证；有本地完整文件权限的人仍可查看管理池。相同人员可声明多个ID，程序不认证独立性。",
+    "逐字quote只约束引文存在，不证明参数/身份/条件语义支持；复杂跨单元证据未新增支持合同，可保留unjudged。",
+    "本包是离线JSON评审工具，没有图形标注平台、多人服务、OCR/重排/生成模型证据位置实验；原工程/PCB/仿真全链仍待研发。",
+    "真实原文、管理池/完整评审包、模型权重、私有运行和备份保持D盘，不公开；公开仅代码/合同/规约与脱敏摘要。"
+  ],
+  "research_basis": [
+    "BEIR相关性候选池偏差为多方法合并和未判披露提供研究动机；JSON身份/归档/双审状态/裁决导出是本项目工程设计，非论文证明的算法或认证。",
+    "沿用MuaLLM相关的多路召回入口及原证据回链，不新增图像/重排/多模态回答；没有通过挑选标签宣称语义必胜。",
+    "保留DocEDA/Hardware Descriptions的来源/结构/候选边界；Lost in the Middle实际生成模型首中尾实验仍未执行。"
+  ],
+  "next_goals": [
+    "按规约组织真实独立评审、回原PDF核对及分歧裁决，补足多通道候选标注，记录未判/家族/工况限制后运行新v2评测；不得伪造真人或由AI自动签发人审身份。",
+    "独立于人工标注等待，继续M2字段/图像与模型证据使用实验准备；保留开发基线，不将已调试材料改称留出。",
+    "推进嘉立创EDA专业版适配与T06完整工程读/保存/重载能力边界，首个四层电源工程仍需用户选定输入。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/retrieval-pool-v1.md",
+    "knowledge/schemas/retrieval-pool-v1.schema.json",
+    "scripts/retrieval_pool.py",
+    "scripts/verify_retrieval_pool.py",
+    "tests/test_retrieval_pool.py",
+    "docs/development/evidence/m2b-real-preparation.json",
+    "docs/development/evidence/m2b-cli.json",
+    "docs/development/evidence/m2b-tests.json",
+    "docs/development/evidence/m2b-unittest.txt",
+    "docs/development/evidence/m2b-review.json"
+  ]
+}

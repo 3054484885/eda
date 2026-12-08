@@ -155,3 +155,5 @@ python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode 
 ## 部署边界
 
 本地单用户、单写者、多短读者；操作系统锁覆盖写入与索引构建。大文件原始导入采用流式复制；PDF 渲染/解析与向量文件仍有内存和耗时限制。未做断电设备测试、跨机器并发、网络文件系统锁、海量数据压力或多租户认证验收。可用 [架构要求](architecture.md) 作为后续工业部署的门槛；本版不宣称通过任何工业认证。
+
+M2-B1 新增 [多通道候选池与相关性评审](retrieval-pool-v1.md)。使用独立 retrieval_pool.py CLI，复用当前1.7.0索引和冻结合同；不改索引配置、不要求重新编码。真实待审池是标注准备，未产生新准确率。

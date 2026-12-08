@@ -1,0 +1,93 @@
+{
+  "both_doctors_ok": true,
+  "candidates": 129,
+  "depth": 10,
+  "judged": 0,
+  "new_accuracy_metrics": null,
+  "new_qrels_created": false,
+  "packet_id": "3dda2d92aa84291bf11b699604f1cb93490da536d101fd7db213648251c93754",
+  "pending": 129,
+  "pending_export_rejected": {
+    "error": "ValueError",
+    "message": "Pending reviews or unresolved disagreements; no qrels export",
+    "ok": false
+  },
+  "per_query": {
+    "en-dropout": 16,
+    "en-max": 21,
+    "zh-cap": 20,
+    "zh-current": 23,
+    "zh-max": 25,
+    "zh-min": 24
+  },
+  "pool_id": "839b8233eb38ddfd612be61e630b10718059c8386fd218e153cce4cbf1727bf7",
+  "pool_producer": {
+    "schema_sha256": "e95c7fa7473110fc406ff52687c0c864b7e7fa7e2dd021ceb43e35ab6ecc8182",
+    "script_sha256": "a81221ef3dc57a9caf7056b7748b8ae228f685fdcb786ceac08072550ce9bdf7"
+  },
+  "queries": 6,
+  "raw_returns": 240,
+  "restored_packet_identical": true,
+  "restored_pending_report_identical": true,
+  "review_state": "pending",
+  "runs": 4,
+  "schema_version": 1,
+  "scope": "Real existing corpus and fixed M2-A vectors used to prepare union; no human review or new inference/relevance accuracy",
+  "snapshot": {
+    "config_id": "d45f98dda3c382cbf9c686c26b7890e2b1de9a27721dba1f6bf31714079e1e49",
+    "corpus_id": "c275d05e8572c825da91bbdfd944c513437f6b296a9f5260ac5ba3dbc8ca137b",
+    "units_content_id": "b32f6d3e9949273c2790d2348f1c7ca7a64f2021a394bf84a5ebf07fe32e2a1f",
+    "units_id": "08fdcc993186f1a2a0ee91440fe62ee50d62c36425071fda60db9398ef3c06b3"
+  },
+  "state": "review-preparation-completed",
+  "steps": [
+    {
+      "command": "doctor",
+      "exit": 0,
+      "expected": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "command": "backup",
+      "exit": 0,
+      "expected": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "command": "restore",
+      "exit": 0,
+      "expected": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "command": "index",
+      "exit": 0,
+      "expected": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "command": "packet",
+      "exit": 0,
+      "expected": 0,
+      "script": "retrieval_pool.py"
+    },
+    {
+      "command": "compare",
+      "exit": 0,
+      "expected": 0,
+      "script": "retrieval_pool.py"
+    },
+    {
+      "command": "compile",
+      "exit": 1,
+      "expected": 1,
+      "script": "retrieval_pool.py"
+    },
+    {
+      "command": "doctor",
+      "exit": 0,
+      "expected": 0,
+      "script": "evidence_base.py"
+    }
+  ]
+}

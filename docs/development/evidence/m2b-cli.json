@@ -1,0 +1,17 @@
+{
+  "blind_test_verified": false,
+  "both_doctors_ok": true,
+  "expected_failures": 2,
+  "pending_conflict_outputs_absent": true,
+  "restored_packet_identical": true,
+  "restored_qrels_identical": true,
+  "restored_rankings_metrics_identical": true,
+  "restored_review_inputs_identical": true,
+  "schema_version": 1,
+  "scope": "Synthetic CLI contract/restore; no human labels or real relevance",
+  "seconds": 15.425529299991467,
+  "status": "completed",
+  "steps": 20,
+  "unjudged_adjudication_omitted": true,
+  "python_optimization_mode": "-O"
+}
