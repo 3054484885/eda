@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "phase_id": "T01",
+  "title": "字段 JSON v2 合同与完整证据消费链",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "实现最小单来源字段 v2 合同及导入、索引、检索、上下文、回链、UI 与恢复一致性；不实现通用模型抽取或完整参赛 Agent。",
+  "work_completed": [
+    "先定义 field-contract-v2.md，再新增独立 JSON Schema。v1 保留且不改写旧对象；v2 显式结构/源哈希、完整身份/修订、known/unknown/nc、原因与主辅锚点。",
+    "逐个校验主辅页/块/短引，要求同一结构和父修订；来源已有身份矛盾拒绝、缺失保持 unresolved。所有引脚类别要求 pin；review 明确类型和时间，声明始终 unverified。",
+    "索引、fields、context、resolve、export、conflicts 和 UI 消费完整支持集合。字段组预算不足或页上限时整组省略并记录 omissions；unknown 不覆盖已知值，旧 v1 不自动改为 known。",
+    "新增不可变来源重建比较，损坏缓存拒绝；旧版本索引要求重建。新增合成跨页 CLI 恢复脚本与脚本化 DOM 检查，CI 包含这些验证。"
+  ],
+  "problems": [
+    "v1 单证据锚点不能表示表头/参数行/工况/脚注的完整支持集合；null、NC 与零缺少明确状态。",
+    "仅添加 Schema 会使辅助证据在消费者丢失，来源身份可能被候选 metadata 覆盖，单父记录不能隐式支持多来源。",
+    "AI 初审复现缓存 text/身份/审核标记被篡改后仍能回链与 doctor 假通过，以及普通引脚字段缺引脚号仍通过。",
+    "日期 format 检查在无可选格式依赖环境不保证启用；Python 字典等价还可能把 0 与 false 混淆。"
+  ],
+  "solutions": [
+    "保留独立 v1，v2 采用单来源单结构及多个显式锚点；unknown/null 与 known/0/false、NC 分开，absent/推导合同暂不支持并拒绝。",
+    "整条生产消费链共用解析与重建函数；身份不一致拒绝，不根据未知来源补成已确认；跨文件主张分别入库保留出处。",
+    "校验核心身份并从权威 JSON 重建完整 v2 单元，拒绝缓存文本/支持/审核/版本伪造；所有 pin 类别在 Schema 要求 pin，加入失败测试。",
+    "显式验证带时区 ISO 时间；不可变字段比较使用规范 JSON 编码；恢复、旧版兼容和旧评分入口也纳入回归。"
+  ],
+  "next_goals": [
+    "T02：替换拆断表格的通用固定切片，保留表头、单位、行列、脚注与跨页支持；显式缺能力不制造成功。",
+    "T03：验证值/单位/类别/条件及身份语义支持，处理原文真引用配999V、错列/错封装等反例；不能由 T01 锚点校验代替。",
+    "T04/T05：绑定语料/units/config、隔离标签并完成真实文档消费评测；首四层电源案例及工况到位后执行 T06。"
+  ],
+  "validation": [
+    "D盘 .venv / Python 3.14.6，完整 python -m unittest discover -s tests -v：63项通过，17.774秒，退出0；原始日志 t01-unittest.txt，外层进程时间单独见 t01-tests.json。",
+    "verify_field_contract.py 实际执行12步 CLI：导入、索引、fields、resolve、context、JSON导出、备份、全新目录恢复重建及两边doctor，均退出0。2字段known/unknown、零值与2个跨页支持保留，恢复fields完全相同。原始合成库/备份保留 .runtime/t01-final，公开摘要含实现/schema哈希。",
+    "node verify_field_ui.mjs 在 v24.18.0 通过：两个支持位置、unknown提示和源标记作为文本保留。仅脚本化DOM消费检查，没有真实浏览器视觉验收。",
+    "AI审查员只读复查报告63项独立回归通过17.792秒，原两项阻塞关闭。审查不等于人审或独立工程准确率标签。",
+    "本轮未访问外部模型、未运行EDA、未改原私有对象/记录；实际GitHub CI结果以推送后的运行状态单独记录。"
+  ],
+  "remaining_limits": [
+    "T01验证结构、来源与消费一致性，不验证任意数值/条件的语义支持；真引用配错误参数的T03缺口仍存在。",
+    "主辅证据由候选显式提供，不是自动版面/表头/脚注识别；通用1400字符切片尚未修复。",
+    "unknown可无锚点但仍有源/结构身份；absent、推导公式、多父跨来源支持尚不支持，不填默认成功。",
+    "身份仅与元数据一致，review本地字符串未认证；没有组织签名、独立盲评或工业认证。",
+    "消费前逐单元源字节及JSON重建校验有磁盘开销，尚无大规模容量/延迟验收；真实语义模型、四层PCB和仿真仍待后续。"
+  ],
+  "research_basis": [
+    "P1 DocEDA 的多种文档证据关联、P5 Hardware Descriptions 的结构/身份/修订边界启发本合同；本轮不复现其版面识别、厂商抽取或电路生成。",
+    "P4 Lost in the Middle 的证据使用风险促使完整字段组装包，但字符预算/页上限是工程启发式，尚无真实模型位置/token实验。",
+    "P2 MuaLLM 的真实语义与图像消费、P3 BEIR 的独立标签与池偏差仍按 T04/M2 推进；JSON格式和回归数不证明其效果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/data-and-contracts.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/field-contract-v2.md",
+    "knowledge/schemas/field-assertions-v2.schema.json",
+    "tests/test_field_contract_v2.py",
+    "scripts/verify_field_contract.py",
+    "scripts/verify_field_ui.mjs",
+    "docs/development/t01-review.md",
+    "docs/development/evidence/t01-tests.json",
+    "docs/development/evidence/t01-unittest.txt",
+    "docs/development/evidence/t01-synthetic-chain.json",
+    "docs/development/evidence/t01-ui-consumer.json"
+  ]
+}

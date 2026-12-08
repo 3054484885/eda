@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "scope": "T01 synthetic v2 contract/CLI/consumer/recovery; no model or EDA run",
+  "python": "3.14.6",
+  "evidence_version": "1.1.0",
+  "implementation_sha256": "f38664f93de78c3245d50379c3ae245ec3547f6b4ae518263892da15f616dd85",
+  "schema_sha256": "1518b82e62d185f2c7f3c85dcd0e90344d4a954a6fe8b544947d7bb95e7c914f",
+  "source_record_id": "0e7f984a3f4073e97e0f86e00b4ec0d6ca80b11f1969cef0c67e513941500cc2",
+  "assertions_record_id": "822f80f8557afc6141be6a9851ed8ec52f9dd1fe867f4ef958fef107f15568af",
+  "field_count": 2,
+  "value_states": [
+    "known",
+    "unknown"
+  ],
+  "known_zero_preserved": true,
+  "cross_page_support_count": 2,
+  "restore_fields_identical": true,
+  "both_doctors_ok": true,
+  "steps": [
+    {
+      "operation": "import-assertions",
+      "exit_code": 0
+    },
+    {
+      "operation": "index",
+      "exit_code": 0
+    },
+    {
+      "operation": "fields",
+      "exit_code": 0
+    },
+    {
+      "operation": "resolve",
+      "exit_code": 0
+    },
+    {
+      "operation": "context",
+      "exit_code": 0
+    },
+    {
+      "operation": "export-units",
+      "exit_code": 0
+    },
+    {
+      "operation": "backup",
+      "exit_code": 0
+    },
+    {
+      "operation": "restore",
+      "exit_code": 0
+    },
+    {
+      "operation": "index",
+      "exit_code": 0
+    },
+    {
+      "operation": "fields",
+      "exit_code": 0
+    },
+    {
+      "operation": "doctor",
+      "exit_code": 0
+    },
+    {
+      "operation": "doctor",
+      "exit_code": 0
+    }
+  ]
+}

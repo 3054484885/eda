@@ -1,6 +1,6 @@
 # 阶段研发计划与任务依赖
 
-日期：2026-12-08。状态：待执行计划；架构基线已接受不表示任务已完成。对应 [核心架构](README.md)、[部署路线](delivery-roadmap.md) 和 [实验矩阵](research-and-validation.md)。本轮已完成RD00语言/治理准备，T00–T06仍按下述任务独立实施。语言职责见 [ADR-002](language-stack.md)，各阶段必须遵守 [GitHub反馈规则](../development/governance.md)。
+日期：2026-12-08。状态：分任务实施中；架构基线已接受不表示全系统完成。对应 [核心架构](README.md)、[部署路线](delivery-roadmap.md) 和 [实验矩阵](research-and-validation.md)。已完成 RD00 准备、T00 代码基线和 T01 最小字段合同；具体范围与剩余项见阶段反馈，T02–T06 仍需独立实施。语言职责见 [ADR-002](language-stack.md)，各阶段必须遵守 [GitHub反馈规则](../development/governance.md)。
 
 ## 阶段控制
 
