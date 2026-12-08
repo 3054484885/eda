@@ -1,0 +1,64 @@
+{
+  "phase_id": "EDA-R6",
+  "date": "2026-12-08",
+  "scope": "Explicit selected export evidence only; no functional module recognition",
+  "python_tests": {
+    "passed": 220,
+    "failed": 0,
+    "duration_seconds": 52.153,
+    "private_log": ".runtime/jlceda-r6-final/python-full-final.txt"
+  },
+  "node_tests": {
+    "passed": 53,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 1484.2812,
+    "private_log": ".runtime/jlceda-r6-final/node-tests.txt"
+  },
+  "actual_optimized_cli_chain": {
+    "scope": "Synthetic selected export evidence only; not module recognition or engineering acceptance",
+    "commands": 14,
+    "expected_failures": 3,
+    "candidate_record_id": "6a0928a4a3d39caf6dea7333b86aea02f9bcd230eb6ec20ac7d8a337c4e95ba7",
+    "summary": {
+      "boundary_net_count": 1,
+      "component_count": 1,
+      "external_component_count": 1,
+      "internal_net_count": 1,
+      "pin_count": 2,
+      "unconnected_pin_count": 0
+    },
+    "assessment": "candidate-unreviewed",
+    "source_membership_oracle": "passed",
+    "bytes_provenance_state_and_queries_preserved": true,
+    "original_doctor_ok": true,
+    "restored_doctor_ok": true,
+    "search_units": 0
+  },
+  "private_chain": ".runtime/jlceda-r6-chain-final/commands.json",
+  "native_probe": {
+    "version": "4.1.117.3627a1cf",
+    "finished_at": "2026-12-08T15:25:07.247Z",
+    "connection": "unavailable",
+    "session_inventory": "unavailable",
+    "project_observation": "not-run",
+    "private_log": ".runtime/jlceda-r6-native/preflight.json"
+  },
+  "model_invocation": "not-run",
+  "limits": [
+    "Synthetic selection and evidence integrity only; not real module accuracy or engineering acceptance.",
+    "Nontransactional three-record import: partial revision may hide old default candidate; historical access and idempotent retry tested.",
+    "Active revision uses (ingested_at, record_id), not call order; distinct and tied clocks tested.",
+    "Exact record graph lookup only; no broad semantic module index or real four-layer project."
+  ],
+  "independent_ai_review": {
+    "verdict": "no-confirmed-unresolved-blocking-findings-within-reviewed-scope",
+    "focused_passed": 22,
+    "focused_duration_seconds": 4.804,
+    "independent_cli_commands": 14,
+    "expected_failures": 3,
+    "source_boundary_and_corruption_probes": "passed",
+    "private_record": ".runtime/jlceda-r6-review/final-review.json",
+    "scope": "AI code/provenance review only; no human or engineering certification"
+  }
+}

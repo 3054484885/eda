@@ -46,3 +46,5 @@ EDA-R3新增 [当前PCB叠层观测](../../docs/eda/stackup-observation-v1.md)�
 EDA-R4新增 [当前原理图器件与引脚观测](../../docs/eda/schematic-observation-v1.md)：`build/schematic-cli.js`要求明确图页UUID，经R2预检和18项方法文档后采集当前页普通器件、固定getter属性、关联符号引脚与网表原文；两次采样及首尾身份/就绪围栏。预期/未观测图页明确输出，未知NC保持null，原始网表captured-unparsed不等于网络解析。成功仅模拟、真实仅断连拒绝；物理焊盘、完整网络和工程生成仍未验收。
 
 EDA-R5新增 [明确格式的网表规范化](../../docs/eda/enet-normalization-v1.md)：build/enet-cli.js离线读取官方.enet 2.0.0对象映射格式，保留原文/身份/来源指针，独立Python重建核对并归档恢复。API数组描述不自动兼容；本包未执行宿主读取或工程写入，网络成员关系不等于物理连通。
+
+EDA-R6 的 [模块候选证据入口](../../docs/knowledge/enet-module-candidate-v1.md) 消费 R5 规范化 JSON，不新增宿主调用。候选保持 unreviewed，支持完整导出边界及精确查询和恢复；不构成自动功能识别、物理连接或工程验收。

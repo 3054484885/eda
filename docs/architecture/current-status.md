@@ -58,3 +58,5 @@ EDA-R4实现提交 `f6ce6124683045b4aa76c9c3ac0b478d431be5d2` 已核对远端mai
 EDA-R5新增 [明确格式的网表JSON规范化](../eda/enet-normalization-v1.md)：按固定官方.enet 2.0.0对象映射配置建立组件/引脚/网络与来源指针，TS生产、Python独立重建；API数组描述不自动兼容。198项Python及53项Node通过，实际序列化与四态原字节/状态归档恢复通过，双doctor、0检索单元。仅完成离线配置子包，真实工程/API网表形态、图页/物理脚映射、电气与工业验收仍未完成，见 [阶段反馈](../progress/2026-12-08-EDA-R5.md)。
 
 EDA-R5实现提交23b51a1的首次CI48091406715失败于旧同刻导入测试；修正见 [EDA-R5-F1](../progress/2026-12-08-EDA-R5-F1.md)。最终修正提交1fbd8df8a97b2c5843b646c829bd266bfdc270bc已核对远端main，Actions48092519793 completed/success，见 [发布回执](../development/evidence/eda-r5-publication.json)。本地最终198项Python通过47.648秒；离线范围不变。
+
+EDA-R6 新增 [模块候选证据 JSON](../knowledge/enet-module-candidate-v1.md)：本地220项Python及53项Node通过，实际14命令恢复链含3次预期拒绝、双doctor及查询一致。仅完成离线显式子图子包；自动模块识别、泛语义图检索、真实四层工程及整体Agent未完成。非事务导入失败可能使旧候选暂时仅能历史访问。

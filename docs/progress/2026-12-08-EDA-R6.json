@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R6",
+  "title": "模块候选证据JSON、边界保留及归档精确查询",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "关闭显式器件子图与现有基座归档查询的离线子包；不关闭自动模块识别、真实四层工程、T06或整体Agent。",
+  "work_completed": [
+    "新增版本化候选JSON合同，从已验证.enet报告按精确组件ID选取完整引脚与全部导出边界对端、器件属性及原文指针。",
+    "复用既有不可变对象/JSON记录，原始导出→规范化报告→候选派生链，精确查询逐次核对来源并从完整原报告重建。",
+    "加入实际优化模式CLI导入/查询/恢复与CI检查，保留unknown功能/工况和candidate-unreviewed状态。"
+  ],
+  "problems": [
+    "单凭schema或合法哈希不能发现被删对端；窄查询原先遗漏了外部器件属性。",
+    "多记录导入不具备整体事务；中途失败可能让旧候选退出默认active视图。",
+    "测试原先假设第二次导入时间必晚；同刻记录的active由record_id决定。",
+    "新鲜原生预检connection/session unavailable，真实四层电源案例仍缺。"
+  ],
+  "solutions": [
+    "源报告逐项完整重建候选；窄查询保留全体命中网络对端及其外部属性，错误父角色/许可、伪造重哈希均拒绝。",
+    "明确历史读取与幂等重试恢复合同，并对中途写失败、旧默认拒绝、历史可读及重试完整进行故障注入验证。",
+    "固定测试中的先后时间并新增同刻tie规则反例，不改既有生产修订策略；公开文档写明按(ingested_at,record_id)选择。",
+    "无连接时不调用设计接口，离线范围与真实工程验证分别报告。"
+  ],
+  "validation": [
+    "最终全套Python220项通过，52.153秒；Node构建及53项通过，0失败/跳过，1484.2812毫秒。",
+    "实际python -O CLI14命令，含3次预期拒绝；独立source成员集合核对、备份恢复、双doctor、来源/状态/查询一致，0泛检索单元。",
+    "失败测试覆盖合法重哈希删对端、源损坏、错误父链/许可、锁前C盘拒绝、修订及部分I/O恢复；无工业认证或AI准确率主张。",
+    "独立AI只读终审22专项及独立14命令恢复链通过；源篡改/父链隔离/窄查询对端及部分失败/同刻修订探针通过，范围内无残留确认阻断，不构成人审。"
+  ],
+  "remaining_limits": [
+    "Synthetic selection and evidence integrity only; not real module accuracy or engineering acceptance.",
+    "Nontransactional three-record import: partial revision may hide old default candidate; historical access and idempotent retry tested.",
+    "Active revision uses (ingested_at, record_id), not call order; distinct and tied clocks tested.",
+    "Exact record graph lookup only; no broad semantic module index or real four-layer project.",
+    "真实工程页覆盖、物理脚映射、保存重载、ERC/DRC、仿真均未验收。"
+  ],
+  "research_basis": [
+    "DocEDA与Hardware Descriptions结构/出处分离为工程借鉴，E06仅完成显式子图证据准备；未复现模型或功能分割。",
+    "MuaLLM多模态、BEIR独立标签及Lost in the Middle证据使用实验仍待完成；JSON格式不是论文验证的准确率保证。"
+  ],
+  "next_goals": [
+    "将真实工程选定模块与数据手册的端口、器件身份及工况证据关联，建立独立人工核对和未知/冲突反例。",
+    "首个四层电源案例到位后核验真实导出、全页及物理引脚，继续T06与适用域验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/enet-module-candidate-v1.md",
+    "knowledge/config/enet-module-candidate-v1.json",
+    "knowledge/schemas/enet-module-candidate-v1.schema.json",
+    "scripts/enet_module.py",
+    "scripts/enet_module_store.py",
+    "scripts/verify_enet_module_chain.py",
+    "tests/test_enet_module.py",
+    "tests/test_enet_module_store.py",
+    "docs/development/evidence/eda-r6-validation.json"
+  ]
+}

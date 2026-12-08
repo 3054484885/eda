@@ -1,0 +1,341 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "profile_id",
+    "source_report_sha256",
+    "source_sha256",
+    "selection",
+    "components",
+    "nets",
+    "unconnected_pins",
+    "external_components",
+    "summary",
+    "assessment",
+    "function",
+    "functional_completeness",
+    "operating_conditions",
+    "physical_pin_verification",
+    "electrical_verification",
+    "persistence_verification",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "enet-module-candidate"
+    },
+    "profile_id": {
+      "const": "enet-module-candidate-v1"
+    },
+    "source_report_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_ids"
+      ],
+      "properties": {
+        "component_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source_pointer",
+          "props",
+          "pins"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_pointer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "props": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "source_pointer",
+                "name",
+                "number",
+                "net",
+                "connection_state",
+                "intentional_nc",
+                "props"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_pointer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "net": {
+                  "type": "string"
+                },
+                "connection_state": {
+                  "enum": [
+                    "net-reported",
+                    "unconnected-reported"
+                  ]
+                },
+                "intentional_nc": {
+                  "const": "unknown"
+                },
+                "props": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "nets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "scope",
+          "selected_pins",
+          "external_pins"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "enum": [
+              "internal-export",
+              "boundary-export"
+            ]
+          },
+          "selected_pins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "component_id",
+                "pin_id",
+                "source_pointer"
+              ],
+              "properties": {
+                "component_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "pin_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_pointer": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "external_pins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "component_id",
+                "pin_id",
+                "source_pointer"
+              ],
+              "properties": {
+                "component_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "pin_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_pointer": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "unconnected_pins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component_id",
+          "pin_id",
+          "source_pointer"
+        ],
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pin_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_pointer": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "external_components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source_pointer",
+          "props"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_pointer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "props": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_count",
+        "pin_count",
+        "internal_net_count",
+        "boundary_net_count",
+        "external_component_count",
+        "unconnected_pin_count"
+      ],
+      "properties": {
+        "component_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pin_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "internal_net_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_net_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "external_component_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unconnected_pin_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "function": {
+      "const": "unknown"
+    },
+    "functional_completeness": {
+      "const": "not-established"
+    },
+    "operating_conditions": {
+      "const": "unknown"
+    },
+    "physical_pin_verification": {
+      "const": "not-run"
+    },
+    "electrical_verification": {
+      "const": "not-run"
+    },
+    "persistence_verification": {
+      "const": "not-run"
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:enet-module-candidate:v1"
+}
