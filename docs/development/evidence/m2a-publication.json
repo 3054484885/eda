@@ -1,0 +1,13 @@
+{
+  "ci_run_id": 48064026950,
+  "ci_conclusion": "success",
+  "ci_url": "https://github.com/3054484885/eda/actions/runs/48064026950",
+  "scope": "CI validates public behavior and feedback; real model execution is local evidence. This receipt binds the implementation commit, not later documentation commits.",
+  "remote_head_verified": true,
+  "ci_status": "completed",
+  "observed_at_utc": "2026-12-08T12:54:57.9444260Z",
+  "remote_branch": "main",
+  "schema_version": 1,
+  "implementation_commit": "c84572ee5bf92cee73f02ce14065b3cb420ab17c",
+  "remote": "git@github.com:3054484885/eda.git"
+}

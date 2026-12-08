@@ -32,3 +32,5 @@ T04 本地最终106项行为回归通过（28.264秒）；实际32步CLI（8次�
 ## 如何使用本仓库
 
 从 [核心架构](README.md) 进入；按 [研发任务](development-plan.md) 建设。论文方法与项目证据严格分开，方法边界见 [研究与验证矩阵](research-and-validation.md)。后续代码发布须独立检查依赖、许可、数据与测试材料范围，并将可复现验收与实际提交绑定。
+
+M2-A 实现提交 `c84572ee5bf92cee73f02ce14065b3cb420ab17c` 已核对远端 main，Actions `48064026950` completed/success。141项本地行为测试、1191单元真实CPU编码及18步重建/恢复消费链通过，见 [M2-A反馈](../progress/2026-12-08-M2-A.md) 和 [发布回执](../development/evidence/m2a-publication.json)。开发目标对照未显示语义收益，不能将模型执行成功当准确率验收；完整M2仍待完成。

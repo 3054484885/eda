@@ -27,7 +27,8 @@
     "全套141项行为测试通过，42.146秒，exit0；新增11项语义合同测试覆盖输入/快照/模型不匹配、破坏缓存、导入时文件交换、归档失败、A-B-A、CLI及评测传递。",
     "真实模型固定提交e8f8c211226b894fcb81acc59f3b34ba3efd5f42，384维，CPU两线程，1191单元6696窗口；完整窗口token重建通过。无付费API；适配器未发网络请求，未做网络抓包或airgap认证。",
     "真实18步CLI均exit0；重建后与恢复后dense结果完全一致，恢复重新从不可变向量原JSON导入，两边doctor通过；单次本机运行，不是容量/p95认证。",
-    "只读AI审查A-B-A、缺归档、缓存发布失败和真实tokenizer分窗探针通过；不是人审或独立相关性标注。"
+    "只读AI审查A-B-A、缺归档、缓存发布失败和真实tokenizer分窗探针通过；不是人审或独立相关性标注。",
+    "实现提交c84572ee5bf92cee73f02ce14065b3cb420ab17c已核对远端main；GitHub Actions run48064026950 completed/success，公共行为验证和阶段反馈检查通过；CI未下载或执行真实模型，真实CPU实验见本地证据。发布回执另属文档提交。"
   ],
   "remaining_limits": [
     "四路对照仅6题、3个开发候选对象目标，不是独立相关性/工程真值。所有通道多数返回项未判，不能据其指标判定整体检索质量。",
@@ -62,6 +63,7 @@
     "docs/development/evidence/m2a-real.json",
     "docs/development/evidence/m2a-tests.json",
     "docs/development/evidence/m2a-unittest.txt",
-    "docs/development/evidence/m2a-review.json"
+    "docs/development/evidence/m2a-review.json",
+    "docs/development/evidence/m2a-publication.json"
   ]
 }
