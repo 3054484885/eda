@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R13",
+  "title": "真实工程接入：源码预检与失败证据归档",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "已完成历史真实夹具的只读源码预检及隔离JSON证据恢复；宿主读取、可编辑模块生成与保存重开仍未完成，保留R13和整体目标。",
+  "work_completed": [
+    "最近一次原生宿主预检确认无可连接会话；检查默认启动路径涉及C盘，未启动默认客户端或修改全局配置。",
+    "复制完整八文件历史双层夹具，使用安装内官方standalone Node校验器实跑四次严格检查和一次PCB宽松对照，冻结源/工具/Node身份。",
+    "实际保留PCB严格五项必填缺失和跨文件未验证诊断，宽松结果单独记录，原件与副本均未改。",
+    "复用现有-O CLI完成完整快照、十三份unverified pipeline-run导入、index/doctor、备份恢复、重建index/doctor；二十条命令和权威字节相等已观测。",
+    "新增公开脱敏摘要、接入实验说明和后续退出门槛，未新增孤立计算合同。"
+  ],
+  "problems": [
+    "历史夹具以前有宿主DRC/重开冒烟记录，但本次PCB严格源码校验失败；二者验证范围不同，不能互相代替。",
+    "宽松模式把五项error降为warning并返回oktrue；若只看顶层ok会把缺字段误当修复。",
+    "逐文件校验报告META跨文件引用不可验证；完整八文件快照不证明manifest/ecfg或全工程关系有效。",
+    "真实宿主会话不可用，默认配置路径涉及C盘；D盘隔离宿主启动和用户首个四层电源案例尚需落实。"
+  ],
+  "solutions": [
+    "原始strict结果作为主结果，保留五项code/field/行定位和源字节，不猜补默认值或修改历史成功记录。",
+    "宽松对照独立命名diagnostic-only，strict_format_passed保持false；工具通过不升级记录状态。",
+    "将完整快照、逐文件诊断、工具库存与运行报告分开入库，关联派生关系并验证恢复，不声称跨文件完整性。",
+    "采用安装内standalone校验器完成无需Electron启动的实际工作；真实宿主和D盘运行配置保留未完成，下一步继续解除依赖。"
+  ],
+  "validation": [
+    "冻结原生五次调用：四strict中三ok且均有告警，PCB严格exit1/error5/info1；同字节lenient exit0/warning5/info1，未覆盖strict失败。",
+    "八份源文件原件/副本/运行前后清单一致；校验器目录十四文件与Node可执行文件前后内容一致。",
+    "隔离基座二十条实际-O CLI命令通过，快照八文件、pipeline-run十三记录、双doctor通过、index0检索单元、恢复后objects/records路径及字节哈希相等。",
+    "独立AI审查完成77项证据一致性核对及五次standalone重放；不是人工工程核验，原始历史前后不变结论仍来自冻结报告。",
+    "本轮仅文档与证据摘要，无生产行为/合同改动；未重跑全仓320项测试，不把上一阶段结果计入本轮。",
+    "Git发布与本轮CI状态尚待核对；阶段继续in_progress。"
+  ],
+  "remaining_limits": [
+    "历史双层两电阻夹具没有功能电源意义，不能替代用户选定的四层产品。",
+    "严格错误原因未完成宿主验证，manifest/ecfg、跨文件引用、全工程和物理连接仍未验证。",
+    "没有现场工程读取/模块复制/保存重开、EDA设计写入、ERC/DRC、仿真、模型调用或人工工程审核。",
+    "本轮归档为隔离实验库，未写主语料；原件/完整日志/对象库/备份不公开；哈希不认证发布者。",
+    "独立AI审查只提供证据一致性意见，不代替人审、盲标、论文复现或工业验收。"
+  ],
+  "research_basis": [
+    "P1/P5结构与出处分层、P2回到原证据的方向用于S05/S06/K02的源码与诊断分离；本轮属于工程接入，不是论文算法复现。",
+    "E10持久化与真实工程对账退出门槛保留未完成；BEIR独立检索标签、Lost in the Middle实际模型证据位置实验仍未执行。"
+  ],
+  "next_goals": [
+    "验证D盘隔离宿主启动与当前会话读取；取得完整工程树、明确图页/PCB身份和实际导出形态。",
+    "在新副本中核对严格格式失败与宿主读写兼容性；修正前保留原件，不用宽松开关或默认值绕过。",
+    "源模块到目标副本生成可编辑候选，保存关闭重开后逐脚核对成员/属性/网络；再推进四层电源案例及仿真。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-format-preflight-v4117.md",
+    "docs/development/evidence/eda-r13-source-preflight.json",
+    "scripts/evidence_base.py",
+    "scripts/kb.py",
+    "adapters/jlceda/README.md"
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R13",
+  "status": "in_progress",
+  "scope": "Actual historical source-format diagnostics and isolated evidence recovery; no host integration completion",
+  "fixture": {
+    "origin": "developer-owned historical two-layer two-resistor smoke",
+    "is_user_selected_four_layer_power_case": false,
+    "full_snapshot_files": 8
+  },
+  "native": {
+    "validator_package": "0.3.93.dbdfd1dd",
+    "validator_entry_sha256": "80596f87f890c042379764dfcc77032457614df73117387988dd8c35c5a4e37c",
+    "dependency_files": 14,
+    "dependency_content_unchanged": true,
+    "source_unchanged": true,
+    "original_unchanged": true,
+    "strict_files": 4,
+    "strict_files_ok": 3,
+    "strict_format_passed": false,
+    "strict_results": [
+      {
+        "source_extension": ".epan2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 1,
+          "info": 0,
+          "byCode": {
+            "COMPANION_MISSING": 1
+          }
+        },
+        "problems": [
+          {
+            "severity": "warning",
+            "code": "COMPANION_MISSING"
+          }
+        ]
+      },
+      {
+        "source_extension": ".epcb2",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 5,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 5,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problems": [
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "field": "preferenceConfig",
+            "type": "PREFERENCE",
+            "fileLine": 200
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "field": "display",
+            "type": "PRIMITIVE",
+            "fileLine": 205
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "field": "display",
+            "type": "PRIMITIVE",
+            "fileLine": 206
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "field": "display",
+            "type": "PRIMITIVE",
+            "fileLine": 207
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "field": "display",
+            "type": "PRIMITIVE",
+            "fileLine": 208
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "field": "board",
+            "type": "META",
+            "fileLine": 68
+          }
+        ]
+      },
+      {
+        "source_extension": ".esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problems": [
+          {
+            "severity": "warning",
+            "code": "COMPANION_MISSING"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "field": "schematic",
+            "type": "META",
+            "fileLine": 57
+          }
+        ]
+      },
+      {
+        "source_extension": ".esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 1,
+          "info": 1,
+          "byCode": {
+            "COMPANION_MISSING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problems": [
+          {
+            "severity": "warning",
+            "code": "COMPANION_MISSING"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "field": "schematic",
+            "type": "META",
+            "fileLine": 123
+          }
+        ]
+      }
+    ],
+    "lenient_pcb": {
+      "diagnostic_only": true,
+      "exit_code": 0,
+      "ok": true,
+      "summary": {
+        "error": 0,
+        "warning": 5,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 5,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "overrides_strict": false
+    }
+  },
+  "archive": {
+    "isolated_store": true,
+    "main_corpus_modified": false,
+    "cli_commands": 20,
+    "snapshot_files": 8,
+    "pipeline_run_records": 13,
+    "status": "unverified",
+    "doctor_ok": true,
+    "restored_doctor_ok": true,
+    "searchable_units": 0,
+    "authority_byte_equal": true
+  },
+  "runtime": {
+    "connection": "unavailable-in-last-probe",
+    "eda_design_actions": 0,
+    "model_invocations": 0,
+    "default_client_config_modified": false,
+    "D_drive_isolated_host_launch": "not-verified"
+  },
+  "evidence_files": [
+    {
+      "path": ".runtime/jlceda-r13-source/frozen-native/report.json",
+      "sha256": "0f7680e7766a5cbec56003862741f215fd6e25f8bce3be9b82a66ce7d0a64cb1",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-source/frozen-native/source-inventory.json",
+      "sha256": "12563edcb474202bf3e4460ec0defb747b2ee6f79e3693fd358b81309bb7e0c9",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-source/frozen-native/validator-inventory.json",
+      "sha256": "64d351a0b88e8f4ffca33db0bf6cf804e953b2ea25c430bf6d0eb7ffd272a1c2",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-source/archive-summary.json",
+      "sha256": "0c09e48695fb48d7f2470f42efb2e6d1e8420a706a66dfcf0d025dc1e3ffc319",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-source/archive-commands.json",
+      "sha256": "e7b766243141201dab5ca41322d4dac846232cff735e2d74cdec4eb0b5ce633e",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-source/startup-path-review.json",
+      "sha256": "7f48dd7d429d082dfa29090ccff3bceed553d5ed6d50f931e434b576d1ff813d",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-host/probe-20261209.json",
+      "sha256": "8912f444fbed7d497438c5434c0904b4e046f5a2029711b07ae3cd916c001742",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-review/audit.json",
+      "sha256": "ffb7e810f4e96b2433205937676a9be540e636e870d31e60673cfb8c1f22c33d",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-review/review.md",
+      "sha256": "22470e7563bc2178317f237fcaa3448209396c925bdfa479ef01545d9fa3f33d",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r13-review/publication-review.json",
+      "sha256": "bc268d69b9dd1d9f5155afe808bf98c79436392f44adab5a9d93a3406cf69d94",
+      "publicly_distributed": false
+    }
+  ],
+  "limits": [
+    "Four source files only. Manifest/ecfg semantics, cross-file references, whole-project consistency, physical connectivity, host load/save/reopen, DRC, simulation and function remain unverified.",
+    "Strict PCB failure retained. Lenient only downgrades missing-required-field diagnostics. No source repair or acceptance inferred.",
+    "All source/tool/schema/hashes establish observed consistency, not tool publisher authentication or universal transient-swap detection.",
+    "No new production behavior, schema or tests added; prior R12 320-test result is not presented as a current rerun.",
+    "Original licensed artifacts, host identities, private objects/records, runtime and backup remain local on D:."
+  ],
+  "independent_review": {
+    "role": "independent AI evidence consistency review; not human engineering acceptance",
+    "checks_passed": 77,
+    "native_replays": 5,
+    "stage_acceptance": false,
+    "scope": "Current original/copy identity, replay before/after identity, frozen raw diagnostics, archive and restore; historical before/after relies on root frozen report."
+  }
+}
