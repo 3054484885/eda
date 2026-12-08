@@ -1,0 +1,61 @@
+{
+  "phase_id": "EDA-R7",
+  "implementation_commit": "1cd9a669d0cd2cad996ad67f1527b47316baebf6",
+  "branch": "main",
+  "remote": "origin",
+  "remote_verified": true,
+  "scope": "Exact implementation CI; synthetic explicit module/datasheet association only",
+  "ci": {
+    "id": 48100557996,
+    "head_sha": "1cd9a669d0cd2cad996ad67f1527b47316baebf6",
+    "status": "completed",
+    "conclusion": "success",
+    "job_id": 147598415995,
+    "job_status": "completed",
+    "job_conclusion": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Behavioral tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Native EDA adapter synthetic contract and transport tests",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Validate stage reports and changed-code feedback",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "pending",
+        "conclusion": null
+      }
+    ]
+  },
+  "observed_at_utc": "2026-12-08T16:04:54.7092170Z",
+  "observation_note": "Run and job report completed/success; individual step details still contain in_progress/pending. Observations preserved; this receipt does not establish each hosted step completion."
+}

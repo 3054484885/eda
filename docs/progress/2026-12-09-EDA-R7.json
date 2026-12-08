@@ -26,7 +26,8 @@
     "最终Python全套235项通过，58.287秒，exit0；本轮无TS生产代码变更，未重复以历史Node测试数作为本轮新验证。",
     "实际python -O CLI16命令，含3次预期拒绝；精确/冲突/未知、完整引文/条件/类别、未关联覆盖、原库及恢复库doctor、包/来源一致与检索单元不重复均通过。",
     "测试覆盖字段v2/v3、未知/NC/rejected/未认证review、错身份/引脚/布尔下标、损坏/重哈希999、父角色/许可、多父修订与历史评测隔离、同操作返回隔离及部分失败恢复。",
-    "独立AI终审冻结15专项通过9.988秒、实际16命令含3预期拒绝、恢复包及来源一致；额外预览修订和深层评测祖先拒绝通过，初始P1返回污染修复已独立复验；不构成人审或工业验证。"
+    "独立AI终审冻结15专项通过9.988秒、实际16命令含3预期拒绝、恢复包及来源一致；额外预览修订和深层评测祖先拒绝通过，初始P1返回污染修复已独立复验；不构成人审或工业验证。",
+    "实现1cd9a669d0cd2cad996ad67f1527b47316baebf6已核对远端main；Actions48100557996及job147598415995报告completed/success，API部分步骤详情仍in_progress/pending，已保留观测，不以汇总替代各步骤逐项确认。"
   ],
   "remaining_limits": [
     "Explicit mappings, not automatic reference module or datasheet extraction.",
@@ -58,6 +59,7 @@
     "scripts/module_evidence.py",
     "scripts/verify_module_evidence_chain.py",
     "tests/test_module_evidence.py",
-    "docs/development/evidence/eda-r7-validation.json"
+    "docs/development/evidence/eda-r7-validation.json",
+    "docs/development/evidence/eda-r7-publication.json"
   ]
 }

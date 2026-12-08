@@ -64,3 +64,5 @@ EDA-R6 新增 [模块候选证据 JSON](../knowledge/enet-module-candidate-v1.md
 EDA-R6实现提交13086353d806b4798772d674e583f177918d894f已核对远端main；Actions48096954923运行及job报告completed/success，但API步骤详情未一致收敛，各远端步骤逐项状态尚未确认，见 [发布回执](../development/evidence/eda-r6-publication.json)。本地220项Python、53项Node与实际CLI恢复证据独立保留。
 
 EDA-R7 新增 [模块/手册字段证据包](../knowledge/module-evidence-v1.md)：显式组件/引脚关联v2/v3字段，多来源完整依赖、逐项有效性和许可、原文/工况/语义保留，冲突与未知分开。最终235项Python及实际16命令/3预期拒绝CLI恢复通过。仅完成合成显式关联；自动发现、工况兼容、真实四层工程与整体Agent未完成。
+
+EDA-R7实现1cd9a669d0cd2cad996ad67f1527b47316baebf6已核对远端main；Actions48100557996运行/job报告completed/success，API步骤详情仍有未收敛状态，见 [发布回执](../development/evidence/eda-r7-publication.json)。本地235项Python及16步实际CLI结果独立保留；汇总状态不替代逐步骤确认。
