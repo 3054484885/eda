@@ -1,0 +1,64 @@
+{
+  "phase_id": "EDA-R5",
+  "implementation_commit": "23b51a1a7381ad2a48d622c466bf771e51e8a4e5",
+  "correction_commit": "1fbd8df8a97b2c5843b646c829bd266bfdc270bc",
+  "branch": "main",
+  "remote": "origin",
+  "remote_verified": true,
+  "scope": "Exact corrected implementation CI; initial failed CI retained. Offline export normalization only; no real host or engineering acceptance.",
+  "initial_failed_ci": 48091406715,
+  "ci": {
+    "id": 48092519793,
+    "head_sha": "1fbd8df8a97b2c5843b646c829bd266bfdc270bc",
+    "status": "completed",
+    "conclusion": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Behavioral tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Native EDA adapter synthetic contract and transport tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Validate stage reports and changed-code feedback",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "observed_at_utc": "2026-12-08T15:23:34.9298285Z"
+}

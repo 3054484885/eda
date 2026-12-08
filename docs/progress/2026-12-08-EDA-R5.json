@@ -24,7 +24,8 @@
     "Python全套198项通过，53.369秒，exit0；Node构建和53项通过，0失败/跳过，1468.3492毫秒。",
     "Python -O实际消费Node序列化合成报告通过；原始CLI .enet输入与归档源字节一致。",
     "normalized、unsupported、invalid、unavailable四态分别归档恢复；原文/配置/报告字节、派生关系、配置ID与状态保持，双doctor通过，0检索单元。",
-    "独立AI只读终审：Python专项5项、Node专项11项、61组实际序列化全报告/异常对照、Python -O消费及四态独立恢复均通过；范围内无确认阻断，不构成人审。"
+    "独立AI只读终审：Python专项5项、Node专项11项、61组实际序列化全报告/异常对照、Python -O消费及四态独立恢复均通过；范围内无确认阻断，不构成人审。",
+    "初始实现23b51a1a7381ad2a48d622c466bf771e51e8a4e5的CI48091406715失败已保留；修正提交1fbd8df8a97b2c5843b646c829bd266bfdc270bc已核对远端main，Actions48092519793 completed/success，含Python行为、TS合成/跨语言/恢复及阶段反馈检查；发布回执为后续文档提交。"
   ],
   "remaining_limits": [
     "真实宿主/API网表形态、全图页覆盖、图元/物理脚映射、参考模块识别尚未验证。",
@@ -54,6 +55,7 @@
     "scripts/verify_jlceda_enet.py",
     "scripts/verify_jlceda_enet_roundtrip.py",
     "tests/test_jlceda_enet.py",
-    "docs/development/evidence/eda-r5-validation.json"
+    "docs/development/evidence/eda-r5-validation.json",
+    "docs/development/evidence/eda-r5-publication.json"
   ]
 }

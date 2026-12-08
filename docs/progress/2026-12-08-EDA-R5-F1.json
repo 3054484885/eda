@@ -18,7 +18,8 @@
   "validation": [
     "专项6项通过，2.339秒；最终全套198项通过，47.648秒，exit0，日志.runtime/jlceda-r5-validation/python-full-ci-fix.txt。",
     "原始失败CI48091406715及实际断言保存在eda-r5-ci-first-failure.json，修正提交远端结果另存发布回执。",
-    "独立AI复审专项6项通过，另-O真实add/rebuild/search两分支验证；同刻时first记录ID更大且实际胜出，明确复现旧断言失败，证据.runtime/jlceda-r5-review/f1-final-review.json；未独立复查远端原日志或复跑全套。"
+    "独立AI复审专项6项通过，另-O真实add/rebuild/search两分支验证；同刻时first记录ID更大且实际胜出，明确复现旧断言失败，证据.runtime/jlceda-r5-review/f1-final-review.json；未独立复查远端原日志或复跑全套。",
+    "初始实现23b51a1a7381ad2a48d622c466bf771e51e8a4e5的CI48091406715失败已保留；修正提交1fbd8df8a97b2c5843b646c829bd266bfdc270bc已核对远端main，Actions48092519793 completed/success，含Python行为、TS合成/跨语言/恢复及阶段反馈检查；发布回执为后续文档提交。"
   ],
   "remaining_limits": [
     "初始提交23b51a1a7381ad2a48d622c466bf771e51e8a4e5的CI失败，不回填为成功。",
@@ -37,6 +38,7 @@
   "evidence_refs": [
     "tests/test_kb.py",
     "scripts/kb.py",
-    "docs/development/evidence/eda-r5-ci-first-failure.json"
+    "docs/development/evidence/eda-r5-ci-first-failure.json",
+    "docs/development/evidence/eda-r5-publication.json"
   ]
 }
