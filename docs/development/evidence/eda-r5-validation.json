@@ -1,0 +1,113 @@
+{
+  "phase_id": "EDA-R5",
+  "date": "2026-12-08",
+  "scope": "Explicit offline .enet 2.0.0 normalization and immutable diagnostic restore",
+  "source_profile": {
+    "repository": "easyeda/easyeda-netlist-format",
+    "commit": "4e3997215e3241ba75d7287fbd4743231e32f7a6",
+    "path": "easyeda-pro-netlist-format-en.md",
+    "sha256": "05ee33119ec72efd424def538f3ddec557e41cb5e3084c128ec3932ce65d99f5"
+  },
+  "python_tests": {
+    "passed": 198,
+    "failed": 0,
+    "duration_seconds": 53.369,
+    "private_log": ".runtime/jlceda-r5-validation/python-full.txt"
+  },
+  "node_tests": {
+    "passed": 53,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 1468.3492,
+    "private_log": ".runtime/jlceda-r5-adapter/node-tests-final.txt"
+  },
+  "actual_serialized_report_independently_verified": true,
+  "actual_cli_input_bytes_equal_archive": true,
+  "roundtrips": [
+    {
+      "input": "synthetic-normalized",
+      "scope": "Raw export and normalization diagnostics archive only; not EDA project restore",
+      "report_state": "normalized",
+      "source_record_id": "5ce001020d9b4095eb3d519d6f6c0c6edb194a2a664b0b44d2b781b496580758",
+      "profile_record_id": "b11b1a0eae8fdd84e5416fac1d5feb557d7d4850c022b8db0c98eb5f32554ee8",
+      "report_record_id": "c0e7f3949f5a0e65a23a4ab51f606474b14396b5c66b37a2f43926bfff963235",
+      "source_bytes_equal": true,
+      "profile_bytes_equal": true,
+      "report_bytes_equal": true,
+      "derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true,
+      "backup_files": 6
+    },
+    {
+      "input": "unsupported",
+      "scope": "Raw export and normalization diagnostics archive only; not EDA project restore",
+      "report_state": "unsupported",
+      "source_record_id": "095e2ed3c3b28bb90c458defde1ab7595afea98db1c6eebd729bc2a22b292798",
+      "profile_record_id": "b11b1a0eae8fdd84e5416fac1d5feb557d7d4850c022b8db0c98eb5f32554ee8",
+      "report_record_id": "cbc61b23eb6c03dd34f1c4c7ea65c54eb20db275c3a52c9ce9526cb68150f648",
+      "source_bytes_equal": true,
+      "profile_bytes_equal": true,
+      "report_bytes_equal": true,
+      "derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true,
+      "backup_files": 6
+    },
+    {
+      "input": "invalid",
+      "scope": "Raw export and normalization diagnostics archive only; not EDA project restore",
+      "report_state": "invalid",
+      "source_record_id": "e533fa06ec663d40b76f3be3338e00eb69b19fac606561e00b4c0f21281dc42b",
+      "profile_record_id": "b11b1a0eae8fdd84e5416fac1d5feb557d7d4850c022b8db0c98eb5f32554ee8",
+      "report_record_id": "98e4285f9b3a4b0f69be4acaa9e762bc5973b6c98d9e4a19a79d31d82d699e9c",
+      "source_bytes_equal": true,
+      "profile_bytes_equal": true,
+      "report_bytes_equal": true,
+      "derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true,
+      "backup_files": 6
+    },
+    {
+      "input": "unavailable",
+      "scope": "Raw export and normalization diagnostics archive only; not EDA project restore",
+      "report_state": "unavailable",
+      "source_record_id": "8b87cf4b30689fc86ee29dfbfb88c5a6a1e8b6204bd3884fc342ee50096cb3ed",
+      "profile_record_id": "b11b1a0eae8fdd84e5416fac1d5feb557d7d4850c022b8db0c98eb5f32554ee8",
+      "report_record_id": "bc8f4bcb1eed952edc4345a4f6b3d8cbec5c8019bc6ac41f497a10a662879d93",
+      "source_bytes_equal": true,
+      "profile_bytes_equal": true,
+      "report_bytes_equal": true,
+      "derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true,
+      "backup_files": 6
+    }
+  ],
+  "host_invocation": "not-run",
+  "model_invocation": "not-run",
+  "limits": [
+    "Explicit export profile only; API array-shaped netlist is not established compatible.",
+    "Export membership only, no host primitive, physical pin or cross-project identity mapping.",
+    "No live successful host capture, save/reload, ERC/DRC, simulation or engineering acceptance.",
+    "Graph artifacts remain nonsearchable pipeline diagnostics; structured graph search is not implemented."
+  ],
+  "independent_ai_review": {
+    "verdict": "no-confirmed-blocking-findings-within-reviewed-scope",
+    "python_focused_passed": 5,
+    "node_focused_passed": 11,
+    "serialized_cross_language_cases": 61,
+    "all_four_states_restore": "passed",
+    "private_record": ".runtime/jlceda-r5-review/final-review.json",
+    "scope": "AI review only, not human or engineering certification"
+  }
+}

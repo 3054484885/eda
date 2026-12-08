@@ -54,3 +54,5 @@ EDA-R3实现提交 `28ea0814a626688b0e21ee7125778c7d3ac85e1b` 已核对远端mai
 EDA-R4新增 [当前原理图器件与引脚观测](../eda/schematic-observation-v1.md)：固定当前图页普通器件和关联符号引脚getter、18项本机方法文档核对、网表原文与双采样身份/就绪围栏；预期/未观测图页及未知NC分别保留。193项Python与42项Node回归通过，独立序列化边界/VM和诊断恢复通过；成功仅模拟，真实断连无invoke。未完成逐脚网络映射、全工程/物理脚覆盖、模块理解或现场四层电源验收，见 [阶段反馈](../progress/2026-12-08-EDA-R4.md)。
 
 EDA-R4实现提交 `f6ce6124683045b4aa76c9c3ac0b478d431be5d2` 已核对远端main；Actions `48087548874` completed/success，含新增器件/引脚JSON独立校验与诊断恢复。见 [发布回执](../development/evidence/eda-r4-publication.json)。当前页成功仅模拟，实际宿主读取、全工程/物理脚与网络完整性仍未验收。
+
+EDA-R5新增 [明确格式的网表JSON规范化](../eda/enet-normalization-v1.md)：按固定官方.enet 2.0.0对象映射配置建立组件/引脚/网络与来源指针，TS生产、Python独立重建；API数组描述不自动兼容。198项Python及53项Node通过，实际序列化与四态原字节/状态归档恢复通过，双doctor、0检索单元。仅完成离线配置子包，真实工程/API网表形态、图页/物理脚映射、电气与工业验收仍未完成，见 [阶段反馈](../progress/2026-12-08-EDA-R5.md)。

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "profile_id": "easyeda-enet-2.0.0-v1",
+  "native_version": "2.0.0",
+  "normative_source": {
+    "repository": "easyeda/easyeda-netlist-format",
+    "commit": "4e3997215e3241ba75d7287fbd4743231e32f7a6",
+    "path": "easyeda-pro-netlist-format-en.md",
+    "sha256": "05ee33119ec72efd424def538f3ddec557e41cb5e3084c128ec3932ce65d99f5"
+  },
+  "required_sections": [
+    "components",
+    "designRule",
+    "differentialPair",
+    "netClass",
+    "equalLengthNetGroup"
+  ],
+  "limits": [
+    "Only the explicit EasyEDA .enet 2.0.0 object-map profile is interpreted.",
+    "Net names are scoped to this source export; no cross-project or physical-pad merging.",
+    "An empty reported net is unconnected-reported; intentional NC and electrical isolation are not established.",
+    "Rules and extension fields remain in source_text; no ERC, DRC, simulation, physical pin or persistence acceptance."
+  ]
+}

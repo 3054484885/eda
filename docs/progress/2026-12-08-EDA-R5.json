@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R5",
+  "title": "明确格式的网表JSON规范化与原始字节恢复",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "关闭离线.enet 2.0.0对象映射规范化、独立重建校验与诊断恢复子包；不关闭真实网表/图页物理脚映射、T06或整体Agent。",
+  "work_completed": [
+    "采用固定出处和版本的.enet配置，TypeScript输出器件/引脚/网络JSON与原文/哈希/来源指针，Python独立重建核对。",
+    "复用现有不可变对象及版本化JSON记录，原始导出、配置与报告均归档；报告派生自原始导出，配置记录ID单独保留。",
+    "补充严格JSON、精确身份、Unicode排序/指针、空网名unknown NC及覆盖拒绝等反例，CI新增实际序列化及恢复检查。"
+  ],
+  "problems": [
+    "官方.enet 2.0.0使用components/pinInfoMap对象，本机API文档描述components[].pins；不能按一种格式猜测。",
+    "同位号、前导零编号、特殊键和缺失字段可能被错误合并，空网名可能被误认定有意NC。",
+    "JSON包装可让无效原输入成为合法外层JSON，裸孤立代理码位会使UTF8哈希静默替换。"
+  ],
+  "solutions": [
+    "只识别明确对象映射配置；未知版本或其他配置unsupported，保留原文，不调用宿主或推测API形态。",
+    "按组件原ID及引脚原键建立图；保留精确字符串、规则与扩展；缺失net拒绝，空net仅unconnected-reported且NC意图unknown。",
+    "先验证原始单个JSON再复用严格解析；源文本严格UTF8，已知配置递归拒绝孤立代理码位，合法补充平面字符保留。"
+  ],
+  "validation": [
+    "Python全套198项通过，53.369秒，exit0；Node构建和53项通过，0失败/跳过，1468.3492毫秒。",
+    "Python -O实际消费Node序列化合成报告通过；原始CLI .enet输入与归档源字节一致。",
+    "normalized、unsupported、invalid、unavailable四态分别归档恢复；原文/配置/报告字节、派生关系、配置ID与状态保持，双doctor通过，0检索单元。",
+    "独立AI只读终审：Python专项5项、Node专项11项、61组实际序列化全报告/异常对照、Python -O消费及四态独立恢复均通过；范围内无确认阻断，不构成人审。"
+  ],
+  "remaining_limits": [
+    "真实宿主/API网表形态、全图页覆盖、图元/物理脚映射、参考模块识别尚未验证。",
+    "无保存重载、ERC/DRC、电气仿真、制造或工业认证；诊断恢复不是工程恢复。",
+    "结构化图尚未纳入检索；JSON格式不保证检索准确率；独立人工标签仍待执行。"
+  ],
+  "research_basis": [
+    "结构/身份/出处分离借鉴DocEDA和Hardware Descriptions的工程方向，未复现其模型。",
+    "MuaLLM多模态检索、BEIR独立标注及Lost in the Middle证据使用实验仍维持原有未完成范围。"
+  ],
+  "next_goals": [
+    "核验隔离真实工程的API网表和.enet导出，证明图页覆盖并建立逐脚/物理焊盘关联。",
+    "首个用户选定四层电源工程到位后冻结模块/器件/工况与验证集；继续真实识别和独立标签。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/enet-normalization-v1.md",
+    "knowledge/config/jlceda-enet-profile-v1.json",
+    "knowledge/schemas/jlceda-enet-normalization-v1.schema.json",
+    "adapters/jlceda/src/enet.ts",
+    "adapters/jlceda/src/enet-cli.ts",
+    "adapters/jlceda/test/enet.test.mjs",
+    "scripts/verify_jlceda_enet.py",
+    "scripts/verify_jlceda_enet_roundtrip.py",
+    "tests/test_jlceda_enet.py",
+    "docs/development/evidence/eda-r5-validation.json"
+  ]
+}

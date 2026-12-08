@@ -44,3 +44,5 @@ R1自身不含 `.eprj3` 生成器、工程/模块读取、pin-net/pin-pad、布�
 EDA-R3新增 [当前PCB叠层观测](../../docs/eda/stackup-observation-v1.md)：`build/stackup-cli.js`增加明确PCB UUID，使用R2新鲜预检和四项本机方法文档，再进行有身份围栏的两次固定只读采样。核对启用/隐藏/停用铜层与物理叠层，材料与电气验证仍未执行；成功路径仅模拟。JSON报告由Python独立校验，复用现有不可变基座归档/恢复，不自动操作用户工程或全局配置。
 
 EDA-R4新增 [当前原理图器件与引脚观测](../../docs/eda/schematic-observation-v1.md)：`build/schematic-cli.js`要求明确图页UUID，经R2预检和18项方法文档后采集当前页普通器件、固定getter属性、关联符号引脚与网表原文；两次采样及首尾身份/就绪围栏。预期/未观测图页明确输出，未知NC保持null，原始网表captured-unparsed不等于网络解析。成功仅模拟、真实仅断连拒绝；物理焊盘、完整网络和工程生成仍未验收。
+
+EDA-R5新增 [明确格式的网表规范化](../../docs/eda/enet-normalization-v1.md)：build/enet-cli.js离线读取官方.enet 2.0.0对象映射格式，保留原文/身份/来源指针，独立Python重建核对并归档恢复。API数组描述不自动兼容；本包未执行宿主读取或工程写入，网络成员关系不等于物理连通。

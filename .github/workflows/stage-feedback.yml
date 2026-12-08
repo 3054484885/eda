@@ -67,6 +67,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_jlceda_schematic_roundtrip.py --report .runtime/jlceda-r4-ci/synthetic-schematic-report.json --run-dir .runtime/jlceda-r4-ci-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_jlceda_enet.py --report .runtime/jlceda-r5-ci/synthetic-enet-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_jlceda_enet_roundtrip.py --report .runtime/jlceda-r5-ci/synthetic-enet-report.json --run-dir .runtime/jlceda-r5-ci-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate stage reports and changed-code feedback
         env:
           PUSH_BASE: ${{ github.event.before }}
