@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R17",
+  "date": "2026-12-09",
+  "title": "来源绑定的 JSON 模型仿真入口与完整证据恢复",
+  "status": "in_progress",
+  "scope": "S09/E12 受限模型数值后端增量；全比赛 Agent、宿主持久化及真实四层电源验收未完成。",
+  "work_completed": [
+    "新增版本化 JSON 模型实验请求、受限模型编译器及运行入口，绑定 R16 不可变模型包、源字节和完整依赖。",
+    "共享理想电路执行内核，支持一个有限语法模型、外部 R/C/VDC/VPULSE、工作点与瞬态，保留模型端口与测试节点映射及原始问题。",
+    "实际五次求解、两次运行前拒绝、70 条 CLI 与全部产物归档恢复；源关联和十份实现/Schema/协议冻结身份核对。",
+    "实际八条只读宿主探测保持 connected=false，无会话；安装文件和文档哈希一致。",
+    "核对 R16 精确提交 02d173e 的 CI run 48152910802、job 147784499869 及全部十个返回步骤成功，保存公开回执。"
+  ],
+  "problems": [
+    "首个真实协议使用 ps 模式，内联原厂模型 IF 转换失败；此前外部 include 固定实验成功不能直接迁移到完整内联网表。",
+    "原厂模型旧修订、精确器件/封装适用性、第四端口物理映射和调整端电流覆盖差异仍存在。",
+    "模型确认项、端口次序、运行期间来源变化及坏波形不能被数值零退出掩盖。",
+    "本机正常宿主的 Documents/缓存默认仍指向 C 盘，未找到验证过的全部 D 盘正常启动组合；真实宿主会话与用户四层案例未就绪。"
+  ],
+  "solutions": [
+    "核对 ngspice47 官方手册12.11.5、PDF物理377页，新增合同仅显式 native/psa，psa转换完整网表；保留01失败目录，从新02目录重跑，无自动fallback。",
+    "来源包issues/summary原样保留，ack只表示见过诊断；明确测试端口不是物理脚映射，全部工程状态未验证。",
+    "重新解析源包并比较哈希、完整来源和实现前后身份，异常保持unknown；严格请求与有限模型语法拒绝外部执行指令。",
+    "继续进行可独立验证的数值后端工作，保留宿主D盘隔离与实际四层工程退出条件，不以数值结果关闭整体目标。"
+  ],
+  "validation": [
+    "最终整仓387项测试全部通过，254.440秒；单元测试不代表真实识别准确率、工业认证或工程性能。",
+    "真实02协议70条CLI均符合预期，5次solver调用、2次运行前拒绝；107条记录、197个权威文件字节恢复相等，完整模型关联包恢复相等，两侧doctor通过。",
+    "777个原资料检索单元保持完全一致，新增诊断单元为零；评测比较与执行数据不污染资料检索。",
+    "原生模式失败保留；psa工作点5.005542026265459V，改值7.503545957637873V；冻结5V±0.05V目标能区分改值失败。",
+    "启动1629点，末值5.005542022624331V；负载变化1614点，输入保持12V，平均负载电流约5.005542→10.005540mA；只作数值观察。",
+    "最终独立AI聚焦37/37通过10.759秒，独立自构造反例5/5；另回读70条CLI流哈希、5份报告/产物、全部冻结实现、197权威文件恢复及777检索单元一致。没有重复求解原模型，不是人审。"
+  ],
+  "remaining_limits": [
+    "未知模型适用性、硅版本和端口物理映射未消解。测试第四模型端口接独立0V终端，不推断真实TAB或NC。",
+    "负载变化使用输出经1kΩ连接0→−5V外部刺激节点，仅证明约5mA外部变化；未验证真实负载电路或电源产品性能。",
+    "没有通用手册自动识别、参考电路拓扑提取、模型生成、温度/容差/热/寄生/EMI及硬件验收。",
+    "有限语法和预算不是OS沙箱，前后指纹不能排除中途改写后恢复；工具身份也不是完整传递依赖锁或签名。",
+    "正常宿主未连接、全D盘运行未验证、无真实保存重开/DRC/四层电源验收。原始许可资料/模型/波形/日志/备份留D盘私有目录。"
+  ],
+  "research_basis": [
+    "P1/P5结构、身份与出处分离用于R16证据包的执行消费；P2回原文用于来源核对。有限语法、JSON预算、状态机和归档隔离属于工程决定，五篇论文未证明其精度或适用性。",
+    "工具依据为本地ngspice47官方手册12.11.5，ps和psa转换范围已实际审读与失败/成功对照；未宣称论文复现或工程资格。",
+    "P3独立检索标签和P4上下文位置实验本轮未新增；单元测试与AI审查不构成工业认证或识别准确率。"
+  ],
+  "next_goals": [
+    "建立模型对手册工况/精确器件的适用性评审与指标合同，再扩展额定值、启动/负载变化性能验证；当前数值完成不自动升级工程认可。",
+    "解决厂商支持的正常宿主D盘目录与CLI会话连接，再完成真实副本生成、逐脚对账、保存重开。",
+    "取得用户指定四层电源完整开源工程及许可，冻结指标、来源和独立评审计划，继续端到端闭环。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/spice-model-simulation-v1.md",
+    "docs/knowledge/spice-model-compile-v1.md",
+    "docs/development/evidence/eda-r17-model-backend.json",
+    "docs/development/evidence/eda-r16-publication.json",
+    "scripts/spice_model_compile.py",
+    "scripts/spice_model_runner.py",
+    "scripts/verify_spice_model_backend.py",
+    "scripts/spice_runner.py",
+    "knowledge/schemas/spice-model-circuit-v1.schema.json",
+    "tests/test_spice_model_compile.py",
+    "tests/test_spice_model_runner.py"
+  ]
+}

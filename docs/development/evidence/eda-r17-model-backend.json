@@ -1,0 +1,121 @@
+{
+  "authority_files": 197,
+  "binding_equal_after_restore": true,
+  "byte_equal_authority": true,
+  "commands": 70,
+  "comparisons": {
+    "absolute_discrimination_tolerance_v": 0.05,
+    "after_mean_load_a": 0.010005540026272103,
+    "before_mean_load_a": 0.00500554202627047,
+    "changed_fails_original_target": true,
+    "changed_v": 7.503545957637873,
+    "engineering_acceptance": "not-run",
+    "load_step_points": 1614,
+    "nominal_testbench_target_v": 5,
+    "nominal_v": 5.005542026265459,
+    "startup": {
+      "diagnostics": [],
+      "engineering_acceptance": "not-run",
+      "last_output_v": 5.005542022624331,
+      "max_output_v": 5.005546351350636,
+      "points": 1629,
+      "state": "completed"
+    },
+    "thresholds_frozen_before_execution": true
+  },
+  "kind": "source-bound-model-backend-verification",
+  "model_sha256": "9b56d7c68b75d3c0fd1e0b55f5ddc448f89f82984f026ff31acdf89bde4bd7e1",
+  "new_diagnostic_units": 0,
+  "original_doctor_ok": true,
+  "records": 107,
+  "rejected_before_run": 2,
+  "restored_doctor_ok": true,
+  "scope": "Fixed original model and explicit testbench observations; no physical model or EDA/hardware qualification",
+  "searchable_units": 777,
+  "solver_calls": 5,
+  "schema_version": 1,
+  "phase_id": "EDA-R17",
+  "private_evidence_directory": ".runtime/jlceda-r17-final-qa-02/",
+  "failed_attempt_directory": ".runtime/jlceda-r17-final-qa-01/",
+  "frozen_implementation": {
+    "knowledge/schemas/spice-model-circuit-v1.schema.json": "4e9ee62f6356f5ef85c761c1a938797ea4fc40c878709837688198f7d8adf981",
+    "knowledge/schemas/spice-model-evidence-plan-v1.schema.json": "590c5cb0e5e304a32c721d38488cc6704639fc7c32ed020bb0cd5f7d324cf198",
+    "knowledge/schemas/spice-model-inventory-v1.schema.json": "e809c67649ffc4db6d584b38b03a42c3e5535dd6a6b14e995e3230645124c7a5",
+    "knowledge/schemas/spice-simulation-v1.schema.json": "e19af39f2240ac1485886ad9451b2cad855e7ad291c3140f3e995896dab1d7b6",
+    "scripts/spice_model_compile.py": "ed7af1fd843a98ea1df8bea9103ee6fdd7fd12d660ab69941a5b15e5549bf2fa",
+    "scripts/spice_model_evidence.py": "71b20a1c03642245e6aa54956a20866864c579c92038e02f56aeab77fa1a7536",
+    "scripts/spice_model_inventory.py": "781df113a96c4a33f718300c1bf6c011b7044d1061aa1ecb737b4ada1c64f9cc",
+    "scripts/spice_model_runner.py": "b94406c480d2f5f5fecb0821350e47c9d56ebaafc1e6de82f4b3adccb167dc3e",
+    "scripts/spice_runner.py": "aba62dd955420d16c3f4dc2f356af1085f2743b00445107309d370ffe373b566",
+    "scripts/verify_spice_model_backend.py": "b9b28dadeb570d110c901e68c553cdc577ec550ed34258f57ee24dc61c49b4b2"
+  },
+  "host_probe": {
+    "private_directory": ".runtime/jlceda-r17-host-probe/",
+    "commands": 8,
+    "connected": false,
+    "sessions": [],
+    "normal_all_d_startup": "unverified",
+    "binary_and_docs_unchanged": true,
+    "os_io_trace": "not-run"
+  },
+  "unit_tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "passed": 387,
+    "seconds": 254.44,
+    "exit_code": 0,
+    "private_log": ".runtime/jlceda-r17-validation/full-tests.txt",
+    "log_sha256": "260321ea6b21fc913df58b6586db252ed43d4255b3f5162a79b786751b961cd4"
+  },
+  "independent_review": {
+    "reviewer": "independent-AI-not-human",
+    "focused_tests": 37,
+    "focused_seconds": 10.759,
+    "independent_synthetic_checks": 5,
+    "actual_model_reexecution": false,
+    "readback": {
+      "all_frozen_implementation_hashes_match": true,
+      "authority_files": 197,
+      "commands": 70,
+      "kind": "independent-readback-not-real-model-reexecution",
+      "limits": "Readback and reconstruction; real model CLI experiments performed by root. No human verification, physical model applicability, DRC or hardware qualification.",
+      "packet_restore_equal": true,
+      "passed": true,
+      "records": 107,
+      "reports": [
+        {
+          "case": "native",
+          "files_checked": 7,
+          "sha256": "1d7c7b6721b94f17b82c1dd0a24f33f914d37d3ffef334c48ce5dee880d52bda",
+          "state": "incomplete"
+        },
+        {
+          "case": "nominal",
+          "files_checked": 7,
+          "sha256": "f995469c2038b44bcf3965d9eb5c87512af110fae5e2132597b94d6a473f7536",
+          "state": "completed"
+        },
+        {
+          "case": "changed",
+          "files_checked": 7,
+          "sha256": "b365353fbcd1d3910876b2ad1cdcb2917d302e19f67f1cab591941ce78568677",
+          "state": "completed"
+        },
+        {
+          "case": "startup",
+          "files_checked": 7,
+          "sha256": "ce3c67cc8969e2d0bed59c9cad9e1dd43fdba9c37790914fe4f936ff82fd0001",
+          "state": "completed"
+        },
+        {
+          "case": "load-step",
+          "files_checked": 7,
+          "sha256": "65fb2c17791ef06b334e0c68724f18446b687b1906a9ff942419b6737e9d7b23",
+          "state": "completed"
+        }
+      ],
+      "source_snapshot_units_equal": true,
+      "units": 777
+    },
+    "private_directory": ".runtime/jlceda-r17-review/"
+  }
+}

@@ -1,5 +1,7 @@
 # 论文依据、方法边界与验证矩阵
 
+2026-12-09 EDA-R17 新增 [来源绑定的 JSON 模型仿真入口](../knowledge/spice-model-simulation-v1.md)：受限模型编译与共享执行器完成五次真实数值实验、两次运行前拒绝及完整归档恢复。模型适用性和物理端口仍未验证，真实宿主及四层电源闭环继续进行中，见 [反馈](../progress/2026-12-09-EDA-R17.md)。R16 精确提交 CI 全部返回步骤成功，见 [回执](../development/evidence/eda-r16-publication.json)。
+
 2026-12-09 EDA-R16 新增 [原厂模型清单与手册证据关联](../knowledge/spice-model-evidence-v1.md)：版本化 JSON 保留模型端口、精确器件身份、工况与全部原文依赖，真实源归档恢复及固定模型探索分别留证。当前模型适用性、物理映射和工程状态未验证；生产通用模型执行器、真实宿主及四层电源闭环仍待完成，见 [反馈](../progress/2026-12-09-EDA-R16.md)。R15 精确提交 CI 已成功，见 [回执](../development/evidence/eda-r15-publication.json)。
 
 EDA-R15 对应 S09/E12 的首个真实数值后端实验，见 [合同](../knowledge/spice-simulation-v1.md) 和 [证据摘要](../development/evidence/eda-r15-spice-backend.json)。五篇基座论文启发结构/出处分离，不证明 SPICE 精度；本轮工具依据为已下载 ngspice 47 官方手册物理页 363/369，数值依据为分压公式与有限上升沿 RC 解析式。矩阵 R3/D2S-FLOW 的文档到仿真方向不能替代实际工具执行，本轮也不是该论文复现。实际三次求解、固定 8 V 失败对照、波形解析比较与恢复仅覆盖理想 R/C/V；无真实芯片模型、参考电路识别、PCB 寄生/热/EMI、E10 宿主持久化或硬件对照。P3 独立检索标签和 P4 模型证据位置实验未新增。

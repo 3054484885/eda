@@ -327,6 +327,17 @@ def run_process(command, cwd: Path, environment: dict, timeout_ms: int):
 
 
 def simulate(request_path, solver_path, run_directory, *, timeout_ms=15000, only_d=True, runner=run_process):
+    return _simulate(request_path, solver_path, run_directory, timeout_ms=timeout_ms, only_d=only_d,
+                     runner=runner, compiler=generate_netlist, observer=implementation_identity)
+
+
+def _simulate(request_path, solver_path, run_directory, *, timeout_ms, only_d, runner,
+              compiler, observer, startup=b'* Controlled empty startup; no external scripts or models.\n',
+              report_kind='spice-simulation-report', scope_limits=None):
+    """Shared trusted-Python orchestration; public CLIs provide validated compilers.
+
+    This is not a raw-netlist CLI or a security boundary against Python callers.
+    """
     if type(timeout_ms) is not int or not 100 <= timeout_ms <= 30000:
         raise ValueError('timeout-ms outside [100,30000]')
     resolve = d_path if only_d else lambda p, **kw: Path(p).resolve(strict=kw.get('exists', True))
@@ -343,8 +354,8 @@ def simulate(request_path, solver_path, run_directory, *, timeout_ms=15000, only
     source_id = identity(source, MAX_INPUT)
     source_bytes = source.read_bytes()
     request = strict_json(source_bytes)
-    netlist, mapping, schema_sha = generate_netlist(request)
-    before = {'input': source_id, 'solver_directory': inventory(solver.parent, only_d=only_d), 'implementation': implementation_identity(),
+    netlist, mapping, schema_sha = compiler(request)
+    before = {'input': source_id, 'solver_directory': inventory(solver.parent, only_d=only_d), 'implementation': observer(),
               'python': identity(Path(sys.executable).resolve(), 256 * 1024 * 1024)}
     if before['implementation']['schema']['sha256'] != schema_sha:
         raise ValueError('Schema changed during request generation')
@@ -354,7 +365,7 @@ def simulate(request_path, solver_path, run_directory, *, timeout_ms=15000, only
     scripts_dir = directory / 'empty-scripts'
     scripts_dir.mkdir()
     init_path = scripts_dir / 'spinit'
-    init_path.write_bytes(b'* Controlled empty startup; no external scripts or models.\n')
+    init_path.write_bytes(startup)
     init_id = identity(init_path)
     (directory / 'request.json').write_bytes(source_bytes)
     (directory / 'circuit.cir').write_bytes(netlist)
@@ -394,7 +405,7 @@ def simulate(request_path, solver_path, run_directory, *, timeout_ms=15000, only
         diagnostics.append(str(error))
     after = None
     try:
-        after = {'input': identity(source, MAX_INPUT), 'solver_directory': inventory(solver.parent, only_d=only_d), 'implementation': implementation_identity(),
+        after = {'input': identity(source, MAX_INPUT), 'solver_directory': inventory(solver.parent, only_d=only_d), 'implementation': observer(),
                  'python': identity(Path(sys.executable).resolve(), 256 * 1024 * 1024)}
         if before != after:
             raise ValueError('Input/solver/Python identity changed during execution')
@@ -407,7 +418,7 @@ def simulate(request_path, solver_path, run_directory, *, timeout_ms=15000, only
         except (ValueError, OSError) as error:
             if name not in files:
                 files[name] = {'state': 'unavailable', 'reason': str(error)}
-    report = {'schema_version': 1, 'kind': 'spice-simulation-report', 'request': request,
+    report = {'schema_version': 1, 'kind': report_kind, 'request': request,
               'request_schema_sha256': schema_sha, 'mapping': mapping, 'before': before, 'after': after,
               'generated_netlist': netlist.decode('ascii'), 'generated_netlist_sha256': digest(netlist),
               'configuration': {'arguments': args, 'environment': fixed_env, 'inherited_environment_keys': sorted(set(environment) - set(fixed_env)),
@@ -421,11 +432,11 @@ def simulate(request_path, solver_path, run_directory, *, timeout_ms=15000, only
               'summary': {'state': 'completed' if not diagnostics else 'incomplete',
                           'numerical_solution': 'observed' if not diagnostics else 'unknown',
                           'electrical_acceptance': 'not-run', 'host_verification': 'not-run', 'record': 'unverified'},
-              'limits': ['Explicit ideal R/C/independent DC or pulse voltage sources only; not chip/PCB/parasitic/thermal/EMI simulation.',
+              'limits': (scope_limits if scope_limits is not None else ['Explicit ideal R/C/independent DC or pulse voltage sources only; not chip/PCB/parasitic/thermal/EMI simulation.',
                          'Numerical solver output is not electrical acceptance, model validity, datasheet matching or engineering review.',
                          'Caller trusts solver/Python and OS libraries; path checks and budgets are not an OS/process sandbox.',
                          'jsonschema version and validator module are observed; this report is not a complete transitive dependency lock.',
-                         'Before/after hashes cannot exclude transient changes or authenticate the publisher.']}
+                         'Before/after hashes cannot exclude transient changes or authenticate the publisher.'])}
     encoded = (json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode('utf-8')
     total_bytes = sum(item.get('bytes', 0) for item in files.values())
     if len(encoded) > MAX_FILE or total_bytes + len(encoded) > MAX_RUN_BYTES:
