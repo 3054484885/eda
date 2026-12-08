@@ -39,6 +39,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_range_constraint_chain.py --kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --run-dir .runtime/jlceda-r8-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_component_screen_chain.py --kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --run-dir .runtime/jlceda-r9-ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/verify_public_baseline.py --run-dir .runtime/t00-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/verify_field_contract.py --run-dir .runtime/t01-ci

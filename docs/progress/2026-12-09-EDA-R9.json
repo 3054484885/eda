@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R9",
+  "title": "JSON需求声明、本地候选发现与证据驱动参数初筛",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "本地R7候选枚举、结构化需求、R8/C++参数初筛与冻结归档恢复子包；完整M3及比赛Agent仍未完成。实现和本地验证已完成，GitHub发布与本轮CI待观察。",
+  "work_completed": [
+    "新增需求、冻结计划与结果三份版本化JSON合同；区分用户声明与系统假设、硬要求与偏好、range与未实现领域；全部范围在空候选池之前调用真实C++内核预检。",
+    "自动枚举本地有效R7包，报告过期/依赖过期/评测排除；按包与组件建立独立候选，精确匹配上下界关联，重复匹配保留歧义而非取首项。",
+    "复用R8资格与C++精确十进制内核，保留逐项原文证据、状态及淘汰原因；未实现硬要求阻止进入临时短名单，不宣称最终器件决策。",
+    "单条运行记录归档冻结集合及规范计划哈希，读取重建原证据并重算；补实际优化CLI恢复、来源冲突和需求修订等反例及CI入口。"
+  ],
+  "problems": [
+    "空候选目录可能掩盖非法需求，缺乏硬要求可能产生空约束误通过；同名组件可能被跨项目误合并。",
+    "自动发现的瞬时全集不能被历史回放认证为全库/开放世界完备；单个字段可能有多份关联，成本等域尚未实现。",
+    "用户输入范围无效和候选证据维度无效应分别归因；单维参数范围覆盖不证明多个指标同时成立。",
+    "早期测试将1200mA至3.3mA误当合法维度反例；评测后代先触发上游角色错误，诊断不够明确。",
+    "真实四层电源工程、完整功能适用性、在线来源和独立标签仍未到位。"
+  ],
+  "solutions": [
+    "所有range需求先预检；无硬要求输出no-required-criteria；候选键限定(packet_record_id, component_id)。",
+    "归档只认证冻结输入计算一致，明确pool_completeness=not-certified；发现观测独立，歧义传null界，未实现硬要求保留unimplemented。",
+    "预检拒绝非法需求而不写权威记录；候选运算invalid形成check-invalid；输出始终selection_decision=not-made且工程审核未执行。",
+    "修正测试下界为1.2mA；在R7重建前显式检查评测排除，历史读取也不能绕过。扩大到17项专项及独立失败探针。",
+    "继续用明确标记的开发合成资料验证工程合同，真实选型、模型效果和工业验收保留待验。"
+  ],
+  "validation": [
+    "本地最终Python全套267项通过，88.979秒，exit0；新增专项17项通过，23.705秒。",
+    "实际-O CLI18条命令，1次预期拒绝；2个候选/1个临时短名单；未实现硬成本和缺参数不能入围，非法需求无新权威记录。",
+    "原库与恢复库doctor均通过，冻结结果/来源恢复完全一致，检索units未被运行记录污染。",
+    "独立AI在-O下复制专项17项通过25.865秒，独立18命令恢复链与6项自主失败探针通过；覆盖五类重哈希语义篡改、四类封套、评测历史隔离、状态优先级及内核异常无权威增写。范围内无确认未解决阻断，不构成人审或模型准确性验收。",
+    "本轮无TypeScript生产修改，未将历史Node成绩作为本轮新增本地验证；GitHub实现发布及精确提交CI尚待记录。"
+  ],
+  "remaining_limits": [
+    "结构化需求和参数名由调用者声明，origin身份未认证，无自动自然语言需求抽取。",
+    "发现范围仅本地已归档R7包，当前枚举和历史冻结集合均不认证全库或开放世界完备性。",
+    "后缀字段绑定不证明参数/电路功能语义；条件精确相等不证明工况覆盖或多指标可同时成立。",
+    "无最终芯片选择、采购/成本优化、锁定约束执行、功能组合、在线社区发现或自动模块识别。",
+    "无真实宿主设计写入、四层电源案例、pin-pad、仿真、ERC/DRC或制造验收。",
+    "输入/结果有预算且超限拒绝，未完成大型目录压力验收；冻结内核身份只是出处，非二进制认证。",
+    "R7上游两记录导入仍非事务；本轮仅将筛选结果作为单记录归档。"
+  ],
+  "research_basis": [
+    "论文为根、架构为骨、数据为血：P1/P5结构/参数/出处分离与P2回原证据方向落实为S01/S02/S04及K02/S05的需求、候选、逐字段支持与冲突诊断；E02/E06/E08保留合成输入、失败和恢复证据。",
+    "本地枚举、参数后缀、精确区间和状态优先级是工程策略；五篇论文不证明自动选型正确性。BEIR独立标签和Lost in the Middle证据位置/模型实验未由本轮完成。"
+  ],
+  "next_goals": [
+    "补需求修订/锁定约束及增量影响合同，验证改变需求不能悄悄解锁已有约束，再推进完整主动选型。",
+    "接入首个四层电源开源工程及有许可的真实来源，建立功能/端口/工况和组件映射独立核对，补来源发现与仿真模型适用证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/component-screen-v1.md",
+    "knowledge/schemas/product-requirements-v1.schema.json",
+    "knowledge/schemas/component-screen-plan-v1.schema.json",
+    "knowledge/schemas/component-screen-result-v1.schema.json",
+    "scripts/component_screen.py",
+    "scripts/verify_component_screen_chain.py",
+    "tests/test_component_screen.py",
+    "docs/development/evidence/eda-r9-validation.json"
+  ]
+}

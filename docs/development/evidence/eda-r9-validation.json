@@ -1,0 +1,137 @@
+{
+  "actual_optimized_cli_chain": {
+    "archive_restore_equal": true,
+    "commands": 18,
+    "discovered_candidates": 2,
+    "doctors_passed": true,
+    "eda_design_invocations": 0,
+    "expected_failures": 1,
+    "fixture": "developer-authored-synthetic",
+    "kernel_sha256": "c5588bff574e18317ee0174f24b0df2e6eee0691325851486c5b73acce7c3e04",
+    "limits": [
+      "Structured requirements and parameter names are caller declarations, not automatic natural-language understanding.",
+      "Local discovery enumerates archived R7 packets; it does not search online communities or manufacturer catalogs.",
+      "Archived screening covers only the frozen input pool; completeness is not certified for the historic store or the open world.",
+      "Exact parameter suffix binding is a lexical convention, not proof of parameter or circuit function semantics.",
+      "Duplicate bound associations remain ambiguous; no first-result choice or score hides missing evidence.",
+      "Range-covered means all declared required range checks are covered, not functional, procurement or engineering approval.",
+      "Unimplemented hard requirements block the provisional range shortlist; preferences cannot cancel hard failures.",
+      "No chip selection decision, cost optimization, lock enforcement, simulation, EDA write or physical pin-pad mapping."
+    ],
+    "model_invocations": 0,
+    "pool_completeness": "not-certified",
+    "provisional_shortlist": 1,
+    "retrieval_units_unchanged": true,
+    "schema_version": 1,
+    "selection_decision": "not-made"
+  },
+  "date": "2026-12-09",
+  "fixture": "Developer-authored synthetic PDFs, fields and ENET; no independent human/blind labels",
+  "focused_tests": {
+    "duration_seconds": 23.705,
+    "failed": 0,
+    "passed": 17,
+    "private_log": ".runtime/jlceda-r9/focused-expanded.txt"
+  },
+  "host_invocation": "not-run",
+  "independent_ai_review": {
+    "cli_chain": {
+      "archive_restore_equal": true,
+      "candidates": 2,
+      "commands": 18,
+      "commands_log": "cli-chain/commands.json",
+      "doctors_passed": true,
+      "exit_code": 0,
+      "expected_failures": 1,
+      "pool_completeness": "not-certified",
+      "provisional_shortlist": 1,
+      "retrieval_units_unchanged": true,
+      "selection_decision": "not-made",
+      "summary": "cli-chain/summary.json"
+    },
+    "eda_design_invocations": 0,
+    "existing_focused_tests": {
+      "log": "focused-tests.log",
+      "methods": 17,
+      "optimization": "-O",
+      "passed": 17,
+      "seconds": 25.865
+    },
+    "fixture": "developer-authored-synthetic",
+    "frozen_pool_boundary": "Recomputed reduced frozen ref sets are allowed as another local evaluation; no historic or open-world completeness certification",
+    "git_publication_by_reviewer": false,
+    "independent_probes": {
+      "cases": [
+        "invalid-prioritized-over-outside",
+        "duplicate-lower-keeps-known-upper-failure",
+        "five-rehashed-semantic-tamper-variants",
+        "evaluation-requirements-and-screen-excluded-in-history",
+        "injected-kernel-error-keeps-record-set",
+        "four-invalid-record-envelope-variants"
+      ],
+      "initial_harness_error": {
+        "cause": "Reviewer used source_uri instead of uri for kb.add; fixed and reran in fresh probes-v2 directory",
+        "errors": 1,
+        "log": "independent-probes.log",
+        "passed": 5,
+        "product_defect": false,
+        "seconds": 8.349
+      },
+      "log": "independent-probes-v2.log",
+      "methods": 6,
+      "optimization": "-O",
+      "passed": 6,
+      "seconds": 8.659
+    },
+    "kernel_sha256": "c5588bff574e18317ee0174f24b0df2e6eee0691325851486c5b73acce7c3e04",
+    "model_invocations": 0,
+    "production_edits": false,
+    "report": "implementation-review.md",
+    "review_role": "ai-independent-reviewer",
+    "reviewed_hashes": "reviewed-hashes.json",
+    "schema_version": 1,
+    "stage": "EDA-R9",
+    "uncovered": [
+      "full-repository-suite",
+      "maximum-scale-stress",
+      "concurrent-mutation-races",
+      "real-process-timeout-or-crash",
+      "independent-kernel-rebuild",
+      "real-datasheet-accuracy",
+      "online-discovery",
+      "natural-language-requirements",
+      "final-component-selection",
+      "cost-and-procurement",
+      "simulation",
+      "lock-enforcement",
+      "host-write-and-readback",
+      "human-or-blind-labels"
+    ],
+    "unresolved_blocking_findings": [],
+    "verdict": "no-confirmed-unresolved-blocking-findings-within-reviewed-scope"
+  },
+  "limits": [
+    "Structured requirements and parameter names are caller declarations, not automatic natural-language understanding.",
+    "Local discovery enumerates archived R7 packets; it does not search online communities or manufacturer catalogs.",
+    "Archived screening covers only the frozen input pool; completeness is not certified for the historic store or the open world.",
+    "Exact parameter suffix binding is a lexical convention, not proof of parameter or circuit function semantics.",
+    "Duplicate bound associations remain ambiguous; no first-result choice or score hides missing evidence.",
+    "Range-covered means all declared required range checks are covered, not functional, procurement or engineering approval.",
+    "Unimplemented hard requirements block the provisional range shortlist; preferences cannot cancel hard failures.",
+    "No chip selection decision, cost optimization, lock enforcement, simulation, EDA write or physical pin-pad mapping."
+  ],
+  "model_configuration": {
+    "invocation": "not-run",
+    "model": null
+  },
+  "phase_id": "EDA-R9",
+  "private_cli_log": ".runtime/jlceda-r9-cli/commands.json",
+  "private_review_report": ".runtime/jlceda-r9-review/implementation-review.md",
+  "python_tests": {
+    "duration_seconds": 88.979,
+    "failed": 0,
+    "passed": 267,
+    "private_log": ".runtime/jlceda-r9/python-full-final.txt"
+  },
+  "scope": "Synthetic local candidate discovery, structured requirements, range screening and frozen archive/restore; no engineering acceptance"
+}
