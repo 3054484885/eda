@@ -30,6 +30,7 @@
     "整仓命令 python -m unittest discover -s tests -v：482 项通过，0 失败，312.616 秒；完整原始日志保留在 D 盘 .runtime/jlceda-r21-validation/full-tests.txt。",
     "R21 聚焦测试 10 项核心 + 4 项消费者 + 1 项 R20 兼容测试通过；只读独立审查再次运行核心 10/10 与消费者 4/4，并未复现高严重度或阻断级生产缺陷。",
     "真实资料隔离协议完成 51 次 CLI：46 次成功，5 次在仅替代 native-run 后按预期拒绝失效默认依赖；0 次意外结果。完整原始日志和协议库留在 .runtime/jlceda-r21-real-02。",
+    "GitHub Actions run 48180224808（run 54）针对代码提交 ec5b7f746a0862dcb09d166c208bfa5319f8adc2 已 completed/success；内核构建、整仓行为测试、EDA 适配器合成测试和阶段反馈检查步骤全部成功。公开范围见 docs/development/evidence/eda-r21-publication.json。",
     "完整备份恢复后的 126 个权威文件一致，793 个检索单元快照一致；原始来源库未改动，v3 保持并存，字段上下文与来源链可回读。",
     "对一份已观察制造商 PDF 使用显式开发计划得到 6 个 known 词法候选与 2 个 unknown；所有字段保持 extracted/requires-review。声明式合成模块包含完整来源链；R8 两个边界均无资格、available 值均为 null，计算状态为 indeterminate。该协议没有测量 AI 准确率或工程资格。",
     "首次协议的验证预期错误要求 unknown；按既有 R8 合同修正协议断言后，在全新隔离目录重跑通过。该问题属于测试 oracle 修正，不是生产代码问题。"

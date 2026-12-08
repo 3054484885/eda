@@ -2,6 +2,22 @@
   "schema_version": 1,
   "phase_id": "EDA-R21",
   "status": "completed",
+  "github_actions": {
+    "workflow": "Stage feedback",
+    "run_id": 48180224808,
+    "run_number": 54,
+    "head_sha": "ec5b7f746a0862dcb09d166c208bfa5319f8adc2",
+    "status": "completed",
+    "conclusion": "success",
+    "successful_steps": [
+      "Build exact decimal C++ consumer kernel",
+      "Behavioral tests",
+      "Native EDA adapter synthetic contract and transport tests",
+      "Validate stage reports and changed-code feedback"
+    ],
+    "observed_at_utc": "2026-12-08T22:56:56Z",
+    "scope": "Public synthetic and behavioral checks; no licensed originals, real EDA host or hardware acceptance"
+  },
   "evidence_kind": "sanitized-development-protocol-summary",
   "full_suite": {
     "command": "python -m unittest discover -s tests -v",
