@@ -73,6 +73,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_enet_module_chain.py --report .runtime/jlceda-r5-ci/synthetic-enet-report.json --component-id alpha --run-dir .runtime/jlceda-r6-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_module_evidence_chain.py --run-dir .runtime/jlceda-r7-ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate stage reports and changed-code feedback
         env:
           PUSH_BASE: ${{ github.event.before }}

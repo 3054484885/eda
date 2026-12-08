@@ -62,3 +62,5 @@ EDA-R5实现提交23b51a1的首次CI48091406715失败于旧同刻导入测试；
 EDA-R6 新增 [模块候选证据 JSON](../knowledge/enet-module-candidate-v1.md)：本地220项Python及53项Node通过，实际14命令恢复链含3次预期拒绝、双doctor及查询一致。仅完成离线显式子图子包；自动模块识别、泛语义图检索、真实四层工程及整体Agent未完成。非事务导入失败可能使旧候选暂时仅能历史访问。
 
 EDA-R6实现提交13086353d806b4798772d674e583f177918d894f已核对远端main；Actions48096954923运行及job报告completed/success，但API步骤详情未一致收敛，各远端步骤逐项状态尚未确认，见 [发布回执](../development/evidence/eda-r6-publication.json)。本地220项Python、53项Node与实际CLI恢复证据独立保留。
+
+EDA-R7 新增 [模块/手册字段证据包](../knowledge/module-evidence-v1.md)：显式组件/引脚关联v2/v3字段，多来源完整依赖、逐项有效性和许可、原文/工况/语义保留，冲突与未知分开。最终235项Python及实际16命令/3预期拒绝CLI恢复通过。仅完成合成显式关联；自动发现、工况兼容、真实四层工程与整体Agent未完成。

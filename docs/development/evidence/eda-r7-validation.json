@@ -1,0 +1,58 @@
+{
+  "phase_id": "EDA-R7",
+  "date": "2026-12-09",
+  "scope": "Synthetic explicit module/datasheet field association and authoritative multi-source reconstruction",
+  "python": "3.14.6",
+  "python_tests": {
+    "passed": 235,
+    "failed": 0,
+    "duration_seconds": 58.287,
+    "private_log": ".runtime/jlceda-r7/python-full-final.txt"
+  },
+  "actual_optimized_cli_chain": {
+    "association_states_checked": [
+      "exact-identities",
+      "identity-conflict",
+      "identity-unresolved"
+    ],
+    "both_doctors_ok": true,
+    "commands": 16,
+    "expected_failures": 3,
+    "host_invocation": "not-run",
+    "model_invocation": "not-run",
+    "packet_record_id": "5a565de402ceb630b351acbf8c5a7022db282ab10a56e3abeff74250f0580604",
+    "restored_packet_and_provenance_identical": true,
+    "scope": "Synthetic explicit module/datasheet associations; not recognition accuracy or engineering acceptance",
+    "searchable_units_unchanged": true,
+    "source_support_count": 2,
+    "unlinked_components": [
+      "unlinked"
+    ]
+  },
+  "private_cli_log": ".runtime/jlceda-r7-cli-frozen/commands.json",
+  "fixture": "tests/test_module_evidence.py:create_fixture; developer-authored synthetic PDF, field labels and ENET, not blind labels",
+  "model_configuration": {
+    "invocation": "not-run",
+    "model": null
+  },
+  "host_invocation": "not-run",
+  "limits": [
+    "Explicit mappings, not automatic reference module or datasheet extraction.",
+    "Identity equality is declared-property consistency, not physical mapping or engineering approval.",
+    "Operating-condition compatibility not evaluated; candidate-unreviewed retained.",
+    "Multi-record import nontransactional: partial plan can hide old active packet; historical access/retry tested.",
+    "Public results isolated from same-operation cached evidence.",
+    "Composite license directs per-dependency review; no new rights granted.",
+    "No real four-layer power case, independent human labels, simulation, ERC/DRC or manufacturing acceptance."
+  ],
+  "independent_ai_review": {
+    "verdict": "no-confirmed-unresolved-blocking-findings-within-reviewed-scope",
+    "focused_passed": 15,
+    "duration_seconds": 9.988,
+    "independent_cli_commands": 16,
+    "expected_failures": 3,
+    "return_isolation_defect": "fixed-and-independently-reverified",
+    "private_report": ".runtime/jlceda-r7-review/final-review.json",
+    "scope": "AI review and synthetic integrity/restore checks only, not human or engineering certification"
+  }
+}

@@ -159,3 +159,5 @@ python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode 
 M2-B1 新增 [多通道候选池与相关性评审](retrieval-pool-v1.md)。使用独立 retrieval_pool.py CLI，复用当前1.7.0索引和冻结合同；不改索引配置、不要求重新编码。真实待审池是标注准备，未产生新准确率。
 
 EDA-R6 新增 [模块候选证据 JSON](enet-module-candidate-v1.md)：显式器件子图、完整导出边界、不可变归档与精确查询。非事务导入失败及历史恢复规则见合同；自动模块识别与工程验证仍待完成。
+
+EDA-R7 新增 [模块与手册字段证据关联](module-evidence-v1.md)：显式组件/引脚→字段v2/v3，原文支持、工况、语义诊断、未知/冲突及许可保留；默认检查多来源依赖有效性。尚无自动发现、工况兼容判断或工程验收。
