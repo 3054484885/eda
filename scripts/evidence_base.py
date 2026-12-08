@@ -23,8 +23,9 @@ from jsonschema.exceptions import ValidationError
 
 import kb
 import structure_chunks as sc
+import field_semantics as fs
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
@@ -278,19 +279,39 @@ def assertion_identity(field, source, version):
 def make_field_unit_v2(root, record, assertions, field):
     if record.get("derived_from") != assertions["structure_record_id"]:
         raise ValueError("Assertion record parent does not match structure revision")
-    _, source = load_structure(root, assertions["structure_record_id"])
+    document, source = load_structure(root, assertions["structure_record_id"])
     supports = [resolve_anchor(root, a) for a in assertion_anchors(field)]
     locator = supports[0] if supports else {"structure_record_id": assertions["structure_record_id"]}
-    identity_status = assertion_identity(field, source, 2)
+    version = assertions["schema_version"]
+    identity_status = assertion_identity(field, source, version)
+    semantic = fs.check(field, version, document, identity_status)
     text = json.dumps({**field, "identity_status": identity_status,
+                       "semantic_check": semantic,
                        "review_authentication": "unverified"}, ensure_ascii=False, allow_nan=False)
     metadata = {**source.get("metadata", {}), **field["entity"], "field": field["field"],
                 "category": field["category"], "assessment": field["assessment"],
-                "value_state": field["value_state"], "identity_status": identity_status}
+                "value_state": field["value_state"], "identity_status": identity_status,
+                "semantic_state": semantic["state"]}
     return make_unit(record, source, "field", text, locator, field=field, supports=supports,
-                     assertion_schema_version=2, identity_status=identity_status, value_state=field["value_state"],
+                     assertion_schema_version=version, identity_status=identity_status, value_state=field["value_state"],
+                     semantic_check=semantic,
                      review_authentication="unverified", metadata=metadata,
                      preview_record_id=locator.get("preview_record_id"))
+
+
+def make_field_unit_v1(root, record, field):
+    evidence = field["evidence"]
+    structure, source = load_structure(root, evidence["structure_record_id"])
+    support = resolve_anchor(root, evidence)
+    semantic = fs.check(field, 1, structure, "legacy-unspecified")
+    text = json.dumps({**{k: field[k] for k in ["entity", "field", "value", "unit", "conditions", "category"]},
+                       "semantic_check": semantic}, ensure_ascii=False)
+    return make_unit(record, source, "field", text, {**evidence, "bbox": support["bbox"]},
+                     field=field, preview_record_id=support.get("preview_record_id"),
+                     assertion_schema_version=1, value_state="legacy-unspecified", identity_status="legacy-unspecified",
+                     review_authentication="unverified", semantic_check=semantic,
+                     metadata={**source.get("metadata", {}), **field["entity"], "field": field["field"],
+                               "category": field["category"], "assessment": field["assessment"], "semantic_state": semantic["state"]})
 
 
 def checked_cached_unit(root, unit):
@@ -306,47 +327,47 @@ def checked_cached_unit(root, unit):
             raise ValueError("Cached layout does not match immutable structure; rebuild index")
     if record["kind"] == "field-assertions":
         assertions = read_json(artifact)
-        if assertions.get("schema_version") == 2:
-            validate_assertions(root, assertions)
-            if encode(unit.get("field")) not in {encode(f) for f in assertions["fields"]}:
-                raise ValueError("Indexed field does not match immutable assertions")
-            if unit["field"]["assessment"] == "rejected":
-                raise ValueError("Rejected field cannot be an indexed candidate")
-            expected = make_field_unit_v2(root, record, assertions, unit["field"])
-            if expected != unit:
-                raise ValueError("Cached field or supports do not match immutable assertions; rebuild index")
+        validate_assertions(root, assertions)
+        if encode(unit.get("field")) not in {encode(f) for f in assertions["fields"]}:
+            raise ValueError("Indexed field does not match immutable assertions")
+        version = assertions["schema_version"]
+        if version >= 2 and unit["field"]["assessment"] == "rejected":
+            raise ValueError("Rejected field cannot be an indexed candidate")
+        expected = make_field_unit_v2(root, record, assertions, unit["field"]) if version >= 2 else make_field_unit_v1(root, record, unit["field"])
+        if encode(expected) != encode(unit):
+            raise ValueError("Cached field or supports do not match immutable assertions; rebuild index")
     return unit
 
 
 def validate_assertions(root, assertions):
     from jsonschema import Draft202012Validator, FormatChecker
     version = assertions.get("schema_version")
-    if type(version) is not int or version not in {1, 2}:
+    if type(version) is not int or version not in {1, 2, 3}:
         raise ValueError("Unsupported field assertions version")
-    name = "field-assertions-v2.schema.json" if version == 2 else "field-assertions.schema.json"
+    name = f"field-assertions-v{version}.schema.json" if version >= 2 else "field-assertions.schema.json"
     schema = read_json(Path(__file__).resolve().parents[1] / "knowledge/schemas" / name)
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(assertions)
     encode(assertions)  # Reject NaN/Infinity before any store write.
-    if version == 2:
-        _, source = load_structure(root, assertions["structure_record_id"])
+    if version >= 2:
+        document, source = load_structure(root, assertions["structure_record_id"])
         if source["sha256"] != assertions["source_sha256"]:
             raise ValueError("Assertion source hash mismatch")
     for field in assertions["fields"]:
-        if version == 2:
+        if version >= 2:
             assertion_identity(field, source, version)
             for value in [field["reason"], *[v for v in field["entity"].values() if isinstance(v, str)]]:
                 if not value.strip():
                     raise ValueError("Blank identity or reason")
         for anchor in assertion_anchors(field):
-            if version == 2 and anchor["structure_record_id"] != assertions["structure_record_id"]:
+            if version >= 2 and anchor["structure_record_id"] != assertions["structure_record_id"]:
                 raise ValueError("Assertion set must bind one structure revision")
             resolve_anchor(root, anchor)
-        if version == 2 and field["value_state"] == "nc":
+        if version >= 2 and field["value_state"] == "nc":
             if not re.search(r"\bNC\b|\bno[ -]+connect(?:ion)?\b|\bnot[ -]+connected\b", field["evidence"]["quote"], re.I):
                 raise ValueError("NC requires explicit source wording")
         if field["assessment"] in {"reviewed", "validated"} and not field.get("review"):
             raise ValueError("Reviewed fields require an explicit reviewer and method")
-        if version == 2 and field.get("review"):
+        if version >= 2 and field.get("review"):
             if any(not field["review"][k].strip() for k in ["reviewer", "method"]):
                 raise ValueError("Blank review declaration")
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", field["review"]["reviewed_at"]):
@@ -354,6 +375,11 @@ def validate_assertions(root, assertions):
             timestamp = dt.datetime.fromisoformat(field["review"]["reviewed_at"].replace("Z", "+00:00"))
             if timestamp.tzinfo is None:
                 raise ValueError("Review time requires a timezone")
+        if version == 3:
+            semantic = fs.check(field, version, document, assertion_identity(field, source, version))
+            if semantic["state"] == "contradicted":
+                reasons = [c["reason"] for c in semantic["checks"] if c["state"] == "contradicted"]
+                raise ValueError("Semantic contradiction: " + ", ".join(reasons))
     return True
 
 
@@ -361,8 +387,21 @@ def import_assertions(root, path):
     assertions = read_json(path)
     validate_assertions(root, assertions)
     parent = assertions.get("structure_record_id") or assertions["fields"][0]["evidence"]["structure_record_id"]
+    reports = assertion_semantics(root, assertions)
     return {"ok": True, "record_id": save_artifact(root, assertions, f"assertions://{assertions['set_id']}",
-                                                   "field-assertions", parent, "assertions.json")}
+                                                   "field-assertions", parent, "assertions.json"), "semantic_checks": reports}
+
+
+def assertion_semantics(root, assertions):
+    validate_assertions(root, assertions)
+    out = []
+    for field in assertions["fields"]:
+        structure_id = assertions.get("structure_record_id") or field["evidence"]["structure_record_id"]
+        document, source = load_structure(root, structure_id)
+        report = fs.check(field, assertions["schema_version"], document,
+                          assertion_identity(field, source, assertions["schema_version"]))
+        out.append({"field": field["field"], "semantic_check": report})
+    return out
 
 
 def lineage(record, records):
@@ -454,7 +493,7 @@ def build_index(root):
                 fields = read_json(load_record(root, record["record_id"])[1])
                 validate_assertions(root, fields)
                 for field in fields["fields"]:
-                    if fields["schema_version"] == 2:
+                    if fields["schema_version"] >= 2:
                         if field["assessment"] == "rejected":
                             continue
                         structure_id = fields["structure_record_id"]
@@ -466,16 +505,7 @@ def build_index(root):
                     evidence = field["evidence"]
                     if evidence["structure_record_id"] not in active_ids:
                         continue
-                    structure, source = load_structure(root, evidence["structure_record_id"])
-                    page = structure["pages"][evidence["page"] - 1]
-                    block = next(b for b in page["blocks"] + page["tables"] if b["id"] == evidence["block_id"])
-                    text = json.dumps({k: field[k] for k in ["entity", "field", "value", "unit", "conditions", "category"]}, ensure_ascii=False)
-                    unit = make_unit(record, source, "field", text, {**evidence, "bbox": block["bbox"]},
-                                     field=field, preview_record_id=page.get("preview_record_id"),
-                                     assertion_schema_version=1, value_state="legacy-unspecified",
-                                     identity_status="legacy-unspecified", review_authentication="unverified",
-                                     metadata={**source.get("metadata", {}), **field["entity"], "field": field["field"],
-                                               "category": field["category"], "assessment": field["assessment"]})
+                    unit = make_field_unit_v1(root, record, field)
                     units[unit["chunk_id"]] = unit
                 continue
             if record["kind"] in EXCLUDED_KINDS or not record.get("text_encoding"):
@@ -512,6 +542,9 @@ def build_index(root):
                         "config_id": identity({"version": VERSION, "max_chars": 1400, "rrf_k": 60,
                                                "structure_chunk_version": sc.VERSION,
                                                "structure_chunk_sha256": kb.file_digest(Path(sc.__file__)),
+                                               "semantic_ruleset": fs.VERSION,
+                                               "semantic_rules_sha256": kb.file_digest(Path(fs.__file__)),
+                                               "field_schema_v3_sha256": kb.file_digest(Path(__file__).resolve().parents[1] / "knowledge/schemas/field-assertions-v3.schema.json"),
                                                "implementation_sha256": kb.file_digest(Path(__file__)),
                                                "store_tokenizer_sha256": kb.file_digest(Path(kb.__file__))})}
                 for k, v in meta.items():
@@ -659,7 +692,7 @@ def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=
         if not page_keys:
             page_keys = {(row["source_record_id"], row["locator"].get("page", "text"))}
         if any(per_page.get(key, 0) >= max_per_page for key in page_keys):
-            label = "field" if row.get("assertion_schema_version") == 2 else "layout" if row.get("structure_chunk_version") else "unit"
+            label = "field" if row.get("assertion_schema_version") in {2, 3} else "layout" if row.get("structure_chunk_version") else "unit"
             omissions.append({"chunk_id": row["chunk_id"], "reason": f"complete-{label}-evidence-page-cap"})
             continue
         tag = "E" + str(len(blocks) + 1)
@@ -667,17 +700,18 @@ def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=
         body = json.dumps({"table_evidence": row["table_evidence"], "supports": row["supports"]}, ensure_ascii=False) if "table_evidence" in row else row["text"]
         block = header + body + "\n"
         if used + len(block) > budget:
-            label = "field" if row.get("assertion_schema_version") == 2 else "layout" if row.get("structure_chunk_version") else "unit"
+            label = "field" if row.get("assertion_schema_version") in {2, 3} else "layout" if row.get("structure_chunk_version") else "unit"
             omissions.append({"chunk_id": row["chunk_id"], "reason": f"complete-{label}-evidence-exceeds-budget"})
             continue  # Never truncate an evidence group to fit.
         blocks.append(block)
         selected.append({"citation_id": tag, "chunk_id": row["chunk_id"], "source_record_id": row["source_record_id"],
                          "source_sha256": row["source_sha256"], "locator": row["locator"],
+                         **({"semantic_check": row["semantic_check"]} if "semantic_check" in row else {}),
                          **({"supports": row["supports"], "semantic_status": row["table_evidence"]["semantic_status"]}
                             if "table_evidence" in row else {}),
                          **({"supports": row["supports"], "value_state": row["value_state"],
                              "identity_status": row["identity_status"], "review_authentication": "unverified"}
-                            if row.get("assertion_schema_version") == 2 else {})})
+                            if row.get("assertion_schema_version") in {2, 3} else {})})
         used += len(block)
         for key in page_keys:
             per_page[key] = per_page.get(key, 0) + 1
@@ -911,7 +945,7 @@ def resolve(root, chunk_id):
         supports = [resolve_anchor(root, a) for a in unit["supports"]]
         if encode(supports) != encode(unit["supports"]):
             raise ValueError("Indexed table supports mismatch")
-    if unit.get("assertion_schema_version") == 2:
+    if unit.get("assertion_schema_version") in {2, 3}:
         assertions = read_json(artifact)
         validate_assertions(root, assertions)
         if unit["field"] not in assertions["fields"]:

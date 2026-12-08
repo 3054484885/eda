@@ -31,6 +31,10 @@ async function show(row){
     panel.append(el('small','来源 SHA-256: '+current.source_sha256));
     if(current.kind==='field'){
       panel.append(el('p',`值状态：${current.value_state} · 身份：${current.identity_status} · 审核声明：${current.field.assessment}`));
+      if(current.semantic_check){
+        panel.append(el('p',`参数支持检查：${current.semantic_check.state}（规则结果，不代表工程验证）`));
+        panel.append(el('pre',JSON.stringify(current.semantic_check,null,2)));
+      }
     }
     if(current.table_evidence){
       const layout=current.table_evidence;

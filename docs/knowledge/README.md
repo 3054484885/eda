@@ -8,6 +8,8 @@
 
 T02 新增 [结构证据 v2](structure-evidence-v2.md)：PDF 完整文本块、完整表行组与重复表头/单位、行列坐标、未分类页上下文、跨页续表候选。新 parser 产生新结构，不改写旧对象；当前代码 1.2.0，旧索引需重建。74 项合成回归与原生长表 CLI 恢复通过，不等于真实参数识别准确率。
 
+T03 新增 [字段语义 v3](field-semantics-v3.md)：显式表格单元绑定与值/参数/列/单位/类别/条件/身份规则，v3 明确矛盾拒绝导入；旧 v1/v2 保留并显示诊断。semantic_check 随字段输出，支持 `--filter semantic_state=rule-supported` 或 `contradicted`。rule-supported 仅有限规则支持，不能当工程验证。当前代码 1.3.0，须重建索引；原生 PDF/CLI 的 6 次预期失败和 14 次成功已验证，未执行通用模型识别。
+
 交付日期：2026-12-08。根目录：`D:\eda agent\knowledge`。本版是贯穿资料、器件、参考电路和 EDA 工程证据的本地基础设施；不自动运行参赛 Agent 或修改原 PCB。
 
 ## 目录与权威数据
@@ -85,7 +87,7 @@ python scripts/evidence_base.py import-assertions path/to/fields.json
 python scripts/evidence_base.py index
 ```
 
-导入拒绝不存在的页/块以及不出现在该块里的引文。这个检查证明字面支持位置，不证明“3.6 V”必然属于所声称的语义字段，甚至不会核对 value 是否出现在引文中。所有本轮 SHTC3 样例均保留 extracted 状态，其字段值、引脚名和引用块 ID 直接写在样例脚本中；不是程序根据手册单元格推导出的结果，未运行通用 AI 识别器。reviewed/validated 需要 reviewer/method，但本地文件不提供身份认证签名，不能当作组织审批系统。
+导入拒绝不存在的页/块以及不出现在该块里的引文。旧 v1/v2 按原合同归档，T03 新增数值缺证诊断但不改写旧字段；出现数值仍需复查。v3 可按显式绑定检查原表单元、统计列、单位和有限类别/条件；错误拒绝，无法理解则复查。具体边界见字段语义 v3。所有历史 SHTC3 样例仍是 extracted，字段值、引脚名和引用位置来自显式样例，不是通用 AI 识别结果。reviewed/validated 本地声明没有身份认证签名，不能当组织审批系统。
 
 推荐上限 3.6 V 与绝对极限 4 V 分开存储；不同条件不自动合并。相同 entity/field/category/conditions 的不同值进入冲突列表，不根据置信分数自动覆盖。当前冲突只做严格键比较，尚不处理“3.3 V = 3300 mV”与自然语言条件同义；这些情况仍需显式规范化和核对。
 

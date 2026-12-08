@@ -39,6 +39,13 @@ await sandbox.show({chunk_id:'synthetic'});
 assert.equal(all(panel).filter(n=>n.tag==='img').length,0);
 assert.ok(text(panel).includes('unknown'));
 assert.ok(text(panel).includes('不代表 NC 或零'));
+resolved={evidence:{source_record_id:'synthetic',source_sha256:'synthetic',kind:'field',value_state:'known',
+  identity_status:'unresolved',field:{assessment:'extracted'},text:'candidate 999 V',
+  semantic_check:{state:'contradicted',checks:[{reason:'exact-bound-cell-number'}]}},supports};
+await sandbox.show({chunk_id:'synthetic-semantic'});
+assert.ok(text(panel).includes('contradicted'));
+assert.ok(text(panel).includes('不代表工程验证'));
+assert.ok(text(panel).includes('exact-bound-cell-number'));
 resolved={evidence:{source_record_id:'synthetic',source_sha256:'synthetic',kind:'table',text:'synthetic row group',
   table_evidence:{header_status:'unknown',continuation_candidates:[{state:'candidate'}],boundaries:['header-unresolved-whole-table']}},supports};
 await sandbox.show({chunk_id:'synthetic-table'});
@@ -52,4 +59,4 @@ assert.ok(text(panel).includes('需要原页核对'));
 assert.equal(document.getElementById('error').textContent,'');
 console.log(JSON.stringify({schema_version:1,node:process.version,scope:'Scripted DOM only; no visual/browser acceptance',
   supports_rendered:2,unknown_preserved:true,source_markup_remains_text:true,
-  table_candidate_and_unknown_boundaries_rendered:true},null,2));
+  table_candidate_and_unknown_boundaries_rendered:true,semantic_diagnostics_rendered:true},null,2));
