@@ -29,7 +29,8 @@
     "全套130项通过，36.121秒，Python3.14.6 exit0；含12项新增操作内验证专项。原118项回归覆盖字段语义、标签后代、旧修订及两路词法破坏等行为。",
     "独立AI审查九个完整集合/伪装/过滤篡改拒绝探针及A-B-A、异常、跨操作损坏通过；schema冻结原反例修复后重放通过。不是人审或独立标签。",
     "同一1191单元CLI墙钟：index3.781秒、fields5.161秒、search混合5.884秒、conflicts5.163秒；原约124/210/174秒。单次本机文件系统已缓存运行，无p95/容量结论。",
-    "真实18步exit0，总87.672秒；旧fields、known resolve、混合排名和context证据相等，导出与冻结单元相等，重建/恢复冻结身份及载荷相等，恢复fields相等，两边doctor通过。原65页未重新解析，复用T05-A冻结原件和结构。"
+    "真实18步exit0，总87.672秒；旧fields、known resolve、混合排名和context证据相等，导出与冻结单元相等，重建/恢复冻结身份及载荷相等，恢复fields相等，两边doctor通过。原65页未重新解析，复用T05-A冻结原件和结构。",
+    "实现提交cac909cc656b892d9c6ab2d526fc32d5bda50e8a已核对远端main；GitHub Actions run48059526455 completed/success，包含行为链与阶段反馈检查。该CI观测只绑定实现提交，发布回执另属文档提交。"
   ],
   "remaining_limits": [
     "目前是有限规则标量候选消费链，没有真实语义编码器、OCR、通用数据手册理解或自动电路拓扑；未知项仍保留。",
@@ -56,6 +57,7 @@
     "docs/development/t05b-review.md",
     "docs/development/evidence/t05b-real.json",
     "docs/development/evidence/t05b-tests.json",
-    "docs/development/evidence/t05b-unittest.txt"
+    "docs/development/evidence/t05b-unittest.txt",
+    "docs/development/evidence/t05b-publication.json"
   ]
 }

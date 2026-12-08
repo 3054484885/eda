@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "implementation_commit": "cac909cc656b892d9c6ab2d526fc32d5bda50e8a",
+  "remote_main_verified": true,
+  "ci": {
+    "id": 48059526455,
+    "status": "completed",
+    "conclusion": "success",
+    "head_sha": "cac909cc656b892d9c6ab2d526fc32d5bda50e8a"
+  },
+  "scope": "Implementation commit CI observed; this receipt is published in a later documentation commit and does not assert that later commit CI has run."
+}
