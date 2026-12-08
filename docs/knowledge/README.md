@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R19B 新增 [可选原生统计列候选](native-stat-candidates-v1.md)：完整原表/原词/坐标、MIN/TYP 冲突拒绝、不可变 JSON 报告和原 PDF 恢复重算。当前仅结构几何，未产出语义字段；真实开发样本 27 个推断候选均需复核。见 [反馈](../progress/2026-12-09-EDA-R19B.md)。
+
 EDA-R19 进行中：[真实手册统计列实验与接入门槛](native-stat-recovery-design.md) 已记录合并格缺口及 MIN/TYP 误归列反例。当前仅研发设计，未接入生产解析或语义字段；候选数量不构成识别准确率。见 [反馈](../progress/2026-12-09-EDA-R19.md)。
 
 EDA-R18 新增 [JSON 数值评估计划](spice-numerical-evaluation-v1.md) 与 [不可变实验包归档/重算](spice-evaluation-evidence-v1.md)：复用 R17 原始波形，验证运行包、来源与实现身份，按显式阈值返回 pass/fail/unknown。归档恢复后重算一致，评估内容不进入资料检索；这是已见开发数据上的数值比较，模型适用性与真实工程验收仍未完成，见 [反馈](../progress/2026-12-09-EDA-R18.md)。
