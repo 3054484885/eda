@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Build exact decimal C++ consumer kernel
+        shell: pwsh
+        run: |
+          . ./scripts/project-env.ps1
+          ./core/range/build.ps1
       - name: Behavioral tests
         # Tests generate synthetic documents; original licensed sources stay private.
         # All project-controlled CI outputs also stay on D:.
@@ -29,6 +34,10 @@ jobs:
           ./.venv/Scripts/python.exe -m pip install -r requirements.txt -c requirements-evidence.constraints.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m unittest core.range.tests.test_cli -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_range_constraint_chain.py --kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --run-dir .runtime/jlceda-r8-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/verify_public_baseline.py --run-dir .runtime/t00-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

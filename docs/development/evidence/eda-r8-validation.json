@@ -1,0 +1,108 @@
+{
+  "phase_id": "EDA-R8",
+  "date": "2026-12-09",
+  "scope": "Synthetic evidence-qualified range checks, exact C++ arithmetic and immutable recomputation/restore; no engineering acceptance",
+  "python_tests": {
+    "passed": 250,
+    "failed": 0,
+    "duration_seconds": 76.856,
+    "private_log": ".runtime/jlceda-r8/python-full-final.txt"
+  },
+  "actual_optimized_cli_chain": {
+    "archive_restore_equal": true,
+    "commands": 15,
+    "doctors_passed": true,
+    "eda_design_invocations": 0,
+    "expected_failures": 1,
+    "fixture": "developer-authored-synthetic",
+    "kernel_sha256": "c5588bff574e18317ee0174f24b0df2e6eee0691325851486c5b73acce7c3e04",
+    "limits": [
+      "Caller selects the component, parameter fields and operating conditions; no automatic parameter discovery.",
+      "Only rule-supported recommended component-level min/max fields with matching identities and explicit equal conditions enter arithmetic.",
+      "Exact condition JSON equality is a declaration comparison, not a temperature/load range or applicability proof.",
+      "Arithmetic compares stored decimal representations; earlier numeric JSON rounding cannot be recovered.",
+      "No engineering approval, chip selection, module reuse approval, simulation, ERC/DRC or host modification.",
+      "Recomputation requires the same caller-trusted local kernel executable; its hash is provenance, not code authentication."
+    ],
+    "model_invocations": 0,
+    "retrieval_units_unchanged": true,
+    "schema_version": 1
+  },
+  "private_cli_log": ".runtime/jlceda-r8-cli/commands.json",
+  "independent_ai_review": {
+    "verdict": "no-confirmed-unresolved-blocking-findings-within-reviewed-scope",
+    "execution": {
+      "build": {
+        "ctest_total": 1,
+        "result": "passed",
+        "note": "Build script itself re-loads project-env, resetting compiler TEMP to shared D: .runtime/tmp; final build products in review directory",
+        "ctest_passed": 1,
+        "command": "core/range/build.ps1 -BuildDirectory D:/gptwork/eda-core/eda/.runtime/jlceda-r8-review/build",
+        "log": "independent-build.txt"
+      },
+      "native_assertions": {
+        "passed": 39,
+        "release_assertions": "custom expect throws; not disabled by NDEBUG",
+        "log": "core-unit-tests.txt"
+      },
+      "core_blackbox": {
+        "kernel": "independently built executable",
+        "seconds": 2.285,
+        "decimal_oracle_cases": 160,
+        "log": "core-cli-tests.txt",
+        "passed": true,
+        "test_methods": 7,
+        "optimized_python": true
+      },
+      "focused_consumer": {
+        "kernel": "independently built executable",
+        "seconds": 13.368,
+        "log": "final-focused-tests.txt",
+        "note": "Production tests copied; only ROOT/import and temporary directory paths adapted",
+        "failed": 0,
+        "passed": 15,
+        "optimized_python": true
+      },
+      "cli_chain": {
+        "commands": 15,
+        "optimized_python": true,
+        "expected_failures": 1,
+        "log": "independent-cli-chain/commands.json",
+        "summary": "independent-cli-chain/summary.json",
+        "retrieval_units_unchanged": true,
+        "archive_restore_equal": true,
+        "both_doctors_ok": true
+      },
+      "additional_kernel_probe": {
+        "decimal_oracle_cases": 300,
+        "log": "kernel-probe.json",
+        "mismatches": 0,
+        "fixed_seed": 7048
+      },
+      "additional_consumer_probes": {
+        "log": "consumer-probe-results.json",
+        "cases": [
+          "different eligible parameter families rejected",
+          "same entities and conditions from distinct source records remain indeterminate and both bounds ineligible",
+          "rejected fields remain indeterminate",
+          "unknown fields remain indeterminate"
+        ]
+      }
+    },
+    "private_report": ".runtime/jlceda-r8-review/final-review.json"
+  },
+  "fixture": "Developer-authored synthetic PDF, labels and ENET; not independent human or blind labels",
+  "model_configuration": {
+    "invocation": "not-run",
+    "model": null
+  },
+  "host_invocation": "not-run",
+  "limits": [
+    "Caller selects the component, parameter fields and operating conditions; no automatic parameter discovery.",
+    "Only rule-supported recommended component-level min/max fields with matching identities and explicit equal conditions enter arithmetic.",
+    "Exact condition JSON equality is a declaration comparison, not a temperature/load range or applicability proof.",
+    "Arithmetic compares stored decimal representations; earlier numeric JSON rounding cannot be recovered.",
+    "No engineering approval, chip selection, module reuse approval, simulation, ERC/DRC or host modification.",
+    "Recomputation requires the same caller-trusted local kernel executable; its hash is provenance, not code authentication."
+  ]
+}

@@ -1,0 +1,3 @@
+# Preserve the exact upstream bytes recorded in provenance.json on Windows.
+third_party/nlohmann-json/json.hpp -text
+third_party/nlohmann-json/LICENSE.MIT -text whitespace=-blank-at-eol

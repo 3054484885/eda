@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R8",
+  "title": "JSON证据消费者与C++20精确参数区间检查",
+  "date": "2026-12-09",
+  "status": "completed",
+  "scope": "关闭显式字段/条件资格、单维闭区间计算、可重算归档恢复工作包；不关闭真实选型、工况推理、M3或整体Agent。",
+  "work_completed": [
+    "新增四份版本化JSON合同；显式指定R7关联、组件与min/max字段、需求和条件，保留完整原文支持及资格诊断。",
+    "C++20内核使用有界十进制字符串精确比较V/mV/uV、A/mA/uA，结果区分covered/outside/indeterminate/invalid；真实Python消费者调用，未建立第二数值权威。",
+    "单条不可变pipeline-run嵌入规范化计划及计算/内核身份，读取时重建R7与数值结果；默认active、历史、评测隔离、深复制及不重复检索。",
+    "加入实际-O CLI归档恢复链、原生构建/黑盒/消费者失败测试与CI构建入口。"
+  ],
+  "problems": [
+    "字段身份一致不代表推荐范围、条件覆盖或工程合格；原JSON number可能已有舍入。",
+    "缺界、反序、维度不同和极限/典型值不能隐藏；不同源或参数不能拼成一个适用范围。",
+    "跨语言存在版本1.0/重复键/Unicode字符和类型漂移，机器合同需要真实CLI验证。",
+    "当前缺少用户指定四层电源原工程、独立标签与仿真模型适用证据。"
+  ],
+  "solutions": [
+    "资格与数学结果分开，仅有限规则支持的recommended组件级字段及非空相同条件声明进入运算；工程/条件适用性均not-evaluated。",
+    "精确闭区间规则：无已知违反但缺界为indeterminate，已知越界优先缺界；反序/维度错误invalid；跨源撤资格、跨参数族拒绝。",
+    "采用固定MIT JSON parser，严格版本/对象键/重复键/深度和资源预算，Schema及黑盒覆盖；resolve全量重算拒绝重新哈希的伪结果。",
+    "继续以明确合成资料验证基础组件，真实案例和识别准确率保持待验，不改成假通过。"
+  ],
+  "validation": [
+    "最终Python全套250项通过，76.856秒，exit0；本轮无TS生产修改，没有将历史Node成绩当新增测试。",
+    "实际-O CLI15条命令含1次预期拒绝；覆盖closed边界、极小越界、反序及条件不符，原库/恢复库doctor通过，结果和来源一致且检索单元不增。",
+    "独立AI自建Release内核：CTest1/1、39原生断言、7黑盒（160组Decimal对照）通过；另300组对照零差异，15项-O消费端测试13.368秒通过。",
+    "独立AI实际15命令恢复链含1预期拒绝，跨族/跨来源/rejected/unknown反例通过；范围内无确认未解决阻断。不构成人审、工业认证或模型准确率。"
+  ],
+  "remaining_limits": [
+    "Caller selects the component, parameter fields and operating conditions; no automatic parameter discovery.",
+    "Only rule-supported recommended component-level min/max fields with matching identities and explicit equal conditions enter arithmetic.",
+    "Exact condition JSON equality is a declaration comparison, not a temperature/load range or applicability proof.",
+    "Arithmetic compares stored decimal representations; earlier numeric JSON rounding cannot be recovered.",
+    "No engineering approval, chip selection, module reuse approval, simulation, ERC/DRC or host modification.",
+    "Recomputation requires the same caller-trusted local kernel executable; its hash is provenance, not code authentication.",
+    "No real four-layer power project, automatic chip selection, physical pin-pad mapping, SPICE/ERC/DRC or manufacturing acceptance.",
+    "Pinned local kernel required for recomputation; moving to a different binary is a new evaluation, not rewriting history.",
+    "R7 two-record archive still nontransactional; this work only archives its own evaluation as one record."
+  ],
+  "research_basis": [
+    "论文为根、架构为骨、数据为血：P1/P5结构/参数/出处分离落实为资格及支持保留，S03/S05/K02与E02/E06/E08提供实际合成输入、反例、数值对照及恢复证据。",
+    "MuaLLM回原证据方向沿用，未复现模型；BEIR独立检索标签和Lost in the Middle位置实验未完成。数学比较和语言边界为工程设计，不由五篇论文证明设计安全。"
+  ],
+  "next_goals": [
+    "引入明确产品需求、锁定约束及候选器件的有证据比较，逐步向主动选型推进，保留成本/结构和未知项。",
+    "获得用户选择的四层电源工程后核对实际组件/参数/模块端口，补独立标签、真实条件和仿真模型适用域；不以合成链关闭现场验收。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/range-constraints-v1.md",
+    "knowledge/schemas/range-request-v1.schema.json",
+    "knowledge/schemas/range-result-v1.schema.json",
+    "knowledge/schemas/range-constraint-plan-v1.schema.json",
+    "knowledge/schemas/range-constraint-evaluation-v1.schema.json",
+    "scripts/range_constraints.py",
+    "scripts/verify_range_constraint_chain.py",
+    "tests/test_range_constraints.py",
+    "core/range/README.md",
+    "third_party/nlohmann-json/provenance.json",
+    "docs/development/evidence/eda-r8-validation.json"
+  ]
+}

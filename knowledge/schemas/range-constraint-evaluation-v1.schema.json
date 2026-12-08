@@ -1,0 +1,582 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "range-constraint-evaluation-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "plan",
+    "canonical_plan_sha256",
+    "packet_identity",
+    "qualifications",
+    "calculation",
+    "assessment",
+    "engineering_approval",
+    "condition_compatibility",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "kind": {
+      "const": "range-constraint-evaluation"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "check_id",
+        "packet_record_id",
+        "component_id",
+        "requested",
+        "bounds",
+        "conditions"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "range-constraint-plan"
+        },
+        "check_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        },
+        "packet_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        },
+        "requested": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "unit"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400,
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                },
+                "unit": {
+                  "enum": [
+                    "V",
+                    "mV",
+                    "uV",
+                    "A",
+                    "mA",
+                    "uA"
+                  ]
+                }
+              }
+            },
+            "upper": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "unit"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400,
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                },
+                "unit": {
+                  "enum": [
+                    "V",
+                    "mV",
+                    "uV",
+                    "A",
+                    "mA",
+                    "uA"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "bounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "association_index",
+                    "expected_field"
+                  ],
+                  "properties": {
+                    "association_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "expected_field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "[^ \\t\\r\\n\\f\\v]"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "association_index",
+                    "expected_field"
+                  ],
+                  "properties": {
+                    "association_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "expected_field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "[^ \\t\\r\\n\\f\\v]"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        }
+      }
+    },
+    "canonical_plan_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "packet_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "packet_record_id",
+        "plan_record_id"
+      ],
+      "properties": {
+        "packet_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "plan_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "qualifications": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "properties": {
+        "lower": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "eligible",
+            "reason_codes",
+            "association"
+          ],
+          "properties": {
+            "eligible": {
+              "type": "boolean"
+            },
+            "reason_codes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "association": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        },
+        "upper": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "eligible",
+            "reason_codes",
+            "association"
+          ],
+          "properties": {
+            "eligible": {
+              "type": "boolean"
+            },
+            "reason_codes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "association": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "response",
+        "executable_sha256",
+        "request_sha256"
+      ],
+      "properties": {
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "request_id",
+            "requested",
+            "available"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 1
+            },
+            "request_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "[^ \\t\\r\\n\\f\\v]"
+            },
+            "requested": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "properties": {
+                "lower": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value",
+                    "unit"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                    },
+                    "unit": {
+                      "enum": [
+                        "V",
+                        "mV",
+                        "uV",
+                        "A",
+                        "mA",
+                        "uA"
+                      ]
+                    }
+                  }
+                },
+                "upper": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value",
+                    "unit"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                    },
+                    "unit": {
+                      "enum": [
+                        "V",
+                        "mV",
+                        "uV",
+                        "A",
+                        "mA",
+                        "uA"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "available": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "properties": {
+                "lower": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "value",
+                        "unit"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400,
+                          "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                        },
+                        "unit": {
+                          "enum": [
+                            "V",
+                            "mV",
+                            "uV",
+                            "A",
+                            "mA",
+                            "uA"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "upper": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "value",
+                        "unit"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400,
+                          "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                        },
+                        "unit": {
+                          "enum": [
+                            "V",
+                            "mV",
+                            "uV",
+                            "A",
+                            "mA",
+                            "uA"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "request_id",
+            "status",
+            "reason_codes",
+            "normalized"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 1
+            },
+            "request_id": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "status": {
+              "enum": [
+                "covered",
+                "outside",
+                "indeterminate",
+                "invalid"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "covered",
+                  "below_available_lower",
+                  "above_available_upper",
+                  "missing_available_lower",
+                  "missing_available_upper",
+                  "requested_interval_reversed",
+                  "available_interval_reversed",
+                  "unsupported_unit",
+                  "dimension_mismatch",
+                  "invalid_request",
+                  "malformed_json",
+                  "duplicate_key",
+                  "depth_limit",
+                  "input_too_large",
+                  "invalid_decimal",
+                  "internal_error"
+                ]
+              }
+            },
+            "normalized": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "requested_lower",
+                "requested_upper",
+                "available_lower",
+                "available_upper",
+                "unit"
+              ],
+              "properties": {
+                "requested_lower": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requested_upper": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "available_lower": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "available_upper": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "enum": [
+                    "V",
+                    "A",
+                    null
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "executable_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "engineering_approval": {
+      "const": "not-evaluated"
+    },
+    "condition_compatibility": {
+      "const": "not-evaluated"
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
