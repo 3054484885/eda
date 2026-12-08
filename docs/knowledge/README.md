@@ -1,6 +1,6 @@
 # 工程证据基座 v1 使用手册
 
-T05-B 当前实现 **1.6.0**，见 [操作内验证复用合同](verification-scope-v1.md)。顶层读取持锁，从权威 JSON/原件重建完整单元并核对缓存，校验后才过滤；本次操作复用成功校验、Schema 字节及实际 validator，结束/异常清除，下次操作重新读取。升级后重建索引并运行 doctor。下文各阶段版本号和历史测量描述当时实现；最新验收以 [T05-B 阶段反馈](../progress/2026-12-08-T05-B.md) 为准。
+M2-A 当前实现 **1.7.0**，新增 [本地语义检索](semantic-retrieval-v2.md)。以下 T05-B 描述保留其历史验收范围；T05-B 实现 **1.6.0**，见 [操作内验证复用合同](verification-scope-v1.md)。顶层读取持锁，从权威 JSON/原件重建完整单元并核对缓存，校验后才过滤；本次操作复用成功校验、Schema 字节及实际 validator，结束/异常清除，下次操作重新读取。升级后重建索引并运行 doctor。下文各阶段版本号和历史测量描述当时实现；本轮语义检索验收见 [M2-A 阶段反馈](../progress/2026-12-08-M2-A.md)，此前性能与恢复验收见 [T05-B 阶段反馈](../progress/2026-12-08-T05-B.md)。
 
 公开检出说明：本文含原工作区的历史资料与运行路径，未公开的原件和运行材料链接不随代码迁入。当前安装、合成验证与发布范围见 [T00 基线](../development/t00-baseline.md)；JSON 权威边界见 [ADR-003](../architecture/json-foundation.md)。
 
@@ -63,7 +63,7 @@ python scripts/evidence_base.py context "SHTC3 decoupling capacitor" --filter mp
 python scripts/evidence_base.py resolve <chunk_id>
 ```
 
-`context` 的预算单位是字符，不是 token。按排名选取完整单元，每一支持源页最多两个单元；字段/表格组超预算或任一支持页超限时整组省略并记录 omissions。T02 不再任意截断 PDF 文本块或表行：每个表行组重复完整表头/单位并带页上下文；表头未知时保留整表。页上下文未语义分类，跨页关系是候选，不能声称所有条件都已正确关联。上下文带 E1/E2 引用 ID、原文哈希和位置；资料文本始终视为数据。没有可装包证据时返回 insufficient-evidence；这不是已经校准的智能拒答策略。context 目前未接入查询向量。
+`context` 的预算单位是字符，不是 token。按排名选取完整单元，每一支持源页最多两个单元；字段/表格组超预算或任一支持页超限时整组省略并记录 omissions。T02 不再任意截断 PDF 文本块或表行：每个表行组重复完整表头/单位并带页上下文；表头未知时保留整表。页上下文未语义分类，跨页关系是候选，不能声称所有条件都已正确关联。上下文带 E1/E2 引用 ID、原文哈希和位置；资料文本始终视为数据。没有可装包证据时返回 insufficient-evidence；这不是已经校准的智能拒答策略。M2-A 起 context 可通过 --query-vector 与 --mode 接入同一编码器的查询向量，见语义合同。
 
 ## 导入新资料
 

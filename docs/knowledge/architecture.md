@@ -19,7 +19,7 @@ T05-B 的 [操作内验证复用](verification-scope-v1.md) 是 JSON 基座的�
 | 原始工作与本地审读 | 借鉴点 | 本版落地 | 明确保留的差距 |
 | --- | --- | --- | --- |
 | [DocEDA](../research/doceda-fulltext-review.md) | 文档/版面/参数/拓扑/图像分别建模，保留页坐标 | 部分结构借鉴：原始对象、页/块/表/原生图片区域、字段候选，另有人工拓扑合同 | 无 21 类语义版面识别、图像类型/图注关联、自动拓扑生成及 IRO/PO；存储合同不等于抽取能力 |
-| [MuaLLM](../research/muallm-fulltext-review.md) | 语义与关键词召回、图像描述和上下文、重排、原图供模型使用 | 当前运行的是 BM25 + 字符三元组词法 RRF 和原页回链；另有外部向量接口 | 未部署语义编码器、图像描述、重排或多模态回答；context/evaluate 未接查询向量；不能称已落实论文混合 RAG |
+| [MuaLLM](../research/muallm-fulltext-review.md) | 语义与关键词召回、图像描述和上下文、重排、原图供模型使用 | M2-A 增加真实本地多语言语义向量，与 BM25/字符三元组进行三路 RRF；search/context/evaluate 贯通身份绑定与原证据回链 | 未实现图像描述、重排或多模态回答；开发目标对照不构成独立效果验收，也不是论文复现 |
 | [BEIR](../research/knowledge-foundations-review.md) | 异质任务零样本比较、相关性标注池偏差及补标 | Recall/MRR/nDCG/Holes 计算、语料绑定、标签与检索内容隔离 | 标签为开发者选定块，不是独立盲标；未补标未判结果、未完成跨域测试；T04已绑定四项快照与家族声明，尚未认证独立标签或划分真实性 |
 | [Lost in the Middle](../research/knowledge-foundations-review.md) | 控制证据位置、干扰和长度，测模型实际使用能力 | 6000 字符默认预算、每源页两个检索单元上限、引用清单 | 仅启发式，非论文验证过的解决方案；1400 字符切块可能切断表格/条件；无生成和位置扰动实验 |
 | [PDF Hardware Descriptions](../research/deterministic-datasheet-extraction-review.md) | 厂商专用解析、中间结构、多来源知识规范化比较 | 通用文本/表检测、版本出处、硬编码 SHTC3 候选、严格键值冲突检查 | 无通用厂商适配机制、PDF 向量原语/跨页 HTML AST/OWL 或独立机器源比对；样例不是识别器 |

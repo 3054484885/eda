@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:semantic-artifact:v2",
+  "$defs": {
+    "encoder": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "path",
+              "sha256",
+              "bytes"
+            ]
+          }
+        },
+        "adapter_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "dimension": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "input_rendering": {
+              "const": "unit.text/utf8-v1"
+            },
+            "sequence_length": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 512
+            },
+            "overlap": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pooling": {
+              "const": "attention-mask-mean"
+            },
+            "aggregation": {
+              "const": "l2-window-mean-l2"
+            },
+            "document_prefix": {
+              "const": ""
+            },
+            "query_prefix": {
+              "const": ""
+            },
+            "output": {
+              "const": "last_hidden_state"
+            }
+          },
+          "required": [
+            "input_rendering",
+            "sequence_length",
+            "overlap",
+            "pooling",
+            "aggregation",
+            "document_prefix",
+            "query_prefix",
+            "output"
+          ]
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "onnxruntime": {
+              "type": "string"
+            },
+            "tokenizers": {
+              "type": "string"
+            },
+            "numpy": {
+              "type": "string"
+            },
+            "provider": {
+              "const": "CPUExecutionProvider"
+            }
+          },
+          "required": [
+            "onnxruntime",
+            "tokenizers",
+            "numpy",
+            "provider"
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "model_revision",
+        "files",
+        "adapter_sha256",
+        "dimension",
+        "settings",
+        "runtime"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "kind": {
+          "const": "corpus-vectors"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoder": {
+          "$ref": "#/$defs/encoder"
+        },
+        "encoder_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "corpus_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "units_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "units_content_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "config_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "dimension": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vectors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "chunk_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "vector": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16384,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "input_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "characters": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "windows": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "chunk_id",
+              "vector",
+              "input_sha256",
+              "characters",
+              "tokens",
+              "windows"
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "model",
+        "model_revision",
+        "encoder",
+        "encoder_id",
+        "corpus_id",
+        "units_id",
+        "units_content_id",
+        "config_id",
+        "dimension",
+        "vectors"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "kind": {
+          "const": "query-vector"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoder": {
+          "$ref": "#/$defs/encoder"
+        },
+        "encoder_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "vector": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16384,
+          "items": {
+            "type": "number"
+          }
+        },
+        "input_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "characters": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "windows": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "model",
+        "model_revision",
+        "encoder",
+        "encoder_id",
+        "vector",
+        "input_sha256",
+        "characters",
+        "tokens",
+        "windows"
+      ]
+    }
+  ]
+}

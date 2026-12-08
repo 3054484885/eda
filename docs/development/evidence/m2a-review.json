@@ -1,0 +1,33 @@
+{
+  "review_type": "independent AI read-only review with isolated probes",
+  "human_review": false,
+  "issues_closed": [
+    "Context CLI mode/vector transport regression",
+    "A-B-A encoder reimport archive alias conflict; payload identity included in URI"
+  ],
+  "probes": [
+    {
+      "case": "same model revision different encoder A-B-A",
+      "passed": true
+    },
+    {
+      "case": "archive succeeds cache publication fails",
+      "old_cache_preserved_and_consumable": true
+    },
+    {
+      "case": "missing immutable vector archive",
+      "rejected": true
+    },
+    {
+      "case": "real tokenizer overflow with synthetic session",
+      "tokens": 30,
+      "windows": 7,
+      "coverage_reconstructed": true
+    }
+  ],
+  "limits": [
+    "Reviewer did not independently execute 1191-unit model run or measure performance",
+    "Only fixed self-contained quantized ONNX asset set supported; not arbitrary external-data verification"
+  ],
+  "private_probe_dir": "D:/gptwork/eda-core/eda/.runtime/m2a-review"
+}

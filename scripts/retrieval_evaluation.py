@@ -104,16 +104,27 @@ def validate(dataset, frozen, api):
     return units
 
 
-def evaluate_unlocked(root, dataset, k, mode, api):
-    if type(k) is not int or not 1 <= k <= 200 or mode not in {"bm25", "hybrid"}:
+def evaluate_unlocked(root, dataset, k, mode, api, query_embeddings=None):
+    if type(k) is not int or not 1 <= k <= 200 or mode not in {"bm25", "hybrid", "dense"}:
         raise ValueError("Invalid evaluation k or mode")
+    if mode == "bm25" and query_embeddings is not None:
+        raise ValueError("BM25 baseline cannot consume query vectors")
+    if mode == "dense" and query_embeddings is None:
+        raise ValueError("Dense evaluation requires query vectors")
+    if query_embeddings is not None and (not isinstance(query_embeddings, dict) or set(query_embeddings) != {q["query_id"] for q in dataset["queries"]}):
+        raise ValueError("Query vectors must cover exactly all evaluation query IDs")
     frozen = snapshot_unlocked(root, api)
     validate(dataset, frozen, api)
     report = []
     totals = {"recall": 0.0, "mrr": 0.0, "ndcg": 0.0, "holes": 0.0}
     counts = {"answerable": 0, "unanswerable": 0, "unjudged": 0}
+    vector_info = None
     for query in dataset["queries"]:
-        response = api.search(root, query["text"], limit=k, filters=query["filters"], mode=mode)
+        response = api.search(root, query["text"], limit=k, filters=query["filters"], mode=mode,
+                              query_embedding=query_embeddings[query["query_id"]] if query_embeddings is not None else None)
+        if vector_info is not None and vector_info != response["vector_artifact"]:
+            raise ValueError("Evaluation vector artifact changed during retrieval")
+        vector_info = response["vector_artifact"]
         if any(response["index"][key] != frozen["snapshot"][key] for key in SNAPSHOT_KEYS):
             raise ValueError("Evaluation snapshot changed during retrieval")
         ranked = [row["chunk_id"] for row in response["results"]]
@@ -139,6 +150,8 @@ def evaluate_unlocked(root, dataset, k, mode, api):
                        "elapsed_ms": response["elapsed_ms"], "no_answer_case": state == "unanswerable",
                        "returned_on_no_answer": bool(ranked) if state == "unanswerable" else None})
     config = {"snapshot": frozen["snapshot"], "k": k, "mode": mode,
+              "vector_artifact": vector_info,
+              "query_vectors_sha256": api.identity(query_embeddings) if query_embeddings is not None else None,
               "evaluation_schema_sha256": api.configuration_digest(SCHEMA_PATH)}
     return {"schema_version": 2, "dataset_id": dataset["dataset_id"], "dataset_sha256": api.identity(dataset),
             "snapshot": frozen["snapshot"], "partition_sha256": api.identity(dataset["partition"]),

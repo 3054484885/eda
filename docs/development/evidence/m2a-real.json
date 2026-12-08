@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "version": "1.7.0",
+  "status": "completed",
+  "units": 1191,
+  "encoder_id": "c592fe8bb1b885fc8fb39347ca5c9296cfb26ccd64b40d2c748ca258735a18b0",
+  "inference": {
+    "available_memory_bytes_at_end": 1341710336,
+    "device": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "elapsed_seconds": 167.49575800000093,
+    "encoder": {
+      "adapter_sha256": "1de417736ee6c5d7a5425bae784f0ae8bb9b2d822e78d30989391eeeccea29c5",
+      "dimension": 384,
+      "files": [
+        {
+          "bytes": 118453870,
+          "path": "onnx/model_quint8_avx2.onnx",
+          "sha256": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f"
+        },
+        {
+          "bytes": 9081518,
+          "path": "tokenizer.json",
+          "sha256": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"
+        },
+        {
+          "bytes": 53,
+          "path": "sentence_bert_config.json",
+          "sha256": "70f4448f31320443fe3557cacea5abf2dcc4915dda8c80646bec9f3bb0aa5a1f"
+        },
+        {
+          "bytes": 190,
+          "path": "1_Pooling/config.json",
+          "sha256": "4be450dde3b0273bb9787637cfbd28fe04a7ba6ab9d36ac48e92b11e350ffc23"
+        },
+        {
+          "bytes": 3888,
+          "path": "README.md",
+          "sha256": "1e98ea05b0de579fcaad3d625b62ea55647142ed674d5f5ebf1440e4bbbb6f23"
+        }
+      ],
+      "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "model_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+      "runtime": {
+        "numpy": "2.5.5",
+        "onnxruntime": "1.32.0",
+        "provider": "CPUExecutionProvider",
+        "tokenizers": "0.23.3"
+      },
+      "settings": {
+        "aggregation": "l2-window-mean-l2",
+        "document_prefix": "",
+        "input_rendering": "unit.text/utf8-v1",
+        "output": "last_hidden_state",
+        "overlap": 32,
+        "pooling": "attention-mask-mean",
+        "query_prefix": "",
+        "sequence_length": 128
+      }
+    },
+    "encoder_id": "c592fe8bb1b885fc8fb39347ca5c9296cfb26ccd64b40d2c748ca258735a18b0",
+    "inference_network_requests": 0,
+    "items": 1191,
+    "output_sha256": "45d4a629e98fcee1df374c9e3356123dfb1be3e1ad3cb85bddbc80b90b768211",
+    "paid_api_calls": 0,
+    "process_peak_bytes": 556138496,
+    "producer": "onnx-window-mean-v1",
+    "python": "3.14.6",
+    "rss_bytes": 516579328,
+    "schema_version": 1,
+    "scope": "Local CPU inference execution; not relevance accuracy or engineering verification",
+    "state": "completed",
+    "threads": 2,
+    "windows": 6696
+  },
+  "snapshot": {
+    "config_id": "d45f98dda3c382cbf9c686c26b7890e2b1de9a27721dba1f6bf31714079e1e49",
+    "corpus_id": "c275d05e8572c825da91bbdfd944c513437f6b296a9f5260ac5ba3dbc8ca137b",
+    "units_content_id": "b32f6d3e9949273c2790d2348f1c7ca7a64f2021a394bf84a5ebf07fe32e2a1f",
+    "units_id": "08fdcc993186f1a2a0ee91440fe62ee50d62c36425071fda60db9398ef3c06b3"
+  },
+  "query_count": 6,
+  "long_units": 165,
+  "total_input_tokens": 545886,
+  "comparisons": {
+    "bm25": {
+      "evaluation_config_id": "0afd428a7aadf2fb1ead2be8e6426da257bfc0a815ddbe76fe5cf5fdbd6c9b9b",
+      "macro_holes_at_k": 1.0,
+      "macro_mrr_at_k": 0.0,
+      "macro_ndcg_at_k": 0.0,
+      "macro_recall_at_k": 0.0,
+      "mode": "bm25",
+      "queries": 6,
+      "relevant_queries": 3,
+      "scope": "Incomplete developer candidate-object retrieval targets only; not independent accuracy",
+      "unjudged_queries": 3
+    },
+    "dense": {
+      "evaluation_config_id": "3535205b3aa0adf2d0619b52cf4aaebc24e90a129ff3107aaa60aecd0eb013cf",
+      "macro_holes_at_k": 1.0,
+      "macro_mrr_at_k": 0.0,
+      "macro_ndcg_at_k": 0.0,
+      "macro_recall_at_k": 0.0,
+      "mode": "dense",
+      "queries": 6,
+      "relevant_queries": 3,
+      "scope": "Incomplete developer candidate-object retrieval targets only; not independent accuracy",
+      "unjudged_queries": 3
+    },
+    "hybrid-with-dense": {
+      "evaluation_config_id": "8ccda7598798a586a997adad6965e338af2169d29b17bf4ed879c1f4092d3a88",
+      "macro_holes_at_k": 1.0,
+      "macro_mrr_at_k": 0.0,
+      "macro_ndcg_at_k": 0.0,
+      "macro_recall_at_k": 0.0,
+      "mode": "hybrid",
+      "queries": 6,
+      "relevant_queries": 3,
+      "scope": "Incomplete developer candidate-object retrieval targets only; not independent accuracy",
+      "unjudged_queries": 3
+    },
+    "lexical-fusion": {
+      "evaluation_config_id": "ceb6b571470913a1a70de8e49ca67b2d65a007d8cd33c6b9066360b90cd8196b",
+      "macro_holes_at_k": 0.9666666666666667,
+      "macro_mrr_at_k": 0.1111111111111111,
+      "macro_ndcg_at_k": 0.16666666666666666,
+      "macro_recall_at_k": 0.3333333333333333,
+      "mode": "hybrid",
+      "queries": 6,
+      "relevant_queries": 3,
+      "scope": "Incomplete developer candidate-object retrieval targets only; not independent accuracy",
+      "unjudged_queries": 3
+    }
+  },
+  "dense_rebuild_restore_rankings_identical": true,
+  "both_doctors_ok": true,
+  "context_evidence": 9,
+  "steps": [
+    {
+      "command": "import-vectors",
+      "exit": 0,
+      "seconds": 7.592
+    },
+    {
+      "command": "evaluation-snapshot",
+      "exit": 0,
+      "seconds": 6.06
+    },
+    {
+      "command": "evaluate",
+      "exit": 0,
+      "seconds": 20.58
+    },
+    {
+      "command": "evaluate",
+      "exit": 0,
+      "seconds": 22.387
+    },
+    {
+      "command": "evaluate",
+      "exit": 0,
+      "seconds": 52.941
+    },
+    {
+      "command": "evaluate",
+      "exit": 0,
+      "seconds": 49.282
+    },
+    {
+      "command": "search",
+      "exit": 0,
+      "seconds": 10.379
+    },
+    {
+      "command": "context",
+      "exit": 0,
+      "seconds": 10.698
+    },
+    {
+      "command": "resolve",
+      "exit": 0,
+      "seconds": 5.245
+    },
+    {
+      "command": "doctor",
+      "exit": 0,
+      "seconds": 6.023
+    },
+    {
+      "command": "index",
+      "exit": 0,
+      "seconds": 3.726
+    },
+    {
+      "command": "search",
+      "exit": 0,
+      "seconds": 10.4
+    },
+    {
+      "command": "backup",
+      "exit": 0,
+      "seconds": 1.338
+    },
+    {
+      "command": "restore",
+      "exit": 0,
+      "seconds": 1.075
+    },
+    {
+      "command": "index",
+      "exit": 0,
+      "seconds": 3.89
+    },
+    {
+      "command": "import-vectors",
+      "exit": 0,
+      "seconds": 7.789
+    },
+    {
+      "command": "search",
+      "exit": 0,
+      "seconds": 11.522
+    },
+    {
+      "command": "doctor",
+      "exit": 0,
+      "seconds": 6.011
+    }
+  ],
+  "limitations": [
+    "Developer target comparison is not independent relevance evaluation",
+    "Partial qrels; unjudged table/other fields can be relevant",
+    "CPU single local run, no p95 or GPU claim",
+    "Window centroids may dilute local information; no image or reranker",
+    "No generative model, circuit/PCB or physical validation"
+  ],
+  "scope": "65-page private TI/Sensirion corpus; six development queries, three candidate-object target queries; no independent judgments",
+  "raw_evidence_local": "D:/gptwork/eda-core/eda/.runtime/m2a-real-v1"
+}
