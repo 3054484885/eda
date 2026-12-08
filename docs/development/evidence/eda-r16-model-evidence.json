@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R16",
+  "date": "2026-12-09",
+  "scope": "Non-executing model inventory and explicit datasheet associations; fixed solver exploration separate",
+  "source_case": {
+    "authority_file_count": 104,
+    "byte_equal_authority": true,
+    "command_count": 13,
+    "diagnostic_units": 0,
+    "engineering_acceptance": "not-run",
+    "field_labels": 6,
+    "frozen_implementation": {
+      "knowledge/schemas/spice-model-evidence-plan-v1.schema.json": {
+        "sha256": "590c5cb0e5e304a32c721d38488cc6704639fc7c32ed020bb0cd5f7d324cf198",
+        "snapshot": "snapshot-spice-model-evidence-plan-v1.schema.json"
+      },
+      "knowledge/schemas/spice-model-inventory-v1.schema.json": {
+        "sha256": "e809c67649ffc4db6d584b38b03a42c3e5535dd6a6b14e995e3230645124c7a5",
+        "snapshot": "snapshot-spice-model-inventory-v1.schema.json"
+      },
+      "scripts/spice_model_evidence.py": {
+        "sha256": "71b20a1c03642245e6aa54956a20866864c579c92038e02f56aeab77fa1a7536",
+        "snapshot": "snapshot-spice_model_evidence.py"
+      },
+      "scripts/spice_model_inventory.py": {
+        "sha256": "781df113a96c4a33f718300c1bf6c011b7044d1061aa1ecb737b4ada1c64f9cc",
+        "snapshot": "snapshot-spice_model_inventory.py"
+      },
+      "scripts/verify_spice_model_evidence.py": {
+        "sha256": "6ec5db90ed9d8263e81a683b649249d8c811d50f8b3199d9845cf90d17c5cd38",
+        "snapshot": "snapshot-verify_spice_model_evidence.py"
+      }
+    },
+    "issues": [
+      "datasheet-field-semantic-diagnostic",
+      "model-datasheet-revision-differs",
+      "model-inventory-requires-review",
+      "model-part-not-exact-target-mpn",
+      "model-port-lexically-unreferenced",
+      "model-port-pin-unknown"
+    ],
+    "kind": "spice-model-evidence-source-case",
+    "label_origin": "explicit-developer-annotations-not-AI",
+    "model_sha256": "9b56d7c68b75d3c0fd1e0b55f5ddc448f89f82984f026ff31acdf89bde4bd7e1",
+    "original_doctor_ok": true,
+    "packet_equal_after_restore": true,
+    "packet_record_id": "91d3c5a7be1af87fa076fc7bf96b375be275ca8e349998d496f86ab297b1f202",
+    "packet_summary": {
+      "association": "requires-review",
+      "condition_compatibility": "not-evaluated",
+      "engineering": "unverified",
+      "execution": "not-run",
+      "mapping_verification": "not-run",
+      "simulator_compatibility": "unknown"
+    },
+    "record_count": 52,
+    "restored_doctor_ok": true,
+    "searchable_units": 777,
+    "source_pages": 45,
+    "source_sha256": "1646fb2e4f8cf8c2cbd93aaf22edad368571619ad062476deca8ee29f95c65d3"
+  },
+  "fixed_vendor_archive": {
+    "archive_protocol_sha256": "72f6ce79f5273c880a54221384e68c9496869f3ce4fc43c1c38821fcb03f07ee",
+    "authority_file_count": 79,
+    "byte_equal_authority": true,
+    "diagnostic_units": 0,
+    "engineering_acceptance": "not-run",
+    "import_operations": 47,
+    "kind": "fixed-vendor-exploration-archive",
+    "model_sha256": "9b56d7c68b75d3c0fd1e0b55f5ddc448f89f82984f026ff31acdf89bde4bd7e1",
+    "observations": [
+      {
+        "case": "plain-op",
+        "exit_code": 1,
+        "out_v": null,
+        "points": null,
+        "report_sha256": "725b6ecd049e673268592006e40f0f8c9a4135930a2bb792db26ba6dd6872687",
+        "state": "incomplete-or-needs-review"
+      },
+      {
+        "case": "ps-op",
+        "exit_code": 0,
+        "out_v": 5.005542024970055,
+        "points": 1,
+        "report_sha256": "7fac57431dda3d22332a63a34f818e4abbc77abee5acf1b12cd29beceea71e4f",
+        "state": "observed-complete"
+      },
+      {
+        "case": "ps-op-changed",
+        "exit_code": 0,
+        "out_v": 7.503545956686139,
+        "points": 1,
+        "report_sha256": "dd20556cb585762840f7a0104bda59d770e45b9917b15d699e8fd22a4de7cf08",
+        "state": "observed-complete"
+      },
+      {
+        "case": "ps-tran",
+        "exit_code": 0,
+        "out_v": 5.005542026259083,
+        "points": 2008,
+        "report_sha256": "c2f3c29d77bd9a7f1f3d01f704f8e8bd97493e097d4fc2ebd5f061a0f8d7ad04",
+        "state": "observed-complete"
+      },
+      {
+        "case": "ps-op-no-nodeset",
+        "exit_code": 0,
+        "out_v": 5.005542026265459,
+        "points": 1,
+        "report_sha256": "ff813a7e4e6791a2276bfd049f491ee14e2be3c4339c90211723d8bd72362b42",
+        "state": "observed-complete"
+      },
+      {
+        "case": "ps-fourth-7v-probe",
+        "exit_code": 0,
+        "out_v": 5.005542026283838,
+        "points": 1,
+        "report_sha256": "a53562cf221891a8acbcc5aecc321470f56a559900b0312c2453a81edbf1c882",
+        "state": "observed-complete"
+      }
+    ],
+    "original_doctor_ok": true,
+    "production_model_executor": false,
+    "record_count": 47,
+    "restored_doctor_ok": true
+  },
+  "independent_readback": {
+    "authority_files": 104,
+    "commands_checked": 13,
+    "kind": "independent-readback-not-reexecution",
+    "limits": "Readback hashes and deterministic reconstruction only; solver experiments performed by collaborator; no solver rerun, no model applicability acceptance",
+    "packet_reconstruction_equal": true,
+    "records": 52,
+    "units": 777,
+    "vendor_reports": [
+      {
+        "artifacts_match": true,
+        "case": "plain-op",
+        "report_hash_match": true,
+        "state": "incomplete-or-needs-review"
+      },
+      {
+        "artifacts_match": true,
+        "case": "ps-op",
+        "report_hash_match": true,
+        "state": "observed-complete"
+      },
+      {
+        "artifacts_match": true,
+        "case": "ps-op-changed",
+        "report_hash_match": true,
+        "state": "observed-complete"
+      },
+      {
+        "artifacts_match": true,
+        "case": "ps-tran",
+        "report_hash_match": true,
+        "state": "observed-complete"
+      },
+      {
+        "artifacts_match": true,
+        "case": "ps-op-no-nodeset",
+        "report_hash_match": true,
+        "state": "observed-complete"
+      },
+      {
+        "artifacts_match": true,
+        "case": "ps-fourth-7v-probe",
+        "report_hash_match": true,
+        "state": "observed-complete"
+      }
+    ]
+  },
+  "validation_status": "passed-with-stated-scope",
+  "private_evidence_roots": [
+    ".runtime/jlceda-r16-source-acceptance-04",
+    ".runtime/jlceda-r16-model-experiment",
+    ".runtime/jlceda-r16-vendor-archive",
+    ".runtime/jlceda-r16-review",
+    ".runtime/jlceda-r16-validation"
+  ],
+  "limits": [
+    "No AI extraction accuracy, human review, exact model applicability, physical pin mapping or hardware acceptance",
+    "Fixed model execution does not expand production ideal-circuit backend",
+    "Tool snapshots beside source run must be retained with matching Git implementation for future reconstruction"
+  ],
+  "full_unit_suite": {
+    "command": "python -m unittest discover -s tests -v",
+    "passed": 367,
+    "duration_s": 245.138,
+    "exit_code": 0,
+    "log_sha256": "777dc0a727e65add4534e7183f0ea639bd0a41e3d5233e94cccda49677b63f48"
+  },
+  "independent_ai_review": {
+    "focused_passed": 30,
+    "focused_duration_s": 6.797,
+    "independent_checks_passed": 7,
+    "blocking_findings": 0,
+    "human_review": false,
+    "solver_reexecuted": false,
+    "review_sha256": "42b3a1f8ff4fd31fa643bf027320a1fed73745c73bf4dd685d7ebe2cb1522328"
+  }
+}

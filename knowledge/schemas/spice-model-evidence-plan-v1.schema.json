@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Explicit model to datasheet evidence association v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "binding_id", "model_record_id", "encoding", "subcircuit", "device", "model_claims", "ports", "operating_fields"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "spice-model-evidence-plan"},
+    "binding_id": {"$ref": "#/$defs/text"},
+    "model_record_id": {"$ref": "#/$defs/id"},
+    "encoding": {"enum": ["utf-8", "cp1252"]},
+    "subcircuit": {"$ref": "#/$defs/text"},
+    "device": {
+      "type": "object", "additionalProperties": false,
+      "required": ["manufacturer", "mpn", "package", "document_revision"],
+      "properties": {
+        "manufacturer": {"$ref": "#/$defs/text"}, "mpn": {"$ref": "#/$defs/text"},
+        "package": {"$ref": "#/$defs/text"}, "document_revision": {"$ref": "#/$defs/text"}
+      }
+    },
+    "model_claims": {
+      "type": "array", "minItems": 0, "maxItems": 16,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["field", "value", "line_start", "line_end", "quote"],
+        "properties": {
+          "field": {"enum": ["part", "revision", "simulator", "analysis", "datasheet_revision"]},
+          "value": {"$ref": "#/$defs/text"},
+          "line_start": {"type": "integer", "minimum": 1}, "line_end": {"type": "integer", "minimum": 1},
+          "quote": {"type": "string", "minLength": 1, "maxLength": 4096}
+        }
+      }
+    },
+    "ports": {
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["model_port", "datasheet_field", "reason"],
+        "properties": {
+          "model_port": {"$ref": "#/$defs/text"},
+          "datasheet_field": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/field"}]},
+          "reason": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "operating_fields": {"type": "array", "maxItems": 128, "items": {"$ref": "#/$defs/field"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
+    "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "field": {
+      "type": "object", "additionalProperties": false, "required": ["field_record_id", "field_index"],
+      "properties": {"field_record_id": {"$ref": "#/$defs/id"}, "field_index": {"type": "integer", "minimum": 0}}
+    }
+  }
+}

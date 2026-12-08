@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-09 EDA-R16 新增 [原厂模型清单与手册证据关联](../knowledge/spice-model-evidence-v1.md)：版本化 JSON 保留模型端口、精确器件身份、工况与全部原文依赖，真实源归档恢复及固定模型探索分别留证。当前模型适用性、物理映射和工程状态未验证；生产通用模型执行器、真实宿主及四层电源闭环仍待完成，见 [反馈](../progress/2026-12-09-EDA-R16.md)。R15 精确提交 CI 已成功，见 [回执](../development/evidence/eda-r15-publication.json)。
+
 2026-12-09 EDA-R15 增加 [JSON 理想电路本地仿真后端](../knowledge/spice-simulation-v1.md)：三次真实 ngspice 调用、固定解析对照与改值失败识别、40 命令/28 记录的隔离归档恢复已执行。数值观察、工程验收和宿主验证分别记录；S09/E12 仍只覆盖理想 R/C/独立电压源，芯片模型与真实四层电源闭环未完成，见 [进行中反馈](../progress/2026-12-09-EDA-R15.md)。R14 精确提交 CI 已确认成功，见 [发布回执](../development/evidence/eda-r14-publication.json)。
 
 2026-12-09 EDA-R14 新增[严格源码预检适配](../eda/source-preflight-adapter.md)：两种官方工具的固定参数、原始诊断及输入/Node/依赖前后指纹。真实八次调用保留五份带告警通过与三份严格失败；新旧规则冲突不消解为工程真值。隔离JSON归档恢复通过，真实宿主生成、保存重开及四层案例仍未完成，见[进行中反馈](../progress/2026-12-09-EDA-R14.md)。

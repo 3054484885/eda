@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R16",
+  "date": "2026-12-09",
+  "title": "JSON 原厂模型清单、手册证据关联与恢复验证",
+  "status": "in_progress",
+  "scope": "S09/E12 模型来源与关联先决能力；固定原厂模型探索已执行，生产通用模型后端、真实宿主及四层电源闭环未完成。",
+  "work_completed": [
+    "新增版本化 JSON 模型清单：明确编码、源字节与物理行、续行、子电路、端口顺序、调用结构与非执行诊断。",
+    "新增模型关联 plan Schema 与确定性 packet 重建，保留精确 MPN/封装/手册修订、模型声明、物理脚映射未知、原文锚点、全部支持来源和许可。",
+    "在独立 D 盘库导入冻结 TI PDF 和原模型，以六项显式开发者字段验证归档、索引隔离、doctor 和备份恢复。",
+    "实跑并保留六个固定原模型实验，默认模式失败与 PSpice 兼容模式数值分别保存，再独立归档恢复全部产物；未扩大 R15 生产 runner 能力。",
+    "核对 R15 精确提交 941140d 的 CI run 48146205954、job 147760748325 及每个返回步骤全部成功，保存公开回执。"
+  ],
+  "problems": [
+    "模型子电路第四端口 OUT_1 在模型本体没有词法引用；不能由此猜测为物理 TAB、NC 或可删除。",
+    "2014 模型引用 SLVS044V/2013 手册，当前 PDF 主文为 SLVS044Z/2025，另有 2026 订购/包装附录；家族型号也不等于精确 MPN。",
+    "默认 ngspice 模式无法解析模型 IF 函数；兼容模式的数值观察仍未覆盖当前手册的调整端电流等行为。",
+    "独立审查发现只限制单输入和最终 JSON 不足以防止多份字段集累计占用；工具升级也会改变重建身份。",
+    "首三次源验收脚本尝试存在路径 API、页面结构访问、CLI 名称与重复支持项问题；失败目录保留，第四次完成。",
+    "用户四层电源完整工程尚未到位，真实宿主连接及正常启动 D 盘隔离问题未解决。"
+  ],
+  "solutions": [
+    "每模型端口显式恰好覆盖，未知使用 null，重复物理脚产生诊断；词法、字面、数值与工程认可保持独立。",
+    "主文修订、精确订购料号来源和模型所引手册分别保存；不自动判定新旧硅、封装或模型适用性。",
+    "受控 spinit 显式选择 PSpice 模式，保留未改模型哈希、完整参数、波形和失败日志；第四端口行为等探索不推广为真实芯片结论。",
+    "补 32MiB 累计字段集输入、16MiB 累计字段单元和 inventory 预检；明确这不是全库峰值内存硬配额。保留冻结工具版本，未来升级需旧工具重放或新修订。",
+    "纠正验收脚本后从新目录重跑，原对象/记录均不修改；源验收和固定模型探索各用独立库归档、恢复并逐字节核对。",
+    "延续 S09/E12 与整体 in_progress，不用本轮源关联或固定模型探索关闭宿主和四层产品退出条件。"
+  ],
+  "validation": [
+    "最终整仓 367 项测试全部通过，245.138 秒；未使用单元测试宣称识别准确率、工业认证或硬件通过。",
+    "最终独立 AI 聚焦测试 30/30，通过耗时 6.797 秒；独立自构造失败与恢复检查 7/7。AI 审查不是人审或准确率验收。",
+    "真实源验收 13 条 CLI 按预期成功，45 页 PDF、6 个开发者标注、52 条记录与 104 个权威文件，备份恢复字节和完整 packet 一致，两侧 doctor 通过。",
+    "真实源库 777 个资料检索单元，模型/plan/packet 诊断单元为零。无文本层的两页保留 OCR_REQUIRED。",
+    "固定模型六次求解：默认模式 exit1；兼容模式输出 5.005542024970055V、改值 7.503545956686139V；固定直流瞬态 2008 点，未当作启动或负载阶跃验收。",
+    "固定模型探索的 47 条记录、79 个权威文件归档恢复字节一致，两侧 doctor 通过，零资料检索单元；全部工程未验证。",
+    "独立只读核对源实验 13 CLI 流哈希、五个冻结实现/Schema，以及六份模型报告、产物与前后身份；未重跑 solver。整仓回归结果见本轮证据摘要。"
+  ],
+  "remaining_limits": [
+    "没有 AI 自动字段识别、参考电路拓扑提取、模型生成或精确 MPN 的模型适用性证明。字段和端口映射来自明确开发者声明。",
+    "关联模块不执行模型；生产理想电路后端仍拒绝任意模型/include。固定原模型实验不构成通用受限模型执行器。",
+    "字面出现可能位于否定句；词法引用可能出现在参数或实例标识，不能用于电气语义认可。",
+    "模型调整端电流表现与当前手册典型参考不同，未覆盖全部行为、温度、工艺、容差、热、PCB、EMI 或硬件。",
+    "当前备份恢复权威对象与记录；长期重现还需保留验收目录中的工具快照或对应 Git 工具版本。",
+    "原厂文档、模型、运行流、波形及备份只保存在 D 盘私有目录，公开发布仅代码、合同和脱敏摘要。"
+  ],
+  "research_basis": [
+    "P1/P5 结构、身份、参数与出处分层用于模型/手册关联；P2 回原图原文用于字段回链。关联合同、资源预算和状态机是工程决定，五篇论文未证明其适用性。",
+    "固定数值探索以原厂模型及 ngspice47 手册 PSpice 兼容模式为工具依据，不声称复现 DocEDA/MuaLLM 的自动设计。",
+    "P3 独立盲标与 P4 上下文位置实验未新增；本轮测试不构成检索效果、识别准确率或工业认证。"
+  ],
+  "next_goals": [
+    "选择能明确追溯精确器件、硅版本、端口和工况的模型，定义受限执行合同和启动/负载变化反例，再扩展生产仿真接口。",
+    "继续解决实际宿主 D 盘隔离与 CLI 连接，完成新副本生成、逐脚对账和保存重开。",
+    "取得用户指定四层电源完整开源工程，冻结真实工程指标、源资料、许可和独立评审计划，推进端到端验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/spice-model-evidence-v1.md",
+    "docs/knowledge/spice-model-inventory-v1.md",
+    "docs/development/evidence/eda-r16-model-evidence.json",
+    "docs/development/evidence/eda-r15-publication.json",
+    "scripts/spice_model_inventory.py",
+    "scripts/spice_model_evidence.py",
+    "scripts/verify_spice_model_evidence.py",
+    "knowledge/schemas/spice-model-inventory-v1.schema.json",
+    "knowledge/schemas/spice-model-evidence-plan-v1.schema.json",
+    "tests/test_spice_model_evidence.py",
+    "tests/test_spice_model_inventory.py"
+  ]
+}
