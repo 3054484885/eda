@@ -35,7 +35,7 @@ export interface Observation extends RawResult {
   validation_error: string | null;
 }
 const sha = (s: string | Buffer): string => createHash('sha256').update(s).digest('hex');
-async function hashFile(path: string): Promise<string> {
+export async function hashFile(path: string): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest('hex');

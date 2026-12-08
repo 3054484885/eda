@@ -1,0 +1,66 @@
+{
+  "phase_id": "EDA-R2",
+  "date": "2026-12-08",
+  "scope": "Offline fixed-template contract; live disconnected refusal; diagnostic restore, not engineering acceptance",
+  "host_version": "4.1.117.3627a1cf",
+  "native": {
+    "state": "incomplete",
+    "coverage": "not-run",
+    "invocation": null,
+    "private_report": "D:/gptwork/eda-core/eda/.runtime/jlceda-r2-native/disconnected-report.json"
+  },
+  "python_tests": {
+    "passed": 172,
+    "failed": 0,
+    "duration_seconds": 49.597,
+    "private_log": ".runtime/jlceda-r2-tests-final-v2.txt"
+  },
+  "node_tests": {
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 1169.1792,
+    "private_log": ".runtime/jlceda-r2-node-final.txt"
+  },
+  "independent_contract_checks": "Python -O: synthetic observed and native incomplete accepted; numeric JSON forms accepted; forged failed parsed value and newline session refused",
+  "roundtrips": [
+    {
+      "input": "synthetic",
+      "report_state": "observed",
+      "private_summary": ".runtime/jlceda-r2-roundtrip-v2/summary.json",
+      "source_bytes_equal": true,
+      "state_preserved": true,
+      "template_derivation_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    },
+    {
+      "input": "native-disconnected",
+      "report_state": "incomplete",
+      "private_summary": ".runtime/jlceda-r2-native-restore/summary.json",
+      "source_bytes_equal": true,
+      "state_preserved": true,
+      "template_derivation_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    }
+  ],
+  "independent_ai_review": {
+    "result": "No remaining confirmed blocker after short recheck",
+    "private_summary": ".runtime/jlceda-r2-review/final-review.json",
+    "python_focused_tests": 11,
+    "node_tests_previous_review": 22,
+    "human_review": false
+  },
+  "model_calls": 0,
+  "eda_design_writes": 0,
+  "live_successful_project_read": false,
+  "limits": [
+    "Diagnostic archive does not prove project restore",
+    "Sampled tree equality is not atomic or saved",
+    "No pin/net/layer/DRC/simulation or four-layer case acceptance",
+    "Raw private records/logs and failed initial run stay on D: and out of public Git"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-project-tree:v1",
+  "title": "Sampled project tree observation, no electrical coverage",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "adapter_version", "request", "host_template_sha256", "preflight", "invocation", "summary", "binary_sha256_after_invoke", "state", "error", "limits"],
+  "properties": {
+    "schema_version": {"const": 1}, "kind": {"const": "jlceda-project-tree-observation"}, "adapter_version": {"const": "0.1.0"},
+    "request": {
+      "type": "object", "additionalProperties": false, "required": ["session", "project_uuid", "cli_version"],
+      "properties": {
+        "session": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        "project_uuid": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+        "cli_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[A-Za-z0-9_-]+)?$"}
+      }
+    },
+    "host_template_sha256": {"$ref": "#/$defs/hash"},
+    "preflight": {"type": "object"},
+    "invocation": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false, "required": ["arguments", "result", "value"],
+         "properties": {
+           "arguments": {"type": "array", "minItems": 9, "maxItems": 9, "items": {"type": "string"}},
+           "result": {
+             "type": "object", "additionalProperties": false,
+             "required": ["transport", "exit_code", "stdout", "stderr", "error", "duration_ms"],
+             "properties": {
+               "transport": {"enum": ["completed", "timeout", "spawn-error", "output-limit"]},
+               "exit_code": {"type": ["integer", "null"]},
+               "stdout": {"type": "string"}, "stderr": {"type": "string"}, "error": {"type": ["string", "null"]},
+               "duration_ms": {"type": "integer", "minimum": 0}
+             }
+           }, "value": {}
+         }}
+      ]
+    },
+    "summary": {"oneOf": [
+      {"type": "null"},
+      {"type": "object", "additionalProperties": false,
+       "required": ["project_uuid", "counts", "sampled_tree_consistency", "coverage", "electrical_content", "persistence_verification"],
+       "properties": {
+         "project_uuid": {"type": "string"},
+         "counts": {"type": "object", "additionalProperties": false, "required": ["boards", "schematics", "pages", "pcbs", "panels"],
+           "properties": {"boards": {"$ref": "#/$defs/count"}, "schematics": {"$ref": "#/$defs/count"}, "pages": {"$ref": "#/$defs/count"}, "pcbs": {"$ref": "#/$defs/count"}, "panels": {"$ref": "#/$defs/count"}}},
+         "sampled_tree_consistency": {"const": "equal"}, "coverage": {"const": "project-tree-only"},
+         "electrical_content": {"const": "unknown"}, "persistence_verification": {"const": "not-run"}
+       }}
+    ]},
+    "binary_sha256_after_invoke": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/hash"}]},
+    "state": {"enum": ["observed", "incomplete"]}, "error": {"type": ["string", "null"]},
+    "limits": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {"hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "count": {"type": "integer", "minimum": 0}}
+}

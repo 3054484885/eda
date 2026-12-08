@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R2",
+  "title": "固定工程树读取模板与JSON证据归档恢复",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "关闭固定工程树读取模板/身份合同的离线实现与诊断归档恢复子包。成功路径仅模拟；真实宿主只验证断连拒绝。完整T06、现场读取、工程写入和整体Agent仍未完成。",
+  "work_completed": [
+    "TypeScript新增明确sessionId、工程UUID和精确CLI版本入口，串行运行R1新鲜预检；仅唯一会话、准确版本和所需API就绪时发送一次固定只读invoke。",
+    "固定宿主函数每次立即复制返回JSON，两次采样工程树与ready状态，核对工程身份、父子引用、节点类型和唯一性；仅统计树节点，电气内容保持unknown，保存not-run。",
+    "版本化JSON报告保留固定模板哈希、完整预检、原始调用结果、解析值与失败状态；Python -O独立Schema/响应/摘要校验，捕获源码作为数据不执行。",
+    "复用现有不可变JSON记录与对象库，将模板和报告以pipeline-run及derived_from归档；两态诊断分别完成备份、新目录恢复、字节/来源/状态与doctor核查，均0可检索单元。",
+    "新增Node/VM固定模板与传输测试、Python失败反例、CI独立校验及恢复入口；使用手册与当前状态同步，原始日志和报告留D盘私有。"
+  ],
+  "problems": [
+    "真实本机宿主无连接和会话，无法取得成功工程树；模拟成功不能代替现场读取或四层电源验证。",
+    "首次TypeScript构建遇到unknown类型收窄问题；首次恢复脚本误用了不存在的kb.sha256_file/eb.export_units接口，初次失败目录已保留。",
+    "复审发现显式目标会话未核对唯一匹配、请求/节点类型隐式转换，以及TS/Python对schema_version:1.0/1e0的JSON数值语义不一致。",
+    "复审进一步复现失败传输可夹带伪解析值、Python Schema正则接受身份末尾换行但TS拒绝的合同差异。"
+  ],
+  "solutions": [
+    "只将离线合同实现视为本包完成；真实断连报告保持incomplete/invocation:null，不把无会话视为空工程，不重试或自动选工程。",
+    "修正TS显式类型检查并按实际现有接口kb.file_digest/eb.evaluation_snapshot复用基座；新目录完成恢复，初次失败不覆盖为成功。",
+    "按本机CLI定点核查所得sessionId精确匹配且唯一，拒绝隐式类型；两端接受数学值为1的合法JSON number，排除bool/非整数，并补原反例。",
+    "失败传输/二进制变化必须value:null；Python对三项请求使用re.fullmatch。原伪值和换行报告拒绝，原两种数字形式通过；新增失败回归。"
+  ],
+  "validation": [
+    "最终Python全套172项通过，49.597秒，exit0；日志.runtime/jlceda-r2-tests-final-v2.txt。此前171项通过发生在最后两项校验补强前，最终以172项为准。",
+    "最终TypeScript构建与Node22项测试通过，0失败/跳过，1169.1792毫秒；日志.runtime/jlceda-r2-node-final.txt，包含固定编译模板与跟踪JSON合同精确相等。",
+    "合成工程树报告及本机4.1.117.3627a1cf真实断连报告均在Python -O下校验通过；真实结果incomplete/coverage:not-run、invocation:null，没有现场invoke和设计写入。",
+    "合成observed与真实incomplete报告分别归档/备份/恢复，字节、模板父引用和状态一致，两边doctor通过，检索单元均0；公开摘要见eda-r2-validation.json。",
+    "独立AI复审先定位会话/类型及三项校验差异；修复后原四份报告重放符合预期，Python专测11项通过，真实断连-O复核通过，无剩余确定阻断。复审此前独立Node22项及两态恢复通过；非人审/工业认证。",
+    "实现提交的GitHub发布与精确提交CI将在后续回执记录；本地通过不提前称远端CI通过。"
+  ],
+  "remaining_limits": [
+    "未成功执行真实宿主工程树invoke；没有用户选定四层电源工程，没有引脚/网络/封装/层叠/几何观测、写入、保存重载、DRC/仿真/制造验收。",
+    "树相等仅两次采样，不提供原子快照、持久化屏障或写入前CAS授权；二进制哈希不认证发布者，也不检测查询间瞬时替换。",
+    "诊断归档恢复不等于工程恢复/功能通过；Schema和单元测试不测AI准确率，未调用模型。",
+    "报告可能含私有工程/会话，原始报告、对象记录、备份、许可文档和缓存不公开；所有可控输出保持D盘。"
+  ],
+  "research_basis": [
+    "本包属于A01适配、S02案例入口与T06准备，是ADR-002/003工程接入，不是五篇论文的算法复现。",
+    "沿用DocEDA/Hardware Descriptions结构与出处分层；工程树不足以证明E06模块理解。MuaLLM/BEIR/Lost in the Middle检索、独立标签、模型证据使用实验没有因本包扩大完成范围。"
+  ],
+  "next_goals": [
+    "在明确的隔离工程、实际会话和精确版本上验证固定工程树读取；然后扩展逐脚网络/封装、板层与几何JSON观测，保持unknown和来源。",
+    "首个四层电源开源项目到位后冻结完整工程、BOM、层叠/工况和模块验收；继续T06保存重载与实际内容对账。",
+    "继续M2独立标签、字段/参考电路识别与真实模型评测；不能用工程树模板或测试数替代准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/project-tree-observation-v1.md",
+    "adapters/jlceda/src/project-tree.ts",
+    "adapters/jlceda/src/tree-cli.ts",
+    "adapters/jlceda/test/project-tree.test.mjs",
+    "knowledge/config/jlceda-project-tree-template-v1.json",
+    "knowledge/schemas/jlceda-project-tree-v1.schema.json",
+    "scripts/verify_jlceda_tree.py",
+    "scripts/verify_jlceda_tree_roundtrip.py",
+    "tests/test_jlceda_tree.py",
+    "docs/development/evidence/eda-r2-validation.json"
+  ]
+}
