@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-stackup-observation:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "request",
+    "tree_report",
+    "documentation",
+    "host_template_sha256",
+    "invocation",
+    "binary_sha256_after_invoke",
+    "summary",
+    "state",
+    "error",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "jlceda-stackup-observation"
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "project_uuid",
+        "pcb_uuid",
+        "cli_version"
+      ],
+      "properties": {
+        "session": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "project_uuid": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "pcb_uuid": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "cli_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[A-Za-z0-9_-]+)?$"
+        }
+      }
+    },
+    "tree_report": {
+      "type": "object"
+    },
+    "documentation": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/call"
+      }
+    },
+    "host_template_sha256": {
+      "$ref": "#/$defs/hash"
+    },
+    "invocation": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/call"
+        }
+      ]
+    },
+    "binary_sha256_after_invoke": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/hash"
+        }
+      ]
+    },
+    "summary": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "project_uuid",
+            "pcb_uuid",
+            "active_copper_layer_ids",
+            "copper_layer_count",
+            "total_thickness",
+            "unit",
+            "sampled_consistency",
+            "coverage",
+            "material_properties",
+            "electrical_verification",
+            "persistence_verification"
+          ],
+          "properties": {
+            "project_uuid": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "pcb_uuid": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "active_copper_layer_ids": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "copper_layer_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total_thickness": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sampled_consistency": {
+              "const": "equal"
+            },
+            "coverage": {
+              "const": "focused-pcb-stackup-only"
+            },
+            "material_properties": {
+              "const": "unverified"
+            },
+            "electrical_verification": {
+              "const": "not-run"
+            },
+            "persistence_verification": {
+              "const": "not-run"
+            }
+          }
+        }
+      ]
+    },
+    "state": {
+      "enum": [
+        "observed",
+        "incomplete"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arguments",
+        "result",
+        "value"
+      ],
+      "properties": {
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "value": {},
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "transport",
+            "exit_code",
+            "stdout",
+            "stderr",
+            "error",
+            "duration_ms"
+          ],
+          "properties": {
+            "transport": {
+              "enum": [
+                "completed",
+                "timeout",
+                "spawn-error",
+                "output-limit"
+              ]
+            },
+            "exit_code": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "stdout": {
+              "type": "string"
+            },
+            "stderr": {
+              "type": "string"
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

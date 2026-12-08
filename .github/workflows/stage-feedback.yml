@@ -59,6 +59,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_jlceda_tree_roundtrip.py --report .runtime/jlceda-r2-ci/synthetic-tree-report.json --run-dir .runtime/jlceda-r2-ci-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_jlceda_stackup.py --report .runtime/jlceda-r3-ci/synthetic-stackup-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_jlceda_stackup_roundtrip.py --report .runtime/jlceda-r3-ci/synthetic-stackup-report.json --run-dir .runtime/jlceda-r3-ci-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate stage reports and changed-code feedback
         env:
           PUSH_BASE: ${{ github.event.before }}

@@ -18,7 +18,7 @@
 | [阶段记录](docs/progress/2026-12-08-RD00.md) | 已完成工作、问题、解决、验证与下一目标 |
 | [ADR-001](docs/architecture/baseline-decision.md) | 已接受的架构决定与后续变更规则 |
 | [当前状态](docs/architecture/current-status.md) | 本地已有基础、缺口与本次公开范围 |
-| [原生EDA适配器](adapters/jlceda/README.md) | TypeScript只读诊断、固定工程树读取模板、JSON校验与归档恢复；现场成功读取及工程写入待验证 |
+| [原生EDA适配器](adapters/jlceda/README.md) | TypeScript只读诊断、固定工程树/PCB叠层模板、JSON校验与归档恢复；现场成功读取及工程写入待验证 |
 
 首个支持域为四层电源产品，具体开源工程由项目发起人选择。所有项目可控写入保留D盘。原论文、原数据手册、私有工程、权威对象/记录、模型、缓存和备份不随本次架构发布。
 

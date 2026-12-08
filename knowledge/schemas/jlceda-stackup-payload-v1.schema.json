@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-stackup-payload:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_uuid",
+    "pcb_uuid",
+    "before",
+    "after"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project_uuid": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "pcb_uuid": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "before": {
+      "$ref": "#/$defs/sample"
+    },
+    "after": {
+      "$ref": "#/$defs/sample"
+    }
+  },
+  "$defs": {
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "project_ready",
+        "pcb",
+        "document_ready",
+        "layers",
+        "stackup"
+      ],
+      "properties": {
+        "project": {
+          "type": "object"
+        },
+        "project_ready": {
+          "const": "ready"
+        },
+        "pcb": {
+          "type": "object",
+          "required": [
+            "itemType",
+            "uuid",
+            "name",
+            "parentProjectUuid"
+          ],
+          "properties": {
+            "itemType": {
+              "enum": [
+                "PCB",
+                "CBB PCB"
+              ]
+            },
+            "uuid": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "name": {
+              "type": "string"
+            },
+            "parentProjectUuid": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          },
+          "additionalProperties": true
+        },
+        "document_ready": {
+          "const": "ready"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "type",
+              "layerStatus"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "SIGNAL",
+                  "PLANE",
+                  "SILKSCREEN",
+                  "SOLDER_MASK",
+                  "PASTE_MASK",
+                  "ASSEMBLY",
+                  "OTHER",
+                  "CUSTOM"
+                ]
+              },
+              "layerStatus": {
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "stackup": {
+          "type": "object",
+          "required": [
+            "layers",
+            "totalThickness",
+            "unit"
+          ],
+          "properties": {
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "layerId",
+                  "layerName",
+                  "layerType",
+                  "kind",
+                  "material",
+                  "thickness",
+                  "permittivity",
+                  "lossTangent",
+                  "isKeepIsland",
+                  "zIndex"
+                ],
+                "properties": {
+                  "layerId": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "layerName": {
+                    "type": "string"
+                  },
+                  "layerType": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "copper",
+                      "dielectric",
+                      "other"
+                    ]
+                  },
+                  "material": {
+                    "type": "string"
+                  },
+                  "thickness": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "permittivity": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "lossTangent": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "isKeepIsland": {
+                    "type": "boolean"
+                  },
+                  "zIndex": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": true
+              }
+            },
+            "totalThickness": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

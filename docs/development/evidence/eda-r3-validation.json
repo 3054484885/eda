@@ -1,0 +1,70 @@
+{
+  "phase_id": "EDA-R3",
+  "date": "2026-12-08",
+  "scope": "Offline current-focused PCB stackup contract; native disconnected refusal; diagnostic archive/restore",
+  "host_version": "4.1.117.3627a1cf",
+  "native": {
+    "state": "incomplete",
+    "tree_invocation": null,
+    "stackup_invocation": null,
+    "private_report": ".runtime/jlceda-r3-native/disconnected-stackup-final.json"
+  },
+  "node_tests": {
+    "passed": 32,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 1166.9753,
+    "private_log": ".runtime/jlceda-r3-node-publish.txt"
+  },
+  "python_tests": {
+    "passed": 183,
+    "failed": 0,
+    "duration_seconds": 47.239,
+    "private_log": ".runtime/jlceda-r3-unittest-final.txt"
+  },
+  "template_read_calls_per_invocation": 20,
+  "independent_checker": "Python -O; fixed source, exact identity/commands, captured response, layer/PCB consistency and summary",
+  "roundtrips": [
+    {
+      "input": "synthetic",
+      "report_state": "observed",
+      "private_run": ".runtime/jlceda-r3-synthetic-restore-final",
+      "exact_input": "input-report.json",
+      "source_bytes_equal": true,
+      "template_derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    },
+    {
+      "input": "native-disconnected",
+      "report_state": "incomplete",
+      "private_run": ".runtime/jlceda-r3-native-restore-final",
+      "exact_input": "input-report.json",
+      "source_bytes_equal": true,
+      "template_derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    }
+  ],
+  "draft_evidence": "Earlier reports used an earlier unpublished draft template; retained unchanged, not accepted as final evidence",
+  "independent_ai_review": {
+    "result": "no remaining confirmed blocker in reviewed scope",
+    "python_focused_tests": 11,
+    "private_summary": ".runtime/jlceda-r3-review/final-review.json",
+    "private_disconnected_roundtrip": ".runtime/jlceda-r3-review/independent-disconnected-final-roundtrip/summary.json",
+    "human_review": false
+  },
+  "model_calls": 0,
+  "eda_design_writes": 0,
+  "live_successful_read": false,
+  "limits": [
+    "No successful native connected-host invoke",
+    "No material/total-thickness sum/unit semantics or engineering verification",
+    "Sampled agreement is not atomic/saved",
+    "No original licensed/private/raw evidence in public Git"
+  ]
+}

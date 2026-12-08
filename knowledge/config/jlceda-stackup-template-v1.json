@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "fixed-readonly-stackup-template",
+  "source": "return await (async function readStackupHost(request) {\n    if (!request || ![request.project_uuid, request.pcb_uuid].every(x => typeof x === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(x)))\n        throw new Error('Invalid identity');\n    if (typeof eda.dmt_Project?.getCurrentProjectInfo !== 'function' || typeof eda.dmt_Project?.getReadyState !== 'function' ||\n        typeof eda.dmt_Pcb?.getCurrentPcbInfo !== 'function' || typeof eda.dmt_EditorControl?.getDocumentReadyState !== 'function' ||\n        typeof eda.pcb_Layer?.getAllLayers !== 'function' || typeof eda.pcb_Layer?.getStackup !== 'function')\n        throw new Error('Required stackup read API unavailable');\n    const capture = (v) => { if (v === undefined)\n        throw new Error('Undefined read'); return JSON.parse(JSON.stringify(v)); };\n    const canonical = (v) => {\n        if (Array.isArray(v))\n            return '[' + v.map(canonical).join(',') + ']';\n        if (v !== null && typeof v === 'object')\n            return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';\n        return JSON.stringify(v);\n    };\n    const sample = async () => {\n        const project = capture(await eda.dmt_Project.getCurrentProjectInfo());\n        if (!project || typeof project !== 'object' || project.uuid !== request.project_uuid)\n            throw new Error('Wrong project');\n        const project_ready = capture(await eda.dmt_Project.getReadyState(request.project_uuid));\n        if (project_ready !== 'ready')\n            throw new Error('Project not ready');\n        const pcb = capture(await eda.dmt_Pcb.getCurrentPcbInfo());\n        if (!pcb || typeof pcb !== 'object' || pcb.uuid !== request.pcb_uuid ||\n            pcb.parentProjectUuid !== request.project_uuid)\n            throw new Error('Wrong focused PCB');\n        const document_ready = capture(await eda.dmt_EditorControl.getDocumentReadyState(request.pcb_uuid));\n        if (document_ready !== 'ready')\n            throw new Error('PCB not ready');\n        const layers = capture(await eda.pcb_Layer.getAllLayers());\n        const stackup = capture(await eda.pcb_Layer.getStackup());\n        const pcb_end = capture(await eda.dmt_Pcb.getCurrentPcbInfo());\n        const project_end = capture(await eda.dmt_Project.getCurrentProjectInfo());\n        const ready_end = capture(await eda.dmt_EditorControl.getDocumentReadyState(request.pcb_uuid));\n        const project_ready_end = capture(await eda.dmt_Project.getReadyState(request.project_uuid));\n        if (canonical(pcb_end) !== canonical(pcb) || canonical(project_end) !== canonical(project) || ready_end !== 'ready' || project_ready_end !== 'ready')\n            throw new Error('Focus/project changed during sample');\n        return { project, project_ready, pcb, document_ready, layers, stackup };\n    };\n    const before = await sample();\n    const after = await sample();\n    return { schema_version: 1, project_uuid: request.project_uuid, pcb_uuid: request.pcb_uuid, before, after };\n})(__CLI__.args);",
+  "sha256": "283326e1169393e9d7261660ef5e2afd98ad62c37597f708ad03935c26726c92",
+  "documentation": [
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "DMT_Pcb",
+      "--method-name",
+      "getCurrentPcbInfo"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "DMT_EditorControl",
+      "--method-name",
+      "getDocumentReadyState"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "PCB_Layer",
+      "--method-name",
+      "getAllLayers"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "PCB_Layer",
+      "--method-name",
+      "getStackup"
+    ]
+  ],
+  "returns": [
+    "IDMT_PcbItem",
+    "EDMT_ProjectReadyState",
+    "Array<IPCB_LayerItem>",
+    "IPCB_Stackup"
+  ]
+}

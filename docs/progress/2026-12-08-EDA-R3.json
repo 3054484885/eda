@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R3",
+  "title": "当前PCB叠层只读观测与跨语言JSON合同",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "关闭当前聚焦PCB叠层固定模板、离线合同与诊断归档恢复子包；成功仅模拟、真实仅断连拒绝。未关闭T06、现场读取、四层电源验证或整体Agent。",
+  "work_completed": [
+    "新增TypeScript stackup-cli/stackup模块，要求session/工程UUID/PCB UUID/精确版本；R2新鲜预检与四项固定本机方法文档后，最多一次叠层invoke，不打开/激活/修改/保存工程。",
+    "固定模板采样两次，每份十项只读调用，数据复制隔离；采样首尾核查工程/当前PCB/就绪，独立检查工程树成员身份与重复采样一致性。",
+    "逻辑层全量保留，启用和隐藏的SIGNAL/PLANE计入铜层、停用层排除；与物理层ID/类型/顺序交叉核对，原始材料/厚度/单位保留而不冒充物理验证。",
+    "先定义JSON报告及采样载荷Schema，再实现TS生产者与Python独立消费者；固定编译模板和文档返回类型入版本控制，新增真实序列化跨语言CI验证。",
+    "R2/R3复用一个归档恢复函数和既有不可变JSON基座；最终模拟observed与真实断连incomplete各自完成备份恢复、来源/字节/状态和双doctor检查，0可检索单元。"
+  ],
+  "problems": [
+    "真实宿主新鲜探测仍connected=false、无会话；未证明可在D盘约束内启动独立实例，因此未启动或改全局配置，现场成功invoke仍缺证。",
+    "本机方法文档显示原理图getAll(allSchematicPages=true)只返回已加载图页；getAllLayers包含停用内层，且隐藏层不代表物理不存在，不能直接计数组长度。",
+    "复审发现物理铜层类型与逻辑同ID冲突、非铜条复用启用铜ID，以及工程树与当前PCB同UUID名称矛盾；早期实现会接受。",
+    "复审发现Python strip与JS trim对U+FEFF/额外控制字符不同，可能使Python接受TS拒绝的observed；另模板围栏更新后旧真实报告按新合同失败。",
+    "跨源PCB属性检查的首次TS构建遇到闭包收窄丢失错误；总厚度求和、单位识别、材料和真实工程能力尚无验收依据。"
+  ],
+  "solutions": [
+    "保留真实拒绝报告incomplete、无叠层invoke、不重试；继续不依赖现场的可执行合同实现，明确现场与模拟边界，不将本子包当T06完成。",
+    "将实际页覆盖列为后续原理图实现条件；铜层按SIGNAL/PLANE及非0状态统计，隐藏1/2与停用0分开，不执行文档示例。",
+    "新增同ID层类型、非铜复用铜ID、PCB共享身份字段冲突拒绝；两端回归覆盖，采样末尾追加身份/ready围栏并按对象键无关比较。",
+    "Python使用与ECMAScript相同的显式空白集合，补FEFF拒绝/U0085原值保持回归；旧原始报告保持原样，用最终模板重新采集真实拒绝报告并在新目录恢复。",
+    "将已收窄PCB对象绑定局部常量后构建通过；材料/厚度/单位原值保持，摘要material_properties=unverified、电气和保存not-run，不杜撰公差或模拟结果。"
+  ],
+  "validation": [
+    "最终Python全套183项通过，47.239秒，exit0；.runtime/jlceda-r3-unittest-final.txt。此前181项结果保留，最终以补完空白/非有限数值回归后的183项为准。",
+    "最终TypeScript构建/Node32项通过，0失败/跳过，1166.9753毫秒；.runtime/jlceda-r3-node-publish.txt。覆盖固定模板、20只读调用、mutable引用、焦点切换、层/身份冲突、错误文档/超时、CLI已有文件/预算/任意代码拒绝。",
+    "最终真实4.1.117.3627a1cf报告disconnected-stackup-final.json在Python -O下通过，state incomplete、tree invocation null、stack invocation null，无设计写入。",
+    "模拟和真实最终报告分别归档/恢复；input-report.json保留本次确切输入，字节/模板父引用/状态保持、0检索单元、双doctor通过；公开摘要见eda-r3-validation.json。",
+    "独立AI复审发现并重放物理/身份/焦点/FEFF反例；最终短复验Python11项、FEFF/U0085两端、最终真实报告-O及独立真实恢复通过，无剩余确定阻断。合成恢复此前独立重跑通过；AI审查不等于人审/工业认证。",
+    "远端精确实现提交与CI结果将在发布回执补充；本地测试不提前等同GitHub CI通过。"
+  ],
+  "remaining_limits": [
+    "没有真实连接宿主的成功工程树或叠层invoke；没有用户选定的四层电源工程，没有完整引脚/网络/封装/几何采集及模块理解。",
+    "两次采样及首尾围栏仍非原子快照，不检测所有瞬时焦点切换，不提供保存/重载或后续写入授权；字节哈希不是发布者认证。",
+    "材料参数、层厚总和/公差、单位识别换算、阻抗/回流/载流/热、ERC/DRC/仿真/制造均未验证；0厚度/参数仅原值保留，不能作为有效材料测量使用。",
+    "报告与模板归档恢复是诊断资料恢复，不是完整工程恢复；原始报告/许可资料/对象记录/缓存/备份留D盘私有，模型调用0、设计写入0。"
+  ],
+  "research_basis": [
+    "本包是ADR-002/003、A01/T06/S07工程数据入口，非五篇论文算法复现；为E06/E10提供后续观测输入但尚不满足完整工程理解/生成验收。",
+    "沿用DocEDA与Hardware Descriptions的结构和出处分离；MuaLLM、BEIR、Lost in the Middle的识别/检索/独立标签/模型证据使用实验范围不因本包扩大。"
+  ],
+  "next_goals": [
+    "在D盘约束和明确隔离工程下完成真实工程树/叠层读取，再验证保存重载与后续逐脚内容；没有现场证据继续保持未验收。",
+    "扩展原理图器件/完整引脚/网表JSON合同和实际页覆盖记录，避免只读取已加载图页却声称整工程完整。",
+    "首个四层电源开源工程到位后冻结BOM/层叠/工况/模块及验证计划；继续M2真实识别和独立标签评测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/stackup-observation-v1.md",
+    "adapters/jlceda/src/stackup.ts",
+    "adapters/jlceda/src/stackup-cli.ts",
+    "adapters/jlceda/test/stackup.test.mjs",
+    "knowledge/config/jlceda-stackup-template-v1.json",
+    "knowledge/schemas/jlceda-stackup-observation-v1.schema.json",
+    "knowledge/schemas/jlceda-stackup-payload-v1.schema.json",
+    "scripts/verify_jlceda_stackup.py",
+    "scripts/verify_jlceda_stackup_roundtrip.py",
+    "scripts/verify_jlceda_tree_roundtrip.py",
+    "tests/test_jlceda_stackup.py",
+    "docs/development/evidence/eda-r3-validation.json"
+  ]
+}
