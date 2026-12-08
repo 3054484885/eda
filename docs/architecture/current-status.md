@@ -36,3 +36,5 @@ T04 本地最终106项行为回归通过（28.264秒）；实际32步CLI（8次�
 M2-A 实现提交 `c84572ee5bf92cee73f02ce14065b3cb420ab17c` 已核对远端 main，Actions `48064026950` completed/success。141项本地行为测试、1191单元真实CPU编码及18步重建/恢复消费链通过，见 [M2-A反馈](../progress/2026-12-08-M2-A.md) 和 [发布回执](../development/evidence/m2a-publication.json)。开发目标对照未显示语义收益，不能将模型执行成功当准确率验收；完整M2仍待完成。
 
 M2-B1 新增 [多通道评审工具](../knowledge/retrieval-pool-v1.md)：冻结并集、移除通道/排名/旧标签的展示包、至少双审声明与分歧裁决、未判不转0及v2新修订导出。151项行为回归与20步合成CLI/恢复通过；真实6题四通道top10合并129个候选全部pending。只完成评审准备，未完成独立标注或准确率验收，见 [阶段反馈](../progress/2026-12-08-M2-B1.md)。
+
+M2-B1 实现提交 `de3fe4388b3d10dc356d8accb0275fc2f3fd3870` 已核对远端 main；Actions `48068314307` completed/success，包含新增合成评审/恢复入口。见 [发布回执](../development/evidence/m2b-publication.json)。

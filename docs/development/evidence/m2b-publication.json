@@ -1,0 +1,13 @@
+{
+  "implementation_commit": "de3fe4388b3d10dc356d8accb0275fc2f3fd3870",
+  "ci_url": "https://github.com/3054484885/eda/actions/runs/48068314307",
+  "observed_at_utc": "2026-12-08T13:19:11.0807396Z",
+  "schema_version": 1,
+  "remote": "git@github.com:3054484885/eda.git",
+  "ci_run_id": 48068314307,
+  "ci_conclusion": "success",
+  "scope": "Implementation commit CI: public behavior, synthetic review CLI restore and stage gate. Real corpus preparation is local evidence; no independent human labels. Later receipt commit is documentation only.",
+  "branch": "main",
+  "remote_head_verified": true,
+  "ci_status": "completed"
+}

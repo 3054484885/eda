@@ -28,7 +28,8 @@
     "全套151项行为测试通过，42.707秒，Python3.14.6 exit0；本包10项专项覆盖不可变归档/完整并集、展示篡改、pending/冲突、裁决输入绑定、未判/0、假引文/bool/重复/缺项/身份、旧快照与拒绝覆盖。 新增验证器-O模式失败判断和越界输出拒绝。",
     "最终公共合成CLI20步含2次预期失败通过：未完成/分歧时不创建目标qrels，裁决unjudged不写0；恢复前后packet/qrels/原ballot/裁决/池引用/排序/Recall/MRR/nDCG/Holes/配置身份相等，两边doctor通过。该入口已加入CI，无模型下载。 最终执行为Python -O，20步累计15.426秒。",
     "真实待审池完成生成/展示/模板/比较；恢复演练8步含1次预期失败，恢复packet与pending报告相等，两边doctor通过；pending导出拒绝且目标文件不存在。",
-    "独立AI原反例重放拒绝，另行20步CLI/恢复通过，16.290秒；独立验证未覆盖新增nDCG显式比较，根代理最终verifier已补并重跑。不是人审、盲标或工程核验。"
+    "独立AI原反例重放拒绝，另行20步CLI/恢复通过，16.290秒；独立验证未覆盖新增nDCG显式比较，根代理最终verifier已补并重跑。不是人审、盲标或工程核验。",
+    "实现提交de3fe4388b3d10dc356d8accb0275fc2f3fd3870已核对远端main；GitHub Actions48068314307 completed/success，行为验证、新增20步合成评审恢复与阶段反馈检查通过。真实待审池及未填标签不属于CI人审或准确率结果，回执另属文档提交。"
   ],
   "remaining_limits": [
     "真实129项尚未人工判断，独立标注、分歧处理和新检索成绩待完成。四通道有限top10之外仍可有相关证据，不能称全语料召回。",
@@ -62,6 +63,7 @@
     "docs/development/evidence/m2b-cli.json",
     "docs/development/evidence/m2b-tests.json",
     "docs/development/evidence/m2b-unittest.txt",
-    "docs/development/evidence/m2b-review.json"
+    "docs/development/evidence/m2b-review.json",
+    "docs/development/evidence/m2b-publication.json"
   ]
 }
