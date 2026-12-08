@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R15",
+  "date": "2026-12-09",
+  "title": "JSON 理想电路本地仿真后端与可恢复证据链",
+  "status": "in_progress",
+  "scope": "S09/E12 首批受限 CPU 数值后端；完整仿真、宿主集成、四层电源和整体研发仍未完成。",
+  "work_completed": [
+    "以版本化 JSON Schema 定义显式节点、理想 R/C、独立 DC/脉冲电压源与工作点/瞬态请求；未知 null 拒绝执行。",
+    "在 D 盘安装 ngspice 47，记录实际版本、包哈希、811 文件库存与许可；原工具及手册不公开分发。",
+    "固定网表生成和无 shell 调用，保存原 ID 映射、输入/实现/Schema/求解器前后指纹、波形、原始流与日志。",
+    "实跑三次求解，检验分压、改值失败区分及有限上升沿 RC 解析解；通过原 JSON 基座隔离归档、重建、doctor 与恢复。",
+    "独立 AI 审查发现微小终点容差和验收代码快照时序问题，修复后按冻结哈希重新验证。",
+    "核对 R14 精确提交 624eafa 的 CI 运行 48139886031、job 147738306848 和返回步骤全部成功，保存独立回执。"
+  ],
+  "problems": [
+    "ngspice 的 -n 不排除系统 spinit；空脚本目录会产生 missing spinit 告警。",
+    "极小时间范围下固定绝对容差可将半截波形误判完整；运行后才快照实现不能绑定实际执行版本。",
+    "退出码零仍可能不收敛；异常输出、文件、采样和报告总量需独立控制。",
+    "两次整仓 337 项均有 3 项在测试夹具 git init 返回 128；单跑阶段反馈通过，spice+stage 连续 30 项复现 missing GIT_CONFIG_VALUE_0。Windows patch.dict 清空重填环境丢失了原本为空的原生子进程环境项。",
+    "宿主现场只读探测仍断连，正常启动的 D 盘根隔离未解决，用户首个四层电源工程尚未到位。"
+  ],
+  "solutions": [
+    "使用受控最小 spinit 与明确环境键，前后核对启动文件，不宣称 -n 或环境配置构成 OS 沙箱。",
+    "终点仅使用 1e-9 相对容差、绝对容差零；实现/Schema/验收协议先冻结，逐报告核对并在归档及完成前再次检查。",
+    "严格校验单 plot 的变量/索引/点数/有限值/尾部，警告或异常保持 incomplete/unknown；轮询限制超时、字节、文件、点数和总样本，并在 finally 终止直接子进程。",
+    "保留两次失败与最小复现日志；将测试改为 patch.object 替换提供者读取的临时环境映射，不触碰原生进程环境，核对映射恢复并再次全量回归。生产后端、Schema 和解析协议未变，归档实验身份保持有效。",
+    "诊断统一 pipeline-run、解析评估 evaluation-report、状态 unverified；索引排除诊断与标签，复用既有存储，未另建权威库。",
+    "继续独立数值后端研发，保留真实宿主与四层电源退出条件，未启动或改写宿主工程。"
+  ],
+  "validation": [
+    "修复测试隔离后最终全仓 337 项测试通过，241.776 秒；此前两轮各 3 项错误、最小连续复现与修复后聚焦证据均保留。",
+    "独立审查生产冻结后 22/22 检查、6/6 失败检查、17/17 正式测试通过；测试隔离修复后独立同进程 spice+stage 30/30 通过，5.966秒。包含真实 solver、Git 初始化、超时和 17MB 输出超预算。AI 审查不等于人审。",
+    "最终独立验收实际三次 solver 调用：分压 8 V、改值 6 V；冻结 8V±0.001V 指标分别通过/失败，解析数值容差 1e-8V。",
+    "RC 共 1617 点，斜坡完成后对照 1402 点，最大绝对误差 4.210315405164811e-6 V，小于预先固定 0.005 V 阈值；同时检查激励前零响应。",
+    "40 条实际 CLI 命令按预期退出，含两个执行前拒绝与既有目录保护；28 记录归档，恢复 objects/records 字节一致、两侧 doctor 通过、零检索单元、全部 unverified。",
+    "本轮宿主八查询只读探测及独立消费者核对已执行，connection unavailable；工程读取/写入/保存重开均未执行。"
+  ],
+  "remaining_limits": [
+    "仅显式开发者理想电路，不支持芯片模型/include/任意网表、AC/sweep、温度/容差/寄生、热或 EMI。",
+    "没有自动手册到模型转换、参考电路拓扑识别、真实电源产品、嘉立创工程连接或 PCB/实物验收。",
+    "轮询预算非硬配额，不隔离子进程树；两次指纹观察之间的瞬时变化与完整 OS/传递依赖未覆盖。",
+    "incomplete 可能保留数值供诊断，消费者必须检查 summary；数值吻合不升级工程状态。",
+    "工具、许可原件、完整记录/波形/日志/备份仅留 D 盘；公开发布代码、合同与脱敏摘要。"
+  ],
+  "research_basis": [
+    "P1/P2/P5 的结构与出处分层用于保存请求、工具、波形和运行身份；五篇论文不证明本后端数值准确度。",
+    "S09/E12 的工具依据是 ngspice 47 官方手册物理页 363/369，数值对照依据为分压与有限斜坡 RC 解析式。",
+    "R3/D2S-FLOW 的文档到仿真研究不等于本项目模型已经执行；本轮真实执行仅理想子集，不声称论文复现。P3 独立标签/P4 模型位置实验未新增。"
+  ],
+  "next_goals": [
+    "明确真实电源元件模型、原文工况、模型端口与工程节点的证据合同，再接入受限模型验证和失败反例。",
+    "继续解决正常宿主 D 盘隔离和 CLI 连接，实测新副本读取、可编辑模块、保存重开与逐脚对账。",
+    "取得用户选定四层电源完整工程，冻结真实测试指标和未覆盖项，再推进仿真、PCB 与硬件验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/spice-simulation-v1.md",
+    "docs/development/evidence/eda-r15-spice-backend.json",
+    "docs/development/evidence/eda-r14-publication.json",
+    "scripts/spice_runner.py",
+    "scripts/verify_spice_backend.py",
+    "tests/test_spice_runner.py",
+    "knowledge/schemas/spice-simulation-v1.schema.json"
+  ]
+}

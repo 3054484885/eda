@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R15",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "S09/E12 ideal R/C/independent DC or pulse voltage source backend; op/tran only",
+  "implementation": [
+    {
+      "sha256": "5a361dc74ecfd272744fc8d98893581bd00018f1584a9ca140b7f95950a7472f",
+      "path": "scripts/spice_runner.py"
+    },
+    {
+      "sha256": "702014fa8e6e4cb002a7295da36688f37296a3ef9f616904ff2b8b2f26511822",
+      "path": "scripts/verify_spice_backend.py"
+    },
+    {
+      "sha256": "b5e8340da3eb38b689486a95158fbaa85d8157aed033c26dc7224596b51f3c50",
+      "path": "tests/test_spice_runner.py"
+    },
+    {
+      "sha256": "e19af39f2240ac1485886ad9451b2cad855e7ad291c3140f3e995896dab1d7b6",
+      "path": "knowledge/schemas/spice-simulation-v1.schema.json"
+    }
+  ],
+  "backend": {
+    "name": "ngspice-47",
+    "version_observed": true,
+    "archive_sha256": "59225971bd68cdd1199443649aa4615a9e6d684933f205ab49006a3942518f5a",
+    "installation_files": 811,
+    "binary_sha256": "22d5cae2bd32b2e39157a8d27bf457122f68285b72a9ebefdf41551b628233ab",
+    "official_manual_sha256": "6be9ad36be99dc3234dc44464cce6a38ba2e98266539dda5bae3212752e036ca",
+    "manual_physical_pages": [
+      363,
+      369
+    ],
+    "distribution": "Not published; mixed licenses retained locally"
+  },
+  "full_regression": {
+    "tests": 337,
+    "seconds": 241.776,
+    "result": "OK",
+    "initial_runs": "Two runs of 337 tests; each had 3 git-init errors in stage-feedback fixtures; preserved, not counted as passed",
+    "cause": "Windows patch.dict(os.environ) cleared/repopulated native environment and lost empty inherited GIT_CONFIG_VALUE_0 for child git; reproduced with spice+stage 30-test sequence",
+    "fix": "Test patches provider Python environment mapping with patch.object, leaving native process environment intact"
+  },
+  "acceptance": {
+    "solver_calls": 3,
+    "analytic": {
+      "kind": "developer-analytic-solver-comparison",
+      "scope": "Ideal nominal divider and finite-ramp RC only",
+      "divider_output_v": {
+        "divider": 8.0,
+        "changed-divider": 6.0
+      },
+      "divider_absolute_tolerance_v": 1e-08,
+      "frozen_8v_check": {
+        "target_v": 8,
+        "absolute_tolerance_v": 0.001,
+        "original_passed": true,
+        "changed_passed": false
+      },
+      "rc_points": 1617,
+      "rc_post_ramp_compared_points": 1402,
+      "rc_max_absolute_error_v": 4.210315405164811e-06,
+      "rc_absolute_tolerance_v": 0.005,
+      "rc_formula": "V*(1-tau/tr*(1-exp(-tr/tau))*exp(-(t-td-tr)/tau)), t>=td+tr",
+      "thresholds_fixed_in_script_before_execution": true,
+      "engineering_acceptance": "not-run"
+    },
+    "rejected_requests": 2,
+    "existing_output_rejected": true,
+    "cli_commands": 40,
+    "archive_records": 28,
+    "authority_byte_equal": true,
+    "doctor_ok": true,
+    "restored_doctor_ok": true,
+    "searchable_units": 0,
+    "main_corpus_modified": false,
+    "limits": "Developer ideal-circuit backend experiment; no chip, EDA, PCB or hardware acceptance."
+  },
+  "independent_AI_review": {
+    "checks_passed": 22,
+    "checks_total": 22,
+    "failure_checks_passed": 6,
+    "failure_checks_total": 6,
+    "formal_tests_passed": 17,
+    "human_review": "not-run",
+    "post_fix_spice_stage_sequence": {
+      "passed": 30,
+      "seconds": 5.966
+    },
+    "root_archive_experiment_independently_rerun": false
+  },
+  "host": {
+    "connection": "unavailable",
+    "project_read": "not-run",
+    "write_save_reload": "not-run"
+  },
+  "private_evidence": [
+    {
+      "local_path": ".runtime/jlceda-r15-validation/python-tests-fixed.txt",
+      "bytes": 55097,
+      "sha256": "de8b35b61cdc7ed4a9da49fd6593f61f497f6e8824447c1de3531c9bfe74ae66",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/python-tests.txt",
+      "bytes": 59443,
+      "sha256": "26c145a220be564f6cc714ed46b5aba84d24924fda0030e60c3a71d6ce592df0",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/python-tests-final.txt",
+      "bytes": 59443,
+      "sha256": "8cb4db81b012fbd5dd0181043458651efd044fe2471feee1a68027e7a40d321f",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/order-diagnostic.txt",
+      "bytes": 9374,
+      "sha256": "e0d507e74adb9612f190f2dbd2be86e327f35f9cf62d8454223c328743ad0710",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/spice-tests-fixed.txt",
+      "bytes": 2709,
+      "sha256": "302a6ae5c82bef51daba9748a8c59db83df0786f9ef3afb42040c5bee2d2d1f6",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/stage-tests-retry.txt",
+      "bytes": 1949,
+      "sha256": "b3fc2f3d95257900e2ea9bfcd5da6fbb0b955c8f1ce59fc6c34c7618921a8747",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/installation.json",
+      "bytes": 190450,
+      "sha256": "1b50f54a437752d5cb8558e1982d0b8178898eb7505ea2e7604704f700c27894",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-validation/manual-excerpts.json",
+      "bytes": 4618,
+      "sha256": "4a17d8ac83f7d324c4c8bb47c6d593b49ae5932746ebdb72d4be0698c17f2f87",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-final-qa/summary.json",
+      "bytes": 3223,
+      "sha256": "bfb46741515849525131a153fd393675127070e9dc4ee3259e97e9e1d8f51bf9",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-final-qa/commands.json",
+      "bytes": 31182,
+      "sha256": "66df2d942d7b9bbb50bd651d9629da38c9da8817360d0f591025ab1e5162afc4",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-final-qa/frozen-implementation.json",
+      "bytes": 891,
+      "sha256": "fd32ceb6a41fbc34b01c6c5340333084335720bdcf2214c904d10defdef096ea",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-review/review.md",
+      "bytes": 4696,
+      "sha256": "8fa5fa639613e44cd2d9b9329f75649b28e274548f9c0561d63f585145707d64",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-review/final-reviewed-hashes.json",
+      "bytes": 1110,
+      "sha256": "28de8aebf81c639eb84193190f474beec4c144c120c1fa3776b76a2641f97526",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-review/frozen-independent/independent-results.json",
+      "bytes": 5759,
+      "sha256": "277ba98af34267ad8a4348dfbc6bcf4203c53d79a18f6d4a42a2ef1b96d7fcd8",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-review/frozen-failures/results.json",
+      "bytes": 1137,
+      "sha256": "6c85456b0f5f1971852f963ac42ab9e97e30264adddb021724c9b04c84ff4f55",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-review/frozen-worker-tests.txt",
+      "bytes": 2709,
+      "sha256": "23eea61c3d35e1177e354f010f5b8d43cf5d5ab1d8f50022c6b56689e46af354",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-host/report.json",
+      "bytes": 24176,
+      "sha256": "14042afe12bd09da161a398ffdb6729df80fb9266d7bae1dac8b9d16ab161f06",
+      "raw_published": false
+    },
+    {
+      "local_path": ".runtime/jlceda-r15-review/final-spice-stage-tests.txt",
+      "bytes": 4554,
+      "sha256": "dbc0e361952fa3816bcc3de3c424bb0fb094ec9cd69a86b71ca6396670bec847",
+      "raw_published": false
+    }
+  ],
+  "publication": "This evidence is prepared before this implementation commit; exact remote/CI observation reported separately",
+  "limits": [
+    "Explicit developer circuits, not AI extraction accuracy or a real chip/power-product acceptance",
+    "No AC/sweeps/semiconductor models/parasitics/thermal/EMI/PCB or hardware testing",
+    "Polling output budgets are not an OS sandbox or hard disk quota",
+    "Hash identities are not publisher authentication; no full transitive dependency lock",
+    "Numerical results are unverified; diagnostic and evaluation records excluded from retrieval"
+  ]
+}
