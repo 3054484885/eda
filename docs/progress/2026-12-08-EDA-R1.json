@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R1",
+  "title": "TypeScript原生EDA只读诊断与JSON探测合同",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "关闭原生CLI诊断适配子包：TS构建、固定只读探测、JSON报告及独立校验；不关闭完整T06、工程观测/保存重载或整体硬件Agent研发。",
+  "work_completed": [
+    "新增adapters/jlceda：TS5.9.3编译为ES2022/NodeNext，由Node执行；锁定开发依赖，安装忽略脚本，可控文件/依赖/缓存均保持D盘。",
+    "固定八项原生CLI串行查询，shell=false、无重试、每项预算/输出上限；不执行来源文档、模型文本或任意invoke，不打开/升级/修改用户工程。",
+    "JSON报告绑定二进制前后哈希、版本、命令、捕获文本及哈希、解析/失败、连接/文档/运行状态；独立Python校验固定命令、响应/摘要及JSON类型，不另建对象库。",
+    "本机4.1.117.3627a1cf八项真实探测完成；connected=false、sessions=[]，落盘屏障文档listed、画布一致性屏障not-listed，运行均not-run。",
+    "补充实际eprj3入口与源文件格式差异说明，修正README落后于已发布基座的描述；合成TS/JSON链加入CI。"
+  ],
+  "problems": [
+    "项目本地easyeda-agent技能是第三方Web/daemon/Connector合同，本机研发主线为官方lceda-pro CLI，不能套用命令或连接状态。",
+    "进程exit0和外层ok:true仍可返回connected=false；空会话、文档存在和历史保存重开不能作为当前工程能力。",
+    "JSON默认解析会接受重复键和大整数舍入，Python的bool/int相等也可能掩盖合同类型变化。",
+    "当前编辑器无连接和会话，首个四层电源工程仍未选定，真实工程消费者与保存重载暂未执行。",
+    "独立AI复审复现P2：TS接受total:1.0/1e0，Python以int字面类型拒绝同一合法整数值JSON响应。"
+  ],
+  "solutions": [
+    "适配器单独使用固定原生CLI，技能仅借鉴身份/状态/回读原则；不为匹配技能安装或切换第二链路。",
+    "探测任务完成、连接可用、接口文档、工程观测/保存/电气验证分别输出；未知不转为空或通过。",
+    "TS拒绝重复键、非有限/超安全整数；Python独立解析并按JSON类型比较，增加重哈希/伪摘要/错误命令/不完整响应反例。",
+    "完成不依赖现场工程的真实CLI诊断和合成传输验收；工程观测、pin-net/几何/写入仍留后续包，不假称T06通过。",
+    "统一数学整数JSON语义，严格排除bool、非有限/超安全整数和非整数；两端加1.0/1e0通过及true/1.5拒绝反例，原独立探针两份报告在-O下均通过。"
+  ],
+  "validation": [
+    "最终Python全套161项通过，45.818秒，exit0；新增10项报告合同/篡改/类型反例；补充true/1.5后专测10项再次通过。",
+    "TS编译成功，最终13项Node测试通过、0跳过，1105.01毫秒；覆盖原生进程超时/输出洪泛/缺失程序、分片UTF8、命令顺序、二进制变更及D盘路径。独立锁文件npm ci重装3依赖并重新构建/13项测试通过。",
+    "输出已有文件原内容保持；非法deadline不创建输出；D盘父目录联接C:/Windows被拒绝。",
+    "真实8项原生查询及合成完整报告都通过Python -O独立Schema/响应/摘要一致性检查；原始报告留D盘，公开摘要去除工程/会话原文。",
+    "独立AI复审发现并复现P2数字语义差异，修复后短复验Node13/Python10通过、原1.0/1e0两份报告及最终真实报告在-O下通过；未发现剩余阻断。首轮另复验已有文件保护和150ms后代进程超时约202ms返回。这是AI契约审查，不是人审或工程认证。"
+  ],
+  "remaining_limits": [
+    "没有工程读取、pin-net/pin-pad、板框/层叠观测、写入、保存重载、DRC、仿真或制造输出；没有真实四层电源验证。",
+    "报告哈希是捕获解码文本与安装二进制的完整性信息，不是发布者认证；schema/校验器不能证明真实宿主或工程正确。",
+    "二进制前后比较不能检测查询间瞬时替换；路径检查默认没有恶意并发改联接；超时仅停止CLI子进程，不证明宿主任务已取消。",
+    "诊断原始报告可能含私有会话身份，保留.runtime不公开；未新增AI模型或检索准确率结论。"
+  ],
+  "research_basis": [
+    "本包是ADR-002/003工程适配与诊断，不是五篇论文的算法复现。",
+    "DocEDA/Hardware Descriptions的证据来源与结构分层原则继续沿用；MuaLLM/BEIR/Lost in the Middle的检索/标签/模型证据使用实验范围未因CLI探测扩大。"
+  ],
+  "next_goals": [
+    "EDA-R2建立固定只读宿主模板、会话/工程精确身份和版本化观测合同，在隔离工程验证真实读取，保留未知/歧义与版本差异。",
+    "继续T06完整工程快照与保存重载/逐脚回读验收；四层电源产品具体工程到位后冻结层叠、工况、模块和验证计划。",
+    "M2独立标签与通用字段/多模态识别仍需推进，不能用诊断完成或测试数量替代准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/language-stack.md",
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/README.md",
+    "adapters/jlceda/src/probe.ts",
+    "adapters/jlceda/src/cli.ts",
+    "adapters/jlceda/test/probe.test.mjs",
+    "adapters/jlceda/package-lock.json",
+    "knowledge/schemas/jlceda-native-read-probe-v1.schema.json",
+    "scripts/verify_jlceda_probe.py",
+    "tests/test_jlceda_probe.py",
+    "docs/development/evidence/eda-r1-validation.json"
+  ]
+}

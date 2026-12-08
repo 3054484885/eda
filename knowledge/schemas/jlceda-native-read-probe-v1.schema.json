@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-native-read-probe:v1",
+  "title": "Native JLCEDA read probe; no design or persistence claim",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "adapter_version", "started_at", "finished_at", "binary", "configuration", "observations", "summary", "limits"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "jlceda-native-read-probe"},
+    "adapter_version": {"const": "0.1.0"},
+    "started_at": {"type": "string", "format": "date-time"},
+    "finished_at": {"type": "string", "format": "date-time"},
+    "binary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256_before", "sha256_after", "unchanged"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^[dD]:[\\\\/]"},
+        "sha256_before": {"$ref": "#/$defs/hash"},
+        "sha256_after": {"$ref": "#/$defs/hash"},
+        "unchanged": {"type": "boolean"}
+      }
+    },
+    "configuration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["timeout_ms", "max_output_bytes_per_command", "transport", "shell", "retries", "node_version"],
+      "properties": {
+        "timeout_ms": {"type": "integer", "minimum": 100, "maximum": 30000},
+        "max_output_bytes_per_command": {"const": 4194304},
+        "transport": {"const": "native-cli"},
+        "shell": {"const": false},
+        "retries": {"const": 0},
+        "node_version": {"type": "string", "pattern": "^v[0-9]+\\."}
+      }
+    },
+    "observations": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/observation"}},
+    "summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["connection", "session_inventory", "capabilities", "project_observation", "design_content", "persistence_verification", "electrical_verification", "state"],
+      "properties": {
+        "connection": {"enum": ["ready", "unavailable", "incompatible", "unknown", "error"]},
+        "session_inventory": {"enum": ["observed", "unavailable", "error"]},
+        "capabilities": {
+          "type": "object", "additionalProperties": false,
+          "required": ["persistence", "consistency"],
+          "properties": {"persistence": {"$ref": "#/$defs/capability"}, "consistency": {"$ref": "#/$defs/capability"}}
+        },
+        "project_observation": {"const": "not-run"},
+        "design_content": {"const": "unknown"},
+        "persistence_verification": {"const": "not-run"},
+        "electrical_verification": {"const": "not-run"},
+        "state": {"enum": ["completed", "incomplete"]}
+      }
+    },
+    "limits": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "capability": {
+      "type": "object", "additionalProperties": false,
+      "required": ["documentation", "runtime"],
+      "properties": {"documentation": {"enum": ["listed", "not-listed", "error"]}, "runtime": {"const": "not-run"}}
+    },
+    "observation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["transport", "exit_code", "stdout", "stderr", "error", "duration_ms", "operation", "arguments", "stdout_sha256", "stderr_sha256", "state", "value", "validation_error"],
+      "properties": {
+        "transport": {"enum": ["completed", "timeout", "spawn-error", "output-limit"]},
+        "exit_code": {"type": ["integer", "null"]},
+        "stdout": {"type": "string"}, "stderr": {"type": "string"},
+        "error": {"type": ["string", "null"]},
+        "duration_ms": {"type": "integer", "minimum": 0},
+        "operation": {"enum": ["version", "doctor", "sessions", "project", "schematic", "board", "persistence", "consistency"]},
+        "arguments": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "stdout_sha256": {"$ref": "#/$defs/hash"}, "stderr_sha256": {"$ref": "#/$defs/hash"},
+        "state": {"enum": ["observed", "error"]}, "value": {},
+        "validation_error": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

@@ -44,6 +44,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/verify_retrieval_pool.py --run-dir .runtime/m2b-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Native EDA adapter synthetic contract and transport tests
+        shell: pwsh
+        run: |
+          . ./scripts/project-env.ps1
+          node --version
+          npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd --prefix adapters/jlceda test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_jlceda_probe.py --report .runtime/jlceda-r1-ci/synthetic-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate stage reports and changed-code feedback
         env:
           PUSH_BASE: ${{ github.event.before }}

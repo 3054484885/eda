@@ -1,0 +1,63 @@
+{
+  "phase_id": "EDA-R1",
+  "date": "2026-12-08",
+  "scope": "native read-only diagnostics; no project observation or persistence acceptance",
+  "host_version": "4.1.117.3627a1cf",
+  "probe_binary_unchanged": true,
+  "command_count": 8,
+  "summary": {
+    "connection": "unavailable",
+    "session_inventory": "unavailable",
+    "capabilities": {
+      "persistence": {
+        "documentation": "listed",
+        "runtime": "not-run"
+      },
+      "consistency": {
+        "documentation": "not-listed",
+        "runtime": "not-run"
+      }
+    },
+    "project_observation": "not-run",
+    "design_content": "unknown",
+    "persistence_verification": "not-run",
+    "electrical_verification": "not-run",
+    "state": "completed"
+  },
+  "native_report_private_path": "D:/gptwork/eda-core/eda/.runtime/jlceda-r1-native/final-report.json",
+  "native_report_sha256": "eba3d59590712b07a270de3f0b6ce5946ef3bc05c396a33497dda23d4050f897",
+  "independent_python_contract_check": "passed with Python -O for real and synthetic reports; no host re-query by checker",
+  "node_tests": {
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 1105.01,
+    "log_private_path": "D:/gptwork/eda-core/eda/.runtime/jlceda-r1-node-publish.txt"
+  },
+  "python_tests": {
+    "passed": 161,
+    "failed": 0,
+    "duration_seconds": 45.818,
+    "log_private_path": "D:/gptwork/eda-core/eda/.runtime/jlceda-r1-unittest-publish.txt"
+  },
+  "model_calls": 0,
+  "eda_design_writes": 0,
+  "limits": [
+    "unit tests do not measure AI accuracy or certify industrial use",
+    "raw reports/session identities remain private",
+    "no user-selected four-layer power project provided"
+  ],
+  "lockfile_clean_install": {
+    "result": "passed",
+    "packages": 3,
+    "subsequent_node_tests_passed": 13,
+    "duration_ms": 1092.8066
+  },
+  "review_fix": {
+    "severity": "P2",
+    "issue": "TS accepted total:1.0/1e0 while Python rejected same captured JSON",
+    "resolution": "Both accept finite safe integral JSON numbers and reject bool/fraction; original two probes pass -O after fix",
+    "independent_recheck": "passed: Node13/Python10, original 1.0/1e0 probes and final native report under -O; independent AI only"
+  },
+  "independent_review_private_path": "D:/gptwork/eda-core/eda/.runtime/jlceda-r1-review/final-review.json"
+}

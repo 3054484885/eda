@@ -1,0 +1,40 @@
+# 嘉立创专业版原生只读适配器 EDA-R1
+
+开发语言为 TypeScript，构建后由 Node 运行 JavaScript。本包封装本机官方 `lceda-pro` CLI；与第三方 `easyeda` daemon/Connector 是独立接口，不混用版本和健康状态。接口依据来自本机 4.1.117.3627a1cf 的 `--help` / `doc api` 原始返回，不能据此推断其他版本兼容。
+
+## 安装、测试与探测
+
+从仓库根目录使用无 profile PowerShell；所有可控输出保持 D 盘：
+
+```powershell
+. ./scripts/project-env.ps1
+npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
+npm.cmd --prefix adapters/jlceda test
+New-Item -ItemType Directory -Force .runtime/my-eda-probe | Out-Null
+node adapters/jlceda/build/cli.js --cli "D:/Program Files/lceda-pro/lceda-pro.exe" --output "D:/gptwork/eda-core/eda/.runtime/my-eda-probe/report.json"
+./.venv/Scripts/python.exe -O scripts/verify_jlceda_probe.py --report .runtime/my-eda-probe/report.json
+```
+
+示例输出路径需按实际检出调整，文件必须不存在。Node 需要 >=22；本地验证 Node24.18.0，锁定开发依赖 TypeScript5.9.3/@types/node24.10.1。没有生产 npm 依赖，不使用全局 tsc，不执行依赖安装脚本；依赖及编译产物均在 D 盘检出内。`npm test` 自行构建并运行 Node 原生测试。
+
+可选 `--timeout-ms` 为100–30000整数，每个命令独立预算，默认15000。共八个固定查询，串行执行：版本帮助、doctor、session list、三类文档树接口文档、落盘屏障与画布一致性屏障文档搜索。`--help` 可离线查看用法。不接受 `--code`、任意命令、来源中的脚本或模型生成代码。
+
+## JSON 合同与失败行为
+
+输出采用 [v1 Schema](../../knowledge/schemas/jlceda-native-read-probe-v1.schema.json)，含运行时间、安装二进制前后哈希、实际 Node 版本、预算、每次命令/退出码/传输状态/捕获文本/解析值/验证错误。stdout/stderr 的 SHA-256 绑定的是 **UTF-8 解码后捕获文本**，不是原始进程字节流的保真承诺。输出上限4 MiB，超限保留已捕获前缀并标失败。
+
+顶层 `summary.state=completed` 只代表八项探测全部取得符合已知合同的返回。`connection=unavailable`、`session_inventory=unavailable` 可以与探测完成同时出现；空会话不能解释为用户工程为空。`ready` 仅表示 doctor 声明 connected=true 且 versionMatch=true，不能推导工程或写入可用。版本匹配缺测为 unknown，不完整返回为 error。
+
+接口文档 `listed/not-listed` 与 `runtime=not-run` 分开。没有查询到接口只说明本安装文档未列出，不证明所有宿主绝不支持它。工程内容恒为 unknown，工程读取、保存重载和电气验证恒为 not-run。
+
+非零退出、错误/缺值 envelope、非布尔 ok、非有限数、超安全整数、重复JSON键、错误类名/查询名、搜索数量矛盾都不能成为成功观测。原始捕获文本保留，不用空结果补齐。进程超时/超限/启动失败后停止后续命令，不重试；只终止CLI子进程，不承诺宿主任务被取消。二进制前后哈希变化则整次不完整，此比较不保证查询之间没有瞬时替换。
+
+CLI 只允许 D 盘绝对路径，检查二进制和输出父目录的实际路径，拒绝指向 C 盘的符号链接/联接；独占创建输出，已有文件/链接在探测前拒绝。默认信任本机文件系统没有恶意并发替换路径，不宣称具备原子路径防攻击能力。非常规I/O故障可能留下已保留的空输出；stderr给出失败，空文件不能被当成报告。没有自动打开、启动、升级或修改EDA工程，也不改变宿主全局配置。
+
+[独立 Python 校验器](../../scripts/verify_jlceda_probe.py) 重新检查 Schema、捕获文本哈希、固定命令/顺序、响应与摘要一致性；显式异常检查在 `python -O` 下继续生效。校验器不重新连接宿主，也不认证报告发布者或证明电气正确。
+
+## 与 JSON 基座的关系
+
+此JSON是**诊断运行输出**，不是另一套权威对象库。需归档时使用现有 `scripts/kb.py ingest` / `scripts/evidence_base.py` 入口，保留运行来源，不手写 records。运行报告默认保存在 `.runtime` 并排除公开Git，可能包含工程路径/身份和原始文档。
+
+R1 不含 `.eprj3` 生成器、工程/模块读取、pin-net/pin-pad、布局、写入、保存重载、DRC、仿真或制造输出。下一包才接收明确会话/工程身份，使用固定只读宿主模板取得工程观测；当前首个用户选定四层电源工程仍未到位，不能以历史双层夹具代替验收。
