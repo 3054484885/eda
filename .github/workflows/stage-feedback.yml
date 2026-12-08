@@ -23,6 +23,8 @@ jobs:
         run: |
           . ./scripts/project-env.ps1
           ./core/range/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./core/change/build.ps1
       - name: Behavioral tests
         # Tests generate synthetic documents; original licensed sources stay private.
         # All project-controlled CI outputs also stay on D:.
@@ -37,9 +39,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -m unittest core.range.tests.test_cli -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m unittest core.change.tests.test_cli -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_range_constraint_chain.py --kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --run-dir .runtime/jlceda-r8-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_component_screen_chain.py --kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --run-dir .runtime/jlceda-r9-ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -O scripts/verify_requirement_change_chain.py --range-kernel .runtime/range-k1-kernel/build/eda_range_cli.exe --change-kernel .runtime/change-k1-kernel/build/eda_change_cli.exe --run-dir .runtime/jlceda-r10-chain/ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/verify_public_baseline.py --run-dir .runtime/t00-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

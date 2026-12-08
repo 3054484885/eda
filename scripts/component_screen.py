@@ -114,18 +114,13 @@ def discover_packets(root):
         return deepcopy(_discover(root))
 
 
-def _build(root, plan_bytes, kernel, require_active):
-    require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Invalid screening plan byte budget')
-    plan = strict_loads(plan_bytes.decode('utf-8'))
-    me.schema('component-screen-plan-v1.schema.json').validate(plan)
-    require(type(plan['schema_version']) is int, 'Plan version must be integer')
-    require(plan['packet_record_ids'] == sorted(plan['packet_record_ids']), 'Frozen packet references must be sorted')
-    spec, input_checks, _ = _requirements(root, plan['requirements_record_id'], kernel, require_active)
+def screen_candidates(root, screen_id, packet_ids, spec, kernel, require_active):
+    """Shared candidate consumer; callers must first verify their requirement authority."""
     excluded = kb.evaluation_record_ids(eb.verified_records(root))
-    require(not (set(plan['packet_record_ids']) & excluded), 'Evaluation-excluded candidate packet')
+    require(not (set(packet_ids) & excluded), 'Evaluation-excluded candidate packet')
     candidates, dependencies = [], []
     component_count = 0
-    for packet_id in plan['packet_record_ids']:
+    for packet_id in packet_ids:
         packet = me.resolve_packet(root, packet_id, require_active=require_active)['packet']
         component_ids = packet['coverage']['selected_component_ids']
         component_count += len(component_ids)
@@ -152,7 +147,7 @@ def _build(root, plan_bytes, kernel, require_active):
                         bounds[side] = (dict(association_index=matches[0], expected_field=field_name)
                                         if len(matches) == 1 else None)
                     check_plan = dict(schema_version=1, kind='range-constraint-plan',
-                        check_id=eb.identity(dict(screen_id=plan['screen_id'], packet=packet_id,
+                        check_id=eb.identity(dict(screen_id=screen_id, packet=packet_id,
                                                  component=component_id, requirement=item['id'])),
                         packet_record_id=packet_id, component_id=component_id, requested=criterion['requested'],
                         bounds=bounds, conditions=criterion['conditions'])
@@ -171,6 +166,17 @@ def _build(root, plan_bytes, kernel, require_active):
             candidates.append(dict(packet_record_id=packet_id, component_id=component_id,
                                    identity_observations=identity_observations, checks=checks,
                                    decision_state=state, counts=counts))
+    return candidates, dependencies
+
+
+def _build(root, plan_bytes, kernel, require_active):
+    require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Invalid screening plan byte budget')
+    plan = strict_loads(plan_bytes.decode('utf-8'))
+    me.schema('component-screen-plan-v1.schema.json').validate(plan)
+    require(type(plan['schema_version']) is int, 'Plan version must be integer')
+    require(plan['packet_record_ids'] == sorted(plan['packet_record_ids']), 'Frozen packet references must be sorted')
+    spec, input_checks, _ = _requirements(root, plan['requirements_record_id'], kernel, require_active)
+    candidates, dependencies = screen_candidates(root, plan['screen_id'], plan['packet_record_ids'], spec, kernel, require_active)
     result = dict(schema_version=1, kind='component-screen-result', plan=plan,
         canonical_plan_sha256=hashlib.sha256(eb.encode(plan)).hexdigest(), requirements=spec,
         input_validation=input_checks, packet_dependencies=dependencies, candidates=candidates,

@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R10",
+  "date": "2026-12-09",
+  "scope": "Synthetic JSON requirement revision, whole-item lock, actual candidate rescreen and archive restore; not engineering acceptance",
+  "fixture": "Developer-authored synthetic PDFs, fields, ENET and requirements",
+  "python_tests": {
+    "passed": 285,
+    "failed": 0,
+    "duration_seconds": 148.065,
+    "private_log": ".runtime/jlceda-r10/python-full-final.txt",
+    "scope_note": "Full suite before final additional root-identity guard; final guard independently probed and final 18-method consumer suite rerun"
+  },
+  "focused_tests": {
+    "passed": 18,
+    "failed": 0,
+    "duration_seconds": 45.509,
+    "private_log": ".runtime/jlceda-r10/focused-18-final.txt"
+  },
+  "native_tests": {
+    "ctest_passed": 1,
+    "blackbox_passed": 9,
+    "blackbox_seconds": 0.838,
+    "private_logs": [
+      ".runtime/change-k1-kernel/ctest.log",
+      ".runtime/jlceda-r10/change-cli-final.txt"
+    ]
+  },
+  "actual_optimized_cli_chain": {
+    "archive_restore_equal": true,
+    "change_kernel_sha256": "c5437298573ebe74bce56841a088fdf04ba0657141c9035dcf2b096cdd40e815",
+    "checkpoint_retrieval_units_unchanged": true,
+    "command_count_scope": "logged optimized Python CLI subprocesses; fixture internal calls excluded",
+    "commands": 26,
+    "doctors_passed": true,
+    "eda_design_invocations": 0,
+    "expected_failures": 3,
+    "fixture": "developer-authored-synthetic",
+    "genesis_shortlist": 1,
+    "historical_retry_preserves_frozen_pool": true,
+    "limits": [
+      "Whole requirement items are locked; product intent and ordering are separately reported global changes, not locked geometry.",
+      "Locks only grow; caller declarations are unauthenticated and are not engineering approval.",
+      "Any accepted revision re-screens all frozen local candidates, not a complete physical downstream dependency graph.",
+      "Archived ancestors replay historically; current result dependencies must be active for default reads.",
+      "Frozen pool completeness is not certified; no final selection, EDA write, simulation, ERC/DRC or manufacturing approval.",
+      "Two caller-trusted executable hashes are provenance, not authentication; replay requires the original binaries.",
+      "JSON input that loses numeric precision on Python serialization is rejected; prior upstream rounding cannot be recovered.",
+      "Maximum 32 revisions, 32 requirements, 32 packets, 64 components and 8192 range invocations per operation; excess fails closed."
+    ],
+    "lock_conflict_zero_authority_writes": true,
+    "lock_growth_and_inheritance": true,
+    "lock_removal_zero_authority_writes": true,
+    "model_invocations": 0,
+    "range_kernel_sha256": "c5588bff574e18317ee0174f24b0df2e6eee0691325851486c5b73acce7c3e04",
+    "restore_units_equal": true,
+    "revised_shortlist": 2,
+    "revisions": 4,
+    "schema_version": 1,
+    "unexpected_failures": 0
+  },
+  "independent_ai_review": {
+    "schema_version": 1,
+    "stage": "EDA-R10",
+    "review_role": "ai-independent-reviewer",
+    "verdict": "no-confirmed-unresolved-blocking-findings-within-reviewed-scope",
+    "report": "implementation-review.md",
+    "reviewed_hashes": "reviewed-hashes.json",
+    "production_edits": false,
+    "git_publication_by_reviewer": false,
+    "r10_focused_tests": {
+      "final_batch_methods": 17,
+      "passed": 17,
+      "seconds": 48.092,
+      "log": "focused-tests-final.log",
+      "additional_mixed_kernel_method": {
+        "passed": 1,
+        "seconds": 2.324,
+        "log": "mixed-kernel-delta.log"
+      },
+      "distinct_methods_covered": 18,
+      "single_eighteen_method_run": false
+    },
+    "r9_shared_consumer_regression": {
+      "methods": 17,
+      "passed": 17,
+      "seconds": 28.627,
+      "log": "r9-regression.log"
+    },
+    "independent_probes": {
+      "methods": 11,
+      "passed": 11,
+      "seconds": 8.21,
+      "log": "probes-v1.log",
+      "cases": [
+        "actual-range-call-budget",
+        "idempotent-active-dependency-closure",
+        "hidden-branch",
+        "stale-ancestor-fresh-current",
+        "locked-rename-no-write",
+        "lock-removal-and-missing-new-lock",
+        "retry-frozen-pool-and-stale-predecessor",
+        "evaluation-checkpoint-and-predecessor-isolation",
+        "numeric-loss-rejection",
+        "rehashed-lock-erasure-rejected-by-branch-first",
+        "reduced-revision-budget"
+      ]
+    },
+    "multiprocess_cas": {
+      "distinct_proposals_successes": 1,
+      "same_proposal_successes": 2,
+      "same_proposal_same_record_id": true,
+      "checkpoint_nodes_each_scenario": 2,
+      "summary": "cas-v1/summary.json"
+    },
+    "condition_type_mutations": {
+      "integer_to_float": "lock-conflict",
+      "integer_to_bool": "lock-conflict",
+      "integer_to_string": "lock-conflict"
+    },
+    "executable_identity": {
+      "persistent_overlay_range_replay_rejected": true,
+      "persistent_overlay_change_replay_rejected": true,
+      "transient_range_swap_then_restore_rejected": true,
+      "transient_change_swap_then_restore_rejected": true,
+      "transient_new_records": 0,
+      "evidence": [
+        "cas-v1/summary.json",
+        "transient-v1/summary.json",
+        "transient-change-v1/summary.json"
+      ]
+    },
+    "root_identity_final_delta": {
+      "reviewed": true,
+      "actual_probe_rejected": true,
+      "range_charge": 0,
+      "records_unchanged": true,
+      "log": "root-identity-delta.log"
+    },
+    "cli_chain": {
+      "commands": 26,
+      "expected_failures": 3,
+      "unexpected_failures": 0,
+      "exit_code": 0,
+      "revisions": 4,
+      "archive_restore_equal": true,
+      "doctors_passed": true,
+      "checkpoint_retrieval_units_unchanged": true,
+      "restore_units_equal": true,
+      "lock_conflict_zero_authority_writes": true,
+      "lock_removal_zero_authority_writes": true,
+      "historical_retry_preserves_frozen_pool": true,
+      "equality": "changes.exact",
+      "summary": "cli-chain-final/summary.json",
+      "commands_log": "cli-chain-final/commands.json",
+      "reviewer_copy_adaptation": "fixed checkout and import path; allowed run-dir prefix replaced with reviewer-owned directory; production CLI operations preserved"
+    },
+    "range_kernel_sha256": "c5588bff574e18317ee0174f24b0df2e6eee0691325851486c5b73acce7c3e04",
+    "change_kernel_sha256": "c5437298573ebe74bce56841a088fdf04ba0657141c9035dcf2b096cdd40e815",
+    "fixture": "developer-authored-synthetic",
+    "model_invocations": 0,
+    "eda_design_invocations": 0,
+    "unresolved_blocking_findings": [],
+    "residual_limits": [
+      "wall-clock-jump-between-check-and-commit-can-leave-inactive-record",
+      "local-unauthenticated-origin-and-lock-declarations",
+      "frozen-pool-not-completeness-certified",
+      "no-total-operation-latency-SLA"
+    ],
+    "uncovered": [
+      "independent-full-repository-suite",
+      "independent-native-rebuild",
+      "maximum-32-node-8192-call-stress",
+      "real-system-clock-jump",
+      "process-crash-disk-full-power-loss",
+      "cross-machine-concurrency",
+      "real-datasheet-accuracy",
+      "online-discovery",
+      "natural-language-requirements",
+      "final-component-selection",
+      "physical-lock",
+      "simulation",
+      "ERC-DRC-manufacturing",
+      "host-write-and-readback",
+      "human-or-blind-labels"
+    ]
+  },
+  "private_review_report": ".runtime/jlceda-r10-review/implementation-review.md",
+  "model_configuration": {
+    "invocation": "not-run",
+    "model": null
+  },
+  "host_invocation": "not-run"
+}

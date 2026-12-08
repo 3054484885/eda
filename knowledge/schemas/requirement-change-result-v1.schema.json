@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "requirement-change-result-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "status",
+    "reason_codes",
+    "changes",
+    "lock_checks",
+    "global_changes",
+    "recheck_requirement_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "request_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "status": {
+      "enum": [
+        "unchanged",
+        "changes-allowed",
+        "lock-conflict",
+        "invalid"
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "unchanged",
+          "changes_allowed",
+          "locked_item_changed",
+          "locked_item_removed",
+          "invalid_request",
+          "malformed_json",
+          "duplicate_key",
+          "depth_limit",
+          "input_too_large",
+          "internal_error"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "change_type",
+          "changed_fields"
+        ],
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "change_type": {
+            "enum": [
+              "added",
+              "removed",
+              "modified"
+            ]
+          },
+          "changed_fields": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "presence",
+                "priority",
+                "origin",
+                "criterion"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 3
+          }
+        }
+      },
+      "maxItems": 64
+    },
+    "lock_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "status",
+          "changed_fields"
+        ],
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "status": {
+            "enum": [
+              "preserved",
+              "changed",
+              "removed"
+            ]
+          },
+          "changed_fields": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "presence",
+                "priority",
+                "origin",
+                "criterion"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 3
+          }
+        }
+      },
+      "maxItems": 32
+    },
+    "global_changes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "product_intent",
+          "item_order"
+        ]
+      },
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "recheck_requirement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+      },
+      "maxItems": 32,
+      "uniqueItems": true
+    }
+  }
+}

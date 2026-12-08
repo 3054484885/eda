@@ -1,0 +1,1383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "requirement-checkpoint-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "plan",
+    "canonical_plan_sha256",
+    "revision",
+    "baseline",
+    "baseline_validation",
+    "proposed_validation",
+    "inherited_lock_ids",
+    "added_lock_ids",
+    "calculation",
+    "range_executable_sha256",
+    "screening_state",
+    "packet_dependencies",
+    "candidates",
+    "shortlist",
+    "pool_scope",
+    "pool_completeness",
+    "origin_authentication",
+    "selection_decision",
+    "engineering_approval",
+    "assessment",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "kind": {
+      "const": "requirement-checkpoint"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "change_id",
+        "previous_checkpoint_record_id",
+        "root_requirements_record_id",
+        "proposed_requirements",
+        "locked_requirement_ids",
+        "packet_record_ids"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "requirement-change-plan"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "change_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "previous_checkpoint_record_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "const": null
+            }
+          ]
+        },
+        "root_requirements_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "proposed_requirements": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "kind",
+            "requirements_id",
+            "product_intent",
+            "items"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 1
+            },
+            "kind": {
+              "const": "product-requirements"
+            },
+            "requirements_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "product_intent": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "\\S"
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "priority",
+                  "origin",
+                  "criterion"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                  },
+                  "priority": {
+                    "enum": [
+                      "required",
+                      "preference"
+                    ]
+                  },
+                  "origin": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "text"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "user-declaration",
+                          "system-assumption"
+                        ]
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096,
+                        "pattern": "\\S"
+                      }
+                    }
+                  },
+                  "criterion": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "parameter",
+                          "requested",
+                          "conditions"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "range"
+                          },
+                          "parameter": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,127}$"
+                          },
+                          "requested": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "lower",
+                              "upper"
+                            ],
+                            "properties": {
+                              "lower": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "value",
+                                  "unit"
+                                ],
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400,
+                                    "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "V",
+                                      "mV",
+                                      "uV",
+                                      "A",
+                                      "mA",
+                                      "uA"
+                                    ]
+                                  }
+                                }
+                              },
+                              "upper": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "value",
+                                  "unit"
+                                ],
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400,
+                                    "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "V",
+                                      "mV",
+                                      "uV",
+                                      "A",
+                                      "mA",
+                                      "uA"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "conditions": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "domain",
+                          "description"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "unimplemented"
+                          },
+                          "domain": {
+                            "enum": [
+                              "cost",
+                              "mechanical",
+                              "manufacturing",
+                              "functional",
+                              "simulation",
+                              "other"
+                            ]
+                          },
+                          "description": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "\\S"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "locked_requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "packet_record_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        }
+      }
+    },
+    "canonical_plan_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "requirements_id",
+        "product_intent",
+        "items"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "product-requirements"
+        },
+        "requirements_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "product_intent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "\\S"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "priority",
+              "origin",
+              "criterion"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+              },
+              "priority": {
+                "enum": [
+                  "required",
+                  "preference"
+                ]
+              },
+              "origin": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "text"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "user-declaration",
+                      "system-assumption"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              "criterion": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "parameter",
+                      "requested",
+                      "conditions"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "range"
+                      },
+                      "parameter": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,127}$"
+                      },
+                      "requested": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "lower",
+                          "upper"
+                        ],
+                        "properties": {
+                          "lower": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "value",
+                              "unit"
+                            ],
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                                "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                              },
+                              "unit": {
+                                "enum": [
+                                  "V",
+                                  "mV",
+                                  "uV",
+                                  "A",
+                                  "mA",
+                                  "uA"
+                                ]
+                              }
+                            }
+                          },
+                          "upper": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "value",
+                              "unit"
+                            ],
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                                "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                              },
+                              "unit": {
+                                "enum": [
+                                  "V",
+                                  "mV",
+                                  "uV",
+                                  "A",
+                                  "mA",
+                                  "uA"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "conditions": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "domain",
+                      "description"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "unimplemented"
+                      },
+                      "domain": {
+                        "enum": [
+                          "cost",
+                          "mechanical",
+                          "manufacturing",
+                          "functional",
+                          "simulation",
+                          "other"
+                        ]
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096,
+                        "pattern": "\\S"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "baseline_validation": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "proposed_validation": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "inherited_lock_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+      },
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "added_lock_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+      },
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "response",
+        "executable_sha256",
+        "request_sha256"
+      ],
+      "properties": {
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "request_id",
+            "baseline",
+            "proposed",
+            "locked_requirement_ids"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 1
+            },
+            "request_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "baseline": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schema_version",
+                "kind",
+                "requirements_id",
+                "product_intent",
+                "items"
+              ],
+              "properties": {
+                "schema_version": {
+                  "type": "integer",
+                  "const": 1
+                },
+                "kind": {
+                  "const": "product-requirements"
+                },
+                "requirements_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                },
+                "product_intent": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "\\S"
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "priority",
+                      "origin",
+                      "criterion"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                      },
+                      "priority": {
+                        "enum": [
+                          "required",
+                          "preference"
+                        ]
+                      },
+                      "origin": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "text"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "user-declaration",
+                              "system-assumption"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "\\S"
+                          }
+                        }
+                      },
+                      "criterion": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "parameter",
+                              "requested",
+                              "conditions"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "range"
+                              },
+                              "parameter": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,127}$"
+                              },
+                              "requested": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "lower",
+                                  "upper"
+                                ],
+                                "properties": {
+                                  "lower": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "V",
+                                          "mV",
+                                          "uV",
+                                          "A",
+                                          "mA",
+                                          "uA"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "upper": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "V",
+                                          "mV",
+                                          "uV",
+                                          "A",
+                                          "mA",
+                                          "uA"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "conditions": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "domain",
+                              "description"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "unimplemented"
+                              },
+                              "domain": {
+                                "enum": [
+                                  "cost",
+                                  "mechanical",
+                                  "manufacturing",
+                                  "functional",
+                                  "simulation",
+                                  "other"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4096,
+                                "pattern": "\\S"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "proposed": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schema_version",
+                "kind",
+                "requirements_id",
+                "product_intent",
+                "items"
+              ],
+              "properties": {
+                "schema_version": {
+                  "type": "integer",
+                  "const": 1
+                },
+                "kind": {
+                  "const": "product-requirements"
+                },
+                "requirements_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                },
+                "product_intent": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "\\S"
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "priority",
+                      "origin",
+                      "criterion"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                      },
+                      "priority": {
+                        "enum": [
+                          "required",
+                          "preference"
+                        ]
+                      },
+                      "origin": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "text"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "user-declaration",
+                              "system-assumption"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096,
+                            "pattern": "\\S"
+                          }
+                        }
+                      },
+                      "criterion": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "parameter",
+                              "requested",
+                              "conditions"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "range"
+                              },
+                              "parameter": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,127}$"
+                              },
+                              "requested": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "lower",
+                                  "upper"
+                                ],
+                                "properties": {
+                                  "lower": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "V",
+                                          "mV",
+                                          "uV",
+                                          "A",
+                                          "mA",
+                                          "uA"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "upper": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "V",
+                                          "mV",
+                                          "uV",
+                                          "A",
+                                          "mA",
+                                          "uA"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "conditions": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": [
+                                    "string",
+                                    "number",
+                                    "boolean"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "domain",
+                              "description"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "unimplemented"
+                              },
+                              "domain": {
+                                "enum": [
+                                  "cost",
+                                  "mechanical",
+                                  "manufacturing",
+                                  "functional",
+                                  "simulation",
+                                  "other"
+                                ]
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4096,
+                                "pattern": "\\S"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "locked_requirement_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+              },
+              "maxItems": 32,
+              "uniqueItems": true
+            }
+          }
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "request_id",
+            "status",
+            "reason_codes",
+            "changes",
+            "lock_checks",
+            "global_changes",
+            "recheck_requirement_ids"
+          ],
+          "properties": {
+            "schema_version": {
+              "type": "integer",
+              "const": 1
+            },
+            "request_id": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "status": {
+              "enum": [
+                "unchanged",
+                "changes-allowed",
+                "lock-conflict",
+                "invalid"
+              ]
+            },
+            "reason_codes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "unchanged",
+                  "changes_allowed",
+                  "locked_item_changed",
+                  "locked_item_removed",
+                  "invalid_request",
+                  "malformed_json",
+                  "duplicate_key",
+                  "depth_limit",
+                  "input_too_large",
+                  "internal_error"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "requirement_id",
+                  "change_type",
+                  "changed_fields"
+                ],
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                  },
+                  "change_type": {
+                    "enum": [
+                      "added",
+                      "removed",
+                      "modified"
+                    ]
+                  },
+                  "changed_fields": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "presence",
+                        "priority",
+                        "origin",
+                        "criterion"
+                      ]
+                    },
+                    "uniqueItems": true,
+                    "maxItems": 3
+                  }
+                }
+              },
+              "maxItems": 64
+            },
+            "lock_checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "requirement_id",
+                  "status",
+                  "changed_fields"
+                ],
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                  },
+                  "status": {
+                    "enum": [
+                      "preserved",
+                      "changed",
+                      "removed"
+                    ]
+                  },
+                  "changed_fields": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "presence",
+                        "priority",
+                        "origin",
+                        "criterion"
+                      ]
+                    },
+                    "uniqueItems": true,
+                    "maxItems": 3
+                  }
+                }
+              },
+              "maxItems": 32
+            },
+            "global_changes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "product_intent",
+                  "item_order"
+                ]
+              },
+              "maxItems": 2,
+              "uniqueItems": true
+            },
+            "recheck_requirement_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+              },
+              "maxItems": 32,
+              "uniqueItems": true
+            }
+          }
+        },
+        "executable_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "range_executable_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "screening_state": {
+      "enum": [
+        "completed",
+        "not-run-lock-conflict"
+      ]
+    },
+    "packet_dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "packet_record_id",
+          "dependencies"
+        ],
+        "properties": {
+          "packet_record_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "packet_record_id",
+          "component_id",
+          "identity_observations",
+          "checks",
+          "decision_state",
+          "counts"
+        ],
+        "properties": {
+          "packet_record_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "identity_observations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "requirement_id",
+                "priority",
+                "status",
+                "binding",
+                "range_evaluation"
+              ],
+              "properties": {
+                "requirement_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                },
+                "priority": {
+                  "enum": [
+                    "required",
+                    "preference"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "covered",
+                    "outside",
+                    "indeterminate",
+                    "invalid",
+                    "unimplemented"
+                  ]
+                },
+                "binding": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lower",
+                    "upper"
+                  ],
+                  "properties": {
+                    "lower": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "upper": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "range_evaluation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "decision_state": {
+            "enum": [
+              "no-required-criteria",
+              "check-invalid",
+              "ruled-out-by-range",
+              "needs-evidence",
+              "range-covered"
+            ]
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "required",
+              "required_covered",
+              "required_outside",
+              "required_indeterminate",
+              "required_invalid",
+              "required_unimplemented"
+            ],
+            "properties": {
+              "required": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "required_covered": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "required_outside": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "required_indeterminate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "required_invalid": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "required_unimplemented": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "shortlist": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "packet_record_id",
+          "component_id"
+        ],
+        "properties": {
+          "packet_record_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "component_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "pool_scope": {
+      "const": "frozen-local-inputs"
+    },
+    "pool_completeness": {
+      "const": "not-certified"
+    },
+    "origin_authentication": {
+      "const": "caller-declared-unverified"
+    },
+    "selection_decision": {
+      "const": "not-made"
+    },
+    "engineering_approval": {
+      "const": "not-evaluated"
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
