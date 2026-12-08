@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-08T10:48:30.125687+00:00",
+  "commit": "32154aaade95d13a2bfe931a259292e9bc2a85c1",
+  "run_id": 48043211997,
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/3054484885/eda/actions/runs/48043211997",
+  "jobs": [
+    {
+      "name": "feedback",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Behavioral tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate stage reports and changed-code feedback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "scope": "Remote GitHub Actions observation for T01 commit; synthetic regression/CLI/DOM, not AI accuracy, real browser or EDA acceptance"
+}
