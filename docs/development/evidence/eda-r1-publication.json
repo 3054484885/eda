@@ -1,0 +1,62 @@
+{
+  "phase_id": "EDA-R1",
+  "implementation_commit": "eb2f17690ff1c9171630e2468f7d10f0b91e33a5",
+  "branch": "main",
+  "remote": "origin",
+  "scope": "Implementation commit CI; receipt is a later documentation commit. Synthetic adapter tests do not connect to EDA; real local probe was disconnected.",
+  "remote_verified": true,
+  "ci": {
+    "conclusion": "success",
+    "id": 48072790669,
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Behavioral tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Native EDA adapter synthetic contract and transport tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Validate stage reports and changed-code feedback",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "head_sha": "eb2f17690ff1c9171630e2468f7d10f0b91e33a5",
+    "status": "completed"
+  },
+  "observed_at_utc": "2026-12-08T13:43:35.7980643Z"
+}

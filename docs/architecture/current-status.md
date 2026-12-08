@@ -40,3 +40,5 @@ M2-B1 新增 [多通道评审工具](../knowledge/retrieval-pool-v1.md)：冻结
 M2-B1 实现提交 `de3fe4388b3d10dc356d8accb0275fc2f3fd3870` 已核对远端 main；Actions `48068314307` completed/success，包含新增合成评审/恢复入口。见 [发布回执](../development/evidence/m2b-publication.json)。
 
 EDA-R1 新增 [TypeScript原生只读适配器](../../adapters/jlceda/README.md)，固定八项CLI查询、版本化JSON报告、失败停止与独立Python合同/摘要一致性检查。161项Python回归和13项Node测试通过；本机4.1.117.3627a1cf真实查询完成，但connected=false、无会话，工程读取/保存重载/电气验证均not-run。只关闭诊断适配子包，完整T06和工程消费者未完成，见 [阶段反馈](../progress/2026-12-08-EDA-R1.md)。
+
+EDA-R1实现提交 `eb2f17690ff1c9171630e2468f7d10f0b91e33a5` 已核对远端main，Actions `48072790669` completed/success，包含新增TS合成传输及JSON独立校验。见 [发布回执](../development/evidence/eda-r1-publication.json)。

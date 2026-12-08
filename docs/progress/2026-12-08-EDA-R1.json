@@ -31,7 +31,8 @@
     "TS编译成功，最终13项Node测试通过、0跳过，1105.01毫秒；覆盖原生进程超时/输出洪泛/缺失程序、分片UTF8、命令顺序、二进制变更及D盘路径。独立锁文件npm ci重装3依赖并重新构建/13项测试通过。",
     "输出已有文件原内容保持；非法deadline不创建输出；D盘父目录联接C:/Windows被拒绝。",
     "真实8项原生查询及合成完整报告都通过Python -O独立Schema/响应/摘要一致性检查；原始报告留D盘，公开摘要去除工程/会话原文。",
-    "独立AI复审发现并复现P2数字语义差异，修复后短复验Node13/Python10通过、原1.0/1e0两份报告及最终真实报告在-O下通过；未发现剩余阻断。首轮另复验已有文件保护和150ms后代进程超时约202ms返回。这是AI契约审查，不是人审或工程认证。"
+    "独立AI复审发现并复现P2数字语义差异，修复后短复验Node13/Python10通过、原1.0/1e0两份报告及最终真实报告在-O下通过；未发现剩余阻断。首轮另复验已有文件保护和150ms后代进程超时约202ms返回。这是AI契约审查，不是人审或工程认证。",
+    "实现提交eb2f17690ff1c9171630e2468f7d10f0b91e33a5已核对远端main；Actions48072790669 completed/success，行为回归、新增原生适配合成测试/独立JSON校验及反馈检查均通过。回执是后续文档提交，不把CI合成链当真实EDA连接。"
   ],
   "remaining_limits": [
     "没有工程读取、pin-net/pin-pad、板框/层叠观测、写入、保存重载、DRC、仿真或制造输出；没有真实四层电源验证。",
@@ -62,6 +63,7 @@
     "knowledge/schemas/jlceda-native-read-probe-v1.schema.json",
     "scripts/verify_jlceda_probe.py",
     "tests/test_jlceda_probe.py",
-    "docs/development/evidence/eda-r1-validation.json"
+    "docs/development/evidence/eda-r1-validation.json",
+    "docs/development/evidence/eda-r1-publication.json"
   ]
 }
