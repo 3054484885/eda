@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-09 EDA-R21 完成 M2/T05 的[原生来源字段 v4](../knowledge/native-fields-v4.md)：结构化 JSON 字段记录直接继承 binding/native 来源链，默认消费者依靠不可变父链自动失效；旧 v3 不改写，候选保持待复核。482 项整仓测试、真实资料隔离协议与只读独立审查的范围见[阶段反馈](../progress/2026-12-09-EDA-R21.md)。这不关闭模型识别、独立准确性评测或真实 EDA 工程验收。
+
 2026-12-09 EDA-R20 推进 M2/T05 的[原生候选显式绑定](../knowledge/native-field-bindings-v1.md)：可重算JSON报告、待审字段v3和显式原生依赖消费守卫。普通字段接口不自动追随原生报告修订，完整合同迁移、模型识别与独立效果验收继续保留；当前执行证据见[反馈](../progress/2026-12-09-EDA-R20.md)。R19B精确提交CI已成功，见[回执](../development/evidence/eda-r19b-publication.json)。
 
 2026-12-09 EDA-R18 将 S09/E12 的 [数值指标合同](../knowledge/spice-numerical-evaluation-v1.md) 与 [可恢复实验包](../knowledge/spice-evaluation-evidence-v1.md) 落地：来源/请求/网表/波形/实现相互核对，评估计划修订留史，结果归档后可重算。使用已观测 R17 数据进行开发对照，不关闭 M4/M5 或仿真工程验收；下一步需精确器件/工况适用性评审和真实需求驱动指标、正常宿主 D 盘运行及用户四层案例，见 [反馈](../progress/2026-12-09-EDA-R18.md)。

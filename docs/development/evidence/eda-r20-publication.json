@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R20",
+  "commit": "6dd1098b3d4c367135808c92241566a443c02ff4",
+  "run_id": 48172676646,
+  "job_id": 147854457017,
+  "status": "completed",
+  "conclusion": "success",
+  "observed_at_utc": "2026-12-08T22:13:13Z",
+  "evidence_source": "GitHub Actions REST API",
+  "successful_steps": [
+    "Build exact decimal C++ consumer kernel",
+    "Behavioral tests",
+    "Native EDA adapter synthetic contract and transport tests",
+    "Validate stage reports and changed-code feedback"
+  ],
+  "scope": "Public synthetic and behavioral checks; no licensed originals, real EDA host or hardware acceptance"
+}

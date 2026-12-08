@@ -79,7 +79,7 @@ def _build(root, plan_bytes, require_active):
         require(record['kind'] == 'field-assertions', 'Association requires field-assertions record')
         if fid not in assertion_sets:
             assertions = strict_loads(limited_bytes(path, MAX_REPORT_BYTES).decode('utf-8'))
-            require(type(assertions.get('schema_version')) is int and assertions['schema_version'] in (2, 3), 'Only field assertions v2/v3 supported')
+            require(type(assertions.get('schema_version')) is int and assertions['schema_version'] in (2, 3, 4), 'Only field assertions v2/v3/v4 supported')
             eb.validate_assertions(root, assertions)
             assertion_sets[fid] = assertions
         assertions = assertion_sets[fid]

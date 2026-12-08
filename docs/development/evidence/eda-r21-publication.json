@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R21",
+  "status": "completed",
+  "evidence_kind": "sanitized-development-protocol-summary",
+  "full_suite": {
+    "command": "python -m unittest discover -s tests -v",
+    "passed": 482,
+    "failed": 0,
+    "duration_seconds": 312.616
+  },
+  "focused_suite": {
+    "native_field_provider": {"passed": 10, "failed": 0},
+    "native_field_consumers": {"passed": 4, "failed": 0},
+    "legacy_consumer_compatibility": {"passed": 1, "failed": 0}
+  },
+  "real_source_protocol": {
+    "cli_calls": 51,
+    "successful_calls": 46,
+    "expected_stale_dependency_rejections": 5,
+    "unexpected_results": 0,
+    "authority_files_after_restore": 126,
+    "retrieval_units_after_restore": 793,
+    "explicit_binding_candidates": {"known": 6, "unknown": 2},
+    "candidate_assessment": "extracted",
+    "candidate_semantic_state": "requires-review",
+    "r8": {
+      "qualified_bounds": 0,
+      "available_bounds": 0,
+      "calculation_status": "indeterminate"
+    },
+    "native_only_supersession_invalidates_default_consumers": true,
+    "legacy_v3_behavior_preserved": true,
+    "restored_authority_and_retrieval_snapshot_equal": true,
+    "original_source_store_modified": false,
+    "ai_accuracy_measured": false,
+    "engineering_qualification": false
+  },
+  "independent_review": {
+    "mode": "read-only AI review",
+    "blocking_or_high_severity_defects_reproduced": 0,
+    "human_engineering_approval": false
+  },
+  "corrected_validation_oracle": "The first protocol attempt expected R8 status unknown; the documented kernel status for null evidence bounds is indeterminate. The assertion was corrected and the complete protocol was rerun in a fresh isolated store.",
+  "scope": "Explicit plans over one observed manufacturer datasheet and a declared synthetic module fixture; no AI extraction, independent labels, captured EDA project, host persistence, board simulation, manufacturing output or physical test.",
+  "private_runtime_evidence": "Full source-derived artifacts, record identifiers, CLI logs, restored stores and review logs remain under the D-drive .runtime directory and are excluded from public Git."
+}
