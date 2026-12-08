@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R5-F1",
+  "title": "修正同刻导入的去重测试假设",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "仅修正历史词法去重测试的时钟假设，显式覆盖同刻及不同时导入；不改存储行为或R5解析逻辑。",
+  "work_completed": [
+    "定位首次R5远端CI失败为旧去重测试，不是新网表解析反例。",
+    "用受控时钟分别覆盖不同时间和相同时间，验证按时间/记录ID选代表、仅索引一次、保留两条历史及重建一致。"
+  ],
+  "problems": [
+    "GitHub Actions48091406715在tests/test_kb.py:132失败：第二次导入可能与首次同时间戳，旧断言却要求第二条记录胜出。"
+  ],
+  "solutions": [
+    "按既有实现的时间/记录ID稳定排序测试两个分支，不通过sleep掩盖低时钟分辨率，也不改变不可变记录。"
+  ],
+  "validation": [
+    "专项6项通过，2.339秒；最终全套198项通过，47.648秒，exit0，日志.runtime/jlceda-r5-validation/python-full-ci-fix.txt。",
+    "原始失败CI48091406715及实际断言保存在eda-r5-ci-first-failure.json，修正提交远端结果另存发布回执。",
+    "独立AI复审专项6项通过，另-O真实add/rebuild/search两分支验证；同刻时first记录ID更大且实际胜出，明确复现旧断言失败，证据.runtime/jlceda-r5-review/f1-final-review.json；未独立复查远端原日志或复跑全套。"
+  ],
+  "remaining_limits": [
+    "初始提交23b51a1a7381ad2a48d622c466bf771e51e8a4e5的CI失败，不回填为成功。",
+    "此修正只验证确定性去重，不新增识别/检索准确率或EDA验收。"
+  ],
+  "research_basis": [
+    "测试确定性属于工程治理，不是论文算法或效果复现。"
+  ],
+  "next_goals": [
+    "完成全套回归并发布修正，观察修正提交CI并记录确切结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "tests/test_kb.py",
+    "scripts/kb.py",
+    "docs/development/evidence/eda-r5-ci-first-failure.json"
+  ]
+}

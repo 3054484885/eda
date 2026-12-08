@@ -2,6 +2,8 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import datetime
 
 spec = importlib.util.spec_from_file_location("kb", Path(__file__).resolve().parents[1] / "scripts/kb.py")
 kb = importlib.util.module_from_spec(spec)
@@ -119,18 +121,27 @@ class EvidenceStoreTests(unittest.TestCase):
             self.assertEqual(len(kb.read_records(root)), 2)
 
     def test_identical_content_from_multiple_uris_is_indexed_once(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td) / "store"
-            file = Path(td) / "same.md"
-            file.write_text("one canonical evidence copy", encoding="utf-8")
-            first = kb.add(root, file, "file:///first", kind="paper-review")
-            second = kb.add(root, file, "workspace://canonical", kind="paper-review")
-
-            kb.rebuild(root)
-            rows = kb.search(root, "canonical evidence copy")
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]["record_id"], second)
-            self.assertNotEqual(first, second)
+        # A fast/low-resolution clock can assign identical timestamps. The store
+        # breaks that tie by record ID; "second import always wins" is invalid.
+        early = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+        late = early + datetime.timedelta(microseconds=1)
+        for tied in (False, True):
+            with self.subTest(tied=tied), tempfile.TemporaryDirectory() as td:
+                root = Path(td) / "store"
+                file = Path(td) / "same.md"
+                file.write_text("one canonical evidence copy", encoding="utf-8")
+                with patch.object(kb.dt, "datetime") as clock:
+                    clock.now.side_effect = [early, early if tied else late]
+                    first = kb.add(root, file, "file:///first", kind="paper-review")
+                    second = kb.add(root, file, "workspace://canonical", kind="paper-review")
+                kb.rebuild(root)
+                rows = kb.search(root, "canonical evidence copy")
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["record_id"], max(first, second) if tied else second)
+                self.assertNotEqual(first, second)
+                self.assertEqual(len(kb.read_records(root)), 2)
+                kb.rebuild(root)
+                self.assertEqual(rows, kb.search(root, "canonical evidence copy"))
 
 
 if __name__ == "__main__":

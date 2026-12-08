@@ -1,0 +1,18 @@
+{
+  "phase_id": "EDA-R5",
+  "implementation_commit": "23b51a1a7381ad2a48d622c466bf771e51e8a4e5",
+  "ci_id": 48091406715,
+  "status": "completed",
+  "conclusion": "failure",
+  "observed_via": "Authenticated GitHub job browser log; public REST confirms completed/failure",
+  "job_id": 147565723115,
+  "failed_test": "test_kb.EvidenceStoreTests.test_identical_content_from_multiple_uris_is_indexed_once",
+  "line": 132,
+  "actual_record_id": "b7fdd44b9da65758f3daf2629c72662885ed063f0a1765b083a8f80309f746fb",
+  "expected_second_record_id": "9310aa6857bfbf3bb2d0397f7499a4a6b34ecf15df51955d542bbd25de3c461e",
+  "python_tests_run": 198,
+  "failures": 1,
+  "duration_seconds": 17.381,
+  "adapter_ci": "skipped",
+  "scope": "Initial CI failure preserved; deterministic clock regression fix follows as EDA-R5-F1"
+}
