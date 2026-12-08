@@ -44,3 +44,5 @@ EDA-R1 新增 [TypeScript原生只读适配器](../../adapters/jlceda/README.md)
 EDA-R1实现提交 `eb2f17690ff1c9171630e2468f7d10f0b91e33a5` 已核对远端main，Actions `48072790669` completed/success，包含新增TS合成传输及JSON独立校验。见 [发布回执](../development/evidence/eda-r1-publication.json)。
 
 EDA-R2新增 [固定工程树读取合同](../eda/project-tree-observation-v1.md)：明确会话/工程/版本、新鲜预检、固定一次invoke、两次树采样及JSON独立校验，复用现有基座归档与恢复。成功路径目前仅模拟验证；真实断连时拒绝且不发invoke，不能宣称现场工程读取通过。172项Python和22项Node测试通过；两类诊断报告的恢复保留字节/来源/状态且不入检索。完整T06、引脚网络/层叠、保存与电气验证仍待完成，见 [阶段反馈](../progress/2026-12-08-EDA-R2.md)。
+
+EDA-R2实现提交 `080076627b3deb0e0e2f29351f51849b8d6ad1a8` 已核对远端main；Actions `48076953271` completed/success，含新增工程树JSON校验与诊断恢复。见 [发布回执](../development/evidence/eda-r2-publication.json)。
