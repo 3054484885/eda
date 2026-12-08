@@ -1,0 +1,262 @@
+{
+  "authority_files": 228,
+  "byte_equal_authority": true,
+  "commands": 39,
+  "doctor_ok": true,
+  "expected_states": {
+    "changed": "fail",
+    "load-step": "unknown",
+    "native": "unknown",
+    "nominal": "pass",
+    "startup": "pass"
+  },
+  "frozen_implementation": {
+    "knowledge/schemas/spice-model-circuit-v1.schema.json": "4e9ee62f6356f5ef85c761c1a938797ea4fc40c878709837688198f7d8adf981",
+    "knowledge/schemas/spice-model-evidence-plan-v1.schema.json": "590c5cb0e5e304a32c721d38488cc6704639fc7c32ed020bb0cd5f7d324cf198",
+    "knowledge/schemas/spice-model-inventory-v1.schema.json": "e809c67649ffc4db6d584b38b03a42c3e5535dd6a6b14e995e3230645124c7a5",
+    "knowledge/schemas/spice-model-run-bundle-v1.schema.json": "0baa80f8419ef8beb57703489b2f8c518e2acde3391d79e60d66797be250b90d",
+    "knowledge/schemas/spice-numerical-evaluation-v1.schema.json": "bfc1905f38aba59ec4ce0cbf7fbd9dfe2a2a183761c6c9247315f4942d904204",
+    "knowledge/schemas/spice-simulation-v1.schema.json": "e19af39f2240ac1485886ad9451b2cad855e7ad291c3140f3e995896dab1d7b6",
+    "scripts/spice_evaluation.py": "4b4bc57a95140fcf4d27b392523b4a6409944f662d727434c9874ad3228fc4d1",
+    "scripts/spice_evaluation_store.py": "565b7155fc5801b7e9f4ccf8f22354f483bde5c5a79ed8562a1eb8755430ed01",
+    "scripts/spice_model_compile.py": "ed7af1fd843a98ea1df8bea9103ee6fdd7fd12d660ab69941a5b15e5549bf2fa",
+    "scripts/spice_model_evidence.py": "71b20a1c03642245e6aa54956a20866864c579c92038e02f56aeab77fa1a7536",
+    "scripts/spice_model_inventory.py": "781df113a96c4a33f718300c1bf6c011b7044d1061aa1ecb737b4ada1c64f9cc",
+    "scripts/spice_model_runner.py": "b94406c480d2f5f5fecb0821350e47c9d56ebaafc1e6de82f4b3adccb167dc3e",
+    "scripts/spice_runner.py": "aba62dd955420d16c3f4dc2f356af1085f2743b00445107309d370ffe373b566",
+    "scripts/verify_spice_evaluation.py": "10c5fee4aab3fb82702bb4d3c76a55e4c5e0dfadd832b1c7c424a585127d0e01"
+  },
+  "kind": "spice-numerical-evaluation-verification",
+  "metrics_equal_after_restore": true,
+  "new_evaluation_search_units": 0,
+  "records": 120,
+  "rejected_inputs": 2,
+  "restored_doctor_ok": true,
+  "reused_r17_runs": 5,
+  "scope": "Developer numerical observations against already observed R17 data; no independent accuracy or device qualification",
+  "searchable_units": 777,
+  "solver_calls": 0,
+  "schema_version": 1,
+  "phase_id": "EDA-R18",
+  "private_evidence_directory": ".runtime/jlceda-r18-final-qa-03/",
+  "intermediate_directories": [
+    ".runtime/jlceda-r18-final-qa-01/",
+    ".runtime/jlceda-r18-final-qa-02/"
+  ],
+  "observed_metrics": {
+    "changed": {
+      "state": "fail",
+      "counts": {
+        "fail": 1,
+        "pass": 0,
+        "unknown": 0
+      },
+      "metrics": [
+        {
+          "id": "output",
+          "state": "fail",
+          "value_v": "7.503545957637873",
+          "selected_samples": 1
+        }
+      ]
+    },
+    "load-step": {
+      "state": "unknown",
+      "counts": {
+        "fail": 0,
+        "pass": 3,
+        "unknown": 1
+      },
+      "metrics": [
+        {
+          "id": "before_mean",
+          "state": "pass",
+          "value_v": "5.005542026270469905",
+          "selected_samples": 200
+        },
+        {
+          "id": "after_mean",
+          "state": "pass",
+          "value_v": "5.00554002627210335",
+          "selected_samples": 200
+        },
+        {
+          "id": "observed_span",
+          "state": "pass",
+          "value_v": "0.000002000013286",
+          "selected_samples": 46
+        },
+        {
+          "id": "unknown_sampling",
+          "state": "unknown",
+          "value_v": "5.005540026272162",
+          "selected_samples": 200
+        }
+      ]
+    },
+    "native": {
+      "state": "unknown",
+      "counts": {
+        "fail": 0,
+        "pass": 0,
+        "unknown": 1
+      },
+      "metrics": [
+        {
+          "id": "output",
+          "state": "unknown",
+          "value_v": null,
+          "selected_samples": 0
+        }
+      ]
+    },
+    "nominal": {
+      "state": "pass",
+      "counts": {
+        "fail": 0,
+        "pass": 1,
+        "unknown": 0
+      },
+      "metrics": [
+        {
+          "id": "output",
+          "state": "pass",
+          "value_v": "5.005542026265459",
+          "selected_samples": 1
+        }
+      ]
+    },
+    "startup": {
+      "state": "pass",
+      "counts": {
+        "fail": 0,
+        "pass": 1,
+        "unknown": 0
+      },
+      "metrics": [
+        {
+          "id": "tail_final",
+          "state": "pass",
+          "value_v": "5.005542022624331",
+          "selected_samples": 401
+        }
+      ]
+    }
+  },
+  "independent_ai_review": {
+    "private_directory": ".runtime/jlceda-r18-review/",
+    "focused_tests": {
+      "passed": 24,
+      "seconds": 10.327
+    },
+    "additional_checks": 10,
+    "fraction_oracle_metrics": 200,
+    "readback": {
+      "authority_files": 228,
+      "cases": [
+        {
+          "case": "changed",
+          "metrics": [
+            {
+              "id": "output",
+              "selected_samples": 1,
+              "state": "fail"
+            }
+          ],
+          "state": "fail"
+        },
+        {
+          "case": "load-step",
+          "metrics": [
+            {
+              "id": "before_mean",
+              "selected_samples": 200,
+              "state": "pass"
+            },
+            {
+              "id": "after_mean",
+              "selected_samples": 200,
+              "state": "pass"
+            },
+            {
+              "id": "observed_span",
+              "selected_samples": 46,
+              "state": "pass"
+            },
+            {
+              "id": "unknown_sampling",
+              "selected_samples": 200,
+              "state": "unknown"
+            }
+          ],
+          "state": "unknown"
+        },
+        {
+          "case": "native",
+          "metrics": [
+            {
+              "id": "output",
+              "selected_samples": 0,
+              "state": "unknown"
+            }
+          ],
+          "state": "unknown"
+        },
+        {
+          "case": "nominal",
+          "metrics": [
+            {
+              "id": "output",
+              "selected_samples": 1,
+              "state": "pass"
+            }
+          ],
+          "state": "pass"
+        },
+        {
+          "case": "startup",
+          "metrics": [
+            {
+              "id": "tail_final",
+              "selected_samples": 401,
+              "state": "pass"
+            }
+          ],
+          "state": "pass"
+        }
+      ],
+      "commands": 39,
+      "frozen_files": 14,
+      "kind": "independent-readback-and-fraction-oracle-not-solver-reexecution",
+      "passed": true,
+      "reconstructed_results_equal": true,
+      "records": 120,
+      "scope": "Already observed R17 developer data; startup tail sample only, no startup-performance qualification. Caller execution unverified; no independent accuracy assessment.",
+      "searchable_units": 777,
+      "solver_calls": 0,
+      "source_archive_restored_units_equal": true
+    },
+    "human_review": false,
+    "solver_reexecution": false,
+    "file_sha256": {
+      "final-review.md": "6f537b07af2dc1631408c83fb512c2e10abf334959f561b124d433636a3f2b86",
+      "existing-evidence-check.json": "b9442f5a84d6e53711ffa00105ae27b459be223a55333dd80eafb29c01826106",
+      "final-reviewed-hashes.json": "886e0fddb23a19c4f50b4463752e63e46e2bd583a526770d021a0e6d8e433d68"
+    }
+  },
+  "limits": [
+    "Developer thresholds designed using already observed R17 runs, not independent holdout or datasheet qualification.",
+    "No new solver calls; replay proves consistency of caller-supplied evidence, not authenticated execution.",
+    "Actual sample arithmetic statistics, no interpolation or time-weighted averaging or continuous-time guarantees.",
+    "Model exact part/package/revision/physical-port applicability unresolved; engineering remains unverified.",
+    "No actual host persistence/DRC/four-layer board/hardware qualification; S09/E12 and overall goal remain in_progress."
+  ],
+  "unit_tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "passed": 411,
+    "seconds": 261.265,
+    "exit_code": 0,
+    "private_log": ".runtime/jlceda-r18-validation/full-tests-final.txt",
+    "log_sha256": "24a36b2dc7b5c6e49434f61402ad8693fa08ed17c12f4fcb753139421e1ded55"
+  }
+}

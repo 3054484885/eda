@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:spice-model-run-bundle-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "packet_record_id", "report_sha256", "files"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "spice-model-run-bundle-v1"},
+    "packet_record_id": {"$ref": "#/$defs/sha"},
+    "report_sha256": {"$ref": "#/$defs/sha"},
+    "files": {
+      "type": "array", "minItems": 6, "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "record_id", "sha256", "bytes"],
+        "properties": {
+          "name": {"enum": ["report.json", "request.json", "circuit.cir", "waveform.raw", "solver.log", "stdout.bin", "stderr.bin", "empty-scripts/spinit"]},
+          "record_id": {"$ref": "#/$defs/sha"},
+          "sha256": {"$ref": "#/$defs/sha"},
+          "bytes": {"type": "integer", "minimum": 0, "maximum": 16777216}
+        }
+      }
+    }
+  },
+  "$defs": {"sha": {"type": "string", "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"}}
+}

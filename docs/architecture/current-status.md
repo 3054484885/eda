@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-09 EDA-R18 新增 [JSON 数值评估与实验包恢复](../knowledge/spice-evaluation-evidence-v1.md)：39 条 CLI 复用五份 R17 运行，120 条记录/228 个权威文件恢复相等，指标从原始波形重算一致；777 个资料检索单元不变。原生失败和采样间隔未知继续返回 unknown，改值报告 fail。阈值基于已见开发数据，不证明模型/器件适用性；S09/E12、宿主和四层闭环仍进行中，见 [反馈](../progress/2026-12-09-EDA-R18.md)。R17 精确提交 CI 全步骤成功见 [回执](../development/evidence/eda-r17-publication.json)。
+
 2026-12-09 EDA-R17 新增 [来源绑定的 JSON 模型仿真入口](../knowledge/spice-model-simulation-v1.md)：受限模型编译与共享执行器完成五次真实数值实验、两次运行前拒绝及完整归档恢复。模型适用性和物理端口仍未验证，真实宿主及四层电源闭环继续进行中，见 [反馈](../progress/2026-12-09-EDA-R17.md)。R16 精确提交 CI 全部返回步骤成功，见 [回执](../development/evidence/eda-r16-publication.json)。
 
 2026-12-09 EDA-R16 新增 [原厂模型清单与手册证据关联](../knowledge/spice-model-evidence-v1.md)：版本化 JSON 保留模型端口、精确器件身份、工况与全部原文依赖，真实源归档恢复及固定模型探索分别留证。当前模型适用性、物理映射和工程状态未验证；生产通用模型执行器、真实宿主及四层电源闭环仍待完成，见 [反馈](../progress/2026-12-09-EDA-R16.md)。R15 精确提交 CI 已成功，见 [回执](../development/evidence/eda-r15-publication.json)。

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R17",
+  "implementation_commit": "de600ba3e7d452e1228c8fde50bbe6c5da0acebb",
+  "scope": "Exact-SHA CI observation only; live host and full goal remain incomplete",
+  "observed_at": "2026-12-08T20:50:42.903837+00:00",
+  "run": {
+    "id": 48156512116,
+    "head_sha": "de600ba3e7d452e1228c8fde50bbe6c5da0acebb",
+    "status": "completed",
+    "conclusion": "success"
+  },
+  "jobs": [
+    {
+      "id": 147797234043,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build exact decimal C++ consumer kernel",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Behavioral tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Native EDA adapter synthetic contract and transport tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate stage reports and changed-code feedback",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

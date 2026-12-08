@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R18",
+  "date": "2026-12-09",
+  "title": "版本化 JSON 数值评估与可恢复实验包",
+  "status": "in_progress",
+  "scope": "S09/E12 数值指标与恢复增量；完整比赛 Agent、模型适用性、真实宿主和四层电源验收未完成。",
+  "work_completed": [
+    "新增版本化 JSON 数值计划，支持工作点以及显式闭窗口样点最小/最大/算术均值/极差/末值，阈值和采样覆盖未知单列。",
+    "运行包保存请求、网表、波形、日志及流字节，回到不可变模型包重编译、原始波形重解析，并核对完整实现和来源身份。",
+    "复用 JSON 权威存储：产物/运行包、计划/结果分别留史，默认拒绝过期依赖，显式历史读取保留原记录，恢复后重新计算。",
+    "真实执行39条CLI，复用5份R17数据，归档120条记录及228个权威文件，原777个资料检索单元不变。",
+    "核对R17提交de600ba的CI run48156512116/job147797234043及全部返回步骤成功，保存公开回执。"
+  ],
+  "problems": [
+    "资料active API刻意排除评估记录，不能直接用于评估修订的可见性；也不能为评估扩大资料检索集合。",
+    "仅检查模型祖先记录存在不能防止运行包冒认另一个模型包；数值报告重算必须核对实际请求的模型祖先。",
+    "Decimal abs受默认上下文精度影响，略超1e18的十进制字符串可能被舍入后误接受。",
+    "前两次协议对应中间实现；已见R17数据上的阈值不能称为独立工程验收。"
+  ],
+  "solutions": [
+    "新增评估专用修订可见性，跟随父链及原资料有效性，保持评估/标签/运行数据不进入资料检索。",
+    "将运行包模型祖先与请求重建的实际模型包ID交叉核对；新增重新归档冒认父链反例。",
+    "使用copy_abs精确检查幅值，新增正负精确边界和略超上界测试，独立审查复现并验证修复。",
+    "保留01/02中间记录，新03目录冻结14份实现/合同；明确开发阈值、调用者未认证执行证据及工程未验证状态。"
+  ],
+  "validation": [
+    "最终整仓411项测试全部通过，261.265秒；公开测试使用合成数据，不代表真实模型或识别准确率。",
+    "最终03协议39条CLI符合预期，0次新求解，复用5份R17运行；120条记录、228个权威文件恢复相等，两侧doctor通过，全部指标恢复重算一致。",
+    "原777个资料检索单元逐项保持一致，新增评估检索单元为零；错误报告哈希和重哈希数值矛盾均在权威写入前拒绝。",
+    "正常工作点5.005542026265459V为pass，改值7.503545957637873V为fail；原生求解失败unknown。启动尾段401点末值通过，仅证明该窗口样点观察。",
+    "负载变化两个均值窗口各200点及跨度窗口46点满足开发阈值；另一个200点窗口缺最大间隔要求，整体unknown，保留3pass/1unknown。",
+    "独立AI聚焦24/24通过10.327秒，额外10/10检查含200项Fraction数值对照；14份冻结文件、39条CLI流身份、全部raw/report/指标与来源/恢复逐项回读一致。未新求解，不是人审或独立留出。"
+  ],
+  "remaining_limits": [
+    "本轮0次solver调用，仅消费R17五份既有运行；重算证明归档自洽，不证明外部执行真实性。",
+    "阈值由开发者在见过数据后设计，只是数值对照；模型修订/精确器件/封装/物理端口适用性仍未验证。",
+    "瞬态均值为实际样点算术均值，不插值、不作时间平均；启动尾段末值不等于启动性能验收，负载变化极差不等于真实动态性能。",
+    "无温度/容差/寄生/热/EMI或硬件实验，无真实宿主保存重开/DRC；用户四层案例和正常宿主全D盘运行仍未就绪。",
+    "有限格式/预算不是OS沙箱；前后身份核对不是完整传递依赖签名，导入I/O失败可能留下有效父记录，历史重算要求原工具版本。"
+  ],
+  "research_basis": [
+    "P1/P5启发结构、身份和出处分别保存，P2启发回原始证据核对；本轮使用来源包、模型原字节和原始波形重建。",
+    "JSON预算、Decimal计算、采样窗口、状态传播和不可变归档属于工程决定，未宣称五篇论文证明其精度或模型适用性。",
+    "P3独立检索标注和P4长上下文位置实验本轮未新增；单元测试和独立AI审查不等于人审、盲测或工业认证。"
+  ],
+  "next_goals": [
+    "建立精确器件/封装/工况的模型适用性评审，将真实需求的指标及来源绑定到数值计划，保留未覆盖效应。",
+    "解决厂商支持的正常宿主全D盘目录与会话接入，完成实际副本写入、逐脚核对、保存重开。",
+    "取得用户指定四层电源完整开源工程及许可，冻结需求和评审计划，推进真实模块复用与增量复验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/spice-numerical-evaluation-v1.md",
+    "docs/knowledge/spice-evaluation-evidence-v1.md",
+    "docs/development/evidence/eda-r18-numerical-evaluation.json",
+    "docs/development/evidence/eda-r17-publication.json",
+    "scripts/spice_evaluation.py",
+    "scripts/spice_evaluation_store.py",
+    "scripts/verify_spice_evaluation.py",
+    "knowledge/schemas/spice-numerical-evaluation-v1.schema.json",
+    "knowledge/schemas/spice-model-run-bundle-v1.schema.json",
+    "tests/test_spice_evaluation.py",
+    "tests/test_spice_evaluation_store.py"
+  ]
+}
