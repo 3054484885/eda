@@ -27,7 +27,8 @@
     "最终Python全套250项通过，76.856秒，exit0；本轮无TS生产修改，没有将历史Node成绩当新增测试。",
     "实际-O CLI15条命令含1次预期拒绝；覆盖closed边界、极小越界、反序及条件不符，原库/恢复库doctor通过，结果和来源一致且检索单元不增。",
     "独立AI自建Release内核：CTest1/1、39原生断言、7黑盒（160组Decimal对照）通过；另300组对照零差异，15项-O消费端测试13.368秒通过。",
-    "独立AI实际15命令恢复链含1预期拒绝，跨族/跨来源/rejected/unknown反例通过；范围内无确认未解决阻断。不构成人审、工业认证或模型准确率。"
+    "独立AI实际15命令恢复链含1预期拒绝，跨族/跨来源/rejected/unknown反例通过；范围内无确认未解决阻断。不构成人审、工业认证或模型准确率。",
+    "实现705f848337c5b04b86cba5d8ddda9590b4ff67bd已核对远端main；Actions48106306280及job147618890358最终均completed/success，每个返回步骤亦已完成成功。初始步骤状态不一致已保存，最终观测已收敛。"
   ],
   "remaining_limits": [
     "Caller selects the component, parameter fields and operating conditions; no automatic parameter discovery.",
@@ -65,6 +66,7 @@
     "tests/test_range_constraints.py",
     "core/range/README.md",
     "third_party/nlohmann-json/provenance.json",
-    "docs/development/evidence/eda-r8-validation.json"
+    "docs/development/evidence/eda-r8-validation.json",
+    "docs/development/evidence/eda-r8-publication.json"
   ]
 }

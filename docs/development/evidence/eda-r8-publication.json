@@ -1,0 +1,87 @@
+{
+  "phase_id": "EDA-R8",
+  "implementation_commit": "705f848337c5b04b86cba5d8ddda9590b4ff67bd",
+  "remote": "origin",
+  "branch": "main",
+  "remote_verified": true,
+  "scope": "Exact implementation commit; synthetic evidence qualification, C++ interval computation and archive/restore only",
+  "ci": {
+    "id": 48106306280,
+    "head_sha": "705f848337c5b04b86cba5d8ddda9590b4ff67bd",
+    "status": "completed",
+    "conclusion": "success",
+    "job_id": 147618890358,
+    "job_status": "completed",
+    "job_conclusion": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Build exact decimal C++ consumer kernel",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Behavioral tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Native EDA adapter synthetic contract and transport tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Validate stage reports and changed-code feedback",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "observation_note": "Initial API step details were inconsistent; final run/job and every returned step now report completed/success. No claim of real hardware correctness.",
+  "private_observations": [
+    ".runtime/jlceda-r8/github-actions-first.json",
+    ".runtime/jlceda-r8/github-jobs-first.json",
+    ".runtime/jlceda-r8/github-run-observed.json",
+    ".runtime/jlceda-r8/github-jobs-observed.json"
+  ],
+  "publication_scope": {
+    "public_files": 28,
+    "vendored_upstream_blob_sha256_verified": true,
+    "private_corpus_published": false,
+    "licensed_original_documents_published": false,
+    "executable_or_cache_published": false
+  },
+  "limits": [
+    "No real four-layer power case, model accuracy, automatic chip selection or SPICE/ERC/DRC acceptance.",
+    "The receipt commit itself is a subsequent documentation-only commit."
+  ]
+}
