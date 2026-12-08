@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-08T10:27:10.370130+00:00",
+  "commit": "1786eeff2282fd8fe85eac1bb23aa92983652e01",
+  "run_id": 48039658601,
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/3054484885/eda/actions/runs/48039658601",
+  "jobs": [
+    {
+      "name": "feedback",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Behavioral tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate stage reports and changed-code feedback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "scope": "Remote GitHub Actions observation for T00 commit, not EDA or AI acceptance"
+}
