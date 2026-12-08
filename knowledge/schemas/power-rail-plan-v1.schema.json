@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "power-rail-plan-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "rail_id",
+    "source",
+    "sinks",
+    "positive_connection",
+    "reference_connection",
+    "scenario"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "kind": {
+      "const": "power-rail-plan"
+    },
+    "rail_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "instance_id",
+        "profile_record_id",
+        "coverage"
+      ],
+      "properties": {
+        "instance_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "profile_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "output_scope",
+            "capacity_scope",
+            "existing_loads",
+            "rationale"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "caller-declared-complete",
+                "incomplete"
+              ]
+            },
+            "output_scope": {
+              "enum": [
+                "single-modeled-output",
+                "unknown",
+                "multiple-outputs"
+              ]
+            },
+            "capacity_scope": {
+              "enum": [
+                "net-available-to-this-rail",
+                "unknown",
+                "shared-budget"
+              ]
+            },
+            "existing_loads": {
+              "enum": [
+                "accounted-in-net-capacity",
+                "unknown",
+                "unaccounted"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "[^ \\t\\r\\n\\f\\v]"
+            }
+          }
+        }
+      }
+    },
+    "sinks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "instance_id",
+          "profile_record_id",
+          "coverage"
+        ],
+        "properties": {
+          "instance_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "profile_record_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "coverage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "input_scope",
+              "demand_scope",
+              "internal_generation",
+              "rationale"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "caller-declared-complete",
+                  "incomplete"
+                ]
+              },
+              "input_scope": {
+                "enum": [
+                  "single-modeled-input",
+                  "unknown",
+                  "multiple-inputs"
+                ]
+              },
+              "demand_scope": {
+                "enum": [
+                  "complete-at-this-input",
+                  "unknown",
+                  "shared-demand"
+                ]
+              },
+              "internal_generation": {
+                "enum": [
+                  "absent-in-declared-model",
+                  "unknown",
+                  "present"
+                ]
+              },
+              "rationale": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096,
+                "pattern": "[^ \\t\\r\\n\\f\\v]"
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "positive_connection": {
+      "const": "direct-common-positive"
+    },
+    "reference_connection": {
+      "const": "direct-common-reference"
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "rationale"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "caller-declared-applicable",
+            "incomplete"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "[^ \\t\\r\\n\\f\\v]"
+        }
+      }
+    }
+  }
+}

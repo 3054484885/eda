@@ -51,6 +51,36 @@ int main() {
         expect(caught, "invalid decimal not hidden by unknown unit");
         c.requested = {q("-1000","mA"),q("-1","uA")}; c.available = {q("-1","A"),q("0","A")};
         expect(evaluate(c).status == "covered", "negative exact ampere scaling");
+        expect(Decimal::parse("0.1").add_nonnegative(Decimal::parse("0.2")).canonical() == "0.3", "exact addition");
+        expect(Decimal::parse(std::string(128, '9')).add_nonnegative(Decimal::parse("1")).canonical() == "1" + std::string(128, '0'), "129-digit carry without reparse");
+        auto huge = Decimal::parse("1e128"), tiny = Decimal::parse("1e-128");
+        auto sum = huge.add_nonnegative(tiny);
+        expect(sum.compare(huge) > 0 && sum.canonical() == "1" + std::string(128, '0') + "." + std::string(127, '0') + "1", "small term not lost");
+        expect(sum.compare(tiny.add_nonnegative(huge)) == 0, "addition commutative");
+        expect(Decimal::parse("-0").add_nonnegative(Decimal::parse("0")).canonical() == "0", "negative zero addition");
+        bool negative_add = false;
+        try { (void)Decimal::parse("-1").add_nonnegative(Decimal::parse("0")); }
+        catch (const std::invalid_argument&) { negative_add = true; }
+        expect(negative_add, "negative addition rejected");
+        auto beyond = Decimal::parse("1");
+        for (int i = 0; i < 171; ++i) beyond = beyond.scaled(6);
+        bool overflow_add = false;
+        try { (void)beyond.add_nonnegative(Decimal::parse("1")); }
+        catch (const std::overflow_error&) { overflow_add = true; }
+        expect(overflow_add, "alignment budget before allocation");
+        auto block = Decimal::parse(std::string(128, '9'));
+        auto wide = block;
+        for (int i = 1; i < 8; ++i) {
+            for (int k = 0; k < 21; ++k) wide = wide.scaled(6);
+            wide = wide.scaled(2).add_nonnegative(block);
+        }
+        expect(wide.canonical() == std::string(1024, '9'), "exact 1024-digit accumulator boundary");
+        bool carry_overflow = false;
+        try { (void)wide.add_nonnegative(Decimal::parse("1")); }
+        catch (const std::overflow_error&) { carry_overflow = true; }
+        expect(carry_overflow, "carry exceeds internal budget");
+        auto third = Decimal::parse("0.2");
+        expect(huge.add_nonnegative(tiny).add_nonnegative(third).compare(huge.add_nonnegative(tiny.add_nonnegative(third))) == 0, "addition associative across scales");
         std::cout << "PASS " << assertions << " exact decimal/range assertions\n";
         return 0;
     } catch (const std::exception& e) { std::cerr << "FAIL: " << e.what() << '\n'; return 1; }

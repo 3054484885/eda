@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R12",
+  "scope": "developer-authored single-component declared DC star models",
+  "full_python_suite": {
+    "tests": 320,
+    "seconds": 257.869,
+    "passed": true
+  },
+  "post_identity_fix_qa": {
+    "methods": 17,
+    "seconds": 48.569,
+    "passed": true
+  },
+  "native": {
+    "ctest": 2,
+    "passed": true,
+    "shared_decimal_assertions": 49,
+    "rail_cli_methods": 10,
+    "independent_oracle_in_author_cli": 80,
+    "oracle_precision": 1024,
+    "old_cli_regression_methods": 24
+  },
+  "optimized_cli_before_identity_fix": {
+    "archive_restore_equal": true,
+    "command_count_scope": "logged optimized CLI subprocesses; fixture ingestion and two source revision API calls excluded",
+    "commands": 24,
+    "doctors_passed": true,
+    "eda_design_invocations": 0,
+    "expected_failures": 7,
+    "fixture": "developer-authored-synthetic",
+    "historical_recomputation_equal": true,
+    "kernel_sha256": "f294492c21ff73a9182822657bd72749d3379c85f501b84f40d4531188158478",
+    "known_over_budget_total": "1.6",
+    "limits": [
+      "Developer-authored single-component declared DC star models, not physical ownership/completeness proof, AI accuracy, EDA writes or simulation acceptance."
+    ],
+    "model_invocations": 0,
+    "rejection_zero_authority_writes": true,
+    "repeated_profile_total": "0.8",
+    "retrieval_units_unchanged": true,
+    "schema_version": 1,
+    "source_and_last_sink_stale_rejected": true,
+    "unexpected_failures": 0,
+    "unknown_not_zero": true
+  },
+  "independent_ai_review": {
+    "schema_version": 1,
+    "stage": "R12",
+    "role": "independent-ai-reviewer",
+    "result": "no-unresolved-blocker-within-declared-scope",
+    "production_read_only": true,
+    "publication_performed": false,
+    "eda_design_invocations": 0,
+    "model_invocations": 0,
+    "final_python_sha256": "66916eed3c4e660764fc47f832f277169ac170d95edfdb7229ebd3ac8a3a40fc",
+    "kernel_sha256": "f294492c21ff73a9182822657bd72749d3379c85f501b84f40d4531188158478",
+    "resolved_defect": {
+      "description": "Terminal newline instance ID passed Python schema and archived native invalid; fixed exact fullmatch rejects before kernel and writes.",
+      "before": "id-newline-repro.json",
+      "after": "id-newline-fixed.json",
+      "after_cases": 3,
+      "kernel_calls_each": 0,
+      "authority_added_each": 0
+    },
+    "after_fix_runs": [
+      {
+        "suite": "R12 focused copied",
+        "passed": 17,
+        "tests": 17,
+        "seconds": 65.395,
+        "log": "qa-fixed-final.log"
+      },
+      {
+        "suite": "Independent failure probes",
+        "passed": 11,
+        "tests": 11,
+        "seconds": 48.425,
+        "log": "independent-probes-fixed-final.log"
+      }
+    ],
+    "after_fix_cli": {
+      "archive_restore_equal": true,
+      "command_count_scope": "logged optimized CLI subprocesses; fixture ingestion and two source revision API calls excluded",
+      "commands": 24,
+      "doctors_passed": true,
+      "eda_design_invocations": 0,
+      "expected_failures": 7,
+      "fixture": "developer-authored-synthetic",
+      "historical_recomputation_equal": true,
+      "kernel_sha256": "f294492c21ff73a9182822657bd72749d3379c85f501b84f40d4531188158478",
+      "known_over_budget_total": "1.6",
+      "limits": [
+        "Developer-authored single-component declared DC star models, not physical ownership/completeness proof, AI accuracy, EDA writes or simulation acceptance."
+      ],
+      "model_invocations": 0,
+      "rejection_zero_authority_writes": true,
+      "repeated_profile_total": "0.8",
+      "retrieval_units_unchanged": true,
+      "schema_version": 1,
+      "source_and_last_sink_stale_rejected": true,
+      "unexpected_failures": 0,
+      "unknown_not_zero": true
+    },
+    "same_unchanged_native_hash_evidence": [
+      {
+        "suite": "Actual rail CLI",
+        "passed": 10,
+        "tests": 10,
+        "seconds": 2.511,
+        "log": "kernel-cli-final.log"
+      },
+      {
+        "suite": "Actual CTest including shared Decimal",
+        "passed": 2,
+        "tests": 2,
+        "log": "ctest-final.log"
+      },
+      {
+        "suite": "Independent Decimal oracle",
+        "summary": {
+          "cases": 203,
+          "seed": 2026120912,
+          "precision": 2000,
+          "all_passed": true,
+          "model_invocations": 0,
+          "kernel_sha256": "f294492c21ff73a9182822657bd72749d3379c85f501b84f40d4531188158478",
+          "longest_sum_chars": 522,
+          "limits": "Independent synthetic Decimal oracle, not engineering acceptance or paper reproduction."
+        }
+      },
+      {
+        "suite": "R8/R11 business regression",
+        "passed": 33,
+        "tests": 33,
+        "seconds": 59.384,
+        "log": "range-power-regression-final.log"
+      }
+    ],
+    "schema_review": "schema-final-review.json",
+    "report": "implementation-review.md",
+    "hashes": "reviewed-hashes.json",
+    "hash_drift_at_close": [],
+    "earlier_evidence": {
+      "pre_fix_R12_focused": "qa-final.log (16/16)",
+      "pre_fix_independent": "independent-probes-final.log (11/11)",
+      "initial_reviewer_path_assertion_error": "independent-probes-preliminary.log",
+      "actual_ID_defect": "id-newline-repro.json"
+    },
+    "limits": [
+      "Separate test runs, no independent full repository result claimed.",
+      "Synthetic developer-authored source and declarations, not blind labels, AI accuracy, human engineering verification, EDA writes or simulation.",
+      "Author reported overwritten initial 7mV/7V failure log is represented by tool transcript/characterization, not an original complete log.",
+      "Executable hash is observed provenance, not authentication or universal transient-swap detection."
+    ]
+  },
+  "development_problems": [
+    "First kernel fixture confused 7mV with7V. The original complete log was overwritten; preserved tool-output transcription is explicitly labeled, and actual characterization rerun is separate.",
+    "Independent review found terminal-newline IDs passed Python schema and could archive a native invalid result. Exact fullmatch preflight now rejects rail/source/sink IDs before invoking kernel or writing authority.",
+    "First independent probe counted Windows records with a POSIX path prefix; corrected review tool with Path.parts; retained preliminary failure is not a production defect."
+  ],
+  "model_invocations": 0,
+  "eda_design_invocations": 0,
+  "evidence_files": [
+    {
+      "path": ".runtime/jlceda-r12-full-final.log",
+      "sha256": "0253b120b538c5d84731075b6a8a491b23f30f0bbc3482e2a597b7500c1730e0",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-full-before-identity-fix.log",
+      "sha256": "e0ecba36a3532e064d4752aa4c4953782296abe34ccaf7ece432bfe1e08bae88",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-identity-fix-test.log",
+      "sha256": "20cdc86b703e74558ae04215bd488e040bebee6f0df1adf82ea61038449b99da",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-qa/chain-qa1/summary.json",
+      "sha256": "91ab247a8388ccf7323031ccf8acc1b235883c1013fe41d1f6853e60754f7483",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-qa/chain-qa1/commands.json",
+      "sha256": "fb95d3d1e69a0bc22c1b229386c0fb560e756b18fc60a81eb0da91119748d316",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-kernel/build.log",
+      "sha256": "583de60145eddfdcad12b75ff629ea58f5731ac6ed56a1b349d5128c20ab0130",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-kernel/ctest.log",
+      "sha256": "f8a5984f354af45a63145785d1f3b3843f06cc35abc00fc2b022454187ad91a5",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-kernel/cli-tests.log",
+      "sha256": "a1a269b72c66b5bffdd6bb10a49b37b36824c1fbc10007c5362fb9181cbef4d9",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-kernel/shared-decimal-regression.log",
+      "sha256": "1f8da8bd8204892248eb5d2f0fece42ee7fa0f44d1347c70bd51c6c73eae5c9a",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-kernel/initial-fixture-failure.txt",
+      "sha256": "15834161ddf4bd5ba818f1c4aba3d47206b51e905ae5c528f1bf081e1450d8ba",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-kernel/fixture-characterization.json",
+      "sha256": "1e058888e4de0dffa300f0f059f51523f844f983d8d125450849084aa8ec7940",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-review/id-newline-repro.json",
+      "sha256": "bdaa98060689fb2e1efe8cbee7834370ebe32efabef36f685583d442bcc3c304",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-review/id-newline-fixed.json",
+      "sha256": "f22309f3070d18eb7074f1560ac9c685a0fb364b2b0e8670bb34a52a59b610bd",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-review/implementation-review.md",
+      "sha256": "55011be6e541190b9ac306fbb0adcbee55672e5a66fc39373b37d9a2c3776731",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-review/final-review.json",
+      "sha256": "a9b4bb6bcb6e4e6596b8bf28b5ace65733da90dfe722b50aa1b4670821c0eed9",
+      "publicly_distributed": false
+    },
+    {
+      "path": ".runtime/jlceda-r12-review/reviewed-hashes.json",
+      "sha256": "531dbb622d498298b42c678b43af32953adfca17404bf30c8c2c99c8a1c61ab3",
+      "publicly_distributed": false
+    }
+  ],
+  "limits": [
+    "Unit/contract/recovery and independent AI checks are not human engineering approval, AI extraction accuracy, actual EDA design, simulation or industrial acceptance.",
+    "Original licensed sources, private stores, models, backups, binaries and full runtime evidence remain on D: and are excluded from public Git."
+  ]
+}

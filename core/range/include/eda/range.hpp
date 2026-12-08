@@ -12,6 +12,9 @@ public:
     Decimal scaled(int power) const;
     int compare(const Decimal& other) const;
     std::string canonical() const;
+    // Input parser budget remains 128 digits; exact intermediate sums may use 1024.
+    // Negative operands throw invalid_argument; alignment/carry over budget throws overflow_error.
+    Decimal add_nonnegative(const Decimal& other) const;
 private:
     bool negative_ = false;
     std::string digits_ = "0";

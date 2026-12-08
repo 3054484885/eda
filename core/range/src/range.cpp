@@ -1,6 +1,7 @@
 #include "eda/range.hpp"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <stdexcept>
 
 namespace eda::range {
@@ -50,6 +51,42 @@ Decimal Decimal::scaled(int power) const {
     if (power < -6 || power > 6) throw std::invalid_argument("unsupported scale");
     Decimal result = *this;
     result.scale_ += power;
+    return result;
+}
+Decimal Decimal::add_nonnegative(const Decimal& other) const {
+    if (negative_ || other.negative_) throw std::invalid_argument("nonnegative addition requires nonnegative operands");
+    constexpr std::int64_t limit = 1024;
+    if (digits_ == "0") return other;
+    if (other.digits_ == "0") return *this;
+    const int common_scale = std::min(scale_, other.scale_);
+    const auto left_width = static_cast<std::int64_t>(digits_.size()) + static_cast<std::int64_t>(scale_) - common_scale;
+    const auto right_width = static_cast<std::int64_t>(other.digits_.size()) + static_cast<std::int64_t>(other.scale_) - common_scale;
+    const auto width = std::max(left_width, right_width);
+    // Check before allocating aligned strings. Legal rail inputs fit within ~521
+    // digits (128 coefficient, exponent +/-128, uA scale, <=256 addends).
+    if (width > limit) throw std::overflow_error("decimal addition exceeds 1024 aligned digits");
+    auto aligned = [&](const Decimal& d) {
+        std::string value = d.digits_;
+        value.append(static_cast<std::size_t>(static_cast<std::int64_t>(d.scale_) - common_scale), '0');
+        value.insert(0, static_cast<std::size_t>(width) - value.size(), '0');
+        return value;
+    };
+    auto left = aligned(*this), right = aligned(other);
+    std::string sum(static_cast<std::size_t>(width), '0');
+    int carry = 0;
+    for (std::size_t i = sum.size(); i > 0; --i) {
+        int digit = (left[i - 1] - '0') + (right[i - 1] - '0') + carry;
+        sum[i - 1] = static_cast<char>('0' + digit % 10);
+        carry = digit / 10;
+    }
+    if (carry) {
+        if (width == limit) throw std::overflow_error("decimal carry exceeds 1024 digits");
+        sum.insert(sum.begin(), '1');
+    }
+    Decimal result;
+    result.scale_ = common_scale;
+    while (sum.size() > 1 && sum.back() == '0') { sum.pop_back(); ++result.scale_; }
+    result.digits_ = std::move(sum);
     return result;
 }
 std::string Decimal::canonical() const {
