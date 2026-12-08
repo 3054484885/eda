@@ -1,0 +1,132 @@
+{
+  "authority_record_set_unchanged": true,
+  "bm25_results": 10,
+  "both_doctors_ok": true,
+  "conflict_groups": 0,
+  "context_items": 2,
+  "elapsed_seconds": 87.672,
+  "field_count": 14,
+  "implementation_sha256": "2474138ef3e5024cff78699404209bf9f668f392b620a4aa69aaa2dab3112063",
+  "known_candidates": 11,
+  "limitations": [
+    "Single local warm-filesystem run; not a capacity guarantee",
+    "No independent labels, semantic model or EDA execution",
+    "No real conflict observed; synthetic conflicts tested separately"
+  ],
+  "old_fields_resolve_rankings_context_equal": true,
+  "python": "3.14.6",
+  "rebuild_restore_snapshot_equal": true,
+  "restored_fields_equal": true,
+  "schema_version": 1,
+  "scope": "Same frozen 65-page real corpus resumed; rule candidates, no model accuracy or EDA validation",
+  "snapshot": {
+    "config_id": "6ea7300eb8730e2d93a910d93af330e6211984d3958a83caec932db2783a08aa",
+    "corpus_id": "c275d05e8572c825da91bbdfd944c513437f6b296a9f5260ac5ba3dbc8ca137b",
+    "units_content_id": "b32f6d3e9949273c2790d2348f1c7ca7a64f2021a394bf84a5ebf07fe32e2a1f",
+    "units_id": "08fdcc993186f1a2a0ee91440fe62ee50d62c36425071fda60db9398ef3c06b3"
+  },
+  "steps": [
+    {
+      "command": "index",
+      "exit": 0,
+      "seconds": 3.781
+    },
+    {
+      "command": "fields",
+      "exit": 0,
+      "seconds": 5.161
+    },
+    {
+      "command": "resolve",
+      "exit": 0,
+      "seconds": 5.206
+    },
+    {
+      "command": "search",
+      "exit": 0,
+      "seconds": 5.884
+    },
+    {
+      "command": "search",
+      "exit": 0,
+      "seconds": 5.394
+    },
+    {
+      "command": "context",
+      "exit": 0,
+      "seconds": 5.281
+    },
+    {
+      "command": "conflicts",
+      "exit": 0,
+      "seconds": 5.163
+    },
+    {
+      "command": "evaluation-snapshot",
+      "exit": 0,
+      "seconds": 6.73
+    },
+    {
+      "command": "export-units",
+      "exit": 0,
+      "seconds": 6.088
+    },
+    {
+      "command": "index",
+      "exit": 0,
+      "seconds": 3.687
+    },
+    {
+      "command": "evaluation-snapshot",
+      "exit": 0,
+      "seconds": 6.011
+    },
+    {
+      "command": "backup",
+      "exit": 0,
+      "seconds": 1.14
+    },
+    {
+      "command": "restore",
+      "exit": 0,
+      "seconds": 1.023
+    },
+    {
+      "command": "index",
+      "exit": 0,
+      "seconds": 3.678
+    },
+    {
+      "command": "evaluation-snapshot",
+      "exit": 0,
+      "seconds": 5.968
+    },
+    {
+      "command": "fields",
+      "exit": 0,
+      "seconds": 5.216
+    },
+    {
+      "command": "doctor",
+      "exit": 0,
+      "seconds": 6.041
+    },
+    {
+      "command": "doctor",
+      "exit": 0,
+      "seconds": 5.973
+    }
+  ],
+  "units": 1191,
+  "unknown": 3,
+  "version": "1.6.0",
+  "source_pages": 65,
+  "successful_cli_steps": 18,
+  "baseline_approximate_seconds": {
+    "index": 124,
+    "fields": 210,
+    "search": 174
+  },
+  "comparison_scope": "Same frozen corpus and payloads; baseline approximate, new single local CLI wall clock includes process startup; no p95 or cold-cache guarantee",
+  "private_logs": "D:/gptwork/eda-core/eda/.runtime/t05-real-v2"
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "command": "python -m unittest discover -s tests -v",
+  "exit": 0,
+  "tests": 130,
+  "seconds": 36.121,
+  "python": "3.14.6",
+  "new_scope_tests": 12,
+  "model": null,
+  "independent_labels": false,
+  "scope": "Behavioral integrity and operation reuse, not accuracy or certification"
+}

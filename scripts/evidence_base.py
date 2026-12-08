@@ -4,7 +4,9 @@ All model/OCR captions remain candidates. No network calls or model downloads.
 Uses the existing content-addressed kb store; its old CLI remains compatible.
 """
 import argparse
-from contextlib import closing
+import copy
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 import datetime as dt
 import hashlib
 import inspect
@@ -18,6 +20,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from functools import wraps
 
 from jsonschema.exceptions import ValidationError
 
@@ -26,13 +29,62 @@ import structure_chunks as sc
 import field_semantics as fs
 import retrieval_evaluation as reval
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
                   "document-structure", "field-assertions", "vector-artifact", "pipeline-run", "corpus-manifest"}
 SNAPSHOT_EXCLUDED = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
                      "vector-artifact", "pipeline-run", "corpus-manifest"}
+_VERIFICATION = ContextVar("evidence_verification", default=None)
+
+
+@contextmanager
+def verification_scope(root):
+    """A locked, disposable read snapshot. Never wrap authority mutations."""
+    root = Path(root).resolve()
+    current = _VERIFICATION.get()
+    ancestor = current
+    while ancestor is not None:
+        if ancestor["root"] == root:
+            token = _VERIFICATION.set(ancestor)
+            try:
+                yield ancestor
+            finally:
+                _VERIFICATION.reset(token)
+            return
+        ancestor = ancestor["parent"]
+    with kb.store_lock(root):
+        context = {"root": root, "cache": {}, "parent": current}
+        token = _VERIFICATION.set(context)
+        try:
+            yield context
+        finally:
+            _VERIFICATION.reset(token)
+            context["cache"].clear()
+
+
+def verified_operation(function):
+    @wraps(function)
+    def run(root, *args, **kwargs):
+        with verification_scope(root):
+            return copy.deepcopy(function(Path(root).resolve(), *args, **kwargs))
+    return run
+
+
+def memoized_verification(function):
+    """Cache only successful immutable-data checks within the current operation."""
+    @wraps(function)
+    def run(root, *args, **kwargs):
+        context = _VERIFICATION.get()
+        if context is None or context["root"] != Path(root).resolve():
+            return function(root, *args, **kwargs)
+        key = (function.__name__, identity({"args": args, "kwargs": kwargs}))
+        cache = context["cache"]
+        if key not in cache:
+            cache[key] = function(root, *args, **kwargs)
+        return cache[key]
+    return run
 
 
 def corpus_id(records):
@@ -51,6 +103,7 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
+@memoized_verification
 def load_record(root, record_id):
     kb.checked_id(record_id)
     record = read_json(root / "records" / (record_id + ".json"))
@@ -59,13 +112,45 @@ def load_record(root, record_id):
         raise ValueError("Record integrity failure: " + record_id)
     sha = kb.checked_id(record["sha256"])
     obj = root / "objects" / sha[:2] / sha
-    if kb.file_digest(obj) != sha or obj.stat().st_size != record["byte_length"]:
+    context = _VERIFICATION.get()
+    cache = context["cache"] if context is not None and context["root"] == Path(root).resolve() else {}
+    key = ("object", sha)
+    checked = cache.get(key)
+    if checked is None:
+        checked = (kb.file_digest(obj), obj.stat().st_size)
+    if checked != (sha, record["byte_length"]):
         raise ValueError("Object integrity failure: " + record_id)
+    cache[key] = checked
     return record, obj
+
+
+@memoized_verification
+def verified_records(root):
+    # Directory entries, identities and bytes are all untrusted until checked.
+    records = []
+    for path in sorted((root / "records").glob("*.json")):
+        records.append(load_record(root, path.stem)[0])
+    ids = {r["record_id"] for r in records}
+    for record in records:
+        parent = record.get("derived_from")
+        if parent and parent not in ids:
+            raise ValueError("Missing derivation parent")
+        if any(old not in ids or old == record["record_id"] for old in record.get("supersedes", [])):
+            raise ValueError("Invalid supersedes reference")
+    return records
+
+
+def require_write_scope(root):
+    context = _VERIFICATION.get()
+    while context is not None:
+        if context["root"] == Path(root).resolve():
+            raise ValueError("Authority mutation inside verification scope is not supported")
+        context = context["parent"]
 
 
 def save_artifact(root, value, uri, kind, parent, filename="artifact.json", metadata=None):
     """Scratch file is disposable; only the immutable object/record is authoritative."""
+    require_write_scope(root)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / filename
         path.write_bytes(encode(value))
@@ -102,6 +187,7 @@ def active_records(records):
 
 
 def parse_pdf(root, record_id, previews=True):
+    require_write_scope(root)
     # Keep failures inspectable without manufacturing a successful derivative.
     load_record(root, record_id)
     try:
@@ -185,6 +271,7 @@ def _parse_pdf(root, record_id, previews=True):
             "pages": len(document["pages"]), "warnings": document["warnings"]}
 
 
+@memoized_verification
 def load_structure(root, record_id):
     record, path = load_record(root, record_id)
     if record["kind"] != "document-structure":
@@ -241,6 +328,7 @@ def assertion_anchors(field):
     return primary + field.get("supporting_evidence", [])
 
 
+@memoized_verification
 def resolve_anchor(root, anchor):
     document, source = load_structure(root, anchor["structure_record_id"])
     number = anchor["page"]
@@ -320,53 +408,44 @@ def checked_cached_unit(root, unit):
     core = {key: unit[key] for key in ["record_id", "source_record_id", "kind", "text", "locator"]}
     if identity(core) != unit["chunk_id"]:
         raise ValueError("Cached unit identity mismatch; rebuild index")
-    record, artifact = load_record(root, unit["record_id"])
-    records = kb.read_records(root)
+    record, _ = load_record(root, unit["record_id"])
+    records = verified_records(root)
     if record["record_id"] not in {r["record_id"] for r in active_records(records)}:
         raise ValueError("Cached unit record is excluded or inactive; rebuild index")
-    if record["kind"] == "document-structure":
-        document, source = load_structure(root, record["record_id"])
-        expected = next((u for u in structure_units(root, record, source, document, wanted=unit)
-                         if u["chunk_id"] == unit["chunk_id"]), None)
-        if expected is None or encode(expected) != encode(unit):
-            raise ValueError("Cached layout does not match immutable structure; rebuild index")
-    if record["kind"] == "field-assertions":
-        assertions = read_json(artifact)
-        validate_assertions(root, assertions)
-        if encode(unit.get("field")) not in {encode(f) for f in assertions["fields"]}:
-            raise ValueError("Indexed field does not match immutable assertions")
-        version = assertions["schema_version"]
-        if version >= 2 and unit["field"]["assessment"] == "rejected":
-            raise ValueError("Rejected field cannot be an indexed candidate")
-        expected = make_field_unit_v2(root, record, assertions, unit["field"]) if version >= 2 else make_field_unit_v1(root, record, unit["field"])
-        if encode(expected) != encode(unit):
-            raise ValueError("Cached field or supports do not match immutable assertions; rebuild index")
-    if record["kind"] not in {"document-structure", "field-assertions"}:
-        if record["kind"] in EXCLUDED_KINDS or not record.get("text_encoding"):
-            raise ValueError("Excluded record cannot be an indexed unit")
-        source = lineage(record, {r["record_id"]: r for r in records})
-        text = artifact.read_text(encoding="utf-8-sig")
-        expected = None
-        for a, b, heading, body in kb.chunks(text):
-            for offset, part in split_text(body):
-                candidate = make_unit(record, source, "document", part,
-                                      {"line_start": a, "line_end": b, "char_start": offset, "char_end": offset + len(part)},
-                                      heading=heading)
-                if candidate["chunk_id"] == unit["chunk_id"]:
-                    expected = candidate
-        if expected is None or encode(expected) != encode(unit):
-            raise ValueError("Cached document does not match immutable source; rebuild index")
+    expected = authoritative_units(root)[0].get(unit["chunk_id"])
+    if expected is None or encode(expected) != encode(unit):
+        origin = {"document-structure": "immutable structure", "field-assertions": "immutable assertions"}.get(record["kind"], "immutable source")
+        raise ValueError("Cached layout, field or supports do not match " + origin + "; rebuild index")
     return unit
 
 
+def checked_cache(root, conn):
+    """Validate the complete collection before applying kind/query filters."""
+    units = []
+    seen = set()
+    for chunk_id, payload in conn.execute("SELECT chunk_id,payload FROM units ORDER BY chunk_id"):
+        unit = json.loads(payload)
+        if chunk_id != unit.get("chunk_id") or chunk_id in seen:
+            raise ValueError("Cached index row identity mismatch; rebuild index")
+        seen.add(chunk_id)
+        units.append(checked_cached_unit(root, unit))
+    expected = authoritative_units(root)[0]
+    if seen != set(expected):
+        raise ValueError("Cache differs from complete authoritative units; rebuild index")
+    meta = index_metadata(conn)
+    if (meta.get("units") != len(units) or meta.get("units_id") != identity(sorted(seen))
+            or meta.get("units_content_id") != identity(units)):
+        raise ValueError("Cached unit collection identity mismatch; rebuild index")
+    return units
+
+
+@memoized_verification
 def validate_assertions(root, assertions):
-    from jsonschema import Draft202012Validator, FormatChecker
     version = assertions.get("schema_version")
     if type(version) is not int or version not in {1, 2, 3}:
         raise ValueError("Unsupported field assertions version")
     name = f"field-assertions-v{version}.schema.json" if version >= 2 else "field-assertions.schema.json"
-    schema = read_json(Path(__file__).resolve().parents[1] / "knowledge/schemas" / name)
-    Draft202012Validator(schema, format_checker=FormatChecker()).validate(assertions)
+    configuration_validator(Path(__file__).resolve().parents[1] / "knowledge/schemas" / name).validate(assertions)
     encode(assertions)  # Reject NaN/Infinity before any store write.
     if version >= 2:
         document, source = load_structure(root, assertions["structure_record_id"])
@@ -404,6 +483,7 @@ def validate_assertions(root, assertions):
 
 
 def import_assertions(root, path):
+    require_write_scope(root)
     assertions = read_json(path)
     validate_assertions(root, assertions)
     parent = assertions.get("structure_record_id") or assertions["fields"][0]["evidence"]["structure_record_id"]
@@ -482,18 +562,17 @@ def structure_units(root, record, source, document, wanted=None):
         if wanted and encode(wanted["locator"]) != encode(locator):
             continue
         supports = [resolve_anchor(root, {"structure_record_id": record["record_id"], **a}) for a in anchors]
-        from jsonschema import Draft202012Validator
-        schema = read_json(Path(__file__).resolve().parents[1] / "knowledge/schemas/table-evidence-v1.schema.json")
-        Draft202012Validator(schema).validate(payload)
+        configuration_validator(Path(__file__).resolve().parents[1] / "knowledge/schemas/table-evidence-v1.schema.json").validate(payload)
         yield make_unit(record, source, "table", json.dumps(payload, ensure_ascii=False, allow_nan=False), locator,
                         table_evidence=payload, supports=supports, structure_chunk_version=sc.VERSION,
                         preview_record_id=document["pages"][locator["page"] - 1].get("preview_record_id"))
 
 
+@memoized_verification
 def authoritative_units(root, records=None):
     """Reconstruct the complete expected index payload from immutable records."""
     if records is None:
-        records = kb.read_records(root)
+        records = verified_records(root)
     active = active_records(records)
     by_id = {r["record_id"]: r for r in records}
     active_ids = {r["record_id"] for r in active}
@@ -541,14 +620,14 @@ def authoritative_units(root, records=None):
 
 
 def build_index(root):
-    with kb.store_lock(root):
+    with verification_scope(root):
         kb.initialize(root)
         check = kb.verify(root)
         if not check["ok"]:
             raise ValueError("Store integrity failure: " + json.dumps(check))
-        records = kb.read_records(root)
+        records = verified_records(root)
         corpus = corpus_id(records)
-        units, structure_count = authoritative_units(root, records)
+        units, structure_count = authoritative_units(root)
         by_id = {r["record_id"]: r for r in records}
         fd, name = tempfile.mkstemp(dir=root / "index", suffix=".sqlite")
         os.close(fd)
@@ -587,21 +666,46 @@ def index_metadata(conn):
     return {k: json.loads(v) for k, v in conn.execute("SELECT key,value FROM metadata")}
 
 
+def configuration_bytes(path):
+    path = Path(path).resolve()
+    context = _VERIFICATION.get()
+    cache = context["cache"] if context is not None else {}
+    key = ("configuration-bytes", str(path))
+    if key not in cache:
+        cache[key] = path.read_bytes()
+    return cache[key]
+
+
+def configuration_digest(path):
+    return hashlib.sha256(configuration_bytes(path)).hexdigest()
+
+
+def configuration_validator(path):
+    from jsonschema import Draft202012Validator, FormatChecker
+    path = Path(path).resolve()
+    context = _VERIFICATION.get()
+    cache = context["cache"] if context is not None else {}
+    key = ("validator", str(path))
+    if key not in cache:
+        cache[key] = Draft202012Validator(json.loads(configuration_bytes(path)), format_checker=FormatChecker())
+    return cache[key]
+
+
 def index_configuration():
     schemas = Path(__file__).resolve().parents[1] / "knowledge/schemas"
     return {"version": VERSION, "max_chars": 1400, "rrf_k": 60,
             "structure_chunk_version": sc.VERSION,
-            "structure_chunk_sha256": kb.file_digest(Path(sc.__file__)),
+            "structure_chunk_sha256": configuration_digest(Path(sc.__file__)),
             "semantic_ruleset": fs.VERSION,
-            "semantic_rules_sha256": kb.file_digest(Path(fs.__file__)),
-            "field_schema_v1_sha256": kb.file_digest(schemas / "field-assertions.schema.json"),
-            "field_schema_v2_sha256": kb.file_digest(schemas / "field-assertions-v2.schema.json"),
-            "table_schema_sha256": kb.file_digest(schemas / "table-evidence-v1.schema.json"),
-            "field_schema_v3_sha256": kb.file_digest(schemas / "field-assertions-v3.schema.json"),
-            "evaluation_schema_sha256": kb.file_digest(reval.SCHEMA_PATH),
-            "evaluation_sha256": kb.file_digest(Path(reval.__file__)),
-            "implementation_sha256": kb.file_digest(Path(__file__)),
-            "store_tokenizer_sha256": kb.file_digest(Path(kb.__file__)),
+            "semantic_rules_sha256": configuration_digest(Path(fs.__file__)),
+            "field_schema_v1_sha256": configuration_digest(schemas / "field-assertions.schema.json"),
+            "field_schema_v2_sha256": configuration_digest(schemas / "field-assertions-v2.schema.json"),
+            "table_schema_sha256": configuration_digest(schemas / "table-evidence-v1.schema.json"),
+            "field_schema_v3_sha256": configuration_digest(schemas / "field-assertions-v3.schema.json"),
+            "evaluation_schema_sha256": configuration_digest(reval.SCHEMA_PATH),
+            "evaluation_sha256": configuration_digest(Path(reval.__file__)),
+            "implementation_sha256": configuration_digest(Path(__file__)),
+            "store_tokenizer_sha256": configuration_digest(Path(kb.__file__)),
             "sqlite_version": sqlite3.sqlite_version}
 
 
@@ -610,7 +714,7 @@ def assert_fresh(root, metadata):
         raise ValueError("Index implementation is stale; run evidence_base.py index")
     if metadata.get("config_id") != identity(index_configuration()):
         raise ValueError("Index configuration is stale; rebuild index")
-    if corpus_id(kb.read_records(root)) != metadata["corpus_id"]:
+    if corpus_id(verified_records(root)) != metadata["corpus_id"]:
         raise ValueError("Index is stale; run evidence_base.py index")
 
 
@@ -626,6 +730,7 @@ def matches(unit, filters):
     return True
 
 
+@verified_operation
 def search(root, query, limit=8, filters=None, mode="hybrid", query_embedding=None):
     if limit < 1 or limit > 200:
         raise ValueError("limit must be in 1..200")
@@ -635,6 +740,7 @@ def search(root, query, limit=8, filters=None, mode="hybrid", query_embedding=No
     with closing(sqlite3.connect(root / "index" / INDEX)) as conn:
         metadata = index_metadata(conn)
         assert_fresh(root, metadata)
+        checked_cache(root, conn)
         # Filter BEFORE rank fusion, so a common MPN cannot exhaust a candidate cap.
         conn.create_function("evidence_matches", 1, lambda payload: int(matches(json.loads(payload), filters)))
         rankings = {}
@@ -676,6 +782,7 @@ def checked_vector(vector, dimension=None):
 
 
 def import_vectors(root, path):
+    require_write_scope(root)
     data = read_json(path)
     with kb.store_lock(root), closing(sqlite3.connect(root / "index" / INDEX)) as conn:
         metadata = index_metadata(conn)
@@ -725,6 +832,7 @@ def dense_ranking(root, conn, metadata, query, filters):
     return sorted(rows, key=lambda r: (-r[2], r[0]))[:200]
 
 
+@verified_operation
 def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=2):
     if budget < 200 or max_per_page < 1:
         raise ValueError("Invalid context budget or page cap")
@@ -764,12 +872,12 @@ def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=
             "state": "evidence-candidates" if selected else "insufficient-evidence"}
 
 
+@verified_operation
 def conflicts(root, filters=None):
     groups = {}
     with closing(sqlite3.connect(root / "index" / INDEX)) as conn:
         assert_fresh(root, index_metadata(conn))
-        for (payload,) in conn.execute("SELECT payload FROM units"):
-            unit = checked_cached_unit(root, json.loads(payload))
+        for unit in checked_cache(root, conn):
             if unit["kind"] != "field" or not matches(unit, filters) or unit["field"]["assessment"] == "rejected":
                 continue
             field = unit["field"]
@@ -788,24 +896,24 @@ def conflicts(root, filters=None):
     return {"groups": out, "count": len(out), "note": "Exact-context conflicts only; unit conversion and condition equivalence require review"}
 
 
+@verified_operation
 def fields(root, filters=None):
     out = []
     with closing(sqlite3.connect(root / "index" / INDEX)) as conn:
         assert_fresh(root, index_metadata(conn))
-        for (payload,) in conn.execute("SELECT payload FROM units ORDER BY chunk_id"):
-            unit = checked_cached_unit(root, json.loads(payload))
+        for unit in checked_cache(root, conn):
             if unit["kind"] == "field" and matches(unit, filters):
                 out.append(unit)
     return {"results": out, "count": len(out), "note": "Exact fields with provenance; assessments are declared review records, not authenticated approvals"}
 
 
 def evaluation_snapshot(root):
-    with kb.store_lock(root):
-        return reval.snapshot_unlocked(root, sys.modules[__name__])
+    with verification_scope(root):
+        return copy.deepcopy(reval.snapshot_unlocked(root, sys.modules[__name__]))
 
 
 def evaluate(root, dataset, k=5, mode="hybrid"):
-    with kb.store_lock(root):
+    with verification_scope(root):
         return reval.evaluate_unlocked(root, dataset, k, mode, sys.modules[__name__])
 
 
@@ -881,6 +989,7 @@ def restore(archive_path, destination):
 
 
 def snapshot_project(root, directory, uri):
+    require_write_scope(root)
     """Archive a COMPLETE folder project without editing any EDA source."""
     directory = directory.resolve()
     manifests = sorted(directory.glob("*.eprj3"))
@@ -911,6 +1020,7 @@ def snapshot_project(root, directory, uri):
             "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied"}
 
 
+@verified_operation
 def doctor(root):
     check = kb.verify(root)
     result = {"ok": check["ok"], "store": check, "version": VERSION}
@@ -918,7 +1028,7 @@ def doctor(root):
         with closing(sqlite3.connect(f"file:{(root / 'index' / INDEX).as_posix()}?mode=ro", uri=True)) as conn:
             result["sqlite_integrity"] = conn.execute("PRAGMA integrity_check").fetchone()[0]
             meta = index_metadata(conn)
-            current = corpus_id(kb.read_records(root))
+            current = corpus_id(verified_records(root))
             result["index"] = meta
             result["index_fresh"] = meta["corpus_id"] == current
             result["implementation_fresh"] = meta.get("version") == VERSION and meta.get("config_id") == identity(index_configuration())
@@ -932,10 +1042,12 @@ def doctor(root):
     return result
 
 
+@verified_operation
 def resolve(root, chunk_id):
     kb.checked_id(chunk_id)
     with closing(sqlite3.connect(root / "index" / INDEX)) as conn:
         assert_fresh(root, index_metadata(conn))
+        checked_cache(root, conn)
         row = conn.execute("SELECT payload FROM units WHERE chunk_id=?", (chunk_id,)).fetchone()
         if row is None:
             raise ValueError("Unknown evidence chunk ID")
@@ -1030,10 +1142,10 @@ def main():
         elif args.command == "resolve":
             result = resolve(root, args.chunk_id)
         elif args.command == "export-units":
-            with closing(sqlite3.connect(root / "index" / INDEX)) as conn:
+            with verification_scope(root), closing(sqlite3.connect(root / "index" / INDEX)) as conn:
                 meta = index_metadata(conn)
                 assert_fresh(root, meta)
-                result = {"index": meta, "units": [checked_cached_unit(root, json.loads(r[0])) for r in conn.execute("SELECT payload FROM units ORDER BY chunk_id")]}
+                result = {"index": meta, "units": checked_cache(root, conn)}
             kb.atomic_write(args.output, encode(result))
             result = {"ok": True, "units": len(result["units"]), "output": str(args.output)}
         elif args.command in {"search", "context"}:

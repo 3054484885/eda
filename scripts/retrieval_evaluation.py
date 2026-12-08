@@ -58,7 +58,7 @@ def snapshot_unlocked(root, api):
 def validate(dataset, frozen, api):
     if not isinstance(dataset, dict) or type(dataset.get("schema_version")) is not int or dataset.get("schema_version") != 2:
         raise ValueError("Evaluation requires schema_version 2 with frozen snapshot and explicit label scope; create a new revision")
-    Draft202012Validator(api.read_json(SCHEMA_PATH)).validate(dataset)
+    api.configuration_validator(SCHEMA_PATH).validate(dataset)
     api.encode(dataset)  # Reject non-finite values before any search.
     for key in SNAPSHOT_KEYS:
         if dataset["snapshot"][key] != frozen["snapshot"][key]:
@@ -139,7 +139,7 @@ def evaluate_unlocked(root, dataset, k, mode, api):
                        "elapsed_ms": response["elapsed_ms"], "no_answer_case": state == "unanswerable",
                        "returned_on_no_answer": bool(ranked) if state == "unanswerable" else None})
     config = {"snapshot": frozen["snapshot"], "k": k, "mode": mode,
-              "evaluation_schema_sha256": api.kb.file_digest(SCHEMA_PATH)}
+              "evaluation_schema_sha256": api.configuration_digest(SCHEMA_PATH)}
     return {"schema_version": 2, "dataset_id": dataset["dataset_id"], "dataset_sha256": api.identity(dataset),
             "snapshot": frozen["snapshot"], "partition_sha256": api.identity(dataset["partition"]),
             "evaluation_config": config, "evaluation_config_id": api.identity(config),

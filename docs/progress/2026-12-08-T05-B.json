@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "phase_id": "T05-B",
+  "title": "JSON基座操作内验证复用与真实恢复闭环",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "完成有限规则JSON消费链的性能修复、完整集合校验及真实冻结/恢复验收；不表示全部T05语义能力、M2或端到端硬件Agent完成。",
+  "work_completed": [
+    "实现1.6.0操作内验证上下文：规范化库路径，OS锁保护，成功校验复用，异常/退出清除，A-B-A祖先复用；每次新操作重新读取磁盘。",
+    "完整验证记录目录、对象字节和派生引用；重建权威单元并核对SQLite行身份、完整载荷、完整集合和缓存meta，之后才进行字段/条件过滤。公共返回值隔离缓存；本轮Schema字节、配置哈希和实际validator一致。",
+    "同一65页TI/Sensirion私有语料完成18次CLI成功：索引、fields、resolve、两路词法融合与BM25、context、conflicts、冻结、导出、重建、备份/恢复与两边doctor。14字段=11known候选+3unknown，不修改权威记录集合。"
+  ],
+  "problems": [
+    "逐锚点/逐单元重复加载和验证大型结构与原PDF，原1191单元fields约210秒；提前按kind过滤会隐藏伪装字段，不能用跳校验换提速。",
+    "不可重入OS锁会在A-B-A嵌套中自锁；返回共享可变字典可能污染本轮缓存；操作中继续写入会使目录视图过期。",
+    "独立AI审查复现表格schema绕过冻结字节；初轮回归一项错误文本兼容失败，初轮新测试另有SQLite连接未关闭导致Windows清理失败。"
+  ],
+  "solutions": [
+    "采用只在一次操作内复用的验证缓存，仍从权威资料重建完整集合。相同已验对象只哈希一次，每条记录仍校验身份；下一次操作重新验证。",
+    "ContextVar保留parent/token处理跨库祖先，finally恢复/清除；公共结果deepcopy，evidence_base权威写入入口拒绝处于读取scope内的写入。低层调用者须遵守同步只读合同。",
+    "表格/字段/评测统一使用冻结字节构造的实际validator；原反例重放used_frozen=true且schema_rereads=0。恢复supports拒绝提示并显式关闭测试SQLite连接，保留失败日志。"
+  ],
+  "next_goals": [
+    "推进M2真实模型/语义检索的小样本资源与合同验证，先记录本机资源、实际模型版本/许可/吞吐，再决定是否租GPU。",
+    "建立家族隔离与独立标注流程，分别评测字段值/单位/统计列/条件/身份/引用支持与未判结果；现有开发资料不改称盲测。",
+    "用户首个四层电源工程到位后推进T06完整工程快照与嘉立创EDA专业版读取/保存/重载能力探测，保留未知工况与支持范围。"
+  ],
+  "validation": [
+    "全套130项通过，36.121秒，Python3.14.6 exit0；含12项新增操作内验证专项。原118项回归覆盖字段语义、标签后代、旧修订及两路词法破坏等行为。",
+    "独立AI审查九个完整集合/伪装/过滤篡改拒绝探针及A-B-A、异常、跨操作损坏通过；schema冻结原反例修复后重放通过。不是人审或独立标签。",
+    "同一1191单元CLI墙钟：index3.781秒、fields5.161秒、search混合5.884秒、conflicts5.163秒；原约124/210/174秒。单次本机文件系统已缓存运行，无p95/容量结论。",
+    "真实18步exit0，总87.672秒；旧fields、known resolve、混合排名和context证据相等，导出与冻结单元相等，重建/恢复冻结身份及载荷相等，恢复fields相等，两边doctor通过。原65页未重新解析，复用T05-A冻结原件和结构。"
+  ],
+  "remaining_limits": [
+    "目前是有限规则标量候选消费链，没有真实语义编码器、OCR、通用数据手册理解或自动电路拓扑；未知项仍保留。",
+    "未测独立标签准确率、模型证据使用能力、真实电路/PCB生成、仿真或硬件性能；11known不等于11条工程真值。",
+    "读取仍扫描并重建完整单元，本机一次fields约5秒，不是大规模低延迟服务；无百万级、并发任务共享上下文或工业认证保证。",
+    "协作锁不能阻止恶意进程绕过锁在操作中改写已校验字节；内部缓存为只读借用，低层kb调用须遵守合同。",
+    "本次真实资料无冲突组，仅证明冲突扫描可运行；冲突拒绝/保留依赖另行合成回归。原始文档、私有运行/备份均不公开。"
+  ],
+  "research_basis": [
+    "JSON权威、锁、哈希、schema一致性与完整集合校验是工程决定，以反例和恢复验证；不虚构为论文已经证明的算法。",
+    "沿用DocEDA的分层证据、Hardware Descriptions的字段与来源分离启发；此次没有复现其模型或厂商解析全套能力。",
+    "保留BEIR评测标签隔离与冻结、Lost in the Middle有界证据的当前工程机制；MuaLLM语义/多模态与模型实际证据使用实验继续待建。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/verification-scope-v1.md",
+    "scripts/evidence_base.py",
+    "scripts/retrieval_evaluation.py",
+    "tests/test_verification_scope.py",
+    "docs/development/t05b-review.md",
+    "docs/development/evidence/t05b-real.json",
+    "docs/development/evidence/t05b-tests.json",
+    "docs/development/evidence/t05b-unittest.txt"
+  ]
+}
