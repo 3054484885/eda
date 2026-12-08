@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wishhardware.local/schemas/annotation-prediction.schema.json",
+  "title": "Hardware annotation prediction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["facts", "pins", "pin_pad_mappings", "reference_circuits"],
+  "properties": {
+    "facts": { "type": "array", "items": { "$ref": "#/$defs/fact" } },
+    "pins": { "type": "array", "items": { "$ref": "#/$defs/pin" } },
+    "pin_pad_mappings": { "type": "array", "items": { "$ref": "#/$defs/mapping" } },
+    "reference_circuits": { "type": "array", "items": { "$ref": "#/$defs/circuit" } }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page": { "type": "integer", "minimum": 1 },
+        "bbox": { "type": "array", "prefixItems": [{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"}], "minItems": 4, "maxItems": 4 },
+        "quote": { "type": "string" }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "type": ["string", "number", "boolean"] },
+        "unit": { "type": "string" },
+        "conditions": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "name", "function"],
+      "properties": {
+        "number": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "function": { "type": "string", "minLength": 1 },
+        "electrical_type": { "type": "string" },
+        "active_level": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol_pin", "footprint_pad"],
+      "properties": {
+        "symbol_pin": { "type": "string", "minLength": 1 },
+        "footprint_pad": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "circuitPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["refdes", "pin"],
+      "properties": {
+        "refdes": { "type": "string", "minLength": 1 },
+        "pin": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "net": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pins"],
+      "properties": {
+        "name": { "type": "string" },
+        "pins": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/circuitPin" } },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "circuit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nets"],
+      "properties": {
+        "name": { "type": "string" },
+        "nets": { "type": "array", "items": { "$ref": "#/$defs/net" } },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    }
+  }
+}

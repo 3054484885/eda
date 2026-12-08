@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "source_workspace": "D:/eda agent",
+  "scope": "Explicit public code closure; private authoritative data excluded",
+  "files": [
+    {
+      "path": "scripts/kb.py",
+      "sha256": "48b1b69bc0ca4b24973b96ca3feae6003280234da5a578dc98a1a8504ac0146d",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/evidence_base.py",
+      "sha256": "438d6e7ab85630720cafa5e6220e45c07b4c7019506334121cf8a6d34f5d1ddc",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/evidence_server.py",
+      "sha256": "58b51c55638b2f1bfdf8e16957e86a9c2b953a2970ad843fd408ccb06baa3207",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/validate_annotation.py",
+      "sha256": "f26bcca0eb0a9bcd9e42bd0d448022e537c4ba20a49c79356cd94cf47ac6f2a3",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/score_annotation.py",
+      "sha256": "fd0c20a58d6c2a8a9237db4185ccff680c0d3c8bb8c3a3d74635f27b1d0e7ea5",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/verify_papers.py",
+      "sha256": "166e8e06d4eae4dec56783000ec5f8107ac17819b461a2c1d44e0a3b0ee79612",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/evidence_ui/index.html",
+      "sha256": "783932486c59acea47ea06a63482fc9fb5c10b722ecf4577d28627adcc9c923e",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "scripts/evidence_ui/app.js",
+      "sha256": "e0d38084a39245fcfc592b500456ada468717700e5bd71c7c78bae185297563a",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "tests/test_annotation_scoring.py",
+      "sha256": "ae800ac03b0c9792971a3a5d6da659584608ce55ab28898accd6e694baf665be",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "tests/test_annotation_validation.py",
+      "sha256": "48bdfba83a8527afd0a389cf9ab4ffaf2079cccb3cc13cb39d49da74cfeae979",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "tests/test_evidence_base.py",
+      "sha256": "d5731e4d1c197da21593e3a3aec6493d2f5d07162b6398ea133221326fb057a8",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "tests/test_grid_router.py",
+      "sha256": "135c62f17ebeb4a72374eb3e2a4244d907c05c1f2beca39506ee48c8b2618331",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "tests/test_kb.py",
+      "sha256": "db7e114466a7c6255d72fff1447f37df0b39598aec1c596438b72c61ca01345b",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "tests/test_paper_verification.py",
+      "sha256": "3eac534c7a406a94aa235e2c09d2c2dc59f46205750c7d5859834c961cd9b782",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "knowledge/schemas/annotation-prediction.schema.json",
+      "sha256": "77e709b47f9f6620eff48bef9a12a8de5c88dbc27f9adcfb863fc40350b95fcb",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "knowledge/schemas/evidence-annotation.schema.json",
+      "sha256": "3fa32b22d1ce42b9116e939b09cc77ec87d7a71c6ffbdddbd0a5eb0b8b368506",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "knowledge/schemas/field-assertions.schema.json",
+      "sha256": "1f8e70518071af5cc6de11ff38a34d9d349334c635483a2c916ecc7cc4804135",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "experiments/pcb_routing/grid_router.py",
+      "sha256": "9c233e880054257e1751c45d0617055a235ecb0415c8b72f9fa58b255f6298c6",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "experiments/pcb_routing/fixtures/4layer-obstacle-multinet.json",
+      "sha256": "ec916410c3bd58113f4d80b032e1eff3266503ac9d67fd264041fc4593adda23",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "d147b713326f8f1127a76e8764e88604a952ecb2f76beebfabaab14d57e22f5b",
+      "source_bytes_equal": true
+    },
+    {
+      "path": "requirements-evidence.constraints.txt",
+      "sha256": "0e3a44a6d6fd9fe326f95e0865d2aa213ed8582a06ba7312e3528d495e629a66",
+      "source_bytes_equal": true
+    }
+  ]
+}

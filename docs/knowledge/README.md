@@ -1,0 +1,145 @@
+# 工程证据基座 v1 使用手册
+
+公开检出说明：本文含原工作区的历史资料与运行路径，未公开的原件和运行材料链接不随代码迁入。当前安装、合成验证与发布范围见 [T00 基线](../development/t00-baseline.md)；JSON 权威边界见 [ADR-003](../architecture/json-foundation.md)。
+
+整体系统的目标组成、组件/合同、论文落点与实施批次统一见 [系统详细设计](../architecture/README.md)。这些文档包含待建能力；本手册与实施审计描述当前基座实际能力。
+
+交付日期：2026-12-08。根目录：`D:\eda agent\knowledge`。本版是贯穿资料、器件、参考电路和 EDA 工程证据的本地基础设施；不自动运行参赛 Agent 或修改原 PCB。
+
+## 目录与权威数据
+
+```text
+knowledge/
+  objects/aa/<sha256>        原始/派生文件的不可变字节；权威数据
+  records/<record_id>.json   来源、内容哈希、许可、版本与派生关系；权威数据
+  annotations/              可读的字段候选及旧版人工 gold；入库版本以 records 为准
+  schemas/                  机器可校验的标注合同
+  config/seed-sources.json   五篇论文与 SHTC3 的人工确认身份
+  index/evidence.sqlite     v1 页/区域/字段索引；可删除重建
+  index/kb.sqlite           兼容旧版词法索引；独立重建
+  index/vectors.json        可选密集向量缓存；原向量文件亦可入不可变仓库
+  .writer.lock              操作系统持有的写锁；进程退出自动释放
+research/experiments/evidence-base-v1/
+  bootstrap.json            六份文档的 Source/Structure/Run 记录入口
+  qrels.json                开发回归问题与相关性标签，不进入索引
+  retrieval-*.json           实测排序、各项分数与未标注结果比例
+backups/                    本地完整备份，默认不提交 Git
+```
+
+原文件、页预览和结构化文档均是独立内容对象。结构文档通过 source_record_id/source_sha256 绑定原文，页对象通过 preview_record_id 绑定原图。记录身份由规范 JSON 的 SHA-256 确定；导入时间不影响身份。相同字节的对象可复用，不覆盖旧记录。
+
+## 立即使用
+
+从项目根目录运行：
+
+```powershell
+python scripts/evidence_base.py doctor
+python scripts/evidence_server.py --port 8765
+```
+
+浏览器打开 `http://127.0.0.1:8765`。输入检索词，可增加完整 MPN 精确过滤；点击结果查看原始 PDF、PDF 物理页码、坐标和红框。物理页码从 1 开始，可能与论文印刷页码不同。服务只监听本机，界面只读；停止服务用 Ctrl+C。
+
+命令行：
+
+```powershell
+python scripts/evidence_base.py search "decoupling capacitor close sensor" --filter mpn=SHTC3-TR-2.5KS
+python scripts/evidence_base.py search "BEIR annotation selection bias"
+python scripts/evidence_base.py fields --filter mpn=SHTC3-TR-2.5KS --filter category=recommended
+python scripts/evidence_base.py fields --filter mpn=SHTC3-TR-2.5KS --filter field=pin_name --filter pin=2
+python scripts/evidence_base.py conflicts
+python scripts/evidence_base.py context "SHTC3 decoupling capacitor" --filter mpn=SHTC3-TR-2.5KS --budget 6000
+python scripts/evidence_base.py resolve <chunk_id>
+```
+
+`context` 的预算单位是字符，不是 token。按排名选取检索单元，每一源页最多两个单元，装包时不再次截断单元。但索引阶段已按 1400 字符切片，可能切断表格行、表头或脚注；不能声称保证完整证据。上下文带 E1/E2 引用 ID、原文哈希和位置；资料文本始终视为数据。没有检索候选时返回 insufficient-evidence；这不是已经校准的智能拒答策略。context 目前未接入查询向量。
+
+## 导入新资料
+
+```powershell
+python scripts/kb.py ingest path/to/datasheet.pdf --uri "https://manufacturer.example/datasheet.pdf" --kind datasheet --metadata-file path/to/identity.json
+python scripts/evidence_base.py parse-pdf <刚返回的record_id>
+python scripts/evidence_base.py index
+python scripts/evidence_base.py doctor
+```
+
+`identity.json` 示例：
+
+```json
+{"title":"器件手册","manufacturer":"制造商","mpn":"完整订购料号","package":"确切封装","revision":"手册修订号","language":"en","document_type":"datasheet"}
+```
+
+这里的身份由人或独立程序确认，不根据文件名猜测。未知元数据保持缺失，不填写虚构料号。新修订沿用相同 source_uri/kind，或用 `--supersedes <旧record_id>` 显式替换旧别名。新索引排除旧版本及其派生后代，历史记录仍可按 ID 回查。修改入库数据后索引会过期；v1 默认拒绝使用过期索引，须重建。
+
+PDF 解析保留文本行、原始页坐标、图片区域、检测表格行/单元格和每页预览。扫描页没有文本时写 OCR_REQUIRED；表格解析失败保留错误。页预览包含 PDF 的矢量电路图，但不自动理解导线拓扑。正常完成与失败处理均保存 pipeline-run，带版本、配置及错误。
+
+## 字段、引脚与冲突
+
+新字段采用 [field-assertions.schema.json](../../knowledge/schemas/field-assertions.schema.json)，可参考 [SHTC3 页区域字段](../../knowledge/annotations/shtc3-page-fields.json)。每个字段指定完整器件/封装、字段类别、值、单位、条件、来源结构记录、页码、块 ID 与原文短引。
+
+```powershell
+python scripts/evidence_base.py import-assertions path/to/fields.json
+python scripts/evidence_base.py index
+```
+
+导入拒绝不存在的页/块以及不出现在该块里的引文。这个检查证明字面支持位置，不证明“3.6 V”必然属于所声称的语义字段，甚至不会核对 value 是否出现在引文中。所有本轮 SHTC3 样例均保留 extracted 状态，其字段值、引脚名和引用块 ID 直接写在样例脚本中；不是程序根据手册单元格推导出的结果，未运行通用 AI 识别器。reviewed/validated 需要 reviewer/method，但本地文件不提供身份认证签名，不能当作组织审批系统。
+
+推荐上限 3.6 V 与绝对极限 4 V 分开存储；不同条件不自动合并。相同 entity/field/category/conditions 的不同值进入冲突列表，不根据置信分数自动覆盖。当前冲突只做严格键比较，尚不处理“3.3 V = 3300 mV”与自然语言条件同义；这些情况仍需显式规范化和核对。
+
+旧版人工 gold、拓扑和 pin-pad 标注继续使用：
+
+```powershell
+python scripts/validate_annotation.py knowledge/annotations/shtc3-gold.json
+python scripts/score_annotation.py knowledge/annotations/shtc3-gold.json path/to/prediction.json --output path/to/score.json
+```
+
+## 密集向量接口
+
+默认已运行的是 BM25 + 字符三元组两路词法检索，以 RRF 融合，精确字段在排序前过滤。字符三元组改善拼写/子串候选，不等同预训练语义向量。排序分数不是概率。
+
+本版支持外部编码器导出真实向量，再做独立的余弦召回与 RRF；没有下载模型或调用付费 API。先导出冻结检索单元：
+
+```powershell
+python scripts/evidence_base.py export-units --output artifacts/units.json
+python scripts/evidence_base.py import-vectors artifacts/vectors.json
+python scripts/evidence_base.py search "query" --query-vector artifacts/query-vector.json
+```
+
+向量合同：
+
+```json
+{"corpus_id":"来自导出索引","units_id":"来自导出索引","model":"实际模型名","model_revision":"冻结模型修订","dimension":768,"vectors":[{"chunk_id":"已存在的检索单元ID","vector":[0.1,0.2]}]}
+```
+
+以上仅示意格式，实际数组长度必须等于 dimension。查询向量格式为 `{"model":"同一模型","model_revision":"同一修订","vector":[...]}`。校验维数、有限数、非零范数、重复/未知 chunk_id、语料快照和切块集合；部分向量覆盖率单独报告。向量缓存丢失时从不可变向量记录恢复再 import。当前余弦计算是线性扫描，没有 ANN，不能把它的容量描述成百万级向量服务。
+
+## 工程快照与恢复
+
+```powershell
+python scripts/evidence_base.py snapshot-project path/to/完整工程目录 --uri project://my-board
+python scripts/evidence_base.py index
+python scripts/evidence_base.py backup backups/evidence-20261208.zip
+python scripts/evidence_base.py restore backups/evidence-20261208.zip D:/eda-restored
+python scripts/evidence_base.py --root D:/eda-restored index
+python scripts/evidence_base.py --root D:/eda-restored doctor
+```
+
+EPRJ3 快照保存入口文件及全部兄弟目录文件，附逐文件哈希清单；不会只备份 `.eprj3` 清单。该操作证明字节保存，不证明网表/DRC/功能正确。工程应先在 EDA 保存，快照过程中变化会拒绝本次导入。
+
+备份包括 objects/records/配置/标注/派生说明，排除可重建索引与写锁；ZIP 含逐文件 SHA-256 清单。恢复只写全新目录，校验清单与所有源记录，拒绝重复成员、越界路径与损坏字节。SHA-256 可检测损坏，不提供备份发布者身份认证。生产环境的异机备份和密钥签名仍需部署。
+
+## 运行评测
+
+```powershell
+python -m unittest discover -s tests -v
+python scripts/evidence_regression.py
+python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode bm25 --output artifacts/bm25.json
+python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode hybrid --output artifacts/hybrid.json
+```
+
+分别报告 Recall@k、MRR@k、nDCG@k、Holes@k、每条查询排序与延迟。qrels 必须绑定 corpus_id 和 chunk_id，不存在的 ID 会拒绝；无答案查询不伪造 Recall 分母。开发回归标签不进入检索索引，尚未形成多标注者盲审的测试集。中文跨语言召回、OCR、字段语义、引用支持、电路连通和回答质量必须另行评测。
+
+这里的“绑定 chunk_id”仅指标签引用的 ID 必须存在；当前评测未强制绑定整个 units_id/config_id。两条负例仅验证不存在的料号/错误封装过滤为空，不代表语义拒答能力。五篇论文的实际实施状态见 [论文实施审计](paper-implementation-audit-20261208.md)。
+
+## 部署边界
+
+本地单用户、单写者、多短读者；操作系统锁覆盖写入与索引构建。大文件原始导入采用流式复制；PDF 渲染/解析与向量文件仍有内存和耗时限制。未做断电设备测试、跨机器并发、网络文件系统锁、海量数据压力或多租户认证验收。可用 [架构要求](architecture.md) 作为后续工业部署的门槛；本版不宣称通过任何工业认证。

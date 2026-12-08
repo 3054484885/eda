@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "scope": "Synthetic public baseline, no AI or EDA execution",
+  "python": "3.14.6",
+  "platform": "Windows",
+  "dependencies": {
+    "jsonschema": "4.26.0",
+    "PyMuPDF": "2.1"
+  },
+  "source_record_id": "763a41fdc8a76c96eba62979ea6aa8092b1f8ca22c20135b38c4b9a1d8c97967",
+  "structure_record_id": "8d325f7e8ef336cb5a35adbb9e3b27ef0b34258a8774e951f75e1833befa5de7",
+  "corpus_id": "e9ceb6ea7dbf20175de0eaacf163d042c992657d4ff9f7bf146fca30ded6f655",
+  "export_units": 1,
+  "backup_files": 8,
+  "restore_ok": true,
+  "ranking_and_score_equal": true,
+  "original_doctor_ok": true,
+  "restored_doctor_ok": true
+}

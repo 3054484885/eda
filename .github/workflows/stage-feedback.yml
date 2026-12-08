@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   feedback:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,14 +19,27 @@ jobs:
         with:
           python-version: '3.12'
       - name: Behavioral tests
-        run: python -m unittest discover -s tests -v
+        # Tests generate synthetic documents; original licensed sources stay private.
+        # All project-controlled CI outputs also stay on D:.
+        shell: pwsh
+        run: |
+          . ./scripts/project-env.ps1
+          python -m venv .venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m pip install -r requirements.txt -c requirements-evidence.constraints.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe scripts/verify_public_baseline.py --run-dir .runtime/t00-ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate stage reports and changed-code feedback
         env:
           PUSH_BASE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          python - <<'PY'
+          . ./scripts/project-env.ps1
+          @'
           import os
           import subprocess
           import sys
@@ -35,4 +48,4 @@ jobs:
           if base and set(base) != {'0'}:
               command.extend(['--base', base])
           subprocess.run(command, check=True)
-          PY
+          '@ | ./.venv/Scripts/python.exe -

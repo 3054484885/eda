@@ -15,6 +15,7 @@
 | [阶段研发任务](development-plan.md) | 下一阶段做哪些任务、按什么依赖推进、用什么证据关闭 |
 | [架构基线决策](baseline-decision.md) | 哪些设计已确认、架构如何变更、发布范围是什么 |
 | [语言栈 ADR-002](language-stack.md) | C++20、TS与Python的职责、原生宿主边界与取舍 |
+| [JSON 基座 ADR-003](json-foundation.md) | JSON 权威结构、原始证据与可重建索引的边界 |
 | [研发反馈规则](../development/governance.md) | 以论文与架构追踪任务，并将每阶段结果提交GitHub |
 | [当前状态](current-status.md) | 已有本地实现、已知缺口和 GitHub 本次发布范围 |
 

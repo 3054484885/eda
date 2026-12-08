@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wishhardware.local/schemas/evidence-annotation.schema.json",
+  "title": "Hardware evidence annotation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "annotation_id", "target", "facts", "pins", "reference_circuits", "pin_pad_mappings"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "annotation_id": { "type": "string", "minLength": 1 },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "source_record_id", "source_sha256"],
+      "properties": {
+        "kind": { "enum": ["datasheet", "component", "reference-circuit", "pcb-module"] },
+        "manufacturer": { "type": "string" },
+        "mpn": { "type": "string" },
+        "package": { "type": "string" },
+        "document_revision": { "type": "string" },
+        "source_record_id": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "source_sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+      }
+    },
+    "facts": { "type": "array", "items": { "$ref": "#/$defs/fact" } },
+    "pins": { "type": "array", "items": { "$ref": "#/$defs/pin" } },
+    "reference_circuits": { "type": "array", "items": { "$ref": "#/$defs/circuit" } },
+    "pin_pad_mappings": { "type": "array", "items": { "$ref": "#/$defs/pinPadMapping" } },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewer": { "type": "string" },
+        "reviewed_at": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page", "quote"],
+      "dependentRequired": {
+        "source_record_id": ["source_sha256"],
+        "source_sha256": ["source_record_id"]
+      },
+      "properties": {
+        "page": { "type": "integer", "minimum": 1 },
+        "bbox": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number" }], "minItems": 4, "maxItems": 4 },
+        "quote": { "type": "string", "minLength": 1 },
+        "figure_or_table": { "type": "string" },
+        "source_record_id": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "source_sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "method"],
+      "properties": {
+        "status": { "enum": ["extracted", "reviewed", "validated", "rejected"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "method": { "type": "string", "minLength": 1 },
+        "model_or_tool_version": { "type": "string" },
+        "reviewer": { "type": "string" }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value", "evidence", "assessment"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "type": ["string", "number", "boolean"] },
+        "unit": { "type": "string" },
+        "conditions": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "assessment": { "$ref": "#/$defs/assessment" }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "name", "function", "evidence", "assessment"],
+      "properties": {
+        "number": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "function": { "type": "string", "minLength": 1 },
+        "electrical_type": { "type": "string" },
+        "active_level": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "assessment": { "$ref": "#/$defs/assessment" }
+      }
+    },
+    "circuitPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["refdes", "pin", "evidence"],
+      "properties": {
+        "refdes": { "type": "string", "minLength": 1 },
+        "pin": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "circuit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "evidence", "components", "nets", "assessment"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "components": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["refdes", "evidence"], "properties": { "refdes": { "type": "string" }, "value": { "type": "string" }, "mpn_candidate": { "type": "string" }, "evidence": { "$ref": "#/$defs/evidence" } } } },
+        "nets": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["name", "evidence", "pins"], "properties": { "name": { "type": "string" }, "evidence": { "$ref": "#/$defs/evidence" }, "pins": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/circuitPin" } } } } },
+        "assessment": { "$ref": "#/$defs/assessment" }
+      }
+    },
+    "pinPadMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol_pin", "footprint_pad", "evidence", "assessment"],
+      "properties": {
+        "symbol_pin": { "type": "string", "minLength": 1 },
+        "footprint_pad": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "assessment": { "$ref": "#/$defs/assessment" }
+      }
+    }
+  }
+}

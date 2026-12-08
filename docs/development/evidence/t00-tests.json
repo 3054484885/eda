@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "command": "python -m unittest discover -s tests -v",
+  "exit_code": 0,
+  "elapsed_seconds": 14.82,
+  "scope": "Synthetic regression, not AI accuracy or EDA acceptance"
+}
