@@ -1,0 +1,418 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-schematic-payload:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_uuid",
+    "page_uuid",
+    "before",
+    "after"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project_uuid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "page_uuid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "before": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "project_ready",
+        "page",
+        "document_ready",
+        "components",
+        "netlist_text"
+      ],
+      "properties": {
+        "project": {
+          "type": "object"
+        },
+        "project_ready": {
+          "const": "ready"
+        },
+        "page": {
+          "type": "object",
+          "required": [
+            "uuid",
+            "itemType",
+            "name",
+            "parentSchematicUuid"
+          ],
+          "properties": {
+            "uuid": {
+              "type": "string",
+              "minLength": 1
+            },
+            "itemType": {
+              "const": "Schematic Page"
+            },
+            "name": {
+              "type": "string"
+            },
+            "parentSchematicUuid": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "document_ready": {
+          "const": "ready"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "primitive_id",
+              "component_type",
+              "designator",
+              "name",
+              "unique_id",
+              "manufacturer_id",
+              "sub_part",
+              "symbol",
+              "footprint",
+              "pins"
+            ],
+            "properties": {
+              "primitive_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "component_type": {
+                "const": "part"
+              },
+              "designator": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unique_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "manufacturer_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sub_part": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "symbol": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "libraryUuid",
+                      "uuid"
+                    ],
+                    "properties": {
+                      "libraryUuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "uuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "footprint": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "libraryUuid",
+                      "uuid"
+                    ],
+                    "properties": {
+                      "libraryUuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "uuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "primitive_id",
+                    "number",
+                    "name",
+                    "no_connected"
+                  ],
+                  "properties": {
+                    "primitive_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "no_connected": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "netlist_text": {
+          "type": "string"
+        }
+      }
+    },
+    "after": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project",
+        "project_ready",
+        "page",
+        "document_ready",
+        "components",
+        "netlist_text"
+      ],
+      "properties": {
+        "project": {
+          "type": "object"
+        },
+        "project_ready": {
+          "const": "ready"
+        },
+        "page": {
+          "type": "object",
+          "required": [
+            "uuid",
+            "itemType",
+            "name",
+            "parentSchematicUuid"
+          ],
+          "properties": {
+            "uuid": {
+              "type": "string",
+              "minLength": 1
+            },
+            "itemType": {
+              "const": "Schematic Page"
+            },
+            "name": {
+              "type": "string"
+            },
+            "parentSchematicUuid": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "document_ready": {
+          "const": "ready"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "primitive_id",
+              "component_type",
+              "designator",
+              "name",
+              "unique_id",
+              "manufacturer_id",
+              "sub_part",
+              "symbol",
+              "footprint",
+              "pins"
+            ],
+            "properties": {
+              "primitive_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "component_type": {
+                "const": "part"
+              },
+              "designator": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unique_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "manufacturer_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sub_part": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "symbol": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "libraryUuid",
+                      "uuid"
+                    ],
+                    "properties": {
+                      "libraryUuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "uuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "footprint": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "libraryUuid",
+                      "uuid"
+                    ],
+                    "properties": {
+                      "libraryUuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "uuid": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "primitive_id",
+                    "number",
+                    "name",
+                    "no_connected"
+                  ],
+                  "properties": {
+                    "primitive_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "no_connected": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "netlist_text": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

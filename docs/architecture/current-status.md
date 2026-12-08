@@ -50,3 +50,5 @@ EDA-R2实现提交 `080076627b3deb0e0e2f29351f51849b8d6ad1a8` 已核对远端mai
 EDA-R3新增 [PCB叠层只读观测](../eda/stackup-observation-v1.md)：明确PCB/工程/会话/版本，R2预检与四项方法文档后固定采样，核对当前焦点、工程树身份、启用/隐藏/停用铜层及物理叠层。成功路径仍仅模拟；真实最终断连报告无invoke，归档恢复保持incomplete。材料、厚度求和、电气、保存/重载与四层案例尚未验收。详见 [阶段反馈](../progress/2026-12-08-EDA-R3.md)。
 
 EDA-R3实现提交 `28ea0814a626688b0e21ee7125778c7d3ac85e1b` 已核对远端main；Actions `48083920261` completed/success，含新增叠层JSON独立校验与诊断恢复。见 [发布回执](../development/evidence/eda-r3-publication.json)。现场成功读取和四层电源工程验收仍未完成。
+
+EDA-R4新增 [当前原理图器件与引脚观测](../eda/schematic-observation-v1.md)：固定当前图页普通器件和关联符号引脚getter、18项本机方法文档核对、网表原文与双采样身份/就绪围栏；预期/未观测图页及未知NC分别保留。193项Python与42项Node回归通过，独立序列化边界/VM和诊断恢复通过；成功仅模拟，真实断连无invoke。未完成逐脚网络映射、全工程/物理脚覆盖、模块理解或现场四层电源验收，见 [阶段反馈](../progress/2026-12-08-EDA-R4.md)。

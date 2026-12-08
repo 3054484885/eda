@@ -42,3 +42,5 @@ R1自身不含 `.eprj3` 生成器、工程/模块读取、pin-net/pin-pad、布�
 后续EDA-R2已新增 [工程树只读观测](../../docs/eda/project-tree-observation-v1.md)：`build/tree-cli.js`接受明确会话、工程UUID和精确版本，固定模板两次读取工程树并检查父子身份。成功范围目前由模拟宿主验证；真实未连接时预检拒绝、不发invoke。R1自身仍保持仅诊断的范围，不能因R2新增模板推导现场工程/引脚/保存/DRC通过。
 
 EDA-R3新增 [当前PCB叠层观测](../../docs/eda/stackup-observation-v1.md)：`build/stackup-cli.js`增加明确PCB UUID，使用R2新鲜预检和四项本机方法文档，再进行有身份围栏的两次固定只读采样。核对启用/隐藏/停用铜层与物理叠层，材料与电气验证仍未执行；成功路径仅模拟。JSON报告由Python独立校验，复用现有不可变基座归档/恢复，不自动操作用户工程或全局配置。
+
+EDA-R4新增 [当前原理图器件与引脚观测](../../docs/eda/schematic-observation-v1.md)：`build/schematic-cli.js`要求明确图页UUID，经R2预检和18项方法文档后采集当前页普通器件、固定getter属性、关联符号引脚与网表原文；两次采样及首尾身份/就绪围栏。预期/未观测图页明确输出，未知NC保持null，原始网表captured-unparsed不等于网络解析。成功仅模拟、真实仅断连拒绝；物理焊盘、完整网络和工程生成仍未验收。

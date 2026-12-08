@@ -1,0 +1,78 @@
+{
+  "phase_id": "EDA-R4",
+  "date": "2026-12-08",
+  "scope": "Focused schematic page parts and associated symbol pins; raw opaque netlist, offline contract and diagnostic restore",
+  "host_version": "4.1.117.3627a1cf",
+  "native": {
+    "state": "incomplete",
+    "tree_invocation": null,
+    "schematic_invocation": null,
+    "private_report": ".runtime/jlceda-r4-native/disconnected-schematic.json"
+  },
+  "native_documentation": {
+    "methods": 18,
+    "return_types_and_async_match": true,
+    "private_report": ".runtime/jlceda-r4-adapter/method-docs.json"
+  },
+  "python_tests": {
+    "passed": 193,
+    "failed": 0,
+    "duration_seconds": 57.52,
+    "private_log": ".runtime/jlceda-r4-validation/python-full-final.txt"
+  },
+  "node_tests": {
+    "passed": 42,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 1254.7513,
+    "private_log": ".runtime/jlceda-r4-adapter/node-tests-final.txt"
+  },
+  "independent_checker": "Python -O; fixed template/commands/request, actual serialized response, page membership, unknown state and independent summary",
+  "roundtrips": [
+    {
+      "input": "native-disconnected",
+      "private_run": ".runtime/jlceda-r4-native-restore",
+      "exact_input": "input-report.json",
+      "scope": "Diagnostic JSON archive and restore; not host or engineering acceptance",
+      "report_state": "incomplete",
+      "template_record_id": "cea978ece1791c58fdb84632472c9b809439525afe724f354fbaa0fbcca62b42",
+      "report_record_id": "46d206f623c1b58ff61a5620c39d4b03bd0642d7b3087ef085ac42fa680f7471",
+      "source_bytes_equal": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "backup_files": 4,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    },
+    {
+      "input": "synthetic",
+      "private_run": ".runtime/jlceda-r4-synthetic-restore",
+      "exact_input": "input-report.json",
+      "scope": "Diagnostic JSON archive and restore; not host or engineering acceptance",
+      "report_state": "observed",
+      "template_record_id": "cea978ece1791c58fdb84632472c9b809439525afe724f354fbaa0fbcca62b42",
+      "report_record_id": "2338c9f9e52cfb004a2ec614cd34fb32b8bf0458ef8c95b412028f109762ff53",
+      "source_bytes_equal": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "backup_files": 4,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    }
+  ],
+  "limits": [
+    "Successful page capture is synthetic only; actual focused host instance behavior is not established.",
+    "No whole project, physical pad/pin, pin-net or electrical completeness; opaque netlist capture does not parse networks.",
+    "Diagnostic archive/restore preserves bytes and state, not host save/reload or project recovery acceptance.",
+    "No model invocation, design write, simulation, ERC/DRC or manufacturing acceptance."
+  ],
+  "independent_ai_review": {
+    "verdict": "no-confirmed-blocking-findings-within-reviewed-scope",
+    "python_focused_passed": 10,
+    "serialized_cross_language_cases": 22,
+    "final_template_vm_cases": 5,
+    "native_and_synthetic_restore": "passed",
+    "private_record": ".runtime/jlceda-r4-review/final-review.json",
+    "scope": "AI contract review only; no human engineering certification"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R4",
+  "title": "当前原理图器件与符号引脚只读入口",
+  "date": "2026-12-08",
+  "status": "completed",
+  "scope": "关闭当前聚焦图页普通器件/关联符号引脚与网表原文的离线JSON合同、固定只读模板及诊断恢复子包。成功仅模拟、真实仅断连拒绝；未关闭完整网络、全工程覆盖、T06或整体Agent。",
+  "work_completed": [
+    "先定义版本化载荷/报告JSON Schema，TypeScript宿主生产者和Python独立消费者按同一合同实现。",
+    "记录工程内预期图页及未观测图页；可选缺值显式null，保留引脚编号字符串、多部件重复位号和堆叠引脚编号。",
+    "复用既有R2预检、不可变JSON记录、pipeline-run归档及备份恢复路径，不新建权威存储。",
+    "TypeScript固定只读模板、CLI和18项文档核对已实现；双采样读取固定getter、页覆盖和网表原文，不发起工程写入。"
+  ],
+  "problems": [
+    "当前没有连接宿主的成功读取或首个四层电源工程，不能现场确认引脚实例形态或网络语义。",
+    "官方本机文档中getAllPinsByPrimitiveId示例是纯数据字段，而实例getAllPins文档返回关联引脚；不能混用对象形态。",
+    "allSchematicPages=true不主动加载未打开图页，器件列表也不代表全部网络图元和物理脚。",
+    "状态getter里的NaN/Infinity可能被JSON序列化成null；若不检查，会冒充可选未知值。"
+  ],
+  "solutions": [
+    "优先使用器件实例getAllPins与固定状态getter；缺方法拒绝，不猜原始字段。真实实例兼容性继续等待现场验证。",
+    "固定当前图页读取，两次采样及工程/图页/ready首尾围栏；覆盖和未知单独输出。",
+    "网表只按字符串原样捕获，空值unavailable、非空captured-unparsed；不根据文本非空声称网络解析或连通验证成功。",
+    "宿主复制前拒绝非有限数和不安全整数，并以缺getter、非有限属性和原始纯数据引脚反例回归。"
+  ],
+  "validation": [
+    "最终Python全套193项通过，57.520秒，exit0；日志.runtime/jlceda-r4-validation/python-full-final.txt。",
+    "最终TypeScript构建/Node42项通过，0失败/跳过，1254.7513毫秒；日志.runtime/jlceda-r4-adapter/node-tests-final.txt。",
+    "本机4.1.117.3627a1cf的18项固定方法文档返回类型/同步异步标记与模板逐项匹配；成功实例仍未现场确认。",
+    "Python -O分别消费模拟成功及真实断连报告；真实tree/主invoke为null，incomplete保持。模拟/真实分别归档恢复，原字节/派生/状态保持、双doctor通过，0检索单元。",
+    "独立AI复审Python专项10项、22组Node/Python序列化边界对照、最终模板VM5组、非有限数拒绝、最终真实报告-O以及独立模拟/真实恢复通过；未发现范围内确定阻断。Python专测早于最终TS capture加固，最终模板另行复验；AI审查非人审。",
+    "精确提交与GitHub CI发布结果待阶段发布；本地测试不提前作为CI成功。"
+  ],
+  "remaining_limits": [
+    "符号引脚不等于全部物理焊盘，尚无pin-pad、网络语义、跨页映射、模块识别。",
+    "未验证真实连接宿主的成功读取、全工程覆盖、保存重载、ERC/DRC或电气仿真。",
+    "采样非原子；诊断恢复不是宿主工程恢复；AI审查不是人审或工业认证。"
+  ],
+  "research_basis": [
+    "本包是A01/T06与E06/E10的工程数据入口，借鉴DocEDA和Hardware Descriptions的结构/出处分离，不复现其模型。",
+    "MuaLLM多模态理解、BEIR独立标签和Lost in the Middle证据使用实验仍保持原有未完成范围。"
+  ],
+  "next_goals": [
+    "在明确选择的隔离工程核验真实图页/实例读取，继续建立全页覆盖、原始网表结构和逐脚网络映射。",
+    "首个四层电源工程到位后冻结BOM/工况/模块与验证计划；继续真实识别与独立标签。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/schematic-observation-v1.md",
+    "knowledge/schemas/jlceda-schematic-payload-v1.schema.json",
+    "knowledge/schemas/jlceda-schematic-observation-v1.schema.json",
+    "scripts/verify_jlceda_schematic.py",
+    "scripts/verify_jlceda_schematic_roundtrip.py",
+    "tests/test_jlceda_schematic.py",
+    "adapters/jlceda/src/schematic.ts",
+    "adapters/jlceda/src/schematic-cli.ts",
+    "adapters/jlceda/test/schematic.test.mjs",
+    "knowledge/config/jlceda-schematic-template-v1.json",
+    "docs/development/evidence/eda-r4-validation.json"
+  ]
+}
