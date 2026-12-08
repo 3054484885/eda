@@ -190,5 +190,14 @@
     "invocation": "not-run",
     "model": null
   },
-  "host_invocation": "not-run"
+  "host_invocation": "not-run",
+  "exact_implementation_ci": {
+    "implementation_commit": "73e18dca093cf2bac372d6248404aad50d04d47b",
+    "run_id": 48117720770,
+    "job_id": 147659562916,
+    "run_status": "completed",
+    "run_conclusion": "success",
+    "job_status": "completed",
+    "job_conclusion": "success"
+  }
 }

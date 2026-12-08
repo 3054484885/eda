@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R10",
+  "date": "2026-12-09",
+  "observed_at": "2026-12-08T17:29:50.608178+00:00",
+  "implementation_commit": "73e18dca093cf2bac372d6248404aad50d04d47b",
+  "remote": "git@github.com:3054484885/eda.git",
+  "remote_branch": "main",
+  "remote_commit_at_observation": "73e18dca093cf2bac372d6248404aad50d04d47b",
+  "run_id": 48117720770,
+  "job_id": 147659562916,
+  "run_status": "completed",
+  "run_conclusion": "success",
+  "job_status": "completed",
+  "job_conclusion": "success",
+  "steps": [
+    {
+      "number": 1,
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 2,
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 3,
+      "name": "Run actions/setup-python@v5",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 4,
+      "name": "Build exact decimal C++ consumer kernel",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 5,
+      "name": "Behavioral tests",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 6,
+      "name": "Native EDA adapter synthetic contract and transport tests",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 7,
+      "name": "Validate stage reports and changed-code feedback",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 13,
+      "name": "Post Run actions/setup-python@v5",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 14,
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "number": 15,
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "scope": "Observed exact implementation commit CI and remote; receipt commit CI is not separately claimed observed",
+  "private_logs": [
+    ".runtime/jlceda-r10/github-run-final.json",
+    ".runtime/jlceda-r10/github-jobs-final.json"
+  ],
+  "original_licensed_sources_published": false,
+  "private_corpus_or_runtime_published": false
+}

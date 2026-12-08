@@ -3,8 +3,8 @@
   "phase_id": "EDA-R10",
   "title": "JSON需求修订、C++整项锁与候选复验",
   "date": "2026-12-09",
-  "status": "in_progress",
-  "scope": "完成需求级checkpoint、锁检查和候选参数重算子包；本地验证已完成，发布与精确提交CI待观察。完整M5原工程改版及比赛Agent仍未完成。",
+  "status": "completed",
+  "scope": "关闭需求级checkpoint、锁检查和候选参数重算子包；实现已核对远端main，精确实现提交CI成功。完整M5原工程改版及比赛Agent仍未完成。",
   "work_completed": [
     "新增四份版本化JSON合同；C++20普通库/CLI复用range Decimal，比较完整需求条目、删除/改名、类型及全局变化，返回保守全量复验ID。",
     "Python复用R9候选消费者，以实际两个C++可执行文件执行范围预检、整项锁和候选重算；锁冲突阻止单记录归档，新增锁只能增加。",
@@ -31,7 +31,7 @@
     "MSVC Release构建/CTest1项通过，真实C++ CLI黑盒9项通过0.838秒，覆盖schema漂移、整项锁、精确数值、错误协议与资源反例。",
     "实际-O CLI26次调用：23成功、3预期拒绝、0意外失败；4修订，需求范围变化后短名单1变2；锁冲突/删锁对象+记录全映射零变，恢复当前/历史精确一致，doctor两边通过且检索单元不污染。",
     "独立AI审查实际运行自主失败探针、多进程CAS、数值类型锁、两个真实可执行overlay替换与临时替换恢复，以及独立-O恢复链；具体方法数、日志和范围见公开验证摘要，不构成人审、盲标或模型准确性证明。",
-    "本轮未修改TypeScript生产适配器；配置CI构建两个C++内核并运行全套和真实CLI链，精确实现提交Actions尚待发布后观测。"
+    "实现73e18dca093cf2bac372d6248404aad50d04d47b已核对远端main；Actions48117720770/job147659562916及每个返回步骤均completed/success，覆盖两个C++构建、全套行为/实际CLI链、TypeScript合成适配器和阶段反馈。回执提交CI未另行宣称已观测。"
   ],
   "remaining_limits": [
     "支持结构化需求整项锁，不支持板框/位置/网络/封装等物理锁，无解锁操作和认证审批身份。",
@@ -66,6 +66,7 @@
     "scripts/requirement_changes.py",
     "scripts/verify_requirement_change_chain.py",
     "tests/test_requirement_changes.py",
-    "docs/development/evidence/eda-r10-validation.json"
+    "docs/development/evidence/eda-r10-validation.json",
+    "docs/development/evidence/eda-r10-publication.json"
   ]
 }
