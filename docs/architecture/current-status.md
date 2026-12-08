@@ -12,6 +12,8 @@ T01 的 [v2 合同](../knowledge/field-contract-v2.md) 支持 known/unknown/nc�
 
 T01 代码提交 `32154aaade95d13a2bfe931a259292e9bc2a85c1` 已推送远端 main，GitHub Actions 运行 `48043211997` 已完成且成功；行为测试（含合成 CLI 恢复及脚本化 DOM）与阶段反馈检查均通过。具体观测见 [发布证据](../development/evidence/t01-publication.json)。此结果不包括真实模型准确率、真实浏览器视觉或 EDA 工程验收。
 
+T02 代码提交 `f301574a14f0bdccabe653f6beb93715514c960a` 已推送远端 main，运行 `48046087216` 已完成且成功，包含完整行为回归、T00/T01 兼容合成链、T02 原生 PDF/CLI/恢复及脚本化 DOM；见 [T02 发布证据](../development/evidence/t02-publication.json)。真实厂商语义识别、模型准确率和 EDA 仍未验收。
+
 ## 已确认的主要缺口
 
 - SHTC3字段样例的数值、引脚与引用位置来自硬编码，不能算通用自动识别。

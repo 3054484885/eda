@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-08T11:06:35.880822+00:00",
+  "commit": "f301574a14f0bdccabe653f6beb93715514c960a",
+  "run_id": 48046087216,
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/3054484885/eda/actions/runs/48046087216",
+  "jobs": [
+    {
+      "name": "feedback",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Behavioral tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate stage reports and changed-code feedback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "scope": "Remote GitHub Actions for T02; synthetic behavioral tests/native PDF CLI/DOM/recovery, not model accuracy, browser visual or EDA acceptance"
+}
