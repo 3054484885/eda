@@ -1,0 +1,239 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "snapshot",
+    "partition",
+    "split",
+    "tuned_on",
+    "label_provenance",
+    "queries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "corpus_id",
+        "units_id",
+        "units_content_id",
+        "config_id"
+      ],
+      "properties": {
+        "corpus_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "units_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "units_content_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "config_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "partition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "families"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "families": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "family_id",
+              "split",
+              "source_record_ids"
+            ],
+            "properties": {
+              "family_id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "split": {
+                "enum": [
+                  "development",
+                  "heldout"
+                ]
+              },
+              "source_record_ids": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "split": {
+      "enum": [
+        "development",
+        "heldout"
+      ]
+    },
+    "tuned_on": {
+      "type": "boolean"
+    },
+    "label_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "procedure",
+        "limitations",
+        "revision_note",
+        "parent_dataset_sha256"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "developer",
+            "independent-human-declared"
+          ]
+        },
+        "procedure": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "limitations": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "revision_note": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "parent_dataset_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "queries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "query_id",
+          "text",
+          "family_ids",
+          "filters",
+          "answerability",
+          "qrels"
+        ],
+        "properties": {
+          "query_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "family_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "answerability": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "rationale"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "answerable",
+                  "unanswerable",
+                  "unjudged"
+                ]
+              },
+              "rationale": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            }
+          },
+          "qrels": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            }
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:evaluation-dataset:v2",
+  "title": "Frozen retrieval evaluation dataset v2"
+}

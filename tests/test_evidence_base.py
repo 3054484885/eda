@@ -190,15 +190,24 @@ class EvidenceBaseTests(unittest.TestCase):
         eb.build_index(self.root)
         response = eb.search(self.root, "power")
         chunk = response["results"][0]["chunk_id"]
-        dataset = {"dataset_id": "synthetic", "corpus_id": response["index"]["corpus_id"], "queries": [
-            {"query_id": "q1", "text": "power", "qrels": {chunk: 2}},
-            {"query_id": "q2", "text": "voltage", "qrels": {}}]}
+        dataset = {"schema_version": 2, "dataset_id": "synthetic", "snapshot": eb.evaluation_snapshot(self.root)["snapshot"],
+                   "partition": {"plan_id": "test-only", "families": [{"family_id": "test-family", "split": "development",
+                       "source_record_ids": [response["results"][0]["source_record_id"]]}]},
+                   "split": "development", "tuned_on": True,
+                   "label_provenance": {"method": "developer", "procedure": "synthetic", "limitations": "not blind",
+                       "revision_note": "initial", "parent_dataset_sha256": None}, "queries": [
+            {"query_id": "q1", "text": "power", "filters": {}, "family_ids": ["test-family"],
+             "answerability": {"state": "answerable", "rationale": "synthetic positive"}, "qrels": {chunk: 2}},
+            {"query_id": "q2", "text": "voltage", "filters": {}, "family_ids": ["test-family"],
+             "answerability": {"state": "unjudged", "rationale": "not labeled"}, "qrels": {}}]}
         report = eb.evaluate(self.root, dataset)
         self.assertEqual(report["macro_recall_at_k"], 1)
         self.assertEqual(report["macro_ndcg_at_k"], 1)
         self.assertEqual(report["macro_holes_at_k"], .5)
         self.assertIsNone(report["per_query"][1]["recall_at_k"])
-        self.assertTrue(report["per_query"][1]["returned_on_no_answer"])
+        self.assertIsNone(report["per_query"][1]["returned_on_no_answer"])
+        self.assertEqual(report["no_answer_queries"], 0)
+        self.assertEqual(report["unjudged_queries"], 1)
         self.assertEqual(report["relevant_queries"], 1)
 
     def test_record_path_and_corrupt_existing_record_rejected(self):

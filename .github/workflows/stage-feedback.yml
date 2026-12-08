@@ -40,6 +40,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe scripts/verify_field_semantics.py --run-dir .runtime/t03-ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe scripts/verify_retrieval_evaluation.py --run-dir .runtime/t04-ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate stage reports and changed-code feedback
         env:
           PUSH_BASE: ${{ github.event.before }}

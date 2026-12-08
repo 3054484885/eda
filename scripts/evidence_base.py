@@ -24,12 +24,13 @@ from jsonschema.exceptions import ValidationError
 import kb
 import structure_chunks as sc
 import field_semantics as fs
+import retrieval_evaluation as reval
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
-                  "document-structure", "field-assertions", "vector-artifact", "pipeline-run"}
+                  "document-structure", "field-assertions", "vector-artifact", "pipeline-run", "corpus-manifest"}
 SNAPSHOT_EXCLUDED = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
                      "vector-artifact", "pipeline-run", "corpus-manifest"}
 
@@ -75,6 +76,7 @@ def save_artifact(root, value, uri, kind, parent, filename="artifact.json", meta
 
 def active_records(records):
     """Suppress all descendants of old revisions, including old parser outputs."""
+    records = [r for r in records if r["record_id"] not in kb.evaluation_record_ids(records)]
     by_id = {r["record_id"]: r for r in records}
     hidden = {i for r in records for i in r.get("supersedes", [])}
     groups = {}
@@ -319,6 +321,9 @@ def checked_cached_unit(root, unit):
     if identity(core) != unit["chunk_id"]:
         raise ValueError("Cached unit identity mismatch; rebuild index")
     record, artifact = load_record(root, unit["record_id"])
+    records = kb.read_records(root)
+    if record["record_id"] not in {r["record_id"] for r in active_records(records)}:
+        raise ValueError("Cached unit record is excluded or inactive; rebuild index")
     if record["kind"] == "document-structure":
         document, source = load_structure(root, record["record_id"])
         expected = next((u for u in structure_units(root, record, source, document, wanted=unit)
@@ -336,6 +341,21 @@ def checked_cached_unit(root, unit):
         expected = make_field_unit_v2(root, record, assertions, unit["field"]) if version >= 2 else make_field_unit_v1(root, record, unit["field"])
         if encode(expected) != encode(unit):
             raise ValueError("Cached field or supports do not match immutable assertions; rebuild index")
+    if record["kind"] not in {"document-structure", "field-assertions"}:
+        if record["kind"] in EXCLUDED_KINDS or not record.get("text_encoding"):
+            raise ValueError("Excluded record cannot be an indexed unit")
+        source = lineage(record, {r["record_id"]: r for r in records})
+        text = artifact.read_text(encoding="utf-8-sig")
+        expected = None
+        for a, b, heading, body in kb.chunks(text):
+            for offset, part in split_text(body):
+                candidate = make_unit(record, source, "document", part,
+                                      {"line_start": a, "line_end": b, "char_start": offset, "char_end": offset + len(part)},
+                                      heading=heading)
+                if candidate["chunk_id"] == unit["chunk_id"]:
+                    expected = candidate
+        if expected is None or encode(expected) != encode(unit):
+            raise ValueError("Cached document does not match immutable source; rebuild index")
     return unit
 
 
@@ -470,6 +490,56 @@ def structure_units(root, record, source, document, wanted=None):
                         preview_record_id=document["pages"][locator["page"] - 1].get("preview_record_id"))
 
 
+def authoritative_units(root, records=None):
+    """Reconstruct the complete expected index payload from immutable records."""
+    if records is None:
+        records = kb.read_records(root)
+    active = active_records(records)
+    by_id = {r["record_id"]: r for r in records}
+    active_ids = {r["record_id"] for r in active}
+    structures = [r for r in active if r["kind"] == "document-structure"]
+    structured_sources = {r["derived_from"] for r in structures}
+    units = {}
+    for record in structures:
+        document, source = load_structure(root, record["record_id"])
+        for unit in structure_units(root, record, source, document):
+            units[unit["chunk_id"]] = unit
+    for record in active:
+        if record["kind"] == "field-assertions":
+            fields = read_json(load_record(root, record["record_id"])[1])
+            validate_assertions(root, fields)
+            for field in fields["fields"]:
+                if fields["schema_version"] >= 2:
+                    if field["assessment"] == "rejected":
+                        continue
+                    structure_id = fields["structure_record_id"]
+                    if structure_id not in active_ids:
+                        continue
+                    unit = make_field_unit_v2(root, record, fields, field)
+                    units[unit["chunk_id"]] = unit
+                    continue
+                evidence = field["evidence"]
+                if evidence["structure_record_id"] not in active_ids:
+                    continue
+                unit = make_field_unit_v1(root, record, field)
+                units[unit["chunk_id"]] = unit
+            continue
+        if record["kind"] in EXCLUDED_KINDS or not record.get("text_encoding"):
+            continue
+        source = lineage(record, by_id)
+        # Old Markdown PDF derivatives must not duplicate the structural index.
+        if source["record_id"] in structured_sources and record["kind"] == "pdf-text-extraction":
+            continue
+        text = load_record(root, record["record_id"])[1].read_text(encoding="utf-8-sig")
+        for a, b, heading, body in kb.chunks(text):
+            for offset, part in split_text(body):
+                unit = make_unit(record, source, "document", part,
+                                 {"line_start": a, "line_end": b, "char_start": offset, "char_end": offset + len(part)},
+                                 heading=heading)
+                units[unit["chunk_id"]] = unit
+    return units, len(structures)
+
+
 def build_index(root):
     with kb.store_lock(root):
         kb.initialize(root)
@@ -477,50 +547,9 @@ def build_index(root):
         if not check["ok"]:
             raise ValueError("Store integrity failure: " + json.dumps(check))
         records = kb.read_records(root)
-        active = active_records(records)
-        by_id = {r["record_id"]: r for r in records}
-        active_ids = {r["record_id"] for r in active}
         corpus = corpus_id(records)
-        structures = [r for r in active if r["kind"] == "document-structure"]
-        structured_sources = {r["derived_from"] for r in structures}
-        units = {}
-        for record in structures:
-            document, source = load_structure(root, record["record_id"])
-            for unit in structure_units(root, record, source, document):
-                units[unit["chunk_id"]] = unit
-        for record in active:
-            if record["kind"] == "field-assertions":
-                fields = read_json(load_record(root, record["record_id"])[1])
-                validate_assertions(root, fields)
-                for field in fields["fields"]:
-                    if fields["schema_version"] >= 2:
-                        if field["assessment"] == "rejected":
-                            continue
-                        structure_id = fields["structure_record_id"]
-                        if structure_id not in active_ids:
-                            continue
-                        unit = make_field_unit_v2(root, record, fields, field)
-                        units[unit["chunk_id"]] = unit
-                        continue
-                    evidence = field["evidence"]
-                    if evidence["structure_record_id"] not in active_ids:
-                        continue
-                    unit = make_field_unit_v1(root, record, field)
-                    units[unit["chunk_id"]] = unit
-                continue
-            if record["kind"] in EXCLUDED_KINDS or not record.get("text_encoding"):
-                continue
-            source = lineage(record, by_id)
-            # Old Markdown PDF derivatives must not duplicate the structural index.
-            if source["record_id"] in structured_sources and record["kind"] == "pdf-text-extraction":
-                continue
-            text = load_record(root, record["record_id"])[1].read_text(encoding="utf-8-sig")
-            for a, b, heading, body in kb.chunks(text):
-                for offset, part in split_text(body):
-                    unit = make_unit(record, source, "document", part,
-                                     {"line_start": a, "line_end": b, "char_start": offset, "char_end": offset + len(part)},
-                                     heading=heading)
-                    units[unit["chunk_id"]] = unit
+        units, structure_count = authoritative_units(root, records)
+        by_id = {r["record_id"]: r for r in records}
         fd, name = tempfile.mkstemp(dir=root / "index", suffix=".sqlite")
         os.close(fd)
         try:
@@ -539,14 +568,8 @@ def build_index(root):
                     conn.execute("INSERT INTO character(rowid,body) VALUES(?,?)", (row, char_terms(unit["text"])))
                 meta = {"version": VERSION, "corpus_id": corpus, "units": len(units), "built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                         "units_id": identity(sorted(units)),
-                        "config_id": identity({"version": VERSION, "max_chars": 1400, "rrf_k": 60,
-                                               "structure_chunk_version": sc.VERSION,
-                                               "structure_chunk_sha256": kb.file_digest(Path(sc.__file__)),
-                                               "semantic_ruleset": fs.VERSION,
-                                               "semantic_rules_sha256": kb.file_digest(Path(fs.__file__)),
-                                               "field_schema_v3_sha256": kb.file_digest(Path(__file__).resolve().parents[1] / "knowledge/schemas/field-assertions-v3.schema.json"),
-                                               "implementation_sha256": kb.file_digest(Path(__file__)),
-                                               "store_tokenizer_sha256": kb.file_digest(Path(kb.__file__))})}
+                        "units_content_id": identity([units[key] for key in sorted(units)]),
+                        "config_id": identity(index_configuration())}
                 for k, v in meta.items():
                     conn.execute("INSERT INTO metadata VALUES(?,?)", (k, json.dumps(v)))
                 conn.execute("PRAGMA user_version=1")
@@ -557,16 +580,36 @@ def build_index(root):
                 conn.close()
             if os.path.exists(name):
                 os.unlink(name)
-        return {"ok": True, **meta, "structured_documents": len(structures), "channels": ["BM25", "character-trigrams", "exact-filters"]}
+        return {"ok": True, **meta, "structured_documents": structure_count, "channels": ["BM25", "character-trigrams", "exact-filters"]}
 
 
 def index_metadata(conn):
     return {k: json.loads(v) for k, v in conn.execute("SELECT key,value FROM metadata")}
 
 
+def index_configuration():
+    schemas = Path(__file__).resolve().parents[1] / "knowledge/schemas"
+    return {"version": VERSION, "max_chars": 1400, "rrf_k": 60,
+            "structure_chunk_version": sc.VERSION,
+            "structure_chunk_sha256": kb.file_digest(Path(sc.__file__)),
+            "semantic_ruleset": fs.VERSION,
+            "semantic_rules_sha256": kb.file_digest(Path(fs.__file__)),
+            "field_schema_v1_sha256": kb.file_digest(schemas / "field-assertions.schema.json"),
+            "field_schema_v2_sha256": kb.file_digest(schemas / "field-assertions-v2.schema.json"),
+            "table_schema_sha256": kb.file_digest(schemas / "table-evidence-v1.schema.json"),
+            "field_schema_v3_sha256": kb.file_digest(schemas / "field-assertions-v3.schema.json"),
+            "evaluation_schema_sha256": kb.file_digest(reval.SCHEMA_PATH),
+            "evaluation_sha256": kb.file_digest(Path(reval.__file__)),
+            "implementation_sha256": kb.file_digest(Path(__file__)),
+            "store_tokenizer_sha256": kb.file_digest(Path(kb.__file__)),
+            "sqlite_version": sqlite3.sqlite_version}
+
+
 def assert_fresh(root, metadata):
     if metadata.get("version") != VERSION:
         raise ValueError("Index implementation is stale; run evidence_base.py index")
+    if metadata.get("config_id") != identity(index_configuration()):
+        raise ValueError("Index configuration is stale; rebuild index")
     if corpus_id(kb.read_records(root)) != metadata["corpus_id"]:
         raise ValueError("Index is stale; run evidence_base.py index")
 
@@ -756,53 +799,14 @@ def fields(root, filters=None):
     return {"results": out, "count": len(out), "note": "Exact fields with provenance; assessments are declared review records, not authenticated approvals"}
 
 
+def evaluation_snapshot(root):
+    with kb.store_lock(root):
+        return reval.snapshot_unlocked(root, sys.modules[__name__])
+
+
 def evaluate(root, dataset, k=5, mode="hybrid"):
-    if not isinstance(k, int) or k < 1 or k > 200:
-        raise ValueError("Invalid evaluation k")
-    report, totals, relevant_queries = [], {"recall": 0, "mrr": 0, "ndcg": 0, "holes": 0}, 0
-    ids = [q["query_id"] for q in dataset["queries"]]
-    if len(ids) != len(set(ids)) or not ids:
-        raise ValueError("Empty evaluation or duplicate query IDs")
-    with closing(sqlite3.connect(root / "index" / INDEX)) as conn:
-        known = {r[0] for r in conn.execute("SELECT chunk_id FROM units")}
-    for query in dataset["queries"]:
-        response = search(root, query["text"], limit=k, filters=query.get("filters"), mode=mode)
-        if dataset["corpus_id"] != response["index"]["corpus_id"]:
-            raise ValueError("Evaluation corpus mismatch; freeze/relabel the dataset")
-        # Qrels key is a chunk ID; labels do not enter the searchable corpus.
-        qrels = query["qrels"]
-        if not set(qrels).issubset(known):
-            raise ValueError("Qrels refer to unknown chunks")
-        if any(not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 3 for v in qrels.values()):
-            raise ValueError("Relevance grades must be integers in 0..3")
-        ranked = [r["chunk_id"] for r in response["results"]]
-        relevant = {i for i, grade in qrels.items() if grade > 0}
-        gains = [qrels.get(i, 0) for i in ranked]
-        hits = sum(i in relevant for i in ranked)
-        recall = hits / len(relevant) if relevant else None
-        mrr = next((1 / rank for rank, i in enumerate(ranked, 1) if i in relevant), 0) if relevant else None
-        dcg = sum((2 ** grade - 1) / math.log2(rank + 1) for rank, grade in enumerate(gains, 1))
-        ideal = sum((2 ** grade - 1) / math.log2(rank + 1) for rank, grade in enumerate(sorted(qrels.values(), reverse=True)[:k], 1))
-        ndcg = dcg / ideal if ideal else None
-        holes = sum(i not in qrels for i in ranked) / len(ranked) if ranked else 0
-        if relevant:
-            relevant_queries += 1
-            for metric, value in [("recall", recall), ("mrr", mrr), ("ndcg", ndcg)]:
-                totals[metric] += value
-        totals["holes"] += holes
-        report.append({"query_id": query["query_id"], "recall_at_k": recall, "mrr_at_k": mrr,
-                       "ndcg_at_k": ndcg, "holes_at_k": holes, "relevant_labels": len(relevant),
-                       "retrieved": ranked, "elapsed_ms": response["elapsed_ms"],
-                       "no_answer_case": not relevant, "returned_on_no_answer": bool(ranked) if not relevant else None})
-    return {"schema_version": 1, "dataset_id": dataset["dataset_id"], "dataset_sha256": identity(dataset),
-            "corpus_id": dataset["corpus_id"], "k": k, "mode": mode, "queries": len(report),
-            "relevant_queries": relevant_queries, "no_answer_queries": len(report) - relevant_queries,
-            "macro_recall_at_k": totals["recall"] / relevant_queries if relevant_queries else None,
-            "macro_mrr_at_k": totals["mrr"] / relevant_queries if relevant_queries else None,
-            "macro_ndcg_at_k": totals["ndcg"] / relevant_queries if relevant_queries else None,
-            "macro_holes_at_k": totals["holes"] / len(report), "per_query": report,
-            "label_scope": dataset.get("label_scope", "unspecified"),
-            "note": "Incomplete qrels bias metrics; retrieval metrics do not measure answer correctness or calibrated abstention"}
+    with kb.store_lock(root):
+        return reval.evaluate_unlocked(root, dataset, k, mode, sys.modules[__name__])
 
 
 def backup(root, destination):
@@ -917,11 +921,11 @@ def doctor(root):
             current = corpus_id(kb.read_records(root))
             result["index"] = meta
             result["index_fresh"] = meta["corpus_id"] == current
-            result["implementation_fresh"] = meta.get("version") == VERSION
+            result["implementation_fresh"] = meta.get("version") == VERSION and meta.get("config_id") == identity(index_configuration())
             result["ok"] &= result["index_fresh"] and result["implementation_fresh"] and result["sqlite_integrity"] == "ok"
-            for (payload,) in conn.execute("SELECT payload FROM units"):
-                checked_cached_unit(root, json.loads(payload))
+            reval.snapshot_unlocked(root, sys.modules[__name__])
             result["cached_units_verified"] = True
+            result["complete_units_verified"] = True
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, ValidationError) as exc:
         result["ok"] = False
         result["index_error"] = str(exc)
@@ -991,6 +995,8 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("file", type=Path)
     sub.add_parser("conflicts")
+    p = sub.add_parser("evaluation-snapshot")
+    p.add_argument("--output", type=Path, required=True)
     p = sub.add_parser("evaluate")
     p.add_argument("file", type=Path)
     p.add_argument("--k", type=int, default=5)
@@ -1034,8 +1040,12 @@ def main():
             result = import_vectors(root, args.file)
         elif args.command == "conflicts":
             result = conflicts(root)
+        elif args.command == "evaluation-snapshot":
+            result = evaluation_snapshot(root)
+            kb.atomic_write(args.output, encode(result))
+            result = {"ok": True, "snapshot": result["snapshot"], "units": len(result["units"]), "output": str(args.output)}
         elif args.command == "evaluate":
-            result = evaluate(root, read_json(args.file), args.k, args.mode)
+            result = evaluate(root, reval.read_dataset(args.file), args.k, args.mode)
             kb.atomic_write(args.output, encode(result))
         elif args.command == "backup":
             result = backup(root, args.destination)

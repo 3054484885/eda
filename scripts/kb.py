@@ -286,8 +286,20 @@ def chunks(text):
         yield start, len(lines), heading, "\n".join(buf)
 
 
+def evaluation_record_ids(records):
+    """Evaluation labels, reports, manifests and all descendants stay isolated."""
+    hidden = {r["record_id"] for r in records if r["kind"] in
+              {"retrieval-qrels", "retrieval-evaluation", "evaluation-report", "corpus-manifest"}}
+    while True:
+        more = {r["record_id"] for r in records if r.get("derived_from") in hidden}
+        if more.issubset(hidden):
+            return hidden
+        hidden.update(more)
+
+
 def latest_text_records(records):
     """Index one current text copy per source and content, honoring explicit aliases."""
+    records = [r for r in records if r["record_id"] not in evaluation_record_ids(records)]
     latest = {}
     superseded_ids = {old_id for record in records for old_id in record.get("supersedes", [])}
     for record in records:
