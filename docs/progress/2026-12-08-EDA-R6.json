@@ -26,7 +26,8 @@
     "最终全套Python220项通过，52.153秒；Node构建及53项通过，0失败/跳过，1484.2812毫秒。",
     "实际python -O CLI14命令，含3次预期拒绝；独立source成员集合核对、备份恢复、双doctor、来源/状态/查询一致，0泛检索单元。",
     "失败测试覆盖合法重哈希删对端、源损坏、错误父链/许可、锁前C盘拒绝、修订及部分I/O恢复；无工业认证或AI准确率主张。",
-    "独立AI只读终审22专项及独立14命令恢复链通过；源篡改/父链隔离/窄查询对端及部分失败/同刻修订探针通过，范围内无残留确认阻断，不构成人审。"
+    "独立AI只读终审22专项及独立14命令恢复链通过；源篡改/父链隔离/窄查询对端及部分失败/同刻修订探针通过，范围内无残留确认阻断，不构成人审。",
+    "实现13086353d806b4798772d674e583f177918d894f已核对远端main；Actions48096954923及job147585577888报告completed/success。API步骤详情仍含in_progress/pending，回执保留该不一致，不宣称各远端步骤已逐项确认；本地检查证据不变。"
   ],
   "remaining_limits": [
     "Synthetic selection and evidence integrity only; not real module accuracy or engineering acceptance.",
@@ -58,6 +59,7 @@
     "scripts/verify_enet_module_chain.py",
     "tests/test_enet_module.py",
     "tests/test_enet_module_store.py",
-    "docs/development/evidence/eda-r6-validation.json"
+    "docs/development/evidence/eda-r6-validation.json",
+    "docs/development/evidence/eda-r6-publication.json"
   ]
 }

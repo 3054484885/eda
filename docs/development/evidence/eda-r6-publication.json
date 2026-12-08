@@ -1,0 +1,64 @@
+{
+  "phase_id": "EDA-R6",
+  "implementation_commit": "13086353d806b4798772d674e583f177918d894f",
+  "branch": "main",
+  "remote": "origin",
+  "remote_verified": true,
+  "scope": "Exact implementation CI; explicit offline selected export subgraph and evidence archive/query only",
+  "ci": {
+    "id": 48096954923,
+    "head_sha": "13086353d806b4798772d674e583f177918d894f",
+    "status": "completed",
+    "conclusion": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Behavioral tests",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Native EDA adapter synthetic contract and transport tests",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "name": "Validate stage reports and changed-code feedback",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "job_id": 147585577888
+  },
+  "observed_at_utc": "2026-12-08T15:45:53.7790651Z",
+  "observation_note": "Run and job report completed/success. API step details still report Behavioral tests in_progress and later checks pending; raw observations preserved. Individual hosted step completion is not established by this receipt."
+}
