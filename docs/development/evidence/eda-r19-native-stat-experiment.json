@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R19",
+  "status": "in_progress",
+  "production_integration": false,
+  "experiment_scope": "One previously observed native PDF; private prototype; geometry only; no accuracy claim",
+  "baseline": {"tables_examined": 53, "requested_fields": 5, "known": 0, "unknown": 5, "accepted_cells": 0},
+  "prototype": {
+    "tables_examined": 53,
+    "tables_selected": 3,
+    "statistic_cells_candidate": 30,
+    "statistic_cells_unknown": 58,
+    "synthetic_tests_passed": 7,
+    "parameter_role": "unknown",
+    "engineering": "unverified",
+    "code_sha256": "44f05726b077af3eab56251209097edd8e694aa2159d2d8acafa5070ff141508",
+    "result_sha256": "589f96b6402d5b0d53b10e96c0f5b6496606d33e66be2e8be425b32bed3938eb"
+  },
+  "synthetic_counterexample": {
+    "origin": "Independent AI review constructed synthetic geometry; no vendor table content",
+    "original_min_cell_x": [30, 55],
+    "min_header_word_x": [35, 40],
+    "typ_header_word_x": [60, 65],
+    "header_gap_midpoint_x": 50,
+    "numeric_word": {"text": "7", "x": [51, 54]},
+    "original_grid_assignment": "MIN",
+    "prototype_assignment": "TYP",
+    "required_production_behavior": "Reject semantic promotion; emit unknown with grid/inference conflict",
+    "implemented_in_production": false
+  },
+  "private_evidence_dirs": [
+    ".runtime/jlceda-r19-validation",
+    ".runtime/jlceda-r19-stat-prototype",
+    ".runtime/jlceda-r19-review"
+  ],
+  "limits": [
+    "Candidate counts are not accuracy or independent labels",
+    "Synthetic tests do not prove correct real statistic assignment",
+    "No parser, field, index or authority record changes",
+    "No new OCR, generative model, circuit topology or PCB capability"
+  ]
+}

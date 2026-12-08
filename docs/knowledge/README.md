@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R19 进行中：[真实手册统计列实验与接入门槛](native-stat-recovery-design.md) 已记录合并格缺口及 MIN/TYP 误归列反例。当前仅研发设计，未接入生产解析或语义字段；候选数量不构成识别准确率。见 [反馈](../progress/2026-12-09-EDA-R19.md)。
+
 EDA-R18 新增 [JSON 数值评估计划](spice-numerical-evaluation-v1.md) 与 [不可变实验包归档/重算](spice-evaluation-evidence-v1.md)：复用 R17 原始波形，验证运行包、来源与实现身份，按显式阈值返回 pass/fail/unknown。归档恢复后重算一致，评估内容不进入资料检索；这是已见开发数据上的数值比较，模型适用性与真实工程验收仍未完成，见 [反馈](../progress/2026-12-09-EDA-R18.md)。
 
 EDA-R17 新增 [来源绑定的 JSON 模型仿真](spice-model-simulation-v1.md)：消费不可变来源关联、生成受限模型网表、执行与恢复完整产物；真实数值实验、局限与进行中状态见 [反馈](../progress/2026-12-09-EDA-R17.md)。下述 R16 为历史关联阶段范围。
