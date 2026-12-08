@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-08T11:25:35.521956+00:00",
+  "commit": "24d21173818b7ceeb8df702975aa252830ce9d3e",
+  "run_id": 48049410983,
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/3054484885/eda/actions/runs/48049410983",
+  "jobs": [
+    {
+      "name": "feedback",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Behavioral tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate stage reports and changed-code feedback",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "scope": "Remote GitHub Actions for T03; synthetic behavioral regression, native PDF/CLI/recovery and scripted DOM; not AI accuracy, browser visual or EDA acceptance"
+}
