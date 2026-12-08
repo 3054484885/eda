@@ -12,6 +12,31 @@ range 项明确 parameter、requested.lower/upper 和 conditions；数值是十�
 
 需求归档为根 pipeline-run，URI 为 product-requirements://requirements_id；相同逻辑身份的新内容按既有修订规则导入，保留历史。不能直接改写已存 JSON。需求和筛选结果都不重复进入通用检索正文。
 
+下面是合成消费者示例，说明合同形状；数值与工况不代表首个真实电源项目要求。将 JSON 文件保存到 D 盘后可使用下文 import-requirements：
+
+```json
+{
+  "schema_version": 1,
+  "kind": "product-requirements",
+  "requirements_id": "range-demo",
+  "product_intent": "演示模块需覆盖 1.2 至 3.3 V，声明条件为 temperature: 25 degC。",
+  "items": [{
+    "id": "supply-range",
+    "priority": "required",
+    "origin": {"kind": "user-declaration", "text": "1.2 至 3.3 V"},
+    "criterion": {
+      "kind": "range",
+      "parameter": "supply_voltage",
+      "requested": {
+        "lower": {"value": "1200", "unit": "mV"},
+        "upper": {"value": "3.3", "unit": "V"}
+      },
+      "conditions": {"temperature": "25 degC"}
+    }
+  }]
+}
+```
+
 ## 发现、绑定与判断
 
 自动发现枚举当前库中的 R7 module-evidence-packet-v1，核对内容及依赖；分别报告已过期包、多来源依赖过期包和评测隔离数。损坏资料报错，不能把失败伪装成完整的空结果。最多 32 包、64 个被选组件；超限拒绝，不能静默取前 N 个。

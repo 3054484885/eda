@@ -1,0 +1,87 @@
+{
+  "phase_id": "EDA-R9",
+  "implementation_commit": "88ce24666c93442d34b06c702a8c41f90fe1dc06",
+  "remote": "origin",
+  "branch": "main",
+  "remote_verified": true,
+  "scope": "Exact implementation commit; synthetic structured requirements, local candidate range screening and frozen archive/restore only",
+  "ci": {
+    "id": 48111031308,
+    "head_sha": "88ce24666c93442d34b06c702a8c41f90fe1dc06",
+    "status": "completed",
+    "conclusion": "success",
+    "job_id": 147635782422,
+    "job_status": "completed",
+    "job_conclusion": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Build exact decimal C++ consumer kernel",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Behavioral tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Native EDA adapter synthetic contract and transport tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Validate stage reports and changed-code feedback",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/setup-python@v5",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@v4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "observation_note": "Final exact-head run, job and every returned step completed successfully. Earlier in-progress snapshots retained; no real engineering acceptance claim.",
+  "private_observations": [
+    ".runtime/jlceda-r9/github-actions-first.json",
+    ".runtime/jlceda-r9/github-jobs-first.json",
+    ".runtime/jlceda-r9/github-run-observed.json",
+    ".runtime/jlceda-r9/github-job-direct.json",
+    ".runtime/jlceda-r9/github-run-final.json",
+    ".runtime/jlceda-r9/github-jobs-final.json"
+  ],
+  "publication_scope": {
+    "implementation_public_files": 16,
+    "private_corpus_published": false,
+    "licensed_original_documents_published": false,
+    "private_runtime_published": false,
+    "model_weights_published": false,
+    "backups_published": false
+  },
+  "validation": "docs/development/evidence/eda-r9-validation.json"
+}

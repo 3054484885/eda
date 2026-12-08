@@ -3,8 +3,8 @@
   "phase_id": "EDA-R9",
   "title": "JSON需求声明、本地候选发现与证据驱动参数初筛",
   "date": "2026-12-09",
-  "status": "in_progress",
-  "scope": "本地R7候选枚举、结构化需求、R8/C++参数初筛与冻结归档恢复子包；完整M3及比赛Agent仍未完成。实现和本地验证已完成，GitHub发布与本轮CI待观察。",
+  "status": "completed",
+  "scope": "关闭本地R7候选枚举、结构化需求、R8/C++参数初筛与冻结归档恢复子包；实现已核对远端main且精确实现提交CI成功。完整M3、主动选型与比赛Agent仍未完成。",
   "work_completed": [
     "新增需求、冻结计划与结果三份版本化JSON合同；区分用户声明与系统假设、硬要求与偏好、range与未实现领域；全部范围在空候选池之前调用真实C++内核预检。",
     "自动枚举本地有效R7包，报告过期/依赖过期/评测排除；按包与组件建立独立候选，精确匹配上下界关联，重复匹配保留歧义而非取首项。",
@@ -30,7 +30,8 @@
     "实际-O CLI18条命令，1次预期拒绝；2个候选/1个临时短名单；未实现硬成本和缺参数不能入围，非法需求无新权威记录。",
     "原库与恢复库doctor均通过，冻结结果/来源恢复完全一致，检索units未被运行记录污染。",
     "独立AI在-O下复制专项17项通过25.865秒，独立18命令恢复链与6项自主失败探针通过；覆盖五类重哈希语义篡改、四类封套、评测历史隔离、状态优先级及内核异常无权威增写。范围内无确认未解决阻断，不构成人审或模型准确性验收。",
-    "本轮无TypeScript生产修改，未将历史Node成绩作为本轮新增本地验证；GitHub实现发布及精确提交CI尚待记录。"
+    "实现88ce24666c93442d34b06c702a8c41f90fe1dc06已核对远端main；Actions48111031308/job147635782422及每个返回步骤均completed/success。本轮无TypeScript生产修改，没有将历史Node成绩当新增本地验证。",
+    "中文合同中的合成JSON示例经当前需求消费者与真实C++内核校验通过；该示例不代表首个真实电源工程指标。"
   ],
   "remaining_limits": [
     "结构化需求和参数名由调用者声明，origin身份未认证，无自动自然语言需求抽取。",
@@ -63,6 +64,7 @@
     "scripts/component_screen.py",
     "scripts/verify_component_screen_chain.py",
     "tests/test_component_screen.py",
-    "docs/development/evidence/eda-r9-validation.json"
+    "docs/development/evidence/eda-r9-validation.json",
+    "docs/development/evidence/eda-r9-publication.json"
   ]
 }

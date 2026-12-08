@@ -2,6 +2,8 @@
 
 2026-12-09 EDA-R9 新增 [本地候选发现与需求初筛](../knowledge/component-screen-v1.md)：结构化 JSON 需求、当前 R7 包枚举、逐组件证据绑定、实际 C++ 检查、临时候选短名单与冻结重算。调用者无需在需求内指定芯片，候选仍限本地已归档资料；不认证候选完备性，最终选型、成本/结构、锁定约束、在线发现、仿真与真实四层案例均未完成。验证与发布状态见 [阶段反馈](../progress/2026-12-09-EDA-R9.md)。
 
+EDA-R9 实现 `88ce24666c93442d34b06c702a8c41f90fe1dc06` 已核对远端 main；Actions `48111031308`、job `147635782422` 及每个返回步骤均 completed/success，见 [发布回执](../development/evidence/eda-r9-publication.json)。本地 267 项 Python 与实际 18 命令恢复链通过；这些结果仅覆盖合成工程合同，不证明真实识别、选型或设计正确性。
+
 2026-12-09 EDA-R8 新增 [参数区间检查](../knowledge/range-constraints-v1.md)：S03/S05 的最小证据消费者与 C++20 精确十进制内核已有实际 JSON 进程链、不可变归档和恢复入口。数值 covered、字段资格与工程验证独立；没有自动选型、工况推理、仿真或真实四层案例验收。具体验证与发布状态见 [阶段反馈](../progress/2026-12-09-EDA-R8.md)。
 
 快照日期：2026-12-08。T00 将现有 Python 基座最小代码闭包、三份 JSON Schema、合成测试和复现入口纳入本检出；实际检查见 [T00 基线](../development/t00-baseline.md)。原件、私有对象/记录和历史运行材料仍仅保留本地。JSON 优先决定见 [ADR-003](json-foundation.md)。
