@@ -48,3 +48,5 @@ EDA-R2新增 [固定工程树读取合同](../eda/project-tree-observation-v1.md
 EDA-R2实现提交 `080076627b3deb0e0e2f29351f51849b8d6ad1a8` 已核对远端main；Actions `48076953271` completed/success，含新增工程树JSON校验与诊断恢复。见 [发布回执](../development/evidence/eda-r2-publication.json)。
 
 EDA-R3新增 [PCB叠层只读观测](../eda/stackup-observation-v1.md)：明确PCB/工程/会话/版本，R2预检与四项方法文档后固定采样，核对当前焦点、工程树身份、启用/隐藏/停用铜层及物理叠层。成功路径仍仅模拟；真实最终断连报告无invoke，归档恢复保持incomplete。材料、厚度求和、电气、保存/重载与四层案例尚未验收。详见 [阶段反馈](../progress/2026-12-08-EDA-R3.md)。
+
+EDA-R3实现提交 `28ea0814a626688b0e21ee7125778c7d3ac85e1b` 已核对远端main；Actions `48083920261` completed/success，含新增叠层JSON独立校验与诊断恢复。见 [发布回执](../development/evidence/eda-r3-publication.json)。现场成功读取和四层电源工程验收仍未完成。
