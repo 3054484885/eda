@@ -1,0 +1,23 @@
+{
+  "kind": "rd00-local-check-summary",
+  "date": "2026-12-08",
+  "working_directory": "D:/gptwork/eda-core/eda",
+  "command": "python -m unittest discover -s tests -v",
+  "tests": 13,
+  "exit_code": 0,
+  "elapsed_seconds": 2.727,
+  "scope": "Stage feedback completeness, paths, generated view, Git change feedback; not hardware or AI accuracy",
+  "raw_log_local": ".runtime/rd00/tests.txt",
+  "raw_log_sha256": "c00a1f939f2f3ad506851fcc8de3310b835b2a2dbfb6765cd8ca8b78c0e49d94",
+  "github_ci": "pending until push; inspect Actions for actual status",
+  "combined_legacy_workspace": {
+    "command": "python -m unittest discover -s tests -v",
+    "directory": "D:/eda agent",
+    "tests": 48,
+    "exit_code": 0,
+    "elapsed_seconds": 11.168,
+    "scope": "35 pre-existing local tests plus 13 new governance tests; public Git checkout currently includes only the 13 governance tests",
+    "raw_log_local": ".runtime/language-decision-20261208/combined-tests.txt",
+    "raw_log_sha256": "3f86628441e4faef973c71ca316190f7677ac58b484e5da1f163f63ede8187f1"
+  }
+}

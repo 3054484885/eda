@@ -18,3 +18,10 @@ research/experiments/evidence-base-v1/
 .runtime/
 .venv/
 .agents/skills/
+
+# Local builds and language tooling
+node_modules/
+build/
+.cache/
+*.obj
+*.pdb

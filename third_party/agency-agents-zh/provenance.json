@@ -1,0 +1,39 @@
+{
+  "repository": "https://github.com/jnMetaCode/agency-agents-zh",
+  "commit": "2994192a4a95bfafcd3239c72b8d170bf1ceb762",
+  "license": "MIT",
+  "usage": "Read selected source roles; adapt project role instructions. No upstream installer executed. Original role files stay in local D runtime checkout.",
+  "sources": [
+    {
+      "path": "engineering/engineering-software-architect.md",
+      "sha256": "01ecf0e3481148362a5801956a487545d6259be59b329770868d362d3f87b4ea",
+      "url": "https://github.com/jnMetaCode/agency-agents-zh/blob/2994192a4a95bfafcd3239c72b8d170bf1ceb762/engineering/engineering-software-architect.md"
+    },
+    {
+      "path": "engineering/engineering-pc-host-engineer.md",
+      "sha256": "489109a2d6897c48e0f733c604e647aa8f69476d45860a6ce7d0de1de5ada476",
+      "url": "https://github.com/jnMetaCode/agency-agents-zh/blob/2994192a4a95bfafcd3239c72b8d170bf1ceb762/engineering/engineering-pc-host-engineer.md"
+    },
+    {
+      "path": "engineering/engineering-data-engineer.md",
+      "sha256": "f35edbd8386f42386279753ef78ecacb56cfcb5e5a0b4d2614ad147b55c048da",
+      "url": "https://github.com/jnMetaCode/agency-agents-zh/blob/2994192a4a95bfafcd3239c72b8d170bf1ceb762/engineering/engineering-data-engineer.md"
+    },
+    {
+      "path": "engineering/engineering-ai-engineer.md",
+      "sha256": "961924c67bf689c185ccb5f7ec5e10a3ba4f7db15b93b4512e916c5234017a09",
+      "url": "https://github.com/jnMetaCode/agency-agents-zh/blob/2994192a4a95bfafcd3239c72b8d170bf1ceb762/engineering/engineering-ai-engineer.md"
+    },
+    {
+      "path": "engineering/engineering-code-reviewer.md",
+      "sha256": "d320cb74a7ae46c5533917b59372135c5bf00dbcf42613d99a859e9d2ac45c76",
+      "url": "https://github.com/jnMetaCode/agency-agents-zh/blob/2994192a4a95bfafcd3239c72b8d170bf1ceb762/engineering/engineering-code-reviewer.md"
+    },
+    {
+      "path": "testing/testing-evidence-collector.md",
+      "sha256": "10471bdc6334e5cd929676938153032781c5df3e30f244551fb8aa605a973151",
+      "url": "https://github.com/jnMetaCode/agency-agents-zh/blob/2994192a4a95bfafcd3239c72b8d170bf1ceb762/testing/testing-evidence-collector.md"
+    }
+  ],
+  "hash_basis": "Raw bytes downloaded from raw.githubusercontent.com at the pinned commit; not platform checkout line endings."
+}

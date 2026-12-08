@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "kind": "project-dispatch-manifest",
+  "auto_loaded_by_codex": false,
+  "dispatch": "Root explicitly reads prompt_file and includes project role instructions when spawning/following up; availability of agent_type must be checked at runtime.",
+  "source_commit": "2994192a4a95bfafcd3239c72b8d170bf1ceb762",
+  "roles": [
+    {
+      "id": "architecture",
+      "agent_type": "engineering-software-architect",
+      "prompt_file": ".agents/roles/architecture.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "engineering/engineering-software-architect.md"
+    },
+    {
+      "id": "kernel",
+      "agent_type": "engineering-software-architect",
+      "prompt_file": ".agents/roles/kernel.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "engineering/engineering-software-architect.md"
+    },
+    {
+      "id": "eda",
+      "agent_type": "engineering-pc-host-engineer",
+      "prompt_file": ".agents/roles/eda.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "engineering/engineering-pc-host-engineer.md"
+    },
+    {
+      "id": "evidence",
+      "agent_type": "engineering-data-engineer",
+      "prompt_file": ".agents/roles/evidence.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "engineering/engineering-data-engineer.md"
+    },
+    {
+      "id": "ai_retrieval",
+      "agent_type": "engineering-ai-engineer",
+      "prompt_file": ".agents/roles/ai_retrieval.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "engineering/engineering-ai-engineer.md"
+    },
+    {
+      "id": "qa",
+      "agent_type": "testing-evidence-collector",
+      "prompt_file": ".agents/roles/qa.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "testing/testing-evidence-collector.md"
+    },
+    {
+      "id": "reviewer",
+      "agent_type": "engineering-code-reviewer",
+      "prompt_file": ".agents/roles/reviewer.md",
+      "default_access": "read-only unless task assigns owned files",
+      "upstream_source": "engineering/engineering-code-reviewer.md"
+    }
+  ],
+  "policy": {
+    "root_owns_integration": true,
+    "workers_may_push": false,
+    "review_is_human_review": false,
+    "parallel_edits_require_disjoint_ownership": true,
+    "runtime_concurrency": "Use available slots; do not activate all roles at once."
+  }
+}

@@ -1,0 +1,38 @@
+name: Stage feedback
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Behavioral tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate stage reports and changed-code feedback
+        env:
+          PUSH_BASE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import sys
+          base = os.environ['PR_BASE'] if os.environ['EVENT_NAME'] == 'pull_request' else os.environ['PUSH_BASE']
+          command = [sys.executable, 'scripts/stage_feedback.py', 'check']
+          if base and set(base) != {'0'}:
+              command.extend(['--base', base])
+          subprocess.run(command, check=True)
+          PY
