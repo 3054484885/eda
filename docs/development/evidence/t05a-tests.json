@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "command": "python -m unittest discover -s tests -v",
+  "python": "3.14.6",
+  "exit_code": 0,
+  "tests": 118,
+  "runner_elapsed_seconds": 33.827,
+  "scope": "Synthetic behavioral regression including 12 scalar proposal tests; not AI accuracy or industrial/EDA certification",
+  "independent_ai_review": {
+    "tests": 10,
+    "runner_elapsed_seconds": 4.545,
+    "exit_code": 0,
+    "scope": "Earlier 10-test proposal subset plus independent overwrite-race and overlapping-column probes; not human review"
+  }
+}

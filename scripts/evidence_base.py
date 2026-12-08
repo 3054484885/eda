@@ -26,7 +26,7 @@ import structure_chunks as sc
 import field_semantics as fs
 import retrieval_evaluation as reval
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
@@ -974,6 +974,11 @@ def main():
     p = sub.add_parser("parse-pdf")
     p.add_argument("record_id")
     p.add_argument("--no-previews", action="store_true")
+    p = sub.add_parser("propose-fields")
+    p.add_argument("record_id")
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--report", type=Path, required=True)
+    p.add_argument("--requested-field", action="append", default=[])
     sub.add_parser("index")
     sub.add_parser("doctor")
     p = sub.add_parser("resolve")
@@ -1015,6 +1020,9 @@ def main():
     try:
         if args.command == "parse-pdf":
             result = parse_pdf(root, args.record_id, not args.no_previews)
+        elif args.command == "propose-fields":
+            import datasheet_candidates
+            result = datasheet_candidates.export(root, args.record_id, args.output, args.report, args.requested_field)
         elif args.command == "index":
             result = build_index(root)
         elif args.command == "doctor":

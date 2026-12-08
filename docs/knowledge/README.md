@@ -12,6 +12,8 @@ T03 新增 [字段语义 v3](field-semantics-v3.md)：显式表格单元绑定�
 
 T04 新增 [冻结评测 v2](evaluation-v2.md)：`evaluation-snapshot` 从权威资料重建完整单元并核对两路词法缓存，四项快照身份绑定语料/单元/完整载荷/配置；标签与报告及后代隔离，明确答案三态和家族划分声明。当前代码1.4.0，升级需重建索引；旧qrels须另建v2修订。
 
+T05-A 新增 [数据手册字段候选入口](datasheet-candidates-v1.md)：`propose-fields` 从明确表头及无跨列歧义的标量单元格提出字段 v3 JSON，保留原行列、表外上下文和未知项。当前代码1.5.0，需重建索引；这是有限规则候选生产者，尚未完成通用模型识别或工业准确性验收。结构化权威采用 JSON，原 PDF/图像/完整工程原件与可重建索引的边界沿用 ADR-003。
+
 交付日期：2026-12-08。根目录：`D:\eda agent\knowledge`。本版是贯穿资料、器件、参考电路和 EDA 工程证据的本地基础设施；不自动运行参赛 Agent 或修改原 PCB。
 
 ## 目录与权威数据
@@ -146,7 +148,7 @@ python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode 
 
 分别报告 Recall@k、MRR@k、nDCG@k、Holes@k、每条查询排序与延迟。v2 qrels 必须绑定 corpus_id、units_id、units_content_id、config_id及家族划分；不存在/过滤器排除的ID会拒绝。空标签保持unjudged，声明无答案另计，不伪造Recall分母。开发回归标签不进入检索索引，尚未形成多标注者盲审的测试集。中文跨语言召回、OCR、字段语义、引用支持、电路连通和回答质量必须另行评测。
 
-这里的“绑定 chunk_id”仅指标签引用的 ID 必须存在；当前评测未强制绑定整个 units_id/config_id。两条负例仅验证不存在的料号/错误封装过滤为空，不代表语义拒答能力。五篇论文的实际实施状态见 [论文实施审计](paper-implementation-audit-20261208.md)。
+历史 v1 回归中的“绑定 chunk_id”仅指标签引用的 ID 必须存在，未强制绑定整个 units_id/config_id；当前 T04 v2 已补四项冻结绑定。历史两条负例仅验证不存在的料号/错误封装过滤为空，不代表语义拒答能力。五篇论文的历史实施审计见 [论文实施审计](paper-implementation-audit-20261208.md)，后续增量以各阶段合同与反馈为准。
 
 ## 部署边界
 
