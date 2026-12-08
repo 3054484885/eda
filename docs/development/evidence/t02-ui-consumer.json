@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "node": "v24.18.0",
+  "scope": "Scripted DOM only; no visual/browser acceptance",
+  "supports_rendered": 2,
+  "unknown_preserved": true,
+  "source_markup_remains_text": true,
+  "table_candidate_and_unknown_boundaries_rendered": true
+}

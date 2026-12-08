@@ -7,6 +7,7 @@ import argparse
 from contextlib import closing
 import datetime as dt
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -21,10 +22,11 @@ import zipfile
 from jsonschema.exceptions import ValidationError
 
 import kb
+import structure_chunks as sc
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 INDEX = "evidence.sqlite"
-PARSER_VERSION = "pdf-structure-v1"
+PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
                   "document-structure", "field-assertions", "vector-artifact", "pipeline-run"}
 SNAPSHOT_EXCLUDED = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
@@ -115,11 +117,14 @@ def _parse_pdf(root, record_id, previews=True):
     with path.open("rb") as stream:
         if stream.read(4) != b"%PDF":
             raise ValueError("Source must be a PDF")
+    table_options = {"vertical_strategy": "lines", "horizontal_strategy": "lines"}
+    if "use_layout" in inspect.signature(fitz.table.find_tables).parameters:
+        table_options["use_layout"] = False
     config = {"parser": PARSER_VERSION, "pymupdf": fitz.VersionBind, "previews": previews,
-              "preview_dpi": 90, "tables": "pymupdf-lines", "ocr": "not-run"}
+              "preview_dpi": 90, "tables": "pymupdf-lines", "table_options": table_options, "ocr": "not-run"}
     pipeline = identity(config)
     started = dt.datetime.now(dt.timezone.utc).isoformat()
-    document = {"schema_version": 1, "source_record_id": record_id, "source_sha256": record["sha256"],
+    document = {"schema_version": 2, "source_record_id": record_id, "source_sha256": record["sha256"],
                 "pipeline": config, "pipeline_id": pipeline, "assessment": "extracted",
                 "coordinates": "PDF points; unrotated page; top-left origin; page is 1-based",
                 "pages": [], "warnings": []}
@@ -157,9 +162,12 @@ def _parse_pdf(root, record_id, previews=True):
                 document["warnings"].append({"page": number, "code": "OCR_REQUIRED",
                                                "message": "No text layer; page retained without invented OCR"})
             try:
-                for i, table in enumerate(page.find_tables().tables):
+                for i, table in enumerate(page.find_tables(**table_options).tables):
                     entry["tables"].append({"id": f"p{number}-table{i}", "bbox": list(table.bbox),
                                             "rows": table.extract(), "cells": [list(c) if c else None for c in table.cells],
+                                            "row_cells": [[list(c) if c else None for c in row.cells] for row in table.rows],
+                                            "header": {"names": table.header.names, "bbox": list(table.header.bbox),
+                                                       "external": bool(table.header.external)},
                                             "assessment": "extracted"})
             except Exception as exc:
                 document["warnings"].append({"page": number, "code": "TABLE_EXTRACTION_FAILED", "message": str(exc)})
@@ -179,7 +187,7 @@ def load_structure(root, record_id):
     if record["kind"] != "document-structure":
         raise ValueError("Expected document-structure record")
     document = read_json(path)
-    if document.get("schema_version") != 1 or document.get("assessment") != "extracted":
+    if document.get("schema_version") not in {1, 2} or document.get("assessment") != "extracted":
         raise ValueError("Unsupported structure schema or assessment")
     page_numbers = [p["page"] for p in document["pages"]]
     if page_numbers != list(range(1, len(page_numbers) + 1)):
@@ -194,6 +202,9 @@ def load_structure(root, record_id):
             box = block["bbox"]
             if len(box) != 4 or not all(math.isfinite(v) for v in box) or box[0] > box[2] or box[1] > box[3]:
                 raise ValueError("Invalid block coordinates")
+        if document["schema_version"] == 2:
+            for table in page["tables"]:
+                validate_table_layout(table)
     source = load_record(root, document["source_record_id"])[0]
     if source["sha256"] != document["source_sha256"] or record["derived_from"] != source["record_id"]:
         raise ValueError("Structure/source binding mismatch")
@@ -202,6 +213,24 @@ def load_structure(root, record_id):
 
 def normalized(value):
     return " ".join(value.split())
+
+
+def validate_table_layout(table):
+    rows, geometry, header = table["rows"], table["row_cells"], table["header"]
+    if not isinstance(rows, list) or not rows or any(not isinstance(row, list) for row in rows):
+        raise ValueError("Invalid table rows")
+    if not isinstance(geometry, list) or len(rows) != len(geometry) or any(
+            not isinstance(g, list) or len(r) != len(g) for r, g in zip(rows, geometry)):
+        raise ValueError("Table row geometry mismatch")
+    boxes = [c for row in geometry for c in row if c is not None]
+    if header is not None:
+        if not isinstance(header.get("names"), list) or type(header.get("external")) is not bool:
+            raise ValueError("Invalid table header")
+        boxes.append(header["bbox"])
+    for box in boxes:
+        if len(box) != 4 or any(type(v) not in {int, float} or not math.isfinite(v) for v in box) or box[0] > box[2] or box[1] > box[3]:
+            raise ValueError("Invalid table cell/header coordinates")
+    encode(table)
 
 
 def assertion_anchors(field):
@@ -218,8 +247,7 @@ def resolve_anchor(root, anchor):
     block = next((b for b in page["blocks"] + page["tables"] if b["id"] == anchor["block_id"]), None)
     if block is None:
         raise ValueError("Evidence block is not on the cited page")
-    text = block.get("text") or "\n".join(" | ".join(str(c if c is not None else "") for c in row)
-                                           for row in block.get("rows", []))
+    text = sc.block_text(block)
     if not normalized(anchor["quote"]) or normalized(anchor["quote"]) not in normalized(text):
         raise ValueError("Evidence quote is not present in cited block")
     preview = page.get("preview_record_id")
@@ -270,6 +298,12 @@ def checked_cached_unit(root, unit):
     if identity(core) != unit["chunk_id"]:
         raise ValueError("Cached unit identity mismatch; rebuild index")
     record, artifact = load_record(root, unit["record_id"])
+    if record["kind"] == "document-structure":
+        document, source = load_structure(root, record["record_id"])
+        expected = next((u for u in structure_units(root, record, source, document, wanted=unit)
+                         if u["chunk_id"] == unit["chunk_id"]), None)
+        if expected is None or encode(expected) != encode(unit):
+            raise ValueError("Cached layout does not match immutable structure; rebuild index")
     if record["kind"] == "field-assertions":
         assertions = read_json(artifact)
         if assertions.get("schema_version") == 2:
@@ -361,9 +395,40 @@ def make_unit(record, source, kind, text, locator, **extra):
 
 
 def split_text(text, max_chars=1400):
-    # Fixed character slices; table rows/headers and conditions may be separated.
-    for offset in range(0, len(text), max_chars):
-        yield offset, text[offset:offset + max_chars]
+    # Paragraph boundaries only. A long paragraph is kept whole, never sliced.
+    start = 0
+    for end in [m.end() for m in re.finditer(r"\n\s*\n", text)] + [len(text)]:
+        if end > start:
+            yield start, text[start:end]
+        start = end
+
+
+def structure_units(root, record, source, document, wanted=None):
+    for page in document["pages"]:
+        for block in page["blocks"]:
+            if any(sc.contains(t["bbox"], block["bbox"]) for t in page["tables"]):
+                continue  # Do not index duplicate fragments of table cells.
+            text = block["text"]
+            locator = {"page": page["page"], "block_id": block["id"], "bbox": block["bbox"],
+                       "char_start": 0, "char_end": len(text)}
+            if wanted and (wanted["kind"] != "text" or encode(wanted["locator"]) != encode(locator)):
+                continue
+            yield make_unit(record, source, "text", text, locator,
+                            preview_record_id=page.get("preview_record_id"), structure_chunk_version=sc.VERSION)
+    if wanted and wanted["kind"] != "table":
+        return
+    for payload, anchors in sc.table_specs(document):
+        locator = {"page": payload["table"]["page"], "block_id": payload["table"]["block_id"],
+                   "bbox": payload["table"]["bbox"], "row_indices": payload["table"]["row_indices"]}
+        if wanted and encode(wanted["locator"]) != encode(locator):
+            continue
+        supports = [resolve_anchor(root, {"structure_record_id": record["record_id"], **a}) for a in anchors]
+        from jsonschema import Draft202012Validator
+        schema = read_json(Path(__file__).resolve().parents[1] / "knowledge/schemas/table-evidence-v1.schema.json")
+        Draft202012Validator(schema).validate(payload)
+        yield make_unit(record, source, "table", json.dumps(payload, ensure_ascii=False, allow_nan=False), locator,
+                        table_evidence=payload, supports=supports, structure_chunk_version=sc.VERSION,
+                        preview_record_id=document["pages"][locator["page"] - 1].get("preview_record_id"))
 
 
 def build_index(root):
@@ -382,15 +447,8 @@ def build_index(root):
         units = {}
         for record in structures:
             document, source = load_structure(root, record["record_id"])
-            for page in document["pages"]:
-                for block in page["blocks"] + page["tables"]:
-                    text = block.get("text") or "\n".join(" | ".join(str(c or "") for c in row) for row in block["rows"])
-                    for offset, part in split_text(text):
-                        locator = {"page": page["page"], "block_id": block["id"], "bbox": block["bbox"],
-                                   "char_start": offset, "char_end": offset + len(part)}
-                        unit = make_unit(record, source, "table" if "rows" in block else "text", part, locator,
-                                         preview_record_id=page.get("preview_record_id"))
-                        units[unit["chunk_id"]] = unit
+            for unit in structure_units(root, record, source, document):
+                units[unit["chunk_id"]] = unit
         for record in active:
             if record["kind"] == "field-assertions":
                 fields = read_json(load_record(root, record["record_id"])[1])
@@ -452,6 +510,8 @@ def build_index(root):
                 meta = {"version": VERSION, "corpus_id": corpus, "units": len(units), "built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                         "units_id": identity(sorted(units)),
                         "config_id": identity({"version": VERSION, "max_chars": 1400, "rrf_k": 60,
+                                               "structure_chunk_version": sc.VERSION,
+                                               "structure_chunk_sha256": kb.file_digest(Path(sc.__file__)),
                                                "implementation_sha256": kb.file_digest(Path(__file__)),
                                                "store_tokenizer_sha256": kb.file_digest(Path(kb.__file__))})}
                 for k, v in meta.items():
@@ -599,19 +659,22 @@ def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=
         if not page_keys:
             page_keys = {(row["source_record_id"], row["locator"].get("page", "text"))}
         if any(per_page.get(key, 0) >= max_per_page for key in page_keys):
-            if row.get("assertion_schema_version") == 2:
-                omissions.append({"chunk_id": row["chunk_id"], "reason": "complete-field-evidence-page-cap"})
+            label = "field" if row.get("assertion_schema_version") == 2 else "layout" if row.get("structure_chunk_version") else "unit"
+            omissions.append({"chunk_id": row["chunk_id"], "reason": f"complete-{label}-evidence-page-cap"})
             continue
         tag = "E" + str(len(blocks) + 1)
         header = f"[{tag}] source={row['source_record_id']} sha256={row['source_sha256']} locator={json.dumps(row['locator'], ensure_ascii=False)}\n"
-        block = header + row["text"] + "\n"
+        body = json.dumps({"table_evidence": row["table_evidence"], "supports": row["supports"]}, ensure_ascii=False) if "table_evidence" in row else row["text"]
+        block = header + body + "\n"
         if used + len(block) > budget:
-            if row.get("assertion_schema_version") == 2:
-                omissions.append({"chunk_id": row["chunk_id"], "reason": "complete-field-evidence-exceeds-budget"})
-            continue  # Do not further truncate an already sliced retrieval unit.
+            label = "field" if row.get("assertion_schema_version") == 2 else "layout" if row.get("structure_chunk_version") else "unit"
+            omissions.append({"chunk_id": row["chunk_id"], "reason": f"complete-{label}-evidence-exceeds-budget"})
+            continue  # Never truncate an evidence group to fit.
         blocks.append(block)
         selected.append({"citation_id": tag, "chunk_id": row["chunk_id"], "source_record_id": row["source_record_id"],
                          "source_sha256": row["source_sha256"], "locator": row["locator"],
+                         **({"supports": row["supports"], "semantic_status": row["table_evidence"]["semantic_status"]}
+                            if "table_evidence" in row else {}),
                          **({"supports": row["supports"], "value_state": row["value_state"],
                              "identity_status": row["identity_status"], "review_authentication": "unverified"}
                             if row.get("assertion_schema_version") == 2 else {})})
@@ -844,6 +907,10 @@ def resolve(root, chunk_id):
         raise ValueError("Citation source hash mismatch")
     _, artifact = load_record(root, unit["record_id"])
     supports = None
+    if "table_evidence" in unit:
+        supports = [resolve_anchor(root, a) for a in unit["supports"]]
+        if encode(supports) != encode(unit["supports"]):
+            raise ValueError("Indexed table supports mismatch")
     if unit.get("assertion_schema_version") == 2:
         assertions = read_json(artifact)
         validate_assertions(root, assertions)

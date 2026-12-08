@@ -32,8 +32,16 @@ async function show(row){
     if(current.kind==='field'){
       panel.append(el('p',`值状态：${current.value_state} · 身份：${current.identity_status} · 审核声明：${current.field.assessment}`));
     }
+    if(current.table_evidence){
+      const layout=current.table_evidence;
+      panel.append(el('p',`表头：${layout.header_status} · 跨页候选：${layout.continuation_candidates.length}（待确认）`));
+      panel.append(el('p','页上下文未分类；表头、工况与脚注适用性尚未做参数语义确认。'));
+      if(layout.boundaries.length)panel.append(el('pre',JSON.stringify(layout.boundaries)));
+    }
     const supports=data.supports??[{...current.locator,preview_record_id:current.preview_record_id}];
-    if(!supports.length)panel.append(el('p','此候选没有定位证据；保留 unknown，不代表 NC 或零。'));
+    if(!supports.length)panel.append(el('p',current.kind==='table'
+      ?'未获得可引用文本；保留结构与单元格空值，需要原页核对。'
+      :'此候选没有定位证据；保留 unknown，不代表 NC 或零。'));
     for(const support of supports)showSupport(panel,support);
     panel.append(el('pre',current.text));
   }catch(error){byId('error').textContent=error.message;}

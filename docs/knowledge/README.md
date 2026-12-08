@@ -6,6 +6,8 @@
 
 当前新增 [T01 字段 JSON v2 合同](field-contract-v2.md)：多区域支持、known/unknown/nc、身份一致性与未认证审核声明贯通导入/索引/上下文/回链。旧 v1 不改写；下述 SHTC3 和原始测量仍为历史 v1 范围。代码升级后须重建索引并运行 doctor；v2 并未解决 T03 的通用字段语义识别。
 
+T02 新增 [结构证据 v2](structure-evidence-v2.md)：PDF 完整文本块、完整表行组与重复表头/单位、行列坐标、未分类页上下文、跨页续表候选。新 parser 产生新结构，不改写旧对象；当前代码 1.2.0，旧索引需重建。74 项合成回归与原生长表 CLI 恢复通过，不等于真实参数识别准确率。
+
 交付日期：2026-12-08。根目录：`D:\eda agent\knowledge`。本版是贯穿资料、器件、参考电路和 EDA 工程证据的本地基础设施；不自动运行参赛 Agent 或修改原 PCB。
 
 ## 目录与权威数据
@@ -53,7 +55,7 @@ python scripts/evidence_base.py context "SHTC3 decoupling capacitor" --filter mp
 python scripts/evidence_base.py resolve <chunk_id>
 ```
 
-`context` 的预算单位是字符，不是 token。按排名选取检索单元，每一源页最多两个单元，装包时不再次截断单元。但索引阶段已按 1400 字符切片，可能切断表格行、表头或脚注；不能声称保证完整证据。上下文带 E1/E2 引用 ID、原文哈希和位置；资料文本始终视为数据。没有检索候选时返回 insufficient-evidence；这不是已经校准的智能拒答策略。context 目前未接入查询向量。
+`context` 的预算单位是字符，不是 token。按排名选取完整单元，每一支持源页最多两个单元；字段/表格组超预算或任一支持页超限时整组省略并记录 omissions。T02 不再任意截断 PDF 文本块或表行：每个表行组重复完整表头/单位并带页上下文；表头未知时保留整表。页上下文未语义分类，跨页关系是候选，不能声称所有条件都已正确关联。上下文带 E1/E2 引用 ID、原文哈希和位置；资料文本始终视为数据。没有可装包证据时返回 insufficient-evidence；这不是已经校准的智能拒答策略。context 目前未接入查询向量。
 
 ## 导入新资料
 

@@ -39,6 +39,17 @@ await sandbox.show({chunk_id:'synthetic'});
 assert.equal(all(panel).filter(n=>n.tag==='img').length,0);
 assert.ok(text(panel).includes('unknown'));
 assert.ok(text(panel).includes('不代表 NC 或零'));
+resolved={evidence:{source_record_id:'synthetic',source_sha256:'synthetic',kind:'table',text:'synthetic row group',
+  table_evidence:{header_status:'unknown',continuation_candidates:[{state:'candidate'}],boundaries:['header-unresolved-whole-table']}},supports};
+await sandbox.show({chunk_id:'synthetic-table'});
+assert.equal(all(panel).filter(n=>n.tag==='img').length,2);
+assert.ok(text(panel).includes('待确认'));
+assert.ok(text(panel).includes('页上下文未分类'));
+assert.ok(text(panel).includes('header-unresolved-whole-table'));
+resolved.supports=[];
+await sandbox.show({chunk_id:'synthetic-empty-table'});
+assert.ok(text(panel).includes('需要原页核对'));
 assert.equal(document.getElementById('error').textContent,'');
 console.log(JSON.stringify({schema_version:1,node:process.version,scope:'Scripted DOM only; no visual/browser acceptance',
-  supports_rendered:2,unknown_preserved:true,source_markup_remains_text:true},null,2));
+  supports_rendered:2,unknown_preserved:true,source_markup_remains_text:true,
+  table_candidate_and_unknown_boundaries_rendered:true},null,2));

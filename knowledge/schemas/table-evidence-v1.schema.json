@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Layout table retrieval evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "header_status", "header", "table", "context", "continuation_candidates", "boundaries", "semantic_status"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "header_status": {"enum": ["parser-detected", "unknown"]},
+    "header": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false,
+      "required": ["names", "bbox", "external"], "properties": {
+        "names": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
+        "bbox": {"$ref": "#/$defs/bbox"}, "external": {"type": "boolean"}}}]},
+    "table": {"type": "object", "additionalProperties": false,
+      "required": ["page", "block_id", "bbox", "row_indices", "rows", "row_cells"],
+      "properties": {
+        "page": {"type": "integer", "minimum": 1}, "block_id": {"type": "string", "minLength": 1},
+        "bbox": {"$ref": "#/$defs/bbox"},
+        "row_indices": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 0}},
+        "rows": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/cell"}}},
+        "row_cells": {"type": ["array", "null"], "items": {"type": "array", "items": {
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/bbox"}]}}}}},
+    "context": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["page", "block_id", "bbox", "text", "relation"], "properties": {
+        "page": {"type": "integer", "minimum": 1}, "block_id": {"type": "string"},
+        "bbox": {"$ref": "#/$defs/bbox"}, "text": {"type": "string"},
+        "relation": {"const": "page-context-unclassified"}}}},
+    "continuation_candidates": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["from", "to", "state", "reason"], "properties": {
+        "from": {"$ref": "#/$defs/location"}, "to": {"$ref": "#/$defs/location"},
+        "state": {"const": "candidate"}, "reason": {"const": "adjacent-pages-same-header-and-boundary-position"}}}},
+    "boundaries": {"type": "array", "uniqueItems": true, "items": {"enum": ["header-unresolved-whole-table", "row-geometry-unresolved-whole-table"]}},
+    "semantic_status": {"const": "layout-candidate-not-parameter-verification"}
+  },
+  "$defs": {
+    "cell": {"type": ["string", "number", "boolean", "null"]},
+    "bbox": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "location": {"type": "object", "additionalProperties": false, "required": ["page", "block_id"],
+      "properties": {"page": {"type": "integer", "minimum": 1}, "block_id": {"type": "string", "minLength": 1}}}
+  }
+}
