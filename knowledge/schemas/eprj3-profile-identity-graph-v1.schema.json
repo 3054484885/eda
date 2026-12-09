@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:eprj3-profile-identity-graph-v1",
+  "title": "EPRJ3 profile identity relation candidates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "assessment", "source", "views", "references", "electrical_semantics"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "eprj3-profile-identity-graph"},
+    "assessment": {"const": "candidate-structural-relations-unreviewed"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["manifest_observation_record_id", "snapshot_record_id", "manifest_sha256"],
+      "properties": {
+        "manifest_observation_record_id": {"$ref": "#/$defs/hash"},
+        "snapshot_record_id": {"$ref": "#/$defs/hash"},
+        "manifest_sha256": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "views": {
+      "type": "object", "additionalProperties": false,
+      "required": ["root_boards", "profile_state", "profile_collections", "root_profile_boards_comparison"],
+      "properties": {
+        "profile_state": {"enum": ["missing", "null", "wrong-type", "object"]},
+        "root_boards": {
+          "type": "object", "additionalProperties": false,
+          "required": ["state", "pointer", "json_type", "count", "ids"],
+          "properties": {
+            "state": {"enum": ["missing", "null", "wrong-type", "empty", "observed"]},
+            "pointer": {"const": "/boards"},
+            "json_type": {"enum": ["missing", "null", "boolean", "number", "string", "array", "object"]},
+            "count": {"type": ["integer", "null"], "minimum": 0},
+            "ids": {"type": "array", "items": {"$ref": "#/$defs/field"}}
+          }
+        },
+        "profile_collections": {
+          "type": "object", "additionalProperties": false,
+          "required": ["boards", "schematics", "sheets", "pcbs", "panels"],
+          "properties": {
+            "boards": {"$ref": "#/$defs/collection"},
+            "schematics": {"$ref": "#/$defs/collection"},
+            "sheets": {"$ref": "#/$defs/collection"},
+            "pcbs": {"$ref": "#/$defs/collection"},
+            "panels": {"$ref": "#/$defs/collection"}
+          }
+        },
+        "root_profile_boards_comparison": {"enum": ["not-comparable", "ids-unavailable", "duplicate-ids", "id-set-equal", "id-set-different"]}
+      }
+    },
+    "references": {"type": "array", "items": {"$ref": "#/$defs/reference"}},
+    "electrical_semantics": {"const": "not-inferred"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"},
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pointer", "state"],
+      "properties": {"pointer": {"type": "string"}, "state": {"enum": ["missing", "null", "empty-string", "present", "wrong-type"]}, "value": {}},
+      "allOf": [
+        {"if": {"properties": {"state": {"const": "missing"}}, "required": ["state"]}, "then": {"not": {"required": ["value"]}}},
+        {"if": {"properties": {"state": {"enum": ["null", "empty-string", "present", "wrong-type"]}}, "required": ["state"]}, "then": {"required": ["value"]}}
+      ]
+    },
+    "collection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["state", "pointer", "entries"],
+      "properties": {
+        "state": {"enum": ["missing", "null", "parent-unavailable", "wrong-type", "empty", "observed"]},
+        "pointer": {"type": "string"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}}
+      }
+    },
+    "entry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["map_key", "pointer", "json_type", "fields"],
+      "properties": {
+        "map_key": {"type": "string"},
+        "pointer": {"type": "string"},
+        "json_type": {"enum": ["object", "array", "string", "number", "boolean", "null"]},
+        "uuid": {"$ref": "#/$defs/field"},
+        "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}}
+      }
+    },
+    "reference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["source_collection", "source_pointer", "field_pointer", "field_name", "target_collection", "target_id", "target_pointers", "state", "interpretation"],
+      "properties": {
+        "source_collection": {"enum": ["schematics", "sheets", "pcbs"]},
+        "source_pointer": {"type": "string"},
+        "field_pointer": {"type": "string"},
+        "field_name": {"enum": ["board", "schematic_uuid"]},
+        "target_collection": {"enum": ["boards", "schematics"]},
+        "target_id": {},
+        "target_pointers": {"type": "array", "items": {"type": "string"}},
+        "state": {"enum": ["reference-missing", "reference-null", "reference-empty", "reference-wrong-type", "target-collection-unobserved", "target-id-ambiguous", "target-id-unresolved", "target-key-uuid-mismatch", "source-key-uuid-mismatch", "resolved-exact-id-candidate"]},
+        "interpretation": {"const": "Native field-name and exact UUID comparison only; design meaning unverified"}
+      }
+    }
+  }
+}

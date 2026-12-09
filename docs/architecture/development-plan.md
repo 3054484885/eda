@@ -2,6 +2,8 @@
 
 2026-12-09 EDA-R23 已完成并推送：为开源 EPRJ3 完整目录快照增加可选 JSON 来源声明，绑定仓库、精确 Git commit、项目相对路径、manifest 与许可证证据；19 项定向测试、493 项整仓测试和 D 盘 537 条记录/5930 单元索引 doctor 均通过。分支没有 CI 运行记录。此工程来源治理工作支持 S02/K01 与 E06 输入完整性，不是论文算法复现，也不代表许可证审查、模块理解或真实工程验收。见 [合同](../knowledge/eprj3-source-attestation-v1.md)、[阶段反馈](../progress/2026-12-09-EDA-R23.md) 与[验证证据](../development/evidence/eda-r23-validation.json)。
 
+2026-12-09 EDA-R25 推进 E06 的 EPRJ3 结构理解先决能力：[profile 身份关系候选图](../knowledge/eprj3-profile-identity-graph-v1.md) 从 R24 不可变观察生成可索引 JSON，保留顶层/profile 双视图，精确匹配 UUID 并显式返回不确定状态。四份 D 盘历史隔离样本共出现18个候选关系、16个唯一精确匹配、2个空引用，4份顶层与 profile board 集合均不同；它们不是竞赛案例或准确率评测。尚未核对真实宿主语义、实际源文件关系、模块/网络/封装、电气或四层板能力。验证与边界见[阶段反馈](../progress/2026-12-09-EDA-R25.md)和[机器证据](../development/evidence/eda-r25-validation.json)。
+
 2026-12-09 EDA-R22 完成本地扫描页 [OCR 候选接入](../knowledge/ocr-candidates-v1.md)：固定 RapidOCR/ONNX Runtime 和模型文件，候选 JSON 绑定来源 PDF、结构修订、页面图及回查坐标，并进入独立检索类型。6 项专项测试、488 项整仓测试及合成英文扫描页真实模型/索引/恢复链通过；未验证真实手册精度、中文/表格、参数语义或 EDA 工程。分支 `docs/core-architecture` 已发布且远端提交哈希核对一致；CI 工作流仅在 main push/PR 触发，此分支无 Actions run。见[阶段反馈](../progress/2026-12-09-EDA-R22.md)和[发布回执](../development/evidence/eda-r22-publication.json)。
 
 2026-12-09 EDA-R21 完成 M2/T05 的[原生来源字段 v4](../knowledge/native-fields-v4.md)：结构化 JSON 字段记录直接继承 binding/native 来源链，默认消费者依靠不可变父链自动失效；旧 v3 不改写，候选保持待复核。482 项整仓测试、真实资料隔离协议与只读独立审查的范围见[阶段反馈](../progress/2026-12-09-EDA-R21.md)。这不关闭模型识别、独立准确性评测或真实 EDA 工程验收。

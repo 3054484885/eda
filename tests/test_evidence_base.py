@@ -295,6 +295,34 @@ class EvidenceBaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unambiguous"):
             eb.observe_eprj3_manifest(self.root, ambiguous_snapshot["record_id"])
 
+    def test_eprj3_profile_graph_is_searchable_and_keeps_source_lineage(self):
+        project = self.base / "profile-graph-project"
+        project.mkdir()
+        manifest = {
+            "format": "folder", "boards": [],
+            "profile": {
+                "boards": {"B1": {"uuid": "B1"}},
+                "schematics": {"S1": {"uuid": "S1", "board": "B1"}},
+                "sheets": {"P1": {"uuid": "P1", "schematic_uuid": "S1"}},
+                "pcbs": {"PCB1": {"uuid": "PCB1", "board": "B1"}},
+                "panels": {},
+            },
+        }
+        (project / "Graph.eprj3").write_text(json.dumps(manifest), encoding="utf-8")
+        snapshot = eb.snapshot_project(self.root, project, "project://profile-graph")
+        observation = eb.observe_eprj3_manifest(self.root, snapshot["record_id"])
+        graph = eb.derive_eprj3_profile_graph(self.root, observation["record_id"])
+        record, path = eb.load_record(self.root, graph["record_id"])
+        self.assertEqual(record["kind"], "eda-profile-identity-graph")
+        self.assertEqual(record["derived_from"], observation["record_id"])
+        payload = eb.read_json(path)
+        self.assertEqual(payload["views"]["root_profile_boards_comparison"], "id-set-different")
+        self.assertEqual(len(payload["references"]), 3)
+        self.assertTrue(all(item["state"] == "resolved-exact-id-candidate" for item in payload["references"]))
+        eb.build_index(self.root)
+        hits = eb.search(self.root, "resolved-exact-id-candidate", mode="bm25")["results"]
+        self.assertIn(graph["record_id"], {item["record_id"] for item in hits})
+
     def _attested_project(self):
         repository = self.base / "source-repository"
         project = repository / "power"

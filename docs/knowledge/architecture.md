@@ -1,5 +1,7 @@
 # 基座架构、论文取舍与工业化验收要求
 
+EDA-R25 新增 [EPRJ3 profile 身份候选图](eprj3-profile-identity-graph-v1.md)：把显式字段 UUID 匹配作为候选引用归档，保留多视图差异和不确定性；四份历史样本不是比赛案例或电气验收。
+
 EDA-R24 将完整 EPRJ3 快照转换为 [结构观察 JSON](eprj3-manifest-observation-v1.md)，作为不可变派生记录绑定父工程、清单与 manifest 字节。字段路径和值是格式观察，未推断关系、模块或电气语义；真实工程兼容性与 E06 验收未关闭。
 
 公开检出说明：本文保留历史实施边界；本轮验证见 [T00 基线](../development/t00-baseline.md)。原论文及私有运行材料不随代码发布，JSON 优先决定见 [ADR-003](../architecture/json-foundation.md)。

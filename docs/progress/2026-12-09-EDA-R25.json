@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R25",
+  "title": "EPRJ3 profile 身份关系候选图与 JSON 证据链",
+  "date": "2026-12-09",
+  "status": "completed",
+  "scope": "从不可变 EPRJ3 manifest 观察记录生成保守、可索引的 profile UUID 关系候选图；不把结构匹配解释成设计或电气真值。",
+  "work_completed": [
+    "新增 eprj3-profile-identity-graph-v1 JSON Schema、投影模块和 derive-eprj3-profile-graph 命令，关系图作为新版本化派生记录保存并链接到 manifest 观察及完整工程快照。",
+    "分别保留 manifest 顶层 boards 与 profile 下 boards/schematics/sheets/pcbs/panels 视图，输出显式字段位置、集合状态、精确 UUID 候选和板 ID 集差异。",
+    "将缺失、null、空字符串、非字符串类型、重复目标、悬空目标及键/UUID 不一致保留为不同观察状态；电气语义固定为 not-inferred。",
+    "修正并测试非字符串 UUID/引用字段不得标记为 present 的类型状态边界；补充索引可检索与来源父链测试。",
+    "依据用户 JSON 优先决策推进 EPRJ3 结构层：JSON 承担可索引交换和派生观察，原始工程仍以完整多文件快照为证据，不把 SQLite 索引缓存当权威数据。"
+  ],
+  "problems": [
+    "R24 的结构观察尚未把 profile 内显式 UUID 字段投影成便于搜索和审阅的候选关系。",
+    "EPRJ3 manifest 的顶层与 profile 板视图在四份本地历史样本中均不相同，不能假定其中一个视图天然权威。",
+    "用户尚未确定首个立创开源社区四层电源工程，因此无法核验比赛工程关系语义或在当前 EDA 宿主中往返。"
+  ],
+  "solutions": [
+    "仅对明示为 uuid、board、schematic_uuid 的字符串执行精确 ID 比较，不用名称相似度、数组顺序或模型判断补齐关系。",
+    "将唯一精确匹配输出为 resolved-exact-id-candidate；保留异常和视图差异，让后续审查针对原 manifest JSON Pointer 回查。",
+    "通过合成负例和只读历史清单检查投影行为；所有候选保留 unreviewed，不提升为已审工程关系。"
+  ],
+  "next_goals": [
+    "取得并固定用户选定的开源四层电源 EPRJ3 完整工程及来源/许可证证据，生成不可变快照和 R24 观察记录。",
+    "把真实工程中的 profile UUID 候选与嘉立创 EDA 当前宿主只读 project-tree、关闭重开结果逐项对账，建立有来源的关系合同及失败案例。",
+    "在真实案例验证后再扩展模块识别至原理图连通、PCB 封装/焊盘映射和四层板约束；逐阶段明确哪些判断仍需工程师确认。"
+  ],
+  "validation": [
+    "定向命令 python -m unittest tests.test_eprj3_profile_graph tests.test_evidence_base -v：28 项通过，0 失败/错误；覆盖类型异常、重复/悬空引用、空/缺失/null、来源链与检索。",
+    "整仓命令 python -m unittest discover -s tests -v：502 项通过，0 失败/错误，用时 306.315 秒。",
+    "只读处理 D 盘四份历史隔离 EPRJ3 清单：18 条引用候选，16 条唯一精确 UUID 候选、2 条空引用；四份顶层与 profile board ID 集均不同。该组不是代表性数据集或准确率测试。",
+    "D 盘知识库 doctor：537 条记录、0 错误，SQLite integrity ok，版本 1.12.0；索引新鲜、实现新鲜、缓存和完整 5930 单元核验通过。机器证据见 eda-r25-validation.json。",
+    "真实比赛电源工程和本阶段 live-host project-tree 对账未执行；Git 远端发布将在提交后单独核验。"
+  ],
+  "remaining_limits": [
+    "UUID 相等只代表结构候选，未经实时宿主和工程来源核对，不证明对象身份、原理图/PCB 归属、文件链接或任何设计语义。",
+    "四个历史隔离夹具数量很少且并非独立标注集；其观察不能代表 EPRJ3 全版本兼容性或 AI 关系识别准确度。",
+    "本阶段不验证器件数据手册提取、模块电路识别、网表、四层布局布线、DRC、SPICE、制造文件或实物性能。",
+    "JSON 与 schema 提高了结构化交换和失败可见性，但不自行带来索引召回质量、模型准确度、审批身份或工业认证。"
+  ],
+  "research_basis": [
+    "DocEDA 的文档结构与电路拓扑分层思想作为保留可定位结构输入的背景；R25 没有复现其视觉/电路抽取算法。",
+    "Hardware Descriptions 关于保留原始结构并把厂商格式映射到公共表示的思路作为适配边界参考；本阶段只处理少数 EPRJ3 UUID 字段。",
+    "BEIR、MuaLLM 与 Lost in the Middle 不提供 EPRJ3 UUID 语义正确性的证据，本阶段不声称落实其检索评测、多模态 RAG 或长上下文方法。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/development-plan.md",
+    "docs/knowledge/architecture.md",
+    "docs/knowledge/eprj3-profile-identity-graph-v1.md"
+  ],
+  "evidence_refs": [
+    "knowledge/schemas/eprj3-profile-identity-graph-v1.schema.json",
+    "scripts/eprj3_profile_graph.py",
+    "scripts/evidence_base.py",
+    "tests/test_eprj3_profile_graph.py",
+    "tests/test_evidence_base.py",
+    "docs/development/evidence/eda-r25-validation.json"
+  ]
+}

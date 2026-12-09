@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R25 增加 [EPRJ3 profile 身份关系候选图](eprj3-profile-identity-graph-v1.md)：并列保留顶层/profile 板视图，仅按显式字段名和精确 UUID 生成候选边；重复、空、缺失、类型错误和键/UUID不一致分别报告，不赋予电气语义。四份历史隔离样本只用于开发适配。见 [阶段反馈](../progress/2026-12-09-EDA-R25.json)。
+
 EDA-R24 增加 [EPRJ3 manifest 结构观察](eprj3-manifest-observation-v1.md)：从已校验的完整工程快照导出版本化 JSON 派生记录，逐路径保留原始 manifest 的类型和值，并绑定父快照/清单/manifest 哈希。仅表示结构，不推断设计关系或电气语义；真实开源电源工程仍待选定。见 [阶段反馈](../progress/2026-12-09-EDA-R24.md)。
 
 EDA-R22 新增[扫描页 OCR 候选](ocr-candidates-v1.md)：固定本地 CPU OCR、版本化候选 JSON、页坐标/图像/模型来源绑定，并加入候选检索。分批页候选独立版本化，D 盘知识库与临时文件路径由实现约束。合成英文扫描页完成真实模型运行、跨批次检索和恢复；488 项整仓测试通过，未测真实手册准确率或工程参数正确性。见 [反馈](../progress/2026-12-09-EDA-R22.md)。

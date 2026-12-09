@@ -1,0 +1,72 @@
+{
+  "evidence_version": 1,
+  "phase_id": "EDA-R25",
+  "date": "2026-12-09",
+  "repository_branch": "docs/core-architecture",
+  "implementation_version": "1.12.0",
+  "synthetic_validation": {
+    "focused_command": "python -m unittest tests.test_eprj3_profile_graph tests.test_evidence_base -v",
+    "focused_result": "passed",
+    "focused_tests_run": 28,
+    "focused_failures": 0,
+    "focused_errors": 0,
+    "focused_duration_seconds": 9.413,
+    "full_command": "python -m unittest discover -s tests -v",
+    "full_result": "passed",
+    "full_tests_run": 502,
+    "full_failures": 0,
+    "full_errors": 0,
+    "full_duration_seconds": 306.315,
+    "added_failure_coverage": [
+      "non-string UUID and relation-field types remain explicit wrong-type states",
+      "missing, null, empty, duplicate, unresolved and key/UUID-mismatch cases stay distinct",
+      "candidate graph keeps source lineage and becomes searchable after index rebuild"
+    ]
+  },
+  "historical_fixture_observation": {
+    "method": "Read-only JSON parsing and in-memory projection; no fixture files modified",
+    "fixture_count": 4,
+    "fixtures": [
+      "AI Agent Test 20261207.eprj3 (EDA roundtrip)",
+      "AI Agent Test 20261207.eprj3 (PCB smoke)",
+      "AI Agent Test 20261207.eprj3 (SHTC3 refmodule)",
+      "SHTC3 Gold Circuit Fixture 20261207.eprj3"
+    ],
+    "reference_candidates": 18,
+    "reference_states": {
+      "resolved-exact-id-candidate": 16,
+      "reference-empty": 2
+    },
+    "root_profile_board_views_different": 4,
+    "evidence_limit": "Development compatibility observations only; not a representative set, semantic ground truth, accuracy benchmark, or competition power project"
+  },
+  "private_d_drive_store": {
+    "root": "D:/eda agent/knowledge",
+    "doctor": "passed",
+    "records_checked": 537,
+    "record_errors": 0,
+    "sqlite_integrity": "ok",
+    "implementation_version": "1.12.0",
+    "index_fresh": true,
+    "implementation_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "units": 5930,
+    "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+    "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+    "config_id": "914c2561fe7e82e5c55467d5fa5f5084c1316ccadc3976394a3dd204bb184c11"
+  },
+  "competition_project_validation": "not-run: user has not selected the four-layer power project",
+  "host_eda_validation": "not-run: no R25 live-host project-tree comparison",
+  "publication": {
+    "commit": null,
+    "remote_ref_verified": false,
+    "branch_ci_run": "not-triggered"
+  },
+  "claims_not_established": [
+    "EPRJ3 compatibility across software releases or all project families",
+    "meaning of a UUID candidate in the live host or correctness of sibling-file links",
+    "schematic connectivity, component/module semantics, PCB geometry, layer stack, DRC, simulation or electrical behavior",
+    "AI recognition accuracy or industrial certification"
+  ]
+}

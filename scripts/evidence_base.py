@@ -36,8 +36,9 @@ import structure_chunks as sc
 import field_semantics as fs
 import retrieval_evaluation as reval
 import semantic_vectors as sv
+import eprj3_profile_graph as epg
 
-VERSION = "1.11.0"
+VERSION = "1.12.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
@@ -1303,6 +1304,38 @@ def observe_eprj3_manifest(root, snapshot_record_id):
             "scope": "Manifest structure only; no component, connectivity, or electrical semantics inferred"}
 
 
+def derive_eprj3_profile_graph(root, observation_record_id):
+    """Archive conservative exact-ID candidates from an immutable manifest observation."""
+    require_write_scope(root)
+    observation_record_id = kb.checked_id(observation_record_id)
+    parent, source = load_record(root, observation_record_id)
+    if parent["kind"] != "eda-manifest-observation":
+        raise ValueError("Parent record must be an EPRJ3 manifest observation")
+    observation = read_json(source)
+    observation_schema = Path(__file__).resolve().parents[1] / "knowledge/schemas/eprj3-manifest-observation-v1.schema.json"
+    configuration_validator(observation_schema).validate(observation)
+    graph = epg.derive(observation, observation_record_id)
+    schema = Path(__file__).resolve().parents[1] / "knowledge/schemas/eprj3-profile-identity-graph-v1.schema.json"
+    configuration_validator(schema).validate(graph)
+    scratch = Path(root).resolve() / ".runtime" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+        path = Path(tmp) / "profile-identity-graph.json"
+        path.write_bytes(encode(graph))
+        record_id = kb.add(root, path, "evidence://eprj3-profile-identity-graph/" + observation_record_id,
+                           status="unverified", kind="eda-profile-identity-graph",
+                           derived_from=observation_record_id,
+                           metadata={"assessment": graph["assessment"],
+                                     "reference_candidates": len(graph["references"])})
+    states = {}
+    for ref in graph["references"]:
+        states[ref["state"]] = states.get(ref["state"], 0) + 1
+    return {"ok": True, "record_id": record_id, "parent_record_id": observation_record_id,
+            "reference_candidates": len(graph["references"]), "reference_states": states,
+            "board_views": graph["views"]["root_profile_boards_comparison"],
+            "scope": "Exact native UUID candidates only; no design or electrical semantics inferred"}
+
+
 def read_json_from_bytes(data):
     try:
         return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_json_object,
@@ -1435,6 +1468,8 @@ def main():
     p.add_argument("--attestation", type=Path, help="Versioned JSON source declaration for an open-source EPRJ3 project")
     p = sub.add_parser("observe-eprj3-manifest")
     p.add_argument("snapshot_record_id", help="Immutable eda-project-bundle record ID")
+    p = sub.add_parser("derive-eprj3-profile-graph")
+    p.add_argument("observation_record_id", help="Immutable EPRJ3 manifest observation record ID")
     args = parser.parse_args()
     root = args.root.resolve()
     try:
@@ -1481,6 +1516,8 @@ def main():
             result = snapshot_project(root, args.directory, args.uri, args.attestation)
         elif args.command == "observe-eprj3-manifest":
             result = observe_eprj3_manifest(root, args.snapshot_record_id)
+        elif args.command == "derive-eprj3-profile-graph":
+            result = derive_eprj3_profile_graph(root, args.observation_record_id)
         else:
             result = restore(args.archive, args.destination)
     except (ValueError, OSError, KeyError, sqlite3.Error, ImportError, ValidationError, zipfile.BadZipFile) as exc:
