@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Unreviewed wish assertions; structure is not semantic approval",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "claims", "questions"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "kind": {"const": "wish-candidates"},
+    "claims": {
+      "type": "array", "maxItems": 24,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "quote", "assertion"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+          "quote": {"$ref": "#/$defs/text"},
+          "assertion": {
+            "oneOf": [
+              {"$ref": "#/$defs/quantity"},
+              {"$ref": "#/$defs/dimensions"},
+              {"$ref": "#/$defs/intent"},
+              {"$ref": "#/$defs/lock"},
+              {"$ref": "#/$defs/unresolved"}
+            ]
+          }
+        }
+      }
+    },
+    "questions": {"type": "array", "maxItems": 24, "items": {"$ref": "#/$defs/text"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S"},
+    "number": {"type": "string", "maxLength": 64, "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)$"},
+    "conditions": {
+      "type": "array", "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["quote", "mode", "duration"],
+        "properties": {
+          "quote": {"$ref": "#/$defs/text"},
+          "mode": {"enum": ["continuous", "peak", "other", "unknown"]},
+          "duration": {
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["value", "unit"],
+                "properties": {
+                  "value": {"$ref": "#/$defs/number"},
+                  "unit": {"enum": ["s", "ms", "us"]}
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "quantity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "parameter", "relation", "values", "unit", "conditions"],
+      "properties": {
+        "kind": {"const": "quantity"},
+        "parameter": {"enum": ["input_voltage", "output_voltage", "output_current", "supply_voltage", "cost", "pcb_layers"]},
+        "relation": {"enum": ["exact", "upper-bound", "lower-bound", "closed-range", "one-of"]},
+        "values": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/number"}},
+        "unit": {"enum": ["V", "mV", "uV", "A", "mA", "uA", "CNY", "count"]},
+        "conditions": {"$ref": "#/$defs/conditions"}
+      }
+    },
+    "dimensions": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "relation", "axes"],
+      "properties": {
+        "kind": {"const": "dimensions"},
+        "relation": {"enum": ["exact", "upper-bound"]},
+        "axes": {
+          "type": "array", "minItems": 2, "maxItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "value", "unit"],
+            "properties": {
+              "name": {"enum": ["width", "height", "length", "thickness", "unspecified"]},
+              "value": {"$ref": "#/$defs/number"},
+              "unit": {"enum": ["mm", "cm", "m"]}
+            }
+          }
+        }
+      }
+    },
+    "intent": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "polarity", "description"],
+      "properties": {
+        "kind": {"const": "intent"},
+        "polarity": {"enum": ["require", "forbid", "unknown"]},
+        "description": {"$ref": "#/$defs/text"}
+      }
+    },
+    "lock": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "entity_quote", "property"],
+      "properties": {
+        "kind": {"const": "lock"},
+        "entity_quote": {"$ref": "#/$defs/text"},
+        "property": {"enum": ["position", "orientation", "part", "connection", "other"]}
+      }
+    },
+    "unresolved": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "reason"],
+      "properties": {
+        "kind": {"const": "unresolved"},
+        "reason": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}
