@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R79",
+  "date": "2026-12-10",
+  "baseline_commit": "ab1586d5b0d34602bf3cc85160a8d85167aca60f",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "K01 document and engineering understanding",
+      "K02 evidence review and module catalogue",
+      "S05 module adaptation",
+      "A01 professional EDA adapter"
+    ],
+    "progress": "Actually read professional EPRU with source clock and normalized identity, independently verify and archive for module extraction",
+    "next_consumer": "Explicit v2 native schematic inventory and same-source ENET/module evidence consumers; not yet connected",
+    "milestones": "M0-M6 remain open",
+    "experiment_acceptance": {
+      "E06 case understanding and migration": "Prerequisite real native static input now observed; no module adaptation or engineering acceptance. E06 remains not-accepted."
+    }
+  },
+  "platform": {
+    "state": "offline-real-native-input-verified-host-not-run",
+    "path": "Real EPRO2 member EPRU; compiled TypeScript observation and independent Python reconstruction",
+    "host_open_edit_save_reopen": "not-run",
+    "native_payload_schema": "not-accepted; prior187 strict required diagnostics remain",
+    "electrical_copper_manufacturing": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "official_url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "access": {
+      "decoded_html_sha256": "4e43d12986e7192268250f709553af721cf0672db16d626301fbfba1b104d349",
+      "http_status": 200,
+      "scope": "Decoded HTML observation; not signed rules or raw HTTP bytes",
+      "terms": {
+        "案例": true,
+        "增量改版": true,
+        "至少": true,
+        "许愿式硬件开发": true,
+        "制造文件": true
+      },
+      "checked_at": "2026-12-10T05:06:43.2369152+08:00"
+    },
+    "requirements": {
+      "wish decomposition and active selection": "not-accepted",
+      "cost and structural constraints": "not-accepted",
+      "editable SCH and four-layer PCB": "not-accepted",
+      "BOM and manufacturing files": "not-accepted",
+      "locked incremental engineering changes": "not-accepted",
+      "electrical manufacturing and affected metrics reverification": "not-accepted",
+      "Chinese documentation, continuous Git history, at least three runnable cases, demonstration/errors and model run evidence": "not-accepted as complete submission"
+    },
+    "wording_limit": "Official at-least-three runnable cases is distinct from internal end-to-end hardware acceptance; no claim that official requires three full hardware projects"
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Representation/source/revision separation motivates evidence retention; not algorithm reproduction",
+    "BEIR MuaLLM Lost-in-the-Middle": "No retrieval or model-effect claim added in this format task",
+    "Unicode protocol and language choice": "Engineering contract decisions, not paper results"
+  },
+  "publication": "Only adapter/verifier code, synthetic tests, Unicode derived mapping with notice, contracts and sanitized reports; licensed design originals, full observed payloads, canonical records/runtime/backups excluded"
+}

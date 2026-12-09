@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R79",
+  "date": "2026-12-10",
+  "title": "真实专业版原生静态归档读取与独立证据恢复",
+  "status": "in_progress",
+  "scope": "推进真实原生内容到模块理解的前置输入；保留完整赛题及M0-M6未完成状态。",
+  "work_completed": [
+    "新增显式native-static-archive-v2及编译后CLI，实际读取263文档/14897记录/14634对象，保留原件、创建时钟、客户端、原始与规范身份及字节定位。",
+    "新增独立Python全量重建校验与既有基座归档恢复入口；真实原件/规范表/完整报告恢复后字节、来源关系和状态一致，诊断不进入检索。",
+    "固定Unicode17默认全大写映射，附官方来源指纹和Unicode-3.0许可，避免跨语言及运行时版本不同造成身份误判。",
+    "通过现有CLI新增3条pipeline-run/unverified记录进入原有主基座；双索引重建、doctor及5930单元完整核验通过，记录总数552。"
+  ],
+  "problems": [
+    "实际归档有firstTicket、NET/RULE_SELECTOR和263文档，超过旧v1支持；不能通过删除字段或假设历史覆盖语义修复。",
+    "独立审查发现PythonUnicode16与NodeUnicode17有28个映射差异，直接调用各自upper可能错判网名身份。",
+    "独立审查发现Python最初接受REVOKE/PEND及数组ID深度49/解码孤立代理字符，跨语言边界不一致。",
+    "官方宿主全D打开保存重开、原生载荷schema严格差异、同源模块消费和首选四层电源仍未验收。",
+    "私有衔接实验中，旧原理图库存遇到10个NO_CONNECT复合父身份属性而拒绝，尚不能直接消费真实原生模块。"
+  ],
+  "solutions": [
+    "新增有界唯一记录静态读取，不修改旧v1；协作更新、撤销、空墓碑、别名和重复身份明确拒绝，不冒充通用历史重放。",
+    "共享固定规范表，独立从官方UnicodeData/SpecialCasing重建1580项，并对1112064个Unicode标量与Node17穷举比较，差异0。",
+    "Python复用有界value解析处理数组ID，并拒绝REVOKE/PEND；失败测试与独立跨语言反例复验关闭缺陷。",
+    "将未支持能力、旧严格原件187项缺失诊断与下一业务消费者写进合同及规划/平台/赛题审计，不降级为工程通过。",
+    "保留这些属性及失败诊断，未拆字符串猜NC或跳过检查；将精确复合身份和适用性作为下一消费者缺口。"
+  ],
+  "validation": [
+    "最终完整Python回归773项通过，555.049秒；实际日志保留.runtime/r79/python-regression.log。",
+    "适配器构建与251项测试通过，新增TS专项15项；Python专项11项及独立TS对抗54例通过。",
+    "真实编译CLI与优化模式Python独立重建通过；每条原文定位核验、真实资料恢复、双doctor和0检索单元通过。",
+    "独立AI代码审查approve-code-with-declared-limits，无未关闭阻塞；不是人审、AI准确率或工业验收。"
+  ],
+  "remaining_limits": [
+    "旧原理图库存和模块消费者不隐式升级为v2；尚未完成真实模块功能识别/适用性判断。",
+    "共享Unicode表正确性另行对照规范与Node，跨语言消费者使用共享表不算两次独立规范推导。",
+    "元数据uppercase来源引用不新增自动多父依赖失效语义；工程全依赖、物理脚和电气连接未知。",
+    "真实嘉立创宿主、四层电源、BOM制造、物理保锁改版和完整赛题均未验收。"
+  ],
+  "research_basis": [
+    "承接DocEDA/Hardware Descriptions启发的表示与出处分离；静态归档读取不是其算法复现或效果实验。",
+    "本轮不改变MuaLLM/BEIR/Lost-in-the-Middle相关检索与模型效果结论；协议/Unicode/语言规则是工程决定。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r79-native-static-v2.json",
+    "docs/development/evidence/eda-r78-native-protocol.json",
+    "docs/development/audits/eda-r79-alignment.json",
+    "docs/eda/native-static-archive-v2.md"
+  ],
+  "next_goals": [
+    "将显式v2原生来源接入原理图库存和同源ENET/模块证据消费，保留精确库身份和物理映射未知。",
+    "继续建立受支持的全D官方宿主打开编辑保存重开路径。",
+    "收到用户选定的四层电源工程后开展真实模块提取、手册对照、适用性及业务闭环验收。"
+  ]
+}

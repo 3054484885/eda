@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R79",
+  "date": "2026-12-10",
+  "scope": "Actual professional native static archive read; not schema/host/engineering acceptance",
+  "actual_source": {
+    "sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "bytes": 4131434,
+    "repository": "swingstate/openbattery-hub",
+    "revision": "318d573ba75edd138b06d12b327720457bddc678",
+    "input_role": "development input, not user-selected four-layer power case",
+    "license": "CERN-OHL-S-2.0; scope retained from R77"
+  },
+  "observation": {
+    "document_count": 263,
+    "record_count": 14897,
+    "atom_count": 14634,
+    "first_ticket_count": 146,
+    "normalized_identity_count": 150,
+    "document_types": {
+      "BLOB": 1,
+      "BOARD": 1,
+      "CONFIG": 1,
+      "DEVICE": 92,
+      "FOOTPRINT": 115,
+      "PCB": 1,
+      "SCH": 1,
+      "SCH_PAGE": 1,
+      "SYMBOL": 50
+    },
+    "atom_types": {
+      "ACTIVE_LAYER": 116,
+      "ARC": 13,
+      "ATTR": 2859,
+      "BLOB": 1,
+      "BOSS": 16,
+      "CANVAS": 167,
+      "CIRCLE": 1,
+      "COMPONENT": 192,
+      "CREASE": 2,
+      "DOCHEAD": 263,
+      "ELE_PLACEHOLDER": 1786,
+      "ELLIPSE": 3,
+      "FILL": 1546,
+      "LAYER": 2365,
+      "LAYER_PHYS": 36,
+      "LINE": 951,
+      "META": 262,
+      "META_MODIFY": 1,
+      "NET": 72,
+      "OBJ": 1,
+      "PAD": 783,
+      "PAD_NET": 279,
+      "PANELIZE": 4,
+      "PART": 50,
+      "PIN": 245,
+      "POLY": 1302,
+      "POUR": 14,
+      "POURED": 13,
+      "PREFERENCE": 4,
+      "PRIMITIVE": 146,
+      "RECT": 38,
+      "REGION": 12,
+      "RULE": 60,
+      "RULE_SELECTOR": 78,
+      "RULE_TEMPLATE": 4,
+      "SHELL": 1,
+      "SHELL_ENTITY": 46,
+      "SILK_OPTS": 8,
+      "STRING": 4,
+      "TABLE": 1,
+      "TEARDROP": 433,
+      "TEXT": 54,
+      "VIA": 489,
+      "WIRE": 176
+    }
+  },
+  "actual_report": {
+    "sha256": "2b0e9b3ce673cd97e209fb9a1dd1e9282d4a60b3bbb3cb799a65b7c959acd33b",
+    "bytes": 29134905,
+    "visibility": "private D runtime; not in public Git"
+  },
+  "independent_verification": {
+    "optimized_python_rebuild": true,
+    "all_row_locators_checked": 14897,
+    "unicode_mapping_entries": 1580,
+    "unicode_scalars_compared": 1112064,
+    "unicode_mapping_differences": 0,
+    "ai_review": "approve-code-with-declared-limits; not human review"
+  },
+  "archive_restore": {
+    "scope": "Native source/observation archive restore; not executable EDA project restore",
+    "source_record_id": "85f6f5aae3f7ac4fb14a1fa9bc082f088a285ef4412c69561dc69c28e8e17c75",
+    "uppercase_record_id": "6aa7673aaf26b81e6c398832c99cab0c0473d4209cbb9c8543f2c49d3a372655",
+    "report_record_id": "8ca2f60e326fbbc976eb1ff5ece45e94c204ad70dce48389e9a9f6f2fc7440d7",
+    "source_bytes_equal": true,
+    "uppercase_bytes_equal": true,
+    "report_bytes_equal": true,
+    "derivation_preserved": true,
+    "state_preserved": true,
+    "search_units": 0,
+    "original_doctor_ok": true,
+    "restored_doctor_ok": true,
+    "backup_files": 6
+  },
+  "canonical_store": {
+    "root": "D:/eda agent/knowledge",
+    "new_records": [
+      {
+        "label": "native-source",
+        "record_id": "0e37959a228974d55188e6d2ed9d5f5ec113f2f8150204e7884b0a3cca20a867",
+        "artifact_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab"
+      },
+      {
+        "label": "unicode-map",
+        "record_id": "ab35398907afb06471895517a047e0f6687240e1f5617bf1ca56ad2fb7a1eec8",
+        "artifact_sha256": "284ee062d00dd9f8a330ed9de97c17515132718cba13e6d24ba319c2b3ef1658"
+      },
+      {
+        "label": "native-observation",
+        "record_id": "e2e8f31553b6ce905136d0093f8b53a96756e6c15075ab9e122c4d422863a7fb",
+        "artifact_sha256": "2b0e9b3ce673cd97e209fb9a1dd1e9282d4a60b3bbb3cb799a65b7c959acd33b"
+      }
+    ],
+    "records_checked": 552,
+    "search_units": 5930,
+    "index_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "record_status": "unverified",
+    "record_kind": "pipeline-run",
+    "exclusion": "All three new records excluded from searchable text",
+    "dependency_limit": "Metadata reference to uppercase record is not new automatic multiparent invalidation behavior"
+  },
+  "validation": {
+    "adapter_tests": 251,
+    "focused_ts_tests": 15,
+    "focused_python_tests": 11,
+    "independent_adverse_ts_cases": 54,
+    "python_full_regression": {
+      "passed": 773,
+      "failed": 0,
+      "seconds": 555.049,
+      "log": ".runtime/r79/python-regression.log"
+    }
+  },
+  "private_evidence_directory": "D:/gptwork/eda-core/eda/.runtime/r79",
+  "limits": [
+    "v1 parser and module consumers unchanged",
+    "No native payload schema validation or dependency closure",
+    "No topology/physical pin/host persistence verification",
+    "No model experiment or accuracy measurement",
+    "No four-layer power or full contest acceptance"
+  ],
+  "next_consumer_experiment": {
+    "state": "failed",
+    "scope": "Private experiment replacing only existing compiled schematic inventory parser binding with v2 parsed documents; production unchanged",
+    "error": "Unknown native attribute parent",
+    "documents_considered": 51,
+    "attributes_considered": 2430,
+    "unresolved_composite_parent_attributes": 10,
+    "attribute_key": "NO_CONNECT",
+    "meaning": "Attribute preserved; no automatic compound identity/NC semantics accepted"
+  }
+}
