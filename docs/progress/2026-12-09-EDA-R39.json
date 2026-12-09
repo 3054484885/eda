@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R39",
+  "title": "真实库采集前的官方接口与宿主现态核查",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "推进真实库采集，记录当前断连与安装内官方文档合同，不关闭R36/R38或真实工程验收。",
+  "work_completed": [
+    "实际执行八项固定只读诊断，并由Python校验报告一致性。",
+    "取得Device/Symbol/Footprint及五项读取方法、六项返回类型的安装内文档。",
+    "明确跨库关联、子部件默认和几何单位差异，形成采集实施要求。"
+  ],
+  "problems": [
+    "当前宿主连接与会话不可用，不能运行真实库读取。",
+    "旧编号快照缺少真实原始响应、跨库关系与子部件完整性证据。",
+    "PowerShell直接重定向为空，错误--method参数仅返回类列表。"
+  ],
+  "solutions": [
+    "使用已有Node无shell捕获器重新查询并保留响应、退出码和哈希。",
+    "正确使用--method-name，只有纠正后的响应作为方法证据；断连状态明确保留。"
+  ],
+  "next_goals": [
+    "实现TS固定只读采集器，显式会话/工程/器件身份围栏，保留原始响应。",
+    "分别跟随关联库UUID；多子部件逐个读取，禁止默认首部件冒充完整。",
+    "真实宿主连通后验证数据并接R38；四层电源工程闭环仍待完成。"
+  ],
+  "validation": [
+    "实际原生只读探测完成，独立JSON校验器contract_consistent=true；连接与会话均unavailable。",
+    "三类、五方法和六类型文档均捕获completed/exit0；这是静态文档证据。",
+    "无代码行为变更，未重复全仓回归；上一R38为583项通过。"
+  ],
+  "remaining_limits": [
+    "未读取真实库、未证明物理pin-pad对应、未执行设计写入或保存重载。",
+    "库几何API为beta；文档存在不证明现场运行成功。"
+  ],
+  "research_basis": [
+    "P1/P5的结构/身份保留启发证据分层；本轮接口与单位规则来自安装内官方文档，非论文实验结果。"
+  ],
+  "architecture_refs": [
+    "docs/eda/library-capture-design-v1.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r39-library-api.json",
+    "adapters/jlceda/src/probe.ts",
+    "scripts/verify_jlceda_probe.py"
+  ]
+}

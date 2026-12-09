@@ -1,0 +1,1144 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R39",
+  "scope": "Installed official CLI documentation and disconnected host diagnostic; no live library response",
+  "binary": {
+    "path": "D:\\Program Files\\lceda-pro\\lceda-pro.exe",
+    "sha256_before": "ab34256a7f63a491f642ec8a5183adf04cc581c4c153191f777a0c16df8f0814",
+    "sha256_after": "ab34256a7f63a491f642ec8a5183adf04cc581c4c153191f777a0c16df8f0814",
+    "unchanged": true
+  },
+  "configuration": {
+    "timeout_ms": 5000,
+    "max_output_bytes_per_command": 4194304,
+    "transport": "native-cli",
+    "shell": false,
+    "retries": 0,
+    "node_version": "v24.18.0"
+  },
+  "summary": {
+    "connection": "unavailable",
+    "session_inventory": "unavailable",
+    "capabilities": {
+      "persistence": {
+        "documentation": "listed",
+        "runtime": "not-run"
+      },
+      "consistency": {
+        "documentation": "not-listed",
+        "runtime": "not-run"
+      }
+    },
+    "project_observation": "not-run",
+    "design_content": "unknown",
+    "persistence_verification": "not-run",
+    "electrical_verification": "not-run",
+    "state": "completed"
+  },
+  "probe_sha256": "cc650a0a123d84f62a1c84a5b0cc20a585fe70eb2abfda2e99b9bf6c4d02acb8",
+  "documentation_captures": {
+    "ILIB_DeviceAssociationItem-capture.json": {
+      "sha256": "9d1f1131ae3d6522790ea87519515487a87d8a89fc0bffa33799ffc759f1ce3e",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "name": "ILIB_DeviceAssociationItem",
+          "comment": "器件关联符号、封装属性",
+          "visibility": "public",
+          "fields": [
+            {
+              "name": "symbolType",
+              "type": "ELIB_SymbolType",
+              "comment": "符号类型",
+              "required": true,
+              "deprecated": "请使用 {@link ILIB_DeviceSearchItem.symbol | symbol} 替代",
+              "enumValues": {
+                "COMPONENT": 2,
+                "NET_FLAG": 18,
+                "NET_PORT": 19,
+                "DRAWING": 20,
+                "NON_ELECTRICAL": 21,
+                "SHORT_CIRCUIT_FLAG": 22,
+                "OFF_PAGE_CONNECTOR": 25,
+                "DIFFERENTIAL_PAIRS_FLAG": 31,
+                "CBB_SYMBOL": 17
+              },
+              "writeAs": "ELIB_SymbolType.COMPONENT"
+            },
+            {
+              "name": "symbolUuid",
+              "type": "string",
+              "comment": "符号 UUID",
+              "required": true,
+              "deprecated": "请使用 {@link ILIB_DeviceSearchItem.symbol | symbol} 替代"
+            },
+            {
+              "name": "symbol",
+              "type": "{ type: ELIB_SymbolType; uuid: string; libraryUuid: string }",
+              "comment": "符号",
+              "required": true
+            },
+            {
+              "name": "footprintUuid",
+              "type": "string",
+              "comment": "封装 UUID",
+              "required": true,
+              "deprecated": "请使用 {@link ILIB_DeviceSearchItem.footprint | footprint} 替代"
+            },
+            {
+              "name": "footprint",
+              "type": "{ uuid: string; libraryUuid: string }",
+              "comment": "封装",
+              "required": false
+            },
+            {
+              "name": "images",
+              "type": "Array<string>",
+              "required": false
+            }
+          ]
+        },
+        "logs": [],
+        "durationMs": 140
+      }
+    },
+    "ILIB_DeviceItem-capture.json": {
+      "sha256": "221de8f67c2cf42e5c902aec519e165173fec340ef7599f91dc97e13498aee81",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "name": "ILIB_DeviceItem",
+          "comment": "器件属性",
+          "visibility": "public",
+          "fields": [
+            {
+              "name": "libraryType",
+              "type": "\"3\"",
+              "comment": "库类型",
+              "required": true
+            },
+            {
+              "name": "uuid",
+              "type": "string",
+              "comment": "器件 UUID",
+              "required": true
+            },
+            {
+              "name": "libraryUuid",
+              "type": "string",
+              "comment": "所属库 UUID",
+              "required": true
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "comment": "器件名称",
+              "required": true
+            },
+            {
+              "name": "classification",
+              "type": "ILIB_ClassificationIndex | Array<string>",
+              "comment": "器件分类",
+              "required": false
+            },
+            {
+              "name": "association",
+              "type": "ILIB_DeviceAssociationItem",
+              "comment": "关联",
+              "required": true
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "comment": "描述",
+              "required": false
+            },
+            {
+              "name": "property",
+              "type": "ILIB_DeviceExtendPropertyItem",
+              "comment": "扩展属性",
+              "required": true
+            },
+            {
+              "name": "subPartNames",
+              "type": "Array<string>",
+              "comment": "子部件名称数组（多子部件器件会真实填充，如 `['A', 'B']`；单子部件器件为空数组）",
+              "required": true
+            }
+          ]
+        },
+        "logs": [],
+        "durationMs": 161
+      }
+    },
+    "ILIB_FootprintGeometry-capture.json": {
+      "sha256": "9580b723c85614569face3ce629ca54f23066d08ecb273dcfbc8d6e382421e21",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "name": "ILIB_FootprintGeometry",
+          "comment": "封装几何",
+          "remarks": "供外部布局器在写入 PCB 前完成摆放、间距校验与自动布线前置计算，\n避免逐个焊盘调用查询接口带来的往返开销",
+          "visibility": "public",
+          "fields": [
+            {
+              "name": "uuid",
+              "type": "string",
+              "comment": "封装 UUID",
+              "required": true
+            },
+            {
+              "name": "bodyBBox",
+              "type": "IPCB_DocumentBBox",
+              "comment": "本体包围盒",
+              "required": true,
+              "inlineType": {
+                "type": "object",
+                "properties": {
+                  "minX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "左边界 X 坐标"
+                  },
+                  "minY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "下边界 Y 坐标"
+                  },
+                  "maxX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "右边界 X 坐标"
+                  },
+                  "maxY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "上边界 Y 坐标"
+                  }
+                },
+                "required": [
+                  "minX",
+                  "minY",
+                  "maxX",
+                  "maxY"
+                ],
+                "additionalProperties": false,
+                "x-visibility": "public",
+                "x-remarks": "坐标系为 PCB 自身坐标系，坐标单位为 **mil**；\n`minX <= maxX`、`minY <= maxY`\n\n与原理图侧的 {@link ISCH_DocumentBBox} 结构相同但单位不同，两者不可混用",
+                "$comment": "轴对齐包围盒"
+              }
+            },
+            {
+              "name": "fullBBox",
+              "type": "IPCB_DocumentBBox",
+              "comment": "整体包围盒",
+              "required": true,
+              "inlineType": {
+                "type": "object",
+                "properties": {
+                  "minX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "左边界 X 坐标"
+                  },
+                  "minY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "下边界 Y 坐标"
+                  },
+                  "maxX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "右边界 X 坐标"
+                  },
+                  "maxY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "上边界 Y 坐标"
+                  }
+                },
+                "required": [
+                  "minX",
+                  "minY",
+                  "maxX",
+                  "maxY"
+                ],
+                "additionalProperties": false,
+                "x-visibility": "public",
+                "x-remarks": "坐标系为 PCB 自身坐标系，坐标单位为 **mil**；\n`minX <= maxX`、`minY <= maxY`\n\n与原理图侧的 {@link ISCH_DocumentBBox} 结构相同但单位不同，两者不可混用",
+                "$comment": "轴对齐包围盒"
+              }
+            },
+            {
+              "name": "courtyardBBox",
+              "type": "IPCB_DocumentBBox",
+              "comment": "占位区域包围盒",
+              "required": false,
+              "inlineType": {
+                "type": "object",
+                "properties": {
+                  "minX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "左边界 X 坐标"
+                  },
+                  "minY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "下边界 Y 坐标"
+                  },
+                  "maxX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "右边界 X 坐标"
+                  },
+                  "maxY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "上边界 Y 坐标"
+                  }
+                },
+                "required": [
+                  "minX",
+                  "minY",
+                  "maxX",
+                  "maxY"
+                ],
+                "additionalProperties": false,
+                "x-visibility": "public",
+                "x-remarks": "坐标系为 PCB 自身坐标系，坐标单位为 **mil**；\n`minX <= maxX`、`minY <= maxY`\n\n与原理图侧的 {@link ISCH_DocumentBBox} 结构相同但单位不同，两者不可混用",
+                "$comment": "轴对齐包围盒"
+              }
+            },
+            {
+              "name": "pads",
+              "type": "Array<ILIB_FootprintPadGeometry>",
+              "comment": "焊盘几何列表",
+              "required": true
+            },
+            {
+              "name": "model3DBBox",
+              "type": "IPCB_DocumentBBox",
+              "comment": "3D 模型包围盒",
+              "required": false,
+              "inlineType": {
+                "type": "object",
+                "properties": {
+                  "minX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "左边界 X 坐标"
+                  },
+                  "minY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "下边界 Y 坐标"
+                  },
+                  "maxX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "右边界 X 坐标"
+                  },
+                  "maxY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "上边界 Y 坐标"
+                  }
+                },
+                "required": [
+                  "minX",
+                  "minY",
+                  "maxX",
+                  "maxY"
+                ],
+                "additionalProperties": false,
+                "x-visibility": "public",
+                "x-remarks": "坐标系为 PCB 自身坐标系，坐标单位为 **mil**；\n`minX <= maxX`、`minY <= maxY`\n\n与原理图侧的 {@link ISCH_DocumentBBox} 结构相同但单位不同，两者不可混用",
+                "$comment": "轴对齐包围盒"
+              }
+            }
+          ]
+        },
+        "logs": [],
+        "durationMs": 163
+      }
+    },
+    "ILIB_FootprintPadGeometry-capture.json": {
+      "sha256": "8797e38b68dcc548ed76e582689729bada055846a96c0cbe178285c759a7a07d",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "name": "ILIB_FootprintPadGeometry",
+          "comment": "封装焊盘几何",
+          "remarks": "坐标为封装自身坐标系，单位为 mil，原点位于封装锚点；\n旋转与尺寸均为焊盘自身参数，未叠加封装旋转",
+          "visibility": "public",
+          "fields": [
+            {
+              "name": "padId",
+              "type": "string",
+              "comment": "焊盘 ID（封装内唯一）",
+              "required": true
+            },
+            {
+              "name": "padNumber",
+              "type": "string",
+              "comment": "焊盘编号，如 `1` / `A1`",
+              "required": true
+            },
+            {
+              "name": "shape",
+              "type": "ELIB_FootprintPadShape",
+              "comment": "焊盘形状",
+              "required": true,
+              "enumValues": {
+                "ELLIPSE": "ELLIPSE",
+                "RECT": "RECT",
+                "OVAL": "OVAL",
+                "POLYGON": "POLYGON"
+              },
+              "writeAs": "ELIB_FootprintPadShape.ELLIPSE"
+            },
+            {
+              "name": "type",
+              "type": "ELIB_FootprintPadType",
+              "comment": "焊盘功能",
+              "required": true,
+              "enumValues": {
+                "NORMAL": "NORMAL",
+                "TEST": "TEST",
+                "MARKER": "MARKER"
+              },
+              "writeAs": "ELIB_FootprintPadType.NORMAL"
+            },
+            {
+              "name": "plated",
+              "type": "boolean",
+              "comment": "是否金属化孔",
+              "required": true
+            },
+            {
+              "name": "holeType",
+              "type": "\"ROUND\" | \"RECT\" | \"SLOT\" | \"ROUND_RECT\" | \"HEXAGON\" | \"OCTAGON\"",
+              "comment": "孔类型，无孔时省略",
+              "required": false
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "comment": "中心点 X 坐标",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "comment": "中心点 Y 坐标",
+              "required": true
+            },
+            {
+              "name": "rotation",
+              "type": "number",
+              "comment": "旋转角度",
+              "required": true
+            },
+            {
+              "name": "width",
+              "type": "number",
+              "comment": "宽度（圆形的直径同样记录在此字段）",
+              "required": true
+            },
+            {
+              "name": "height",
+              "type": "number",
+              "comment": "高度",
+              "required": true
+            },
+            {
+              "name": "layerIds",
+              "type": "Array<number>",
+              "comment": "层标识列表",
+              "required": true
+            },
+            {
+              "name": "bbox",
+              "type": "IPCB_DocumentBBox",
+              "comment": "焊盘自身包围盒",
+              "required": true,
+              "inlineType": {
+                "type": "object",
+                "properties": {
+                  "minX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "左边界 X 坐标"
+                  },
+                  "minY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "下边界 Y 坐标"
+                  },
+                  "maxX": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "右边界 X 坐标"
+                  },
+                  "maxY": {
+                    "type": "number",
+                    "x-tsType": "number",
+                    "x-itemType": "property",
+                    "$comment": "上边界 Y 坐标"
+                  }
+                },
+                "required": [
+                  "minX",
+                  "minY",
+                  "maxX",
+                  "maxY"
+                ],
+                "additionalProperties": false,
+                "x-visibility": "public",
+                "x-remarks": "坐标系为 PCB 自身坐标系，坐标单位为 **mil**；\n`minX <= maxX`、`minY <= maxY`\n\n与原理图侧的 {@link ISCH_DocumentBBox} 结构相同但单位不同，两者不可混用",
+                "$comment": "轴对齐包围盒"
+              }
+            },
+            {
+              "name": "holeDiameter",
+              "type": "number",
+              "comment": "钻孔直径",
+              "required": false
+            },
+            {
+              "name": "slotSize",
+              "type": "{ length: number; width: number }",
+              "comment": "槽孔尺寸",
+              "required": false
+            }
+          ]
+        },
+        "logs": [],
+        "durationMs": 140
+      }
+    },
+    "ILIB_SymbolGeometry-capture.json": {
+      "sha256": "516672cd0a5b448dd5c5f7005a3d61e3efb8c088cfa818435cb2bc8090c2f7ad",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "name": "ILIB_SymbolGeometry",
+          "comment": "符号几何",
+          "remarks": "供外部布局器在写入原理图前完成定位、避让与压线检查，避免「先画再截图检查」的往返",
+          "visibility": "public",
+          "fields": [
+            {
+              "name": "uuid",
+              "type": "string",
+              "comment": "符号 UUID",
+              "required": true
+            },
+            {
+              "name": "subPartName",
+              "type": "string",
+              "comment": "子部件名称（多子部件符号为对应部件，单子部件符号省略）",
+              "required": false
+            },
+            {
+              "name": "bodyBBox",
+              "type": "ISCH_DocumentBBox",
+              "comment": "本体包围盒",
+              "required": true
+            },
+            {
+              "name": "fullBBox",
+              "type": "ISCH_DocumentBBox",
+              "comment": "整体包围盒",
+              "required": true
+            },
+            {
+              "name": "pins",
+              "type": "Array<ILIB_SymbolPinGeometry>",
+              "comment": "引脚几何列表",
+              "required": true
+            },
+            {
+              "name": "textAnchors",
+              "type": "Array<ILIB_SymbolTextAnchor>",
+              "comment": "文本锚点列表",
+              "required": true
+            }
+          ]
+        },
+        "logs": [],
+        "durationMs": 137
+      }
+    },
+    "ILIB_SymbolPinGeometry-capture.json": {
+      "sha256": "ad7dc38d8f75dd929ffaa4f612655e1b183c2e34bbf26b301af9ae95b5db4634",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "name": "ILIB_SymbolPinGeometry",
+          "comment": "符号引脚几何",
+          "remarks": "坐标为符号自身坐标系，单位为 10 mil，原点位于符号锚点",
+          "visibility": "public",
+          "fields": [
+            {
+              "name": "pinId",
+              "type": "string",
+              "comment": "引脚 ID（符号内唯一）",
+              "required": true
+            },
+            {
+              "name": "pinNumber",
+              "type": "string",
+              "comment": "引脚号",
+              "required": true
+            },
+            {
+              "name": "pinName",
+              "type": "string",
+              "comment": "引脚名",
+              "required": true
+            },
+            {
+              "name": "x",
+              "type": "number",
+              "comment": "连接点 X 坐标（导线接入位置）",
+              "required": true
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "comment": "连接点 Y 坐标",
+              "required": true
+            },
+            {
+              "name": "rotation",
+              "type": "number",
+              "comment": "引脚朝向角度",
+              "required": true
+            },
+            {
+              "name": "side",
+              "type": "ELIB_SymbolPinSide",
+              "comment": "引脚所在边",
+              "required": true,
+              "enumValues": {
+                "LEFT": "left",
+                "RIGHT": "right",
+                "TOP": "top",
+                "BOTTOM": "bottom",
+                "UNKNOWN": "unknown"
+              },
+              "writeAs": "ELIB_SymbolPinSide.LEFT"
+            },
+            {
+              "name": "length",
+              "type": "number",
+              "comment": "引脚长度（从本体边缘到连接点）",
+              "required": true
+            },
+            {
+              "name": "direction",
+              "type": "ESCH_PrimitivePinType",
+              "comment": "引脚电气方向",
+              "required": true,
+              "enumValues": {
+                "IN": "IN",
+                "OUT": "OUT",
+                "BI": "BI",
+                "PASSIVE": "Passive",
+                "OPEN_COLLECTOR": "Open Collector",
+                "OPEN_EMITTER": "Open Emitter",
+                "POWER": "Power",
+                "GROUND": "Ground",
+                "HIZ": "HIZ",
+                "TERMINATOR": "Terminator",
+                "UNDEFINED": "Undefined"
+              },
+              "writeAs": "ESCH_PrimitivePinType.IN"
+            }
+          ]
+        },
+        "logs": [],
+        "durationMs": 136
+      }
+    },
+    "LIB_Device-capture.json": {
+      "sha256": "e60ef8d85cdb42e9cd87831d41c865e160e304fdf628161a54b35dfbec6af480",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "综合库 / 器件类",
+          "visibility": "public",
+          "methods": [
+            {
+              "name": "create",
+              "comment": "创建器件",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "delete",
+              "comment": "删除器件",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "modify",
+              "comment": "修改器件",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "get",
+              "comment": "获取器件的所有属性",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "copy",
+              "comment": "复制器件",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "search",
+              "comment": "搜索器件",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "batchSearchDevices",
+              "comment": "批量模糊搜索器件并直接返回详情",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "searchByProperties",
+              "comment": "使用属性精确搜索器件",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "getByLcscIds",
+              "comment": "使用立创 C 编号获取器件",
+              "visibility": "beta",
+              "hasRemarks": true
+            }
+          ],
+          "callPath": "lib_Device"
+        },
+        "logs": [],
+        "durationMs": 151
+      }
+    },
+    "LIB_Device-get-method-capture.json": {
+      "sha256": "af5df469643c9d28c169968406e8b984e93404a64927d2db12367676ab44e321",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "获取器件的所有属性",
+          "visibility": "beta",
+          "params": [
+            {
+              "name": "deviceUuid",
+              "type": "string",
+              "description": "器件 UUID",
+              "required": true
+            },
+            {
+              "name": "libraryUuid",
+              "type": "string",
+              "required": false
+            }
+          ],
+          "returns": {
+            "type": "ILIB_DeviceItem",
+            "description": "器件属性"
+          },
+          "isAsync": true
+        },
+        "logs": [],
+        "durationMs": 157
+      }
+    },
+    "LIB_Footprint-capture.json": {
+      "sha256": "a58ce5c4844c71b0176415dbb54d198c38c5ad926fd32cecff393804da581ced",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "综合库 / 封装类",
+          "visibility": "public",
+          "methods": [
+            {
+              "name": "create",
+              "comment": "创建封装",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "delete",
+              "comment": "删除封装",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "modify",
+              "comment": "修改封装",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "updateDocumentSource",
+              "comment": "更新封装的文档源码",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "getDocumentSource",
+              "comment": "获取封装的文档源码",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "getGeometry",
+              "comment": "获取封装的几何信息",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "get",
+              "comment": "获取封装的所有属性",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "copy",
+              "comment": "复制封装",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "search",
+              "comment": "搜索封装",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "searchByProperties",
+              "comment": "使用属性精确搜索封装",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "openInEditor",
+              "comment": "在编辑器打开文档",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "getRenderImage",
+              "comment": "获取封装渲染图",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "generateFootprintByWizard",
+              "comment": "通过向导生成封装",
+              "visibility": "beta",
+              "hasRemarks": true
+            }
+          ],
+          "callPath": "lib_Footprint"
+        },
+        "logs": [],
+        "durationMs": 148
+      }
+    },
+    "LIB_Footprint-get-method-capture.json": {
+      "sha256": "e374c0a7e3e1b15c94d3c94013e10dc983244ebc09a9568115f0daf8fc2118b5",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "获取封装的所有属性",
+          "visibility": "beta",
+          "params": [
+            {
+              "name": "footprintUuid",
+              "type": "string",
+              "description": "封装 UUID",
+              "required": true
+            },
+            {
+              "name": "libraryUuid",
+              "type": "string",
+              "required": false
+            }
+          ],
+          "returns": {
+            "type": "ILIB_FootprintItem",
+            "description": "封装属性"
+          },
+          "isAsync": true
+        },
+        "logs": [],
+        "durationMs": 150
+      }
+    },
+    "LIB_Footprint-getGeometry-method-capture.json": {
+      "sha256": "4bd6f3763a63bea1c36b8d487c6515e01e6328aee8bbdbbf31c4c5476859e856",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "获取封装的几何信息",
+          "remarks": "返回封装的本体 / 整体包围盒，以及全部焊盘的位置、尺寸、层与各自包围盒，\n供外部布局器与自动布线器在写入 PCB 前完成摆放、间距校验与路径规划\n\n与 {@link LIB_Footprint.getDocumentSource} 的区别：本接口直接给出结构化几何，调用方无需解析封装源码\n\n`libraryUuid` 必传，传 `'project'` 表示当前打开工程的工程库\n\n收藏库与扩展库暂不支持；查询失败（库条目不存在、工程未打开、库不可用）时返回 `undefined`，不抛异常\n\n参数校验失败属于调用方错误，抛 `SYS_ApiError`（`code === ESYS_ApiErrorCode.INVALID_PARAM`），与本接口「查无结果返回 `undefined`」的语义区分开\n\nADD since EDA v4.1.91",
+          "visibility": "beta",
+          "recommendedFor": [
+            {
+              "role": "cli",
+              "note": "一次调用拿到全部焊盘的位置、尺寸、层与包围盒，可在写入 PCB 前完成摆放与间距校验"
+            }
+          ],
+          "params": [
+            {
+              "name": "footprintUuid",
+              "type": "string",
+              "description": "封装 UUID，必传，非空字符串",
+              "required": true
+            },
+            {
+              "name": "libraryUuid",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "returns": {
+            "type": "ILIB_FootprintGeometry",
+            "description": "封装几何信息；库条目不存在或查询失败返回 `undefined`，参数缺失抛 `SYS_ApiError`"
+          },
+          "isAsync": true
+        },
+        "logs": [],
+        "durationMs": 141
+      }
+    },
+    "LIB_Symbol-capture.json": {
+      "sha256": "265756e929e23c6e80b8ee5b84612249fb767cf33794ab5c7dbda6b27fae9467",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "综合库 / 符号类",
+          "visibility": "public",
+          "methods": [
+            {
+              "name": "create",
+              "comment": "创建符号",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "delete",
+              "comment": "删除符号",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "modify",
+              "comment": "修改符号",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "updateDocumentSource",
+              "comment": "更新符号的文档源码",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "getDocumentSource",
+              "comment": "获取符号的文档源码",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "getGeometry",
+              "comment": "获取符号的几何信息",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "get",
+              "comment": "获取符号的所有属性",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "copy",
+              "comment": "复制符号",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "search",
+              "comment": "搜索符号",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "searchByProperties",
+              "comment": "使用属性精确搜索符号",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "openInEditor",
+              "comment": "在编辑器打开文档",
+              "visibility": "beta",
+              "hasRemarks": false
+            },
+            {
+              "name": "getRenderImage",
+              "comment": "获取符号渲染图",
+              "visibility": "beta",
+              "hasRemarks": true
+            },
+            {
+              "name": "generateSymbolByWizard",
+              "comment": "通过向导生成符号",
+              "visibility": "beta",
+              "hasRemarks": true
+            }
+          ],
+          "callPath": "lib_Symbol"
+        },
+        "logs": [],
+        "durationMs": 144
+      }
+    },
+    "LIB_Symbol-get-method-capture.json": {
+      "sha256": "7e9f5a09e632ecb6604afc4c811ea8ec2337ecbd03181558763f9d3c2bc0e853",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "获取符号的所有属性",
+          "visibility": "beta",
+          "params": [
+            {
+              "name": "symbolUuid",
+              "type": "string",
+              "description": "符号 UUID",
+              "required": true
+            },
+            {
+              "name": "libraryUuid",
+              "type": "string",
+              "required": false
+            }
+          ],
+          "returns": {
+            "type": "ILIB_SymbolItem",
+            "description": "符号属性"
+          },
+          "isAsync": true
+        },
+        "logs": [],
+        "durationMs": 140
+      }
+    },
+    "LIB_Symbol-getGeometry-method-capture.json": {
+      "sha256": "1dd12514a7b4ab7c8b67a86df36cf8f7d6e5044cadba3ee785f3c659ac085d3e",
+      "transport": "completed",
+      "exit_code": 0,
+      "response": {
+        "ok": true,
+        "value": {
+          "title": "获取符号的几何信息",
+          "remarks": "返回符号的包围盒、全部引脚的连接点坐标与所在边，以及位号 / 值等文本的默认锚点，\n供外部布局器在写入原理图前完成定位、避让与压线检查\n\n与 {@link LIB_Symbol.getDocumentSource} 的区别：本接口直接给出结构化几何，调用方无需解析符号源码\n\n`libraryUuid` 必传，传 `'project'` 表示当前打开工程的工程库\n\n多子部件符号需通过 `subPartName` 指定部件，省略时取第一个部件\n\n收藏库与扩展库暂不支持；查询失败（库条目不存在、工程未打开、库不可用）时返回 `undefined`，不抛异常\n\n参数校验失败属于调用方错误，抛 `SYS_ApiError`（`code === ESYS_ApiErrorCode.INVALID_PARAM`），与本接口「查无结果返回 `undefined`」的语义区分开\n\nADD since EDA v4.1.91",
+          "visibility": "beta",
+          "recommendedFor": [
+            {
+              "role": "cli",
+              "note": "一次调用拿到符号的包围盒、引脚坐标与文本锚点，可在写入原理图前完成布局与压线校验"
+            }
+          ],
+          "params": [
+            {
+              "name": "symbolUuid",
+              "type": "string",
+              "description": "符号 UUID，必传，非空字符串",
+              "required": true
+            },
+            {
+              "name": "libraryUuid",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "subPartName",
+              "type": "string",
+              "description": "子部件名称，省略时取第一个部件",
+              "required": false
+            }
+          ],
+          "returns": {
+            "type": "ILIB_SymbolGeometry",
+            "description": "符号几何信息；库条目不存在或查询失败返回 `undefined`，参数缺失抛 `SYS_ApiError`"
+          },
+          "isAsync": true
+        },
+        "logs": [],
+        "durationMs": 141
+      }
+    }
+  },
+  "limits": [
+    "Static installed API documentation only; no host library assets or runtime compatibility proof.",
+    "Initial PowerShell direct redirection produced empty files; recaptured with existing Node spawn runner.",
+    "Initial --method option returned class listing; only corrected --method-name captures are method evidence.",
+    "No engineering, AI accuracy, DRC or persistence verification."
+  ]
+}
