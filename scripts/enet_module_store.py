@@ -25,13 +25,13 @@ def limited_bytes(path, limit):
     require(len(data) <= limit, 'Input exceeds byte budget')
     return data
 
-def import_candidate(root, report_path, component_ids, source_uri, license='unknown'):
+def import_candidate(root, report_path, component_ids, source_uri, license='unknown', *, source_version=1):
     root, report_path = d_path(root), d_path(report_path)
     eb.require_write_scope(root)
     require(isinstance(source_uri, str) and bool(source_uri.strip()), 'Explicit nonempty source URI required')
     require(isinstance(license, str) and bool(license.strip()), 'License must be explicit or unknown')
     report_bytes = limited_bytes(report_path, MAX_REPORT_BYTES)
-    candidate = build_candidate(report_bytes, component_ids)
+    candidate = build_candidate(report_bytes, component_ids, source_version=source_version)
     report = strict_loads(report_bytes.decode('utf-8'))
     source_bytes = report['source_text'].encode('utf-8')
     # Validate before any authority mutation. Partial I/O failure can leave valid
@@ -44,13 +44,13 @@ def import_candidate(root, report_path, component_ids, source_uri, license='unkn
         candidate_file.write_bytes(eb.encode(candidate))
         with kb.store_lock(root):
             source_id = kb._add(root, source_file, source_uri, kind='pipeline-run', license=license,
-                                metadata={'role':'enet-export-evidence-v1'})
+                                metadata={'role':f'enet-export-evidence-v{source_version}'})
             report_id = kb._add(root, report_file, 'enet-normalization://' + candidate['source_report_sha256'] + '/' + source_id,
                                 kind='pipeline-run', derived_from=source_id, license=license,
-                                metadata={'role':'enet-normalization-evidence-v1'})
+                                metadata={'role':f'enet-normalization-evidence-v{source_version}'})
             candidate_id = kb._add(root, candidate_file, 'enet-module://' + eb.identity(candidate) + '/' + report_id,
                                    kind='pipeline-run', derived_from=report_id, license=license,
-                                   metadata={'role':'enet-module-candidate-v1'})
+                                   metadata={'role':f'enet-module-candidate-v{source_version}'})
     return dict(source_record_id=source_id, report_record_id=report_id, candidate_record_id=candidate_id,
                 assessment=candidate['assessment'], summary=candidate['summary'], indexes='rebuild-required')
 
@@ -65,21 +65,23 @@ def _resolve_candidate(root, record_id, *, require_active=True):
     records = eb.verified_records(root)
     active_ids = {r['record_id'] for r in eb.active_records(records)}
     candidate_record, path = eb.load_record(root, record_id)
-    require(candidate_record['kind'] == 'pipeline-run' and candidate_record.get('metadata') == {'role':'enet-module-candidate-v1'}, 'Wrong candidate record role')
+    content = limited_bytes(path, MAX_REPORT_BYTES)
+    candidate = strict_loads(content.decode('utf-8'))
+    require(type(candidate) is dict and type(candidate.get('schema_version')) is int and candidate['schema_version'] in (1, 2), 'Unsupported stored module version')
+    version = candidate['schema_version']
+    require(candidate_record['kind'] == 'pipeline-run' and candidate_record.get('metadata') == {'role':f'enet-module-candidate-v{version}'}, 'Wrong candidate record role')
     report_id = candidate_record.get('derived_from')
     require(report_id is not None, 'Candidate missing report parent')
     report_record, report_path = eb.load_record(root, report_id)
-    require(report_record['kind'] == 'pipeline-run' and report_record.get('metadata') == {'role':'enet-normalization-evidence-v1'}, 'Wrong normalization parent role')
+    require(report_record['kind'] == 'pipeline-run' and report_record.get('metadata') == {'role':f'enet-normalization-evidence-v{version}'}, 'Wrong normalization parent role')
     source_id = report_record.get('derived_from')
     require(source_id is not None, 'Report missing export parent')
     source_record, source_path = eb.load_record(root, source_id)
-    require(source_record['kind'] == 'pipeline-run' and source_record.get('metadata') == {'role':'enet-export-evidence-v1'} and
+    require(source_record['kind'] == 'pipeline-run' and source_record.get('metadata') == {'role':f'enet-export-evidence-v{version}'} and
             source_record.get('derived_from') is None, 'Wrong raw export role')
     require(candidate_record['license'] == report_record['license'] == source_record['license'], 'License propagation mismatch')
     if require_active:
         require({record_id, report_id, source_id} <= active_ids, 'Candidate or source superseded; history requires explicit access')
-    content = limited_bytes(path, MAX_REPORT_BYTES)
-    candidate = strict_loads(content.decode('utf-8'))
     report_bytes = limited_bytes(report_path, MAX_REPORT_BYTES)
     validation = validate_candidate(candidate, report_bytes)
     report = strict_loads(report_bytes.decode('utf-8'))
@@ -103,6 +105,7 @@ def main():
     add.add_argument('--selection', type=Path, required=True, help='JSON array of exact component IDs')
     add.add_argument('--source-uri', required=True)
     add.add_argument('--license', default='unknown')
+    add.add_argument('--source-version', type=int, choices=(1, 2), default=1, help='Explicit observed ENET report version; default keeps v1 behavior')
     for name in ('resolve','query'):
         command = commands.add_parser(name)
         command.add_argument('--record', required=True)
@@ -115,7 +118,7 @@ def main():
     root = d_path(args.root)
     if args.command == 'import':
         selection = strict_loads(limited_bytes(d_path(args.selection), MAX_SELECTION_BYTES).decode('utf-8'))
-        result = import_candidate(root, args.report, selection, args.source_uri, args.license)
+        result = import_candidate(root, args.report, selection, args.source_uri, args.license, source_version=args.source_version)
     elif args.command == 'resolve':
         result = resolve_candidate(root, args.record, require_active=not args.historical)
     else:

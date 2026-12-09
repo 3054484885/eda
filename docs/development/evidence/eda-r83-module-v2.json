@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R83",
+  "date": "2026-12-10",
+  "baseline_commit": "7cd58e08672ba1319bf117bf2d359a4c49b5a6b5",
+  "scope": "Explicit selected-export consumption, not complete circuit recognition or design acceptance",
+  "source_repository": "swingstate/openbattery-hub",
+  "revision": "318d573ba75edd138b06d12b327720457bddc678",
+  "input_role": "development-not-selected-four-layer-power-case",
+  "selection": [
+    "ggec69de7c088414df5"
+  ],
+  "real_replay": [
+    {
+      "candidate_record_id": "11ccd05b85d96e825481f6e1e3286a082b6de5e333e96e1ca3b9cf440253ff3b",
+      "candidate_sha256": "2890b6f7862b2e90eadd1945f732a83eabc1f13987b0b18bd468b464a889249c",
+      "designator": "U10",
+      "name": "AMS1117-3.3",
+      "nets": [
+        {
+          "external_pins": 22,
+          "name": "+3V3",
+          "selected_pins": 2
+        },
+        {
+          "external_pins": 2,
+          "name": "+5V",
+          "selected_pins": 1
+        },
+        {
+          "external_pins": 65,
+          "name": "GND",
+          "selected_pins": 1
+        }
+      ],
+      "pins": [
+        {
+          "id": "1",
+          "intentional_nc": "unknown",
+          "name": "ADJ(GND)",
+          "net": "GND",
+          "props_source_pointer": "/components/ggec69de7c088414df5/pinInfoMap/1/props",
+          "props_state": "object-reported"
+        },
+        {
+          "id": "2",
+          "intentional_nc": "unknown",
+          "name": "VOUT(TAB)",
+          "net": "+3V3",
+          "props_source_pointer": "/components/ggec69de7c088414df5/pinInfoMap/2/props",
+          "props_state": "object-reported"
+        },
+        {
+          "id": "3",
+          "intentional_nc": "unknown",
+          "name": "VIN",
+          "net": "+5V",
+          "props_source_pointer": "/components/ggec69de7c088414df5/pinInfoMap/3/props",
+          "props_state": "object-reported"
+        },
+        {
+          "id": "4",
+          "intentional_nc": "unknown",
+          "name": "TAB",
+          "net": "+3V3",
+          "props_source_pointer": "/components/ggec69de7c088414df5/pinInfoMap/4/props",
+          "props_state": "object-reported"
+        }
+      ],
+      "source": "schematic",
+      "source_report_sha256": "22dc37dd4219236e2414eb55f04fcc08bdcb0848aa891021cbba0dadaa9b88c9",
+      "source_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "summary": {
+        "boundary_net_count": 3,
+        "component_count": 1,
+        "external_component_count": 51,
+        "internal_net_count": 0,
+        "pin_count": 4,
+        "unconnected_pin_count": 0
+      }
+    },
+    {
+      "candidate_record_id": "27df2da08c3ce40203dadf817adf915a8d015d752e2bdbe5463c8dedd246d301",
+      "candidate_sha256": "0b446995d0016e7078d8e2d14b52c98ea4709eb8e9a4fe0a140ee9d801849013",
+      "designator": "U10",
+      "name": "AMS1117-3.3",
+      "nets": [
+        {
+          "external_pins": 22,
+          "name": "+3V3",
+          "selected_pins": 2
+        },
+        {
+          "external_pins": 4,
+          "name": "+5V",
+          "selected_pins": 1
+        },
+        {
+          "external_pins": 67,
+          "name": "GND",
+          "selected_pins": 1
+        }
+      ],
+      "pins": [
+        {
+          "id": "1",
+          "intentional_nc": "unknown",
+          "name": "",
+          "net": "GND",
+          "props_source_pointer": null,
+          "props_state": "absent-in-source"
+        },
+        {
+          "id": "2",
+          "intentional_nc": "unknown",
+          "name": "",
+          "net": "+3V3",
+          "props_source_pointer": null,
+          "props_state": "absent-in-source"
+        },
+        {
+          "id": "3",
+          "intentional_nc": "unknown",
+          "name": "",
+          "net": "+5V",
+          "props_source_pointer": null,
+          "props_state": "absent-in-source"
+        },
+        {
+          "id": "4",
+          "intentional_nc": "unknown",
+          "name": "",
+          "net": "+3V3",
+          "props_source_pointer": null,
+          "props_state": "absent-in-source"
+        }
+      ],
+      "source": "pcb",
+      "source_report_sha256": "abecf9b21fc83b9228e2e21ec6525f2c7bcc2540ade16ef41270879e82e8bba1",
+      "source_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+      "summary": {
+        "boundary_net_count": 3,
+        "component_count": 1,
+        "external_component_count": 54,
+        "internal_net_count": 0,
+        "pin_count": 4,
+        "unconnected_pin_count": 0
+      }
+    }
+  ],
+  "isolated_restore": {
+    "state": "exact-resolve-equal",
+    "records": 6,
+    "original_doctor": true,
+    "restored_doctor": true,
+    "searchable_units": 0
+  },
+  "primary_store": {
+    "records_before": 552,
+    "records_after": 558,
+    "receipts": [
+      {
+        "assessment": "candidate-unreviewed",
+        "candidate_record_id": "11ccd05b85d96e825481f6e1e3286a082b6de5e333e96e1ca3b9cf440253ff3b",
+        "indexes": "rebuild-required",
+        "report_record_id": "53218bdb1fcd2bbc5388c551024557bbaf4765cc81d536e0a7f504719857295c",
+        "source": "schematic",
+        "source_record_id": "c7fff068987b2c0bbdf4a0d7d1b75135aca97f85cec565d3843b074724fac6ba",
+        "summary": {
+          "boundary_net_count": 3,
+          "component_count": 1,
+          "external_component_count": 51,
+          "internal_net_count": 0,
+          "pin_count": 4,
+          "unconnected_pin_count": 0
+        }
+      },
+      {
+        "assessment": "candidate-unreviewed",
+        "candidate_record_id": "27df2da08c3ce40203dadf817adf915a8d015d752e2bdbe5463c8dedd246d301",
+        "indexes": "rebuild-required",
+        "report_record_id": "85346a56adb0a796c1ba0f51d6da30419c24c574a3eaf5921ce18a485b0b1119",
+        "source": "pcb",
+        "source_record_id": "795a1e1211811f19f443045ab7379cff8dd3116cf9da34fad1e787acd717a2e7",
+        "summary": {
+          "boundary_net_count": 3,
+          "component_count": 1,
+          "external_component_count": 54,
+          "internal_net_count": 0,
+          "pin_count": 4,
+          "unconnected_pin_count": 0
+        }
+      }
+    ],
+    "doctor_ok": true,
+    "index_fresh": true,
+    "units": 5930,
+    "elapsed_seconds": 27.973023500002455,
+    "timing_scope": "Single local import/resolve/reindex/doctor run; not benchmark",
+    "license": "unknown"
+  },
+  "validation": {
+    "targeted": "29/29 passed; 8.969 seconds",
+    "adapter": "270/270 passed; 19.915156 seconds",
+    "python": "780/780 passed; 520.090 seconds",
+    "independent_ai_review": "Not obtained; root self-review only"
+  },
+  "runtime_evidence": {
+    "real-replay.py": {
+      "path": ".runtime/r83/real-replay.py",
+      "sha256": "838d9cfd2a94d62d7bada74cc50de17e5ceccd141c10a962abe03034d9a369a8"
+    },
+    "real-summary.json": {
+      "path": ".runtime/r83/real-summary.json",
+      "sha256": "b7210731bcb90a12bf93728e886b0da25ffb5f80551b71366b507fc8d2ce4673"
+    },
+    "primary-import.py": {
+      "path": ".runtime/r83/primary-import.py",
+      "sha256": "06bb1b431b2ef983c695c8d973f9abac2817854d879f6206445c14672138099f"
+    },
+    "primary-summary.json": {
+      "path": ".runtime/r83/primary-summary.json",
+      "sha256": "01af006f89e18ca9a1f6ca5d48ab48281da39ea4d569b8e49a04750078267f9a"
+    },
+    "module-tests.log": {
+      "path": ".runtime/r83/module-tests.log",
+      "sha256": "2388d7244e8bd1b753b7ef067407668ba8da603e80d486dd082ef871627bde36"
+    },
+    "adapter-tests.log": {
+      "path": ".runtime/r83/adapter-tests.log",
+      "sha256": "0c3e484fc40e07acf3891a2cc481c2ffa541b2ed977145c138cba0d836e1aabd"
+    },
+    "python-regression.log": {
+      "path": ".runtime/r83/python-regression.log",
+      "sha256": "d3f735215dde40e75291285623334d7fe506722e8ae9d563ccff7c1c90f63fc0"
+    },
+    "contest-access.json": {
+      "path": ".runtime/r83/contest-access.json",
+      "sha256": "6aa2eb5ea930b803091d341f9c69c66df40204ecfad5ba78691329e3832214d6"
+    }
+  },
+  "limits": [
+    "Single explicitly selected component, not functional module or autonomous recognition",
+    "Actual module/datasheet association not obtained; successful existing packet integration uses synthetic fixtures",
+    "No native-v2 generator integration, exact library qualification or project synchronization",
+    "No host, layout/routing, simulation, ERC/DRC, manufacturing or hardware acceptance",
+    "No raw circuit, private runtime or authority store publication"
+  ]
+}

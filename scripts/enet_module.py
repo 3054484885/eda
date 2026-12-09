@@ -7,29 +7,36 @@ import hashlib
 from jsonschema import Draft202012Validator
 
 from verify_jlceda_enet import pointer, utf16, validate_report
+from verify_jlceda_enet_v2 import validate_report as validate_report_v2
 from verify_jlceda_probe import ROOT, require, same_json, strict_loads
 
 PROFILE = ROOT / "knowledge/config/enet-module-candidate-v1.json"
 SCHEMA = ROOT / "knowledge/schemas/enet-module-candidate-v1.schema.json"
 
 
-def _contract():
-    profile = strict_loads(PROFILE.read_text("utf-8"))
-    require(profile["profile_id"] == "enet-module-candidate-v1", "Unsupported module candidate profile")
-    return profile, Draft202012Validator(strict_loads(SCHEMA.read_text("utf-8")))
+def _contract(version=1):
+    require(type(version) is int and version in (1, 2), "Unsupported module candidate version")
+    profile_path = PROFILE if version == 1 else ROOT / 'knowledge/config/enet-module-candidate-v2.json'
+    schema_path = SCHEMA if version == 1 else ROOT / 'knowledge/schemas/enet-module-candidate-v2.schema.json'
+    profile = strict_loads(profile_path.read_text("utf-8"))
+    require(profile["profile_id"] == f"enet-module-candidate-v{version}", "Unsupported module candidate profile")
+    return profile, Draft202012Validator(strict_loads(schema_path.read_text("utf-8")))
 
 
-def _report(report_bytes):
+def _report(report_bytes, version=1):
     require(type(report_bytes) is bytes, "Source report must be exact bytes")
     report = strict_loads(report_bytes.decode("utf-8"))
-    checked = validate_report(report)
+    checked = (validate_report if version == 1 else validate_report_v2)(report)
+    require(type(report.get('schema_version')) is int and report['schema_version'] == version,
+            'Source report version differs from explicit module version')
     require(checked["state"] == "normalized", "Module selection requires a normalized source report")
     return report
 
 
-def build_candidate(report_bytes: bytes, component_ids: list[str]) -> dict:
+def build_candidate(report_bytes: bytes, component_ids: list[str], *, source_version=1) -> dict:
     """Copy selected components and preserve every exported peer on their touched nets."""
-    report = _report(report_bytes)
+    _contract(source_version)
+    report = _report(report_bytes, source_version)
     require(type(component_ids) is list and bool(component_ids) and
             all(isinstance(cid, str) and bool(cid) for cid in component_ids), "Selection must be a nonempty string-ID list")
     require(len(set(component_ids)) == len(component_ids), "Duplicate selected component ID")
@@ -51,8 +58,8 @@ def build_candidate(report_bytes: bytes, component_ids: list[str]) -> dict:
     unconnected = [deepcopy(ref) for ref in graph["unconnected_pins"] if ref["component_id"] in selected]
     external = [{key: deepcopy(by_id[cid][key]) for key in ("id", "source_pointer", "props")}
                 for cid in sorted(external_ids, key=utf16)]
-    profile, validator = _contract()
-    candidate = dict(schema_version=1, kind="enet-module-candidate", profile_id=profile["profile_id"],
+    profile, validator = _contract(source_version)
+    candidate = dict(schema_version=source_version, kind="enet-module-candidate", profile_id=profile["profile_id"],
                      source_report_sha256=hashlib.sha256(report_bytes).hexdigest(), source_sha256=report["source_sha256"],
                      selection=dict(component_ids=ordered_ids), components=components, nets=nets,
                      unconnected_pins=unconnected, external_components=external,
@@ -69,10 +76,10 @@ def build_candidate(report_bytes: bytes, component_ids: list[str]) -> dict:
 
 def validate_candidate(candidate: dict, report_bytes: bytes) -> dict:
     """Rebuild from the original report bytes; a matching schema alone is insufficient."""
-    _, validator = _contract()
+    version = candidate.get('schema_version')
+    _, validator = _contract(version)
     validator.validate(candidate)
-    require(type(candidate["schema_version"]) in (int, float) and candidate["schema_version"] == 1, "Invalid schema version")
-    expected = build_candidate(report_bytes, candidate["selection"]["component_ids"])
+    expected = build_candidate(report_bytes, candidate["selection"]["component_ids"], source_version=version)
     require(same_json(candidate, expected), "Candidate differs from its complete source-derived selection")
     return dict(source_report_sha256=candidate["source_report_sha256"], source_sha256=candidate["source_sha256"],
                 summary=deepcopy(candidate["summary"]), assessment=candidate["assessment"],
@@ -81,9 +88,9 @@ def validate_candidate(candidate: dict, report_bytes: bytes) -> dict:
 
 def _lookup_consistency(candidate):
     """Check local graph references without claiming source authenticity or omitted-peer detection."""
-    profile, validator = _contract()
+    version = candidate.get('schema_version')
+    profile, validator = _contract(version)
     validator.validate(candidate)
-    require(type(candidate["schema_version"]) in (int, float) and candidate["schema_version"] == 1, "Invalid schema version")
     require(same_json(candidate["limits"], profile["limits"]), "Candidate limits differ from profile")
     components, external = candidate["components"], candidate["external_components"]
     ids, external_ids = [c["id"] for c in components], [c["id"] for c in external]
@@ -99,7 +106,11 @@ def _lookup_consistency(candidate):
         for p in c["pins"]:
             require(p["number"] == p["id"] and p["source_pointer"] == c["source_pointer"] + "/pinInfoMap/" + pointer(p["id"]), "Wrong pin identity/pointer")
             require(p["connection_state"] == ("net-reported" if p["net"] else "unconnected-reported"), "Wrong reported pin state")
-            require("Pin Number" not in p["props"] or p["props"]["Pin Number"] == p["id"], "Wrong pin property identity")
+            if version == 2:
+                present = p['props_state'] == 'object-reported'
+                require((isinstance(p['props'], dict) if present else p['props'] is None), 'Wrong pin props presence')
+                require(p['props_source_pointer'] == (p['source_pointer']+'/props' if present else None), 'Wrong pin props pointer')
+            require(p['props'] is None or "Pin Number" not in p["props"] or p["props"]["Pin Number"] == p["id"], "Wrong pin property identity")
             pins[(c["id"], p["id"])] = p
     net_names = [n["name"] for n in candidate["nets"]]
     require(net_names == sorted(set(net_names), key=utf16), "Invalid net identities")

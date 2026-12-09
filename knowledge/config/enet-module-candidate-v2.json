@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "profile_id": "enet-module-candidate-v2",
+  "limits": [
+    "Selected export subgraph only; selection does not prove a functional module or reusable design.",
+    "Boundary nets preserve all exported external peers; non-net dependencies and absent export content remain unknown.",
+    "No physical pin mapping, layout, operating conditions, simulation, ERC/DRC or host persistence acceptance.",
+    "Candidate is unreviewed; exact graph lookup does not establish AI retrieval or extraction accuracy.",
+    "Observed ENET v2 pin property absence and empty pin names remain source observations, never completed from native symbols.",
+    "Native/ENET project synchronization and cross-source correspondence are not verified by this candidate."
+  ]
+}

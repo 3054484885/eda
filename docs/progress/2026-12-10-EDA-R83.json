@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R83",
+  "date": "2026-12-10",
+  "title": "真实ENET v2接入既有模块候选与JSON基座",
+  "status": "in_progress",
+  "scope": "实现显式v2导出子图消费，贯通既有查询/证据包/恢复；不是完整模块识别或整体赛题验收。",
+  "work_completed": [
+    "扩展现有enet_module及store支持显式source_version=2，新增版本化候选Schema/profile，默认v1行为继续。",
+    "保留引脚props缺失、空名称、未连状态和全部触及网络的外部连接；独立重算原报告并验证存储三层角色/哈希/许可。",
+    "现有模块证据包消费显式v2候选及手册关联的合成链与恢复通过；v1原理图证据入口显式拒绝v2候选。",
+    "真实SCH/PCB U10分别提取1器件4脚3条边界网络，保存51/54个外部器件，PCB四脚缺失属性保持原样。",
+    "真实6记录隔离库CLI导入/查询、备份恢复、resolve一致、双索引与doctor通过；6条记录通过CLI导入原有主基座。"
+  ],
+  "problems": [
+    "真实PCB ENET未提供引脚props，旧v1模块消费因此无法进入后续链。",
+    "导出子图有公共电源/地网的大量外部连接，不能把单器件选择当作完整功能模块。",
+    "首轮定向回归暴露旧异常类型约定变化及新测试夹具的空关联/时钟构造错误。",
+    "v2尚未接原生生成消费者，正常官方宿主和首选四层电源案例仍未验收；官方规则本轮未取得可读正文。"
+  ],
+  "solutions": [
+    "新增明确版本入口并用v2独立解释器重建；不把缺失props补为空对象或从其他源补脚名。",
+    "全量保留每条触及网络的外部引脚与器件，功能/工况/工程状态保持未建立。",
+    "恢复既有Schema拒绝路径；测试使用明确合成手册关联、真实构造的冻结时刻并核对权威记录计数。",
+    "保留生成版本守卫及未验收状态，后续显式原生/库/边界消费；规则审计沿用冻结依据，不冒称新核验。"
+  ],
+  "validation": [
+    "模块定向29/29通过，8.969秒；含7项新测试，覆盖显式版本、缺失/伪造、恢复、旧入口拒绝、角色与修订等。",
+    "TypeScript适配器270/270通过，19.915156秒；实际bridge测试随之执行。",
+    "Python全量回归780/780通过，520.090秒；日志.runtime/r83/python-regression.log，使用worktree环境与无profile PowerShell。",
+    "主基座552→558条记录，双索引重建及doctor通过，检索单元5930；单次27.973秒不是性能基准。"
+  ],
+  "remaining_limits": [
+    "真实案例是明确选择U10的导出子图，不是自动功能模块发现、AI准确率或完整电源电路。",
+    "真实手册关联尚未取得；现有证据包的v2消费成功路径为合成输入。",
+    "原生v2到生成器/库资产的绑定、工程同步、pin-pad和最终有效NC仍未验证。",
+    "没有宿主编辑保存重开、布局布线、仿真、ERC/DRC、制造或硬件验收；M0-M6开放。",
+    "根代理自审，新独立AI审查未取得；不等于人审或工业认证。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发结构及来源分离与缺失保留；本轮没有论文算法复现。",
+    "版本化候选、边界子图和恢复规则为工程决定；无新MuaLLM/BEIR/Lost-in-the-Middle效果主张。"
+  ],
+  "architecture_refs": ["docs/architecture/components.md", "docs/architecture/development-plan.md", "docs/architecture/json-foundation.md", "docs/architecture/research-and-validation.md"],
+  "evidence_refs": ["docs/development/evidence/eda-r83-module-v2.json", "docs/development/audits/eda-r83-alignment.json", "docs/knowledge/enet-module-observed-v2.md"],
+  "next_goals": [
+    "把原生v2、精确库身份和显式模块边界接入专业版生成消费者，保留同步与适用性缺口。",
+    "继续受支持全D官方宿主启动与保存重开回读，不用离线候选代替宿主验收。",
+    "首选四层电源案例确定后验证真实完整模块、选型、PCB和仿真制造闭环。"
+  ]
+}

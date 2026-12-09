@@ -125,6 +125,7 @@ def _resolve(root, request_bytes, require_active=True):
         direct.extend([native_id, candidate_id])
         _dependencies(root, [native_id, candidate_id], require_active)
         resolved = resolve_candidate(root, candidate_id, require_active=require_active)
+        require(resolved['candidate']['schema_version'] == 1, 'Schematic evidence v1 does not consume observed ENET module v2')
         selection = resolved['candidate']['selection']['component_ids']
         bound = [b['source_component'] for b in source['enet_components']]
         require(len(set(bound)) == len(bound) and set(bound) == set(selection), 'Candidate selection differs from ENET component bindings')

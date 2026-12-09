@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R83",
+  "date": "2026-12-10",
+  "baseline_commit": "7cd58e08672ba1319bf117bf2d359a4c49b5a6b5",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": ["A01 JLCEDA Professional adapter", "K01 engineering understanding", "K02 evidence and modules", "S05 module adaptation"],
+    "progress": "Observed ENET v2 enters existing selected-subgraph store/query and explicit datasheet module packets",
+    "next_consumer": "Native v2, explicit circuit boundary and exact library source consumption by the Professional generator",
+    "milestones": "M0-M6 remain open",
+    "E06": "not-accepted"
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "input": "Frozen actual schematic and PCB ENET exports; explicit U10 component selection",
+    "native_source_binding": "R82 remains candidate-only, not synchronization acceptance",
+    "host_open_edit_save_reopen": "not-run",
+    "electrical_manufacturing": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "User definition and R79 frozen official observation; fresh official-page access returned Internal Error with no rule text",
+    "wish_selection": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "locked_incremental_changes_and_reverification": "not-accepted",
+    "three_runnable_cases_and_submission": "not-accepted"
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Inspiration for source/structure separation and missing-data preservation; not reproduction",
+    "MuaLLM BEIR Lost in the Middle": "No new model or retrieval experiment",
+    "versioned consumer and restore checks": "Engineering decisions, not paper results"
+  },
+  "publication": "Only implementation, contract, synthetic fixtures and sanitized summaries; original circuits, private runtime and authoritative data excluded"
+}
