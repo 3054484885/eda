@@ -1,0 +1,141 @@
+{
+  "baseline_commit": "94aab9f860063b736becf15812e4020843df90e2",
+  "challenge_alignment": [
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "一句产品构想拆解功能/器件/成本/结构",
+      "status": "incomplete"
+    },
+    {
+      "evidence": "Native pin-label binding reaches existing synthetic schematic emitter; two .esch2 pass strict source check while both .ecfg fail required folder. No host/PCB/BOM/manufacturing acceptance.",
+      "requirement": "生成可编辑原理图/PCB/BOM/全套制造文件",
+      "status": "partial-prerequisite"
+    },
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "原工程精准增量改版并保留锁定约束",
+      "status": "partial-prerequisite"
+    },
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "电气规则/可制造/受影响关键指标闭环复验",
+      "status": "incomplete"
+    },
+    {
+      "evidence": "Chinese R73 source consumer contract, feedback and alignment audit; remote publication verified separately.",
+      "requirement": "公开中文README/目标验收表/连续开发记录",
+      "status": "partial"
+    },
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "至少三个可运行案例及命令/预期",
+      "status": "development-cases-documented"
+    },
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "真实演示视频及条件变化/异常处理",
+      "status": "missing"
+    },
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "参赛话题",
+      "status": "readme-present"
+    },
+    {
+      "evidence": "R73 is source-module prerequisite progress. Historical developer two-layer source, synthetic drawing/ENET checks and software tests do not satisfy real four-layer or end-to-end contest acceptance.",
+      "requirement": "AI Agent模型厂商/名称/版本/样例/命令和运行记录",
+      "status": "no-new-model-run"
+    }
+  ],
+  "conclusion": "Actual historical native instance/pin observations now feed existing optional source-bound module generation. Real source networks, community four-layer case, official host, strict config and full contest exits remain incomplete.",
+  "date": "2026-12-10",
+  "evidence_refs": [
+    "docs/eda/native-schematic-inventory-v1.md",
+    "docs/development/evidence/eda-r73-native-inventory.json"
+  ],
+  "next_required_evidence": [
+    "active immutable record/licensing/evaluation integration in production adapter",
+    "same real project raw native source and actual ENET with precise pin/net correspondence",
+    "exact symbol/footprint part and pad mapping",
+    "fixed strict config disagreement and official all-D host roundtrip",
+    "user-selected four-layer power, manufacturing and physical incremental locks"
+  ],
+  "official_source": {
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "observed_on_local_date": "2026-12-10",
+    "status": 200,
+    "transport": "PowerShell Invoke-WebRequest",
+    "private_path": ".runtime/r73/contest.html",
+    "response_sha256": "fe950e457df917391888e7dcf2c10d68e596704951803459542804680416ec76",
+    "excerpt_file": ".runtime/r73/contest-excerpts.json",
+    "scope": "Fresh decoded HTML and dirGoal target inspected; not raw HTTP wire bytes or signed rules. No requirement narrowed to this work package."
+  },
+  "paper_alignment": {
+    "organization_inspiration": [
+      "DocEDA source/topology separation",
+      "Hardware Descriptions exact identities and structure preservation"
+    ],
+    "engineering_decisions": [
+      "Bounded local native static profile derived from installed protocol reads",
+      "Optional native+ENET input reuses existing generator and graph normalizer",
+      "Preserve unknown cross-source topology and source identity"
+    ],
+    "not_reproduced": [
+      "DocEDA extraction model",
+      "MuaLLM multimodal retrieval",
+      "BEIR independent labels",
+      "Lost in the Middle context position experiment",
+      "Hardware Descriptions vendor PDF extraction"
+    ]
+  },
+  "phase_id": "EDA-R73",
+  "plan_alignment": {
+    "components": [
+      "S05",
+      "S06",
+      "K02"
+    ],
+    "milestones": [
+      "M2",
+      "M4"
+    ],
+    "experiments": [
+      "E06"
+    ],
+    "decision": "native-instance-pin-inventory-consumed-by-existing-source-bound-generation",
+    "actual_consumer": "resolveSchematicSourceInput -> existing independent/project/composition generation CLI",
+    "progress": "Host-authored static source can provide precise original instance, PART and pin labels instead of relying solely on caller symbol inventories. Synthetic source-bound modules consume it before output reservation.",
+    "unclosed": "Real native/ENET same-project topology, active records/licensing/evaluation, autonomous module recognition, exact package assets and M0-M6 exits."
+  },
+  "platform_alignment": {
+    "platform": "嘉立创EDA专业版",
+    "existing_paths": [
+      "adapters/jlceda/src/native-records.ts",
+      "adapters/jlceda/src/native-schematic-inventory.ts",
+      "adapters/jlceda/src/native-schematic-cli.ts",
+      "adapters/jlceda/src/schematic-enet-source.ts",
+      "docs/eda/native-schematic-inventory-v1.md"
+    ],
+    "decision": "Read professional native saved source records and retain ENET topology separately; preserve old generated-subset strict reader and native emitter.",
+    "performed_cli_steps": [
+      "real historical .esch2 13-doc/5-instance/11-pin inventory",
+      "synthetic bound standalone 4-pin and double-instance 8-pin CLI",
+      "historical U1 missing Value fails before mkdir using explicitly synthetic ENET negative fixture",
+      "complete historical six-file project snapshot plus existing immutable record backup/restore; restored source observation equal",
+      "116 primitive checks and four strict full-source checks, two config failures retained"
+    ],
+    "performed_host_steps": [],
+    "host_constraint": "No fresh host launched. R70 ordinary all-D GUI and R56/R57 folder schema conflict unresolved.",
+    "next_consumer": "current immutable source records plus real native/source-export correspondence; exact libraries and host open/save/reopen",
+    "unperformed_host_steps": [
+      "open",
+      "save",
+      "reopen",
+      "netlist readback",
+      "ERC/DRC",
+      "manufacturing export"
+    ]
+  },
+  "reviewer_kind": "root AI integration audit; not human or independent validation",
+  "schema_version": 1
+}

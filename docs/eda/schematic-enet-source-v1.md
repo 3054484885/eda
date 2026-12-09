@@ -1,5 +1,7 @@
 # ENET 来源约束的原理图模板 v1
 
+EDA-R73增加可选的[原生源码加 ENET 包装](native-schematic-inventory-v1.md)，在本合同之外核对原生实例属性与所选 PART 的完整引脚标签。旧 v1 输入保持原语义；原生网络和跨源同工程身份不由标签相等推定。
+
 EDA-R72，S05→S06、M2→M4 的接线增量。新入口把嘉立创专业版 `.enet 2.0.0` 的明确导出内容与显式绘图模板逐脚核对，再进入既有三文件工程生成器。它补足“来源网络证据没有被装配器消费”的缺口；不自动理解参考电路、选择器件或求解布局。
 
 实现与运行时合同在 [schematic-enet-source.ts](../../adapters/jlceda/src/schematic-enet-source.ts)。输入及消费者同属一个 TypeScript 构建边界，不新增权威对象存储或另一份网表规范化器；直接复用既有 [ENET 解析](enet-normalization-v1.md) 和 [模板校验](schematic-source-v1.md)。

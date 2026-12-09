@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R73",
+  "baseline_commit": "94aab9f860063b736becf15812e4020843df90e2",
+  "scope": "Offline native static inventory consumed by optional native+ENET wrapper in existing source/composition CLI. Overall source-module, host and contest acceptance incomplete.",
+  "tests": {
+    "python_all": 733,
+    "python_seconds": 494.62,
+    "python_result": "OK",
+    "node_adapter_all": 188,
+    "focused": 39,
+    "independent_ai_counterexamples": 11
+  },
+  "implementation_files": [
+    {
+      "path": "adapters/jlceda/src/native-records.ts",
+      "bytes": 6654,
+      "sha256": "384c9c02b84881a653a34403de6316b6832604f1746984136fa72046aed6c516"
+    },
+    {
+      "path": "adapters/jlceda/src/native-schematic-inventory.ts",
+      "bytes": 6094,
+      "sha256": "0a76846a6b17ad55cde5e79159d384350411a601cb7faea915ef4a4440fc4233"
+    },
+    {
+      "path": "adapters/jlceda/src/native-schematic-cli.ts",
+      "bytes": 1621,
+      "sha256": "3319f4f99577bc35b264184ec8837a3ec59c01438ccde86661073e7e8cb2f34f"
+    },
+    {
+      "path": "adapters/jlceda/src/schematic-enet-source.ts",
+      "bytes": 10070,
+      "sha256": "3ea36bbeb90f57d4e3651b69ff103271e5373d8df0a0d580193cca376b802722"
+    },
+    {
+      "path": "adapters/jlceda/test/native-schematic-inventory.test.mjs",
+      "bytes": 11859,
+      "sha256": "86961f1d752fb5a6b1ce74c65930a57eea4fa1b6bb9fcb9f15bb55b4e8e54d7b"
+    },
+    {
+      "path": "adapters/jlceda/test/schematic-native-enet-source.test.mjs",
+      "bytes": 7985,
+      "sha256": "3d5892b9d23415353ef0ad6ac58f856c7836f3008dc1bca37f8083852cb1f19d"
+    }
+  ],
+  "experiment": {
+    "scope": "Historical two-layer developer fixture static observation plus synthetic ENET drawing integration; not community four-layer power or fresh host validation",
+    "cli_calls": 19,
+    "historical_source_sha256": "c969826958418b65ff4593378241af1301af8dd26aedfea13cb07afc2be17cb0",
+    "historical_project_files": 6,
+    "historical_source_unchanged": true,
+    "documents": 13,
+    "components": 5,
+    "instance_pins": 11,
+    "empty_tombstones": 5,
+    "sensor_value": "missing-preserved",
+    "sensor_name": "null-preserved",
+    "old_strict_reader": {
+      "old_strict_reader": "refused",
+      "reason": "Bounded LF native source required"
+    },
+    "negative_missing_value_before_mkdir": true,
+    "synthetic_standalone_pins": 4,
+    "synthetic_composed_pins": 8,
+    "source_network_membership": "unknown",
+    "cross_source_topology": "not-verified",
+    "snapshot_record_id": "07b612ba3b64391d28feb28a25500b396f44b4b014dc22bb2a8ec197b6b5b979",
+    "source_record_id": "f16c4ead787d833c7edc8ad2072e35ac438301b5de3739eb50f8255c3170c4fc",
+    "observation_record_id": "f9431d4372d2181631785cdc04a2b7b4fbbdb55c6026abd25932ee370d1402df",
+    "input_record_id": "111f4b6aaf6773ba6c77b0425f0160cd2e6ba1a7167cbdf9c100bf2653cd15bf",
+    "generated_record_id": "226c30b91f8d901a61cc85be2d782fa76eac9dd9d65df54fc47eba7805adb777",
+    "authority_files": 10,
+    "authority_restore_equal": true,
+    "recomputed_native_observation_after_restore_equal": true,
+    "doctor_before": true,
+    "doctor_after": true,
+    "search_units_before": 0,
+    "search_units_after": 0,
+    "license": "unknown-kept-private",
+    "production_adapter_resolves_store": false,
+    "host_verification": "not-run",
+    "engineering_verification": "not-run"
+  },
+  "format_validation": {
+    "scope": "Unchanged existing emitter outputs checked; this does not turn static inventory or format checks into host/ERC/DRC acceptance",
+    "primitive_calls": 116,
+    "primitive_pass": 116,
+    "primitive_fail": 0,
+    "full_sources": [
+      {
+        "path": ".runtime\\r73\\experiment\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "path": ".runtime\\r73\\experiment\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "path": ".runtime\\r73\\experiment\\assembly\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "path": ".runtime\\r73\\experiment\\assembly\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      }
+    ],
+    "tool_fingerprints": {
+      "validate.js": "0b6af0ec63f24bff10e65ca2d7ed9ede8da2c6a3c78ca5cface4c59974d30ecc",
+      "validate-source.js": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+    }
+  },
+  "protocol_investigation": {
+    "source": "D:/Program Files/lceda-pro/resources/app/assets/pro-mgr/4.1.76.b513290e/js/cache-worker.js",
+    "source_sha256": "4e00a8cc3070a5804024ab0721d0d8ddca2b8755349153865617e9b91fd147d9",
+    "scope": "Static local implementation reads only; no execution, modification or public redistribution of vendor bytes",
+    "raw_source_provenance": "Historical developer SHTC3 two-layer fixture; unknown license kept private, not user four-layer power case",
+    "new_host_run": false,
+    "actual_ENET_obtained": false
+  },
+  "private_artifacts": [
+    {
+      "path": ".runtime/r73/build-final-budget.txt",
+      "bytes": 70,
+      "sha256": "28f319fb6e7933fa1c8cf7c88e912dfa178cb7fb603c3064c7c7818118f3856c"
+    },
+    {
+      "path": ".runtime/r73/node-all-final.txt",
+      "bytes": 16796,
+      "sha256": "4cbc7870fcfae0f482e79e63175e0f7b6e3d146d5751c0887d49fb4a2eebef06"
+    },
+    {
+      "path": ".runtime/r73/full-tests.txt",
+      "bytes": 120473,
+      "sha256": "236abf5870596b542c2061ddb036e59ae218b48e2169f2ac113568eac3703e61"
+    },
+    {
+      "path": ".runtime/r73/experiment/summary.json",
+      "bytes": 1715,
+      "sha256": "e0eeabaaa36b77d41f1612463320925bd9fcbad11916c16701af2817130c8d29"
+    },
+    {
+      "path": ".runtime/r73/experiment/commands.json",
+      "bytes": 4063481,
+      "sha256": "961317cd8a6d700c15c8a6306f9ad1fdbee4091454a4881cb58c382930825dc5"
+    },
+    {
+      "path": ".runtime/r73/eda-review/source-format-investigation.json",
+      "bytes": 17886,
+      "sha256": "2a3997d910117bc166521e447b0a25f37186cdc2886ea1dff5bd6473aad996a2"
+    },
+    {
+      "path": ".runtime/r73/eda-review/record-inventory.json",
+      "bytes": 9916,
+      "sha256": "c99bb1b1cc3df7b5f775125c7f0fff6c2dd99f7e766bf9532817d76e46677b31"
+    },
+    {
+      "path": ".runtime/r73/contract-review/review.json",
+      "bytes": 4247,
+      "sha256": "3de2715742047c26ee0976ad9644324b02355a0b4d51f15de8a74dbb7883b316"
+    },
+    {
+      "path": ".runtime/r73/contract-review/independent-results.json",
+      "bytes": 2909,
+      "sha256": "2bd2b653a9624d6bf072fa42be93ce0e7a8cba22a9beb7533f2a3b89cf75d1be"
+    },
+    {
+      "path": ".runtime/r73/format-check/summary.json",
+      "bytes": 1789,
+      "sha256": "cc1128b5a2da7086842d83cc8b3ca8b93505d86410ae2aaa5d2af8bbe4377dac"
+    },
+    {
+      "path": ".runtime/r73/format-check-final/summary.json",
+      "bytes": 1789,
+      "sha256": "58cfdb41f21a260b9aa86eb19cf6c3fb8587f39fc1dc7b719c266d3fce5c6afc"
+    },
+    {
+      "path": ".runtime/r73/format-check-final/sources.json",
+      "bytes": 7774,
+      "sha256": "0590eaf7be3032dd0b3c0d2e5e5e26347164414240fc07dc6132b80b1385a55c"
+    },
+    {
+      "path": ".runtime/r73/format-check-final/primitives.json",
+      "bytes": 39213,
+      "sha256": "9639ed484857c0b7a642eff8a0c24578d0bf818787f04e06a214d3754797d64e"
+    },
+    {
+      "path": ".runtime/r73/contest-fetch.json",
+      "bytes": 144,
+      "sha256": "6efb2d576dbc7f12beb601d8a38137b26899e338456b87f24f9b91d99ac0c53e"
+    },
+    {
+      "path": ".runtime/r73/contest-excerpts.json",
+      "bytes": 459,
+      "sha256": "9b93e9556dc3f4964e18d4f2af664dca276562c5a8747c8605fa662d1079b474"
+    }
+  ],
+  "failed_attempts": [
+    {
+      "stage": "pre-freeze code review",
+      "reason": "Isolated JSON was initially interpolated in an envelope without independent JSON.parse, allowing suffix fields; fixed before final build, failure tests and independent replay passed."
+    },
+    {
+      "stage": "primitive validation",
+      "path": ".runtime/r73/format-check/summary.json",
+      "reason": "116 calls failed to load AJV; original logs retained. Reused already-installed D runtime AJV via process-local NODE_PATH and reran 116/116 successfully, without installing or editing tool sources."
+    },
+    {
+      "stage": "strict full source",
+      "reason": "Two SCH_PAGE source files pass; both SCH config files still fail SCHEMA_REQUIRED folder under fixed skill. Existing installed-schema conflict unresolved; no guessed field or lenient reclassification."
+    }
+  ],
+  "limits": [
+    "No general collaboration replay: duplicate atom/document identity, DELETE_DOC and specified normalization aliases rejected; no full native format compatibility claim.",
+    "Source instance/pin labels only; raw native network membership unknown. Matching native labels and ENET does not authenticate same project or verify source topology.",
+    "Caller geometry, symbol applicability, exact library/package/pad mapping and electrical intent not verified; generated parts still excluded from BOM/PCB.",
+    "Production adapter still accepts caller source bytes; active immutable record resolution, license and evaluation exclusion are not automatically wired.",
+    "Native CLI 4 MiB differs from existing total drawing/composition CLI 1 MiB input budget.",
+    "Historical project observation/restore is not fresh host open/save/reopen, selected four-layer power, ERC/DRC, manufacturing or physical incremental-lock acceptance.",
+    "Format config remains strict-failing; all-D ordinary GUI startup unresolved. No fresh model or human review, no AI accuracy or industrial certification claim."
+  ]
+}

@@ -1,6 +1,7 @@
 /** Bind explicit drawing geometry to exact exported topology; no symbol inference or authority store. */
 import {normalizeEnet, type EnetComponent} from './enet.js';
 import {validateSchematicSourcePlan, type SchematicSourcePlan} from './schematic-source.js';
+import {inspectNativeSchematic} from './native-schematic-inventory.js';
 
 type Obj=Record<string,unknown>;
 export interface EnetSchematicEvidence {
@@ -10,7 +11,19 @@ export interface EnetSchematicEvidence {
   nets:{name:string;source_pointers:string[]}[];
   source_authentication:'not-performed';
   geometry_origin:'caller-declared';
-  pin_electrical_types:'caller-declared-not-source-verified';
+  pin_electrical_types:'caller-declared-not-source-verified'|'native-symbol-label-matched-not-electrically-verified';
+  engineering_verification:'not-run';
+  native_schematic?:NativeSchematicEvidence;
+}
+type NativeInventory=ReturnType<typeof inspectNativeSchematic>;
+export interface NativeSchematicEvidence {
+  source_sha256:string;
+  profile_id:string;
+  components:{source:NativeInventory['components'][number];target_component:string}[];
+  network_membership:'unknown';
+  cross_source_project_identity:'not-authenticated';
+  cross_source_topology:'not-verified';
+  source_authentication:'not-performed';
   engineering_verification:'not-run';
 }
 function exact(value:unknown,keys:string[],where:string):Obj {
@@ -70,6 +83,49 @@ export function resolveEnetSchematicSource(value:unknown):{plan:SchematicSourceP
 }
 
 export function resolveSchematicSourceInput(value:unknown):{plan:SchematicSourcePlan;evidence:EnetSchematicEvidence|null} {
+  if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-native-enet-schematic-plan')return resolveNativeEnetSchematicSource(value);
   if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-enet-schematic-plan')return resolveEnetSchematicSource(value);
   return {plan:validateSchematicSourcePlan(value),evidence:null};
+}
+
+/** Match source symbol labels before the existing ENET/geometry consumer; never infer native connectivity. */
+export function resolveNativeEnetSchematicSource(value:unknown):{plan:SchematicSourcePlan;evidence:EnetSchematicEvidence} {
+  const p=exact(value,['schema_version','kind','native_source_text','native_source_sha256','enet','components'],'native/ENET drawing');
+  if(p.schema_version!==1||p.kind!=='jlceda-native-enet-schematic-plan')throw new Error('Unsupported native/ENET drawing version/kind');
+  if(typeof p.native_source_text!=='string')throw new Error('Native source text required');
+  const native=inspectNativeSchematic(p.native_source_text);
+  if(p.native_source_sha256!==native.source_sha256)throw new Error('Native source byte hash mismatch');
+  // Only the established ENET contract is accepted here, not another wrapper or composition.
+  const resolved=resolveEnetSchematicSource(p.enet),{plan}=resolved;
+  if(!Array.isArray(p.components)||p.components.length!==plan.components.length)throw new Error('Every drawing component requires a native binding');
+  const sources=new Set<string>(),targets=new Set<string>();
+  const bindings=p.components.map(value=>{
+    const b=exact(value,['page_uuid','native_component','target_component'],'native component binding');
+    const page=text(b.page_uuid),id=text(b.native_component),targetId=text(b.target_component),sourceKey=key(page,id);
+    const source=native.components.find(c=>c.page_uuid===page&&c.id===id),target=plan.components.find(c=>c.id===targetId);
+    if(!source||!target||sources.has(sourceKey)||targets.has(targetId))throw new Error('Unknown or duplicate native/target component binding');
+    sources.add(sourceKey);targets.add(targetId);
+    if(source.symbol_resolution!=='resolved'||source.symbol_doc_type!==2)throw new Error('Native ordinary symbol/part resolution required; frame or unknown is not a circuit component');
+    const property=(name:string):string=>{
+      const rows=source.attributes.filter(a=>a.key===name);
+      if(rows.length!==1||typeof rows[0]!.value!=='string')throw new Error(`Native ${name} must be one explicit string; missing/null is unknown`);
+      return rows[0]!.value;
+    };
+    if(property('Designator')!==target.designator||property('Value')!==target.value)throw new Error('Native designator/value mismatch');
+    const symbol=plan.symbols.find(s=>s.id===target.symbol)!;
+    if(source.pins.length!==symbol.pins.length)throw new Error('Native/drawing complete pin inventory mismatch');
+    const numbers=new Set<string>();
+    for(const pin of source.pins){
+      const number=pin.number,name=pin.name,type=pin.electrical_type;
+      if(number.state!=='string'||name.state!=='string'||type.state!=='string'||typeof number.value!=='string'||typeof name.value!=='string'||typeof type.value!=='string')throw new Error('Native pin identity/type missing/null/unknown');
+      if(numbers.has(number.value))throw new Error('Duplicate native pin number');numbers.add(number.value);
+      const drawn=symbol.pins.find(v=>v.number===number.value);
+      if(!drawn||drawn.name!==name.value||drawn.electrical_type!==type.value)throw new Error('Native pin number/name/electrical label mismatch');
+    }
+    return {source,target_component:targetId};
+  });
+  return {plan,evidence:{...resolved.evidence,pin_electrical_types:'native-symbol-label-matched-not-electrically-verified',
+    native_schematic:{source_sha256:native.source_sha256,profile_id:native.profile_id,components:bindings,
+      network_membership:'unknown',cross_source_project_identity:'not-authenticated',cross_source_topology:'not-verified',
+      source_authentication:'not-performed',engineering_verification:'not-run'}}};
 }
