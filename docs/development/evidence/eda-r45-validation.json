@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R45",
+  "date": "2026-12-09",
+  "model": "None; native words and explicit geometry",
+  "scope": "Seen developer ADI page scopes, synthetic failure tests; not accuracy or design acceptance",
+  "focused_tests": {
+    "count": 6,
+    "seconds": 7.388,
+    "result": "OK",
+    "log_sha256": "aa49164f197f1c10e1db0b08c3fe7f04fc56b6a59c937f7e159285738540a509"
+  },
+  "full_tests": {
+    "count": 611,
+    "seconds": 379.486,
+    "result": "OK",
+    "log_sha256": "cca87d2f3921e07b3690e98e57d171e10a60e0b666b0411075389c12799ae31a"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "replay_equal": true,
+    "restored_bytes_equal": true,
+    "results": [
+      {
+        "clipped_words": 0,
+        "counts": {
+          "candidates": 10,
+          "rows": 10,
+          "withheld": 0
+        },
+        "pairs": [
+          {
+            "name": "BST",
+            "number": "1",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SW",
+            "number": "2",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "INTVCC",
+            "number": "3",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "RT",
+            "number": "4",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SYNC",
+            "number": "5",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "EN/UV",
+            "number": "10",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "VIN",
+            "number": "9",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "PG",
+            "number": "8",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "TR/SS",
+            "number": "7",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "FB",
+            "number": "6",
+            "state": "geometry-candidate"
+          }
+        ],
+        "record_id": "ebfc189f998ed326d6566732c1761b70f32d70b2cb0229cf9ecab970d560581c",
+        "report_sha256": "940406a24eea2d5a86fd52e5f768ff3e65ab23ca7c1de701f10fbf006d4dd061",
+        "scope": "LT8609/LT8609A MSE",
+        "unassigned": 24
+      },
+      {
+        "clipped_words": 0,
+        "counts": {
+          "candidates": 10,
+          "rows": 10,
+          "withheld": 0
+        },
+        "pairs": [
+          {
+            "name": "BST",
+            "number": "1",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SW",
+            "number": "2",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "INTVCC",
+            "number": "3",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "RT",
+            "number": "4",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "NC",
+            "number": "5",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "EN/UV",
+            "number": "10",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "VIN",
+            "number": "9",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "PG",
+            "number": "8",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "TR/SS",
+            "number": "7",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "FB",
+            "number": "6",
+            "state": "geometry-candidate"
+          }
+        ],
+        "record_id": "19df2fd8f3c0628e0ff9229d73a1670608b04f13ef890eadc6dcb2aef7c10709",
+        "report_sha256": "c717fd8fda2d9e13c2d61cdaa0d3ada5e05f1896792990e6159cc9807851b338",
+        "scope": "LT8609B MSE",
+        "unassigned": 24
+      },
+      {
+        "clipped_words": 0,
+        "counts": {
+          "candidates": 16,
+          "rows": 16,
+          "withheld": 0
+        },
+        "pairs": [
+          {
+            "name": "BST",
+            "number": "1",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "NC",
+            "number": "2",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SW",
+            "number": "3",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "NC",
+            "number": "4",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "INTVCC",
+            "number": "5",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "RT",
+            "number": "6",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SYNC",
+            "number": "7",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "GND",
+            "number": "8",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "EN/UV",
+            "number": "16",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "NC",
+            "number": "15",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "VIN",
+            "number": "14",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "NC",
+            "number": "13",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "PG",
+            "number": "12",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "TR/SS",
+            "number": "11",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "FB",
+            "number": "10",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "FB",
+            "number": "9",
+            "state": "geometry-candidate"
+          }
+        ],
+        "record_id": "1ffc13b91a8db1976440da045bf9e3c7c542f38097a233a3d7e13f953bb39dc2",
+        "report_sha256": "8da2571fb4790102c2edc76b69041e7eaf7c4a16f422b7a939c1738d0536e265",
+        "scope": "LT8609A MS",
+        "unassigned": 27
+      }
+    ],
+    "scope": "Seen developer ADI page, manual scopes; no independent accuracy or engineering proof"
+  },
+  "summary_sha256": "890b893aded6a04ee19063e84f65dda7dbd9151f6cb2bb6e786a2e3ae39e9eb5",
+  "implementation": {
+    "scripts/native_pinout.py": "bf641f5f089b5d16d91d9a798470873e94df78d85ab6413c60c50c3802b15c57",
+    "knowledge/schemas/native-pinout-v1.schema.json": "8d057b9de84908d76822ca651481472daca12e21feac2efe0cdd0f04789797ca",
+    "tests/test_native_pinout.py": "28e8c8cca1038b39e755496387f7a75563b9bd16391b6e66f0bacb7673103902"
+  },
+  "review": {
+    "kind": "root code inspection",
+    "independent_review": "not-performed",
+    "reason": "Reviewer continued to report unreadable task messages",
+    "human_review": false
+  },
+  "initial_experiment": {
+    "result": "replay-refused-after-implementation-edit",
+    "private_path": ".runtime/r45-validation",
+    "resolution": "Freeze final implementation and rerun in new .runtime/r45-final directory"
+  },
+  "private_artifacts": ".runtime/r45-final; original documents, reports and backups not published",
+  "limits": [
+    "Manual crop/bands; no automatic diagram detection",
+    "No exposed pads, exact order-code applicability or independent accuracy",
+    "No live EDA or four-layer acceptance"
+  ]
+}

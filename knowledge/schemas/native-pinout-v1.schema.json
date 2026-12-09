@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Native pinout explicit-region request or complete report v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request"
+      ],
+      "properties": {
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "page",
+            "scope_label",
+            "crop",
+            "left_band",
+            "right_band",
+            "tolerance"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": 1
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "scope_label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "crop": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number"
+              }
+            },
+            "left_band": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            },
+            "right_band": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            },
+            "tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "schema_version",
+        "adapter",
+        "structure_record_id",
+        "structure_sha256",
+        "source_record_id",
+        "source_sha256",
+        "page_context",
+        "words",
+        "pymupdf",
+        "scope_identity",
+        "implementation",
+        "geometry",
+        "limitations"
+      ],
+      "properties": {
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "page",
+            "scope_label",
+            "crop",
+            "left_band",
+            "right_band",
+            "tolerance"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": 1
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "scope_label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "crop": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number"
+              }
+            },
+            "left_band": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            },
+            "right_band": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              }
+            },
+            "tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2
+            }
+          }
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "adapter": {
+          "const": "native-pinout-v1"
+        },
+        "structure_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "structure_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_record_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "page_context": {
+          "type": "object"
+        },
+        "words": {
+          "type": "array",
+          "maxItems": 20000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bbox",
+              "text",
+              "text_utf8_hex",
+              "native_block",
+              "native_line",
+              "native_word"
+            ],
+            "properties": {
+              "bbox": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "text": {
+                "type": "string"
+              },
+              "text_utf8_hex": {
+                "type": "string"
+              },
+              "native_block": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "native_line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "native_word": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "pymupdf": {
+          "type": "string"
+        },
+        "scope_identity": {
+          "const": "caller-declared-not-authenticated"
+        },
+        "implementation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "geometry",
+            "schema"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "geometry": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "geometry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rows",
+            "crop_words",
+            "clipped_words",
+            "unassigned_words",
+            "counts",
+            "exposed_pads",
+            "completeness",
+            "design_use"
+          ],
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "number_word",
+                  "name_candidates",
+                  "name_word",
+                  "number",
+                  "name",
+                  "side",
+                  "state"
+                ],
+                "properties": {
+                  "number_word": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "name_candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "name_word": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "number": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "side": {
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  },
+                  "state": {
+                    "enum": [
+                      "geometry-candidate",
+                      "unresolved-alignment",
+                      "duplicate-number",
+                      "crop-clips-words"
+                    ]
+                  }
+                }
+              }
+            },
+            "crop_words": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "clipped_words": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "unassigned_words": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rows",
+                "candidates",
+                "withheld"
+              ],
+              "properties": {
+                "rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "candidates": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "withheld": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "exposed_pads": {
+              "const": "not-paired"
+            },
+            "completeness": {
+              "const": "not-proven"
+            },
+            "design_use": {
+              "const": "not-authorized"
+            }
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

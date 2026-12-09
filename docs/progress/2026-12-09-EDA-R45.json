@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R45",
+  "title": "原生脚位图候选接入不可变证据链",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02侧边原生文字几何候选、归档重放与真实开发恢复；完整pinout/工程闭环继续研发。",
+  "work_completed": [
+    "新增版本化JSON请求/报告、完整原页与所有原生词元保存，显式区域及解析器/实现身份绑定。",
+    "实现双向唯一配对、跨侧重复编号扣留、裁剪截词整区域扣留；同名不同脚号保留。",
+    "新增derive/resolve/query，复用不可变pipeline-run及评测隔离、完整当前重放与输出保护。"
+  ],
+  "problems": [
+    "空间探针原先没有生产归档接口，手工范围与原PDF/词元需要完整绑定。",
+    "几何相近可能歧义或裁剪截字；内部裸焊盘不能套侧边规则。",
+    "首次真实实验期间实现补充非有限请求保护，导致旧报告实现身份不一致、恢复重放拒绝。",
+    "独立审查代理持续反馈消息不可读，本轮未执行独立AI审查。"
+  ],
+  "solutions": [
+    "报告同时保存全页结构/词元、请求、来源和实现哈希；回读从原PDF重建而非信任报告。",
+    "歧义和重复编号扣留，未分配词保留，裸焊盘not-paired，始终not-authorized。",
+    "保留失败运行，冻结最终代码后在新目录重新derive、备份恢复并重放通过。",
+    "主任务核对代码与反例，不将未执行审查写成通过。"
+  ],
+  "next_goals": [
+    "核对具体订货型号/封装与图形范围，并将逐脚候选关联功能段落，保留冲突/未知。",
+    "补内部裸焊盘、上下标/拆词等真实反例，并接入真实EDA资产和四层工程。"
+  ],
+  "validation": [
+    "最终实现6项定向测试通过7.388秒；整仓611项通过379.486秒。",
+    "真实ADI三个已见区域10/10/16条几何候选，截词0，未分配词24/24/27；SYNC/NC和重复FB保留。",
+    "实际derive退出0，恢复后报告字节及完整重放一致，两端doctor通过，零诊断检索单元。",
+    "失败覆盖重复编号、同名多脚、双向歧义、截词、非法/非有限输入、伪造/父链/评测后代/失效来源及输出保护。"
+  ],
+  "remaining_limits": [
+    "手工裁剪和编号列，名称仅单个大写ASCII词；无自动图形检测、OCR或模型语义。",
+    "内部裸焊盘、旋转、上下标/拆词、具体MPN适用性和独立标签未完成；候选数量不是准确率。",
+    "无官方宿主成功、保存重载、DRC、仿真或四层板验收；原生解析预算不等于进程隔离。"
+  ],
+  "research_basis": [
+    "P1 DocEDA与P5 Hardware Descriptions提供图文结构/来源分层、原生几何与厂商适配动机；空间配对和当前重放为工程实现，未复现论文算法或泛化结果。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/native-pinout-v1.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "scripts/native_pinout.py",
+    "knowledge/schemas/native-pinout-v1.schema.json",
+    "tests/test_native_pinout.py",
+    "docs/development/evidence/eda-r45-validation.json"
+  ]
+}
