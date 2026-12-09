@@ -1,5 +1,7 @@
 # 论文依据、方法边界与验证矩阵
 
+EDA-R32 在E01/E02/E05增加[解释重放与逐行候选](../knowledge/interpreted-pin-candidates-v1.md)：P1/P5结构分层、P2原文回链的工程应用，未复现论文算法；TI已见开发样本8条编号候选与1条未编号行不证明独立准确率或完整pin map，P3/P4实验未新增。
+
 EDA-R31 将E01的两层表头解释保存在[独立JSON报告](../knowledge/pin-header-interpretation-v1.md)，保留P1/P5启发的结构/解释分层与P2原文回链。TI已见开发输入的列角色候选不是E02字段正确性或论文复现，未编号焊盘/封装及独立标签仍待解决。
 
 EDA-R30 的[固定规则跨厂商实验](../knowledge/pin-cross-vendor-baseline-v1.md)显示R29在TI/ST/ADI三份真实电源手册均无候选：这是E01/E05适用域失败证据，不能由SHTC3正例推广。P5厂商适配/公共层分离是启发，未做独立E02标签或论文复现；恢复一致性不证明识别正确。

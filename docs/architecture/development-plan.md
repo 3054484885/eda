@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R32 接通[双行表头到引脚候选](../knowledge/interpreted-pin-candidates-v1.md)，保留未编号行和完整性不足。下一步须让模块/器件消费显式核对未解决行、精确封装身份及独立标签，不得直接将候选送入EDA作为完整pin map。
+
 EDA-R31 用[两层表头解释](../knowledge/pin-header-interpretation-v1.md)推进R30的TI失败输入，明确保留未编号焊盘和原表。下一步是解释记录消费守卫与字段候选生产，而非把表头成功当完整pin map；多封装和段落输入继续保留。
 
 2026-12-09 EDA-R30 固定R29规则完成[跨厂商失败基线](../knowledge/pin-cross-vendor-baseline-v1.md)，三家电源手册均unsupported。下一研发优先保留原始行列的两层表头候选、多封装列身份和段落式引脚证据；不得把已见资料调参重称盲测。具体范围见[反馈](../progress/2026-12-09-EDA-R30.md)。

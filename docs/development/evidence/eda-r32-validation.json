@@ -1,0 +1,356 @@
+{
+  "backup_sha256": "05f5b3783c0b4e73f09220fd5772eb8095082624fc128e9c349d467f860e850a",
+  "cases": [
+    {
+      "case_id": "ti-tps62160",
+      "fields": [
+        [
+          "1",
+          "PGND",
+          "known"
+        ],
+        [
+          "2",
+          "VIN",
+          "known"
+        ],
+        [
+          "3",
+          "EN",
+          "known"
+        ],
+        [
+          "4",
+          "AGND",
+          "known"
+        ],
+        [
+          "5",
+          "FB",
+          "known"
+        ],
+        [
+          "6",
+          "VOS",
+          "known"
+        ],
+        [
+          "7",
+          "SW",
+          "known"
+        ],
+        [
+          "8",
+          "PG",
+          "known"
+        ],
+        [
+          "9",
+          null,
+          "unknown"
+        ]
+      ],
+      "header_record_id": "921162879bb102e0e37c41324dbd4ac2c0c6a12558505e5ad9817ff7fc1c0706",
+      "result": {
+        "counts": {
+          "interpreted_tables": 1,
+          "known": 8,
+          "unknown": 1
+        },
+        "ok": true,
+        "output": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r32\\chain\\ti-tps62160-fields.json",
+        "report": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r32\\chain\\ti-tps62160-report.json",
+        "run_record_id": "241e97f265ff41f4c61d086a943bc6d3f96ac5427c9c051b4dd4cf8c706cfb9c",
+        "status": "candidates"
+      },
+      "row_states": [
+        [
+          2,
+          "candidate"
+        ],
+        [
+          3,
+          "candidate"
+        ],
+        [
+          4,
+          "candidate"
+        ],
+        [
+          5,
+          "candidate"
+        ],
+        [
+          6,
+          "candidate"
+        ],
+        [
+          7,
+          "candidate"
+        ],
+        [
+          8,
+          "candidate"
+        ],
+        [
+          9,
+          "candidate"
+        ],
+        [
+          10,
+          "unresolved-identifier"
+        ]
+      ],
+      "semantic_states": [
+        "requires-review",
+        "requires-review",
+        "requires-review",
+        "requires-review",
+        "requires-review",
+        "requires-review",
+        "requires-review",
+        "requires-review",
+        "unknown"
+      ]
+    },
+    {
+      "case_id": "st-l7985",
+      "fields": [
+        [
+          "9",
+          null,
+          "unknown"
+        ]
+      ],
+      "header_record_id": "a7df2a26a3b7edbaceb6a57d0126ac481340859c58fdca172303774e8c7818c5",
+      "result": {
+        "counts": {
+          "interpreted_tables": 0,
+          "known": 0,
+          "unknown": 1
+        },
+        "ok": true,
+        "output": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r32\\chain\\st-l7985-fields.json",
+        "report": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r32\\chain\\st-l7985-report.json",
+        "run_record_id": "82e48f0ab03fce177e884471db3adf0f38608be615779df9f6a58696bd6e50b1",
+        "status": "unknown"
+      },
+      "row_states": [],
+      "semantic_states": [
+        "unknown"
+      ]
+    },
+    {
+      "case_id": "adi-lt8609",
+      "fields": [
+        [
+          "9",
+          null,
+          "unknown"
+        ]
+      ],
+      "header_record_id": "885bf40bf872c6fcccdaef0da5bb8e406d94b725bfa2ad088816f3b4917f34e7",
+      "result": {
+        "counts": {
+          "interpreted_tables": 0,
+          "known": 0,
+          "unknown": 1
+        },
+        "ok": true,
+        "output": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r32\\chain\\adi-lt8609-fields.json",
+        "report": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r32\\chain\\adi-lt8609-report.json",
+        "run_record_id": "d79d0177a15a5c8a16ebad1d05ee41a4e910725dedfa1a1f13e00473e5d89b29",
+        "status": "unknown"
+      },
+      "row_states": [],
+      "semantic_states": [
+        "unknown"
+      ]
+    }
+  ],
+  "cli_steps": [
+    {
+      "exit_code": 0,
+      "operation": "restore"
+    },
+    {
+      "exit_code": 0,
+      "operation": "interpret-pin-headers"
+    },
+    {
+      "exit_code": 0,
+      "operation": "propose-interpreted-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "interpret-pin-headers"
+    },
+    {
+      "exit_code": 0,
+      "operation": "propose-interpreted-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "interpret-pin-headers"
+    },
+    {
+      "exit_code": 0,
+      "operation": "propose-interpreted-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "index"
+    },
+    {
+      "exit_code": 0,
+      "operation": "fields"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "doctor"
+    },
+    {
+      "exit_code": 0,
+      "operation": "backup"
+    },
+    {
+      "exit_code": 0,
+      "operation": "restore"
+    },
+    {
+      "exit_code": 0,
+      "operation": "index"
+    },
+    {
+      "exit_code": 0,
+      "operation": "fields"
+    },
+    {
+      "exit_code": 0,
+      "operation": "doctor"
+    }
+  ],
+  "doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T05:18:23.047711+00:00",
+      "config_id": "6c809d633f3afabf4cce0fb3f8b88dc7440349f2ba40eea99d199c245725d6ac",
+      "corpus_id": "2b99d0f0155ef5d66e53024430240ce427c790088a77256e008e7117230c776c",
+      "units": 2982,
+      "units_content_id": "06281f56019ec30fa3ca3965d5fcd73a1a4408cf68d332a461c1e4029e8227e7",
+      "units_id": "fa64477bbfc98e2b708a9231ce6fe0325c500b17026d374ffd16181fc422de80",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 140
+    },
+    "version": "1.12.0"
+  },
+  "implementation_sha256": "e9597f58fe82d147d31848e3e26df73b49eb049d7b41af49dc48092af2fa465c",
+  "limits": [
+    "Candidates only; no full pin map, package applicability or electrical validation",
+    "Requested pin 9 is synthetic unknown probe, not a claimed real terminal",
+    "No independent AI review: review task messages unreadable; root reviewed code and tests"
+  ],
+  "model": "None; deterministic native PDF rules",
+  "phase_id": "EDA-R32",
+  "record_bytes_equal": true,
+  "records": 140,
+  "replayed_payload_reports_equal": true,
+  "restored_doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T05:21:11.563133+00:00",
+      "config_id": "6c809d633f3afabf4cce0fb3f8b88dc7440349f2ba40eea99d199c245725d6ac",
+      "corpus_id": "2b99d0f0155ef5d66e53024430240ce427c790088a77256e008e7117230c776c",
+      "units": 2982,
+      "units_content_id": "06281f56019ec30fa3ca3965d5fcd73a1a4408cf68d332a461c1e4029e8227e7",
+      "units_id": "fa64477bbfc98e2b708a9231ce6fe0325c500b17026d374ffd16181fc422de80",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 140
+    },
+    "version": "1.12.0"
+  },
+  "retrieved_fields_equal": true,
+  "sample": "Three already seen manufacturer documents; no independent labels",
+  "schema_version": 1,
+  "tests": {
+    "passed": true,
+    "count": 550,
+    "seconds": 378.024,
+    "targeted": 9
+  },
+  "private_evidence": ".runtime/eda-r32/chain; PDFs/objects/records/cache/backups stay private on D:"
+}

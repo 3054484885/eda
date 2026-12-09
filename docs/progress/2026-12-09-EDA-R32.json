@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R32",
+  "title": "解释重放约束下的引脚候选与逐行完整性记录",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "接通R31双行表头解释到字段v2候选的消费/检索/恢复链；完整pin map、封装适用性与全系统仍未完成。",
+  "work_completed": [
+    "新增propose-interpreted-pins CLI与逐行消费JSON合同，沿用字段v2并保留历史入口。",
+    "核对解释记录kind、父链、活跃/评测隔离状态及当前实现完整重放，拒绝重哈希伪造或旧解释。",
+    "逐行保留原始单元格/锚点/候选或失败状态；未编号焊盘不补造脚号，完整性固定not-proven。",
+    "已见TI开发手册生成8条编号候选及1条未编号行；ST/ADI无编号候选，请求9仅作unknown探针。"
+  ],
+  "problems": [
+    "表头角色不足以证明逐脚映射、封装适用性及正文完整性。",
+    "静默跳过未编号焊盘会遗漏重要信息；非法复合编号可能与已有编号冲突。",
+    "AI审查任务消息不可读，未获得本轮独立审查；不能把AI角色或自动测试当人审。"
+  ],
+  "solutions": [
+    "消费前重放完整解释，输出逐行账目及not-proven状态。",
+    "空/null编号保留为unresolved；非空非法编号整表扣留，先计重复再检查名称/几何。",
+    "root核查代码与实际负例测试，明确保留独立审查和人工标签限制。"
+  ],
+  "next_goals": [
+    "将解释消费报告的完整性、未解决行与精确封装身份接入模块/器件消费守卫，避免只看字段列表。",
+    "扩展多封装列和段落引脚适配，新增未见家族与独立人工核对标签。",
+    "继续真实四层电源案例接入及模块参考关系，不能用开发夹具替代电气验收。"
+  ],
+  "validation": [
+    "9项定向及550项整仓测试通过，整仓378.024秒。",
+    "29条实际CLI成功，隔离库140记录；两库doctor通过，记录字节、完整payload/report重算和字段检索一致。",
+    "TI候选为PGND/VIN/EN/AGND/FB/VOS/SW/PG，全部requires-review；unknown探针不表示存在第9脚。",
+    "公开范围为代码/合同/测试/文档/摘要，发布指针待本次提交后核对；CI未查询。"
+  ],
+  "remaining_limits": [
+    "没有完整pin map、独立标签或跨厂商准确率；三份为已见开发样本。",
+    "v2字段自身不强制下游读取逐行消费报告，设计消费者必须补充守卫；候选不得直接授权EDA写入。",
+    "无模型/OCR/参考电路或封装推断；两输出和归档不是多文件原子事务。",
+    "原始许可PDF及私有运行资料保持D盘；本工作包不关闭M2及整体研发。"
+  ],
+  "research_basis": [
+    "P1/P5启发结构/解释/字段分层，P2启发原文回链；本轮落实到解释消费、逐行记录和拒绝实验。",
+    "重放、几何、部分候选及整表扣留是工程决定，不是论文已经证明的通用算法。",
+    "P3独立标签与P4模型证据位置实验没有新增。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/interpreted-pin-candidates-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r32-validation.json"
+  ]
+}
