@@ -19,6 +19,7 @@ from enet_module_store import d_path, limited_bytes, MAX_REPORT_BYTES
 from verify_jlceda_probe import require, strict_loads
 
 ROLE = 'requirement-checkpoint-v1'
+ROLES = tuple(f'requirement-checkpoint-v{v}' for v in (1, 2))
 MAX_REVISIONS = 32
 MAX_RANGE_CALLS = 8192
 LIMITS = [
@@ -35,6 +36,21 @@ LIMITS = [
 
 def exact(a, b):
     return eb.encode(a) == eb.encode(b)
+
+
+def contract_version(value):
+    require(isinstance(value, dict), 'Versioned object required')
+    version = value.get('schema_version')
+    require(type(version) is int and version in (1, 2), 'Unsupported checkpoint version')
+    return version
+
+
+def validate_plan(plan):
+    require(isinstance(plan, dict), 'Versioned object required')
+    require(type(plan.get('schema_version')) is int, 'Integer plan version required')
+    version = contract_version(plan)
+    me.schema(f'requirement-change-plan-v{version}.schema.json').validate(plan)
+    return version
 
 
 def load_json(payload):
@@ -103,16 +119,18 @@ class Operation:
             rid = record['record_id']
             if rid in self.excluded:
                 continue
-            if record['source_uri'] != uri and record.get('metadata') != {'role': ROLE}:
+            if record['source_uri'] != uri and record.get('metadata') not in ({'role': role} for role in ROLES):
                 continue
             _, path = eb.load_record(self.root, rid)
             value = load_json(limited_bytes(path, MAX_REPORT_BYTES))
             if record['source_uri'] != uri and value.get('plan', {}).get('project_id') != project_id:
                 continue
             require(record['source_uri'] == uri, 'Checkpoint URI mismatch')
-            require(record['kind'] == 'pipeline-run' and record.get('metadata') == {'role': ROLE}, 'Wrong checkpoint role')
+            version = contract_version(value)
+            require(record['kind'] == 'pipeline-run' and record.get('metadata') ==
+                    {'role': f'requirement-checkpoint-v{version}'}, 'Wrong checkpoint role')
             require(record['license'] == me.COMPOSITE_LICENSE, 'Wrong checkpoint license')
-            me.schema('requirement-checkpoint-v1.schema.json').validate(value)
+            me.schema(f'requirement-checkpoint-v{version}.schema.json').validate(value)
             plan = value['plan']
             require(type(value['schema_version']) is int and type(value['revision']) is int,
                     'Integer checkpoint version and revision required')
@@ -136,6 +154,7 @@ class Operation:
             change_ids.add(plan['change_id'])
             if previous is not None:
                 require(previous in nodes, 'Orphan or evaluation-excluded checkpoint predecessor')
+                require(v['schema_version'] >= nodes[previous]['schema_version'], 'Checkpoint version downgrade forbidden')
                 require(previous not in children, 'Checkpoint branch detected')
                 children[previous] = rid
         chain, current = [], starts[0]
@@ -148,8 +167,8 @@ class Operation:
         return chain, nodes
 
     def build(self, plan, previous, require_active):
-        me.schema('requirement-change-plan-v1.schema.json').validate(plan)
-        require(type(plan['schema_version']) is int, 'Integer plan version required')
+        version = validate_plan(plan)
+        require(previous is None or version >= previous['schema_version'], 'Checkpoint version downgrade forbidden')
         for key in ('locked_requirement_ids','packet_record_ids'):
             require(plan[key] == sorted(plan[key]), 'Frozen lists must be sorted')
         root_id = plan['root_requirements_record_id']
@@ -189,13 +208,13 @@ class Operation:
             require(components <= cs.MAX_COMPONENTS, 'Component budget exceeded')
             self.charge(components * sum(i['criterion']['kind'] == 'range' for i in proposed['items']))
             candidates, dependencies = cs.screen_candidates(self.root, plan['change_id'], plan['packet_record_ids'],
-                                                            proposed, self.range_kernel, require_active)
+                                                            proposed, self.range_kernel, require_active, version=version)
         range_hashes = {check['calculation']['executable_sha256'] for check in root_checks+baseline_checks+proposed_checks}
         range_hashes.update(check['range_evaluation']['calculation']['executable_sha256']
                             for candidate in candidates for check in candidate['checks'] if check['range_evaluation'] is not None)
         require(range_hashes <= {self.range_hash}, 'Range executable differs from operation identity')
         self.stable()
-        value = dict(schema_version=1,kind='requirement-checkpoint',plan=deepcopy(plan),
+        value = dict(schema_version=version,kind='requirement-checkpoint',plan=deepcopy(plan),
             canonical_plan_sha256=hashlib.sha256(eb.encode(plan)).hexdigest(),revision=previous['revision']+1 if previous else 1,
             baseline=baseline,baseline_validation=baseline_checks,proposed_validation=proposed_checks,
             inherited_lock_ids=inherited,added_lock_ids=added,calculation=calculation,range_executable_sha256=self.range_hash,
@@ -203,7 +222,14 @@ class Operation:
             candidates=candidates,shortlist=[{k:c[k] for k in ('packet_record_id','component_id')} for c in candidates if c['decision_state']=='range-covered'],
             pool_scope='frozen-local-inputs',pool_completeness='not-certified',origin_authentication='caller-declared-unverified',
             selection_decision='not-made',engineering_approval='not-evaluated',assessment='candidate-unreviewed',limits=LIMITS.copy())
-        me.schema('requirement-checkpoint-v1.schema.json').validate(value)
+        if version == 2:
+            value['limits'] += [
+                'Screen v2 preserves native pin applicability review; range coverage does not resolve it.',
+                'Absent native observations permit numeric-only shortlist entries, not pin applicability approval.',
+                'Native provider historical replay requires active sources; an expired ancestor can block the chain.',
+                'Upgrade v1 to v2 is explicit and irreversible in one project chain; requirement locks retain their original semantics.',
+            ]
+        me.schema(f'requirement-checkpoint-v{version}.schema.json').validate(value)
         require(len(eb.encode(value)) <= MAX_REPORT_BYTES, 'Checkpoint result byte budget')
         return value
 
@@ -220,7 +246,7 @@ class Operation:
 
 
 def _prepare(op, plan):
-    me.schema('requirement-change-plan-v1.schema.json').validate(plan)
+    validate_plan(plan)
     chain,nodes = op.graph(plan['project_id'])
     same = [(rid,v) for rid,v in nodes.items() if v['plan']['change_id']==plan['change_id']]
     if same:
@@ -268,7 +294,7 @@ def _store(root, prepare, range_kernel, change_kernel):
             previous = plan['previous_checkpoint_record_id']
             rid = kb._add(root,path,'requirement-checkpoint://'+plan['project_id'],kind='pipeline-run',
                           derived_from=plan['root_requirements_record_id'],supersedes=[] if previous is None else [previous],
-                          license=me.COMPOSITE_LICENSE,metadata={'role':ROLE})
+                          license=me.COMPOSITE_LICENSE,metadata={'role':f'requirement-checkpoint-v{value["schema_version"]}'})
             # The generic store selects versions by timestamp. Report its actual
             # post-write state if the system clock jumps during the commit.
             record_active = rid in {r['record_id'] for r in eb.active_records(eb.verified_records(root))}
@@ -282,12 +308,13 @@ def import_frozen(root, plan_bytes, range_kernel, change_kernel):
 
 
 def import_current(root, project_id, change_id, root_requirements_record_id, previous_checkpoint_record_id,
-                   proposed_bytes, locked_requirement_ids, range_kernel, change_kernel):
+                   proposed_bytes, locked_requirement_ids, range_kernel, change_kernel, *, version=1):
+    require(type(version) is int and version in (1, 2), 'Unsupported checkpoint version')
     proposed = load_json(proposed_bytes)
     locks = sorted(locked_requirement_ids)
     def prepare(op):
         chain,nodes = op.graph(project_id)
-        plan = dict(schema_version=1,kind='requirement-change-plan',project_id=project_id,change_id=change_id,
+        plan = dict(schema_version=version,kind='requirement-change-plan',project_id=project_id,change_id=change_id,
             previous_checkpoint_record_id=previous_checkpoint_record_id,root_requirements_record_id=root_requirements_record_id,
             proposed_requirements=proposed,locked_requirement_ids=locks,packet_record_ids=[])
         # Match retry intent before discovery and stale checks, retaining original frozen pool.
@@ -297,8 +324,8 @@ def import_current(root, project_id, change_id, root_requirements_record_id, pre
                 require(exact(plan,value['plan']), 'Change ID reused with different intent')
                 return plan
         # Schema validation precedes discovery even if an empty store has no records.
-        me.schema('requirement-change-plan-v1.schema.json').validate(plan)
-        plan['packet_record_ids'] = cs._discover(root)['packet_record_ids']
+        validate_plan(plan)
+        plan['packet_record_ids'] = cs._discover(root, version=version)['packet_record_ids']
         return plan
     return _store(root,prepare,range_kernel,change_kernel)
 
@@ -310,7 +337,8 @@ def resolve_checkpoint(root, record_id, range_kernel, change_kernel, *, require_
         require(record_id not in op.excluded, 'Evaluation-excluded checkpoint')
         _,path = eb.load_record(root,record_id)
         stored = load_json(limited_bytes(path,MAX_REPORT_BYTES))
-        me.schema('requirement-checkpoint-v1.schema.json').validate(stored)
+        version = contract_version(stored)
+        me.schema(f'requirement-checkpoint-v{version}.schema.json').validate(stored)
         chain,nodes = op.graph(stored['plan']['project_id'])
         value = op.replay(chain,nodes,record_id,require_active)
         root_active = value['plan']['root_requirements_record_id'] in op.active
@@ -325,6 +353,8 @@ def main():
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--range-kernel',type=Path,required=True)
     parser.add_argument('--change-kernel',type=Path,required=True)
+    parser.add_argument('--checkpoint-version',type=int,choices=(1,2),default=1,
+                        help='Contract for import-current only; frozen and resolve use stored versions')
     commands = parser.add_subparsers(dest='command',required=True)
     for name in ('build','import-frozen'):
         commands.add_parser(name).add_argument('--plan',type=Path,required=True)
@@ -339,7 +369,8 @@ def main():
         value = fn(args.root,limited_bytes(d_path(args.plan),MAX_REPORT_BYTES),args.range_kernel,args.change_kernel)
     elif args.command == 'import-current':
         value = import_current(args.root,args.project_id,args.change_id,args.requirements,args.previous,
-            limited_bytes(d_path(args.proposed),MAX_REPORT_BYTES),args.lock,args.range_kernel,args.change_kernel)
+            limited_bytes(d_path(args.proposed),MAX_REPORT_BYTES),args.lock,args.range_kernel,args.change_kernel,
+            version=args.checkpoint_version)
     else:
         value = resolve_checkpoint(args.root,args.record,args.range_kernel,args.change_kernel,require_active=not args.historical)
     print(json.dumps(value,ensure_ascii=True,allow_nan=False))

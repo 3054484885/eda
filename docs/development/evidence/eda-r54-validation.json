@@ -1,0 +1,681 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R54",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "base_commit": "0ccc1a0df6224312084ca788be95a986c1adf38f",
+  "experiment": {
+    "both_doctor_ok": true,
+    "both_indexes_checkpoint_units": 0,
+    "candidates": [
+      {
+        "component_id": "adjustable",
+        "decision_state": "needs-evidence",
+        "native_evidence": [
+          {
+            "applicability": "not-evaluated",
+            "exposed_pad_state": "pad-caption-label-candidate",
+            "identity_comparison": {
+              "mpn": {
+                "export_value": "LT8609A",
+                "property_key": "MPN",
+                "property_present": true,
+                "source_labels": [
+                  "LT8609",
+                  "LT8609A"
+                ],
+                "state": "literal-match"
+              },
+              "package": {
+                "export_value": "DDM",
+                "property_key": "Package",
+                "property_present": true,
+                "source_labels": [
+                  "DDM"
+                ],
+                "state": "literal-match"
+              }
+            },
+            "packet_association_index": 0,
+            "pin_comparisons": [
+              {
+                "export_name": "BST",
+                "export_number": "1",
+                "export_pin_id": "1",
+                "inventory_indices": [
+                  4
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "EN/UV",
+                "export_number": "10",
+                "export_pin_id": "10",
+                "inventory_indices": [
+                  5
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "GND",
+                "export_number": "11",
+                "export_pin_id": "11",
+                "inventory_indices": [
+                  10
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "SW",
+                "export_number": "2",
+                "export_pin_id": "2",
+                "inventory_indices": [
+                  3
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "INTVCC",
+                "export_number": "3",
+                "export_pin_id": "3",
+                "inventory_indices": [
+                  2
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "RT",
+                "export_number": "4",
+                "export_pin_id": "4",
+                "inventory_indices": [
+                  0
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "SYNC",
+                "export_number": "5",
+                "export_pin_id": "5",
+                "inventory_indices": [
+                  1
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "FB",
+                "export_number": "6",
+                "export_pin_id": "6",
+                "inventory_indices": [
+                  7
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "TR/SS",
+                "export_number": "7",
+                "export_pin_id": "7",
+                "inventory_indices": [
+                  8
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "PG",
+                "export_number": "8",
+                "export_pin_id": "8",
+                "inventory_indices": [
+                  9
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "VIN",
+                "export_number": "9",
+                "export_pin_id": "9",
+                "inventory_indices": [
+                  6
+                ],
+                "state": "literal-match"
+              }
+            ],
+            "reason_codes": [
+              "applicability-not-evaluated"
+            ],
+            "scope_record_id": "8ee25e409ba08bdd06ed722240952a8b125fe5692dde510ed08b27650e9df926",
+            "side_sequence": "caption-sequence-candidate",
+            "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+            "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+            "unrepresented_inventory_indices": []
+          },
+          {
+            "applicability": "not-evaluated",
+            "exposed_pad_state": "pad-caption-label-candidate",
+            "identity_comparison": {
+              "mpn": {
+                "export_value": "LT8609A",
+                "property_key": "MPN",
+                "property_present": true,
+                "source_labels": [
+                  "LT8609-3.3",
+                  "LT8609-5"
+                ],
+                "state": "literal-difference"
+              },
+              "package": {
+                "export_value": "DDM",
+                "property_key": "Package",
+                "property_present": true,
+                "source_labels": [
+                  "DDM"
+                ],
+                "state": "literal-match"
+              }
+            },
+            "packet_association_index": 2,
+            "pin_comparisons": [
+              {
+                "export_name": "BST",
+                "export_number": "1",
+                "export_pin_id": "1",
+                "inventory_indices": [
+                  4
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "EN/UV",
+                "export_number": "10",
+                "export_pin_id": "10",
+                "inventory_indices": [
+                  5
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "GND",
+                "export_number": "11",
+                "export_pin_id": "11",
+                "inventory_indices": [
+                  10
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "SW",
+                "export_number": "2",
+                "export_pin_id": "2",
+                "inventory_indices": [
+                  3
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "INTVCC",
+                "export_number": "3",
+                "export_pin_id": "3",
+                "inventory_indices": [
+                  2
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "RT",
+                "export_number": "4",
+                "export_pin_id": "4",
+                "inventory_indices": [
+                  0
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "SYNC",
+                "export_number": "5",
+                "export_pin_id": "5",
+                "inventory_indices": [
+                  1
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "FB",
+                "export_number": "6",
+                "export_pin_id": "6",
+                "inventory_indices": [
+                  7
+                ],
+                "state": "name-difference"
+              },
+              {
+                "export_name": "TR/SS",
+                "export_number": "7",
+                "export_pin_id": "7",
+                "inventory_indices": [
+                  8
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "PG",
+                "export_number": "8",
+                "export_pin_id": "8",
+                "inventory_indices": [
+                  9
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "VIN",
+                "export_number": "9",
+                "export_pin_id": "9",
+                "inventory_indices": [
+                  6
+                ],
+                "state": "literal-match"
+              }
+            ],
+            "reason_codes": [
+              "applicability-not-evaluated",
+              "identity-literal-difference",
+              "pin-literal-difference"
+            ],
+            "scope_record_id": "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101",
+            "side_sequence": "caption-sequence-candidate",
+            "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+            "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+            "unrepresented_inventory_indices": []
+          }
+        ],
+        "native_review_state": "required",
+        "packet_record_id": "5c0688379a9929883777980757cf6f513b292c345469303b9829f7efca5f03eb",
+        "range_decision_state": "needs-evidence"
+      },
+      {
+        "component_id": "fixed",
+        "decision_state": "needs-evidence",
+        "native_evidence": [
+          {
+            "applicability": "not-evaluated",
+            "exposed_pad_state": "pad-caption-label-candidate",
+            "identity_comparison": {
+              "mpn": {
+                "export_value": "LT8609AEDDM-3.3#PBF",
+                "property_key": "MPN",
+                "property_present": true,
+                "source_labels": [
+                  "LT8609-3.3",
+                  "LT8609-5"
+                ],
+                "state": "literal-difference"
+              },
+              "package": {
+                "export_value": "DDM",
+                "property_key": "Package",
+                "property_present": true,
+                "source_labels": [
+                  "DDM"
+                ],
+                "state": "literal-match"
+              }
+            },
+            "packet_association_index": 1,
+            "pin_comparisons": [
+              {
+                "export_name": "BST",
+                "export_number": "1",
+                "export_pin_id": "1",
+                "inventory_indices": [
+                  4
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "EN/UV",
+                "export_number": "10",
+                "export_pin_id": "10",
+                "inventory_indices": [
+                  5
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "GND",
+                "export_number": "11",
+                "export_pin_id": "11",
+                "inventory_indices": [
+                  10
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "SW",
+                "export_number": "2",
+                "export_pin_id": "2",
+                "inventory_indices": [
+                  3
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "INTVCC",
+                "export_number": "3",
+                "export_pin_id": "3",
+                "inventory_indices": [
+                  2
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "RT",
+                "export_number": "4",
+                "export_pin_id": "4",
+                "inventory_indices": [
+                  0
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "SYNC",
+                "export_number": "5",
+                "export_pin_id": "5",
+                "inventory_indices": [
+                  1
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "VOUT",
+                "export_number": "6",
+                "export_pin_id": "6",
+                "inventory_indices": [
+                  7
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "TR/SS",
+                "export_number": "7",
+                "export_pin_id": "7",
+                "inventory_indices": [
+                  8
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "PG",
+                "export_number": "8",
+                "export_pin_id": "8",
+                "inventory_indices": [
+                  9
+                ],
+                "state": "literal-match"
+              },
+              {
+                "export_name": "VIN",
+                "export_number": "9",
+                "export_pin_id": "9",
+                "inventory_indices": [
+                  6
+                ],
+                "state": "literal-match"
+              }
+            ],
+            "reason_codes": [
+              "applicability-not-evaluated",
+              "identity-literal-difference"
+            ],
+            "scope_record_id": "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101",
+            "side_sequence": "caption-sequence-candidate",
+            "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+            "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+            "unrepresented_inventory_indices": []
+          }
+        ],
+        "native_review_state": "required",
+        "packet_record_id": "5c0688379a9929883777980757cf6f513b292c345469303b9829f7efca5f03eb",
+        "range_decision_state": "needs-evidence"
+      },
+      {
+        "component_id": "core",
+        "decision_state": "needs-native-review",
+        "native_evidence": [
+          {
+            "applicability": "not-evaluated",
+            "exposed_pad_state": "pad-caption-label-candidate",
+            "identity_comparison": {
+              "mpn": {
+                "export_value": "SYNTHETIC-NUMERIC",
+                "property_key": "MPN",
+                "property_present": true,
+                "source_labels": [
+                  "LT8609-3.3",
+                  "LT8609-5"
+                ],
+                "state": "literal-difference"
+              },
+              "package": {
+                "export_value": "QFN-4",
+                "property_key": "Package",
+                "property_present": true,
+                "source_labels": [
+                  "DDM"
+                ],
+                "state": "literal-difference"
+              }
+            },
+            "packet_association_index": 0,
+            "pin_comparisons": [
+              {
+                "export_name": "VIN",
+                "export_number": "1",
+                "export_pin_id": "1",
+                "inventory_indices": [
+                  4
+                ],
+                "state": "name-difference"
+              }
+            ],
+            "reason_codes": [
+              "applicability-not-evaluated",
+              "identity-literal-difference",
+              "pin-literal-difference",
+              "source-pins-unrepresented"
+            ],
+            "scope_record_id": "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101",
+            "side_sequence": "caption-sequence-candidate",
+            "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+            "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+            "unrepresented_inventory_indices": [
+              0,
+              1,
+              2,
+              3,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "native_review_state": "required",
+        "packet_record_id": "6a51b45524d4883cc257ede1e08f136b38659b4e6157bd183dde5329d77abe08",
+        "range_decision_state": "range-covered"
+      }
+    ],
+    "change_kernel_sha256": "388036ff1410a1072959eaa76bfc98609a18873f90e459546a218c84a08a09b4",
+    "checkpoint_sha256": "0ce6c3631f20600418e239b69e5f15e8c392023a1ad2320436fcdbd3cd08e329",
+    "counterexamples": [
+      {
+        "error": "Checkpoint version downgrade forbidden",
+        "name": "downgrade"
+      },
+      {
+        "error": "Locked requirement conflict; no checkpoint written",
+        "name": "locked-change"
+      }
+    ],
+    "first_record_id": "64c66731ee959b28351f42862c51daed77bfa8a8243f83768ed1c9a0fc67e9f4",
+    "inherited_locks": [
+      "vin"
+    ],
+    "old_checkpoint_replay_equal": true,
+    "range_kernel_sha256": "4125f00cee9e025f0787eb7d51b6157c8ee897d16090abe42fb151ec18a9b5b1",
+    "restore_bytes_equal": true,
+    "restored_checkpoint_replay_equal": true,
+    "scope": "Seen real ADI pinout evidence plus explicitly synthetic ENET/numeric PDF/requirements; development integration, no model or real EDA execution",
+    "second_record_id": "103e211966034320733bedf8362c36c49fc5c19652494f9fae026a8d2712745f",
+    "shortlist": [],
+    "stored_files": 356,
+    "versions": [
+      1,
+      2
+    ]
+  },
+  "summary_sha256": "67144bd4fe5eaf9189c0470c846c23bb84fdd042149c7ce9846733d3c2911ef6",
+  "focused_tests": {
+    "count": 8,
+    "seconds": 37.097,
+    "result": "OK",
+    "log_sha256": "9a148b2476d387dea404199551c20f7fc637a9651a7de892bf548ec4097d363f"
+  },
+  "initial_failures": [
+    {
+      "log_sha256": "7e2cbecb48efb4b69f5411e0e2f01adfa406ce1f0eb42335cc4f72f294706276",
+      "reason": "Empty reasons failed schema before recomputation; fixture changed to a schema-valid nonempty altered reason list."
+    },
+    {
+      "log_sha256": "4b21ac740a2b644d5f2a73a7c5d45f0d99e044ea8b75d4e94348c3c916a3ad56",
+      "reason": "Forged genesis in same project triggered graph refusal before semantic replay; separate synthetic project used to exercise replay rejection."
+    }
+  ],
+  "full_tests": {
+    "count": 661,
+    "seconds": 510.143,
+    "result": "OK",
+    "log_sha256": "22c47cae197cabd8e83ed23886045f9ec2e45532ef9719893067a0e3e1f7cd18",
+    "log_path": ".runtime/r54-full-final.log"
+  },
+  "implementation": {
+    "scripts/requirement_changes.py": "d0eb18ade8799695ac8a5bcd754536d4bbc616f7ec0ac6a23b53b2512f85bd67",
+    "tests/test_requirement_changes_native.py": "13dafe576512d7606030daa7a4250ea98a6d76c12f6fcffc689852e58420e488",
+    "knowledge/schemas/requirement-change-plan-v2.schema.json": "7ec6b9f6585ee61001050ef514262566766f4b44a48aba501cdba6b83702aba4",
+    "knowledge/schemas/requirement-checkpoint-v2.schema.json": "22234c3e7155d22ee93b6412df75cc2319c00c4cb62ef602a92e99ab89c30699"
+  },
+  "private_artifacts": ".runtime/r54-validation; .runtime/r54-*.log; .runtime/r54-contest-response.json; all D: and excluded from Git",
+  "review": {
+    "kind": "root integration and alignment audit",
+    "independent_review": "not-performed",
+    "human_engineering_review": false
+  },
+  "limits": [
+    "Synthetic ENET/numerical PDF/requirements plus seen real native source; no model or EDA writes in this run",
+    "Only whole requirement items locked; frozen packet set, device identity, geometry and nets are not locked",
+    "Native provider historical reads require active sources; expired native ancestors can block revision replay",
+    "Native absence permits numeric prefilter entries; not final component selection",
+    "No independent labels, AI accuracy, full wish-to-manufacturing or four-layer engineering acceptance"
+  ],
+  "implementation_before_compatibility_fix": {
+    "scripts/requirement_changes.py": "f2f9e35365e160c2be73b8cc4e8e8c286ac3cbfbc0579bc1d97e1edea1988087",
+    "tests/test_requirement_changes_native.py": "13dafe576512d7606030daa7a4250ea98a6d76c12f6fcffc689852e58420e488",
+    "knowledge/schemas/requirement-change-plan-v2.schema.json": "7ec6b9f6585ee61001050ef514262566766f4b44a48aba501cdba6b83702aba4",
+    "knowledge/schemas/requirement-checkpoint-v2.schema.json": "22234c3e7155d22ee93b6412df75cc2319c00c4cb62ef602a92e99ab89c30699"
+  },
+  "first_full_run": {
+    "count": 661,
+    "seconds": 513.635,
+    "result": "FAILED; one legacy error-message compatibility assertion",
+    "log_sha256": "75d7653fd29c9af409b55c9ec2e2c4eb1c26d36f784751b30ad5e94953a1b2bf",
+    "log_path": ".runtime/r54-full.log"
+  },
+  "compatibility_fix": {
+    "reason": "Invalid floating plan schema_version was still rejected but diagnostic no longer matched legacy Integer plan requirement; restore original plan diagnostic before version dispatch.",
+    "validation": {
+      "count": 1,
+      "seconds": 1.94,
+      "result": "OK",
+      "log_sha256": "64c0f532dc2ee669ed88b7751ecc534dabe9e873deec9819a888ef61df59c83f"
+    }
+  },
+  "readme_cases_initial": [
+    {
+      "count": 1,
+      "seconds": 8.221,
+      "result": "OK",
+      "log_sha256": "e5e045d610691649d6c3f69de8d412373746d35766445d9d684dc3a11f9a1c13",
+      "log_path": ".runtime/r54-readme-case1.log"
+    },
+    {
+      "count": 1,
+      "seconds": 6.209,
+      "result": "OK",
+      "log_sha256": "29a4f2b86da6e6968b9fa4e6fb38a4f334455d3852393cdd8d22dc2a712a7f73",
+      "log_path": ".runtime/r54-readme-case2.log"
+    },
+    {
+      "count": 1,
+      "seconds": 5.761,
+      "result": "OK",
+      "log_sha256": "a0aff1716a805291dce679d61dfb1e5524444e5e7370c4bf8422eb9d37194086",
+      "log_path": ".runtime/r54-readme-case3.log"
+    }
+  ],
+  "readme_cases": [
+    {
+      "count": 1,
+      "seconds": 7.611,
+      "result": "OK",
+      "log_sha256": "dcc68eedc7f06c98ac5f100c218afbc8f6a0262dd33559ad77efed897c1a9218",
+      "log_path": ".runtime/r54-readme-final-case1.log"
+    },
+    {
+      "count": 1,
+      "seconds": 5.864,
+      "result": "OK",
+      "log_sha256": "57017ea8d32ac0194a36d7ee7dcac041df45af7dad042bc91b1bc80d8f101f0c",
+      "log_path": ".runtime/r54-readme-final-case2.log"
+    },
+    {
+      "count": 1,
+      "seconds": 6.325,
+      "result": "OK",
+      "log_sha256": "395fd22e3d80a9c83949f6270170b666226339ae426198d4c18274b77331fd77",
+      "log_path": ".runtime/r54-readme-final-case3.log"
+    }
+  ],
+  "official_cli_probe": {
+    "report_sha256": "1e1c935c9e66713fbc0172006a8eb77839cc6d8c6c78b7d0015e44a481ba6388",
+    "summary": {
+      "connection": "unavailable",
+      "session_inventory": "unavailable",
+      "capabilities": {
+        "persistence": {
+          "documentation": "listed",
+          "runtime": "not-run"
+        },
+        "consistency": {
+          "documentation": "not-listed",
+          "runtime": "not-run"
+        }
+      },
+      "project_observation": "not-run",
+      "design_content": "unknown",
+      "persistence_verification": "not-run",
+      "electrical_verification": "not-run",
+      "state": "completed"
+    },
+    "scope": "Actual installed official CLI read-only diagnostic and Python consistency verifier; no connected session or real project operation",
+    "adapter_exit_code": 0,
+    "consistency_verifier_exit_code": 0
+  },
+  "schema_checks": "Draft202012 validation passed for both v2 schemas; no remote $ref; embedded candidate schema equals canonical screen-v2 shape",
+  "final_restore_replay": {
+    "checkpoint_index_units": 0,
+    "checkpoint_replay_equal": true,
+    "doctor_ok": true,
+    "implementation_sha256": "d0eb18ade8799695ac8a5bcd754536d4bbc616f7ec0ac6a23b53b2512f85bd67",
+    "restore_bytes_equal": true,
+    "stored_files": 356
+  },
+  "final_restore_summary_sha256": "10430d45d2d6ec56bbce16862145ffb9bd94b09a82b99f9b3d5e5db1fa61218b"
+}

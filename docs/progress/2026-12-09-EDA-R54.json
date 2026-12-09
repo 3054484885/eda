@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R54",
+  "title": "需求改版检查点保留原生引脚待审并逐项审计赛题",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "S01/S04/S05/S10与K02的离线证据接线；M2/M3/M5和完整嘉立创专业版许愿式开发继续研发。",
+  "work_completed": [
+    "定义检查点plan/result v2合同，复用筛查v2及C++既有协议，需求修订保留原生来源和待审项。",
+    "支持同链显式v1升级v2、旧祖先重放、版本role校验和禁止降级；整项锁、幂等和分支拒绝不变。",
+    "落实每阶段规划/平台/赛题审计规则；补充README参赛话题、目标验收表及三个研发自测案例说明。",
+    "实际执行本机官方CLI只读预检及独立一致性校验；连接和会话均不可用，未执行真实工程操作。"
+  ],
+  "problems": [
+    "旧需求检查点只接筛查v1，无法传递模块v4的原生引脚待审。",
+    "首次篡改夹具用了空原因列表，先被schema拒绝；第二次在同项目伪造genesis，先被分支规则拒绝，均未到预期的语义重算路径。",
+    "原厂手册固定输出图框带A/不带A标签差异仍无足够依据消除，原生祖先失活时历史重放仍受上游限制。",
+    "直接HTTP访问赛事页面返回418，无法据此宣称已核对；后经连接器取得200文本提取。",
+    "首次661项整仓回归有1项旧错误诊断兼容断言失败：浮点版本仍拒绝，但消息从Integer plan变成Unsupported checkpoint version。"
+  ],
+  "solutions": [
+    "用显式v2消费筛查v2，将数值与原生待审分开传递；禁止回退到缺少这些字段的旧版本。",
+    "构造符合schema的非空篡改理由，并放入独立合成项目，实际验证语义重算拒绝与role不符；不放宽生产规则。",
+    "保留文字差异/未知，明确源链失活会拒绝重放；不猜别名或跳过历史。",
+    "保存官方页面派生响应指纹并逐项对照；不把通用基座、单测或论文阅读当赛题业务验收。",
+    "恢复原计划整数版本诊断，再分派v1/v2；旧回归专项1项通过，不修改测试预期、不放宽非法输入，保留失败日志并重跑整仓。"
+  ],
+  "validation": [
+    "8项新定向测试通过37.097秒，覆盖实际C++、CLI、恢复、升级/降级、锁冲突、幂等、隐藏分支、篡改及合同漂移。",
+    "真实已见ADI图框报告加合成ENET/参数/需求，实际v1→v2升级、需求锁继承及两项拒绝反例执行；冻结暂定清单为空。",
+    "356个对象/记录文件恢复字节一致，旧/新检查点重放一致，两个doctor通过，两个索引checkpoint检索单元为0。",
+    "首次661项整仓1项诊断兼容断言失败513.635秒，修复后最终661项全部通过510.143秒；README三个命令以最终实现逐条执行，各1项通过（7.611/5.864/6.325秒）。",
+    "官方CLI诊断state=completed但connection/session_inventory=unavailable；报告一致性校验通过，仅证明诊断合同一致，不代表宿主业务成功。"
+  ],
+  "remaining_limits": [
+    "Synthetic ENET/numerical PDF/requirements plus seen real native source; no model or EDA writes in this run",
+    "Only whole requirement items locked; frozen packet set, device identity, geometry and nets are not locked",
+    "Native provider historical reads require active sources; expired native ancestors can block revision replay",
+    "Native absence permits numeric prefilter entries; not final component selection",
+    "No independent labels, AI accuracy, full wish-to-manufacturing or four-layer engineering acceptance",
+    "本轮仅根代理集成审查，未完成独立审查或人工工程验证；官方完整目标仍未满足。",
+    "新鲜官方CLI探测无连接会话；未执行实际EPRJ3工程读取、写入、保存重开或回读。"
+  ],
+  "research_basis": [
+    "P1/P5分层来源与P2回原文启发证据保留；检查点/版本/锁是工程决定。本轮无模型调用，不复现论文算法，不关闭P3/P4独立评测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/current-status.md",
+    "docs/knowledge/requirement-changes-native-v2.md",
+    "docs/development/stage-alignment-audit.md"
+  ],
+  "evidence_refs": [
+    "scripts/requirement_changes.py",
+    "tests/test_requirement_changes_native.py",
+    "knowledge/schemas/requirement-change-plan-v2.schema.json",
+    "knowledge/schemas/requirement-checkpoint-v2.schema.json",
+    "docs/development/evidence/eda-r54-validation.json",
+    "docs/development/audits/eda-r54-alignment.json",
+    "README.md",
+    "AGENTS.md",
+    "docs/development/governance.md"
+  ],
+  "next_goals": [
+    "补足精确订货型号/变体/电气图框适用性，而非靠后缀字符串猜测。",
+    "接官方宿主的隔离工程，取得真实读取/保存/重开/回读证据，再推进四层电源与原工程保锁改版。",
+    "按审计补齐模型复现记录和业务演示，持续逐项审计规划/计划/赛题，不缩小原目标。"
+  ]
+}

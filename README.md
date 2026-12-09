@@ -1,5 +1,7 @@
 # 许愿式硬件开发 · EDA Agent
 
+#嘉立创EDA AI生态热身赛
+
 面向嘉立创 EDA AI 生态赛道：从产品构想主动规划方案与器件，生成可编辑工程及制造资料，并在原工程上保留锁定约束、增量改版与复验。
 
 当前仓库包含核心架构、JSON证据基座、CPU语义检索、多通道评审工具及TypeScript原生EDA只读探测适配器。各工作包的具体范围见当前状态与阶段反馈；端到端Agent尚未完成。设计基线于2026-12-08经项目发起人确认纳入版本控制。
@@ -27,3 +29,40 @@
 首个支持域为四层电源产品，具体开源工程由项目发起人选择。所有项目可控写入保留D盘。原论文、原数据手册、私有工程、权威对象/记录、模型、缓存和备份不随本次架构发布。
 
 论文链接用于定位原始出版物；本地审读不等于算法复现。历史测试、设计确认、仿真结果和实测验收分别声明，不能互相替代。
+
+## 目标验收与当前边界
+
+赛题来源与本轮对照见 [R54规划/平台/赛题审计](docs/development/audits/eda-r54-alignment.json)。核心平台为嘉立创EDA专业版，JSON是证据和跨语言交换层，原始EPRJ3及兄弟目录仍保存原字节。
+
+| 目标 | 当前证据 | 尚需验收 |
+| --- | --- | --- |
+| 构想拆解、主动选型、成本和结构约束 | 有结构化需求、本地数值筛查及原生引脚待审消费 | 自然语言产品规划、开放方案发现、完整器件组合与成本/结构求解 |
+| 可编辑SCH/四层PCB/BOM/制造文件 | 有官方TS/JS只读适配、ENET和完整工程快照合同 | 真实宿主执行、保存重开、逐项工程对账及完整交付 |
+| 原工程保锁增量改版 | 有需求整项锁、C++差异/区间检查、检查点v2与原生证据复验 | 真实器件/网络/几何锁、受影响设计的精确修改与回读 |
+| 电气、可制造和关键指标闭环 | 有有限仿真适配与证据归档 | 实际电源工况、ERC/DRC/DFM、样机及异常闭环 |
+| AI Agent可复现与演示 | 有CPU语义检索及研发测试；本轮无模型调用 | 同作品版本的Agent模型运行记录、真实硬件业务案例与演示视频 |
+
+## 三个可运行的研发自测案例
+
+以下案例使用合成PDF/网表与真实C++进程，覆盖改版证据链；不等于三块实际硬件设计、真实宿主写入或完整赛题验收。先在D盘检出根目录打开无profile PowerShell。需预装Python、CMake和MSVC x64工具链；安装软件本身不由下面命令代办。已有项目虚拟环境可直接复用。
+
+```powershell
+. ./scripts/project-env.ps1
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt -c requirements-evidence.constraints.txt
+./core/range/build.ps1
+./core/change/build.ps1
+```
+
+安装/构建任一步失败须停止并检查输出；本轮实测复用已有本地工具和依赖，没有重新执行干净环境安装。运行以下三个案例，每条预期为1项测试通过：
+
+```powershell
+# 追加需求保留vin锁和原生引脚待审，修改锁定项拒绝且不归档。
+./.venv/Scripts/python.exe -m unittest discover -s tests -p test_requirement_changes_native.py -k revision_keeps_native -v
+# 显式v1升级v2，原记录历史重放不变，降级拒绝。
+./.venv/Scripts/python.exe -m unittest discover -s tests -p test_requirement_changes_native.py -k explicit_upgrade -v
+# CLI归档、备份恢复结果一致；原生资料失活后明确拒绝。
+./.venv/Scripts/python.exe -m unittest discover -s tests -p test_requirement_changes_native.py -k cli_backup_restore -v
+```
+
+每次新PowerShell进程须重新加载project-env；缓存、临时数据和测试产物由该进程配置保留D盘。完整软件回归为 `python -m unittest discover -s tests -v`，全仓测试还需其他既有内核/工具，具体见对应阶段文档。工程写入仍须使用嘉立创专业版官方适配器并单独验证。
