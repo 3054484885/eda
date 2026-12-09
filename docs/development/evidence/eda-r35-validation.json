@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R35",
+  "tests": {
+    "count": 566,
+    "seconds": 339.021,
+    "targeted": 3,
+    "passed": true,
+    "targeted_command": "python -m unittest discover -s tests -p test_module_package_pin_consumption.py -v"
+  },
+  "scope": "Synthetic module fixture, synthetic package-column table, real R34 report code path; no independent labels.",
+  "result": "module v3 complete report replay, complete field payload equality, selected-row propagation, adapter mismatch rejection, archive/restore replay and supersession rejection passed.",
+  "limits": [
+    "No physical package mapping, complete pin-pad map or design authorization.",
+    "Synthetic module and table only; real ST extraction evidence is separately documented in EDA-R34.",
+    "CI not queried; tests do not measure recognition accuracy."
+  ],
+  "cli": {
+    "cli_steps": [
+      {
+        "exit_code": 0,
+        "script": "module_evidence.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "module_evidence.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "module_evidence.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "evidence_base.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "evidence_base.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "evidence_base.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "evidence_base.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "evidence_base.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "module_evidence.py"
+      },
+      {
+        "exit_code": 0,
+        "script": "evidence_base.py"
+      }
+    ],
+    "doctor_both_ok": true,
+    "guard": {
+      "completeness": "not-proven",
+      "design_use": "not-authorized",
+      "proposal_record_id": "a0b02281a72bf5a80bef80b0befe1fa614f391df81eb2db5d7db137a75abcc80",
+      "reasons": [
+        "pin-map-incomplete",
+        "unresolved-body-rows",
+        "identity-conflict",
+        "candidate-not-engineering-verified"
+      ],
+      "row_states": [
+        {
+          "block_id": "package-module-table",
+          "page": 1,
+          "row": 1,
+          "state": "candidate"
+        },
+        {
+          "block_id": "package-module-table",
+          "page": 1,
+          "row": 2,
+          "state": "candidate"
+        },
+        {
+          "block_id": "package-module-table",
+          "page": 1,
+          "row": 3,
+          "state": "unresolved-identifier"
+        }
+      ],
+      "state": "bound-candidate"
+    },
+    "module_replay_equal": true,
+    "record_bytes_equal": true,
+    "records": 14,
+    "scope": "Synthetic module/table with R34 report, not real project or independent labels"
+  }
+}

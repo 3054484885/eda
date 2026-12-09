@@ -40,7 +40,7 @@ def _build(root, plan_bytes, require_active):
     require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Plan byte budget exceeded or invalid bytes')
     plan = strict_loads(plan_bytes.decode('utf-8'))
     version=plan.get('schema_version')
-    require(type(version) is int and version in (1,2), 'Unsupported module evidence plan version')
+    require(type(version) is int and version in (1,2,3), 'Unsupported module evidence plan version')
     schema(f'module-evidence-plan-v{version}.schema.json').validate(plan)
     require(type(plan['schema_version']) is int, 'Plan version must be an integer')
     require(plan['binding_id'].strip(), 'Blank binding identity')
@@ -110,7 +110,7 @@ def _build(root, plan_bytes, require_active):
         association=dict(link=link, identity_comparison=comparison,
                                  pin_comparison=dict(export_pin=target_pin, field_pin=field_pin, state=pin_state),
                                  association_state=state, field_unit=unit)
-        if version==2:
+        if version in (2,3):
             proposal_id=link['pin_proposal_record_id']
             guard=dict(state='not-applicable',proposal_record_id=proposal_id,completeness='unavailable',
                        row_states=[],reasons=[],design_use='not-authorized')
@@ -118,12 +118,26 @@ def _build(root, plan_bytes, require_active):
             if proposal_id is not None:
                 require(is_pin, 'Pin report can only bind a pin field')
                 depend(proposal_id)
-                import interpreted_pins
-                expected,report=interpreted_pins.resolve_proposal(root,proposal_id)
+                proposal_record,proposal_path=eb.load_record(root,proposal_id)
+                require(proposal_record['kind']=='pipeline-run','Pin report must be a pipeline-run')
+                proposal_value=eb.read_json(proposal_path)
+                require(type(proposal_value) is dict,'Pin report must be a JSON object')
+                adapter=proposal_value.get('adapter')
+                if version==2:
+                    require(adapter=='interpreted-pin-table-v1','Plan v2 requires interpreted pin report')
+                    import interpreted_pins
+                    expected,report=interpreted_pins.resolve_proposal(root,proposal_id)
+                else:
+                    require(adapter=='explicit-package-pin-table-v1','Plan v3 requires exact package-column pin report')
+                    import package_pins
+                    expected,report=package_pins.resolve_proposal(root,proposal_id)
                 require(same_json(assertions,expected), 'Field set differs from complete pin proposal payload')
-                guard.update(state='bound-candidate',completeness=report['completeness'],
-                             row_states=[dict(page=t['page'],block_id=t['block_id'],row=r['row'],state=r['state'])
-                                         for t in report['tables'] for r in t['rows']])
+                row_states=[dict(page=t['page'],block_id=t['block_id'],row=r['row'],state=r['state'])
+                            for t in report['tables'] for r in t['rows']]
+                if version==3:
+                    row_states=[dict(page=t['page'],block_id=t['block_id'],row=r['row'],state=r['state'])
+                                for t in report['tables'] if t['state']=='selected' for r in t['rows']]
+                guard.update(state='bound-candidate',completeness=report['completeness'],row_states=row_states)
                 guard['reasons'].append('pin-map-incomplete')
                 if any(r['state']!='candidate' for r in guard['row_states']):
                     guard['reasons'].append('unresolved-body-rows')
@@ -186,7 +200,7 @@ def resolve_packet(root, record_id, *, require_active=True):
         excluded = kb.evaluation_record_ids(records)
         record, path = eb.load_record(root, record_id)
         require(record['kind'] == 'pipeline-run' and record.get('metadata') in
-                ({'role': 'module-evidence-packet-v1'}, {'role': 'module-evidence-packet-v2'}), 'Wrong packet role')
+                ({'role': 'module-evidence-packet-v1'}, {'role': 'module-evidence-packet-v2'}, {'role': 'module-evidence-packet-v3'}), 'Wrong packet role')
         version=int(record['metadata']['role'][-1])
         plan_id = record.get('derived_from')
         require(plan_id is not None, 'Missing plan parent')
