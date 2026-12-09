@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R38",
+  "date": "2026-12-09",
+  "scope": "Source-bound diagnostic comparison; historical manufacturer reports with synthetic assets; no live host or model",
+  "tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "count": 583,
+    "seconds": 366.852,
+    "exit_code": 0,
+    "result": "OK",
+    "private_log": ".runtime/r38-validation/unittest.log",
+    "log_sha256": "f4885d87703514db3fa03d015469132894a31f9f642dfd4e4517471d1bcea47c"
+  },
+  "real_source_experiment": {
+    "private_summary": ".runtime/r38-validation/real-source-summary.json",
+    "summary_sha256": "c83f4d945b5cc93cfcd6430dec03d1a78743bac760f20c02bb0cb1450cd2f1a5",
+    "results": [
+      {
+        "assets": "synthetic only; no host",
+        "candidates": 0,
+        "case": "ST-HSOP",
+        "completeness": "not-proven",
+        "exit_code": 0,
+        "identity": "unknown",
+        "number_state": "incomplete-or-unknown",
+        "output_sha256": "3c665a49e35f35b5a72d6f2b30ffb35fefb6157d9b6435015a505d1be931f17d",
+        "proposal_record_id": "bd1d79baaac3bc113845a0deb24215ce931b4cce64fe985bdb6ff0be88a47dcf",
+        "restore_equal": true,
+        "source": "Existing seen manufacturer PDF development report",
+        "stdout": "{\"ok\": true, \"identity_state\": \"unknown\", \"state\": \"incomplete-or-unknown\", \"design_use\": \"not-authorized\"}\n"
+      },
+      {
+        "assets": "synthetic only; no host",
+        "candidates": 0,
+        "case": "ST-VFDFPN",
+        "completeness": "not-proven",
+        "exit_code": 0,
+        "identity": "unknown",
+        "number_state": "incomplete-or-unknown",
+        "output_sha256": "1ea5758c44465d7d6253ef38b4d66d13f678554ee0a82dfc3930d8bd9e27a4b9",
+        "proposal_record_id": "dbfd404621e003d0c1416183e12de58ed461d9a6eaa906dcfec1c872b5483941",
+        "restore_equal": true,
+        "source": "Existing seen manufacturer PDF development report",
+        "stdout": "{\"ok\": true, \"identity_state\": \"unknown\", \"state\": \"incomplete-or-unknown\", \"design_use\": \"not-authorized\"}\n"
+      }
+    ]
+  },
+  "implementation_sha256": {
+    "scripts/library_source_correspondence.py": "165d9a5f0d72bea5c0270ba74f465c62ea50cd635eb76f860b1911da13a1e56b",
+    "scripts/library_pin_correspondence.py": "7c7bfec7af17dfb9bf7d9f4fe838f5eccd54b30a8e7e69b87b7b087928857cc7",
+    "knowledge/schemas/library-assets-input-v1.schema.json": "d41d1a15d948e4b8f80fce82b1e78fee3f81ed4fb0b2a613bcd9beb5bcee34a7",
+    "tests/test_library_source_correspondence.py": "88bc7cca375ff7345790d274fb5bc3d3c89889fdac6a23da597ec329010ef2b5"
+  },
+  "limits": [
+    "Historical seen development sources; no blind accuracy measurement.",
+    "Synthetic library assets; no authenticated host, physical pin-pad or electrical validation.",
+    "Historical real-source restore used; synthetic fixture tests performed fresh backup/restore.",
+    "Independent review unavailable because reviewer task messages were unreadable; no independent approval claimed."
+  ]
+}

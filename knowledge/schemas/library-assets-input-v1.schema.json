@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Library normalized assets input v1 for source-bound comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "capture",
+    "expected_identity",
+    "device",
+    "symbol",
+    "footprint"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "host_version",
+        "captured_at",
+        "response_sha256"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "official-read-only-cli",
+            "synthetic-fixture"
+          ]
+        },
+        "host_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "captured_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "response_sha256": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "device",
+            "symbol",
+            "footprint"
+          ],
+          "properties": {
+            "device": {
+              "$ref": "#/$defs/hash"
+            },
+            "symbol": {
+              "$ref": "#/$defs/hash"
+            },
+            "footprint": {
+              "$ref": "#/$defs/hash"
+            }
+          }
+        }
+      }
+    },
+    "expected_identity": {
+      "$ref": "#/$defs/identity"
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "symbol_ref",
+        "footprint_ref"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/asset_identity"
+        },
+        "symbol_ref": {
+          "$ref": "#/$defs/asset_identity"
+        },
+        "footprint_ref": {
+          "$ref": "#/$defs/asset_identity"
+        }
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "pins"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/asset_identity"
+        },
+        "pins": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/numbered_item"
+          }
+        }
+      }
+    },
+    "footprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "pads"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/asset_identity"
+        },
+        "pads": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/numbered_item"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manufacturer",
+        "mpn",
+        "package"
+      ],
+      "properties": {
+        "manufacturer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mpn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "asset_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "library_uuid",
+        "uuid"
+      ],
+      "properties": {
+        "library_uuid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uuid": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "numbered_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number"
+      ],
+      "properties": {
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

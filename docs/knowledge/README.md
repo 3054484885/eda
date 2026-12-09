@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R38 新增[手册来源绑定的库资产对照](library-source-correspondence-v1.md)，保留完整报告重放、字段引用和未知行，当前仅外部诊断且不授权设计。
+
 EDA-R35 新增[封装列报告的模块消费](module-package-pin-consumption-v3.md)：module v3按完整报告重放与完整字段集核对，传递选中封装表逐行状态；依旧not-proven/not-authorized，且仅用合成模块验证消费链。
 
 EDA-R34 新增[精确封装列引脚候选](package-pin-candidates-v1.md)：ST L7985 HSOP 列得到8条可回链候选；VFDFPN列因复合脚号1-2/9-10整表扣留。标签只是表头文本，不证明订货封装适用性；真实开发样本不是准确率评测。

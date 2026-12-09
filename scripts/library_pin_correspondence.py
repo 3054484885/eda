@@ -137,7 +137,7 @@ def build(value: dict) -> dict:
     }
 
 
-def export(input_path: Path, output: Path) -> dict:
+def checked_output(input_path: Path, output: Path) -> Path:
     input_path, output = input_path.resolve(), output.resolve()
     if sys.platform == "win32" and (input_path.drive.upper() != "D:" or output.drive.upper() != "D:"):
         raise ValueError("Input and output must stay on D:")
@@ -149,6 +149,11 @@ def export(input_path: Path, output: Path) -> dict:
         raise ValueError("Output must stay outside knowledge stores")
     if output.exists() or output == input_path:
         raise ValueError("Output must be a distinct new file")
+    return output
+
+
+def export(input_path: Path, output: Path) -> dict:
+    output = checked_output(input_path, output)
     report = build(load(input_path))
     payload = (json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
     output.parent.mkdir(parents=True, exist_ok=True)

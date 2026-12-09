@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R38 进行中：[手册来源绑定的库编号对照](../knowledge/library-source-correspondence-v1.md)接入既有封装列报告重放；真实宿主资产读取仍待完成。
+
 EDA-R37 进行中：修正库资产对照的重复/范围编号、可变来源隔离与交换输出边界。真实宿主和手册来源消费仍待验证，见[反馈](../progress/2026-12-09-EDA-R37.md)。
 
 EDA-R36 进行中。已建立[离线库资产编号对照](../knowledge/library-pin-correspondence-v1.md)，真实宿主读取和逐脚封装对账待验证。见[阶段反馈](../progress/2026-12-09-EDA-R36.md)。
