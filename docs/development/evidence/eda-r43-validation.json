@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R43",
+  "date": "2026-12-09",
+  "scope": "Seen ADI page deterministic paragraph candidates; no pinout or engineering acceptance",
+  "model": "None; explicit heading and prefix rule",
+  "focused_tests": {
+    "count": 5,
+    "seconds": 6.177,
+    "exit_code": 0,
+    "log_sha256": "6b6c451297cab79695dec21e5475d7f7191198c3b22dd46e8e77b7b3bc42bb43"
+  },
+  "full_tests": {
+    "count": 605,
+    "seconds": 399.85,
+    "result": "OK",
+    "log_sha256": "c1074b81a50d0d68e5e3632b31409f5d9330b773318a765fed5b0deeecdb46c8"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "cli_steps": [
+      {
+        "command": "derive",
+        "exit_code": 0
+      },
+      {
+        "command": "resolve",
+        "exit_code": 0
+      },
+      {
+        "command": "query",
+        "exit_code": 0
+      }
+    ],
+    "connection": "unavailable",
+    "counts": {
+      "blocks": 18,
+      "candidates": 12,
+      "duplicates": 0,
+      "uninterpreted": 6
+    },
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "names": [
+      "BST",
+      "SW",
+      "INTVCC",
+      "RT",
+      "SYNC",
+      "FB",
+      "VOUT",
+      "TR/SS",
+      "PG",
+      "VIN",
+      "EN/UV",
+      "GND"
+    ],
+    "number_extracted": false,
+    "probe_sha256": "a3c7b9fb990a004e602fba93a6260b85cda5384d9c214245ec2a63ba7a35ec41",
+    "raw_qualifiers": [
+      "(LT8609/LT8609A/LT8609B ONLY)",
+      "(LT8609A-3.3/LT8609-5 ONLY)"
+    ],
+    "record_bytes_equal": true,
+    "record_id": "fff7cbac6d6b5530ec1eca117cf326ab7a39e83ac856d47050e3a0bc56e60187",
+    "replay_equal": true,
+    "report_sha256": "2bd38c76a8bc42ccfb6822b06ca0f90cffde5080b7664b89fb93a530af669865",
+    "scope": "Already-seen ADI manufacturer datasheet page; deterministic scoped paragraphs, not independent labels or pinout accuracy",
+    "source_identity": {
+      "device_family": "LT8609/LT8609A/LT8609B",
+      "manufacturer": "Analog Devices",
+      "mpn": null,
+      "package": null,
+      "revision": null
+    },
+    "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+    "uninterpreted_blocks": [
+      "p11-text0",
+      "p11-text1",
+      "p11-text2",
+      "p11-text3",
+      "p11-text4",
+      "p11-text13"
+    ]
+  },
+  "experiment_summary_sha256": "95e41865a40e1a45a0d8b802affb93fe98b84becade49a573c1f3c394ba14dc4",
+  "implementation": {
+    "scripts/pin_function_paragraphs.py": "2ca843a0e12c9074399b856a4ee0e039c3311a291b26c4202ac67ba6a1c946d3",
+    "knowledge/schemas/pin-function-paragraph-v1.schema.json": "90ed949122b2dd061c0b7a762a3edbbfae44b3a17fc6910c2a795cdfc5d79666",
+    "tests/test_pin_function_paragraphs.py": "2ab9a21947ebd1fb02dbcdc4a8a69155e47ce744d20f2fe5091511f9e005f228"
+  },
+  "review": {
+    "kind": "root code inspection; no independent review",
+    "independent_review": "not-performed",
+    "reason": "Reviewer reported unreadable task messages and did not inspect R43",
+    "human_review": false
+  },
+  "private_artifacts": ".runtime/r43-validation/; logs, frozen corpus, original source and backups not published",
+  "limits": [
+    "No physical numbers, exact MPN/package applicability, independent labels or accuracy",
+    "Official native host unavailable; no live design read/write or four-layer acceptance"
+  ]
+}
