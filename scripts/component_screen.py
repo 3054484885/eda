@@ -80,13 +80,15 @@ def _requirements(root, record_id, kernel, require_active):
     return spec, checks, record_id in active
 
 
-def _discover(root):
+def _discover(root, version=1):
+    require(type(version) is int and version in (1, 2), 'Unsupported screen version')
     records = eb.verified_records(root)
     active = {r['record_id'] for r in eb.active_records(records)}
     excluded = kb.evaluation_record_ids(records)
     found, stale, old, isolated = [], [], [], 0
     for record in sorted(records, key=lambda r: r['record_id']):
-        if record['kind'] != 'pipeline-run' or record.get('metadata') != {'role': PACKET_ROLE}:
+        roles = (PACKET_ROLE,) if version == 1 else (PACKET_ROLE, 'module-evidence-packet-v4')
+        if record['kind'] != 'pipeline-run' or record.get('metadata') not in ({'role': role} for role in roles):
             continue
         rid = record['record_id']
         if rid in excluded:
@@ -108,20 +110,23 @@ def _discover(root):
                 corrupt_policy='raise-without-partial-result')
 
 
-def discover_packets(root):
+def discover_packets(root, *, version=1):
     root = me.policy(root, True)
     with eb.verification_scope(root):
-        return deepcopy(_discover(root))
+        return deepcopy(_discover(root, version))
 
 
-def screen_candidates(root, screen_id, packet_ids, spec, kernel, require_active):
+def screen_candidates(root, screen_id, packet_ids, spec, kernel, require_active, *, version=1):
     """Shared candidate consumer; callers must first verify their requirement authority."""
+    require(type(version) is int and version in (1, 2), 'Unsupported screen version')
     excluded = kb.evaluation_record_ids(eb.verified_records(root))
     require(not (set(packet_ids) & excluded), 'Evaluation-excluded candidate packet')
     candidates, dependencies = [], []
     component_count = 0
     for packet_id in packet_ids:
         packet = me.resolve_packet(root, packet_id, require_active=require_active)['packet']
+        require(packet['schema_version'] in ((1,) if version == 1 else (1, 4)),
+                'Packet version requires an explicitly supported screening contract')
         component_ids = packet['coverage']['selected_component_ids']
         component_count += len(component_ids)
         require(component_count <= MAX_COMPONENTS, 'Component budget exceeded; no silent truncation')
@@ -163,21 +168,51 @@ def screen_candidates(root, screen_id, packet_ids, spec, kernel, require_active)
                      'ruled-out-by-range' if counts['required_outside'] else
                      'needs-evidence' if counts['required_indeterminate'] or counts['required_unimplemented'] else
                      'range-covered')
-            candidates.append(dict(packet_record_id=packet_id, component_id=component_id,
+            candidate = dict(packet_record_id=packet_id, component_id=component_id,
                                    identity_observations=identity_observations, checks=checks,
-                                   decision_state=state, counts=counts))
+                                   decision_state=state, counts=counts)
+            if version == 2:
+                observations = []
+                for index, association in enumerate(packet.get('native_pinout_associations', [])):
+                    if association['link']['component_id'] != component_id:
+                        continue
+                    report, reasons = association['report'], ['applicability-not-evaluated']
+                    scope = report['scope']
+                    identity_states = {c['state'] for c in association['identity_comparison'].values()}
+                    if 'literal-difference' in identity_states: reasons.append('identity-literal-difference')
+                    if 'unknown' in identity_states: reasons.append('identity-unknown')
+                    pin_states = {p['state'] for p in association['pin_comparisons']}
+                    if 'name-difference' in pin_states: reasons.append('pin-literal-difference')
+                    if 'number-not-observed' in pin_states: reasons.append('pin-number-not-observed')
+                    if pin_states & {'ambiguous-number', 'source-row-unresolved'}: reasons.append('pin-source-unresolved')
+                    if association['unrepresented_inventory_indices']: reasons.append('source-pins-unrepresented')
+                    if scope['side_sequence'] != 'caption-sequence-candidate': reasons.append('side-sequence-unresolved')
+                    if scope['exposed_pad']['state'] != 'pad-caption-label-candidate': reasons.append('exposed-pad-unresolved')
+                    observations.append(dict(packet_association_index=index,
+                        scope_record_id=association['link']['scope_record_id'],
+                        source_record_id=report['source_record_id'], source_sha256=report['source_sha256'],
+                        identity_comparison=deepcopy(association['identity_comparison']),
+                        pin_comparisons=deepcopy(association['pin_comparisons']),
+                        unrepresented_inventory_indices=association['unrepresented_inventory_indices'].copy(),
+                        side_sequence=scope['side_sequence'], exposed_pad_state=scope['exposed_pad']['state'],
+                        applicability=association['applicability'], reason_codes=reasons))
+                candidate.update(range_decision_state=state, native_review_state='required' if observations else 'not-supplied',
+                                 native_evidence=observations)
+                if observations and state == 'range-covered': candidate['decision_state'] = 'needs-native-review'
+            candidates.append(candidate)
     return candidates, dependencies
 
 
 def _build(root, plan_bytes, kernel, require_active):
     require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Invalid screening plan byte budget')
     plan = strict_loads(plan_bytes.decode('utf-8'))
-    me.schema('component-screen-plan-v1.schema.json').validate(plan)
-    require(type(plan['schema_version']) is int, 'Plan version must be integer')
+    version = plan.get('schema_version')
+    require(type(version) is int and version in (1, 2), 'Unsupported screen plan version')
+    me.schema(f'component-screen-plan-v{version}.schema.json').validate(plan)
     require(plan['packet_record_ids'] == sorted(plan['packet_record_ids']), 'Frozen packet references must be sorted')
     spec, input_checks, _ = _requirements(root, plan['requirements_record_id'], kernel, require_active)
-    candidates, dependencies = screen_candidates(root, plan['screen_id'], plan['packet_record_ids'], spec, kernel, require_active)
-    result = dict(schema_version=1, kind='component-screen-result', plan=plan,
+    candidates, dependencies = screen_candidates(root, plan['screen_id'], plan['packet_record_ids'], spec, kernel, require_active, version=version)
+    result = dict(schema_version=version, kind='component-screen-result', plan=plan,
         canonical_plan_sha256=hashlib.sha256(eb.encode(plan)).hexdigest(), requirements=spec,
         input_validation=input_checks, packet_dependencies=dependencies, candidates=candidates,
         shortlist=[{k: c[k] for k in ('packet_record_id', 'component_id')} for c in candidates if c['decision_state'] == 'range-covered'],
@@ -189,7 +224,13 @@ def _build(root, plan_bytes, kernel, require_active):
                          for candidate in candidates for check in candidate['checks']
                          if check['range_evaluation'] is not None)
     require(len(binary_hashes) <= 1, 'Kernel changed between screening calculations')
-    me.schema('component-screen-result-v1.schema.json').validate(result)
+    if version == 2:
+        result['limits'] += [
+            'Native observations require applicability review even when all literal comparisons match; covered intervals do not resolve them.',
+            'Native provider replay requires active sources even during historical screening; no partial discovery on replay failure.',
+            'A component without native observations is not assessed for pin applicability by this screening.',
+        ]
+    me.schema(f'component-screen-result-v{version}.schema.json').validate(result)
     require(len(eb.encode(result)) <= MAX_REPORT_BYTES, 'Screening result byte budget exceeded')
     return result
 
@@ -200,33 +241,33 @@ def screen_frozen(root, plan_bytes, kernel, *, require_active=True):
         return deepcopy(_build(root, plan_bytes, kernel, require_active))
 
 
-def _automatic(root, requirements_record_id, screen_id, kernel):
+def _automatic(root, requirements_record_id, screen_id, kernel, version=1):
     # Validate all requirements before discovering candidates, even for an empty store.
     _requirements(root, requirements_record_id, kernel, True)
-    discovery = _discover(root)
-    plan = dict(schema_version=1, kind='component-screen-plan', screen_id=screen_id,
+    discovery = _discover(root, version)
+    plan = dict(schema_version=version, kind='component-screen-plan', screen_id=screen_id,
                 requirements_record_id=requirements_record_id, packet_record_ids=discovery['packet_record_ids'])
     return _build(root, eb.encode(plan), kernel, True), discovery
 
 
-def screen_current(root, requirements_record_id, screen_id, kernel):
+def screen_current(root, requirements_record_id, screen_id, kernel, *, version=1):
     root = me.policy(root, True)
     with eb.verification_scope(root):
-        result, discovery = _automatic(root, requirements_record_id, screen_id, kernel)
+        result, discovery = _automatic(root, requirements_record_id, screen_id, kernel, version)
         return deepcopy(dict(result=result, discovery=discovery))
 
 
-def import_screen(root, requirements_record_id, screen_id, kernel):
+def import_screen(root, requirements_record_id, screen_id, kernel, *, version=1):
     root = d_path(root)
     eb.require_write_scope(root)
     with tempfile.TemporaryDirectory() as tmp:
         path = d_path(tmp)/'screening.json'
         with kb.store_lock(root):
             with eb.verification_scope(root, _locked=True):
-                result, discovery = _automatic(root, requirements_record_id, screen_id, kernel)
+                result, discovery = _automatic(root, requirements_record_id, screen_id, kernel, version)
             path.write_bytes(eb.encode(result))
             record_id = kb._add(root, path, 'component-screen://' + screen_id, kind='pipeline-run',
-                derived_from=requirements_record_id, license=me.COMPOSITE_LICENSE, metadata={'role':SCREEN_ROLE})
+                derived_from=requirements_record_id, license=me.COMPOSITE_LICENSE, metadata={'role':f'component-screen-result-v{version}'})
     return dict(record_id=record_id, discovery=discovery, assessment='candidate-unreviewed', indexes='rebuild-required')
 
 
@@ -238,10 +279,12 @@ def resolve_screen(root, record_id, kernel, *, require_active=True):
         require(record_id not in kb.evaluation_record_ids(records), 'Evaluation-excluded screening result')
         require(not require_active or record_id in active, 'Screening result superseded')
         record, path = eb.load_record(root, record_id)
-        require(record['kind'] == 'pipeline-run' and record.get('metadata') == {'role':SCREEN_ROLE}, 'Wrong screen role')
+        require(record['kind'] == 'pipeline-run' and record.get('metadata') in
+                ({'role': f'component-screen-result-v{v}'} for v in (1, 2)), 'Wrong screen role')
+        version = int(record['metadata']['role'][-1])
         require(record['license'] == me.COMPOSITE_LICENSE, 'Wrong composite license declaration')
         stored = strict_loads(limited_bytes(path, MAX_REPORT_BYTES).decode('utf-8'))
-        me.schema('component-screen-result-v1.schema.json').validate(stored)
+        me.schema(f'component-screen-result-v{version}.schema.json').validate(stored)
         require(record.get('derived_from') == stored['plan']['requirements_record_id'], 'Wrong requirements parent')
         require(record['source_uri'] == 'component-screen://' + stored['plan']['screen_id'], 'Wrong screening URI')
         expected = _build(root, eb.encode(stored['plan']), kernel, require_active)
@@ -257,6 +300,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--kernel', type=Path, required=True)
+    parser.add_argument('--screen-version', type=int, choices=(1, 2), default=1,
+                        help='Explicit contract for discovery/build/import; resolve uses archived role')
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('import-requirements').add_argument('--file', type=Path, required=True)
     commands.add_parser('discover')
@@ -269,9 +314,9 @@ def main():
     p.add_argument('--historical', action='store_true')
     args = parser.parse_args()
     if args.command == 'import-requirements': value = import_requirements(args.root, args.file, args.kernel)
-    elif args.command == 'discover': value = discover_packets(args.root)
-    elif args.command == 'build': value = screen_current(args.root, args.requirements, args.screen_id, args.kernel)
-    elif args.command == 'import': value = import_screen(args.root, args.requirements, args.screen_id, args.kernel)
+    elif args.command == 'discover': value = discover_packets(args.root, version=args.screen_version)
+    elif args.command == 'build': value = screen_current(args.root, args.requirements, args.screen_id, args.kernel, version=args.screen_version)
+    elif args.command == 'import': value = import_screen(args.root, args.requirements, args.screen_id, args.kernel, version=args.screen_version)
     else: value = resolve_screen(args.root, args.record, args.kernel, require_active=not args.historical)
     print(json.dumps(value, ensure_ascii=True, allow_nan=False))
 

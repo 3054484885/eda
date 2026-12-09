@@ -142,7 +142,8 @@ class StackupTests(unittest.TestCase):
             source.write_text(json.dumps(fixture()), encoding="utf-8")
             args = [sys.executable, "-O", str(ROOT / "scripts/verify_jlceda_stackup_roundtrip.py"), "--report", str(source), "--run-dir", str(run / "roundtrip")]
             result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8")
-            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.returncode, 0,
+                             f"exit={result.returncode}\nstdout={result.stdout}\nstderr={result.stderr}")
             summary = json.loads(result.stdout)
             self.assertEqual(summary["search_units"], 0)
             self.assertTrue(summary["source_bytes_equal"] and summary["state_preserved"] and summary["restored_doctor_ok"])

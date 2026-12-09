@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R53",
+  "title": "选型筛查显式消费原生引脚待审证据",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02/E06到M3的筛查接线工作包；整体许愿式硬件设计继续研发。",
+  "work_completed": [
+    "先定义筛查plan/result v2 JSON合同，再实现显式发现/消费模块v1及v4，默认v1入口保持范围预筛。",
+    "将逐脚/身份比较、来源引用、未表示来源行与原因码送入筛查结果，区分range_decision_state和native_review_state。",
+    "数值覆盖但原生适用性待审时返回needs-native-review并排除该候选；归档resolve按角色重算。",
+    "针对实际回归的Windows恢复发布拒绝访问，在内容复核和不覆盖目标约束下增加5次有界重试。"
+  ],
+  "problems": [
+    "旧输出没有原生证据字段，直接扩大包发现范围会让型号/引脚待审信息消失。",
+    "旧冻结入口间接允许其他模块版本，但未声明消费其引脚语义；v1数值清单不能被理解为最终选型。",
+    "首次定向恢复夹具在同URI导入伪造结果后使原结果失活，恢复断言因此失败。",
+    "首次648项整仓回归有1项旧叠层子进程测试失败，原断言没有展示stdout；原因未确定。",
+    "第二次648项回归在恢复最终目录重命名处WinError 5失败；具体占用进程及是否瞬时未知。",
+    "第三次653项整仓回归恢复成功，但测试假设恰好2次重命名，实际3次而断言失败。"
+  ],
+  "solutions": [
+    "新增显式v2与来源/原因码；数值超界和缺失仍保留，文字全匹配也不清除适用性待审。",
+    "v1冻结只接模块v1，v2接v1/v4；未供原生证据标not-supplied，暂定清单继续限定数值预筛。",
+    "先备份恢复干净记录再导入伪造项；分别验证重算拒绝与来源失效，最终定向6项通过。",
+    "叠层11项隔离重跑通过，补齐退出码/stdout/stderr诊断；保留首次失败，启动整仓复查，不将隔离通过替代整仓结论。",
+    "仅Windows 5/32/33允许有界重试，重新核对暂存库且目标须不存在；永久错误/竞争目标/损坏仍失败，5项新测试通过。",
+    "修正恢复测试以核对2至5次上限、同一源目标和完整退避序列，保留字节一致断言；不放宽生产校验。"
+  ],
+  "validation": [
+    "定向6项通过13.530秒，包含CLI归档、伪造/来源失效、恢复、旧新发现范围及合同结构一致性。",
+    "真实ADI报告加合成数值/网表/需求，实际C++进程得数值覆盖但需要原生审查，冻结清单为空；旧v1无原生资料示例仍可作范围预筛。",
+    "352个对象/记录文件恢复字节一致，筛查重放一致，两端doctor通过，两个索引没有诊断结果检索单元。",
+    "补充刻意自构造的全字面匹配反例：2项身份、11个脚名/编号均一致且数值覆盖，仍因applicability-not-evaluated待审且清单为空；不是器件真实参数。",
+    "前三次全仓分别为648项1失败483.584秒、648项1错误462.105秒、653项1断言失败459.921秒；最终653项全部通过482.560秒；恢复定向5项通过0.372秒。所有失败日志及哈希保留。"
+  ],
+  "remaining_limits": [
+    "模型、独立准确率和真实嘉立创工程未由本轮验证，真实资料加合成输入不是硬件验收。",
+    "订货号与电气图框适用性、实际pin-pad、完整自动选型与社区发现仍未完成。",
+    "原生历史重放仍要求活跃源链；预算32包/64组件/32MiB，失败不返回截断结果。",
+    "现有需求改版检查点使用v1，不宣称v4已贯通增量改版；四层板/仿真/制造闭环未完成。",
+    "首次旧叠层测试子进程非零尚未复现，原因未定位；保留失败及隔离/整仓复查日志，不据单次通过宣称稳定性。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions的来源分层与P2 MuaLLM回原文启发来源索引和待审传递；状态机、版本及恢复是工程决定，不是论文模型复现。P3/P4独立评测未关闭。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/component-screen-native-v2.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/current-status.md",
+    "docs/knowledge/restore-publication-retry.md"
+  ],
+  "evidence_refs": [
+    "scripts/component_screen.py",
+    "knowledge/schemas/component-screen-plan-v2.schema.json",
+    "knowledge/schemas/component-screen-result-v2.schema.json",
+    "tests/test_component_screen_native.py",
+    "docs/development/evidence/eda-r53-validation.json",
+    "tests/test_jlceda_stackup.py",
+    "scripts/evidence_base.py",
+    "tests/test_restore_publication.py"
+  ],
+  "next_goals": [
+    "建立可追溯的订货/变体/图框适用性证据与审查入口，而非凭字面匹配放行。",
+    "明确扩展后续改版检查点以消费v2筛查；真实EDA/首个四层电源工程单独验收。"
+  ]
+}

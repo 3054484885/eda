@@ -1008,6 +1008,24 @@ def backup(root, destination):
             "indexes_included": False}
 
 
+def _publish_restored_directory(stage, destination):
+    """Retry only observed Windows access/share failures while publication is absent."""
+    for attempt in range(5):
+        if destination.exists() or destination.is_symlink():
+            raise ValueError("Restore destination must not exist")
+        try:
+            os.replace(stage, destination)
+            return
+        except OSError as exc:
+            if (getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == 4
+                    or not stage.is_dir() or destination.exists() or destination.is_symlink()):
+                raise
+            time.sleep(0.05 * (2 ** attempt))
+            # Recheck both publication state and content before another mutation.
+            if not kb.verify(stage)["ok"]:
+                raise ValueError("Restored store verification failed before publication retry") from exc
+
+
 def restore(archive_path, destination):
     destination = destination.resolve()
     if destination.exists():
@@ -1040,7 +1058,7 @@ def restore(archive_path, destination):
         check = kb.verify(stage)
         if not check["ok"]:
             raise ValueError("Restored store verification failed")
-        os.replace(stage, destination)
+        _publish_restored_directory(stage, destination)
         return {"ok": True, "root": str(destination), **check, "next": "Rebuild the disposable indexes"}
     finally:
         if stage.exists():

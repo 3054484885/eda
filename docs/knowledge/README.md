@@ -1,5 +1,9 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R53 增加[原生引脚证据筛查v2](component-screen-native-v2.md)：显式消费模块v4，分别报告数值结论与图框待审项，范围覆盖也不掩盖适用性未解；旧v1保持范围预筛入口。
+
+本轮回归还触发Windows恢复目录发布拒绝访问，已增加[有界发布重试](restore-publication-retry.md)与失败测试；不覆盖目标、不跳过校验，历次失败记录保留，最终653项回归通过。
+
 EDA-R52 增加[模块证据消费原生引脚图 v4](module-native-pinout-consumption-v4.md)：完整重放图框报告、保留普通脚/裸焊盘及依赖，呈现导出编号/名称和型号标签的字面差异；不据此证明订货适用或物理映射。
 
 EDA-R51 补充[DDM 引脚图真实开发实验](ddm-pinout-development-experiment.md)：复用现有入口，保留 FB/VOUT 与固定输出型号标签差异，公开可重复请求和恢复摘要；原生图框到模块消费者的接入仍待实现。
