@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R30",
+  "date": "2026-12-09",
+  "branch": "docs/core-architecture",
+  "implementation_commit": "9d33215c84e8d9e3b7b0f7a89b73dcccd10b888d",
+  "observed_remote_ref": "9d33215c84e8d9e3b7b0f7a89b73dcccd10b888d",
+  "remote_matches": true,
+  "push_exit_code": 0,
+  "working_tree": "clean after experiment documentation push",
+  "ci": "not queried; no CI success claim",
+  "scope": "Documentation and validation summary only; no production behavior changes or private PDF/runtime/backup publication"
+}
