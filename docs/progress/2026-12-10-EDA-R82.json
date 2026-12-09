@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R82",
+  "date": "2026-12-10",
+  "title": "真实原生原理图与ENET候选身份对照",
+  "status": "in_progress",
+  "scope": "推进专业版真实来源对照，模块消费、官方宿主及M0-M6保持未验收。",
+  "work_completed": [
+    "新增同构建TS对照接口及编译后只读CLI，从raw文本重新解析原生库存v2与ENET v2。",
+    "按完整位号、脚号唯一匹配，保留双源哈希、原文定位、单侧对象、缺失、歧义和NC/网名冲突。",
+    "图框、未知类型、未解析符号扣留脚号对照；重复位号与重复脚号保留全部来源。",
+    "两组真实研发输入通过编译CLI回放，原理图61组位号/248脚号候选，PCB 54组位号/232脚号候选。"
+  ],
+  "problems": [
+    "既有v1生成链无法直接消费真实v2来源，不能强改旧合同冒充完整接通。",
+    "位号相同、名称相同或零NC冲突不能证明双来源同步及真实电气连接。",
+    "PCB ENET脚名为空，不能从原生补齐后宣称核对通过。",
+    "独立AI审查未取得；官方规则访问尝试未返回可读正文。"
+  ],
+  "solutions": [
+    "先建立显式版本的候选对照及可运行CLI；生成与模块消费者后续显式接入。",
+    "固定同步unknown、工程未执行、设计未授权，脚号候选和名称比较分别报告。",
+    "保留232个名称unknown，不用另一来源覆盖；缺失身份与未解属性继续保存。",
+    "根代理自审代码及公开范围；保留独立审查/新规则核验未取得状态。"
+  ],
+  "validation": [
+    "TypeScript编译及适配器270/270通过，23.7955344秒；含坏源、重复身份、非电路符号、空网、路径、UTF8及拒绝覆盖失败用例。",
+    "Python全量回归773/773通过，506.379秒；无profile PowerShell加载worktree项目环境，日志.runtime/r82/python-regression.log。",
+    "两次最终编译CLI真实回放status 0；0冲突不是电气正确证明。"
+  ],
+  "remaining_limits": [
+    "仅候选对照，未接既有生成/模块归档消费者；权威知识数据未变更。",
+    "未完成同步、网络拓扑、完整pin-pad、模块适用性或最终有效NC验证。",
+    "未执行官方宿主打开编辑保存重开、ERC/DRC、四层电源、仿真及制造验收。",
+    "整体许愿、主动选型、PCB与保锁改版仍未完成；局部编号不代表完成百分比。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发结构与来源分离，保留字段/身份冲突；不声称复现论文。",
+    "精确匹配、输入预算、语言与治理为工程决定；无新的MuaLLM/BEIR/Lost-in-the-Middle效果结论。"
+  ],
+  "architecture_refs": ["docs/architecture/components.md", "docs/architecture/development-plan.md", "docs/architecture/research-and-validation.md"],
+  "evidence_refs": ["docs/development/evidence/eda-r82-native-enet-correspondence.json", "docs/development/audits/eda-r82-alignment.json", "docs/eda/native-enet-correspondence-v1.md"],
+  "next_goals": [
+    "将显式v2双来源绑定接入既有不可变记录与模块/生成消费者，不绕过许可与适用性。",
+    "继续支持全D写入的官方宿主接入、保存重开及真实回读。",
+    "首选四层电源案例确定后验证模块、选型及工程闭环；不由研发输入代替该案例。"
+  ]
+}

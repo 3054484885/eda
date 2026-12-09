@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R82",
+  "date": "2026-12-10",
+  "baseline_commit": "cd1fc6282ecebbf041df8fcbfcb71efe6810cac5",
+  "scope": "Read-only candidate correspondence, not synchronization or module acceptance",
+  "input": {
+    "repository": "swingstate/openbattery-hub",
+    "revision": "318d573ba75edd138b06d12b327720457bddc678",
+    "role": "Development input, not user-selected four-layer supply",
+    "native_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "schematic_enet_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+    "pcb_enet_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7"
+  },
+  "real_replays": [
+    {"enet": "schematic", "native_components": 125, "enet_components": 61, "unique_designator_candidates": 61, "unique_pin_number_candidates": 248, "pin_names_equal": 248, "ambiguous_designators": 0, "nc_net_conflicts": 0},
+    {"enet": "pcb", "native_components": 125, "enet_components": 67, "unique_designator_candidates": 54, "unique_pin_number_candidates": 232, "pin_names_unknown": 232, "ambiguous_designators": 0, "nc_net_conflicts": 0}
+  ],
+  "execution": {
+    "environment": "No-profile PowerShell with worktree scripts/project-env.ps1 loaded; project writes on D",
+    "adapter": "270/270 passed, 23.7955344 seconds; .runtime/r82/adapter-tests-final.log",
+    "python": "773/773 passed, 506.379 seconds; .runtime/r82/python-regression.log",
+    "real_cli": "Final compiled CLI returned status 0 for both sources; .runtime/r82/schematic-cli-final.json and pcb-cli-final.json",
+    "independent_ai_review": "Not obtained; no new independent review claimed"
+  },
+  "limits": [
+    "Unique identities do not establish synchronization or connectivity; unmatched objects remain in full private report",
+    "Unknown/unsupported symbol types and unresolved symbols cannot enter pin comparison",
+    "No module/generation consumer integration, authoritative store writes, host execution or ERC/DRC",
+    "No simulation, manufacturing, hardware or full contest acceptance"
+  ],
+  "publication": "Only code, synthetic fixtures, contract and sanitized summaries; original source circuit, runtime and authoritative store excluded"
+}

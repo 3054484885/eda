@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R82",
+  "date": "2026-12-10",
+  "baseline_commit": "cd1fc6282ecebbf041df8fcbfcb71efe6810cac5",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": ["K01 engineering understanding", "K02 evidence and modules", "S05 module adaptation", "A01 Professional adapter"],
+    "progress": "Compare real native and ENET identities while retaining uncertainty",
+    "next_consumer": "Explicit v2 source binding into existing immutable record and module/generation consumers",
+    "milestones": "M0-M6 remain open",
+    "E06": "not-accepted"
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "input": "Real native EPRU and observed ENET v2, static development inputs",
+    "host_open_edit_save_reopen": "not-run",
+    "electrical_manufacturing": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "User supplied definition and prior R79 frozen official observation; current attempt returned no readable rule body, no fresh verification claimed",
+    "wish_selection": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "locked_incremental_changes_and_reverification": "not-accepted",
+    "three_runnable_cases_and_submission": "not-accepted"
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Separate source structure, locators and conflicting observations; not reproduction",
+    "MuaLLM BEIR Lost in the Middle": "No new retrieval/model-effect evidence",
+    "identity matching and file limits": "Engineering decisions, not paper results"
+  },
+  "publication": "No original circuits, licensed documents, private runtime or authority store; no independent review claimed"
+}
