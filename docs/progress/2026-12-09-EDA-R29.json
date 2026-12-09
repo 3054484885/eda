@@ -3,7 +3,7 @@
   "phase_id": "EDA-R29",
   "title": "原生引脚表候选与字段JSON消费链",
   "date": "2026-12-09",
-  "status": "in_progress",
+  "status": "completed",
   "scope": "明确原生表格的pin_name候选、字段v2消费、开发手册隔离恢复；不关闭通用识别或真实四层工程验收。",
   "work_completed": [
     "新增propose-pins、独立运行报告Schema及字段v2输出，保留精确脚号、表头/行/页上下文与unknown。",
@@ -30,13 +30,14 @@
     "真实已见SHTC3隔离新解析33张表，产生4个pin_name候选，全部requires-review；恢复前后字段结果/记录字节/候选重算一致，两库doctor通过。",
     "合成原生PDF完整链路14次CLI全部成功，3个已知候选加1个请求unknown；恢复前后结果、记录字节和候选重算一致，两库doctor通过。",
     "原私有库537条权威记录哈希不变；重建索引后doctor通过。",
-    "AI只读审查发现的复合脚号冲突已修复，复核未发现新阻塞；该审查不是人工验证。"
+    "AI只读审查发现的复合脚号冲突已修复，复核未发现新阻塞；该审查不是人工验证。",
+    "实现提交67737a1ace4f22f077011c9c381e341737486cf0已推送，远端分支一致且实现推送后工作树干净；CI未查询，不宣称通过。"
   ],
   "remaining_limits": [
     "没有独立人审标签、跨厂商准确率、OCR引脚或电路拓扑识别；已见手册适配属于开发验证。",
     "未识别表不做语义冲突协调，不证明封装适用性、物理脚方向、完整脚覆盖或真实EDA工程正确性。",
     "两个导出文件与归档运行记录不是事务，失败可能残留运行记录和输出；须检查后使用新路径。",
-    "远端发布尚待核对；当前为发布前中间反馈，不提前宣称阶段完成。"
+    "仅关闭R29有限引脚候选工作包；M2通用识别、独立标签、真实四层电源与宿主闭环仍未完成。"
   ],
   "research_basis": [
     "P1/P5启发结构、字段与出处分层，P2启发返回原证据；脚号规则/几何拒绝/侧栏/整表扣留为工程策略，不是论文复现。",
@@ -53,6 +54,7 @@
     "knowledge/schemas/pin-proposal-v1.schema.json",
     "tests/test_pin_candidates.py",
     "scripts/verify_pin_candidates.py",
-    "docs/development/evidence/eda-r29-validation.json"
+    "docs/development/evidence/eda-r29-validation.json",
+    "docs/development/evidence/eda-r29-publication.json"
   ]
 }
