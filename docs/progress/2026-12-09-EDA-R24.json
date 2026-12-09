@@ -28,7 +28,8 @@
     "新增定向结构与失败回归 2 项通过：同名 board 视图、JSON Pointer 转义、空字符串/null/数组保留、幂等、错误父类型、inventory 不匹配及重复 JSON 键拒绝；正例会重建索引并检索到派生记录。",
     "整仓测试：python -m unittest discover -s tests -v，495 项通过，0 失败/错误，用时 377.175 秒。",
     "D 盘知识库重建索引成功：实现版本 1.11.0，537 条记录，5930 个单元；doctor 报告 store ok、无记录错误、SQLite integrity ok、index_fresh/implementation_fresh/cached_units_verified/complete_units_verified 均为 true。",
-    "真实 EPRJ3 用户案例、真实 EDA 宿主往返和 CLI 面向该案例的兼容性未执行；详见 eda-r24-validation.json。"
+    "真实 EPRJ3 用户案例、真实 EDA 宿主往返和 CLI 面向该案例的兼容性未执行；详见 eda-r24-validation.json。",
+    "提交 b90c3a7e6289f6acbc2f367b5ff1aebfd50fb945 已推送并核对 origin/docs/core-architecture 一致，本地工作树干净。工作流仅对 main push/PR 触发，功能分支 push 无 CI 运行；gh CLI 不可用，未查询 Actions API。"
   ],
   "remaining_limits": [
     "结构观察保留 manifest 数据及字段路径，不解析 profile 到板、原理图/PCB 文件或器件之间的真实关系，也不产生 pin-net/pin-pad、电路拓扑或设计真值。",

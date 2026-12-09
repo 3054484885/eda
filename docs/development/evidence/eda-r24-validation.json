@@ -42,6 +42,15 @@
   },
   "real_project_validation": "not-run",
   "host_eda_validation": "not-run",
+  "publication": {
+    "commit": "b90c3a7e6289f6acbc2f367b5ff1aebfd50fb945",
+    "branch": "docs/core-architecture",
+    "remote_ref_verified": true,
+    "working_tree_clean": true,
+    "workflow_triggers": ["main push", "pull_request"],
+    "branch_ci_run": "not-triggered",
+    "actions_api_query": "not-run: gh CLI is unavailable"
+  },
   "claims_not_established": [
     "EPRJ3 cross-version compatibility",
     "manifest sibling-file or design relationship correctness",
