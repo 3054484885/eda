@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R86",
+  "date": "2026-12-10",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "A01 Professional adapter",
+      "K01 engineering understanding",
+      "S05 module reuse",
+      "S06 schematic generation"
+    ],
+    "progress": "Real DEVICE and SYMBOL/FOOTPRINT source declarations and exact pin-pad numbers observed",
+    "next": "Effective attributes and library applicability, existing generation consumer and official host",
+    "milestones": "M0-M6 remain open"
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "native_source": "existing static-v2 parser",
+    "host": "not-run",
+    "strict_parent_format": "R57/R75 failure remains; no new upstream check"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "User definition and prior frozen observations; no new live rule confirmation",
+    "selection": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "incremental_locked_changes_and_reverification": "not-accepted"
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Source and structure separation motivation; no algorithm reproduction",
+    "MuaLLM BEIR Lost in the Middle": "No retrieval or model result",
+    "number comparison and CLI limits": "Engineering decisions"
+  },
+  "publication": "Source implementation, synthetic tests and sanitized summary only"
+}

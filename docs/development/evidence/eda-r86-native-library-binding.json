@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R86",
+  "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+  "source_unchanged": true,
+  "number_locator_checks": 12,
+  "selection": {
+    "page_uuid": "e187997236cb4f72b65467e1c5f6316f",
+    "component_id": "e1170"
+  },
+  "device_uuid": "abb8479916f0456f9947cb01229266e3",
+  "symbol_uuid": "c827aaae3d724270aa9a5c8427bb62fd",
+  "footprint_uuid": "77da0eb97bd949eba97163ea3c004df2",
+  "number_state": "matching-number-candidate",
+  "pairs": [
+    {
+      "number": "1",
+      "pin_id": "e5",
+      "pad_id": "e5"
+    },
+    {
+      "number": "2",
+      "pin_id": "e9",
+      "pad_id": "e6"
+    },
+    {
+      "number": "3",
+      "pin_id": "e13",
+      "pad_id": "e7"
+    },
+    {
+      "number": "4",
+      "pin_id": "e17",
+      "pad_id": "e8"
+    }
+  ],
+  "shortages": [],
+  "instance_mpn": null,
+  "device_mpn_declaration": "AMS1117-3.3",
+  "inheritance": "not-resolved",
+  "physical_pin_correspondence": "not-proven",
+  "design_use": "not-authorized",
+  "mutated_copy_experiments": [
+    {
+      "case": "missing-footprint",
+      "state": "incomplete",
+      "shortages": [
+        "missing-footprint-reference",
+        "empty-pad-inventory",
+        "pin-pad-number-set-difference"
+      ]
+    },
+    {
+      "case": "mismatched-symbol",
+      "state": "incomplete",
+      "shortages": [
+        "missing-symbol-document",
+        "instance-device-symbol-not-matched"
+      ]
+    }
+  ],
+  "experiment_repair": "Initial copy mutation used splitlines and removed a record terminator; malformed copy was rejected. Final copies split physical LF and preserve record terminators.",
+  "scope": "One explicit native instance; declaration and exact-number observation only",
+  "validation": {
+    "adapter_passed": 300,
+    "adapter_milliseconds": 23734.9107,
+    "adapter_log": ".runtime/r86/adapter-final3.log",
+    "python_full": {
+      "passed": 802,
+      "seconds": 542.259,
+      "log": ".runtime/r86/python-regression.log"
+    }
+  },
+  "review": "Root self-review; delegated task unreadable, no independent review",
+  "publication": "Sanitized summary and synthetic fixtures only; original circuits/runtime excluded",
+  "library_head_meta_locator_checks": 6
+}

@@ -66,4 +66,6 @@ EDA-R6 的 [模块候选证据入口](../../docs/knowledge/enet-module-candidate
 EDA-R14 新增 [严格源码预检](../../docs/eda/source-preflight-adapter.md)：`build/source-preflight-cli.js` 对显式单文件调用安装内或固定修订的官方 Skill 校验器，使用固定严格参数，保留原始诊断与输入/Node/依赖前后指纹。诊断完整与格式通过分别报告，不执行有效日志归并、宿主调用或设计写入；完整工程仍须通过既有 `snapshot-project` 归档。文档与校验器之间的版本/删除/判优差异保留为来源冲突。
 ## 显式模块装配增量
 
+R86 增加[原生库声明关联](../../docs/eda/native-library-binding-v1.md)：显式页/实例的 DEVICE → SYMBOL/FOOTPRINT 引用、完整脚号/焊盘号候选和双侧原文定位。实例 null 不由器件默认值补齐，编号相同不构成物理 pin-pad 或封装适用性验收，尚未授予现有生成消费者 PCB/BOM 资格。
+
 R71提供[显式模块装配](../../docs/eda/schematic-composition-v1.md)及[两实例开发输入](../../examples/jlceda/schematic-composition-v1.json)。复用既有schematic-project CLI生成专业版三文件候选，输出仍需真实宿主、器件/封装与工程验证；不是自动提取、自动布局或四层电源案例。

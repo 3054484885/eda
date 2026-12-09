@@ -1,5 +1,8 @@
 # 阶段研发计划与任务依赖
 
+EDA-R86进行中：[原生库声明关联](../eda/native-library-binding-v1.md)在真实U10上取得DEVICE/SYMBOL/FOOTPRINT及4脚4焊盘编号候选，实例null与器件声明分离；物理映射、有效继承、宿主、PCB/BOM和M0–M6仍未验收。见[本轮反馈](../progress/2026-12-10-EDA-R86.md)。
+
+
 EDA-R85进行中：[真实v2来源持锁生成归档](../eda/evidence-schematic-observed-v2.md)贯通既有基座与专业版生成消费者，主基座新增五条候选记录并完整恢复回放；父配置严格失败、正常官方宿主、完整模块及M0–M6仍未验收。见[本轮反馈](../progress/2026-12-10-EDA-R85.md)。
 
 
