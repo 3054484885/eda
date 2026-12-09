@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R27",
+  "title": "新旧 JSON 入口与备份恢复的一致性",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "将严格 JSON 解析下沉至标准库依赖的 kb 共用入口，覆盖历史元数据、权威记录读取/核对和恢复清单；不改变原始资料字节或权威记录格式。",
+  "work_completed": [
+    "kb.py 提供共用严格文件/字节入口，evidence_base 复用，消除两套解析策略。",
+    "迁移历史元数据 CLI、记录读取、verify、幂等核对与旧 PDF 源记录入口；元数据对象在复制源对象前进行规范序列化检查。",
+    "备份清单和归档 EPRJ3 manifest 采用同一严格解析，保持失败目标不发布及原记录不改写。",
+    "补充重复键哈希旁路、真实 CLI 元数据失败、对象无写入、歧义清单恢复拒绝及原始 JSON 按字节保留的测试。"
+  ],
+  "problems": [
+    "R26 只统一 evidence_base 入口；历史 kb 读取和 verify 仍允许重复键在反序列化时被覆盖。",
+    "同一歧义记录的最后一个值可以等于原值，使默认解析后的对象和规范哈希仍相同。",
+    "必须区分保存一份原始 JSON 文档与将其作为结构化权威记录消费，不能因严格解析而丢失原始证据。"
+  ],
+  "solutions": [
+    "共享标准库解析实现，并在读取记录及恢复清单时直接拒绝歧义，而不等待哈希不一致。",
+    "真实子进程检查 metadata-file 失败发生在创建知识库前，Python 元数据失败不产生对象或记录。",
+    "原始 document 继续按不可变字节归档，结构化消费者保留其解析责任；测试确认原字节不变。"
+  ],
+  "next_goals": [
+    "完成现有私有库隔离恢复、索引 doctor 与三条开发查询结果比较，审查公开范围后提交推送。",
+    "将基座可靠性改动与 M2 真实字段/模块理解和独立检索评测对接；四层电源工程到位后再核对实际宿主与工程关系。"
+  ],
+  "validation": [
+    "定向 python -m unittest tests.test_strict_json tests.test_kb -v：17 项通过。",
+    "整仓 python -m unittest discover -s tests -v：513 项通过，0 错误/失败，用时 346.869 秒。",
+    "现有库的完整备份恢复演练正在执行，不能预先声称成功。"
+  ],
+  "remaining_limits": [
+    "未统一所有模块及 SQLite 缓存 JSON、TypeScript 或 C++ 的解析边界。",
+    "没有新增通用输入大小/深度限制或十进制精度保证，解析合法不等于字段审核或工程验证。",
+    "三条已知开发查询仅验证恢复一致性，不是独立标签、检索准确率、模型识别或四层工程验收。"
+  ],
+  "research_basis": [
+    "本轮为 ADR-003 JSON 基座的数据完整性工程实现，不以五篇论文作为 JSON 最佳格式或严格解析正确性的实证依据。",
+    "保留来源原字节与派生表示的边界有助于后续论文方法实验；本轮没有复现 DocEDA、MuaLLM、BEIR、Lost in the Middle 或 Hardware Descriptions 的识别与评测算法。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/knowledge/architecture.md",
+    "docs/knowledge/strict-json-storage-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/kb.py",
+    "scripts/evidence_base.py",
+    "tests/test_strict_json.py",
+    "docs/development/evidence/eda-r27-validation.json"
+  ]
+}

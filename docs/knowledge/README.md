@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R27 将 R26 严格解析下沉至 `kb.py` 的共用入口，并用于历史元数据 CLI、权威记录读取/verify/幂等核对及备份恢复清单；原始 JSON 文档仍可按原字节归档。见[一致性合同与边界](strict-json-storage-v1.md)，不据此宣称所有跨语言消费者已统一。
+
 EDA-R26 为 `evidence_base` 文件与归档 JSON 入口加入[歧义拒绝规则](strict-json-input-v1.md)：任意层级重复键、非有限常量及浮点溢出会明确失败。EPRJ3 快照入口遇到重复键现在在入库前拒绝，不再等派生观察时拒绝。此规则不代表全部历史解析路径或跨语言消费者已统一。
 
 EDA-R25 增加 [EPRJ3 profile 身份关系候选图](eprj3-profile-identity-graph-v1.md)：并列保留顶层/profile 板视图，仅按显式字段名和精确 UUID 生成候选边；重复、空、缺失、类型错误和键/UUID不一致分别报告，不赋予电气语义。四份历史隔离样本只用于开发适配。见 [阶段反馈](../progress/2026-12-09-EDA-R25.json)。

@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,39 @@ STATUSES = ["unverified", "identity-verified", "source-checked", "hypothesis", "
 NON_SEARCHABLE_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pipeline-run",
                         "vector-artifact", "pdf-page-preview", "document-structure", "field-assertions", "corpus-manifest",
                         "ocr-candidates"}
+
+
+def read_json(path):
+    return read_json_from_bytes(Path(path).read_bytes())
+
+
+def read_json_from_bytes(data):
+    """One stdlib-only policy for structured inputs and authority records."""
+    try:
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_json_object,
+                          parse_constant=_reject_json_constant, parse_float=_finite_json_float)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("Invalid JSON: " + str(exc)) from exc
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key: " + key)
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    raise ValueError("Non-standard JSON constant: " + value)
+
+
+def _finite_json_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("JSON number exceeds finite float range: " + value)
+    return result
 
 
 def checked_id(value):
@@ -100,6 +134,10 @@ def add(root, file, uri, status="unverified", kind="document", derived_from=None
 
 
 def _add(root, file, uri, status="unverified", kind="document", derived_from=None, license="unknown", supersedes=None, metadata=None):
+    if metadata is not None:
+        if not isinstance(metadata, dict):
+            raise ValueError("metadata must be an object")
+        canonical(metadata)  # Reject non-JSON metadata before copying any source object.
     initialize(root)
     if status not in STATUSES or not uri or not kind:
         raise ValueError("Invalid status, URI, or kind")
@@ -140,8 +178,6 @@ def _add(root, file, uri, status="unverified", kind="document", derived_from=Non
             "derived_from": derived_from, "text_encoding": "utf-8" if file.suffix.lower() in {".md", ".txt", ".json", ".jsonl"} else None,
             "supersedes": supersedes}
     if metadata is not None:
-        if not isinstance(metadata, dict):
-            raise ValueError("metadata must be an object")
         core["schema_version"] = 3
         core["metadata"] = metadata
     ident = digest(canonical(core))
@@ -152,7 +188,7 @@ def _add(root, file, uri, status="unverified", kind="document", derived_from=Non
     if not target.exists():
         atomic_write(target, canonical(record))
     else:
-        previous = json.loads(target.read_text(encoding="utf-8"))
+        previous = read_json(target)
         if {k: v for k, v in previous.items() if k != "ingested_at"} != {k: v for k, v in record.items() if k != "ingested_at"}:
             raise ValueError("Existing record is corrupt: " + ident)
     return ident
@@ -172,7 +208,7 @@ def extract_pdf(root, record_id):
     record_path = root / "records" / (record_id + ".json")
     if not record_path.exists():
         raise ValueError("Unknown source record: " + record_id)
-    source = json.loads(record_path.read_text(encoding="utf-8"))
+    source = read_json(record_path)
     sha = source["sha256"]
     blob = root / "objects" / sha[:2] / sha
     data = blob.read_bytes()
@@ -261,7 +297,7 @@ def extract_pdf(root, record_id):
 
 
 def read_records(root):
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((root / "records").glob("*.json"))]
+    return [read_json(p) for p in sorted((root / "records").glob("*.json"))]
 
 
 def tokens(text):
@@ -326,7 +362,7 @@ def verify(root):
     paths = sorted((root / "records").glob("*.json"))
     for path in paths:
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
+            record = read_json(path)
             core = {k: v for k, v in record.items() if k not in {"record_id", "ingested_at"}}
             if digest(canonical(core)) != record["record_id"] or path.stem != record["record_id"]:
                 raise ValueError("record identity mismatch")
@@ -447,7 +483,7 @@ def main():
         initialize(root)
         result = {"ok": True, "root": str(root)}
     elif args.command == "ingest":
-        metadata = json.loads(args.metadata_file.read_text(encoding="utf-8-sig")) if args.metadata_file else None
+        metadata = read_json(args.metadata_file) if args.metadata_file else None
         result = {"record_id": add(root, args.file, args.uri, args.status, args.kind, args.derived_from, args.license, args.supersedes, metadata)}
     elif args.command == "index":
         result = rebuild(root)

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R27",
+  "status": "in_progress",
+  "date": "2026-12-09",
+  "targeted_tests": {
+    "tests": 17,
+    "result": "passed"
+  },
+  "full_suite": {
+    "tests": 513,
+    "seconds": 346.869,
+    "result": "passed",
+    "failures": 0,
+    "errors": 0
+  },
+  "restore_check": {
+    "state": "running-at-last-observation",
+    "session_id": 67560,
+    "process_id": 32676,
+    "result": "not-yet-available"
+  },
+  "logs": [
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r27/unittest.txt",
+      "sha256": "a1edd27ed478d149c46b8c5b7bd6c087b43771f894f85580851cba9a6c9e13b0",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r27/targeted.txt",
+      "sha256": "749be6b55a026f79b9a5843ae44499590ae6c069a00f2e9c616d043a48abfcb8",
+      "public": false
+    }
+  ],
+  "limits": [
+    "Restore not complete; do not infer success",
+    "No AI accuracy or electrical correctness measurement",
+    "Other independent parsers and cross-language boundaries remain outside this change"
+  ]
+}

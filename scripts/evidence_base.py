@@ -1018,7 +1018,7 @@ def restore(archive_path, destination):
             names = archive.namelist()
             if len(names) != len(set(names)):
                 raise ValueError("Duplicate archive entries")
-            manifest = json.loads(archive.read("BACKUP-MANIFEST.json"))
+            manifest = read_json_from_bytes(archive.read("BACKUP-MANIFEST.json"))
             expected = {f["path"]: f for f in manifest["files"]}
             if len(expected) != len(manifest["files"]) or set(names) != set(expected) | {"BACKUP-MANIFEST.json"}:
                 raise ValueError("Backup inventory mismatch")
@@ -1265,9 +1265,7 @@ def observe_eprj3_manifest(root, snapshot_record_id):
             raise ValueError("Snapshot root must contain exactly one EPRJ3 manifest")
         manifest_bytes = archive.read(manifests[0])
         try:
-            manifest = json.loads(manifest_bytes.decode("utf-8-sig"),
-                                   object_pairs_hook=_unique_json_object,
-                                   parse_constant=_reject_json_constant)
+            manifest = read_json_from_bytes(manifest_bytes)
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
             raise ValueError("EPRJ3 manifest is not unambiguous UTF-8 JSON") from exc
         if not isinstance(manifest, dict) or manifest.get("format") != "folder":
@@ -1338,31 +1336,7 @@ def derive_eprj3_profile_graph(root, observation_record_id):
 
 
 def read_json_from_bytes(data):
-    try:
-        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_json_object,
-                          parse_constant=_reject_json_constant, parse_float=_finite_json_float)
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-        raise ValueError("Invalid JSON: " + str(exc)) from exc
-
-
-def _finite_json_float(value):
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError("JSON number exceeds finite float range: " + value)
-    return result
-
-
-def _unique_json_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON object key: " + key)
-        result[key] = value
-    return result
-
-
-def _reject_json_constant(value):
-    raise ValueError("Non-standard JSON constant: " + value)
+    return kb.read_json_from_bytes(data)
 
 
 @verified_operation
