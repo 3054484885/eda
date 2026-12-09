@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog-linked mechanical drawing reference trace v1",
+  "type": "object", "additionalProperties": false,
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "reference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["page", "line", "quote", "number", "revision"],
+      "properties": {"page": {"type": "integer", "minimum": 1}, "line": {"type": "integer", "minimum": 0}, "quote": {"type": "string"}, "number": {"type": "string"}, "revision": {"type": "string"}}
+    },
+    "document": {
+      "type": "object", "additionalProperties": false, "required": ["pages", "references"],
+      "properties": {
+        "pages": {"type": "array", "minItems": 1, "maxItems": 256, "items": {
+          "type": "object", "additionalProperties": false, "required": ["page", "width", "height", "text", "words"],
+          "properties": {"page": {"type": "integer", "minimum": 1}, "width": {"type": "number", "exclusiveMinimum": 0}, "height": {"type": "number", "exclusiveMinimum": 0}, "text": {"type": "string"}, "words": {"type": "array", "items": {"type": "object"}}}
+        }},
+        "references": {"type": "array", "items": {"$ref": "#/$defs/reference"}}
+      }
+    }
+  },
+  "required": ["schema_version", "adapter", "catalog_record_id", "code", "drawing_source_record_id", "drawing_source_sha256", "datasheet_source_record_id", "catalog", "catalog_row", "drawing", "datasheet", "reference_links", "state", "dependencies", "parser_version", "implementation_sha256", "schema_sha256", "applicability", "geometry", "design_use", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1}, "adapter": {"const": "mechanical-drawing-v1"},
+    "catalog_record_id": {"$ref": "#/$defs/id"}, "code": {"type": "string", "minLength": 1},
+    "drawing_source_record_id": {"$ref": "#/$defs/id"}, "drawing_source_sha256": {"$ref": "#/$defs/id"},
+    "datasheet_source_record_id": {"$ref": "#/$defs/id"}, "catalog": {"type": "object"}, "catalog_row": {"type": "object"},
+    "drawing": {"$ref": "#/$defs/document"}, "datasheet": {"$ref": "#/$defs/document"},
+    "reference_links": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["drawing_reference", "datasheet_references", "state"],
+      "properties": {"drawing_reference": {"$ref": "#/$defs/reference"}, "datasheet_references": {"type": "array", "items": {"$ref": "#/$defs/reference"}}, "state": {"enum": ["unique-reference-candidate", "reference-missing", "reference-ambiguous"]}}
+    }},
+    "state": {"enum": ["unique-reference-candidate", "withheld"]},
+    "dependencies": {"type": "array", "items": {"type": "object"}}, "parser_version": {"type": "string"},
+    "implementation_sha256": {"$ref": "#/$defs/id"}, "schema_sha256": {"$ref": "#/$defs/id"},
+    "applicability": {"const": "not-evaluated"}, "geometry": {"const": "not-compared"}, "design_use": {"const": "not-authorized"},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+  }
+}

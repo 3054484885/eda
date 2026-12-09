@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R50",
+  "date": "2026-12-09",
+  "scope": "Seen three ADI package documents and datasheet native references; no geometric or electrical applicability validation",
+  "model": "None; standalone native reference syntax and exact number/revision match",
+  "focused_tests": {
+    "count": 5,
+    "seconds": 11.03,
+    "result": "OK",
+    "log_sha256": "57bb87fc25701ba732ca9836b461de0cfc48a9fdbd6ed01905d0bc37076e4651"
+  },
+  "full_tests": {
+    "count": 636,
+    "seconds": 525.665,
+    "result": "OK",
+    "log_sha256": "c68727b614b6d85d2aa9f7e4492a0e8d9a3296bb2db0a67bfd7aff1e4973fb66"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "electrical_counterexample": [
+      {
+        "device_labels": [
+          "LT8609",
+          "LT8609A"
+        ],
+        "package": {
+          "description": "10-LEAD PLASTIC MSOP",
+          "label": "MSE",
+          "lead_count": 10,
+          "state": "caption-candidate"
+        },
+        "pin5": [
+          {
+            "name": "SYNC",
+            "number": "5",
+            "parent_row": 4,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          }
+        ],
+        "record_id": "8d3b66ea7532f9fdb6f59ed44573fe8f3ba49c65a7f0f2b2812c21af36db67d1"
+      },
+      {
+        "device_labels": [
+          "LT8609B"
+        ],
+        "package": {
+          "description": "10-LEAD PLASTIC MSOP",
+          "label": "MSE",
+          "lead_count": 10,
+          "state": "caption-candidate"
+        },
+        "pin5": [
+          {
+            "name": "NC",
+            "number": "5",
+            "parent_row": 4,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          }
+        ],
+        "record_id": "6855206d60096bb73f80d49f630b3dd3e6f9817dbd4ca624e9db645127cefbd2"
+      },
+      {
+        "device_labels": [
+          "LT8609A"
+        ],
+        "package": {
+          "description": "16-LEAD PLASTIC MSOP",
+          "label": "MS",
+          "lead_count": 16,
+          "state": "caption-candidate"
+        },
+        "pin5": [
+          {
+            "name": "INTVCC",
+            "number": "5",
+            "parent_row": 4,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          }
+        ],
+        "record_id": "f460f9ac2e2becd95012749000435beccb157f9bf04a881d2985ac732733c1e2"
+      }
+    ],
+    "geometry": "not-compared",
+    "model": "None; standalone native reference syntax and exact number/revision match",
+    "parser_version": "2.1",
+    "replay_equal": true,
+    "restore_bytes_equal": true,
+    "results": [
+      {
+        "code": "LT8609AEMSE16#PBF",
+        "drawing_sha256": "59f5ed7411f8ad4a2b5d097c171aa5baff22612815a8bd6d174f0f244b377dbd",
+        "drawing_source_record_id": "5cc9641d97544847c68c1a997d233252037fb8744fc802189a1209da8d3af6cb",
+        "record_id": "2701f8c459ea65f546aa6c4009761a9f02c18b8cba0cee0fea6e389ad484e6b3",
+        "reference_links": [
+          {
+            "datasheet_references": [
+              {
+                "line": 95,
+                "number": "05-08-1667",
+                "page": 26,
+                "quote": "(Reference LTC DWG # 05-08-1667 Rev F)",
+                "revision": "F"
+              }
+            ],
+            "drawing_reference": {
+              "line": 90,
+              "number": "05-08-1667",
+              "page": 1,
+              "quote": "(Reference LTC DWG # 05-08-1667 Rev F)",
+              "revision": "F"
+            },
+            "state": "unique-reference-candidate"
+          }
+        ],
+        "report_sha256": "7d4c48e13e626e32ab51bb227110aacfb0cc03ebb87fc1ddcab7ba700a22cc9e",
+        "source_bytes": 148087
+      },
+      {
+        "code": "LT8609BIMSE#PBF",
+        "drawing_sha256": "ffa67939513a39e5bbdd4437eadbc861272e3b0b2eb9f06382b72a6c5bbcb1fb",
+        "drawing_source_record_id": "e64fac01dec8f03b7edc758ff323994f3ff66639f79e48071616c4a178af64a4",
+        "record_id": "ee5fa129c588b3dbbe679efaf6e3bbc231a1ccea1dfcd45d1d8455db80a36219",
+        "reference_links": [
+          {
+            "datasheet_references": [
+              {
+                "line": 95,
+                "number": "05-08-1664",
+                "page": 25,
+                "quote": "(Reference LTC DWG # 05-08-1664 Rev I)",
+                "revision": "I"
+              }
+            ],
+            "drawing_reference": {
+              "line": 90,
+              "number": "05-08-1664",
+              "page": 1,
+              "quote": "(Reference LTC DWG # 05-08-1664 Rev I)",
+              "revision": "I"
+            },
+            "state": "unique-reference-candidate"
+          }
+        ],
+        "report_sha256": "886daa9c454d533330adc17a89eeb49edc4f31bf0841fd42ffab3e4d0a86f9be",
+        "source_bytes": 143748
+      },
+      {
+        "code": "LT8609AEDDM-3.3#PBF",
+        "drawing_sha256": "13977b5ed5a2a30e139aec6b436dac1defc94014a7082355d758c95272ccd877",
+        "drawing_source_record_id": "6786b7ec750fd796e282fbf9e620e67653f2d48b3156809956e4b02473862c35",
+        "record_id": "c997b95d5a07f6f3831d0a5542f46fdf01fdec93bd066429fa9da288fdf4a57d",
+        "reference_links": [
+          {
+            "datasheet_references": [
+              {
+                "line": 53,
+                "number": "05-08-1647",
+                "page": 27,
+                "quote": "(Reference LTC DWG # 05-08-1647 Rev Ø)",
+                "revision": "Ø"
+              }
+            ],
+            "drawing_reference": {
+              "line": 48,
+              "number": "05-08-1647",
+              "page": 1,
+              "quote": "(Reference LTC DWG # 05-08-1647 Rev Ø)",
+              "revision": "Ø"
+            },
+            "state": "unique-reference-candidate"
+          }
+        ],
+        "report_sha256": "4520cdedda946436b06aeae0ec48b00e30f13bbdefccf2179cca0b08d2218714",
+        "source_bytes": 157237
+      }
+    ],
+    "scope": "Seen three ADI package documents and datasheet native references; no geometric or electrical applicability validation",
+    "stored_file_count": 306
+  },
+  "summary_sha256": "a55eda73a0053479e89879ed1317cf6d83d98b1d4bfaa7854230a51cc311bd66",
+  "fetch_log_sha256": "023d66e9962698e618b02365b42829ab30304dc7aa7be9f1aac96fb3cf0aca01",
+  "implementation": {
+    "scripts/mechanical_drawing.py": "8ce631a409d401d674dc64f5857893da2dd3ba9c3309582eb99bf744fd788d75",
+    "knowledge/schemas/mechanical-drawing-v1.schema.json": "96f9e55dd0f058ba729febe3234343a2ac6c0ea46be44d5ee623389f60505ff8",
+    "tests/test_mechanical_drawing.py": "c6a34d5cefec70eb5e31f5d98c82e16e136539e58ec5c1367f04a66e31b0083d"
+  },
+  "review": {
+    "kind": "root integration inspection",
+    "independent_review": "not-performed; reviewer reported unreadable gateway placeholder and no file reads/tests",
+    "human_review": false
+  },
+  "problems": [
+    "Mechanical catalog labels alone cannot establish electrical pin compatibility",
+    "Same drawing number without revision equality, or repeated references, would be ambiguous",
+    "First capture display hit GBK console UnicodeEncodeError after saving the MSE16 file; reused bytes, completed others with ASCII JSON output"
+  ],
+  "private_artifacts": ".runtime/r50-validation and .runtime/r50-final; original PDFs, native text, reports, logs and backups stay on D: excluded from publication",
+  "limits": [
+    "Only standalone native LTC reference syntax; not general PDF/OCR or independent accuracy evaluation",
+    "Importer-declared source URI is not publisher or capture-time authentication",
+    "Reference equality is not geometric/land-pattern equality; dimensions and bottom/top view transforms unparsed",
+    "MS/MSE16 electrical alias, symbol/pad correspondence and host/four-layer acceptance not established"
+  ]
+}

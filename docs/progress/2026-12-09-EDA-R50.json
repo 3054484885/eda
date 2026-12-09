@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R50",
+  "title": "实际机械PDF与手册图号修订回链",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02从原厂封装链接进入实际文件及手册引用；电气图框、几何和资产适用性继续研发。",
+  "work_completed": [
+    "下载并归档目录明确链接的三份原厂机械PDF，按完整代码及精确来源URI消费R49目录候选。",
+    "保存原生全文/词元/页坐标，按明确LTC图号与修订匹配手册原页；唯一候选、缺失和重复分别处理。",
+    "增加版本化JSON报告、完整父链重放、来源替代检查、CLI输出保护与实际备份恢复。"
+  ],
+  "problems": [
+    "封装同名不能证明电气变体相同，MS/MSE16命名差异不能直接当作别名。",
+    "只比图号而忽略修订或重复引用会产生误关联。",
+    "首次采集终端显示非GBK字符失败，但首份PDF已保存；本轮没有独立审查或人审。"
+  ],
+  "solutions": [
+    "保留同MSE图框第5脚SYNC/NC的真实候选反例，报告明确不评估电气适用性与几何。",
+    "逐字匹配图号及修订，机械文件必须仅有一个解释引用且手册唯一命中，其余扣留；保留双方原页证据。",
+    "复用已保存文件字节，改用ASCII JSON显示完成其他采集；采集记录注明复用状态，审查范围明确为主代理。"
+  ],
+  "validation": [
+    "定向5项通过11.03秒；整仓636项通过525.665秒。",
+    "三份已见原厂机械PDF均取得唯一同号同修订手册引用，具体图号/页码和哈希见验证摘要。",
+    "同MSE电气图框的第5脚SYNC/NC差异分别保留，16脚电气图标签MS不自动重命名为MSE16。",
+    "实际备份恢复对象/记录字节与报告重放一致，两端doctor通过，派生报告零资料检索单元。"
+  ],
+  "remaining_limits": [
+    "原生独立行语法和已见开发资料，无OCR、尺寸解析、图形对比或独立准确率。",
+    "URL相等不是独立来源认证，图号相等不是工程几何或电气验证。",
+    "订货到电气图框适用、符号/焊盘映射、真实嘉立创回读与四层电源验收未完成。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions启发原文、结构、解释和厂商适配分层；图号修订规则与重放为工程实现，不是论文模型算法复现或准确率结果。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/mechanical-drawing-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/mechanical_drawing.py",
+    "knowledge/schemas/mechanical-drawing-v1.schema.json",
+    "tests/test_mechanical_drawing.py",
+    "docs/development/evidence/eda-r50-validation.json"
+  ],
+  "next_goals": [
+    "将具体订货号、电气图框和逐脚功能建立可复查的适用性证据，保留同封装变体冲突。",
+    "补机械尺寸/视图方向、符号与封装逐脚对应，再在实际嘉立创宿主和用户四层电源工程中验证。"
+  ]
+}
