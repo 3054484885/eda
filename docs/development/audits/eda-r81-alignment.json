@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R81",
+  "date": "2026-12-10",
+  "baseline_commit": "badfc141cc8e0ed9d8a5cce248f3fbd2279af481",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "K01 engineering understanding",
+      "K02 evidence and modules",
+      "S05 module adaptation",
+      "A01 Professional adapter"
+    ],
+    "progress": "Fix incorrect native instance identity association before further module consumption",
+    "next_consumer": "Explicit native-to-ENET binding with both source hashes and synchronization unknown",
+    "milestones": "M0-M6 remain open",
+    "E06": "not-accepted"
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "input": "Real native EPRU static archive",
+    "host_open_edit_save_reopen": "not-run",
+    "electrical_manufacturing": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "User supplied definition and prior R79 frozen official observation; no fresh rule-page check this work package",
+    "wish_selection": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "locked_incremental_changes_and_reverification": "not-accepted",
+    "three_runnable_cases_and_submission": "not-accepted"
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Preserve structural evidence, identity and separate scopes; not reproduction",
+    "MuaLLM BEIR Lost in the Middle": "No new retrieval/model-effect claim",
+    "unique matching and candidate budget": "Engineering decisions, not paper results"
+  },
+  "publication": "Code, synthetic tests, contract and sanitized summary only; raw bundle/design, runtime and authoritative store excluded"
+}

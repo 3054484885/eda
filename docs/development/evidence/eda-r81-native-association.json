@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R81",
+  "date": "2026-12-10",
+  "baseline_commit": "badfc141cc8e0ed9d8a5cce248f3fbd2279af481",
+  "scope": "Static identity association correction; not engineering acceptance",
+  "official_source": {
+    "application": "4.1.117.3627a1cf",
+    "module": "4.1.76.b513290e",
+    "path": "D:/Program Files/lceda-pro/resources/app/assets/pro-mgr/4.1.76.b513290e/js/project-worker.js",
+    "sha256": "33649cb634474d69f6c6eb5aa0268b9025c5ef6380ca605e58479eb5225510bd",
+    "locators": {
+      "coordinate": "zero-based JavaScript UTF-16 character offset",
+      "BB_assertion_predicate": 2354373,
+      "setNoConnect_method": 2378009
+    },
+    "observations": [
+      "BB asserts only exact yes/1 strings",
+      "setNoConnect verifies component identity and selected symbol pin; writer can emit no when overriding an asserted symbol default"
+    ],
+    "execution": "static read only; not started"
+  },
+  "real_replay": {
+    "command": "node .runtime/r81/replay.mjs",
+    "implementation": "imports compiled inspectNativeSchematicV2; reads .runtime/r77/native-observation/source.epru",
+    "summary": {
+      "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+      "components": 125,
+      "resolved_components": 125,
+      "instance_pin_attributes": 10,
+      "instance_pins": 10,
+      "no_connect_yes": 10,
+      "unresolved_instance_attributes": 0,
+      "network_membership": "unknown",
+      "host_verification": "not-run",
+      "engineering_verification": "not-run"
+    },
+    "repository": "swingstate/openbattery-hub",
+    "revision": "318d573ba75edd138b06d12b327720457bddc678",
+    "input_role": "development input, not user-selected four-layer supply case",
+    "summary_sha256": "7c80cc33dccf6be565d64c8140c9d7b658e775758e2451712ea38d0e1345176b",
+    "script_sha256": "7305fe8a88001b4008657e89a66cc995490c69ee3e50b6e9882625304a66b688"
+  },
+  "changes": [
+    "Exact globally unique page-local concatenation; ambiguous/unknown raw attributes retained",
+    "Grouped instance attributes separate from symbol defaults; overlap explicit",
+    "Per-parent key sets and 200000 candidate/page expansion bound"
+  ],
+  "validation": {
+    "adapter": "261/261 passed; 18.852 seconds",
+    "python": "773/773 passed; 554.650 seconds; worktree environment loaded",
+    "independent_ai_review": "not obtained: task bodies repeatedly unavailable to reviewer; prior R80 review used only as defect input"
+  },
+  "limits": [
+    "No effective default/instance override evaluation",
+    "No ENET synchronization or topology acceptance",
+    "No host save-reopen, ERC/DRC, manufacturing or hardware validation",
+    "No raw licensed source or private runtime publication"
+  ]
+}

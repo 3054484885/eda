@@ -1,9 +1,11 @@
 {
+  "schema_version": 1,
+  "phase_id": "EDA-R80",
   "date": "2026-12-10",
-  "stage": "R80",
   "title": "真实原生原理图实例引脚属性消费",
-  "status": "implemented-observed",
-  "work": [
+  "status": "in_progress",
+  "scope": "R80静态库存初版的历史反馈；R81仅迁移报告格式，不重标工程通过。",
+  "work_completed": [
     "新增 native schematic inventory v2",
     "保留复合 parentId 与实例引脚属性关联状态",
     "按官方静态代码证据识别 NO_CONNECT yes/1",
@@ -11,26 +13,41 @@
   ],
   "problems": [
     "v1 将复合实例引脚 parentId 当作未知父对象",
-    "字面匹配不能证明电气连通或 ERC"
+    "字面匹配不能证明电气连通或 ERC",
+    "R81独立审查输入指出复合身份前缀错配等缺陷；原报告简化格式不满足治理校验。"
   ],
   "solutions": [
     "显式 v2 合同，不改变 v1",
     "compound parent 保留为 instance-pin observation",
-    "未决属性不丢弃、不升级为工程验证"
+    "未决属性不丢弃、不升级为工程验证",
+    "R81后续报告记录修正和新增验证；本报告保留R80原有观察及其局限。"
   ],
   "validation": [
     "TypeScript build passed",
     "v2 focused tests 2/2 passed",
     "real EPRU replay observed 125/125 resolved components and 10/10 instance pins"
   ],
-  "next": [
+  "remaining_limits": [
+    "no host open-save-reopen",
+    "no topology/ERC/DRC",
+    "no four-layer power case acceptance",
+    "R80关联缺陷见R81，不将原观察计数当准确率或验收。"
+  ],
+  "research_basis": [
+    "DocEDA与Hardware Descriptions启发结构和来源分离；不是算法复现。",
+    "本轮未验证检索或模型效果，格式与接口规则是工程选择。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r80-native-schematic-v2.json",
+    "docs/development/audits/eda-r80-alignment.json"
+  ],
+  "next_goals": [
     "connect v2 inventory to module extraction with exact source locators",
     "add cautious native-to-ENET identity comparison",
     "continue official host boundary investigation"
-  ],
-  "limits": [
-    "no host open-save-reopen",
-    "no topology/ERC/DRC",
-    "no four-layer power case acceptance"
   ]
 }

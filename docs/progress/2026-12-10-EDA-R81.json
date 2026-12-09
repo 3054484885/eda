@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R81",
+  "date": "2026-12-10",
+  "title": "原生实例引脚精确归属与歧义隔离",
+  "status": "in_progress",
+  "scope": "修复R80静态库存关联缺陷，整体M0-M6与赛题不关闭。",
+  "work_completed": [
+    "用整页已解析元件与所选PART引脚的完整拼接候选替代前缀拆分；只有唯一匹配才关联。",
+    "保留零匹配与多匹配的原始属性、候选身份与状态；实例属性分组，默认字段和实例字段分域。",
+    "每父属性键Set去重，增加每页200000实例候选展开预算及失败测试。",
+    "真实EPRU回放125个组件均解析，10组实例属性唯一关联，未解项0；不是电气验收。"
+  ],
+  "problems": [
+    "R80会把同一复合父身份归到多个前缀重叠元件，可能错误声明NC。",
+    "R80混合实例属性与默认字段，未知复合父过早标为已关联。",
+    "审查任务正文多次不可见，本轮未获得新的独立AI审查。",
+    "R80反馈JSON使用历史简化格式，导致整仓反馈校验失败。"
+  ],
+  "solutions": [
+    "按完整候选精确唯一匹配，歧义不附着任何元件，引入针对性失败用例。",
+    "符号默认字段显式标注scope；实例字段和重叠键另存，不推断覆盖后有效状态。",
+    "补充安装包精确路径、哈希、UTF-16字符位置；no编码实际存在，但当前只报告实例断开声明。",
+    "保留审查未取得状态，不伪称独立审查通过；由根代理核查变更及公开范围。",
+    "迁移R80反馈到当前字段合同并重新渲染，保留历史观察、缺陷和未验收状态；非重写验收结论。"
+  ],
+  "validation": [
+    "最终TypeScript构建及适配器261/261通过，日志.runtime/r81/adapter-tests.log。",
+    "Python完整回归773/773通过，554.650秒；使用开发worktree环境，日志.runtime/r81/python-regression.log。",
+    "真实EPRU以编译后TS回放成功：125组件、10实例组、0未解。",
+    "阶段反馈93份结构检查通过；git diff --check通过。"
+  ],
+  "remaining_limits": [
+    "未验证网络、ENET与原生同版本同步、物理脚映射或模块适用性。",
+    "无官方宿主打开编辑保存重开、ERC/DRC、四层电源或制造验收。",
+    "默认/实例最终有效NC未计算；absent只表示实例属性缺失。",
+    "整体许愿、主动选型、PCB及保锁改版仍未完成。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发的表示、来源分离在本轮属性分域中使用；不是论文方法复现。",
+    "匹配规则、预算、语言栈和治理是工程决定；不新增MuaLLM/BEIR/Lost-in-the-Middle效果结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r81-native-association.json",
+    "docs/development/audits/eda-r81-alignment.json",
+    "docs/eda/native-schematic-inventory-v2.md"
+  ],
+  "next_goals": [
+    "显式接入原生与ENET完整身份对照，保留双来源哈希与同步未知。",
+    "继续受支持全D官方宿主接入并完成保存重开验证。",
+    "收到首选四层电源案例后开展真实模块提取、适用性和闭环验证。"
+  ]
+}
