@@ -28,7 +28,7 @@
     "新增 5 项专项测试通过；修正后含受影响 EPRJ3 与恢复用例的 7 项定向测试通过。",
     "首轮 507 项有 2 错误，未隐藏；最终 python -m unittest discover -s tests -v：507 项通过，0 错误/失败，用时 320.763 秒。",
     "D 盘私有知识库索引重建与 doctor 通过：537 条记录无错误、5930 个单元完整核验，索引及实现身份新鲜。",
-    "公开范围为实现、测试、文档与验证摘要；本地原始日志以路径及 SHA256 留证，不随代码公开；远端发布另以提交核对回执为准。"
+    "实现提交 473883b314c2e36bbff9eaed934fa9361b6f17b2 已推送并与远端分支指针一致；原始资料与本地日志未发布。CI 未查询，不宣称通过；发布回执见 eda-r26-publication.json。"
   ],
   "remaining_limits": [
     "只覆盖 evidence_base 的两个读取入口；历史 kb.py、自行解析的其他模块、SQLite 缓存及 TypeScript 尚未统一。",
@@ -48,6 +48,7 @@
     "tests/test_strict_json.py",
     "docs/knowledge/strict-json-input-v1.md",
     "tests/test_evidence_base.py",
-    "docs/development/evidence/eda-r26-validation.json"
+    "docs/development/evidence/eda-r26-validation.json",
+    "docs/development/evidence/eda-r26-publication.json"
   ]
 }
