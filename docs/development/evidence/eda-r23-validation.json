@@ -51,8 +51,11 @@
     "config_id": "745d8f1bf762708ac1319289a7f70fd57f54a86c9f5a4115ee309e1b980c4e15"
   },
   "publication": {
-    "state": "pending",
-    "ci": "not queried; current branch workflow policy was not rechecked in this package"
+    "state": "published",
+    "branch": "docs/core-architecture",
+    "code_commit": "ffea8ed3463d6339dd4a52fa7843c9470bb7f2f5",
+    "remote_ref_matches_local_head": true,
+    "ci": "not-run; GitHub Actions API returned zero runs for this branch, and workflow triggers are main push or pull_request"
   },
   "limitations": [
     "No real community EPRJ3 project has been selected or snapshotted in this package.",
