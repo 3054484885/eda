@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R74",
+  "baseline_commit": "88543b599db735b09fa9954fccf56b3f33246bd6",
+  "scope": "Existing immutable JSON source records consumed by TS Professional schematic generation while Python holds the existing store lock through archive; overall M0-M6 and contest remain incomplete.",
+  "tests": {
+    "python_all": 752,
+    "python_seconds": 477.966,
+    "python_result": "OK",
+    "node_adapter_all": 192,
+    "new_python": 19,
+    "new_node_cli": 4,
+    "independent_ai_counterexample_groups": 13
+  },
+  "implementation_files": [
+    {
+      "path": "scripts/schematic_evidence_store.py",
+      "bytes": 20985,
+      "sha256": "8683c5470f1f222013ce85707735d0852f1c4b98db65a46ac443fa5d02856a74"
+    },
+    {
+      "path": "knowledge/schemas/jlceda-evidence-schematic-v1.schema.json",
+      "bytes": 26728,
+      "sha256": "2c67820029c2434ccb63a7c75a6ebdf1b5fed6ad6081446ba0be7a5468797ef7"
+    },
+    {
+      "path": "tests/test_schematic_evidence_store.py",
+      "bytes": 18720,
+      "sha256": "5b05ec97f2c448746533ab7a1c7e6be492354c79160b93477341d44403ec550c"
+    },
+    {
+      "path": "adapters/jlceda/src/evidence-schematic-cli.ts",
+      "bytes": 9654,
+      "sha256": "7af3d1ce5e382314c11b6ef5d58414c11a4b7950660e3132ebb1c6bd31697c75"
+    },
+    {
+      "path": "adapters/jlceda/test/evidence-schematic-cli.test.mjs",
+      "bytes": 7111,
+      "sha256": "690739bf834c698c4b9759548d00c5de7331bbc485f80b339e2aa13e8c20d063"
+    }
+  ],
+  "experiment": {
+    "scope": "Synthetic evidence-store to existing Professional native schematic consumer, not actual community project/host/electrical validation",
+    "cli_calls": 16,
+    "source_sha256": "dc07d162d51bc5f5e60214314137d297ece296635d48680ee31332ee0a0b55ef",
+    "standalone_pins": 4,
+    "composed_pins": 8,
+    "source_freshness": "store-lock-held-through-archive",
+    "authority_files_restored_equal": 28,
+    "authority_restore_equal": true,
+    "replay_receipt_restore_equal": true,
+    "stale_generation_refused_before_mkdir": true,
+    "stale_replay_refused": true,
+    "historical_replay": true,
+    "doctor_results": [
+      true,
+      true,
+      true
+    ],
+    "searchable_units": [
+      0,
+      0,
+      0
+    ],
+    "consumption_record_id": "d8411ec8fe8e8fc1bf3ea23cebd4686c6841aa49432043426c59cb49dbe176f8",
+    "receipt_record_id": "15f6f2fe435be851257d2c13df702ab92882c205a712fdd376269c42e268e013",
+    "replacement_record_id": "0c08583f6c2d23e1b3c35c01b364ad7fa88c4e4f0e9e82756eb1ee8a1db63526",
+    "host_verification": "not-run",
+    "engineering_verification": "not-run",
+    "real_four_layer_power": false,
+    "full_goal_complete": false
+  },
+  "format_validation": {
+    "scope": "Unchanged existing emitter outputs checked; this does not turn static inventory or format checks into host/ERC/DRC acceptance",
+    "primitive_calls": 116,
+    "primitive_pass": 116,
+    "primitive_fail": 0,
+    "full_sources": [
+      {
+        "path": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "path": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "path": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "path": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      }
+    ],
+    "tool_fingerprints": {
+      "validate.js": "0b6af0ec63f24bff10e65ca2d7ed9ede8da2c6a3c78ca5cface4c59974d30ecc",
+      "validate-source.js": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+    }
+  },
+  "private_artifacts": [
+    {
+      "path": ".runtime/r74/full-tests.txt",
+      "bytes": 123968,
+      "sha256": "9b0dd3ebea74a1697999f58849cbb5aca50eb49690cd7354d8998aee8684fad8"
+    },
+    {
+      "path": ".runtime/r74/node-all.txt",
+      "bytes": 17422,
+      "sha256": "6350a4cccad4f8bf68909d5affc43a99d7d0a308470cb5118a320b9e6b777fa5"
+    },
+    {
+      "path": ".runtime/r74/experiment.py",
+      "bytes": 7424,
+      "sha256": "260afccce5351fa079cfbf867f14d88ce0819d10238230395c9282b3cfdf2837"
+    },
+    {
+      "path": ".runtime/r74/experiment-final/summary.json",
+      "bytes": 1141,
+      "sha256": "c1156b241025cd759ef77b9410426de4f4c37c4cb23a3513ec48e5a4e015f9ff"
+    },
+    {
+      "path": ".runtime/r74/experiment-final/commands.json",
+      "bytes": 121574,
+      "sha256": "4caaccbde64cf23306d71bfd9bc925da0f8dc746d4a9f572381204007d5489c1"
+    },
+    {
+      "path": ".runtime/r74/experiment-final/replay-before.json",
+      "bytes": 728,
+      "sha256": "8c26ed7b903c90887dde91a17840c31adcb29f9199a1357143e2c6a2ab2393f7"
+    },
+    {
+      "path": ".runtime/r74/experiment-final/replay-after.json",
+      "bytes": 728,
+      "sha256": "8c26ed7b903c90887dde91a17840c31adcb29f9199a1357143e2c6a2ab2393f7"
+    },
+    {
+      "path": ".runtime/r74/contract-review/review.json",
+      "bytes": 4718,
+      "sha256": "5f2ee11d5a7d3ded0e54fcec923a8a24de43c82896726f391a88d08f4adcfd0c"
+    },
+    {
+      "path": ".runtime/r74/contract-review/final-independent.log",
+      "bytes": 34,
+      "sha256": "15321c14e7aa5b1285706f2171d70842150034378f51c0041db20e73bd7bc99e"
+    },
+    {
+      "path": ".runtime/r74/format-check/summary.json",
+      "bytes": 1813,
+      "sha256": "92605e026081f308e46b7e4bc5ceb5bedd875dd79061c9898d28132041077a8c"
+    },
+    {
+      "path": ".runtime/r74/format-check/sources.json",
+      "bytes": 7822,
+      "sha256": "4acdff50a1aab22265d1dd48a4ca1c5f5b6fa61ce2fa59d3b8d1caeac5f7ff4f"
+    },
+    {
+      "path": ".runtime/r74/format-check/primitives.json",
+      "bytes": 39909,
+      "sha256": "576138dc6d21d7502ca5a388eed15d087022ecddd89956dd43586bfeab3a1faf"
+    },
+    {
+      "path": ".runtime/r74/experiment.log",
+      "bytes": 166546,
+      "sha256": "eee888fa5acf3f3a253c12113d4547a70ac2e3056990fc7df8adcf72328a69ce"
+    },
+    {
+      "path": ".runtime/r74/experiment/commands.json",
+      "bytes": 169727,
+      "sha256": "8818b662fa67a3fbfa589ce88bda114b00fc0200cb27ddde73648d8ebb090f2a"
+    },
+    {
+      "path": ".runtime/r74/contest.html",
+      "bytes": 146887,
+      "sha256": "fe950e457df917391888e7dcf2c10d68e596704951803459542804680416ec76"
+    },
+    {
+      "path": ".runtime/r74/contest-fetch.json",
+      "bytes": 286,
+      "sha256": "64c22a15c366d959c08d9eabc1dfcdf99011399634036ebd00523ce1829ca22a"
+    },
+    {
+      "path": ".runtime/r74/contest-excerpts.json",
+      "bytes": 463,
+      "sha256": "65ff501093a566bdd4cbc9f5e2a7b603c30fc5dc498cb8b158374299366a3333"
+    }
+  ],
+  "failed_attempts": [
+    {
+      "stage": "unfrozen schema integration",
+      "reason": "Final receipt validation was added before its schema oneOf branch; real CLI and independent review observed failure after four valid partial archive records. Original output/records/logs retained; fixed schema and bounded diagnostics, added failure tests; frozen end-to-end/replay and independent review pass."
+    },
+    {
+      "stage": "full-source strict format",
+      "reason": "Existing emitter unchanged: both generated .esch2 pass; both .ecfg retain SCHEMA_REQUIRED folder failure under fixed format skill. Not reclassified as success."
+    }
+  ],
+  "evidence_boundaries": [
+    "Actual source-store/generation/restore experiment uses explicitly synthetic ENET/native test drawings; no actual community module or same-project authentication.",
+    "Current freshness is guaranteed only within cooperative existing OS lock and supported entry points, not against manual disk changes or after lock release.",
+    "Dependency closure uses derived_from and explicit metadata.dependency_record_ids, not guessed IDs embedded in arbitrary free text.",
+    "License processing checks exact declarations only, never legal reuse approval; unknown requires explicit allow-unknown.",
+    "Python archive checks actual fixed bytes, roles, hashes and replay lineage; TS actually runs existing generator and disk pin-net comparison. Python does not independently replay generator semantics.",
+    "No new model run, semantic accuracy measurement, independent human labels, official host launch, electrical/ERC/DRC/manufacturing or industrial acceptance.",
+    "120-second finish wait, 60-second generator and 150-second orchestration deadlines; short timeout/EOF failure exercised, not full 150-second exhaustion or disk-full/power-loss capacity acceptance.",
+    "All project-controlled outputs stay on D; private sources, runtime/store/backup/cache/model contents excluded from publication."
+  ],
+  "implementation_fingerprint_scope": "implementation_files sha256/bytes are exact validated Windows worktree bytes; publication_git_blobs identify Git-normalized index blobs for cross-platform readers.",
+  "publication_git_blobs": [
+    {
+      "path": "scripts/schematic_evidence_store.py",
+      "sha256": "8683c5470f1f222013ce85707735d0852f1c4b98db65a46ac443fa5d02856a74"
+    },
+    {
+      "path": "knowledge/schemas/jlceda-evidence-schematic-v1.schema.json",
+      "sha256": "df4859747596230836e4fe07f4b021e28531c3079bee31be184f2ab151ffb4da"
+    },
+    {
+      "path": "tests/test_schematic_evidence_store.py",
+      "sha256": "5b05ec97f2c448746533ab7a1c7e6be492354c79160b93477341d44403ec550c"
+    },
+    {
+      "path": "adapters/jlceda/src/evidence-schematic-cli.ts",
+      "sha256": "7af3d1ce5e382314c11b6ef5d58414c11a4b7950660e3132ebb1c6bd31697c75"
+    },
+    {
+      "path": "adapters/jlceda/test/evidence-schematic-cli.test.mjs",
+      "sha256": "690739bf834c698c4b9759548d00c5de7331bbc485f80b339e2aa13e8c20d063"
+    }
+  ]
+}

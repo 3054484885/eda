@@ -1,5 +1,7 @@
 # 嘉立创专业版原生只读适配器 EDA-R1
 
+EDA-R74新增[基座来源生成入口](../../docs/eda/evidence-schematic-consumption-v1.md)：TS编排消费不可变当前native/ENET引用，Python持既有锁至产物归档并支持完整回执重放。只有合成原理图链验证；同源身份、folder严格冲突、真实宿主及四层电源仍未验收。
+
 EDA-R73新增[原生原理图库存与来源绑定](../../docs/eda/native-schematic-inventory-v1.md)：`build/native-schematic-cli.js`读取受限宿主保存格式，保留原始记录、空载荷删除、属性缺失/null、实例和所选PART引脚；可选双来源包装接入现有ENET生成/装配入口。原生网络及跨源同工程关系未验证，活跃记录消费、真实宿主和四层电源闭环仍未完成。
 
 EDA-R72新增 [ENET 来源约束模板](../../docs/eda/schematic-enet-source-v1.md)：原导出完整引脚/网络和明确属性绑定核对后接既有生成 CLI，支持单独模板及模块装配。来源认证、活跃记录接线、自动模块识别、真实宿主与四层电源仍未验收。

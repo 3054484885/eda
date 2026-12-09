@@ -1,0 +1,1008 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-evidence-schematic-v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/ready"
+    },
+    {
+      "$ref": "#/$defs/finish"
+    },
+    {
+      "$ref": "#/$defs/committed"
+    },
+    {
+      "$ref": "#/$defs/consumption"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "license_policy",
+        "plan"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-schematic-request"
+        },
+        "license_policy": {
+          "enum": [
+            "require-declared",
+            "allow-unknown"
+          ]
+        },
+        "plan": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/source"
+            },
+            {
+              "$ref": "#/$defs/composition"
+            }
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "native_record_id",
+        "candidate_record_id",
+        "drawing",
+        "enet_components",
+        "native_components"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-native-enet-source"
+        },
+        "native_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "drawing": {
+          "type": "object"
+        },
+        "enet_components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_component",
+              "target_component",
+              "designator_property",
+              "value_property"
+            ],
+            "properties": {
+              "source_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "designator_property": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "value_property": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        "native_components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "page_uuid",
+              "native_component",
+              "target_component"
+            ],
+            "properties": {
+              "page_uuid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "native_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "namespace",
+        "title",
+        "unit",
+        "y_axis",
+        "modules",
+        "joins"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-schematic-composition-plan"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "unit": {
+          "const": "0.01inch"
+        },
+        "y_axis": {
+          "const": "up"
+        },
+        "modules": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "instance_id",
+              "source",
+              "translation",
+              "designators"
+            ],
+            "properties": {
+              "instance_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "source": {
+                "$ref": "#/$defs/source"
+              },
+              "translation": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "designators": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 256,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "component",
+                    "designator"
+                  ],
+                  "properties": {
+                    "component": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "designator": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "joins": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "members",
+              "paths"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "members": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "instance",
+                    "net"
+                  ],
+                  "properties": {
+                    "instance": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "net": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              },
+              "paths": {
+                "type": "array"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expanded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "native_source_text",
+        "native_source_sha256",
+        "enet",
+        "components"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-native-enet-schematic-plan"
+        },
+        "native_source_text": {
+          "type": "string"
+        },
+        "native_source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "enet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "kind",
+            "source_text",
+            "source_sha256",
+            "drawing",
+            "components"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": 1
+            },
+            "kind": {
+              "const": "jlceda-enet-schematic-plan"
+            },
+            "source_text": {
+              "type": "string"
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "drawing": {
+              "type": "object"
+            },
+            "components": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_component",
+                  "target_component",
+                  "designator_property",
+                  "value_property"
+                ],
+                "properties": {
+                  "source_component": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "target_component": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "designator_property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "value_property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "page_uuid",
+              "native_component",
+              "target_component"
+            ],
+            "properties": {
+              "page_uuid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "native_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      }
+    },
+    "expandedComposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "namespace",
+        "title",
+        "unit",
+        "y_axis",
+        "modules",
+        "joins"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-schematic-composition-plan"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "unit": {
+          "const": "0.01inch"
+        },
+        "y_axis": {
+          "const": "up"
+        },
+        "modules": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "instance_id",
+              "source",
+              "translation",
+              "designators"
+            ],
+            "properties": {
+              "instance_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "source": {
+                "$ref": "#/$defs/expanded"
+              },
+              "translation": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "designators": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 256,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "component",
+                    "designator"
+                  ],
+                  "properties": {
+                    "component": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "designator": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "joins": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "members",
+              "paths"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "members": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "instance",
+                    "net"
+                  ],
+                  "properties": {
+                    "instance": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "net": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              },
+              "paths": {
+                "type": "array"
+              }
+            }
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "request_sha256",
+        "expanded_plan_sha256",
+        "license_policy",
+        "license_assessment",
+        "cross_source_project_identity",
+        "dependency_record_ids",
+        "dependencies",
+        "sources"
+      ],
+      "properties": {
+        "profile_id": {
+          "const": "jlceda-evidence-schematic-v1"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expanded_plan_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "license_policy": {
+          "enum": [
+            "require-declared",
+            "allow-unknown"
+          ]
+        },
+        "license_assessment": {
+          "const": "declarations-only-not-legal-approval"
+        },
+        "cross_source_project_identity": {
+          "const": "not-authenticated"
+        },
+        "dependency_record_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 512,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record_id",
+              "sha256",
+              "byte_length",
+              "license",
+              "source_uri",
+              "derived_from",
+              "kind",
+              "status"
+            ],
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "byte_length": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "license": {
+                "type": "string"
+              },
+              "source_uri": {
+                "type": "string"
+              },
+              "derived_from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "instance_id",
+              "native_record_id",
+              "candidate_record_id",
+              "report_record_id",
+              "enet_record_id",
+              "selected_component_ids"
+            ],
+            "properties": {
+              "instance_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "native_record_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "candidate_record_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "report_record_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "enet_record_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "selected_component_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 256,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "lease_id",
+        "plan",
+        "provenance"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-schematic-ready"
+        },
+        "lease_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "plan": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/expanded"
+            },
+            {
+              "$ref": "#/$defs/expandedComposition"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "finish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "lease_id",
+        "receipt",
+        "files"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-schematic-finish"
+        },
+        "lease_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "receipt": {
+          "type": "object"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "sha256",
+              "byte_length"
+            ],
+            "properties": {
+              "path": {
+                "enum": [
+                  "GeneratedSchematic.eprj3",
+                  "sch/Schematic1/Schematic1.ecfg",
+                  "sch/Schematic1/P1.esch2"
+                ]
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "byte_length": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4194304
+              }
+            }
+          }
+        }
+      }
+    },
+    "committed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "lease_id",
+        "consumption_record_id",
+        "artifact_record_ids",
+        "receipt_record_id"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-schematic-committed"
+        },
+        "lease_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "consumption_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "artifact_record_ids": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "receipt_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "consumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "lease_id",
+        "request_text",
+        "request_sha256",
+        "plan",
+        "provenance",
+        "receipt_sha256",
+        "files",
+        "host_verification",
+        "engineering_verification"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-schematic-consumption"
+        },
+        "lease_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_text": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "plan": {
+          "type": "object"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "sha256",
+              "byte_length"
+            ],
+            "properties": {
+              "path": {
+                "enum": [
+                  "GeneratedSchematic.eprj3",
+                  "sch/Schematic1/Schematic1.ecfg",
+                  "sch/Schematic1/P1.esch2"
+                ]
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "byte_length": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4194304
+              }
+            }
+          }
+        },
+        "host_verification": {
+          "const": "not-run"
+        },
+        "engineering_verification": {
+          "const": "not-run"
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "consumption_record_id",
+        "artifact_record_ids",
+        "generator_receipt",
+        "receipt_scope",
+        "generator_verification",
+        "host_verification",
+        "engineering_verification"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-schematic-receipt"
+        },
+        "consumption_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "artifact_record_ids": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "generator_receipt": {
+          "type": "object"
+        },
+        "receipt_scope": {
+          "const": "caller-declared-generator-receipt-and-verified-artifact-bytes"
+        },
+        "generator_verification": {
+          "const": "not-rerun-by-python"
+        },
+        "host_verification": {
+          "const": "not-run"
+        },
+        "engineering_verification": {
+          "const": "not-run"
+        }
+      }
+    }
+  }
+}
