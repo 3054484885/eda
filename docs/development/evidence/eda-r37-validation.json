@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R37",
+  "date": "2026-12-09",
+  "scope": "Offline synthetic library pin correspondence boundary regression; no model or live EDA session",
+  "tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "count": 577,
+    "seconds": 376.366,
+    "exit_code": 0,
+    "result": "OK",
+    "private_log": ".runtime/r37-validation/unittest.log",
+    "log_sha256": "b463766a5a951eee356566cc06e32644701f883b9ce3b183ee10497051e4147a"
+  },
+  "cli": {
+    "synthetic_cases": 5,
+    "all_expected": true,
+    "private_log": ".runtime/r37-validation/cli-results.json",
+    "log_sha256": "3b985b818dc946292b5beeb9eb6a013a38bf0c385bd273885e66c6aeed6bb8e4"
+  },
+  "implementation_sha256": {
+    "scripts/library_pin_correspondence.py": "4c8dfe168cd1eaf1b561c6ec50706a71e3587dcc56490f148f8702090a6c1a69",
+    "tests/test_library_pin_correspondence.py": "cd3684cfb0e22f93dc75b65954c30000915d31d1701c160c496914a5319c9b96"
+  },
+  "limits": [
+    "No restored corpus experiment: no storage/corpus mutation in this patch.",
+    "No live asset responses, source-backed datasheet input, physical pin-pad proof or accuracy measurement.",
+    "Post-fix independent review was not obtained; initial AI review is not human verification."
+  ]
+}

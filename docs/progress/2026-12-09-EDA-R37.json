@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R37",
+  "title": "库资产编号对照的歧义与写入边界修正",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "修正R36离线对照报告的四项审查问题，并保持真实宿主与来源绑定目标待完成。",
+  "work_completed": [
+    "阻止交换报告直接写入可识别知识库目录，现存文件继续拒绝覆盖。",
+    "隔离输入与输出可变对象；复用有限单脚编号语法，保存原始未解决行。",
+    "重复编号传播为歧义和完整性不足；资产绑定冲突不再列出对应候选。",
+    "加入输入字节预算和机器可读失败，新增八项有针对性的失败与隔离测试。"
+  ],
+  "problems": [
+    "R36可把交换文件写进权威目录；来源字段共享可变对象；范围/空白编号可生成单脚候选；三侧同样重复仍标候选完整。",
+    "后续复审任务正文两次未完整送达，未取得修复后的独立AI复审结论。"
+  ],
+  "solutions": [
+    "在任何输出目录创建前检查目标，解析目录链接并拒绝knowledge或已初始化自定义库根。",
+    "深复制来源和限制，未支持编号保留原值与原因；重复单独状态；绑定冲突只保留诊断。",
+    "主代理完成代码检查、11项专项、5个实际CLI合成用例及577项全仓回归。修复后独立AI复审未取得。"
+  ],
+  "next_goals": [
+    "取得真实库资产原始响应，并让手册侧消费已有可重放报告而非自由填写的列表。",
+    "以真实四层电源工程验证订货封装适用性、模块边界和逐脚对应；保留R36进行中。"
+  ],
+  "validation": [
+    "11项专项测试通过，2.016秒；5个实际CLI合成用例按预期返回，私有日志位于.runtime/r37-validation。",
+    "修复前只读AI审查发现四项问题；修复后独立复审未取得，不属于人工核验。",
+    "本轮全仓577项测试通过，376.366秒，退出码0；日志哈希见公开验证摘要。没有改动实际语料，不宣称新增恢复实验。"
+  ],
+  "remaining_limits": [
+    "未执行模型、真实EDA读取/写入、物理pin-pad映射或准确率验收。",
+    "路径守卫不能识别尚未初始化的任意自定义库，亦不是对抗恶意目录并发变更的沙箱。",
+    "自由填写datasheet_pins不具备原文页块/修订证据；当前只是外部交换诊断，不能接入工程授权。"
+  ],
+  "research_basis": [
+    "沿用P1/P5结构与适配分层、P2证据回链启发。此次为工程缺陷修正，无论文算法复现、独立标签或模型准确率实验。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/library-pin-correspondence-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/library_pin_correspondence.py",
+    "tests/test_library_pin_correspondence.py",
+    "docs/development/evidence/eda-r37-validation.json"
+  ]
+}
