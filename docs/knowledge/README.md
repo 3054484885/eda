@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R26 为 `evidence_base` 文件与归档 JSON 入口加入[歧义拒绝规则](strict-json-input-v1.md)：任意层级重复键、非有限常量及浮点溢出会明确失败。EPRJ3 快照入口遇到重复键现在在入库前拒绝，不再等派生观察时拒绝。此规则不代表全部历史解析路径或跨语言消费者已统一。
+
 EDA-R25 增加 [EPRJ3 profile 身份关系候选图](eprj3-profile-identity-graph-v1.md)：并列保留顶层/profile 板视图，仅按显式字段名和精确 UUID 生成候选边；重复、空、缺失、类型错误和键/UUID不一致分别报告，不赋予电气语义。四份历史隔离样本只用于开发适配。见 [阶段反馈](../progress/2026-12-09-EDA-R25.json)。
 
 EDA-R24 增加 [EPRJ3 manifest 结构观察](eprj3-manifest-observation-v1.md)：从已校验的完整工程快照导出版本化 JSON 派生记录，逐路径保留原始 manifest 的类型和值，并绑定父快照/清单/manifest 哈希。仅表示结构，不推断设计关系或电气语义；真实开源电源工程仍待选定。见 [阶段反馈](../progress/2026-12-09-EDA-R24.md)。

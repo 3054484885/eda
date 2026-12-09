@@ -110,7 +110,8 @@ def identity(value):
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    # Identical policy for live inputs, authority records and archived payloads.
+    return read_json_from_bytes(Path(path).read_bytes())
 
 
 @memoized_verification
@@ -1339,9 +1340,16 @@ def derive_eprj3_profile_graph(root, observation_record_id):
 def read_json_from_bytes(data):
     try:
         return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_json_object,
-                          parse_constant=_reject_json_constant)
+                          parse_constant=_reject_json_constant, parse_float=_finite_json_float)
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-        raise ValueError("Archived project inventory is invalid JSON") from exc
+        raise ValueError("Invalid JSON: " + str(exc)) from exc
+
+
+def _finite_json_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("JSON number exceeds finite float range: " + value)
+    return result
 
 
 def _unique_json_object(pairs):

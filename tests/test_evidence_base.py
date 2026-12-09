@@ -291,9 +291,10 @@ class EvidenceBaseTests(unittest.TestCase):
         ambiguous = self.base / "duplicate-key-project"
         ambiguous.mkdir()
         (ambiguous / "Demo.eprj3").write_text('{"format":"other","format":"folder"}', encoding="utf-8")
-        ambiguous_snapshot = eb.snapshot_project(self.root, ambiguous, "project://duplicate-manifest-key")
-        with self.assertRaisesRegex(ValueError, "unambiguous"):
-            eb.observe_eprj3_manifest(self.root, ambiguous_snapshot["record_id"])
+        records_before = sorted((self.root / "records").glob("*.json"))
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON object key"):
+            eb.snapshot_project(self.root, ambiguous, "project://duplicate-manifest-key")
+        self.assertEqual(sorted((self.root / "records").glob("*.json")), records_before)
 
     def test_eprj3_profile_graph_is_searchable_and_keeps_source_lineage(self):
         project = self.base / "profile-graph-project"

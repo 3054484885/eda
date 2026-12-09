@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R26",
+  "date": "2026-12-09",
+  "scope": "evidence_base strict JSON file and archive entry points",
+  "initial_full_suite": {
+    "tests": 507,
+    "errors": 2,
+    "seconds": 384.114,
+    "result": "failed",
+    "failures": [
+      "Duplicate manifest key now rejected before snapshot ingestion; test updated to assert early rejection and no added record.",
+      "Windows restore directory rename PermissionError; isolated repeat and final full suite passed; cause not established."
+    ]
+  },
+  "targeted_after_fix": {
+    "tests": 7,
+    "result": "passed"
+  },
+  "final_full_suite": {
+    "tests": 507,
+    "errors": 0,
+    "failures": 0,
+    "seconds": 320.763,
+    "result": "passed"
+  },
+  "doctor": {
+    "ok": true,
+    "store": {
+      "ok": true,
+      "records_checked": 537,
+      "errors": []
+    },
+    "version": "1.12.0",
+    "sqlite_integrity": "ok",
+    "index": {
+      "version": "1.12.0",
+      "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+      "units": 5930,
+      "built_at": "2026-12-09T03:16:14.143409+00:00",
+      "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+      "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+      "config_id": "e10fa2850bf00ec7c191bcdc9b3e6b2e53567770aceacad00a17967f69a8c3fc"
+    },
+    "index_fresh": true,
+    "implementation_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true
+  },
+  "local_logs": [
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r26/unittest.txt",
+      "sha256": "f4ed4d2673bb24bfddde61577295e4cfe51c9b0398a7af929a900847a9069449",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r26/unittest-final.txt",
+      "sha256": "286f10acdd33979f28c2904ec5186343c00399eff05b282a450a84d3424ee37d",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r26/targeted.txt",
+      "sha256": "1c07e8c9de92e0e537c46819f27c1ea6e23297f7fbb35bdca6582a04edf223eb",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r26/index.json",
+      "sha256": "0d2c193bde0cb16944f7cdc927f7aa40b12af8ca95a57645f477d2c33d931165",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r26/doctor.json",
+      "sha256": "8f7f1467080b3d9b4eeaa37ad22a0aec2554543cd63f1abba404b6f6cef9097a",
+      "public": false
+    }
+  ],
+  "limits": [
+    "No AI accuracy or electrical correctness measurement",
+    "No cross-language strict parsing claim",
+    "No full private-corpus backup/restore drill in this stage",
+    "No attribution of initial Windows PermissionError to a confirmed cause"
+  ]
+}

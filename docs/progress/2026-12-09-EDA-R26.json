@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R26",
+  "title": "JSON 文件入口歧义拒绝与有限数值守卫",
+  "date": "2026-12-09",
+  "status": "completed",
+  "scope": "统一 evidence_base 文件与归档 JSON 读取规则，拒绝静默覆盖和非有限值；不改变存储格式或候选审核状态。",
+  "work_completed": [
+    "read_json 文件入口复用既有严格字节解析器；任意层级重复键及转义后同名键拒绝。",
+    "补充 parse_float 守卫，拒绝指数溢出产生 Infinity，保留 BOM、Unicode、有限数与 Python 大整数行为。",
+    "新增 5 项失败与兼容测试及适用边界文档；原始对象和既有记录未重写。"
+  ],
+  "problems": [
+    "默认 json.loads 会静默覆盖重复键，可能把候选状态或参数改为最后一个值。",
+    "parse_constant 不覆盖合法数字字面量的浮点溢出；1e9999 仍可能转换为 Infinity。",
+    "首轮整仓 507 项出现两项错误：旧测试期望先入库后拒绝，与更早失败的新行为不符；另一次恢复目录重命名出现 Windows PermissionError。"
+  ],
+  "solutions": [
+    "文件入口与归档字节入口共用 object_pairs_hook、parse_constant 和有限浮点检查。",
+    "失败保留 ValueError 异常链，严格解析之后仍须执行 Schema、来源与语义校验。",
+    "更新 EPRJ3 负例为入库前拒绝并断言没有新增记录；恢复用例单独复测及最终整仓均通过，未确认临时权限错误原因，保留首轮日志与摘要。"
+  ],
+  "next_goals": [
+    "继续核查跨语言 JSON 精度与歧义边界，按消费者需要补齐合同而不重建第二套存储。",
+    "推进 M2 的真实识别与独立检索评测；用户四层电源工程选定后冻结完整工程、来源、许可证证据并核对宿主关系。"
+  ],
+  "validation": [
+    "新增 5 项专项测试通过；修正后含受影响 EPRJ3 与恢复用例的 7 项定向测试通过。",
+    "首轮 507 项有 2 错误，未隐藏；最终 python -m unittest discover -s tests -v：507 项通过，0 错误/失败，用时 320.763 秒。",
+    "D 盘私有知识库索引重建与 doctor 通过：537 条记录无错误、5930 个单元完整核验，索引及实现身份新鲜。",
+    "公开范围为实现、测试、文档与验证摘要；本地原始日志以路径及 SHA256 留证，不随代码公开；远端发布另以提交核对回执为准。"
+  ],
+  "remaining_limits": [
+    "只覆盖 evidence_base 的两个读取入口；历史 kb.py、自行解析的其他模块、SQLite 缓存及 TypeScript 尚未统一。",
+    "未改变浮点精度、未增加大小/深度限制，也未测 AI 准确率、工程语义、DRC 或真实四层案例。",
+    "本轮不涉及新存储格式或新语料；未重新执行整库备份恢复演练。"
+  ],
+  "research_basis": [
+    "JSON 格式与严格解析是用户选择及 ADR-003 工程决定，不是五篇论文证明的算法或最佳格式。",
+    "本轮维护结构化证据可信输入边界，不声称复现 DocEDA、MuaLLM、BEIR、Lost in the Middle 或 Hardware Descriptions 方法。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "scripts/evidence_base.py",
+    "tests/test_strict_json.py",
+    "docs/knowledge/strict-json-input-v1.md",
+    "tests/test_evidence_base.py",
+    "docs/development/evidence/eda-r26-validation.json"
+  ]
+}

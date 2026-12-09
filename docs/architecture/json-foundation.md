@@ -2,6 +2,8 @@
 
 日期：2026-12-08。依据用户明确要求采用 JSON；这是工程决定，不是论文证明的最佳文件格式。
 
+2026-12-09 EDA-R26 为 evidence_base 文件/归档读取入口补充[严格 JSON 歧义拒绝](../knowledge/strict-json-input-v1.md)：重复键、非标准常量和浮点溢出显式失败。该范围不覆盖所有历史模块或跨语言消费者，也不替代 Schema/语义校验。
+
 结构化权威数据与 AI 交换采用版本化 JSON。沿用现有 `knowledge/records/<record_id>.json` 及 `knowledge/objects` 内的结构 JSON，不迁移或覆盖已经入库的记录。原始 PDF、页面图像和完整 EPRJ3 文件夹快照保持原始字节，通过内容哈希和来源记录关联。
 
 | 层 | 当前形式 | 权威性与用途 |
