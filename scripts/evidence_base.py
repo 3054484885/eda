@@ -172,7 +172,8 @@ def save_artifact(root, value, uri, kind, parent, filename="artifact.json", meta
 
 def active_records(records):
     """Suppress all descendants of old revisions, including old parser outputs."""
-    records = [r for r in records if r["record_id"] not in kb.evaluation_record_ids(records)]
+    excluded = kb.evaluation_record_ids(records)
+    records = [r for r in records if r["record_id"] not in excluded]
     by_id = {r["record_id"]: r for r in records}
     hidden = {i for r in records for i in r.get("supersedes", [])}
     groups = {}

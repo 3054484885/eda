@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R28",
+  "date": "2026-12-09",
+  "status": "completed",
+  "targeted_tests": {
+    "tests": 24,
+    "seconds": 4.409,
+    "result": "passed"
+  },
+  "actual_record_projection": {
+    "active_records": 289,
+    "input_bytes_unchanged": true,
+    "new_old_projection_bytes_equal": true,
+    "projection_sha256": "339fe6aae8811b259cc7d9cb8d2bd1d5b9027b27a93b9b3e24876156ac3a4c9f",
+    "record_inventory_sha256": "2714ab0e1751b8eaf6dd034da69d0de6ec80bd50b9f185138406179ee4757303",
+    "records": 537,
+    "repeats": 10,
+    "schema_version": 1,
+    "scope": "Actual private record inventory active-record projection, ten repeats per implementation; not complete search or AI accuracy",
+    "seconds": {
+      "optimized": 0.007757299999866518,
+      "original": 0.3267832000001363
+    }
+  },
+  "stale_index_negative": {
+    "error": "Index configuration is stale; rebuild index",
+    "new_config_id": "3ed5bfdd71d3faba9d6f5e166fd25e158dd71ea50df7183d9935170de8d0c007",
+    "old_config_id": "c2521953f44d68ad2b3f41a056a2ddfeb317bce19d1508a190741122e98d821c",
+    "old_index_rejected": true,
+    "schema_version": 1,
+    "scope": "Actual search refuses R27 index after R28 source change, before rebuild"
+  },
+  "baseline_restore_seconds": 1723.246,
+  "full_suite": {
+    "tests": 519,
+    "seconds": 323.711,
+    "errors": 0,
+    "failures": 0,
+    "result": "passed"
+  },
+  "restore": {
+    "result": "passed",
+    "process_exit_code": 0,
+    "elapsed_seconds": 115.241,
+    "original_doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T04:20:13.897105+00:00",
+        "config_id": "3ed5bfdd71d3faba9d6f5e166fd25e158dd71ea50df7183d9935170de8d0c007",
+        "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+        "units": 5930,
+        "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+        "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 537
+      },
+      "version": "1.12.0"
+    },
+    "restored_doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T04:21:12.022851+00:00",
+        "config_id": "3ed5bfdd71d3faba9d6f5e166fd25e158dd71ea50df7183d9935170de8d0c007",
+        "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+        "units": 5930,
+        "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+        "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 537
+      },
+      "version": "1.12.0"
+    },
+    "backup_sha256": "ac1c82262b71be883627734b27ff59c5947f3e29fd8b058687a38098b660e0f4",
+    "record_bytes_unchanged": true,
+    "restored_record_bytes_equal": true,
+    "retrieval_results_equal": true,
+    "queries": [
+      "SHTC3 supply",
+      "DocEDA",
+      "Lost in the Middle"
+    ],
+    "query_result_counts": [
+      8,
+      8,
+      8
+    ]
+  },
+  "limits": [
+    "Function timings are not full retrieval timings",
+    "Baseline full rankings were not retained for direct old/new ranking comparison",
+    "Not independent retrieval accuracy or engineering verification"
+  ],
+  "local_logs": [
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/before.txt",
+      "sha256": "9c4d8c77a582c74febe0fdc9fd2b4257a0f735c72a36eeab32b309e9a2811a73",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/targeted.txt",
+      "sha256": "61898e4b77f8c6e77e1f193d570036287cebbc8d6bfd65f7327d97d0c2512cbe",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/actual-record-comparison.json",
+      "sha256": "219ef97fbb4272b26d35c03d7066d9945b41d9d26051cfcbb4ce16875fd584c2",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/stale-index.json",
+      "sha256": "7888dd0277861d5c0056fa4b148ef38dd13493761a555e9a76e30fab5dc56f59",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/evidence-base-before.py",
+      "sha256": "d155915715dfba4be19a63fa04c147f0e378965153842ad61c94873e5533d4bf",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/unittest.txt",
+      "sha256": "8a50819a395775b513cb6b97d251161801dcdc3b271e0ad9502c584e702d50f6",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/restore-validation.json",
+      "sha256": "1ac8cf83865da037fa83e017926c63eb2d1ce3b94648a2df8b1a6efcc5b0379d",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/restore-check.txt",
+      "sha256": "9acb6ba70075cce94005fb731324f85e10d5ffa91efa7fef7254cecb84977e1e",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/restore_check.py",
+      "sha256": "870ae44c1fbb38a942af10f91c6ff58d2d22416c61176c31a041905b77dcf26b",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/development.txt",
+      "sha256": "44199a060b1fd62085c9a466df50f0b0e1ed26a97c0d39102027503714b8a466",
+      "public": false
+    },
+    {
+      "path": "D:/gptwork/eda-core/eda/.runtime/eda-r28/development-state.json",
+      "sha256": "b96036975f19fe922bd4c178059d9563b75ea03c702e33dd988e69ee42394ba4",
+      "public": false
+    }
+  ],
+  "before_after": {
+    "same_corpus_id": true,
+    "same_units_id": true,
+    "same_units_content_id": true,
+    "configuration_changed": true,
+    "config_id_before": "c2521953f44d68ad2b3f41a056a2ddfeb317bce19d1508a190741122e98d821c",
+    "config_id_after": "3ed5bfdd71d3faba9d6f5e166fd25e158dd71ea50df7183d9935170de8d0c007",
+    "baseline_elapsed_seconds": 1723.246,
+    "optimized_elapsed_seconds": 115.241,
+    "measurement_limits": "Single local wall-clock runs, not controlled repeated benchmark; load/cache may differ; query rankings were compared within each restore, not directly saved old/new rankings"
+  }
+}
