@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R63",
+  "date": "2026-12-09",
+  "scope": "TypeScript public Professional project intake; real authentication failure, no native acquisition",
+  "tests": {
+    "node": {
+      "passed": 99,
+      "failed": 0
+    },
+    "python": {
+      "passed": 661,
+      "seconds": 561.112,
+      "result": "OK"
+    }
+  },
+  "actual_cli": {
+    "project_uuid": "401aa32ddfe64a9080826e7a7fc48397",
+    "document_uuid": "17576c56b27e4a908e847562fb223fba",
+    "state": "authentication-required",
+    "observed_exit_code": 1,
+    "manifest_counts": {
+      "schematics": 2,
+      "schs": 4,
+      "pcbs": 2,
+      "panels": 1,
+      "symbols": 522,
+      "footprints": 241,
+      "devices": 433,
+      "blobs": 32
+    },
+    "observations": [
+      {
+        "role": "project",
+        "url": "https://pro.lceda.cn/api/v4/projects/401aa32ddfe64a9080826e7a7fc48397",
+        "started_at": "2026-12-09T15:10:35.937Z",
+        "finished_at": "2026-12-09T15:10:36.336Z",
+        "http_status": 200,
+        "body_bytes": 35151,
+        "body_sha256": "000f8e357cf699f423c8921757ce6fee382e58b99725971abe4244c3a02564b5",
+        "error": null
+      },
+      {
+        "role": "tickets",
+        "url": "https://pro.lceda.cn/api/projects/401aa32ddfe64a9080826e7a7fc48397/ticket?g_ticket=-1",
+        "started_at": "2026-12-09T15:10:36.336Z",
+        "finished_at": "2026-12-09T15:10:36.553Z",
+        "http_status": 200,
+        "body_bytes": 47088,
+        "body_sha256": "4ba7abbfcaf0379d598bacc79ef3245c70c444460fbf093e4874aa772bb31733",
+        "error": null
+      },
+      {
+        "role": "document",
+        "url": "https://pro.lceda.cn/api/v2/documents/17576c56b27e4a908e847562fb223fba",
+        "started_at": "2026-12-09T15:10:36.554Z",
+        "finished_at": "2026-12-09T15:10:36.590Z",
+        "http_status": 200,
+        "body_bytes": 107,
+        "body_sha256": "3b6ad4a76090ab726a1961a8170c8ecd2d018cbd2dd3eea43bace814b36f2101",
+        "error": "Application authentication required (code 401)"
+      }
+    ],
+    "native_content_verified": false,
+    "complete_project_verified": false
+  },
+  "final_build_response_replay": {
+    "state": "authentication-required",
+    "requests": 3,
+    "manifest_counts_equal": true,
+    "response_hashes_equal": true
+  },
+  "artifacts": {
+    "adapters/jlceda/src/community-read.ts": {
+      "bytes": 7962,
+      "sha256": "1db11a143f8e2c0660729d97498661198608e111a7814bc40768148a772588bb"
+    },
+    "adapters/jlceda/src/community-read-cli.ts": {
+      "bytes": 2198,
+      "sha256": "6c06632e152a9572ae84ced37c85fe9a7a82a8f9ab06a05e2d1f1f115bb19390"
+    },
+    "adapters/jlceda/test/community-read.test.mjs": {
+      "bytes": 6736,
+      "sha256": "3c5b0b43d4d6e73cc90d95d5b1cf4ac392f3dafc5802b4f126f2ae928644f4d9"
+    },
+    ".runtime/r63/node-tests.log": {
+      "bytes": 10065,
+      "sha256": "83f4950ac875c819bf4adc8daa14ebb05d1d01c783f17fb4a380457dcbdc11dc"
+    },
+    ".runtime/r63/python-tests.log": {
+      "bytes": 107784,
+      "sha256": "193dacafa1c568648c1c1fe275893809f8999e6de31bcaced6b16d3bc23b6702"
+    },
+    ".runtime/r63/public-read/report.json": {
+      "bytes": 111733,
+      "sha256": "b4c5b4955589c8da50bf136c20371463c9ee741a49b52a56c0c30d5b9ae5c36b"
+    },
+    ".runtime/r63/replay.json": {
+      "bytes": 111733,
+      "sha256": "23f07c4644a577fe50a601ca2cb25a1e9ef9403be1e04da39a1f29906831228a"
+    }
+  },
+  "limits": [
+    "Public credential-free GET only; login/export/clone/writes not implemented",
+    "Successful identity-matching document response remains candidate, never verified native content",
+    "4MiB and30s per response; no retry, redirects or arbitrary route",
+    "No complete project, dependency closure, actual layers/pins/netlist or host persistence",
+    "No independent AI/human review, model invocation or AI accuracy measurement",
+    "Final unknown-byte-count and standalone-JSON checks validated by full Node tests and captured-response replay; no second live network run"
+  ]
+}

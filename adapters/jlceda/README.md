@@ -1,5 +1,7 @@
 # 嘉立创专业版原生只读适配器 EDA-R1
 
+EDA-R63新增[社区工程公开读取](../../docs/eda/community-public-read-v1.md)：`build/community-read-cli.js`通过固定官方GET读取项目与票据，逐步核对身份/版本/文档归属，HTTP200应用401明确失败并保留响应。实际公开工程运行停在登录要求；没有取得原生源码、调用宿主或验证完整工程。
+
 EDA-R56新增[原理图工程文件夹候选](../../docs/eda/schematic-project-v1.md)。仅三文件子集；固定技能严格失败保留，尚无宿主验收。
 
 EDA-R55新增[显式JSON到原生原理图源码](../../docs/eda/schematic-source-v1.md)。输出为局部候选，须严格预检与宿主回读；不是完整EPRJ3工程。
