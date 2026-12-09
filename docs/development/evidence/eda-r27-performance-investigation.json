@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "experiment": "active-record-loop-invariant-hoist",
+  "production_modified": false,
+  "equivalence_cases": 35,
+  "records": 537,
+  "repeats": 10,
+  "timings": {
+    "original": {
+      "seconds": 0.32122709999975996,
+      "evaluation_set_calls": 5370
+    },
+    "optimized_prototype": {
+      "seconds": 0.0050796999998965475,
+      "evaluation_set_calls": 10
+    }
+  },
+  "limits": [
+    "Synthetic local experiment only",
+    "Not a full retrieval performance benchmark",
+    "Does not change verification lifetime or skip authority checks"
+  ],
+  "date": "2026-12-09",
+  "stage_relation": "R27 restore profiling; candidate follow-up optimization, not applied to production",
+  "prototype_sha256": "1810961e587d6b6735766a04063d570cf2f43f5a55b27e9eb9c28cd5ae434b30",
+  "profile_sha256": "a7af368858c0b1f06bcffc3b94c05e973122c9da3b0ad164e1be17d971790151"
+}

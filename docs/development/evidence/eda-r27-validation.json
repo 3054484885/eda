@@ -18,7 +18,11 @@
     "state": "running-at-last-observation",
     "session_id": 67560,
     "process_id": 32676,
-    "result": "not-yet-available"
+    "result": "Final validation still running; intermediate artifacts are not acceptance",
+    "artifacts_observed": [
+      "backup.zip",
+      "restored/index/evidence.sqlite"
+    ]
   },
   "logs": [
     {
