@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R56",
+  "scope": "Single-sheet folder candidate assembly; strict conflict retained; no host acceptance",
+  "node": {
+    "tests": 86,
+    "pass": 86,
+    "duration_ms": 17229.0408
+  },
+  "final_root_link_guard_test": {
+    "tests": 4,
+    "pass": 4,
+    "duration_ms": 809.9162
+  },
+  "strict": {
+    "results": [
+      {
+        "name": "skill",
+        "label": "page",
+        "status": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "name": "skill",
+        "label": "config",
+        "status": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "name": "skill",
+        "label": "combined",
+        "status": 1,
+        "ok": false,
+        "summary": {
+          "error": 2,
+          "warning": 0,
+          "info": 0,
+          "byCode": {
+            "SCHEMA_REQUIRED": 2
+          }
+        }
+      },
+      {
+        "name": "installed",
+        "label": "page",
+        "status": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "name": "installed",
+        "label": "config",
+        "status": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "name": "installed",
+        "label": "combined",
+        "status": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 0,
+          "byCode": {}
+        }
+      }
+    ],
+    "atomResults": [
+      {
+        "status": 0,
+        "stdout": "{\n  \"valid\": true,\n  \"type\": \"META\",\n  \"schema\": \"tm-schematic\",\n  \"errors\": []\n}\n",
+        "stderr": ""
+      }
+    ]
+  },
+  "archive": {
+    "snapshot": {
+      "ok": true,
+      "record_id": "951486b8067c40827d95aa3f4b22a94224da0b6c8b46f8618ea96389f8bd4e15",
+      "files": 3,
+      "source_attested": false,
+      "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied"
+    },
+    "object_record_files": 8,
+    "objects_records_equal": true,
+    "project_files_bytes_equal": true,
+    "original_doctor": true,
+    "restored_doctor": true,
+    "scope": "Byte preservation only; no EDA acceptance",
+    "original_search_units": 0,
+    "restored_search_units": 0
+  },
+  "observed_failures": [
+    "Skill standalone config: SCHEMA_REQUIRED folder; combined view: two errors folder for SCH and BOARD. Installed strict accepts both. No lenient or fabricated defaults used.",
+    "Initial diagnostic-reading script default encoding failed on GBK; explicit UTF8 used on retry."
+  ],
+  "private_evidence": [
+    {
+      "path": ".runtime/r56/node-final.log",
+      "sha256": "b7d8cf106dc17b01efb0568cea38f7f9a571b7c4bacf139a8cbd2f9d401d0ade"
+    },
+    {
+      "path": ".runtime/r56/project-final.log",
+      "sha256": "3964ec980c057da8477d61d573f94e7193096316718323298ab3697dd8f6f3ba"
+    },
+    {
+      "path": ".runtime/r56/generation-final.json",
+      "sha256": "6b63bda1ae9e478941ab6f485865cae3d9e58bc11060f437ebaa32586230372d"
+    },
+    {
+      "path": ".runtime/r56/validation-summary.json",
+      "sha256": "9916164e00d5f0921b7a31d5e10878c554e68eef052f36b908f85d6cec7ec951"
+    },
+    {
+      "path": ".runtime/r56/skill-config.json",
+      "sha256": "32396a13afb1ee794e0886631cea5bb1128a6de2794a4c9037726e657497f534"
+    },
+    {
+      "path": ".runtime/r56/skill-combined.json",
+      "sha256": "dbf2d82e747b7daa841797d4bff10a044151cd7d23e920ed3687fd447f619d5c"
+    },
+    {
+      "path": ".runtime/r56/installed-combined.json",
+      "sha256": "23abb4bc8685c3a6110cd90a30455fc3392939aa5a623fe94ad89a2606da3a8f"
+    },
+    {
+      "path": ".runtime/r56/reader-analysis.json",
+      "sha256": "9e0a5f7f53ac20a00542a65793c2af257ed7764b401c501d98133ce24b347fa8"
+    },
+    {
+      "path": ".runtime/r56/archive-summary.json",
+      "sha256": "8e1de55beacae6c0a66894c59b18e44a6976f309411f89d176ea860cf5b95110"
+    },
+    {
+      "path": ".runtime/r56/native-format.json",
+      "sha256": "ef1dfba7c22f1436ba1705433b276d068df6d2a1352fa04796b09a6f25fbfed5"
+    },
+    {
+      "path": ".runtime/r56/python.log",
+      "sha256": "32fc5b1743951005df59cb07f55ca9f8dd8aae856eaf83e482a8f643a77b92e2"
+    }
+  ],
+  "host_steps": [],
+  "claims_excluded": [
+    "Dual strict pass",
+    "Real project import/save/reopen/netlist",
+    "Human verification",
+    "Four-layer PCB/BOM/manufacturing",
+    "AI accuracy"
+  ],
+  "review": {
+    "kind": "independent AI read-only initial review, not human verification",
+    "initial_findings": [
+      "Strict tool gate not met",
+      "Manifest first risks incomplete project entry point",
+      "Missing independent disk consistency inspection"
+    ],
+    "root_fixes": [
+      "Manifest persisted last; controlled failure test",
+      "Independent bounded disk file/hierarchy inspection; failure tests"
+    ],
+    "followup_review": "Not performed: reviewer reported gateway-hidden task; no followup approval claimed"
+  },
+  "python": {
+    "tests": 661,
+    "result": "OK",
+    "seconds": 514.197
+  }
+}

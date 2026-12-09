@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R56",
+  "title": "专业版单图页工程文件夹候选与独立落盘检查",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M4/S06工程装配；严格格式冲突及真实宿主仍未验收。",
+  "work_completed": [
+    "依据本机读取实现新增manifest、SCH ecfg与图页三文件装配。",
+    "manifest最后写入，失败保留残留；独立落盘检查父子身份、标题与限定文件集。",
+    "复用已有snapshot-project与JSON基座完成三文件快照、备份恢复及字节对账。"
+  ],
+  "problems": [
+    "固定技能全文校验要求SCH/BOARD folder，技能schema/文档和安装工具不要求；双严格门槛未过。",
+    "初版manifest先写，后续失败会残留看似可打开工程。",
+    "原测试只检查内存约定，未独立检查磁盘父子关系。"
+  ],
+  "solutions": [
+    "保留严格失败与版本冲突，不猜字段或宽松化；继续in_progress。",
+    "依赖文件先写，manifest最后独占创建，并加入受控失败测试。",
+    "新增磁盘检查与漏文件、额外manifest、父引用篡改反例。"
+  ],
+  "validation": [
+    "86项Node通过；最终root链接检查补充后4项定向通过。",
+    "安装严格组合视图0错误/0告警/0信息；技能组合视图两项folder错误，未通过。",
+    "三文件快照恢复字节一致，8个对象/记录文件一致，两个doctor通过，两个库检索单元为0。",
+    "661项整仓Python回归通过，514.197秒。"
+  ],
+  "remaining_limits": [
+    "No real-host open/save/reopen/netlist",
+    "Dual strict acceptance failed",
+    "Only synthetic single-sheet subset; no device/package/PCB/BOM/manufacturing",
+    "Independent AI review is not human or engineering validation"
+  ],
+  "research_basis": [
+    "P1/P5表示分层和精确身份启发；工程文件装配与写入顺序是工程决定，不是论文算法结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/current-status.md",
+    "docs/eda/schematic-project-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/schematic-project-v1.md",
+    "docs/development/evidence/eda-r56-validation.json",
+    "adapters/jlceda/test/schematic-project.test.mjs",
+    "docs/development/audits/eda-r56-alignment.json"
+  ],
+  "next_goals": [
+    "解释并处理folder字段规则版本差异，仍保留原始失败。",
+    "满足D盘边界后在专业版宿主完成打开、保存重开与网表对账。",
+    "继续首个真实四层电源及全局许愿式目标，不关闭M4。"
+  ]
+}

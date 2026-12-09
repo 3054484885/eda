@@ -1,0 +1,28 @@
+import {mkdir,open,realpath} from 'node:fs/promises';
+import {win32} from 'node:path';
+import {requireDPath,parseEnvelope} from './probe.js';
+import {generateSchematicProject} from './schematic-project.js';
+import {inspectSchematicProjectDirectory,writeProjectFiles} from './schematic-project-files.js';
+
+async function main():Promise<void>{
+  const args=process.argv.slice(2),opts=new Map<string,string>();
+  for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--output-dir'].includes(k)||!v||opts.has(k))throw new Error('Explicit unique input/output-dir required');opts.set(k,v);}
+  if(opts.size!==2)throw new Error('Explicit input/output-dir required');
+  requireDPath(process.cwd());
+  for(const key of ['TEMP','TMP']){if(!process.env[key])throw new Error('Load scripts/project-env.ps1 first');requireDPath(await realpath(process.env[key]!));}
+  const input=requireDPath(await realpath(requireDPath(opts.get('--input')!)));
+  const destination=requireDPath(opts.get('--output-dir')!),parent=requireDPath(await realpath(win32.dirname(destination)));
+  if(win32.basename(destination)!=='GeneratedSchematic')throw new Error('Output directory must be named GeneratedSchematic to match manifest');
+  const output=win32.join(parent,'GeneratedSchematic');
+  const h=await open(input,'r');let text:string;
+  try{const st=await h.stat();if(!st.isFile()||st.size>1024*1024)throw new Error('Input file exceeds 1 MiB or not regular');const bytes=Buffer.alloc(1024*1024+1);let len=0;while(len<bytes.length){const r=await h.read(bytes,len,bytes.length-len,null);if(!r.bytesRead)break;len+=r.bytesRead;}if(len>1024*1024)throw new Error('Input grew beyond limit');text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes.subarray(0,len));}finally{await h.close();}
+  JSON.parse(text);
+  const result=generateSchematicProject(parseEnvelope('{"ok":true,"value":'+text+'}'));
+  // Exclusive root reservation: existing projects are never edited or retried.
+  await mkdir(output);
+  await mkdir(win32.join(output,'sch'));await mkdir(win32.join(output,'sch','Schematic1'));
+  await writeProjectFiles(result.files,async(path,source)=>{const f=await open(win32.join(output,path),'wx');try{await f.writeFile(source,'utf8');await f.sync();}finally{await f.close();}});
+  const disk=await inspectSchematicProjectDirectory(output);
+  console.log(JSON.stringify({output,state:result.state,identities:result.identities,files:Object.keys(result.files),disk_consistency:disk,host_verification:'not-run',format_validation:'not-run'}));
+}
+main().catch((e:unknown)=>{console.error(JSON.stringify({error:e instanceof Error?e.message:String(e),partial_output_policy:'Inspect a failed new directory; no automatic cleanup or overwrite'}));process.exitCode=1;});

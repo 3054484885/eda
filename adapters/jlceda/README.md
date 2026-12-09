@@ -1,5 +1,7 @@
 # 嘉立创专业版原生只读适配器 EDA-R1
 
+EDA-R56新增[原理图工程文件夹候选](../../docs/eda/schematic-project-v1.md)。仅三文件子集；固定技能严格失败保留，尚无宿主验收。
+
 EDA-R55新增[显式JSON到原生原理图源码](../../docs/eda/schematic-source-v1.md)。输出为局部候选，须严格预检与宿主回读；不是完整EPRJ3工程。
 
 EDA-R40 新增[原生库资产只读采集](../../docs/eda/library-capture-v1.md)：`build/library-cli.js`保留跨库关联、多子部件与逐调用状态，成功路径仅模拟；真实宿主当前断连，未取得现场库资产。
