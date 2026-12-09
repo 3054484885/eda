@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R41",
+  "scope": "Independent Python contract checks, synthetic Node success and actual native disconnected diagnostics; immutable archive/restore",
+  "node_tests": {
+    "passed": 77,
+    "failed": 0,
+    "duration_ms": 16562.8608,
+    "log_sha256": "642f9b0b0476f96f51ca21f0c35a3b83670f85ecb0334d1bc2ecec041960f517"
+  },
+  "node_focused": {
+    "passed": 10,
+    "duration_ms": 597.3407,
+    "log_sha256": "b76ccefd616ce3e59c30c50a1e93a23f9cbd5ac575aec4d8f08f46f31644a283"
+  },
+  "python_focused": {
+    "passed": 4,
+    "seconds": 0.521,
+    "log_sha256": "41499152d9466e429f6a6893251bb3924aec90768fd867b06a705c58307233b0"
+  },
+  "roundtrips": {
+    "synthetic-restore": {
+      "scope": "Diagnostic JSON archive and restore; not host or engineering acceptance",
+      "report_state": "observed",
+      "template_record_id": "b36f63aab4ea7bc95cce7b52f68fefe2cbe45236ca148148465ddce9c2e2b322",
+      "report_record_id": "95341e1cef1928578983342ae2bd572934a34d5d5644e9ebd794cae928354941",
+      "source_bytes_equal": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "backup_files": 4,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    },
+    "disconnected-restore": {
+      "scope": "Diagnostic JSON archive and restore; not host or engineering acceptance",
+      "report_state": "incomplete",
+      "template_record_id": "b36f63aab4ea7bc95cce7b52f68fefe2cbe45236ca148148465ddce9c2e2b322",
+      "report_record_id": "d90609b9ec87de2f572746d4e9ca674e6fa93120460a73c057ab1e6615d85349",
+      "source_bytes_equal": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "backup_files": 4,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true
+    }
+  },
+  "reports": {
+    "node-synthetic-report.json": "ebf229a39c9a6f110ef10dfcd4424dfeadfcf52da02cb05a3b6eef5bbc2fb213",
+    "disconnected.json": "1dba31ebd1a35a2428711bad277bbd90f462a77a5758454f4f0263ed774e65e6"
+  },
+  "python_regression": {
+    "state": "passed",
+    "count": 587,
+    "seconds": 368.122,
+    "exit_code": 0,
+    "log_sha256": "c93cd3cb2752a90c11d519ed3aa565587e0585eb6a5079e56c493f13970c38a0"
+  },
+  "limits": [
+    "Synthetic success; real native report remains incomplete.",
+    "Independent Python implementation is not independent human review or accuracy measurement.",
+    "Failed trace internals are diagnostic only; not design input.",
+    "One failed focused test invocation did not load project environment; default-temp fixture was cleaned by finally; corrected D-only rerun passed."
+  ],
+  "implementation_sha256": {
+    "scripts/library_capture_payload.py": "2ab85377b6b21a32ae004f8a9d6d515b1a5d2c290f401a92b4feaf6f6fe58453",
+    "scripts/verify_jlceda_library.py": "af407e40bad73957009d2975b5277cf0731b13d4676137aaf3a75b638c5b9eb8",
+    "scripts/verify_jlceda_library_roundtrip.py": "47de128414964c0906093aa557d493c3911d2248f65ed010984caa945a1727f1",
+    "tests/test_jlceda_library.py": "908ea247da81f04e0bcd2b436a67c21800bcb8b4e7ba106ac9f68fb2e56e7df4",
+    "knowledge/config/jlceda-library-template-v1.json": "3a8d264efa03f75262d66426f86dc9d46e5261ca8baa8772c1cfdea62a486dc3",
+    "knowledge/schemas/jlceda-library-capture-v1.schema.json": "5f410e887aa28e913a9988e916ebc6b11418662c839083c94937d588ae851330"
+  }
+}

@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
-import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {OPERATIONS} from '../build/probe.js';
 import {PROJECT_TREE_SOURCE} from '../build/project-tree.js';
 import {LIBRARY_SOURCE,LIBRARY_DOCS,validateLibrary,checkLibraryRequest,observeLibrary} from '../build/library.js';
@@ -91,6 +92,7 @@ test('complete adapter uses fixed docs and one library invocation; timeout is ne
   const report=await observeLibrary(fileURLToPath(new URL('../build/library.js',import.meta.url)),request,1000,runner);
   assert.equal(report.state,timeout?'incomplete':'observed',report.error);
   assert.deepEqual(Object.keys(report.tree_report.request).sort(),['cli_version','project_uuid','session']);
+  if(!timeout){await mkdir('../../.runtime/r41-validation',{recursive:true});await writeFile('../../.runtime/r41-validation/node-synthetic-report.json',JSON.stringify(report,null,2)+'\n');}
   assert.equal(calls.filter(a=>a[0]==='invoke'&&a[4]===LIBRARY_SOURCE).length,1);
   if(timeout)assert.equal(report.summary,null);
  }
@@ -108,4 +110,10 @@ test('library CLI refuses overwrite, C output, injected code and invalid budget 
   const args=[...base];args[args.indexOf('--output')+1]='C:/forbidden-project-output.json';
   const c=spawnSync(process.execPath,args,{encoding:'utf8'});assert.equal(c.status,1);assert.match(c.stderr,/D: path/);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('compiled library template matches versioned independent consumer source',()=>{
+ const t=JSON.parse(readFileSync('../../knowledge/config/jlceda-library-template-v1.json','utf8'));
+ assert.equal(t.source,LIBRARY_SOURCE);
+ assert.deepEqual(t.documentation,LIBRARY_DOCS.map(([c,m])=>['doc','api','--class-name',c,'--method-name',m]));
+ assert.deepEqual(t.returns,LIBRARY_DOCS.map(v=>v[2]));
 });

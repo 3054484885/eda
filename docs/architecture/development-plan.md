@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R41 进行中：[库采集独立校验与恢复](../eda/library-capture-evidence-v1.md)新增外层JSON合同、固定模板与Python独立trace解释，并复用既有诊断归档恢复。真实库采集与R38有损投影仍待后续。
+
 EDA-R40 进行中：[官方库只读采集器](../eda/library-capture-v1.md)已实现跨库、多部件与失败trace。成功路径仅模拟，实际断连拒绝；后续接机器合同/既有归档恢复、显式投影及真实宿主，不以静态文档或测试替代R36现场验收。
 
 EDA-R38 进行中：[手册来源绑定的库编号对照](../knowledge/library-source-correspondence-v1.md)接入既有封装列报告重放；真实宿主资产读取仍待完成。

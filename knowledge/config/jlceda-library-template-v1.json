@@ -1,0 +1,60 @@
+{
+  "source": "return await (async function readLibraryHost(request) {\n    const reads = [];\n    const result = { schema_version: 1, ...request, reads, state: 'incomplete', error: null };\n    const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);\n    const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : object(v) ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}' : JSON.stringify(v);\n    const read = async (operation, target, method, args) => {\n        const row = { operation, args, state: 'error', value: null, error: null };\n        reads.push(row);\n        try {\n            if (typeof target?.[method] !== 'function')\n                throw new Error('Required API unavailable: ' + method);\n            const raw = await target[method](...args);\n            if (raw === undefined) {\n                row.state = 'undefined';\n                throw new Error('Read returned undefined: ' + operation);\n            }\n            row.value = JSON.parse(JSON.stringify(raw, (_k, v) => {\n                if (typeof v === 'number' && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))))\n                    throw new Error('Invalid numeric read');\n                return v;\n            }));\n            row.state = 'captured';\n            return row.value;\n        }\n        catch (e) {\n            row.error = e instanceof Error ? e.message : String(e);\n            throw e;\n        }\n    };\n    try {\n        if (!request || ![request.project_uuid, request.device_uuid, request.library_uuid].every(v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v)))\n            throw new Error('Invalid request');\n        const project = await read('project-before', eda.dmt_Project, 'getCurrentProjectInfo', []);\n        if (!object(project) || project.uuid !== request.project_uuid)\n            throw new Error('Wrong project');\n        if (await read('ready-before', eda.dmt_Project, 'getReadyState', [request.project_uuid]) !== 'ready')\n            throw new Error('Project not ready');\n        const device = await read('device-before', eda.lib_Device, 'get', [request.device_uuid, request.library_uuid]);\n        if (!object(device) || device.uuid !== request.device_uuid || device.libraryUuid !== request.library_uuid)\n            throw new Error('Wrong device identity');\n        const a = device.association;\n        if (!object(a) || !object(a.symbol) || !object(a.footprint))\n            throw new Error('Missing symbol or footprint association');\n        for (const link of [a.symbol, a.footprint])\n            if (![link.uuid, link.libraryUuid].every(v => typeof v === 'string' && v.length > 0))\n                throw new Error('Invalid asset association');\n        if (('symbolUuid' in a && a.symbolUuid !== a.symbol.uuid) || ('footprintUuid' in a && a.footprintUuid !== a.footprint.uuid) || ('symbolType' in a && a.symbolType !== a.symbol.type))\n            throw new Error('Conflicting deprecated association');\n        if (a.symbol.type !== 2)\n            throw new Error('Unsupported symbol type');\n        if (!Array.isArray(device.subPartNames) || device.subPartNames.length > 128 || !device.subPartNames.every((s) => typeof s === 'string' && s.length > 0) || new Set(device.subPartNames).size !== device.subPartNames.length)\n            throw new Error('Invalid subpart inventory');\n        const symbol = await read('symbol', eda.lib_Symbol, 'get', [a.symbol.uuid, a.symbol.libraryUuid]);\n        if (!object(symbol) || symbol.uuid !== a.symbol.uuid || symbol.libraryUuid !== a.symbol.libraryUuid)\n            throw new Error('Wrong symbol identity');\n        for (const part of device.subPartNames.length ? device.subPartNames : [null]) {\n            const args = part === null ? [a.symbol.uuid, a.symbol.libraryUuid] : [a.symbol.uuid, a.symbol.libraryUuid, part];\n            const g = await read('symbol-geometry', eda.lib_Symbol, 'getGeometry', args);\n            if (!object(g) || g.uuid !== a.symbol.uuid || !Array.isArray(g.pins) || (part !== null && g.subPartName !== part))\n                throw new Error('Wrong symbol geometry identity');\n        }\n        const footprint = await read('footprint', eda.lib_Footprint, 'get', [a.footprint.uuid, a.footprint.libraryUuid]);\n        if (!object(footprint) || footprint.uuid !== a.footprint.uuid || footprint.libraryUuid !== a.footprint.libraryUuid)\n            throw new Error('Wrong footprint identity');\n        const geometry = await read('footprint-geometry', eda.lib_Footprint, 'getGeometry', [a.footprint.uuid, a.footprint.libraryUuid]);\n        if (!object(geometry) || geometry.uuid !== a.footprint.uuid || !Array.isArray(geometry.pads))\n            throw new Error('Wrong footprint geometry identity');\n        const end = await read('device-after', eda.lib_Device, 'get', [request.device_uuid, request.library_uuid]);\n        if (canonical(end) !== canonical(device))\n            throw new Error('Device changed during capture');\n        if (canonical(await read('project-after', eda.dmt_Project, 'getCurrentProjectInfo', [])) !== canonical(project))\n            throw new Error('Project changed during capture');\n        if (await read('ready-after', eda.dmt_Project, 'getReadyState', [request.project_uuid]) !== 'ready')\n            throw new Error('Project not ready after capture');\n        result.state = 'captured';\n    }\n    catch (e) {\n        result.error = e instanceof Error ? e.message : String(e);\n    }\n    return result;\n})(__CLI__.args);",
+  "sha256": "9b4809e233730710ad50cfaaed3ff7b38bd140359d1e30efb7855070b0d59eaa",
+  "documentation": [
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "LIB_Device",
+      "--method-name",
+      "get"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "LIB_Symbol",
+      "--method-name",
+      "get"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "LIB_Symbol",
+      "--method-name",
+      "getGeometry"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "LIB_Footprint",
+      "--method-name",
+      "get"
+    ],
+    [
+      "doc",
+      "api",
+      "--class-name",
+      "LIB_Footprint",
+      "--method-name",
+      "getGeometry"
+    ]
+  ],
+  "returns": [
+    "ILIB_DeviceItem",
+    "ILIB_SymbolItem",
+    "ILIB_SymbolGeometry",
+    "ILIB_FootprintItem",
+    "ILIB_FootprintGeometry"
+  ],
+  "async": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ]
+}
