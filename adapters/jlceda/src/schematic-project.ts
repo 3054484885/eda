@@ -1,6 +1,7 @@
 /** Folder candidate assembly for the installed Professional reader; host acceptance is separate. */
 import {createHash} from 'node:crypto';
 import {generateSchematicSource} from './schematic-source.js';
+import {resolveSchematicProjectInput} from './schematic-composition.js';
 
 export interface SchematicProjectCandidate {
   files:Record<string,string>;
@@ -10,7 +11,7 @@ export interface SchematicProjectCandidate {
 }
 
 export function generateSchematicProject(plan:unknown):SchematicProjectCandidate {
-  const result=generateSchematicSource(plan);
+  const result=generateSchematicSource(resolveSchematicProjectInput(plan).plan);
   const header=result.atoms.find(a=>a.doc_type==='SCH_PAGE'&&a.type==='DOCHEAD')!;
   const meta=result.atoms.find(a=>a.doc_type==='SCH_PAGE'&&a.type==='META')!;
   const schematic=meta.data.schematic as string,sheet=header.data.uuid as string,client=header.data.client as string;

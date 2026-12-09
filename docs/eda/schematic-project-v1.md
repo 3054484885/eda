@@ -1,5 +1,7 @@
 # 专业版原理图文件夹候选
 
+EDA-R71新增[显式模块装配入口](schematic-composition-v1.md)：可把完整模板按明确平移/位号/跨网路径展开，再复用本三文件输出及生成子集回读。旧v1入口保持；父配置folder规则差异、真实宿主与PCB/BOM验收仍未解决。
+
 EDA-R56，进行中。复用R55显式JSON输入生成三份文件：`GeneratedSchematic.eprj3`、`sch/Schematic1/Schematic1.ecfg`、`sch/Schematic1/P1.esch2`。本轮补父原理图和板子/profile关系；没有PCB、BOM、制造文件或宿主验收。仅适用于当前生成器的单板、单原理图、单图页子集。
 
 ## 本机读取依据

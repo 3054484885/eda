@@ -58,3 +58,6 @@ EDA-R5新增 [明确格式的网表规范化](../../docs/eda/enet-normalization-
 EDA-R6 的 [模块候选证据入口](../../docs/knowledge/enet-module-candidate-v1.md) 消费 R5 规范化 JSON，不新增宿主调用。候选保持 unreviewed，支持完整导出边界及精确查询和恢复；不构成自动功能识别、物理连接或工程验收。
 
 EDA-R14 新增 [严格源码预检](../../docs/eda/source-preflight-adapter.md)：`build/source-preflight-cli.js` 对显式单文件调用安装内或固定修订的官方 Skill 校验器，使用固定严格参数，保留原始诊断与输入/Node/依赖前后指纹。诊断完整与格式通过分别报告，不执行有效日志归并、宿主调用或设计写入；完整工程仍须通过既有 `snapshot-project` 归档。文档与校验器之间的版本/删除/判优差异保留为来源冲突。
+## 显式模块装配增量
+
+R71提供[显式模块装配](../../docs/eda/schematic-composition-v1.md)及[两实例开发输入](../../examples/jlceda/schematic-composition-v1.json)。复用既有schematic-project CLI生成专业版三文件候选，输出仍需真实宿主、器件/封装与工程验证；不是自动提取、自动布局或四层电源案例。

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R71",
+  "date": "2026-12-10",
+  "title": "显式可复用原理图模块到专业版工程装配",
+  "status": "in_progress",
+  "scope": "S06/M4与E06前置原理图装配；完整许愿式硬件、真实宿主及四层板验收未完成。",
+  "work_completed": [
+    "新增显式模块装配运行时边界，实例化完整模板并保留器件/网络反向映射。",
+    "局部同名网默认隔离；显式跨模块join合并全部引脚和路径，再复用整图校验。",
+    "项目CLI按新kind派发，预检在创建目录前；旧v1输出结构保持，复用三文件落盘和逐脚网络回读。",
+    "实际生成双实例合成工程，执行四份严格预检及独立库归档恢复；保存原失败与修订。"
+  ],
+  "problems": [
+    "单纯复制模块会混淆局部身份/位号，同名网隐式合并或只改名会造成错误连接。",
+    "首次构建用了ES2022类型库没有的String.isWellFormed，构建失败。",
+    "固定格式工具父配置仍要求folder，与目标安装文档/规则差异未解决。",
+    "首轮实验把输入副本声明为输出快照后代，不能作为真实生成输入血缘。"
+  ],
+  "solutions": [
+    "组件/符号/局部网使用实例与局部ID的JSON元组；调用者显式给位号与连接，并整图复验。",
+    "使用既有良构UTF-16检查方式，保持原编译目标后构建及测试通过。",
+    "原样保留SCHEMA_REQUIRED(folder)与REF_UNVERIFIABLE信息，不补猜值或放宽工具。",
+    "在新archive-v2库以无父输入记录留档，输出诊断关联快照；原记录不改写，快照输入绑定局限仍保留。"
+  ],
+  "validation": [
+    "新增25项专项、适配器全部124项通过；Python整仓733项通过，620.959秒。",
+    "独立AI相关39项与额外14项反例通过；覆盖深层别名、整网合并、路径预算、错误坐标/单位输入和旧v1兼容，不是人工工程验证。",
+    "真实CLI生成4器件/8引脚/3网候选；磁盘三文件及逐脚网络matching-candidate，另以手写固定8条预期元组核对原生读取结果一致。",
+    "四次严格预检：安装内父配置/图页通过，固定技能图页通过、父配置folder失败；三份通过均有跨文件引用info。",
+    "14条既有基座CLI完成7记录/14权威文件恢复相等，三工程成员字节相等、双doctor通过、前后0检索单元。"
+  ],
+  "remaining_limits": [
+    "不识别任意社区模块，不自动选型、分配位置或生成连接路径；模板必须符合现有完整v1合同。",
+    "composition文本上限128、每join每实例最多一个局部网；仅平移、单页、零实例旋转，不支持单脚片段/NC/标签连接。",
+    "输入相同才承诺确定性；不保证模块/连接数组重排后字节一致。",
+    "生成器仍Add into BOM=no、Convert to PCB=no；无精确器件/封装适用性，不是可制造电源模块。",
+    "回读是本生成器pin/net子集，不保证图形和值属性、真实宿主、ERC/DRC或制造。",
+    "独立输入留档与完整工程快照未由现有快照合同自动建立全部生成派生血缘。",
+    "普通宿主全D盘、新版包、用户首个四层电源、物理保锁改版和赛题整体仍未验收。"
+  ],
+  "research_basis": [
+    "DocEDA拓扑/来源分层及Hardware Descriptions精确身份保留仅提供组织启发；本装配规则是工程决定。",
+    "未新增MuaLLM检索、BEIR独立标签、Lost in the Middle位置实验或模型推理/准确率证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/schematic-composition-v1.md",
+    "docs/development/evidence/eda-r71-module-composition.json",
+    "docs/development/audits/eda-r71-alignment.json",
+    "adapters/jlceda/src/schematic-composition.ts",
+    "adapters/jlceda/src/schematic-project.ts",
+    "adapters/jlceda/src/schematic-project-cli.ts",
+    "adapters/jlceda/test/schematic-composition.test.mjs",
+    "examples/jlceda/schematic-composition-v1.json"
+  ],
+  "next_goals": [
+    "取得受支持的普通宿主全D盘方案，实际打开/保存/重开并回读模块工程。",
+    "将真实开源工程及原厂资料中的模块与精确器件/符号/封装证据接入装配，明确功能与电气适用性。",
+    "继续主动选型、四层布局布线、制造输出及原工程物理锁复验，保持全赛题范围。"
+  ]
+}

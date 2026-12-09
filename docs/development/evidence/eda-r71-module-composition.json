@@ -1,0 +1,530 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R71",
+  "date": "2026-12-10",
+  "baseline_commit": "9a052ea68e9356c0a555012fd5174b4da23e44f8",
+  "scope": "Caller-declared complete synthetic modules assembled by the native adapter, no automatic placement/routing or hardware qualification.",
+  "implementation_files": [
+    {
+      "path": "adapters/jlceda/src/schematic-composition.ts",
+      "bytes": 6638,
+      "sha256": "e8c413911952855c9d6e30c3d6e8d0c0e5e521638f94075f41f58f39c4ec1e1f"
+    },
+    {
+      "path": "adapters/jlceda/src/schematic-project.ts",
+      "bytes": 2796,
+      "sha256": "0344aca97f8996213678d06dcab3c3886732c8b9ce976455e757dcdc203f39b2"
+    },
+    {
+      "path": "adapters/jlceda/src/schematic-project-cli.ts",
+      "bytes": 3339,
+      "sha256": "4461fe365cfcea8f5d959b74683060d99e4c4178d09371f98767ab6a134e0141"
+    },
+    {
+      "path": "adapters/jlceda/test/schematic-composition.test.mjs",
+      "bytes": 8331,
+      "sha256": "9705b8c0100f9f9e7e5dd290eca42324c6c07e705b9021eb942577a600a121ae"
+    },
+    {
+      "path": "examples/jlceda/schematic-composition-v1.json",
+      "bytes": 8073,
+      "sha256": "bc6a4443898fec827ac1cdd5665253f0358e02d17aa118e0cba584947acdefdd"
+    }
+  ],
+  "fingerprint_scope": "Current local worktree bytes, not portable normalized Git identity or frozen replay environment.",
+  "development_input": {
+    "modules": 2,
+    "components": 4,
+    "pins": 8,
+    "nets": 3,
+    "shared_net": "SHARED_MIDDLE",
+    "shared_pins": 4,
+    "community_case": false,
+    "source_case": "explicit synthetic two-terminal fixture"
+  },
+  "generation": {
+    "state": "candidate",
+    "files": 3,
+    "disk_consistency": {
+      "state": "consistent-candidate",
+      "files": 3,
+      "host_verification": "not-run"
+    },
+    "native_pin_net_comparison": {
+      "state": "matching-candidate",
+      "pins": 8,
+      "host_verification": "not-run",
+      "electrical_verification": "not-run"
+    },
+    "fixed_manual_expected_tuples": {
+      "scope": "Manually fixed expected development tuples compared with native file reader; no source-plan-derived expected tuples, no host or engineering truth.",
+      "pins": 8,
+      "passed": true,
+      "expected": [
+        {
+          "designator": "X1",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 80,
+          "y": 100,
+          "net": "[\"left\",\"RETURN\"]"
+        },
+        {
+          "designator": "X1",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 120,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X2",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 180,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X2",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 220,
+          "y": 100,
+          "net": "[\"left\",\"RETURN\"]"
+        },
+        {
+          "designator": "X3",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 480,
+          "y": 100,
+          "net": "[\"right\",\"RETURN\"]"
+        },
+        {
+          "designator": "X3",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 520,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X4",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 580,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X4",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 620,
+          "y": 100,
+          "net": "[\"right\",\"RETURN\"]"
+        }
+      ],
+      "actual": [
+        {
+          "designator": "X1",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 80,
+          "y": 100,
+          "net": "[\"left\",\"RETURN\"]"
+        },
+        {
+          "designator": "X1",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 120,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X2",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 180,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X2",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 220,
+          "y": 100,
+          "net": "[\"left\",\"RETURN\"]"
+        },
+        {
+          "designator": "X3",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 480,
+          "y": 100,
+          "net": "[\"right\",\"RETURN\"]"
+        },
+        {
+          "designator": "X3",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 520,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X4",
+          "number": "1",
+          "name": "A",
+          "electrical_type": "IN",
+          "x": 580,
+          "y": 100,
+          "net": "SHARED_MIDDLE"
+        },
+        {
+          "designator": "X4",
+          "number": "2",
+          "name": "B",
+          "electrical_type": "IN",
+          "x": 620,
+          "y": 100,
+          "net": "[\"right\",\"RETURN\"]"
+        }
+      ]
+    },
+    "host_verification": "not-run",
+    "format_validation": "not-run"
+  },
+  "strict_format_checks": [
+    {
+      "tool": "installed-cli",
+      "input": "installed-cli-config.json",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "format_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "problem_fields": [
+        {
+          "code": "REF_UNVERIFIABLE",
+          "field": "board",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "tool": "installed-cli",
+      "input": "installed-cli-page.json",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "format_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "problem_fields": [
+        {
+          "code": "REF_UNVERIFIABLE",
+          "field": "schematic",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "tool": "format-skill",
+      "input": "format-skill-config.json",
+      "summary": {
+        "state": "completed",
+        "format_result": "failed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "format_summary": {
+        "error": 1,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "problem_fields": [
+        {
+          "code": "SCHEMA_REQUIRED",
+          "field": "folder",
+          "severity": "error"
+        },
+        {
+          "code": "REF_UNVERIFIABLE",
+          "field": "board",
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "tool": "format-skill",
+      "input": "format-skill-page.json",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "format_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "problem_fields": [
+        {
+          "code": "REF_UNVERIFIABLE",
+          "field": "schematic",
+          "severity": "info"
+        }
+      ]
+    }
+  ],
+  "archive": {
+    "snapshot": {
+      "ok": true,
+      "record_id": "ab5020fb0a3ddeffa3969363bfa85a962f2d6dcaefe69e527eaade402f66b08c",
+      "files": 3,
+      "source_attested": false,
+      "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied"
+    },
+    "input_capture_record_id": "afafe4e7a0fbc755457158ce3ce06c3baa0dfc32e383492cfc7e1ac9ab2b3ea8",
+    "input_capture_parent": null,
+    "snapshot_input_link": "not-bound-by-existing-snapshot-contract; experiment explicitly records both identities",
+    "diagnostic_records": 6,
+    "authority_files": 14,
+    "authority_restore_equal": true,
+    "project_members_restored_equal": 3,
+    "doctor_before": true,
+    "doctor_after": true,
+    "command_count": 14,
+    "search_units_before": 0,
+    "search_units_after": 0,
+    "strict_preflight": [
+      {
+        "tool": "installed-cli",
+        "input": "installed-cli-config.json",
+        "summary": {
+          "state": "completed",
+          "format_result": "passed",
+          "host_verification": "not-run",
+          "electrical_verification": "not-run",
+          "record": "unverified"
+        },
+        "format_summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problem_fields": [
+          {
+            "code": "REF_UNVERIFIABLE",
+            "field": "board",
+            "severity": "info"
+          }
+        ]
+      },
+      {
+        "tool": "installed-cli",
+        "input": "installed-cli-page.json",
+        "summary": {
+          "state": "completed",
+          "format_result": "passed",
+          "host_verification": "not-run",
+          "electrical_verification": "not-run",
+          "record": "unverified"
+        },
+        "format_summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problem_fields": [
+          {
+            "code": "REF_UNVERIFIABLE",
+            "field": "schematic",
+            "severity": "info"
+          }
+        ]
+      },
+      {
+        "tool": "format-skill",
+        "input": "format-skill-config.json",
+        "summary": {
+          "state": "completed",
+          "format_result": "failed",
+          "host_verification": "not-run",
+          "electrical_verification": "not-run",
+          "record": "unverified"
+        },
+        "format_summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problem_fields": [
+          {
+            "code": "SCHEMA_REQUIRED",
+            "field": "folder",
+            "severity": "error"
+          },
+          {
+            "code": "REF_UNVERIFIABLE",
+            "field": "board",
+            "severity": "info"
+          }
+        ]
+      },
+      {
+        "tool": "format-skill",
+        "input": "format-skill-page.json",
+        "summary": {
+          "state": "completed",
+          "format_result": "passed",
+          "host_verification": "not-run",
+          "electrical_verification": "not-run",
+          "record": "unverified"
+        },
+        "format_summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        },
+        "problem_fields": [
+          {
+            "code": "REF_UNVERIFIABLE",
+            "field": "schematic",
+            "severity": "info"
+          }
+        ]
+      }
+    ],
+    "scope": "Synthetic explicit assembly, byte preservation and generated-subset pin/net comparison; no host, ERC/DRC, BOM/PCB or engineering qualification."
+  },
+  "superseded_experiment": {
+    "private_path": ".runtime/r71/experiment/store",
+    "issue": "Initial experimental input capture declared derived_from generated snapshot; incorrect direction for generation evidence. Not accepted as input provenance. Original records retained unchanged; independent archive-v2 uses a root input capture.",
+    "storage_code_changed": false
+  },
+  "tests": {
+    "node_focused": 25,
+    "node_adapter_all": 124,
+    "node_all_passed": true,
+    "python_full_count": 733,
+    "python_full_seconds": 620.959,
+    "python_full_passed": true,
+    "independent_ai_related": 39,
+    "independent_ai_adversarial": 14,
+    "human_review": false,
+    "model_inference": false
+  },
+  "private_artifacts": [
+    {
+      "path": ".runtime/r71/full-tests.txt",
+      "bytes": 120473,
+      "sha256": "493cf2c76e69ee86af9ff4704b9dd20e78475937b3eaac9ccc9ece2498d5002b"
+    },
+    {
+      "path": ".runtime/r71/node-all.txt",
+      "bytes": 11795,
+      "sha256": "5d8335964c0f2c3cc726b6e58efe39d5ab19af271cae3543aaba908137172c21"
+    },
+    {
+      "path": ".runtime/r71/focused-first.txt",
+      "bytes": 1847,
+      "sha256": "85d3fd2ce6add5ef4d48891a17e9636bd65321d772e8733156855650b6542926"
+    },
+    {
+      "path": ".runtime/r71/eda-review/implementation-review.json",
+      "bytes": 6469,
+      "sha256": "0d4be56f0c701ad53c673874d79a40bd2a592a7c6a919cea64c4026fb8e701e6"
+    },
+    {
+      "path": ".runtime/r71/eda-review/adversarial-tests.log",
+      "bytes": 930,
+      "sha256": "d42d97cf9df184d929b1081840ba7a9682070ac57c66a626df938926a272c9dc"
+    },
+    {
+      "path": ".runtime/r71/experiment/generate.json",
+      "bytes": 1465,
+      "sha256": "c7569bca5ac21dc5c776d3d87a2239b3ff1fa5b439040dec0c2db7c6db783732"
+    },
+    {
+      "path": ".runtime/r71/experiment/archive-v2/archive-summary.json",
+      "bytes": 3653,
+      "sha256": "c25d5b558bab52ce301db29417d50b09dfffd517ad0bbd20d2bd1acfb4a6eeb3"
+    },
+    {
+      "path": ".runtime/r71/experiment/fixed-observation.json",
+      "bytes": 3035,
+      "sha256": "7069369b9256658cb61a0b590e7cb0a31ef3606b24a84121d7701f04c7f768d4"
+    }
+  ],
+  "limits": [
+    "Templates must independently meet complete old v1 source-plan rules; no singleton port or NC support.",
+    "Explicit integer translation and orthogonal connection paths supplied by caller; no autonomous synthesis.",
+    "Bindings cover component/net identities; symbol mapping is deterministic tuple encoding.",
+    "Existing generator still marks Add into BOM=no and Convert to PCB=no.",
+    "Readback validates generated pin/net subset, not all shapes/properties or host semantics.",
+    "Strict parent folder conflict remains; three passed individual files do not establish entire-project acceptance.",
+    "Root input capture and snapshot are preserved but existing snapshot contract does not bind generation input provenance.",
+    "No official desktop host, four-layer selected case, editable PCB/manufacturing or physical lock-preserving revision acceptance."
+  ]
+}
