@@ -1,0 +1,206 @@
+{
+  "backup_sha256": "9297d8a5490ec2e1c05ef0c9b86c72c0fa9d04ed6d6736ce00f90b507ef86ded",
+  "cases": [
+    {
+      "candidate_mappings": [
+        {
+          "block_id": "p4-table1",
+          "code": "interpreted",
+          "header_evidence": {
+            "block_id": "p4-table1",
+            "page": 4,
+            "quote": "PIN(1) |  | I/O | DESCRIPTION\nNAME | NO. |  | ",
+            "structure_record_id": "c21af2ce7d1fccbebbf814c37e3ae69b90bc472763b5d02fb42b5205bdea1e5a"
+          },
+          "mapping": {
+            "body_start_row": 2,
+            "columns": [
+              {
+                "column": 0,
+                "label_row": 1,
+                "role": "pin-name"
+              },
+              {
+                "column": 1,
+                "label_row": 1,
+                "role": "pin-number"
+              },
+              {
+                "column": 2,
+                "label_row": 0,
+                "role": "auxiliary"
+              },
+              {
+                "column": 3,
+                "label_row": 0,
+                "role": "auxiliary"
+              }
+            ],
+            "header_rows": [
+              0,
+              1
+            ]
+          },
+          "page": 4,
+          "status": "candidate",
+          "table_sha256": "e62adfdd802b6edb6de2334dc8e209e91ab584fbeb2e89a6c2408f6953d8b8fe"
+        }
+      ],
+      "case_id": "ti-tps62160",
+      "result": {
+        "assessment": "extracted",
+        "candidate_tables": 1,
+        "ok": true,
+        "record_id": "921162879bb102e0e37c41324dbd4ac2c0c6a12558505e5ad9817ff7fc1c0706",
+        "report_sha256": "708f51e1323680aa4931354222c7033ba13da9f3afa7c95595e3a095ebced32c",
+        "tables": 61
+      },
+      "structure_record_id": "c21af2ce7d1fccbebbf814c37e3ae69b90bc472763b5d02fb42b5205bdea1e5a"
+    },
+    {
+      "candidate_mappings": [],
+      "case_id": "st-l7985",
+      "result": {
+        "assessment": "extracted",
+        "candidate_tables": 0,
+        "ok": true,
+        "record_id": "a7df2a26a3b7edbaceb6a57d0126ac481340859c58fdca172303774e8c7818c5",
+        "report_sha256": "c17bd4eb2779f49e243a2413be6db179b613f08f00730d7f5cb8d466554839c6",
+        "tables": 57
+      },
+      "structure_record_id": "a1e926549f810525ea36fa157648310f0a0f8b994e2078f59c3786e1907f9b8c"
+    },
+    {
+      "candidate_mappings": [],
+      "case_id": "adi-lt8609",
+      "result": {
+        "assessment": "extracted",
+        "candidate_tables": 0,
+        "ok": true,
+        "record_id": "885bf40bf872c6fcccdaef0da5bb8e406d94b725bfa2ad088816f3b4917f34e7",
+        "report_sha256": "c5d81007ef08bb68f7e1001d84bfb0707d0ffb0147972f7d9e25d5073441260a",
+        "tables": 75
+      },
+      "structure_record_id": "316c5810fd9251ce46770d712c135a54c3565d83d2a0433c37e8ec9648b39456"
+    }
+  ],
+  "cli_steps": [
+    {
+      "exit_code": 0,
+      "operation": "interpret-pin-headers"
+    },
+    {
+      "exit_code": 0,
+      "operation": "interpret-pin-headers"
+    },
+    {
+      "exit_code": 0,
+      "operation": "interpret-pin-headers"
+    },
+    {
+      "exit_code": 0,
+      "operation": "index"
+    },
+    {
+      "exit_code": 0,
+      "operation": "doctor"
+    },
+    {
+      "exit_code": 0,
+      "operation": "backup"
+    },
+    {
+      "exit_code": 0,
+      "operation": "restore"
+    },
+    {
+      "exit_code": 0,
+      "operation": "index"
+    },
+    {
+      "exit_code": 0,
+      "operation": "doctor"
+    }
+  ],
+  "implementation_sha256": "08ef879e52dc54d57b725d81b8ec4c905ebf25c1439d29aebdc73276e190abab",
+  "limits": [
+    "Header interpretation only; no generated pin fields",
+    "Seen development samples; no independent labels or accuracy claim",
+    "No model, OCR, package applicability or EDA electrical validation"
+  ],
+  "original_doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T05:05:50.029457+00:00",
+      "config_id": "ad6aa5ea6e205f0411868cf460e18c527a69d66a4d2001c4bf4e7354857f03db",
+      "corpus_id": "0362f2ec288e82d516242e854f10b6fb0fec926a96827822b35b0cec51ca2168",
+      "units": 2971,
+      "units_content_id": "ac64c732d2c8b7bbdcf5fa4fe03c2a7d37a25ce51e028439d60cf916cf935e96",
+      "units_id": "49379e6108498457cf26f6c97c38b0ac36fa3a7ee5ea82f8b633eb3c71f09d84",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 134
+    },
+    "version": "1.12.0"
+  },
+  "phase_id": "EDA-R31",
+  "record_bytes_equal": true,
+  "record_count": 134,
+  "replayed_reports_equal": true,
+  "restored_doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T05:06:14.131976+00:00",
+      "config_id": "ad6aa5ea6e205f0411868cf460e18c527a69d66a4d2001c4bf4e7354857f03db",
+      "corpus_id": "0362f2ec288e82d516242e854f10b6fb0fec926a96827822b35b0cec51ca2168",
+      "units": 2971,
+      "units_content_id": "ac64c732d2c8b7bbdcf5fa4fe03c2a7d37a25ce51e028439d60cf916cf935e96",
+      "units_id": "49379e6108498457cf26f6c97c38b0ac36fa3a7ee5ea82f8b633eb3c71f09d84",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 134
+    },
+    "version": "1.12.0"
+  },
+  "schema_version": 1,
+  "synthetic_native": {
+    "doctor_ok": true,
+    "result": {
+      "assessment": "extracted",
+      "candidate_tables": 1,
+      "ok": true,
+      "record_id": "a6c3799c499d2c75523154d80a25a752d30f5498e6b146ce229bc9583818e1cf",
+      "report_sha256": "2a52c6831b6c7c61116fe428258b411cbbb966ab93819c5a0c6d9194f6e2950a",
+      "tables": 1
+    }
+  },
+  "model": "No model; bounded deterministic native PDF header rules",
+  "selection": "Three already seen manufacturer documents plus synthetic PDF; no blind labels",
+  "review": {
+    "initial": "Read-only AI review found non-text cells treated as blank",
+    "resolution": "Root added type rejection and six negative subcases; follow-up review body was unreadable, so no independent fix approval claimed"
+  },
+  "private_evidence": ".runtime/eda-r31/final/; original PDFs and full runtime remain private on D:",
+  "tests": {
+    "count": 541,
+    "seconds": 334.094,
+    "passed": true,
+    "targeted": 7
+  }
+}

@@ -1416,6 +1416,8 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--requested-pin", action="append", default=[])
+    p = sub.add_parser("interpret-pin-headers")
+    p.add_argument("record_id")
     sub.add_parser("index")
     sub.add_parser("doctor")
     p = sub.add_parser("resolve")
@@ -1469,6 +1471,9 @@ def main():
         elif args.command == "propose-pins":
             import pin_candidates
             result = pin_candidates.export(root, args.record_id, args.output, args.report, args.requested_pin)
+        elif args.command == "interpret-pin-headers":
+            import pin_headers
+            result = pin_headers.derive(root, args.record_id)
         elif args.command == "index":
             result = build_index(root)
         elif args.command == "doctor":
