@@ -1,0 +1,295 @@
+{
+  "cases": [
+    {
+      "case": "ST-HSOP",
+      "counts": {
+        "interpreted_tables": 1,
+        "known": 8,
+        "unknown": 1
+      },
+      "fields": [
+        {
+          "package": "HSOP",
+          "pin": "1",
+          "state": "known",
+          "value": "OUT"
+        },
+        {
+          "package": "HSOP",
+          "pin": "2",
+          "state": "known",
+          "value": "SYNCH"
+        },
+        {
+          "package": "HSOP",
+          "pin": "3",
+          "state": "known",
+          "value": "EN"
+        },
+        {
+          "package": "HSOP",
+          "pin": "4",
+          "state": "known",
+          "value": "COMP"
+        },
+        {
+          "package": "HSOP",
+          "pin": "5",
+          "state": "known",
+          "value": "FB"
+        },
+        {
+          "package": "HSOP",
+          "pin": "6",
+          "state": "known",
+          "value": "F\nSW"
+        },
+        {
+          "package": "HSOP",
+          "pin": "7",
+          "state": "known",
+          "value": "GND"
+        },
+        {
+          "package": "HSOP",
+          "pin": "8",
+          "state": "known",
+          "value": "V\nCC"
+        },
+        {
+          "package": "HSOP",
+          "pin": "99",
+          "state": "unknown",
+          "value": null
+        }
+      ],
+      "rows": [
+        {
+          "block_id": "p4-table1",
+          "page": 4,
+          "state": "selected",
+          "states": [
+            "candidate",
+            "candidate",
+            "candidate",
+            "candidate",
+            "candidate",
+            "candidate",
+            "candidate",
+            "candidate"
+          ]
+        }
+      ],
+      "status": "candidates"
+    },
+    {
+      "case": "ST-VFDFPN",
+      "counts": {
+        "interpreted_tables": 1,
+        "known": 0,
+        "unknown": 1
+      },
+      "fields": [
+        {
+          "package": "VFDFPN",
+          "pin": "99",
+          "state": "unknown",
+          "value": null
+        }
+      ],
+      "rows": [
+        {
+          "block_id": "p4-table1",
+          "page": 4,
+          "state": "selected",
+          "states": [
+            "unsupported-identifier",
+            "table-withheld",
+            "table-withheld",
+            "table-withheld",
+            "table-withheld",
+            "table-withheld",
+            "table-withheld",
+            "unsupported-identifier"
+          ]
+        }
+      ],
+      "status": "unknown"
+    },
+    {
+      "case": "TI",
+      "counts": {
+        "interpreted_tables": 0,
+        "known": 0,
+        "unknown": 1
+      },
+      "fields": [
+        {
+          "package": "HSOP",
+          "pin": "99",
+          "state": "unknown",
+          "value": null
+        }
+      ],
+      "rows": [],
+      "status": "unknown"
+    },
+    {
+      "case": "ADI",
+      "counts": {
+        "interpreted_tables": 0,
+        "known": 0,
+        "unknown": 1
+      },
+      "fields": [
+        {
+          "package": "HSOP",
+          "pin": "99",
+          "state": "unknown",
+          "value": null
+        }
+      ],
+      "rows": [],
+      "status": "unknown"
+    }
+  ],
+  "cli_steps": [
+    {
+      "exit_code": 0,
+      "operation": "propose-package-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "propose-package-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "propose-package-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "propose-package-pins"
+    },
+    {
+      "exit_code": 0,
+      "operation": "import-assertions"
+    },
+    {
+      "exit_code": 0,
+      "operation": "index"
+    },
+    {
+      "exit_code": 0,
+      "operation": "fields"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "resolve"
+    },
+    {
+      "exit_code": 0,
+      "operation": "doctor"
+    },
+    {
+      "exit_code": 0,
+      "operation": "backup"
+    },
+    {
+      "exit_code": 0,
+      "operation": "restore"
+    },
+    {
+      "exit_code": 0,
+      "operation": "index"
+    },
+    {
+      "exit_code": 0,
+      "operation": "fields"
+    },
+    {
+      "exit_code": 0,
+      "operation": "doctor"
+    }
+  ],
+  "doctor_both_ok": true,
+  "fields_equal": true,
+  "implementation_sha256": "8b4958b097cf183112ccd34a32672f616df10300798956ebf924d27fbe8a71ce",
+  "limits": [
+    "Only internal single-row No.(package) columns with unique name/type and description columns",
+    "Exact package header label only, not ordering-code applicability or physical package verification",
+    "Raw multiline names retained without subscript repair or aliases; Type is a raw name candidate here",
+    "Compound nonblank pin identifiers withhold the entire selected table; no ranges expanded",
+    "All recognized body rows retained; unsupported tables not semantically reconciled",
+    "Candidate fields only; no complete pin-pad map, model, OCR, cross-page recovery or design authorization",
+    "R33 module consumer does not yet support this report adapter; outputs/archive are not a transaction"
+  ],
+  "model": "None; deterministic native table rules",
+  "phase_id": "EDA-R34",
+  "record_bytes_equal": true,
+  "records": 142,
+  "replay_equal": true,
+  "sample": "Four already-seen manufacturer development cases, no independent labels",
+  "tests": {
+    "count": 563,
+    "seconds": 370.137,
+    "targeted": 6,
+    "passed": true
+  },
+  "private_evidence": ".runtime/eda-r34/chain; private run data and backup not published"
+}

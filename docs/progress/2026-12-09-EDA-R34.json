@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R34",
+  "title": "精确封装列引脚候选适配",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "为已见真实ST L7985多封装引脚表增加精确表头列选择候选生产；不推断物理封装、不展开复合脚号、不授权设计。",
+  "work_completed": [
+    "新增package pin JSON schema与显式package label CLI，保留原始行、表格列映射、source/structure/hash和字段证据。",
+    "选中的复合编号整表扣留；未知/空脚号不构造；重复脚号在语义或几何筛选前统计；候选通过现有字段导入/索引并支持完整报告重放。",
+    "在固定TI/ST/ADI开发手册隔离副本上运行四个case，并进行归档、恢复、字段回链和doctor。"
+  ],
+  "problems": [
+    "原双行PIN/NAME表头适配器无法表达ST的No.(VFDFPN)/No.(HSOP)独立脚号列。",
+    "ST VFDFPN列脚号含1-2、9-10范围；将范围拆开可能与实际物理脚位/重复编号相冲突。",
+    "R33模块报告消费者只支持双行表头pin报告，本阶段新适配器尚未接入该消费门。",
+    "独立审查消息两次被工具网关加密省略，未获得审查结论。"
+  ],
+  "solutions": [
+    "增加版本化独立适配器，只按精确No.(label)选择一列，Type作为原始pin名称候选，保留换行和Description上下文。",
+    "复合脚号整表扣留，保持not-proven/not-authorized；把下游消费者缺口写入合同。",
+    "本代理核对实现、合同和失败分支；不将自审/测试视为独立审查。"
+  ],
+  "next_goals": [
+    "扩展R33模块v2消费合同以绑定并完整重放该package-pin报告，保持旧报告语义。",
+    "覆盖ADI段落式pin function和TI真实pin table之外的器件家族，建立双人独立核对及盲测集。",
+    "取得用户选定开源四层电源工程，验证模块证据/引脚/封装是否与真实EPRJ3完全对应，推进实际宿主闭环。"
+  ],
+  "validation": [
+    "6项新增专项测试、563项整仓测试通过，整仓耗时370.137秒。",
+    "ST-HSOP固定开发样本提取8条已见表行候选、1条requested unknown；ST-VFDFPN因1-2及9-10复合行无known候选并明确整表扣留。",
+    "TI/ADI固定开发样本未触发此适配器；四种CLI候选/字段导入、28步实际CLI、142条隔离记录、来源索引/doctor、备份恢复记录字节和结果、报告全量重放一致。",
+    "自动验证依赖已见开发输入，不含独立标签；独立审查未获得；CI未查询。"
+  ],
+  "remaining_limits": [
+    "不是完整pin-pad映射、准确率、工程验证或设计授权；ST HSOP八项仅候选。",
+    "No.(label)只说明表头文本，不能证明精确订货号适用性/PCB封装或pin1映射。",
+    "VFDFPN范围、ADI段落、跨页表与图示引脚图未覆盖；原R33模块v2尚不能消费本适配器报告。",
+    "尚未运行真实四层开源工程或嘉立创EDA项目验证；输出与归档不是多文件事务。"
+  ],
+  "research_basis": [
+    "P1/P5启发文档结构和厂商适配器边界；P2启发回链原始表格、保留原行。合同/范围扣留是工程决策，不是论文算法复现。",
+    "P3独立标注评测、P4上下文实验本阶段未新增；当前开发输入不可用于盲测。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/package-pin-candidates-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r34-validation.json"
+  ]
+}

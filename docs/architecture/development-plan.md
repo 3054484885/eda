@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R34 推进多封装 pin-table 输入：精确选择No.(package)列，复合pin范围扣留，进入字段候选。R33模块消费者尚不接受该新报告，后续需扩消费者合同与完整pin-pad/真实电路验证。
+
 EDA-R33 为[模块证据v2](../knowledge/module-pin-consumption-v2.md)接入引脚报告重放、完整字段集核对和不足传递。后续须建立真实封装适用性/完整pin-pad证据、独立核对和设计编排门槛；不能把本轮合成链或固定not-authorized当作器件选择/电气验收完成。
 
 EDA-R32 接通[双行表头到引脚候选](../knowledge/interpreted-pin-candidates-v1.md)，保留未编号行和完整性不足。下一步须让模块/器件消费显式核对未解决行、精确封装身份及独立标签，不得直接将候选送入EDA作为完整pin map。
