@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R75",
+  "date": "2026-12-10",
+  "title": "官方格式版本复核、反例消费与普通宿主早期路径核查",
+  "status": "in_progress",
+  "scope": "M2/M4、S05/S06/E06平台接入前置；未修改生产行为，严格格式与真实宿主仍未验收，完整目标不缩小。",
+  "work_completed": [
+    "固定官方主分支与latest release内容，保留来源和指纹；当前/发布校验器文本与现有技能一致，没有替换安装或误报修复。",
+    "比较90/102项内置表并区分12项新增、5项folder集合差异、1项顺序差异；五份同提交META Schema均未定义folder。",
+    "12次现有预检适配调用完成四份未改动R74文件的三工具对照；独立反例揭示格式通过边界。",
+    "实际原生库存与生成入口核验缺partId/Value；最终基准生成成功，两反例均在输出创建前拒绝；普通宿主早期写入获得更精确静态证据。"
+  ],
+  "problems": [
+    "当前上游及release仍要求同包Schema没有定义的folder，直接更新技能不能解决父配置失败。",
+    "官方格式校验器接受缺PIN.partId、缺器件Value的反例，不能将格式通过当完整语义或电气通过。",
+    "普通初始化可能在CLI桥前写默认Documents配置，项目目录与user-data-dir不足以证明全D；incoming安装包目录不存在。",
+    "根代理首次三次生成探针的输出目录末级错误，被路径守卫提前拒绝；审查首轮也误以为缺partId应被格式工具拒绝。"
+  ],
+  "solutions": [
+    "保留版本绑定、严格双结果与历史失败，不补猜测folder、不改厂商工具、不用宽松模式。",
+    "以实际调用确认既有原生/ENET生成语义守卫对两类反例有效；库存观测与生成授权分别报告。",
+    "明确下一宿主前提为初始化前受支持根配置或D盘官方包离线核查，当前不启动可能违反路径约束的GUI。",
+    "保留首轮日志，修正输出路径另存目录重跑；审查如实记录9+14+14次及覆盖边界，复跑不计独立样本。"
+  ],
+  "validation": [
+    "12份预检报告完整；安装版4通过，当前/发布各2页通过2配置folder失败，均保留跨文件REF_UNVERIFIABLE；原件哈希未变。",
+    "独立AI最终14次检查覆盖两原件及五反例；截断JSON/NUL/悬空属性均拒绝，缺partId/Value均格式通过；全程37调用，非人审。",
+    "2次库存调用、修正后3次生成调用：基准成功、两不完整输入拒绝且无工程输出；3份基准产物与R74逐字节相同，40条图元均valid:true，其中3条DOCHEAD有规则回退stderr警告；父配置仍严格失败。",
+    "宿主app.js指纹与R70一致；有限静态路径审查经AI交叉核对。官方赛题本轮HTTP200并保存dirGoal及响应指纹。",
+    "没有生产行为变更，未重复全仓单元测试；本轮没有实际宿主、模型或工业验收。反馈结构/渲染与Git发布另外核查。"
+  ],
+  "remaining_limits": [
+    "严格父配置仍失败，四份单文件检查均不能验证跨文档工程关系。",
+    "内置表比较不是所有语义差异/新增类型兼容证明；两个语义反例拒绝不是通用正确性。",
+    "静态初始化路径不是动态文件监测，不证明所有版本均无法全D运行；没有取得或执行新安装包。",
+    "真实同工程native/ENET、库资产资格、四层电源、主动选型、PCB/BOM/制造、保锁改版与指标闭环继续未验收。"
+  ],
+  "research_basis": [
+    "沿用DocEDA的来源/结构分层与Hardware Descriptions的精确身份和修订思路；具体校验器绑定、反例和启动路径调查是工程决定。",
+    "没有新增五篇论文算法复现、BEIR独立标签、长上下文位置实验、模型运行或AI准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/format-host-qualification-r75.md",
+    "docs/development/evidence/eda-r75-format-host-qualification.json",
+    "docs/development/audits/eda-r75-alignment.json"
+  ],
+  "next_goals": [
+    "取得官方适用版本的folder规则修正或明确说明，复跑原件及反例；双严格门槛保持开放。",
+    "取得普通初始化前受支持数据根配置或D盘官方包，先离线核查，再实际观察写入/CLI身份及保存重开。",
+    "以真实同工程native/实际ENET及精确库资产验证来源复用，并接用户选定四层电源；完整M0–M6目标保持开放。"
+  ]
+}

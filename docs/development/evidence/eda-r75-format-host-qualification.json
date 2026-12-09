@@ -1,0 +1,987 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R75",
+  "date": "2026-12-10",
+  "baseline_commit": "0cc553680ec93ce5cd74686624b86980547aad44",
+  "status": "in_progress",
+  "scope": "Version-bound standalone tool and existing-consumer experiments; finite static ordinary-host review. No production behavior change or new host acceptance.",
+  "upstream": {
+    "schema_version": 1,
+    "observed_at": "2026-12-09T19:26:54.701350+00:00",
+    "upstream_commit": "dd668f5ba5148365c89df0b45d5afc5e60ce8404",
+    "release": "v2026-12-04",
+    "archive_sha256": "7727a134123133993677444fc20b5c8cd6e28fcdcc3e267e6d331362ae18535e",
+    "selected_entries": [
+      {
+        "entry": "easyeda-format/validate-source.js",
+        "sha256": "0ac0f9c9af7fa4a8aca9ff2a7cd8cfaf91e83eef563a7b0c090479544463a511",
+        "bytes": 75320
+      },
+      {
+        "entry": "easyeda-format/schemas/tm-schematic.json",
+        "sha256": "e460ac113c3e5b010aab6675d203ab1d05bb6eb79ec0fde0ea44673d358eee09",
+        "bytes": 1568
+      },
+      {
+        "entry": "easyeda-format/schemas/tm-board.json",
+        "sha256": "f4bb083ddadbb0da03aaa10a0c885c9500b36342c8ce0882192e1686b4765fea",
+        "bytes": 848
+      },
+      {
+        "entry": "easyeda-format/SKILL.md",
+        "sha256": "3402bd7b13edcab52562a8a19ccb2d44cf19f166ed1619fddc11347c40997b4e",
+        "bytes": 20377
+      }
+    ],
+    "pinned_skill_unchanged": true,
+    "installation_performed": false,
+    "files": [
+      {
+        "label": "pinned",
+        "validator_sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce",
+        "validator_normalized_sha256": "0ac0f9c9af7fa4a8aca9ff2a7cd8cfaf91e83eef563a7b0c090479544463a511",
+        "required": {
+          "TMBoard": {
+            "validator": [
+              "title",
+              "zIndex",
+              "folder"
+            ],
+            "schema": [
+              "title",
+              "zIndex"
+            ],
+            "schema_sha256": "ed5a588c951709a0c022cad853b38c50581d3f55296fa63eb727fb7b70ac2ee0"
+          },
+          "TMSchematic": {
+            "validator": [
+              "board",
+              "title",
+              "source",
+              "zIndex",
+              "folder"
+            ],
+            "schema": [
+              "board",
+              "title",
+              "source",
+              "zIndex"
+            ],
+            "schema_sha256": "b82661c28bb9ee5b671477514f9d3133070785f2caf6bd727ac6e1c4925c4993"
+          }
+        }
+      },
+      {
+        "label": "main",
+        "validator_sha256": "0ac0f9c9af7fa4a8aca9ff2a7cd8cfaf91e83eef563a7b0c090479544463a511",
+        "validator_normalized_sha256": "0ac0f9c9af7fa4a8aca9ff2a7cd8cfaf91e83eef563a7b0c090479544463a511",
+        "required": {
+          "TMBoard": {
+            "validator": [
+              "title",
+              "zIndex",
+              "folder"
+            ],
+            "schema": [
+              "title",
+              "zIndex"
+            ],
+            "schema_sha256": "f4bb083ddadbb0da03aaa10a0c885c9500b36342c8ce0882192e1686b4765fea"
+          },
+          "TMSchematic": {
+            "validator": [
+              "board",
+              "title",
+              "source",
+              "zIndex",
+              "folder"
+            ],
+            "schema": [
+              "board",
+              "title",
+              "source",
+              "zIndex"
+            ],
+            "schema_sha256": "e460ac113c3e5b010aab6675d203ab1d05bb6eb79ec0fde0ea44673d358eee09"
+          }
+        }
+      },
+      {
+        "label": "release",
+        "validator_sha256": "0ac0f9c9af7fa4a8aca9ff2a7cd8cfaf91e83eef563a7b0c090479544463a511",
+        "validator_normalized_sha256": "0ac0f9c9af7fa4a8aca9ff2a7cd8cfaf91e83eef563a7b0c090479544463a511",
+        "required": {
+          "TMBoard": {
+            "validator": [
+              "title",
+              "zIndex",
+              "folder"
+            ],
+            "schema": [
+              "title",
+              "zIndex"
+            ],
+            "schema_sha256": "f4bb083ddadbb0da03aaa10a0c885c9500b36342c8ce0882192e1686b4765fea"
+          },
+          "TMSchematic": {
+            "validator": [
+              "board",
+              "title",
+              "source",
+              "zIndex",
+              "folder"
+            ],
+            "schema": [
+              "board",
+              "title",
+              "source",
+              "zIndex"
+            ],
+            "schema_sha256": "e460ac113c3e5b010aab6675d203ab1d05bb6eb79ec0fde0ea44673d358eee09"
+          }
+        }
+      }
+    ]
+  },
+  "required_table_comparison": {
+    "counts": {
+      "installed": 90,
+      "main": 102
+    },
+    "classification": {
+      "new_in_main": [
+        "TCustomGlobalNet",
+        "TCustomRule",
+        "THarnessConnector",
+        "THarnessEntry",
+        "TMFolder",
+        "TPcbSheet",
+        "TSchArrow",
+        "TSchBlanketRegion",
+        "TSchBracket",
+        "TSchNet",
+        "TSignalHarness",
+        "TSignalHarnessLine"
+      ],
+      "required_set_changed": [
+        "TMBoard",
+        "TMPanel",
+        "TMPcb",
+        "TMSchematic",
+        "TMSimSchematic"
+      ],
+      "order_only": [
+        "TSchAttr"
+      ]
+    },
+    "scope": "Embedded required arrays only; does not compare all semantic validation or real host compatibility."
+  },
+  "five_meta_rules": [
+    {
+      "name": "TMBoard",
+      "schema_required": [
+        "title",
+        "zIndex"
+      ],
+      "schema_has_folder_property": false,
+      "validator_required": [
+        "title",
+        "zIndex",
+        "folder"
+      ],
+      "schema_sha256": "f4bb083ddadbb0da03aaa10a0c885c9500b36342c8ce0882192e1686b4765fea"
+    },
+    {
+      "name": "TMPanel",
+      "schema_required": [
+        "title",
+        "zIndex"
+      ],
+      "schema_has_folder_property": false,
+      "validator_required": [
+        "title",
+        "zIndex",
+        "folder"
+      ],
+      "schema_sha256": "c0d60524ed9fbd02100bb9f5b0886d308e40235075f7717b9a0b10892e3c5746"
+    },
+    {
+      "name": "TMPcb",
+      "schema_required": [
+        "board",
+        "parent",
+        "title",
+        "source",
+        "zIndex"
+      ],
+      "schema_has_folder_property": false,
+      "validator_required": [
+        "board",
+        "parent",
+        "title",
+        "source",
+        "zIndex",
+        "folder"
+      ],
+      "schema_sha256": "1c0fe1288531664c6672fd6a84303f4522c1d2ace7f46bb876252d46bc7fef86"
+    },
+    {
+      "name": "TMSchematic",
+      "schema_required": [
+        "board",
+        "title",
+        "source",
+        "zIndex"
+      ],
+      "schema_has_folder_property": false,
+      "validator_required": [
+        "board",
+        "title",
+        "source",
+        "zIndex",
+        "folder"
+      ],
+      "schema_sha256": "e460ac113c3e5b010aab6675d203ab1d05bb6eb79ec0fde0ea44673d358eee09"
+    },
+    {
+      "name": "TMSimSchematic",
+      "schema_required": [
+        "title",
+        "source",
+        "zIndex"
+      ],
+      "schema_has_folder_property": false,
+      "validator_required": [
+        "title",
+        "source",
+        "zIndex",
+        "folder"
+      ],
+      "schema_sha256": "17b60ecd9afd4281ad7e13d152570b511ee549715faa2cd782feda2fb5ca147f"
+    }
+  ],
+  "unchanged_r74_checks": [
+    {
+      "label": "installed",
+      "source": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+      "source_sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "installed",
+      "source": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+      "source_sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "installed",
+      "source": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+      "source_sha256": "296c3c7cf575d2a66327313ed863ddac88268571bccc78079fce37d343708e6c",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "installed",
+      "source": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+      "source_sha256": "822bc8cb8f76ae50bbd5ce243ecf915440ea474281fb6d3043850ffcd9ee372f",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "main",
+      "source": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+      "source_sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "main",
+      "source": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+      "source_sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad",
+      "source_unchanged": true,
+      "exit_code": 1,
+      "state": "completed",
+      "format_result": "failed",
+      "diagnostic_summary": {
+        "error": 1,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": [
+        "folder"
+      ]
+    },
+    {
+      "label": "main",
+      "source": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+      "source_sha256": "296c3c7cf575d2a66327313ed863ddac88268571bccc78079fce37d343708e6c",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "main",
+      "source": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+      "source_sha256": "822bc8cb8f76ae50bbd5ce243ecf915440ea474281fb6d3043850ffcd9ee372f",
+      "source_unchanged": true,
+      "exit_code": 1,
+      "state": "completed",
+      "format_result": "failed",
+      "diagnostic_summary": {
+        "error": 1,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": [
+        "folder"
+      ]
+    },
+    {
+      "label": "release",
+      "source": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+      "source_sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "release",
+      "source": ".runtime\\r74\\experiment-final\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+      "source_sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad",
+      "source_unchanged": true,
+      "exit_code": 1,
+      "state": "completed",
+      "format_result": "failed",
+      "diagnostic_summary": {
+        "error": 1,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": [
+        "folder"
+      ]
+    },
+    {
+      "label": "release",
+      "source": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\P1.esch2",
+      "source_sha256": "296c3c7cf575d2a66327313ed863ddac88268571bccc78079fce37d343708e6c",
+      "source_unchanged": true,
+      "exit_code": 0,
+      "state": "completed",
+      "format_result": "passed",
+      "diagnostic_summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": []
+    },
+    {
+      "label": "release",
+      "source": ".runtime\\r74\\experiment-final\\assembly\\GeneratedSchematic\\sch\\Schematic1\\Schematic1.ecfg",
+      "source_sha256": "822bc8cb8f76ae50bbd5ce243ecf915440ea474281fb6d3043850ffcd9ee372f",
+      "source_unchanged": true,
+      "exit_code": 1,
+      "state": "completed",
+      "format_result": "failed",
+      "diagnostic_summary": {
+        "error": 1,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "error_fields": [
+        "folder"
+      ]
+    }
+  ],
+  "independent_ai_review": {
+    "kind": "AI review, not human engineering verification",
+    "final_calls": 14,
+    "execution_history": {
+      "initial_run_calls": 9,
+      "initial_stop": "Reviewer expected missing PIN partId to fail official strict validation; installed validator accepted it. Reclassified as observed coverage boundary, never as fixed/validated.",
+      "second_run_calls": 14,
+      "final_run_calls": 14,
+      "total_standalone_validator_invocations": 37
+    },
+    "source_unchanged": true,
+    "tools_unchanged": true,
+    "final_probes": [
+      {
+        "kind": "installed",
+        "label": "unchanged-r74:sch/Schematic1/Schematic1.ecfg",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "unchanged-r74:sch/Schematic1/Schematic1.ecfg",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "SCHEMA_REQUIRED": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "installed",
+        "label": "unchanged-r74:sch/Schematic1/P1.esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "unchanged-r74:sch/Schematic1/P1.esch2",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "installed",
+        "label": "truncated-json",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "DATA_NOT_JSON": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "truncated-json",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "DATA_NOT_JSON": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "installed",
+        "label": "nul-tail",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "NUL_PADDING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "nul-tail",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 1,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "NUL_PADDING": 1,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "installed",
+        "label": "missing-pin-part",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "missing-pin-part",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "installed",
+        "label": "orphan-attribute-parent",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 2,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_DANGLING": 2,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "orphan-attribute-parent",
+        "exit_code": 1,
+        "ok": false,
+        "summary": {
+          "error": 2,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_DANGLING": 2,
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "installed",
+        "label": "absent-component-value",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      },
+      {
+        "kind": "upstream",
+        "label": "absent-component-value",
+        "exit_code": 0,
+        "ok": true,
+        "summary": {
+          "error": 0,
+          "warning": 0,
+          "info": 1,
+          "byCode": {
+            "REF_UNVERIFIABLE": 1
+          }
+        }
+      }
+    ],
+    "coverage_boundary": "Official strict format tools accept both missing PIN.partId and absent component Value probes; this does not establish engineering correctness."
+  },
+  "existing_semantic_consumers": {
+    "inventory_calls": [
+      {
+        "label": "absent-component-value",
+        "exit_code": 0,
+        "error": null
+      },
+      {
+        "label": "missing-pin-part",
+        "exit_code": 1,
+        "error": "Bounded exact native pin part required"
+      }
+    ],
+    "first_generation_attempt": {
+      "calls": 3,
+      "result": "All rejected by incorrect output basename; not semantic validation evidence",
+      "private_path": ".runtime/r75/consumer-probes/attempt-summary.json"
+    },
+    "corrected_generation": {
+      "calls": [
+        {
+          "label": "baseline",
+          "input_sha256": "10464ce9535e1441aff1e9a0c1f5bb42de65aea7a8fa635c09197feb5cfa9922",
+          "argv": [
+            "F:\\Program Files\\nodejs\\node.EXE",
+            "adapters/jlceda/build/schematic-project-cli.js",
+            "--input",
+            "D:\\gptwork\\eda-core\\eda\\.runtime\\r75\\consumer-probes\\baseline.json",
+            "--output-dir",
+            "D:\\gptwork\\eda-core\\eda\\.runtime\\r75\\consumer-probes-final\\baseline\\GeneratedSchematic"
+          ],
+          "exit_code": 0,
+          "output_exists": true,
+          "stderr": "",
+          "stdout_sha256": "96c5b9b4c9d6c35421bcf665978e4f4afa2e146386276eadf7ec1a24d737940e"
+        },
+        {
+          "label": "missing-pin-part",
+          "input_sha256": "d6ab65c4455319bd0282b296a05baf0797623d5b9322a2dfc9591d13c08a682c",
+          "argv": [
+            "F:\\Program Files\\nodejs\\node.EXE",
+            "adapters/jlceda/build/schematic-project-cli.js",
+            "--input",
+            "D:\\gptwork\\eda-core\\eda\\.runtime\\r75\\consumer-probes\\missing-pin-part.json",
+            "--output-dir",
+            "D:\\gptwork\\eda-core\\eda\\.runtime\\r75\\consumer-probes-final\\missing-pin-part\\GeneratedSchematic"
+          ],
+          "exit_code": 1,
+          "output_exists": false,
+          "stderr": "{\"error\":\"Bounded exact native pin part required\",\"partial_output_policy\":\"Inspect a failed new directory; no automatic cleanup or overwrite\"}\n",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "label": "absent-component-value",
+          "input_sha256": "8ea2d2f368fe36afd2fd45d05b07971533ddde39fdd64804dc6290657bc30777",
+          "argv": [
+            "F:\\Program Files\\nodejs\\node.EXE",
+            "adapters/jlceda/build/schematic-project-cli.js",
+            "--input",
+            "D:\\gptwork\\eda-core\\eda\\.runtime\\r75\\consumer-probes\\absent-component-value.json",
+            "--output-dir",
+            "D:\\gptwork\\eda-core\\eda\\.runtime\\r75\\consumer-probes-final\\absent-component-value\\GeneratedSchematic"
+          ],
+          "exit_code": 1,
+          "output_exists": false,
+          "stderr": "{\"error\":\"Native Value must be one explicit string; missing/null is unknown\",\"partial_output_policy\":\"Inspect a failed new directory; no automatic cleanup or overwrite\"}\n",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "scope": "Synthetic R74 fixture with exact source identities; no real host, topology authentication or electrical verification."
+    },
+    "generated_format": {
+      "primitive_calls": 40,
+      "primitive_pass": 40,
+      "full_sources": [
+        {
+          "file": "sch\\Schematic1\\P1.esch2",
+          "exit_code": 0,
+          "ok": true,
+          "summary": {
+            "error": 0,
+            "warning": 0,
+            "info": 1,
+            "byCode": {
+              "REF_UNVERIFIABLE": 1
+            }
+          }
+        },
+        {
+          "file": "sch\\Schematic1\\Schematic1.ecfg",
+          "exit_code": 1,
+          "ok": false,
+          "summary": {
+            "error": 1,
+            "warning": 0,
+            "info": 1,
+            "byCode": {
+              "SCHEMA_REQUIRED": 1,
+              "REF_UNVERIFIABLE": 1
+            }
+          }
+        }
+      ],
+      "byte_comparisons": [
+        {
+          "path": "GeneratedSchematic.eprj3",
+          "sha256": "be09d2b252ec25904df56ef3f4347818d9572dc6d17545bd372c48fc8bff298b",
+          "equals_r74": true
+        },
+        {
+          "path": "sch\\Schematic1\\P1.esch2",
+          "sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c",
+          "equals_r74": true
+        },
+        {
+          "path": "sch\\Schematic1\\Schematic1.ecfg",
+          "sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad",
+          "equals_r74": true
+        }
+      ],
+      "deliverable": false,
+      "primitive_valid_true": 40,
+      "primitive_stderr_warnings": 3,
+      "primitive_warning_scope": "DOCHEAD in SYMBOL/SCH_PAGE/SCH falls back to bare t-doc-head schema; warnings retained, not zero-warning validation."
+    },
+    "scope": "Two concrete synthetic failure probes through existing native/ENET generation. Not universal Value applicability, real connectivity or ERC/DRC verification."
+  },
+  "host": {
+    "installed": {
+      "path": "D:/Program Files/lceda-pro",
+      "package_version": "4.1.117.3627a1cf",
+      "app_js_sha256": "a80e434ca9c01b0c6986acd6a82b6709247555a624194c5a3de5388b795e7796",
+      "app_js_byte_length": 3325761
+    },
+    "incoming": {
+      "path": "D:/eda agent/incoming",
+      "exists": false,
+      "installer_candidates": [],
+      "scope": "Named incoming directory only; no download-folder/global filesystem search"
+    },
+    "status": "ordinary-all-D-startup-not-established",
+    "findings": [
+      {
+        "id": "r75-early-config-write",
+        "new_detail": true,
+        "evidence_offsets": {
+          "normal_root_Kd": 1476221,
+          "config_read_merge": 1478019,
+          "config_missing_write": 1478436,
+          "startup_tp": 989885,
+          "normal_main_OW": 3317553
+        },
+        "conclusion": "The ordinary path module computes hr/Eee/pn and Xt from Documents/home before loading JSON config. A missing ordinary config creates its parent and writes config.json during module initialization; OW later invokes tp before constructing bridge identity. Thus even avoiding later tp writes is insufficient.",
+        "offset_unit": "zero-based UTF-8 byte offsets"
+      },
+      {
+        "id": "r75-project-directory-not-root-override",
+        "new_detail": true,
+        "evidence_offsets": {
+          "default_project_dirs": 1477814,
+          "config_read_merge": 1478019
+        },
+        "conclusion": "APP_PROJECT_DIR is parsed after roots hr/Eee/pn/Xt are computed. Its visible normalization changes the project-directory list; no root reassignment was found in the reviewed path initializer. Setting only project directories does not cover config/database/log/cache roots."
+      },
+      {
+        "id": "r75-user-data-dir-insufficient",
+        "evidence_offsets": {
+          "allowed_switch_token": 3197867,
+          "ordinary_setPath": 989999
+        },
+        "conclusion": "--user-data-dir occurs in an argument allowlist; ordinary tp explicitly app.setPath(userData,pn) after creating other derived directories. Presence of the switch is not evidence of complete all-D redirection."
+      },
+      {
+        "id": "r75-embed-is-different-branch",
+        "evidence_offsets": {
+          "embed_directory_environment": 985489,
+          "embed_config_environment": 985672,
+          "branch_selection": 1475617
+        },
+        "conclusion": "Only the reviewed embed context supplies directory/configFile before root calculation. This is a different guarded host branch, not a verified ordinary portable startup. No activation bypass or embed launch attempted."
+      },
+      {
+        "id": "r75-portable-finite-search",
+        "terms": {
+          "portable": 0,
+          "PORTABLE_EXECUTABLE_DIR": 0,
+          "app.setPath(": 1,
+          "getSwitchValue": 1
+        },
+        "conclusion": "No portable keyword or additional setPath/getSwitchValue root-redirection hook found in this finite app.js scan. This is not a proof that every installed component or future version lacks a supported mode."
+      }
+    ],
+    "independent_review": {
+      "app_sha256": "a80e434ca9c01b0c6986acd6a82b6709247555a624194c5a3de5388b795e7796",
+      "staticChecks": {
+        "ordinary_setPath": true,
+        "startup_initializes_before_bridge": true,
+        "has_CONFIG_path_before_read": true
+      },
+      "conclusion": "Consistent with bounded ordinary all-D startup not established; finite static evidence does not prove universal impossibility."
+    },
+    "no_host_or_installer_execution": true,
+    "scope": "Finite static source review only; not dynamic all-D filesystem observation or proof of impossibility in all versions."
+  },
+  "decision": "Upstream refresh does not resolve strict folder gate. Keep generated artifacts candidate-only and preserve both target-version strict results. Existing semantic guards reject two format-passing incomplete probes.",
+  "implementation_changes": [],
+  "tests": {
+    "full_suite_rerun": false,
+    "reason": "Read-only experiments and documentation; production and test behavior unchanged. R74 counts are historical, not this-round execution."
+  },
+  "paper_boundary": "Evidence separation and version preservation follow the existing architecture. No paper replication, independent retrieval labels, new model inference or AI accuracy result.",
+  "publication_scope": "Only project-authored summaries/docs/progress; exclude vendor source, ZIP, original engineering files, runtime outputs, credentials, licensed corpus, authority records and backups.",
+  "private_evidence": [
+    {
+      "path": ".runtime/r75/upstream/commit.json",
+      "sha256": "8b6132f5b3dd3b14b7c88de9f86ef6defd0117cd8252ff87110a844cd64c6fe7"
+    },
+    {
+      "path": ".runtime/r75/upstream/release.json",
+      "sha256": "4ea36ce21210311c452bf3435ddead6913716cc4799e3b4e6995c9aa88505c0e"
+    },
+    {
+      "path": ".runtime/r75/upstream/provenance.json",
+      "sha256": "728c818002c8cd68b71137004faeea4ed97299255722a99dc756415446ff0dc8"
+    },
+    {
+      "path": ".runtime/r75/upstream/required-table-diff.json",
+      "sha256": "2be6e7114a5b5ea386d61bbcd1c34c6ba6edc1c30c10919631e1c424fe8b98bf"
+    },
+    {
+      "path": ".runtime/r75/upstream/five-meta-rules.json",
+      "sha256": "af6634e2551a22580e8f56d2e8b54527c753c017fcac0565e6d1fd93ef04b675"
+    },
+    {
+      "path": ".runtime/r75/strict-check/commands.json",
+      "sha256": "0cd9dc64368d2cefd01effb671ddb39bc98f371126f10584f13c0d35b78eb606"
+    },
+    {
+      "path": ".runtime/r75/host-investigation/report.json",
+      "sha256": "810b6e063fb01494f68cd1b22747fc41d932d8c7bdf444f1297a91a999784ef6"
+    },
+    {
+      "path": ".runtime/r75/independent-review/report.json",
+      "sha256": "332c7912824834c4523bad34522f355b4a2a190e09644ca16c4b85af4ce1f344"
+    },
+    {
+      "path": ".runtime/r75/native-inventory-probes.json",
+      "sha256": "ade2a21c2132650005ed080aede603f653f994ca9a470f72ca35028ded80dda2"
+    },
+    {
+      "path": ".runtime/r75/consumer-probes/attempt-summary.json",
+      "sha256": "603be4f2d8dcfd24f345d732a702c753036bd83324f273466cfff491f37dea79"
+    },
+    {
+      "path": ".runtime/r75/consumer-probes-final/summary.json",
+      "sha256": "66fa6b62d4ec00a2fd638f809f70051d5b60e91ade7560932f3e6e8f774aaea8"
+    },
+    {
+      "path": ".runtime/r75/generated-format/summary.json",
+      "sha256": "576e7cd99d5661b043e0468686f423b898574f9eb2ae11576b23d16c729c5c01"
+    },
+    {
+      "path": ".runtime/r75/contest.html",
+      "sha256": "43660cae8796d78fe014d45ce814e680564a0c79fffa0d39162aa4aaff717b85"
+    },
+    {
+      "path": ".runtime/r75/contest-fetch.json",
+      "sha256": "fa5ce53cd57eb4347f4c7285e947cb9effc7e00a4fb132fb6b537036d9344c68"
+    },
+    {
+      "path": ".runtime/r75/contest-excerpts.json",
+      "sha256": "591f3f836427104e36feaecb6027853188549be8b6e8a98d53f416ca9a3b39c9"
+    }
+  ],
+  "full_goal_complete": false
+}

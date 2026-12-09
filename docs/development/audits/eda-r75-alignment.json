@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R75",
+  "date": "2026-12-10",
+  "baseline_commit": "0cc553680ec93ce5cd74686624b86980547aad44",
+  "reviewer_kind": "root AI integration audit; not human certification",
+  "official_source": {
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "observed_on_local_date": "2026-12-10",
+    "status": 200,
+    "retrieved_at": "2026-12-09T19:26:18.5328719+00:00",
+    "transport": "PowerShell Invoke-WebRequest",
+    "private_path": ".runtime/r75/contest.html",
+    "response_sha256": "43660cae8796d78fe014d45ce814e680564a0c79fffa0d39162aa4aaff717b85",
+    "excerpt_file": ".runtime/r75/contest-excerpts.json",
+    "scope": "Saved official response body with dirGoal; not signed rules or wire-byte capture."
+  },
+  "plan_alignment": {
+    "components": [
+      "S05",
+      "S06",
+      "K02"
+    ],
+    "milestones": [
+      "M2",
+      "M4"
+    ],
+    "experiments": [
+      "E06"
+    ],
+    "actual_consumer": "Existing strict source-preflight and native/ENET generation CLI; no new generic framework.",
+    "progress": "Latest upstream/release does not fix required-field conflict. Two official-format-passing incomplete probes are actually rejected by existing generation before output reservation.",
+    "unclosed": "Original M0-M6 exits, real source identity/topology, host persistence, four-layer power, manufacturing and physical lock changes."
+  },
+  "platform_alignment": {
+    "platform": "嘉立创EDA专业版",
+    "installed_version": "4.1.117.3627a1cf",
+    "performed_cli_steps": [
+      "12 unchanged-source strict preflight calls via existing adapter",
+      "37 independent standalone calls, of which final14 cover originals and5corruption probes",
+      "2 native inventory calls; 3 first-path-error and3 corrected generation calls",
+      "40 primitive and2 whole-source checks on byte-identical generated baseline"
+    ],
+    "performed_host_steps": [],
+    "host_constraint": "Early ordinary config write precedes bridge; project-dir and user-data-dir do not establish all-D. Incoming installer directory absent.",
+    "unperformed": [
+      "GUI open/edit/save/reopen",
+      "actual ENET readback",
+      "ERC/DRC/DFM",
+      "manufacturing export",
+      "dynamic all-D write observation"
+    ],
+    "decision": "Keep official target, preserve strict failures and exact versions; do not replace real-host acceptance with static or offline checks."
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "一句产品构想拆解功能/器件/成本/结构",
+      "status": "incomplete",
+      "evidence": "本轮没有规划、主动选型或成本结构求解新验收。"
+    },
+    {
+      "requirement": "生成可编辑原理图/PCB/BOM/全套制造文件",
+      "status": "partial-prerequisite",
+      "evidence": "已有原生/ENET入口的两个语义反例被拒绝；父配置仍严格失败，真实宿主、PCB/BOM/制造未验收。"
+    },
+    {
+      "requirement": "原工程精准增量改版并保留锁定约束",
+      "status": "incomplete",
+      "evidence": "本轮未执行真实工程增量改版与物理约束回读。"
+    },
+    {
+      "requirement": "电气规则/可制造/受影响关键指标闭环复验",
+      "status": "incomplete",
+      "evidence": "工具覆盖反例进一步证明严格格式检查不能替代工程复验。"
+    },
+    {
+      "requirement": "公开中文README/目标验收表/连续开发记录",
+      "status": "partial",
+      "evidence": "新增本轮中文说明、JSON反馈及对照审计；发布须另核远端。"
+    },
+    {
+      "requirement": "至少三个可运行案例及命令/预期",
+      "status": "development-cases-only",
+      "evidence": "本轮是合成开发夹具与错误反例，没有增加完整硬件业务案例。"
+    },
+    {
+      "requirement": "真实演示视频及条件变化/异常处理",
+      "status": "missing",
+      "evidence": "本轮没有新增真实工程演示。"
+    },
+    {
+      "requirement": "参赛话题",
+      "status": "readme-present",
+      "evidence": "README原有参赛话题保留。"
+    },
+    {
+      "requirement": "AI Agent模型厂商/名称/版本/样例/命令和运行记录",
+      "status": "no-new-model-run",
+      "evidence": "本轮没有模型调用，不能据工具校验推出AI效果。"
+    }
+  ],
+  "paper_alignment": {
+    "organization_inspiration": [
+      "Source/structure separation",
+      "Exact identity and revision preservation"
+    ],
+    "engineering_decisions": [
+      "Version-bound strict dual diagnostics",
+      "Failure probes and ordinary-host path qualification"
+    ],
+    "not_reproduced": [
+      "DocEDA extraction",
+      "MuaLLM retrieval/design",
+      "BEIR independent evaluation",
+      "Lost in the Middle model experiments",
+      "Hardware Descriptions PDF extraction"
+    ]
+  },
+  "evidence_refs": [
+    "docs/eda/format-host-qualification-r75.md",
+    "docs/development/evidence/eda-r75-format-host-qualification.json"
+  ],
+  "next_required_evidence": [
+    "Publisher-confirmed format correction or applicable version rule with unchanged source/probe replay",
+    "Supported ordinary pre-initialization data-root configuration or D-resident official package offline review",
+    "Dynamic all-D ordinary host and actual project save/reopen/netlist readback",
+    "Authentic same-project native/ENET and selected four-layer power case",
+    "Full original contest acceptance"
+  ],
+  "conclusion": "Useful version/consumer qualification evidence, not a fixed format conflict or accepted real-host workflow. Full objective remains incomplete."
+}
