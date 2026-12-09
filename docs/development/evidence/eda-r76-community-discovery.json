@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R76",
+  "date": "2026-12-10",
+  "baseline_commit": "3f5653626bf79722ebe0d85034c8cf3566ff3505",
+  "full_goal_complete": false,
+  "implementation": "Bounded functional community discovery and explicit Professional editor identity candidates in existing TS adapter; no second authority store",
+  "official_sources": [
+    {
+      "url": "https://static.oshwhub.com/web/oshwhub/_next/static/chunks/6033-566b32a9cf794503.js",
+      "sha256": "370e3cb86ca3983135bfe01d56e4c75a480db6b03727eb571a8c804a996c21e5",
+      "scope": "Static source observation only; downloaded source not executed or published"
+    },
+    {
+      "url": "https://static.oshwhub.com/web/oshwhub/_next/static/chunks/8661-d063f178198b5567.js",
+      "sha256": "581ba2784560068754bcb0d17813b50e9169c1adae14cd3ed128d2cdd77223e8",
+      "scope": "Static source observation only; downloaded source not executed or published"
+    },
+    {
+      "url": "https://static.oshwhub.com/web/oshwhub/_next/static/chunks/app/(site)/%5Busername%5D/(project)/%5Bpath%5D/page-f593d68817968bdb.js",
+      "sha256": "750fef25fdbdd01667eb52bdf79377944c6cfaf410a558cc35a7ef4bb5fd96cc",
+      "scope": "Static source observation only; downloaded source not executed or published"
+    }
+  ],
+  "official_contest": {
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "status": 200,
+    "retrieved_at": "2026-12-09T19:55:06.153204+00:00",
+    "bytes": 146772,
+    "sha256": "0bc4f3af4f27bbaae865b347b8171820d2e197518f896839e0aab53d9382a374",
+    "private_path": ".runtime/r76/contest.html",
+    "excerpt_file": ".runtime/r76/contest-observation.json",
+    "observed_on_local_date": "2026-12-10",
+    "scope": "HTTP response body, not signed rules or wire-byte capture"
+  },
+  "compiled_cli_experiment": {
+    "commands": 5,
+    "http_requests": 9,
+    "automatic_retries": 0,
+    "private_calls": ".runtime/r76/live-cli/calls.json",
+    "scope": "Two fixed functional queries, two explicitly chosen development details, one compatible SCH handoff; no automatic engineering selection",
+    "searches": [
+      {
+        "request": {
+          "keywords": "四层 电源",
+          "page": 1,
+          "pageSize": 10
+        },
+        "state": "search-results-candidate",
+        "candidate_count": 10,
+        "pagination": {
+          "page": 1,
+          "pageSize": 10,
+          "totalPage": 10,
+          "total": 99
+        },
+        "origin_counts": {
+          "pro": 8,
+          "std": 2
+        },
+        "observation": {
+          "started_at": "2026-12-09T19:54:21.905Z",
+          "finished_at": "2026-12-09T19:54:22.110Z",
+          "http_status": 200,
+          "body_bytes": 18607,
+          "body_sha256": "e8ced53ccd168560a273648b521f072d49fae42359e25e27be13f72b467eab52",
+          "body_complete": true
+        },
+        "report_sha256": "5a040d6918954711b962b1463c4cc3d0eba15f4726450e9201ed70ceecc4f604",
+        "private_report": ".runtime/r76/live-cli/power/report.json"
+      },
+      {
+        "request": {
+          "keywords": "降压电源",
+          "page": 1,
+          "pageSize": 10
+        },
+        "state": "search-results-candidate",
+        "candidate_count": 10,
+        "pagination": {
+          "page": 1,
+          "pageSize": 10,
+          "totalPage": 28,
+          "total": 274
+        },
+        "origin_counts": {
+          "pro": 8,
+          "std": 2
+        },
+        "observation": {
+          "started_at": "2026-12-09T19:54:22.247Z",
+          "finished_at": "2026-12-09T19:54:22.472Z",
+          "http_status": 200,
+          "body_bytes": 15811,
+          "body_sha256": "5b733808bba523de8210ae153217fb2aef2d62313039b04fd1f7a55df4ff7cfa",
+          "body_complete": true
+        },
+        "report_sha256": "a9f905531d893ccddfaf1e62915a914380202148fe7adb296dd9c56be4a4663f",
+        "private_report": ".runtime/r76/live-cli/buck/report.json"
+      }
+    ],
+    "links": [
+      {
+        "request": {
+          "community_uuid": "b956d3ebae354b6094e2dd6996755ba2",
+          "path": "chha/project_rdprjvqx"
+        },
+        "state": "link-candidates",
+        "link_count": 5,
+        "document_id_lengths": [
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "reader_compatible_count": 0,
+        "declared_license": {
+          "state": "declared",
+          "literal": "Apache 2.0"
+        },
+        "license_scope_verified": false,
+        "report_sha256": "b6328b53d46523c92103292647e7ceed70ad253f93f0d683ac4bc94dc2bfe453",
+        "private_report": ".runtime/r76/live-cli/power-links/report.json",
+        "observations": [
+          {
+            "role": "detail",
+            "url": "https://oshwhub.com/api/project/b956d3ebae354b6094e2dd6996755ba2",
+            "started_at": "2026-12-09T19:54:22.612Z",
+            "finished_at": "2026-12-09T19:54:22.729Z",
+            "http_status": 200,
+            "body_bytes": 7268,
+            "body_sha256": "715fd7b8cd520313f8b70f494443217dddf2f217465eccf27e8c804770e9245a"
+          },
+          {
+            "role": "images",
+            "url": "https://oshwhub.com/api/project/b956d3ebae354b6094e2dd6996755ba2/proImages",
+            "started_at": "2026-12-09T19:54:22.729Z",
+            "finished_at": "2026-12-09T19:54:22.811Z",
+            "http_status": 200,
+            "body_bytes": 34407,
+            "body_sha256": "88df5cfd37985125a96274df0953644936298254218192d7834856ebd25ca29f"
+          }
+        ]
+      },
+      {
+        "request": {
+          "community_uuid": "bddd92ab85fc43428a17f5359463a383",
+          "path": "eda_ydaolrocl/200w-digital-buck-boost-power-su"
+        },
+        "state": "link-candidates",
+        "link_count": 4,
+        "document_id_lengths": [
+          32,
+          32,
+          32,
+          32
+        ],
+        "reader_compatible_count": 4,
+        "declared_license": {
+          "state": "declared",
+          "literal": "GPL 3.0"
+        },
+        "license_scope_verified": false,
+        "report_sha256": "279bcf5ed4789013fb41ecbe29ef37711daac14d9f9c7bf5cb8f8ce78ddf03c5",
+        "private_report": ".runtime/r76/live-cli/buck-links/report.json",
+        "observations": [
+          {
+            "role": "detail",
+            "url": "https://oshwhub.com/api/project/bddd92ab85fc43428a17f5359463a383",
+            "started_at": "2026-12-09T19:54:22.926Z",
+            "finished_at": "2026-12-09T19:54:23.045Z",
+            "http_status": 200,
+            "body_bytes": 6046,
+            "body_sha256": "09e1a1da55730fdaf6ce2fe1400ce569767bf1aa9eb1b9593699fc25b0b0f3ea"
+          },
+          {
+            "role": "images",
+            "url": "https://oshwhub.com/api/project/bddd92ab85fc43428a17f5359463a383/proImages",
+            "started_at": "2026-12-09T19:54:23.045Z",
+            "finished_at": "2026-12-09T19:54:23.145Z",
+            "http_status": 200,
+            "body_bytes": 30592,
+            "body_sha256": "5126f4dc639688d51adb516282b3a33a03f01f84d61000aa8733d5cbe416b0b7"
+          }
+        ]
+      }
+    ],
+    "existing_reader_handoff": {
+      "project_uuid": "bddd92ab85fc43428a17f5359463a383",
+      "document_uuid": "769ef3b2522d4ace9b5daa64d461555c",
+      "state": "authentication-required",
+      "manifest_counts": {
+        "schematics": 2,
+        "schs": 2,
+        "pcbs": 2,
+        "panels": 0,
+        "symbols": 77,
+        "footprints": 115,
+        "devices": 160,
+        "blobs": 0
+      },
+      "document_kind": "schs",
+      "error": "Application authentication required (code 401)",
+      "native_content_verified": false,
+      "complete_project_verified": false,
+      "host_verification": "not-run",
+      "electrical_verification": "not-run",
+      "private_report": ".runtime/r76/live-cli/native-read/report.json",
+      "report_sha256": "419d7d9f8ad770e83ce3ce5780014fa6a75d94c9051414cfc4b3b94c4103dff7",
+      "observations": [
+        {
+          "role": "project",
+          "url": "https://pro.lceda.cn/api/v4/projects/bddd92ab85fc43428a17f5359463a383",
+          "http_status": 200,
+          "body_bytes": 5707,
+          "body_sha256": "61c05ebd7e0f9ed416c2319118dd8e2cb08e459b00ecc1d6aa2a6e35d8091b73",
+          "error": null
+        },
+        {
+          "role": "tickets",
+          "url": "https://pro.lceda.cn/api/projects/bddd92ab85fc43428a17f5359463a383/ticket?g_ticket=-1",
+          "http_status": 200,
+          "body_bytes": 13530,
+          "body_sha256": "9a0f25c936a201a9501a33f77202cb5316f31adeb22fcc9170e57d58d5f31b88",
+          "error": null
+        },
+        {
+          "role": "document",
+          "url": "https://pro.lceda.cn/api/v2/documents/769ef3b2522d4ace9b5daa64d461555c",
+          "http_status": 200,
+          "body_bytes": 107,
+          "body_sha256": "3b6ad4a76090ab726a1961a8170c8ecd2d018cbd2dd3eea43bace814b36f2101",
+          "error": "Application authentication required (code 401)"
+        }
+      ]
+    }
+  },
+  "validation": {
+    "python": {
+      "command": "python -m unittest discover -s tests -v",
+      "passed": 752,
+      "failed": 0,
+      "seconds": 554.806,
+      "private_log": ".runtime/r76/python-regression.log",
+      "raw_log_sha256": "e35b2b9eb16589b357402ed39de7a53e01f2a63dd9c63fcd379f393a772a5fe8"
+    },
+    "adapter": {
+      "command": "npm test (cwd adapters/jlceda)",
+      "passed": 220,
+      "failed": 0,
+      "new_tests": 28,
+      "private_log": ".runtime/r76/adapter-tests-final2.log",
+      "raw_log_sha256": "cd22350fa96773d910cfbac9f35eadc8419855a350a59013675d5c15d3c4caa3"
+    },
+    "scope": "Software regression and deterministic failures, not accuracy, engineering certification or host acceptance"
+  },
+  "independent_review": {
+    "decision": "approve-with-declared-limits",
+    "private_report": ".runtime/r76/independent-review/review.json",
+    "report_sha256": "34f6cffc3026986e199ddc356c5780703f47b8f74c6db723831c464c2861e933",
+    "focused_passed": 26,
+    "cli_checks_passed": 12,
+    "pending_serious": 0,
+    "pending_minor": 0,
+    "type": "AI review, not human engineering verification",
+    "limits": "Reviewer did not perform live network, whole suites or new build; root added two further failure tests and ran final full adapter suite"
+  },
+  "problems_fixed": [
+    "Async caller mutation could drift mapped project identity; snapshot all request primitives before awaits",
+    "Positive total with empty/short expected page was silent success; now atomic schema-error",
+    "Safe dotted paths accepted by discovery rejected by mapping; aligned input profiles"
+  ],
+  "retained_development_failures": [
+    "First manual Chinese query was corrupted by PowerShell-to-Python pipeline encoding; original request preserved, corrected escaped queries and final Node CLI used",
+    "First reviewer --import Windows path failed ESM harness; preserved separately, corrected to file URL"
+  ],
+  "remaining_limits": [
+    "No independent relevance labels or retrieval accuracy measurement",
+    "No automatic wish-to-query planning or chip selection",
+    "16-character document IDs preserved but not handed to existing 32-character reader",
+    "Document application401 prevents native content acquisition",
+    "No authority ingestion of these runtime reports, no corpus/index modifications",
+    "No actual host open/save/reopen, four-layer case, PCB/BOM/manufacturing or physical lock revision acceptance"
+  ],
+  "publication_scope": "Only original code/tests, Chinese docs and sanitized observations; no vendor JS/HTML, original project/BOM, documents, authority records, model assets, credentials or runtime"
+}
