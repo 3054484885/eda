@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R57",
+  "scope": "Read-only installed-format and pinned-tool consistency investigation; no production code changes",
+  "types": [
+    {
+      "type": "TMSchematic",
+      "native_doc_fields": [
+        "board",
+        "title",
+        "source",
+        "zIndex"
+      ],
+      "skill_schema_required": [
+        "board",
+        "title",
+        "source",
+        "zIndex"
+      ],
+      "validator_required": {
+        "skill": [
+          "board",
+          "title",
+          "source",
+          "zIndex",
+          "folder"
+        ],
+        "installed": [
+          "board",
+          "title",
+          "source",
+          "zIndex"
+        ]
+      },
+      "conclusion": "Pinned skill internal required-table drift relative to its schema and installed type reference; not evidence of a missing field in target installed format"
+    },
+    {
+      "type": "TMBoard",
+      "native_doc_fields": [
+        "title",
+        "zIndex"
+      ],
+      "skill_schema_required": [
+        "title",
+        "zIndex"
+      ],
+      "validator_required": {
+        "skill": [
+          "title",
+          "zIndex",
+          "folder"
+        ],
+        "installed": [
+          "title",
+          "zIndex"
+        ]
+      },
+      "conclusion": "Pinned skill internal required-table drift relative to its schema and installed type reference; not evidence of a missing field in target installed format"
+    }
+  ],
+  "pin_type_followup": {
+    "offset": 2347218,
+    "observation": "Installed normalizer trims and lowercases pin type, recognizes fixed map, returns Undefined for other strings. Existing generator accepts arbitrary uppercase tokens; narrow contract needed before electrical acceptance.",
+    "canonical_types": [
+      "IN",
+      "OUT",
+      "BI",
+      "Passive",
+      "Open Collector",
+      "Open Emitter",
+      "Power",
+      "Ground",
+      "HIZ",
+      "Terminator",
+      "Undefined"
+    ],
+    "scope_limit": "Static reader/API behavior only; no host or ERC acceptance"
+  },
+  "fingerprints": [
+    {
+      "path": "D:\\eda agent\\.agents\\skills\\easyeda-format\\validate-source.js",
+      "sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce"
+    },
+    {
+      "path": "D:\\eda agent\\.agents\\skills\\easyeda-format\\schemas\\tm-schematic.json",
+      "sha256": "b82661c28bb9ee5b671477514f9d3133070785f2caf6bd727ac6e1c4925c4993"
+    },
+    {
+      "path": "D:\\eda agent\\.agents\\skills\\easyeda-format\\schemas\\tm-board.json",
+      "sha256": "ed5a588c951709a0c022cad853b38c50581d3f55296fa63eb727fb7b70ac2ee0"
+    },
+    {
+      "path": "D:\\Program Files\\lceda-pro\\resources\\app\\assets\\pro-api\\0.3.93.dbdfd1dd\\cli.js",
+      "sha256": "80596f87f890c042379764dfcc77032457614df73117387988dd8c35c5a4e37c"
+    },
+    {
+      "path": "D:\\Program Files\\lceda-pro\\resources\\app\\assets\\pro-mgr\\4.1.76.b513290e\\js\\project-worker.js",
+      "sha256": "33649cb634474d69f6c6eb5aa0268b9025c5ef6380ca605e58479eb5225510bd"
+    },
+    {
+      "path": ".runtime\\r57\\TMSchematic.json",
+      "sha256": "23b17a67fc984fd51473d236d9d7ebafeed976bf955976c5e0da7c40b5f9d3c4"
+    },
+    {
+      "path": ".runtime\\r57\\TMBoard.json",
+      "sha256": "9bf41f6868a037edaf697d8a1e13042c7f4ef647a43fcd6e037a61a5d346706a"
+    }
+  ],
+  "decision": "Do not fabricate folder, patch vendor tool, use lenient mode, or erase original failures. Target installed format supported by direct docs; pinned-skill conflict remains a recorded separate gate."
+}
