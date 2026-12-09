@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R51",
+  "title": "DDM真实图框实验及型号差异留证",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02已见资料开发验证；仅补实验和集成入口设计，不关闭整体阶段。",
+  "work_completed": [
+    "复用原生引脚图与标签候选入口，处理同一真实手册的两个调用者选定DDM图框，保存请求和来源指纹。",
+    "分别保留10个侧边脚与GND裸焊盘11候选，识别第6脚FB/VOUT差异。",
+    "完成实际备份恢复、字节校验和报告重放；说明当前模块消费者尚不接受该类原生报告。"
+  ],
+  "problems": [
+    "固定输出图框使用不带A的标签，而参数段落与订货代码使用带A标识，字面关系尚未解决。",
+    "当前module v2/v3消费字段断言型引脚表，不能直接消费原生图框清单。"
+  ],
+  "solutions": [
+    "保留原块坐标与标签，不补后缀或假定原厂笔误，不建立未经证明的订货适用性。",
+    "写明下一消费合同所需的报告重放、依赖传递、身份冲突与普通脚/裸焊盘分离要求；集成仍待实现。"
+  ],
+  "validation": [
+    "两个图框候选报告实际生成；两个第6脚名称分别为FB/VOUT。",
+    "314个对象/记录文件恢复后逐字节相同，两份报告重放相同，两端doctor通过，派生诊断报告零检索单元。",
+    "本轮无生产行为修改，未重跑全量测试；636项仅为R50历史基线，不作为本轮新测结果。"
+  ],
+  "remaining_limits": [
+    "调用者选图/块、已见开发资料，无独立标签或准确率，无模型推理。",
+    "订货号到电气图框适用性、模块消费和逐脚EDA资产对应未完成。",
+    "真实嘉立创读写、四层电源设计与仿真改版闭环未完成；整套系统仍在研发。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions启发原文、结构与解释分层；区域规则、来源指纹和恢复为工程实现，不是论文模型复现或准确率证据。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/ddm-pinout-development-experiment.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r51-requests.json",
+    "docs/development/evidence/eda-r51-validation.json",
+    "scripts/native_pinout.py",
+    "scripts/pinout_scope.py"
+  ],
+  "next_goals": [
+    "扩展模块证据合同消费原生图框报告，保持旧合同兼容与未知/冲突状态，补充失败反例。",
+    "在真实源报告与明确合成模块上检验接线；真实宿主工程另验，不用合成路径冒充完成。"
+  ]
+}

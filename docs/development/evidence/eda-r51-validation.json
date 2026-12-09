@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R51",
+  "date": "2026-12-09",
+  "scope": "Two additional caller-selected DDM crops on seen ADI page2; no ordering applicability or independent labels",
+  "experiment": {
+    "both_doctor_ok": true,
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "model": "None; unchanged R45 and R48 exact crop/native-word rules",
+    "replay_equal": true,
+    "restore_bytes_equal": true,
+    "results": [
+      {
+        "counts": {
+          "exposed_pad_candidates": 1,
+          "inventory_rows": 11,
+          "side_rows": 10
+        },
+        "device_labels": [
+          "LT8609",
+          "LT8609A"
+        ],
+        "inventory": [
+          {
+            "name": "RT",
+            "number": "4",
+            "parent_row": 0,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SYNC",
+            "number": "5",
+            "parent_row": 1,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "INTVCC",
+            "number": "3",
+            "parent_row": 2,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SW",
+            "number": "2",
+            "parent_row": 3,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "BST",
+            "number": "1",
+            "parent_row": 4,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "EN/UV",
+            "number": "10",
+            "parent_row": 5,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "VIN",
+            "number": "9",
+            "parent_row": 6,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "FB",
+            "number": "6",
+            "parent_row": 7,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "TR/SS",
+            "number": "7",
+            "parent_row": 8,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "PG",
+            "number": "8",
+            "parent_row": 9,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "GND",
+            "number": "11",
+            "parent_row": null,
+            "role": "exposed-pad",
+            "state": "pad-caption-label-candidate"
+          }
+        ],
+        "package": {
+          "description": "10-LEAD (3mm × 3mm) PLASTIC SIDE WETTABLE DFN",
+          "label": "DDM",
+          "lead_count": 10,
+          "state": "caption-candidate"
+        },
+        "pinout_record_id": "a6d28e4b001bf95d5c6311d122d2032637ce19a11397f0e45dc1e6987a9e96b6",
+        "record_id": "8ee25e409ba08bdd06ed722240952a8b125fe5692dde510ed08b27650e9df926",
+        "report_sha256": "de2a7bf10c832acbac4b5868d6bb0a825ac785c17efb53907ddb3ca38cc16114"
+      },
+      {
+        "counts": {
+          "exposed_pad_candidates": 1,
+          "inventory_rows": 11,
+          "side_rows": 10
+        },
+        "device_labels": [
+          "LT8609-3.3",
+          "LT8609-5"
+        ],
+        "inventory": [
+          {
+            "name": "RT",
+            "number": "4",
+            "parent_row": 0,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SYNC",
+            "number": "5",
+            "parent_row": 1,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "INTVCC",
+            "number": "3",
+            "parent_row": 2,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "SW",
+            "number": "2",
+            "parent_row": 3,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "BST",
+            "number": "1",
+            "parent_row": 4,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "EN/UV",
+            "number": "10",
+            "parent_row": 5,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "VIN",
+            "number": "9",
+            "parent_row": 6,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "VOUT",
+            "number": "6",
+            "parent_row": 7,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "TR/SS",
+            "number": "7",
+            "parent_row": 8,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "PG",
+            "number": "8",
+            "parent_row": 9,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "GND",
+            "number": "11",
+            "parent_row": null,
+            "role": "exposed-pad",
+            "state": "pad-caption-label-candidate"
+          }
+        ],
+        "package": {
+          "description": "10-LEAD (3mm × 3mm) PLASTIC SIDE WETTABLE DFN",
+          "label": "DDM",
+          "lead_count": 10,
+          "state": "caption-candidate"
+        },
+        "pinout_record_id": "c1e91ec34a3f99b6ba8ee53ec256a4715c1954ead590428804ddbb05a2e8c4dc",
+        "record_id": "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101",
+        "report_sha256": "7719b8fc124df7ef0addf79390cc1ed2a33775b5ede2e52135a91868dc023179"
+      }
+    ],
+    "scope": "Two additional caller-selected DDM crops on seen ADI page2; no ordering applicability or independent labels",
+    "stored_file_count": 314
+  },
+  "summary_sha256": "98502e9ed0b70f8cc9cb6ade257a8c1793b60a8efc8d0b23a29410a40b7e6e68",
+  "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+  "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+  "structure_record_id": "316c5810fd9251ce46770d712c135a54c3565d83d2a0433c37e8ec9648b39456",
+  "unresolved_issue": {
+    "state": "needs-review",
+    "kind": "literal-device-label-difference",
+    "anchors": [
+      {
+        "block_id": "p2-text64",
+        "bbox": [
+          405.929,
+          398.523,
+          464.981,
+          407.203
+        ],
+        "text": "LT8609-3.3/LT8609-5"
+      },
+      {
+        "block_id": "p4-text20",
+        "bbox": [
+          214.2,
+          257.111,
+          352.186,
+          289.621
+        ],
+        "text": "LT8609A-3.3: \n\t\nVIN = 8V, VOUT = 3.3V ILOAD = 100μA \n\t\nVIN = 8V, VOUT = 3.3V ILOAD = 1mA"
+      },
+      {
+        "block_id": "p4-text48",
+        "bbox": [
+          44.993,
+          429.42,
+          311.765,
+          461.931
+        ],
+        "text": "Output Reference Voltage\nLT8609A-3.3: \n\t\nVIN = 8V, ILOAD = 100mA \n\t\nVIN = 8V, ILOAD = 100mA"
+      },
+      {
+        "block_id": "p5-text37",
+        "bbox": [
+          45.262,
+          383.206,
+          300.448,
+          405.716
+        ],
+        "text": "PG Upper Threshold Offset from VOUT\nLT8609A-3.3/LT8609A-5 \nVOUT Rising"
+      }
+    ],
+    "resolution": "not-established; no automatic alias, publisher-error claim or order-to-pinout applicability"
+  },
+  "implementation": {
+    "scripts/native_pinout.py": "bf641f5f089b5d16d91d9a798470873e94df78d85ab6413c60c50c3802b15c57",
+    "scripts/pinout_scope.py": "9a68bb4099b791488d4aacb00f16770d06e4802b5c147326e65fc1f8aca57704",
+    "knowledge/schemas/native-pinout-v1.schema.json": "8d057b9de84908d76822ca651481472daca12e21feac2efe0cdd0f04789797ca",
+    "knowledge/schemas/pinout-scope-v1.schema.json": "fa13f40a951fed49213031ef7519e8c79b62e11d488df5e9feee5595c6b7b346"
+  },
+  "tests": {
+    "production_behavior_changed": false,
+    "full_suite_this_package": "not-run; prior R50 baseline only",
+    "prior_baseline_commit": "5a0d9f3cb8f19982423e559e7d94a7e6cec644b0",
+    "prior_baseline_count": 636
+  },
+  "review": {
+    "kind": "root integration inspection",
+    "independent_review": "not-performed",
+    "human_review": false
+  },
+  "private_artifacts": ".runtime/r51-validation and .runtime/r51-experiment.py; not published",
+  "limits": [
+    "Caller-selected crops and source blocks; seen development input, not blind labels",
+    "No model, OCR or automatic figure selection",
+    "Unknown order-code applicability and unresolved literal labels",
+    "No module consumer integration, live host, simulation or four-layer engineering acceptance"
+  ]
+}

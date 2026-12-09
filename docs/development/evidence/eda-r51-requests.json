@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "kind": "development-experiment-requests",
+  "phase_id": "EDA-R51",
+  "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+  "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+  "structure_record_id": "316c5810fd9251ce46770d712c135a54c3565d83d2a0433c37e8ec9648b39456",
+  "coordinates": "unrotated PDF points; top-left origin; physical page one-based",
+  "cases": [
+    {
+      "label": "DDM adjustable caption as printed",
+      "pinout_request": {
+        "crop": [
+          85,
+          395,
+          265,
+          534
+        ],
+        "left_band": [
+          141,
+          148
+        ],
+        "page": 2,
+        "right_band": [
+          201,
+          210
+        ],
+        "schema_version": 1,
+        "scope_label": "DDM adjustable caption as printed",
+        "tolerance": 1.5
+      },
+      "scope_request": {
+        "device_block_id": "p2-text42",
+        "package_block_id": "p2-text45",
+        "pad_label_block_id": "p2-text44",
+        "pad_statement_block_id": "p2-text45",
+        "schema_version": 1
+      }
+    },
+    {
+      "label": "DDM fixed caption as printed",
+      "pinout_request": {
+        "crop": [
+          346,
+          395,
+          526,
+          534
+        ],
+        "left_band": [
+          402,
+          409
+        ],
+        "page": 2,
+        "right_band": [
+          462,
+          471
+        ],
+        "schema_version": 1,
+        "scope_label": "DDM fixed caption as printed",
+        "tolerance": 1.5
+      },
+      "scope_request": {
+        "device_block_id": "p2-text64",
+        "package_block_id": "p2-text67",
+        "pad_label_block_id": "p2-text66",
+        "pad_statement_block_id": "p2-text67",
+        "schema_version": 1
+      }
+    }
+  ]
+}
