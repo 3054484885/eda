@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R33 将[引脚逐行报告接入模块证据v2](module-pin-consumption-v2.md)：完整重放报告与字段集，传递未解决行/完整性和身份不足；关联包不授权设计，v1保持原行为。
+
 EDA-R32 新增[双行表头引脚候选消费](interpreted-pin-candidates-v1.md)：重放核对解释并保存逐行状态，未编号焊盘保持未解决；字段仍为待审候选，完整性not-proven。
 
 EDA-R31 新增 [两层引脚表头解释](pin-header-interpretation-v1.md)：独立不可变 JSON 记录原始行列映射，不改旧结构、不生成引脚字段。TI已见样本得到1表候选，未编号焊盘保留；字段消费仍待后续实现。

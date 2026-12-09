@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R33",
+  "title": "模块证据v2消费引脚完整性与身份不足",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "在现有模块证据链新增v2计划/包，绑定R32完整报告与字段集，传递未解决行及不授权设计；不关闭完整pin map、器件选型或EDA验收。",
+  "work_completed": [
+    "新增v2计划/包合同，link显式提供可空pin_proposal_record_id，v1输入输出保持原语义。",
+    "新增引脚报告完整重放读取器；模块核对整个字段payload而非仅一条引用，报告及祖先加入显式依赖。",
+    "模块association输出pin_consumption，保留逐行状态、完整性、缺报告、身份冲突/未知和非known原因；design_use固定not-authorized。",
+    "完成合成PDF/ENET/模块的实际CLI、归档、恢复和重建对比。"
+  ],
+  "problems": [
+    "R32字段v2单独回链结构，原模块消费未强制带入逐行报告。",
+    "身份精确匹配可能被误当完整pin map；未编号散热焊盘与unknown请求必须继续传递。",
+    "当前引脚重放只支持活跃版本；通用模块historical不能绕过该限制。"
+  ],
+  "solutions": [
+    "新增显式v2边界，完整报告重放及完整字段集比较，拒绝删减/修改字段借用报告。",
+    "所有引脚消费保持候选不授权，输出not-proven和未解决行，精确身份比较不升级工程验证。",
+    "文档和失败测试明确v2引脚current-only；旧数据需重新派生，不改历史对象。"
+  ],
+  "next_goals": [
+    "建立封装适用性和完整pin-pad/参考模块证据合同，关联真实工程和来源资料。",
+    "继续处理多封装表、段落引脚与独立人工标注，避免便利样本替代准确性评测。",
+    "在设计编排中实际执行消费门槛，逐步接入选型和可编辑工程生成闭环。"
+  ],
+  "validation": [
+    "7项定向及557项整仓测试通过，整仓343.167秒。",
+    "10条实际CLI成功；合成库14记录/16检索单元，原库和恢复库doctor通过，记录字节及模块完整重建一致。",
+    "同身份、未编号焊盘、unknown、错封装、缺身份、缺报告、改字段子集、伪造报告及来源失活均有明确候选/拒绝结果。",
+    "待提交后核对远端指针；公开范围仅代码、合同、测试、说明和摘要；CI未查询。"
+  ],
+  "remaining_limits": [
+    "合成输入不是真实四层PCB；没有独立人工标签、准确率或本轮独立审查结论。",
+    "v1保持原行为，没有新增pin_consumption；下游设计必须选择v2并实施自身验收。",
+    "v2当前不提供允许设计分支，未建立真实封装适用性、完整pin-pad、电气或宿主写入验证。",
+    "引脚报告重放current-only；本轮实现变更后旧报告需重新生成，不能重标历史阶段。"
+  ],
+  "research_basis": [
+    "P1/P5启发模块/字段/结构/来源分层，P2启发回到原证据；落实在报告重放、完整集比较与模块依赖恢复实验。",
+    "JSON版本、完整性传播和精确比较是工程决定，不是论文算法已证明结果。",
+    "P3独立标签和P4模型证据使用实验未新增。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/module-pin-consumption-v2.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r33-validation.json"
+  ]
+}

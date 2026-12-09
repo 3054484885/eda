@@ -173,3 +173,22 @@ def export(root, header_record_id, output, report_path, requested_pins=()):
             stream.write(eb.encode(value));stream.flush();os.fsync(stream.fileno())
     return {'ok':True,'status':report['status'],'counts':report['counts'],'run_record_id':run,
             'output':str(output) if payload else None,'report':str(report_path)}
+
+
+def resolve_proposal(root, run_record_id):
+    """Current-only downstream consumption; full replay, never trust a report hash alone."""
+    import evidence_base as eb
+    record,path=eb.load_record(root,run_record_id)
+    if record['kind']!='pipeline-run':
+        raise ValueError('Expected interpreted pin pipeline-run')
+    report=eb.read_json(path)
+    eb.configuration_validator(SCHEMA).validate(report)
+    if record['derived_from']!=report['header_record_id']:
+        raise ValueError('Interpreted pin report parent mismatch')
+    records=eb.verified_records(root)
+    if run_record_id in kb.evaluation_record_ids(records) or run_record_id not in {r['record_id'] for r in eb.active_records(records)}:
+        raise ValueError('Interpreted pin report is inactive or evaluation-derived')
+    payload,expected=propose(root,report['header_record_id'],report['requested_pins'])
+    if eb.encode(report)!=eb.encode(expected):
+        raise ValueError('Interpreted pin report differs from complete replay')
+    return payload,report

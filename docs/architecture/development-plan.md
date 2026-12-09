@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R33 为[模块证据v2](../knowledge/module-pin-consumption-v2.md)接入引脚报告重放、完整字段集核对和不足传递。后续须建立真实封装适用性/完整pin-pad证据、独立核对和设计编排门槛；不能把本轮合成链或固定not-authorized当作器件选择/电气验收完成。
+
 EDA-R32 接通[双行表头到引脚候选](../knowledge/interpreted-pin-candidates-v1.md)，保留未编号行和完整性不足。下一步须让模块/器件消费显式核对未解决行、精确封装身份及独立标签，不得直接将候选送入EDA作为完整pin map。
 
 EDA-R31 用[两层表头解释](../knowledge/pin-header-interpretation-v1.md)推进R30的TI失败输入，明确保留未编号焊盘和原表。下一步是解释记录消费守卫与字段候选生产，而非把表头成功当完整pin map；多封装和段落输入继续保留。

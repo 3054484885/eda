@@ -39,7 +39,9 @@ def policy(root, require_active):
 def _build(root, plan_bytes, require_active):
     require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Plan byte budget exceeded or invalid bytes')
     plan = strict_loads(plan_bytes.decode('utf-8'))
-    schema('module-evidence-plan-v1.schema.json').validate(plan)
+    version=plan.get('schema_version')
+    require(type(version) is int and version in (1,2), 'Unsupported module evidence plan version')
+    schema(f'module-evidence-plan-v{version}.schema.json').validate(plan)
     require(type(plan['schema_version']) is int, 'Plan version must be an integer')
     require(plan['binding_id'].strip(), 'Blank binding identity')
     records = eb.verified_records(root)
@@ -105,11 +107,37 @@ def _build(root, plan_bytes, require_active):
         states = [c['state'] for c in comparison.values()] + [pin_state]
         state = 'identity-conflict' if 'mismatch' in states else (
             'identity-unresolved' if 'unknown' in states else 'exact-identities')
-        associations.append(dict(link=link, identity_comparison=comparison,
+        association=dict(link=link, identity_comparison=comparison,
                                  pin_comparison=dict(export_pin=target_pin, field_pin=field_pin, state=pin_state),
-                                 association_state=state, field_unit=unit))
+                                 association_state=state, field_unit=unit)
+        if version==2:
+            proposal_id=link['pin_proposal_record_id']
+            guard=dict(state='not-applicable',proposal_record_id=proposal_id,completeness='unavailable',
+                       row_states=[],reasons=[],design_use='not-authorized')
+            is_pin=field['category']=='pin' or field['entity'].get('pin') is not None
+            if proposal_id is not None:
+                require(is_pin, 'Pin report can only bind a pin field')
+                depend(proposal_id)
+                import interpreted_pins
+                expected,report=interpreted_pins.resolve_proposal(root,proposal_id)
+                require(same_json(assertions,expected), 'Field set differs from complete pin proposal payload')
+                guard.update(state='bound-candidate',completeness=report['completeness'],
+                             row_states=[dict(page=t['page'],block_id=t['block_id'],row=r['row'],state=r['state'])
+                                         for t in report['tables'] for r in t['rows']])
+                guard['reasons'].append('pin-map-incomplete')
+                if any(r['state']!='candidate' for r in guard['row_states']):
+                    guard['reasons'].append('unresolved-body-rows')
+            elif is_pin:
+                guard.update(state='missing-report')
+                guard['reasons'].append('missing-pin-report')
+            if is_pin:
+                if state!='exact-identities':guard['reasons'].append(state)
+                if field['value_state']!='known':guard['reasons'].append('field-not-known')
+                guard['reasons'].append('candidate-not-engineering-verified')
+            association['pin_consumption']=guard
+        associations.append(association)
     linked = {a['link']['component_id'] for a in associations}
-    packet = dict(schema_version=1, kind='module-evidence-packet',
+    packet = dict(schema_version=version, kind='module-evidence-packet',
                   source_plan_sha256=hashlib.sha256(plan_bytes).hexdigest(), candidate_record_id=plan['candidate_record_id'],
                   candidate_source_report_sha256=candidate['source_report_sha256'], associations=associations,
                   dependencies=[{k: by_id[rid][k] for k in ('record_id', 'sha256', 'kind', 'source_uri', 'license')} for rid in sorted(dependency_ids)],
@@ -117,7 +145,7 @@ def _build(root, plan_bytes, require_active):
                                 unlinked_component_ids=sorted(set(components)-linked, key=utf16)),
                   assessment='candidate-unreviewed', operating_condition_compatibility='not-evaluated',
                   physical_pin_verification='not-run', electrical_verification='not-run', limits=LIMITS.copy())
-    schema('module-evidence-packet-v1.schema.json').validate(packet)
+    schema(f'module-evidence-packet-v{version}.schema.json').validate(packet)
     require(len(eb.encode(packet)) <= MAX_REPORT_BYTES, 'Reconstructed packet exceeds byte budget')
     return packet
 
@@ -144,9 +172,9 @@ def import_packet(root, plan_path):
             packet_file.write_bytes(eb.encode(packet))
             plan_id = kb._add(root, plan_file, 'module-evidence-plan://' + plan['binding_id'], kind='pipeline-run',
                               derived_from=plan['candidate_record_id'], license=COMPOSITE_LICENSE,
-                              metadata={'role': 'module-evidence-plan-v1'})
+                              metadata={'role': f'module-evidence-plan-v{plan["schema_version"]}'})
             packet_id = kb._add(root, packet_file, 'module-evidence-packet://' + plan_id, kind='pipeline-run',
-                                derived_from=plan_id, license=COMPOSITE_LICENSE, metadata={'role': 'module-evidence-packet-v1'})
+                                derived_from=plan_id, license=COMPOSITE_LICENSE, metadata={'role': f'module-evidence-packet-v{plan["schema_version"]}'})
     return dict(plan_record_id=plan_id, packet_record_id=packet_id, assessment='candidate-unreviewed', indexes='rebuild-required')
 
 
@@ -157,17 +185,20 @@ def resolve_packet(root, record_id, *, require_active=True):
         active = {r['record_id'] for r in eb.active_records(records)}
         excluded = kb.evaluation_record_ids(records)
         record, path = eb.load_record(root, record_id)
-        require(record['kind'] == 'pipeline-run' and record.get('metadata') == {'role': 'module-evidence-packet-v1'}, 'Wrong packet role')
+        require(record['kind'] == 'pipeline-run' and record.get('metadata') in
+                ({'role': 'module-evidence-packet-v1'}, {'role': 'module-evidence-packet-v2'}), 'Wrong packet role')
+        version=int(record['metadata']['role'][-1])
         plan_id = record.get('derived_from')
         require(plan_id is not None, 'Missing plan parent')
         parent, plan_path = eb.load_record(root, plan_id)
-        require(parent['kind'] == 'pipeline-run' and parent.get('metadata') == {'role': 'module-evidence-plan-v1'}, 'Wrong plan role')
+        require(parent['kind'] == 'pipeline-run' and parent.get('metadata') == {'role': f'module-evidence-plan-v{version}'}, 'Wrong plan role')
         require(record['license'] == parent['license'] == COMPOSITE_LICENSE, 'Wrong composite license declaration')
         require(not ({record_id, plan_id} & excluded), 'Evaluation-excluded packet or plan')
         require(not require_active or {record_id, plan_id} <= active, 'Packet or plan superseded; history requires explicit access')
         plan_bytes = limited_bytes(plan_path, MAX_REPORT_BYTES)
         packet = strict_loads(limited_bytes(path, MAX_REPORT_BYTES).decode('utf-8'))
         expected = _build(root, plan_bytes, require_active)
+        require(expected['schema_version']==version, 'Packet role/version mismatch')
         require(parent.get('derived_from') == expected['candidate_record_id'], 'Plan candidate parent mismatch')
         require(same_json(packet, expected), 'Packet differs from authoritative evidence reconstruction')
         deps_active = all(d['record_id'] in active for d in packet['dependencies'])

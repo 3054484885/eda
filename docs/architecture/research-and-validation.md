@@ -1,5 +1,7 @@
 # 论文依据、方法边界与验证矩阵
 
+EDA-R33 将E02/E06的[引脚报告与模块消费关联](../knowledge/module-pin-consumption-v2.md)落到现有证据包v2：P1/P5分层与P2回链启发，重放及拒绝策略是工程选择。只有合成输入与完整性/身份不足传递证据，无独立准确率、真实封装或EDA电气结果，P3/P4未新增实验。
+
 EDA-R32 在E01/E02/E05增加[解释重放与逐行候选](../knowledge/interpreted-pin-candidates-v1.md)：P1/P5结构分层、P2原文回链的工程应用，未复现论文算法；TI已见开发样本8条编号候选与1条未编号行不证明独立准确率或完整pin map，P3/P4实验未新增。
 
 EDA-R31 将E01的两层表头解释保存在[独立JSON报告](../knowledge/pin-header-interpretation-v1.md)，保留P1/P5启发的结构/解释分层与P2原文回链。TI已见开发输入的列角色候选不是E02字段正确性或论文复现，未编号焊盘/封装及独立标签仍待解决。

@@ -1,0 +1,139 @@
+{
+  "association_state": "exact-identities",
+  "backup_sha256": "ec4e50ca739aeca15a599f738cd00d91e9835e8704c53591fdb5a9247c7430ce",
+  "cli_steps": [
+    {
+      "exit_code": 0,
+      "script": "module_evidence.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "module_evidence.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "module_evidence.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "evidence_base.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "module_evidence.py"
+    },
+    {
+      "exit_code": 0,
+      "script": "evidence_base.py"
+    }
+  ],
+  "doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T05:29:23.575424+00:00",
+      "config_id": "6c809d633f3afabf4cce0fb3f8b88dc7440349f2ba40eea99d199c245725d6ac",
+      "corpus_id": "eb04227b70b7a50d5753e868a7f2a178578826937ae80b0b11429eb072a6df9a",
+      "units": 16,
+      "units_content_id": "bdb7a8302ada39f306bd97c1d1cefa26164c8614d1be201f25228f8e4a282b6e",
+      "units_id": "3dae1775112da304b0d63d898f3b13c5bb2961af18e1ce8006210ab16c95cc2b",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 14
+    },
+    "version": "1.12.0"
+  },
+  "guard": {
+    "completeness": "not-proven",
+    "design_use": "not-authorized",
+    "proposal_record_id": "593f45da83d061830f00c673f09623ae965c1e30f95640cc748dfeb98815ca7f",
+    "reasons": [
+      "pin-map-incomplete",
+      "unresolved-body-rows",
+      "candidate-not-engineering-verified"
+    ],
+    "row_states": [
+      {
+        "block_id": "synthetic-header",
+        "page": 1,
+        "row": 2,
+        "state": "candidate"
+      },
+      {
+        "block_id": "synthetic-header",
+        "page": 1,
+        "row": 3,
+        "state": "unresolved-identifier"
+      }
+    ],
+    "state": "bound-candidate"
+  },
+  "implementation_sha256": "49f6e0ea7c4e47eb661f614054ec2b261087684b7c1c64a27b0429f7adb22536",
+  "limits": [
+    "No design authorization or actual EDA writes",
+    "v1 remains unchanged and carries no pin report guard",
+    "v2 pin consumption is current-only even in generic historical packet mode",
+    "Independent review not obtained in this stage"
+  ],
+  "model": "None; deterministic evidence reconstruction",
+  "packet_replay_equal": true,
+  "phase_id": "EDA-R33",
+  "pin_resolver_sha256": "bee8c5e5322bdacb3b3574c1823e77e7e69dcdca8a5ec04f945821aace3e5363",
+  "record_bytes_equal": true,
+  "records": 14,
+  "restored_doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T05:29:27.081529+00:00",
+      "config_id": "6c809d633f3afabf4cce0fb3f8b88dc7440349f2ba40eea99d199c245725d6ac",
+      "corpus_id": "eb04227b70b7a50d5753e868a7f2a178578826937ae80b0b11429eb072a6df9a",
+      "units": 16,
+      "units_content_id": "bdb7a8302ada39f306bd97c1d1cefa26164c8614d1be201f25228f8e4a282b6e",
+      "units_id": "3dae1775112da304b0d63d898f3b13c5bb2961af18e1ce8006210ab16c95cc2b",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 14
+    },
+    "version": "1.12.0"
+  },
+  "sample": "Synthetic module/ENET/PDF; no real project or independent labels",
+  "schema_version": 1,
+  "tests": {
+    "count": 557,
+    "seconds": 343.167,
+    "targeted": 7,
+    "passed": true
+  },
+  "private_evidence": ".runtime/eda-r33/chain; private runtime and backup not published"
+}
