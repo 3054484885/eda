@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R47",
+  "date": "2026-12-09",
+  "scope": "Seen ADI exact-header ordering development tables; no diagram applicability",
+  "model": "None; exact headers and explicit column positions",
+  "focused_tests": {
+    "count": 5,
+    "seconds": 5.467,
+    "result": "OK",
+    "log_sha256": "c6ded66276428148b6e4a4d0aa725663f6d79aac9102edf83f891d67f5ff328e"
+  },
+  "full_tests": {
+    "count": 620,
+    "seconds": 379.931,
+    "result": "OK",
+    "log_sha256": "60d0b30687c66d748e233ce6fe85c23da4d0f71ffb2dedb2327e091f1f15f4f8"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "counts": {
+      "candidates": 42,
+      "rows": 42,
+      "tables": 2
+    },
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "queries": [
+      {
+        "code": "LT8609BIMSE#PBF",
+        "matches": [
+          {
+            "block_id": "p3-table0",
+            "code": "LT8609BIMSE#PBF",
+            "column": 0,
+            "package_description": "10-Lead Plastic MSOP",
+            "page": 3,
+            "row": 1,
+            "state": "ordering-candidate"
+          }
+        ]
+      },
+      {
+        "code": "LT8609AEMSE16#PBF",
+        "matches": [
+          {
+            "block_id": "p3-table0",
+            "code": "LT8609AEMSE16#PBF",
+            "column": 0,
+            "package_description": "16-Lead Plastic MSOP",
+            "page": 3,
+            "row": 2,
+            "state": "ordering-candidate"
+          }
+        ]
+      },
+      {
+        "code": "LT8609AEDDM-3.3#PBF",
+        "matches": [
+          {
+            "block_id": "p3-table0",
+            "code": "LT8609AEDDM-3.3#PBF",
+            "column": 0,
+            "package_description": "10-Lead (3mm × 3mm) Plastic Side Wettable DFN",
+            "page": 3,
+            "row": 9,
+            "state": "ordering-candidate"
+          }
+        ]
+      },
+      {
+        "code": "LT8609B",
+        "matches": []
+      }
+    ],
+    "record_id": "7ebe43778dbf06df929dca66e7b547fda306beb39ef4aad252ba0f445b8beaaf",
+    "replay_equal": true,
+    "report_sha256": "8d5aef3d67b00aa434a1f8b58bbc6d712640f6c7e383ccbea85e0cde2c4dc9be",
+    "restore_bytes_equal": true,
+    "scope": "Seen ADI ordering tables pages2/3; explicit exact headers, no order-code to diagram applicability",
+    "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628"
+  },
+  "summary_sha256": "6f638cf6c822e4ccc9798c13abbcb19b84afedda66f59e4db5f12db57ad8c3cb",
+  "implementation": {
+    "scripts/ordering_candidates.py": "4c9d8aae771be8b796ecd816ffced0c28d24968c78b87ac0317ed33c15f3d7c4",
+    "knowledge/schemas/ordering-candidates-v1.schema.json": "6ff848785739d9d07e34fa7c6a9bad99f9d09d34191d842fe48939300acedaf1",
+    "tests/test_ordering_candidates.py": "e2df38a09f893e7fbe067b68f7ebb07493939e56a49dc61386dfb2b47dde1818"
+  },
+  "review": {
+    "kind": "independent AI static inspection before header-null fix; root integration inspection after fix",
+    "independent_review": "one header-null defect found; fix covered by new mixed/all-headerless test; no independent followup review performed",
+    "human_review": false
+  },
+  "private_artifacts": ".runtime/r47-validation and .runtime/r47-final; original source, complete reports, logs and backups private on D:",
+  "limits": [
+    "Explicit headers and columns, no automatic ordering semantics; automotive ordering section and footnotes not fully covered",
+    "Raw package descriptions do not prove exact pinout applicability",
+    "No independent accuracy, current sourcing data or live engineering validation"
+  ]
+}

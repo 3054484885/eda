@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R47",
+  "title": "精确订货号与原始封装描述候选",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02身份输入与跨页同表头候选归档；订货到pinout适用性和工程闭环继续研发。",
+  "work_completed": [
+    "新增版本化JSON请求/报告，明确完整表头、订货列和封装描述列；保留完整匹配表、原始行及引用。",
+    "精确保留订货号大小写和后缀，空/复合/缺失项未解决，重复有效候选编号扣留。",
+    "接入derive/resolve/query、不可变诊断保存、完整当前重放和既有输出保护。"
+  ],
+  "problems": [
+    "器件家族不能替代精确订货号；简单后缀匹配会误判MS/MSE16等封装关系。",
+    "跨页订货行与功能/脚位图分离，原始封装描述不证明图形或库Footprint适用性。",
+    "独立AI静态审查发现header=null的合法无关表会导致AttributeError；初版四项测试没有覆盖。"
+  ],
+  "solutions": [
+    "从表格明确列读精确字符串，不拆基础型号或猜封装代码，查询按全部订货号精确匹配。",
+    "保留完整表和所有列、页/块/行/列及原文，引脚图适用性仍not-evaluated，不升级设计授权。",
+    "显式跳过非对象表头，新增混合无表头/全部无表头行为测试；修复后重跑真实实验与整仓回归。"
+  ],
+  "next_goals": [
+    "以原始订货行、变体限定语和图框证据核对适用关系；覆盖MSE16订货码对应MS图框、同封装不同SYNC/NC等反例，不能按后缀猜对应。",
+    "补内部裸焊盘和语义适用性核对，进入真实四层工程与EDA资产映射。"
+  ],
+  "validation": [
+    "修复后5项定向测试通过5.467秒；整仓620项通过379.931秒。",
+    "真实ADI第2/3页两表42个订货候选；10脚MSOP、16脚MSOP与DFN具体代码查询各命中原行，基础名LT8609B不模糊命中。",
+    "实际CLI导入/精确查询通过，备份恢复字节和重放一致，两端doctor通过，零诊断检索单元。",
+    "反例覆盖重复/空/复合、错列、错表头、无表头、严格JSON、伪造、来源失效与输出保护；独立AI静态审查发现一处问题，修复后由主代理检查和测试，无人工审查。"
+  ],
+  "remaining_limits": [
+    "表头和列由调用者明确给定，无自动章节/语义识别、代码家族解析、脚注或别名展开。",
+    "package描述和温度原行不等于pinout/Footprint/参数适用性；不查询现货、价格或生命周期。",
+    "已见开发资料，无独立标签或准确率；无真实EDA、保存重载、DRC或四层板验收，仍not-authorized。",
+    "两张匹配表21行展开为42个订货列候选；原页汽车级订货区和脚注未完整覆盖，不能声称订货清单完整。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions提供身份、结构与候选分层及厂商适配动机；精确表头/列和当前重放为工程规则，不复现通用模型算法。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/ordering-candidates-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/ordering_candidates.py",
+    "knowledge/schemas/ordering-candidates-v1.schema.json",
+    "tests/test_ordering_candidates.py",
+    "docs/development/evidence/eda-r47-validation.json"
+  ]
+}
