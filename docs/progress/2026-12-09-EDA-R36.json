@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R36",
+  "title": "EDA 库资产与手册引脚编号对照",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "建立数据手册候选与 Device、Symbol、Footprint 的离线编号对照，随后验证真实宿主响应和订货封装对应关系。",
+  "work_completed": [
+    "新增版本化 JSON 输入合同和离线对照 CLI，核对规范化资产哈希及 Device 引用。",
+    "保留原始编号字符串，输出多重集差异、重复项和未解决行计数，保持候选状态。"
+  ],
+  "problems": [
+    "当前缺少真实库资产的宿主成功响应，编号一致也无法证明物理引脚对应。",
+    "规范化资产哈希可核对输入一致性，采集来源仍需独立留证。"
+  ],
+  "solutions": [
+    "先用合成输入验证固定边界，输出固定 not-authorized，报告明确列出推断限制。"
+  ],
+  "next_goals": [
+    "在隔离的真实宿主会话中采集 Device、Symbol、Footprint 原始响应并核对显式引用。",
+    "选取真实电源器件，比对完整订货号、封装、手册修订与逐脚对应关系。"
+  ],
+  "validation": [
+    "3 项专项合成测试通过。全仓 569 项测试通过，耗时 371.486 秒，进程退出码为 0。"
+  ],
+  "remaining_limits": [
+    "未取得真实 EDA 库响应。未完成封装适用性、物理 pin-pad 映射或四层电源工程验证。",
+    "当前不执行模型识别、EDA 写入、ERC/DRC 或制造验收。"
+  ],
+  "research_basis": [
+    "P1/P5 支持按来源拆分结构和适配层的设计思路。精确编号比较和哈希校验是本项目工程决定。当前没有论文复现或模型效果实验。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/library-pin-correspondence-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "knowledge/schemas/library-pin-correspondence-input-v1.schema.json",
+    "scripts/library_pin_correspondence.py",
+    "tests/test_library_pin_correspondence.py"
+  ]
+}
