@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R77",
+  "date": "2026-12-10",
+  "repository": "https://github.com/swingstate/openbattery-hub",
+  "revision": "318d573ba75edd138b06d12b327720457bddc678",
+  "license": {
+    "identifier": "CERN-OHL-S-2.0",
+    "scope": "Repository README explicitly licenses hardware design files; NOTICE covers schematics, PCB, BOM/PnP, enclosure, hardware manual. Firmware, name/logo and third-party module datasheets/reference designs are excluded or retain separate terms.",
+    "evidence_files": [
+      "README.md",
+      "LICENSE",
+      "NOTICE.md",
+      "hardware__source__README.md"
+    ],
+    "publication": "Copied licensed originals remain private runtime and existing local authority; no automatic public Git publication"
+  },
+  "native": {
+    "repository_path": "hardware/source/ProPrj_OpenBattery Hub 1.9.3_2026-07-22.epro2",
+    "source_url": "https://raw.githubusercontent.com/swingstate/openbattery-hub/318d573ba75edd138b06d12b327720457bddc678/hardware/source/ProPrj_OpenBattery%20Hub%201.9.3_2026-07-22.epro2",
+    "git_blob_sha": "e75127411fbe07d330a6865caa57e909e342c797",
+    "bytes": 531586,
+    "sha256": "d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e",
+    "local_file": "openbattery-hub-1.9.3.epro2",
+    "archive_entries": 5,
+    "declared_expanded_bytes": 4620138,
+    "observed_document_types": [
+      {
+        "type": "BLOB",
+        "count": 1
+      },
+      {
+        "type": "BOARD",
+        "count": 1
+      },
+      {
+        "type": "CONFIG",
+        "count": 1
+      },
+      {
+        "type": "DEVICE",
+        "count": 92
+      },
+      {
+        "type": "FOOTPRINT",
+        "count": 115
+      },
+      {
+        "type": "PCB",
+        "count": 1
+      },
+      {
+        "type": "SCH",
+        "count": 1
+      },
+      {
+        "type": "SCH_PAGE",
+        "count": 1
+      },
+      {
+        "type": "SYMBOL",
+        "count": 50
+      }
+    ],
+    "closure_status": "Archive acquired byte-complete; project2.json, EPRU and two IMAGE payloads present. All external references, 3D model closure and library resolution not validated. Author complete-source assertion is not independently proven."
+  },
+  "enet_sources": [
+    {
+      "source_url": "https://raw.githubusercontent.com/swingstate/openbattery-hub/318d573ba75edd138b06d12b327720457bddc678/hardware/source/Netlist_PCB_1.9.3_2026-07-22.enet",
+      "repository_path": "hardware/source/Netlist_PCB_1.9.3_2026-07-22.enet",
+      "git_blob_sha": "a68679a753dfedca4d515fd1f28f0ab125ad3e4a",
+      "bytes": 107569,
+      "sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+      "local_file": "Netlist_PCB_1.9.3_2026-07-22.enet"
+    },
+    {
+      "source_url": "https://raw.githubusercontent.com/swingstate/openbattery-hub/318d573ba75edd138b06d12b327720457bddc678/hardware/source/Netlist_Schematics_1.9.3_2026-07-22.enet",
+      "repository_path": "hardware/source/Netlist_Schematics_1.9.3_2026-07-22.enet",
+      "git_blob_sha": "43dc859bfcdc297bfe608d0e154f404ab215b504",
+      "bytes": 152307,
+      "sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "local_file": "Netlist_Schematics_1.9.3_2026-07-22.enet"
+    }
+  ],
+  "association_limit": "Same repository and immutable revision establishes provenance association only. Export synchronization and schematic/PCB/native pin-topology consistency remain unverified.",
+  "suitability": "ESP32-S3 energy communications board development input only. User has not selected first four-layer power project. No four-layer power acceptance claim.",
+  "local_authority": "D:/eda agent/knowledge; existing immutable store, not a new parallel store",
+  "source_archive_ingestion": [
+    {
+      "file": "openbattery-hub-1.9.3.epro2",
+      "record_id": "74f7d64d5e4ee28d010f5a97a9f9979411c094f4472a9a2cca4fa3a90a4d287d"
+    },
+    {
+      "file": "LICENSE",
+      "record_id": "757fa8f1d1785feb595b3146a21cdc40b82bd2b892198081391a77e1c2192cc4"
+    },
+    {
+      "file": "NOTICE.md",
+      "record_id": "897afb0c10bd7dafc59fad1391354f36903bda0a1f2487b77f7f16dfed64f4b9"
+    },
+    {
+      "file": "hardware__source__README.md",
+      "record_id": "c0df2dd1c2f6e4c20a8d260d61a2be9a7511b0ccda0a3e38791bece2fc1d26cb"
+    }
+  ],
+  "native_static_parser": {
+    "state": "unsupported-by-existing-parser",
+    "error": "Unsupported native outer fields/collaboration",
+    "host_verified": false,
+    "topology_verified": false
+  },
+  "native_extraction": {
+    "source_archive_sha256": "d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e",
+    "member": "OpenBattery Hub 1.9.3.epru",
+    "member_bytes": 4131434,
+    "member_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "extraction_scope": "One exact member to a fixed new D runtime directory; no extractall or file execution",
+    "host_verified": false
+  },
+  "schematic_enet": {
+    "state": "normalized",
+    "source_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+    "summary": {
+      "component_count": 61,
+      "pin_count": 248,
+      "net_count": 64,
+      "unconnected_pin_count": 10
+    },
+    "private_report": ".runtime/r77/native-observation/schematic-enet.json",
+    "report_sha256": "5841703af96418c21ebbc863994f345604f1abb5c9bbce824950ad06f19632b9",
+    "independent_python_verifier": "passed; actual optimized CLI, not host verification",
+    "restore": {
+      "scope": "Raw export and normalization diagnostics archive only; not EDA project restore",
+      "report_state": "normalized",
+      "source_record_id": "a9235d1ca485a6bbb5384fe4d1d091fe58a9974c305d3ab059bbf721875ba230",
+      "profile_record_id": "b11b1a0eae8fdd84e5416fac1d5feb557d7d4850c022b8db0c98eb5f32554ee8",
+      "report_record_id": "437bc456768105bcc595591925bca7aea3c28780bb7091ed54d61e50e9aebb81",
+      "source_bytes_equal": true,
+      "profile_bytes_equal": true,
+      "report_bytes_equal": true,
+      "derivation_preserved": true,
+      "state_preserved": true,
+      "search_units": 0,
+      "original_doctor_ok": true,
+      "restored_doctor_ok": true,
+      "backup_files": 6
+    }
+  },
+  "pcb_enet": {
+    "state": "invalid",
+    "error": "invalid-profile-data",
+    "source_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+    "detail": {
+      "state": "rejected-by-current-profile",
+      "source_unchanged": true,
+      "reason": "Missing pin props"
+    },
+    "independent_python_verifier": "passed diagnostic consistency; does not mean PCB accepted",
+    "private_report": ".runtime/r77/native-observation/pcb-enet.json"
+  },
+  "explicit_development_subgraph": {
+    "selection_origin": "Root explicitly selected observed U10 by exact component identity; not automatic module recognition",
+    "selected_component_ids": [
+      "ggec69de7c088414df5"
+    ],
+    "literal_designator": "U10",
+    "literal_mpn": "AMS1117-3.3",
+    "import": {
+      "source_record_id": "37dd888ac31b5dbf74295e5fc162c777c5c28889f32e6944507a0155af6fc9c0",
+      "report_record_id": "086c5329e55b3716e7409798829897a0b8c36a1d1be0edbb476a15af5fa00700",
+      "candidate_record_id": "33f98de20954988de2529160be34b0c367d2e92e5a8b67d4bb4a88140802a2c1",
+      "assessment": "candidate-unreviewed",
+      "summary": {
+        "component_count": 1,
+        "pin_count": 4,
+        "internal_net_count": 0,
+        "boundary_net_count": 3,
+        "external_component_count": 51,
+        "unconnected_pin_count": 0
+      },
+      "indexes": "rebuild-required"
+    },
+    "query_provenance": {
+      "candidate_record_id": "33f98de20954988de2529160be34b0c367d2e92e5a8b67d4bb4a88140802a2c1",
+      "report_record_id": "086c5329e55b3716e7409798829897a0b8c36a1d1be0edbb476a15af5fa00700",
+      "source_record_id": "37dd888ac31b5dbf74295e5fc162c777c5c28889f32e6944507a0155af6fc9c0",
+      "source_uri": "https://raw.githubusercontent.com/swingstate/openbattery-hub/318d573ba75edd138b06d12b327720457bddc678/hardware/source/Netlist_Schematics_1.9.3_2026-07-22.enet",
+      "license": "CERN-OHL-S-2.0",
+      "source_report_sha256": "5841703af96418c21ebbc863994f345604f1abb5c9bbce824950ad06f19632b9",
+      "source_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "active": true,
+      "historical_access": false
+    },
+    "query_assessment": "candidate-unreviewed",
+    "scope": "One component plus complete touched-net peer lists; not a complete functional power module or selected chip"
+  },
+  "index": {
+    "ok": true,
+    "version": "1.12.0",
+    "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+    "units": 5930,
+    "built_at": "2026-12-09T20:17:43.173760+00:00",
+    "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+    "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+    "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc",
+    "structured_documents": 6,
+    "channels": [
+      "BM25",
+      "character-trigrams",
+      "exact-filters"
+    ]
+  },
+  "legacy_index": {
+    "ok": true,
+    "chunks": 4862,
+    "mode": "bm25-lexical-cjk-bigram",
+    "revision_policy": "latest-per-source-and-content-with-explicit-supersession",
+    "note": "snapshot; rerun after ingest"
+  },
+  "doctor": {
+    "ok": true,
+    "index_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "private_report": ".runtime/r77/native-observation/doctor.json",
+    "sha256": "dd330da61f12c7859f8fcdb1e3e9542f01799ca689bde1ca158eca6c263374c7"
+  },
+  "storage_policy": "New source/report/candidate revisions imported through existing CLIs; authority data private. Pipeline-run kinds excluded from searchable text.",
+  "remaining_limits": [
+    "EPRU unsupported outer/collaboration fields; do not strip or rewrite to satisfy static parser",
+    "PCB ENET lacks required pin props; source is not relabelled corrupt and missing data is not filled",
+    "No dependency-closure, native/SCH/PCB topology equivalence, host import/open/save/reopen or electrical acceptance",
+    "No automatic selection, complete power module, simulation, four-layer or contest-case acceptance"
+  ],
+  "full_goal_complete": false
+}

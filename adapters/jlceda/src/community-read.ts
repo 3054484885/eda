@@ -52,7 +52,11 @@ export const getPublicBytes:PublicGetter = async(url,projectUuid)=>{
   } finally {clearTimeout(timer);}
 };
 
-export async function readPublicProject(request:PublicReadRequest,get:PublicGetter=getPublicBytes):Promise<PublicReadReport> {
+export async function readPublicProject(input:PublicReadRequest,get:PublicGetter=getPublicBytes):Promise<PublicReadReport> {
+  checkPublicReadRequest(input);
+  // Callers retain their object during awaits. Bind URLs, headers and the report
+  // to one validated primitive snapshot, never to later caller mutations.
+  const request:PublicReadRequest={...input};
   checkPublicReadRequest(request);
   const r:PublicReadReport={schema_version:1,operation:'jlceda-public-project-read',...request,state:'error',observations:[],manifest_counts:null,document_kind:null,error:null,native_content_verified:false,complete_project_verified:false,host_verification:'not-run',electrical_verification:'not-run'};
   const fail=(state:PublicReadReport['state'],message:string):never=>{r.state=state;throw new Error(message);};

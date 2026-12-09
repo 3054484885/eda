@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R77",
+  "date": "2026-12-10",
+  "title": "专业版读取身份修复与真实原生工程/ENET入库消费",
+  "status": "in_progress",
+  "scope": "R76→既有R63读取身份修复及许可明确开发输入的既有基座消费；不关闭M2/M3或完整赛题目标。",
+  "work_completed": [
+    "实际复现调用方在异步期间改写请求，导致后续path工程标头与URL/报告不一致。",
+    "建立私有请求快照并重新校验，新增逐await变更、认证停读及访问器变更三个行为测试。",
+    "执行编译后真实CLI：项目/票据一致，原生文档应用401；保留失败与原始响应指纹。",
+    "取得固定revision的OpenBattery Hub EPRO2及SCH/PCB ENET，留存CERN-OHL-S-2.0许可/NOTICE；原件不自动公开。",
+    "真实SCH ENET解析61器件248脚64网，独立重建及备份恢复通过；明确选取U10导入原有基座并回查完整边界，重建双索引和doctor通过。"
+  ],
+  "problems": [
+    "R63读取器持有调用方可变对象，异步期间工程身份可能漂移。",
+    "社区在线文档仍需认证，身份修复不等于取得该工程；16位ID与全D宿主仍未解决。",
+    "另一路公开EPRU含当前不支持的外层/协同字段；PCB ENET缺当前profile要求的pin props，两者均未消费成功。"
+  ],
+  "solutions": [
+    "原输入精确形状校验后复制原语，再校验快照；后续URL、标头、报告和身份检查始终使用同一私有对象。",
+    "保留401及exit1，不扩大路由/权限、不重试、不提升native/complete/host验证状态。",
+    "公开许可原生输入走独立合法来源；保留全部原字节和拒绝，不删字段补空数据；SCH成功链复用原有存储与显式模块接口。"
+  ],
+  "validation": [
+    "Python完整回归752项通过，473.155秒；TS构建及223项适配器测试通过，其中3项新增。",
+    "独立AI审查实际执行5项反例、12项定向测试；确定性fetch不是真实网络或人审。",
+    "实际编译CLI执行3次HTTP读取，项目/票据一致、文档应用401，未取得该在线文档原生设计内容。",
+    "真实SCH报告独立Python校验、归档恢复双doctor通过；原有主基座新入7条记录，显式候选仍candidate-unreviewed，双索引重建及doctor通过。"
+  ],
+  "remaining_limits": [
+    "真实源字节及候选已入原有基座，非检索正文；未新增模型/识别/检索准确率实验。",
+    "公开原生归档已取得，但依赖闭包/原生与SCH/PCB一致性、用户四层电源、嘉立创打开保存重开、制造与保锁闭环继续未验收。"
+  ],
+  "research_basis": [
+    "本轮为来源身份工程不变量修复，不是论文算法或理论有效性实验。",
+    "承接既有DocEDA/Hardware Descriptions启发的出处分离；论文不能为软件快照策略提供效果证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r77-reader-identity.json",
+    "docs/development/evidence/eda-r77-real-input.json",
+    "docs/development/audits/eda-r77-alignment.json",
+    "docs/eda/community-discovery-v1.md",
+    "docs/eda/real-professional-input-r77.md"
+  ],
+  "next_goals": [
+    "在已取得的许可明确开发输入上，核查EPRU协同字段与PCB缺失pin props的官方语义，保持原件，核对原生/SCH/PCB映射后进入模块/手册消费链。",
+    "完成受支持的全D宿主启动和真实打开/保存/重开；以用户四层电源验证选型、设计与复验。"
+  ]
+}

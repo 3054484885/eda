@@ -22,6 +22,42 @@ test('three sequential read-only fixed official routes preserve bytes and remain
 test('HTTP200 application401 stops and preserves failure body, no retry or downstream reads',async()=>{
  for(const index of [0,1,2]){const responses=good(),urls=[];responses[index]={success:false,code:401,message:'login'};const r=await readPublicProject(request,getter(responses,urls));assert.equal(r.state,'authentication-required');assert.equal(urls.length,index+1);assert.equal(r.observations.at(-1).http_status,200);assert.match(r.error,/401/);assert.equal(r.complete_project_verified,false);}
 });
+
+test('caller mutations during each awaited read cannot change URLs, project headers or recorded identity',async()=>{
+ for(const mutationIndex of [0,1,2]){
+  const input={...request},calls=[],responses=good();
+  const r=await readPublicProject(input,async(url,project)=>{
+   const index=calls.length;calls.push({url,project});
+   await Promise.resolve();
+   if(index===mutationIndex){input.project_uuid='c'.repeat(32);input.document_uuid='e'.repeat(32);input.extra='not part of the request';}
+   return {status:200,bytes:Buffer.from(JSON.stringify(responses[index]))};
+  });
+  assert.equal(r.state,'document-response-candidate');assert.equal(r.project_uuid,p);assert.equal(r.document_uuid,d);
+  assert.equal(Object.hasOwn(r,'extra'),false);
+  assert.deepEqual(calls.map(x=>x.project),[p,p,p]);
+  assert.deepEqual(calls.map(x=>x.url),[`https://pro.lceda.cn/api/v4/projects/${p}`,`https://pro.lceda.cn/api/projects/${p}/ticket?g_ticket=-1`,`https://pro.lceda.cn/api/v2/documents/${d}`]);
+  assert.equal(r.native_content_verified,false);assert.equal(r.complete_project_verified,false);
+ }
+});
+
+test('mutated input does not relabel an authentication failure or enable downstream reads',async()=>{
+ const input={...request},calls=[];
+ const r=await readPublicProject(input,async(url,project)=>{
+  calls.push({url,project});input.project_uuid='c'.repeat(32);input.document_uuid='e'.repeat(32);
+  await Promise.resolve();
+  return {status:200,bytes:Buffer.from('{"success":false,"code":401}')};
+ });
+ assert.equal(r.state,'authentication-required');assert.equal(calls.length,1);
+ assert.equal(r.project_uuid,p);assert.equal(r.document_uuid,d);assert.equal(calls[0].project,p);
+ assert.equal(r.observations.length,1);assert.equal(r.native_content_verified,false);
+});
+
+test('the captured request is revalidated before any transport work',async()=>{
+ let reads=0,calls=0;
+ const input={get project_uuid(){return ++reads<=2?p:'../not-a-project';},document_uuid:d};
+ await assert.rejects(()=>readPublicProject(input,async()=>{calls++;throw new Error('must not fetch');}),/Exact lowercase/);
+ assert.equal(calls,0);
+});
 test('HTTP403 is access denied; malformed success or failures never become candidates',async()=>{
  let r=await readPublicProject(request,async()=>({status:403,bytes:Buffer.from('denied')}));assert.equal(r.state,'access-denied');assert.equal(r.observations.length,1);
  for(const first of [{success:'true',code:0,result:{}},{success:true,code:401,result:{}},{success:false,code:0,result:{}},'<html>login</html>','{"success":true,"success":false,"code":0}', '{"success":true,"code":0,"result":{"g_ticket":1e999}}',JSON.stringify(good()[0])+',"smuggled":true']){r=await readPublicProject(request,getter([first]));assert.equal(r.state,'error');assert.ok(r.error);assert.equal(r.observations.length,1);}

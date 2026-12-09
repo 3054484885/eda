@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R77",
+  "date": "2026-12-10",
+  "baseline_commit": "11cafcd12e2020c26164a1126b9f72bff9d1f7a8",
+  "scope": "Professional public reader identity repair; separate real-source experiment recorded in eda-r77-real-input.json; no engineering acceptance",
+  "defect": {
+    "trigger": "Caller changes request IDs during awaited transport",
+    "before": "URL/report retain original project, later path header changes to another project",
+    "private_reproduction": ".runtime/r77/mutation-repro.mjs",
+    "before_log": ".runtime/r77/mutation-before.log",
+    "before_log_sha256": "5a88780da7d308df92b3c8e71538fd479484b0a6c08b864564870f9fee4e33d4",
+    "fixture_only": true
+  },
+  "fix": "Retain original exact-shape validation, copy primitive request, revalidate snapshot; all later reads use private snapshot",
+  "validation": {
+    "python": {
+      "passed": 752,
+      "seconds": 473.155,
+      "command": "python -m unittest discover -s tests -v",
+      "private_log": ".runtime/r77/python-regression.log",
+      "sha256": "62a359494bb1ded284b57769517791481c365bd2f66cbc5d43c457490cc37edb"
+    },
+    "adapter": {
+      "passed": 223,
+      "failed": 0,
+      "new_tests": 3,
+      "command": "npm test (cwd adapters/jlceda)",
+      "private_log": ".runtime/r77/adapter-tests.log",
+      "sha256": "0f2fdeb08b6de08e377047602ef6c25b99249b6e4d3ea55dc29f3f39a8c0d4e0"
+    },
+    "independent_ai_review": {
+      "private_report": ".runtime/r77/independent-review/review.json",
+      "sha256": "7248e14253b1f22b74b5a9f28bed054218eaa71e041c9839a5239ad1b4d51f8b",
+      "adverse_passed": 5,
+      "focused_passed": 12,
+      "scope": "Deterministic fetch fixture and focused tests, not live server or human engineering verification"
+    }
+  },
+  "live_compiled_cli": {
+    "private_report": ".runtime/r77/native-read/report.json",
+    "sha256": "0462d4d41e63b2b793da59eec5aeda7bf98f5da5f6d347be237aee2b3d439922",
+    "exit_code": 1,
+    "state": "authentication-required",
+    "project_uuid": "bddd92ab85fc43428a17f5359463a383",
+    "document_uuid": "769ef3b2522d4ace9b5daa64d461555c",
+    "observations": [
+      {
+        "role": "project",
+        "url": "https://pro.lceda.cn/api/v4/projects/bddd92ab85fc43428a17f5359463a383",
+        "http_status": 200,
+        "body_bytes": 5707,
+        "body_sha256": "61c05ebd7e0f9ed416c2319118dd8e2cb08e459b00ecc1d6aa2a6e35d8091b73",
+        "error": null
+      },
+      {
+        "role": "tickets",
+        "url": "https://pro.lceda.cn/api/projects/bddd92ab85fc43428a17f5359463a383/ticket?g_ticket=-1",
+        "http_status": 200,
+        "body_bytes": 13530,
+        "body_sha256": "9a0f25c936a201a9501a33f77202cb5316f31adeb22fcc9170e57d58d5f31b88",
+        "error": null
+      },
+      {
+        "role": "document",
+        "url": "https://pro.lceda.cn/api/v2/documents/769ef3b2522d4ace9b5daa64d461555c",
+        "http_status": 200,
+        "body_bytes": 107,
+        "body_sha256": "3b6ad4a76090ab726a1961a8170c8ecd2d018cbd2dd3eea43bace814b36f2101",
+        "error": "Application authentication required (code 401)"
+      }
+    ],
+    "manifest_counts": {
+      "schematics": 2,
+      "schs": 2,
+      "pcbs": 2,
+      "panels": 0,
+      "symbols": 77,
+      "footprints": 115,
+      "devices": 160,
+      "blobs": 0
+    },
+    "native_content_verified": false,
+    "complete_project_verified": false,
+    "scope": "Existing development candidate, not selected contest case; project/tickets matched, document application401"
+  },
+  "research_scope": "Engineering provenance invariant; no paper algorithm reproduction, model execution or accuracy measurement",
+  "remaining_limits": [
+    "16-character document IDs remain unsupported",
+    "Authentication required for this native document",
+    "All-D supported host startup and actual open/save/reopen unresolved",
+    "No four-layer power case, chip selection, PCB/manufacturing, simulation or physical lock revision acceptance"
+  ],
+  "publication_scope": "Original TS source, tests and sanitized documentation only; no original project/vendor assets/runtime/authority records",
+  "full_goal_complete": false
+}
