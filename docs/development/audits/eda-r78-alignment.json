@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R78",
+  "date": "2026-12-10",
+  "baseline_commit": "d3170cc0814c57601beab9eb2d50d88e5fbf2036",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "K01 document and engineering understanding",
+      "K02 evidence review and module catalogue",
+      "S05 module adaptation",
+      "A01 professional EDA adapter"
+    ],
+    "progress": "Real PCB export now consumed without invented properties; exact SCH/PCB differences constrain reuse.",
+    "next_consumer": "Native static archive parser then explicit evidence-bound module consumption; v2 module intake is not yet implemented.",
+    "milestones": "M0-M6 remain open"
+  },
+  "platform": {
+    "state": "offline-real-input-verified-host-not-run",
+    "path": "Professional EPRO2/EPRU research plus actual .enet exports; compiled TypeScript CLI and independent Python verifier.",
+    "host_open_edit_save_reopen": "not-run",
+    "electrical_copper_manufacturing": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "official_url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "access_date": "2026-12-10 Asia/Shanghai",
+    "http_status": 200,
+    "decoded_html_sha256": "4e43d12986e7192268250f709553af721cf0672db16d626301fbfba1b104d349",
+    "extracted_text_sha256": "2bcdf3b8bc9de6f906d757f13645c9f12b39020533ea44a2cbc04e708cde8354",
+    "checked_terms": {
+      "许愿式硬件开发": true,
+      "增量改版": true,
+      "制造文件": true,
+      "至少": true,
+      "案例": true
+    },
+    "access_scope": "HTTP200 decoded HTML and local text extraction; not signed rules or raw HTTP byte preservation.",
+    "requirements": {
+      "wish decomposition and active selection": "not-accepted",
+      "cost and structural constraints": "not-accepted",
+      "editable SCH and four-layer PCB": "not-accepted",
+      "BOM and manufacturing files": "not-accepted",
+      "locked incremental engineering changes": "not-accepted",
+      "electrical manufacturing and affected metrics reverification": "not-accepted",
+      "at least three runnable test cases and demonstration; end-to-end hardware acceptance separately": "not-accepted"
+    },
+    "limits": "Software tests and this development sample do not replace end-to-end contest acceptance."
+  },
+  "publication": "Only code/profile/schema/tests and sanitized reports. Original designs, actual detailed normalized/comparison reports, canonical records and model assets excluded."
+}

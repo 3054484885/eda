@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R78",
+  "date": "2026-12-10",
+  "scope": "Real professional ENET v2 observation and exact comparison; no engineering acceptance",
+  "baseline_commit": "d3170cc0814c57601beab9eb2d50d88e5fbf2036",
+  "actual_inputs": [
+    {
+      "name": "pcb",
+      "input": "Netlist_PCB_1.9.3_2026-07-22.enet",
+      "source_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+      "source_bytes": 107569,
+      "source_unchanged": true,
+      "report": ".runtime/r78/enet/pcb-v2.json",
+      "state": "normalized",
+      "summary": {
+        "component_count": 67,
+        "pin_count": 269,
+        "net_count": 68,
+        "unconnected_pin_count": 11,
+        "pin_props_reported_count": 0,
+        "pin_props_absent_count": 269
+      }
+    },
+    {
+      "name": "schematic",
+      "input": "Netlist_Schematics_1.9.3_2026-07-22.enet",
+      "source_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "source_bytes": 152307,
+      "source_unchanged": true,
+      "report": ".runtime/r78/enet/schematic-v2.json",
+      "state": "normalized",
+      "summary": {
+        "component_count": 61,
+        "pin_count": 248,
+        "net_count": 64,
+        "unconnected_pin_count": 10,
+        "pin_props_reported_count": 248,
+        "pin_props_absent_count": 0
+      }
+    }
+  ],
+  "comparison": {
+    "shared_component_count": 57,
+    "export_membership": "different",
+    "engineering_equivalence": "not-proven",
+    "export_synchronization": "unknown",
+    "left_only_component_count": 4,
+    "right_only_component_count": 10,
+    "component_property_difference_count": 57,
+    "pin_difference_counts": {
+      "name": 244,
+      "net": 19,
+      "props_state": 244,
+      "props": 244
+    }
+  },
+  "comparison_private_sha256": "5b4711d65a93998fcbb5c6175959811b54a342ea3efeef7ab2b17a80da687d8e",
+  "independent_python_verification": {
+    "pcb": {
+      "state": "normalized",
+      "source_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+      "summary": {
+        "component_count": 67,
+        "pin_count": 269,
+        "net_count": 68,
+        "unconnected_pin_count": 11,
+        "pin_props_reported_count": 0,
+        "pin_props_absent_count": 269
+      },
+      "scope": "Export membership only; not physical connectivity, ERC, DRC or host persistence"
+    },
+    "schematic": {
+      "state": "normalized",
+      "source_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "summary": {
+        "component_count": 61,
+        "pin_count": 248,
+        "net_count": 64,
+        "unconnected_pin_count": 10,
+        "pin_props_reported_count": 248,
+        "pin_props_absent_count": 0
+      },
+      "scope": "Export membership only; not physical connectivity, ERC, DRC or host persistence"
+    }
+  },
+  "isolated_pcb_restore": {
+    "scope": "Raw export and normalization diagnostics archive only; not EDA project restore",
+    "report_state": "normalized",
+    "source_record_id": "7948350994fdbad0c416dd95ca9e04cc0d8e5d76bc7d35dbf479f476f8800cdb",
+    "profile_record_id": "37e711c8a2361bcd7cdf618d2b10b1f5dbb9252e521c618074484386eaf9a0a1",
+    "report_record_id": "0652570749b5450e92c36ff8408ae96282f9c59739913600bd6eeacd42419f74",
+    "source_bytes_equal": true,
+    "profile_bytes_equal": true,
+    "report_bytes_equal": true,
+    "derivation_preserved": true,
+    "state_preserved": true,
+    "search_units": 0,
+    "original_doctor_ok": true,
+    "restored_doctor_ok": true,
+    "backup_files": 6
+  },
+  "canonical_store": "D:/eda agent/knowledge",
+  "canonical_ingestion": [
+    {
+      "file": "D:\\gptwork\\eda-core\\eda\\.runtime\\r77\\input-discovery\\Netlist_PCB_1.9.3_2026-07-22.enet",
+      "record_id": "9d697489efc10da69cbf7ae6776e0ac1c208565af9bbc7de21fb52ee21c0fbfe",
+      "artifact_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7"
+    },
+    {
+      "file": "D:\\gptwork\\eda-core\\eda\\knowledge\\config\\jlceda-enet-profile-v2.json",
+      "record_id": "84336a5611559c40e4e238c43e6b24f30e0ccbbc853b82d7e72e4cdc439d5e94",
+      "artifact_sha256": "b08b3609fc5666b6802c5e707c593e12ff6e97636f947d6b79955410a7db9490"
+    },
+    {
+      "file": "D:\\gptwork\\eda-core\\eda\\.runtime\\r78\\enet\\pcb-v2.json",
+      "record_id": "dc0bf7762f44fe67607b03f9f9cbf2d0fe224f50b044599680c82984f73d0231",
+      "artifact_sha256": "abecf9b21fc83b9228e2e21ec6525f2c7bcc2540ade16ef41270879e82e8bba1"
+    },
+    {
+      "file": "D:\\gptwork\\eda-core\\eda\\.runtime\\r78\\enet\\schematic-v2.json",
+      "record_id": "ec8258fa77b4431c44a955e404aa5986eac0c0162c561082298dfb9279f5ac67",
+      "artifact_sha256": "22dc37dd4219236e2414eb55f04fcc08bdcb0848aa891021cbba0dadaa9b88c9"
+    },
+    {
+      "file": "D:\\gptwork\\eda-core\\eda\\.runtime\\r78\\sch-pcb-comparison.json",
+      "record_id": "749a0dc000516e4e36429c905e2873fbb81c95aa1267bd571dc1e5a9da24e23d",
+      "artifact_sha256": "5b4711d65a93998fcbb5c6175959811b54a342ea3efeef7ab2b17a80da687d8e"
+    }
+  ],
+  "canonical_doctor": {
+    "ok": true,
+    "records_checked": 549,
+    "index_fresh": true,
+    "units": 5930,
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "private_sha256": "ebab0c81aea3b5f172af76adcb7b52f1d1d79f5fb5cff0eb93f82a638cd295d0"
+  },
+  "validation": {
+    "python_tests": 762,
+    "python_seconds": 474.253,
+    "adapter_tests": 236,
+    "adapter_failures": 0,
+    "independent_cross_language_cases": 23,
+    "json_type_fix_independently_verified": true,
+    "independent_review": "AI, not human review",
+    "review_sha256": "f5ff9341d96ca74ebec76135b4b841f082289a3b4a0c2ab6a6cacab63cedecf3"
+  },
+  "limits": [
+    "Old v1 records and normalizers are unchanged. No automatic v2 to module consumer migration.",
+    "Exact ID/name comparison does not map physical pads or infer synchronization.",
+    "All original source, full reports and runtime/authority records stay private.",
+    "No host, ERC/DRC, simulation, model accuracy or selected four-layer contest case acceptance."
+  ]
+}

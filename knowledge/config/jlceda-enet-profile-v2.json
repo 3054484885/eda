@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "profile_id": "easyeda-enet-2.0.0-observed-v2",
+  "native_version": "2.0.0",
+  "compatibility_basis": "Pinned schematic export documentation plus an explicitly observed PCB export; not an official claim of optional PCB properties.",
+  "documented_source": {
+    "repository": "easyeda/easyeda-netlist-format",
+    "commit": "4e3997215e3241ba75d7287fbd4743231e32f7a6",
+    "path": "easyeda-pro-netlist-format-en.md",
+    "sha256": "05ee33119ec72efd424def538f3ddec557e41cb5e3084c128ec3932ce65d99f5"
+  },
+  "observed_source": {
+    "repository": "swingstate/openbattery-hub",
+    "commit": "318d573ba75edd138b06d12b327720457bddc678",
+    "path": "hardware/source/Netlist_PCB_1.9.3_2026-07-22.enet",
+    "sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7"
+  },
+  "required_sections": [
+    "components",
+    "designRule",
+    "differentialPair",
+    "netClass",
+    "equalLengthNetGroup"
+  ],
+  "max_source_bytes": 4194304,
+  "max_container_depth": 48,
+  "depth_definition": "Count object/array containers in the source JSON; its outermost container has depth 1. Strings and the internal parsing envelope do not add depth.",
+  "pin_props_absence": "A missing own props key becomes props_state=absent-in-source with props=null and props_source_pointer=null; explicit null or non-object props is invalid.",
+  "limits": [
+    "This explicit observed-export profile interprets EasyEDA .enet version 2.0.0 object maps; it does not infer a schematic or PCB source kind.",
+    "Pinned official documentation describes schematic export pin props as an object; absence support is based on an observed PCB export, not a documented universal optional-field rule.",
+    "Missing pin props remains absent-in-source with unknown metadata; it is never converted to an empty object, NC, zero or engineering verification.",
+    "Net names are scoped to this source export; matching repositories, revisions or names do not establish synchronized exports or physical-pad connectivity.",
+    "An empty reported net is unconnected-reported; intentional NC and electrical isolation remain unknown.",
+    "Rules and extension fields remain in source_text; no ERC, DRC, simulation, physical pin or persistence acceptance.",
+    "The source is bounded to 4 MiB and 48 object/array container levels; the parser does not modify original source bytes or migrate v1 records."
+  ]
+}

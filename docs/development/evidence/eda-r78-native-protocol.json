@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "kind": "r78-native-protocol-research",
+  "status": "research-complete-implementation-not-performed",
+  "sources": [
+    {
+      "label": "official schema",
+      "repository": "easyeda/easyeda-format-skill",
+      "commit": "dd668f5ba5148365c89df0b45d5afc5e60ce8404",
+      "path": "skill_zh-cn/schemas/t-sch-base.json",
+      "url": "https://raw.githubusercontent.com/easyeda/easyeda-format-skill/dd668f5ba5148365c89df0b45d5afc5e60ce8404/skill_zh-cn/schemas/t-sch-base.json",
+      "sha256": "409683102c2f664e213af408ef612163d49008708a9a6a48d6144610be29cfba"
+    },
+    {
+      "label": "official skill",
+      "repository": "easyeda/easyeda-format-skill",
+      "commit": "dd668f5ba5148365c89df0b45d5afc5e60ce8404",
+      "path": "skill_zh-cn/SKILL.md",
+      "url": "https://raw.githubusercontent.com/easyeda/easyeda-format-skill/dd668f5ba5148365c89df0b45d5afc5e60ce8404/skill_zh-cn/SKILL.md",
+      "sha256": "3402bd7b13edcab52562a8a19ccb2d44cf19f166ed1619fddc11347c40997b4e"
+    },
+    {
+      "label": "installed official implementation",
+      "path": "D:\\Program Files\\lceda-pro\\resources\\app\\assets\\pro-mgr\\4.1.76.b513290e\\js\\project-worker.js",
+      "sha256": "33649cb634474d69f6c6eb5aa0268b9025c5ef6380ca605e58479eb5225510bd",
+      "module": "pro-mgr/4.1.76.b513290e",
+      "application": "4.1.117.3627a1cf",
+      "git_commit": "not available; exact installed bytes pinned by sha256",
+      "execution": "static text inspection only; application not started"
+    }
+  ],
+  "actual_input": {
+    "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "bytes": 4131434,
+    "records": 14897,
+    "documents": 263,
+    "repeated_documents": 0,
+    "repeated_exact_ids": 0,
+    "repeated_case_normalized_ids": 0,
+    "firstTicket_records": 146,
+    "empty_payloads": 0,
+    "pending_or_revoke_outer_records": 0,
+    "outer_field_counts": {
+      "type": 14897,
+      "ticket": 14896,
+      "id": 14634,
+      "firstTicket": 146
+    },
+    "blocked_types": {
+      "NET": 72,
+      "RULE_SELECTOR": 78
+    },
+    "design_contents_in_this_summary": false
+  },
+  "findings": [
+    {
+      "id": "first-ticket",
+      "conclusion": "firstTicket records creation logical clock, retained by writer and parser; used in ordering, not primary latest-value comparison",
+      "schema_evidence": "t-sch-base.json description identifies firstTicket as first creation logical clock; t-doc-head describes creation ordering",
+      "bundle_evidence": {
+        "writer": "getAtomDataStr function qe at character offset261804; serializes firstTicket when provided",
+        "reader": "dS.parseFull near257000 forwards outer.firstTicket,pend,num and row client fallback to DOCHEAD client",
+        "retention": "remoteChange at329503 stores firstTicket unchanged in node",
+        "order": "Ot.getFirstTicket at269460; comparator c_ around272000 sorts creation ticket/client/ID; META uses special fallback logic"
+      },
+      "risk": "Do not remove firstTicket or replace current ticket with it; do not impose firstTicket<=ticket without confirmed compatibility rationale"
+    },
+    {
+      "id": "winner",
+      "conclusion": "Within document+normalized id, greater ticket then lexically greater client wins; type is not part of identity",
+      "bundle_evidence": "o_(e,t) at269150 uses ticket equality ? e.client<t.client : e.ticket<t.ticket; Ot.insert orders ascending and last is winner",
+      "limit": "This is not sufficient for pending/revoke histories"
+    },
+    {
+      "id": "normalization",
+      "conclusion": "NET and RULE_SELECTOR identities are case-insensitive using entire id.toUpperCase(); X_SIGNALS=>X_NET and X_SIGNAL_GROUP/X_SIGNALS_GROUP=>X_NET_GROUP with corresponding alias-ID normalization",
+      "bundle_evidence": "caseInsensitiveTypes constructor; getNormalizedId(e,t,s); Ec and pd near260962",
+      "limit": "Preserve exact actualId/raw id separately and reject normalization collisions in a static profile"
+    },
+    {
+      "id": "pending",
+      "conclusion": "Duplicate same(client,ticket) does not replace stored value. Pending node may settle by removing pend flag. New pending revisions can remove older pending nodes from same client; all-pending chain can preserve initial ticket. Revoke removes matching pending nodes and reactivates prior node, potentially smaller ticket.",
+      "bundle_evidence": "remoteChange at329503 and handleRevoke around303000; research excerpts remote-change.txt and revoke-full.txt",
+      "limit": "Do not implement as generic last-wins or boolean flip; public skill gives abbreviated guidance; full histories need source-faithful tests and domain control handling"
+    },
+    {
+      "id": "delete",
+      "conclusion": "Empty atom payload tombstones; DELETE_DOC object.isDelete controls document deletion; empty DELETE_DOC resurrects; META empty unsafe",
+      "evidence": "official-SKILL.md delete section and installed getDeleteDocLink",
+      "limit": "Actual input has no empty payload/DELETE_DOC; static profile can reject these explicitly while retaining source"
+    }
+  ],
+  "recommended_next_contract": {
+    "profile": "new native-static-archive-v2, v1 unchanged",
+    "purpose": "read actual unique-record archive without pretending to implement general collaboration replay",
+    "retain": [
+      "source hash and raw source",
+      "exact outer/payload strings",
+      "line and byte locators",
+      "all firstTicket values",
+      "exact raw ids plus explicit normalized identity",
+      "head/client/document identities"
+    ],
+    "acceptance": [
+      "bounded 4MiB source currently fits; document budget explicit e.g.1024 because actual263 exceeds current256",
+      "safe numeric firstTicket and ticket with missing DOCHEAD ticket allowed as current parser",
+      "unique document identities and unique normalized atom identities across whole file",
+      "NET/RULE_SELECTOR retained as native data after exact uppercasing identity check; no topology assertion",
+      "recognized legacy alias handling should follow pinned code or remain explicit unsupported",
+      "do not claim host import/editability, dependency closure or DRC"
+    ],
+    "reject": [
+      "pend even false until semantics contract implemented",
+      "num/client outer overrides unless specified and tested",
+      "EDIT_HEAD and DELETE_DOC histories",
+      "repeated docs or normalized IDs, even if current values equal",
+      "malformed array-id JSON, unsafe integers, duplicate JSON keys and surrogates"
+    ],
+    "tests": [
+      "firstTicket retained verbatim including explicit0 vs absent",
+      "263 docs succeeds within declared new limit, limit+1 fails",
+      "NET/RULE_SELECTOR case alias collision rejects",
+      "type-changing same normalized id rejects",
+      "X_SIGNAL_GROUP alias collisions reject or explicitly unsupported",
+      "pend/revoke/edit-head refuse without partial success",
+      "original real source counts/hash unchanged",
+      "v1 continues original rejection behavior"
+    ]
+  },
+  "scope_limits": [
+    "Static research does not establish semantic correctness of every primitive payload.",
+    "No production files changed, host application not run, no authority records modified.",
+    "Full original input remains private runtime."
+  ],
+  "actual_official_validator": {
+    "exit_code": 1,
+    "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "validator_sha256": "e12fc7236994624d762cd92946010e4c287978b6635187cbd16650a31f78c2ce",
+    "stdout_sha256": "a2ba6aec2976a2f5c41bd24a4a62eed54c869ddaa0e36c1ae1676022278edbba",
+    "scope": "Unmodified real EPRU using existing official source validator; not host or engineering acceptance",
+    "ok": false,
+    "summary": {
+      "error": 187,
+      "warning": 0,
+      "info": 0,
+      "byCode": {
+        "SCHEMA_REQUIRED": 187
+      }
+    },
+    "result_keys": [
+      "ok",
+      "input",
+      "docs",
+      "summary",
+      "problems"
+    ],
+    "document_count": 263,
+    "required_field_counts": {
+      "layerBrightness": 116,
+      "folder": 3,
+      "source": 1,
+      "footprintPrimitives": 67
+    },
+    "doc_type_problem_counts": {
+      "FOOTPRINT": 115,
+      "BOARD": 1,
+      "SCH": 1,
+      "SCH_PAGE": 1,
+      "PCB": 69
+    },
+    "source_modified": false,
+    "interpretation": "Strict schema compatibility gaps in original historical input; not proof of source corruption or host rejection. No fields were added."
+  }
+}
