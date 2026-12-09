@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Replay plan for unreviewed wish candidate inspection",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "candidate_id", "requirements_id", "run_record_id", "dependencies", "implementation", "kernel_sha256", "supersedes"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1}, "kind": {"const": "wish-inspection-plan"},
+    "candidate_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "requirements_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "run_record_id": {"$ref": "#/$defs/hash"}, "kernel_sha256": {"$ref": "#/$defs/hash"},
+    "implementation": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/hash"}},
+    "dependencies": {"type": "array", "minItems": 7, "maxItems": 128, "items": {"type": "object"}},
+    "supersedes": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false,
+          "required": ["plan_record_id", "inspection_record_id", "plan_sha256", "inspection_sha256"],
+          "properties": {"plan_record_id": {"$ref": "#/$defs/hash"}, "inspection_record_id": {"$ref": "#/$defs/hash"},
+            "plan_sha256": {"$ref": "#/$defs/hash"}, "inspection_sha256": {"$ref": "#/$defs/hash"}}}
+      ]
+    }
+  },
+  "$defs": {"hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}

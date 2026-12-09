@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Caller-declared model run inputs; no model execution or semantic acceptance",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "run_id", "wish_id", "source", "prompt", "stdout", "stderr", "response_schema", "model", "runtime", "settings", "process", "normalization"],
+  "properties": {
+    "schema_version": {"const": 1, "type": "integer"}, "kind": {"const": "wish-run-bundle"},
+    "run_id": {"$ref": "#/$defs/id"}, "wish_id": {"$ref": "#/$defs/id"},
+    "source": {"$ref": "#/$defs/path"}, "prompt": {"$ref": "#/$defs/path"},
+    "stdout": {"$ref": "#/$defs/path"}, "stderr": {"$ref": "#/$defs/path"},
+    "response_schema": {"$ref": "#/$defs/path"},
+    "model": {"$ref": "#/$defs/identity"}, "runtime": {"$ref": "#/$defs/identity"},
+    "settings": {"type": "object", "maxProperties": 64},
+    "process": {
+      "type": "object", "additionalProperties": false,
+      "required": ["state", "returncode", "elapsed_seconds"],
+      "properties": {
+        "state": {"enum": ["completed", "timeout", "failed"]},
+        "returncode": {"type": ["integer", "null"]},
+        "elapsed_seconds": {"type": ["number", "null"], "minimum": 0}
+      }
+    },
+    "normalization": {"enum": ["none", "llama-eot-v1"]}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "path": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S"},
+    "identity": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "revision", "sha256"],
+      "properties": {
+        "identity": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
+        "revision": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

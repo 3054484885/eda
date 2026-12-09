@@ -1,3 +1,15 @@
 # Preserve the exact upstream bytes recorded in provenance.json on Windows.
 third_party/nlohmann-json/json.hpp -text
 third_party/nlohmann-json/LICENSE.MIT -text whitespace=-blank-at-eol
+
+# Wish replay binds these exact trusted bytes; keep checkouts stable across Git newline settings.
+scripts/wish_candidate_store.py text eol=lf
+scripts/wish_candidates.py text eol=lf
+scripts/range_constraints.py text eol=lf
+scripts/component_screen.py text eol=lf
+knowledge/schemas/wish-run-bundle-v1.schema.json text eol=lf
+knowledge/schemas/wish-inspection-plan-v1.schema.json text eol=lf
+knowledge/schemas/wish-candidates-v1.schema.json text eol=lf
+knowledge/schemas/range-request-v1.schema.json text eol=crlf
+knowledge/schemas/range-result-v1.schema.json text eol=crlf
+knowledge/schemas/product-requirements-v1.schema.json text eol=crlf
