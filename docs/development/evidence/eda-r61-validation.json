@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R61",
+  "date": "2026-12-09",
+  "source_url": "https://oshwhub.com/api/project/401aa32ddfe64a9080826e7a7fc48397/proImages",
+  "source_sha256": "ad33db95ae558d1c9fb48c0fd7871da2f3b688d624ab5491e82ca5e2941a13e6",
+  "scope": "Public metadata BOM comparison only; no native topology, stackup or electrical validation",
+  "input_artifacts": {
+    "detail-page.js": {
+      "sha256": "750fef25fdbdd01667eb52bdf79377944c6cfaf410a558cc35a7ef4bb5fd96cc",
+      "bytes": 76182
+    },
+    "xuemeng-pro-images.json": {
+      "sha256": "ad33db95ae558d1c9fb48c0fd7871da2f3b688d624ab5491e82ca5e2941a13e6",
+      "bytes": 89313
+    },
+    "pro-editor.html": {
+      "sha256": "7187c7335e44018040557c035f166f3745296cf3491aad385abb74ff2451a6d3",
+      "bytes": 540
+    },
+    "audit_public_metadata.py": {
+      "sha256": "4250f71d3f895f767d4964d6903141b19f78b5eb5d7dc8e8f6d2c98358cfee44",
+      "bytes": 3460
+    },
+    "metadata-audit.json": {
+      "sha256": "1125f3c194cb0adbf170d7df3774e59ab8320aa64bccbe60ee954ecac2f6ce6e",
+      "bytes": 20762
+    }
+  },
+  "boards": [
+    {
+      "source_pointer": "/result/boards/0",
+      "name": "V6.1_4L",
+      "schematic_uuid": "73760b805e324a2389b997d27f996231",
+      "pcb_uuid": "94eb8df294ff49578931e53f0817bb3f",
+      "schematic_title": "V6.1(已废弃)",
+      "pcb_title": "Powe_V6.1_4Layer",
+      "bom_project_uuid": "d153091711fe4c439c951ef40ac214d0",
+      "schematic_rows": 88,
+      "pcb_rows": 88,
+      "schematic_designators": 192,
+      "pcb_designators": 192,
+      "sch_only": [
+        "U146"
+      ],
+      "pcb_only": [
+        "U141"
+      ],
+      "duplicates": {
+        "sch": [],
+        "pcb": []
+      },
+      "row_issues": {
+        "sch": [],
+        "pcb": []
+      },
+      "unknown_mpn": {
+        "sch": [
+          "MP1",
+          "MP3",
+          "MP4",
+          "MP5",
+          "R279",
+          "TP3"
+        ],
+        "pcb": [
+          "MP1",
+          "MP3",
+          "MP4",
+          "MP5",
+          "R279",
+          "TP3"
+        ]
+      },
+      "layer_stackup": "not-present-in-response",
+      "native_project": "not-acquired",
+      "difference_counts": {
+        "designators": 1,
+        "mpn": 1,
+        "footprint": 1,
+        "supplier_part": 1
+      },
+      "difference_examples": [
+        {
+          "designator": "C284",
+          "fields": [
+            "mpn",
+            "footprint",
+            "supplier_part"
+          ],
+          "sch": {
+            "row": 31,
+            "mpn": "CSA0603X5R105K500JT",
+            "footprint": "IND-SMD_MHCC06030-8R2M-R7",
+            "supplier_part": "C20070310"
+          },
+          "pcb": {
+            "row": 57,
+            "mpn": "CGA0603X5R105K500JT",
+            "footprint": "C0603",
+            "supplier_part": "C6119852"
+          }
+        }
+      ]
+    },
+    {
+      "source_pointer": "/result/boards/1",
+      "name": "V6.2_rebuilt",
+      "schematic_uuid": "d59d1e23a67c4de8adae48aa5cff1063",
+      "pcb_uuid": "17576c56b27e4a908e847562fb223fba",
+      "schematic_title": "V6.2",
+      "pcb_title": "Powe_V6.2_rebuilt",
+      "bom_project_uuid": "ff48b2f5047e4c8681fb63e8c373289a",
+      "schematic_rows": 93,
+      "pcb_rows": 93,
+      "schematic_designators": 191,
+      "pcb_designators": 191,
+      "sch_only": [],
+      "pcb_only": [],
+      "duplicates": {
+        "sch": [],
+        "pcb": []
+      },
+      "row_issues": {
+        "sch": [],
+        "pcb": []
+      },
+      "unknown_mpn": {
+        "sch": [
+          "MP1",
+          "MP3",
+          "MP4",
+          "MP5",
+          "R279"
+        ],
+        "pcb": [
+          "MP1",
+          "MP3",
+          "MP4",
+          "MP5",
+          "R279"
+        ]
+      },
+      "layer_stackup": "not-present-in-response",
+      "native_project": "not-acquired",
+      "difference_counts": {
+        "designators": 38,
+        "mpn": 0,
+        "footprint": 38,
+        "supplier_part": 0
+      },
+      "difference_examples": [
+        {
+          "designator": "C181",
+          "fields": [
+            "footprint"
+          ],
+          "sch": {
+            "row": 59,
+            "mpn": "CGA0603X7R104K500JT",
+            "footprint": "C0603",
+            "supplier_part": "C6119867"
+          },
+          "pcb": {
+            "row": 73,
+            "mpn": "CGA0603X7R104K500JT",
+            "footprint": "C0603_1",
+            "supplier_part": "C6119867"
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Public metadata only; no full native engineering, topology, stackup, host save/reload, ERC/DRC or simulation",
+    "Different footprint names do not establish different geometry",
+    "No production behavior changed; full regression not rerun",
+    "No model invocation or accuracy evaluation; no independent human review",
+    "Community project identity is not necessarily BOM project_uuid; no substitution performed"
+  ]
+}
