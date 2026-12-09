@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R64",
+  "title": "显式电源愿望条款接入需求筛查",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "S01显式电源范围候选入口；不关闭自由语言理解、自主选型、嘉立创工程或赛题验收。",
+  "work_completed": [
+    "新增保留原话与逐条码点偏移的电源条款候选入口，输出既有product-requirements-v1。",
+    "未知、否定、备选、重复、工况及未实现成本/层数等要求保留required，既有消费者不会把其当通过。",
+    "复用C++20数值内核和原基座需求导入/模块筛查，无第二存储、无宿主写入。"
+  ],
+  "problems": [
+    "先前筛查器仅接收调用者编写JSON，缺少用户原话入口。",
+    "局部正则提取会漏掉否定、限定语或未支持硬约束；模块输入不能自动等同器件供电。",
+    "自由构想、复杂工况及真实四层工程仍未验收。"
+  ],
+  "solutions": [
+    "整条匹配有限语法，其余内容完整扣留，32条及4096码点超限拒绝。",
+    "区分input_voltage与supply_voltage，不推定温度/负载；重复参数全部待澄清。",
+    "候选输出显式标记工程未授权，后续模型需接受同样的覆盖和冲突核验。"
+  ],
+  "validation": [
+    "10项针对性测试通过，6.505秒；AI复审另行运行10项通过，6.339秒，非人审。",
+    "最终代码整仓Python 671项通过，570.385秒；较早669项回归为修正前启动的中间记录。",
+    "实际CLI保留3条范围和四层板/成本2条待处理要求；合成消费者返回2项needs-evidence、空shortlist、selection not-made。",
+    "合成消费库重建索引并doctor通过，核查22条记录；未执行模型或EDA宿主。"
+  ],
+  "remaining_limits": [
+    "仅中文明确标签和闭区间语法；不是自由语言LLM。",
+    "没有结构/成本求解、产品架构、芯片选择、真实工程生成或ERC/DRC。",
+    "合成消费实验不是模型准确率或真实电源验收；AI审查只覆盖受限入口，不是人审或宿主验证。",
+    "新增诊断草稿未独立入库；requirements经既有导入保存完整product_intent，消费不使用额外偏移。"
+  ],
+  "research_basis": [
+    "DocEDA分层表示仅作原文/解释分离动机；未复现其算法或结果。",
+    "MuaLLM、BEIR、Lost in the Middle和Hardware Descriptions本轮未执行模型或检索实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/wish-intake-v1.md",
+    "docs/development/evidence/eda-r64-validation.json",
+    "docs/development/audits/eda-r64-alignment.json",
+    "scripts/wish_intake.py",
+    "tests/test_wish_intake.py"
+  ],
+  "next_goals": [
+    "接模型候选意图拆解，验证完整覆盖、矛盾与未知识别，不能以有限语法代替S01验收。",
+    "取得完整真实专业版工程并核验模块/器件适用性、正常宿主D盘隔离、保存重开与逐脚回读。"
+  ]
+}

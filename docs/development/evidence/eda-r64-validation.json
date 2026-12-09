@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R64",
+  "date": "2026-12-09",
+  "scope": "Bounded explicit power clauses consumed by existing requirements/screening; synthetic evidence only",
+  "tests": {
+    "target": {
+      "passed": 10,
+      "seconds": 6.505
+    },
+    "python_final": {
+      "passed": 671,
+      "seconds": 570.385,
+      "result": "OK"
+    },
+    "earlier_run": {
+      "passed": 669,
+      "seconds": 560.191,
+      "scope": "Started before numeric-budget fix; intermediate result, not final source acceptance"
+    }
+  },
+  "actual_cli": {
+    "input": "输入电压9~24V；输出电压5~5V；输出电流0~3A；四层板；成本不超过30元",
+    "range_candidates": 3,
+    "unimplemented_required": 2,
+    "engineering_authorized": false
+  },
+  "consumer_experiment": {
+    "kind": "synthetic-development-only",
+    "source": "Developer-authored PDF and ENET fixtures; no real chip",
+    "shortlist": [],
+    "selection_decision": "not-made",
+    "candidate_states": [
+      "needs-evidence",
+      "needs-evidence"
+    ],
+    "index_doctor": {
+      "ok": true,
+      "records_checked": 22
+    }
+  },
+  "review": {
+    "kind": "AI code review, not human",
+    "agent": "r64_review",
+    "observed_final": "10 targeted tests passed in 6.339s; two suggestions repaired",
+    "limits": [
+      "No junction-race, whole-suite, model or EDA verification by reviewer"
+    ]
+  },
+  "artifacts": {
+    "scripts/wish_intake.py": {
+      "bytes": 5225,
+      "sha256": "150095910d93098eac7c25a269635ec011632f46f991cc0acc9ef6d8953c900f"
+    },
+    "tests/test_wish_intake.py": {
+      "bytes": 6647,
+      "sha256": "9fe4046cc092c97578e6643614744e5fa493dadabbdc343c66d8107c29faaaa1"
+    },
+    "docs/knowledge/wish-intake-v1.md": {
+      "bytes": 4066,
+      "sha256": "1b2eb90a8afa3637c040ee73d6189ce47b5cbd0648d767dce6c13a2ce4214ef1"
+    },
+    ".runtime/r64/target-tests.log": {
+      "bytes": 1544,
+      "sha256": "fc3a9e22907ba8b21f67bf284746248c6dff2e3e21ebb3d099a181b877ee0ef4"
+    },
+    ".runtime/r64/power-wish/draft.json": {
+      "bytes": 2221,
+      "sha256": "4d17c11b0a8bafc29e23c23e24ec15fddde5c211c2d07e17032173aa73605d78"
+    },
+    ".runtime/r64/power-wish/requirements.json": {
+      "bytes": 1355,
+      "sha256": "36e5be923c325adecc1d0c0d1dde6ab1925a40a381362af0c3d3ad04fd6a9cfe"
+    },
+    ".runtime/r64/consumer-run/result.json": {
+      "bytes": 49750,
+      "sha256": "1812663327341f693aea41d3de83197605988698c68bb7d4047f71eb00fce8a6"
+    },
+    ".runtime/r64/consumer-index.log": {
+      "bytes": 567,
+      "sha256": "819b6440e354a066eb2a8003168d62090e5764fc8d8a70a4141d0d08e23222c4"
+    },
+    ".runtime/r64/consumer-doctor.log": {
+      "bytes": 749,
+      "sha256": "1984bcbf088ed5fe8c1ccb4af1643593ab6e830b70fc9647405611c316ece62d"
+    },
+    ".runtime/range-k1-kernel/build/eda_range_cli.exe": {
+      "bytes": 155136,
+      "sha256": "4125f00cee9e025f0787eb7d51b6157c8ee897d16090abe42fb151ec18a9b5b1"
+    },
+    ".runtime/r64/python-final-tests.log": {
+      "bytes": 109224,
+      "sha256": "a492cf0679c17f7a5d6b86600fdbad72e69ca2138c3d66ee718bc9cfd3052893"
+    },
+    ".runtime/r64/python-tests.log": {
+      "bytes": 108916,
+      "sha256": "8cfd4c7eb48c672b0d5ae39d78064dcd2e5c7a4428d282bc45db2a2f0b8cd61d"
+    }
+  },
+  "publication_scope": {
+    "include": [
+      "Source",
+      "Tests",
+      "Chinese contract and architecture updates",
+      "Validation summaries and alignment audit",
+      "Progress JSON and generated Markdown"
+    ],
+    "exclude": [
+      "Private runtime and synthetic store",
+      "Original licensed documents",
+      "Credentials",
+      "Model assets"
+    ]
+  },
+  "limits": [
+    "Explicit Chinese whole-clause grammar only; no LLM or accuracy evaluation",
+    "No actual chip/module selection, circuit generation, PCB, manufacturing or host acceptance",
+    "Unsupported constraints remain required; conditions not inferred",
+    "Official contest reference is retained R60 snapshot, not fresh R64 retrieval"
+  ]
+}
