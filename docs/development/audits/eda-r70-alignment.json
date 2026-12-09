@@ -1,0 +1,131 @@
+{
+  "baseline_commit": "ff9bde5f830cf3993b779bcd5eebf9def8b7eeb8",
+  "challenge_alignment": [
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "一句产品构想拆解功能/器件/成本/结构",
+      "status": "incomplete"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "生成可编辑原理图/PCB/BOM/全套制造文件",
+      "status": "not-validated"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "原工程精准增量改版并保留锁定约束",
+      "status": "partial-prerequisite"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "电气规则/可制造/受影响关键指标闭环复验",
+      "status": "incomplete"
+    },
+    {
+      "evidence": "Chinese R70 feedback and platform evidence added; publication commit/remote to be checked after commit.",
+      "requirement": "公开中文README/目标验收表/连续开发记录",
+      "status": "partial"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "至少三个可运行案例及命令/预期",
+      "status": "development-cases-documented"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "真实演示视频及条件变化/异常处理",
+      "status": "missing"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "参赛话题",
+      "status": "readme-present"
+    },
+    {
+      "evidence": "R70 is finite platform-startup/download investigation; no new hardware, model, user case or contest-delivery acceptance. Existing evidence retains its original scope.",
+      "requirement": "AI Agent模型厂商/名称/版本/样例/命令和运行记录",
+      "status": "no-new-model-run"
+    }
+  ],
+  "conclusion": "R70 narrows the real-host startup and package-acquisition conditions; no host acceptance or milestone exit is established.",
+  "date": "2026-12-10",
+  "evidence_refs": [
+    "docs/eda/host-startup-r70.md",
+    "docs/development/evidence/eda-r70-host-startup.json"
+  ],
+  "next_required_evidence": [
+    "authenticated official package saved on D",
+    "supported ordinary all-D startup and actual write observation",
+    "official CLI session identity and editable project roundtrip",
+    "real four-layer manufacturing and physical lock-preserving revision"
+  ],
+  "official_source": {
+    "evidence_type": "Decoded HTTP HTML content saved as UTF8; not raw wire bytes or signed rules",
+    "observed_on_local_date": "2026-12-10",
+    "private_path": ".runtime/r68/contest.html",
+    "response_sha256": "31b270e5dd18307aec948c984cd02bf6344e1c524eda7e3b14a03b2259168461",
+    "scope": "Reused R68 decoded contest-page snapshot; contest rule freshness not rechecked in R70. Fresh R70 platform web observations are separately hashed.",
+    "status": 200,
+    "transport": "PowerShell Invoke-WebRequest",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem"
+  },
+  "paper_alignment": {
+    "engineering_decisions": [
+      "ordinary official-host integration and D-drive boundary",
+      "source and HTTP/application status distinction"
+    ],
+    "not_reproduced": [
+      "DocEDA extraction",
+      "MuaLLM RAG",
+      "BEIR independent evaluation",
+      "Lost in the Middle position experiment",
+      "Hardware Descriptions vendor extraction"
+    ],
+    "organization_inspiration": []
+  },
+  "phase_id": "EDA-R70",
+  "plan_alignment": {
+    "components": [
+      "S06",
+      "S07",
+      "S10"
+    ],
+    "milestones": [
+      "M4",
+      "M5"
+    ],
+    "experiments": [],
+    "decision": "prioritize-real-official-desktop-host",
+    "actual_consumer": "existing adapters/jlceda official-host session and project read/save/reopen path",
+    "progress": "Actual installed bridge identity and official newer-package login requirement identified.",
+    "unclosed": "All original M0-M6 exits, editable four-layer case, selection and manufacture remain open."
+  },
+  "platform_alignment": {
+    "platform": "嘉立创EDA专业版",
+    "decision": "ordinary desktop host retained as target",
+    "existing_paths": [
+      "adapters/jlceda",
+      "docs/eda/source-preflight-adapter.md",
+      "docs/eda/host-startup-r70.md"
+    ],
+    "performed_cli_steps": [],
+    "performed_host_steps": [],
+    "observations": [
+      "installed app.js read-only hash/static review",
+      "official download-page JS endpoint inspection",
+      "HTTP200 application422 login-required response"
+    ],
+    "host_constraint": "Installed 4.1.117 ordinary all-D startup not established; page-listed 4.1.128 package not obtained.",
+    "next_consumer": "official package offline startup-root inspection then actual desktop roundtrip",
+    "unperformed_host_steps": [
+      "open",
+      "save",
+      "reopen",
+      "netlist readback",
+      "ERC/DRC",
+      "manufacturing export"
+    ]
+  },
+  "reviewer_kind": "root AI integration audit; not human or independent validation",
+  "schema_version": 1
+}

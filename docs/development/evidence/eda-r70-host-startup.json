@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R70",
+  "date": "2026-12-10",
+  "scope": "Finite installed-host static review and unauthenticated official download endpoint observation; no host or installer executed.",
+  "installed": {
+    "version": "4.1.117.3627a1cf",
+    "app_js_sha256": "a80e434ca9c01b0c6986acd6a82b6709247555a624194c5a3de5388b795e7796",
+    "ordinary_all_d_startup": "not-established",
+    "review_kind": "AI read-only static review, not dynamic acceptance"
+  },
+  "bridge_observation": {
+    "identity": "space-stripped app name + first 8 hex characters of SHA256(actual userData)",
+    "windows_transport": "named pipe",
+    "implication": "host and CLI actual identity must agree; moving a file does not establish this"
+  },
+  "page_observation": {
+    "url": "https://lceda.cn/page/download",
+    "windows_x64_version_listed": "4.1.128",
+    "package_obtained": false
+  },
+  "download_endpoint": {
+    "request_uri": "https://lceda.cn/api/files/download-url?uri=%2Ffiles%2Flceda-pro-windows-x64-4.1.128.exe",
+    "observed_at": "2026-12-10T01:47:43.7536626+08:00",
+    "http_status": 200,
+    "application_success": false,
+    "application_code": 422,
+    "message": "尚未登录，请登录后再试",
+    "authenticated": false,
+    "result": "login-required-no-package-url"
+  },
+  "prior_failed_probe": {
+    "method": "HEAD",
+    "url": "https://lceda.cn/files/lceda-pro-windows-x64-4.1.128.exe",
+    "http_status": 404,
+    "scope": "Earlier guessed static endpoint failed; not evidence for real endpoint availability"
+  },
+  "private_evidence": [
+    {
+      "private_path": ".runtime/r70/cli.html",
+      "bytes": 713546,
+      "sha256": "a849356eb1dfb24763261a0a8c9a0dd3147a1d857b6fa148640ca57cf514e2c9"
+    },
+    {
+      "private_path": ".runtime/r70/download.html",
+      "bytes": 542906,
+      "sha256": "414a212f19f257ca05ed53aa32f01bf15125d2471de8281e830ab396120da0e8"
+    },
+    {
+      "private_path": ".runtime/r70/home-page-download.js",
+      "bytes": 250371,
+      "sha256": "0bd7be0ed4e54ff5d244999a5f6acaf5afab0160af0389a0a78c5e3aaf7d4fc6"
+    },
+    {
+      "private_path": ".runtime/r70/download-response-observed.json",
+      "bytes": 107,
+      "sha256": "737d710b3256ab7578a6e3229ca6208ef3e063e520325df30e4536ab8089dd9c"
+    },
+    {
+      "private_path": ".runtime/r70/download-request-metadata.json",
+      "bytes": 373,
+      "sha256": "86d0c908d21e559a4976d59ca279325026005769949a24728a4389dd31859f5f"
+    },
+    {
+      "private_path": ".runtime/r70/host-review-summary.json",
+      "bytes": 17448,
+      "sha256": "6654b46a49c1b805ffa977f66d3d211d1cae828bc287fc3c4fc0e06574acaca2"
+    }
+  ],
+  "byte_scope": "HTML/JS decoded response text saved locally; not raw HTTP wire bytes or publisher signature. Hashes bind local artifacts only.",
+  "actions_not_performed": [
+    "new-package download",
+    "extractor or installer execution",
+    "GUI/CLI/daemon launch",
+    "vendor/global HOME/Known Folder/license edits",
+    "save/reopen/readback",
+    "ERC/DRC/manufacturing export"
+  ],
+  "implementation_changes": false,
+  "full_regression": "not-rerun-documents-only; R69 results not relabelled R70",
+  "acceptance": "incomplete"
+}
