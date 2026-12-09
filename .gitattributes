@@ -13,3 +13,5 @@ knowledge/schemas/wish-candidates-v1.schema.json text eol=lf
 knowledge/schemas/range-request-v1.schema.json text eol=crlf
 knowledge/schemas/range-result-v1.schema.json text eol=crlf
 knowledge/schemas/product-requirements-v1.schema.json text eol=crlf
+scripts/wish_requirements.py text eol=lf
+knowledge/schemas/wish-requirement-review-v1.schema.json text eol=lf

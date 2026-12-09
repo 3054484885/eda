@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Declared review of an exact wish inspection, never engineering approval",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "requirements_id", "inspection_record_id", "inspection_sha256", "reviewer", "decisions", "corrected_response", "additional_questions", "diagnostic_conditions"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "kind": {"const": "wish-requirement-review"},
+    "requirements_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "inspection_record_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "inspection_sha256": {"$ref": "#/$defs/hash"},
+    "reviewer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "identity"],
+      "properties": {
+        "kind": {"enum": ["ai", "human"]},
+        "identity": {"$ref": "#/$defs/text"}
+      }
+    },
+    "decisions": {
+      "type": "array", "maxItems": 24,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["claim_id", "claim_sha256", "action", "replacement_claim_ids"],
+        "properties": {
+          "claim_id": {"$ref": "#/$defs/id"},
+          "claim_sha256": {"$ref": "#/$defs/hash"},
+          "action": {"enum": ["retain", "replace"]},
+          "replacement_claim_ids": {
+            "type": "array", "minItems": 1, "maxItems": 24,
+            "uniqueItems": true, "items": {"$ref": "#/$defs/id"}
+          }
+        }
+      }
+    },
+    "corrected_response": {
+      "type": "object",
+      "description": "Runtime validates the complete object using the existing canonical wish-candidates-v1 schema; no duplicate assertion schema or network references."
+    },
+    "additional_questions": {"type": "array", "maxItems": 24, "items": {"$ref": "#/$defs/text"}},
+    "diagnostic_conditions": {
+      "type": "array", "maxItems": 24,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["claim_id", "conditions", "reason"],
+        "properties": {
+          "claim_id": {"$ref": "#/$defs/id"},
+          "conditions": {
+            "type": "object", "minProperties": 1, "maxProperties": 8,
+            "propertyNames": {"$ref": "#/$defs/text"},
+            "additionalProperties": {"type": ["string", "number", "boolean"]}
+          },
+          "reason": {"$ref": "#/$defs/text"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "text": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S"}
+  }
+}
