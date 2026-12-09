@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R42 新增[库采集到手册编号对照的受控投影](library-capture-projection-v1.md)：完整采集重放、跨库身份、显式子部件选择及逐行扣留，接入 R38 原文来源；成功路径仍为合成验证，真实库/物理对应/四层工程未验收。
+
 EDA-R38 新增[手册来源绑定的库资产对照](library-source-correspondence-v1.md)，保留完整报告重放、字段引用和未知行，当前仅外部诊断且不授权设计。
 
 EDA-R35 新增[封装列报告的模块消费](module-package-pin-consumption-v3.md)：module v3按完整报告重放与完整字段集核对，传递选中封装表逐行状态；依旧not-proven/not-authorized，且仅用合成模块验证消费链。

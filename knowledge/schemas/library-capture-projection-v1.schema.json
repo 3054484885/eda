@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Verified library capture to selected-subpart number projection v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "capture_report", "capture_report_sha256", "request", "capture_validation", "state", "selected_subpart", "selection_scope", "subparts", "footprint", "normalized_assets", "shortages", "implementation_sha256", "schema_sha256", "assets_schema_sha256", "physical_pin_correspondence", "completeness", "design_use", "producer_assurance", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "library-capture-projection"},
+    "capture_report": {"type": "object", "description": "Complete original parsed capture; independently checked by verify_jlceda_library."},
+    "capture_report_sha256": {"$ref": "#/$defs/hash"},
+    "request": {"$ref": "#/$defs/request"},
+    "capture_validation": {"type": "object"},
+    "state": {"enum": ["capture-incomplete", "selection-required", "empty-inventory", "projected-candidate"]},
+    "selected_subpart": {"type": ["string", "null"]},
+    "selection_scope": {"const": "selected-subpart-vs-full-returned-footprint"},
+    "subparts": {"type": "array", "maxItems": 128, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["subpart", "trace_index", "selected", "pins"],
+      "properties": {
+        "subpart": {"type": ["string", "null"]},
+        "trace_index": {"type": "integer", "minimum": 0},
+        "selected": {"type": "boolean"},
+        "pins": {"type": "array", "items": {"$ref": "#/$defs/row"}}
+      }
+    }},
+    "footprint": {"oneOf": [{"type": "null"}, {
+      "type": "object", "additionalProperties": false,
+      "required": ["trace_index", "pads"],
+      "properties": {
+        "trace_index": {"type": "integer", "minimum": 0},
+        "pads": {"type": "array", "items": {"$ref": "#/$defs/row"}}
+      }
+    }]},
+    "normalized_assets": {"type": ["object", "null"], "description": "Non-null values validated against library-assets-input-v1 by the producer and complete replay consumer."},
+    "shortages": {"$ref": "#/$defs/strings"},
+    "implementation_sha256": {"$ref": "#/$defs/hash"},
+    "schema_sha256": {"$ref": "#/$defs/hash"},
+    "assets_schema_sha256": {"$ref": "#/$defs/hash"},
+    "physical_pin_correspondence": {"const": "not-proven"},
+    "completeness": {"const": "not-proven"},
+    "design_use": {"const": "not-authorized"},
+    "producer_assurance": {"const": "caller-declared-not-authenticated"},
+    "limitations": {"$ref": "#/$defs/strings"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "strings": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "subpart", "capture_method", "expected_identity"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "subpart": {"type": ["string", "null"], "minLength": 1},
+        "capture_method": {"enum": ["official-read-only-cli", "synthetic-fixture"]},
+        "expected_identity": {
+          "type": "object", "additionalProperties": false,
+          "required": ["manufacturer", "mpn", "package"],
+          "properties": {
+            "manufacturer": {"type": ["string", "null"]},
+            "mpn": {"type": ["string", "null"]},
+            "package": {"type": ["string", "null"]}
+          }
+        }
+      }
+    },
+    "row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["item_index", "item_id", "raw_number", "state", "reasons", "normalized_number"],
+      "properties": {
+        "item_index": {"type": "integer", "minimum": 0},
+        "item_id": {"type": "string", "minLength": 1},
+        "raw_number": {"type": "string"},
+        "state": {"enum": ["candidate", "withheld"]},
+        "reasons": {"$ref": "#/$defs/strings"},
+        "normalized_number": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

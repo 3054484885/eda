@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R42",
+  "date": "2026-12-09",
+  "scope": "Full library trace projection and source-bound diagnostic consumption; synthetic success and historical real disconnected input",
+  "model": "None; deterministic trace replay and number projection",
+  "focused_tests": {
+    "count": 13,
+    "seconds": 5.843,
+    "exit_code": 0,
+    "private_log": ".runtime\\r42-validation\\focused.log",
+    "log_sha256": "5384cde9048fe63e7e61fcc44a00a5dea9e4b534a5728980dd4cc072cdc4faf6"
+  },
+  "experiment": {
+    "results": {
+      "historical-disconnected": {
+        "assets_available": false,
+        "report_sha256": "03cc0a5b33dd340785c8a8e9d9f86a47ad389b2623cfe040e4d64c3f82739c6d",
+        "roundtrip": {
+          "backup_files": 4,
+          "original_doctor_ok": true,
+          "report_record_id": "3c01a68810e37ecd7ea7286935f7fa508383275eadce8ae8a2ed884ec70fb2d3",
+          "report_state": "capture-incomplete",
+          "restored_doctor_ok": true,
+          "scope": "Diagnostic JSON archive and restore; not host or engineering acceptance",
+          "search_units": 0,
+          "source_bytes_equal": true,
+          "state_preserved": true,
+          "template_record_id": "fa6a8467a9e2c3ae2a1c2e06485b0f1ba082285c5917d07bb4fdaafcc4b0d56e"
+        },
+        "shortages": [
+          "capture-incomplete-no-partial-assets"
+        ],
+        "state": "capture-incomplete"
+      },
+      "source-comparison": {
+        "candidates": [
+          {
+            "number": "1",
+            "state": "number-equivalent-candidate"
+          },
+          {
+            "number": "2",
+            "state": "number-equivalent-candidate"
+          }
+        ],
+        "design_use": "not-authorized",
+        "identity": "exact",
+        "report_sha256": "31b811ab5789d4b6cb8339e8e9dd9fb91f20478fe3e9fceff52517b8b03a18e4",
+        "restore_equal": true,
+        "restored_doctor_ok": true,
+        "source_revision": "A",
+        "state": "compared-candidate",
+        "unresolved_rows": [
+          {
+            "block_id": "package-module-table",
+            "evidence": {
+              "block_id": "package-module-table",
+              "page": 1,
+              "quote": " |  | Exposed pad | Read note",
+              "structure_record_id": "6176b0b8f6782e9fed79cc5dc47965a6a34ffcd2721d5a1b2f2016420033aef7"
+            },
+            "page": 1,
+            "raw_cells": [
+              "",
+              "",
+              "Exposed pad",
+              "Read note"
+            ],
+            "row": 3,
+            "state": "unresolved-identifier"
+          }
+        ]
+      },
+      "synthetic": {
+        "assets_available": true,
+        "report_sha256": "b6352a2819c3c0ebee920b6668dc8d5cdddf232f1a6ad128e675d4079854d916",
+        "roundtrip": {
+          "backup_files": 4,
+          "original_doctor_ok": true,
+          "report_record_id": "4a54bc943a3811b3bc424ff9c12b10df4bf455cca6aa89fe4bfdeec4fb53be8b",
+          "report_state": "projected-candidate",
+          "restored_doctor_ok": true,
+          "scope": "Diagnostic JSON archive and restore; not host or engineering acceptance",
+          "search_units": 0,
+          "source_bytes_equal": true,
+          "state_preserved": true,
+          "template_record_id": "fa6a8467a9e2c3ae2a1c2e06485b0f1ba082285c5917d07bb4fdaafcc4b0d56e"
+        },
+        "shortages": [
+          "unselected-subparts-not-merged"
+        ],
+        "state": "projected-candidate"
+      }
+    },
+    "scope": "Synthetic assets/source and historical real disconnected report; no current live host or accuracy measurement"
+  },
+  "experiment_summary_sha256": "679987229463a6c2def25c6086ab572e24e325f4a0beceec2d28ea007546c2e5",
+  "review": {
+    "kind": "read-only AI code review, not human verification",
+    "blocking_findings": 0,
+    "reviewer_test_count": 12,
+    "seconds": 5.225,
+    "scope": "Implementation/schema/source integration before one additional archive test; final root focused suite has 13 tests",
+    "notes": [
+      "Capture method is a caller declaration, not host authentication.",
+      "Canonical JSON hash differs from raw file byte hash."
+    ]
+  },
+  "implementation_sha256": {
+    "scripts/library_capture_projection.py": "eebaa6625b681745a2d6e318efc5ee74080d019668a30182172d20cb44bf35f5",
+    "knowledge/schemas/library-capture-projection-v1.schema.json": "9ce48045b8baf7eebce71c31a2c0ac3caa43fa955b10ddadb10370833e2c5c49",
+    "tests/test_library_capture_projection.py": "7b673666ea920124c03587b70695fa82e876fbb01af04d0aa41d3b4575cedca2"
+  },
+  "limits": [
+    "Successful assets and source integration are synthetic; no current live host success.",
+    "Historical disconnected report reuse is not a fresh connection probe.",
+    "Only one selected subpart compared with full returned footprint; no physical pin-pad proof.",
+    "No model accuracy, independent labels, DRC, simulation or four-layer case acceptance."
+  ],
+  "python_regression": {
+    "count": 600,
+    "seconds": 342.449,
+    "exit_code": 0,
+    "result": "OK",
+    "private_log": ".runtime/r42-validation/unittest.log",
+    "log_sha256": "54632c1918a29a85879001ffd2d3bb6c5d157ed55f82f4b6255d447c8af2dc14"
+  },
+  "cli_runs": [
+    {
+      "input": "synthetic",
+      "state": "projected-candidate",
+      "exit_code": 0,
+      "output_sha256": "b6352a2819c3c0ebee920b6668dc8d5cdddf232f1a6ad128e675d4079854d916"
+    },
+    {
+      "input": "historical-disconnected",
+      "state": "capture-incomplete",
+      "exit_code": 0,
+      "output_sha256": "03cc0a5b33dd340785c8a8e9d9f86a47ad389b2623cfe040e4d64c3f82739c6d"
+    }
+  ]
+}

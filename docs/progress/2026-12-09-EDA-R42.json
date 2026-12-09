@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R42",
+  "title": "完整库采集到手册来源编号诊断的受控投影",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "连接R41完整采集与R38来源诊断，验证跨库/多部件有损映射；真实库、物理对应和四层工程仍待后续。",
+  "work_completed": [
+    "新增版本化JSON请求/投影合同，先独立核对完整捕获，再做显式子部件选择和规范化资产。",
+    "保留完整解析捕获、逐行位置/原编号/扣留原因及未选部件，分别保留三种资产的库UUID。",
+    "新增完整投影重放消费守卫，直接接R38原文来源报告；归档恢复保持状态并隔离检索。"
+  ],
+  "problems": [
+    "旧R38资产输入不能表达多子部件、跨部件共享编号和几何缺失，直接拼接会掩盖覆盖不足。",
+    "采集方式枚举不能认证真实宿主，规范JSON摘要也不等于输入文件字节摘要。",
+    "首次定向测试一项错误文案断言与既有知识库保护入口不同，实际保护已生效。"
+  ],
+  "solutions": [
+    "多部件显式选一部件，未选保留；跨部件共享/重复/空/复合编号扣留，缺失读取或空库存不生成可消费资产。",
+    "固定标注caller-declared-not-authenticated，文档明确规范哈希与原始字节归档的区别。",
+    "修正测试断言后13项定向通过；未以首次失败作为通过证据。"
+  ],
+  "next_goals": [
+    "取得官方宿主真实Device/Symbol/Footprint捕获，逐项核对实际接口响应和精确封装适用性。",
+    "将真实电源手册与用户四层开源工程接入逐脚逐焊盘对照，继续模块理解和工程保存重载验收。"
+  ],
+  "validation": [
+    "13项Python定向测试通过，5.843秒，含实际CLI、失败/歧义/伪造反例、来源消费与恢复。",
+    "只读AI审查无阻塞发现，审查时12项测试通过；主任务之后新增一项归档恢复测试，不冒充人审。",
+    "合成投影与历史真实断连报告分别归档恢复：字节/状态一致、两端doctor通过、零检索单元；断连继续capture-incomplete。",
+    "合成来源对照得到两个编号候选并保留未解决行，备份恢复重算一致；整仓600项测试通过，342.449秒，退出0。"
+  ],
+  "remaining_limits": [
+    "成功资产和手册来源对照均为合成输入；复用历史断连文件不是当前宿主重新探测。",
+    "只选一个Symbol子部件与完整返回Footprint比较，不证明全器件覆盖、物理对应或订货封装适用性。",
+    "无通用模型、独立准确率标签、真实库成功、DRC、整板仿真或四层工程验收；保持not-proven/not-authorized。"
+  ],
+  "research_basis": [
+    "DocEDA/PDF Hardware Descriptions启发原始结构、身份与来源分层，回原文沿用证据架构；投影/重放/哈希为工程决定，没有论文算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/library-capture-projection-v1.md",
+    "docs/knowledge/library-source-correspondence-v1.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "scripts/library_capture_projection.py",
+    "knowledge/schemas/library-capture-projection-v1.schema.json",
+    "tests/test_library_capture_projection.py",
+    "docs/development/evidence/eda-r42-validation.json"
+  ]
+}
