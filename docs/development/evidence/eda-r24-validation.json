@@ -1,0 +1,51 @@
+{
+  "evidence_version": 1,
+  "phase_id": "EDA-R24",
+  "date": "2026-12-09",
+  "repository_branch": "docs/core-architecture",
+  "implementation_version": "1.11.0",
+  "synthetic_validation": {
+    "command": "python -m unittest discover -s tests -v",
+    "result": "passed",
+    "tests_run": 495,
+    "failures": 0,
+    "errors": 0,
+    "duration_seconds": 349.765,
+    "focused_cases": [
+      "test_eprj3_manifest_observation_preserves_structure_and_parentage",
+      "test_eprj3_manifest_observation_rejects_wrong_parent_and_invalid_snapshot"
+    ],
+    "focused_followup_after_search_assertion": {
+      "result": "passed",
+      "tests_run": 2,
+      "failures": 0,
+      "errors": 0,
+      "duration_seconds": 0.191,
+      "verifies": "Derived manifest record is returned by BM25 after index rebuild; duplicate keys and invalid parents/inventory are rejected"
+    }
+  },
+  "private_d_drive_store": {
+    "root": "D:/eda agent/knowledge",
+    "index_rebuild": "passed",
+    "doctor": "passed",
+    "records_checked": 537,
+    "record_errors": 0,
+    "sqlite_integrity": "ok",
+    "implementation_fresh": true,
+    "index_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "units": 5930,
+    "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+    "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+    "config_id": "3ce3975879f68c09774c1329c7d5af664bc657c267d5c49a10002e2c588c5979"
+  },
+  "real_project_validation": "not-run",
+  "host_eda_validation": "not-run",
+  "claims_not_established": [
+    "EPRJ3 cross-version compatibility",
+    "manifest sibling-file or design relationship correctness",
+    "schematic connectivity, PCB geometry, DRC or electrical behavior",
+    "license interpretation or AI recognition accuracy"
+  ]
+}

@@ -37,7 +37,7 @@ import field_semantics as fs
 import retrieval_evaluation as reval
 import semantic_vectors as sv
 
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
@@ -1202,6 +1202,128 @@ def snapshot_project(root, directory, uri, attestation_path=None):
             "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied"}
 
 
+def _manifest_nodes(value):
+    nodes = []
+
+    def visit(current, pointer):
+        if isinstance(current, dict):
+            nodes.append({"pointer": pointer, "json_type": "object", "member_count": len(current)})
+            for key, child in current.items():
+                escaped = str(key).replace("~", "~0").replace("/", "~1")
+                visit(child, pointer + "/" + escaped)
+        elif isinstance(current, list):
+            nodes.append({"pointer": pointer, "json_type": "array", "item_count": len(current)})
+            for index, child in enumerate(current):
+                visit(child, pointer + "/" + str(index))
+        else:
+            kind = "null" if current is None else "boolean" if isinstance(current, bool) else "number" if isinstance(current, (int, float)) else "string"
+            nodes.append({"pointer": pointer, "json_type": kind, "value": current})
+
+    visit(value, "")
+    return nodes
+
+
+def observe_eprj3_manifest(root, snapshot_record_id):
+    """Create an immutable structural JSON observation from a verified full snapshot."""
+    require_write_scope(root)
+    snapshot_record_id = kb.checked_id(snapshot_record_id)
+    snapshot, obj = load_record(root, snapshot_record_id)
+    if snapshot["kind"] != "eda-project-bundle":
+        raise ValueError("Parent record must be an EPRJ3 project bundle")
+    with zipfile.ZipFile(obj) as archive:
+        names = archive.namelist()
+        if len(names) != len(set(names)) or "EVIDENCE-PROJECT-INVENTORY.json" not in names:
+            raise ValueError("Project snapshot inventory is missing or contains duplicate paths")
+        inventory = read_json_from_bytes(archive.read("EVIDENCE-PROJECT-INVENTORY.json"))
+        if not isinstance(inventory, list):
+            raise ValueError("Project snapshot inventory must be an array")
+        inventory_paths = []
+        for item in inventory:
+            if (not isinstance(item, dict) or set(item) != {"path", "size", "sha256"}
+                    or not isinstance(item["path"], str) or not item["path"]
+                    or item["path"].startswith(("/", "\\")) or "\\" in item["path"]
+                    or ".." in item["path"].split("/") or ":" in item["path"]
+                    or isinstance(item["size"], bool) or not isinstance(item["size"], int) or item["size"] < 0
+                    or not re.fullmatch(r"[a-f0-9]{64}", item["sha256"])):
+                raise ValueError("Project snapshot inventory has an invalid entry")
+            inventory_paths.append(item["path"])
+        if len(inventory_paths) != len(set(inventory_paths)):
+            raise ValueError("Project snapshot inventory contains duplicate paths")
+        expected = set(inventory_paths) | {"EVIDENCE-PROJECT-INVENTORY.json"}
+        if "EVIDENCE-EPRJ3-SOURCE-ATTESTATION.json" in names:
+            expected.add("EVIDENCE-EPRJ3-SOURCE-ATTESTATION.json")
+        if set(names) != expected:
+            raise ValueError("Project snapshot entries do not match the archived inventory")
+        for item in inventory:
+            data = archive.read(item["path"])
+            if len(data) != item["size"] or kb.digest(data) != item["sha256"]:
+                raise ValueError("Project snapshot file failed inventory verification: " + item["path"])
+        manifests = [item["path"] for item in inventory if "/" not in item["path"] and item["path"].lower().endswith(".eprj3")]
+        if len(manifests) != 1:
+            raise ValueError("Snapshot root must contain exactly one EPRJ3 manifest")
+        manifest_bytes = archive.read(manifests[0])
+        try:
+            manifest = json.loads(manifest_bytes.decode("utf-8-sig"),
+                                   object_pairs_hook=_unique_json_object,
+                                   parse_constant=_reject_json_constant)
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ValueError("EPRJ3 manifest is not unambiguous UTF-8 JSON") from exc
+        if not isinstance(manifest, dict) or manifest.get("format") != "folder":
+            raise ValueError("Unsupported EPRJ3 folder manifest")
+
+    observation = {
+        "schema_version": 1,
+        "kind": "eprj3-manifest-observation",
+        "assessment": "structural-observation-only",
+        "source": {
+            "snapshot_record_id": snapshot_record_id,
+            "snapshot_object_sha256": snapshot["sha256"],
+            "inventory_sha256": identity(inventory),
+            "manifest_path": manifests[0],
+            "manifest_sha256": kb.digest(manifest_bytes),
+        },
+        "manifest": manifest,
+        "nodes": _manifest_nodes(manifest),
+        "semantic_relationships": "not-inferred",
+    }
+    schema = Path(__file__).resolve().parents[1] / "knowledge/schemas/eprj3-manifest-observation-v1.schema.json"
+    configuration_validator(schema).validate(observation)
+    scratch = Path(root).resolve() / ".runtime" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+        path = Path(tmp) / "manifest-observation.json"
+        path.write_bytes(encode(observation))
+        record_id = kb.add(root, path, "evidence://eprj3-manifest-observation/" + snapshot_record_id,
+                           status="unverified", kind="eda-manifest-observation",
+                           derived_from=snapshot_record_id,
+                           metadata={"manifest_sha256": observation["source"]["manifest_sha256"],
+                                     "assessment": observation["assessment"]})
+    return {"ok": True, "record_id": record_id, "parent_record_id": snapshot_record_id,
+            "manifest_path": manifests[0], "nodes": len(observation["nodes"]),
+            "scope": "Manifest structure only; no component, connectivity, or electrical semantics inferred"}
+
+
+def read_json_from_bytes(data):
+    try:
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_json_object,
+                          parse_constant=_reject_json_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("Archived project inventory is invalid JSON") from exc
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key: " + key)
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value):
+    raise ValueError("Non-standard JSON constant: " + value)
+
+
 @verified_operation
 def doctor(root):
     check = kb.verify(root)
@@ -1311,6 +1433,8 @@ def main():
     p.add_argument("directory", type=Path)
     p.add_argument("--uri", required=True)
     p.add_argument("--attestation", type=Path, help="Versioned JSON source declaration for an open-source EPRJ3 project")
+    p = sub.add_parser("observe-eprj3-manifest")
+    p.add_argument("snapshot_record_id", help="Immutable eda-project-bundle record ID")
     args = parser.parse_args()
     root = args.root.resolve()
     try:
@@ -1355,9 +1479,11 @@ def main():
             result = backup(root, args.destination)
         elif args.command == "snapshot-project":
             result = snapshot_project(root, args.directory, args.uri, args.attestation)
+        elif args.command == "observe-eprj3-manifest":
+            result = observe_eprj3_manifest(root, args.snapshot_record_id)
         else:
             result = restore(args.archive, args.destination)
-    except (ValueError, OSError, KeyError, sqlite3.Error, ImportError, ValidationError) as exc:
+    except (ValueError, OSError, KeyError, sqlite3.Error, ImportError, ValidationError, zipfile.BadZipFile) as exc:
         result = {"ok": False, "error": type(exc).__name__, "message": str(exc)}
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
     return 1 if result.get("ok") is False else 0

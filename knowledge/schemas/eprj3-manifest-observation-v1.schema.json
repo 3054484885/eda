@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:eprj3-manifest-observation-v1",
+  "title": "EPRJ3 manifest structural observation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "assessment", "source", "manifest", "nodes", "semantic_relationships"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "eprj3-manifest-observation"},
+    "assessment": {"const": "structural-observation-only"},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot_record_id", "snapshot_object_sha256", "inventory_sha256", "manifest_path", "manifest_sha256"],
+      "properties": {
+        "snapshot_record_id": {"$ref": "#/$defs/hash"},
+        "snapshot_object_sha256": {"$ref": "#/$defs/hash"},
+        "inventory_sha256": {"$ref": "#/$defs/hash"},
+        "manifest_path": {"type": "string", "minLength": 1},
+        "manifest_sha256": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "manifest": {"type": "object"},
+    "nodes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/node"}},
+    "semantic_relationships": {"const": "not-inferred"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"},
+    "node": {
+      "type": "object",
+      "required": ["pointer", "json_type"],
+      "properties": {
+        "pointer": {"type": "string"},
+        "json_type": {"enum": ["object", "array", "string", "number", "boolean", "null"]},
+        "member_count": {"type": "integer", "minimum": 0},
+        "item_count": {"type": "integer", "minimum": 0},
+        "value": {}
+      },
+      "allOf": [
+        {"if": {"properties": {"json_type": {"const": "object"}}, "required": ["json_type"]}, "then": {"required": ["member_count"], "not": {"anyOf": [{"required": ["item_count"]}, {"required": ["value"]}]}}},
+        {"if": {"properties": {"json_type": {"const": "array"}}, "required": ["json_type"]}, "then": {"required": ["item_count"], "not": {"anyOf": [{"required": ["member_count"]}, {"required": ["value"]}]}}},
+        {"if": {"properties": {"json_type": {"enum": ["string", "number", "boolean", "null"]}}, "required": ["json_type"]}, "then": {"required": ["value"], "not": {"anyOf": [{"required": ["member_count"]}, {"required": ["item_count"]}]}}}
+      ],
+      "additionalProperties": false
+    }
+  }
+}

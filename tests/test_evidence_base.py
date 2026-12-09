@@ -245,6 +245,56 @@ class EvidenceBaseTests(unittest.TestCase):
         with zipfile.ZipFile(obj) as archive:
             self.assertEqual(archive.read("sch/S1/P1.esch2"), b"source bytes")
 
+    def test_eprj3_manifest_observation_preserves_structure_and_parentage(self):
+        project = self.base / "observed-project"
+        project.mkdir()
+        manifest = {
+            "format": "folder", "name": "EPRJ3SearchMarker", "boards": [],
+            "profile": {"boards": [{"source": "", "label/name": None, "notes~raw": [True, 0]}]}
+        }
+        (project / "Demo.eprj3").write_text(json.dumps(manifest), encoding="utf-8")
+        (project / "sch.eprj3data").write_text("sibling", encoding="utf-8")
+        snapshot = eb.snapshot_project(self.root, project, "project://manifest-observation")
+
+        result = eb.observe_eprj3_manifest(self.root, snapshot["record_id"])
+        self.assertTrue(result["ok"])
+        record, path = eb.load_record(self.root, result["record_id"])
+        self.assertEqual(record["kind"], "eda-manifest-observation")
+        self.assertEqual(record["derived_from"], snapshot["record_id"])
+        observation = eb.read_json(path)
+        self.assertEqual(observation["assessment"], "structural-observation-only")
+        self.assertEqual(observation["semantic_relationships"], "not-inferred")
+        self.assertEqual(observation["manifest"]["boards"], [])
+        nodes = {item["pointer"]: item for item in observation["nodes"]}
+        self.assertEqual(nodes["/profile/boards/0/source"]["value"], "")
+        self.assertEqual(nodes["/profile/boards/0/label~1name"]["json_type"], "null")
+        self.assertEqual(nodes["/profile/boards/0/notes~0raw"]["item_count"], 2)
+        repeated = eb.observe_eprj3_manifest(self.root, snapshot["record_id"])
+        self.assertEqual(result["record_id"], repeated["record_id"])
+        eb.build_index(self.root)
+        hits = eb.search(self.root, "EPRJ3SearchMarker", mode="bm25")["results"]
+        self.assertIn(result["record_id"], {item["record_id"] for item in hits})
+
+    def test_eprj3_manifest_observation_rejects_wrong_parent_and_invalid_snapshot(self):
+        document = self.document("not a project")
+        with self.assertRaisesRegex(ValueError, "Parent record"):
+            eb.observe_eprj3_manifest(self.root, document)
+
+        broken = self.base / "broken-snapshot.zip"
+        with zipfile.ZipFile(broken, "w") as archive:
+            archive.writestr("Demo.eprj3", '{"format":"folder"}')
+            archive.writestr("EVIDENCE-PROJECT-INVENTORY.json", "[]")
+        broken_id = kb.add(self.root, broken, "project://broken", kind="eda-project-bundle")
+        with self.assertRaisesRegex(ValueError, "entries do not match"):
+            eb.observe_eprj3_manifest(self.root, broken_id)
+
+        ambiguous = self.base / "duplicate-key-project"
+        ambiguous.mkdir()
+        (ambiguous / "Demo.eprj3").write_text('{"format":"other","format":"folder"}', encoding="utf-8")
+        ambiguous_snapshot = eb.snapshot_project(self.root, ambiguous, "project://duplicate-manifest-key")
+        with self.assertRaisesRegex(ValueError, "unambiguous"):
+            eb.observe_eprj3_manifest(self.root, ambiguous_snapshot["record_id"])
+
     def _attested_project(self):
         repository = self.base / "source-repository"
         project = repository / "power"
