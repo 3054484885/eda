@@ -1,0 +1,163 @@
+{
+  "adapter_sha256": "87ff5ea732b969340260a7f3cd727ae2a2f9120557ffeade4b81963e1fbfc359",
+  "backup_sha256": "a4b350a9e4defff9e185a4d56a1c004b318d53a514b2256af9a2526648fbac75",
+  "baseline_commit": "80d6914c4f1be478edf7610e048bd51d4012f979",
+  "cases": [
+    {
+      "case_id": "ti-tps62160",
+      "counts": {
+        "known": 0,
+        "tables": 61,
+        "unknown": 0
+      },
+      "diagnostic_counts": {
+        "ambiguous-columns": 42,
+        "unsupported-header": 19
+      },
+      "pages": 42,
+      "report_sha256": "b4e4a6ea1b13eba1997b720be29705af9fe18de57fad1691c6078514c65623a3",
+      "source_bytes": 2784747,
+      "source_record_id": "6d3ef10ef733f085221af8406e0e15f89a0ae2c2c95f44e0d2654801163d58ce",
+      "source_sha256": "abc824ca04ee985ede3a513172ccdd2a42c8e1fdcfc3af5acdbe2c1af31aaa72",
+      "source_url": "https://www.ti.com/lit/ds/symlink/tps62160.pdf",
+      "status": "unsupported",
+      "structure_record_id": "c21af2ce7d1fccbebbf814c37e3ae69b90bc472763b5d02fb42b5205bdea1e5a"
+    },
+    {
+      "case_id": "st-l7985",
+      "counts": {
+        "known": 0,
+        "tables": 57,
+        "unknown": 0
+      },
+      "diagnostic_counts": {
+        "ambiguous-columns": 53,
+        "unsupported-header": 4
+      },
+      "pages": 44,
+      "report_sha256": "f2d96f90ed3b346bd82891f6f471b68987bde9ff606558a0e5cf6c7bef5ff4a1",
+      "source_bytes": 1058400,
+      "source_record_id": "14aeda66ea1b323519641d44986a3b4c2218ce4f2e2e55c8026fcb0f307d2b16",
+      "source_sha256": "c5888b437dbd52004437f958d3f41e5f6ab580986820c26a7c5ccefe670e1fde",
+      "source_url": "https://www.st.com/resource/en/datasheet/l7985.pdf",
+      "status": "unsupported",
+      "structure_record_id": "a1e926549f810525ea36fa157648310f0a0f8b994e2078f59c3786e1907f9b8c"
+    },
+    {
+      "case_id": "adi-lt8609",
+      "counts": {
+        "known": 0,
+        "tables": 75,
+        "unknown": 0
+      },
+      "diagnostic_counts": {
+        "ambiguous-columns": 56,
+        "unsupported-header": 19
+      },
+      "pages": 30,
+      "report_sha256": "db28d4e23899d2ea647979d8e676e36430877ee8633430e4a815be3540339e9a",
+      "source_bytes": 1973194,
+      "source_record_id": "85624a9d94072539168002d32ef8c5152659c0c08a8e6602785a799a502520c0",
+      "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+      "source_url": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt8609-8609a-8609b.pdf",
+      "status": "unsupported",
+      "structure_record_id": "316c5810fd9251ce46770d712c135a54c3565d83d2a0433c37e8ec9648b39456"
+    }
+  ],
+  "date": "2026-12-09",
+  "experiment": "Frozen R29 rules on three newly acquired manufacturer power datasheets",
+  "limits": [
+    "Unsupported does not mean no pins or correct abstention against independent ground truth",
+    "No precision/recall or full coverage score without independent labels",
+    "Family identity only; no exact orderable MPN/package applicability claimed",
+    "PDF bytes and extraction/runtime remain private on D:; source license unknown; not published"
+  ],
+  "model": "No model; existing deterministic native PDF rules unchanged",
+  "original_doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T04:51:50.301318+00:00",
+      "config_id": "b73731cfde10977924771c7dc5f66617d82c61991f9a0318f05ec8c4e4a4ced5",
+      "corpus_id": "0362f2ec288e82d516242e854f10b6fb0fec926a96827822b35b0cec51ca2168",
+      "units": 2971,
+      "units_content_id": "ac64c732d2c8b7bbdcf5fa4fe03c2a7d37a25ce51e028439d60cf916cf935e96",
+      "units_id": "49379e6108498457cf26f6c97c38b0ac36fa3a7ee5ea82f8b633eb3c71f09d84",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 128
+    },
+    "version": "1.12.0"
+  },
+  "phase_id": "EDA-R30",
+  "record_bytes_equal": true,
+  "record_count": 128,
+  "replayed_reports_equal": true,
+  "restored_doctor": {
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "implementation_fresh": true,
+    "index": {
+      "built_at": "2026-12-09T04:52:07.671541+00:00",
+      "config_id": "b73731cfde10977924771c7dc5f66617d82c61991f9a0318f05ec8c4e4a4ced5",
+      "corpus_id": "0362f2ec288e82d516242e854f10b6fb0fec926a96827822b35b0cec51ca2168",
+      "units": 2971,
+      "units_content_id": "ac64c732d2c8b7bbdcf5fa4fe03c2a7d37a25ce51e028439d60cf916cf935e96",
+      "units_id": "49379e6108498457cf26f6c97c38b0ac36fa3a7ee5ea82f8b633eb3c71f09d84",
+      "version": "1.12.0"
+    },
+    "index_fresh": true,
+    "ok": true,
+    "sqlite_integrity": "ok",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 128
+    },
+    "version": "1.12.0"
+  },
+  "schema_version": 1,
+  "seconds": 33.819,
+  "selection": "Convenience sample of three manufacturer power datasheets; not random or independently labeled",
+  "source_revisions": {
+    "ti-tps62160": "SLVSAM2E, revised May 2017",
+    "st-l7985": "DocID022446 Rev 8, October 2018",
+    "adi-lt8609": "Rev. J"
+  },
+  "observed_gaps": [
+    {
+      "case_id": "ti-tps62160",
+      "physical_page": 4,
+      "block_id": "p4-table1",
+      "gap": "Two-row header: PIN(1) group above NAME/NO.; current single-row contract rejects"
+    },
+    {
+      "case_id": "st-l7985",
+      "physical_page": 4,
+      "block_id": "p4-table1",
+      "gap": "Two package-specific number columns and compound pin ranges; current rules must not collapse them"
+    },
+    {
+      "case_id": "adi-lt8609",
+      "physical_page": 11,
+      "gap": "PIN FUNCTIONS appears as prose text; parser detects no table on that page; native table rules cannot consume it"
+    }
+  ],
+  "acquisition_failure": {
+    "case_id": "adi-lt8609",
+    "initial_bytes": 1048576,
+    "declared_total_bytes": 1973194,
+    "initial_pdf_pages": 0,
+    "initial_pdf_repaired": true,
+    "excluded_before_ingestion": true,
+    "recovery": "Exact HTTP 206 range bytes 1048576-1973193/1973194, 924618 bytes; concatenated to original prefix; final PDF 30 pages, no repair",
+    "limit": "No publisher-provided digest or signature; hash identifies acquired bytes only"
+  }
+}
