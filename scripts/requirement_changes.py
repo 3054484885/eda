@@ -15,11 +15,13 @@ import component_screen as cs
 import evidence_base as eb
 import kb
 import module_evidence as me
+import wish_requirements as wr
+import wish_candidate_store as ws
 from enet_module_store import d_path, limited_bytes, MAX_REPORT_BYTES
-from verify_jlceda_probe import require, strict_loads
+from verify_jlceda_probe import ROOT, require, strict_loads
 
 ROLE = 'requirement-checkpoint-v1'
-ROLES = tuple(f'requirement-checkpoint-v{v}' for v in (1, 2))
+ROLES = tuple(f'requirement-checkpoint-v{v}' for v in (1, 2, 3))
 MAX_REVISIONS = 32
 MAX_RANGE_CALLS = 8192
 LIMITS = [
@@ -41,7 +43,7 @@ def exact(a, b):
 def contract_version(value):
     require(isinstance(value, dict), 'Versioned object required')
     version = value.get('schema_version')
-    require(type(version) is int and version in (1, 2), 'Unsupported checkpoint version')
+    require(type(version) is int and version in (1, 2, 3), 'Unsupported checkpoint version')
     return version
 
 
@@ -103,6 +105,8 @@ class Operation:
         self.excluded = kb.evaluation_record_ids(self.records)
         self.active = {r['record_id'] for r in eb.active_records(self.records)}
         self.calls = 0
+        self.derived_cache = {}
+        self.derived_bytes = 0
 
     def charge(self, count):
         self.calls += count
@@ -155,6 +159,8 @@ class Operation:
             if previous is not None:
                 require(previous in nodes, 'Orphan or evaluation-excluded checkpoint predecessor')
                 require(v['schema_version'] >= nodes[previous]['schema_version'], 'Checkpoint version downgrade forbidden')
+                require((v['schema_version'] == 3) == (nodes[previous]['schema_version'] == 3),
+                        'Derived and legacy checkpoint chains cannot mix')
                 require(previous not in children, 'Checkpoint branch detected')
                 children[previous] = rid
         chain, current = [], starts[0]
@@ -168,6 +174,8 @@ class Operation:
 
     def build(self, plan, previous, require_active):
         version = validate_plan(plan)
+        if version == 3:
+            return self.build_derived(plan, previous, require_active)
         require(previous is None or version >= previous['schema_version'], 'Checkpoint version downgrade forbidden')
         for key in ('locked_requirement_ids','packet_record_ids'):
             require(plan[key] == sorted(plan[key]), 'Frozen lists must be sorted')
@@ -233,6 +241,138 @@ class Operation:
         require(len(eb.encode(value)) <= MAX_REPORT_BYTES, 'Checkpoint result byte budget')
         return value
 
+    def derived(self, record_id, require_active):
+        if record_id not in self.derived_cache:
+            _, path = eb.load_record(self.root, record_id)
+            payload = limited_bytes(path, wr.MAX_BYTES)
+            self.derived_bytes += len(payload)
+            require(self.derived_bytes <= 32*1024*1024, 'Operation derived input byte budget exceeded')
+            envelope = load_json(payload)
+            input_ids = {record_id} | {d['record_id'] for d in envelope['dependencies']}
+            # Reserve a conservative upper bound before replaying nested R67
+            # history: <=32 numeric inspections plus validation per history item,
+            # corrected inspection and its extra validation. No second solver.
+            cursor = envelope['review_plan']['inspection_record_id']
+            seen = set()
+            while cursor is not None:
+                require(cursor not in seen and len(seen) < ws.MAX_HISTORY, 'Inspection history budget exceeded')
+                seen.add(cursor)
+                record, report_path = eb.load_record(self.root, cursor)
+                report_bytes = limited_bytes(report_path, ws.MAX_ARTIFACT)
+                _, plan_path = eb.load_record(self.root, record['derived_from'])
+                plan_bytes = limited_bytes(plan_path, ws.MAX_ARTIFACT)
+                self.derived_bytes += len(report_bytes)+len(plan_bytes)
+                require(self.derived_bytes <= 32*1024*1024, 'Operation derived input byte budget exceeded')
+                frozen_plan = load_json(plan_bytes)
+                input_ids.update(d['record_id'] for d in frozen_plan['dependencies'])
+                input_ids.update((cursor, record['derived_from']))
+                prior = frozen_plan['supersedes']
+                cursor = prior['inspection_record_id'] if prior else None
+            require(len(input_ids) <= 512, 'Derived replay dependency budget exceeded')
+            # Includes original source/prompt/stdout/stderr/schema bytes, not
+            # merely the small derivation reports. Reserve before reconstruction.
+            self.derived_bytes += sum(eb.load_record(self.root,rid)[0]['byte_length'] for rid in input_ids)
+            require(self.derived_bytes <= 32*1024*1024, 'Operation derived input byte budget exceeded')
+            self.charge(64*len(seen)+96)
+            self.derived_cache[record_id] = wr.resolve_requirements(
+                self.root, record_id, self.range_kernel, require_active=False)['derived_requirements']
+        value = self.derived_cache[record_id]
+        refs = [record_id]+[d['record_id'] for d in value['dependencies']]
+        dependencies = ws._dependencies(self.root, refs, require_active)
+        require(len(dependencies) <= 512, 'Derived dependency budget exceeded')
+        return value, dependencies
+
+    def build_derived(self, plan, previous, require_active):
+        require(previous is None or previous['schema_version'] == 3, 'Derived and legacy checkpoint chains cannot mix')
+        for key in ('locked_requirement_ids', 'packet_record_ids'):
+            require(plan[key] == sorted(plan[key]), 'Frozen lists must be sorted')
+        bindings = plan['requirement_bindings']
+        require(bindings == sorted(bindings, key=lambda b: b['requirement_id']), 'Bindings must be sorted by stable requirement ID')
+        stable_ids = [b['requirement_id'] for b in bindings]
+        claim_ids = [b['claim_id'] for b in bindings]
+        guard = 'model-semantic-review-required'
+        require(len(stable_ids) == len(set(stable_ids)) and guard not in stable_ids, 'Duplicate or reserved stable requirement ID')
+        require(len(claim_ids) == len(set(claim_ids)), 'Duplicate bound claim ID')
+        root_id, proposed_id = plan['root_requirements_record_id'], plan['proposed_requirements_record_id']
+        require(previous is None or root_id == previous['plan']['root_requirements_record_id'], 'Checkpoint root changed')
+        require(previous is not None or root_id == proposed_id, 'Genesis must preserve original derived record')
+        original, root_deps = self.derived(root_id, require_active)
+        current, proposed_deps = self.derived(proposed_id, require_active)
+        claims = {c['id']: c for c in current['review_plan']['corrected_response']['claims']}
+        require(set(claim_ids) == set(claims), 'Bindings must cover every corrected claim exactly once')
+        projection = {m['claim_id']: m for m in current['projection_mapping']}
+        old_items = {i['id']: i for i in current['requirements']['items']}
+        proposed = deepcopy(current['requirements'])
+        proposed['requirements_id'] = original['requirements']['requirements_id']
+        proposed['items'] = [deepcopy(old_items[guard])]
+        require(proposed['items'][0]['priority'] == 'required' and
+                proposed['items'][0]['criterion']['kind'] == 'unimplemented' and
+                proposed['items'][0]['origin']['text'] == proposed['product_intent'], 'Complete current wish guard required')
+        footprints = []
+        for binding in bindings:
+            claim = claims[binding['claim_id']]; mapping = projection[claim['id']]
+            assumption = mapping['diagnostic_condition_assumption']
+            footprint = dict(quote=claim['quote'], assertion=deepcopy(claim['assertion']),
+                             diagnostic_condition_assumption=deepcopy(assumption['conditions']) if assumption else None)
+            digest = hashlib.sha256(eb.encode(footprint)).hexdigest()
+            item = deepcopy(old_items[mapping['requirement_id']])
+            item['id'] = binding['requirement_id']
+            item['origin'] = dict(kind='system-assumption', text='wish-claim-lock-sha256:'+digest)
+            proposed['items'].append(item)
+            footprints.append(dict(**binding, footprint=footprint, footprint_sha256=digest,
+                                   diagnostic_condition_provenance=deepcopy(assumption),
+                                   projection=mapping['projection']))
+        baseline = deepcopy(previous['materialized_requirements']) if previous else deepcopy(proposed)
+        self.charge(sum(i['criterion']['kind']=='range' for i in baseline['items']+proposed['items']))
+        baseline, baseline_checks = cs.validate_requirements(eb.encode(baseline), self.range_kernel)
+        proposed, proposed_checks = cs.validate_requirements(eb.encode(proposed), self.range_kernel)
+        inherited = previous['plan']['locked_requirement_ids'] if previous else []
+        require(set(inherited) <= set(plan['locked_requirement_ids']), 'Locks cannot be removed')
+        added = sorted(set(plan['locked_requirement_ids'])-set(inherited))
+        require(set(added) <= {i['id'] for i in proposed['items']}, 'New lock target missing')
+        calculation = invoke_change(self.change_kernel, dict(schema_version=1, request_id=plan['change_id'],
+            baseline=baseline, proposed=proposed, locked_requirement_ids=inherited if previous else plan['locked_requirement_ids']))
+        require(calculation['executable_sha256'] == self.change_hash, 'Change executable differs from operation identity')
+        require(calculation['response']['status'] != 'invalid', 'Change kernel rejected request')
+        conflict = calculation['response']['status'] == 'lock-conflict'
+        require(not (set(plan['packet_record_ids']) & self.excluded), 'Evaluation-excluded candidate packet')
+        # Resolve even on conflict, including hidden packet dependencies.
+        packets = [me.resolve_packet(self.root, pid, require_active=require_active) for pid in plan['packet_record_ids']]
+        components = sum(len(p['packet']['coverage']['selected_component_ids']) for p in packets)
+        require(components <= cs.MAX_COMPONENTS, 'Component budget exceeded')
+        candidates, packet_dependencies = [], []
+        if not conflict:
+            self.charge(components*sum(i['criterion']['kind']=='range' for i in proposed['items']))
+            candidates, packet_dependencies = cs.screen_candidates(self.root, plan['change_id'], plan['packet_record_ids'],
+                proposed, self.range_kernel, require_active, version=2)
+        deps = {d['record_id']: d for d in root_deps+proposed_deps}
+        require(len(deps) <= 512, 'Combined derived dependency budget exceeded')
+        implementation = {name: kb.file_digest(ROOT/name) for name in (
+            'scripts/requirement_changes.py', 'knowledge/schemas/requirement-change-plan-v3.schema.json',
+            'knowledge/schemas/requirement-checkpoint-v3.schema.json')}
+        self.stable()
+        value = dict(schema_version=3, kind='requirement-checkpoint', plan=deepcopy(plan),
+            canonical_plan_sha256=hashlib.sha256(eb.encode(plan)).hexdigest(), revision=previous['revision']+1 if previous else 1,
+            baseline=baseline, baseline_validation=baseline_checks, proposed_validation=proposed_checks,
+            materialized_requirements=proposed, requirement_bindings=footprints,
+            derived_requirements=dict(root=ws._descriptor(eb.load_record(self.root,root_id)[0]),
+                proposed=ws._descriptor(eb.load_record(self.root,proposed_id)[0]), semantic_state='not-evaluated',
+                assessment='candidate-unreviewed', engineering_authorized=False),
+            source_dependencies=[deps[rid] for rid in sorted(deps)], implementation=implementation,
+            inherited_lock_ids=inherited, added_lock_ids=added, calculation=calculation, range_executable_sha256=self.range_hash,
+            screening_state='not-run-lock-conflict' if conflict else 'completed', packet_dependencies=packet_dependencies,
+            candidates=candidates, shortlist=[], pool_scope='frozen-local-inputs', pool_completeness='not-certified',
+            origin_authentication='caller-declared-unverified', selection_decision='not-made', engineering_approval='not-evaluated',
+            assessment='candidate-unreviewed', limits=LIMITS.copy()+[
+                'V3 requires a new derived-record genesis; mixed legacy chains and implicit migration are forbidden.',
+                'Complete resulting wish required; cumulative conversational intent construction remains unsupported.',
+                'Stable bindings are caller-declared; typed fingerprints are conservative whole-item locks, not semantic equivalence.',
+                'Nested derived replay reserves 64 calls per inspection plus 96 per distinct derived record; 32 MiB replay inputs and 512 dependencies maximum.',
+                'Full current wish remains required and unresolved; no shortlist or engineering authorization.'])
+        me.schema('requirement-checkpoint-v3.schema.json').validate(value)
+        require(len(eb.encode(value)) <= MAX_REPORT_BYTES, 'Checkpoint result byte budget')
+        return value
+
     def replay(self, chain, nodes, target, require_active):
         require(target in nodes, 'Unknown or evaluation-excluded checkpoint')
         if require_active:
@@ -282,7 +422,8 @@ def _store(root, prepare, range_kernel, change_kernel):
                 if existing:
                     packet_states = [me.resolve_packet(root,pid,require_active=False)['provenance']
                                      for pid in value['plan']['packet_record_ids']]
-                    return dict(record_id=existing,idempotent=True,active=existing in op.active and
+                    source_active = all(d['record_id'] in op.active for d in value.get('source_dependencies', []))
+                    return dict(record_id=existing,idempotent=True,active=existing in op.active and source_active and
                         value['plan']['root_requirements_record_id'] in op.active and all(s['active'] for s in packet_states))
                 require(value['calculation']['response']['status'] != 'lock-conflict', 'Locked requirement conflict; no checkpoint written')
                 previous = plan['previous_checkpoint_record_id']
@@ -342,9 +483,10 @@ def resolve_checkpoint(root, record_id, range_kernel, change_kernel, *, require_
         chain,nodes = op.graph(stored['plan']['project_id'])
         value = op.replay(chain,nodes,record_id,require_active)
         root_active = value['plan']['root_requirements_record_id'] in op.active
+        source_active = all(d['record_id'] in op.active for d in value.get('source_dependencies', []))
         packet_states = [me.resolve_packet(root,pid,require_active=False)['provenance'] for pid in value['plan']['packet_record_ids']]
         return deepcopy(dict(result=value,provenance=dict(record_id=record_id,
-            active=record_id in op.active and root_active and all(s['active'] for s in packet_states),
+            active=record_id in op.active and root_active and source_active and all(s['active'] for s in packet_states),
             historical_access=not require_active,packet_states=packet_states)))
 
 

@@ -15,3 +15,6 @@ knowledge/schemas/range-result-v1.schema.json text eol=crlf
 knowledge/schemas/product-requirements-v1.schema.json text eol=crlf
 scripts/wish_requirements.py text eol=lf
 knowledge/schemas/wish-requirement-review-v1.schema.json text eol=lf
+scripts/requirement_changes.py text eol=lf
+knowledge/schemas/requirement-change-plan-v3.schema.json text eol=crlf
+knowledge/schemas/requirement-checkpoint-v3.schema.json text eol=crlf
