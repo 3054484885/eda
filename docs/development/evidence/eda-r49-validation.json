@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R49",
+  "date": "2026-12-09",
+  "scope": "Seen ADI archived static product page versus two selected datasheet ordering tables; development evidence only",
+  "model": "None; static exact header adapter and exact string join",
+  "focused_tests": {
+    "count": 5,
+    "seconds": 6.607,
+    "result": "OK",
+    "log_sha256": "3623b3b002679fc1d6c6f258580e1bae09cb742ce4e0642b6351c0d8c855e090"
+  },
+  "full_tests": {
+    "count": 631,
+    "seconds": 436.793,
+    "result": "OK",
+    "log_sha256": "ef0bdd6ef0671bb640bdd4b82d54df0dbd27f2cbc7f8fb1c276235d51be33f02"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "catalog_counts": {
+      "candidates": 80,
+      "rows": 80,
+      "tables": 1
+    },
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "join_counts": {
+      "exact-code-link-candidate": 42
+    },
+    "legacy_diagnostic_search_chunks": 0,
+    "model": "None; static exact header adapter and exact string join",
+    "ordering_rows": 42,
+    "queries": [
+      {
+        "catalog_matches": [
+          {
+            "code": "LT8609AEMSE16#PBF",
+            "drawing_links": [
+              {
+                "href": "https://mds.analog.com/api/public/content/05081667_F_MSE16.pdf",
+                "safe_https": true,
+                "text": "16-Lead MSOP w/ EP",
+                "url": "https://mds.analog.com/api/public/content/05081667_F_MSE16.pdf"
+              }
+            ],
+            "state": "catalog-link-candidate"
+          }
+        ],
+        "code": "LT8609AEMSE16#PBF",
+        "join_states": [
+          "exact-code-link-candidate"
+        ]
+      },
+      {
+        "catalog_matches": [
+          {
+            "code": "LT8609BIMSE#PBF",
+            "drawing_links": [
+              {
+                "href": "https://mds.analog.com/api/public/content/05081664_I_MSE.pdf",
+                "safe_https": true,
+                "text": "10-Lead MSOP w/ EP",
+                "url": "https://mds.analog.com/api/public/content/05081664_I_MSE.pdf"
+              }
+            ],
+            "state": "catalog-link-candidate"
+          }
+        ],
+        "code": "LT8609BIMSE#PBF",
+        "join_states": [
+          "exact-code-link-candidate"
+        ]
+      },
+      {
+        "catalog_matches": [
+          {
+            "code": "LT8609AEDDM-3.3#PBF",
+            "drawing_links": [
+              {
+                "href": "https://mds.analog.com/api/public/content/05081647_0_DDM10.pdf",
+                "safe_https": true,
+                "text": "10-Lead DFN (3mm x 3mm, Plastic Side Wettable)",
+                "url": "https://mds.analog.com/api/public/content/05081647_0_DDM10.pdf"
+              }
+            ],
+            "state": "catalog-link-candidate"
+          }
+        ],
+        "code": "LT8609AEDDM-3.3#PBF",
+        "join_states": [
+          "exact-code-link-candidate"
+        ]
+      },
+      {
+        "catalog_matches": [],
+        "code": "LT8609B",
+        "join_states": []
+      }
+    ],
+    "record_id": "9d2e04565317fe10883dc753ddfc9773c276658a3e6cd32fbeb42b9350157d75",
+    "replay_equal": true,
+    "report_sha256": "09cb5ba2d51befde00d8e2abfe87ffe2c16e31bfdd04eb09cbd44b7497edfe41",
+    "restore_bytes_equal": true,
+    "row_slices_equal": true,
+    "scope": "Seen ADI archived static product page versus two selected datasheet ordering tables; development evidence only",
+    "source_bytes": 647550,
+    "source_record_id": "f9f180e96289fcf0ece160eaf9c54957c551d227d3a29e69c42ebf2ced20a642",
+    "source_sha256": "a5b8a499354b5c75a63e8dc3dd7c92837a67f5f2c8b5e437a7e34d439438b0ef",
+    "source_uri": "https://www.analog.com/en/products/lt8609.html",
+    "stored_file_count": 294
+  },
+  "summary_sha256": "7e1c29879f2412726d1f48989727aae053302efdb29b44760c2dfa55f872416f",
+  "implementation": {
+    "scripts/catalog_packages.py": "80d5362f7446f7d25db16063a1c4ffa7a142ef3c65e2802ee245f3ee1572b34f",
+    "knowledge/schemas/catalog-packages-v1.schema.json": "558cd7e6ff5fe11eedd0c99ac394642c564c8be565878b13f88b75829eced581",
+    "tests/test_catalog_packages.py": "75fe9fd28df2553f1197cdfd05e0a53d404700d0e42058c7297a102937ac6121"
+  },
+  "review": {
+    "kind": "root integration inspection",
+    "independent_review": "not-performed; prior reviewer reported unreadable task and no review",
+    "human_review": false
+  },
+  "problems": [
+    "HTML block boundaries could concatenate different model strings; added separators and failure cases",
+    "Raw product HTML contains unrelated scripts/pricing; isolated both source and report from search",
+    "Initial experiment helper called nonexistent kb.build; corrected to existing kb.rebuild and resumed immutable store"
+  ],
+  "private_artifacts": ".runtime/r49-validation and .runtime/r49-final; HTML, original PDF, reports, logs and backups on D: excluded from publication",
+  "limits": [
+    "Seen static ADI page and selected ordering tables only; no independent labels or accuracy claim",
+    "Importer-provided URI/role is not publisher or capture-time authentication",
+    "Archived links are not downloaded or verified mechanical/CAD contents or electrical pinout applicability",
+    "No current purchasing data, footprint acceptance, host integration or four-layer engineering validation"
+  ]
+}

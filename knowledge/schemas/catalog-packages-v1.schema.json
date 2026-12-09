@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ADI catalog package links and exact ordering join v1",
+  "type": "object", "additionalProperties": false,
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "index": {"type": "integer", "minimum": 0},
+    "link": {
+      "type": "object", "additionalProperties": false, "required": ["href", "text"],
+      "properties": {"href": {"type": ["string", "null"]}, "text": {"type": "string"}}
+    },
+    "cell": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "links", "text"],
+      "properties": {
+        "kind": {"enum": ["th", "td"]}, "text": {"type": "string"},
+        "links": {"type": "array", "items": {"$ref": "#/$defs/link"}}
+      }
+    },
+    "row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["start_char", "end_char", "cells", "unsupported", "raw_html"],
+      "properties": {
+        "start_char": {"$ref": "#/$defs/index"}, "end_char": {"$ref": "#/$defs/index"},
+        "cells": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/cell"}},
+        "unsupported": {"type": "boolean"}, "raw_html": {"type": "string"}
+      }
+    },
+    "drawing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["href", "text", "url", "safe_https"],
+      "properties": {
+        "href": {"type": ["string", "null"]}, "text": {"type": "string"},
+        "url": {"type": ["string", "null"]}, "safe_https": {"type": "boolean"}
+      }
+    }
+  },
+  "required": ["schema_version", "adapter", "source_record_id", "source_sha256", "source_uri", "ordering_record_id", "ordering", "catalog", "joins", "dependencies", "implementation_sha256", "schema_sha256", "applicability", "completeness", "design_use", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1}, "adapter": {"const": "catalog-packages-v1"},
+    "source_record_id": {"$ref": "#/$defs/id"}, "source_sha256": {"$ref": "#/$defs/id"},
+    "source_uri": {"type": "string"}, "ordering_record_id": {"$ref": "#/$defs/id"},
+    "ordering": {"type": "object"},
+    "catalog": {
+      "type": "object", "additionalProperties": false, "required": ["tables", "rows", "counts"],
+      "properties": {
+        "tables": {"type": "array", "maxItems": 256, "items": {
+          "type": "object", "additionalProperties": false, "required": ["index", "header"],
+          "properties": {"index": {"$ref": "#/$defs/index"}, "header": {"$ref": "#/$defs/row"}}
+        }},
+        "rows": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["table", "row", "code", "source_row", "drawing_links", "state"],
+          "properties": {
+            "table": {"$ref": "#/$defs/index"}, "row": {"$ref": "#/$defs/index"},
+            "code": {"type": ["string", "null"]}, "source_row": {"$ref": "#/$defs/row"},
+            "drawing_links": {"type": "array", "items": {"$ref": "#/$defs/drawing"}},
+            "state": {"enum": ["catalog-link-candidate", "unresolved", "duplicate-code"]}
+          }
+        }},
+        "counts": {
+          "type": "object", "additionalProperties": false, "required": ["tables", "rows", "candidates"],
+          "properties": {"tables": {"$ref": "#/$defs/index"}, "rows": {"$ref": "#/$defs/index"}, "candidates": {"$ref": "#/$defs/index"}}
+        }
+      }
+    },
+    "joins": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ordering_row", "code", "catalog_rows", "state"],
+      "properties": {
+        "ordering_row": {"type": "integer", "minimum": 0}, "code": {"type": ["string", "null"]},
+        "catalog_rows": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "state": {"enum": ["ordering-withheld", "catalog-missing", "catalog-ambiguous", "catalog-withheld", "exact-code-link-candidate"]}
+      }
+    }},
+    "dependencies": {"type": "array", "minItems": 2, "items": {
+      "type": "object", "additionalProperties": false, "required": ["record_id", "sha256", "kind", "license"],
+      "properties": {"record_id": {"$ref": "#/$defs/id"}, "sha256": {"$ref": "#/$defs/id"}, "kind": {"type": "string"}, "license": {"type": "string"}}
+    }},
+    "implementation_sha256": {"$ref": "#/$defs/id"}, "schema_sha256": {"$ref": "#/$defs/id"},
+    "applicability": {"const": "not-evaluated"}, "completeness": {"const": "not-proven"},
+    "design_use": {"const": "not-authorized"}, "limitations": {"type": "array", "items": {"type": "string"}}
+  }
+}
