@@ -1,0 +1,20 @@
+{
+  "stage": "R80",
+  "contest": "许愿式硬件开发",
+  "plan_alignment": {
+    "论文为根": "preserves source locators and separates observation from verification",
+    "架构为骨": "explicit v2 contract keeps v1 compatibility and records unsupported states",
+    "数据为血": "real EPRU source hash and raw compound attributes are retained"
+  },
+  "platform_alignment": {
+    "jlceda_professional": "static host evidence only",
+    "eprj3_or_native_project": "consumes observed native EPRU archive",
+    "official_host_write": "not-run"
+  },
+  "contest_alignment": {
+    "module_reuse": "instance-pin observations are now available for downstream module extraction",
+    "incremental_change": "not implemented in this stage",
+    "editable_schematic_pcb_bom_manufacturing": "not implemented in this stage"
+  },
+  "acceptance": "stage implementation evidence only; not engineering acceptance"
+}

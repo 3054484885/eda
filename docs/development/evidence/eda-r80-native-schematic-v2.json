@@ -1,0 +1,28 @@
+{
+  "stage": "R80",
+  "kind": "native-schematic-inventory-v2",
+  "status": "implemented-observed",
+  "source": {
+    "path": ".runtime/r77/native-observation/source.epru",
+    "sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab"
+  },
+  "observed": {
+    "components": 125,
+    "resolved_components": 125,
+    "instance_pin_attributes": 10,
+    "resolved_instance_pins": 10,
+    "no_connect_yes": 10
+  },
+  "official_static_evidence": "Professional host source-pin API validates primitiveId-pinId and setNoConnect accepts yes/1",
+  "states": {
+    "network_membership": "unknown",
+    "host_verification": "not-run",
+    "engineering_verification": "not-run"
+  },
+  "limits": [
+    "No wire topology inference",
+    "No physical pin or pad mapping",
+    "No ERC or DRC",
+    "No official host open-save-reopen"
+  ]
+}
