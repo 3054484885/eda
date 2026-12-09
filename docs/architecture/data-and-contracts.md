@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | ProductIntent | 工作台 → S01 | 用户原话/附件、目标、明确约束与引用 |
 | RequirementSpec/TestPlan | S01 → S03/S09/S10 | 条件、指标/单位/容差、来源、优先级、锁定与验证方法 |
-| SourceSnapshot | 接入 → 理解/归档/评测 | URI/版本/字节哈希/时间/许可/文件关系/来源家族 |
+| SourceSnapshot | 接入 → 理解/归档/评测 | URI/版本/字节哈希/时间/许可/文件关系/来源家族；开源 EPRJ3 可附仓库 URL、精确 commit、工程路径、manifest 哈希及许可证证据哈希的候选声明 |
 | StructuredDocument | 理解 → 抽取/检索 | 页/区域/坐标、表格层次、支持关系、图注、错误 |
 | AssertionSet | 抽取/审查 → 检索/设计 | 身份、主张、原始/规范值、单位/条件、多个证据锚点、推导与审查 |
 | DiscoverySet | S02 → S03/S04 | 查询、来源快照、方案线索、文件完整性及失败 |

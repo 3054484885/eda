@@ -17,8 +17,10 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+import subprocess
 import tempfile
 import time
+from urllib.parse import urlsplit
 import zipfile
 from functools import wraps
 
@@ -35,7 +37,7 @@ import field_semantics as fs
 import retrieval_evaluation as reval
 import semantic_vectors as sv
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
@@ -752,6 +754,7 @@ def index_configuration():
             "semantic_vectors_sha256": configuration_digest(Path(sv.__file__)),
             "semantic_artifact_schema_sha256": configuration_digest(sv.SCHEMA),
             "ocr_candidate_schema_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/schemas/ocr-candidates-v1.schema.json"),
+            "eprj3_source_attestation_schema_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/schemas/eprj3-source-attestation-v1.schema.json"),
             "ocr_candidate_producer_sha256": configuration_digest(Path(__file__).resolve().with_name("ocr_candidates.py")),
             "ocr_model_manifest_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/config/rapidocr-v1.json"),
             "ocr_runtime_config_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/config/rapidocr-runtime-v1.json"),
@@ -1042,35 +1045,160 @@ def restore(archive_path, destination):
             shutil.rmtree(stage)
 
 
-def snapshot_project(root, directory, uri):
+def _git_output(repository, *arguments):
+    try:
+        result = subprocess.run(["git", "-C", str(repository), *arguments], check=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                encoding="utf-8", errors="replace")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        detail = getattr(exc, "stderr", b"")
+        if isinstance(detail, bytes):
+            detail = detail.decode("utf-8", "replace")
+        raise ValueError("Git provenance check failed: " + (detail.strip() or str(exc))) from exc
+    return result.stdout
+
+
+def _normalize_repository_url(value):
+    value = value.strip()
+    if value.startswith("git@") and ":" in value:
+        host, path = value[4:].split(":", 1)
+    else:
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"https", "ssh"} or not parsed.hostname or parsed.username:
+            return None
+        host, path = parsed.hostname, parsed.path.lstrip("/")
+    path = path.removesuffix(".git").rstrip("/")
+    return (host.lower() + "/" + path).lower() if host and path else None
+
+
+def _safe_project_relative(value, label):
+    from pathlib import PurePosixPath
+    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value or ":" in value:
+        raise ValueError(label + " must use a safe project-relative POSIX path")
+    path = PurePosixPath(value)
+    if path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+        raise ValueError(label + " must use a safe project-relative POSIX path")
+    return path.as_posix()
+
+
+def _verify_project_attestation(directory, manifests, inventory, attestation_path):
+    schema = Path(__file__).resolve().parents[1] / "knowledge/schemas/eprj3-source-attestation-v1.schema.json"
+    attestation = read_json(attestation_path)
+    if "verification" in attestation:
+        raise ValueError("Input source attestation must not contain tool verification results")
+    configuration_validator(schema).validate(attestation)
+    repository_url = attestation["repository_url"]
+    if _normalize_repository_url(repository_url) is None:
+        raise ValueError("repository_url must identify an HTTPS repository without credentials")
+
+    repository = Path(_git_output(directory, "rev-parse", "--show-toplevel").strip()).resolve()
+    project_path = _safe_project_relative(attestation["project_path"], "project_path")
+    manifest_path = _safe_project_relative(attestation["manifest_path"], "manifest_path")
+    try:
+        actual_project_path = directory.relative_to(repository).as_posix()
+    except ValueError as exc:
+        raise ValueError("Project must be inside its source Git repository") from exc
+    if project_path != actual_project_path:
+        raise ValueError("Attested project_path does not match the selected project")
+    actual_manifest = manifests[0].relative_to(directory).as_posix()
+    if manifest_path != actual_manifest:
+        raise ValueError("Attested manifest_path does not match the EPRJ3 manifest")
+
+    commit = attestation["commit"].lower()
+    head = _git_output(repository, "rev-parse", "HEAD").strip().lower()
+    if head != commit:
+        raise ValueError("Current Git HEAD does not match the attested commit")
+    remotes = _git_output(repository, "remote", "-v").splitlines()
+    remote_urls = [line.split("\t", 1)[1].split(" ", 1)[0] for line in remotes if "\t" in line]
+    expected_remote = _normalize_repository_url(repository_url)
+    if not any(_normalize_repository_url(remote) == expected_remote for remote in remote_urls):
+        raise ValueError("Attested repository_url does not match a configured Git remote")
+
+    status = _git_output(repository, "status", "--porcelain=v1", "--untracked-files=all", "--", project_path)
+    if status.strip():
+        raise ValueError("Source project working tree is dirty")
+    tracked = set(filter(None, _git_output(repository, "ls-files", "-z", "--", project_path).split("\0")))
+    expected = {project_path + "/" + item["path"] for item in inventory}
+    if tracked != expected:
+        raise ValueError("Every snapshotted project file must be tracked by the attested commit")
+
+    manifest_sha256 = kb.file_digest(manifests[0])
+    if attestation["manifest_sha256"] != manifest_sha256:
+        raise ValueError("Attested manifest SHA-256 does not match the project")
+    license_declaration = attestation["license_declaration"]
+    if license_declaration["status"] == "declared":
+        license_path = _safe_project_relative(license_declaration["evidence_path"], "license evidence path")
+        license_info = next((item for item in inventory if item["path"] == license_path), None)
+        if license_info is None or license_info["sha256"] != license_declaration["evidence_sha256"]:
+            raise ValueError("License evidence path/hash does not match the snapshotted project")
+
+    verified = {
+        **attestation,
+        "verification": {
+            "head_commit_matches": True,
+            "configured_remote_matches": True,
+            "project_working_tree_clean": True,
+            "all_project_files_tracked": True,
+            "manifest_path_and_sha256_match": True,
+            "license_evidence_matches_snapshot": True if license_declaration["status"] == "declared" else None,
+            "assessment_boundary": "Git and byte checks only; license interpretation and circuit correctness remain unreviewed",
+        },
+    }
+    configuration_validator(schema).validate(verified)
+    return verified
+
+
+def snapshot_project(root, directory, uri, attestation_path=None):
+    """Archive a COMPLETE folder project and optional source attestation."""
     require_write_scope(root)
-    """Archive a COMPLETE folder project without editing any EDA source."""
+    root = Path(root).resolve()
+    directory = Path(directory)
+    if directory.is_symlink():
+        raise ValueError("Project root must not be a symbolic link")
     directory = directory.resolve()
+    if root.drive.upper() != "D:" or directory.drive.upper() != "D:":
+        raise ValueError("Project source, evidence storage, and scratch space must be on D:")
+    if attestation_path and Path(attestation_path).resolve().drive.upper() != "D:":
+        raise ValueError("Project source attestation must be on D:")
     manifests = sorted(directory.glob("*.eprj3"))
     if len(manifests) != 1:
         raise ValueError("Project root must contain exactly one .eprj3 manifest")
     manifest = read_json(manifests[0])
     if manifest.get("format") != "folder":
         raise ValueError("Unsupported EPRJ3 project format")
-    paths = sorted(p for p in directory.rglob("*") if p.is_file())
-    if any(p.is_symlink() or not p.resolve().is_relative_to(directory) for p in paths):
+    entries = list(directory.rglob("*"))
+    if any(p.is_symlink() for p in entries):
+        raise ValueError("Project snapshots must not follow external links")
+    paths = sorted(p for p in entries if p.is_file())
+    if any(not p.resolve().is_relative_to(directory) for p in paths):
         raise ValueError("Project snapshots must not follow external links")
     inventory = [{"path": p.relative_to(directory).as_posix(), "sha256": kb.file_digest(p), "size": p.stat().st_size} for p in paths]
+    reserved = {"EVIDENCE-PROJECT-INVENTORY.json", "EVIDENCE-EPRJ3-SOURCE-ATTESTATION.json"}
+    if reserved.intersection(item["path"] for item in inventory):
+        raise ValueError("Project contains a reserved evidence archive path")
+    attested = _verify_project_attestation(directory, manifests, inventory, Path(attestation_path).resolve()) if attestation_path else None
+    scratch = root / ".runtime" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
     # Fixed ZIP entry timestamps make identical project bytes idempotent.
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
         path = Path(tmp) / "project-snapshot.zip"
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for p, info in zip(paths, inventory):
+            for project_file, info in zip(paths, inventory):
                 zi = zipfile.ZipInfo(info["path"], date_time=(1980, 1, 1, 0, 0, 0))
                 zi.compress_type = zipfile.ZIP_DEFLATED
-                data = p.read_bytes()
+                data = project_file.read_bytes()
                 if kb.digest(data) != info["sha256"]:
                     raise ValueError("Project changed during snapshot; save and retry")
                 archive.writestr(zi, data)
             archive.writestr(zipfile.ZipInfo("EVIDENCE-PROJECT-INVENTORY.json", (1980, 1, 1, 0, 0, 0)), encode(inventory))
-        record = kb.add(root, path, uri, kind="eda-project-bundle", metadata={"title": manifest.get("name", directory.name),
-                         "format": "eprj3-folder-snapshot", "files": len(paths), "inventory_sha256": identity(inventory)})
-    return {"ok": True, "record_id": record, "files": len(paths),
+            if attested is not None:
+                archive.writestr(zipfile.ZipInfo("EVIDENCE-EPRJ3-SOURCE-ATTESTATION.json", (1980, 1, 1, 0, 0, 0)), encode(attested))
+        metadata = {"title": manifest.get("name", directory.name), "format": "eprj3-folder-snapshot",
+                    "files": len(paths), "inventory_sha256": identity(inventory)}
+        if attested is not None:
+            metadata["source_attestation_sha256"] = identity(attested)
+        record = kb.add(root, path, uri, kind="eda-project-bundle", metadata=metadata)
+    return {"ok": True, "record_id": record, "files": len(paths), "source_attested": attested is not None,
             "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied"}
 
 
@@ -1182,6 +1310,7 @@ def main():
     p = sub.add_parser("snapshot-project")
     p.add_argument("directory", type=Path)
     p.add_argument("--uri", required=True)
+    p.add_argument("--attestation", type=Path, help="Versioned JSON source declaration for an open-source EPRJ3 project")
     args = parser.parse_args()
     root = args.root.resolve()
     try:
@@ -1225,7 +1354,7 @@ def main():
         elif args.command == "backup":
             result = backup(root, args.destination)
         elif args.command == "snapshot-project":
-            result = snapshot_project(root, args.directory, args.uri)
+            result = snapshot_project(root, args.directory, args.uri, args.attestation)
         else:
             result = restore(args.archive, args.destination)
     except (ValueError, OSError, KeyError, sqlite3.Error, ImportError, ValidationError) as exc:

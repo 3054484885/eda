@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:eprj3-source-attestation:v1",
+  "title": "EPRJ3 source declaration for a Git-tracked project snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "repository_url",
+    "commit",
+    "project_path",
+    "manifest_path",
+    "manifest_sha256",
+    "license_declaration",
+    "source_assessment"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "eprj3-source-attestation"},
+    "repository_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^/?#]+/[^?#]+$"
+    },
+    "commit": {"type": "string", "pattern": "^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$"},
+    "project_path": {"$ref": "#/$defs/relativePath"},
+    "manifest_path": {"$ref": "#/$defs/relativePath"},
+    "manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "license_declaration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "expression", "evidence_path", "evidence_sha256", "review_state"],
+          "properties": {
+            "status": {"const": "unknown"},
+            "expression": {"type": "null"},
+            "evidence_path": {"type": "null"},
+            "evidence_sha256": {"type": "null"},
+            "review_state": {"const": "unreviewed"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "expression", "evidence_path", "evidence_sha256", "review_state"],
+          "properties": {
+            "status": {"const": "declared"},
+            "expression": {"type": "string", "minLength": 1},
+            "evidence_path": {"$ref": "#/$defs/relativePath"},
+            "evidence_sha256": {"$ref": "#/$defs/sha256"},
+            "review_state": {"const": "unreviewed"}
+          }
+        }
+      ]
+    },
+    "source_assessment": {"const": "candidate-unreviewed"},
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "head_commit_matches",
+        "configured_remote_matches",
+        "project_working_tree_clean",
+        "all_project_files_tracked",
+        "manifest_path_and_sha256_match",
+        "license_evidence_matches_snapshot",
+        "assessment_boundary"
+      ],
+      "properties": {
+        "head_commit_matches": {"const": true},
+        "configured_remote_matches": {"const": true},
+        "project_working_tree_clean": {"const": true},
+        "all_project_files_tracked": {"const": true},
+        "manifest_path_and_sha256_match": {"const": true},
+        "license_evidence_matches_snapshot": {"type": ["boolean", "null"]},
+        "assessment_boundary": {"const": "Git and byte checks only; license interpretation and circuit correctness remain unreviewed"}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$)).+$"
+    }
+  }
+}

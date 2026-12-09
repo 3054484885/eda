@@ -2,6 +2,8 @@
 
 EDA-R22 新增[扫描页 OCR 候选](ocr-candidates-v1.md)：固定本地 CPU OCR、版本化候选 JSON、页坐标/图像/模型来源绑定，并加入候选检索。分批页候选独立版本化，D 盘知识库与临时文件路径由实现约束。合成英文扫描页完成真实模型运行、跨批次检索和恢复；488 项整仓测试通过，未测真实手册准确率或工程参数正确性。见 [反馈](../progress/2026-12-09-EDA-R22.md)。
 
+EDA-R23 新增[开源 EPRJ3 来源声明](eprj3-source-attestation-v1.md)：可选版本化 JSON 绑定仓库/精确提交/工程路径、manifest 与许可证证据字节；校验 Git 远端、干净工作区和完整跟踪文件后随全工程快照归档。来源和许可证声明仍为未复核候选，不代表许可证解释或电路正确性。见 [反馈](../progress/2026-12-09-EDA-R23.md)。
+
 EDA-R20 研发中：[原生统计候选与字段绑定](native-field-bindings-v1.md)，显式计划驱动、可重算报告和字段v3候选导出，保留requires-review及未知。旧普通字段接口不自动核验原生祖先，需显式消费守卫；实际范围见 [反馈](../progress/2026-12-09-EDA-R20.md)。
 
 EDA-R19B 新增 [可选原生统计列候选](native-stat-candidates-v1.md)：完整原表/原词/坐标、MIN/TYP 冲突拒绝、不可变 JSON 报告和原 PDF 恢复重算。当前仅结构几何，未产出语义字段；真实开发样本 27 个推断候选均需复核。见 [反馈](../progress/2026-12-09-EDA-R19B.md)。
@@ -153,7 +155,8 @@ python scripts/evidence_base.py search "query" --query-vector artifacts/query-ve
 ## 工程快照与恢复
 
 ```powershell
-python scripts/evidence_base.py snapshot-project path/to/完整工程目录 --uri project://my-board
+python scripts/evidence_base.py snapshot-project D:/projects/my-board --uri project://my-board
+python scripts/evidence_base.py snapshot-project D:/projects/my-board --uri project://my-board --attestation D:/projects/my-board-source.json
 python scripts/evidence_base.py index
 python scripts/evidence_base.py backup backups/evidence-20261208.zip
 python scripts/evidence_base.py restore backups/evidence-20261208.zip D:/eda-restored
@@ -162,6 +165,8 @@ python scripts/evidence_base.py --root D:/eda-restored doctor
 ```
 
 EPRJ3 快照保存入口文件及全部兄弟目录文件，附逐文件哈希清单；不会只备份 `.eprj3` 清单。该操作证明字节保存，不证明网表/DRC/功能正确。工程应先在 EDA 保存，快照过程中变化会拒绝本次导入。
+
+需要绑定开源仓库来源时，按[来源声明合同](eprj3-source-attestation-v1.md)提供 JSON；仓库、项目、声明文件和知识库根须位于 D 盘。Git 状态/提交/远端和字节哈希校验通过后，声明随完整 ZIP 保存。不能解析/确认的许可证填写 `unknown`；自动检查不将其升级为 reviewed。
 
 备份包括 objects/records/配置/标注/派生说明，排除可重建索引与写锁；ZIP 含逐文件 SHA-256 清单。恢复只写全新目录，校验清单与所有源记录，拒绝重复成员、越界路径与损坏字节。SHA-256 可检测损坏，不提供备份发布者身份认证。生产环境的异机备份和密钥签名仍需部署。
 

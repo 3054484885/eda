@@ -13,6 +13,7 @@ import threading
 import urllib.request
 import urllib.error
 from http.server import ThreadingHTTPServer
+from jsonschema.exceptions import ValidationError
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -243,6 +244,130 @@ class EvidenceBaseTests(unittest.TestCase):
         _, obj = eb.load_record(self.root, first["record_id"])
         with zipfile.ZipFile(obj) as archive:
             self.assertEqual(archive.read("sch/S1/P1.esch2"), b"source bytes")
+
+    def _attested_project(self):
+        repository = self.base / "source-repository"
+        project = repository / "power"
+        (project / "sch/S1").mkdir(parents=True)
+        (project / "Demo.eprj3").write_text('{"format":"folder","name":"Demo"}', encoding="utf-8")
+        (project / "sch/S1/P1.esch2").write_text("source bytes", encoding="utf-8")
+        (project / "LICENSE").write_text("Example license text", encoding="utf-8")
+        (repository / ".gitignore").write_text("ignored-local.bin\n", encoding="utf-8")
+        subprocess.run(["git", "init", str(repository)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repository), "config", "user.name", "Evidence Test"], check=True)
+        subprocess.run(["git", "-C", str(repository), "config", "user.email", "evidence@example.invalid"], check=True)
+        subprocess.run(["git", "-C", str(repository), "remote", "add", "origin", "https://github.com/example/power.git"], check=True)
+        subprocess.run(["git", "-C", str(repository), "add", "power", ".gitignore"], check=True)
+        subprocess.run(["git", "-C", str(repository), "commit", "-m", "fixture"], check=True, capture_output=True)
+        commit = subprocess.run(["git", "-C", str(repository), "rev-parse", "HEAD"], check=True,
+                                capture_output=True, text=True).stdout.strip()
+        manifest_sha = kb.file_digest(project / "Demo.eprj3")
+        license_sha = kb.file_digest(project / "LICENSE")
+        attestation_path = self.base / "attestation.json"
+        attestation = {
+            "schema_version": 1,
+            "kind": "eprj3-source-attestation",
+            "repository_url": "https://github.com/example/power",
+            "commit": commit,
+            "project_path": "power",
+            "manifest_path": "Demo.eprj3",
+            "manifest_sha256": manifest_sha,
+            "license_declaration": {
+                "status": "declared", "expression": "MIT", "evidence_path": "LICENSE",
+                "evidence_sha256": license_sha, "review_state": "unreviewed"
+            },
+            "source_assessment": "candidate-unreviewed"
+        }
+        attestation_path.write_bytes(eb.encode(attestation))
+        return project, repository, attestation_path, attestation
+
+    def test_attested_project_snapshot_binds_git_source_manifest_and_license_bytes(self):
+        project, _, attestation_path, _ = self._attested_project()
+        result = eb.snapshot_project(self.root, project, "project://attested-demo", attestation_path)
+        self.assertTrue(result["source_attested"])
+        _, obj = eb.load_record(self.root, result["record_id"])
+        with zipfile.ZipFile(obj) as archive:
+            attestation = json.loads(archive.read("EVIDENCE-EPRJ3-SOURCE-ATTESTATION.json"))
+            self.assertTrue(attestation["verification"]["head_commit_matches"])
+            self.assertTrue(attestation["verification"]["all_project_files_tracked"])
+            self.assertEqual(archive.read("LICENSE"), b"Example license text")
+        repeated = eb.snapshot_project(self.root, project, "project://attested-demo", attestation_path)
+        self.assertEqual(result["record_id"], repeated["record_id"])
+
+    def test_attested_project_rejects_dirty_tree_commit_mismatch_and_bad_paths(self):
+        project, _, attestation_path, attestation = self._attested_project()
+        source = project / "sch/S1/P1.esch2"
+        source.write_text("modified source", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "dirty"):
+            eb.snapshot_project(self.root, project, "project://dirty", attestation_path)
+        source.write_text("source bytes", encoding="utf-8")
+
+        attestation["commit"] = "0" * 40
+        attestation_path.write_bytes(eb.encode(attestation))
+        with self.assertRaisesRegex(ValueError, "HEAD"):
+            eb.snapshot_project(self.root, project, "project://wrong-commit", attestation_path)
+
+        attestation["commit"] = subprocess.run(
+            ["git", "-C", str(project.parent), "rev-parse", "HEAD"], check=True,
+            capture_output=True, text=True
+        ).stdout.strip()
+        attestation["project_path"] = "../outside"
+        attestation_path.write_bytes(eb.encode(attestation))
+        with self.assertRaises((ValueError, ValidationError)):
+            eb.snapshot_project(self.root, project, "project://unsafe-path", attestation_path)
+
+        attestation["project_path"] = "power"
+        attestation["repository_url"] = "https://github.com/example/other-project"
+        attestation_path.write_bytes(eb.encode(attestation))
+        with self.assertRaisesRegex(ValueError, "remote"):
+            eb.snapshot_project(self.root, project, "project://wrong-remote", attestation_path)
+
+        attestation["repository_url"] = "https://github.com/example/power"
+        attestation["verification"] = {"head_commit_matches": True}
+        attestation_path.write_bytes(eb.encode(attestation))
+        with self.assertRaisesRegex(ValueError, "must not contain tool verification"):
+            eb.snapshot_project(self.root, project, "project://forged-verification", attestation_path)
+
+    def test_attested_project_rejects_license_hash_mismatch_and_untracked_file(self):
+        project, _, attestation_path, attestation = self._attested_project()
+        attestation["license_declaration"]["evidence_sha256"] = "0" * 64
+        attestation_path.write_bytes(eb.encode(attestation))
+        with self.assertRaisesRegex(ValueError, "License evidence"):
+            eb.snapshot_project(self.root, project, "project://wrong-license", attestation_path)
+
+        attestation["license_declaration"]["evidence_sha256"] = kb.file_digest(project / "LICENSE")
+        attestation_path.write_bytes(eb.encode(attestation))
+        (project / "ignored-local.bin").write_bytes(b"not in source commit")
+        with self.assertRaisesRegex(ValueError, "tracked"):
+            eb.snapshot_project(self.root, project, "project://untracked", attestation_path)
+
+    def test_attested_project_keeps_unknown_license_unknown_and_checks_manifest_hash(self):
+        project, _, attestation_path, attestation = self._attested_project()
+        attestation["manifest_sha256"] = "0" * 64
+        attestation_path.write_bytes(eb.encode(attestation))
+        with self.assertRaisesRegex(ValueError, "manifest SHA-256"):
+            eb.snapshot_project(self.root, project, "project://wrong-manifest", attestation_path)
+
+        attestation["manifest_sha256"] = kb.file_digest(project / "Demo.eprj3")
+        attestation["license_declaration"] = {
+            "status": "unknown", "expression": None, "evidence_path": None,
+            "evidence_sha256": None, "review_state": "unreviewed"
+        }
+        attestation_path.write_bytes(eb.encode(attestation))
+        result = eb.snapshot_project(self.root, project, "project://unknown-license", attestation_path)
+        _, obj = eb.load_record(self.root, result["record_id"])
+        with zipfile.ZipFile(obj) as archive:
+            archived = json.loads(archive.read("EVIDENCE-EPRJ3-SOURCE-ATTESTATION.json"))
+        self.assertEqual(archived["license_declaration"]["status"], "unknown")
+        self.assertIsNone(archived["verification"]["license_evidence_matches_snapshot"])
+
+    def test_project_snapshot_rejects_reserved_archive_entry_collision(self):
+        project = self.base / "reserved-project"
+        project.mkdir()
+        (project / "Demo.eprj3").write_text('{"format":"folder","name":"Demo"}', encoding="utf-8")
+        (project / "EVIDENCE-PROJECT-INVENTORY.json").write_text("not an inventory", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "reserved evidence archive path"):
+            eb.snapshot_project(self.root, project, "project://reserved")
 
     def test_os_lock_parallel_writers_and_process_death(self):
         path = self.base / "shared.md"

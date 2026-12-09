@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R23",
+  "state": "local-validation-passed",
+  "date": "2026-12-09",
+  "scope": "Synthetic Git repository tests for optional EPRJ3 source attestation and complete folder snapshot; not real source-license review or EDA correctness.",
+  "runtime": {
+    "python": "3.14.6",
+    "platform": "Windows x64",
+    "workspace": "D:/gptwork/eda-core/eda",
+    "knowledge_root": "D:/eda agent/knowledge",
+    "scratch_root": "D:/gptwork/eda-core/eda/.runtime/tmp",
+    "git": "local synthetic repositories; exact binary version not recorded"
+  },
+  "behavior_tests": {
+    "focused_file": "tests/test_evidence_base.py",
+    "tests": 19,
+    "failures": 0,
+    "errors": 0,
+    "coverage": [
+      "backward-compatible complete folder snapshot and idempotence",
+      "attested clean tracked project with matching HTTPS remote and exact commit",
+      "dirty project, commit mismatch, repository mismatch, and traversal rejection",
+      "manifest and license evidence SHA-256 matching",
+      "Git-ignored extra project files rejected as not tracked",
+      "unknown license remains unknown in archived attestation",
+      "archived source attestation is included in immutable full-project bundle",
+      "reserved ZIP entry collisions rejected",
+      "caller-provided tool verification claims rejected"
+    ],
+    "full_suite": {
+      "tests": 493,
+      "failures": 0,
+      "errors": 0,
+      "elapsed_seconds": 321.943
+    }
+  },
+  "knowledge_index": {
+    "record_count_checked": 537,
+    "record_errors": [],
+    "implementation_version": "1.10.0",
+    "index_fresh": true,
+    "implementation_fresh": true,
+    "sqlite_integrity": "ok",
+    "cached_units_verified": true,
+    "complete_units_verified": true,
+    "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+    "units": 5930,
+    "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+    "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+    "config_id": "745d8f1bf762708ac1319289a7f70fd57f54a86c9f5a4115ee309e1b980c4e15"
+  },
+  "publication": {
+    "state": "pending",
+    "ci": "not queried; current branch workflow policy was not rechecked in this package"
+  },
+  "limitations": [
+    "No real community EPRJ3 project has been selected or snapshotted in this package.",
+    "The tool records a declared license string and matching evidence bytes; it does not parse SPDX semantics or determine legal compatibility.",
+    "Git commit and byte checks do not establish electrical connectivity, module boundaries, DRC, simulation, manufacturability, or design quality.",
+    "No real community EPRJ3 project has been selected, so source/attestation behavior is verified only with synthetic Git repositories."
+  ]
+}
