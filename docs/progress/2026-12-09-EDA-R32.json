@@ -3,7 +3,7 @@
   "phase_id": "EDA-R32",
   "title": "解释重放约束下的引脚候选与逐行完整性记录",
   "date": "2026-12-09",
-  "status": "in_progress",
+  "status": "completed",
   "scope": "接通R31双行表头解释到字段v2候选的消费/检索/恢复链；完整pin map、封装适用性与全系统仍未完成。",
   "work_completed": [
     "新增propose-interpreted-pins CLI与逐行消费JSON合同，沿用字段v2并保留历史入口。",
@@ -30,7 +30,7 @@
     "9项定向及550项整仓测试通过，整仓378.024秒。",
     "29条实际CLI成功，隔离库140记录；两库doctor通过，记录字节、完整payload/report重算和字段检索一致。",
     "TI候选为PGND/VIN/EN/AGND/FB/VOS/SW/PG，全部requires-review；unknown探针不表示存在第9脚。",
-    "公开范围为代码/合同/测试/文档/摘要，发布指针待本次提交后核对；CI未查询。"
+    "实现提交74c4a109be0b5bbc6b152e1e24089f3f4aa8e509已推送，远端指针一致且实现推送后工作树干净；CI未查询。"
   ],
   "remaining_limits": [
     "没有完整pin map、独立标签或跨厂商准确率；三份为已见开发样本。",
@@ -49,6 +49,7 @@
     "docs/architecture/research-and-validation.md"
   ],
   "evidence_refs": [
-    "docs/development/evidence/eda-r32-validation.json"
+    "docs/development/evidence/eda-r32-validation.json",
+    "docs/development/evidence/eda-r32-publication.json"
   ]
 }
