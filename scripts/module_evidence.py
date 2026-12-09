@@ -40,7 +40,7 @@ def _build(root, plan_bytes, require_active):
     require(type(plan_bytes) is bytes and len(plan_bytes) <= MAX_REPORT_BYTES, 'Plan byte budget exceeded or invalid bytes')
     plan = strict_loads(plan_bytes.decode('utf-8'))
     version=plan.get('schema_version')
-    require(type(version) is int and version in (1,2,3), 'Unsupported module evidence plan version')
+    require(type(version) is int and version in (1,2,3,4), 'Unsupported module evidence plan version')
     schema(f'module-evidence-plan-v{version}.schema.json').validate(plan)
     require(type(plan['schema_version']) is int, 'Plan version must be an integer')
     require(plan['binding_id'].strip(), 'Blank binding identity')
@@ -150,7 +150,54 @@ def _build(root, plan_bytes, require_active):
                 guard['reasons'].append('candidate-not-engineering-verified')
             association['pin_consumption']=guard
         associations.append(association)
-    linked = {a['link']['component_id'] for a in associations}
+    native_associations = []
+    if version == 4:
+        import pinout_scope
+        native_seen, reports = set(), {}
+        for link in plan['native_pinouts']:
+            cid, rid = link['component_id'], link['scope_record_id']
+            require(cid in components, 'Native pinout requires a selected module component')
+            require((cid, rid) not in native_seen, 'Duplicate native pinout association')
+            native_seen.add((cid, rid))
+            depend(rid)
+            if rid not in reports:
+                reports[rid] = pinout_scope.resolve(root, rid)
+            report = reports[rid]
+            # Full replay checks the provider's native bytes, structure and scope.
+            # Include explicit non-linear references as well as derived_from ancestry.
+            for parent in (report['pinout_record_id'], report['source_record_id'],
+                           report['pinout']['structure_record_id']):
+                depend(parent)
+            component, scope = components[cid], report['scope']
+            comparison = {}
+            for key, labels in (('mpn', scope['device_labels']),
+                                ('package', [scope['package']['label']] if scope['package']['label'] else [])):
+                selector = link['identity_properties'][key]
+                raw = component['props'].get(selector) if selector is not None else None
+                known = isinstance(raw, str) and bool(raw.strip()) and bool(labels)
+                state = ('literal-match' if raw in labels else 'literal-difference') if known else 'unknown'
+                comparison[key] = dict(property_key=selector,
+                                       property_present=selector is not None and selector in component['props'],
+                                       export_value=raw, source_labels=labels, state=state)
+            pins, represented = [], set()
+            for pin in component['pins']:
+                indices = [i for i, row in enumerate(scope['inventory']) if row['number'] == pin['number']]
+                represented.update(indices)
+                state = 'number-not-observed'
+                if len(indices) > 1:
+                    state = 'ambiguous-number'
+                elif indices:
+                    row = scope['inventory'][indices[0]]
+                    if row['state'] not in ('geometry-candidate', 'pad-caption-label-candidate'):
+                        state = 'source-row-unresolved'
+                    else:
+                        state = 'literal-match' if row['name'] == pin['name'] else 'name-difference'
+                pins.append(dict(export_pin_id=pin['id'], export_number=pin['number'],
+                                 export_name=pin['name'], inventory_indices=indices, state=state))
+            native_associations.append(dict(link=link, report=report, identity_comparison=comparison,
+                pin_comparisons=pins, unrepresented_inventory_indices=[i for i in range(len(scope['inventory'])) if i not in represented],
+                state='candidate-unreviewed', applicability='not-evaluated', design_use='not-authorized'))
+    linked = {a['link']['component_id'] for a in associations + native_associations}
     packet = dict(schema_version=version, kind='module-evidence-packet',
                   source_plan_sha256=hashlib.sha256(plan_bytes).hexdigest(), candidate_record_id=plan['candidate_record_id'],
                   candidate_source_report_sha256=candidate['source_report_sha256'], associations=associations,
@@ -159,6 +206,13 @@ def _build(root, plan_bytes, require_active):
                                 unlinked_component_ids=sorted(set(components)-linked, key=utf16)),
                   assessment='candidate-unreviewed', operating_condition_compatibility='not-evaluated',
                   physical_pin_verification='not-run', electrical_verification='not-run', limits=LIMITS.copy())
+    if version == 4:
+        packet['native_pinout_associations'] = native_associations
+        packet['limits'] += [
+            'Native diagram and export comparisons are literal observations, not order applicability or physical mapping.',
+            'No suffix expansion, package alias inference or NC connection permission; unresolved provider rows remain visible.',
+            'Historical module access does not bypass the native provider active-source replay policy.',
+        ]
     schema(f'module-evidence-packet-v{version}.schema.json').validate(packet)
     require(len(eb.encode(packet)) <= MAX_REPORT_BYTES, 'Reconstructed packet exceeds byte budget')
     return packet
@@ -200,7 +254,7 @@ def resolve_packet(root, record_id, *, require_active=True):
         excluded = kb.evaluation_record_ids(records)
         record, path = eb.load_record(root, record_id)
         require(record['kind'] == 'pipeline-run' and record.get('metadata') in
-                ({'role': 'module-evidence-packet-v1'}, {'role': 'module-evidence-packet-v2'}, {'role': 'module-evidence-packet-v3'}), 'Wrong packet role')
+                ({'role': f'module-evidence-packet-v{v}'} for v in (1,2,3,4)), 'Wrong packet role')
         version=int(record['metadata']['role'][-1])
         plan_id = record.get('derived_from')
         require(plan_id is not None, 'Missing plan parent')

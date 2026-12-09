@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R52",
+  "title": "模块证据包消费原生引脚图报告",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02/E06消费接线工作包；完整识别、选型、宿主与四层电源验证仍在研发。",
+  "work_completed": [
+    "先定义module plan/packet v4 JSON合同，再扩展现有消费者；单列原生图框关联，不伪装字段断言，不改变v1至v3合同。",
+    "完整重放原生报告，保存全部原文/词元/角色与依赖，逐个导出引脚比较编号与名称，并返回未表示来源行。",
+    "真实ADI图框报告与明确合成模块完成归档、索引隔离及实际恢复实验。"
+  ],
+  "problems": [
+    "真实手册的完整订货号与图框标签关系未证；同封装图框存在FB/VOUT差异。",
+    "旧模块接口只消费字段断言型引脚表；原生报告与字段断言合同不同。",
+    "首轮定向测试的伪造记录夹具误用了save_artifact的license参数，导致1项错误。"
+  ],
+  "solutions": [
+    "输出逐字匹配、字面差异与unknown；即使文字相同仍保留适用性未评估与不授权设计。",
+    "以版本4新增独立报告入口，完整重放与依赖传递，旧版本继续按原行为运行。",
+    "改用实际支持license/metadata的kb.add导入伪造夹具；最终定向6项通过，原失败日志保留。"
+  ],
+  "validation": [
+    "定向6项通过8.094秒，覆盖伪造/来源失效、前导零、未知/后缀、缺失裸焊盘及实际CLI恢复。",
+    "两份真实原生图框报告产生3个明确合成模块关联，传播完整订货标签差异及第6脚FB/VOUT差异。",
+    "324个对象/记录文件恢复后字节一致，包重放一致，两端doctor通过，两个索引均无诊断包检索单元。",
+    "全仓642项通过532.338秒；这是软件回归，不是硬件准确率或工业认证。"
+  ],
+  "remaining_limits": [
+    "真实文档加按报告构造的合成网表，无独立标签/模型准确率，无真实EDA工程验收。",
+    "逐字一致不证明具体订货适用、物理pin-pad映射或工程兼容；未知行与原始角色继续保留。",
+    "历史模式不绕过原生报告活跃链策略；32MiB模块预算与无解析进程资源隔离保持原限制。",
+    "component_screen仍只消费既定v1角色；自动选型、真实宿主、四层板与仿真改版闭环未完成。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions启发原文、结构和候选分层；P2回原文启发完整来源消费。本轮合同、逐字比较、恢复为工程实现，不是论文模型复现或准确率。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/module-native-pinout-consumption-v4.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/module_evidence.py",
+    "knowledge/schemas/module-evidence-plan-v4.schema.json",
+    "knowledge/schemas/module-evidence-packet-v4.schema.json",
+    "tests/test_module_native_pinout_consumption.py",
+    "docs/development/evidence/eda-r52-validation.json"
+  ],
+  "next_goals": [
+    "将模块证据中的适用性未解项显式送入后续选型筛查与审查入口，不让文字一致升级工程结论。",
+    "补真实嘉立创工程逐脚对应与首个四层电源模块验证，保留离线合成/真实宿主范围区分。"
+  ]
+}

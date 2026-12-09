@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R52 增加[模块证据消费原生引脚图 v4](module-native-pinout-consumption-v4.md)：完整重放图框报告、保留普通脚/裸焊盘及依赖，呈现导出编号/名称和型号标签的字面差异；不据此证明订货适用或物理映射。
+
 EDA-R51 补充[DDM 引脚图真实开发实验](ddm-pinout-development-experiment.md)：复用现有入口，保留 FB/VOUT 与固定输出型号标签差异，公开可重复请求和恢复摘要；原生图框到模块消费者的接入仍待实现。
 
 EDA-R50 增加[原厂机械图纸来源与图号回链](mechanical-drawing-v1.md)：归档目录明确链接的实际PDF，按原生图号和修订回查手册原页；图号匹配不证明几何、电气引脚或EDA资产适用性。

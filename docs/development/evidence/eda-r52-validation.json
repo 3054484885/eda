@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R52",
+  "status": "in_progress",
+  "experiment": {
+    "archived": {
+      "assessment": "candidate-unreviewed",
+      "indexes": "rebuild-required",
+      "packet_record_id": "5c0688379a9929883777980757cf6f513b292c345469303b9829f7efca5f03eb",
+      "plan_record_id": "8f2692ad5415d67515e32ba450e269f062d4fe7cb9eb4a9e5d746fc4dc943dc4"
+    },
+    "both_doctor_ok": true,
+    "both_indexes_diagnostic_units": 0,
+    "dependencies": 9,
+    "design_use": "not-authorized",
+    "model": "None; full provider replay and exact literal comparisons",
+    "observations": [
+      {
+        "component_id": "adjustable",
+        "device_labels": [
+          "LT8609",
+          "LT8609A"
+        ],
+        "inventory_count": 11,
+        "mpn_state": "literal-match",
+        "package_state": "literal-match",
+        "pin6": [
+          {
+            "export_name": "FB",
+            "export_number": "6",
+            "export_pin_id": "6",
+            "inventory_indices": [
+              7
+            ],
+            "state": "literal-match"
+          }
+        ],
+        "scope_record_id": "8ee25e409ba08bdd06ed722240952a8b125fe5692dde510ed08b27650e9df926",
+        "unrepresented": []
+      },
+      {
+        "component_id": "fixed",
+        "device_labels": [
+          "LT8609-3.3",
+          "LT8609-5"
+        ],
+        "inventory_count": 11,
+        "mpn_state": "literal-difference",
+        "package_state": "literal-match",
+        "pin6": [
+          {
+            "export_name": "VOUT",
+            "export_number": "6",
+            "export_pin_id": "6",
+            "inventory_indices": [
+              7
+            ],
+            "state": "literal-match"
+          }
+        ],
+        "scope_record_id": "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101",
+        "unrepresented": []
+      },
+      {
+        "component_id": "adjustable",
+        "device_labels": [
+          "LT8609-3.3",
+          "LT8609-5"
+        ],
+        "inventory_count": 11,
+        "mpn_state": "literal-difference",
+        "package_state": "literal-match",
+        "pin6": [
+          {
+            "export_name": "FB",
+            "export_number": "6",
+            "export_pin_id": "6",
+            "inventory_indices": [
+              7
+            ],
+            "state": "name-difference"
+          }
+        ],
+        "scope_record_id": "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101",
+        "unrepresented": []
+      }
+    ],
+    "packet_sha256": "06e19eb3ad227321f077f56cc6efd7dfc4c43e95ededa0a2ad0ffc9912e7e145",
+    "replay_equal": true,
+    "restore_bytes_equal": true,
+    "scope": "Two seen real ADI scope reports plus explicitly synthetic ENET; self-derived module labels are not independent accuracy evidence",
+    "source_scope_record_ids": [
+      "8ee25e409ba08bdd06ed722240952a8b125fe5692dde510ed08b27650e9df926",
+      "a61d5d304f7d31f1ad542bf0b7bb876246abb408257f879dc7eb64b97329e101"
+    ],
+    "stored_file_count": 324
+  },
+  "validation": "Focused and full regressions passed; real-source/synthetic-module experiment restored and replayed.",
+  "date": "2026-12-09",
+  "base_commit": "0868880545e6fd7f590b915fff24ba5fb5e28a60",
+  "model": "None; exact string comparison and current provider replay",
+  "focused_tests": {
+    "count": 6,
+    "seconds": 8.094,
+    "result": "OK",
+    "log_sha256": "41f1a9c0dc2276180db0646dbcfbe563363288e322979873ed2b15caab3409e6"
+  },
+  "initial_failure": {
+    "count": 1,
+    "reason": "Test fixture called save_artifact with unsupported license keyword; fixed fixture to kb.add",
+    "log_sha256": "a95b94da718f061cbb3f1bdbf962499e61219fbefa7efc15aa2467e48aeea485"
+  },
+  "implementation": {
+    "scripts/module_evidence.py": "ffbbdc285a33b77db05df4cd35357210b4eccbaa5c925ad8b7d312323220d85b",
+    "knowledge/schemas/module-evidence-plan-v4.schema.json": "0e874361005a59c80090c9ed91df78a38a010eb1961bff4d7e26df17aebdfe80",
+    "knowledge/schemas/module-evidence-packet-v4.schema.json": "53f6520777aeeef7e32aaf7167ee2a7073af008e10a2ffc59ece07aa215b1770",
+    "tests/test_module_native_pinout_consumption.py": "d5ea4d58e79fbca09be7e9b834bac3eb221a3425ac94c120d51e85306df6963a"
+  },
+  "summary_sha256": "c13a23457a41859c677f16fd81d8870cc657a32f268ff8cfaa8ffc84eb0f217f",
+  "review": {
+    "kind": "root integration inspection",
+    "independent_review": "not-performed",
+    "human_review": false
+  },
+  "schema_checks": "Both new schemas pass Draft202012Validator.check_schema; embedded full-report schema equals canonical provider after documented local-reference relocation",
+  "private_artifacts": ".runtime/r52-validation, .runtime/r52-experiment.py and .runtime/r52-*.log; source documents, full packets, runtime store and backup stay on D: outside Git",
+  "limits": [
+    "Seen source reports and self-derived synthetic ENET, no independent accuracy labels or actual host capture",
+    "Literal identity or pin-name matches never authorize ordering applicability or physical pin-pad mapping",
+    "Historical native dependencies must remain active; 32MiB packet limit, no parser process resource isolation",
+    "Downstream component_screen still accepts its existing v1 packet role only",
+    "No real four-layer engineering or simulation acceptance"
+  ],
+  "full_tests": {
+    "count": 642,
+    "seconds": 532.338,
+    "result": "OK",
+    "log_sha256": "64b2be01910427162e99794e1a328c27346bdb996fae2826dd5926498c54632a"
+  }
+}
