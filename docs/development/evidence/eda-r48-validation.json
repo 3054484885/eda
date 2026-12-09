@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R48",
+  "date": "2026-12-09",
+  "scope": "Seen ADI three manual crops, explicit structure blocks and original native words",
+  "model": "None; exact bounded label syntax and numeric sequence check",
+  "focused_tests": {
+    "count": 6,
+    "seconds": 9.106,
+    "result": "OK",
+    "log_sha256": "b77737f8ace8d3ba0851b7ba23e76c3e95101a69f727d7001dc498e0d38b21cb"
+  },
+  "full_tests": {
+    "count": 626,
+    "seconds": 477.662,
+    "result": "OK",
+    "log_sha256": "12a1b2c98d202b2c2527bb18431c8fb3022f170531ce1dad29e0eed1df31f7fe"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "replay_equal": true,
+    "restore_bytes_equal": true,
+    "results": [
+      {
+        "counts": {
+          "exposed_pad_candidates": 1,
+          "inventory_rows": 11,
+          "side_rows": 10
+        },
+        "device_labels": [
+          "LT8609",
+          "LT8609A"
+        ],
+        "ground_pins": [
+          {
+            "name": "GND",
+            "number": "11",
+            "parent_row": null,
+            "role": "exposed-pad",
+            "state": "pad-caption-label-candidate"
+          }
+        ],
+        "package": {
+          "description": "10-LEAD PLASTIC MSOP",
+          "label": "MSE",
+          "lead_count": 10,
+          "state": "caption-candidate"
+        },
+        "pad": {
+          "caption_claims": [
+            {
+              "name": "GND",
+              "number": "11"
+            }
+          ],
+          "name": "GND",
+          "number": "11",
+          "state": "pad-caption-label-candidate"
+        },
+        "record_id": "8d3b66ea7532f9fdb6f59ed44573fe8f3ba49c65a7f0f2b2812c21af36db67d1",
+        "report_sha256": "6b462acac368993da97a5701819c013c0fb3c6b6ad6dfd16ebc1caa0286ae661",
+        "side_sequence": "caption-sequence-candidate"
+      },
+      {
+        "counts": {
+          "exposed_pad_candidates": 1,
+          "inventory_rows": 11,
+          "side_rows": 10
+        },
+        "device_labels": [
+          "LT8609B"
+        ],
+        "ground_pins": [
+          {
+            "name": "GND",
+            "number": "11",
+            "parent_row": null,
+            "role": "exposed-pad",
+            "state": "pad-caption-label-candidate"
+          }
+        ],
+        "package": {
+          "description": "10-LEAD PLASTIC MSOP",
+          "label": "MSE",
+          "lead_count": 10,
+          "state": "caption-candidate"
+        },
+        "pad": {
+          "caption_claims": [
+            {
+              "name": "GND",
+              "number": "11"
+            }
+          ],
+          "name": "GND",
+          "number": "11",
+          "state": "pad-caption-label-candidate"
+        },
+        "record_id": "6855206d60096bb73f80d49f630b3dd3e6f9817dbd4ca624e9db645127cefbd2",
+        "report_sha256": "0980675899c6a019e8d0d10e632c008e48689ce8f50e68b27bb5342a776d9705",
+        "side_sequence": "caption-sequence-candidate"
+      },
+      {
+        "counts": {
+          "exposed_pad_candidates": 1,
+          "inventory_rows": 17,
+          "side_rows": 16
+        },
+        "device_labels": [
+          "LT8609A"
+        ],
+        "ground_pins": [
+          {
+            "name": "GND",
+            "number": "8",
+            "parent_row": 7,
+            "role": "side-lead",
+            "state": "geometry-candidate"
+          },
+          {
+            "name": "GND",
+            "number": "17",
+            "parent_row": null,
+            "role": "exposed-pad",
+            "state": "pad-caption-label-candidate"
+          }
+        ],
+        "package": {
+          "description": "16-LEAD PLASTIC MSOP",
+          "label": "MS",
+          "lead_count": 16,
+          "state": "caption-candidate"
+        },
+        "pad": {
+          "caption_claims": [
+            {
+              "name": "GND",
+              "number": "17"
+            }
+          ],
+          "name": "GND",
+          "number": "17",
+          "state": "pad-caption-label-candidate"
+        },
+        "record_id": "f460f9ac2e2becd95012749000435beccb157f9bf04a881d2985ac732733c1e2",
+        "report_sha256": "41f5b63994a73c835fea22ae58516587dbd52716b1a6b0cef8a26a6e2002ff13",
+        "side_sequence": "caption-sequence-candidate"
+      }
+    ],
+    "scope": "Seen ADI page2; caller selected blocks inside prior crops; no ordering applicability"
+  },
+  "summary_sha256": "943a11c064899df3782acdad1aafd2b3c5ba962dc7f93bffe6fc2750b01186a2",
+  "implementation": {
+    "scripts/pinout_scope.py": "9a68bb4099b791488d4aacb00f16770d06e4802b5c147326e65fc1f8aca57704",
+    "knowledge/schemas/pinout-scope-v1.schema.json": "fa13f40a951fed49213031ef7519e8c79b62e11d488df5e9feee5595c6b7b346",
+    "tests/test_pinout_scope.py": "b074c10b540cb21ba10d009ac043822ce27e7bd4f1c6ea88f3f2ca0810cb3761"
+  },
+  "review": {
+    "kind": "root integration inspection",
+    "independent_review": "not-performed; subagent reported unreadable task and no review",
+    "human_review": false
+  },
+  "problems": [
+    "Initial synthetic fixture adjacent pad blocks were merged by PDF parser; separated fixture locations, retained failing log",
+    "Diagram labels and ordering codes use different package nomenclature; no applicability inference added"
+  ],
+  "private_artifacts": ".runtime/r48-validation and .runtime/r48-final; original PDF, reports, logs and backups on D: and excluded from publication",
+  "limits": [
+    "Caller chooses crop and blocks; no automatic grouping or exact order identity",
+    "Caption-word equality and number sequence are not independent semantics, accuracy or completeness proof",
+    "DDM, arbitrary pad labels, OCR, variant/function applicability and real EDA acceptance not covered"
+  ]
+}

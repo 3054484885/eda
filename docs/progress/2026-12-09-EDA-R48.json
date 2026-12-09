@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R48",
+  "title": "脚位图来源标签与裸焊盘候选清单",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02同框器件/封装标签、裸焊盘和逐脚清单；具体订货适用性与工程闭环继续研发。",
+  "work_completed": [
+    "完整重放R45父报告，显式选择同页同crop的四类原文块，逐块核对原生词元并保留来源引用。",
+    "解释有限器件标签和封装脚数；裸焊盘要求明确声明、内部图内标签与编号名称一致，冲突和缺失不补猜。",
+    "普通侧边脚与裸焊盘按role独立保存、精确编号查询，检查1到N侧边编号集合，提供不可变归档和当前完整重放。"
+  ],
+  "problems": [
+    "原生侧边配对遗漏内部裸焊盘；普通GND和裸焊盘GND不能按名称合并。",
+    "结构文本可与原PDF坐标文字不一致，引用存在本身不证明原文支持。",
+    "首轮合成夹具的邻近两组裸焊盘文字被PDF解析器合并，六项测试在夹具选择阶段失败。",
+    "独立子代理未取得可读任务正文，未执行本轮审查。"
+  ],
+  "solutions": [
+    "绑定同crop明确裸焊盘声明及内部两行标签，分别保留side-lead和exposed-pad，碰撞/歧义/裁切扣留。",
+    "选中块必须与原PDF同坐标全部原生词元空白统一后一致，不一致保留unknown而不解释；不据此宣称语义验证。",
+    "分离合成夹具空间位置以获得独立块，保留初次失败日志；增加缺证、错文、冲突、图外、裁切和编号反例。",
+    "主代理检查、定向/整仓和真实恢复实验分别记录，本轮不虚称独立审查或人审。"
+  ],
+  "validation": [
+    "6项定向测试通过9.106秒；整仓626项通过477.662秒。",
+    "真实已见ADI三图分别得到10+1、10+1、16+1个物理编号；裸焊盘为11、11、17；MS第8脚与第17脚GND独立保留。",
+    "三图所选块均有原生词元支持，侧边编号与caption脚数集合一致；CLI精确查询裸焊盘通过。",
+    "真实归档/备份恢复字节及重放一致，两端doctor通过，零诊断检索单元；来源失效、伪造、错父和输出保护测试通过。"
+  ],
+  "remaining_limits": [
+    "图框与文本块由调用者指定；有限语法不覆盖自动图形分组、DDM、旋转、拆分/隐含/无编号裸焊盘。",
+    "结构候选不是工程完整性；普通GND与裸焊盘功能段落适用性仍未判定。",
+    "订货号变体/封装、Footprint和EDA符号适用性尚未证明，无独立标签或准确率、真实四层工程和DRC验收。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions启发原文、结构、解释和适用性分层；标签语法和编号核对为工程选择，不是论文模型算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/pinout-scope-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/pinout_scope.py",
+    "knowledge/schemas/pinout-scope-v1.schema.json",
+    "tests/test_pinout_scope.py",
+    "docs/development/evidence/eda-r48-validation.json"
+  ],
+  "next_goals": [
+    "建立订货行与变体/封装/图框的支持关系，覆盖MSE16/MS命名、同封装SYNC/NC反例，避免后缀猜测。",
+    "将完整物理编号消费到功能证据和实际EDA资产对照，继续真实四层电源案例与宿主回读验收。"
+  ]
+}

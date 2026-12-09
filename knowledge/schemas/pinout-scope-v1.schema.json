@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pinout source label and exposed-pad candidates v1",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "block": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "device_block_id",
+        "package_block_id",
+        "pad_statement_block_id",
+        "pad_label_block_id"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "device_block_id": {
+          "$ref": "#/$defs/block"
+        },
+        "package_block_id": {
+          "$ref": "#/$defs/block"
+        },
+        "pad_statement_block_id": {
+          "$ref": "#/$defs/block"
+        },
+        "pad_label_block_id": {
+          "$ref": "#/$defs/block"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "adapter",
+        "request",
+        "pinout_record_id",
+        "source_record_id",
+        "source_sha256",
+        "pinout",
+        "scope",
+        "implementation_sha256",
+        "schema_sha256",
+        "limitations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "adapter": {
+          "const": "pinout-scope-v1"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "pinout_record_id": {
+          "$ref": "#/$defs/id"
+        },
+        "source_record_id": {
+          "$ref": "#/$defs/id"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/id"
+        },
+        "pinout": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "selected_blocks",
+            "device_labels",
+            "device_state",
+            "package",
+            "exposed_pad",
+            "side_sequence",
+            "inventory",
+            "counts",
+            "applicability",
+            "completeness",
+            "design_use"
+          ],
+          "properties": {
+            "selected_blocks": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "device_block_id",
+                "package_block_id",
+                "pad_statement_block_id",
+                "pad_label_block_id"
+              ],
+              "properties": {
+                "device_block_id": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "package_block_id": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "pad_statement_block_id": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "pad_label_block_id": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "device_labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "device_state": {
+              "enum": [
+                "label-candidate",
+                "unresolved"
+              ]
+            },
+            "package": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "label",
+                "lead_count",
+                "description"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "caption-candidate",
+                    "unresolved"
+                  ]
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lead_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 512
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "exposed_pad": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "number",
+                "name",
+                "caption_claims"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "unresolved",
+                    "ambiguous-caption",
+                    "label-outside-interior",
+                    "caption-label-conflict",
+                    "side-number-collision",
+                    "crop-clipped",
+                    "pad-caption-label-candidate"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[1-9][0-9]{0,2}$"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Z][A-Z0-9/]*$"
+                },
+                "caption_claims": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "number",
+                      "name"
+                    ],
+                    "properties": {
+                      "number": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,2}$"
+                      },
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9/]*$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "side_sequence": {
+              "enum": [
+                "package-unresolved",
+                "crop-clipped",
+                "side-pins-withheld",
+                "caption-sequence-mismatch",
+                "caption-sequence-candidate"
+              ]
+            },
+            "inventory": {
+              "type": "array",
+              "maxItems": 1025,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "number",
+                  "name",
+                  "state",
+                  "parent_row"
+                ],
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "side-lead",
+                      "exposed-pad"
+                    ]
+                  },
+                  "number": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Z][A-Z0-9/]*$"
+                  },
+                  "state": {
+                    "enum": [
+                      "geometry-candidate",
+                      "unresolved-alignment",
+                      "duplicate-number",
+                      "crop-clips-words",
+                      "pad-caption-label-candidate"
+                    ]
+                  },
+                  "parent_row": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "side_rows",
+                "exposed_pad_candidates",
+                "inventory_rows"
+              ],
+              "properties": {
+                "side_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "exposed_pad_candidates": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "inventory_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "applicability": {
+              "const": "not-evaluated"
+            },
+            "completeness": {
+              "const": "not-proven"
+            },
+            "design_use": {
+              "const": "not-authorized"
+            }
+          }
+        },
+        "implementation_sha256": {
+          "$ref": "#/$defs/id"
+        },
+        "schema_sha256": {
+          "$ref": "#/$defs/id"
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}
