@@ -32,7 +32,7 @@
     "整仓命令 python -m unittest discover -s tests -v：502 项通过，0 失败/错误，用时 306.315 秒。",
     "只读处理 D 盘四份历史隔离 EPRJ3 清单：18 条引用候选，16 条唯一精确 UUID 候选、2 条空引用；四份顶层与 profile board ID 集均不同。该组不是代表性数据集或准确率测试。",
     "D 盘知识库 doctor：537 条记录、0 错误，SQLite integrity ok，版本 1.12.0；索引新鲜、实现新鲜、缓存和完整 5930 单元核验通过。机器证据见 eda-r25-validation.json。",
-    "真实比赛电源工程和本阶段 live-host project-tree 对账未执行；Git 远端发布将在提交后单独核验。"
+    "真实比赛电源工程和本阶段 live-host project-tree 对账未执行；实现提交 a7d311c6672027910b7947a5371c5808a13df508 已推送并与 origin/docs/core-architecture 远端指针一致，最新反馈提交见远端分支。工作流未因本分支 push 触发。"
   ],
   "remaining_limits": [
     "UUID 相等只代表结构候选，未经实时宿主和工程来源核对，不证明对象身份、原理图/PCB 归属、文件链接或任何设计语义。",
