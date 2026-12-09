@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R46",
+  "title": "脚位候选与功能原文的同源关联",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M2/E02逐脚同名候选关联、完整双来源重放与归档恢复；语义适用性和工程闭环继续研发。",
+  "work_completed": [
+    "新增版本化JSON关联报告，完整重放两个父报告并要求同一来源记录和字节修订。",
+    "逐脚保留重复名称、缺失说明、歧义及未匹配段落，嵌入完整上下文，不合并物理脚。",
+    "归档完整去重依赖，第二段落链独立核对活跃/评测状态，新增CLI精确脚号查询。"
+  ],
+  "problems": [
+    "脚位几何候选与功能段落原先独立，单父归档可能遗漏第二来源链的失效。",
+    "同名不保证适用：真实MS第8脚GND与主要描述裸焊盘的GND段落同名。",
+    "首次测试一项断言假定行顺序，实际输出按侧边顺序而非编号排序。"
+  ],
+  "solutions": [
+    "关联消费每次重放两个父报告，依赖完整保存；第二父失效测试拒绝成功。",
+    "保持exact-name-candidate与not-evaluated，保留限定语、完整原文及未配对裸焊盘，不升级为工程支持。",
+    "测试改为按明确物理编号核对，保留首次失败记录，重跑通过。"
+  ],
+  "next_goals": [
+    "引入具体订货型号/封装适用性核对与内部裸焊盘证据，处理同名不同角色反例。",
+    "将经核对的逐脚/功能证据与真实四层电源工程对应，继续官方宿主保存重载及工程复验。"
+  ],
+  "validation": [
+    "4项定向测试通过6.170秒；整仓615项通过372.646秒。",
+    "真实ADI三范围分别10/9/12条同名链接；NC缺说明保留，重复FB逐脚保留，GND语义适用性未确认。",
+    "真实derive/resolve及备份恢复后字节/重放一致，两端doctor通过，零诊断检索单元。",
+    "反例覆盖跨源修订、重复段落、伪造链接、第二依赖失效与输出保护；无独立AI或人工审查。"
+  ],
+  "remaining_limits": [
+    "精确名称是关联线索，不是功能语义、参数条件或具体型号/封装适用性证明。",
+    "无跨源匹配、别名、内部裸焊盘、独立标签或准确率；资料为已见开发数据。",
+    "无实际EDA写入、保存重载、DRC、整板仿真或四层验收；所有报告not-authorized。"
+  ],
+  "research_basis": [
+    "P1 DocEDA/P5 Hardware Descriptions启发原文、结构、解释和关联分层；精确同名、多依赖与重放是工程规则，不复现论文的通用模型方法。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/pin-function-links-v1.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/pin_function_links.py",
+    "knowledge/schemas/pin-function-links-v1.schema.json",
+    "tests/test_pin_function_links.py",
+    "docs/development/evidence/eda-r46-validation.json"
+  ]
+}

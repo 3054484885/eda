@@ -1,0 +1,445 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R46",
+  "date": "2026-12-09",
+  "scope": "Seen ADI exact-name development associations; no semantic applicability proof",
+  "model": "None; deterministic exact-name links",
+  "focused_tests": {
+    "count": 4,
+    "seconds": 6.17,
+    "result": "OK",
+    "log_sha256": "98b2e39b942dee1b9dde2710dff49a4451a92b31b16d81dd75b36548a9366657"
+  },
+  "full_tests": {
+    "count": 615,
+    "seconds": 372.646,
+    "result": "OK",
+    "log_sha256": "bd800a59c44c2d8f04396a8f6b3713c9abfd6c03a234ade81f8d8bb0f69cd4f5"
+  },
+  "experiment": {
+    "both_doctor_ok": true,
+    "design_use": "not-authorized",
+    "diagnostic_search_units": 0,
+    "replay_equal": true,
+    "restore_bytes_equal": true,
+    "results": [
+      {
+        "counts": {
+          "linked": 10,
+          "rows": 10,
+          "withheld": 0
+        },
+        "links": [
+          {
+            "applicability": "not-evaluated",
+            "name": "BST",
+            "number": "1",
+            "paragraph_blocks": [
+              5
+            ],
+            "pin_row": 0,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "SW",
+            "number": "2",
+            "paragraph_blocks": [
+              6
+            ],
+            "pin_row": 1,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "INTVCC",
+            "number": "3",
+            "paragraph_blocks": [
+              7
+            ],
+            "pin_row": 2,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "RT",
+            "number": "4",
+            "paragraph_blocks": [
+              8
+            ],
+            "pin_row": 3,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "SYNC",
+            "number": "5",
+            "paragraph_blocks": [
+              9
+            ],
+            "pin_row": 4,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "EN/UV",
+            "number": "10",
+            "paragraph_blocks": [
+              16
+            ],
+            "pin_row": 5,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "VIN",
+            "number": "9",
+            "paragraph_blocks": [
+              15
+            ],
+            "pin_row": 6,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "PG",
+            "number": "8",
+            "paragraph_blocks": [
+              14
+            ],
+            "pin_row": 7,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "TR/SS",
+            "number": "7",
+            "paragraph_blocks": [
+              12
+            ],
+            "pin_row": 8,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "FB",
+            "number": "6",
+            "paragraph_blocks": [
+              10
+            ],
+            "pin_row": 9,
+            "state": "exact-name-candidate"
+          }
+        ],
+        "record_id": "7a95bb46b6d6ae8c6e696a716835de0fd3f2890df8cf204355e68f2b1d70abe6",
+        "report_sha256": "c64594963956583f6074be2d76d8e7734e9d34077454bc2783765bbc660a0850",
+        "scope": "LT8609/LT8609A MSE",
+        "unmatched_paragraphs": [
+          "VOUT",
+          "GND"
+        ]
+      },
+      {
+        "counts": {
+          "linked": 9,
+          "rows": 10,
+          "withheld": 1
+        },
+        "links": [
+          {
+            "applicability": "not-evaluated",
+            "name": "BST",
+            "number": "1",
+            "paragraph_blocks": [
+              5
+            ],
+            "pin_row": 0,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "SW",
+            "number": "2",
+            "paragraph_blocks": [
+              6
+            ],
+            "pin_row": 1,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "INTVCC",
+            "number": "3",
+            "paragraph_blocks": [
+              7
+            ],
+            "pin_row": 2,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "RT",
+            "number": "4",
+            "paragraph_blocks": [
+              8
+            ],
+            "pin_row": 3,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "NC",
+            "number": "5",
+            "paragraph_blocks": [],
+            "pin_row": 4,
+            "state": "description-missing"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "EN/UV",
+            "number": "10",
+            "paragraph_blocks": [
+              16
+            ],
+            "pin_row": 5,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "VIN",
+            "number": "9",
+            "paragraph_blocks": [
+              15
+            ],
+            "pin_row": 6,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "PG",
+            "number": "8",
+            "paragraph_blocks": [
+              14
+            ],
+            "pin_row": 7,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "TR/SS",
+            "number": "7",
+            "paragraph_blocks": [
+              12
+            ],
+            "pin_row": 8,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "FB",
+            "number": "6",
+            "paragraph_blocks": [
+              10
+            ],
+            "pin_row": 9,
+            "state": "exact-name-candidate"
+          }
+        ],
+        "record_id": "8410613f05c697a37c5e543003add93e22bc422864681d5c8b27edf0c69a8593",
+        "report_sha256": "6ef944f2e3ec03d7a9b0fd93ef70abca688c9b4734965bd0d8d55f52ed7360ce",
+        "scope": "LT8609B MSE",
+        "unmatched_paragraphs": [
+          "SYNC",
+          "VOUT",
+          "GND"
+        ]
+      },
+      {
+        "counts": {
+          "linked": 12,
+          "rows": 16,
+          "withheld": 4
+        },
+        "links": [
+          {
+            "applicability": "not-evaluated",
+            "name": "BST",
+            "number": "1",
+            "paragraph_blocks": [
+              5
+            ],
+            "pin_row": 0,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "NC",
+            "number": "2",
+            "paragraph_blocks": [],
+            "pin_row": 1,
+            "state": "description-missing"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "SW",
+            "number": "3",
+            "paragraph_blocks": [
+              6
+            ],
+            "pin_row": 2,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "NC",
+            "number": "4",
+            "paragraph_blocks": [],
+            "pin_row": 3,
+            "state": "description-missing"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "INTVCC",
+            "number": "5",
+            "paragraph_blocks": [
+              7
+            ],
+            "pin_row": 4,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "RT",
+            "number": "6",
+            "paragraph_blocks": [
+              8
+            ],
+            "pin_row": 5,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "SYNC",
+            "number": "7",
+            "paragraph_blocks": [
+              9
+            ],
+            "pin_row": 6,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "GND",
+            "number": "8",
+            "paragraph_blocks": [
+              17
+            ],
+            "pin_row": 7,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "EN/UV",
+            "number": "16",
+            "paragraph_blocks": [
+              16
+            ],
+            "pin_row": 8,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "NC",
+            "number": "15",
+            "paragraph_blocks": [],
+            "pin_row": 9,
+            "state": "description-missing"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "VIN",
+            "number": "14",
+            "paragraph_blocks": [
+              15
+            ],
+            "pin_row": 10,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "NC",
+            "number": "13",
+            "paragraph_blocks": [],
+            "pin_row": 11,
+            "state": "description-missing"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "PG",
+            "number": "12",
+            "paragraph_blocks": [
+              14
+            ],
+            "pin_row": 12,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "TR/SS",
+            "number": "11",
+            "paragraph_blocks": [
+              12
+            ],
+            "pin_row": 13,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "FB",
+            "number": "10",
+            "paragraph_blocks": [
+              10
+            ],
+            "pin_row": 14,
+            "state": "exact-name-candidate"
+          },
+          {
+            "applicability": "not-evaluated",
+            "name": "FB",
+            "number": "9",
+            "paragraph_blocks": [
+              10
+            ],
+            "pin_row": 15,
+            "state": "exact-name-candidate"
+          }
+        ],
+        "record_id": "b3efd461c3135e8df08ff3684c5dfdac726a881c9ac9695f657b007cf3068e6f",
+        "report_sha256": "13372717d0eeb9a153c75a333b994f4371c826f306ced73667cebfd1e6cf1669",
+        "scope": "LT8609A MS",
+        "unmatched_paragraphs": [
+          "VOUT"
+        ]
+      }
+    ],
+    "scope": "Seen ADI source, exact-name association only; no order-code applicability"
+  },
+  "summary_sha256": "d720a3ba7b67985cdf5bfc5e08e4cc05388746d2c7f7fe87fd70e107d040f570",
+  "implementation": {
+    "scripts/pin_function_links.py": "8da44e7074e11704538baa7ad0e20065fda790d2925dda028cd3436a16a8aa71",
+    "knowledge/schemas/pin-function-links-v1.schema.json": "4bc73c1a20a331db0c6dff371e0bb15fbfe4f45a4189efbf75c57286cb8d8909",
+    "tests/test_pin_function_links.py": "19ec2829c4b04064a220679e9710a3a690d0623ffc809fa7df4c9118408c75be"
+  },
+  "review": {
+    "kind": "root code inspection",
+    "independent_review": "not-performed",
+    "human_review": false
+  },
+  "initial_test": {
+    "result": "one failed assertion",
+    "cause": "Test assumed row order instead of physical number",
+    "resolution": "Assert by explicit number; focused rerun passed"
+  },
+  "known_semantic_limit": "MS pin8 GND name links to GND paragraph describing exposed pad; applicability remains not-evaluated",
+  "private_artifacts": ".runtime/r46-validation; original sources, full reports, backups remain private on D:"
+}
