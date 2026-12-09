@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R40",
+  "scope": "TS adapter synthetic success paths and actual disconnected CLI rejection; no live library assets",
+  "node_tests": {
+    "count": 76,
+    "passed": 76,
+    "failed": 0,
+    "duration_ms": 16382.89,
+    "private_log": ".runtime/r40-node-test-final.log",
+    "sha256": "454ef6f0cf475451674da60af43597efe8dbe696fdd707f0aa01a0d6f2e80b9f"
+  },
+  "native_experiment": {
+    "private_report": ".runtime/r40-validation/disconnected.json",
+    "sha256": "15250a8680bca45d49fd6f88711c2bd4694403f1399dfdf725903f6766bf2fb1",
+    "state": "incomplete",
+    "error": "Project preflight unavailable",
+    "library_invocation": null,
+    "summary": null,
+    "exit_code": 1,
+    "identity_scope": "explicit unavailable test identifiers; not a user project"
+  },
+  "implementation_sha256": {
+    "adapters/jlceda/src/library.ts": "abb947bcd37eceab935427b1a9cd9eca9a0b1a89de8b44a18391f6aebf683543",
+    "adapters/jlceda/src/library-cli.ts": "b918ea5cd8acb18b55d4a5ac5ee92a6dcffb84af54a60464ab79d4a120cf3079",
+    "adapters/jlceda/test/library.test.mjs": "96e1ec991703099916306eb8f5d083ce5959622b61138860924d6c0a48e2c048"
+  },
+  "python_regression": {
+    "state": "passed",
+    "count": 583,
+    "seconds": 370.451,
+    "exit_code": 0,
+    "private_log": ".runtime/r40-validation/unittest.log",
+    "sha256": "164bd139cb47f0953f9fa3a7ad14dd8ff69902f3619a6c3a3fbdfd31104a52b1"
+  },
+  "limits": [
+    "No real host success, model, physical pin-pad correspondence, design writes or engineering verification.",
+    "No independent review obtained; delegated task text was unavailable.",
+    "Report not yet consumed by immutable archive/replay; next work must reuse existing store."
+  ]
+}
