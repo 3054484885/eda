@@ -1,6 +1,6 @@
 # 阶段研发计划与任务依赖
 
-2026-12-09 EDA-R22 完成 M2 的[本地扫描页 OCR 候选接入](../knowledge/ocr-candidates-v1.md)：固定 RapidOCR/ONNX Runtime 和模型文件，候选 JSON 绑定来源 PDF、结构修订、页面图及回查坐标，并进入独立检索类型。聚焦行为测试和合成英文扫描页真实模型/索引/恢复链通过；未验证真实手册精度、中文/表格、参数语义或 EDA 工程。见[阶段反馈](../progress/2026-12-09-EDA-R22.md)。
+2026-12-09 EDA-R22 完成本地扫描页 [OCR 候选接入](../knowledge/ocr-candidates-v1.md)：固定 RapidOCR/ONNX Runtime 和模型文件，候选 JSON 绑定来源 PDF、结构修订、页面图及回查坐标，并进入独立检索类型。6 项专项测试、488 项整仓测试及合成英文扫描页真实模型/索引/恢复链通过；未验证真实手册精度、中文/表格、参数语义或 EDA 工程。分支 `docs/core-architecture` 已发布且远端提交哈希核对一致；CI 工作流仅在 main push/PR 触发，此分支无 Actions run。见[阶段反馈](../progress/2026-12-09-EDA-R22.md)和[发布回执](../development/evidence/eda-r22-publication.json)。
 
 2026-12-09 EDA-R21 完成 M2/T05 的[原生来源字段 v4](../knowledge/native-fields-v4.md)：结构化 JSON 字段记录直接继承 binding/native 来源链，默认消费者依靠不可变父链自动失效；旧 v3 不改写，候选保持待复核。482 项整仓测试、真实资料隔离协议与只读独立审查的范围见[阶段反馈](../progress/2026-12-09-EDA-R21.md)。这不关闭模型识别、独立准确性评测或真实 EDA 工程验收。
 

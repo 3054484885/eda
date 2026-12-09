@@ -3,7 +3,7 @@
   "phase_id": "EDA-R22",
   "title": "本地扫描页 OCR 候选与 JSON 检索接入",
   "date": "2026-12-09",
-  "status": "in_progress",
+  "status": "completed",
   "scope": "在 D 盘隔离的本地 CPU 环境，将固定 OCR 模型的扫描页输出作为带来源和坐标的 JSON 候选加入证据检索；此工作包不等于真实手册识别效果、字段审核或完整比赛 Agent 完成。",
   "work_completed": [
     "新增 OCR 候选 JSON Schema、固定模型资产清单及独立 OCR 运行环境锁定文件；模型资产在 D 盘运行目录，未加入 Git。",
@@ -36,7 +36,8 @@
     "实际本地 RapidOCR 3.10.1 + ONNX Runtime 1.32.0 CPU 处理一页人工生成英文扫描件，产生2条候选；原始点位/置信分数记录见脱敏摘要。",
     "真实合成链完成来源 PDF 导入、结构解析、渲染页归档、候选记录、索引/搜索/上下文/resolve、backup/restore、恢复重建与 doctor；前后候选排名一致。原始运行产物留在 D 盘 .runtime/ocr-integration。",
     "最终代码状态整仓回归 488 项通过、0 失败/错误，用时 291.049 秒；日志仅保存在 D 盘 .runtime，未作为公开材料。",
-    "只读代码审查提出的三项问题均已处理；审查本身未独立运行测试，补丁后由主工作树运行专项及整仓测试。"
+    "只读代码审查提出的三项问题均已处理；审查本身未独立运行测试，补丁后由主工作树运行专项及整仓测试。",
+    "提交 15210ebe4bdc5bcd5698b0e66cfce5927b9d2c1a 已推送并核对远端同哈希；工作流只在 main push/PR 触发，本功能分支无 CI run，不能声称 CI 通过。"
   ],
   "remaining_limits": [
     "没有真实厂商手册 OCR 精度评测；单页英语合成数据只验证可执行链路与来源数据合同。",
@@ -62,6 +63,7 @@
     "scripts/ocr_candidates.py",
     "requirements-ocr.constraints.txt",
     "tests/test_ocr_candidates.py",
-    "docs/development/evidence/eda-r22-validation.json"
+    "docs/development/evidence/eda-r22-validation.json",
+    "docs/development/evidence/eda-r22-publication.json"
   ]
 }
