@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R62",
+  "date": "2026-12-09",
+  "scope": "Public official GET discovery, not native project acquisition",
+  "project_uuid": "401aa32ddfe64a9080826e7a7fc48397",
+  "project_state": {
+    "public": true,
+    "origin": "pro",
+    "branch_uuid": null,
+    "editorVersion": "2.2.40.8",
+    "g_ticket": 4251,
+    "ticket": 144
+  },
+  "ticket_counts": {
+    "block_symbol_attrs_groups": 0,
+    "blobs": 32,
+    "schematics": 2,
+    "coppers": 0,
+    "textpath": 0,
+    "schs": 4,
+    "pcbs": 2,
+    "panels": 1,
+    "symbols": 522,
+    "footprints": 241,
+    "devices": 433,
+    "block_symbol": 0
+  },
+  "document_read": {
+    "document_uuid": "17576c56b27e4a908e847562fb223fba",
+    "http_status": 200,
+    "application_success": false,
+    "application_code": 401,
+    "message": "尚未登录，请登录后再试",
+    "native_content_acquired": false,
+    "followup_bypass_attempted": false
+  },
+  "artifacts": {
+    "editor.js": {
+      "bytes": 1105,
+      "sha256": "4b258c4ad0e76e5e0dda453f1d21cd4219ea2f72481612b84eb6b9346af1d360"
+    },
+    "pro-mgr.eext": {
+      "bytes": 3965447,
+      "sha256": "b7040e61b48c6ddaecf3b02a52af653e91ec199d37b91cdb77bae44785f1594f"
+    },
+    "project-worker.js": {
+      "bytes": 2824758,
+      "sha256": "cbf1980b6c0399e4d61180c295170d7ef39456f2a45109167bb4e09cd33afdce"
+    },
+    "pro-mgr.js": {
+      "bytes": 2262122,
+      "sha256": "d9fbc7f06d960120939b82946545007edf1b912ec6b5cde92ce85aa05c9dc6f8"
+    },
+    "public-project-response.txt": {
+      "bytes": 35151,
+      "sha256": "000f8e357cf699f423c8921757ce6fee382e58b99725971abe4244c3a02564b5"
+    },
+    "public-ticket.json": {
+      "bytes": 47088,
+      "sha256": "4ba7abbfcaf0379d598bacc79ef3245c70c444460fbf093e4874aa772bb31733"
+    },
+    "v62-pcb.json": {
+      "bytes": 107,
+      "sha256": "3b6ad4a76090ab726a1961a8170c8ecd2d018cbd2dd3eea43bace814b36f2101"
+    }
+  },
+  "local_evidence_directory": ".runtime/r62/",
+  "known_tooling_failures": [
+    "PowerShell quoting failure in exploratory inline script; corrected with saved Python script",
+    "Exploratory Python conditional used i before assignment; corrected in saved script; no data or product mutation"
+  ],
+  "limits": [
+    "No native PCB/SCH contents acquired or complete project snapshot",
+    "No login performed, no cloud writes or normal host started",
+    "Manifest counts are not completeness, electrical or manufacturability acceptance",
+    "Public project author does not recommend replication; user first case remains undecided",
+    "No production changes or regression rerun; no AI accuracy or human validation"
+  ]
+}
