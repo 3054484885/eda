@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R58",
+  "title": "原生引脚电气类型约束与规范输出",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "M4/S06原理图输出语义守卫；不关闭宿主和完整工程验收。",
+  "work_completed": [
+    "以本机已知11类电气类型替换任意大写正则，拒绝未知类型。",
+    "保留已知名称大小写兼容，输出规范拼写，输入对象不变。",
+    "原IN示例和混合Open Collector/Ground合成源码均完成双工具严格检查。"
+  ],
+  "problems": [
+    "未知大写类型此前可能被宿主降为Undefined。",
+    "旧接受输入的规范输出字节可能变化。",
+    "R56完整工程folder规则冲突和宿主回读仍未完成。"
+  ],
+  "solutions": [
+    "仅接受显式已知类型；不推断NC或以Undefined兜底。",
+    "记录v1校验漏洞修复兼容范围，旧快照不改写。",
+    "保留全工程严格失败，局部源码检查不冒充宿主验收。"
+  ],
+  "validation": [
+    "661项整仓Python测试通过，497.591秒。",
+    "88项Node适配器测试通过。",
+    "两份源码各经安装/固定技能严格检查：0错误、0告警、1条父原理图外部引用信息。",
+    "首次报告目录被边界守卫拒绝后改用兄弟目录，未放宽守卫。"
+  ],
+  "remaining_limits": [
+    "Only two synthetic source plans; no real device applicability, topology recognition or model accuracy evaluation",
+    "R56 whole-folder skill strict failure remains; page-fragment passes do not close it",
+    "No new host open/save/reopen/netlist/ERC/DRC/PCB/BOM/manufacturing",
+    "Requested additional AI review not executed because recipient reported unreadable task body; no approval inferred"
+  ],
+  "research_basis": [
+    "沿用DocEDA表示分层与Hardware Descriptions精确身份的组织方向；类型枚举是本机兼容性工程决定，非论文模型复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/eda/schematic-source-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r58-validation.json",
+    "docs/development/audits/eda-r58-alignment.json",
+    "adapters/jlceda/test/schematic-source.test.mjs"
+  ],
+  "next_goals": [
+    "继续正常专业版宿主的D盘运行边界与工程保存、重开、网表对账。",
+    "接真实四层电源工程验证器件/封装/网络；全局许愿式链路仍未完成。"
+  ]
+}

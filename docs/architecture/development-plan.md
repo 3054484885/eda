@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R58推进M4/S06电气类型语义守卫，拒绝宿主可能降为Undefined的未知token；规范输出仍为候选。下一入口仍是目标版本完整工程、正常宿主保存重开与网表回读，不能以局部类型修复关闭M4。见[合同修订](../eda/schematic-source-v1.md)。R57工具规则调查保留[原始冲突](../eda/format-rule-drift-v4117.md)。
+
 EDA-R56补M4/S06父原理图与manifest装配；下一入口是folder规则冲突及官方宿主回读。见[工程候选](../eda/schematic-project-v1.md)。
 
 EDA-R55推进M4/S06原生源码出口；下一步补完整工程关系与真实宿主回读，不以局部格式通过关闭M4。见[入口](../eda/schematic-source-v1.md)。

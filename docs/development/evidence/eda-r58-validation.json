@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R58",
+  "scope": "Explicit pin electrical vocabulary guard and canonical source emission; no host/ERC acceptance",
+  "baseline_commit": "8c0785e2d7c2e3eda14714e2d9fea4587fa63014",
+  "python": {
+    "tests": 661,
+    "pass": 661,
+    "duration_seconds": 497.591
+  },
+  "node": {
+    "tests": 88,
+    "pass": 88,
+    "fail": 0,
+    "duration_ms": 13487.3672
+  },
+  "coverage": [
+    "11 canonical electrical types and upper/lower case inputs; parsed native Pin Type attributes checked",
+    "Input mutation rejected by before/after comparison; candidate and not-run states retained",
+    "INPUT/OUTPUT/BIDIRECTIONAL/NONSENSE/NC/POWER_INPUT/OPEN_COLLECTOR, whitespace, empty, null, number and missing field rejected",
+    "Original IN fixture and mixed OPEN COLLECTOR/ground CLI generation each checked by both strict tools",
+    "Actual CLI INPUT rejection exited 1 before creating output"
+  ],
+  "strict": [
+    {
+      "name": "installed",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "source_sha256": "dc07d162d51bc5f5e60214314137d297ece296635d48680ee31332ee0a0b55ef",
+      "validation": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    },
+    {
+      "name": "skill",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "source_sha256": "dc07d162d51bc5f5e60214314137d297ece296635d48680ee31332ee0a0b55ef",
+      "validation": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    },
+    {
+      "name": "mixed-installed",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "source_sha256": "f423a11cb5142d839831dcdd375b90f4f4d1c19279441a3452ce0dad434e0645",
+      "validation": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    },
+    {
+      "name": "mixed-skill",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "source_sha256": "f423a11cb5142d839831dcdd375b90f4f4d1c19279441a3452ce0dad434e0645",
+      "validation": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    }
+  ],
+  "initial_validation_attempt": "Report destinations inside source directory rejected by output boundary before validators ran; rerun used sibling r58-checks directory. No guard relaxed.",
+  "compatibility": "Existing known uppercase names retained; emit canonical casing; original IN example hash unchanged; legacy PASSIVE output changes to Passive. Unknown tokens previously accepted by regex now rejected.",
+  "private_logs": [
+    ".runtime/r58/node.log",
+    ".runtime/r58/python.log",
+    ".runtime/r58-checks/installed.json",
+    ".runtime/r58-checks/skill.json",
+    ".runtime/r58-checks/mixed-installed.json",
+    ".runtime/r58-checks/mixed-skill.json"
+  ],
+  "fingerprints": [
+    {
+      "path": "adapters/jlceda/src/schematic-source.ts",
+      "sha256": "c1ca35fac433b84a654c612719a1d7f08e3b890b8a5b8bd10255b5613957fa4e"
+    },
+    {
+      "path": "adapters/jlceda/test/schematic-source.test.mjs",
+      "sha256": "d0797a1e45a2ac7bb0a59df0c8caf876653c88d180080fe8dd652a8372ae196e"
+    },
+    {
+      "path": ".runtime/r58/node.log",
+      "sha256": "ebe09ac8746db0dc10b34b6bf71db5b5381b2283247f0a897338436bd4591abb"
+    },
+    {
+      "path": ".runtime/r58/python.log",
+      "sha256": "5179dc3c254172e3345d4658ada86d051a8f24b2902b4cbbc51ef5bed0b352c7"
+    }
+  ],
+  "limits": [
+    "Only two synthetic source plans; no real device applicability, topology recognition or model accuracy evaluation",
+    "R56 whole-folder skill strict failure remains; page-fragment passes do not close it",
+    "No new host open/save/reopen/netlist/ERC/DRC/PCB/BOM/manufacturing",
+    "Requested additional AI review not executed because recipient reported unreadable task body; no approval inferred"
+  ]
+}

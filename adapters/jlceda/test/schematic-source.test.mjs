@@ -11,6 +11,25 @@ const example=JSON.parse(await readFile(new URL('../../../examples/jlceda/schema
 const fixture=()=>structuredClone(example);
 const parse=s=>s.trimEnd().split('\n').map(line=>{const i=line.indexOf('||');return {outer:JSON.parse(line.slice(0,i)),data:JSON.parse(line.slice(i+2,-1))};});
 
+test('serializes installed pin electrical vocabulary and legacy casing without changing input',()=>{
+  const expected=['IN','OUT','BI','Passive','Open Collector','Open Emitter','Power','Ground','HIZ','Terminator','Undefined'];
+  for(const canonical of expected)for(const input of [canonical,canonical.toUpperCase(),canonical.toLowerCase()]){
+    const p=fixture();for(const pin of p.symbols[0].pins)pin.electrical_type=input;
+    const before=structuredClone(p),r=generateSchematicSource(p);
+    assert.deepEqual(parse(r.source).filter(row=>row.data.key==='Pin Type').map(row=>row.data.value),[canonical,canonical]);
+    assert.deepEqual(p,before);assert.equal(r.electrical_verification,'not-run');
+  }
+});
+
+test('rejects unknown or ambiguous electrical types instead of emitting Undefined',()=>{
+  for(const value of ['INPUT','OUTPUT','BIDIRECTIONAL','NONSENSE','NC','POWER_INPUT','OPEN_COLLECTOR',' IN','IN ','Open  Collector','',null,0]){
+    const p=fixture();p.symbols[0].pins[0].electrical_type=value;
+    assert.throws(()=>generateSchematicSource(p),/electrical|text/);
+  }
+  const p=fixture();delete p.symbols[0].pins[0].electrical_type;
+  assert.throws(()=>generateSchematicSource(p),/exact fields/);
+});
+
 test('emits explicit source with symbol/part/pin and net/line references, deterministic identity',()=>{
   const r=generateSchematicSource(fixture()),rows=parse(r.source);assert.deepEqual(r.summary,{symbols:1,components:2,pins:4,nets:2,segments:4});assert.equal(r.source,generateSchematicSource(fixture()).source);assert.equal(r.state,'candidate');assert.equal(r.host_verification,'not-run');assert.equal(r.electrical_verification,'not-run');assert.ok(!r.source.includes('\r'));
   const heads=rows.filter(r=>r.outer.type==='DOCHEAD');assert.deepEqual(heads.map(r=>r.data.docType),['SYMBOL','SCH_PAGE']);

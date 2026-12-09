@@ -3,6 +3,16 @@ import { createHash } from 'node:crypto';
 
 type Obj = Record<string, unknown>;
 type Point = [number, number];
+/** Installed 4.1.117 reader vocabulary; unknown types must never fall back to Undefined. */
+export const PIN_ELECTRICAL_TYPES = ['IN','OUT','BI','Passive','Open Collector','Open Emitter','Power','Ground','HIZ','Terminator','Undefined'] as const;
+export type PinElectricalType = typeof PIN_ELECTRICAL_TYPES[number];
+const pinTypes = new Map(PIN_ELECTRICAL_TYPES.map(value => [value.toLowerCase(), value]));
+function electricalType(value: unknown): PinElectricalType {
+  if(typeof value !== 'string')throw new Error('Unsupported explicit pin electrical type');
+  const canonical = pinTypes.get(value.toLowerCase());
+  if(canonical === undefined)throw new Error('Unsupported explicit pin electrical type');
+  return canonical;
+}
 interface Pin { number: string; name: string; x: number; y: number; rotation: number; length:number; electrical_type:string; }
 interface SymbolSpec { id: string; title: string; pins: Pin[]; body:Point[]; }
 interface Component { id: string; symbol: string; designator: string; value: string; x: number; y: number; rotation: number; }
@@ -30,7 +40,7 @@ export function validateSchematicSourcePlan(value:unknown):SchematicSourcePlan {
   if(p.schema_version!==1||p.kind!=='jlceda-schematic-source-plan'||p.unit!=='0.01inch'||p.y_axis!=='up')throw new Error('Unsupported plan version, kind or coordinate system');
   text(p.namespace,'namespace');text(p.title,'title');
   const symbols=list(p.symbols,1,64).map(v=>{const s=object(v,['id','title','pins','body'],'symbol');return {id:text(s.id,'symbol.id'),title:text(s.title,'symbol.title'),body:list(s.body,2,128).map(point),pins:list(s.pins,1,128).map(v=>{const a=object(v,['number','name','x','y','rotation','length','electrical_type'],'pin');const rotation=number(a.rotation);if(![0,90,180,270].includes(rotation))throw new Error('Unsupported pin rotation');return {number:text(a.number,'pin.number'),name:text(a.name,'pin.name'),x:number(a.x),y:number(a.y),rotation,length:number(a.length),electrical_type:text(a.electrical_type,'pin.electrical_type')};})};});
-  unique(symbols.map(s=>s.id),'symbol id');for(const s of symbols){unique(s.pins.map(p=>p.number),'pin number');unique(s.pins.map(p=>`${p.x},${p.y}`),'pin position');for(const pin of s.pins)if(pin.length<0||!/^[A-Z][A-Z0-9_]{0,31}$/.test(pin.electrical_type))throw new Error('Invalid explicit pin length/type token');}
+  unique(symbols.map(s=>s.id),'symbol id');for(const s of symbols){unique(s.pins.map(p=>p.number),'pin number');unique(s.pins.map(p=>`${p.x},${p.y}`),'pin position');for(const pin of s.pins){if(pin.length<0)throw new Error('Invalid explicit pin length');pin.electrical_type=electricalType(pin.electrical_type);}}
   const components=list(p.components,1,256).map(v=>{const c=object(v,['id','symbol','designator','value','x','y','rotation'],'component');if(c.rotation!==0)throw new Error('Only component rotation 0 is supported');return {id:text(c.id,'component.id'),symbol:text(c.symbol,'component.symbol'),designator:text(c.designator,'component.designator'),value:text(c.value,'component.value'),x:number(c.x),y:number(c.y),rotation:0};});
   unique(components.map(c=>c.id),'component id');unique(components.map(c=>c.designator),'designator');
   const anchors=new Map<string,Point>();for(const c of components){const s=symbols.find(s=>s.id===c.symbol);if(!s)throw new Error('Unknown symbol reference');for(const pin of s.pins)anchors.set(JSON.stringify([c.id,pin.number]),[c.x+pin.x,c.y+pin.y]);}
