@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R84",
+  "date": "2026-12-10",
+  "baseline_commit": "80295f1595e99099be7d132756e5b2343e024307",
+  "scope": "Explicit native/ENET v2 candidate generation; not complete engineering acceptance",
+  "source_repository": "swingstate/openbattery-hub",
+  "revision": "318d573ba75edd138b06d12b327720457bddc678",
+  "input_role": "development-not-selected-four-layer-power-case",
+  "real_replay": [
+    {
+      "source": "schematic",
+      "status": 0,
+      "native_source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+      "enet_source_sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "input_bytes": 4957127,
+      "selected_symbol_property": "c827aaae3d724270aa9a5c8427bb62fd",
+      "raw_failure_evidence_sha256": "1167d8af57ae2943376d9b870a20e3ebad919bc14bc543e4d6478a7a932457ec",
+      "output_exists": true,
+      "files": [
+        {
+          "path": "GeneratedSchematic.eprj3",
+          "byte_length": 1040,
+          "sha256": "67e0136a3fc9af341c158e8976929eaa1014b9286c4f7d9e77eda7940497afe7"
+        },
+        {
+          "path": "sch/Schematic1/Schematic1.ecfg",
+          "byte_length": 221,
+          "sha256": "ed1eac90dc5459139d1f9aecc7f41a4f37dedaf971532f4987651e7597d2351b"
+        },
+        {
+          "path": "sch/Schematic1/P1.esch2",
+          "byte_length": 22859,
+          "sha256": "f4655d34a24021c41ca355e2db4a2b73f3938c8304a39b686b9827325f3ecbfb"
+        }
+      ],
+      "state": "candidate",
+      "disk_consistency": {
+        "state": "consistent-candidate",
+        "files": 3,
+        "host_verification": "not-run"
+      },
+      "native_pin_net_comparison": {
+        "state": "matching-candidate",
+        "pins": 7,
+        "host_verification": "not-run",
+        "electrical_verification": "not-run"
+      },
+      "selected_source_components": 1,
+      "boundary_ports": [
+        {
+          "net": "+5V",
+          "external_peers": 2
+        },
+        {
+          "net": "GND",
+          "external_peers": 65
+        },
+        {
+          "net": "+3V3",
+          "external_peers": 22
+        }
+      ],
+      "pin_name_evidence": [
+        {
+          "target_component": "core",
+          "pin": "1",
+          "enet_state": "matched",
+          "native_state": "label-matched"
+        },
+        {
+          "target_component": "core",
+          "pin": "2",
+          "enet_state": "matched",
+          "native_state": "label-matched"
+        },
+        {
+          "target_component": "core",
+          "pin": "3",
+          "enet_state": "matched",
+          "native_state": "label-matched"
+        },
+        {
+          "target_component": "core",
+          "pin": "4",
+          "enet_state": "matched",
+          "native_state": "label-matched"
+        }
+      ],
+      "pin_electrical_types": "native-selected-and-caller-boundary-labels-not-electrically-verified",
+      "host_verification": "not-run",
+      "format_validation": "not-run"
+    },
+    {
+      "source": "pcb",
+      "status": 1,
+      "native_source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+      "enet_source_sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+      "input_bytes": 4911773,
+      "selected_symbol_property": null,
+      "raw_failure_evidence_sha256": "6613886da4bdf514f3c8b96f12a2915324cc3bf3efc01e0bb31f93ea2a3d190e",
+      "output_exists": false,
+      "error": "Native/ENET exact symbol identity required"
+    }
+  ],
+  "format": [
+    {
+      "name": "page-format-skill",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "diagnostics": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    },
+    {
+      "name": "config-format-skill",
+      "summary": {
+        "state": "completed",
+        "format_result": "failed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "diagnostics": {
+        "error": 1,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "SCHEMA_REQUIRED": 1,
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    },
+    {
+      "name": "page-installed-cli",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "diagnostics": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    },
+    {
+      "name": "config-installed-cli",
+      "summary": {
+        "state": "completed",
+        "format_result": "passed",
+        "host_verification": "not-run",
+        "electrical_verification": "not-run",
+        "record": "unverified"
+      },
+      "diagnostics": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      }
+    }
+  ],
+  "primitives": {
+    "count": 75,
+    "valid": 75,
+    "dochead_fallback_warnings": 4,
+    "dependencies": {
+      "ajv": "8.17.1",
+      "ajv-formats": "2.1.1"
+    },
+    "dependency_location": "private D worktree .runtime/r84/format-deps"
+  },
+  "validation": {
+    "python": {
+      "passed": 780,
+      "seconds": 653.39,
+      "log": ".runtime/r84/python-regression.log"
+    },
+    "adapter": {
+      "passed": 287,
+      "milliseconds": 20579.2682,
+      "log": ".runtime/r84/adapter-tests.log"
+    },
+    "independent_ai_review": {
+      "scope": "Read-only code/dependency review plus 17 focused tests",
+      "passed": 17,
+      "milliseconds": 1077.1125,
+      "blocking_findings": "none concretely reproduced",
+      "human_review": false
+    }
+  },
+  "known_failed_history": [
+    "Initial focused test expected matched instead of matching-candidate; corrected test assertion; final adapter suite passed",
+    "Primitive validator initially lacked AJV; installed pinned dependencies only into private D runtime; old failure retained",
+    "Real SCH succeeded then PCB missing Symbol rejected; overall first experiment script exited 1"
+  ],
+  "storage": "No authoritative store changes this round; v2 not wired to Python locked generation/archive worker",
+  "host_verification": "not-run",
+  "electrical_verification": "not-run",
+  "complete_project_format_acceptance": "failed",
+  "publication": "Implementation, synthetic tests and sanitized summaries only; raw circuits/runtime remain private"
+}

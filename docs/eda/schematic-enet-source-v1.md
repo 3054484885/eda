@@ -17,7 +17,7 @@ EDA-R72，S05→S06、M2→M4 的接线增量。新入口把嘉立创专业版 `
 | `drawing` | 完整既有 v1 原理图模板；坐标、符号图形和引脚电气类型由调用者明确提供 |
 | `components` | 每个模板器件唯一对应一个源器件，不按相同位号或型号合并；可以选取导出的封闭子集 |
 
-工程 CLI 的整个输入文件仍限制为 1 MiB；嵌入字符串的 JSON 转义及绘图模板也占预算，实际可用 ENET 大小会更小。没有扩大既有 CLI 预算。
+R84 将工程 CLI 整个输入文件预算扩为 16 MiB，以容纳嵌入的真实原生归档及 JSON 转义；本 v1 入口的 `source_text` 自身仍限制为 1 MiB。新原生/ENET v2 入口见 [v2 合同](schematic-enet-source-v2.md)。
 
 每项映射字段是 `source_component`、`target_component`、`designator_property`、`value_property`。后两项是明确指定的原导出属性键，值必须分别与模板位号和值逐字相等。不自动解释属性键名或根据 MPN 推断 Value。跨实例新位号通过现有 `designators` 显式指定，来源属性不重写。
 

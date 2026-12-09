@@ -17,7 +17,7 @@ async function main():Promise<void>{
   if(win32.basename(destination)!=='GeneratedSchematic')throw new Error('Output directory must be named GeneratedSchematic to match manifest');
   const output=win32.join(parent,'GeneratedSchematic');
   const h=await open(input,'r');let text:string;
-  try{const st=await h.stat();if(!st.isFile()||st.size>1024*1024)throw new Error('Input file exceeds 1 MiB or not regular');const bytes=Buffer.alloc(1024*1024+1);let len=0;while(len<bytes.length){const r=await h.read(bytes,len,bytes.length-len,null);if(!r.bytesRead)break;len+=r.bytesRead;}if(len>1024*1024)throw new Error('Input grew beyond limit');text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes.subarray(0,len));}finally{await h.close();}
+  try{const limit=16*1024*1024,st=await h.stat();if(!st.isFile()||st.size>limit)throw new Error('Input file exceeds 16 MiB or not regular');const bytes=Buffer.alloc(limit+1);let len=0;while(len<bytes.length){const r=await h.read(bytes,len,bytes.length-len,null);if(!r.bytesRead)break;len+=r.bytesRead;}if(len>limit)throw new Error('Input grew beyond limit');text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes.subarray(0,len));}finally{await h.close();}
   JSON.parse(text);
   const {plan,composition,evidence}=resolveSchematicProjectInput(parseEnvelope('{"ok":true,"value":'+text+'}'));
   const result=generateSchematicProject(plan);

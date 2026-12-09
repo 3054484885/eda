@@ -2,18 +2,22 @@
 import {normalizeEnet, type EnetComponent} from './enet.js';
 import {validateSchematicSourcePlan, type SchematicSourcePlan} from './schematic-source.js';
 import {inspectNativeSchematic} from './native-schematic-inventory.js';
+import {resolveNativeEnetSchematicSourceV2} from './schematic-enet-source-v2.js';
+import type {EnetV2Component,EnetV2PinRef} from './enet-v2.js';
 
 type Obj=Record<string,unknown>;
 export interface EnetSchematicEvidence {
   source_sha256:string;
   profile_id:string;
-  components:{source:EnetComponent;target_component:string;designator_property:string;value_property:string}[];
+  components:{source:EnetComponent|EnetV2Component;target_component:string;designator_property:string;value_property:string}[];
   nets:{name:string;source_pointers:string[]}[];
   source_authentication:'not-performed';
   geometry_origin:'caller-declared';
-  pin_electrical_types:'caller-declared-not-source-verified'|'native-symbol-label-matched-not-electrically-verified';
+  pin_electrical_types:'caller-declared-not-source-verified'|'native-symbol-label-matched-not-electrically-verified'|'native-selected-and-caller-boundary-labels-not-electrically-verified';
   engineering_verification:'not-run';
   native_schematic?:NativeSchematicEvidence;
+  boundary_ports?:{net:string;target_component:string;target_pin:string;external_peers:EnetV2PinRef[]}[];
+  pin_name_evidence?:{target_component:string;pin:string;enet_state:'matched'|'unreported';native_state:'label-matched'}[];
 }
 type NativeInventory=ReturnType<typeof inspectNativeSchematic>;
 export interface NativeSchematicEvidence {
@@ -83,6 +87,7 @@ export function resolveEnetSchematicSource(value:unknown):{plan:SchematicSourceP
 }
 
 export function resolveSchematicSourceInput(value:unknown):{plan:SchematicSourcePlan;evidence:EnetSchematicEvidence|null} {
+  if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-native-enet-schematic-plan'&&(value as Obj).schema_version===2)return resolveNativeEnetSchematicSourceV2(value);
   if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-native-enet-schematic-plan')return resolveNativeEnetSchematicSource(value);
   if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-enet-schematic-plan')return resolveEnetSchematicSource(value);
   return {plan:validateSchematicSourcePlan(value),evidence:null};

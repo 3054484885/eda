@@ -1,5 +1,8 @@
 # 当前实施状态与公开范围
 
+EDA-R84进行中：[真实原生/ENET v2显式模块生成](../eda/schematic-enet-source-v2.md)已生成真实SCH单器件及3边界端口候选，PCB缺Symbol拒绝。父配置严格格式仍失败，v2尚未接Python持锁归档worker；宿主、完整电源与M0–M6未验收。见[本轮反馈](../progress/2026-12-10-EDA-R84.md)。
+
+
 EDA-R83进行中：[真实 ENET v2 模块候选消费](../knowledge/enet-module-observed-v2.md)接入现有不可变基座、精确查询和模块证据包。原理图/PCB分别提取U10的4脚及全部外部连接，缺失props/空名保持未知；不是完整电源模块识别或原生工程生成接通，M0–M6继续开放。验证记录见[本轮反馈](../progress/2026-12-10-EDA-R83.md)。
 
 EDA-R82进行中：[真实原生/ENET候选对照](../eda/native-enet-correspondence-v1.md)已通过编译CLI静态回放两组来源，保留双源定位、脚号/名称差异与未解项；非电路符号扣留脚号比较。尚未接入v2模块/生成消费者、认证同步或完成官方宿主/四层电源验收；局部编号不代表全局完成百分比，M0–M6继续开放。见[本轮反馈](../progress/2026-12-10-EDA-R82.md)。
