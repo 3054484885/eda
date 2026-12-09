@@ -9,6 +9,7 @@ import {inspectSchematicProjectDirectory} from './schematic-project-files.js';
 
 type Obj=Record<string,unknown>;
 const MAX=4*1024*1024;
+const MAX_PROTOCOL=20*1024*1024;
 const paths=['GeneratedSchematic.eprj3','sch/Schematic1/Schematic1.ecfg','sch/Schematic1/P1.esch2'];
 function object(value:unknown):Obj{
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Protocol object required');
@@ -65,14 +66,14 @@ async function main():Promise<void>{
   child.stderr.on('data',(chunk:Buffer)=>{if(stderr.length+chunk.length>MAX){fail(new Error('Worker stderr budget exceeded'));child.kill();}else stderr=Buffer.concat([stderr,chunk]);});
   child.stdout.on('data',(chunk:Buffer)=>{
     try{
-      total+=chunk.length;if(total>2*MAX)throw new Error('Evidence protocol output budget exceeded');
+      total+=chunk.length;if(total>2*MAX_PROTOCOL)throw new Error('Evidence protocol output budget exceeded');
       pending=Buffer.concat([pending,chunk]);
       while(pending.includes(10)){
-        const index=pending.indexOf(10);if(index>MAX)throw new Error('Evidence protocol line budget exceeded');
+        const index=pending.indexOf(10);if(index>MAX_PROTOCOL)throw new Error('Evidence protocol line budget exceeded');
         const value=decode(pending.subarray(0,index));pending=pending.subarray(index+1);
         if(waiter){const w=waiter;waiter=null;w.resolve(value);}else{if(queue.length>=2)throw new Error('Unexpected worker replies');queue.push(value);}
       }
-      if(pending.length>MAX)throw new Error('Evidence protocol line budget exceeded');
+      if(pending.length>MAX_PROTOCOL)throw new Error('Evidence protocol line budget exceeded');
     }catch(e){fail(e instanceof Error?e:new Error(String(e)));child.kill();}
   });
   const next=():Promise<Obj>=>{
@@ -92,7 +93,9 @@ async function main():Promise<void>{
     // Python hashes canonical JSON; retain the returned plan verbatim semantically, not JS re-canonicalization.
     if(typeof provenance.expanded_plan_sha256!=='string'||! /^[a-f0-9]{64}$/.test(provenance.expanded_plan_sha256))throw new Error('Missing expanded source provenance');
     const text=JSON.stringify(plan);
-    if(Buffer.byteLength(text,'utf8')>1024*1024)throw new Error('Expanded generator input exceeds 1 MiB');
+    const sources=plan.kind==='jlceda-schematic-composition-plan'?(plan.modules as Obj[]).map(m=>object(m.source)):[plan];
+    const inputLimit=sources.some(p=>p.schema_version===2)?16*1024*1024:1024*1024;
+    if(Buffer.byteLength(text,'utf8')>inputLimit)throw new Error('Expanded generator input exceeds version byte budget');
     temp=requireDPath(await mkdtemp(win32.join(process.env.TEMP!,'schematic-evidence-')));
     const expanded=win32.join(temp,'input.json'),file=await open(expanded,'wx');
     try{await file.writeFile(text,'utf8');await file.sync();}finally{await file.close();}

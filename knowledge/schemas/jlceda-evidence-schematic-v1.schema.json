@@ -57,104 +57,14 @@
       }
     },
     "source": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_version",
-        "kind",
-        "native_record_id",
-        "candidate_record_id",
-        "drawing",
-        "enet_components",
-        "native_components"
-      ],
-      "properties": {
-        "schema_version": {
-          "const": 1
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sourceV1"
         },
-        "kind": {
-          "const": "jlceda-evidence-native-enet-source"
-        },
-        "native_record_id": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "candidate_record_id": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "drawing": {
-          "type": "object"
-        },
-        "enet_components": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 256,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "source_component",
-              "target_component",
-              "designator_property",
-              "value_property"
-            ],
-            "properties": {
-              "source_component": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "target_component": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "designator_property": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "value_property": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              }
-            }
-          }
-        },
-        "native_components": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 256,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "page_uuid",
-              "native_component",
-              "target_component"
-            ],
-            "properties": {
-              "page_uuid": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "native_component": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "target_component": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              }
-            }
-          }
+        {
+          "$ref": "#/$defs/sourceV2"
         }
-      }
+      ]
     },
     "composition": {
       "type": "object",
@@ -302,129 +212,14 @@
       }
     },
     "expanded": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "schema_version",
-        "kind",
-        "native_source_text",
-        "native_source_sha256",
-        "enet",
-        "components"
-      ],
-      "properties": {
-        "schema_version": {
-          "const": 1
+      "oneOf": [
+        {
+          "$ref": "#/$defs/expandedV1"
         },
-        "kind": {
-          "const": "jlceda-native-enet-schematic-plan"
-        },
-        "native_source_text": {
-          "type": "string"
-        },
-        "native_source_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "enet": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "schema_version",
-            "kind",
-            "source_text",
-            "source_sha256",
-            "drawing",
-            "components"
-          ],
-          "properties": {
-            "schema_version": {
-              "const": 1
-            },
-            "kind": {
-              "const": "jlceda-enet-schematic-plan"
-            },
-            "source_text": {
-              "type": "string"
-            },
-            "source_sha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            },
-            "drawing": {
-              "type": "object"
-            },
-            "components": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 256,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "source_component",
-                  "target_component",
-                  "designator_property",
-                  "value_property"
-                ],
-                "properties": {
-                  "source_component": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
-                  },
-                  "target_component": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
-                  },
-                  "designator_property": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
-                  },
-                  "value_property": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
-                  }
-                }
-              }
-            }
-          }
-        },
-        "components": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 256,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "page_uuid",
-              "native_component",
-              "target_component"
-            ],
-            "properties": {
-              "page_uuid": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "native_component": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              },
-              "target_component": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
-              }
-            }
-          }
+        {
+          "$ref": "#/$defs/expandedV2"
         }
-      }
+      ]
     },
     "expandedComposition": {
       "type": "object",
@@ -1001,6 +796,572 @@
         },
         "engineering_verification": {
           "const": "not-run"
+        }
+      }
+    },
+    "sourceV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "native_record_id",
+        "candidate_record_id",
+        "drawing",
+        "enet_components",
+        "native_components"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-native-enet-source"
+        },
+        "native_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "drawing": {
+          "type": "object"
+        },
+        "enet_components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_component",
+              "target_component",
+              "designator_property",
+              "value_property"
+            ],
+            "properties": {
+              "source_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "designator_property": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "value_property": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        "native_components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "page_uuid",
+              "native_component",
+              "target_component"
+            ],
+            "properties": {
+              "page_uuid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "native_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      }
+    },
+    "sourceV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "native_record_id",
+        "candidate_record_id",
+        "drawing",
+        "enet_components",
+        "native_components",
+        "boundary_ports"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "kind": {
+          "const": "jlceda-evidence-native-enet-source"
+        },
+        "native_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidate_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "drawing": {
+          "type": "object"
+        },
+        "enet_components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_component",
+              "target_component",
+              "designator_property",
+              "value_property"
+            ],
+            "properties": {
+              "source_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "designator_property": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "value_property": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        "native_components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "page_uuid",
+              "native_component",
+              "target_component"
+            ],
+            "properties": {
+              "page_uuid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "native_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        "boundary_ports": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "net",
+              "target_component",
+              "target_pin",
+              "external_peers"
+            ],
+            "properties": {
+              "net": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_pin": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "external_peers": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "component_id",
+                    "pin_id"
+                  ],
+                  "properties": {
+                    "component_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "pin_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "expandedV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "native_source_text",
+        "native_source_sha256",
+        "enet",
+        "components"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-native-enet-schematic-plan"
+        },
+        "native_source_text": {
+          "type": "string"
+        },
+        "native_source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "enet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "kind",
+            "source_text",
+            "source_sha256",
+            "drawing",
+            "components"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": 1
+            },
+            "kind": {
+              "const": "jlceda-enet-schematic-plan"
+            },
+            "source_text": {
+              "type": "string"
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "drawing": {
+              "type": "object"
+            },
+            "components": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_component",
+                  "target_component",
+                  "designator_property",
+                  "value_property"
+                ],
+                "properties": {
+                  "source_component": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "target_component": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "designator_property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "value_property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "page_uuid",
+              "native_component",
+              "target_component"
+            ],
+            "properties": {
+              "page_uuid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "native_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      }
+    },
+    "expandedV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "native_source_text",
+        "native_source_sha256",
+        "enet",
+        "components",
+        "boundary_ports"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "kind": {
+          "const": "jlceda-native-enet-schematic-plan"
+        },
+        "native_source_text": {
+          "type": "string"
+        },
+        "native_source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "enet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "kind",
+            "source_text",
+            "source_sha256",
+            "drawing",
+            "components"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": 2
+            },
+            "kind": {
+              "const": "jlceda-enet-schematic-plan"
+            },
+            "source_text": {
+              "type": "string"
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "drawing": {
+              "type": "object"
+            },
+            "components": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_component",
+                  "target_component",
+                  "designator_property",
+                  "value_property"
+                ],
+                "properties": {
+                  "source_component": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "target_component": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "designator_property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "value_property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "page_uuid",
+              "native_component",
+              "target_component"
+            ],
+            "properties": {
+              "page_uuid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "native_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        "boundary_ports": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "net",
+              "target_component",
+              "target_pin",
+              "external_peers"
+            ],
+            "properties": {
+              "net": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_component": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "target_pin": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "external_peers": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "component_id",
+                    "pin_id"
+                  ],
+                  "properties": {
+                    "component_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "pin_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

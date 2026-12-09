@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R85",
+  "date": "2026-12-10",
+  "baseline_commit": "4c05cce6530589f2f845962d32effce2f0128786",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "A01 Professional adapter",
+      "K02 evidence foundation",
+      "S05 module adaptation",
+      "S06 schematic generation"
+    ],
+    "progress": "Real source now passes existing locked evidence resolution/generation/archive/restore path",
+    "next_consumer": "Exact library and native host qualification; strict parent configuration and full module reuse",
+    "milestones": "M0-M6 remain open",
+    "E06": "not-accepted"
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "path": "Stored real EPRU and SCH ENET v2 through existing TS three-file generator",
+    "source_freshness": "store-lock-held-through-archive",
+    "format": "R84 strict parent configuration failure remains",
+    "host_open_edit_save_reopen": "not-run",
+    "electrical_manufacturing": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "User definition and frozen official R79 observation; no new live rules verification this round",
+    "wish_selection": "not-accepted",
+    "cost_structure": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "locked_incremental_changes_and_reverification": "not-accepted",
+    "three_runnable_cases_and_submission": "not-accepted"
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Structural/source separation motivation, no algorithm reproduction",
+    "MuaLLM BEIR Lost in the Middle": "No new model/retrieval result",
+    "lock protocol version dispatch and budgets": "Engineering decisions"
+  },
+  "publication": "Implementation and sanitized evidence only; private circuit/runtime/store/backup excluded"
+}

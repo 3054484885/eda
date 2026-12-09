@@ -1,5 +1,8 @@
 # 当前实施状态与公开范围
 
+EDA-R85进行中：[真实v2来源持锁生成归档](../eda/evidence-schematic-observed-v2.md)贯通既有基座与专业版生成消费者，主基座新增五条候选记录并完整恢复回放；父配置严格失败、正常官方宿主、完整模块及M0–M6仍未验收。见[本轮反馈](../progress/2026-12-10-EDA-R85.md)。
+
+
 EDA-R84进行中：[真实原生/ENET v2显式模块生成](../eda/schematic-enet-source-v2.md)已生成真实SCH单器件及3边界端口候选，PCB缺Symbol拒绝。父配置严格格式仍失败，v2尚未接Python持锁归档worker；宿主、完整电源与M0–M6未验收。见[本轮反馈](../progress/2026-12-10-EDA-R84.md)。
 
 

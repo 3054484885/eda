@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R85",
+  "date": "2026-12-10",
+  "baseline_commit": "4c05cce6530589f2f845962d32effce2f0128786",
+  "scope": "Existing locked evidence pipeline consumes explicit observed v2 source; candidate-only",
+  "isolated": {
+    "dependency_count": 4,
+    "engineering_verification": "not-run",
+    "evidence": {
+      "artifact_record_ids": [
+        "2ce07fc5b237d1966ec5420e2bfeb9747d66162fa8dfafe13aa922973e3d3d26",
+        "5cfcacb302df1206d7efc5554bbb639ae2476d923f8a6abd71042f33e36ac8f6",
+        "deac31636d44b29c24897011b21202d979b666e925773bd59222ff8b1aa0f748"
+      ],
+      "consumption_record_id": "be14500e62d45aa8f02ecf01a518de41507d1ff2ff47d9caa84c672aa3bf612a",
+      "kind": "jlceda-evidence-schematic-committed",
+      "lease_id": "ac4e647c98e3b9c19ec4fb840ef8a505",
+      "receipt_record_id": "ea36f4dc8764a6b74131f0155859f377c8b9ab4d1f2c0226ad87bfec464caf83",
+      "schema_version": 1
+    },
+    "expanded_plan_bytes": 4957126,
+    "format_acceptance": "not-accepted-R84-parent-config-failure-remains",
+    "generation": {
+      "disk_consistency": {
+        "files": 3,
+        "host_verification": "not-run",
+        "state": "consistent-candidate"
+      },
+      "native_pin_net_comparison": {
+        "electrical_verification": "not-run",
+        "host_verification": "not-run",
+        "pins": 7,
+        "state": "matching-candidate"
+      }
+    },
+    "host_verification": "not-run",
+    "input_role": "development-not-selected-four-layer-power-case",
+    "main_store": "not-modified",
+    "original_doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T23:17:12.306305+00:00",
+        "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc",
+        "corpus_id": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "units": 0,
+        "units_content_id": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "units_id": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 12
+      },
+      "version": "1.12.0"
+    },
+    "restore_consumption_equal": true,
+    "restore_receipt_equal": true,
+    "restored_doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T23:17:12.714133+00:00",
+        "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc",
+        "corpus_id": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "units": 0,
+        "units_content_id": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "units_id": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 12
+      },
+      "version": "1.12.0"
+    },
+    "searchable_units": 0,
+    "source_freshness": "store-lock-held-through-archive",
+    "source_schema_version": 2,
+    "stage": "EDA-R85",
+    "state": "candidate",
+    "store": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 12
+    }
+  },
+  "main": {
+    "consumption_restore_equal": true,
+    "dependencies": 5,
+    "doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T23:18:29.555979+00:00",
+        "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc",
+        "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+        "units": 5930,
+        "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+        "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 563
+      },
+      "version": "1.12.0"
+    },
+    "elapsed_seconds": 81.45660380000481,
+    "engineering_verification": "not-run",
+    "evidence": {
+      "artifact_record_ids": [
+        "b80479767ee9720bc848b43d8e6a755ec9c3c6b3ad3383ffe12395ef4e1e3502",
+        "69a2a7f9ef1b52d53335bc7e89dabbd21d6ad94a39b6188f96812b8fd3649dd2",
+        "ec6484f0dbdacbb620092b0279a35e14c1bde576f0096be86b82f65d9b36b432"
+      ],
+      "consumption_record_id": "46e57a976c98bc0ef98e7558e76729a97d98e45d202a429c7c89198865b1ca6c",
+      "kind": "jlceda-evidence-schematic-committed",
+      "lease_id": "a1d289f72c19907ec4cf8ae1ee74e276",
+      "receipt_record_id": "3d89e078ea81f10332b5655b6ceec71b9b9e1a40a11b44367fe4028783ebdb9c",
+      "schema_version": 1
+    },
+    "format_acceptance": "not-accepted-R84-parent-config-failure-remains",
+    "host_verification": "not-run",
+    "license_assessment": "declarations-only-not-legal-approval",
+    "license_policy": "allow-unknown",
+    "receipt_restore_equal": true,
+    "records_after": {
+      "errors": [],
+      "ok": true,
+      "records_checked": 563
+    },
+    "restore_doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T23:19:00.093688+00:00",
+        "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc",
+        "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+        "units": 5930,
+        "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+        "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 563
+      },
+      "version": "1.12.0"
+    },
+    "searchable_units": 5930,
+    "stage": "EDA-R85",
+    "target": "D:\\eda agent\\knowledge"
+  },
+  "failure_experiments": [
+    {
+      "name": "unknown-license",
+      "output_exists": false,
+      "record_count_unchanged": true,
+      "status": 1,
+      "stderr": "{\"error\":\"Evidence worker closed before reply (1): ValueError: Unknown/empty dependency license requires explicit allow-unknown policy\\r\\n\",\"partial_output_policy\":\"Inspect the new output directory and immutable records; no overwrite, retry or success claim\"}\n",
+      "stdout": ""
+    },
+    {
+      "name": "missing-peer",
+      "output_exists": false,
+      "record_count_unchanged": true,
+      "status": 1,
+      "stderr": "{\"error\":\"Generation failed (completed/1): {\\\"error\\\":\\\"Boundary peer inventory differs from source\\\",\\\"partial_output_policy\\\":\\\"Inspect a failed new directory; no automatic cleanup or overwrite\\\"}\\n\",\"partial_output_policy\":\"Inspect the new output directory and immutable records; no overwrite, retry or success claim\"}\n",
+      "stdout": ""
+    },
+    {
+      "name": "pcb-missing-symbol",
+      "output_exists": false,
+      "record_count_unchanged": true,
+      "status": 1,
+      "stderr": "{\"error\":\"Generation failed (completed/1): {\\\"error\\\":\\\"Native/ENET exact symbol identity required\\\",\\\"partial_output_policy\\\":\\\"Inspect a failed new directory; no automatic cleanup or overwrite\\\"}\\n\",\"partial_output_policy\":\"Inspect the new output directory and immutable records; no overwrite, retry or success claim\"}\n",
+      "stdout": ""
+    }
+  ],
+  "validation": {
+    "python": {
+      "passed": 802,
+      "seconds": 522.408,
+      "log": ".runtime/r85/python-regression.log"
+    },
+    "adapter": {
+      "passed": 288,
+      "milliseconds": 23271.907,
+      "log": ".runtime/r85/adapter-tests.log"
+    },
+    "focused_python": {
+      "passed": 22,
+      "seconds": 4.743
+    }
+  },
+  "review": "Root self-review; delegated follow-up message body was unavailable, no independent R85 review claimed",
+  "failed_history": "Initial inherited size test still expected v1 budget for v2; replaced with version-appropriate boundary test; final regression includes v1 unchanged",
+  "publication": "Only implementation, synthetic tests, contract and sanitized summaries; raw circuits, private records and backups excluded"
+}

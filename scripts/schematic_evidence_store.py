@@ -23,6 +23,7 @@ from verify_jlceda_probe import require, strict_loads
 
 SCHEMA = 'jlceda-evidence-schematic-v1.schema.json'
 MAX_REQUEST = MAX_PLAN = 1024 * 1024
+MAX_EXPANDED = 16 * 1024 * 1024
 MAX_NATIVE = MAX_FINISH = MAX_FILE = 4 * 1024 * 1024
 FIXED_FILES = ('GeneratedSchematic.eprj3', 'sch/Schematic1/Schematic1.ecfg', 'sch/Schematic1/P1.esch2')
 DESCRIPTOR_KEYS = ('record_id', 'sha256', 'byte_length', 'license', 'source_uri', 'derived_from', 'kind', 'status')
@@ -125,7 +126,8 @@ def _resolve(root, request_bytes, require_active=True):
         direct.extend([native_id, candidate_id])
         _dependencies(root, [native_id, candidate_id], require_active)
         resolved = resolve_candidate(root, candidate_id, require_active=require_active)
-        require(resolved['candidate']['schema_version'] == 1, 'Schematic evidence v1 does not consume observed ENET module v2')
+        version = source['schema_version']
+        require(version == resolved['candidate']['schema_version'], 'Schematic evidence version does not consume this ENET module version')
         selection = resolved['candidate']['selection']['component_ids']
         bound = [b['source_component'] for b in source['enet_components']]
         require(len(set(bound)) == len(bound) and set(bound) == set(selection), 'Candidate selection differs from ENET component bindings')
@@ -135,16 +137,19 @@ def _resolve(root, request_bytes, require_active=True):
         require(native_text.encode('utf-8') == native and _sha(native) == record['sha256'], 'Native UTF8/hash mismatch')
         enet_id = resolved['provenance']['source_record_id']
         enet_record, enet_path = eb.load_record(root, enet_id)
-        enet = limited_bytes(enet_path, MAX_PLAN)
+        enet = limited_bytes(enet_path, MAX_PLAN if version == 1 else MAX_NATIVE)
         enet_text = enet.decode('utf-8')
         require(enet_text.encode('utf-8') == enet and _sha(enet) == enet_record['sha256'], 'ENET UTF8/hash mismatch')
         sources.append(dict(instance_id=instance_id, native_record_id=native_id, candidate_record_id=candidate_id,
                             report_record_id=resolved['provenance']['report_record_id'], enet_record_id=enet_id,
                             selected_component_ids=deepcopy(selection)))
-        return dict(schema_version=1, kind='jlceda-native-enet-schematic-plan', native_source_text=native_text,
-                    native_source_sha256=record['sha256'], enet=dict(schema_version=1, kind='jlceda-enet-schematic-plan',
+        expanded = dict(schema_version=version, kind='jlceda-native-enet-schematic-plan', native_source_text=native_text,
+                    native_source_sha256=record['sha256'], enet=dict(schema_version=version, kind='jlceda-enet-schematic-plan',
                     source_text=enet_text, source_sha256=enet_record['sha256'], drawing=deepcopy(source['drawing']),
                     components=deepcopy(source['enet_components'])), components=deepcopy(source['native_components']))
+        if version == 2:
+            expanded['boundary_ports'] = deepcopy(source['boundary_ports'])
+        return expanded
 
     plan = request['plan']
     if plan['kind'] == 'jlceda-evidence-native-enet-source':
@@ -154,7 +159,9 @@ def _resolve(root, request_bytes, require_active=True):
         for module in expanded['modules']:
             module['source'] = expand(module['source'], module['instance_id'])
     encoded = eb.encode(expanded)
-    require(len(encoded) <= MAX_PLAN, 'Expanded schematic plan exceeds 1 MiB')
+    source_plans = [expanded] if plan['kind'] == 'jlceda-evidence-native-enet-source' else [m['source'] for m in expanded['modules']]
+    budget = MAX_EXPANDED if any(p['schema_version'] == 2 for p in source_plans) else MAX_PLAN
+    require(len(encoded) <= budget, 'Expanded schematic plan exceeds version byte budget')
     dependencies = _dependencies(root, direct, require_active)
     if request['license_policy'] == 'require-declared':
         require(all(r['license'].strip() and r['license'].strip().casefold() != 'unknown' for r in dependencies),
@@ -272,7 +279,7 @@ def replay_consumption(root, record_id, require_active=True):
         require(type(metadata) is dict, 'Invalid consumption metadata')
         require(record['kind'] == 'pipeline-run' and metadata.get('role') == 'schematic-consumption-v1'
                 and record['license'] == COMPOSITE_LICENSE, 'Wrong schematic consumption record role/license')
-        report = _json(limited_bytes(path, 4 * MAX_PLAN), 4 * MAX_PLAN)
+        report = _json(limited_bytes(path, 2 * MAX_EXPANDED), 2 * MAX_EXPANDED)
         _validate(report, 'jlceda-evidence-schematic-consumption')
         require(record['source_uri'] == 'jlceda-evidence://' + report['lease_id'] + '/schematic-consumption-v1'
                 and record['filename'] == 'consumption.json' and record['status'] == 'unverified'
@@ -299,7 +306,7 @@ def replay_receipt(root, receipt_id, require_active=True):
         consumption_id = receipt['consumption_record_id']
         replay = replay_consumption(root, consumption_id, require_active)
         consumption_record, consumption_path = eb.load_record(root, consumption_id)
-        consumption = _json(limited_bytes(consumption_path, 4 * MAX_PLAN), 4 * MAX_PLAN)
+        consumption = _json(limited_bytes(consumption_path, 2 * MAX_EXPANDED), 2 * MAX_EXPANDED)
         deps = replay['provenance']['dependency_record_ids']
         artifacts = receipt['artifact_record_ids']
         require(len(set(artifacts)) == 3, 'Duplicate schematic artifact record IDs')

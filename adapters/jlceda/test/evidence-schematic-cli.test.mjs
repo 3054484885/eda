@@ -27,21 +27,46 @@ ids=import_candidate(folder/'store',folder/'report.json',[x['source_component'] 
 native=kb.add(folder/'store',folder/'native.esch2','synthetic://r74/native',kind='pipeline-run',license=license)
 print(json.dumps(dict(native_record_id=native,candidate_record_id=ids['candidate_record_id'])))
 `;
-async function fixture(license='LicenseRef-Synthetic-Development'){
+async function fixture(license='LicenseRef-Synthetic-Development',version=1){
   assert.match(tmpdir(),/^D:[\\/]/i);
   const dir=await mkdtemp(join(tmpdir(),'r74-evidence-cli-'));
   try{
     const source=generateSchematicSource(base.drawing).source,native=inspectNativeSchematic(source);
-    await writeFile(join(dir,'native.esch2'),source);await writeFile(join(dir,'enet.json'),JSON.stringify(base));
-    const p=spawnSync(python,['-c',prepare,dir,license],{cwd:repo,encoding:'utf8',timeout:45_000});
+    const input=structuredClone(base);
+    if(version===2){
+      const raw=JSON.parse(input.source_text),components={};
+      for(const target of base.drawing.components){
+        const observed=native.components.find(c=>c.attributes.some(a=>a.key==='Designator'&&a.value===target.designator));
+        const id=observed.attributes.find(a=>a.key==='Unique ID').value;
+        const binding=input.components.find(b=>b.target_component===target.id),part=raw.components[binding.source_component];
+        part.props['Unique ID']=id;part.props.Symbol=observed.symbol_uuid;
+        for(const pin of Object.values(part.pinInfoMap))delete pin.props;
+        components[id]=part;binding.source_component=id;
+      }
+      raw.components=components;raw.designRule.padding='x'.repeat(1024*1024);input.source_text=JSON.stringify(raw);
+    }
+    await writeFile(join(dir,'native.esch2'),source);await writeFile(join(dir,'enet.json'),JSON.stringify(input));
+    const prepareVersion=version===1?prepare:prepare.replace('from verify_jlceda_enet import','from verify_jlceda_enet_v2 import').replace("'synthetic://r74/enet',license)","'synthetic://r74/enet',license,source_version=2)");
+    const p=spawnSync(python,['-c',prepareVersion,dir,license],{cwd:repo,encoding:'utf8',timeout:45_000});
     assert.equal(p.status,0,p.stderr);const refs=JSON.parse(p.stdout);
-    const ref={schema_version:1,kind:'jlceda-evidence-native-enet-source',...refs,drawing:structuredClone(base.drawing),enet_components:structuredClone(base.components),native_components:base.drawing.components.map(target=>{
+    const ref={schema_version:version,kind:'jlceda-evidence-native-enet-source',...refs,drawing:structuredClone(base.drawing),enet_components:input.components,native_components:base.drawing.components.map(target=>{
       const c=native.components.find(c=>c.attributes.some(a=>a.key==='Designator'&&a.value===target.designator));
       return {page_uuid:c.page_uuid,native_component:c.id,target_component:target.id};
     })};
+    if(version===2)ref.boundary_ports=[];
     return {dir,ref,request:{schema_version:1,kind:'jlceda-evidence-schematic-request',license_policy:'require-declared',plan:ref}};
   }catch(e){await rm(dir,{recursive:true,force:true});throw e;}
 }
+
+test('explicit observed v2 crosses real Python lock, large plan, generator and immutable receipt replay',async()=>{
+  const f=await fixture('LicenseRef-Synthetic-Development',2);try{
+    const result=await run(f);assert.equal(result.status,0,result.stderr);
+    const out=JSON.parse(result.stdout);assert.equal(out.source_freshness,'store-lock-held-through-archive');
+    assert.equal(out.generation.enet_source.profile_id,'easyeda-enet-2.0.0-observed-v2');
+    const replay=spawnSync(python,['-c',String.raw`import sys,json;from pathlib import Path;sys.path.insert(0,str(Path.cwd()/'scripts'));from schematic_evidence_store import replay_receipt;print(json.dumps(replay_receipt(Path(sys.argv[1]),sys.argv[2])))`,join(f.dir,'store'),out.evidence.receipt_record_id],{cwd:repo,encoding:'utf8',timeout:45_000});
+    assert.equal(replay.status,0,replay.stderr);assert.equal(JSON.parse(replay.stdout).state,'replayed-archive-chain');
+  }finally{await rm(f.dir,{recursive:true,force:true});}
+});
 async function run(f,request=f.request,leaf='one'){
   const parent=join(f.dir,leaf);await mkdir(parent);const input=join(parent,'input.json');await writeFile(input,JSON.stringify(request));
   const result=spawnSync(process.execPath,[cli,'--python',python,'--root',join(f.dir,'store'),'--input',input,'--output-dir',join(parent,'GeneratedSchematic')],{cwd:repo,encoding:'utf8',timeout:90_000});
