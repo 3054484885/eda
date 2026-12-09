@@ -1,5 +1,7 @@
 # 嘉立创专业版原生只读适配器 EDA-R1
 
+EDA-R55新增[显式JSON到原生原理图源码](../../docs/eda/schematic-source-v1.md)。输出为局部候选，须严格预检与宿主回读；不是完整EPRJ3工程。
+
 EDA-R40 新增[原生库资产只读采集](../../docs/eda/library-capture-v1.md)：`build/library-cli.js`保留跨库关联、多子部件与逐调用状态，成功路径仅模拟；真实宿主当前断连，未取得现场库资产。
 
 开发语言为 TypeScript，构建后由 Node 运行 JavaScript。本包封装本机官方 `lceda-pro` CLI；与第三方 `easyeda` daemon/Connector 是独立接口，不混用版本和健康状态。接口依据来自本机 4.1.117.3627a1cf 的 `--help` / `doc api` 原始返回，不能据此推断其他版本兼容。

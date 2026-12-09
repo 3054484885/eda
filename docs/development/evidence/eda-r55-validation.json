@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R55",
+  "scope": "Explicit synthetic source generation only; no host or model acceptance",
+  "python": {
+    "count": 661,
+    "seconds": 485.646,
+    "result": "OK"
+  },
+  "node": {
+    "count": 82,
+    "duration_ms": 16354.0157,
+    "result": "pass"
+  },
+  "source": {
+    "records": 38,
+    "symbols": 1,
+    "instances": 2,
+    "instance_pins": 4,
+    "nets": 2,
+    "segments": 4,
+    "state": "candidate"
+  },
+  "strict_validators": {
+    "installed": "0 error / 0 warning / 1 info",
+    "format_skill": "0 error / 0 warning / 1 info",
+    "retained_info": "REF_UNVERIFIABLE: parent schematic absent from this partial source",
+    "per_atom_passed": 36
+  },
+  "failed_attempts": [
+    "Initial atom validation failed 36 times because AJV was absent; retained log. Exact AJV8.17.1/ajv-formats3.0.1 installed in private D runtime and reused via NODE_PATH.",
+    "Initial String.isWellFormed typing incompatible with ES2022; replaced by explicit surrogate validation.",
+    "Root corrected CLI test cwd dependency before full Node suite."
+  ],
+  "private_evidence": [
+    {
+      "path": ".runtime/r55-full.log",
+      "sha256": "c95bd7795647a2bf50eb382270cc58b67d590a3820e289b6d30b72dca5044544"
+    },
+    {
+      "path": ".runtime/r55-node.log",
+      "sha256": "f841e7aae124af5519fa4f20a4354d37e4635219f929e797d2b00cafda329e63"
+    },
+    {
+      "path": ".runtime/r55-writer/generated-final.esch2",
+      "sha256": "dc07d162d51bc5f5e60214314137d297ece296635d48680ee31332ee0a0b55ef"
+    },
+    {
+      "path": ".runtime/r55-writer/installed-source.json",
+      "sha256": "dc0fddf3e9d591b766e0dcb923923f7eaedd21af1fb515d52bb9f2362c89c28e"
+    },
+    {
+      "path": ".runtime/r55-writer/skill-source.json",
+      "sha256": "dc0fddf3e9d591b766e0dcb923923f7eaedd21af1fb515d52bb9f2362c89c28e"
+    },
+    {
+      "path": ".runtime/r55-writer/atom-validation-final.json",
+      "sha256": "a1cd90df29cfce16400667b274ae283bbd9e5980a82099c471e9cc48e532bfdb"
+    },
+    {
+      "path": ".runtime/r55-writer/atom-validation.json",
+      "sha256": "6a6726e6e9327ac98145409280cdd04a29c2facb4ceadb2d2712785c6133b7f2"
+    },
+    {
+      "path": ".runtime/r55-contest-response.json",
+      "sha256": "53a79490b73420ebede784af387e6094e0e68807a2e51e0a4f5a24566f2186a6"
+    }
+  ],
+  "limits": [
+    "No full EPRJ3 parent/manifest",
+    "No host open/save/reopen/netlist readback",
+    "No ERC/DRC/PCB/BOM/manufacturing",
+    "No device/package or independent AI accuracy",
+    "Root integration audit only; not human review"
+  ]
+}
