@@ -3,7 +3,7 @@
   "phase_id": "EDA-R31",
   "title": "双行引脚表头的保守解释与原文绑定",
   "date": "2026-12-09",
-  "status": "in_progress",
+  "status": "completed",
   "scope": "只关闭双行原生表头解释工作包；不生成引脚字段，不关闭M2识别或完整硬件开发。",
   "work_completed": [
     "新增独立版本化JSON合同及interpret-pin-headers CLI，保存列角色、原表哈希、页块锚点和实现身份。",
@@ -30,7 +30,7 @@
     "修复后7项定向测试及541项整仓测试通过，整仓耗时334.094秒。",
     "9条CLI全部退出0；隔离库134条记录，两库doctor、权威记录字节及完整报告重放一致。",
     "合成原生PDF解析得到1张解释候选并通过doctor；三份实资料为已见开发样本。",
-    "发布范围已限定代码、合同、测试、文档和摘要；远端发布仍需本工作包后续提交核对。"
+    "实现提交d9b0a7d537d91bd911c62d09de3a5ee432ab0f00已推送，远端分支指针一致，推送后工作树干净；CI未查询。"
   ],
   "remaining_limits": [
     "没有独立标签、精度召回、OCR、模型或工程电气验收；表头解释成功不代表引脚映射正确。",
@@ -49,6 +49,7 @@
     "docs/architecture/research-and-validation.md"
   ],
   "evidence_refs": [
-    "docs/development/evidence/eda-r31-validation.json"
+    "docs/development/evidence/eda-r31-validation.json",
+    "docs/development/evidence/eda-r31-publication.json"
   ]
 }
