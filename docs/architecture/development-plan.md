@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R59补M4/S06落盘原生引脚/网络重建对账，目标消费者为现有工程CLI；下一步仍须正常专业版宿主持久化与网表回读。新鲜宿主断连不关闭全局目标，具体[输入边界](../eda/schematic-readback-v1.md)。
+
 EDA-R58推进M4/S06电气类型语义守卫，拒绝宿主可能降为Undefined的未知token；规范输出仍为候选。下一入口仍是目标版本完整工程、正常宿主保存重开与网表回读，不能以局部类型修复关闭M4。见[合同修订](../eda/schematic-source-v1.md)。R57工具规则调查保留[原始冲突](../eda/format-rule-drift-v4117.md)。
 
 EDA-R56补M4/S06父原理图与manifest装配；下一入口是folder规则冲突及官方宿主回读。见[工程候选](../eda/schematic-project-v1.md)。

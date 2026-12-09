@@ -1,8 +1,9 @@
-import {mkdir,open,realpath} from 'node:fs/promises';
+import {mkdir,open,readFile,realpath} from 'node:fs/promises';
 import {win32} from 'node:path';
 import {requireDPath,parseEnvelope} from './probe.js';
 import {generateSchematicProject} from './schematic-project.js';
 import {inspectSchematicProjectDirectory,writeProjectFiles} from './schematic-project-files.js';
+import {compareNativeSchematicToPlan} from './schematic-readback.js';
 
 async function main():Promise<void>{
   const args=process.argv.slice(2),opts=new Map<string,string>();
@@ -17,12 +18,15 @@ async function main():Promise<void>{
   const h=await open(input,'r');let text:string;
   try{const st=await h.stat();if(!st.isFile()||st.size>1024*1024)throw new Error('Input file exceeds 1 MiB or not regular');const bytes=Buffer.alloc(1024*1024+1);let len=0;while(len<bytes.length){const r=await h.read(bytes,len,bytes.length-len,null);if(!r.bytesRead)break;len+=r.bytesRead;}if(len>1024*1024)throw new Error('Input grew beyond limit');text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes.subarray(0,len));}finally{await h.close();}
   JSON.parse(text);
-  const result=generateSchematicProject(parseEnvelope('{"ok":true,"value":'+text+'}'));
+  const plan=parseEnvelope('{"ok":true,"value":'+text+'}');
+  const result=generateSchematicProject(plan);
   // Exclusive root reservation: existing projects are never edited or retried.
   await mkdir(output);
   await mkdir(win32.join(output,'sch'));await mkdir(win32.join(output,'sch','Schematic1'));
   await writeProjectFiles(result.files,async(path,source)=>{const f=await open(win32.join(output,path),'wx');try{await f.writeFile(source,'utf8');await f.sync();}finally{await f.close();}});
   const disk=await inspectSchematicProjectDirectory(output);
-  console.log(JSON.stringify({output,state:result.state,identities:result.identities,files:Object.keys(result.files),disk_consistency:disk,host_verification:'not-run',format_validation:'not-run'}));
+  const pageBytes=await readFile(win32.join(output,'sch','Schematic1','P1.esch2'));
+  const pinNet=compareNativeSchematicToPlan(new TextDecoder('utf-8',{fatal:true}).decode(pageBytes),plan);
+  console.log(JSON.stringify({output,state:result.state,identities:result.identities,files:Object.keys(result.files),disk_consistency:disk,native_pin_net_comparison:pinNet,host_verification:'not-run',format_validation:'not-run'}));
 }
 main().catch((e:unknown)=>{console.error(JSON.stringify({error:e instanceof Error?e.message:String(e),partial_output_policy:'Inspect a failed new directory; no automatic cleanup or overwrite'}));process.exitCode=1;});

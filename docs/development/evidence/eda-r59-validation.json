@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R59",
+  "baseline_commit": "b38b0f4ca217692e4ce4872199fdb4970639f405",
+  "scope": "Independent native pin/net reconstruction for generated subset; not connected-host readback",
+  "python": {
+    "tests": 661,
+    "pass": 661,
+    "duration_seconds": 512.012
+  },
+  "node": {
+    "tests": 91,
+    "pass": 91,
+    "duration_ms": 23055.0073
+  },
+  "native_generation": {
+    "output": "D:\\gptwork\\eda-core\\eda\\.runtime\\r59\\GeneratedSchematic",
+    "state": "candidate",
+    "identities": {
+      "board": "ed0f4de96e43edb6",
+      "schematic": "c2db584ea2718336",
+      "sheet": "ed4123bd47e9bd0d"
+    },
+    "files": [
+      "GeneratedSchematic.eprj3",
+      "sch/Schematic1/Schematic1.ecfg",
+      "sch/Schematic1/P1.esch2"
+    ],
+    "disk_consistency": {
+      "state": "consistent-candidate",
+      "files": 3,
+      "host_verification": "not-run"
+    },
+    "native_pin_net_comparison": {
+      "state": "matching-candidate",
+      "pins": 4,
+      "host_verification": "not-run",
+      "electrical_verification": "not-run"
+    },
+    "host_verification": "not-run",
+    "format_validation": "not-run"
+  },
+  "strict_page": [
+    {
+      "tool": "installed",
+      "summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "source_sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c"
+    },
+    {
+      "tool": "skill",
+      "summary": {
+        "error": 0,
+        "warning": 0,
+        "info": 1,
+        "byCode": {
+          "REF_UNVERIFIABLE": 1
+        }
+      },
+      "source_sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c"
+    }
+  ],
+  "host_probe": {
+    "connection": "unavailable",
+    "session_inventory": "unavailable",
+    "capabilities": {
+      "persistence": {
+        "documentation": "listed",
+        "runtime": "not-run"
+      },
+      "consistency": {
+        "documentation": "not-listed",
+        "runtime": "not-run"
+      }
+    },
+    "project_observation": "not-run",
+    "design_content": "unknown",
+    "persistence_verification": "not-run",
+    "electrical_verification": "not-run",
+    "state": "completed"
+  },
+  "host_processes": [],
+  "initial_test_failure": "First hardcoded expected names used R1/R2/LINK but frozen fixture is X1/X2/MIDDLE. Corrected assertion to actual fixture, retained production logic. Initial focused result 2 passed/1 failed; final full adapter suite passed.",
+  "coverage": [
+    "Reconstruct Symbol/PART/PIN/ATTR instance pin identity, position and explicit electrical type",
+    "Infer per-instance network from native WIRE/LINE geometry, without source generator atoms or hash identity formula",
+    "Reject modified network/pin-name/pin-number/type/designator, displaced endpoint, orphan line, unsupported pose, duplicate JSON and bad ticket",
+    "Actual project CLI rereads disk page and reports matching-candidate for four instance pins"
+  ],
+  "limits": [
+    "Only generated single-sheet/orthogonal/zero-instance-rotation subset; not a general native source or host-export reader",
+    "No GUI/open/save/reopen/netlist/ERC/DRC/DFM or real four-layer power design",
+    "R56 complete-project pinned strict conflict remains; page passes do not close it",
+    "No new independent AI/human review or model accuracy evaluation"
+  ],
+  "fingerprints": [
+    {
+      "path": "adapters/jlceda/src/schematic-readback.ts",
+      "sha256": "e568988f1f8fe2cc37e7635dc1166b24ee84220734ba52d67c7959813b526ca1"
+    },
+    {
+      "path": "adapters/jlceda/src/schematic-project-cli.ts",
+      "sha256": "47aa840bdfa3fae5931b5fa35146e8f0a63a61f807fb24a363cc1d0c17815766"
+    },
+    {
+      "path": "adapters/jlceda/test/schematic-readback.test.mjs",
+      "sha256": "e27f9eae9619b52cae8147f1418a2e6602d1f66d6a770aef09935200425fe705"
+    },
+    {
+      "path": ".runtime/r59/probe.json",
+      "sha256": "c82fd1dce2069c0557791099915de2df0b0465ffa1dfd62bb060cf2f8fa4652c"
+    },
+    {
+      "path": ".runtime/r59/generation.json",
+      "sha256": "d6badc3db8119e3e342cbf4a6c188e191655df8405f1e8ea47adc8a9132fe814"
+    },
+    {
+      "path": ".runtime/r59/node-final.log",
+      "sha256": "c5130a2d28821b31cf7a8d3d60b69127246fc29f3be165f284dfead4ee746799"
+    },
+    {
+      "path": ".runtime/r59/python.log",
+      "sha256": "5bcad71715b1478862910573927cd9d7b22c8040d745b3b63bfe6f5107dac8b8"
+    },
+    {
+      "path": ".runtime/r59/disk-readback.json",
+      "sha256": "a7fb902dd0eb159ffa768f72d2f51b78a31cbf24a5af69d9035a7ca5da4b6308"
+    }
+  ],
+  "disk_tamper_experiment": {
+    "original": {
+      "state": "matching-candidate",
+      "pins": 4,
+      "host_verification": "not-run",
+      "electrical_verification": "not-run"
+    },
+    "pins": [
+      {
+        "designator": "X1",
+        "number": "1",
+        "name": "A",
+        "electrical_type": "IN",
+        "x": 80,
+        "y": 100,
+        "net": "RETURN"
+      },
+      {
+        "designator": "X1",
+        "number": "2",
+        "name": "B",
+        "electrical_type": "IN",
+        "x": 120,
+        "y": 100,
+        "net": "MIDDLE"
+      },
+      {
+        "designator": "X2",
+        "number": "1",
+        "name": "A",
+        "electrical_type": "IN",
+        "x": 180,
+        "y": 100,
+        "net": "MIDDLE"
+      },
+      {
+        "designator": "X2",
+        "number": "2",
+        "name": "B",
+        "electrical_type": "IN",
+        "x": 220,
+        "y": 100,
+        "net": "RETURN"
+      }
+    ],
+    "tamper": {
+      "state": "rejected",
+      "error": "Native pin/net observation differs from plan"
+    }
+  }
+}
