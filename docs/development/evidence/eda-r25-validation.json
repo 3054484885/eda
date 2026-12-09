@@ -59,8 +59,8 @@
   "competition_project_validation": "not-run: user has not selected the four-layer power project",
   "host_eda_validation": "not-run: no R25 live-host project-tree comparison",
   "publication": {
-    "commit": null,
-    "remote_ref_verified": false,
+    "commit": "a7d311c6672027910b7947a5371c5808a13df508",
+    "remote_ref_verified": true,
     "branch_ci_run": "not-triggered"
   },
   "claims_not_established": [
