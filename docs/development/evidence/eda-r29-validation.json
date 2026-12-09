@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R29",
+  "date": "2026-12-09",
+  "implementation_hashes": {
+    "scripts/pin_candidates.py": "87ff5ea732b969340260a7f3cd727ae2a2f9120557ffeade4b81963e1fbfc359",
+    "scripts/evidence_base.py": "6a7012abeae4fd58e62418fefe828a0e56fe23c70b147cf2f18c884f8aa09c98",
+    "scripts/verify_pin_candidates.py": "700503a9d09333dc91f88e988a11423056823a766eb0887e88463fc4bfc13e5d",
+    "knowledge/schemas/pin-proposal-v1.schema.json": "79299d05c8eea8f5e8b08ca2b126cee95821401f852dc69697ad45b2387959ec",
+    "tests/test_pin_candidates.py": "536b9b2aa51082d14b89386d994bfb02373507bbf16df4cc1843db858a5289a0"
+  },
+  "targeted_tests": {
+    "tests": 15,
+    "result": "passed",
+    "seconds": 3.592,
+    "log": ".runtime\\eda-r29\\targeted-tests-v3.txt"
+  },
+  "synthetic_chain": {
+    "cli_steps": [
+      {
+        "exit_code": 0,
+        "operation": "propose-pins"
+      },
+      {
+        "exit_code": 0,
+        "operation": "import-assertions"
+      },
+      {
+        "exit_code": 0,
+        "operation": "index"
+      },
+      {
+        "exit_code": 0,
+        "operation": "fields"
+      },
+      {
+        "exit_code": 0,
+        "operation": "resolve"
+      },
+      {
+        "exit_code": 0,
+        "operation": "resolve"
+      },
+      {
+        "exit_code": 0,
+        "operation": "resolve"
+      },
+      {
+        "exit_code": 0,
+        "operation": "resolve"
+      },
+      {
+        "exit_code": 0,
+        "operation": "doctor"
+      },
+      {
+        "exit_code": 0,
+        "operation": "backup"
+      },
+      {
+        "exit_code": 0,
+        "operation": "restore"
+      },
+      {
+        "exit_code": 0,
+        "operation": "index"
+      },
+      {
+        "exit_code": 0,
+        "operation": "fields"
+      },
+      {
+        "exit_code": 0,
+        "operation": "doctor"
+      }
+    ],
+    "counts": {
+      "known": 3,
+      "tables": 1,
+      "unknown": 1
+    },
+    "doctor_both_ok": true,
+    "experiment": "EDA-R29 synthetic native pin table CLI and restore",
+    "limits": [
+      "Native explicit tables only; no OCR, diagram, cross-page header repair or LLM",
+      "Exact single decimal/grid pin identifiers only; no lists, ranges or inferred exposed-pad numbers",
+      "Duplicate pin identifiers across recognized tables are withheld, including identical repeated rows",
+      "Source identity is unauthenticated metadata; no package applicability or full pin coverage proof",
+      "Names including NC remain literal known names, never connectivity or no-connect declarations",
+      "Field v2 remains extracted/requires-review; no engineering verification or function inference",
+      "Full-height sidecar cells are preserved as uninterpreted context, never pinout diagram recognition",
+      "Any unsupported pin identifier withholds its entire recognized table; unsupported tables are not semantically reconciled"
+    ],
+    "payload_sha256": "9a22607917ce4ae0d77eb1354073e21f46b700f50d4d9ffb5c3e58b9727bf495",
+    "restored_proposal_equal": true,
+    "restored_record_bytes_equal": true,
+    "restored_results_equal": true,
+    "schema_version": 1,
+    "source_type": "synthetic PDF; not a real manufacturer datasheet or independent labels"
+  },
+  "real_development_chain": {
+    "counts": {
+      "known": 4,
+      "tables": 33,
+      "unknown": 0
+    },
+    "doctor_both_ok": true,
+    "field_record_id": "c02f1f075377dc466878ea4e4a301d2799e81bc50768adcb0f4efb4c216cf660",
+    "payload_sha256": "fe65abb1c12b00ed12f777903f624519816b6c91d529846d5904837adab5c4a7",
+    "proposal_run_record_id": "02125a4c48353a8666289300ab36a86454cb99bf69859d4e94c38861b3174f89",
+    "recognition_scope": "Four explicit native pin-name rows; sidecar diagram uninterpreted; metadata not authenticated; no engineering verification",
+    "restored_proposal_equal": true,
+    "restored_record_bytes_equal": true,
+    "restored_results_equal": true,
+    "schema_version": 1,
+    "semantic_states": [
+      "requires-review",
+      "requires-review",
+      "requires-review",
+      "requires-review"
+    ],
+    "source": "SHTC3-TR-2.5KS development document, previously seen; not independent labels",
+    "source_sha256": "dbe979c975fe520663606b5c278d2b9130f4e402e6d9d943ca06c4e4f38e63d9",
+    "structure_record_id": "491973f1c52b24c13b7eed344b6ae29b7f228dc8cd8e917c82b82c5f386810da"
+  },
+  "original_corpus": {
+    "doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-09T04:43:22.280024+00:00",
+        "config_id": "b73731cfde10977924771c7dc5f66617d82c61991f9a0318f05ec8c4e4a4ced5",
+        "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+        "units": 5930,
+        "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+        "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 537
+      },
+      "version": "1.12.0"
+    },
+    "index": {
+      "built_at": "2026-12-09T04:43:22.280024+00:00",
+      "channels": [
+        "BM25",
+        "character-trigrams",
+        "exact-filters"
+      ],
+      "config_id": "b73731cfde10977924771c7dc5f66617d82c61991f9a0318f05ec8c4e4a4ced5",
+      "corpus_id": "e40686e9d0f425fb0c472c89463113a7d8446e3a48bc6ab85b00fe6b617ae6eb",
+      "ok": true,
+      "structured_documents": 6,
+      "units": 5930,
+      "units_content_id": "1268acd0f7ab75635c6cc3c5215b1514935c69b408b5418e5658e0823ee092d2",
+      "units_id": "0c6c21e81c2ffaec02dd2bab9f0f1fe4018639afbe9eb7e651482ba80ff54ecb",
+      "version": "1.12.0"
+    },
+    "record_hashes_unchanged": true,
+    "schema_version": 1,
+    "scope": "Existing private corpus index refresh and doctor only; no source record writes"
+  },
+  "first_failure": {
+    "experiment": "synthetic-chain",
+    "error": "Restore omits indexes; script queried before rebuilding",
+    "resolution": "Added explicit restored index step; fresh final chain passed",
+    "log": ".runtime\\eda-r29\\synthetic-chain.txt"
+  },
+  "ai_review": {
+    "kind": "AI read-only code review; not human verification",
+    "finding": "Compound identifiers skipped before conflict accounting could let overlapping single pin through",
+    "resolution": "Withhold entire recognized table containing unsupported pin identifier; list/range overlap regression added",
+    "recheck": "No new blocking issue reported; unsupported tables and package/coverage semantics remain unverified"
+  },
+  "publication_scope": "Code, schemas, tests, docs and summary only; no source PDF/table extraction, stored objects/records, models, private logs or backups",
+  "limits": [
+    "Previously seen real document; no independent labels or accuracy metric",
+    "No OCR/diagram/physical pinout inference",
+    "No full project or electrical verification"
+  ],
+  "full_suite": {
+    "tests": 534,
+    "seconds": 347.924,
+    "errors": 0,
+    "failures": 0,
+    "result": "passed"
+  }
+}

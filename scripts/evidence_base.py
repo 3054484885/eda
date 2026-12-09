@@ -1411,6 +1411,11 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--requested-field", action="append", default=[])
+    p = sub.add_parser("propose-pins")
+    p.add_argument("record_id")
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--report", type=Path, required=True)
+    p.add_argument("--requested-pin", action="append", default=[])
     sub.add_parser("index")
     sub.add_parser("doctor")
     p = sub.add_parser("resolve")
@@ -1461,6 +1466,9 @@ def main():
         elif args.command == "propose-fields":
             import datasheet_candidates
             result = datasheet_candidates.export(root, args.record_id, args.output, args.report, args.requested_field)
+        elif args.command == "propose-pins":
+            import pin_candidates
+            result = pin_candidates.export(root, args.record_id, args.output, args.report, args.requested_pin)
         elif args.command == "index":
             result = build_index(root)
         elif args.command == "doctor":
