@@ -1,5 +1,6 @@
 /** Explicit module assembly for the existing native emitter; no placement or routing solver. */
 import {validateSchematicSourcePlan, type SchematicSourcePlan} from './schematic-source.js';
+import {resolveSchematicSourceInput, type EnetSchematicEvidence} from './schematic-enet-source.js';
 
 type Obj=Record<string,unknown>;
 type Point=[number,number];
@@ -9,6 +10,7 @@ export interface CompositionBinding {
   source_namespace:string;
   components:{source_id:string;target_id:string;designator:string}[];
   nets:{source_name:string;target_name:string}[];
+  source_evidence?:EnetSchematicEvidence;
 }
 export interface SchematicCompositionResult {
   plan:SchematicSourcePlan;
@@ -47,7 +49,7 @@ export function composeSchematicModules(value:unknown):SchematicCompositionResul
   const modules=list(p.modules,1,16).map(v=>{
     const m=exact(v,['instance_id','source','translation','designators'],'module'),instance=text(m.instance_id);
     if(ids.has(instance))throw new Error('Duplicate module instance');ids.add(instance);
-    const source=validateSchematicSourcePlan(m.source),translation=point(m.translation);
+    const resolved=resolveSchematicSourceInput(m.source),source=resolved.plan,translation=point(m.translation);
     const designators=new Map<string,string>();
     for(const v of list(m.designators,1,256)){
       const d=exact(v,['component','designator'],'designator'),component=text(d.component);
@@ -55,7 +57,7 @@ export function composeSchematicModules(value:unknown):SchematicCompositionResul
       designators.set(component,text(d.designator));
     }
     if(designators.size!==source.components.length)throw new Error('Every module component needs an explicit designator');
-    return {instance,source,translation,designators};
+    return {instance,source,evidence:resolved.evidence,translation,designators};
   });
   const localNets=new Map(modules.flatMap(m=>m.source.nets.map(n=>[key(m.instance,n.name),{module:m,net:n}] as const)));
   const assigned=new Map<string,string>();
@@ -87,7 +89,8 @@ export function composeSchematicModules(value:unknown):SchematicCompositionResul
     components.push(...m.source.components.map(c=>({...c,id:key(m.instance,c.id),symbol:key(m.instance,c.symbol),designator:m.designators.get(c.id)!,x:c.x+m.translation[0],y:c.y+m.translation[1]})));
     bindings.push({instance_id:m.instance,source_namespace:m.source.namespace,
       components:m.source.components.map(c=>({source_id:c.id,target_id:key(m.instance,c.id),designator:m.designators.get(c.id)!})),
-      nets:m.source.nets.map(n=>({source_name:n.name,target_name:assigned.get(key(m.instance,n.name))??key(m.instance,n.name)}))});
+      nets:m.source.nets.map(n=>({source_name:n.name,target_name:assigned.get(key(m.instance,n.name))??key(m.instance,n.name)})),
+      ...(m.evidence?{source_evidence:m.evidence}:{})});
     for(const n of m.source.nets)if(!assigned.has(key(m.instance,n.name)))nets.push({name:key(m.instance,n.name),...memberNet(m.instance,n.name)});
   }
   for(const j of joins){const parts=j.members.map(m=>memberNet(m.instance,m.net));
@@ -98,9 +101,10 @@ export function composeSchematicModules(value:unknown):SchematicCompositionResul
   return {plan,bindings,state:'candidate',host_verification:'not-run',electrical_verification:'not-run'};
 }
 
-export function resolveSchematicProjectInput(value:unknown):{plan:SchematicSourcePlan;composition:SchematicCompositionResult|null} {
+export function resolveSchematicProjectInput(value:unknown):{plan:SchematicSourcePlan;composition:SchematicCompositionResult|null;evidence?:EnetSchematicEvidence} {
   if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-schematic-composition-plan'){
     const composition=composeSchematicModules(value);return {plan:composition.plan,composition};
   }
-  return {plan:validateSchematicSourcePlan(value),composition:null};
+  const {plan,evidence}=resolveSchematicSourceInput(value);
+  return {plan,composition:null,...(evidence?{evidence}:{})};
 }

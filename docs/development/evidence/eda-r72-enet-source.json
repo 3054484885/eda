@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R72",
+  "date": "2026-12-10",
+  "baseline_commit": "b39b61749b233b8cd3a901a0d978a2e3ca779e47",
+  "scope": "Exact raw ENET selected topology checked against caller-declared drawing, then consumed by existing JLCEDA project emitter/composition. Real source intake acceptance remains incomplete.",
+  "implementation_files": [
+    {
+      "path": "adapters/jlceda/src/schematic-enet-source.ts",
+      "bytes": 5604,
+      "sha256": "a73d10a9720582c5334f4447ff08c00cc101cbefca07e68d2391453f136e36f1"
+    },
+    {
+      "path": "adapters/jlceda/src/schematic-composition.ts",
+      "bytes": 6970,
+      "sha256": "3ed78fbecd579610cf62935587658fb3a007dec30db0f083a6a4e130f3f482e0"
+    },
+    {
+      "path": "adapters/jlceda/src/schematic-project-cli.ts",
+      "bytes": 3388,
+      "sha256": "9cb29ca6e3c27ba623c7ce06cfe143560b12b788a1b3c583f658eb4dbc2dea99"
+    },
+    {
+      "path": "adapters/jlceda/test/schematic-enet-source.test.mjs",
+      "bytes": 8613,
+      "sha256": "92cdb73bdd216ab9e2b0b3fe0d3e64b0b5c35a431f50dce75e24423c1c0aa7f4"
+    },
+    {
+      "path": "examples/jlceda/schematic-enet-source-v1.json",
+      "bytes": 4668,
+      "sha256": "6285c20a6be0b53103b37f66e661dff78cfba7f4b324b66e9cded73d937d8d8a"
+    }
+  ],
+  "fingerprint_scope": "Local worktree bytes, not portable Git normalized identity",
+  "tests": {
+    "focused": 25,
+    "node_adapter_all": 149,
+    "python_all": 733,
+    "python_seconds": 491.293,
+    "independent_ai_counterexamples": 13,
+    "human_verification": false,
+    "model_run": false
+  },
+  "experiment": {
+    "scope": "Explicit synthetic source ENET and caller geometry; no real community export, no host or engineering qualification",
+    "source_sha256": "7b95c8f10b6f8a6f399b2f95b882e50a0a292229beb82ecb37762158ba6f20be",
+    "cli_calls": 17,
+    "standalone_pins": 4,
+    "assembly_pins": 8,
+    "source_records": {
+      "source_record_id": "76eea4261e96d24ea40d63116351b6f64d1c7bb0a3cd874b475d3459f161363a",
+      "report_record_id": "27a8f583fc5bcac87e08ec7877ee4344f4fa45e2c440be504778658ec1493216",
+      "candidate_record_id": "e7a60261c1396a8b40d5478b70efecb224f086b153ad47cf8f01283cfdc614ac",
+      "assessment": "candidate-unreviewed",
+      "summary": {
+        "component_count": 2,
+        "pin_count": 4,
+        "internal_net_count": 2,
+        "boundary_net_count": 0,
+        "external_component_count": 0,
+        "unconnected_pin_count": 0
+      },
+      "indexes": "rebuild-required"
+    },
+    "snapshot_record_id": "2e046769a6f94bf5a266347b243271f4fb5b5a40d9f25b5dc1449a6b65a9cdf6",
+    "input_capture_record_id": "e339fde729efd670446c7bc18373b32635c077aa763362938b859451860952c1",
+    "source_components_equal_to_existing_resolver": true,
+    "authority_files": 12,
+    "authority_restore_equal": true,
+    "resolver_restore_equal": true,
+    "doctor_before": true,
+    "doctor_after": true,
+    "search_units_before": 0,
+    "search_units_after": 0,
+    "mismatch_output_dir_absent": true,
+    "production_adapter_resolves_store": false,
+    "snapshot_input_lineage": "Not automatically bound by existing snapshot contract; root input capture and experiment identities retained separately",
+    "host_verification": "not-run",
+    "electrical_verification": "not-run"
+  },
+  "source_investigation": {
+    "scope": "Bounded historical local source and export inventory; not proof no other files exist",
+    "real_enet_obtained": false,
+    "historical_case": "Host-authored two-layer SHTC3 developer fixture; not community project or selected four-layer power case",
+    "source_sch_sha256": "c969826958418b65ff4593378241af1301af8dd26aedfea13cb07afc2be17cb0",
+    "license": "unknown; no original public publication",
+    "native_reader_probe": {
+      "kind": "r72-historical-native-readback-probe",
+      "source_path": "D:/eda agent/research/experiments/shtc3-refmodule-validated-v4117/sch/Schematic1/P1.esch2",
+      "reader": "adapters/jlceda/build/schematic-readback.js",
+      "source_modified": false,
+      "host_invoked": false,
+      "tests": [
+        {
+          "variant": "exact-original",
+          "state": "rejected",
+          "error": "Bounded LF native source required"
+        },
+        {
+          "variant": "memory-only-crlf-to-lf",
+          "state": "rejected",
+          "error": "Bounded LF native source required"
+        },
+        {
+          "variant": "memory-only-line-endings-and-terminal-LF",
+          "state": "rejected",
+          "error": "Bounded LF native source required"
+        },
+        {
+          "variant": "diagnostic-memory-only-append-missing-terminal-pipe-and-LF-not-original",
+          "state": "rejected",
+          "error": "Document/ticket order mismatch"
+        }
+      ],
+      "source_sha256": "c969826958418b65ff4593378241af1301af8dd26aedfea13cb07afc2be17cb0",
+      "reader_sha256": "c5e309440aa92998183f75235818d097ff9b8070e7bb050b330388453c52fa5b",
+      "original_ends_lf": false,
+      "original_contains_cr": false
+    },
+    "unresolved_fields": [
+      "Native Name null",
+      "U1 Value absent",
+      "Original ENET export bytes not found; historical Markdown claim is not machine evidence"
+    ]
+  },
+  "initial_validation_failure": {
+    "path": ".runtime/r72/node-all.txt",
+    "reason": "All Node tests started from repository root; existing stackup CLI tests require adapter-package cwd and could not find build/stackup-cli.js. Original failure retained; rerun from correct package cwd passed.",
+    "code_change_to_hide_failure": false
+  },
+  "private_artifacts": [
+    {
+      "path": ".runtime/r72/build.txt",
+      "bytes": 70,
+      "sha256": "28f319fb6e7933fa1c8cf7c88e912dfa178cb7fb603c3064c7c7818118f3856c"
+    },
+    {
+      "path": ".runtime/r72/focused.txt",
+      "bytes": 1903,
+      "sha256": "b14a72e166b54b2507dc0457b43d17d99c990e5605fbf7b224d31bef8c7b0c92"
+    },
+    {
+      "path": ".runtime/r72/node-all.txt",
+      "bytes": 37645,
+      "sha256": "3a756928fd3e4ff3339884a537b1193ec347d1028bfe73f816d349c25cc4e214"
+    },
+    {
+      "path": ".runtime/r72/node-all-package-cwd.txt",
+      "bytes": 13401,
+      "sha256": "91dcad5c9cb1cc27194ff9c184be688022abb3271ca453be2f9f41cf92021d30"
+    },
+    {
+      "path": ".runtime/r72/full-tests.txt",
+      "bytes": 120473,
+      "sha256": "6c4161a921f5811e219da5673f6bcc6fe4b0e3a0d192d818a3d2c94951a64584"
+    },
+    {
+      "path": ".runtime/r72/experiment/summary.json",
+      "bytes": 1661,
+      "sha256": "1d0dcdd36532321b02c918798bf5c539ab4366b2aad576912da0b350cb050521"
+    },
+    {
+      "path": ".runtime/r72/contract-review/review.json",
+      "bytes": 5653,
+      "sha256": "d0afab25efd3a67c0627255a4562d8be51948e755105a12b740ca81f21139149"
+    },
+    {
+      "path": ".runtime/r72/contract-review/node-tests.log",
+      "bytes": 1901,
+      "sha256": "569ec7d6559434392d699e9514f08e008f0a34b2e2f147d6dd9c2f6ea40ae349"
+    },
+    {
+      "path": ".runtime/r72/eda-review/source-investigation.json",
+      "bytes": 10017,
+      "sha256": "ce6bb13bc8b5741cadf445d6bcbaabfe7c5c6f643450fc39961e49a0bd53e28a"
+    },
+    {
+      "path": ".runtime/r72/eda-review/native-readback-probe.json",
+      "bytes": 1120,
+      "sha256": "cb607419212042163ad455eb4edde9d49edcf3867b68378ad082ecdad55a614c"
+    }
+  ],
+  "limits": [
+    "Source hash binds supplied bytes, not source author/authenticity.",
+    "Production adapter does not resolve immutable records, active revisions or evaluation exclusion. Experiment resolves existing source separately and compares components; not an automatic end-to-end resolver.",
+    "Geometry and electrical types remain caller-declared; no layout/selection/module recognition or library footprint qualification.",
+    "Closed selected topology only; external peers, blank net, unsupported complete pin inventory and singleton fragments refused.",
+    "Whole project CLI input remains 1 MiB; embedded source escaping reduces usable source budget.",
+    "Actual historical native schematic rejected by generated-subset reader; no rewrite or fabricated ENET.",
+    "No fresh strict-format or host run; existing folder-rule conflict, ordinary all-D startup, BOM/PCB exclusions and snapshot-input provenance limitation remain.",
+    "No selected four-layer power, manufacturing, simulation or physical lock-preserving revision acceptance."
+  ]
+}

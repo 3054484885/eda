@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R72",
+  "date": "2026-12-10",
+  "title": "来源网表逐脚约束接入原理图装配",
+  "status": "in_progress",
+  "scope": "S05→S06、M2→M4/E06来源消费前置；真实来源模块、宿主和赛题整体未验收。",
+  "work_completed": [
+    "新增ENET来源约束模板，复用既有规范化器逐组件核对完整脚号/名称、指定属性和网络成员。",
+    "支持独立工程CLI及模块装配，保留源组件完整属性/引脚/JSON Pointer与实例映射。",
+    "拒绝未选外部对端、空网名、漏脚（含遗漏裸焊盘）和错网，创建输出目录前检查。",
+    "实际合成单模块及双实例生成、既有源记录解析比对与隔离库恢复。",
+    "调查历史真实宿主开发夹具，实测现有读取器拒绝；没有将历史描述或手抄数据伪装ENET。"
+  ],
+  "problems": [
+    "先前装配器未消费来源导出，模板可能与原始引脚/网络脱节。",
+    "没有取得可验收的真实社区ENET；历史SHTC3为开发夹具，Name空、U1 Value缺失。",
+    "既有生成子集读取器不兼容该历史宿主SCH的终止符/ticket形态。",
+    "首次Node全测从仓库根目录执行，既有stackup CLI相对build路径失败。"
+  ],
+  "solutions": [
+    "源导出与绘图模板一一映射，完整pin/net核对后复用既有装配与落盘回读；不再建图权威。",
+    "保留缺失字段、unknown许可及真实接入未验收，不替换用户首个四层电源。",
+    "保留原始字节及失败诊断，不通过补猜字段、改源或放宽生成子集读取器冒充真实兼容。",
+    "从适配器包工作目录重跑全部Node通过，保留初次失败日志。"
+  ],
+  "validation": [
+    "新增25项专项；适配器149项通过；Python整仓733项通过，491.293秒。",
+    "独立AI审查25项现有专项与13项额外反例通过；不是人审或电气验收。",
+    "17条实际CLI完成4脚独立与8脚装配候选；错源哈希未创建输出目录。",
+    "既有模块resolve源组件与适配器回执一致；12个权威文件恢复相等、双doctor通过、检索单元0。",
+    "历史宿主SCH原字节哈希核对，既有读取器明确拒绝；无新宿主、格式工具或模型运行。"
+  ],
+  "remaining_limits": [
+    "原导出来源认证、活跃修订、许可与评测隔离未自动接入适配器；实验中的单独resolve不冒充生产接线。",
+    "仅支持封闭显式子集；坐标/符号/引脚电气类型仍由调用者声明，不自动识别参考电路。",
+    "保留MPN/package属性不证明器件库/物理焊盘适用；仍不加入BOM、不转PCB。",
+    "整体CLI仍1MiB；原有快照合同未自动绑定完整生成输入血缘。",
+    "现有宿主全D盘、folder严格规则冲突、实际保存重开及历史native读取兼容仍未解决。",
+    "真实社区四层电源、仿真、制造、主动选型和原工程保锁改版继续待验收。"
+  ],
+  "research_basis": [
+    "DocEDA拓扑/原文分层与Hardware Descriptions精确身份提供组织动机，源码/模板核对规则为工程决定。",
+    "无新增论文模型复现、MuaLLM检索、BEIR独立标签、Lost in the Middle位置或AI准确率证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/schematic-enet-source-v1.md",
+    "docs/development/evidence/eda-r72-enet-source.json",
+    "docs/development/audits/eda-r72-alignment.json",
+    "adapters/jlceda/src/schematic-enet-source.ts",
+    "adapters/jlceda/src/schematic-composition.ts",
+    "adapters/jlceda/src/schematic-project-cli.ts",
+    "adapters/jlceda/test/schematic-enet-source.test.mjs",
+    "examples/jlceda/schematic-enet-source-v1.json"
+  ],
+  "next_goals": [
+    "打通真实原生工程与实际ENET的来源对照，按实际格式扩展已有消费者并保持未知。",
+    "将现有不可变来源记录解析、活跃修订及隔离检查接入生产装配入口。",
+    "继续官方宿主全D盘与打开保存重开、精确库资产、用户四层电源和制造/仿真/保锁改版完整目标。"
+  ]
+}
