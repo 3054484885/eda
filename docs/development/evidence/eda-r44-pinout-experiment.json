@@ -1,0 +1,223 @@
+{
+  "design_use": "not-authorized",
+  "limits": [
+    "No independent labels, no accuracy score",
+    "Manual crop/side bands; no diagram detection or graphics topology",
+    "No exposed pad mapping, exact order-code applicability or EDA verification",
+    "No automatic connection permitted by NC label"
+  ],
+  "model": "none",
+  "physical_page": 2,
+  "pymupdf_version": "2.1",
+  "results": [
+    {
+      "exposed_pad": "not-paired",
+      "pairs": [
+        {
+          "name": "BST",
+          "number": "1",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "SW",
+          "number": "2",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "INTVCC",
+          "number": "3",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "RT",
+          "number": "4",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "SYNC",
+          "number": "5",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "EN/UV",
+          "number": "10",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "VIN",
+          "number": "9",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "PG",
+          "number": "8",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "TR/SS",
+          "number": "7",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "FB",
+          "number": "6",
+          "state": "geometry-candidate"
+        }
+      ],
+      "scope": "LT8609/LT8609A MSE",
+      "unassigned_word_count": 24
+    },
+    {
+      "exposed_pad": "not-paired",
+      "pairs": [
+        {
+          "name": "BST",
+          "number": "1",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "SW",
+          "number": "2",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "INTVCC",
+          "number": "3",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "RT",
+          "number": "4",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "NC",
+          "number": "5",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "EN/UV",
+          "number": "10",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "VIN",
+          "number": "9",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "PG",
+          "number": "8",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "TR/SS",
+          "number": "7",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "FB",
+          "number": "6",
+          "state": "geometry-candidate"
+        }
+      ],
+      "scope": "LT8609B MSE",
+      "unassigned_word_count": 24
+    },
+    {
+      "exposed_pad": "not-paired",
+      "pairs": [
+        {
+          "name": "BST",
+          "number": "1",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "NC",
+          "number": "2",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "SW",
+          "number": "3",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "NC",
+          "number": "4",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "INTVCC",
+          "number": "5",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "RT",
+          "number": "6",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "SYNC",
+          "number": "7",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "GND",
+          "number": "8",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "EN/UV",
+          "number": "16",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "NC",
+          "number": "15",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "VIN",
+          "number": "14",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "NC",
+          "number": "13",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "PG",
+          "number": "12",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "TR/SS",
+          "number": "11",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "FB",
+          "number": "10",
+          "state": "geometry-candidate"
+        },
+        {
+          "name": "FB",
+          "number": "9",
+          "state": "geometry-candidate"
+        }
+      ],
+      "scope": "LT8609A MS",
+      "unassigned_word_count": 27
+    }
+  ],
+  "selection": "manual crop and side bands from seen developer page",
+  "source_sha256": "bb514bf594e97238a5a249d68605587b154bd04da9ea8da0fdc9355e0dd3f628",
+  "tolerance_pdf_points": 1.5,
+  "phase_id": "EDA-R44",
+  "probe_sha256": "ae8c03505fb39a80849d9240a819e09321ac99adbaaf82eed199f6da02397d6f",
+  "detail_sha256": "4ad503e38bee5716418ae29e98abe03c8b9d08f6f1848cf853081a5b628c87ab",
+  "page_image_sha256": "10ff114ebcf18d578831333cc2fa94491276789d06050bdd6a35199bb408db2e",
+  "observation": "Root inspected page rendering; no independent human labels"
+}
