@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R22",
+  "state": "completed-local-validation",
+  "date": "2026-12-09",
+  "scope": "Local OCR candidate pipeline, index reconstruction, evidence context, source resolution, and backup/restore on generated English rasterized PDF; not real datasheet accuracy or engineering verification.",
+  "runtime": {
+    "python": "3.14.6",
+    "rapidocr": "3.10.1",
+    "onnxruntime": "1.32.0",
+    "provider": "CPUExecutionProvider",
+    "dpi": 180,
+    "language": "ch",
+    "device": "AMD64 local CPU",
+    "inference_network_requests": "not instrumented; runner reads only prevalidated local model files",
+    "scratch_root": "D:/gptwork/eda-core/eda/.runtime/tmp",
+    "knowledge_root_write_guard": "require_d_drive rejects non-D roots before import"
+  },
+  "model_assets": [
+    {
+      "path": "PP-OCRv6_det_small.onnx",
+      "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "bytes": 9929594
+    },
+    {
+      "path": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+      "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c",
+      "bytes": 585532
+    },
+    {
+      "path": "PP-OCRv6_rec_small.onnx",
+      "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+      "bytes": 21234383
+    }
+  ],
+  "synthetic_observation": {
+    "pages": 1,
+    "candidate_lines": 2,
+    "recognized_text": ["VIN 4.5 V to 24 V", "VOUT 5 V 2 A"],
+    "scores": [0.97319, 0.94978],
+    "assessment": "candidate-unreviewed",
+    "confidence_calibrated": false,
+    "index_units": 2,
+    "search_candidates": 2,
+    "context_state_visible": true,
+    "resolve_source_and_preview": true,
+    "backup_restore_doctors_ok": true,
+    "restore_rankings_identical": true,
+    "elapsed_seconds": 4.4777,
+    "record_granularity": "one immutable active revision per structure page",
+    "multi_batch_page_retention": "two-batch regression preserves and retrieves both page candidates"
+  },
+  "behavior_tests": {
+    "focused_ocr_tests": 6,
+    "focused_ocr_failures": 0,
+    "full_suite": {
+      "tests": 488,
+      "failures": 0,
+      "errors": 0,
+      "elapsed_seconds": 291.049,
+      "log": ".runtime/eda-r22-full-tests-final.txt"
+    }
+  },
+  "independent_review": {
+    "scope": "read-only code and report consistency review; no independent test execution",
+    "findings": [
+      {"severity": "high", "issue": "partial OCR batches superseded earlier page candidates", "resolution": "page-scoped immutable revisions and two-batch search regression"},
+      {"severity": "high", "issue": "CLI knowledge root could target C drive", "resolution": "reject non-D roots before import and add failure test"},
+      {"severity": "medium-high", "issue": "temporary OCR files inherited process TEMP", "resolution": "explicit project-local D-drive scratch root"}
+    ],
+    "remaining_findings": []
+  },
+  "limitations": [
+    "One generated English scan does not measure character, region, or page-level OCR accuracy.",
+    "Chinese, real manufacturer documents, tables, footnotes, electrical symbols, circuit topology, and field semantics were not evaluated.",
+    "Model confidence is not calibrated and cannot promote a candidate to reviewed or validated.",
+    "No live EasyEDA host is available in this environment; this work package performed no EDA operations."
+  ],
+  "private_runtime_evidence": "D:/gptwork/eda-core/eda/.runtime/ocr-integration/report.json",
+  "model_manifest": "knowledge/config/rapidocr-v1.json"
+}

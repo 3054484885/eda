@@ -9,6 +9,7 @@
 | 原始证据 | objects 中原始文件字节 | 权威内容，不能用模型摘要替代 |
 | 来源和修订 | records 中 JSON | 权威来源、许可、派生和替代关系 |
 | 页、块、表、字段 | objects 中 JSON，关联 records | 结构化证据或候选；候选不等于工程核验 |
+| OCR 结果 | 独立 OCR-candidates JSON 和页面图对象 | 可索引文本候选；保存检测坐标、模型/运行身份及 `candidate-unreviewed` 状态，不作为字段真值 |
 | 数据合同 | knowledge/schemas 中 JSON Schema | 版本化机器合同；结构有效不证明语义正确 |
 | 召回缓存 | index 中 SQLite、可选 vectors.json | 可重建；JSON 扩展名本身不使向量缓存成为权威 |
 | AI 证据包 | context 的 JSON 输出 | 有预算、有引用的消费结果，不覆盖原资料 |

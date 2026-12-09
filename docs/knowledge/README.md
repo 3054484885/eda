@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R22 新增[扫描页 OCR 候选](ocr-candidates-v1.md)：固定本地 CPU OCR、版本化候选 JSON、页坐标/图像/模型来源绑定，并加入候选检索。分批页候选独立版本化，D 盘知识库与临时文件路径由实现约束。合成英文扫描页完成真实模型运行、跨批次检索和恢复；488 项整仓测试通过，未测真实手册准确率或工程参数正确性。见 [反馈](../progress/2026-12-09-EDA-R22.md)。
+
 EDA-R20 研发中：[原生统计候选与字段绑定](native-field-bindings-v1.md)，显式计划驱动、可重算报告和字段v3候选导出，保留requires-review及未知。旧普通字段接口不自动核验原生祖先，需显式消费守卫；实际范围见 [反馈](../progress/2026-12-09-EDA-R20.md)。
 
 EDA-R19B 新增 [可选原生统计列候选](native-stat-candidates-v1.md)：完整原表/原词/坐标、MIN/TYP 冲突拒绝、不可变 JSON 报告和原 PDF 恢复重算。当前仅结构几何，未产出语义字段；真实开发样本 27 个推断候选均需复核。见 [反馈](../progress/2026-12-09-EDA-R19B.md)。
@@ -172,7 +174,7 @@ python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode 
 python scripts/evidence_base.py evaluate path/to/frozen-qrels.json --k 5 --mode hybrid --output artifacts/hybrid.json
 ```
 
-分别报告 Recall@k、MRR@k、nDCG@k、Holes@k、每条查询排序与延迟。v2 qrels 必须绑定 corpus_id、units_id、units_content_id、config_id及家族划分；不存在/过滤器排除的ID会拒绝。空标签保持unjudged，声明无答案另计，不伪造Recall分母。开发回归标签不进入检索索引，尚未形成多标注者盲审的测试集。中文跨语言召回、OCR、字段语义、引用支持、电路连通和回答质量必须另行评测。
+分别报告 Recall@k、MRR@k、nDCG@k、Holes@k、每条查询排序与延迟。v2 qrels 必须绑定 corpus_id、units_id、units_content_id、config_id及家族划分；不存在/过滤器排除的ID会拒绝。空标签保持unjudged，声明无答案另计，不伪造Recall分母。开发回归标签不进入检索索引，尚未形成多标注者盲审的测试集。中文跨语言召回、真实手册 OCR 准确率、字段语义、引用支持、电路连通和回答质量必须另行评测。
 
 历史 v1 回归中的“绑定 chunk_id”仅指标签引用的 ID 必须存在，未强制绑定整个 units_id/config_id；当前 T04 v2 已补四项冻结绑定。历史两条负例仅验证不存在的料号/错误封装过滤为空，不代表语义拒答能力。五篇论文的历史实施审计见 [论文实施审计](paper-implementation-audit-20261208.md)，后续增量以各阶段合同与反馈为准。
 

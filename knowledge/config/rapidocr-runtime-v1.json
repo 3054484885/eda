@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "engine": "RapidOCR",
+  "engine_version": "3.10.1",
+  "runtime": "onnxruntime",
+  "runtime_version": "1.32.0",
+  "provider": "CPUExecutionProvider",
+  "language": "ch",
+  "use_detector": true,
+  "use_orientation_classifier": true,
+  "use_recognizer": true,
+  "text_score_threshold": 0.5,
+  "return_word_box": false,
+  "onnx_threads": {
+    "intra_op": 2,
+    "inter_op": 1
+  },
+  "detector": {
+    "engine_type": "onnxruntime",
+    "lang_type": "ch",
+    "model_type": "small",
+    "ocr_version": "PP-OCRv6"
+  },
+  "classifier": {
+    "engine_type": "onnxruntime",
+    "lang_type": "ch",
+    "model_type": "mobile",
+    "ocr_version": "PP-OCRv4"
+  },
+  "recognizer": {
+    "engine_type": "onnxruntime",
+    "lang_type": "ch",
+    "model_type": "small",
+    "ocr_version": "PP-OCRv6"
+  }
+}

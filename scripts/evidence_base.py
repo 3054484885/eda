@@ -35,11 +35,12 @@ import field_semantics as fs
 import retrieval_evaluation as reval
 import semantic_vectors as sv
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 INDEX = "evidence.sqlite"
 PARSER_VERSION = "pdf-structure-v2"
 EXCLUDED_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
-                  "document-structure", "field-assertions", "vector-artifact", "pipeline-run", "corpus-manifest"}
+                  "document-structure", "field-assertions", "vector-artifact", "pipeline-run", "corpus-manifest",
+                  "ocr-candidates"}
 SNAPSHOT_EXCLUDED = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pdf-page-preview",
                      "vector-artifact", "pipeline-run", "corpus-manifest"}
 _VERIFICATION = ContextVar("evidence_verification", default=None)
@@ -639,6 +640,11 @@ def authoritative_units(root, records=None):
                 unit = make_field_unit_v1(root, record, field)
                 units[unit["chunk_id"]] = unit
             continue
+        if record["kind"] == "ocr-candidates":
+            import ocr_candidates
+            for unit in ocr_candidates.authoritative_units(root, record, lineage(record, by_id), active_ids):
+                units[unit["chunk_id"]] = unit
+            continue
         if record["kind"] in EXCLUDED_KINDS or not record.get("text_encoding"):
             continue
         source = lineage(record, by_id)
@@ -745,6 +751,10 @@ def index_configuration():
             "evaluation_sha256": configuration_digest(Path(reval.__file__)),
             "semantic_vectors_sha256": configuration_digest(Path(sv.__file__)),
             "semantic_artifact_schema_sha256": configuration_digest(sv.SCHEMA),
+            "ocr_candidate_schema_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/schemas/ocr-candidates-v1.schema.json"),
+            "ocr_candidate_producer_sha256": configuration_digest(Path(__file__).resolve().with_name("ocr_candidates.py")),
+            "ocr_model_manifest_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/config/rapidocr-v1.json"),
+            "ocr_runtime_config_sha256": configuration_digest(Path(__file__).resolve().parents[1] / "knowledge/config/rapidocr-runtime-v1.json"),
             "implementation_sha256": configuration_digest(Path(__file__)),
             "store_tokenizer_sha256": configuration_digest(Path(kb.__file__)),
             "sqlite_version": sqlite3.sqlite_version}
@@ -884,7 +894,10 @@ def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=
             omissions.append({"chunk_id": row["chunk_id"], "reason": f"complete-{label}-evidence-page-cap"})
             continue
         tag = "E" + str(len(blocks) + 1)
-        header = f"[{tag}] source={row['source_record_id']} sha256={row['source_sha256']} locator={json.dumps(row['locator'], ensure_ascii=False)}\n"
+        recognition = row.get("recognition")
+        evidence_state = (f" candidate-unreviewed; OCR-confidence={recognition['confidence']:.3f}; confidence-not-calibrated=true"
+                          if recognition else "")
+        header = f"[{tag}] source={row['source_record_id']} sha256={row['source_sha256']} locator={json.dumps(row['locator'], ensure_ascii=False)}{evidence_state}\n"
         body = json.dumps({"table_evidence": row["table_evidence"], "supports": row["supports"]}, ensure_ascii=False) if "table_evidence" in row else row["text"]
         block = header + body + "\n"
         if used + len(block) > budget:
@@ -901,6 +914,8 @@ def context_pack(root, query, budget=6000, limit=12, filters=None, max_per_page=
                              "identity_status": row["identity_status"], "review_authentication": "unverified"}
                             if row.get("assertion_schema_version") in {2, 3, 4} else {}),
                          **({"native_binding": row["native_binding"]} if "native_binding" in row else {})})
+        if recognition:
+            selected[-1]["recognition"] = recognition
         used += len(block)
         for key in page_keys:
             per_page[key] = per_page.get(key, 0) + 1

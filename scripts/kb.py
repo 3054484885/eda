@@ -18,7 +18,8 @@ import time
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "knowledge"
 STATUSES = ["unverified", "identity-verified", "source-checked", "hypothesis", "validated", "rejected"]
 NON_SEARCHABLE_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pipeline-run",
-                        "vector-artifact", "pdf-page-preview", "document-structure", "field-assertions", "corpus-manifest"}
+                        "vector-artifact", "pdf-page-preview", "document-structure", "field-assertions", "corpus-manifest",
+                        "ocr-candidates"}
 
 
 def checked_id(value):

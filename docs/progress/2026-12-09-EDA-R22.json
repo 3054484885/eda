@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R22",
+  "title": "本地扫描页 OCR 候选与 JSON 检索接入",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "在 D 盘隔离的本地 CPU 环境，将固定 OCR 模型的扫描页输出作为带来源和坐标的 JSON 候选加入证据检索；此工作包不等于真实手册识别效果、字段审核或完整比赛 Agent 完成。",
+  "work_completed": [
+    "新增 OCR 候选 JSON Schema、固定模型资产清单及独立 OCR 运行环境锁定文件；模型资产在 D 盘运行目录，未加入 Git。",
+    "实现 OCR_REQUIRED 页处理、准确的渲染图归档、像素多边形到 PDF 点坐标映射、来源/结构/模型身份绑定及受限资源预算。",
+    "OCR 文字以独立 ocr_candidate 单元进入可重建索引；检索上下文公开 candidate-unreviewed 状态，未校准分数不能提升字段或工程状态。",
+    "按结构修订和物理页分别保存 OCR 候选版本；分批运行只替代重跑页面，其他页继续参与活动索引。",
+    "OCR CLI 强制知识根目录位于 D 盘，并把临时渲染和 JSON 文件固定写入 D 盘项目 .runtime/tmp。",
+    "完成本地合成英文扫描页运行，并验证原件回查、搜索、上下文、doctor、备份恢复及恢复后排名一致。"
+  ],
+  "problems": [
+    "原 PDF 解析仅能对无文本页标记 OCR_REQUIRED，扫描页文字无法进入语义检索。",
+    "直接把模型输出当普通文本会丢失区域坐标、运行身份和候选状态，并可能被误认为已核实参数。",
+    "本机没有可连接的 EasyEDA CLI 宿主，无法在本工作包做 EDA 现场操作。",
+    "只读独立代码审查发现分批候选被覆盖、可将知识库根目录指向 C 盘、临时文件依赖系统 TEMP 三项问题。"
+  ],
+  "solutions": [
+    "将 OCR 结果存为新型不可变 JSON 衍生记录，绑定 PDF 与结构记录、模型清单/权重哈希、运行参数和确切渲染图字节；原件和既有结构不变。",
+    "在坐标越界、非有限/布尔分数、错误模型字节、身份错配、记录父链失效等处拒绝或不索引；所有候选显式未复核，分数注明未校准。",
+    "将候选记录粒度改为单页修订，避免选择性重跑页面时 supersedes 整份扫描批次；增加跨批检索回归。",
+    "在 OCR 构建和导入入口拒绝非 D 盘知识根，并将所有 OCR TemporaryDirectory 显式指定到项目 D 盘运行目录；增加拒绝测试。",
+    "将模型、PIP 缓存、虚拟环境、测试临时文件、索引和运行证据放在 D 盘；未对用户工程执行读写。"
+  ],
+  "next_goals": [
+    "对真实制造商手册和用户选择的开源四层电源项目做独立页/文本/区域标签，按语言、扫描质量和版式分层评估 OCR；不把合成运行作为准确率。",
+    "评估 OCR 候选与原生文本/表格的去重、脚注与表格结构识别，并保持人工复核前不进入字段计算。",
+    "恢复 EasyEDA CLI 宿主连接后，按 R13/R14/T06 计划验证完整 EPRJ3 工程快照、只读回读和隔离工程保存重载；目前没有 CLI。"
+  ],
+  "validation": [
+    "6 项 OCR 专项行为测试通过，覆盖坐标映射、低分候选保留、越界/布尔值拒绝、模型哈希替换拒绝、D 盘根目录/临时目录约束、Schema 状态与跨批次索引/上下文消费。",
+    "实际本地 RapidOCR 3.10.1 + ONNX Runtime 1.32.0 CPU 处理一页人工生成英文扫描件，产生2条候选；原始点位/置信分数记录见脱敏摘要。",
+    "真实合成链完成来源 PDF 导入、结构解析、渲染页归档、候选记录、索引/搜索/上下文/resolve、backup/restore、恢复重建与 doctor；前后候选排名一致。原始运行产物留在 D 盘 .runtime/ocr-integration。",
+    "最终代码状态整仓回归 488 项通过、0 失败/错误，用时 291.049 秒；日志仅保存在 D 盘 .runtime，未作为公开材料。",
+    "只读代码审查提出的三项问题均已处理；审查本身未独立运行测试，补丁后由主工作树运行专项及整仓测试。"
+  ],
+  "remaining_limits": [
+    "没有真实厂商手册 OCR 精度评测；单页英语合成数据只验证可执行链路与来源数据合同。",
+    "未测试中文真实扫描件、低清/旋转/污损页、表格单元格关系、脚注条件、电路符号/拓扑和交叉页读取。",
+    "OCR 分数未校准；检索命中和恢复一致不证明文本正确，也不许可参数用于数值内核或设计。",
+    "没有 EasyEDA 宿主会话、真实 .eprj3 读取/保存重载、DRC/DFM、仿真、制造或样机验收。"
+  ],
+  "research_basis": [
+    "DocEDA 启发把页面文字区域、版面/原图和语义主张分开关联；本阶段采用 RapidOCR 输出框及原 PDF 坐标，不复现 DocEDA 模型或电路拓扑算法。",
+    "MuaLLM 的回到原始图文检查的思路映射为每条候选链接精确渲染页；本阶段没有图像问答、重排或多模态回答评测。",
+    "Lost in the Middle 提醒证据包要显式标示候选来源与不确定性；这轮只标记状态，未运行位置/干扰实验。",
+    "JSON Schema、内容哈希、候选入索引和 D 盘模型隔离是工程决定，不是论文验证出的 OCR 质量或硬件安全结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/ocr-candidates-v1.md",
+    "knowledge/schemas/ocr-candidates-v1.schema.json",
+    "knowledge/config/rapidocr-v1.json",
+    "scripts/ocr_candidates.py",
+    "requirements-ocr.constraints.txt",
+    "tests/test_ocr_candidates.py",
+    "docs/development/evidence/eda-r22-validation.json"
+  ]
+}
