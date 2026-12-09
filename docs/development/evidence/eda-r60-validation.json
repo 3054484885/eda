@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R60",
+  "scope": "Public candidate qualification using existing JSON store; not native engineering acceptance",
+  "zip": {
+    "name": "CarelePowerBox_v2.zip",
+    "bytes": 37879081,
+    "sha256": "dd18c6fa0cc6e7a54b59622542a86bb0b035ffefdf5c950710deebf267e3c2bf",
+    "md5_matches_page": true,
+    "entries": 1333,
+    "native_design_entries": [],
+    "extracted": false,
+    "executed": false
+  },
+  "index": {
+    "ok": true,
+    "version": "1.12.0",
+    "corpus_id": "356e1192d174887155fc4cb4bb5626ff6fa86a1e060866fcf89de961288a0130",
+    "units": 33,
+    "built_at": "2026-12-09T14:50:09.418120+00:00",
+    "units_id": "f3b9516b3b5a6dff500056cdc5bf1a0e91a1323bec4760aec28c72038fd7f4f7",
+    "units_content_id": "25dd2697c0918f6c11a6c69117bcbd883f697dbed55bf9f071a38f568b033b68",
+    "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc",
+    "structured_documents": 0,
+    "channels": [
+      "BM25",
+      "character-trigrams",
+      "exact-filters"
+    ]
+  },
+  "doctor": {
+    "ok": true,
+    "store": {
+      "ok": true,
+      "records_checked": 8,
+      "errors": []
+    },
+    "version": "1.12.0",
+    "sqlite_integrity": "ok",
+    "index": {
+      "version": "1.12.0",
+      "corpus_id": "356e1192d174887155fc4cb4bb5626ff6fa86a1e060866fcf89de961288a0130",
+      "units": 33,
+      "built_at": "2026-12-09T14:50:09.418120+00:00",
+      "units_id": "f3b9516b3b5a6dff500056cdc5bf1a0e91a1323bec4760aec28c72038fd7f4f7",
+      "units_content_id": "25dd2697c0918f6c11a6c69117bcbd883f697dbed55bf9f071a38f568b033b68",
+      "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc"
+    },
+    "index_fresh": true,
+    "implementation_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true
+  },
+  "backup": {
+    "ok": true,
+    "path": "D:\\gptwork\\eda-core\\eda\\.runtime\\r60\\candidates-backup-final.zip",
+    "files": 16,
+    "sha256": "2b3edc9fb962b5dba584c9154666898c6415e01533633400463d2f039ad72fc1",
+    "indexes_included": false
+  },
+  "restore": {
+    "ok": true,
+    "root": "D:\\gptwork\\eda-core\\eda\\.runtime\\r60\\restored-final",
+    "records_checked": 8,
+    "errors": [],
+    "next": "Rebuild the disposable indexes"
+  },
+  "restored_doctor": {
+    "ok": true,
+    "store": {
+      "ok": true,
+      "records_checked": 8,
+      "errors": []
+    },
+    "version": "1.12.0",
+    "sqlite_integrity": "ok",
+    "index": {
+      "version": "1.12.0",
+      "corpus_id": "356e1192d174887155fc4cb4bb5626ff6fa86a1e060866fcf89de961288a0130",
+      "units": 33,
+      "built_at": "2026-12-09T14:50:12.103578+00:00",
+      "units_id": "f3b9516b3b5a6dff500056cdc5bf1a0e91a1323bec4760aec28c72038fd7f4f7",
+      "units_content_id": "25dd2697c0918f6c11a6c69117bcbd883f697dbed55bf9f071a38f568b033b68",
+      "config_id": "d4734e0e0231fdbc41c71615231a1b2df721e55b3324fb83d95ac7e2e10cc9bc"
+    },
+    "index_fresh": true,
+    "implementation_fresh": true,
+    "cached_units_verified": true,
+    "complete_units_verified": true
+  },
+  "restored_authority_files_equal": 16,
+  "queries": {
+    "Xuemeng": {
+      "hits": 4,
+      "restored_signature_equal": true
+    },
+    "MPQ4263": {
+      "hits": 4,
+      "restored_signature_equal": true
+    },
+    "功率板": {
+      "hits": 3,
+      "restored_signature_equal": true
+    }
+  },
+  "limits": [
+    "Author layer/technical claims are unverified",
+    "No native editable engineering acquired; archive name does not establish hardware contents",
+    "CC BY-NC-SA 4.0 declarations retained; no license suitability determination or redistribution of originals",
+    "Development discovery queries, not retrieval accuracy or blind evaluation",
+    "User first four-layer case still not selected"
+  ],
+  "candidates": [
+    {
+      "name": "迷你数字可调电源/数控电源--Xuemeng V6",
+      "project_url": "https://oshwhub.com/cyxsnbb666/typec-adjustable-power-supply-wi",
+      "project_uuid": "401aa32ddfe64a9080826e7a7fc48397",
+      "origin_reported": "pro",
+      "license_declared": "CC BY-NC-SA 4.0",
+      "layer_claim": {
+        "needle": "4层板设计",
+        "scope": "whole-board-author-claim",
+        "source_pointer": "/result/content",
+        "independent_stackup_verification": "not-run"
+      },
+      "native_project": "not-acquired",
+      "project_selected_by_user": false,
+      "source_record": "db3522017995e93433ea745def255781983f192212d7e3a0d18603f9dd8973a5",
+      "qualification_record": "89d67f44f3b13f800e01dd6c4a9d37321e880e5be1eaff6f895a0d035d88b96b",
+      "raw_sha256": "a11887d8c70e0d4e76ab55d54b55fe40f15f574e261b52ac54fc2e623d2ca532",
+      "page_sha256": "bf1e3f46cca2fd27c93f7190f18110ad3cef28f751a7568b4506ac1ff9a3583a"
+    },
+    {
+      "name": "迷你数控电源-FL Power V3",
+      "project_url": "https://oshwhub.com/flyn/flpower",
+      "project_uuid": "35f1ad8dcc4e48d586e91f7e900ebd59",
+      "origin_reported": "pro",
+      "license_declared": "CC BY-NC-SA 4.0",
+      "layer_claim": {
+        "needle": "核心板为4层板，功率板为2层板",
+        "scope": "control-board-four-power-board-two-author-claim",
+        "source_pointer": "/result/content",
+        "independent_stackup_verification": "not-run"
+      },
+      "native_project": "not-acquired",
+      "project_selected_by_user": false,
+      "source_record": "7cdda94c93883c0eeeb75236a39aa0aabeb498f7c6a6c8f705ef9a66f43d75d9",
+      "qualification_record": "f47001b3dcab571366a10548e4ffbeda22546490441bbbe1aeb8cd86254efdc8",
+      "raw_sha256": "d49b80d20293e8a5a5f575c31b493d233e04ec1f58cd661abeab20a8f10c9e8d",
+      "page_sha256": "11387b46bd32f817b8c10fd4afea76ef1114cf562364754dd5ee3b753c596157"
+    },
+    {
+      "name": "#第十届立创电赛#ESP32-C3·MPQ4263 迷你可调电源",
+      "project_url": "https://oshwhub.com/carele/powerbox_v2",
+      "project_uuid": "e716676c866e44548aa0c5c030bfffcb",
+      "origin_reported": "pro",
+      "license_declared": "CC BY-NC-SA 4.0",
+      "layer_claim": {
+        "needle": "厚度1.6mm 4层板 3313阻抗",
+        "scope": "bottom-board-author-claim",
+        "source_pointer": "/result/content",
+        "independent_stackup_verification": "not-run"
+      },
+      "native_project": "not-acquired",
+      "project_selected_by_user": false,
+      "source_record": "1b21706f18ff6c4e65e9910148d851eaf38b673a9ce169a5730b9ec2f76ebcc7",
+      "qualification_record": "72858219f6d9108a6b65170274cb8fa4b8f520714c6d0ee12cb31226e3655c63",
+      "raw_sha256": "6daa151dbd9a7ec91bc8e8de1c9b689c94e645ca834ee52ff39b6fde71204b6d",
+      "page_sha256": "8789972b26328c76ada3d7d33e77e685908729b9aa0cad0ca7cc334eb5496882"
+    }
+  ],
+  "failures_retained": [
+    "Initial SC8701QEDR query had no hit because excerpt ended before full chip name; changed discovery query to Xuemeng, not an accuracy test. Original records unchanged.",
+    "First restore doctor failed before index rebuild; backup excludes cache by design. Repeated full backup/restore to new final paths with explicit rebuild and doctor passed."
+  ]
+}

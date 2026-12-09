@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R60",
+  "title": "真实四层电源候选来源核查与隔离归档",
+  "date": "2026-12-09",
+  "status": "in_progress",
+  "scope": "S02/K01真实社区经验来源准备；未确定用户首案例，未取得原生工程。",
+  "work_completed": [
+    "从实际社区公开列表筛选并核查三份专业版电源项目正文、层数声明与附件。",
+    "取得Carele ZIP并核对大小/页面MD5，列出1333条目录而不解压执行。",
+    "复用现有JSON基座完成8条记录归档、33单元索引、引用回查、备份恢复及开发查询比较。"
+  ],
+  "problems": [
+    "FL Power核心板四层但功率板两层，项目标题不保证目标板层数。",
+    "Carele源码ZIP无识别到的原生设计文件名，仍缺完整工程。",
+    "初次芯片查询无结果；首次恢复缺索引导致doctor拒绝。"
+  ],
+  "solutions": [
+    "按具体板子保存作者层数声明范围，独立层叠核对保持not-run。",
+    "不以源码附件等同硬件工程，不生成虚假snapshot-project。",
+    "改用摘要已有名称作开发查询；新备份恢复后重建缓存再doctor，保留失败。"
+  ],
+  "validation": [
+    "原库与恢复库doctor通过，16个权威文件逐字节一致。",
+    "三条开发查询恢复前后chunk/score一致；不构成独立检索准确率。",
+    "本轮无生产行为变更，未重跑整仓回归；实际执行现有归档恢复链。"
+  ],
+  "remaining_limits": [
+    "Author layer/technical claims are unverified",
+    "No native editable engineering acquired; archive name does not establish hardware contents",
+    "CC BY-NC-SA 4.0 declarations retained; no license suitability determination or redistribution of originals",
+    "Development discovery queries, not retrieval accuracy or blind evaluation",
+    "User first four-layer case still not selected"
+  ],
+  "research_basis": [
+    "Hardware Descriptions的来源/结构/冲突分离方向与DocEDA表示分层；真实来源核查属工程工作，不是模型论文复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "docs/research/four-layer-power-candidates-20261209.md",
+    "docs/development/evidence/eda-r60-validation.json",
+    "docs/development/audits/eda-r60-alignment.json"
+  ],
+  "next_goals": [
+    "取得完整可编辑原生工程及实际层叠，再推进模块提取和手册对应。",
+    "正常嘉立创宿主全D盘运行、保存重开及全局许愿式硬件验收保持未完成。"
+  ]
+}
