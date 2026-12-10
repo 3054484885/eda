@@ -40,6 +40,13 @@ def _build(source_root, structure_id, library_root, library_record_id, component
            selected_adapter, package_label, header_record_id):
     # Never trust a caller-authored normalized binding or saved diagnostic report.
     capture = library.query(library_root, library_record_id, component_id)
+    return _compare_capture(source_root, structure_id, capture, selected_adapter,
+                            package_label, header_record_id)
+
+
+def _compare_capture(source_root, structure_id, capture, selected_adapter,
+                     package_label, header_record_id):
+    # Internal shared comparison. Public entry points must replay their fixed archive provider.
     binding = capture['binding']
     routing = router.route(source_root, structure_id, (), package_label, header_record_id)
     choices = [r for r in routing['results'] if r['adapter'] == selected_adapter]

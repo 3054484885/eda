@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-library-page-plan-v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "source_record_id", "page_uuid"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "kind": {"const": "jlceda-library-page-archive-plan"},
+    "source_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "page_uuid": {"type": "string", "minLength": 1, "maxLength": 512}
+  }
+}
