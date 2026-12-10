@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R101",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline": "117a5a8bf95aae17d5ca08c3501fa388e6a28750",
+  "challenge_source_check": "沿用用户赛题定义；本轮web调用未返回可用内容，不声称实时规则确认。",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "M2真实理解",
+      "K01文档结构",
+      "K02来源与运行归档",
+      "S04选型前置"
+    ],
+    "actual_consumer": "固定本地模型读取真实手册文本；失败阻止进入设计。",
+    "next_business_consumer": "结构化输入对照及可靠字段候选，再进入嘉立创选型/模块。",
+    "milestones": "M0-M6继续开放。"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "手册文本证据；没有执行新的EDA操作。",
+    "performed_host_steps": [],
+    "performed_local_steps": [
+      "三次模型推理",
+      "JSON/值/引文分项检查",
+      "归档恢复重算"
+    ],
+    "result": "三项任务均存在输出错误，未送入工程。",
+    "gaps": [
+      "正常全D宿主未验证",
+      "尚无可靠模型抽取能力",
+      "四层案例未确定"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "构想拆解与自主选型",
+      "status": "not-validated",
+      "evidence": "本轮未执行需求、成本或结构约束求解。"
+    },
+    {
+      "requirement": "可编辑SCH/PCB/BOM和制造文件",
+      "status": "not-validated",
+      "evidence": "本轮只读取已有工程声明。"
+    },
+    {
+      "requirement": "保锁增量改版",
+      "status": "not-validated",
+      "evidence": "本轮未编辑工程。"
+    },
+    {
+      "requirement": "电气、可制造性和关键指标复验",
+      "status": "not-validated",
+      "evidence": "声明候选不代替ERC/DRC/仿真。"
+    },
+    {
+      "requirement": "完整案例与赛事演示",
+      "status": "not-validated",
+      "evidence": "双层开发样例不构成四层电源验收。"
+    }
+  ],
+  "paper_alignment": {
+    "basis": "按真实证据区分文本候选与工程事实。",
+    "limits": "无论文算法复现、独立标签或RAG对照。"
+  },
+  "publication_scope": {
+    "included": "脱敏实验摘要、模型配置、失败分析与阶段反馈。",
+    "excluded": "手册原文、完整提示/输出、模型和二进制、私有记录和备份。",
+    "review_limit": "根代理AI开发判断，无独立人工评测。"
+  },
+  "evidence_refs": [
+    "docs/knowledge/datasheet-model-development-r101.md",
+    "docs/progress/2026-12-10-EDA-R101.json"
+  ]
+}

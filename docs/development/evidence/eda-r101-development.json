@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R101",
+  "scope": "seen-source-development-not-blind",
+  "model": {
+    "repository": "Qwen/Qwen3-0.6B-GGUF",
+    "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+    "quantization": "Q8_0",
+    "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
+  },
+  "runtime": {
+    "release": "llama.cpp b13101",
+    "device": "CPU",
+    "threads": 2,
+    "context": 4096,
+    "max_new_tokens": 900,
+    "temperature": 0,
+    "seed": 42,
+    "gpu_layers": 0,
+    "offline": true
+  },
+  "cases": [
+    {
+      "id": "ratings",
+      "schema_valid": true,
+      "exact_values": false,
+      "exact_quotes": false,
+      "state_label_expected": true,
+      "wall_seconds": 8.399
+    },
+    {
+      "id": "pins",
+      "schema_valid": true,
+      "exact_values": false,
+      "exact_quotes": false,
+      "state_label_expected": true,
+      "wall_seconds": 10.46
+    },
+    {
+      "id": "missing",
+      "schema_valid": true,
+      "exact_values": false,
+      "exact_quotes": false,
+      "state_label_expected": true,
+      "wall_seconds": 6.222
+    }
+  ],
+  "private_bundle_sha256": "93aa027e148b2cfacd080705c6e8355a3e0a3ee268e42bb3cb5e27e31c703f53",
+  "recovery": {
+    "records": 18,
+    "bytes_equal": true,
+    "stored_checks_replayed": true,
+    "model_rerun": false
+  },
+  "main_store": {
+    "records": 580,
+    "units": 5932,
+    "doctor_ok": true
+  },
+  "human_labels": false,
+  "engineering_verified": false
+}
