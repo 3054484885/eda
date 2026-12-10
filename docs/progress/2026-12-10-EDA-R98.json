@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R98",
+  "date": "2026-12-10",
+  "title": "真实PCB封装焊盘与网络声明逐项覆盖",
+  "status": "in_progress",
+  "scope": "消费R96完整项目PCB成员与R97声明读取，逐组件核对同源精确FOOTPRINT的局部PAD身份及编号。完整SCH-PCB连接和宿主验收仍开放。",
+  "work_completed": [
+    "新增版本1封装覆盖消费者，唯一显式Footprint属性选择同源文档；局部ID和编号同时比较，逐项保留源定位。",
+    "未知编号、重复编号、缺失/已删声明、错局部ID、错编号和缺失/重复封装引用均不消除；独立板内PAD另列。",
+    "既有D盘CLI新增显式--with-footprint-coverage开关，旧调用保持声明库存结果。",
+    "真实双层SHTC3四组件共11封装焊盘均取得逐项声明覆盖候选；独立Python优化模式从原文检查局部ID/编号集合和定位。"
+  ],
+  "problems": [
+    "不能凭footprintPrimitives判断封装图元是否展开；固定格式资料说明该字段表示锁定。",
+    "真实SCH也含5个空载荷记录，严格v2读取器拒绝；尚未推进到同源SCH逐脚连接对照。",
+    "首次Node全套从仓库根直接启动，既有测试相对CLI路径不适用而失败；改用项目声明的npm --prefix adapters/jlceda test。",
+    "正式四层电源案例未确定，正常宿主全D路径、保存重开及工程电气验证未完成。"
+  ],
+  "solutions": [
+    "依据明确Footprint属性、同源文档身份及PAD_NET数组键关联，不通过数量、相似名或锁定字段推断。",
+    "新消费者只使用显式v3静态观测；未静默放宽旧SCH/v2接口或删除真实空载荷。",
+    "新CLI测试使用相对测试文件的确定路径；最终全套使用包内正式测试命令，保留初次失败日志。"
+  ],
+  "validation": [
+    "TS构建成功；最终完整Node334项通过（23.861秒），含新增8项覆盖/失败/编译CLI测试。",
+    "真实PCB4组件11焊盘，exact_coverage_candidates=4，incomplete_components=0，orphan_declarations=0，独立PCB PAD为0；结论限定为显式声明覆盖。",
+    "Python -O实际输入检查通过；该脚本为私有样例交叉核对，不是通用完整报告验证器或盲测。",
+    "派生报告以pipeline-run/unverified、unknown许可入库；完整快照/PCB/报告三记录备份恢复字节一致，恢复后编译CLI完整重放结果一致，诊断未进入检索。主库576记录5932单元doctor通过。",
+    "Python全仓835项通过（559.138秒）；私有完整观测、运行与初次Node失败日志在D盘工作树.runtime/r98。该测试结果不证明AI准确率或工业验收。"
+  ],
+  "remaining_limits": [
+    "没有证明物理pin-pad适用性、铜导通、回流/几何、有效继承、SCH-PCB同步、DRC/DFM或仿真。",
+    "真实样例是已见双层开发夹具，不是正式四层电源案例、独立标注或AI准确率实验。",
+    "没有新宿主操作、自主选型、制造输出或保锁增量改版；M0-M6继续未验收，CI未观察。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions提供原始来源与派生表示分离的动机；本轮是工程身份/覆盖核对，不是论文拓扑恢复算法复现。",
+    "MuaLLM、BEIR和Lost in the Middle本轮没有新增检索或模型实验，不声称论文方法效果。"
+  ],
+  "architecture_refs": ["docs/architecture/components.md", "docs/architecture/language-stack.md", "docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/native-pcb-pad-coverage-v1.md", "docs/development/audits/eda-r98-alignment.json"],
+  "next_goals": [
+    "显式支持真实SCH保留删除记录的读取，逐项核对同源原理图符号/实例、PCB组件、封装及网表；未知和差异继续保留。",
+    "推进全D正常嘉立创专业版保存重开和新鲜回读；后续接入用户正式四层电源工程。"
+  ]
+}
