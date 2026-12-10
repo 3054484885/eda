@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R92",
+  "status": "in_progress",
+  "sample": "Previously seen OpenBattery development input; explicit U10 ENET subgraph only",
+  "input_record_ids": {
+    "module_candidate": "11ccd05b85d96e825481f6e1e3286a082b6de5e333e96e1ca3b9cf440253ff3b",
+    "native_library_packet": "9d82897b744e7d5bcfe3ff584fb7cea01e7f7507cfa4d00554ed0fbc3d33e873"
+  },
+  "counts": {"selected_components": 1, "withheld_components": 0, "boundary_nets": 3, "external_components": 51, "identity_states_exact": 3, "pin_name_states_exact": 4},
+  "candidate_states": {"assessment": "candidate-unverified", "native_symbol_to_footprint_number_agreement": "candidate-only", "physical_pin_correspondence": "not-proven", "functional_completeness": "not-established", "design_use": "not-authorized"},
+  "licenses": {"module_source": "unknown", "native_library_source": "unknown", "merged_or_upgraded": false},
+  "base": {"authoritative_records_before": 566, "authoritative_records_after": 566, "search_unit_ids_changed": false},
+  "restore": {"source": "Previously created R91 fresh restore snapshot", "full_screen_result_equal": true, "new_full_restore_performed": false},
+  "cli": {"full_output_sha256": "5518f6ba08e2084a939886b74bad83e1571efbad11acbfe64d8108d2a37c24fa", "python_api_output_sha256": "5518f6ba08e2084a939886b74bad83e1571efbad11acbfe64d8108d2a37c24fa", "equal": true},
+  "method_limits": ["Same implementation and same observed source family; not independent semantic evaluation", "U10 alone is not a complete regulator module; external electrical relationships are preserved but not validated", "Native symbol-to-footprint pin number correspondence is only a declaration candidate", "No normal-host operation, save/reopen, EDA write, ERC/DRC, simulation or manufacturing acceptance", "No paper extraction/retrieval algorithm replication or AI accuracy measurement"],
+  "verification": {"focused_tests": "7/7", "full_python_suite": "824/824", "full_suite_seconds": 511.177, "exit_code": 0, "full_suite_log": ".runtime/r92/python-tests-final.log"},
+  "private_runtime_logs": [".runtime/r92/focused-release.log", ".runtime/r92/python-tests-final.log", ".runtime/r92/real-final.log", ".runtime/r92/cli-final2.log"]
+}
