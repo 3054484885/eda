@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Model field task and response v1; positions are Unicode codepoints in structure_chunks.block_text",
+  "oneOf": [{"$ref": "#/$defs/task"}, {"$ref": "#/$defs/response"}],
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "task": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "schema_version", "structure_record_id", "source_sha256", "fields"],
+      "properties": {
+        "kind": {"const": "model-field-task"}, "schema_version": {"const": 1},
+        "structure_record_id": {"$ref": "#/$defs/hash"}, "source_sha256": {"$ref": "#/$defs/hash"},
+        "fields": {"type": "array", "minItems": 1, "maxItems": 128, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "field", "category", "value_kind", "unit", "pin"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,79}$"},
+            "field": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,119}$"},
+            "category": {"enum": ["absolute-maximum", "recommended", "typical", "pin", "package", "other"]},
+            "value_kind": {"enum": ["decimal", "text"]},
+            "unit": {"type": "string", "maxLength": 32},
+            "pin": {"type": ["string", "null"], "minLength": 1, "maxLength": 80}
+          }
+        }}
+      }
+    },
+    "span": {
+      "type": "object", "additionalProperties": false,
+      "required": ["page", "block_id", "start", "end", "value_start", "value_end"],
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "block_id": {"type": "string", "minLength": 1, "maxLength": 160},
+        "start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 1},
+        "value_start": {"type": "integer", "minimum": 0}, "value_end": {"type": "integer", "minimum": 1}
+      }
+    },
+    "response": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "schema_version", "task_sha256", "fields"],
+      "properties": {
+        "kind": {"const": "model-field-response"}, "schema_version": {"const": 1},
+        "task_sha256": {"$ref": "#/$defs/hash"},
+        "fields": {"type": "array", "minItems": 1, "maxItems": 128, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "state", "value", "evidence", "reason"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,79}$"},
+            "state": {"enum": ["known", "unknown"]},
+            "value": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+            "evidence": {"oneOf": [{"$ref": "#/$defs/span"}, {"type": "null"}]},
+            "reason": {"type": "string", "minLength": 1, "maxLength": 1000}
+          },
+          "allOf": [
+            {"if": {"properties": {"state": {"const": "known"}}}, "then": {"properties": {
+              "value": {"type": "string"}, "evidence": {"$ref": "#/$defs/span"}}}},
+            {"if": {"properties": {"state": {"const": "unknown"}}}, "then": {"properties": {
+              "value": {"type": "null"}, "evidence": {"type": "null"}}}}
+          ]
+        }}
+      }
+    }
+  }
+}
