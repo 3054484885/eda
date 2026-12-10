@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-10 EDA-R119 进行中：[OCR脚位说明对照](../knowledge/ocr-pin-labels-v1.md)实际CPU识别2页164条待审文字框；ENET三脚1字面一致2空格差异，第4脚TAB未匹配。610记录/6181单元恢复、检索与CLI一致；无物理映射/宿主或四层验收，见[反馈](../progress/2026-12-10-EDA-R119.md)。
+
 2026-12-10 EDA-R118 进行中：[真实手册适用性缺口](../knowledge/ams1117-reference-review-r118.md)补8页结构、原文查询回链与开发检查隔离；606记录/6017单元双库doctor通过。引脚表路由unsupported，TAB/18V极限与12V推荐仍为未审视觉候选；无新生产能力/宿主验收，见[反馈](../progress/2026-12-10-EDA-R118.md)。
 
 2026-12-10 EDA-R117 进行中：[原图锚定参考电路候选](../knowledge/reference-circuit-v1.md)对照既有嘉立创ENET，7映射端点equal但额外TAB未映射，partial-target；595记录双库doctor与CLI一致。显式AI视觉转录，非自动识别/独立人审或宿主验收，见[反馈](../progress/2026-12-10-EDA-R117.md)。

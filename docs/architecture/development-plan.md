@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-10 EDA-R119 进行中：[OCR脚位说明对照](../knowledge/ocr-pin-labels-v1.md)实际CPU识别2页164条待审文字框；ENET三脚1字面一致2空格差异，第4脚TAB未匹配。610记录/6181单元恢复、检索与CLI一致；无物理映射/宿主或四层验收，见[反馈](../progress/2026-12-10-EDA-R119.md)。
+
 2026-12-10 EDA-R116 进行中：[完整映射模块拓扑比较](../knowledge/module-topology-comparison-v1.md)接通C++20网络分组内核与既有ENET基座；真实U10自映射equal，故意错映射出现split/merged，恢复/CLI一致。无独立参考电路/功能等效/宿主验收，见[反馈](../progress/2026-12-10-EDA-R116.md)。
 
 2026-12-10 EDA-R115 进行中：[外围与原生图面声明关联](../knowledge/module-placement-context-v1.md)保留原始位置/镜像/分组字段，真实19个ID均唯一候选关联，原库/恢复库/CLI一致；单位、变换、修订同步和功能归属未建立。无宿主或正式四层验收，见[反馈](../progress/2026-12-10-EDA-R115.md)。
