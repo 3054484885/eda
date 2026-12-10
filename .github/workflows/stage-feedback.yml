@@ -29,6 +29,8 @@ jobs:
           ./core/power/build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./core/rail/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./core/endpoint/build.ps1
       - name: Build fixed TypeScript evidence replay adapter
         shell: pwsh
         run: |

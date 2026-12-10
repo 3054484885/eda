@@ -1,0 +1,11 @@
+# 精确端点匹配内核
+
+C++20单次JSON CLI，只计算整数平移、精确线段端点命中及轴对齐线段内部命中；不推断电气连通、不读证据库。请求合同为knowledge/schemas/endpoint-request-v1.schema.json，语义见docs/eda/native-wire-endpoints-v1.md。
+
+```powershell
+. .\scripts\project-env.ps1
+& .\core\endpoint\build.ps1
+python -m unittest discover -s tests -p test_endpoint_kernel.py -v
+```
+
+构建入口只写D盘、使用预装MSVC/CMake；CTest验证空输入拒绝，Python黑盒测试验证严格JSON、预算、已知端点/中部及150脚随机独立基线。测试不是工业认证或宿主验证。整体回归前需显式构建本内核；GitHub工作流先构建再运行测试。

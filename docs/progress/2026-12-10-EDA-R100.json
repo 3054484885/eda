@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R100",
+  "date": "2026-12-10",
+  "title": "原理图引脚端点与PCB网络声明的来源对照",
+  "status": "in_progress",
+  "scope": "从R99同源身份候选延伸到受限整数坐标下的引脚原点、WIRE端点和NET声明；不关闭宿主或电气验收。",
+  "work_completed": [
+    "合同先行定义坐标、单位、预算和未知行为；C++20计算精确平移、端点相等及正交线内部命中，TS保留原文和逐项来源。",
+    "显式CLI参数选择真实D盘计算二进制并记录哈希；旧身份对照入口保持原行为。",
+    "历史双层SHTC3的11脚得到11项网络声明相等候选，涉及VDD、SCL、SDA、GND；未知和歧义保持未解。",
+    "报告通过既有入口以pipeline-run/unverified入库，保留两侧输入依赖，诊断不进入自然语言检索。"
+  ],
+  "problems": [
+    "端点相等和网络名称相同均不能证明电气连通；PIN原点含义尚未由真实宿主验证。",
+    "仅支持明确y向上、整数、组件零旋转且不镜像；线内部、多个WIRE组及不支持的线段阻止候选升级。",
+    "初次CMake构建显示No tests found；补充CTest无输入拒绝并要求无测试时报错，保留初次日志。",
+    "独立审查代理未收到可读任务正文，没有执行代码审查，不能计为独立审查通过。"
+  ],
+  "solutions": [
+    "固定candidate-unverified、electrical_connectivity=not-verified和project_synchronization=unknown，不把文件声明当工程验收。",
+    "多个同名WIRE组也保留歧义，同组多个端点保留全部证据；缺失、零长度、孤立和对角线显式报告。",
+    "Python对实际原文独立重建本次受限声明链；备份恢复后以相同二进制重放完整报告。"
+  ],
+  "validation": [
+    "TS构建及Node354项通过，耗时23.654秒，包含8项端点/歧义/失败及编译CLI测试。",
+    "C++构建通过，CTest1项无输入拒绝通过；Python新增4项真实二进制测试含150点固定种子整数基线。",
+    "Python -O实际输入核对11脚及原文定位通过；仅针对已见输入，不是通用语义验证器或盲标准确率。",
+    "4条记录恢复字节一致，CLI完整重放一致，恢复库诊断检索单元为0；主库579记录5932单元doctor通过。",
+    "Python全仓839项通过（550.376秒）；日志保留在D盘.runtime/r100/python-tests.txt。测试不构成模型准确率或工业验收。"
+  ],
+  "remaining_limits": [
+    "未验证PIN几何语义、旋转镜像、跨页端口、总线、完整网表或PCB铜导通；比较仅受限文件声明。",
+    "没有新增宿主编辑、保存重开、ERC/DRC/DFM、仿真、BOM/制造输出或保锁改版；正常全D宿主仍待验证。",
+    "双层开发样例不是正式四层电源案例；无模型推理或AI准确率测量，CI未观察，M0-M6继续开放。"
+  ],
+  "research_basis": [
+    "DocEDA及Hardware Descriptions启发原始记录、派生结构与逐字段来源分离；本轮是平台格式/几何工程，不是论文拓扑算法复现。",
+    "MuaLLM、BEIR和Lost in the Middle本轮没有新增检索或模型实验；语言分工是工程决策。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/native-wire-endpoints-v1.md",
+    "docs/development/audits/eda-r100-alignment.json"
+  ],
+  "next_goals": [
+    "优先核查正常嘉立创专业版有效数据/缓存路径，推进D盘完整隔离工程保存重开与新鲜回读。",
+    "用同源真实宿主网表核对受限网络声明解释，再连接正式四层电源业务验收；不以编号或测试数表示整体进度。"
+  ]
+}

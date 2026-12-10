@@ -2,6 +2,7 @@ import {open,realpath,lstat} from 'node:fs/promises';
 import {win32} from 'node:path';
 import {requireDPath} from './probe.js';
 import {compareNativeSchPcb} from './native-sch-pcb-correspondence.js';
+import {compareNativeWirePcb} from './native-wire-endpoints.js';
 async function readSource(path:string){
  const handle=await open(requireDPath(await realpath(requireDPath(path))),'r'),max=4*1024*1024;
  try{
@@ -14,12 +15,13 @@ async function readSource(path:string){
 }
 async function main(){
  const args=process.argv.slice(2),opts=new Map<string,string>();
- if(args.length===1&&args[0]==='--help'){console.log('--schematic D:/source.esch2 --pcb D:/source.epcb2 --page-uuid <exact-id> --pcb-uuid <exact-id> --output D:/new-report.json');return;}
- for(let i=0;i<args.length;i+=2){const key=args[i],value=args[i+1];if(!key||!['--schematic','--pcb','--page-uuid','--pcb-uuid','--output'].includes(key)||!value||opts.has(key))throw new Error('Unknown, duplicate or missing option');opts.set(key,value);}
- if(opts.size!==5)throw new Error('Explicit source paths and document identities required');
+ if(args.length===1&&args[0]==='--help'){console.log('--schematic D:/source.esch2 --pcb D:/source.epcb2 --page-uuid <exact-id> --pcb-uuid <exact-id> --output D:/new-report.json [--endpoint-kernel D:/eda_endpoint_cli.exe]');return;}
+ for(let i=0;i<args.length;i+=2){const key=args[i],value=args[i+1];if(!key||!['--schematic','--pcb','--page-uuid','--pcb-uuid','--output','--endpoint-kernel'].includes(key)||!value||opts.has(key))throw new Error('Unknown, duplicate or missing option');opts.set(key,value);}
+ if(!['--schematic','--pcb','--page-uuid','--pcb-uuid','--output'].every(k=>opts.has(k)))throw new Error('Explicit source paths and document identities required');
  const output=requireDPath(opts.get('--output')!);requireDPath(await realpath(win32.dirname(output)));
  try{await lstat(output);throw new Error('Output already exists');}catch(e){if(!(e instanceof Error)||!('code'in e)||e.code!=='ENOENT')throw e;}
- const report=compareNativeSchPcb(await readSource(opts.get('--schematic')!),await readSource(opts.get('--pcb')!),opts.get('--page-uuid')!,opts.get('--pcb-uuid')!);
+ const sch=await readSource(opts.get('--schematic')!),pcb=await readSource(opts.get('--pcb')!);
+ const report=opts.has('--endpoint-kernel')?compareNativeWirePcb(sch,pcb,opts.get('--page-uuid')!,opts.get('--pcb-uuid')!,opts.get('--endpoint-kernel')!):compareNativeSchPcb(sch,pcb,opts.get('--page-uuid')!,opts.get('--pcb-uuid')!);
  const serialized=JSON.stringify(report,null,2)+'\n';if(Buffer.byteLength(serialized)>64*1024*1024)throw new Error('Report exceeds 64 MiB');
  const target=await open(output,'wx');try{await target.writeFile(serialized,'utf8');}finally{await target.close();}
  console.log(JSON.stringify({output,counts:report.counts,project_synchronization:report.project_synchronization,design_use:report.design_use}));

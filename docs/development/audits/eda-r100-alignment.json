@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R100",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline": "b9a483154f53169bcfc4fbd15f68c1b367c6bb65",
+  "challenge_source_check": "沿用用户提供赛题定义和已归档规则，本轮未重新联网确认。",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "A01专业版适配",
+      "K01工程证据结构",
+      "K02不可变来源",
+      "S05模块复用前置"
+    ],
+    "actual_consumer": "R99身份消费者延伸到C++端点及两侧网络声明对照。",
+    "next_business_consumer": "正常宿主回读和真实网表核对。",
+    "milestones": "R89/T06/M0-M6及赛事整体退出条件继续开放。"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "同一完整EPRJ3快照的SCH/PCB原始成员，历史双层样例。",
+    "performed_host_steps": [],
+    "performed_local_steps": [
+      "C++整数端点计算",
+      "TS原文来源对照",
+      "Python实际输入重建",
+      "备份恢复及重放"
+    ],
+    "result": "11项相等声明候选；不构成电气或工程同步验证。",
+    "gaps": [
+      "正常全D宿主保存重开未验证",
+      "PIN原点含义待宿主核对",
+      "完整拓扑及铜导通未验证",
+      "正式四层电源未确定"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "构想拆解与自主选型",
+      "status": "not-validated",
+      "evidence": "本轮未执行需求、成本或结构约束求解。"
+    },
+    {
+      "requirement": "可编辑SCH/PCB/BOM和制造文件",
+      "status": "not-validated",
+      "evidence": "本轮只读取已有工程声明。"
+    },
+    {
+      "requirement": "保锁增量改版",
+      "status": "not-validated",
+      "evidence": "本轮未编辑工程。"
+    },
+    {
+      "requirement": "电气、可制造性和关键指标复验",
+      "status": "not-validated",
+      "evidence": "声明候选不代替ERC/DRC/仿真。"
+    },
+    {
+      "requirement": "完整案例与赛事演示",
+      "status": "not-validated",
+      "evidence": "双层开发样例不构成四层电源验收。"
+    }
+  ],
+  "paper_alignment": {
+    "basis": "原始与派生结构分离及证据定位的工程采用。",
+    "limits": "没有论文算法复现或独立准确率实验。"
+  },
+  "publication_scope": {
+    "included": "代码、合成测试、合同、schema、CI与脱敏反馈。",
+    "excluded": "原始工程、UUID、完整运行报告、权威记录、runtime、二进制和备份。",
+    "review_limit": "根代理审查和实测；独立代理审查未执行，非人工验收。"
+  },
+  "evidence_refs": [
+    "docs/eda/native-wire-endpoints-v1.md",
+    "docs/progress/2026-12-10-EDA-R100.json"
+  ]
+}
