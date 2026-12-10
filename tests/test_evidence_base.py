@@ -245,6 +245,46 @@ class EvidenceBaseTests(unittest.TestCase):
         with zipfile.ZipFile(obj) as archive:
             self.assertEqual(archive.read("sch/S1/P1.esch2"), b"source bytes")
 
+    def test_project_member_is_exact_immutable_excluded_and_recoverable(self):
+        project = self.base / "member-project"
+        (project / "sch").mkdir(parents=True)
+        (project / "Demo.eprj3").write_text('{"format":"folder"}', encoding="utf-8")
+        raw = b'\xef\xbb\xbfMemberSecretMarker\r\nnull|'
+        (project / "sch/P1.esch2").write_bytes(raw)
+        parent = eb.snapshot_project(self.root, project, "project://member")["record_id"]
+        first = eb.import_project_member(self.root, parent, "sch/P1.esch2")
+        self.assertEqual(first, eb.import_project_member(self.root, parent, "sch/P1.esch2"))
+        record, obj = eb.load_record(self.root, first["record_id"])
+        self.assertEqual(obj.read_bytes(), raw)
+        self.assertEqual(record["derived_from"], parent)
+        self.assertEqual(record["status"], "unverified")
+        self.assertEqual(record["license"], "unknown")
+        self.assertEqual(record["metadata"]["member_path"], "sch/P1.esch2")
+        for bad in ("../sch/P1.esch2", "sch\\P1.esch2", "missing", "SCH/P1.esch2"):
+            with self.assertRaisesRegex(ValueError, "Exact project"):
+                eb.import_project_member(self.root, parent, bad)
+        eb.build_index(self.root)
+        self.assertEqual(eb.search(self.root, "MemberSecretMarker")["results"], [])
+        backup = self.base / "member.zip"
+        eb.backup(self.root, backup)
+        restored = self.base / "restored"
+        eb.restore(backup, restored)
+        self.assertEqual(eb.load_record(restored, first["record_id"])[1].read_bytes(), raw)
+
+    def test_project_member_rejects_corrupt_unselected_sibling_before_import(self):
+        archive_path = self.base / "corrupt.zip"
+        inventory = [{"path": "Demo.eprj3", "size": 19, "sha256": "0" * 64},
+                     {"path": "page.esch2", "size": 1, "sha256": kb.digest(b'x')}]
+        with zipfile.ZipFile(archive_path, 'w') as archive:
+            archive.writestr('Demo.eprj3', '{"format":"folder"}')
+            archive.writestr('page.esch2', b'x')
+            archive.writestr('EVIDENCE-PROJECT-INVENTORY.json', json.dumps(inventory))
+        parent = kb.add(self.root, archive_path, 'project://corrupt', kind='eda-project-bundle')
+        before = list((self.root / 'records').glob('*.json'))
+        with self.assertRaisesRegex(ValueError, 'inventory verification'):
+            eb.import_project_member(self.root, parent, 'page.esch2')
+        self.assertEqual(before, list((self.root / 'records').glob('*.json')))
+
     def test_eprj3_manifest_observation_preserves_structure_and_parentage(self):
         project = self.base / "observed-project"
         project.mkdir()

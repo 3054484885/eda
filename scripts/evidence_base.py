@@ -1244,14 +1244,17 @@ def _manifest_nodes(value):
     return nodes
 
 
-def observe_eprj3_manifest(root, snapshot_record_id):
-    """Create an immutable structural JSON observation from a verified full snapshot."""
-    require_write_scope(root)
+def _read_project_snapshot(root, snapshot_record_id):
+    """Verify all members before consumers use any bytes; never extract paths to disk."""
     snapshot_record_id = kb.checked_id(snapshot_record_id)
     snapshot, obj = load_record(root, snapshot_record_id)
     if snapshot["kind"] != "eda-project-bundle":
         raise ValueError("Parent record must be an EPRJ3 project bundle")
     with zipfile.ZipFile(obj) as archive:
+        info = archive.infolist()
+        if (len(info) > 10000 or any(i.file_size > 16 * 1024 * 1024 for i in info)
+                or sum(i.file_size for i in info) > 128 * 1024 * 1024):
+            raise ValueError("Project snapshot exceeds member/expanded byte budget")
         names = archive.namelist()
         if len(names) != len(set(names)) or "EVIDENCE-PROJECT-INVENTORY.json" not in names:
             raise ValueError("Project snapshot inventory is missing or contains duplicate paths")
@@ -1289,6 +1292,38 @@ def observe_eprj3_manifest(root, snapshot_record_id):
             raise ValueError("EPRJ3 manifest is not unambiguous UTF-8 JSON") from exc
         if not isinstance(manifest, dict) or manifest.get("format") != "folder":
             raise ValueError("Unsupported EPRJ3 folder manifest")
+        members = {item["path"]: archive.read(item["path"]) for item in inventory}
+    return snapshot, inventory, manifests[0], manifest_bytes, manifest, members
+
+
+def import_project_member(root, snapshot_record_id, member_path):
+    """Archive an exact member as excluded diagnostic bytes, not design approval."""
+    require_write_scope(root)
+    snapshot, inventory, _, _, _, members = _read_project_snapshot(root, snapshot_record_id)
+    if member_path not in members:
+        raise ValueError("Exact project inventory member required")
+    data = members[member_path]
+    scratch = Path(root).resolve() / ".runtime" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+        path = Path(tmp) / Path(member_path).name
+        path.write_bytes(data)
+        record_id = kb.add(root, path,
+                           "evidence://eprj3-member/" + snapshot_record_id + "/" + member_path,
+                           kind="pipeline-run", status="unverified", license=snapshot["license"],
+                           derived_from=snapshot_record_id,
+                           metadata={"role": "eprj3-snapshot-member-v1", "member_path": member_path,
+                                     "inventory_sha256": identity(inventory),
+                                     "assessment": "byte-source-only"})
+    return {"ok": True, "record_id": record_id, "parent_record_id": snapshot_record_id,
+            "member_path": member_path, "sha256": kb.digest(data), "byte_length": len(data),
+            "scope": "Exact archived bytes only; no connectivity or engineering verification"}
+
+
+def observe_eprj3_manifest(root, snapshot_record_id):
+    """Create an immutable structural JSON observation from a verified full snapshot."""
+    require_write_scope(root)
+    snapshot, inventory, manifest_path, manifest_bytes, manifest, _ = _read_project_snapshot(root, snapshot_record_id)
 
     observation = {
         "schema_version": 1,
@@ -1298,7 +1333,7 @@ def observe_eprj3_manifest(root, snapshot_record_id):
             "snapshot_record_id": snapshot_record_id,
             "snapshot_object_sha256": snapshot["sha256"],
             "inventory_sha256": identity(inventory),
-            "manifest_path": manifests[0],
+            "manifest_path": manifest_path,
             "manifest_sha256": kb.digest(manifest_bytes),
         },
         "manifest": manifest,
@@ -1318,7 +1353,7 @@ def observe_eprj3_manifest(root, snapshot_record_id):
                            metadata={"manifest_sha256": observation["source"]["manifest_sha256"],
                                      "assessment": observation["assessment"]})
     return {"ok": True, "record_id": record_id, "parent_record_id": snapshot_record_id,
-            "manifest_path": manifests[0], "nodes": len(observation["nodes"]),
+            "manifest_path": manifest_path, "nodes": len(observation["nodes"]),
             "scope": "Manifest structure only; no component, connectivity, or electrical semantics inferred"}
 
 
@@ -1487,6 +1522,9 @@ def main():
     p.add_argument("--attestation", type=Path, help="Versioned JSON source declaration for an open-source EPRJ3 project")
     p = sub.add_parser("observe-eprj3-manifest")
     p.add_argument("snapshot_record_id", help="Immutable eda-project-bundle record ID")
+    p = sub.add_parser("import-project-member")
+    p.add_argument("snapshot_record_id")
+    p.add_argument("member_path", help="Exact relative member path in the immutable snapshot inventory")
     p = sub.add_parser("derive-eprj3-profile-graph")
     p.add_argument("observation_record_id", help="Immutable EPRJ3 manifest observation record ID")
     args = parser.parse_args()
@@ -1547,6 +1585,8 @@ def main():
             result = snapshot_project(root, args.directory, args.uri, args.attestation)
         elif args.command == "observe-eprj3-manifest":
             result = observe_eprj3_manifest(root, args.snapshot_record_id)
+        elif args.command == "import-project-member":
+            result = import_project_member(root, args.snapshot_record_id, args.member_path)
         elif args.command == "derive-eprj3-profile-graph":
             result = derive_eprj3_profile_graph(root, args.observation_record_id)
         else:
