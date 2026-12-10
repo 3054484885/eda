@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R111",
+  "date": "2026-12-10",
+  "title": "真实删除记录的库消费与同器件逐脚诊断",
+  "status": "in_progress",
+  "scope": "修复真实原理图库观测的版本缺口并取得同器件开发证据；不关闭模块、宿主或赛题验收。",
+  "work_completed": [
+    "新增显式v2 TS库观测及CLI，接入已有静态/原理图v3，保留删除及出处；旧入口保持严格。",
+    "新增六组TS失败/出处反例，Python入口纳入全量回归。",
+    "真实SHTC3成员回放五实例和五删除，单器件/整页/重复一致，316处locator字节核对。",
+    "同PDF两结构版本分别保留零候选与四候选，明确记录选择后逐脚比较。"
+  ],
+  "problems": [
+    "旧库观测遇空载荷删除即拒绝，未覆盖历史真实工程。",
+    "首次Python包装测试按GBK解码Node测试输出失败。",
+    "主库旧结构没有引脚候选；R29显式表结构才提取四项。",
+    "同器件存在VDD/VCC、厂商名称附注、5/ep来源编号和实例Footprint null等未解项。"
+  ],
+  "solutions": [
+    "版本化新入口只消费活跃对象并保留删除原件，不清洗源文件、不重放历史、不改变旧合同。",
+    "包装子进程输出显式按UTF-8解码后复验通过。",
+    "确认两个结构绑定同PDF字节，明确采用已有R29记录，未覆盖或隐去旧版结果。",
+    "全部保留字面差异与资格不足；没有填入别名、默认值、EP编号或设计批准。"
+  ],
+  "validation": [
+    "TS构建成功；六组TS测试和一个Python包装测试通过。",
+    "全量895项通过，592.235秒；日志SHA256见证据摘要。",
+    "实际编译CLI回放；单器件/整页相等，316处locator出现字节回查。",
+    "MPN和Supplier Footprint字面相同；4项引脚3相同1字面不同，不能作为AI正确率。",
+    "本轮没有模型推理、字段导入、主库写入或宿主操作；未重建索引或执行doctor。"
+  ],
+  "remaining_limits": [
+    "库入口尚未接v1归档重放或R109生产消费者。",
+    "3相同/1字面不同是开发资料对照，不是AI准确率或电气错误率。",
+    "VDD/VCC等价、厂商别名、EP编号、实例默认值和物理封装适用性未验证。",
+    "正常全D宿主、正式四层电源、ERC/DRC、仿真制造和保锁改版未验收。",
+    "本轮只有根代理核查，无独立语义标签或人审。",
+    "未动历史删除被拒绝目录；本轮清理仅一个临时生成脚本。"
+  ],
+  "next_goals": [
+    "将显式v2接入既有不可变库归档/恢复与来源逐脚消费者，保留所有新版本指纹和unknown。",
+    "补充VDD/VCC、EP与实例默认值的真实出处；普通宿主全D保存重开和正式四层电源仍需并行推进。"
+  ],
+  "research_basis": [
+    "P1/P2/P5提供结构分层与回源启发；删除资格和精确字面比较为工程规则，不是论文验证结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/native-library-binding-v2.md",
+    "docs/development/evidence/eda-r111-library-v2.json",
+    "docs/development/audits/eda-r111-alignment.json",
+    "adapters/jlceda/src/native-library-binding-v2.ts",
+    "adapters/jlceda/src/native-library-binding-v2-cli.ts",
+    "adapters/jlceda/test/native-library-binding-v2.test.mjs",
+    "tests/test_jlceda_library_binding_v2.py"
+  ]
+}

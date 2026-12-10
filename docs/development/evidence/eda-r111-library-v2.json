@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R111",
+  "date": "2026-12-10",
+  "scope": "显式v2库观测消费已有v3删除记录；已见同器件开发诊断，不授权设计",
+  "baseline": "c880eb1dfe57c9a315d33f8bc8b486b4e5524aa5",
+  "implementation": [
+    {
+      "path": "adapters/jlceda/src/native-library-binding-v2.ts",
+      "sha256": "d97d7997fedfa59c9f2f11a9f3252c2abac280fd19c1bdd0e77b0cb480e5c358"
+    },
+    {
+      "path": "adapters/jlceda/src/native-library-binding-v2-cli.ts",
+      "sha256": "6d6892c2f75ba2774671dad5ec9025038e3aa86c509b3d822dc6dd54e6048ade"
+    },
+    {
+      "path": "adapters/jlceda/test/native-library-binding-v2.test.mjs",
+      "sha256": "61838d648a98b7db269d59769a5850a9d7012dc621e3e8abe9706e68844048f7"
+    },
+    {
+      "path": "tests/test_jlceda_library_binding_v2.py",
+      "sha256": "fee4dfbb99554bdb2df1fb0bd800d8ff54c1fd546035d335cf1427d2979a785d"
+    }
+  ],
+  "behavior": {
+    "old_entry": "unchanged and rejects empty-payload tombstones",
+    "new_schema_version": 2,
+    "archive_profile": "jlceda-native-static-archive-v3",
+    "collaboration_replay": false,
+    "deleted_atoms_retained": true,
+    "literal_null_rejected": true,
+    "deleted_meta_rejected": true,
+    "duplicate_identity_rejected": true,
+    "field_import": false,
+    "host_operations": [],
+    "v1_archive_consumer_upgraded": false
+  },
+  "real_input": {
+    "scope": "Historical developer two-layer SHTC3 fixture; not community reference or formal four-layer power",
+    "native_source_record_id": "111c0a3f0df0294b2de9d3ecec9e0e4e42a627b3c8d05525c02e7d7c1eec738f",
+    "native_source_sha256": "c969826958418b65ff4593378241af1301af8dd26aedfea13cb07afc2be17cb0",
+    "native_source_bytes": 205088,
+    "page_uuid": "cfe16a9cd49de5ae",
+    "component_id": "feed3e1a7065c427",
+    "datasheet_sha256": "dbe979c975fe520663606b5c278d2b9130f4e402e6d9d943ca06c4e4f38e63d9",
+    "source_identity_scope": "Curated exact ordering code from existing datasheet and library review; not automatically inferred from PDF",
+    "old_structure_record_id": "5479fb20bcb1649b4321c4b0320072c3c4aeedd1d7148ab6a048ea5f3c7fa91a",
+    "current_structure_record_id": "491973f1c52b24c13b7eed344b6ae29b7f228dc8cd8e917c82b82c5f386810da",
+    "current_source_record_id": "4d5938edc8026b94abbf87c7b250451ad7c299a1883070f5b7528f5891cfc29e",
+    "current_source_root": "D:\\gptwork\\eda-core\\eda\\.runtime\\eda-r29\\real-native-v2\\store",
+    "same_pdf_bytes": true,
+    "old_structure_pin_fields": 0,
+    "current_structure_pin_fields": 4
+  },
+  "real_result": {
+    "page_counts": {
+      "components": 5,
+      "incomplete_number_comparisons": 5,
+      "matching_number_candidates": 0,
+      "unresolved_page_attributes": 0
+    },
+    "archive_deletions": 5,
+    "selected_deletions": 0,
+    "identity": {
+      "source_mpn": "SHTC3-TR-2.5KS",
+      "device_mpn": "SHTC3-TR-2.5KS",
+      "mpn_literal": "exact",
+      "manufacturer_literal": "different",
+      "manufacturer_authentication": "not-established",
+      "supplier_package_literal": "exact",
+      "physical_package_applicability": "not-proven"
+    },
+    "rows": [
+      {
+        "number": "1",
+        "source_name": "VDD",
+        "symbol_name": "VCC",
+        "literal": "different"
+      },
+      {
+        "number": "2",
+        "source_name": "SCL",
+        "symbol_name": "SCL",
+        "literal": "exact"
+      },
+      {
+        "number": "3",
+        "source_name": "SDA",
+        "symbol_name": "SDA",
+        "literal": "exact"
+      },
+      {
+        "number": "4",
+        "source_name": "VSS",
+        "symbol_name": "VSS",
+        "literal": "exact"
+      }
+    ],
+    "counts": {
+      "different": 1,
+      "exact": 3,
+      "source_fields": 4,
+      "unknown": 0
+    },
+    "symbol_only": [
+      {
+        "number": "5",
+        "name": "ep"
+      }
+    ],
+    "selected_library_pair_numbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "number_shortages": [
+      "instance-footprint-not-matched"
+    ],
+    "design_use": "not-authorized",
+    "inheritance": "not-resolved",
+    "physical_pin_correspondence": "not-proven"
+  },
+  "replay": {
+    "page_repeat_equal": true,
+    "single_page_equal": true,
+    "locator_occurrences_checked": 316,
+    "source_sha256": "c969826958418b65ff4593378241af1301af8dd26aedfea13cb07afc2be17cb0",
+    "source_bytes": 205088,
+    "page_report_sha256": "46bc032aa872fb51c69d16582332b30656688192f3898d7f347a401eafd29340",
+    "all_deletions": 5,
+    "selected_deletions": 0,
+    "selected_pair_numbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "shortages": [
+      "instance-footprint-not-matched"
+    ]
+  },
+  "validation": {
+    "typescript_build": "passed",
+    "targeted_ts_tests": 6,
+    "python_wrapper_tests": 1,
+    "full_suite": {
+      "tests": 895,
+      "seconds": 592.235,
+      "result": "passed",
+      "log_sha256": "6b62e725280fa4ee464850c07c50732056cd199d2f5f4028a0dc8afeed7f895d"
+    },
+    "first_wrapper_failure": "Windows default GBK could not decode Node test UTF-8 output; explicit UTF-8 fixed wrapper",
+    "model_inference": false,
+    "blind_accuracy": false,
+    "independent_review": "not-performed; root code and evidence review only",
+    "main_corpus_writes": false,
+    "index_rebuild": "not-needed; no corpus changes",
+    "doctor_this_stage": "not-run; no corpus/index changes"
+  },
+  "local_artifacts": [
+    {
+      "name": "library-page.stderr.txt",
+      "bytes": 62,
+      "sha256": "67cac548ae4b0fe654c8b643c71c5c273ff2c54ad30ae4d3e8819dad07491b0c"
+    },
+    {
+      "name": "v2-page.stdout.json",
+      "bytes": 229038,
+      "sha256": "3d514c6ac5294cfffe8f74e2865204dd0f86f6ca4c8f53d07156e3766b66b56a"
+    },
+    {
+      "name": "same-device-diagnostic.json",
+      "bytes": 32454,
+      "sha256": "1d776f4e395dce01040bb05aba5d6fb9201f7e7e0605c370c033e9139139c9bf"
+    },
+    {
+      "name": "current-same-device-diagnostic.json",
+      "bytes": 23647,
+      "sha256": "894a82c487ecf28ea393dbb36851bb6d416880e898e32cfec8f83e79153bb92c"
+    },
+    {
+      "name": "real-replay-verification.json",
+      "bytes": 489,
+      "sha256": "813a1bac0c75bfaf8fb8b0458261065ebdd1fe8da94e12f36324d73c2965ac2b"
+    },
+    {
+      "name": "source-routing.json",
+      "bytes": 8603,
+      "sha256": "067e02973456a33efe8fc742be0ed8afb73d593f3a89398a30605a54b2f76d42"
+    },
+    {
+      "name": "current-source-routing.json",
+      "bytes": 51738,
+      "sha256": "4108356a25e10f1f95f529d2ca0da734bddcfcc8a1240710be9b7566e667fb49"
+    },
+    {
+      "name": "targeted.log",
+      "bytes": 260,
+      "sha256": "85f43effba201420b3e147761f503ef8648cf0fa8f4c6ffc604735b612f81fb8"
+    },
+    {
+      "name": "unittest.log",
+      "bytes": 147760,
+      "sha256": "6b62e725280fa4ee464850c07c50732056cd199d2f5f4028a0dc8afeed7f895d"
+    }
+  ],
+  "private_root": "D:/gptwork/eda-core/eda/.runtime/r111",
+  "cleanup": {
+    "removed": "one temporary source-generation script",
+    "retained": "necessary real/failed source diagnostics and regression evidence; under 1 MiB before final report",
+    "historical_cleanup": "previous denied directories not touched"
+  },
+  "limits": [
+    "库入口尚未接v1归档重放或R109生产消费者。",
+    "3相同/1字面不同是开发资料对照，不是AI准确率或电气错误率。",
+    "VDD/VCC等价、厂商别名、EP编号、实例默认值和物理封装适用性未验证。",
+    "正常全D宿主、正式四层电源、ERC/DRC、仿真制造和保锁改版未验收。"
+  ]
+}

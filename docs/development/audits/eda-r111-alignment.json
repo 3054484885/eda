@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R111",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline": "c880eb1dfe57c9a315d33f8bc8b486b4e5524aa5",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "嘉立创原生库消费",
+      "K01来源结构",
+      "M2理解/模块复用前置"
+    ],
+    "actual_consumer": "保留删除的真实原理图库观测CLI；同器件引脚开发诊断。",
+    "next_business_consumer": "显式v2不可变库归档和来源逐脚消费，后续模块/设计消费者",
+    "milestones": "M0–M6和T06保持开放"
+  },
+  "paper_alignment": {
+    "basis": "DocEDA结构关联、MuaLLM回源、Hardware Descriptions适配分层为工程启发。",
+    "limits": "无论文算法复现、模型推理、BEIR独立标签或Lost in the Middle位置实验。"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "既有真实开发工程SCH成员及已有SHTC3手册结构",
+    "performed_local_steps": [
+      "TS构建与反例",
+      "实际编译CLI整页回放",
+      "316处原文字节核对",
+      "单器件/整页/重复一致",
+      "同PDF两个结构版本差异及逐脚对照"
+    ],
+    "performed_host_steps": [],
+    "result": "5实例全部编号资格不完整，U1五组编号候选但继承未解；手册4项3字面相同1不同。",
+    "gaps": [
+      "库入口尚未接v1归档重放或R109生产消费者。",
+      "3相同/1字面不同是开发资料对照，不是AI准确率或电气错误率。",
+      "VDD/VCC等价、厂商别名、EP编号、实例默认值和物理封装适用性未验证。",
+      "正常全D宿主、正式四层电源、ERC/DRC、仿真制造和保锁改版未验收。"
+    ]
+  },
+  "challenge_source_check": "沿用2026-12-10 R110实际HTTP200官方HTML快照及其指纹，不宣称本轮重新抓取。",
+  "challenge_alignment": [
+    {
+      "requirement": "构想拆解/自主选型/成本结构",
+      "status": "not-validated",
+      "evidence": "未执行，既有人工选定开发材料。"
+    },
+    {
+      "requirement": "可编辑SCH/PCB/BOM/制造文件",
+      "status": "not-validated",
+      "evidence": "只读原生库，未生成或修改工程。"
+    },
+    {
+      "requirement": "原工程保锁增量改版",
+      "status": "not-validated",
+      "evidence": "未执行。"
+    },
+    {
+      "requirement": "电气/可制造/关键指标复验",
+      "status": "not-validated",
+      "evidence": "未执行。"
+    },
+    {
+      "requirement": "案例/演示/模型记录",
+      "status": "not-validated",
+      "evidence": "只有已见双层开发诊断，非正式四层业务或模型准确率。"
+    }
+  ],
+  "publication_scope": {
+    "included": "TS实现、合成反例、Python测试入口、中文合同、统计/指纹与反馈。",
+    "excluded": "原生原件、完整手册、原文定位报告、runtime及本地库。",
+    "review_limit": "根代理实际审查；无独立AI/人审通过。"
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r111-library-v2.json",
+    "docs/eda/native-library-binding-v2.md",
+    "docs/progress/2026-12-10-EDA-R111.json"
+  ]
+}
