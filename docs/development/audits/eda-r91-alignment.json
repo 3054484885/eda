@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R91",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline_commit": "7d398d119a1057862ed321cbf8e69a18c9c56ec7",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "K01 native engineering understanding",
+      "K02 source provenance",
+      "S05 module/library discovery"
+    ],
+    "actual_consumer": "Existing full-page binding report to immutable archive/replay and exact component retrieval",
+    "next_consumer": "Explicit module/library gap screening; generation authorization remains absent",
+    "milestones": "M0-M6 remain open",
+    "experiments": [
+      "E06 development-source consistency and restoration; not independent accuracy"
+    ]
+  },
+  "platform": {
+    "target": "嘉立创EDA专业版",
+    "input": "Frozen native .epru development source; fixed native TypeScript parser",
+    "performed_host_steps": [],
+    "save_reopen": "not-run",
+    "gap": "Normal host all-D runtime remains unproven; no new host acceptance"
+  },
+  "contest": {
+    "basis": "Frozen official definition supplied by user and prior local audit; no new live rules verification",
+    "state": "incomplete",
+    "wish_and_active_selection": "not-accepted",
+    "cost_structure": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "locked_incremental_revision": "not-accepted",
+    "electrical_manufacturing_key_metrics": "not-accepted",
+    "real_four_layer_case": "not-supplied",
+    "three_runnable_hardware_cases": "not-accepted",
+    "demo_and_exception_handling": "not-accepted",
+    "contest_topic_and_model_measurements": "not-accepted",
+    "chinese_readme_acceptance": "partial documentation; not final acceptance"
+  },
+  "paper_alignment": {
+    "DocEDA_HardwareDescriptions": "Representation/provenance motivation only; no extraction reproduction",
+    "MuaLLM_BEIR_LostInTheMiddle": "No new model/retrieval/context experiment",
+    "engineering_choices": "Archive, replay, fingerprint, lock, JSON budgets and environment policy are engineering decisions"
+  },
+  "publication": {
+    "included": "First-party code/synthetic tests/docs/sanitized hashes and counts",
+    "excluded": "Original licensed source, full packets/locators, authority records/objects, backups/cache/runtime"
+  },
+  "evidence_refs": [
+    "docs/knowledge/jlceda-library-page-evidence-v1.md",
+    "docs/development/evidence/eda-r91-library-page-archive.json",
+    "docs/eda/local-project-roundtrip-r89.md"
+  ]
+}

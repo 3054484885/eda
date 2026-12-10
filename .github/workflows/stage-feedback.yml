@@ -29,6 +29,16 @@ jobs:
           ./core/power/build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./core/rail/build.ps1
+      - name: Build fixed TypeScript evidence replay adapter
+        shell: pwsh
+        run: |
+          . ./scripts/project-env.ps1
+          node --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd --prefix adapters/jlceda run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Behavioral tests
         # Tests generate synthetic documents; original licensed sources stay private.
         # All project-controlled CI outputs also stay on D:.
@@ -78,8 +88,6 @@ jobs:
         run: |
           . ./scripts/project-env.ps1
           node --version
-          npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm.cmd --prefix adapters/jlceda test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_jlceda_probe.py --report .runtime/jlceda-r1-ci/synthetic-report.json

@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R91",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "kind": "jlceda-library-page-archive-development-evidence",
+  "real_isolated": {
+    "scope": "real development source; isolated existing-store archive and fresh restore",
+    "archive": {
+      "ok": true,
+      "plan_record_id": "51412253e71f909d1e98ff939c220959b4f50a74be1f6db2519b2f1a9d26c90e",
+      "evidence_record_id": "9d82897b744e7d5bcfe3ff584fb7cea01e7f7507cfa4d00554ed0fbc3d33e873",
+      "source_record_id": "85f6f5aae3f7ac4fb14a1fa9bc082f088a285ef4412c69561dc69c28e8e17c75",
+      "counts": {
+        "components": 125,
+        "matching_number_candidates": 52,
+        "incomplete_number_comparisons": 73,
+        "unresolved_page_attributes": 0
+      },
+      "assessment": "candidate-unverified",
+      "design_use": "not-authorized",
+      "indexes": "rebuild-required"
+    },
+    "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "records": 3,
+    "all_pipeline_run": true,
+    "all_unverified": true,
+    "all_license_unknown": true,
+    "search_units": 0,
+    "source_unchanged": true,
+    "full_r90_observation_equal": true,
+    "full_restore_replay_equal": true,
+    "exact_u10_restore_query_equal": true,
+    "backup_sha256": "6fad477a06ca3c77267bb53b11dd5aca3dc6243ce62ee576a191bcbab45e7ad4",
+    "doctor": {
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "index_fresh": true,
+      "implementation_fresh": true,
+      "cached_units_verified": true,
+      "complete_units_verified": true
+    },
+    "elapsed_seconds": 16.023662200008403,
+    "limits": [
+      "Same TypeScript implementation replay; not independent semantic verification",
+      "No module boundary, network topology, physical mapping or BOM/PCB authorization",
+      "No official host, engineering, independent accuracy or manufacturing acceptance",
+      "Scalar context remains an explicit unestablished assumption",
+      "Budgets are not OS process memory or filesystem isolation"
+    ]
+  },
+  "main_store": {
+    "archive": {
+      "ok": true,
+      "plan_record_id": "51412253e71f909d1e98ff939c220959b4f50a74be1f6db2519b2f1a9d26c90e",
+      "evidence_record_id": "9d82897b744e7d5bcfe3ff584fb7cea01e7f7507cfa4d00554ed0fbc3d33e873",
+      "source_record_id": "85f6f5aae3f7ac4fb14a1fa9bc082f088a285ef4412c69561dc69c28e8e17c75",
+      "counts": {
+        "components": 125,
+        "matching_number_candidates": 52,
+        "incomplete_number_comparisons": 73,
+        "unresolved_page_attributes": 0
+      },
+      "assessment": "candidate-unverified",
+      "design_use": "not-authorized",
+      "indexes": "rebuild-required"
+    },
+    "records_before": 563,
+    "records_after": 566,
+    "added_records": 3,
+    "searchable_units_before": 5930,
+    "searchable_units_after": 5930,
+    "searchable_chunk_ids_unchanged": true,
+    "main_doctor_ok": true,
+    "restored_doctor_ok": true,
+    "complete_replay_equal": true,
+    "exact_u10_query_equal": true,
+    "source_unchanged": true,
+    "backup_sha256": "3e587f765ee1a90aebb0041f907a4ed5b46b38f163b8d6e46ed9ccb3f250f225"
+  },
+  "implementation": {
+    "fingerprints": {
+      "scripts/library_page_store.py": "a355599824b65e77b633f8743909bcbc8d53d65dbeef5d64a3272dea893fc82f",
+      "tests/test_library_page_store.py": "c403658a000be4c20d5c112e8a8396997e453475da614bca69e3690ea9688446",
+      "knowledge/schemas/jlceda-library-page-plan-v1.schema.json": "80b1266881a45a018d094f8e4d0da61a714e0eedfdb1a99ef96265bed89d4cde"
+    },
+    "producer": "Fixed local built TypeScript native-library-binding CLI; no Python EDA semantic duplicate"
+  },
+  "verification": {
+    "python": {
+      "tests": 817,
+      "seconds": 560.401,
+      "exit_code": 0,
+      "log": ".runtime/r91/python-tests-release.log"
+    },
+    "focused": {
+      "tests": 15,
+      "passed": 15,
+      "seconds": 39.796
+    },
+    "regression_order": {
+      "tests": 28,
+      "passed": 28,
+      "seconds": 16.745
+    },
+    "prior_failure": {
+      "tests": 817,
+      "errors": 3,
+      "seconds": 593.952,
+      "log": ".runtime/r91/python-tests-final.log",
+      "cause": "Windows patch.dict environment restore removed empty Git config values; test-only replacement mapping fixed",
+      "preserved": true
+    },
+    "ts_build": "passed; TypeScript source unchanged",
+    "review": "Root integration and delegated AI read-only review; not human verification",
+    "review_fix": "Removed tempfile default probing; explicit D TEMP/TMP/TMPDIR; removed Node extension variables",
+    "ci": "not-observed; workflow triggers main push or pull_request"
+  },
+  "publication": "First-party code, schema, synthetic tests, Chinese docs and sanitized summaries only; raw originals, full packets, databases and backups excluded"
+}
