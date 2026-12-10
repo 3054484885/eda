@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-10 EDA-R117 进行中：[原图锚定参考电路候选](../knowledge/reference-circuit-v1.md)对照既有嘉立创ENET，7映射端点equal但额外TAB未映射，partial-target；595记录双库doctor与CLI一致。显式AI视觉转录，非自动识别/独立人审或宿主验收，见[反馈](../progress/2026-12-10-EDA-R117.md)。
+
 2026-12-10 EDA-R116 进行中：[完整映射模块拓扑比较](../knowledge/module-topology-comparison-v1.md)接通C++20网络分组内核与既有ENET基座；真实U10自映射equal，故意错映射出现split/merged，恢复/CLI一致。无独立参考电路/功能等效/宿主验收，见[反馈](../progress/2026-12-10-EDA-R116.md)。
 
 2026-12-10 EDA-R115 进行中：[外围与原生图面声明关联](../knowledge/module-placement-context-v1.md)保留原始位置/镜像/分组字段，真实19个ID均唯一候选关联，原库/恢复库/CLI一致；单位、变换、修订同步和功能归属未建立。无宿主或正式四层验收，见[反馈](../progress/2026-12-10-EDA-R115.md)。
