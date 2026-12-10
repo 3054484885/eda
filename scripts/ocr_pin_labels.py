@@ -23,6 +23,11 @@ SCHEMA=ROOT/'knowledge/schemas/ocr-pin-label-plan-v1.schema.json'
 MAX_BYTES=32*1024*1024
 
 
+def parse_numbered_label(text):
+    """Literal supported grammar, shared with whole-page candidate discovery."""
+    return re.fullmatch(r'([0-9]{1,32}):[ \t]*([A-Z][A-Z0-9 /()+_.-]{0,255})',text)
+
+
 def build(root,plan):
     root=em.d_path(root)
     require(len(eb.encode(plan))<=65536,'OCR label plan byte budget exceeded')
@@ -56,7 +61,7 @@ def build(root,plan):
             if not (b[0]<=a[0]<=a[2]<=b[2] and b[1]<=a[1]<=a[3]<=b[3]):
                 clipped.append(item['id']);continue
             # Exact numbered-label grammar only; no sequences, NC inference or correction.
-            match=re.fullmatch(r'([0-9]{1,32}):[ \t]*([A-Z][A-Z0-9 /()+_.-]{0,255})',item['text'])
+            match=parse_numbered_label(item['text'])
             if match:parsed.append(dict(number=match[1],name=match[2],item=deepcopy(item)))
             else:unparsed.append(item['id'])
         require(len(selected)<=512,'OCR region line budget exceeded')

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R121",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline": "5a93f3a119c7ef2a44074646d499129b445f4a26",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": ["P1 page understanding", "K01 source evidence", "Existing JLCEDA module/library consumer"],
+    "actual_consumer": "Unique geometric group feeds existing source-label comparison; ambiguity is retained in the same module shortages",
+    "milestones": "M0-M6/T06 remain open",
+    "next_business_consumer": "Package/figure association and different-manufacturer pages, then actual editable SCH; P0 normal all-D host roundtrip remains prior acceptance"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "Existing real ENET/native library and whole-page OCR evidence",
+    "performed_host_steps": [],
+    "performed_local_steps": ["Whole-page grouping and actual existing consumer", "CLI/API and R119 restored-store equality", "Original authority doctor"],
+    "result": "3 real candidate groups, unresolved package selection; 3 boundary nets/51 external components retained",
+    "gaps": ["No actual editable SCH/PCB or normal host save/reopen", "No automatic reference circuit topology or physical module migration"]
+  },
+  "challenge_source_check": "Official challenge alignment retains R110 HTTP200 frozen snapshot; not refetched this round. Official CLI guide separately captured this round, not a host test.",
+  "challenge_alignment": [
+    {"requirement": "构想拆解/自主选型/成本结构", "status": "not-validated", "evidence": "仍显式提供来源OCR和既有ENET组件。"},
+    {"requirement": "可编辑SCH/PCB/BOM/制造文件", "status": "not-validated", "evidence": "整页候选识别为前置组件，未绘制真实工程。"},
+    {"requirement": "原工程保锁增量改版", "status": "not-validated", "evidence": "未执行。"},
+    {"requirement": "电气/可制造/关键指标复验", "status": "not-validated", "evidence": "未执行。"},
+    {"requirement": "案例/演示/模型记录", "status": "not-validated", "evidence": "复用已见OCR开发页，无新增完整案例或模型运行。"}
+  ],
+  "paper_alignment": {
+    "basis": "DocEDA layered evidence and MuaLLM return-to-page inspire the pipeline; grouping thresholds are project engineering heuristics, not paper reproduction",
+    "limits": "No new BEIR independent qrels, Lost in the Middle position experiment, or vendor parser reproduction"
+  },
+  "publication_scope": {
+    "included": "Code, optional schema extension, synthetic tests, Chinese docs, redacted measured summaries",
+    "excluded": "Source PDF/ENET/native assets/OCR payloads/page image/authority/runtime/cache/models/backups/HTML snapshot",
+    "review_limit": "Root review only; requested AI review did not execute because task text was omitted"
+  },
+  "evidence_refs": ["docs/development/evidence/eda-r121-ocr-discovery.json", "docs/knowledge/ocr-pin-discovery-v1.md", "docs/architecture/capability-delivery.md"]
+}

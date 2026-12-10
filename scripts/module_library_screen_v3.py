@@ -14,6 +14,7 @@ import enet_module_store as em
 import kb
 import module_library_screen_v2 as previous
 import ocr_pin_labels as labels
+import ocr_pin_discovery as discovery
 from verify_jlceda_probe import require
 
 SCHEMA=previous.library.ROOT/'knowledge/schemas/module-library-screen-plan-v3.schema.json'
@@ -24,7 +25,7 @@ def build(root,plan):
     require(len(eb.encode(plan))<=previous.shared.MAX_PLAN,'Screen v3 plan byte budget exceeded')
     eb.configuration_validator(SCHEMA).validate(plan)
     require(type(plan['schema_version']) is int,'Integer screen v3 version required')
-    base=deepcopy(plan);base.pop('ocr_labels');base['schema_version']=2
+    base=deepcopy(plan);base.pop('ocr_labels');base.pop('ocr_discovery',None);base['schema_version']=2
     previous.validate_plan(base)
     selected={b['enet_component_id'] for b in base['components']}
     seen=set()
@@ -34,15 +35,29 @@ def build(root,plan):
         cid=entry['component_id']
         require(cid in selected and cid not in seen,'OCR binding requires unique selected component')
         seen.add(cid)
+    for entry in plan.get('ocr_discovery',[]):
+        cid=entry['component_id']
+        require(cid in selected and cid not in seen,'OCR binding requires unique selected component')
+        seen.add(cid)
     with eb.verification_scope(root):
         result=previous.build(root,base)
         observations={entry['component_id']:labels.build(root,entry) for entry in plan['ocr_labels']}
+        discoveries={entry['component_id']:discovery.build(root,entry['ocr_record_id']) for entry in plan.get('ocr_discovery',[])}
+        for cid,found in discoveries.items():
+            if found['selected_region'] is not None:
+                observations[cid]=labels.build(root,dict(schema_version=1,kind='ocr-pin-label-plan',
+                    candidate_record_id=plan['candidate_record_id'],component_id=cid,
+                    ocr_record_id=found['ocr_record_id'],region=found['selected_region']))
         for row in result['components']:
             cid=row['mapping']['enet_component_id'];report=observations.get(cid)
             row['ocr_pin_labels']=deepcopy(report)
             shortages=row['shortages']
+            if cid in discoveries:
+                row['ocr_discovery']=deepcopy(discoveries[cid])
+                if discoveries[cid]['selected_region'] is None:
+                    shortages.append('ocr-discovery-'+discoveries[cid]['state'])
             if report is None:
-                shortages.append('ocr-source-not-supplied')
+                shortages.append('ocr-no-selected-region' if cid in discoveries else 'ocr-source-not-supplied')
             else:
                 if not report['rows']:shortages.append('ocr-no-numbered-labels')
                 if report['clipped_item_ids']:shortages.append('ocr-region-clipped')
@@ -57,6 +72,7 @@ def build(root,plan):
         result['implementation'].update(screen_v3=kb.file_digest(Path(__file__)),
             screen_v3_schema=kb.file_digest(SCHEMA),ocr_labels=kb.file_digest(Path(labels.__file__)),
             ocr_label_schema=kb.file_digest(labels.SCHEMA))
+        if discoveries:result['implementation']['ocr_discovery']=kb.file_digest(Path(discovery.__file__))
         result['limitations'].append('Explicit current OCR source labels add shortages; no approved physical mapping, applicability or host verification.')
         require(len(eb.encode(result))<=previous.shared.MAX_OUTPUT,'Screen v3 output byte budget exceeded')
         return result

@@ -4,6 +4,8 @@
 
 ## 合同与行为
 
+EDA-R121 增加可选整页 `ocr_discovery` 绑定，避免手填图框。与显式 `ocr_labels` 互斥到组件粒度；唯一候选区域复用同一诊断，多组保留歧义。算法、真实三组结果和未支持项见[整页区域发现](ocr-pin-discovery-v1.md)。
+
 [计划合同](../../knowledge/schemas/module-library-screen-plan-v3.schema.json)显式使用 `schema_version:3`，保留原 `candidate_record_id`、`library_record_id` 和完整 `components` 绑定，新增 `ocr_labels` 列表。每项为完整 R119 计划；运行时复用其唯一 Schema 校验，必须指向同一精确 ENET 记录和一个选中的组件，同一组件禁止重复绑定。不按“内容看起来一样”接受另一条记录，也不由调用方直接提交诊断结论。
 
 [实现](../../scripts/module_library_screen_v3.py)在同一读取验证作用域中完整重算 v2 模块/库对照与每份 OCR 诊断。v2 原缺口、删除记录、原生引脚/焊盘声明及完整边界网络继续保留，v1/v2 行为不变。新入口只接受当前活跃来源，不提供历史放宽选项。
