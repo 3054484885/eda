@@ -132,7 +132,7 @@ class TreeObservationTests(unittest.TestCase):
                 with self.assertRaises((ValueError, ValidationError)): validate_report(report)
 
     def test_roundtrip_uses_existing_immutable_store_and_refuses_existing_run(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as folder:
             directory = Path(folder)
             report = directory / "report.json"
             report.write_text(json.dumps(fixture()), encoding="utf-8")

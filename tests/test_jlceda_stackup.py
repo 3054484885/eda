@@ -137,7 +137,7 @@ class StackupTests(unittest.TestCase):
         with self.assertRaises(ValueError): validate_report(report)
 
     def test_stackup_archive_restore_and_existing_run_refusal(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as folder:
             run = Path(folder); source = run / "report.json"
             source.write_text(json.dumps(fixture()), encoding="utf-8")
             args = [sys.executable, "-O", str(ROOT / "scripts/verify_jlceda_stackup_roundtrip.py"), "--report", str(source), "--run-dir", str(run / "roundtrip")]

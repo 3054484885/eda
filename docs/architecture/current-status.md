@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+EDA-R87进行中：[普通字段静态预测](../eda/native-scalar-attributes-v1.md)接入既有库观测CLI，真实U10四项器件默认层预测与8份定位回查通过；运行上下文/缓存假设未建立，未授权BOM/PCB或生成。Python回归测试临时目录约束修复后802/802通过；宿主与M0–M6仍未验收，见[反馈](../progress/2026-12-10-EDA-R87.md)。
+
 EDA-R86进行中：[原生库声明关联](../eda/native-library-binding-v1.md)在真实U10上取得DEVICE/SYMBOL/FOOTPRINT及4脚4焊盘编号候选，实例null与器件声明分离；物理映射、有效继承、宿主、PCB/BOM和M0–M6仍未验收。见[本轮反馈](../progress/2026-12-10-EDA-R86.md)。
 
 

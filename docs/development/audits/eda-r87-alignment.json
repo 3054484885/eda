@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R87",
+  "date": "2026-12-10",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": [
+      "A01 Professional adapter",
+      "K01 engineering understanding",
+      "S05 module reuse",
+      "S06 schematic generation"
+    ],
+    "progress": "Existing native library observer can emit explicitly assumed four-field scalar predictions with original-layer provenance",
+    "next": "Resolve runtime context/cache evidence, library applicability, existing generation consumer and official host",
+    "milestones": "M0-M6 remain open",
+    "acceptance": "Local scalar prediction only; next business generation consumer is not connected, M0-M6 exits remain unmet"
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "native_source": "existing static-v2 parser",
+    "host": "not-run",
+    "strict_parent_format": "R57/R75 failure remains; no new upstream check",
+    "installed_app_version": "4.1.117.3627a1cf",
+    "rule_module_version": "4.1.103.80023223",
+    "actual_execution": "Existing native archive parsing and compiled TypeScript CLI only; no official host API invoked",
+    "regression": "Python full suite 802/802 after temporary-directory test fix; no host acceptance implied"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "2026-12-10 official URL attempted through web open; internal error, no live rule content obtained. User definition and frozen observations remain the baseline.",
+    "selection": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "incremental_locked_changes_and_reverification": "not-accepted",
+    "requirements": {
+      "wish_decomposition": "Prior candidate intake exists; not accepted as autonomous end-to-end capability",
+      "active_part_selection_cost_structure": "Not accepted; four scalar predictions do not choose a part or prove suitability",
+      "editable_schematic": "Prior offline candidates exist; normal host save/reopen unverified",
+      "editable_four_layer_pcb": "Not accepted",
+      "bom_and_manufacturing_files": "Not accepted",
+      "locked_incremental_revision": "Prior explicit contracts exist; real host engineering revision not accepted",
+      "electrical_manufacturing_key_metric_reverification": "Not accepted as an integrated real project",
+      "chinese_readme_and_acceptance": "Existing docs are development evidence, not final contest acceptance",
+      "continuous_git_feedback": "This in-progress package prepared for scoped commit and push",
+      "three_runnable_hardware_examples": "Not accepted; unit fixtures and one selected U10 are not hardware cases",
+      "demo_exception_handling_topic_and_model_runs": "No new full demo or submission; prior model runs do not prove end-to-end success"
+    }
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "Source and structure separation motivation; no algorithm reproduction",
+    "MuaLLM BEIR Lost in the Middle": "No retrieval or model result",
+    "number comparison and CLI limits": "Engineering decisions",
+    "scalar precedence": "Engineering integration derived from pinned installed implementation, not an EDA paper result"
+  },
+  "publication": "Source implementation, synthetic tests and sanitized summary only",
+  "baseline_commit": "eb429b303c1d0616b53231d9a52677afb028ab10",
+  "scope_review": {
+    "included": "Own TypeScript code, synthetic tests, Chinese protocol, sanitized hashes/results and progress",
+    "excluded": "Licensed installed implementation/excerpts, original circuits, private logs, knowledge objects and records, caches and model assets",
+    "independent_review": "not-executed; task text was unavailable to reviewer"
+  }
+}

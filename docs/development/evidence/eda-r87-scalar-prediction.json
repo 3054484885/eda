@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R87",
+  "app_version": "4.1.117.3627a1cf",
+  "module_version": "4.1.103.80023223",
+  "installed_bundle_sha256": "6a71a6d89f8f8bbca69c7923fb839955b9a8c1e87f76b5f9823441723ad9a2a6",
+  "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+  "anchors": [
+    {
+      "start": "get deviceValue(){",
+      "end": "set deviceValue(",
+      "offset_utf16": 5684661,
+      "length_utf16": 652,
+      "sha256": "2fc49925feb8fdcd120ec3250eef56a65ad1e7a1466bc7a2a690c283690d9542"
+    },
+    {
+      "start": "get valueInSymbolDoc(){",
+      "end": "set valueInSymbolDoc(",
+      "offset_utf16": 5686569,
+      "length_utf16": 81,
+      "sha256": "1c3e07da748d8a24cf5cb2698229131e04f154f31f6dae516cf63d1cc5598ca9"
+    },
+    {
+      "start": "getValue(t=this.docManager.tabId){",
+      "end": "setValue(t,i){",
+      "offset_utf16": 5693834,
+      "length_utf16": 493,
+      "sha256": "f25c416427ca1930085313e80424e4ea0b7a58f81104dfde94395707b16d5045"
+    },
+    {
+      "start": "handleSchAttrCover(e,t){",
+      "end": ";var ZD=class",
+      "offset_unicode_codepoints": 6030539,
+      "length_unicode_codepoints": 1300,
+      "sha256": "ce53fc532259d3c6b362af3c8ac4428f8f3d240b28a1ff792881b3bf9f631066"
+    },
+    {
+      "start": "function m(T,E){if(!T)return!1;let w=E===",
+      "end": "x.hasNameSourceFallback=m;",
+      "offset_unicode_codepoints": 4256172,
+      "length_unicode_codepoints": 122,
+      "sha256": "b8295949385817477ccd0be301d4f92f51688528d60b1185a5fa4b080da5652b"
+    },
+    {
+      "start": "var ax={value:",
+      "end": ";var Mn=class",
+      "offset_unicode_codepoints": 5674075,
+      "length_unicode_codepoints": 69,
+      "sha256": "69c3bf2c7ba2aea888988f1c6cac1b57f051be2adb08f04dfab24933123a47f2"
+    }
+  ],
+  "differential": {
+    "cases": 125,
+    "scope": "Three isolated getters with controlled flat/base/cache stubs; not full loader or host",
+    "no_declared_value": "host getter empty string is deliberately retained as unknown prediction"
+  },
+  "real": {
+    "selection": {
+      "page_uuid": "e187997236cb4f72b65467e1c5f6316f",
+      "component_id": "e1170"
+    },
+    "fields": [
+      {
+        "key": "Manufacturer Part",
+        "instance_state": "null",
+        "device_state": "string",
+        "state": "predicted-candidate",
+        "predicted_value": "AMS1117-3.3",
+        "selected_layer": "device"
+      },
+      {
+        "key": "Manufacturer",
+        "instance_state": "null",
+        "device_state": "string",
+        "state": "predicted-candidate",
+        "predicted_value": "UMW(友台半导体)",
+        "selected_layer": "device"
+      },
+      {
+        "key": "Supplier Part",
+        "instance_state": "null",
+        "device_state": "string",
+        "state": "predicted-candidate",
+        "predicted_value": "C347222",
+        "selected_layer": "device"
+      },
+      {
+        "key": "Supplier",
+        "instance_state": "null",
+        "device_state": "string",
+        "state": "predicted-candidate",
+        "predicted_value": "LCSC",
+        "selected_layer": "device"
+      }
+    ],
+    "locator_checks": 8,
+    "source_unchanged": true
+  },
+  "host_verification": "not-run",
+  "context_verification": "not-established",
+  "design_use": "not-authorized",
+  "validation": {
+    "adapter_passed": 309,
+    "adapter_milliseconds": 21188.5448,
+    "adapter_log": ".runtime/r87/adapter.log",
+    "python": {
+      "initial": {"ran": 802, "passed": 800, "failed": 2, "seconds": 580.948, "log": ".runtime/r87/python-regression.log"},
+      "repair": "Two roundtrip tests now allocate temporary run directories under the current checkout .runtime on D:.",
+      "targeted_after_repair": {"ran": 22, "passed": 22, "seconds": 4.907, "log": ".runtime/r87/roundtrip-targeted.log"},
+      "full_after_repair": {"ran": 802, "passed": 802, "failed": 0, "seconds": 587.483, "log": ".runtime/r87/python-regression-final.log"}
+    },
+    "environment_repair": {
+      "initial_log": ".runtime/r87/python-regression.log",
+      "cause": "Loaded primary workspace environment; two roundtrip tests require temporary run path under this checkout .runtime. All paths remained D:.",
+      "corrected_env": "Dot source this checkout scripts/project-env.ps1",
+      "targeted": {
+        "tree": {
+          "passed": 11,
+          "seconds": 2.813
+        },
+        "stackup": {
+          "passed": 11,
+          "seconds": 2.811
+        }
+      },
+      "corrected_full_log": ".runtime/r87/python-regression-correct-env.log"
+    }
+  },
+  "experiment_repair": "First isolated getter harness used object methods without commas and failed syntax parsing; corrected harness passed. Production code unchanged by repair.",
+  "review": "Root self-review; delegated reviewer could not read task body, independent review not executed",
+  "publication": "Own source implementation, synthetic tests and sanitized summary only; installed code, source project and full runtime excluded"
+}

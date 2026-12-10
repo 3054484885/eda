@@ -2,6 +2,7 @@
 import {inspectNativeStaticArchiveV2,type NativeStaticV2Document} from './native-static-archive-v2.js';
 import {inspectNativeSchematicV2} from './native-schematic-inventory-v2.js';
 import type {NativeObject} from './native-records.js';
+import {predictNativeScalarAttributes} from './native-scalar-attributes.js';
 
 function object(value:unknown):value is NativeObject{return value!==null&&typeof value==='object'&&!Array.isArray(value);}
 function check(value:unknown,message:string):asserts value{if(!value)throw new Error(message);}
@@ -11,7 +12,7 @@ function meta(doc:NativeStaticV2Document|undefined){
   check(rows.length<=1,'Duplicate library META');return rows[0]??null;
 }
 
-export function inspectNativeLibraryBinding(source:string,page_uuid:string,component_id:string){
+export function inspectNativeLibraryBinding(source:string,page_uuid:string,component_id:string,scalar_context?:unknown){
   check(typeof page_uuid==='string'&&page_uuid.length>0&&typeof component_id==='string'&&component_id.length>0,'Explicit page and component identities required');
   const archive=inspectNativeStaticArchiveV2(source),inventory=inspectNativeSchematicV2(source);
   const component=inventory.components.find(c=>c.page_uuid===page_uuid&&c.id===component_id);
@@ -65,6 +66,7 @@ export function inspectNativeLibraryBinding(source:string,page_uuid:string,compo
     footprint:footprint?{uuid:footprint.uuid,head:footprint.head,meta:footprintMeta,pads}:null,
     instance_footprint:instanceFootprint,unresolved_instance_attributes:selectedUnresolved,
     number_comparison:{state:shortages.length?'incomplete':'matching-number-candidate',pairs,pin_only:pinOnly,pad_only:padOnly,shortages:[...new Set(shortages)]},
+    ...(scalar_context===undefined?{}:{scalar_prediction:predictNativeScalarAttributes(component,device,declaredSymbol,scalar_context)}),
     inheritance:'not-resolved',physical_pin_correspondence:'not-proven',datasheet_applicability:'not-verified',
     host_verification:'not-run',engineering_verification:'not-run',design_use:'not-authorized'};
 }

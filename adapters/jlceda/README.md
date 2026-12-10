@@ -1,5 +1,7 @@
 # 嘉立创专业版原生只读适配器 EDA-R1
 
+EDA-R87新增[普通字段静态预测](../../docs/eda/native-scalar-attributes-v1.md)：既有native-library-binding CLI显式启用四字段、三层来源预测；运行上下文/缓存前提未建立，不授权BOM/PCB或生成。
+
 EDA-R74新增[基座来源生成入口](../../docs/eda/evidence-schematic-consumption-v1.md)：TS编排消费不可变当前native/ENET引用，Python持既有锁至产物归档并支持完整回执重放。只有合成原理图链验证；同源身份、folder严格冲突、真实宿主及四层电源仍未验收。
 
 EDA-R73新增[原生原理图库存与来源绑定](../../docs/eda/native-schematic-inventory-v1.md)：`build/native-schematic-cli.js`读取受限宿主保存格式，保留原始记录、空载荷删除、属性缺失/null、实例和所选PART引脚；可选双来源包装接入现有ENET生成/装配入口。原生网络及跨源同工程关系未验证，活跃记录消费、真实宿主和四层电源闭环仍未完成。
