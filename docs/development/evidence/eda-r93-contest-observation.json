@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "official-contest-page-observation",
+  "observed_on": "2026-12-10",
+  "source": {
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "publisher": "嘉立创开源硬件平台活动页",
+    "retrieval": "当日搜索结果来自官方活动页域名；本轮直接打开页面失败，未取得原始HTML或签名快照。",
+    "source_bytes_captured": false,
+    "source_content_sha256": null
+  },
+  "normalized_observations": {
+    "event_window": "官方活动页检索结果显示赛事周期为2026-12-03至2027-02-12。",
+    "agent_track": "AI Agent赛道要求作品呈现可复现的模型运行证据，记录模型名称与版本、测试样例、预期结果和运行命令。",
+    "submission_expectations": [
+      "提交至少三个可运行测试案例。",
+      "提供中文README和验收说明。",
+      "维护GitHub开发记录并提交演示视频。",
+      "按官方要求发布赛事话题。"
+    ],
+    "task_definition": "与用户提供的赛题定义一致：从产品构想拆解需求并主动选择器件，输出可编辑EDA工程和制造资料，支持需求变更后保留锁定约束并复验。"
+  },
+  "evidence_limits": [
+    "这是对官方活动页检索结果的当日整理，不是网页原始字节快照。",
+    "直接打开页面失败；提交前仍应复核官方页面及附件，页面规则可能变化。",
+    "此观察仅支持规划审计，不代表项目符合参赛资格或通过赛事验收。"
+  ]
+}
