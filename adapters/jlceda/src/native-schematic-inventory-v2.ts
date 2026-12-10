@@ -4,7 +4,7 @@
  * against componentId + "-" + selected symbol pinId on the same page.
  */
 import {nativeIdentity,type NativeObject,type NativeLocator} from './native-records.js';
-import {inspectNativeStaticArchiveV2} from './native-static-archive-v2.js';
+import {inspectNativeStaticArchiveV2,inspectNativeStaticArchiveVersion,type NativeStaticV2Document,type NativeStaticV2Record,type NativeStaticV3Report} from './native-static-archive-v2.js';
 
 export interface NativeInventoryV2Attribute {key:string;value:unknown;value_state:'present'|'missing';locator:NativeLocator;association:'direct'|'instance-pin'|'symbol-part-default'|'unknown';parent_id:string;}
 export interface NativeInventoryV2Field {state:'missing'|'null'|'string'|'other';value:unknown;locator:NativeLocator|null;}
@@ -26,6 +26,11 @@ export interface NativeSchematicInventoryV2 {
   unresolved_instance_attributes:NativeInventoryV2UnresolvedInstanceAttribute[];
   network_membership:'unknown';host_verification:'not-run';engineering_verification:'not-run';unsupported_features:string[];
 }
+export interface NativeSchematicInventoryV3 extends Omit<NativeSchematicInventoryV2,'schema_version'|'profile_id'|'documents'> {
+  schema_version:3;profile_id:'jlceda-native-static-inventory-v3';documents:NativeStaticV3Report['documents'];
+  deleted_records:Array<{document_uuid:string;document_type:string;record:NativeStaticV3Report['documents'][number]['records'][number]}>;
+  deletion_semantics:'unique-record-static-observation-only';
+}
 function check(v:unknown,message:string):asserts v {if(!v)throw new Error(message);}
 function object(v:unknown):v is NativeObject {return v!==null&&typeof v==='object'&&!Array.isArray(v);}
 function id(row:{outer:NativeObject}):string {check(typeof row.outer.id==='string','Native atom id required');return row.outer.id;}
@@ -40,7 +45,7 @@ function noConnect(attributes:NativeInventoryV2Attribute[]):NativeInventoryV2Ins
   if(values.length!==1||values[0]!.value_state!=='present')return 'unknown';
   return values[0]!.value==='yes'||values[0]!.value==='1'?'yes':'unknown';
 }
-function inspectAttrs(doc:{doc_type:string;records:Array<{outer:NativeObject;payload:NativeObject;locator:NativeLocator}>}) {
+function inspectAttrs(doc:{doc_type:string;records:Array<{outer:NativeObject;payload:NativeObject;locator:NativeLocator}>},allowOrphans=false) {
   const rows=doc.records, owners=new Map(rows.map(r=>[id(r),r])), direct=new Map<string,NativeInventoryV2Attribute[]>(), unresolved:NativeInventoryV2Attribute[]=[], keysByTarget=new Map<string,Set<string>>();
   for(const row of rows.filter(r=>r.outer.type==='ATTR')) {
     const d=data(row), parent=d.parentId, key=d.key;
@@ -53,7 +58,7 @@ function inspectAttrs(doc:{doc_type:string;records:Array<{outer:NativeObject;pay
     const duplicateKey=empty?target:parent,seen=keysByTarget.get(duplicateKey)??new Set<string>();
     check(!seen.has(key),'Duplicate native attribute key for parent');seen.add(key);keysByTarget.set(duplicateKey,seen);
     if(owner||empty){const list=direct.get(target)??[];list.push(a);direct.set(target,list);continue;}
-    check(parent.includes('-'),'Unknown native attribute parent');
+    check(allowOrphans||parent.includes('-'),'Unknown native attribute parent');
     unresolved.push(a);
   }
   return {direct,unresolved};
@@ -61,15 +66,27 @@ function inspectAttrs(doc:{doc_type:string;records:Array<{outer:NativeObject;pay
 type ComponentPinCandidate={component:NativeInventoryV2Component;pin:NativeInventoryV2Pin};
 function candidateKey(component:NativeInventoryV2Component,pin:NativeInventoryV2Pin):string{return JSON.stringify([component.page_uuid,component.id,pin.id]);}
 export function inspectNativeSchematicV2(source:string):NativeSchematicInventoryV2 {
-  const parsed=inspectNativeStaticArchiveV2(source), symbols=new Map<string,{doc:any;parts:Set<string>;pins:NativeInventoryV2Pin[];docType:unknown}>(), components:NativeInventoryV2Component[]=[], unresolved_instance_attributes:NativeInventoryV2UnresolvedInstanceAttribute[]=[];
-  for(const doc of parsed.documents.filter(d=>d.doc_type==='SYMBOL')) {
-    const attrs=inspectAttrs(doc), parts=new Set(doc.records.filter(r=>r.outer.type==='PART').map(id));
+  return inspectInventory(source,2);
+}
+export function inspectNativeSchematicV3(source:string):NativeSchematicInventoryV3 {
+  return inspectInventory(source,3);
+}
+function inspectInventory(source:string,version:2):NativeSchematicInventoryV2;
+function inspectInventory(source:string,version:3):NativeSchematicInventoryV3;
+function inspectInventory(source:string,version:2|3):NativeSchematicInventoryV2|NativeSchematicInventoryV3 {
+  const parsed=version===2?inspectNativeStaticArchiveV2(source):inspectNativeStaticArchiveVersion(source,3);
+  const rawDocuments:NativeStaticV3Report['documents']=parsed.documents;
+  const documents:NativeStaticV2Document[]=rawDocuments.map(d=>({...d,records:d.records.filter((r):r is NativeStaticV2Record=>r.payload!==null)}));
+  const symbols=new Map<string,{doc:NativeStaticV2Document;parts:Set<string>;pins:NativeInventoryV2Pin[];docType:unknown}>(), components:NativeInventoryV2Component[]=[], unresolved_instance_attributes:NativeInventoryV2UnresolvedInstanceAttribute[]=[];
+  for(const doc of documents.filter(d=>d.doc_type==='SYMBOL')) {
+    const attrs=inspectAttrs(doc,version===3), parts=new Set(doc.records.filter(r=>r.outer.type==='PART').map(id));
+    if(version===3)for(const attribute of attrs.unresolved)unresolved_instance_attributes.push({attribute,resolution:'unresolved',candidate_instance_pins:[]});
     const metas=doc.records.filter(r=>r.outer.type==='META');check(metas.length<=1,'Duplicate native symbol META');
     const pins=doc.records.filter(r=>r.outer.type==='PIN').map(row=>{const part_id=nativeIdentity(data(row).partId,'pin part');check(parts.has(part_id),'Unknown native pin PART');const a=attrs.direct.get(id(row))??[];return {id:id(row),part_id,attributes:a,number:field(a,'Pin Number'),name:field(a,'Pin Name'),electrical_type:field(a,'Pin Type'),locator:row.locator};});
     symbols.set(doc.uuid,{doc,parts,pins,docType:metas.length&&object(data(metas[0]!))?data(metas[0]!).docType:null});
   }
-  for(const doc of parsed.documents.filter(d=>d.doc_type==='SCH_PAGE')) {
-    const attrs=inspectAttrs(doc), pageComponents:NativeInventoryV2Component[]=[];
+  for(const doc of documents.filter(d=>d.doc_type==='SCH_PAGE')) {
+    const attrs=inspectAttrs(doc,version===3), pageComponents:NativeInventoryV2Component[]=[];
     for(const row of doc.records.filter(r=>r.outer.type==='COMPONENT')) {
       const component_id=id(row), part_id=nativeIdentity(data(row).partId,'component part'), direct=attrs.direct.get(component_id)??[], symbolField=field(direct,'Symbol');
       const symbol_uuid=symbolField.state==='string'&&symbolField.value!==''?nativeIdentity(symbolField.value as string,'symbol uuid'):null, symbol=symbol_uuid?symbols.get(symbol_uuid):undefined, resolved=!!symbol&&symbol.parts.has(part_id), pins=resolved?symbol!.pins.filter(p=>p.part_id===part_id):[];
@@ -100,5 +117,8 @@ export function inspectNativeSchematicV2(source:string):NativeSchematicInventory
     }
     components.push(...pageComponents);
   }
-  return {schema_version:2,kind:'jlceda-native-schematic-inventory',profile_id:'jlceda-native-static-inventory-v2',source_sha256:parsed.source_sha256,documents:parsed.documents,components,unresolved_instance_attributes,network_membership:'unknown',host_verification:'not-run',engineering_verification:'not-run',unsupported_features:['electrical-connectivity','erc','physical-pin-mapping','host-open-save-reopen']};
+  const fields={kind:'jlceda-native-schematic-inventory' as const,source_sha256:parsed.source_sha256,components,unresolved_instance_attributes,network_membership:'unknown' as const,host_verification:'not-run' as const,engineering_verification:'not-run' as const,unsupported_features:['electrical-connectivity','erc','physical-pin-mapping','host-open-save-reopen']};
+  if(version===3)return {...fields,schema_version:3,profile_id:'jlceda-native-static-inventory-v3',documents:parsed.documents as NativeStaticV3Report['documents'],
+    deleted_records:parsed.documents.flatMap(d=>d.records.filter(r=>r.payload===null).map(record=>({document_uuid:d.uuid,document_type:d.doc_type,record}))),deletion_semantics:'unique-record-static-observation-only'};
+  return {...fields,schema_version:2,profile_id:'jlceda-native-static-inventory-v2',documents:parsed.documents};
 }

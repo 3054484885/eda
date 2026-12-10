@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R99",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline": "02fb8b8f68d3b6f9d9795e1461dc62f68f2a5123",
+  "challenge_source_check": "沿用用户赛题定义和已归档规则；本轮未重新联网核对，不声称实时规则更新。",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": ["A01专业版适配", "K01工程证据结构", "K02不可变来源", "S05模块复用前置"],
+    "actual_consumer": "v3原理图消费者保留真实删除记录，SCH-PCB消费者按精确身份和脚号核对R98封装覆盖。",
+    "next_business_consumer": "同源网络和原理图拓扑核对，继而真实宿主回读。",
+    "milestones": "R89/T06/M0-M6及完整赛事退出条件保持开放。"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "R96完整EPRJ3快照中的精确SCH/PCB字节，历史双层SHTC3；共享父快照记录实查。",
+    "performed_host_steps": [],
+    "performed_local_steps": ["显式原理图v3", "编译SCH-PCB对照CLI", "Python原文身份/脚号/定位核对", "合成失败测试"],
+    "result": "保留5条删除记录；4器件11脚形成身份与编号候选，另列1个非PART图纸符号。",
+    "gaps": ["没有证明SCH网络归属或铜连通", "物理pin-pad与有效继承未解", "宿主保存重开未验收", "正式四层电源未确定"]
+  },
+  "challenge_alignment": [
+    {"requirement":"构想拆解、自主选型及成本/结构约束", "status":"not-advanced", "evidence":"本轮未执行需求和主动选型。"},
+    {"requirement":"可编辑SCH/PCB/BOM和制造文件", "status":"not-validated", "evidence":"已有工程静态对照，未生成业务交付。"},
+    {"requirement":"保锁增量改版", "status":"not-validated", "evidence":"没有编辑工程。"},
+    {"requirement":"电气、可制造与关键指标复验", "status":"not-validated", "evidence":"身份/编号候选不能代替网络、DRC或仿真。"},
+    {"requirement":"完整案例与赛事演示", "status":"not-validated", "evidence":"双层历史开发样例，非完整业务案例。"}
+  ],
+  "paper_alignment": {"basis":"来源和派生表示分离的工程采用。", "limits":"没有论文算法复现、独立准确率或检索实验。"},
+  "publication_scope": {"included":"代码、合成失败测试、合同及脱敏反馈。", "excluded":"真实工程与UUID、完整报告、私有记录、runtime、索引和备份。", "review_limit":"根代理集成审查及实际运行，非人类独立标注。"},
+  "evidence_refs": ["docs/eda/native-sch-pcb-correspondence-v1.md", "docs/progress/2026-12-10-EDA-R99.json"]
+}
