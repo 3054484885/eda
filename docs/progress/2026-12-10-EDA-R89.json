@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R89",
+  "date": "2026-12-10",
+  "title": "完整本地候选校验与宿主运行边界调查",
+  "status": "in_progress",
+  "scope": "推进合成完整目录到官方宿主往返；当前只完成新候选生成、逐文件格式检查和运行配置只读核查，退出条件尚未满足。",
+  "work_completed": [
+    "在D盘私有runtime新生成三文件候选，离线4引脚网络比较匹配。",
+    "官方校验父配置2条与图页38条记录，各0错误0警告1条信息。",
+    "官方open帮助确认EPRJ3路径接口；mode/config查询确定ONLINE和C盘默认工程/库路径。"
+  ],
+  "problems": [
+    "完整工程打开、保存、重开和新回读未执行。",
+    "单文件父引用各有REF_UNVERIFIABLE；manifest与完整工程未验证。",
+    "全D盘项目运行覆盖未证明；ONLINE模式不能通过官方mode switch切换；CLI缓存错误仍在。"
+  ],
+  "solutions": [
+    "保留单文件信息项，准确区分离线目录一致与宿主工程验收。",
+    "不修改用户全局配置、不盲开工程；继续调查受支持的D盘项目运行覆盖。"
+  ],
+  "validation": [
+    "当前候选生成返回consistent-candidate及matching-candidate，4引脚；均非host verified。",
+    "官方format validate业务结果与原始输出保留于私有runtime。",
+    "只读查询和逐文件检查各进程退出码0；原始响应集合SHA256已公开记录。"
+  ],
+  "remaining_limits": [
+    "工作包进行中，M0-M6及赛题未验收。",
+    "没有真实四层电源、PCB/BOM/制造、仿真或保锁改版验收。",
+    "没有测量实际缓存写入位置；不宣称C盘无写入。"
+  ],
+  "research_basis": [
+    "平台接入与工程验证，不是DocEDA/MuaLLM/BEIR/Lost in the Middle/Hardware Descriptions算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/local-project-roundtrip-r89.md",
+    "docs/development/evidence/eda-r89-local-project.json",
+    "docs/development/audits/eda-r89-alignment.json"
+  ],
+  "next_goals": [
+    "查明支持的D盘工程运行和缓存路径覆盖，再执行官方宿主打开/保存/重开/新回读。",
+    "待正式四层电源案例确定后，核对来源许可、完整目录、层叠和同源原理图/PCB。"
+  ]
+}

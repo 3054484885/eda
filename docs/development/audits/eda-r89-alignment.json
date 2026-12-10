@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R89",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "plan": {
+    "components": [
+      "A01 Professional adapter",
+      "S06 schematic generation",
+      "E06 project qualification"
+    ],
+    "progress": "Generated a fresh three-file local candidate and separately validated SCH parent and SCH_PAGE; observed host mode/directory constraints.",
+    "exit": "Official open/save/reopen/readback remains unfulfilled; M0-M6 remain open.",
+    "state": "aligned-incomplete"
+  },
+  "platform": {
+    "next": "Resolve supported all-D project runtime before local host roundtrip.",
+    "project_writes": "Local synthetic generator on D: only; no host project write",
+    "performed": [
+      "open help",
+      "mode query",
+      "config query",
+      "format validate ecfg",
+      "format validate esch2",
+      "persistence API search"
+    ],
+    "target": "嘉立创EDA专业版",
+    "official_cli": "4.1.117.3627a1cf"
+  },
+  "contest": {
+    "editable_schematic_and_four_layer_pcb": "not-accepted",
+    "bom_manufacturing": "not-accepted",
+    "basis": "User-supplied frozen definition; no new rules-page verification in R89",
+    "state": "incomplete",
+    "locked_incremental_change": "not-accepted",
+    "wish_and_active_selection": "not-accepted",
+    "electrical_manufacturing_metrics": "not-accepted"
+  },
+  "paper_alignment": {
+    "kind": "Engineering platform integration",
+    "claims": "No paper establishes source-format or runtime correctness.",
+    "algorithms_reproduced": []
+  },
+  "publication": {
+    "included": "First-party Chinese report, stage audit, sanitized observed summary",
+    "excluded": "Runtime project, full raw CLI output, session/user identifiers, source papers, authority objects and caches"
+  },
+  "evidence_refs": [
+    "docs/eda/local-project-roundtrip-r89.md",
+    "docs/development/evidence/eda-r89-local-project.json"
+  ]
+}

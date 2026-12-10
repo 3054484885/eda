@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R89",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "cli_version": "4.1.117.3627a1cf",
+  "private_observations_sha256": "f65209e9d9f845e6085b275eeaaca239c623f2d3cc17a79f328cdf68c8d73d93",
+  "private_artifacts": ".runtime/r89 on D:; excluded from publication",
+  "generation": {
+    "input": "examples/jlceda/schematic-source-v1.json",
+    "files": 3,
+    "pin_net_comparison": "matching-candidate",
+    "disk_consistency": "consistent-candidate",
+    "host_verification": "not-run",
+    "pins": 4
+  },
+  "official_validation": {
+    "esch2": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "field": "META.schematic",
+      "code": "REF_UNVERIFIABLE",
+      "records": 38
+    },
+    "manifest": "not-validated",
+    "whole_project": "not-validated",
+    "ecfg": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "field": "META.board",
+      "code": "REF_UNVERIFIABLE",
+      "records": 2
+    }
+  },
+  "host_configuration": {
+    "actual_cache_write_locations": "not-measured",
+    "configured_library_directory_drive": "C:",
+    "global_help_online_switch": "not-supported",
+    "save_reload": "not-run",
+    "configured_project_directory_drive": "C:",
+    "configuration_mutations": "none",
+    "project_open": "not-run",
+    "open_help_supports_eprj3_path": true,
+    "mode": "ONLINE"
+  },
+  "limits": [
+    "Help is not runtime roundtrip evidence.",
+    "C: defaults do not prove that an explicit D: project would be written to C:; all-D runtime coverage remains unproven.",
+    "The synthetic two-terminal fixture is not a power product or four-layer board.",
+    "No paper algorithm, model accuracy, engineering or contest acceptance established."
+  ]
+}
