@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R110",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "baseline": "6cdfaf27a46e40c567198e133221e5c5104cb626",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "T06专业版真实宿主接入",
+      "M0–M6实际平台验收前置"
+    ],
+    "actual_consumer": "官方普通宿主的启动资格判断，拒绝用不覆盖根路径的参数进入写入。",
+    "next_business_consumer": "工程副本正常打开/保存/关闭/重开/回读",
+    "milestones": "M0–M6继续开放"
+  },
+  "paper_alignment": {
+    "basis": "工程平台调查；不把治理/启动路径决定归为论文结论。",
+    "limits": "本轮没有论文方法复现、模型推理或准确率测量。"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "用户提供且签名有效的4.1.128安装包",
+    "performed_local_steps": [
+      "C源只读复制D并核哈希",
+      "离线选择提取七文件",
+      "配置/目录/桥身份启动顺序静态核查"
+    ],
+    "performed_host_steps": [],
+    "result": "全D普通启动资格未建立",
+    "gaps": [
+      "动态写入位置",
+      "真实宿主保存重开",
+      "完整四层电源",
+      "制造与保锁改版"
+    ]
+  },
+  "challenge_source_check": "2026-12-10实际HTTP 200 HTML，dirGoal匹配用户定义，观察至少3个可运行测试案例；指纹见公开证据摘要。",
+  "challenge_alignment": [
+    {
+      "requirement": "构想拆解/自主选型/成本结构",
+      "status": "not-validated",
+      "evidence": "未执行"
+    },
+    {
+      "requirement": "可编辑SCH/PCB/BOM/制造文件",
+      "status": "not-validated",
+      "evidence": "未生成或修改"
+    },
+    {
+      "requirement": "原工程保锁增量改版",
+      "status": "not-validated",
+      "evidence": "未执行"
+    },
+    {
+      "requirement": "电气/可制造/关键指标复验",
+      "status": "not-validated",
+      "evidence": "未执行"
+    },
+    {
+      "requirement": "完整案例和演示",
+      "status": "not-validated",
+      "evidence": "正式四层电源未指定"
+    }
+  ],
+  "publication_scope": {
+    "included": "中文静态结论、文件指纹、偏移、阶段反馈及审计。",
+    "excluded": "安装包、第三方代码、完整片段、网页、工具及缓存/日志。",
+    "review_limit": "根代理核查；独立审查未执行，无人审或工程认证。"
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r110-installer-paths.json",
+    "docs/eda/installer-path-review-r110.md",
+    "docs/progress/2026-12-10-EDA-R110.json"
+  ]
+}

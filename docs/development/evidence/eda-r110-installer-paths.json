@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R110",
+  "date": "2026-12-10",
+  "scope": "官方专业版4.1.128安装包有限静态路径调查",
+  "installer": {
+    "filename": "lceda-pro-windows-x64-4.1.128.exe",
+    "bytes": 238240936,
+    "sha256": "3976389f78bcae0379d1094f87e4f745ddb66820a13d757209ce0e58be5587fc",
+    "source_copy_hash_equal": true,
+    "authenticode_status": "Valid",
+    "signer_subject": "CN=深圳嘉立创科技集团股份有限公司, O=深圳嘉立创科技集团股份有限公司, L=深圳, S=广东, C=CN, OID.1.3.6.1.4.1.311.60.2.1.1=Shenzhen, OID.1.3.6.1.4.1.311.60.2.1.2=Guangdong, OID.1.3.6.1.4.1.311.60.2.1.3=CN, SERIALNUMBER=91440300795432869Y, OID.2.5.4.15=Private Organization",
+    "signer_thumbprint": "554242183AF9D1A827CEB5E139843622DC22761D",
+    "executed": false
+  },
+  "version": "4.1.128.eafc08c8.4d2fa1, 12/09/2026",
+  "app_sha256": "65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57",
+  "old_app_sha256": "a80e434ca9c01b0c6986acd6a82b6709247555a624194c5a3de5388b795e7796",
+  "extraction": {
+    "tool": "innoextract 1.9 Windows",
+    "origin": "https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip",
+    "container_data_version": "6.1.0 (unicode)",
+    "flags": [
+      "--extract",
+      "--test",
+      "--no-extract-unknown",
+      "--output-dir D:/gptwork/eda-core/eda/.runtime/r110/extracted",
+      "seven explicit include paths"
+    ],
+    "exit_code": 0,
+    "selected_file_count": 7,
+    "initial_attempt": "forward slash include returned zero with no files; corrected per Windows separator documentation",
+    "files": [
+      {
+        "relative_path": "app/resources/app/app.js",
+        "bytes": 3359108,
+        "sha256": "65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57"
+      },
+      {
+        "relative_path": "app/resources/app/cli-node.js",
+        "bytes": 2470582,
+        "sha256": "980c1853bf80e7c8a2cd026e18e49d89085dba493c3382a1b263e554b11c69d1"
+      },
+      {
+        "relative_path": "app/resources/app/editor.ini",
+        "bytes": 506,
+        "sha256": "0fc263c071a3ed505f2e5c88952b0c777acb6515e27f95df15f9702471b9436c"
+      },
+      {
+        "relative_path": "app/resources/app/package.json",
+        "bytes": 240,
+        "sha256": "6a573273795719d6240a2fc14c5c2ea0dfab1a7db44c54db93d163a5f062e74b"
+      },
+      {
+        "relative_path": "app/resources/app/version.txt",
+        "bytes": 36,
+        "sha256": "12f27b5030245e4d440dae425a36e48256350dff4c41c6e5414b511d7f6e8527"
+      },
+      {
+        "relative_path": "app/docs/easyeda-cli.md",
+        "bytes": 7785,
+        "sha256": "acadd20e46dbd43095113fa1fbe615ced8199d0508a58b9cb880ad4110747ac2"
+      },
+      {
+        "relative_path": "app/docs/cli-for-ai.md",
+        "bytes": 5551,
+        "sha256": "d324a6e073301968f680d388b49ea90e0a9e100214a69522b1325687332882e8"
+      }
+    ],
+    "tool_artifacts": [
+      {
+        "relative_path": "innoextract-1.9-windows.zip",
+        "bytes": 520705,
+        "sha256": "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065"
+      },
+      {
+        "relative_path": "tools/innoextract/innoextract.exe",
+        "bytes": 1218560,
+        "sha256": "946bd06d8b3722a791fea4d84f496139eef6faef61640924cb72f5f1998a68e1"
+      },
+      {
+        "relative_path": "tools/innoextract/doc/innoextract.txt",
+        "bytes": 26588,
+        "sha256": "7b8a8c2d7fdbe98e1deda935e2143a237047f277fdc08f29a19c869e2c5458ba"
+      },
+      {
+        "relative_path": "extraction-selected.log",
+        "bytes": 324,
+        "sha256": "ffce8d5947c123a41a15230b42563801395d00b81d16553cef44895e4d4020f3"
+      },
+      {
+        "relative_path": "inno-list.txt",
+        "bytes": 44393,
+        "sha256": "3a79dc79ce7b12ac3a44573d96027d375bbb81beb51304e510af803f427936b4"
+      },
+      {
+        "relative_path": "challenge.html",
+        "bytes": 146569,
+        "sha256": "261547c4dcdf3f67ba8f39a03bcd5211bb889453f16f8e7d98c87156225fa69e"
+      }
+    ]
+  },
+  "static_method": "read bytes and literal static inspection; vendor JS not executed",
+  "offset_encoding": "zero-based UTF-8 bytes",
+  "term_locations": [
+    {
+      "term": "function hi(",
+      "count": 1,
+      "byte_offsets": [
+        1433917
+      ]
+    },
+    {
+      "term": "function i6(",
+      "count": 1,
+      "byte_offsets": [
+        1477490
+      ]
+    },
+    {
+      "term": "$S=hi(\"documents\")",
+      "count": 1,
+      "byte_offsets": [
+        1479672
+      ]
+    },
+    {
+      "term": "pae=(()=>",
+      "count": 1,
+      "byte_offsets": [
+        1479691
+      ]
+    },
+    {
+      "term": "Zt=st.default.join($S,m3)",
+      "count": 1,
+      "byte_offsets": [
+        1479920
+      ]
+    },
+    {
+      "term": "Qt=_S&&g3?.configFile",
+      "count": 1,
+      "byte_offsets": [
+        1480614
+      ]
+    },
+    {
+      "term": "function q5()",
+      "count": 1,
+      "byte_offsets": [
+        988253
+      ]
+    },
+    {
+      "term": "function k$()",
+      "count": 1,
+      "byte_offsets": [
+        988305
+      ]
+    },
+    {
+      "term": "function eL()",
+      "count": 1,
+      "byte_offsets": [
+        988661
+      ]
+    },
+    {
+      "term": "Ze()||KI.app.setPath(\"userData\",Pi)",
+      "count": 1,
+      "byte_offsets": [
+        988699
+      ]
+    },
+    {
+      "term": "wr()||i6()",
+      "count": 1,
+      "byte_offsets": [
+        1481196
+      ]
+    },
+    {
+      "term": "eL();let t=Mq(",
+      "count": 1,
+      "byte_offsets": [
+        3348181
+      ]
+    },
+    {
+      "term": "function v$()",
+      "count": 1,
+      "byte_offsets": [
+        984036
+      ]
+    },
+    {
+      "term": "function xo(",
+      "count": 1,
+      "byte_offsets": [
+        983285
+      ]
+    },
+    {
+      "term": "DSH_EDA_CLI_CONFIG_FILE",
+      "count": 1,
+      "byte_offsets": [
+        984166
+      ]
+    },
+    {
+      "term": "user-data-dir",
+      "count": 1,
+      "byte_offsets": [
+        3310569
+      ]
+    },
+    {
+      "term": "portable",
+      "count": 0,
+      "byte_offsets": []
+    },
+    {
+      "term": "LCEDA_CLI_CTX",
+      "count": 3,
+      "byte_offsets": [
+        3344495,
+        3348014,
+        3351324
+      ]
+    },
+    {
+      "term": "function Mq(",
+      "count": 1,
+      "byte_offsets": [
+        3259992
+      ]
+    }
+  ],
+  "ordinary_paths": {
+    "root": "join(app.getPath(documents),LCEDA-Pro)",
+    "local_root": "join(app.getPath(home),AppData,Local,LCEDA-Pro) on Windows",
+    "config": "root/config.json",
+    "database": "root/database/web.db",
+    "logs": "root/logs",
+    "user_data": "local_root/cache.<arch>.3",
+    "model_cache": "local_root/cache.model.2",
+    "updater": "local_root/updater"
+  },
+  "findings": [
+    "普通根仍来自Electron Documents/home；独立数据库/日志/缓存路径。",
+    "非嵌入初始化显式设置userData；--user-data-dir单独不建立全D。",
+    "嵌入configFile仅配置文件，未证明覆盖所有根；未启用。",
+    "旧版所见上下文directory路径分支在新版所查路径模块未见；全文件无.directory字面访问，不能排除其他动态机制。"
+  ],
+  "official_challenge_observation": {
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "date": "2026-12-10",
+    "http_status": 200,
+    "html_sha256": "261547c4dcdf3f67ba8f39a03bcd5211bb889453f16f8e7d98c87156225fa69e",
+    "html_bytes": 146569,
+    "goal_matches_user_definition": true,
+    "three_runnable_tests_requirement_present": true
+  },
+  "host_operations": [],
+  "vendor_js_executed": false,
+  "production_behavior_changed": false,
+  "dynamic_write_monitoring": false,
+  "tests_this_stage": "not run; documentation/static investigation only",
+  "independent_review": "task body omitted by gateway; reviewer reports no file reads/tests/review",
+  "private_evidence_root": "D:/gptwork/eda-core/eda/.runtime/r110",
+  "conclusion": "No supported ordinary all-D startup configuration established in selected files; normal host roundtrip not performed.",
+  "limits": [
+    "有限静态观测不是所有配置不可能的证明。",
+    "安装器/源码签名与哈希不证明工程能力。",
+    "未验证新版本CLI运行时、ERC/DRC、制造、仿真或保锁改版。",
+    "用户正式四层电源案例未提供。"
+  ]
+}
