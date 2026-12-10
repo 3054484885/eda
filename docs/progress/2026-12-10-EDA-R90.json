@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R90",
+  "date": "2026-12-10",
+  "title": "真实原理图页的批量库声明与缺口观测",
+  "status": "in_progress",
+  "scope": "扩展现有单器件库观测为显式整页批量入口，保持逐器件结果和资格边界；模块理解、归档重放、生成授权和M0-M6未完成。",
+  "work_completed": [
+    "复用静态/库存解析结果，新增inspectNativeLibraryPage；原单器件输出保持。",
+    "CLI增加显式all-components true，与component-id互斥；保留全部器件及缺口，硬错误整体拒绝。",
+    "已见真实开发页取得125组件，52编号候选、73不足；6504处原文定位回查相等，原件未改。"
+  ],
+  "problems": [
+    "过去按器件重复解析源文件，缺少完整页的库关联缺口清单。",
+    "真实页含非普通符号、缺封装、引脚覆盖、重复焊盘和符号引用冲突，不能全部当成功。",
+    "正常宿主全D路径缺口仍在；本轮静态结果没有建立实际库缓存或继承上下文。"
+  ],
+  "solutions": [
+    "现有入口增加批量选择、共享解析与完整逐项输出，未知不静默丢弃。",
+    "候选/不足分开计数，未建立BOM/PCB资格；上下文假设保持not-established。",
+    "保留R89宿主问题，推进可独立执行的真实原件静态理解；没有使用嵌入分支替代正常宿主。"
+  ],
+  "validation": [
+    "TypeScript全量316/316通过，含7项新测试，24610.0033毫秒；日志.runtime/r90/adapter-tests.log。",
+    "Python全量802/802通过，548.569秒，进程退出码0；日志.runtime/r90/python-tests.log。",
+    "真实页报告4914646字节，125组件、6504处locator回查相等、原件哈希不变。",
+    "125器件批量完整payload与逐次单器件API全部相等，逐项比较耗时132751.3954毫秒；这不是独立算法、准确率或规范性能基准。",
+    "阶段反馈结构校验通过不证明叙述和工程正确；本轮未观测GitHub CI状态。"
+  ],
+  "remaining_limits": [
+    "批量不是自动模块边界、网络拓扑或物理pin-pad验证。",
+    "批量JSON尚无不可变归档重放/检索索引/生成授权消费合同。",
+    "正式四层电源、官方宿主往返、BOM/制造、仿真和保锁改版仍未验收。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发结构与来源分层；批量接口和预算属于工程决定。",
+    "本轮没有MuaLLM/BEIR/Lost in the Middle效果实验或论文算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/native-library-page-v1.md",
+    "docs/development/evidence/eda-r90-native-library-page.json",
+    "docs/development/audits/eda-r90-alignment.json"
+  ],
+  "next_goals": [
+    "将批量观测通过版本化合同接入既有不可变归档、重放与显式模块消费者。",
+    "逐项解释真实页引脚覆盖和库关联冲突，在正常宿主上核对上下文。",
+    "解决全D宿主运行后验证工程打开/保存/重开/回读，待正式四层电源案例确定后做实际迁移。"
+  ]
+}

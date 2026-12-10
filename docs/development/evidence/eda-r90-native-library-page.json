@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R90",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "kind": "native-library-page-development-evidence",
+  "real_development_observation": {
+    "source_sha256": "61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab",
+    "page_uuid": "e187997236cb4f72b65467e1c5f6316f",
+    "counts": {
+      "components": 125,
+      "matching_number_candidates": 52,
+      "incomplete_number_comparisons": 73,
+      "unresolved_page_attributes": 0
+    },
+    "report_bytes": 4914646,
+    "report_sha256": "031ffb4a30cf9cc97a28f3099cfc73d7addf3b659405ad2895547b7eed5d4549",
+    "source_unchanged": true,
+    "source_locators_checked": 6504,
+    "historical_U10_payload_equal": true,
+    "number_shortages": {
+      "unsupported-symbol-document-kind": 64,
+      "missing-footprint-reference": 64,
+      "empty-pad-inventory": 64,
+      "pin-pad-number-set-difference": 64,
+      "unresolved-effective-pin-attributes": 5,
+      "duplicate-pad-number": 2,
+      "instance-device-symbol-not-matched": 4
+    },
+    "elapsed_ms": 1344.5185,
+    "scope": "Observed development source, no host, no independent accuracy or module boundary validation"
+  },
+  "implementation": {
+    "input_budget_bytes": 4194304,
+    "new_test": "adapters/jlceda/test/native-library-page.test.mjs",
+    "serialized_report_limit_bytes": 67108864,
+    "cli": "adapters/jlceda/src/native-library-binding-cli.ts",
+    "page_component_limit": 512,
+    "source": "adapters/jlceda/src/native-library-binding.ts",
+    "fingerprints": {
+      "adapters/jlceda/test/native-library-page.test.mjs": "8277be9ada8d3d353d8d6d86b299b4ba5d34c741db40592487175308b512c00a",
+      "adapters/jlceda/src/native-library-binding.ts": "a2fbc504dcf339fa3f06d45d4a0686d2b5db5d96e0f4b8a28d5dc5c45cf6f9ff",
+      "adapters/jlceda/src/native-library-binding-cli.ts": "fa625bde83f7f85566a93781a7112c3f858c75c2c0abf4f5a501fde958214eae"
+    }
+  },
+  "verification": {
+    "review": "Root AI integration audit; no independent human or blind evaluation",
+    "full_single_component_equivalence": {
+      "checked_components": 125,
+      "full_payload_equivalence": true,
+      "elapsed_ms": 132751.3954,
+      "independent_implementation": false,
+      "scope": "Batch vs existing single-component API on the same seen development source; not independent accuracy"
+    },
+    "python": {
+      "seconds": 548.569,
+      "process_exit_code": 0,
+      "tests": 802,
+      "log": ".runtime/r90/python-tests.log",
+      "failed": 0,
+      "passed": 802
+    },
+    "typescript": {
+      "tests": 316,
+      "log": ".runtime/r90/adapter-tests.log",
+      "failed": 0,
+      "duration_ms": 24610.0033,
+      "passed": 316
+    },
+    "ci": "not-observed; local checks only"
+  },
+  "limits": [
+    "Batch library declarations are not automatic module boundaries or topology.",
+    "Matching numbers are not physical pin correspondence, BOM or PCB authorization.",
+    "Scalar outputs retain unestablished runtime assumptions.",
+    "No new immutable archival/replay contract or index integration.",
+    "Official host all-D startup and save/reopen remain unverified.",
+    "Source project and raw batch output are not public."
+  ],
+  "publication": "First-party implementation, synthetic tests, Chinese docs and sanitized evidence only"
+}

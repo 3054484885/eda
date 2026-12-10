@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R90",
+  "date": "2026-12-10",
+  "status": "in_progress",
+  "plan": {
+    "actual_consumer": "Existing native-library-binding CLI, explicitly selected full schematic page",
+    "milestones": "M0-M6 remain open",
+    "experiments": [
+      "E06 development-source consistency only"
+    ],
+    "components": [
+      "K01 native engineering understanding",
+      "K02 source identity/provenance",
+      "S05 module and library discovery"
+    ],
+    "state": "aligned-incomplete",
+    "progress": "Shared parsing now returns every selected-page component declaration and shortage; generation/archival consumers remain incomplete."
+  },
+  "platform": {
+    "input": "Frozen native source archive from existing development project",
+    "gap": "R89 all-D normal host runtime not proven",
+    "same_platform": "Reuses native static v2, native schematic v2 and existing binding/scalar rules",
+    "save_reopen": "not-run",
+    "performed_host_steps": [],
+    "target": "嘉立创EDA专业版"
+  },
+  "contest": {
+    "real_four_layer_case": "not-supplied",
+    "basis": "User-supplied frozen official wish-development definition; no new live rules verification",
+    "locked_incremental_revision": "not-accepted",
+    "wish_and_active_selection": "not-accepted",
+    "editable_schematic_pcb_bom_manufacturing": "not-accepted",
+    "state": "incomplete",
+    "electrical_manufacturing_key_metrics": "not-accepted"
+  },
+  "paper_alignment": {
+    "DocEDA_HardwareDescriptions": "Representation and provenance motivation only, not algorithm reproduction",
+    "MuaLLM_BEIR_LostInTheMiddle": "No new model/retrieval accuracy or context experiment",
+    "engineering_choices": "Batch interface, shared parsing, limits and fail-closed behavior are project decisions"
+  },
+  "publication": {
+    "included": "First-party code/tests/documentation and sanitized counts/hashes",
+    "excluded": "Original source archive, complete binding payloads/locators, installed code, authority objects/records, caches"
+  },
+  "evidence_refs": [
+    "docs/eda/native-library-page-v1.md",
+    "docs/development/evidence/eda-r90-native-library-page.json",
+    "docs/eda/local-project-roundtrip-r89.md"
+  ]
+}

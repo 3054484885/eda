@@ -1,8 +1,8 @@
 /** Source declarations only: does not resolve instance inheritance or certify pin-pad mapping. */
-import {inspectNativeStaticArchiveV2,type NativeStaticV2Document} from './native-static-archive-v2.js';
-import {inspectNativeSchematicV2} from './native-schematic-inventory-v2.js';
+import {inspectNativeStaticArchiveV2,type NativeStaticV2Document,type NativeStaticV2Report} from './native-static-archive-v2.js';
+import {inspectNativeSchematicV2,type NativeSchematicInventoryV2,type NativeInventoryV2Component} from './native-schematic-inventory-v2.js';
 import type {NativeObject} from './native-records.js';
-import {predictNativeScalarAttributes} from './native-scalar-attributes.js';
+import {predictNativeScalarAttributes,SCALAR_CONTEXT} from './native-scalar-attributes.js';
 
 function object(value:unknown):value is NativeObject{return value!==null&&typeof value==='object'&&!Array.isArray(value);}
 function check(value:unknown,message:string):asserts value{if(!value)throw new Error(message);}
@@ -17,6 +17,13 @@ export function inspectNativeLibraryBinding(source:string,page_uuid:string,compo
   const archive=inspectNativeStaticArchiveV2(source),inventory=inspectNativeSchematicV2(source);
   const component=inventory.components.find(c=>c.page_uuid===page_uuid&&c.id===component_id);
   check(component,'Selected schematic component not found');
+  return inspectBinding(archive,inventory,component,scalar_context);
+}
+
+/** Internal parsed data only; callers cannot supply model-authored observations. */
+function inspectBinding(archive:NativeStaticV2Report,inventory:NativeSchematicInventoryV2,
+  component:NativeInventoryV2Component,scalar_context?:unknown){
+  const {page_uuid,id:component_id}=component;
   const shortages:string[]=[],documents=new Map(archive.documents.map(d=>[d.uuid,d]));
   const attr=(key:string)=>component.attributes.find(a=>a.key===key)??null;
   const getDoc=(uuid:string|null,type:string)=>{
@@ -69,4 +76,31 @@ export function inspectNativeLibraryBinding(source:string,page_uuid:string,compo
     ...(scalar_context===undefined?{}:{scalar_prediction:predictNativeScalarAttributes(component,device,declaredSymbol,scalar_context)}),
     inheritance:'not-resolved',physical_pin_correspondence:'not-proven',datasheet_applicability:'not-verified',
     host_verification:'not-run',engineering_verification:'not-run',design_use:'not-authorized'};
+}
+
+/** Page-wide declarations for module discovery; no implicit module boundary or BOM. */
+export function inspectNativeLibraryPage(source:string,page_uuid:string,scalar_context?:unknown){
+  check(typeof page_uuid==='string'&&page_uuid.length>0,'Explicit page identity required');
+  check(scalar_context===undefined||scalar_context===SCALAR_CONTEXT,'Explicit supported scalar context assumption required');
+  const archive=inspectNativeStaticArchiveV2(source),inventory=inspectNativeSchematicV2(source);
+  check(archive.documents.some(d=>d.uuid===page_uuid&&d.doc_type==='SCH_PAGE'),'Selected schematic page not found');
+  const selected=inventory.components.filter(c=>c.page_uuid===page_uuid);
+  check(selected.length<=512,'Page library component budget exceeded');
+  // Both parsers run a fixed number of times per page, rather than once per component.
+  // Any parser/binding error rejects the entire operation; do not silently skip a component.
+  const bindings=selected.map(c=>inspectBinding(archive,inventory,c,scalar_context));
+  const document=archive.documents.find(d=>d.uuid===page_uuid)!;
+  const offsets=new Set(document.records.map(r=>r.locator.byte_start));
+  const unresolved=inventory.unresolved_instance_attributes.filter(r=>offsets.has(r.attribute.locator.byte_start));
+  const matching=bindings.filter(b=>b.number_comparison.state==='matching-number-candidate').length;
+  const result={schema_version:1,kind:'jlceda-native-library-page',state:'observed',source_sha256:archive.source_sha256,
+    selection:{page_uuid},coverage:'selected-page-static-components-only',
+    counts:{components:bindings.length,matching_number_candidates:matching,incomplete_number_comparisons:bindings.length-matching,
+      unresolved_page_attributes:unresolved.length},
+    bindings,unresolved_instance_attributes:unresolved,
+    module_boundary:'not-inferred',network_membership:'unknown',inheritance:'not-resolved',
+    physical_pin_correspondence:'not-proven',datasheet_applicability:'not-verified',
+    host_verification:'not-run',engineering_verification:'not-run',design_use:'not-authorized'};
+  check(Buffer.byteLength(JSON.stringify(result),'utf8')<=64*1024*1024,'Page library report exceeds 64 MiB budget');
+  return result;
 }
