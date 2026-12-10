@@ -185,3 +185,6 @@ EDA-R7 新增 [模块/手册字段证据包](../knowledge/module-evidence-v1.md)
 EDA-R7实现1cd9a669d0cd2cad996ad67f1527b47316baebf6已核对远端main；Actions48100557996运行/job报告completed/success，API步骤详情仍有未收敛状态，见 [发布回执](../development/evidence/eda-r7-publication.json)。本地235项Python及16步实际CLI结果独立保留；汇总状态不替代逐步骤确认。
 
 EDA-R12实现6dd7171bd6e2910619a31190f8c2ced7a38bbb6a已核对远端main；Actions48129983398/job147703238078及全部返回步骤completed/success，见 [发布回执](../development/evidence/eda-r12-publication.json)。本机新鲜只读预检仍无可连接宿主会话；真实工程读取/复制、保存重开与四层电源案例尚未验收。
+
+
+2026-12-10 EDA-R105 [失败研究反馈](../progress/2026-12-10-EDA-R105.md)：三组相同候选池、九次尝试中一次超长未推理；八次实际推理完整值集合均未匹配。固定键覆盖3/3，来源接收1/3但五引脚全错。隔离证据包保持待审、区间消费者拒绝并恢复重放；不能扩大为通用引脚语义或EDA写入验证。下一步冻结多文档关系任务并比较结构抽取与模型，停止在这三题上反复调格式；嘉立创专业版正常全D、保存重开与正式四层电源仍开放。
