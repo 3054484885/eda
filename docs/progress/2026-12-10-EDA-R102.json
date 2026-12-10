@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R102",
+  "date": "2026-12-10",
+  "title": "结构化手册证据与限定Schema的开发对照",
+  "status": "in_progress",
+  "scope": "固定三项已见任务，新增九次本地模型运行，分离输入结构与输出语法约束；不关闭M2或EDA验收。",
+  "work_completed": [
+    "新增结构/通用、原始/限定、结构/限定三组；运行前冻结输入、Schema、预期及配置，原始/通用复用R101。",
+    "保留既有表格小数点和空格错误，未手工修正；限定键/单位和缺证关联，不枚举正确值。",
+    "原始输出、独立校验和全部失败通过既有pipeline-run/unverified归档。"
+  ],
+  "problems": [
+    "结构/限定仅供电题完整字段集合符合预期；引脚题仍漏中心焊盘，九次引用全部未逐字匹配。",
+    "两份限定Schema缺证输出违反anyOf，但推理进程仍退出0；未定位运行器转换根因。",
+    "stderr sampler seed为4294967295，与请求seed42不同；实际temp0 greedy，不声称随机种子有效固定。",
+    "原始基线非同期重跑，结构输入同时增加内容和长度；单次已见任务不能得出因果或泛化结论。"
+  ],
+  "solutions": [
+    "独立Schema校验拒绝不合规响应，所有输出扣留，不进入EDA字段。",
+    "值、键、单位、引用、缺证分别报告；保留局部改善与完整失败，不用单一分数掩盖问题。",
+    "恢复包复制原文、页图、历史来源和R101依赖，重算已存输出判断；不重新运行模型。"
+  ],
+  "validation": [
+    "九次模型进程均退出0；Schema通过3/3、2/3、2/3；完整字段集合通过0/3、0/3、1/3；精确引用均0/3。",
+    "结构/限定供电题得到推荐上限3.6V与绝对最大4V，仍因引文不精确不进入设计。",
+    "恢复与主库检查见机器证据；本轮无生产代码变更，不重复R100全量行为测试。",
+    "19条记录恢复字节一致，已存Schema/值/引文检查重算一致；主库581记录5932单元doctor通过，未重跑模型。"
+  ],
+  "remaining_limits": [
+    "三项已见SHTC3任务、根代理AI预期值，无独立人工标注、模型排名或盲测。",
+    "没有图像/参考电路理解、检索、跨厂商、电源模块设计或真实宿主操作。",
+    "Schema关联未由生成可靠执行，引用和中心焊盘缺口未解决；正常全D宿主与四层案例仍待验收。"
+  ],
+  "research_basis": [
+    "DocEDA启发文本/参数/拓扑分离；本实验仅文本抽取，不复现其文档到电路系统。",
+    "MuaLLM和Lost in the Middle提示证据组织的重要性；本轮没有检索或位置扰动对照，不能归因其方法有效。",
+    "BEIR检索指标不适用于本次三项字段判断；Hardware Descriptions厂商适配未在本轮实现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/development-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/knowledge/datasheet-context-comparison-r102.md",
+    "docs/development/evidence/eda-r102-comparison.json",
+    "docs/development/audits/eda-r102-alignment.json"
+  ],
+  "next_goals": [
+    "实现有真实消费者的字段候选接收与来源定位，独立拒绝状态和值不一致、重复和错误引用；语义保持待审。",
+    "继续普通嘉立创专业版全D路径与完整工程保存重开，待用户提供新版安装包路径和正式四层案例。"
+  ]
+}

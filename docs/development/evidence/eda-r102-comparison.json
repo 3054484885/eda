@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R102",
+  "scope": "seen-development-not-blind",
+  "baseline_stage": "EDA-R101",
+  "groups": [
+    {
+      "arm": "structured-generic",
+      "cases": 3,
+      "exact_quotes": 0,
+      "exact_values": 0,
+      "schema_valid": 3,
+      "wall_seconds": [
+        15.633,
+        11.421,
+        6.424
+      ]
+    },
+    {
+      "arm": "raw-constrained",
+      "cases": 3,
+      "exact_quotes": 0,
+      "exact_values": 0,
+      "schema_valid": 2,
+      "wall_seconds": [
+        8.019,
+        10.823,
+        6.232
+      ]
+    },
+    {
+      "arm": "structured-constrained",
+      "cases": 3,
+      "exact_quotes": 0,
+      "exact_values": 1,
+      "schema_valid": 2,
+      "wall_seconds": [
+        15.706,
+        11.114,
+        6.396
+      ]
+    }
+  ],
+  "recovery": {
+    "bytes_equal": true,
+    "doctor_ok": true,
+    "main_records": 581,
+    "main_units": 5932,
+    "model_rerun": false,
+    "restored_records": 19,
+    "stored_checks_replayed": true
+  },
+  "bundle_sha256": "34787398b989e7a36309951cbba8b56696ece9c67c4d5a2dd7eeabd4dd664e34",
+  "engineering_verified": false,
+  "human_labels": false,
+  "seed_note": "seed42 requested; stderr4294967295; temp0 greedy"
+}
