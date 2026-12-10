@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-10 EDA-R114 进行中：[外围候选发现](../knowledge/module-peripheral-discovery-v1.md)从完整ENET找跨网对器件；真实输入1项/输出17项（8项仅连接该网对），恢复与CLI一致，归属/工况未知。无宿主或正式四层验收，见[反馈](../progress/2026-12-10-EDA-R114.md)。
+
 2026-12-10 EDA-R113 进行中：[模块库筛查v2](../knowledge/module-library-screen-v2.md)接通删除保留归档；已有OpenBattery U10候选与SHTC3错配负例恢复/CLI一致，主库590记录/5932检索单元doctor通过。功能外围/工况、正常宿主及正式四层案例仍缺证。见[反馈](../progress/2026-12-10-EDA-R113.md)。
 
 2026-12-10 EDA-R112 进行中：[删除保留归档与逐脚消费v2](../knowledge/library-page-store-v2.md)接通现有JSON基座，真实主库588记录/5932检索单元doctor通过，双库恢复与CLI重放一致；同器件3脚字面相同1不同，继承/EP/宿主及正式四层案例仍未验收。见[反馈](../progress/2026-12-10-EDA-R112.md)。
