@@ -1,0 +1,124 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "state",
+    "endpoint_count",
+    "compared_count",
+    "unresolved_ids",
+    "split_groups",
+    "merged_groups",
+    "electrical_verification"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "kind": {
+      "const": "mapped-net-partition-comparison"
+    },
+    "state": {
+      "enum": [
+        "equal",
+        "different",
+        "unresolved"
+      ]
+    },
+    "endpoint_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 512
+    },
+    "compared_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 512
+    },
+    "unresolved_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "maxItems": 512
+    },
+    "split_groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reference_net",
+          "target_nets",
+          "endpoint_ids"
+        ],
+        "properties": {
+          "reference_net": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target_nets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 512
+          },
+          "endpoint_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 512
+          }
+        }
+      },
+      "maxItems": 512
+    },
+    "merged_groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target_net",
+          "reference_nets",
+          "endpoint_ids"
+        ],
+        "properties": {
+          "target_net": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reference_nets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 512
+          },
+          "endpoint_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 512
+          }
+        }
+      },
+      "maxItems": 512
+    },
+    "electrical_verification": {
+      "const": "not-run"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:net-partition-result:v1"
+}

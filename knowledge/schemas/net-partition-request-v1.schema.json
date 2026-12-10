@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:net-partition-request:v1",
+  "title": "Mapped net partition comparison request v1",
+  "description": "Mapped endpoints only. null means unresolved, never NC. CLI additionally requires integer token 1, unique endpoint IDs, Unicode nonblank strings, UTF-8 byte budgets (512/4096), duplicate-key rejection, JSON nesting <=24 and total input <=4 MiB.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "endpoints"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "endpoints": {
+      "type": "array", "minItems": 1, "maxItems": 512,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "reference_net", "target_net"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
+          "reference_net": {"anyOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S"}]},
+          "target_net": {"anyOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S"}]}
+        }
+      }
+    }
+  }
+}
