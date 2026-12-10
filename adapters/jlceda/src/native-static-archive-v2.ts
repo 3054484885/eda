@@ -27,6 +27,13 @@ export interface NativeStaticV2Report {
   network_membership:'unknown';dependency_closure:'not-proven';host_verification:'not-run';engineering_verification:'not-run';
   limits:typeof NATIVE_STATIC_V2_LIMITS;unsupported_features:string[];
 }
+export type NativeStaticV3Record=NativeStaticV2Record|(
+  Omit<NativeStaticV2Record,'payload'|'payload_state'>&{payload:null;payload_state:'empty'});
+export interface NativeStaticV3Document extends Omit<NativeStaticV2Document,'records'> {records:NativeStaticV3Record[];}
+export interface NativeStaticV3Report extends Omit<NativeStaticV2Report,'schema_version'|'profile_id'|'documents'|'summary'> {
+  schema_version:3;profile_id:'jlceda-native-static-archive-v3';documents:NativeStaticV3Document[];
+  summary:NativeStaticV2Report['summary']&{tombstone_count:number;live_atom_count:number};
+}
 function check(value:unknown,message:string):asserts value {if(!value)throw new Error(message);}
 function object(value:unknown):value is NativeObject {return value!==null&&typeof value==='object'&&!Array.isArray(value);}
 function wellFormed(value:string):boolean {
@@ -92,11 +99,19 @@ const sortedCounts=(counts:Map<string,number>):Record<string,number>=>Object.fro
 
 /** Throws before returning any partial observation when input needs unsupported replay or repair. */
 export function inspectNativeStaticArchiveV2(source:string):NativeStaticV2Report {
+  return inspectNativeStaticArchiveVersion(source,2);
+}
+
+/** Shared scanner; v3 is explicit and never changes any v2 consumer's contract. */
+export function inspectNativeStaticArchiveVersion(source:string,version:2):NativeStaticV2Report;
+export function inspectNativeStaticArchiveVersion(source:string,version:3):NativeStaticV3Report;
+export function inspectNativeStaticArchiveVersion(source:string,version:2|3):NativeStaticV2Report|NativeStaticV3Report {
+  check(version===2||version===3,'Supported native static observation version required');
   check(typeof source==='string'&&wellFormed(source),'Well-formed native static source required');
   check(Buffer.byteLength(source,'utf8')<=NATIVE_STATIC_V2_LIMITS.max_source_bytes,'Native static source exceeds 4 MiB');
-  const documents:NativeStaticV2Document[]=[],uuids=new Set<string>(),docTypes=new Map<string,number>(),atomTypes=new Map<string,number>();
-  let current:NativeStaticV2Document|undefined,rawIds=new Set<string>(),ids=new Set<string>();
-  let pos=source.startsWith('\uFEFF')?1:0,bytePos=pos?3:0,line=1,count=0,firstTickets=0,normalizedIdentities=0;
+  const documents:NativeStaticV3Document[]=[],uuids=new Set<string>(),docTypes=new Map<string,number>(),atomTypes=new Map<string,number>();
+  let current:NativeStaticV3Document|undefined,rawIds=new Set<string>(),ids=new Set<string>();
+  let pos=source.startsWith('\uFEFF')?1:0,bytePos=pos?3:0,line=1,count=0,firstTickets=0,normalizedIdentities=0,tombstones=0;
   while(pos<source.length){
     check(++count<=NATIVE_STATIC_V2_LIMITS.max_records,'Native static record budget exceeded');
     const next=source.indexOf('\n',pos),hasLF=next>=0,physical=source.slice(pos,hasLF?next:source.length);
@@ -106,7 +121,7 @@ export function inspectNativeStaticArchiveV2(source:string):NativeStaticV2Report
     const outer_quote=raw.slice(0,split),tail=raw.slice(split+2),terminated=tail.endsWith('|');
     check(!hasLF||terminated,'Unsupported bare-newline native static record recovery');
     const payload_quote=terminated?tail.slice(0,-1):tail;
-    check(payload_quote!=='','Unsupported native static empty-payload tombstone');
+    check(version===3||payload_quote!=='','Unsupported native static empty-payload tombstone');
     const outer=parseObject(outer_quote),type=outer.type;
     check(typeof type==='string'&&/^[A-Z][A-Z0-9_]{0,63}$/.test(type),'Invalid native static atom type');
     check(!['EDIT_HEAD','DELETE_DOC','REVOKE','PEND'].includes(type),'Unsupported native static collaboration/deletion control');
@@ -117,12 +132,15 @@ export function inspectNativeStaticArchiveV2(source:string):NativeStaticV2Report
     if(Object.hasOwn(outer,'firstTicket')){
       check(Number.isSafeInteger(outer.firstTicket)&&(outer.firstTicket as number)>=0,'Native static firstTicket must be a safe nonnegative integer');firstTickets++;
     }
-    const payload=parseObject(payload_quote),raw_id=head?null:nativeIdentity(outer.id,'atom id');
+    check(payload_quote!==''||!['DOCHEAD','META'].includes(type),'Native static DOCHEAD/META cannot be an empty-payload tombstone');
+    const payload=payload_quote===''?null:parseObject(payload_quote),raw_id=head?null:nativeIdentity(outer.id,'atom id');
     const normalized_id=raw_id===null?null:normalizedId(raw_id,type);
-    const identity_normalization=head?'document-head':type==='NET'||type==='RULE_SELECTOR'?'whole-id-uppercase':'exact';
+    const identity_normalization:NativeStaticV2Record['identity_normalization']=head?'document-head':type==='NET'||type==='RULE_SELECTOR'?'whole-id-uppercase':'exact';
     const locator={line,byte_start:bytePos,byte_end:bytePos+Buffer.byteLength(raw,'utf8'),quote:raw};
-    const record:NativeStaticV2Record={outer,payload,payload_state:'object',outer_quote,payload_quote,locator,raw_id,normalized_id,identity_normalization};
+    const fields={outer,outer_quote,payload_quote,locator,raw_id,normalized_id,identity_normalization};
+    const record:NativeStaticV3Record=payload===null?{...fields,payload:null,payload_state:'empty'}:{...fields,payload,payload_state:'object'};
     if(head){
+      check(payload!==null&&record.payload_state==='object','Native static document head must have an object payload');
       const uuid=nativeIdentity(payload.uuid,'document uuid'),doc_type=nativeIdentity(payload.docType,'document type'),client=nativeIdentity(payload.client,'document client');
       check(/^[A-Z][A-Z0-9_]{0,63}$/.test(doc_type),'Invalid native static document type');
       check(!uuids.has(uuid),'Repeated native static document identity unsupported');
@@ -132,15 +150,18 @@ export function inspectNativeStaticArchiveV2(source:string):NativeStaticV2Report
       check(current!==undefined,'Native static atom precedes DOCHEAD');
       check(!rawIds.has(raw_id!)&&!ids.has(normalized_id!),'Repeated native static atom identity unsupported (type is not identity)');
       rawIds.add(raw_id!);ids.add(normalized_id!);current.records.push(record);
+      if(payload===null)tombstones++;
       if(identity_normalization==='whole-id-uppercase')normalizedIdentities++;
     }
     counted(atomTypes,type);
     const consumed=physical.length+(hasLF?1:0);bytePos+=Buffer.byteLength(source.slice(pos,pos+consumed),'utf8');pos+=consumed;line++;
   }
   check(documents.length>0,'Native static source needs DOCHEAD');
-  return {schema_version:2,kind:'jlceda-native-static-archive',profile_id:NATIVE_STATIC_V2_PROFILE_ID,state:'observed',identity_unicode_version:'17.0',
+  const result={schema_version:version,kind:'jlceda-native-static-archive',profile_id:version===2?NATIVE_STATIC_V2_PROFILE_ID:'jlceda-native-static-archive-v3',state:'observed',identity_unicode_version:'17.0',
     source_text:source,source_sha256:createHash('sha256').update(source,'utf8').digest('hex'),documents,
-    summary:{document_count:documents.length,record_count:count,atom_count:count-documents.length,first_ticket_count:firstTickets,normalized_identity_count:normalizedIdentities,document_types:sortedCounts(docTypes),atom_types:sortedCounts(atomTypes)},
+    summary:{document_count:documents.length,record_count:count,atom_count:count-documents.length,first_ticket_count:firstTickets,normalized_identity_count:normalizedIdentities,document_types:sortedCounts(docTypes),atom_types:sortedCounts(atomTypes),...(version===3?{tombstone_count:tombstones,live_atom_count:count-documents.length-tombstones}:{})},
     network_membership:'unknown',dependency_closure:'not-proven',host_verification:'not-run',engineering_verification:'not-run',
-    limits:{...NATIVE_STATIC_V2_LIMITS},unsupported_features:[...NATIVE_STATIC_V2_UNSUPPORTED]};
+    limits:{...NATIVE_STATIC_V2_LIMITS},unsupported_features:NATIVE_STATIC_V2_UNSUPPORTED.filter(feature=>version===2||feature!=='empty-payload-tombstones')};
+  // v2 rejects empty payloads before constructing a record; all its public payloads remain objects.
+  return result as NativeStaticV2Report|NativeStaticV3Report;
 }

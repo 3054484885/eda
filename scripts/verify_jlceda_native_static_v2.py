@@ -93,6 +93,11 @@ def clock(value):
 
 
 def rebuild_source(source):
+    return _rebuild_source_version(source, 2)
+
+
+def _rebuild_source_version(source, version):
+    require(type(version) is int and version in (2, 3), 'Supported native observation version required')
     require(isinstance(source, str), 'Native source must be text')
     source_bytes = source.encode('utf-8')
     require(len(source_bytes) <= LIMITS['max_source_bytes'], 'Native source limit exceeded')
@@ -104,7 +109,7 @@ def rebuild_source(source):
     position = 1 if source.startswith('\ufeff') else 0
     byte_position = 3 if position else 0
     line_number = 1
-    records = first_tickets = normalized_count = 0
+    records = first_tickets = normalized_count = tombstones = 0
     doc_types = Counter()
     atom_types = Counter()
     while position < len(source):
@@ -122,12 +127,14 @@ def rebuild_source(source):
         terminated = tail.endswith('|')
         require(not has_lf or terminated, 'Unsupported bare-newline recovery')
         payload_quote = tail[:-1] if terminated else tail
-        require(bool(payload_quote), 'Empty-payload histories unsupported')
-        outer, payload = object_text(outer_quote), object_text(payload_quote)
+        require(version == 3 or bool(payload_quote), 'Empty-payload histories unsupported')
+        outer = object_text(outer_quote)
         kind = outer.get('type')
         require(isinstance(kind, str) and TYPE.fullmatch(kind), 'Invalid native atom type')
         require(kind not in ALIASES | {'EDIT_HEAD', 'DELETE_DOC', 'REVOKE', 'PEND'}, 'Unsupported native control/alias')
         head = kind == 'DOCHEAD'
+        require(bool(payload_quote) or kind not in {'DOCHEAD', 'META'}, 'DOCHEAD/META tombstone unsupported')
+        payload = object_text(payload_quote) if payload_quote else None
         allowed = {'type', 'ticket'} if head else {'type', 'ticket', 'id', 'firstTicket'}
         require(set(outer) <= allowed, 'Unsupported native outer fields')
         if not head or 'ticket' in outer:
@@ -147,7 +154,7 @@ def rebuild_source(source):
             normalization = 'whole-id-uppercase' if kind in {'NET', 'RULE_SELECTOR'} else 'exact'
             normalized_id = unicode_upper(raw_id) if normalization == 'whole-id-uppercase' else raw_id
             normalized_count += int(normalization == 'whole-id-uppercase')
-        record = dict(outer=outer, payload=payload, payload_state='object',
+        record = dict(outer=outer, payload=payload, payload_state='empty' if payload is None else 'object',
                       outer_quote=outer_quote, payload_quote=payload_quote,
                       locator=dict(line=line_number, byte_start=byte_position,
                                    byte_end=byte_position+len(raw.encode('utf-8')), quote=raw),
@@ -172,13 +179,14 @@ def rebuild_source(source):
             ids.add(raw_id)
             normalized_ids.add(normalized_id)
             current['records'].append(record)
+            tombstones += int(payload is None)
         consumed = physical + ('\n' if has_lf else '')
         byte_position += len(consumed.encode('utf-8'))
         position = end + (1 if has_lf else 0)
         line_number += 1
     require(documents, 'Native source needs DOCHEAD')
-    return dict(schema_version=2, kind='jlceda-native-static-archive',
-                profile_id='jlceda-native-static-archive-v2', state='observed',
+    result = dict(schema_version=version, kind='jlceda-native-static-archive',
+                profile_id='jlceda-native-static-archive-v'+str(version), state='observed',
                 identity_unicode_version='17.0',
                 source_text=source, source_sha256=hashlib.sha256(source_bytes).hexdigest(),
                 documents=documents, summary=dict(document_count=len(documents), record_count=records,
@@ -187,7 +195,11 @@ def rebuild_source(source):
                     document_types=dict(sorted(doc_types.items())), atom_types=dict(sorted(atom_types.items()))),
                 network_membership='unknown', dependency_closure='not-proven',
                 host_verification='not-run', engineering_verification='not-run',
-                limits=LIMITS.copy(), unsupported_features=UNSUPPORTED.copy())
+                limits=LIMITS.copy(), unsupported_features=[item for item in UNSUPPORTED
+                    if version == 2 or item != 'empty-payload-tombstones'])
+    if version == 3:
+        result['summary'].update(tombstone_count=tombstones, live_atom_count=records-len(documents)-tombstones)
+    return result
 
 
 def validate_report(report):
