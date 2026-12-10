@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-10 EDA-R115 进行中：[外围与原生图面声明关联](../knowledge/module-placement-context-v1.md)保留原始位置/镜像/分组字段，真实19个ID均唯一候选关联，原库/恢复库/CLI一致；单位、变换、修订同步和功能归属未建立。无宿主或正式四层验收，见[反馈](../progress/2026-12-10-EDA-R115.md)。
+
 2026-12-10 EDA-R114 进行中：[外围候选发现](../knowledge/module-peripheral-discovery-v1.md)从完整ENET找跨网对器件；真实输入1项/输出17项（8项仅连接该网对），恢复与CLI一致，归属/工况未知。无宿主或正式四层验收，见[反馈](../progress/2026-12-10-EDA-R114.md)。
 
 2026-12-10 EDA-R113 进行中：[模块库筛查v2](../knowledge/module-library-screen-v2.md)接通删除保留归档；已有OpenBattery U10候选与SHTC3错配负例恢复/CLI一致，主库590记录/5932检索单元doctor通过。功能外围/工况、正常宿主及正式四层案例仍缺证。见[反馈](../progress/2026-12-10-EDA-R113.md)。
