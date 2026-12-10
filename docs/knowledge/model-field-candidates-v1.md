@@ -2,6 +2,8 @@
 
 本环节服务于嘉立创专业版选型与模块设计前的手册证据准备。它接收模型输出，转为既有 `field-assertions-v3`；没有新增第二套权威存储，没有执行 EDA 修改。源位置与字面值相符只能产生 `extracted` 候选，不能授权工程决策。
 
+R104 增加兼容的 [准确原文片段响应](model-field-quotes-v1.md)，由程序唯一定位后复用本接收检查。原位置响应合同保持原义；片段的原始响应独立归档。
+
 权威输入合同为 [model-field-candidates-v1.schema.json](../../knowledge/schemas/model-field-candidates-v1.schema.json)。同一文件定义调用方任务与模型响应；由独立 JSON Schema 校验器消费。任务选定结构修订、源 PDF 哈希、字段 ID、类别、标量/文本类型、单位与引脚身份。任务定义是调用方假设，不能视作模型证明。身份从源记录元数据继承，未知身份保持 null，元数据本身也未认证。
 
 响应必须覆盖每个任务 ID 一次。`unknown` 的值与来源必须均为 null；不允许静默遗漏、重复、额外字段、NC 推断、NaN、重复 JSON 键或尾部运行器文本。每份输入上限 1 MiB，最多 128 字段。

@@ -13,6 +13,7 @@ from verify_field_semantics import create_case
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
+    parser.add_argument("--quotes", action="store_true", help="Exercise exact quote response through the same receiver")
     args = parser.parse_args()
     run = args.run_dir.resolve()
     checkout = Path(__file__).resolve().parents[1]
@@ -34,13 +35,16 @@ def main():
         dict(id="maximum", state="known", value="3.6", reason="Synthetic literal candidate", evidence=dict(
             page=1, block_id=table["id"], start=0, end=len(text), value_start=start, value_end=start+3)),
         dict(id="missing", state="unknown", value=None, evidence=None, reason="Not extracted")])
+    if args.quotes:
+        response["kind"] = "model-field-quotes"
+        response["fields"][0]["evidence"] = dict(page=1, block_id=table["id"], quote=sc.rows_text([table["rows"][1]]))
     (run / "task.json").write_bytes(eb.encode(task))
     (run / "response.json").write_bytes(eb.encode(response))
     failures = []
     for name, mutate in [
         ("missing-field", lambda r: r["fields"].pop()),
         ("duplicate-field", lambda r: r["fields"].append(copy.deepcopy(r["fields"][0]))),
-        ("wrong-span", lambda r: r["fields"][0]["evidence"].update(value_start=0)),
+        ("wrong-source", lambda r: r["fields"][0]["evidence"].update(quote="fabricated source") if args.quotes else r["fields"][0]["evidence"].update(value_start=0)),
         ("unknown-with-value", lambda r: r["fields"][1].update(value="0")),
     ]:
         wrong = copy.deepcopy(response); mutate(wrong)
@@ -71,7 +75,7 @@ def main():
     assert eb.fields(restored, {"field": "supply_voltage_maximum"}) == eb.fields(root, {"field": "supply_voltage_maximum"})
     assert mf.prepare(root, task, response) == mf.prepare(restored, task, response)
     assert eb.doctor(root)["ok"] and eb.doctor(restored)["ok"]
-    summary = dict(schema_version=1, scope="synthetic-receiver-integration-not-AI-accuracy", accepted=accepted,
+    summary = dict(schema_version=1, scope="synthetic-receiver-integration-not-AI-accuracy", response_kind=response["kind"], accepted=accepted,
                    failures=failures, rejected_records_unchanged=True, restored_records=len(kb.read_records(restored)),
                    source_bytes_equal=True, replay_equal=True, fields_equal=True, diagnostic_search_excluded=True,
                    doctor_ok=True, engineering_verified=False)

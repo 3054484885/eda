@@ -53,6 +53,11 @@ def prepare(root, task, response):
     """Read-only conversion; caller owns snapshot/locking and currentness check."""
     task, response = copy.deepcopy(task), copy.deepcopy(response)
     validate_contract(task, "task")
+    original_response = copy.deepcopy(response)
+    locator = None
+    if isinstance(response, dict) and response.get("kind") == "model-field-quotes":
+        import model_field_quotes
+        response, locator = model_field_quotes.locate(root, task, response)
     validate_contract(response, "response")
     if response["task_sha256"] != eb.identity(task):
         raise ValueError("Response/task identity mismatch")
@@ -125,14 +130,16 @@ def prepare(root, task, response):
                        "conditions": {}, "evidence": anchor, "assessment": "extracted",
                        "value_state": answer["state"], "reason": "Model candidate; conditions and semantic ownership unresolved. " + answer["reason"],
                        "supporting_evidence": [], "semantic_binding": None})
-    payload = {"schema_version": 3, "set_id": VERSION + "/" + eb.identity({"task": task, "response": response}),
+    payload = {"schema_version": 3, "set_id": VERSION + "/" + eb.identity({"task": task, "response": original_response}),
                "structure_record_id": sid, "source_sha256": source["sha256"], "fields": fields}
     eb.validate_assertions(root, payload)
-    report = {"adapter": VERSION, "task_sha256": eb.identity(task), "response_sha256": eb.identity(response),
+    report = {"adapter": VERSION, "task_sha256": eb.identity(task), "response_sha256": eb.identity(original_response),
               "assertions_sha256": eb.identity(payload), "implementation_sha256": kb.file_digest(Path(__file__)),
               "contract_sha256": kb.file_digest(SCHEMA), "structure_record_id": sid,
               "structure_sha256": eb.load_record(root, sid)[0]["sha256"],
               "semantic_checks": eb.assertion_semantics(root, payload), "limitations": LIMITS}
+    if locator is not None:
+        report["quote_locator"] = locator
     return payload, report
 
 
