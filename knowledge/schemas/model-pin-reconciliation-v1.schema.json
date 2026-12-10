@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Model pin candidate to deterministic source-row reconciliation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "adapter", "task_sha256", "response_sha256", "implementation_sha256", "contract_sha256", "receiver_receipt", "deterministic_report", "structure_record_id", "source_sha256", "fields", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "model-pin-reconciliation"},
+    "adapter": {"const": "model-pin-reconciliation-v1"},
+    "task_sha256": {"$ref": "#/$defs/hash"},
+    "response_sha256": {"$ref": "#/$defs/hash"},
+    "implementation_sha256": {"$ref": "#/$defs/hash"},
+    "contract_sha256": {"$ref": "#/$defs/hash"},
+    "receiver_receipt": {"type": "object"},
+    "deterministic_report": {"type": "object"},
+    "structure_record_id": {"$ref": "#/$defs/hash"},
+    "source_sha256": {"$ref": "#/$defs/hash"},
+    "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/field"}},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "pin", "model_value", "model_state", "deterministic_state", "deterministic_value", "status", "reason", "model_evidence", "deterministic_evidence", "row_location", "model_name_cell_exact"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,79}$"},
+        "pin": {"type": "string", "minLength": 1, "maxLength": 80},
+        "model_value": {"type": ["string", "null"], "maxLength": 256},
+        "model_state": {"enum": ["known", "unknown"]},
+        "deterministic_state": {"enum": ["known", "unknown", "unsupported", "ambiguous"]},
+        "deterministic_value": {"type": ["string", "null"], "maxLength": 256},
+        "status": {"enum": ["source-supported", "contradicted", "unresolved"]},
+        "model_evidence": {"type": ["object", "null"]},
+        "deterministic_evidence": {"type": ["object", "null"]},
+        "model_name_cell_exact": {"type": "boolean"},
+        "row_location": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false,
+          "required": ["page", "block_id", "row", "pin_column", "name_column"], "properties": {
+            "page": {"type": "integer", "minimum": 1}, "block_id": {"type": "string", "minLength": 1},
+            "row": {"type": "integer", "minimum": 1}, "pin_column": {"type": "integer", "minimum": 0},
+            "name_column": {"type": "integer", "minimum": 0}}}]},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}
