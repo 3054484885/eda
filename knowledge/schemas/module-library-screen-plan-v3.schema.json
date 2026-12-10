@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:module-library-screen-plan-v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "candidate_record_id",
+    "library_record_id",
+    "components",
+    "ocr_labels"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 3
+    },
+    "kind": {
+      "const": "jlceda-module-library-screen-plan"
+    },
+    "candidate_record_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "library_record_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enet_component_id",
+          "native_component_id"
+        ],
+        "properties": {
+          "enet_component_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "native_component_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      }
+    },
+    "ocr_labels": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

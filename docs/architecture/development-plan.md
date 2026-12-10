@@ -1,5 +1,9 @@
 # 阶段研发计划与任务依赖
 
+2026-12-10 更新：[面向真实画板能力的交付顺序](capability-delivery.md)落实用户要求的手册/参考电路识别、可编辑SCH/PCB、源PCB模块迁移及许愿改版；显式区域/映射仅为开发组件，不作通用能力验收。
+
+2026-12-10 EDA-R120 进行中：[模块消费OCR脚位证据](../knowledge/module-library-screen-v3.md)接通现有ENET/原生库筛查；真实U10新增三类来源缺口而withheld，保留3边界网络/51外部器件，恢复重算/CLI一致。无宿主/四层或适用性验收，见[反馈](../progress/2026-12-10-EDA-R120.md)。
+
 2026-12-10 EDA-R119 进行中：[OCR脚位说明对照](../knowledge/ocr-pin-labels-v1.md)实际CPU识别2页164条待审文字框；ENET三脚1字面一致2空格差异，第4脚TAB未匹配。610记录/6181单元恢复、检索与CLI一致；无物理映射/宿主或四层验收，见[反馈](../progress/2026-12-10-EDA-R119.md)。
 
 2026-12-10 EDA-R116 进行中：[完整映射模块拓扑比较](../knowledge/module-topology-comparison-v1.md)接通C++20网络分组内核与既有ENET基座；真实U10自映射equal，故意错映射出现split/merged，恢复/CLI一致。无独立参考电路/功能等效/宿主验收，见[反馈](../progress/2026-12-10-EDA-R116.md)。
