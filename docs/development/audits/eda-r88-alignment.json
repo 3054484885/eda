@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R88",
+  "date": "2026-12-10",
+  "plan": {
+    "state": "aligned-incomplete",
+    "components": ["A01 Professional adapter", "S06 schematic generation", "E06 real-project qualification"],
+    "progress": "Established that the installed official host connects at a matching version and that a synthetic native source passes the official structural validator with a visible parent-reference information item.",
+    "next": "Obtain the user-selected four-layer power project, then validate it in a D-drive isolated copy through the normal host, save, reload and readback path.",
+    "milestones": "M0-M6 remain open",
+    "acceptance": "Only host readiness and source-format diagnostics are verified; no complete project, save/reload, design, electrical or manufacturing exit criterion is met."
+  },
+  "platform": {
+    "target": "JLCEDA Professional",
+    "native_cli_version": "4.1.117.3627a1cf",
+    "official_host": "doctor connected=true; versionMatch=true",
+    "read_only_api": "dmt_Project.getCurrentProjectInfo returned null",
+    "format_validation": "Official format validate on 38-record synthetic ESCH2: 0 errors, 0 warnings, 1 REF_UNVERIFIABLE info",
+    "writes": "none",
+    "save_reload": "not-run",
+    "electrical_verification": "not-run"
+  },
+  "contest": {
+    "state": "incomplete",
+    "basis": "Use the user's previously supplied official definition as the frozen baseline; live activity page content was not obtained in this package.",
+    "requirements": {
+      "wish_decomposition": "not-accepted",
+      "active_part_selection_cost_structure": "not-accepted",
+      "editable_schematic": "not-accepted; only a synthetic source fragment passed format validation",
+      "editable_four_layer_pcb": "not-accepted",
+      "bom_and_manufacturing_files": "not-accepted",
+      "locked_incremental_revision": "not-accepted",
+      "electrical_manufacturing_key_metric_reverification": "not-accepted",
+      "chinese_readme_and_acceptance": "development records only; contest acceptance not met",
+      "three_runnable_hardware_examples": "not-accepted",
+      "demo_exception_handling_topic_and_model_runs": "not-accepted"
+    }
+  },
+  "paper_alignment": {
+    "DocEDA and Hardware Descriptions": "No paper algorithm was implemented or evaluated; source-vs-observation boundary is an engineering rule.",
+    "MuaLLM BEIR Lost in the Middle": "No retrieval or model experiment in this package.",
+    "official format reference": "Version-pinned host documentation supplies a coordinate-format requirement; no runtime roundtrip was tested."
+  },
+  "publication": "Only first-party code references and a sanitized summary are included; raw host reports, session identifiers and runtime artifacts remain ignored on D:.",
+  "scope_review": {
+    "included": "Chinese diagnostic contract, official host/format outcomes, synthetic-source summary and stage alignment audit.",
+    "excluded": "Private CLI reports, session UUID, raw terminal output, license documents, original circuit files, knowledge objects/records, caches and model assets."
+  }
+}

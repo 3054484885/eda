@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R88",
+  "date": "2026-12-10",
+  "title": "嘉立创官方宿主连接与原生格式只读资格诊断",
+  "status": "completed",
+  "scope": "完成本机已安装嘉立创专业版的版本/连接诊断、当前工程只读查询及一个既有合成原理图源的官方格式校验；不含工程创建/编辑、保存重载或电气验证。",
+  "work_completed": [
+    "启动 D 盘安装的嘉立创 EDA 专业版后，通过官方 CLI 确认宿主连接与版本匹配，版本为 4.1.117.3627a1cf。",
+    "通过官方只读 dmt_Project.getCurrentProjectInfo 查询当前工程，返回 null；未对任何工程执行写操作。",
+    "查询官方 EPRJ3 格式说明，记录本地原理图族 Y 向上及坐标转换范围，明确该说明还需真实保存重载验证。",
+    "在 D 盘生成既有合成原理图源，并以安装版官方 format validate 检查：38 条记录、0 错误、0 警告、1 条 REF_UNVERIFIABLE 信息。"
+  ],
+  "problems": [
+    "首轮宿主探测时应用未运行，因此连接和会话不可用。",
+    "首次通过 PowerShell Start-Process 传递只读 invoke 参数时，官方 CLI 返回 INVALID_ARGS；换用保留参数边界的直接调用后，查询按预期返回 null。",
+    "首次格式生成调用使用相对输入路径，违反该 CLI 的绝对 D 盘路径要求，生成被拒绝且未写出文件。",
+    "无当前工程可用于真实源读取、编辑、保存、重载和回读；格式校验还报告父原理图引用不可核实。",
+    "CLI 子进程 stderr 出现 Chromium cache creation 拒绝信息，尽管健康探测和格式校验业务结果成功。"
+  ],
+  "solutions": [
+    "在用户已授权的嘉立创专业版目标平台启动安装版，再执行同一固定只读探测；宿主连接恢复且版本匹配。",
+    "修正 PowerShell 参数传递方式后以官方 CLI 调用只读 getCurrentProjectInfo；记录原 INVALID_ARGS，不将其归因于宿主工程故障。",
+    "加载 D 盘项目环境并改用绝对 D 盘输入/输出路径后，生成器与安装版格式校验器均完成。",
+    "将 REF_UNVERIFIABLE 原样作为未解决信息保留；不创建或打开新工程，不把格式通过提升为宿主或电气验收。",
+    "保留 stderr 现象并将其列为环境限制；判定格式校验依据为 CLI 的退出码与结构化 JSON，而非 stderr 文本。"
+  ],
+  "validation": [
+    "官方 doctor 返回 connected=true、versionMatch=true；唯一可见会话存活，官方当前工程查询返回 null。",
+    "官方格式校验返回进程退出码 0、ok=true、errors=0、warnings=0、infos=1，唯一信息码为 REF_UNVERIFIABLE。",
+    "独立 Python 校验器对宿主诊断 JSON 返回 contract_consistent；验证仅限报告合同一致性，不是工程验证。",
+    "所有项目输出位于 D 盘工作树 .runtime/r88；原始诊断不纳入 Git。"
+  ],
+  "remaining_limits": [
+    "本阶段仅关闭宿主连接与格式诊断工作包；M0–M6、竞赛赛题和核心 Agent 均未完成。",
+    "没有正式用户选择的四层电源案例；没有真实 EPRJ3 工程读取、可编辑工程、保存重载、网络/物理映射或坐标往返证据。",
+    "没有完成 BOM、四层 PCB、制造文件、仿真、真实测量或保锁增量改版验收。",
+    "格式说明及格式校验是嘉立创安装版本能力证据，不是论文算法、AI准确率、独立审查或工业认证。",
+    "本地运行/缓存环境的 Chromium stderr 现象尚未诊断其根因；不代表官方宿主写入失败或通过。"
+  ],
+  "research_basis": [
+    "本轮是嘉立创官方平台接入与资格诊断，没有实现或验证 DocEDA、MuaLLM、BEIR 或 Lost in the Middle 的方法。",
+    "JSON格式选择及报告状态划分沿用已有 ADR；论文不证明嘉立创源格式正确或工程可制造。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/live-host-diagnostic-r88.md",
+    "docs/development/evidence/eda-r88-host-diagnostic.json",
+    "docs/development/audits/eda-r88-alignment.json"
+  ],
+  "next_goals": [
+    "以用户选定的开源四层电源工程作为真实案例输入，先核验许可、仓库修订、完整目录快照、层叠、BOM与原理图/PCB同源关系。",
+    "在 D 盘隔离副本中通过官方正常宿主验证完整工程打开、读取、保存、重载、回读与坐标语义；格式校验不能代替该路径。",
+    "继续追踪官方原生库字段运行上下文与候选生成消费边界；当前 scalar prediction 仍未授权用于选型、BOM或PCB。"
+  ]
+}

@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+EDA-R88完成[官方宿主连接与原生格式只读资格探测](../eda/live-host-diagnostic-r88.md)：安装版4.1.117.3627a1cf连接/版本匹配，当前工程只读查询为null；官方format validate对已有合成原理图报告0错误、0警告及1条REF_UNVERIFIABLE信息。仅关闭该诊断工作包；没有打开工程、保存重载或电气验证，M0–M6和赛题验收保持开放。下一步需在D盘隔离真实工程上通过normal host保存重载/回读，并先核对与用户选择的四层电源案例；详见[阶段反馈](../progress/2026-12-10-EDA-R88.md)。
+
 EDA-R87进行中：[普通字段静态预测](../eda/native-scalar-attributes-v1.md)以安装版局部规则推进库身份理解，四字段候选接入既有观测入口；下一业务消费者仍是原生成链，需先核对运行上下文/缓存与库适用性。宿主和M0–M6未验收。
 
 EDA-R86进行中：[原生库声明关联](../eda/native-library-binding-v1.md)在真实U10上取得DEVICE/SYMBOL/FOOTPRINT及4脚4焊盘编号候选，实例null与器件声明分离；物理映射、有效继承、宿主、PCB/BOM和M0–M6仍未验收。见[本轮反馈](../progress/2026-12-10-EDA-R86.md)。

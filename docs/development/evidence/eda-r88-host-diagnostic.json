@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "jlceda-host-diagnostic-summary",
+  "date": "2026-12-10",
+  "application_version": "4.1.117.3627a1cf",
+  "cli_version": "4.1.117.3627a1cf",
+  "host": {
+    "doctor_connected": true,
+    "version_match": true,
+    "live_session_count": 1,
+    "current_project_info": null,
+    "project_read_write": "not-run",
+    "save_reload": "not-run",
+    "electrical_verification": "not-run"
+  },
+  "format_reference": {
+    "query": "doc format --search eprj3",
+    "match": "TYAxisDirection",
+    "documented_local_axis": "up",
+    "documented_transform_scope": ["SCH", "SCH_PAGE", "SIM_SCH", "SIMULATION", "SYMBOL"],
+    "documented_passthrough_scope": ["PCB", "DEVICE", "FOOTPRINT", "BLOB"],
+    "runtime_roundtrip": "not-run"
+  },
+  "synthetic_source_validation": {
+    "source": "examples/jlceda/schematic-source-v1.json",
+    "generated_file": "synthetic .esch2 in ignored D-drive .runtime/r88",
+    "records": 38,
+    "official_validator": "format validate",
+    "process_exit_code": 0,
+    "validator_ok": true,
+    "errors": 0,
+    "warnings": 0,
+    "infos": 1,
+    "info_codes": ["REF_UNVERIFIABLE"],
+    "generator_host_verification": "not-run",
+    "generator_electrical_verification": "not-run"
+  },
+  "independent_report_check": "contract_consistent",
+  "private_report_sha256": "F13FD8A696B6245F2CD80AF8D377732A4EA0552261AFF33315C12B98EEBE8B45",
+  "private_artifacts": "D-drive ignored .runtime/r88; excluded from Git",
+  "limits": [
+    "No project was created, opened, modified or saved.",
+    "The current-project read returned null; no project was available for host roundtrip.",
+    "The official format validator checks source structure and references, not engineering or manufacturing correctness.",
+    "The parent schematic reference remains unverifiable in the source fragment.",
+    "The EPRJ3 axis note is version-pinned documentation, not an observed save/reload roundtrip.",
+    "No contest rule content was obtained from a live page in this work package."
+  ]
+}
