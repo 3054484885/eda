@@ -62,69 +62,74 @@ def build(root, plan, *, require_active=True):
         module = em.resolve_candidate(root, plan['candidate_record_id'], require_active=require_active)
         require(module['candidate']['schema_version'] == 2, 'Explicit observed ENET v2 module required')
         library = lp.resolve(root, plan['library_record_id'], require_active=require_active)
-        candidate = module['candidate']
-        components = {c['id']: c for c in candidate['components']}
-        require(set(components) == {b['enet_component_id'] for b in plan['components']},
-                'Bindings must cover exactly the complete selected module')
-        by_native = {b['selection']['component_id']: b for b in library['packet']['observation']['bindings']}
-        rows = []
-        for mapping in plan['components']:
-            cid, nid = mapping['enet_component_id'], mapping['native_component_id']
-            require(nid in by_native, 'Native component absent from explicit library page')
-            source, binding = components[cid], by_native[nid]
-            native = binding['component']
-            identities = {
-                'unique_id': _comparison(cid, _native_attribute(native, 'Unique ID')),
-                'designator': _comparison(source['props'].get('Designator'), _native_attribute(native, 'Designator')),
-                'symbol': _comparison(source['props'].get('Symbol'), native['symbol_uuid'])}
-            shortages = ['identity-' + key + '-' + value['state'] for key, value in identities.items() if value['state'] != 'exact']
-            native_numbers = [p['number']['value'] for p in native['pins'] if p['number']['state'] == 'string' and p['number']['value']]
-            source_numbers = [p['number'] for p in source['pins']]
-            if len(native_numbers) != len(native['pins']):
-                shortages.append('native-pin-number-unknown')
-            if len(native_numbers) != len(set(native_numbers)):
-                shortages.append('native-pin-number-ambiguous')
-            if set(native_numbers) != set(source_numbers):
-                shortages.append('native-enet-pin-set-difference')
-            pin_rows = []
-            for pin in source['pins']:
-                matches = [p for p in native['pins'] if p['number']['state'] == 'string' and p['number']['value'] == pin['number']]
-                selected = matches[0] if len(matches) == 1 else None
-                observed_name = selected['name']['value'] if selected and selected['name']['state'] == 'string' else None
-                name = _comparison(pin['name'], observed_name)
-                if name['state'] != 'exact':
-                    shortages.append('pin-name-' + name['state'])
-                pin_rows.append(dict(enet_pin=deepcopy(pin), native_pin=deepcopy(selected),
-                                     native_match_count=len(matches), name_comparison=name))
-            shortages.extend('library-' + s for s in binding['number_comparison']['shortages'])
-            if binding['number_comparison']['state'] != 'matching-number-candidate':
-                shortages.append('library-number-comparison-incomplete')
-            rows.append(dict(mapping=deepcopy(mapping), identity_comparisons=identities,
-                             pins=pin_rows, library_binding=deepcopy(binding),
-                             shortages=sorted(set(shortages)),
-                             state='withheld' if shortages else 'exact-key-number-candidate'))
-        result = dict(schema_version=1, kind='jlceda-module-library-screen', plan=deepcopy(plan),
-                      provenance=dict(module=deepcopy(module['provenance']),
-                                      library=dict(deepcopy(library['provenance']),
-                                                   source=deepcopy(library['packet']['source']))),
-                      candidate=deepcopy(candidate), components=rows,
-                      summary=dict(selected_components=len(rows), withheld_components=sum(r['state']=='withheld' for r in rows),
-                                   boundary_nets=candidate['summary']['boundary_net_count'],
-                                   external_components=candidate['summary']['external_component_count']),
-                      implementation={'screen': kb.file_digest(Path(__file__)), 'plan_schema': kb.file_digest(SCHEMA),
-                                      'library_replay': library['packet']['implementation']},
-                      assessment='candidate-unverified', project_synchronization='not-authenticated',
-                      functional_completeness='not-established',
-                      native_symbol_to_footprint_number_agreement='candidate-only',
-                      physical_pin_correspondence='not-proven',
-                      host_verification='not-run', engineering_verification='not-run', design_use='not-authorized',
-                      limitations=['Explicit mapping only; no automatic functional module discovery',
-                                   'Exact key/name/number comparisons and native symbol-to-footprint number candidates do not prove physical correspondence, synchronization or engineering correctness',
-                                   'All ENET exported boundary peers retained; native network membership not inferred',
-                                   'Library observation is same-implementation replay, not independent semantic verification',
-                                   'No source license is merged or upgraded; no authoritative records written'])
-        require(len(eb.encode(result)) <= MAX_OUTPUT, 'Screen output byte budget exceeded')
-        return result
+        return _compare_replayed(plan, module, library)
+
+
+def _compare_replayed(plan, module, library):
+    # Internal comparator: public callers must verify and replay both stores.
+    candidate = module['candidate']
+    components = {c['id']: c for c in candidate['components']}
+    require(set(components) == {b['enet_component_id'] for b in plan['components']},
+            'Bindings must cover exactly the complete selected module')
+    by_native = {b['selection']['component_id']: b for b in library['packet']['observation']['bindings']}
+    rows = []
+    for mapping in plan['components']:
+        cid, nid = mapping['enet_component_id'], mapping['native_component_id']
+        require(nid in by_native, 'Native component absent from explicit library page')
+        source, binding = components[cid], by_native[nid]
+        native = binding['component']
+        identities = {
+            'unique_id': _comparison(cid, _native_attribute(native, 'Unique ID')),
+            'designator': _comparison(source['props'].get('Designator'), _native_attribute(native, 'Designator')),
+            'symbol': _comparison(source['props'].get('Symbol'), native['symbol_uuid'])}
+        shortages = ['identity-' + key + '-' + value['state'] for key, value in identities.items() if value['state'] != 'exact']
+        native_numbers = [p['number']['value'] for p in native['pins'] if p['number']['state'] == 'string' and p['number']['value']]
+        source_numbers = [p['number'] for p in source['pins']]
+        if len(native_numbers) != len(native['pins']):
+            shortages.append('native-pin-number-unknown')
+        if len(native_numbers) != len(set(native_numbers)):
+            shortages.append('native-pin-number-ambiguous')
+        if set(native_numbers) != set(source_numbers):
+            shortages.append('native-enet-pin-set-difference')
+        pin_rows = []
+        for pin in source['pins']:
+            matches = [p for p in native['pins'] if p['number']['state'] == 'string' and p['number']['value'] == pin['number']]
+            selected = matches[0] if len(matches) == 1 else None
+            observed_name = selected['name']['value'] if selected and selected['name']['state'] == 'string' else None
+            name = _comparison(pin['name'], observed_name)
+            if name['state'] != 'exact':
+                shortages.append('pin-name-' + name['state'])
+            pin_rows.append(dict(enet_pin=deepcopy(pin), native_pin=deepcopy(selected),
+                                 native_match_count=len(matches), name_comparison=name))
+        shortages.extend('library-' + s for s in binding['number_comparison']['shortages'])
+        if binding['number_comparison']['state'] != 'matching-number-candidate':
+            shortages.append('library-number-comparison-incomplete')
+        rows.append(dict(mapping=deepcopy(mapping), identity_comparisons=identities,
+                         pins=pin_rows, library_binding=deepcopy(binding),
+                         shortages=sorted(set(shortages)),
+                         state='withheld' if shortages else 'exact-key-number-candidate'))
+    result = dict(schema_version=1, kind='jlceda-module-library-screen', plan=deepcopy(plan),
+                  provenance=dict(module=deepcopy(module['provenance']),
+                                  library=dict(deepcopy(library['provenance']),
+                                               source=deepcopy(library['packet']['source']))),
+                  candidate=deepcopy(candidate), components=rows,
+                  summary=dict(selected_components=len(rows), withheld_components=sum(r['state']=='withheld' for r in rows),
+                               boundary_nets=candidate['summary']['boundary_net_count'],
+                               external_components=candidate['summary']['external_component_count']),
+                  implementation={'screen': kb.file_digest(Path(__file__)), 'plan_schema': kb.file_digest(SCHEMA),
+                                  'library_replay': library['packet']['implementation']},
+                  assessment='candidate-unverified', project_synchronization='not-authenticated',
+                  functional_completeness='not-established',
+                  native_symbol_to_footprint_number_agreement='candidate-only',
+                  physical_pin_correspondence='not-proven',
+                  host_verification='not-run', engineering_verification='not-run', design_use='not-authorized',
+                  limitations=['Explicit mapping only; no automatic functional module discovery',
+                               'Exact key/name/number comparisons and native symbol-to-footprint number candidates do not prove physical correspondence, synchronization or engineering correctness',
+                               'All ENET exported boundary peers retained; native network membership not inferred',
+                               'Library observation is same-implementation replay, not independent semantic verification',
+                               'No source license is merged or upgraded; no authoritative records written'])
+    require(len(eb.encode(result)) <= MAX_OUTPUT, 'Screen output byte budget exceeded')
+    return result
 
 
 def main():
