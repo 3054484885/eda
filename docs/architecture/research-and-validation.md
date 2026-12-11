@@ -1,5 +1,7 @@
 # 论文依据、方法边界与验证矩阵
 
+EDA-R149 在K01/K02/S05、E01/E06前置链增加[电容极板候选](../knowledge/reference-capacitor-bodies-v1.md)，复用原PDF/OCR/线段与既有路径mask消费者。DocEDA检测/连通分层是动机，没有复现模型或作者准确率。已见AMS两候选及私有联合mask诊断不构成独立拓扑真值；容量/极性/真实引脚及完整网络未解决。MuaLLM回源沿用，BEIR和Lost in the Middle实验未新增。
+
 EDA-R148 在同一 K01/K02/S05 前置链增加[OCR相交冲突观察](../knowledge/reference-passive-bodies-v3.md)，取消粗OCR框相交即拒绝的开发启发式；已见AMS页从一个本体候选变为两个，TI/ST无候选。来源重放及合成反例不等于独立语义标签。DocEDA检测/连通分层与MuaLLM回源仍只是研究动机，未复现论文算法；BEIR与Lost in the Middle实验未新增。下一消费者仍为完整拓扑到嘉立创生成/回读链。
 
 EDA-R147 在 K01/K02/S05、E01/E06 的前置实验中增加[双方向本体假设](../knowledge/reference-passive-bodies-v2.md)，消费既有 OCR/原 PDF 并接 R145 路径试验。DocEDA 物理第4页的元件检测与连通区域分层是研究动机；没有复现 GAM-YOLO、通用网络恢复或作者准确率。横向/竖向合成坐标与存储验证、AMS/TI/ST 已见页重放均为开发证据，真实 AMS 的 RF1 漏检仍保留；独立识别标签、MuaLLM 多模态效果、BEIR 补标评测和 Lost in the Middle 位置实验未新增。无嘉立创可编辑工程或四层 PCB 验收。

@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R149",
+  "title": "电容相向引线与连续极板候选",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "扩展P1多类器件边界并直接消费现有像素路径；P0-P4/M0-M6完整目标保持未完成。",
+  "work_completed": [
+    "新增电容候选JSON合同与实现，支持有限横/竖相向引线、平板/弧形极板与端口回投。",
+    "连续极板约束拒绝断开文字拼接；保留OCR框重叠与竞争位号，容量/极性/身份为unknown。",
+    "AMS最终两候选，TI/ST无适用位号；三库重建索引/doctor，AMS备份恢复一致。",
+    "单候选接既有mask路径；私有联合mask诊断观察固定图三个像素关系组，未生成电气拓扑。"
+  ],
+  "problems": [
+    "长直线提取不能单独提供完整电容极板；OCR缺失位号导致漏检。",
+    "宽松极板条件曾产生3候选，连续墨迹条件最终仅2候选；可调图右侧电容仍漏检。",
+    "规则支持域有限，未有独立标签或多类器件完整身份/拓扑；不能把共同像素区域当电气网络。"
+  ],
+  "solutions": [
+    "从同源线段找相向引线，检查连续横向极板与空白间隙，横向转置后回投原坐标。",
+    "限定极板连续段确定mask边界，断开文字不能拼接；保留早期/最终开发结果及漏检。",
+    "复用不可变记录、依赖/许可/修订和重放，伪造支撑线段、间距和极性被拒绝。"
+  ],
+  "validation": [
+    "最终10项专项通过，6.426秒，覆盖双方向PDF归档恢复、曲/平极板、平移、文字/断线反例和伪造/来源失效、失败CLI不留空输出。",
+    "全仓1095项通过，808.214秒，exit0；包含真实ngspice分压/RC测试。全仓启动时新版9项；最终CLI失败行为及第10项另跑专项10项通过。",
+    "AMS/TI/ST最终doctor分别31/159/160条记录通过，AMS恢复重放一致。",
+    "最终真实AMS记录CLI resolve通过；161份阶段反馈结构检查通过，非语义或工程认证。"
+  ],
+  "remaining_limits": [
+    "固定尺度、C位号、原文字高度10–24像素，源引线至少12像素；无位号/漏字/部分弧线/斜向器件不支持。",
+    "AMS已见开发样本，最终2候选，TI/ST无适用标签；无独立识别准确率。",
+    "联合mask仅私有开发观察；完整pin-net、容量/极性/器件身份、真实库映射和嘉立创生成未完成。",
+    "无新增真实宿主、四层PCB、仿真、制造及保锁验收。"
+  ],
+  "research_basis": [
+    "DocEDA物理第4页元件检测与连通分析分层为动机，未复现GAM-YOLO或论文准确率。",
+    "MuaLLM回源用于原PDF重放；BEIR独立标签和Lost in the Middle实验未新增。",
+    "扫描阈值、JSON和三语言分工为工程决定。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md",
+    "docs/knowledge/reference-capacitor-bodies-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r149-capacitor-bodies.json",
+    "docs/development/audits/EDA-R149-alignment.json"
+  ],
+  "next_goals": [
+    "组装多类器件端口、值与完整拓扑候选，解决交叉/标签/漏检并用独立文档核对。",
+    "经真实库映射交给已有嘉立创生成/回读链，验收可读原理图和逐脚一致性。"
+  ]
+}

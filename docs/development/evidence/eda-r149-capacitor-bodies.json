@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R149",
+  "focused_tests": {
+    "tests": 10,
+    "seconds": 6.426,
+    "passed": true
+  },
+  "full_regression": {
+    "tests": 1095,
+    "seconds": 808.214,
+    "exit_code": 0,
+    "scope": "Started with 9 new tests; final CLI failure behavior and tenth test verified in final 10-test focused run",
+    "real_ngspice_test": "passed this run; prior R148 failure remains historical"
+  },
+  "real_replays": [
+    {
+      "body_candidates": 2,
+      "candidates": [
+        {
+          "bbox_pdf": [
+            138.5,
+            571.0,
+            146.5,
+            575.0
+          ],
+          "bbox_pixel": [
+            277,
+            1142,
+            293,
+            1150
+          ],
+          "capacitance": "unknown",
+          "design_use": "not-authorized",
+          "electrical_identity": "unknown",
+          "id": "cap0",
+          "label_geometry_relation": "overlapping",
+          "label_item_id": "p1-ocr83",
+          "label_overlap_area_pixel2": 75.45599999999831,
+          "label_overlap_bbox_pixel": [
+            277,
+            1142,
+            293,
+            1146.716
+          ],
+          "orientation": "vertical",
+          "plate_separation_pixel": 7,
+          "polarity": "unknown",
+          "port_observations": [
+            [
+              142.5,
+              571.0
+            ],
+            [
+              142.5,
+              575.0
+            ]
+          ],
+          "support_stroke_ids": [
+            "s793",
+            "s790"
+          ]
+        },
+        {
+          "bbox_pdf": [
+            237.0,
+            571.5,
+            245.0,
+            575.0
+          ],
+          "bbox_pixel": [
+            474,
+            1143,
+            490,
+            1150
+          ],
+          "capacitance": "unknown",
+          "design_use": "not-authorized",
+          "electrical_identity": "unknown",
+          "id": "cap1",
+          "label_geometry_relation": "overlapping",
+          "label_item_id": "p1-ocr84",
+          "label_overlap_area_pixel2": 9.170000000000016,
+          "label_overlap_bbox_pixel": [
+            488.69,
+            1143,
+            490,
+            1150
+          ],
+          "orientation": "vertical",
+          "plate_separation_pixel": 6,
+          "polarity": "unknown",
+          "port_observations": [
+            [
+              241.125,
+              571.5
+            ],
+            [
+              241.125,
+              575.0
+            ]
+          ],
+          "support_stroke_ids": [
+            "s1028",
+            "s1026"
+          ]
+        }
+      ],
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "labels": [
+        {
+          "candidate_ids": [],
+          "label": {
+            "bbox": [
+              249.84,
+              465.562,
+              260.831,
+              474.474
+            ],
+            "id": "p1-ocr62",
+            "text": "C2"
+          },
+          "state": "no-supported-body-found"
+        },
+        {
+          "candidate_ids": [
+            "cap0"
+          ],
+          "label": {
+            "bbox": [
+              126.822,
+              564.021,
+              148.805,
+              573.358
+            ],
+            "id": "p1-ocr83",
+            "text": "C1+"
+          },
+          "state": "candidate-found"
+        },
+        {
+          "candidate_ids": [
+            "cap1"
+          ],
+          "label": {
+            "bbox": [
+              244.345,
+              568.69,
+              256.604,
+              578.875
+            ],
+            "id": "p1-ocr84",
+            "text": "C2"
+          },
+          "state": "candidate-found"
+        }
+      ],
+      "name": "ams",
+      "record_id": "2a26294423505160d7aa1ac2afd289bf09caa287a9664550e8c4f8afcacf8421",
+      "records_checked": 31,
+      "restore_replay_equal": true,
+      "trial_lead_components": [
+        5,
+        5
+      ]
+    },
+    {
+      "body_candidates": 0,
+      "candidates": [],
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "labels": [],
+      "name": "ti",
+      "record_id": "1b12029299ee16b05480216776af447c74d43ada2c72aa58d5f15f29c9dbe867",
+      "records_checked": 159,
+      "trial_lead_components": []
+    },
+    {
+      "body_candidates": 0,
+      "candidates": [],
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "labels": [],
+      "name": "st",
+      "record_id": "016c06ff380f212d8d55bd735b1222381af66d8047e5be8cf37d18b4fbf4fd30",
+      "records_checked": 160,
+      "trial_lead_components": []
+    }
+  ],
+  "actual_model": "No new inference; archived OCR on seen development pages",
+  "review": "Root code and source inspection; no independent AI or human review claimed",
+  "publication_scope": "Code/schema/synthetic tests/docs/aggregate only; source PDF OCR stores backups private on D",
+  "joint_mask": "Private development-only observation; no electrical topology or source-circuit record produced",
+  "local_evidence": [
+    {
+      "path": ".runtime/r149/focused-final10.log",
+      "sha256": "8a8b748a410f434d3f75a2eedabc1bfa9f824a27c11f932acf98722daa8ea913"
+    },
+    {
+      "path": ".runtime/r149/verified-final/replays.json",
+      "sha256": "1dfcf2ce41498fd2e052acde0e22790645aa7bf1f4afd67ddf90fe5cd291061f"
+    },
+    {
+      "path": ".runtime/r149/verified-final/backup.zip",
+      "sha256": "8bcc5748d2efef5f0797dc2b94257ab6d85a99920f360ed18bbc46eb040a3b75"
+    },
+    {
+      "path": ".runtime/r149/joint-diagnostic.json",
+      "sha256": "feda5de7890d75572141ff92d7837d1ecd2f3ea61562b9dfdbbef014e9d2ae39"
+    },
+    {
+      "path": "scripts/reference_capacitor_bodies.py",
+      "sha256": "f977e59d18e77904c45da16db3043e5ad0a8f7ab65e7d92b9a6b364de1604b7c"
+    },
+    {
+      "path": "knowledge/schemas/reference-capacitor-bodies-v1.schema.json",
+      "sha256": "89db31bcd693128e23e581a16c230daf3c8494544b8d0855cf651c3a327a72d6"
+    },
+    {
+      "path": ".runtime/r149/full-tests.log",
+      "sha256": "67914ae2daabd93d349c674761964ffa31fee3aef372612e260a93d30e468474"
+    },
+    {
+      "path": ".runtime/r149/cli-final.log",
+      "sha256": "8e9f89971eb126bc81a9c78931bdf48b09d98f2a01d4be13bebc6621d5bd9b66"
+    }
+  ],
+  "cli_resolve": "passed final AMS record 2a26294423505160d7aa1ac2afd289bf09caa287a9664550e8c4f8afcacf8421"
+}

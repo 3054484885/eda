@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+R149新增[电容极板候选](reference-capacitor-bodies-v1.md)，横/竖相向引线接现有路径观察；AMS最终两候选，仍不赋予容量/极性或电气拓扑。
+
 R148新增[OCR框相交冲突观察](reference-passive-bodies-v3.md)，已见AMS页保留RF1/RF2两候选，归档恢复重放一致；完整电气拓扑和嘉立创工程仍未验收。
 
 R146新增[竖向锯齿本体与屏蔽试验](reference-passive-bodies-v1.md)，OCR位号邻近候选直接消费R145像素算法。AMS检出RF2、漏检RF1，屏蔽后命中区域从5变6，仍无完整拓扑或设计授权。
