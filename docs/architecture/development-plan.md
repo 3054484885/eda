@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 M2/M4 新增[完整工程源与导出网表对账](../eda/source-netlist-observation-v1.md)：显式 board 内按精确来源声明比较器件、引脚、焊盘及 PAD_NET。真实跨工程反例发现四个 Unique ID 碰撞，现以库身份交叉支持及声明冲突拒绝继续关联。该包仍为候选观察，未关闭同工程新鲜导出见证、器件 pin-map、实体导线拓扑、可编辑模块生成、保存重开或四层案例退出条件，见[反馈](../progress/2026-12-12-SOURCE-NETLIST.md)。
+
 2026-12-09 EDA-R21 完成 M2/T05 的[原生来源字段 v4](../knowledge/native-fields-v4.md)：结构化 JSON 字段记录直接继承 binding/native 来源链，默认消费者依靠不可变父链自动失效；旧 v3 不改写，候选保持待复核。482 项整仓测试、真实资料隔离协议与只读独立审查的范围见[阶段反馈](../progress/2026-12-09-EDA-R21.md)。这不关闭模型识别、独立准确性评测或真实 EDA 工程验收。
 
 2026-12-09 EDA-R20 推进 M2/T05 的[原生候选显式绑定](../knowledge/native-field-bindings-v1.md)：可重算JSON报告、待审字段v3和显式原生依赖消费守卫。普通字段接口不自动追随原生报告修订，完整合同迁移、模型识别与独立效果验收继续保留；当前执行证据见[反馈](../progress/2026-12-09-EDA-R20.md)。R19B精确提交CI已成功，见[回执](../development/evidence/eda-r19b-publication.json)。
