@@ -1,0 +1,211 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "assessment",
+    "design_use",
+    "source_record_id",
+    "source_sha256",
+    "page",
+    "bbox",
+    "render",
+    "implementation",
+    "strokes",
+    "contacts",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "reference-strokes-v1"
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "design_use": {
+      "const": "not-authorized"
+    },
+    "source_record_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bbox": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "samples_sha256",
+        "width",
+        "height",
+        "pixel_origin",
+        "scale"
+      ],
+      "properties": {
+        "samples_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pixel_origin": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "scale": {
+          "const": 2
+        }
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_sha256",
+        "schema_sha256",
+        "algorithm",
+        "pymupdf",
+        "numpy",
+        "threshold",
+        "min_run"
+      ],
+      "properties": {
+        "provider_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "schema_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "algorithm": {
+          "const": "threshold-axis-runs-v1"
+        },
+        "pymupdf": {
+          "type": "string"
+        },
+        "numpy": {
+          "type": "string"
+        },
+        "threshold": {
+          "const": 224
+        },
+        "min_run": {
+          "const": 12
+        }
+      }
+    },
+    "strokes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "axis",
+          "pixel_bbox",
+          "pdf_bbox",
+          "pixels"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^s[0-9]+$"
+          },
+          "axis": {
+            "enum": [
+              "horizontal",
+              "vertical"
+            ]
+          },
+          "pixel_bbox": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "pdf_bbox": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "pixels": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "maxItems": 2048
+    },
+    "contacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stroke_ids",
+          "electrical_connection"
+        ],
+        "properties": {
+          "stroke_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^s[0-9]+$"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "electrical_connection": {
+            "const": "unknown"
+          }
+        }
+      },
+      "maxItems": 4096
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:reference-strokes-v1"
+}
