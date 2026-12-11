@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R124",
+  "title": "数据手册 PDF 图形区域候选",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "在现有不可变资料基座中生成来源绑定的 PDF 矢量/图像区域候选，并保留页面几何和附近原生文字，供后续人工标注与图框消费者评测。",
+  "work_completed": [
+    "新增版本化 JSON 合同和图形区域候选器，支持 PDF 矢量路径、栅格图像、点坐标、图元成员身份及附近原生文字回链。",
+    "候选报告绑定来源字节哈希、物理页号、算法、实现与 Schema 指纹；candidate-unreviewed、unknown、not-proven、not-extracted 与 not-authorized 状态保持显式。",
+    "增加来源、报告、图元、配对比较、区域、文字检查和关联数量预算；超过预算失败关闭。",
+    "将候选能力、论文边界和未关闭验收项写入知识库入口、研发计划与论文验证矩阵。"
+  ],
+  "problems": [
+    "相邻几何聚类会把一幅图拆分得过细，也会合并相邻的不同封装；已见 ST 样本的一条候选包含两种封装视图。",
+    "表格、页眉或页脚图元也可能成为候选区域；邻近原生文字不能证明其为图注或电路语义。",
+    "PyMuPDF 页面 API 会先返回完整 words/drawings/image-info 列表，代码只能在返回后检查数量；当前没有进程级 CPU/内存隔离。",
+    "两份已见资料没有独立标注、家族留出或盲测，不能估算识别准确率。"
+  ],
+  "solutions": [
+    "将输出限制为几何和来源候选，显式标记未审状态、未知语义、未证明引脚身份及未授权设计用途。",
+    "对累计区域—文字检查和关联分别设置 100 万次、20 万条预算，并新增超限失败测试。",
+    "保留完整图元成员与坐标，不生成 pin、package applicability、topology 或设计输入。"
+  ],
+  "validation": [
+    "R124 专项测试 10 项通过；完整 unittest discover 共运行 964 项，666.398 秒，退出码 0，D 盘日志为 .runtime/r124/full-tests.log。",
+    "TI TPS62160 第 4 页得到 7 个区域候选，ST L7985 第 4 页得到 4 个；本轮再次执行 derive、resolve、index、doctor，两个隔离库均通过，私有日志保存在 .runtime/r124。",
+    "对两张派生叠加图做了视觉抽查，观察到封装图候选和表格/页眉误聚类；这不是独立标签或准确率评测。",
+    "未运行模型推理；未执行嘉立创 EDA 宿主读写、原理图/PCB、BOM/制造、仿真或锁定约束改版验收。"
+  ],
+  "remaining_limits": [
+    "No independent gold labels, held-out document family, human adjudication or recognition accuracy.",
+    "No semantic figure classification, package-instance split, pin identity, reference-circuit topology or EDA design input.",
+    "PDF parser internal allocations may exceed post-return item budgets; no OS-level process isolation.",
+    "M0-M6/T06 and the competition's end-to-end requirements remain open; this package does not create an EPRJ3 project or editable manufacturing output."
+  ],
+  "research_basis": [
+    "DocEDA 的文档/版面/图示分层为证据组织提供动机；本轮邻近聚类不是其算法复现。",
+    "MuaLLM 的原图/原文回查为来源回链提供动机；本轮没有多模态模型推理。",
+    "BEIR、Lost in the Middle 和 Hardware Descriptions 的独立评测、位置实验及厂商语义适配没有在本轮实现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r124-pdf-graphic-regions.json",
+    "docs/development/audits/eda-r124-alignment.json",
+    "docs/knowledge/pdf-graphic-regions-v1.md",
+    "knowledge/schemas/pdf-graphic-regions-v1.schema.json"
+  ],
+  "next_goals": [
+    "补充多厂商/多版式的独立图框与封装实例标注、分歧裁决、留出家族和漏检/合并/拒答评测。",
+    "在独立区域评测后建立封装实例分区与逐脚证据消费者，保持不能支持的引脚和拓扑为未决状态。",
+    "继续接入嘉立创 EDA 专业版真实工程；推进主动选型、可编辑 SCH/PCB/BOM/制造输出、原工程约束保留和闭环复验，不能以本候选器关闭比赛目标。"
+  ]
+}

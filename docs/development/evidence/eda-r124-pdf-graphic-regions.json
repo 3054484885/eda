@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R124",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "experiment": "Active immutable datasheet PDF source -> bounded vector/image geometry grouping -> page-coordinate region candidates with nearby native text -> isolated replay/index/doctor",
+  "implementation": {
+    "algorithm": "pdf-graphic-neighbor-components-v1",
+    "assessment": "candidate-unreviewed",
+    "design_use": "not-authorized",
+    "provider_sha256": "bde09f185742344efb3450a5e9917a65c6836eb0f40183e1b148b32acfd957d2",
+    "schema_sha256": "5374b4d07eee12e690743fe03f267ed943e4c6eafb647a7b3b904fba5a1b",
+    "resource_budgets": {
+      "source_bytes": 33554432,
+      "report_bytes": 33554432,
+      "native_words": 20000,
+      "primitives": 8192,
+      "pair_checks": 65536,
+      "regions": 4096,
+      "context_checks": 1000000,
+      "context_links": 200000
+    }
+  },
+  "actual_sources": [
+    {
+      "case": "TI TPS62160",
+      "source_sha256": "abc824ca04ee985ede3a513172ccdd2a42c8e1fdcfc3af5acdbe2c1af31aaa72",
+      "source_license": "unknown",
+      "source_status": "unverified",
+      "page": 4,
+      "counts": {
+        "vector_paths": 194,
+        "raster_image_instances": 0,
+        "native_words": 301,
+        "pair_checks": 6493,
+        "regions": 7,
+        "context_checks": 2107,
+        "context_links": 298
+      },
+      "visual_observation": "Two separate candidates bound pin diagrams for different packages; other candidates include table/header content."
+    },
+    {
+      "case": "ST L7985",
+      "source_sha256": "c5888b437dbd52004437f958d3f41e5f6ab580986820c26a7c5ccefe670e1fde",
+      "source_license": "unknown",
+      "source_status": "unverified",
+      "page": 4,
+      "counts": {
+        "vector_paths": 344,
+        "raster_image_instances": 0,
+        "native_words": 367,
+        "pair_checks": 19974,
+        "regions": 4,
+        "context_checks": 1468,
+        "context_links": 379
+      },
+      "visual_observation": "One candidate combines two package top-view drawings; a pin-description table is also grouped as graphics."
+    }
+  ],
+  "validation": {
+    "targeted_tests": "10 passed after cumulative context-check and text-link budgets were added.",
+    "isolated_replay": {
+      "TI TPS62160": {
+        "derive": "passed",
+        "resolve": "passed",
+        "index": "passed",
+        "doctor": "passed",
+        "regions": 7,
+        "private_logs": ".runtime/r124/ti-final-*.log"
+      },
+      "ST L7985": {
+        "derive": "passed",
+        "resolve": "passed",
+        "index": "passed",
+        "doctor": "passed",
+        "regions": 4,
+        "private_logs": ".runtime/r124/st-final-*.log"
+      }
+    },
+    "full_suite": {
+      "status": "passed",
+      "command": "python -m unittest discover -s tests -v",
+      "tests": 964,
+      "duration_seconds": 666.398,
+      "exit_code": 0,
+      "output_path": ".runtime/r124/full-tests.log"
+    },
+    "new_model_inference": false,
+    "independent_annotation": false,
+    "recognition_accuracy_established": false
+  },
+  "paper_basis": {
+    "DocEDA": "Document, layout and figure evidence separation is a design motivation; its extraction method is not reproduced.",
+    "MuaLLM": "Returning to source pages and text is a design motivation; no multimodal model was run.",
+    "BEIR": "No independent region relevance labels or retrieval experiment were performed.",
+    "Lost in the Middle": "No evidence-position experiment was performed.",
+    "Hardware Descriptions": "No vendor-specific semantic adapter or pin/topology extraction was implemented."
+  },
+  "limits": [
+    "Only two previously seen datasheet pages were visually inspected; this is not a blind or independent evaluation.",
+    "Geometry clustering can merge adjacent package views and can select tables, headers or footers.",
+    "Nearby text is context only; no figure classification, pin identity, package applicability, topology or reference circuit is extracted.",
+    "PyMuPDF may allocate complete parser results before post-return item budgets are checked; no OS-level parser CPU/memory isolation is provided.",
+    "No嘉立创EDA host operation, editable schematic/PCB, BOM, manufacturing output, simulation or lock-preserving revision was performed."
+  ],
+  "private_artifacts": "D:/gptwork/eda-core/eda/.runtime/r124; original PDFs, full derived reports, replay stores, overlays and test logs are excluded from Git."
+}

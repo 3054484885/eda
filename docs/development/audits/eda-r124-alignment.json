@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R124",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "36ed071739fad1c64b7b147fda6470b8408dc466",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "K01 document and engineering understanding",
+      "M2 datasheet evidence extraction",
+      "E01 figure/structure support evaluation",
+      "E02 semantic correctness evaluation"
+    ],
+    "actual_consumer": "A source-bound, geometry-only PDF region candidate report that keeps page coordinates, member primitive identities and nearby native-word references. It narrows manual review for existing datasheet evidence workflows but does not provide pin or topology data to a design consumer.",
+    "milestones": "M0-M6 and T06 remain open; E01/E02 independent evaluation is not satisfied.",
+    "next_business_consumer": "Independently annotated figure and package-instance boundaries, evaluated across held-out document families, followed by a reviewed per-pin evidence consumer."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "Existing immutable TI TPS62160 and ST L7985 datasheet PDF records, processed in isolated D-drive evidence-store copies.",
+    "performed_host_steps": [],
+    "performed_local_steps": [
+      "Generate and resolve source-bound PDF region candidates.",
+      "Rebuild evidence indexes and run doctor on isolated replay copies.",
+      "Visually inspect two previously seen page-4 outputs and record cluster merges and unrelated table/header regions."
+    ],
+    "gaps": [
+      "No official 嘉立创EDA CLI/API, ENET or complete EPRJ3 project was read or written in this work package.",
+      "No host save, close/reopen, readback or native DRC step was run.",
+      "No candidate was promoted into an editable schematic/PCB; no BOM or fabrication files were generated."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "From a product wish, decompose requirements and select components, cost and structure constraints.",
+      "status": "not-validated",
+      "evidence": "This work package receives an existing datasheet page and does not parse a product wish or select a component."
+    },
+    {
+      "requirement": "Generate editable schematic, PCB, BOM and complete manufacturing files.",
+      "status": "not-validated",
+      "evidence": "Only diagnostic PDF geometry candidates were produced; no EDA artifacts were generated."
+    },
+    {
+      "requirement": "Incrementally revise the original project while preserving locked constraints.",
+      "status": "not-validated",
+      "evidence": "No EPRJ3 project or locked design constraint was processed."
+    },
+    {
+      "requirement": "Recheck electrical rules, manufacturability and affected key metrics.",
+      "status": "not-validated",
+      "evidence": "No schematic, PCB, simulator or manufacturing check was run."
+    },
+    {
+      "requirement": "Provide a Chinese README, acceptance table, three runnable cases, demonstration and reproducible model records.",
+      "status": "not-validated",
+      "evidence": "This is one evidence-foundation work package; it did not deliver the competition package or a model run."
+    }
+  ],
+  "official_rules_check": {
+    "status": "same-day-readable-live-page-observation-reused",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "access_method": "Microsoft Edge visible accessibility text, recorded in the immediately preceding work package on the same date.",
+    "challenge_excerpt": "The contest asks for wish-driven requirement decomposition, component selection, cost and structure constraints, editable SCH/PCB/BOM/manufacturing outputs, lock-preserving incremental revisions, and electrical/manufacturing/key-metric revalidation.",
+    "limit": "The official page was not fetched again specifically for R124; raw HTML and signed page bytes are not archived. Recheck before registration and final submission."
+  },
+  "paper_alignment": {
+    "basis": "DocEDA's separation of document/layout/figure evidence and MuaLLM's return to source material motivate provenance and reviewability.",
+    "limits": "The geometric clustering heuristic is not a paper method reproduction. No independent BEIR-style labels, Lost in the Middle position study, multimodal model run or vendor-specific semantic extraction was performed."
+  },
+  "publication_scope": {
+    "included": "Candidate-generation code, versioned schema, synthetic failure tests, Chinese contract and redacted aggregate observations.",
+    "excluded": "Original licensed PDFs, private record identifiers, extracted full text, full candidate reports, isolated stores, overlays, caches and local logs.",
+    "review": "Root reviewed implementation, contract, failure cases, evidence scope and ignored runtime paths. No independent human engineering review or accuracy claim is made."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r124-pdf-graphic-regions.json",
+    "docs/development/evidence/eda-r123-challenge-page.json",
+    "docs/knowledge/pdf-graphic-regions-v1.md",
+    "knowledge/schemas/pdf-graphic-regions-v1.schema.json",
+    "docs/architecture/capability-delivery.md"
+  ]
+}
