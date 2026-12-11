@@ -1,9 +1,9 @@
 /** Source-backed candidates for reuse; never an electrical or pin-swap resolver. */
 import type { SourceAtom,SourceDocument } from './source-snapshot.js';
-import type { observeProject } from './source-project.js';
+import { sourceBindings, type BoundProject, type SourceBinding } from './source-context.js';
 
-type Project=ReturnType<typeof observeProject>;
-type Binding=Project['bindings'][number];
+type Project=BoundProject;
+type Binding=SourceBinding;
 type Component=Binding['observation']['views'][number]['components'][number];
 type ObjectValue=Record<string,unknown>;
 const object=(v:unknown):v is ObjectValue=>typeof v==='object'&&v!==null&&!Array.isArray(v);
@@ -102,10 +102,11 @@ function numberCandidates(sch:Description,pcb:Description) {
 
 /** Only consume the in-process observeProject result; do not trust serialized reports as inputs. */
 export function observeCorrespondence(project:Project) {
+  const bindings=sourceBindings(project);
   // Library atoms may be reused by many instances; reject excessive expansion
   // before allocating per-instance pin/attribute structures. No silent truncation.
   let count=0,expanded=0;
-  for(const binding of project.bindings) for(const view of binding.observation.views) {
+  for(const binding of bindings) for(const view of binding.observation.views.filter(v=>v.uuid===binding.uuid)) {
     const doc=binding.observation.documents.find(d=>d.uuid===view.uuid)!;
     for(const component of view.components) {
       if(++count>2048) throw new Error('Correspondence component limit exceeded');
@@ -117,8 +118,8 @@ export function observeCorrespondence(project:Project) {
     }
   }
   const components:Description[]=[],primitiveRecords=[];
-  for(const binding of project.bindings) {
-    for(const view of binding.observation.views) {
+  for(const binding of bindings) {
+    for(const view of binding.observation.views.filter(v=>v.uuid===binding.uuid)) {
       const doc=binding.observation.documents.find(d=>d.uuid===view.uuid)!;
       for(const component of view.components) components.push(describeComponent(binding,doc,component));
       if(doc.doc_type==='PCB') primitiveRecords.push({path:binding.path,document_uuid:doc.uuid,

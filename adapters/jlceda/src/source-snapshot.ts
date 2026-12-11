@@ -37,11 +37,12 @@ export function observeSource(bytes: Buffer) {
     if (separator < 0) throw new Error('Missing shell separator at line '+(index+1));
     const shell=parse(row.slice(0,separator)), payload=row.slice(separator+2);
     if (!object(shell) || !nonempty(shell.type)) throw new Error('Invalid row shell');
-    if (Object.keys(shell).some(k => !['type','id','ticket','client'].includes(k))) {
+    if (Object.keys(shell).some(k => !['type','id','ticket','client','firstTicket'].includes(k))) {
       throw new Error('Unsupported shell state (including pend/revoke) at line '+(index+1));
     }
     if (Object.hasOwn(shell,'client') && !nonempty(shell.client)) throw new Error('Invalid shell client');
     if (Object.hasOwn(shell,'ticket') && (!Number.isSafeInteger(shell.ticket) || (shell.ticket as number)<0)) throw new Error('Invalid ticket');
+    if (Object.hasOwn(shell,'firstTicket') && (!Number.isSafeInteger(shell.firstTicket) || (shell.firstTicket as number)<0)) throw new Error('Invalid firstTicket metadata');
     if (['EDIT_HEAD','DELETE_DOC','X_NET_GROUP','XNET_GROUP'].includes(shell.type)) throw new Error('Unsupported history/control atom '+shell.type);
     if (shell.type === 'DOCHEAD') {
       if (Object.hasOwn(shell,'id') || !payload) throw new Error('Invalid DOCHEAD shell/payload');
@@ -112,6 +113,7 @@ export function observeSource(bytes: Buffer) {
       host_verification:'not-run',electrical_verification:'not-run',connectivity:'not-inferred'},
     limits:['Offline observation of distinct-ID rows only; repeated IDs/documents and collaborative history rejected.',
       'Empty payload tombstones retained; no winner selection, resurrection or history replay.',
+      'Optional firstTicket is preserved as opaque safe-integer metadata; it does not authorize history replay or change identity/order.',
       'All atoms retained; views separate embedded libraries from page/PCB instances. No complete semantic/schema validation.',
       'PAD_NET keys decoded as source claims, not verified physical pad matches or electrical continuity.',
       'No project-wide coverage, manifest binding, module classification, geometry transforms, DRC or host acceptance.']};

@@ -7,6 +7,7 @@ import sys
 import evidence_base as eb
 import kb
 from verify_jlceda_enet import PROFILE, ROOT, strict_loads, validate_report
+from verify_jlceda_enet_v2 import PROFILE as PROFILE_V2, validate_report as validate_report_v2
 from verify_jlceda_probe import require, same_json
 
 
@@ -17,15 +18,18 @@ def archive_roundtrip(report_path, run_dir):
     require(not run.exists(), 'Run directory already exists')
     content = report_path.read_bytes()
     report = strict_loads(content.decode('utf-8'))
-    before = validate_report(report)
-    source_bytes, profile_bytes = report['source_text'].encode('utf-8'), PROFILE.read_bytes()
+    is_v2 = report.get('schema_version') == 2
+    verify = validate_report_v2 if is_v2 else validate_report
+    profile_path = PROFILE_V2 if is_v2 else PROFILE
+    before = verify(report)
+    source_bytes, profile_bytes = report['source_text'].encode('utf-8'), profile_path.read_bytes()
     run.mkdir(parents=True)
     source_path, report_copy = run / 'input-netlist.enet', run / 'input-report.json'
     source_path.write_bytes(source_bytes)
     report_copy.write_bytes(content)
     store = run / 'store'
     source_id = kb.add(store, source_path, 'export://jlceda/enet/' + report['source_sha256'], kind='pipeline-run')
-    profile_id = kb.add(store, PROFILE, 'profile://jlceda/enet/v1', kind='pipeline-run')
+    profile_id = kb.add(store, profile_path, 'profile://jlceda/enet/' + ('v2' if is_v2 else 'v1'), kind='pipeline-run')
     report_id = kb.add(store, report_copy, 'run://jlceda/enet/' + kb.file_digest(report_copy),
                        kind='pipeline-run', derived_from=source_id,
                        metadata={'profile_record_id': profile_id, 'profile_id': report['profile_id']})
@@ -45,7 +49,7 @@ def archive_roundtrip(report_path, run_dir):
     record = records[report_id]
     require(record['derived_from'] == source_id and record['metadata']['profile_record_id'] == profile_id and
             record['metadata']['profile_id'] == report['profile_id'], 'Derivation or profile reference lost')
-    require(same_json(before, validate_report(strict_loads(restored_bytes(report_id).decode('utf-8')))), 'State changed')
+    require(same_json(before, verify(strict_loads(restored_bytes(report_id).decode('utf-8')))), 'State changed')
     require(not eb.evaluation_snapshot(restored)['units'], 'Restored diagnostics entered search')
     require(eb.doctor(store)['ok'] and eb.doctor(restored)['ok'], 'Doctor failed')
     summary = dict(scope='Raw export and normalization diagnostics archive only; not EDA project restore',

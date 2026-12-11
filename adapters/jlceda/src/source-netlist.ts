@@ -1,12 +1,16 @@
 /** Join fresh source observations to explicit ENET export claims; never infer electrical truth. */
-import { observeProject } from './source-project.js';
+import { sourceBoardIds, type BoundProject } from './source-context.js';
 import { observeCorrespondence } from './source-correspondence.js';
 import { normalizeEnet, type EnetComponent, type EnetPin } from './enet.js';
+import { normalizeEnetV2, type EnetV2Component, type EnetV2Pin } from './enet-v2.js';
 
-type Project=ReturnType<typeof observeProject>;
+type Project=BoundProject;
 type Correspondence=ReturnType<typeof observeCorrespondence>;
 type Component=Correspondence['components'][number];
 type Claim=Component['identifiers']['device'];
+export type SourceEnetProfile='strict-v1'|'observed-v2';
+type ExportComponent=EnetComponent|EnetV2Component;
+type ExportPin=EnetPin|EnetV2Pin;
 const order=(a:string,b:string)=>a<b?-1:a>b?1:0;
 
 function comparison(source:Claim|undefined, exported:string|undefined) {
@@ -14,13 +18,14 @@ function comparison(source:Claim|undefined, exported:string|undefined) {
     source.value===exported?'equal-source-claims':'different-source-claims';
 }
 
-/** Caller must pass an in-process observeProject result, not a deserialized report. */
-export function observeNetlistBinding(project:Project,bytes:Buffer,board:string) {
-  const boards=project.manifest.profile as Record<string,unknown>;
-  if(typeof board!=='string'||board.length===0||!Object.hasOwn(boards.boards as object,board)) throw new Error('Explicit known board required');
+/** In-process folder/bundle observations only; observed-v2 requires explicit selection. */
+export function observeNetlistBinding(project:Project,bytes:Buffer,board:string,profile:SourceEnetProfile='strict-v1') {
+  if(profile!=='strict-v1'&&profile!=='observed-v2') throw new Error('Unsupported ENET profile');
+  if(typeof board!=='string'||board.length===0||!sourceBoardIds(project).includes(board)) throw new Error('Explicit known board required');
   if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>4*1024*1024) throw new Error('ENET source must be 1..4 MiB');
   // Keep BOM/newlines in the exact export hash, and reject damaged UTF-8.
-  const enet=normalizeEnet(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes));
+  const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  const enet=profile==='observed-v2'?normalizeEnetV2(text):normalizeEnet(text);
   if(enet.state!=='normalized'||!enet.graph) throw new Error('ENET export rejected: '+enet.state+'/'+enet.error);
   const graph=enet.graph,correspondence=observeCorrespondence(project);
   const sourceComponents=correspondence.components.filter(c=>c.board===board);
@@ -32,12 +37,12 @@ export function observeNetlistBinding(project:Project,bytes:Buffer,board:string)
     const g=groups.get(id.value!)??{schematic:[],pcb:[]};
     (c.source.document_type==='SCH_PAGE'?g.schematic:g.pcb).push(c);groups.set(id.value!,g);
   }
-  const exported=new Map(graph.components.map(c=>[c.id,c]));
-  const exportRef=(c:EnetComponent|EnetPin)=>({sha256:enet.source_sha256,pointer:c.source_pointer});
-  const pinRef=(p:EnetPin|undefined)=>p?{source:exportRef(p),number:p.number,name:p.name,net:p.net,
+  const exported=new Map<string,ExportComponent>(graph.components.map(c=>[c.id,c]));
+  const exportRef=(c:ExportComponent|ExportPin)=>({sha256:enet.source_sha256,pointer:c.source_pointer});
+  const pinRef=(p:ExportPin|undefined)=>p?{source:exportRef(p),number:p.number,name:p.name,net:p.net,
     connection_state:p.connection_state,intentional_nc:p.intentional_nc}:null;
 
-  function pins(source:Component|undefined,exp:EnetComponent|undefined) {
+  function pins(source:Component|undefined,exp:ExportComponent|undefined) {
     const byNumber=new Map<string,Component['pins']['pins']>();
     for(const pin of source?.pins.pins??[]) if(pin.number.state==='explicit') {
       const number=pin.number.value!,bucket=byNumber.get(number)??[];bucket.push(pin);byNumber.set(number,bucket);
@@ -50,7 +55,7 @@ export function observeNetlistBinding(project:Project,bytes:Buffer,board:string)
         name_comparison:sp.length===1&&p?comparison(sp[0]!.name,p.name):'unknown',mapping_verification:'not-run'};
     });
   }
-  function pads(source:Component|undefined,exp:EnetComponent|undefined) {
+  function pads(source:Component|undefined,exp:ExportComponent|undefined) {
     const byNumber=new Map<string,Component['pads']['pads']>();
     for(const pad of source?.pads.pads??[]) if(pad.number.state==='explicit') {
       const number=pad.number.value!,bucket=byNumber.get(number)??[];bucket.push(pad);byNumber.set(number,bucket);

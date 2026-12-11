@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-enet-normalization:v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "profile_id",
+    "source_text",
+    "source_sha256",
+    "state",
+    "graph",
+    "error",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "kind": {
+      "const": "jlceda-enet-normalization"
+    },
+    "profile_id": {
+      "const": "easyeda-enet-2.0.0-observed-v2"
+    },
+    "source_text": {
+      "type": "string"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "state": {
+      "enum": [
+        "normalized",
+        "unsupported",
+        "invalid",
+        "unavailable"
+      ]
+    },
+    "graph": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "components",
+            "nets",
+            "unconnected_pins",
+            "uninterpreted_top_level",
+            "summary",
+            "scope",
+            "physical_pin_verification",
+            "electrical_verification",
+            "persistence_verification"
+          ],
+          "properties": {
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "source_pointer",
+                  "props",
+                  "pins"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source_pointer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "props": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "pins": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "source_pointer",
+                        "name",
+                        "number",
+                        "net",
+                        "connection_state",
+                        "intentional_nc",
+                        "props",
+                        "props_state",
+                        "props_source_pointer"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "source_pointer": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "net": {
+                          "type": "string"
+                        },
+                        "connection_state": {
+                          "enum": [
+                            "net-reported",
+                            "unconnected-reported"
+                          ]
+                        },
+                        "intentional_nc": {
+                          "const": "unknown"
+                        },
+                        "props": {
+                          "anyOf": [
+                            {
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "props_state": {
+                          "enum": [
+                            "object-reported",
+                            "absent-in-source"
+                          ]
+                        },
+                        "props_source_pointer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "props_state": {
+                                "const": "object-reported"
+                              }
+                            }
+                          },
+                          "then": {
+                            "properties": {
+                              "props": {
+                                "type": "object"
+                              },
+                              "props_source_pointer": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "else": {
+                            "properties": {
+                              "props": {
+                                "type": "null"
+                              },
+                              "props_source_pointer": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "nets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "pins"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "pins": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "component_id",
+                        "pin_id",
+                        "source_pointer"
+                      ],
+                      "properties": {
+                        "component_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "pin_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "source_pointer": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "unconnected_pins": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "component_id",
+                  "pin_id",
+                  "source_pointer"
+                ],
+                "properties": {
+                  "component_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "pin_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source_pointer": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "uninterpreted_top_level": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "component_count",
+                "pin_count",
+                "net_count",
+                "unconnected_pin_count",
+                "pin_props_reported_count",
+                "pin_props_absent_count"
+              ],
+              "properties": {
+                "component_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pin_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "net_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unconnected_pin_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pin_props_reported_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pin_props_absent_count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "scope": {
+              "const": "single-export-net-names"
+            },
+            "physical_pin_verification": {
+              "const": "not-run"
+            },
+            "electrical_verification": {
+              "const": "not-run"
+            },
+            "persistence_verification": {
+              "const": "not-run"
+            }
+          }
+        }
+      ]
+    },
+    "error": {
+      "enum": [
+        null,
+        "empty-source",
+        "unsupported-profile",
+        "invalid-json",
+        "invalid-profile-data",
+        "source-limit"
+      ]
+    },
+    "limits": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "normalized"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "graph": {
+            "type": "object"
+          },
+          "error": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "graph": {
+            "type": "null"
+          },
+          "error": {
+            "enum": [
+              "empty-source",
+              "unsupported-profile",
+              "invalid-json",
+              "invalid-profile-data",
+              "source-limit"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
