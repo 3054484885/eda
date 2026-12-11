@@ -20,8 +20,18 @@ def d_path(value):
     return path
 
 def limited_bytes(path, limit):
+    require(isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0,
+            'Invalid byte budget')
+    chunks = []
+    remaining = limit + 1
     with path.open('rb') as stream:
-        data = stream.read(limit + 1)
+        while remaining:
+            chunk = stream.read(min(64 * 1024, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+    data = b''.join(chunks)
     require(len(data) <= limit, 'Input exceeds byte budget')
     return data
 

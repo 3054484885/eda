@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [证据小块读取与宿主现状复核](../progress/2026-12-12-EVIDENCE-BOUNDED-READ.md)进行中：修复小文件按32MiB预算发起单次读取的问题；4.1.128安装包签名有效，但当前4.1.117宿主仍使用C盘数据目录，项目D盘宿主尚未建立。
+
 2026-12-12 新增[原理图与PCB身份、模板引脚焊盘候选](../eda/source-correspondence-v1.md)：真实历史样例4身份与11号码候选，空实例封装仍unknown；无器件映射、网络连续性、模块迁移及宿主验收，见[进行中反馈](../progress/2026-12-12-EDA-SOURCE-CORRESPONDENCE.md)。
 
 2026-12-12 新增[EPRJ3文件夹工程绑定](../eda/source-project-observation-v1.md)：清单与原理图配置/图页/PCB/面板UUID及全文件库存核对。真实历史夹具6文件、4主文档通过支持子集观察，尚无引脚焊盘映射或宿主验收，见[进行中反馈](../progress/2026-12-12-EDA-PROJECT-BINDING.md)。
