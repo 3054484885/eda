@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R128",
+  "status": "in_progress",
+  "baseline": "c5c896b4dbba8235a5cb8840b6493c44ca98bf2b",
+  "host": "4.1.117.3627a1cf official headless CLI",
+  "scope": "Fresh generation/open/export/save/close/reopen/export/save of one synthetic two-component/four-pin single-sheet fixture; no typed component creation or real power design.",
+  "cases": [
+    {
+      "phase": "bounded-first",
+      "comparison": {
+        "schema_version": 1,
+        "kind": "jlceda-generated-plan-enet-comparison",
+        "state": "matching-candidate",
+        "plan_sha256": "7a7db03be4892f966d2747058861b8ee6cc8d8c058e1fc9ed80c05ba4a9b216a",
+        "enet_source_sha256": "30d6119ffa0b949f89a5e598f1576d1d1253f7d13268266244606856449b2460",
+        "enet_state": "normalized",
+        "error": null,
+        "differences": [],
+        "expected_components": 2,
+        "actual_components": 2,
+        "expected_pins": 4,
+        "actual_pins": 4,
+        "identity_basis": "generated-unique-id",
+        "scope": "generated-single-sheet-plan-and-one-export",
+        "host_verification": "not-run",
+        "persistence_verification": "not-run",
+        "electrical_verification": "not-run",
+        "limits": [
+          "Only the supported generated single-sheet plan and ENET 2.0.0 profile are compared.",
+          "Exact exported pin numbers, names and net names are declarations, not physical connectivity, NC or ERC/DRC proof.",
+          "No host execution, origin authentication, geometry, save/reopen or locked-change verification is performed."
+        ]
+      },
+      "saved": true,
+      "persist": {
+        "ok": true,
+        "value": {
+          "waitedMs": 0,
+          "pendingDocs": []
+        }
+      },
+      "inventory_unchanged": true
+    },
+    {
+      "phase": "bounded-reopened",
+      "comparison": {
+        "schema_version": 1,
+        "kind": "jlceda-generated-plan-enet-comparison",
+        "state": "matching-candidate",
+        "plan_sha256": "7a7db03be4892f966d2747058861b8ee6cc8d8c058e1fc9ed80c05ba4a9b216a",
+        "enet_source_sha256": "30d6119ffa0b949f89a5e598f1576d1d1253f7d13268266244606856449b2460",
+        "enet_state": "normalized",
+        "error": null,
+        "differences": [],
+        "expected_components": 2,
+        "actual_components": 2,
+        "expected_pins": 4,
+        "actual_pins": 4,
+        "identity_basis": "generated-unique-id",
+        "scope": "generated-single-sheet-plan-and-one-export",
+        "host_verification": "not-run",
+        "persistence_verification": "not-run",
+        "electrical_verification": "not-run",
+        "limits": [
+          "Only the supported generated single-sheet plan and ENET 2.0.0 profile are compared.",
+          "Exact exported pin numbers, names and net names are declarations, not physical connectivity, NC or ERC/DRC proof.",
+          "No host execution, origin authentication, geometry, save/reopen or locked-change verification is performed."
+        ]
+      },
+      "saved": true,
+      "persist": {
+        "ok": true,
+        "value": {
+          "waitedMs": 0,
+          "pendingDocs": []
+        }
+      },
+      "inventory_unchanged": true
+    }
+  ],
+  "failed_attempts": [
+    "Initial capture before project metadata ready rejected Wrong isolated fixture; no netlist/save executed; session closed.",
+    "Read-only diagnostic initially returned missing project/page; bounded polling later returned project identity.",
+    "Local runner initially decoded UTF-8 generation output as UTF-16 and used wrong generation identity key; corrected before host open.",
+    "First runner text replacement did not apply; repeated identity guard failure retained."
+  ],
+  "changes": "Private experimental runner waits at most 12 seconds for project metadata before checking exact fixture identity; no production behavior changed.",
+  "private_evidence": [
+    {
+      "path": ".runtime/r128/bounded-first-capture.json",
+      "sha256": "420d4626e6605a5397aa14c62a2aacb5f121e998bff0170ae764827461d23c61",
+      "bytes": 6872
+    },
+    {
+      "path": ".runtime/r128/bounded-first-close.json",
+      "sha256": "72339a3652c20a8ac0fea0de49a5a955157cccdb799c4a8fe1b7d49b7fb3288b",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r128/bounded-first-comparison.json",
+      "sha256": "ee2f058bf7daf463d71ad191136b51582a9d776cc08adc7c7bb19d2acee60e66",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r128/bounded-first-open.json",
+      "sha256": "4576d64ee9ed77708cf950ad53090d5d394d0b6f9aab282c08e292cb426438f4",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r128/bounded-first.enet",
+      "sha256": "30d6119ffa0b949f89a5e598f1576d1d1253f7d13268266244606856449b2460",
+      "bytes": 4336
+    },
+    {
+      "path": ".runtime/r128/bounded-reopened-capture.json",
+      "sha256": "3d6bb3d3fa7f93c9be5f2db0301f9e984a0d815ab6ccb73f468fcdee83be1aa9",
+      "bytes": 6872
+    },
+    {
+      "path": ".runtime/r128/bounded-reopened-close.json",
+      "sha256": "3a8d717886ab5f937b16a5ec6c12e3077b519986ccef6d37f3c0a66d92045779",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r128/bounded-reopened-comparison.json",
+      "sha256": "ee2f058bf7daf463d71ad191136b51582a9d776cc08adc7c7bb19d2acee60e66",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r128/bounded-reopened-open.json",
+      "sha256": "3da2f30495b7d8da1055d3438cbc61add4e1e6a5553b37588fd65f15bffa9e61",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r128/bounded-reopened.enet",
+      "sha256": "30d6119ffa0b949f89a5e598f1576d1d1253f7d13268266244606856449b2460",
+      "bytes": 4336
+    },
+    {
+      "path": ".runtime/r128/capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r128/diagnostic-close.json",
+      "sha256": "9617a270621619a35adb47d518eb6fe2fb2a0e012403712e968fa8d1ad45deb6",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r128/diagnostic-open.json",
+      "sha256": "5cb8261a35d1b4b3b3d1a632d4631e1c57f8b44fc19c444a37eeb0e54e0fa21e",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r128/diagnostic-project.json",
+      "sha256": "bceb5e3ed6aaa32fec5998b59591f3088c3bc6c26bea46b660b48fc07a9e53a2",
+      "bytes": 184
+    },
+    {
+      "path": ".runtime/r128/diagnostic.mjs",
+      "sha256": "99c64eef701d6af958f9f203db42bef84229dce8ca9c519ebf1b413bef8fe2c3",
+      "bytes": 936
+    },
+    {
+      "path": ".runtime/r128/first-capture.json",
+      "sha256": "9bee8fef8b2629373e5417909bfef47ba52aa09d9077c62f9be5a26d9ca55f5a",
+      "bytes": 292
+    },
+    {
+      "path": ".runtime/r128/first-close.json",
+      "sha256": "b62fddb38bc209e4ab73afa653df2bff629fcaa3fb6c748c88399b5be811b989",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r128/first-open.json",
+      "sha256": "adc0f37323529f3b452fa310b1e04211650154277eabfca53fadf1e272b2c00c",
+      "bytes": 365
+    },
+    {
+      "path": ".runtime/r128/generation.json",
+      "sha256": "11f590b47e1c5b27654855b94b00da82b51254fc10affb9185e1afed9ff4161c",
+      "bytes": 578
+    },
+    {
+      "path": ".runtime/r128/readiness-close.json",
+      "sha256": "2d5aebf0de0686862dd746b8badf1e01f2e0089f8b469fb938a5d897d5031aca",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r128/readiness-open.json",
+      "sha256": "7a74f66536238a5a2e9062728e245a7e2e9c6007a1fefed49790743dabb454c9",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r128/readiness-project.json",
+      "sha256": "ea5ca77dc08ef32b3d7feeafa6f57d7ecf38bb843075eff74308611ff1fd573c",
+      "bytes": 486
+    },
+    {
+      "path": ".runtime/r128/readiness.mjs",
+      "sha256": "00c3c1b27695df1563b5ea05bfb23890e41f4de3f0d47e16ad81c6fcaf2cfb29",
+      "bytes": 1107
+    },
+    {
+      "path": ".runtime/r128/ready-first-capture.json",
+      "sha256": "3f14501658aec34977fc4c88f36bc290b3e802e463148ebbfd8d0c451c3395f4",
+      "bytes": 292
+    },
+    {
+      "path": ".runtime/r128/ready-first-close.json",
+      "sha256": "dac38ace458283bd5f08d969dd590bbdf42aa073d039149a405e904470635813",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r128/ready-first-open.json",
+      "sha256": "ee9d0b8c69ab214e93d703de4bb0b738959ce0c0e14aff27f30d22886463817a",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r128/run-ready.mjs",
+      "sha256": "f864463e1b5367e521690eb9a7162ff747eb819022f76449e25ce95f71e1bdda",
+      "bytes": 3491
+    },
+    {
+      "path": ".runtime/r128/run.mjs",
+      "sha256": "4970e138d64f9fe2d92a862dcaded87d540d12755686e0def5825fd0f87133ae",
+      "bytes": 3328
+    },
+    {
+      "path": ".runtime/r128/final-sessions.json",
+      "sha256": "3da1ed7c819e58d4efea00993dcdf7d13fc6e37dbcf5394b18f0b1b789345b19",
+      "bytes": 3531
+    }
+  ],
+  "limits": [
+    "Original exported strings preserved this stage; comparisons remain declaration candidates.",
+    "No model/reference-circuit extraction, real chip identity/physical pin-pad/ERC/DRC/PCB/BOM/manufacturing or locked edit validation.",
+    "No reannotation prevention or root-cause proof; no Name edit this stage.",
+    "Full host D-only filesystem behavior remains unproven.",
+    "Existing production capture CLI does not automatically consume comparison; runtime experiment composes current functions.",
+    "No fresh full regression: production code unchanged after R127 Python964/964 and TS369/369."
+  ],
+  "all_owned_sessions_closed": true,
+  "owned_session_count": 6
+}

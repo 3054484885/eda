@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R128",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "c5c896b4dbba8235a5cb8840b6493c44ca98bf2b",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P0 official-host persistence and readback",
+      "M0-M6 platform prerequisite",
+      "TypeScript host adapter identity reconciliation"
+    ],
+    "actual_consumer": "Private fresh-host experiment composes existing project generator and R127 comparator with original exported text before/after save/reopen; no production acceptance integration.",
+    "milestones": "P0 remains open because complete semantic reconciliation and full D-drive runtime boundary are unproven; M0-M6 not accepted.",
+    "next_business_consumer": "Identity-preserving reference-circuit schematic and SCH/PCB/BOM handoff; diagnose or control reannotation before accepting locked edits."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "performed_host_steps": [
+      "Fresh three-file generated fixture",
+      "Official headless open and bounded metadata readiness observation",
+      "Original netlist string plus fresh before/after inventory",
+      "Explicit save and persist-ready",
+      "Destroy, reopen, repeat capture/save and close"
+    ],
+    "gaps": [
+      "Original exported strings preserved this stage; comparisons remain declaration candidates.",
+      "No model/reference-circuit extraction, real chip identity/physical pin-pad/ERC/DRC/PCB/BOM/manufacturing or locked edit validation.",
+      "No reannotation prevention or root-cause proof; no Name edit this stage.",
+      "Full host D-only filesystem behavior remains unproven.",
+      "Existing production capture CLI does not automatically consume comparison; runtime experiment composes current functions.",
+      "No fresh full regression: production code unchanged after R127 Python964/964 and TS369/369."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Product wish decomposition, autonomous selection, cost and structure constraints",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Editable schematic, PCB, BOM and manufacturing files",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Incremental change preserving locked original constraints",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key-metric revalidation",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Chinese documentation, continuous Git record, three runnable cases, demo and model records",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    }
+  ],
+  "official_rules_check": {
+    "status": "same-date-prior-stage-baseline-not-refetched",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "access_method": "Reuse R123 same-date Edge evidence only; no current-stage page fetch, no fresh rule confirmation.",
+    "limit": "No new confirmation of official rules or dates; recheck before registration/submission."
+  },
+  "paper_alignment": {
+    "basis": "Engineering reconciliation of explicit plan and platform output. Source identity and failure retention support evidence architecture.",
+    "limits": "No paper reproduction or model extraction/accuracy evaluation; governance/JSON/TS are engineering decisions."
+  },
+  "publication_scope": {
+    "included": "Chinese progress, alignment audit and hashed fresh experimental summaries only.",
+    "excluded": "Original host envelopes, derived netlists, runtime logs, licensed documents, caches.",
+    "review": "Root directly checked original capture, save/persist, comparisons and close results; no usable independent AI review received, no human verification."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r128-fresh-roundtrip.json",
+    "docs/architecture/capability-delivery.md",
+    "docs/development/evidence/eda-r123-challenge-page.json"
+  ]
+}

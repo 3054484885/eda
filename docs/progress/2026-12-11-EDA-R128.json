@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R128",
+  "title": "新生成原理图在专业版保存重开与原始网表对账",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "Fresh generation/open/export/save/close/reopen/export/save of one synthetic two-component/four-pin single-sheet fixture; no typed component creation or real power design.",
+  "work_completed": [
+    "从既有显式计划重新生成三文件工程，在官方专业版新会话打开、采集原始网表、保存、关闭并重开再次采集。",
+    "首次及重开后均2器件4脚声明匹配、导出前后库存相同、saved=true且pendingDocs为空。",
+    "保存原始网表字符串、宿主响应与全部失败尝试指纹。"
+  ],
+  "problems": [
+    "open返回会话不代表getCurrentProjectInfo已就绪；首次身份守卫拒绝。",
+    "前期私有脚本解码/字段名及替换失误被保留；无生产代码修改。",
+    "此前Name修改后的重新编号问题未解决。"
+  ],
+  "solutions": [
+    "探针先有界等待工程元数据，再校验身份和项目/文档ready；不是盲目重试写入。",
+    "复用现有生成器和R127比较函数，原始导出字符串直接比较，不用解析再序列化冒充原文。"
+  ],
+  "validation": [
+    "两次真实宿主导出均matching-candidate；两次显式保存true，持久化报告ok=true、pendingDocs=[]。",
+    "所有本轮打开的会话均在finally中destroy关闭；以响应和最终会话清单为证。",
+    "生产代码未变；沿用R127已完成Python964/964、TS369/369回归，不宣称本轮重跑。"
+  ],
+  "remaining_limits": [
+    "Original exported strings preserved this stage; comparisons remain declaration candidates.",
+    "No model/reference-circuit extraction, real chip identity/physical pin-pad/ERC/DRC/PCB/BOM/manufacturing or locked edit validation.",
+    "No reannotation prevention or root-cause proof; no Name edit this stage.",
+    "Full host D-only filesystem behavior remains unproven.",
+    "Existing production capture CLI does not automatically consume comparison; runtime experiment composes current functions.",
+    "No fresh full regression: production code unchanged after R127 Python964/964 and TS369/369."
+  ],
+  "research_basis": [
+    "工程接入实验，不是论文算法复现；不运行模型、不测识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r128-fresh-roundtrip.json",
+    "docs/development/audits/eda-r128-alignment.json"
+  ],
+  "next_goals": [
+    "将核对纳入正式生成/改版验收消费者，并结构化保留失败前后观测。",
+    "在真实参考电路及多器件工程推进可编辑SCH正向链，不把两器件夹具当真实电源设计。",
+    "继续调查重编号和全D运行边界，保持P0及M0-M6开放。"
+  ]
+}
