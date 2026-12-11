@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R140",
+  "date": "2026-12-11",
+  "implementation": {
+    "files": [
+      "scripts/reference_junction_screen.py",
+      "tests/test_reference_junction_screen.py",
+      "knowledge/schemas/reference-junction-screen-v1.schema.json",
+      "docs/knowledge/reference-junction-screen-v1.md"
+    ],
+    "contact_record_id": "59fd14228dd57039bdc1126fe876d0f7de5bd0c38659bd0f1e44e5ad47f8d479",
+    "derived_record_id": "c3c29763e622e19562e946685387f6e6fb5df391a408c387fe470ed4d887e239",
+    "source_record_id": "06c049ef9dfdc06b8ea06db92cd78f7b32c7a91bee1f9edf87838665799edf51",
+    "frame_count": 2,
+    "lead_count": 6,
+    "contact_candidate_count": 9,
+    "pixel_observations": {
+      "dark-pixel-observed": 9,
+      "no-dark-pixel-observed": 0,
+      "point-unresolved": 0
+    },
+    "withheld_frame_count": 1
+  },
+  "validation": {
+    "focused": "3 junction-screen tests passed; combined R139/R140 focused suite passed 9 tests",
+    "full_suite": "python -m unittest discover -s tests -v: 1012 passed in 671.878s, exit 0",
+    "pipeline": "Derived and resolved from isolated D: store; index rebuilt; doctor passed with 16 records and 181 units",
+    "scope": "One seen source page; no independent point labels, blinded evaluation or accuracy estimate",
+    "status": "in_progress"
+  },
+  "limitations": [
+    "All 9 contact neighborhoods contain dark pixels; this observation has no junction discrimination on the examined page.",
+    "The method records image evidence only and does not infer junction marker, electrical connection, open circuit, pin-net or topology.",
+    "No new JLCEDA Professional host write, save/reopen, schematic, PCB, simulation or manufacturing acceptance was performed."
+  ],
+  "private_runtime": {
+    "directory": "D:/gptwork/eda-core/eda/.runtime/r139",
+    "summary_sha256": "E1680E8620445C911AA9FAC7FC6BB4F0B423147C9C27FAD96203B1C0C622ABDD",
+    "note": "Private PDF, OCR, object store, logs and rendered page assets remain on D:."
+  },
+  "publication_scope": "Implementation, tests, schemas and redacted findings only; no original licensed source or private corpus payloads."
+}

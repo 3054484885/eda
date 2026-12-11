@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R140 新增 [接触点局部像素证据筛查](reference-junction-screen-v1.md)：从原始PDF重渲染并观察几何接触点附近有限像素区域。真实已见页9/9候选均出现深色像素，证明这个简单观测没有区分力；深色像素不等于结点标记、真实连接或开路，拓扑仍未提取、设计仍未授权。
+
 EDA-R139 新增 [参考引线接触候选](reference-lead-contacts-v1.md)：把同源 `reference-symbols-v2` 的引线与 `reference-strokes-v1` 的线段包围框接触关联，输出端点/内部交叉等几何类别，但始终保留 `electrical_connection=unknown`、`topology=not-extracted` 和 `design_use=not-authorized`。它是参考电路拓扑恢复的前置观察，不是嘉立创原理图坐标或可直接绘制的网络。
 
 EDA-R124 新增 [PDF 图形区域候选](pdf-graphic-regions-v1.md)：将矢量/图像图元按几何邻近分组并回链页坐标与附近原文；两份已见电源手册的开发样本显示可定位部分引脚图，但也会聚合表格/页眉。它是未审候选，不提取脚位或拓扑，不授权 EDA 设计使用；没有独立标签或准确率结论。
