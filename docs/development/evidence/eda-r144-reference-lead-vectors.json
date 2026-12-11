@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R144",
+  "scope": "source-bound lead/native geometry association; no electrical topology",
+  "focused_tests": {
+    "count": 5,
+    "passed": true,
+    "seconds": 3.084
+  },
+  "real_replays": [
+    {
+      "counts": {
+        "axis_aligned_segments": 2,
+        "comparisons": 12,
+        "matches": 0
+      },
+      "doctor_ok": true,
+      "frames": 2,
+      "lead_states": {
+        "unmatched": 6
+      },
+      "name": "ams",
+      "record_id": "82b5480ff2b70335c5e8a514e11ed0a292ada448aafe02ef8b45b1b7a5cef20f",
+      "records_checked": 31
+    },
+    {
+      "counts": {
+        "axis_aligned_segments": 780,
+        "comparisons": 0,
+        "matches": 0
+      },
+      "doctor_ok": true,
+      "frames": 0,
+      "lead_states": {},
+      "name": "ti",
+      "record_id": "227b17a3768167572cad868aeb372124568310b38919e458c7fb9dbe91e594da",
+      "records_checked": 149
+    },
+    {
+      "counts": {
+        "axis_aligned_segments": 0,
+        "comparisons": 0,
+        "matches": 0
+      },
+      "doctor_ok": true,
+      "frames": 2,
+      "lead_states": {
+        "unmatched": 5
+      },
+      "name": "st",
+      "record_id": "b7840b4e6736a1357b987e27b0259185ad66bcc0d2b6f73abe3561326f9aecb4",
+      "records_checked": 150
+    }
+  ],
+  "full_regression": {
+    "tests": 1040,
+    "seconds": 782.528,
+    "exit_code": 0,
+    "log": "private D runtime/r144/full-tests.log",
+    "scope": "full suite plus final targeted rerun after strengthening"
+  },
+  "publication_scope": "Code/schema/tests/docs/safe summaries only; raw PDFs OCR stores and logs remain D runtime",
+  "ams_pdf_observation": {
+    "paths": 3,
+    "stroked_line_commands": 2,
+    "cubic_commands": 8,
+    "embedded_images": 9
+  },
+  "actual_model_run": "None this package; archived OCR on identical PDF bytes reused, AMS source classification and preview rebound explicitly",
+  "ams_embedded_image_overlap": [
+    {
+      "bbox": [
+        89.87999725341797,
+        417.72003173828125,
+        286.67999267578125,
+        631.1400146484375
+      ],
+      "colorspace": 3,
+      "height": 424,
+      "width": 391
+    }
+  ]
+}
