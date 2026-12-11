@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R154",
+  "title": "嘉立创原生原理图属性对齐接入与保存重开验证",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "将专业版原生属性对齐能力接入通用source-plan与自动布局候选流程；验证属性可读、可编辑和保存重开。整体图面仍须多器件/多字符串类验收，不关闭整体研发或比赛目标。",
+  "work_completed": [
+    "核对本机专业版4.1.117 API声明：属性支持LEFT_MIDDLE/RIGHT_MIDDLE对齐读写；未发现原生字形包围盒API。",
+    "source-plan增加可选逐属性对齐枚举；未指定时保持原LEFT_MIDDLE兼容。",
+    "自动布局的左侧标签改用共用RIGHT_MIDDLE锚点，避免对位号和值分别按估算字宽偏移；C++20 first-fit合同不变。",
+    "基于已见AMS诊断计划在新隔离工程接入官方生成CLI、自动布局消费者和专业版原生API。"
+  ],
+  "problems": [
+    "R153逐行左对齐偏移仍依赖估算字宽，C1长Value可见范围大且位号关联不稳定。",
+    "实验中手工编辑原生文件不能证明官方API读写或工程保存行为，已将其降为无效探索，不作为验收证据。",
+    "C1属性对齐解决局部关系后，U1属性仍远、C2组仍在电路下方，整体图面仍不合格。",
+    "碰撞候选仍以估算字体宽度建框，未覆盖所有网络名、引脚名和其他可见图元。"
+  ],
+  "solutions": [
+    "使用官方sch_PrimitiveAttribute API通过toAsync/setState_X/setState_AlignMode/done更新隔离工程，并读回坐标和alignMode。",
+    "保存并等待pendingDocs清空，关闭重开后重新读取C1两属性，保持x/y/align均相同；原生PNG确认C1位号靠近器件。",
+    "把原生RIGHT_MIDDLE锚点接入通用生成与自动候选流程；无align字段的旧计划仍默认LEFT_MIDDLE。",
+    "报告图面不通过并继续保留，不以属性局部改善或网表声明匹配替代版面验收。"
+  ],
+  "validation": [
+    "TypeScript构建与嘉立创适配器全套397项通过，0失败，约30.967秒；失败的旧期望值经核对夹具坐标后修正并重跑通过。",
+    "C++20位置内核隔离构建成功，CTest 1/1通过。",
+    "专业版首次读取C1 Designator/Value的坐标为(62,143)/(62,117)，alignMode=8；保存成功、pendingDocs=[]。",
+    "关闭重开后专业版API再次读回C1两属性坐标和alignMode=8，生成原生PNG。",
+    "专业版网表导出按计划Unique ID核对为matching-candidate，7个逻辑端口声明匹配，器件列表采样前后相同；此为声明对照，不是电气/ERC验证。",
+    "原生PNG局部C1关联改善，但U1/C2布局与整体可读性未达标，visual acceptance=failed。",
+    "git diff --check未发现空白错误；仅报告行尾格式提示。"
+  ],
+  "remaining_limits": [
+    "整体版面失败：U1属性远、C2属性组下置、长值横向占用大，其他文字/网络标签碰撞未完整建模。",
+    "占位框仍用经验字宽估算，未取得原生字形bbox；必须继续做多类图面验收或建立渲染测量闭环。",
+    "真实开源电源仍未选定为基准；输入是已见AMS诊断输出，不是自动识别准确率样本。",
+    "真实库与封装、物理pin-pad、值/极性认证、ERC/PCB/四层板、DRC/DFM、仿真、制造、保锁改版均未验收。",
+    "官方赛题页面本轮未取得可读内容；实时规则逐字复核待后续完成。",
+    "全局宿主内部缓存全D未证明；仅确认本轮项目控制的测试/构建/工程/图片/日志均写在D且未改全局配置。"
+  ],
+  "research_basis": [
+    "R154按官方API实测作工程格式接入，不是DocEDA、布局论文或优化算法复现，也不代表论文验证了该对齐机制。",
+    "沿用DocEDA的图形/拓扑分层和MuaLLM原证据回查原则；未新增识别/检索效果实验。",
+    "BEIR独立标签、Lost in the Middle上下文位置实验及Hardware Descriptions跨厂商泛化仍未在本轮执行。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/annotation-native-alignment-r154.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r154-native-alignment.json",
+    "docs/development/audits/EDA-R154-alignment.json"
+  ],
+  "next_goals": [
+    "加入原生渲染图的文本像素边界测量或找到可验证字形bbox，校准几何占位与所有可见文字碰撞。",
+    "改善U1/C2属性布局与模块间留白，并用不同器件数、标签长度、方位及引脚/网络标识类验证整体图面。",
+    "保持自动识别、真实库及物理映射到通用生成器的业务链不断裂，再推进用户选定四层电源工程和完整电气/制造验证。"
+  ]
+}

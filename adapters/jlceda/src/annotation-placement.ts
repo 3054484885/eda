@@ -9,7 +9,7 @@ interface Candidate{id:string;box:Box;}
 interface Label{id:string;candidates:Candidate[];}
 export interface PlacementRequest{schema_version:1;kind:'annotation-placement-request';unit:'0.01inch';y_axis:'up';obstacles:Box[];labels:Label[];}
 export interface PlacementResult{schema_version:1;kind:'annotation-placement-result';state:'placed'|'partial';placements:{id:string;candidate_id:string|null}[];}
-interface Binding{component:number;offsets:{designator:Point;value:Point}[];}
+interface Binding{component:number;offsets:{designator:Point;value:Point;align:{designator:'LEFT_MIDDLE'|'RIGHT_MIDDLE';value:'LEFT_MIDDLE'|'RIGHT_MIDDLE'}}[];}
 export interface AnnotationTask{request:PlacementRequest;bindings:Binding[];plan:SchematicSourcePlan;}
 const bounded=(v:number)=>Number.isSafeInteger(v)&&Math.abs(v)<=1000000;
 const validBox=(b:Box)=>b.every(bounded)&&b[0]<=b[2]&&b[1]<=b[3];
@@ -47,10 +47,10 @@ export function createAnnotationTask(input:unknown):AnnotationTask{
   // The existing kernel contract selects rectangular groups without a second solver.
   const width=Math.max(textWidth(c.designator),textWidth(c.value)),offsets:Binding['offsets']=[],candidates:Candidate[]=[];
   const add=(x:number,y:number,rightAligned=false)=>{
-   // The emitter uses LEFT_MIDDLE for each line. Offset the shorter line so
-   // left-side groups keep the designator next to their owning component.
-   const dx=rightAligned?width-textWidth(c.designator):0,vx=rightAligned?width-textWidth(c.value):0;
-   const b:Box=[x-4,y-36,x+width,y+10],pair={designator:[x+dx-c.x,y-c.y] as Point,value:[x+vx-c.x,y-26-c.y] as Point};
+   // Native RIGHT_MIDDLE keeps a common owner-facing anchor without estimating
+   // per-string glyph width. The collision envelope below remains estimated.
+   const anchor=rightAligned?x+width:x,align=rightAligned?'RIGHT_MIDDLE' as const:'LEFT_MIDDLE' as const;
+   const b:Box=[x-4,y-36,x+width,y+10],pair={designator:[anchor-c.x,y-c.y] as Point,value:[anchor-c.x,y-26-c.y] as Point,align:{designator:align,value:align}};
    if(!validBox(b)||![...pair.designator,...pair.value].every(bounded)||offsets.some(q=>q.designator[0]===pair.designator[0]&&q.designator[1]===pair.designator[1]))return;
    candidates.push({id:`p${candidates.length}`,box:b});offsets.push(pair);
   };

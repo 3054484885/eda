@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R154",
+  "baseline_commit": "f48512c7eaffb46f34ccf9d905670042dcabc561",
+  "api_contract": {
+    "application_version": "4.1.117.3627a1cf",
+    "installed_api_bundle": "0.3.93.dbdfd1dd",
+    "align_enum": {
+      "LEFT_MIDDLE": 2,
+      "RIGHT_MIDDLE": 8
+    },
+    "api_runtime": "getState_AlignMode and toAsync().setState_X/setState_AlignMode/done confirmed in isolated project",
+    "text_glyph_bounds_api": "not-observed"
+  },
+  "implementation": {
+    "source_plan": "optional annotations.align.designator/value; accepted values LEFT_MIDDLE and RIGHT_MIDDLE only",
+    "placement": "left-side groups share the right-aligned owner-facing anchor; right/upper/lower groups retain left alignment",
+    "kernel_contract": "unchanged C++20 ordered first-fit",
+    "font_envelope": "still estimated for collision choices"
+  },
+  "validation": {
+    "adapter_tests": {
+      "tests": 397,
+      "passed": 397,
+      "failed": 0,
+      "exit_code": 0,
+      "duration_ms": 30967.4456
+    },
+    "kernel": {
+      "build": "passed",
+      "ctest": "1/1 passed",
+      "log_sha256": "1409C91970AA6EA3AABA8E52618C24BC82894F4D20D7AF93123CFDD3FCEEFED5",
+      "path": ".runtime/r154/build/build.log"
+    },
+    "native_host": {
+      "path": "official lceda-pro CLI and eda.sch_PrimitiveAttribute API",
+      "generated_project": true,
+      "first_open": true,
+      "save": true,
+      "persist_ready": true,
+      "pending_docs": [],
+      "close_and_reopen": true,
+      "attributes_first_and_reopened": [
+        {"key":"Designator","value":"C1","x":62,"y":143,"align":8},
+        {"key":"Value","value":"diagram hypothesis; value unknown","x":62,"y":117,"align":8}
+      ],
+      "native_png_export": true,
+      "netlist_plan_comparison": "matching-candidate",
+      "ports": 7,
+      "component_inventory_unchanged_during_netlist_export": true,
+      "overall_visual_acceptance": "failed"
+    },
+    "evidence_files": [
+      {"path":".runtime/r154/adapter-test.log","sha256":"FD529B550508EA3892CF7396876A0AA399FDED31EAF2D5CAAAE3049DE1E1DC94"},
+      {"path":".runtime/r154/automatic-layout/host-reference-preview.png","sha256":"07338960CD641F77B99E424EEA2F3475EF9CD87BDD3D8797F61755A3ED31CFA3"},
+      {"path":".runtime/r154/automatic-layout/first-comparison.json","sha256":"F302DDEBFDF6B3E0B7ABB264B63583ED691387C0F1D915A630E614506FAE1061"},
+      {"path":".runtime/r154/automatic-layout/reopened-properties.json","sha256":"35EF67FA6E1FBB5DCEEBDFF97002B8E686B4F3E77C1391E4B7C689050F17CE05"},
+      {"path":".runtime/r154/automatic-layout/GeneratedSchematic/sch/Schematic1/P1.esch2","sha256":"33539ED7D70AB6869CB99C365909B668ABD60644C1AD37FA31678A398A353F68"},
+      {"path":".runtime/r154/automatic-layout/host-first-capture.json","sha256":"9FFFC1274D56E28B45485A77384AEFAECA528D5AA4A80B88FA4EBCEF4664600C"},
+      {"path":".runtime/r154/automatic-layout/host-reopen-capture.json","sha256":"79836452165DF287882382CE4C6D3C6506FFD391FA481AB79FB9E4CF51AC7498"}
+    ]
+  },
+  "limitations": [
+    "Visible local improvement is limited to C1 property association; full diagram remains unacceptable because U1/C2 labels and other visible text are unresolved.",
+    "No native glyph bounding-box or text-measurement method was observed; candidate collision widths remain estimated.",
+    "Input is a previously seen AMS diagnostic plan, not unseen-reference generalization, independent labels, model accuracy, or engineering approval.",
+    "No qualified symbol/footprint mapping, physical pin mapping, ERC, PCB, four-layer stack, DRC/DFM, simulation, manufacturing, or locked incremental-change verification."
+  ],
+  "public_scope": "Code, synthetic tests, sanitized evidence summary and Chinese documentation only. Isolated editable project, PNG, ENET, full CLI/runtime logs and licensed source materials remain private on D:.",
+  "review": "Root reviewed code, tests and host evidence. Separate read-only AI review requested; its outcome is not human verification."
+}

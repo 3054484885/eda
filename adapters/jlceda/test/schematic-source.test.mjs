@@ -31,6 +31,18 @@ test('independent graphic strokes stay unfilled and annotation offsets do not mo
   assert.deepEqual(p,before);
 });
 
+test('native annotation alignment is explicit source data and defaults stay left-middle',()=>{
+  const p=fixture();p.components[0].annotations={designator:[62,43],value:[62,17],align:{designator:'RIGHT_MIDDLE',value:'RIGHT_MIDDLE'}};
+  const rows=parse(generateSchematicSource(p).source),parent=rows.find(r=>r.outer.type==='COMPONENT').outer.id;
+  for(const [key,expected]of [['Designator',[162,143]],['Value',[162,117]]]){
+    const a=rows.find(r=>r.data.parentId===parent&&r.data.key===key);
+    assert.deepEqual([a.data.x,a.data.y,a.data.align],[...expected,'RIGHT_MIDDLE']);
+  }
+  const ordinary=generateSchematicSource(fixture()).atoms.filter(a=>a.doc_type==='SCH_PAGE'&&a.type==='ATTR'&&['Designator','Value'].includes(a.data.key));
+  assert.ok(ordinary.every(a=>a.data.align==='LEFT_MIDDLE'));
+  for(const align of ['CENTER','RIGHT_TOP',null,1]){const q=fixture();q.components[0].annotations={designator:[0,0],value:[0,0],align:{designator:align,value:'RIGHT_MIDDLE'}};assert.throws(()=>generateSchematicSource(q),/alignment/);}
+});
+
 test('rejects malformed graphics, excessive strokes and annotation overflow rather than ignoring fields',()=>{
   const edits=[p=>p.symbols[0].additional_paths=null,p=>p.symbols[0].additional_paths=[],
     p=>p.symbols[0].additional_paths=[[[0,0]]],p=>p.symbols[0].additional_paths=[[[0,0],[0,0]]],

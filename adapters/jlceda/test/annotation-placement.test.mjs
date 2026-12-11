@@ -44,15 +44,15 @@ test('component property pairs stay together with unchanged text and fixed line 
  const task=createAnnotationTask(p),b=applyAnnotationResult(task,oracle(task));assert.equal(b.plan.components[0].annotations.designator[1]-b.plan.components[0].annotations.value[1],26);assert.deepEqual(p.components[0].annotations,{designator:[900,900],value:[-900,-900]});
 });
 
-test('left-side property group keeps short designator at the component-facing edge',()=>{
+test('left-side property group uses native right alignment at a common owner-facing anchor',()=>{
  const p=structuredClone(fixture);p.components[0].value='a much longer diagnostic value';
  const task=createAnnotationTask(p),offset=task.bindings[0].offsets[1];
- const expected=12*([...p.components[0].value].length-[...p.components[0].designator].length);
- assert.equal(offset.designator[0]-offset.value[0],expected);
+ assert.deepEqual(offset.align,{designator:'RIGHT_MIDDLE',value:'RIGHT_MIDDLE'});
+ assert.equal(offset.designator[0],offset.value[0]);
  const box=task.request.labels[0].candidates[1].box,owner=task.request.obstacles[0];
  assert.equal(owner[0]-box[2],16);
- // Both complete strings remain inside the same reserved group.
- assert.ok(offset.designator[0]+p.components[0].x>=box[0]);
+ // The shared anchor removes per-string width-based offsets. The reserved box remains estimated.
+ assert.equal(offset.designator[0]+p.components[0].x,box[2]);
  assert.equal(offset.designator[1]-offset.value[1],26);
 });
 

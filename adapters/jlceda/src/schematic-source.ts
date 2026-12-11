@@ -15,7 +15,8 @@ function electricalType(value: unknown): PinElectricalType {
 }
 interface Pin { number: string; name: string; x: number; y: number; rotation: number; length:number; electrical_type:string; }
 interface SymbolSpec { id: string; title: string; pins: Pin[]; body:Point[]; additional_paths?:Point[][]; }
-interface Component { id: string; symbol: string; designator: string; value: string; x: number; y: number; rotation: number; annotations?:{designator:Point;value:Point}; }
+type TextAlign='LEFT_MIDDLE'|'RIGHT_MIDDLE';
+interface Component { id: string; symbol: string; designator: string; value: string; x: number; y: number; rotation: number; annotations?:{designator:Point;value:Point;align?:{designator:TextAlign;value:TextAlign}}; }
 interface Net { name: string; pins: {component:string; pin:string}[]; paths: Point[][]; }
 export interface SchematicSourcePlan { schema_version:1; kind:'jlceda-schematic-source-plan'; namespace:string; title:string; unit:'0.01inch'; y_axis:'up'; symbols:SymbolSpec[]; components:Component[]; nets:Net[]; }
 export interface SourceAtom { doc_type:string; type:string; id?:string; data:Obj; }
@@ -58,8 +59,15 @@ export function validateSchematicSourcePlan(value:unknown):SchematicSourcePlan {
     const x=number(c.x),y=number(c.y);
     let annotations:{designator:Point;value:Point}|undefined;
     if(Object.hasOwn(c,'annotations')){
-      const a=object(c.annotations,['designator','value'],'annotations');
-      annotations={designator:point(a.designator),value:point(a.value)};
+      const a=object(c.annotations,['designator','value'],'annotations',['align']);
+      let align:{designator:TextAlign;value:TextAlign}|undefined;
+      if(Object.hasOwn(a,'align')){
+        const raw=object(a.align,['designator','value'],'annotations.align');
+        const valid=(v:unknown):v is TextAlign=>v==='LEFT_MIDDLE'||v==='RIGHT_MIDDLE';
+        if(!valid(raw.designator)||!valid(raw.value))throw new Error('Unsupported annotation text alignment');
+        align={designator:raw.designator,value:raw.value};
+      }
+      annotations={designator:point(a.designator),value:point(a.value),...(align===undefined?{}:{align})};
       for(const offset of [annotations.designator,annotations.value]){number(x+offset[0]);number(y+offset[1]);}
     }
     return {id:text(c.id,'component.id'),symbol:text(c.symbol,'component.symbol'),designator:text(c.designator,'component.designator'),value:text(c.value,'component.value'),x,y,rotation:0,...(annotations===undefined?{}:{annotations})};
@@ -84,10 +92,10 @@ export function generateSchematicSource(value:unknown):SchematicSourceResult {
   const client=id('client'),schematic=id('schematic'),sheet=id('sheet');
   const emit=(doc:string,type:string,data:Obj,atomId?:string)=>{atoms.push({doc_type:doc,type,...(atomId===undefined?{}:{id:atomId}),data});};
   const head=(doc:string,uuid:string)=>{emit(doc,'DOCHEAD',{docType:doc,client,uuid});emit(doc,'CANVAS',{originX:0,originY:0,yAxisDirection:'up'},'CANVAS');};
-  const attr=(doc:string,parent:string,key:string,value:string,x:number|null=null,y:number|null=null)=>emit(doc,'ATTR',{parentId:parent,key,value,x,y,rotation:0,zIndex:1,locked:false,yAxisDirection:'up',keyVisible:false,valueVisible:x!==null,color:null,fillColor:null,fontFamily:null,fontSize:10,underline:null,italic:null,fontWeight:null,strikeout:null,align:'LEFT_MIDDLE'},id('attr',doc,parent,key));
+  const attr=(doc:string,parent:string,key:string,value:string,x:number|null=null,y:number|null=null,align:TextAlign='LEFT_MIDDLE')=>emit(doc,'ATTR',{parentId:parent,key,value,x,y,rotation:0,zIndex:1,locked:false,yAxisDirection:'up',keyVisible:false,valueVisible:x!==null,color:null,fillColor:null,fontFamily:null,fontSize:10,underline:null,italic:null,fontWeight:null,strikeout:null,align},id('attr',doc,parent,key));
   for(const s of p.symbols){const uuid=id('symbol',s.id),part=id('part',s.id);head('SYMBOL',uuid);emit('SYMBOL','META',{title:s.title,description:'Explicit synthetic/source-plan symbol; engineering applicability unverified',tags:[],source:'',docType:2},'META');emit('SYMBOL','PART',{title:s.title},part);const paths=[s.body,...(s.additional_paths??[])];for(let i=0;i<paths.length;i++)emit('SYMBOL','POLY',{partId:part,locked:false,zIndex:1,points:paths[i]!.map(([x,y])=>({x,y})),closed:false,strokeColor:null,strokeStyle:null,fillColor:'',strokeWidth:null,fillStyle:'NONE',yAxisDirection:'up'},i===0?id('body',s.id):id('body',s.id,String(i)));for(const pin of s.pins){const pid=id('pin',s.id,pin.number);emit('SYMBOL','PIN',{partId:part,locked:false,zIndex:1,display:true,x:pin.x,y:pin.y,length:pin.length,rotation:pin.rotation,color:null,pinShape:'NONE',yAxisDirection:'up'},pid);attr('SYMBOL',pid,'Pin Number',pin.number,pin.x,pin.y);attr('SYMBOL',pid,'Pin Name',pin.name);attr('SYMBOL',pid,'Pin Type',pin.electrical_type);}}
   head('SCH_PAGE',sheet);emit('SCH_PAGE','META',{schematic,title:p.title,source:'',zIndex:1},'META');
-  for(const c of p.components){const sid=id('symbol',c.symbol),cid=id('component',c.id),title=p.symbols.find(s=>s.id===c.symbol)!.title;const empty=JSON.stringify({uuid:'',name:'',source:''});emit('SCH_PAGE','COMPONENT',{partId:id('part',c.symbol),x:c.x,y:c.y,rotation:0,isMirror:false,zIndex:1,locked:false,yAxisDirection:'up',attrs:{DeviceName:empty,Devices:'[]',SymbolName:JSON.stringify({uuid:sid,name:title,source:''}),Symbols:'[]',FootprintName:empty,Footprints:'[]'}},cid);attr('SCH_PAGE',cid,'Symbol',sid);const annotations=c.annotations??{designator:[0,20],value:[0,-20]};attr('SCH_PAGE',cid,'Designator',c.designator,c.x+annotations.designator[0],c.y+annotations.designator[1]);attr('SCH_PAGE',cid,'Value',c.value,c.x+annotations.value[0],c.y+annotations.value[1]);attr('SCH_PAGE',cid,'Unique ID',`gge${id('unique',c.id)}`);attr('SCH_PAGE',cid,'Add into BOM','no');attr('SCH_PAGE',cid,'Convert to PCB','no');}
+  for(const c of p.components){const sid=id('symbol',c.symbol),cid=id('component',c.id),title=p.symbols.find(s=>s.id===c.symbol)!.title;const empty=JSON.stringify({uuid:'',name:'',source:''});emit('SCH_PAGE','COMPONENT',{partId:id('part',c.symbol),x:c.x,y:c.y,rotation:0,isMirror:false,zIndex:1,locked:false,yAxisDirection:'up',attrs:{DeviceName:empty,Devices:'[]',SymbolName:JSON.stringify({uuid:sid,name:title,source:''}),Symbols:'[]',FootprintName:empty,Footprints:'[]'}},cid);attr('SCH_PAGE',cid,'Symbol',sid);const annotations=c.annotations??{designator:[0,20],value:[0,-20]};attr('SCH_PAGE',cid,'Designator',c.designator,c.x+annotations.designator[0],c.y+annotations.designator[1],annotations.align?.designator);attr('SCH_PAGE',cid,'Value',c.value,c.x+annotations.value[0],c.y+annotations.value[1],annotations.align?.value);attr('SCH_PAGE',cid,'Unique ID',`gge${id('unique',c.id)}`);attr('SCH_PAGE',cid,'Add into BOM','no');attr('SCH_PAGE',cid,'Convert to PCB','no');}
   let segments=0;for(const n of p.nets){const wid=id('wire',n.name);emit('SCH_PAGE','WIRE',{zIndex:1,locked:false},wid);attr('SCH_PAGE',wid,'NET',n.name);for(let j=0;j<n.paths.length;j++){const path=n.paths[j]!;for(let k=1;k<path.length;k++){const a=path[k-1]!,b=path[k]!;emit('SCH_PAGE','LINE',{lineGroup:wid,startX:a[0],startY:a[1],endX:b[0],endY:b[1],strokeColor:null,strokeStyle:null,fillColor:null,strokeWidth:null,fillStyle:null,yAxisDirection:'up'},id('line',n.name,String(j),String(k)));segments++;}}}
   let ticket=0;const source=atoms.map(a=>{if(a.type==='DOCHEAD')ticket=0;return JSON.stringify({type:a.type,ticket:++ticket,...(a.id===undefined?{}:{id:a.id})})+'||'+JSON.stringify(a.data)+'|\n';}).join('');
   return {source,atoms,summary:{symbols:p.symbols.length,components:p.components.length,pins:p.components.reduce((n,c)=>n+p.symbols.find(s=>s.id===c.symbol)!.pins.length,0),nets:p.nets.length,segments},state:'candidate',host_verification:'not-run',electrical_verification:'not-run'};
