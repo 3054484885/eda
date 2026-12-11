@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R150",
+  "focused_tests": {
+    "tests": 7,
+    "seconds": 6.668,
+    "passed": true
+  },
+  "full_regression": {
+    "status": "passed",
+    "tests": 1103,
+    "seconds": 828.047,
+    "exit_code": 0
+  },
+  "real_replays": [
+    {
+      "component_kinds": [
+        "plate-body-hypothesis",
+        "plate-body-hypothesis",
+        "rectangular-frame-observation",
+        "rectangular-frame-observation",
+        "zigzag-body-hypothesis",
+        "zigzag-body-hypothesis"
+      ],
+      "conflicts": [
+        {
+          "component_ids": [
+            "resistor:body0"
+          ],
+          "kind": "body-ocr-overlap"
+        },
+        {
+          "component_ids": [
+            "capacitor:cap0"
+          ],
+          "kind": "body-ocr-overlap"
+        },
+        {
+          "component_ids": [
+            "capacitor:cap1"
+          ],
+          "kind": "body-ocr-overlap"
+        }
+      ],
+      "coverage": {
+        "ambiguous_region_ports": 0,
+        "components": 6,
+        "electrical_coverage": "not-established",
+        "missing_region_ports": 0,
+        "ports": 14,
+        "unique_region_ports": 14
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "name": "ams",
+      "record_id": "f01796cf7907fed4d98b78a5771de7f54b1431799aac46cf115afb258c89676f",
+      "records_checked": 32,
+      "restore_replay_equal": true,
+      "shared_regions": [
+        {
+          "electrical_connection": "unknown",
+          "port_ids": [
+            "[\"capacitor:cap0\",\"top\"]",
+            "[\"frame:frame0\",\"s83\"]"
+          ],
+          "region_id": "pc118"
+        },
+        {
+          "electrical_connection": "unknown",
+          "port_ids": [
+            "[\"capacitor:cap0\",\"bottom\"]",
+            "[\"capacitor:cap1\",\"bottom\"]",
+            "[\"frame:frame0\",\"s928\"]"
+          ],
+          "region_id": "pc119"
+        },
+        {
+          "electrical_connection": "unknown",
+          "port_ids": [
+            "[\"frame:frame1\",\"s927\"]",
+            "[\"resistor:body0\",\"bottom\"]",
+            "[\"resistor:body1\",\"top\"]"
+          ],
+          "region_id": "pc371"
+        },
+        {
+          "electrical_connection": "unknown",
+          "port_ids": [
+            "[\"frame:frame1\",\"s334\"]",
+            "[\"resistor:body0\",\"top\"]"
+          ],
+          "region_id": "pc455"
+        },
+        {
+          "electrical_connection": "unknown",
+          "port_ids": [
+            "[\"capacitor:cap1\",\"top\"]",
+            "[\"frame:frame0\",\"s336\"]"
+          ],
+          "region_id": "pc465"
+        }
+      ]
+    },
+    {
+      "component_kinds": [],
+      "conflicts": [],
+      "coverage": {
+        "ambiguous_region_ports": 0,
+        "components": 0,
+        "electrical_coverage": "not-established",
+        "missing_region_ports": 0,
+        "ports": 0,
+        "unique_region_ports": 0
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "name": "ti",
+      "record_id": "8d718fad0fc870bf0f7fb31ff8c1147ce8f4eb8f7dd92dac83c968ef58421487",
+      "records_checked": 160,
+      "shared_regions": []
+    },
+    {
+      "component_kinds": [
+        "rectangular-frame-observation",
+        "rectangular-frame-observation"
+      ],
+      "conflicts": [],
+      "coverage": {
+        "ambiguous_region_ports": 0,
+        "components": 2,
+        "electrical_coverage": "not-established",
+        "missing_region_ports": 0,
+        "ports": 5,
+        "unique_region_ports": 5
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "name": "st",
+      "record_id": "610bdc93f697a6f8aafeba2d4034b0fb1239c2c03d95297a5e52d58ab7c4637b",
+      "records_checked": 161,
+      "shared_regions": []
+    }
+  ],
+  "actual_model": "No new inference; archived OCR and deterministic image observations",
+  "review": "Root code/schema/source review; delegated AI review did not execute because dispatch was hidden by gateway; no independent human labels or engineering approval",
+  "publication_scope": "Code schema synthetic tests docs aggregate only; source PDFs OCR stores backup and detailed graphs private on D",
+  "electrical_semantics": "Joint counterfactual pixel masks, not adopted components, pin-net or editable schematic",
+  "local_evidence": [
+    {
+      "path": ".runtime/r150/focused-final.log",
+      "sha256": "ecaa205c6db17a89f43b46b3b72bf79ac5e944fcbe72a03a64dcb5cae5e095b0"
+    },
+    {
+      "path": ".runtime/r150/verified/replays.json",
+      "sha256": "ac947ba2ec6cbc811e9a36c02689d40602e2922cd21f18bd3e84cbb5fbf15668"
+    },
+    {
+      "path": ".runtime/r150/verified/backup.zip",
+      "sha256": "8a9e37fbff7b9c4c11b4f27496d9f1c39b9e8145bdfd76401b08cb2735513c34"
+    },
+    {
+      "path": "scripts/reference_port_graph.py",
+      "sha256": "111924c376894098f2d9335aeba9f981dc2584898dea631cf983481c312b4ce1"
+    },
+    {
+      "path": "knowledge/schemas/reference-port-graph-v1.schema.json",
+      "sha256": "dd817c3c7398118cb7aecd8e450b1309297db1d6455f5fd8836fa3b94af8cb03"
+    },
+    {
+      "path": ".runtime/r150/full-tests.log",
+      "sha256": "b71f617aef0566315ea4e3380fc967c8cf209ffe6b8ad674e30715944655a9fa"
+    },
+    {
+      "path": ".runtime/r150/full-tests-exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".runtime/r150/cli-resolve.log",
+      "sha256": "5e8f3e04c834dd0ddc4d3ecab47f4299607466819a1fd65b92fc4038ce5ea749"
+    },
+    {
+      "path": ".runtime/r150/cli-resolved.json",
+      "sha256": "f1856a3a1ae875d9e6f7a29a1f5ffe0e895589e88e2c7ac882ab904c6217db66"
+    },
+    {
+      "path": ".runtime/r150/cli-existing-output.log",
+      "sha256": "f6635a6a08a09143bd8e5f60376747e73dbdac50e2d50bda8bd220935cf3866d"
+    }
+  ],
+  "cli": {
+    "resolve_exit": 0,
+    "api_archive_equal": true,
+    "existing_output_refused": true,
+    "existing_output_unchanged": true
+  }
+}

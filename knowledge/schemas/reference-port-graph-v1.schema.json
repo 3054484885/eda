@@ -1,0 +1,689 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "reference-port-graph-v1"
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "topology": {
+      "const": "not-extracted"
+    },
+    "design_use": {
+      "const": "not-authorized"
+    },
+    "source_record_id": {
+      "type": "string"
+    },
+    "source_sha256": {
+      "type": "string"
+    },
+    "stroke_record_id": {
+      "type": "string"
+    },
+    "ocr_record_id": {
+      "type": "string"
+    },
+    "resistor_record_id": {
+      "type": "string"
+    },
+    "capacitor_record_id": {
+      "type": "string"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bbox_pdf": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "rectangular-frame-observation",
+              "zigzag-body-hypothesis",
+              "plate-body-hypothesis"
+            ]
+          },
+          "observation_id": {
+            "type": "string"
+          },
+          "label_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "bbox": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "bbox"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bbox_pdf": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "identity": {
+            "const": "unknown"
+          },
+          "assessment": {
+            "const": "candidate-unreviewed"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "observation_id",
+          "label_items",
+          "bbox_pdf",
+          "identity",
+          "assessment"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "component_id": {
+            "type": "string"
+          },
+          "observation_id": {
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right",
+              "top",
+              "bottom"
+            ]
+          },
+          "point_pdf": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "number_state": {
+            "type": "string"
+          },
+          "number_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "bbox": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "bbox"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "probe_state": {
+            "type": "string"
+          },
+          "region_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "electrical_pin": {
+            "const": "unknown"
+          },
+          "electrical_connection": {
+            "const": "unknown"
+          }
+        },
+        "required": [
+          "id",
+          "component_id",
+          "observation_id",
+          "side",
+          "point_pdf",
+          "number_state",
+          "number_items",
+          "probe_state",
+          "region_ids",
+          "electrical_pin",
+          "electrical_connection"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "region_incidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "port_id": {
+            "type": "string"
+          },
+          "region_id": {
+            "type": "string"
+          },
+          "relation": {
+            "const": "probe-overlap"
+          },
+          "multiplicity": {
+            "enum": [
+              "unique-region",
+              "ambiguous-regions"
+            ]
+          },
+          "electrical_connection": {
+            "const": "unknown"
+          }
+        },
+        "required": [
+          "port_id",
+          "region_id",
+          "relation",
+          "multiplicity",
+          "electrical_connection"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "shared_regions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "string"
+          },
+          "port_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "electrical_connection": {
+            "const": "unknown"
+          }
+        },
+        "required": [
+          "region_id",
+          "port_ids",
+          "electrical_connection"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "body-ocr-overlap",
+              "body-mask-overlap"
+            ]
+          },
+          "component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "component_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pixel_observation": {
+      "type": "object",
+      "properties": {
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "screen_state": {
+                "enum": [
+                  "withheld",
+                  "circuit-shape-candidate"
+                ]
+              },
+              "screen_reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "label_items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "bbox"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "leads": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stroke_id": {
+                      "type": "string"
+                    },
+                    "side": {
+                      "enum": [
+                        "left",
+                        "right",
+                        "top",
+                        "bottom"
+                      ]
+                    },
+                    "boundary_point_pdf": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "number_state": {
+                      "type": "string"
+                    },
+                    "number_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "bbox": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 4,
+                            "maxItems": 4
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "bbox"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "probe_bbox_pixel": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "minItems": 4,
+                          "maxItems": 4
+                        }
+                      ]
+                    },
+                    "probe_state": {
+                      "enum": [
+                        "outside-render",
+                        "no-dark-component",
+                        "single-pixel-component",
+                        "ambiguous-pixel-components"
+                      ]
+                    },
+                    "pixel_component_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "electrical_connection": {
+                      "const": "unknown"
+                    }
+                  },
+                  "required": [
+                    "stroke_id",
+                    "side",
+                    "boundary_point_pdf",
+                    "number_state",
+                    "number_items",
+                    "probe_bbox_pixel",
+                    "probe_state",
+                    "pixel_component_ids",
+                    "electrical_connection"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "screen_state",
+              "screen_reasons",
+              "label_items",
+              "leads"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pixel_components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bbox_pixel": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "bbox_pdf": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "dark_pixel_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "run_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lead_members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame_id": {
+                      "type": "string"
+                    },
+                    "stroke_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "frame_id",
+                    "stroke_id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "electrical_connection": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "id",
+              "bbox_pixel",
+              "bbox_pdf",
+              "dark_pixel_count",
+              "run_count",
+              "lead_members",
+              "electrical_connection"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "frame_masks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "frame_id": {
+                "type": "string"
+              },
+              "bbox_pixel": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "frame_id",
+              "bbox_pixel"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "all_pixel_components": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lead_pixel_components": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "operations": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "runs",
+            "all_pixel_components",
+            "lead_pixel_components",
+            "operations"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "frames",
+        "pixel_components",
+        "frame_masks",
+        "counts"
+      ],
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unique_region_ports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ambiguous_region_ports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_region_ports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "electrical_coverage": {
+          "const": "not-established"
+        }
+      },
+      "required": [
+        "components",
+        "ports",
+        "unique_region_ports",
+        "ambiguous_region_ports",
+        "missing_region_ports",
+        "electrical_coverage"
+      ],
+      "additionalProperties": false
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "provider_sha256": {
+          "type": "string"
+        },
+        "schema_sha256": {
+          "type": "string"
+        },
+        "symbol_provider_sha256": {
+          "type": "string"
+        },
+        "path_provider_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_sha256",
+        "schema_sha256",
+        "symbol_provider_sha256",
+        "path_provider_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "assessment",
+    "topology",
+    "design_use",
+    "source_record_id",
+    "source_sha256",
+    "stroke_record_id",
+    "ocr_record_id",
+    "resistor_record_id",
+    "capacitor_record_id",
+    "page",
+    "bbox_pdf",
+    "components",
+    "ports",
+    "region_incidence",
+    "shared_regions",
+    "conflicts",
+    "pixel_observation",
+    "coverage",
+    "implementation",
+    "limits"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

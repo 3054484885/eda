@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+R150新增[联合端口—像素区域图](reference-port-graph-v1.md)，将同源矩形/R/C观察组合，保留共享区域、缺失、多重命中和mask冲突；仍非电气网络或设计授权。
+
 R149新增[电容极板候选](reference-capacitor-bodies-v1.md)，横/竖相向引线接现有路径观察；AMS最终两候选，仍不赋予容量/极性或电气拓扑。
 
 R148新增[OCR框相交冲突观察](reference-passive-bodies-v3.md)，已见AMS页保留RF1/RF2两候选，归档恢复重放一致；完整电气拓扑和嘉立创工程仍未验收。
