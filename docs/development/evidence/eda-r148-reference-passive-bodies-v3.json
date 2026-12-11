@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R148",
+  "focused_tests": {
+    "tests": 18,
+    "seconds": 9.596,
+    "passed": true
+  },
+  "full_regression": {
+    "tests": 1086,
+    "seconds": 814.097,
+    "exit_code": 1,
+    "failures": 1,
+    "failed_test": "test_real_solver_divider_and_rc_against_independent_analytic_values",
+    "cause": "undetermined; failed temporary run cleaned by unittest"
+  },
+  "real_replays": [
+    {
+      "name": "ams",
+      "record_id": "c5b9130003ab2517a328af5219a4568876e3cb7a51f659afc8a12cfb3e59ffe2",
+      "body_candidates": 2,
+      "labels": [
+        {
+          "state": "candidate-found",
+          "text": "RF1"
+        },
+        {
+          "state": "candidate-found",
+          "text": "RF2"
+        }
+      ],
+      "candidates": [
+        {
+          "bbox_pdf": [
+            225.0,
+            452.0,
+            229.0,
+            459.5
+          ],
+          "id": "body0",
+          "label_geometry_relation": "overlapping",
+          "label_item_id": "p1-ocr55",
+          "label_overlap_area_pixel2": 24.37038799999989,
+          "orientation": "vertical"
+        },
+        {
+          "bbox_pdf": [
+            225.0,
+            476.5,
+            229.0,
+            484.5
+          ],
+          "id": "body1",
+          "label_geometry_relation": "disjoint",
+          "label_item_id": "p1-ocr61",
+          "label_overlap_area_pixel2": 0,
+          "orientation": "vertical"
+        }
+      ],
+      "baseline_lead_components": 5,
+      "trial_lead_components": [
+        6,
+        6
+      ],
+      "doctor_ok": true,
+      "records_checked": 28,
+      "restore_replay_equal": true
+    },
+    {
+      "name": "ti",
+      "record_id": "69e501d4adcfba139c6897efdd23d15543a2f2abb96a8fe0b148eb229401498b",
+      "body_candidates": 0,
+      "labels": [],
+      "candidates": [],
+      "baseline_lead_components": 0,
+      "trial_lead_components": [],
+      "doctor_ok": true,
+      "records_checked": 157,
+      "restore_replay_equal": null
+    },
+    {
+      "name": "st",
+      "record_id": "80505cf688ba4cf60c0bce562ef0058bc2770fd29180ba64a28b185a23f639b3",
+      "body_candidates": 0,
+      "labels": [],
+      "candidates": [],
+      "baseline_lead_components": 5,
+      "trial_lead_components": [],
+      "doctor_ok": true,
+      "records_checked": 158,
+      "restore_replay_equal": null
+    }
+  ],
+  "actual_model": "No new inference; archived OCR on already seen development pages",
+  "review": "Root inspected v2/v3 diffs and tests; delegated AI review not performed because dispatch remained unreadable. No human review or independent labels.",
+  "cli_resolve": "passed real AMS record",
+  "mask_semantics": "Single candidate masks only; electrical identity unknown; no pin-net",
+  "publication_scope": "Code schema synthetic tests docs safe aggregate only; source PDF OCR stores and logs private on D",
+  "solver_recheck": {
+    "tests": 17,
+    "seconds": 2.765,
+    "exit_code": 0,
+    "independent_diagnostic": {
+      "divider": "completed",
+      "rc": "completed"
+    },
+    "code_changed": false
+  },
+  "local_evidence": [
+    {
+      "path": ".runtime/r148/full-tests.log",
+      "sha256": "353f86141da1f5e4e0e7f1b509d439544ae8847a6de135ae0deabfd087779ed1"
+    },
+    {
+      "path": ".runtime/r148/focused-final.log",
+      "sha256": "e7b75711f2e94d502cdef72d7a1831ef0f6e9b92b93fb4425081a6b13693be94"
+    },
+    {
+      "path": ".runtime/r148/spice-runner-recheck.log",
+      "sha256": "1af33a29760930f074295f9a926dd9ddc25555327acb1db936c536d2b9211766"
+    },
+    {
+      "path": ".runtime/r148/verified/replays.json",
+      "sha256": "e0e67177c929918cc07aa5dcca7ba5d92de188930775de731c770c38e379eca8"
+    },
+    {
+      "path": ".runtime/r148/verified/backup.zip",
+      "sha256": "eb05c885a054eb7506cfb594cf8351d91c3fdbc26cd30b9dfe98a98db5febf5a"
+    },
+    {
+      "path": ".runtime/r148/divider-diagnostic-report.json",
+      "sha256": "d05ffb516a06a443e0e7a7c17ad8c129b91da96c1ffe89b38a39280af5731329"
+    },
+    {
+      "path": ".runtime/r148/rc-diagnostic-report.json",
+      "sha256": "4637a5104def8897508486572e76c9d933f03fe371284600f5d8237adc8003d0"
+    },
+    {
+      "path": "scripts/reference_passive_bodies_v3.py",
+      "sha256": "c90df29a269d1b5709522a97f8808741d4cad0cd8ba8ee5366632c0167ed1e57"
+    },
+    {
+      "path": "knowledge/schemas/reference-passive-bodies-v3.schema.json",
+      "sha256": "c1eae9b252d567fef15beb4a9100c2fe6a31ba0625d6b4d4be17a9754f57dc78"
+    }
+  ]
+}

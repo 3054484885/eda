@@ -1,0 +1,879 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "design_use": {
+      "const": "not-authorized"
+    },
+    "topology": {
+      "const": "not-extracted"
+    },
+    "source_record_id": {
+      "type": "string"
+    },
+    "source_sha256": {
+      "type": "string"
+    },
+    "stroke_record_id": {
+      "type": "string"
+    },
+    "ocr_record_id": {
+      "type": "string"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bbox_pdf": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "kind": {
+      "const": "reference-passive-bodies-v3"
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "provider_sha256": {
+          "type": "string"
+        },
+        "schema_sha256": {
+          "type": "string"
+        },
+        "pixel_path_provider_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_sha256",
+        "schema_sha256",
+        "pixel_path_provider_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "label_observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "bbox": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "bbox"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "enum": [
+              "unsupported-text-scale",
+              "candidate-found",
+              "no-supported-body-found"
+            ]
+          },
+          "candidate_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "label",
+          "state",
+          "candidate_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "body_candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label_item_id": {
+            "type": "string"
+          },
+          "orientation": {
+            "enum": [
+              "vertical",
+              "horizontal"
+            ]
+          },
+          "bbox_pdf": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "port_observations": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "bbox_pixel": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "baseline_pixel": {
+            "type": "number",
+            "description": "Render-local x for vertical bodies; render-local y for horizontal bodies. Pixel origin has not been added."
+          },
+          "direction_changes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "electrical_identity": {
+            "const": "unknown"
+          },
+          "design_use": {
+            "const": "not-authorized"
+          },
+          "missing_scanlines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sampled_scanlines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text_height_pixel": {
+            "type": "number",
+            "minimum": 10,
+            "maximum": 24,
+            "description": "Original upright OCR bbox height in source render pixels, unchanged when scan axes are transposed."
+          },
+          "label_geometry_relation": {
+            "enum": [
+              "disjoint",
+              "overlapping"
+            ]
+          },
+          "label_overlap_bbox_pixel": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            ]
+          },
+          "label_overlap_area_pixel2": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "label_item_id",
+          "orientation",
+          "bbox_pdf",
+          "port_observations",
+          "bbox_pixel",
+          "baseline_pixel",
+          "direction_changes",
+          "missing_scanlines",
+          "sampled_scanlines",
+          "electrical_identity",
+          "design_use",
+          "text_height_pixel",
+          "label_geometry_relation",
+          "label_overlap_bbox_pixel",
+          "label_overlap_area_pixel2"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scan_operations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "baseline_pixel_observation": {
+      "type": "object",
+      "properties": {
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "screen_state": {
+                "enum": [
+                  "withheld",
+                  "circuit-shape-candidate"
+                ]
+              },
+              "screen_reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "label_items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "bbox"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "leads": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stroke_id": {
+                      "type": "string"
+                    },
+                    "side": {
+                      "enum": [
+                        "left",
+                        "right",
+                        "top",
+                        "bottom"
+                      ]
+                    },
+                    "boundary_point_pdf": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "number_state": {
+                      "type": "string"
+                    },
+                    "number_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "bbox": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 4,
+                            "maxItems": 4
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "bbox"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "probe_bbox_pixel": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "minItems": 4,
+                          "maxItems": 4
+                        }
+                      ]
+                    },
+                    "probe_state": {
+                      "enum": [
+                        "outside-render",
+                        "no-dark-component",
+                        "single-pixel-component",
+                        "ambiguous-pixel-components"
+                      ]
+                    },
+                    "pixel_component_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "electrical_connection": {
+                      "const": "unknown"
+                    }
+                  },
+                  "required": [
+                    "stroke_id",
+                    "side",
+                    "boundary_point_pdf",
+                    "number_state",
+                    "number_items",
+                    "probe_bbox_pixel",
+                    "probe_state",
+                    "pixel_component_ids",
+                    "electrical_connection"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "screen_state",
+              "screen_reasons",
+              "label_items",
+              "leads"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pixel_components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "bbox_pixel": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "bbox_pdf": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "dark_pixel_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "run_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lead_members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame_id": {
+                      "type": "string"
+                    },
+                    "stroke_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "frame_id",
+                    "stroke_id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "electrical_connection": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "id",
+              "bbox_pixel",
+              "bbox_pdf",
+              "dark_pixel_count",
+              "run_count",
+              "lead_members",
+              "electrical_connection"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "frame_masks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "frame_id": {
+                "type": "string"
+              },
+              "bbox_pixel": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "frame_id",
+              "bbox_pixel"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "all_pixel_components": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lead_pixel_components": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "operations": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "runs",
+            "all_pixel_components",
+            "lead_pixel_components",
+            "operations"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "frames",
+        "pixel_components",
+        "frame_masks",
+        "counts"
+      ],
+      "additionalProperties": false
+    },
+    "mask_trials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "candidate_id": {
+            "type": "string"
+          },
+          "pixel_observation": {
+            "type": "object",
+            "properties": {
+              "frames": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "screen_state": {
+                      "enum": [
+                        "withheld",
+                        "circuit-shape-candidate"
+                      ]
+                    },
+                    "screen_reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "label_items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "bbox": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 4,
+                            "maxItems": 4
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "bbox"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "leads": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stroke_id": {
+                            "type": "string"
+                          },
+                          "side": {
+                            "enum": [
+                              "left",
+                              "right",
+                              "top",
+                              "bottom"
+                            ]
+                          },
+                          "boundary_point_pdf": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "number_state": {
+                            "type": "string"
+                          },
+                          "number_items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "bbox": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 4,
+                                  "maxItems": 4
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "text",
+                                "bbox"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "probe_bbox_pixel": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "minItems": 4,
+                                "maxItems": 4
+                              }
+                            ]
+                          },
+                          "probe_state": {
+                            "enum": [
+                              "outside-render",
+                              "no-dark-component",
+                              "single-pixel-component",
+                              "ambiguous-pixel-components"
+                            ]
+                          },
+                          "pixel_component_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "electrical_connection": {
+                            "const": "unknown"
+                          }
+                        },
+                        "required": [
+                          "stroke_id",
+                          "side",
+                          "boundary_point_pdf",
+                          "number_state",
+                          "number_items",
+                          "probe_bbox_pixel",
+                          "probe_state",
+                          "pixel_component_ids",
+                          "electrical_connection"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "screen_state",
+                    "screen_reasons",
+                    "label_items",
+                    "leads"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pixel_components": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "bbox_pixel": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "bbox_pdf": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "dark_pixel_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "run_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "lead_members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "frame_id": {
+                            "type": "string"
+                          },
+                          "stroke_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "frame_id",
+                          "stroke_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "electrical_connection": {
+                      "const": "unknown"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "bbox_pixel",
+                    "bbox_pdf",
+                    "dark_pixel_count",
+                    "run_count",
+                    "lead_members",
+                    "electrical_connection"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "frame_masks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame_id": {
+                      "type": "string"
+                    },
+                    "bbox_pixel": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "frame_id",
+                    "bbox_pixel"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "all_pixel_components": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "lead_pixel_components": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "operations": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "runs",
+                  "all_pixel_components",
+                  "lead_pixel_components",
+                  "operations"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "frames",
+              "pixel_components",
+              "frame_masks",
+              "counts"
+            ],
+            "additionalProperties": false
+          },
+          "electrical_connection": {
+            "const": "unknown"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "pixel_observation",
+          "electrical_connection"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "assessment",
+    "design_use",
+    "topology",
+    "source_record_id",
+    "source_sha256",
+    "stroke_record_id",
+    "ocr_record_id",
+    "page",
+    "bbox_pdf",
+    "kind",
+    "implementation",
+    "label_observations",
+    "body_candidates",
+    "scan_operations",
+    "baseline_pixel_observation",
+    "mask_trials",
+    "limits"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
