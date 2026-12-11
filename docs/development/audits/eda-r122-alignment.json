@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R122",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "e1854588b4093e05cb22894b276ad37e15d72b8d",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P1 page understanding",
+      "K01 source evidence",
+      "Existing JLCEDA module/library v3"
+    ],
+    "actual_consumer": "Selected OCR text group enters existing pin diagnostic and shortages; no pin answer scoring",
+    "milestones": "M0-M6/T06 remain open",
+    "next_business_consumer": "Separate pin number/name layouts, source applicability, reference circuit topology and editable SCH; P0 normal all-D host acceptance remains open"
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "Archived real ENET/native library and complete archived OCR pages",
+    "performed_host_steps": [],
+    "performed_local_steps": [
+      "Real CLI/API equality",
+      "UMW existing restored-store equality",
+      "TI/ST actual OCR, import, index/doctor and fresh backup/restore equality"
+    ],
+    "gaps": [
+      "No new real host open/save/reopen/readback",
+      "No editable SCH/PCB or physical module migration"
+    ]
+  },
+  "challenge_source_check": "2026-12-11 web open returned no usable body; retains R110 frozen challenge evidence, no live rule confirmation",
+  "challenge_alignment": [
+    {
+      "requirement": "构想拆解/自主选型/成本与结构",
+      "status": "not-validated",
+      "evidence": "仍提供既有组件与OCR来源；封装声明不是自主选型。"
+    },
+    {
+      "requirement": "可编辑SCH/PCB/BOM/制造文件",
+      "status": "not-validated",
+      "evidence": "本轮仅前置证据消费，未绘制或制造。"
+    },
+    {
+      "requirement": "原工程保锁增量改版",
+      "status": "not-validated",
+      "evidence": "未执行。"
+    },
+    {
+      "requirement": "电气/可制造/关键指标复验",
+      "status": "not-validated",
+      "evidence": "未执行。"
+    },
+    {
+      "requirement": "三个完整案例/演示/异常/模型记录",
+      "status": "not-validated",
+      "evidence": "增加两页真实CPU OCR开发失败测量；不满足完整案例验收。"
+    }
+  ],
+  "paper_alignment": {
+    "basis": "DocEDA layered evidence and MuaLLM source-page return are design inspiration; caption geometry is project heuristic, not reproduction",
+    "limits": "No new BEIR independent qrels, Lost in the Middle position experiment or Hardware Descriptions vendor-parser reproduction"
+  },
+  "publication_scope": {
+    "included": "Code, optional schema field, synthetic tests, Chinese docs, measured summaries and model fingerprints",
+    "excluded": "Source PDF/native/OCR payloads/preview/store/runtime/cache/models/backups",
+    "review_limit": "Root review only; no independent or human acceptance"
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r122-package-context.json",
+    "docs/knowledge/ocr-pin-discovery-v1.md",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

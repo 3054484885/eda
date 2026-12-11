@@ -1,5 +1,7 @@
 # 模块筛查消费手册 OCR 脚位说明 v3
 
+2026-12-11 R122 新增 `ocr_discovery[].selection`，可选 `unique-group`（缺省）或 `declared-package`。后者只按归档组件的封装字面声明与整页标题候选关联选组，不按目标脚名择优。仍消费原诊断并扣留物理适用性缺证；详情和不同厂商开发失败见[区域发现说明](ocr-pin-discovery-v1.md)及[R122反馈](../progress/2026-12-11-EDA-R122.md)。下文保留R120原始验证范围。
+
 2026-12-10，EDA-R120，进行中。此入口把 [R119 OCR 脚位说明](ocr-pin-labels-v1.md)接入既有 [嘉立创模块/库筛查 v2](module-library-screen-v2.md)。它服务 K01/K02/S04/S05 的模块来源核对，不构成自动选型或可复用模块资格批准。
 
 ## 合同与行为

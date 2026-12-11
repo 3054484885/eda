@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R122",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "title": "封装上下文自动关联及真实TI/ST OCR边界测量",
+  "scope": "P1完整页候选发现接既有嘉立创模块消费者；不关闭M0–M6/T06或真实画板目标。",
+  "work_completed": [
+    "新增可选declared-package选择：从既有ENET封装声明和OCR标题关联选择候选区域，不使用目标引脚答案。",
+    "UMW三组标题成功关联，SOT-223选中第二组；引脚字面差异、额外TAB及物理适用性缺证仍进入withheld。",
+    "TI/ST各实际CPU OCR一页，115/89行，7.706/5.305秒；独立库导入、索引、doctor、完整备份恢复重算相等。",
+    "真实CLI/API一致，主库仍610记录/6181单元，未修改权威数据。"
+  ],
+  "problems": [
+    "分离式数字/名称和图形吞并脚号不受现有冒号语法支持，两家均无编号组。",
+    "封装标题可能是普通正文；来源声明、图形身份、完整脚位与工况均未获得认证。",
+    "暂停前完整测试有FAIL/ERROR且缺最终汇总；单独复跑10项通过，原原因尚未确定。",
+    "正常全D专业版宿主、独立标签、正式四层案例和真实工程闭环仍缺。"
+  ],
+  "solutions": [
+    "保留全部标题和几何候选，字面不归一化；缺失/冲突/同距/共享标题/重复匹配不给自动区域。",
+    "真实失败页完整保留，不以捕获封装词宣称引脚理解；两家独立库恢复后重放相等。",
+    "保留暂停前的失败日志；代码未变时，原生字段子集10/10及全量复跑947/947通过。原失败原因未查明。"
+  ],
+  "validation": [
+    "6项新增针对性测试通过，11.649秒；合成测试不代表识别准确率。",
+    "真实CLI/API与恢复重算相同；三个库doctor通过。",
+    "完整行为套件947项通过，用时652.851秒，退出码0；原中断运行日志保留。此结果不代表识别准确率或硬件验收。",
+    "Root actual diff/publication review only; independent reviewer confirmed hidden task body, no target diff approval.",
+    "Removed two redundant R122 baseline archives, 32056498 bytes; fresh OCR backups/restored stores and failure evidence retained on D:."
+  ],
+  "remaining_limits": [
+    "Candidate package association does not prove physical applicability or full pinout.",
+    "Colon label grammar cannot extract separate number/name TI/ST layouts; zero groups on both actual OCR pages.",
+    "Seen-source development experiments; no independent gold, blind test or measured recognition accuracy.",
+    "Heading-based page selection is private experimental script, not production full-document entry.",
+    "No actual editable schematic/PCB, normal host roundtrip, simulation, manufacture or lock-preserving revisions; M0-M6/T06 open."
+  ],
+  "research_basis": [
+    "DocEDA分层和MuaLLM原页回源为工程启发；几何参数不是论文复现或准确率结论。",
+    "BEIR独立标签、Lost in the Middle位置效应及厂商适配论文复现没有新增结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r122-package-context.json",
+    "docs/development/audits/eda-r122-alignment.json",
+    "docs/knowledge/ocr-pin-discovery-v1.md"
+  ],
+  "next_goals": [
+    "处理分离式脚号与名称及图形关联，用不同版面验证正向成功与失败，不继续只调UMW当前页。",
+    "继续P0正常全D宿主和P2可编辑参考原理图；P3 PCB模块迁移、P4许愿制造改版保持原目标。"
+  ]
+}

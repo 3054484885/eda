@@ -79,6 +79,10 @@
           "ocr_record_id": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "selection": {
+            "type": "string",
+            "enum": ["unique-group", "declared-package"]
           }
         }
       }

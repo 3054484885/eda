@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R122",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "experiment": "Existing JLCEDA ENET package declaration -> whole-page OCR caption association -> existing module/library consumer",
+  "authority": {
+    "records": 610,
+    "units": 6181,
+    "mutation": "none",
+    "doctor_ok": true
+  },
+  "umw": {
+    "matched_groups": [
+      1
+    ],
+    "package_declarations": [
+      {
+        "component_id": "ggec69de7c088414df5",
+        "field": "Supplier Footprint",
+        "source_pointer": "/components/ggec69de7c088414df5/props/Supplier Footprint",
+        "state": "literal-token",
+        "value": "SOT-223"
+      }
+    ],
+    "region": [
+      332.275,
+      280.525,
+      393.995,
+      318.296
+    ],
+    "rows": [
+      {
+        "name": "ADJ (GND)",
+        "number": "1",
+        "state": "literal-different"
+      },
+      {
+        "name": "VOUT (TAB)",
+        "number": "2",
+        "state": "literal-different"
+      },
+      {
+        "name": "VIN",
+        "number": "3",
+        "state": "literal-exact"
+      }
+    ],
+    "shortages": [
+      "ocr-literal-different",
+      "ocr-physical-applicability-unverified",
+      "ocr-unmatched-export-pins"
+    ],
+    "state": "declared-package-candidate",
+    "unmatched_target_pin_numbers": [
+      "4"
+    ]
+  },
+  "module": {
+    "boundary_nets": 3,
+    "external_components": 51,
+    "selected_components": 1,
+    "withheld_components": 1
+  },
+  "cli_api_equal": true,
+  "existing_main_restored_result_equal": true,
+  "model_runs": 2,
+  "cross_vendor": [
+    {
+      "caption_tokens": [
+        "WSON",
+        "VSSOP",
+        "WSON",
+        "VSSOP"
+      ],
+      "case": "ti",
+      "discovery_state": "insufficient-labels",
+      "doctor_ok": true,
+      "elapsed_seconds": 7.7060433000006014,
+      "groups": 0,
+      "model": {
+        "adapter_sha256": "80046e8f8b7a8010e5cf55999d2e66b7a61f24f5dadcd0f1c7fdd9853b885f78",
+        "engine": "RapidOCR",
+        "engine_version": "3.10.1",
+        "model_assets": [
+          {
+            "bytes": 9929594,
+            "path": "PP-OCRv6_det_small.onnx",
+            "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+          },
+          {
+            "bytes": 585532,
+            "path": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+            "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
+          },
+          {
+            "bytes": 21234383,
+            "path": "PP-OCRv6_rec_small.onnx",
+            "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+          }
+        ],
+        "model_manifest_sha256": "964969ac3aba2259f6d9331eccf40f31c598b0f3277b84a29c1dd5dce299980b",
+        "provider": "CPUExecutionProvider",
+        "runtime": "onnxruntime",
+        "runtime_config_sha256": "f2de0a71625eec673f4d776d941d58fc6c4e36df00435a71bea1dfd41992b35c",
+        "runtime_version": "1.32.0",
+        "schema_sha256": "1157822cfb2283c43a1036d6fa3ad1cbfbe50b365fc6e95a715e4ba109a5423d"
+      },
+      "ocr_record_ids": [
+        "2a192824eb9e5e6f2b4e7509e1362305e7cb894e053e3f1e82eb0de413199f31"
+      ],
+      "records": 142,
+      "restored_result_equal": true,
+      "selected_pages": [
+        4
+      ],
+      "source_record_id": "6d3ef10ef733f085221af8406e0e15f89a0ae2c2c95f44e0d2654801163d58ce",
+      "source_sha256": "abc824ca04ee985ede3a513172ccdd2a42c8e1fdcfc3af5acdbe2c1af31aaa72",
+      "structure_record_id": "c21af2ce7d1fccbebbf814c37e3ae69b90bc472763b5d02fb42b5205bdea1e5a",
+      "summary": {
+        "assessment": "candidate-unreviewed",
+        "candidate_lines": 115,
+        "completed_pages": 1,
+        "engineering": "unverified",
+        "failed_pages": 0,
+        "selected_pages": 1
+      },
+      "units": 3097
+    },
+    {
+      "caption_tokens": [
+        "HSOP8",
+        "VFQFPN10",
+        "VFDFPN",
+        "HSOP"
+      ],
+      "case": "st",
+      "discovery_state": "insufficient-labels",
+      "doctor_ok": true,
+      "elapsed_seconds": 5.304914100008318,
+      "groups": 0,
+      "model": {
+        "adapter_sha256": "80046e8f8b7a8010e5cf55999d2e66b7a61f24f5dadcd0f1c7fdd9853b885f78",
+        "engine": "RapidOCR",
+        "engine_version": "3.10.1",
+        "model_assets": [
+          {
+            "bytes": 9929594,
+            "path": "PP-OCRv6_det_small.onnx",
+            "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+          },
+          {
+            "bytes": 585532,
+            "path": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+            "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
+          },
+          {
+            "bytes": 21234383,
+            "path": "PP-OCRv6_rec_small.onnx",
+            "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+          }
+        ],
+        "model_manifest_sha256": "964969ac3aba2259f6d9331eccf40f31c598b0f3277b84a29c1dd5dce299980b",
+        "provider": "CPUExecutionProvider",
+        "runtime": "onnxruntime",
+        "runtime_config_sha256": "f2de0a71625eec673f4d776d941d58fc6c4e36df00435a71bea1dfd41992b35c",
+        "runtime_version": "1.32.0",
+        "schema_sha256": "1157822cfb2283c43a1036d6fa3ad1cbfbe50b365fc6e95a715e4ba109a5423d"
+      },
+      "ocr_record_ids": [
+        "aaa6f8157c36e29ea9a6dbbff912a41e1f2986377923e0992ec9f4b802a7bcc1"
+      ],
+      "records": 144,
+      "restored_result_equal": true,
+      "selected_pages": [
+        4
+      ],
+      "source_record_id": "14aeda66ea1b323519641d44986a3b4c2218ce4f2e2e55c8026fcb0f307d2b16",
+      "source_sha256": "c5888b437dbd52004437f958d3f41e5f6ab580986820c26a7c5ccefe670e1fde",
+      "structure_record_id": "a1e926549f810525ea36fa157648310f0a0f8b994e2078f59c3786e1907f9b8c",
+      "summary": {
+        "assessment": "candidate-unreviewed",
+        "candidate_lines": 89,
+        "completed_pages": 1,
+        "engineering": "unverified",
+        "failed_pages": 0,
+        "selected_pages": 1
+      },
+      "units": 3072
+    }
+  ],
+  "host_operations": [],
+  "validation": {
+    "targeted": "6 passed in 11.649s",
+    "initial_targeted": "6 errors: test fixture helper shadowed by candidate dictionary; helper renamed, log retained",
+    "interrupted_full_suite": "No terminal summary; FAIL/ERROR markers retained. Session no longer present after pause; not counted as passed.",
+    "resumed_native_fields": "10 passed in 26.930s, without code changes; original failure cause not established",
+    "full_suite": {
+      "result": "passed",
+      "tests": 947,
+      "elapsed_seconds": 652.851,
+      "exit_code": 0,
+      "log_sha256": "db7808fc45ce9777b8fc302a2bf68ee3661300140a7970b8c14b87eab52ce3ab",
+      "scope": "Behavioral regression; not recognition accuracy, engineering verification or certification"
+    },
+    "independent_review": "Not executed: reviewer confirmed task body was omitted; no target diff read or approval. Root actual code review only."
+  },
+  "limits": [
+    "Candidate package association does not prove physical applicability or full pinout.",
+    "Colon label grammar cannot extract separate number/name TI/ST layouts; zero groups on both actual OCR pages.",
+    "Seen-source development experiments; no independent gold, blind test or measured recognition accuracy.",
+    "Heading-based page selection is private experimental script, not production full-document entry.",
+    "No actual editable schematic/PCB, normal host roundtrip, simulation, manufacture or lock-preserving revisions; M0-M6/T06 open."
+  ],
+  "private_artifacts": "D:/gptwork/eda-core/eda/.runtime/r122/: OCR payloads/previews/stores/backups/results/test logs; not published",
+  "cleanup": {
+    "removed_duplicate_baseline_archives": 2,
+    "bytes_freed": 32056498,
+    "retained": "Fresh OCR backups, restored stores, source stores, OCR payloads and all failure logs",
+    "private_log": ".runtime/r122/cleanup.json"
+  },
+  "official_source_check": "2026-12-11 web open returned no usable body; retains R110 frozen challenge evidence, no live rule confirmation"
+}

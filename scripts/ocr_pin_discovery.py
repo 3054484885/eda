@@ -6,6 +6,7 @@ The target ENET is deliberately unavailable to region selection.
 from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
+import re
 import evidence_base as eb
 import enet_module_store as em
 import kb
@@ -16,6 +17,69 @@ from verify_jlceda_probe import require
 
 ALGORITHM='numbered-label-connected-groups-v1'
 MAX_LABELS=512
+PACKAGE_PATTERN=r'(?:VFDFPN|VFQFPN|TSSOP|VSSOP|SSOP|HSOP|MSOP|SOIC|LQFP|WSON|VSON|QFN|DFN|SOT|SOP|BGA|QFP|DIP|SON|SC|TO)(?:-?[0-9]{1,4})?'
+PACKAGE_TOKEN=re.compile(PACKAGE_PATTERN)
+PACKAGE_MENTION=re.compile(r'(?<![A-Z0-9-])('+PACKAGE_PATTERN+r')(?![A-Z0-9-])')
+
+
+def caption_context(items,clusters):
+    """Candidate-only links to nearby literal supported package caption lines."""
+    captions=[]
+    for item in items:
+        if len(item['text'])>160:continue
+        mentions=list(PACKAGE_MENTION.finditer(item['text']))
+        # Multi-package prose is ambiguous; it is not a single package caption.
+        if len(mentions)==1:captions.append(dict(deepcopy(item),package_token=mentions[0][1]))
+    require(len(captions)<=MAX_LABELS,'Package caption budget exceeded')
+    captions.sort(key=lambda i:(i['bbox'][1],i['bbox'][0],i['id']))
+    associations=[]
+    for index,cluster in enumerate(clusters):
+        x0,y0,x1,y1=cluster['region']
+        line_height=max(i['bbox'][3]-i['bbox'][1] for i in cluster['items'])
+        nearby=[]
+        for caption in captions:
+            a,b,c,d=caption['bbox'];h=max(line_height,d-b)
+            if h>0 and d<=y0 and 0<=y0-d<=8*h and abs(a-x0)<=2*h:
+                nearby.append(dict(caption_item_id=caption['id'],token=caption['package_token'],distance=(y0-d)/h))
+        nearby.sort(key=lambda c:(c['distance'],c['caption_item_id']))
+        nearest=[c for c in nearby if abs(c['distance']-nearby[0]['distance'])<1e-9] if nearby else []
+        chosen=deepcopy(nearest[0]) if len(nearest)==1 else None
+        associations.append(dict(cluster_index=index,nearby=nearby,caption=chosen,
+            state='geometric-caption-candidate' if chosen else 'ambiguous-caption' if nearest else 'no-caption-candidate'))
+    used={}
+    for link in associations:
+        if link['caption']:used.setdefault(link['caption']['caption_item_id'],[]).append(link)
+    for links in used.values():
+        if len(links)>1:
+            for link in links:link.update(caption=None,state='shared-caption-ambiguous')
+    return dict(method='preceding-aligned-caption-v1',captions=captions,associations=associations,
+        assessment='candidate-unreviewed',physical_applicability='not-proven')
+
+
+def select_declared_package(found,component):
+    """Select a source region using declared package only, never expected pin names."""
+    result=deepcopy(found)
+    declarations=[]
+    for key in ('Supplier Footprint','Package'):
+        if key in component['props']:
+            value=component['props'][key]
+            declarations.append(dict(field=key,value=deepcopy(value),component_id=component['id'],
+                source_pointer=component['source_pointer']+'/props/'+key,
+                state='literal-token' if isinstance(value,str) and PACKAGE_TOKEN.fullmatch(value) else 'unsupported-declaration'))
+    tokens={d['value'] for d in declarations if d['state']=='literal-token'}
+    state=('missing-package-declaration' if not declarations else
+        'unsupported-package-declaration' if any(d['state']!='literal-token' for d in declarations) else
+        'conflicting-package-declarations' if len(tokens)!=1 else 'package-not-found')
+    matched=[]
+    if declarations and len(tokens)==1 and all(d['state']=='literal-token' for d in declarations):
+        for link in found['package_context']['associations']:
+            if link['caption'] and link['caption']['token'] in tokens and found['clusters'][link['cluster_index']]['state']=='candidate-group':
+                matched.append(link['cluster_index'])
+        state='declared-package-candidate' if len(matched)==1 else 'ambiguous-package-groups' if matched else state
+    result.update(selection_mode='declared-package',package_declarations=declarations,package_matched_groups=matched,
+        selected_region=deepcopy(found['clusters'][matched[0]]['region']) if len(matched)==1 else None,state=state)
+    result['limitations'].append('Declared supplier package and nearby OCR caption select a candidate only; neither is authenticated package applicability.')
+    return result
 
 
 def groups(items):
@@ -72,6 +136,7 @@ def build(root,ocr_record_id):
             structure_record_id=payload['structure']['record_id'],page=page['page'],
             preview_record_id=page['preview_record_id'],producer=deepcopy(payload['producer']),
             clusters=clusters,selected_region=selected,
+            package_context=caption_context(page['items'],clusters),
             state='unique-candidate' if selected is not None else 'ambiguous' if len(clusters)>1 else 'insufficient-labels',
             unparsed_item_ids=[item['id'] for item in page['items'] if not labels.parse_numbered_label(item['text'])],
             rebuilt_unit_count=len(units),assessment='candidate-unreviewed',

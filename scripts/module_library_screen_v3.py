@@ -43,6 +43,11 @@ def build(root,plan):
         result=previous.build(root,base)
         observations={entry['component_id']:labels.build(root,entry) for entry in plan['ocr_labels']}
         discoveries={entry['component_id']:discovery.build(root,entry['ocr_record_id']) for entry in plan.get('ocr_discovery',[])}
+        for entry in plan.get('ocr_discovery',[]):
+            if entry.get('selection','unique-group')=='declared-package':
+                cid=entry['component_id']
+                component=next(c for c in result['candidate']['components'] if c['id']==cid)
+                discoveries[cid]=discovery.select_declared_package(discoveries[cid],component)
         for cid,found in discoveries.items():
             if found['selected_region'] is not None:
                 observations[cid]=labels.build(root,dict(schema_version=1,kind='ocr-pin-label-plan',
