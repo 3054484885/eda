@@ -7,7 +7,10 @@ export interface SourceAtom { line: number; type: string; id: string; ticket: nu
 export interface SourceDocument { doc_type: string; uuid: string; header: ObjectValue; shell: ObjectValue; start_line: number; atoms: SourceAtom[] }
 const object = (v: unknown): v is ObjectValue => typeof v === 'object' && v !== null && !Array.isArray(v);
 const nonempty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
-const parse = (text: string): unknown => parseEnvelope('{"ok":true,"value":'+text+'}');
+const parse = (text: string): unknown => {
+  JSON.parse(text); // Exactly one standalone JSON value before the trusted wrapper.
+  return parseEnvelope('{"ok":true,"value":'+text+'}');
+};
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 // Canonicalize JSON-array keys conservatively, rejecting equivalent encodings even

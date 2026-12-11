@@ -65,6 +65,7 @@ test('rejects unsupported history by key presence even false, and control atoms'
 
 test('rejects JSON ambiguity, invalid encoding, malformed rows and unsafe numbers',()=>{
   for(const s of [head()+'{"type":"LINE","id":"a","ticket":1}||{"x":1,"\\u0078":2}|\n',
+    head()+'{"type":"LINE","id":"a","ticket":1}||{},"extra":true|\n',
     head()+row('LINE','a',{x:9007199254740992}),
     head()+row('LINE','a',null),head()+row('LINE','a',''),
     head()+'{"type":"LINE","id":"a","ticket":1}||{}\n',

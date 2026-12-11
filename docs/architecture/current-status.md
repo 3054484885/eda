@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 新增[EPRJ3文件夹工程绑定](../eda/source-project-observation-v1.md)：清单与原理图配置/图页/PCB/面板UUID及全文件库存核对。真实历史夹具6文件、4主文档通过支持子集观察，尚无引脚焊盘映射或宿主验收，见[进行中反馈](../progress/2026-12-12-EDA-PROJECT-BINDING.md)。
+
 2026-12-12 新增[专业版源记录与局部关联观察](../eda/source-snapshot-observation-v1.md)：真实历史原理图/PCB读取、删除记录保留及实例/库/焊盘网络声明区分。仍无完整有效工程、宿主回读或模块迁移验收，见[进行中反馈](../progress/2026-12-12-EDA-SOURCE-OBSERVATION.md)。
 
 2026-12-12 M2 模型运行链研发中：[CLI、不可变归档与离线重建](../knowledge/model-candidate-runs-v1.md)已增加真实 loopback 固定响应实验和恢复核验，不创建可检索正式字段，也不调用 EDA 写入。实际模型服务及独立准确率继续待验，见[进行中反馈](../progress/2026-12-12-M2-MODEL-RUNS.md)。

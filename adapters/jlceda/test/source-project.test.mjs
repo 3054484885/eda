@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { observeProject,safeSegment } from '../build/source-project.js';
+import { spawnSync } from 'node:child_process';
+import { mkdir,mkdtemp,readFile,writeFile,realpath,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join,dirname,basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
+const source=(docType,uuid,extra='')=>Buffer.from(row('DOCHEAD',null,{docType,uuid,client:'c'})+extra);
+function fixture() {
+  const manifest={format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},
+    sheets:{p:{uuid:'p',title:'Page',schematic_uuid:'s'}},pcbs:{c:{uuid:'c',title:'Board',board:'b',parent_uuid:''}},
+    panels:{n:{uuid:'n',title:'Panel'}},blockSymbols:{},simSchematics:{},simulations:{}}};
+  const files=new Map([
+    ['design.eprj3',Buffer.from(JSON.stringify(manifest))],
+    ['sch/Main/Main.ecfg',source('SCH','s',row('META','META',{board:'b'}))],
+    ['sch/Main/Page.esch2',source('SCH_PAGE','p')],['pcb/Board.epcb2',source('PCB','c')],
+    ['panel/Panel.epan2',source('PANEL','n')],['notes.md',Buffer.from('data')]]);
+  return {manifest,files};
+}
+function changed(fn) {const {manifest,files}=fixture();fn(manifest,files);files.set('design.eprj3',Buffer.from(JSON.stringify(manifest)));return files;}
+test('binds complete profile including schematic config, page, board and panel; preserves auxiliary inventory',()=>{
+  const r=observeProject('design.eprj3',fixture().files);
+  assert.equal(r.bindings.length,4);assert.equal(r.bindings.find(b=>b.uuid==='p').parent,'s');
+  assert.deepEqual(r.auxiliary_files,['notes.md']);assert.equal(r.summary.files,6);
+  assert.equal(r.summary.connectivity,'not-inferred');assert.equal(r.summary.host_verification,'not-run');
+});
+test('rejects missing source, UUID/type mismatch and source board mismatch',()=>{
+  for(const fn of [(_m,f)=>f.delete('pcb/Board.epcb2'),(_m,f)=>f.set('pcb/Board.epcb2',source('PCB','wrong')),
+    (_m,f)=>f.set('pcb/Board.epcb2',source('SCH_PAGE','c')),
+    (_m,f)=>f.set('sch/Main/Main.ecfg',source('SCH','s',row('META','META',{board:'other'})))])
+    assert.throws(()=>observeProject('design.eprj3',changed(fn)));
+});
+test('rejects traversal, Windows aliases, duplicate mapped paths and broken membership',()=>{
+  for(const v of ['../x','a/b','a\\b','C:bad','NUL','com1.txt','a.','a ','']) assert.throws(()=>safeSegment(v));
+  for(const fn of [m=>m.profile.schematics.s.name='../bad',m=>m.profile.pcbs.c.board='missing',
+    m=>m.profile.sheets.p.schematic_uuid='missing',m=>m.profile.pcbs.c.uuid='wrong',
+    m=>m.profile.sheets.q={uuid:'q',title:'page',schematic_uuid:'s'},m=>m.profile.pcbs.s={uuid:'s',title:'Other',board:'b'}])
+    assert.throws(()=>observeProject('design.eprj3',changed(fn)));
+});
+test('rejects omitted design data, unsupported categories and case-ambiguous files',()=>{
+  for(const fn of [(_m,f)=>f.set('pcb/extra.epcb2',source('PCB','extra')),m=>m.profile.simulations.x={},
+    m=>m.profile.pcbs.c.parent_uuid='parent',(_m,f)=>f.set('Notes.md',Buffer.from('other'))])
+    assert.throws(()=>observeProject('design.eprj3',changed(fn)));
+});
+test('strict manifest parsing rejects escaped duplicate keys and unsafe numbers',()=>{
+  for(const bytes of [Buffer.from('{"format":"folder","format":"folder"}'),Buffer.from('{"x":9007199254740992}'),Buffer.from([255]),
+    Buffer.concat([fixture().files.get('design.eprj3'),Buffer.from(',"extra":true')])]) {
+    const {files}=fixture();files.set('design.eprj3',bytes);assert.throws(()=>observeProject('design.eprj3',files));
+  }
+});
+
+test('actual project CLI checks full folder, refuses overwrite and project-local output',async t=>{
+  if(process.platform!=='win32') return t.skip('Windows D-only CLI');
+  const parent=await realpath(tmpdir());assert.match(parent,/^D:[\\/]/i);
+  const root=await mkdtemp(join(parent,'source-project-'));
+  t.after(async()=>{
+    const actual=await realpath(root);assert.equal(dirname(actual),parent);
+    assert.ok(basename(actual).startsWith('source-project-'));await rm(actual,{recursive:true,force:true});
+  });
+  const project=join(root,'project'),reports=join(root,'reports');await mkdir(project);await mkdir(reports);
+  for(const [p,b] of fixture().files) {const target=join(project,p);await mkdir(dirname(target),{recursive:true});await writeFile(target,b);}
+  const manifest=join(project,'design.eprj3'),output=join(reports,'result.json');
+  const cli=fileURLToPath(new URL('../build/source-project-cli.js',import.meta.url));
+  const run=(a,b)=>spawnSync(process.execPath,[cli,'--manifest',a,'--output',b],{encoding:'utf8',windowsHide:true});
+  assert.equal(run(manifest,output).status,0);
+  const frozen=await readFile(output,'utf8');assert.equal(JSON.parse(frozen).summary.bound_documents,4);
+  assert.equal(run(manifest,output).status,1);assert.equal(await readFile(output,'utf8'),frozen);
+  assert.equal(run(manifest,join(project,'bad.json')).status,1);
+  assert.equal(run('C:/not-read',join(reports,'bad.json')).status,1);
+  await writeFile(join(project,'pcb/Board.epcb2'),source('PCB','wrong'));
+  assert.equal(run(manifest,join(reports,'mismatch.json')).status,1);
+});
