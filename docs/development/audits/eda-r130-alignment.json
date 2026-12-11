@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R130",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "05857e203973ed428c99936a20109a92615130f5",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P2 reference circuit to editable schematic",
+      "P0 native persistence/readback",
+      "P1 remains missing automatic topology"
+    ],
+    "actual_consumer": "Existing TS project generator and formal schematic --plan CLI exercised on source-bound explicit transcription; no new standalone store.",
+    "milestones": "P0-P4 and M0-M6 remain open; reference-circuit drawing is not accepted because identification, library and graphical requirements are incomplete.",
+    "next_business_consumer": "General source-bound candidate-to-symbol/layout compiler with qualified library binding and automatic reference topology; replace manual per-case geometry."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "performed_host_steps": [
+      "Open generated EPRJ3 with sibling SCH files",
+      "Capture raw ENET, save true and persist empty",
+      "Destroy session, reopen and match all seven logical pins",
+      "Existing formal CLI correct plan exit0 and wrong-net plan exit1",
+      "Export native PNG and inspect; graphical problems retained",
+      "All five owned sessions closed"
+    ],
+    "gaps": [
+      "Explicit AI visual transcription and manually supplied geometry; no autonomous reference-circuit recognition or independent human labels.",
+      "Only one previously seen fixed-regulator diagram; no unseen circuit generalization, chip selection or real four-layer power acceptance.",
+      "TAB physical pin unresolved; no qualified footprint, Add into BOM=no and Convert to PCB=no.",
+      "Native rendered preview fails graphical acceptance: placeholder capacitor rectangles, hatched bodies and overlapping regulator text.",
+      "No ERC, DRC, SPICE, PCB copper, manufacturing, applicability, ESR, thermal or lock-preserving change acceptance.",
+      "Full host D-only filesystem boundary remains unproven; project-controlled experiment outputs stay on D:.",
+      "Formal wrapper has no standalone archival/recompute contract; Python checked inner structural observations only."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Wish decomposition, autonomous selection, cost/structure constraints",
+      "status": "not-validated",
+      "evidence": "One already chosen regulator diagram; no automatic selection."
+    },
+    {
+      "requirement": "Editable schematic, PCB, BOM and manufacturing",
+      "status": "not-validated",
+      "evidence": "Editable isolated SCH preview exercised; graphical acceptance failed; no PCB/BOM/manufacturing acceptance."
+    },
+    {
+      "requirement": "Incremental changes preserving locked constraints",
+      "status": "not-validated",
+      "evidence": "Wrong-plan diagnostic only; no locked engineering change."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key-metric revalidation",
+      "status": "not-validated",
+      "evidence": "Net-name declaration checks only, no ERC/DRC/SPICE or hardware."
+    },
+    {
+      "requirement": "Chinese documentation, continuous Git, three runnable cases, demo and model records",
+      "status": "not-validated",
+      "evidence": "This development preview is not one qualified end-to-end hardware case."
+    }
+  ],
+  "official_rules_check": {
+    "status": "current-stage-fetch-no-usable-content",
+    "date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "method": "web open produced no usable page content; retains prior same-date R123 baseline, not fresh rules confirmation",
+    "baseline_ref": "docs/development/evidence/eda-r123-challenge-page.json"
+  },
+  "paper_alignment": {
+    "basis": "DocEDA motivates document/image/topology separation; this round exercises drawing downstream from an explicit transcription.",
+    "limits": "No DocEDA reproduction, new recognition model evaluation, MuaLLM retrieval experiment, BEIR benchmark or Lost in the Middle experiment. JSON/governance/API choices remain engineering decisions."
+  },
+  "publication_scope": {
+    "included": "Stage summaries, evidence hashes, alignment audit and current-state note",
+    "excluded": "Original licensed PDF/images, source candidate, generated private project and raw host results",
+    "review": "Root checked actual host evidence, Python verifier results, negative diffs and native image; no independent human engineering review."
+  },
+  "cleanup": {
+    "owned_sessions_closed": 5,
+    "evidence_preserved": true,
+    "global_home_unchanged": true,
+    "scope": "No project files written intentionally outside D:; full host internal cache path behavior unproven."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r130-reference-preview.json",
+    "docs/eda/reference-preview-roundtrip-r130.md",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

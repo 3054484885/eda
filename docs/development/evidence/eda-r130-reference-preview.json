@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R130",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "05857e203973ed428c99936a20109a92615130f5",
+  "kind": "reference-transcription-native-host-development-experiment",
+  "source": {
+    "record_id": "84ab925a6132ab1362cc2fbc445a4151f478c33bc764bfbe1ea9969b0d5965df",
+    "reference_candidate_record_id": "96300515930e77bd4e994c8ca0b917a01dfa86ff329492330053d27c3a633352",
+    "pdf_sha256": "8aad1d104c0cb9e39ebd8cb8e2367d6c7b4407a60aec33023aad44db17347127",
+    "method": "Existing R117 explicit-visual-transcription; manual preview projection, not new model recognition"
+  },
+  "projection": {
+    "state": "all-transcribed-endpoints-match",
+    "components": 3,
+    "pins": 7,
+    "nets": 3,
+    "method": "explicit-visual-transcription and manually supplied diagnostic geometry",
+    "authorization": "diagram preview only; not qualified design",
+    "physical_tab": "unmapped; no inference of complete physical pin coverage"
+  },
+  "host": {
+    "version": "4.1.117.3627a1cf",
+    "fresh_open_and_reopen": "matching-candidate",
+    "saved": true,
+    "pending_docs": [],
+    "inventories_unchanged": true,
+    "components": 3,
+    "logical_pins": 7,
+    "net_names": [
+      "IN",
+      "OUT",
+      "GROUND"
+    ],
+    "formal_cli": {
+      "state": "matching-candidate",
+      "exit_code": 0
+    },
+    "negative_cli": {
+      "state": "different",
+      "exit_code": 1,
+      "differences": [
+        {
+          "component_id": "ggedf9bcc8edd9fd355",
+          "pin_number": "3",
+          "field": "net-name",
+          "expected": "WRONG_IN_DIAGNOSTIC",
+          "actual": "IN"
+        },
+        {
+          "component_id": "ggefc92ecee82a9dc62",
+          "pin_number": "+",
+          "field": "net-name",
+          "expected": "WRONG_IN_DIAGNOSTIC",
+          "actual": "IN"
+        }
+      ]
+    },
+    "python_inner_verifiers": "Both observed structural consistency; not electrical or persistence validation",
+    "render": "Native getPngFile returned PNG; root inspected and graphical acceptance failed",
+    "owned_sessions": {
+      "count": 5,
+      "all_closed": true,
+      "evidence": ".runtime/r130/final-session-list.json"
+    }
+  },
+  "validation_scope": {
+    "production_code_changed": false,
+    "full_regression_rerun": false,
+    "prior_baseline_only": "R129 Python 966/966 and TS 372/372; not new R130 execution",
+    "actual_checks": "Native roundtrip, formal positive/negative CLI, two Python observation verifiers, native PNG inspection; stage feedback check recorded in local log"
+  },
+  "limits": [
+    "Explicit AI visual transcription and manually supplied geometry; no autonomous reference-circuit recognition or independent human labels.",
+    "Only one previously seen fixed-regulator diagram; no unseen circuit generalization, chip selection or real four-layer power acceptance.",
+    "TAB physical pin unresolved; no qualified footprint, Add into BOM=no and Convert to PCB=no.",
+    "Native rendered preview fails graphical acceptance: placeholder capacitor rectangles, hatched bodies and overlapping regulator text.",
+    "No ERC, DRC, SPICE, PCB copper, manufacturing, applicability, ESR, thermal or lock-preserving change acceptance.",
+    "Full host D-only filesystem boundary remains unproven; project-controlled experiment outputs stay on D:.",
+    "Formal wrapper has no standalone archival/recompute contract; Python checked inner structural observations only."
+  ],
+  "private_evidence": [
+    {
+      "path": ".runtime/r130/api-help.json",
+      "sha256": "405a3a70282fe3ab570104ab5535ad46700d7b91d776a8888e9106851defa288",
+      "bytes": 4312
+    },
+    {
+      "path": ".runtime/r130/bounded-first-capture.json",
+      "sha256": "46824fa77679a1d17da2e905e9bbc2d5f0f38575c63584ff7330a2daf83bc1ff",
+      "bytes": 9908
+    },
+    {
+      "path": ".runtime/r130/bounded-first-close.json",
+      "sha256": "4957691453a84484f0cf8b0e24c80e33a06d25870888d77edc492bd5d41cc16d",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r130/bounded-first-comparison.json",
+      "sha256": "2bec3776de4bde9904c333fe36b0fae348204cf5de439b4be5a47b9b6e0ba095",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r130/bounded-first-open.json",
+      "sha256": "119c53c6269db5124995f6f1a4f2517dec95c653b2bf8e10c5f751e7510b5855",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r130/bounded-first.enet",
+      "sha256": "b569fc0574e659cd6e088a59871a39c7ad3bf59ce974c398c8b5d7db3ed91183",
+      "bytes": 6278
+    },
+    {
+      "path": ".runtime/r130/bounded-reopened-capture.json",
+      "sha256": "071cf2f637ba4f0376af73b4fff83bef90e31151c7303eadc4edc93531ac02ff",
+      "bytes": 9908
+    },
+    {
+      "path": ".runtime/r130/bounded-reopened-close.json",
+      "sha256": "ef2a53209e16ab085f3d4df84dad0bed63f8290b381b838dbf11a310f4a25bd1",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r130/bounded-reopened-comparison.json",
+      "sha256": "2bec3776de4bde9904c333fe36b0fae348204cf5de439b4be5a47b9b6e0ba095",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r130/bounded-reopened-open.json",
+      "sha256": "71d184d1c944f80067621b23163c125d5d01c67a9abc2ba08dd374805f01947d",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r130/bounded-reopened.enet",
+      "sha256": "b569fc0574e659cd6e088a59871a39c7ad3bf59ce974c398c8b5d7db3ed91183",
+      "bytes": 6278
+    },
+    {
+      "path": ".runtime/r130/capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r130/cli-process.json",
+      "sha256": "f7391450df617d699552f22bacda49756d720d1752dcc4893feee635881d7f65",
+      "bytes": 852
+    },
+    {
+      "path": ".runtime/r130/cli-report.json",
+      "sha256": "422200fb2114599be71d06c2cb5e3bc3217139935a41748eb3e361d3161aadb6",
+      "bytes": 160453
+    },
+    {
+      "path": ".runtime/r130/doc-help.json",
+      "sha256": "1e7a5997562687705a67a3ca927c0700fbb253f9db5b9bd53c6a72929df13712",
+      "bytes": 1153
+    },
+    {
+      "path": ".runtime/r130/drawings.json",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "bytes": 2
+    },
+    {
+      "path": ".runtime/r130/export-docs.mjs",
+      "sha256": "495bce677a36c2c4d992bf181d90063f5d86cd53a0b5b1e97934db7870a4a05a",
+      "bytes": 437
+    },
+    {
+      "path": ".runtime/r130/final-session-list.json",
+      "sha256": "eb05ff9e64b757a0b35a1f938a4f43495afde5af02da957e5768426df3fcff0f",
+      "bytes": 5950
+    },
+    {
+      "path": ".runtime/r130/final-sessions.mjs",
+      "sha256": "1c1304e4b4354f85431eabc739a38678e253b784eceaba818acc286e0e2ef36d",
+      "bytes": 696
+    },
+    {
+      "path": ".runtime/r130/formal-capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r130/full-page.png",
+      "sha256": "5a063fc18bd6358ae1de02ec85cc696339cdaff564f7f7b0b88dc9862794155f",
+      "bytes": 299072
+    },
+    {
+      "path": ".runtime/r130/GeneratedSchematic/GeneratedSchematic.eprj3",
+      "sha256": "26f896949be6cca03c09b07fc9d76455eda4303aab943839632acdfa1d7e373d",
+      "bytes": 1078
+    },
+    {
+      "path": ".runtime/r130/GeneratedSchematic/sch/Schematic1/P1.esch2",
+      "sha256": "c377537576aefc853e0ed467ae848f407a4f24f219f78a4790375aa4a090f15d",
+      "bytes": 20930
+    },
+    {
+      "path": ".runtime/r130/GeneratedSchematic/sch/Schematic1/Schematic1.ecfg",
+      "sha256": "70fc1f02f9eb761d2d5609b582f795ca9679bfc5b2ec2ef67c3cfb10c21a1ec0",
+      "bytes": 221
+    },
+    {
+      "path": ".runtime/r130/generation.json",
+      "sha256": "701f48e7385dbd7a8c9fa3527eeaf44b11833a203e883228336d1459ab313b3a",
+      "bytes": 578
+    },
+    {
+      "path": ".runtime/r130/getPngFile-doc.json",
+      "sha256": "2e2e442acebdea0a813c9f314427273c5aadadcb99394cdacf44ea6b0c7a4f58",
+      "bytes": 1399
+    },
+    {
+      "path": ".runtime/r130/getSvgFile-doc.json",
+      "sha256": "0ad7e79055dc732c4a2b26506f860bd381222f9ddcd208f99a0ee732e1afdb67",
+      "bytes": 721
+    },
+    {
+      "path": ".runtime/r130/host-reference-preview.png",
+      "sha256": "da8d7acadf355cc8032273d6db0e475fb6a549512c8ccdb569ef5022ba920983",
+      "bytes": 144966
+    },
+    {
+      "path": ".runtime/r130/inspect-api.mjs",
+      "sha256": "9df2e6a88d7ba9b8c641f634516b05b1014a02aeb053651212069744c9d50ee4",
+      "bytes": 433
+    },
+    {
+      "path": ".runtime/r130/manufacture-doc.json",
+      "sha256": "ccce312b1d5d2793bc2590042c10cbf07f2df4302b6508e807b4ec9f88598d65",
+      "bytes": 2402
+    },
+    {
+      "path": ".runtime/r130/observation.json",
+      "sha256": "c3053c5c539dfc444bf5dda5f3fb790ece6c3e6609e77c96bbde512355dfed2d",
+      "bytes": 156928
+    },
+    {
+      "path": ".runtime/r130/page-profile.json",
+      "sha256": "9312e56ed1597ee8d4e75016a4f6d74b854a2637639797c876a0692fedb8cfc4",
+      "bytes": 1015
+    },
+    {
+      "path": ".runtime/r130/production-consumer-capture.json",
+      "sha256": "e90dfec1cc74bc5f9450d0b183c61db18f049b8149e8235c860c298ba3039a9d",
+      "bytes": 9908
+    },
+    {
+      "path": ".runtime/r130/production-consumer-close.json",
+      "sha256": "055b87aecc236a37ce8a920fb570018539544a08283a8d81d236d3fd299a39d8",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r130/production-consumer-comparison.json",
+      "sha256": "2bec3776de4bde9904c333fe36b0fae348204cf5de439b4be5a47b9b6e0ba095",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r130/production-consumer-open.json",
+      "sha256": "c6157d9e923884890efaab08672c867b58409dee82f69c783b8d4ee398a21728",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r130/production-consumer.enet",
+      "sha256": "b569fc0574e659cd6e088a59871a39c7ad3bf59ce974c398c8b5d7db3ed91183",
+      "bytes": 6278
+    },
+    {
+      "path": ".runtime/r130/production-report.json",
+      "sha256": "ee31e0512bd7e4fe4f1f160cf7f30193426cefc085025e28a033f8e0413549bb",
+      "bytes": 160452
+    },
+    {
+      "path": ".runtime/r130/projection-check.json",
+      "sha256": "ae1334287f7d9ecd9f3ce4151d071ac5133128c6b1b021fcf9684b646489b29a",
+      "bytes": 331
+    },
+    {
+      "path": ".runtime/r130/publish-summary.py",
+      "sha256": "52e6d567e6340be3a72d70017e8f6b3f68e6e8675f754ed9cf707eb0ba104021",
+      "bytes": 10774
+    },
+    {
+      "path": ".runtime/r130/python-verifier.json",
+      "sha256": "0875376934ef04a142c7fb80cb1edb2316e21331dafabcfa19671b9858197cd7",
+      "bytes": 784
+    },
+    {
+      "path": ".runtime/r130/reference-plan.json",
+      "sha256": "7768dc35f6c7962c854f393d334ab7f7a672260342c17f1c90bbb1fd1dae5cf1",
+      "bytes": 4416
+    },
+    {
+      "path": ".runtime/r130/reference.png",
+      "sha256": "0fbcc22b1f8852ce8f1a3d95f3ccb4f156c30f73760e58182d669cbf1986a51a",
+      "bytes": 69333
+    },
+    {
+      "path": ".runtime/r130/render-close.json",
+      "sha256": "7b5eb2d3d8e939b62b7ef71eadc9cb2ff2fe34ba0ba3ae7d0c2e22de4a86a1c0",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r130/render-docs.mjs",
+      "sha256": "b2ea38abd4d4b81c75aae66acbf2928f39a0f1b31592de9fc4e8fc60bd98e6bc",
+      "bytes": 489
+    },
+    {
+      "path": ".runtime/r130/render-export.json",
+      "sha256": "563440930724bf85575225b26ffa91116faaf2fe4bd402135169bd8fa028053f",
+      "bytes": 193687
+    },
+    {
+      "path": ".runtime/r130/render-open.json",
+      "sha256": "d5e0a80936e1deb71ab5e88dace972fe0d6f281cd4fb3d28aaed1c873cd89a77",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r130/render-search.json",
+      "sha256": "cc31b83e793ec96cafca9ad96344a236a2268ab73bba59368581ab3293f207f9",
+      "bytes": 1692
+    },
+    {
+      "path": ".runtime/r130/render.js",
+      "sha256": "b8daa450488f469560df92b2c2b8980287472dce86c3c99f4ed4ea86436b2a0d",
+      "bytes": 1014
+    },
+    {
+      "path": ".runtime/r130/run-formal.mjs",
+      "sha256": "ccc49e67ccca56b4c1109019ab19fd916682f8ed3db83c94cca52b1ee4c407b7",
+      "bytes": 4320
+    },
+    {
+      "path": ".runtime/r130/run-host.mjs",
+      "sha256": "70103d947ff4492fdcdfce17fc50fb18b4659e131b92295374023dc85948b08e",
+      "bytes": 3640
+    },
+    {
+      "path": ".runtime/r130/run-render.mjs",
+      "sha256": "8f970c7d0bb302810e5ec1123ad6ad4fd0d9306ad98821d0d5670d32ac65b6ef",
+      "bytes": 2036
+    },
+    {
+      "path": ".runtime/r130/session-list.json",
+      "sha256": "c771df0d07b575079a8d1a7ecdf40a4d4336b798a241910f09c9f4a609d835df",
+      "bytes": 5708
+    },
+    {
+      "path": ".runtime/r130-negative/changed-net-plan.json",
+      "sha256": "7205cb8819ec54c572aea6423f4064cd6fada913e24f9145687e4b21f0d097ae",
+      "bytes": 4431
+    },
+    {
+      "path": ".runtime/r130-negative/cli-process.json",
+      "sha256": "8d5d1f5478a87e54e8b1014e0a0c5eec3a96add6cc7b4051e99c7ccd6eee3e78",
+      "bytes": 872
+    },
+    {
+      "path": ".runtime/r130-negative/cli-report.json",
+      "sha256": "93a113df966ad3fda21b024d399bff247e434dd7a3d431ebedcca3b0fec91462",
+      "bytes": 161432
+    },
+    {
+      "path": ".runtime/r130-negative/formal-capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r130-negative/observation.json",
+      "sha256": "ca8595109cf7a5769578055936d6afe1236823416ab9bf2a425ba16b81059eaa",
+      "bytes": 157538
+    },
+    {
+      "path": ".runtime/r130-negative/production-consumer-capture.json",
+      "sha256": "6e4dfe8a104df12040a35cb8b7fbaf1b1fa8edd111de6b9a2fab3ccef7c5d081",
+      "bytes": 9908
+    },
+    {
+      "path": ".runtime/r130-negative/production-consumer-close.json",
+      "sha256": "422f397a6e1e6d0d8cf4ba4f46b23dcc2aa8e4df46b1cce77b0c891dea638ace",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r130-negative/production-consumer-comparison.json",
+      "sha256": "2bec3776de4bde9904c333fe36b0fae348204cf5de439b4be5a47b9b6e0ba095",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r130-negative/production-consumer-open.json",
+      "sha256": "d2771f299ab503ceaa1442794ce19988a5ccf8cca70ed113a76c6136e5e341ec",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r130-negative/production-consumer.enet",
+      "sha256": "b569fc0574e659cd6e088a59871a39c7ad3bf59ce974c398c8b5d7db3ed91183",
+      "bytes": 6278
+    },
+    {
+      "path": ".runtime/r130-negative/production-report.json",
+      "sha256": "163090104b6e3e080a466773b081017b5fd37f3acc51911192396f61ae244d21",
+      "bytes": 161431
+    },
+    {
+      "path": ".runtime/r130-negative/python-verifier.json",
+      "sha256": "0875376934ef04a142c7fb80cb1edb2316e21331dafabcfa19671b9858197cd7",
+      "bytes": 784
+    },
+    {
+      "path": ".runtime/r130-negative/run-negative.mjs",
+      "sha256": "a8343faee790f45a6a099248e0523229bef654c482de429a608ea4209ab7970c",
+      "bytes": 4376
+    }
+  ],
+  "publication_scope": "Only summaries/docs/audit; exclude source PDF, screenshot/crop, candidate/plan, project, host raw envelopes, derived exports and runtime/cache contents."
+}

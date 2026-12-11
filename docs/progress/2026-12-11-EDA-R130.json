@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R130",
+  "title": "参考图显式转录的专业版原理图往返验证",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "验证已有参考图转录候选到可编辑SCH的七个逻辑端点；保留自动识别、物理适用性和图面验收缺口。",
+  "work_completed": [
+    "从既有AMS1117参考图转录候选投影三器件、七逻辑脚和三网络的预览计划，坐标为显式实验输入。",
+    "专业版首次打开、保存销毁、重开后原始ENET均与计划匹配；正式采集CLI也匹配。",
+    "故意改错输入网络名称的计划返回different/exit1，精确检出两处引脚网络名差异。",
+    "两个内层采集报告由Python验证器重算observed；导出并实际查看宿主原生PNG。"
+  ],
+  "problems": [
+    "参考区域为栅格图像，区域内无PDF矢量路径；本轮未恢复自动拓扑。",
+    "图面仍为占位电容和交叉填充矩形，稳压器值文字与符号重叠，图面验收不通过。",
+    "TAB、真实封装、ESR/脚注和工况仍未解决，不能放行PCB/BOM。"
+  ],
+  "solutions": [
+    "复用既有生成器与正式采集消费者，保存原始宿主响应，不将手工投影冒充自动识别。",
+    "用原生导图把图面问题变成可定位证据，后续补通用符号图元与文字布局。",
+    "五个实验会话均销毁并重新查询确认关闭；实验输出保存在D盘，原始证据不清理。"
+  ],
+  "validation": [
+    "专业版4.1.117首次及重开均3器件/7脚匹配、saved=true、pendingDocs=[]、采样库存未变。",
+    "正式CLI正确计划exit0；改错网络计划exit1且两项net-name差异；内层Python两份结构重算通过。",
+    "原生PNG导出成功；根代理视觉检查发现图面缺陷，未标记图面通过。",
+    "本轮没有生产代码行为修改，未重跑全量；R129的966/966与372/372仅作既有基线。"
+  ],
+  "remaining_limits": [
+    "Explicit AI visual transcription and manually supplied geometry; no autonomous reference-circuit recognition or independent human labels.",
+    "Only one previously seen fixed-regulator diagram; no unseen circuit generalization, chip selection or real four-layer power acceptance.",
+    "TAB physical pin unresolved; no qualified footprint, Add into BOM=no and Convert to PCB=no.",
+    "Native rendered preview fails graphical acceptance: placeholder capacitor rectangles, hatched bodies and overlapping regulator text.",
+    "No ERC, DRC, SPICE, PCB copper, manufacturing, applicability, ESR, thermal or lock-preserving change acceptance.",
+    "Full host D-only filesystem boundary remains unproven; project-controlled experiment outputs stay on D:.",
+    "Formal wrapper has no standalone archival/recompute contract; Python checked inner structural observations only."
+  ],
+  "research_basis": [
+    "DocEDA相关组件只推进转录后的拓扑到工程输出验证，没有复现自动识别；其他论文评测不在本轮新增范围。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r130-reference-preview.json",
+    "docs/development/audits/eda-r130-alignment.json",
+    "docs/eda/reference-preview-roundtrip-r130.md"
+  ],
+  "next_goals": [
+    "增加可复用的符号图元和文字布局能力，替换矩形电容占位并通过真实图面回读检查。",
+    "将已有来源候选接入通用候选到原理图计划消费者，避免每个电路手填坐标。",
+    "推进整页自动参考拓扑、合格库身份/物理引脚映射与真实电源工程；保留正式四层案例和M0-M6原验收。"
+  ]
+}
