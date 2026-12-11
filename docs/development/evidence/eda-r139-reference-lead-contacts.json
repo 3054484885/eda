@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R139",
+  "date": "2026-12-11",
+  "implementation": {
+    "files": [
+      "scripts/reference_lead_contacts.py",
+      "tests/test_reference_lead_contacts.py",
+      "knowledge/schemas/reference-lead-contacts-v1.schema.json",
+      "docs/knowledge/reference-lead-contacts-v1.md"
+    ],
+    "source_stroke_record_id": "01a2448be477568d649ad004d2238652f138e8c85583c33d18b8a5ac5d399b83",
+    "derived_record_id": "59fd14228dd57039bdc1126fe876d0f7de5bd0c38659bd0f1e44e5ad47f8d479",
+    "frame_count": 2,
+    "lead_count": 6,
+    "contact_candidate_count": 9,
+    "frame_states": ["circuit-shape-candidate", "withheld"],
+    "geometry_kinds": {
+      "endpoint-endpoint-proximity": 1,
+      "interior-crossing-proximity": 8
+    }
+  },
+  "validation": {
+    "focused": "6 tests passed; source-specific derive, resolve, index rebuild and doctor exited 0",
+    "scope": "isolated D: runtime copy; one seen page; no independent labels",
+    "doctor_records_checked": 14,
+    "index_units": 181,
+    "status": "in_progress"
+  },
+  "limits": [
+    "Geometric bbox contact is not proof of a junction or electrical connection.",
+    "No pin-net, component identity, reference-circuit topology, schematic coordinate or design authorization is produced.",
+    "The visual overlay was a developer inspection, not an independent annotation or accuracy evaluation.",
+    "No new JLCEDA Professional host write, save/reopen, PCB, simulation or manufacturing acceptance was performed."
+  ],
+  "publication_scope": "Code, schema, tests and redacted evidence summary only; private source pages, OCR, stores, cache and overlay remain on D:."
+}

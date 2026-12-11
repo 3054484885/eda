@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:reference-lead-contacts-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "assessment",
+    "design_use",
+    "topology",
+    "source_record_id",
+    "source_sha256",
+    "stroke_record_id",
+    "ocr_record_id",
+    "page",
+    "bbox_pdf",
+    "render_scale",
+    "implementation",
+    "frames",
+    "limits"
+  ],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "kind": {"type": "string", "const": "reference-lead-contacts-v1"},
+    "assessment": {"type": "string", "const": "candidate-unreviewed"},
+    "design_use": {"type": "string", "const": "not-authorized"},
+    "topology": {"type": "string", "const": "not-extracted"},
+    "source_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "stroke_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "ocr_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "page": {"type": "integer", "minimum": 1},
+    "bbox_pdf": {
+      "type": "array",
+      "items": {"type": "number", "minimum": 0},
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "render_scale": {"type": "number", "exclusiveMinimum": 0},
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_sha256",
+        "schema_sha256",
+        "symbol_provider_sha256",
+        "stroke_provider_sha256",
+        "ocr_provider_sha256",
+        "method"
+      ],
+      "properties": {
+        "provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "schema_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "symbol_provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "stroke_provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "ocr_provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "method": {"type": "string", "const": "source-stroke-bbox-contact-classification-v1"}
+      }
+    },
+    "frames": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "screen_state", "screen_reasons", "label_items", "leads"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^frame[0-9]+$"},
+          "screen_state": {"type": "string", "enum": ["circuit-shape-candidate", "withheld"]},
+          "screen_reasons": {"type": "array", "items": {"type": "string"}},
+          "label_items": {
+            "type": "array",
+            "maxItems": 512,
+            "items": {"$ref": "#/$defs/textItem"}
+          },
+          "leads": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stroke_id",
+                "side",
+                "boundary_point_pdf",
+                "number_state",
+                "number_items",
+                "contact_search_state",
+                "contacts"
+              ],
+              "properties": {
+                "stroke_id": {"type": "string", "pattern": "^s[0-9]+$"},
+                "side": {"type": "string", "enum": ["left", "right", "top", "bottom"]},
+                "boundary_point_pdf": {"$ref": "#/$defs/point"},
+                "number_state": {
+                  "type": "string",
+                  "enum": [
+                    "unique-geometric-candidate",
+                    "ambiguous",
+                    "unknown",
+                    "shared-item-ambiguous",
+                    "duplicate-number-ambiguous"
+                  ]
+                },
+                "number_items": {
+                  "type": "array",
+                  "maxItems": 512,
+                  "items": {"$ref": "#/$defs/textItem"}
+                },
+                "contact_search_state": {
+                  "type": "string",
+                  "enum": ["bbox-contact-candidates-found", "no-bbox-overlap-observed"]
+                },
+                "contacts": {
+                  "type": "array",
+                  "maxItems": 4096,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "partner_stroke_id",
+                      "partner_axis",
+                      "geometry_kind",
+                      "point_pdf",
+                      "overlap_bbox_pdf",
+                      "junction_marker_state",
+                      "electrical_connection"
+                    ],
+                    "properties": {
+                      "partner_stroke_id": {"type": "string", "pattern": "^s[0-9]+$"},
+                      "partner_axis": {"type": "string", "enum": ["horizontal", "vertical"]},
+                      "geometry_kind": {
+                        "type": "string",
+                        "enum": [
+                          "endpoint-endpoint-proximity",
+                          "endpoint-interior-proximity",
+                          "interior-crossing-proximity",
+                          "bbox-overlap-centerlines-unresolved"
+                        ]
+                      },
+                      "point_pdf": {
+                        "oneOf": [
+                          {"$ref": "#/$defs/point"},
+                          {"type": "null"}
+                        ]
+                      },
+                      "overlap_bbox_pdf": {
+                        "type": "array",
+                        "items": {"type": "number", "minimum": 0},
+                        "minItems": 4,
+                        "maxItems": 4
+                      },
+                      "junction_marker_state": {"type": "string", "const": "not-assessed"},
+                      "electrical_connection": {"type": "string", "const": "unknown"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "limits": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "items": {"type": "number", "minimum": 0},
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "textItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "bbox_pdf"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 512},
+        "text": {"type": "string", "maxLength": 4096},
+        "bbox_pdf": {
+          "type": "array",
+          "items": {"type": "number", "minimum": 0},
+          "minItems": 4,
+          "maxItems": 4
+        }
+      }
+    }
+  }
+}
