@@ -1,0 +1,65 @@
+/** Source-backed geometry requests. Geometric hits are not electrical connectivity. */
+import {observeCorrespondence} from './source-correspondence.js';
+import {sourceBindings,type BoundProject} from './source-context.js';
+import type {SourceAtom} from './source-snapshot.js';
+
+const coordinate=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&Math.abs(v)<=10000000;
+function axis(data:Record<string,unknown>|null):{value:'up'|'down'|null;basis:string} {
+  return !Object.hasOwn(data??{},'yAxisDirection')?{value:'down' as const,basis:'absent-default-down'}:
+    data!.yAxisDirection==='up'||data!.yAxisDirection==='down'?{value:data!.yAxisDirection,basis:'explicit'}:
+    {value:null,basis:'invalid'};
+}
+
+export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
+  const bindings=sourceBindings(project).filter(b=>b.uuid===pageUuid&&b.observation.documents.some(d=>d.uuid===pageUuid&&d.doc_type==='SCH_PAGE'));
+  if(bindings.length!==1)throw new Error('Exactly one bound schematic page required');
+  const binding=bindings[0]!,doc=binding.observation.documents.find(d=>d.uuid===pageUuid)!;
+  const view=binding.observation.views.find(v=>v.uuid===pageUuid)!;
+  const locate=(atom:SourceAtom)=>({path:binding.path,sha256:binding.observation.source.sha256,document_uuid:doc.uuid,
+    document_type:doc.doc_type,line:atom.line,atom_id:atom.id});
+  const correspondence=observeCorrespondence(project);
+  const components=correspondence.components.filter(c=>c.source.document_uuid===pageUuid&&c.source.path===binding.path);
+  const groups=view.wires.map(w=>({source:locate(w),id:w.id,net_claims:w.attributes.filter(a=>a.data?.key==='NET').map(a=>({value:a.data?.value,source:locate(a)}))}));
+  const segments:Array<{id:string;group:string;start:number[];end:number[];axis:'up'|'down'}>=[];
+  const lines=view.lines.map(a=>{
+    const p=a.data!,direction=axis(p),issues:string[]=[];
+    if(typeof p.lineGroup!=='string'||!groups.some(g=>g.id===p.lineGroup))issues.push('not-live-wire-member');
+    if(!direction.value)issues.push('invalid-axis');
+    if(![p.startX,p.startY,p.endX,p.endY].every(coordinate))issues.push('unsupported-coordinate');
+    if(p.startX===p.endX&&p.startY===p.endY)issues.push('zero-length');
+    if(p.startX!==p.endX&&p.startY!==p.endY)issues.push('diagonal');
+    if(!issues.length)segments.push({id:a.id,group:p.lineGroup as string,start:[p.startX as number,p.startY as number],end:[p.endX as number,p.endY as number],axis:direction.value!});
+    return {source:locate(a),atom:a,axis:direction,issues};
+  });
+  const pins:Array<{id:string;origin:number[];local:number[];origin_axis:'up'|'down';local_axis:'up'|'down';rotation:number}>=[];
+  const componentObservations=components.map(c=>{
+    const p=c.component.data!,direction=axis(p),issues:string[]=[];
+    if(c.pins.state!=='observed-part')issues.push('unresolved-symbol-part');
+    if(!coordinate(p.x)||!coordinate(p.y))issues.push('unsupported-origin');
+    if(!direction.value)issues.push('invalid-origin-axis');
+    if(![0,90,180,270].includes(p.rotation as number))issues.push('unsupported-rotation');
+    if(p.isMirror!==false)issues.push('unsupported-or-missing-mirror');
+    // Preserve all attributes; instance pin semantics require separate validation.
+    const attrs=doc.atoms.filter(a=>!a.deleted&&a.type==='ATTR'&&typeof a.data?.parentId==='string'&&a.data.parentId.startsWith(c.component.id+'-'));
+    if(attrs.length)issues.push('uninterpreted-instance-pin-attributes');
+    const observations=c.pins.pins.map(pin=>{
+      const q=pin.atom.data!,localAxis=axis(q),problems=[...issues];
+      if(!coordinate(q.x)||!coordinate(q.y))problems.push('unsupported-local-coordinate');
+      if(!localAxis.value)problems.push('invalid-local-axis');
+      const id=JSON.stringify([c.component.id,pin.atom.id]);
+      if(!problems.length)pins.push({id,origin:[p.x as number,p.y as number],local:[q.x as number,q.y as number],origin_axis:direction.value!,local_axis:localAxis.value!,rotation:p.rotation as number});
+      return {id,source:pin.source,atom:pin.atom,number:pin.number,axis:localAxis,issues:problems};
+    });
+    return {source:c.source,atom:c.component,axis:direction,issues,pins:observations,instance_pin_attributes:attrs,
+      other_part_pins:c.pins.other_part_pins,orphan_pins:c.pins.orphan_pins};
+  });
+  if(pins.length>4096||segments.length>4096)throw new Error('Endpoint request budget exceeded');
+  return {schema_version:1,kind:'jlceda-source-endpoint-preparation',selection:{page_uuid:pageUuid,board:binding.board},
+    request:{schema_version:2,unit:'sch-raw-0.01inch',axis:'up',pins,segments},groups,lines,components:componentObservations,
+    summary:{components:components.length,pins:componentObservations.reduce((n,c)=>n+c.pins.length,0),supported_pins:pins.length,
+      lines:lines.length,supported_segments:segments.length,wire_groups:groups.length,host_verification:'not-run',electrical_connectivity:'not-verified'},
+    limits:['Missing axis is normalized to down per pinned local format documentation; raw atoms and basis retained.',
+      'Cardinal rotation, explicit nonmirror and bounded integer coordinates only. Pin origin interpretation remains candidate-unverified.',
+      'Geometry does not prove same-WIRE continuity, junction rules, electrical net membership, PCB copper connectivity or module suitability.',
+      'All component kinds are observed, not silently filtered to physical devices; instance pin attributes block supported geometry pending interpretation.']};
+}

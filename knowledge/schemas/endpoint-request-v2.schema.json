@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "unit",
+    "axis",
+    "pins",
+    "segments"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2,
+      "type": "integer"
+    },
+    "unit": {
+      "const": "sch-raw-0.01inch"
+    },
+    "axis": {
+      "const": "up"
+    },
+    "pins": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "origin",
+          "local",
+          "origin_axis",
+          "local_axis",
+          "rotation"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "origin": {
+            "$ref": "#/$defs/point"
+          },
+          "local": {
+            "$ref": "#/$defs/point"
+          },
+          "origin_axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "local_axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "rotation": {
+            "type": "integer",
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ]
+          }
+        }
+      }
+    },
+    "segments": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "start",
+          "end",
+          "axis"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "group": {
+            "$ref": "#/$defs/id"
+          },
+          "start": {
+            "$ref": "#/$defs/point"
+          },
+          "end": {
+            "$ref": "#/$defs/point"
+          },
+          "axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "point": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": -10000000,
+        "maximum": 10000000
+      }
+    }
+  },
+  "$comment": "Strict native parsing also rejects duplicate keys and float spellings. Axes normalize to up, then local cardinal rotation, then origin translation. Total endpoint+interior hits <=65536. Geometric candidates only."
+}

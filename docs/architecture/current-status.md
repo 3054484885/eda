@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [来源绑定端点计算](../eda/source-endpoints-v2.md)进行中：C++轴归一和直角旋转接入当前解析链；真实215/312脚、295/312线段进入计算，192几何命中。PIN原点及电气连通未验证，97脚实例属性待解释。见[SOURCE-ENDPOINTS反馈](../progress/2026-12-12-SOURCE-ENDPOINTS.md)。
+
 2026-12-12 [DEVICE/实例来源核查](../eda/source-device-observation-v1.md)新增devices分析：库属性、实例覆盖、号码与交换字段分离。真实192实例保留4项Symbol声明差异及缺测，无pin-map或宿主验收。[EPRU读取](../eda/source-bundle-observation-v1.md)与[归档恢复](../progress/2026-12-12-EPRU-ARCHIVE.md)已另行推进，不关闭自动设计。
 
 2026-12-12 [原生字段与入库读取分配修正](../progress/2026-12-12-EVIDENCE-READ-PATHS.md)进行中：原生候选预算读取和基座导入采用64KiB块；实际14步模块证据备份恢复通过，仍不证明设计能力或所有内存故障已解决。

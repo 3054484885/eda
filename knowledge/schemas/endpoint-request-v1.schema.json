@@ -1,0 +1,11 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,"required":["schema_version","unit","axis","pins","segments"],
+  "properties":{
+    "schema_version":{"const":1,"type":"integer"},"unit":{"const":"sch-raw-0.01inch"},"axis":{"const":"up"},
+    "pins":{"type":"array","maxItems":4096,"items":{"type":"object","additionalProperties":false,"required":["id","origin","local"],"properties":{"id":{"$ref":"#/$defs/id"},"origin":{"$ref":"#/$defs/point"},"local":{"$ref":"#/$defs/point"}}}},
+    "segments":{"type":"array","maxItems":4096,"items":{"type":"object","additionalProperties":false,"required":["id","group","start","end"],"properties":{"id":{"$ref":"#/$defs/id"},"group":{"$ref":"#/$defs/id"},"start":{"$ref":"#/$defs/point"},"end":{"$ref":"#/$defs/point"}}}}
+  },
+  "$defs":{"id":{"type":"string","minLength":1,"maxLength":512},"point":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":-10000000,"maximum":10000000}}},
+  "$comment":"IDs are unique per array and <=512 UTF8 bytes; zero length segments forbidden. Native CLI also rejects duplicate keys and numeric float spelling."
+}
