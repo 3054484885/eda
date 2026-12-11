@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R147",
+  "title": "双方向锯齿本体候选、坐标回投与路径消费者",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "扩展P1参考电路图像候选的方向覆盖并接既有路径消费者；P0-P4/M0-M6保持未完成。",
+  "work_completed": [
+    "新增reference-passive-bodies-v2合同与实现，支持有限横向/竖向锯齿，保留v1实现和Schema。",
+    "横向转置保留原OCR文字高度作为尺度，框及端口回投原render/PDF坐标，左右端口直接消费R145路径观察。",
+    "双方向共用操作预算，保留竞争位号对同一图形的多份候选；新增混合方向、坐标平移与非零原点等验证。",
+    "AMS/TI/ST已见开发页完成归档、resolve、索引重建与doctor；AMS备份恢复后重放一致。"
+  ],
+  "problems": [
+    "旧版仅竖向，上下端口不能描述横向；直接转置OCR框会把文字宽度误当扫描尺度。",
+    "横向能力没有修复AMS RF1漏检；真实页仍仅RF2候选，TI/ST无适用位号。",
+    "baseline_pixel随方向表示不同轴，需要明写避免消费者误用；相邻标签可重复观察同一图形。"
+  ],
+  "solutions": [
+    "新版先定义合同，显式传入原文字高度；水平框/端口逆转置，分方向映射top/bottom或left/right。",
+    "Schema和文档明确baseline的x/y语义；竞争标签保留未知身份，不自动作唯一关联。",
+    "保留真实失败和基线/单候选试验，没有把图像区域分离升级为电气正确；v1历史继续独立。"
+  ],
+  "validation": [
+    "最终专项13项通过，6.498秒，覆盖双方向PDF正例、恢复、混合位号、共享预算、误切反例与来源失效；非模型准确率。",
+    "全仓 python -m unittest discover -s tests -v：1067项通过，818.182秒，exit 0。启动时新版12项；后加混合位号测试及Schema轴描述，最终专项13项另跑通过。CLI真实记录resolve通过；159份阶段报告结构检查通过。",
+    "最终AMS记录d97b33e3ca77bf05094971cb92e68657531cf91f89f9c8f8d575bc70f8b7c4e5；doctor27条、TI156条、ST157条通过，AMS恢复重放一致。",
+    "AI只读审查没有发现方向回投/预算阻塞项，建议已补轴描述和混合样本；不属于人审/独立标注。"
+  ],
+  "remaining_limits": [
+    "仍仅R位号、原文字高10–24像素、固定阈值轴向锯齿；矩形电阻/电容/二极管及无位号器件未支持。",
+    "RF1漏检没有改善，无独立标签或未见文档识别效果；候选可来自不连续笔画。",
+    "未输出完整pin-net，无新增嘉立创操作、真实库映射、可编辑SCH/PCB、仿真、制造或保锁验收。"
+  ],
+  "research_basis": [
+    "DocEDA物理第4页的元件检测/二值连通分析分层为实验动机，本轮未复现GAM-YOLO或论文准确率。",
+    "MuaLLM回原页动机用于来源重放，BEIR独立标签和Lost in the Middle位置实验未新增。",
+    "固定扫描阈值、JSON版本与语言边界是工程决定，不是论文证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md",
+    "docs/knowledge/reference-passive-bodies-v2.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r147-reference-passive-bodies-v2.json",
+    "docs/development/audits/EDA-R147-alignment.json"
+  ],
+  "next_goals": [
+    "转向多类器件边界/端口识别与完整候选图，而非继续单页阈值修补；建立未见文档和独立核对入口。",
+    "把足够可信的完整pin-net接已有嘉立创生成/回读链，核对真实库映射、可读图面、保存重开与电气检查；四层PCB目标保持。"
+  ]
+}

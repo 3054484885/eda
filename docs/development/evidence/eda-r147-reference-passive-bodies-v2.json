@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R147",
+  "focused_tests": {
+    "tests": 13,
+    "seconds": 6.498,
+    "passed": true
+  },
+  "full_regression": {
+    "tests": 1067,
+    "seconds": 818.182,
+    "exit_code": 0,
+    "scope": "Full discovery started with 12 new tests; final mixed-label test and schema description verified in final 13-test focused run"
+  },
+  "real_replays": [
+    {
+      "baseline_lead_components": 5,
+      "body_candidates": 1,
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "label_states": [
+        {
+          "state": "no-supported-body-found",
+          "text": "RF1"
+        },
+        {
+          "state": "candidate-found",
+          "text": "RF2"
+        }
+      ],
+      "name": "ams",
+      "orientations": [
+        "vertical"
+      ],
+      "record_id": "d97b33e3ca77bf05094971cb92e68657531cf91f89f9c8f8d575bc70f8b7c4e5",
+      "records_checked": 27,
+      "restore_replay_equal": true,
+      "scan_operations": 247754,
+      "trial_lead_components": [
+        6
+      ]
+    },
+    {
+      "baseline_lead_components": 0,
+      "body_candidates": 0,
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "label_states": [],
+      "name": "ti",
+      "orientations": [],
+      "record_id": "3d065caf67d3b7665f686895595bab9971272beb7bebc8f4c15b6341d18cf642",
+      "records_checked": 156,
+      "scan_operations": 0,
+      "trial_lead_components": []
+    },
+    {
+      "baseline_lead_components": 5,
+      "body_candidates": 0,
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "label_states": [],
+      "name": "st",
+      "orientations": [],
+      "record_id": "f2ef3c76e660e98da4ebc239756cdd6769dc89f0ac8aea0f1c47ad290a664665",
+      "records_checked": 157,
+      "scan_operations": 0,
+      "trial_lead_components": []
+    }
+  ],
+  "actual_model": "No new inference; existing archived OCR",
+  "reviewer": "AI read-only code review; not human labels or engineering validation; no tests run by reviewer",
+  "mask_semantics": "Each candidate is tested separately; unknown identity and no electrical topology",
+  "publication_scope": "Code schema synthetic tests docs safe aggregates only; original documents OCR stores and logs remain private on D",
+  "cli_resolve": "passed final real AMS record"
+}
