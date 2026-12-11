@@ -75,3 +75,7 @@ R90 增加[指定页批量库观测](../../docs/eda/native-library-page-v1.md)�
 R86 增加[原生库声明关联](../../docs/eda/native-library-binding-v1.md)：显式页/实例的 DEVICE → SYMBOL/FOOTPRINT 引用、完整脚号/焊盘号候选和双侧原文定位。实例 null 不由器件默认值补齐，编号相同不构成物理 pin-pad 或封装适用性验收，尚未授予现有生成消费者 PCB/BOM 资格。
 
 R71提供[显式模块装配](../../docs/eda/schematic-composition-v1.md)及[两实例开发输入](../../examples/jlceda/schematic-composition-v1.json)。复用既有schematic-project CLI生成专业版三文件候选，输出仍需真实宿主、器件/封装与工程验证；不是自动提取、自动布局或四层电源案例。
+
+### 生成计划与导出网表核对（R127）
+
+`node build/schematic-export-check-cli.js --plan D:/plan.json --enet D:/captured.enet --output D:/new-report.json` 复用生成计划校验和现有 ENET 解析器，按生成的 Unique ID 核对器件集合、位号、Value、Symbol、脚号、脚名和网络名。匹配返回 `matching-candidate`，差异/不可比较均返回非零退出码并保留报告；非法计划不产生报告，已有输出不覆盖。先加载项目环境。该入口只核对受支持的单页生成计划，不执行宿主、不证明来源/持久化/物理连接/保锁或 ERC/DRC。

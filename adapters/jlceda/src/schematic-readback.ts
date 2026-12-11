@@ -1,6 +1,8 @@
 /** Independent reader for the generated single-sheet subset. Never executes source. */
 import {parseEnvelope} from './probe.js';
-import {validateSchematicSourcePlan} from './schematic-source.js';
+import {createHash} from 'node:crypto';
+import {generateSchematicSource,validateSchematicSourcePlan} from './schematic-source.js';
+import {normalizeEnet} from './enet.js';
 type Obj=Record<string,unknown>;
 type Row={type:string;id:string;data:Obj};
 type Doc={type:string;rows:Row[]};
@@ -48,4 +50,59 @@ export function compareNativeSchematicToPlan(source:string,value:unknown):{state
  const expected=p.components.flatMap(c=>p.symbols.find(s=>s.id===c.symbol)!.pins.map(pin=>({designator:c.designator,number:pin.number,name:pin.name,electrical_type:pin.electrical_type,x:c.x+pin.x,y:c.y+pin.y,net:p.nets.find(n=>n.pins.some(ep=>ep.component===c.id&&ep.pin===pin.number))!.name}))).sort((a,b)=>a.designator.localeCompare(b.designator)||a.number.localeCompare(b.number));
  check(JSON.stringify(actual)===JSON.stringify(expected),'Native pin/net observation differs from plan');
  return {state:'matching-candidate',pins:actual.length,host_verification:'not-run',electrical_verification:'not-run'};
+}
+
+export interface ExportedSchematicDifference {
+ component_id:string; pin_number:string|null; field:string; expected:string|null; actual:string|null;
+}
+export interface ExportedSchematicComparison {
+ schema_version:1; kind:'jlceda-generated-plan-enet-comparison';
+ state:'matching-candidate'|'different'|'not-comparable';
+ plan_sha256:string; enet_source_sha256:string|null;
+ enet_state:string; error:string|null; differences:ExportedSchematicDifference[];
+ expected_components:number; actual_components:number|null; expected_pins:number; actual_pins:number|null;
+ identity_basis:'generated-unique-id'; scope:'generated-single-sheet-plan-and-one-export';
+ host_verification:'not-run'; persistence_verification:'not-run'; electrical_verification:'not-run';
+ limits:string[];
+}
+/** Compares one raw export with the generated identities and explicit plan, not engineering truth. */
+export function compareExportedSchematicToPlan(enetSource:string,value:unknown):ExportedSchematicComparison {
+ const plan=validateSchematicSourcePlan(value),generated=generateSchematicSource(plan);
+ const report:ExportedSchematicComparison={schema_version:1,kind:'jlceda-generated-plan-enet-comparison',state:'not-comparable',
+  plan_sha256:createHash('sha256').update(JSON.stringify(plan)).digest('hex'),enet_source_sha256:null,
+  enet_state:'invalid',error:null,differences:[],expected_components:plan.components.length,actual_components:null,
+  expected_pins:generated.summary.pins,actual_pins:null,identity_basis:'generated-unique-id',
+  scope:'generated-single-sheet-plan-and-one-export',host_verification:'not-run',persistence_verification:'not-run',electrical_verification:'not-run',
+  limits:['Only the supported generated single-sheet plan and ENET 2.0.0 profile are compared.',
+   'Exact exported pin numbers, names and net names are declarations, not physical connectivity, NC or ERC/DRC proof.',
+   'No host execution, origin authentication, geometry, save/reopen or locked-change verification is performed.']};
+ let enet:ReturnType<typeof normalizeEnet>;
+ try {enet=normalizeEnet(enetSource);} catch(e){report.error=e instanceof Error?e.message:String(e);return report;}
+ report.enet_source_sha256=enet.source_sha256;report.enet_state=enet.state;
+ if(enet.state!=='normalized'||!enet.graph){report.error=enet.error;return report;}
+ const graph=enet.graph;report.actual_components=graph.summary.component_count;report.actual_pins=graph.summary.pin_count;
+ const difference=(component_id:string,pin_number:string|null,field:string,expected:string|null,actual:string|null)=>{
+  if(expected!==actual)report.differences.push({component_id,pin_number,field,expected,actual});
+ };
+ const ids=new Set<string>();
+ for(const component of plan.components){
+  const native=generated.atoms.find(a=>a.doc_type==='SCH_PAGE'&&a.type==='ATTR'&&a.data.key==='Designator'&&a.data.value===component.designator)!;
+  const attributes=generated.atoms.filter(a=>a.doc_type==='SCH_PAGE'&&a.type==='ATTR'&&a.data.parentId===native.data.parentId);
+  const attr=(key:string)=>attributes.find(a=>a.data.key===key)!.data.value as string;
+  const id=attr('Unique ID');ids.add(id);
+  const actual=graph.components.find(c=>c.id===id);
+  if(!actual){difference(id,null,'component-presence','present',null);continue;}
+  for(const key of ['Unique ID','Designator','Value','Symbol'])difference(id,null,key,attr(key),actual.props[key]??null);
+  const symbol=plan.symbols.find(s=>s.id===component.symbol)!;
+  for(const pin of symbol.pins){
+   const found=actual.pins.find(p=>p.number===pin.number);
+   if(!found){difference(id,pin.number,'pin-presence','present',null);continue;}
+   difference(id,pin.number,'pin-name',pin.name,found.name);
+   const expectedNet=plan.nets.find(n=>n.pins.some(p=>p.component===component.id&&p.pin===pin.number))!.name;
+   difference(id,pin.number,'net-name',expectedNet,found.net);
+  }
+  for(const pin of actual.pins)if(!symbol.pins.some(p=>p.number===pin.number))difference(id,pin.number,'pin-presence',null,'present');
+ }
+ for(const actual of graph.components)if(!ids.has(actual.id))difference(actual.id,null,'component-presence',null,'present');
+ report.state=report.differences.length?'different':'matching-candidate';return report;
 }

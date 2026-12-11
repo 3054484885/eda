@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R127",
+  "status": "in_progress",
+  "baseline": "9a19957d4fa734ca6d350b62d6a0cda914a202c1",
+  "scope": "Replay five existing R126 official-host envelopes for one generated two-component four-pin fixture; no fresh host execution. Derived serialization is not original netlist bytes.",
+  "cases": [
+    {
+      "case": "control-first",
+      "parent": ".runtime/r126/control-first.json",
+      "parent_sha256": "5a90585ede7f1bba23524a42d6ca521630f6a281ea1f29be9e24198f2341c89b",
+      "derived": ".runtime/r127/control-first.enet",
+      "derived_sha256": "0c94e7ff9badb6e92ab3e06f877872219a545b76e0be3624e3070c078da910a8",
+      "derivation": "JSON serialization of existing CLI envelope value.netlist; not original getNetlist string or a new host run",
+      "report": ".runtime/r127/control-first-check.json",
+      "report_sha256": "94a10bd9c3387c25db31729ecbcb7be70352379e513aa12e97137412ad1cde17",
+      "state": "matching-candidate",
+      "differences": [],
+      "expected_components": 2,
+      "actual_components": 2,
+      "expected_pins": 4,
+      "actual_pins": 4
+    },
+    {
+      "case": "control-reopened",
+      "parent": ".runtime/r126/control-reopened.json",
+      "parent_sha256": "fdc72cd6d7d01a8c24216605358e9c6682cc44ec74e62bc31ec12d15d4190cbc",
+      "derived": ".runtime/r127/control-reopened.enet",
+      "derived_sha256": "0c94e7ff9badb6e92ab3e06f877872219a545b76e0be3624e3070c078da910a8",
+      "derivation": "JSON serialization of existing CLI envelope value.netlist; not original getNetlist string or a new host run",
+      "report": ".runtime/r127/control-reopened-check.json",
+      "report_sha256": "a7ea5507b2e2859dd906b5c58cfe68ea210dd23b0d863917eb2342095322e373",
+      "state": "matching-candidate",
+      "differences": [],
+      "expected_components": 2,
+      "actual_components": 2,
+      "expected_pins": 4,
+      "actual_pins": 4
+    },
+    {
+      "case": "edit-probe",
+      "parent": ".runtime/r126/edit-probe.json",
+      "parent_sha256": "0438977f2b8f5a4c21726545b1e25e8f19347efd023fce70877aa1818dc43028",
+      "derived": ".runtime/r127/edit-probe.enet",
+      "derived_sha256": "e4d0ffce6e4978eab8a9ae0fed044aed5fdafbeecf0931c9f6e619ca5591bac2",
+      "derivation": "JSON serialization of existing CLI envelope value.netlist; not original getNetlist string or a new host run",
+      "report": ".runtime/r127/edit-probe-check.json",
+      "report_sha256": "4f3ee3d64bd50b6af21d922ce6f3262bae0afee189ddc689b5ea3490f3a41dae",
+      "state": "matching-candidate",
+      "differences": [],
+      "expected_components": 2,
+      "actual_components": 2,
+      "expected_pins": 4,
+      "actual_pins": 4
+    },
+    {
+      "case": "reopened-probe",
+      "parent": ".runtime/r126/reopened-probe.json",
+      "parent_sha256": "4af0ca487bda186c8d6d7c70776b0b4d49bd967c33130f38c5c9ce1edb423fc1",
+      "derived": ".runtime/r127/reopened-probe.enet",
+      "derived_sha256": "789cb82b1333f647c034db97d1301132177eb891240d44c5a9c191c80ba77d10",
+      "derivation": "JSON serialization of existing CLI envelope value.netlist; not original getNetlist string or a new host run",
+      "report": ".runtime/r127/reopened-probe-check.json",
+      "report_sha256": "09aa21828809b765e21fe9bac879c68143857c2059b9f70538d25a6c96b12843",
+      "state": "different",
+      "differences": [
+        {
+          "component_id": "gge05f0b605a282056d",
+          "pin_number": null,
+          "field": "Designator",
+          "expected": "X1",
+          "actual": "X2"
+        },
+        {
+          "component_id": "ggea3863be399964549",
+          "pin_number": null,
+          "field": "Designator",
+          "expected": "X2",
+          "actual": "X1"
+        }
+      ],
+      "expected_components": 2,
+      "actual_components": 2,
+      "expected_pins": 4,
+      "actual_pins": 4
+    },
+    {
+      "case": "repeated-probe",
+      "parent": ".runtime/r126/repeated-probe.json",
+      "parent_sha256": "b00aeed5b553979c2d79e2adf553a56bc71cdc9ebb633c586400d3739d343315",
+      "derived": ".runtime/r127/repeated-probe.enet",
+      "derived_sha256": "789cb82b1333f647c034db97d1301132177eb891240d44c5a9c191c80ba77d10",
+      "derivation": "JSON serialization of existing CLI envelope value.netlist; not original getNetlist string or a new host run",
+      "report": ".runtime/r127/repeated-probe-check.json",
+      "report_sha256": "c4c48f50fd346b65dd01dc169cec0eb6eef002f820682413a1ab9bf841002f0a",
+      "state": "different",
+      "differences": [
+        {
+          "component_id": "gge05f0b605a282056d",
+          "pin_number": null,
+          "field": "Designator",
+          "expected": "X1",
+          "actual": "X2"
+        },
+        {
+          "component_id": "ggea3863be399964549",
+          "pin_number": null,
+          "field": "Designator",
+          "expected": "X2",
+          "actual": "X1"
+        }
+      ],
+      "expected_components": 2,
+      "actual_components": 2,
+      "expected_pins": 4,
+      "actual_pins": 4
+    }
+  ],
+  "tests": {
+    "typescript": {
+      "tests": 369,
+      "passed": 369,
+      "failed": 0,
+      "duration_ms": 22922.2034,
+      "exit_code": 0,
+      "private_evidence": [
+        {
+          "path": ".runtime/r127/adapter-tests.log",
+          "sha256": "ccf566bc070abb23fe198461198e02a6ed1ec5b0808e80c4c37be79015e8b440"
+        },
+        {
+          "path": ".runtime/r127/adapter-tests.exit.txt",
+          "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+        }
+      ]
+    },
+    "python": {
+      "tests": 964,
+      "passed": 964,
+      "failed": 0,
+      "duration_seconds": 704.854,
+      "exit_code": 0,
+      "private_evidence": [
+        {
+          "path": ".runtime/r127/full-tests.log",
+          "sha256": "90157dde4bc73e059491ee8f873bc75a7698a935fc59391f00a799824e5cd1a1"
+        },
+        {
+          "path": ".runtime/r127/full-tests.exit.txt",
+          "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+        }
+      ]
+    }
+  },
+  "limits": [
+    "No autonomous reference-circuit recognition or real power-board design.",
+    "No prevention/rollback of host reannotation, physical connectivity, locked changes, ERC/DRC or engineering acceptance.",
+    "Comparison is not automatically wired to all host/edit/generation acceptance paths."
+  ],
+  "interface_inspection": {
+    "method": "Installed official CLI documentation and bounded static read only",
+    "fresh_host_execution": false,
+    "observation": "SCH_Netlist.getNetlist delegates to SCH_ManufactureData.getNetlistFile; limited keyword search did not expose reannotation controls; neither proves cause or absence of controls.",
+    "private_evidence": [
+      {
+        "path": ".runtime/r127/api-netlist.json",
+        "sha256": "32153a9f1124cd064d32737ec85fa511697c8bd4dfefc7048463918c31619dd0"
+      },
+      {
+        "path": ".runtime/r127/api-annotation.json",
+        "sha256": "70c5e66fca296e0a13661f6b23865dcb3cab09c8a322df6a77444fe52ba7365e"
+      },
+      {
+        "path": ".runtime/r127/api-numbering.json",
+        "sha256": "57981a51fad6a6cb99a0bb7b4024d22ff1d4e7ce448126d5ef37e9b546d2f7a5"
+      },
+      {
+        "path": ".runtime/r127/api-designators.json",
+        "sha256": "5741adaf68248ef07ea3b24d55fc55f0852eff893e1e8b82acd306e52a0aa16a"
+      },
+      {
+        "path": ".runtime/r127/api-static-observation.json",
+        "sha256": "5a97cdca41172e9ab8053cdf19494befd1beaa66cc1b9d5fcdbc6e2e7c1d356f"
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R127",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "9a19957d4fa734ca6d350b62d6a0cda914a202c1",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P0 official-host persistence and readback",
+      "M0-M6 platform prerequisite",
+      "TypeScript host adapter identity reconciliation"
+    ],
+    "actual_consumer": "Existing generated-plan reader and ENET normalizer now joined by exported comparison and D-drive CLI; existing real-host envelope replay demonstrates matching declarations and persistent Designator differences.",
+    "milestones": "P0 remains open because complete semantic reconciliation and full D-drive runtime boundary are unproven; M0-M6 not accepted.",
+    "next_business_consumer": "Identity-preserving reference-circuit schematic and SCH/PCB/BOM handoff; diagnose or control reannotation before accepting locked edits."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "performed_host_steps": [
+      "No fresh host calls this stage",
+      "Replay of five captured official 4.1.117 export objects from R126",
+      "Original CLI envelopes hashed; derived netlist serialization separately hashed"
+    ],
+    "gaps": [
+      "No fresh save/reopen experiment this stage.",
+      "No reannotation prevention/rollback or structured host failure snapshots.",
+      "Only generated single-sheet ENET declarations; no complete engineering/PCB acceptance.",
+      "No proof of all host filesystem destinations."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Product wish decomposition, autonomous selection, cost and structure constraints",
+      "status": "not-validated",
+      "evidence": "Synthetic two-component fixture is preselected; no model inference."
+    },
+    {
+      "requirement": "Editable schematic, PCB, BOM and manufacturing files",
+      "status": "partial-prerequisite-only",
+      "evidence": "Exported declarations of synthetic generated schematic compare by Unique ID; three matching observations and two Designator failures. No PCB/BOM/manufacturing this stage."
+    },
+    {
+      "requirement": "Incremental change preserving locked original constraints",
+      "status": "not-validated",
+      "evidence": "Original plan retained; reannotated exports remain different even after stable repeated capture. No lock preservation success."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key-metric revalidation",
+      "status": "not-validated",
+      "evidence": "Only property/pin-net diagnostics; no engineering rule/simulation checks."
+    },
+    {
+      "requirement": "Chinese documentation, continuous Git record, three runnable cases, demo and model records",
+      "status": "not-validated",
+      "evidence": "This records a synthetic platform experiment, not competition package acceptance."
+    }
+  ],
+  "official_rules_check": {
+    "status": "same-date-prior-stage-baseline-not-refetched",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "access_method": "Reuse R123 same-date Edge evidence only; no current-stage page fetch, no fresh rule confirmation.",
+    "limit": "No new confirmation of official rules or dates; recheck before registration/submission."
+  },
+  "paper_alignment": {
+    "basis": "Engineering reconciliation of explicit plan and platform output. Source identity and failure retention support evidence architecture.",
+    "limits": "No paper reproduction or model extraction/accuracy evaluation; governance/JSON/TS are engineering decisions."
+  },
+  "publication_scope": {
+    "included": "TS comparison/CLI, meaningful tests, documentation and hashed replay summaries.",
+    "excluded": "Original host envelopes, derived netlists, runtime logs, licensed documents, caches.",
+    "review": "Root inspects implementation and replay reports; AI worker implementation tests not human verification. Independent review not obtained."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r127-export-comparison.json",
+    "docs/eda/generated-plan-export-r127.md",
+    "docs/development/evidence/eda-r123-challenge-page.json",
+    "docs/architecture/capability-delivery.md"
+  ]
+}
