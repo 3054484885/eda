@@ -1,5 +1,7 @@
 # 论文依据、方法边界与验证矩阵
 
+R151将K01/K02/S05的自动端口图组成[子电路网络假设并接嘉立创预览](../knowledge/reference-circuit-hypotheses-v1.md)。DocEDA检测/连通分层为动机，非模型复现或准确率；AMS已见资料中所选诊断岛的三器件七端口完成宿主保存重开对账，符号/几何仍显式且图面失败。BEIR独立标签、Lost in the Middle位置实验、跨文档完整语义与物理库验收均未完成；JSON/TS合同为工程决定。
+
 EDA-R150在K01/K02/S05、E01/E06前置链将既有矩形/R/C候选组成[联合端口像素关系图](../knowledge/reference-port-graph-v1.md)。DocEDA检测/连通分层提供动机，未复现检测器或准确率；14/14唯一像素探针不代表14脚电气正确。MuaLLM回源沿用，BEIR独立标签和Lost in the Middle位置实验未新增。后续完整网络候选需新方法合同接嘉立创，不冒充显式视觉转录。
 
 EDA-R149 在K01/K02/S05、E01/E06前置链增加[电容极板候选](../knowledge/reference-capacitor-bodies-v1.md)，复用原PDF/OCR/线段与既有路径mask消费者。DocEDA检测/连通分层是动机，没有复现模型或作者准确率。已见AMS两候选及私有联合mask诊断不构成独立拓扑真值；容量/极性/真实引脚及完整网络未解决。MuaLLM回源沿用，BEIR和Lost in the Middle实验未新增。

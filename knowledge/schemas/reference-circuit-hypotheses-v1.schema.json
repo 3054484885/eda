@@ -1,0 +1,486 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "reference-circuit-hypotheses-v1"
+    },
+    "method": {
+      "const": "automatic-ocr-pixel-circuit-hypotheses"
+    },
+    "assessment": {
+      "const": "candidate-unreviewed"
+    },
+    "graph_record_id": {
+      "type": "string"
+    },
+    "source_record_id": {
+      "type": "string"
+    },
+    "source_sha256": {
+      "type": "string"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bbox_pdf": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "rectangular-frame-observation",
+              "zigzag-body-hypothesis",
+              "plate-body-hypothesis"
+            ]
+          },
+          "bbox_pdf": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "label_observations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "bbox": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "bbox"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "identity": {
+            "const": "unknown"
+          },
+          "value_observations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "bbox": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "bbox"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "value": {
+            "const": "unknown"
+          },
+          "polarity": {
+            "const": "unknown"
+          },
+          "package": {
+            "const": "unknown"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "side": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "top",
+                    "bottom"
+                  ]
+                },
+                "point_pdf": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "pin_number_candidate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pin_number_evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "bbox": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "text",
+                      "bbox"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "logical_terminal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "physical_pin": {
+                  "const": "unknown"
+                },
+                "region_candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "net_hypothesis": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connectivity_state": {
+                  "enum": [
+                    "single-region-hypothesis",
+                    "ambiguous",
+                    "missing"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "side",
+                "point_pdf",
+                "pin_number_candidate",
+                "pin_number_evidence",
+                "logical_terminal",
+                "physical_pin",
+                "region_candidates",
+                "net_hypothesis",
+                "connectivity_state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "duplicate_pin_numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "bbox_pdf",
+          "label_observations",
+          "identity",
+          "value_observations",
+          "value",
+          "polarity",
+          "package",
+          "ports",
+          "duplicate_pin_numbers",
+          "issues"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "islands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "net_hypotheses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "port_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ambiguous_port_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "state": {
+                  "const": "pixel-connectivity-hypothesis"
+                },
+                "electrical_verification": {
+                  "const": "not-run"
+                }
+              },
+              "required": [
+                "id",
+                "port_ids",
+                "ambiguous_port_ids",
+                "state",
+                "electrical_verification"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "body-mask-overlap",
+                    "body-ocr-overlap",
+                    "shared-value-observation"
+                  ]
+                },
+                "component_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ocr_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "component_ids"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "observed_ports": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unresolved_ports": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pin_number_gaps": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completeness": {
+            "const": "not-established"
+          },
+          "design_use": {
+            "const": "not-authorized"
+          }
+        },
+        "required": [
+          "id",
+          "component_ids",
+          "net_hypotheses",
+          "conflicts",
+          "observed_ports",
+          "unresolved_ports",
+          "pin_number_gaps",
+          "completeness",
+          "design_use"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "body-mask-overlap",
+              "body-ocr-overlap",
+              "shared-value-observation"
+            ]
+          },
+          "component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ocr_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "component_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "islands": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completeness": {
+          "const": "not-established"
+        }
+      },
+      "required": [
+        "components",
+        "ports",
+        "islands",
+        "completeness"
+      ],
+      "additionalProperties": false
+    },
+    "design_use": {
+      "const": "not-authorized"
+    },
+    "engineering_verification": {
+      "const": "not-run"
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "provider_sha256": {
+          "type": "string"
+        },
+        "schema_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_sha256",
+        "schema_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "method",
+    "assessment",
+    "graph_record_id",
+    "source_record_id",
+    "source_sha256",
+    "page",
+    "bbox_pdf",
+    "components",
+    "islands",
+    "conflicts",
+    "coverage",
+    "design_use",
+    "engineering_verification",
+    "implementation",
+    "assumptions",
+    "limits"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

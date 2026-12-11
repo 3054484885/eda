@@ -20,7 +20,7 @@ async function main():Promise<void>{
   const h=await open(input,'r');let text:string;
   try{const limit=16*1024*1024,st=await h.stat();if(!st.isFile()||st.size>limit)throw new Error('Input file exceeds 16 MiB or not regular');const bytes=Buffer.alloc(limit+1);let len=0;while(len<bytes.length){const r=await h.read(bytes,len,bytes.length-len,null);if(!r.bytesRead)break;len+=r.bytesRead;}if(len>limit)throw new Error('Input grew beyond limit');text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes.subarray(0,len));}finally{await h.close();}
   JSON.parse(text);
-  const {plan,composition,evidence,reference_evidence}=resolveSchematicProjectInput(parseEnvelope('{"ok":true,"value":'+text+'}'));
+  const {plan,composition,evidence,reference_evidence,hypothesis_evidence}=resolveSchematicProjectInput(parseEnvelope('{"ok":true,"value":'+text+'}'));
   let drawing=plan,annotationLayout:unknown;
   if(opts.has('--annotation-kernel')){
     const task=createAnnotationTask(plan),raw=await runAnnotationKernel(opts.get('--annotation-kernel')!,task.request),placed=applyAnnotationResult(task,raw);
@@ -34,6 +34,6 @@ async function main():Promise<void>{
   const disk=await inspectSchematicProjectDirectory(output);
   const pageBytes=await readFile(win32.join(output,'sch','Schematic1','P1.esch2'));
   const pinNet=compareNativeSchematicToPlan(new TextDecoder('utf-8',{fatal:true}).decode(pageBytes),drawing);
-  console.log(JSON.stringify({output,state:result.state,identities:result.identities,files:Object.keys(result.files),disk_consistency:disk,native_pin_net_comparison:pinNet,host_verification:'not-run',format_validation:'not-run',...(annotationLayout?{annotation_layout:annotationLayout}:{}),...(evidence?{enet_source:evidence}:{}),...(reference_evidence?{reference_source:reference_evidence}:{}),...(composition?{module_composition:{state:composition.state,bindings:composition.bindings,electrical_verification:'not-run'}}:{})}));
+  console.log(JSON.stringify({output,state:result.state,identities:result.identities,files:Object.keys(result.files),disk_consistency:disk,native_pin_net_comparison:pinNet,host_verification:'not-run',format_validation:'not-run',...(annotationLayout?{annotation_layout:annotationLayout}:{}),...(evidence?{enet_source:evidence}:{}),...(reference_evidence?{reference_source:reference_evidence}:{}),...(hypothesis_evidence?{hypothesis_source:hypothesis_evidence}:{}),...(composition?{module_composition:{state:composition.state,bindings:composition.bindings,electrical_verification:'not-run'}}:{})}));
 }
 main().catch((e:unknown)=>{console.error(JSON.stringify({error:e instanceof Error?e.message:String(e),partial_output_policy:'Inspect a failed new directory; no automatic cleanup or overwrite'}));process.exitCode=1;});

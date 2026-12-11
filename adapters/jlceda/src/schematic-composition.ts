@@ -2,6 +2,7 @@
 import {validateSchematicSourcePlan, type SchematicSourcePlan} from './schematic-source.js';
 import {resolveSchematicSourceInput, type EnetSchematicEvidence} from './schematic-enet-source.js';
 import {resolveReferenceSchematicSource, type ReferenceSchematicEvidence} from './reference-schematic-source.js';
+import {resolveHypothesisSchematicSource, type HypothesisSchematicEvidence} from './hypothesis-schematic-source.js';
 
 type Obj=Record<string,unknown>;
 type Point=[number,number];
@@ -102,7 +103,10 @@ export function composeSchematicModules(value:unknown):SchematicCompositionResul
   return {plan,bindings,state:'candidate',host_verification:'not-run',electrical_verification:'not-run'};
 }
 
-export function resolveSchematicProjectInput(value:unknown):{plan:SchematicSourcePlan;composition:SchematicCompositionResult|null;evidence?:EnetSchematicEvidence;reference_evidence?:ReferenceSchematicEvidence} {
+export function resolveSchematicProjectInput(value:unknown):{plan:SchematicSourcePlan;composition:SchematicCompositionResult|null;evidence?:EnetSchematicEvidence;reference_evidence?:ReferenceSchematicEvidence;hypothesis_evidence?:HypothesisSchematicEvidence} {
+  if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-hypothesis-schematic-plan'){
+    const {plan,evidence}=resolveHypothesisSchematicSource(value);return {plan,composition:null,hypothesis_evidence:evidence};
+  }
   if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-reference-schematic-plan'){
     const {plan,evidence}=resolveReferenceSchematicSource(value);return {plan,composition:null,reference_evidence:evidence};
   }

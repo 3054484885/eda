@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R151",
+  "baseline_commit": "57e3e0d453e45d8130180dd7e4eb186d4d81bd2e",
+  "full_regression": {
+    "status": "passed",
+    "tests": 1109,
+    "seconds": 814.14,
+    "exit_code": 0
+  },
+  "focused_tests": {
+    "tests": 6,
+    "seconds": 5.154,
+    "passed": true
+  },
+  "adapter_tests": {
+    "tests": 394,
+    "seconds": 28.7666264,
+    "passed": true
+  },
+  "real_replays": [
+    {
+      "coverage": {
+        "completeness": "not-established",
+        "components": 6,
+        "islands": 2,
+        "ports": 14
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "islands": [
+        {
+          "component_ids": [
+            "capacitor:cap0",
+            "capacitor:cap1",
+            "frame:frame0"
+          ],
+          "id": "8d0f80fd5e4da99e0ee4dc4800d89e9e5bd1d4462dba5c7cf3cfb3a62fc3d106",
+          "observed_ports": 7,
+          "pin_number_gaps": 0,
+          "unresolved_ports": 0
+        },
+        {
+          "component_ids": [
+            "frame:frame1",
+            "resistor:body0",
+            "resistor:body1"
+          ],
+          "id": "91005e49d1cf7168ff868dffa0bb6edad7a4a10e9238fb375ed3512819c238dd",
+          "observed_ports": 7,
+          "pin_number_gaps": 1,
+          "unresolved_ports": 0
+        }
+      ],
+      "name": "ams",
+      "record_id": "42c3cd0860a2d73727ba462bbb31c99b9611e2ae5ade2df119b751af512131f7",
+      "records_checked": 33,
+      "restore_replay_equal": true,
+      "value_observations": 8
+    },
+    {
+      "coverage": {
+        "completeness": "not-established",
+        "components": 0,
+        "islands": 0,
+        "ports": 0
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "islands": [],
+      "name": "ti",
+      "record_id": "591755f055c469c63eaacd8ab7c4a425336f9d28b6f4839f258a4b3c6dd8e404",
+      "records_checked": 161,
+      "value_observations": 0
+    },
+    {
+      "coverage": {
+        "completeness": "not-established",
+        "components": 2,
+        "islands": 2,
+        "ports": 5
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "islands": [
+        {
+          "component_ids": [
+            "frame:frame0"
+          ],
+          "id": "efe5efec69d17498e29f1911e2888791b606f2e6f50491016216a32f4c0e80ab",
+          "observed_ports": 4,
+          "pin_number_gaps": 1,
+          "unresolved_ports": 0
+        },
+        {
+          "component_ids": [
+            "frame:frame1"
+          ],
+          "id": "e31994f475e0cf85f1cdaf712b82c6e39dbe1bfd48e86770924be26787cd9127",
+          "observed_ports": 1,
+          "pin_number_gaps": 1,
+          "unresolved_ports": 0
+        }
+      ],
+      "name": "st",
+      "record_id": "c98936a60cf1809b275a529027ed2fffb43a03eb2661cacb097988369b179453",
+      "records_checked": 162,
+      "value_observations": 0
+    }
+  ],
+  "host": {
+    "version": "4.1.117.3627a1cf",
+    "format": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "first_and_reopened": "matching-candidate",
+    "components": 3,
+    "logical_ports": 7,
+    "saved": true,
+    "pending_docs": [],
+    "own_sessions_closed": 3,
+    "visual_acceptance": "failed",
+    "visual_findings": [
+      "Long attributes cross graphics/wires",
+      "Capacitor port labels overlap designators"
+    ],
+    "source_selection": "caller-declared",
+    "geometry": "prior explicit diagnostic fixture; memberships not copied",
+    "library": "unqualified preview",
+    "source_authentication": "not-performed by direct TS CLI; Python replay preceded generation without continuous lease"
+  },
+  "post_host": {
+    "candidate_restore_replay_equal": true,
+    "doctor_ok": true,
+    "records_checked": 34,
+    "snapshot_bytes_restored_equal": true,
+    "snapshot_record_id": "c1d104eefb7363a6b1b9106a10cf4122ef6fbbd5a3be28d5aea6f617b43a93ec"
+  },
+  "negative_cli": {
+    "exit_code": 1,
+    "reason": "Unresolved hypothesis port cannot become NC",
+    "project_directory_created": false
+  },
+  "review": "Root implementation/schema/log and native image review; no independent labels or human engineering review",
+  "publication_scope": "Code schemas synthetic tests docs and aggregate only; original PDFs OCR detailed candidates engineering files images backup private on D",
+  "local_evidence": [
+    {
+      "path": ".runtime/r151/focused.log",
+      "sha256": "7848597833b34a33a16ad45fa7f32535d71acf8ce8fb2a16b2cdbe077559e236"
+    },
+    {
+      "path": ".runtime/r151/focused2.log",
+      "sha256": "99d828f0aaec7d7b01d95542eb66de9baec141246a9a42224b1ec463bc0acbe4"
+    },
+    {
+      "path": ".runtime/r151/full-tests.log",
+      "sha256": "cfca44b78040207d8fd8fc1f157346bfe5a020430ccf70750bce6971c24d6887"
+    },
+    {
+      "path": ".runtime/r151/adapter-final.log",
+      "sha256": "1a442fa2e6ba7e17f8886c0e405b8d21d1faa9e1c37b7a07a3ffa0acd64af72c"
+    },
+    {
+      "path": ".runtime/r151/verified/replays.json",
+      "sha256": "c38378816ef4abc60a18512388c74257db4877b2ba9c73f89ed1703f6e38ebc1"
+    },
+    {
+      "path": ".runtime/r151/generation.json",
+      "sha256": "712bafc407fed4b369331d627d57bdb74d23004fb67d85d40cc935890ef0ac1b"
+    },
+    {
+      "path": ".runtime/r151/bounded-first-comparison.json",
+      "sha256": "398831a7d01ad81b917121d77df52663c5e35a678bdc65792d7f71396804513d"
+    },
+    {
+      "path": ".runtime/r151/bounded-reopened-comparison.json",
+      "sha256": "398831a7d01ad81b917121d77df52663c5e35a678bdc65792d7f71396804513d"
+    },
+    {
+      "path": ".runtime/r151/host-reference-preview.png",
+      "sha256": "788eff65572772c6b9f889467b84b3b6c127e918b84b572c39aec18370b26195"
+    },
+    {
+      "path": ".runtime/r151/session-check.log",
+      "sha256": "bdc0f8892a2b3f3e01cb9a21a9689b2cdf6fae4dfdbfb55bee0ba4aeae9ed361"
+    },
+    {
+      "path": ".runtime/r151/post-host/summary.json",
+      "sha256": "c5dd95e3c0ed6b71c88fdf7f5a0fda8c19d539c8e324e4f4cb3b9deeaf97c138"
+    },
+    {
+      "path": ".runtime/r151/post-host/backup.zip",
+      "sha256": "8c43532dadcb92ba2287d5a8ad22da6660e8812390b5dcda10adb2a2f961b1a6"
+    },
+    {
+      "path": ".runtime/r151/final-consumer.log",
+      "sha256": "b1f1a6435f5bb7f979fb365c03ff01bc253b96518829cae2f3f19e3dc657107a"
+    },
+    {
+      "path": ".runtime/r151/cli-resolve.log",
+      "sha256": "175532846b8554675b03fbf28395172be2824ad130ece3b06b2f1ff298080e5e"
+    },
+    {
+      "path": ".runtime/r151/negative-cli.log",
+      "sha256": "42bd14bbde9dcf701c83cef2c5d32d03ce02810aeb40c02e96a7960ddfb3db48"
+    },
+    {
+      "path": "scripts/reference_circuit_hypotheses.py",
+      "sha256": "c87d316a0ec2c4c359955a268fa452f191c9e1b64a700812bb02d05668d5956b"
+    },
+    {
+      "path": "knowledge/schemas/reference-circuit-hypotheses-v1.schema.json",
+      "sha256": "16e1f7c21404a1fdec7b9398e0d0fe3f551cdb2d74c4029697eae068bd4fb346"
+    },
+    {
+      "path": "adapters/jlceda/src/hypothesis-schematic-source.ts",
+      "sha256": "92521a07070c3d0c7ad310c7568a2ece82a4ccd3ff6d83013d2361529b87bc4d"
+    }
+  ]
+}

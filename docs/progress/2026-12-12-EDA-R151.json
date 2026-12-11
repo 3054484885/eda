@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R151",
+  "title": "自动子电路网络假设接入嘉立创原理图预览",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "P1自动端口分区、脚号/值候选接P2现有TS生成与真实宿主往返；不关闭完整识别、合格原理图或四层板。",
+  "work_completed": [
+    "新增automatic-ocr-pixel-circuit-hypotheses候选，自动分组可能子电路，保留所有端口、歧义、脚号原文与全部邻近值观察。",
+    "新增TS独立候选消费者，读取同一JSON Schema；网络成员来自候选，完整绑定和源脚号保持检查后接现有工程生成CLI。",
+    "AMS自动形成两子电路；显式选择固定输出子电路及未合格符号/历史几何，生成3组件7端口工程，真实专业版首次/保存重开网表均匹配。",
+    "完整三文件工程快照入现有基座，三库doctor及备份恢复重放；原生导图失败证据保留D盘。"
+  ],
+  "problems": [
+    "上一版像素关系没有子电路、网络候选及正式生成消费者。",
+    "首次归档测试暴露嵌套写锁超时；诊断脚本默认编码使希腊单位读取不同；直接PowerShell未捕获GUI可执行文件stdout。",
+    "真实导图长属性穿线、端口文字与位号重叠，图面仍失败。",
+    "真实库/封装/极性/值未确认，直接CLI不认证来源；子电路选择与几何仍显式，独立准确率缺失。",
+    "一次npm构建在相对路径环境加载失败后仍执行，在C盘默认npm缓存写入一份日志；不符合全D约束。"
+  ],
+  "solutions": [
+    "自动保存网络假设而不把像素连续升级工程真值；独立方法入口拒绝歧义/缺失、单端网络、错分区、脚号改名和几何短接。",
+    "复用verification_scope已持锁入口，诊断脚本显式UTF-8；使用现有Node runProcess捕获官方CLI输出。",
+    "保留原生PNG失败，不将网表匹配当图面/工程验收；后续修通用图面布局与真实库映射。",
+    "声明caller-declared选择/几何、unverified物理映射和not-performed来源认证；下一步接来源锁定worker。",
+    "后续构建使用绝对路径加载D盘环境；确认该日志仅属本轮构建后逐字节转存D盘并删除C盘原日志。npm自身历史日志轮转不可恢复，不声称本轮全D完全合规。"
+  ],
+  "validation": [
+    "Python6项专项通过，5.154秒；覆盖分组、歧义、精确脚号、值竞争、PDF正例归档恢复/伪造/来源失效与评测隔离。",
+    "TypeScript394项全套通过，28.767秒；新增5项候选消费者与正式CLI正负例。",
+    "全仓Python1109项，814.140秒，exit 0，状态passed；软件测试不是电气准确率。",
+    "嘉立创4.1.117.3627a1cf格式0error/0warning/1info；两轮7端口网表匹配、saved=true、pendingDocs=[]，三自有会话关闭。",
+    "AMS/TI/ST候选重放doctor通过；AMS候选与完整工程快照恢复重放结果见证据摘要。",
+    "真实候选故意置一个网络为null，正式CLI非零拒绝且未创建工程目录；最终消费者计划与已往返计划一致。"
+  ],
+  "remaining_limits": [
+    "AMS已见开发页；TI空图、ST局部框，无独立标签或泛化准确率；不复现DocEDA算法。",
+    "共享区域网络以全组件检测和导线语义为假设，交叉/远程标签/隐藏脚/漏检未解决，完整性not-established。",
+    "值/极性/封装/真实库未知，TAB等物理脚未覆盖；候选预览禁BOM/转PCB。",
+    "子电路选择、符号和几何显式；直接TS入口不认证来源record_id，无连续来源锁。",
+    "真实导图验收失败；无ERC、四层PCB、仿真制造、主动选型或保锁改版验收，全D宿主内部缓存仍缺系统级证据。",
+    "本轮为主代理代码/Schema/日志/图面审查，无独立人审、标注或模型推理。",
+    "有一次C盘npm日志写入与自动轮转，已转存清理该日志；本轮全D写入约束不能标通过。"
+  ],
+  "research_basis": [
+    "DocEDA检测/连通分层提供候选组织动机，未复现模型或准确率。",
+    "MuaLLM沿用原图回源；BEIR独立标签和Lost in the Middle位置实验未新增。",
+    "子电路分区、JSON Schema与TS消费边界为工程决定；逻辑端不等于物理脚。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/knowledge/reference-circuit-hypotheses-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r151-circuit-hypotheses.json",
+    "docs/development/audits/EDA-R151-alignment.json"
+  ],
+  "next_goals": [
+    "自动候选接既有来源锁定worker，补未见资料上的完整器件/脚号/值/极性与独立对照。",
+    "通用图面布局及真实库映射后形成合格可编辑原理图，再推进完整四层板与模块迁移。"
+  ]
+}
