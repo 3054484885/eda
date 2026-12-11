@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:reference-junction-morphology-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "assessment", "design_use", "topology", "source_record_id", "screen_record_id", "contact_record_id", "page", "bbox_pdf", "render", "implementation", "frames", "limits"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "kind": {"type": "string", "const": "reference-junction-morphology-v1"},
+    "assessment": {"type": "string", "const": "candidate-unreviewed"},
+    "design_use": {"type": "string", "const": "not-authorized"},
+    "topology": {"type": "string", "const": "not-extracted"},
+    "source_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "screen_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "contact_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "page": {"type": "integer", "minimum": 1},
+    "bbox_pdf": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 4, "maxItems": 4},
+    "render": {
+      "type": "object", "additionalProperties": false,
+      "required": ["samples_sha256", "width", "height", "pixel_origin", "scale"],
+      "properties": {
+        "samples_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "pixel_origin": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
+        "scale": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "implementation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider_sha256", "schema_sha256", "screen_provider_sha256", "contact_provider_sha256", "method", "threshold", "center_radius", "axis_probe_radius"],
+      "properties": {
+        "provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "schema_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "screen_provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "contact_provider_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "method": {"type": "string", "const": "local-cross-model-residual-v2"},
+        "threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+        "center_radius": {"type": "integer", "minimum": 1, "maximum": 16},
+        "axis_probe_radius": {"type": "integer", "minimum": 2, "maximum": 32}
+      }
+    },
+    "frames": {
+      "type": "array", "maxItems": 128,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "screen_state", "leads"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^frame[0-9]+$"},
+          "screen_state": {"type": "string", "enum": ["circuit-shape-candidate", "withheld"]},
+          "leads": {
+            "type": "array", "maxItems": 128,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["stroke_id", "contacts"],
+              "properties": {
+                "stroke_id": {"type": "string", "pattern": "^s[0-9]+$"},
+                "contacts": {
+                  "type": "array", "maxItems": 4096,
+                  "items": {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["partner_stroke_id", "geometry_kind", "point_pdf", "analysis_state", "horizontal_width_pixels", "horizontal_support_offsets", "vertical_width_pixels", "vertical_support_offsets", "center_dark_pixel_count", "cross_model_pixel_count", "unexplained_dark_pixel_count", "sample_bbox_pixel", "marker_state", "electrical_connection"],
+                    "properties": {
+                      "partner_stroke_id": {"type": "string", "pattern": "^s[0-9]+$"},
+                      "geometry_kind": {"type": "string", "enum": ["endpoint-endpoint-proximity", "endpoint-interior-proximity", "interior-crossing-proximity", "bbox-overlap-centerlines-unresolved"]},
+                      "point_pdf": {"oneOf": [{"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2}, {"type": "null"}]},
+                      "analysis_state": {"type": "string", "enum": ["cross-baseline-measured", "insufficient-axis-support", "point-unresolved"]},
+                      "horizontal_width_pixels": {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+                      "horizontal_support_offsets": {"type": "integer", "minimum": 0, "maximum": 14},
+                      "vertical_width_pixels": {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+                      "vertical_support_offsets": {"type": "integer", "minimum": 0, "maximum": 14},
+                      "center_dark_pixel_count": {"type": "integer", "minimum": 0},
+                      "cross_model_pixel_count": {"type": "integer", "minimum": 0},
+                      "unexplained_dark_pixel_count": {"type": "integer", "minimum": 0},
+                      "sample_bbox_pixel": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 4, "maxItems": 4},
+                      "marker_state": {"type": "string", "const": "not-assessed"},
+                      "electrical_connection": {"type": "string", "const": "unknown"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "limits": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+  }
+}

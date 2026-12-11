@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R141",
+  "purpose": "Record the current implementation and bounded evidence for local cross morphology observations.",
+  "implementation": {
+    "role": "reference-junction-morphology-v2",
+    "schema_version": 2,
+    "method": "local-cross-model-residual-v3",
+    "center_window": "5x5 pixels",
+    "output": "unexplained dark pixel count and axis-width observations only",
+    "states": {
+      "assessment": "candidate-unreviewed",
+      "marker_state": "not-assessed",
+      "electrical_connection": "unknown",
+      "topology": "not-extracted",
+      "design_use": "not-authorized"
+    }
+  },
+  "synthetic_checks": {
+    "ordinary_cross_residual": 0,
+    "solid_center_mark_residual": "greater-than-zero",
+    "nearby_parallel_lines": "residual-zero and width-1 per axis",
+    "insufficient_axis_support": "center dark-pixel count preserved; model and residual are null",
+    "unresolved_point": "all measurements and sample bounds are null; schema rejects pseudo-zero forgery"
+  },
+  "real_development_replay": {
+    "store": "D:/gptwork/eda-core/eda/.runtime/r139/store",
+    "upstream_screen_record_id": "c3c29763e622e19562e946685387f6e6fb5df391a408c387fe470ed4d887e239",
+    "upstream_contact_record_id": "59fd14228dd57039bdc1126fe876d0f7de5bd0c38659bd0f1e44e5ad47f8d479",
+    "derived_record_id": "860460312fc1c815c735ef0832560d5c0ac44f134d6d25676f6065aeb7e0f7ad",
+    "candidate_count": 9,
+    "residuals": [
+      0,
+      2,
+      0,
+      12,
+      null,
+      2,
+      6,
+      6,
+      3
+    ],
+    "insufficient_axis_support_count": 1,
+    "unresolved_point_count": 1,
+    "electrical_connection_values": [
+      "unknown"
+    ],
+    "ground_truth": "none; no independent junction labels",
+    "replay": "resolved-candidate",
+    "index_rebuild": "ok; 181 units",
+    "doctor": "ok; 18 records checked; no errors; index fresh"
+  },
+  "interpretation": {
+    "discriminative_power": "not-established",
+    "accuracy_claim": false,
+    "electrical_topology_claim": false,
+    "design_authorization": false,
+    "limitations": [
+      "A nonzero residual is not evidence of a junction marker or electrical connection.",
+      "The single real page has no independent labels and is only a development replay.",
+      "The 5x5 window may omit larger marks and can be affected by rasterization and overlapping geometry.",
+      "Earlier immutable records use prior producer/schema identities; the current v2 contract does not rewrite them."
+    ]
+  },
+  "full_regression": {
+    "command": "python -m unittest discover -s tests -v",
+    "result": "passed",
+    "tests": 1020,
+    "duration_seconds": 762.908,
+    "exit_code": 0
+  }
+}

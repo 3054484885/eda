@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R141 新增 [参考电路局部交叉形态观察](reference-junction-morphology-v1.md)：对来源绑定的接触候选记录横竖线宽与5×5中心窗口残差。无轴向基线时残差为空，没有采样时测量和坐标均为空。合成对照通过，真实页9个无标签候选残差仍不证明区分力；不得把残差解释为结点、电气连接或原理图授权。
+
 EDA-R140 新增 [接触点局部像素证据筛查](reference-junction-screen-v1.md)：从原始PDF重渲染并观察几何接触点附近有限像素区域。真实已见页9/9候选均出现深色像素，证明这个简单观测没有区分力；深色像素不等于结点标记、真实连接或开路，拓扑仍未提取、设计仍未授权。
 
 EDA-R139 新增 [参考引线接触候选](reference-lead-contacts-v1.md)：把同源 `reference-symbols-v2` 的引线与 `reference-strokes-v1` 的线段包围框接触关联，输出端点/内部交叉等几何类别，但始终保留 `electrical_connection=unknown`、`topology=not-extracted` 和 `design_use=not-authorized`。它是参考电路拓扑恢复的前置观察，不是嘉立创原理图坐标或可直接绘制的网络。
