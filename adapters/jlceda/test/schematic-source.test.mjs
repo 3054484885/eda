@@ -11,6 +11,40 @@ const example=JSON.parse(await readFile(new URL('../../../examples/jlceda/schema
 const fixture=()=>structuredClone(example);
 const parse=s=>s.trimEnd().split('\n').map(line=>{const i=line.indexOf('||');return {outer:JSON.parse(line.slice(0,i)),data:JSON.parse(line.slice(i+2,-1))};});
 
+test('independent graphic strokes stay unfilled and annotation offsets do not move pins or change identities',()=>{
+  const p=fixture(),baseline=parse(generateSchematicSource(p).source);
+  p.symbols[0].additional_paths=[[[-10,5],[10,5]],[[-10,-5],[10,-5]]];
+  p.components[0].annotations={designator:[35,15],value:[35,-15]};
+  const before=structuredClone(p),rows=parse(generateSchematicSource(p).source);
+  const polys=rows.filter(r=>r.outer.type==='POLY');
+  assert.equal(polys.length,3);assert.equal(new Set(polys.map(r=>r.outer.id)).size,3);
+  for(const row of polys){assert.equal(row.data.fillColor,'');assert.equal(row.data.fillStyle,'NONE');}
+  assert.deepEqual(polys[1].data.points,[{x:-10,y:5},{x:10,y:5}]);
+  assert.equal(polys[0].outer.id,baseline.find(r=>r.outer.type==='POLY').outer.id);
+  const stable=row=>({type:row.outer.type,id:row.outer.id,data:row.data});
+  for(const type of ['PIN','COMPONENT','WIRE','LINE'])assert.deepEqual(rows.filter(r=>r.outer.type===type).map(stable),baseline.filter(r=>r.outer.type===type).map(stable));
+  const parent=rows.find(r=>r.outer.type==='COMPONENT').outer.id;
+  for(const [key,expected]of [['Designator',[135,115]],['Value',[135,85]]]){
+    const attr=rows.find(r=>r.data.parentId===parent&&r.data.key===key);
+    assert.deepEqual([attr.data.x,attr.data.y],expected);
+  }
+  assert.deepEqual(p,before);
+});
+
+test('rejects malformed graphics, excessive strokes and annotation overflow rather than ignoring fields',()=>{
+  const edits=[p=>p.symbols[0].additional_paths=null,p=>p.symbols[0].additional_paths=[],
+    p=>p.symbols[0].additional_paths=[[[0,0]]],p=>p.symbols[0].additional_paths=[[[0,0],[0,0]]],
+    p=>p.symbols[0].additional_paths=[[[0,0],[0.1,5]]],
+    p=>p.symbols[0].additional_paths=Array.from({length:33},()=>[[0,0],[1,1]]),
+    p=>p.components[0].annotations=null,p=>p.components[0].annotations={designator:[0,0]},
+    p=>p.components[0].annotations={designator:[0,0],value:[1,2],extra:true},
+    p=>p.components[0].annotations={designator:[0,0],value:[1000000,0]}];
+  for(const edit of edits){const p=fixture();edit(p);assert.throws(()=>generateSchematicSource(p));}
+  const p=fixture();p.symbols[0].additional_paths=Array.from({length:32},()=>Array.from({length:128},(_,i)=>[i,0]));
+  for(let i=1;i<3;i++){const s=structuredClone(p.symbols[0]);s.id='extra'+i;p.symbols.push(s);}
+  assert.throws(()=>generateSchematicSource(p),/graphic point budget/);
+});
+
 test('serializes installed pin electrical vocabulary and legacy casing without changing input',()=>{
   const expected=['IN','OUT','BI','Passive','Open Collector','Open Emitter','Power','Ground','HIZ','Terminator','Undefined'];
   for(const canonical of expected)for(const input of [canonical,canonical.toUpperCase(),canonical.toLowerCase()]){

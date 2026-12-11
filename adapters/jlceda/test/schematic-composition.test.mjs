@@ -13,6 +13,19 @@ const example=JSON.parse(await readFile(new URL('../../../examples/jlceda/schema
 const fresh=()=>structuredClone(example);
 const page=result=>result.files['sch/Schematic1/P1.esch2'];
 
+test('composition preserves local independent strokes and offsets after module translation',()=>{
+  const p=fresh(),source=p.modules[1].source;
+  source.symbols[0].additional_paths=[[[0,-8],[0,8]]];
+  source.components[0].annotations={designator:[30,15],value:[30,-15]};
+  const before=structuredClone(p),result=composeSchematicModules(p),c=result.plan.components[2];
+  assert.deepEqual(result.plan.symbols[1].additional_paths,source.symbols[0].additional_paths);
+  assert.deepEqual(c.annotations,source.components[0].annotations);
+  const rows=page(generateSchematicProject(p)).trimEnd().split('\n').map(s=>{const [outer,data]=s.split('||');return {outer:JSON.parse(outer),data:JSON.parse(data.slice(0,-1))};});
+  const attr=rows.find(r=>r.data.key==='Designator'&&r.data.value===c.designator);
+  assert.deepEqual([attr.data.x,attr.data.y],[c.x+30,c.y+15]);
+  assert.deepEqual(p,before);
+});
+
 test('two reusable modules produce one merged native network with eight independently read pins',()=>{
   const input=fresh(),before=JSON.stringify(input),result=composeSchematicModules(input);
   assert.equal(JSON.stringify(input),before,'must not mutate templates');

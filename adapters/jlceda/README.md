@@ -70,6 +70,8 @@ EDA-R6 的 [模块候选证据入口](../../docs/knowledge/enet-module-candidate
 EDA-R14 新增 [严格源码预检](../../docs/eda/source-preflight-adapter.md)：`build/source-preflight-cli.js` 对显式单文件调用安装内或固定修订的官方 Skill 校验器，使用固定严格参数，保留原始诊断与输入/Node/依赖前后指纹。诊断完整与格式通过分别报告，不执行有效日志归并、宿主调用或设计写入；完整工程仍须通过既有 `snapshot-project` 归档。文档与校验器之间的版本/删除/判优差异保留为来源冲突。
 ## 显式模块装配增量
 
+R131：source-plan 的 symbol 可提供 `additional_paths` 独立非电气笔画，component 可提供 `annotations:{designator:[dx,dy],value:[dx,dy]}` 相对属性偏移；由现有 source/project CLI 与模块装配消费。缺省属性位置不变，POLY 明确输出无填充声明，但真实闭合点集导图仍出现主题填充；拆分笔画实验才消除该图形填充。没有自动文字布局、图面碰撞检查或自动参考识别，详见[实测与合同](../../docs/eda/schematic-graphics-r131.md)。
+
 R90 增加[指定页批量库观测](../../docs/eda/native-library-page-v1.md)：`native-library-binding-cli --all-components true` 与 `--component-id` 互斥，保留每个器件的声明、定位及缺口；共享解析不改变继承、BOM/PCB 或生成授权边界。
 
 R86 增加[原生库声明关联](../../docs/eda/native-library-binding-v1.md)：显式页/实例的 DEVICE → SYMBOL/FOOTPRINT 引用、完整脚号/焊盘号候选和双侧原文定位。实例 null 不由器件默认值补齐，编号相同不构成物理 pin-pad 或封装适用性验收，尚未授予现有生成消费者 PCB/BOM 资格。

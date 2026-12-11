@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R131",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "988952643cfb340aec2a81bb7752e555442aa5dc",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P2 editable reference schematic",
+      "TS official-host drawing adapter"
+    ],
+    "actual_consumer": "Existing source/project generator, composition and formal capture CLI consume new rendering fields; actual private reference preview exercised.",
+    "milestones": "P0-P4 and M0-M6 remain open. Graphical acceptance failed; no automatic candidate compiler yet.",
+    "next_business_consumer": "General source-bound candidate compiler and C++ computation for symbol/annotation placement and wire collision handling."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "actual": "Two isolated folder projects saved, destroyed, reopened; native ENET reconciled, PNG exported and inspected, strict format checks performed.",
+    "gaps": [
+      "Explicit transcription and manual geometry/annotation offsets, not automatic reference-circuit recognition or automatic placement.",
+      "Closed outline still hatches despite explicit empty fillColor/NONE; independent-stroke variant removes that outline fill only.",
+      "Long capacitor value text still crosses ground wire: graphical acceptance remains failed.",
+      "TAB/footprint/ESR/applicability unresolved; Add into BOM=no, Convert to PCB=no.",
+      "No real four-layer power, autonomous selection, PCB reuse, ERC/DRC/SPICE/manufacturing or locked-change acceptance.",
+      "Full native host D-only cache boundary unproven; project-controlled outputs stay on D:.",
+      "One previously seen reference diagram; no unseen input generalization or independent human labels."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Wish, autonomous selection, cost/structure",
+      "status": "not-validated",
+      "evidence": "Existing chosen reference; no wish or selection acceptance."
+    },
+    {
+      "requirement": "Editable SCH/PCB/BOM/manufacturing",
+      "status": "not-validated",
+      "evidence": "SCH graphics expression advanced; graphically incomplete, PCB and manufacturing not accepted."
+    },
+    {
+      "requirement": "Locked incremental change",
+      "status": "not-validated",
+      "evidence": "No change-preserving locks experiment."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key metrics",
+      "status": "not-validated",
+      "evidence": "Declaration comparison only; no ERC/DRC or simulation."
+    },
+    {
+      "requirement": "Three runnable cases/demo/model records and Chinese continuous Git",
+      "status": "not-validated",
+      "evidence": "Development fixture is not a complete hardware case; Chinese report provided, full delivery unaccepted."
+    }
+  ],
+  "official_rules_check": {
+    "status": "fetch-no-usable-content",
+    "date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "method": "web open returned no usable page; mapping retains R123 same-date capture without claiming fresh confirmation",
+    "baseline_ref": "docs/development/evidence/eda-r123-challenge-page.json"
+  },
+  "paper_alignment": {
+    "basis": "Engineering rendering capability downstream from explicit topology; DocEDA architecture relation only.",
+    "limits": "No new model/recognition/retrieval or paper reproduction. JSON/language/governance are engineering decisions."
+  },
+  "publication_scope": {
+    "included": "Emitter/tests, public synthetic example and stage docs",
+    "excluded": "Licensed source docs, private project/images, raw exports, runtime/cache/authority",
+    "review": "Root integration/evidence/image audit plus independent AI code review with focused tests; not human engineering review."
+  },
+  "cleanup": {
+    "owned_sessions_closed": 7,
+    "evidence_preserved": true,
+    "global_home_unchanged": true,
+    "scope": "No unnecessary downloads/model/runtime started; no user/global files deleted."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r131-graphics.json",
+    "docs/eda/schematic-graphics-r131.md",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

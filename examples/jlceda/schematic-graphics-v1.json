@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "kind": "jlceda-schematic-source-plan",
+  "namespace": "public-multistroke-capacitor-development-v1",
+  "title": "Explicit capacitor strokes and annotation offsets - development only",
+  "unit": "0.01inch",
+  "y_axis": "up",
+  "symbols": [
+    {
+      "id": "two-terminal",
+      "title": "Two-terminal capacitor graphic - no qualified footprint",
+      "pins": [
+        {
+          "number": "1",
+          "name": "A",
+          "x": -20,
+          "y": 0,
+          "rotation": 0,
+          "length": 10,
+          "electrical_type": "Passive"
+        },
+        {
+          "number": "2",
+          "name": "B",
+          "x": 20,
+          "y": 0,
+          "rotation": 180,
+          "length": 10,
+          "electrical_type": "Passive"
+        }
+      ],
+      "body": [
+        [
+          -5,
+          -10
+        ],
+        [
+          -5,
+          10
+        ]
+      ],
+      "additional_paths": [
+        [
+          [
+            5,
+            -10
+          ],
+          [
+            5,
+            10
+          ]
+        ],
+        [
+          [
+            -10,
+            0
+          ],
+          [
+            -5,
+            0
+          ]
+        ],
+        [
+          [
+            5,
+            0
+          ],
+          [
+            10,
+            0
+          ]
+        ]
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "first",
+      "symbol": "two-terminal",
+      "designator": "C1",
+      "value": "10nF (development only)",
+      "x": 100,
+      "y": 100,
+      "rotation": 0,
+      "annotations": {
+        "designator": [
+          -20,
+          35
+        ],
+        "value": [
+          -20,
+          20
+        ]
+      }
+    },
+    {
+      "id": "second",
+      "symbol": "two-terminal",
+      "designator": "C2",
+      "value": "10nF (development only)",
+      "x": 200,
+      "y": 100,
+      "rotation": 0,
+      "annotations": {
+        "designator": [
+          -20,
+          35
+        ],
+        "value": [
+          -20,
+          20
+        ]
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "MIDDLE",
+      "pins": [
+        {
+          "component": "first",
+          "pin": "2"
+        },
+        {
+          "component": "second",
+          "pin": "1"
+        }
+      ],
+      "paths": [
+        [
+          [
+            120,
+            100
+          ],
+          [
+            180,
+            100
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "RETURN",
+      "pins": [
+        {
+          "component": "first",
+          "pin": "1"
+        },
+        {
+          "component": "second",
+          "pin": "2"
+        }
+      ],
+      "paths": [
+        [
+          [
+            80,
+            100
+          ],
+          [
+            80,
+            50
+          ],
+          [
+            220,
+            50
+          ],
+          [
+            220,
+            100
+          ]
+        ]
+      ]
+    }
+  ]
+}
