@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "EPRU-ARCHIVE",
+  "title": "真实开源工程不可变归档与恢复重算",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M2/M4工程来源闭包；将上一包真实材料归档，不改变解析、存储或检索算法，不关闭模块复用及完整赛题。",
+  "work_completed": [
+    "通过主库既有kb.py ingest CLI新增7条pipeline-run记录：实现ZIP/成员清单、原始EPRO2、原字节EPRU、提取inventory、SCH对账与PCB对账。",
+    "原包→源→inventory→对账使用derived_from及显式metadata引用；两份对账关联已存原始ENET记录和实现记录/commit。全部保留unverified和host not-run。",
+    "主库重建新旧索引、doctor，全库备份并隔离恢复，按恢复源与网表重新执行当前TS CLI，逐JSON比较两份报告。"
+  ],
+  "problems": [
+    "主库使用历史1.0.0索引实现，开发checkout为1.8.0；开发版本doctor主库返回implementation stale，而主库自身doctor通过。",
+    "源/导出共存及一致重算只支持来源和确定性声明比较，不能认证工程修订同步或电气正确。",
+    "真实报告此前未进入权威库，本轮补归档；该链不等于图理解或可编辑模块生成。"
+  ],
+  "solutions": [
+    "使用主库现有CLI执行入库及索引重建；未用开发实现覆盖主库缓存。前置两种doctor输出及实际实现哈希保留私有运行目录。",
+    "保留原件、冲突、缺证、许可及记录ID；报告不升级validated，不手改既有记录。",
+    "备份恢复后核对新增7条记录的哈希/父引用、原ZIP重新提取源及inventory、实现成员哈希，并重算两份原始对账JSON相等。"
+  ],
+  "validation": [
+    "主库原610条记录检查通过；新增后617条，主库和恢复库doctor均ok，SQLite完整、索引fresh。",
+    "全库备份1071文件，SHA256 7a31996b1ef2d219ef752ebfc84959d23cabd87c5304860be8cc5e2d5114190c，索引不入备份；隔离恢复617条记录完整性通过。",
+    "恢复重算7条归档记录字节/引用通过，EPRO2重提取源/inventory相等，实现成员哈希相同，SCH及PCB两份TS对账JSON相等。私有证据.runtime/same-project-analysis-20261212/intake/restore-replay.json。",
+    "主库与恢复库各5158检索单元，新7条pipeline-run及其source_record_id均未进入检索；corpus/units/config身份保持既有值，不报告检索准确率。",
+    "本包仅实际CLI运行和文档反馈，未修改行为代码；沿用上一实现提交1d403c5的Node128项、Python538项0失败1跳过结果，未冒称本轮重新全量运行。"
+  ],
+  "remaining_limits": [
+    "本包没有改变主库历史索引/解析能力，也没有完成开发分支全量兼容迁移；后续升级须单独验证。",
+    "实现ZIP和清单记录当前代码/build字节，未冻结Node/Python全部运行环境，不保证异机任意环境重现。",
+    "7条记录均为pipeline-run，不提供可搜索模块目录、语义字段或工程适用性；原包许可按既有仓库证据标注，未进行新的法务判定。",
+    "原件/完整报告/备份/恢复目录仅D盘私有，不自动公开。真实宿主、模块迁移、模型识别、引脚映射、实体拓扑、ERC/DRC、四层电源验收仍未完成。"
+  ],
+  "research_basis": [
+    "延续DocEDA结构/来源分离、Hardware Descriptions跨源比较和MuaLLM回原证据方向；此包为归档恢复工程，不复现论文模型。",
+    "BEIR独立标签与Lost in the Middle模型证据使用实验不在本包范围；5158单元不代表检索效果或AI准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-bundle-observation-v1.md",
+    "scripts/epro2_source.py",
+    "scripts/kb.py",
+    "scripts/verify_jlceda_enet_roundtrip.py",
+    "adapters/jlceda/src/source-bundle-cli.ts"
+  ],
+  "next_goals": [
+    "解析原生DEVICE pin-map、实例覆盖及导线实体连接，保留缺测与冲突，为模块边界和迁移建立输入。",
+    "按依赖审计另一分支已有模块与原理图生成能力，再完成嘉立创typed写入、保存重开和真实四层案例闭环。"
+  ]
+}

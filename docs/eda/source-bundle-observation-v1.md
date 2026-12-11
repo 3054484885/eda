@@ -42,3 +42,12 @@ node adapters/jlceda/build/source-bundle-cli.js --input D:/sources/new-extracted
 DocEDA、Hardware Descriptions 提供结构/来源分离与比较方向；此包是确定性适配工程，无论文模型复现、语义理解准确率或独立盲测。MuaLLM 的原图回链、BEIR 独立标签及 Lost in the Middle 位置实验均需另验。
 
 该链面向后续真实模块提取，尚不能自动模仿设计。缺器件 pin-map、swap/覆盖、实体导线拓扑、铜连通、模块适用域与边界；未执行宿主生成、保存重开、ERC/DRC、四层案例仿真或制造验收。协议及测试通过不等于工程通过。
+
+
+## 后续归档检查点（EPRU-ARCHIVE）
+
+2026-12-12 已通过主库既有 CLI 归档原包→源→inventory→两份对账；另存实现ZIP及成员清单，共7条pipeline-run。全库从610增至617记录，备份1071文件，隔离恢复后原包重提取与两份TS报告重算相等。两库doctor通过、新记录不进入5158个资料检索单元。本段更新上文“尚未入库”的历史状态，具体范围见[归档反馈](../progress/2026-12-12-EPRU-ARCHIVE.md)。
+
+原包记录 a5006e29c4abe54d88e1049beda8eb2fc9c2178d1a9b3673758c1de8c785696c；源记录 47e6ef306fd3feff6f96ff4b3003af3bfe028e767aecc16ad666e01fd960fd48；inventory记录 ba8fee5150f039d21470d104d3f373d4590b2813abc809da4dfce181cca1dd4b。SCH报告 120d8d50a5daa6eef87335aba3748e01e5716626b6526c1a3db62f974c320568；PCB报告 49deee3100f6713b2f7ffc9d728c07ae4120f65e9b6436b6ce67b2733e14ec7a。完整私有回执在 `.runtime/same-project-analysis-20261212/intake/receipt.json`。状态仍unverified，来源链和可重算不建立工程批准。
+
+主库历史1.0.0与开发1.8.0实现不同；用主库原CLI重建主库/恢复库索引，未以开发实现覆盖缓存。实现归档冻结代码/build，不冻结全部系统环境；跨版本迁移与异机复现须另验。
