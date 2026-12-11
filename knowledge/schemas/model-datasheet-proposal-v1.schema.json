@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Model datasheet candidate proposal v1 (not importable)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "proposal_id",
+    "status",
+    "source",
+    "identity",
+    "fields",
+    "omissions",
+    "limitations",
+    "run"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "proposal_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "candidates",
+        "unknown",
+        "conflict",
+        "unsupported"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "structure_record_id",
+        "structure_sha256",
+        "source_record_id",
+        "source_sha256"
+      ],
+      "properties": {
+        "structure_record_id": {
+          "$ref": "#/$defs/hash"
+        },
+        "structure_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "source_record_id": {
+          "$ref": "#/$defs/hash"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manufacturer",
+        "mpn",
+        "package",
+        "document_revision"
+      ],
+      "properties": {
+        "manufacturer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mpn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/field"
+      }
+    },
+    "omissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invoked",
+        "requested_model",
+        "reported_model",
+        "request_id",
+        "usage",
+        "max_source_chars",
+        "max_evidence_items",
+        "source_chars_sent",
+        "timeout_seconds",
+        "allow_remote",
+        "messages_sha256",
+        "evidence_sha256",
+        "output_schema_sha256",
+        "response_sha256",
+        "implementation_sha256"
+      ],
+      "properties": {
+        "invoked": {
+          "type": "boolean"
+        },
+        "requested_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reported_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "usage": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "max_source_chars": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 100000
+        },
+        "max_evidence_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "source_chars_sent": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timeout_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 300
+        },
+        "allow_remote": {
+          "type": "boolean"
+        },
+        "messages_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "evidence_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "output_schema_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "response_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "implementation_sha256": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "candidate",
+            "provider",
+            "semantics",
+            "proposal_schema"
+          ],
+          "properties": {
+            "candidate": {
+              "$ref": "#/$defs/hash"
+            },
+            "provider": {
+              "$ref": "#/$defs/hash"
+            },
+            "semantics": {
+              "$ref": "#/$defs/hash"
+            },
+            "proposal_schema": {
+              "$ref": "#/$defs/hash"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "structure_record_id",
+        "page",
+        "block_id",
+        "quote",
+        "role"
+      ],
+      "properties": {
+        "structure_record_id": {
+          "$ref": "#/$defs/hash"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "block_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "const": "model-cited-source"
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "category",
+        "value_state",
+        "value",
+        "unit",
+        "conditions",
+        "assessment",
+        "review_state",
+        "evidence",
+        "semantic_diagnostics"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "enum": [
+            "absolute-maximum",
+            "recommended",
+            "typical",
+            "pin",
+            "package",
+            "reference-circuit",
+            "other"
+          ]
+        },
+        "value_state": {
+          "enum": [
+            "candidate",
+            "unknown",
+            "conflict"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "assessment": {
+          "const": "extracted"
+        },
+        "review_state": {
+          "const": "requires-review"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "semantic_diagnostics": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "value_state": {
+                "const": "candidate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "value_state": {
+                "enum": [
+                  "unknown",
+                  "conflict"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "unit": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

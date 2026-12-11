@@ -74,6 +74,7 @@ class LlmProviderTests(unittest.TestCase):
         self.assertEqual(outbound["response_format"], {"type": "json_object"})
         self.assertEqual(outbound["messages"][0]["role"], "system")
         self.assertEqual(outbound["messages"][0]["content"], provider.SYSTEM_EVIDENCE_RULE)
+        self.assertEqual(json.loads(outbound["messages"][1]["content"].split("\n", 1)[1]), SCHEMA)
 
     @patch("scripts.llm_provider.urllib.request.build_opener")
     def test_timeout_is_reported_without_retry(self, build_opener):

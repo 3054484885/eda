@@ -140,7 +140,9 @@ def complete_json(request: ChatCompletionRequest) -> ChatCompletionResult:
     url = base if base.endswith("/chat/completions") else base + "/chat/completions"
     body = {
         "model": request.model,
-        "messages": [{"role": "system", "content": SYSTEM_EVIDENCE_RULE}, *[dict(m) for m in request.messages]],
+        "messages": [{"role": "system", "content": SYSTEM_EVIDENCE_RULE},
+                     {"role": "system", "content": "Required output JSON Schema:\n" + json.dumps(request.json_schema, ensure_ascii=False, allow_nan=False)},
+                     *[dict(m) for m in request.messages]],
         "response_format": {"type": "json_object"},
         "stream": False,
     }
@@ -175,8 +177,9 @@ def complete_json(request: ChatCompletionRequest) -> ChatCompletionResult:
         raise ProviderResponseError("model content must be a JSON object")
     try:
         Draft202012Validator(request.json_schema).validate(content)
-    except Exception as exc:
-        raise ProviderSchemaError("model JSON object failed caller-provided schema validation") from exc
+    except Exception:
+        # jsonschema exceptions include rejected content; do not expose that data.
+        raise ProviderSchemaError("model JSON object failed caller-provided schema validation") from None
     model = payload.get("model")
     if model is not None and not isinstance(model, str):
         model = None
