@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R123",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "6cf082993c41a08b463b738fde255822b1b1b789",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P1 datasheet page evidence",
+      "K01 source provenance",
+      "Existing JLCEDA module/library v3 consumer"
+    ],
+    "actual_consumer": "Whole-page spatial candidates are attached to existing OCR discovery report; the screen continues to withhold the component and does not create ENET pins from them.",
+    "milestones": "M0-M6/T06 remain open",
+    "next_business_consumer": "Pinout figure and package region localization, then source-vetted schematic generation; P0 normal all-D host remains open."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "input": "Existing JLCEDA ENET plus actual archived TI/ST datasheet OCR records",
+    "performed_host_steps": [],
+    "performed_local_steps": [
+      "Current screen CLI/API equality",
+      "R119 restored-store result equality",
+      "Main authority doctor and count preservation"
+    ],
+    "gaps": [
+      "No desktop host operation",
+      "No candidate geometry promoted to native pin binding",
+      "No editable schematic/PCB or fabrication output"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "愿望拆解、自主选型、成本/结构",
+      "status": "not-validated",
+      "evidence": "本轮入口仍显式提供既有ENET/OCR来源，不执行自主选型。"
+    },
+    {
+      "requirement": "可编辑SCH/PCB/BOM/制造文件",
+      "status": "not-validated",
+      "evidence": "本轮只提供前置OCR候选，不生成设计。"
+    },
+    {
+      "requirement": "原工程保锁增量改版",
+      "status": "not-validated",
+      "evidence": "未执行。"
+    },
+    {
+      "requirement": "电气/可制造/关键指标复验",
+      "status": "not-validated",
+      "evidence": "未执行。"
+    },
+    {
+      "requirement": "完整案例、演示、异常、模型记录",
+      "status": "not-validated",
+      "evidence": "有两份已见来源的OCR候选与冲突开发记录，不构成完整案例。"
+    }
+  ],
+  "official_rules_check": {
+    "status": "readable-live-page",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "period": "2026-12-03 through 2027-02-12",
+    "repository_created_at_utc": "2026-12-08T06:50:51Z",
+    "eligibility_observation": "Public repository creation is within the published window. This alone does not establish that the project itself had no pre-existing implementation.",
+    "live_page_limit": "Visible Microsoft Edge text was readable; raw HTML and a signed page snapshot were not archived."
+  },
+  "paper_alignment": {
+    "basis": "DocEDA structured page/figure and MuaLLM source return are design motivations; this geometric pairing heuristic is not a paper reproduction.",
+    "limits": "No BEIR independent qrels, Lost in the Middle position experiment, independent human pin labels or vendor-parser paper reproduction."
+  },
+  "publication_scope": {
+    "included": "Source code, schema, synthetic tests, Chinese docs, redacted aggregate measurements and exact model hashes",
+    "excluded": "Licensed original PDFs, internal record identifiers, native/OCR payloads, preview images, local stores, model files, backups and runtime logs",
+    "review": "Root reviewed implementation, contract, tests, evidence and publication scope. The public repository date was read from GitHub API; no independent human engineering review is claimed."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r123-spatial-pin-pairs.json",
+    "docs/development/evidence/eda-r123-challenge-page.json",
+    "docs/knowledge/ocr-pin-pairing-v1.md",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

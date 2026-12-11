@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R123",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "experiment": "Whole-page archived OCR -> bounded geometric mutual-nearest pin-label candidate pairs -> existing JLCEDA module screening report",
+  "algorithm": {
+    "name": "ocr-number-name-mutual-nearest-v1",
+    "number_pattern": "ASCII 1-3 digits",
+    "name_pattern": "single uppercase ASCII token, 1-16 characters",
+    "vertical_center_delta_max": "1.5 * max token height",
+    "horizontal_bbox_gap_max": "8 * max token height",
+    "score": "normalized vertical delta + normalized horizontal gap",
+    "tie_epsilon": 0.1,
+    "budgets": {
+      "items": 20000,
+      "numbers": 512,
+      "candidate_edges": 8192,
+      "retained_candidates_per_number": 16
+    }
+  },
+  "actual_sources": [
+    {
+      "case": "TI TPS62160",
+      "source_sha256": "abc824ca04ee985ede3a513172ccdd2a42c8e1fdcfc3af5acdbe2c1af31aaa72",
+      "page": 4,
+      "counts": {
+        "candidate_edges": 45,
+        "mutual_nearest": 21,
+        "name_tokens": 34,
+        "number_tokens": 30,
+        "unresolved": 9
+      },
+      "figure_area_mutual_candidates": 13,
+      "conflict": "图形候选3→N3；同页原生功能表3→EN；整页表头另候选1→NO."
+    },
+    {
+      "case": "ST L7985",
+      "source_sha256": "c5888b437dbd52004437f958d3f41e5f6ab580986820c26a7c5ccefe670e1fde",
+      "page": 4,
+      "counts": {
+        "candidate_edges": 12,
+        "mutual_nearest": 6,
+        "name_tokens": 25,
+        "number_tokens": 15,
+        "unresolved": 9
+      },
+      "figure_area_mutual_candidates": 0,
+      "observation": "6个互选候选均处于图下原生文字/表格区；图内号码漏识别没有被恢复。"
+    }
+  ],
+  "no_new_model_inference": true,
+  "development_sources_seen_in_prior_stages": true,
+  "model_config": {
+    "adapter_sha256": "80046e8f8b7a8010e5cf55999d2e66b7a61f24f5dadcd0f1c7fdd9853b885f78",
+    "engine": "RapidOCR",
+    "engine_version": "3.10.1",
+    "model_assets": [
+      {
+        "bytes": 9929594,
+        "path": "PP-OCRv6_det_small.onnx",
+        "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+      },
+      {
+        "bytes": 585532,
+        "path": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+        "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
+      },
+      {
+        "bytes": 21234383,
+        "path": "PP-OCRv6_rec_small.onnx",
+        "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+      }
+    ],
+    "model_manifest_sha256": "964969ac3aba2259f6d9331eccf40f31c598b0f3277b84a29c1dd5dce299980b",
+    "provider": "CPUExecutionProvider",
+    "runtime": "onnxruntime",
+    "runtime_config_sha256": "f2de0a71625eec673f4d776d941d58fc6c4e36df00435a71bea1dfd41992b35c",
+    "runtime_version": "1.32.0",
+    "schema_sha256": "1157822cfb2283c43a1036d6fa3ad1cbfbe50b365fc6e95a715e4ba109a5423d"
+  },
+  "consumer": {
+    "cli_api_equal": true,
+    "r119_restored_result_equal": true,
+    "authority_records": 610,
+    "authority_units": 6181,
+    "doctor_ok": true,
+    "module": {
+      "boundary_nets": 3,
+      "external_components": 51,
+      "selected_components": 1,
+      "withheld_components": 1
+    },
+    "spatial_pairs_are_diagnostic_only": true
+  },
+  "validation": {
+    "new_pairing_tests": "7 passed",
+    "discovery_regression": "8 passed",
+    "package_consumer": "6 passed",
+    "screen_regression": "4 passed",
+    "combined_unittest_invocation": "Initial direct module-name invocation failed because tests are not importable as a package; repository-supported discover invocations passed separately.",
+    "full_suite": "running; no result yet"
+  },
+  "limits": [
+    "No independent gold labels, human review, blind family or recognition accuracy.",
+    "Full-page neighbors create false pairs from tables/captions and merge package instances; score is not calibrated confidence.",
+    "No automatic pinout figure region, package grouping, electrical mapping, complete pin set or source eligibility validation.",
+    "Candidate pair report does not alter module screening pins; JLCEDA host steps none.",
+    "No schematic/PCB generation, simulation, manufacturing, four-layer case or lock-preserving revision; M0-M6/T06 open."
+  ],
+  "private_artifacts": "D:/gptwork/eda-core/eda/.runtime/r123 and prior R122 OCR stores; originals/payloads/backups are not published",
+  "official_rule_check": {
+    "status": "readable_live_page",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "summary": "Microsoft Edge exposed the official challenge definition, schedule, AI Agent model-record requirements, repository/test/demo requirements and project originality rules."
+  }
+}

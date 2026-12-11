@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R123",
+  "title": "整页 OCR 分离脚号与名称的空间候选",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "在既有嘉立创模块筛查报告中暴露全页OCR空间候选，不将其提升为引脚映射或设计许可。",
+  "work_completed": [
+    "新增有版本JSON合同的脚号/名称互近候选生成，保留候选、几何分数、歧义和原OCR item身份。",
+    "候选能力接入整页OCR发现输出；模块v3消费者仍不从这些候选生成引脚映射。",
+    "用已归档TI/ST实际OCR页复核支持/失败边界，未重跑模型；TI 21条互选含图形和表格混合，ST 6条均在图下文本区。",
+    "嘉立创现有筛查CLI/API一致、R119恢复库重算一致；主库610记录/6181单元且doctor通过。"
+  ],
+  "problems": [
+    "整页邻近会把PIN表头1→NO.误作候选，TI图中OCR 3→N3与同页文字表3→EN冲突。",
+    "ST图中数字缺失时几何算法不能恢复，互选集中在图下表格文字；TI页面多个封装共享重复号码。",
+    "现有几何候选没有图框定位、封装实例分组或独立针脚真值，不能转为原理图输入。",
+    "首个多模块unittest直接导入命令因测试目录不可包导入而失败；改用项目要求的discover入口后各分项通过。"
+  ],
+  "solutions": [
+    "将每条关系保留为candidate-unreviewed；同距、共享近邻和非互选显式分类。",
+    "为预算和结果结构新增版本化JSON Schema，超限明确失败，保留小写OCR和未支持格式在源页。",
+    "同页原生PIN表只用来发现矛盾，不充当独立人工标签，不依据目标ENET名称择优。"
+  ],
+  "validation": [
+    "新增7项几何/边界/schema测试通过；整页发现8项、封装消费者6项、模块筛查4项回归通过。",
+    "当前真实模块CLI/API输出一致，R119恢复库重算一致，主库doctor通过。",
+    "完整行为回归：unittest discover运行954项，全部通过，退出码0，用时646.823秒。",
+    "2026-12-11经Microsoft Edge读取官方赛题正文与项目/提交/模型规则；公开仓库API记录created_at为2026-12-08T06:50:51Z，在公布赛期内。"
+  ],
+  "remaining_limits": [
+    "No independent gold labels, human review, blind family or recognition accuracy.",
+    "Full-page neighbors create false pairs from tables/captions and merge package instances; score is not calibrated confidence.",
+    "No automatic pinout figure region, package grouping, electrical mapping, complete pin set or source eligibility validation.",
+    "Candidate pair report does not alter module screening pins; JLCEDA host steps none.",
+    "No schematic/PCB generation, simulation, manufacturing, four-layer case or lock-preserving revision; M0-M6/T06 open."
+  ],
+  "research_basis": [
+    "DocEDA文字/版面/图示分层及MuaLLM原文回查是工程启发；阈值和互近算法未由论文验证。",
+    "无新增BEIR独立检索标签、Lost in the Middle位置实验或独立逐脚标注。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r123-spatial-pin-pairs.json",
+    "docs/development/evidence/eda-r123-challenge-page.json",
+    "docs/development/audits/eda-r123-alignment.json",
+    "docs/knowledge/ocr-pin-pairing-v1.md"
+  ],
+  "next_goals": [
+    "先按数据手册图框/封装分开候选，再对每个图框配号；增加独立人工逐脚标签和非目标版式测试。",
+    "继续真实嘉立创专业版正常全D宿主、可编辑原理图与PCB、四层电源样例和制造/锁定改版闭环。"
+  ]
+}

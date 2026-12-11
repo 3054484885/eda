@@ -13,6 +13,7 @@ import kb
 import library_page_store as common
 import ocr_candidates as ocr
 import ocr_pin_labels as labels
+import ocr_pin_pairing as pairing
 from verify_jlceda_probe import require
 
 ALGORITHM='numbered-label-connected-groups-v1'
@@ -137,12 +138,15 @@ def build(root,ocr_record_id):
             preview_record_id=page['preview_record_id'],producer=deepcopy(payload['producer']),
             clusters=clusters,selected_region=selected,
             package_context=caption_context(page['items'],clusters),
+            spatial_pin_pairs=pairing.discover(page['items']),
             state='unique-candidate' if selected is not None else 'ambiguous' if len(clusters)>1 else 'insufficient-labels',
             unparsed_item_ids=[item['id'] for item in page['items'] if not labels.parse_numbered_label(item['text'])],
             rebuilt_unit_count=len(units),assessment='candidate-unreviewed',
             physical_mapping='not-proven',design_use='not-authorized',
-            implementation=dict(discovery=kb.file_digest(Path(__file__)),labels=kb.file_digest(Path(labels.__file__))),
+            implementation=dict(discovery=kb.file_digest(Path(__file__)),labels=kb.file_digest(Path(labels.__file__)),
+                                pairing=kb.file_digest(Path(pairing.__file__))),
             limitations=['Only literal colon-separated numbered labels; tables and ordinary numbered text can be false positives.',
                 'No figure classification, package applicability, wire topology, hidden pins or OCR correction.',
                 'Groups are geometric text candidates; singletons and multiple groups prevent automatic selection.',
+                'Spatial number/name candidates are mutual-nearest geometry only; whole-page text from tables and captions can be misleading.',
                 'No target ENET, MPN or expected answers used to select a region.'])
