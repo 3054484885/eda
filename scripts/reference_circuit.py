@@ -160,6 +160,7 @@ def main():
     sub=p.add_subparsers(dest='command',required=True)
     add=sub.add_parser('ingest');add.add_argument('--input',required=True,type=Path);add.add_argument('--uri',required=True)
     run=sub.add_parser('compare');run.add_argument('--plan',required=True,type=Path);run.add_argument('--output',required=True,type=Path);run.add_argument('--historical',action='store_true')
+    export=sub.add_parser('resolve');export.add_argument('--record-id',required=True);export.add_argument('--output',required=True,type=Path)
     args=p.parse_args()
     try:
         root=em.d_path(args.root)
@@ -167,10 +168,16 @@ def main():
         else:
             output=em.d_path(args.output)
             require(not output.is_relative_to(root) and not output.exists(),'New output outside authority store required')
-            plan=common.parse_json(em.limited_bytes(em.d_path(args.plan),MAX_BYTES),MAX_BYTES)
-            value=compare(root,plan,require_active=not args.historical)
+            if args.command=='resolve':
+                value=resolve(root,args.record_id)
+            else:
+                plan=common.parse_json(em.limited_bytes(em.d_path(args.plan),MAX_BYTES),MAX_BYTES)
+                value=compare(root,plan,require_active=not args.historical)
             with output.open('xb') as f:f.write(eb.encode(value))
-            result=dict(topology=value['topology']['state'],coverage=value['coverage'],design_use=value['design_use'])
+            result=(dict(record_id=value['record_id'],assessment=value['candidate']['assessment'],
+                         transcription_verification=value['transcription_verification'],design_use=value['design_use'])
+                    if args.command=='resolve' else
+                    dict(topology=value['topology']['state'],coverage=value['coverage'],design_use=value['design_use']))
         print(json.dumps(dict(ok=True,**result)))
     except (ValueError,OSError,KeyError,TypeError,RuntimeError,RecursionError,ValidationError,subprocess.SubprocessError) as exc:
         print(json.dumps(dict(ok=False,error=type(exc).__name__,message=str(exc)[:512])));raise SystemExit(1) from None

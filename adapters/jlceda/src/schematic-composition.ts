@@ -1,6 +1,7 @@
 /** Explicit module assembly for the existing native emitter; no placement or routing solver. */
 import {validateSchematicSourcePlan, type SchematicSourcePlan} from './schematic-source.js';
 import {resolveSchematicSourceInput, type EnetSchematicEvidence} from './schematic-enet-source.js';
+import {resolveReferenceSchematicSource, type ReferenceSchematicEvidence} from './reference-schematic-source.js';
 
 type Obj=Record<string,unknown>;
 type Point=[number,number];
@@ -101,7 +102,10 @@ export function composeSchematicModules(value:unknown):SchematicCompositionResul
   return {plan,bindings,state:'candidate',host_verification:'not-run',electrical_verification:'not-run'};
 }
 
-export function resolveSchematicProjectInput(value:unknown):{plan:SchematicSourcePlan;composition:SchematicCompositionResult|null;evidence?:EnetSchematicEvidence} {
+export function resolveSchematicProjectInput(value:unknown):{plan:SchematicSourcePlan;composition:SchematicCompositionResult|null;evidence?:EnetSchematicEvidence;reference_evidence?:ReferenceSchematicEvidence} {
+  if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-reference-schematic-plan'){
+    const {plan,evidence}=resolveReferenceSchematicSource(value);return {plan,composition:null,reference_evidence:evidence};
+  }
   if(value&&typeof value==='object'&&(value as Obj).kind==='jlceda-schematic-composition-plan'){
     const composition=composeSchematicModules(value);return {plan:composition.plan,composition};
   }

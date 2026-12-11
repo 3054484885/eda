@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R134",
+  "title": "参考候选拓扑接入正式原理图生成器与契约修复",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "显式参考拓扑驱动单页预览，保留来源与工程限制；不关闭P2或完整参赛目标。",
+  "work_completed": [
+    "Python增加只读resolve CLI，复用现有候选/父链/PDF区域验证，输出不覆盖且在权威库外。",
+    "TS正式生成器接受参考候选与完整引脚绑定，网络成员仅从候选派生；来源区域与逐脚证据保留。",
+    "两种不同网络分区通过正式CLI；三器件七逻辑脚真实专业版首次与保存销毁重开对账匹配。"
+  ],
+  "problems": [
+    "候选与手填网络成员存在双份权威风险。",
+    "AI审查发现URN基址与文件相对引用不兼容，旧测试改写契约掩盖了发布问题。",
+    "图面距离不合格，且来源resolve与生产worker之间仍有连续有效性缺口。"
+  ],
+  "solutions": [
+    "候选成为唯一成员来源，缺失/重复映射、未知网络与几何短路在输出前拒绝。",
+    "正式Schema改用候选URN，测试直接验证未修改的契约及非法嵌套状态。",
+    "保留图面失败与未认证状态，下一工作包接既有worker，不以预览结果代替工程验收。"
+  ],
+  "validation": [
+    "最终Python全量983/983，638.699秒、exit0；契约专项4/4、0.815秒。",
+    "TS389/389、23708.1002ms、exit0；覆盖不同网络分区与未知/重复/精确脚号等失败路径。",
+    "实际宿主首次/重开均3器件7逻辑脚声明匹配，saved true、pendingDocs空；严格格式0错误/0警告/1INFO，3会话关闭；原生图面失败。"
+  ],
+  "remaining_limits": [
+    "参考候选来自显式转录；符号、位置和路线仍由调用者声明，无自动识别/布局/布线验收。",
+    "独立TS入口不认证record id；Python单独resolve未跨生成及宿主持有来源锁，正式证据worker接入待完成。",
+    "仅顶层参考输入；组合模块内参考来源、单端网络、未知脚和旋转实例尚不支持。",
+    "真实案例三器件七逻辑脚，图面距离仍不合格；物理TAB、封装、工况未确认，BOM/PCB禁用。",
+    "无模型准确率/独立标注、真实四层板、模块迁移、仿真制造及原工程保锁验收；全宿主缓存全D边界未证明。"
+  ],
+  "research_basis": [
+    "DocEDA motivates linked document/topology representations; this batch connects explicit topology to a host generator.",
+    "No DocEDA extraction algorithm reproduction or new MuaLLM/BEIR/Lost in the Middle/Hardware Descriptions evaluation."
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r134-reference-source.json",
+    "docs/eda/reference-topology-source-r134.md",
+    "contracts/reference-schematic-source-v1.schema.json",
+    "docs/development/audits/eda-r134-alignment.json"
+  ],
+  "next_goals": [
+    "参考候选接入现有证据worker，持续检查依赖并归档生成回执。",
+    "通用符号映射/位置与走线求解、真实识别评测、四层板和完整闭环继续开放。"
+  ]
+}

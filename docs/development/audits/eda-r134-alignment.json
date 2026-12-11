@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R134",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "22fb3b9314dae78e5d76366601efb6606a28ce43",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "Python evidence resolution",
+      "TS reference topology compiler",
+      "P2 editable reference schematic"
+    ],
+    "actual_consumer": "Existing formal TS generator derives network members from candidate, one real host preview roundtrip.",
+    "milestones": "P0-P4 and M0-M6 open; graphical acceptance failed.",
+    "next_business_consumer": "Integrate existing evidence worker with reference candidates and preserve authenticated dependencies through generation/archive."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "actual": "matching-candidate; differences empty; saved true; pendingDocs empty",
+    "gaps": [
+      "参考候选来自显式转录；符号、位置和路线仍由调用者声明，无自动识别/布局/布线验收。",
+      "独立TS入口不认证record id；Python单独resolve未跨生成及宿主持有来源锁，正式证据worker接入待完成。",
+      "仅顶层参考输入；组合模块内参考来源、单端网络、未知脚和旋转实例尚不支持。",
+      "真实案例三器件七逻辑脚，图面距离仍不合格；物理TAB、封装、工况未确认，BOM/PCB禁用。",
+      "无模型准确率/独立标注、真实四层板、模块迁移、仿真制造及原工程保锁验收；全宿主缓存全D边界未证明。"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Wish/autonomous selection/cost/structure",
+      "status": "not-validated",
+      "evidence": "Reference topology compiler advances editable SCH preview only; full objective remains open."
+    },
+    {
+      "requirement": "Editable SCH PCB BOM manufacturing",
+      "status": "not-validated",
+      "evidence": "Reference topology compiler advances editable SCH preview only; full objective remains open."
+    },
+    {
+      "requirement": "Locked incremental change",
+      "status": "not-validated",
+      "evidence": "Reference topology compiler advances editable SCH preview only; full objective remains open."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key metrics",
+      "status": "not-validated",
+      "evidence": "Reference topology compiler advances editable SCH preview only; full objective remains open."
+    },
+    {
+      "requirement": "Three runnable hardware cases/demo/model records",
+      "status": "not-validated",
+      "evidence": "Reference topology compiler advances editable SCH preview only; full objective remains open."
+    }
+  ],
+  "official_rules_check": {
+    "status": "fetch-no-usable-content",
+    "date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "method": "No new rules fetch in R134; R133 fetch returned no usable content. Existing R123 baseline retained, no fresh rules confirmation.",
+    "baseline_ref": "docs/development/evidence/eda-r123-challenge-page.json"
+  },
+  "paper_alignment": {
+    "basis": "DocEDA motivates linked document/topology representations; this batch connects explicit topology to a host generator.",
+    "limits": "No DocEDA extraction algorithm reproduction or new MuaLLM/BEIR/Lost in the Middle/Hardware Descriptions evaluation."
+  },
+  "publication_scope": {
+    "included": "Python resolve CLI/tests, TS reference compiler/tests, JSON contract and Chinese reports",
+    "excluded": "Private documents, runtime, generated projects and PNGs",
+    "review": "Root integration review plus independent AI code review; contract blocker fixed; no human engineering qualification."
+  },
+  "cleanup": {
+    "owned_sessions_closed": 3,
+    "evidence_preserved": true,
+    "global_home_unchanged": true,
+    "scope": "Three owned EDA sessions closed; no downloads. Runtime evidence retained; no broad deletion or global config change."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r134-reference-source.json",
+    "docs/eda/reference-topology-source-r134.md",
+    "contracts/reference-schematic-source-v1.schema.json"
+  ]
+}

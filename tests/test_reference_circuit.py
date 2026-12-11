@@ -65,6 +65,26 @@ class ReferenceTests(unittest.TestCase):
         p['reference_record_id']=ref.ingest(self.root,self.path,'test://unknown')['record_id']
         self.assertEqual(ref.compare(self.root,p)['topology']['state'],'unresolved')
 
+    def test_resolve_cli_exports_active_source_without_overwrite_or_authority_write(self):
+        out=self.folder/'resolved-reference.json'
+        cmd=[sys.executable,str(Path(ref.__file__)),'--root',str(self.root),'resolve',
+             '--record-id',self.rid,'--output',str(out)]
+        done=subprocess.run(cmd,capture_output=True)
+        self.assertEqual(done.returncode,0,done.stdout)
+        self.assertEqual(eb.read_json(out),ref.resolve(self.root,self.rid))
+        self.assertEqual(eb.read_json(out)['candidate'],self.candidate)
+        before=out.read_bytes()
+        self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+        self.assertEqual(out.read_bytes(),before)
+        cmd[-1]=str(self.root/'forbidden.json')
+        self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+        self.assertFalse((self.root/'forbidden.json').exists())
+        old=self.folder/'replacement';old.write_bytes(b'revised source')
+        kb.add(self.root,old,'test://revised-source',kind='document',supersedes=[self.sid])
+        out.unlink();cmd[-1]=str(out)
+        self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+        self.assertFalse(out.exists())
+
     def test_wrong_page_region_duplicate_and_promoted_candidate_refused_before_write(self):
         count=len(list((self.root/'records').glob('*.json')))
         cases=[]
