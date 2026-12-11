@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R129",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "a2dccd1f78f2e54b75d5e26ef0f83ac8cfebc14f",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P0 official-host persistence and readback",
+      "M0-M6 platform prerequisite",
+      "TypeScript host adapter identity reconciliation"
+    ],
+    "actual_consumer": "Existing schematic CLI --plan now runs stable official capture then generated-ID declaration comparison; real function/CLI candidate match on synthetic fixture.",
+    "milestones": "P0 remains open because complete semantic reconciliation and full D-drive runtime boundary are unproven; M0-M6 not accepted.",
+    "next_business_consumer": "Identity-preserving reference-circuit schematic and SCH/PCB/BOM handoff; diagnose or control reannotation before accepting locked edits."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "performed_host_steps": [
+      "Official isolated existing synthetic project open/activate",
+      "Production tree/schematic capture first rejected null PCB and local library shapes",
+      "TS/Python bounded shape compatibility synchronized",
+      "Production function then CLI match by generated Unique ID",
+      "Inner Python structural replay passes; sessions destroyed"
+    ],
+    "gaps": [
+      "One synthetic fixture; no real reference-circuit recognition, real power design, PCB/DRC/manufacturing or lock-preserving change acceptance.",
+      "Wrapper lacks independent JSON archival/recompute consumer; existing inner observation independently checked.",
+      "No reannotation prevention/rollback or structured failed-host before/after payload.",
+      "Null/local namespace profiles preserve declarations, not engineering qualification; full D-only host filesystem behavior unproven.",
+      "Initial raw tree-rejection report was overwritten by diagnostic rerun; its error summary and prior hash remain in initial evidence history only, not recoverable original raw evidence."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Product wish decomposition, autonomous selection, cost and structure constraints",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Editable schematic, PCB, BOM and manufacturing files",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Incremental change preserving locked original constraints",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key-metric revalidation",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    },
+    {
+      "requirement": "Chinese documentation, continuous Git record, three runnable cases, demo and model records",
+      "status": "not-validated",
+      "evidence": "One fresh synthetic two-component/four-pin roundtrip only; original full requirement not accepted."
+    }
+  ],
+  "official_rules_check": {
+    "status": "current-stage-fetch-failed",
+    "observed_date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "access_method": "web open returned no usable page content in this session; no current rules text obtained.",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "limit": "Requirement mapping retains prior captured same-date baseline; no fresh confirmation of official rules."
+  },
+  "paper_alignment": {
+    "basis": "Engineering reconciliation of explicit plan and platform output. Source identity and failure retention support evidence architecture.",
+    "limits": "No paper reproduction or model extraction/accuracy evaluation; governance/JSON/TS are engineering decisions."
+  },
+  "publication_scope": {
+    "included": "TS/Python validators/schema, existing CLI consumer, meaningful failure tests and stage summaries.",
+    "excluded": "Original host envelopes, derived netlists, runtime logs, licensed documents, caches.",
+    "review": "Root direct implementation/runtime review; no independent human or usable AI code review."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r129-production-consumer.json",
+    "docs/architecture/capability-delivery.md",
+    "docs/development/evidence/eda-r123-challenge-page.json"
+  ]
+}

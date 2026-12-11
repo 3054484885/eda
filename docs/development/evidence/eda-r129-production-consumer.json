@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R129",
+  "status": "in_progress",
+  "baseline": "a2dccd1f78f2e54b75d5e26ef0f83ac8cfebc14f",
+  "implementation": "Existing schematic CLI --plan and observeGeneratedSchematic compose validated capture with generated-ID declaration comparator; raw export retained; no retry.",
+  "tests": {
+    "typescript": {
+      "passed": 372,
+      "failed": 0,
+      "duration_ms": 23761.8377,
+      "exit_code": 0
+    },
+    "python": {
+      "passed": 966,
+      "failed": 0,
+      "duration_seconds": 675.439,
+      "exit_code": 0,
+      "earlier_attempt": "Interrupted with ERRORs and no terminal result; retained, not passed."
+    }
+  },
+  "private_evidence": [
+    {
+      "path": ".runtime/r129/adapter-final.exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+      "bytes": 3
+    },
+    {
+      "path": ".runtime/r129/adapter-final.log",
+      "sha256": "7bf8e8d0bd6409cb023115cfa3a095da74789ec420a8e9576b4edbb4ec19ecf0",
+      "bytes": 34721
+    },
+    {
+      "path": ".runtime/r129/adapter-release.exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+      "bytes": 3
+    },
+    {
+      "path": ".runtime/r129/adapter-release.log",
+      "sha256": "01ee661f96e1fb570d640deb5c1a2c9bf9ca64164bc291c6e5b9b82ac55387ab",
+      "bytes": 34694
+    },
+    {
+      "path": ".runtime/r129/adapter-tests.exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+      "bytes": 3
+    },
+    {
+      "path": ".runtime/r129/adapter-tests.log",
+      "sha256": "911c0f2b65611f05c71fdc9feabc31de31e607dc05bf5ec46d31ca57f9ede9d6",
+      "bytes": 34466
+    },
+    {
+      "path": ".runtime/r129/capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r129/full-tests.log",
+      "sha256": "ae2a0dd3c22c7e7db23619eb921ddb0044e6b3fb0752aa913a81040a6f314cb0",
+      "bytes": 109687
+    },
+    {
+      "path": ".runtime/r129/production-consumer-capture.json",
+      "sha256": "1cee13708a9a9ed6a73172874e2323c383aa78b52c1ffa83670ded31d48c4b07",
+      "bytes": 6872
+    },
+    {
+      "path": ".runtime/r129/production-consumer-close.json",
+      "sha256": "01715c5af6c54a81f0f47521f1e9bfb975a8f9f45b6b24dec64d82f7255088a5",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r129/production-consumer-comparison.json",
+      "sha256": "ee2f058bf7daf463d71ad191136b51582a9d776cc08adc7c7bb19d2acee60e66",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r129/production-consumer-open.json",
+      "sha256": "935b4a07890c68957611cbf57920d868b2f75598df93d7162b3305753db9d61a",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r129/production-metadata-rejection.json",
+      "sha256": "4e5b9813a8b17fe432d6389a596fa8026a6ba52578a9610a1ee5d09d9a36d7c6",
+      "bytes": 141036
+    },
+    {
+      "path": ".runtime/r129/production-report.json",
+      "sha256": "4e5b9813a8b17fe432d6389a596fa8026a6ba52578a9610a1ee5d09d9a36d7c6",
+      "bytes": 141036
+    },
+    {
+      "path": ".runtime/r129/requirement-diagnostic.log",
+      "sha256": "b3b738686446c62be2de1b706db9776d58282b057b62746ed3b0e0fbe87603f5",
+      "bytes": 2945
+    },
+    {
+      "path": ".runtime/r129/run-host.mjs",
+      "sha256": "61b7a97c994a631aa0051cc0c933be20c6fce56a4a813c33cd654f1ac8e65cd9",
+      "bytes": 3927
+    },
+    {
+      "path": ".runtime/r129-final/capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r129-final/observation.json",
+      "sha256": "ae8d174a126b30328ae9d7b1dc1311aa4f9e541774c026b102e84b6f6b7c631a",
+      "bytes": 139989
+    },
+    {
+      "path": ".runtime/r129-final/production-consumer-capture.json",
+      "sha256": "67facf7b0fc9a2ec5a2e828a46c83b56d32ee4e2d9305461ff6f0b0287e9ab08",
+      "bytes": 6872
+    },
+    {
+      "path": ".runtime/r129-final/production-consumer-close.json",
+      "sha256": "3190e504ec605704155c427626ee37c94b684a739bf7d30ae9210772e34a5a0c",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r129-final/production-consumer-comparison.json",
+      "sha256": "ee2f058bf7daf463d71ad191136b51582a9d776cc08adc7c7bb19d2acee60e66",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r129-final/production-consumer-open.json",
+      "sha256": "5f5b8ff23693f917c4e20c2b5bd9a3e965ea72d85bea1ffc8ee7b723028ea6c0",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r129-final/production-report.json",
+      "sha256": "67f3ea52b55a42cd31dd3712edb9ed031ef9728225bfb394c0de706b96c8daaf",
+      "bytes": 143392
+    },
+    {
+      "path": ".runtime/r129-final/run-host.mjs",
+      "sha256": "868555443ce6ba9cef9888e87452540b4209b44d5b7adba8ebe2a0f119a6e783",
+      "bytes": 3935
+    },
+    {
+      "path": ".runtime/r129-cli/capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r129-cli/cli-process.json",
+      "sha256": "e066b4ba30f5e89cfa8fdb5e0827db02899719d206cba77a4cc64f04d9a1a429",
+      "bytes": 867
+    },
+    {
+      "path": ".runtime/r129-cli/cli-report.json",
+      "sha256": "b9a7b6238260af087270cb0cb8db752ca9dc9348a5c7ef52d90142dfbf231ab1",
+      "bytes": 144003
+    },
+    {
+      "path": ".runtime/r129-cli/final-sessions.json",
+      "sha256": "703f74120a999b48870e896177a35b3c8e2b623b70176c792c3782b8647924de",
+      "bytes": 4499
+    },
+    {
+      "path": ".runtime/r129-cli/inner-observation.json",
+      "sha256": "2cd5c2f27ef1b7a041d600af99b1999da2cadc5a66c76b0248aaf8f8c3372f34",
+      "bytes": 140590
+    },
+    {
+      "path": ".runtime/r129-cli/production-consumer-capture.json",
+      "sha256": "6b822a3487571e3d1d38c96b77ad4e8a93284e9d827bf5dbe5d8cafd85d1013e",
+      "bytes": 6872
+    },
+    {
+      "path": ".runtime/r129-cli/production-consumer-close.json",
+      "sha256": "5119006f6c539d15db675d755dd14121f1089985ab6ef04d8b298f173c670ab6",
+      "bytes": 275
+    },
+    {
+      "path": ".runtime/r129-cli/production-consumer-comparison.json",
+      "sha256": "ee2f058bf7daf463d71ad191136b51582a9d776cc08adc7c7bb19d2acee60e66",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r129-cli/production-consumer-open.json",
+      "sha256": "6548edca3aa5bb937bd6e21f2675ac19ff88a11d97d291c565108ad6ca45ca3a",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r129-cli/production-report.json",
+      "sha256": "072b5a1dc5b5caac1fb28582de90e9a21586514dfa0f69bcba176c11873d2777",
+      "bytes": 144002
+    },
+    {
+      "path": ".runtime/r129-cli/python-verifier.json",
+      "sha256": "16ad2120ec418672359baecd4bc58ec8ec1543d6c7fd2c5c43d8316d8b1ac8d6",
+      "bytes": 784
+    },
+    {
+      "path": ".runtime/r129-cli/run-host.mjs",
+      "sha256": "96d15cb4b81451b1d7401f0738c50578e67474b281ad8ae5cc95fb81bddd9f7a",
+      "bytes": 4384
+    },
+    {
+      "path": ".runtime/r129-negative/capture.js",
+      "sha256": "76952b21eacdf0a889a6f762875284e4212d5c05a2db067cc003756fb071d80c",
+      "bytes": 1360
+    },
+    {
+      "path": ".runtime/r129-negative/cli-process.json",
+      "sha256": "61478a530b650542b95f2609016685d645df3e03c1ead5466c02c0b99b12bafc",
+      "bytes": 868
+    },
+    {
+      "path": ".runtime/r129-negative/cli-report.json",
+      "sha256": "87fefbbea90387655505c6a8966972a26cfa2765d5f86afc1548a90cc1690a56",
+      "bytes": 144947
+    },
+    {
+      "path": ".runtime/r129-negative/inner-observation.json",
+      "sha256": "2a3dd0bb0c0cc8473030046e5f953cf4731e5e84ed749fb698ea0f14e81fd388",
+      "bytes": 141195
+    },
+    {
+      "path": ".runtime/r129-negative/negative-summary.json",
+      "sha256": "f1ab4dafbcf6429d3c0760bac0ee9cfecbe5fc071c702482b703767fa682418f",
+      "bytes": 404
+    },
+    {
+      "path": ".runtime/r129-negative/production-consumer-capture.json",
+      "sha256": "0b82b9cf7dbfc944c0a302f978f8abbf168b50b64014c081c1e31cc0dd2f5db1",
+      "bytes": 6872
+    },
+    {
+      "path": ".runtime/r129-negative/production-consumer-close.json",
+      "sha256": "7c7775248544e979d917d0f000fdd9efd2986ffa2df901b366828a61e1c07595",
+      "bytes": 274
+    },
+    {
+      "path": ".runtime/r129-negative/production-consumer-comparison.json",
+      "sha256": "ee2f058bf7daf463d71ad191136b51582a9d776cc08adc7c7bb19d2acee60e66",
+      "bytes": 1226
+    },
+    {
+      "path": ".runtime/r129-negative/production-consumer-open.json",
+      "sha256": "e8fba09c22824db15a002d43494d1d3291efd863d715e7e16f0213746132d1b2",
+      "bytes": 366
+    },
+    {
+      "path": ".runtime/r129-negative/production-report.json",
+      "sha256": "1eec87e98fd99357e082f9044ea03f879a195df46c22a382ddc89376d200e710",
+      "bytes": 144946
+    },
+    {
+      "path": ".runtime/r129-negative/python-verifier.json",
+      "sha256": "16ad2120ec418672359baecd4bc58ec8ec1543d6c7fd2c5c43d8316d8b1ac8d6",
+      "bytes": 784
+    },
+    {
+      "path": ".runtime/r129-negative/run-host.mjs",
+      "sha256": "15b96632a0a98f0b090c1564cf0ce6abf663407dcb0b56831a42ee0647ca6daf",
+      "bytes": 4365
+    },
+    {
+      "path": ".runtime/r129-negative/swapped-plan.json",
+      "sha256": "4132b47e8056460eeb2108e7e5b756eccf2e194d28fe33b10ef7cf198e140520",
+      "bytes": 1184
+    },
+    {
+      "path": ".runtime/r129/full-final.log",
+      "sha256": "41e3227469811d193f20b11b18f96b3188fc103c962d8bb2f68ff9834d83d605",
+      "bytes": 159540
+    },
+    {
+      "path": ".runtime/r129/full-final.exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+      "bytes": 3
+    }
+  ],
+  "limits": [
+    "One synthetic fixture; no real reference-circuit recognition, real power design, PCB/DRC/manufacturing or lock-preserving change acceptance.",
+    "Wrapper lacks independent JSON archival/recompute consumer; existing inner observation independently checked.",
+    "No reannotation prevention/rollback or structured failed-host before/after payload.",
+    "Null/local namespace profiles preserve declarations, not engineering qualification; full D-only host filesystem behavior unproven.",
+    "Initial raw tree-rejection report was overwritten by diagnostic rerun; its error summary and prior hash remain in initial evidence history only, not recoverable original raw evidence."
+  ],
+  "host_attempt_history": [
+    {
+      "state": "incomplete",
+      "error": "Project tree preflight unavailable",
+      "tree_error": "Invalid board or dependencies",
+      "observation": "Actual official project tree contains Board.schematic and pcb:null; existing strict tree validator rejects before schematic capture. Private direct probe matches, not production success."
+    },
+    {
+      "state": "incomplete",
+      "error": "Invalid/duplicate component or unknown metadata shape",
+      "evidence": ".runtime/r129/production-metadata-rejection.json",
+      "raw_observation": "symbol libraryUuid empty with nonempty uuid and footprint exactly {uuid:\"\"}; TS/Python explicit shapes now supported."
+    }
+  ],
+  "host_result": {
+    "state": "matching-candidate",
+    "scope": "Production function and CLI both executed in official 4.1.117 synthetic fixture. CLI exit 0; two components/four pins; no differences.",
+    "function_report": ".runtime/r129-final/production-report.json",
+    "cli_report": ".runtime/r129-cli/cli-report.json",
+    "independent_inner_verifier": "scripts/verify_jlceda_schematic.py --report .runtime/r129-final/observation.json -> contract_consistent true, observed; wrapper not independently replayed."
+  },
+  "all_preserved_owned_sessions_closed": true,
+  "preserved_owned_sessions": 3,
+  "negative_host_result": {
+    "state": "different",
+    "differences": [
+      {
+        "component_id": "gge05f0b605a282056d",
+        "pin_number": null,
+        "field": "Designator",
+        "expected": "X2",
+        "actual": "X1"
+      },
+      {
+        "component_id": "ggea3863be399964549",
+        "pin_number": null,
+        "field": "Designator",
+        "expected": "X1",
+        "actual": "X2"
+      }
+    ],
+    "exit_code": 1
+  }
+}

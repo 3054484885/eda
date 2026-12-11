@@ -77,7 +77,7 @@ test('missing page arrays, unsupported node, wrong parent and duplicate IDs are 
     (p) => { p.data[1].uuid = 'pcb-1'; },
     (p) => { p.data[1].itemType = 'Unsupported'; },
     (p) => { p.data[0].pcb.parentProjectUuid = 'wrong'; },
-    (p) => { p.data[0].pcb = null; },
+    (p) => { delete p.data[0].pcb; },
     (p) => { p.itemType = ['Project']; },
     (p) => { p.itemType = { value: 'Project' }; },
   ]) {
@@ -142,4 +142,14 @@ test('false success, stale tree and timeout produce incomplete raw evidence with
       assert.equal(result.invocation.result.stdout, invocation.stdout);
     }
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+
+test('observed schematic-only board preserves explicit null PCB; missing or malformed PCB still rejects',()=>{
+ const v=observed();v.before.data[0].pcb=null;v.after=clone(v.before);
+ assert.deepEqual(validateTree(v,'project-1').counts,{boards:1,schematics:1,pages:1,pcbs:0,panels:1});
+ for(const invalid of [undefined,{},false,[],{itemType:'PCB'}]){
+  const q=clone(v);q.before.data[0].pcb=invalid;q.after=clone(q.before);assert.throws(()=>validateTree(q,'project-1'));
+ }
+ const q=clone(v);q.before.data[0].schematic=null;q.after=clone(q.before);assert.throws(()=>validateTree(q,'project-1'));
 });

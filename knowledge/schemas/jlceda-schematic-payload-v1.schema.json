@@ -136,8 +136,7 @@
                     ],
                     "properties": {
                       "libraryUuid": {
-                        "type": "string",
-                        "minLength": 1
+                        "type": "string"
                       },
                       "uuid": {
                         "type": "string",
@@ -164,8 +163,7 @@
                     ],
                     "properties": {
                       "libraryUuid": {
-                        "type": "string",
-                        "minLength": 1
+                        "type": "string"
                       },
                       "uuid": {
                         "type": "string",
@@ -173,6 +171,18 @@
                       },
                       "name": {
                         "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "uuid"
+                    ],
+                    "properties": {
+                      "uuid": {
+                        "const": ""
                       }
                     },
                     "additionalProperties": false
@@ -332,8 +342,7 @@
                     ],
                     "properties": {
                       "libraryUuid": {
-                        "type": "string",
-                        "minLength": 1
+                        "type": "string"
                       },
                       "uuid": {
                         "type": "string",
@@ -360,8 +369,7 @@
                     ],
                     "properties": {
                       "libraryUuid": {
-                        "type": "string",
-                        "minLength": 1
+                        "type": "string"
                       },
                       "uuid": {
                         "type": "string",
@@ -369,6 +377,18 @@
                       },
                       "name": {
                         "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "uuid"
+                    ],
+                    "properties": {
+                      "uuid": {
+                        "const": ""
                       }
                     },
                     "additionalProperties": false

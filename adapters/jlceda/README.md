@@ -79,3 +79,8 @@ R71提供[显式模块装配](../../docs/eda/schematic-composition-v1.md)及[两
 ### 生成计划与导出网表核对（R127）
 
 `node build/schematic-export-check-cli.js --plan D:/plan.json --enet D:/captured.enet --output D:/new-report.json` 复用生成计划校验和现有 ENET 解析器，按生成的 Unique ID 核对器件集合、位号、Value、Symbol、脚号、脚名和网络名。匹配返回 `matching-candidate`，差异/不可比较均返回非零退出码并保留报告；非法计划不产生报告，已有输出不覆盖。先加载项目环境。该入口只核对受支持的单页生成计划，不执行宿主、不证明来源/持久化/物理连接/保锁或 ERC/DRC。
+
+
+R129：现有 `schematic-cli.js` 可附 `--plan D:/generated-plan.json`，调用 `observeGeneratedSchematic`，输出 `jlceda-generated-schematic-observation` 包装报告。它包含完整旧版 `observation` 与原始网表、计划指纹、逐器件/逐脚 `comparison`。仅 `matching-candidate` 返回零退出；`different`、`not-comparable`、采集 `incomplete` 返回非零，不重试。未传计划保留旧行为。旧 Python 归档器消费内层 observation；包装报告尚无归档/独立重算合同，不应冒充旧格式导入。
+
+真实专业版单原理图 Board 的显式 `pcb:null` 现在按已观测 profile 接受并计数 pcbs=0；缺少 pcb 字段或损坏对象仍拒绝。符号 `libraryUuid:""` 与非空 uuid 保留为局部命名空间声明；精确 `{uuid:""}` 封装对象保留为未分配声明，不转换成已验证封装/物理映射。TS/Python schema 同步，不升级历史观测或工程资格。

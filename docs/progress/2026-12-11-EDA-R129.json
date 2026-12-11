@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R129",
+  "title": "计划感知的正式原理图采集消费者",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "scope": "将R127对账消费到现有官方宿主采集CLI；真实前置树合同兼容性仍失败。",
+  "work_completed": [
+    "新增observeGeneratedSchematic及schematic-cli --plan，保留原采集和原始网表。",
+    "新增匹配、稳定偏离、空网表、超时不重试及非法计划不调用宿主测试。",
+    "真实宿主尝试保留树校验拒绝证据，未标记通过。",
+    "按真实profile同步TS/Python：Board显式pcb:null、局部符号空库UUID、精确未分配封装对象。",
+    "正式函数及CLI在真实宿主匹配；内层采集由Python独立结构重算通过。"
+  ],
+  "problems": [
+    "旧树/库元数据合同不覆盖真实无PCB及本地符号声明。",
+    "初始全量运行中断且含ERROR、无终态；未算通过，最终全量966/966通过。",
+    "初次失败原始树报告被后续私有探针覆盖，仅保留此前摘要与哈希，明确证据损失。"
+  ],
+  "solutions": [
+    "只扩展观测到的明确null/局部声明形态，仍拒绝缺字段、错类型和损坏成员。",
+    "正式CLI接入计划对账，不再仅靠直接探针；包装报告的归档与独立重算仍未实现。",
+    "后续实验使用独立目录保留运行结果。"
+  ],
+  "validation": [
+    "最终TypeScript372/372通过，exit0，23761.8377毫秒。",
+    "真实函数及CLI均matching-candidate；CLI exit0；内层Python独立结构验证observed。",
+    "需求改版诊断18/18通过；最终Python全量966/966通过，exit0，675.439秒。",
+    "真实CLI正确计划exit0；故意交换两位号计划exit1/different，精确两项Designator差异。"
+  ],
+  "remaining_limits": [
+    "One synthetic fixture; no real reference-circuit recognition, real power design, PCB/DRC/manufacturing or lock-preserving change acceptance.",
+    "Wrapper lacks independent JSON archival/recompute consumer; existing inner observation independently checked.",
+    "No reannotation prevention/rollback or structured failed-host before/after payload.",
+    "Null/local namespace profiles preserve declarations, not engineering qualification; full D-only host filesystem behavior unproven.",
+    "Initial raw tree-rejection report was overwritten by diagnostic rerun; its error summary and prior hash remain in initial evidence history only, not recoverable original raw evidence."
+  ],
+  "research_basis": [
+    "工程接入与候选声明对账，非论文复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r129-production-consumer.json",
+    "docs/development/audits/eda-r129-alignment.json",
+    "docs/eda/generated-plan-host-consumer-r129.md"
+  ],
+  "next_goals": [
+    "修正经过实证的单原理图树合同，并同步所有消费者与失败测试。",
+    "复跑正式入口并保留成功和失败原始证据；完成全量回归后再发布。",
+    "推进真实参考电路至可编辑SCH与后续PCB业务链。"
+  ]
+}

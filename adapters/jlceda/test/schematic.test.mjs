@@ -7,7 +7,7 @@ import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {OPERATIONS} from '../build/probe.js';
 import {PROJECT_TREE_SOURCE} from '../build/project-tree.js';
-import {SCHEMATIC_SOURCE,SCHEMATIC_DOCS,SCHEMATIC_RETURNS,SCHEMATIC_ASYNC,checkSchematicRequest,validateSchematic,observeSchematic} from '../build/schematic.js';
+import {SCHEMATIC_SOURCE,SCHEMATIC_DOCS,SCHEMATIC_RETURNS,SCHEMATIC_ASYNC,checkSchematicRequest,validateSchematic,observeSchematic,observeGeneratedSchematic} from '../build/schematic.js';
 
 const clone=v=>structuredClone(v);
 const request={session:'17',project_uuid:'project-1',page_uuid:'page-1',cli_version:'4.1.117.3627a1cf'};
@@ -148,8 +148,47 @@ test('schematic CLI preserves existing output and rejects bad budget, identity o
     const bin=join(dir,'unused.exe'),output=join(dir,'existing.json');await writeFile(bin,'must not execute');await writeFile(output,'preserve');
     const base=['build/schematic-cli.js','--cli',bin,'--output',output,'--session','17','--project-uuid','project-1','--page-uuid','page-1','--cli-version',request.cli_version];
     const p=spawnSync(process.execPath,base,{encoding:'utf8'});assert.equal(p.status,1);assert.match(p.stderr,/EEXIST/);assert.equal(await readFile(output,'utf8'),'preserve');
-    for(const extra of [['--timeout-ms','1'],['--code','return 1;'],['--page-uuid','other']]){
+    const invalidPlan=join(dir,'invalid-plan.json');await writeFile(invalidPlan,'{}');
+    for(const extra of [['--timeout-ms','1'],['--code','return 1;'],['--page-uuid','other'],['--plan',invalidPlan]]){
       const args=[...base];args[args.indexOf('--output')+1]=join(dir,'fresh.json');const q=spawnSync(process.execPath,[...args,...extra],{encoding:'utf8'});assert.equal(q.status,1);await assert.rejects(readFile(join(dir,'fresh.json')));
     }
   }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+
+test('plan-aware host consumer retains raw export, rejects stable divergence and never retries failures',async()=>{
+ const plan=JSON.parse(await readFile('../../examples/jlceda/schematic-source-v1.json','utf8'));
+ const {generateSchematicSource}=await import('../build/schematic-source.js');
+ const atoms=generateSchematicSource(plan).atoms,components={};
+ for(const c of plan.components){
+  const parent=atoms.find(a=>a.type==='ATTR'&&a.data.key==='Designator'&&a.data.value===c.designator).data.parentId;
+  const props=Object.fromEntries(atoms.filter(a=>a.type==='ATTR'&&a.data.parentId===parent).map(a=>[a.data.key,a.data.value]));
+  components[props['Unique ID']]={props,pinInfoMap:Object.fromEntries(plan.symbols.find(s=>s.id===c.symbol).pins.map(p=>[p.number,{name:p.name,number:p.number,net:plan.nets.find(n=>n.pins.some(ep=>ep.component===c.id&&ep.pin===p.number)).name,props:{}}]))};
+ }
+ const dir=await mkdtemp(join(tmpdir(),'schematic-plan-'));
+ try{
+  const bin=join(dir,'cli');await writeFile(bin,'synthetic');
+  for(const mode of ['match','different','unavailable','timeout']){
+   const data=clone(components);if(mode==='different')Object.values(data)[0].props.Designator='changed';
+   const text=mode==='unavailable'?'':JSON.stringify({version:'2.0.0',components:data,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+   const r=runner((a,result)=>{if(a[0]==='invoke'&&a[4]===SCHEMATIC_SOURCE){if(mode==='timeout')return {...result,transport:'timeout',exit_code:null};const v=payload();v.before.netlist_text=text;v.after=clone(v.before);return raw(v);}});
+   const report=await observeGeneratedSchematic(bin,request,plan,1000,r.invoke);
+   assert.equal(report.state,{match:'matching-candidate',different:'different',unavailable:'not-comparable',timeout:'incomplete'}[mode]);
+   assert.equal(r.calls.filter(a=>a[0]==='invoke'&&a[4]===SCHEMATIC_SOURCE).length,1);
+   if(mode==='timeout')assert.equal(report.comparison,null);
+   else assert.equal(report.observation.invocation.value.before.netlist_text,text);
+   assert.equal(report.persistence_verification,'not-run');
+  }
+  const r=runner();await assert.rejects(observeGeneratedSchematic(bin,request,{},1000,r.invoke));assert.equal(r.calls.length,0);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+
+test('observed local symbol and explicit unassigned footprint remain raw metadata, not physical coverage',()=>{
+ const v=payload();v.before.components[0].symbol.libraryUuid='';v.before.components[0].footprint={uuid:''};v.after=clone(v.before);
+ assert.equal(validateSchematic(v,request).physical_pin_coverage,'not-established');
+ for(const footprint of [{uuid:'other'},{},{uuid:'',libraryUuid:''},{uuid:'',extra:1}]){
+  const q=clone(v);q.before.components[0].footprint=footprint;q.after=clone(q.before);assert.throws(()=>validateSchematic(q,request));
+ }
+ const q=clone(v);q.before.components[0].symbol={uuid:''};q.after=clone(q.before);assert.throws(()=>validateSchematic(q,request));
 });

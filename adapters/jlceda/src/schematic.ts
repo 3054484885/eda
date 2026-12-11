@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import {validateSchematicSourcePlan} from './schematic-source.js';
+import {compareExportedSchematicToPlan} from './schematic-readback.js';
 import { checkRequest, observeProjectTree, stableJson, validateTree, type TreeRequest } from './project-tree.js';
 import { hashFile, parseEnvelope, runProcess, type Runner, type RawResult } from './probe.js';
 
@@ -117,8 +119,10 @@ export const SCHEMATIC_ASYNC = DOC_METHODS.map(([, , , async]) => async);
 const object = (v: unknown): v is Record<string,unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const keys = (v: Record<string,unknown>, expected: string[]) => Object.keys(v).sort().join(',') === expected.sort().join(',');
 const nonempty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
-function library(v: unknown): boolean {
-  return v === null || (object(v) && nonempty(v.libraryUuid) && nonempty(v.uuid) &&
+function library(v: unknown, footprint = false): boolean {
+  // Observed local symbol namespace and explicit unassigned footprint are preserved verbatim.
+  if (footprint && object(v) && keys(v,['uuid']) && v.uuid === '') return true;
+  return v === null || (object(v) && typeof v.libraryUuid === 'string' && nonempty(v.uuid) &&
     Object.keys(v).every(k => ['libraryUuid','uuid','name'].includes(k)) && (!('name' in v) || typeof v.name === 'string'));
 }
 export function validateSchematic(value: unknown, request: SchematicRequest) {
@@ -144,7 +148,7 @@ export function validateSchematic(value: unknown, request: SchematicRequest) {
     if (!object(c) || !keys(c,['primitive_id','component_type','designator','name','unique_id','manufacturer_id','sub_part','symbol','footprint','pins']) ||
         !nonempty(c.primitive_id) || ids.has(c.primitive_id) || c.component_type !== 'part' || !Array.isArray(c.pins) ||
         !['designator','name','unique_id','manufacturer_id','sub_part'].every(k => c[k] === null || typeof c[k] === 'string') ||
-        !library(c.symbol) || !library(c.footprint)) throw new Error('Invalid/duplicate component or unknown metadata shape');
+        !library(c.symbol) || !library(c.footprint,true)) throw new Error('Invalid/duplicate component or unknown metadata shape');
     ids.add(c.primitive_id);
     const pinIds = new Set<string>();
     for (const p of c.pins) {
@@ -191,5 +195,26 @@ export async function observeSchematic(binary: string, request: SchematicRequest
     if (result.transport !== 'completed' || result.exit_code !== 0) throw new Error('Schematic read incomplete; no retry');
     report.invocation.value=parseEnvelope(result.stdout);report.summary=validateSchematic(report.invocation.value,request);report.state='observed';
   } catch(e) { report.error=e instanceof Error?e.message:String(e); }
+  return report;
+}
+
+/** Plan-aware production consumer. Captures once; comparison never retries or changes the plan. */
+export async function observeGeneratedSchematic(binary:string,request:SchematicRequest,planValue:unknown,timeoutMs=15000,runner:Runner=runProcess){
+  // Reject invalid plans before any host invocation.
+  const plan=validateSchematicSourcePlan(planValue);
+  const observation=await observeSchematic(binary,request,timeoutMs,runner);
+  const report={schema_version:1,kind:'jlceda-generated-schematic-observation',
+    plan_sha256:createHash('sha256').update(JSON.stringify(plan)).digest('hex'),observation,
+    comparison:null as ReturnType<typeof compareExportedSchematicToPlan>|null,
+    state:'incomplete' as 'incomplete'|'different'|'not-comparable'|'matching-candidate',error:observation.error,
+    persistence_verification:'not-run',electrical_verification:'not-run',
+    limits:['Only a stable focused-page capture and supported generated single-sheet plan are compared.',
+      'Original capture including raw netlist text is retained. No save/reopen, locks, ERC/DRC or engineering acceptance.',
+      'Capture errors remain incomplete and do not trigger another host invocation.']};
+  if(observation.state!=='observed')return report;
+  const value=observation.invocation?.value;
+  if(!object(value)||!object(value.before)||typeof value.before.netlist_text!=='string')throw new Error('Missing validated export');
+  report.comparison=compareExportedSchematicToPlan(value.before.netlist_text,plan);
+  report.state=report.comparison.state;report.error=report.comparison.error;
   return report;
 }

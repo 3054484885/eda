@@ -32,9 +32,10 @@ def tree_summary(value, expected):
         if kind == "Board":
             require(parent is None and node.get("parentProjectUuid") == expected and node["name"] not in boards and
                     isinstance(node.get("schematic"), dict) and node["schematic"].get("itemType") in ("Schematic", "CBB Schematic") and
-                    isinstance(node.get("pcb"), dict) and node["pcb"].get("itemType") in ("PCB", "CBB PCB"), "Invalid board dependencies")
+                    "pcb" in node and (node["pcb"] is None or (isinstance(node["pcb"], dict) and node["pcb"].get("itemType") in ("PCB", "CBB PCB"))), "Invalid board dependencies")
             boards.add(node["name"]); counts["boards"] += 1
-            visit(node["schematic"]); visit(node["pcb"])
+            visit(node["schematic"])
+            if node["pcb"] is not None: visit(node["pcb"])
             return
         identity = node.get("uuid")
         require(isinstance(identity, str) and bool(identity) and identity not in ids, "Missing/duplicate document identity")

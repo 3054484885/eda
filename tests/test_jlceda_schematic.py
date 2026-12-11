@@ -90,6 +90,15 @@ class SchematicTests(unittest.TestCase):
         value = payload(); value["after"]["components"][0]["manufacturer_id"] = "different"
         with self.assertRaises(ValueError): schematic_summary(value, REQUEST)
 
+    def test_observed_local_symbol_namespace_and_unassigned_footprint_preserved(self):
+        value = payload(); component = value['before']['components'][0]
+        component['symbol']['libraryUuid'] = ''; component['footprint'] = {'uuid': ''}
+        value['after'] = deepcopy(value['before'])
+        self.assertEqual(schematic_summary(value, REQUEST)['component_count'], len(value['before']['components']))
+        for invalid in ({'uuid': 'other'}, {}, {'uuid': '', 'libraryUuid': ''}, {'uuid': '', 'extra': 1}):
+            bad = deepcopy(value); bad['before']['components'][0]['footprint'] = invalid; bad['after'] = deepcopy(bad['before'])
+            with self.assertRaises((ValueError, ValidationError)): schematic_summary(bad, REQUEST)
+
     def test_types_and_missing_fields_reject_false_unknown_conversions(self):
         changes = [lambda s: s.update(document_ready=False),
                    lambda s: s.update(netlist_text=None),

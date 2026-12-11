@@ -75,9 +75,9 @@ export function validateTree(value: unknown, expected: string) {
     if (node.itemType === 'Board') {
       if (parentSchematic !== null || node.parentProjectUuid !== expected || boards.has(node.name) ||
           !object(node.schematic) || !['Schematic', 'CBB Schematic'].includes(String(node.schematic.itemType)) ||
-          !object(node.pcb) || !['PCB', 'CBB PCB'].includes(String(node.pcb.itemType))) throw new Error('Invalid board or dependencies');
+          (node.pcb !== null && (!object(node.pcb) || !['PCB', 'CBB PCB'].includes(String(node.pcb.itemType))))) throw new Error('Invalid board or dependencies');
       boards.add(node.name); counts.boards++;
-      visit(node.schematic); visit(node.pcb);
+      visit(node.schematic); if (node.pcb !== null) visit(node.pcb);
       return;
     }
     if (!nonempty(node.uuid) || ids.has(node.uuid)) throw new Error('Missing/duplicate document UUID');

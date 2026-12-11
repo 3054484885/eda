@@ -57,6 +57,15 @@ class TreeObservationTests(unittest.TestCase):
         value = payload(); value["before"]["data"] = []; value["after"]["data"] = []
         self.assertEqual(tree_summary(value, "project-1")["electrical_content"], "unknown")
 
+    def test_observed_null_pcb_is_distinct_from_missing_or_malformed(self):
+        value = payload(); value['before']['data'][0]['pcb'] = None; value['after'] = deepcopy(value['before'])
+        self.assertEqual(tree_summary(value, 'project-1')['counts']['pcbs'], 0)
+        for invalid in ({}, False, [], {'itemType': 'PCB'}):
+            bad = deepcopy(value); bad['before']['data'][0]['pcb'] = invalid; bad['after'] = deepcopy(bad['before'])
+            with self.assertRaises(ValueError): tree_summary(bad, 'project-1')
+        del value['before']['data'][0]['pcb']; value['after'] = deepcopy(value['before'])
+        with self.assertRaises(ValueError): tree_summary(value, 'project-1')
+
     def test_schema_number_forms_match_javascript_but_bool_is_rejected(self):
         from verify_jlceda_probe import strict_loads
         for literal in ("1.0", "1e0"):
