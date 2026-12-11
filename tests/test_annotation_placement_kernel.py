@@ -76,6 +76,11 @@ class AnnotationPlacementKernelTests(unittest.TestCase):
             self.assertEqual(layout['placements'], oracle(layout['request']))
             original = json.loads((ROOT / 'examples/jlceda/schematic-source-v1.json').read_text('utf-8'))
             self.assertEqual(layout['resolved_plan']['nets'], original['nets'])
+            self.assertEqual(len(layout['request']['labels']), len(original['components']))
+            for component in layout['resolved_plan']['components']:
+                offsets = component['annotations']
+                self.assertEqual(offsets['designator'][0], offsets['value'][0])
+                self.assertEqual(offsets['designator'][1] - offsets['value'][1], 26)
             self.assertEqual(report['native_pin_net_comparison']['state'], 'matching-candidate')
             self.assertTrue((Path(directory) / 'GeneratedSchematic/GeneratedSchematic.eprj3').is_file())
 

@@ -14,7 +14,7 @@ test('generic annotation geometry preserves all electrical content and source in
 });
 test('Unicode width, long strings and translated sources generate bounded non-overlapping choices',()=>{
  const p=structuredClone(fixture);p.components[0].value='电容 µF ⚡ '+ 'long '.repeat(40);
- const t=createAnnotationTask(p),r=oracle(t);assert.ok(t.request.labels[1].candidates[0].box[2]-t.request.labels[1].candidates[0].box[0]>2000);applyAnnotationResult(t,r);
+ const t=createAnnotationTask(p),r=oracle(t);assert.ok(t.request.labels[0].candidates[0].box[2]-t.request.labels[0].candidates[0].box[0]>2000);applyAnnotationResult(t,r);
 });
 test('tampered identity, candidate, state, null and extra field are rejected',()=>{
  const t=createAnnotationTask(fixture),base=oracle(t);
@@ -34,4 +34,12 @@ test('visible long pin numbers reserve text space beyond the symbol body',()=>{
  applyAnnotationResult(t,oracle(t));
  p.symbols[0].pins[0].number='bad\nnumber';for(const n of p.nets)for(const pin of n.pins)if(pin.pin===number)pin.pin='bad\nnumber';
  assert.throws(()=>createAnnotationTask(p),/unsupported/);
+});
+test('component property pairs stay together with unchanged text and fixed line spacing',()=>{
+ const t=createAnnotationTask(fixture),a=applyAnnotationResult(t,oracle(t));
+ assert.equal(t.request.labels.length,fixture.components.length);
+ for(const c of a.plan.components){assert.equal(c.annotations.designator[0],c.annotations.value[0]);assert.equal(c.annotations.designator[1]-c.annotations.value[1],26);}
+ // Auto layout replaces all explicit input offsets; they are neither preferences nor locks.
+ const p=structuredClone(fixture);p.components[0].annotations={designator:[900,900],value:[-900,-900]};
+ const task=createAnnotationTask(p),b=applyAnnotationResult(task,oracle(task));assert.equal(b.plan.components[0].annotations.designator[0],b.plan.components[0].annotations.value[0]);assert.deepEqual(p.components[0].annotations,{designator:[900,900],value:[-900,-900]});
 });

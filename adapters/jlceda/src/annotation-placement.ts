@@ -9,7 +9,7 @@ interface Candidate{id:string;box:Box;}
 interface Label{id:string;candidates:Candidate[];}
 export interface PlacementRequest{schema_version:1;kind:'annotation-placement-request';unit:'0.01inch';y_axis:'up';obstacles:Box[];labels:Label[];}
 export interface PlacementResult{schema_version:1;kind:'annotation-placement-result';state:'placed'|'partial';placements:{id:string;candidate_id:string|null}[];}
-interface Binding{component:number;field:'designator'|'value';offsets:Point[];}
+interface Binding{component:number;offsets:{designator:Point;value:Point}[];}
 export interface AnnotationTask{request:PlacementRequest;bindings:Binding[];plan:SchematicSourcePlan;}
 const bounded=(v:number)=>Number.isSafeInteger(v)&&Math.abs(v)<=1000000;
 const validBox=(b:Box)=>b.every(bounded)&&b[0]<=b[2]&&b[1]<=b[3];
@@ -43,22 +43,21 @@ export function createAnnotationTask(input:unknown):AnnotationTask{
  if(obstacles.length>8192)throw Error('Annotation obstacle budget exceeded');
  for(let ci=0;ci<plan.components.length;ci++){
   const c=plan.components[ci]!,body=obstacles[ci]!;
-  for(const field of ['designator','value'] as const){
-   const text=c[field];
-   // 10-unit emitter font: reserve 12 units per Unicode scalar; actual font metrics remain unknown.
-   const width=textWidth(text),height=20,offsets:Point[]=[],candidates:Candidate[]=[];
-   const add=(x:number,y:number)=>{const b:Box=[x-4,y-height/2,x+width,y+height/2];const p:Point=[x-c.x,y-c.y];if(!validBox(b)||!p.every(bounded)||offsets.some(q=>q[0]===p[0]&&q[1]===p[1]))return;candidates.push({id:`p${candidates.length}`,box:b});offsets.push(p);};
-   const preferred=c.annotations?.[field]??(field==='designator'?[0,20]:[0,-20]);add(c.x+preferred[0],c.y+preferred[1]);
-   for(const gap of [16,40,80,160,320,640]){
-    for(const x of [body[0],c.x-Math.ceil(width/2),body[2]-width]){
-     add(x,body[3]+gap+height/2);add(x,body[1]-gap-height/2);
-    }
-   }
-   // Prefer a readable vertical stack near the component before detached lateral labels.
-   for(const gap of [16,40,80,160,320,640]){add(body[2]+gap,c.y);add(body[0]-gap-width,c.y);}
-   if(!candidates.length)throw Error('No bounded annotation candidate');
-   labels.push({id:`c${ci}.${field}`,candidates});bindings.push({component:ci,field,offsets});
+  // One atomic candidate contains both visible properties; the gap is also reserved.
+  // The existing kernel contract selects rectangular groups without a second solver.
+  const width=Math.max(textWidth(c.designator),textWidth(c.value)),offsets:Binding['offsets']=[],candidates:Candidate[]=[];
+  const add=(x:number,y:number)=>{
+   const b:Box=[x-4,y-36,x+width,y+10],pair={designator:[x-c.x,y-c.y] as Point,value:[x-c.x,y-26-c.y] as Point};
+   if(!validBox(b)||![...pair.designator,...pair.value].every(bounded)||offsets.some(q=>q.designator[0]===pair.designator[0]&&q.designator[1]===pair.designator[1]))return;
+   candidates.push({id:`p${candidates.length}`,box:b});offsets.push(pair);
+  };
+  // Finite candidate search; the gap bound does not establish readable association.
+  for(const gap of [16,40,80,160]){
+   for(const x of [body[0],c.x-Math.ceil(width/2),body[2]-width]){add(x,body[3]+gap+36);add(x,body[1]-gap-10);}
   }
+  for(const gap of [16,40,80,160]){add(body[2]+gap,c.y+13);add(body[0]-gap-width,c.y+13);}
+  if(!candidates.length)throw Error('No bounded annotation candidate');
+  labels.push({id:`c${ci}.properties`,candidates});bindings.push({component:ci,offsets});
  }
  return {request:{schema_version:1,kind:'annotation-placement-request',unit:'0.01inch',y_axis:'up',obstacles,labels},bindings,plan};
 }
@@ -75,7 +74,7 @@ export function applyAnnotationResult(task:AnnotationTask,value:unknown):{plan:S
   if(p.candidate_id!==(first<0?null:label.candidates[first]!.id))throw Error('Placement candidate inconsistent with collision/first-fit contract');
   if(first<0){partial=true;continue;}
   occupied.push(label.candidates[first]!.box);
-  const c=plan.components[binding.component]!;c.annotations??={designator:[0,20],value:[0,-20]};c.annotations[binding.field]=binding.offsets[first]!;
+  plan.components[binding.component]!.annotations=structuredClone(binding.offsets[first]!);
  }
  if(r.state!==(partial?'partial':'placed'))throw Error('Placement state mismatch');
  if(partial)throw Error('Annotation placement unresolved; no project emitted');

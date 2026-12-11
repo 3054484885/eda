@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:eda:annotation-placement:v1",
   "title": "Bounded annotation candidate placement; request and success result",
-  "description": "Root owns contract. TS supplies estimated axis-aligned text boxes and static obstacles, C++ chooses the first collision-free candidate in input order. Closed boxes touching count as collision. Previously chosen boxes become obstacles. No backtracking; unresolved does not prove infeasibility. Unit 0.01inch, Y up. No font or electrical acceptance.",
+  "description": "Root owns contract. TS supplies estimated axis-aligned text boxes or atomic property-group envelopes and static obstacles, C++ chooses the first collision-free candidate in input order. Group internal content is adapter-owned; the entire envelope is reserved. Closed boxes touching count as collision. Previously chosen boxes become obstacles. No backtracking; unresolved does not prove infeasibility. Unit 0.01inch, Y up. No font or electrical acceptance.",
   "oneOf": [{"$ref":"#/$defs/request"},{"$ref":"#/$defs/result"}],
   "$defs": {
     "coord":{"type":"integer","minimum":-1000000,"maximum":1000000},

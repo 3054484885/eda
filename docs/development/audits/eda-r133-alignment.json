@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R133",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "1851828717cff19362b4aec51db524d0dd686f32",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "C++ geometry",
+      "TS official-host generator",
+      "P2 editable reference schematic"
+    ],
+    "actual_consumer": "Existing TS generator groups properties and consumes unchanged C++ kernel; two real host preview roundtrips.",
+    "milestones": "P0-P4 and M0-M6 open; graphical acceptance failed.",
+    "next_business_consumer": "Source reference candidate to qualified symbols/pins and generic source plan compiler."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "actual": "Two actual save/destroy/reopen ENET comparisons and native PNGs; grouping confirmed, readable association failed.",
+    "gaps": [
+      "文字框仍为估算，未覆盖网络标签；成组不等于关联可读，最终C2离器件过远，图面验收失败。",
+      "显式转录的已见三器件七逻辑脚案例，不是自动手册或参考拓扑识别准确率实验。",
+      "输入annotations会重新计算，无锁定位置语义；不用于原工程保锁改版。",
+      "物理TAB、封装、工况未确认，BOM/PCB仍禁用；无真实四层板、仿真、制造与自主选型验收。",
+      "项目可控输出在D盘，全宿主缓存全D边界仍未证明。"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Wish/autonomous selection/cost/structure",
+      "status": "not-validated",
+      "evidence": "This batch advances grouped SCH properties only; full objective remains open."
+    },
+    {
+      "requirement": "Editable SCH PCB BOM manufacturing",
+      "status": "not-validated",
+      "evidence": "This batch advances grouped SCH properties only; full objective remains open."
+    },
+    {
+      "requirement": "Locked incremental change",
+      "status": "not-validated",
+      "evidence": "This batch advances grouped SCH properties only; full objective remains open."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key metrics",
+      "status": "not-validated",
+      "evidence": "This batch advances grouped SCH properties only; full objective remains open."
+    },
+    {
+      "requirement": "Three runnable hardware cases/demo/model records",
+      "status": "not-validated",
+      "evidence": "This batch advances grouped SCH properties only; full objective remains open."
+    }
+  ],
+  "official_rules_check": {
+    "status": "fetch-no-usable-content",
+    "date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "method": "2026-12-11 web open again returned no usable content; existing R123 baseline retained, no fresh rules confirmation",
+    "baseline_ref": "docs/development/evidence/eda-r123-challenge-page.json"
+  },
+  "paper_alignment": {
+    "basis": "Engineering geometry/platform integration downstream from DocEDA-style topology representation.",
+    "limits": "No paper algorithm reproduction, recognition accuracy or retrieval experiment."
+  },
+  "publication_scope": {
+    "included": "TS implementation/tests, contract description, Python integration assertions and Chinese reports",
+    "excluded": "Private source documents, runtime, PNGs and generated engineering projects",
+    "review": "Root code/test/evidence/image inspection. No independent human engineering qualification."
+  },
+  "cleanup": {
+    "owned_sessions_closed": 6,
+    "evidence_preserved": true,
+    "global_home_unchanged": true,
+    "scope": "No new downloads or running owned EDA sessions; failed images, complete projects and test logs retained as evidence; no user files deleted."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r133-grouping.json",
+    "docs/eda/annotation-grouping-r133.md",
+    "docs/architecture/capability-delivery.md"
+  ]
+}
