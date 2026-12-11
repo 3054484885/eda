@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R146",
+  "focused_tests": {
+    "tests": 7,
+    "seconds": 3.302,
+    "passed": true
+  },
+  "full_regression": {
+    "tests": 1053,
+    "seconds": 777.826,
+    "exit_code": 0,
+    "scope": "Full discovery started with 5 stage tests; final strengthened 7 targeted tests rerun passed"
+  },
+  "real_replays": [
+    {
+      "baseline_lead_components": 5,
+      "body_candidates": 1,
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "label_states": [
+        {
+          "state": "no-supported-body-found",
+          "text": "RF1"
+        },
+        {
+          "state": "candidate-found",
+          "text": "RF2"
+        }
+      ],
+      "name": "ams",
+      "record_id": "b416d8c7ce7de848294c8953f6c64ef4ae9848b1765360ca0ec77f6dc6b94aa8",
+      "records_checked": 25,
+      "trial_lead_components": [
+        6
+      ]
+    },
+    {
+      "baseline_lead_components": 0,
+      "body_candidates": 0,
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "label_states": [],
+      "name": "ti",
+      "record_id": "4a9872e0c2dbed20fa95ecaf8111f7e139c189c8aa70eb8aaaa9fde22ca5d2de",
+      "records_checked": 154,
+      "trial_lead_components": []
+    },
+    {
+      "baseline_lead_components": 5,
+      "body_candidates": 0,
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "indexes": "rebuild-required",
+      "label_states": [],
+      "name": "st",
+      "record_id": "f36db1417d279775d5b186116439112a5a1274af97916a6cacde734c84e64f20",
+      "records_checked": 155,
+      "trial_lead_components": []
+    }
+  ],
+  "actual_model": "No new inference; existing archived OCR",
+  "mask_semantics": "Single body hypothesis per trial; no electrical net or accepted part identity",
+  "visual_observation": "RF2 bbox covers zigzag drawing; RF1 missing; development visual check only",
+  "publication_scope": "Code/schema/tests/docs and safe counts only; PDFs OCR images stores backups and logs retained D runtime",
+  "cli_resolve": "passed final real AMS record"
+}
