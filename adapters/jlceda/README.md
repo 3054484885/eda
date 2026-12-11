@@ -1,5 +1,7 @@
 # 嘉立创专业版原生只读适配器 EDA-R1
 
+EDA-R126 现场修正：原理图采集中的 `getNetlist('JLCEDA')` 在修改后重开的合成工程上触发了画布重新编号，因此“采集/读取”不能保证宿主不写工程。请只对完整隔离副本运行原理图采集。当前模板在每次导出后重新取器件与引脚，发现身份或其他已采集字段变化就失败且不重试；它不阻止、回滚重新编号，也不证明位号锁、网表语义或电气正确性。历史阶段的只读说法保留历史范围，以 [R126 实验](../../docs/eda/netlist-reannotation-r126.md) 为当前限制。
+
 EDA-R87新增[普通字段静态预测](../../docs/eda/native-scalar-attributes-v1.md)：既有native-library-binding CLI显式启用四字段、三层来源预测；运行上下文/缓存前提未建立，不授权BOM/PCB或生成。
 
 EDA-R74新增[基座来源生成入口](../../docs/eda/evidence-schematic-consumption-v1.md)：TS编排消费不可变当前native/ENET引用，Python持既有锁至产物归档并支持完整回执重放。只有合成原理图链验证；同源身份、folder严格冲突、真实宿主及四层电源仍未验收。

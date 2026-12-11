@@ -38,15 +38,7 @@ export async function readSchematicHost(request: { project_uuid: string; page_uu
     if (v !== null && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical((v as Record<string,unknown>)[k])).join(',') + '}';
     return JSON.stringify(v);
   };
-  const sample = async () => {
-    const project = capture(await eda.dmt_Project.getCurrentProjectInfo());
-    if (!project || typeof project !== 'object' || (project as {uuid?:unknown}).uuid !== request.project_uuid) throw new Error('Wrong project');
-    const project_ready = capture(await eda.dmt_Project.getReadyState(request.project_uuid));
-    if (project_ready !== 'ready') throw new Error('Project not ready');
-    const page = capture(await eda.dmt_Schematic.getCurrentSchematicPageInfo());
-    if (!page || typeof page !== 'object' || (page as {uuid?:unknown}).uuid !== request.page_uuid) throw new Error('Wrong focused page');
-    const document_ready = capture(await eda.dmt_EditorControl.getDocumentReadyState(request.page_uuid));
-    if (document_ready !== 'ready') throw new Error('Page not ready');
+  const readComponents = async () => {
     const primitives = await eda.sch_PrimitiveComponent.getAll('part', false);
     if (!Array.isArray(primitives)) throw new Error('Unknown component inventory');
     const components = [];
@@ -65,10 +57,29 @@ export async function readSchematicHost(request: { project_uuid: string; page_uu
       if (!Array.isArray(pins)) throw new Error('Unknown pin inventory');
       for (const pin of pins) component.pins.push({ primitive_id: get(pin, 'getState_PrimitiveId'), number: get(pin, 'getState_PinNumber'),
         name: get(pin, 'getState_PinName'), no_connected: get(pin, 'getState_NoConnected', true) });
+      component.pins.sort((a, b) => String((a as {primitive_id:unknown}).primitive_id).localeCompare(String((b as {primitive_id:unknown}).primitive_id)));
       components.push(component);
     }
+    return components.sort((a, b) => a.primitive_id.localeCompare(b.primitive_id));
+  };
+  const sample = async () => {
+    const project = capture(await eda.dmt_Project.getCurrentProjectInfo());
+    if (!project || typeof project !== 'object' || (project as {uuid?:unknown}).uuid !== request.project_uuid) throw new Error('Wrong project');
+    const project_ready = capture(await eda.dmt_Project.getReadyState(request.project_uuid));
+    if (project_ready !== 'ready') throw new Error('Project not ready');
+    const page = capture(await eda.dmt_Schematic.getCurrentSchematicPageInfo());
+    if (!page || typeof page !== 'object' || (page as {uuid?:unknown}).uuid !== request.page_uuid) throw new Error('Wrong focused page');
+    const document_ready = capture(await eda.dmt_EditorControl.getDocumentReadyState(request.page_uuid));
+    if (document_ready !== 'ready') throw new Error('Page not ready');
+    const components = await readComponents();
     const netlist_text = capture(await eda.sch_Netlist.getNetlist('JLCEDA'));
     if (typeof netlist_text !== 'string') throw new Error('Unknown netlist result');
+    // Netlist export may reannotate the live document. Never reuse pre-export instances.
+    const components_after = await readComponents();
+    if (canonical(components_after) !== canonical(components)) {
+      console.log('SCHEMATIC_INVENTORY_CHANGED_DURING_NETLIST', JSON.stringify({before: components, after: components_after}));
+      throw new Error('Component inventory changed during netlist export; no retry');
+    }
     const page_end = capture(await eda.dmt_Schematic.getCurrentSchematicPageInfo());
     const project_end = capture(await eda.dmt_Project.getCurrentProjectInfo());
     const ready_end = capture(await eda.dmt_EditorControl.getDocumentReadyState(request.page_uuid));
@@ -159,7 +170,7 @@ export async function observeSchematic(binary: string, request: SchematicRequest
     documentation:[] as {arguments:string[];result:RawResult;value:unknown}[],host_template_sha256:createHash('sha256').update(SCHEMATIC_SOURCE).digest('hex'),
     invocation:null as null | {arguments:string[];result:RawResult;value:unknown},binary_sha256_after_invoke:null as string | null,
     summary:null as null | ReturnType<typeof validateSchematic>,state:'incomplete',error:null as string | null,
-    limits:['Only currently focused page ordinary parts and returned symbol pins; no open/activate/write/save/reload.',
+    limits:['Only currently focused page ordinary parts and returned symbol pins; no explicit open/activate/edit/save/reload. Netlist export can reannotate the host document and persist changes; use an isolated copy.',
       'Repeated sample equality is not an atomic snapshot or complete physical-pin or whole-project coverage.',
       'Netlist is captured as opaque text; no network, ERC, DRC, simulation or engineering verification.',
       'Unavailable optional metadata and NC markers remain unknown; NC markers do not prove electrical isolation.']};

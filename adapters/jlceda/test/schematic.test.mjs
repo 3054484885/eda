@@ -39,7 +39,7 @@ test('fixed current-page read projects instance getters and unknown NC without o
   const r=runtime(),v=await execute(r.context),s=validateSchematic(v,request);
   assert.deepEqual(JSON.parse(JSON.stringify(v)),payload());assert.equal(s.component_count,1);assert.equal(s.pin_count,3);assert.equal(s.unknown_no_connected_count,1);assert.equal(s.empty_pin_number_count,1);
   assert.deepEqual(s.expected_page_uuids,['page-1','page-2']);assert.deepEqual(s.unobserved_page_uuids,['page-2']);assert.equal(s.physical_pin_coverage,'not-established');assert.equal(s.network_verification,'not-run');
-  assert.equal(r.calls.filter(x=>x==='components').length,2);assert.equal(r.calls.filter(x=>x==='pins').length,2);assert.equal(r.calls.filter(x=>x==='project').length,4);assert.equal(r.calls.filter(x=>x==='page').length,4);
+  assert.equal(r.calls.filter(x=>x==='components').length,4);assert.equal(r.calls.filter(x=>x==='pins').length,4);assert.equal(r.calls.filter(x=>x==='project').length,4);assert.equal(r.calls.filter(x=>x==='page').length,4);
 });
 test('empty current-page inventory and absent optional metadata remain explicit, netlist is opaque',async()=>{
   const s=sample();s.components=[];s.netlist_text='';const v=await execute(runtime(s).context);assert.equal(validateSchematic(v,request).netlist_state,'unavailable');assert.equal(validateSchematic(v,request).whole_project_coverage,'not-established');
@@ -58,8 +58,37 @@ test('final focus/readiness fences and copied mutable library metadata detect ch
   const r=runtime();let n=0;r.context.eda.dmt_Schematic.getCurrentSchematicPageInfo=async()=>++n===4?page('other'):page();await assert.rejects(execute(r.context));
   const q=runtime();n=0;q.context.eda.dmt_Project.getReadyState=async()=>++n===4?'loading':'ready';await assert.rejects(execute(q.context));
   const s=sample(),p=runtime(s);n=0;p.context.eda.sch_Netlist.getNetlist=async()=>{if(++n===1)s.components[0].symbol.uuid='changed';return s.netlist_text;};
-  const v=await execute(p.context);assert.equal(v.before.components[0].symbol.uuid,'symbol');assert.throws(()=>validateSchematic(v,request));
+  await assert.rejects(execute(p.context),/Component inventory changed during netlist export/);
 });
+test('netlist-triggered persistent designator or unique-ID changes fail before a second export',async()=>{
+  for(const field of ['designator','unique_id']){
+    const s=sample(),r=runtime(s);let exports=0;const logs=[];
+    r.context.console={log:(...args)=>logs.push(args)};
+    r.context.eda.sch_Netlist.getNetlist=async()=>{exports++;s.components[0][field]='changed';return s.netlist_text;};
+    await assert.rejects(execute(r.context),/Component inventory changed during netlist export; no retry/);
+    assert.equal(exports,1);assert.equal(r.calls.filter(x=>x==='components').length,2);
+    assert.equal(logs[0][0],'SCHEMATIC_INVENTORY_CHANGED_DURING_NETLIST');
+    const evidence=JSON.parse(logs[0][1]);assert.notEqual(evidence.before[0][field],evidence.after[0][field]);
+  }
+});
+test('post-export read obtains new component instances instead of reusing stale getters',async()=>{
+  const before=runtime(),changed=sample();changed.components[0].designator='U9';const fresh=runtime(changed);let calls=0,exports=0;
+  before.context.console={log:()=>{}};
+  before.context.eda.sch_PrimitiveComponent.getAll=async()=>++calls===1?before.parts:fresh.parts;
+  before.context.eda.sch_Netlist.getNetlist=async()=>{exports++;return sample().netlist_text;};
+  await assert.rejects(execute(before.context),/Component inventory changed during netlist export/);
+  assert.equal(calls,2);assert.equal(exports,1);
+});
+
+test('export-only changes in component or pin enumeration order do not imply identity changes',async()=>{
+  const s=sample(),second=component();second.primitive_id='part-2';second.designator='U2';s.components.push(second);
+  const r=runtime(s);let calls=0;
+  r.context.eda.sch_PrimitiveComponent.getAll=async()=>++calls%2===0?[...r.parts].reverse():r.parts;
+  r.context.eda.sch_Netlist.getNetlist=async()=>{for(const c of s.components)c.pins.reverse();return s.netlist_text;};
+  const value=await execute(r.context);assert.equal(validateSchematic(value,request).component_count,2);
+  assert.equal(calls,4);
+});
+
 test('same designator and stacked pin numbers are preserved; pin IDs scoped to component',()=>{
   const v=payload(),c=component();c.primitive_id='part-2';v.before.components.push(c);v.after=clone(v.before);const s=validateSchematic(v,request);
   assert.equal(s.component_count,2);assert.equal(s.pin_count,6);assert.equal(s.unknown_no_connected_count,2);

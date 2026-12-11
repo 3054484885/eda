@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R126",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "e55be864e09f132962493537fbef4f7021ad6048",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P0 official-host persistence and readback",
+      "M0-M6 platform prerequisite",
+      "TypeScript host adapter identity reconciliation"
+    ],
+    "actual_consumer": "Existing TypeScript schematic host sampler now reacquires component/pin instances after netlist export and refuses changed inventory; reproduced failure drives actual adapter behavior.",
+    "milestones": "P0 remains open because complete semantic reconciliation and full D-drive runtime boundary are unproven; M0-M6 not accepted.",
+    "next_business_consumer": "Identity-preserving reference-circuit schematic and SCH/PCB/BOM handoff; diagnose or control reannotation before accepting locked edits."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "performed_host_steps": [
+      "Three fresh EPRJ3 copies",
+      "Edit/save/reopen versus no-edit save/reopen probes",
+      "Fresh getters immediately before/after netlist export",
+      "Compiled fixed TS template rejects observed change",
+      "Destroy all six experiment sessions"
+    ],
+    "gaps": [
+      "Reannotation not prevented or rolled back; root cause not isolated.",
+      "Console details missing from actual failure envelope; structured failure evidence remains to implement.",
+      "Netlist opaque in production adapter; no ERC/DRC/PCB/BOM/manufacturing/simulation or lock acceptance.",
+      "All runtime host filesystem destinations unproven."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Product wish decomposition, autonomous selection, cost and structure constraints",
+      "status": "not-validated",
+      "evidence": "Synthetic two-component fixture is preselected; no model inference."
+    },
+    {
+      "requirement": "Editable schematic, PCB, BOM and manufacturing files",
+      "status": "partial-prerequisite-only",
+      "evidence": "One synthetic schematic property persists through real host reopen; semantic netlist gate fails. PCB/BOM/manufacturing not run."
+    },
+    {
+      "requirement": "Incremental change preserving locked original constraints",
+      "status": "not-validated",
+      "evidence": "One Name edit; no locked constraints or impact closure."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key-metric revalidation",
+      "status": "not-validated",
+      "evidence": "Only property/pin-net diagnostics; no engineering rule/simulation checks."
+    },
+    {
+      "requirement": "Chinese documentation, continuous Git record, three runnable cases, demo and model records",
+      "status": "not-validated",
+      "evidence": "This records a synthetic platform experiment, not competition package acceptance."
+    }
+  ],
+  "official_rules_check": {
+    "status": "same-date-prior-stage-baseline-not-refetched",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "access_method": "R123 same-date Edge observation; R126 searches returned no readable content, no new official-rule confirmation.",
+    "limit": "No new confirmation of official rules or dates; recheck before registration/submission."
+  },
+  "paper_alignment": {
+    "basis": "Engineering integration prerequisite for the evidence-backed design pipeline. DocEDA/MuaLLM motivate retaining source associations; this experiment does not test either algorithm.",
+    "limits": "No paper reproduction, model accuracy measurement, BEIR labels or Lost in the Middle experiment; JSON/TS/governance are engineering choices."
+  },
+  "publication_scope": {
+    "included": "TS sampler fix, meaningful synthetic failure tests, updated fixed-template fingerprint, Chinese experiment and phase/audit summaries.",
+    "excluded": "Runtime projects, full CLI outputs/probe scripts, caches, installed binaries and licensed documents.",
+    "review": "Root checks actual host rejection and publication scope. Read-only AI reviewer found no new blocking code issue; inspected code and existing private artifacts without independently rerunning host or tests. Not human verification."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r126-netlist-guard.json",
+    "docs/eda/netlist-reannotation-r126.md",
+    "docs/development/evidence/eda-r123-challenge-page.json",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

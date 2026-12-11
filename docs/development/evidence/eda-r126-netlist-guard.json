@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R126",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "host": "4.1.117.3627a1cf official CLI/headless",
+  "scope": "Three isolated copies of R89 synthetic two-component schematic; no real power design.",
+  "cases": [
+    {
+      "probe": "edit-probe.json",
+      "before": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "after": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "changed": false,
+      "saved": true
+    },
+    {
+      "probe": "reopened-probe.json",
+      "before": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "after": {
+        "gge05f0b605a282056d": "X2",
+        "ggea3863be399964549": "X1"
+      },
+      "changed": true,
+      "saved": true
+    },
+    {
+      "probe": "repeated-probe.json",
+      "before": {
+        "gge05f0b605a282056d": "X2",
+        "ggea3863be399964549": "X1"
+      },
+      "after": {
+        "gge05f0b605a282056d": "X2",
+        "ggea3863be399964549": "X1"
+      },
+      "changed": false,
+      "saved": true
+    },
+    {
+      "probe": "control-first.json",
+      "before": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "after": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "changed": false,
+      "saved": true
+    },
+    {
+      "probe": "control-reopened.json",
+      "before": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "after": {
+        "gge05f0b605a282056d": "X1",
+        "ggea3863be399964549": "X2"
+      },
+      "changed": false,
+      "saved": true
+    }
+  ],
+  "compiled_template_host_result": {
+    "ok": false,
+    "error": {
+      "code": "EXECUTION_ERROR",
+      "message": "Component inventory changed during netlist export; no retry",
+      "cause": {
+        "name": "Error"
+      }
+    }
+  },
+  "template_sha256": "6df06147bc113f03b0043e964035a4ce8dad9114508cef966153afd667221953",
+  "diagnostic_limit": "Production error envelope did not return console before/after details; independent diagnostic probe files carry the observed changes.",
+  "root_cause": "not-established; export-window reannotation observed after edit/save/reopen; one no-edit control remained stable.",
+  "acceptance": {
+    "detect_export_change": "observed in real host",
+    "prevent_or_rollback_reannotation": "not-implemented",
+    "netlist_semantics": "not-verified",
+    "lock_preservation": "not-verified",
+    "P0": "open",
+    "model": "not-run",
+    "D_only_host_runtime": "not-proven"
+  },
+  "private_files": [
+    {
+      "name": "close-first.json",
+      "sha256": "2d1ee7baf54926853b3354914bb01e051c920ce89892684523be11bf2f6b40df",
+      "bytes": 137
+    },
+    {
+      "name": "close-second.json",
+      "sha256": "1a4cbf36742f14b06f13a84812a7acb873801d06b6cb17eb4f7528de9bd9f1d7",
+      "bytes": 137
+    },
+    {
+      "name": "control-close-first.json",
+      "sha256": "759bbb6168b175a8f15a18ada7e748fb025149a8299a7fef51440a7b236a9f38",
+      "bytes": 137
+    },
+    {
+      "name": "control-close-second.json",
+      "sha256": "e33c0c89621ceeeb46dcee01992c5ed615c5a8ebfc329547b55e5f7def450661",
+      "bytes": 138
+    },
+    {
+      "name": "control-first.json",
+      "sha256": "5a90585ede7f1bba23524a42d6ca521630f6a281ea1f29be9e24198f2341c89b",
+      "bytes": 2990
+    },
+    {
+      "name": "control-open.json",
+      "sha256": "426a0c3cad519567168a89931d07a4f9d26099167d88a0840b6fe534f72e0e2a",
+      "bytes": 222
+    },
+    {
+      "name": "control-probe.js",
+      "sha256": "f89e5531a3544670b4537d09054d58af7ea31a6c9c6668d1de15810df8cb79c3",
+      "bytes": 1499
+    },
+    {
+      "name": "control-reopen.json",
+      "sha256": "ec414fe2b962468f28a06ab5487608169501cddbe77363ee0c6ddad1c7f7d61c",
+      "bytes": 222
+    },
+    {
+      "name": "control-reopened.json",
+      "sha256": "fdc72cd6d7d01a8c24216605358e9c6682cc44ec74e62bc31ec12d15d4190cbc",
+      "bytes": 2991
+    },
+    {
+      "name": "edit-probe.json",
+      "sha256": "0438977f2b8f5a4c21726545b1e25e8f19347efd023fce70877aa1818dc43028",
+      "bytes": 3153
+    },
+    {
+      "name": "edit-probe.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "final-sessions.json",
+      "sha256": "8b8bdb189c30d00a8e41d2f687c0efa13450368b4e4a673a2f64c7c7ae90706d",
+      "bytes": 1776
+    },
+    {
+      "name": "fixed-template.js",
+      "sha256": "6df06147bc113f03b0043e964035a4ce8dad9114508cef966153afd667221953",
+      "bytes": 6228
+    },
+    {
+      "name": "guard-activate.js",
+      "sha256": "aa035d0d4c1a099956000b9abeda2c468de79c3a7976acacfe0a55dc7d271ec2",
+      "bytes": 422
+    },
+    {
+      "name": "guard-activate.json",
+      "sha256": "2b1c17d0b87316f4b30fb8f941da29cd67f95166ddf853eaf60b8eb3a975129c",
+      "bytes": 167
+    },
+    {
+      "name": "guard-open.json",
+      "sha256": "e4c420d80b49189b9f717bf347746b8b4d16361967453bb35102234578a21a91",
+      "bytes": 220
+    },
+    {
+      "name": "guard-reopen.json",
+      "sha256": "1d60db5e30037bcb1df12ad96abb9c56a09a60c485a9196511da6542dea148b9",
+      "bytes": 220
+    },
+    {
+      "name": "guard-result.json",
+      "sha256": "e0fa25f6fd632a0bb2cb51da5d29703c8bac3303f00c06336e7e6bd115dfd690",
+      "bytes": 150
+    },
+    {
+      "name": "guard-result.stderr.txt",
+      "sha256": "d27e2ecc56e161e759150dee2cc0e56d357d0f5ddeed448e7f081f0f46590b13",
+      "bytes": 78
+    },
+    {
+      "name": "guard-setup.js",
+      "sha256": "1e2c01ece6c0bbf07d6fade652d521c3c9def01b209202ca3a8589b19a2521ed",
+      "bytes": 1501
+    },
+    {
+      "name": "guard-setup.json",
+      "sha256": "8b4095bc023f6472ce0795ce7f6129444db2d575bdfd76e71c9c737e58910eed",
+      "bytes": 3153
+    },
+    {
+      "name": "open.json",
+      "sha256": "0cca3c4d5a08fe144d5ad74df77d16c83a787c2ed98e736d2d422c4475e1f5cf",
+      "bytes": 221
+    },
+    {
+      "name": "open.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "probe.js",
+      "sha256": "2c7cdfa23166e0d3f1509c0f30a1c017d53b02bfa6eea0572b287ff35498b497",
+      "bytes": 1535
+    },
+    {
+      "name": "reopen.json",
+      "sha256": "2fb6bbbc643cbc1aad45bf071209953c11ae53f186a497921177a23333542481",
+      "bytes": 220
+    },
+    {
+      "name": "reopened-probe.json",
+      "sha256": "4af0ca487bda186c8d6d7c70776b0b4d49bd967c33130f38c5c9ce1edb423fc1",
+      "bytes": 3175
+    },
+    {
+      "name": "reopened-probe.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "repeated-probe.json",
+      "sha256": "b00aeed5b553979c2d79e2adf553a56bc71cdc9ebb633c586400d3739d343315",
+      "bytes": 3174
+    },
+    {
+      "name": "repeated-probe.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  ],
+  "private_directory": "D:\\gptwork\\eda-core\\eda\\.runtime\\r126",
+  "all_six_R126_sessions_closed": true,
+  "limits": [
+    "One synthetic fixture, three copies; no independent labels or accuracy/generalization claim.",
+    "Fresh getter projections do not cover full geometry or provide atomic snapshot.",
+    "Captured netlist remains unparsed in production adapter; no independent pin-net/pin-pad or engineering validation.",
+    "No claim that getters are side-effect-free: getNetlist can change and persist host design."
+  ],
+  "regression": {
+    "python": {
+      "tests": 964,
+      "result": "OK",
+      "seconds": 668.426,
+      "exit_code": 0
+    },
+    "typescript": {
+      "tests": 365,
+      "passed": 365,
+      "failed": 0,
+      "duration_ms": 23610.7456,
+      "exit_code": 0
+    },
+    "scope": "Software regression only; no industrial certification or AI accuracy measurement.",
+    "private_logs": [
+      {
+        "path": ".runtime/r126/full-tests.log",
+        "sha256": "6223657363c553f6f80bb465e301c882d259ded600153602640a4af8743507aa"
+      },
+      {
+        "path": ".runtime/r126/full-tests.exit.txt",
+        "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+      },
+      {
+        "path": ".runtime/r126/adapter-tests.log",
+        "sha256": "aa475cf42058a43e07e97b94042d0b4b3c1cec1cedfd3cf56a6053deea4257c0"
+      },
+      {
+        "path": ".runtime/r126/adapter-tests.exit.txt",
+        "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+      }
+    ]
+  }
+}
