@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R145",
+  "focused_tests": {
+    "tests": 8,
+    "seconds": 3.599,
+    "passed": true
+  },
+  "full_regression": {
+    "tests": 1046,
+    "seconds": 777.556,
+    "exit_code": 0,
+    "scope": "full discovery started before two added focused tests; final focused 8 tests rerun passed"
+  },
+  "real_replays": [
+    {
+      "counts": {
+        "all_pixel_components": 1007,
+        "lead_pixel_components": 5,
+        "operations": 48720,
+        "runs": 24882
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "frames": 2,
+      "indexes": "rebuild-required",
+      "name": "ams",
+      "probe_states": {
+        "single-pixel-component": 6
+      },
+      "record_id": "d1f847034a4f1dd7e1b65609483ae5a59cececa5e3602c38d24832aaedc27a04",
+      "records_checked": 23,
+      "shared_components": 1,
+      "topology": "not-extracted"
+    },
+    {
+      "counts": {
+        "all_pixel_components": 1581,
+        "lead_pixel_components": 0,
+        "operations": 51751,
+        "runs": 26916
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "frames": 0,
+      "indexes": "rebuild-required",
+      "name": "ti",
+      "probe_states": {},
+      "record_id": "183616583f7052e8b6355880ac08bb06e675016365849b50fa8f794463ebd250",
+      "records_checked": 152,
+      "shared_components": 0,
+      "topology": "not-extracted"
+    },
+    {
+      "counts": {
+        "all_pixel_components": 147,
+        "lead_pixel_components": 5,
+        "operations": 4913,
+        "runs": 2578
+      },
+      "design_use": "not-authorized",
+      "doctor_ok": true,
+      "frames": 2,
+      "indexes": "rebuild-required",
+      "name": "st",
+      "probe_states": {
+        "single-pixel-component": 5
+      },
+      "record_id": "948e5a378dc93cef33da2b81d861e3a1ddee7578d198f645c557988b09ac74c0",
+      "records_checked": 153,
+      "shared_components": 0,
+      "topology": "not-extracted"
+    }
+  ],
+  "model": "No new model inference; archived OCR reused",
+  "visual_observation": "AMS adjustable circuit shared image component spans feedback resistor graphics; not an electrical net",
+  "publication_scope": "Code/schema/tests/docs/safe counts only; PDFs OCR image overlay stores and runtime logs remain D",
+  "ams_restore": "Final fingerprint artifact replay equals original after backup/restore",
+  "research_source_review": {
+    "paper": "DocEDA arxiv 2412.05301v1",
+    "physical_page": 4,
+    "source_sha256": "fcccfb76d1621a4a3b31594444f396001b7e13bf30fbc48d380fcb197c25819a",
+    "observed": "Separates component detection from connected domain topology and integrates component boxes; our method lacks general component detection and net recovery"
+  }
+}
