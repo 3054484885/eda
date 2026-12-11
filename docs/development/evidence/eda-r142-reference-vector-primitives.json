@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R142",
+  "purpose": "Record public-safe implementation and bounded real-source replay evidence for source-bound native PDF vector drawing commands.",
+  "implementation": {
+    "role": "reference-vector-primitives-v1",
+    "schema": "knowledge/schemas/reference-vector-primitives-v1.schema.json",
+    "algorithm": "pymupdf-native-drawing-command-preservation-v1",
+    "commands": ["line", "cubic-bezier", "rectangle", "quad"],
+    "path_types": ["f", "s", "fs", "clip", "group"],
+    "coordinate_system": "unrotated PDF points; top-left origin; physical page is 1-based",
+    "states": {
+      "assessment": "candidate-unreviewed",
+      "semantic_type": "unknown",
+      "electrical_connection": "unknown",
+      "topology": "not-extracted",
+      "design_use": "not-authorized"
+    }
+  },
+  "synthetic_validation": {
+    "tests": 7,
+    "result": "passed",
+    "coverage": [
+      "line/cubic/rectangle/quad geometry retention",
+      "clip/group hierarchy retention",
+      "unknown operator refusal",
+      "resource and type bounds",
+      "schema and semantic count rejection",
+      "immutable derive/resolve/replay/backup/restore/index/doctor",
+      "tamper refusal and stale-source history behavior"
+    ]
+  },
+  "real_development_replays": [
+    {
+      "label": "TI TPS62160 datasheet, physical page 4, previously seen development input",
+      "source_sha256": "abc824ca04ee985ede3a513172ccdd2a42c8e1fdcfc3af5acdbe2c1af31aaa72",
+      "pymupdf_version": "2.1",
+      "paths": 197,
+      "items": 4131,
+      "clips": 3,
+      "groups": 0,
+      "drawing_paths": 194,
+      "commands": {"line": 3813, "cubic-bezier": 143, "rectangle": 175, "quad": 0},
+      "replay": "passed",
+      "doctor": {"ok": true, "records_checked": 47, "units": 914, "index_fresh": true}
+    },
+    {
+      "label": "ST L7985 datasheet, physical page 4, previously seen development input",
+      "source_sha256": "c5888b437dbd52004437f958d3f41e5f6ab580986820c26a7c5cfe670e1fde",
+      "pymupdf_version": "2.1",
+      "paths": 357,
+      "items": 405,
+      "clips": 13,
+      "groups": 0,
+      "drawing_paths": 344,
+      "commands": {"line": 27, "cubic-bezier": 36, "rectangle": 342, "quad": 0},
+      "replay": "passed",
+      "doctor": {"ok": true, "records_checked": 48, "units": 809, "index_fresh": true}
+    }
+  ],
+  "interpretation": {
+    "independent_labels": "none",
+    "accuracy_claim": false,
+    "topology_claim": false,
+    "design_authorization": false,
+    "host_validation": false,
+    "limits": [
+      "PyMuPDF extraction is in-process and not isolated by an OS resource sandbox.",
+      "No final painted visibility or optional-content state is computed from retained clip/group hierarchy.",
+      "Real samples are previously seen development pages and do not measure extraction accuracy or generalization.",
+      "No official JLCEDA CLI/API, ENET or EPRJ3 consumer was run in this work package."
+    ]
+  },
+  "private_runtime": "D:/gptwork/eda-core/eda/.runtime/r142/"
+}

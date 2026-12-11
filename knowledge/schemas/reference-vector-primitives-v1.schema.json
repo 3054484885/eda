@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Source-bound native PDF vector primitive observations v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "algorithm", "source", "page", "page_count", "page_bbox", "coordinates", "producer", "paths", "counts", "states", "implementation", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "reference-vector-primitives-v1"},
+    "algorithm": {"const": "pymupdf-native-drawing-command-preservation-v1"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["record_id", "sha256", "byte_length", "source_uri", "license", "status"],
+      "properties": {
+        "record_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "byte_length": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "source_uri": {"type": "string", "minLength": 1},
+        "license": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "minLength": 1}
+      }
+    },
+    "page": {"type": "integer", "minimum": 1, "maximum": 100000},
+    "page_count": {"type": "integer", "minimum": 1, "maximum": 100000},
+    "page_bbox": {"$ref": "#/$defs/bbox"},
+    "coordinates": {"const": "PDF points; unrotated page; top-left origin; physical page is 1-based"},
+    "producer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pymupdf_version", "extended_drawings"],
+      "properties": {
+        "pymupdf_version": {"type": "string", "minLength": 1, "maxLength": 128},
+        "extended_drawings": {"const": true}
+      }
+    },
+    "paths": {
+      "type": "array", "maxItems": 16384,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "source_index", "type", "bbox", "items", "style", "hierarchy", "command_sequence"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^p[0-9]+$"},
+          "source_index": {"type": "integer", "minimum": 0, "maximum": 16383},
+          "type": {"enum": ["f", "s", "fs", "clip", "group"]},
+          "bbox": {"oneOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]},
+          "items": {"type": "array", "maxItems": 16384, "items": {"$ref": "#/$defs/item"}},
+          "style": {"$ref": "#/$defs/style"},
+          "hierarchy": {"$ref": "#/$defs/hierarchy"},
+          "command_sequence": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 10000000}, {"type": "null"}]}
+        }
+      }
+    },
+    "counts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["paths", "items", "clips", "groups", "drawing_paths"],
+      "properties": {
+        "paths": {"type": "integer", "minimum": 0, "maximum": 16384},
+        "items": {"type": "integer", "minimum": 0, "maximum": 262144},
+        "clips": {"type": "integer", "minimum": 0, "maximum": 16384},
+        "groups": {"type": "integer", "minimum": 0, "maximum": 16384},
+        "drawing_paths": {"type": "integer", "minimum": 0, "maximum": 16384}
+      }
+    },
+    "states": {
+      "type": "object", "additionalProperties": false,
+      "required": ["assessment", "semantic_type", "electrical_connection", "topology", "design_use"],
+      "properties": {
+        "assessment": {"const": "candidate-unreviewed"},
+        "semantic_type": {"const": "unknown"},
+        "electrical_connection": {"const": "unknown"},
+        "topology": {"const": "not-extracted"},
+        "design_use": {"const": "not-authorized"}
+      }
+    },
+    "implementation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider_sha256", "schema_sha256"],
+      "properties": {
+        "provider_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "schema_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "number": {"type": "number", "minimum": -1000000, "maximum": 1000000},
+    "point": {"type": "array", "items": {"$ref": "#/$defs/number"}, "minItems": 2, "maxItems": 2},
+    "bbox": {"type": "array", "items": {"$ref": "#/$defs/number"}, "minItems": 4, "maxItems": 4},
+    "quad": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ul", "ur", "ll", "lr"],
+      "properties": {"ul": {"$ref": "#/$defs/point"}, "ur": {"$ref": "#/$defs/point"}, "ll": {"$ref": "#/$defs/point"}, "lr": {"$ref": "#/$defs/point"}}
+    },
+    "item": {
+      "type": "object", "additionalProperties": false,
+      "required": ["command", "points", "rect", "orientation", "quad"],
+      "properties": {
+        "command": {"enum": ["line", "cubic-bezier", "rectangle", "quad"]},
+        "points": {"type": "array", "items": {"$ref": "#/$defs/point"}, "maxItems": 4},
+        "rect": {"oneOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]},
+        "orientation": {"oneOf": [{"enum": [-1, 1]}, {"type": "null"}]},
+        "quad": {"oneOf": [{"$ref": "#/$defs/quad"}, {"type": "null"}]}
+      },
+      "allOf": [
+        {"if": {"properties": {"command": {"const": "line"}}}, "then": {"properties": {"points": {"minItems": 2, "maxItems": 2}, "rect": {"type": "null"}, "orientation": {"type": "null"}, "quad": {"type": "null"}}}},
+        {"if": {"properties": {"command": {"const": "cubic-bezier"}}}, "then": {"properties": {"points": {"minItems": 4, "maxItems": 4}, "rect": {"type": "null"}, "orientation": {"type": "null"}, "quad": {"type": "null"}}}},
+        {"if": {"properties": {"command": {"const": "rectangle"}}}, "then": {"properties": {"points": {"maxItems": 0}, "rect": {"$ref": "#/$defs/bbox"}, "orientation": {"enum": [-1, 1]}, "quad": {"type": "null"}}}},
+        {"if": {"properties": {"command": {"const": "quad"}}}, "then": {"properties": {"points": {"maxItems": 0}, "rect": {"type": "null"}, "orientation": {"type": "null"}, "quad": {"$ref": "#/$defs/quad"}}}}
+      ]
+    },
+    "nullableNumber": {"oneOf": [{"$ref": "#/$defs/number"}, {"type": "null"}]},
+    "nullableBoolean": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
+    "nullableColor": {"oneOf": [{"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 1, "maxItems": 4}, {"type": "null"}]},
+    "style": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stroke_color", "fill_color", "stroke_opacity", "fill_opacity", "width", "line_cap", "line_join", "dashes", "close_path", "even_odd"],
+      "properties": {
+        "stroke_color": {"$ref": "#/$defs/nullableColor"}, "fill_color": {"$ref": "#/$defs/nullableColor"},
+        "stroke_opacity": {"$ref": "#/$defs/nullableNumber"}, "fill_opacity": {"$ref": "#/$defs/nullableNumber"},
+        "width": {"$ref": "#/$defs/nullableNumber"},
+        "line_cap": {"oneOf": [{"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 2}, "minItems": 3, "maxItems": 3}, {"type": "null"}]},
+        "line_join": {"$ref": "#/$defs/nullableNumber"}, "dashes": {"oneOf": [{"type": "string", "maxLength": 4096}, {"type": "null"}]},
+        "close_path": {"$ref": "#/$defs/nullableBoolean"}, "even_odd": {"$ref": "#/$defs/nullableBoolean"}
+      }
+    },
+    "hierarchy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["level", "layer", "scissor_bbox", "isolated", "knockout", "blend_mode", "group_opacity"],
+      "properties": {
+        "level": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 1024}, {"type": "null"}]},
+        "layer": {"oneOf": [{"type": "string", "maxLength": 4096}, {"type": "null"}]},
+        "scissor_bbox": {"oneOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]},
+        "isolated": {"$ref": "#/$defs/nullableBoolean"}, "knockout": {"$ref": "#/$defs/nullableBoolean"},
+        "blend_mode": {"oneOf": [{"type": "string", "maxLength": 256}, {"type": "null"}]},
+        "group_opacity": {"$ref": "#/$defs/nullableNumber"}
+      }
+    }
+  }
+}
