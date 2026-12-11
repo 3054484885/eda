@@ -36,4 +36,14 @@ python scripts/evidence_base.py --root D:/path/to/store index
 python scripts/evidence_base.py --root D:/path/to/store doctor
 ```
 
-下一步：当前来源锁定的自动候选消费；补完整器件、值/极性/脚号和跨图连接，用未见资料及独立核对；通用绘图与真实库映射后再做合格原理图及四层板。
+## R152 来源锁定消费
+
+`jlceda-evidence-hypothesis-source` 接入既有 `evidence-schematic-cli.js` 和 Python worker。请求只携带 `candidate_record_id`、`island_id` 与显式绘图声明，不接收内联候选。worker 从不可变库重放当前识别依赖，生成 expanded plan；同一个库锁持续到三文件产物及回执归档结束。绘图合同见 `contracts/hypothesis-schematic-source-v1.schema.json`。
+
+外层 `source_freshness=store-lock-held-through-archive` 表示来源读取和归档之间有连续锁；内部直接生成器仍报告 `source_authentication=not-performed`，二者作用域不同。锁不证明 OCR、拓扑、物理映射或电气正确。所有后代依赖仍排除评测内容，许可仅检查声明，不作法律许可判断。
+
+识别重放要求原处理实现及运行库版本一致。来源失效后，当前识别链尚不支持历史重放；即使指定 `require_active=False` 仍拒绝，不能当作已支持历史恢复。备份恢复在来源仍有效且运行环境一致时可重放。
+
+AMS既有候选通过正式入口生成和归档，消费计划与R151完全一致，SCH/ECFG字节一致；清单JSON语义一致但字节不同，不能称整个工程字节一致或本轮宿主已验收。本轮未新增模型推理或宿主操作；R151图面失败与库映射缺口继续保留。
+
+下一步：补完整器件、值/极性/脚号和跨图连接，用未见资料及独立核对；通用绘图与真实库映射后再做合格原理图及四层板。

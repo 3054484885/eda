@@ -89,12 +89,12 @@ async function main():Promise<void>{
     envelope(ready,'jlceda-evidence-schematic-ready',['schema_version','kind','lease_id','plan','provenance']);
     if(typeof ready.lease_id!=='string'||! /^[a-f0-9]{32}$/.test(ready.lease_id))throw new Error('Invalid source lease identity');
     const plan=object(ready.plan),provenance=object(ready.provenance);
-    if(!['jlceda-native-enet-schematic-plan','jlceda-schematic-composition-plan','jlceda-reference-schematic-plan'].includes(String(plan.kind)))throw new Error('Unsupported expanded source plan');
+    if(!['jlceda-native-enet-schematic-plan','jlceda-schematic-composition-plan','jlceda-reference-schematic-plan','jlceda-hypothesis-schematic-plan'].includes(String(plan.kind)))throw new Error('Unsupported expanded source plan');
     // Python hashes canonical JSON; retain the returned plan verbatim semantically, not JS re-canonicalization.
     if(typeof provenance.expanded_plan_sha256!=='string'||! /^[a-f0-9]{64}$/.test(provenance.expanded_plan_sha256))throw new Error('Missing expanded source provenance');
     const text=JSON.stringify(plan);
     const sources=plan.kind==='jlceda-schematic-composition-plan'?(plan.modules as Obj[]).map(m=>object(m.source)):[plan];
-    const inputLimit=sources.some(p=>p.schema_version===2)?16*1024*1024:1024*1024;
+    const inputLimit=plan.kind==='jlceda-hypothesis-schematic-plan'||sources.some(p=>p.schema_version===2)?16*1024*1024:1024*1024;
     if(Buffer.byteLength(text,'utf8')>inputLimit)throw new Error('Expanded generator input exceeds version byte budget');
     temp=requireDPath(await mkdtemp(win32.join(process.env.TEMP!,'schematic-evidence-')));
     const expanded=win32.join(temp,'input.json'),file=await open(expanded,'wx');

@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:hypothesis-schematic-source:v1",
+  "title": "Automatic circuit hypothesis diagnostic drawing plan",
+  "description": "Network membership comes solely from the selected automatic hypothesis island. Selection symbols and geometry remain caller declarations; source freshness is established only by the store worker, not by this drawing contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "namespace",
+    "title",
+    "unit",
+    "y_axis",
+    "candidate_record_id",
+    "candidate",
+    "symbols",
+    "bindings",
+    "routes",
+    "island_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "jlceda-hypothesis-schematic-plan"
+    },
+    "namespace": {
+      "$ref": "#/$defs/text"
+    },
+    "title": {
+      "$ref": "#/$defs/text"
+    },
+    "unit": {
+      "const": "0.01inch"
+    },
+    "y_axis": {
+      "const": "up"
+    },
+    "candidate_record_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "candidate": {
+      "$ref": "urn:eda:reference-circuit-hypotheses-v1"
+    },
+    "symbols": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/symbol"
+      }
+    },
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_component",
+          "target_component",
+          "symbol",
+          "designator",
+          "value",
+          "x",
+          "y",
+          "rotation",
+          "pins"
+        ],
+        "properties": {
+          "target_component": {
+            "$ref": "#/$defs/text"
+          },
+          "symbol": {
+            "$ref": "#/$defs/text"
+          },
+          "designator": {
+            "$ref": "#/$defs/text"
+          },
+          "value": {
+            "$ref": "#/$defs/text"
+          },
+          "x": {
+            "$ref": "#/$defs/coord"
+          },
+          "y": {
+            "$ref": "#/$defs/coord"
+          },
+          "rotation": {
+            "const": 0
+          },
+          "pins": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_port",
+                "symbol_pin"
+              ],
+              "properties": {
+                "symbol_pin": {
+                  "$ref": "#/$defs/text"
+                },
+                "source_port": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
+          },
+          "source_component": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "net",
+          "paths"
+        ],
+        "properties": {
+          "net": {
+            "$ref": "#/$defs/text"
+          },
+          "paths": {
+            "$ref": "#/$defs/paths"
+          }
+        }
+      }
+    },
+    "island_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "\\u0000"
+      },
+      "description": "Runtime rejects unpaired UTF-16 surrogates; paired supplementary Unicode characters remain valid."
+    },
+    "coord": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/coord"
+        },
+        {
+          "$ref": "#/$defs/coord"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "path": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/path"
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "pins",
+        "body"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "body": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "additional_paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "pins": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "name",
+              "x",
+              "y",
+              "rotation",
+              "length",
+              "electrical_type"
+            ],
+            "properties": {
+              "number": {
+                "$ref": "#/$defs/text"
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "x": {
+                "$ref": "#/$defs/coord"
+              },
+              "y": {
+                "$ref": "#/$defs/coord"
+              },
+              "rotation": {
+                "enum": [
+                  0,
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "electrical_type": {
+                "type": "string",
+                "description": "Existing source validator accepts its installed-reader vocabulary, case insensitive; no default for unknown types."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

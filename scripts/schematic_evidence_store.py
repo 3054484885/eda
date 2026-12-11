@@ -23,6 +23,7 @@ from enet_module_store import d_path, limited_bytes, resolve_candidate
 from module_evidence import COMPOSITE_LICENSE, schema
 from verify_jlceda_probe import require, strict_loads
 import reference_circuit
+import reference_circuit_hypotheses
 
 SCHEMA = 'jlceda-evidence-schematic-v1.schema.json'
 MAX_REQUEST = MAX_PLAN = 1024 * 1024
@@ -67,7 +68,10 @@ def _validate(value, kind):
     try:
         contract = strict_loads((Path(__file__).resolve().parents[1] / 'contracts/reference-schematic-source-v1.schema.json').read_text('utf-8'))
         candidate = strict_loads(reference_circuit.SCHEMA.read_text('utf-8'))
-        registry = Registry().with_resources([(item['$id'], Resource.from_contents(item)) for item in (contract, candidate)])
+        hypothesis_contract = strict_loads((Path(__file__).resolve().parents[1] / 'contracts/hypothesis-schematic-source-v1.schema.json').read_text('utf-8'))
+        hypothesis = strict_loads(reference_circuit_hypotheses.SCHEMA.read_text('utf-8'))
+        registry = Registry().with_resources([(item['$id'], Resource.from_contents(item)) for item in (contract, candidate, hypothesis_contract)])
+        registry = registry.with_resource('urn:eda:reference-circuit-hypotheses-v1', Resource.from_contents(hypothesis))
         Draft202012Validator(schema(SCHEMA).schema, registry=registry).validate(value)
     except ValidationError as exc:
         # jsonschema's default exception includes the complete source/receipt.
@@ -159,7 +163,22 @@ def _resolve(root, request_bytes, require_active=True):
 
     plan = request['plan']
     is_reference = plan['kind'] == 'jlceda-evidence-reference-source'
-    if is_reference:
+    is_hypothesis = plan['kind'] == 'jlceda-evidence-hypothesis-source'
+    if is_hypothesis:
+        candidate_id = plan['candidate_record_id']
+        # Always require active recognition dependencies. Historical recognition
+        # replay is not implemented; never disguise old geometry as current.
+        resolved = reference_circuit_hypotheses.resolve(root, candidate_id)
+        direct.append(candidate_id)
+        require(any(i['id'] == plan['island_id'] for i in resolved['islands']), 'Selected hypothesis island missing')
+        expanded = deepcopy(plan)
+        expanded['kind'] = 'jlceda-hypothesis-schematic-plan'
+        expanded['candidate'] = resolved
+        sources.append(dict(instance_id=None, candidate_record_id=candidate_id,
+            source_record_id=resolved['source_record_id'], graph_record_id=resolved['graph_record_id'],
+            island_id=plan['island_id'], source_type=reference_circuit_hypotheses.ROLE,
+            hypothesis_verification='not-established', design_use=resolved['design_use']))
+    elif is_reference:
         candidate_id = plan['candidate_record_id']
         resolved = reference_circuit.resolve(root, candidate_id, require_active=require_active)
         direct.append(candidate_id)
@@ -178,8 +197,8 @@ def _resolve(root, request_bytes, require_active=True):
         for module in expanded['modules']:
             module['source'] = expand(module['source'], module['instance_id'])
     encoded = eb.encode(expanded)
-    source_plans = [expanded] if is_reference or plan['kind'] == 'jlceda-evidence-native-enet-source' else [m['source'] for m in expanded['modules']]
-    budget = MAX_EXPANDED if any(p['schema_version'] == 2 for p in source_plans) else MAX_PLAN
+    source_plans = [expanded] if is_reference or is_hypothesis or plan['kind'] == 'jlceda-evidence-native-enet-source' else [m['source'] for m in expanded['modules']]
+    budget = MAX_EXPANDED if is_hypothesis or any(p['schema_version'] == 2 for p in source_plans) else MAX_PLAN
     require(len(encoded) <= budget, 'Expanded schematic plan exceeds version byte budget')
     dependencies = _dependencies(root, direct, require_active)
     if request['license_policy'] == 'require-declared':

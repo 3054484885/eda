@@ -54,6 +54,9 @@
             },
             {
               "$ref": "#/$defs/referenceSource"
+            },
+            {
+              "$ref": "#/$defs/hypothesisSource"
             }
           ]
         }
@@ -567,6 +570,58 @@
                     "const": "not-authorized"
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "instance_id",
+                  "candidate_record_id",
+                  "source_record_id",
+                  "source_type",
+                  "design_use",
+                  "graph_record_id",
+                  "island_id",
+                  "hypothesis_verification"
+                ],
+                "properties": {
+                  "instance_id": {
+                    "type": "null"
+                  },
+                  "candidate_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "source_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "source_type": {
+                    "const": "reference-circuit-hypotheses-v1"
+                  },
+                  "design_use": {
+                    "const": "not-authorized"
+                  },
+                  "graph_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "island_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "hypothesis_verification": {
+                    "const": "not-established"
+                  }
+                }
               }
             ]
           }
@@ -604,6 +659,9 @@
             },
             {
               "$ref": "urn:eda:reference-schematic-source:v1"
+            },
+            {
+              "$ref": "urn:eda:hypothesis-schematic-source:v1"
             }
           ]
         },
@@ -1682,6 +1740,285 @@
               }
             }
           }
+        }
+      }
+    },
+    "hypothesisDrawing_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "\\u0000"
+      },
+      "description": "Runtime rejects unpaired UTF-16 surrogates; paired supplementary Unicode characters remain valid."
+    },
+    "hypothesisDrawing_coord": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "hypothesisDrawing_point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/hypothesisDrawing_coord"
+        },
+        {
+          "$ref": "#/$defs/hypothesisDrawing_coord"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "hypothesisDrawing_path": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/hypothesisDrawing_point"
+      }
+    },
+    "hypothesisDrawing_paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/hypothesisDrawing_path"
+      }
+    },
+    "hypothesisDrawing_symbol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "pins",
+        "body"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/hypothesisDrawing_text"
+        },
+        "title": {
+          "$ref": "#/$defs/hypothesisDrawing_text"
+        },
+        "body": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/$defs/hypothesisDrawing_point"
+          }
+        },
+        "additional_paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/$defs/hypothesisDrawing_point"
+            }
+          }
+        },
+        "pins": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "name",
+              "x",
+              "y",
+              "rotation",
+              "length",
+              "electrical_type"
+            ],
+            "properties": {
+              "number": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "name": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "x": {
+                "$ref": "#/$defs/hypothesisDrawing_coord"
+              },
+              "y": {
+                "$ref": "#/$defs/hypothesisDrawing_coord"
+              },
+              "rotation": {
+                "enum": [
+                  0,
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "electrical_type": {
+                "type": "string",
+                "description": "Existing source validator accepts its installed-reader vocabulary, case insensitive; no default for unknown types."
+              }
+            }
+          }
+        }
+      }
+    },
+    "hypothesisSource": {
+      "title": "Automatic circuit hypothesis diagnostic drawing plan",
+      "description": "Network membership comes solely from the selected automatic hypothesis island. Selection symbols and geometry remain caller declarations; source freshness is established only by the store worker, not by this drawing contract.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "namespace",
+        "title",
+        "unit",
+        "y_axis",
+        "candidate_record_id",
+        "symbols",
+        "bindings",
+        "routes",
+        "island_id"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-hypothesis-source"
+        },
+        "namespace": {
+          "$ref": "#/$defs/hypothesisDrawing_text"
+        },
+        "title": {
+          "$ref": "#/$defs/hypothesisDrawing_text"
+        },
+        "unit": {
+          "const": "0.01inch"
+        },
+        "y_axis": {
+          "const": "up"
+        },
+        "candidate_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "symbols": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/hypothesisDrawing_symbol"
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_component",
+              "target_component",
+              "symbol",
+              "designator",
+              "value",
+              "x",
+              "y",
+              "rotation",
+              "pins"
+            ],
+            "properties": {
+              "target_component": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "symbol": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "designator": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "value": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "x": {
+                "$ref": "#/$defs/hypothesisDrawing_coord"
+              },
+              "y": {
+                "$ref": "#/$defs/hypothesisDrawing_coord"
+              },
+              "rotation": {
+                "const": 0
+              },
+              "pins": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 128,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "source_port",
+                    "symbol_pin"
+                  ],
+                  "properties": {
+                    "symbol_pin": {
+                      "$ref": "#/$defs/hypothesisDrawing_text"
+                    },
+                    "source_port": {
+                      "$ref": "#/$defs/hypothesisDrawing_text"
+                    }
+                  }
+                }
+              },
+              "source_component": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              }
+            }
+          }
+        },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "net",
+              "paths"
+            ],
+            "properties": {
+              "net": {
+                "$ref": "#/$defs/hypothesisDrawing_text"
+              },
+              "paths": {
+                "$ref": "#/$defs/hypothesisDrawing_paths"
+              }
+            }
+          }
+        },
+        "island_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
         }
       }
     }

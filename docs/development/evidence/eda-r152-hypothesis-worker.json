@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R152",
+  "baseline_commit": "db134c027a72f14d7f00f1c7feb6ea08a8b5de41",
+  "focused_tests": {
+    "tests": 4,
+    "seconds": 19.954,
+    "passed": true
+  },
+  "adapter_tests": {
+    "tests": 394,
+    "seconds": 34.6289086,
+    "passed": true
+  },
+  "full_regression": {
+    "status": "passed",
+    "tests": 1112,
+    "seconds": 812.125,
+    "exit_code": 0,
+    "scope": "Snapshot included first three new tests; fourth competing-writer test added later and passed in separate four-test focused run"
+  },
+  "real_verification": {
+    "consumption_restore_equal": true,
+    "dependency_count": 8,
+    "doctor": {
+      "cached_units_verified": true,
+      "complete_units_verified": true,
+      "implementation_fresh": true,
+      "index": {
+        "built_at": "2026-12-11T17:49:33.264025+00:00",
+        "config_id": "f8fb773506ea9280fd10cacf8af88feefd5a09c76d1bacf44b91bd6353e3cf95",
+        "corpus_id": "71429b1f9d6f77341334d30a68448051ef0e1066dc7f705a716b9728c8e1688a",
+        "units": 181,
+        "units_content_id": "1178d1a6efd461dae42df82b374ba1ec0b8c5f5010d62c479e6b464518d5c3ae",
+        "units_id": "d395ac832eb1b65a04cac57adf7d02ddb3a89b1180732ff2979b06339cf33e3b",
+        "version": "1.12.0"
+      },
+      "index_fresh": true,
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "store": {
+        "errors": [],
+        "ok": true,
+        "records_checked": 39
+      },
+      "version": "1.12.0"
+    },
+    "files": [
+      {
+        "equals_r151": false,
+        "path": "GeneratedSchematic.eprj3",
+        "sha256": "d68af612bef2d29c78e26559539006aeac3a091110ae305e32fcd6e08b893d83"
+      },
+      {
+        "equals_r151": true,
+        "path": "sch/Schematic1/Schematic1.ecfg",
+        "sha256": "923c630a540816aacd0c059b3fbef000466a4ec394f710d63d0e01e9e6b592d4"
+      },
+      {
+        "equals_r151": true,
+        "path": "sch/Schematic1/P1.esch2",
+        "sha256": "99d711fa21773a31d197f55c2c9ad4472f94c7f2e30c754986381ce20b823733"
+      }
+    ],
+    "host_this_package": "not-run",
+    "manifest_semantic_equals_r151": true,
+    "plan_equals_r151": true,
+    "receipt_record_id": "723eec14fc795d695eb5f2de34f5fa4006b2a009549f68a45250ffd5a0f16922",
+    "receipt_restore_equal": true,
+    "runtime": {
+      "numpy": "2.5.2",
+      "pymupdf": "2.1",
+      "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]"
+    },
+    "source_freshness": "store-lock-held-through-archive"
+  },
+  "failures_retained": [
+    "focused.log: mixed NumPy environments rejected replay",
+    "generation-error.log: runtime mismatch rejected before generation",
+    "generation-alt-error.log: nonexistent interpreter rejected",
+    "verification.log: wrong local log decoder; corrected to UTF-8"
+  ],
+  "review": "Root code/schema/positive/negative/lock/restore review; delegated reviewer could not read task due gateway, no independent review evidence",
+  "publication_scope": "Code/contracts/synthetic tests/docs/aggregate only; original documents, candidates, drawings, backups and detailed runtime private on D",
+  "local_evidence": [
+    {
+      "path": ".runtime/r152/focused.log",
+      "sha256": "16c20fa315e8b48acacda80a7c1fd956bb55318ed54257cf2c96fcd35dea36d9"
+    },
+    {
+      "path": ".runtime/r152/focused2.log",
+      "sha256": "94be4d770216a32a8b7d09b58d69ba75806920a140f1f3b6088d15f07d01df0e"
+    },
+    {
+      "path": ".runtime/r152/focused3.log",
+      "sha256": "e0d07dea26a0c11b9edc1b123e6401bf49d47b0fab01fb0629e5923fde86b06e"
+    },
+    {
+      "path": ".runtime/r152/adapter-tests.log",
+      "sha256": "a777a7caf1ecbaa384aa66734632b54c2b9296e5c792872fbd44a518246df197"
+    },
+    {
+      "path": ".runtime/r152/generation-error.log",
+      "sha256": "761498708fe03f526e454c3957406d498ac47508c0445fa9d6d5e42302202acc"
+    },
+    {
+      "path": ".runtime/r152/generation-compatible.json",
+      "sha256": "c847cb752b4c7e4f4e4140144c1f9991b16d34460f05cc3d9aa520dfdd1210a2"
+    },
+    {
+      "path": ".runtime/r152/verification.log",
+      "sha256": "faa55d700d29a04b99c7100e53c178a8935d2167f76582fa2158b86115f0eb5b"
+    },
+    {
+      "path": ".runtime/r152/verification2.log",
+      "sha256": "4fbb9f46c95ce2f69062ab40cee8cd76ff2944a549e68a949d1ab760983b55c4"
+    },
+    {
+      "path": ".runtime/r152/verification.json",
+      "sha256": "794193936e0d870f04b2bda589aa20bba4fda1ccdc3e8b192947a71d42fb043c"
+    },
+    {
+      "path": ".runtime/r152/full-tests.log",
+      "sha256": "2550c20e0bf8443abc6419ce42b547b303ae76e72b788c43f9ea484616192dc5"
+    },
+    {
+      "path": ".runtime/r152/full-tests-exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".runtime/r152/generation-alt-error.log",
+      "sha256": "c88fd5c225df04a58d36c66e12516530772d3663b4a571002d067b481628b4aa"
+    }
+  ]
+}
