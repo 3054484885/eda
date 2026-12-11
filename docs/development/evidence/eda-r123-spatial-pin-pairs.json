@@ -99,7 +99,7 @@
     "package_consumer": "6 passed",
     "screen_regression": "4 passed",
     "combined_unittest_invocation": "Initial direct module-name invocation failed because tests are not importable as a package; repository-supported discover invocations passed separately.",
-    "full_suite": "running; no result yet"
+    "full_suite": "954 tests passed; exit code 0; 646.823s; log: .runtime/r123/full-tests.log"
   },
   "limits": [
     "No independent gold labels, human review, blind family or recognition accuracy.",
