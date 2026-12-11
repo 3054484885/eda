@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R125",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "27766176eee39cfdf9d40753aa65a608d115dc75",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "P0 official-host persistence and readback",
+      "M0-M6 platform prerequisite",
+      "TypeScript host adapter identity reconciliation"
+    ],
+    "actual_consumer": "Real host saved one synthetic component property to disk and loaded it in a new renderer; netlist identity discrepancy now supplies a concrete failure case for the host adapter.",
+    "milestones": "P0 remains open because complete semantic reconciliation and full D-drive runtime boundary are unproven; M0-M6 not accepted.",
+    "next_business_consumer": "Identity-aware host readback and reference-circuit-to-editable-schematic adapter; exported netlist must be rejected while designator correspondence is unresolved."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "performed_host_steps": [
+      "Official CLI opens isolated complete EPRJ3 project",
+      "Project/page readiness and canvas/netlist reads",
+      "Official typed component Name modification",
+      "Explicit save=true and persist wait",
+      "Destroy and reopen with new renderer",
+      "Fresh identity/geometry/Name/pin-net readback",
+      "Destroy both test sessions"
+    ],
+    "gaps": [
+      "Exported netlist designators swap by stable Unique ID despite unchanged canvas designators.",
+      "Wire count only; complete wire geometry not reconciled.",
+      "No ERC, PCB, DRC, BOM, manufacturing, simulation or lock-preserving revision.",
+      "All project-controlled probe paths are D; full host global cache/database/log write boundary not established.",
+      "Diagnostic JS only; no new production TS adapter implemented.",
+      "Final after_reopen_close manifest and ESCH2 differ again from after_edit_save_close; exact write trigger and relation to designator change remain unisolated."
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Product wish decomposition, autonomous selection, cost and structure constraints",
+      "status": "not-validated",
+      "evidence": "Synthetic two-component fixture is preselected; no model inference."
+    },
+    {
+      "requirement": "Editable schematic, PCB, BOM and manufacturing files",
+      "status": "partial-prerequisite-only",
+      "evidence": "One synthetic schematic property persists through real host reopen; semantic netlist gate fails. PCB/BOM/manufacturing not run."
+    },
+    {
+      "requirement": "Incremental change preserving locked original constraints",
+      "status": "not-validated",
+      "evidence": "One Name edit; no locked constraints or impact closure."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key-metric revalidation",
+      "status": "not-validated",
+      "evidence": "Only property/pin-net diagnostics; no engineering rule/simulation checks."
+    },
+    {
+      "requirement": "Chinese documentation, continuous Git record, three runnable cases, demo and model records",
+      "status": "not-validated",
+      "evidence": "This records a synthetic platform experiment, not competition package acceptance."
+    }
+  ],
+  "official_rules_check": {
+    "status": "prior-same-day-observation-used-new-fetch-unreadable",
+    "observed_date": "2026-12-11",
+    "evidence_ref": "docs/development/evidence/eda-r123-challenge-page.json",
+    "access_method": "This turn web open returned no readable page text. R123 same-day Microsoft Edge observation remains the cited baseline.",
+    "limit": "No new confirmation of official rules or dates; recheck before registration/submission."
+  },
+  "paper_alignment": {
+    "basis": "Engineering integration prerequisite for the evidence-backed design pipeline. DocEDA/MuaLLM motivate retaining source associations; this experiment does not test either algorithm.",
+    "limits": "No paper reproduction, model accuracy measurement, BEIR labels or Lost in the Middle experiment; JSON/TS/governance are engineering choices."
+  },
+  "publication_scope": {
+    "included": "Chinese experiment report, derived checks and hashes, phase feedback, alignment audit, capability-plan update.",
+    "excluded": "Full CLI responses, private probe code, synthetic runtime project, installed binaries, licensed papers, caches and user configuration.",
+    "review": "Root reviewed raw results and publication scope; a read-only AI reviewer independently compared existing responses and evidence hashes, suggested a final directory manifest, and found no blocker to publishing an in_progress report. This is not a fresh host reproduction or human engineering approval."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r125-local-project.json",
+    "docs/eda/local-project-roundtrip-r125.md",
+    "docs/development/evidence/eda-r123-challenge-page.json",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

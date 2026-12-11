@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R125",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline_commit": "27766176eee39cfdf9d40753aa65a608d115dc75",
+  "host": {
+    "version": "4.1.117.3627a1cf",
+    "executable": "D:/Program Files/lceda-pro/lceda-pro.exe",
+    "execution": "official CLI / headless editor"
+  },
+  "scope": "Isolated copy of R89 synthetic two-component schematic; no production or selected four-layer power project.",
+  "operations": [
+    "Open complete EPRJ3 folder through manifest path",
+    "Wait for project/page ready and read components/wires/netlist",
+    "Modify one component Name through sch_PrimitiveComponent.modify",
+    "Explicit save and waitForPersistReady",
+    "Destroy original session, reopen same disk project in a new renderer",
+    "Fresh component, wire, netlist and persist-state readback",
+    "Destroy reopened session; session list reports both closed"
+  ],
+  "observations": {
+    "first_save": "false before the recorded successful ready/activation sequence; causality not independently isolated",
+    "save_after_ready": true,
+    "edited_property": "Name",
+    "edited_value": "R125 persistence probe",
+    "canvas_components": 2,
+    "pins_compared": 4,
+    "wire_primitives": 2,
+    "checks": {
+      "explicit_save_true": true,
+      "project_identity_equal": true,
+      "page_identity_equal": true,
+      "canvas_components_equal": true,
+      "pin_identity_and_net_equal_by_unique_id": true,
+      "wire_count_equal": true,
+      "netlist_designator_by_unique_id_equal": false,
+      "reopened_folder_queue_drained": true
+    },
+    "designator_before": {
+      "gge05f0b605a282056d": "X1",
+      "ggea3863be399964549": "X2"
+    },
+    "designator_after": {
+      "ggea3863be399964549": "X1",
+      "gge05f0b605a282056d": "X2"
+    }
+  },
+  "acceptance": {
+    "edit_persistence": "observed for this synthetic property edit",
+    "complete_semantic_roundtrip": "failed: netlist designator correspondence differs",
+    "native_erc": "not-run",
+    "pcb_bom_manufacturing": "not-run",
+    "all_runtime_writes_on_D": "not-proven",
+    "model": "not-run",
+    "generalization": "not-measured"
+  },
+  "file_manifests": {
+    "before_open": [
+      {
+        "path": "GeneratedSchematic.eprj3",
+        "bytes": 1047,
+        "sha256": "be09d2b252ec25904df56ef3f4347818d9572dc6d17545bd372c48fc8bff298b"
+      },
+      {
+        "path": "sch/Schematic1/P1.esch2",
+        "bytes": 11465,
+        "sha256": "af240337afec6d77bfcc3a8a55b12491800c9fac7a1f67e1412f58339fd9f30c"
+      },
+      {
+        "path": "sch/Schematic1/Schematic1.ecfg",
+        "bytes": 221,
+        "sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad"
+      }
+    ],
+    "after_edit_save_close": [
+      {
+        "path": "GeneratedSchematic.eprj3",
+        "sha256": "8ff3f246319e067825acc697a6240bc1377f6a2f76658d0a0ccf73074f1a1ecc",
+        "bytes": 1231
+      },
+      {
+        "path": "sch\\Schematic1\\P1.esch2",
+        "sha256": "3727091281a51f7409fe29b2fd2e51fcf34d77ee5bae2617ce6f99b574b7d821",
+        "bytes": 13682
+      },
+      {
+        "path": "sch\\Schematic1\\Schematic1.ecfg",
+        "sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad",
+        "bytes": 221
+      }
+    ],
+    "after_reopen_close": [
+      {
+        "path": "GeneratedSchematic.eprj3",
+        "sha256": "b709cda8300aa9cc2bd040b955c178d7b73cf25fe78d99bef78a5294538d0a9a",
+        "bytes": 1231
+      },
+      {
+        "path": "sch\\Schematic1\\P1.esch2",
+        "sha256": "f677186a79c4ac0c1f2dcee4e4ce9a2832735d465c8020e92447a05f239c7bff",
+        "bytes": 13683
+      },
+      {
+        "path": "sch\\Schematic1\\Schematic1.ecfg",
+        "sha256": "d450a1a70962c23089202026e45dd03c3deb29fd0c611b0cc175eff10eb739ad",
+        "bytes": 221
+      }
+    ]
+  },
+  "private_evidence": {
+    "directory": "D:/gptwork/eda-core/eda/.runtime/r125",
+    "files": [
+      {
+        "name": "activate-and-save.js",
+        "sha256": "4e9012ae46ec3c6990f13906140bc87d14fd652d44103f89739ae307136f5f76",
+        "bytes": 1043
+      },
+      {
+        "name": "activate-and-save.json",
+        "sha256": "ff3fcb5cab7c9a408c8ce8a82871ee2dfac148342d991ff78ae4ae33ab65beca",
+        "bytes": 357
+      },
+      {
+        "name": "activate-and-save.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "after-reopen.json",
+        "sha256": "e77cfefdfb617e41bdb9066a40d6c1369f786c4b17787eb9ff9f02f7067923a1",
+        "bytes": 2502
+      },
+      {
+        "name": "after-reopen.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "before-close.json",
+        "sha256": "c06acd2f1e479e0e16a9fbc5a5fecf1d2105f6433703e29b2c7dd12a793aaf76",
+        "bytes": 2353
+      },
+      {
+        "name": "before-close.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "close.json",
+        "sha256": "90b471b789c0b21c57568ec6e52405695b1610492e32f2fab97f73c705bf58a5",
+        "bytes": 138
+      },
+      {
+        "name": "close.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "edit-and-save.js",
+        "sha256": "1304dbeeeed420d9b52add73d0682f2577db6f14630d7bc7194b7f1bbc396d69",
+        "bytes": 966
+      },
+      {
+        "name": "edit-and-save.json",
+        "sha256": "8a1fda87bd6a56ccb6bd645f4a52a6eb6f93a9811f3130874e4b726df415f4ab",
+        "bytes": 169
+      },
+      {
+        "name": "edit-and-save.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "edited-before-close.json",
+        "sha256": "29d53d9948d794a4b2174b1561015a9ff601191c53e24c9d982f384b5b3bcf1a",
+        "bytes": 2501
+      },
+      {
+        "name": "edited-before-close.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "final-session-list.json",
+        "sha256": "9fe4597ef1b2ad3f7bf4a9e3e1f1da4e102947600a6fa45f97d0e5548ab46d7a",
+        "bytes": 488
+      },
+      {
+        "name": "fixture-after-reopen-close.json",
+        "sha256": "158ecaf869bd6df14ae82ed4242d046fc14c127d8eded512105062fbd9920183",
+        "bytes": 476
+      },
+      {
+        "name": "fixture-after-save.json",
+        "sha256": "38f60d70606eef906677c1631e6247d87c649fd5fb7f5143410299f2afe5c08c",
+        "bytes": 476
+      },
+      {
+        "name": "fixture-before.json",
+        "sha256": "1b100040210964f4a8f29a91cd0de5c8cb3daabcd635fbc7651f9e4ffae23b05",
+        "bytes": 472
+      },
+      {
+        "name": "invoke-project-info.json",
+        "sha256": "19496ad6df35badc03af4d1ba7a3aa68468e5c18b910f20935e8495d6d0c7d07",
+        "bytes": 792
+      },
+      {
+        "name": "invoke-project-info.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "readback.js",
+        "sha256": "fe5b9378c82182a5ab3193266dd389f401d6c62ffa4256d918f4a95165dd927f",
+        "bytes": 1262
+      },
+      {
+        "name": "reopen.json",
+        "sha256": "df94dd1e22530ac43d20bb31162a707ed7574661ed7492458a5553580b185fe5",
+        "bytes": 224
+      },
+      {
+        "name": "reopen.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "save-after-ready.js",
+        "sha256": "871644d21a13cc3556c52234eb57ea337834b20f1944aa4cef20e4c0ca5ca080",
+        "bytes": 577
+      },
+      {
+        "name": "save-after-ready.json",
+        "sha256": "dbbc73fe54e590cc148b2b5e531dee3ed4cab41ff4e8963e2685ed6e7bbf19da",
+        "bytes": 356
+      },
+      {
+        "name": "save-after-ready.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      {
+        "name": "save.json",
+        "sha256": "bb48659e839e43d54c04629f9e308859d3440650b4562c8703eb336e0f6badc6",
+        "bytes": 110
+      },
+      {
+        "name": "save.stderr.txt",
+        "sha256": "ce0c4be643308e598c69f4097505db823c2bed0547b0ed3a5cf2717f57b6c93d",
+        "bytes": 38
+      }
+    ]
+  },
+  "limits": [
+    "Netlist designator swap is an observed symptom, not a proven host defect; synthetic source encoding, configuration and API output annotation remain to be investigated.",
+    "Stable unique-id/pin/net tuples do not make the designator mismatch acceptable or establish full netlist equality.",
+    "No real circuit, pin-pad mapping, ERC, PCB, DRC, manufacturing, simulation or lock-preserving edit was validated.",
+    "Runtime CLI probes are diagnostic JavaScript; no new production TypeScript adapter was delivered.",
+    "Project copy and probe outputs are on D; no OS file-write trace establishes a full D-only host runtime.",
+    "Raw logs and synthetic project remain private; published checks are root-derived observations, not independent human review."
+  ]
+}
