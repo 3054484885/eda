@@ -16,6 +16,7 @@ import tempfile
 import time
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "knowledge"
+READ_BLOCK_BYTES = 64 * 1024
 STATUSES = ["unverified", "identity-verified", "source-checked", "hypothesis", "validated", "rejected"]
 NON_SEARCHABLE_KINDS = {"retrieval-evaluation", "retrieval-qrels", "evaluation-report", "pipeline-run",
                         "vector-artifact", "pdf-page-preview", "document-structure", "field-assertions", "corpus-manifest"}
@@ -112,7 +113,7 @@ def _add(root, file, uri, status="unverified", kind="document", derived_from=Non
     hasher, byte_length = hashlib.sha256(), 0
     try:
         with file.open("rb") as source, os.fdopen(fd, "wb") as target:
-            for block in iter(lambda: source.read(1024 * 1024), b""):
+            for block in iter(lambda: source.read(READ_BLOCK_BYTES), b""):
                 hasher.update(block)
                 byte_length += len(block)
                 target.write(block)

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import evidence_base as eb
 import kb
+from bounded_io import limited_bytes
 from verify_jlceda_probe import ROOT, require, strict_loads
 from enet_module import build_candidate, validate_candidate, lookup
 
@@ -18,22 +19,6 @@ def d_path(value):
     path = Path(value).resolve()
     require(sys.platform != 'win32' or path.drive.upper() == 'D:', 'Project path must resolve on D:')
     return path
-
-def limited_bytes(path, limit):
-    require(isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0,
-            'Invalid byte budget')
-    chunks = []
-    remaining = limit + 1
-    with path.open('rb') as stream:
-        while remaining:
-            chunk = stream.read(min(64 * 1024, remaining))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            remaining -= len(chunk)
-    data = b''.join(chunks)
-    require(len(data) <= limit, 'Input exceeds byte budget')
-    return data
 
 def import_candidate(root, report_path, component_ids, source_uri, license='unknown'):
     root, report_path = d_path(root), d_path(report_path)

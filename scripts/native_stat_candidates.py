@@ -17,6 +17,7 @@ from referencing import Registry, Resource
 
 import evidence_base as eb
 import kb
+from bounded_io import limited_bytes as _limited_bytes
 import native_stat_geometry as geometry
 
 ADAPTER = "native-stat-proposal-v1"
@@ -44,11 +45,7 @@ def project_path(value):
 
 
 def limited_bytes(path, budget):
-    with path.open("rb") as stream:
-        data = stream.read(budget + 1)
-    if len(data) > budget:
-        raise ValueError("Input exceeds byte budget")
-    return data
+    return _limited_bytes(path, budget)
 
 
 def strict_json(data):
