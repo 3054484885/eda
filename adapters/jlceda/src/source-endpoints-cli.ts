@@ -8,6 +8,7 @@ import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {observeBundle} from './source-bundle.js';
 import {prepareSourceEndpoints} from './source-endpoints.js';
 import {validateEndpointResult} from './endpoint-result.js';
+import {observeSourceContacts} from './source-contacts.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
@@ -29,8 +30,9 @@ async function main(){
  if(run.error||run.status!==0||run.stderr)throw new Error('Endpoint kernel failed');
  const result=parseEnvelope('{"ok":true,"value":'+run.stdout+'}');
  const hits=validateEndpointResult(result,preparation.request);
+ const contacts=observeSourceContacts(preparation,result);
  await recheckSourceInput(source);await recheckSourceInput(binary);
- const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,
+ const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,
   kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}

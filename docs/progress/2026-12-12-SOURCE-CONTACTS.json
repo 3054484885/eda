@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "SOURCE-CONTACTS",
+  "title": "引脚与来源WIRE的可追溯接触候选",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "构建模块连接输入，不把几何接触升级为已验证电气网络。",
+  "work_completed": [
+    "新增source-contacts，将几何命中按来源WIRE身份归并为二部关联，保留逐命中类型/ID/来源。",
+    "NET缺失、空、单条、重复相同、冲突及无效分开；同名组仅列审查索引，不合并。",
+    "保留NC与接触并存观察、unsupported/无接触及WIRE几何覆盖，接入既有CLI报告。"
+  ],
+  "problems": [
+    "逐命中展开会重复引用相同WIRE，无法直接作为模块边界关联；相同NET文字的作用域未验证。",
+    "缺失/空NET不能补名，无接触不能当NC；NC属性可能冲突或非yes。",
+    "开发几何研究的30对跨组内部交叉中18对网络名不同、12对名称未知，直接按几何相交合并会误连接。"
+  ],
+  "solutions": [
+    "按来源WIRE身份归并，hits保留原粒度；相同名称不同组不合并，scope继续unknown。",
+    "所有原始声明和状态分开，NC并存仅提示观察不判设计错误。",
+    "生产接触候选继续不做跨WIRE合并；下一内核需分别输出组内连续性与跨组交叉类别，不能把交叉当电气结点。"
+  ],
+  "validation": [
+    "TypeScript构建通过；10项定向测试通过，涵盖源CLI和失败/冲突边界。",
+    "真实312PIN/176WIRE生成302条唯一关联，10无接触、0多组PIN、0 NC与接触并存、0部分支持WIRE。",
+    "真实160个单条非空NET、15缺失、1空；48同名分组不合并，所有176WIRE有PIN关联。",
+    "Node全量144项通过、0失败0跳过，16376.6096毫秒；追加CLI来源断言后10项定向通过，654.2559毫秒。Python全量546项运行、545通过、1跳过、0失败，296.737秒；私有日志.runtime/source-contacts-*-tests.txt。",
+    "私有轴对齐闭集研究：176WIRE各自几何连续、跨组相交30对。仅研究脚本，未集成生产连续性/结点算法，也未证明电气连接。",
+    "根实际核对951处来源行/原子/哈希或组身份引用一致，私有contacts-integrity.json；仅引用一致性，不是工程验收。"
+  ],
+  "remaining_limits": [
+    "没有WIRE连续性、跨组结点/标签作用域、总线/全局端口或完整电气拓扑。",
+    "没有自动模块理解/提取、PCB对应迁移、宿主生成保存重开、ERC/DRC及四层制造闭环。",
+    "无独立人审或有效独立AI审查，私有报告未入库。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发结构拓扑来源分离；本包为确定性接入，不证明AI识别效果。",
+    "MuaLLM、BEIR、Lost in the Middle检索/上下文实验不由本包验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-wire-contacts-v1.md",
+    "adapters/jlceda/src/source-contacts.ts",
+    "adapters/jlceda/src/source-endpoints-cli.ts",
+    "adapters/jlceda/test/source-endpoints.test.mjs"
+  ],
+  "next_goals": [
+    "核查WIRE内部几何连续性和跨组交点，明确标签/端口作用域及与源网表的差异。",
+    "建立功能模块边界与端口，推进可编辑原理图及PCB迁移和宿主复验。"
+  ]
+}

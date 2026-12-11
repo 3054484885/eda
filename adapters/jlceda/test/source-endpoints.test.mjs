@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {observeBundle} from '../build/source-bundle.js';
 import {prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {validateEndpointResult} from '../build/endpoint-result.js';
+import {observeSourceContacts} from '../build/source-contacts.js';
 import {spawnSync} from 'node:child_process';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -54,6 +55,9 @@ test('actual endpoint CLI runs C++ and protects originals and existing outputs',
   assert.deepEqual(report.result.rows[0].point,[13,-18]);
   assert.equal(report.result.rows[0].endpoint_hits.length,1);
   assert.equal(report.electrical_connectivity,'not-verified');
+  assert.equal(report.contacts.kind,'jlceda-source-wire-contact-candidates');
+  assert.equal(report.contacts.summary.pin_wire_incidences,1);
+  assert.equal(report.contacts.pins[0].contacts[0].source.atom_id,'w');
   const saved=await readFile(output);assert.equal(run(args).status,1);
   assert.deepEqual(await readFile(output),saved);assert.equal(await readFile(input,'utf8'),bytes);
   assert.equal(run([...args.slice(0,-1),join(sources,'bad.json')]).status,1);
@@ -111,4 +115,29 @@ test('zero-length wire members become separate point candidates with strict resu
   const bad=structuredClone(result);mutate(bad);assert.throws(()=>validateEndpointResult(bad,r.request));
  }
  assert.equal(prepareSourceEndpoints(fixture({line:{endX:13,lineGroup:'missing'}}),'p').request.points.length,0);
+});
+test('contact candidates deduplicate a WIRE without merging equal names or dropping NC conflicts',()=>{
+ const extra=row('LINE','l2',{lineGroup:'w',startX:13,startY:18,endX:13,endY:17})+row('WIRE','w2',{})+
+ row('LINE','l3',{lineGroup:'w2',startX:13,startY:18,endX:15,endY:18})+
+ row('ATTR','n1',{parentId:'w',key:'NET',value:'GND'})+row('ATTR','n2',{parentId:'w2',key:'NET',value:'GND'})+
+ row('ATTR','nc',{parentId:'c-pin',key:'NO_CONNECT',value:'yes'});
+ const p=prepareSourceEndpoints(fixture({extra}),'p');
+ const result={schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[{id:p.request.pins[0].id,point:[13,-18],endpoint_hits:[{segment_id:'l',group:'w'},{segment_id:'l2',group:'w'},{segment_id:'l3',group:'w2'}],interior_hits:[],point_hits:[]}]};
+ const r=observeSourceContacts(p,result);
+ assert.equal(r.pins[0].contacts.length,2);assert.equal(r.pins[0].contacts[0].hits.length,2);
+ assert.equal(r.summary.pin_wire_incidences,2);assert.equal(r.summary.nc_with_contact,1);
+ assert.equal(r.groups.length,2);assert.equal(r.groups[0].pins.length,1);assert.deepEqual(r.same_name_groups[0].groups,['w','w2']);assert.equal(r.same_name_groups[0].merge,'not-applied');
+ assert.equal(r.pins[0].contacts[0].hits[0].source.atom_id,'l');
+});
+test('contact grouping retains missing empty repeated conflicting and invalid net claims',()=>{
+ for(const [values,state] of [[[],'missing'],[[''],'empty'],[['x','x'],'repeated-equal-claims'],[['x','y'],'conflicting-claims'],[[null],'invalid-claim']]){
+  const extra=values.map((value,i)=>row('ATTR','n'+i,{parentId:'w',key:'NET',value})).join('');
+  const p=prepareSourceEndpoints(fixture({extra}),'p');
+  const result={schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[{id:p.request.pins[0].id,point:[13,-18],endpoint_hits:[],interior_hits:[],point_hits:[]}]};
+  const r=observeSourceContacts(p,result);assert.equal(r.groups[0].net.state,state);assert.equal(r.groups[0].net.value,null);assert.equal(r.groups[0].net.claims.length,values.length);
+  assert.equal(r.pins[0].state,'no-geometric-contact');assert.equal(r.pins[0].nc_contact_observation,'no-declaration');
+ }
+ const p=prepareSourceEndpoints(fixture({mirror:true,line:{endY:19}}),'p');
+ const r=observeSourceContacts(p,{schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[]});
+ assert.equal(r.pins[0].state,'unsupported-geometry');assert.equal(r.groups[0].coverage,'partial');assert.equal(r.summary.unsupported_pins,1);
 });

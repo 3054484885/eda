@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [PIN-WIRE接触候选](../eda/source-wire-contacts-v1.md)新增按来源组聚合，真实302条关联、176WIRE、48同名组集合不合并；NET未知/空/冲突和NC并存保留。未证明连续性/电气网络，见[SOURCE-CONTACTS](../progress/2026-12-12-SOURCE-CONTACTS.md)。
+
 2026-12-12 [点状候选v3](../eda/source-point-carriers-v3.md)将17个零长度LINE单独表示，真实新增28同点命中，302/312PIN有几何命中，其余10带NC。没有电气网络或宿主验收，见[SOURCE-POINTS](../progress/2026-12-12-SOURCE-POINTS.md)。
 
 2026-12-12 [实例PIN属性](../eda/source-pin-attributes-v1.md)细化为精确目标：NO_CONNECT声明不改变几何；真实312脚全部进入支持计算，278命中、10 NC脚无命中。电气/宿主仍未验证，见[SOURCE-PIN-ATTRS](../progress/2026-12-12-SOURCE-PIN-ATTRS.md)。
