@@ -66,6 +66,9 @@ test('actual project CLI checks full folder, refuses overwrite and project-local
   const run=(a,b)=>spawnSync(process.execPath,[cli,'--manifest',a,'--output',b],{encoding:'utf8',windowsHide:true});
   assert.equal(run(manifest,output).status,0);
   const frozen=await readFile(output,'utf8');assert.equal(JSON.parse(frozen).summary.bound_documents,4);
+  const analysis=join(reports,'correspondence.json');
+  assert.equal(spawnSync(process.execPath,[cli,'--manifest',manifest,'--output',analysis,'--analysis','correspondence'],{encoding:'utf8',windowsHide:true}).status,0);
+  assert.equal(JSON.parse(await readFile(analysis,'utf8')).kind,'jlceda-source-correspondence-observation');
   assert.equal(run(manifest,output).status,1);assert.equal(await readFile(output,'utf8'),frozen);
   assert.equal(run(manifest,join(project,'bad.json')).status,1);
   assert.equal(run('C:/not-read',join(reports,'bad.json')).status,1);

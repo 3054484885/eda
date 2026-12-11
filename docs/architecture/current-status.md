@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 新增[原理图与PCB身份、模板引脚焊盘候选](../eda/source-correspondence-v1.md)：真实历史样例4身份与11号码候选，空实例封装仍unknown；无器件映射、网络连续性、模块迁移及宿主验收，见[进行中反馈](../progress/2026-12-12-EDA-SOURCE-CORRESPONDENCE.md)。
+
 2026-12-12 新增[EPRJ3文件夹工程绑定](../eda/source-project-observation-v1.md)：清单与原理图配置/图页/PCB/面板UUID及全文件库存核对。真实历史夹具6文件、4主文档通过支持子集观察，尚无引脚焊盘映射或宿主验收，见[进行中反馈](../progress/2026-12-12-EDA-PROJECT-BINDING.md)。
 
 2026-12-12 新增[专业版源记录与局部关联观察](../eda/source-snapshot-observation-v1.md)：真实历史原理图/PCB读取、删除记录保留及实例/库/焊盘网络声明区分。仍无完整有效工程、宿主回读或模块迁移验收，见[进行中反馈](../progress/2026-12-12-EDA-SOURCE-OBSERVATION.md)。

@@ -3,6 +3,7 @@ import { basename,dirname,join,relative,resolve,sep } from 'node:path';
 import { requireDPath } from './probe.js';
 import { within } from './source-preflight.js';
 import { observeProject } from './source-project.js';
+import { observeCorrespondence } from './source-correspondence.js';
 
 async function inventory(root:string) {
   const files=new Map<string,Buffer>();let total=0,entries=0;
@@ -34,11 +35,12 @@ async function inventory(root:string) {
 }
 async function main() {
   const args=process.argv.slice(2),options=new Map<string,string>();
-  if(args.length===1&&args[0]==='--help') {console.log('node build/source-project-cli.js --manifest D:/project/name.eprj3 --output D:/reports/new.json');return;}
+  if(args.length===1&&args[0]==='--help') {console.log('node build/source-project-cli.js --manifest D:/project/name.eprj3 --output D:/reports/new.json [--analysis correspondence]');return;}
   for(let i=0;i<args.length;i+=2) {
     const k=args[i],v=args[i+1];
-    if(!k||!['--manifest','--output'].includes(k)||!v||options.has(k)) throw new Error('Invalid/duplicate option');options.set(k,v);
+    if(!k||!['--manifest','--output','--analysis'].includes(k)||!v||options.has(k)) throw new Error('Invalid/duplicate option');options.set(k,v);
   }
+  if(options.has('--analysis')&&options.get('--analysis')!=='correspondence') throw new Error('Unsupported analysis');
   requireDPath(await realpath(process.cwd()));
   for(const k of ['TEMP','TMP']) requireDPath(await realpath(requireDPath(process.env[k]??'')));
   const requested=requireDPath(options.get('--manifest')??'');
@@ -47,7 +49,8 @@ async function main() {
   const target=requireDPath(options.get('--output')??'');
   const output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
   if(within(root,output)) throw new Error('Output must be outside project root');
-  const files=await inventory(root),report=observeProject(basename(manifest),files),after=await inventory(root);
+  const files=await inventory(root),project=observeProject(basename(manifest),files);
+  const report=options.has('--analysis')?observeCorrespondence(project):project,after=await inventory(root);
   if(files.size!==after.size||[...files].some(([p,b])=>!after.get(p)?.equals(b))) throw new Error('Project inventory changed during observation');
   const handle=await open(output,'wx');
   try {await handle.writeFile(JSON.stringify(report,null,2)+'\n');} finally {await handle.close();}
