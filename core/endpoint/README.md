@@ -9,3 +9,5 @@ python -m unittest discover -s tests -p test_endpoint_kernel.py -v
 ```
 
 构建入口只写D盘、使用预装MSVC/CMake；CTest验证空输入拒绝，Python黑盒测试验证严格JSON、预算、已知端点/中部及150脚随机独立基线。测试不是工业认证或宿主验证。整体回归前需显式构建本内核；GitHub工作流先构建再运行测试。
+
+v3加入独立points与point_hits用于零长度LINE点状候选；线段与点合计4096，ID跨二者唯一，三类命中共享65536限制。v1/v2不接受points，仍拒绝零长度线段。见docs/eda/source-point-carriers-v3.md及endpoint-request-v3.schema.json。

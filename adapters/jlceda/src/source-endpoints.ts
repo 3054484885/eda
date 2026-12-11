@@ -21,15 +21,16 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
   const components=correspondence.components.filter(c=>c.source.document_uuid===pageUuid&&c.source.path===binding.path);
   const groups=view.wires.map(w=>({source:locate(w),id:w.id,net_claims:w.attributes.filter(a=>a.data?.key==='NET').map(a=>({value:a.data?.value,source:locate(a)}))}));
   const segments:Array<{id:string;group:string;start:number[];end:number[];axis:'up'|'down'}>=[];
+  const points:Array<{id:string;group:string;point:number[];axis:'up'|'down'}>=[];
   const lines=view.lines.map(a=>{
     const p=a.data!,direction=axis(p),issues:string[]=[];
     if(typeof p.lineGroup!=='string'||!groups.some(g=>g.id===p.lineGroup))issues.push('not-live-wire-member');
     if(!direction.value)issues.push('invalid-axis');
     if(![p.startX,p.startY,p.endX,p.endY].every(coordinate))issues.push('unsupported-coordinate');
-    if(p.startX===p.endX&&p.startY===p.endY)issues.push('zero-length');
+    const zero=p.startX===p.endX&&p.startY===p.endY;
     if(p.startX!==p.endX&&p.startY!==p.endY)issues.push('diagonal');
-    if(!issues.length)segments.push({id:a.id,group:p.lineGroup as string,start:[p.startX as number,p.startY as number],end:[p.endX as number,p.endY as number],axis:direction.value!});
-    return {source:locate(a),atom:a,axis:direction,issues};
+    if(!issues.length){if(zero)points.push({id:a.id,group:p.lineGroup as string,point:[p.startX as number,p.startY as number],axis:direction.value!});else segments.push({id:a.id,group:p.lineGroup as string,start:[p.startX as number,p.startY as number],end:[p.endX as number,p.endY as number],axis:direction.value!});}
+    return {source:locate(a),atom:a,axis:direction,issues,geometry_kind:issues.length?'unsupported':zero?'point-carrier-candidate':'segment'};
   });
   const pins:Array<{id:string;origin:number[];local:number[];origin_axis:'up'|'down';local_axis:'up'|'down';rotation:number}>=[];
   const componentObservations=components.map(c=>{
@@ -64,11 +65,11 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
     return {source:c.source,atom:c.component,axis:direction,issues,pins:observations,instance_pin_attributes:attrs,unresolved_instance_pin_attributes:unresolvedAttrs,
       other_part_pins:c.pins.other_part_pins,orphan_pins:c.pins.orphan_pins};
   });
-  if(pins.length>4096||segments.length>4096)throw new Error('Endpoint request budget exceeded');
+  if(pins.length>4096||segments.length+points.length>4096)throw new Error('Endpoint request budget exceeded');
   return {schema_version:1,kind:'jlceda-source-endpoint-preparation',selection:{page_uuid:pageUuid,board:binding.board},
-    request:{schema_version:2,unit:'sch-raw-0.01inch',axis:'up',pins,segments},groups,lines,components:componentObservations,
+    request:{schema_version:3,unit:'sch-raw-0.01inch',axis:'up',pins,segments,points},groups,lines,components:componentObservations,
     summary:{components:components.length,pins:componentObservations.reduce((n,c)=>n+c.pins.length,0),supported_pins:pins.length,
-      lines:lines.length,supported_segments:segments.length,wire_groups:groups.length,host_verification:'not-run',electrical_connectivity:'not-verified'},
+      lines:lines.length,supported_segments:segments.length,point_carriers:points.length,wire_groups:groups.length,host_verification:'not-run',electrical_connectivity:'not-verified'},
     limits:['Missing axis is normalized to down per pinned local format documentation; raw atoms and basis retained.',
       'Cardinal rotation, explicit nonmirror and bounded integer coordinates only. Pin origin interpretation remains candidate-unverified.',
       'Geometry does not prove same-WIRE continuity, junction rules, electrical net membership, PCB copper connectivity or module suitability.',

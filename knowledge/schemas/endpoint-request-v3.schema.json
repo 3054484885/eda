@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "unit",
+    "axis",
+    "pins",
+    "segments",
+    "points"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3,
+      "type": "integer"
+    },
+    "unit": {
+      "const": "sch-raw-0.01inch"
+    },
+    "axis": {
+      "const": "up"
+    },
+    "pins": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "origin",
+          "local",
+          "origin_axis",
+          "local_axis",
+          "rotation"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "origin": {
+            "$ref": "#/$defs/point"
+          },
+          "local": {
+            "$ref": "#/$defs/point"
+          },
+          "origin_axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "local_axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "rotation": {
+            "type": "integer",
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ]
+          }
+        }
+      }
+    },
+    "segments": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "start",
+          "end",
+          "axis"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "group": {
+            "$ref": "#/$defs/id"
+          },
+          "start": {
+            "$ref": "#/$defs/point"
+          },
+          "end": {
+            "$ref": "#/$defs/point"
+          },
+          "axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        }
+      }
+    },
+    "points": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "point",
+          "axis"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "group": {
+            "$ref": "#/$defs/id"
+          },
+          "point": {
+            "$ref": "#/$defs/point"
+          },
+          "axis": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "point": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": -10000000,
+        "maximum": 10000000
+      }
+    }
+  },
+  "$comment": "v3 adds separate point carriers; segment+point total <=4096, IDs unique across both. All hits share 65536 cap. Same-point geometry does not prove electrical connectivity."
+}

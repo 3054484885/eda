@@ -27,7 +27,7 @@ function fixture({rotation=90,mirror=false,axis,extra='',line={}}={}){
 }
 test('source request preserves axis basis and rotation without claiming net connectivity',()=>{
  const r=prepareSourceEndpoints(fixture(),'p');
- assert.equal(r.request.schema_version,2);assert.equal(r.request.pins[0].origin_axis,'down');
+ assert.equal(r.request.schema_version,3);assert.equal(r.request.pins[0].origin_axis,'down');
  assert.equal(r.request.pins[0].rotation,90);assert.equal(r.components[0].axis.basis,'absent-default-down');
  assert.equal(r.components[0].pins[0].source.document_uuid,'sym');
  assert.equal(r.summary.electrical_connectivity,'not-verified');
@@ -64,7 +64,7 @@ test('unsupported transforms and unknown instance attributes remain visible',()=
   const r=prepareSourceEndpoints(fixture(options),'p');assert.equal(r.request.pins.length,0);
   assert.equal(r.components.length,1);assert.ok(r.components[0].pins[0].issues.length);
  }
- for(const line of [{lineGroup:'missing'},{endX:13},{endY:19},{startX:1.5}]){
+ for(const line of [{lineGroup:'missing'},{endY:19},{startX:1.5}]){
   const r=prepareSourceEndpoints(fixture({line}),'p');assert.equal(r.request.segments.length,0);assert.ok(r.lines[0].issues.length);
  }
 });
@@ -99,4 +99,16 @@ test('template and instance NC claims remain separate and other-part attributes 
  const nc=r.components[0].pins[0].no_connect;
  assert.deepEqual(nc.instance_claims,[]);assert.equal(nc.template_claims[0].value,false);
  assert.equal(nc.template_claims[0].source.document_uuid,'sym');assert.equal(nc.template_claims[0].source.atom_id,'templnc');
+});
+
+test('zero-length wire members become separate point candidates with strict result references',()=>{
+ const r=prepareSourceEndpoints(fixture({line:{endX:13}}),'p');
+ assert.equal(r.request.segments.length,0);assert.equal(r.request.points.length,1);
+ assert.equal(r.lines[0].geometry_kind,'point-carrier-candidate');assert.deepEqual(r.request.points[0].point,[13,18]);
+ const result={schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[{id:r.request.pins[0].id,point:[13,-18],endpoint_hits:[],interior_hits:[],point_hits:[{point_id:'l',group:'w'}]}]};
+ assert.equal(validateEndpointResult(result,r.request),1);
+ for(const mutate of [x=>{x.rows[0].point_hits[0].point_id='missing';},x=>{x.rows[0].point_hits.push({...x.rows[0].point_hits[0]});},x=>{delete x.rows[0].point_hits;},x=>{x.schema_version=2;}]){
+  const bad=structuredClone(result);mutate(bad);assert.throws(()=>validateEndpointResult(bad,r.request));
+ }
+ assert.equal(prepareSourceEndpoints(fixture({line:{endX:13,lineGroup:'missing'}}),'p').request.points.length,0);
 });

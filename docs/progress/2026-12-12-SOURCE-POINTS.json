@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "SOURCE-POINTS",
+  "title": "零长度LINE点状候选与C++合同v3",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "恢复开源原理图中的点状几何证据，推进模块连接还原，整体Agent不关闭。",
+  "work_completed": [
+    "v3增加独立points/point_hits，零长度不作为普通线段；保持v1/v2拒绝零长度行为。",
+    "TS按来源分类、C++负责同点计算，跨线段/点唯一ID与共同资源预算，严格结果校验。",
+    "固定真实工程17点全部保留，新增28点命中，使302/312PIN有几何命中。"
+  ],
+  "problems": [
+    "原排除的零长度LINE承载带名WIRE来源声明，28PIN因此未能观察几何关联。",
+    "同点和NET相同不能证明网络作用域、结点或电气正确；历史导出并非新鲜宿主真值。"
+  ],
+  "solutions": [
+    "以单独点状候选保留来源，不修改原件或扩大普通线段语义；新版本独立合同。",
+    "保持几何、电气、宿主状态分开，报告历史对照的缺失/多声明与无命中。"
+  ],
+  "validation": [
+    "C++构建/CTest通过；8项Python端点黑盒通过，0.996秒；含65536恰好通过与超限拒绝。",
+    "TypeScript构建及8项Node定向通过；Node全量142项通过、0失败0跳过，16757.1492毫秒。",
+    "真实312PIN、295线段、17点；278端点+28点=306命中，302PIN有命中、10带NC者无命中。",
+    "历史236号码候选196单条非空NET相等、30缺失/多声明、10无命中、0不同非空声明。",
+    "Python全量546项运行、545通过、1跳过、0失败，289.454秒；私有日志.runtime/source-points-python-tests.txt。",
+    "按WIRE身份去除重复引用、保留不同ATTR后的开发对照：198项非空NET相等、25项无NET属性、3项空名、10项无命中，无不同非空声明；不等于网络作用域验证。",
+    "历史网表唯一候选投影覆盖170个WIRE，未出现同一WIRE对应多个不同非空导出网络的情况；仅作开发分区核查，不证明完整网络。"
+  ],
+  "remaining_limits": [
+    "点状候选/PIN原点/派生ID语义无宿主回读证明；不推断完整电气网络。",
+    "没有模块自动识别、PCB迁移、宿主生成/保存重开、ERC/DRC或四层制造闭环。",
+    "无有效独立AI审查或人审，新报告尚未入库。"
+  ],
+  "research_basis": [
+    "确定性几何接入；DocEDA/Hardware Descriptions启发来源结构分离，不证明点状电气语义。",
+    "MuaLLM、BEIR、Lost in the Middle检索/上下文实验不由本包验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-point-carriers-v3.md",
+    "knowledge/schemas/endpoint-request-v3.schema.json",
+    "core/endpoint/src/main.cpp",
+    "adapters/jlceda/src/source-endpoints.ts",
+    "adapters/jlceda/src/endpoint-result.ts",
+    "tests/test_endpoint_kernel.py",
+    "adapters/jlceda/test/source-endpoints.test.mjs"
+  ],
+  "next_goals": [
+    "核查WIRE连续性、结点和NET标签作用域，处理空值/重复/冲突并建立连接候选。",
+    "推进模块边界与PCB对应、宿主生成保存重开及真实四层案例。"
+  ]
+}

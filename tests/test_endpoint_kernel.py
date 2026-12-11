@@ -56,4 +56,15 @@ class EndpointTests(unittest.TestCase):
         r=self.request();r['pins']=[dict(id=str(i),origin=[0,0],local=[0,0]) for i in range(257)]
         r['segments']=[dict(id=str(i),group='w',start=[0,0],end=[1,0]) for i in range(256)]
         self.assertEqual(self.run_cli(r)[0],2)
+    def test_v3_point_carriers_separate_from_segments(self):
+        r=dict(schema_version=3,unit='sch-raw-0.01inch',axis='up',pins=[dict(id='p',origin=[10,20],local=[2,3],origin_axis='down',local_axis='down',rotation=90)],segments=[dict(id='s',group='wire',start=[13,18],end=[14,18],axis='down')],points=[dict(id='z',group='point-wire',point=[13,18],axis='down'),dict(id='near',group='near',point=[13,19],axis='down')])
+        Draft202012Validator(json.loads((ROOT/'knowledge/schemas/endpoint-request-v3.schema.json').read_text('utf-8'))).validate(r)
+        code,out=self.run_cli(r);self.assertEqual(code,0);row=out['rows'][0]
+        self.assertEqual(row['point'],[13,-18]);self.assertEqual(row['point_hits'],[dict(point_id='z',group='point-wire')]);self.assertEqual(len(row['endpoint_hits']),1)
+        for mutate in [lambda x:x['points'][0].update(id='s'),lambda x:x['points'][0].update(axis=None),lambda x:x['points'][0].update(point=[True,0]),lambda x:x.update(points=x['points']*2),lambda x:x.update(schema_version=2)]:
+            bad=deepcopy(r);mutate(bad);self.assertEqual(self.run_cli(bad)[0],2)
+    def test_v3_combined_hit_limit(self):
+        r=dict(schema_version=3,unit='sch-raw-0.01inch',axis='up',pins=[dict(id=str(i),origin=[0,0],local=[0,0],origin_axis='up',local_axis='up',rotation=0) for i in range(256)],segments=[dict(id='s'+str(i),group='w',start=[0,0],end=[1,0],axis='up') for i in range(128)],points=[dict(id='z'+str(i),group='w',point=[0,0],axis='up') for i in range(128)])
+        self.assertEqual(self.run_cli(r)[0],0)
+        r['points'].append(dict(id='overflow',group='w',point=[0,0],axis='up'));self.assertEqual(self.run_cli(r)[0],2)
 if __name__=='__main__':unittest.main()

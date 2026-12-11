@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [点状候选v3](../eda/source-point-carriers-v3.md)将17个零长度LINE单独表示，真实新增28同点命中，302/312PIN有几何命中，其余10带NC。没有电气网络或宿主验收，见[SOURCE-POINTS](../progress/2026-12-12-SOURCE-POINTS.md)。
+
 2026-12-12 [实例PIN属性](../eda/source-pin-attributes-v1.md)细化为精确目标：NO_CONNECT声明不改变几何；真实312脚全部进入支持计算，278命中、10 NC脚无命中。电气/宿主仍未验证，见[SOURCE-PIN-ATTRS](../progress/2026-12-12-SOURCE-PIN-ATTRS.md)。
 
 2026-12-12 [来源绑定端点计算](../eda/source-endpoints-v2.md)进行中：C++轴归一和直角旋转接入当前解析链；真实215/312脚、295/312线段进入计算，192几何命中。PIN原点及电气连通未验证，97脚实例属性待解释。见[SOURCE-ENDPOINTS反馈](../progress/2026-12-12-SOURCE-ENDPOINTS.md)。

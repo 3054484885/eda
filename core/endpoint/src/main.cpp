@@ -28,19 +28,25 @@ int main(){
    else if(event==json::parse_event_t::key){need(!frames.empty()&&frames.back().object);need(frames.back().keys.insert(value.get<std::string>()).second);}
    else if(event==json::parse_event_t::object_end||event==json::parse_event_t::array_end){need(!frames.empty());frames.pop_back();}return true;
   };
-  auto request=json::parse(input,callback);keys(request,{"schema_version","unit","axis","pins","segments"});
-  need(request["schema_version"].is_number_integer()&&(request["schema_version"]==1||request["schema_version"]==2));
-  const bool v2=request["schema_version"]==2;
+  auto request=json::parse(input,callback);need(request.is_object()&&request.contains("schema_version"));
+  const bool v3=request["schema_version"].is_number_integer()&&request["schema_version"]==3;
+  if(v3)keys(request,{"schema_version","unit","axis","pins","segments","points"});else keys(request,{"schema_version","unit","axis","pins","segments"});
+  need(request["schema_version"].is_number_integer()&&(request["schema_version"]==1||request["schema_version"]==2||v3));
+  const bool v2=request["schema_version"]==2||v3;
   need(request["unit"]=="sch-raw-0.01inch"&&request["axis"]=="up");
   need(request["pins"].is_array()&&request["segments"].is_array()&&request["pins"].size()<=4096&&request["segments"].size()<=4096);
   struct Segment{std::string id,group;Point a,b;};std::vector<Segment> segments;std::set<std::string> seen;
   for(const auto& s:request["segments"]){if(v2)keys(s,{"id","group","start","end","axis"});else keys(s,{"id","group","start","end"});auto name=id(s["id"]);need(seen.insert(name).second);auto a=point(s["start"]),b=point(s["end"]);if(v2&&!axis_up(s["axis"])){a[1]=-a[1];b[1]=-b[1];}need(a!=b);segments.push_back({name,id(s["group"]),a,b});}
+  struct Carrier{std::string id,group;Point p;};std::vector<Carrier> carriers;
+  if(v3){need(request["points"].is_array()&&request["points"].size()<=4096&&request["points"].size()+segments.size()<=4096);
+   for(const auto& item:request["points"]){keys(item,{"id","group","point","axis"});auto name=id(item["id"]);need(seen.insert(name).second);auto p=point(item["point"]);if(!axis_up(item["axis"]))p[1]=-p[1];carriers.push_back({name,id(item["group"]),p});}}
   auto rows=json::array();seen.clear();std::size_t total_hits=0;
   for(const auto& pin:request["pins"]){if(v2)keys(pin,{"id","origin","local","origin_axis","local_axis","rotation"});else keys(pin,{"id","origin","local"});auto name=id(pin["id"]);need(seen.insert(name).second);auto a=point(pin["origin"]),b=point(pin["local"]);if(v2){if(!axis_up(pin["origin_axis"]))a[1]=-a[1];if(!axis_up(pin["local_axis"]))b[1]=-b[1];need(pin["rotation"].is_number_integer());const auto& rotation=pin["rotation"];need(rotation==0||rotation==90||rotation==180||rotation==270);const auto x=b[0],y=b[1];if(rotation==90)b={-y,x};else if(rotation==180)b={-x,-y};else if(rotation==270)b={y,-x};}Point p{a[0]+b[0],a[1]+b[1]};auto hits=json::array(),interiors=json::array();
    for(const auto& s:segments){auto entry=json{{"segment_id",s.id},{"group",s.group}};if(p==s.a||p==s.b){need(++total_hits<=65536);hits.push_back(entry);}
     else if((s.a[0]==s.b[0]&&p[0]==s.a[0]&&p[1]>std::min(s.a[1],s.b[1])&&p[1]<std::max(s.a[1],s.b[1]))||(s.a[1]==s.b[1]&&p[1]==s.a[1]&&p[0]>std::min(s.a[0],s.b[0])&&p[0]<std::max(s.a[0],s.b[0]))){need(++total_hits<=65536);interiors.push_back(entry);}
-   }rows.push_back({{"id",name},{"point",p},{"endpoint_hits",hits},{"interior_hits",interiors}});
+   }auto row=json{{"id",name},{"point",p},{"endpoint_hits",hits},{"interior_hits",interiors}};
+   if(v3){auto point_hits=json::array();for(const auto& c:carriers)if(p==c.p){need(++total_hits<=65536);point_hits.push_back({{"point_id",c.id},{"group",c.group}});}row["point_hits"]=point_hits;}rows.push_back(row);
   }
-  std::cout<<json{{"schema_version",v2?2:1},{"kind","exact-wire-endpoints"},{"unit","sch-raw-0.01inch"},{"axis","up"},{"rows",rows},{"electrical_connectivity","not-verified"}}.dump()<<'\n';return 0;
+  std::cout<<json{{"schema_version",v3?3:v2?2:1},{"kind","exact-wire-endpoints"},{"unit","sch-raw-0.01inch"},{"axis","up"},{"rows",rows},{"electrical_connectivity","not-verified"}}.dump()<<'\n';return 0;
  }catch(const std::exception&){std::cout<<"{\"schema_version\":1,\"status\":\"invalid\",\"reason\":\"invalid_request\"}\n";return 2;}
 }
