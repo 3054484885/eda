@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [DEVICE/实例来源核查](../eda/source-device-observation-v1.md)新增devices分析：库属性、实例覆盖、号码与交换字段分离。真实192实例保留4项Symbol声明差异及缺测，无pin-map或宿主验收。[EPRU读取](../eda/source-bundle-observation-v1.md)与[归档恢复](../progress/2026-12-12-EPRU-ARCHIVE.md)已另行推进，不关闭自动设计。
+
 2026-12-12 [原生字段与入库读取分配修正](../progress/2026-12-12-EVIDENCE-READ-PATHS.md)进行中：原生候选预算读取和基座导入采用64KiB块；实际14步模块证据备份恢复通过，仍不证明设计能力或所有内存故障已解决。
 
 2026-12-12 [证据小块读取与宿主现状复核](../progress/2026-12-12-EVIDENCE-BOUNDED-READ.md)进行中：修复小文件按32MiB预算发起单次读取的问题；4.1.128安装包签名有效，但当前4.1.117宿主仍使用C盘数据目录，项目D盘宿主尚未建立。

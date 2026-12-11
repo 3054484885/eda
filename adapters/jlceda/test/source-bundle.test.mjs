@@ -118,6 +118,9 @@ test('actual bundle CLI preserves input, enforces scope and refuses overwrite or
   assert.equal(run(v2args).status,1);await assert.rejects(readFile(v2output));
   const v2=run([...v2args,'--enet-profile','observed-v2']);assert.equal(v2.status,0,v2.stderr);
   assert.equal(JSON.parse(await readFile(v2output)).enet.graph.summary.pin_props_absent_count,1);
+  const devices=join(reports,'devices.json');
+  const dr=run(['--input',input,'--output',devices,'--analysis','devices']);assert.equal(dr.status,0,dr.stderr);
+  assert.equal(JSON.parse(await readFile(devices)).kind,'jlceda-source-device-observation');
   await writeFile(input,fixture({sheetParent:'missing'}));assert.equal(run(['--input',input,'--output',join(reports,'bad.json')]).status,1);
   await assert.rejects(readFile(join(reports,'bad.json')),e=>e.code==='ENOENT');
 });

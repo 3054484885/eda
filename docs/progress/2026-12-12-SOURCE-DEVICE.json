@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "SOURCE-DEVICE",
+  "title": "DEVICE库引用与实例覆盖及交换字段来源核查",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M2/M4原生模块复用输入；声明观察不替代引脚焊盘映射或宿主设计验收。",
+  "work_completed": [
+    "新增TS observeDevices及文件夹/单文件CLI devices分析；DEVICE META自由属性与实例引用分别保留原位置，不继承未知值。",
+    "显式记录三个映射/交换相关字段是否来源提供，保留false/null/对象，不推导缺失为disabled。",
+    "按所选part和显式封装比较号码声明，保留其他part、孤立引脚、重复/未知号码，映射状态始终not-proven。",
+    "只读核查固定另一分支13962174的端点计算、网络分区与原理图生成代码，明确复用C++端点内核而不复制旧来源链；不把另一分支能力称为当前已集成。"
+  ],
+  "problems": [
+    "真实92个DEVICE仅META，无独立pin-map；库Symbol/Footprint声明不能代替电气映射。",
+    "真实192个实例各有至少一侧库引用未知，4个SCH Symbol声明不同；不能靠库默认或其他实例补成完整映射。",
+    "初次测试fixture缺DOCHEAD client而4项均失败，补测试client后通过；初次真实CLI传相对输入被D盘绝对路径限制拒绝，改明确D盘原路径成功。",
+    "AI只读审查并独立夹具复现：单侧重复号码曾误标pin-only/pad-only，真实报告有3组重复焊盘号码受影响。最终Node回归首次从仓库根调用，CLI相对build路径错误；改适配器工作目录执行通过。"
+  ],
+  "solutions": [
+    "将库声明、实例覆盖、号码比较、交换字段分层，明确inheritance not-applied和electrical_mapping not-proven。",
+    "4个不同声明保留原行，192个缺测实例继续保留；本包不改变既有对账或将冲突改为设计错误。",
+    "修正fixture与实际调用输入，没有放宽生产解析器或路径约束。",
+    "号码分类先判断任一侧重复，再判断单侧缺失；新增两种单侧重复反例，真实3组改标ambiguous-number。重复焊盘可为合法封装结构，本分类仅拒绝一对一映射，不认定设计错误。"
+  ],
+  "validation": [
+    "修正后TypeScript构建通过；Node全量134项通过、0失败0跳过，17134.694毫秒；日志.runtime/source-device-final-node-tests-correct-cwd.txt。",
+    "真实CLI返回192实例/192 DEVICE metadata、4组库引用冲突、192至少一侧未知、0个来源交换控制字段、0组同实例号码双侧比较；不是跨实例pin-map验证。",
+    "最终Python全量回归538项运行，537项通过、1项跳过、0失败，294.365秒；日志.runtime/source-device-final-python-tests.txt。",
+    "根实际复核真实报告中所有库声明field指针，均回到原DEVICE META对应值；源文件SHA256与已归档源相同，私有证据devices-integrity.json。不是独立人工审核。"
+  ],
+  "remaining_limits": [
+    "本入口没有构造真实pin-map，也不认证库默认语义、备选器件、封装适用或实体连通；0同号组不表示无匹配。",
+    "真实诊断在D盘私有目录，未修改原件及既有入库记录；新devices报告尚未入库。",
+    "无真实模型准确率、独立人审、宿主生成/保存重开、ERC/DRC、四层案例或制造验证，整体目标继续。"
+  ],
+  "research_basis": [
+    "DocEDA、Hardware Descriptions的结构/来源分离方向；该包是确定性来源观察，非论文模型效果复现。",
+    "MuaLLM回原证据、BEIR独立评测及Lost in the Middle模型证据实验仍待分别执行；开发测试不能代替。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-device-observation-v1.md",
+    "docs/eda/module-reuse-implementation-audit-20261212.md",
+    "adapters/jlceda/src/source-device.ts",
+    "adapters/jlceda/test/source-device.test.mjs",
+    "adapters/jlceda/src/source-bundle-cli.ts"
+  ],
+  "next_goals": [
+    "结合具有来源的设备映射及跨实例关系，推进模块边界、实体导线与迁移接口；未知不默认为同号映射。",
+    "审计整合另一分支生成能力，完成typed宿主操作与保存重开及真实四层工程验证。"
+  ]
+}

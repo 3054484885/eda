@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 SOURCE-DEVICE 推进M2/M4：显式DEVICE库引用与实例覆盖/交换字段观察；原生pin-map、跨实例连接、模块迁移和宿主保存重开仍待验证，见[合同与范围](../eda/source-device-observation-v1.md)、[反馈](../progress/2026-12-12-SOURCE-DEVICE.md)。
+
 2026-12-12 EPRU-V2 推进 M2/M4：原包字节提取、单文件 META 归属及显式 observed-v2 源网表对账，复用另一分支已有实现。真实开发对照保留缺证和冲突，不关闭模块迁移、宿主保存重开、模型准确率或四层工程验收；见 [范围](../eda/source-bundle-observation-v1.md) 与 [反馈](../progress/2026-12-12-EPRU-V2.md)。
 
 2026-12-12 M2/M4 新增[完整工程源与导出网表对账](../eda/source-netlist-observation-v1.md)：显式 board 内按精确来源声明比较器件、引脚、焊盘及 PAD_NET。真实跨工程反例发现四个 Unique ID 碰撞，现以库身份交叉支持及声明冲突拒绝继续关联。该包仍为候选观察，未关闭同工程新鲜导出见证、器件 pin-map、实体导线拓扑、可编辑模块生成、保存重开或四层案例退出条件，见[反馈](../progress/2026-12-12-SOURCE-NETLIST.md)。
