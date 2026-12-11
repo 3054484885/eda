@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R135",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "e3008c49f4ce11291c57ca3a02dec8f31a01b468",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "Python evidence resolution",
+      "TS reference topology compiler",
+      "P2 editable reference schematic"
+    ],
+    "actual_consumer": "Existing source worker resolves authoritative reference record, TS generates, existing archive/replay preserves dependency chain; real host observes separate save/reopen.",
+    "milestones": "P0-P4 and M0-M6 open; graphical acceptance failed.",
+    "next_business_consumer": "Automatic PDF reference recognition and exact real-library bindings; generic readable drawings and four-layer PCB remain open."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "actual": "matching-candidate; differences empty; saved true; pendingDocs empty",
+    "gaps": [
+      "参考候选仍是显式转录，符号/位置/路线由调用者输入；无自动参考识别或真实器件物理资格。",
+      "来源锁覆盖生成及归档，不覆盖后续真实宿主；回执验证生成字节，不重跑TS或证明转录正确。",
+      "宿主保存改写eprj3清单；归档是宿主前版本，后续宿主观测单列，无完整宿主后不可变快照。",
+      "顶层参考请求一MiB上限；组合内参考源、未知脚、单端网络和旋转仍受限。",
+      "实际图面可读性未通过；物理TAB、封装、工况未确认，无BOM/PCB/四层电源/制造/仿真/保锁闭环验收；全宿主缓存全D边界未证明。"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Wish/autonomous selection/cost/structure",
+      "status": "not-validated",
+      "evidence": "Reference evidence worker advances traceable editable SCH preview only; no full case acceptance."
+    },
+    {
+      "requirement": "Editable SCH PCB BOM manufacturing",
+      "status": "not-validated",
+      "evidence": "Reference evidence worker advances traceable editable SCH preview only; no full case acceptance."
+    },
+    {
+      "requirement": "Locked incremental change",
+      "status": "not-validated",
+      "evidence": "Reference evidence worker advances traceable editable SCH preview only; no full case acceptance."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key metrics",
+      "status": "not-validated",
+      "evidence": "Reference evidence worker advances traceable editable SCH preview only; no full case acceptance."
+    },
+    {
+      "requirement": "Three runnable hardware cases/demo/model records",
+      "status": "not-validated",
+      "evidence": "Reference evidence worker advances traceable editable SCH preview only; no full case acceptance."
+    }
+  ],
+  "official_rules_check": {
+    "status": "fetch-no-usable-content",
+    "date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "method": "R135 web open on 2026-12-11 returned URL not accessible; retain R123 baseline, no fresh rules confirmation.",
+    "baseline_ref": "docs/development/evidence/eda-r123-challenge-page.json"
+  },
+  "paper_alignment": {
+    "basis": "DocEDA linked document/region/topology representation motivates traceability; engineering integration only.",
+    "limits": "No new automatic extraction, independent labels or paper accuracy result."
+  },
+  "publication_scope": {
+    "included": "Worker/TS dispatch/schema/failure tests and stage documentation",
+    "excluded": "Private PDF/runtime/store/backups/generated projects/PNG",
+    "review": "Root integration review plus read-only AI review; no blocking findings; not human engineering approval"
+  },
+  "cleanup": {
+    "owned_sessions_closed": 3,
+    "evidence_preserved": true,
+    "global_home_unchanged": true,
+    "scope": "Three owned EDA sessions closed; no downloads; retained evidence and restore copy on D, no broad deletion; D free observed about20GB."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r135-reference-worker.json",
+    "docs/eda/reference-evidence-worker-r135.md",
+    "knowledge/schemas/jlceda-evidence-schematic-v1.schema.json"
+  ]
+}

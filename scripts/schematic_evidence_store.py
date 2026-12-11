@@ -9,6 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 from jsonschema.exceptions import ValidationError
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 import queue
 import secrets
 import sys
@@ -20,6 +22,7 @@ import kb
 from enet_module_store import d_path, limited_bytes, resolve_candidate
 from module_evidence import COMPOSITE_LICENSE, schema
 from verify_jlceda_probe import require, strict_loads
+import reference_circuit
 
 SCHEMA = 'jlceda-evidence-schematic-v1.schema.json'
 MAX_REQUEST = MAX_PLAN = 1024 * 1024
@@ -62,7 +65,10 @@ def _validate(value, kind):
     require(type(value) is dict and value.get('kind') == kind and type(value.get('schema_version')) is int,
             'Wrong schematic evidence message kind/version')
     try:
-        schema(SCHEMA).validate(value)
+        contract = strict_loads((Path(__file__).resolve().parents[1] / 'contracts/reference-schematic-source-v1.schema.json').read_text('utf-8'))
+        candidate = strict_loads(reference_circuit.SCHEMA.read_text('utf-8'))
+        registry = Registry().with_resources([(item['$id'], Resource.from_contents(item)) for item in (contract, candidate)])
+        Draft202012Validator(schema(SCHEMA).schema, registry=registry).validate(value)
     except ValidationError as exc:
         # jsonschema's default exception includes the complete source/receipt.
         # Keep diagnostics bounded and never echo caller data into stderr.
@@ -152,14 +158,27 @@ def _resolve(root, request_bytes, require_active=True):
         return expanded
 
     plan = request['plan']
-    if plan['kind'] == 'jlceda-evidence-native-enet-source':
+    is_reference = plan['kind'] == 'jlceda-evidence-reference-source'
+    if is_reference:
+        candidate_id = plan['candidate_record_id']
+        resolved = reference_circuit.resolve(root, candidate_id, require_active=require_active)
+        direct.append(candidate_id)
+        expanded = deepcopy(plan)
+        expanded['kind'] = 'jlceda-reference-schematic-plan'
+        expanded['candidate'] = resolved['candidate']
+        sources.append(dict(instance_id=None, candidate_record_id=candidate_id,
+                            source_record_id=resolved['candidate']['region']['source_record_id'],
+                            source_type='reference-circuit-candidate-v1',
+                            transcription_verification=resolved['transcription_verification'],
+                            design_use=resolved['design_use']))
+    elif plan['kind'] == 'jlceda-evidence-native-enet-source':
         expanded = expand(plan, None)
     else:
         expanded = deepcopy(plan)
         for module in expanded['modules']:
             module['source'] = expand(module['source'], module['instance_id'])
     encoded = eb.encode(expanded)
-    source_plans = [expanded] if plan['kind'] == 'jlceda-evidence-native-enet-source' else [m['source'] for m in expanded['modules']]
+    source_plans = [expanded] if is_reference or plan['kind'] == 'jlceda-evidence-native-enet-source' else [m['source'] for m in expanded['modules']]
     budget = MAX_EXPANDED if any(p['schema_version'] == 2 for p in source_plans) else MAX_PLAN
     require(len(encoded) <= budget, 'Expanded schematic plan exceeds version byte budget')
     dependencies = _dependencies(root, direct, require_active)

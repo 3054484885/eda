@@ -51,6 +51,9 @@
             },
             {
               "$ref": "#/$defs/composition"
+            },
+            {
+              "$ref": "#/$defs/referenceSource"
             }
           ]
         }
@@ -474,56 +477,98 @@
           "minItems": 1,
           "maxItems": 16,
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "instance_id",
-              "native_record_id",
-              "candidate_record_id",
-              "report_record_id",
-              "enet_record_id",
-              "selected_component_ids"
-            ],
-            "properties": {
-              "instance_id": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "instance_id",
+                  "native_record_id",
+                  "candidate_record_id",
+                  "report_record_id",
+                  "enet_record_id",
+                  "selected_component_ids"
+                ],
+                "properties": {
+                  "instance_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
-                  {
-                    "type": "null"
+                  "native_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "candidate_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "report_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "enet_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "selected_component_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 256,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
                   }
-                ]
+                }
               },
-              "native_record_id": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
-              "candidate_record_id": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
-              "report_record_id": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
-              "enet_record_id": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
-              "selected_component_ids": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 256,
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 512
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "instance_id",
+                  "candidate_record_id",
+                  "source_record_id",
+                  "source_type",
+                  "transcription_verification",
+                  "design_use"
+                ],
+                "properties": {
+                  "instance_id": {
+                    "type": "null"
+                  },
+                  "candidate_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "source_record_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "source_type": {
+                    "const": "reference-circuit-candidate-v1"
+                  },
+                  "transcription_verification": {
+                    "const": "not-established"
+                  },
+                  "design_use": {
+                    "const": "not-authorized"
+                  }
                 }
               }
-            }
+            ]
           }
         }
       }
@@ -556,6 +601,9 @@
             },
             {
               "$ref": "#/$defs/expandedComposition"
+            },
+            {
+              "$ref": "urn:eda:reference-schematic-source:v1"
             }
           ]
         },
@@ -1359,6 +1407,278 @@
                     }
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "referenceDrawing_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "\\u0000"
+      },
+      "description": "Runtime rejects unpaired UTF-16 surrogates; paired supplementary Unicode characters remain valid."
+    },
+    "referenceDrawing_coord": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "referenceDrawing_point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/referenceDrawing_coord"
+        },
+        {
+          "$ref": "#/$defs/referenceDrawing_coord"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "referenceDrawing_path": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/referenceDrawing_point"
+      }
+    },
+    "referenceDrawing_paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/referenceDrawing_path"
+      }
+    },
+    "referenceDrawing_symbol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "pins",
+        "body"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/referenceDrawing_text"
+        },
+        "title": {
+          "$ref": "#/$defs/referenceDrawing_text"
+        },
+        "body": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/$defs/referenceDrawing_point"
+          }
+        },
+        "additional_paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/$defs/referenceDrawing_point"
+            }
+          }
+        },
+        "pins": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "name",
+              "x",
+              "y",
+              "rotation",
+              "length",
+              "electrical_type"
+            ],
+            "properties": {
+              "number": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "name": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "x": {
+                "$ref": "#/$defs/referenceDrawing_coord"
+              },
+              "y": {
+                "$ref": "#/$defs/referenceDrawing_coord"
+              },
+              "rotation": {
+                "enum": [
+                  0,
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "electrical_type": {
+                "type": "string",
+                "description": "Existing source validator accepts its installed-reader vocabulary, case insensitive; no default for unknown types."
+              }
+            }
+          }
+        }
+      }
+    },
+    "referenceSource": {
+      "title": "Explicit reference candidate to native schematic preview input",
+      "description": "Root owns this boundary. Reference candidate is the sole network membership authority. Bindings and routes are caller declarations, not recognized symbols, physical pin qualification or authenticated source records. Runtime also enforces complete bijections, unique identities, contained finite boxes, exact net route coverage and existing source-plan geometric validation. No automatic placement/routing or engineering approval.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "namespace",
+        "title",
+        "unit",
+        "y_axis",
+        "candidate_record_id",
+        "symbols",
+        "bindings",
+        "routes"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-evidence-reference-source"
+        },
+        "namespace": {
+          "$ref": "#/$defs/referenceDrawing_text"
+        },
+        "title": {
+          "$ref": "#/$defs/referenceDrawing_text"
+        },
+        "unit": {
+          "const": "0.01inch"
+        },
+        "y_axis": {
+          "const": "up"
+        },
+        "candidate_record_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "symbols": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/referenceDrawing_symbol"
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reference_component",
+              "target_component",
+              "symbol",
+              "designator",
+              "value",
+              "x",
+              "y",
+              "rotation",
+              "pins"
+            ],
+            "properties": {
+              "reference_component": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "target_component": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "symbol": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "designator": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "value": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "x": {
+                "$ref": "#/$defs/referenceDrawing_coord"
+              },
+              "y": {
+                "$ref": "#/$defs/referenceDrawing_coord"
+              },
+              "rotation": {
+                "const": 0
+              },
+              "pins": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 128,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "reference_pin",
+                    "symbol_pin"
+                  ],
+                  "properties": {
+                    "reference_pin": {
+                      "$ref": "#/$defs/referenceDrawing_text"
+                    },
+                    "symbol_pin": {
+                      "$ref": "#/$defs/referenceDrawing_text"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "net",
+              "paths"
+            ],
+            "properties": {
+              "net": {
+                "$ref": "#/$defs/referenceDrawing_text"
+              },
+              "paths": {
+                "$ref": "#/$defs/referenceDrawing_paths"
               }
             }
           }
