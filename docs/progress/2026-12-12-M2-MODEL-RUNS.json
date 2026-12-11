@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M2-MODEL-RUNS",
+  "title": "模型候选运行 CLI、不可变归档和离线重建",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "继续 M2 手册模型接入，建立真实传输入口、模型运行包和归档恢复；完整识别、工程生成及赛题闭环保持原目标。",
+  "work_completed": [
+    "新增 generate/show CLI 和运行包 Schema；复用 pipeline-run 保存消息、Schema、解析后的模型响应及提案，不创建正式字段。",
+    "归档与读取核验来源、父记录、许可、当前修订和评测后代；读取时从来源结构与已存响应重建候选，不再次调用模型。",
+    "保留候选状态、完整备份恢复、D 盘路径检查和密钥进程环境入口；网络调用不占基座写锁。",
+    "增加可复现 loopback HTTP 固定响应实验，保存逐命令退出码、备份和恢复证据。"
+  ],
+  "problems": [
+    "上一接口只返回内存对象，无法直接运行、归档原响应或从备份重建。",
+    "将模型输出写成普通资料会污染后续检索，旧来源修订和评测资料可能混入候选。",
+    "真实模型服务尚未由用户提供，不能将固定响应实验说成实际模型推理。"
+  ],
+  "solutions": [
+    "新增独立模型运行模块，复用现有单写锁与内容寻址存储；同字节运行包重复归档幂等。",
+    "使用已排除检索的 pipeline-run 类别，并在生成/归档/读取核验 active 来源及 evaluation 后代。",
+    "本轮明确固定响应与合成 PDF 范围，完整 M2 保持 in_progress，已询问可用模型地址和名称。"
+  ],
+  "next_goals": [
+    "联调实际本机/服务器模型并建立文档家族隔离的独立识别评测。",
+    "把候选经过显式表格语义绑定与复核后接入既有正式字段消费者，不自动升级验证状态。",
+    "继续嘉立创专业版实际工程读取、模块生成和保存重开，推进完整原理图/PCB 生成与复用。"
+  ],
+  "validation": [
+    "7 项运行包测试通过，包含真实 loopback HTTP、归档恢复、篡改重哈希拒绝、许可/父记录、历史修订、评测后代和服务失败。",
+    "本地 .runtime/model-run-cli-20261212：12 条 CLI、2 次固定响应 HTTP 调用，999 V 预期拒绝；原库和恢复库 doctor 均成功，objects/records 字节及运行包一致。",
+    "python -m unittest discover -s tests -v：运行 511 项，OK，其中 1 项跳过，343.593 秒；日志保留 D 盘 .runtime/model-candidate-runs-full-tests.txt。",
+    "只读 AI 静态审查未发现阻塞发布的确定缺陷；审查未独立执行测试，不代表人审或准确率验收。stage_feedback.py check：36 份报告结构检查通过；暂存差异检查通过。"
+  ],
+  "remaining_limits": [
+    "没有真实模型推理、独立识别准确率、图像电路/拓扑提取或嘉立创工程生成验收。",
+    "重建只重放已存模型响应；实现变化会拒绝，原模型权重/服务身份未认证，入口标记不是可信签名。",
+    "只归档成功通过候选检查的运行包；失败 CLI 保留错误摘要，未实现私有失败模型响应的专用归档。",
+    "复用现有 native-stat 模块的路径/严格 JSON/读取限额工具；8 MiB 不是操作系统资源隔离。",
+    "归档调用方消息，未单独记录 provider 追加 system 消息后的完整 HTTP 出站请求指纹；现以 provider 实现指纹约束重建，真实可复现评测前需补强。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions 对应候选和来源分层；本工作包只实现运行记录，不复现抽取效果。",
+    "BEIR 对应标签后代隔离；独立标注、MuaLLM 多模态与 Lost in the Middle 位置实验仍待执行。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/model_candidate_runs.py",
+    "scripts/verify_model_candidate_runs.py",
+    "knowledge/schemas/model-candidate-run-v1.schema.json",
+    "tests/test_model_candidate_runs.py",
+    "docs/knowledge/model-candidate-runs-v1.md"
+  ]
+}
