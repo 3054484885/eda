@@ -39,18 +39,29 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
     if(!direction.value)issues.push('invalid-origin-axis');
     if(![0,90,180,270].includes(p.rotation as number))issues.push('unsupported-rotation');
     if(p.isMirror!==false)issues.push('unsupported-or-missing-mirror');
-    // Preserve all attributes; instance pin semantics require separate validation.
+    // Exact derived identity first. A prefix alone does not identify a pin.
     const attrs=doc.atoms.filter(a=>!a.deleted&&a.type==='ATTR'&&typeof a.data?.parentId==='string'&&a.data.parentId.startsWith(c.component.id+'-'));
-    if(attrs.length)issues.push('uninterpreted-instance-pin-attributes');
+    const allPins=[...c.pins.pins,...c.pins.other_part_pins,...c.pins.orphan_pins];
+    const derived=new Map<string,typeof allPins>();
+    for(const pin of allPins){const key=c.component.id+'-'+pin.atom.id;const bucket=derived.get(key)??[];bucket.push(pin);derived.set(key,bucket);}
+    const unresolvedAttrs=attrs.filter(a=>(derived.get(a.data!.parentId as string)?.length??0)!==1);
+    if(unresolvedAttrs.length)issues.push('unresolved-instance-pin-attribute-target');
     const observations=c.pins.pins.map(pin=>{
       const q=pin.atom.data!,localAxis=axis(q),problems=[...issues];
+      const instanceAttrs=attrs.filter(a=>a.data?.parentId===c.component.id+'-'+pin.atom.id);
+      // NO_CONNECT is an electrical declaration, not a coordinate override.
+      // Keep all values and duplicates; do not suppress the geometry of an NC pin.
+      if(instanceAttrs.some(a=>a.data?.key!=='NO_CONNECT'))problems.push('uninterpreted-instance-pin-attributes');
+      const ncClaims=(attributes:SourceAtom[],source:(a:SourceAtom)=>unknown)=>attributes.filter(a=>a.data?.key==='NO_CONNECT').map(a=>({value:a.data?.value,source:source(a)}));
+      const noConnect={instance_claims:ncClaims(instanceAttrs,locate),template_claims:ncClaims(pin.attributes,a=>({...pin.source,line:a.line,atom_id:a.id})),
+        interpretation:'source-declarations-only',electrical_verification:'not-run'};
       if(!coordinate(q.x)||!coordinate(q.y))problems.push('unsupported-local-coordinate');
       if(!localAxis.value)problems.push('invalid-local-axis');
       const id=JSON.stringify([c.component.id,pin.atom.id]);
       if(!problems.length)pins.push({id,origin:[p.x as number,p.y as number],local:[q.x as number,q.y as number],origin_axis:direction.value!,local_axis:localAxis.value!,rotation:p.rotation as number});
-      return {id,source:pin.source,atom:pin.atom,number:pin.number,axis:localAxis,issues:problems};
+      return {id,source:pin.source,atom:pin.atom,number:pin.number,axis:localAxis,issues:problems,instance_pin_attributes:instanceAttrs,no_connect:noConnect};
     });
-    return {source:c.source,atom:c.component,axis:direction,issues,pins:observations,instance_pin_attributes:attrs,
+    return {source:c.source,atom:c.component,axis:direction,issues,pins:observations,instance_pin_attributes:attrs,unresolved_instance_pin_attributes:unresolvedAttrs,
       other_part_pins:c.pins.other_part_pins,orphan_pins:c.pins.orphan_pins};
   });
   if(pins.length>4096||segments.length>4096)throw new Error('Endpoint request budget exceeded');
@@ -61,5 +72,5 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
     limits:['Missing axis is normalized to down per pinned local format documentation; raw atoms and basis retained.',
       'Cardinal rotation, explicit nonmirror and bounded integer coordinates only. Pin origin interpretation remains candidate-unverified.',
       'Geometry does not prove same-WIRE continuity, junction rules, electrical net membership, PCB copper connectivity or module suitability.',
-      'All component kinds are observed, not silently filtered to physical devices; instance pin attributes block supported geometry pending interpretation.']};
+      'All component kinds are observed. Exact derived instance pin attributes remain source claims; NO_CONNECT never removes geometry or proves engineering NC. Other pin overrides block that pin; unresolved targets block the component.']};
 }

@@ -68,3 +68,35 @@ test('unsupported transforms and unknown instance attributes remain visible',()=
   const r=prepareSourceEndpoints(fixture({line}),'p');assert.equal(r.request.segments.length,0);assert.ok(r.lines[0].issues.length);
  }
 });
+test('exact instance NC claims preserve geometry and do not imply missing pins are NC',()=>{
+ const extra=row('ATTR','nc',{parentId:'c-pin',key:'NO_CONNECT',value:'yes'});
+ const r=prepareSourceEndpoints(fixture({extra}),'p');
+ assert.equal(r.request.pins.length,1);assert.deepEqual(r.components[0].pins[0].issues,[]);
+ assert.equal(r.components[0].pins[0].no_connect.instance_claims[0].value,'yes');
+ assert.equal(r.components[0].pins[0].no_connect.instance_claims[0].source.document_uuid,'p');
+ assert.equal(r.components[0].pins[0].no_connect.electrical_verification,'not-run');
+ assert.deepEqual(prepareSourceEndpoints(fixture(),'p').components[0].pins[0].no_connect.instance_claims,[]);
+ const duplicate=prepareSourceEndpoints(fixture({extra:extra+row('ATTR','nc2',{parentId:'c-pin',key:'NO_CONNECT',value:null})}),'p');
+ assert.equal(duplicate.request.pins.length,1);assert.equal(duplicate.components[0].pins[0].no_connect.instance_claims.length,2);
+ const orphan=prepareSourceEndpoints(fixture({extra:row('ATTR','bad',{parentId:'c-pin-other',key:'NO_CONNECT',value:'yes'})}),'p');
+ assert.equal(orphan.request.pins.length,0);assert.equal(orphan.components[0].unresolved_instance_pin_attributes.length,1);
+});
+test('unknown overrides block only their exact pin while sibling NC stays observable',()=>{
+ const r=fixture({extra:row('ATTR','override',{parentId:'c-pin',key:'Pin Number',value:'9'})+row('ATTR','nc',{parentId:'c-second',key:'NO_CONNECT',value:'yes'})});
+ // Rebuild actual source fixture with a second template PIN before the BOARD section.
+ let source='';for(const d of r.observation.documents){source+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';for(const a of d.atoms)source+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';if(d.doc_type==='SYMBOL')source+=row('PIN','second',{partId:'part',x:5,y:3});}
+ const prepared=prepareSourceEndpoints(observeBundle('fixture.epru',Buffer.from(source)),'p');
+ assert.deepEqual(prepared.request.pins.map(p=>p.id),[JSON.stringify(['c','second'])]);
+ assert.equal(prepared.components[0].pins[0].issues.includes('uninterpreted-instance-pin-attributes'),true);
+ assert.equal(prepared.components[0].pins[1].no_connect.instance_claims.length,1);
+});
+test('template and instance NC claims remain separate and other-part attributes do not block selected pins',()=>{
+ const observed=fixture({extra:row('ATTR','other',{parentId:'c-otherpin',key:'Pin Number',value:'8'})});
+ let source='';for(const d of observed.observation.documents){source+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';for(const a of d.atoms)source+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';if(d.doc_type==='SYMBOL')source+=row('ATTR','templnc',{parentId:'pin',key:'NO_CONNECT',value:false})+row('PART','otherpart',{})+row('PIN','otherpin',{partId:'otherpart',x:0,y:0});}
+ const r=prepareSourceEndpoints(observeBundle('fixture.epru',Buffer.from(source)),'p');
+ assert.equal(r.request.pins.length,1);assert.equal(r.components[0].other_part_pins.length,1);
+ assert.equal(r.components[0].unresolved_instance_pin_attributes.length,0);
+ const nc=r.components[0].pins[0].no_connect;
+ assert.deepEqual(nc.instance_claims,[]);assert.equal(nc.template_claims[0].value,false);
+ assert.equal(nc.template_claims[0].source.document_uuid,'sym');assert.equal(nc.template_claims[0].source.atom_id,'templnc');
+});
