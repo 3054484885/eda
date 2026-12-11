@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-R153",
+  "title": "原理图属性近邻候选与左侧位号关联修正",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "改善P2图面属性关联，保持电气内容；图面验收仍失败，不关闭识别、四层板或比赛目标。",
+  "work_completed": [
+    "现有候选按近距离先枚举各侧，再尝试更远位置；继续由C++20原合同计算。",
+    "左侧组按行宽调整位号和值的偏移，让短位号面向器件，完整两行及间距保留。",
+    "两份隔离工程在真实嘉立创保存重开逐脚匹配，最终导图实查；完整工程快照归档恢复通过。"
+  ],
+  "problems": [
+    "原策略先尝试远处上下位置，长属性导致关联不清。",
+    "仅改顺序后C1短位号仍远，原因是两行左对齐且文字宽度估计保守。",
+    "最终C1值、U1属性仍远，C2组在电路下方，整体图面仍不合格。"
+  ],
+  "solutions": [
+    "同距离枚举侧向与上下候选，增加近邻侧向对齐位置，保持有限预算。",
+    "左侧行偏移把短位号移向器件；原生PNG确认局部改善，未隐藏或缩短属性。",
+    "保留图面失败；下一步核实原生文字边界和属性所属距离约束，不能再以简单排序宣称解决。"
+  ],
+  "validation": [
+    "最终九项属性专项通过，TypeScript396项全套通过，33.482秒。",
+    "Python全仓1113项通过，803.614秒，exit 0；TypeScript最终源码396项通过。",
+    "两份工程共四次网表比较七逻辑端口均匹配，saved=true、pendingDocs=[]；六自有会话已关闭。",
+    "最终格式0error/0warning/1info；最终图面验收失败；40记录doctor和完整快照恢复字节一致。"
+  ],
+  "remaining_limits": [
+    "图面仍失败，字体框为估算，未覆盖原生网络名显示和全部可见文字。",
+    "既有AMS开发页，选择/符号/几何显式；无新模型或独立准确率。",
+    "直接CLI路径无R152连续来源锁，annotation-kernel尚未透传该worker入口。",
+    "无真实库/物理脚/值/极性授权，禁BOM与转PCB；ERC、四层板、制造和保锁改版未验收。",
+    "宿主全部内部缓存落D仍缺系统级证据；无独立人审。"
+  ],
+  "research_basis": [
+    "本轮是TS编排和C++候选选择的工程启发式，不宣称论文布局效果。",
+    "沿用DocEDA候选与拓扑分层及来源回查，未新增模型推理；BEIR独立标签与上下文位置实验仍缺。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/capability-delivery.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/annotation-near-owner-r153.md"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/eda-r153-annotation-owner.json",
+    "docs/development/audits/EDA-R153-alignment.json"
+  ],
+  "next_goals": [
+    "取得可核实的原生文字边界及属性所属距离约束，验证多类图面。",
+    "推进来源候选到真实库与完整物理脚映射，再继续四层板及模块复用。"
+  ]
+}

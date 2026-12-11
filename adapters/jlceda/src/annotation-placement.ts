@@ -46,16 +46,23 @@ export function createAnnotationTask(input:unknown):AnnotationTask{
   // One atomic candidate contains both visible properties; the gap is also reserved.
   // The existing kernel contract selects rectangular groups without a second solver.
   const width=Math.max(textWidth(c.designator),textWidth(c.value)),offsets:Binding['offsets']=[],candidates:Candidate[]=[];
-  const add=(x:number,y:number)=>{
-   const b:Box=[x-4,y-36,x+width,y+10],pair={designator:[x-c.x,y-c.y] as Point,value:[x-c.x,y-26-c.y] as Point};
+  const add=(x:number,y:number,rightAligned=false)=>{
+   // The emitter uses LEFT_MIDDLE for each line. Offset the shorter line so
+   // left-side groups keep the designator next to their owning component.
+   const dx=rightAligned?width-textWidth(c.designator):0,vx=rightAligned?width-textWidth(c.value):0;
+   const b:Box=[x-4,y-36,x+width,y+10],pair={designator:[x+dx-c.x,y-c.y] as Point,value:[x+vx-c.x,y-26-c.y] as Point};
    if(!validBox(b)||![...pair.designator,...pair.value].every(bounded)||offsets.some(q=>q.designator[0]===pair.designator[0]&&q.designator[1]===pair.designator[1]))return;
    candidates.push({id:`p${candidates.length}`,box:b});offsets.push(pair);
   };
-  // Finite candidate search; the gap bound does not establish readable association.
+  // Try every side at the same distance before moving farther from the owner.
+  // Long values often cannot fit above/below a compact circuit, while a nearby
+  // lateral group can. Keep the group intact and leave selection to the kernel.
   for(const gap of [16,40,80,160]){
+   for(const y of [c.y+13,body[3]-10,body[1]+36]){
+    add(body[2]+gap,y);add(body[0]-gap-width,y,true);
+   }
    for(const x of [body[0],c.x-Math.ceil(width/2),body[2]-width]){add(x,body[3]+gap+36);add(x,body[1]-gap-10);}
   }
-  for(const gap of [16,40,80,160]){add(body[2]+gap,c.y+13);add(body[0]-gap-width,c.y+13);}
   if(!candidates.length)throw Error('No bounded annotation candidate');
   labels.push({id:`c${ci}.properties`,candidates});bindings.push({component:ci,offsets});
  }

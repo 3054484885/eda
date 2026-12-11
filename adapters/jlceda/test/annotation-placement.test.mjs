@@ -38,8 +38,35 @@ test('visible long pin numbers reserve text space beyond the symbol body',()=>{
 test('component property pairs stay together with unchanged text and fixed line spacing',()=>{
  const t=createAnnotationTask(fixture),a=applyAnnotationResult(t,oracle(t));
  assert.equal(t.request.labels.length,fixture.components.length);
- for(const c of a.plan.components){assert.equal(c.annotations.designator[0],c.annotations.value[0]);assert.equal(c.annotations.designator[1]-c.annotations.value[1],26);}
+ for(const c of a.plan.components){assert.equal(c.annotations.designator[1]-c.annotations.value[1],26);}
  // Auto layout replaces all explicit input offsets; they are neither preferences nor locks.
  const p=structuredClone(fixture);p.components[0].annotations={designator:[900,900],value:[-900,-900]};
- const task=createAnnotationTask(p),b=applyAnnotationResult(task,oracle(task));assert.equal(b.plan.components[0].annotations.designator[0],b.plan.components[0].annotations.value[0]);assert.deepEqual(p.components[0].annotations,{designator:[900,900],value:[-900,-900]});
+ const task=createAnnotationTask(p),b=applyAnnotationResult(task,oracle(task));assert.equal(b.plan.components[0].annotations.designator[1]-b.plan.components[0].annotations.value[1],26);assert.deepEqual(p.components[0].annotations,{designator:[900,900],value:[-900,-900]});
+});
+
+test('left-side property group keeps short designator at the component-facing edge',()=>{
+ const p=structuredClone(fixture);p.components[0].value='a much longer diagnostic value';
+ const task=createAnnotationTask(p),offset=task.bindings[0].offsets[1];
+ const expected=12*([...p.components[0].value].length-[...p.components[0].designator].length);
+ assert.equal(offset.designator[0]-offset.value[0],expected);
+ const box=task.request.labels[0].candidates[1].box,owner=task.request.obstacles[0];
+ assert.equal(owner[0]-box[2],16);
+ // Both complete strings remain inside the same reserved group.
+ assert.ok(offset.designator[0]+p.components[0].x>=box[0]);
+ assert.equal(offset.designator[1]-offset.value[1],26);
+});
+
+test('near lateral properties precede remote candidates without changing electrical geometry',()=>{
+ const p=structuredClone(fixture);p.components[0].value='unqualified diagnostic value; identity unknown';
+ const task=createAnnotationTask(p),owner=task.request.obstacles[0],first=task.request.labels[0].candidates[0];
+ assert.equal(first.box[0]-owner[2],12);
+ assert.ok(first.box[1]<p.components[0].y&&first.box[3]>p.components[0].y);
+ // All four sides at the near gap precede the first far lateral attempt.
+ const binding=task.bindings[0];
+ const far=binding.offsets.findIndex(o=>o.designator[0]===owner[2]+40-p.components[0].x);
+ assert.ok(far>6);
+ const result=applyAnnotationResult(task,oracle(task));
+ assert.deepEqual(result.plan.nets,p.nets);assert.deepEqual(result.plan.symbols,p.symbols);
+ assert.equal(result.plan.components[0].value,p.components[0].value);
+ assert.ok(task.request.labels.every(l=>l.candidates.length<=64));
 });

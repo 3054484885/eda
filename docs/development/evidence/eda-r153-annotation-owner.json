@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R153",
+  "baseline_commit": "bc689ee3f2e0c79e8e2cb99644857e57f2675b81",
+  "focused_tests": {
+    "tests": 9,
+    "passed": true,
+    "seconds": 0.1746918
+  },
+  "adapter_tests": {
+    "tests": 396,
+    "passed": true,
+    "seconds": 33.4820033
+  },
+  "full_regression": {
+    "status": "passed",
+    "tests": 1113,
+    "seconds": 803.614,
+    "exit_code": 0,
+    "scope": "Final TS source has separate 396-test suite; Python behavioral suite completed after code change"
+  },
+  "host": {
+    "version": "4.1.117.3627a1cf",
+    "projects": 2,
+    "phases_per_project": [
+      "first",
+      "saved-closed-reopened"
+    ],
+    "components": 3,
+    "logical_ports": 7,
+    "comparison": "matching-candidate",
+    "saved": true,
+    "pending_docs": [],
+    "own_sessions_closed": 6,
+    "format": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "visual_acceptance": "failed",
+    "findings": [
+      "C1 designator association improved after left-side line offsets",
+      "C1 value remains distant",
+      "U1 properties distant; C2 group below circuit",
+      "font metrics remain conservative estimates"
+    ]
+  },
+  "archive": {
+    "doctor_ok": true,
+    "records_checked": 40,
+    "snapshot": {
+      "files": 3,
+      "ok": true,
+      "record_id": "b74341fab5c9afea674fdfc400df2a291b1616ffc65219ce9b85c1f1591e48a5",
+      "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied",
+      "source_attested": false
+    },
+    "snapshot_restore_equal": true
+  },
+  "source_chain": "Direct schematic CLI with annotation kernel, no R152 continuous source lease",
+  "review": "Root code/test/native-image review; no independent label/human review or new model inference",
+  "publication_scope": "Code synthetic tests docs aggregate only; source PDF OCR drawings images backup runtime private on D",
+  "local_evidence": [
+    {
+      "path": ".runtime/r153/focused.log",
+      "sha256": "bbae143fd241918b4d2d3a88d0f943608d1a1ec28815c3f17cabd926037a50bf"
+    },
+    {
+      "path": ".runtime/r153/focused2.log",
+      "sha256": "333a5c0049db2d63d919846e8fcefa4cd075aa4fdbf2d44511476e83be6d911c"
+    },
+    {
+      "path": ".runtime/r153/adapter-tests.log",
+      "sha256": "4d2a7cb8c4d9a969e4c5f539fd3ba2a63fde13fdb19a52d8e71a8ec12fb4d773"
+    },
+    {
+      "path": ".runtime/r153/host.log",
+      "sha256": "fe07743fa9784f80f660db2492bd95726a610326dce3831a311bb2747ce0f82f"
+    },
+    {
+      "path": ".runtime/r153/host-check.log",
+      "sha256": "f046a907b0bdf370fb2eb9d01b8dab74bb73132698b35e00f699a2e65171fa92"
+    },
+    {
+      "path": ".runtime/r153/format.json",
+      "sha256": "242833d2022656fc39ca687105fef120da834bb52e941cf983b377b40703ba2f"
+    },
+    {
+      "path": ".runtime/r153/sessions.json",
+      "sha256": "f271c44689e44735876b0096d651fb696ddae0f26d54645e400129b59b796ad3"
+    },
+    {
+      "path": ".runtime/r153/host-reference-preview.png",
+      "sha256": "09da2827202f7d2745346dce87fbecbb326259c2c6a21cc981b17f18fdc454b5"
+    },
+    {
+      "path": ".runtime/r153/final/host.log",
+      "sha256": "fe07743fa9784f80f660db2492bd95726a610326dce3831a311bb2747ce0f82f"
+    },
+    {
+      "path": ".runtime/r153/final/generation.json",
+      "sha256": "8176a76945d2b9cd0e7373350d7618a67152e67e5fb991bd7ee85533cbc070c8"
+    },
+    {
+      "path": ".runtime/r153/final/bounded-first-comparison.json",
+      "sha256": "13c41134e2b2d48992ba23d9ad8c0ad006af9986eecebf549893682761fd4e4a"
+    },
+    {
+      "path": ".runtime/r153/final/bounded-reopened-comparison.json",
+      "sha256": "13c41134e2b2d48992ba23d9ad8c0ad006af9986eecebf549893682761fd4e4a"
+    },
+    {
+      "path": ".runtime/r153/final/host-reference-preview.png",
+      "sha256": "89c578b2b0c0e3445f10351b748aac327eebb3a21f2c0f772f16df28b035896e"
+    },
+    {
+      "path": ".runtime/r153/archive/summary.json",
+      "sha256": "bde1ec0357d21953d6e5249d4a15e5483d715d4f43ffac8030ccc8ec89e9f975"
+    },
+    {
+      "path": ".runtime/r153/full-tests.log",
+      "sha256": "b686f34c81be2396368f633fa83433b42ad68e37c5b9f1d880b08674746f87da"
+    },
+    {
+      "path": ".runtime/r153/full-tests-exit.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".runtime/r153/metric-docs.log",
+      "sha256": "c362254364ab2c9eb24280265b227744ee8c68c5a15004fe277d7d5fb5b8cc05"
+    },
+    {
+      "path": ".runtime/r153/doc-help.json",
+      "sha256": "5e3b22d5a007f310ae0d2124a34bbaa86724eb9381514127ed80fd8fc99e0d28"
+    },
+    {
+      "path": ".runtime/r153/attribute-api.json",
+      "sha256": "d3ca9405cc04c2a55671ca37f54df92fdfcb0681ea08295e3e0b5738210b7fc4"
+    },
+    {
+      "path": ".runtime/r153/metric-bounding.json",
+      "sha256": "d857521a160743c72edd418a3403ae88f3dae5d38705ef66bcb7de1f129164c0"
+    },
+    {
+      "path": ".runtime/r153/metric-text.json",
+      "sha256": "980a354c9bf0dccf5408e24b9ad791dd087f013b181fdcb1b618884078a36680"
+    },
+    {
+      "path": ".runtime/r153/metric-font.json",
+      "sha256": "a95ba2918b0c983b71fdbe02f469f3fc3a959b440a8afc542c0c33e1a5cce3d8"
+    },
+    {
+      "path": ".runtime/r153/archive.log",
+      "sha256": "248f4fd1eaa4d522e6314d5b645c1ee2b0faa344a6e7c4120e129413c1c4fba9"
+    },
+    {
+      "path": ".runtime/r153/archive.py",
+      "sha256": "45d0ee2b0993e67f122cb9758211bf32284a2a8a52a50bad3e11613b1eb3a15c"
+    }
+  ]
+}
