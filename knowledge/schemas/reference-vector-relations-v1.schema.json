@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Source-bound native PDF vector line relation candidates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "method", "assessment", "source", "vector_record_identity", "vector_record_id", "page", "page_bbox", "coordinates", "producer", "line_segments", "relations", "counts", "states", "implementation", "limitations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "reference-vector-relations-v1"},
+    "method": {"const": "native-stroked-line-segment-intersections-decimal-exact-v1"},
+    "assessment": {"const": "candidate-unreviewed"},
+    "source": {"$ref": "#/$defs/source"},
+    "vector_record_identity": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "vector_record_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "page": {"type": "integer", "minimum": 1, "maximum": 100000},
+    "page_bbox": {"$ref": "#/$defs/bbox"},
+    "coordinates": {"const": "PDF points; unrotated page; top-left origin; physical page is 1-based"},
+    "producer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "version", "arithmetic"],
+      "properties": {"provider": {"const": "python-fractions"}, "version": {"const": "stdlib"}, "arithmetic": {"const": "exact-decimal-rational"}}
+    },
+    "line_segments": {"type": "array", "maxItems": 65536, "items": {"$ref": "#/$defs/segment"}},
+    "relations": {"type": "array", "maxItems": 131072, "items": {"$ref": "#/$defs/relation"}},
+    "counts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["paths", "items", "line_commands", "included_line_commands", "excluded_by_path_type", "non_line_commands", "broadphase_pairs", "sweep_comparisons", "relations"],
+      "properties": {
+        "paths": {"type": "integer", "minimum": 0, "maximum": 16384},
+        "items": {"type": "integer", "minimum": 0, "maximum": 262144},
+        "line_commands": {"type": "integer", "minimum": 0, "maximum": 262144},
+        "included_line_commands": {"type": "integer", "minimum": 0, "maximum": 65536},
+        "excluded_by_path_type": {"type": "integer", "minimum": 0, "maximum": 262144},
+        "non_line_commands": {"type": "integer", "minimum": 0, "maximum": 262144},
+        "broadphase_pairs": {"type": "integer", "minimum": 0, "maximum": 2000000},
+        "sweep_comparisons": {"type": "integer", "minimum": 0, "maximum": 2000000},
+        "relations": {"type": "integer", "minimum": 0, "maximum": 131072}
+      }
+    },
+    "states": {
+      "type": "object", "additionalProperties": false,
+      "required": ["semantic_type", "electrical_connection", "topology", "design_use"],
+      "properties": {"semantic_type": {"const": "unknown"}, "electrical_connection": {"const": "unknown"}, "topology": {"const": "not-extracted"}, "design_use": {"const": "not-authorized"}}
+    },
+    "implementation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider_sha256", "schema_sha256"],
+      "properties": {"provider_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "schema_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "number": {"type": "number", "minimum": -1000000, "maximum": 1000000},
+    "point": {"type": "array", "items": {"$ref": "#/$defs/number"}, "minItems": 2, "maxItems": 2},
+    "bbox": {"type": "array", "items": {"$ref": "#/$defs/number"}, "minItems": 4, "maxItems": 4},
+    "exactPoint": {"type": "array", "items": {"$ref": "#/$defs/fraction"}, "minItems": 2, "maxItems": 2},
+    "fraction": {"type": "array", "prefixItems": [{"type": "string", "pattern": "^-?(0|[1-9][0-9]{0,1023})$", "maxLength": 1024}, {"type": "string", "pattern": "^[1-9][0-9]{0,1023}$", "maxLength": 1024}], "items": false, "minItems": 2, "maxItems": 2},
+    "nullableExactPoint": {"oneOf": [{"$ref": "#/$defs/exactPoint"}, {"type": "null"}]},
+    "nullablePoint": {"oneOf": [{"$ref": "#/$defs/point"}, {"type": "null"}]},
+    "nullableOverlap": {"oneOf": [{"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 2, "maxItems": 2}, {"type": "null"}]},
+    "nullableExactOverlap": {"oneOf": [{"type": "array", "items": {"$ref": "#/$defs/exactPoint"}, "minItems": 2, "maxItems": 2}, {"type": "null"}]},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["record_id", "sha256", "byte_length", "source_uri", "license", "status"],
+      "properties": {"record_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "byte_length": {"type": "integer", "minimum": 1, "maximum": 33554432}, "source_uri": {"type": "string", "minLength": 1}, "license": {"type": "string", "minLength": 1}, "status": {"type": "string", "minLength": 1}}
+    },
+    "segment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "path_id", "item_index", "path_type", "command_sequence", "stroke_width", "points", "bbox"],
+      "properties": {"id": {"type": "string", "pattern": "^p[0-9]+-i[0-9]+$"}, "path_id": {"type": "string", "pattern": "^p[0-9]+$"}, "item_index": {"type": "integer", "minimum": 0, "maximum": 16383}, "path_type": {"enum": ["s", "fs"]}, "command_sequence": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 10000000}, {"type": "null"}]}, "stroke_width": {"oneOf": [{"$ref": "#/$defs/number"}, {"type": "null"}]}, "points": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 2, "maxItems": 2}, "bbox": {"$ref": "#/$defs/bbox"}}
+    },
+    "relation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "primitive_ids", "path_ids", "item_indices", "geometry_kind", "point_pdf", "point_exact", "overlap_pdf", "overlap_exact", "electrical_connection", "junction_marker_state"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^r[0-9]+$"},
+        "primitive_ids": {"type": "array", "items": {"type": "string", "pattern": "^p[0-9]+-i[0-9]+$"}, "minItems": 2, "maxItems": 2},
+        "path_ids": {"type": "array", "items": {"type": "string", "pattern": "^p[0-9]+$"}, "minItems": 2, "maxItems": 2},
+        "item_indices": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 16383}, "minItems": 2, "maxItems": 2},
+        "geometry_kind": {"enum": ["coincident-degenerate-points", "degenerate-point-on-segment", "collinear-endpoint-touch", "collinear-endpoint-interior-touch", "collinear-overlap", "endpoint-endpoint-intersection", "endpoint-interior-intersection", "interior-interior-crossing"]},
+        "point_pdf": {"$ref": "#/$defs/nullablePoint"}, "point_exact": {"$ref": "#/$defs/nullableExactPoint"},
+        "overlap_pdf": {"$ref": "#/$defs/nullableOverlap"}, "overlap_exact": {"$ref": "#/$defs/nullableExactOverlap"},
+        "electrical_connection": {"const": "unknown"}, "junction_marker_state": {"const": "not-assessed"}
+      },
+      "allOf": [
+        {"if": {"properties": {"geometry_kind": {"const": "collinear-overlap"}}}, "then": {"properties": {"point_pdf": {"type": "null"}, "point_exact": {"type": "null"}, "overlap_pdf": {"type": "array"}, "overlap_exact": {"type": "array"}}}},
+        {"if": {"properties": {"geometry_kind": {"not": {"const": "collinear-overlap"}}}}, "then": {"properties": {"point_pdf": {"$ref": "#/$defs/point"}, "point_exact": {"$ref": "#/$defs/exactPoint"}, "overlap_pdf": {"type": "null"}, "overlap_exact": {"type": "null"}}}}
+      ]
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # 工程证据基座 v1 使用手册
 
+EDA-R143 新增[来源绑定的 PDF 原生线段几何关系候选](reference-vector-relations-v1.md)：消费R142当前实现重放结果，对描边线段计算端点/内部交会、共线重合等精确十进制有理数候选，保存精确分数与PDF坐标并固定电气关系unknown、拓扑未提取、设计未授权。TI TPS62160与ST L7985此前已见物理第4页在D盘隔离库完成R142→R143派生/resolve、索引重建与doctor；无独立标签，不代表拓扑准确率或嘉立创设计。
+
 EDA-R142 增加[来源绑定的 PDF 原生矢量图元观察](reference-vector-primitives-v1.md)：保留 line/cubic/rectangle/quad、样式及 clip/group 层级，未知命令失败关闭。TI TPS62160 与 ST L7985 两个已见开发页完成重放和 doctor，但无独立拓扑标签；不是连接判断、准确率或嘉立创设计授权。
 
 EDA-R141 新增 [参考电路局部交叉形态观察](reference-junction-morphology-v1.md)：对来源绑定的接触候选记录横竖线宽与5×5中心窗口残差。无轴向基线时残差为空，没有采样时测量和坐标均为空。合成对照通过，真实页9个无标签候选残差仍不证明区分力；不得把残差解释为结点、电气连接或原理图授权。

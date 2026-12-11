@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R143",
+  "purpose": "Public-safe implementation summary and bounded replay evidence for geometric candidates derived from native PDF line commands.",
+  "implementation": {
+    "role": "reference-vector-relations-v1",
+    "schema": "knowledge/schemas/reference-vector-relations-v1.schema.json",
+    "method": "native-stroked-line-segment-intersections-decimal-exact-v1",
+    "input": "active, current-implementation replay of reference-vector-primitives-v1",
+    "relations": [
+      "endpoint-endpoint-intersection",
+      "endpoint-interior-intersection",
+      "interior-interior-crossing",
+      "collinear-endpoint-touch",
+      "collinear-endpoint-interior-touch",
+      "collinear-overlap",
+      "degenerate-point-on-segment",
+      "coincident-degenerate-points"
+    ],
+    "states": {
+      "electrical_connection": "unknown",
+      "topology": "not-extracted",
+      "design_use": "not-authorized"
+    },
+    "limits": [
+      "PDF line commands are not classified as wires.",
+      "No final PDF painted visibility, clipping semantics, curves, stroke width, gaps or near-contact tolerance is computed.",
+      "Geometry candidates are not nets, junctions, EDA coordinates, or editable schematic objects."
+    ]
+  },
+  "synthetic_validation": {
+    "tests": 8,
+    "result": "passed",
+    "coverage": [
+      "crossing and endpoint categories",
+      "collinear touch and overlap",
+      "degenerate lines",
+      "exact rational intersection coordinates",
+      "deterministic ordering",
+      "invalid and oversized coordinates",
+      "fixed non-authorized states",
+      "sweep/output budget rejection",
+      "immutable parent/license/replay/tamper/stale-source/backup-restore/doctor integration"
+    ]
+  },
+  "real_development_replays": [
+    {
+      "label": "TI TPS62160 datasheet physical page 4; previously seen development input; current R142 rederived from immutable source bytes",
+      "source_sha256": "abc824ca04ee985ede3a513172ccdd2a42c8e1fdcfc3af5acdbe2c1af31aaa72",
+      "r142_record_id": "1767fdf6d1d59c563fae4b9401358db47b61257564c27bad3c7a7e08cc62f8cc",
+      "r143_record_id": "c3f84491ced9d1f97730ee5c9ed0b2cd6694eb87217acc563e8daa7d8f45eefb",
+      "included_segments": 3579,
+      "non_line_commands": 318,
+      "sweep_comparisons": 226595,
+      "geometric_relations": 3594,
+      "geometry_kind_counts": {
+        "collinear-endpoint-touch": 86,
+        "collinear-overlap": 6,
+        "endpoint-endpoint-intersection": 3485,
+        "endpoint-interior-intersection": 16,
+        "interior-interior-crossing": 1
+      },
+      "resolve_replay": "passed",
+      "index": {
+        "units": 914,
+        "fresh": true
+      },
+      "doctor": {
+        "ok": true,
+        "records_checked": 50
+      },
+      "excluded_non_stroked_path_line_commands": 234
+    },
+    {
+      "label": "ST L7985 datasheet physical page 4; previously seen development input; current R142 rederived from immutable source bytes",
+      "source_sha256": "c5888b437dbd52004437f958d3f41e5f6ab580986820c26a7c5ccefe670e1fde",
+      "r142_record_id": "87dceca2c57887bf24656c64df12fd5c914397a1351c69c61814e62e2e8b5c54",
+      "r143_record_id": "59eabf054931adc0a4dae618078119d18f8529187c7445288c74d71b687362f9",
+      "included_segments": 12,
+      "non_line_commands": 378,
+      "sweep_comparisons": 66,
+      "geometric_relations": 21,
+      "geometry_kind_counts": {
+        "collinear-overlap": 21
+      },
+      "resolve_replay": "passed",
+      "index": {
+        "units": 809,
+        "fresh": true
+      },
+      "doctor": {
+        "ok": true,
+        "records_checked": 51
+      },
+      "excluded_non_stroked_path_line_commands": 15
+    }
+  ],
+  "interpretation": {
+    "independent_labels": "none",
+    "accuracy_claim": false,
+    "topology_claim": false,
+    "host_validation": false,
+    "notable_observation": "The TI page emitted thousands of geometric pairs and the ST page emitted only overlaps; absent independent labels, these counts may include text, diagrams and non-electrical geometry and do not establish useful recall or precision.",
+    "private_runtime": "D:/gptwork/eda-core/eda/.runtime/r142/"
+  },
+  "software_regression": {
+    "command": "python -m unittest discover -s tests -v",
+    "tests": 1035,
+    "seconds": 782.728,
+    "exit_code": 0,
+    "result": "passed",
+    "additional_targeted_run": {
+      "tests": 8,
+      "seconds": 2.303,
+      "exit_code": 0
+    },
+    "stage_feedback_reports_checked": 155,
+    "industrial_or_accuracy_certification": false
+  }
+}
