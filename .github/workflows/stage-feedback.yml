@@ -33,6 +33,8 @@ jobs:
           ./core/endpoint/build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./core/netpartition/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./core/annotation-placement/build.ps1
       - name: Build fixed TypeScript evidence replay adapter
         shell: pwsh
         run: |

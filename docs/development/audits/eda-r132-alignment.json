@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "stage": "EDA-R132",
+  "date": "2026-12-11",
+  "status": "in_progress",
+  "baseline": "4c82470febae8abb7e6c9c7f04e1c9539675511e",
+  "plan_alignment": {
+    "state": "aligned-incomplete",
+    "components": [
+      "C++ geometry",
+      "TS official-host generator",
+      "P2 editable reference schematic"
+    ],
+    "actual_consumer": "Existing project CLI uses kernel and resolved plan; three real host preview roundtrips.",
+    "milestones": "P0-P4 and M0-M6 open; graphical acceptance failed.",
+    "next_business_consumer": "Grouped readable labels, source-bound candidates and qualified physical/library mapping."
+  },
+  "platform_alignment": {
+    "target": "嘉立创EDA专业版",
+    "version": "4.1.117.3627a1cf",
+    "actual": "Official format before open, save/destroy/reopen, ENET comparison and native PNG.",
+    "gaps": [
+      "文字边界为估算，非真实字体度量；未覆盖全部网络标签及图面内容。",
+      "有序贪心不证明全局可行；同器件属性距离与关联仍不合格，图面验收未通过。",
+      "参考图来自已见显式转录，未实现自动手册/参考拓扑识别。",
+      "TAB、封装、工况未验证，BOM/PCB禁用；无四层整板、仿真、制造、自主选型或保锁改版验收。",
+      "全宿主缓存全D边界仍未证明；项目可控输出保持D盘。"
+    ]
+  },
+  "challenge_alignment": [
+    {
+      "requirement": "Wish/autonomous selection/cost/structure",
+      "status": "not-validated",
+      "evidence": "This batch advances new SCH attribute positioning only; full objective remains open."
+    },
+    {
+      "requirement": "Editable SCH PCB BOM manufacturing",
+      "status": "not-validated",
+      "evidence": "This batch advances new SCH attribute positioning only; full objective remains open."
+    },
+    {
+      "requirement": "Locked incremental change",
+      "status": "not-validated",
+      "evidence": "This batch advances new SCH attribute positioning only; full objective remains open."
+    },
+    {
+      "requirement": "Electrical/manufacturability/key metrics",
+      "status": "not-validated",
+      "evidence": "This batch advances new SCH attribute positioning only; full objective remains open."
+    },
+    {
+      "requirement": "Three runnable hardware cases/demo/model records",
+      "status": "not-validated",
+      "evidence": "This batch advances new SCH attribute positioning only; full objective remains open."
+    }
+  ],
+  "official_rules_check": {
+    "status": "fetch-no-usable-content",
+    "date": "2026-12-11",
+    "url": "https://oshwhub.com/activities/ai-hardware-tool-ecosystem",
+    "method": "web open returned no usable content; retained existing R123 baseline, no fresh rules confirmation",
+    "baseline_ref": "docs/development/evidence/eda-r123-challenge-page.json"
+  },
+  "paper_alignment": {
+    "basis": "Engineering geometry/platform integration downstream from DocEDA-style topology representation.",
+    "limits": "No paper algorithm reproduction, recognition accuracy or retrieval experiment."
+  },
+  "publication_scope": {
+    "included": "Contract, C++/TS implementation/tests, CI build and Chinese reports",
+    "excluded": "Original documents, private reference engineering projects/images/exports and all runtime data",
+    "review": "Root diff/evidence/image inspection plus independent AI review; not human engineering qualification."
+  },
+  "cleanup": {
+    "owned_sessions_closed": 9,
+    "evidence_preserved": true,
+    "global_home_unchanged": true,
+    "scope": "No new model downloads; preserve build/test/failed-image evidence; no user files deleted."
+  },
+  "evidence_refs": [
+    "docs/development/evidence/eda-r132-placement.json",
+    "docs/eda/annotation-placement-r132.md",
+    "docs/architecture/capability-delivery.md"
+  ]
+}

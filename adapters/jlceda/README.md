@@ -86,3 +86,5 @@ R71提供[显式模块装配](../../docs/eda/schematic-composition-v1.md)及[两
 R129：现有 `schematic-cli.js` 可附 `--plan D:/generated-plan.json`，调用 `observeGeneratedSchematic`，输出 `jlceda-generated-schematic-observation` 包装报告。它包含完整旧版 `observation` 与原始网表、计划指纹、逐器件/逐脚 `comparison`。仅 `matching-candidate` 返回零退出；`different`、`not-comparable`、采集 `incomplete` 返回非零，不重试。未传计划保留旧行为。旧 Python 归档器消费内层 observation；包装报告尚无归档/独立重算合同，不应冒充旧格式导入。
 
 真实专业版单原理图 Board 的显式 `pcb:null` 现在按已观测 profile 接受并计数 pcbs=0；缺少 pcb 字段或损坏对象仍拒绝。符号 `libraryUuid:""` 与非空 uuid 保留为局部命名空间声明；精确 `{uuid:""}` 封装对象保留为未分配声明，不转换成已验证封装/物理映射。TS/Python schema 同步，不升级历史观测或工程资格。
+
+R132：现有 schematic-project-cli 可选 --annotation-kernel D:/path/to/eda_annotation_placement_cli.exe，在创建工程前计算并核对属性位置，报告保留 request 与 resolved_plan。先运行 core/annotation-placement/build.ps1。文字框估算、贪心无解及真实图面限制见 docs/eda/annotation-placement-r132.md；不能用于保锁工程改版。

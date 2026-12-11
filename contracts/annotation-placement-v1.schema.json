@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:annotation-placement:v1",
+  "title": "Bounded annotation candidate placement; request and success result",
+  "description": "Root owns contract. TS supplies estimated axis-aligned text boxes and static obstacles, C++ chooses the first collision-free candidate in input order. Closed boxes touching count as collision. Previously chosen boxes become obstacles. No backtracking; unresolved does not prove infeasibility. Unit 0.01inch, Y up. No font or electrical acceptance.",
+  "oneOf": [{"$ref":"#/$defs/request"},{"$ref":"#/$defs/result"}],
+  "$defs": {
+    "coord":{"type":"integer","minimum":-1000000,"maximum":1000000},
+    "box":{"type":"array","prefixItems":[{"$ref":"#/$defs/coord"},{"$ref":"#/$defs/coord"},{"$ref":"#/$defs/coord"},{"$ref":"#/$defs/coord"}],"items":false,"minItems":4,"description":"[xmin,ymin,xmax,ymax], min <= max; degenerate boxes allowed"},
+    "id":{"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z0-9_.:-]+$","not":{"pattern":"[^A-Za-z0-9_.:-]"}},
+    "candidate":{"type":"object","additionalProperties":false,"required":["id","box"],"properties":{"id":{"$ref":"#/$defs/id"},"box":{"$ref":"#/$defs/box"}}},
+    "label":{"type":"object","additionalProperties":false,"required":["id","candidates"],"properties":{"id":{"$ref":"#/$defs/id"},"candidates":{"type":"array","minItems":1,"maxItems":64,"items":{"$ref":"#/$defs/candidate"}}}},
+    "request":{"type":"object","additionalProperties":false,"required":["schema_version","kind","unit","y_axis","obstacles","labels"],"properties":{"schema_version":{"const":1},"kind":{"const":"annotation-placement-request"},"unit":{"const":"0.01inch"},"y_axis":{"const":"up"},"obstacles":{"type":"array","maxItems":8192,"items":{"$ref":"#/$defs/box"}},"labels":{"type":"array","maxItems":512,"items":{"$ref":"#/$defs/label"}}},"description":"Label IDs unique, candidate IDs unique within label; ordered greedy first-fit, max 512*64 candidates. Reject duplicate JSON keys, floats, unknown fields, unordered boxes. stdin <=4MiB, depth <=24. Invalid request -> exit2 JSON {error:invalid_request}. No writes."},
+    "placement":{"type":"object","additionalProperties":false,"required":["id","candidate_id"],"properties":{"id":{"$ref":"#/$defs/id"},"candidate_id":{"oneOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}}},
+    "result":{"type":"object","additionalProperties":false,"required":["schema_version","kind","state","placements"],"properties":{"schema_version":{"const":1},"kind":{"const":"annotation-placement-result"},"state":{"enum":["placed","partial"]},"placements":{"type":"array","maxItems":512,"items":{"$ref":"#/$defs/placement"}}},"description":"Exactly one result per request label in request order. null = no free candidate under greedy choices. state placed iff no null (including empty input); partial otherwise. success exit0, even partial. Consumer must verify identities, collision freedom and deterministic first-fit against request before applying."}
+  }
+}
