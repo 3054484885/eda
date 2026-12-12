@@ -18,6 +18,16 @@
 | `eda.sch_PrimitiveWire` | `get` / `getAll` | 按 ID 或网络读取 | beta，读取导线 |
 | `eda.sch_Document` | `save` | 文档保存接口 | 返回成功不等于落盘确认 |
 
+宿主文档还明确给出了 `SCH_SourcePrimitiveComponent.add`（`ISCH_SourcePrimitiveComponentAddOptions`）这一源数据写入入口，并建议 CLI 场景优先使用它，而不是画布层 `sch_PrimitiveComponent.create`。该接口的关键边界已经在本机文档中观察到：
+
+- `projectId`、`schematicName`、`pageName`、`libraryUuid`、`name`、`x`、`y`、`designator`、`rotation`、`mirror`、`subPartName` 和 `properties` 是写入选项；
+- 返回 `ok` 只表示 Source 数据已写入，网表、DRC 和区域查询的读模型异步刷新；
+- `Symbol`、`Device`、`Footprint`、`Unique ID` 等由内部维护的保留属性不能放进 `properties`；
+- 放置前应先从库几何取得外形和引脚相对坐标，放置后再用 Source 引脚几何复核绝对坐标；
+- 删除后重建会重新分配 `gge<N>`，需要保留已有 PCB 关联时不能用删除重建代替替换。
+
+这比“调用 create 后读取返回对象”更接近比赛所需的 CLI 自动生成路径，但仍未完成真实器件写入验收。
+
 原理图写入顺序必须先绑定工程、原理图、图页和宿主 session，再执行器件或导线操作。器件的库身份、封装、符号、引脚和来源不能由 API 返回的部分字段推断；写入计划必须带完整身份和来源证据。
 
 ## 已观察的 PCB 接口
