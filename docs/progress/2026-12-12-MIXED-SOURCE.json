@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "MIXED-SOURCE",
+  "title": "混合器件模块离线重绘与源网表对照",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 研发实验，复核开源工程经验复用和专业版原理图生成。仅本地原型，未修改生产接口。",
+  "work_completed": ["从同一真实工程分别指定两组电阻、电容和开关，读取单部件符号、引脚属性、矩形和折线，按连接度和引脚方向重排为两份文件夹工程。"],
+  "problems": ["单器件重复无法验证不同符号和三脚汇合。实际两组中每组三网都有外部成员，但仅单端线显示网名，多脚边界仍然不直观。"],
+  "solutions": ["对每组从历史 ENET 直接提取位号、脚号、脚名、网名四元组，对照磁盘解析结果；合并连续重复图形点，保留分离的符号线段。保留外部成员记录，未把多脚边界视作已解决。"],
+  "validation": ["基于 bc754c3。两组各 3 个器件、6 个引脚、3 个网络，逐脚对照共 12 项匹配。篡改中心网名后两组均拒绝。两份 P1.esch2 各通过安装内 0.3.93.dbdfd1dd 和格式技能预检。", "私有实验 .runtime/mixed-source.mjs，回执 .runtime/mixed-source-v1/{first,second}/verification.json、installed-cli.json、format-skill.json。仅公开结果摘要。"],
+  "remaining_limits": ["两组同源同构，手选成员，使用固定通道位置。尚无通用模块发现、跨项目泛化或视觉模型验证。历史网表也用于生成，不能作为独立真值。目标库模拟，未验宿主显示、保存重开、ERC、PCB 或制造。"],
+  "research_basis": ["DocEDA 启发将符号几何和网络拓扑分开核对；本实验不涉及从文档识别电路。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/assembly-drawing.ts", "adapters/jlceda/src/schematic-readback.ts"],
+  "next_goals": ["补齐多脚边界可见标签及回读，扩展异构拓扑与多工程，验证实际器件库和宿主新导出网表。"]
+}
