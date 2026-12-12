@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "ENET-MATCH",
+  "title": "开源工程网表与符号按实例逐脚核对",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 原理图模块复用。检测目标器件候选的引脚差异，不授权宿主写入。",
+  "work_completed": ["同料号共享查询，每个实例独立核对完整脚号和脚名，记录网表指针与符号引脚 ID。"],
+  "problems": ["同一查询结果不保证所有实例引脚一致。数字脚名缺少功能信息，空网不能推导为有意 NC。"],
+  "solutions": ["按字符串脚号逐一核对，拒绝不完整、重复、多部件及脚名冲突的映射。独立列出空网，保留未知意图。"],
+  "validation": ["本地真实单页工程以 Unique ID 连接历史 ENET 和原理图实例，按 Device、Symbol 读取内嵌引脚。61 个实例、33 个符号、248 个引脚的编号和名称相符；10 脚为空网。私有证据 .runtime/enet-match-source-v1.json。", "模拟 SDK 验证查询去重、逐实例隔离、缺脚、多脚、多部件和非法选择。TS 构建及 Node 217 项通过。Python 583 项通过，缺 ngspice 47 跳过 1 项。日志 .runtime/enet-match-{node,python}.log。"],
+  "remaining_limits": ["47 个实例所有脚名与脚号相同。源内一致性不代表功能或焊盘正确，不是独立识别准确率。尚未验证真实目标库、宿主保存重开、跨工程迁移和四层板。"],
+  "research_basis": ["DocEDA 启发保留图元和连接来源。逐脚相等规则为工程选择，非论文准确率复现。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/library-observation-v1.md", "adapters/jlceda/src/library-lookup.ts", "adapters/jlceda/test/library-observation.test.mjs"],
+  "next_goals": ["将目标库候选与源模块图元关联，实测专业版库及重开网表，核对物理引脚和焊盘。"]
+}

@@ -17,12 +17,13 @@ export function planLibraryLookup(source:string){
   if(!groups.has(code))groups.set(code,new Set());
   if(mpn)groups.get(code)!.add(mpn);
  }
- const components=report.graph.components.map(({id,source_pointer,props:p})=>{
+ const components=report.graph.components.map(({id,source_pointer,props:p,pins})=>{
   const code=p['Supplier Part'],mpn=p['Manufacturer Part'];
   const reason=p.Supplier!=='LCSC'?'supplier-unresolved':!code||!/^C[1-9][0-9]{0,15}$/.test(code)?'invalid-code':
    !mpn||mpn.trim()!==mpn||mpn.length>256||/[\u0000-\u001f]/u.test(mpn)?'invalid-mpn':
    groups.get(code)!.size!==1?'conflicting-mpn':null;
-  return {id,source_pointer,reason,query:reason?null:{supplierId:code!,manufacturerId:mpn!}};
+  return {id,source_pointer,reason,query:reason?null:{supplierId:code!,manufacturerId:mpn!},
+   pins:pins.map(({id,source_pointer,number,name,net,intentional_nc})=>({id,source_pointer,number,name,net,intentional_nc}))};
  });
  const queries=[...new Map(components.flatMap(c=>c.query?[[c.query.supplierId,c.query] as const]:[])).values()];
  return {source_sha256:report.source_sha256,components,queries};
@@ -75,4 +76,42 @@ export async function observeExactLibrary(query:Query,api:Api=eda){
  if(!data||data.property.supplier!=='LCSC'||data.property.supplierId!==lookup.query.supplierId||
     data.property.manufacturerId!==lookup.query.manufacturerId)throw new Error('Device changed after exact lookup');
  return {lookup,inventory,host_write};
+}
+
+export function compareEnetPins(pins:ReturnType<typeof planLibraryLookup>['components'][number]['pins'],
+ symbol:Array<{number:string;name:string;pinId:string}>){
+ const reasons:string[]=[];
+ const target=new Map(symbol.map(p=>[p.number,p]));
+ if(!pins.length||new Set(pins.map(p=>p.number)).size!==pins.length||target.size!==symbol.length||
+    target.size!==pins.length||new Set(symbol.map(p=>p.pinId)).size!==symbol.length||symbol.some(p=>!p.pinId.trim()))
+  reasons.push('incomplete-or-duplicate-pin-inventory');
+ for(const p of pins){
+  if(!p.number.trim()||!p.name.trim()||target.get(p.number)?.name!==p.name)reasons.push('pin-identity-mismatch:'+p.source_pointer);
+ }
+ return {reasons,mapping:reasons.length?null:pins.map(p=>({source_pointer:p.source_pointer,pinId:target.get(p.number)!.pinId}))};
+}
+
+/** Resolve selected ENET instances serially. A shared query does not imply shared pin evidence. */
+export async function matchEnetLibrary(source:string,selection:string[],api:Api=eda){
+ const plan=planLibraryLookup(source);
+ const ids=new Set(selection);
+ const selected=plan.components.filter(c=>ids.has(c.id));
+ if(!Array.isArray(selection)||!ids.size||ids.size!==selection.length||selected.length!==ids.size||ids.size>2048)
+  throw new Error('Expected distinct known ENET component IDs');
+ const reads=new Map<string,Awaited<ReturnType<typeof observeExactLibrary>>>();
+ for(const {query} of selected){
+  if(query&&!reads.has(query.supplierId))reads.set(query.supplierId,await observeExactLibrary(query,api));
+ }
+ const components=selected.map(c=>{
+  const result=c.query?reads.get(c.query.supplierId):undefined;
+  const inventory=result?.inventory;
+  const {reasons,mapping}=!inventory?{reasons:[c.reason??result?.lookup.state??'missing-observation'],mapping:null}:
+   inventory.request.subParts.length?{reasons:['multipart-placement-binding-not-supported'],mapping:null}:compareEnetPins(c.pins,inventory.pins);
+  const matched=inventory&&mapping;
+  return {...c,state:matched?'inventory-matched-candidate':'unavailable',reasons,
+   target:matched?{...inventory.request,pins:mapping}:null,
+   open_pins:c.pins.filter(p=>p.net==='').map(p=>p.source_pointer),blockers:inventory?.blockers??[]};
+ });
+ return {schema_version:1,kind:'jlceda-enet-library-candidates',source_sha256:plan.source_sha256,
+  components,observations:[...reads.values()],host_write:'not-authorized-by-this-result'};
 }

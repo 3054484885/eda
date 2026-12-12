@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {planLibraryLookup,observeExactLibrary,LOOKUP_SOURCE} from '../build/library-lookup.js';
+import {planLibraryLookup,observeExactLibrary,LOOKUP_SOURCE,matchEnetLibrary} from '../build/library-lookup.js';
 import {readLibraryHost,validateLibraryObservation,prepareModuleLibraryInputs,LIBRARY_SOURCE} from '../build/library-observation.js';
 const box={minX:-10,minY:-10,maxX:10,maxY:10};
 const req={deviceUuid:'d'.repeat(32),libraryUuid:'a'.repeat(32),subParts:[]};
@@ -29,6 +29,40 @@ function lookupFixture(){
  };
  return f;
 }
+function repeatedEnet(){
+ const components={};
+ for(const [id,name] of [['a','VCC'],['b','Vcc'],['c','']]){
+  components[id]={props:{Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'EXACT-01'},
+   pinInfoMap:{'1':{name,number:'1',net:'',props:{}}}};
+ }
+ return JSON.stringify({version:'2.0.0',components,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+}
+test('shared lookup checks each ENET instance separately and preserves unknown NC intent',async()=>{
+ const f=lookupFixture(),get=f.api.lib_Device.getByLcscIds;let count=0;
+ f.api.lib_Device.getByLcscIds=async(...args)=>{count++;return get(...args);};
+ const out=await matchEnetLibrary(repeatedEnet(),['a','b','c'],f.api);
+ assert.equal(count,1);assert.equal(out.observations.length,1);
+ const [a,b,c]=out.components;
+ assert.equal(a.target.pins[0].pinId,'pin');assert.equal(a.pins[0].intentional_nc,'unknown');
+ assert.deepEqual(a.open_pins,['/components/a/pinInfoMap/1']);
+ assert.equal(b.target,null);assert.equal(c.target,null);
+ assert.deepEqual(b.reasons,['pin-identity-mismatch:/components/b/pinInfoMap/1']);
+});
+test('extra, missing, duplicate and multipart symbol pins cannot supply a mapping',async()=>{
+ for(const mode of ['extra','missing','duplicate','multipart']){
+  const f=lookupFixture();
+  if(mode==='missing')f.symbol.pins=[];
+  else if(mode==='multipart')f.device.subPartNames=['A'];
+  else f.symbol.pins.push({...f.pin,pinId:'p2',pinNumber:mode==='extra'?'2':'1'});
+  const out=await matchEnetLibrary(repeatedEnet(),['a'],f.api);
+  assert.equal(out.components[0].target,null);assert.ok(out.components[0].reasons.length);
+ }
+});
+test('invalid selection fails before the first library query',async()=>{
+ const f=lookupFixture();let count=0;f.api.lib_Device.getByLcscIds=async()=>{count++;return [];};
+ for(const ids of [[],['a','a'],['a','absent']])await assert.rejects(matchEnetLibrary(repeatedEnet(),ids,f.api),/distinct known/);
+ assert.equal(count,0);
+});
 test('source lookup groups repeats, quarantines conflicting MPNs and keeps provenance',()=>{
  const components={};
  for(const [i,[code,mpn]] of [['C123','EXACT-01'],['C123','EXACT-01'],['C124','X'],['C124','x'],['C012','Y'],['C125','']].entries()){
