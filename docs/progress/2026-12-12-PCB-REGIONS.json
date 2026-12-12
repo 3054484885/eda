@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-REGIONS",
+  "title": "专业版矩形板框与覆铜定义范围筛查",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 模块复用和原板改版：根据目标工程独立判断焊盘越界，定位需复查的覆铜。",
+  "work_completed": ["适配器读取启用的矩形板框、逐项关联活动 POUR 与 POURED，调用 C++20 内核检查板框和闭合直线覆铜轮廓的外包范围。"],
+  "problems": ["人为放置范围可能大于实际板框。14 个覆铜定义仅关联到 13 个缓存，顶层 GND 缺一项；缓存坐标尺度未确认。"],
+  "solutions": ["分别报告放置范围和真实矩形板框；区分缺失、空、歧义、无效和孤立缓存。范围候选仅供复核，未判定铜接触。"],
+  "validation": ["真实样板 22 个焊盘，原位、锚点贴左边、锚点移出三组：人为范围均无越界，工程板框越界 0、6、14 个，独立按外缘复算一致。9 个顶层定义产生 22、18、8 对候选，均关联缺缓存的 GND 轮廓。见 .runtime/pcb-regions-final-{move,edge,outside}.json。", "TypeScript 编译通过，Node 228 项通过，Python 585 项通过，缺 ngspice47 跳过 1 项。见 .runtime/pcb-regions-final-node.log 与 .runtime/pcb-regions-python.log。"],
+  "remaining_limits": ["仅单一直角矩形中心线，未查板边工艺间距、开槽、封装实体、实际覆铜、宿主保存重开、锁定复验或 DRC。"],
+  "research_basis": ["DocEDA 启发来源与派生表示关联。矩形与缓存键依据 TPcbSinglePolygon 和 TPcbPoured，外包范围是工程筛查策略，论文未验证。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/source-pcb-centers-v1.md", "adapters/jlceda/src/pcb-regions.ts", "adapters/jlceda/src/pcb-obstacles.ts", "adapters/jlceda/test/source-pcb-centers.test.mjs"],
+  "next_goals": ["核对专业版重铺前后坐标与填充路径，验证模块走线迁移、保锁、保存重开和 DRC。"]
+}

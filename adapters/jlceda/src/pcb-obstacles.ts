@@ -1,4 +1,5 @@
 import {inspectTraces,type TraceRequest} from './pcb-traces.js';
+import {inspectRegions} from './pcb-regions.js';
 import {sourceBindings,type BoundProject} from './source-context.js';
 import {pcbCoordinateTicks,prepareFixedCenters,type preparePcbCenters} from './source-pcb-centers.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
@@ -110,10 +111,12 @@ export function inspectBoardObstacles(project:BoundProject,uuid:string,mode:'mov
  const conflicts=combined.pairs.filter(p=>moving.has(p.a)&&!moving.has(p.b)&&!viaIds.has(p.b))
   .map(p=>({module_pad:p.a,fixed_pad:p.b,reason:p.reason,basis:projected.has(p.b)?'filled-through-envelope':'top-pad'}));
  const traces=inspectTraces(doc,mode,local.shapes,new Map(placement.pads.map(p=>[p.id,p.source_net])),placement.target.bounds,local.gap,run);
- const incomplete=missing.length||traces.missing.length||viaMissing.length;
+ const {outline,pours,incomplete:regionGap}=inspectRegions(doc,local.shapes,local.gap,run);
+ const incomplete=missing.length||traces.missing.length||viaMissing.length||regionGap;
  return {mode,board:binding.board,pcb_uuid:uuid,path:binding.path,sha256,inventory,fixed,through_holes,missing,conflicts,traces,vias,
   folder_inventory:'manifest' in project?project.inventory:undefined,
-  state:conflicts.length||hits.length||traces.hits.some(h=>h.relation==='different-name')?'conflicts':incomplete?'incomplete':
+  outline,pours,
+  state:outline.outside?.length||conflicts.length||hits.length||traces.hits.some(h=>h.relation==='different-name')?'conflicts':incomplete?'incomplete':
    traces.hits.length?'trace-review':'no-observed-conflicts',
   coverage:incomplete?'partial':'observed-component-pads-top-lines-and-normal-vias',scope:'module-vs-fixed-template-pads-top-lines-and-normal-vias',drc:'not-run'};
 }

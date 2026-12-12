@@ -108,7 +108,8 @@ test('moving excludes only selected instances; copying preserves colliding IDs a
  const prep=preparePcbCenters(board,'pcb',['a'],profile);
  const plan=x=>planRelativePlacement(prep,{anchor:'a',origin:[x,2000000],turn:0,bounds:[0,0,3000000,3000000],gap:1000},run);
  const original=plan(1000001),move=inspectBoardObstacles(board,'pcb','move',prep,original,run);
- assert.equal(move.state,'trace-review');assert.equal(move.inventory.length,1);assert.equal(move.inventory[0].locked,true);
+ assert.equal(move.state,'incomplete');assert.equal(move.inventory.length,1);assert.equal(move.inventory[0].locked,true);
+ assert.equal(move.outline.outside,null);assert.equal(move.pours.definitions[0].status,'missing');
  assert.equal(move.traces.hits[0].relation,'same-name');assert.equal(move.conflicts.length,0);
  assert.equal(inspectBoardObstacles(board,'pcb','copy',prep,original,run).traces.hits[0].relation,'unmapped-copy');
  const line={netName:'VCC',layerId:1,startX:86.5434,startY:187.8766,endX:106.5434,endY:207.8766,width:1,locked:true};
@@ -145,6 +146,31 @@ test('normal vias obstruct even same-net pads; unsupported spans and invalid dri
   row('VIA','bad',{...via,holeDiameter:4})+row('VIA','absent',{...via,holeDiameter:undefined}));
  assert.equal(partial.state,'incomplete');assert.equal(partial.vias.shapes.length,0);
  assert.deepEqual(partial.vias.missing.map(v=>v.id),['blind','rule','bad','absent']);
+});
+
+test('board outline checks pad edges independently of placement bounds and tracks pour cache gaps',()=>{
+ const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=r=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(r),encoding:'utf8',windowsHide:true}).stdout);
+ const pad={padAngle:0,hole:null,specialPad:[],padType:'NORMAL',defaultPad:{padType:'ELLIPSE',width:2,height:2}};
+ const check=(left,extra='')=>{
+  const board=project({pad,component:{locked:false},extra:row('LAYER','layer',{layerId:11,layerType:'OUTLINE',use:true})+
+   row('POLY','outline',{layerId:11,polyType:'BOARD_OUTLINE',path:['R',left,210,50,20,0,0]})+extra});
+  const prep=preparePcbCenters(board,'pcb',['a'],profile);
+  const at=planRelativePlacement(prep,{anchor:'a',origin:[1000001,2000000],turn:0,bounds:[0,0,3000000,3000000],gap:1000},run);
+  return inspectBoardObstacles(board,'pcb','move',prep,at,run);
+ };
+ const ok=check(95.5434,row('POURED','["POURED","pour"]',{pourFill:[{fill:true,path:[[0,0,'L',1,0,1,1,0,0]]}]})+
+  row('POURED','["POURED","absent"]',{pourFill:[]}));
+ assert.deepEqual(ok.outline.bounds,[955434,1900000,1455434,2100000]);assert.deepEqual(ok.outline.outside,[]);
+ assert.equal(ok.pours.definitions[0].status,'present');assert.equal(ok.pours.issues[0].issue,'invalid-or-orphan-result');
+ assert.equal(ok.state,'incomplete');
+ assert.equal(ok.pours.boxes.length,0);
+ const review=check(95,row('POUR','near',{layerId:1,path:[[96,197,'L',97.0001,197,97,198,96,197]]}));
+ assert.equal(review.pours.candidates.length,1);assert.equal(review.pours.boxes[0].size[0],10002);
+ assert.equal(review.pours.definitions[1].status,'missing');assert.equal(review.state,'incomplete');
+ const outside=check(95.5435);assert.equal(outside.state,'conflicts');assert.deepEqual(outside.outline.outside,['["a","p"]']);
+ const multiple=check(96,row('POLY','cutout',{layerId:11,polyType:'BOARD_OUTLINE',path:['CIRCLE',97,198,1]}));
+ assert.equal(multiple.outline.bounds,null);assert.equal(multiple.state,'incomplete');
 });
 
 test('center CLI protects inputs and refuses duplicate profile keys and existing report',async()=>{

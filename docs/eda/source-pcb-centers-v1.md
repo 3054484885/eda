@@ -80,3 +80,11 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 `obstacles.vias.sources` 通过 `shape_id` 关联 `shapes`，记录原行、ID、网名、锁定、规则、类型及孔径。中心、外径和孔径单位均为 0.0001 mil。仅接受活动 NORMAL、空规则、无层覆盖及分区等特殊情况的普通通孔；按填实外径保守投影，孔内也算占位。此处没有解算层叠规则。
 
 `vias.hits` 记录模块焊盘和目标过孔的接触或间距不足。即使网名相同也返回 `conflicts`，不默认允许盘中孔。`vias.missing` 保留跨度不明或几何无效的记录，触发部分覆盖；无其他冲突时为 `incomplete`。所有形状共享 v2 内核的 4096 个形状和 65536 对命中上限。未检查过孔与走线之间的间距。
+
+### 工程板框与覆铜候选（PCB-REGIONS）
+
+`obstacles.outline` 独立于用户提供的 `placement.target.bounds`。仅支持唯一启用的 11 号 OUTLINE 层、单个无旋转无圆角的 BOARD_OUTLINE 矩形 POLY。按左上角和宽高转换至 `[x,y-h,x+w,y]`，C++ 内核比较焊盘外缘与板框中心线。`outside` 非空为冲突，空数组表示未越界，null 表示不能判断。贴边不算越界；没有检查板边工艺间距、封装实体、异形边界或开槽。
+
+`pours.definitions` 按活动 POURED 的二元键关联 POUR，`present` 仅表示存在唯一非空数组，不保证填充几何有效或新鲜。空、缺失、歧义和非数组分别报告；孤立结果列入 `issues`。单环闭合 L 顶层定义按外包矩形筛查，奇数跨度向外补一刻度。`boxes` 和 `candidates` 仅提示轮廓附近需复核的焊盘，不能作为实际铜接触判据。无包围盒不表示无铜。
+
+工程板框无法解析、存在未核对的顶层覆铜或结果缺口时，`coverage=partial`。已有冲突优先，否则 `state=incomplete`。旧的范围标签仅描述固定障碍类别，须同时读取 `outline` 和 `pours`。
