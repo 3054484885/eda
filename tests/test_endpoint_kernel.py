@@ -67,4 +67,17 @@ class EndpointTests(unittest.TestCase):
         r=dict(schema_version=3,unit='sch-raw-0.01inch',axis='up',pins=[dict(id=str(i),origin=[0,0],local=[0,0],origin_axis='up',local_axis='up',rotation=0) for i in range(256)],segments=[dict(id='s'+str(i),group='w',start=[0,0],end=[1,0],axis='up') for i in range(128)],points=[dict(id='z'+str(i),group='w',point=[0,0],axis='up') for i in range(128)])
         self.assertEqual(self.run_cli(r)[0],0)
         r['points'].append(dict(id='overflow',group='w',point=[0,0],axis='up'));self.assertEqual(self.run_cli(r)[0],2)
+    def test_v4_wire_partitions_and_intersection_classes(self):
+        def segment(id,group,a,b):return dict(id=id,group=group,start=a,end=b,axis='up')
+        r=dict(schema_version=4,unit='sch-raw-0.01inch',axis='up',pins=[],segments=[segment('a','one',[0,0],[10,0]),segment('b','one',[10,0],[10,10]),segment('isolated','one',[30,0],[40,0]),segment('cross','two',[5,-5],[5,5]),segment('tee','three',[2,0],[2,4]),segment('end','four',[-2,0],[0,0]),segment('overlap','five',[1,0],[3,0])],points=[dict(id='p',group='one',point=[10,5],axis='up')])
+        Draft202012Validator(json.loads((ROOT/'knowledge/schemas/endpoint-request-v4.schema.json').read_text('utf-8'))).validate(r)
+        code,out=self.run_cli(r);self.assertEqual(code,0);g=next(g for g in out['wire_geometry']['groups'] if g['group']=='one')
+        self.assertEqual({frozenset(c) for c in g['components']},{frozenset(['a','b','p']),frozenset(['isolated'])})
+        classes={frozenset([x['a_id'],x['b_id']]):x['kind'] for x in out['wire_geometry']['cross_group_intersections']}
+        for other,kind in [('cross','interior-crossing'),('tee','endpoint-interior'),('end','endpoint-endpoint'),('overlap','collinear-overlap')]:self.assertEqual(classes[frozenset(['a',other])],kind)
+        bad=deepcopy(r);bad['segments'][0]['end']=[10,1];self.assertEqual(self.run_cli(bad)[0],2)
+        old=deepcopy(bad);old['schema_version']=3;self.assertEqual(self.run_cli(old)[0],0)
+    def test_v4_cross_pair_limit(self):
+        r=dict(schema_version=4,unit='sch-raw-0.01inch',axis='up',pins=[],segments=[],points=[dict(id=str(i),group=str(i),point=[0,0],axis='up') for i in range(363)])
+        self.assertEqual(self.run_cli(r)[0],2)
 if __name__=='__main__':unittest.main()

@@ -9,6 +9,7 @@ type Row={id:string;point:number[];endpoint_hits:Hit[];interior_hits:Hit[];point
 export function observeSourceContacts(preparation:Preparation,result:unknown){
  validateEndpointResult(result,preparation.request);
  const rows=new Map((result as {rows:Row[]}).rows.map(r=>[r.id,r]));
+ const geometry=(result as {wire_geometry?:{groups:Array<{group:string;components:string[][]}>;cross_group_intersections:Array<{a_id:string;a_group:string;b_id:string;b_group:string;kind:string;bounds:number[][]}>}}).wire_geometry;
  const lines=new Map(preparation.lines.map(l=>[l.atom.id,l]));
  const groupMap=new Map(preparation.groups.map(g=>[g.id,g]));
  const incidences=new Map<string,Array<{pin_id:string;hit_count:number}>>();
@@ -40,7 +41,8 @@ export function observeSourceContacts(preparation:Preparation,result:unknown){
   return {id:g.id,source:g.source,net:{state,value:state==='single-nonempty-claim'?names[0]:null,claims},
    geometry_members:members.map(l=>({source:l.source,geometry_kind:l.geometry_kind,issues:l.issues})),
    coverage:members.length===0?'no-members':members.some(l=>l.issues.length)?'partial':'all-members-supported',
-   pins:incidences.get(g.id)??[],continuity:'not-verified',electrical_connectivity:'not-verified'};
+   pins:incidences.get(g.id)??[],geometric_components:geometry?.groups.find(x=>x.group===g.id)?.components??null,
+   continuity:'not-verified',electrical_connectivity:'not-verified'};
  });
  // Index equal source names for review only: never merge their WIRE identities.
  const names=new Map<string,string[]>();
@@ -48,6 +50,8 @@ export function observeSourceContacts(preparation:Preparation,result:unknown){
   const name=g.net.value!,ids=names.get(name)??[];ids.push(g.id);names.set(name,ids);
  }
  return {schema_version:1,kind:'jlceda-source-wire-contact-candidates',selection:preparation.selection,pins,groups,
+  cross_group_intersections:geometry?.cross_group_intersections.map(x=>({...x,a_source:lines.get(x.a_id)!.source,b_source:lines.get(x.b_id)!.source,
+   electrical_junction:'not-inferred'}))??null,
   same_name_groups:[...names].filter(([,ids])=>ids.length>1).map(([name,ids])=>({name,groups:ids,scope:'unknown',merge:'not-applied'})),
   summary:{pins:pins.length,wire_groups:groups.length,pin_wire_incidences:pins.reduce((n,p)=>n+p.contacts.length,0),
    pins_without_contact:pins.filter(p=>p.state==='no-geometric-contact').length,unsupported_pins:pins.filter(p=>p.state==='unsupported-geometry').length,

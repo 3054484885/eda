@@ -1,8 +1,10 @@
 /** Transport validation only; the fingerprinted C++ kernel owns geometry. */
+import {validateWireGeometry} from './wire-geometry-result.js';
 export function validateEndpointResult(result:unknown,request:{schema_version?:number;pins:Array<{id:string}>;segments:Array<{id:string;group:string}>;points?:Array<{id:string;group:string}>}):number {
  const object=(v:unknown,keys:string[]):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
- const v3=request.schema_version===3;
- if(!object(result,['schema_version','kind','unit','axis','rows','electrical_connectivity'])||result.schema_version!==(v3?3:2)||result.kind!=='exact-wire-endpoints'||result.unit!=='sch-raw-0.01inch'||result.axis!=='up'||result.electrical_connectivity!=='not-verified'||!Array.isArray(result.rows)||result.rows.length!==request.pins.length)throw new Error('Endpoint result contract differs');
+ const v4=request.schema_version===4,v3=request.schema_version===3||v4;
+ if(!object(result,['schema_version','kind','unit','axis','rows','electrical_connectivity',...(v4?['wire_geometry']:[])])||result.schema_version!==(v4?4:v3?3:2)||result.kind!=='exact-wire-endpoints'||result.unit!=='sch-raw-0.01inch'||result.axis!=='up'||result.electrical_connectivity!=='not-verified'||!Array.isArray(result.rows)||result.rows.length!==request.pins.length)throw new Error('Endpoint result contract differs');
+ if(v4)validateWireGeometry(result.wire_geometry,request);
  const pins=new Set(request.pins.map(p=>p.id)),segments=new Map(request.segments.map(s=>[s.id,s.group]));
  const points=new Map((request.points??[]).map(p=>[p.id,p.group]));
  const seen=new Set<string>();let hits=0;

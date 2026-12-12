@@ -4,6 +4,7 @@ import {observeBundle} from '../build/source-bundle.js';
 import {prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {validateEndpointResult} from '../build/endpoint-result.js';
 import {observeSourceContacts} from '../build/source-contacts.js';
+import {validateWireGeometry} from '../build/wire-geometry-result.js';
 import {spawnSync} from 'node:child_process';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -28,7 +29,7 @@ function fixture({rotation=90,mirror=false,axis,extra='',line={}}={}){
 }
 test('source request preserves axis basis and rotation without claiming net connectivity',()=>{
  const r=prepareSourceEndpoints(fixture(),'p');
- assert.equal(r.request.schema_version,3);assert.equal(r.request.pins[0].origin_axis,'down');
+ assert.equal(r.request.schema_version,4);assert.equal(r.request.pins[0].origin_axis,'down');
  assert.equal(r.request.pins[0].rotation,90);assert.equal(r.components[0].axis.basis,'absent-default-down');
  assert.equal(r.components[0].pins[0].source.document_uuid,'sym');
  assert.equal(r.summary.electrical_connectivity,'not-verified');
@@ -58,10 +59,19 @@ test('actual endpoint CLI runs C++ and protects originals and existing outputs',
   assert.equal(report.contacts.kind,'jlceda-source-wire-contact-candidates');
   assert.equal(report.contacts.summary.pin_wire_incidences,1);
   assert.equal(report.contacts.pins[0].contacts[0].source.atom_id,'w');
+  assert.equal(report.result.schema_version,4);assert.deepEqual(report.contacts.groups[0].geometric_components,[['l']]);
   const saved=await readFile(output);assert.equal(run(args).status,1);
   assert.deepEqual(await readFile(output),saved);assert.equal(await readFile(input,'utf8'),bytes);
   assert.equal(run([...args.slice(0,-1),join(sources,'bad.json')]).status,1);
  }finally{await rm(base,{recursive:true,force:true});}
+});
+test('wire geometry transport refuses incomplete partitions and forged crossing references',()=>{
+ const request={segments:[{id:'a',group:'one'},{id:'b',group:'two'}],points:[]};
+ const value={groups:[{group:'one',components:[['a']]},{group:'two',components:[['b']]}],cross_group_intersections:[{a_id:'a',a_group:'one',b_id:'b',b_group:'two',kind:'interior-crossing',bounds:[[0,0],[0,0]]}],electrical_connectivity:'not-verified'};
+ validateWireGeometry(value,request);
+ for(const mutate of [v=>{v.groups.pop();},v=>{v.groups[0].components=[['a'],['a']];},v=>{v.groups[0].components=[[]];},v=>{v.cross_group_intersections[0].a_id='missing';},v=>{v.cross_group_intersections[0].b_group='one';},v=>{v.cross_group_intersections[0].kind='junction';},v=>{v.cross_group_intersections.push({...v.cross_group_intersections[0]});},v=>{v.cross_group_intersections[0].bounds=[[1,0],[0,0]];}]){
+  const bad=structuredClone(value);mutate(bad);assert.throws(()=>validateWireGeometry(bad,request));
+ }
 });
 test('unsupported transforms and unknown instance attributes remain visible',()=>{
  for(const options of [{mirror:true},{rotation:45},{axis:null},{extra:row('ATTR','override',{parentId:'c-pin',key:'Pin Number',value:'2'})}]){
@@ -110,7 +120,7 @@ test('zero-length wire members become separate point candidates with strict resu
  assert.equal(r.request.segments.length,0);assert.equal(r.request.points.length,1);
  assert.equal(r.lines[0].geometry_kind,'point-carrier-candidate');assert.deepEqual(r.request.points[0].point,[13,18]);
  const result={schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[{id:r.request.pins[0].id,point:[13,-18],endpoint_hits:[],interior_hits:[],point_hits:[{point_id:'l',group:'w'}]}]};
- assert.equal(validateEndpointResult(result,r.request),1);
+ r.request.schema_version=3;assert.equal(validateEndpointResult(result,r.request),1);
  for(const mutate of [x=>{x.rows[0].point_hits[0].point_id='missing';},x=>{x.rows[0].point_hits.push({...x.rows[0].point_hits[0]});},x=>{delete x.rows[0].point_hits;},x=>{x.schema_version=2;}]){
   const bad=structuredClone(result);mutate(bad);assert.throws(()=>validateEndpointResult(bad,r.request));
  }
@@ -123,7 +133,7 @@ test('contact candidates deduplicate a WIRE without merging equal names or dropp
  row('ATTR','nc',{parentId:'c-pin',key:'NO_CONNECT',value:'yes'});
  const p=prepareSourceEndpoints(fixture({extra}),'p');
  const result={schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[{id:p.request.pins[0].id,point:[13,-18],endpoint_hits:[{segment_id:'l',group:'w'},{segment_id:'l2',group:'w'},{segment_id:'l3',group:'w2'}],interior_hits:[],point_hits:[]}]};
- const r=observeSourceContacts(p,result);
+ p.request.schema_version=3;const r=observeSourceContacts(p,result);
  assert.equal(r.pins[0].contacts.length,2);assert.equal(r.pins[0].contacts[0].hits.length,2);
  assert.equal(r.summary.pin_wire_incidences,2);assert.equal(r.summary.nc_with_contact,1);
  assert.equal(r.groups.length,2);assert.equal(r.groups[0].pins.length,1);assert.deepEqual(r.same_name_groups[0].groups,['w','w2']);assert.equal(r.same_name_groups[0].merge,'not-applied');
@@ -134,10 +144,10 @@ test('contact grouping retains missing empty repeated conflicting and invalid ne
   const extra=values.map((value,i)=>row('ATTR','n'+i,{parentId:'w',key:'NET',value})).join('');
   const p=prepareSourceEndpoints(fixture({extra}),'p');
   const result={schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[{id:p.request.pins[0].id,point:[13,-18],endpoint_hits:[],interior_hits:[],point_hits:[]}]};
-  const r=observeSourceContacts(p,result);assert.equal(r.groups[0].net.state,state);assert.equal(r.groups[0].net.value,null);assert.equal(r.groups[0].net.claims.length,values.length);
+  p.request.schema_version=3;const r=observeSourceContacts(p,result);assert.equal(r.groups[0].net.state,state);assert.equal(r.groups[0].net.value,null);assert.equal(r.groups[0].net.claims.length,values.length);
   assert.equal(r.pins[0].state,'no-geometric-contact');assert.equal(r.pins[0].nc_contact_observation,'no-declaration');
  }
  const p=prepareSourceEndpoints(fixture({mirror:true,line:{endY:19}}),'p');
- const r=observeSourceContacts(p,{schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[]});
+ p.request.schema_version=3;const r=observeSourceContacts(p,{schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[]});
  assert.equal(r.pins[0].state,'unsupported-geometry');assert.equal(r.groups[0].coverage,'partial');assert.equal(r.summary.unsupported_pins,1);
 });

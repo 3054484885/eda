@@ -1,6 +1,8 @@
 #include "json.hpp"
 #include <array>
 #include <iostream>
+#include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -29,7 +31,8 @@ int main(){
    else if(event==json::parse_event_t::object_end||event==json::parse_event_t::array_end){need(!frames.empty());frames.pop_back();}return true;
   };
   auto request=json::parse(input,callback);need(request.is_object()&&request.contains("schema_version"));
-  const bool v3=request["schema_version"].is_number_integer()&&request["schema_version"]==3;
+  const bool v4=request["schema_version"].is_number_integer()&&request["schema_version"]==4;
+  const bool v3=(request["schema_version"].is_number_integer()&&request["schema_version"]==3)||v4;
   if(v3)keys(request,{"schema_version","unit","axis","pins","segments","points"});else keys(request,{"schema_version","unit","axis","pins","segments"});
   need(request["schema_version"].is_number_integer()&&(request["schema_version"]==1||request["schema_version"]==2||v3));
   const bool v2=request["schema_version"]==2||v3;
@@ -47,6 +50,29 @@ int main(){
    }auto row=json{{"id",name},{"point",p},{"endpoint_hits",hits},{"interior_hits",interiors}};
    if(v3){auto point_hits=json::array();for(const auto& c:carriers)if(p==c.p){need(++total_hits<=65536);point_hits.push_back({{"point_id",c.id},{"group",c.group}});}row["point_hits"]=point_hits;}rows.push_back(row);
   }
-  std::cout<<json{{"schema_version",v3?3:v2?2:1},{"kind","exact-wire-endpoints"},{"unit","sch-raw-0.01inch"},{"axis","up"},{"rows",rows},{"electrical_connectivity","not-verified"}}.dump()<<'\n';return 0;
+  auto output=json{{"schema_version",v4?4:v3?3:v2?2:1},{"kind","exact-wire-endpoints"},{"unit","sch-raw-0.01inch"},{"axis","up"},{"rows",rows},{"electrical_connectivity","not-verified"}};
+  if(v4){
+   // Orthogonal closed-set geometry only. Never merge distinct source groups.
+   std::vector<Segment> all=segments;for(const auto& c:carriers)all.push_back({c.id,c.group,c.p,c.p});
+   for(const auto& s:all)need(s.a[0]==s.b[0]||s.a[1]==s.b[1]);
+   std::vector<std::size_t> parent(all.size());std::iota(parent.begin(),parent.end(),0);
+   const auto root=[&](std::size_t i){while(parent[i]!=i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+   auto crossings=json::array();
+   for(std::size_t i=0;i<all.size();++i)for(std::size_t j=0;j<i;++j){
+    const auto& a=all[i];const auto& b=all[j];Point lo{},hi{};bool overlap=true;
+    for(std::size_t k=0;k<2;++k){lo[k]=std::max(std::min(a.a[k],a.b[k]),std::min(b.a[k],b.b[k]));hi[k]=std::min(std::max(a.a[k],a.b[k]),std::max(b.a[k],b.b[k]));if(lo[k]>hi[k])overlap=false;}
+    if(!overlap)continue;
+    if(a.group==b.group){parent[root(i)]=root(j);continue;}
+    need(crossings.size()<65536);
+    const bool ae=lo==a.a||lo==a.b,be=lo==b.a||lo==b.b;
+    const std::string kind=lo!=hi?"collinear-overlap":ae&&be?"endpoint-endpoint":ae||be?"endpoint-interior":"interior-crossing";
+    crossings.push_back({{"a_id",a.id},{"a_group",a.group},{"b_id",b.id},{"b_group",b.group},{"kind",kind},{"bounds",json::array({lo,hi})}});
+   }
+   std::map<std::string,std::map<std::size_t,std::vector<std::string>>> groups;
+   for(std::size_t i=0;i<all.size();++i)groups[all[i].group][root(i)].push_back(all[i].id);
+   auto summaries=json::array();for(const auto& [name,parts]:groups){auto components=json::array();for(const auto& [key,ids]:parts){(void)key;components.push_back(ids);}summaries.push_back({{"group",name},{"components",components}});}
+   output["wire_geometry"]={{"groups",summaries},{"cross_group_intersections",crossings},{"electrical_connectivity","not-verified"}};
+  }
+  std::cout<<output.dump()<<'\n';return 0;
  }catch(const std::exception&){std::cout<<"{\"schema_version\":1,\"status\":\"invalid\",\"reason\":\"invalid_request\"}\n";return 2;}
 }

@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [WIRE几何v4](../eda/source-wire-geometry-v4.md)正式C++计算组内分量和跨组交叉；真实176组单分量、30内部交叉，不合并电气网络。见[SOURCE-WIRE-GEOMETRY](../progress/2026-12-12-SOURCE-WIRE-GEOMETRY.md)。
+
 2026-12-12 [PIN-WIRE接触候选](../eda/source-wire-contacts-v1.md)新增按来源组聚合，真实302条关联、176WIRE、48同名组集合不合并；NET未知/空/冲突和NC并存保留。未证明连续性/电气网络，见[SOURCE-CONTACTS](../progress/2026-12-12-SOURCE-CONTACTS.md)。
 
 2026-12-12 [点状候选v3](../eda/source-point-carriers-v3.md)将17个零长度LINE单独表示，真实新增28同点命中，302/312PIN有几何命中，其余10带NC。没有电气网络或宿主验收，见[SOURCE-POINTS](../progress/2026-12-12-SOURCE-POINTS.md)。

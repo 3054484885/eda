@@ -97,3 +97,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-12 SOURCE-POINTS：[零长度LINE点状候选](../eda/source-point-carriers-v3.md)在v3单独计算，真实28点命中使302/312PIN有几何接触。下一步按来源WIRE身份聚合接触，不按相同NET文字直接合并，继续核查连续性/作用域和模块边界；宿主生成、PCB与制造闭环保持待验。
 
 2026-12-12 SOURCE-CONTACTS：[引脚与WIRE来源关联](../eda/source-wire-contacts-v1.md)已接入CLI，下一步是几何连续性/跨组交点与标签作用域，进而形成模块边界输入；不能将302条关联作为完整拓扑或制造验收。
+
+2026-12-12 SOURCE-WIRE-GEOMETRY：[v4几何分量与交叉](../eda/source-wire-geometry-v4.md)推进到C++和来源报告，下一步核查标签/端口作用域和源网表差异，再推进模块边界及工程生成；不关闭整体自动设计。

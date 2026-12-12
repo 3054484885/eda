@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "SOURCE-WIRE-GEOMETRY",
+  "title": "C++ WIRE闭集分量与跨组交叉分类",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M2/M4正式几何连接输入，保持组身份，不认证电气网络。",
+  "work_completed": [
+    "v4原生计算同组几何连通分量与跨组四类交叉，保持v1-v3。",
+    "TS校验完整唯一分区和交叉引用，来源报告附原始LINE位置，跨组不合并。",
+    "真实176组均单分量、30对内部交叉，与先前开发研究一致。"
+  ],
+  "problems": [
+    "几何交叉若直接并组会误短接；v3允许对角线端点但包围盒算法只适用于轴对齐。",
+    "密集同点对象可能产生平方交叉输出，传输不能无限扩张。",
+    "标签预查发现Name 121 null/4空、Global Net Name 64 null，默认属性存在不能视为标签或全局网络证据。"
+  ],
+  "solutions": [
+    "v4严格拒绝对角线，同组并查集与跨组观察分开，电气状态仍not-verified。",
+    "成员4096、跨组输出65536限制，超过整体拒绝；同组只输出分量，不展开全部边。",
+    "保留原值，后续标签核查需非空实际来源与类别/宿主证据，不按键存在推断作用域。"
+  ],
+  "validation": [
+    "C++构建与CTest通过；10项Python端点黑盒通过，1.284秒。",
+    "TypeScript构建与10项Node定向通过；新增传输分区/交叉反例纳入全量。",
+    "真实176组、0多分量组、30内部交叉，302 PIN-WIRE关联及306几何命中保持。",
+    "Node全量145项通过、0失败0跳过，16637.2164毫秒；Python全量548项运行、547通过、1跳过、0失败，293.864秒。私有日志.runtime/source-wire-geometry-*-tests.txt。",
+    "根用95个小整数线段/点的离散格点枚举作另一算法对照，89跨组交集及全部组内分量完全相等；真实分量/30交叉边界与先前Python研究完全一致。私有wire-geometry-integrity.json。"
+  ],
+  "remaining_limits": [
+    "分量仅为支持闭集几何，不证明电气连续性/结点/标签作用域；partial覆盖独立报告。",
+    "没有自动模块提取、PCB对应迁移、宿主生成保存重开、ERC/DRC或四层制造闭环。",
+    "无有效独立AI审查或人审，新报告未入库，CI尚未观察。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发结构拓扑来源分离，本包确定性计算不复现论文识别效果。",
+    "MuaLLM、BEIR、Lost in the Middle检索/上下文实验另验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-wire-geometry-v4.md",
+    "core/endpoint/src/main.cpp",
+    "knowledge/schemas/endpoint-request-v4.schema.json",
+    "adapters/jlceda/src/wire-geometry-result.ts",
+    "adapters/jlceda/src/source-contacts.ts",
+    "tests/test_endpoint_kernel.py",
+    "adapters/jlceda/test/source-endpoints.test.mjs"
+  ],
+  "next_goals": [
+    "核查标签/端口与NET作用域，和同源网表差异对照建立模块边界输入。",
+    "推进可编辑原理图/PCB模块复用及真实宿主保存重开、ERC/DRC验收。"
+  ]
+}

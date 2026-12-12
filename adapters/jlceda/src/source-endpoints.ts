@@ -67,7 +67,7 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
   });
   if(pins.length>4096||segments.length+points.length>4096)throw new Error('Endpoint request budget exceeded');
   return {schema_version:1,kind:'jlceda-source-endpoint-preparation',selection:{page_uuid:pageUuid,board:binding.board},
-    request:{schema_version:3,unit:'sch-raw-0.01inch',axis:'up',pins,segments,points},groups,lines,components:componentObservations,
+    request:{schema_version:4,unit:'sch-raw-0.01inch',axis:'up',pins,segments,points},groups,lines,components:componentObservations,
     summary:{components:components.length,pins:componentObservations.reduce((n,c)=>n+c.pins.length,0),supported_pins:pins.length,
       lines:lines.length,supported_segments:segments.length,point_carriers:points.length,wire_groups:groups.length,host_verification:'not-run',electrical_connectivity:'not-verified'},
     limits:['Missing axis is normalized to down per pinned local format documentation; raw atoms and basis retained.',
