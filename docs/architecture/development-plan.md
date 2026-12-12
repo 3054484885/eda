@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 MODULE-PACKAGE推进M4：[模块封装与编号候选](../eda/source-module-package-v1.md)保留实例/DEVICE差异、控制字段和精确脚焊盘编号。U5为8组相等编号声明；全页57候选/64未解析/4声明冲突，均非原生映射或制造验收。见[反馈](../progress/2026-12-12-MODULE-PACKAGE.md)。
+
 2026-12-12 LIBRARY-DEPS推进M4：[已知DEVICE库依赖](../eda/source-library-dependencies-v1.md)为模块补充间接Symbol/Footprint文档及未解析边。真实U5从2份直接文档补到3份库文档；未应用实例继承或证明完整依赖/引脚映射。见[反馈](../progress/2026-12-12-LIBRARY-DEPS.md)。
 
 2026-12-12 MODULE-NETLIST推进M4：[源模块到导出子图](../eda/source-module-netlist-v1.md)复用既有身份守卫，保留全部导出外部成员和未映射实例。真实开发对照发现几何外部接触与导出边界覆盖不同，因此网络作用域/新鲜宿主见证继续保留；未关闭自动识别、生成或PCB验收。见[反馈](../progress/2026-12-12-MODULE-NETLIST.md)。

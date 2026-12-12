@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-PACKAGE",
+  "title": "模块封装与引脚焊盘编号候选",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4模块生成输入，复用源解析核对实例/DEVICE封装与编号，不关闭原生映射及宿主生成。",
+  "work_completed": [
+    "新增observeModulePackages并接入模块输出，复用DEVICE比较和所选PART脚解析。",
+    "分开instance-explicit、device-library-candidate和unresolved依据；null/空/歧义实例不继承库值。",
+    "保留所有PAD、其他PART/孤立脚、未知编号与重复编号；声明冲突、控制字段和未解析符号阻止封装候选状态。"
+  ],
+  "problems": [
+    "DEVICE间接封装存在不代表实例实际采用或物理脚映射成立。",
+    "相同编号可能重复，未知脚号不能消失；全页声明冲突不能跟候选混为通过。"
+  ],
+  "solutions": [
+    "依据/状态/原始声明分别输出，继承和物理映射始终未验证。",
+    "重复编号优先标歧义，未知脚焊盘单列；冲突及控制值保留作复核，未映射不回退名称。"
+  ],
+  "validation": [
+    "TypeScript构建通过；Node最终158项通过、0失败0跳过，16408.7236毫秒；私有日志.runtime/module-package-final-node-tests.txt。",
+    "真实U5/e770形成DEVICE库候选，8脚8焊盘、8组编号相等；16个PIN/PAD源行、shell/payload和SHA256核对一致。",
+    "真实全页125实例：57封装候选、64未解析、4声明冲突；245条编号相等包含冲突清单，不是物理映射验收。",
+    "私有报告.runtime/same-project-analysis-20261212/module-package-v1.json SHA256 80de1782034fab747081f924b0cab473f625ef7109419c8ab1193271449f14fd；最终参数守卫不改变真实结果。",
+    "Python全量548项运行、547通过、1跳过、0失败，275.795秒；私有日志.runtime/module-package-python-tests.txt。"
+  ],
+  "remaining_limits": [
+    "package-candidate不是完整一对一编号或封装适用性通过，须检查原始清单及未知/歧义。",
+    "未解释原生pin-map/swap，未获宿主采用结果、数据手册封装适用性、生成保存重开、PCB迁移或ERC/DRC证据。",
+    "本包无有效独立复审或人审，新报告未入不可变库；原始工程和完整报告不公开，当前提交CI未观察。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发来源/结构与语义分离；编号候选和封装规则是工程决定，不宣称论文证明。",
+    "MuaLLM/BEIR/Lost in the Middle的模型与独立实验另验，测试数不是准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-module-package-v1.md",
+    "adapters/jlceda/src/source-module-package.ts",
+    "adapters/jlceda/src/source-module.ts",
+    "adapters/jlceda/test/source-module.test.mjs"
+  ],
+  "next_goals": [
+    "建立模块端口/导线重建与新ID计划，核对所需typed宿主写入能力，推进可编辑工程生成。",
+    "补同次保存宿主见证与pin-map/封装适用性验证，再做PCB迁移。",
+    "继续自动功能模块发现、数据手册理解和四层电源验收，不用候选观察代替完整赛题。"
+  ]
+}

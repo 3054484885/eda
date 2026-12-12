@@ -8,6 +8,7 @@ import {extractSourceModule} from '../build/source-module.js';
 import {bindSourceModuleNetlist} from '../build/source-module-netlist.js';
 import {observeLibraryDependencies} from '../build/source-library-dependencies.js';
 import {sourceBindings} from '../build/source-context.js';
+import {observeModulePackages} from '../build/source-module-package.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id}:{}),ticket:1})+'||'+JSON.stringify(data)+'|\n';
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
 function fixture({unsupported=false,embedded=false}={}){
@@ -143,6 +144,43 @@ test('DEVICE dependencies retain indirect footprint without applying it to the i
  assert.equal(deps.inheritance,'not-applied');assert.equal(deps.closure,'not-verified');
  assert.equal(value.library_claims.find(c=>c.key==='Footprint').state,'missing');
  assert.equal(deps.edges.find(e=>e.key==='Footprint').source.field,'/attributes/Footprint');
+ const pack=value.package_candidates.components[0];
+ assert.equal(pack.state,'package-candidate');assert.equal(pack.basis,'device-library-candidate');
+ assert.equal(pack.number_candidates[0].state,'equal-number-declarations');
+ assert.equal(pack.physical_mapping,'not-verified');assert.equal(pack.inheritance,'not-applied');
+});
+function alterSource(project,transform){
+ let bytes='';for(const d of project.observation.documents){bytes+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';
+  for(const a of d.atoms){const data=transform(d,a,structuredClone(a.data));bytes+=JSON.stringify(a.shell)+'||'+JSON.stringify(data)+'|\n';}}
+ return bytes;
+}
+test('package candidates preserve duplicate pad numbers and unknown values without verified mapping',()=>{
+ const project=withDevice();let bytes=alterSource(project,(d,a,data)=>data);
+ bytes+=row('PAD','second',{num:'1'})+row('PAD','unknown',{num:null});
+ const duplicate=observeBundle('duplicate.epru',Buffer.from(bytes));
+ const pack=extractSourceModule(duplicate,'p',run(duplicate),['a']).package_candidates.components[0];
+ assert.equal(pack.number_candidates[0].state,'ambiguous-number');
+ assert.equal(pack.unknown_pad_numbers.length,1);assert.equal(pack.physical_mapping,'not-verified');
+ const binding=sourceBindings(project).find(b=>b.uuid==='p');
+ for(const selection of [[],['a','a'],['absent']])assert.throws(()=>observeModulePackages(project,binding,'p',selection));
+});
+test('null instance footprint never inherits library; conflicting symbol and pin controls block candidate status',()=>{
+ for(const [extra,state] of [[row('ATTR','fp-a',{parentId:'a',key:'Footprint',value:null}),'unresolved-footprint-reference'],
+  [row('ATTR','fp-a',{parentId:'a',key:'Footprint',value:'sym'}),'conflicting-library-declarations']]){
+  const project=withDevice();let bytes=alterSource(project,(d,a,data)=>data);
+  // Insert page-owned override before the DEVICE document.
+  bytes=bytes.replace(head('DEVICE','device'),extra+head('DEVICE','device'));
+  const changed=observeBundle('override.epru',Buffer.from(bytes));
+  assert.equal(extractSourceModule(changed,'p',run(changed),['a']).package_candidates.components[0].state,state);
+ }
+ const controlled=observeBundle('control.epru',Buffer.from(alterSource(withDevice(),(d,a,data)=>{
+  if(d.doc_type==='SCH_PAGE'&&a.type==='COMPONENT'&&a.id==='a')data.pinMap={};return data;
+ })));
+ assert.equal(extractSourceModule(controlled,'p',run(controlled),['a']).package_candidates.components[0].state,'uninterpreted-instance-controls');
+ const conflict=observeBundle('symbol-conflict.epru',Buffer.from(alterSource(withDevice(),(d,a,data)=>{
+  if(d.doc_type==='DEVICE'&&a.type==='META')data.attributes.Symbol='different';return data;
+ })));
+ assert.equal(extractSourceModule(conflict,'p',run(conflict),['a']).package_candidates.components[0].state,'conflicting-library-declarations');
 });
 test('missing, wrong-type, empty and invalid DEVICE targets remain explicit',()=>{
  for(const [footprint,state] of [['absent','missing-document'],['sym','wrong-document-type'],['','empty-reference'],[null,'invalid-reference']]){
