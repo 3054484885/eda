@@ -6,6 +6,8 @@ import {observeBundle} from '../build/source-bundle.js';
 import {prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {extractSourceModule} from '../build/source-module.js';
 import {bindSourceModuleNetlist} from '../build/source-module-netlist.js';
+import {observeLibraryDependencies} from '../build/source-library-dependencies.js';
+import {sourceBindings} from '../build/source-context.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id}:{}),ticket:1})+'||'+JSON.stringify(data)+'|\n';
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
 function fixture({unsupported=false,embedded=false}={}){
@@ -122,4 +124,46 @@ test('conflicting independent and embedded library references both remain visibl
  assert.equal(value.components[0].issues.includes('unresolved-symbol-part'),true);
  assert.equal(value.summary.selected_unresolved_components,1);
  assert.equal(value.unresolved_page_components[0].selected,true);
+});
+function withDevice({footprint='foot',secondMeta=false}={}){
+ const initial=fixture();let bytes='';
+ for(const d of initial.observation.documents){bytes+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';
+  for(const a of d.atoms)bytes+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';}
+ bytes+=head('DEVICE','device')+row('META','meta',{attributes:{Symbol:'sym',Footprint:footprint}});
+ if(secondMeta)bytes+=row('META','meta2',{attributes:{Symbol:'absent',Footprint:null}});
+ bytes+=head('FOOTPRINT','foot')+row('PAD','pad',{num:'1'});
+ return observeBundle('device.epru',Buffer.from(bytes));
+}
+test('DEVICE dependencies retain indirect footprint without applying it to the instance',()=>{
+ const project=withDevice(),value=extractSourceModule(project,'p',run(project),['a']);
+ assert.equal(value.library_documents.length,2);
+ const deps=value.library_dependencies;
+ assert.deepEqual(deps.documents.map(d=>d.document.uuid),['sym','device','foot']);
+ assert.equal(deps.summary.edges,2);assert.equal(deps.summary.unresolved_edges,0);
+ assert.equal(deps.inheritance,'not-applied');assert.equal(deps.closure,'not-verified');
+ assert.equal(value.library_claims.find(c=>c.key==='Footprint').state,'missing');
+ assert.equal(deps.edges.find(e=>e.key==='Footprint').source.field,'/attributes/Footprint');
+});
+test('missing, wrong-type, empty and invalid DEVICE targets remain explicit',()=>{
+ for(const [footprint,state] of [['absent','missing-document'],['sym','wrong-document-type'],['','empty-reference'],[null,'invalid-reference']]){
+  const project=withDevice({footprint}),deps=extractSourceModule(project,'p',run(project),['a']).library_dependencies;
+  assert.equal(deps.edges.find(e=>e.key==='Footprint').state,state);
+  assert.equal(deps.summary.unresolved_edges,1);
+ }
+ const project=withDevice({secondMeta:true}),deps=extractSourceModule(project,'p',run(project),['a']).library_dependencies;
+ assert.equal(deps.edges.length,4);assert.equal(deps.issues[0].state,'ambiguous-device-metadata');
+ assert.equal(deps.summary.unresolved_edges,2);
+});
+test('missing META, invalid attributes and absent keys cannot become a complete dependency claim',()=>{
+ for(const [suffix,state] of [['','missing-device-metadata'],[row('META','m',{attributes:null}),'invalid-device-attributes'],[row('META','m',{attributes:{}}),'missing-Symbol']]){
+  const initial=fixture();let bytes='';
+  for(const d of initial.observation.documents){bytes+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';
+   for(const a of d.atoms)bytes+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';}
+  const project=observeBundle('missing.epru',Buffer.from(bytes+head('DEVICE','device')+suffix));
+  const binding=sourceBindings(project).find(b=>b.uuid==='p');
+  const deps=observeLibraryDependencies(binding,['device']);
+  assert.ok(deps.issues.some(i=>i.state===state));assert.equal(deps.edges.length,0);
+  assert.equal(deps.closure,'not-verified');
+  assert.throws(()=>observeLibraryDependencies(binding,['unknown']));
+ }
 });

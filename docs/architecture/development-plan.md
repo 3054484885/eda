@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 LIBRARY-DEPS推进M4：[已知DEVICE库依赖](../eda/source-library-dependencies-v1.md)为模块补充间接Symbol/Footprint文档及未解析边。真实U5从2份直接文档补到3份库文档；未应用实例继承或证明完整依赖/引脚映射。见[反馈](../progress/2026-12-12-LIBRARY-DEPS.md)。
+
 2026-12-12 MODULE-NETLIST推进M4：[源模块到导出子图](../eda/source-module-netlist-v1.md)复用既有身份守卫，保留全部导出外部成员和未映射实例。真实开发对照发现几何外部接触与导出边界覆盖不同，因此网络作用域/新鲜宿主见证继续保留；未关闭自动识别、生成或PCB验收。见[反馈](../progress/2026-12-12-MODULE-NETLIST.md)。
 
 2026-12-12 SOURCE-MODULE推进M4：[显式源模块选择](../eda/source-module-selection-v1.md)保留原始组件/库/导线上下文和外部候选边界，不把整组WIRE标成可复制路由。下一步连接既有ENET模块映射、裁剪及端口生成，再接宿主保存回读；自动识别、PCB迁移与四层案例退出条件未关闭。见[反馈](../progress/2026-12-12-SOURCE-MODULE.md)。

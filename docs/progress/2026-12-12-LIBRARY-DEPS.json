@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "LIBRARY-DEPS",
+  "title": "模块DEVICE已知库依赖补全",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4模块复用输入，保留DEVICE META Symbol/Footprint的已知依赖，不关闭宿主生成与完整依赖验证。",
+  "work_completed": [
+    "新增observeLibraryDependencies并接入source-module输出，原直接library_documents含义不变。",
+    "逐条保留活动META依赖的原值、来源、目标类型状态和完整文档；元数据缺失/多份/非法及缺键单独表达。",
+    "缺失、错误类型、空/非法引用不继承默认值；边与文档设置上限且超限整体失败。"
+  ],
+  "problems": [
+    "实例直接引用清单遗漏DEVICE声明的间接封装，不能作为复制模块的完整输入。",
+    "相同DEVICE可能多份META或包含未知引用；找到封装不等于原生pin-map/实例有效值已验证。"
+  ],
+  "solutions": [
+    "分别保留直接库与已知依赖文档/边，原始文档完整附带。",
+    "每条声明不合并优先级，明确known-device-meta-symbol-footprint-only、closure not-verified、inheritance not-applied。"
+  ],
+  "validation": [
+    "TypeScript构建通过；Node全量156项通过、0失败0跳过，16122.5066毫秒，日志.runtime/library-deps-final-node-tests.txt。",
+    "真实U5/e770从2份直接文档扩到3份文档：DEVICE、SYMBOL、FOOTPRINT；2条已知引用，0未解析边、0元数据问题，按原始行和哈希核对两条字段。",
+    "私有报告.runtime/same-project-analysis-20261212/module-library-deps-v1.json SHA256 c2a996f8fe85cf0cf075b3d29e73d53edce1e6f88c7851a931a00812f132b45f。",
+    "额外遍历同源全部92份DEVICE：184条已知引用、204份可达库文档；51条空引用全部明确保留，0元数据问题。这是全库文档范围，不是125实例或工程错误数。",
+    "Python全量548项运行、547通过、1跳过、0失败，273.684秒；私有日志.runtime/library-deps-python-tests.txt。"
+  ],
+  "remaining_limits": [
+    "只解析DEVICE META两个已知字段；未知引用、外部图像/3D与完整宿主依赖闭包未验证。",
+    "未应用实例继承；原生pin-map、封装适用性、宿主导入保存重开、PCB迁移/ERC/DRC及用户四层电源案例仍待完成。",
+    "本包无有效独立复审或人审；新报告未入库，完整私有材料不公开，当前提交CI未观察。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发来源/结构/语义分离，本包依赖规则属于工程处理而非论文验证结论。",
+    "MuaLLM/BEIR/Lost in the Middle检索/上下文实验另验，不以测试项数当AI准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-library-dependencies-v1.md",
+    "adapters/jlceda/src/source-library-dependencies.ts",
+    "adapters/jlceda/src/source-module.ts",
+    "adapters/jlceda/test/source-module.test.mjs"
+  ],
+  "next_goals": [
+    "核对DEVICE与实例声明冲突及物理引脚/焊盘映射，再确定模块生成输入。",
+    "确定端口/导线重建与新宿主ID规则，接typed生成、保存重开及逐脚回读。",
+    "继续自动模块识别/适用性和真实四层电源闭环，不将来源补全替代赛题功能。"
+  ]
+}
