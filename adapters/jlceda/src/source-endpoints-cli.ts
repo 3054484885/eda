@@ -10,22 +10,27 @@ import {prepareSourceEndpoints} from './source-endpoints.js';
 import {validateEndpointResult} from './endpoint-result.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {extractSourceModule} from './source-module.js';
+import {bindSourceModuleNetlist} from './source-module-netlist.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
- if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs]');return;}
- for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
+ if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2]');return;}
+ for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--enet','--enet-profile'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
  if(!['--input','--page','--kernel','--output'].every(k=>options.has(k)))throw new Error('Four explicit options required');
+ if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')))throw new Error('ENET requires explicit profile and component selection');
+ const profile=options.get('--enet-profile');
+ if(profile!==undefined&&profile!=='strict-v1'&&profile!=='observed-v2')throw new Error('Unsupported ENET profile');
  requireDPath(await realpath(process.cwd()));
  for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
  const source=await readSourceInput(options.get('--input')!,16*1024*1024);
+ const enet=options.has('--enet')?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
  const kernelRequested=requireDPath(options.get('--kernel')!);
  if((await lstat(kernelRequested)).isSymbolicLink())throw new Error('Kernel symlink unsupported');
  const kernel=requireDPath(await realpath(kernelRequested));
  const binary=await readSourceInput(kernel,16*1024*1024);
  const target=requireDPath(options.get('--output')!);
  const output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
- if(within(dirname(source.path),output)||output===kernel)throw new Error('Output overlaps source or kernel');
+ if(within(dirname(source.path),output)||output===kernel||(enet&&output===enet.path))throw new Error('Output overlaps source or kernel');
  const project=observeBundle(basename(source.path),source.bytes);
  const preparation=prepareSourceEndpoints(project,options.get('--page')!);
  const run=spawnSync(kernel,[],{input:JSON.stringify(preparation.request),encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,windowsHide:true});
@@ -33,9 +38,12 @@ async function main(){
  const result=parseEnvelope('{"ok":true,"value":'+run.stdout+'}');
  const hits=validateEndpointResult(result,preparation.request);
  const contacts=observeSourceContacts(preparation,result);
- const module=options.has('--components')?extractSourceModule(project,options.get('--page')!,result,JSON.parse(options.get('--components')!)):null;
+ const ids=options.has('--components')?JSON.parse(options.get('--components')!):null;
+ const moduleNetlist=enet?bindSourceModuleNetlist(project,options.get('--page')!,result,ids,enet.bytes,profile!):null;
+ const module=moduleNetlist?.module??(options.has('--components')?extractSourceModule(project,options.get('--page')!,result,ids):null);
  await recheckSourceInput(source);await recheckSourceInput(binary);
- const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),
+ if(enet)await recheckSourceInput(enet);
+ const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist}:{}),
   kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}

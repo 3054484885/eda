@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {observeBundle} from '../build/source-bundle.js';
 import {prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {extractSourceModule} from '../build/source-module.js';
+import {bindSourceModuleNetlist} from '../build/source-module-netlist.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id}:{}),ticket:1})+'||'+JSON.stringify(data)+'|\n';
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
 function fixture({unsupported=false,embedded=false}={}){
@@ -13,6 +14,7 @@ function fixture({unsupported=false,embedded=false}={}){
   head('BOARD','b')+row('META','META',{title:'B'})+head('SCH','s')+row('META','META',{title:'S',board:'b'})+
   head('SCH_PAGE','p')+row('META','META',{title:'P',schematic:'s'})+
   ['a','b'].map((id,i)=>row('COMPONENT',id,{partId:'part',x:i*10,y:0,rotation:0,isMirror:unsupported&&i===1,attrs:embedded?{Symbol:'sym'}:{}})+
+   row('ATTR',id+'-uid',{parentId:id,key:'Unique ID',value:'uid-'+id})+row('ATTR',id+'-device',{parentId:id,key:'Device',value:'device'})+
    (embedded?'':row('ATTR',id+'-symbol',{parentId:id,key:'Symbol',value:'sym'}))).join('')+
   row('ATTR','a-nc',{parentId:'a-pin',key:'NO_CONNECT',value:false})+
   row('WIRE','w',{})+row('ATTR','net',{parentId:'w',key:'NET',value:'VCC'})+
@@ -34,7 +36,7 @@ test('selected atoms preserve source geometry and shared WIRE stays context with
  assert.equal(value.wire_context[0].external_peers[0].component_id,'b');
  assert.equal(value.wire_context[0].copy_policy,'context-only-do-not-copy-whole-wire');
  assert.deepEqual(value.wire_context[0].atoms.map(x=>x.atom.id),['w','net','l']);
- assert.deepEqual(value.component_atoms.map(x=>x.atom.id),['a','a-symbol','a-nc']);
+ assert.deepEqual(value.component_atoms.map(x=>x.atom.id),['a','a-uid','a-device','a-symbol','a-nc']);
  assert.equal(value.components[0].atom.data.x,0);assert.equal(value.library_documents[0].document.uuid,'sym');
  assert.equal(value.potential_boundary_intersections.length,1);
  assert.equal(value.assessment.electrical_closure,'not-verified');
@@ -44,6 +46,42 @@ test('selected atoms preserve source geometry and shared WIRE stays context with
  assert.deepEqual(both.selection.component_ids,['a','b']);
  assert.equal(both.wire_context[0].boundary,'no-observed-external-contact');
  assert.equal(both.wire_context[0].copy_policy,'context-only-do-not-copy-whole-wire');
+});
+function exportBytes({net='VCC',symbol='sym',number='1',observed=false}={}){
+ const components=Object.fromEntries(['a','b'].map(id=>['uid-'+id,{props:{'Unique ID':'uid-'+id,Symbol:symbol,Device:'device'},
+  pinInfoMap:{[number]:{number,name:'P',net,...(observed?{}:{props:{}})}}}]));
+ return Buffer.from(JSON.stringify({version:'2.0.0',components,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
+}
+test('module export projection preserves all boundary peers and compares exact wire names',()=>{
+ const project=fixture(),result=run(project),before=JSON.stringify(project);
+ const value=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes());
+ assert.equal(value.summary.mapped_components,1);assert.equal(value.summary.mapped_pins,1);
+ assert.equal(value.export_subgraph.components[0].id,'uid-a');
+ assert.equal(value.export_subgraph.nets[0].external_pins[0].component_id,'uid-b');
+ assert.equal(value.export_subgraph.external_components[0].id,'uid-b');
+ assert.equal(value.export_subgraph.nets[0].boundary,'boundary-export');
+ assert.equal(value.pin_mappings[0].contacts[0].comparison,'equal-name-claims');
+ assert.equal(value.summary.equal_name_claims,1);assert.equal(value.summary.unknown_wire_names,0);
+ assert.equal(value.assessment.physical_mapping,'not-verified');assert.equal(JSON.stringify(project),before);
+ const all=bindSourceModuleNetlist(project,'p',result,['a','b'],exportBytes());
+ assert.equal(all.export_subgraph.nets[0].boundary,'internal-export');
+ assert.equal(all.export_subgraph.external_components.length,0);
+ const disagreement=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({net:' VCC '}));
+ assert.equal(disagreement.summary.name_disagreements,1);
+ const empty=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({net:''}));
+ assert.equal(empty.export_subgraph.nets.length,0);assert.equal(empty.export_subgraph.unconnected_pins.length,1);
+ assert.equal(empty.pin_mappings[0].export_pin.intentional_nc,'unknown');
+});
+test('conflicting identities and differing pin numbers never project a false source pin',()=>{
+ const project=fixture(),result=run(project);
+ const conflict=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({symbol:'other'}));
+ assert.equal(conflict.summary.unresolved_components,1);assert.equal(conflict.export_subgraph.components.length,0);
+ assert.equal(conflict.pin_mappings[0].export_pin,null);
+ const leading=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({number:'01'}));
+ assert.equal(leading.summary.mapped_components,1);assert.equal(leading.summary.mapped_pins,0);
+ assert.equal(leading.pin_mappings[0].export_pin,null);
+ assert.throws(()=>bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({observed:true})));
+ assert.equal(bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({observed:true}),'observed-v2').summary.mapped_pins,1);
 });
 test('unknown, duplicate, empty selections and mismatched kernel references fail',()=>{
  const project=fixture(),result=run(project);

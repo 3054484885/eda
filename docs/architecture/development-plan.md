@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 MODULE-NETLIST推进M4：[源模块到导出子图](../eda/source-module-netlist-v1.md)复用既有身份守卫，保留全部导出外部成员和未映射实例。真实开发对照发现几何外部接触与导出边界覆盖不同，因此网络作用域/新鲜宿主见证继续保留；未关闭自动识别、生成或PCB验收。见[反馈](../progress/2026-12-12-MODULE-NETLIST.md)。
+
 2026-12-12 SOURCE-MODULE推进M4：[显式源模块选择](../eda/source-module-selection-v1.md)保留原始组件/库/导线上下文和外部候选边界，不把整组WIRE标成可复制路由。下一步连接既有ENET模块映射、裁剪及端口生成，再接宿主保存回读；自动识别、PCB迁移与四层案例退出条件未关闭。见[反馈](../progress/2026-12-12-SOURCE-MODULE.md)。
 
 2026-12-12 SOURCE-DEVICE 推进M2/M4：显式DEVICE库引用与实例覆盖/交换字段观察；原生pin-map、跨实例连接、模块迁移和宿主保存重开仍待验证，见[合同与范围](../eda/source-device-observation-v1.md)、[反馈](../progress/2026-12-12-SOURCE-DEVICE.md)。

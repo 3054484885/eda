@@ -69,6 +69,20 @@ test('actual endpoint CLI runs C++ and protects originals and existing outputs',
   const invalidOutput=join(base,'invalid-module.json');
   assert.equal(run([...args.slice(0,-1),invalidOutput,'--components','["missing"]']).status,1);
   await assert.rejects(readFile(invalidOutput));
+  for(const extra of [['--components','null'],['--components','["c","c"]'],['--components','{'],['--enet',input],['--enet-profile','observed-v2']]){
+   assert.equal(run([...args.slice(0,-1),invalidOutput,...extra]).status,1);
+   await assert.rejects(readFile(invalidOutput));
+  }
+  const enet=join(base,'export.enet');
+  await writeFile(enet,JSON.stringify({version:'2.0.0',components:{},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
+  const joinedOutput=join(base,'joined.json');
+  const joined=run([...args.slice(0,-1),joinedOutput,'--components','["c"]','--enet',enet,'--enet-profile','strict-v1']);
+  assert.equal(joined.status,0,joined.stderr);
+  const projected=JSON.parse(await readFile(joinedOutput,'utf8')).module_netlist;
+  assert.equal(projected.summary.unresolved_components,1);assert.equal(projected.summary.mapped_components,0);
+  const originalEnet=await readFile(enet);
+  assert.equal(run([...args.slice(0,-1),enet,'--components','["c"]','--enet',enet,'--enet-profile','strict-v1']).status,1);
+  assert.deepEqual(await readFile(enet),originalEnet);
   assert.equal(run([...args.slice(0,-1),join(sources,'bad.json')]).status,1);
  }finally{await rm(base,{recursive:true,force:true});}
 });
