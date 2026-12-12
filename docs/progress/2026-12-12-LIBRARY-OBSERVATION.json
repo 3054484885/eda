@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "LIBRARY-OBSERVATION",
+  "title": "专业版目标器件库观测与模块输入",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4真实目标库接入的固定读取、库存合同和模块输入；保留真实宿主查询、绘图保存回读及完整四层工程验收。",
+  "work_completed": [
+    "核对原生4.1.117.3627a1cf的器件、符号、封装、子部件及几何官方文档，保留13份原始文档哈希回执。",
+    "新增固定只读宿主模板，独立跟随符号/封装库引用、逐个显式读取全部请求子部件，原始文档与双重采样留存；undefined、unsupported、error区分。",
+    "新增校验与模块输入入口，完整目标脚号/脚名一致才提供候选引脚坐标；符号10mil与封装mil明确分开，不删除未验证阻塞。",
+    "现场doctor返回桥接connected=true/versionMatch=true；session list的64条记录全部closed，没有可查询的活动编辑器会话。"
+  ],
+  "problems": [
+    "此前模块目标库与几何由调用方声明，无法直接当真实库测量；器件/符号/封装也不保证同库。",
+    "原生多部件几何默认返回第一部件，遗漏会损坏完整引脚库存；符号与封装坐标单位不同。",
+    "AI静态审查复现文字锚点和可选钻孔字段缺乏校验；类型合法也不证明几何或工艺正确。",
+    "第一次Node全量命令从仓库根而非适配器目录运行，现有CLI测试相对build路径失败；更正后Node默认并发与Python同时运行时出现spawn UNKNOWN等子进程启动失败。",
+    "原生服务虽然可连接，当前没有活动会话；第三方Web连接/浏览器文件访问权限的既有待确认条件未被绕过。"
+  ],
+  "solutions": [
+    "遵守官方关联引用、不回退废弃字段；完整部件请求和库身份围栏，原文/几何保持原样，缺测不变为空或NC。",
+    "输入匹配重校原始采样而非可变派生列表，保留来源未认证、修订/物理脚映射和电气适用性未验证；多部件放置绑定未实现时不给放置引脚。",
+    "补文字坐标/对齐、孔径/孔型/槽尺寸及可选bbox的检查、反例与合法正例；AI复审未发现本次范围的新阻塞。",
+    "使用项目环境，在适配器工作目录以test-concurrency=1重跑Node，等Python结束后执行，207项全部通过；并发失败日志保留，不将环境重跑描述为业务能力。",
+    "未打开新宿主、未修改全局目录或浏览器权限，也未写设计；保留活动会话与D盘隔离核实作为现场读取前提。"
+  ],
+  "validation": [
+    "TypeScript构建通过，新增12项聚焦测试，覆盖固定模板VM执行、独立库引用、全部部件、缺测/异常、身份变化、全脚库存、派生篡改及几何反例。独立AI审查后12项复跑通过。",
+    "完整Node最终207项全部通过，40.694秒，私有日志.runtime/library-observation-node-tests.txt；此前默认并发失败保留.runtime/library-observation-node-parallel-failed.txt。",
+    "完整Python运行584项，583通过、1跳过、0失败，279.175秒；跳过实际ngspice47工具不可用测试。私有日志.runtime/library-observation-python-tests.txt。",
+    "官方文档回执.runtime/native-library-probe-20261212/receipt.json SHA256 48d854dc4e13cd74d501cdcfe3cc9517caef9d05b32e54e25cc5284ec066b8a6；doctor与session list原始输出同目录另存，不随公开代码发布。"
+  ],
+  "remaining_limits": [
+    "成功库读取仍为合成SDK，不是实际器件库查询；没有真实型号/封装正确率、通用视觉识别、真实宿主绘图或保存重开验收。",
+    "双读相同不是原子快照、可信来源认证或持久化修订证明；原始源码可能含未保存内容。",
+    "多子部件可完整采集，当前connectivity缺少明确部件放置绑定，因此仍拒绝其放置输入；重复/空脚号也不进入放置。",
+    "没有自动绘图命令集成、物理脚焊盘映射、铜/钻孔工艺求解、仿真适用性或制造验收。",
+    "AI审查不是人审或独立盲标；未取得本提交CI结果。原始库文档、运行报告、缓存和日志未公开。"
+  ],
+  "research_basis": [
+    "DocEDA启发原始来源、候选拓扑与目标实现分层；本包的官方SDK接入、双读与库身份策略为工程决定，不是论文已证明的自动识别或绘图结果。"
+  ],
+  "architecture_refs": ["docs/architecture/development-plan.md", "docs/architecture/language-stack.md"],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-observation.ts",
+    "adapters/jlceda/test/library-observation.test.mjs",
+    "docs/eda/library-observation-v1.md"
+  ],
+  "next_goals": [
+    "取得D盘隔离且可用的专业版活动会话，执行固定目标库读取并保留真实身份/完整引脚/几何证据。",
+    "补目标器件与源物理脚及参考电路适用性核对，将库输入接入真实可编辑原理图生成、保存重开逐脚回读，再推进PCB模块迁移与四层电源全链。"
+  ]
+}
