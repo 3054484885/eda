@@ -71,7 +71,7 @@ test('actual C++ consumes source transport and reports exact center evidence wit
 test('relative placement rotates around the chosen instance and checks every center',()=>{
  const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
  const run=request=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(request),encoding:'utf8',windowsHide:true}).stdout);
- const prepare=(component={},x=110.0001)=>preparePcbCenters(project({component:{locked:false,...component},extra:
+ const prepare=(component={},x=110.0001,pad={})=>preparePcbCenters(project({pad,component:{locked:false,...component},extra:
   row('COMPONENT','b',{x,y:200,angle:-90,layerId:1,locked:false})+
   row('ATTR','fp2',{parentId:'b',key:'Footprint',value:'f'})+
   row('PAD_NET',JSON.stringify(['PAD_NET','b','01','p']),{padNet:'GND'})}),'pcb',['a','b'],profile);
@@ -80,6 +80,16 @@ test('relative placement rotates around the chosen instance and checks every cen
  assert.deepEqual(r.placements.map(p=>p.target_origin),[[0,-100000],[0,0]]);
  assert.deepEqual(r.pads.map(p=>p.target_center),[[21234,-134567],[21234,-34567]]);
  assert.equal(r.routing,'not-transferred');
+ const pad={padAngle:90,hole:null,specialPad:[],padType:'NORMAL',relativeAngle:90,padOffsetX:17,
+  defaultPad:{padType:'RECT',width:8,height:2,radius:0}};
+ const copper=prepare({},110.0001,pad);
+ assert.equal(planRelativePlacement(copper,{...target,gap:20000},run).clearance.state,'no-observed-conflicts');
+ const conflict=planRelativePlacement(copper,{...target,gap:20001},run).clearance;
+ assert.equal(conflict.pairs[0].scope,'between-instances');assert.equal(conflict.pairs[0].reason,'below-gap');
+ assert.deepEqual(planRelativePlacement(copper,{...target,gap:0,bounds:[-200000,-140000,200000,200000]},run).clearance.outside,['["a","p"]']);
+ for(const edit of [{hole:{}},{specialPad:[{}]},{padAngle:30},{defaultPad:{...pad.defaultPad,radius:2}}])
+  assert.throws(()=>planRelativePlacement(prepare({},110.0001,{...pad,...edit}),{...target,gap:0},run),/Unsupported PCB copper/);
+ assert.throws(()=>planRelativePlacement(copper,{...target,gap:-1},run),/Invalid PCB target/);
  assert.throws(()=>planRelativePlacement(prepare({locked:true}),target,run),/Locked/);
  assert.throws(()=>planRelativePlacement(prepare({},100.0001),target,run),/Coincident/);
  assert.throws(()=>planRelativePlacement(prep,{...target,bounds:[-200000,-100000,200000,200000]},run),/outside/);

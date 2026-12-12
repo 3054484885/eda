@@ -1,5 +1,7 @@
 # PCB pad-center transform kernel
 
+The same executable accepts a separate v2 clearance request with `schema_version:2`, `unit:pcb-mil-1e-4`, `bounds:[xmin,ymin,xmax,ymax]`, `gap` and `shapes`. Each shape has a unique `id`, `center:[x,y]`, `size:[width,height]`, cardinal `angle` and `type` (RECT, OVAL or circular ELLIPSE). Size and gap are bounded to 1e8 ticks, size positive, gap nonnegative. Up to 4096 shapes and 65536 conflict pairs. Output indices are zero-based in input order. `extents_x2` uses doubled ticks. Distance uses axis-aligned rectangle cores plus disk radii, with squared comparisons after axis pruning. Contact includes tangency, positive gaps exactly at the threshold are allowed. This is selected copper geometry only, without net exemptions or host DRC.
+
 The same build also produces `eda_pcb_boundary_cli`, an exact rational rectangular centerline clipper. Its source/request bounds are ±1e8 ticks, width 1..1e8 ticks, at most8192 segments and4MiB input. Rational output uses decimal strings; line width is metadata, not a swept copper envelope. See [boundary scope](../../docs/eda/source-pcb-boundary-v1.md) and `tests/test_pcb_boundary_kernel.py`. Clipping never establishes module ownership or authorizes host writing.
 
 C++20 integer arithmetic for explicitly supplied coordinate transforms and center-to-LINE-endpoint comparisons. No file, network or EDA access; stdin JSON and stdout JSON only.

@@ -1,22 +1,23 @@
-import type {preparePcbCenters} from './source-pcb-centers.js';
+import {pcbCoordinateTicks,type preparePcbCenters} from './source-pcb-centers.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
 
 type Prep=ReturnType<typeof preparePcbCenters>;
 type Request=Prep['request'];
-type Target={anchor:string;origin:number[];turn:number;bounds:number[]};
+type Target={anchor:string;origin:number[];turn:number;bounds:number[];gap?:number};
 function coords(v:unknown,n:number):v is number[]{
  return Array.isArray(v)&&v.length===n&&Array.from(v).every(x=>Number.isSafeInteger(x)&&Math.abs(x)<=1e9);
 }
 function checkTarget(v:unknown):asserts v is Target{
  const t=v as Target;
- if(!t||typeof t!=='object'||Object.keys(t).sort().join(',')!=='anchor,bounds,origin,turn'||
+ if(!t||typeof t!=='object'||!['anchor,bounds,origin,turn','anchor,bounds,gap,origin,turn'].includes(Object.keys(t).sort().join(','))||
+    (Object.hasOwn(t,'gap')&&(!Number.isSafeInteger(t.gap)||t.gap!<0||t.gap!>1e8))||
     typeof t.anchor!=='string'||!t.anchor||!coords(t.origin,2)||!coords(t.bounds,4)||
     ![0,90,180,270].includes(t.turn)||t.bounds[0]!>=t.bounds[2]!||t.bounds[1]!>=t.bounds[3]!)
   throw new Error('Invalid PCB target in integer ticks');
 }
 
 /** A placement proposal only. No source tracks or target net assignments are transferred. */
-export function planRelativePlacement(prep:Prep,target:unknown,run:(r:Request)=>unknown){
+export function planRelativePlacement(prep:Prep,target:unknown,run:(r:Request|ClearanceRequest)=>unknown){
  checkTarget(target);
  const {components,unresolved}=prep.module;
  if(unresolved.length||prep.unsupported.length||!components.length)throw new Error('Incomplete source module');
@@ -54,7 +55,37 @@ export function planRelativePlacement(prep:Prep,target:unknown,run:(r:Request)=>
  });
  const centers=transform(pads);
  if(new Set(centers.map(p=>JSON.stringify(p))).size!==centers.length)throw new Error('Coincident target pad centers');
+ const clearance=target.gap===undefined?'not-checked':checkCopper(prep,pads,centers,bounds,target.gap,run);
  return {kind:'pcb-relative-placement-candidate',schema_version:1,unit:prep.request.unit,target,placements,
   pads:pads.map((p,k)=>({id:p.id,source_net:p.net,target_center:centers[k]})),
-  scope:'top-origin-and-pad-centers-only',clearance:'not-checked',routing:'not-transferred',host_write:'not-run'};
+  scope:target.gap===undefined?'top-origin-and-pad-centers-only':'selected-top-pads-only',clearance,routing:'not-transferred',host_write:'not-run'};
+}
+
+type Shape={id:string;center:number[];size:number[];angle:number;type:string};
+export type ClearanceRequest={schema_version:2;unit:string;bounds:number[];gap:number;shapes:Shape[]};
+function checkCopper(prep:Prep,pads:Request['pads'],centers:number[][],bounds:number[],gap:number,run:(r:ClearanceRequest)=>unknown){
+ const source=new Map(prep.module.components.flatMap(c=>c.pads.map(p=>[JSON.stringify([c.component.id,p.atom.id]),p.atom.data] as const)));
+ const shapes=pads.map((p,i)=>{
+  const d=source.get(p.id),s=d?.defaultPad as Record<string,unknown>|undefined;
+  const width=pcbCoordinateTicks(s?.width),height=pcbCoordinateTicks(s?.height),angle=d?.padAngle;
+  if(!d||d.hole!==null||!Array.isArray(d.specialPad)||d.specialPad.length||d.padType!=='NORMAL'||
+     typeof angle!=='number'||!Number.isSafeInteger(angle)||angle%90||!width||!height||width<0||height<0||
+     !s||!(s.padType==='OVAL'||(s.padType==='RECT'&&s.radius===0)||(s.padType==='ELLIPSE'&&width===height))||
+     Object.keys(s).some(k=>!['width','height','padType',...(s.padType==='RECT'?['radius']:[])].includes(k)))
+   throw new Error('Unsupported PCB copper shape: '+p.id);
+  return {id:p.id,center:centers[i]!,size:[width,height],angle:(angle%360+360+p.rotation)%360,type:s.padType};
+ });
+ const result=run({schema_version:2,unit:prep.request.unit,bounds,gap,shapes}) as Record<string,unknown>;
+ const index=(i:unknown)=>typeof i==='number'&&Number.isInteger(i)&&i>=0&&i<shapes.length;
+ if(result?.kind!=='pcb-pad-clearance'||!Array.isArray(result.extents_x2)||result.extents_x2.length!==shapes.length||
+    result.extents_x2.some(v=>!Array.isArray(v)||v.length!==4||!v.every(Number.isSafeInteger))||
+    !Array.isArray(result.outside)||!result.outside.every(index)||!Array.isArray(result.pairs)||
+    result.pairs.some(v=>!Array.isArray(v)||v.length!==3||!index(v[0])||!index(v[1])||v[0]>=v[1]||!['contact','below-gap'].includes(v[2])))
+  throw new Error('Invalid PCB clearance result');
+ return {state:result.outside.length||result.pairs.length?'conflicts':'no-observed-conflicts',gap,shapes,
+  extents_x2:result.extents_x2,outside:result.outside.map(i=>shapes[i]!.id),
+  pairs:result.pairs.map(([i,j,reason])=>{
+   const a=shapes[i]!.id,b=shapes[j]!.id;
+   return {a,b,reason,scope:JSON.parse(a)[0]===JSON.parse(b)[0]?'within-footprint':'between-instances'};
+  }),drc:'not-run'};
 }

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-CLEARANCE",
+  "title": "专业版模块旋转后的焊盘铜面边界与间距筛查",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 顶层布局候选几何筛查，尚未达到可编辑四层板与改版复验要求。",
+  "work_completed": ["目标 JSON 可指定 gap，计算选中矩形、圆和长圆焊盘的越界、接触及间距不足，区分封装内与器件间冲突。"],
+  "problems": ["中心点在区域内不能保证铜面在区域内；封装内部间距也不能靠整件移动解决。"],
+  "solutions": ["依据专业版 TPcbPad 的 padAngle 及目标实例方向，在 C++20 使用二倍整数坐标计算矩形核与圆盘的距离；未支持的形状拒绝分析。"],
+  "validation": ["样板 U5、D6、U9 旋转 90 度，6 个矩形与 16 个长圆焊盘均未越界。6 mil 无冲突，12 mil 有 7 对低于阈值，均在 D6 内。私有证据 .runtime/pcb-clearance-final-60000.json 和 .runtime/pcb-clearance-final-120000.json。", "C++ 构建及 CTest 2 项通过，TS 构建通过，Node 224 项通过，Python 584 项通过，缺 ngspice 47 跳过 1 项。日志 .runtime/pcb-clearance-{node,python}.log。"],
+  "remaining_limits": ["统一试验间距不代表实际板规。未查未选器件、目标板障碍、走线和外形，未执行专业版 DRC。"],
+  "research_basis": ["DocEDA 启发区分源证据和派生表示；间距算法是工程选择。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/source-pcb-centers-v1.md", "core/pcb-transform/src/main.cpp", "adapters/jlceda/src/pcb-relative.ts", "adapters/jlceda/test/source-pcb-centers.test.mjs", "tests/test_pcb_transform_kernel.py"],
+  "next_goals": ["引入目标板已有铜面和锁定器件障碍，核对模块迁移前后冲突并对接专业版复验。"]
+}

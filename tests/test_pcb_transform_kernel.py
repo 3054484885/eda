@@ -16,6 +16,21 @@ class PcbTransformTests(unittest.TestCase):
         self.assertEqual(p.stderr,b'')
         return p.returncode,json.loads(p.stdout)
 
+    def test_clearance_capsule_corner_threshold_and_half_tick(self):
+        a=dict(id='a',center=[0,0],size=[2,10],angle=90,type='OVAL')
+        b=dict(id='b',center=[8,5],size=[2,2],angle=0,type='RECT')
+        r=dict(schema_version=2,unit='pcb-mil-1e-4',bounds=[-5,-5,9,6],gap=4,shapes=[a,b])
+        # Segment ends at (4,0); nearest corner (7,4) is 5 away, minus radius 1.
+        code,out=self.invoke(r);self.assertEqual(code,0)
+        self.assertEqual(out['pairs'],[]);self.assertEqual(out['outside'],[])
+        r['gap']=5;self.assertEqual(self.invoke(r)[1]['pairs'],[[0,1,'below-gap']])
+        b.update(center=[6,0],type='ELLIPSE');r['gap']=0
+        self.assertEqual(self.invoke(r)[1]['pairs'],[[0,1,'contact']])
+        b.update(center=[8,0],size=[3,3]);out=self.invoke(r)[1]
+        self.assertEqual(out['extents_x2'][1],[13,-3,19,3]);self.assertEqual(out['outside'],[1])
+        for changes in [dict(id='a'),dict(angle=45),dict(size=[3,4]),dict(type='POLYGON')]:
+            self.assertEqual(self.invoke(dict(r,shapes=[a,dict(b,**changes)]))[0],2)
+
     def request(self):
         return dict(schema_version=1,unit='pcb-mil-1e-4',frame='explicit-cartesian',tolerance=2,
                     pads=[dict(id='p',net='N',origin=[100,200],local=[10,20],rotation=90,mirror_x=False,layer=1)],

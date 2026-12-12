@@ -16,6 +16,41 @@ static void keys(const json& j,std::initializer_list<const char*> names){need(j.
 static long long integer(const json& j,long long low,long long high){need(j.is_number_integer()&&j>=low&&j<=high);return j.get<long long>();}
 static std::string text(const json& j,bool empty=false){need(j.is_string());auto s=j.get<std::string>();need((empty||!s.empty())&&s.size()<=512);return s;}
 static Point point(const json& j){need(j.is_array()&&j.size()==2);return {integer(j[0],-1000000000,1000000000),integer(j[1],-1000000000,1000000000)};}
+// Doubled ticks keep odd diameters exact. A capsule is a segment plus a disk.
+static json clearance(const json& r){
+ keys(r,{"schema_version","unit","bounds","gap","shapes"});
+ need(integer(r.at("schema_version"),2,2)==2&&r.at("unit")=="pcb-mil-1e-4");
+ const auto& b=r.at("bounds");need(b.is_array()&&b.size()==4);
+ std::array<long long,4> box{};
+ for(std::size_t i=0;i<4;i++)box[i]=2*integer(b[i],-1000000000,1000000000);
+ need(box[0]<box[2]&&box[1]<box[3]);
+ const auto gap=2*integer(r.at("gap"),0,100000000);
+ const auto& shapes=r.at("shapes");need(shapes.is_array()&&!shapes.empty()&&shapes.size()<=4096);
+ struct Shape{long long x,y,w,h,radius;};std::vector<Shape> prior;
+ json outside=json::array(),pairs=json::array(),extents=json::array();std::set<std::string> seen;
+ for(const auto& s:shapes){
+  keys(s,{"id","center","size","angle","type"});need(seen.insert(text(s.at("id"))).second);
+  auto [x,y]=point(s.at("center"));x*=2;y*=2;
+  auto [w,h]=point(s.at("size"));need(w>0&&h>0&&w<=100000000&&h<=100000000);
+  const auto angle=integer(s.at("angle"),0,270);need(angle%90==0);if(angle%180)std::swap(w,h);
+  const auto type=text(s.at("type"));need(type=="RECT"||type=="OVAL"||(type=="ELLIPSE"&&w==h));
+  const auto radius=type=="RECT"?0LL:std::min(w,h);
+  extents.push_back({x-w,y-h,x+w,y+h});
+  if(x-w<box[0]||y-h<box[1]||x+w>box[2]||y+h>box[3])outside.push_back(prior.size());
+  for(std::size_t i=0;i<prior.size();++i){
+   const auto& a=prior[i];const auto rad=radius+a.radius;
+   const auto dx=std::max(0LL,std::abs(x-a.x)-(w-radius)-a.w);
+   const auto dy=std::max(0LL,std::abs(y-a.y)-(h-radius)-a.h);
+   if(dx>rad+gap||dy>rad+gap)continue;
+   const auto d=dx*dx+dy*dy;
+   if(d<=rad*rad||d<(rad+gap)*(rad+gap)){
+    need(pairs.size()<65536);pairs.push_back({i,prior.size(),d<=rad*rad?"contact":"below-gap"});
+   }
+  }
+  prior.push_back({x,y,w-radius,h-radius,radius});
+ }
+ return {{"kind","pcb-pad-clearance"},{"extents_x2",extents},{"outside",outside},{"pairs",pairs}};
+}
 int main(){
 #ifdef _WIN32
  _setmode(_fileno(stdin),_O_BINARY);_setmode(_fileno(stdout),_O_BINARY);
@@ -28,7 +63,9 @@ int main(){
    else if(e==json::parse_event_t::key){need(!frames.empty()&&frames.back().object);need(frames.back().names.insert(v.get<std::string>()).second);}
    else if(e==json::parse_event_t::object_end||e==json::parse_event_t::array_end){need(!frames.empty());frames.pop_back();}return true;
   };
-  auto r=json::parse(input,callback);keys(r,{"schema_version","unit","frame","tolerance","pads","endpoints"});
+  auto r=json::parse(input,callback);
+  if(r.contains("schema_version")&&r.at("schema_version")==2){std::cout<<clearance(r).dump()<<'\n';return 0;}
+  keys(r,{"schema_version","unit","frame","tolerance","pads","endpoints"});
   need(r["schema_version"].is_number_integer()&&r["schema_version"]==1);
   need(r["unit"]=="pcb-mil-1e-4"&&r["frame"]=="explicit-cartesian");
   const auto tolerance=integer(r["tolerance"],0,10000);
