@@ -31,6 +31,8 @@ jobs:
           ./core/rail/build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./core/endpoint/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./core/pcb-transform/build.ps1
       - name: Behavioral tests
         # Tests generate synthetic documents; original licensed sources stay private.
         # All project-controlled CI outputs also stay on D:.

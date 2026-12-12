@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 PCB-CENTERS 推进 M4：[源焊盘中心](../eda/source-pcb-centers-v1.md)经C++定点变换与端点比较，显式限制顶层/直角候选，真实10焊盘中8有精确端点、1附近端点、1无端点。不是铜接触/边界或宿主验证；全链退出条件保留，见[反馈](../progress/2026-12-12-PCB-CENTERS.md)。
+
 2026-12-12 PCB-SOURCE-MODULE 推进 M4：[PCB源模块选择](../eda/source-pcb-module-selection-v1.md)保留显式实例、封装局部PAD、PAD_NET、层规则与整网上下文。真实U5为8焊盘/8网络声明，另有108项外部声明、806个同网对象；全部source-only且不可直接复制。未关闭实例几何、边界裁剪、目标迁移、宿主保存回读或四层验收，见[反馈](../progress/2026-12-12-PCB-SOURCE-MODULE.md)。
 
 2026-12-12 OWNED-SESSION推进S11/S06：[应用持有连接进程](../eda/owned-session-v1.md)把serve-owned实际生命周期接入TS，固定D盘输出和PID/owner身份，不接管外来端口。当前真实windows=[]，不关闭宿主生成或M4；继续获取D盘隔离V4编辑器的新鲜库与几何。见[反馈](../progress/2026-12-12-OWNED-SESSION.md)。

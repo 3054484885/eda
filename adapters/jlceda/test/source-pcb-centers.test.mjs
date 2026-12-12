@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {observeBundle} from '../build/source-bundle.js';
+import {preparePcbCenters} from '../build/source-pcb-centers.js';
+import {validatePcbCenterResult} from '../build/pcb-center-result.js';
+const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
+const head=(type,id)=>row('DOCHEAD',null,{docType:type,uuid:id,client:'fixture'});
+const profile={schema_version:1,convention:'top-origin-plus-ccw-local',evidence:'synthetic test convention, not a host measurement'};
+function project({component={},pad={},canvas={originX:0,originY:0},extra=''}={}){
+ return observeBundle('source.epru',Buffer.from(
+  head('BOARD','b')+row('META','m',{title:'Board'})+
+  head('FOOTPRINT','f')+row('CANVAS','canvas',canvas)+
+  row('PAD','p',{num:'01',centerX:2.1234,centerY:-3.4567,layerId:1,...pad})+
+  head('PCB','pcb')+row('META','m',{title:'Board',board:'b',parent:''})+
+  row('COMPONENT','a',{x:100.0001,y:200,angle:-90,layerId:1,...component})+
+  row('ATTR','fp',{parentId:'a',key:'Footprint',value:'f'})+
+  row('PAD_NET',JSON.stringify(['PAD_NET','a','01','p']),{padNet:'GND'})+
+  row('LINE','l',{netName:'GND',startX:96.5434,startY:197.8766,endX:90,endY:197.8766,layerId:1})+
+  row('POUR','pour',{netName:'GND',layerId:1,path:[[0,0,'L',100,100]]})+extra));
+}
+test('PCB center transport preserves exact decimal integers and explicit profile without mutating observations',()=>{
+ const p=project(),before=JSON.stringify(p),r=preparePcbCenters(p,'pcb',['a'],profile);
+ assert.equal(JSON.stringify(p),before);assert.equal(r.request.unit,'pcb-mil-1e-4');
+ assert.deepEqual(r.request.pads,[{id:'["a","p"]',net:'GND',origin:[1000001,2000000],local:[21234,-34567],rotation:270,mirror_x:false,layer:1}]);
+ assert.equal(r.request.endpoints.length,2);assert.equal(r.summary.supported_pad_centers,1);
+ assert.ok(r.module.net_context[0].atoms.some(a=>a.atom.type==='POUR'));
+ assert.equal(r.assessment.coordinate_convention,'caller-candidate-not-host-verified');
+ r.profile.evidence='changed';assert.notEqual(profile.evidence,'changed');
+});
+test('sub-grid/invalid coordinates never round into apparent hits',()=>{
+ for(const x of [1.00001,0.30000000000000004,100001,null,'2']){
+  const r=preparePcbCenters(project({pad:{centerX:x}}),'pcb',['a'],profile);
+  assert.equal(r.request.pads.length,0);assert.ok(r.unsupported.some(x=>x.issues.includes('unsupported-local-coordinate')));
+ }
+ assert.equal(preparePcbCenters(project({pad:{centerX:1e-4}}),'pcb',['a'],profile).request.pads[0].local[0],1);
+});
+test('bottom, non-cardinal, unknown instance override and uncertain origins remain unsupported',()=>{
+ for(const options of [{component:{layerId:2}},{component:{angle:45}},{component:{mirror:false}},
+  {component:{pinSwap:true}},{component:{pinSwapInfo:{p:'q'}}},{canvas:{originX:1,originY:0}},
+  {pad:{layerId:12}},{extra:row('ATTR','override',{parentId:'a-p',key:'x',value:10})}]){
+  const r=preparePcbCenters(project(options),'pcb',['a'],profile);
+  assert.equal(r.request.pads.length,0);assert.ok(r.unsupported.length>0);
+ }
+});
+test('profile requires explicit bounded supported convention and explanatory evidence',()=>{
+ for(const p of [null,{}, {...profile,evidence:''},{...profile,convention:'bottom-auto'}, {...profile,extra:true}])
+  assert.throws(()=>preparePcbCenters(project(),'pcb',['a'],p),/convention/);
+});
+test('actual C++ consumes source transport and reports exact center evidence without shape or electrical claims',()=>{
+ const r=preparePcbCenters(project(),'pcb',['a'],profile);
+ const exe=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=spawnSync(exe,[],{input:JSON.stringify(r.request),encoding:'utf8',timeout:15000,windowsHide:true});
+ assert.equal(run.status,0,run.stderr);const result=JSON.parse(run.stdout);
+ assert.deepEqual(result.rows[0].point,[965434,1978766]);
+ assert.equal(result.rows[0].same_net_exact[0].endpoint_id,'["l",0]');
+ assert.equal(result.electrical_connectivity,'not-verified');assert.equal(result.pad_shape,'not-transformed');
+ assert.equal(validatePcbCenterResult(result,r.request).hits,1);
+ for(const edit of [o=>o.rows.pop(),o=>o.rows[0].id='wrong',o=>o.rows[0].same_net_exact=[],
+  o=>o.rows[0].same_net_exact.push(o.rows[0].same_net_exact[0]),o=>o.rows[0].same_net_exact[0].distance_squared=1,
+  o=>o.rows[0].same_net_exact[0].endpoint_id='absent',o=>o.electrical_connectivity='verified']){
+  const bad=structuredClone(result);edit(bad);assert.throws(()=>validatePcbCenterResult(bad,r.request));
+ }
+});
+
+test('center CLI protects inputs and refuses duplicate profile keys and existing report',async()=>{
+ const dir=await mkdtemp(fileURLToPath(new URL('../../../.runtime/pcb-centers-test-',import.meta.url)));
+ try{
+  await mkdir(join(dir,'input'));
+  // Use original parsed atoms to reconstruct the deliberately partial fixture input.
+  const p=project();const bytes=p.observation.documents.map(d=>head(d.doc_type,d.uuid)+d.atoms.map(a=>row(a.type,a.id,a.data)).join('')).join('');
+  const input=join(dir,'input','source.epru'),profilePath=join(dir,'profile.json'),output=join(dir,'report.json');
+  await writeFile(input,bytes);await writeFile(profilePath,JSON.stringify(profile));
+  const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+  const args=['build/source-pcb-centers-cli.js','--input',input,'--pcb','pcb','--components','["a"]','--profile',profilePath,'--kernel',kernel,'--output',output];
+  const call=()=>spawnSync(process.execPath,args,{encoding:'utf8',timeout:15000,windowsHide:true});
+  const first=call();assert.equal(first.status,0,first.stderr);const original=await readFile(output);
+  assert.equal(JSON.parse(original).validation.hits,1);assert.notEqual(call().status,0);
+  assert.deepEqual(await readFile(output),original);
+  args[12]=join(dir,'bad.json');
+  await writeFile(profilePath,'{"schema_version":1,"schema_version":1,"convention":"top-origin-plus-ccw-local","evidence":"test"}');
+  assert.notEqual(call().status,0);await assert.rejects(readFile(join(dir,'bad.json')),e=>e.code==='ENOENT');
+  assert.equal(await readFile(input,'utf8'),bytes);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

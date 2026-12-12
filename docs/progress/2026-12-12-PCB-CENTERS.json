@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-CENTERS",
+  "title": "PCB焊盘中心坐标内核与真实源工程对照",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4的实例几何候选；完整模块边界、目标迁移、真实绘图、四层电源与许愿式全链保持待验。",
+  "work_completed": [
+    "新增C++20整数焊盘中心变换与分层/分网端点比较内核，严格JSON、预算及输出匹配上限。",
+    "TS新增源模块到内核的精确0.0001mil传输、明确顶层直角候选约定与unsupported记录；未知坐标不四舍五入。",
+    "新增结果传输检查与D盘CLI，保留来源、profile/内核/请求/响应哈希；不授权写宿主。",
+    "真实U5/e58及C1/e0共10焊盘、394端点经实际CLI内核完成开发对照，8焊盘精确匹配、1附近匹配、1无端点匹配。"
+  ],
+  "problems": [
+    "封装局部坐标不能直接当PCB坐标；底层镜像、原点及实例覆盖尚无真实宿主见证。",
+    "首次C++构建混用auto声明string与整数失败；实际证据回执首次读取因Windows默认GBK解码失败。",
+    "匹配点可能共享线路或通过覆铜连接，无端点匹配不能解释为断路。"
+  ],
+  "solutions": [
+    "显式profile记录候选变换依据，源适配器限制顶层/零原点/直角旋转；超范围保留不支持，C++通用镜像仅作数学测试。",
+    "拆分类型声明后构建通过，回执显式UTF-8重新生成；成功证据保持D盘，未改全局环境。",
+    "分别报告exact/near/other-net与缺测，不计算焊盘铜接触或完整电气连接；所有工程验证继续未通过状态。"
+  ],
+  "validation": [
+    "C++ MSVC构建及1项CTest通过；6项实际内核Python测试通过，含480种子变换、JSON/预算/溢出/层网隔离反例。",
+    "TS构建通过；新增6项中心聚焦测试通过，包括实际C++和CLI/结果篡改反例。Python完整580项运行、579通过、1跳过、0失败，275.375s，.runtime/pcb-centers-python-tests.txt。最终Node185项全部通过，0跳过0失败，29135.3588ms，.runtime/pcb-centers-node-tests-final.txt。",
+    "真实开发报告.runtime/pcb-centers-real-20261212/centers.json SHA256 c13a426f67b2c0f552229a83e8dd560dd6e1be84ed0ba98a26cf7b2aa3625013，内核179bee168cf6cc4242f1ca8bd41d956c978c6dfdc294bfe00f1343d7f84db3ae；原工程不公开。"
+  ],
+  "remaining_limits": [
+    "只有源样本坐标约定支持，无真实当前宿主、底层/非直角/实例覆盖验证，无独立物理标注。",
+    "仅焊盘中心与同层LINE端点；无形状、孔、铜接触/连通、裁剪、边界、布局或路由迁移，不能据缺匹配判断断路。",
+    "TS检查身份/距离/完整匹配清单但不独立重算旋转；480种子数学测试不证明厂商格式通用正确。",
+    "无独立AI复审结果或CI实测结果；未运行真实模型、ERC/DRC、仿真、制造或用户四层电源验收。"
+  ],
+  "research_basis": [
+    "DocEDA的表示和来源分层提供动机；坐标约定、定点整数和跨语言合同为工程决定，不是论文证明的布局复用算法。",
+    "本包不复现MuaLLM/BEIR/Lost in the Middle或硬件文档论文的模型准确率实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "core/pcb-transform/README.md",
+    "core/pcb-transform/src/main.cpp",
+    "adapters/jlceda/src/source-pcb-centers.ts",
+    "adapters/jlceda/src/source-pcb-centers-cli.ts",
+    "adapters/jlceda/src/pcb-center-result.ts",
+    "tests/test_pcb_transform_kernel.py",
+    "adapters/jlceda/test/source-pcb-centers.test.mjs",
+    "docs/eda/source-pcb-centers-v1.md"
+  ],
+  "next_goals": [
+    "获取新鲜宿主焊盘/实例数据，验证源坐标约定；补底层/覆盖/形状，再计算线路边界与目标适配。",
+    "继续真实模型识别与目标库校验、SCH/PCB实际写入保存重开、仿真和锁定约束增量变更全链。"
+  ]
+}

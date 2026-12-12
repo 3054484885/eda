@@ -1,0 +1,39 @@
+# PCB 源焊盘中心坐标候选 v1
+
+承接 [PCB 源模块选择](source-pcb-module-selection-v1.md)，把实例位置和封装局部焊盘中心交给 C++20 内核，检查它们与同网 LINE 端点的几何关系。此接口为后续模块边界和布局迁移提供位置候选，不生成复制/布线计划。
+
+## 调用链
+
+`preparePcbCenters(project, pcbUuid, componentIds, profile)` → C++ `eda_pcb_transform_cli` → `validatePcbCenterResult`。TypeScript 提取字段和检查结果，计算由 [C++ 内核](../../core/pcb-transform/README.md)负责。既有 JSON 基座、原子与来源记录不被改写。
+
+profile 是恰好三个字段的 JSON：
+
+```json
+{"schema_version":1,"convention":"top-origin-plus-ccw-local","evidence":"说明坐标假设的实际来源；不等于认证"}
+```
+
+适配器目前要求显式零封装原点、顶层实例/顶层焊盘、直角旋转，采用“局部坐标逆时针旋转后加实例原点”的候选约定。非顶层、非直角、未知实例字段、引脚交换、未解释焊盘覆盖和不明确的封装原点保持 unsupported。缺失/冲突网络与焊盘身份继续沿用原模块的未决状态。
+
+坐标转换为 `0.0001 mil` 整数时须精确可表示，不能四舍五入；例如 `1.00001` 或 `0.30000000000000004` 被拒绝。容差固定为 `0.0002 mil` 欧氏距离，区分精确与附近端点。它只用于中心/端点比较，不能当铜皮间距、焊盘接触、断路或电气容差。图形形状、孔、焊盘偏移和实体接触没有在本包变换。
+
+CLI 从适配器目录运行：
+
+```powershell
+. ../../scripts/project-env.ps1
+npm.cmd run build
+node build/source-pcb-centers-cli.js --input D:/inputs/source.epru --pcb PCB_UUID --components '["PCB_COMPONENT_ID"]' --profile D:/inputs/convention.json --kernel D:/tools/eda_pcb_transform_cli.exe --output D:/outputs/fresh-centers.json
+```
+
+输入/profile/内核前后核对字节；保留内核、profile、请求及响应哈希。D 盘输出须为新文件，不覆盖原数据、内核目录或既有报告。CLI 没有宿主调用、自动模型推理或重试，结果无写入授权。
+
+## 真实开发对照
+
+固定源包 SHA256 `61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab`，选择 U5/e58 与 C1/e0，共 10 个焊盘，394 个同网 LINE 端点。实际 CLI→C++ 结果：8 个焊盘有精确端点匹配，其中一个有两条线路端点；1 个焊盘只有附近匹配（两轴各差 `0.0001 mil`）；1 个没有中心/端点匹配。无匹配不证明断路，它可能通过覆铜或焊盘其他位置连接。
+
+私有材料 `.runtime/pcb-centers-real-20261212/centers.json` 和 `receipt.json`。报告 SHA256 `c13a426f67b2c0f552229a83e8dd560dd6e1be84ed0ba98a26cf7b2aa3625013`；内核 SHA256 `179bee168cf6cc4242f1ca8bd41d956c978c6dfdc294bfe00f1343d7f84db3ae`。它们证明当前源样本下该假设有支持，尚无宿主新鲜读数、独立物理标注或全格式验证。
+
+## 验证与研究关系
+
+C++ 实际二进制由 Python 独立整数基准覆盖旋转/显式镜像，含 480 项种子坐标比较；TS 测试覆盖精度拒绝、未知变换、源数据保留、实际内核和输出篡改拒绝。结果校验器核对身份、完整匹配清单、距离与网络类别，不独立重算旋转，所以不能用它为内核语义自证。
+
+DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现是工程选择，不是论文验证的 PCB 求解算法。研究目标和整条“许愿式”生成、仿真、修改链保持不变。后续需真实宿主测量验证坐标，扩展形状/底层/实例覆盖，再做模块边界与目标迁移；本包不能关闭这些退出条件。
