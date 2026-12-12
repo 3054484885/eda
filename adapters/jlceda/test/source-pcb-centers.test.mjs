@@ -11,6 +11,7 @@ import {validatePcbCenterResult} from '../build/pcb-center-result.js';
 import {planRelativePlacement} from '../build/pcb-relative.js';
 import {inspectBoardObstacles} from '../build/pcb-obstacles.js';
 import {planRoutes} from '../build/pcb-route-plan.js';
+import {applyPcbNetMapping,parsePcbNetMapping} from '../build/pcb-net-mapping.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
 const head=(type,id)=>row('DOCHEAD',null,{docType:type,uuid:id,client:'fixture'});
 const profile={schema_version:1,convention:'top-origin-plus-ccw-local',evidence:'synthetic test convention, not a host measurement'};
@@ -128,6 +129,21 @@ test('route planner only migrates a closed two-terminal top-layer line chain',()
  const blockedPlacement=planRelativePlacement(blockedPrep,target,run);
  const blocked=planRoutes(blockedPrep,blockedPlacement,run(blockedPrep.request),run);
  assert.equal(blocked.nets.find(n=>n.name==='GND')?.reason,'external-pads');
+});
+
+test('PCB net mapping is explicit, unique and incomplete until every candidate is covered',()=>{
+ const plan={schema_version:1,unit:'pcb-mil-1e-4',nets:[
+  {name:'GND',reason:null,segments:[],regenerate:[]},
+  {name:'VCC',reason:'external-pads',segments:[],regenerate:[]}
+ ],target_net_mapping:'not-assigned',clearance:'not-checked',host_write:'not-run',connectivity:'not-verified'};
+ assert.deepEqual(applyPcbNetMapping(plan,null).net_mapping,{state:'not-provided',mappings:[]});
+ const mapping=parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'GND_OUT',basis:'human-reviewed target net identity'}]});
+ assert.equal(applyPcbNetMapping(plan,mapping).target_net_mapping,'candidate');
+ assert.equal(applyPcbNetMapping(plan,mapping).net_mapping.state,'candidate');
+ assert.equal(applyPcbNetMapping(plan,[]).target_net_mapping,'incomplete');
+ assert.equal(applyPcbNetMapping(plan,[]).net_mapping.state,'incomplete');
+ assert.throws(()=>parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'A',basis:'x'},{source:'GND',target:'B',basis:'x'}]}),/Ambiguous/);
+ assert.throws(()=>parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'',basis:'x'}]}),/text/);
 });
 
 test('moving excludes only selected instances; copying preserves colliding IDs and locked obstacles',()=>{
