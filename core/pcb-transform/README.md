@@ -1,5 +1,7 @@
 # PCB pad-center transform kernel
 
+The same build also produces `eda_pcb_boundary_cli`, an exact rational rectangular centerline clipper. Its source/request bounds are ±1e8 ticks, width 1..1e8 ticks, at most8192 segments and4MiB input. Rational output uses decimal strings; line width is metadata, not a swept copper envelope. See [boundary scope](../../docs/eda/source-pcb-boundary-v1.md) and `tests/test_pcb_boundary_kernel.py`. Clipping never establishes module ownership or authorizes host writing.
+
 C++20 integer arithmetic for explicitly supplied coordinate transforms and center-to-LINE-endpoint comparisons. No file, network or EDA access; stdin JSON and stdout JSON only.
 
 Build on Windows from a no-profile PowerShell, with all outputs on D:

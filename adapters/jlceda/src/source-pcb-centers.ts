@@ -4,7 +4,7 @@ import type {BoundProject} from './source-context.js';
 
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 // Preserve the shortest JSON decimal exactly at 0.0001 mil. Never round coordinates.
-function scaled(v:unknown):number|null{
+export function pcbCoordinateTicks(v:unknown):number|null{
  if(typeof v!=='number'||!Number.isFinite(v))return null;
  const match=/^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(String(v));
  if(!match)return null;
@@ -15,6 +15,7 @@ function scaled(v:unknown):number|null{
  if(match[1])n=-n;
  return n< -1000000000n||n>1000000000n?null:Number(n);
 }
+const scaled=pcbCoordinateTicks;
 export function preparePcbCenters(project:BoundProject,pcbUuid:string,componentIds:unknown,profile:unknown){
  if(!object(profile)||Object.keys(profile).length!==3||profile.schema_version!==1||
    profile.convention!=='top-origin-plus-ccw-local'||typeof profile.evidence!=='string'||!profile.evidence.trim()||profile.evidence.length>8192)

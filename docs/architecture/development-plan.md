@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 PCB-BOUNDARY 推进M4：[源走线区域裁剪](../eda/source-pcb-boundary-v1.md)由C++按显式矩形输出精确有理数交点，保留网络/层/宽度。真实U5区域197条线中8裁剪、5包含、184外部；609个非LINE未裁剪。区域不证明功能归属，未关闭实体铜、迁移或真实宿主验收，见[反馈](../progress/2026-12-12-PCB-BOUNDARY.md)。
+
 2026-12-12 PCB-CENTERS 推进 M4：[源焊盘中心](../eda/source-pcb-centers-v1.md)经C++定点变换与端点比较，显式限制顶层/直角候选，真实10焊盘中8有精确端点、1附近端点、1无端点。不是铜接触/边界或宿主验证；全链退出条件保留，见[反馈](../progress/2026-12-12-PCB-CENTERS.md)。
 
 2026-12-12 PCB-SOURCE-MODULE 推进 M4：[PCB源模块选择](../eda/source-pcb-module-selection-v1.md)保留显式实例、封装局部PAD、PAD_NET、层规则与整网上下文。真实U5为8焊盘/8网络声明，另有108项外部声明、806个同网对象；全部source-only且不可直接复制。未关闭实例几何、边界裁剪、目标迁移、宿主保存回读或四层验收，见[反馈](../progress/2026-12-12-PCB-SOURCE-MODULE.md)。
