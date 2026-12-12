@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "NET-PARTITION",
+  "title": "按整板端点集合核对历史网表和 PCB 网络声明",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 开源模块复用前的连接核对，尚未达到赛题可编辑四层板和增量复验要求。",
+  "work_completed": ["目录和工程包网表分析增加双向网络成员报告，保留原始位置和未解析成员。"],
+  "problems": ["仅看网名无法判断改名或成员变化；丢弃身份不明的焊盘会造成假一致。"],
+  "solutions": ["按已核对实例和原始脚号双向比较，空网单计，不自动改网或放行迁移。"],
+  "validation": ["真实样板历史网表 64 网：38 同名同成员，6 疑似改名，4 对应多网，16 证据不全。PCB 68 网：对应分类为 38、6、2、22。U4 的 6、7 脚分别对应 U6 的 2、1 脚，PCB 声明分别为 1、2 脚。私有证据 .runtime/net-partition-source-v1.json。", "TS 构建通过，Node 223 项通过，Python 583 项通过，缺 ngspice 47 跳过 1 项。日志 .runtime/net-partition-{node,python}.log。"],
+  "remaining_limits": ["历史修订未认证；不能据此判定错误接线。尚未验证实际铜连接、宿主重开与四层板迁移。"],
+  "research_basis": ["DocEDA 启发分离图元与拓扑证据。双向端点比较为工程选择。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/library-observation-v1.md", "adapters/jlceda/src/source-net-partition.ts", "adapters/jlceda/src/source-netlist.ts", "adapters/jlceda/test/source-netlist.test.mjs"],
+  "next_goals": ["核对同修订专业版导出和换脚信息，再验证模块迁移。"]
+}

@@ -1,5 +1,6 @@
 /** Join fresh source observations to explicit ENET export claims; never infer electrical truth. */
 import { sourceBoardIds, type BoundProject } from './source-context.js';
+import { comparePartitions } from './source-net-partition.js';
 import { observeCorrespondence } from './source-correspondence.js';
 import { normalizeEnet, type EnetComponent, type EnetPin } from './enet.js';
 import { normalizeEnetV2, type EnetV2Component, type EnetV2Pin } from './enet-v2.js';
@@ -104,6 +105,7 @@ export function observeNetlistBinding(project:Project,bytes:Buffer,board:string,
   const allPads=bindings.flatMap(b=>b.pad_candidates),allPins=bindings.flatMap(b=>b.pin_candidates);
   return {schema_version:1,kind:'jlceda-source-netlist-observation',board,
     export_scope:'caller-declared-board',correspondence,enet,bindings,
+    net_partition:comparePartitions(graph.components,sourceComponents,bindings),
     unresolved_source_components:unresolved.map(c=>({source:c.source,unique_id:c.identifiers.unique_id})),
     summary:{state:'observed-candidates',bindings:bindings.length,
       identity_candidates:bindings.filter(b=>b.state==='identity-candidate').length,

@@ -34,6 +34,31 @@ function fixture({uid='u/~',number='01',net=' GND ',padNet=net,extraSch='',extra
 }
 const execute=f=>observeNetlistBinding(observeProject('design.eprj3',f.files),Buffer.from(JSON.stringify(f.enet)),'b');
 
+function pair(net,padNet,uid='second') {
+  const extraPcb=row('COMPONENT','other',{})+attr('u2','other','Unique ID',uid)+attr('f2','other','Footprint','footprint')+
+    attr('d2','other','Device','device')+attr('r2','other','Designator','U2')+
+    row('PAD_NET',JSON.stringify(['PAD_NET','other','01','pad']),{padNet});
+  const f=fixture({net:'A',padNet:'B',extraPcb});
+  const second=structuredClone(f.enet.components['u/~']);
+  second.props['Unique ID']='second';second.props.Designator='U2';second.pinInfoMap['01'].net=net;
+  f.enet.components.second=second;return execute(f).net_partition;
+}
+test('reciprocal endpoint sets distinguish swapped labels from split and merged nets',()=>{
+  assert.deepEqual(pair('B','A').enet.map(n=>[n.state,n.peers]),[['rename-candidate',['B']],['rename-candidate',['A']]]);
+  assert.equal(pair('A','B').enet[0].members.length,2);
+  assert.equal(pair('A','C').enet[0].state,'multiple-peer-nets');
+  assert.equal(pair('C','B').pcb[0].state,'multiple-peer-nets');
+  assert.equal(pair('C','B').enet[0].state,'partial-overlap');
+});
+test('unidentified PCB members prevent a rename claim and empty nets stay separate',()=>{
+  const r=pair('C','B','');assert.equal(r.pcb[0].unresolved,1);assert.equal(r.enet[0].state,'incomplete');
+  const empty=execute(fixture({net:''})).net_partition;
+  assert.deepEqual(empty.empty,{enet:1,pcb:1});assert.deepEqual(empty.enet,[]);assert.deepEqual(empty.pcb,[]);
+  const f=fixture();const path='pcb/Board.epcb2';
+  f.files.set(path,Buffer.from(f.files.get(path).toString().replace(head('PCB','c'),row('PAD','duplicate',{num:'01'})+head('PCB','c'))));
+  assert.equal(execute(f).net_partition.enet[0].state,'incomplete');
+});
+
 test('pad candidates require exact full inventories and preserve native declaration evidence',()=>{
  const b=execute(fixture()).bindings[0];
  const inventory={request:{subParts:[]},pins:[{number:'01',name:'VDD',pinId:'target-pin'}],pads:[{number:'01',padId:'target-pad'}]};
