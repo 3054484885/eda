@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-SOURCE-MODULE",
+  "title": "真实PCB源模块与共享铜上下文提取",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4开源PCB复用的源数据入口，不关闭模块迁移、真实绘图、四层电源、仿真或增量改版。",
+  "work_completed": [
+    "新增显式PCB实例选择API与D盘EPRU CLI，保留器件属性、封装局部PAD、PAD_NET、原始变换、规则/层及未解释原子。",
+    "区分缺失/空/重复/冲突声明，保留精确前导零与局部焊盘身份；同网外部成员和铜对象仅为context，不产生复制授权。",
+    "补充文件夹manifest哈希及PCB/board映射、bundle META定位，结果深拷贝避免与原观测共享可变对象。",
+    "真实开源工程U5提取8焊盘/8网络声明，观察108项外部声明和806个同网对象，保留逐项源数据比较回执。"
+  ],
+  "problems": [
+    "同名网络连接大量模块外对象，不能按网名直接复制整网铜。",
+    "首轮只读审查发现folder工程归属缺manifest修订依据，建议补空PAD反例；补来源链时首次TS构建因共同视图擦除metadata_source而失败。",
+    "最终Node并发全套复跑出现6项失败，包含原生子进程初始化断言；Python首轮574项中1错误/1跳过，出错电源边界内核返回空stdout。保留两份失败日志，根因未确证。"
+  ],
+  "solutions": [
+    "保留同网原子为不可直接复制上下文，所有结果source-only/copy_ready=false，等待几何边界与目标适配。",
+    "保留清单inventory及映射项，bundle从原project.bindings读取META依据；构建与聚焦测试通过，补同PCB字节改清单的反例与空PAD反例。",
+    "Python和Node改为分开执行，Node降低为test-concurrency=1，最终179项通过；Python完整重跑574项运行、573通过、1跳过。原失败保留，不声称根因已解决。"
+  ],
+  "validation": [
+    "实际EPRU CLI开发对照在.runtime/pcb-module-real-20261212/，固定源SHA256 61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab；源码PAD/实例变换与同网原子逐项相等。 最终报告SHA256 c1722d717c2c45b57d71c11fc1775c91e94027cf16278e80bcf309549510ab58，receipt-final.json绑定最终实现。",
+    "最终TypeScript构建通过；Node179项通过0失败0跳过，28308.9624ms，.runtime/pcb-module-node-tests-serial.txt；包括13项新增测试。此前178通过日志及并发失败日志均保留。",
+    "Python完整重跑574项运行、573通过、1跳过、0失败，276.130s，.runtime/pcb-module-python-tests-rerun.txt；首轮错误日志.runtime/pcb-module-python-tests.txt保留。",
+    "首轮只读AI审查正文可读；后续复审请求被网关隐藏，未取得修订后独立结论，不宣称复审通过。"
+  ],
+  "remaining_limits": [
+    "未自动识别功能模块、计算焊盘世界坐标或处理镜像/覆盖；未裁剪路线、证明铜连通或解析实际模块边界。",
+    "未完成当前宿主连接、真实模型识别、目标库/层/网络映射、实际SCH/PCB写入保存重开、ERC/DRC、仿真或制造验收。",
+    "源声明与原子完整保留不代表全部格式语义已理解；unresolved为0也不代表工程通过。",
+    "原始许可工程、私有运行输出与测试日志不公开；CI未观察，AI审查不等于人审。",
+    "测试启动失败的环境根因尚未确认；分开/降低并发后通过不能证明此前失败已永久修复。所有本包临时测试目录已清理，保留实测证据；D盘剩余约18.6GB。"
+  ],
+  "research_basis": [
+    "DocEDA的拓扑/来源分离提供设计动机；PAD_NET关联、源分组与CLI是格式观察和工程决定，不是论文证明的复用算法。",
+    "本包不验证MuaLLM/BEIR/Lost in the Middle的模型或检索效果，不替代独立识别/复用准确率评估。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-pcb-module.ts",
+    "adapters/jlceda/src/source-pcb-module-cli.ts",
+    "adapters/jlceda/test/source-pcb-module.test.mjs",
+    "docs/eda/source-pcb-module-selection-v1.md"
+  ],
+  "next_goals": [
+    "建立有真实测量见证的实例几何与模块边界、目标封装/层/网络映射，再生成typed迁移计划。",
+    "继续真实视觉模型→引脚/网络核对→目标库→SCH绘制保存重开→PCB/仿真全链，保留用户四层电源真实案例验收。"
+  ]
+}
