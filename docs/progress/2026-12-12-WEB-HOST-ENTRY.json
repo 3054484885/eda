@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "WEB-HOST-ENTRY",
+  "title": "D盘独立Edge专业版宿主入口",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进S06真实宿主连接；保留生成、保存重开、逐脚回读、PCB及完整赛题目标。",
+  "work_completed": [
+    "启动独立Edge进程，显式D盘profile/cache，下载目录预设D盘，TEMP继承项目环境；未改用户全局配置。",
+    "通过新浏览器连接成功打开专业版网页，页面显示V4.1.128；进入高级扩展管理器，已安装列表为空。",
+    "保留私有启动命令、进程和宿主观测回执.runtime/edge-host-20261212/host-observation.json。"
+  ],
+  "problems": [
+    "原生窗口工具初次读取失败；新会话随后通过浏览器扩展接入，未用未知坐标操作。",
+    "导入D:/easyeda-agent/easyeda-agent-connector.eext时filechooser拒绝：ChatGPT扩展Allow access to file URLs未开启。"
+  ],
+  "solutions": [
+    "使用新会话的可见DOM确认专业版版本和扩展入口，未使用既有C盘用户profile加载工程。",
+    "保留页面等待用户处理浏览器权限；连接器未安装，不通过内部数据库或其他通道绕过此拒绝。"
+  ],
+  "validation": [
+    "进程10608命令行含D盘--user-data-dir和--disk-cache-dir，D盘profile实际生成。",
+    "UI显示V4.1.128、未登录、扩展列表暂无数据；连接器导入失败属于工具权限失败，不是安装成功。",
+    "本包仅宿主操作观测和报告，无产品行为变更，未重复全量测试；前包166 Node/548 Python不作为宿主验收。"
+  ],
+  "remaining_limits": [
+    "未执行OS全盘写追踪，不承诺Edge所有系统级写入均隔离；显式路径配置不是文件系统沙箱。",
+    "无连接器健康、工程读取、原理图写入、保存重开、ERC/DRC或PCB验收。",
+    "自动下载的受管理浏览器扩展启动页存在；未修改这些扩展、权限或用户账户。",
+    "原始进程命令和profile留私有，公开仅本阶段摘要；CI未观察。"
+  ],
+  "research_basis": [
+    "宿主接入为工程环境工作，不由DocEDA/MuaLLM/BEIR等论文证明；识别与检索效果继续独立验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/owned-session-v1.md"
+  ],
+  "next_goals": [
+    "用户开启独立Edge会话中ChatGPT扩展的文件URL权限后，重试连接器导入并核对版本及外部交互权限。",
+    "连接受管daemon取得真实库/页观测，再生成原理图并保存重开逐脚对账。"
+  ]
+}
