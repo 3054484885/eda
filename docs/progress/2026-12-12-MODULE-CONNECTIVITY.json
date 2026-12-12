@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-CONNECTIVITY",
+  "title": "开源模块到实际绘图连接输入",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4模块复用到嘉立创专业版绘图输入；不关闭真实宿主保存重开、PCB、仿真和四层电源验收。",
+  "work_completed": [
+    "实现compileModuleConnectivity，显式目标项目/页/库与完整逐脚绑定，输出1.4连接数据及分离来源。",
+    "既有源码CLI新增target-bindings文件入口、内容复查与失败不输出；未知NC须显式候选处置。",
+    "真实固定v1.18.0二进制完成合成源模块→lib-layout→compose，核对连接、库、项目与页，输出2位置/1框/3导线。"
+  ],
+  "problems": [
+    "编辑器仍未连接，浏览器控制接口未提供自定义D盘profile入口；桌面普通路径问题未解决。",
+    "初次实际工具实验拒绝缺少projectId及测量缺少pin name，已按真实合同补齐显式目标上下文和合成测量。",
+    "首次全Node回归从错误cwd启动，既有测试找不到build路径；保留失败日志并从适配器目录重跑。",
+    "附加layout-render预览尝试因compose计划含expectedPinNets等非渲染器字段被拒绝；未生成SVG，不计出图验收。"
+  ],
+  "solutions": [
+    "源UUID不自动充当目标库身份；完整性、重复、换脚、名称与NC冲突失败，来源独立保留。",
+    "使用明确合成库/几何验证实际生成工具，只标offline-candidate，真实宿主验收继续保留。",
+    "独立AI审查提出计划内容断言和targetContext反例建议，已补强；后续CLI变更复审正文不可达，无二次独立结论。"
+  ],
+  "validation": [
+    "TypeScript构建通过；Node最终166通过0失败0跳过，16887.692ms，.runtime/module-connectivity-final-node-tests-cwd-fixed.txt。",
+    "实际CLI离线合成实验材料与哈希回执保留.runtime/module-compose-test-aE7Laa/，host_write=not-run。",
+    "Python全量548项运行、547通过、1跳过、0失败，276.993s，.runtime/module-connectivity-python-tests.txt。"
+  ],
+  "remaining_limits": [
+    "目标库、完整物理脚、导出新鲜度、模块归属与电气/封装适用性未实际宿主验证；caller evidence不是人审。",
+    "无真实工程绘图保存重开，无PCB迁移、模型识别准确率、ERC/DRC、仿真或制造验收。",
+    "本包进程内观测API不作为外部序列化报告校验器；仅支持经典位号和原号码/名称映射。",
+    "原始工程、第三方源码、运行材料保持私有；CI未观察，测试不是工业认证。"
+  ],
+  "research_basis": [
+    "DocEDA启发拓扑/来源分层；此转换和CLI治理为工程实现，不宣称复现论文识别算法。",
+    "MuaLLM、BEIR和Lost in the Middle模型及检索实验不由本包验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/module-connectivity.ts",
+    "adapters/jlceda/src/source-endpoints-cli.ts",
+    "adapters/jlceda/test/source-module.test.mjs",
+    "docs/eda/module-connectivity-v1.md"
+  ],
+  "next_goals": [
+    "解决D盘隔离的真实宿主连接、目标库及引脚几何测量。",
+    "以真实测量生成并typed写入原理图模块，saved:true/reload/readback逐脚验收，再推进PCB及四层电源。"
+  ]
+}

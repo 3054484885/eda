@@ -10,8 +10,154 @@ import {observeLibraryDependencies} from '../build/source-library-dependencies.j
 import {sourceBindings} from '../build/source-context.js';
 import {observeModulePackages} from '../build/source-module-package.js';
 import {prepareModulePorts} from '../build/source-module-ports.js';
+import {compileModuleConnectivity as compile} from '../build/module-connectivity.js';
+import {mkdtemp,writeFile,readFile,rm,access,mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id}:{}),ticket:1})+'||'+JSON.stringify(data)+'|\n';
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
+const compileModuleConnectivity=(o,b)=>compile(o,b,{projectId:'synthetic-target-project',documentId:'synthetic-target-page'});
+function targetBindings(value){
+ return value.selections.map((s,i)=>({sourceComponentId:s.component_id,id:'target-'+s.component_id,ref:'U'+(i+1),
+  deviceUuid:'2'.repeat(32),libraryUuid:'1'.repeat(32),evidence:'synthetic fixture, not a host observation',
+  pins:value.pin_mappings.filter(p=>p.component_id===s.component_id).map(p=>({sourcePinId:p.pin_id,number:p.export_pin.number,name:p.export_pin.name}))}));
+}
+
+test('module compiler preserves exact subnet, target identity and external boundary without mutating source',()=>{
+ const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a'],exportBytes({net:' VCC '}));
+ // An exact source/export name conflict must fail; equal-spelled sources are required.
+ assert.throws(()=>compileModuleConnectivity(value,targetBindings(value)),/conflicting/);
+ const good=bindSourceModuleNetlist(project,'p',run(project),['a'],exportBytes());
+ const bindings=targetBindings(good),before=JSON.stringify({good,bindings});
+ const out=compileModuleConnectivity(good,bindings);
+ assert.equal(out.connectivity.schemaVersion,'1.4');
+ assert.equal(out.connectivity.components[0].device.deviceUuid,'2'.repeat(32));
+ assert.equal(out.connectivity.components[0].id,'target-a');
+ assert.equal(out.connectivity.connections.length,1);
+ assert.equal(out.connectivity.connections[0].componentId,'target-a');
+ assert.equal(out.connectivity.connections[0].netId,out.connectivity.nets[0].id);
+ assert.equal(out.provenance.boundary_ports[0].external_pins[0].component_id,'uid-b');
+ assert.equal(out.generation.state,'offline-candidate');
+ assert.ok(out.generation.blockers.includes('export-freshness-not-verified'));
+ assert.ok(out.generation.blockers.includes('host-measured-geometry-required'));
+ assert.equal(JSON.stringify({good,bindings}),before);
+ out.provenance.bindings[0].pins[0].name='changed';
+ out.provenance.source_pins[0].source.path='changed';
+ assert.equal(JSON.stringify({good,bindings}),before);
+});
+
+test('module compiler refuses incomplete, duplicate or unproved physical pin bindings',()=>{
+ const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a','b'],exportBytes());
+ const edits=[
+  b=>b.pop(),b=>b.push(b[0]),b=>b[1].id=b[0].id,b=>b[1].ref=b[0].ref,
+  b=>b[1].sourceComponentId=b[0].sourceComponentId,b=>b[0].sourceComponentId='missing',
+  b=>b[0].pins=[],b=>b[0].pins.push(b[0].pins[0]),b=>b[0].pins[0].sourcePinId='absent',
+  b=>b[0].pins[0].number='01',b=>b[0].pins[0].name='different',
+  b=>b[0].deviceUuid='source-id',b=>b[0].evidence='',b=>b[0].silentlyIgnored=true,
+  b=>b[0].pins[0].disposition='nc',b=>b[0].pins[0].evidence='no disposition',
+ ];
+ for(const edit of edits){const bindings=targetBindings(value);edit(bindings);assert.throws(()=>compileModuleConnectivity(value,bindings));}
+ const incomplete=bindSourceModuleNetlist(project,'p',run(project),['a'],exportBytes({number:'01'}));
+ assert.throws(()=>compileModuleConnectivity(incomplete,[targetBindings(value)[0]]),/incomplete/);
+ for(const context of [null,{}, {projectId:'p'}, {projectId:'',documentId:'d'},
+  {projectId:'p',documentId:'\n'}, {projectId:'p',documentId:'d',extra:true}])
+  assert.throws(()=>compile(value,targetBindings(value),context));
+ const target=compile(value,targetBindings(value),{projectId:'new-project',documentId:'new-document'});
+ assert.equal(target.connectivity.projectId,'new-project');assert.equal(target.connectivity.documentId,'new-document');
+});
+
+test('unconnected exports require explicit candidate disposition and never silently become NC',()=>{
+ const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a'],exportBytes({net:''}));
+ const bindings=targetBindings(value);
+ assert.throws(()=>compileModuleConnectivity(value,bindings),/Unknown NC/);
+ bindings[0].pins[0].disposition='unconnected';
+ assert.throws(()=>compileModuleConnectivity(value,bindings),/evidence/);
+ bindings[0].pins[0].evidence='synthetic unresolved pin intentionally left open in candidate';
+ const out=compileModuleConnectivity(value,bindings);
+ assert.equal(out.connectivity.components[0].pins[0].connectionState,'unconnected');
+ assert.equal(out.connectivity.components[0].pins[0].noConnected,undefined);
+ assert.deepEqual(out.connectivity.connections,[]);
+ bindings[0].pins[0].disposition='nc';
+ const nc=compileModuleConnectivity(value,bindings);
+ assert.equal(nc.connectivity.components[0].pins[0].noConnected,true);
+ assert.equal(nc.provenance.bindings[0].pins[0].evidence,bindings[0].pins[0].evidence);
+ assert.equal(nc.generation.host_write,'not-authorized-by-this-result');
+});
+
+const composeBinary='D:/easyeda-agent/bin/easyeda.exe';
+const composeAvailable=process.platform==='win32'&&await access(composeBinary).then(()=>true,()=>false);
+test('compiled source subnet feeds actual lib-layout and compose offline with explicitly synthetic geometry',
+ {skip:!composeAvailable},async(t)=>{
+ assert.equal(createHash('sha256').update(await readFile(composeBinary)).digest('hex'),
+  'c46fc5475a307eacdeb5d48bc64bf3d489fe1f08b4c7aa1fee3be0967c762492');
+ const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a','b'],exportBytes());
+ const candidate=compileModuleConnectivity(value,targetBindings(value));
+ const netId=candidate.connectivity.nets[0].id;
+ const directory=await mkdtemp(fileURLToPath(new URL('../../../.runtime/module-compose-test-',import.meta.url)));
+ try{
+  const input={schemaVersion:1,connectivity:{...candidate.connectivity,modules:[{id:'selected',name:'synthetic selected module',
+   coreComponents:['target-a'],peripheralComponents:['target-b']}]},
+   sheet:{minX:-1000,minY:-1000,maxX:1000,maxY:1000},keepouts:[],
+   measurements:[{designator:'U1',x:100,y:100,rotation:0,mirror:false,bbox:{minX:80,minY:80,maxX:120,maxY:120},
+    pins:[{number:'1',name:'P',net:'VCC',x:130,y:100}]},
+    {designator:'U2',x:300,y:100,rotation:0,mirror:false,bbox:{minX:280,minY:80,maxX:320,maxY:120},
+    pins:[{number:'1',name:'P',net:'VCC',x:270,y:100}]}],
+   layoutModules:[{id:'selected',title:'SYNTHETIC',coreComponentId:'target-a',netPolicies:{[netId]:'direct'}}]};
+  await writeFile(join(directory,'input.json'),JSON.stringify(input),{flag:'wx'});
+  const invoke=(args)=>spawnSync(composeBinary,args,{cwd:directory,encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:4*1024*1024,
+   env:{...process.env,EASYEDA_NO_AUTOSTART:'1',EASYEDA_AUDIT_DIR:join(directory,'audit'),EASYEDA_WORKFLOW_DIR:join(directory,'workflow')}});
+  const layout=invoke(['sch','lib-layout','--from','input.json','--out','compose.json']);
+  assert.equal(layout.status,0,layout.stdout+'\n'+layout.stderr);
+  const composed=JSON.parse(await readFile(join(directory,'compose.json'),'utf8'));
+  assert.deepEqual(composed.connectivity.connections,candidate.connectivity.connections);
+  assert.ok(composed.modules[0].wires.length>0);
+  const plan=invoke(['sch','compose','--from','compose.json','--out','plan.json']);
+  assert.equal(plan.status,0,plan.stdout+'\n'+plan.stderr);
+  const result=JSON.parse(await readFile(join(directory,'plan.json'),'utf8'));
+  assert.deepEqual(result.connectivity.connections,candidate.connectivity.connections);
+  assert.equal(result.connectivity.projectId,'synthetic-target-project');
+  assert.equal(result.connectivity.documentId,'synthetic-target-page');
+  assert.deepEqual(result.connectivity.components.map(c=>c.device),candidate.connectivity.components.map(c=>c.device));
+  assert.equal(result.layout.frames.length,1);assert.equal(result.layout.placements.length,2);
+  assert.ok(result.layout.wires.length>0);
+  if(process.env.EDA_KEEP_MODULE_COMPOSE==='1'){
+   const receipt={state:'offline-synthetic-only',cli_sha256:createHash('sha256').update(await readFile(composeBinary)).digest('hex'),
+    components:result.layout.placements.length,frames:result.layout.frames.length,wires:result.layout.wires.length,
+    connections:result.connectivity.connections,host_write:'not-run',files:{}};
+   for(const file of ['input.json','compose.json','plan.json'])receipt.files[file]=createHash('sha256').update(await readFile(join(directory,file))).digest('hex');
+   await writeFile(join(directory,'receipt.json'),JSON.stringify(receipt,null,2),{flag:'wx'});
+   t.diagnostic('Retained synthetic native compose evidence: '+directory);
+  }
+ }finally{if(process.env.EDA_KEEP_MODULE_COMPOSE!=='1')await rm(directory,{recursive:true,force:true});}
+});
+
+test('CLI compiles fresh in-process source projection and rejects malformed target binding file before output',async()=>{
+ const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a'],exportBytes());
+ let source='';for(const d of project.observation.documents){source+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';
+  for(const a of d.atoms)source+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';}
+ const directory=await mkdtemp(fileURLToPath(new URL('../../../.runtime/module-connectivity-cli-',import.meta.url)));
+ try{
+  await mkdir(join(directory,'source'));
+  const input=join(directory,'source','fixture.epru'),enet=join(directory,'source','fixture.enet'),targets=join(directory,'targets.json');
+  await writeFile(input,source);await writeFile(enet,exportBytes());
+  const target={schema_version:1,projectId:'fixture-project',documentId:'fixture-page',bindings:targetBindings(value)};
+  await writeFile(targets,JSON.stringify(target));
+  const args=[fileURLToPath(new URL('../build/source-endpoints-cli.js',import.meta.url)),
+   '--input',input,'--page','p','--kernel',fileURLToPath(new URL('../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe',import.meta.url)),
+   '--enet',enet,'--enet-profile','strict-v1','--components','["a"]','--target-bindings',targets];
+  let call=spawnSync(process.execPath,[...args,'--output',join(directory,'report.json')],{cwd:directory,encoding:'utf8',windowsHide:true,timeout:20000});
+  assert.equal(call.status,0,call.stderr);
+  const out=JSON.parse(await readFile(join(directory,'report.json'),'utf8'));
+  assert.equal(out.module_connectivity.connectivity.components[0].id,'target-a');
+  assert.equal(out.module_connectivity.connectivity.documentId,'fixture-page');
+  assert.equal(out.module_connectivity.binding_source.sha256,createHash('sha256').update(await readFile(targets)).digest('hex'));
+  target.bindings[0].pins[0].number='01';await writeFile(targets,JSON.stringify(target));
+  call=spawnSync(process.execPath,[...args,'--output',join(directory,'rejected.json')],{cwd:directory,encoding:'utf8',windowsHide:true,timeout:20000});
+  assert.notEqual(call.status,0);assert.match(call.stderr,/identity disagrees/);
+  await assert.rejects(access(join(directory,'rejected.json')));
+  assert.throws(()=>compile(value,target.bindings,{}),/binding fields/);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
 function fixture({unsupported=false,embedded=false}={}){
  return observeBundle('module.epru',Buffer.from(head('SYMBOL','sym')+row('PART','part',{})+
   row('PIN','pin',{partId:'part',x:0,y:0})+row('ATTR','num',{parentId:'pin',key:'Pin Number',value:'1'})+

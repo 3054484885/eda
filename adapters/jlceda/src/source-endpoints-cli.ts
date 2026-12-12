@@ -12,26 +12,29 @@ import {observeSourceContacts} from './source-contacts.js';
 import {extractSourceModule} from './source-module.js';
 import {bindSourceModuleNetlist} from './source-module-netlist.js';
 import {prepareModulePorts} from './source-module-ports.js';
+import {compileModuleConnectivity} from './module-connectivity.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
- if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2]');return;}
- for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--enet','--enet-profile'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
+ if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]]');return;}
+ for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--enet','--enet-profile','--target-bindings'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
  if(!['--input','--page','--kernel','--output'].every(k=>options.has(k)))throw new Error('Four explicit options required');
  if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')))throw new Error('ENET requires explicit profile and component selection');
+ if(options.has('--target-bindings')&&!options.has('--enet'))throw new Error('Target bindings require ENET projection');
  const profile=options.get('--enet-profile');
  if(profile!==undefined&&profile!=='strict-v1'&&profile!=='observed-v2')throw new Error('Unsupported ENET profile');
  requireDPath(await realpath(process.cwd()));
  for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
  const source=await readSourceInput(options.get('--input')!,16*1024*1024);
  const enet=options.has('--enet')?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
+ const targets=options.has('--target-bindings')?await readSourceInput(options.get('--target-bindings')!,4*1024*1024):null;
  const kernelRequested=requireDPath(options.get('--kernel')!);
  if((await lstat(kernelRequested)).isSymbolicLink())throw new Error('Kernel symlink unsupported');
  const kernel=requireDPath(await realpath(kernelRequested));
  const binary=await readSourceInput(kernel,16*1024*1024);
  const target=requireDPath(options.get('--output')!);
  const output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
- if(within(dirname(source.path),output)||output===kernel||(enet&&output===enet.path))throw new Error('Output overlaps source or kernel');
+ if(within(dirname(source.path),output)||output===kernel||(enet&&output===enet.path)||(targets&&output===targets.path))throw new Error('Output overlaps source or kernel');
  const project=observeBundle(basename(source.path),source.bytes);
  const preparation=prepareSourceEndpoints(project,options.get('--page')!);
  const run=spawnSync(kernel,[],{input:JSON.stringify(preparation.request),encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,windowsHide:true});
@@ -42,10 +45,20 @@ async function main(){
  const ids=options.has('--components')?JSON.parse(options.get('--components')!):null;
  const moduleNetlist=enet?bindSourceModuleNetlist(project,options.get('--page')!,result,ids,enet.bytes,profile!):null;
  const module=moduleNetlist?.module??(options.has('--components')?extractSourceModule(project,options.get('--page')!,result,ids):null);
+ let moduleConnectivity=null;
+ if(targets){
+  const value:unknown=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(targets.bytes));
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid target binding document');
+  const t=value as Record<string,unknown>;
+  if(t.schema_version!==1||Object.keys(t).length!==4||!['schema_version','projectId','documentId','bindings'].every(k=>Object.hasOwn(t,k)))throw new Error('Invalid target binding document');
+  moduleConnectivity={...compileModuleConnectivity(moduleNetlist!,t.bindings,{projectId:t.projectId,documentId:t.documentId}),
+   binding_source:{path:targets.path,sha256:createHash('sha256').update(targets.bytes).digest('hex')}};
+ }
  await recheckSourceInput(source);await recheckSourceInput(binary);
  if(enet)await recheckSourceInput(enet);
+ if(targets)await recheckSourceInput(targets);
  const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),
-  kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
+  ...(moduleConnectivity?{module_connectivity:moduleConnectivity}:{}),kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}
  console.log(JSON.stringify({output,summary:report.summary}));

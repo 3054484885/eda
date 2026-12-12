@@ -113,3 +113,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-12 SOURCE-WIRE-GEOMETRY：[v4几何分量与交叉](../eda/source-wire-geometry-v4.md)推进到C++和来源报告，下一步核查标签/端口作用域和源网表差异，再推进模块边界及工程生成；不关闭整体自动设计。
 
 2026-12-12 SOURCE-LABELS：[模板/实例名称来源](../eda/source-label-claims-v1.md)分层补全，下一步验证标签类别/跨页作用域，并推进已有网表模块候选的几何保留提取；整体生成、PCB及制造闭环继续。
+
+2026-12-12 MODULE-CONNECTIVITY：[模块到连接数据](../eda/module-connectivity-v1.md)已推进到实际CLI离线lib-layout/compose合成验证；显式目标库和逐脚映射不构成真实宿主证明。下一步仍为目标库实测、原理图保存重开逐脚回读与PCB模块复用。
