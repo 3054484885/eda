@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "ASSEMBLY-BOUNDARY",
+  "title": "模块组装到专业版原理图：移除诊断标记器件",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 离线出图，覆盖赛题中可编辑原理图的文件生成环节，尚未验收宿主编辑和增量复验。",
+  "work_completed": ["从 1396217 引入 schematic-source、schematic-project、schematic-project-files、schematic-readback，裁去组合器依赖，扩展单端网络及回读。新增 drawAssembly。"],
+  "problems": ["先前方案用额外器件补齐边界，导致器件数和引脚数失真。"],
+  "solutions": ["仅在组装输入有对应外部成员时使用可见命名单端线，保留来源；多脚网仍要求显式路径。"],
+  "validation": ["真实样例的同一个八脚器件重复两次。独立版 16 网及 16 条边界线，共享版 15 网及 14 条边界线。两版各 2 器件、16 脚、188 条按实例计的外部引用。磁盘逐脚匹配，改错网名均拒绝。", "共享版 101 条、独立版 102 条记录逐条校验无误。两份图页通过安装内 0.3.93.dbdfd1dd 及格式技能预检。私有回执在 .runtime/assembly-boundary-v2。", "TS 构建通过，Node 209 项通过；Python 584 项中 583 通过，缺 ngspice 47 跳过 1 项。"],
+  "remaining_limits": ["历史网表、模拟目标库、简化符号、指定位置与多脚路径；单端线不是原生层次端口。未验宿主重开、ERC、PCB、BOM、制造、通用识别及四层电源。"],
+  "research_basis": ["DocEDA 启发图面和拓扑分开核对。本实验使用已有结构数据，不评测视觉识别。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/assembly-drawing-v1.md", "adapters/jlceda/src/assembly-drawing.ts", "adapters/jlceda/test/module-assembly.test.mjs"],
+  "next_goals": ["扩展到不同器件组成的模块，验证真实库、宿主 D 盘隔离、重开后新网表与原始连接和锁定约束。"]
+}

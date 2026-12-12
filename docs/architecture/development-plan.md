@@ -131,3 +131,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-12 CIRCUIT-CANDIDATE：[参考电路候选](../knowledge/model-circuit-candidates-v1.md)提供视觉服务调用、原图区域/器件/引脚/网络候选与未知保留、一致性检查及私有CLI输出。固定响应HTTP实验不是模型识别；实际模型、独立拓扑核对、目标库绑定及嘉立创保存回读继续待验。
 
 2026-12-12 CIRCUIT-CONNECTIVITY：[视觉候选到连接输入](../eda/visual-circuit-connectivity-v1.md)以完整显式目标映射生成现有1.4连接数据；实际CLI合成lib-layout/compose成功不构成真实识别或宿主写入验收。下一步保留真实模型、原图逐脚核对、目标库实测及保存重开。
+
+2026-12-12 ASSEMBLY-BOUNDARY：[模块组装出图](../eda/assembly-drawing-v1.md)支持以命名单端导线表示有外部连接证据的边界。M4 仍在进行，下一步用不同器件组成模块，并用专业版重开后导出的网表核对连接。

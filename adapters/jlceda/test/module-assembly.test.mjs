@@ -12,7 +12,9 @@ import {compileModuleConnectivity} from '../build/module-connectivity.js';
 import {assembleModuleConnectivity as assemble} from '../build/module-assembly.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id}:{}),ticket:1})+'||'+JSON.stringify(data)+'|\n';
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
-function candidate(disposition){
+import {drawAssembly} from '../build/assembly-drawing.js';
+import {compareNativeSchematicToPlan} from '../build/schematic-readback.js';
+function candidate(disposition,withPeer=false){
  const bytes=head('SYMBOL','sym')+row('PART','part',{})+row('PIN','pin',{partId:'part',x:0,y:0})+
   row('ATTR','number',{parentId:'pin',key:'Pin Number',value:'1'})+
   head('BOARD','board')+row('META','meta',{title:'B'})+head('SCH','sch')+row('META','meta',{title:'S',board:'board'})+
@@ -26,18 +28,46 @@ function candidate(disposition){
   {input:JSON.stringify(preparation.request),encoding:'utf8',windowsHide:true,timeout:15000});
  assert.equal(run.status,0,run.stderr);
  const enet=Buffer.from(JSON.stringify({version:'2.0.0',components:{'uid-a':{props:{'Unique ID':'uid-a',Symbol:'sym',Device:'device'},
-  pinInfoMap:{'1':{number:'1',name:'P',net:disposition?'':'VCC',props:{}}}}},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
+  pinInfoMap:{'1':{number:'1',name:'P',net:disposition?'':'VCC',props:{}}}},
+  ...(withPeer?{'uid-b':{props:{'Unique ID':'uid-b'},pinInfoMap:{'1':{number:'1',name:'Q',net:'VCC',props:{}}}}}:{})},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
  const source=bindSourceModuleNetlist(project,'page',JSON.parse(run.stdout),['a'],enet);
  return compileModuleConnectivity(source,[{sourceComponentId:'a',id:'part',ref:'U1',deviceUuid:'2'.repeat(32),libraryUuid:'1'.repeat(32),
   evidence:'synthetic target only',pins:[{sourcePinId:source.pin_mappings[0].pin_id,number:'1',name:'P',
    ...(disposition?{disposition,evidence:'explicit synthetic open pin intent'}:{})}]}],{projectId:'target',documentId:'page'});
 }
-function fixture(){
- const c=candidate(),modules=['left','right'].map(id=>({id,candidate:c}));
+function fixture(withPeer=false){
+ const c=candidate(undefined,withPeer),modules=['left','right'].map(id=>({id,candidate:c}));
  const bindings={schema_version:1,components:modules.map((m,i)=>({moduleId:m.id,componentId:'part',id:m.id+'-part',ref:'U'+(i+1),evidence:'explicit synthetic instance'})),
   nets:modules.map(m=>({moduleId:m.id,netId:c.connectivity.nets[0].id,id:m.id+'-supply',name:m.id+'_VCC',evidence:'explicit separate domain'})),joins:[]};
  return {modules,bindings};
 }
+function layoutFor(bindings){
+ return {namespace:'drawing-test',title:'Drawing test',stubLength:50,routes:[],
+  symbols:[{id:'sym',title:'Part',body:[[0,0],[10,0],[10,10],[0,10],[0,0]],pins:[{number:'1',name:'P',x:-10,y:0,rotation:0,length:10,electrical_type:'Passive'}]}],
+  components:bindings.components.map(({id,ref},i)=>({id,designator:ref,symbol:'sym',value:'Part',x:100,y:100+i*100,rotation:0}))};
+}
+test('external peers become visible wires without adding marker components',()=>{
+ const {modules,bindings}=fixture(true),layout=layoutFor(bindings);
+ const {project,plan,boundaries}=drawAssembly(modules,bindings,layout);
+ const sheet=project.files['sch/Schematic1/P1.esch2'];
+ assert.equal(boundaries.length,2);assert.equal(plan.components.length,2);
+ assert.deepEqual(plan.nets.map(n=>n.paths[0][1]),[[40,100],[40,200]]);
+ for(const broken of [sheet.replace(/("key":"NET"[^\n]*?"valueVisible":)true/,'$1false'),sheet.replace('"endX":40','"endX":41'),sheet.replace('"value":"left_VCC"','"value":"wrong"')]){
+  assert.notEqual(broken,sheet);assert.throws(()=>compareNativeSchematicToPlan(broken,plan));
+ }
+ const missing=fixture();assert.throws(()=>drawAssembly(missing.modules,missing.bindings,layout),/peer evidence/);
+ layout.routes.push({netId:'extra',paths:[]});assert.throws(()=>drawAssembly(modules,bindings,layout),/Unexpected route/);
+ layout.routes=[];layout.symbols[0].pins[0].name='wrong';assert.throws(()=>drawAssembly(modules,bindings,layout),/renamed/);
+});
+test('joined internal pins require a routed connection',()=>{
+ const {modules,bindings}=fixture(true),layout=layoutFor(bindings);
+ bindings.nets.forEach(n=>{n.id='shared';n.name='VCC';});
+ bindings.joins=[{id:'shared',evidence:'explicit join',members:bindings.nets.map(({moduleId,netId})=>({moduleId,netId}))}];
+ assert.throws(()=>drawAssembly(modules,bindings,layout),/Missing multi-pin route/);
+ layout.routes=[{netId:'shared',paths:[[[90,100],[90,200]]]}];
+ assert.equal(drawAssembly(modules,bindings,layout).plan.nets[0].pins.length,2);
+ layout.routes[0].paths[0][1][1]=190;assert.throws(()=>drawAssembly(modules,bindings,layout));
+});
 test('same source reused twice keeps independent identities, networks and original provenance',()=>{
  const {modules,bindings}=fixture(),before=JSON.stringify({modules,bindings});
  const out=assemble(modules,bindings);
