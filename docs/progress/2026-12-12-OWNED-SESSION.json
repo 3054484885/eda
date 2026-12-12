@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "OWNED-SESSION",
+  "title": "应用持有的嘉立创连接进程",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进S11运行控制和S06宿主接入；保留真实绘图、持久化、PCB及四层电源验收目标。",
+  "work_completed": [
+    "新增TypeScript startOwnedSession：显式二进制哈希/D盘环境/新状态目录和受管stdin进程。",
+    "PID/ownerId/lifecycle健康身份核对、新鲜只读健康入口、幂等EOF关闭与强制/未知退出分报。",
+    "真实二进制覆盖正常生命周期、外来端口不接管、错误身份和路径拒绝，并保留最终实际运行回执。"
+  ],
+  "problems": [
+    "一次性探针不能供产品应用管理服务；普通启动会触及用户目录。",
+    "daemon健康不代表编辑器连接；当前实际windows为空，桌面宿主用户数据仍在C盘。"
+  ],
+  "solutions": [
+    "把已验证serve-owned入口封装到TS，D盘独立状态和日志，不调用普通daemon start，不修改全局home。",
+    "不采用外来服务，不停止其他进程；空窗口明确no-editor-connection，目标宿主/工程验证仍后续执行。"
+  ],
+  "validation": [
+    "TypeScript构建通过，Node最终161项通过0失败0跳过，16228.5162毫秒，.runtime/owned-session-final-node-tests.txt。",
+    "最终实现在60832实际运行，readHealth核对当前owner/PID，windows=[]，EOF退出0、forced=false，进程已退出。回执.runtime/owned-session-final-cf9537e1-9b5d-4984-a3e4-9b591fb634ea/receipt.json。",
+    "Python全量548项运行、547通过、1跳过、0失败，274.105秒，.runtime/owned-session-python-tests.txt。"
+  ],
+  "remaining_limits": [
+    "未连接V4编辑器，未执行工程读写、生成保存重开、网络或几何验收；没有OS全盘写追踪。",
+    "包装器不是文件系统沙箱；后续CLI必须保持D盘cwd/环境，任意宿主/连接器输出仍须单独约束。",
+    "原生测试在无本地Windows二进制时跳过，不当作通过；父崩溃及强制超时路径尚无本封装真实故障实验。",
+    "AI路径复审正文不可达，无有效独立审查；测试数不代表模型准确率、工业认证或整条赛题成功，当前CI未观察。"
+  ],
+  "research_basis": [
+    "本包为工程运行治理，不宣称DocEDA/MuaLLM等论文证明其生命周期策略。",
+    "论文对应数据手册识别、检索与证据使用实验继续保留，服务健康不替代这些实验。"
+  ],
+  "architecture_refs": ["docs/architecture/development-plan.md", "docs/architecture/language-stack.md"],
+  "evidence_refs": ["adapters/jlceda/src/owned-session.ts", "adapters/jlceda/test/owned-session.test.mjs", "docs/eda/owned-session-v1.md"],
+  "next_goals": [
+    "连接D盘隔离V4宿主并核对连接器/目标工程，取得新鲜目标库身份和引脚几何。",
+    "将模块候选转为真实compose输入，typed写入并saved:true/reload/readback，之后推进PCB模块及四层电源验收。"
+  ]
+}

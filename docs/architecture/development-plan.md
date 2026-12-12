@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 OWNED-SESSION推进S11/S06：[应用持有连接进程](../eda/owned-session-v1.md)把serve-owned实际生命周期接入TS，固定D盘输出和PID/owner身份，不接管外来端口。当前真实windows=[]，不关闭宿主生成或M4；继续获取D盘隔离V4编辑器的新鲜库与几何。见[反馈](../progress/2026-12-12-OWNED-SESSION.md)。
+
 2026-12-12 MODULE-PORTS推进M4：[端口候选与绘图输入](../eda/source-module-ports-v1.md)保留所选/外部成员、未连接脚映射与明确生成障碍。真实U5为8个边界网络/94个外部脚引用，仍not-ready。实际compose schema已核对，D盘受管daemon生命周期已实测，当前无宿主连接；下一步取得新鲜库/几何见证并实际生成保存回读，不关闭自动发现、PCB或四层验收。见[阶段反馈](../progress/2026-12-12-MODULE-PORTS.md)。
 
 2026-12-12 MODULE-PACKAGE推进M4：[模块封装与编号候选](../eda/source-module-package-v1.md)保留实例/DEVICE差异、控制字段和精确脚焊盘编号。U5为8组相等编号声明；全页57候选/64未解析/4声明冲突，均非原生映射或制造验收。见[反馈](../progress/2026-12-12-MODULE-PACKAGE.md)。
