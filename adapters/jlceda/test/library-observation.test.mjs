@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {planLibraryLookup,observeExactLibrary,LOOKUP_SOURCE} from '../build/library-lookup.js';
 import {readLibraryHost,validateLibraryObservation,prepareModuleLibraryInputs,LIBRARY_SOURCE} from '../build/library-observation.js';
 const box={minX:-10,minY:-10,maxX:10,maxY:10};
 const req={deviceUuid:'d'.repeat(32),libraryUuid:'a'.repeat(32),subParts:[]};
@@ -18,6 +19,59 @@ function fixture(parts=[]){
  return {calls,api,device,pin,symbol,pad,footprint};
 }
 const observe=async(f=fixture(),request=req)=>validateLibraryObservation(await readLibraryHost(request,f.api),request);
+const query={supplierId:'C123',manufacturerId:'EXACT-01'};
+function lookupFixture(){
+ const f=fixture();
+ f.device.property={supplier:'LCSC',...query};
+ f.api.lib_Device.getByLcscIds=async(ids,library,multi)=>{
+  assert.equal(JSON.stringify(ids),'["C123"]');assert.equal(library,undefined);assert.equal(multi,true);
+  return [{uuid:req.deviceUuid,libraryUuid:req.libraryUuid}];
+ };
+ return f;
+}
+test('source lookup groups repeats, quarantines conflicting MPNs and keeps provenance',()=>{
+ const components={};
+ for(const [i,[code,mpn]] of [['C123','EXACT-01'],['C123','EXACT-01'],['C124','X'],['C124','x'],['C012','Y'],['C125','']].entries()){
+  components['u'+i]={props:{'Unique ID':'u'+i,Supplier:'LCSC','Supplier Part':code,'Manufacturer Part':mpn},pinInfoMap:{'1':{name:'1',number:'1',net:'GND',props:{}}}};
+ }
+ const plan=planLibraryLookup(JSON.stringify({version:'2.0.0',components,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
+ assert.deepEqual(plan.queries,[query]);assert.equal(plan.components.length,6);
+ assert.equal(plan.components.filter(c=>c.reason==='conflicting-mpn').length,2);
+ assert.equal(plan.components[0].source_pointer,'/components/u0');
+});
+test('fixed SDK query resolves the device library and reads associated geometry',async()=>{
+ const f=lookupFixture();
+ const result=await vm.runInNewContext(`(async()=>{${LOOKUP_SOURCE}})()`,{eda:f.api,__CLI__:{args:query}});
+ assert.deepEqual(structuredClone(result.matches),[req]);
+ const {inventory}=await observeExactLibrary(query,f.api);
+ assert.equal(inventory.pins.length,1);assert.equal(inventory.pads.length,1);
+ assert.ok(inventory.blockers.includes('device-pin-to-pad-map-not-verified'));
+});
+test('multiple exact hits and wrong MPNs never trigger geometry reads',async()=>{
+ const f=lookupFixture();f.device.property.manufacturerId='exact-01';
+ assert.equal((await observeExactLibrary(query,f.api)).lookup.state,'no-exact-match');
+ f.device.property.manufacturerId=query.manufacturerId;
+ f.api.lib_Device.getByLcscIds=async()=>['aa','bb'].map(uuid=>({uuid,libraryUuid:req.libraryUuid}));
+ f.api.lib_Device.get=async uuid=>({...f.device,uuid});
+ const result=await observeExactLibrary(query,f.api);assert.equal(result.lookup.state,'ambiguous');
+ assert.equal(result.inventory,null);assert.ok(!f.calls.some(c=>c[0]==='symbol'));
+});
+test('malformed, repeated and excessive hits cannot establish uniqueness',async()=>{
+ const row={uuid:req.deviceUuid,libraryUuid:req.libraryUuid};
+ for(const [rows,error] of [[[row,row],/Duplicate/],[[{}],/identity/],[Array(33).fill(row),/oversized/]]){
+  const f=lookupFixture();f.api.lib_Device.getByLcscIds=async()=>rows;
+  await assert.rejects(observeExactLibrary(query,f.api),error);
+  assert.ok(!f.calls.some(c=>c[0]==='symbol'));
+ }
+ const f=lookupFixture();delete f.device.property.manufacturerId;
+ await assert.rejects(observeExactLibrary(query,f.api),/missing supplier identity/);
+});
+test('a stable but different device after search cannot be bound',async()=>{
+ const f=lookupFixture();let calls=0;
+ f.api.lib_Device.get=async()=>++calls===1?f.device:{...f.device,property:{...f.device.property,supplierId:'C321'}};
+ await assert.rejects(observeExactLibrary(query,f.api),/changed after exact lookup/);
+ await assert.rejects(observeExactLibrary({...query,supplierId:'C123;'},f.api),/Invalid exact lookup/);
+});
 const candidate=(pins=[{number:'1',name:'VCC'}])=>({connectivity:{components:[{id:'u',device:{deviceUuid:req.deviceUuid,libraryUuid:req.libraryUuid},pins}]}});
 test('official references retain distinct device/symbol/footprint libraries and units',async()=>{
  const f=fixture(),o=await observe(f);

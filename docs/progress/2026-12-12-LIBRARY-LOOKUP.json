@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "LIBRARY-LOOKUP",
+  "title": "从开源工程网表生成专业版目标库查询清单",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 模块复用中的器件身份核对。未验收自动选型或整板生成。",
+  "work_completed": ["保留网表来源并按立创编号和型号整理查询，接入只读候选观测。"],
+  "problems": ["源工程标识不能直接充当目标库标识，型号字段可能是描述，同号也可能有多个返回。"],
+  "solutions": ["隔离冲突，逐个读取完整器件。只对唯一候选读取几何并再次核对身份。"],
+  "validation": ["真实历史网表 61 个器件，57 个可构造查询，去重 29 组，4 个供应商未明确。私有 .runtime/library-lookup-real-v1.json 未调用真实 SDK。", "模拟 SDK 覆盖歧义、错误型号、身份漂移和异常结果。Node 214 项通过；Python 584 项中 583 通过，缺 ngspice 47 跳过 1 项。日志 .runtime/library-lookup-{node,python}.log。"],
+  "remaining_limits": ["尚无真实库命中率、脚垫对应、专业版重开网表及跨工程验证。未实现本轮由需求自主选型或四层板制造验收。"],
+  "research_basis": ["DocEDA 启发保留来源并分层核验；SDK 查询和身份规则为工程设计。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/library-observation-v1.md", "adapters/jlceda/src/library-lookup.ts", "adapters/jlceda/test/library-observation.test.mjs"],
+  "next_goals": ["在 D 盘隔离环境中实测专业版库，核对原网表全脚身份，保存重开后导出新网表复验。"]
+}
