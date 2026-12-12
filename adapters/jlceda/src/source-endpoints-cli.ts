@@ -11,6 +11,7 @@ import {validateEndpointResult} from './endpoint-result.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {extractSourceModule} from './source-module.js';
 import {bindSourceModuleNetlist} from './source-module-netlist.js';
+import {prepareModulePorts} from './source-module-ports.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
@@ -43,7 +44,7 @@ async function main(){
  const module=moduleNetlist?.module??(options.has('--components')?extractSourceModule(project,options.get('--page')!,result,ids):null);
  await recheckSourceInput(source);await recheckSourceInput(binary);
  if(enet)await recheckSourceInput(enet);
- const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist}:{}),
+ const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),
   kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}

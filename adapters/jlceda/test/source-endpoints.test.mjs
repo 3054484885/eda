@@ -78,8 +78,14 @@ test('actual endpoint CLI runs C++ and protects originals and existing outputs',
   const joinedOutput=join(base,'joined.json');
   const joined=run([...args.slice(0,-1),joinedOutput,'--components','["c"]','--enet',enet,'--enet-profile','strict-v1']);
   assert.equal(joined.status,0,joined.stderr);
-  const projected=JSON.parse(await readFile(joinedOutput,'utf8')).module_netlist;
+  const joinedReport=JSON.parse(await readFile(joinedOutput,'utf8'));
+  const projected=joinedReport.module_netlist;
   assert.equal(projected.summary.unresolved_components,1);assert.equal(projected.summary.mapped_components,0);
+  assert.equal(joinedReport.module_ports.kind,'jlceda-module-port-candidates');
+  assert.equal(joinedReport.module_ports.summary.nets,0);
+  assert.equal(joinedReport.module_ports.generation.state,'not-ready');
+  assert.ok(joinedReport.module_ports.generation.blockers.includes('unmapped-selected-components'));
+  assert.equal(report.module_ports,undefined);
   const originalEnet=await readFile(enet);
   assert.equal(run([...args.slice(0,-1),enet,'--components','["c"]','--enet',enet,'--enet-profile','strict-v1']).status,1);
   assert.deepEqual(await readFile(enet),originalEnet);

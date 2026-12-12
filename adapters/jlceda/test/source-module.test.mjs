@@ -9,6 +9,7 @@ import {bindSourceModuleNetlist} from '../build/source-module-netlist.js';
 import {observeLibraryDependencies} from '../build/source-library-dependencies.js';
 import {sourceBindings} from '../build/source-context.js';
 import {observeModulePackages} from '../build/source-module-package.js';
+import {prepareModulePorts} from '../build/source-module-ports.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id}:{}),ticket:1})+'||'+JSON.stringify(data)+'|\n';
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
 function fixture({unsupported=false,embedded=false}={}){
@@ -74,6 +75,17 @@ test('module export projection preserves all boundary peers and compares exact w
  const empty=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({net:''}));
  assert.equal(empty.export_subgraph.nets.length,0);assert.equal(empty.export_subgraph.unconnected_pins.length,1);
  assert.equal(empty.pin_mappings[0].export_pin.intentional_nc,'unknown');
+ const ports=prepareModulePorts(value);
+ assert.equal(ports.summary.boundary_ports,1);assert.equal(ports.nets[0].direction,'unknown');
+ assert.equal(ports.nets[0].source_coverage,'all-export-selected-pins-mapped');
+ assert.equal(ports.nets[0].selected_pins[0].source_pin.component_id,'a');
+ assert.equal(ports.nets[0].external_pins[0].component_id,'uid-b');
+ assert.equal(ports.generation.state,'not-ready');
+ assert.equal(prepareModulePorts(all).summary.internal_nets,1);
+ const open=prepareModulePorts(empty);assert.equal(open.unconnected_pins[0].intentional_nc,'unknown');
+ assert.ok(open.generation.blockers.includes('unresolved-nc-intent'));
+ assert.equal(prepareModulePorts(disagreement).nets[0].name,' VCC ');
+ assert.ok(prepareModulePorts(disagreement).generation.blockers.includes('source-export-name-disagreement'));
 });
 test('conflicting identities and differing pin numbers never project a false source pin',()=>{
  const project=fixture(),result=run(project);
@@ -83,6 +95,9 @@ test('conflicting identities and differing pin numbers never project a false sou
  const leading=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({number:'01'}));
  assert.equal(leading.summary.mapped_components,1);assert.equal(leading.summary.mapped_pins,0);
  assert.equal(leading.pin_mappings[0].export_pin,null);
+ assert.equal(prepareModulePorts(leading).summary.partially_mapped_nets,1);
+ assert.ok(prepareModulePorts(leading).generation.blockers.includes('unmapped-source-pins'));
+ assert.ok(prepareModulePorts(conflict).generation.blockers.includes('unmapped-selected-components'));
  assert.throws(()=>bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({observed:true})));
  assert.equal(bindSourceModuleNetlist(project,'p',result,['a'],exportBytes({observed:true}),'observed-v2').summary.mapped_pins,1);
 });
@@ -203,5 +218,31 @@ test('missing META, invalid attributes and absent keys cannot become a complete 
   assert.ok(deps.issues.some(i=>i.state===state));assert.equal(deps.edges.length,0);
   assert.equal(deps.closure,'not-verified');
   assert.throws(()=>observeLibraryDependencies(binding,['unknown']));
+ }
+});
+
+test('ports retain extra unconnected export pins and explicit name or instance control conflicts',()=>{
+ const project=fixture(),result=run(project);
+ const exported=JSON.parse(exportBytes().toString());
+ exported.components['uid-a'].pinInfoMap['2']={number:'2',name:'EXTRA',net:'',props:{}};
+ const extra=prepareModulePorts(bindSourceModuleNetlist(project,'p',result,['a'],Buffer.from(JSON.stringify(exported))));
+ assert.equal(extra.summary.unmapped_unconnected_export_pins,1);
+ assert.equal(extra.unconnected_pins[0].mapping_state,'unmapped-source-pin');
+ assert.equal(extra.unconnected_pins[0].intentional_nc,'unknown');
+ assert.ok(extra.generation.blockers.includes('unmapped-export-pins'));
+ assert.ok(extra.generation.blockers.includes('unresolved-nc-intent'));
+ const source=alterSource(project,(d,a,data)=>data).replace(head('BOARD','b'),
+  row('ATTR','pin-name',{parentId:'pin',key:'Pin Name',value:'OTHER'})+head('BOARD','b'));
+ const disagreement=observeBundle('pin-name.epru',Buffer.from(source));
+ const names=prepareModulePorts(bindSourceModuleNetlist(disagreement,'p',run(disagreement),['a'],exportBytes()));
+ assert.ok(names.generation.blockers.includes('source-export-pin-name-disagreement'));
+ for(const [kind,blocker] of [['control','uninterpreted-instance-controls'],['conflict','conflicting-library-declarations']]){
+  const changed=observeBundle(kind+'.epru',Buffer.from(alterSource(withDevice(),(d,a,data)=>{
+   if(kind==='control'&&d.doc_type==='SCH_PAGE'&&a.type==='COMPONENT'&&a.id==='a')data.pinMap={};
+   if(kind==='conflict'&&d.doc_type==='DEVICE'&&a.type==='META')data.attributes.Symbol='different';
+   return data;
+  })));
+  const ports=prepareModulePorts(bindSourceModuleNetlist(changed,'p',run(changed),['a'],exportBytes()));
+  assert.ok(ports.generation.blockers.includes(blocker));
  }
 });

@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 MODULE-PORTS推进M4：[端口候选与绘图输入](../eda/source-module-ports-v1.md)保留所选/外部成员、未连接脚映射与明确生成障碍。真实U5为8个边界网络/94个外部脚引用，仍not-ready。实际compose schema已核对，D盘受管daemon生命周期已实测，当前无宿主连接；下一步取得新鲜库/几何见证并实际生成保存回读，不关闭自动发现、PCB或四层验收。见[阶段反馈](../progress/2026-12-12-MODULE-PORTS.md)。
+
 2026-12-12 MODULE-PACKAGE推进M4：[模块封装与编号候选](../eda/source-module-package-v1.md)保留实例/DEVICE差异、控制字段和精确脚焊盘编号。U5为8组相等编号声明；全页57候选/64未解析/4声明冲突，均非原生映射或制造验收。见[反馈](../progress/2026-12-12-MODULE-PACKAGE.md)。
 
 2026-12-12 LIBRARY-DEPS推进M4：[已知DEVICE库依赖](../eda/source-library-dependencies-v1.md)为模块补充间接Symbol/Footprint文档及未解析边。真实U5从2份直接文档补到3份库文档；未应用实例继承或证明完整依赖/引脚映射。见[反馈](../progress/2026-12-12-LIBRARY-DEPS.md)。
