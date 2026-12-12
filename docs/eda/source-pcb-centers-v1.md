@@ -88,3 +88,11 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 `pours.definitions` 按活动 POURED 的二元键关联 POUR，`present` 仅表示存在唯一非空数组，不保证填充几何有效或新鲜。空、缺失、歧义和非数组分别报告；孤立结果列入 `issues`。单环闭合 L 顶层定义按外包矩形筛查，奇数跨度向外补一刻度。`boxes` 和 `candidates` 仅提示轮廓附近需复核的焊盘，不能作为实际铜接触判据。无包围盒不表示无铜。
 
 工程板框无法解析、存在未核对的顶层覆铜或结果缺口时，`coverage=partial`。已有冲突优先，否则 `state=incomplete`。旧的范围标签仅描述固定障碍类别，须同时读取 `outline` 和 `pours`。
+
+### 模块走线迁移候选（PCB-ROUTES）
+
+`planRoutes(preparation, placement, centerResult, run)` 只为审核生成候选，不修改专业版工程。当前支持范围是顶层未锁定 `LINE`，且一个网络恰有两个已选模块端点、无外部焊盘、无分支/开路/环路，端点和局部焊盘身份均能精确匹配。坐标复用已验证的锚点、原点和直角旋转合同；线宽与目标坐标保留在整数 tick 中。
+
+共享网络存在未选器件焊盘时返回 `external-pads`，不能把整网当作模块内部路线复制。锁定线、底层线、过孔、泪滴、覆铜、分区、未知宽度和不完整拓扑分别进入拒绝或 `regenerate`，不把缺失当作可迁移。输出显式标记 `target_net_mapping=not-assigned`、`clearance=not-checked`、`connectivity=not-verified`、`host_write=not-run`。
+
+真实样板的三器件选择中，15 个网络均因存在外部焊盘而拒绝迁移；这验证了边界拒绝逻辑，也说明共享电源网不能直接作为独立模块路线。合成两端闭链通过 Node 测试。该候选仍需目标工程网络映射、宿主写入、保存重开、连通性和专业版 DRC 证据，不能宣称自动布线完成。

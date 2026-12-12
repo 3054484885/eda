@@ -12,6 +12,7 @@ import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {preparePcbCenters} from './source-pcb-centers.js';
 import type {TraceRequest} from './pcb-traces.js';
 import {inspectBoardObstacles} from './pcb-obstacles.js';
+import {planRoutes} from './pcb-route-plan.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
 import {planRelativePlacement,type ClearanceRequest} from './pcb-relative.js';
 async function readBoard(path:string,output:string){
@@ -53,10 +54,11 @@ async function main(){
  const {payload,result,stdout}=execute(preparation.request);
  const validation=validatePcbCenterResult(result,preparation.request);
  const placementFile=opts.has('--placement')?await readSourceInput(opts.get('--placement')!,65536):null;
- let placement,obstacles;
+ let placement,obstacles,route_plan;
  if(placementFile){
   const text=new TextDecoder('utf-8',{fatal:true}).decode(placementFile.bytes);JSON.parse(text);
   placement=planRelativePlacement(preparation,parseEnvelope('{"ok":true,"value":'+text+'}'),r=>execute(r).result);
+  route_plan=planRoutes(preparation,placement,result,r=>execute(r).result);
   if(mode==='move'||mode==='copy'){
    const dest=mode==='copy'?await readBoard(opts.get('--target-input')!,output):null;
    obstacles=inspectBoardObstacles(dest?.project??project,
@@ -69,7 +71,7 @@ async function main(){
  for(const input of [profile,kernel])await recheckSourceInput(input);
  const sha=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');
  const report={schema_version:1,kind:'jlceda-source-pcb-center-observation',preparation,result,validation,
-  placement,obstacles,execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
+  placement,obstacles,route_plan,execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
    placement_sha256:placementFile?sha(placementFile.bytes):undefined,
    request_sha256:sha(payload),response_sha256:sha(stdout)},host_write:'not-run',engineering_verified:false};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}

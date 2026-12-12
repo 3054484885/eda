@@ -10,10 +10,15 @@ import {preparePcbCenters} from '../build/source-pcb-centers.js';
 import {validatePcbCenterResult} from '../build/pcb-center-result.js';
 import {planRelativePlacement} from '../build/pcb-relative.js';
 import {inspectBoardObstacles} from '../build/pcb-obstacles.js';
+import {planRoutes} from '../build/pcb-route-plan.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
 const head=(type,id)=>row('DOCHEAD',null,{docType:type,uuid:id,client:'fixture'});
 const profile={schema_version:1,convention:'top-origin-plus-ccw-local',evidence:'synthetic test convention, not a host measurement'};
-function project({component={},pad={},canvas={originX:0,originY:0},extra=''}={}){
+function project({component={},pad={},canvas={originX:0,originY:0},extra='',baseCopper=true}={}){
+ const defaultCopper=baseCopper
+  ? row('LINE','l',{netName:'GND',startX:96.5434,startY:197.8766,endX:90,endY:197.8766,layerId:1,width:1})+
+    row('POUR','pour',{netName:'GND',layerId:1,path:[[0,0,'L',100,100]]})
+  : '';
  return observeBundle('source.epru',Buffer.from(
   head('BOARD','b')+row('META','m',{title:'Board'})+
   head('FOOTPRINT','f')+row('CANVAS','canvas',canvas)+
@@ -22,8 +27,7 @@ function project({component={},pad={},canvas={originX:0,originY:0},extra=''}={})
   row('COMPONENT','a',{x:100.0001,y:200,angle:-90,layerId:1,...component})+
   row('ATTR','fp',{parentId:'a',key:'Footprint',value:'f'})+
   row('PAD_NET',JSON.stringify(['PAD_NET','a','01','p']),{padNet:'GND'})+
-  row('LINE','l',{netName:'GND',startX:96.5434,startY:197.8766,endX:90,endY:197.8766,layerId:1,width:1})+
-  row('POUR','pour',{netName:'GND',layerId:1,path:[[0,0,'L',100,100]]})+extra));
+  defaultCopper+extra));
 }
 test('PCB center transport preserves exact decimal integers and explicit profile without mutating observations',()=>{
  const p=project(),before=JSON.stringify(p),r=preparePcbCenters(p,'pcb',['a'],profile);
@@ -97,6 +101,33 @@ test('relative placement rotates around the chosen instance and checks every cen
  assert.throws(()=>planRelativePlacement(prep,{...target,anchor:'missing'},run),/Anchor/);
  for(const edit of [{turn:45},{origin:[0,0.5]},{bounds:[0,0,0,1]},{unknown:true}])
   assert.throws(()=>planRelativePlacement(prep,{...target,...edit},run),/Invalid PCB target/);
+});
+
+test('route planner only migrates a closed two-terminal top-layer line chain',()=>{
+ const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=request=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(request),encoding:'utf8',windowsHide:true}).stdout);
+ const extra=row('COMPONENT','b',{x:110,y:200,angle:0,layerId:1,locked:false})+
+  row('ATTR','fp2',{parentId:'b',key:'Footprint',value:'f'})+
+  row('PAD_NET',JSON.stringify(['PAD_NET','b','01','p']),{padNet:'GND'})+
+  row('LINE','route',{netName:'GND',startX:96.5434,startY:197.8766,endX:112.1234,endY:196.5433,layerId:1,width:1,locked:false});
+ const routePad={padAngle:0,hole:null,specialPad:[],padType:'NORMAL',relativeAngle:0,padOffsetX:0,
+  defaultPad:{padType:'OVAL',width:2,height:2}};
+ const source=project({component:{locked:false},pad:routePad,baseCopper:false,extra});
+ const prep=preparePcbCenters(source,'pcb',['a','b'],profile);
+ const target={anchor:'b',origin:[0,0],turn:90,bounds:[-2000000,-2000000,2000000,2000000],gap:1000};
+ const placement=planRelativePlacement(prep,target,run),result=run(prep.request),routes=planRoutes(prep,placement,result,run);
+ const net=routes.nets.find(n=>n.name==='GND');
+ assert.equal(net.reason,null);assert.equal(net.segments.length,1);assert.equal(net.segments[0].width,10000);
+ assert.deepEqual(net.segments[0].target.start,[21234,-134566]);assert.deepEqual(net.segments[0].target.end,[34567,21234]);
+ assert.equal(routes.host_write,'not-run');assert.equal(routes.target_net_mapping,'not-assigned');
+ const blockedSource=project({component:{locked:false},pad:routePad,baseCopper:false,extra:
+  extra+row('COMPONENT','c',{x:120,y:200,angle:0,layerId:1,locked:false})+
+  row('ATTR','fp3',{parentId:'c',key:'Footprint',value:'f'})+
+  row('PAD_NET',JSON.stringify(['PAD_NET','c','01','p']),{padNet:'GND'})});
+ const blockedPrep=preparePcbCenters(blockedSource,'pcb',['a','b'],profile);
+ const blockedPlacement=planRelativePlacement(blockedPrep,target,run);
+ const blocked=planRoutes(blockedPrep,blockedPlacement,run(blockedPrep.request),run);
+ assert.equal(blocked.nets.find(n=>n.name==='GND')?.reason,'external-pads');
 });
 
 test('moving excludes only selected instances; copying preserves colliding IDs and locked obstacles',()=>{

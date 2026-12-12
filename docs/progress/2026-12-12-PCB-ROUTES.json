@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-ROUTES",
+  "title": "模块顶层两端走线迁移候选",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 模块复用：从已验证的相对布局候选中生成可审核的隔离走线目标坐标。",
+  "work_completed": ["新增 planRoutes 适配器，对顶层未锁定 LINE 做两端、拓扑、端点和外部焊盘边界检查，并输出不写宿主的迁移候选。", "真实样板三器件选择的 15 个网络均因外部焊盘进入 external-pads 拒绝；合成两端闭链通过。"],
+  "problems": ["共享电源网常包含模块外焊盘，不能按网络名直接整网迁移。目标工程网络映射和宿主写入尚未建立。"],
+  "solutions": ["只允许无外部焊盘、恰有两个选中端点、无分支/开路/环路的顶层直线链；锁定、底层、过孔、泪滴、覆铜和未知几何保留为拒绝或再生成项。"],
+  "validation": ["TypeScript 编译通过；Node 229 项通过；Python 586 项通过，ngspice47 缺失跳过 1 项。", "真实工程输出 .runtime/pcb-route-move.json 合法，15 个网络均以 external-pads 拒绝，未发生宿主写入。"],
+  "remaining_limits": ["target_net_mapping=not-assigned", "clearance=not-checked", "connectivity=not-verified", "host_write=not-run", "未完成嘉立创专业版保存重开、保锁回读、重铺铜和 DRC。"],
+  "research_basis": ["DocEDA 仅提供来源表示与派生表示关联的架构启发；走线拓扑筛选、整数坐标和拒绝规则是本项目工程实现，不能归因于论文验证。"],
+  "architecture_refs": ["docs/architecture/development-plan.md", "docs/eda/source-pcb-centers-v1.md"],
+  "evidence_refs": ["adapters/jlceda/src/pcb-route-plan.ts", "adapters/jlceda/src/source-pcb-centers-cli.ts", "adapters/jlceda/test/source-pcb-centers.test.mjs", ".runtime/pcb-route-move.json"],
+  "next_goals": ["建立目标网络映射的显式人工/宿主证据合同。", "在隔离模块上验证写入、保存重开、连通性回读和专业版 DRC，再扩大到可解释过孔与覆铜重生成。"]
+}
