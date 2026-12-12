@@ -34,7 +34,7 @@ R1八项新鲜预检必须完成、doctor连接/版本匹配为严格true、版�
 
 [报告Schema](../../knowledge/schemas/jlceda-project-tree-v1.schema.json)保留请求身份、固定模板哈希、完整R1预检、一次invoke原始结果/解析值、调用后二进制哈希、summary/state/error。summary仅在通过运行时检查后存在。
 
-工程树必须含正确根类型/UUID/name/friendlyName/data；明确支持Project/CBB Project、Board、Schematic/CBB Schematic、Schematic Page、PCB/CBB PCB、Panel。板需显式原理图和PCB引用；原理图需显式page数组；逐级核对parentProjectUuid/parentSchematicUuid、唯一文档UUID和板名。未知类型、缺数组、错父身份或重复节点保持incomplete，原始返回保留；不转换成空工程。仅真实返回`data:[]`且两次一致，才能统计树内文档数为0。
+工程树必须含正确根类型/UUID/name/friendlyName/data；明确支持Project/CBB Project、Board、Schematic/CBB Schematic、Schematic Page、PCB/CBB PCB、Panel。板必须有合法原理图引用；PCB引用可以为`null`，此时计入`pcb_absent_boards`，表示板已经存在但尚未配PCB，不把它误报为结构损坏。非空PCB引用仍须是PCB/CBB PCB；原理图需显式page数组；逐级核对parentProjectUuid/parentSchematicUuid、唯一文档UUID和板名。未知类型、缺数组、错父身份或重复节点保持incomplete，原始返回保留；不转换成空工程。仅真实返回`data:[]`且两次一致，才能统计树内文档数为0。
 
 两次完整JSON树按对象键无关、数组顺序相关比较；数值按JSON/JavaScript number语义处理，`1.0/1e0`与1一致，bool不能混为数字。重复键、超安全整数、非有限数字沿用R1拒绝策略。保留宿主额外字段供复查，不能根据未采集属性推断空/NC/零。
 

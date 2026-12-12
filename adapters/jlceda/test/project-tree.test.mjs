@@ -60,7 +60,7 @@ test('inventory counts tree only; key order changes do not imply semantic mutati
   const value = observed();
   value.after = Object.fromEntries(Object.entries(value.after).reverse());
   const result = validateTree(value, 'project-1');
-  assert.deepEqual(result.counts, { boards: 1, schematics: 1, pages: 1, pcbs: 1, panels: 1 });
+  assert.deepEqual(result.counts, { boards: 1, schematics: 1, pages: 1, pcbs: 1, panels: 1, pcb_absent_boards: 0 });
   assert.equal(result.electrical_content, 'unknown');
   assert.equal(result.persistence_verification, 'not-run');
   assert.equal(stableJson({b:1,a:2}), stableJson({a:2,b:1}));
@@ -70,6 +70,13 @@ test('inventory counts tree only; key order changes do not imply semantic mutati
   for (const number of [true,1.5]) assert.throws(() => validateTree({...observed(),schema_version:number},'project-1'));
 });
 
+test('board without PCB is an explicit incomplete design state, not a malformed tree', () => {
+  const value = observed();
+  value.before.data[0].pcb = null; value.after.data[0].pcb = null;
+  const result = validateTree(value, 'project-1');
+  assert.deepEqual(result.counts, { boards: 1, schematics: 1, pages: 1, pcbs: 0, panels: 1, pcb_absent_boards: 1 });
+});
+
 test('missing page arrays, unsupported node, wrong parent and duplicate IDs are not empty inventories', () => {
   for (const mutate of [
     (p) => { delete p.data; }, (p) => { delete p.data[0].schematic.page; },
@@ -77,7 +84,7 @@ test('missing page arrays, unsupported node, wrong parent and duplicate IDs are 
     (p) => { p.data[1].uuid = 'pcb-1'; },
     (p) => { p.data[1].itemType = 'Unsupported'; },
     (p) => { p.data[0].pcb.parentProjectUuid = 'wrong'; },
-    (p) => { p.data[0].pcb = null; },
+    (p) => { p.data[0].pcb = { itemType: 'Unknown PCB', uuid: 'pcb-1', name: 'PCB', parentProjectUuid: 'project-1' }; },
     (p) => { p.itemType = ['Project']; },
     (p) => { p.itemType = { value: 'Project' }; },
   ]) {
@@ -85,7 +92,7 @@ test('missing page arrays, unsupported node, wrong parent and duplicate IDs are 
     assert.throws(() => validateTree(value, 'project-1'));
   }
   const empty = observed(); empty.before.data = []; empty.after.data = [];
-  assert.deepEqual(validateTree(empty, 'project-1').counts, { boards: 0, schematics: 0, pages: 0, pcbs: 0, panels: 0 });
+  assert.deepEqual(validateTree(empty, 'project-1').counts, { boards: 0, schematics: 0, pages: 0, pcbs: 0, panels: 0, pcb_absent_boards: 0 });
 });
 
 test('explicit request rejects executable text, absent identity and non-exact versions', () => {

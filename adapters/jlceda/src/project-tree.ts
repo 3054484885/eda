@@ -68,16 +68,26 @@ export function validateTree(value: unknown, expected: string) {
   }
   const ids = new Set<string>();
   const boards = new Set<string>();
-  const counts = { boards: 0, schematics: 0, pages: 0, pcbs: 0, panels: 0 };
+  const counts = { boards: 0, schematics: 0, pages: 0, pcbs: 0, panels: 0, pcb_absent_boards: 0 };
   function nonempty(value: unknown): value is string { return typeof value === 'string' && value.length > 0; }
   function visit(node: unknown, parentSchematic: string | null = null): void {
     if (!object(node) || typeof node.itemType !== 'string' || typeof node.name !== 'string') throw new Error('Unknown tree node');
     if (node.itemType === 'Board') {
       if (parentSchematic !== null || node.parentProjectUuid !== expected || boards.has(node.name) ||
-          !object(node.schematic) || !['Schematic', 'CBB Schematic'].includes(String(node.schematic.itemType)) ||
-          !object(node.pcb) || !['PCB', 'CBB PCB'].includes(String(node.pcb.itemType))) throw new Error('Invalid board or dependencies');
+          !object(node.schematic) || !['Schematic', 'CBB Schematic'].includes(String(node.schematic.itemType))) {
+        throw new Error('Invalid board or dependencies');
+      }
       boards.add(node.name); counts.boards++;
-      visit(node.schematic); visit(node.pcb);
+      visit(node.schematic);
+      if (node.pcb === null || node.pcb === undefined) {
+        // A board can exist before its PCB is created; preserve that state explicitly.
+        counts.pcb_absent_boards++;
+      } else {
+        if (!object(node.pcb) || !['PCB', 'CBB PCB'].includes(String(node.pcb.itemType))) {
+          throw new Error('Invalid board PCB dependency');
+        }
+        visit(node.pcb);
+      }
       return;
     }
     if (!nonempty(node.uuid) || ids.has(node.uuid)) throw new Error('Missing/duplicate document UUID');

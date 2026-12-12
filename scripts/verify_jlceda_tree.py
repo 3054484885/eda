@@ -22,7 +22,7 @@ def tree_summary(value, expected):
             isinstance(project.get("itemType"), str) and project["itemType"] in ("Project", "CBB Project") and
             isinstance(project.get("name"), str) and isinstance(project.get("friendlyName"), str) and
             isinstance(project.get("data"), list), "Invalid project tree")
-    counts = dict(boards=0, schematics=0, pages=0, pcbs=0, panels=0)
+    counts = dict(boards=0, schematics=0, pages=0, pcbs=0, panels=0, pcb_absent_boards=0)
     ids, boards = set(), set()
 
     def visit(node, parent=None):
@@ -31,10 +31,14 @@ def tree_summary(value, expected):
         kind = node["itemType"]
         if kind == "Board":
             require(parent is None and node.get("parentProjectUuid") == expected and node["name"] not in boards and
-                    isinstance(node.get("schematic"), dict) and node["schematic"].get("itemType") in ("Schematic", "CBB Schematic") and
-                    isinstance(node.get("pcb"), dict) and node["pcb"].get("itemType") in ("PCB", "CBB PCB"), "Invalid board dependencies")
+                    isinstance(node.get("schematic"), dict) and node["schematic"].get("itemType") in ("Schematic", "CBB Schematic"), "Invalid board dependencies")
             boards.add(node["name"]); counts["boards"] += 1
-            visit(node["schematic"]); visit(node["pcb"])
+            visit(node["schematic"])
+            if node.get("pcb") is None:
+                counts["pcb_absent_boards"] += 1
+            else:
+                require(isinstance(node.get("pcb"), dict) and node["pcb"].get("itemType") in ("PCB", "CBB PCB"), "Invalid board PCB dependency")
+                visit(node["pcb"])
             return
         identity = node.get("uuid")
         require(isinstance(identity, str) and bool(identity) and identity not in ids, "Missing/duplicate document identity")
@@ -47,15 +51,16 @@ def tree_summary(value, expected):
         if kind in ("Schematic", "CBB Schematic"):
             require(isinstance(node.get("page"), list), "Unknown page inventory")
             counts["schematics"] += 1
-            for page in node["page"]: visit(page, identity)
+            for page in node["page"]:
+                visit(page, identity)
         elif kind in ("PCB", "CBB PCB"):
             counts["pcbs"] += 1
         elif kind == "Panel":
             counts["panels"] += 1
         else:
             raise ValueError("Unsupported tree node type")
-
-    for node in project["data"]: visit(node)
+    for node in project["data"]:
+        visit(node)
     return {"project_uuid": expected, "counts": counts, "sampled_tree_consistency": "equal",
             "coverage": "project-tree-only", "electrical_content": "unknown", "persistence_verification": "not-run"}
 
@@ -115,6 +120,11 @@ def validate_report(report):
             except (ValueError, TypeError, KeyError):
                 pass
     if expected_summary is not None:
+        # v1 reports predate pcb_absent_boards; preserve their byte identity while
+        # allowing the verifier to compare the newly derived zero-valued field.
+        reported_counts = report["summary"].get("counts", {}) if isinstance(report.get("summary"), dict) else {}
+        if "pcb_absent_boards" not in reported_counts and expected_summary["counts"]["pcb_absent_boards"] == 0:
+            expected_summary = {**expected_summary, "counts": {k: v for k, v in expected_summary["counts"].items() if k != "pcb_absent_boards"}}
         require(report["state"] == "observed" and report["error"] is None and same_json(report["summary"], expected_summary),
                 "Observation summary differs from captured project tree")
         return {"state": "observed", "summary": expected_summary}

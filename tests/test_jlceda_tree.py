@@ -53,7 +53,7 @@ def fixture():
 class TreeObservationTests(unittest.TestCase):
     def test_valid_counts_and_empty_tree_do_not_assert_electrical_coverage(self):
         report = fixture()
-        self.assertEqual(validate_report(report)["summary"]["counts"], dict(boards=1, schematics=1, pages=1, pcbs=1, panels=1))
+        self.assertEqual(validate_report(report)["summary"]["counts"], dict(boards=1, schematics=1, pages=1, pcbs=1, panels=1, pcb_absent_boards=0))
         value = payload(); value["before"]["data"] = []; value["after"]["data"] = []
         self.assertEqual(tree_summary(value, "project-1")["electrical_content"], "unknown")
 

@@ -42,7 +42,7 @@
        "properties": {
          "project_uuid": {"type": "string"},
          "counts": {"type": "object", "additionalProperties": false, "required": ["boards", "schematics", "pages", "pcbs", "panels"],
-           "properties": {"boards": {"$ref": "#/$defs/count"}, "schematics": {"$ref": "#/$defs/count"}, "pages": {"$ref": "#/$defs/count"}, "pcbs": {"$ref": "#/$defs/count"}, "panels": {"$ref": "#/$defs/count"}}},
+           "properties": {"boards": {"$ref": "#/$defs/count"}, "schematics": {"$ref": "#/$defs/count"}, "pages": {"$ref": "#/$defs/count"}, "pcbs": {"$ref": "#/$defs/count"}, "panels": {"$ref": "#/$defs/count"}, "pcb_absent_boards": {"$ref": "#/$defs/count"}}},
          "sampled_tree_consistency": {"const": "equal"}, "coverage": {"const": "project-tree-only"},
          "electrical_content": {"const": "unknown"}, "persistence_verification": {"const": "not-run"}
        }}
