@@ -11,6 +11,7 @@ import {sourceBindings} from '../build/source-context.js';
 import {observeModulePackages} from '../build/source-module-package.js';
 import {prepareModulePorts} from '../build/source-module-ports.js';
 import {compileModuleConnectivity as compile} from '../build/module-connectivity.js';
+import {compileLibraryModule} from '../build/module-library.js';
 import {mkdtemp,writeFile,readFile,rm,access,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -202,6 +203,41 @@ function exportBytes({net='VCC',symbol='sym',number='1',observed=false}={}){
   pinInfoMap:{[number]:{number,name:'P',net,...(observed?{}:{props:{}})}}}]));
  return Buffer.from(JSON.stringify({version:'2.0.0',components,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
 }
+function moduleLookup(){
+ const project=fixture(),endpoints=run(project),box={minX:-10,minY:-10,maxX:10,maxY:10};
+ const device={uuid:'d'.repeat(32),libraryUuid:'a'.repeat(32),libraryType:'3',name:'Example',subPartNames:[],
+  property:{supplier:'LCSC',supplierId:'C123',manufacturerId:'Example'},association:{symbol:{type:2,uuid:'sym2',libraryUuid:'lib2'}}};
+ const pin={pinId:'target-pin',pinNumber:'1',pinName:'P',x:0,y:0,rotation:0,length:5,side:'left',direction:'Passive'};
+ const calls=[];
+ const api={lib_Device:{getByLcscIds:async ids=>{calls.push(ids);return [device];},get:async()=>device},
+  lib_Symbol:{getGeometry:async()=>({uuid:'sym2',bodyBBox:box,fullBBox:box,pins:[pin],textAnchors:[]}),getDocumentSource:async()=>'symbol'}};
+ const targets=['b','a'].map((sourceComponentId,i)=>({sourceComponentId,id:'new-'+sourceComponentId,ref:'U'+(i+1)}));
+ const invoke=(opts={},profile='strict-v1')=>{
+  const enet=JSON.parse(exportBytes(opts));
+  for(const c of Object.values(enet.components))Object.assign(c.props,{Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'Example'});
+  return compileLibraryModule(project,'p',endpoints,Buffer.from(JSON.stringify(enet)),targets,{projectId:'dst',documentId:'sch'},api,profile);
+ };
+ return {invoke,targets,calls,pin};
+}
+test('library module joins reversed placements by ID with one lookup and explicit export profile',async()=>{
+ const f=moduleLookup();
+ const pending=f.invoke({observed:true},'observed-v2');f.targets[0].id='changed';
+ const {candidate,inputs,links}=await pending;
+ assert.deepEqual(f.calls,[['C123']]);assert.equal(candidate.connectivity.connections.length,2);
+ assert.equal(candidate.connectivity.components[0].device.deviceUuid,'d'.repeat(32));
+ assert.equal(inputs.components.length,2);assert.equal(links.length,2);
+ assert.equal(links[0].targetComponentId,'new-b');
+ assert.deepEqual(links.map(l=>JSON.parse(l.sourcePinId)),[['b','pin'],['a','pin']]);
+ assert.equal(links[0].exportPin.pointer,'/components/uid-b/pinInfoMap/1');assert.equal(links[0].targetPinId,'target-pin');
+});
+test('library module rejects caller UUID, source disagreement and wrong target pin',async()=>{
+ const f=moduleLookup();f.targets[0].deviceUuid='d'.repeat(32);
+ await assert.rejects(f.invoke(),/placements/);delete f.targets[0].deviceUuid;
+ await assert.rejects(f.invoke({net:'OTHER'}),/conflicting/);
+ await assert.rejects(f.invoke({observed:true}),/ENET export rejected/);
+ assert.equal(f.calls.length,0);f.pin.pinName='Q';
+ await assert.rejects(f.invoke(),/No complete library match/);
+});
 test('module export projection preserves all boundary peers and compares exact wire names',()=>{
  const project=fixture(),result=run(project),before=JSON.stringify(project);
  const value=bindSourceModuleNetlist(project,'p',result,['a'],exportBytes());

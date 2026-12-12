@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-LIBRARY",
+  "title": "由专业版库候选自动构造模块连接输入",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 开源原理图复用，离线连接编译，未验收宿主绘图。",
+  "work_completed": ["模块入口从同一份 ENET 和 SDK 候选建立源实例引脚、网表指针、目标实例和库引脚关联，输出连接候选及几何输入。"],
+  "problems": ["手填库标识易错，重复实例共享符号脚，网表缺失属性需要显式选择格式。"],
+  "solutions": ["按实例和指针关联，保留源摘要；两次解析使用相同格式。拒绝未知开路意图、网名冲突、注入库标识及不完整匹配。"],
+  "validation": ["真实源工程与历史网表选取 6 个实例，模拟 SDK 用源符号回放，3 次查询产生 12 个不同网表引脚指针、12 条连接、4 个网络。私有 .runtime/module-library-mixed-v1.json。", "TS 构建通过。Node 219 项通过，Python 583 项通过，缺 ngspice 47 跳过 1 项。日志 .runtime/module-library-{node,python}.log。"],
+  "remaining_limits": ["手选同源模块，目标 UUID 与几何模拟。缺少独立真实库、脚垫等价、跨工程泛化、宿主重开和四层 PCB 验证。"],
+  "research_basis": ["DocEDA 启发图面与拓扑分层核对。实例关联为工程设计，未测试模型识别率。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/library-observation-v1.md", "adapters/jlceda/src/module-library.ts", "adapters/jlceda/src/library-lookup.ts", "adapters/jlceda/test/source-module.test.mjs"],
+  "next_goals": ["连接专业版真实库读取，复核目标几何与脚垫，再保存重开并导出新网表。"]
+}

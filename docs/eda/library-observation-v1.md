@@ -47,6 +47,12 @@ const inputs = prepareModuleLibraryInputs(moduleCandidate, [inventory]);
 
 `compareEnetPins` 按文字脚号关联，不按数组位置配对；数量、唯一性和大小写敏感的脚名必须一致。空脚名、缺脚、额外脚、重复编号或重复目标 pinId 均不产生映射。多部件器件在上层拦截。返回的 JSON 指针指向 ENET 引脚，不能当作源原理图图元 ID。空网保留 unknown，不能自动生成 NC。匹配结果仅用于候选评审，仍携带来源、修订及引脚到焊盘的未验证项。
 
+## 编译选定模块
+
+`compileLibraryModule(project, page, endpoints, bytes, placements, context, api, profile)` 接收工程观测、页 ID、端点内核结果、原始 ENET Buffer、实例安排、目标文档上下文及只读 SDK。`placements` 每项仅含 `sourceComponentId`、目标 `id` 和 `ref`。网表解析和查询共用显式格式，默认 `strict-v1`，仅明确指定 `observed-v2` 才允许缺失引脚属性。
+
+返回 `links` 将源实例引脚、带摘要的网表指针、目标实例及库符号脚关联；`candidate` 是连接候选，`inputs` 是重新核对的几何输入。源身份、网名、引脚、库匹配或目标几何不满足要求时整组拒绝。存在空网的选择仍需走人工提供意图证据的路径。本入口不推断功能、不写宿主。
+
 ## 验证与下一步
 
 本次以合成SDK返回执行固定函数和VM序列化模板，覆盖独立库引用、完整部件、错误/缺测、身份/修订冲突、全脚匹配、派生篡改、未知封装、文字与钻孔反例。没有真实模型、真实库返回或工程写入验收。完整回归结果见本包阶段反馈。

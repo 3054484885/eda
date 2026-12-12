@@ -1,4 +1,6 @@
 import {normalizeEnet} from './enet.js';
+import {normalizeEnetV2} from './enet-v2.js';
+import type {SourceEnetProfile} from './source-netlist.js';
 import {readLibraryHost,validateLibraryObservation} from './library-observation.js';
 
 type Query={supplierId:string;manufacturerId:string};
@@ -7,8 +9,9 @@ type Api=NonNullable<Parameters<typeof readLibraryHost>[1]> & {
 };
 declare const eda:Api;
 
-export function planLibraryLookup(source:string){
- const report=normalizeEnet(source);
+export function planLibraryLookup(source:string,profile:SourceEnetProfile='strict-v1'){
+ if(profile!=='strict-v1'&&profile!=='observed-v2')throw new Error('Unsupported ENET profile');
+ const report=profile==='observed-v2'?normalizeEnetV2(source):normalizeEnet(source);
  if(!report.graph||report.state!=='normalized')throw new Error('Normalized ENET required');
  const groups=new Map<string,Set<string>>();
  for(const {props:p} of report.graph.components){
@@ -92,8 +95,8 @@ export function compareEnetPins(pins:ReturnType<typeof planLibraryLookup>['compo
 }
 
 /** Resolve selected ENET instances serially. A shared query does not imply shared pin evidence. */
-export async function matchEnetLibrary(source:string,selection:string[],api:Api=eda){
- const plan=planLibraryLookup(source);
+export async function matchEnetLibrary(source:string,selection:string[],api:Api=eda,profile:SourceEnetProfile='strict-v1'){
+ const plan=planLibraryLookup(source,profile);
  const ids=new Set(selection);
  const selected=plan.components.filter(c=>ids.has(c.id));
  if(!Array.isArray(selection)||!ids.size||ids.size!==selection.length||selected.length!==ids.size||ids.size>2048)
