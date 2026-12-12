@@ -17,7 +17,7 @@ interface Pin { number: string; name: string; x: number; y: number; rotation: nu
 interface SymbolSpec { id: string; title: string; pins: Pin[]; body:Point[]; additional_paths?:Point[][]; }
 type TextAlign='LEFT_MIDDLE'|'RIGHT_MIDDLE';
 interface Component { id: string; symbol: string; designator: string; value: string; x: number; y: number; rotation: number; annotations?:{designator:Point;value:Point;align?:{designator:TextAlign;value:TextAlign}}; }
-interface Net { name: string; pins: {component:string; pin:string}[]; paths: Point[][]; boundary?:'external-stub'; }
+interface Net { name: string; pins: {component:string; pin:string}[]; paths: Point[][]; boundary?:'external-stub'; externalLabel?:Point; }
 export interface SchematicSourcePlan { schema_version:1; kind:'jlceda-schematic-source-plan'; namespace:string; title:string; unit:'0.01inch'; y_axis:'up'; symbols:SymbolSpec[]; components:Component[]; nets:Net[]; }
 export interface SourceAtom { doc_type:string; type:string; id?:string; data:Obj; }
 export interface SchematicSourceResult { source:string; atoms:SourceAtom[]; summary:{symbols:number; components:number; pins:number; nets:number; segments:number}; state:'candidate'; host_verification:'not-run'; electrical_verification:'not-run'; }
@@ -79,7 +79,7 @@ export function validateSchematicSourcePlan(value:unknown):SchematicSourcePlan {
   for(const s of symbols)if(!components.some(c=>c.symbol===s.id))throw new Error('Unused symbols unsupported');
   const assigned=new Set<string>();
   const nets=list(p.nets,1,256).map(v=>{
-    const n=object(v,['name','pins','paths'],'net',['boundary']);
+    const n=object(v,['name','pins','paths'],'net',['boundary','externalLabel']);
     const stub=Object.hasOwn(n,'boundary');
     if(stub&&n.boundary!=='external-stub')throw new Error('Unsupported boundary');
     const pins=list(n.pins,stub?1:2,stub?1:512).map(v=>{
@@ -96,7 +96,10 @@ export function validateSchematicSourcePlan(value:unknown):SchematicSourcePlan {
       const [a,b]=paths[0]!;
       if(a![0]!==anchor[0]||a![1]!==anchor[1]||a![1]!==b![1])throw new Error('Expected horizontal boundary from pin');
     }
-    return {name:text(n.name,'net.name'),pins,paths,...(stub?{boundary:'external-stub' as const}:{})};
+    const externalLabel=Object.hasOwn(n,'externalLabel')?point(n.externalLabel):undefined;
+    if(externalLabel&&(stub||!paths.some(path=>path.slice(1).some((b,i)=>at(externalLabel,path[i]!,b)))))
+      throw new Error('External label must be on a multi-pin route');
+    return {name:text(n.name,'net.name'),pins,paths,...(stub?{boundary:'external-stub' as const}:{}),...(externalLabel?{externalLabel}:{})};
   });
   unique(nets.map(n=>n.name),'net name');if(assigned.size!==anchors.size)throw new Error('Every pin requires an explicit network; unassigned does not mean NC');
   if(nets.reduce((sum,n)=>sum+n.paths.reduce((v,path)=>v+path.length-1,0),0)>1024)throw new Error('At most 1024 explicit segments supported');
@@ -115,7 +118,24 @@ export function generateSchematicSource(value:unknown):SchematicSourceResult {
   for(const s of p.symbols){const uuid=id('symbol',s.id),part=id('part',s.id);head('SYMBOL',uuid);emit('SYMBOL','META',{title:s.title,description:'Explicit synthetic/source-plan symbol; engineering applicability unverified',tags:[],source:'',docType:2},'META');emit('SYMBOL','PART',{title:s.title},part);const paths=[s.body,...(s.additional_paths??[])];for(let i=0;i<paths.length;i++)emit('SYMBOL','POLY',{partId:part,locked:false,zIndex:1,points:paths[i]!.map(([x,y])=>({x,y})),closed:false,strokeColor:null,strokeStyle:null,fillColor:'',strokeWidth:null,fillStyle:'NONE',yAxisDirection:'up'},i===0?id('body',s.id):id('body',s.id,String(i)));for(const pin of s.pins){const pid=id('pin',s.id,pin.number);emit('SYMBOL','PIN',{partId:part,locked:false,zIndex:1,display:true,x:pin.x,y:pin.y,length:pin.length,rotation:pin.rotation,color:null,pinShape:'NONE',yAxisDirection:'up'},pid);attr('SYMBOL',pid,'Pin Number',pin.number,pin.x,pin.y);attr('SYMBOL',pid,'Pin Name',pin.name);attr('SYMBOL',pid,'Pin Type',pin.electrical_type);}}
   head('SCH_PAGE',sheet);emit('SCH_PAGE','META',{schematic,title:p.title,source:'',zIndex:1},'META');
   for(const c of p.components){const sid=id('symbol',c.symbol),cid=id('component',c.id),title=p.symbols.find(s=>s.id===c.symbol)!.title;const empty=JSON.stringify({uuid:'',name:'',source:''});emit('SCH_PAGE','COMPONENT',{partId:id('part',c.symbol),x:c.x,y:c.y,rotation:0,isMirror:false,zIndex:1,locked:false,yAxisDirection:'up',attrs:{DeviceName:empty,Devices:'[]',SymbolName:JSON.stringify({uuid:sid,name:title,source:''}),Symbols:'[]',FootprintName:empty,Footprints:'[]'}},cid);attr('SCH_PAGE',cid,'Symbol',sid);const annotations=c.annotations??{designator:[0,20],value:[0,-20]};attr('SCH_PAGE',cid,'Designator',c.designator,c.x+annotations.designator[0],c.y+annotations.designator[1],annotations.align?.designator);attr('SCH_PAGE',cid,'Value',c.value,c.x+annotations.value[0],c.y+annotations.value[1],annotations.align?.value);attr('SCH_PAGE',cid,'Unique ID',`gge${id('unique',c.id)}`);attr('SCH_PAGE',cid,'Add into BOM','no');attr('SCH_PAGE',cid,'Convert to PCB','no');}
-  let segments=0;for(const n of p.nets){const wid=id('wire',n.name);emit('SCH_PAGE','WIRE',{zIndex:1,locked:false},wid);if(n.boundary){const [a,b]=n.paths[0]!;attr('SCH_PAGE',wid,'NET',n.name,b![0],b![1],a![0]<b![0]?'LEFT_MIDDLE':'RIGHT_MIDDLE');}else attr('SCH_PAGE',wid,'NET',n.name);for(let j=0;j<n.paths.length;j++){const path=n.paths[j]!;for(let k=1;k<path.length;k++){const a=path[k-1]!,b=path[k]!;emit('SCH_PAGE','LINE',{lineGroup:wid,startX:a[0],startY:a[1],endX:b[0],endY:b[1],strokeColor:null,strokeStyle:null,fillColor:null,strokeWidth:null,fillStyle:null,yAxisDirection:'up'},id('line',n.name,String(j),String(k)));segments++;}}}
+  let segments=0;
+  for(const n of p.nets){
+    const wid=id('wire',n.name);
+    emit('SCH_PAGE','WIRE',{zIndex:1,locked:false},wid);
+    if(n.boundary){
+      const [a,b]=n.paths[0]!;
+      attr('SCH_PAGE',wid,'NET',n.name,b![0],b![1],a![0]<b![0]?'LEFT_MIDDLE':'RIGHT_MIDDLE');
+    }else if(n.externalLabel)attr('SCH_PAGE',wid,'NET',n.name,...n.externalLabel);
+    else attr('SCH_PAGE',wid,'NET',n.name);
+    for(let j=0;j<n.paths.length;j++){
+      const path=n.paths[j]!;
+      for(let k=1;k<path.length;k++){
+        const a=path[k-1]!,b=path[k]!;
+        emit('SCH_PAGE','LINE',{lineGroup:wid,startX:a[0],startY:a[1],endX:b[0],endY:b[1],strokeColor:null,strokeStyle:null,fillColor:null,strokeWidth:null,fillStyle:null,yAxisDirection:'up'},id('line',n.name,String(j),String(k)));
+        segments++;
+      }
+    }
+  }
   let ticket=0;const source=atoms.map(a=>{if(a.type==='DOCHEAD')ticket=0;return JSON.stringify({type:a.type,ticket:++ticket,...(a.id===undefined?{}:{id:a.id})})+'||'+JSON.stringify(a.data)+'|\n';}).join('');
   return {source,atoms,summary:{symbols:p.symbols.length,components:p.components.length,pins:p.components.reduce((n,c)=>n+p.symbols.find(s=>s.id===c.symbol)!.pins.length,0),nets:p.nets.length,segments},state:'candidate',host_verification:'not-run',electrical_verification:'not-run'};
 }

@@ -19,7 +19,7 @@ function touch(a:P,b:P,c:P,d:P):boolean {return on(a,c,d)||on(b,c,d)||on(c,a,b)|
 function attrs(doc:Doc,parent:string):Map<string,string> {const result=new Map<string,string>();for(const r of doc.rows.filter(r=>r.type==='ATTR'&&r.data.parentId===parent)){const key=str(r.data.key);check(!result.has(key),'Duplicate attribute');result.set(key,str(r.data.value));}return result;}
 function required(a:Map<string,string>,key:string):string {check(a.has(key),`Missing ${key}`);return a.get(key)!;}
 
-export function readNativeSchematicPins(source:string,stubs:ReadonlyMap<string,P>=new Map()):NativePinObservation[] {
+export function readNativeSchematicPins(source:string,stubs:ReadonlyMap<string,P>=new Map(),externalLabels:ReadonlyMap<string,P>=new Map()):NativePinObservation[] {
  check(typeof source==='string'&&Buffer.byteLength(source)<=4*1024*1024&&source.endsWith('|\n')&&!source.includes('\r'),'Bounded LF native source required');
  const docs:Doc[]=[];let current:Doc|undefined,ticket=0;const uuids=new Set<string>();
  const lines=source.slice(0,-1).split('\n');check(lines.length<=20000,'Record budget exceeded');
@@ -43,21 +43,28 @@ export function readNativeSchematicPins(source:string,stubs:ReadonlyMap<string,P
  for(const pin of pins){const hits=groups.filter(g=>g.segments.some(([a,b])=>on([pin.x,pin.y],a,b)));check(hits.length===1,'Pin missing or ambiguous network');pin.net=hits[0]!.net;}
  for(const [i,g] of groups.entries()){
   const members=pins.filter(p=>p.net===g.net),end=stubs.get(g.net);
+  const label=page.rows.find(r=>r.type==='ATTR'&&r.data.parentId===wires[i]!.id&&r.data.key==='NET')?.data;
+  const expected=externalLabels.get(g.net);
+  if(expected){
+   check(!end&&label?.valueVisible===true&&label.keyVisible===false&&label.rotation===0&&label.align==='LEFT_MIDDLE'&&
+    label.x===expected[0]&&label.y===expected[1]&&g.segments.some(([a,b])=>on(expected,a,b)),'Invalid multi-pin boundary label');
+  }
   if(!end){check(members.length>=2,'Network has fewer than two pins');continue;}
   check(members.length===1&&g.segments.length===1,'Invalid boundary membership');
   const [a,b]=g.segments[0]!,pin=members[0]!;
-  const label=page.rows.find(r=>r.type==='ATTR'&&r.data.parentId===wires[i]!.id&&r.data.key==='NET')?.data;
   check(a[0]===pin.x&&a[1]===pin.y&&a[1]===b[1]&&b[0]===end[0]&&b[1]===end[1]&&
    label?.valueVisible===true&&label.x===b[0]&&label.y===b[1]&&label.rotation===0&&
    label.align===(a[0]<b[0]?'LEFT_MIDDLE':'RIGHT_MIDDLE'),'Invalid boundary geometry or label');
  }
  for(const name of stubs.keys())check(nets.has(name),'Missing boundary network');
+ for(const name of externalLabels.keys())check(nets.has(name),'Missing multi-pin boundary network');
  return pins.sort((a,b)=>a.designator.localeCompare(b.designator)||a.number.localeCompare(b.number));
 }
 
 export function compareNativeSchematicToPlan(source:string,value:unknown):{state:'matching-candidate';pins:number;host_verification:'not-run';electrical_verification:'not-run'} {
  const p=validateSchematicSourcePlan(value);
- const actual=readNativeSchematicPins(source,new Map(p.nets.filter(n=>n.boundary).map(n=>[n.name,n.paths[0]![1]!])));
+ const actual=readNativeSchematicPins(source,new Map(p.nets.filter(n=>n.boundary).map(n=>[n.name,n.paths[0]![1]!])),
+  new Map(p.nets.filter(n=>n.externalLabel).map(n=>[n.name,n.externalLabel!])));
  const expected=p.components.flatMap(c=>p.symbols.find(s=>s.id===c.symbol)!.pins.map(pin=>({designator:c.designator,number:pin.number,name:pin.name,electrical_type:pin.electrical_type,x:c.x+pin.x,y:c.y+pin.y,net:p.nets.find(n=>n.pins.some(ep=>ep.component===c.id&&ep.pin===pin.number))!.name}))).sort((a,b)=>a.designator.localeCompare(b.designator)||a.number.localeCompare(b.number));
  check(JSON.stringify(actual)===JSON.stringify(expected),'Native pin/net observation differs from plan');
  return {state:'matching-candidate',pins:actual.length,host_verification:'not-run',electrical_verification:'not-run'};

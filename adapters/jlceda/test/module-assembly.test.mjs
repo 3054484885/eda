@@ -65,7 +65,31 @@ test('joined internal pins require a routed connection',()=>{
  bindings.joins=[{id:'shared',evidence:'explicit join',members:bindings.nets.map(({moduleId,netId})=>({moduleId,netId}))}];
  assert.throws(()=>drawAssembly(modules,bindings,layout),/Missing multi-pin route/);
  layout.routes=[{netId:'shared',paths:[[[90,100],[90,200]]]}];
- assert.equal(drawAssembly(modules,bindings,layout).plan.nets[0].pins.length,2);
+ const {plan,project}=drawAssembly(modules,bindings,layout);
+ assert.equal(plan.nets[0].pins.length,2);
+ assert.deepEqual(plan.nets[0].externalLabel,[90,150]);
+ const sheet=project.files['sch/Schematic1/P1.esch2'];
+ for(const mutation of [{valueVisible:false},{x:91},{y:160},{rotation:90},{align:'RIGHT_MIDDLE'}]){
+  const changed=sheet.split('\n').map(line=>{
+   if(!line.includes('"key":"NET"'))return line;
+   const [head,body]=line.split('||');
+   return head+'||'+JSON.stringify({...JSON.parse(body.slice(0,-1)),...mutation})+'|';
+  }).join('\n');
+  assert.notEqual(changed,sheet);
+  assert.throws(()=>compareNativeSchematicToPlan(changed,plan),/multi-pin boundary label/);
+ }
+ const detour=sheet.replace(/[^\n]*"type":"LINE"[^\n]*\n/,line=>{
+  const [head,body]=line.trim().split('||');
+  const data=JSON.parse(body.slice(0,-1));
+  return [[90,100,50,100],[50,100,50,200],[50,200,90,200]].map(([startX,startY,endX,endY],i)=>
+   JSON.stringify({...JSON.parse(head),id:'detour'+i,ticket:JSON.parse(head).ticket+i})+'||'+
+   JSON.stringify({...data,startX,startY,endX,endY})+'|\n').join('');
+ });
+ assert.throws(()=>compareNativeSchematicToPlan(detour,plan),/multi-pin boundary label/);
+ const invalid=structuredClone(plan);invalid.nets[0].externalLabel=[91,150];
+ assert.throws(()=>compareNativeSchematicToPlan(sheet,invalid),/must be on/);
+ const internal=fixture(false);
+ assert.equal(drawAssembly(internal.modules,bindings,layout).plan.nets[0].externalLabel,undefined);
  layout.routes[0].paths[0][1][1]=190;assert.throws(()=>drawAssembly(modules,bindings,layout));
 });
 test('same source reused twice keeps independent identities, networks and original provenance',()=>{

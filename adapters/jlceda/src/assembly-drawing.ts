@@ -8,6 +8,19 @@ type Layout = Pick<SchematicSourcePlan,'symbols'|'components'|'title'|'namespace
   stubLength:number;
 };
 
+// Prefer vertical runs so horizontal text does not overprint the wire.
+function labelPoint(paths:[number,number][][]):[number,number]{
+  let best:[number,number]|undefined,score=-1;
+  for(const path of paths)for(let i=1;i<path.length;i++){
+    const [x,y]=path[i-1]!,[u,v]=path[i]!;
+    const length=Math.abs(u-x)+Math.abs(v-y);
+    const rank=(x===u&&length>1?3000000:0)+length;
+    if(rank>score){score=rank;best=[Math.floor((x+u)/2),Math.floor((y+v)/2)];}
+  }
+  if(!best)throw new Error('Missing boundary route segment');
+  return best;
+}
+
 /** In-process inputs only. Geometry is a proposed drawing, not target library evidence. */
 export function drawAssembly(modules:AssemblyModule[],bindings:AssemblyBindings,layout:Layout){
   const assembly=assembleModuleConnectivity(modules,bindings);
@@ -50,7 +63,8 @@ export function drawAssembly(modules:AssemblyModule[],bindings:AssemblyBindings,
     const paths=routes.get(net.id);
     if(!paths)throw new Error('Missing multi-pin route');
     routes.delete(net.id);
-    return {name:net.name,pins,paths};
+    const external=boundaries.some(b=>b.targetNetId===net.id&&b.source.external_pins.length);
+    return {name:net.name,pins,paths,...(external?{externalLabel:labelPoint(paths)}:{})};
   });
   if(routes.size)throw new Error('Unexpected route');
   const plan=validateSchematicSourcePlan({schema_version:1,kind:'jlceda-schematic-source-plan',unit:'0.01inch',y_axis:'up',
@@ -58,5 +72,5 @@ export function drawAssembly(modules:AssemblyModule[],bindings:AssemblyBindings,
   const project=generateSchematicProject(plan);
   const comparison=compareNativeSchematicToPlan(project.files['sch/Schematic1/P1.esch2']!,plan);
   return {plan,project,comparison,boundaries,assembly,host_write:'not-authorized-by-this-result',
-    limits:['Named wire stubs only; not hierarchical ports. No host, library, electrical or PCB verification.']};
+    limits:['Wire labels are not hierarchical ports. No host, collision, library, electrical or PCB verification.']};
 }
