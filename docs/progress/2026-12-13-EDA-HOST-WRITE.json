@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-HOST-WRITE",
+  "title": "嘉立创宿主写入与持久化合同",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "依据嘉立创 EDA Pro 4.1.117 官方接口文档，建立原理图与 PCB 写入、保存、重开和回读的分阶段证据合同。",
+  "work_completed": [
+    "复核 DMT_Board.modifyBoardName 的异步提交说明及 waitForReady 前置要求。",
+    "复核 SCH_Document.save 与 PCB_Document.save 的返回值边界：返回 true 不证明文件真正落盘。",
+    "新增 host-write-contract-v1 JSON Schema，拆分 preflight、memory_change、save_call、disk_snapshot、reopen、readback 和 electrical_checks。",
+    "新增宿主写入合同文档，明确 write-attempted、save-confirmed、reopen-confirmed 和 readback-matched 不可互相替代。"
+  ],
+  "problems": [
+    "上一轮隔离工程的元数据写入 API 返回 false，尚未证明写入前置条件。",
+    "工程树回读和 API 返回值不足以证明原理图或 PCB 内容已保存。"
+  ],
+  "solutions": [
+    "把内存态、磁盘态、重开态和电气检查分成独立阶段并保留未知。",
+    "要求下一轮实验先打开目标文档、等待异步刷新，再以完整 eprj3 快照和新鲜回读确认持久化。"
+  ],
+  "validation": [
+    "本机 lceda-pro doc api 实际返回 DMT_Board.modifyBoardName、DMT_Project.waitForReady、SCH_Document.save 和 PCB_Document.save 的官方文档。",
+    "host-write-contract-v1 JSON Schema 已通过 JSON 解析。",
+    "本阶段未声称真实原理图/PCB写入、保存、ERC、DRC、仿真或制造输出完成。"
+  ],
+  "remaining_limits": [
+    "尚未用文档要求的等待屏障重新验证真实写入。",
+    "尚未建立目标 .esch2/.epcb2 的前后快照与重开回读样本。",
+    "尚未验证 ERC、DRC、仿真、BOM、Gerber 或 ODB++。"
+  ],
+  "research_basis": [
+    "本阶段是嘉立创宿主 API 与证据治理接入，不把 DocEDA、MuaLLM、BEIR 或 Lost in the Middle 的实验结论冒充写入能力证明。"
+  ],
+  "architecture_refs": [
+    "knowledge/schemas/jlceda-host-write-contract-v1.schema.json",
+    "docs/eda/host-write-contract-v1.md",
+    "docs/architecture/components.md",
+    "docs/architecture/data-and-contracts.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-12-EDA-TREE-V2.json",
+    "adapters/jlceda/README.md",
+    "docs/eda/project-tree-observation-v1.md"
+  ],
+  "next_goals": [
+    "在 D 盘新建隔离 eprj3，按文档要求打开目标原理图/PCB并等待刷新后复验写入。",
+    "实现宿主写入实验报告生成器，记录文件哈希、mtime/size、重开回读和状态升级条件。",
+    "通过一项最小原理图写入和一项最小 PCB 写入后，再进入首个四层电源案例。"
+  ]
+}
