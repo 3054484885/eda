@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PAD-LINK",
+  "title": "模块复用前核对源 PCB 网络声明和目标焊盘编号",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 模块迁移前的候选检查，不授权 PCB 写入。",
+  "work_completed": ["模块编译返回逐实例焊盘检查，关联历史网表、源封装焊盘、PCB 网络声明和目标库引脚与焊盘。"],
+  "problems": ["原理图脚号与脚名完全一致时，PCB 仍可能存在网名差异、重复焊盘、空网和实例缺失。"],
+  "solutions": ["保留网表与 PCB 声明的来源和原始名称，按整件拒绝不完整映射，禁止将编号一致升级为物理等价。"],
+  "validation": ["真实源工程与历史网表 61 个实例中 44 个形成 107 条源候选，17 个待查，其中 8 个有网名差异。私有证据 .runtime/pad-link-source-v1.json。", "目标封装仅用合成样本。TS 构建和 Node 221 项通过。Python 583 项通过，缺 ngspice 47 跳过 1 项。日志 .runtime/pad-link-{node,python}.log。"],
+  "remaining_limits": ["历史导出修订未知。未证明差异是错误接线，也未验证真实目标封装、原生换脚、铜连接、宿主保存重开或四层板。"],
+  "research_basis": ["DocEDA 启发区分图元和拓扑。逐件比对规则是工程选择。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/library-observation-v1.md", "adapters/jlceda/src/module-pads.ts", "adapters/jlceda/src/module-library.ts", "adapters/jlceda/test/source-netlist.test.mjs"],
+  "next_goals": ["比较网络端点集合，结合同修订专业版导出区分改名和拓扑变化。"]
+}

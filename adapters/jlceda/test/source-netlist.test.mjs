@@ -8,6 +8,7 @@ import { join,dirname,basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { observeProject } from '../build/source-project.js';
 import { observeNetlistBinding } from '../build/source-netlist.js';
+import {compareModulePads,sourcePadEvidence} from '../build/module-pads.js';
 
 // Partial source parser fixtures, deliberately not generated deliverable EDA designs.
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
@@ -33,6 +34,24 @@ function fixture({uid='u/~',number='01',net=' GND ',padNet=net,extraSch='',extra
 }
 const execute=f=>observeNetlistBinding(observeProject('design.eprj3',f.files),Buffer.from(JSON.stringify(f.enet)),'b');
 
+test('pad candidates require exact full inventories and preserve native declaration evidence',()=>{
+ const b=execute(fixture()).bindings[0];
+ const inventory={request:{subParts:[]},pins:[{number:'01',name:'VDD',pinId:'target-pin'}],pads:[{number:'01',padId:'target-pad'}]};
+ const result=compareModulePads(b,inventory);
+ assert.equal(result.rows[0].targetPadId,'target-pad');assert.equal(result.rows[0].net,' GND ');
+ assert.equal(result.rows[0].sourcePad.atom_id,'pad');assert.equal(result.rows[0].declaration.document_uuid,'c');
+ assert.equal(result.physical_mapping,'not-verified');
+ for(const pads of [[],[{number:'1',padId:'other'}],[...inventory.pads,{number:'01',padId:'other'}]]){
+  assert.deepEqual(compareModulePads(b,{...inventory,pads}).rows,[]);
+ }
+ inventory.pins[0].name='VSS';assert.equal(compareModulePads(b,inventory).state,'unavailable');
+});
+test('source pad conflict retains both names and open net never supplies a mapping',()=>{
+ const bad=sourcePadEvidence(execute(fixture({padNet:'GND'})).bindings[0]);
+ assert.deepEqual(bad.rows,[]);assert.equal(bad.discrepancies[0].exportPin.net,' GND ');
+ assert.equal(bad.discrepancies[0].declarations[0].net,'GND');
+ assert.deepEqual(sourcePadEvidence(execute(fixture({net:''})).bindings[0]).rows,[]);
+});
 test('exact source/export identities link original pointers, without default inheritance or verification',()=>{
   const r=execute(fixture()),b=r.bindings[0];
   assert.equal(r.summary.identity_candidates,1);assert.equal(r.summary.pin_number_candidates,1);assert.equal(r.summary.equal_pad_net_declarations,1);

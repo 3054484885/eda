@@ -2,6 +2,7 @@ import {bindSourceModuleNetlist} from './source-module-netlist.js';
 import {matchEnetLibrary} from './library-lookup.js';
 import {compileModuleConnectivity} from './module-connectivity.js';
 import {prepareModuleLibraryInputs} from './library-observation.js';
+import {compareModulePads} from './module-pads.js';
 
 type Source=Parameters<typeof bindSourceModuleNetlist>;
 type Placement={sourceComponentId:string;id:string;ref:string};
@@ -49,5 +50,10 @@ export async function compileLibraryModule(project:Source[0],page:string,endpoin
  const candidate=compileModuleConnectivity(source,bindings,destination);
  const inputs=prepareModuleLibraryInputs(candidate,report.observations.map(o=>o.inventory!));
  if(inputs.components.some(c=>c.state!=='inventory-matched-candidate'))throw new Error('Unusable library geometry');
- return {candidate,inputs,links,report,host_write:report.host_write};
+ const padChecks=bindings.map(t=>{
+  const binding=source.selections.find(s=>s.component_id===t.sourceComponentId)!.binding!;
+  const inventory=inputs.observations.find(o=>o.request.deviceUuid===t.deviceUuid&&o.request.libraryUuid===t.libraryUuid)!;
+  return {sourceComponentId:t.sourceComponentId,targetComponentId:t.id,...compareModulePads(binding,inventory)};
+ });
+ return {candidate,inputs,links,report,padChecks,host_write:report.host_write};
 }
