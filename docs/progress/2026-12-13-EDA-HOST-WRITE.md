@@ -13,31 +13,38 @@
 - 新增 host-write-contract-v1 JSON Schema，拆分 preflight、memory_change、save_call、disk_snapshot、reopen、readback 和 electrical_checks。
 - 新增宿主写入合同文档，明确 write-attempted、save-confirmed、reopen-confirmed 和 readback-matched 不可互相替代。
 - 在 D 盘全新完整工程副本中打开原理图页并等待文档就绪；按官方签名调用 modifySchematicPageTitleBlock，宿主返回 modified=true。
-- 记录写入后的页面回读仍为旧值、会话随后结束，以及 .eprj3、.esch2、.epcb2 文件快照哈希未变化。
+- 识别并排除上一轮工程路径复制错误；该次结果不作为写入证据。
+- 在真实完整隔离工程中完成原理图标题栏写入：同一会话等待持久化屏障后回读新值，关闭并重开后仍回读新值。
+- 记录原理图 .esch2 前后哈希与长度变化：bbd31b1b936d485fa626604edc9c6753d49b2b5d668e0aac5b8b303070ee854b/78173 -> 29d70019be8f8406666fb22293922900f8cb98116b15b7905f1c6cb379ac76f7/78211。
+- 在真实完整隔离工程中完成 PCB 工程树名称写入、pcb_Document.save、关闭重开和回读匹配。
 
 ## 遇到的问题
 
 - 上一轮隔离工程的元数据写入 API 返回 false，尚未证明写入前置条件。
 - 工程树回读和 API 返回值不足以证明原理图或 PCB 内容已保存。
-- 本轮源数据写入返回 true，但等待前的页面回读仍是旧值，且宿主会话在后续调用前结束；源数据异步落盘屏障尚未完成验证。
+- 上一轮实验因复制路径多了一层目录而打开了错误目标；该问题已定位并在新实验中修正。
+- 标题栏和工程树名称属于元数据写入，不能外推为器件、网络、几何或布线写入。
 
 ## 解决方式与结果
 
 - 把内存态、磁盘态、重开态和电气检查分成独立阶段并保留未知。
-- 要求下一轮实验先打开目标文档、等待异步刷新，再以完整 eprj3 快照和新鲜回读确认持久化。
-- 将 Source API 的 projectId/schematicName/pageName 标识、waitForPersistReady、getPersistState、关闭和重开拆成独立观测，避免用画布回读替代磁盘落盘证据。
+- 在同一调用链中先打开目标文档并等待就绪，再执行 Source API 写入、getPersistState、waitForPersistReady、保存、关闭和重开回读。
+- 将 projectId/schematicName/pageName、文件快照、宿主回读和重开回读作为相互独立的证据，避免用单一 API 返回值替代落盘证明。
 
 ## 验证记录
 
 - 本机 lceda-pro doc api 实际返回 DMT_Board.modifyBoardName、DMT_Project.waitForReady、SCH_Document.save 和 PCB_Document.save 的官方文档。
 - host-write-contract-v1 JSON Schema 已通过 JSON 解析。
-- 本轮真实隔离实验：openDocument=true、waitForDocumentReady=true、modifySchematicPageTitleBlock=true；回读旧值，会话结束，目标设计文件哈希未变化。
-- 本阶段未声称真实原理图/PCB写入、保存、ERC、DRC、仿真或制造输出完成。
+- 原理图实验：openDocument=true、waitForDocumentReady=true、modifySchematicPageTitleBlock=true；等待约 2 秒后页面回读新标题栏值，sch_Document.save=true，关闭重开后回读匹配。
+- 原理图持久化状态在本实验范围内达到 memory-changed、save-confirmed、reopen-confirmed、readback-matched。
+- PCB 实验：modifyPcbName=true、projectReady=true、pcb_Document.save=true；关闭重开后工程树和 PCB 回读均为 AI Agent PCB Persist Probe。
+- 本阶段只验证标题栏和 PCB 元数据写入持久化，未声称真实原理图/PCB内容生成、ERC、DRC、仿真或制造输出完成。
 
 ## 未覆盖范围与限制
 
-- 尚未在同一存活会话中完成 Source API 写入后的 getPersistState/waitForPersistReady，并证明会话不会在屏障前结束。
-- 尚未建立目标 .esch2/.epcb2 发生预期字段变化后的前后快照与重开回读样本。
+- 尚未验证器件、引脚、网络、导线、模块和约束的真实原理图内容写入。
+- 尚未验证 PCB 焊盘、封装、板框、布局、走线、层叠和几何约束写入。
+- 尚未建立自动写入实验报告生成器，也尚未把 PCB 名称实验的逐文件快照摘要纳入报告。
 - 尚未验证 ERC、DRC、仿真、BOM、Gerber 或 ODB++。
 
 ## 论文依据及方法边界
