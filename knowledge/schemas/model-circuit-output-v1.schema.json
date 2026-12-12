@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Unverified visual reference circuit candidates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "circuits", "unresolved"],
+  "properties": {
+    "status": {"enum": ["candidates", "unknown", "unsupported"]},
+    "circuits": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/circuit"}},
+    "unresolved": {"type": "array", "maxItems": 128, "items": {"type": "string", "minLength": 1, "maxLength": 1024}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"},
+    "label": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+    "evidence": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["page_ref", "bbox"],
+        "properties": {
+          "page_ref": {"type": "string", "pattern": "^P[0-9]{4,}$"},
+          "bbox": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}
+        }
+      }
+    },
+    "pin": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "number", "name", "connection_state", "evidence"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "number": {"$ref": "#/$defs/label"},
+        "name": {"$ref": "#/$defs/label"},
+        "connection_state": {"enum": ["connected", "unknown", "unconnected", "nc"]},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      }
+    },
+    "component": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "refdes", "kind", "value", "pins", "evidence"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "refdes": {"$ref": "#/$defs/label"},
+        "kind": {"$ref": "#/$defs/label"},
+        "value": {"$ref": "#/$defs/label"},
+        "pins": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/pin"}},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      }
+    },
+    "endpoint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["component_id", "pin_id"],
+      "properties": {"component_id": {"$ref": "#/$defs/id"}, "pin_id": {"$ref": "#/$defs/id"}}
+    },
+    "net": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "members", "evidence"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/label"},
+        "members": {"type": "array", "minItems": 1, "maxItems": 1024, "items": {"$ref": "#/$defs/endpoint"}},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      }
+    },
+    "circuit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "components", "nets", "evidence", "unresolved"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "title": {"$ref": "#/$defs/label"},
+        "components": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/component"}},
+        "nets": {"type": "array", "maxItems": 1024, "items": {"$ref": "#/$defs/net"}},
+        "evidence": {"$ref": "#/$defs/evidence"},
+        "unresolved": {"type": "array", "maxItems": 128, "items": {"type": "string", "minLength": 1, "maxLength": 1024}}
+      }
+    }
+  }
+}
