@@ -62,6 +62,13 @@ test('actual endpoint CLI runs C++ and protects originals and existing outputs',
   assert.equal(report.result.schema_version,4);assert.deepEqual(report.contacts.groups[0].geometric_components,[['l']]);
   const saved=await readFile(output);assert.equal(run(args).status,1);
   assert.deepEqual(await readFile(output),saved);assert.equal(await readFile(input,'utf8'),bytes);
+  const moduleOutput=join(base,'module.json');
+  const moduleArgs=[...args.slice(0,-1),moduleOutput,'--components','["c"]'];
+  const moduleRun=run(moduleArgs);assert.equal(moduleRun.status,0,moduleRun.stderr);
+  assert.equal(JSON.parse(await readFile(moduleOutput,'utf8')).module.summary.selected_components,1);
+  const invalidOutput=join(base,'invalid-module.json');
+  assert.equal(run([...args.slice(0,-1),invalidOutput,'--components','["missing"]']).status,1);
+  await assert.rejects(readFile(invalidOutput));
   assert.equal(run([...args.slice(0,-1),join(sources,'bad.json')]).status,1);
  }finally{await rm(base,{recursive:true,force:true});}
 });

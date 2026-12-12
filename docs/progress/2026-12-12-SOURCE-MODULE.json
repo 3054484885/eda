@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "SOURCE-MODULE",
+  "title": "保留原始几何与外部边界的显式模块选择",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M4开源模块复用输入：显式选择同页器件，保留原始图元、库声明与导线边界；不关闭自动识别或宿主生成。",
+  "work_completed": [
+    "新增extractSourceModule，重新从内存源工程生成接触候选，不接受序列化候选报告作为模块输入。",
+    "保留组件及其属性/引脚属性、直接库文档、独立与内嵌库声明、整组WIRE上下文、外部引脚和交叉/同名候选。",
+    "CLI增加可选--components JSON数组，保持旧接口输出；拒绝空/重复/未知选择，不覆盖原件或已有输出。"
+  ],
+  "problems": [
+    "选中器件所在WIRE可能延伸到模块外，几何接触不等于电气闭合。",
+    "无法解析符号时可能没有可枚举PIN，零个unsupported PIN不能表示成功。",
+    "首版未分配图元扫描存在平方开销，库声明列表最初漏列内嵌属性。"
+  ],
+  "solutions": [
+    "WIRE明确context-only-do-not-copy-whole-wire，外部引脚、未知页面引脚、交叉及同名组均留痕。",
+    "增加unresolved_page_components和selected_unresolved_components，保持组件问题及原始来源。",
+    "用assignedAtomIds集合查询替代嵌套扫描；统一列出独立/内嵌库引用，冲突保留且不应用优先级。"
+  ],
+  "validation": [
+    "真实固定openbattery-hub源工程显式选择U5/e770，提取8脚、8个接触WIRE、4组含外部引脚、2份直接库文档；43个组件/导线图元按源行、shell、payload、SHA256实际核对。",
+    "真实报告私有.runtime/same-project-analysis-20261212/module-selection-final-v1.json，SHA256 6de2bc59e38effbd5be461044eb0518bbcfa860ab7ed033bf013c5189a6b099b；不是用户四层电源案例。",
+    "AI只读审查发现性能、库声明表达和CLI覆盖建议，已修正；不是人审或独立电气标注。",
+    "TypeScript构建通过；最终Node全量151项通过、0失败0跳过，16127.5602毫秒；私有日志.runtime/source-module-publish-node-tests.txt。",
+    "Python全量548项运行、547通过、1跳过、0失败，275.190秒；私有日志.runtime/source-module-python-tests.txt。"
+  ],
+  "remaining_limits": [
+    "这是显式source-only选择，不是自动功能模块识别、完整模块复制或电气闭合证明。",
+    "直接库全文保留，但DEVICE递归依赖、封装映射、跨页标签作用域及历史回放尚未验证。",
+    "未生成新宿主工程、未保存重开回读、未进行ERC/DRC或PCB迁移；整体赛题目标继续进行。",
+    "报告尚未入不可变基座；原工程/完整运行记录均留本地不公开；当前提交CI未观察。",
+    "最终差异的第二次AI复核请求被网关隐藏，未形成新审查；首轮审查意见已修正，由根代理测试核对。"
+  ],
+  "research_basis": [
+    "DocEDA与Hardware Descriptions启发来源、图元结构和语义判断分离；显式边界算法及复制策略属于工程决定，不宣称论文已验证。",
+    "MuaLLM/BEIR/Lost in the Middle的检索和模型证据利用实验另验，本包不测AI准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-module-selection-v1.md",
+    "adapters/jlceda/src/source-module.ts",
+    "adapters/jlceda/src/source-endpoints-cli.ts",
+    "adapters/jlceda/test/source-module.test.mjs",
+    "adapters/jlceda/test/source-endpoints.test.mjs"
+  ],
+  "next_goals": [
+    "连接既有enet_module候选与源组件精确映射，建立模块选择、原始几何和外部端口之间的来源合同。",
+    "明确WIRE裁剪与端口生成规则、完整库依赖和新ID映射，再接typed宿主生成、保存重开与逐脚回读。",
+    "推进真实四层电源案例和自动模块发现/适用工况判断，不用本包代替整体验收。"
+  ]
+}

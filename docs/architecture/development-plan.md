@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-12 SOURCE-MODULE推进M4：[显式源模块选择](../eda/source-module-selection-v1.md)保留原始组件/库/导线上下文和外部候选边界，不把整组WIRE标成可复制路由。下一步连接既有ENET模块映射、裁剪及端口生成，再接宿主保存回读；自动识别、PCB迁移与四层案例退出条件未关闭。见[反馈](../progress/2026-12-12-SOURCE-MODULE.md)。
+
 2026-12-12 SOURCE-DEVICE 推进M2/M4：显式DEVICE库引用与实例覆盖/交换字段观察；原生pin-map、跨实例连接、模块迁移和宿主保存重开仍待验证，见[合同与范围](../eda/source-device-observation-v1.md)、[反馈](../progress/2026-12-12-SOURCE-DEVICE.md)。
 
 2026-12-12 EPRU-V2 推进 M2/M4：原包字节提取、单文件 META 归属及显式 observed-v2 源网表对账，复用另一分支已有实现。真实开发对照保留缺证和冲突，不关闭模块迁移、宿主保存重开、模型准确率或四层工程验收；见 [范围](../eda/source-bundle-observation-v1.md) 与 [反馈](../progress/2026-12-12-EPRU-V2.md)。
