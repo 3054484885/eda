@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "VISUAL-INPUT",
+  "title": "PDF原图到多模态模型输入",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "推进M2真实资料与参考电路识别的原图输入；完整模型识别、嘉立创绘图、PCB及赛题闭环继续保留。",
+  "work_completed": [
+    "新增指定PDF物理页完整渲染、源哈希/页坐标/旋转/PNG身份清单，以及模型多模态消息构建。",
+    "模型客户端新增受限内联PNG传输，保留原文字入口与固定系统规则；加入图片、像素、请求预算和非法类型反例。",
+    "新增真实PDF到本机HTTP的可复查实验入口，不写基座或EDA。"
+  ],
+  "problems": [
+    "旧接口只支持文字，参考电路图片不能进入模型。",
+    "独立AI审查复现detail列表/对象导致未包装TypeError。",
+    "尚无可用真实视觉模型端点；嘉立创连接器权限仍待用户处理。"
+  ],
+  "solutions": [
+    "通过完整页面渲染覆盖矢量电路图，并将图片与物理页、原PDF和渲染器版本关联。",
+    "补充detail及role类型检查和失败反例，38项聚焦回归通过。",
+    "保留固定响应实验的model_inference=not-run，不以传输或审查代替识别成功。"
+  ],
+  "validation": [
+    "Python完整回归557项运行、556通过、1跳过、0失败，285.801s，.runtime/visual-input-python-tests.txt；审查类型修复后聚焦38项另行通过。",
+    "真实SHTC3 Rev4 PDF SHA256 dbe979c975fe520663606b5c278d2b9130f4e402e6d9d943ca06c4e4f38e63d9，第3/7页及第6页两次loopback HTTP传输接收PNG哈希一致。",
+    "第6页实际渲染目视含引脚表和Figure6参考电路；私有材料.runtime/visual-input-reference-page-20261212/，非模型识别。",
+    "独立AI审查38项通过；根代理修复后38项通过，.runtime/visual-input-focused-final.txt；无CI观测。"
+  ],
+  "remaining_limits": [
+    "没有真实模型推理、OCR、自动选页、图像字段/拓扑抽取、识别准确率、EDA写入或工程验收。",
+    "修改provider实现哈希后旧运行需原实现重建；不改写旧归档。",
+    "运行清单不是来源资格认证或权威字段记录；无基座语料变更，未重建索引。",
+    "PDF解析在当前进程内有预算限制，无原生解析器沙箱或CPU超时保证；资料/图片/运行数据保持私有。"
+  ],
+  "research_basis": [
+    "DocEDA图像/结构分层、MuaLLM原图证据动机落实为输入桥接，不宣称电路抽取或论文复现。",
+    "BEIR独立标签、Lost in the Middle位置实验、Hardware Descriptions厂商适配未由本包验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/visual_evidence.py",
+    "scripts/llm_provider.py",
+    "scripts/verify_visual_evidence.py",
+    "tests/test_visual_evidence.py",
+    "docs/knowledge/visual-evidence-v1.md"
+  ],
+  "next_goals": [
+    "接入实际视觉模型，用原图形成可回链的参考电路/引脚候选并单独核对正确性。",
+    "取得嘉立创宿主连接，执行真实器件测量、原理图保存重开逐脚回读，再推进PCB。"
+  ]
+}

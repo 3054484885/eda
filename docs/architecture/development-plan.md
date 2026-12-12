@@ -115,3 +115,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-12 SOURCE-LABELS：[模板/实例名称来源](../eda/source-label-claims-v1.md)分层补全，下一步验证标签类别/跨页作用域，并推进已有网表模块候选的几何保留提取；整体生成、PCB及制造闭环继续。
 
 2026-12-12 MODULE-CONNECTIVITY：[模块到连接数据](../eda/module-connectivity-v1.md)已推进到实际CLI离线lib-layout/compose合成验证；显式目标库和逐脚映射不构成真实宿主证明。下一步仍为目标库实测、原理图保存重开逐脚回读与PCB模块复用。
+
+2026-12-12 VISUAL-INPUT：[PDF原图到模型输入](../knowledge/visual-evidence-v1.md)补齐指定页渲染与受限多模态传输，真实手册参考电路页仅验证图片传输。下一步仍须真实视觉模型及拓扑候选逐项核对，不能将传输通过等同参考电路识别、绘图或M2完成。
