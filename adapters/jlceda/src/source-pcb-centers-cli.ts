@@ -10,6 +10,7 @@ import {parseEnvelope,requireDPath} from './probe.js';
 import {observeBundle} from './source-bundle.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {preparePcbCenters} from './source-pcb-centers.js';
+import type {TraceRequest} from './pcb-traces.js';
 import {inspectBoardObstacles} from './pcb-obstacles.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
 import {planRelativePlacement,type ClearanceRequest} from './pcb-relative.js';
@@ -41,7 +42,7 @@ async function main(){
  const convention=parseEnvelope('{"ok":true,"value":'+decoded+'}');
  const source=await readBoard(opts.get('--input')!,output),project=source.project;
  const preparation=preparePcbCenters(project,opts.get('--pcb')!,JSON.parse(opts.get('--components')!),convention);
- function execute(request:typeof preparation.request|ClearanceRequest){
+ function execute(request:typeof preparation.request|ClearanceRequest|TraceRequest){
  const payload=JSON.stringify(request);
  if(Buffer.byteLength(payload)>4*1024*1024)throw new Error('PCB centers request byte budget exceeded');
  const run=spawnSync(kernel.path,[],{input:payload,encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,windowsHide:true,cwd:dirname(kernel.path)});

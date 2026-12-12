@@ -31,6 +31,35 @@ class PcbTransformTests(unittest.TestCase):
         for changes in [dict(id='a'),dict(angle=45),dict(size=[3,4]),dict(type='POLYGON')]:
             self.assertEqual(self.invoke(dict(r,shapes=[a,dict(b,**changes)]))[0],2)
 
+    def test_trace_distance_independent_projection(self):
+        from fractions import Fraction
+        rng=random.Random(451)
+        pad=dict(id='p',center=[0,0],size=[20000001]*2,angle=0,type='ELLIPSE')
+        lines=[]
+        expected=[]
+        for i in range(500):
+            x,y,u,v=[rng.randint(-190000000,190000000) for _ in range(4)]
+            lines.append(dict(id=str(i),start=[x,y],end=[u,v],width=9999999))
+            dx,dy=u-x,v-y
+            t=max(0,min(1,Fraction(-x*dx-y*dy,dx*dx+dy*dy)))
+            d=(x+t*dx)**2+(y+t*dy)**2
+            if d<22000000**2:
+                expected.append([0,i,'contact' if d<=15000000**2 else 'below-gap'])
+        r=dict(schema_version=3,unit='pcb-mil-1e-4',bounds=[-1,-1,1,1],gap=7000000,shapes=[pad],lines=lines)
+        self.assertEqual(self.invoke(r)[1]['pairs'],expected)
+        pad.update(type='RECT',size=[4,4])
+        line=dict(id='l',start=[-10,16],end=[14,-2],width=2)
+        # 3x+4y=34; nearest corner (2,2) is 4 away; copper gap is 3.
+        r.update(lines=[line],gap=3)
+        self.assertEqual(self.invoke(r)[1]['pairs'],[])
+        r.update(gap=4)
+        self.assertEqual(self.invoke(r)[1]['pairs'],[[0,0,'below-gap']])
+        for a,b in [([-100,0],[100,0]),([3,2],[8,8])]:
+            line.update(start=a,end=b)
+            self.assertEqual(self.invoke(r)[1]['pairs'],[[0,0,'contact']])
+        line.update(end=line['start'])
+        self.assertEqual(self.invoke(r)[0],2)
+
     def request(self):
         return dict(schema_version=1,unit='pcb-mil-1e-4',frame='explicit-cartesian',tolerance=2,
                     pads=[dict(id='p',net='N',origin=[100,200],local=[10,20],rotation=90,mirror_x=False,layer=1)],

@@ -59,7 +59,7 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 
 目标 `--placement` 必须指定 `gap`。`--obstacles move` 在同一 PCB 排除选中实例；`--obstacles copy --target-input <目标源文件绝对路径> --target-pcb <UUID>` 保留目标全部实例，即使源、目标 ID 相同。锁定件仍占位。固定焊盘仅按几何处理，无网络声明也能参与，不推断电气连接。
 
-`obstacles` 中 `inventory` 是固定器件，`fixed` 是参与计算的焊盘，`missing` 列出缺口。`conflicts` 仅含模块与固定焊盘间的冲突。有冲突时状态优先为 `conflicts`，仍需检查 `coverage`；无冲突但有缺口时为 `incomplete`。不覆盖走线、覆铜、封装外形及多层孔，不能据此自动批准写板。
+`obstacles` 中 `inventory` 是固定器件，`fixed` 是参与计算的焊盘，`missing` 列出焊盘缺口。`conflicts` 仅含模块与固定焊盘间的冲突。走线命中见 `traces.hits`。不能据此自动批准写板。
 
 ### 目录工程与多层孔的顶层投影（PCB-PTH）
 
@@ -68,3 +68,9 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 固定障碍扩展到顶面实例的 12 层号金属化圆孔和槽孔。`through_holes` 保存原孔尺寸（mil）、相对角、来源和偏移（0.0001 mil）。仅接受正交、单一默认盘形；将孔的中心线段与半径放入外盘，按两个方向偏移绝对值之和保守预留余量。筛查时填实孔并按该余量向外扩张，`basis=filled-through-envelope` 可能多报，不能证明铜接触。非金属孔、特殊层盘、孔越界等列入缺口。没有推断底层镜像、内层铜或电气连通。
 
 固定顶层圆孔宽高均为零按无孔读取。允许锁定封装内图元及明确未换脚的空分类；移动源仍采用原限制。对照 EasyEDA 格式技能 TPcbComponent、TPcbPad、THoleDef。实验边界是人为给定的矩形，不是目标工程板框。
+
+### 目标板顶层直线（PCB-TRACES）
+
+`traces.sources` 与 `lines` 按下标对应，保存活动顶层 LINE 的来源行、ID、网名、锁定状态与几何。其他已识别层列入 `excluded`，层号不明、缺线宽、过短或不支持的几何列入 `missing`。v3 内核按圆头直线模型计算到正交矩形、圆和长圆焊盘的距离；相切算接触，正间距恰等于阈值时不报警。上限为 8192 条线、8388608 对比较和 65536 对命中，超限拒绝。
+
+固定焊盘冲突或移动时异名走线命中优先返回 `conflicts`；其次是有缺口的 `incomplete`，再是同名、未知或复制未映射命中的 `trace-review`，其余为 `no-observed-conflicts`。同时查看 `coverage`。复制即使同名也标为 `unmapped-copy`。原有走线保持原位，不迁移，不验证连通、断线或 DRC。

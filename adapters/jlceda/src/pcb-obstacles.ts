@@ -1,3 +1,4 @@
+import {inspectTraces,type TraceRequest} from './pcb-traces.js';
 import {sourceBindings,type BoundProject} from './source-context.js';
 import {pcbCoordinateTicks,prepareFixedCenters,type preparePcbCenters} from './source-pcb-centers.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
@@ -29,7 +30,7 @@ function throughEnvelope(pad:Prep['request']['pads'][number],point:number[],data
  return {shape:{...shape,size:[width+margin,height+margin]},hole:h,relative_angle:angle,offset_ticks:[dx,dy],expansion_ticks:margin/2};
 }
 export function inspectBoardObstacles(project:BoundProject,uuid:string,mode:'move'|'copy',prep:Prep,
- placement:Placement,run:(r:Prep['request']|ClearanceRequest)=>unknown){
+ placement:Placement,run:(r:Prep['request']|ClearanceRequest|TraceRequest)=>unknown){
  if(mode!=='move'&&mode!=='copy')throw new Error('Invalid obstacle mode');
  const selected=prep.module.selection,local=placement.clearance;
  if(typeof local==='string')throw new Error('Board obstacles require explicit gap');
@@ -83,8 +84,11 @@ export function inspectBoardObstacles(project:BoundProject,uuid:string,mode:'mov
  const projected=new Set(through_holes.map(p=>p.id));
  const conflicts=combined.pairs.filter(p=>moving.has(p.a)&&!moving.has(p.b))
   .map(p=>({module_pad:p.a,fixed_pad:p.b,reason:p.reason,basis:projected.has(p.b)?'filled-through-envelope':'top-pad'}));
- return {mode,board:binding.board,pcb_uuid:uuid,path:binding.path,sha256,inventory,fixed,through_holes,missing,conflicts,
+ const traces=inspectTraces(doc,mode,local.shapes,new Map(placement.pads.map(p=>[p.id,p.source_net])),placement.target.bounds,local.gap,run);
+ const incomplete=missing.length||traces.missing.length;
+ return {mode,board:binding.board,pcb_uuid:uuid,path:binding.path,sha256,inventory,fixed,through_holes,missing,conflicts,traces,
   folder_inventory:'manifest' in project?project.inventory:undefined,
-  state:conflicts.length?'conflicts':missing.length?'incomplete':'no-observed-conflicts',
-  coverage:missing.length?'partial':'observed-component-pads',scope:'module-vs-fixed-template-pads-only',drc:'not-run'};
+  state:conflicts.length||traces.hits.some(h=>h.relation==='different-name')?'conflicts':incomplete?'incomplete':
+   traces.hits.length?'trace-review':'no-observed-conflicts',
+  coverage:incomplete?'partial':'observed-component-pads-and-top-lines',scope:'module-vs-fixed-template-pads-and-top-lines',drc:'not-run'};
 }

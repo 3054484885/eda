@@ -22,7 +22,7 @@ function project({component={},pad={},canvas={originX:0,originY:0},extra=''}={})
   row('COMPONENT','a',{x:100.0001,y:200,angle:-90,layerId:1,...component})+
   row('ATTR','fp',{parentId:'a',key:'Footprint',value:'f'})+
   row('PAD_NET',JSON.stringify(['PAD_NET','a','01','p']),{padNet:'GND'})+
-  row('LINE','l',{netName:'GND',startX:96.5434,startY:197.8766,endX:90,endY:197.8766,layerId:1})+
+  row('LINE','l',{netName:'GND',startX:96.5434,startY:197.8766,endX:90,endY:197.8766,layerId:1,width:1})+
   row('POUR','pour',{netName:'GND',layerId:1,path:[[0,0,'L',100,100]]})+extra));
 }
 test('PCB center transport preserves exact decimal integers and explicit profile without mutating observations',()=>{
@@ -108,7 +108,16 @@ test('moving excludes only selected instances; copying preserves colliding IDs a
  const prep=preparePcbCenters(board,'pcb',['a'],profile);
  const plan=x=>planRelativePlacement(prep,{anchor:'a',origin:[x,2000000],turn:0,bounds:[0,0,3000000,3000000],gap:1000},run);
  const original=plan(1000001),move=inspectBoardObstacles(board,'pcb','move',prep,original,run);
- assert.equal(move.state,'no-observed-conflicts');assert.equal(move.inventory.length,1);assert.equal(move.inventory[0].locked,true);
+ assert.equal(move.state,'trace-review');assert.equal(move.inventory.length,1);assert.equal(move.inventory[0].locked,true);
+ assert.equal(move.traces.hits[0].relation,'same-name');assert.equal(move.conflicts.length,0);
+ assert.equal(inspectBoardObstacles(board,'pcb','copy',prep,original,run).traces.hits[0].relation,'unmapped-copy');
+ const line={netName:'VCC',layerId:1,startX:86.5434,startY:187.8766,endX:106.5434,endY:207.8766,width:1,locked:true};
+ const target=project({pad,component:{locked:false},extra:row('LINE','diag',line)+row('LINE','bottom',{...line,layerId:2})+
+  row('LINE','bad',{...line,width:0})+row('LINE','missing',{...line,width:undefined})});
+ const moved=inspectBoardObstacles(target,'pcb','move',preparePcbCenters(target,'pcb',['a'],profile),original,run);
+ assert.equal(moved.state,'conflicts');assert.equal(moved.coverage,'partial');
+ assert.equal(moved.traces.excluded[0].id,'bottom');assert.deepEqual(moved.traces.missing.map(x=>x.id),['bad','missing']);
+ assert.ok(moved.traces.hits.some(h=>h.line_id==='diag'&&h.locked&&h.relation==='different-name'&&h.reason==='contact'));
  assert.equal(inspectBoardObstacles(board,'pcb','move',prep,plan(1200000),run).conflicts[0].fixed_pad,'["fixed","b","p"]');
  const copy=inspectBoardObstacles(board,'pcb','copy',prep,original,run);
  assert.equal(copy.conflicts[0].fixed_pad,'["fixed","a","p"]');

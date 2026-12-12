@@ -16,10 +16,13 @@ static void keys(const json& j,std::initializer_list<const char*> names){need(j.
 static long long integer(const json& j,long long low,long long high){need(j.is_number_integer()&&j>=low&&j<=high);return j.get<long long>();}
 static std::string text(const json& j,bool empty=false){need(j.is_string());auto s=j.get<std::string>();need((empty||!s.empty())&&s.size()<=512);return s;}
 static Point point(const json& j){need(j.is_array()&&j.size()==2);return {integer(j[0],-1000000000,1000000000),integer(j[1],-1000000000,1000000000)};}
+#include "trace-distance.hpp"
 // Doubled ticks keep odd diameters exact. A capsule is a segment plus a disk.
 static json clearance(const json& r){
- keys(r,{"schema_version","unit","bounds","gap","shapes"});
- need(integer(r.at("schema_version"),2,2)==2&&r.at("unit")=="pcb-mil-1e-4");
+ const bool traces=integer(r.at("schema_version"),2,3)==3;
+ if(traces)keys(r,{"schema_version","unit","bounds","gap","shapes","lines"});
+ else keys(r,{"schema_version","unit","bounds","gap","shapes"});
+ need(r.at("unit")=="pcb-mil-1e-4");
  const auto& b=r.at("bounds");need(b.is_array()&&b.size()==4);
  std::array<long long,4> box{};
  for(std::size_t i=0;i<4;i++)box[i]=2*integer(b[i],-1000000000,1000000000);
@@ -37,7 +40,7 @@ static json clearance(const json& r){
   const auto radius=type=="RECT"?0LL:std::min(w,h);
   extents.push_back({x-w,y-h,x+w,y+h});
   if(x-w<box[0]||y-h<box[1]||x+w>box[2]||y+h>box[3])outside.push_back(prior.size());
-  for(std::size_t i=0;i<prior.size();++i){
+  for(std::size_t i=0;!traces&&i<prior.size();++i){
    const auto& a=prior[i];const auto rad=radius+a.radius;
    const auto dx=std::max(0LL,std::abs(x-a.x)-(w-radius)-a.w);
    const auto dy=std::max(0LL,std::abs(y-a.y)-(h-radius)-a.h);
@@ -48,6 +51,24 @@ static json clearance(const json& r){
    }
   }
   prior.push_back({x,y,w-radius,h-radius,radius});
+ }
+ if(traces){
+  const auto& lines=r.at("lines");need(lines.is_array()&&lines.size()<=8192&&lines.size()*prior.size()<=8388608);
+  for(std::size_t j=0;j<lines.size();++j){
+   const auto& line=lines[j];keys(line,{"id","start","end","width"});need(seen.insert(text(line.at("id"))).second);
+   auto a=point(line.at("start")),b2=point(line.at("end"));need(a!=b2);
+   const auto width=integer(line.at("width"),1,100000000);
+   for(int k=0;k<2;++k){a[k]*=2;b2[k]*=2;need(std::abs(a[k]-b2[k])<=800000000);}
+   for(std::size_t i=0;i<prior.size();++i){
+    const auto& p=prior[i];const auto rad=p.radius+width;
+    const auto distance=[&](long long limit){return compareTrace(a,b2,{p.x,p.y},{p.w,p.h},limit);};
+    const bool contact=distance(rad)<=0;
+    if(contact||(gap&&distance(rad+gap)<0)){
+     need(pairs.size()<65536);pairs.push_back({i,j,contact?"contact":"below-gap"});
+    }
+   }
+  }
+  return {{"kind","pcb-trace-clearance"},{"pads",prior.size()},{"lines",lines.size()},{"pairs",pairs}};
  }
  return {{"kind","pcb-pad-clearance"},{"extents_x2",extents},{"outside",outside},{"pairs",pairs}};
 }
@@ -64,7 +85,7 @@ int main(){
    else if(e==json::parse_event_t::object_end||e==json::parse_event_t::array_end){need(!frames.empty());frames.pop_back();}return true;
   };
   auto r=json::parse(input,callback);
-  if(r.contains("schema_version")&&r.at("schema_version")==2){std::cout<<clearance(r).dump()<<'\n';return 0;}
+  if(r.contains("schema_version")&&(r.at("schema_version")==2||r.at("schema_version")==3)){std::cout<<clearance(r).dump()<<'\n';return 0;}
   keys(r,{"schema_version","unit","frame","tolerance","pads","endpoints"});
   need(r["schema_version"].is_number_integer()&&r["schema_version"]==1);
   need(r["unit"]=="pcb-mil-1e-4"&&r["frame"]=="explicit-cartesian");
