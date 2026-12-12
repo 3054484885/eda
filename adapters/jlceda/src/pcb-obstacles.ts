@@ -80,15 +80,40 @@ export function inspectBoardObstacles(project:BoundProject,uuid:string,mode:'mov
   }
  }
  const moving=new Set(local.shapes.map(s=>s.id));
- const combined=inspectShapes([...local.shapes,...fixed],placement.target.bounds,local.gap,run);
+ const sources=[],viaShapes:Shape[]=[],viaMissing=[];
+ for(const atom of doc.atoms){
+  if(atom.deleted||atom.type!=='VIA')continue;
+  const d=atom.data??{},source={id:atom.id,line:atom.line,rule:d.ruleName??null,type:d.viaType??null,
+   net:typeof d.netName==='string'?d.netName:null,locked:typeof d.locked==='boolean'?d.locked:null};
+  const x=pcbCoordinateTicks(d.centerX),y=pcbCoordinateTicks(d.centerY);
+  const hole=pcbCoordinateTicks(d.holeDiameter),outer=pcbCoordinateTicks(d.viaDiameter);
+  if(d.viaType!=='NORMAL'||d.ruleName!==''||d.layerId!=null||d.parentId!=null||
+     (d.partitionId!=null&&d.partitionId!=='')||d.unusedInnerLayers!==undefined&&
+     (!Array.isArray(d.unusedInnerLayers)||d.unusedInnerLayers.length)){
+   viaMissing.push({...source,issue:'unresolved-via-span'});continue;
+  }
+  if(x===null||y===null||!hole||hole<0||!outer||outer<=hole||outer>1e8){
+   viaMissing.push({...source,issue:'unsupported-via-geometry'});continue;
+  }
+  const id=JSON.stringify(['via',atom.id]);
+  sources.push({...source,shape_id:id,hole_ticks:hole});
+  viaShapes.push({id,center:[x,y],size:[outer,outer],angle:0,type:'ELLIPSE'});
+ }
+ const viaIds=new Map(sources.map(s=>[s.shape_id,s]));
+ const combined=inspectShapes([...local.shapes,...fixed,...viaShapes],placement.target.bounds,local.gap,run);
  const projected=new Set(through_holes.map(p=>p.id));
- const conflicts=combined.pairs.filter(p=>moving.has(p.a)&&!moving.has(p.b))
+ const hits=combined.pairs.filter(p=>moving.has(p.a)&&viaIds.has(p.b)).map(p=>{
+  const via=viaIds.get(p.b)!;
+  return {module_pad:p.a,via_id:via.id,reason:p.reason,locked:via.locked,target_net:via.net};
+ });
+ const vias={sources,shapes:viaShapes,missing:viaMissing,hits,model:'filled-normal-via-top-envelope'};
+ const conflicts=combined.pairs.filter(p=>moving.has(p.a)&&!moving.has(p.b)&&!viaIds.has(p.b))
   .map(p=>({module_pad:p.a,fixed_pad:p.b,reason:p.reason,basis:projected.has(p.b)?'filled-through-envelope':'top-pad'}));
  const traces=inspectTraces(doc,mode,local.shapes,new Map(placement.pads.map(p=>[p.id,p.source_net])),placement.target.bounds,local.gap,run);
- const incomplete=missing.length||traces.missing.length;
- return {mode,board:binding.board,pcb_uuid:uuid,path:binding.path,sha256,inventory,fixed,through_holes,missing,conflicts,traces,
+ const incomplete=missing.length||traces.missing.length||viaMissing.length;
+ return {mode,board:binding.board,pcb_uuid:uuid,path:binding.path,sha256,inventory,fixed,through_holes,missing,conflicts,traces,vias,
   folder_inventory:'manifest' in project?project.inventory:undefined,
-  state:conflicts.length||traces.hits.some(h=>h.relation==='different-name')?'conflicts':incomplete?'incomplete':
+  state:conflicts.length||hits.length||traces.hits.some(h=>h.relation==='different-name')?'conflicts':incomplete?'incomplete':
    traces.hits.length?'trace-review':'no-observed-conflicts',
-  coverage:incomplete?'partial':'observed-component-pads-and-top-lines',scope:'module-vs-fixed-template-pads-and-top-lines',drc:'not-run'};
+  coverage:incomplete?'partial':'observed-component-pads-top-lines-and-normal-vias',scope:'module-vs-fixed-template-pads-top-lines-and-normal-vias',drc:'not-run'};
 }

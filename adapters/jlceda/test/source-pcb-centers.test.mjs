@@ -127,6 +127,26 @@ test('moving excludes only selected instances; copying preserves colliding IDs a
  assert.equal(partial.state,'incomplete');assert.equal(partial.missing.length,1);
 });
 
+test('normal vias obstruct even same-net pads; unsupported spans and invalid drills stay visible',()=>{
+ const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=r=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(r),encoding:'utf8',windowsHide:true}).stdout);
+ const pad={padAngle:0,hole:null,specialPad:[],padType:'NORMAL',defaultPad:{padType:'ELLIPSE',width:2,height:2}};
+ const via={viaType:'NORMAL',ruleName:'',centerX:96.5434,centerY:197.8766,holeDiameter:3,viaDiameter:4,netName:'GND',locked:true};
+ const check=extra=>{
+  const board=project({pad,component:{locked:false},extra});
+  const prep=preparePcbCenters(board,'pcb',['a'],profile);
+  const at=planRelativePlacement(prep,{anchor:'a',origin:[1000001,2000000],turn:0,bounds:[0,0,3000000,3000000],gap:1000},run);
+  return inspectBoardObstacles(board,'pcb','move',prep,at,run);
+ };
+ const result=check(row('VIA','center',via)+row('VIA','near',{...via,centerX:99.6433})+row('VIA','exact',{...via,centerX:99.6434}));
+ assert.equal(result.state,'conflicts');assert.equal(result.conflicts.length,0);
+ assert.deepEqual(result.vias.hits.map(h=>[h.via_id,h.reason,h.locked,h.target_net]),[['center','contact',true,'GND'],['near','below-gap',true,'GND']]);
+ const partial=check(row('VIA','blind',{...via,viaType:'BLIND'})+row('VIA','rule',{...via,ruleName:'custom'})+
+  row('VIA','bad',{...via,holeDiameter:4})+row('VIA','absent',{...via,holeDiameter:undefined}));
+ assert.equal(partial.state,'incomplete');assert.equal(partial.vias.shapes.length,0);
+ assert.deepEqual(partial.vias.missing.map(v=>v.id),['blind','rule','bad','absent']);
+});
+
 test('center CLI protects inputs and refuses duplicate profile keys and existing report',async()=>{
  const dir=await mkdtemp(fileURLToPath(new URL('../../../.runtime/pcb-centers-test-',import.meta.url)));
  try{

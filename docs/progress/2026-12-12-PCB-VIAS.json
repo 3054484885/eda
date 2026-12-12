@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-VIAS",
+  "title": "复用模块与目标板普通通孔的顶层占位检查",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 复用及增量改版前筛查，输入为专业版工程和指定放置方案。",
+  "work_completed": ["保留活动过孔的来源、规则、网名和锁定信息，使用 C++20 几何内核核对模块焊盘与普通通孔外径。"],
+  "problems": ["过孔跨度依赖规则，不能按单个 layerId 判断；同网也不能自动允许盘中孔。"],
+  "solutions": ["只为默认普通通孔建立填实圆形占位。无法解释的跨度与无效孔径分列缺口。命中独立报告并阻止无冲突判定。"],
+  "validation": ["真实样板 489 个过孔逐行核对 ID、网名、中心、孔径及外径。22 个焊盘，6 mil；原位移动与复制均无过孔命中，平移旋转 90 度后 1 对接触、3 对间距不足。按浮点距离独立复算三组全部 32274 对，命中一致。私有证据 .runtime/pcb-vias-{move,copy,rotated}.json。", "TypeScript 编译通过，Node 227 项通过。含锁定同网、阈值、盲孔、非空规则与无效孔径。Python 585 项通过，缺 ngspice47 跳过 1 项。见 .runtime/pcb-vias-{node,python}.log。"],
+  "remaining_limits": ["填实占位可能多报，不证明电气连接。未覆盖自定义跨度、实际板框、覆铜、过孔迁移、宿主保存重开、保锁和 DRC。"],
+  "research_basis": ["DocEDA 启发来源与派生结构关联；TPcbVia 格式用于字段解释。保守占位是工程策略，未由论文验证。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/source-pcb-centers-v1.md", "adapters/jlceda/src/pcb-obstacles.ts", "adapters/jlceda/test/source-pcb-centers.test.mjs"],
+  "next_goals": ["样板 14 条 POUR 仅匹配 13 条 POURED，顶层缺一项。区分区域与实际填充，再验证板框、迁移和专业版回读。"]
+}
