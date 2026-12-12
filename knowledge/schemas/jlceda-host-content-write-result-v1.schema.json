@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-host-content-write-result:v1",
+  "title": "嘉立创 EDA 宿主内容写入结果",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "state", "plan_id", "preflight", "phases", "unknowns", "limits"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "jlceda-host-content-write-result"},
+    "state": {"enum": ["unsupported", "write-attempted", "memory-changed", "save-confirmed", "reopen-confirmed", "readback-matched", "incomplete"]},
+    "plan_id": {"type": "string", "minLength": 1},
+    "preflight": {
+      "type": "object", "additionalProperties": false,
+      "required": ["connector", "windows", "project_identity", "target_identity"],
+      "properties": {
+        "connector": {"enum": ["connected", "missing", "unknown"]},
+        "windows": {"type": "integer", "minimum": 0},
+        "project_identity": {"enum": ["matched", "mismatched", "unknown"]},
+        "target_identity": {"enum": ["matched", "mismatched", "unknown"]}
+      }
+    },
+    "phases": {
+      "type": "object", "additionalProperties": false,
+      "required": ["write", "memory", "save", "reopen", "readback"],
+      "properties": {
+        "write": {"enum": ["not-run", "attempted", "failed"]},
+        "memory": {"enum": ["not-run", "matched", "different", "unknown"]},
+        "save": {"enum": ["not-run", "matched", "different", "unknown"]},
+        "reopen": {"enum": ["not-run", "matched", "different", "unknown"]},
+        "readback": {"enum": ["not-run", "matched", "different", "unknown"]}
+      }
+    },
+    "unknowns": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "limits": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}
