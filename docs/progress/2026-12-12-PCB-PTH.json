@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-PTH",
+  "title": "多层孔顶层占位与独立目录工程放置对照",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 模块复用和增量改版前的离线几何检查。",
+  "work_completed": ["源和目标均支持专业版目录工程与 EPRU，复查完整目录；固定障碍增加多层金属化孔顶层保守投影。"],
+  "problems": ["原样板漏查 38 个多层焊盘；两个独立目录工程的空换脚分类、封装图元锁定和零尺寸圆孔使原检查排除全部 15 个焊盘。"],
+  "solutions": ["按专业版格式区分锁定和覆盖，仅固定障碍接受明确未换脚的空分类；孔按填实外包络检查并标明冲突依据。"],
+  "validation": ["6 mil 同板对照：34 圆孔、4 槽孔，2 个带偏移。移动检查 257 个固定焊盘，原位 0 对、平移旋转 1 对；复制检查 279 个，原位 22 对。私有证据 .runtime/pcb-pth-{move,copy,rotated}.json。", "EPRU 三件模块对照独立 SHTC3 与 PCB smoke 目录工程，分别读取 11 和 4 个固定焊盘。远离时均 0 对；将首个模块焊盘与首个固定焊盘对中后分别 4、2 对冲突，均包含指定对。见 .runtime/pcb-pth-{final,hit}-{sht,smoke}.json。", "TS 构建通过，Node 226 项通过，Python 584 项通过、缺 ngspice47 跳过 1 项，见 .runtime/pcb-pth-{node,python}.log。"],
+  "remaining_limits": ["对中是受控实验，未验证实际板框、布线、覆铜、内层、自动模块发现、专业版写入保存重开、DRC、保锁改版或四层电源板制造。"],
+  "research_basis": ["DocEDA 启发关联来源与派生结构。孔投影与目录一致性是工程选择，未由论文验证。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/source-pcb-centers-v1.md", "adapters/jlceda/src/pcb-obstacles.ts", "adapters/jlceda/src/project-inventory.ts", "adapters/jlceda/test/source-pcb-centers.test.mjs"],
+  "next_goals": ["引入目标走线及实际板框，验证专业版写入、锁定约束与重开后 DRC。"]
+}

@@ -138,3 +138,22 @@ test('center CLI protects inputs and refuses duplicate profile keys and existing
   assert.equal(await readFile(input,'utf8'),bytes);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+test('fixed plated envelopes retain drill provenance, cover offsets and reject invalid geometry',()=>{
+ const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=r=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(r),encoding:'utf8',windowsHide:true}).stdout);
+ const pad={padAngle:0,hole:null,specialPad:[],padType:'NORMAL',defaultPad:{padType:'ELLIPSE',width:2,height:2}};
+ const prep=preparePcbCenters(project({pad,component:{locked:false}}),'pcb',['a'],profile);
+ const original=planRelativePlacement(prep,{anchor:'a',origin:[1000001,2000000],turn:0,bounds:[0,0,3000000,3000000],gap:0},run);
+ const slot={...pad,layerId:12,hole:{holeType:'SLOT',width:6,height:2},relativeAngle:90,plated:true,padOffsetX:0,padOffsetY:0,
+  defaultPad:{padType:'OVAL',width:4,height:8}};
+ const check=(edit={},component={})=>inspectBoardObstacles(project({pad:{...slot,...edit},component:{footprintPrimitives:true,
+  pinSwap:false,pinSwapInfo:{ap:{pinClass:'',differentialPairClass:''}},...component}}),'pcb','copy',prep,original,run);
+ assert.equal(check().conflicts[0].basis,'filled-through-envelope');
+ const offset=check({hole:{holeType:'ROUND',width:2,height:2},padOffsetX:-0.1,padOffsetY:0.2});
+ assert.deepEqual(offset.fixed[0].size,[46000,86000]);assert.equal(offset.through_holes[0].layer,12);
+ for(const edit of [{relativeAngle:0},{plated:false},{padOffsetX:2},{layerId:2},{specialPad:[{}]},
+  {hole:{holeType:'ROUND',width:2,height:1}},{hole:{holeType:'ROUND',width:0,height:0}}])assert.equal(check(edit).state,'incomplete');
+ assert.equal(check({},{pinSwap:true}).state,'incomplete');
+ assert.equal(check({},{footprintPrimitives:false}).state,'incomplete');
+ assert.equal(check({layerId:1,hole:{holeType:'ROUND',width:0,height:0}}).conflicts[0].basis,'top-pad');
+});

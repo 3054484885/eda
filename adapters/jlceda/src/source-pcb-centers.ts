@@ -38,8 +38,10 @@ function prepareCenters(project:BoundProject,pcbUuid:string,componentIds:unknown
   if(typeof d.angle!=='number'||!Number.isInteger(d.angle)||d.angle%90!==0||Math.abs(d.angle)>3600)issues.push('non-cardinal-angle');
   const known=new Set(['partitionId','groupId','layerId','x','y','angle','attrs','locked','zIndex','footprintPrimitives','specialColor','pinSwap','pinSwapInfo']);
   if(Object.keys(d).some(k=>!known.has(k)))issues.push('uninterpreted-instance-field');
+  const emptyClasses=fixed&&d.pinSwap===false&&object(d.pinSwapInfo)&&Object.values(d.pinSwapInfo).every(v=>
+    object(v)&&Object.keys(v).length===2&&v.pinClass===''&&v.differentialPairClass==='');
   if((Object.hasOwn(d,'pinSwap')&&d.pinSwap!==false)||
-    (Object.hasOwn(d,'pinSwapInfo')&&(!object(d.pinSwapInfo)||Object.keys(d.pinSwapInfo).length)))issues.push('uninterpreted-pin-swap');
+    (Object.hasOwn(d,'pinSwapInfo')&&!emptyClasses&&(!object(d.pinSwapInfo)||Object.keys(d.pinSwapInfo).length)))issues.push('uninterpreted-pin-swap');
   const library=module.library_documents.find(l=>l.document.uuid===c.footprint.reference.value);
   const canvases=library?.document.atoms.filter(a=>!a.deleted&&a.type==='CANVAS')??[];
   if(canvases.length!==1||canvases[0]!.data?.originX!==0||canvases[0]!.data?.originY!==0)issues.push('unproved-footprint-origin');
@@ -49,7 +51,7 @@ function prepareCenters(project:BoundProject,pcbUuid:string,componentIds:unknown
    const id=JSON.stringify([c.component.id,p.atom.id]),q=p.atom.data??{},px=scaled(q.centerX),py=scaled(q.centerY);
    const problems=[...issues];
    if(px===null||py===null)problems.push('unsupported-local-coordinate');
-   if(q.layerId!==1)problems.push('non-top-template-pad');
+   if(q.layerId!==1&&!(fixed&&q.layerId===12))problems.push('non-top-template-pad');
    if(!fixed&&p.state!=='named-declaration')problems.push(p.state);
    if(!fixed&&module.unresolved.some(u=>'pad_id' in u&&u.component_id===c.component.id&&u.pad_id===p.atom.id))problems.push('unresolved-pad-identity');
    const overrides=module.remaining_board_atoms.filter(a=>a.atom.data?.parentId===c.component.id||a.atom.data?.parentId===c.component.id+'-'+p.atom.id);

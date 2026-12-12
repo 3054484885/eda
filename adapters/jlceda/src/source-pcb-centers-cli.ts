@@ -1,6 +1,9 @@
 /** Offline source -> bounded native center transform, with private evidence only. */
 import {open,realpath} from 'node:fs/promises';
-import {basename,dirname,resolve,relative,isAbsolute} from 'node:path';
+import {basename,dirname,resolve} from 'node:path';
+import {inventory} from './project-inventory.js';
+import {observeProject} from './source-project.js';
+import {within} from './source-preflight.js';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {parseEnvelope,requireDPath} from './probe.js';
@@ -10,7 +13,18 @@ import {preparePcbCenters} from './source-pcb-centers.js';
 import {inspectBoardObstacles} from './pcb-obstacles.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
 import {planRelativePlacement,type ClearanceRequest} from './pcb-relative.js';
-const within=(parent:string,child:string)=>{const r=relative(parent,child);return r===''||(!r.startsWith('..')&&!isAbsolute(r));};
+async function readBoard(path:string,output:string){
+ const input=await readSourceInput(path,16*1024*1024),root=dirname(input.path),name=basename(input.path);
+ if(within(root,output))throw new Error('Output overlaps board input');
+ if(!name.endsWith('.eprj3'))return {project:observeBundle(name,input.bytes),recheck:()=>recheckSourceInput(input)};
+ const files=await inventory(root);
+ if(!files.get(name)?.equals(input.bytes))throw new Error('Manifest changed before inventory');
+ return {project:observeProject(name,files),recheck:async()=>{
+  const after=await inventory(root);
+  if(files.size!==after.size||[...files].some(([key,b])=>!after.get(key)?.equals(b)))throw new Error('Project changed during observation');
+  await recheckSourceInput(input);
+ }};
+}
 async function main(){
  const args=process.argv.slice(2),allowed=['--input','--pcb','--components','--profile','--kernel','--output','--placement','--obstacles','--target-input','--target-pcb'];
  const opts=new Map<string,string>();for(let i=0;i<args.length;i+=2){const k=args[i]!,v=args[i+1]!;
@@ -19,13 +33,13 @@ async function main(){
  if(allowed.slice(0,6).some(k=>!opts.has(k))||(mode&&(!opts.has('--placement')||!['move','copy'].includes(mode)))||
     ['--target-input','--target-pcb'].some(k=>opts.has(k)!==(mode==='copy')))throw new Error('Invalid PCB input or obstacle mode');
  requireDPath(await realpath(process.cwd()));for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
- const source=await readSourceInput(opts.get('--input')!,16*1024*1024),profile=await readSourceInput(opts.get('--profile')!,65536);
+ const profile=await readSourceInput(opts.get('--profile')!,65536);
  const kernel=await readSourceInput(opts.get('--kernel')!,16*1024*1024);
  const target=requireDPath(opts.get('--output')!),output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
- if(within(dirname(source.path),output)||within(dirname(kernel.path),output)||output.toLowerCase()===profile.path.toLowerCase())throw new Error('Output overlaps input');
+ if(within(dirname(kernel.path),output)||output.toLowerCase()===profile.path.toLowerCase())throw new Error('Output overlaps input');
  const decoded=new TextDecoder('utf-8',{fatal:true}).decode(profile.bytes);JSON.parse(decoded);
  const convention=parseEnvelope('{"ok":true,"value":'+decoded+'}');
- const project=observeBundle(basename(source.path),source.bytes);
+ const source=await readBoard(opts.get('--input')!,output),project=source.project;
  const preparation=preparePcbCenters(project,opts.get('--pcb')!,JSON.parse(opts.get('--components')!),convention);
  function execute(request:typeof preparation.request|ClearanceRequest){
  const payload=JSON.stringify(request);
@@ -43,15 +57,15 @@ async function main(){
   const text=new TextDecoder('utf-8',{fatal:true}).decode(placementFile.bytes);JSON.parse(text);
   placement=planRelativePlacement(preparation,parseEnvelope('{"ok":true,"value":'+text+'}'),r=>execute(r).result);
   if(mode==='move'||mode==='copy'){
-   const dest=mode==='copy'?await readSourceInput(opts.get('--target-input')!,16*1024*1024):null;
-   if(dest&&within(dirname(dest.path),output))throw new Error('Output overlaps target');
-   obstacles=inspectBoardObstacles(dest?observeBundle(basename(dest.path),dest.bytes):project,
+   const dest=mode==='copy'?await readBoard(opts.get('--target-input')!,output):null;
+   obstacles=inspectBoardObstacles(dest?.project??project,
     opts.get('--target-pcb')??opts.get('--pcb')!,mode,preparation,placement,r=>execute(r).result);
-   if(dest)await recheckSourceInput(dest);
+   await dest?.recheck();
   }
   await recheckSourceInput(placementFile);
  }
- for(const input of [source,profile,kernel])await recheckSourceInput(input);
+ await source.recheck();
+ for(const input of [profile,kernel])await recheckSourceInput(input);
  const sha=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');
  const report={schema_version:1,kind:'jlceda-source-pcb-center-observation',preparation,result,validation,
   placement,obstacles,execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
