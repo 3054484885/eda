@@ -8,10 +8,11 @@ import {observeBundle} from './source-bundle.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {preparePcbCenters} from './source-pcb-centers.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
+import {planRelativePlacement} from './pcb-relative.js';
 const within=(parent:string,child:string)=>{const r=relative(parent,child);return r===''||(!r.startsWith('..')&&!isAbsolute(r));};
 async function main(){
- const args=process.argv.slice(2),allowed=['--input','--pcb','--components','--profile','--kernel','--output'];
- if(args.length!==12)throw new Error('Required: --input EPRU --pcb UUID --components JSON_ARRAY --profile JSON --kernel EXE --output FRESH_JSON');
+ const args=process.argv.slice(2),allowed=['--input','--pcb','--components','--profile','--kernel','--output','--placement'];
+ if(args.length!==(args.includes('--placement')?14:12))throw new Error('Required: --input EPRU --pcb UUID --components JSON_ARRAY --profile JSON --kernel EXE --output FRESH_JSON [--placement JSON]');
  const opts=new Map<string,string>();for(let i=0;i<args.length;i+=2){const k=args[i]!,v=args[i+1]!;
   if(!allowed.includes(k)||opts.has(k)||!v)throw new Error('Invalid PCB centers CLI option');opts.set(k,v);}
  requireDPath(await realpath(process.cwd()));for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
@@ -22,17 +23,29 @@ async function main(){
  const decoded=new TextDecoder('utf-8',{fatal:true}).decode(profile.bytes);JSON.parse(decoded);
  const convention=parseEnvelope('{"ok":true,"value":'+decoded+'}');
  const preparation=preparePcbCenters(observeBundle(basename(source.path),source.bytes),opts.get('--pcb')!,JSON.parse(opts.get('--components')!),convention);
- const payload=JSON.stringify(preparation.request);
+ function execute(request:typeof preparation.request){
+ const payload=JSON.stringify(request);
  if(Buffer.byteLength(payload)>4*1024*1024)throw new Error('PCB centers request byte budget exceeded');
  const run=spawnSync(kernel.path,[],{input:payload,encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,windowsHide:true,cwd:dirname(kernel.path)});
  if(run.error||run.status!==0||run.stderr)throw new Error('PCB center kernel failed');
  JSON.parse(run.stdout);const result=parseEnvelope('{"ok":true,"value":'+run.stdout+'}');
+ return {payload,result,stdout:run.stdout};
+ }
+ const {payload,result,stdout}=execute(preparation.request);
  const validation=validatePcbCenterResult(result,preparation.request);
+ const placementFile=opts.has('--placement')?await readSourceInput(opts.get('--placement')!,65536):null;
+ let placement;
+ if(placementFile){
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(placementFile.bytes);JSON.parse(text);
+  placement=planRelativePlacement(preparation,parseEnvelope('{"ok":true,"value":'+text+'}'),r=>execute(r).result);
+  await recheckSourceInput(placementFile);
+ }
  for(const input of [source,profile,kernel])await recheckSourceInput(input);
  const sha=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');
  const report={schema_version:1,kind:'jlceda-source-pcb-center-observation',preparation,result,validation,
-  execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
-   request_sha256:sha(payload),response_sha256:sha(run.stdout)},host_write:'not-run',engineering_verified:false};
+  placement,execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
+   placement_sha256:placementFile?sha(placementFile.bytes):undefined,
+   request_sha256:sha(payload),response_sha256:sha(stdout)},host_write:'not-run',engineering_verified:false};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}
  console.log(JSON.stringify({output,summary:preparation.summary,validation}));
 }

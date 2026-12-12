@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {observeBundle} from '../build/source-bundle.js';
 import {preparePcbCenters} from '../build/source-pcb-centers.js';
 import {validatePcbCenterResult} from '../build/pcb-center-result.js';
+import {planRelativePlacement} from '../build/pcb-relative.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
 const head=(type,id)=>row('DOCHEAD',null,{docType:type,uuid:id,client:'fixture'});
 const profile={schema_version:1,convention:'top-origin-plus-ccw-local',evidence:'synthetic test convention, not a host measurement'};
@@ -65,6 +66,26 @@ test('actual C++ consumes source transport and reports exact center evidence wit
   o=>o.rows[0].same_net_exact[0].endpoint_id='absent',o=>o.electrical_connectivity='verified']){
   const bad=structuredClone(result);edit(bad);assert.throws(()=>validatePcbCenterResult(bad,r.request));
  }
+});
+
+test('relative placement rotates around the chosen instance and checks every center',()=>{
+ const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=request=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(request),encoding:'utf8',windowsHide:true}).stdout);
+ const prepare=(component={},x=110.0001)=>preparePcbCenters(project({component:{locked:false,...component},extra:
+  row('COMPONENT','b',{x,y:200,angle:-90,layerId:1,locked:false})+
+  row('ATTR','fp2',{parentId:'b',key:'Footprint',value:'f'})+
+  row('PAD_NET',JSON.stringify(['PAD_NET','b','01','p']),{padNet:'GND'})}),'pcb',['a','b'],profile);
+ const target={anchor:'b',origin:[0,0],turn:90,bounds:[-200000,-200000,200000,200000]};
+ const prep=prepare(),r=planRelativePlacement(prep,target,run);
+ assert.deepEqual(r.placements.map(p=>p.target_origin),[[0,-100000],[0,0]]);
+ assert.deepEqual(r.pads.map(p=>p.target_center),[[21234,-134567],[21234,-34567]]);
+ assert.equal(r.routing,'not-transferred');
+ assert.throws(()=>planRelativePlacement(prepare({locked:true}),target,run),/Locked/);
+ assert.throws(()=>planRelativePlacement(prepare({},100.0001),target,run),/Coincident/);
+ assert.throws(()=>planRelativePlacement(prep,{...target,bounds:[-200000,-100000,200000,200000]},run),/outside/);
+ assert.throws(()=>planRelativePlacement(prep,{...target,anchor:'missing'},run),/Anchor/);
+ for(const edit of [{turn:45},{origin:[0,0.5]},{bounds:[0,0,0,1]},{unknown:true}])
+  assert.throws(()=>planRelativePlacement(prep,{...target,...edit},run),/Invalid PCB target/);
 });
 
 test('center CLI protects inputs and refuses duplicate profile keys and existing report',async()=>{

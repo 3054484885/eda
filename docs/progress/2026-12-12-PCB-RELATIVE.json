@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-RELATIVE",
+  "title": "按锚点旋转和平移专业版 PCB 顶层模块布局",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "M4 开源布局复用候选，未达到可编辑四层板和保锁改版验收。",
+  "work_completed": ["专业版 PCB 中心分析支持目标 JSON，输出各实例新位置、角度和焊盘中心。"],
+  "problems": ["整体旋转时必须同时改变实例位置和封装朝向，单独搬动器件原点会丢失焊盘几何关系。"],
+  "solutions": ["通过 C++20 内核先旋转相对锚点的偏移，再按新朝向变换局部焊盘。拒绝锁定、中心越界、中心重合及不完整源模块。"],
+  "validation": ["真实样板手选 U5、D6、U9，以 U5 为锚点逆时针旋转 90 度。22 个目标中心与直接旋转源中心逐点一致。私有输入与输出 .runtime/pcb-relative-{target,result}-v1.json。", "TypeScript 构建通过，Node 224 项通过，Python 583 项通过，缺 ngspice 47 跳过 1 项。日志 .runtime/pcb-relative-{node,python}.log。"],
+  "remaining_limits": ["仅顶层正交旋转，坐标约定未获宿主验证。尚未检查封装外形、目标板障碍和间距，未迁移走线、写入工程、重开或执行 DRC。"],
+  "research_basis": ["DocEDA 启发区分来源及派生表示；刚体变换和边界判断是工程选择。"],
+  "architecture_refs": ["docs/architecture/development-plan.md"],
+  "evidence_refs": ["docs/eda/source-pcb-centers-v1.md", "adapters/jlceda/src/pcb-relative.ts", "adapters/jlceda/src/source-pcb-centers-cli.ts", "adapters/jlceda/test/source-pcb-centers.test.mjs"],
+  "next_goals": ["增加焊盘形状及间距检查，结合目标库核对和专业版回读验证迁移。"]
+}
