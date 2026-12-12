@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "SOURCE-LABELS",
+  "title": "实例和符号模板标签来源补全",
+  "date": "2026-12-12",
+  "status": "in_progress",
+  "scope": "修正仅查实例的来源缺口，为模块边界提供模板/实例名称证据，不推断继承或全局网络。",
+  "work_completed": [
+    "observeCorrespondence保留实例Name/Global Net Name/_NETLABEL_的独立与内嵌声明，新增模板声明和精确部件目标分类。",
+    "source-endpoints和contacts传递标签来源与逐PIN导线组关联，不修改有效名或合并网络。",
+    "真实补出64个实例模板非空全局名称来源，全部与几何关联WIRE的NET名称相等。"
+  ],
+  "problems": [
+    "前次预查仅覆盖实例null/空属性，遗漏符号模板内非空Global Net Name，不能据此说工程没有标签证据。",
+    "旧模板属性parentId为空但partId有值，不能按现代parentId部件规则丢弃；定位字段也可能冲突。"
+  ],
+  "solutions": [
+    "实例与模板完全分层保留，明确补正旧预查范围，不覆盖历史记录。",
+    "目标分现代部件/旧根部件/无作用域/其他未知/冲突，原始来源回链；继承/作用域保持未验证。"
+  ],
+  "validation": [
+    "TypeScript构建通过；最终Node全量146项通过、0失败0跳过，16417.5684毫秒，日志.runtime/source-labels-publish-node-tests.txt；含未找到所选PART不认定目标。",
+    "真实125实例展开64模板声明：GND42、+3V3 17、VBUS3、+5V2，均旧根部件定位。",
+    "64模板非空名称均与其引脚接触WIRE的单条非空NET声明相等；不证明电气全局等价。",
+    "Python全量548项运行、547通过、1跳过、0失败，302.233秒；私有日志.runtime/source-labels-python-tests.txt。",
+    "根实际核对64条模板声明的来源行、值和原件SHA256一致，私有labels-integrity.json；不代表继承/作用域验收。"
+  ],
+  "remaining_limits": [
+    "未验证模板继承、现代/旧格式解码优先级、标签/端口类别与跨页作用域。",
+    "没有自动模块提取、PCB迁移、宿主生成保存重开、ERC/DRC及四层闭环。",
+    "无有效独立AI复审或人审，新报告未入库；原始工程/完整私有报告不公开。"
+  ],
+  "research_basis": [
+    "DocEDA/Hardware Descriptions启发结构和来源分离，字段继承/分类是工程策略而非论文验证结果。",
+    "MuaLLM/BEIR/Lost in the Middle检索与上下文实验另验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-label-claims-v1.md",
+    "adapters/jlceda/src/source-correspondence.ts",
+    "adapters/jlceda/src/source-endpoints.ts",
+    "adapters/jlceda/src/source-contacts.ts",
+    "adapters/jlceda/test/source-endpoints.test.mjs"
+  ],
+  "next_goals": [
+    "核查有明确标签/端口类型的跨页工程和宿主导出，验证网络作用域。",
+    "推进基于网表候选的模块边界与几何保留提取，再接可编辑工程生成和PCB迁移。"
+  ]
+}

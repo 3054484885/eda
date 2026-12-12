@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-12 [标签模板来源](../eda/source-label-claims-v1.md)补正前次仅查实例：真实64个实例模板有非空Global Net Name，均与所接WIRE名称相等。实例null不覆盖，继承/作用域未验证，见[SOURCE-LABELS](../progress/2026-12-12-SOURCE-LABELS.md)。
+
 2026-12-12 [WIRE几何v4](../eda/source-wire-geometry-v4.md)正式C++计算组内分量和跨组交叉；真实176组单分量、30内部交叉，不合并电气网络。见[SOURCE-WIRE-GEOMETRY](../progress/2026-12-12-SOURCE-WIRE-GEOMETRY.md)。
 
 2026-12-12 [PIN-WIRE接触候选](../eda/source-wire-contacts-v1.md)新增按来源组聚合，真实302条关联、176WIRE、48同名组集合不合并；NET未知/空/冲突和NC并存保留。未证明连续性/电气网络，见[SOURCE-CONTACTS](../progress/2026-12-12-SOURCE-CONTACTS.md)。

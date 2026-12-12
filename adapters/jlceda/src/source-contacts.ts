@@ -50,6 +50,9 @@ export function observeSourceContacts(preparation:Preparation,result:unknown){
   const name=g.net.value!,ids=names.get(name)??[];ids.push(g.id);names.set(name,ids);
  }
  return {schema_version:1,kind:'jlceda-source-wire-contact-candidates',selection:preparation.selection,pins,groups,
+  label_components:preparation.components.map(c=>({component_source:c.source,claims:c.labels,
+   pin_contacts:c.pins.map(p=>({pin_id:p.id,groups:pins.find(x=>x.id===p.id)!.contacts.map(g=>g.group)})),
+   application:'not-applied'})),
   cross_group_intersections:geometry?.cross_group_intersections.map(x=>({...x,a_source:lines.get(x.a_id)!.source,b_source:lines.get(x.b_id)!.source,
    electrical_junction:'not-inferred'}))??null,
   same_name_groups:[...names].filter(([,ids])=>ids.length>1).map(([name,ids])=>({name,groups:ids,scope:'unknown',merge:'not-applied'})),

@@ -67,6 +67,17 @@ function describeComponent(binding:Binding,doc:SourceDocument,component:Componen
   const footprint=resolveLibrary(binding,identifiers.footprint,'FOOTPRINT');
   const device=resolveLibrary(binding,identifiers.device,'DEVICE');
   const pins=symbolPins(binding,component,symbol),pads=footprintPads(binding,footprint);
+  const labelKeys=['Name','Global Net Name','_NETLABEL_'];
+  const templateLabels=symbol.document?active(symbol.document,'ATTR').filter(a=>labelKeys.includes(a.data?.key as string)).map(a=>{
+    const parent=a.data?.parentId,part=a.data?.partId,selected=pins.state==='observed-part'?component.data?.partId:undefined;
+    const target=typeof selected==='string'&&parent===selected&&Object.hasOwn(a.data??{},'partId')&&part!==selected?'conflicting-target':
+      typeof selected==='string'&&parent===selected?'selected-part':
+      (parent===''||parent==='$$root')&&typeof selected==='string'&&part===selected?'legacy-selected-part-root':
+      (parent===''||parent==='$$root')&&!Object.hasOwn(a.data??{},'partId')?'unscoped-root':'other-or-unresolved-target';
+    return {key:a.data!.key,value:a.data!.value,target,source:locator(binding,symbol.document!,a,'/value')};
+  }):[];
+  const labels={instance:labelKeys.map(key=>({key,...get(key)})),template_claims:templateLabels,
+    inheritance:'not-applied',effective_name:'not-resolved',scope:'not-verified'};
   const view=binding.observation.views.find(v=>v.uuid===doc.uuid)!;
   const declarations=view.pad_nets.filter(n=>n.component_id===component.id).map(n=>{
     const pad=pads.pads.find(p=>p.atom.id===n.local_pad_id);
@@ -79,7 +90,7 @@ function describeComponent(binding:Binding,doc:SourceDocument,component:Componen
     component,identifiers,symbol:{state:symbol.state,reference:symbol.reference},
     footprint:{state:footprint.state,reference:footprint.reference},
     device:{state:device.state,reference:device.reference,metadata:device.document?active(device.document,'META').map(a=>({source:locator(binding,device.document!,a),atom:a})):[]},
-    pins,pads,pad_net_declarations:declarations};
+    pins,pads,labels,pad_net_declarations:declarations};
 }
 type Description=ReturnType<typeof describeComponent>;
 function comparison(a:ClaimResult,b:ClaimResult) {

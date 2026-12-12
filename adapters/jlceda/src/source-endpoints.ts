@@ -62,7 +62,7 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
       if(!problems.length)pins.push({id,origin:[p.x as number,p.y as number],local:[q.x as number,q.y as number],origin_axis:direction.value!,local_axis:localAxis.value!,rotation:p.rotation as number});
       return {id,source:pin.source,atom:pin.atom,number:pin.number,axis:localAxis,issues:problems,instance_pin_attributes:instanceAttrs,no_connect:noConnect};
     });
-    return {source:c.source,atom:c.component,axis:direction,issues,pins:observations,instance_pin_attributes:attrs,unresolved_instance_pin_attributes:unresolvedAttrs,
+    return {source:c.source,atom:c.component,axis:direction,issues,pins:observations,labels:c.labels,instance_pin_attributes:attrs,unresolved_instance_pin_attributes:unresolvedAttrs,
       other_part_pins:c.pins.other_part_pins,orphan_pins:c.pins.orphan_pins};
   });
   if(pins.length>4096||segments.length+points.length>4096)throw new Error('Endpoint request budget exceeded');

@@ -151,3 +151,25 @@ test('contact grouping retains missing empty repeated conflicting and invalid ne
  p.request.schema_version=3;const r=observeSourceContacts(p,{schema_version:3,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',axis:'up',electrical_connectivity:'not-verified',rows:[]});
  assert.equal(r.pins[0].state,'unsupported-geometry');assert.equal(r.groups[0].coverage,'partial');assert.equal(r.summary.unsupported_pins,1);
 });
+test('label sources separate instance null/overrides and selected legacy template declarations',()=>{
+ const observed=fixture({extra:row('ATTR','instance-name',{parentId:'c',key:'Global Net Name',value:null})});
+ let source='';for(const d of observed.observation.documents){source+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';for(const a of d.atoms)source+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';if(d.doc_type==='SYMBOL')source+=
+ row('ATTR','selected',{parentId:'part',key:'Name',value:'LOCAL'})+
+ row('ATTR','legacy',{parentId:'',partId:'part',key:'Global Net Name',value:'GND'})+
+ row('ATTR','other',{parentId:'',partId:'different',key:'Global Net Name',value:'OTHER'})+
+ row('ATTR','root',{parentId:'$$root',key:'Global Net Name',value:'UNSCOPED'})+
+ row('ATTR','conflict',{parentId:'part',partId:'different',key:'Global Net Name',value:'CONFLICT'});}
+ const r=prepareSourceEndpoints(observeBundle('fixture.epru',Buffer.from(source)),'p');
+ const labels=r.components[0].labels;
+ assert.equal(labels.instance.find(x=>x.key==='Global Net Name').state,'unknown');
+ assert.equal(labels.instance.find(x=>x.key==='Global Net Name').claims[0].value,null);
+ assert.deepEqual(labels.template_claims.map(x=>x.target),['selected-part','legacy-selected-part-root','other-or-unresolved-target','unscoped-root','conflicting-target']);
+ assert.equal(labels.template_claims[1].source.document_uuid,'sym');assert.equal(labels.template_claims[1].source.atom_id,'legacy');
+ assert.equal(labels.effective_name,'not-resolved');assert.equal(labels.inheritance,'not-applied');
+ const bad=structuredClone(r.request); // labels do not alter geometry inputs
+ assert.equal(bad.pins.length,1);
+ const unknownSource=source.replace('"partId":"part","x":10','"partId":"missing","x":10');
+ const unknown=prepareSourceEndpoints(observeBundle('fixture.epru',Buffer.from(unknownSource)),'p');
+ assert.equal(unknown.request.pins.length,0);
+ assert.equal(unknown.components[0].labels.template_claims.some(x=>x.target==='selected-part'||x.target==='legacy-selected-part-root'),false);
+});
