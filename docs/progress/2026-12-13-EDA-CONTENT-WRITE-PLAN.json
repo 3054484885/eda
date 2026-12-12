@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-CONTENT-WRITE-PLAN",
+  "title": "嘉立创内容写入计划与预检合同",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "为嘉立创 EDA 专业版真实器件/网络/PCB内容写入建立计划层 JSON 合同和只读预检，不宣称宿主写入已完成。",
+  "work_completed": [
+    "新增 jlceda-content-write-plan-v1 JSON Schema，绑定宿主版本、工程身份、目标文档、操作类型、来源记录和逐脚回读期望。",
+    "新增只读内容写入计划预检器，强制 D/F 盘工程路径、API 与操作类型一致、原理图身份字段一致、引脚编号唯一和保留属性拒绝。",
+    "新增六项失败/成功测试，覆盖 C 盘拒绝、重复 JSON 键、保留身份属性、API 不匹配、重复引脚和有效计划。",
+    "启动 D 盘 owned daemon 健康实验；版本 v1.18.0 健康检查通过，但 windows 为空，未向嘉立创宿主发起写入。"
+  ],
+  "problems": [
+    "当前嘉立创扩展尚未连接 owned daemon，无法取得新鲜库器件身份或执行真实 Source 写入。",
+    "本阶段仍没有真实器件、引脚、网络或 PCB 内容写入的保存重开证据。"
+  ],
+  "solutions": [
+    "先固化计划合同和预检入口，把真实宿主写入限制在有完整身份和逐脚回读期望的计划内。",
+    "把无连接状态保留为外部前置条件，不用重试或空结果冒充宿主能力。"
+  ],
+  "validation": [
+    "python -m unittest tests.test_jlceda_content_write_plan -v：6 项通过。",
+    "owned daemon 使用 D 盘隔离状态目录启动成功并通过 /health 身份检查，随后正常退出；health.windows=[]，因此 host_write 未运行。"
+  ],
+  "remaining_limits": [
+    "尚未取得真实 libraryUuid/deviceUuid 和库符号引脚几何。",
+    "尚未执行 SCH_SourcePrimitiveComponent.add 或 SCH_SourcePrimitiveWire.add。",
+    "尚未验证保存、关闭重开、网表刷新、ERC/DRC、PCB几何或制造输出。",
+    "计划预检不是宿主工程正确性或 AI 识别准确率验收。"
+  ],
+  "research_basis": [
+    "本阶段是宿主接入和证据治理工程；论文只作为分层表示、来源回链和评测纪律的架构依据，不被冒充为写入能力证明。"
+  ],
+  "architecture_refs": [
+    "knowledge/schemas/jlceda-content-write-plan-v1.schema.json",
+    "docs/eda/content-write-plan-v1.md",
+    "docs/eda/host-write-contract-v1.md",
+    "docs/architecture/components.md",
+    "docs/architecture/data-and-contracts.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/WRITE-API-DISCOVERY-NOTES.md",
+    "docs/eda/WRITE-SURFACE-AUDIT.md",
+    "docs/progress/2026-12-13-EDA-HOST-WRITE.json"
+  ],
+  "next_goals": [
+    "连接嘉立创扩展并读取一个真实库器件的完整身份、符号引脚和封装关联。",
+    "用该计划在全新 D 盘完整 eprj3 副本执行单器件 Source 写入并完成保存重开回读。",
+    "随后单独验证一条导线/网络，再进入最小 PCB 内容写入。"
+  ]
+}

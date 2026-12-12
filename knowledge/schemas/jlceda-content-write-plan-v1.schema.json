@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:jlceda-content-write-plan:v1",
+  "title": "嘉立创 EDA 内容写入计划",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "plan_id", "host", "target", "operation", "source", "expected_readback", "policy"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "jlceda-content-write-plan"},
+    "plan_id": {"type": "string", "minLength": 1},
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "binary_sha256"],
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "binary_sha256": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_uuid", "project_root", "target_kind", "target_uuid"],
+      "properties": {
+        "project_uuid": {"type": "string", "minLength": 1},
+        "project_root": {"type": "string", "minLength": 3},
+        "target_kind": {"enum": ["schematic_page", "pcb"]},
+        "schematic_name": {"type": "string", "minLength": 1},
+        "page_name": {"type": "string", "minLength": 1},
+        "target_uuid": {"type": "string", "minLength": 1}
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "api", "arguments"],
+      "properties": {
+        "kind": {"enum": ["schematic_component_add", "schematic_wire_add", "pcb_component_add", "pcb_pad_add"]},
+        "api": {"type": "string", "minLength": 1},
+        "arguments": {"type": "object", "additionalProperties": true}
+      }
+    },
+    "source": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record_id", "kind", "sha256", "locator"],
+        "properties": {
+          "record_id": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["datasheet", "library_observation", "project_observation", "module_candidate", "human_review"]},
+          "sha256": {"$ref": "#/$defs/hash"},
+          "locator": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "expected_readback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "geometry", "pins"],
+      "properties": {
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["library_uuid", "device_uuid", "designator"],
+          "properties": {
+            "library_uuid": {"type": "string", "minLength": 1},
+            "device_uuid": {"type": "string", "minLength": 1},
+            "designator": {"type": "string", "minLength": 1}
+          }
+        },
+        "geometry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "rotation", "mirror"],
+          "properties": {
+            "x": {"type": "number"},
+            "y": {"type": "number"},
+            "rotation": {"type": "number"},
+            "mirror": {"type": "boolean"}
+          }
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["number", "x", "y", "net", "no_connected"],
+            "properties": {
+              "number": {"type": "string", "minLength": 1},
+              "x": {"type": "number"},
+              "y": {"type": "number"},
+              "net": {"type": ["string", "null"]},
+              "no_connected": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["preserve_existing", "allow_delete", "require_reopen_readback"],
+      "properties": {
+        "preserve_existing": {"const": true},
+        "allow_delete": {"const": false},
+        "require_reopen_readback": {"const": true}
+      }
+    }
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
