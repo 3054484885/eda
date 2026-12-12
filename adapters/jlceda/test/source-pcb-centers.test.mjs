@@ -9,6 +9,7 @@ import {observeBundle} from '../build/source-bundle.js';
 import {preparePcbCenters} from '../build/source-pcb-centers.js';
 import {validatePcbCenterResult} from '../build/pcb-center-result.js';
 import {planRelativePlacement} from '../build/pcb-relative.js';
+import {inspectBoardObstacles} from '../build/pcb-obstacles.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
 const head=(type,id)=>row('DOCHEAD',null,{docType:type,uuid:id,client:'fixture'});
 const profile={schema_version:1,convention:'top-origin-plus-ccw-local',evidence:'synthetic test convention, not a host measurement'};
@@ -96,6 +97,25 @@ test('relative placement rotates around the chosen instance and checks every cen
  assert.throws(()=>planRelativePlacement(prep,{...target,anchor:'missing'},run),/Anchor/);
  for(const edit of [{turn:45},{origin:[0,0.5]},{bounds:[0,0,0,1]},{unknown:true}])
   assert.throws(()=>planRelativePlacement(prep,{...target,...edit},run),/Invalid PCB target/);
+});
+
+test('moving excludes only selected instances; copying preserves colliding IDs and locked obstacles',()=>{
+ const kernel=fileURLToPath(new URL('../../../.runtime/pcb-transform-kernel/build/eda_pcb_transform_cli.exe',import.meta.url));
+ const run=r=>JSON.parse(spawnSync(kernel,[],{input:JSON.stringify(r),encoding:'utf8',windowsHide:true}).stdout);
+ const pad={padAngle:0,hole:null,specialPad:[],padType:'NORMAL',defaultPad:{padType:'OVAL',width:4,height:2}};
+ const board=project({pad,component:{locked:false},extra:row('COMPONENT','b',{x:120,y:200,angle:-90,layerId:1,locked:true})+
+  row('ATTR','fp2',{parentId:'b',key:'Footprint',value:'f'})});
+ const prep=preparePcbCenters(board,'pcb',['a'],profile);
+ const plan=x=>planRelativePlacement(prep,{anchor:'a',origin:[x,2000000],turn:0,bounds:[0,0,3000000,3000000],gap:1000},run);
+ const original=plan(1000001),move=inspectBoardObstacles(board,'pcb','move',prep,original,run);
+ assert.equal(move.state,'no-observed-conflicts');assert.equal(move.inventory.length,1);assert.equal(move.inventory[0].locked,true);
+ assert.equal(inspectBoardObstacles(board,'pcb','move',prep,plan(1200000),run).conflicts[0].fixed_pad,'["fixed","b","p"]');
+ const copy=inspectBoardObstacles(board,'pcb','copy',prep,original,run);
+ assert.equal(copy.conflicts[0].fixed_pad,'["fixed","a","p"]');
+ const other=project({pad:{...pad,hole:{}}});
+ assert.throws(()=>inspectBoardObstacles(other,'pcb','move',prep,original,run),/same source/);
+ const partial=inspectBoardObstacles(other,'pcb','copy',prep,original,run);
+ assert.equal(partial.state,'incomplete');assert.equal(partial.missing.length,1);
 });
 
 test('center CLI protects inputs and refuses duplicate profile keys and existing report',async()=>{

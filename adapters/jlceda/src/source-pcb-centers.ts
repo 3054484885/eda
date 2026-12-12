@@ -17,6 +17,12 @@ export function pcbCoordinateTicks(v:unknown):number|null{
 }
 const scaled=pcbCoordinateTicks;
 export function preparePcbCenters(project:BoundProject,pcbUuid:string,componentIds:unknown,profile:unknown){
+ return prepareCenters(project,pcbUuid,componentIds,profile,false);
+}
+export function prepareFixedCenters(project:BoundProject,pcbUuid:string,componentIds:unknown,profile:unknown){
+ return prepareCenters(project,pcbUuid,componentIds,profile,true);
+}
+function prepareCenters(project:BoundProject,pcbUuid:string,componentIds:unknown,profile:unknown,fixed:boolean){
  if(!object(profile)||Object.keys(profile).length!==3||profile.schema_version!==1||
    profile.convention!=='top-origin-plus-ccw-local'||typeof profile.evidence!=='string'||!profile.evidence.trim()||profile.evidence.length>8192)
   throw new Error('Explicit PCB transform convention and evidence required');
@@ -44,18 +50,18 @@ export function preparePcbCenters(project:BoundProject,pcbUuid:string,componentI
    const problems=[...issues];
    if(px===null||py===null)problems.push('unsupported-local-coordinate');
    if(q.layerId!==1)problems.push('non-top-template-pad');
-   if(p.state!=='named-declaration')problems.push(p.state);
-   if(module.unresolved.some(u=>'pad_id' in u&&u.component_id===c.component.id&&u.pad_id===p.atom.id))problems.push('unresolved-pad-identity');
+   if(!fixed&&p.state!=='named-declaration')problems.push(p.state);
+   if(!fixed&&module.unresolved.some(u=>'pad_id' in u&&u.component_id===c.component.id&&u.pad_id===p.atom.id))problems.push('unresolved-pad-identity');
    const overrides=module.remaining_board_atoms.filter(a=>a.atom.data?.parentId===c.component.id||a.atom.data?.parentId===c.component.id+'-'+p.atom.id);
    if(overrides.length)problems.push('uninterpreted-instance-pad-override');
    padSources.push({id,component:c.source,pad:p.source,number:p.number,declarations:p.declarations,issues:problems});
    if(problems.length)unsupported.push({id,issues:problems});
-   else pads.push({id,net:p.declarations[0]!.net_name,origin:[x!,y!],local:[px!,py!],
+   else pads.push({id,net:fixed?'':p.declarations[0]!.net_name,origin:[x!,y!],local:[px!,py!],
     rotation:((d.angle as number)%360+360)%360,mirror_x:false,layer:1});
   }
  }
  const endpoints:Array<{id:string;net:string;point:number[];layer:number}>=[],endpointSources=[];
- for(const n of module.net_context)for(const a of n.atoms){
+ for(const n of fixed?[]:module.net_context)for(const a of n.atoms){
   if(a.atom.type!=='LINE')continue;
   const d=a.atom.data??{},coords=[d.startX,d.startY,d.endX,d.endY].map(scaled);
   if(coords.some(x=>x===null)||!Number.isInteger(d.layerId)||Number(d.layerId)<1||Number(d.layerId)>4096){
@@ -68,7 +74,7 @@ export function preparePcbCenters(project:BoundProject,pcbUuid:string,componentI
   }
  }
  if(pads.length>4096||endpoints.length>8192)throw new Error('PCB center transport budget exceeded');
- return {schema_version:1,kind:'jlceda-source-pcb-center-preparation',module,profile:structuredClone(profile),
+ return {schema_version:1,kind:fixed?'jlceda-fixed-geometry-only':'jlceda-source-pcb-center-preparation',module,profile:structuredClone(profile),
   request:{schema_version:1,unit:'pcb-mil-1e-4',frame:'explicit-cartesian',tolerance:2,pads,endpoints},
   pad_sources:padSources,endpoint_sources:endpointSources,unsupported,
   summary:{selected_components:module.components.length,observed_pads:padSources.length,supported_pad_centers:pads.length,

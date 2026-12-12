@@ -20,7 +20,7 @@ function checkTarget(v:unknown):asserts v is Target{
 export function planRelativePlacement(prep:Prep,target:unknown,run:(r:Request|ClearanceRequest)=>unknown){
  checkTarget(target);
  const {components,unresolved}=prep.module;
- if(unresolved.length||prep.unsupported.length||!components.length)throw new Error('Incomplete source module');
+ if(prep.kind!=='jlceda-source-pcb-center-preparation'||unresolved.length||prep.unsupported.length||!components.length)throw new Error('Incomplete source module');
  const instances=components.map(c=>{
   const d=c.component.data!;
   if(d.locked!==false||d.pinSwap===true||d.footprintPrimitives!=null||
@@ -61,21 +61,25 @@ export function planRelativePlacement(prep:Prep,target:unknown,run:(r:Request|Cl
   scope:target.gap===undefined?'top-origin-and-pad-centers-only':'selected-top-pads-only',clearance,routing:'not-transferred',host_write:'not-run'};
 }
 
-type Shape={id:string;center:number[];size:number[];angle:number;type:string};
+export type Shape={id:string;center:number[];size:number[];angle:number;type:string};
 export type ClearanceRequest={schema_version:2;unit:string;bounds:number[];gap:number;shapes:Shape[]};
 function checkCopper(prep:Prep,pads:Request['pads'],centers:number[][],bounds:number[],gap:number,run:(r:ClearanceRequest)=>unknown){
  const source=new Map(prep.module.components.flatMap(c=>c.pads.map(p=>[JSON.stringify([c.component.id,p.atom.id]),p.atom.data] as const)));
- const shapes=pads.map((p,i)=>{
-  const d=source.get(p.id),s=d?.defaultPad as Record<string,unknown>|undefined;
+ const shapes=pads.map((p,i)=>copperShape(p,centers[i]!,source.get(p.id)));
+ return inspectShapes(shapes,bounds,gap,run);
+}
+export function copperShape(p:Request['pads'][number],center:number[],d:Record<string,unknown>|null|undefined):Shape{
+  const s=d?.defaultPad as Record<string,unknown>|undefined;
   const width=pcbCoordinateTicks(s?.width),height=pcbCoordinateTicks(s?.height),angle=d?.padAngle;
   if(!d||d.hole!==null||!Array.isArray(d.specialPad)||d.specialPad.length||d.padType!=='NORMAL'||
      typeof angle!=='number'||!Number.isSafeInteger(angle)||angle%90||!width||!height||width<0||height<0||
      !s||!(s.padType==='OVAL'||(s.padType==='RECT'&&s.radius===0)||(s.padType==='ELLIPSE'&&width===height))||
      Object.keys(s).some(k=>!['width','height','padType',...(s.padType==='RECT'?['radius']:[])].includes(k)))
    throw new Error('Unsupported PCB copper shape: '+p.id);
-  return {id:p.id,center:centers[i]!,size:[width,height],angle:(angle%360+360+p.rotation)%360,type:s.padType};
- });
- const result=run({schema_version:2,unit:prep.request.unit,bounds,gap,shapes}) as Record<string,unknown>;
+  return {id:p.id,center,size:[width,height],angle:(angle%360+360+p.rotation)%360,type:s.padType};
+}
+export function inspectShapes(shapes:Shape[],bounds:number[],gap:number,run:(r:ClearanceRequest)=>unknown){
+ const result=run({schema_version:2,unit:'pcb-mil-1e-4',bounds,gap,shapes}) as Record<string,unknown>;
  const index=(i:unknown)=>typeof i==='number'&&Number.isInteger(i)&&i>=0&&i<shapes.length;
  if(result?.kind!=='pcb-pad-clearance'||!Array.isArray(result.extents_x2)||result.extents_x2.length!==shapes.length||
     result.extents_x2.some(v=>!Array.isArray(v)||v.length!==4||!v.every(Number.isSafeInteger))||

@@ -55,3 +55,8 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 在目标 JSON 中增加 `"gap":60000` 开启 6 mil 试验。省略该字段保持原有中心检查；显式 0 仍报告铜面接触。单位为 0.0001 mil，最大值 100000000。按专业版 TPcbPad 的 `defaultPad`、`padAngle` 和目标实例角计算，无孔时不使用孔偏移及孔相对角。支持普通顶层无孔直角矩形、长圆和圆；拒绝非正交角、特殊层焊盘、圆角矩形、非圆椭圆及未知形状。
 
 `placement.clearance` 返回形状、二倍坐标外接框、越界 ID 和冲突对。`contact` 包括相切，`below-gap` 表示正间距小于阈值。`within-footprint` 不能通过移动整个器件解决；`between-instances` 需检查器件相对位置。边界检查不额外施加板边间距。统一阈值覆盖所有选中焊盘，包括同网，未加载真实板规或目标板其他铜面。状态仅用于筛查，不能替代专业版 DRC。
+### 目标板已有焊盘
+
+目标 `--placement` 必须指定 `gap`。`--obstacles move` 在同一 PCB 排除选中实例；`--obstacles copy --target-input <目标源文件绝对路径> --target-pcb <UUID>` 保留目标全部实例，即使源、目标 ID 相同。锁定件仍占位。固定焊盘仅按几何处理，无网络声明也能参与，不推断电气连接。
+
+`obstacles` 中 `inventory` 是固定器件，`fixed` 是参与计算的焊盘，`missing` 列出缺口。`conflicts` 仅含模块与固定焊盘间的冲突。有冲突时状态优先为 `conflicts`，仍需检查 `coverage`；无冲突但有缺口时为 `incomplete`。不覆盖走线、覆铜、封装外形及多层孔，不能据此自动批准写板。

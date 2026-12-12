@@ -7,14 +7,17 @@ import {parseEnvelope,requireDPath} from './probe.js';
 import {observeBundle} from './source-bundle.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {preparePcbCenters} from './source-pcb-centers.js';
+import {inspectBoardObstacles} from './pcb-obstacles.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
 import {planRelativePlacement,type ClearanceRequest} from './pcb-relative.js';
 const within=(parent:string,child:string)=>{const r=relative(parent,child);return r===''||(!r.startsWith('..')&&!isAbsolute(r));};
 async function main(){
- const args=process.argv.slice(2),allowed=['--input','--pcb','--components','--profile','--kernel','--output','--placement'];
- if(args.length!==(args.includes('--placement')?14:12))throw new Error('Required: --input EPRU --pcb UUID --components JSON_ARRAY --profile JSON --kernel EXE --output FRESH_JSON [--placement JSON]');
+ const args=process.argv.slice(2),allowed=['--input','--pcb','--components','--profile','--kernel','--output','--placement','--obstacles','--target-input','--target-pcb'];
  const opts=new Map<string,string>();for(let i=0;i<args.length;i+=2){const k=args[i]!,v=args[i+1]!;
   if(!allowed.includes(k)||opts.has(k)||!v)throw new Error('Invalid PCB centers CLI option');opts.set(k,v);}
+ const mode=opts.get('--obstacles');
+ if(allowed.slice(0,6).some(k=>!opts.has(k))||(mode&&(!opts.has('--placement')||!['move','copy'].includes(mode)))||
+    ['--target-input','--target-pcb'].some(k=>opts.has(k)!==(mode==='copy')))throw new Error('Invalid PCB input or obstacle mode');
  requireDPath(await realpath(process.cwd()));for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
  const source=await readSourceInput(opts.get('--input')!,16*1024*1024),profile=await readSourceInput(opts.get('--profile')!,65536);
  const kernel=await readSourceInput(opts.get('--kernel')!,16*1024*1024);
@@ -22,7 +25,8 @@ async function main(){
  if(within(dirname(source.path),output)||within(dirname(kernel.path),output)||output.toLowerCase()===profile.path.toLowerCase())throw new Error('Output overlaps input');
  const decoded=new TextDecoder('utf-8',{fatal:true}).decode(profile.bytes);JSON.parse(decoded);
  const convention=parseEnvelope('{"ok":true,"value":'+decoded+'}');
- const preparation=preparePcbCenters(observeBundle(basename(source.path),source.bytes),opts.get('--pcb')!,JSON.parse(opts.get('--components')!),convention);
+ const project=observeBundle(basename(source.path),source.bytes);
+ const preparation=preparePcbCenters(project,opts.get('--pcb')!,JSON.parse(opts.get('--components')!),convention);
  function execute(request:typeof preparation.request|ClearanceRequest){
  const payload=JSON.stringify(request);
  if(Buffer.byteLength(payload)>4*1024*1024)throw new Error('PCB centers request byte budget exceeded');
@@ -34,16 +38,23 @@ async function main(){
  const {payload,result,stdout}=execute(preparation.request);
  const validation=validatePcbCenterResult(result,preparation.request);
  const placementFile=opts.has('--placement')?await readSourceInput(opts.get('--placement')!,65536):null;
- let placement;
+ let placement,obstacles;
  if(placementFile){
   const text=new TextDecoder('utf-8',{fatal:true}).decode(placementFile.bytes);JSON.parse(text);
   placement=planRelativePlacement(preparation,parseEnvelope('{"ok":true,"value":'+text+'}'),r=>execute(r).result);
+  if(mode==='move'||mode==='copy'){
+   const dest=mode==='copy'?await readSourceInput(opts.get('--target-input')!,16*1024*1024):null;
+   if(dest&&within(dirname(dest.path),output))throw new Error('Output overlaps target');
+   obstacles=inspectBoardObstacles(dest?observeBundle(basename(dest.path),dest.bytes):project,
+    opts.get('--target-pcb')??opts.get('--pcb')!,mode,preparation,placement,r=>execute(r).result);
+   if(dest)await recheckSourceInput(dest);
+  }
   await recheckSourceInput(placementFile);
  }
  for(const input of [source,profile,kernel])await recheckSourceInput(input);
  const sha=(bytes:Buffer|string)=>createHash('sha256').update(bytes).digest('hex');
  const report={schema_version:1,kind:'jlceda-source-pcb-center-observation',preparation,result,validation,
-  placement,execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
+  placement,obstacles,execution:{kernel_path:kernel.path,kernel_sha256:sha(kernel.bytes),profile_path:profile.path,profile_sha256:sha(profile.bytes),
    placement_sha256:placementFile?sha(placementFile.bytes):undefined,
    request_sha256:sha(payload),response_sha256:sha(stdout)},host_write:'not-run',engineering_verified:false};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}
