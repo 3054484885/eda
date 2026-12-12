@@ -17,6 +17,8 @@
 - 在真实完整隔离工程中完成原理图标题栏写入：同一会话等待持久化屏障后回读新值，关闭并重开后仍回读新值。
 - 记录原理图 .esch2 前后哈希与长度变化：bbd31b1b936d485fa626604edc9c6753d49b2b5d668e0aac5b8b303070ee854b/78173 -> 29d70019be8f8406666fb22293922900f8cb98116b15b7905f1c6cb379ac76f7/78211。
 - 在真实完整隔离工程中完成 PCB 工程树名称写入、pcb_Document.save、关闭重开和回读匹配。
+- 完成嘉立创内容写入面审计，确认现有适配器可复用会话、身份围栏、固定宿主调用和回读骨架，但尚无通用内容写入器。
+- 依据本机 API 索引固化原理图器件/导线、PCB 器件/焊盘接口签名及其版本边界。
 
 ## 遇到的问题
 
@@ -46,6 +48,7 @@
 - 尚未验证 PCB 焊盘、封装、板框、布局、走线、层叠和几何约束写入。
 - 尚未建立自动写入实验报告生成器，也尚未把 PCB 名称实验的逐文件快照摘要纳入报告。
 - 尚未验证 ERC、DRC、仿真、BOM、Gerber 或 ODB++。
+- Node 适配器测试必须在同一 PowerShell 进程加载 scripts/project-env.ps1；未加载时临时目录会落到 C 盘。
 
 ## 论文依据及方法边界
 
@@ -63,9 +66,11 @@
 - [docs/progress/2026-12-12-EDA-TREE-V2.json](../../docs/progress/2026-12-12-EDA-TREE-V2.json)
 - [adapters/jlceda/README.md](../../adapters/jlceda/README.md)
 - [docs/eda/project-tree-observation-v1.md](../../docs/eda/project-tree-observation-v1.md)
+- [docs/eda/WRITE-SURFACE-AUDIT.md](../../docs/eda/WRITE-SURFACE-AUDIT.md)
+- [docs/eda/WRITE-API-DISCOVERY-NOTES.md](../../docs/eda/WRITE-API-DISCOVERY-NOTES.md)
 
 ## 下一目标
 
 - 在 D 盘新建隔离 eprj3，按文档要求打开目标原理图/PCB并等待刷新后复验写入。
 - 实现宿主写入实验报告生成器，记录文件哈希、mtime/size、重开回读和状态升级条件。
-- 通过一项最小原理图写入和一项最小 PCB 写入后，再进入首个四层电源案例。
+- 通过一项最小原理图内容写入和一项最小 PCB 内容写入后，再进入首个四层电源案例。
