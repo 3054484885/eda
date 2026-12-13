@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:project-observation-binding:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "profile_id", "snapshot_record_id", "observation", "provenance", "coverage", "limits"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "jlceda-project-observation-binding"},
+    "profile_id": {"const": "jlceda-project-observation-binding-v1"},
+    "snapshot_record_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "observation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256", "kind", "summary"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "kind": {"type": "string", "minLength": 1},
+        "summary": {"type": "object", "additionalProperties": true}
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["report_origin", "semantic_validation"],
+      "properties": {
+        "report_origin": {"const": "externally-produced-report"},
+        "semantic_validation": {"const": "not-run"}
+      }
+    },
+    "coverage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["inventory_match", "file_count", "bound_documents", "observation_state", "host_verification", "electrical_verification", "connectivity"],
+      "properties": {
+        "inventory_match": {"const": true},
+        "file_count": {"type": "integer", "minimum": 1},
+        "bound_documents": {"type": "integer", "minimum": 0},
+        "observation_state": {"const": "observed-supported-folder"},
+        "host_verification": {"type": "string", "minLength": 1},
+        "electrical_verification": {"type": "string", "minLength": 1},
+        "connectivity": {"type": "string", "minLength": 1}
+      }
+    },
+    "limits": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+  }
+}

@@ -75,4 +75,21 @@
 
 该合同只保证“我们知道摄取了哪一个完整工程”。它不识别电源模块、参考电路、器件经验、引脚焊盘映射、网络闭包、布局规则或 DRC。后续模块候选必须继续引用快照 `record_id`、文件相对路径、源定位和原始哈希，并分别报告 `candidate / reviewed / validated`。模型或视觉输出只能产生候选对象，不能覆盖原工程或直接授权保存。
 
+## 将只读工程观察绑定到快照
+
+嘉立创适配器的 `source-project-cli.js` 可以对同一完整目录生成 SCH、SCH_PAGE、PCB、PANEL 的只读观察报告。观察报告生成后，使用绑定器把它和本合同的不可变快照逐文件对账：
+
+```powershell
+. 'D:\eda agent\scripts\project-env.ps1'
+python scripts/bind_project_observation.py `
+  --knowledge-root 'D:\eda agent\knowledge' `
+  --intake 'D:\eda agent\artifacts\project-intake\电源工程.json' `
+  --observation 'D:\eda agent\artifacts\project-observation\电源工程.json' `
+  --output 'D:\eda agent\artifacts\project-observation\电源工程.binding.json'
+```
+
+输出必须在原工程目录及知识根目录之外，且禁止覆盖现有文件。报告类型、支持状态及未执行验证状态必须符合观察入口约定，文档计数必须与报告 bindings 数量一致。观察报告是外部输入，其拓扑/文档内容没有在此重新运行适配器认证；provenance.semantic_validation 固定为 not-run。
+
+绑定器只接受观察报告的完整 `inventory` 与快照逐文件相同的精确路径、大小和 SHA-256；任何缺文件、额外文件或替换内容都会失败。观察数组的排序不影响文件身份，重复或大小写歧义路径拒绝；这兼容 Windows/Python 与 TypeScript 的排序差异，不会把不同大小写路径当成同一路径。输出的 `project-observation-binding-v1` 只证明观察报告所声明的清单与快照一致，并保留宿主、电气、连通性状态及局限；它不会认证外部报告的生成过程，也不会把 `observed-supported-folder` 升级为四层、DRC clean 或工程正确。
+
 论文关系：DocEDA 的文档、版面、参数、图像和拓扑分离原则在这里落实为文件角色和来源绑定；Hardware Descriptions 的厂商适配器与公共字段分离原则落实为 `role`、版本和未知状态；这些是工程接入决定，不是本合同已经证明了论文中的抽取准确率。

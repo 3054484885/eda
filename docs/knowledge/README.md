@@ -173,6 +173,8 @@ python scripts/project_intake.py 'D:\eda-projects\完整工程目录' `
 
 `--retrieval` 可填 `user-supplied`、`local-copy`、`downloaded` 或 `unknown`；`--source-revision` 和 `--published-at` 只在来源确实提供时填写。输出必须位于 D/F 盘，且不能放在源工程目录内或覆盖已有收据。脚本会拒绝工程目录变化、符号链接和多个/缺失 `.eprj3` manifest。生成的 `four_layer_state` 仍为 `unknown`，直到嘉立创宿主独立读取层叠；快照成功只证明字节和来源可追溯，不证明工程连通、DRC、模块识别或功能正确。
 
+适配器产生 `source-project-cli.js` 只读工程观察后，用 `scripts/bind_project_observation.py` 将观察报告的完整 `inventory` 与 intake 快照逐文件对账，生成 `project-observation-binding-v1`。绑定失败时不得继续做模块提取；绑定成功也只证明观察对应同一快照，不等于宿主、电气、DRC 或四层验证通过。
+
 低层 `snapshot-project` 仍可用于仅归档工程字节的兼容场景；它不会生成上述摄取收据。完成导入后如需检索工程文本，依旧按下方步骤重建索引并运行 `doctor`。
 
 ```powershell
