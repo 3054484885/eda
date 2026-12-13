@@ -39,4 +39,3 @@ test('wrong netlist project, changed device and absent pinInfoMap are not empty 
  await assert.rejects(readOwnedPage(f.api,request));assert.equal(f.calls.length,1);
  }
 });
-
