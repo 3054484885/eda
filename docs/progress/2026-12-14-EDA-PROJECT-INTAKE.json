@@ -16,7 +16,8 @@
     "将项目快照 ZIP 临时目录固定到 knowledge_root/.runtime/project-snapshot-tmp，避免系统临时目录落到 C:。",
     "快照归档前后重新扫描完整目录，拒绝符号链接、外部路径以及新增/删除/替换文件造成的文件集漂移；归档清单哈希仍严格对应规范清单。",
     "新增项目控制临时目录与快照期间文件集突变失败测试；定向测试25项全部通过。",
-    "增加CLI成功输出Schema收据、拒绝覆盖既有输出及拒绝将收据写入源工程目录的回归测试。"
+    "增加CLI成功输出Schema收据、拒绝覆盖既有输出及拒绝将收据写入源工程目录的回归测试。",
+    "在基座README补充D盘环境初始化、project_intake.py使用步骤和能力边界。"
   ],
   "problems": [
     "当前D盘没有用户提供的真实立创开源社区四层电源EPRJ3工程；工作区现有工程为测试夹具/合成实验，不能冒充案例。",
@@ -25,13 +26,13 @@
   ],
   "solutions": [
     "先固定输入合同，待用户提供完整D/F盘工程目录后复用scripts/evidence_base.py snapshot-project；所有未知文件保留并进入requires-review。",
-    "机器合同要求verified层栈证据引用，保存engineering_verified=false、eda_write=not-run、module_extraction=not-run。",
     "机器合同要求verified层栈证据引用，保存engineering_verified=false、eda_write=not-run、module_extraction=not-run；快照临时归档固定在knowledge_root/.runtime并在发布前后核对完整文件集。"
   ],
   "validation": [
     "JSON Schema Draft 2020-12可解析并通过check_schema。",
     "验证样例：unknown状态通过；verified缺four_layer_evidence拒绝；verified含record_id/sample_count=2/stable=true/宿主来源通过；root_path尾部换行拒绝。",
     "snapshot_project与project_intake定向测试25项通过（含D盘项目控制临时目录、文件集突变、来源字段和CLI边界测试）。",
+    "增补后CLI定向测试7项通过；两项新增CLI测试后的全量套件未重跑，最近一次完整回归为609项通过、1项因ngspice47不可用而跳过。",
     "完整测试：python -m unittest discover -s tests -v，609项通过、1项因本机ngspice47不可用而跳过。",
     "stage_feedback render/check（118份报告）、git diff --check通过；尚未执行真实项目快照。"
   ],
@@ -50,6 +51,7 @@
     "docs/knowledge/architecture.md"
   ],
   "evidence_refs": [
+    "docs/knowledge/README.md",
     "knowledge/schemas/project-intake-v1.schema.json",
     "docs/eda/project-intake-v1.md",
     "scripts/evidence_base.py"
