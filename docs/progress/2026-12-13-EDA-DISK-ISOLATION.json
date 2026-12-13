@@ -16,20 +16,27 @@
     "补做 embed 环境变量与 Electron --user-data-dir 的组合实验；主进程及 GPU/Network 子进程均实际使用 D 盘 electron-user-data，并生成 Local State 与 GPU/Shader 缓存。",
     "组合实验完成后只终止本次实验 PID 树，并重新核对用户既有桌面 EDA owner 及其子进程仍保持运行。",
     "复核官方随附 CLI 文档，确认命令桥接至正在运行编辑器；原生只读探测会执行 doctor/session list，当前桌面 owner 的 userData 位于 C 盘，故本轮未对其调用。",
-    "复核应用持有 daemon serve-owned 的进程/owner身份与D盘状态目录约束，并核对现有监听清单；没有发现可确认的独立嘉立创宿主 endpoint，未启动任何新宿主。"
+    "复核应用持有 daemon serve-owned 的进程/owner身份与D盘状态目录约束，并核对现有监听清单；没有发现可确认的独立嘉立创宿主 endpoint，未启动任何新宿主。",
+    "对当前安装 app.js（SHA-256 A80E434CA9C01B0C6986ACD6A82B6709247555A624194C5A3DE5388B795E7796）做限定只读路径审计：确认 embed context 会将日志、数据库、库、项目/恢复目录派生到其 directory，并允许独立 configFile。",
+    "复查 app.js bundle 导出位置后纠正先前判断：createClientHost 和 initDataDirectory 在 bundle 内有定义，但 module.exports 被 0&& 禁用，且 embed 启动分支未见调用衔接，不能由外部 wrapper 直接 require 调用。",
+    "确认 bundle 内 initDataDirectory 固定使用 Windows Documents 下的 LCEDA-Pro 根目录；它没有对外暴露，不能作为 D 盘初始化接口。"
   ],
   "problems": [
     "候选环境变量被设置，但派生子进程仍使用 C:\\Users\\30544\\AppData\\Roaming\\JLCEDA_Pro 作为 --user-data-dir。",
     "组合实验虽已把 Electron userData/cache 移到 D 盘，但 app-data 与 config 仍未观察到嘉立创业务数据库、日志或配置写入，不能据此把 userData 成功解释为全盘隔离。",
     "--help 启动形态在观测窗口内未自行退出，无法把它当作一次已完成的 CLI 查询。",
-    "当前唯一可观察的嘉立创专业版 owner PID 33588 使用 C 盘 userData；虽然仓库有独立 daemon 生命周期，但它尚未连接到一个具备 D 盘 userData 的 EDA embed host，不能作为宿主隔离替代品。"
+    "当前唯一可观察的嘉立创专业版 owner PID 33588 使用 C 盘 userData；虽然仓库有独立 daemon 生命周期，但它尚未连接到一个具备 D 盘 userData 的 EDA embed host，不能作为宿主隔离替代品。",
+    "createClientHost 只是 bundle 内部定义：导出语句为 0&&(module.exports={createClientHost}) 且主启动路径未调用它，外部 wrapper 无法通过普通模块导入获得该函数；完整 D 盘隔离宿主仍未成立。",
+    "embed 默认 config 只有新建时会将 APP_PROJECT_DIR 改到指定根目录；已有配置可能保留 D 盘外路径，必须在后续候选 host 的启动前实施并验证路径守卫。"
   ],
   "solutions": [
     "把主进程和派生子进程的实际命令行作为隔离判据，而不是只检查环境变量是否存在。",
     "保留 D 盘目录清单、C 盘变化和终止方式，结论仅限于当前版本和当前启动参数。",
     "把候选变量、内部 --userData 转发标记和 embed host 初始化分开，禁止把静态字符串或单次进程启动当成受支持方案。",
     "把 Electron userData/cache 已验证与应用数据库、日志、配置、工程持久化未验证明确分层，后续只对未关闭的隔离层继续取证。",
-    "基于官方 CLI 桥接语义与 owner endpoint 盘点，禁止将只读命令默认视为无副作用；只在存在身份明确、D盘隔离并与当前桌面 owner 端点隔离的宿主后运行原生探测。"
+    "基于官方 CLI 桥接语义与 owner endpoint 盘点，禁止将只读命令默认视为无副作用；只在存在身份明确、D盘隔离并与当前桌面 owner 端点隔离的宿主后运行原生探测。",
+    "修正静态审计的接口结论：把 createClientHost 记为不可直接外部调用的内部定义，避免以未导出函数作为 host wrapper 设计依据。",
+    "后续优先核实可调用的官方 CLI/公开 eda.* 路径如何建立 owner、隔离 endpoint 并确定所有数据根；在合同清楚前不对现有 owner 执行 CLI。"
   ],
   "validation": [
     "D:\\Program Files\\lceda-pro\\lceda-pro.exe 启动并被进程清单确认，文件未被实验修改。",
@@ -42,11 +49,17 @@
     "实验 PID 18988/44064/40372 及其 PowerShell 启动进程已清理；用户既有 EDA owner PID 33588 及其 GPU/Network 子进程仍在运行。",
     "官方随附 easyeda-cli.md 与 cli-for-ai.md 说明所有 CLI 命令经本地桥接服务访问正在运行的编辑器；本轮未执行这些命令。",
     "当前本机进程树唯一嘉立创 owner PID 33588 显示 --userData=C:\\Users\\30544\\AppData\\Local\\LCEDA-Pro\\cache.x64.3；进程监听清单未将任何 EDA 端口归属于该 owner，未推测或试连未知端点。",
-    "D盘执行 . .\\scripts\\project-env.ps1 后运行 npm.cmd --prefix adapters/jlceda test：构建成功，Node 测试 242 通过、0失败、0跳过；属于适配器回归，不是宿主隔离或设计验收。"
+    "D盘执行 . .\\scripts\\project-env.ps1 后运行 npm.cmd --prefix adapters/jlceda test：构建成功，Node 测试 242 通过、0失败、0跳过；属于适配器回归，不是宿主隔离或设计验收。",
+    "对 D:\\Program Files\\lceda-pro\\resources\\app\\app.js 的静态来源身份记录为 SHA-256 A80E434CA9C01B0C6986ACD6A82B6709247555A624194C5A3DE5388B795E7796；未修改、未安装、未运行该安装包。",
+    "从原始 bundle 精确位置观察到函数定义后仅有 var wW=Object.assign(Jhe,{initDataDirectory:NW})，底部导出为 0&&(module.exports={createClientHost})；位置前的 embed 分支跳过 OW()，未见调用 Jhe/wW。此为当前 4.1.117 限定静态结论，不推及其他版本。",
+    "静态路径表达式将 embed directory 作为 hr，并派生 logs/database/web.db/libraries/projects/projects-recovery；configFile 指定值解析为 Xt，否则使用 hr/config.json。",
+    "静态默认配置基于 Documents/LCEDA-Pro，但 embed 且配置缺失时将 APP_PROJECT_DIR 设置为 embed hr/projects 与 hr/example-projects；若已有配置则先合并已有值，故需路径守卫。",
+    "导出的 initDataDirectory 使用 hL=Electron documents/LCEDA-Pro 建立目录并创建 config/database/web.db；代码未见 embed 重映射 hL，不能在 D 盘隔离模式调用。",
+    "本轮仅为受限静态审计，没有调用 createClientHost/initDataDirectory、启动宿主、执行 CLI 或打开工程。"
   ],
   "remaining_limits": [
     "只验证 4.1.117.3627a1cf 和 --help 启动，未验证 4.1.128，也未验证 open、session、invoke 或 Source API。",
-    "未验证 4.1.128、完整 embed host/预加载器业务运行时、应用数据库/日志/配置、完整文件系统写入追踪和真实项目目录写入；当前只能确认组合配置下 Electron userData/cache 的 D 盘落点。",
+    "未验证4.1.128、官方 CLI 新建隔离 owner 的完整生命周期、独立 bridge endpoint、D盘配置路径守卫、全部运行期文件写入位置、真实项目持久化；createClientHost 不可由当前 bundle 外部直接调用。",
     "未执行 CLI doctor/session/invoke、工程写入、保存重开、回读、ERC/DRC、制造输出或仿真；当前 owner 仍指向 C 盘，且未识别出 D 盘隔离 embed host endpoint。",
     "早期普通启动实验中的 C 盘缓存变化受既有桌面进程影响；后续组合实验已独立证明 Electron userData/cache 可落 D 盘，但仍不能证明嘉立创业务数据与工程持久化完整隔离。"
   ],
@@ -67,8 +80,9 @@
     "scripts/project-env.ps1"
   ],
   "next_goals": [
-    "获取或实现受控的嘉立创 EDA embed host 启动方式，明确桥接 endpoint 与应用数据/配置/日志/数据库根均为 D 盘，并以独立 host/进程身份完成 doctor/session 只读校验；不得连接当前 C 盘 owner。",
-    "隔离 host 与业务数据根取证成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链。",
+    "检查安装包随附官方 CLI 的 owner spawn 参数和公开 eda.* 接口，判断其是否能以 D 盘独立 userData/data/config 根建立唯一 bridge；静态分析不得等同动态隔离证明。",
+    "若 CLI 有明确隔离入口，先实现 D 盘路径守卫和无用户工程夹具的受控启动，再按进程身份、endpoint 归属、D/C 盘文件变化验证；若没有，则继续寻找官方支持的启动合同，不调用未导出的 createClientHost。",
+    "宿主初步隔离成立后，先执行只读独立endpoint doctor/session与配置全路径检查；再对非用户完整.eprj3副本执行单器件写入保存重开回读链。",
     "将隔离证据与写入证据分别归档，继续保持原生 CLI 和 Connector 两条传输路径的独立门禁。"
   ]
 }

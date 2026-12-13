@@ -86,3 +86,14 @@ D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
 仓库的 `daemon serve-owned` 是独立连接服务，能将自身状态、审计和日志限制在 D 盘，并拒绝接管外来 listener；但它不会自行提供一个 `userData` 已隔离的嘉立创编辑器宿主。故它不能替代 D 盘 EDA embed host。当前尚未取得官方/受控的独立 EDA host endpoint 与应用数据根合同。
 
 在该合同可用前，继续进行离线适配器、格式和证据链验证；不能把无连接状态解释成 API 不可用，也不运行会默认扫描/读取当前 owner 的本机探测器。此安全审计没有新增 EDA 内容读写、模型识别、四层板、ERC/DRC、制造或仿真证据。
+## embed 宿主与数据路径静态追踪
+
+审计对象为当前安装 `D:\Program Files\lceda-pro\resources\app\app.js`，SHA-256：`A80E434CA9C01B0C6986ACD6A82B6709247555A624194C5A3DE5388B795E7796`。这是对一个安装版本的限定静态观察；没有修改、安装或运行文件，也没有调用其导出函数。
+
+本版本 bundle 内部定义了 `createClientHost`，接受 embed context 并返回编辑器 URL 解析、窗口偏好、probe/run 表达式和 dispose 等能力；embed context 可由 `DSH_LCEDA_EMBED=1` 与 `DSH_EDA_CLI_DATA_DIRECTORY` 构成，还可附 `DSH_EDA_CLI_CONFIG_FILE`、preload 字段及 flavor。但静态代码末尾的导出表达式是 `0&&(module.exports={createClientHost})`，实际被禁用；该定义也未被主启动路径调用。底部启动逻辑在 embed 标记下跳过常规 `OW()`，但当前 bundle 没有可见的替代调用衔接。因此它只是内部残留/候选实现，不能由 wrapper 直接 `require(app.js)` 使用，也不能据此声称存在可用的独立宿主入口。没有运行时证明 endpoint、生命周期或隔离范围。
+
+路径推导显示，`DSH_EDA_CLI_DATA_DIRECTORY` 解析为 `hr`：日志、SQLite `database/web.db`、libraries、projects、example-projects、online-projects-backup 和 projects-recovery 等目录从该根派生；配置路径取显式 `configFile`，否则为 `hr/config.json`。Electron cache 路径也基于 embed 根下的 `.local`。这些是源码路径，不是文件系统写入追踪结果。embed 分支不调用 `app.setPath('userData', ...)`，所以独立宿主仍须在 Electron ready 前将 Electron `userData` 设到 D 盘，并核对其子进程继承路径。
+
+发现两个必须纳入 D 盘守卫的隐患：第一，默认配置模板中的项目目录基于 `app.getPath('documents')/LCEDA-Pro`；仅在 embed 且配置文件不存在时，初始化分支才把 `APP_PROJECT_DIR` 改成 embed 根下的 projects/example-projects。若已有配置文件，内容会与默认值合并，旧 `APP_PROJECT_DIR` 可能仍指向 D 盘外。第二，bundle 内的 `initDataDirectory` 静态实现把 `config.json`、`database/web.db` 和若干目录写到 `hL=app.getPath('documents')/LCEDA-Pro`；没有看到它按 embed directory 重映射。它被附到内部函数对象上，但因 `createClientHost` 未导出，此属性也没有经该模块对外暴露。因此 D 盘隔离 host 不得直接依赖该初始化器。
+
+当前安装目录只发现打包后的 `lceda-pro.exe`，没有独立 `electron.exe`；内部 `createClientHost` 既未导出，也未接入该 bundle 的 embed 启动分支。故现阶段没有从静态审计得到可用的 host wrapper 入口。下一步应转向已安装且可调用的官方 `lceda-pro` CLI/公开 `eda.*` 能力边界，或寻找官方支持的隔离宿主启动契约；在确认 CLI 如何绑定 owner 与数据路径前，不对现有桌面 owner 执行任何命令，也不尝试调用 bundle 内部私有函数。此轮没有完成动态 host、工程读写、保存重开、ERC/DRC、制造或仿真验证。
