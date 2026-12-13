@@ -183,3 +183,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-14 [EDA-SOURCE-CONNECTION](../progress/2026-12-14-EDA-SOURCE-CONNECTION.md)：官方Source接口真实写入单连接，新进程打开磁盘副本、显式saved=true及closed=true、关闭重开后逐脚网络与新线四段几何匹配。尚无完整障碍/DRC或模块电路验收；正式工作流整合及完整M4继续进行。
 
 2026-12-14 [EDA-SOURCE-WORKFLOW](../progress/2026-12-14-EDA-SOURCE-WORKFLOW.md)：固定typed流程已完成真实连接、显式保存关闭重开及逐脚逐段核验，并保留原生DRC两类warning与严格false。模块编译接入、正式启动入口与四层整板闭环继续未验收。
+
+2026-12-14 [EDA-SOURCE-BASELINE](../progress/2026-12-14-EDA-SOURCE-BASELINE.md)：加入同次写入前DRC和旧导线基线；真实保存重开后11条旧线不变，新线及逐脚网络匹配，按primitive对照无新增警告、仅R1.2悬空消失。R1.1及标准化警告仍存在，继续模块级执行和完整M4。

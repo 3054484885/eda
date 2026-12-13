@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-SOURCE-BASELINE",
+  "title": "写入前DRC及原有导线保留对照",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4适配器编排实现，非完整模块与整板验收",
+  "work_completed": [
+    "写入前等待画布一致并采集完整导线、详细DRC；写后和关闭重开分别要求原有导线身份与全部观测值不变，仅新增计划线。",
+    "加入完整finding与按primitive拆分两种多重集合差异，保留重复项和具体引脚身份。",
+    "真实baseline-14验证11条旧线不变、仅新增1条，保存关闭重开及逐脚/逐段匹配；DRC显示R1.2悬空消失，R1.1仍悬空。"
+  ],
+  "problems": [
+    "baseline-13实际保存重开完成，但DRC可选undefined字段使差异序列化失败，正确保留incomplete。",
+    "DRC按规则分组，两个悬空脚变一个时完整finding差异会显示分组替换，不能把它直接称为新增故障。"
+  ],
+  "solutions": [
+    "规范化遵循JSON对象可选undefined省略语义，保留原始DRC；未知必需字段仍拒绝。",
+    "保留完整finding差异，同时输出按具体primitive差异供审阅，不从分组变化推定电气回归。"
+  ],
+  "validation": [
+    "Node全量290项通过0失败0跳过（按primitive差异新增前）；最终定向9项通过，日志.runtime/source-baseline-final-node-tests.log。",
+    "baseline-13 PID47012退出0但业务incomplete；baseline-14 PID50284 saved=true/closed=true，baseline_wires=11,reopened_wires=12，完整旧线观测不变。",
+    "baseline-15 PID48104最终构建实测saved=true/closed=true，status=connection-persisted-drc-findings；primitive差异added=[]，removed仅R1.2悬空。Python前包592项含1跳过通过，本包TS变更未重复。"
+  ],
+  "remaining_limits": [
+    "不等于DRC clean、电气因果解释或整板锁定约束验证；只有选中页器件及导线覆盖。",
+    "宿主外层启动/IPC仍用私有启动器；模块候选接入、四层PCB、数据手册识别准确率及整体比赛目标继续未验收。"
+  ],
+  "research_basis": [
+    "本包是论文架构中EDA执行与验证基础设施，不是DocEDA/MuaLLM识别方法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-source-workflow.cts",
+    "adapters/jlceda/test/owned-source-workflow.test.mjs"
+  ],
+  "next_goals": [
+    "统一正式启动/请求入口与模块候选执行，补齐构建身份、全过程副本清单和失败观测。",
+    "将可编辑模块原理图、PCB迁移及分阶段仿真整合到完整研发路线。"
+  ]
+}

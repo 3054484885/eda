@@ -8,7 +8,7 @@ function fixture(){
  const api={dmt_SelectControl:{getCurrentDocumentInfo:async()=>doc},
  sch_Document:{waitForAllDocsConsistent:async()=>({ok:true}),save:async()=>{calls.push('save');return true;}},
  dmt_EditorControl:{closeDocument:async()=>{calls.push('close');return true;}},
- sch_PrimitiveWire:{getAll:async()=>[]},sch_Drc:{check:async(_s,_u,details)=>details?[{type:'warn',rule:'CHECKFLOATPIN'}]:false}};
+ sch_PrimitiveWire:{getAll:async()=>calls.includes('connect')?[{primitiveId:'wire',net:'NET',line:[0,0,10,0]}]:[]},sch_Drc:{check:async(_s,_u,details)=>details?[{type:'warn',rule:'CHECKFLOATPIN',primitives:[]}]:false}};
  const helpers={read:async()=>({after:doc,project:{data:[{itemType:'Board',schematic:{name:'sch',page:[{uuid:'page',name:'p'}]}}]}}),
  connect:async()=>{calls.push('connect');return {status:'source-connection-pending-fresh-verification',mutation_state:'source-accepted-persist-queue-drained',add:{value:{primitiveId:'wire'}}};},verify:()=>({status:'matched'})};
  return {api,helpers,request,calls};
@@ -18,6 +18,7 @@ test('formal workflow preserves strict DRC failure despite successful save-close
  assert.equal(r.status,'connection-persisted-drc-findings');assert.equal(r.drc_passed,false);
  assert.equal(r.saved,true);assert.equal(r.closed,true);assert.equal(r.fresh_process_verified,false);
  assert.deepEqual(f.calls,['connect','save','close']);
+ assert.deepEqual(r.drc_delta.added,[]);assert.deepEqual(r.drc_delta.removed,[]);
 });
 test('wrong source page names cannot mutate',async()=>{
  const f=fixture();f.request.connection.pageName='other';const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
@@ -35,4 +36,44 @@ test('unknown nested mutation cannot become not-started on helper rejection',asy
  const f=fixture();f.helpers.connect=async()=>{throw Error('frame lost');};
  const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
  assert.equal(r.mutation_state,'unknown');assert.equal(r.status,'incomplete');
+});
+
+test('changed preexisting wire blocks save and is not silently accepted',async()=>{
+ const f=fixture();f.api.sch_PrimitiveWire.getAll=async()=>[
+  {primitiveId:'old',net:f.calls.includes('connect')?'WRONG':'OLD',line:[0,0,10,0]},
+  ...(f.calls.includes('connect')?[{primitiveId:'wire',net:'NET',line:[0,0,10,0]}]:[])];
+ const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+ assert.match(r.error,/Existing wire changed/);assert.deepEqual(f.calls,['connect']);
+});
+
+test('DRC delta preserves added and removed primitive-specific findings',async()=>{
+ const f=fixture();f.api.sch_Drc.check=async(_s,_u,details)=>details?[{type:'warn',rule:'CHECKFLOATPIN',
+  primitives:[{primitiveId:f.calls.includes('connect')?'new-pin':'old-pin'}]}]:false;
+ const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+ assert.equal(r.drc_delta.added.length,1);assert.equal(r.drc_delta.removed.length,1);
+ assert.equal(r.drc_delta.added[0].primitives[0].primitiveId,'new-pin');
+ assert.equal(r.drc_passed,false);
+});
+
+test('unknown baseline DRC data rejects before mutation',async()=>{
+ for(const findings of [undefined,{},[{type:'unknown',rule:'X',primitives:[]}],[{type:'warn',rule:'X'}]]){
+  const f=fixture();f.api.sch_Drc.check=async()=>findings;
+  const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+  assert.equal(r.mutation_state,'not-started');assert.deepEqual(f.calls,[]);assert.ok(r.error);
+ }
+});
+
+test('optional undefined DRC fields follow JSON omission without losing primitive identity',async()=>{
+ const f=fixture();f.api.sch_Drc.check=async(_s,_u,details)=>details?[{type:'warn',rule:'CHECKFLOATPIN',net:undefined,
+  primitives:[{primitiveId:'pin',optional:undefined}]}]:false;
+ const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+ assert.equal(r.status,'connection-persisted-drc-findings');assert.deepEqual(r.drc_delta.added,[]);
+});
+
+test('regrouping two floating pins to one reports only removed pin in primitive delta',async()=>{
+ const f=fixture();f.api.sch_Drc.check=async(_s,_u,details)=>details?[{type:'warn',rule:'CHECKFLOATPIN',
+  primitives:f.calls.includes('connect')?[{primitiveId:'p1'}]:[{primitiveId:'p2'},{primitiveId:'p1'}]}]:false;
+ const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+ assert.deepEqual(r.drc_primitive_delta.added,[]);assert.equal(r.drc_primitive_delta.removed.length,1);
+ assert.equal(r.drc_primitive_delta.removed[0].primitives[0].primitiveId,'p2');
 });
