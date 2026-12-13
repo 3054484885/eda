@@ -97,6 +97,8 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 
 目标工程的网络名不从源工程名自动推断。`--net-map <json> --target-input <目标工程> --target-pcb <UUID>` 使用版本化 JSON：根对象只含 `schema_version` 与 `mappings`，每行含唯一的 `source`、唯一的 `target` 和可追溯的 `basis`。目标身份只从所选目标 PCB 文档中活动且身份可精确解析的 `NET` 原子读取，并记录目标文件路径、SHA-256、行号和原子 ID。`META`、`PAD_NET` 及 `LINE/POUR/VIA` 等对象的同名字符串不会建立目标网存在证据。缺少目标声明、多条同名声明、源路线映射缺失或额外映射时均为 `state=incomplete`；只有唯一活动 `NET` 声明和完整源映射覆盖时才是 `candidate`。若本轮没有任何可迁移路线，即使映射表为空也返回 `reason=no-route-candidates`。报告中的 `target_net_evidence` 与 `execution.mapping_path/mapping_sha256` 固定目标和映射来源。`candidate` 仅表示目标网络声明存在及映射结构完整，不表示焊盘成员、铜连通、走线可迁移、宿主写入、保存重开、DRC 或电气验证。没有映射文件时输出 `state=not-provided`；即使未提供映射，也可独立运行无目标网络判断的几何分析。
 
+只读对照本地受控的 JLCEDA Pro 4.1.117 SHTC3 双层工程：完整 `.eprj3` 文件夹中的 PCB 文档含 4 个活动 `NET`（GND/VDD/SCL/SDA）和 1 个已删除的空网名 `NET` 记录。当前提取器返回 4 个活动声明并保留各行号、原子 ID 和 PCB 文件 SHA-256，删除记录不作为目标网络。此对照确认该样本/版本的源格式兼容；不能外推到 4.1.128、用户待选四层电源工程或任意版本。逐脚网络/DRC历史结果见本地 `docs/research/shtc3-refmodule-v4117.md`，本次只验证源格式解析，没有重新执行宿主或 DRC。
+
 输出仍显式标记 `target_net_mapping=not-assigned`、`clearance=not-checked`、`connectivity=not-verified`、`host_write=not-run`。
 
 真实样板的三器件选择中，15 个网络均因存在外部焊盘而拒绝迁移；这验证了边界拒绝逻辑，也说明共享电源网不能直接作为独立模块路线。合成两端闭链通过 Node 测试。该候选仍需目标工程网络映射、宿主写入、保存重开、连通性和专业版 DRC 证据，不能宣称自动布线完成。

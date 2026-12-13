@@ -28,16 +28,16 @@
 - 无 profile PowerShell 加载 scripts/project-env.ps1 后，npm.cmd --prefix adapters/jlceda test：TypeScript 构建通过，243 项通过、0 失败、0 跳过；最终日志位于本地 D 盘 .runtime/pcb-target-net-node-tests-final.log。
 - 在加载项目环境后运行 python -m unittest discover -s tests -v：592 项通过、0 失败、1 项跳过，耗时 322.904 秒；日志位于本地 D 盘 .runtime/pcb-target-net-python-tests.log。
 - python scripts/stage_feedback.py check：94 份阶段记录结构检查通过；git diff --check 通过。
-- 目标 NET 解析、错误对象排除、删除 NET 排除、UUID 不匹配和 CLI 缺失目标参数均由合成输入测试覆盖；未用该结果推断真实版本适用性。
-- 未运行 EDA 宿主、未写入用户工程；因此没有宿主内容写入、保存重开、连通性或 DRC 验收证据。
+- 对本地受控 JLCEDA Pro 4.1.117 SHTC3 双层完整 .eprj3 文件夹执行只读 observeProject + observeTargetPcbNets：PCB 源文件 SHA-256 为 471c8aa2f26724396a8d79a7edd8da2375426b3dfcf957df8149d8144bcae80b；输出活动 GND/VDD/SCL/SDA 四个 NET 声明，排除一个已删除空网 NET；详细私有日志保存在 D 盘 .runtime/pcb-target-net-real-source-4117.json。
+- 目标样本的版本/来源受限：4.1.117 双层 SHTC3 旧夹具；没有运行当前宿主、重新保存、重开或 DRC，也未作为四层电源项目验证。
 
 ## 未覆盖范围与限制
 
 - NET 原子只证明指定源文件内存在相应网络声明；不证明 PAD_NET 成员、物理铜连通、目标走线可迁移或目标规则相容。
 - 支持路由仍限于既有的两端顶层 LINE 闭链范围，其他层、过孔、覆铜、分支与复杂拓扑未因此获得支持。
+- 真实源格式对照只覆盖 JLCEDA Pro 4.1.117 的 SHTC3 双层旧夹具；4.1.128、用户选定的四层电源工程及版本兼容性仍待验证。
 - 嘉立创专业版真实宿主内容写入链、保存/重开、ERC/DRC 与四层电源案例闭环仍未完成。
 - 本阶段测试验证确定性合同边界，不提供 AI 识别准确率或工业认证结论。
-- 目标 NET 身份格式目前以现有格式解析合同及合成反例测试，尚未在新的、目标版本专业版导出 PCB 上做独立格式对照。
 
 ## 论文依据及方法边界
 

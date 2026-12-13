@@ -58,7 +58,7 @@
 
 2026-12-13 PCB-NET-MAP-EMPTY-SET推进M4：修复全部走线均被拒绝或无路由候选时，空 `--net-map` 仍被错误报告为 `candidate` 的状态误报；改为 `incomplete/no-route-candidates`，并保留多余映射。242项Node测试通过，Python全仓592项通过、1项跳过。该修复不证明路线可迁移或目标网络/宿主持久化，不关闭M4；详见[阶段反馈](../progress/2026-12-13-PCB-NET-MAP-EMPTY-SET.md)。
 
-2026-12-13 PCB-TARGET-NET-EVIDENCE推进M4：`--net-map` 现要求显式目标完整工程/源板及 UUID，只接受唯一绑定 PCB 的活动、严格解析 `NET` 声明；保留目标文件哈希、行、ID作为证据。目标网络未知/缺失/重复声明不再成为候选；同名 META、PAD_NET、铜对象不计目标网络存在。状态仍不证明连接性、宿主写入或DRC；见[阶段反馈](../progress/2026-12-13-PCB-TARGET-NET-EVIDENCE.md)。
+2026-12-13 PCB-TARGET-NET-EVIDENCE推进M4：`--net-map` 现要求显式目标完整工程/源板及 UUID，只接受唯一绑定 PCB 的活动、严格解析 `NET` 声明；保留目标文件哈希、行、ID作为证据。只读实测本地 JLCEDA Pro 4.1.117 SHTC3 双层完整工程得到 4 个活动网络和 1 个已删除空网记录，提取器只输出 4 个活动声明。该实测不代表 4.1.128 或用户四层电源案例；状态不证明连接性、宿主写入或DRC；见[阶段反馈](../progress/2026-12-13-PCB-TARGET-NET-EVIDENCE.md)。
 
 2026-12-12 MODULE-ASSEMBLY：[源模块实例组装](../eda/module-assembly-v1.md)新增完整身份映射及显式合网声明。真实源拓扑重复实例化与合成库/几何的实际CLI compose分别验证；目标库、相容性、功能归属及宿主持久化继续待验，不关闭M4。
 
