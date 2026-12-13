@@ -36,6 +36,8 @@ DSH_EDA_CLI_CONFIG_FILE=D:\eda agent\.runtime\native-isolation-20261213\config\c
 
 三种启动都能输出版本和帮助文本，但派生 Crashpad/运行子进程仍显示 C 盘 `user-data-dir`，D 盘临时根没有生成应用文件。实验启动脚本和原始 JSON 留在 `.runtime/native-isolation-20261213/`，未进入公开仓库。
 
+对当前安装包 `app.js` 的限定静态复核还发现：`--userData` 在 CLI 内部被定义为参数剥离/转发标记；CLI 创建宿主副本时通过 `--userData=<userDataDir>` 传递其已计算的 `pn` 路径。已观测代码从 `DSH_LCEDA_EMBED` 与 `DSH_EDA_CLI_DATA_DIRECTORY` 构造 embed context，并以该 context 派生项目数据根；`--userData` 本身并不是普通启动参数的任意路径覆盖接口。因此前述试法属于边界排除，不足以否定 embed context 初始化设计。
+
 原始诊断记录保存在本地：
 
 ```text
@@ -46,7 +48,7 @@ D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
 
 ## 结论与边界
 
-本实验**否定了当前版本的几种具体启动方案**：仅通过上述环境变量、隐藏 `--userData` 或 Electron `--user-data-dir`，不能证明当前 4.1.117 的普通原生 CLI 运行已实现全 D 盘隔离。它没有否定嵌入式初始化代码在受控宿主中的内部用途，也没有证明 4.1.128 行为相同；两者仍需独立验证。
+本实验**否定了当前版本几种普通 CLI 启动尝试作为全盘隔离方案的充分性**：环境变量直接附加到普通 `--help` 启动、隐藏 `--userData` 参数和 Electron `--user-data-dir` 均未形成进程级 D 盘隔离证据。静态复核显示真正候选路径是受控 embed context 初始化，但该路径目前没有在真实运行时验证；也没有验证 4.1.128，不能据此断言新版行为相同。
 
 因此，在 D 盘隔离方案获得更强证据前：
 
