@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compareEpruSemantic,attachEpruArchiveEvidence} from '../build/epru-semantic.js';
+import {compareEpruSemantic,compareEpruCrossProcessSemantic,attachEpruArchiveEvidence} from '../build/epru-semantic.js';
 const row=(type,data,id)=>JSON.stringify({type,ticket:1,...(id?{id}:{})})+'||'+JSON.stringify(data)+'|\n';
 const fixture=(version,updateTime,change='')=>row('DOCHEAD',{docType:'SCH',uuid:'sch',client:'local',version,updateTime})+
  row('META',{title:'Schematic',board:'b'},'META')+row('DOCHEAD',{docType:'DEVICE',uuid:'d',client:'local',version:'1'})+
@@ -41,4 +41,17 @@ test('retains archive identity beside semantic comparison',()=>{
  const r=attachEpruArchiveEvidence(c,{sha256:'a'.repeat(64),size:10},{sha256:'b'.repeat(64),size:11});
  assert.equal(r.before_archive_sha256,'a'.repeat(64));assert.equal(r.after_archive_sha256,'b'.repeat(64));
  assert.equal(r.before_archive_size,10);assert.equal(r.after_archive_size,11);
+});
+test('cross-process comparison permits DOCHEAD client/version/updateTime on every document type',()=>{
+ const before=fixture('1','10').replace('client":"local','client":"host-a');
+ const after=fixture('2','20').replace('client":"local','client":"host-b').replace('"docType":"DEVICE","uuid":"d","client":"local","version":"1"','"docType":"DEVICE","uuid":"d","client":"host-b","version":"2","updateTime":30');
+ const r=compareEpruCrossProcessSemantic(before,after);
+ assert.equal(r.kind,'jlceda-epru-cross-process-comparison');assert.equal(r.state,'allowed-container-revision');
+ assert.equal(r.differences.length,0);assert.equal(r.allowed_paths.length,6);
+});
+test('cross-process comparison rejects non-DOCHEAD and non-whitelisted changes',()=>{
+ const before=fixture('1','10').replace('client":"local','client":"host-a');
+ const after=fixture('1','10').replace('client":"local','client":"host-b').replace('"key":"Value","value":"10k"','"key":"Value","value":"11k"');
+ const r=compareEpruCrossProcessSemantic(before,after);assert.equal(r.state,'changed');
+ assert.ok(r.differences.some(d=>d.path.includes('payload.value')));
 });
