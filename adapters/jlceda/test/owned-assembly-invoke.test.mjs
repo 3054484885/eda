@@ -37,5 +37,6 @@ test('ack alone, wrong renderer, stalled ack and malformed persistence stay inco
   (input,emit)=>{emit();return {...ack(input),invocationId:'other'};},
   (input,emit)=>{const p=payload();p.status='assembly-persisted-drc-clean';emit(p);return ack(input);},
   (input,emit)=>{const p=payload();p.status='incomplete';p.mutation_state='not-started';emit(p);return ack(input);}
+  ,(input,emit)=>{emit({kind:'owned-library-file-placement',status:'library-import-persisted-drc-clean'});return ack(input);}
  ]){const f=setup(action,20),r=await f.run();assert.equal(r.status,'incomplete');assert.ok(r.error);assert.equal(f.calls(),1);assert.equal(f.ipc.listenerCount('cliResult'),0);}
 });

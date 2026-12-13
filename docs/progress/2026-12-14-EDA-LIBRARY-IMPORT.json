@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-LIBRARY-IMPORT",
+  "title": "官方单器件库文件导入、属性投影及保存重开核验",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4跨工程复用的单器件文件入口；完整模块迁移和整体赛题未完成",
+  "work_completed": [
+    "新增有界JSON请求和官方addFromLibraryFile执行，核对归档单器件身份、符号封装及模板属性。",
+    "分别核验原库名称描述符、Source UUID、画布名称和网表名称投影；保留原始观测。",
+    "保存关闭重开前后核验全脚、几何、业务参数及旧画布/全工程网表和原导线；主进程重算观测，拒绝业务类型错配及重开身份漂移。"
+  ],
+  "problems": [
+    "40实验在命令空间缺少WebCrypto；41/42库名称描述符与Source/网表投影不同导致核验失败。",
+    "43/44真实导入保存重开成功，但严格DRC false，目标已有相同库，不证明缺库目标迁移。",
+    "独立AI审查发现其他页网表遗漏、请求响应类型错配及Owner未比较重开身份三个可复现问题。"
+  ],
+  "solutions": [
+    "SHA256在Owner嵌入前核验，命令空间检查编码；不声称renderer独立哈希。",
+    "归档描述符逐字核验，宿主投影按对应UUID和名称比较，业务参数仍精确匹配。",
+    "补齐全工程旧网表逐项保留、新键唯一、请求响应类型绑定和主进程稳定性比较，加入失败测试。"
+  ],
+  "validation": [
+    "43 PID50404、44 PID49272均宿主退出0，saved/closed=true，保存重开完整核对匹配，原始源工程不变。CLI对DRC findings返回非零，未当作DRC clean。",
+    "修复后三项审查问题，Node全量345项通过、0失败0跳过，日志.runtime/library-import-node-final.log；45实验PID48024宿主退出0，saved/closed=true，回读匹配、source_unchanged=true、process_exit_confirmed=true，严格DRC false。",
+    "Python全仓598项，293.967秒，退出0，OK含1跳过；指定ngspice47缺失项跳过。日志.runtime/library-import-python.log。本轮未改Python行为。阶段反馈112份结构检查通过；不是工业认证。"
+  ],
+  "remaining_limits": [
+    "目标已有同库，仅单器件无连接放置；3D依赖、pin-pad、缺库工程、完整模块与PCB迁移未验。",
+    "档案原导出流程异常仍保留，不因本次导入成功升级为全流程成功。",
+    "fresh_process_verified和engineering_verified保持false；真实电源四层板、识别准确率、制造及保锁闭环未验。"
+  ],
+  "research_basis": [
+    "服务DocEDA/MuaLLM的结构化电路到可编辑实体执行链；身份投影与持久化是工程设计，不是论文方法复现或准确率证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/library-file-import-v1.md",
+    "adapters/jlceda/src/owned-library-import.cts",
+    "adapters/jlceda/src/owned-assembly-invoke.cts",
+    "adapters/jlceda/test/owned-library-import.test.mjs"
+  ],
+  "next_goals": [
+    "在没有该库的目标工程验证完整依赖导入，补独立进程回读。",
+    "接入开源完整功能模块及连接边界，继续真实电源、四层PCB与仿真闭环。"
+  ]
+}

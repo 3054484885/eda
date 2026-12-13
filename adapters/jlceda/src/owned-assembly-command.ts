@@ -7,9 +7,11 @@ import {connectOwnedSourcePins, verifyOwnedSourceConnection} from './owned-sourc
 import {planOwnedSourceModule, resolveOwnedExistingComponents} from './owned-module-plan.cjs';
 import {verifyOwnedModuleConnections} from './owned-module-verify.cjs';
 import {prepareModuleSourcePlan} from './module-source-plan.js';
+import {validateLibraryImportRequest, runOwnedLibraryImport, verifyLibraryImportObservation} from './owned-library-import.cjs';
 
 const object = (v: unknown): v is Record<string, any> => v !== null && typeof v === 'object' && !Array.isArray(v);
 export function validateAssemblyRequest(value: unknown, page: {project_uuid: string; page_uuid: string}) {
+  if (object(value) && value.kind === 'owned-library-file-placement-request') return validateLibraryImportRequest(value, page);
   // Roundtrip rejects JSON-incompatible request values before emitting executable text.
   const json = JSON.stringify(value);
   if (typeof json !== 'string' || Buffer.byteLength(json) > 1048576) throw Error('Assembly JSON exceeds request limit');
@@ -33,6 +35,7 @@ export function validateAssemblyRequest(value: unknown, page: {project_uuid: str
 
 export function buildOwnedAssemblyCommand(value: unknown, page: {project_uuid: string; page_uuid: string}): string {
   const request = validateAssemblyRequest(value, page);
+  if (request.kind === 'owned-library-file-placement-request') return `return await (${runOwnedLibraryImport.toString()})(eda,${JSON.stringify(request)},(${readOwnedPage.toString()}),(${verifyLibraryImportObservation.toString()}));`;
   // Only compiled reviewed function bodies become code; all input is a JSON literal.
   return `const request=${JSON.stringify(request)};
 const read=(${readOwnedPage.toString()}),prepare=(${prepareModuleSourcePlan.toString()});

@@ -62,7 +62,7 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
     const projectId = hash(target);
     // Only directory-derived project identities are rebound; component/library/page identities remain exact.
     request.page.project_uuid = projectId;
-    if (operation === 'assembly') {request.module.context.projectId = projectId;request.module.candidate.connectivity.projectId = projectId;}
+    if (operation === 'assembly' && request.kind !== 'owned-library-file-placement-request') {request.module.context.projectId = projectId;request.module.candidate.connectivity.projectId = projectId;}
     else if (request.libraryUuid === sourceProject) request.libraryUuid = projectId;
     validateRequest(request, {project_uuid: projectId, page_uuid: request.page.page_uuid});
     write('request.json', request);
@@ -110,7 +110,8 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
       report.status = 'device-library-exported-unverified';report.archive_identity_verified = false;report.migration_ready = false;report.mutation_state = 'not-started';
     } else {
     if (host.pid !== child!.pid || host.status !== 'probe-operations-returned' || host.host_observation?.active_after_dispose !== false ||
-        editor.window_destroyed !== true || !['assembly-persisted-drc-clean', 'assembly-persisted-drc-findings'].includes(editor.assembly?.status))
+        editor.window_destroyed !== true || !['assembly-persisted-drc-clean', 'assembly-persisted-drc-findings',
+          'library-import-persisted-drc-clean','library-import-persisted-drc-findings'].includes(editor.assembly?.status))
       throw Error('Owned cleanup or business evidence incomplete');
     report.status = editor.assembly.status;report.mutation_state = editor.assembly.mutation_state;
     }
@@ -135,6 +136,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (args.length !== 4) throw Error('Usage: node owned-assembly-launch.js SOURCE.eprj3 REQUEST.json RUNTIME_ROOT FRESH_OUTPUT_ROOT');
   launchOwnedAssembly({sourceManifest: args[0]!, requestFile: args[1]!, runtimeRoot: args[2]!, outputRoot: args[3]!}).then(r => {
     console.log(JSON.stringify({status: r.status, error: r.error, output: args[3], pid: r.pid, source_unchanged: r.source_unchanged}));
-    process.exitCode = r.status === 'assembly-persisted-drc-clean' ? 0 : r.status === 'assembly-persisted-drc-findings' ? 2 : 1;
+    process.exitCode = ['assembly-persisted-drc-clean','library-import-persisted-drc-clean'].includes(r.status) ? 0 :
+      ['assembly-persisted-drc-findings','library-import-persisted-drc-findings'].includes(r.status) ? 2 : 1;
   }).catch(error => {console.error(error.message);process.exitCode = 1;});
 }

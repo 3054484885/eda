@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {EventEmitter} from 'node:events';
+const require=createRequire(import.meta.url);
+const {validateLibraryImportRequest,runOwnedLibraryImport,verifyLibraryImportObservation}=require('../build/owned-library-import.cjs');
+const {invokeOwnedAssembly}=require('../build/owned-assembly-invoke.cjs');
+const {buildOwnedAssemblyCommand}=await import('../build/owned-assembly-command.js');
+const page={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)};
+function request(){const bytes=Buffer.from([80,75,3,4,0]);return {schema_version:1,kind:'owned-library-file-placement-request',page,
+ context:{schematicName:'Schematic1',pageName:'P1'},file:{name:'part.elibz2',base64:bytes.toString('base64'),sha256:createHash('sha256').update(bytes).digest('hex')},
+ expected:{deviceUuid:'c'.repeat(16),name:'Part',symbolUuid:'d'.repeat(16),footprintUuid:'e'.repeat(16),
+ pins:[{pinNumber:'1',pinName:'1',dx:0,dy:0}],properties:{Value:'10kΩ'}},x:0,y:0};}
+
+test('file placement request rejects hash/encoding/identity/unknown fields before execution',()=>{
+ const r=request();assert.deepEqual(validateLibraryImportRequest(r,page),r);
+ for(const change of [r=>r.file.sha256='0'.repeat(64),r=>r.file.base64+='=',r=>r.x=1,r=>r.code='execute',
+   r=>r.expected.properties.Device='override',r=>r.expected.pins.push({...r.expected.pins[0]}),r=>r.expected.footprintUuid='']){
+  const bad=request();change(bad);assert.throws(()=>validateLibraryImportRequest(bad,page));
+ }
+ const code=buildOwnedAssemblyCommand(r,page);assert.match(code,/runOwnedLibraryImport/);assert.doesNotThrow(()=>new Function('eda',`return (async()=>{${code}})()`));
+});
+
+function fixture(){
+ const r=request();r.expected.properties.SymbolName=JSON.stringify({name:'Symbol',uuid:r.expected.symbolUuid,source:''});
+ r.expected.properties.FootprintName=JSON.stringify({name:'Package',uuid:r.expected.footprintUuid,source:''});
+ const doc={uuid:page.page_uuid,parentProjectUuid:page.project_uuid,documentType:1,tabId:'tab'};
+ const old={uniqueId:'old',primitiveId:'old-id',designator:'U1',component:{uuid:'f'.repeat(16)}};
+ const oldPart={props:{Device:old.component.uuid,Designator:'U1','Unique ID':'old'},pinInfoMap:{'1':{number:'1',name:'VDD',net:'POWER'}}};
+ const before={after:doc,components:[old],netlist:JSON.stringify({projectId:page.project_uuid,components:{old:oldPart}}),
+  project:{data:[{itemType:'Board',schematic:{name:'Schematic1',page:[{uuid:page.page_uuid,name:'P1'}]}}]}};
+ const added={primitiveId:'new-id',designator:'R1'};
+ const c={...added,uniqueId:'new',component:{uuid:r.expected.deviceUuid,name:r.expected.name},
+  symbol:{uuid:r.expected.symbolUuid,name:'Symbol'},footprint:{uuid:r.expected.footprintUuid,name:'Package'},x:0,y:0,rotation:0,mirror:false};
+ const props={Value:'10kΩ',Device:r.expected.deviceUuid,Symbol:r.expected.symbolUuid,Footprint:r.expected.footprintUuid,
+  'Unique ID':'new',Designator:'R1'};
+ const source={...added,properties:props,pins:[{pinNumber:'1',pinName:'1',x:0,y:0}],x:0,y:0,rotation:0,mirror:false};
+ const after={...before,components:[old,c],netlist:JSON.stringify({projectId:page.project_uuid,components:{old:oldPart,
+  new:{props:{...props,FootprintName:'Package'},pinInfoMap:{'1':{number:'1',name:'1',net:''}}}}})};
+ let reads=0,writes=0,saves=0,closes=0;
+ const api={sys_FileManager:{extractLibInfo:async()=>({devices:[{uuid:r.expected.deviceUuid,title:r.expected.name,
+  attributes:{...r.expected.properties,Symbol:r.expected.symbolUuid,Footprint:r.expected.footprintUuid}}],
+  symbols:[{uuid:r.expected.symbolUuid}],footprints:[{uuid:r.expected.footprintUuid}]})},
+  sch_PrimitiveWire:{getAll:async()=>[]},sch_Drc:{check:async(_a,_b,details)=>details?[{severity:'warning'}]:false},
+  dmt_SelectControl:{getCurrentDocumentInfo:async()=>doc},
+  sch_SourcePrimitiveComponent:{addFromLibraryFile:async()=>{writes++;return {ok:true,value:added};},get:async()=>({ok:true,value:source})},
+  sch_SourceDocument:{waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[]}})},
+  sch_Document:{save:async()=>{saves++;return true;}},dmt_EditorControl:{closeDocument:async()=>{closes++;return true;}}};
+ return {r,before,after,source,added,api,read:async()=>reads++===0?before:after,counts:()=>({writes,saves,closes})};
+}
+
+test('library descriptor projection preserves archive while verifying UUID, names, pins and business values',()=>{
+ const f=fixture();validateLibraryImportRequest(f.r,page);
+ const v=()=>verifyLibraryImportObservation(f.r,f.before,f.after,{before:[],current:[]},f.added,f.source);
+ const check=v();assert.equal(check.property_projections.length,2);assert.equal(check.netlist.props.FootprintName,'Package');
+ assert.equal(JSON.parse(f.r.expected.properties.FootprintName).name,'Package');
+ for(const key of ['SymbolName','FootprintName']){const bad=structuredClone(f.r);bad.expected.properties[key]='{}';
+  assert.throws(()=>validateLibraryImportRequest(bad,page),/reference descriptor/);}
+});
+
+test('actual wrong names, UUIDs, source geometry, missing pins, occupied networks and changed baselines are rejected',()=>{
+ for(const alter of [f=>f.after.components[1].symbol.name='Other',f=>f.after.components[1].footprint.uuid='f'.repeat(16),
+  f=>f.source.x=5,f=>f.source.pins=[],f=>f.source.properties.Value='1kΩ',
+  f=>{const n=JSON.parse(f.after.netlist);n.components.new.pinInfoMap['1'].net='POWER';f.after.netlist=JSON.stringify(n);},
+  f=>{f.after=structuredClone(f.after);f.after.components[0].designator='U9';},
+  f=>{const n=JSON.parse(f.after.netlist);n.components.old.pinInfoMap['1'].net='OTHER';f.after.netlist=JSON.stringify(n);}
+ ]){const f=fixture();alter(f);assert.throws(()=>verifyLibraryImportObservation(f.r,f.before,f.after,{before:[],current:[]},f.added,f.source));}
+});
+
+test('official file import retains DRC findings and verifies both reads after actual save/close calls',async()=>{
+ const f=fixture(),result=await runOwnedLibraryImport(f.api,f.r,f.read);
+ assert.equal(result.status,'library-import-persisted-drc-findings',result.error);
+ assert.deepEqual(f.counts(),{writes:1,saves:1,closes:1});assert.equal(result.verification_observations.length,2);
+ assert.equal(result.engineering_verified,false);assert.equal(result.fresh_process_verified,false);
+});
+
+test('project-wide other-page entries cannot change, disappear or be replaced',()=>{
+ for(const change of [n=>n.components.other.props.Value='CHANGED',n=>n.components.other.pinInfoMap['1'].net='SHORT',
+  n=>{delete n.components.other;n.components.replacement={props:{},pinInfoMap:{}};}]){
+  const f=fixture(),old=JSON.parse(f.before.netlist),now=JSON.parse(f.after.netlist);
+  old.components.other={props:{Value:'original'},pinInfoMap:{'1':{number:'1',name:'VCC',net:'POWER'}}};
+  now.components.other=structuredClone(old.components.other);change(now);
+  f.before.netlist=JSON.stringify(old);f.after.netlist=JSON.stringify(now);
+  assert.throws(()=>verifyLibraryImportObservation(f.r,f.before,f.after,{before:[],current:[]},f.added,f.source),/project-wide/);
+ }
+});
+
+test('failed save or changed reopened source cannot be reported persisted; observations survive rejection',async()=>{
+ for(const scenario of ['save','reopen','place']){
+  const f=fixture();
+  if(scenario==='save')f.api.sch_Document.save=async()=>false;
+  if(scenario==='place')f.api.sch_SourcePrimitiveComponent.addFromLibraryFile=async()=>{throw Error('write response lost');};
+  let calls=0;if(scenario==='reopen')f.api.sch_SourcePrimitiveComponent.get=async()=>({ok:true,value:
+   calls++===0?structuredClone(f.source):{...f.source,x:5}});
+  const result=await runOwnedLibraryImport(f.api,f.r,f.read);
+  assert.equal(result.status,'incomplete');assert.equal(result.mutation_state,'unknown');assert.ok(result.error);
+  if(scenario==='save')assert.equal(f.counts().closes,0);
+  if(scenario==='reopen')assert.equal(result.verification_observations.length,2);
+ }
+});
+
+test('owner independently rejects forged persisted labels with changed pin or geometry evidence',async()=>{
+ const f=fixture(),valid=await runOwnedLibraryImport(f.api,f.r,f.read);
+ const changes=[()=>{},p=>p.verification_observations[1].source.pins[0].pinName='OTHER',
+  p=>p.verification_observations[1].source.x=5,p=>p.saved='true',p=>p.verification_observations.pop(),p=>p.fresh_process_verified=true,
+  p=>{p.kind='owned-source-module-assembly';p.status='assembly-persisted-drc-clean';},
+  p=>{const c=p.reopened.components.find(c=>c.uniqueId==='new');c.uniqueId='changed';
+   const n=JSON.parse(p.reopened.netlist);n.components.changed=n.components.new;delete n.components.new;
+   n.components.changed.props['Unique ID']='changed';p.reopened.netlist=JSON.stringify(n);
+   p.verification_observations[1].source.properties['Unique ID']='changed';
+   p.reopened_check=verifyLibraryImportObservation(f.r,p.before,p.reopened,
+    {before:p.old_wires,current:p.verification_observations[1].wires},p.add.value,p.verification_observations[1].source);}
+ ];
+ for(const [index,alter] of changes.entries()){
+  const p=structuredClone(valid);alter(p);const ipc=new EventEmitter();let input,count=0;
+  const contents={id:7,executeJavaScript:async()=>{count++;ipc.emit('cliResult',{sender:{id:7}},JSON.stringify({sessionId:input.sessionId,
+   invocationId:input.invocationId,reply:{ok:true,json:JSON.stringify(p)}}));return {ok:true,accepted:true,invocationId:input.invocationId};}};
+  const result=await invokeOwnedAssembly(ipc,contents,x=>{input=x;return 'fixed';},'session',f.r,page,100);
+  assert.equal(result.status,index===0?'library-import-persisted-drc-findings':'incomplete');
+  assert.equal(count,1);assert.equal(ipc.listenerCount('cliResult'),0);
+ }
+});
+
+test('archive metadata mismatch fails before mutation or save and retains template default',async()=>{
+ const r=request();let writes=0;
+ const before={after:{uuid:page.page_uuid,parentProjectUuid:page.project_uuid,documentType:1,tabId:'tab'},
+  project:{data:[{itemType:'Board',schematic:{name:'Schematic1',page:[{uuid:page.page_uuid,name:'P1'}]}}]}};
+ const api={sys_FileManager:{extractLibInfo:async()=>({devices:[{uuid:'f'.repeat(16)}]})},
+  sch_SourcePrimitiveComponent:{addFromLibraryFile:async()=>{writes++;}},sch_Document:{save:async()=>{writes++;}}};
+ const result=await runOwnedLibraryImport(api,r,async()=>before);
+ assert.match(result.error,/single-device identity/);assert.equal(result.mutation_state,'not-started');assert.equal(writes,0);
+ assert.equal(r.expected.properties.Value,'10kΩ');
+});

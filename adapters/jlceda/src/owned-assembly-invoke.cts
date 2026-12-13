@@ -1,4 +1,5 @@
 import crypto = require('node:crypto');
+import {verifyLibraryImportObservation} from './owned-library-import.cjs';
 
 /** Invoke exactly once; envelope/ack/process success never substitutes business status.
  * On any uncertain result the owner must terminate/observe the isolated host.
@@ -38,6 +39,34 @@ page: {project_uuid: string; page_uuid: string}, timeoutMs = 45000) {
     if (reply?.ok !== true || typeof reply.json !== 'string') throw Error('Assembly execution response failed');
     report.payload = JSON.parse(reply.json);
     const p = report.payload;
+    const expectedKind=(request as any)?.kind==='owned-library-file-placement-request'
+      ?'owned-library-file-placement':'owned-source-module-assembly';
+    if(p?.kind!==expectedKind)throw Error('Request and response business kinds mismatch');
+    if (p?.kind === 'owned-library-file-placement') {
+      const imported = request as any;
+      if (imported?.kind !== 'owned-library-file-placement-request' || p.schema_version !== 1 || p.engineering_verified !== false ||
+          p.fresh_process_verified !== false ||
+          p.archive_sha256 !== imported.file.sha256 || p.saved !== true || p.closed !== true ||
+          p.mutation_state !== 'saved-closed-reopened-import-matched' ||
+          !['library-import-persisted-drc-clean','library-import-persisted-drc-findings'].includes(p.status) ||
+          p.before?.after?.uuid !== page.page_uuid || p.before?.after?.parentProjectUuid !== page.project_uuid ||
+          p.reopened?.after?.uuid !== page.page_uuid || p.reopened?.after?.parentProjectUuid !== page.project_uuid ||
+          p.reopened_check?.status !== 'import-whole-baseline-and-complete-pins-matched' ||
+          !Array.isArray(p.verification_observations) || p.verification_observations.length !== 2 ||
+          typeof p.drc_passed !== 'boolean' || !Array.isArray(p.drc) ||
+          (p.status === 'library-import-persisted-drc-clean') !== (p.drc_passed === true && p.drc.length === 0))
+        throw Error('Library import persistence evidence incomplete');
+      // Recompute from the returned observations, not the renderer status label.
+      for(const [index,key] of ['immediate','reopened'].entries()){
+        const observed=p.verification_observations[index];
+        const checked=verifyLibraryImportObservation(imported,p.before,p[key],{before:p.old_wires,current:observed.wires},p.add?.value,observed.source);
+        if(JSON.stringify(checked)!==JSON.stringify(p[key+'_check']))throw Error('Library import check differs from observations');
+      }
+      const canonical=(v:any):string=>JSON.stringify(v!==null&&typeof v==='object'?Array.isArray(v)
+        ?v.map(x=>JSON.parse(canonical(x))):Object.fromEntries(Object.keys(v).sort().map(k=>[k,JSON.parse(canonical(v[k]))])):v);
+      if(canonical(p.immediate_check)!==canonical(p.reopened_check))throw Error('Import identity changed after reopen');
+      report.status = p.status;report.mutation_state = p.mutation_state;return report;
+    }
     if (p?.schema_version !== 1 || p.kind !== 'owned-source-module-assembly' || p.engineering_verified !== false ||
         !['not-started', 'unknown', 'saved-closed-reopened-whole-assembly-matched'].includes(p.mutation_state)) throw Error('Assembly payload malformed');
     report.mutation_state = p.mutation_state;
