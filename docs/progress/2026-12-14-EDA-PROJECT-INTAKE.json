@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-PROJECT-INTAKE",
+  "title": "M5真实嘉立创工程摄取合同",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M5真实四层电源工程输入边界与完整EPRJ3快照合同；尚无用户真实案例，未执行快照",
+  "work_completed": [
+    "新增project-intake-v1 JSON合同，绑定来源URI、许可证、获取方式、修订和D/F盘完整EPRJ3路径。",
+    "新增完整逐文件快照清单、文件哈希、inventory哈希、快照状态和未知文件保留规则。",
+    "将four_layer_claim与four_layer_state分离；verified必须绑定至少2次嘉立创宿主层栈稳定采样的four_layer_evidence。",
+    "补充路径尾部CR/LF拒绝规则，避免正则终止符边界绕过。"
+  ],
+  "problems": [
+    "当前D盘没有用户提供的真实立创开源社区四层电源EPRJ3工程；工作区现有工程为测试夹具/合成实验，不能冒充案例。",
+    "JSON合同不能替代snapshot-project实际快照、宿主层栈读取、模块提取或工程验证。"
+  ],
+  "solutions": [
+    "先固定输入合同，待用户提供完整D/F盘工程目录后复用scripts/evidence_base.py snapshot-project；所有未知文件保留并进入requires-review。",
+    "机器合同要求verified层栈证据引用，保存engineering_verified=false、eda_write=not-run、module_extraction=not-run。"
+  ],
+  "validation": [
+    "JSON Schema Draft 2020-12可解析并通过check_schema。",
+    "验证样例：unknown状态通过；verified缺four_layer_evidence拒绝；verified含record_id/sample_count=2/stable=true/宿主来源通过；root_path尾部换行拒绝。",
+    "git diff --check通过；尚未执行真实项目快照。"
+  ],
+  "remaining_limits": [
+    "未取得真实首个四层电源项目，未形成snapshot record或工程文件清单。",
+    "未执行嘉立创宿主层栈稳定采样、SCH/PCB/PANEL UUID核验、模块/参考电路提取、原理图/PCB生成或DRC/仿真。",
+    "论文落点仅落实为工程接入原则，不能宣称文献方法已被真实抽取效果验证。"
+  ],
+  "research_basis": [
+    "DocEDA的文档/版面/参数/拓扑分离落实为文件角色与来源绑定；Hardware Descriptions的适配器/公共字段分离落实为角色、版本和unknown。该合同不是论文抽取准确率实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "knowledge/schemas/project-intake-v1.schema.json",
+    "docs/eda/project-intake-v1.md",
+    "scripts/evidence_base.py"
+  ],
+  "next_goals": [
+    "取得真实立创开源社区四层电源EPRJ3完整目录，执行snapshot-project并核对逐文件清单。",
+    "用嘉立创专业版4.1.128独立读取层栈和工程树，再进入电源模块、参考电路与器件提取。"
+  ]
+}

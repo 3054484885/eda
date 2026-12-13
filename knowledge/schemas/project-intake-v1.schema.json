@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:project-intake:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "profile_id", "source", "project", "snapshot", "assessment", "limits"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "jlceda-project-intake"},
+    "profile_id": {"const": "jlceda-project-intake-v1"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["uri", "license", "retrieval"],
+      "properties": {
+        "uri": {"type": "string", "minLength": 1},
+        "license": {"type": "string", "minLength": 1},
+        "retrieval": {"enum": ["user-supplied", "local-copy", "downloaded", "unknown"]},
+        "source_revision": {"type": ["string", "null"]},
+        "published_at": {"type": ["string", "null"]}
+      }
+    },
+    "project": {
+      "type": "object", "additionalProperties": false,
+      "required": ["root_path", "manifest_path", "manifest_sha256", "format", "version"],
+      "properties": {
+        "root_path": {"type": "string", "pattern": "^(?![\\s\\S]*[\\r\\n])[DdFf]:[\\\\/]"},
+        "manifest_path": {"type": "string", "pattern": "^(?![\\s\\S]*[\\r\\n])[DdFf]:[\\\\/].*\\.eprj3$"},
+        "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "format": {"const": "eprj3-folder"},
+        "version": {"type": "string", "minLength": 1},
+        "declared_board_count": {"type": ["integer", "null"], "minimum": 0},
+        "declared_layer_count": {"type": ["integer", "null"], "minimum": 0},
+        "four_layer_claim": {"enum": ["declared", "not-declared", "unknown"]}
+      }
+    },
+    "snapshot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "record_id", "inventory_sha256", "files", "byte_stable", "index_state"],
+      "properties": {
+        "status": {"enum": ["not-run", "snapshot-created", "snapshot-failed", "requires-review"]},
+        "record_id": {"type": ["string", "null"]},
+        "inventory_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "byte_stable": {"enum": ["observed", "changed", "unknown"]},
+        "index_state": {"enum": ["not-built", "stale", "current", "excluded"]},
+        "files": {
+          "type": "array", "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["relative_path", "size", "sha256", "role"],
+            "properties": {
+              "relative_path": {"type": "string", "minLength": 1},
+              "size": {"type": "integer", "minimum": 0},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "role": {"enum": ["manifest", "schematic", "schematic-page", "pcb", "panel", "library", "auxiliary", "unknown"]}
+            }
+          }, "minItems": 1
+        }
+      }
+    },
+    "assessment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["state", "four_layer_state", "engineering_verified", "eda_write", "module_extraction"],
+      "properties": {
+        "state": {"enum": ["candidate", "snapshot-ready", "requires-review", "rejected"]},
+        "four_layer_state": {"enum": ["unknown", "declared", "observed", "verified"]},
+        "engineering_verified": {"const": false},
+        "eda_write": {"const": "not-run"},
+        "module_extraction": {"const": "not-run"},
+        "four_layer_evidence": {
+          "type": ["object", "null"], "additionalProperties": false,
+          "required": ["record_id", "sample_count", "stable", "source"],
+          "properties": {
+            "record_id": {"type": "string", "minLength": 1},
+            "sample_count": {"type": "integer", "minimum": 2},
+            "stable": {"const": true},
+            "source": {"const": "jlceda-host-stack-observation"}
+          }
+        }
+      }
+    },
+    "limits": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+  },
+  "allOf": [{
+    "if": {"properties": {"assessment": {"properties": {"four_layer_state": {"const": "verified"}}}}},
+    "then": {"properties": {"assessment": {"required": ["four_layer_evidence"]}}}
+  }]
+}
