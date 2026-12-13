@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-14 [TARGET-ARCHIVE](../progress/2026-12-14-EDA-TARGET-ARCHIVE.md)：M4取得目标器件官方归档并完成提取元数据和符号/封装行对照；宿主因/api/categories数据库异常退出93，未保存。新增[元数据比较合同](../eda/library-metadata-comparison-v1.md)，继续正常执行、完整依赖与持久化验证，整体赛题未关闭。
+
 2026-12-14 [LIBRARY-ROWS](../progress/2026-12-14-EDA-LIBRARY-ROWS.md)：M4新增显式源/目标UUID的符号封装源码行比较，真实49原始证据分别17/45条唯一记录匹配；仅归并相同记录，不回放冲突历史。器件关联、完整内容等价与保存授权继续待验，见[合同](../eda/library-source-comparison-v1.md)。
 
 2026-12-14 [LIBRARY-CONTENT-READ](../progress/2026-12-14-EDA-LIBRARY-CONTENT-READ.md)：M4真实空白目标导入后通过公开API读取目标符号与封装源码；器件对象仍报错，源归档重复META待正式内容合同处理。未放行身份映射或保存；继续有效文档核对、器件关联、跨工程持久化与完整赛题。

@@ -115,6 +115,33 @@ test('remapped library diagnostics preserve public read errors and source conten
  assert.equal(f.counts().saves,0);assert.equal(result.identity_mapping_candidate.content_equivalence_verified,false);
 });
 
+test('page source and target archive observations remain diagnostics even when metadata is readable',async()=>{
+ const f=fixture();f.after.components[1].component.uuid='f'.repeat(16);
+ const bytes=new Uint8Array([80,75,3,4]);
+ f.api.sys_FileManager.getDocumentSource=async()=>'{"page":"data"}';
+ f.api.sys_FileManager.getDeviceFileByDeviceUuid=async()=>({name:'target.elibz2',size:bytes.length,arrayBuffer:async()=>bytes.buffer});
+ const r=await runOwnedLibraryImport(f.api,f.r,f.read);
+ assert.equal(r.page_source_observation.value,'{"page":"data"}');
+ assert.equal(r.target_archive_observation.state,'value');assert.equal(r.target_archive_observation.size,4);
+ assert.equal(r.target_archive_observation.base64,Buffer.from(bytes).toString('base64'));
+ assert.equal(f.counts().saves,0);assert.equal(r.status,'incomplete');
+});
+
+test('oversized source, broken export and changed archive byte length never become evidence success',async()=>{
+ for(const scenario of ['source','export','bytes']){
+  const f=fixture();f.after.components[1].component.uuid='f'.repeat(16);
+  f.api.sys_FileManager.getDocumentSource=async()=>scenario==='source'?'x'.repeat(2*1024*1024+1):undefined;
+  f.api.sys_FileManager.getDeviceFileByDeviceUuid=async()=>{
+   if(scenario==='export')throw Error('database unavailable');
+   return {name:'target.elibz2',size:4,arrayBuffer:async()=>new Uint8Array([80,75]).buffer};
+  };
+  const r=await runOwnedLibraryImport(f.api,f.r,f.read);
+  assert.equal(r.target_archive_observation.state,'error');
+  assert.equal(r.page_source_observation.state,scenario==='source'?'error':'undefined');
+  assert.equal(f.counts().saves,0);assert.equal(r.content_equivalence_verified,undefined);
+ }
+});
+
 test('failed save or changed reopened source cannot be reported persisted; observations survive rejection',async()=>{
  for(const scenario of ['save','reopen','place']){
   const f=fixture();

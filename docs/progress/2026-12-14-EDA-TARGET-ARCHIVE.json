@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-TARGET-ARCHIVE",
+  "title": "目标器件归档及关联元数据比较",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4重映射器件关联取证，未授权保存或完整迁移",
+  "work_completed": [
+    "新增公开当前页源码及目标器件库归档读取诊断；文件字节上限512KiB、源码上限2Mi字符，错误及undefined保留。",
+    "新增TS元数据比较器，按显式一对一器件/符号/封装映射仅规范化UUID与两个关联描述符UUID，其余全部提取元数据严格比较。",
+    "真实53归档4458字节，器件/符号/封装各1；已知关联引用均存在，源目标metadata匹配，归档内符号/封装行比较均匹配。"
+  ],
+  "problems": [
+    "52当前页源码9863字符但仅SCH_PAGE和实例，不包含完整DEVICE库定义。",
+    "53虽取得目标归档与提取信息，宿主随后SQLITE_CANTOPEN退出93；日志指向/api/categories，不能把产物存在当执行通过。",
+    "附加3D依赖仍未闭合，内容子集一致不构成完整可复用模块或工程验收。",
+    "只读静态链显示categories控制器ve把工程映射path传给SQLite服务，未看到目录工程分支；这是待验证原因，不宣称已经修复或为唯一根因。"
+  ],
+  "solutions": [
+    "页面源码仅保留关联旁证，不猜成DEVICE源；通过公开目标库导出取得实际metadata及归档内容。",
+    "保持原异常和失败状态，不修补厂商数据库或吞异常；两次源工程均未改变，未执行保存。",
+    "元数据比较器保留原始两端数据，增加错MPN、参数、3D、额外依赖、错映射与重复JSON键拒绝/差异测试。"
+  ],
+  "validation": [
+    "定向15项通过，覆盖元数据变化、页面超限、导出异常、字节数变化与不保存。",
+    "Node最终358项通过0失败0跳过，52968.719毫秒；Python全量Ran 598 tests in 300.506s，OK、跳过1项、退出0。日志.runtime/library-target-archive-node.log及.runtime/library-target-archive-python.log；跳过项不算通过。",
+    "53归档使用现有Python严格ZIP检查器验证，6次历史文档头；来源及目标图元采用既有TS保守行比较。私有证据位于.runtime/lceda-4128-library-import-53，不公开原件。"
+  ],
+  "remaining_limits": [
+    "target_archive_observation是诊断数据，不是持久化授权；content_equivalence_verified与engineering_verified不升级。",
+    "完整图元schema、一般历史重放、3D模型、pin-pad、电气验证、正常宿主退出、保存重开和独立进程回读仍待验。",
+    "本轮未完成M4或真实四层电源、仿真、制造及完整许愿流程。"
+  ],
+  "research_basis": [
+    "沿用DocEDA/MuaLLM结构与来源证据方向；SDK导出、身份映射及执行失败治理是工程决策，不作为论文复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-metadata-comparison.ts",
+    "adapters/jlceda/test/library-metadata-comparison.test.mjs",
+    "adapters/jlceda/src/owned-library-import.cts",
+    "adapters/jlceda/test/owned-library-import.test.mjs",
+    "docs/eda/library-metadata-comparison-v1.md"
+  ],
+  "next_goals": [
+    "定位公开导出路径/api/categories数据库异常的初始化条件，使用受支持路径取得正常执行。",
+    "整合元数据与符号/封装原文核验合同，然后执行空白目标保存重开与独立进程回读，再推进异构模块和PCB。"
+  ]
+}

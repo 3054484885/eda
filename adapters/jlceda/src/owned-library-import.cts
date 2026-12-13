@@ -162,6 +162,15 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
           r.identity_mapping_candidate={status:'observed-unverified',archive_sha256:request.file.sha256,
             target_project_uuid:page.project_uuid,primitive_id:added.primitiveId,mapping,
             content_equivalence_verified:false,engineering_verified:false};
+          r.page_source_observation={state:'unsupported'};
+          if(typeof api.sys_FileManager.getDocumentSource==='function'){
+            try{
+              const value=await call('import-page-source',()=>api.sys_FileManager.getDocumentSource());
+              if(value===undefined)r.page_source_observation={state:'undefined'};
+              else if(typeof value!=='string'||value.length>2*1024*1024)r.page_source_observation={state:'error',error:'Page source exceeds bounded string contract'};
+              else r.page_source_observation={state:'value',value};
+            }catch(error){r.page_source_observation={state:'error',error:error instanceof Error?error.message:String(error)};}
+          }
           // Public read APIs only. Preserve unavailable/error states independently;
           // these samples diagnose access and never authorize identity substitution.
           r.library_content_observations=[];
@@ -180,6 +189,22 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
               if(value===undefined)observation.state='undefined';
               else{observation.state='value';observation.value=JSON.parse(JSON.stringify(value));}
             }catch(error){observation.state='error';observation.error=error instanceof Error?error.message:String(error);}
+          }
+          r.target_archive_observation={state:'unsupported'};
+          if(typeof api.sys_FileManager.getDeviceFileByDeviceUuid==='function'){
+            try{
+              const file=await call('target-device-export',()=>api.sys_FileManager.getDeviceFileByDeviceUuid(c.component.uuid,page.project_uuid,'elibz2'));
+              if(file===undefined)r.target_archive_observation={state:'undefined'};
+              else if(!Number.isSafeInteger(file.size)||file.size<1||file.size>512*1024||typeof file.name!=='string'||!file.name.endsWith('.elibz2'))
+                r.target_archive_observation={state:'error',error:'Target device archive outside bounded contract'};
+              else{
+                const bytes=new Uint8Array(await call('target-device-export-bytes',()=>file.arrayBuffer()));
+                if(bytes.length!==file.size)throw Error('Target archive byte length changed');
+                let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+                const info=await call('target-device-export-info',()=>api.sys_FileManager.extractLibInfo(file));
+                r.target_archive_observation={state:'value',name:file.name,size:file.size,base64:btoa(binary),library_info:info};
+              }
+            }catch(error){r.target_archive_observation={state:'error',error:error instanceof Error?error.message:String(error)};}
           }
           throw Error('Library identities remapped; observed mapping is not content equivalence evidence');
         }
