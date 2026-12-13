@@ -95,7 +95,7 @@ DocEDA 对表示/来源分离提供动机；这里的坐标合同和整数实现
 
 共享网络存在未选器件焊盘时返回 `external-pads`，不能把整网当作模块内部路线复制。锁定线、底层线、过孔、泪滴、覆铜、分区、未知宽度和不完整拓扑分别进入拒绝或 `regenerate`，不把缺失当作可迁移。
 
-目标工程的网络名不从源工程名自动推断。可选的 `--net-map` 输入是版本化 JSON：根对象只含 `schema_version` 与 `mappings`，每行含唯一的 `source`、唯一的 `target` 和可追溯的 `basis`。映射只表示人工/宿主确认后的候选关系；缺少可迁移源网映射或出现额外源网时输出 `state=incomplete`，不会暗示目标网络已经存在、宿主已经写入或连通性已经通过。若本轮没有任何可迁移路线，即使映射表为空也返回 `state=incomplete`、`reason=no-route-candidates`，不能把空集覆盖误报为有效候选。报告的 `execution.mapping_path` 与 `execution.mapping_sha256` 用于固定这份输入证据。没有映射文件时输出 `state=not-provided`。
+目标工程的网络名不从源工程名自动推断。`--net-map <json> --target-input <目标工程> --target-pcb <UUID>` 使用版本化 JSON：根对象只含 `schema_version` 与 `mappings`，每行含唯一的 `source`、唯一的 `target` 和可追溯的 `basis`。目标身份只从所选目标 PCB 文档中活动且身份可精确解析的 `NET` 原子读取，并记录目标文件路径、SHA-256、行号和原子 ID。`META`、`PAD_NET` 及 `LINE/POUR/VIA` 等对象的同名字符串不会建立目标网存在证据。缺少目标声明、多条同名声明、源路线映射缺失或额外映射时均为 `state=incomplete`；只有唯一活动 `NET` 声明和完整源映射覆盖时才是 `candidate`。若本轮没有任何可迁移路线，即使映射表为空也返回 `reason=no-route-candidates`。报告中的 `target_net_evidence` 与 `execution.mapping_path/mapping_sha256` 固定目标和映射来源。`candidate` 仅表示目标网络声明存在及映射结构完整，不表示焊盘成员、铜连通、走线可迁移、宿主写入、保存重开、DRC 或电气验证。没有映射文件时输出 `state=not-provided`；即使未提供映射，也可独立运行无目标网络判断的几何分析。
 
 输出仍显式标记 `target_net_mapping=not-assigned`、`clearance=not-checked`、`connectivity=not-verified`、`host_write=not-run`。
 

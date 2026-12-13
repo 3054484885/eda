@@ -11,7 +11,7 @@ import {validatePcbCenterResult} from '../build/pcb-center-result.js';
 import {planRelativePlacement} from '../build/pcb-relative.js';
 import {inspectBoardObstacles} from '../build/pcb-obstacles.js';
 import {planRoutes} from '../build/pcb-route-plan.js';
-import {applyPcbNetMapping,parsePcbNetMapping} from '../build/pcb-net-mapping.js';
+import {applyPcbNetMapping,observeTargetPcbNets,parsePcbNetMapping} from '../build/pcb-net-mapping.js';
 const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+JSON.stringify(data)+'|\n';
 const head=(type,id)=>row('DOCHEAD',null,{docType:type,uuid:id,client:'fixture'});
 const profile={schema_version:1,convention:'top-origin-plus-ccw-local',evidence:'synthetic test convention, not a host measurement'};
@@ -141,8 +141,15 @@ test('PCB net mapping is explicit, unique and incomplete until every candidate i
  ],target_net_mapping:'not-assigned',clearance:'not-checked',host_write:'not-run',connectivity:'not-verified'};
  assert.deepEqual(applyPcbNetMapping(plan,null).net_mapping,{state:'not-provided',mappings:[]});
  const mapping=parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'GND_OUT',basis:'human-reviewed target net identity'}]});
- assert.equal(applyPcbNetMapping(plan,mapping).target_net_mapping,'candidate');
- assert.equal(applyPcbNetMapping(plan,mapping).net_mapping.state,'candidate');
+ assert.equal(applyPcbNetMapping(plan,mapping).target_net_mapping,'incomplete');
+ assert.equal(applyPcbNetMapping(plan,mapping).net_mapping.reason,'target-board-not-observed');
+ const target=[{pcb_uuid:'target-pcb',path:'pcb/Target.epcb2',source_sha256:'a'.repeat(64),line:7,id:'["NET","GND_OUT"]',name:'GND_OUT'}];
+ const accepted=applyPcbNetMapping(plan,mapping,target);
+ assert.equal(accepted.target_net_mapping,'candidate');
+ assert.equal(accepted.net_mapping.mappings[0].target_net_evidence.line,7);
+ assert.match(accepted.net_mapping.claim,/connectivity.*not verified/);
+ assert.equal(applyPcbNetMapping(plan,mapping,[]).net_mapping.unresolved[0].reason,'target-net-not-declared');
+ assert.equal(applyPcbNetMapping(plan,mapping,[...target,{...target[0],line:8}]).net_mapping.unresolved[0].reason,'ambiguous-target-net-declaration');
  assert.equal(applyPcbNetMapping(plan,[]).target_net_mapping,'incomplete');
  assert.equal(applyPcbNetMapping(plan,[]).net_mapping.state,'incomplete');
  const noCandidates={...plan,nets:[{name:'GND',reason:'external-pads',segments:[],regenerate:[]}]};
@@ -160,6 +167,25 @@ test('PCB net mapping is explicit, unique and incomplete until every candidate i
  assert.equal(emptyPlan.net_mapping.reason,'no-route-candidates');
  assert.throws(()=>parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'A',basis:'x'},{source:'GND',target:'B',basis:'x'}]}),/Ambiguous/);
  assert.throws(()=>parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'',basis:'x'}]}),/text/);
+});
+
+test('target PCB network inventory trusts only exact active NET declarations on the bound PCB',()=>{
+ const mk=(uuid='target-pcb',extra='')=>observeBundle('target.epru',Buffer.from(
+  head('BOARD','b')+row('META','bm',{title:'Board'})+head('PCB',uuid)+row('META','m',{title:'Target',board:'b',parent:'',netName:'META_NET'})+
+  row('NET',JSON.stringify(['NET','GND_OUT']),{retLine:true})+
+  row('LINE','l',{netName:'LINE_NET'})+row('VIA','v',{netName:'VIA_NET'})+
+  row('COMPONENT','c',{x:0,y:0,angle:0,layerId:1})+
+  row('PAD_NET',JSON.stringify(['PAD_NET','c','1','p']),{padNet:'PAD_NET_ONLY'})+extra));
+ const nets=observeTargetPcbNets(mk(),'target-pcb');
+ assert.deepEqual(nets.map(n=>n.name),['GND_OUT']);
+ assert.deepEqual(Object.keys(nets[0]).sort(),['id','line','name','path','pcb_uuid','source_sha256'].sort());
+ for(const name of ['META_NET','LINE_NET','VIA_NET','PAD_NET_ONLY'])
+  assert.equal(applyPcbNetMapping({nets:[{name:'GND',reason:null,segments:[],regenerate:[]}]},
+   [{source:'GND',target:name,basis:'explicit'}],nets).net_mapping.state,'incomplete');
+ const deleted=observeTargetPcbNets(mk('target-pcb',JSON.stringify({type:'NET',id:'["NET","DELETED"]',ticket:1})+'|||\n'),'target-pcb');
+ assert.deepEqual(deleted.map(n=>n.name),['GND_OUT']);
+ assert.throws(()=>observeTargetPcbNets(mk('target-pcb',row('NET','malformed',{})),'target-pcb'),/identity/);
+ assert.throws(()=>observeTargetPcbNets(mk('other'),'target-pcb'),/binding/);
 });
 
 test('moving excludes only selected instances; copying preserves colliding IDs and locked obstacles',()=>{
@@ -250,6 +276,9 @@ test('center CLI protects inputs and refuses duplicate profile keys and existing
   const first=call();assert.equal(first.status,0,first.stderr);const original=await readFile(output);
   assert.equal(JSON.parse(original).validation.hits,1);assert.notEqual(call().status,0);
   assert.deepEqual(await readFile(output),original);
+  const missingTargetArgs=[...args,'--net-map',join(dir,'mapping.json')];
+  const missingTarget=spawnSync(process.execPath,missingTargetArgs,{encoding:'utf8',timeout:15000,windowsHide:true});
+  assert.notEqual(missingTarget.status,0);assert.match(missingTarget.stderr,/Invalid PCB input or obstacle mode/);
   args[12]=join(dir,'bad.json');
   await writeFile(profilePath,'{"schema_version":1,"schema_version":1,"convention":"top-origin-plus-ccw-local","evidence":"test"}');
   assert.notEqual(call().status,0);await assert.rejects(readFile(join(dir,'bad.json')),e=>e.code==='ENOENT');

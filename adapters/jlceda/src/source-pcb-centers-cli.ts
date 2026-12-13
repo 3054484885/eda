@@ -13,7 +13,7 @@ import {preparePcbCenters} from './source-pcb-centers.js';
 import type {TraceRequest} from './pcb-traces.js';
 import {inspectBoardObstacles} from './pcb-obstacles.js';
 import {planRoutes} from './pcb-route-plan.js';
-import {applyPcbNetMapping,parsePcbNetMapping} from './pcb-net-mapping.js';
+import {applyPcbNetMapping,observeTargetPcbNets,parsePcbNetMapping} from './pcb-net-mapping.js';
 import {validatePcbCenterResult} from './pcb-center-result.js';
 import {planRelativePlacement,type ClearanceRequest} from './pcb-relative.js';
 async function readBoard(path:string,output:string){
@@ -34,7 +34,8 @@ async function main(){
   if(!allowed.includes(k)||opts.has(k)||!v)throw new Error('Invalid PCB centers CLI option');opts.set(k,v);}
  const mode=opts.get('--obstacles');
  if(allowed.slice(0,6).some(k=>!opts.has(k))||(mode&&(!opts.has('--placement')||!['move','copy'].includes(mode)))||
-    ['--target-input','--target-pcb'].some(k=>opts.has(k)!==(mode==='copy')))throw new Error('Invalid PCB input or obstacle mode');
+    opts.has('--target-input')!==opts.has('--target-pcb')||(mode==='copy'&&!opts.has('--target-input'))||
+    (opts.has('--net-map')&&(!opts.has('--placement')||!opts.has('--target-input')||!opts.has('--target-pcb'))))throw new Error('Invalid PCB input or obstacle mode');
  requireDPath(await realpath(process.cwd()));for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
  const profile=await readSourceInput(opts.get('--profile')!,65536);
  const kernel=await readSourceInput(opts.get('--kernel')!,16*1024*1024);
@@ -60,18 +61,19 @@ async function main(){
   const text=new TextDecoder('utf-8',{fatal:true}).decode(placementFile.bytes);JSON.parse(text);
   placement=planRelativePlacement(preparation,parseEnvelope('{"ok":true,"value":'+text+'}'),r=>execute(r).result);
   route_plan=planRoutes(preparation,placement,result,r=>execute(r).result);
+  const dest=opts.has('--target-input')?await readBoard(opts.get('--target-input')!,output):null;
   if(opts.has('--net-map')){
    mappingFile=await readSourceInput(opts.get('--net-map')!,65536);
    const mappingText=new TextDecoder('utf-8',{fatal:true}).decode(mappingFile.bytes);JSON.parse(mappingText);
-   net_mapping=applyPcbNetMapping(route_plan,parsePcbNetMapping(parseEnvelope('{"ok":true,"value":'+mappingText+'}')));
+   const targetNets=observeTargetPcbNets(dest!.project,opts.get('--target-pcb')!);
+   net_mapping=applyPcbNetMapping(route_plan,parsePcbNetMapping(parseEnvelope('{"ok":true,"value":'+mappingText+'}')),targetNets);
    await recheckSourceInput(mappingFile);
   }else net_mapping=applyPcbNetMapping(route_plan,null);
   if(mode==='move'||mode==='copy'){
-   const dest=mode==='copy'?await readBoard(opts.get('--target-input')!,output):null;
    obstacles=inspectBoardObstacles(dest?.project??project,
     opts.get('--target-pcb')??opts.get('--pcb')!,mode,preparation,placement,r=>execute(r).result);
-   await dest?.recheck();
   }
+  await dest?.recheck();
   await recheckSourceInput(placementFile);
  }
  await source.recheck();
