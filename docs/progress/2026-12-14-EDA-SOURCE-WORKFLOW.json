@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-SOURCE-WORKFLOW",
+  "title": "正式Source连接工作流与原生DRC结果分离",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4适配器编排实现，非完整模块与整板验收",
+  "work_completed": [
+    "新增可构建固定typed工作流，显式注入已测试的读取/连接/核验组件，串行执行连接、一致性、保存、关闭重开、逐脚/逐线回读与原生DRC。",
+    "校验Source原理图名称与图页名称在真实树中对应当前页，阻止写到另一页；上下文漂移拒绝继续。",
+    "真实独立副本workflow-12执行成功，保存与关闭返回true，回读匹配；如实返回DRC findings。"
+  ],
+  "problems": [
+    "真实原生严格DRC返回false：ATTRMATCHCODE涉及RP1/RP2，CHECKFLOATPIN涉及新增R1.1。",
+    "本工作流仍为单连接；宿主外层启动/IPC仍用私有启动器，不能称为完整正式产品入口。",
+    "尚未采集同次运行的写入前DRC，不将当前警告冒充新增回归或基线无变化证明。"
+  ],
+  "solutions": [
+    "持久化结果与DRC门禁独立记录，警告不会因保存成功而升级成工程验证。",
+    "新增失败测试覆盖页名错配、画布一致性失败、保存false、重开核验失败、连接异常后的未知变更。"
+  ],
+  "validation": [
+    "workflow-12 PID38496退出0，actual status=connection-persisted-drc-findings，saved=true,closed=true；全部编排步骤返回，drc_passed=false。",
+    "单独drc-11 PID13520读取5器件，一致性ok=true，详细2类警告、严格false。",
+    "npm.cmd --prefix adapters/jlceda test：286项通过，0失败0跳过；私有日志.runtime/source-workflow-node-tests.log。Python前包592项含1跳过通过，本包TS变更未重复。"
+  ],
+  "remaining_limits": [
+    "fresh_process_verified保持false：本工作流只负责同宿主关闭重开；前包独立进程证据不冒充本次验收。",
+    "不是模块通用编译、障碍无冲突验证或DRC clean；全部原有导线/属性与跨页覆盖仍不足。",
+    "器件选型、识别、模块复用、四层PCB、仿真制造与保锁闭环继续未验收。",
+    "嵌套调用观察超时不能取消已进入的Source调用；上层必须停止写入并清理独立会话后观察，不允许同会话重试。"
+  ],
+  "research_basis": [
+    "本包是论文架构中EDA执行与验证基础设施，不是DocEDA/MuaLLM识别方法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-source-workflow.cts",
+    "adapters/jlceda/test/owned-source-workflow.test.mjs"
+  ],
+  "next_goals": [
+    "连接模块候选编译结果与正式宿主启动/请求入口，补齐原始工件和构建身份。",
+    "采集基线DRC并明确模块开放端口与终端处理，再做模块级真实执行、PCB和完整目标。"
+  ]
+}
