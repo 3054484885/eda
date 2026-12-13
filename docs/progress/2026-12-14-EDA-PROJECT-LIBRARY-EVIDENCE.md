@@ -13,12 +13,14 @@
 - 真实54导出5248字节EPRO2，严格解包27548字节EPRU，包含DEVICE/SYMBOL/FOOTPRINT/BOARD/SCH/SCH_PAGE，器件与符号封装比较均匹配。
 - 新增owner侧原始ELIBZ2/目标EPRO2哈希绑定、原始符号全脚、实例继承属性、目标SCH_PAGE实例及网络观察的独立重算；真实55完成保存/关闭/重开和重开EPRO2核验，返回DRC findings。
 - 新增保存前整工程导出新鲜性门禁；真实56/57因保存前连续EPRO2内容变化而拒绝保存并保留差异证据。
+- 新增epru-semantic.ts：对EPRU逐行语义比较，仅允许SCH DOCHEAD顶层version/updateTime容器修订，保留原始/当前EPRU与EPRO2哈希及大小；新增6个定向反例测试。
 
 ## 遇到的问题
 
 - 器件导出ELIBZ2的Vrt/$fi/eIt/Hrt链会附加分类仿真信息，随后/api/categories按SQLite处理目录工程path；53异常不应吞掉。
 - lib_Device.get仍未提供可用目标对象，当前页源码也无完整DEVICE。
 - EPRO2取证可用仍不是导入持久化闭环；器件映射需要与即时及重开观察关联，不可只替换UUID。
+- EPRU语义比较器尚未接入宿主同进程保存前门禁；当前owned-import-commit仍使用完整EPRO2字节锁，实验57不能据此重新判定通过。
 
 ## 解决方式与结果
 
@@ -26,6 +28,7 @@
 - DEVICE取自官方工程包，必须精确UUID、单个live META及完整字段；额外状态、重复历史和缺数据拒绝。
 - 只读取证保持incomplete，未触发save；54进程退出95来自显式身份核验拒绝，不冒称业务成功。
 - owner独立重算与固定typed commit分离；真实55在隔离副本放行保存并重开回读，真实56/57在保存前差异上拒绝。
+- 先将语义比较器作为独立、不可授权的证据组件固化；由于宿主内解包/TOCTOU门禁尚未完成，继续保守拒绝字节变化。
 
 ## 验证记录
 
@@ -33,12 +36,14 @@
 - Node最终全量369项通过、0失败、0跳过（59.225秒）；Python全量600项完成、0失败、跳过1项（315.009秒）。这是回归证据，不是工程或AI准确率验收。
 - 真实55 PID34928：status=library-import-persisted-drc-findings、saved/closed/reopened=true、source_unchanged=true；独立D盘文件清单为.runtime/lceda-4128-library-import-55/independent-readback.json。
 - 真实56/57保留presave差异；EPRU仅SCH DOCHEAD version/updateTime变化，当前门禁仍拒绝保存，未把差异降级为可忽略ZIP时间差。
+- Node定向测试：epru-semantic 6/6、library-import-evidence 5/5、owned-import-commit 2/2通过；TypeScript build通过。以上是组件回归证据，不是宿主保存或工程验收。
 
 ## 未覆盖范围与限制
 
 - EPRO2导出有实际产物且未观察同类数据库异常，不等于正常业务退出或保存验证。
 - DEVICE比较不覆盖原厂审计用户/创建时间等目标META未表达字段；3D二进制、全依赖、pin-pad、电气适用性、DRC继续待验。
 - 独立进程回读尚为D盘文件清单，未达到独立新进程的完整工程语义复验；异构功能模块、四层PCB、仿真和制造闭环仍未完成。
+- 新语义比较器目前仅对已解码EPRU文本工作，尚未在同一嘉立创宿主进程内完成EPRO2解包、全成员比较、保存前授权和实验57重跑。
 
 ## 论文依据及方法边界
 
@@ -64,5 +69,5 @@
 
 ## 下一目标
 
-- 把EPRU版本时间变化区分为可解释的容器修订与内容变化，并在保存前保留明确的库修订/内容锁。
+- 在宿主同一进程内建立受控EPRO2成员与EPRU语义比较，再决定是否放行保存；保留原始字节SHA和差异清单。
 - 完成独立进程完整工程语义回读，随后推进真实功能模块连接和PCB迁移。
