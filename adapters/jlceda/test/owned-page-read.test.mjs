@@ -71,3 +71,17 @@ test('initially pending tree is observed again before the one page open',async()
  assert.equal(result.samples.length,2);assert.equal(result.atomic_snapshot,false);
  assert.equal(f.calls.length,1);
 });
+
+test('explicit empty baseline requires three stable samples and a truly empty project netlist',async()=>{
+ const empty=()=>{const f=fixture();f.api.sch_PrimitiveComponent.getAll=async()=>[];
+  f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:request.project_uuid,components:{}});return f;};
+ const f=empty(),r=await readOwnedPage(f.api,request,{allowEmpty:true});
+ assert.equal(r.samples.length,3);assert.equal(r.stability,'three-consecutive-empty-samples-equal');
+ assert.equal(r.selected_pin_count,0);assert.equal(f.calls.length,1);
+ await assert.rejects(readOwnedPage(empty().api,request),/Nonempty/);
+ const mismatch=empty();mismatch.api.sch_Netlist.getNetlist=fixture().api.sch_Netlist.getNetlist;
+ await assert.rejects(readOwnedPage(mismatch.api,request,{allowEmpty:true}),/explicit empty project netlist/);
+ const drift=empty();let n=0;drift.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:request.project_uuid,components:{},epoch:++n===3?2:1});
+ await assert.rejects(readOwnedPage(drift.api,request,{allowEmpty:true}),/changed between samples/);
+ for(const bad of [{allowEmpty:'true'},{allowEmpty:true,skip:true}])await assert.rejects(readOwnedPage(empty().api,request,bad),/option/);
+});

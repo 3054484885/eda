@@ -35,7 +35,7 @@ export function validateAssemblyRequest(value: unknown, page: {project_uuid: str
 
 export function buildOwnedAssemblyCommand(value: unknown, page: {project_uuid: string; page_uuid: string}): string {
   const request = validateAssemblyRequest(value, page);
-  if (request.kind === 'owned-library-file-placement-request') return `return await (${runOwnedLibraryImport.toString()})(eda,${JSON.stringify(request)},(${readOwnedPage.toString()}),(${verifyLibraryImportObservation.toString()}));`;
+  if (request.kind === 'owned-library-file-placement-request') return `const read=(${readOwnedPage.toString()});return await (${runOwnedLibraryImport.toString()})(eda,${JSON.stringify(request)},(api,page)=>read(api,page,{allowEmpty:true}),(${verifyLibraryImportObservation.toString()}));`;
   // Only compiled reviewed function bodies become code; all input is a JSON literal.
   return `const request=${JSON.stringify(request)};
 const read=(${readOwnedPage.toString()}),prepare=(${prepareModuleSourcePlan.toString()});

@@ -2,6 +2,8 @@
 
 日期：2026-12-14。属于 M4，完整赛题和跨工程模块迁移继续进行。
 
+后续空白目标实验见 [EMPTY-TARGET反馈](../progress/2026-12-14-EDA-EMPTY-TARGET.md)。库导入入口显式允许空白页，须画布和全工程网表为空且连续三次稳定；一般读取仍要求非空。47/48首次导入后宿主重分配器件/符号/封装UUID，候选映射保留而核验停止于保存前。源项目字节无该库身份，不证明宿主缓存全局无同库；不得将本实验称为缺库迁移通过。
+
 `owned-library-file-placement-request` 经原有 `owned-assembly-launch` 入口执行。输入包含完整目标页身份、原理图/页名、ELIBZ2 文件名/base64/SHA256、精确器件/符号/封装 UUID、完整引脚相对坐标和模板属性。请求最多 1 MiB，库文件最多 512 KiB，最多 512 脚、256 属性；位置采用 5 raw 网格、rotation=0。仅支持单器件，无参数覆盖和连接。
 
 Owner 检查规范编码、ZIP magic 和 SHA256 后嵌入固定命令的 JSON 数据；renderer 不依赖未保证存在的 WebCrypto。使用官方 `extractLibInfo` 核对单器件元数据后，调用 `sch_SourcePrimitiveComponent.addFromLibraryFile`。不修改厂商程序或重放 ELIBU 历史。

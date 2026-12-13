@@ -86,6 +86,17 @@ test('project-wide other-page entries cannot change, disappear or be replaced',(
  }
 });
 
+test('fresh target UUID remapping preserves candidate provenance but never saves on name/pin agreement alone',async()=>{
+ const f=fixture();f.after.components[1].component.uuid='f'.repeat(16);
+ const result=await runOwnedLibraryImport(f.api,f.r,f.read);
+ assert.equal(result.status,'incomplete');assert.equal(result.mutation_state,'unknown');
+ assert.match(result.error,/remapped/);assert.equal(f.counts().saves,0);
+ assert.equal(result.identity_mapping_candidate.mapping[0].source_uuid,f.r.expected.deviceUuid);
+ assert.equal(result.identity_mapping_candidate.mapping[0].target_uuid,'f'.repeat(16));
+ assert.equal(result.identity_mapping_candidate.content_equivalence_verified,false);
+ assert.equal(result.identity_mapping_candidate.archive_sha256,f.r.file.sha256);
+});
+
 test('failed save or changed reopened source cannot be reported persisted; observations survive rejection',async()=>{
  for(const scenario of ['save','reopen','place']){
   const f=fixture();

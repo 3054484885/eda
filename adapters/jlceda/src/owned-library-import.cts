@@ -153,6 +153,18 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
       // Keep the actual observation even when a later comparison fails. A
       // generic rejection without these values cannot diagnose SDK projections.
       (r.verification_observations??=[]).push({source:s,wires});
+      const c=after.components.find((item:any)=>item.primitiveId===added.primitiveId);
+      if(c&&[c.component?.uuid,c.symbol?.uuid,c.footprint?.uuid].every(v=>typeof v==='string'&&v)){
+        const mapping=[{kind:'device',source_uuid:expected.deviceUuid,target_uuid:c.component.uuid},
+          {kind:'symbol',source_uuid:expected.symbolUuid,target_uuid:c.symbol.uuid},
+          {kind:'footprint',source_uuid:expected.footprintUuid,target_uuid:c.footprint.uuid}];
+        if(mapping.some(item=>item.source_uuid!==item.target_uuid)){
+          r.identity_mapping_candidate={status:'observed-unverified',archive_sha256:request.file.sha256,
+            target_project_uuid:page.project_uuid,primitive_id:added.primitiveId,mapping,
+            content_equivalence_verified:false,engineering_verified:false};
+          throw Error('Library identities remapped; observed mapping is not content equivalence evidence');
+        }
+      }
       return verifyObservation(request,r.before,after,{before:r.old_wires,current:wires},added,s);
     };
     r.immediate=await call('immediate-read',()=>read(api,page));r.immediate_check=await verify(r.immediate);

@@ -6,7 +6,9 @@ type Api = {
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
 };
-export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string}) {
+export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string}, options: {allowEmpty?: boolean} = {}) {
+  if(Object.keys(options).some(k=>k!=='allowEmpty') || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean'))
+    throw new Error('Invalid empty page read option');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
     return JSON.parse(JSON.stringify(v));
@@ -50,13 +52,15 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   const sample = async () => {
   const before = await check();
   const components = copy(await api.sch_PrimitiveComponent.getAll('part', false));
-  if (!Array.isArray(components) || components.length === 0) throw new Error('Nonempty component inventory required');
+  if (!Array.isArray(components) || (components.length === 0 && options.allowEmpty !== true)) throw new Error('Nonempty component inventory required');
   await check();
   const netlist = await api.sch_Netlist.getNetlist('JLCEDA');
   if (typeof netlist !== 'string' || !netlist.trim()) throw new Error('Netlist missing');
   const parsed = JSON.parse(netlist);
   if (!parsed || parsed.projectId !== request.project_uuid || !parsed.components || typeof parsed.components !== 'object' || Array.isArray(parsed.components))
     throw new Error('Netlist project identity or component map missing');
+  if(components.length===0&&Object.keys(parsed.components).length!==0)
+    throw new Error('Empty page requires explicit empty project netlist');
   const ids = new Set<string>();
   let pins = 0;
   for (const component of components) {
@@ -88,5 +92,11 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   const inventory = (v: typeof first) => [...v.components].sort((a, b) => String(a.uniqueId).localeCompare(String(b.uniqueId)));
   if (canonical(inventory(first)) !== canonical(inventory(second)) || canonical(JSON.parse(first.netlist)) !== canonical(JSON.parse(second.netlist)))
     throw new Error('Inventory or project netlist changed between samples');
+  if(first.components.length===0){
+    const third=await sample();
+    if(canonical(inventory(second))!==canonical(inventory(third))||canonical(JSON.parse(second.netlist))!==canonical(JSON.parse(third.netlist)))
+      throw new Error('Empty inventory or project netlist changed between samples');
+    return {...third,samples:[first,second,third],stability:'three-consecutive-empty-samples-equal',atomic_snapshot:false};
+  }
   return {...second, samples: [first, second], stability: 'two-consecutive-samples-equal', atomic_snapshot: false};
 }
