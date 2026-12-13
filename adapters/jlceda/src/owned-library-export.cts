@@ -2,8 +2,10 @@
 export function validateLibraryExportRequest(value: any, page: {project_uuid: string; page_uuid: string}) {
   const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
   const id = (v: any) => typeof v === 'string' && /^(?:[a-f0-9]{16}|[a-f0-9]{32}|[a-f0-9]{64})$/.test(v);
-  if (!object(value) || Object.keys(value).sort().join(',') !== 'devices,kind,libraryUuid,maxBytes,page,schema_version' ||
-      value.schema_version !== 1 || value.kind !== 'owned-device-library-export-request' ||
+  const sourceWitness = value?.schema_version === 2 && value.identitySource === 'page-source';
+  if (!object(value) || Object.keys(value).sort().join(',') !== (sourceWitness
+      ? 'devices,identitySource,kind,libraryUuid,maxBytes,page,schema_version' : 'devices,kind,libraryUuid,maxBytes,page,schema_version') ||
+      !(value.schema_version === 1 || sourceWitness) || value.kind !== 'owned-device-library-export-request' ||
       !object(value.page) || Object.keys(value.page).sort().join(',') !== 'page_uuid,project_uuid' ||
       !/^[a-f0-9]{64}$/.test(value.page.project_uuid) || !id(value.page.page_uuid) ||
       value.page.project_uuid !== page.project_uuid || value.page.page_uuid !== page.page_uuid || !(value.libraryUuid === page.project_uuid || value.libraryUuid === 'project') ||
@@ -32,11 +34,60 @@ export async function exportOwnedDeviceLibrary(api: any, request: any) {
       })]); report.steps.push(label + '-returned'); return r;
     } finally {if (timer !== undefined) clearTimeout(timer);}
   };
+  const samplePage = async (project: any) => {
+    const pages = (project.data ?? []).flatMap((b: any) => b.itemType === 'Board' && Array.isArray(b.schematic?.page)
+      ? b.schematic.page.filter((p: any) => p.uuid === request.page.page_uuid && p.itemType === 'Schematic Page')
+        .map((p: any) => ({schematicName: b.schematic.name, pageName: p.name})) : []);
+    if (pages.length !== 1 || !pages[0].schematicName || !pages[0].pageName) throw Error('Export source page missing or ambiguous');
+    const context = async () => {
+      const d = await call('document-read', () => api.dmt_SelectControl.getCurrentDocumentInfo());
+      if (d?.uuid !== request.page.page_uuid || d.parentProjectUuid !== request.page.project_uuid || d.documentType !== 1 || !d.tabId)
+        throw Error('Export source document changed');
+      return d.tabId;
+    };
+    const tab = await context();
+    const canvas = await call('canvas-read', () => api.sch_PrimitiveComponent.getAll('part', false));
+    const net = JSON.parse(await call('netlist-read', () => api.sch_Netlist.getNetlist('JLCEDA')));
+    if (!Array.isArray(canvas) || net?.projectId !== request.page.project_uuid || !net.components) throw Error('Export source inventory unavailable');
+    for (const key of ['uniqueId', 'primitiveId', 'designator']) {
+      if (canvas.some((c: any) => typeof c?.[key] !== 'string' || !c[key].trim()) ||
+          new Set(canvas.map((c: any) => c[key])).size !== canvas.length) throw Error('Export canvas instance identity missing or duplicate');
+    }
+    const devices = [];
+    for (const expected of request.devices) {
+      const matches = canvas.filter((c: any) => c.component?.uuid === expected.uuid);
+      if (!matches.length) throw Error('Requested export device absent from current page');
+      const witnesses = [];
+      for (const c of matches) {
+        const n = net.components[c.uniqueId];
+        const r = await call('source-read', () => api.sch_SourcePrimitiveComponent.get({projectId: request.page.project_uuid,
+          ...pages[0], designator: c.designator}));
+        const s = r?.value;
+        if (c.component.libraryUuid !== expected.libraryUuid || c.component.name !== expected.name ||
+            r?.ok !== true || s?.primitiveId !== c.primitiveId || s.designator !== c.designator ||
+            s.properties?.Device !== expected.uuid || s.properties?.['Unique ID'] !== c.uniqueId ||
+            s.properties?.Symbol !== c.symbol?.uuid || !c.symbol?.uuid ||
+            !c.footprint?.uuid || s.properties?.Footprint !== c.footprint.uuid ||
+            s.subPartName !== c.subPartName || s.x !== c.x || s.y !== c.y || s.rotation !== c.rotation || s.mirror !== c.mirror ||
+            n?.props?.Device !== expected.uuid || n.props.Designator !== c.designator || n.props['Unique ID'] !== c.uniqueId ||
+            !Array.isArray(s.pins) || !s.pins.length || !n.pinInfoMap ||
+            new Set(s.pins.map((p: any) => p.pinNumber)).size !== s.pins.length || Object.keys(n.pinInfoMap).length !== s.pins.length ||
+            s.pins.some((p: any) => typeof p.pinNumber !== 'string' || typeof p.pinName !== 'string' ||
+              n.pinInfoMap[p.pinNumber]?.number !== p.pinNumber || n.pinInfoMap[p.pinNumber].name !== p.pinName || typeof n.pinInfoMap[p.pinNumber].net !== 'string'))
+          throw Error('Export page/Source/netlist device identity or complete pins mismatch');
+        witnesses.push({canvas: clone(c), source: clone(s), netlist: clone(n)});
+      }
+      witnesses.sort((a, b) => a.canvas.uniqueId.localeCompare(b.canvas.uniqueId));
+      devices.push({...clone(expected), identity_source: 'page-source', association: {symbol: clone(matches[0].symbol), footprint: clone(matches[0].footprint)}, witnesses});
+    }
+    if (await context() !== tab) throw Error('Export source tab changed');
+    return devices;
+  };
   const sample = async () => {
     const project = await call('project-read', () => api.dmt_Project.getCurrentProjectInfo());
     if (project?.uuid !== request.page.project_uuid) throw Error('Export project changed');
-    const devices = [];
-    for (const expected of request.devices) {
+    const devices = request.schema_version === 2 ? await samplePage(project) : [];
+    for (const expected of request.schema_version === 2 ? [] : request.devices) {
       const d = await call('device-read', () => api.lib_Device.get(expected.uuid, request.libraryUuid));
       if (!d || d.uuid !== expected.uuid || d.libraryUuid !== expected.libraryUuid || d.name !== expected.name ||
           d.libraryType !== '3' || !d.association || !d.association.symbol)
@@ -95,6 +146,31 @@ export function validateLibraryExportResult(value: any, request: any) {
       typeof value.file.base64 !== 'string' || value.file.base64.length !== Math.ceil(value.file.size / 3) * 4)
     throw Error('Library export result identity or bounded file mismatch');
   const bytes = Buffer.from(value.file.base64, 'base64');
+  if (request.schema_version === 2) {
+    const allIds = new Set(), allRefs = new Set(), allPrimitives = new Set();
+    for (let i = 0; i < request.devices.length; i++) {
+      const d = value.before[i], expected = request.devices[i];
+      if (d.identity_source !== 'page-source' || !Array.isArray(d.witnesses) || !d.witnesses.length || d.witnesses.length > 4096)
+        throw Error('Missing bounded page-source witnesses');
+      for (const w of d.witnesses) {
+        const c = w?.canvas, s = w?.source, n = w?.netlist;
+        if (!c || !s || !n || [c.uniqueId, c.primitiveId, c.designator].some(v => typeof v !== 'string' || !v.trim()) ||
+            allIds.has(c.uniqueId) || allRefs.has(c.designator) || allPrimitives.has(c.primitiveId) ||
+            c.component?.uuid !== expected.uuid || c.component?.libraryUuid !== expected.libraryUuid || c.component?.name !== expected.name ||
+            s.primitiveId !== c.primitiveId || s.designator !== c.designator || s.properties?.['Unique ID'] !== c.uniqueId ||
+            s.properties?.Device !== expected.uuid || !c.symbol?.uuid || s.properties?.Symbol !== c.symbol.uuid ||
+            !c.footprint?.uuid || s.properties?.Footprint !== c.footprint.uuid ||
+            n.props?.['Unique ID'] !== c.uniqueId || n.props?.Designator !== c.designator || n.props?.Device !== expected.uuid ||
+            s.x !== c.x || s.y !== c.y || s.rotation !== c.rotation || s.mirror !== c.mirror || s.subPartName !== c.subPartName ||
+            !Array.isArray(s.pins) || !s.pins.length || !n.pinInfoMap || typeof n.pinInfoMap !== 'object' || Array.isArray(n.pinInfoMap) ||
+            new Set(s.pins.map((p: any) => p.pinNumber)).size !== s.pins.length || Object.keys(n.pinInfoMap).length !== s.pins.length ||
+            s.pins.some((p: any) => typeof p?.pinNumber !== 'string' || typeof p.pinName !== 'string' ||
+              n.pinInfoMap[p.pinNumber]?.number !== p.pinNumber || n.pinInfoMap[p.pinNumber].name !== p.pinName || typeof n.pinInfoMap[p.pinNumber].net !== 'string'))
+          throw Error('Page-source witness identity or complete pins mismatch');
+        allIds.add(c.uniqueId);allRefs.add(c.designator);allPrimitives.add(c.primitiveId);
+      }
+    }
+  }
   if (bytes.length !== value.file.size || bytes.toString('base64') !== value.file.base64)
     throw Error('Library export bytes are not canonical base64');
   return bytes;

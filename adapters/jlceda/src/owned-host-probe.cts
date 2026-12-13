@@ -203,7 +203,8 @@ export async function runOwnedHostProbe(): Promise<void> {
     done = true;
     report.status = code === 0 ? 'probe-operations-returned' : 'failed';
     report.finished_at = new Date().toISOString();
-    if (error) report.error = error instanceof Error ? {name: error.name, message: error.message} : {message: String(error)};
+    if (error) report.error = error instanceof Error ? {name: error.name, message: error.message,
+      stack: error.stack?.slice(0, 8192), code: typeof (error as any).code === 'string' ? (error as any).code.slice(0, 256) : undefined} : {message: String(error)};
     fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', {flag: 'wx'});
     // Experimental drain interval after awaited cleanup, not proof of native teardown.
     // The supervisor must separately record actual process exit and residual children.

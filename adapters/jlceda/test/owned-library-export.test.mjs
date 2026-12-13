@@ -48,3 +48,57 @@ test('empty archive metadata cannot grant migration identity and object SDK erro
  assert.equal(rejected.status,'incomplete');assert.equal(rejected.error_properties.code,'LIB_NOT_FOUND');
  assert.equal(rejected.error_properties.message,'Explicit SDK rejection');assert.equal(rejected.file,undefined);
 });
+
+function pageFixture(){
+ const f=fixture(),d=f.request.devices[0];
+ f.request.schema_version=2;f.request.identitySource='page-source';
+ const c={component:clone(d),primitiveId:'1'.repeat(16),uniqueId:'gge1',designator:'R1',symbol:{uuid:'2'.repeat(16)},
+  footprint:{uuid:'3'.repeat(16)},subPartName:'R.1',x:100,y:200,rotation:0,mirror:false};
+ const s={primitiveId:c.primitiveId,designator:c.designator,subPartName:c.subPartName,x:c.x,y:c.y,rotation:c.rotation,mirror:c.mirror,
+  properties:{Device:d.uuid,Symbol:c.symbol.uuid,Footprint:c.footprint.uuid,'Unique ID':c.uniqueId},
+  pins:[{pinNumber:'1',pinName:'A'},{pinNumber:'2',pinName:'B'}]};
+ const n={props:{Device:d.uuid,Designator:c.designator,'Unique ID':c.uniqueId},pinInfoMap:{'1':{number:'1',name:'A',net:'VCC'},'2':{number:'2',name:'B',net:''}}};
+ f.api.dmt_Project.getCurrentProjectInfo=async()=>({uuid:f.page.project_uuid,data:[{itemType:'Board',schematic:{name:'Schematic',page:[{itemType:'Schematic Page',uuid:f.page.page_uuid,name:'P1'}]}}]});
+ f.api.dmt_SelectControl={getCurrentDocumentInfo:async()=>({uuid:f.page.page_uuid,parentProjectUuid:f.page.project_uuid,documentType:1,tabId:'tab'})};
+ f.api.sch_PrimitiveComponent={getAll:async()=>[clone(c)]};
+ f.api.sch_Netlist={getNetlist:async()=>JSON.stringify({projectId:f.page.project_uuid,components:{[c.uniqueId]:n}})};
+ f.api.sch_SourcePrimitiveComponent={get:async()=>({ok:true,value:clone(s)})};
+ f.api.lib_Device.get=async()=>{throw Error('Page-source mode must not fall back to broken library lookup');};
+ return {...f,c,s,n};
+}
+
+test('schema 2 explicitly selects fresh page Source/netlist identity independently of library lookup',async()=>{
+ const f=pageFixture();assert.deepEqual(validateLibraryExportRequest(f.request,f.page),f.request);
+ const r=await exportOwnedDeviceLibrary(f.api,f.request);
+ assert.equal(r.status,'device-library-exported-unverified',JSON.stringify(r));
+ assert.equal(r.before[0].identity_source,'page-source');assert.equal(r.before[0].witnesses[0].netlist.pinInfoMap['1'].net,'VCC');
+ assert.equal(validateLibraryExportResult(r,f.request).length,4);assert.deepEqual(f.calls.map(c=>c[0]),['export']);
+ for(const change of [r=>r.schema_version=1,r=>r.identitySource='guess',r=>delete r.identitySource]){
+  const bad=clone(f.request);change(bad);assert.throws(()=>validateLibraryExportRequest(bad,f.page));
+ }
+});
+
+test('page-source mismatched name, library, source identity, symbol, footprint and incomplete pins refuse export',async()=>{
+ for(const change of [f=>f.c.component.name='other',f=>f.c.component.libraryUuid='f'.repeat(32),
+  f=>f.s.properties['Unique ID']='wrong',f=>f.s.properties.Symbol='wrong',f=>delete f.s.properties.Footprint,
+  f=>f.s.pins.pop(),f=>f.s.pins[1].pinNumber='1',f=>delete f.n.pinInfoMap['1'].net,
+  f=>f.n.props['Unique ID']='WRONG',f=>f.c.primitiveId='',f=>f.api.sch_PrimitiveComponent.getAll=async()=>[clone(f.c),clone(f.c)],
+  f=>f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({uuid:'f'.repeat(32)})]){
+  const f=pageFixture();change(f);const r=await exportOwnedDeviceLibrary(f.api,f.request);
+  assert.equal(r.status,'incomplete',JSON.stringify(r));assert.equal(f.calls.length,0);assert.equal(r.file,undefined);
+ }
+});
+
+test('page-source post-export instance change cannot retain archive as a stable export',async()=>{
+ const f=pageFixture();f.api.sys_FileManager.extractLibInfo=async()=>{f.s.x+=5;f.c.x+=5;return {};};
+ const r=await exportOwnedDeviceLibrary(f.api,f.request);assert.equal(r.status,'incomplete');assert.match(r.error,/changed/);assert.equal(r.file,undefined);
+});
+
+test('main process rejects stripped or contradictory page-source witnesses',async()=>{
+ const f=pageFixture(),r=await exportOwnedDeviceLibrary(f.api,f.request);
+ for(const change of [v=>v.before=clone(f.request.devices),v=>v.before[0].witnesses=[],v=>v.before[0].identity_source='library',
+  v=>v.before[0].witnesses[0].netlist.props['Unique ID']='WRONG',v=>v.before[0].witnesses[0].source.pins.pop(),
+  v=>v.before[0].witnesses.push(clone(v.before[0].witnesses[0]))]){
+  const bad=clone(r);change(bad);bad.after=clone(bad.before);assert.throws(()=>validateLibraryExportResult(bad,f.request));
+ }
+});
