@@ -18,10 +18,17 @@ test('exact pin endpoints accepted but queue drain never claims fresh verificati
  assert.equal(r.status,'source-connection-pending-fresh-verification');assert.equal(r.persistence_verified,false);
  assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].line,f.request.points);
 });
+test('preflight resolves fresh pin coordinates without adding wire or draining persistence',async()=>{
+ const f=fixture();f.request.preflightOnly=true;
+ f.api.sch_SourceDocument.waitForPersistReady=async()=>{throw Error('must not persist');};
+ const r=await connectOwnedSourcePins(f.api,f.request);
+ assert.equal(r.status,'source-connection-preflight-matched');assert.equal(r.mutation_state,'not-started');
+ assert.deepEqual(f.calls,[]);
+});
 test('identity, geometry and malformed requests fail before mutations',async()=>{
  for(const change of [f=>f.request.from.device='other',f=>f.request.from.uniqueId='wrong',f=>f.request.from.pin='missing',
   f=>f.request.points=[[105,100],[200,100]],f=>f.request.points=[[100,100],[200,200]],
-  f=>f.request.points=[[100,100],[100,100]],f=>f.request.net+='\n',f=>f.request.projectId+='\n']){
+  f=>f.request.points=[[100,100],[100,100]],f=>f.request.net+='\n',f=>f.request.projectId+='\n',f=>f.request.preflightOnly='true']){
   const f=fixture();change(f);const r=await connectOwnedSourcePins(f.api,f.request);
   assert.equal(r.status,'incomplete');assert.equal(r.mutation_state,'not-started');assert.equal(f.calls.length,0);
  }

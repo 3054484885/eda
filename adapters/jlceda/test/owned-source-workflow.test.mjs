@@ -77,3 +77,39 @@ test('regrouping two floating pins to one reports only removed pin in primitive 
  assert.deepEqual(r.drc_primitive_delta.added,[]);assert.equal(r.drc_primitive_delta.removed.length,1);
  assert.equal(r.drc_primitive_delta.removed[0].primitives[0].primitiveId,'p2');
 });
+
+function batchFixture(){
+ const f=fixture(),one=f.request.connection;
+ delete f.request.connection;f.request.module={};
+ const plan={connections:[one,{...one,points:[[0,0],[0,10],[10,10]],net:'OTHER'}]};
+ f.helpers.planModule=async()=>plan;
+ f.helpers.verifyModule=(_b,_a,_old,_w,_p,ids,preflight)=>{
+  if(!preflight)assert.deepEqual(ids,['wire1','wire2']);return {status:'matched'};
+ };
+ let writes=0;
+ f.helpers.connect=async(_api,p)=>{
+  if(p.preflightOnly){f.calls.push('preflight');return {status:'source-connection-preflight-matched',mutation_state:'not-started'};}
+  f.calls.push('connect');writes++;
+  return {status:'source-connection-pending-fresh-verification',add:{value:{primitiveId:'wire'+writes}}};
+ };
+ f.api.sch_PrimitiveWire.getAll=async()=>plan.connections.slice(0,writes).map((c,i)=>({primitiveId:'wire'+(i+1),net:c.net,line:c.points.flat()}));
+ return f;
+}
+test('module workflow preflights entire batch before first mutation and verifies whole baseline twice',async()=>{
+ const f=batchFixture(),r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+ assert.equal(r.status,'module-persisted-drc-findings');assert.equal(r.connections.length,2);
+ assert.deepEqual(f.calls,['preflight','preflight','connect','connect','save','close']);
+});
+test('last route preflight failure prevents all writes; partial batch failure never saves or replays',async()=>{
+ for(const phase of ['preflight','write']){
+  const f=batchFixture(),connect=f.helpers.connect;let count=0;
+  f.helpers.connect=async(a,p)=>{
+   if(Boolean(p.preflightOnly)===(phase==='preflight')&&++count===2)throw Error('last route failed');
+   return connect(a,p);
+  };
+  const r=await runOwnedSourceConnection(f.api,f.request,f.helpers);
+  assert.equal(r.status,'incomplete');assert.ok(r.error);assert.equal(f.calls.includes('save'),false);
+  assert.equal(f.calls.filter(c=>c==='connect').length,phase==='preflight'?0:1);
+  assert.equal(r.mutation_state,phase==='preflight'?'not-started':'unknown');
+ }
+});

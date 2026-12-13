@@ -22,7 +22,10 @@ function parseBindings(value:unknown):Binding[]{
   keys(v,['sourceComponentId','id','ref','deviceUuid','libraryUuid','evidence','pins']);
   for(const k of ['sourceComponentId','id','ref','evidence'])if(!text(v[k]))throw new Error('Invalid target identity/evidence');
   if(!/^[A-Za-z]+[1-9][0-9]*$/.test(v.ref as string))throw new Error('Only classic designators supported');
-  for(const k of ['deviceUuid','libraryUuid'])if(typeof v[k]!=='string'||!(/^[0-9a-f]{32}$/i.test(v[k])))throw new Error('Explicit target library UUIDs required');
+  // Project-local devices observed in 4.1.128 have exact 16-hex IDs; online
+  // library devices may use 32. Preserve the identity, never pad or truncate it.
+  if(typeof v.deviceUuid!=='string'||!/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i.test(v.deviceUuid)||
+     typeof v.libraryUuid!=='string'||!/^[0-9a-f]{32}$/i.test(v.libraryUuid))throw new Error('Explicit target library UUIDs required');
   if(!Array.isArray(v.pins)||!v.pins.length||v.pins.length>4096)throw new Error('Complete target pin inventory required');
   for(const p of v.pins){
    if(!object(p))throw new Error('Invalid target pin');

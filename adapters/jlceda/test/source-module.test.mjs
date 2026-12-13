@@ -47,6 +47,30 @@ test('module compiler preserves exact subnet, target identity and external bound
  assert.equal(JSON.stringify({good,bindings}),before);
 });
 
+test('compiler preserves project-local 16-hex device identity through fresh Source binding bridge',async()=>{
+ const {prepareModuleSourcePlan}=await import('../build/module-source-plan.js');
+ const {createRequire}=await import('node:module');
+ const {planOwnedSourceModule}=createRequire(import.meta.url)('../build/owned-module-plan.cjs');
+ const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a','b'],exportBytes());
+ const bindings=targetBindings(value),projectId='a'.repeat(64),pageId='page';
+ bindings.forEach(b=>b.deviceUuid='ad1e30211713f032');
+ const candidate=compile(value,bindings,{projectId,documentId:pageId});
+ const context={projectId,pageId,schematicName:'S',pageName:'P'};
+ const source=bindings.map((b,i)=>({primitiveId:'primitive'+i,designator:b.ref,
+  properties:{Device:b.deviceUuid,'Unique ID':'target'+i},pins:b.pins.map(p=>({pinNumber:p.number,x:i*100,y:0}))}));
+ const before={after:{uuid:pageId,parentProjectUuid:projectId},components:bindings.map((b,i)=>({uniqueId:'target'+i,
+  designator:b.ref,component:{uuid:b.deviceUuid,libraryUuid:b.libraryUuid}}))};
+ const netId=candidate.connectivity.nets[0].id;
+ const request={candidate,context,routes:[{netId,from:{componentId:bindings[0].id,pin:'1'},
+  to:{componentId:bindings[1].id,pin:'1'},points:[[0,0],[100,0]]}]};
+ const api={sch_SourcePrimitiveComponent:{get:async r=>({ok:true,value:source.find(s=>s.designator===r.designator)})}};
+ const plan=await planOwnedSourceModule(api,before,request,prepareModuleSourcePlan);
+ assert.equal(plan.connections[0].from.device,'ad1e30211713f032');
+ assert.equal(plan.connections[0].to.uniqueId,'target1');
+ before.components[0].component.libraryUuid='f'.repeat(32);
+ await assert.rejects(planOwnedSourceModule(api,before,request,prepareModuleSourcePlan),/library or instance/);
+});
+
 test('module compiler refuses incomplete, duplicate or unproved physical pin bindings',()=>{
  const project=fixture(),value=bindSourceModuleNetlist(project,'p',run(project),['a','b'],exportBytes());
  const edits=[

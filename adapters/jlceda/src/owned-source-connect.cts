@@ -5,7 +5,7 @@ export async function connectOwnedSourcePins(api: any, request: {
   projectId: string; schematicName: string; pageName: string;
   from: {designator: string; device: string; uniqueId: string; pin: string};
   to: {designator: string; device: string; uniqueId: string; pin: string};
-  net: string; points: number[][];
+  net: string; points: number[][]; preflightOnly?: boolean;
 }) {
   const report: any = {schema_version: 1, kind: 'owned-source-pin-connection', status: 'incomplete',
     mutation_state: 'not-started', persistence_verified: false, engineering_verified: false, steps: []};
@@ -27,6 +27,7 @@ export async function connectOwnedSourcePins(api: any, request: {
   try {
     if (!request || typeof request.projectId !== 'string' || !/^[a-f0-9]{64}$/.test(request.projectId) ||
         request.projectId.length !== 64 || !present(request.schematicName) || !present(request.pageName) ||
+        (request.preflightOnly !== undefined && typeof request.preflightOnly !== 'boolean') ||
         typeof request.net !== 'string' || request.net.trim() !== request.net || !/^[A-Z][A-Z0-9_]{0,47}$/.test(request.net) ||
         !Array.isArray(request.points) || request.points.length < 2 || request.points.length > 100 ||
         request.points.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(n => Number.isFinite(n) && n % 5 === 0)))
@@ -54,6 +55,7 @@ export async function connectOwnedSourcePins(api: any, request: {
       if (point[0] !== endpoint.pin.x || point[1] !== endpoint.pin.y) throw new Error('Route endpoint does not equal pin coordinate');
     }
     // Exact endpoint matching is not an obstacle, junction, or electrical verification.
+    if (request.preflightOnly === true) {report.status = 'source-connection-preflight-matched';return report;}
     report.mutation_state = 'unknown';
     report.add = await call('wire-add', () => api.sch_SourcePrimitiveWire.add({...identity, line: request.points, net: request.net}));
     const wire = value(report.add, 'Wire add');

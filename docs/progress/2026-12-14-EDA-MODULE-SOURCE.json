@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-MODULE-SOURCE",
+  "title": "完整模块连接计划接入专业版批量执行",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4模块连接执行与整体回读；非完整自动原理图或PCB验收",
+  "work_completed": [
+    "编译器候选经新鲜Source实例及库身份绑定生成完整模块计划；覆盖全部引脚意图、每网络连通图和明确正交路径。",
+    "批量写入前预检全部连接，写后及保存关闭重开后从同一初始基线比较全部引脚、器件属性几何及全部旧新导线。",
+    "真实4.1.128隔离副本执行双电阻、四脚、双网络、两条导线；立即与重开回读匹配，旧11线不变，新总13线，saved=true/closed=true。"
+  ],
+  "problems": [
+    "编译器原只接收32位Device，真实工程为16位；仅模拟相同身份掩盖了集成阻塞。",
+    "真实17实验宿主无structuredClone；18实验保存重开后库存顺序变化，被数组顺序比较拒绝。失败记录保留。",
+    "Python全量首次592项有2失败及1跳过，原因是两个恢复测试的临时目录不在当前checkout的.runtime；16实验参数作用域错误，未开始器件写入。"
+  ],
+  "solutions": [
+    "Device精确接受16或32位十六进制，libraryUuid仍32位；不截断补零，新增编译器到Source绑定集成测试。",
+    "使用显式JSON数据复制；器件库存按唯一实例身份排序后比较完整属性，重复身份仍拒绝。19实验保存重开全模块匹配。",
+    "两个Python恢复测试显式在checkout.runtime创建临时目录，维持生产路径边界；修复私有实验参数注入，重新测试并保留原失败日志。"
+  ],
+  "validation": [
+    "真实module-write-19：6器件15脚页库存，模块2器件4脚2网络2连接；11旧线保留、13总线，立即和重开全模块验收通过。原生DRC严格false，无新增primitive警告，4个模块悬空引脚警告消失。",
+    "AI只读审查识别16/32位身份问题，修复复查定向46项通过；不是独立人工验证，也未审查真实宿主结果。",
+    "最终全量Node 303项通过0失败0跳过，日志.runtime/module-source-final-node.log；Python复测592项通过含1跳过，用时317.947秒，日志.runtime/module-source-python-retest.log。",
+    "独立新进程module-fresh-20 PID43660退出0，从19磁盘完整副本只读打开：6器件15脚13线，全模块引脚及旧新导线对原始基线匹配。新目录导致projectId变化，比较前仅显式替换网表projectId；未改变器件或网络。",
+    "19与20隔离宿主均退出0；本轮两个成功实验temp为空，未发现userData中指定可清理浏览器Cache目录。保留工程和失败/成功证据，不删除原始资料。公开范围仅代码、测试和摘要文档，运行工程及原始日志未提交。"
+  ],
+  "remaining_limits": [
+    "真实源拓扑为合成双电阻夹具映射到真实专业版实例，不是开源功能模块或四层电源设计验证。第二个器件创建是实验准备，正式模块执行器目前只连接已放置器件。",
+    "同进程save-close-reopen和独立新进程磁盘副本回读已验；验证器自身不推断进程边界，进程身份来自实验启动记录。完整模块自动放置、正式外部启动入口、PCB、仿真及制造尚未验收。",
+    "缺少外部边界、NC标记、单端网、网络改派、障碍/交点及电气封装等价验收；路径由调用者给定。超时不取消内层调用，不重发，隔离宿主必须管理终止与现场观测。"
+  ],
+  "research_basis": [
+    "对应整体架构的模块复用、连接编译、EDA执行及回读层；是工程集成，不是DocEDA或MuaLLM识别算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/module-source-execution-v1.md",
+    "adapters/jlceda/src/module-source-plan.ts",
+    "adapters/jlceda/src/owned-module-plan.cts",
+    "adapters/jlceda/src/owned-module-verify.cts",
+    "adapters/jlceda/src/owned-source-workflow.cts",
+    "adapters/jlceda/test/module-source-plan.test.mjs"
+  ],
+  "next_goals": [
+    "补正式请求入口，统一完整器件放置和连接执行，收敛私有实验启动器。",
+    "用真实异构模块及开源工程证明复用，随后推进四层PCB、增量约束与仿真；整体赛题目标不关闭。"
+  ]
+}

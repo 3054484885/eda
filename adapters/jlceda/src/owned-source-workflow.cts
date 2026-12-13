@@ -6,6 +6,8 @@ export async function runOwnedSourceConnection(api: any, request: any, helpers: 
   read: (api: any, target: any) => Promise<any>;
   connect: (api: any, plan: any) => Promise<any>;
   verify: (before: any, after: any, wires: any[], expected: any) => any;
+  planModule?: (api: any, before: any, module: any) => Promise<any>;
+  verifyModule?: (before: any, after: any, oldWires: any[], wires: any[], plan: any, wireIds: string[], preflightOnly?: boolean) => any;
 }) {
   const result: any = {schema_version: 1, kind: 'owned-source-connection-workflow', status: 'incomplete',
     mutation_state: 'not-started', engineering_verified: false, fresh_process_verified: false, steps: []};
@@ -19,15 +21,25 @@ export async function runOwnedSourceConnection(api: any, request: any, helpers: 
     } finally {if (timer !== undefined) clearTimeout(timer);}
   };
   try {
-    if (!request || request.schema_version !== 1 || !request.page || !request.connection ||
-        request.page.project_uuid !== request.connection.projectId) throw new Error('Page and plan project mismatch');
+    if (!request || request.schema_version !== 1 || !request.page || Boolean(request.connection) === Boolean(request.module) ||
+        (request.connection && request.page.project_uuid !== request.connection.projectId)) throw new Error('Page and plan project mismatch');
     result.before = await call('baseline', () => helpers.read(api, request.page));
     const doc = result.before.after;
     if (!doc || doc.uuid !== request.page.page_uuid || doc.parentProjectUuid !== request.page.project_uuid ||
         typeof doc.tabId !== 'string' || !doc.tabId || doc.documentType !== 1) throw new Error('Baseline document identity mismatch');
-    const pages = result.before.project?.data?.flatMap((b: any) => b.itemType === 'Board' && b.schematic?.name === request.connection.schematicName
+    const batch = Boolean(request.module);
+    if (batch) {
+      if (!helpers.planModule || !helpers.verifyModule) throw new Error('Module planning and whole-module verification required');
+      result.module_plan = await call('module-plan', () => helpers.planModule!(api, result.before, request.module));
+    }
+    const plans = batch ? result.module_plan?.connections : [request.connection];
+    if (!Array.isArray(plans) || !plans.length || plans.length > 2048 || plans.some((p: any) =>
+      p?.projectId !== request.page.project_uuid || p.schematicName !== plans[0].schematicName || p.pageName !== plans[0].pageName))
+      throw new Error('Invalid connection batch');
+    const source = plans[0];
+    const pages = result.before.project?.data?.flatMap((b: any) => b.itemType === 'Board' && b.schematic?.name === source.schematicName
       && Array.isArray(b.schematic.page) ? b.schematic.page : []) ?? [];
-    if (pages.filter((p: any) => p.uuid === doc.uuid && p.name === request.connection.pageName).length !== 1)
+    if (pages.filter((p: any) => p.uuid === doc.uuid && p.name === source.pageName).length !== 1)
       throw new Error('Source page names do not identify the active page');
     const context = async () => {
       const d = await call('context', () => api.dmt_SelectControl.getCurrentDocumentInfo());
@@ -62,26 +74,47 @@ export async function runOwnedSourceConnection(api: any, request: any, helpers: 
     const oldWires = wireInventory(result.baseline_wires);
     result.baseline_drc = await call('baseline-drc', () => api.sch_Drc.check(true, false, true));
     const oldFindings = findings(result.baseline_drc);
+    if (batch) {
+      result.module_preflight = helpers.verifyModule!(result.before, result.before, result.baseline_wires, result.baseline_wires, result.module_plan, [], true);
+      result.connection_preflights = [];
+      for (const plan of plans) {
+        await context();
+        const preflight = await call('connection-preflight', () => helpers.connect(api, {...plan, preflightOnly: true}));
+        result.connection_preflights.push(preflight);
+        if (preflight.status !== 'source-connection-preflight-matched' || preflight.mutation_state !== 'not-started')
+          throw new Error('Module connection preflight incomplete');
+      }
+    }
     await context();
     // Conservatively unknown before entering a helper that can start a mutation.
     result.mutation_state = 'unknown';
-    result.connection = await call('connection', () => helpers.connect(api, request.connection));
-    result.mutation_state = result.connection.mutation_state;
-    if (result.connection.status !== 'source-connection-pending-fresh-verification') throw new Error('Connection incomplete');
+    result.connections = [];
+    for (const plan of plans) {
+      await context();
+      const connection = await call('connection', () => helpers.connect(api, plan));
+      result.connections.push(connection);
+      if (connection.status !== 'source-connection-pending-fresh-verification') throw new Error('Connection incomplete');
+    }
+    result.connection = result.connections[0];
+    result.mutation_state = 'source-accepted-persist-queue-drained';
     result.consistency = await call('consistency', () => api.sch_Document.waitForAllDocsConsistent({timeoutMs: 5000}));
     if (result.consistency?.ok !== true) throw new Error('Canvas consistency not established');
-    const expected = {wireId: result.connection.add.value.primitiveId, points: request.connection.points, net: request.connection.net,
-      fromId: request.connection.from.uniqueId, fromPin: request.connection.from.pin,
-      toId: request.connection.to.uniqueId, toPin: request.connection.to.pin};
+    const wireIds = result.connections.map((r: any) => r.add.value.primitiveId);
+    const expected = {wireId: wireIds[0], points: source.points, net: source.net,
+      fromId: source.from.uniqueId, fromPin: source.from.pin,
+      toId: source.to.uniqueId, toPin: source.to.pin};
     const preserveWires = (wires: any) => {
       const current = wireInventory(wires);
-      if (oldWires.has(expected.wireId) || !current.has(expected.wireId) || current.size !== oldWires.size + 1 ||
+      if (new Set(wireIds).size !== wireIds.length || wireIds.some((id: string) => oldWires.has(id) || !current.has(id)) || current.size !== oldWires.size + plans.length ||
           [...oldWires].some(([id, observation]) => current.get(id) !== observation)) throw new Error('Existing wire changed or unexpected wire inventory');
     };
     result.immediate = await call('immediate-read', () => helpers.read(api, request.page));
     result.wires = JSON.parse(JSON.stringify(await call('wire-read', () => api.sch_PrimitiveWire.getAll())));
     preserveWires(result.wires);
-    result.immediate_check = helpers.verify(result.before, result.immediate, result.wires, expected);
+    const verify = (after: any, wires: any[]) => batch
+      ? helpers.verifyModule!(result.before, after, result.baseline_wires, wires, result.module_plan, wireIds)
+      : helpers.verify(result.before, after, wires, expected);
+    result.immediate_check = verify(result.immediate, result.wires);
     await context();result.saved = await call('save', () => api.sch_Document.save());
     if (result.saved !== true) throw new Error('Save must return true');
     await context();result.closed = await call('close', () => api.dmt_EditorControl.closeDocument(doc.tabId));
@@ -89,7 +122,7 @@ export async function runOwnedSourceConnection(api: any, request: any, helpers: 
     result.reopened = await call('reopen-read', () => helpers.read(api, request.page));
     result.reopened_wires = JSON.parse(JSON.stringify(await call('reopen-wires', () => api.sch_PrimitiveWire.getAll())));
     preserveWires(result.reopened_wires);
-    result.reopened_check = helpers.verify(result.before, result.reopened, result.reopened_wires, expected);
+    result.reopened_check = verify(result.reopened, result.reopened_wires);
     result.persistence_state = 'save-close-reopen-pin-net-segments-matched';
     // DRC findings remain findings; successful transport is never a clean gate.
     result.drc = await call('drc-details', () => api.sch_Drc.check(true, false, true));
@@ -108,7 +141,7 @@ export async function runOwnedSourceConnection(api: any, request: any, helpers: 
       limits: 'Diagnostic grouping only; no inference of electrical safety or causal attribution.'};
     result.drc_passed = await call('drc-gate', () => api.sch_Drc.check(true, false, false));
     if (typeof result.drc_passed !== 'boolean') throw new Error('DRC boolean missing');
-    result.status = result.drc_passed && result.drc.length === 0 ? 'connection-persisted-drc-clean' : 'connection-persisted-drc-findings';
+    result.status = (batch ? 'module' : 'connection') + (result.drc_passed && result.drc.length === 0 ? '-persisted-drc-clean' : '-persisted-drc-findings');
   } catch (error) {result.error = error instanceof Error ? error.message : String(error);}
   return result;
 }
