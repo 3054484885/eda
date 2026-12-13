@@ -190,21 +190,30 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
               else{observation.state='value';observation.value=JSON.parse(JSON.stringify(value));}
             }catch(error){observation.state='error';observation.error=error instanceof Error?error.message:String(error);}
           }
-          r.target_archive_observation={state:'unsupported'};
-          if(typeof api.sys_FileManager.getDeviceFileByDeviceUuid==='function'){
+          // Prefer the public whole-project export when present. Its fixed
+          // EPRO2 path retains project libraries without the device export's
+          // category attachment route. Unsupported hosts keep the older probe.
+          const projectExport=typeof api.sys_FileManager.getProjectFileByProjectUuid==='function';
+          const archiveKind=projectExport?'epro2':'elibz2';
+          r.target_archive_observation={state:'unsupported',archive_kind:archiveKind};
+          if(projectExport||typeof api.sys_FileManager.getDeviceFileByDeviceUuid==='function'){
             try{
-              const file=await call('target-device-export',()=>api.sys_FileManager.getDeviceFileByDeviceUuid(c.component.uuid,page.project_uuid,'elibz2'));
-              if(file===undefined)r.target_archive_observation={state:'undefined'};
-              else if(!Number.isSafeInteger(file.size)||file.size<1||file.size>512*1024||typeof file.name!=='string'||!file.name.endsWith('.elibz2'))
-                r.target_archive_observation={state:'error',error:'Target device archive outside bounded contract'};
+              const file=await call('target-'+archiveKind+'-export',()=>projectExport
+                ?api.sys_FileManager.getProjectFileByProjectUuid(page.project_uuid,'import-evidence',undefined,'epro2')
+                :api.sys_FileManager.getDeviceFileByDeviceUuid(c.component.uuid,page.project_uuid,'elibz2'));
+              if(file===undefined)r.target_archive_observation={state:'undefined',archive_kind:archiveKind};
+              else if(!Number.isSafeInteger(file.size)||file.size<1||file.size>512*1024||typeof file.name!=='string'||!file.name.endsWith('.'+archiveKind))
+                r.target_archive_observation={state:'error',archive_kind:archiveKind,error:'Target archive outside bounded contract'};
               else{
                 const bytes=new Uint8Array(await call('target-device-export-bytes',()=>file.arrayBuffer()));
                 if(bytes.length!==file.size)throw Error('Target archive byte length changed');
                 let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-                const info=await call('target-device-export-info',()=>api.sys_FileManager.extractLibInfo(file));
-                r.target_archive_observation={state:'value',name:file.name,size:file.size,base64:btoa(binary),library_info:info};
+                const info=await call('target-'+archiveKind+'-export-info',()=>projectExport
+                  ?api.sys_FileManager.extractProjectInfo(file):api.sys_FileManager.extractLibInfo(file));
+                r.target_archive_observation={state:'value',archive_kind:archiveKind,name:file.name,size:file.size,base64:btoa(binary),
+                  ...(projectExport?{project_info:info}:{library_info:info})};
               }
-            }catch(error){r.target_archive_observation={state:'error',error:error instanceof Error?error.message:String(error)};}
+            }catch(error){r.target_archive_observation={state:'error',archive_kind:archiveKind,error:error instanceof Error?error.message:String(error)};}
           }
           throw Error('Library identities remapped; observed mapping is not content equivalence evidence');
         }

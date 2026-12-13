@@ -142,6 +142,23 @@ test('oversized source, broken export and changed archive byte length never beco
  }
 });
 
+test('public project export uses exact project context and never falls back after a supported call fails',async()=>{
+ for(const broken of [false,true]){
+  const f=fixture();f.after.components[1].component.uuid='f'.repeat(16);let deviceCalls=0;
+  f.api.sys_FileManager.getDeviceFileByDeviceUuid=async()=>{deviceCalls++;throw Error('must not use category route');};
+  f.api.sys_FileManager.getProjectFileByProjectUuid=async(...args)=>{
+   assert.deepEqual(args,[page.project_uuid,'import-evidence',undefined,'epro2']);
+   if(broken)throw Error('project export unavailable');
+   return {name:'import-evidence.epro2',size:4,arrayBuffer:async()=>new Uint8Array([80,75,3,4]).buffer};
+  };
+  f.api.sys_FileManager.extractProjectInfo=async()=>({project:{name:'test'}});
+  const r=await runOwnedLibraryImport(f.api,f.r,f.read);
+  assert.equal(r.target_archive_observation.archive_kind,'epro2');
+  assert.equal(r.target_archive_observation.state,broken?'error':'value');assert.equal(deviceCalls,0);
+  assert.equal(f.counts().saves,0);assert.equal(r.status,'incomplete');
+ }
+});
+
 test('failed save or changed reopened source cannot be reported persisted; observations survive rejection',async()=>{
  for(const scenario of ['save','reopen','place']){
   const f=fixture();
