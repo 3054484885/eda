@@ -80,6 +80,34 @@ function mockHost(root, options={}) {
   return host;
 }
 
+test('host milestones retain the failed boundary and subsequent cleanup without inventing returns',async()=>{
+  const f=fixture();
+  try {
+    const steps=[];
+    await assert.rejects(inspectHost(f.root,mockHost(f.root,{doctorError:true}),undefined,s=>steps.push(s)),/doctor failed/);
+    assert.deepEqual(steps,['mode-query-started','mode-query-returned','doctor-started','dispose-started','dispose-returned']);
+    steps.length=0;
+    await assert.rejects(inspectHost(f.root,mockHost(f.root),async()=>{throw new Error('editor failed');},s=>steps.push(s)),/editor failed/);
+    assert.deepEqual(steps,['mode-query-started','mode-query-returned','doctor-started','doctor-returned','editor-started','dispose-started','dispose-returned']);
+  } finally {f.cleanup();}
+});
+
+test('partial observation preserves editor and disposal errors together',async()=>{
+  const f=fixture();
+  try {
+    const host=mockHost(f.root), observation={};
+    host.dispose=async()=>{throw new Error('dispose failed');};
+    await assert.rejects(inspectHost(f.root,host,async()=>{throw new Error('handshake failed');},()=>{},observation),error=>{
+      assert.ok(error instanceof AggregateError);
+      assert.deepEqual(error.errors.map(e=>e.message),['handshake failed','dispose failed']);return true;
+    });
+    assert.deepEqual(observation.doctor,{endpoint:'unknown',resultChannel:null});
+    assert.equal(observation.operation_error,'handshake failed');
+    assert.equal(observation.dispose_error,'dispose failed');
+    assert.equal(observation.active_after_dispose,undefined);
+  } finally {f.cleanup();}
+});
+
 test('host inspection always disposes after path/doctor failure and rejects active or reused hosts',async()=>{
   const f=fixture();
   try {
@@ -88,6 +116,9 @@ test('host inspection always disposes after path/doctor failure and rejects acti
     const failed=mockHost(f.root,{doctorError:true});await assert.rejects(inspectHost(f.root,failed),/doctor failed/);assert.equal(failed.disposed,1);
     const online=mockHost(f.root);online.mode.query=async()=>({mode:'ONLINE'});
     await assert.rejects(inspectHost(f.root,online),/OFFLINE/);assert.equal(online.disposed,1);
+    const editorFailed=mockHost(f.root);
+    await assert.rejects(inspectHost(f.root,editorFailed,async()=>{throw new Error('editor initialization failed');}),/editor initialization/);
+    assert.equal(editorFailed.disposed,1);
     const reused=mockHost(f.root,{reused:true});await assert.rejects(inspectHost(f.root,reused),/fresh/);assert.equal(reused.disposed,1);
     await assert.rejects(inspectHost(f.root,mockHost(f.root,{keepActive:true})),/remained active/);
     const result=await inspectHost(f.root,mockHost(f.root));

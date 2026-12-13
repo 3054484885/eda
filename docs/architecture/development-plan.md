@@ -169,3 +169,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-13 [EDA-4128-STATIC-ENTRY](../progress/2026-12-13-EDA-4128-STATIC-ENTRY.md)：对用户提供的 4.1.128 安装包只读校验、D 盘限定提取及静态审计，确认实际导出 initApp/initDataDirectory；入口会重置上下文，配置模块可能在宿主返回前写配置，不能沿用旧版 directory 假设。[下一实验前提](../eda/host-entry-4128-static-audit-v1.md)是同版本依赖和初始化前路径治理。尚未安装、执行或验证新宿主，独立 endpoint、原理图/PCB 写入回读及完整 M4 继续待验。
 
 2026-12-13 [EDA-OWNED-HOST-STARTUP](../progress/2026-12-13-EDA-OWNED-HOST-STARTUP.md)：已在D盘独立实验装配中实际调用4.1.128模块，并将启动探针实现为可构建TypeScript。首次初始化退出134；调整关闭时序后初始化及两次离线宿主实验退出0，宿主dispose后inactive。配置/数据库及7个宿主业务路径均落在实验D盘根，数据库只读完整性检查通过。doctor仍为endpoint unknown/resultChannel null，且C盘观察覆盖有限；下一步建立受控编辑窗口与通道，再做真实写入保存重开，不关闭整体M4、四层、仿真及制造目标。
+
+2026-12-13 [EDA-OWNED-EDITOR-READONLY](../progress/2026-12-13-EDA-OWNED-EDITOR-READONLY.md)：4.1.128独立D盘窗口已实际显示全离线开始页，并完成固定只读命令的ack/frame/session/invocation核对。失败与成功退出分开保留，新增逐步骤日志与失败路径清理/局部观测测试。原生doctor endpoint仍unknown；真实工程打开、typed设计写入、保存重开逐脚逐网回读是下一入口，M4及整条比赛目标继续未验收。

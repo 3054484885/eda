@@ -21,8 +21,9 @@ type ProbeApp = {
   whenReady(): Promise<void>;
   quit(): void;
   exit(code: number): void;
+  on(event: string, listener: () => void): unknown;
 };
-type Host = {
+export type Host = {
   isActive(): boolean;
   reused: boolean;
   mode: { query(): Promise<unknown> };
@@ -85,23 +86,45 @@ export function checkConfigPaths(root: string, config: Record<string, unknown>):
   return output;
 }
 
-export async function inspectHost(root: string, host: Host): Promise<Record<string, unknown>> {
-  const observation: Record<string, unknown> = {active_before: host.isActive(), reused: host.reused};
+export async function inspectHost(root: string, host: Host, extra?: () => Promise<unknown>, progress: (step: string) => void = () => {}, observation: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  observation.active_before = host.isActive(); observation.reused = host.reused;
+  let primary: unknown;
   try {
     if (observation.active_before !== true || host.reused !== false) throw new Error('Expected a fresh active host');
     const paths: Record<string, string> = {};
     for (const key of ['APP_BASE_DIR', 'APP_PROJECT_DIR', 'APP_LIB_DIR', 'APP_EXAMPLE_PROJECT_DIR', 'APP_CONFIG', 'APP_WEB_DB', 'APP_LOGS_DIR'])
       paths[key] = assertContained(root, host[key]);
     observation.paths = paths;
+    progress('mode-query-started');
     observation.mode = await host.mode.query();
+    progress('mode-query-returned');
     if (!observation.mode || typeof observation.mode !== 'object' ||
         (observation.mode as Record<string, unknown>).mode !== 'OFFLINE')
       throw new Error('Requested OFFLINE mode was not observed');
+    progress('doctor-started');
     observation.doctor = await host.doctor();
+    progress('doctor-returned');
+    if (extra) {
+      progress('editor-started');
+      observation.editor = await extra();
+      progress('editor-returned');
+    }
+  } catch (error) {
+    primary = error;
+    observation.operation_error = error instanceof Error ? error.message : String(error);
+    throw error;
   } finally {
-    await host.dispose();
-    observation.active_after_dispose = host.isActive();
-    if (observation.active_after_dispose !== false) throw new Error('Host remained active after dispose');
+    progress('dispose-started');
+    try {
+      await host.dispose();
+      progress('dispose-returned');
+      observation.active_after_dispose = host.isActive();
+      if (observation.active_after_dispose !== false) throw new Error('Host remained active after dispose');
+    } catch (error) {
+      observation.dispose_error = error instanceof Error ? error.message : String(error);
+      if (primary !== undefined) throw new AggregateError([primary, error], 'Host operation and disposal failed; see partial observation');
+      throw error;
+    }
   }
   return observation;
 }
@@ -115,10 +138,15 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (mode !== 'init-only' && mode !== 'host-offline') throw new Error('Unsupported probe mode');
+  if (mode !== 'init-only' && mode !== 'host-offline' && mode !== 'editor-readonly') throw new Error('Unsupported probe mode');
   const reportPath = path.join(root, 'probe-result.json');
   if (fs.existsSync(reportPath) || fs.existsSync(path.join(root, 'documents', 'LCEDA-Pro')))
     throw new Error('Probe requires a fresh output and business data directory; no overwrite');
+  const journal = path.join(root, 'host-progress.jsonl');
+  fs.writeFileSync(journal, '', {flag: 'wx'});
+  const progress = (step: string): void => {
+    fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step}) + '\n');
+  };
   const {app} = require('electron') as {app: ProbeApp};
   const report: Record<string, unknown> = {
     schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
@@ -126,6 +154,9 @@ export async function runOwnedHostProbe(): Promise<void> {
     mode, engine_sha256: ENGINE_SHA256, design_write: 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
+  // An owned editor window may be destroyed before asynchronous backend cleanup.
+  // Keep this application alive until the supervisor's explicit quit below.
+  if (mode === 'editor-readonly') app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
   let done = false;
   const finish = (code: number, error?: unknown): void => {
     if (done) return;
@@ -147,18 +178,27 @@ export async function runOwnedHostProbe(): Promise<void> {
     if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
     const vendor = require(engine) as Vendor;
     if (typeof vendor.initDataDirectory !== 'function' || typeof vendor.initApp !== 'function') throw new Error('Vendor facade missing');
+    progress('data-initialization-started');
     const result = await vendor.initDataDirectory({flavor: 'lceda'});
+    progress('data-initialization-returned');
     for (const key of ['directory', 'configPath', 'webDbPath']) assertContained(path.join(root, 'documents'), result[key]);
     const configPath = assertContained(root, result.configPath);
     const dbPath = assertContained(root, result.webDbPath);
     report.data_initialization = result;
     report.outputs = {config_bytes: fs.statSync(configPath).size, web_db_bytes: fs.statSync(dbPath).size};
     report.config_paths = checkConfigPaths(root, JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>);
-    if (mode === 'host-offline') {
+    if (mode === 'host-offline' || mode === 'editor-readonly') {
       await app.whenReady();
+      progress('host-initialization-started');
       const host = await vendor.initApp({flavor: 'lceda', mode: 'OFFLINE'});
+      progress('host-initialization-returned');
       report.host_started = true;
-      report.host_observation = await inspectHost(root, host);
+      const extra = mode === 'editor-readonly'
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host)
+        : undefined;
+      const observation: Record<string, unknown> = {};
+      report.host_observation = observation;
+      await inspectHost(root, host, extra, progress, observation);
     }
     finish(0);
   } catch (error) {

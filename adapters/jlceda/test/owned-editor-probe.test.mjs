@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
+import {createRequire} from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const require=createRequire(import.meta.url);
+const {invokeReadOnlyHandshake,validateReadOnlyFrame,READ_ONLY_CODE,boundedEditorCall,probeOwnedEditor}=require('../build/owned-editor-probe.cjs');
+
+test('journal reservation failure allocates no window; page-load failure destroys and records partial state',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'eda-editor-failure-'));
+ const ipc=new EventEmitter(); let created=0,destroyed=0;
+ const host={startURL:()=> 'https://client/editor',editorWebPreferences:()=>({}),buildProbeExpression:()=>'',buildRunExpression:()=>'',
+   createWindowProfileItem:()=>({}),globalRuntimeProfile:{globalWindowsMap:{},globalActiveWindowId:null}};
+ class FakeWindow {
+   id=4; closed=false; webContents={id:9,on:()=>{}};
+   constructor(){created++;}
+   async loadURL(){throw new Error('load rejected');}
+   destroy(){this.closed=true;destroyed++;} isDestroyed(){return this.closed;}
+ }
+ try {
+   fs.writeFileSync(path.join(root,'editor-progress.jsonl'),'original');
+   await assert.rejects(probeOwnedEditor(root,host,{BrowserWindow:FakeWindow,ipcMain:ipc}),/EEXIST/);
+   assert.equal(created,0);assert.equal(ipc.listenerCount('getSessionId'),0);
+   fs.unlinkSync(path.join(root,'editor-progress.jsonl'));
+   await assert.rejects(probeOwnedEditor(root,host,{BrowserWindow:FakeWindow,ipcMain:ipc}),/load rejected/);
+   assert.equal(created,1);assert.equal(destroyed,1);
+   assert.equal(ipc.listenerCount('getSessionId'),0);assert.equal(ipc.listenerCount('getWinId'),0);
+   assert.deepEqual(host.globalRuntimeProfile.globalWindowsMap,{});
+   assert.equal(host.globalRuntimeProfile.globalActiveWindowId,null);
+   const report=JSON.parse(fs.readFileSync(path.join(root,'editor-observation.json'),'utf8'));
+   assert.equal(report.error.message,'load rejected');assert.equal(report.window_destroyed,true);
+   assert.equal(report.handshake,undefined);assert.equal(report.design_write,'not-run');
+ } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+function setup(action, timeout=100) {
+  const ipc=new EventEmitter();let input,executions=0;
+  const contents={id:17,executeJavaScript:async()=>{
+    executions++;
+    return action({ipc,input,emit:(frame,sender=17)=>ipc.emit('cliResult',{sender:{id:sender}},typeof frame==='string'?frame:JSON.stringify(frame))});
+  }};
+  const run=()=>invokeReadOnlyHandshake(ipc,contents,value=>{input=value;return 'factory-expression';},'owned-session',timeout);
+  return {ipc,run,get executions(){return executions;}};
+}
+const good=input=>({sessionId:input.sessionId,invocationId:input.invocationId,reply:{ok:true,json:JSON.stringify({probe:1,sessionId:input.sessionId,edaType:'object',editorControl:'object'})}});
+const ack=input=>({ok:true,accepted:true,invocationId:input.invocationId});
+
+test('editor operations have a bounded wait and preserve failures without retry',async()=>{
+ assert.equal(await boundedEditorCall(Promise.resolve(7),20,'test'),7);
+ await assert.rejects(boundedEditorCall(Promise.reject(new Error('load failed')),20,'test'),/load failed/);
+ await assert.rejects(boundedEditorCall(new Promise(()=>{}),20,'load'),/cleanup required, no retry/);
+ await assert.rejects(boundedEditorCall(Promise.resolve(1),0,'test'),/budget/);
+});
+
+test('owned result frame requires strict envelope and payload identities and success',()=>{
+ const input={sessionId:'s',invocationId:'i'},frame=good(input);
+ assert.equal(validateReadOnlyFrame(frame,'s','i').probe,1);
+ for(const value of [null,[],{...frame,sessionId:'other'},{...frame,invocationId:'old'},
+   {...frame,reply:{ok:'true',json:frame.reply.json}}, {...frame,reply:{ok:true,json:'{'}},
+   {...frame,reply:{ok:true,json:'{}'}}]) assert.throws(()=>validateReadOnlyFrame(value,'s','i'));
+});
+
+test('early result is correlated but acceptance acknowledgement is also required',async()=>{
+ const h=setup(({input,emit})=>{assert.equal(input.code,READ_ONLY_CODE);emit(good(input));return ack(input);});
+ const result=await h.run();assert.equal(result.scope,'read-only-handshake');assert.equal(result.design_write,'not-run');
+ assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
+ const bad=setup(({input,emit})=>{emit(good(input));return {ok:true,accepted:true,invocationId:'wrong'};});
+ await assert.rejects(bad.run(),/acknowledgement mismatch/);assert.equal(bad.ipc.listenerCount('cliResult'),0);
+});
+
+test('wrong renderer, wrong session and stale invocation cannot complete a request',async()=>{
+ const h=setup(({input,emit})=>{emit(good(input),18);emit({...good(input),sessionId:'other'});emit({...good(input),invocationId:'stale'});return ack(input);},20);
+ await assert.rejects(h.run(),/timed out/);assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
+});
+
+test('acknowledgement alone and early frame with stalled acknowledgement both time out',async()=>{
+ for(const action of [({input})=>ack(input),({input,emit})=>{emit(good(input));return new Promise(()=>{});}]) {
+  const h=setup(action,20);await assert.rejects(h.run(),/timed out/);assert.equal(h.ipc.listenerCount('cliResult'),0);
+ }
+});
+
+test('execution failures, malformed frames and result limits fail without retry or leaked listener',async()=>{
+ for(const action of [()=>{throw new Error('execute failed');},({input,emit})=>{emit('{');return ack(input);},
+   ({input,emit})=>{emit('x'.repeat(65537));return ack(input);},
+   ({input,emit})=>{emit({...good(input),reply:{ok:false,code:'EXECUTION_ERROR'}});return ack(input);},
+   ({input,emit})=>{emit({...good(input),reply:{ok:true,json:JSON.stringify({probe:1,sessionId:'forged',edaType:'object',editorControl:'object'})}});return ack(input);}
+ ]) {
+  const h=setup(action);await assert.rejects(h.run());assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
+ }
+});
