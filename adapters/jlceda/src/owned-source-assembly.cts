@@ -1,4 +1,4 @@
-/** Fixed all-new-module path: original baseline -> preflight ALL geometry/routes ->
+/** Fixed module path: original baseline -> preflight ALL geometry/routes ->
  * typed placement -> original-baseline verification -> existing connect/save/reopen.
  * Helpers are explicit for compilation into the official host command space.
  */
@@ -7,6 +7,7 @@ export async function runOwnedSourceAssembly(api: any, request: any, helpers: {
   place: (api: any, before: any, request: any) => Promise<any>;
   verifyPlacement: (before: any, after: any, oldWires: any[], wires: any[], placement: any) => any;
   prepare: (candidate: any, bindings: any[], routes: any[], context: any) => any;
+  resolveExisting?: (api: any, before: any, context: any, candidate: any, placements: any[]) => Promise<any[]>;
   runConnections: (api: any, request: any, read: (api: any, target: any) => Promise<any>) => Promise<any>;
 }) {
   const r: any = {schema_version: 1, kind: 'owned-source-module-assembly', status: 'incomplete',
@@ -33,21 +34,26 @@ export async function runOwnedSourceAssembly(api: any, request: any, helpers: {
       context: module.context, placements: module.placements, preflightOnly: true}));
     if (r.preflight.status !== 'source-placement-preflight-matched' || r.preflight.mutation_state !== 'not-started') throw Error('Placement preflight failed');
     const components = module.candidate.connectivity.components;
-    if (components.length !== r.preflight.plan.length || new Set(components.map((c: any) => c.id)).size !== components.length ||
-        components.some((c: any) => !r.preflight.plan.some((p: any) => p.componentId === c.id && p.designator === c.ref &&
-          p.device === c.device?.deviceUuid && p.libraryUuid === c.device?.libraryUuid))) throw Error('Assembly requires every module component to be newly placed');
+    if (new Set(components.map((c: any) => c.id)).size !== components.length ||
+        r.preflight.plan.some((p: any) => !components.some((c: any) => p.componentId === c.id && p.designator === c.ref &&
+          p.device === c.device?.deviceUuid && p.libraryUuid === c.device?.libraryUuid))) throw Error('Assembly placement does not match module inventory');
+    const hasExisting = components.length !== r.preflight.plan.length;
+    if (hasExisting && !helpers.resolveExisting) throw Error('Existing module bindings require fresh resolver');
+    r.existing_bindings = hasExisting ? await call('existing-bindings', () => helpers.resolveExisting!(api, r.original, module.context,
+      module.candidate, module.placements)) : [];
+    if (r.existing_bindings.length + r.preflight.plan.length !== components.length) throw Error('Incomplete assembly bindings');
     // Synthetic instance identities are only for validating full pin intents/routes;
     // never execute this plan. Actual instances are freshly resolved after placement.
-    r.geometry_preflight = helpers.prepare(module.candidate, r.preflight.plan.map((p: any, i: number) => ({componentId: p.componentId,
+    r.geometry_preflight = helpers.prepare(module.candidate, [...r.existing_bindings, ...r.preflight.plan.map((p: any, i: number) => ({componentId: p.componentId,
       source: {primitiveId: 'preflight-' + i, designator: p.designator,
-        properties: {Device: p.device, 'Unique ID': 'preflight-' + i}, pins: p.pins}})), module.routes, module.context);
+        properties: {Device: p.device, 'Unique ID': 'preflight-' + i}, pins: p.pins}}))], module.routes, module.context);
     const originalNetlist = JSON.parse(r.original.netlist);
     if (!originalNetlist.components || typeof originalNetlist.components !== 'object') throw Error('Original netlist missing');
     const plannedNets = new Set(module.candidate.connectivity.nets.map((n: any) => n.name));
     for (const part of Object.values(originalNetlist.components) as any[]) {
       if (!part?.pinInfoMap || typeof part.pinInfoMap !== 'object') throw Error('Original pin inventory missing');
       if (Object.values(part.pinInfoMap).some((pin: any) => typeof pin?.net !== 'string' || plannedNets.has(pin.net)))
-        throw Error('Original network unknown or conflicts with all-new module; external boundaries unsupported');
+        throw Error('Original network unknown or conflicts with module target; occupied external networks unsupported');
     }
     r.mutation_state = 'unknown';
     r.placement = await helpers.place(api, r.original, {context: module.context, placements: module.placements});

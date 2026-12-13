@@ -6,7 +6,7 @@ const {placeOwnedSourceComponents,verifyOwnedSourcePlacement}=createRequire(impo
 const {runOwnedSourceAssembly}=createRequire(import.meta.url)('../build/owned-source-assembly.cjs');
 const {runOwnedSourceConnection}=createRequire(import.meta.url)('../build/owned-source-workflow.cjs');
 const {connectOwnedSourcePins,verifyOwnedSourceConnection}=createRequire(import.meta.url)('../build/owned-source-connect.cjs');
-const {planOwnedSourceModule}=createRequire(import.meta.url)('../build/owned-module-plan.cjs');
+const {planOwnedSourceModule,resolveOwnedExistingComponents}=createRequire(import.meta.url)('../build/owned-module-plan.cjs');
 const {verifyOwnedModuleConnections}=createRequire(import.meta.url)('../build/owned-module-verify.cjs');
 const clone=v=>JSON.parse(JSON.stringify(v));
 function fixture(){
@@ -116,9 +116,23 @@ test('known target net collision is rejected before any part is created',async()
  const f=assemblyFixture();f.module.candidate.connectivity.nets=[{name:'VDD'}];const r=await runOwnedSourceAssembly(f.api,f.req,f.helpers);
  assert.equal(r.mutation_state,'not-started');assert.equal(f.calls.length,0);assert.match(r.error,/conflicts/);
 });
+test('existing bindings require exact fresh complete and unconnected pin identities',async()=>{
+ const f=fixture(),n=JSON.parse(f.before.netlist);for(const p of Object.values(n.components.old.pinInfoMap))p.net='';f.before.netlist=JSON.stringify(n);
+ const c={connectivity:{components:[{id:'existing',ref:'R1',device:{deviceUuid:f.source.properties.Device,libraryUuid:f.before.components[0].component.libraryUuid},
+  pins:f.source.pins.map(p=>({number:p.pinNumber,name:p.pinName}))}]}};
+ const resolve=(b=f.before,can=c)=>resolveOwnedExistingComponents(f.api,b,f.request.context,can,[]);
+ assert.equal((await resolve())[0].source.properties['Unique ID'],'old');assert.equal(f.calls.length,0);
+ for(const change of [x=>x.connectivity.components[0].pins.pop(),x=>x.connectivity.components[0].pins[0].name='wrong',x=>x.connectivity.components[0].device.libraryUuid='wrong']){
+  const bad=clone(c);change(bad);await assert.rejects(resolve(f.before,bad));
+ }
+ const bad=clone(f.before),occupied=JSON.parse(bad.netlist);occupied.components.old.pinInfoMap['1'].net='VDD';bad.netlist=JSON.stringify(occupied);
+ await assert.rejects(resolve(bad),/unconnected/);
+});
 test('actual prepare/place/plan/connect/verify/workflow compose through save and reopened full read',async()=>{
+ for (const existing of [false,true]) {
  const f=fixture(),state=clone(f.before),sources=new Map([['R1',clone(f.source)]]),wires=[],actions=[];
  const net=JSON.parse(state.netlist);
+ if(existing)for(const p of Object.values(net.components.old.pinInfoMap))p.net='';
  f.api.sch_SourcePrimitiveComponent.get=async p=>({ok:true,value:clone(sources.get(p.designator))});
  f.api.sch_SourcePrimitiveComponent.add=async p=>{
   actions.push('add');const id='new'+sources.size,primitiveId='primitive'+id;
@@ -140,19 +154,23 @@ test('actual prepare/place/plan/connect/verify/workflow compose through save and
  f.api.sch_Drc.check=async(_a,_b,details)=>details?[]:true;
  const read=async()=>({...clone(state),netlist:JSON.stringify(net)});
  const placements=[clone(f.request.placements[0]),{...clone(f.request.placements[0]),componentId:'other',designator:'R10',x:500}];
+ if(existing)placements.pop();
  const components=placements.map(p=>({id:p.componentId,ref:p.designator,device:{deviceUuid:p.template.deviceUuid,libraryUuid:p.template.libraryUuid},pins:[{number:'1',name:'A'},{number:'2',name:'B'}]}));
+ if(existing)components.push({id:'other',ref:'R1',device:{deviceUuid:f.source.properties.Device,libraryUuid:f.before.components[0].component.libraryUuid},pins:[{number:'1',name:'A'},{number:'2',name:'B'}]});
  const nets=[{id:'na',name:'MOD_A'},{id:'nb',name:'MOD_B'}];
  const candidate={connectivity:{schemaVersion:'1.4',projectId:f.request.context.projectId,documentId:'page',components,nets,
   connections:components.flatMap(c=>c.pins.map((p,i)=>({kind:'pin_net',componentId:c.id,pinNumber:p.number,netId:nets[i].id})))},provenance:{boundary_ports:[]}};
- const routes=nets.map((n,i)=>({netId:n.id,from:{componentId:'part',pin:String(i+1)},to:{componentId:'other',pin:String(i+1)},points:[[300,i===0?180:220],[500,i===0?180:220]]}));
- const helpers={read,place:placeOwnedSourceComponents,verifyPlacement:verifyOwnedSourcePlacement,prepare:prepareModuleSourcePlan,
+ const routes=nets.map((n,i)=>({netId:n.id,from:{componentId:'part',pin:String(i+1)},to:{componentId:'other',pin:String(i+1)},points:existing?[[300,i===0?180:220],[100,i===0?180:220],[100,i===0?80:120]]:[[300,i===0?180:220],[500,i===0?180:220]]}));
+ const helpers={read,place:placeOwnedSourceComponents,verifyPlacement:verifyOwnedSourcePlacement,prepare:prepareModuleSourcePlan,resolveExisting:resolveOwnedExistingComponents,
   runConnections:(api,request,read)=>runOwnedSourceConnection(api,request,{read,connect:connectOwnedSourcePins,verify:verifyOwnedSourceConnection,
    verifyModule:verifyOwnedModuleConnections,planModule:(a,b,r)=>planOwnedSourceModule(a,b,r,prepareModuleSourcePlan)})};
  const result=await runOwnedSourceAssembly(f.api,{schema_version:1,page:{project_uuid:f.request.context.projectId,page_uuid:'page'},
   module:{context:f.request.context,placements,candidate,routes}},helpers);
  assert.equal(result.status,'assembly-persisted-drc-clean',JSON.stringify(result));
- assert.deepEqual(actions,['add','add','wire','wire','save','close']);
- assert.equal(result.original.components.length,1);assert.equal(result.connection.reopened.components.length,3);
+ assert.deepEqual(actions,existing?['add','wire','wire','save','close']:['add','add','wire','wire','save','close']);
+ assert.equal(result.original.components.length,1);assert.equal(result.connection.reopened.components.length,existing?2:3);
  assert.equal(result.connection.reopened_check.status,'module-pin-nets-and-all-wires-matched');
- assert.deepEqual(net.components.old.pinInfoMap,JSON.parse(f.before.netlist).components.old.pinInfoMap);
+ if(!existing)assert.deepEqual(net.components.old.pinInfoMap,JSON.parse(f.before.netlist).components.old.pinInfoMap);
+ else assert.equal(net.components.old.pinInfoMap['1'].net,'MOD_A');
+ }
 });

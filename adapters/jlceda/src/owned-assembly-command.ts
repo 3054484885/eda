@@ -4,7 +4,7 @@ import {placeOwnedSourceComponents, verifyOwnedSourcePlacement} from './owned-so
 import {runOwnedSourceAssembly} from './owned-source-assembly.cjs';
 import {runOwnedSourceConnection} from './owned-source-workflow.cjs';
 import {connectOwnedSourcePins, verifyOwnedSourceConnection} from './owned-source-connect.cjs';
-import {planOwnedSourceModule} from './owned-module-plan.cjs';
+import {planOwnedSourceModule, resolveOwnedExistingComponents} from './owned-module-plan.cjs';
 import {verifyOwnedModuleConnections} from './owned-module-verify.cjs';
 import {prepareModuleSourcePlan} from './module-source-plan.js';
 
@@ -37,7 +37,7 @@ export function buildOwnedAssemblyCommand(value: unknown, page: {project_uuid: s
   return `const request=${JSON.stringify(request)};
 const read=(${readOwnedPage.toString()}),prepare=(${prepareModuleSourcePlan.toString()});
 return await (${runOwnedSourceAssembly.toString()})(eda,request,{
-read,prepare,place:(${placeOwnedSourceComponents.toString()}),verifyPlacement:(${verifyOwnedSourcePlacement.toString()}),
+read,prepare,resolveExisting:(${resolveOwnedExistingComponents.toString()}),place:(${placeOwnedSourceComponents.toString()}),verifyPlacement:(${verifyOwnedSourcePlacement.toString()}),
 runConnections:async(api,request,read)=>(${runOwnedSourceConnection.toString()})(api,request,{
 read,connect:(${connectOwnedSourcePins.toString()}),verify:(${verifyOwnedSourceConnection.toString()}),
 verifyModule:(${verifyOwnedModuleConnections.toString()}),
