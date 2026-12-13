@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-OWNED-PAGE-READ",
+  "title": "真实原理图页器件与引脚网表读取",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "M4现有页typed读取，未进行设计写入或持久化验收",
+  "work_completed": [
+    "实现显式工程/页身份、成员关系、单次打开、就绪与读取前后上下文检查。",
+    "读取真实4器件及11条引脚网记录，按uniqueId、位号和库UUID对应选中页器件。",
+    "保留原始工程级网表及实际pinInfoMap结构，不按随包文档错误字段静默空读。"
+  ],
+  "problems": [
+    "随包帮助描述pins，真实网表返回pinInfoMap；文档不能代替运行观察。",
+    "私有启动器尚未正式集成，现有页不能证明空页创建、多页或保存重开。"
+  ],
+  "solutions": [
+    "显式校验实际结构、工程与器件身份，缺失字段和错误脚号失败；工程级网表范围单独报告。",
+    "固定typed API读取模块新增4组正反例测试，完整回归与实际执行分开记录。"
+  ],
+  "validation": [
+    "npm.cmd --prefix adapters/jlceda test：263项通过、0失败、0跳过，日志.runtime/owned-page-read-final-node.log。",
+    "PID9060：选中页4器件、11脚，前后工程/页/tab一致，实际reply.ok=true；退出0、dispose inactive。",
+    "本包只改TypeScript；Python全量592项、1跳过是前包证据，本包未重复运行。"
+  ],
+  "remaining_limits": [
+    "尚无正式完整工程入口、两次库存稳定采样、全部物理脚完整性及源副本前后字节验收。",
+    "无设计写入、保存重开、ERC/DRC、四层板、仿真制造与保锁改版；不证明AI抽取准确率。",
+    "网表为工程导出，仅核对选中页器件；空页和复杂树/多部件未验，console仍有Missing path。"
+  ],
+  "research_basis": [
+    "本包属于EDA平台工程接入和证据留存，不复现DocEDA等论文算法，不以握手或单元测试推断设计正确。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/host-transport-boundaries-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-page-read.cts",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "docs/eda/owned-page-read-v1.md"
+  ],
+  "next_goals": [
+    "先验证真实完整工程副本的打开、身份、页和文档ready，再经typed接口完成单器件单连接保存重开回读。",
+    "继续原始完整许愿式开发目标与四层电源验证，保留通用性、约束锁定与制造验收。"
+  ]
+}
