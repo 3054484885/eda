@@ -22,6 +22,7 @@
 - 对当前安装 app.js（SHA-256 A80E434CA9C01B0C6986ACD6A82B6709247555A624194C5A3DE5388B795E7796）做限定只读路径审计：确认 embed context 会将日志、数据库、库、项目/恢复目录派生到其 directory，并允许独立 configFile。
 - 复查 app.js bundle 导出位置后纠正先前判断：createClientHost 和 initDataDirectory 在 bundle 内有定义，但 module.exports 被 0&& 禁用，且 embed 启动分支未见调用衔接，不能由外部 wrapper 直接 require 调用。
 - 确认 bundle 内 initDataDirectory 固定使用 Windows Documents 下的 LCEDA-Pro 根目录；它没有对外暴露，不能作为 D 盘初始化接口。
+- 核对随包 easyeda-cli.md、cli-for-ai.md 和 app package.json：官方 CLI 文档说明命令经 bridge 控制运行中的编辑器，并要求按安装版本 help/doc 探测；未发现文档化 embed host 启动入口。
 
 ## 遇到的问题
 
@@ -41,6 +42,7 @@
 - 基于官方 CLI 桥接语义与 owner endpoint 盘点，禁止将只读命令默认视为无副作用；只在存在身份明确、D盘隔离并与当前桌面 owner 端点隔离的宿主后运行原生探测。
 - 修正静态审计的接口结论：把 createClientHost 记为不可直接外部调用的内部定义，避免以未导出函数作为 host wrapper 设计依据。
 - 后续优先核实可调用的官方 CLI/公开 eda.* 路径如何建立 owner、隔离 endpoint 并确定所有数据根；在合同清楚前不对现有 owner 执行 CLI。
+- 记录当前接入条件未闭合：普通 CLI owner/bridge 与完整 D 盘业务数据隔离尚无同一配置及动态证据同时满足；组合参数实验只证明 Electron cache/userData 落盘，不证明可用 EDA owner 或应用业务数据路径。
 
 ## 验证记录
 
@@ -57,15 +59,17 @@
 - D盘执行 . .\scripts\project-env.ps1 后运行 npm.cmd --prefix adapters/jlceda test：构建成功，Node 测试 242 通过、0失败、0跳过；属于适配器回归，不是宿主隔离或设计验收。
 - 对 D:\Program Files\lceda-pro\resources\app\app.js 的静态来源身份记录为 SHA-256 A80E434CA9C01B0C6986ACD6A82B6709247555A624194C5A3DE5388B795E7796；未修改、未安装、未运行该安装包。
 - 从原始 bundle 精确位置观察到函数定义后仅有 var wW=Object.assign(Jhe,{initDataDirectory:NW})，底部导出为 0&&(module.exports={createClientHost})；位置前的 embed 分支跳过 OW()，未见调用 Jhe/wW。此为当前 4.1.117 限定静态结论，不推及其他版本。
+- 随包官方 CLI 文档明确命令经本地 bridge 控制正在运行的编辑器，help/doc 以安装版本为准；静态 owner endpoint 从 Electron userData 派生，embed 标记下 app 入口跳过 OW()。这是文档和当前 bundle 静态审计，不是动态 host 证明。
+- 随包 app package.json 主入口为 app.js；preload.js 只实现会话 ID、窗口消息与 CLI 结果通道，没有替代 owner/host 启动器。以上文件只读核查，未启动或调用该安装包。
 - 静态路径表达式将 embed directory 作为 hr，并派生 logs/database/web.db/libraries/projects/projects-recovery；configFile 指定值解析为 Xt，否则使用 hr/config.json。
 - 静态默认配置基于 Documents/LCEDA-Pro，但 embed 且配置缺失时将 APP_PROJECT_DIR 设置为 embed hr/projects 与 hr/example-projects；若已有配置则先合并已有值，故需路径守卫。
-- 导出的 initDataDirectory 使用 hL=Electron documents/LCEDA-Pro 建立目录并创建 config/database/web.db；代码未见 embed 重映射 hL，不能在 D 盘隔离模式调用。
+- bundle 内部 initDataDirectory 使用 hL=Electron documents/LCEDA-Pro 建立目录并创建 config/database/web.db；代码未见 embed 重映射 hL，且函数未对外暴露，不能作为 D 盘隔离接口。
 - 本轮仅为受限静态审计，没有调用 createClientHost/initDataDirectory、启动宿主、执行 CLI 或打开工程。
 
 ## 未覆盖范围与限制
 
 - 只验证 4.1.117.3627a1cf 和 --help 启动，未验证 4.1.128，也未验证 open、session、invoke 或 Source API。
-- 未验证4.1.128、官方 CLI 新建隔离 owner 的完整生命周期、独立 bridge endpoint、D盘配置路径守卫、全部运行期文件写入位置、真实项目持久化；createClientHost 不可由当前 bundle 外部直接调用。
+- 未验证4.1.128、官方 CLI 新建 D 盘隔离 owner 的完整生命周期、独立 bridge endpoint、D盘配置路径守卫、全部运行期文件写入位置、真实项目持久化；createClientHost 不可由当前 bundle 外部直接调用，随包官方文档也未说明 embed host 启动方式。
 - 未执行 CLI doctor/session/invoke、工程写入、保存重开、回读、ERC/DRC、制造输出或仿真；当前 owner 仍指向 C 盘，且未识别出 D 盘隔离 embed host endpoint。
 - 早期普通启动实验中的 C 盘缓存变化受既有桌面进程影响；后续组合实验已独立证明 Electron userData/cache 可落 D 盘，但仍不能证明嘉立创业务数据与工程持久化完整隔离。
 
@@ -90,7 +94,7 @@
 
 ## 下一目标
 
-- 检查安装包随附官方 CLI 的 owner spawn 参数和公开 eda.* 接口，判断其是否能以 D 盘独立 userData/data/config 根建立唯一 bridge；静态分析不得等同动态隔离证明。
-- 若 CLI 有明确隔离入口，先实现 D 盘路径守卫和无用户工程夹具的受控启动，再按进程身份、endpoint 归属、D/C 盘文件变化验证；若没有，则继续寻找官方支持的启动合同，不调用未导出的 createClientHost。
+- 审计仓库现有官方原生 Source API 和完整 EPRJ3 只读代码/离线验证，优先推进不需要连接现有 owner 的通用能力与真实输入合同；CLI help/session/open/invoke 继续保持封锁，直到候选独立宿主具备可验证身份与路径边界。
+- 若后续发现官方 CLI 能明确建立 D 盘独立 owner，先实现路径守卫和无用户工程夹具的受控启动，再按进程身份、endpoint 归属、D/C 盘文件变化验证；否则继续寻找官方支持的启动合同，不调用未导出的 createClientHost。
 - 宿主初步隔离成立后，先执行只读独立endpoint doctor/session与配置全路径检查；再对非用户完整.eprj3副本执行单器件写入保存重开回读链。
 - 将隔离证据与写入证据分别归档，继续保持原生 CLI 和 Connector 两条传输路径的独立门禁。
