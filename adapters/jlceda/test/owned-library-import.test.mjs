@@ -95,19 +95,23 @@ test('fresh target UUID remapping preserves candidate provenance but never saves
  assert.equal(result.identity_mapping_candidate.mapping[0].target_uuid,'f'.repeat(16));
  assert.equal(result.identity_mapping_candidate.content_equivalence_verified,false);
  assert.equal(result.identity_mapping_candidate.archive_sha256,f.r.file.sha256);
- assert.equal(result.library_content_observations.length,6);
+ assert.equal(result.library_content_observations.length,9);
  assert.ok(result.library_content_observations.every(o=>o.state==='unsupported'));
 });
 
 test('remapped library diagnostics preserve public read errors and source content without permitting save',async()=>{
  const f=fixture();f.after.components[1].component.uuid='f'.repeat(16);
+ for(const key of ['component','symbol','footprint'])f.after.components[1][key].libraryUuid='9'.repeat(32);
  f.api.lib_Device={get:async()=>{throw Error('library not available');}};
  f.api.lib_Symbol={getDocumentSource:async()=>undefined};
  f.api.lib_Footprint={getDocumentSource:async()=>'{"source":"data only"}'};
  const result=await runOwnedLibraryImport(f.api,f.r,f.read);
- assert.deepEqual(result.library_content_observations.map(o=>o.state),['error','undefined','value','error','undefined','value']);
+ assert.deepEqual(result.library_content_observations.map(o=>o.state),['error','undefined','value','error','undefined','value','error','undefined','value']);
  assert.equal(result.library_content_observations[2].value,'{"source":"data only"}');
- assert.equal(result.library_content_observations[0].library_uuid,page.project_uuid);
+ assert.equal(result.library_content_observations[0].library_uuid,'9'.repeat(32));
+ assert.equal(result.library_content_observations[3].library_uuid,page.project_uuid);
+ assert.equal(result.library_content_observations[0].lookup_scope,'target-reference');
+ assert.equal(result.library_content_observations[3].lookup_scope,'target-project');
  assert.equal(f.counts().saves,0);assert.equal(result.identity_mapping_candidate.content_equivalence_verified,false);
 });
 

@@ -165,15 +165,18 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
           // Public read APIs only. Preserve unavailable/error states independently;
           // these samples diagnose access and never authorize identity substitution.
           r.library_content_observations=[];
-          for(const side of ['target','source'])for(const item of mapping){
+          for(const scope of ['target-reference','target-project','source-project'])for(const item of mapping){
+            const side=scope==='source-project'?'source':'target';
             const uuid=side==='target'?item.target_uuid:item.source_uuid;
+            const ref=item.kind==='device'?c.component:item.kind==='symbol'?c.symbol:c.footprint;
+            const libraryUuid=scope==='target-reference'?ref?.libraryUuid:page.project_uuid;
             const target=item.kind==='device'?api.lib_Device:item.kind==='symbol'?api.lib_Symbol:api.lib_Footprint;
             const method=item.kind==='device'?'get':'getDocumentSource';
-            const observation:any={side,kind:item.kind,uuid,library_uuid:page.project_uuid,method,state:'unsupported'};
+            const observation:any={side,lookup_scope:scope,kind:item.kind,uuid,library_uuid:libraryUuid??null,method,state:'unsupported'};
             r.library_content_observations.push(observation);
-            if(typeof target?.[method]!=='function')continue;
+            if(typeof target?.[method]!=='function'||typeof libraryUuid!=='string'||!libraryUuid)continue;
             try{
-              const value=await call('library-content-'+side+'-'+item.kind,()=>target[method](uuid,page.project_uuid));
+              const value=await call('library-content-'+scope+'-'+item.kind,()=>target[method](uuid,libraryUuid));
               if(value===undefined)observation.state='undefined';
               else{observation.state='value';observation.value=JSON.parse(JSON.stringify(value));}
             }catch(error){observation.state='error';observation.error=error instanceof Error?error.message:String(error);}
