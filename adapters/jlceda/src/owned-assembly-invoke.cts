@@ -11,6 +11,7 @@ export async function invokeOwnedAssembly(ipc: {
 build: (input: Record<string, unknown>) => string, sessionId: string, request: unknown,
 page: {project_uuid: string; page_uuid: string}, timeoutMs = 45000) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 45000) throw Error('Invalid assembly invocation deadline');
+  const started=Date.now();
   const {buildOwnedAssemblyCommand} = await import('./owned-assembly-command.js');
   const code = buildOwnedAssemblyCommand(request, page), invocationId = crypto.randomUUID();
   const report: any = {schema_version: 1, kind: 'owned-assembly-invocation', status: 'incomplete',
@@ -44,6 +45,13 @@ page: {project_uuid: string; page_uuid: string}, timeoutMs = 45000) {
     if(p?.kind!==expectedKind)throw Error('Request and response business kinds mismatch');
     if (p?.kind === 'owned-library-file-placement') {
       const imported = request as any;
+      if(p.status==='incomplete'&&p.error==='Library identities remapped; observed mapping is not content equivalence evidence'&&
+        p.saved===undefined&&p.closed===undefined&&p.mutation_state==='unknown'){
+        const {invokeOwnedImportCommit}=await import('./owned-import-commit-invoke.js');
+        report.remapped_commit=await invokeOwnedImportCommit(ipc,contents,build,sessionId,imported,p,timeoutMs-(Date.now()-started));
+        if(report.remapped_commit.status==='incomplete')throw Error('Remapped import commit incomplete; inspect retained evidence');
+        report.status=report.remapped_commit.status;report.mutation_state=report.remapped_commit.mutation_state;return report;
+      }
       if (imported?.kind !== 'owned-library-file-placement-request' || p.schema_version !== 1 || p.engineering_verified !== false ||
           p.fresh_process_verified !== false ||
           p.archive_sha256 !== imported.file.sha256 || p.saved !== true || p.closed !== true ||
