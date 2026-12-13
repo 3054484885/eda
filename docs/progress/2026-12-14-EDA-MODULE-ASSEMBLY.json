@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-MODULE-ASSEMBLY",
+  "title": "专业版新建模块器件与连接一体化执行",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4正式适配器函数与真实异构RC放置连接回读；未完成产品入口、跨工程功能模块或四层PCB",
+  "work_completed": [
+    "新增typed Source器件创建，精确模板身份、显式位号、完整平移引脚与业务参数；全批次预检后串行写入并等待落盘。",
+    "组装工作流从创建前基线贯穿创建核验与既有连接保存重开；不把创建副作用悄悄重设为合法基线。",
+    "真实4.1.128隔离副本新增R71/C71两种器件并连接，保存关闭重开匹配；25实验无新增连接图元告警，原DRC仍失败。"
+  ],
+  "problems": [
+    "21实验模板Value为10k，而省略业务表的库创建返回10kΩ，程序创建一件后拒绝。",
+    "AI审查复现初版新鲜网表业务参数和封装/引脚名称漏检，可能被连接流程作为基线接受。",
+    "23实验虽保存重开成功，但两条路线触发OBJECTOUTSIDESHEET，不能视为设计通过。"
+  ],
+  "solutions": [
+    "按SDK整表覆盖语义传递完整业务表，过滤结构保留键与旧实例控制字段，显式设置新位号，并读回完整业务属性；保留失败副本，使用新副本重做。",
+    "加入Source预期字段到新鲜网表、画布库/符号/封装及BOM/PCB等映射核验；补篡改拒绝与实际helper组合测试。目标网络冲突在创建前拒绝。",
+    "25实验调整测试锚点及路线到图框内，新完整副本保存重开后无新增图元告警；保留23的失败范围和原有DRC问题，不伪称自动图框布局已经实现。"
+  ],
+  "validation": [
+    "23实验PID51276退出0，5原器件扩展到7器件17脚，11旧导线保留，13总导线，saved=true/closed=true；两项图框告警保留。24独立PID31708退出0，完整磁盘副本只读回读匹配，两个新Source对象完整属性与引脚匹配。",
+    "25实验PID51544退出0，最终代码与调整后位置完成同样保存重开，无新增连接图元告警，四个悬空脚告警消失；严格DRC仍false。",
+    "专门12项通过，含实际prepare/place/plan/connect/verify/workflow组合和业务参数/封装/名称篡改失败用例。最终全量Node315项通过0失败0跳过，日志.runtime/assembly-node-final.log。",
+    "AI只读复查实际构建和12项测试通过，原阻塞已修复，未发现新确定性阻塞；未操作真实宿主，不是人工电气验证。Python全量592项运行OK含1跳过，311.343秒，记录.runtime/assembly-python-tests.log。",
+    "26独立新进程PID39380退出0，读取25完整磁盘副本：7器件17脚13线及两个完整Source对象匹配，design_write=not-run。25/26临时目录为空；保留失败和成功工程及日志，仅发布代码、测试、合同与摘要。"
+  ],
+  "remaining_limits": [
+    "当前真实拓扑为显式RC测试模块，模板来自目标工程；未完成真实开源功能模块跨工程复用、芯片自动选择、参考电路模型准确率或四层电源PCB验收。",
+    "正式外部请求入口与进程生命周期仍需集成；超时不取消调用，失败可能已自动落盘，不重发也不提供原子回滚。",
+    "现只支持新建全部模块实例、保留模板姿态的平移；外部网络边界、NC、单端网、障碍/交点与图面布局仍未验收。业务字段覆盖为预期字段与声明映射，不是所有未知属性双向相等。"
+  ],
+  "research_basis": [
+    "对应DocEDA/MuaLLM借鉴的结构化拓扑、来源回查与模块复用执行层；typed API和基线核验是工程决定，不是论文算法复现或模型准确率证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/module-source-assembly-v1.md",
+    "adapters/jlceda/src/owned-source-place.cts",
+    "adapters/jlceda/src/owned-source-assembly.cts",
+    "adapters/jlceda/test/owned-source-place.test.mjs"
+  ],
+  "next_goals": [
+    "整合正式JSON请求入口、宿主进程管理和固定执行代码，替代私有实验启动器。",
+    "推进真实开源功能模块的边界端口、跨工程库导入与复用，再进入四层PCB、仿真和增量改版；整体赛题目标保持进行中。"
+  ]
+}
