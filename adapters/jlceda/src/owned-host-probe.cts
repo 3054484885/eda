@@ -13,6 +13,17 @@ export const PATH_NAMES = [
   'desktop', 'downloads', 'music', 'pictures', 'videos', 'recent', 'logs', 'crashDumps',
 ] as const;
 
+/** The vendor standalone entry registers these schemes; its embed facade does not. */
+export function configureOfflineSchemes(app: {isReady(): boolean}, protocol: {
+  registerSchemesAsPrivileged(schemes: Array<{scheme: string; privileges: Record<string, boolean>}>): void;
+}): void {
+  if (app.isReady()) throw new Error('Register offline schemes before Electron ready');
+  protocol.registerSchemesAsPrivileged([
+    {scheme: 'app', privileges: {supportFetchAPI: true, stream: true, corsEnabled: true, secure: true}},
+    {scheme: 'ftp', privileges: {supportFetchAPI: true, stream: true}},
+  ]);
+}
+
 type ProbeApp = {
   setPath(name: string, value: string): void;
   getPath(name: string): string;
@@ -147,7 +158,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   const progress = (step: string): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step}) + '\n');
   };
-  const {app} = require('electron') as {app: ProbeApp};
+  const {app, protocol} = require('electron') as {app: ProbeApp; protocol: Parameters<typeof configureOfflineSchemes>[1]};
   const report: Record<string, unknown> = {
     schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
     started_at: new Date().toISOString(), global_home: os.homedir(), versions: process.versions,
@@ -175,6 +186,8 @@ export async function runOwnedHostProbe(): Promise<void> {
   deadline.unref();
   try {
     report.paths = configurePaths(app, root);
+    configureOfflineSchemes(app, protocol);
+    progress('offline-schemes-registered');
     if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
     const vendor = require(engine) as Vendor;
     if (typeof vendor.initDataDirectory !== 'function' || typeof vendor.initApp !== 'function') throw new Error('Vendor facade missing');

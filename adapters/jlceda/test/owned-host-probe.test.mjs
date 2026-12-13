@@ -5,7 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, checkConfigPaths, inspectHost} = require('../build/owned-host-probe.cjs');
+const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, configureOfflineSchemes, checkConfigPaths, inspectHost} = require('../build/owned-host-probe.cjs');
+
+test('offline schemes require pre-ready registration and exactly the observed vendor privileges',()=>{
+  const calls=[], protocol={registerSchemesAsPrivileged:schemes=>calls.push(schemes)};
+  assert.throws(()=>configureOfflineSchemes({isReady:()=>true},protocol),/before Electron ready/);
+  assert.equal(calls.length,0);
+  configureOfflineSchemes({isReady:()=>false},protocol);
+  assert.deepEqual(calls,[[
+    {scheme:'app',privileges:{supportFetchAPI:true,stream:true,corsEnabled:true,secure:true}},
+    {scheme:'ftp',privileges:{supportFetchAPI:true,stream:true}},
+  ]]);
+});
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eda-host-paths-'));

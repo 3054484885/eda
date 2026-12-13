@@ -171,3 +171,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-13 [EDA-OWNED-HOST-STARTUP](../progress/2026-12-13-EDA-OWNED-HOST-STARTUP.md)：已在D盘独立实验装配中实际调用4.1.128模块，并将启动探针实现为可构建TypeScript。首次初始化退出134；调整关闭时序后初始化及两次离线宿主实验退出0，宿主dispose后inactive。配置/数据库及7个宿主业务路径均落在实验D盘根，数据库只读完整性检查通过。doctor仍为endpoint unknown/resultChannel null，且C盘观察覆盖有限；下一步建立受控编辑窗口与通道，再做真实写入保存重开，不关闭整体M4、四层、仿真及制造目标。
 
 2026-12-13 [EDA-OWNED-EDITOR-READONLY](../progress/2026-12-13-EDA-OWNED-EDITOR-READONLY.md)：4.1.128独立D盘窗口已实际显示全离线开始页，并完成固定只读命令的ack/frame/session/invocation核对。失败与成功退出分开保留，新增逐步骤日志与失败路径清理/局部观测测试。原生doctor endpoint仍unknown；真实工程打开、typed设计写入、保存重开逐脚逐网回读是下一入口，M4及整条比赛目标继续未验收。
+
+2026-12-13 [EDA-OFFLINE-SCHEMES](../progress/2026-12-13-EDA-OFFLINE-SCHEMES.md)：定位并补齐嵌入入口跳过的app/ftp协议权限。私有完整SHTC3副本已返回真实工程树及ready；正式探针仍仅开始页，下一步固定工程接入合同、文档打开及器件网络读取，整体M4继续未验。

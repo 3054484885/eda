@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-OFFLINE-SCHEMES",
+  "title": "补齐嵌入宿主协议权限并观察真实工程打开",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "M4工程接入：协议权限对照、完整副本真实打开观察；正式探针仍只支持开始页",
+  "work_completed": [
+    "定位嵌入入口跳过协议权限注册，新增configureOfflineSchemes并在ready前调用。",
+    "完整历史SHTC3副本通过startURL(path)进入4.1.128编辑器，实际返回工程身份、树与ready。"
+  ],
+  "problems": [
+    "原实验app://文件枚举失败，currentProjectInfo缺失；脚本退出0没有业务断言，不能作为工程打开成功。",
+    "补齐注册后仍有Missing path；未完成文档ready与器件网络读取。"
+  ],
+  "solutions": [
+    "采用厂商独立入口相同的协议权限，加入ready后拒绝和精确权限反例测试。",
+    "保留失败对照和成功原始帧，严格区分私有工程打开实验与仓库开始页探针。"
+  ],
+  "validation": [
+    "无profile加载project-env后，适配器完整回归259项通过、0失败、0跳过，私有日志.runtime/offline-schemes-node.log。",
+    "私有PID50952返回目标工程、原理图页/PCB/面板和ready；dispose inactive、退出0。",
+    "仓库修订构建PID51952开始页与握手通过、退出0；原始证据留在D盘。",
+    "本工作包只改TypeScript；上一包Python全量592项、1跳过为历史结果，本包未重复运行。"
+  ],
+  "remaining_limits": [
+    "私有工程实验尚未加入稳定两次采样和业务断言；正式工程打开适配器未实现。",
+    "未打开原理图页、未读器件网表、未写入、未保存重开；副本前后字节一致性未验。",
+    "首个四层电源案例、通用AI准确率、仿真制造与保锁改版继续待验；宿主OFFLINE不是网络隔离。"
+  ],
+  "research_basis": [
+    "本包属于EDA平台工程接入和证据留存，不复现DocEDA等论文算法，不以握手或单元测试推断设计正确。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/host-transport-boundaries-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/test/owned-host-probe.test.mjs",
+    "docs/eda/offline-schemes-project-open-v1.md"
+  ],
+  "next_goals": [
+    "先验证真实完整工程副本的打开、身份、页和文档ready，再经typed接口完成单器件单连接保存重开回读。",
+    "继续原始完整许愿式开发目标与四层电源验证，保留通用性、约束锁定与制造验收。"
+  ]
+}
