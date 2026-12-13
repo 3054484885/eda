@@ -26,8 +26,11 @@ export async function commitOwnedRemappedImport(api:any,request:any,projected:an
       const packed=bytes.subarray(start,start+compressed);let content:Uint8Array;
       if(method===0)content=new Uint8Array(packed);else if(method===8){
         const packedBuffer=packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength) as ArrayBuffer;
-        const stream=new Blob([packedBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        content=new Uint8Array(await new Response(stream).arrayBuffer());
+        const ds=new DecompressionStream('deflate-raw'),writer=ds.writable.getWriter(),reader=ds.readable.getReader();
+        const chunks:Uint8Array[]=[];let total=0;
+        const drain=(async()=>{for(;;){const part=await reader.read();if(part.done)break;const chunk=new Uint8Array(part.value);chunks.push(chunk);total+=chunk.length;if(total>64*1024*1024)throw Error('EPRO2 decompressed member exceeds bound');}})();
+        await writer.write(packedBuffer);await writer.close();await drain;
+        content=new Uint8Array(total);let at=0;for(const chunk of chunks){content.set(chunk,at);at+=chunk.length;}
       }else throw Error('EPRO2 compression method unsupported');
       if(content.length!==size)throw Error('EPRO2 member size mismatch');
       members.push({name,method,size,base64:bytesToBase64(content)});
@@ -40,9 +43,9 @@ export async function commitOwnedRemappedImport(api:any,request:any,projected:an
     const object=(v:any)=>typeof v==='object'&&v!==null&&!Array.isArray(v);
     const canonicalValue=(v:any):any=>Array.isArray(v)?v.map(canonicalValue):object(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonicalValue(v[k])])):v;
     const equal=(a:any,b:any)=>JSON.stringify(canonicalValue(a))===JSON.stringify(canonicalValue(b));
-    const parse=(raw:string,line:number)=>{const text=raw.endsWith('\r')?raw.slice(0,-1):raw;if(!text||!text.endsWith('|'))throw Error('EPRU row invalid');const row=text.slice(0,-1),sep=row.indexOf('||');if(sep<0)throw Error('EPRU separator missing');let shell:any,data:any;try{shell=JSON.parse(row.slice(0,sep));data=row.slice(sep+2)===''?null:JSON.parse(row.slice(sep+2));}catch{throw Error('EPRU JSON invalid');}if(!object(shell)||typeof shell.type!=='string'||(data!==null&&!object(data)))throw Error('EPRU row shape invalid');return {shell,data};};
+    const parse=(raw:string,line:number,allowUnterminated=false)=>{const text=raw.endsWith('\r')?raw.slice(0,-1):raw;if(!text||(!text.endsWith('|')&&!allowUnterminated))throw Error('EPRU row invalid');const row=text.endsWith('|')?text.slice(0,-1):text,sep=row.indexOf('||');if(sep<0)throw Error('EPRU separator missing');let shell:any,data:any;try{shell=JSON.parse(row.slice(0,sep));data=row.slice(sep+2)===''?null:JSON.parse(row.slice(sep+2));}catch{throw Error('EPRU JSON invalid');}if(!object(shell)||typeof shell.type!=='string'||(data!==null&&!object(data)))throw Error('EPRU row shape invalid');return {shell,data};};
     const left=beforeText.split('\n').filter(x=>x.trim()!==''),right=afterText.split('\n').filter(x=>x.trim()!=='');if(left.length!==right.length)throw Error('EPRU record count changed');
-    for(let i=0;i<left.length;i++){const a=parse(left[i]!,i+1),b=parse(right[i]!,i+1);if(a.shell.type!==b.shell.type)throw Error('EPRU record type changed');
+    for(let i=0;i<left.length;i++){const a=parse(left[i]!,i+1,i===left.length-1),b=parse(right[i]!,i+1,i===right.length-1);if(a.shell.type!==b.shell.type)throw Error('EPRU record type changed');
       const docA=object(a.data)&&typeof a.data.docType==='string'?a.data.docType:'';const docB=object(b.data)&&typeof b.data.docType==='string'?b.data.docType:'';
       if(a.shell.type==='DOCHEAD'&&b.shell.type==='DOCHEAD'&&docA!==docB)throw Error('EPRU document type changed');
       const walk=(x:any,y:any,path:string,allow:Set<string>|undefined)=>{if(equal(x,y))return;if(allow?.has(path))return;if(object(x)&&object(y)){const keys=new Set([...Object.keys(x),...Object.keys(y)]);for(const k of [...keys].sort())walk(x[k],y[k],path+'.'+k,allow);return;}throw Error('EPRU semantic content changed at '+path);};
