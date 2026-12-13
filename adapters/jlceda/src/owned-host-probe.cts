@@ -161,13 +161,14 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export'].includes(mode)) throw new Error('Unsupported probe mode');
   let assemblyRequest: unknown;
   let libraryRequest: unknown;
+  let projectExportRequest: unknown;
   let page: {manifest: string; project_uuid: string; page_uuid: string} | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
-  if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export') {
+  if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
     assertContained(inputRoot, manifest);
@@ -181,6 +182,13 @@ export async function runOwnedHostProbe(): Promise<void> {
       const {validateLibraryExportRequest} = require('./owned-library-export.cjs') as typeof import('./owned-library-export.cjs');
       libraryRequest = validateLibraryExportRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')), page);
       if (project_uuid !== crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex')) throw Error('Owned export directory projectId mismatch');
+    }
+    if (mode === 'project-export') {
+      const requestPath = assertContained(root, process.env.EDA_OWNED_PROJECT_REQUEST);
+      if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded project export JSON required');
+      const {validateProjectExportRequest} = require('./owned-project-export.cjs') as typeof import('./owned-project-export.cjs');
+      projectExportRequest = validateProjectExportRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')), page);
+      if (project_uuid !== crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex')) throw Error('Owned project export directory projectId mismatch');
     }
     if (mode === 'module-assembly') {
       const requestPath = assertContained(root, process.env.EDA_OWNED_ASSEMBLY_REQUEST);
@@ -210,7 +218,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   // Keep this application alive until the supervisor's explicit quit below.
   if (mode === 'editor-readonly' || page) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
   let done = false;
-  const promiseOrigins = mode === 'library-export' ? tracePromiseOrigins() : undefined;
+  const promiseOrigins = mode === 'library-export' || mode === 'project-export' ? tracePromiseOrigins() : undefined;
   const finish = (code: number, error?: unknown): void => {
     if (done) return;
     done = true;
@@ -260,7 +268,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       progress('host-initialization-returned');
       report.host_started = true;
       const extra = mode === 'editor-readonly' || page
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;

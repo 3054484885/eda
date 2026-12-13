@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {validateProjectExportRequest,validateProjectExportResult}=require('../build/owned-project-export.cjs');
+
+const page={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)};
+const request={schema_version:1,kind:'owned-project-export-request',page,maxBytes:32};
+const valid={schema_version:1,kind:'owned-project-export',status:'project-archive-exported-unverified',design_write:'not-run',engineering_verified:false,request,
+ before:{uuid:page.page_uuid,parentProjectUuid:page.project_uuid,tabId:'tab-1',documentType:1},
+ after:{uuid:page.page_uuid,parentProjectUuid:page.project_uuid,tabId:'tab-1',documentType:1},
+ file:{name:'project.epro2',size:3,base64:'YWJj',sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'}};
+
+test('project export request is exact, bounded, and identity-bound',()=>{
+ assert.deepEqual(validateProjectExportRequest(request,page),request);
+ for(const bad of [
+   {...request,page:{...page,project_uuid:'c'.repeat(64)}},
+   {...request,page:{...page,page_uuid:'c'.repeat(16)}},
+   {...request,maxBytes:0}, {...request,maxBytes:512*1024+1},
+   {...request,extra:true}, {...request,kind:'other'}
+ ]) assert.throws(()=>validateProjectExportRequest(bad,page));
+});
+
+test('project export result verifies exact bytes, sha, identity, and read-only state',()=>{
+ assert.equal(validateProjectExportResult(valid,request).toString(),'abc');
+ for(const bad of [
+   {...valid,design_write:'unknown'},
+   {...valid,engineering_verified:true},
+   {...valid,after:{...valid.after,tabId:'tab-2'}},
+   {...valid,file:{...valid.file,size:4}},
+   {...valid,file:{...valid.file,base64:'YWJk'}},
+   {...valid,file:{...valid.file,sha256:'0'.repeat(64)}},
+   {...valid,file:{...valid.file,name:'project.zip'}}
+ ]) assert.throws(()=>validateProjectExportResult(bad,request));
+});

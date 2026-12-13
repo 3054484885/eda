@@ -5,6 +5,7 @@ import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
 import {readOwnedPage} from './owned-page-read.cjs';
 import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
+import {exportOwnedProjectArchive, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
 
 type IpcEvent = {sender: {id: number}; returnValue?: unknown};
 type Listener = (event: IpcEvent, value?: unknown) => void;
@@ -50,11 +51,15 @@ export async function invokeReadOnlyHandshake(
   timeoutMs = 10000,
   page?: {project_uuid: string; page_uuid: string},
   libraryRequest?: unknown,
+  projectExportRequest?: unknown,
 ): Promise<Record<string, unknown>> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid handshake timeout');
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
+  if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
+  if (libraryRequest !== undefined && projectExportRequest !== undefined) throw Error('Library and project export are mutually exclusive');
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
-  const frameLimit = exportRequest ? 8 * 1048576 : page ? 1048576 : 65536;
+  const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
+  const frameLimit = exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, archiveRequest.maxBytes * 2) : page ? 1048576 : 65536;
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,6 +88,8 @@ export async function invokeReadOnlyHandshake(
   try {
     const code = exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
+      : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
+      'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ');return page;'
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
     const expression = build({code, args: page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
@@ -106,6 +113,12 @@ export async function invokeReadOnlyHandshake(
         throw new Error('Page read result identity or stability missing');
       payload = result;
       if (exportRequest) validateLibraryExportResult(result.library_export, exportRequest);
+      if (archiveRequest) {
+        const exported = result.project_export as any;
+        if (object(exported?.file) && exported.file.sha256 === null && typeof exported.file.base64 === 'string')
+          exported.file.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.file.base64, 'base64')).digest('hex');
+        validateProjectExportResult(exported, archiveRequest);
+      }
       } catch (error) {
         throw Object.assign(error instanceof Error ? error : new Error(String(error)), {observation: {ack, frame: value}});
       }
@@ -119,9 +132,10 @@ export async function invokeReadOnlyHandshake(
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown, libraryRequest?: unknown): Promise<Record<string, unknown>> {
+  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown): Promise<Record<string, unknown>> {
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');
   if (libraryRequest !== undefined && (!page || assemblyRequest !== undefined)) throw Error('Library export requires read-only owned project page');
+  if (projectExportRequest !== undefined && (!page || assemblyRequest !== undefined || libraryRequest !== undefined)) throw Error('Project export requires read-only owned project page');
   for (const name of ['startURL', 'editorWebPreferences', 'buildProbeExpression', 'buildRunExpression', 'createWindowProfileItem'])
     if (typeof genericHost[name] !== 'function') throw new Error('Missing owned editor helper: ' + name);
   const host = genericHost as EditorHost;
@@ -143,7 +157,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   const record = (step: string, detail?: unknown): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step, detail}) + '\n');
   };
-  const deadline = Date.now() + (assemblyRequest === undefined ? 35000 : 80000);
+    const deadline = Date.now() + (assemblyRequest === undefined ? 35000 : 80000);
   const bounded = <T,>(operation: Promise<T>, label: string): Promise<T> => {
     const remaining = deadline - Date.now();
     if (remaining < 1) throw new Error('Owned editor total budget exhausted; no retry');
@@ -183,7 +197,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
-      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest);
+      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest);
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
       const budget = Math.min(45000, deadline - Date.now());

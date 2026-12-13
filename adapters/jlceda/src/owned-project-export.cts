@@ -1,0 +1,37 @@
+/** Read-only typed EPRO2 export from the current project. No save/close/reopen. */
+export function validateProjectExportRequest(value:any,page:{project_uuid:string;page_uuid:string}){
+ const object=(v:any)=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ const id=(v:any)=>typeof v==='string'&&/^[a-f0-9]{16,64}$/.test(v);
+ if(!object(value)||Object.keys(value).sort().join(',')!=='kind,maxBytes,page,schema_version'||
+   value.schema_version!==1||value.kind!=='owned-project-export-request'||!object(value.page)||
+   Object.keys(value.page).sort().join(',')!=='page_uuid,project_uuid'||value.page.project_uuid!==page.project_uuid||
+   value.page.page_uuid!==page.page_uuid||!/^[a-f0-9]{64}$/.test(value.page.project_uuid)||!id(value.page.page_uuid)||
+   !Number.isSafeInteger(value.maxBytes)||value.maxBytes<1||value.maxBytes>512*1024) throw Error('Invalid bounded project export request or page identity');
+ return JSON.parse(JSON.stringify(value));
+}
+
+export async function exportOwnedProjectArchive(api:any,request:any){
+ const report:any={schema_version:1,kind:'owned-project-export',status:'incomplete',design_write:'not-run',engineering_verified:false,request,steps:[]};
+ const call=async(label:string,fn:()=>Promise<any>)=>{report.steps.push(label+'-started');let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([Promise.resolve().then(fn),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out; no cancellation or replay')),8000);})]);}finally{if(timer!==undefined)clearTimeout(timer);}};
+ const identity=async(label:string)=>{const d=await call(label+'-page',()=>api.dmt_SelectControl.getCurrentDocumentInfo());if(d?.uuid!==request.page.page_uuid||d.parentProjectUuid!==request.page.project_uuid||d.documentType!==1||typeof d.tabId!=='string'||!d.tabId)throw Error('Project/page identity changed');return {uuid:d.uuid,parentProjectUuid:d.parentProjectUuid,tabId:d.tabId,documentType:d.documentType};};
+ try{
+  report.before=await identity('before');
+  const file=await call('project-export',()=>api.sys_FileManager.getProjectFileByProjectUuid(request.page.project_uuid,'independent-readback',undefined,'epro2'));
+  if(!file||typeof file.name!=='string'||!file.name.endsWith('.epro2')||!Number.isSafeInteger(file.size)||file.size<1||file.size>request.maxBytes||typeof file.arrayBuffer!=='function')throw Error('Missing, unsupported or oversized EPRO2 project file');
+  const bytes=new Uint8Array(await call('file-bytes',()=>file.arrayBuffer()));if(bytes.length!==file.size)throw Error('Project export size changed');
+  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  // The vendor renderer does not expose WebCrypto in every 4.1.128 offline
+  // page.  The main-process handshake binds the digest after receiving these
+  // exact bytes; keeping the field null here makes that boundary explicit.
+  report.file={name:file.name,size:bytes.length,base64:btoa(binary),sha256:null};
+  report.after=await identity('after');
+  if(JSON.stringify(report.before)!==JSON.stringify(report.after))throw Error('Project/page identity changed during export');
+  report.status='project-archive-exported-unverified';
+ }catch(error){report.error=error instanceof Error?error.message:String(error);}
+ return report;
+}
+
+export function validateProjectExportResult(value:any,request:any){
+ if(value?.schema_version!==1||value.kind!=='owned-project-export'||value.status!=='project-archive-exported-unverified'||value.design_write!=='not-run'||value.engineering_verified!==false||JSON.stringify(value.request)!==JSON.stringify(request)||!value.before||!value.after||JSON.stringify(value.before)!==JSON.stringify(value.after)||typeof value.file?.name!=='string'||!value.file.name.endsWith('.epro2')||!Number.isSafeInteger(value.file.size)||value.file.size<1||value.file.size>request.maxBytes||typeof value.file.base64!=='string'||typeof value.file.sha256!=='string'||!/^[a-f0-9]{64}$/.test(value.file.sha256))throw Error('Project export result identity or bounded file mismatch');
+ const bytes=Buffer.from(value.file.base64,'base64');if(bytes.length!==value.file.size||bytes.toString('base64')!==value.file.base64||require('node:crypto').createHash('sha256').update(bytes).digest('hex')!==value.file.sha256)throw Error('Project export bytes or SHA-256 mismatch');return bytes;
+}

@@ -19,6 +19,8 @@
 - 实验61保留EPRO2成员和EPRU证据，确认source_unchanged、output_snapshot_stable、active_after_dispose=false，宿主进程正常退出。
 - 实验64在全新EasyEDA Pro 4.1.128进程中对实验61保存后的完整EPRJ3副本执行page-readonly只读回读：页面/器件/项目网表两次稳定采样，未写入、未保存、窗口销毁且项目字节不变。
 - 对实验61保存后EPRO2证据进行了独立离线ZIP/EPRU读取：校验3个成员、archive/EPRU SHA-256及131条EPRU记录；明确该结果不是第二宿主重新导出。
+- 新增只读typed project-export模式：第二宿主可在不保存/不关闭重写的前提下调用getProjectFileByProjectUuid(...,epro2)，返回文件名、大小、base64和主进程绑定SHA-256。
+- 实验66在全新EasyEDA Pro 4.1.128进程中重新导出EPRO2，status=project-archive-exported-unverified；工程未写入，项目字节不变，窗口和进程正常释放。
 
 ## 遇到的问题
 
@@ -28,6 +30,7 @@
 - 实验61的导入夹具仍有2条致命引脚端点重叠和1条悬空引脚警告，共3条DRC findings；这证明保存闭环，不证明电气规则通过。
 - 实验61证明的是当前已覆盖的EPRO2/EPRU成员和SCH DOCHEAD容器修订规则；完整工程语义、独立第二进程回读、四层PCB和模块迁移仍未关闭。
 - 实验64当前只读入口不能在第二宿主进程中重新导出EPRO2/EPRU；因此第二进程的完整工程语义回读已部分完成，跨宿主EPRO2再导出仍缺少typed只读API。
+- 实验66与实验61保存归档的EPRU严格语义比较发现6处SCH记录payload.client变化，以及预期的version/updateTime变化；当前比较器拒绝跨进程直接等价，尚未证明client字段是否纯宿主会话元数据。
 
 ## 解决方式与结果
 
@@ -37,6 +40,7 @@
 - owner独立重算与固定typed commit分离；真实55在隔离副本放行保存并重开回读，真实56/57在保存前差异上拒绝。
 - 保存前门禁现在在宿主调用链内执行EPRO2成员级比较和EPRU语义比较；若解包、成员集合、非EPRU内容或EPRU语义任一失败，保持incomplete且不save。
 - 在宿主内使用并行drain的DecompressionStream读取，兼容4.1.128环境并避免背压；仅允许真实导出EPRU最后一行缺少终止符，其他行仍严格拒绝。
+- 将project-export的SHA-256计算放在主进程验证边界，兼容4.1.128 renderer缺少crypto.subtle的实际环境；原始base64仍先经过大小、规范编码和SHA绑定校验。
 
 ## 验证记录
 
@@ -50,6 +54,9 @@
 - Node定向测试：epru-semantic 6/6、owned-import-commit 4/4通过；包含容器修订放行和非EPRU成员损坏拒绝，并已由实验61真实宿主验证。
 - 实验64：全新4.1.128进程page-readonly，status=probe-operations-returned，scope=read-only-handshake，design_write=not-run，two-consecutive-samples-equal，components=2，netlist_scope=project-export-selected-page-components-matched，window_destroyed=true，active_after_dispose=false，project_bytes_unchanged=true，process_exit=0，stderr为空。
 - 实验64独立离线归档读取：.runtime/lceda-4128-library-import-64/independent-archive-readback.json，archive_sha256=5a05b209b023e0bad947a25f56e0e4b3ccaf3799a1a03f6f5e0efc35ba9b7d84，3 ZIP members，EPRU SHA-256=0579dbf4794a19a98f2301d621b28dfcfa75050091deb4f7a0127ef28de45ff0，131 records。
+- 实验66：全新4.1.128第二宿主，status=project-archive-exported-unverified，mutation_state=not-started，process_exit=0，design_write=not-run，host_status=probe-operations-returned，window_destroyed=true，active_after_dispose=false，project_bytes_unchanged=true，source_unchanged=true，stderr为空。
+- 实验66 EPRO2导出：archive name=independent-readback.epro2，size=5965，SHA-256=0f43afb5fd400c39ad3bd0e88111a2b7283166c670561ba5085b16e17a4c0c31；与实验61保存归档独立读取的SHA不同，不能按字节相等处理。
+- 实验66与实验61的EPRU对照保留为未通过语义等价：131条记录，6处payload.client差异，另有version/updateTime变化；严格比较器返回state=changed。
 
 ## 未覆盖范围与限制
 
@@ -58,7 +65,7 @@
 - 独立进程回读尚为D盘文件清单，未达到独立新进程的完整工程语义复验；异构功能模块、四层PCB、仿真和制造闭环仍未完成。
 - 保存门禁已在实验61真实宿主中验证，但实验夹具本身不是四层电源板；DRC findings必须在后续真实工程中单独整改并复验。
 - 独立新进程完整工程语义回读、完整EPRJ3多页面/多模块比较、3D与物理pin-pad闭包仍待完成。
-- 第二宿主只读回读尚未取得新的EPRO2/EPRU导出；当前archive-readback仅是保存证据的独立离线读取，不能替代跨进程导出比较。
+- 第二宿主EPRO2重新导出入口已真实验证，但跨进程EPRU的client字段差异尚未完成宿主元数据归类和安全规范化；在此之前不能宣称跨进程设计语义完全相等。
 
 ## 论文依据及方法边界
 
@@ -84,6 +91,6 @@
 
 ## 下一目标
 
-- 新增或验证只读typed EPRO2导出入口，在第二个EasyEDA Pro进程中重新导出并与实验61保存前/后成员及EPRU语义比较。
+- 审计EPRU payload.client的来源和稳定性，设计只对已证实宿主会话元数据的规范化比较，并新增跨进程正反例；设计字段仍必须严格不变。
 - 导入真实立创开源社区四层电源项目，先做完整snapshot-project和模块/参考电路提取，不直接宣称已完成四层板生成。
 - 将实验61的3条DRC findings作为负例保留，后续建立电源模块DRC/DFM验证合同。
