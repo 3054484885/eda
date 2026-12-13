@@ -12,6 +12,7 @@ import zipfile
 import threading
 import urllib.request
 import urllib.error
+from unittest import mock
 from http.server import ThreadingHTTPServer
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
@@ -74,6 +75,61 @@ class EvidenceBaseTests(unittest.TestCase):
         resolved = eb.resolve(self.root, row["chunk_id"])
         self.assertTrue(Path(resolved["preview_object"]).is_file())
         self.assertEqual(eb.search(self.root, "supply", filters={"mpn": "TEST-124"})["results"], [])
+
+    def test_snapshot_project_license_and_archive_inventory_are_authoritative(self):
+        project = self.base / "Board"
+        project.mkdir()
+        (project / "Board.eprj3").write_text('{"format":"folder","name":"Board"}', encoding="utf-8")
+        result = eb.snapshot_project(self.root, project, "project://board", license="MIT",
+                                     metadata={"source_retrieval": "user-supplied", "source_revision": "r1"})
+        record = eb.load_record(self.root, result["record_id"])[0]
+        self.assertEqual(record["license"], "MIT")
+        self.assertEqual(record["metadata"]["archive_inventory_sha256"], result["archive_inventory_sha256"])
+        self.assertEqual(record["metadata"]["source_revision"], "r1")
+        self.assertNotIn("reviewer", record["metadata"])
+
+    def test_snapshot_project_default_license_and_reserved_metadata_fail_closed(self):
+        project = self.base / "Board"
+        project.mkdir()
+        (project / "Board.eprj3").write_text('{"format":"folder"}', encoding="utf-8")
+        result = eb.snapshot_project(self.root, project, "project://board")
+        self.assertEqual(eb.load_record(self.root, result["record_id"])[0]["license"], "unknown")
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            eb.snapshot_project(self.root, project, "project://board-2", metadata={"license": "forged"})
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            eb.snapshot_project(self.root, project, "project://board-3", metadata={"archive_inventory_sha256": "forged"})
+
+    def test_snapshot_project_uses_project_controlled_d_runtime_for_temporary_archive(self):
+        project = self.base / "Board"
+        project.mkdir()
+        (project / "Board.eprj3").write_text('{"format":"folder"}', encoding="utf-8")
+        observed = []
+        original = eb.tempfile.TemporaryDirectory
+
+        def capture(*args, **kwargs):
+            observed.append(Path(kwargs["dir"]).resolve())
+            return original(*args, **kwargs)
+
+        with mock.patch.object(eb.tempfile, "TemporaryDirectory", side_effect=capture):
+            eb.snapshot_project(self.root, project, "project://board")
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(observed[0], (self.root / ".runtime" / "project-snapshot-tmp").resolve())
+        self.assertTrue(observed[0].is_relative_to(self.root.resolve()))
+
+    def test_snapshot_project_rejects_file_set_mutation_before_record(self):
+        project = self.base / "Board"
+        project.mkdir()
+        (project / "Board.eprj3").write_text('{"format":"folder"}', encoding="utf-8")
+        original = eb.zipfile.ZipFile.writestr
+
+        def mutate_then_write(archive, zinfo_or_arcname, data, *args, **kwargs):
+            if getattr(zinfo_or_arcname, "filename", zinfo_or_arcname) == "EVIDENCE-PROJECT-INVENTORY.json":
+                (project / "late-file.txt").write_text("late", encoding="utf-8")
+            return original(archive, zinfo_or_arcname, data, *args, **kwargs)
+
+        with mock.patch.object(eb.zipfile.ZipFile, "writestr", new=mutate_then_write):
+            with self.assertRaisesRegex(ValueError, "changed during snapshot"):
+                eb.snapshot_project(self.root, project, "project://board")
 
     def test_revision_hides_derived_descendants_and_stale_index(self):
         old = self.document("old recommendation")

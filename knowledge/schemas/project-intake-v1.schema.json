@@ -35,11 +35,12 @@
     },
     "snapshot": {
       "type": "object", "additionalProperties": false,
-      "required": ["status", "record_id", "inventory_sha256", "files", "byte_stable", "index_state"],
+      "required": ["status", "record_id", "archive_inventory_sha256", "intake_file_list_sha256", "files", "byte_stable", "index_state"],
       "properties": {
         "status": {"enum": ["not-run", "snapshot-created", "snapshot-failed", "requires-review"]},
         "record_id": {"type": ["string", "null"]},
-        "inventory_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "archive_inventory_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "intake_file_list_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
         "byte_stable": {"enum": ["observed", "changed", "unknown"]},
         "index_state": {"enum": ["not-built", "stale", "current", "excluded"]},
         "files": {

@@ -35,7 +35,8 @@
   "snapshot": {
     "status": "not-run",
     "record_id": null,
-    "inventory_sha256": null,
+    "archive_inventory_sha256": null,
+    "intake_file_list_sha256": null,
     "byte_stable": "unknown",
     "index_state": "not-built",
     "files": [{
@@ -66,7 +67,7 @@
 
 1. `root_path` 和 `manifest_path` 解析到 D: 或 F:，且 manifest 是该目录唯一的 `.eprj3`。
 2. `snapshot-project` 完整复制 sibling source directories，快照期间前后文件清单和字节一致。
-3. `inventory_sha256`、每个文件 SHA-256、源 URI、许可和版本均被记录；未知值保持 `unknown` 或 `null`。
+3. `archive_inventory_sha256` 是归档内 `EVIDENCE-PROJECT-INVENTORY.json` 的规范数组哈希，字段仅为 `path/sha256/size`，并且必须等于权威 snapshot record metadata 中的同名字段；`intake_file_list_sha256` 是 intake 展示清单（含 `relative_path/size/sha256/role`）的规范数组哈希，二者故意不是同一语义。每个文件 SHA-256、源 URI、许可和版本均被记录；未知值保持 `unknown` 或 `null`。
 4. 通过已有 EPRJ3 文件绑定观察后，独立读取 SCH、SCH_PAGE、PCB、PANEL UUID 和父关系；缺失、重复、路径大小写冲突或未映射设计文件拒绝进入模块提取。
 5. 嘉立创专业版宿主独立读取层栈，至少取得四个铜层的稳定重复采样，并将 `record_id`、采样次数和稳定状态写入 `four_layer_evidence`；这一步完成前 `four_layer_state` 只能是 `unknown` 或 `declared`。
 

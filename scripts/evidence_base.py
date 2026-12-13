@@ -1027,9 +1027,20 @@ def restore(archive_path, destination):
             shutil.rmtree(stage)
 
 
-def snapshot_project(root, directory, uri):
+def snapshot_project(root, directory, uri, license="unknown", metadata=None):
     require_write_scope(root)
     """Archive a COMPLETE folder project without editing any EDA source."""
+    if not isinstance(license, str) or not license.strip():
+        raise ValueError("Project snapshot license must be a non-empty string")
+    if metadata is not None:
+        if not isinstance(metadata, dict):
+            raise ValueError("Project snapshot metadata must be an object")
+        reserved = {"schema_version", "sha256", "byte_length", "source_uri", "filename", "status",
+                    "kind", "license", "derived_from", "text_encoding", "supersedes", "record_id",
+                    "ingested_at", "reviewer", "review_authentication", "engineering_verified",
+                    "title", "format", "files", "archive_inventory_sha256"}
+        if reserved.intersection(metadata):
+            raise ValueError("Project snapshot metadata contains reserved fields")
     directory = directory.resolve()
     manifests = sorted(directory.glob("*.eprj3"))
     if len(manifests) != 1:
@@ -1037,12 +1048,15 @@ def snapshot_project(root, directory, uri):
     manifest = read_json(manifests[0])
     if manifest.get("format") != "folder":
         raise ValueError("Unsupported EPRJ3 project format")
-    paths = sorted(p for p in directory.rglob("*") if p.is_file())
-    if any(p.is_symlink() or not p.resolve().is_relative_to(directory) for p in paths):
+    entries = sorted(directory.rglob("*"))
+    if any(p.is_symlink() or not p.resolve().is_relative_to(directory) for p in entries):
         raise ValueError("Project snapshots must not follow external links")
+    paths = [p for p in entries if p.is_file()]
     inventory = [{"path": p.relative_to(directory).as_posix(), "sha256": kb.file_digest(p), "size": p.stat().st_size} for p in paths]
     # Fixed ZIP entry timestamps make identical project bytes idempotent.
-    with tempfile.TemporaryDirectory() as tmp:
+    scratch_root = root / ".runtime" / "project-snapshot-tmp"
+    scratch_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch_root) as tmp:
         path = Path(tmp) / "project-snapshot.zip"
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for p, info in zip(paths, inventory):
@@ -1053,9 +1067,25 @@ def snapshot_project(root, directory, uri):
                     raise ValueError("Project changed during snapshot; save and retry")
                 archive.writestr(zi, data)
             archive.writestr(zipfile.ZipInfo("EVIDENCE-PROJECT-INVENTORY.json", (1980, 1, 1, 0, 0, 0)), encode(inventory))
-        record = kb.add(root, path, uri, kind="eda-project-bundle", metadata={"title": manifest.get("name", directory.name),
-                         "format": "eprj3-folder-snapshot", "files": len(paths), "inventory_sha256": identity(inventory)})
+        # A source tree mutation can add/remove/replace a file after the
+        # initial inventory. Re-scan the complete tree before publishing the
+        # immutable record so the archive identity covers the whole set.
+        final_entries = sorted(directory.rglob("*"))
+        if any(p.is_symlink() or not p.resolve().is_relative_to(directory) for p in final_entries):
+            raise ValueError("Project changed during snapshot; save and retry")
+        final_paths = [p for p in final_entries if p.is_file()]
+        final_inventory = [{"path": p.relative_to(directory).as_posix(), "sha256": kb.file_digest(p), "size": p.stat().st_size} for p in final_paths]
+        if final_inventory != inventory:
+            raise ValueError("Project changed during snapshot; save and retry")
+        record_metadata = {"title": manifest.get("name", directory.name),
+                           "format": "eprj3-folder-snapshot", "files": len(paths),
+                           "archive_inventory_sha256": identity(inventory)}
+        if metadata:
+            record_metadata.update(metadata)
+        record = kb.add(root, path, uri, kind="eda-project-bundle", license=license,
+                        metadata=record_metadata)
     return {"ok": True, "record_id": record, "files": len(paths),
+            "archive_inventory_sha256": identity(inventory),
             "scope": "Byte snapshot including sibling files; no connectivity or EDA validation implied"}
 
 
@@ -1167,6 +1197,10 @@ def main():
     p = sub.add_parser("snapshot-project")
     p.add_argument("directory", type=Path)
     p.add_argument("--uri", required=True)
+    p.add_argument("--license", default="unknown")
+    p.add_argument("--source-retrieval", choices=["user-supplied", "local-copy", "downloaded", "unknown"], default="unknown")
+    p.add_argument("--source-revision")
+    p.add_argument("--published-at")
     args = parser.parse_args()
     root = args.root.resolve()
     try:
@@ -1210,7 +1244,11 @@ def main():
         elif args.command == "backup":
             result = backup(root, args.destination)
         elif args.command == "snapshot-project":
-            result = snapshot_project(root, args.directory, args.uri)
+            result = snapshot_project(root, args.directory, args.uri, args.license, {
+                "source_retrieval": args.source_retrieval,
+                "source_revision": args.source_revision,
+                "source_published_at": args.published_at,
+            })
         else:
             result = restore(args.archive, args.destination)
     except (ValueError, OSError, KeyError, sqlite3.Error, ImportError, ValidationError) as exc:

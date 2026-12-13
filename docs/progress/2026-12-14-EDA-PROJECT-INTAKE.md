@@ -12,28 +12,39 @@
 - 新增完整逐文件快照清单、文件哈希、inventory哈希、快照状态和未知文件保留规则。
 - 将four_layer_claim与four_layer_state分离；verified必须绑定至少2次嘉立创宿主层栈稳定采样的four_layer_evidence。
 - 补充路径尾部CR/LF拒绝规则，避免正则终止符边界绕过。
+- 实现scripts/project_intake.py只读摄取CLI：完整目录、来源一致性、Schema校验、不可覆盖输出和D/F盘边界。
+- snapshot_project透传license与来源修订，并将临时归档固定到知识根目录下的D盘.runtime；归档清单哈希与展示清单哈希分离。
+- 增加来源身份、保留字段、文件集合变化和项目控制临时目录的失败测试。
+- 将项目快照 ZIP 临时目录固定到 knowledge_root/.runtime/project-snapshot-tmp，避免系统临时目录落到 C:。
+- 快照归档前后重新扫描完整目录，拒绝符号链接、外部路径以及新增/删除/替换文件造成的文件集漂移；归档清单哈希仍严格对应规范清单。
+- 新增项目控制临时目录与快照期间文件集突变失败测试；定向测试23项全部通过。
 
 ## 遇到的问题
 
 - 当前D盘没有用户提供的真实立创开源社区四层电源EPRJ3工程；工作区现有工程为测试夹具/合成实验，不能冒充案例。
 - JSON合同不能替代snapshot-project实际快照、宿主层栈读取、模块提取或工程验证。
+- 当前工作包仍没有用户真实四层电源工程，CLI尚未对真实案例形成快照记录。
 
 ## 解决方式与结果
 
 - 先固定输入合同，待用户提供完整D/F盘工程目录后复用scripts/evidence_base.py snapshot-project；所有未知文件保留并进入requires-review。
 - 机器合同要求verified层栈证据引用，保存engineering_verified=false、eda_write=not-run、module_extraction=not-run。
+- 机器合同要求verified层栈证据引用，保存engineering_verified=false、eda_write=not-run、module_extraction=not-run；快照临时归档固定在knowledge_root/.runtime并在发布前后核对完整文件集。
 
 ## 验证记录
 
 - JSON Schema Draft 2020-12可解析并通过check_schema。
 - 验证样例：unknown状态通过；verified缺four_layer_evidence拒绝；verified含record_id/sample_count=2/stable=true/宿主来源通过；root_path尾部换行拒绝。
-- git diff --check通过；尚未执行真实项目快照。
+- snapshot_project定向测试23项通过（含D盘项目控制临时目录、文件集突变和来源字段测试）。
+- 完整测试：python -m unittest discover -s tests -v，609项通过、1项因本机ngspice47不可用而跳过。
+- stage_feedback render/check（118份报告）、git diff --check通过；尚未执行真实项目快照。
 
 ## 未覆盖范围与限制
 
 - 未取得真实首个四层电源项目，未形成snapshot record或工程文件清单。
 - 未执行嘉立创宿主层栈稳定采样、SCH/PCB/PANEL UUID核验、模块/参考电路提取、原理图/PCB生成或DRC/仿真。
 - 论文落点仅落实为工程接入原则，不能宣称文献方法已被真实抽取效果验证。
+- 当前仅完成快照输入边界和文件集完整性门禁；未证明EPRJ3内容语义可编辑或四层板状态。
 
 ## 论文依据及方法边界
 
