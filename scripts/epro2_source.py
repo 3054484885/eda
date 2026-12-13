@@ -36,7 +36,7 @@ def member_path(info):
     return str(PurePosixPath(*parts))
 
 
-def metadata_json(raw):
+def strict_metadata_json(raw):
     def pairs(items):
         result = {}
         for key, value in items:
@@ -67,8 +67,6 @@ def metadata_json(raw):
         value = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=pairs, parse_float=real, parse_constant=invalid_constant)
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError('Invalid project metadata JSON') from exc
-    if not isinstance(value, dict) or not isinstance(value.get('title'), str) or not value['title']:
-        raise ValueError('Explicit project metadata title required')
     stack = [(value, 0)]
     while stack:
         item, depth = stack.pop()
@@ -88,6 +86,13 @@ def metadata_json(raw):
             raise ValueError('Unsafe project metadata integer')
         elif isinstance(item, float) and not math.isfinite(item):
             raise ValueError('Nonfinite project metadata number')
+    return value
+
+
+def metadata_json(raw):
+    value = strict_metadata_json(raw)
+    if not isinstance(value, dict) or not isinstance(value.get('title'), str) or not value['title']:
+        raise ValueError('Explicit project metadata title required')
     return value
 
 

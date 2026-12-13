@@ -7,6 +7,20 @@ import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
 const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, configureOfflineSchemes, checkConfigPaths, inspectHost} = require('../build/owned-host-probe.cjs');
 
+test('promise origin diagnostics observe rejections and stop without rewriting promises',async()=>{
+  const {tracePromiseOrigins}=require('../build/owned-host-probe.cjs');
+  const before=Promise.resolve('before'), trace=tracePromiseOrigins();
+  try {
+    assert.equal(trace.origin(before),undefined);
+    const error=new Error('original failure'), promise=Promise.reject(error);
+    await assert.rejects(promise,e=>e===error);
+    assert.match(trace.origin(promise),/Promise creation origin/);
+    assert.ok(trace.origin(promise).length<=8192);
+    trace.stop();trace.stop();
+    assert.equal(trace.origin(Promise.resolve('after')),undefined);
+  } finally {trace.stop();}
+});
+
 test('offline schemes require pre-ready registration and exactly the observed vendor privileges',()=>{
   const calls=[], protocol={registerSchemesAsPrivileged:schemes=>calls.push(schemes)};
   assert.throws(()=>configureOfflineSchemes({isReady:()=>true},protocol),/before Electron ready/);

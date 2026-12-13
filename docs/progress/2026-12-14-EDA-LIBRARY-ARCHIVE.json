@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-LIBRARY-ARCHIVE",
+  "title": "官方库归档历史及依赖观察与分类数据库异常诊断",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "推进M4跨工程复用先决；只读归档观察，不关闭迁移或整体赛题",
+  "work_completed": [
+    "新增ELIBZ2有界检查入口，复用既有路径与严格JSON校验，保留原始ELIBU、完整库元数据、逐成员哈希与依赖声明。",
+    "真实35归档检查得到2器件2符号2封装12次文档头；4条Symbol/Footprint引用有对应元数据及源头，2条3D引用未解析。",
+    "新增Promise创建位置观察，真实38/39把未处理拒绝定位到宿主请求finalizer；39宿主日志明确分类接口数据库打开失败。"
+  ],
+  "problems": [
+    "38/39整体仍退出93；官方分类控制器静态路径缺少文件夹工程分支，与真实/api/categories SQLITE_CANTOPEN一致，尚无原生打开参数动态证据。",
+    "真实ELIBU包含重复文档历史，每份符号/封装各3次头，不能按顺序选有效版本；首次检查也发现末行没有结束符。",
+    "初始反斜线ZIP测试被Windows写入库自动规范化，未实际构造危险文件名；定向测试失败暴露夹具问题。",
+    "Electron仅HTTP错误码观察未取得分类错误，无法判断返回体错误，且会占用单监听器槽。"
+  ],
+  "solutions": [
+    "只读检查厂商调用链和日志，保持整次失败与归档返回分离，不修改厂商程序或吞异常。",
+    "重复头逐次保留且不重放历史；仅兼容最后一行无结束符，新增反例测试；迁移及工程验证标志始终false。",
+    "在已生成ZIP中同时改变本地头和中央目录文件名，以真实反斜线字节测试边界，拒绝通过。",
+    "移除无效HTTP观察，保留有界Promise来源及真实宿主日志作为诊断证据。"
+  ],
+  "validation": [
+    "TypeScript构建成功，Node全量337项通过0失败0跳过，日志.runtime/library-archive-node.log。",
+    "ELIBZ2定向6项通过，涵盖依赖缺失/非法/空、重复历史、路径冲突、JSON重复键/非有限值/整数保真、新目录及原始归档不变。",
+    "Python整仓598项、284.024秒，退出0、OK含1跳过，日志.runtime/library-archive-python.log；跳过为环境缺少指定真实ngspice47。全量启动后增加末行兼容，修正后的ELIBZ2六项定向再次通过，不将此前加载的全量代码说成修正后全量复验。",
+    "真实归档检查返回migration_ready=false；未导入目标工程。38/39失败及未处理拒绝位置证据保留。"
+  ],
+  "remaining_limits": [
+    "未重放ELIBU历史或证明有效图元、完整依赖、pin-pad映射、跨工程导入、保存重开。",
+    "Promise诊断仅记录创建位置，额外栈采集有开销；只在库导出探测模式启用，不改变失败语义。",
+    "实际模型识别准确率、真实电源、四层板、制造与增量改版闭环继续未验收。",
+    "独立AI审查委派两次均因工具上下文未传递目标正文而未开展；无本轮独立代码审查结论，不能借用旧轮21项审查结果。"
+  ],
+  "research_basis": [
+    "服务DocEDA/MuaLLM结构化证据到可编辑宿主实体的执行链；归档历史保留、故障诊断和存储治理是工程决定，不是论文复现或准确率证明。"
+  ],
+  "architecture_refs": ["docs/architecture/development-plan.md", "docs/architecture/language-stack.md"],
+  "evidence_refs": ["docs/eda/library-archive-inspection-v1.md", "scripts/elibz2_source.py", "scripts/epro2_source.py", "tests/test_elibz2_source.py", "adapters/jlceda/src/owned-host-probe.cts", "adapters/jlceda/test/owned-host-probe.test.mjs"],
+  "next_goals": [
+    "核对官方独立文件/模块导入路径，避免重复已确认故障的同一导出实验。",
+    "明确历史有效定义和完整依赖，再验证目标工程真实导入、放置、连接及保存重开，继续真实电源与四层PCB。"
+  ]
+}

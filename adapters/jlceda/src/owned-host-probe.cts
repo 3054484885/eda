@@ -6,6 +6,18 @@ import fs = require('node:fs');
 import path = require('node:path');
 import os = require('node:os');
 import crypto = require('node:crypto');
+import asyncHooks = require('node:async_hooks');
+
+/** Observe promise creation only; never replace native modules or alter rejection handling. */
+export function tracePromiseOrigins() {
+  const origins = new WeakMap<object, string>();
+  const hook = asyncHooks.createHook({init(_id, type, _trigger, resource) {
+    if (type === 'PROMISE' && resource && typeof resource === 'object')
+      origins.set(resource, (new Error('Promise creation origin').stack ?? '').slice(0, 8192));
+  }});
+  hook.enable();
+  return {origin: (promise: object) => origins.get(promise), stop: () => hook.disable()};
+}
 
 export const ENGINE_SHA256 = '65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57';
 export const PATH_NAMES = [
@@ -198,9 +210,11 @@ export async function runOwnedHostProbe(): Promise<void> {
   // Keep this application alive until the supervisor's explicit quit below.
   if (mode === 'editor-readonly' || page) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
   let done = false;
+  const promiseOrigins = mode === 'library-export' ? tracePromiseOrigins() : undefined;
   const finish = (code: number, error?: unknown): void => {
     if (done) return;
     done = true;
+    promiseOrigins?.stop();
     report.status = code === 0 ? 'probe-operations-returned' : 'failed';
     report.finished_at = new Date().toISOString();
     if (error) report.error = error instanceof Error ? {name: error.name, message: error.message,
@@ -211,7 +225,10 @@ export async function runOwnedHostProbe(): Promise<void> {
     app.whenReady().then(() => setTimeout(() => code === 0 ? app.quit() : app.exit(code), 1000));
   };
   process.once('uncaughtException', error => finish(92, error));
-  process.once('unhandledRejection', error => finish(93, error));
+  process.once('unhandledRejection', (error, promise) => {
+    report.rejected_promise_origin = promiseOrigins?.origin(promise);
+    finish(93, error);
+  });
   const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), mode === 'module-assembly' ? 100000 : 60000);
   deadline.unref();
   try {
