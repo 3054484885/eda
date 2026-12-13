@@ -17,6 +17,8 @@
 - 将EPRO2 ZIP成员解析与EPRU语义门禁接入owned-import-commit宿主序列化函数：非EPRU成员必须字节不变，唯一EPRU仅允许SCH DOCHEAD顶层version/updateTime变化；新增保存前正反例。
 - 真实EasyEDA Pro 4.1.128宿主重跑实验61：修复压缩流背压与真实EPRU末行缺少终止符兼容性后，保存前EPRO2语义门禁放行，保存/关闭/重开闭环完成。
 - 实验61保留EPRO2成员和EPRU证据，确认source_unchanged、output_snapshot_stable、active_after_dispose=false，宿主进程正常退出。
+- 实验64在全新EasyEDA Pro 4.1.128进程中对实验61保存后的完整EPRJ3副本执行page-readonly只读回读：页面/器件/项目网表两次稳定采样，未写入、未保存、窗口销毁且项目字节不变。
+- 对实验61保存后EPRO2证据进行了独立离线ZIP/EPRU读取：校验3个成员、archive/EPRU SHA-256及131条EPRU记录；明确该结果不是第二宿主重新导出。
 
 ## 遇到的问题
 
@@ -25,6 +27,7 @@
 - EPRO2取证可用仍不是导入持久化闭环；器件映射需要与即时及重开观察关联，不可只替换UUID。
 - 实验61的导入夹具仍有2条致命引脚端点重叠和1条悬空引脚警告，共3条DRC findings；这证明保存闭环，不证明电气规则通过。
 - 实验61证明的是当前已覆盖的EPRO2/EPRU成员和SCH DOCHEAD容器修订规则；完整工程语义、独立第二进程回读、四层PCB和模块迁移仍未关闭。
+- 实验64当前只读入口不能在第二宿主进程中重新导出EPRO2/EPRU；因此第二进程的完整工程语义回读已部分完成，跨宿主EPRO2再导出仍缺少typed只读API。
 
 ## 解决方式与结果
 
@@ -45,6 +48,8 @@
 - 实验61：EasyEDA Pro 4.1.128真实宿主，process_exit=0，saved=true、closed=true、reopened=true，mutation_state=saved-closed-reopened-import-matched，presave_archive_semantic.state=allowed-container-revision，presave_archive_unchanged=true，source_unchanged=true，DRC passed=false且3 findings，stderr为空。
 - 实验61输出目录为.runtime/lceda-4128-library-import-61；该目录为本地私有运行证据，不纳入公开Git。
 - Node定向测试：epru-semantic 6/6、owned-import-commit 4/4通过；包含容器修订放行和非EPRU成员损坏拒绝，并已由实验61真实宿主验证。
+- 实验64：全新4.1.128进程page-readonly，status=probe-operations-returned，scope=read-only-handshake，design_write=not-run，two-consecutive-samples-equal，components=2，netlist_scope=project-export-selected-page-components-matched，window_destroyed=true，active_after_dispose=false，project_bytes_unchanged=true，process_exit=0，stderr为空。
+- 实验64独立离线归档读取：.runtime/lceda-4128-library-import-64/independent-archive-readback.json，archive_sha256=5a05b209b023e0bad947a25f56e0e4b3ccaf3799a1a03f6f5e0efc35ba9b7d84，3 ZIP members，EPRU SHA-256=0579dbf4794a19a98f2301d621b28dfcfa75050091deb4f7a0127ef28de45ff0，131 records。
 
 ## 未覆盖范围与限制
 
@@ -53,6 +58,7 @@
 - 独立进程回读尚为D盘文件清单，未达到独立新进程的完整工程语义复验；异构功能模块、四层PCB、仿真和制造闭环仍未完成。
 - 保存门禁已在实验61真实宿主中验证，但实验夹具本身不是四层电源板；DRC findings必须在后续真实工程中单独整改并复验。
 - 独立新进程完整工程语义回读、完整EPRJ3多页面/多模块比较、3D与物理pin-pad闭包仍待完成。
+- 第二宿主只读回读尚未取得新的EPRO2/EPRU导出；当前archive-readback仅是保存证据的独立离线读取，不能替代跨进程导出比较。
 
 ## 论文依据及方法边界
 
@@ -78,6 +84,6 @@
 
 ## 下一目标
 
-- 完成实验61保存后项目的独立第二个EasyEDA Pro进程只读语义回读，比较项目身份、页面、器件、Source、netlist、EPRO2/EPRU。
+- 新增或验证只读typed EPRO2导出入口，在第二个EasyEDA Pro进程中重新导出并与实验61保存前/后成员及EPRU语义比较。
 - 导入真实立创开源社区四层电源项目，先做完整snapshot-project和模块/参考电路提取，不直接宣称已完成四层板生成。
 - 将实验61的3条DRC findings作为负例保留，后续建立电源模块DRC/DFM验证合同。
