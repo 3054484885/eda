@@ -11,6 +11,7 @@
 - 在 D 盘建立独立实验目录并预创建 data、config、logs 子目录。
 - 使用当前 D 盘安装的嘉立创 EDA 4.1.117.3627a1cf，以环境变量候选配置启动只读 --help 进程。
 - 记录主进程、派生 GPU/Network 子进程的命令行、实验目录启动前后清单和 C 盘时间窗口内的缓存变化。
+- 补测隐藏 --userData 两种参数形式和 Electron --user-data-dir 形式，均记录派生进程仍使用 C 盘 user-data-dir。
 - 将结果写入嘉立创 EDA 原生 CLI D 盘隔离实验报告，并明确该负结果对后续写入门禁的影响。
 
 ## 遇到的问题
@@ -29,13 +30,14 @@
 
 - D:\Program Files\lceda-pro\lceda-pro.exe 启动并被进程清单确认，文件未被实验修改。
 - 派生进程命令行可观察到 --user-data-dir=C:\Users\30544\AppData\Roaming\JLCEDA_Pro。
+- 隐藏 --userData 和 Electron --user-data-dir 补测的派生 Crashpad 进程仍指向 C:\Users\30544\AppData\Local\LCEDA-Pro\cache.x64.3。
 - D:\eda agent\.runtime\native-isolation-20261213\data、config、logs 在实验后仍无应用生成文件。
 - 本地原始运行记录为 .runtime/native-isolation-20261213/isolation-report.json；该文件未进入公开 Git。
 
 ## 未覆盖范围与限制
 
 - 只验证 4.1.117.3627a1cf 和 --help 启动，未验证 4.1.128，也未验证 open、session、invoke 或 Source API。
-- 未验证隐藏 --userData 参数和嵌入式客户端初始化，不能据此断言所有 D 盘隔离路径均不可用。
+- 未验证 4.1.128、隐藏参数在不同命令路径下的行为和嵌入式客户端初始化，不能据此断言所有 D 盘隔离路径均不可用。
 - 未执行任何工程写入、保存、关闭重开、回读、ERC/DRC、制造输出或仿真。
 - C 盘缓存变化的归因受既有桌面进程影响；本实验只能证明当前启动形态没有形成 D 盘隔离证据。
 
@@ -60,6 +62,6 @@
 
 ## 下一目标
 
-- 在不修改用户全局配置的前提下，单独验证隐藏 --userData 参数或官方嵌入式初始化入口是否能让派生进程全部落在 D 盘。
-- 隔离方案成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链。
+- 在不修改用户全局配置的前提下，评估官方嵌入式初始化入口是否能让派生进程全部落在 D 盘；若不能，形成宿主隔离不满足时的只读开发边界。
+- 隔离方案成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链；未成立前只扩展只读 API 和格式校验。
 - 将隔离证据与写入证据分别归档，继续保持原生 CLI 和 Connector 两条传输路径的独立门禁。
