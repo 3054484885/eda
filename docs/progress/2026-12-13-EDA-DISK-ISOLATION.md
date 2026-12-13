@@ -15,11 +15,13 @@
 - 静态复核当前版本 app.js 参数路由，确认 --userData 是 CLI 内部转发标记，不能作为普通启动时的任意数据根覆盖参数；确认 embed context 才是待验证的数据根入口。
 - 复核 embed 与普通 owner 的 Electron userData 设置分支，确认 embed context 下跳过普通 app.setPath('userData', pn)，其 D 盘隔离依赖宿主侧路径治理；本仓库尚无已验证 embed host/preload 适配器。
 - 将结果写入嘉立创 EDA 原生 CLI D 盘隔离实验报告，并明确该负结果对后续写入门禁的影响。
+- 补做 embed 环境变量与 Electron --user-data-dir 的组合实验；主进程及 GPU/Network 子进程均实际使用 D 盘 electron-user-data，并生成 Local State 与 GPU/Shader 缓存。
+- 组合实验完成后只终止本次实验 PID 树，并重新核对用户既有桌面 EDA owner 及其子进程仍保持运行。
 
 ## 遇到的问题
 
 - 候选环境变量被设置，但派生子进程仍使用 C:\Users\30544\AppData\Roaming\JLCEDA_Pro 作为 --user-data-dir。
-- D 盘实验目录没有生成应用数据库、配置、日志或缓存，不能据此把启动成功解释为全盘隔离。
+- 组合实验虽已把 Electron userData/cache 移到 D 盘，但 app-data 与 config 仍未观察到嘉立创业务数据库、日志或配置写入，不能据此把 userData 成功解释为全盘隔离。
 - --help 启动形态在观测窗口内未自行退出，无法把它当作一次已完成的 CLI 查询。
 
 ## 解决方式与结果
@@ -27,6 +29,7 @@
 - 把主进程和派生子进程的实际命令行作为隔离判据，而不是只检查环境变量是否存在。
 - 保留 D 盘目录清单、C 盘变化和终止方式，结论仅限于当前版本和当前启动参数。
 - 把候选变量、内部 --userData 转发标记和 embed host 初始化分开，禁止把静态字符串或单次进程启动当成受支持方案。
+- 把 Electron userData/cache 已验证与应用数据库、日志、配置、工程持久化未验证明确分层，后续只对未关闭的隔离层继续取证。
 
 ## 验证记录
 
@@ -35,13 +38,16 @@
 - 隐藏 --userData 和 Electron --user-data-dir 补测的派生 Crashpad 进程仍指向 C:\Users\30544\AppData\Local\LCEDA-Pro\cache.x64.3。
 - D:\eda agent\.runtime\native-isolation-20261213\data、config、logs 在实验后仍无应用生成文件。
 - 本地原始运行记录为 .runtime/native-isolation-20261213/isolation-report.json；该文件未进入公开 Git。
+- 组合配置下主进程 PID 18988 及其 GPU PID 44064、Network PID 40372 的命令行均使用 D:\eda agent\.runtime\native-isolation-20261213\embed-combined\electron-user-data。
+- 组合配置的 D 盘 electron-user-data 实际生成 Local State、ShaderCache、GrShaderCache 与 GPUPersistentCache；app-data 与 config 未观察到业务应用写入。
+- 实验 PID 18988/44064/40372 及其 PowerShell 启动进程已清理；用户既有 EDA owner PID 33588 及其 GPU/Network 子进程仍在运行。
 
 ## 未覆盖范围与限制
 
 - 只验证 4.1.117.3627a1cf 和 --help 启动，未验证 4.1.128，也未验证 open、session、invoke 或 Source API。
-- 未验证 4.1.128、embed host/预加载器运行时、完整文件系统写入追踪和真实项目目录写入，不能据此断言所有 D 盘隔离路径均不可用。
+- 未验证 4.1.128、完整 embed host/预加载器业务运行时、应用数据库/日志/配置、完整文件系统写入追踪和真实项目目录写入；当前只能确认组合配置下 Electron userData/cache 的 D 盘落点。
 - 未执行任何工程写入、保存、关闭重开、回读、ERC/DRC、制造输出或仿真。
-- C 盘缓存变化的归因受既有桌面进程影响；本实验只能证明当前启动形态没有形成 D 盘隔离证据。
+- 早期普通启动实验中的 C 盘缓存变化受既有桌面进程影响；后续组合实验已独立证明 Electron userData/cache 可落 D 盘，但仍不能证明嘉立创业务数据与工程持久化完整隔离。
 
 ## 论文依据及方法边界
 
@@ -64,6 +70,6 @@
 
 ## 下一目标
 
-- 在不修改用户全局配置的前提下，寻找并评估官方或受控 embed host 入口与 preload 合同，证明其 Electron userData、应用数据根和全部派生进程均在 D 盘；若没有可用入口，记录为宿主环境前置约束并继续只读适配器/格式校验。
-- 隔离方案成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链；未成立前只扩展只读 API 和格式校验。
+- 基于已验证的组合 userData 路径继续验证受控独立宿主/会话，重点证明应用数据根、配置、日志、数据库和全部派生进程均在 D 盘；不得连接或修改用户当前 owner。
+- 完整隔离方案成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链；未成立前只扩展只读 API 和格式校验。
 - 将隔离证据与写入证据分别归档，继续保持原生 CLI 和 Connector 两条传输路径的独立门禁。

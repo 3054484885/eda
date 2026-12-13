@@ -39,6 +39,18 @@ DSH_EDA_CLI_CONFIG_FILE=D:\eda agent\.runtime\native-isolation-20261213\config\c
 对当前安装包 `app.js` 的限定静态复核还发现：`--userData` 在 CLI 内部被定义为参数剥离/转发标记；CLI 创建宿主副本时通过 `--userData=<userDataDir>` 传递其已计算的 `pn` 路径。已观测代码从 `DSH_LCEDA_EMBED` 与 `DSH_EDA_CLI_DATA_DIRECTORY` 构造 embed context，并以该 context 派生项目数据根；`--userData` 本身并不是普通启动参数的任意路径覆盖接口。因此前述试法属于边界排除，不足以否定 embed context 初始化设计。
 
 当前受控桌面进程的进程树还显示 owner 本身通过 `--owner --userData=<已计算路径>` 启动，GPU/Crashpad/Network 子进程沿用 Electron 的 userData/cache 根。静态代码在 embed context 存在时跳过 `app.setPath('userData', pn)`，这说明 embed 初始化依赖宿主侧 Electron 路径治理；只靠传给普通 CLI 的目录字符串无法证明隔离。当前仓库没有可直接启动的 embed host wrapper，也没有已验证的 `DSH_EDA_CLI_PRELOAD` 适配器。该结论来自有限静态路径和进程命令行，尚非 embed host 动态运行证据。
+在前述负结果之后，又执行了一次**组合隔离实验**，同时设置 embed 环境变量与 Electron `--user-data-dir`：
+
+```text
+DSH_LCEDA_EMBED=1
+DSH_EDA_CLI_DATA_DIRECTORY=D:\eda agent\.runtime\native-isolation-20261213\embed-combined\app-data
+DSH_EDA_CLI_CONFIG_FILE=D:\eda agent\.runtime\native-isolation-20261213\embed-combined\config\config.json
+--user-data-dir="D:\eda agent\.runtime\native-isolation-20261213\embed-combined\electron-user-data"
+```
+
+该实验仍只执行 `--help`，没有打开工程、调用 Source API 或写入设计数据。与单独参数实验不同，本次运行的主进程及其 GPU、Network 子进程的命令行均明确使用 D 盘 `electron-user-data`。该目录实际生成了 `Local State`、`ShaderCache`、`GrShaderCache`、`GPUPersistentCache` 等 Electron 运行文件。因此，当前证据支持：**在这一组合启动形态下，Electron userData/cache 可以实际落到 D 盘**。
+
+但该结果仍不足以证明完整应用数据隔离：预创建的 `app-data` 与 `config` 目录未观察到嘉立创应用数据库、业务日志或配置写入，也未验证工程目录、会话状态、CLI 数据库、宿主通信以及后续写入链。`--help` 进程仍未自行退出，最终只终止了本次实验创建的 PID 树；终止后再次核对，用户原有桌面 EDA owner 及其 GPU/Network 子进程仍保持运行，未被本实验清理动作影响。
 
 原始诊断记录保存在本地：
 
@@ -50,15 +62,17 @@ D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
 
 ## 结论与边界
 
-本实验**否定了当前版本几种普通 CLI 启动尝试作为全盘隔离方案的充分性**：环境变量直接附加到普通 `--help` 启动、隐藏 `--userData` 参数和 Electron `--user-data-dir` 均未形成进程级 D 盘隔离证据。静态复核显示 embed context 需要宿主侧 Electron 路径治理；当前没有已验证的可用 embed host，因此它仍是待验证架构候选，不是可执行隔离方案。也没有验证 4.1.128，不能据此断言新版行为相同。
+本实验**否定了当前版本几种普通 CLI 启动尝试作为全盘隔离方案的充分性**。单独的环境变量、隐藏 `--userData` 和单独 Electron 参数都不足以证明隔离；但后续组合实验已经取得新的正向证据：embed 环境变量配合 Electron `--user-data-dir` 时，主进程和 GPU/Network 子进程均实际使用 D 盘 userData，并在 D 盘生成 Electron 缓存与 `Local State`。因此“Electron userData/cache 可隔离”从架构猜测提升为当前版本的受控运行观察。
+
+这仍**不是完整 D 盘隔离方案**。当前没有证据证明嘉立创业务数据库、日志、配置、工程会话、Source API 写入和项目持久化全部使用 D 盘，也未验证 4.1.128。组合实验只把下一步验证范围收窄到应用数据根、独立会话和工程持久化，不关闭写入门禁。
 
 因此，在 D 盘隔离方案获得更强证据前：
 
-1. 不使用当前普通启动形态执行真实工程写入；
+1. 不使用当前普通启动形态执行真实工程写入；组合隔离只允许继续受控、非用户工程的隔离验证；
 2. 不把 D 盘实验目录为空解释为“没有写文件”；
 3. 不把静态代码中出现的内部变量当成受支持的公开接口；
 4. 继续保留原生 CLI 只读探测与第三方 Connector 诊断为两条独立路线；在获得进程级隔离证据前不执行真实写入。
 
 ## 对研发计划的影响
 
-单器件写入验收仍是下一目标，但必须先取得官方/受控 embed host 的实现入口和可证明的数据根配置，或取得明确的进程级目录隔离证据。验证通过前，项目状态保持 `in_progress`；本实验不构成原理图、PCB、四层板、DRC 或制造输出完成证明。
+单器件写入验收仍是下一目标。当前已经取得 Electron userData/cache 的 D 盘进程级证据，但仍需继续证明应用数据根、独立宿主/会话和完整工程持久化均受控落在 D 盘。只有这一步成立后，才进入非用户 `.eprj3` 完整副本的单器件写入、保存、关闭重开、新鲜回读和逐字段对账。项目状态保持 `in_progress`；本实验不构成原理图、PCB、四层板、DRC 或制造输出完成证明。
