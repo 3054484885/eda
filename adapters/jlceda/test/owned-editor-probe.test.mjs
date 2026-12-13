@@ -116,3 +116,26 @@ test('page malformed JSON and wrong target retain acknowledged raw frames',async
   assert.equal(ipc.listenerCount('cliResult'),0);
  }
 });
+
+test('library export IPC retains unverified archive state and rejects forged migration readiness',async()=>{
+ const page={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)};
+ const request={schema_version:1,kind:'owned-device-library-export-request',page,libraryUuid:'project',
+  devices:[{uuid:'c'.repeat(16),libraryUuid:'d'.repeat(32),name:'Exact'}],maxBytes:100};
+ for(const ready of [false,true]){
+  const ipc=new EventEmitter();let input;
+  const contents={id:17,executeJavaScript:async()=>{
+   assert.match(input.code,/exportOwnedDeviceLibrary/);assert.equal(input.maxResultBytes,8*1048576);
+   const payload={project:{uuid:page.project_uuid},after:{uuid:page.page_uuid,parentProjectUuid:page.project_uuid},
+    stability:'two-consecutive-samples-equal',design_write:'not-run',engineering_verified:false,samples:[{},{}],
+    library_export:{schema_version:1,kind:'owned-device-library-export',status:'device-library-exported-unverified',request,
+     design_write:'not-run',engineering_verified:false,archive_identity_verified:false,migration_ready:ready,
+     before:request.devices,after:request.devices,library_info:{devices:[]},file:{name:'x.elibz2',size:1,base64:'AQ=='}}};
+   ipc.emit('cliResult',{sender:{id:17}},JSON.stringify({sessionId:'s',invocationId:input.invocationId,reply:{ok:true,json:JSON.stringify(payload)}}));
+   return ack(input);
+  }};
+  const run=()=>invokeReadOnlyHandshake(ipc,contents,v=>{input=v;return 'fixed-export';},'s',100,page,request);
+  if(ready)await assert.rejects(run(),e=>{assert.ok(e.observation.frame);return true;});
+  else assert.equal((await run()).payload.library_export.migration_ready,false);
+  assert.equal(ipc.listenerCount('cliResult'),0);
+ }
+});

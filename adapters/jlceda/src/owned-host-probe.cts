@@ -149,12 +149,13 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export'].includes(mode)) throw new Error('Unsupported probe mode');
   let assemblyRequest: unknown;
+  let libraryRequest: unknown;
   let page: {manifest: string; project_uuid: string; page_uuid: string} | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
-  if (mode === 'page-readonly' || mode === 'module-assembly') {
+  if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
     assertContained(inputRoot, manifest);
@@ -162,6 +163,13 @@ export async function runOwnedHostProbe(): Promise<void> {
     const project_uuid = process.env.EDA_OWNED_PROJECT_UUID ?? '', page_uuid = process.env.EDA_OWNED_PAGE_UUID ?? '';
     if ([project_uuid, page_uuid].some(id => id.length < 16 || id.length > 64 || /[^a-f0-9]/.test(id))) throw new Error('Explicit project/page identity required');
     page = {manifest, project_uuid, page_uuid};
+    if (mode === 'library-export') {
+      const requestPath = assertContained(root, process.env.EDA_OWNED_LIBRARY_REQUEST);
+      if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded library JSON required');
+      const {validateLibraryExportRequest} = require('./owned-library-export.cjs') as typeof import('./owned-library-export.cjs');
+      libraryRequest = validateLibraryExportRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')), page);
+      if (project_uuid !== crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex')) throw Error('Owned export directory projectId mismatch');
+    }
     if (mode === 'module-assembly') {
       const requestPath = assertContained(root, process.env.EDA_OWNED_ASSEMBLY_REQUEST);
       if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded assembly JSON required');
@@ -234,7 +242,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       progress('host-initialization-returned');
       report.host_started = true;
       const extra = mode === 'editor-readonly' || page
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;

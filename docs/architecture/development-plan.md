@@ -193,3 +193,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-14 [EDA-ASSEMBLY-ENTRY](../progress/2026-12-14-EDA-ASSEMBLY-ENTRY.md)：固定JSON正式入口、完整工程复制与宿主生命周期已接入，真实RC模块保存关闭重开匹配但DRC仍false；后续继续真实功能模块边界/跨工程库、四层PCB和仿真，不关闭M4。
 
 2026-12-14 [EDA-MIXED-ASSEMBLY](../progress/2026-12-14-EDA-MIXED-ASSEMBLY.md)：模块组装扩展新建子集与已有全部空脚器件，新鲜Source/网表完整绑定后先预检；真实30实验保存重开匹配，仍DRC false。已有工作网、外部端口与跨工程库继续待验，不关闭M4。
+
+2026-12-14 EDA-LIBRARY-EXPORT-PROBE推进M4：[官方库导出探测](../eda/device-library-export-probe-v1.md)完成固定入口和未验证归档状态隔离；真实31至34均在器件读取失败，源工程未变。导出及跨工程迁移未验收，见[阶段反馈](../progress/2026-12-14-EDA-LIBRARY-EXPORT-PROBE.md)。

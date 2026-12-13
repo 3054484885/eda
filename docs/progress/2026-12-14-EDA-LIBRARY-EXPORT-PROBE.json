@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-LIBRARY-EXPORT-PROBE",
+  "title": "官方工程库导出探测与未验证归档隔离",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4跨工程复用先决探测；真实导出及迁移未完成",
+  "work_completed": [
+    "新增固定JSON库导出请求、官方SDK函数、关联IPC、D盘全工程副本及字节输出保护。",
+    "查询作用域限定工程库；任何已取得归档仍明确未验证且不可迁移，CLI退出2。",
+    "真实31至34探测保留失败、源工程不变和退出证据。"
+  ],
+  "problems": [
+    "真实lib_Device.get在目录身份及project别名均被SDK包装错误拒绝，尚未执行导出。",
+    "AI审查反例发现错误文件和空归档元数据曾可被报告为已导出，缺少内部身份验证。",
+    "128器件上限不代表10秒总预算内可完成，吞吐未测。"
+  ],
+  "solutions": [
+    "增加getProjectLibraryUuid观测，实际返回project；保留有界错误消息、字段和栈，未伪造根因或放宽身份。",
+    "结果统一降为device-library-exported-unverified，archive_identity_verified=false、migration_ready=false；主进程拒绝伪造就绪。",
+    "保持超时不重放和失败关闭，后续按真实性能设计预算。"
+  ],
+  "validation": [
+    "Node全量332项通过0跳过，日志.runtime/library-export-node-final.log；随后错误详情长度限制修改经重新构建及15项相关测试通过，日志.runtime/library-export-targeted-final.log。",
+    "Python全量运行592项，305.072秒，OK含1跳过，实际进程退出0，日志.runtime/library-export-python-tests.log。跳过项为指定真实ngspice47工具在当前测试环境不可用。",
+    "真实31/32/33/34均源工程未变、确认退出；33/34项目库别名为project，在device-read-started后失败，不属于超时或导出成功。",
+    "AI复审无新确定性阻塞，独立相关17项通过；非人工工程验证。"
+  ],
+  "remaining_limits": [
+    "归档内部完整器件/符号/封装依赖未核对，真实导出尚未成功，禁止用于迁移。",
+    "未执行目标导入/放置/保存重开，真实电源/四层PCB/选型识别及完整闭环继续研发。"
+  ],
+  "research_basis": [
+    "服务DocEDA/MuaLLM结构化模块向宿主可编辑实体的执行层；官方接口探测和状态保护属于工程接入，不是论文算法验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/device-library-export-probe-v1.md",
+    "adapters/jlceda/src/owned-library-export.cts",
+    "adapters/jlceda/src/owned-library-export-launch.ts",
+    "adapters/jlceda/test/owned-library-export.test.mjs"
+  ],
+  "next_goals": [
+    "定位真实工程库读取/导出失败，验证归档依赖完整性和同名冲突保护。",
+    "推进真实功能模块跨工程导入放置与完整边界，保存重开验证后再连接PCB仿真。"
+  ]
+}

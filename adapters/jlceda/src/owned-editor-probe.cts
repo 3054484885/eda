@@ -4,6 +4,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
 import {readOwnedPage} from './owned-page-read.cjs';
+import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
 
 type IpcEvent = {sender: {id: number}; returnValue?: unknown};
 type Listener = (event: IpcEvent, value?: unknown) => void;
@@ -48,8 +49,12 @@ export async function invokeReadOnlyHandshake(
   build: (input: Record<string, unknown>) => string, sessionId: string,
   timeoutMs = 10000,
   page?: {project_uuid: string; page_uuid: string},
+  libraryRequest?: unknown,
 ): Promise<Record<string, unknown>> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid handshake timeout');
+  if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
+  const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
+  const frameLimit = exportRequest ? 8 * 1048576 : page ? 1048576 : 65536;
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -65,7 +70,7 @@ export async function invokeReadOnlyHandshake(
       // Unrelated senders/identities are ignored, never accepted as this invocation.
       let parsed: unknown;
       try {
-        if (Buffer.byteLength(raw, 'utf8') > (page ? 1048576 : 65536)) throw new Error('Renderer frame too large');
+        if (Buffer.byteLength(raw, 'utf8') > frameLimit) throw new Error('Renderer frame too large');
         parsed = JSON.parse(raw);
       } catch (error) { reject(error); return; }
       if (!object(parsed) || parsed.sessionId !== sessionId || parsed.invocationId !== invocationId) return;
@@ -76,8 +81,10 @@ export async function invokeReadOnlyHandshake(
   // Attach immediately: a frame may fail while the execution acknowledgement is pending.
   void frame.catch(() => {});
   try {
-    const code = page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
-    const expression = build({code, args: page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: page ? 1048576 : 65536});
+    const code = exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
+      'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
+      : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
+    const expression = build({code, args: page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
       contents.executeJavaScript(expression),
       deadline,
@@ -98,6 +105,7 @@ export async function invokeReadOnlyHandshake(
           !Array.isArray(result.samples) || result.samples.length !== 2)
         throw new Error('Page read result identity or stability missing');
       payload = result;
+      if (exportRequest) validateLibraryExportResult(result.library_export, exportRequest);
       } catch (error) {
         throw Object.assign(error instanceof Error ? error : new Error(String(error)), {observation: {ack, frame: value}});
       }
@@ -111,8 +119,9 @@ export async function invokeReadOnlyHandshake(
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown): Promise<Record<string, unknown>> {
+  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown, libraryRequest?: unknown): Promise<Record<string, unknown>> {
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');
+  if (libraryRequest !== undefined && (!page || assemblyRequest !== undefined)) throw Error('Library export requires read-only owned project page');
   for (const name of ['startURL', 'editorWebPreferences', 'buildProbeExpression', 'buildRunExpression', 'createWindowProfileItem'])
     if (typeof genericHost[name] !== 'function') throw new Error('Missing owned editor helper: ' + name);
   const host = genericHost as EditorHost;
@@ -174,7 +183,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
-      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page);
+      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest);
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
       const budget = Math.min(45000, deadline - Date.now());
