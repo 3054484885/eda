@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-HOST-WRITE-CHAIN-AUDIT",
+  "title": "宿主写入结果顺序审计与资源约束修正",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "修复嘉立创 EDA 宿主写入证据分类的失败覆盖、跳阶段和运行时输入问题；复核连接与 D 盘运行边界。整体自动设计与现场写入阶段保持未完成。",
+  "work_completed": [
+    "写入失败、阶段差异和未知保持 incomplete；后续 matched 不能覆盖前面的失败或缺失证据。",
+    "只沿连续观测前缀升级中间状态；缺失前置却报告后续执行时保留 incomplete。",
+    "拒绝非法窗口数量、枚举、null 阶段、空计划身份和额外 preflight 字段，复制返回身份以隔离输入修改。",
+    "补充 768 种阶段组合、失败后全匹配、跳阶段、合法前缀、非法 JSON 和输入引用污染的回归检查。",
+    "Node 测试入口改为串行，限制默认并行子进程带来的内存压力；保留资源失败日志。",
+    "再次使用 D 盘 owned daemon 在 60832 探测，连续健康观测 windows=[]，随后 EOF 正常退出且未强杀。",
+    "静态核查官方原生 CLI 的 project-tree/schematic 适配器，纠正将第三方 Connector 门禁泛化为所有宿主路径前置的过宽结论；新增两条传输路径边界说明。"
+  ],
+  "problems": [
+    "上一版分类器可能由后续 matched 覆盖 write:failed，或跳过内存、保存、重开证据进入最终状态。",
+    "AI 只读审查复现额外 preflight 字段可透传到结果，违反 Schema 的 additionalProperties=false；本轮已拒绝该输入。",
+    "Node 默认并行测试与 Python 全量回归同时运行时，出现 VirtualAlloc failed、spawn UNKNOWN 等资源错误；该次运行不能视为通过。",
+    "没有已注册的编辑器窗口；现有桌面进程用户数据仍指向 C 盘，连接器恢复也不能替代 D 盘隔离验收。",
+    "既有原生 CLI 适配器直接使用 invoke/session，不依赖第三方 daemon；没有连接器不能作为原生路径不可用的证明。"
+  ],
+  "solutions": [
+    "用连续前缀状态机和显式失败原因替代逐字段无条件覆盖。",
+    "运行时严格检查 preflight，另用实际分类器生成的 768 份结果执行 Python JSON Schema 交叉检查。",
+    "将 Node 文件测试并发限制为 1，资源失败单独保留，最终验证必须重新取得结果。",
+    "不修改当前桌面工程或 C 盘全局配置，服务观测结束后正常退出；后续现场写入仍依赖相应传输的连接、身份和宿主路径隔离。",
+    "为原生 CLI 与连接器分开记录依赖、能力、实际证据和未执行范围；禁止为原生路径虚构 Connector 连接状态来复用门禁。"
+  ],
+  "validation": [
+    "最终 npm --prefix adapters/jlceda test：TypeScript build 通过，串行 Node 242 项通过、0 失败、0 跳过，46583.5149 ms；保留并行资源失败日志，不用本次通过抹去失败记录。",
+    "Python Draft202012Validator 验证 768 份实际分类器输出全部符合现有结果 Schema；其中只有完整连续链的 1 份结果为 readback-matched。",
+    "全仓 Python 首轮 592 项运行，1 项 WinError 8 内存资源不足错误，1 项跳过；最终重跑 592 项运行、591 项通过、1 项跳过、0 失败/错误，320.061 s，退出码 0。",
+    "电源连接聚焦复测 17 项通过，30.970 s；此前失败用例的内存资源异常未在该复测与最终全仓复测重现。",
+    "私有运行日志保留在 .runtime/host-write-chain-node-serial-tests.log、host-write-chain-node-resource-failure.log、host-write-chain-python-tests.log、host-write-chain-python-final-tests.log 和 host-write-chain-power-focused-tests.log；原始输出未加入公开 Git。",
+    "owned daemon v1.18.0 两次健康检查 windows=[]；stop.state=exited、code=0、forced=false，editor_actions=not-run；私有回执位于 .runtime/host-chain-health-c022e73f-fc33-483f-b858-e7f62211eac5/receipt.json。",
+    "AI 只读复审发现额外字段问题后复核修复，聚焦 11 项通过，未再发现该修改范围内的代码阻断问题；不作为人工验收。"
+  ],
+  "remaining_limits": [
+    "Schema 本身只约束结构和枚举，跨阶段状态必须由分类器重新计算；外部自报 state 无写入授权意义。",
+    "分类器消费调用方观测，不认证观测真实性、时间先后或磁盘持久化。",
+    "未执行真实器件、导线、网络或 PCB 内容写入；未完成保存重开逐脚验证。",
+    "宿主 D 盘隔离、连接器加载、四层电源案例、ERC/DRC、仿真、制造和增量保锁闭环仍待验。",
+    "测试与 AI 审查均不代表人工工程审核、识别准确率或工业认证。"
+  ],
+  "research_basis": [
+    "本轮是 S06 宿主执行与 S11 运行控制的工程修正；来源、阶段和 unknown 分离延续论文启发的证据纪律，状态机、JSON 校验与测试并发不是论文已验证的硬件设计方法。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/host-content-write-result-v1.md",
+    "docs/eda/owned-session-v1.md",
+    "docs/eda/source-preflight-adapter.md",
+    "docs/eda/host-transport-boundaries-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/host-content-write.ts",
+    "adapters/jlceda/test/host-content-write.test.mjs",
+    "adapters/jlceda/package.json",
+    "knowledge/schemas/jlceda-host-content-write-result-v1.schema.json"
+  ],
+  "next_goals": [
+    "把本轮修正、失败轨迹、最终测试结果和接入路线审计发布到 GitHub，并核对远端提交。",
+    "优先验证 D 盘隔离的嘉立创 V4 官方原生会话和 Source API 路径，连接器作为独立路线诊断，分别核实新鲜工程、图页和库身份。",
+    "沿既定计划执行单器件写入、保存、完整工程快照、关闭重开与逐脚比较，再推进网络和 PCB 内容生成。"
+  ]
+}
