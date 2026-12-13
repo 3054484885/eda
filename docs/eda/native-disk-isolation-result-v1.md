@@ -1,0 +1,52 @@
+# 嘉立创 EDA 原生 CLI D 盘隔离实验结果 v1
+
+日期：2026-12-13。实验对象为 D 盘安装的嘉立创 EDA 专业版 4.1.117.3627a1cf；未安装用户提供的 4.1.128 安装包，未打开或修改用户工程。
+
+## 实验目的
+
+验证静态分析提出的候选启动配置是否能让嘉立创 EDA 的运行数据、缓存、日志和数据库进入项目控制的 D 盘目录：
+
+```text
+DSH_LCEDA_EMBED=1
+DSH_EDA_CLI_DATA_DIRECTORY=D:\eda agent\.runtime\native-isolation-20261213\data
+DSH_EDA_CLI_CONFIG_FILE=D:\eda agent\.runtime\native-isolation-20261213\config\config.json
+```
+
+实验只运行 `lceda-pro.exe --help`，没有执行 `open`、`invoke`、工程写入、保存或导出。
+
+## 观察结果
+
+- 进程确实从 `D:\Program Files\lceda-pro\lceda-pro.exe` 启动。
+- 主进程启动后派生 GPU 和 Network 子进程。
+- 子进程命令行均显式包含：
+
+  ```text
+  --user-data-dir=C:\Users\30544\AppData\Roaming\JLCEDA_Pro
+  ```
+
+- 实验目录下的 `data`、`config` 和 `logs` 只保留预创建目录，没有应用生成的数据库、配置、日志或缓存文件。
+- C 盘 Roaming 目录在实验时间窗口内出现 GPU/Shader 缓存变化。
+- 进程未在 1.2 秒内自行退出，实验随后只终止本次启动的主进程；这不是 EDA 业务失败证据，但说明 `--help` 在该启动形态下没有成为一次短命 CLI 查询。
+
+原始诊断记录保存在本地：
+
+```text
+D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
+```
+
+该记录包含启动参数、进程命令行、环境变量、D 盘目录清单和 stdout/stderr；它是运行数据，不自动发布到 GitHub。
+
+## 结论与边界
+
+本实验**否定了一个具体方案**：仅通过上述环境变量，不能证明当前 4.1.117 的普通原生 CLI 运行已实现全 D 盘隔离。它没有否定 `DSH_LCEDA_EMBED` 的内部用途，也没有证明隐藏的 `--userData` 或嵌入式初始化路径不可用；这些需要单独、可回收的黑盒实验。
+
+因此，在 D 盘隔离方案获得更强证据前：
+
+1. 不使用当前普通启动形态执行真实工程写入；
+2. 不把 D 盘实验目录为空解释为“没有写文件”；
+3. 不把静态代码中出现的内部变量当成受支持的公开接口；
+4. 继续保留原生 CLI 只读探测与第三方 Connector 诊断为两条独立路线。
+
+## 对研发计划的影响
+
+单器件写入验收仍是下一目标，但必须先补充一种能证明数据根的启动方式，或取得明确的进程级目录隔离证据。验证通过前，项目状态保持 `in_progress`；本实验不构成原理图、PCB、四层板、DRC 或制造输出完成证明。
