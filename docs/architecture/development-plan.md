@@ -167,3 +167,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-13 [HOST-WRITE-CHAIN-AUDIT](../progress/2026-12-13-EDA-HOST-WRITE-CHAIN-AUDIT.md)：修复 S06/S11 写入分类器的失败覆盖与跳阶段误升级，约束测试并发并区分[官方原生 CLI 与第三方连接器路径](../eda/host-transport-boundaries-v1.md)。连接器缺失仅阻塞对应路线，不能泛化为原生 CLI 不可用；下一工作包优先核查官方原生隔离会话、库身份与 Source API 实写。两条路线均须证明项目可控落盘留在 D 盘，再完成真实器件、网络、PCB、保存重开和逐字段回读。M4 自动绘图、四层板、增量保锁与制造闭环继续保持未验收。
 
 2026-12-13 [EDA-4128-STATIC-ENTRY](../progress/2026-12-13-EDA-4128-STATIC-ENTRY.md)：对用户提供的 4.1.128 安装包只读校验、D 盘限定提取及静态审计，确认实际导出 initApp/initDataDirectory；入口会重置上下文，配置模块可能在宿主返回前写配置，不能沿用旧版 directory 假设。[下一实验前提](../eda/host-entry-4128-static-audit-v1.md)是同版本依赖和初始化前路径治理。尚未安装、执行或验证新宿主，独立 endpoint、原理图/PCB 写入回读及完整 M4 继续待验。
+
+2026-12-13 [EDA-OWNED-HOST-STARTUP](../progress/2026-12-13-EDA-OWNED-HOST-STARTUP.md)：已在D盘独立实验装配中实际调用4.1.128模块，并将启动探针实现为可构建TypeScript。首次初始化退出134；调整关闭时序后初始化及两次离线宿主实验退出0，宿主dispose后inactive。配置/数据库及7个宿主业务路径均落在实验D盘根，数据库只读完整性检查通过。doctor仍为endpoint unknown/resultChannel null，且C盘观察覆盖有限；下一步建立受控编辑窗口与通道，再做真实写入保存重开，不关闭整体M4、四层、仿真及制造目标。

@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+const require = createRequire(import.meta.url);
+const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, checkConfigPaths, inspectHost} = require('../build/owned-host-probe.cjs');
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eda-host-paths-'));
+  for (const name of PATH_NAMES) fs.mkdirSync(path.join(root, name));
+  return {root, cleanup:()=>fs.rmSync(root, {recursive:true,force:true})};
+}
+function appMock(ready=false, mismatch=false) {
+  const values = {}, writes = [];
+  return {values,writes,isReady:()=>ready,setPath:(k,v)=>{values[k]=v;writes.push(k);},
+    getPath:k=>mismatch ? path.dirname(values[k]):values[k],setAppLogsPath:()=>{},
+    whenReady:async()=>{},quit:()=>{},exit:()=>{}};
+}
+
+test('owned root rejects omitted, relative, C drive and drive-root input',()=>{
+  for (const value of ['', '.', 'C:\\project', 'D:\\']) assert.throws(()=>assertOwnedRoot(value));
+  const f=fixture();
+  try {
+    if(process.platform==='win32') assert.equal(assertOwnedRoot(f.root).toLowerCase(),f.root.toLowerCase());
+    else assert.throws(()=>assertOwnedRoot(f.root), /D:/);
+  } finally {f.cleanup();}
+});
+
+test('output containment rejects root itself, sibling-prefix, traversal, relative and non-string',()=>{
+  const f=fixture();
+  try {
+    for (const value of [f.root,f.root+'-sibling',path.join(f.root,'..','escape'),'.',null,0])
+      assert.throws(()=>assertContained(f.root,value));
+    assert.equal(assertContained(f.root,path.join(f.root,'documents','new','web.db')),path.join(f.root,'documents','new','web.db'));
+  } finally {f.cleanup();}
+});
+
+test('path preparation fails before any setter when a directory is absent or Electron already ready',()=>{
+  const f=fixture();
+  try {
+    const ready=appMock(true); assert.throws(()=>configurePaths(ready,f.root),/before Electron ready/);assert.equal(ready.writes.length,0);
+    fs.rmdirSync(path.join(f.root,'crashDumps'));
+    const app=appMock();assert.throws(()=>configurePaths(app,f.root));assert.equal(app.writes.length,0);
+  } finally {f.cleanup();}
+});
+
+test('path preparation rejects redirection and verifies setters before vendor load',()=>{
+  const f=fixture(), outside=fixture();
+  try {
+    fs.rmdirSync(path.join(f.root,'home'));
+    fs.symlinkSync(outside.root,path.join(f.root,'home'),process.platform==='win32'?'junction':'dir');
+    const app=appMock();assert.throws(()=>configurePaths(app,f.root),/redirects/);assert.equal(app.writes.length,0);
+    fs.rmSync(path.join(f.root,'home'));fs.mkdirSync(path.join(f.root,'home'));
+    assert.throws(()=>configurePaths(appMock(false,true),f.root),/mismatch/);
+    assert.equal(Object.keys(configurePaths(appMock(),f.root)).length,PATH_NAMES.length);
+  } finally {f.cleanup();outside.cleanup();}
+});
+
+test('config output validation preserves unknowns but rejects unsafe declared values',()=>{
+  const f=fixture();
+  try {
+    assert.deepEqual(checkConfigPaths(f.root,{}),{});
+    assert.deepEqual(checkConfigPaths(f.root,{APP_PROJECT_DIR:[path.join(f.root,'documents','projects')]}),
+      {APP_PROJECT_DIR:[path.join(f.root,'documents','projects')]});
+    for(const config of [{LIB_DIR:null},{APP_PROJECT_DIR:[]},{exportFilePath:''},{TMP_BACKUP_DIR:f.root+'-escape'}])
+      assert.throws(()=>checkConfigPaths(f.root,config));
+  } finally {f.cleanup();}
+});
+
+function mockHost(root, options={}) {
+  let active=true, disposed=0;
+  const host={isActive:()=>active,reused:!!options.reused,
+    mode:{query:async()=>({mode:'OFFLINE'})},doctor:async()=>{
+      if(options.doctorError) throw new Error('doctor failed');
+      return {endpoint:'unknown',resultChannel:null};
+    },dispose:async()=>{disposed++;if(!options.keepActive)active=false;},get disposed(){return disposed;}};
+  for(const key of ['APP_BASE_DIR','APP_PROJECT_DIR','APP_LIB_DIR','APP_EXAMPLE_PROJECT_DIR','APP_CONFIG','APP_WEB_DB','APP_LOGS_DIR']) host[key]=path.join(root,key);
+  return host;
+}
+
+test('host inspection always disposes after path/doctor failure and rejects active or reused hosts',async()=>{
+  const f=fixture();
+  try {
+    const wrong=mockHost(f.root);wrong.APP_WEB_DB=f.root+'-escape';
+    await assert.rejects(inspectHost(f.root,wrong),/escapes/);assert.equal(wrong.disposed,1);
+    const failed=mockHost(f.root,{doctorError:true});await assert.rejects(inspectHost(f.root,failed),/doctor failed/);assert.equal(failed.disposed,1);
+    const online=mockHost(f.root);online.mode.query=async()=>({mode:'ONLINE'});
+    await assert.rejects(inspectHost(f.root,online),/OFFLINE/);assert.equal(online.disposed,1);
+    const reused=mockHost(f.root,{reused:true});await assert.rejects(inspectHost(f.root,reused),/fresh/);assert.equal(reused.disposed,1);
+    await assert.rejects(inspectHost(f.root,mockHost(f.root,{keepActive:true})),/remained active/);
+    const result=await inspectHost(f.root,mockHost(f.root));
+    assert.equal(result.active_after_dispose,false);
+    assert.deepEqual(result.doctor,{endpoint:'unknown',resultChannel:null});
+    assert.equal(result.design_write,undefined); // No inferred design/bridge success.
+  } finally {f.cleanup();}
+});

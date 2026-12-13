@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-OWNED-HOST-STARTUP",
+  "title": "4.1.128 D盘独立宿主初始化、关闭及可构建探针",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "M4 平台接入：在独立D盘实验装配中调用4.1.128原样厂商模块，验证数据初始化、离线宿主生命周期；尚未验证编辑器、CLI endpoint或设计写入。",
+  "work_completed": [
+    "在D盘提取同版本完整运行载荷并创建独立自有Electron启动清单，保留厂商模块及资源原样；未运行安装程序或修改用户安装。",
+    "完成六次真实进程实验：首次初始化退出134，修正关闭时序后初始化及三次离线宿主实验退出0，错误TEMP环境实验退出95并在厂商模块加载前拒绝。",
+    "实现owned-host-probe.cts并构建为CommonJS：固定厂商载荷哈希、规范化D盘根、路径越界/重定向/既有输出拒绝、初始化前14个app路径设置、配置输出核对和宿主finally清理。",
+    "保留每次实验来源、PID、结果、退出记录、原生错误、配置与数据库；只读SQLite完整性检查验证五个数据库，分别记录初始化与宿主启动的表数。",
+    "新增6项确定性测试，覆盖越界、缺目录、ready后设置、路径重定向、配置空值/危险值、doctor失败后清理及未知endpoint不升级成功。",
+    "保存逐文件哈希清单后清理三份实验自动解压的重复示例工程，共214929408字节；原始ZIP、配置、数据库和失败记录保留。"
+  ],
+  "problems": [
+    "初版初始化已返回，但立即app.exit导致原生napi_throw、退出134；结果JSON不能替代进程正常退出。",
+    "离线宿主doctor返回endpoint unknown与resultChannel null，尚无可确认的原生CLI owner或编辑器通信通道。",
+    "C盘选定LCEDA根未见新增文件但原有warn日志变化；既有用户owner持续运行，元数据观察无法归因或保证全盘无写入。",
+    "自有启动清单影响app.getVersion/doctor桥接版本，不能用该字段独立证明厂商载荷版本。"
+  ],
+  "solutions": [
+    "将初始化结果与退出观察分离；等待ready并在清理后保留1秒事件循环排空间隔再quit，后续四次正常配置进程退出0；仍不将间隔视为通用清理证明。",
+    "将模块宿主运行、编辑器窗口、结果通道、CLI endpoint和设计持久化分别验收，unknown继续保留；下一步先建立受控窗口。",
+    "厂商源码保持原哈希，实验装配和生成目录均在D盘；不改全局HOME、不调用或终止用户既有owner；保留观察范围限制。",
+    "用固定app.js SHA-256和原始package/version文件证明载荷身份，明确实验清单版本只是宿主app元数据。"
+  ],
+  "validation": [
+    "无profile PowerShell加载scripts/project-env.ps1后最终构建与npm.cmd --prefix adapters/jlceda test：249项通过、0失败、0跳过，日志.runtime/owned-host-node-tests-final.log。",
+    "真实PID 15340初始化返回但退出134；PID 50920、11376、5164、48340分别退出0；三个离线宿主dispose后isActive为false，最终构建PID48340还保留构建哈希与进程采样。",
+    "五个实际生成的D盘数据库通过只读pragma integrity_check；初始化两次36表、离线宿主三次37表；这些不构成设计验证。",
+    "私有来源汇总.runtime/lceda-4128-owned-startup-summary.json及各run目录保存输出与生命周期证据；原始载荷和运行文件不入Git。",
+    "构建探针的真实错误环境实验PID 46560：TEMP仍为D盘但不匹配实验temp，退出95、host_started=false，未创建业务目录。",
+    "python -m unittest discover -s tests -v：运行592项，591通过、1跳过，耗时297.669秒，日志.runtime/owned-host-python-tests.log。",
+    "阶段反馈结构检查96份通过；不等于设计业务验收或工业认证。"
+  ],
+  "remaining_limits": [
+    "没有新建编辑窗口、renderer API/通道证明、原生CLI独立endpoint或真实设计读写。",
+    "未证明全部依赖和全运行期无C盘写入；路径检查不是操作系统级文件写入隔离。",
+    "仅对应4.1.128固定哈希与实验装配；不是厂商公开稳定嵌入合同或可发布运行时分发方案。",
+    "首四层电源案例、AI独立识别准确率、仿真、增量保锁及制造闭环继续待验收。"
+  ],
+  "research_basis": [
+    "平台接入工程与来源可追溯；不属于EDA论文算法复现，测试和宿主启动不证明电路准确率或工业认证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/language-stack.md",
+    "docs/architecture/development-plan.md",
+    "docs/eda/host-transport-boundaries-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/test/owned-host-probe.test.mjs",
+    "adapters/jlceda/tsconfig.json",
+    "docs/eda/owned-host-startup-probe-v1.md",
+    "docs/eda/host-entry-4128-static-audit-v1.md"
+  ],
+  "next_goals": [
+    "在受控D盘宿主中建立编辑窗口并记录renderer身份、实际结果通道、接口能力与输出路径，避免连接既有owner。",
+    "随后验证单器件单连接的真实Source API写入、显式保存、关闭重开与逐脚网表对账，再推进PCB模块复用。",
+    "继续完整通用许愿开发链路、四层工程与仿真制造验收；本启动探针不关闭整体M4。"
+  ]
+}

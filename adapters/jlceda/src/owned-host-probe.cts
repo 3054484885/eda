@@ -1,0 +1,167 @@
+/** Experimental startup probe for a separately composed Electron application.
+ * No vendor code is patched. This is not a CLI owner or design-write adapter.
+ * Importing this module performs no filesystem or Electron operation.
+ */
+import fs = require('node:fs');
+import path = require('node:path');
+import os = require('node:os');
+import crypto = require('node:crypto');
+
+export const ENGINE_SHA256 = '65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57';
+export const PATH_NAMES = [
+  'home', 'documents', 'appData', 'userData', 'sessionData', 'temp',
+  'desktop', 'downloads', 'music', 'pictures', 'videos', 'recent', 'logs', 'crashDumps',
+] as const;
+
+type ProbeApp = {
+  setPath(name: string, value: string): void;
+  getPath(name: string): string;
+  setAppLogsPath(value: string): void;
+  isReady(): boolean;
+  whenReady(): Promise<void>;
+  quit(): void;
+  exit(code: number): void;
+};
+type Host = {
+  isActive(): boolean;
+  reused: boolean;
+  mode: { query(): Promise<unknown> };
+  doctor(): Promise<unknown>;
+  dispose(): Promise<void>;
+  [key: string]: unknown;
+};
+type Vendor = {
+  initDataDirectory(options: {flavor: 'lceda'}): Promise<Record<string, unknown>>;
+  initApp(options: {flavor: 'lceda'; mode: 'OFFLINE'}): Promise<Host>;
+};
+const same = (a: string, b: string): boolean => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+
+export function assertOwnedRoot(value: string): string {
+  if (!value || !path.isAbsolute(value)) throw new Error('Explicit absolute D: probe root required');
+  const root = path.resolve(value);
+  if (!/^D:\\/i.test(root) || root.length <= 3) throw new Error('Probe root must be a scoped directory on D:');
+  if (!fs.statSync(root).isDirectory() || !same(fs.realpathSync(root), root))
+    throw new Error('Probe root must be an existing canonical directory');
+  return root;
+}
+
+export function assertContained(root: string, value: unknown): string {
+  if (typeof value !== 'string' || !path.isAbsolute(value)) throw new Error('Absolute output path required');
+  const resolved = path.resolve(value);
+  const relative = path.relative(root, resolved);
+  if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative))
+    throw new Error('Output escapes owned probe root');
+  let existing = resolved;
+  while (!fs.existsSync(existing)) existing = path.dirname(existing);
+  if (!same(fs.realpathSync(existing), existing)) throw new Error('Output ancestor redirects through a link');
+  return resolved;
+}
+
+export function configurePaths(app: ProbeApp, root: string): Record<string, string> {
+  if (app.isReady()) throw new Error('Set paths before Electron ready and vendor initialization');
+  const expected = Object.fromEntries(PATH_NAMES.map(name => [name, assertContained(root, path.join(root, name))]));
+  // Preflight every directory before making any app path mutation.
+  for (const value of Object.values(expected)) {
+    if (!fs.statSync(value).isDirectory()) throw new Error('Precreate every owned path directory');
+  }
+  for (const name of PATH_NAMES) {
+    const target = expected[name]!;
+    app.setPath(name, target);
+    if (!same(app.getPath(name), target)) throw new Error('Electron path override mismatch: ' + name);
+  }
+  app.setAppLogsPath(expected.logs!);
+  return expected;
+}
+
+export function checkConfigPaths(root: string, config: Record<string, unknown>): Record<string, unknown> {
+  const output: Record<string, unknown> = {};
+  for (const key of ['APP_PROJECT_DIR', 'LIB_DIR', 'ONLINE_BACKUP_DIR', 'TMP_BACKUP_DIR', 'exportFilePath']) {
+    if (config[key] === undefined) continue;
+    const values = Array.isArray(config[key]) ? config[key] : [config[key]];
+    if (values.length === 0) throw new Error('Empty configured output list: ' + key);
+    for (const value of values) assertContained(root, value);
+    output[key] = config[key];
+  }
+  return output;
+}
+
+export async function inspectHost(root: string, host: Host): Promise<Record<string, unknown>> {
+  const observation: Record<string, unknown> = {active_before: host.isActive(), reused: host.reused};
+  try {
+    if (observation.active_before !== true || host.reused !== false) throw new Error('Expected a fresh active host');
+    const paths: Record<string, string> = {};
+    for (const key of ['APP_BASE_DIR', 'APP_PROJECT_DIR', 'APP_LIB_DIR', 'APP_EXAMPLE_PROJECT_DIR', 'APP_CONFIG', 'APP_WEB_DB', 'APP_LOGS_DIR'])
+      paths[key] = assertContained(root, host[key]);
+    observation.paths = paths;
+    observation.mode = await host.mode.query();
+    if (!observation.mode || typeof observation.mode !== 'object' ||
+        (observation.mode as Record<string, unknown>).mode !== 'OFFLINE')
+      throw new Error('Requested OFFLINE mode was not observed');
+    observation.doctor = await host.doctor();
+  } finally {
+    await host.dispose();
+    observation.active_after_dispose = host.isActive();
+    if (observation.active_after_dispose !== false) throw new Error('Host remained active after dispose');
+  }
+  return observation;
+}
+
+export async function runOwnedHostProbe(): Promise<void> {
+  // Caller must precreate paths and set Chromium startup switches before launch.
+  const root = assertOwnedRoot(process.env.EDA_OWNED_PROBE_ROOT ?? '');
+  const engine = process.env.EDA_OWNED_ENGINE;
+  if (!engine || !path.isAbsolute(engine) || !/^D:\\/i.test(path.resolve(engine)))
+    throw new Error('Explicit D: engine module required');
+  if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
+    throw new Error('Engine identity mismatch');
+  const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
+  if (mode !== 'init-only' && mode !== 'host-offline') throw new Error('Unsupported probe mode');
+  const reportPath = path.join(root, 'probe-result.json');
+  if (fs.existsSync(reportPath) || fs.existsSync(path.join(root, 'documents', 'LCEDA-Pro')))
+    throw new Error('Probe requires a fresh output and business data directory; no overwrite');
+  const {app} = require('electron') as {app: ProbeApp};
+  const report: Record<string, unknown> = {
+    schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
+    started_at: new Date().toISOString(), global_home: os.homedir(), versions: process.versions,
+    mode, engine_sha256: ENGINE_SHA256, design_write: 'not-run',
+    process_exit: 'external-observation-required', status: 'starting', host_started: false,
+  };
+  let done = false;
+  const finish = (code: number, error?: unknown): void => {
+    if (done) return;
+    done = true;
+    report.status = code === 0 ? 'probe-operations-returned' : 'failed';
+    report.finished_at = new Date().toISOString();
+    if (error) report.error = error instanceof Error ? {name: error.name, message: error.message} : {message: String(error)};
+    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', {flag: 'wx'});
+    // Experimental drain interval after awaited cleanup, not proof of native teardown.
+    // The supervisor must separately record actual process exit and residual children.
+    app.whenReady().then(() => setTimeout(() => code === 0 ? app.quit() : app.exit(code), 1000));
+  };
+  process.once('uncaughtException', error => finish(92, error));
+  process.once('unhandledRejection', error => finish(93, error));
+  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), 60000);
+  deadline.unref();
+  try {
+    report.paths = configurePaths(app, root);
+    if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
+    const vendor = require(engine) as Vendor;
+    if (typeof vendor.initDataDirectory !== 'function' || typeof vendor.initApp !== 'function') throw new Error('Vendor facade missing');
+    const result = await vendor.initDataDirectory({flavor: 'lceda'});
+    for (const key of ['directory', 'configPath', 'webDbPath']) assertContained(path.join(root, 'documents'), result[key]);
+    const configPath = assertContained(root, result.configPath);
+    const dbPath = assertContained(root, result.webDbPath);
+    report.data_initialization = result;
+    report.outputs = {config_bytes: fs.statSync(configPath).size, web_db_bytes: fs.statSync(dbPath).size};
+    report.config_paths = checkConfigPaths(root, JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>);
+    if (mode === 'host-offline') {
+      await app.whenReady();
+      const host = await vendor.initApp({flavor: 'lceda', mode: 'OFFLINE'});
+      report.host_started = true;
+      report.host_observation = await inspectHost(root, host);
+    }
+    finish(0);
+  } catch (error) {
+    finish(95, error);
+  }
+}
