@@ -38,6 +38,8 @@ DSH_EDA_CLI_CONFIG_FILE=D:\eda agent\.runtime\native-isolation-20261213\config\c
 
 对当前安装包 `app.js` 的限定静态复核还发现：`--userData` 在 CLI 内部被定义为参数剥离/转发标记；CLI 创建宿主副本时通过 `--userData=<userDataDir>` 传递其已计算的 `pn` 路径。已观测代码从 `DSH_LCEDA_EMBED` 与 `DSH_EDA_CLI_DATA_DIRECTORY` 构造 embed context，并以该 context 派生项目数据根；`--userData` 本身并不是普通启动参数的任意路径覆盖接口。因此前述试法属于边界排除，不足以否定 embed context 初始化设计。
 
+当前受控桌面进程的进程树还显示 owner 本身通过 `--owner --userData=<已计算路径>` 启动，GPU/Crashpad/Network 子进程沿用 Electron 的 userData/cache 根。静态代码在 embed context 存在时跳过 `app.setPath('userData', pn)`，这说明 embed 初始化依赖宿主侧 Electron 路径治理；只靠传给普通 CLI 的目录字符串无法证明隔离。当前仓库没有可直接启动的 embed host wrapper，也没有已验证的 `DSH_EDA_CLI_PRELOAD` 适配器。该结论来自有限静态路径和进程命令行，尚非 embed host 动态运行证据。
+
 原始诊断记录保存在本地：
 
 ```text
@@ -48,7 +50,7 @@ D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
 
 ## 结论与边界
 
-本实验**否定了当前版本几种普通 CLI 启动尝试作为全盘隔离方案的充分性**：环境变量直接附加到普通 `--help` 启动、隐藏 `--userData` 参数和 Electron `--user-data-dir` 均未形成进程级 D 盘隔离证据。静态复核显示真正候选路径是受控 embed context 初始化，但该路径目前没有在真实运行时验证；也没有验证 4.1.128，不能据此断言新版行为相同。
+本实验**否定了当前版本几种普通 CLI 启动尝试作为全盘隔离方案的充分性**：环境变量直接附加到普通 `--help` 启动、隐藏 `--userData` 参数和 Electron `--user-data-dir` 均未形成进程级 D 盘隔离证据。静态复核显示 embed context 需要宿主侧 Electron 路径治理；当前没有已验证的可用 embed host，因此它仍是待验证架构候选，不是可执行隔离方案。也没有验证 4.1.128，不能据此断言新版行为相同。
 
 因此，在 D 盘隔离方案获得更强证据前：
 
@@ -59,4 +61,4 @@ D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
 
 ## 对研发计划的影响
 
-单器件写入验收仍是下一目标，但必须先补充一种能证明数据根的启动方式，或取得明确的进程级目录隔离证据。验证通过前，项目状态保持 `in_progress`；本实验不构成原理图、PCB、四层板、DRC 或制造输出完成证明。
+单器件写入验收仍是下一目标，但必须先取得官方/受控 embed host 的实现入口和可证明的数据根配置，或取得明确的进程级目录隔离证据。验证通过前，项目状态保持 `in_progress`；本实验不构成原理图、PCB、四层板、DRC 或制造输出完成证明。
