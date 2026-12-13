@@ -11,11 +11,24 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
     if (v === undefined) throw new Error('Missing API result');
     return JSON.parse(JSON.stringify(v));
   };
-  if (!request || !/^[a-f0-9]{16,64}$/.test(request.project_uuid) || !/^[a-f0-9]{16,64}$/.test(request.page_uuid))
+  const identity = (v: unknown): v is string => typeof v === 'string' && v.length >= 16 && v.length <= 64 && !/[^a-f0-9]/.test(v);
+  if (!request || !identity(request.project_uuid) || !identity(request.page_uuid))
     throw new Error('Explicit project and page identities required');
-  const project = copy(await api.dmt_Project.getCurrentProjectInfo());
+  let project = copy(await api.dmt_Project.getCurrentProjectInfo());
   if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Project identity mismatch');
+  // Initial project title may precede tree population. Poll reads, never reopen.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (project.uuid !== request.project_uuid) throw new Error('Project identity changed during tree readiness');
+    const matching = project.data.flatMap((b: any) => b.itemType === 'Board' && Array.isArray(b.schematic?.page) ? b.schematic.page : [])
+      .filter((p: any) => p.itemType === 'Schematic Page' && p.uuid === request.page_uuid);
+    if (matching.length > 0) break;
+    if (attempt < 9) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      project = copy(await api.dmt_Project.getCurrentProjectInfo());
+      if (!Array.isArray(project?.data)) throw new Error('Project tree missing during readiness');
+    }
+  }
   const pages: string[] = [];
   for (const board of project.data) {
     if (board.itemType === 'Board' && Array.isArray(board.schematic?.page)) {
@@ -34,6 +47,7 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
       throw new Error('Active context changed');
     return d;
   };
+  const sample = async () => {
   const before = await check();
   const components = copy(await api.sch_PrimitiveComponent.getAll('part', false));
   if (!Array.isArray(components) || components.length === 0) throw new Error('Nonempty component inventory required');
@@ -49,7 +63,10 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
     if (typeof component?.uniqueId !== 'string' || !component.uniqueId || ids.has(component.uniqueId)) throw new Error('Component identity missing or duplicate');
     ids.add(component.uniqueId);
     const entry = parsed.components[component.uniqueId];
-    if (!entry || entry.props?.Designator !== component.designator || entry.props?.Device !== component.component?.uuid ||
+    const present = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+    if (!present(component.designator) || !present(component.component?.uuid) ||
+        !entry || !present(entry.props?.Designator) || !present(entry.props?.Device) ||
+        entry.props.Designator !== component.designator || entry.props.Device !== component.component.uuid ||
         !entry.pinInfoMap || typeof entry.pinInfoMap !== 'object' || Array.isArray(entry.pinInfoMap) || !Object.keys(entry.pinInfoMap).length)
       throw new Error('Netlist component identity or supported pinInfoMap missing');
     for (const [number, pin] of Object.entries(entry.pinInfoMap) as Array<[string, any]>) {
@@ -60,4 +77,16 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   const after = await check();
   return {schema_version: 1, scope: 'one-existing-page-read', design_write: 'not-run', project, before, after, components, netlist,
     selected_component_count: ids.size, selected_pin_count: pins, netlist_scope: 'project-export-selected-page-components-matched', engineering_verified: false};
+  };
+  const first = await sample();
+  const second = await sample();
+  const canonical = (v: any): string => {
+    if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+    if (v !== null && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+    return JSON.stringify(v);
+  };
+  const inventory = (v: typeof first) => [...v.components].sort((a, b) => String(a.uniqueId).localeCompare(String(b.uniqueId)));
+  if (canonical(inventory(first)) !== canonical(inventory(second)) || canonical(JSON.parse(first.netlist)) !== canonical(JSON.parse(second.netlist)))
+    throw new Error('Inventory or project netlist changed between samples');
+  return {...second, samples: [first, second], stability: 'two-consecutive-samples-equal', atomic_snapshot: false};
 }

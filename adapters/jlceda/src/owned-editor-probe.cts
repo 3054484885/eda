@@ -3,6 +3,7 @@ import crypto = require('node:crypto');
 import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
+import {readOwnedPage} from './owned-page-read.cjs';
 
 type IpcEvent = {sender: {id: number}; returnValue?: unknown};
 type Listener = (event: IpcEvent, value?: unknown) => void;
@@ -12,7 +13,7 @@ type Contents = {id: number; executeJavaScript(code: string): Promise<unknown>; 
 type Window = {id: number; webContents: Contents; loadURL(url: string): Promise<void>; destroy(): void; isDestroyed(): boolean};
 type EditorRuntime = {BrowserWindow: new (options: Record<string, unknown>) => Window; ipcMain: Ipc};
 type EditorHost = Host & {
-  startURL(): string; editorWebPreferences(): Record<string, unknown>;
+  startURL(projectPath?: string): string; editorWebPreferences(): Record<string, unknown>;
   buildProbeExpression(): string; buildRunExpression(input: Record<string, unknown>): string;
   createWindowProfileItem(input: Record<string, unknown>): unknown;
   globalRuntimeProfile: {globalWindowsMap: Record<number, unknown>; globalActiveWindowId: number | null};
@@ -46,6 +47,7 @@ export async function invokeReadOnlyHandshake(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>,
   build: (input: Record<string, unknown>) => string, sessionId: string,
   timeoutMs = 10000,
+  page?: {project_uuid: string; page_uuid: string},
 ): Promise<Record<string, unknown>> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid handshake timeout');
   const invocationId = crypto.randomUUID();
@@ -63,7 +65,7 @@ export async function invokeReadOnlyHandshake(
       // Unrelated senders/identities are ignored, never accepted as this invocation.
       let parsed: unknown;
       try {
-        if (Buffer.byteLength(raw, 'utf8') > 65536) throw new Error('Renderer frame too large');
+        if (Buffer.byteLength(raw, 'utf8') > (page ? 1048576 : 65536)) throw new Error('Renderer frame too large');
         parsed = JSON.parse(raw);
       } catch (error) { reject(error); return; }
       if (!object(parsed) || parsed.sessionId !== sessionId || parsed.invocationId !== invocationId) return;
@@ -74,7 +76,8 @@ export async function invokeReadOnlyHandshake(
   // Attach immediately: a frame may fail while the execution acknowledgement is pending.
   void frame.catch(() => {});
   try {
-    const expression = build({code: READ_ONLY_CODE, args: {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: 65536});
+    const code = page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
+    const expression = build({code, args: page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: page ? 1048576 : 65536});
     const ack = await Promise.race([
       contents.executeJavaScript(expression),
       deadline,
@@ -83,7 +86,22 @@ export async function invokeReadOnlyHandshake(
     if (!object(ack) || ack.ok !== true || ack.accepted !== true || ack.invocationId !== invocationId)
       throw new Error('Renderer acknowledgement mismatch');
     const value = await Promise.race([frame, deadline]);
-    const payload = validateReadOnlyFrame(value, sessionId, invocationId);
+    let payload: Record<string, unknown>;
+    if (page) {
+      try {
+      if (!object(value) || value.sessionId !== sessionId || value.invocationId !== invocationId || !object(value.reply) || value.reply.ok !== true || typeof value.reply.json !== 'string')
+        throw Object.assign(new Error('Page read result envelope failed'), {observation: {ack, frame: value}});
+      const result: unknown = JSON.parse(value.reply.json);
+      if (!object(result) || !object(result.project) || result.project.uuid !== page.project_uuid ||
+          !object(result.after) || result.after.uuid !== page.page_uuid || result.after.parentProjectUuid !== page.project_uuid ||
+          result.stability !== 'two-consecutive-samples-equal' || result.design_write !== 'not-run' || result.engineering_verified !== false ||
+          !Array.isArray(result.samples) || result.samples.length !== 2)
+        throw new Error('Page read result identity or stability missing');
+      payload = result;
+      } catch (error) {
+        throw Object.assign(error instanceof Error ? error : new Error(String(error)), {observation: {ack, frame: value}});
+      }
+    } else payload = validateReadOnlyFrame(value, sessionId, invocationId);
     return {ack, frame: value, payload, scope: 'read-only-handshake', design_write: 'not-run'};
   } finally {
     if (timer !== undefined) clearTimeout(timer);
@@ -92,14 +110,15 @@ export async function invokeReadOnlyHandshake(
   }
 }
 
-export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime): Promise<Record<string, unknown>> {
+export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
+  page?: {manifest: string; project_uuid: string; page_uuid: string}): Promise<Record<string, unknown>> {
   for (const name of ['startURL', 'editorWebPreferences', 'buildProbeExpression', 'buildRunExpression', 'createWindowProfileItem'])
     if (typeof genericHost[name] !== 'function') throw new Error('Missing owned editor helper: ' + name);
   const host = genericHost as EditorHost;
   if (!host.globalRuntimeProfile || !object(host.globalRuntimeProfile.globalWindowsMap)) throw new Error('Missing owned window registry');
   const {BrowserWindow, ipcMain} = runtime ?? require('electron') as EditorRuntime;
   if (ipcMain.listenerCount('getSessionId') || ipcMain.listenerCount('getWinId')) throw new Error('Owned IPC channel already has an owner');
-  const url = host.startURL();
+  const url = host.startURL(page?.manifest);
   const parsed = new URL(url);
   if (parsed.origin !== 'https://client' || parsed.pathname !== '/editor') throw new Error('Expected offline editor origin and path');
   // Reserve evidence before allocating a window: a journal failure must not leak it.
@@ -140,29 +159,41 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
     if (!ready) throw new Error('Owned renderer command space is not ready');
+    if (page) {
+      // Command space can precede initial project loading. Poll reads only, never re-open.
+      let projectReady = false;
+      for (let n = 0; n < 20; n++) {
+        const result = await bounded(wc.executeJavaScript('document.title'), 'Project identity observation');
+        record('project-identity', result);
+        if (typeof result === 'string' && result.includes(path.basename(page.manifest, '.eprj3'))) {projectReady = true; break;}
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      if (!projectReady) throw new Error('Requested project identity not observed');
+    }
     const handshakeBudget = Math.min(10000, deadline - Date.now());
     if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
-    report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget);
+    report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page);
     record('async-handshake-returned');
     // UI readiness is observed separately from the earlier command-space probe.
     let ui: unknown;
     for (let n = 0; n < 20; n++) {
       ui = await bounded(wc.executeJavaScript('({title:document.title,text:document.body?.innerText?.slice(0,1600),session:window.__EDA_SESSION_ID__})'), 'Editor UI observation');
       record('ui-observed', {attempt: n, title: object(ui) ? ui.title : null});
-      if (object(ui) && typeof ui.title === 'string' && ui.title.includes('4.1.128') && typeof ui.text === 'string' && ui.text.includes('新建工程')) break;
+      if (object(ui) && typeof ui.title === 'string' && ui.title.includes('4.1.128') && typeof ui.text === 'string' && (page || ui.text.includes('新建工程'))) break;
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
     report.ui = ui;
-    if (!object(ui) || ui.session !== sessionId || typeof ui.title !== 'string' || !ui.title.includes('4.1.128') || typeof ui.text !== 'string' || !ui.text.includes('新建工程'))
+    if (!object(ui) || ui.session !== sessionId || typeof ui.title !== 'string' || !ui.title.includes('4.1.128') || typeof ui.text !== 'string' || (!page && !ui.text.includes('新建工程')))
       throw new Error('Owned editor start page not observed');
     report.final_url = wc.getURL();
     if (new URL(wc.getURL()).origin !== parsed.origin) throw new Error('Editor navigated outside owned origin');
     fs.writeFileSync(path.join(root, 'editor.png'), (await bounded(wc.capturePage(), 'Editor screenshot')).toPNG(), {flag: 'wx'});
     record('start-page-observed');
-    report.ui_scope = 'start-page-only';
+    report.ui_scope = page ? 'existing-schematic-page' : 'start-page-only';
     return report;
   } catch (error) {
     report.error = error instanceof Error ? {name: error.name, message: error.message} : {message: String(error)};
+    if (object(error) && object(error.observation)) report.failed_invocation = error.observation;
     throw error;
   } finally {
     ipcMain.removeListener('getSessionId', sessionListener); ipcMain.removeListener('getWinId', windowListener);

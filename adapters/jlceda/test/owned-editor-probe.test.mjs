@@ -90,3 +90,29 @@ test('execution failures, malformed frames and result limits fail without retry 
   const h=setup(action);await assert.rejects(h.run());assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
  }
 });
+
+test('page invocation preserves failed actual frame and requires stable target identities',async()=>{
+ const ipc=new EventEmitter(),page={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)};
+ let input;
+ const contents={id:17,executeJavaScript:async()=>{
+   assert.deepEqual(input.args,page);assert.match(input.code,/readOwnedPage/);
+   ipc.emit('cliResult',{sender:{id:17}},JSON.stringify({sessionId:'s',invocationId:input.invocationId,reply:{ok:false,code:'EXECUTION_ERROR',message:'wrong page'}}));
+   return ack(input);
+ }};
+ await assert.rejects(invokeReadOnlyHandshake(ipc,contents,v=>{input=v;return 'fixed-page';},'s',100,page),e=>{
+   assert.equal(e.observation.frame.reply.message,'wrong page');return true;
+ });
+ assert.equal(ipc.listenerCount('cliResult'),0);
+});
+test('page malformed JSON and wrong target retain acknowledged raw frames',async()=>{
+ for(const json of ['{',JSON.stringify({project:{uuid:'wrong'}})]){
+  const ipc=new EventEmitter();let input;
+  const contents={id:17,executeJavaScript:async()=>{
+   ipc.emit('cliResult',{sender:{id:17}},JSON.stringify({sessionId:'s',invocationId:input.invocationId,reply:{ok:true,json}}));return ack(input);
+  }};
+  await assert.rejects(invokeReadOnlyHandshake(ipc,contents,v=>{input=v;return 'fixed';},'s',100,{project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)}),e=>{
+   assert.equal(e.observation.frame.reply.json,json);assert.equal(e.observation.ack.accepted,true);return true;
+  });
+  assert.equal(ipc.listenerCount('cliResult'),0);
+ }
+});

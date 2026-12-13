@@ -175,3 +175,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-13 [EDA-OFFLINE-SCHEMES](../progress/2026-12-13-EDA-OFFLINE-SCHEMES.md)：定位并补齐嵌入入口跳过的app/ftp协议权限。私有完整SHTC3副本已返回真实工程树及ready；正式探针仍仅开始页，下一步固定工程接入合同、文档打开及器件网络读取，整体M4继续未验。
 
 2026-12-13 [EDA-OWNED-PAGE-READ](../progress/2026-12-13-EDA-OWNED-PAGE-READ.md)：真实4.1.128工程副本已通过typed接口打开原理图页并读4器件11脚网表，前后身份一致。运行观测为pinInfoMap，按实际字段严格核对。仍需正式入口、库存稳定性、单器件单连接写入保存重开及完整M4。
+
+2026-12-14 [EDA-FORMAL-PAGE-READ](../progress/2026-12-14-EDA-FORMAL-PAGE-READ.md)：正式page-readonly入口完成真实工程读取、两次采样一致及dispose后6文件字节不变。最新269项Node测试通过；不构成原子快照、电气验证或AI准确率。下一步推进真实typed器件/连接写入、显式保存、关闭重开和新鲜逐脚回读；M4和完整许愿式开发继续进行。

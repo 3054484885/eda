@@ -23,6 +23,14 @@ test('wrong project or missing/duplicate page stops before opening',async()=>{
  const f=fixture();alter(f);await assert.rejects(readOwnedPage(f.api,request));assert.equal(f.calls.length,0);
  }
 });
+test('identities reject numeric coercion and trailing line terminators before API reads',async()=>{
+ for(const bad of [1234567890123456, request.page_uuid+'\n',request.page_uuid+'\r\n', null, undefined]){
+  const f=fixture();let reads=0;
+  f.api.dmt_Project.getCurrentProjectInfo=async()=>{reads++;return f.project;};
+  for(const key of ['project_uuid','page_uuid']) await assert.rejects(readOwnedPage(f.api,{...request,[key]:bad}),/Explicit project/);
+  assert.equal(reads,0);assert.equal(f.calls.length,0);
+ }
+});
 test('failed open, false readiness, active drift and absent inventory fail without retry',async()=>{
  for(const alter of [f=>f.api.dmt_EditorControl.openDocument=async id=>{f.calls.push(id);return undefined;},
  f=>f.api.dmt_EditorControl.waitForDocumentReady=async()=>false,
@@ -38,4 +46,28 @@ test('wrong netlist project, changed device and absent pinInfoMap are not empty 
  f.api.sch_Netlist.getNetlist=async type=>{const n=JSON.parse(await get(type));change(n);return JSON.stringify(n);};
  await assert.rejects(readOwnedPage(f.api,request));assert.equal(f.calls.length,1);
  }
+});
+test('matching absent, blank or non-string identities never count as supported component identities',async()=>{
+ for(const bad of [undefined,'',' ',42,null]) for(const which of ['designator','device']){
+  const f=fixture(),parts=f.api.sch_PrimitiveComponent.getAll,netlist=f.api.sch_Netlist.getNetlist;
+  f.api.sch_PrimitiveComponent.getAll=async(...args)=>{const c=await parts(...args);if(which==='designator')c[0].designator=bad;else c[0].component.uuid=bad;return c;};
+  f.api.sch_Netlist.getNetlist=async(...args)=>{const n=JSON.parse(await netlist(...args));n.components.u.props[which==='designator'?'Designator':'Device']=bad;return JSON.stringify(n);};
+  await assert.rejects(readOwnedPage(f.api,request),/identity/);assert.equal(f.calls.length,1);
+ }
+});
+
+test('same-count inventory changes between samples fail; never reopen to repair them',async()=>{
+ const f=fixture(), get=f.api.sch_PrimitiveComponent.getAll;let n=0;
+ f.api.sch_PrimitiveComponent.getAll=async(...args)=>{const parts=await get(...args);parts[0].x=++n;return parts;};
+ await assert.rejects(readOwnedPage(f.api,request),/changed between samples/);
+ assert.equal(n,2);assert.equal(f.calls.length,1);
+});
+
+test('initially pending tree is observed again before the one page open',async()=>{
+ const f=fixture();let reads=0;
+ f.api.dmt_Project.getCurrentProjectInfo=async()=>++reads===1?{...f.project,data:[]}:f.project;
+ const result=await readOwnedPage(f.api,request);
+ assert.equal(result.stability,'two-consecutive-samples-equal');
+ assert.equal(result.samples.length,2);assert.equal(result.atomic_snapshot,false);
+ assert.equal(f.calls.length,1);
 });

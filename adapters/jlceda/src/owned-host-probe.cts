@@ -149,7 +149,19 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (mode !== 'init-only' && mode !== 'host-offline' && mode !== 'editor-readonly') throw new Error('Unsupported probe mode');
+  if (mode !== 'init-only' && mode !== 'host-offline' && mode !== 'editor-readonly' && mode !== 'page-readonly') throw new Error('Unsupported probe mode');
+  let page: {manifest: string; project_uuid: string; page_uuid: string} | undefined;
+  let beforeFiles: Map<string, Buffer> | undefined;
+  let projectInventory: typeof import('./project-inventory.js') | undefined;
+  if (mode === 'page-readonly') {
+    const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
+    const inputRoot = assertContained(root, path.join(root, 'input'));
+    assertContained(inputRoot, manifest);
+    if (!same(fs.realpathSync(manifest), manifest) || path.extname(manifest) !== '.eprj3') throw new Error('Canonical owned .eprj3 required');
+    const project_uuid = process.env.EDA_OWNED_PROJECT_UUID ?? '', page_uuid = process.env.EDA_OWNED_PAGE_UUID ?? '';
+    if ([project_uuid, page_uuid].some(id => id.length < 16 || id.length > 64 || /[^a-f0-9]/.test(id))) throw new Error('Explicit project/page identity required');
+    page = {manifest, project_uuid, page_uuid};
+  }
   const reportPath = path.join(root, 'probe-result.json');
   if (fs.existsSync(reportPath) || fs.existsSync(path.join(root, 'documents', 'LCEDA-Pro')))
     throw new Error('Probe requires a fresh output and business data directory; no overwrite');
@@ -167,7 +179,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   };
   // An owned editor window may be destroyed before asynchronous backend cleanup.
   // Keep this application alive until the supervisor's explicit quit below.
-  if (mode === 'editor-readonly') app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
+  if (mode === 'editor-readonly' || page) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
   let done = false;
   const finish = (code: number, error?: unknown): void => {
     if (done) return;
@@ -188,6 +200,12 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.paths = configurePaths(app, root);
     configureOfflineSchemes(app, protocol);
     progress('offline-schemes-registered');
+    if (page) {
+      projectInventory = await import('./project-inventory.js');
+      beforeFiles = await projectInventory.inventory(path.dirname(page.manifest));
+      const {observeProject} = await import('./source-project.js');
+      observeProject(path.basename(page.manifest), beforeFiles);
+    }
     if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
     const vendor = require(engine) as Vendor;
     if (typeof vendor.initDataDirectory !== 'function' || typeof vendor.initApp !== 'function') throw new Error('Vendor facade missing');
@@ -200,18 +218,25 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.data_initialization = result;
     report.outputs = {config_bytes: fs.statSync(configPath).size, web_db_bytes: fs.statSync(dbPath).size};
     report.config_paths = checkConfigPaths(root, JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>);
-    if (mode === 'host-offline' || mode === 'editor-readonly') {
+    if (mode === 'host-offline' || mode === 'editor-readonly' || page) {
       await app.whenReady();
       progress('host-initialization-started');
       const host = await vendor.initApp({flavor: 'lceda', mode: 'OFFLINE'});
       progress('host-initialization-returned');
       report.host_started = true;
-      const extra = mode === 'editor-readonly'
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host)
+      const extra = mode === 'editor-readonly' || page
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
       await inspectHost(root, host, extra, progress, observation);
+    }
+    if (page && beforeFiles && projectInventory) {
+      const after = await projectInventory.inventory(path.dirname(page.manifest));
+      const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
+      report.project_files = {before: describe(beforeFiles), after: describe(after)};
+      report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
+      if (report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
     }
     finish(0);
   } catch (error) {
