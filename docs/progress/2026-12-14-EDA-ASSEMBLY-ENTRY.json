@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "phase_id": "EDA-ASSEMBLY-ENTRY",
+  "title": "专业版模块组装正式JSON调用与宿主生命周期",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4固定JSON入口、隔离完整工程执行与有界退出；整体许愿式设计未完成",
+  "work_completed": [
+    "新增有界JSON请求、固定编译命令、关联IPC调用和完整工程复制启动入口。",
+    "宿主启动即安装退出/错误监听，记录失败亦清理；保留失败清单及稳定性，不自动重试。",
+    "最终29实验通过正式入口完成异构RC测试模块放置连接、保存关闭重开；源工程哈希清单未变化。"
+  ],
+  "problems": [
+    "AI审查指出spawn后启动记录写入失败可能绕过进程管理；这是代码控制流缺口，未制造真实磁盘故障。",
+    "父进程exit早于close时可能向已退出PID执行终止。",
+    "真实实验DRC仍false；持久化成功不等于电气通过。"
+  ],
+  "solutions": [
+    "抽出runOwnedChild，同步接管进程并在finally有界终止与确认，补写记录失败、终止失败、启动失败及超时故障测试。",
+    "检测exitCode/signalCode，父进程已退出只等待close；未确认则unknown并禁止重放。",
+    "明确CLI退出码2表示持久化匹配但DRC有问题，engineering_verified保持false。"
+  ],
+  "validation": [
+    "最终Node全量325项通过0失败0跳过，日志.runtime/assembly-entry-node-final.log；含IPC、生命周期及拒绝C盘/已有输出测试。",
+    "29真实专业版4.1.128 PID47528退出0，supervisor确认close、源工程未变化、输出快照稳定，业务assembly-persisted-drc-findings；CLI实际退出2，DRC false。证据.runtime/lceda-4128-formal-assembly-29。",
+    "28真实实验PID652同样完成持久化和源工程不变；此后补exit早于close分支，29为最终构建复测。",
+    "Python全量592项运行OK含1跳过，实际进程退出0，日志.runtime/assembly-entry-python-tests.log。AI复审确认原生命周期阻塞修复，非人工工程验收。"
+  ],
+  "remaining_limits": [
+    "当前为显式RC测试模块和目标工程内模板，不代表真实开源电源模块跨工程复用或自动选型。",
+    "未实现完整自然语言产品入口、四层PCB、仿真制造及锁定约束增量改版。",
+    "故障测试用fake child；没有真实磁盘满实验。close不是对所有脱离后代的Job Object级穷尽证明；终止未确认需人工或后续明确观察，不重放。"
+  ],
+  "research_basis": [
+    "承接DocEDA/MuaLLM相关结构化拓扑与来源回查设计；JSON执行和进程管理是工程决定，不是论文模型复现或识别准确率证据。"
+  ],
+  "architecture_refs": ["docs/architecture/development-plan.md", "docs/architecture/language-stack.md"],
+  "evidence_refs": ["docs/eda/module-assembly-entry-v1.md", "adapters/jlceda/src/owned-assembly-launch.ts", "adapters/jlceda/src/owned-child-lifecycle.ts", "adapters/jlceda/test/owned-child-lifecycle.test.mjs"],
+  "next_goals": [
+    "推进真实开源功能模块的边界端口、跨工程库绑定与复用，保留逐脚和业务属性核验。",
+    "继续连接真实手册识别、选型、四层PCB与仿真闭环，不关闭整体M4或赛题目标。"
+  ]
+}

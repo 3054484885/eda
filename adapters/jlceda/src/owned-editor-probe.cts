@@ -111,7 +111,8 @@ export async function invokeReadOnlyHandshake(
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: {manifest: string; project_uuid: string; page_uuid: string}): Promise<Record<string, unknown>> {
+  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown): Promise<Record<string, unknown>> {
+  if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');
   for (const name of ['startURL', 'editorWebPreferences', 'buildProbeExpression', 'buildRunExpression', 'createWindowProfileItem'])
     if (typeof genericHost[name] !== 'function') throw new Error('Missing owned editor helper: ' + name);
   const host = genericHost as EditorHost;
@@ -133,7 +134,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   const record = (step: string, detail?: unknown): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step, detail}) + '\n');
   };
-  const deadline = Date.now() + 35000;
+  const deadline = Date.now() + (assemblyRequest === undefined ? 35000 : 80000);
   const bounded = <T,>(operation: Promise<T>, label: string): Promise<T> => {
     const remaining = deadline - Date.now();
     if (remaining < 1) throw new Error('Owned editor total budget exhausted; no retry');
@@ -170,9 +171,20 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       }
       if (!projectReady) throw new Error('Requested project identity not observed');
     }
-    const handshakeBudget = Math.min(10000, deadline - Date.now());
-    if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
-    report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page);
+    if (assemblyRequest === undefined) {
+      const handshakeBudget = Math.min(10000, deadline - Date.now());
+      if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
+      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page);
+    } else {
+      const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
+      const budget = Math.min(45000, deadline - Date.now());
+      if (budget < 1) throw Error('Owned editor total budget exhausted before assembly');
+      report.design_write = 'unknown';
+      const invocation = await invokeOwnedAssembly(ipcMain, wc, input => host.buildRunExpression(input), sessionId, assemblyRequest, page!, budget);
+      report.assembly = invocation;
+      report.design_write = invocation.mutation_state;
+      if (invocation.status === 'incomplete') throw Error('Assembly invocation incomplete; see preserved observation');
+    }
     record('async-handshake-returned');
     // UI readiness is observed separately from the earlier command-space probe.
     let ui: unknown;

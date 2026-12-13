@@ -149,11 +149,12 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (mode !== 'init-only' && mode !== 'host-offline' && mode !== 'editor-readonly' && mode !== 'page-readonly') throw new Error('Unsupported probe mode');
+  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly'].includes(mode)) throw new Error('Unsupported probe mode');
+  let assemblyRequest: unknown;
   let page: {manifest: string; project_uuid: string; page_uuid: string} | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
-  if (mode === 'page-readonly') {
+  if (mode === 'page-readonly' || mode === 'module-assembly') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
     assertContained(inputRoot, manifest);
@@ -161,6 +162,14 @@ export async function runOwnedHostProbe(): Promise<void> {
     const project_uuid = process.env.EDA_OWNED_PROJECT_UUID ?? '', page_uuid = process.env.EDA_OWNED_PAGE_UUID ?? '';
     if ([project_uuid, page_uuid].some(id => id.length < 16 || id.length > 64 || /[^a-f0-9]/.test(id))) throw new Error('Explicit project/page identity required');
     page = {manifest, project_uuid, page_uuid};
+    if (mode === 'module-assembly') {
+      const requestPath = assertContained(root, process.env.EDA_OWNED_ASSEMBLY_REQUEST);
+      if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded assembly JSON required');
+      const {validateAssemblyRequest} = await import('./owned-assembly-command.js');
+      assemblyRequest = validateAssemblyRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')), page);
+      const computed = crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex');
+      if (project_uuid !== computed) throw Error('Owned assembly directory projectId mismatch');
+    }
   }
   const reportPath = path.join(root, 'probe-result.json');
   if (fs.existsSync(reportPath) || fs.existsSync(path.join(root, 'documents', 'LCEDA-Pro')))
@@ -174,7 +183,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   const report: Record<string, unknown> = {
     schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
     started_at: new Date().toISOString(), global_home: os.homedir(), versions: process.versions,
-    mode, engine_sha256: ENGINE_SHA256, design_write: 'not-run',
+    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' ? 'unknown' : 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
   // An owned editor window may be destroyed before asynchronous backend cleanup.
@@ -194,7 +203,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   };
   process.once('uncaughtException', error => finish(92, error));
   process.once('unhandledRejection', error => finish(93, error));
-  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), 60000);
+  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), mode === 'module-assembly' ? 100000 : 60000);
   deadline.unref();
   try {
     report.paths = configurePaths(app, root);
@@ -225,7 +234,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       progress('host-initialization-returned');
       report.host_started = true;
       const extra = mode === 'editor-readonly' || page
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
@@ -236,7 +245,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
       report.project_files = {before: describe(beforeFiles), after: describe(after)};
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
-      if (report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
+      if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
     }
     finish(0);
   } catch (error) {
