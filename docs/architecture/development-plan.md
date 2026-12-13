@@ -179,3 +179,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-14 [EDA-FORMAL-PAGE-READ](../progress/2026-12-14-EDA-FORMAL-PAGE-READ.md)：正式page-readonly入口完成真实工程读取、两次采样一致及dispose后6文件字节不变。最新269项Node测试通过；不构成原子快照、电气验证或AI准确率。下一步推进真实typed器件/连接写入、显式保存、关闭重开和新鲜逐脚回读；M4和完整许愿式开发继续进行。
 
 2026-12-14 [EDA-WRITE-PREFLIGHT](../progress/2026-12-14-EDA-WRITE-PREFLIGHT.md)：真实器件创建出现超时，磁盘工程6文件相同但编辑器部分变更未知。新增来源库器件解析与身份检查，实际新实验在创建前拒绝不可用引用。继续解决库加载与typed创建，再验收导线、保存重开和独立进程回读；不关闭M4。
+
+2026-12-14 [EDA-SOURCE-CONNECTION](../progress/2026-12-14-EDA-SOURCE-CONNECTION.md)：官方Source接口真实写入单连接，新进程打开磁盘副本、显式saved=true及closed=true、关闭重开后逐脚网络与新线四段几何匹配。尚无完整障碍/DRC或模块电路验收；正式工作流整合及完整M4继续进行。
