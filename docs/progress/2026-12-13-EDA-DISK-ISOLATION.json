@@ -14,18 +14,22 @@
     "复核 embed 与普通 owner 的 Electron userData 设置分支，确认 embed context 下跳过普通 app.setPath('userData', pn)，其 D 盘隔离依赖宿主侧路径治理；本仓库尚无已验证 embed host/preload 适配器。",
     "将结果写入嘉立创 EDA 原生 CLI D 盘隔离实验报告，并明确该负结果对后续写入门禁的影响。",
     "补做 embed 环境变量与 Electron --user-data-dir 的组合实验；主进程及 GPU/Network 子进程均实际使用 D 盘 electron-user-data，并生成 Local State 与 GPU/Shader 缓存。",
-    "组合实验完成后只终止本次实验 PID 树，并重新核对用户既有桌面 EDA owner 及其子进程仍保持运行。"
+    "组合实验完成后只终止本次实验 PID 树，并重新核对用户既有桌面 EDA owner 及其子进程仍保持运行。",
+    "复核官方随附 CLI 文档，确认命令桥接至正在运行编辑器；原生只读探测会执行 doctor/session list，当前桌面 owner 的 userData 位于 C 盘，故本轮未对其调用。",
+    "复核应用持有 daemon serve-owned 的进程/owner身份与D盘状态目录约束，并核对现有监听清单；没有发现可确认的独立嘉立创宿主 endpoint，未启动任何新宿主。"
   ],
   "problems": [
     "候选环境变量被设置，但派生子进程仍使用 C:\\Users\\30544\\AppData\\Roaming\\JLCEDA_Pro 作为 --user-data-dir。",
     "组合实验虽已把 Electron userData/cache 移到 D 盘，但 app-data 与 config 仍未观察到嘉立创业务数据库、日志或配置写入，不能据此把 userData 成功解释为全盘隔离。",
-    "--help 启动形态在观测窗口内未自行退出，无法把它当作一次已完成的 CLI 查询。"
+    "--help 启动形态在观测窗口内未自行退出，无法把它当作一次已完成的 CLI 查询。",
+    "当前唯一可观察的嘉立创专业版 owner PID 33588 使用 C 盘 userData；虽然仓库有独立 daemon 生命周期，但它尚未连接到一个具备 D 盘 userData 的 EDA embed host，不能作为宿主隔离替代品。"
   ],
   "solutions": [
     "把主进程和派生子进程的实际命令行作为隔离判据，而不是只检查环境变量是否存在。",
     "保留 D 盘目录清单、C 盘变化和终止方式，结论仅限于当前版本和当前启动参数。",
     "把候选变量、内部 --userData 转发标记和 embed host 初始化分开，禁止把静态字符串或单次进程启动当成受支持方案。",
-    "把 Electron userData/cache 已验证与应用数据库、日志、配置、工程持久化未验证明确分层，后续只对未关闭的隔离层继续取证。"
+    "把 Electron userData/cache 已验证与应用数据库、日志、配置、工程持久化未验证明确分层，后续只对未关闭的隔离层继续取证。",
+    "基于官方 CLI 桥接语义与 owner endpoint 盘点，禁止将只读命令默认视为无副作用；只在存在身份明确、D盘隔离并与当前桌面 owner 端点隔离的宿主后运行原生探测。"
   ],
   "validation": [
     "D:\\Program Files\\lceda-pro\\lceda-pro.exe 启动并被进程清单确认，文件未被实验修改。",
@@ -35,12 +39,15 @@
     "本地原始运行记录为 .runtime/native-isolation-20261213/isolation-report.json；该文件未进入公开 Git。",
     "组合配置下主进程 PID 18988 及其 GPU PID 44064、Network PID 40372 的命令行均使用 D:\\eda agent\\.runtime\\native-isolation-20261213\\embed-combined\\electron-user-data。",
     "组合配置的 D 盘 electron-user-data 实际生成 Local State、ShaderCache、GrShaderCache 与 GPUPersistentCache；app-data 与 config 未观察到业务应用写入。",
-    "实验 PID 18988/44064/40372 及其 PowerShell 启动进程已清理；用户既有 EDA owner PID 33588 及其 GPU/Network 子进程仍在运行。"
+    "实验 PID 18988/44064/40372 及其 PowerShell 启动进程已清理；用户既有 EDA owner PID 33588 及其 GPU/Network 子进程仍在运行。",
+    "官方随附 easyeda-cli.md 与 cli-for-ai.md 说明所有 CLI 命令经本地桥接服务访问正在运行的编辑器；本轮未执行这些命令。",
+    "当前本机进程树唯一嘉立创 owner PID 33588 显示 --userData=C:\\Users\\30544\\AppData\\Local\\LCEDA-Pro\\cache.x64.3；进程监听清单未将任何 EDA 端口归属于该 owner，未推测或试连未知端点。",
+    "D盘执行 . .\\scripts\\project-env.ps1 后运行 npm.cmd --prefix adapters/jlceda test：构建成功，Node 测试 242 通过、0失败、0跳过；属于适配器回归，不是宿主隔离或设计验收。"
   ],
   "remaining_limits": [
     "只验证 4.1.117.3627a1cf 和 --help 启动，未验证 4.1.128，也未验证 open、session、invoke 或 Source API。",
     "未验证 4.1.128、完整 embed host/预加载器业务运行时、应用数据库/日志/配置、完整文件系统写入追踪和真实项目目录写入；当前只能确认组合配置下 Electron userData/cache 的 D 盘落点。",
-    "未执行任何工程写入、保存、关闭重开、回读、ERC/DRC、制造输出或仿真。",
+    "未执行 CLI doctor/session/invoke、工程写入、保存重开、回读、ERC/DRC、制造输出或仿真；当前 owner 仍指向 C 盘，且未识别出 D 盘隔离 embed host endpoint。",
     "早期普通启动实验中的 C 盘缓存变化受既有桌面进程影响；后续组合实验已独立证明 Electron userData/cache 可落 D 盘，但仍不能证明嘉立创业务数据与工程持久化完整隔离。"
   ],
   "research_basis": [
@@ -60,8 +67,8 @@
     "scripts/project-env.ps1"
   ],
   "next_goals": [
-    "基于已验证的组合 userData 路径继续验证受控独立宿主/会话，重点证明应用数据根、配置、日志、数据库和全部派生进程均在 D 盘；不得连接或修改用户当前 owner。",
-    "完整隔离方案成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链；未成立前只扩展只读 API 和格式校验。",
+    "获取或实现受控的嘉立创 EDA embed host 启动方式，明确桥接 endpoint 与应用数据/配置/日志/数据库根均为 D 盘，并以独立 host/进程身份完成 doctor/session 只读校验；不得连接当前 C 盘 owner。",
+    "隔离 host 与业务数据根取证成立后，再对非用户原始 .eprj3 完整副本执行单器件只读回读和最小写入保存重开链。",
     "将隔离证据与写入证据分别归档，继续保持原生 CLI 和 Connector 两条传输路径的独立门禁。"
   ]
 }

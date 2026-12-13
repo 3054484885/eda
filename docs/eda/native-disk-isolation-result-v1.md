@@ -76,3 +76,13 @@ D:\eda agent\.runtime\native-isolation-20261213\isolation-report.json
 ## 对研发计划的影响
 
 单器件写入验收仍是下一目标。当前已经取得 Electron userData/cache 的 D 盘进程级证据，但仍需继续证明应用数据根、独立宿主/会话和完整工程持久化均受控落在 D 盘。只有这一步成立后，才进入非用户 `.eprj3` 完整副本的单器件写入、保存、关闭重开、新鲜回读和逐字段对账。项目状态保持 `in_progress`；本实验不构成原理图、PCB、四层板、DRC 或制造输出完成证明。
+
+## 后续只读接入安全审计
+
+本轮复核本机随附的 `easyeda-cli.md` 与 `cli-for-ai.md`：CLI 将正在运行的桌面编辑器作为后端，命令通过本地 bridge 访问编辑器；仓库现有只读探测序列会执行 `doctor` 与 `session list`，工程树观察还会在通过连接/版本预检后调用 `invoke`。因此，“只读”限定的是设计 API 操作，不表示不会连接现有宿主或读取其工程身份/会话信息。
+
+当前可观察到的嘉立创 owner 为 PID 33588，启动参数中的 `--userData` 指向 `C:\Users\30544\AppData\Local\LCEDA-Pro\cache.x64.3`。进程监听清单中未观察到该 PID 拥有的 listener；没有足够证据确定其 bridge endpoint 或确认任意候选端口属于该进程。本轮不执行 `doctor`、`session list`、`open`、`invoke`，也不启动新的 EDA owner，所以没有触碰当前桌面实例或用户工程。
+
+仓库的 `daemon serve-owned` 是独立连接服务，能将自身状态、审计和日志限制在 D 盘，并拒绝接管外来 listener；但它不会自行提供一个 `userData` 已隔离的嘉立创编辑器宿主。故它不能替代 D 盘 EDA embed host。当前尚未取得官方/受控的独立 EDA host endpoint 与应用数据根合同。
+
+在该合同可用前，继续进行离线适配器、格式和证据链验证；不能把无连接状态解释成 API 不可用，也不运行会默认扫描/读取当前 owner 的本机探测器。此安全审计没有新增 EDA 内容读写、模型识别、四层板、ERC/DRC、制造或仿真证据。
