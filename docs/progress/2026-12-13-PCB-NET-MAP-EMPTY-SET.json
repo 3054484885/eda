@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "PCB-NET-MAP-EMPTY-SET",
+  "title": "拒绝空路由集合的网络映射候选误报",
+  "date": "2026-12-13",
+  "status": "in_progress",
+  "scope": "修复通用源 PCB 模块路线迁移辅助器在没有任何可迁移路线时，将空目标网络映射错误标成 candidate 的状态误报。此项只推进 M4 离线候选边界，不代表宿主写入或整板完成。",
+  "work_completed": [
+    "确认 planRoutes 已拒绝的全部网络会形成零路由候选；显式空映射表此前通过空集合覆盖检查并返回 candidate。",
+    "在映射完整性检查前要求至少存在一条可迁移路线；没有候选时返回 target_net_mapping=incomplete、state=incomplete、reason=no-route-candidates。",
+    "保留零候选时所有额外 source 映射，避免诊断数据被状态修正丢弃。",
+    "增加真实 route planner 输出被全部拒绝、显式空映射、带额外映射和空计划等反例覆盖，并同步接口说明与 M4 计划记录。"
+  ],
+  "problems": [
+    "旧逻辑只比较候选路线名和映射名的缺项/多项；当两者均为空时会错误通过并产生 candidate。",
+    "真实开发样板的三器件选择曾出现所有网络因 external-pads 被拒绝的情形，因此空候选不是纯理论输入。"
+  ],
+  "solutions": [
+    "增加显式零候选拒绝分支，结果仍使用既有 incomplete 状态，并带 no-route-candidates 原因。",
+    "用实际 route planner 产生的全拒绝计划和合成空计划分别验证，维持现有部分候选映射行为。"
+  ],
+  "validation": [
+    "在加载 scripts/project-env.ps1 的无 profile PowerShell 中运行 npm.cmd --prefix adapters/jlceda test：TypeScript 构建通过，242 项通过、0 失败、0 跳过；日志位于本地 D 盘 .runtime/pcb-net-map-empty-set-node-tests.log。",
+    "在加载项目环境后顺序运行 python -m unittest discover -s tests -v：592 项通过、0 失败、1 项跳过，耗时 322.748 秒；日志位于本地 D 盘 .runtime/pcb-net-map-empty-set-python-tests.log。",
+    "git diff --check 未报告空白错误；完整修改范围未运行 EDA 宿主，也未写入工程。"
+  ],
+  "remaining_limits": [
+    "当前支持的两端顶层走线候选范围仍很窄，不能代表任意 PCB 路由、过孔、覆铜、差分对或多层网络迁移。",
+    "target_net_mapping 仍只是显式映射候选；本修复未核验目标网络存在、铜连接、ERC/DRC、保存重开或制造输出。",
+    "嘉立创 EDA 隔离宿主与真实内容写入闭环未完成；4.1.128 安装包目前仅确认签名、版本和哈希，宿主接口兼容性仍未知。",
+    "开源样例仍为开发对照；首个用户指定的四层电源案例、独立标签与硬件实测仍缺输入或未执行。"
+  ],
+  "research_basis": [
+    "本修复是依据真实拒绝路径和空集合边界的确定性工程纠错，不宣称由 DocEDA、MuaLLM、BEIR 或 PCB 布局论文证明；来源追溯仍沿用已有项目合同。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/source-pcb-centers-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/pcb-net-mapping.ts",
+    "adapters/jlceda/test/source-pcb-centers.test.mjs",
+    "docs/eda/source-pcb-centers-v1.md"
+  ],
+  "next_goals": [
+    "继续核实嘉立创 EDA 独立 D 盘宿主及官方 CLI/Source API 接入；不得连接使用 C 盘数据的现有用户桌面实例。",
+    "将路线映射从 source-only 候选推进到目标工程新鲜网络身份核验，再验证 typed 写入、保存重开和连通性回读。",
+    "保持 M4 的通用设计范围，补齐任意拓扑、过孔、覆铜、分层与多网络模块的适用域证据；取得首个四层电源项目后再做案例验收。"
+  ]
+}

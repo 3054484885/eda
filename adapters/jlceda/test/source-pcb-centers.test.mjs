@@ -129,6 +129,9 @@ test('route planner only migrates a closed two-terminal top-layer line chain',()
  const blockedPlacement=planRelativePlacement(blockedPrep,target,run);
  const blocked=planRoutes(blockedPrep,blockedPlacement,run(blockedPrep.request),run);
  assert.equal(blocked.nets.find(n=>n.name==='GND')?.reason,'external-pads');
+ const blockedMapping=applyPcbNetMapping(blocked,[]);
+ assert.equal(blockedMapping.target_net_mapping,'incomplete');
+ assert.equal(blockedMapping.net_mapping.reason,'no-route-candidates');
 });
 
 test('PCB net mapping is explicit, unique and incomplete until every candidate is covered',()=>{
@@ -142,6 +145,19 @@ test('PCB net mapping is explicit, unique and incomplete until every candidate i
  assert.equal(applyPcbNetMapping(plan,mapping).net_mapping.state,'candidate');
  assert.equal(applyPcbNetMapping(plan,[]).target_net_mapping,'incomplete');
  assert.equal(applyPcbNetMapping(plan,[]).net_mapping.state,'incomplete');
+ const noCandidates={...plan,nets:[{name:'GND',reason:'external-pads',segments:[],regenerate:[]}]};
+ const rejectedEmpty=applyPcbNetMapping(noCandidates,[]);
+ assert.equal(rejectedEmpty.target_net_mapping,'incomplete');
+ assert.equal(rejectedEmpty.net_mapping.state,'incomplete');
+ assert.equal(rejectedEmpty.net_mapping.reason,'no-route-candidates');
+ assert.deepEqual(rejectedEmpty.net_mapping.extra,[]);
+ const rejectedWithExtra=applyPcbNetMapping(noCandidates,[{source:'VCC',target:'VCC_OUT',basis:'explicit'}]);
+ assert.equal(rejectedWithExtra.target_net_mapping,'incomplete');
+ assert.deepEqual(rejectedWithExtra.net_mapping.extra,['VCC']);
+ assert.equal(rejectedWithExtra.net_mapping.reason,'no-route-candidates');
+ const emptyPlan=applyPcbNetMapping({...plan,nets:[]},[]);
+ assert.equal(emptyPlan.target_net_mapping,'incomplete');
+ assert.equal(emptyPlan.net_mapping.reason,'no-route-candidates');
  assert.throws(()=>parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'A',basis:'x'},{source:'GND',target:'B',basis:'x'}]}),/Ambiguous/);
  assert.throws(()=>parsePcbNetMapping({schema_version:1,mappings:[{source:'GND',target:'',basis:'x'}]}),/text/);
 });

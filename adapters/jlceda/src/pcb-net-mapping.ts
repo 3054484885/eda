@@ -28,6 +28,8 @@ export function parsePcbNetMapping(value:unknown):Mapping[]{
 export function applyPcbNetMapping(plan:RoutePlan,mappings:Mapping[]|null){
  const candidates=plan.nets.filter(n=>n.reason===null).map(n=>n.name);
  if(!mappings)return {...plan,net_mapping:{state:'not-provided',mappings:[]}};
+ if(!candidates.length)return {...plan,target_net_mapping:'incomplete',net_mapping:{state:'incomplete',mappings,
+  missing:[],extra:mappings.map(m=>m.source),reason:'no-route-candidates'}};
  const bySource=new Map(mappings.map(m=>[m.source,m]));
  const missing=candidates.filter(name=>!bySource.has(name));
  const extra=mappings.filter(m=>!candidates.includes(m.source)).map(m=>m.source);
