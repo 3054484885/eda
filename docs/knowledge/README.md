@@ -154,6 +154,27 @@ python scripts/evidence_base.py search "query" --query-vector artifacts/query-ve
 
 ## 工程快照与恢复
 
+### 摄取完整的嘉立创 EDA 专业版工程
+
+对立创开源社区或用户提供的完整 `.eprj3` 文件夹，优先使用项目摄取入口。它会校验唯一 manifest、完整文件清单、来源和许可证，将字节快照写入不可变基座，并在 D/F 盘指定位置生成 `project-intake-v1` JSON 收据。请先从嘉立创 EDA 专业版保存并导出完整工程目录；不要只给 `.eprj3` manifest。来源许可证无法确认时明确写 `unknown`，不要根据平台或文件名猜测。
+
+在 no-profile PowerShell 中执行，并先加载项目环境，确保临时目录和缓存留在 D 盘：
+
+```powershell
+Set-Location 'D:\eda agent'
+. .\scripts\project-env.ps1
+python scripts/project_intake.py 'D:\eda-projects\完整工程目录' `
+  --knowledge-root 'D:\eda agent\knowledge' `
+  --uri 'https://oshwhub.com/你的项目页面' `
+  --license unknown `
+  --retrieval downloaded `
+  --output 'D:\eda agent\artifacts\project-intake\电源工程.json'
+```
+
+`--retrieval` 可填 `user-supplied`、`local-copy`、`downloaded` 或 `unknown`；`--source-revision` 和 `--published-at` 只在来源确实提供时填写。输出必须位于 D/F 盘，且不能放在源工程目录内或覆盖已有收据。脚本会拒绝工程目录变化、符号链接和多个/缺失 `.eprj3` manifest。生成的 `four_layer_state` 仍为 `unknown`，直到嘉立创宿主独立读取层叠；快照成功只证明字节和来源可追溯，不证明工程连通、DRC、模块识别或功能正确。
+
+低层 `snapshot-project` 仍可用于仅归档工程字节的兼容场景；它不会生成上述摄取收据。完成导入后如需检索工程文本，依旧按下方步骤重建索引并运行 `doctor`。
+
 ```powershell
 python scripts/evidence_base.py snapshot-project path/to/完整工程目录 --uri project://my-board
 python scripts/evidence_base.py index
