@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-CHECKPOINT",
+  "title": "M4.1-A1 来源闭包与跨文档 lineage 阶段检查点",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "汇总来源封装审计、PCB↔原理图 lineage 只读审计和 A1 准入状态；本检查点不执行 EDA 写入、目标库迁移、PCB 复制、仿真或 DRC 验收。",
+  "work_completed": [
+    "完成完整 RA6E2 EPRJ3 sibling 快照范围内 U1/H2 的 Device、Symbol、Footprint source locator 只读审计。",
+    "完成 PCB1、PCB1_1、PCB2、PCB3 与 Schematic1/Schematic2 的 manifest/profile board UUID 关系审计，并区分 observed binding 与 validated lineage。",
+    "确认 PCB2↔Schematic1、PCB3↔Schematic2 具有 observed board UUID 一致性；PCB1/PCB1_1 的空 board/source/parent_uuid 保持 unknown。",
+    "确认当前 A1 仍不能把同号 pin/pad、ENET 属性、文件邻近、几何相似或 UUID 存在升级为工程验证。",
+    "已形成独立机器可读和 Markdown 阶段报告，便于后续 agent 查询、继承和复核。"
+  ],
+  "problems": [
+    "source pin 到 physical pad 的逐脚映射、完整 pad 几何/层信息和逐网 netlist 尚未闭合。",
+    "完整 EPRJ3 隐藏/层次网络和 design-wide coverage 尚未由同一可审计来源证据证明。",
+    "PCB 与原理图的精确 revision lineage 尚未证明；board UUID 相等只属于 observed corroboration。",
+    "Schematic1/P1.esch2 与 Simulation2/NGspice1.esch2 存在解析失败，限制对象级闭包。",
+    "fresh-process save/close/reopen、依赖闭包、pin-pad 回读、DRC/ERC 基线和变化解释尚未完成。"
+  ],
+  "solutions": [
+    "继续采用完整 EPRJ3 snapshot、文件哈希、document UUID/type、revision、source locator 和 parser status 分层记录。",
+    "将 A1 准入状态保持 blocked；任何必需证据缺失、修订不一致、解析失败或边界不明时 fail closed。",
+    "把 board UUID 关系作为 observed evidence，禁止替代精确 revision、逐脚逐网或宿主回读证据。",
+    "优先补齐 source locator、coverage evidence、pin/pad declaration candidate 和 fresh-process readback，再决定是否允许进入 M4.1-B。"
+  ],
+  "validation": [
+    "stage_feedback.py check 已通过；该检查只验证报告结构，不证明工程事实或 AI 准确率。",
+    "本检查点引用的 A1.4 footprint audit 与 A1 lineage audit 均为只读审计，未修改原始 EDA 工程。",
+    "当前状态仍为 blocked/candidate，engineering_verified=false；未声称 DRC/ERC、制造可行性、仿真通过或工程功能正确。"
+  ],
+  "remaining_limits": [
+    "M4.1-A1 尚未退出；M4.1-B 目标库依赖闭包、M4.1-C/D 写入与 fresh readback、M4.1-E/F 四层电源 intake 均不得因本检查点启动。",
+    "论文映射仅作为证据分层、来源回链、混合检索和上下文控制的设计依据；本节点未复现论文模型或报告准确率。",
+    "未公开原始授权工程、私有运行记录、缓存或模型文件。"
+  ],
+  "research_basis": [
+    "DocEDA：保持文档、器件、版面、引脚、网络、拓扑和来源 locator 分层并可回链。",
+    "Hardware Descriptions：保留厂商字段、修订、source hash、公共字段和解析状态，适配器不替代公共证据合同。",
+    "MuaLLM：后续检索候选必须回到原图/原文；当前 A1 只读审计没有把检索命中当工程正确。",
+    "BEIR 与 Lost in the Middle：后续检索需冻结 qrels/盲测并控制证据长度与位置；本检查点没有检索效果结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1.4-FOOTPRINT-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-A1-LINEAGE.json",
+    "docs/progress/2026-12-15-M4.1-N3-SOURCE-CLOSURE-GATE-REVIEW.json",
+    "docs/progress/2026-12-15-M4.1-N3-SOURCE-CLOSURE-INPUT.json"
+  ],
+  "next_goals": [
+    "补齐 U1/H2 source pin inventory、footprint pad inventory 与 declaration candidate 的可审计 JSON 记录，同时保持 mapping=not-verified。",
+    "修复或隔离解析失败输入，形成 design-wide coverage evidence；无法修复则保留 blocked/unknown。",
+    "建立 PCB2/PCB3 对应原理图的精确 revision 检查和空 board lineage 的明确未知记录。",
+    "在隔离副本中完成嘉立创 EDA fresh-process readback 设计与证据采集，但在 A1 准入前不执行目标工程写入。",
+    "A1 blocker 清零后再由主代理审查 M4.1-B 目标库依赖闭包；未清零则发布下一次 blocked checkpoint。"
+  ]
+}
