@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-SCOPED-READONLY",
+  "title": "M4.1-A1：RA6E2 完整目录的离线只读分区",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "只读解析原始目录，核对排除项身份；不改变宿主、迁移或证据基座绑定入口。",
+  "work_completed": [
+    "新增 source-project-cli 的 --analysis scoped-readonly，输出单独的 scoped-observation 类型；完整库存、已绑定文档、只核验身份文档、辅助文件及清单均可区分。",
+    "同一固定 RA6E2 原件回放：21 个文件，共 11,818,164 字节，逐项与原下载回执一致且互斥分区无漏项。7 个普通设计文件绑定（两组普通原理图、两页、两块已归属 PCB 和一份拼板）；6 个只绑定身份（两组仿真、两张仿真页、两块未归属 PCB）；另有清单 1 个、辅助文件 7 个。"
+  ],
+  "problems": [
+    "原严格入口拒绝非空 simSchematics，且 NGspice 页的嵌入符号 PART 有 null ticket；两块独立 PCB 没有板归属。删改这些文件会破坏同修订证据链。原件 blockSymbols 确认为空。"
+  ],
+  "solutions": [
+    "仿真组和页核查精确路径、键与 UUID、父组、DOCHEAD/META 以及页类型；其余仿真内容保留原字节且不进入电气绑定。独立 PCB 必须同时在清单及 META 中明确为空归属与空父项；不推断归板。",
+    "沿用原始快照和 D 盘回执，保留一份完整回放报告及两份测试日志。未新建派生工程或重复下载；第三方完整报告及源文件不纳入 Git。"
+  ],
+  "validation": [
+    "真实固定原件：scoped-project-observation.json 的 SHA-256 为 8517a933b5a4610c7653a487cf4b8bbbf02f2482ccde865238dde2f3a1ec83fc；原严格 observeProject 对同一文件集仍报告 Unsupported profile section simSchematics。",
+    "适配器 493/493 通过；新增回归检查错身份、错父组、错类型、未知板、缺文件、漏登记和额外主记录等。Python 629 项，627 通过、2 跳过。运行复核发现独立 PCB 的标题也应对账，并在类型及运行时阻止范围报告进入严格业务入口；两项已补反例。"
+  ],
+  "remaining_limits": [
+    "只读报告目前不接入宿主、业务端点分析或 Python 的 v1 不可变观察绑定。没有原生 ENET、模块边界、pin-pad、DRC 或电气验证。未运行 EDA；A/B 未放行，C/D 未开始。",
+    "排除项的身份一致不证明仿真内容可解释或能运行；RA6E2 为 A/B 验证候选，不能代替用户选定的 E/F 四层电源项目。角色审查是 AI 审查；本节点未核实 GitHub CI。"
+  ],
+  "research_basis": [
+    "DocEDA 与 Hardware Descriptions 为证据分层与厂商适配提供设计参考。本节点验证文件身份、覆盖和范围约束，未复现论文模型，也未测量识别准确率。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-work-package-plan.md"],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project.ts", "adapters/jlceda/src/source-project-cli.ts", "adapters/jlceda/src/source-context.ts", "adapters/jlceda/test/source-project-readonly.test.mjs",
+    "docs/progress/2026-12-15-M4.1-A1-RA6E2-SOURCE-COMPATIBILITY.md"
+  ],
+  "next_goals": [
+    "审查并实现专门用于隔离宿主 page-readonly 的板/页限定准入。显式绑定 RA6E2 的地奇星RA6E2 板与 Schematic1/P1，同时保留所有排除项；不改迁移和导入的严格门禁。",
+    "准入后串行启动 D 盘隔离 4.1.128，保留双采样原始 ENET、页与工程身份、原件前后摘要及退出回执，再定位候选模块并逐脚逐网检查。"
+  ]
+}

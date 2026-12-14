@@ -14,7 +14,60 @@ export function safeSegment(value:unknown):string {
 }
 interface Expected {path:string;doc_type:string;uuid:string;board:string|null;parent:string|null}
 
-export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buffer>) {
+interface Excluded extends Expected {
+  reason:'simulation-not-analyzed'|'unassigned-pcb-not-analyzed';
+  title:string;
+  simType?:number;
+}
+
+// Audit structural identity only. Non-DOCHEAD and non-primary-META payloads
+// are never interpreted, and cannot become electrical evidence.
+function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
+  const rows=new TextDecoder('utf-8',{fatal:true}).decode(bytes).split('\n');
+  if(rows.length>100001) throw new Error('Simulation identity scan exceeds record limit');
+  const identities=new Set<string>();
+  let current=false, headLine=0, metaLine=0;
+  const parse=(value:string):ObjectValue=>{
+    JSON.parse(value);
+    const payload=parseEnvelope('{"ok":true,"value":'+value+'}');
+    if(!object(payload)) throw new Error('Invalid simulation identity object');
+    return payload;
+  };
+  for(const [index,raw] of rows.entries()) {
+    const row=raw.endsWith('\r')?raw.slice(0,-1):raw;
+    if(row.trim()==='') continue;
+    const sep=row.indexOf('||');
+    if(sep<0) throw new Error('Invalid simulation row envelope');
+    const shell=parse(row.slice(0,sep));
+    if(!text(shell.type)||['EDIT_HEAD','DELETE_DOC'].includes(shell.type)) throw new Error('Unsupported simulation control row');
+    if(shell.type!=='DOCHEAD'&&!(current&&(shell.type==='META'||shell.id==='META'))) continue;
+    const validTicket=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+    if(Object.keys(shell).some(key=>!['type','id','ticket','client','firstTicket'].includes(key))||
+      (Object.hasOwn(shell,'ticket')&&!validTicket(shell.ticket))||
+      (Object.hasOwn(shell,'firstTicket')&&!validTicket(shell.firstTicket))||
+      (Object.hasOwn(shell,'client')&&!text(shell.client))) throw new Error('Invalid simulation identity shell');
+    const hasTrailer=row.length>sep+2&&row.endsWith('|');
+    if(!hasTrailer&&index!==rows.length-1) throw new Error('Invalid simulation identity terminator');
+    const payload=parse(row.slice(sep+2,hasTrailer?-1:undefined));
+    if(shell.type==='DOCHEAD') {
+      if(Object.hasOwn(shell,'id')||!text(payload.uuid)||!text(payload.docType)||!text(payload.client)||identities.has(payload.uuid)) throw new Error('Invalid or duplicate simulation DOCHEAD');
+      identities.add(payload.uuid);
+      current=!['SYMBOL','FOOTPRINT','DEVICE','BLOB'].includes(payload.docType);
+      if(current) {
+        if(headLine||payload.docType!==entry.doc_type||payload.uuid!==entry.uuid) throw new Error('Simulation DOCHEAD mismatch');
+        headLine=index+1;
+      }
+    } else {
+      if(metaLine||shell.type!=='META'||shell.id!=='META'||!validTicket(shell.ticket)||payload.title!==entry.title||
+        (entry.doc_type==='SIMULATION'&&(payload.simSchematic!==entry.parent||payload.docType!==entry.simType))) throw new Error('Simulation META mismatch');
+      metaLine=index+1;
+    }
+  }
+  if(!headLine||!metaLine) throw new Error('Missing simulation DOCHEAD or META');
+  return {head_line:headLine,meta_line:metaLine};
+}
+
+function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean) {
   safeSegment(manifestPath);
   if(!manifestPath.endsWith('.eprj3')) throw new Error('Explicit .eprj3 manifest required');
   if(files.size<1||files.size>512) throw new Error('Project file count outside 1..512');
@@ -35,7 +88,7 @@ export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buf
   const map=(name:string):ObjectValue=>{
     const result=profile[name]; if(!object(result)) throw new Error('Missing profile map '+name); return result;
   };
-  for(const name of ['blockSymbols','simSchematics','simulations']) {
+  for(const name of scoped?['blockSymbols']:['blockSymbols','simSchematics','simulations']) {
     if(Object.hasOwn(profile,name)&&(!object(profile[name])||Object.keys(profile[name]).length>0)) throw new Error('Unsupported profile section '+name);
   }
   const boards=map('boards'),schematics=map('schematics'),sheets=map('sheets'),pcbs=map('pcbs'),panels=map('panels');
@@ -46,13 +99,31 @@ export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buf
   const identities=new Set<string>();
   const remember=(id:string)=>{if(identities.has(id)) throw new Error('Duplicate primary project UUID');identities.add(id);};
   for(const [id,value] of Object.entries(boards)) {validateEntry(id,value);remember(id);}
-  const expected:Expected[]=[], expectedPaths=new Set<string>();
-  const add=(entry:Expected)=>{
+  const expected:Expected[]=[], exclusions:Excluded[]=[], expectedPaths=new Set<string>();
+  const reserve=(entry:Expected)=>{
     remember(entry.uuid);
     const folded=entry.path.toLowerCase();
     if(expectedPaths.has(folded)) throw new Error('Duplicate mapped project path');
-    expectedPaths.add(folded);expected.push(entry);
+    expectedPaths.add(folded);
   };
+  const add=(entry:Expected)=>{reserve(entry);expected.push(entry);};
+  const exclude=(entry:Excluded)=>{reserve(entry);exclusions.push(entry);};
+  if(scoped) {
+    const groups=Object.hasOwn(profile,'simSchematics')?map('simSchematics'):{};
+    const pages=Object.hasOwn(profile,'simulations')?map('simulations'):{};
+    for(const [uuid,value] of Object.entries(groups)) {
+      const entry=validateEntry(uuid,value),title=safeSegment(entry.title);
+      if(Object.hasOwn(entry,'board')) throw new Error('Simulation group board unsupported');
+      exclude({path:`sch/${title}/${title}.ecfg`,doc_type:'SIMULATION_SCH',uuid,board:null,parent:null,title,reason:'simulation-not-analyzed'});
+    }
+    for(const [uuid,value] of Object.entries(pages)) {
+      const entry=validateEntry(uuid,value),title=safeSegment(entry.title),parent=entry.simSchematic;
+      if(!text(parent)||!Object.hasOwn(groups,parent)) throw new Error('Unknown simulation parent');
+      if((entry.docType!==8&&entry.docType!==9)||Object.hasOwn(entry,'board')) throw new Error('Unsupported simulation page profile');
+      const group=safeSegment((groups[parent] as ObjectValue).title);
+      exclude({path:`sch/${group}/${title}.esch2`,doc_type:'SIMULATION',uuid,board:null,parent,title,simType:entry.docType,reason:'simulation-not-analyzed'});
+    }
+  }
   const boardOf=(entry:ObjectValue):string=>{
     if(!text(entry.board)||!Object.hasOwn(boards,entry.board)) throw new Error('Unknown board reference');
     return entry.board;
@@ -71,6 +142,11 @@ export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buf
   for(const [uuid,value] of Object.entries(pcbs)) {
     const entry=validateEntry(uuid,value);
     if(Object.hasOwn(entry,'parent_uuid')&&entry.parent_uuid!=='') throw new Error('Nested PCB parent unsupported');
+    if(scoped&&entry.board===''&&entry.parent_uuid==='') {
+      const title=safeSegment(entry.title);
+      exclude({path:`pcb/${title}.epcb2`,doc_type:'PCB',uuid,board:null,parent:null,title,reason:'unassigned-pcb-not-analyzed'});
+      continue;
+    }
     add({path:`pcb/${safeSegment(entry.title)}.epcb2`,doc_type:'PCB',uuid,board:boardOf(entry),parent:null});
   }
   for(const [uuid,value] of Object.entries(panels)) {
@@ -88,6 +164,22 @@ export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buf
     }
     return {...entry,observation};
   });
+  const excluded=exclusions.map(({title,simType,...entry})=>{
+    try {
+      const bytes=files.get(entry.path);
+      if(!bytes?.length) throw new Error('Missing excluded source');
+      let identity:{head_line:number;meta_line:number};
+      if(entry.reason==='unassigned-pcb-not-analyzed') {
+        const primary=observeSource(bytes).documents.filter(d=>!['SYMBOL','FOOTPRINT','DEVICE','FONT'].includes(d.doc_type));
+        const doc=primary[0];
+        if(primary.length!==1||!doc||doc.doc_type!=='PCB'||doc.uuid!==entry.uuid) throw new Error('Unassigned PCB DOCHEAD mismatch');
+        const meta=doc.atoms.filter(a=>a.type==='META'&&!a.deleted),row=meta[0];
+        if(meta.length!==1||!row||row.id!=='META'||row.data?.title!==title||row.data?.board!==''||row.data?.parent!=='') throw new Error('Unassigned PCB META mismatch');
+        identity={head_line:doc.start_line,meta_line:row.line};
+      } else identity=observeSimulationIdentity(bytes,{...entry,title,...(simType===undefined?{}:{simType})});
+      return {...entry,manifest_title:title,...(simType===undefined?{}:{manifest_doc_type:simType}),...identity,bytes:bytes.length,sha256:sha(bytes)};
+    } catch(error) { throw new Error('Excluded design identity failed: '+entry.path+': '+(error instanceof Error?error.message:String(error))); }
+  });
   // Unmapped source files cannot disappear from reported coverage. Ancillary files
   // remain inventoried, but unknown design extensions prevent a supported report.
   const auxiliary=[];
@@ -96,13 +188,29 @@ export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buf
     if(/\.(eprj3|esch2|epcb2|epan2|ecfg)$/i.test(path)||/^(sch|pcb|panel)\//i.test(path)) throw new Error('Unmapped project design file: '+path);
     auxiliary.push(path);
   }
-  return {schema_version:1,kind:'jlceda-source-project-observation',manifest_path:manifestPath,manifest,
+  return {manifest_path:manifestPath,manifest,excluded,
     inventory:[...files].map(([path,bytes])=>({path,bytes:bytes.length,sha256:sha(bytes)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0),
     bindings,auxiliary_files:auxiliary.sort(),
-    summary:{state:'observed-supported-folder',files:files.size,bytes:total,bound_documents:bindings.length,
+    summary:{files:files.size,bytes:total,bound_documents:bindings.length,
       host_verification:'not-run',electrical_verification:'not-run',connectivity:'not-inferred'},
     limits:['Folder-profile naming subset only; unsupported design categories, unmapped sources and identity conflicts reject.',
       'Manifest board/page membership is a source claim, not verified electrical connectivity or host state.',
       'Embedded libraries stay file scoped; no cross-file inheritance, instance transforms, pin-pad matching or module certification.',
       'Inventory is an observation, not an atomic project snapshot; preserve original folder with existing snapshot-project ingestion.']};
+}
+
+/** Existing strict project gate used by business and host callers. */
+export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buffer>) {
+  const {excluded:_,summary,...report}=observeFolder(manifestPath,files,false);
+  return {schema_version:1,kind:'jlceda-source-project-observation' as const,...report,
+    summary:{state:'observed-supported-folder',...summary}};
+}
+
+/** Explicit static coverage report, not accepted as a full v1 observation. */
+export function observeProjectReadOnly(manifestPath:string, files:ReadonlyMap<string,Buffer>) {
+  const {excluded,summary,limits,...report}=observeFolder(manifestPath,files,true);
+  return {schema_version:1,kind:'jlceda-source-project-scoped-observation' as const,...report,
+    excluded_design_files:excluded,
+    summary:{state:'observed-scoped-folder',...summary,excluded_design_files:excluded.length},
+    limits:[...limits,'Excluded design files are identity-bound bytes only, with no simulation, PCB or electrical conclusions. This report cannot authorize host operations or migration.']};
 }
