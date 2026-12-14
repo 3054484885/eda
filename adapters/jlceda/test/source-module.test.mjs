@@ -203,11 +203,14 @@ test('module endpoint CLI consumes a complete EPRJ3 folder using the same source
   await writeFile(join(schDir,'P1.esch2'),sourceText([symbol,page]));
   const cli=fileURLToPath(new URL('../build/source-endpoints-cli.js',import.meta.url));
   const kernel=fileURLToPath(new URL('../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe',import.meta.url));
-  const call=spawnSync(process.execPath,[cli,'--input',root,'--page','p','--kernel',kernel,'--components','["a"]','--output',report],
+  const call=spawnSync(process.execPath,[cli,'--input',root,'--page','p','--kernel',kernel,'--components','["a"]','--discover-modules','source-contact-v1','--output',report],
    {cwd:directory,encoding:'utf8',windowsHide:true,timeout:30000});
   assert.equal(call.status,0,call.stdout+'\n'+call.stderr);
   const out=JSON.parse(await readFile(report,'utf8'));
   assert.equal(out.module.selection.component_ids[0],'a');
+  assert.equal(out.module_candidates.kind,'jlceda-source-module-candidate-discovery');
+  assert.equal(out.module_candidates.summary.functional_recognition,'not-run');
+  assert.ok(out.module_candidates.candidates.length>0);
   assert.equal(out.module.assessment.electrical_closure,'not-verified');
   assert.equal(out.electrical_connectivity,'not-verified');
   assert.equal(out.host_verification,'not-run');

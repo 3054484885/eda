@@ -213,3 +213,5 @@ T05-B 已完成有限规则消费链的操作内验证优化与真实冻结/恢�
 2026-12-14 [EDA-MIXED-ASSEMBLY](../progress/2026-12-14-EDA-MIXED-ASSEMBLY.md)：模块组装扩展新建子集与已有全部空脚器件，新鲜Source/网表完整绑定后先预检；真实30实验保存重开匹配，仍DRC false。已有工作网、外部端口与跨工程库继续待验，不关闭M4。
 
 2026-12-14 EDA-LIBRARY-EXPORT-PROBE推进M4：[官方库导出探测](../eda/device-library-export-probe-v1.md)完成固定入口和未验证归档状态隔离；真实31至34均在器件读取失败，源工程未变。导出及跨工程迁移未验收，见[阶段反馈](../progress/2026-12-14-EDA-LIBRARY-EXPORT-PROBE.md)。
+
+2026-12-14 SOURCE-MODULE-DISCOVERY推进K01/M4：[来源图候选发现](../eda/source-module-discovery-v1.md)提供无需手选器件的CLI入口，按同一WIRE的实际几何分量产生区域/邻域候选，保留孤立器件与完整边界上下文。真实历史工程产生一个两器件候选，功能识别未执行。下一步以同源导出网表核查候选逐脚边界，再接作者/手册功能证据和宿主复用；不关闭自动模块理解、四层PCB或完整赛题。

@@ -54,3 +54,5 @@ EDA-R14 新增 [严格源码预检](../../docs/eda/source-preflight-adapter.md)�
 2026-12-14 扩展 [来源端点/模块 CLI](../../docs/eda/source-endpoints-v2.md)：`build/source-endpoints-cli.js --input` 现支持 `.epru` 或完整 `.eprj3` 文件夹；文件夹直接使用现有 `observeProject`、边界/来源检查、C++端点内核及模块提取器，不生成虚构EPRU或第二套解析器。仅真实历史样板验证了文件夹解析/候选路径，所选组件没有引脚和导线，模块复用仍未证明；真实四层电源工程、独立网表闭合、目标库匹配和宿主持久化继续待验。
 
 2026-12-12 新增 [工程源与导出网表对账](../../docs/eda/source-netlist-observation-v1.md)：完整文件夹工程配合显式 `.enet` 及 board UUID，通过 `build/source-project-cli.js --analysis netlist --enet ... --board ...` 运行。相同 Unique ID 仅用于待比较分组；库身份缺测或声明冲突阻止引脚/焊盘关联，候选保留两侧来源与精确网络声明。仍未认证导出工程身份、器件 pin-map、实体连接、自动模块迁移或宿主持久化。
+
+2026-12-14 新增[来源图模块候选发现](../../docs/eda/source-module-discovery-v1.md)：source-endpoints-cli 可选 --discover-modules source-contact-v1，从同一 WIRE 的具体几何分量产生候选，无需先手选组件。保留歧义/孤立及外部上下文；不是功能识别或自动迁移验收。
