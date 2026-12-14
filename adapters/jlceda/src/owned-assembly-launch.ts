@@ -19,8 +19,9 @@ function canonicalD(value: string) {
   return path.resolve(value);
 }
 const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: hash(bytes)}));
-export async function launchOwnedAssembly(options: {sourceManifest: string; requestFile: string; runtimeRoot: string; outputRoot: string; timeoutMs?: number; operation?: 'assembly' | 'library-export' | 'project-export'}) {
+export async function launchOwnedAssembly(options: {sourceManifest: string; requestFile: string; runtimeRoot: string; outputRoot: string; timeoutMs?: number; operation?: 'assembly' | 'library-export' | 'project-export'; diagnosticLogLevel?: 'trace'}) {
   const operation = options.operation ?? 'assembly';
+  if (options.diagnosticLogLevel !== undefined && options.diagnosticLogLevel !== 'trace') throw Error('Unsupported diagnostic log level');
   if (!['assembly', 'library-export', 'project-export'].includes(operation)) throw Error('Unsupported owned operation');
   const sourceManifest = canonicalD(options.sourceManifest), sourceRoot = path.dirname(sourceManifest);
   const requestFile = canonicalD(options.requestFile), runtimeRoot = canonicalD(options.runtimeRoot);
@@ -76,7 +77,7 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
       EDA_OWNED_PROJECT_MANIFEST: path.join(target, path.basename(sourceManifest)), EDA_OWNED_PROJECT_UUID: projectId,
       EDA_OWNED_PAGE_UUID: request.page.page_uuid, EDA_OWNED_ASSEMBLY_REQUEST: path.join(root, 'request.json'),
       EDA_OWNED_LIBRARY_REQUEST: path.join(root, 'request.json'), EDA_OWNED_PROJECT_REQUEST: path.join(root, 'request.json'),
-      TEMP: path.join(root, 'temp'), TMP: path.join(root, 'temp'), TMPDIR: path.join(root, 'temp')};
+      TEMP: path.join(root, 'temp'), TMP: path.join(root, 'temp'), TMPDIR: path.join(root, 'temp'), ...(options.diagnosticLogLevel ? {EDA_OWNED_HOST_LOG_LEVEL: options.diagnosticLogLevel} : {})};
     const processResult = await runOwnedChild(() => {
       child = spawn(exe, ['--user-data-dir=' + path.join(root, 'userData'), '--crash-dumps-dir=' + path.join(root, 'crashDumps'),
         '--log-file=' + path.join(root, 'logs/chromium.log'), '--no-first-run', '--disable-breakpad'],

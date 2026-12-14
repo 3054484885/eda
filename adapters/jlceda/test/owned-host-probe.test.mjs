@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, configureOfflineSchemes, checkConfigPaths, inspectHost} = require('../build/owned-host-probe.cjs');
+const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, configureOfflineSchemes, checkConfigPaths, configureOwnedTraceLog, inspectHost} = require('../build/owned-host-probe.cjs');
 
 test('promise origin diagnostics observe rejections and stop without rewriting promises',async()=>{
   const {tracePromiseOrigins}=require('../build/owned-host-probe.cjs');
@@ -150,5 +150,19 @@ test('host inspection always disposes after path/doctor failure and rejects acti
     assert.equal(result.active_after_dispose,false);
     assert.deepEqual(result.doctor,{endpoint:'unknown',resultChannel:null});
     assert.equal(result.design_write,undefined); // No inferred design/bridge success.
+  } finally {f.cleanup();}
+});
+
+test('owned trace logging is explicit, bounded, and config-preserving',()=>{
+  const f=fixture();
+  try {
+    const configPath=path.join(f.root,'documents','config.json');
+    fs.writeFileSync(configPath,JSON.stringify({type:'OFFLINE',logEnable:false,logLevel:'warn',custom:'keep'}));
+    assert.equal(configureOwnedTraceLog(f.root,configPath,undefined),false);
+    assert.equal(JSON.parse(fs.readFileSync(configPath,'utf8')).logLevel,'warn');
+    assert.throws(()=>configureOwnedTraceLog(f.root,configPath,'debug'),/Only explicit trace/);
+    assert.equal(configureOwnedTraceLog(f.root,configPath,'trace'),true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(configPath,'utf8')),{type:'OFFLINE',logEnable:true,logLevel:'trace',custom:'keep'});
+    assert.throws(()=>configureOwnedTraceLog(f.root,f.root+'-escape/config.json','trace'));
   } finally {f.cleanup();}
 });

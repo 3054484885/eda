@@ -10,18 +10,22 @@
     "复核两次导入的所有者离线回执：原始ELIBZ2与目标工程导出、器件/符号/封装映射、实例属性与引脚投影均有记录；save_authorized、engineering_verified、fresh_process_verified均保持false。",
     "复核66/67两份独立工程启动记录的官方EPRO2/EPRU：131条记录相同，10处DOCHEAD client/version/updateTime字段变化，其他记录差异为零；比较工具明确标记save_authorization=false。",
     "在独立专业版进程对完整EPRJ3副本执行只读EPRO2导出；EPRU 102条记录含重映射后的device/symbol/footprint UUID引用，原UUID未出现；归档仍未做语义等价、依赖闭包或工程正确性认证。",
-    "第二个独立专业版进程的官方只读页面回执捕获SCH_Netlist.getNetlist(\"JLCEDA\")与源码器件/画布双样本；R1的Device/Symbol/Footprint映射与原映射一致，网表观察到1个组件、2个引脚且脚1/2均为net空字符串。"
+    "第二个独立专业版进程的官方只读页面回执捕获SCH_Netlist.getNetlist(\"JLCEDA\")与源码器件/画布双样本；R1的Device/Symbol/Footprint映射与原映射一致，网表观察到1个组件、2个引脚且脚1/2均为net空字符串。",
+    "追查4.1.128宿主源码与本次UI控制台：观察到 Fetch Category List Error；静态路由显示分类GET进入本地分类服务/SQLite查询，宿主请求finally异步关闭ctx.db连接。运行回执未记录请求path、HTTP状态或SQLite打开目标，因此只形成待验证假设，不归因于缺目录或dispose时序。",
+    "新增显式、隔离的EDA_OWNED_HOST_LOG_LEVEL=trace诊断开关：仅允许trace，仅修改本次D盘隔离config.json，默认不启用；适配器回归测试408/408通过。"
   ],
   "problems": [
     "55/61报告的保存与重开属于同一宿主工作流回读，所有者回执没有授权独立新进程认证；当前证据不能证明从干净目标环境可重复重建并绑定该库。",
     "两次EPRU导出仅证明归档记录结构可对账；DOCHEAD修订字段变化使归档字节哈希不同，不能把同一记录数或非头字段相等解释为项目内容等价或工程通过。",
     "仍缺3D/模型依赖闭包、物理引脚到焊盘核验、完整目标工程库状态、独立进程打开后网表回读及DRC/DFM证据。",
-    "第二个独立读回进程在已捕获官方SDK握手之后以退出码134结束，probe-result报告SQLITE_CANTOPEN；因此该运行整体失败，不能升级fresh_process_verified。netlist双样本相等但atomic_snapshot=false，两个引脚空网也不说明intentional NC。"
+    "第二个独立读回进程在已捕获官方SDK握手之后以退出码134结束，probe-result报告SQLITE_CANTOPEN；因此该运行整体失败，不能升级fresh_process_verified。netlist双样本相等但atomic_snapshot=false，两个引脚空网也不说明intentional NC。",
+    "trace复测未重现SQLITE_CANTOPEN；配置字段已写入trace但官方日志仍落在warn目录，未取得请求URL、method、path或SQLite打开目标，因此不能把该开关或本次干净退出解释为根因修复。"
   ],
   "solutions": [
     "保留严格映射门禁与owner回执的三个false状态；不把UUID映射候选、同进程重开或离线比较分数升级为可复用内容等价。",
     "将同进程保存重开、EPRU结构对账、跨进程导入认证作为不同证据等级记录，下一步先建立隔离副本独立启动/导出/回读链路。",
-    "把宿主进程失败和握手内已经捕获的只读观察分开记录；以独立重映射ID、source primitive及逐脚netlist记录形成局部证据，同时保留fresh_process_verified、archive_identity_verified、migration_ready与engineering_verified为false。"
+    "把宿主进程失败和握手内已经捕获的只读观察分开记录；以独立重映射ID、source primitive及逐脚netlist记录形成局部证据，同时保留fresh_process_verified、archive_identity_verified、migration_ready与engineering_verified为false。",
+    "以全新D盘输出目录运行同一工程：PID 42296干净退出，source_unchanged=true；日志观察到/api/v5/devices、components的remap UUID查询返回数据未找到，并记录OVERLAPPIN fatal和CHECKFLOATPIN告警，保留为诊断证据，不升级为工程通过。"
   ],
   "validation": [
     "55：.runtime/lceda-4128-library-import-55/supervisor-result.json报告saved-closed-reopened-import-matched、源文件不变；owner-import-evidence-v3.json与owner-reopened-evidence-v3.json均报告save_authorized=false、fresh_process_verified=false。",
@@ -31,14 +35,17 @@
     "独立归档导出：.runtime/m4-remapped-independent-export-20261214-01/supervisor-result.json为project-archive-exported-unverified，pid 42340，source_unchanged=true；EPRO2 SHA-256 1e73440fb8c716793dc19c29c0ad327a3e38f16012dd0721dc8974c03cad690d。",
     "归档字节观察：.runtime/m4-remapped-independent-export-20261214-01/archive-remap-reference-observation.json，102条EPRU记录、1个COMPONENT、2个PIN；映射UUID出现次数device 2、symbol 4、footprint 3；观察报告SHA-256 7162a530fc54c5d80d9eb668123d0b2cbe2d4cf1b8671e70a537144ed19bd409。",
     "独立网表读回：.runtime/m4-remapped-independent-netlist-20261214-01/independent-netlist-readback-observation.json，pid 36560与原导入pid不同；ENET样式netlist version 2.0.0读取到R1/gge1、目标device 71c313226b7a319d、symbol 1f15b300cc778f04、footprint ecb0e5abedcdcc9d，pinInfoMap脚1/2存在且net=\"\"；源工程未改变。观察报告SHA-256 bf2f5fc7456c41097c25696a672387be181f654d37edb87da20ee4dfd1501a60。",
-    "独立网表读回运行失败记录：supervisor-result.json process_exit.code=134；probe-result.json error SQLITE_CANTOPEN: unable to open database file；atomic_snapshot=false；因此没有把握手内捕获升级成干净退出认证、NC语义、工程验证或DRC/DFM结论。"
+    "独立网表读回运行失败记录：supervisor-result.json process_exit.code=134；probe-result.json error SQLITE_CANTOPEN: unable to open database file；atomic_snapshot=false；因此没有把握手内捕获升级成干净退出认证、NC语义、工程验证或DRC/DFM结论。",
+    "trace复测：.runtime/m4-remapped-independent-netlist-trace-20261214-01/supervisor-result.json，process_exit.code=0，status=library-import-persisted-drc-findings，source_unchanged=true；probe-result.json trace_logging_enabled=true、host_status=probe-operations-returned；官方日志为documents/LCEDA-Pro/logs/warn/20261214.log，未出现SQLITE_CANTOPEN。"
   ],
   "remaining_limits": [
     "独立进程的官方API确实返回重映射器件及逐脚网表观察，但承载该次观察的进程最终异常退出；fresh_process_verified仍为false，需排查数据库初始化/关闭失败并取得可干净退出的复验。",
     "尚未证明完整器件/符号/封装/3D模型依赖闭包、物理引脚—焊盘语义或可重复的缺库迁移；两个空网引脚不等于有意NC。",
     "没有运行或取得本样本的DRC、DFM证据；M4仍未完成。",
     "未执行首个真实开源四层电源模块案例；整体赛题链路仍未完成。",
-    "本工作包为进行中的证据审计；私有运行回执留在本机D盘.runtime，不属于公开仓库交付。"
+    "本工作包为进行中的证据审计；私有运行回执留在本机D盘.runtime，不属于公开仓库交付。",
+    "分类列表失败与SQLITE_CANTOPEN时间相关，但私有运行记录没有请求头path、响应状态、SQL路径或堆栈；无法区分无效库路径、数据库初始化/并发关闭或另一后台请求。不得据此修改生产探针或声称已修复。",
+    "日志级别目录与配置字段不一致，当前不能证明trace级别已被宿主实际采用；仍需只读绑定分类GET及数据库目标，或取得官方宿主更细日志能力后再定位SQLITE_CANTOPEN。"
   ],
   "research_basis": [
     "DocEDA用于支持文档、图形与拓扑分层关联的研究动机；本工作包没有复现实验或评测其模型。",
@@ -55,10 +62,12 @@
     "adapters/jlceda/src/owned-import-commit.cts",
     "adapters/jlceda/src/owned-import-commit-invoke.ts",
     "scripts/cross_process_evidence.py",
-    "docs/progress/2026-12-14-EDA-EMPTY-TARGET.md"
+    "docs/progress/2026-12-14-EDA-EMPTY-TARGET.md",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/owned-editor-probe.cts"
   ],
   "next_goals": [
-    "查明独立只读网表回执后SQLITE_CANTOPEN与进程退出码134的来源，修复隔离运行条件或探针收尾，并以新鲜输出目录重跑，要求进程干净退出、官方回读与归档重开身份一致。",
+    "继续实现有界只读网络/数据库目标观测，明确分类GET的method、脱敏path、响应状态和SQLite目标；不得通过忽略异常或强制成功结束来修复。",
     "取得能与同一独立进程/工程绑定的逐脚网表、器件库定义与依赖闭包证据；继续保持未验证标记直到规则、物理焊盘、DRC/DFM验证具备对应证据。",
     "获取用户选定的立创开源四层电源工程，开展真实板级模块/层/铜/网络/封装身份提取与受控复用；不以当前两脚电阻样本替代四层板验证。"
   ]

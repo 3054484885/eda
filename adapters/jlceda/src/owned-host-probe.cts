@@ -109,6 +109,19 @@ export function checkConfigPaths(root: string, config: Record<string, unknown>):
   return output;
 }
 
+export function configureOwnedTraceLog(root: string, configPath: string, requested: string | undefined): boolean {
+  if (requested === undefined) return false;
+  if (requested !== 'trace') throw new Error('Only explicit trace diagnostics are supported');
+  const ownedRoot = assertOwnedRoot(root);
+  const canonicalConfig = assertContained(ownedRoot, configPath);
+  if (!fs.existsSync(canonicalConfig) || !same(fs.realpathSync(canonicalConfig), canonicalConfig) || fs.statSync(canonicalConfig).size > 1048576)
+    throw new Error('Canonical bounded owned config required');
+  const config = JSON.parse(fs.readFileSync(canonicalConfig, 'utf8')) as Record<string, unknown>;
+  config.logEnable = true;
+  config.logLevel = 'trace';
+  fs.writeFileSync(canonicalConfig, JSON.stringify(config, null, 2) + '\n');
+  return true;
+}
 export async function inspectHost(root: string, host: Host, extra?: () => Promise<unknown>, progress: (step: string) => void = () => {}, observation: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   observation.active_before = host.isActive(); observation.reused = host.reused;
   let primary: unknown;
@@ -262,6 +275,7 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.outputs = {config_bytes: fs.statSync(configPath).size, web_db_bytes: fs.statSync(dbPath).size};
     report.config_paths = checkConfigPaths(root, JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>);
     if (mode === 'host-offline' || mode === 'editor-readonly' || page) {
+      report.trace_logging_enabled = configureOwnedTraceLog(root, configPath, process.env.EDA_OWNED_HOST_LOG_LEVEL);
       await app.whenReady();
       progress('host-initialization-started');
       const host = await vendor.initApp({flavor: 'lceda', mode: 'OFFLINE'});
