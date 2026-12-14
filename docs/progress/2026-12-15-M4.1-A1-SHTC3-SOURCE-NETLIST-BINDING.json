@@ -9,12 +9,14 @@
     "检查可访问证据归档，找到 SHTC3 EPRJ3 folder snapshot 记录 febde7192d2ff9eb8366df04f0838de2642d03d075a961fa7dc3b5b2ea582724，声明 6 个文件、状态 unverified；对象 SHA-256 为 3b2e4928d4c62b4e6a94ef69ebcf47ef93afb374a112a438a5891780066465f0，inventory SHA-256 为 6f8c7246a4646b5c783e2322188d7b93befe1051aa9b2e16638657c2d5601b15。",
     "对归档 ZIP 重新计算 SHA-256，与记录声明 3b2e4928d4c62b4e6a94ef69ebcf47ef93afb374a112a438a5891780066465f0 一致；只读列出 ZIP 内工程清单、原理图、PCB、panel、配置和说明文件。",
     "检查当前可访问项目记录与历史阶段证据：未找到绑定到上述 SHTC3 snapshot 的两器件 candidate JSON 或同修订 source netlist/export。发现可用 .enet / candidate.json records 属于 OpenBattery Hub（记录 37dd888ac31b5dbf74295e5fc162c777c5c28889f32e6944507a0155af6fc9c0 与 33f98de20954988de2529160be34b0c367d2e92e5a8b67d4bb4a88140802a2c1 等），来源修订 318d573ba75edd138b06d12b327720457bddc678；不得绑定为 SHTC3 电气证据。",
-    "对照 M4.1-A 退出条件，判定逐脚逐网、内部网络、边界与来源封装闭包未建立；保留 blocked/unknown，不进入 M4.1-C。"
+    "对照 M4.1-A 退出条件，判定逐脚逐网、内部网络、边界与来源封装闭包未建立；保留 blocked/unknown，不进入 M4.1-C。",
+    "复核执行环境时未检测到 EasyEDA Pro 宿主进程或 easyeda CLI，因此无法在本轮从隔离快照运行官方 netlist export；未改动原工程或安装提供的安装包。"
   ],
   "problems": [
     "完整快照自身记录状态为 unverified，且归档未包含本次可核验的正式导出 netlist。",
     "历史阶段记录提及 SHTC3 两器件几何候选，但其私有运行报告当前不可访问；现可查的 OpenBattery Hub 网表/candidate 记录是其他工程来源，不足以重核 SHTC3 的候选或网表。",
-    "快照元数据没有可信项目修订或客户端版本字段；文件名、文件时间或几何邻近不足以证明其与历史宿主观察同修订。"
+    "快照元数据没有可信项目修订或客户端版本字段；文件名、文件时间或几何邻近不足以证明其与历史宿主观察同修订。",
+    "当前工作环境没有可用的 EasyEDA Pro 会话/CLI，不能即时生成绑定到 SHTC3 快照的官方导出网表；安装包虽然在 Downloads 中，但尚未安装或启动。"
   ],
   "solutions": [
     "停止候选电气闭包升级，不将几何候选、同名网络或声明式快照身份当作网络证据。",
@@ -26,10 +28,11 @@
     "只读列出 ZIP 成员；未提取、修改或重新打包原始工程。",
     "未运行嘉立创 EDA，没有执行任何工程写入、netlist export、DRC 或 save/reopen。",
     "本节点判定是证据可用性审计，不是电路正确性、工程同步、DRC、仿真或产品验证。",
-    "独立 QA/evidence 审计复查 M4.1-A 门槛，确认 blocked 结论有依据；检查到的 OpenBattery Hub .enet/candidate 不属于 SHTC3，故不用于 SHTC3 电气闭包。审计为 AI 只读复核。"
+    "独立 QA/evidence 审计复查 M4.1-A 门槛，确认 blocked 结论有依据；检查到的 OpenBattery Hub .enet/candidate 不属于 SHTC3，故不用于 SHTC3 电气闭包。审计为 AI 只读复核。",
+    "只读检查当前进程与命令环境：未发现 EasyEDA Pro/easyeda CLI；未启动安装程序、未安装软件、未打开或写入工程。"
   ],
   "remaining_limits": [
-    "没有同修订 source netlist 和可复查 candidate 报告，M4.1-A 未满足退出条件，M4.1-B/C/D 未放行。",
+    "没有同修订 source netlist 和可复查 candidate 报告，且当前没有可用 EDA 宿主会话来生成官方导出，M4.1-A 未满足退出条件，M4.1-B/C/D 未放行。",
     "真实四层电源开源项目链接尚未提供，M4.1-E/F 继续等待真实输入。",
     "归档许可证为 unknown，原始快照只留在本地知识基座，不纳入公开 Git 提交。"
   ],
@@ -54,7 +57,7 @@
     "docs/eda/source-netlist-observation-v1.md"
   ],
   "next_goals": [
-    "取得与完整 EPRJ3 folder snapshot 同工程修订绑定的真实导出 netlist 原件及身份元数据。",
+    "在可用的 EasyEDA Pro 4.1.117/4.1.128 宿主会话中对 SHTC3 完整快照的隔离副本运行官方 netlist export，并保存可验证的工程文件清单、项目/图纸 ID、客户端版本、导出时间与哈希绑定。",
     "恢复或重新生成可复查的两器件候选报告，逐脚逐网核对内部网络、明确边界和封装身份。",
     "在 M4.1-A 证据门槛满足前，不启动多器件跨工程迁移；四层电源项目输入到达后再独立启动 PCB intake。"
   ]
