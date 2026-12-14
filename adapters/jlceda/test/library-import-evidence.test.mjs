@@ -267,3 +267,42 @@ test('module library closure consumes independently recomputed package witness w
  assert.equal(result.assessments.engineering_verification,'not-run');
  assert.equal(recomputed.host_verification,'not-run');
 });
+
+test('M4.1-B rejects caller component claims that differ from recomputed source evidence',()=>{
+ const buildInput=()=>{
+  const f=fixture(),project=observeBundle('target.epru',Buffer.from(f.targetText()));
+  const binding=sourceBindings(project).find(b=>b.uuid===f.request.page.page_uuid);
+  const inputs=[{request:f.request,observation:f.observation}];
+  const component=observeModulePackages(project,binding,f.request.page.page_uuid,['instance'],inputs).components[0];
+  const modulePackage={schema_version:1,kind:'jlceda-module-evidence-package',state:'candidate',review_state:'candidate-unreviewed',
+   source_snapshot:{snapshot_id:'fixture-snapshot',root_sha256:sha(Buffer.from(f.targetText())),revision:'fixture-revision'},
+   source_page:{page_uuid:f.request.page.page_uuid},
+   module:{candidate_id:'fixture-module',components:[{component_id:'instance',source:component.component_source}],conflicts:[],unknowns:[]}};
+  const identity=(source_uuid,target_uuid)=>({source_uuid,target_uuid,source_revision:'source-v1',target_revision:'target-v1'});
+  const claim={component_id:'instance',observations:[{source_snapshot:modulePackage.source_snapshot}],
+   device:identity(component.device.uuid,component.device.uuid),
+   symbol:identity(component.library_comparisons.symbol.instance.value,'target-symbol'),
+   footprint:identity(component.library_comparisons.footprint.instance.value,'target-footprint'),
+   model3d:identity('source-model','target-model'),pins:component.pins,pads:component.pads,
+   pin_pad:component.number_candidates.map(row=>({pin:row.number,pad:row.number,state:'candidate'})),
+   revision:{source:'source-v1',target:'target-v1'},uuid_remap:{state:'verified',mapping:[]}};
+  const context={project,binding,page_uuid:f.request.page.page_uuid,package_witnesses:inputs};
+  return {modulePackage,claim,context};
+ };
+ const cases=[
+  ['device',claim=>{claim.device.source_uuid='forged-device';},'/device/source_uuid'],
+  ['symbol',claim=>{claim.symbol.source_uuid='forged-symbol';},'/symbol/source_uuid'],
+  ['footprint',claim=>{claim.footprint.source_uuid='forged-footprint';},'/footprint/source_uuid'],
+  ['revision',claim=>{claim.revision.source='forged-revision';},'/revision/source'],
+  ['pins',claim=>{claim.pins[0]={...claim.pins[0],number:'forged-pin'};},'/pins'],
+  ['pads',claim=>{claim.pads[0]={...claim.pads[0],number:'forged-pad'};},'/pads'],
+ ];
+ for(const [label,mutate,path] of cases){
+  const {modulePackage,claim,context}=buildInput();mutate(claim);
+  const result=compileModuleLibraryClosure({module_package:modulePackage,component_observations:[claim],witness_context:context});
+  assert.ok(result.components[0].blockers.some(blocker=>blocker.path===path),`${label} tampering should identify ${path}`);
+  assert.ok(['blocked','unknown'].includes(result.state));
+  assert.equal(result.assessments.engineering_verification,'not-run');
+  assert.equal(result.engineering_verified,undefined);
+ }
+});

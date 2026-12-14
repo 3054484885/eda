@@ -164,7 +164,8 @@ test('caller-supplied verified UUID remap remains unverified',()=>{
  const result=run(rows);
  assert.equal(result.state,'unknown');
  assert.ok(has(result,'uuid-remap-unverified'));
- assert.equal(result.components[0].uuid_remap.state,'verified');
+ assert.deepEqual(result.components[0].uuid_remap.claim,rows[0].uuid_remap);
+ assert.equal(result.components[0].uuid_remap.verification_state,'not-verified');
  assert.equal(result.components[0].blockers.some(row=>row.code==='uuid-remap-unverified'),true);
  assert.equal(result.assessments.engineering_verification,'not-run');
 });

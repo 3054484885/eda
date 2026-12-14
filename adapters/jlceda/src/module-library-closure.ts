@@ -181,6 +181,22 @@ function componentIdentity(component: ModuleLibraryObservation, kind: LibraryKin
     equivalence_state: equivalenceState, evidence: [clone(component.observations), clone(value)]};
 }
 
+function sourceInventorySignature(value: unknown): string | null {
+  const row = object(value);
+  if (!row || !object(row.source) || !object(row.atom)) return null;
+  // Compare only source-backed inventory facts; caller-added review annotations
+  // may coexist, but cannot replace the locator, source atom, or pin/pad number.
+  return stableJson({source: row.source, atom: row.atom, number: row.number ?? null,
+    number_claims: row.number_claims ?? row.number_claim ?? null});
+}
+
+function sourceInventoryMatches(claimed: unknown, recomputed: unknown): boolean {
+  if (!Array.isArray(claimed) || !Array.isArray(recomputed) || claimed.length !== recomputed.length) return false;
+  const signatures = (rows: unknown[]) => rows.map(sourceInventorySignature).sort();
+  const left = signatures(claimed), right = signatures(recomputed);
+  return left.every((value, index) => value !== null && value === right[index]);
+}
+
 function valuesFor(component: ModuleLibraryObservation, kind: LibraryKind): unknown[] {
   const direct = component[kind === 'model3d' ? 'model3d' : kind === 'pin-pad' ? 'pin_pad' : kind === 'pin' ? 'pins' : kind === 'pad' ? 'pads' : kind] ??
     (kind === 'pin-pad' ? component.pin_pad_mapping : undefined);
@@ -278,9 +294,51 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
         ? 'UUID remap is missing; automatic remap is blocked.'
         : `Caller-supplied UUID remap state "${remapState}" is not authenticated; automatic remap is blocked.`);
     const recomputed = recomputedPackages?.get(componentId) ?? null;
-    if (input.witness_context && !recomputed) localAdd('missing-component-observation', null, '/witness_context', 'No independently recomputed source package observation exists for this component.');
+    if (input.witness_context && !recomputed) {
+      localAdd('missing-component-observation', null, '/witness_context', 'No independently recomputed source package observation exists for this component.');
+    } else if (input.witness_context && recomputed) {
+      const observed = object(recomputed);
+      const source = object(observed?.component_source);
+      const comparisons = object(observed?.library_comparisons);
+      const expectedSourceUuids: Partial<Record<LibraryKind, unknown>> = {
+        device: object(observed?.device)?.uuid,
+        symbol: object(object(comparisons?.symbol)?.instance)?.value,
+        footprint: object(object(comparisons?.footprint)?.instance)?.value,
+      };
+      if (source?.atom_id !== componentId) {
+        localAdd('source-target-identity-conflict', null, '/component_id', 'Component ID does not match the independently recomputed source component locator.');
+      }
+      for (const kind of ['device', 'symbol', 'footprint'] as const) {
+        const claimed = identities.find(identity => identity.kind === kind);
+        const expected = text(expectedSourceUuids[kind]);
+        if (!expected) {
+          localAdd('unresolved-dependency', kind, `/${kind}/source_uuid`, 'Bound source project did not provide a comparable source library UUID; the caller claim remains unresolved.');
+        } else if (claimed?.source_uuid !== expected) {
+          localAdd('source-target-identity-conflict', kind, `/${kind}/source_uuid`, 'Caller source UUID does not match the bound source project observation. Target UUID and target-side identity remain unverified.');
+        }
+      }
+      const revision = object(inputComponent.revision);
+      for (const side of ['source', 'target'] as const) {
+        const declared = text(revision?.[side]);
+        const values = identities.flatMap(identity => {
+          const value = side === 'source' ? identity.source_revision : identity.target_revision;
+          return value ? [value] : [];
+        });
+        if (declared && values.some(value => value !== declared)) {
+          localAdd('source-target-identity-conflict', null, `/revision/${side}`, `Top-level ${side} revision claim conflicts with the per-library revision claims.`);
+        }
+      }
+      for (const [field, recomputedField, kind] of [
+        ['pins', 'pins', 'pin'], ['pads', 'pads', 'pad'],
+      ] as const) {
+        if (!sourceInventoryMatches(inputComponent[field] ?? [], observed?.[recomputedField] ?? [])) {
+          localAdd('source-target-identity-conflict', kind, `/${field}`, `Caller ${field} inventory does not preserve the independently recomputed source locators, atoms and number claims.`);
+        }
+      }
+    }
+    const uuidRemapClaim = inputComponent.uuid_remap === undefined ? null : clone(inputComponent.uuid_remap);
     const componentState: LibraryClosureState = localBlockers.length ? 'blocked' : 'candidate';
-    return {component_id: componentId, state: componentState, identities, dependencies: clone(inputComponent.dependencies ?? inputComponent.libraries ?? []), pins: clone(pins), pads: clone(pads), pin_pad_mappings: clone(mappings), revision: clone(inputComponent.revision ?? null), uuid_remap: clone(inputComponent.uuid_remap ?? null), blockers: localBlockers, observation: clone(inputComponent), recomputed_package_observation: clone(recomputed)};
+    return {component_id: componentId, state: componentState, identities, dependencies: clone(inputComponent.dependencies ?? inputComponent.libraries ?? []), pins: clone(pins), pads: clone(pads), pin_pad_mappings: clone(mappings), revision: clone(inputComponent.revision ?? null), uuid_remap: {claim: uuidRemapClaim, verification_state: 'not-verified'}, blockers: localBlockers, observation: clone(inputComponent), recomputed_package_observation: clone(recomputed)};
   });
   const observedKinds = [...new Set(components.flatMap(component => component.identities.map(identity => identity.kind)))];
   if (!packageSnapshot || !text(packageSnapshot.snapshot_id) || !sha(packageSnapshot.root_sha256) || !text(packageSnapshot.revision)) {

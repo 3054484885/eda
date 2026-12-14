@@ -1,0 +1,55 @@
+# M4.1-B：库依赖覆盖合同 v1
+
+状态：`contract-draft`，用于约束后续实现与审查；不是现有解析器能力声明，也不代表 M4.1-B 已完成。
+
+## 当前可证实范围
+
+现有 `observeLibraryDependencies(binding, rootIds)` 从选定模块保留的直接库文档出发，检查活动 DEVICE META 中已知的 `Symbol` 与 `Footprint` 引用，按源文件 UUID 和文档类型观察依赖边。结果保留源哈希、文档 UUID、行号、atom ID、字段路径和原始引用值，并区分已观察引用、目标文档缺失、类型错误、空/非法引用及元数据问题。OpenBattery U5/e770 是源字段观察的真实开发对照，不是目标库迁移或四层电源验收。
+
+这一遍历只覆盖已知的两个 DEVICE META 字段。`closure=not-verified`、`inheritance=not-applied`、`pin_mapping=not-verified` 是现有明确状态。当前代码和证据没有建立 model3d/model 二进制依赖、完整库目录、继承规则、目标库新鲜度或修订权威、native pin-to-pad 映射、真实宿主保存与新进程回读。因此，“已枚举观察到的边”不能写成“依赖闭包完整”。
+
+## 后续依赖观察的最小合同
+
+每条依赖观察应能回答“谁引用了什么、在哪个不可变来源中看到、解析到了哪个对象、覆盖到哪里、结论由什么证据支持”。字段至少包括：
+
+- 稳定的观察 ID、合同版本，以及被观察的 source snapshot 身份（snapshot ID、根摘要、来源修订声明）。
+- `owner`：发出引用的对象身份和类型，例如器件 UUID；身份不唯一时保留候选和歧义。
+- `dependency_kind` 与 `relation`：依赖种类及关系（例如 DEVICE 的 Symbol 引用）；不支持的类型不得塞入相近类别。
+- `raw_reference`：来源中的原值，包括空值或缺失键的区别；不得用默认值补齐。
+- `source_locator`：来源文件/工程相对路径、文件摘要、文档 UUID/类型、atom 或块 ID、行/页/坐标（可用项）及字段路径。定位字段缺失应显式记录。
+- `resolution`：状态、零个或多个目标身份、目标类型与目标 locator；同时保留用来解析的依据和冲突。目标库事实必须带目标工程/库身份，不能只凭名称或相同 UUID 指定目标。
+- `coverage`：解析器/适配器及版本、声明覆盖的来源集合和依赖种类、成功与失败范围、未检查范围、上限截断情况。该字段描述枚举边界，不把一次成功解析扩大成全量覆盖。
+- `verification`：候选、已审查、工程验证等状态及其证据引用。自动解析或测试通过不得伪装成人工审查或工程验证。
+
+上述是推荐合同字段，不是当前 JSON Schema，也不是已实现的数据模型。跨来源格式应先由来源适配器保留原始结构与 locator，再映射到公共依赖字段；若来源无法提供某项语义，公共层保留 unknown/unsupported，不能推断填充。
+
+## 状态及失败关闭规则
+
+- `observed`：在 locator 处实际看见引用或声明。它证明该观察存在，不证明枚举完整、目标存在或可迁移。
+- `resolved`：在声明的 source/target namespace 中解析出唯一且类型匹配的对象，并保留两端身份、revision/摘要声明与解析证据。它仍不等于内容等价、器件适用或工程验证。
+- `ambiguous`：有多个可行目标或身份/优先级冲突；必须停止自动选择和迁移。
+- `absent`：只有当指定 namespace 的清单/枚举被证明完整、解析成功、相关 kind 在覆盖范围内，且查询针对正确版本时，才能声称“未发现目标”。否则应为 `unknown`，不能把未返回结果、无权限或空字段当作不存在。
+- `unsupported`：格式或依赖语义不在当前解析器覆盖范围，例如尚未解析的 3D/model 关系或继承行为；不得静默忽略后宣称闭包。
+- `unknown`：证据缺失、解析失败、来源/目标身份不绑定、覆盖不完整或观测过期，无法判定存在与否。
+- `conflict`：来源声明、目标观察或修订/摘要证据相互矛盾；保留每项证据并阻断准入。
+
+缺失引用、空引用、非法引用、缺失目标、目标类型不匹配、重复 META、身份重复、解析器失败、快照不一致、revision 不可验证、被截断的 inventory 和未支持依赖类型，均不得转换为成功状态。已知边为零条，仅说明当前观测中没有边；除非覆盖证明成立，不能推导依赖为零。
+
+## 论文原则与本工作包适用边界
+
+- **DocEDA**：来源 locator 与结构化证据节点应分开保存，并能回链原始工程位置。本工作包仅将此作为证据表示原则；没有复现 DocEDA 的版面识别或图转电路方法。
+- **Hardware Descriptions**：厂商/工程格式适配器与公共依赖模型分层，保留来源结构、版本和冲突。本工作包没有证明通用格式适配或修订推断能力。
+- **MuaLLM**：候选解析与后续验证分离；召回或名称匹配只能产生候选，不能成为目标映射认证。本工作包没有实施或评测多模态检索模型。
+- **BEIR** 与 **Lost in the Middle**：本工作包没有运行检索基准、标注 qrels、上下文长度或证据位置实验，故不把这两篇论文记作本合同的实证依据。
+
+论文提供设计启发，不证明本合同、compiler 或迁移正确。
+
+## M4.1-B 尚未达到的准入门槛
+
+按 [M4.1 规划](../architecture/m4.1-cross-project-module-readback.md)，仍需对真实来源与目标工程逐器件闭合 device、symbol、footprint、3D/model、pin、pad、pin-pad、revision 及 source/target mapping。缺依赖、同名多候选或物理脚无法核对时必须拒绝迁移。当前缺少可认证的目标端依赖与 revision 证据、native pin-pad 验证和宿主 fresh readback；合同与单元测试只能验证软件拒绝路径。没有这些真实证据，不得把状态升级为 `validated`、`engineering_verified` 或 `save_authorized`，也不得宣称 M4.1-B/M4.1 完成。
+
+## 事实来源
+
+- [M4.1 跨工程模块回读规划](../architecture/m4.1-cross-project-module-readback.md)：目标依赖字段、拒绝规则和阶段退出证据。
+- [已知库依赖观察 v1](source-library-dependencies-v1.md)：当前 DEVICE META → Symbol/Footprint 遍历范围、locator、限制和开发对照。
+- [目标库与依赖闭包 v1](module-library-closure-v1.md)：compiler 当前候选门禁、witness 范围和未解决能力。

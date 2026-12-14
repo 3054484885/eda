@@ -2,7 +2,9 @@
 
 本工作包实现 M4.1-B 的保守依赖闭包 compiler。它消费 M4.1-A `jlceda-module-evidence-package` 和逐器件候选观察；可选的 `witness_context` 将完整来源工程绑定、来源 binding、页面和原始 package witness request/observation 交给 compiler，由现有 `observeModulePackages` → `resolvePackageWitnesses` → `verifyLibraryImportEvidence` 链在编译时重新计算，并保留重算结果。调用方预先序列化的 `verified` 状态不会被当作认证见证。
 
-这条已有链的证明范围有限：单器件被记录的导入观察、DEVICE/SYMBOL/FOOTPRINT 声明及选定实例。它不证明宿主观测真实性、保存持久化、独立进程新鲜回读、3D/model 二进制闭包、物理 pin-pad、电气适用性或制造可用性。source-library-dependencies 目前只遍历 DEVICE META 中已知的 Symbol/Footprint 引用；未知外部资产、继承语义和其他库引用仍显式不闭合。闭包结果继续保守保持 `unknown`/`blocked`，不产生 `engineering_verified` 或 `save_authorized`。
+这条已有链的证明范围有限：单器件被记录的导入观察、DEVICE/SYMBOL/FOOTPRINT 声明及选定实例。重算时，device/symbol/footprint 来源 UUID 与来源观察比较；pin/pad 声明按 locator、原始 atom 和编号主张核对。它不认证目标端身份、宿主观测真实性、保存持久化、独立进程新鲜回读、3D/model 二进制闭包、物理 pin-pad、电气适用性或制造可用性。source-library-dependencies 目前只遍历 DEVICE META 中已知的 Symbol/Footprint 引用；未知外部资产、继承语义和其他库引用仍显式不闭合。闭包结果继续保守保持 `unknown`/`blocked`，不产生 `engineering_verified` 或 `save_authorized`。
+
+UUID remap 结果将输入的 `claim` 与 compiler 的 `verification_state: not-verified` 分开，调用方 claim 内容仍保留以供审查。revision 检查只识别 top-level 与各身份行之间的自相矛盾；不认证来源/目标 revision authority 或 freshness。依赖字段的当前观察覆盖及建议状态定义见[库依赖覆盖合同](module-dependency-coverage-v1.md)。
 
 ## 论文与架构边界
 
@@ -10,7 +12,7 @@ DocEDA 对应分层证据节点和来源定位；Hardware Descriptions 对应厂
 
 ## 验证
 
-阶段反馈文件记录当前构建、29 项定向测试以及完整回归的实际结果。调用方写入的 `uuid_remap.state: "verified"` 也保留为未认证声明并触发 blocker。测试仅证明软件合同和失败门禁，不是跨工程迁移成功或工业认证。此节点没有真实 EDA 宿主写入、保存关闭重开、独立新进程读取、DRC/ERC 或物理 pin-pad 验证。
+截至 2026-12-15 的新增子节点阶段反馈记录 TypeScript 构建、31 项定向测试、439 项 adapter 全量测试和 Python 全量测试的实际结果。调用方写入的 `uuid_remap.state: "verified"` 作为原始 claim 保留，但 compiler 输出仍是 `not-verified` 并触发 blocker。测试仅证明软件合同和失败门禁，不是跨工程迁移成功或工业认证。此节点没有真实 EDA 宿主写入、保存关闭重开、独立新进程读取、DRC/ERC 或物理 pin-pad 验证。
 
 ## 退出状态
 
