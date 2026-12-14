@@ -195,11 +195,11 @@ export function compileLibraryDependencyObservation(
     input.coverage.supported_dependency_kinds.includes(input.dependency_kind);
   const namespaceMatches = Boolean(input.target_namespace &&
     input.coverage.target_namespace_id === input.target_namespace.namespace_id);
-  const relevant = candidates.filter(candidate =>
-    candidate.namespace_id === input.target_namespace?.namespace_id);
-  const matchingReferences = relevant.filter(candidate => mode === 'target_id'
+  const referenceCandidates = candidates.filter(candidate => mode === 'target_id'
     ? candidate.target_identity.id === input.raw_reference
     : candidate.source_reference === input.raw_reference);
+  const matchingReferences = referenceCandidates.filter(candidate =>
+    candidate.namespace_id === input.target_namespace?.namespace_id);
   const staleCandidates = matchingReferences.filter(candidate =>
     (nonEmptyString(candidate.snapshot_id) && candidate.snapshot_id !== input.target_namespace?.snapshot_id) ||
     (nonEmptyString(candidate.revision) && candidate.revision !== input.target_namespace?.revision) ||
@@ -282,8 +282,8 @@ export function compileLibraryDependencyObservation(
       state,
       reference_mode: mode,
       target: state === 'resolved' && matches.length === 1 ? clone(matches[0]!) : null,
-      candidates: clone(matchingReferences),
-      evidence: matchingReferences.flatMap(candidate => candidate.evidence ?? []),
+      candidates: clone(referenceCandidates),
+      evidence: referenceCandidates.flatMap(candidate => candidate.evidence ?? []),
       reason,
     },
     coverage: {...clone(input.coverage), absent_authorized: state === 'absent'},

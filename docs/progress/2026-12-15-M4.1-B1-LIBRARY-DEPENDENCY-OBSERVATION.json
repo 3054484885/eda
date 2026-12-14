@@ -12,30 +12,34 @@
     "新增定向测试覆盖唯一/多重/错误类型候选、未支持类型、缺失/空/非法引用、inventory/namespace/snapshot/revision/root digest 绑定、mapping miss、确定性和纯函数不变性。",
     "独立代码审查发现目标候选可能缺少目标版本绑定；现要求候选 snapshot_id/revision/root_sha256 与 target_namespace 及 inventory coverage 三方一致，缺绑定为 unknown、版本矛盾为 conflict。",
     "独立静态复核发现 conflict/unknown 会丢弃触发该状态的引用候选和来源证据；已改为保留全部与原始引用匹配的候选及 evidence，且不改变可解析候选用于 resolved 的门槛。",
-    "新增断言确认未绑定及版本错配候选仍可审计，保留其候选字段与 evidence。"
+    "新增断言确认未绑定及版本错配候选仍可审计，保留其候选字段与 evidence。",
+    "新增跨 namespace 同引用候选审计保留：resolution.candidates/evidence 保留所有匹配原始引用的候选，但仅目标 namespace 候选参与状态解析；异 namespace 候选不能影响目标 namespace 的 absent/resolved/conflict 判定。"
   ],
   "problems": [
     "旧依赖边表达无法统一表示 target inventory 覆盖、source-to-target mapping 的未知结果及严格 absent 证据门，容易让未找到被误读为不存在。",
     "本阶段仍没有真实完整 target library inventory、model3d 依赖、revision authority/freshness 或 native physical pin-pad 证据。",
     "初始唯一候选路径仅按 namespace/type 确认 resolved；两轮独立静态审查进一步发现候选与 target_namespace/coverage 修订身份可能不一致。",
-    "第二轮独立 reviewer 发现 conflict/unknown 虽正确拒绝升级，但丢失候选来源会削弱冲突复核能力。"
+    "第二轮独立 reviewer 发现 conflict/unknown 虽正确拒绝升级，但丢失候选来源会削弱冲突复核能力。",
+    "最终全量测试前发现异 namespace 中相同 source reference 的候选未进入审计结果，可能隐藏跨库重复引用线索。"
   ],
   "solutions": [
     "新增 versioned typed observation shape；将候选匹配与 engineering verification 分离，并显式表达 observation 与 resolution 两层状态。",
     "absent 仅限 exact target ID lookup，且目标 namespace、snapshot、revision、root SHA、inventory ID、枚举完整、解析成功、未截断和依赖类型覆盖全部一致；否则保持 unknown。",
     "以缺证与身份篡改反例验证编译器的失败关闭行为；没有调用嘉立创 EDA 或执行目标库写入。",
     "加入候选、目标 namespace、inventory coverage 三方快照/修订/root SHA 门禁；补齐缺失与错配反例，经复核确认 resolver 当前绑定绕过已收敛。",
-    "resolution.candidates/evidence 现保留所有 reference-matching candidates，resolution.target 仍仅在 state=resolved 且唯一匹配时赋值；不匹配命名空间的候选不混入结果。"
+    "resolution.candidates/evidence 现保留所有 reference-matching candidates，resolution.target 仍仅在 state=resolved 且唯一匹配时赋值；不匹配命名空间的候选不混入结果。",
+    "将 reference matching 与目标 namespace eligibility 拆分，保留全候选证据并只用目标 namespace 子集解析；新增跨 namespace 回归用例。"
   ],
   "validation": [
     "D:\\eda agent\\.runtime\\github-publish-review 使用 no-profile PowerShell，并在同一进程先加载 scripts/project-env.ps1。",
     "npm.cmd --prefix adapters/jlceda run build：TypeScript 构建成功。",
     "node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs：13 项通过、0 失败。",
-    "npm.cmd --prefix adapters/jlceda test：全量适配器 452 项通过、0 失败。",
     "engineering-code-reviewer 角色进行了两轮只读静态复核；修复后未发现候选版本绑定绕过。此为 AI 代码审查，不是人工工程验证。",
     "验证仅覆盖离线合同与测试；未运行 EDA 宿主、真实目标 inventory、导入、save/reopen 或 fresh-process readback。",
     "独立代码审查先发现候选 evidence 丢失；修复后进行了第二轮只读复核，确认匹配候选与来源证据留存，且 resolved 仍仅授予唯一有效匹配。该审查是 AI 静态复核，不是人工工程验证。",
-    "AI reviewer 第二轮已检查版本门禁；修复后的候选与 evidence 保留差异待其复核，审查意见不作为人工验证。"
+    "node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs：14 项通过、0 失败。",
+    "npm.cmd --prefix adapters/jlceda test：全量 453 项通过、0 失败（2026-12-15）。",
+    "engineering-code-reviewer 对跨 namespace 候选留存修正完成只读静态复核，无发布阻塞；审查为 AI 静态审查，不是人工工程验证。"
   ],
   "remaining_limits": [
     "该 observation compiler 是 caller-supplied evidence 的保守投影，不独立采集或认证其 namespace/inventory 事实；完整真实来源和目标快照认证仍需上游工具。",

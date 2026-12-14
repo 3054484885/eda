@@ -89,6 +89,16 @@ test('matching candidate conflicts with coverage snapshot, revision or root dige
   }
 });
 
+test('preserves same-reference candidates from other namespaces without resolving them', () => {
+  const outside = candidate({namespace_id: 'different-library'});
+  const result = compileLibraryDependencyObservation(base({
+    target_candidates: [outside], coverage: completeCoverage(),
+  }));
+  assert.equal(result.resolution.state, 'absent', 'complete inventory only establishes absence inside its namespace');
+  assert.equal(result.resolution.target, null);
+  assert.deepEqual(result.resolution.candidates, [outside], 'out-of-namespace candidate remains inspectable');
+  assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
+});
 test('does not infer absent from an incomplete or unbound inventory', () => {
   const partial = compileLibraryDependencyObservation(base());
   assert.equal(partial.resolution.state, 'unknown');
