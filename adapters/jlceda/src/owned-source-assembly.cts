@@ -6,7 +6,9 @@ export async function runOwnedSourceAssembly(api: any, request: any, helpers: {
   read: (api: any, target: any) => Promise<any>;
   place: (api: any, before: any, request: any) => Promise<any>;
   verifyPlacement: (before: any, after: any, oldWires: any[], wires: any[], placement: any) => any;
-  prepare: (candidate: any, bindings: any[], routes: any[], context: any) => any;
+  prepare: (candidate: any, bindings: any[], routes: any[], context: any, boundaryBindings?: any[]) => any;
+  resolveBoundary?: (api: any, before: any, context: any, bindings: any[], wires?: any[]) => Promise<any[]>;
+  checkRoutes?: (api: any, before: any, context: any, plan: any) => Promise<any>;
   resolveExisting?: (api: any, before: any, context: any, candidate: any, placements: any[]) => Promise<any[]>;
   runConnections: (api: any, request: any, read: (api: any, target: any) => Promise<any>) => Promise<any>;
 }) {
@@ -42,17 +44,28 @@ export async function runOwnedSourceAssembly(api: any, request: any, helpers: {
     r.existing_bindings = hasExisting ? await call('existing-bindings', () => helpers.resolveExisting!(api, r.original, module.context,
       module.candidate, module.placements)) : [];
     if (r.existing_bindings.length + r.preflight.plan.length !== components.length) throw Error('Incomplete assembly bindings');
+    if (module.boundaryBindings?.length && !helpers.resolveBoundary) throw Error('Boundary bindings require fresh resolver');
+    const boundaries: any[] = module.boundaryBindings?.length ? await call('original-boundary', () =>
+      helpers.resolveBoundary!(api, r.original, module.context, module.boundaryBindings, r.original_wires)) : [];
     // Synthetic instance identities are only for validating full pin intents/routes;
     // never execute this plan. Actual instances are freshly resolved after placement.
     r.geometry_preflight = helpers.prepare(module.candidate, [...r.existing_bindings, ...r.preflight.plan.map((p: any, i: number) => ({componentId: p.componentId,
       source: {primitiveId: 'preflight-' + i, designator: p.designator,
-        properties: {Device: p.device, 'Unique ID': 'preflight-' + i}, pins: p.pins}}))], module.routes, module.context);
+        properties: {Device: p.device, 'Unique ID': 'preflight-' + i}, pins: p.pins}}))], module.routes, module.context, boundaries);
+    if (boundaries.length) {
+      if (!helpers.checkRoutes) throw Error('Boundary route pins require fresh clearance check');
+      r.original_route_pin_check = await call('original-route-pins', () => helpers.checkRoutes!(api, r.original, module.context, r.geometry_preflight));
+    }
     const originalNetlist = JSON.parse(r.original.netlist);
     if (!originalNetlist.components || typeof originalNetlist.components !== 'object') throw Error('Original netlist missing');
-    const plannedNets = new Set(module.candidate.connectivity.nets.map((n: any) => n.name));
+    const plannedNets = new Set<string>(r.geometry_preflight.pinIntents?.map((p: any) => p.net).filter(Boolean) ??
+      module.candidate.connectivity.nets.map((n: any) => n.name));
+    const mappedNets = new Set(boundaries.map(b => b.targetNet));
+    if (r.original_wires.some((w: any) => plannedNets.has(w?.net) && !mappedNets.has(w.net)))
+      throw Error('Original wire occupies an unmapped target net');
     for (const part of Object.values(originalNetlist.components) as any[]) {
       if (!part?.pinInfoMap || typeof part.pinInfoMap !== 'object') throw Error('Original pin inventory missing');
-      if (Object.values(part.pinInfoMap).some((pin: any) => typeof pin?.net !== 'string' || plannedNets.has(pin.net)))
+      if (Object.values(part.pinInfoMap).some((pin: any) => typeof pin?.net !== 'string' || (plannedNets.has(pin.net) && !mappedNets.has(pin.net))))
         throw Error('Original network unknown or conflicts with module target; occupied external networks unsupported');
     }
     r.mutation_state = 'unknown';

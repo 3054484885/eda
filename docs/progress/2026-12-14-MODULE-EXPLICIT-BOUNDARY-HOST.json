@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-EXPLICIT-BOUNDARY-HOST",
+  "title": "开源模块复用：显式目标网接线与独立回读",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4：在嘉立创 EDA 专业版 4.1.128 隔离副本上验证已有目标器件库时的真实电气接入，源边界采用明确标识的受控样本。",
+  "work_completed": ["固定命令接受显式边界映射，写前核对目标画布、Source、ENET 及已有同网导线端点；保存流程保留旧网成员、旧导线和所有未选引脚。", "增加写前检查：新路线撞到无关引脚时拒绝放置；放置后接线前再次核对全页引脚坐标。"],
+  "problems": ["首份受控请求的引脚状态填错，被预检拒绝。修正后，真实宿主发现新器件与 R1 引脚重叠，新增线意外将 R1.1 并入目标网；即时核验拒绝保存。", "有效路线仍有 ATTRMATCHCODE 和 CHECKFLOATPIN 告警，整页 DRC 未通过。"],
+  "solutions": ["保留失败回执，加入撞脚写前反例。在全新副本重验旧路线，明确在放置前拒绝 R1.1；在另一个新副本执行错开位置的路线。", "使用另一专业版进程只读导出 ENET 与官方 EPRO2，独立对比逐脚网络和归档导线。"],
+  "validation": ["成功样本保存、关闭、重开并匹配；独立回读 8 器件、19 引脚，只有 R72.1 从空网变为 MODULE_A，比较了该页 14 个导线组和 20 段，包括新增的 3 段；原工程字节不变。", "私有对账：.runtime/m4-boundary-fresh-1797242272374/boundary-comparison.json。归档 SHA256 c48f61d4b9b4492f3692794f775f76b161dd162a7ac3ba2311c46d752eb64f9d。", "适配器全量 407 项通过；Python 全量 629 项，2 项跳过，无失败。"],
+  "remaining_limits": ["本次使用已有库及明确标识的受控边界候选，不代表 OpenBattery U5 已跨工程迁移。", "未解决一般线段交叉及任意几何布线、层级端口、缺库迁移、四层 PCB、制造、仿真或增量改版。"],
+  "research_basis": ["沿用 DocEDA 的结构化拓扑思想表达接线依据；写前坐标检查和独立宿主回读验证本项目接口，未测论文模型。"],
+  "architecture_refs": ["docs/architecture/development-plan.md", "docs/architecture/language-stack.md"],
+  "evidence_refs": ["docs/eda/module-boundary-plan-v1.md", "docs/eda/module-assembly-entry-v1.md", "adapters/jlceda/test/module-source-plan.test.mjs"],
+  "next_goals": ["在真实开源模块上核实缺库目标的器件身份及依赖，持久化后独立回读外部网络。", "继续验证四层 PCB 模块布局、布线复用与整板规则。"]
+}

@@ -125,3 +125,67 @@ test('boundary graph rejects absent, wrong, stale, duplicated and implicit bindi
   [f=>{f.candidate.provenance.boundary_ports.push({...f.candidate.provenance.boundary_ports[0]});f.boundaries.push({...f.boundaries[0]});},/Duplicate boundary port/],
  ]){ const f=boundaryFixture();alter(f);assert.throws(()=>boundaryPlan(f),error); }
 });
+
+const {resolveOwnedBoundaryBindings:resolveBoundary,verifyOwnedBoundaryRoutePins:verifyRoutePins}=createRequire(import.meta.url)('../build/owned-module-plan.cjs');
+function boundaryObserved(){
+ const f=boundaryFixture(), anchor=f.boundaries[0].anchor, plan=boundaryPlan(f);
+ const before={after:{uuid:f.context.pageId,parentProjectUuid:f.context.projectId},
+  components:[...f.bindings.map(b=>({uniqueId:b.source.properties['Unique ID']})),{uniqueId:anchor.uniqueId,
+   designator:anchor.designator,primitiveId:anchor.primitiveId,component:{uuid:anchor.device,libraryUuid:anchor.libraryUuid},x:400,y:0,rotation:0,mirror:false}]};
+ const n={projectId:f.context.projectId,components:Object.fromEntries(f.bindings.map(b=>[b.source.properties['Unique ID'],{
+  props:{Device:b.source.properties.Device,Designator:b.source.designator},pinInfoMap:{'1':{number:'1',name:'1',net:''},'2':{number:'2',name:'2',net:''}}}]))};
+ n.components[anchor.uniqueId]={props:{Device:anchor.device,Designator:anchor.designator},pinInfoMap:{
+  '2':{number:'2',name:'IN',net:'INPUT'},'3':{number:'3',name:'OUT',net:'OTHER'}}};
+ const source={primitiveId:anchor.primitiveId,designator:anchor.designator,properties:{Device:anchor.device,'Unique ID':anchor.uniqueId},
+  x:400,y:0,rotation:0,mirror:false,pins:[{pinNumber:'2',pinName:'IN',x:400,y:0}]};
+ const api={sch_SourcePrimitiveComponent:{get:async()=>({ok:true,value:source})}};
+ before.netlist=JSON.stringify(n);
+ const after=structuredClone(before);
+ for(const p of plan.pinIntents)n.components[p.uniqueId].pinInfoMap[p.pin].net=p.net;
+ after.netlist=JSON.stringify(n);
+ const oldWires=[{primitiveId:'old-input',net:'INPUT',line:[400,0,450,0]}];
+ const wireIds=plan.connections.map((_,i)=>'new-'+i);
+ const newWires=[...structuredClone(oldWires),...plan.connections.map((c,i)=>({primitiveId:wireIds[i],net:c.net,line:c.points.flat()}))];
+ return {...f,before,after,source,api,plan,oldWires,newWires,wireIds};
+}
+test('a live boundary anchor needs matching Source, canvas, ENET and an existing wire endpoint',async()=>{
+ const good=boundaryObserved();
+ const run=f=>resolveBoundary(f.api,f.before,f.context,f.boundaries,f.oldWires);
+ assert.equal((await run(good)).length,1);
+ for(const [alter,error] of [
+  [f=>{f.source.pins[0].x=405;},/Source anchor/],
+  [f=>{f.source.pins.push({...f.source.pins[0]});},/Source anchor/],
+  [f=>{f.before.components.at(-1).component.libraryUuid='other';},/canvas or ENET/],
+  [f=>{f.before.netlist=f.before.netlist.replace('INPUT','OTHER');},/canvas or ENET/],
+  [f=>{f.oldWires[0].line=[390,0,450,0];},/existing target wire endpoint/],
+ ]){const f=boundaryObserved();alter(f);await assert.rejects(run(f),error);}
+});
+test('only planned module pins change on a bound net; existing members and wire geometry remain intact',()=>{
+ const f=boundaryObserved();
+ assert.equal(verify(f.before,f.before,f.oldWires,f.oldWires,f.plan,[],true).status,'module-baseline-pin-coverage-matched');
+ assert.equal(check(f).status,'module-pin-nets-and-all-wires-matched');
+ for(const alter of [f=>{f.after.netlist=f.after.netlist.replace('"net":"OTHER"','"net":"INPUT"');},
+  f=>{f.newWires[0].line[2]=460;},f=>{f.plan.boundaryBindings=[];},
+  f=>{f.before.netlist=f.before.netlist.replace('"net":"INPUT"','"net":""');},
+  f=>{f.plan.connections.at(-1).to.pin='3';}]){
+  const changed=boundaryObserved();alter(changed);assert.throws(()=>check(changed));
+ }
+});
+
+test('a route is stopped before writing if it would capture a coincident or intermediate foreign pin',async()=>{
+ const f=boundaryObserved(), id=f.boundaries[0].anchor.uniqueId, anchor=f.before.components.at(-1);
+ const foreign={...anchor,uniqueId:'other',primitiveId:'other-primitive',designator:'R3',x:350};
+ const n=JSON.parse(f.before.netlist);
+ const pin=structuredClone(n.components[id].pinInfoMap['2']);
+ n.components={[id]:{props:n.components[id].props,pinInfoMap:{'2':pin}},
+  other:{props:{Device:anchor.component.uuid,Designator:'R3'},pinInfoMap:{'2':{...pin,net:''}}}};
+ f.before.components=[anchor,foreign];f.before.netlist=JSON.stringify(n);
+ const p={pinNumber:'2',pinName:'IN',x:350,y:5};
+ const other={...f.source,x:350,primitiveId:'other-primitive',designator:'R3',properties:{...f.source.properties,'Unique ID':'other'},pins:[p]};
+ f.api.sch_SourcePrimitiveComponent.get=async({designator})=>({ok:true,value:designator==='R3'?other:f.source});
+ const run=()=>verifyRoutePins(f.api,f.before,f.context,f.plan);
+ assert.equal((await run()).components,2);
+ p.y=0;await assert.rejects(run(),/unrelated pin: R3\.2/);
+ p.x=300;await assert.rejects(run(),/unrelated pin: R3\.2/);
+ p.pinName='UNKNOWN';await assert.rejects(run(),/Unknown boundary route pin geometry/);
+});

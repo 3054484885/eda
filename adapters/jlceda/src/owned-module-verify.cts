@@ -1,6 +1,7 @@
 /** Self-contained module-wide final check. Never roll the baseline forward per wire. */
 export function verifyOwnedModuleConnections(before: any, after: any, oldWires: any[], newWires: any[],
   plan: {pinIntents: Array<{uniqueId: string; designator: string; device: string; pin: string; net: string}>;
+    boundaryBindings?: Array<{targetNet: string; anchor: {uniqueId: string; pin: string; designator: string; device: string; x: number; y: number}}>;
     connections: Array<{from: {uniqueId: string; pin: string}; to: {uniqueId: string; pin: string}; net: string; points: number[][]}>},
   wireIds: string[], preflightOnly = false) {
   const canonical = (v: any): string => JSON.stringify(v === undefined ? null : v !== null && typeof v === 'object'
@@ -32,6 +33,22 @@ export function verifyOwnedModuleConnections(before: any, after: any, oldWires: 
   let matched = 0;
   const selected = new Set(plan.pinIntents.map(p => p.uniqueId));
   const intendedNets = new Set(plan.pinIntents.map(p => p.net).filter(Boolean));
+  const mapped = new Set<string>(), anchors = new Map<string, string>();
+  for (const binding of plan.boundaryBindings ?? []) {
+    const {anchor, targetNet} = binding;
+    const k = key(anchor.uniqueId, anchor.pin), part = b.components[anchor.uniqueId];
+    fail(intendedNets.has(targetNet) && !mapped.has(targetNet) && !anchors.has(k) && !selected.has(anchor.uniqueId) &&
+      part?.props?.Device === anchor.device && part?.props?.Designator === anchor.designator &&
+      part?.pinInfoMap?.[anchor.pin]?.net === targetNet &&
+      Array.isArray(oldWires) && oldWires.some(w => w?.net === targetNet && Array.isArray(w.line) &&
+        w.line.length >= 4 && w.line.length % 4 === 0 && w.line.every(Number.isFinite) &&
+        w.line.some((x: number, i: number) => i % 2 === 0 && x === anchor.x && w.line[i + 1] === anchor.y)),
+      'Boundary anchor baseline or existing wire mismatch');
+    mapped.add(targetNet); anchors.set(k, targetNet);
+    fail(plan.connections.filter(c => c.net === targetNet && [c.from, c.to].some(p => key(p.uniqueId, p.pin) === k)).length === 1,
+      'Boundary anchor route missing or ambiguous');
+  }
+  fail(Array.isArray(oldWires) && !oldWires.some(w => intendedNets.has(w?.net) && !mapped.has(w.net)), 'Unmapped external wire');
   for (const [id, old] of Object.entries(b.components) as Array<[string, any]>) {
     const now = a.components[id];
     fail(old.props?.Device && old.props?.Designator && old.pinInfoMap && now?.pinInfoMap &&
@@ -41,14 +58,13 @@ export function verifyOwnedModuleConnections(before: any, after: any, oldWires: 
       fail(pin && pin.number === number && typeof pin.net === 'string' && typeof pin.name === 'string', 'Unknown baseline pin');
       const intent = intents.get(key(id, number));
       fail(!selected.has(id) || intent, 'Incomplete module pin coverage');
-      // Joining an already occupied foreign network needs explicit boundary semantics.
-      fail(intent || !intendedNets.has(pin.net), 'Unmapped external net member');
+      fail(intent || !intendedNets.has(pin.net) || mapped.has(pin.net), 'Unmapped external net member');
       if (intent) {
         fail(old.props.Device === intent.device && old.props.Designator === intent.designator, 'Module instance identity mismatch');
         matched++;
       }
       if (!preflightOnly) fail(canonical(intent ? {...pin, net: intent.net} : pin) === canonical(now.pinInfoMap[number]), 'Unexpected module pin network change');
-      if (preflightOnly && intent) fail(pin.net === '' || pin.net === intent.net, 'Existing pin net requires explicit remapping');
+      if (preflightOnly && intent) fail(pin.net === '' || (pin.net === intent.net && !mapped.has(pin.net)), 'Existing pin net requires explicit remapping');
     }
   }
   fail(matched === intents.size, 'Module intent references missing pin');
@@ -69,7 +85,10 @@ export function verifyOwnedModuleConnections(before: any, after: any, oldWires: 
     const c = plan.connections[i]!, id = wireIds[i]!, w = now.get(id);
     fail(!old.has(id) && w && w.net === c.net && Array.isArray(w.line) && w.line.length > 0 &&
       w.line.length % 4 === 0 && w.line.every(Number.isFinite), 'Missing or unsupported module wire');
-    for (const p of [c.from, c.to]) fail(intents.get(key(p.uniqueId, p.pin))?.net === c.net, 'Route disagrees with module intent');
+    for (const p of [c.from, c.to]) {
+      const k = key(p.uniqueId, p.pin);
+      fail((intents.get(k)?.net ?? anchors.get(k)) === c.net, 'Route disagrees with module intent');
+    }
     const actual: string[] = [], expected: string[] = [];
     for (let j = 0; j < w.line.length; j += 4) actual.push(segment(w.line.slice(j, j + 2), w.line.slice(j + 2, j + 4)));
     fail(Array.isArray(c.points) && c.points.length >= 2, 'Missing route geometry');

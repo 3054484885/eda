@@ -12,9 +12,9 @@ node adapters/jlceda/build/owned-assembly-launch.js SOURCE.eprj3 REQUEST.json RU
 
 四个路径均须使用 D 盘绝对路径，输出目录不得存在。源工程须包含 eprj3 清单及全部兄弟设计目录。运行时必须是已核对引擎哈希与固定引导文件的隔离专业版，不能指向用户常用安装目录。入口不会安装或修改引导文件。
 
-请求为 `schema_version:1`、`kind:owned-source-module-assembly-request`，包括 `page` 和 `module`；module 为 `context/placements/candidate/routes`。完整结构与预检沿用 module-source-assembly-v1。请求最大 1 MiB，最多 128 个放置、2048 条路线；不接受调用者代码。源项目身份是源目录字符串的 SHA256，复制后仅重绑定目录派生的 projectId，页、器件、库及引脚身份不变。
+请求为 `schema_version:1`、`kind:owned-source-module-assembly-request`，包括 `page` 和 `module`；module 为 `context/placements/candidate/routes`，以及可选的 `boundaryBindings`（最多 128 项，见[边界合同](module-boundary-plan-v1.md)）。完整结构与预检沿用 module-source-assembly-v1。请求最大 1 MiB，最多 128 个放置、2048 条路线；不接受调用者代码。源项目身份是源目录字符串的 SHA256，复制后仅重绑定目录派生的 projectId，页、器件、库及引脚身份不变。
 
-输入不是自然语言选型结果的自动可信证明。模板身份、完整业务属性、引脚及路线仍须满足现有组装合同。当前模板来自目标工程，跨工程库导入与边界网络未验收。
+输入不是自然语言选型结果的自动可信证明。模板身份、完整业务属性、引脚及路线仍须满足现有组装合同。当前模板来自目标工程。已有目标网的显式引脚接线已通过单案例持久化和独立回读；跨工程缺库、层级端口和整页 DRC 尚未验收。
 
 ## 生命周期与业务结果
 

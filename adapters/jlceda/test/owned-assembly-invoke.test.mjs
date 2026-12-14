@@ -10,10 +10,11 @@ function request(){return {schema_version:1,kind:'owned-source-module-assembly-r
  candidate:{connectivity:{projectId:page.project_uuid,documentId:page.page_uuid}}}};}
 test('factory emits only fixed compiled helpers and safely embeds JSON strings',()=>{
  const r=request();r.module.context.schematicName='x"; throw new Error("INJECT"); //';
+ r.module.boundaryBindings=[{mode:'existing-pin',netId:'source',targetNet:'DEST',anchor:{}}];
  const code=buildOwnedAssemblyCommand(r,page);assert.ok(code.includes('runOwnedSourceAssembly'));
  assert.ok(code.startsWith('const request='+JSON.stringify(r)+';'));
  new Function('eda', 'return (async()=>{'+code+'})();');
- for(const alter of [r=>r.code='arbitrary',r=>r.page.project_uuid='other',r=>r.module.context.projectId='other',r=>r.module.execute='code',r=>r.module.routes=[]]){
+ for(const alter of [r=>r.code='arbitrary',r=>r.page.project_uuid='other',r=>r.module.context.projectId='other',r=>r.module.execute='code',r=>r.module.routes=[],r=>r.module.boundaryBindings={},r=>r.module.boundaryBindings=Array(129).fill({})]){
   const bad=request();alter(bad);assert.throws(()=>validateAssemblyRequest(bad,page));
  }
 });
