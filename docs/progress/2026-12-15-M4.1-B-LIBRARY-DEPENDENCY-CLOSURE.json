@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-B-LIBRARY-DEPENDENCY-CLOSURE",
+  "title": "目标库与依赖闭包：接入可重算见证并保留未闭合项",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "按 M4.1-A 到 F 规划推进 M4.1-B：建立跨工程器件库依赖候选合同，将既有单器件导入见证的重算链连接到模块闭包 compiler，并对缺失、伪造、歧义和未核对物理关系执行失败门禁。",
+  "work_completed": [
+    "新增 module library closure compiler，保留 device、symbol、footprint、3D/model、pin、pad、pin-pad、revision、source/target identity、UUID remap、unknown 和 conflict 观察。",
+    "闭包 compiler 增加可选 witness_context，要求绑定项目、binding、页面及模块组件 source locator 一致，再调用现有 observeModulePackages / resolvePackageWitnesses / verifyLibraryImportEvidence 链重算原始 request 与 observation；输出保留重算的 package observation。",
+    "新增失败门禁：伪造 verified 字段、UUID/哈希/修订不足、多目标库候选、仅凭 pin/pad 字符串匹配，以及伪造 witness_context 均不能升级等价、物理或工程验证状态。",
+    "更新 M4.1-B 说明，明确既有 witness 仅覆盖所选单器件导入及声明级 device/symbol/footprint 证据，当前未知范围继续阻止迁移准入。",
+    "根据只读代码审查修正 UUID remap 声明信任边界：即使调用方序列化 state=verified 也保留 uuid-remap-unverified blocker，并新增伪造 verified 反例。"
+  ],
+  "problems": [
+    "已有 source-library-dependencies 只遍历 DEVICE META 中已知的 Symbol 和 Footprint 引用；不覆盖外部资产、3D/model 二进制或继承依赖。",
+    "既有认证 witness 是单器件、记录型导入证据，不能证明模块所有组件完整目标库闭包、宿主观测真实性或独立新鲜进程持久化。",
+    "pin-pad 候选数据最多反映编号声明；真实物理对应与电气适用性仍缺独立验证。",
+    "代码审查发现调用方可用 uuid_remap.state=verified 消除 remap blocker；闭包整体仍是 unknown，但字段状态存在被错误升级风险。"
+  ],
+  "solutions": [
+    "不接受调用方已序列化的 verified 状态作为证据；只在提供来源绑定上下文时重算原有 request/observation 证据。",
+    "校验模块包来源页、每个组件 locator path 与 bound source digest；见证失败转为 blocker，来源错配不重试。",
+    "对现有见证无法覆盖的 3D/model、物理 pin-pad、fresh-process 和 DRC/ERC 保持 unknown/not-verified，不扩张论文主张或工程结论。",
+    "UUID remap 状态现始终按调用方声明处理并阻塞自动 remap；新增测试证明 verified 字符串不能认证自身。"
+  ],
+  "validation": [
+    "TypeScript 构建通过。",
+    "M4.1-B 定向测试：30 项全部通过（module-library-closure 与 library-import-evidence 两个测试文件）。",
+    "嘉立创 EDA adapter 全量测试：438 项通过，0 失败，0 跳过。",
+    "Python 全量 unittest：629 项通过，2 项跳过，0 失败（Ran 629 tests；OK）。",
+    "stage_feedback 结构检查通过（136 份报告）；git diff --check 通过。GitHub 提交与远端 SHA 核验待完成。真实 EDA 宿主写入、保存关闭重开、新进程回读或 DRC/ERC 未执行。"
+  ],
+  "remaining_limits": [
+    "M4.1-B 仍为 in_progress，不能关闭 M4.1。迁移准入仍缺完整目标库及 3D/model 依赖来源、目标端修订闭包、真实物理 pin-pad 核验和真实目标工程回读。",
+    "snapshot_id/root hash/revision 仍须由完整 EPRJ3 snapshot 工具和实际 revision authority 认证；candidate package 自身身份是调用方声明。",
+    "没有用户指定的四层电源来源工程，不开展 M4.1-E/F。",
+    "本阶段使用 BEIR/Lost in the Middle 评测不适用；没有训练或评测准确率、工业认证、仿真或制造验收结果。"
+  ],
+  "research_basis": [
+    "DocEDA：用于按不同证据类型组织模块信息和保留来源 locator；未复现 EDocNet、21 类识别或自动图转拓扑。",
+    "MuaLLM：用于候选和验证分离；本工作包未复现多模态模型、重排器或完整 agent。",
+    "Hardware Descriptions：启发来源适配与公共字段分离；当前 library dependency observer 仍只覆盖已知 DEVICE META Symbol/Footprint 字段，不宣称通用抽取。",
+    "BEIR：本工作包没有构建 qrels 或检索指标。",
+    "Lost in the Middle：本工作包没有开展上下文长度/位置实验。论文均不是 compiler 正确性或工业接受证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/eda/module-evidence-package-v1.md",
+    "docs/eda/module-library-closure-v1.md",
+    "docs/development/governance.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/module-library-closure.ts",
+    "adapters/jlceda/src/source-library-dependencies.ts",
+    "adapters/jlceda/src/source-package-witness.ts",
+    "adapters/jlceda/src/library-import-evidence.ts",
+    "adapters/jlceda/src/source-module-package.ts",
+    "adapters/jlceda/test/module-library-closure.test.mjs",
+    "adapters/jlceda/test/library-import-evidence.test.mjs",
+    "docs/progress/2026-12-15-M4.1-B-LIBRARY-DEPENDENCY-CLOSURE.json"
+  ],
+  "next_goals": [
+    "补齐 M4.1-B 的可认证目标库依赖范围：明确并实现 3D/model、目标修订和 unknown dependency 的绑定/拒绝规则；没有可信来源时保持阻塞。",
+    "使用完整 EPRJ3 工程和明确边界的多器件模块验证 source/target 每个 device、symbol、footprint、pin、pad 的身份与依赖关系。",
+    "继续 M4.1-C 多器件原理图迁移，但须先满足目标库闭包准入；之后执行 M4.1-D save → close/reopen → fresh-process readback。",
+    "取得用户选择的四层电源项目后单独执行 M4.1-E/F；当前不将 PCB 规划写成已验证能力。"
+  ]
+}

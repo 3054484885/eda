@@ -8,6 +8,7 @@ import {observeModulePackages} from '../build/source-module-package.js';
 import {resolvePackageWitnesses} from '../build/source-package-witness.js';
 import {compareBoundPackageLibrary} from '../build/source-package-library-binding.js';
 import {observeProject} from '../build/source-project.js';
+import {compileModuleLibraryClosure} from '../build/module-library-closure.js';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 // Small stored ZIP fixture; actual production extraction is Python ZIP/CRC.
@@ -235,4 +236,34 @@ test('folder axis conversion compares nonzero, paired-null and malformed coordin
  for(const [x,y,archiveY] of [[null,4,-4],[2,null,null],[undefined,4,-4]]){
   assert.throws(()=>compareBoundPackageLibrary(local(x,y),symbolize(x,archiveY)),/Unsupported library axis coordinate/);
  }
+});
+test('module library closure consumes independently recomputed package witness without promoting authority',()=>{
+ const f=fixture(),project=observeBundle('target.epru',Buffer.from(f.targetText()));
+ const binding=sourceBindings(project).find(b=>b.uuid===f.request.page.page_uuid);
+ const inputs=[{request:f.request,observation:f.observation}];
+ const observed=observeModulePackages(project,binding,f.request.page.page_uuid,['instance'],inputs);
+ const component=observed.components[0];
+ const modulePackage={schema_version:1,kind:'jlceda-module-evidence-package',state:'candidate',review_state:'candidate-unreviewed',
+  source_snapshot:{snapshot_id:'fixture-snapshot',root_sha256:sha(Buffer.from(f.targetText())),revision:'fixture-revision'},
+  source_page:{page_uuid:f.request.page.page_uuid},
+  module:{candidate_id:'fixture-module',components:[{component_id:'instance',source:component.component_source}],conflicts:[],unknowns:[]}};
+ const componentObservation={component_id:'instance',observations:[{source_snapshot:modulePackage.source_snapshot}],
+  device:{source_uuid:component.device.uuid,target_uuid:component.device.uuid,source_revision:'source-v1',target_revision:'target-v1'},
+  symbol:{source_uuid:'source-symbol',target_uuid:'target-symbol',source_revision:'source-v1',target_revision:'target-v1'},
+  footprint:{source_uuid:component.reference??'source-footprint',target_uuid:component.reference??'target-footprint',source_revision:'source-v1',target_revision:'target-v1'},
+  model3d:{source_uuid:'source-model',target_uuid:'target-model',source_revision:'source-v1',target_revision:'target-v1'},
+  pins:component.pins,pads:component.pads,pin_pad:component.number_candidates.map(row=>({pin:row.number,pad:row.number,state:'candidate'})),
+  revision:{source:'source-v1',target:'target-v1'},uuid_remap:{state:'candidate'}};
+ const result=compileModuleLibraryClosure({module_package:modulePackage,component_observations:[componentObservation],witness_context:{
+  project,binding,page_uuid:f.request.page.page_uuid,package_witnesses:inputs}});
+ const recomputed=result.components[0].recomputed_package_observation;
+ assert.deepEqual(recomputed,component);
+ assert.equal(recomputed.effective_reference_witness.report_origin,'caller-supplied-record-recomputed');
+ assert.equal(recomputed.effective_reference_witness.save_authorized,false);
+ assert.equal(recomputed.effective_reference_witness.freshness,'not-verified');
+ assert.ok(['unknown','blocked'].includes(result.state));
+ assert.ok(result.blockers.length>0);
+ assert.equal(result.engineering_verified,undefined);
+ assert.equal(result.assessments.engineering_verification,'not-run');
+ assert.equal(recomputed.host_verification,'not-run');
 });
