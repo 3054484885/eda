@@ -1,6 +1,7 @@
 /** Recompute recorded import evidence; never accept a serialized verification result. */
 import {verifyLibraryImportEvidence} from './library-import-evidence.js';
 import {sourceInstanceIdentity} from './source-instance-identity.js';
+import {compareBoundPackageLibrary} from './source-package-library-binding.js';
 import type {SourceBinding} from './source-context.js';
 
 export type PackageWitnessInput={request:unknown;observation:unknown};
@@ -14,12 +15,13 @@ export function resolvePackageWitnesses(binding:SourceBinding,pageUuid:string,co
   const document=binding.observation.documents.find(d=>d.uuid===pageUuid);
   if(evidence.page_uuid!==pageUuid||!document||!componentIds.includes(evidence.primitive_id)||witnesses.has(evidence.primitive_id))
    throw Error('Package witness page or selected instance mismatch');
-  // An archive observation binds the exported EPRU bytes, not an EPRJ3 page
-  // with matching instance attributes. Cross-container library equivalence
-  // requires its own proof; do not infer it from identifiers or pin numbers.
-  if(!/\.epru$/i.test(binding.path))throw Error('Package witness requires exact exported EPRU; cross-container library binding is unsupported');
-  if(binding.observation.source.sha256!==evidence.target_source_sha256)
+  const exportedBundle=/\.epru$/i.test(binding.path);
+  if(exportedBundle&&binding.observation.source.sha256!==evidence.target_source_sha256)
    throw Error('Package witness exported EPRU bytes differ from bound source');
+  if(!exportedBundle){
+   if(!/\.esch2$/i.test(binding.path))throw Error('Unsupported package witness source container');
+   compareBoundPackageLibrary(binding.observation.documents,evidence);
+  }
   const local=sourceInstanceIdentity(document,evidence.primitive_id);
   if(local.sha256!==evidence.target_instance_sha256||local.part_id!==evidence.target_component_part_id)
    throw Error('Package witness selected instance declarations differ from source project');

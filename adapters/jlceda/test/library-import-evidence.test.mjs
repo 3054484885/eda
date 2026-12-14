@@ -95,24 +95,25 @@ test('recorded import witness resolves only effective package; original null and
  assert.deepEqual(project,before);
 });
 
-function folderProject(text,pageUuid){
+function folderProject(text,pageUuid,{includeLibraries=false,edit=(type,data)=>data}={}){
  const row=(type,id,data)=>JSON.stringify({type,ticket:1,...(id?{id}:{})})+'||'+JSON.stringify(data)+'|\n';
- const rows=text.split('\n'),pageRows=[];let active=false;
+ const rows=text.split('\n'),pageRows=[];let active=false,library=false;
  for(const line of rows){if(!line)continue;const separator=line.indexOf('||');
   if(separator<0)throw Error('Invalid EPRU row in fixture');
   const shell=JSON.parse(line.slice(0,separator)),data=JSON.parse(line.slice(separator+2).replace(/\|$/,''));
   if(shell.type==='DOCHEAD'){
    if(active)break;
    active=data.docType==='SCH_PAGE'&&data.uuid===pageUuid;
+   library=['DEVICE','SYMBOL','FOOTPRINT'].includes(data.docType);
   }
-  if(active)pageRows.push(line);
+  if(active||(includeLibraries&&library))pageRows.push(row(shell.type,shell.id,edit(shell.type,data)));
  }
  if(!pageRows.length)throw Error('Selected page absent from EPRU fixture');
  const manifest={format:'folder',profile:{boards:{board:{uuid:'board'}},schematics:{sch:{uuid:'sch',name:'Main',board:'board'}},
   sheets:{[pageUuid]:{uuid:pageUuid,title:'Page',schematic_uuid:'sch'}},pcbs:{},panels:{},blockSymbols:{},simSchematics:{},simulations:{}}};
  const files=new Map([['Generated.eprj3',Buffer.from(JSON.stringify(manifest))],
   ['sch/Main/Main.ecfg',Buffer.from(row('DOCHEAD',null,{docType:'SCH',uuid:'sch',client:'c'})+row('META','META',{board:'board'}))],
-  ['sch/Main/Page.esch2',Buffer.from(pageRows.join('\n')+'\n')]]);
+  ['sch/Main/Page.esch2',Buffer.from(pageRows.join(''))]]);
  return observeProject('Generated.eprj3',files);
 }
 
@@ -120,7 +121,32 @@ test('matching instance declarations cannot transfer archive evidence to an EPRJ
  const f=fixture(),project=folderProject(f.targetText(),f.request.page.page_uuid);
  const binding=sourceBindings(project).find(b=>b.uuid===f.request.page.page_uuid),input={request:f.request,observation:f.observation};
  assert.ok(binding);
- assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],[input]),/cross-container library binding is unsupported/);
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],[input]),/requires selected local DEVICE document/);
+});
+
+test('folder witness binds all three libraries and normalizes the supported symbol axis',()=>{
+ const f=fixture(),page=f.request.page.page_uuid,input={request:f.request,observation:f.observation};
+ const original=f.targetText();
+ const target=original.replace('"partId":"Part.1","x":0,"y":0','"partId":"Part.1","x":0,"y":0,"yAxisDirection":"up"');
+ assert.notEqual(target,original);
+ const find=p=>sourceBindings(p).find(b=>b.uuid===page);
+ const project=folderProject(target,page,{includeLibraries:true});
+ const [pack]=observeModulePackages(project,find(project),page,['instance'],[input]).components;
+ assert.equal(pack.state,'package-candidate');
+ assert.equal(pack.effective_reference_witness.scope,'folder-selected-instance-and-library-declarations');
+ assert.equal(pack.physical_mapping,'not-verified');
+ for(const [text,expected] of [
+  [original.replace('"num":"1"','"num":"2"'),/FOOTPRINT declarations differ/],
+  [original.replace('"title":"Part"','"title":"Different"'),/DEVICE declarations differ/],
+  [target.replace('"y":0,"yAxisDirection":"up"','"y":5,"yAxisDirection":"up"'),/SYMBOL declarations differ/],
+  [target.replace('"yAxisDirection":"up"','"yAxisDirection":"other"'),/Unsupported library axis/],
+ ]){
+  assert.notEqual(text,target);
+  const changed=folderProject(text,page,{includeLibraries:true});
+  assert.throws(()=>resolvePackageWitnesses(find(changed),page,['instance'],[input]),expected);
+ }
+ const overridden=folderProject(target,page,{includeLibraries:true,edit:(type,data)=>type==='COMPONENT'?{...data,attrs:{Footprint:'changed'}}:data});
+ assert.throws(()=>resolvePackageWitnesses(find(overridden),page,['instance'],[input]),/selected instance declarations differ/);
 });
 
 test('different EPRU bytes reject witness even if selected instance attributes are unchanged',()=>{
