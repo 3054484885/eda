@@ -139,3 +139,39 @@ test('library export IPC retains unverified archive state and rejects forged mig
   assert.equal(ipc.listenerCount('cliResult'),0);
  }
 });
+
+test('owned renderer CDP observation is bounded, redacted, and detached on failure',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'eda-editor-network-'));
+ const ipc=new EventEmitter();
+ class FakeDebugger extends EventEmitter {
+  attached=false;
+  attach(version){assert.equal(version,'1.3');this.attached=true;}
+  isAttached(){return this.attached;}
+  detach(){this.attached=false;this.detached=true;}
+  async sendCommand(method){assert.equal(method,'Network.enable');return {};}
+ }
+ const debuggerApi=new FakeDebugger();
+ const host={startURL:()=> 'https://client/editor',editorWebPreferences:()=>({}),buildProbeExpression:()=>'',buildRunExpression:()=>'',
+  createWindowProfileItem:()=>({}),globalRuntimeProfile:{globalWindowsMap:{},globalActiveWindowId:null}};
+ class FakeWindow {
+  id=5; closed=false; webContents={id:10,debugger:debuggerApi,executeJavaScript:async()=>{throw new Error('renderer probe failed');},getURL:()=> 'https://client/editor',getTitle:()=> 'test',capturePage:async()=>({toPNG:()=>Buffer.from('')}),on:()=>{}};
+  async loadURL(){
+   debuggerApi.emit('message',{},'Network.requestWillBeSent',{requestId:'img',type:'Image',request:{url:'data:image/svg+xml;base64,PHN2Zz4=',method:'GET'}});
+   debuggerApi.emit('message',{},'Network.requestWillBeSent',{requestId:'r1',type:'XHR',request:{url:'https://client/api/categories?token=secret',method:'GET'}});
+   debuggerApi.emit('message',{},'Network.responseReceived',{requestId:'img',type:'Image',response:{url:'data:image/svg+xml;base64,PHN2Zz4=',status:200}});
+   debuggerApi.emit('message',{},'Network.responseReceived',{requestId:'r1',type:'XHR',response:{url:'https://client/api/categories?token=secret',status:503}});
+  }
+  destroy(){this.closed=true;} isDestroyed(){return this.closed;}
+ }
+ try {
+  await assert.rejects(probeOwnedEditor(root,host,{BrowserWindow:FakeWindow,ipcMain:ipc}),/renderer probe failed/);
+  assert.equal(debuggerApi.attached,false);assert.equal(debuggerApi.detached,true);assert.equal(debuggerApi.listenerCount('message'),0);
+  const report=JSON.parse(fs.readFileSync(path.join(root,'editor-observation.json'),'utf8'));
+  assert.equal(report.network_observation,'owned-renderer-cdp-metadata');
+  assert.deepEqual(report.network.map(({event,url,method,resourceType,statusCode})=>({event,url,method,resourceType,statusCode})),[
+   {event:'before',url:'https://client/api/categories',method:'GET',resourceType:'XHR',statusCode:undefined},
+   {event:'response',url:'https://client/api/categories',method:'GET',resourceType:'XHR',statusCode:503}
+  ]);
+  assert.equal(JSON.stringify(report.network).includes('secret'),false);
+ } finally {fs.rmSync(root,{recursive:true,force:true});}
+});

@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
 const {PATH_NAMES, assertOwnedRoot, assertContained, configurePaths, configureOfflineSchemes, checkConfigPaths, configureOwnedTraceLog, inspectHost} = require('../build/owned-host-probe.cjs');
+const {sanitizeObservedRequestUrl, isRelevantDiagnosticUrl} = require('../build/owned-editor-probe.cjs');
 
 test('promise origin diagnostics observe rejections and stop without rewriting promises',async()=>{
   const {tracePromiseOrigins}=require('../build/owned-host-probe.cjs');
@@ -165,4 +166,20 @@ test('owned trace logging is explicit, bounded, and config-preserving',()=>{
     assert.deepEqual(JSON.parse(fs.readFileSync(configPath,'utf8')),{type:'OFFLINE',logEnable:true,logLevel:'trace',custom:'keep'});
     assert.throws(()=>configureOwnedTraceLog(f.root,f.root+'-escape/config.json','trace'));
   } finally {f.cleanup();}
+});
+
+test('request URL observation strips query and rejects malformed input',()=>{
+  assert.equal(sanitizeObservedRequestUrl('https://client/api/categories?path=C%3A%5Cx&token=secret'),'https://client/api/categories');
+  assert.equal(sanitizeObservedRequestUrl('https://client/api/v5/devices/id#fragment'),'https://client/api/v5/devices/id');
+  assert.equal(sanitizeObservedRequestUrl('not-a-url'),null);
+  assert.equal(sanitizeObservedRequestUrl('data:image/svg+xml;base64,PHN2Zz4='),null);
+  assert.equal(sanitizeObservedRequestUrl('file:///D:/secret.txt'),null);
+  assert.equal(sanitizeObservedRequestUrl('https://client/'+ 'x'.repeat(2049)),null);
+  assert.equal(isRelevantDiagnosticUrl('https://client/api/categories'),true);
+  assert.equal(isRelevantDiagnosticUrl('https://client/api/v5/devices/abc'),true);
+  assert.equal(isRelevantDiagnosticUrl('https://client/api/v5/components/abc'),true);
+  assert.equal(isRelevantDiagnosticUrl('https://client/api/user'),false);
+  assert.equal(isRelevantDiagnosticUrl('https://client/api/categories-malformed'),false);
+  assert.equal(isRelevantDiagnosticUrl(null),false);
+  assert.equal(sanitizeObservedRequestUrl('x'.repeat(4097)),null);
 });

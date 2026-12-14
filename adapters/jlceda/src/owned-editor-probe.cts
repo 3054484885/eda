@@ -10,7 +10,10 @@ import {exportOwnedProjectArchive, validateProjectExportRequest, validateProject
 type IpcEvent = {sender: {id: number}; returnValue?: unknown};
 type Listener = (event: IpcEvent, value?: unknown) => void;
 type Ipc = {on(channel: string, listener: Listener): unknown; removeListener(channel: string, listener: Listener): unknown; listenerCount(channel: string): number};
-type Contents = {id: number; executeJavaScript(code: string): Promise<unknown>; getURL(): string; getTitle(): string;
+type Debugger = {attach(version?: string): void; isAttached(): boolean; detach(): void; sendCommand(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  on(event: 'message', listener: (event: unknown, method: string, params: any, sessionId?: string) => void): unknown;
+  removeListener(event: 'message', listener: (event: unknown, method: string, params: any, sessionId?: string) => void): unknown};
+type Contents = {id: number; debugger?: Debugger; executeJavaScript(code: string): Promise<unknown>; getURL(): string; getTitle(): string;
   capturePage(): Promise<{toPNG(): Buffer}>; on(event: string, listener: (...args: any[]) => void): unknown};
 type Window = {id: number; webContents: Contents; loadURL(url: string): Promise<void>; destroy(): void; isDestroyed(): boolean};
 type EditorRuntime = {BrowserWindow: new (options: Record<string, unknown>) => Window; ipcMain: Ipc};
@@ -23,6 +26,17 @@ type EditorHost = Host & {
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export const READ_ONLY_CODE = 'return {probe:1,sessionId:__CLI__.sessionId,edaType:typeof eda,editorControl:typeof eda.dmt_EditorControl};';
+
+export function sanitizeObservedRequestUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 4096) return null;
+  try { const u = new URL(raw); if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.pathname.length > 2048) return null; return u.origin + u.pathname; } catch { return null; }
+}
+
+export function isRelevantDiagnosticUrl(url: string | null): boolean {
+  if (url === null) return false;
+  try { return /^\/api\/(?:categories(?:\/|$)|v5\/(?:devices|components)(?:\/|$))/.test(new URL(url).pathname); } catch { return false; }
+}
+
 
 export async function boundedEditorCall<T>(operation: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid editor operation budget');
@@ -154,6 +168,36 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   fs.writeFileSync(journal, '', {flag: 'wx'});
   const win = new BrowserWindow({show: false, width: 1280, height: 800, webPreferences: host.editorWebPreferences()});
   const wc = win.webContents, sessionId = crypto.randomUUID();
+  const observedRequests: Record<string, unknown>[] = [];
+  const debuggerApi = wc.debugger;
+  const requestMetadata = new Map<string, {url: string | null; method?: string | undefined; resourceType?: string | undefined}>();
+  const recordRequest = (entry: Record<string, unknown>): void => { if (observedRequests.length < 200) observedRequests.push({at: new Date().toISOString(), ...entry}); };
+  const onDebuggerMessage = (_event: unknown, method: string, params: any): void => {
+    if (!object(params) || typeof params.requestId !== 'string') return;
+    const previous = requestMetadata.get(params.requestId);
+    if (method === 'Network.requestWillBeSent') {
+      if (params.type !== 'XHR' && params.type !== 'Fetch') return;
+      const request = object(params.request) ? params.request : {};
+      const safeUrl = sanitizeObservedRequestUrl(request.url);
+      if (!isRelevantDiagnosticUrl(safeUrl)) return;
+      const current = {url: safeUrl, method: typeof request.method === 'string' ? request.method : undefined, resourceType: params.type};
+      if (requestMetadata.has(params.requestId) || requestMetadata.size < 200) requestMetadata.set(params.requestId, current);
+      recordRequest({event: 'before', ...current});
+    } else if (method === 'Network.responseReceived') {
+      if (!previous || (params.type !== 'XHR' && params.type !== 'Fetch')) return;
+      const response = object(params.response) ? params.response : {};
+      const responseUrl = sanitizeObservedRequestUrl(response.url);
+      recordRequest({event: 'response', url: isRelevantDiagnosticUrl(responseUrl) ? responseUrl : previous.url,
+        method: previous.method, resourceType: params.type,
+        statusCode: typeof response.status === 'number' ? response.status : undefined});
+    } else if (method === 'Network.loadingFailed') {
+      if (!previous) return;
+      recordRequest({event: 'error', url: previous.url, method: previous.method, resourceType: previous.resourceType,
+        error: typeof params.errorText === 'string' && /^net::ERR_[A-Z0-9_]+$/.test(params.errorText) ? params.errorText : 'unclassified'});
+      requestMetadata.delete(params.requestId);
+    } else if (method === 'Network.loadingFinished' && previous) requestMetadata.delete(params.requestId);
+  };
+  let debuggerListenerRegistered = false;
   const sessionListener: Listener = event => {event.returnValue = event.sender.id === wc.id ? sessionId : null;};
   const windowListener: Listener = event => {event.returnValue = event.sender.id === wc.id ? win.id : null;};
   const report: Record<string, unknown> = {window_id: win.id, renderer_id: wc.id, session_id: sessionId,
@@ -169,6 +213,15 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   };
   try {
     ipcMain.on('getSessionId', sessionListener); ipcMain.on('getWinId', windowListener);
+    let enableNetwork: Promise<unknown> = Promise.resolve();
+    if (debuggerApi) {
+      debuggerApi.on('message', onDebuggerMessage); debuggerListenerRegistered = true;
+      debuggerApi.attach('1.3');
+      if (!debuggerApi.isAttached()) throw new Error('Owned renderer CDP debugger did not attach');
+      enableNetwork = debuggerApi.sendCommand('Network.enable');
+      report.network_observation = 'owned-renderer-cdp-metadata';
+    } else report.network_observation = 'unavailable';
+    report.network = observedRequests;
     host.globalRuntimeProfile.globalWindowsMap[win.id] = host.createWindowProfileItem({win, initLanguage: 'zh-cn', initURL: url});
     host.globalRuntimeProfile.globalActiveWindowId = win.id;
     wc.on('console-message', (event: {message?: string; level?: string}) => {
@@ -176,7 +229,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       if (entries.length < 100) entries.push({message: event.message, level: event.level});
     });
     record('load-started', {url, window: win.id, renderer: wc.id});
-    await bounded(win.loadURL(url), 'Editor page load');
+    await Promise.all([bounded(win.loadURL(url), 'Editor page load'), bounded(enableNetwork, 'Network domain enable')]);
     record('load-returned');
     let ready = false;
     for (let n = 0; n < 25; n++) {
@@ -235,6 +288,13 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (object(error) && object(error.observation)) report.failed_invocation = error.observation;
     throw error;
   } finally {
+    if (debuggerApi) {
+      try {
+        if (debuggerListenerRegistered) debuggerApi.removeListener('message', onDebuggerMessage);
+        if (debuggerApi.isAttached()) debuggerApi.detach();
+      } catch (error) { report.network_cleanup_error = error instanceof Error ? error.message.slice(0, 256) : 'unknown cleanup error'; }
+    }
+    report.network = observedRequests;
     ipcMain.removeListener('getSessionId', sessionListener); ipcMain.removeListener('getWinId', windowListener);
     delete host.globalRuntimeProfile.globalWindowsMap[win.id];
     if (host.globalRuntimeProfile.globalActiveWindowId === win.id) host.globalRuntimeProfile.globalActiveWindowId = null;

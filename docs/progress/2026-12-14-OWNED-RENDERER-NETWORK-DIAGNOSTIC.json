@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "OWNED-RENDERER-NETWORK-DIAGNOSTIC",
+  "title": "嘉立创 EDA 隔离宿主网络诊断观测修正",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4 开源模块跨工程复用验证的诊断工作包：在嘉立创 EDA 专业版 4.1.128 隔离工程副本中，用绑定隐藏 renderer 的 CDP Network 元数据观察分类与器件/组件 API 路径，定位缺库导入后数据库与库读取问题。",
+  "work_completed": [
+    "以 webContents.debugger/CDP Network 域替代旧的 webRequest 监听方式，在专用隔离窗口采集脱敏网络元数据，并始终清理 listener、debugger 和窗口。",
+    "修复初次 CDP 采集把静态资源占满 200 条记录、并把 data: URL 误解析成普通 URL 的问题：限制到 HTTP(S)、限定路径长度及本工作包的 categories/devices/components API allowlist。",
+    "全量网络测试通过，并在两次全新隔离进程观察中验证 CDP attach、采集、detach 及源工程不变。"
+  ],
+  "problems": [
+    "19:33 旧探针运行记录因 webRequest.removeListener 不存在而退出 95；后续源码改为 CDP，因此该旧记录不代表 CDP 版本。",
+    "首次 CDP 运行成功但 200 条事件被静态资源占用，混入超长 data: URL，导致目标请求覆盖不足。",
+    "分类请求成功返回 200，当前复测未观察到 SQLITE_CANTOPEN；未捕获响应正文、请求 headers 或 SQLite 打开目标，根因仍未知。"
+  ],
+  "solutions": [
+    "直接在专用 BrowserWindow 的 webContents.debugger 监听 Network 事件，协议仅启用 Network 域，不调用宿主 webRequest 全局监听。",
+    "只保留经过 query/fragment 脱敏的 HTTP(S) URL，拒绝超长路径与非诊断路径；只采集 XHR/Fetch，最多保留 200 条事件/200 个在途请求元数据。",
+    "保持工作包状态 in_progress 和 engineering_verified=false；把未观测到 SQLITE_CANTOPEN 记作本次复测事实，不解释为问题已修复。"
+  ],
+  "validation": [
+    "D盘项目环境下运行 npm --prefix adapters/jlceda test：410/410 通过，0失败；同一 shell TEMP 指向 D:\\eda agent\\.runtime\\tmp。",
+    "首次修正后新鲜运行 PID 38340，进程退出码0，源工程哈希不变，CDP清理无错误；捕获 categories 及 v5 API，但通用事件额度仍达到200条，因此继续缩小诊断 allowlist。",
+    "allowlist版本新鲜运行 PID 7368，进程退出码0、library-import-persisted-drc-findings，host_status=probe-operations-returned，mutation_state=saved-closed-reopened-import-matched，engineering_verified=false，源工程哈希不变；124条事件全部属于 allowlist，含 categories 4条且返回状态200、器件/组件 API 118条，日志未出现 SQLITE_CANTOPEN，清理错误为空。",
+    "以上宿主回执、网络事件和日志均保存在本机 D盘 .runtime/m4-remapped-network-cdp-20261214-03 与 -04；仓库反馈只公开观察范围、代码及摘要，不提交原始工程或运行载荷。",
+    "stage_feedback.py check 仅检查反馈结构与引用，不构成工业验证。"
+  ],
+  "remaining_limits": [
+    "网络事件只保留method、脱敏 origin/path、resourceType和状态码，不含请求/响应正文、headers或query；因此无法从本证据判断 SQLite 文件目标、错误响应载荷或设备/封装ID在请求正文中的映射。",
+    "当前未复现 SQLITE_CANTOPEN，分类请求HTTP状态为200，不能据此认定此前故障已根治。",
+    "DRC存在 findings；此前的独立进程读取证据仍有进程退出134失败记录，fresh_process_verified保持false。器件依赖闭包、物理pin-pad、DFM和完整工程可复用性未通过。",
+    "尚未执行用户选定的四层电源开源工程验证；M4和整个赛题仍未完成。",
+    "本探针的 URL allowlist 是本诊断工作包范围，不代表全域网络采集或完整 API 盘点。"
+  ],
+  "research_basis": [
+    "DocEDA关于文档、参数、图形和拓扑分层关联的研究动机可支持保留独立证据来源；本工作包仅增加脱敏诊断观测，没有复现DocEDA或宣称论文准确率。",
+    "网络捕获、脱敏策略、上限和根因分类属于项目工程取舍，并非上述论文验证的结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/library-file-import-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/test/owned-editor-probe.test.mjs",
+    "adapters/jlceda/test/owned-host-probe.test.mjs",
+    "docs/progress/2026-12-14-LIBRARY-REMAP-PERSISTENCE-AUDIT.json"
+  ],
+  "next_goals": [
+    "结合 categories 请求与库查询/保存重开时序继续只读定位，取得与同一新鲜进程绑定的设备、符号、封装定义和完整依赖闭包；不采集正文或凭状态码推断工程正确性。",
+    "复核独立读回进程异常退出134的边界，取得clean exit和新鲜工程网表/库读回后再考虑更新验证状态。",
+    "取得用户选定的立创开源四层电源项目，在隔离完整EPRJ3副本上验证板层、网络、模块边界、封装与真实复用；随后验证DRC/DFM。"
+  ]
+}
