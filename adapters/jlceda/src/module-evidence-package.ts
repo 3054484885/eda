@@ -135,7 +135,7 @@ function endpoints(value: unknown, useExportRef = false): Map<string, JsonRecord
 }
 
 function reconcilePortNets(graph: JsonRecord | null, netlist: JsonRecord | null, ports: JsonRecord | null,
-    selections: JsonRecord[], pinMappings: unknown[], add: AddBlocker): JsonRecord[] {
+    selections: JsonRecord[], pinMappings: unknown[], add: AddBlocker) {
   const netlistDigest = record(netlist?.export_source)?.sha256;
   const portDigest = record(ports?.export_source)?.sha256;
   const sameExport = sha256(netlistDigest) && sha256(portDigest) && netlistDigest === portDigest;
@@ -214,18 +214,28 @@ function reconcilePortNets(graph: JsonRecord | null, netlist: JsonRecord | null,
     }
   }
   const mappingByEndpoint = new Map<string, JsonRecord>();
-  const sourcePins = new Set<string>();
-  for (const entry of pinMappings) {
+  const mappingRows = pinMappings.map(entry => {
     const row = record(entry);
     const component = nonemptyString(row?.component_id);
-    const key = endpointKey(component && exportIds.get(component), record(row?.export_pin)?.number);
-    const id = nonemptyString(row?.pin_id);
-    if (!row || !key || !id || !record(row.source) || sourcePins.has(id) || mappingByEndpoint.has(key)) {
-      add('unresolved-pin-bindings', '/evidence/netlist/pin_mappings', 'Each source pin needs a unique export endpoint mapping and source locator.');
-    } else {
-      mappingByEndpoint.set(key, row);
-      sourcePins.add(id);
+    return {entry, row, id: nonemptyString(row?.pin_id),
+      key: endpointKey(component && exportIds.get(component), record(row?.export_pin)?.number)};
+  });
+  const sourceCounts = new Map<string, number>();
+  const endpointCounts = new Map<string, number>();
+  for (const {id, key} of mappingRows) {
+    if (id) sourceCounts.set(id, (sourceCounts.get(id) ?? 0) + 1);
+    if (key) endpointCounts.set(key, (endpointCounts.get(key) ?? 0) + 1);
+  }
+  const reconciledPins: unknown[] = [];
+  for (const {entry, row, id, key} of mappingRows) {
+    if ((id && sourceCounts.get(id)! > 1) || (key && endpointCounts.get(key)! > 1)) {
+      add('unresolved-pin-bindings', '/evidence/netlist/pin_mappings', 'Repeated source pin or export endpoint excludes every conflicting mapping.');
+      continue;
     }
+    reconciledPins.push(entry);
+    if (!row || !key || !id || !record(row.source)) {
+      add('unresolved-pin-bindings', '/evidence/netlist/pin_mappings', 'Each source pin needs a unique export endpoint mapping and source locator.');
+    } else mappingByEndpoint.set(key, row);
   }
   const matched: JsonRecord[] = [];
   const mapped = new Set<string>();
@@ -307,7 +317,7 @@ function reconcilePortNets(graph: JsonRecord | null, netlist: JsonRecord | null,
   if ([...mappingByEndpoint.keys()].some(key => !mapped.has(key))) {
     add('incomplete-net-pin-coverage', '/evidence/netlist/pin_mappings', 'A mapped source pin has no matching selected export endpoint.');
   }
-  return matched;
+  return {nets: matched, pins: reconciledPins};
 }
 
 /**
@@ -357,7 +367,7 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
   // The byte snapshot verifier cannot attest the same-revision export or bind
   // these three derived observations to it. Caller input cannot fill this gap.
   add('source-export-revision-unverified', '/evidence/netlist/export_source', 'No trusted same-revision export binding is available to this compiler.');
-  const portNets = reconcilePortNets(exportSubgraph, netlist, ports, mappedComponents, pinMappings, add);
+  const {nets: portNets, pins: reconciledPins} = reconcilePortNets(exportSubgraph, netlist, ports, mappedComponents, pinMappings, add);
   if (!pageUuid) add('source-page-unbound', '/source_page/page_uuid', 'No exact source page UUID is bound by the module observations.');
   if (!candidate) add('candidate-source-mismatch', '/evidence/candidate', 'Candidate observation must be a JSON object.');
   if (!netlist || !module) add('missing-netlist-observation', '/evidence/netlist', 'A source module netlist observation is required.');
@@ -460,7 +470,7 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
       candidate_id: candidateId,
       component_ids: [...new Set(componentIds)].sort(),
       components: clone(sourceComponents),
-      pins: clone(pinMappings),
+      pins: clone(reconciledPins),
       internal_nets: clone(internals),
       boundary_ports: clone(boundaries),
       conflicts: clone(conflicts),

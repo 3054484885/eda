@@ -231,6 +231,46 @@ function unconnectedFixture(){
  return input;
 }
 
+test('duplicate pin mappings exclude all implicated rows and nets independent of mapping order',()=>{
+ const cases=[
+  {mutate:rows=>rows.push(structuredClone(rows[0])), keptPins:['pin-1','pin-2'], boundaryCount:1},
+  {mutate:rows=>rows[2].pin_id=rows[0].pin_id, keptPins:['pin-1'], boundaryCount:0},
+  {mutate:rows=>rows.push({...structuredClone(rows[0]),pin_id:'another-source-pin'}), keptPins:['pin-1','pin-2'], boundaryCount:1},
+ ];
+ for(const {mutate,keptPins,boundaryCount} of cases) for(const reverse of [false,true]){
+  const input=fixture();
+  mutate(input.netlist.pin_mappings);
+  if(reverse) input.netlist.pin_mappings.reverse();
+  const original=structuredClone(input);
+  const result=compileModuleEvidencePackage(input);
+  assert.ok(has(result,'unresolved-pin-bindings'));
+  assert.ok(has(result,'source-export-revision-unverified'));
+  assert.equal(result.state,'blocked');
+  assert.deepEqual(result.module.pins.map(row=>row.pin_id).sort(),keptPins);
+  assert.deepEqual(result.module.internal_nets,[]);
+  assert.equal(result.module.boundary_ports.length,boundaryCount);
+  assert.deepEqual(result.evidence.netlist,original.netlist);
+  assert.deepEqual(result.evidence.ports,original.ports);
+  assert.deepEqual(input,original);
+ }
+});
+
+test('a shared source pin across a connected and unconnected endpoint cannot count toward either',()=>{
+ for(const reverse of [false,true]){
+  const input=unconnectedFixture();
+  input.netlist.pin_mappings[3].pin_id=input.netlist.pin_mappings[0].pin_id;
+  if(reverse) input.netlist.pin_mappings.reverse();
+  const result=compileModuleEvidencePackage(input);
+  assert.ok(has(result,'unresolved-pin-bindings'));
+  assert.ok(result.blockers.some(b=>b.code==='incomplete-net-pin-coverage'&&b.path==='/evidence/ports/unconnected_pins/0'));
+  assert.deepEqual(result.module.internal_nets,[]);
+  assert.equal(result.module.boundary_ports.length,1);
+  assert.deepEqual(result.module.pins.map(row=>row.pin_id).sort(),['pin-1','pin-2']);
+  assert.deepEqual(result.evidence.netlist.pin_mappings,input.netlist.pin_mappings);
+  assert.equal(result.evidence.ports.unconnected_pins[0].intentional_nc,'unknown');
+ }
+});
+
 test('an observed unconnected pin stays unknown; a false NC assertion fails coverage',()=>{
  const input=unconnectedFixture();
  const result=compileModuleEvidencePackage(input);

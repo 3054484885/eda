@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-BOUNDARY-REPLAY-AND-PIN-QUARANTINE",
+  "title": "M4.1-A1：边界样本归档、原生网表复核与重复引脚隔离",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "第三版受控 SHTC3、模块证据编译器和 OpenBattery 真实来源的离线导入路线审查。",
+  "work_completed": [
+    "完整归档第三版 SHTC3 的 6 个 EPRJ3 文件；离线工程观察绑定了 4 个文档。使用 C++ 端点内核与 TypeScript 严格 ENET 解析重放，R71+C71 映射 2/2 器件、4/4 脚，内部网 MODULE_B、边界网 MODULE_A（外端 R72.1）。",
+    "复核历史受控采集：监督进程正常退出，PID、ACK、原始帧、页面身份一致，ENET 2.0.0 在两次原生采样与保存的帧和观察中一致；5 份文件清单各 6 项一致。",
+    "编译器隔离重复源引脚或重复导出端点涉及的全部冲突映射与相关网络，保留原始 evidence，准入仍阻断。"
+  ],
+  "problems": [
+    "SHTC3 两个源实例的封装字段为空；宿主解析出的 UUID 属于另一类观测，不具备引脚到焊盘闭包。原捕获不具备原子快照保证。",
+    "OpenBattery 的真实 EPRO2 有历史网表，但当前还没有同次导入和网表采集证据。"
+  ],
+  "solutions": [
+    "只读归档回执、版本化工程记录、网表重放与历史采集回执分别保存；一致性复核不写入候选认证状态。",
+    "[官方更新记录 V4.1.93](https://prodocs.lceda.cn/cn/faq/update-record/#v4-1-93) 和 [API 离线保存声明](https://github.com/easyeda/easyeda-api-skill/blob/main/references/interfaces/ISYS_FileManagerImportProjectSaveToOfflineClient.md) 提供 Offline Client Local Path 导入候选，可显式指定磁盘目录；需在现有 4.1.128 隔离宿主实测，不能套用走团队保存的导入命令。",
+    "移除本轮可重建的临时 derived.enet，保留原始采集、归档、重放和验证回执在 D 盘。"
+  ],
+  "validation": [
+    "TypeScript 全套 476/476 通过；两个新增反例覆盖重复源脚/目标端点及输入顺序反转。实现及路线检查由 AI 子代理参与，不是人工签核。 Python 全套执行 629 项，627 通过、2 跳过；保留本地 unittest.log。",
+    "知识基座 index 与 doctor 成功：618 条记录、6,019 个索引单元，SQLite 完整性通过、索引最新、缓存与全量单元通过校验。",
+    "本地证据入口 .runtime/m41-a1-shtc3-boundary-replay/；历史 ENET SHA-256 b0e605f7baea3a8df25d61a634e31fa912394ca039c0e15d4b4b4159dc2b5ca8。原始工程、宿主采集、基座对象及记录不随 Git 发布。"
+  ],
+  "remaining_limits": [
+    "A1 真实来源准入仍阻断，B1 缺真实目标库闭包；未执行 C/D、PCB 复用、仿真或 DRC。受控样本不能替代 OpenBattery 或用户选定的四层电源工程。"
+  ],
+  "research_basis": [
+    "DocEDA 的证据分层用于区分工程字节、宿主网络观察与可迁移电气关系；本轮用端点级反例验证数据边界，没有复现论文模型、测量识别准确率或测量检索指标。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1-CANDIDATE-SOURCE-TRIAGE.md",
+    "adapters/jlceda/test/module-evidence-package.test.mjs"
+  ],
+  "next_goals": [
+    "在 D 盘隔离宿主验证官方离线导入，并在独立工序采集真实工程单页原生 ENET，核对 OpenBattery 两个优先候选。",
+    "从受控执行入口验证项目快照、页面与双采样的可复算绑定；在 B 消费前补齐真实封装、引脚到焊盘映射和库几何。"
+  ]
+}
