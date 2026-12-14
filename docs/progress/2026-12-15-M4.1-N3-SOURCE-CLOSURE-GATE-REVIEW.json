@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N3-SOURCE-CLOSURE-GATE-REVIEW",
+  "title": "N3：候选派生 source locator、封装映射与覆盖门禁审查",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "只读审查 b162a7f 对 M4.1-A1.5/A1.6 候选派生合同的 source closure 门禁，核对真实 U1+H2 emitted-only 输入所需的 locator、footprint、revision 和工程范围证据。",
+  "work_completed": [
+    "审查 scoped-topology-candidate.ts 的 source_locators、footprint_mapping、coverage_state 和 gate 输出；确认 missing/derived footprint 不会升级 engineering_verified，emitted-only 只产生 candidate。",
+    "将 M4.1 规划中的 A1.4/A1.5 准入条件与当前合同逐项对照：成员 source Device/Symbol/Footprint locator、来源网表逐脚逐网覆盖、内部/边界/unknown/conflict 分离、派生记录保留输入哈希和 locator。",
+    "定义真实输入的 source closure 反例集合及 A1.6 复核字段，供 Root 后续集成测试和阶段报告使用。"
+  ],
+  "problems": [
+    "当前 source locator gate 主要检查 primitive_id、coverage 和页 SHA-256；尚未证明 locator path、document_uuid、document_type、atom_id、line 与当前 binding/primitive 的逐字段对应。",
+    "当前 footprint mapping gate 只检查 verified-source、footprint_id 和 source_locator 存在；尚未证明 footprint ID 来自同一 revision 的 DEVICE/META、来源封装对象、pin-pad/PCB footprint 或唯一 namespace。",
+    "source_locators 与 footprint_mapping 未显式携带 source_revision，不能单独阻止跨修订 locator 或旧封装映射混入 candidate。",
+    "coverage_state=design-wide-verified 目前是调用方声明；合同没有要求完整工程页清单、层次块清单、导出范围证明或覆盖摘要哈希，因此不能把 gate ready-for-independent-review 当成全工程覆盖证明。",
+    "当前真实 U1+H2 只具备 emitted-only ENET 拓扑复算；source Footprint 定位与全工程覆盖仍不足，N3 不能放行 A1.4。"
+  ],
+  "solutions": [
+    "真实输入必须为每个 primitive 提供唯一 source locator，并核对 path、source SHA、document UUID/type、atom ID、line 与选定页和 project snapshot 一致；缺失、重复或跨文档均进入 blocked。",
+    "真实输入必须把 footprint mapping 绑定到 source revision、source device/symbol、footprint object locator 和 mapping state；matching-declaration-only、derived、missing、conflict 均保留 candidate/blocked，不得标 verified。",
+    "coverage 只能来自独立完整工程 inventory/页覆盖摘要及其 digest；调用方字符串不能单独把 emitted-only 升级为 design-wide-verified。",
+    "A1.6 复核逐字段记录输入 ID、SHA、revision、locator、footprint 状态、coverage scope、topology digest、未决项和 AI review 身份；不能写成 human sign-off。"
+  ],
+  "validation": [
+    "只读审查范围：adapters/jlceda/src/scoped-topology-candidate.ts、adapters/jlceda/test/scoped-topology-candidate.test.mjs、docs/architecture/m4.1-cross-project-module-readback.md、docs/architecture/m4.1-next-work-package-plan.md。",
+    "现有定向候选测试为 8/8，通过内容证明 candidate fail-closed 行为；测试不能证明真实 EPRJ3 source closure、封装库闭包或全工程覆盖。",
+    "当前真实证据仍是 topology_passed_within_emitted_enet；未执行 EDA 写入、迁移、DRC/ERC、fresh-process readback 或人工工程签核。"
+  ],
+  "remaining_limits": [
+    "N3 仅完成合同审查与反例设计，不改变实现，也不关闭 A1.4。",
+    "在补齐 revision-bound locator、唯一 footprint source mapping 和独立 coverage digest 前，candidate 只能保持 blocked/emitted-only。",
+    "AI review 不是人工签核；单元测试、哈希一致和模型置信度不能替代工程验证。"
+  ],
+  "research_basis": [
+    "DocEDA：文档、版面、参数、图形和拓扑分层并通过稳定 locator 关联；本审查将 locator 作为候选可审计性的必要证据。",
+    "Hardware Descriptions：厂商适配器与公共字段分离并保留结构、修订和冲突；本审查要求 footprint mapping 保留 revision 和 state。",
+    "BEIR 与 Lost in the Middle：检索评测和上下文组织不能证明 EDA 电气闭包；本节点不把检索命中或模型置信度升级为工程事实。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "adapters/jlceda/src/scoped-topology-candidate.ts"
+  ],
+  "evidence_refs": [
+    ".runtime/m41-ra6e2-scoped-04/scoped-endpoint-census.json",
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-QA-REVIEW.json",
+    "docs/progress/2026-12-15-M4.1-A1.5-A1.6-REVIEW.json"
+  ],
+  "next_goals": [
+    "由 Root 决定是否把 source_revision、locator identity、footprint object identity 和 independent coverage digest 加入下一合同版本。",
+    "为每个反例增加测试：重复 primitive locator、locator path/document 错配、旧 revision footprint、derived footprint、缺页覆盖、伪造 design-wide-verified。",
+    "完成 A1.6 AI review 后仍只输出 candidate/blocked，待 source closure 和全工程范围证据补齐才评估 A1.4。"
+  ]
+}

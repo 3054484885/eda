@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N3-SOURCE-CLOSURE-INPUT",
+  "title": "N3 RA6E2 machine-readable source-closure input",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "根据真实 RA6E2 EPRJ3 sibling snapshot 与现有 A1.3/A1.4 审查生成 N1/N2 source-closure input；不执行 EDA 写入。",
+  "work_completed": [
+    "从真实完整 RA6E2 sibling source 生成 source_project、scope、primitives、logical_components、dependencies、relations、coverage、blockers 和 unknowns。",
+    "绑定完整工程 inventory hash、project UUID、Schematic1/P1 source hash 与 emitted ENET hash。",
+    "U1 四个 primitive 与 H2 一个 primitive 保留 source locator；未闭合 pin-pad、全工程 coverage 和 cross-file revision 继续作为 blocker/unknown。",
+    "closure_id 仅标识本次派生观察，不替代 source snapshot hash。",
+    "machine-readable source-closure input 的派生身份为 sha256:fcf86dbc3868e759a2265ab6d7097ccc0dab78609888f3a251e2c5b7a4eecca2；完整内容保存在 D 盘私有 .runtime/m41-ra6e2-source-closure-n3/source-closure-input.json，未进入公开 Git。",
+    "source-closure input 保留 5 个 primitive、10 条 dependencies、7 条 relations、5 个 blockers 和 4 个 unknowns；状态固定为 blocked。"
+  ],
+  "problems": [
+    "当前 ENET 仅为 Schematic1/P1 emitted-only，不能证明全工程电气覆盖。",
+    "primitive pin locator、pin-pad、PCB lineage 与跨文件 revision 尚未闭合。",
+    "PCB 派生 footprint instance ID 与源库 Footprint UUID 的关系未认证。"
+  ],
+  "solutions": [
+    "将 inventory_state 与 electrical_state 分开记录。",
+    "对每个 primitive、dependency、relation 保留 locator、状态和 evidence_refs。",
+    "任何未闭合关系都进入 blockers/unknowns，输入固定为 blocked。"
+  ],
+  "validation": [
+    "真实源快照原件与副本 21 文件清单、字节数和 SHA-256 一致。",
+    "source page 与 emitted ENET 的 UUID、哈希和 project UUID 与既有 census/footprint audit 一致。",
+    "source-closure input 已保存到私有 D 盘 .runtime 派生文件，并以嵌入副本记录于本报告。",
+    "本节点是 AI/data review，不是人工工程签核、DRC/ERC 或制造认证。",
+    "私有 source-closure 文件明确区分 closure_id 与 source_project.root_sha256；closure_id 不作为 source snapshot 身份。"
+  ],
+  "remaining_limits": [
+    "尚未完成全工程 ENET/层次/隐藏网络覆盖证明。",
+    "尚未完成逐脚 pin-pad、PCB lineage、目标库 namespace、EDA 写入、保存重开和独立回读。",
+    "source-closure input 尚未接入 compiler/schema 实现。"
+  ],
+  "research_basis": [
+    "DocEDA：分层节点与 locator 回链原则。",
+    "Hardware Descriptions：适配器字段与公共依赖层分离、保留修订和冲突。",
+    "MuaLLM/BEIR/Lost in the Middle：后续检索与证据编排边界，本节点不声称模型或检索效果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/progress/2026-12-15-M4.1-A1.4-FOOTPRINT-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-A1.4-COVERAGE-AUDIT.json"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-ENDPOINT-CENSUS.json",
+    "docs/progress/2026-12-15-M4.1-A1.4-FOOTPRINT-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-A1.4-COVERAGE-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-A1.5-A1.6-REVIEW.json",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "next_goals": [
+    "将 blocked source-closure input 交给 N2 candidate compiler，保持 emitted-only 和 fail-closed。",
+    "补齐 primitive pin locator、pin-pad、PCB lineage、同修订 design-wide coverage 后重新生成新派生修订。",
+    "在 blocker 清零前不进入目标库迁移或 EDA 写入。"
+  ]
+}
