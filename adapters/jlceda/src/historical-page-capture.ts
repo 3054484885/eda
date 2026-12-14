@@ -1,0 +1,189 @@
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
+
+type JsonObject = Record<string, unknown>;
+export type HistoricalPageIdentity = {
+  project_uuid: string;
+  page_uuid: string;
+  session_id: string;
+};
+
+const MAX_FRAME_BYTES = 16 * 1024 * 1024;
+const MAX_PAGE_BYTES = 16 * 1024 * 1024;
+const FIELDS = ['schema_version', 'scope', 'design_write', 'engineering_verified', 'project',
+  'before', 'after', 'components', 'netlist', 'selected_component_count', 'selected_pin_count', 'netlist_scope'] as const;
+
+function object(value: unknown, context: string): JsonObject {
+  if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype)
+    throw new Error(`${context}: object required`);
+  return value as JsonObject;
+}
+function present(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 4096 && value.trim().length > 0;
+}
+function projectId(value: unknown): boolean {
+  return typeof value === 'string' && value.length >= 16 && value.length <= 64 && !/[^a-f0-9]/.test(value);
+}
+function boundedText(value: unknown, limit: number, context: string): string {
+  if (typeof value !== 'string' || !value.length || value.length > limit || Buffer.byteLength(value, 'utf8') > limit)
+    throw new Error(`${context}: missing text or byte limit exceeded`);
+  if (/[\uD800-\uDFFF]/u.test(value)) throw new Error(`${context}: invalid UTF-8 source text`);
+  return value;
+}
+function parse(text: string, context: string): JsonObject {
+  let decoded: unknown;
+  try { decoded = JSON.parse(text); } catch { throw new Error(`${context}: invalid JSON`); }
+  return object(decoded, context);
+}
+function projectPageFields(value: JsonObject): JsonObject {
+  // Archive/library export metadata is outside page consistency. In historical
+  // captures the receiver may fill the archive digest only in the decoded copy.
+  return Object.fromEntries(FIELDS.map(key => {
+    if (!Object.hasOwn(value, key)) throw new Error(`Page read field missing: ${key}`);
+    return [key, value[key]];
+  }));
+}
+function boundedJson(value: unknown) {
+  let nodes = 0, bytes = 0;
+  const seen = new WeakSet<object>();
+  const addText = (text: string) => {
+    if (text.length > MAX_PAGE_BYTES) throw new Error('Page data byte limit exceeded');
+    bytes += Buffer.byteLength(text, 'utf8');
+    if (bytes > MAX_PAGE_BYTES) throw new Error('Page data byte limit exceeded');
+  };
+  const visit = (v: unknown, depth: number) => {
+    if (depth > 64 || ++nodes > 250_000) throw new Error('Page data complexity limit exceeded');
+    if (typeof v === 'string') return addText(v);
+    if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return;
+    if (typeof v !== 'object' || seen.has(v)) throw new Error('Page data must be a JSON tree');
+    seen.add(v);
+    if (Array.isArray(v)) {
+      if (v.length > 250_000) throw new Error('Page data complexity limit exceeded');
+      for (const child of v) visit(child, depth + 1);
+    } else {
+      const record = object(v, 'Page data');
+      for (const key of Object.keys(record)) {
+        addText(key);
+        visit(record[key], depth + 1);
+      }
+    }
+    seen.delete(v);
+  };
+  visit(value, 0);
+}
+function assertContext(value: unknown, expected: HistoricalPageIdentity, tabId: string) {
+  const context = object(value, 'Page context');
+  if (context.uuid !== expected.page_uuid || context.parentProjectUuid !== expected.project_uuid ||
+      context.tabId !== tabId || context.documentType !== 1)
+    throw new Error('Page context project, page, tab or schematic type mismatch');
+}
+function validateSample(sample: JsonObject, expected: HistoricalPageIdentity, tabId: string, netlist: string,
+  netlistComponents: JsonObject): Map<string, JsonObject> {
+  if (sample.schema_version !== 1 || sample.scope !== 'one-existing-page-read' || sample.design_write !== 'not-run' ||
+      sample.engineering_verified !== false || sample.netlist_scope !== 'project-export-selected-page-components-matched')
+    throw new Error('Page read scope or status mismatch');
+  const project = object(sample.project, 'Page read project');
+  if (project.uuid !== expected.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
+    throw new Error('Page read project mismatch');
+  let occurrences = 0;
+  for (const rawBoard of project.data) {
+    const board = object(rawBoard, 'Project child');
+    if (board.itemType !== 'Board' || board.schematic === undefined || board.schematic === null) continue;
+    const schematic = object(board.schematic, 'Board schematic');
+    if (!Array.isArray(schematic.page)) continue;
+    for (const rawPage of schematic.page) {
+      const page = object(rawPage, 'Schematic page');
+      if (page.itemType === 'Schematic Page' && page.uuid === expected.page_uuid) occurrences += 1;
+    }
+  }
+  if (occurrences !== 1) throw new Error('Page membership missing or ambiguous');
+  assertContext(sample.before, expected, tabId);
+  assertContext(sample.after, expected, tabId);
+  if (sample.netlist !== netlist) throw new Error('ENET text differs between page read copies');
+  if (!Array.isArray(sample.components) || sample.components.length === 0 || sample.components.length !== sample.selected_component_count)
+    throw new Error('Selected component inventory mismatch');
+  const byId = new Map<string, JsonObject>();
+  let pins = 0;
+  for (const rawComponent of sample.components) {
+    const component = object(rawComponent, 'Selected component');
+    const id = component.uniqueId;
+    const device = object(component.component, 'Selected device');
+    if (!present(id) || byId.has(id) || !present(component.designator) || !present(device.uuid) || !Object.hasOwn(netlistComponents, id))
+      throw new Error('Selected component identity missing, duplicate or absent from ENET');
+    const entry = object(netlistComponents[id], 'Selected ENET entry');
+    const props = object(entry.props, 'Selected ENET properties');
+    if (props.Designator !== component.designator || props.Device !== device.uuid)
+      throw new Error('Selected ENET component identity mismatch');
+    const pinMap = Object.entries(object(entry.pinInfoMap, 'Selected ENET pins'));
+    if (!pinMap.length) throw new Error('Selected ENET pin map is empty');
+    for (const [number, value] of pinMap) {
+      const pin = object(value, 'Selected ENET pin');
+      if (pin.number !== number || typeof pin.name !== 'string' || typeof pin.net !== 'string')
+        throw new Error('Selected ENET pin is malformed');
+    }
+    pins += pinMap.length;
+    byId.set(id, component);
+  }
+  if (pins !== sample.selected_pin_count) throw new Error('Selected pin count mismatch');
+  return byId;
+}
+function pagePayload(value: unknown) {
+  const payload = object(value, 'Page read payload');
+  if (payload.stability !== 'two-consecutive-samples-equal' || payload.atomic_snapshot !== false ||
+      !Array.isArray(payload.samples) || payload.samples.length !== 2)
+    throw new Error('Expected two consecutive samples with non-atomic capture status');
+  return {
+    result: projectPageFields(payload),
+    first: projectPageFields(object(payload.samples[0], 'First sample')),
+    second: projectPageFields(object(payload.samples[1], 'Second sample')),
+  };
+}
+
+/** Offline comparison of JSON capture data. A coherent capture is not authenticated source evidence. */
+export function verifyHistoricalPageCapture(value: unknown, expected: HistoricalPageIdentity) {
+  if (!expected || !projectId(expected.project_uuid) || !projectId(expected.page_uuid) || !present(expected.session_id))
+    throw new Error('Explicit expected project, page and editor session required');
+  const handshake = object(value, 'Handshake');
+  const ack = object(handshake.ack, 'Acknowledgement');
+  const frame = object(handshake.frame, 'Frame');
+  const reply = object(frame.reply, 'Frame reply');
+  if (handshake.scope !== 'read-only-handshake' || handshake.design_write !== 'not-run' ||
+      ack.ok !== true || ack.accepted !== true || !present(frame.invocationId) || ack.invocationId !== frame.invocationId ||
+      frame.sessionId !== expected.session_id || reply.ok !== true)
+    throw new Error('Handshake acknowledgement, invocation, session or read-only status mismatch');
+  const raw = pagePayload(parse(boundedText(reply.json, MAX_FRAME_BYTES, 'Frame reply'), 'Frame reply'));
+  const decoded = pagePayload(handshake.payload);
+  boundedJson(raw);
+  boundedJson(decoded);
+  const netlist = boundedText(raw.result.netlist, MAX_FRAME_BYTES, 'ENET');
+  for (const sample of [raw.first, raw.second, decoded.result, decoded.first, decoded.second]) {
+    if (sample.netlist !== netlist) throw new Error('ENET text differs between page read copies');
+  }
+  if (!isDeepStrictEqual(raw, decoded)) throw new Error('Frame and decoded page fields differ');
+  const parsed = parse(netlist, 'ENET');
+  if (parsed.projectId !== expected.project_uuid) throw new Error('ENET project identity mismatch');
+  const netlistComponents = object(parsed.components, 'ENET component map');
+  const tabId = object(raw.result.before, 'Page context').tabId;
+  if (!present(tabId)) throw new Error('Page tab identity missing');
+  validateSample(raw.result, expected, tabId, netlist, netlistComponents);
+  const first = validateSample(raw.first, expected, tabId, netlist, netlistComponents);
+  const second = validateSample(raw.second, expected, tabId, netlist, netlistComponents);
+  if (!isDeepStrictEqual(raw.result, raw.second)) throw new Error('Page result differs from final sample');
+  if (!isDeepStrictEqual(first, second)) throw new Error('Selected inventory changed between samples');
+  return {
+    status: 'historical-consistency-only',
+    project_uuid: expected.project_uuid,
+    page_uuid: expected.page_uuid,
+    session_id: expected.session_id,
+    invocation_id: frame.invocationId,
+    tab_id: tabId,
+    sample_count: 2,
+    selected_component_count: second.size,
+    selected_pin_count: raw.result.selected_pin_count as number,
+    enet_bytes: Buffer.byteLength(netlist, 'utf8'),
+    enet_sha256: createHash('sha256').update(netlist, 'utf8').digest('hex'),
+    atomic_snapshot: false,
+    source_authenticated: false,
+    engineering_verified: false,
+  } as const;
+}

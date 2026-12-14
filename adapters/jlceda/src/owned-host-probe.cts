@@ -19,6 +19,8 @@ export function tracePromiseOrigins() {
   return {origin: (promise: object) => origins.get(promise), stop: () => hook.disable()};
 }
 
+import {invokeOwnedProjectImport, observeOwnedProjectImport, prepareOwnedProjectImport, type PreparedProjectImport} from './owned-project-import.cjs';
+
 export const ENGINE_SHA256 = '65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57';
 export const PATH_NAMES = [
   'home', 'documents', 'appData', 'userData', 'sessionData', 'temp',
@@ -174,7 +176,12 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  const isProjectImport = mode === 'project-import-offline';
+  if (isProjectImport && [process.env.EDA_OWNED_PROJECT_MANIFEST, process.env.EDA_OWNED_PROJECT_UUID, process.env.EDA_OWNED_PAGE_UUID].some(v => v !== undefined))
+    throw Error('Archive import cannot target an existing project or page');
+  let preparedImport: PreparedProjectImport | undefined;
+  let importInvocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>> | undefined;
   let assemblyRequest: unknown;
   let libraryRequest: unknown;
   let projectExportRequest: unknown;
@@ -224,12 +231,12 @@ export async function runOwnedHostProbe(): Promise<void> {
   const report: Record<string, unknown> = {
     schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
     started_at: new Date().toISOString(), global_home: os.homedir(), versions: process.versions,
-    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' ? 'unknown' : 'not-run',
+    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport ? 'unknown' : 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
   // An owned editor window may be destroyed before asynchronous backend cleanup.
   // Keep this application alive until the supervisor's explicit quit below.
-  if (mode === 'editor-readonly' || page) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
+  if (mode === 'editor-readonly' || page || isProjectImport) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
   let done = false;
   const promiseOrigins = mode === 'library-export' || mode === 'project-export' ? tracePromiseOrigins() : undefined;
   const finish = (code: number, error?: unknown): void => {
@@ -250,7 +257,7 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.rejected_promise_origin = promiseOrigins?.origin(promise);
     finish(93, error);
   });
-  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), mode === 'module-assembly' ? 100000 : 60000);
+  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), isProjectImport ? 125000 : mode === 'module-assembly' ? 100000 : 60000);
   deadline.unref();
   try {
     report.paths = configurePaths(app, root);
@@ -263,6 +270,12 @@ export async function runOwnedHostProbe(): Promise<void> {
       observeProject(path.basename(page.manifest), beforeFiles);
     }
     if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
+    if (isProjectImport) {
+      preparedImport = prepareOwnedProjectImport(root, process.env.EDA_OWNED_IMPORT_SHA256);
+      report.project_import_preflight = {source_sha256: preparedImport.sourceSha, source_bytes: preparedImport.bytes,
+        archive: preparedImport.archive, output: preparedImport.output, policy: 'offline-local-path-eprj3'};
+      progress('offline-project-import-preflight-returned');
+    }
     const vendor = require(engine) as Vendor;
     if (typeof vendor.initDataDirectory !== 'function' || typeof vendor.initApp !== 'function') throw new Error('Vendor facade missing');
     progress('data-initialization-started');
@@ -274,19 +287,31 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.data_initialization = result;
     report.outputs = {config_bytes: fs.statSync(configPath).size, web_db_bytes: fs.statSync(dbPath).size};
     report.config_paths = checkConfigPaths(root, JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>);
-    if (mode === 'host-offline' || mode === 'editor-readonly' || page) {
+    if (mode === 'host-offline' || mode === 'editor-readonly' || page || isProjectImport) {
       report.trace_logging_enabled = configureOwnedTraceLog(root, configPath, process.env.EDA_OWNED_HOST_LOG_LEVEL);
       await app.whenReady();
       progress('host-initialization-started');
       const host = await vendor.initApp({flavor: 'lceda', mode: 'OFFLINE'});
       progress('host-initialization-returned');
       report.host_started = true;
-      const extra = mode === 'editor-readonly' || page
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest)
+      const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
+      const extra = mode === 'editor-readonly' || page || projectImport
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
-      await inspectHost(root, host, extra, progress, observation);
+      try { await inspectHost(root, host, extra, progress, observation); }
+      finally {
+        if (preparedImport) {
+          // Host inactive is not proof of OS process exit. Never replay a failed or pending invocation.
+          report.project_import_invocation = importInvocation ?? null;
+          report.project_import_disk = observation.active_after_dispose === false
+            ? await observeOwnedProjectImport(preparedImport, importInvocation)
+            : {status: 'unknown', error: 'Host disposal not verified', process_exit: 'external-observation-required'};
+        }
+      }
+      if (preparedImport && (report.project_import_disk as {status?: string})?.status !== 'archive-imported-on-disk-awaiting-fresh-readback')
+        throw Error('Offline project import not established by API and on-disk evidence');
     }
     if (page && beforeFiles && projectInventory) {
       const after = await projectInventory.inventory(path.dirname(page.manifest));

@@ -7,6 +7,8 @@ import {readOwnedPage} from './owned-page-read.cjs';
 import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
 import {exportOwnedProjectArchive, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
 
+import {assertOwnedProjectImportReady, invokeOwnedProjectImport, type PreparedProjectImport} from './owned-project-import.cjs';
+
 type IpcEvent = {sender: {id: number}; returnValue?: unknown};
 type Listener = (event: IpcEvent, value?: unknown) => void;
 type Ipc = {on(channel: string, listener: Listener): unknown; removeListener(channel: string, listener: Listener): unknown; listenerCount(channel: string): number};
@@ -150,7 +152,9 @@ export async function invokeReadOnlyHandshake(
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown): Promise<Record<string, unknown>> {
+  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}): Promise<Record<string, unknown>> {
+  if (projectImport && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined))
+    throw Error('Offline import requires its own fresh start-page session');
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');
   if (libraryRequest !== undefined && (!page || assemblyRequest !== undefined)) throw Error('Library export requires read-only owned project page');
   if (projectExportRequest !== undefined && (!page || assemblyRequest !== undefined || libraryRequest !== undefined)) throw Error('Project export requires read-only owned project page');
@@ -205,7 +209,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   const record = (step: string, detail?: unknown): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step, detail}) + '\n');
   };
-    const deadline = Date.now() + (assemblyRequest === undefined ? 35000 : 80000);
+    const deadline = Date.now() + (projectImport ? 80000 : assemblyRequest === undefined ? 35000 : 80000);
   const bounded = <T,>(operation: Promise<T>, label: string): Promise<T> => {
     const remaining = deadline - Date.now();
     if (remaining < 1) throw new Error('Owned editor total budget exhausted; no retry');
@@ -250,6 +254,35 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
         await new Promise(resolve => setTimeout(resolve, 500));
       }
       if (!projectReady) throw new Error('Requested project identity not observed');
+    }
+    if (projectImport) {
+      const handshakeBudget = Math.min(10000, deadline - Date.now());
+      if (handshakeBudget < 1) throw Error('Owned editor budget exhausted before offline import handshake');
+      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget);
+      let startPageReady = false;
+      for (let n = 0; n < 10; n++) {
+        const ui = await bounded(wc.executeJavaScript('({title:document.title,home:document.body?.innerText?.includes("新建工程"),session:window.__EDA_SESSION_ID__})'), 'Offline import start page');
+        if (object(ui) && ui.session === sessionId && typeof ui.title === 'string' && ui.title.includes('4.1.128') && ui.home === true) {
+          startPageReady = true; break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      const origin = new URL(wc.getURL());
+      if (!startPageReady || origin.origin !== parsed.origin || origin.pathname !== '/editor') throw Error('Expected offline start page before import');
+      const budget = Math.min(35000, deadline - Date.now());
+      if (budget < 1) throw Error('Owned editor budget exhausted before offline import');
+      const invocation = await invokeOwnedProjectImport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, projectImport.request,
+        detail => {
+          assertOwnedProjectImportReady(projectImport.request);
+          fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step: 'offline-project-import-dispatching-no-replay', detail}) + '\n', {flush: true});
+          report.design_write = 'unknown';
+        }, budget);
+      report.project_import = invocation;
+      projectImport.onResult(invocation);
+      record('offline-project-import-invocation-returned', {status: invocation.status, mutation_state: invocation.mutation_state});
+      // Import may change the active view; the post-disposal disk observation is separate.
+      if (invocation.status !== 'api-returned') throw Error('Offline project import incomplete; see invocation and disk observations');
+      return report;
     }
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
