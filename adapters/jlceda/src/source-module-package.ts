@@ -35,10 +35,21 @@ export function observeModulePackages(project:BoundProject,binding:SourceBinding
    return {number,pins:sp.map(p=>p.source),pads:pp.map(p=>p.source),
     state:sp.length>1||pp.length>1?'ambiguous-number':!sp.length?'pad-only':!pp.length?'pin-only':'equal-number-declarations',mapping:'not-verified'};
   });
+  const blockers:string[]=[];
+  if(state!=='package-candidate')blockers.push(state);
+  if(!pins.length)blockers.push('empty-selected-pin-inventory');
+  if(!pads.length)blockers.push('empty-pad-inventory');
+  if(pins.some(p=>p.number===null))blockers.push('unknown-pin-numbers');
+  if(pads.some(p=>p.number===null))blockers.push('unknown-pad-numbers');
+  for(const kind of ['ambiguous-number','pad-only','pin-only'])if(candidates.some(p=>p.state===kind))blockers.push(kind);
+  if(device.other_part_pins.length)blockers.push('other-part-pins-outside-selection');
+  if(device.orphan_pins.length)blockers.push('orphan-symbol-pins');
   return {component_source:device.source,state,basis,reference,device:source,library_comparisons:correspondence,instance_controls:device.instance_controls,
    symbol_pin_scope:device.symbol_pin_scope,pins,pads,number_candidates:candidates,
    other_part_pins:device.other_part_pins,orphan_pins:device.orphan_pins,
    unknown_pin_numbers:pins.filter(p=>p.number===null).map(p=>p.source),unknown_pad_numbers:pads.filter(p=>p.number===null).map(p=>p.source),
+   number_coverage:{state:blockers.length?'incomplete':'one-to-one-declaration-candidate',blockers,
+    physical_mapping:'not-verified'},
    inheritance:'not-applied',physical_mapping:'not-verified',host_verification:'not-run'};
  });
  return {schema_version:1,kind:'jlceda-source-module-package-candidates',components,

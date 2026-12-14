@@ -45,6 +45,7 @@ export function prepareModulePorts(observation:Observation){
  if(packages.some(p=>p.state==='conflicting-library-declarations'))blockers.push('conflicting-library-declarations');
  if(packages.some(p=>p.state==='uninterpreted-instance-controls'))blockers.push('uninterpreted-instance-controls');
  if(packages.some(p=>p.state!=='package-candidate'))blockers.push('unresolved-package-candidates');
+ if(packages.some(p=>p.number_coverage.state!=='one-to-one-declaration-candidate'))blockers.push('incomplete-pin-pad-declarations');
  if(observation.module.summary.selected_unresolved_components||observation.module.summary.selected_unsupported_pins)blockers.push('unsupported-source-observation');
  // Current source positions have no host measurement witness, even if integer geometry is supported.
  blockers.push('export-freshness-not-verified','host-library-identity-not-resolved','host-measured-geometry-required','module-ownership-not-reviewed');

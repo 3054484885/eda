@@ -485,6 +485,8 @@ test('DEVICE dependencies retain indirect footprint without applying it to the i
  assert.equal(pack.state,'package-candidate');assert.equal(pack.basis,'device-library-candidate');
  assert.equal(pack.number_candidates[0].state,'equal-number-declarations');
  assert.equal(pack.physical_mapping,'not-verified');assert.equal(pack.inheritance,'not-applied');
+ assert.equal(pack.number_coverage.state,'one-to-one-declaration-candidate');
+ assert.deepEqual(pack.number_coverage.blockers,[]);
 });
 function alterSource(project,transform){
  let bytes='';for(const d of project.observation.documents){bytes+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';
@@ -498,8 +500,29 @@ test('package candidates preserve duplicate pad numbers and unknown values witho
  const pack=extractSourceModule(duplicate,'p',run(duplicate),['a']).package_candidates.components[0];
  assert.equal(pack.number_candidates[0].state,'ambiguous-number');
  assert.equal(pack.unknown_pad_numbers.length,1);assert.equal(pack.physical_mapping,'not-verified');
+ assert.equal(pack.number_coverage.state,'incomplete');
+ assert.ok(pack.number_coverage.blockers.includes('ambiguous-number'));
+ assert.ok(pack.number_coverage.blockers.includes('unknown-pad-numbers'));
  const binding=sourceBindings(project).find(b=>b.uuid==='p');
  for(const selection of [[],['a','a'],['absent']])assert.throws(()=>observeModulePackages(project,binding,'p',selection));
+});
+
+test('package coverage distinguishes missing, extra, unknown and empty pad declarations',()=>{
+ const project=withDevice();
+ for(const [label,transform,expected] of [
+  ['missing',(d,a,data)=>{if(a.type==='PAD')data.num='2';return data;},['pin-only','pad-only']],
+  ['unknown',(d,a,data)=>{if(a.type==='PAD')data.num=null;return data;},['pin-only','unknown-pad-numbers']],
+ ]){
+  const changed=observeBundle(label+'.epru',Buffer.from(alterSource(project,transform)));
+  const netlist=bindSourceModuleNetlist(changed,'p',run(changed),['a'],exportBytes());
+  const coverage=netlist.module.package_candidates.components[0].number_coverage;
+  for(const blocker of expected)assert.ok(coverage.blockers.includes(blocker));
+  assert.ok(prepareModulePorts(netlist).generation.blockers.includes('incomplete-pin-pad-declarations'));
+ }
+ const empty=observeBundle('empty-pad.epru',Buffer.from(alterSource(project,(d,a,data)=>data)
+  .split('\n').filter(line=>!line.includes('"type":"PAD"')).join('\n')));
+ const coverage=extractSourceModule(empty,'p',run(empty),['a']).package_candidates.components[0].number_coverage;
+ assert.ok(coverage.blockers.includes('empty-pad-inventory'));assert.ok(coverage.blockers.includes('pin-only'));
 });
 test('null instance footprint never inherits library; conflicting symbol and pin controls block candidate status',()=>{
  for(const [extra,state] of [[row('ATTR','fp-a',{parentId:'a',key:'Footprint',value:null}),'unresolved-footprint-reference'],

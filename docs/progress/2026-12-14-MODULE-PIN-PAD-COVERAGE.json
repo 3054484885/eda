@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-PIN-PAD-COVERAGE",
+  "title": "模块引脚与焊盘声明覆盖及阻碍",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "推进M4模块封装复用输入检查，完整pin-map和宿主复用仍未验收",
+  "work_completed": [
+    "封装候选新增独立number_coverage，保留缺脚/缺焊盘、未知号、重复号、仅脚/仅焊盘、其他部件/孤立脚等具体阻碍。",
+    "端口生成报告消费覆盖结果，未完整时增加incomplete-pin-pad-declarations。",
+    "原有package-candidate仅表示封装来源候选，不被改写为映射通过；一一号码声明仍physical_mapping=not-verified。"
+  ],
+  "problems": [
+    "原端口阻碍只检查封装文档候选状态，没有显式消费脚/焊盘声明不完整。",
+    "真实EPRO2导出中的DEVICE有封装引用，但实例Footprint=null；不能把库值当实例已确认。",
+    "相同脚号不证明原生pin-map、换脚、特殊多焊盘结构或器件适用性。"
+  ],
+  "solutions": [
+    "把来源文档状态与number_coverage分开，覆盖失败保留所有原始声明并阻碍后续生成。",
+    "真实输入继续保持unknown与inheritance=not-applied，没有降低检查或自动覆盖null。",
+    "重复/额外/多部件等进入待解释阻碍，不称设计错误；物理/电气验收独立进行。"
+  ],
+  "validation": [
+    "构建及定向27项通过，含缺失/错误/未知/空焊盘、重复号和原有合法声明正例。",
+    "真实4.1.128历史EPRO2解出EPRU，2器件4脚0导线只读处理；两件实例Footprint均null、DEVICE库有显式引用，报告保留unresolved-footprint-reference、empty-pad-inventory、pin-only。私有.runtime/package-coverage-real-library.json。",
+    "TypeScript构建及Node全量392项通过，0失败0跳过；Python全量629项，627通过2跳过0失败，247.887秒，退出码0。跳过为Windows符号链接权限及真实ngspice47不可用。私有日志.runtime/package-coverage-node.log和.runtime/package-coverage-python.log。"
+  ],
+  "remaining_limits": [
+    "保守的一一声明覆盖不支持证明多焊盘同脚、机械焊盘、裸露焊盘、多部件合并或pin-swap的原生语义；此类情况需要专门合同。",
+    "真实样板没有线路，不是功能模块复用、四层电源或PCB验收。",
+    "实例null与库默认继承语义仍需宿主见证；本次未启动宿主、未改工程或权威数据。"
+  ],
+  "research_basis": [
+    "DocEDA结构/拓扑分离及Hardware Descriptions来源纪律启发数据层次；不声称论文证明本候选算法。",
+    "本包对应K01/E06的来源图入口，功能角色/作者标注/物理区域仍需后续融合。MuaLLM、BEIR、Lost in the Middle检索及上下文评测没有被本轮替代。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/components.md",
+    "docs/architecture/development-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-module-package.ts",
+    "adapters/jlceda/src/source-module-ports.ts",
+    "adapters/jlceda/test/source-module.test.mjs",
+    "docs/eda/source-module-ports-v1.md"
+  ],
+  "next_goals": [
+    "通过官方Source/画布/网表/EPRO2联合见证核查实例null与库默认投影，保留来源。",
+    "把真实目标封装及完整pin-map证据接入模块复用，完成异构功能模块保存重开及独立进程回读。",
+    "继续真实模型识别、四层PCB、仿真、制造与保锁增量目标。"
+  ]
+}
