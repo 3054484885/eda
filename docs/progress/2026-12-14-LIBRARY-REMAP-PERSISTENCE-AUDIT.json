@@ -8,27 +8,37 @@
   "work_completed": [
     "复核55与61两个隔离副本的真实宿主回执：官方ELIBZ2导入出现device/symbol/footprint UUID重映射，导入器件进入保存、关闭、重开流程，宿主报告library-import-persisted-drc-findings。",
     "复核两次导入的所有者离线回执：原始ELIBZ2与目标工程导出、器件/符号/封装映射、实例属性与引脚投影均有记录；save_authorized、engineering_verified、fresh_process_verified均保持false。",
-    "复核66/67两份独立工程启动记录的官方EPRO2/EPRU：131条记录相同，10处DOCHEAD client/version/updateTime字段变化，其他记录差异为零；比较工具明确标记save_authorization=false。"
+    "复核66/67两份独立工程启动记录的官方EPRO2/EPRU：131条记录相同，10处DOCHEAD client/version/updateTime字段变化，其他记录差异为零；比较工具明确标记save_authorization=false。",
+    "在独立专业版进程对完整EPRJ3副本执行只读EPRO2导出；EPRU 102条记录含重映射后的device/symbol/footprint UUID引用，原UUID未出现；归档仍未做语义等价、依赖闭包或工程正确性认证。",
+    "第二个独立专业版进程的官方只读页面回执捕获SCH_Netlist.getNetlist(\"JLCEDA\")与源码器件/画布双样本；R1的Device/Symbol/Footprint映射与原映射一致，网表观察到1个组件、2个引脚且脚1/2均为net空字符串。"
   ],
   "problems": [
     "55/61报告的保存与重开属于同一宿主工作流回读，所有者回执没有授权独立新进程认证；当前证据不能证明从干净目标环境可重复重建并绑定该库。",
     "两次EPRU导出仅证明归档记录结构可对账；DOCHEAD修订字段变化使归档字节哈希不同，不能把同一记录数或非头字段相等解释为项目内容等价或工程通过。",
-    "仍缺3D/模型依赖闭包、物理引脚到焊盘核验、完整目标工程库状态、独立进程打开后网表回读及DRC/DFM证据。"
+    "仍缺3D/模型依赖闭包、物理引脚到焊盘核验、完整目标工程库状态、独立进程打开后网表回读及DRC/DFM证据。",
+    "第二个独立读回进程在已捕获官方SDK握手之后以退出码134结束，probe-result报告SQLITE_CANTOPEN；因此该运行整体失败，不能升级fresh_process_verified。netlist双样本相等但atomic_snapshot=false，两个引脚空网也不说明intentional NC。"
   ],
   "solutions": [
     "保留严格映射门禁与owner回执的三个false状态；不把UUID映射候选、同进程重开或离线比较分数升级为可复用内容等价。",
-    "将同进程保存重开、EPRU结构对账、跨进程导入认证作为不同证据等级记录，下一步先建立隔离副本独立启动/导出/回读链路。"
+    "将同进程保存重开、EPRU结构对账、跨进程导入认证作为不同证据等级记录，下一步先建立隔离副本独立启动/导出/回读链路。",
+    "把宿主进程失败和握手内已经捕获的只读观察分开记录；以独立重映射ID、source primitive及逐脚netlist记录形成局部证据，同时保留fresh_process_verified、archive_identity_verified、migration_ready与engineering_verified为false。"
   ],
   "validation": [
     "55：.runtime/lceda-4128-library-import-55/supervisor-result.json报告saved-closed-reopened-import-matched、源文件不变；owner-import-evidence-v3.json与owner-reopened-evidence-v3.json均报告save_authorized=false、fresh_process_verified=false。",
     "61：.runtime/lceda-4128-library-import-61/supervisor-result.json报告saved-closed-reopened-import-matched且engineering_verified=false；保存后关闭全部宿主窗口。",
     "67：.runtime/lceda-4128-library-import-67/epru-cross-process-evidence.json记录131->131条、10处DOCHEAD头字段差异、0条非头记录差异，明确save_authorization=false；66/67工程身份为两次隔离启动。",
-    "对照adapters/jlceda/src/owned-library-import.cts、owned-import-commit.cts及owned-import-commit-invoke.ts，确认UUID重映射诊断、保存重开流程和owner离线回执分层。"
+    "对照adapters/jlceda/src/owned-library-import.cts、owned-import-commit.cts及owned-import-commit-invoke.ts，确认UUID重映射诊断、保存重开流程和owner离线回执分层。",
+    "独立归档导出：.runtime/m4-remapped-independent-export-20261214-01/supervisor-result.json为project-archive-exported-unverified，pid 42340，source_unchanged=true；EPRO2 SHA-256 1e73440fb8c716793dc19c29c0ad327a3e38f16012dd0721dc8974c03cad690d。",
+    "归档字节观察：.runtime/m4-remapped-independent-export-20261214-01/archive-remap-reference-observation.json，102条EPRU记录、1个COMPONENT、2个PIN；映射UUID出现次数device 2、symbol 4、footprint 3；观察报告SHA-256 7162a530fc54c5d80d9eb668123d0b2cbe2d4cf1b8671e70a537144ed19bd409。",
+    "独立网表读回：.runtime/m4-remapped-independent-netlist-20261214-01/independent-netlist-readback-observation.json，pid 36560与原导入pid不同；ENET样式netlist version 2.0.0读取到R1/gge1、目标device 71c313226b7a319d、symbol 1f15b300cc778f04、footprint ecb0e5abedcdcc9d，pinInfoMap脚1/2存在且net=\"\"；源工程未改变。观察报告SHA-256 bf2f5fc7456c41097c25696a672387be181f654d37edb87da20ee4dfd1501a60。",
+    "独立网表读回运行失败记录：supervisor-result.json process_exit.code=134；probe-result.json error SQLITE_CANTOPEN: unable to open database file；atomic_snapshot=false；因此没有把握手内捕获升级成干净退出认证、NC语义、工程验证或DRC/DFM结论。"
   ],
   "remaining_limits": [
-    "未证明跨进程缺库迁移完成，未证明被导入库的完整工程依赖、物理焊盘语义或DRC/DFM通过。",
-    "未执行首个真实开源四层电源模块案例；M4及整体赛题均未完成。",
-    "此工作包为证据审计与阶段记录更新，既有宿主测试数字属于先前工作包，未在本次重复执行。"
+    "独立进程的官方API确实返回重映射器件及逐脚网表观察，但承载该次观察的进程最终异常退出；fresh_process_verified仍为false，需排查数据库初始化/关闭失败并取得可干净退出的复验。",
+    "尚未证明完整器件/符号/封装/3D模型依赖闭包、物理引脚—焊盘语义或可重复的缺库迁移；两个空网引脚不等于有意NC。",
+    "没有运行或取得本样本的DRC、DFM证据；M4仍未完成。",
+    "未执行首个真实开源四层电源模块案例；整体赛题链路仍未完成。",
+    "本工作包为进行中的证据审计；私有运行回执留在本机D盘.runtime，不属于公开仓库交付。"
   ],
   "research_basis": [
     "DocEDA用于支持文档、图形与拓扑分层关联的研究动机；本工作包没有复现实验或评测其模型。",
@@ -48,7 +58,8 @@
     "docs/progress/2026-12-14-EDA-EMPTY-TARGET.md"
   ],
   "next_goals": [
-    "在全新D盘隔离项目和独立专业版进程中，建立可重复的库导入后EPRO2/EPRU及逐脚网表回读证据；若宿主公开接口无法证明依赖或身份，保留unsupported/incomplete。",
-    "并行推进真实开源模块的四层PCB区域、层、网络和器件封装身份验证，不以合成样例替代。"
+    "查明独立只读网表回执后SQLITE_CANTOPEN与进程退出码134的来源，修复隔离运行条件或探针收尾，并以新鲜输出目录重跑，要求进程干净退出、官方回读与归档重开身份一致。",
+    "取得能与同一独立进程/工程绑定的逐脚网表、器件库定义与依赖闭包证据；继续保持未验证标记直到规则、物理焊盘、DRC/DFM验证具备对应证据。",
+    "获取用户选定的立创开源四层电源工程，开展真实板级模块/层/铜/网络/封装身份提取与受控复用；不以当前两脚电阻样本替代四层板验证。"
   ]
 }
