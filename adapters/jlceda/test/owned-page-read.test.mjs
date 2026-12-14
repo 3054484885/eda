@@ -228,3 +228,52 @@ test('scoped duplicate primitives produce counts and never return a successful s
  await assert.rejects(readOwnedPage(f.api,manifestRequest),/page=3, missing=1, duplicates=1, missing_with_designator=1, missing_with_device=1, project_enet=1/);
  assert.deepEqual(f.calls,[request.page_uuid]);
 });
+
+function duplicatePinFixture(getSecondPins){
+ const f=manifestFixture();
+ f.api.sch_PrimitiveComponent.getAll=async()=>[
+  {primitiveId:'x',uniqueId:'u',designator:'U1',component:{uuid:'device'},subPartName:'first',getAllPins:async()=>[{primitiveId:'x-p1',pinNumber:'1',pinName:'VCC'},{primitiveId:'x-p2',pinNumber:2}]},
+  {primitiveId:'y',uniqueId:'u',designator:'U1',component:{uuid:'device'},subPartName:'second',getAllPins:getSecondPins},
+ ];
+ return f;
+}
+
+test('duplicate diagnostics preserve units and ENET separately, and never guess absent pin fields',async()=>{
+ for(const [read,status] of [[undefined,'unsupported'],[async()=>{throw Error('private error');},'read-failed'],[async()=>({}),'invalid-shape']]){
+  const f=duplicatePinFixture(read);
+  await assert.rejects(readOwnedPage(f.api,manifestRequest),err=>{
+   assert.match(err.message,/duplicate/);
+   assert.doesNotMatch(err.message,/private error/);
+   const d=JSON.parse(err.message.split('; ')[1]);
+   assert.equal(d.kind,'scoped-duplicate-identity-observation-v1');
+   assert.equal(d.duplicate_group_count,1);
+   const [g]=d.groups;
+   assert.equal(g.unique_id,'u');
+   assert.deepEqual(g.primitives.map(p=>p.subpart),['first','second']);
+   assert.deepEqual(g.primitives[0].pins,[{id:'x-p1',number:'1',name:'VCC'},{id:'x-p2',number:null,name:null}]);
+   assert.equal(g.primitives[1].pin_status,status);
+   assert.equal(g.primitives[1].pin_count,null);
+   assert.deepEqual(g.enet,{present:true,designator:'U1',device:'device',pin_count:1,pin_numbers:['1']});
+   return true;
+  });
+ }
+});
+
+test('scope drift during duplicate pin collection suppresses the diagnostic and aborts further reads',async()=>{
+ let drift=false, secondReads=0;
+ const f=duplicatePinFixture(async()=>{secondReads++;return [];});
+ const get=f.api.sch_PrimitiveComponent.getAll;
+ f.api.sch_PrimitiveComponent.getAll=async()=>{
+  const components=await get();
+  components[0].getAllPins=async()=>{drift=true;return [];};
+  return components;
+ };
+ const context=f.api.dmt_SelectControl.getCurrentDocumentInfo;
+ f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...await context(),tabId:drift?'different':'tab'});
+ await assert.rejects(readOwnedPage(f.api,manifestRequest),err=>{
+  assert.match(err.message,/Active context changed/);
+  assert.doesNotMatch(err.message,/scoped-duplicate-identity-observation-v1/);
+  return true;
+ });
+ assert.equal(secondReads,0);
+});

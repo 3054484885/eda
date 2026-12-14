@@ -95,7 +95,8 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   }
   const sample = async () => {
   const before = await check();
-  const components = copy(await api.sch_PrimitiveComponent.getAll('part', false));
+  const liveComponents = await api.sch_PrimitiveComponent.getAll('part', false);
+  const components = copy(liveComponents);
   if (!Array.isArray(components) || (components.length === 0 && options.allowEmpty !== true)) throw new Error('Nonempty component inventory required');
   await check();
   const netlist = await api.sch_Netlist.getNetlist('JLCEDA');
@@ -118,7 +119,49 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
       } else if (distinct.has(id)) duplicates++;
       else distinct.add(id);
     }
-    if (missing || duplicates) throw new Error(`Component identity missing or duplicate (page=${components.length}, missing=${missing}, duplicates=${duplicates}, missing_with_designator=${missingWithDesignator}, missing_with_device=${missingWithDevice}, project_enet=${Object.keys(parsed.components).length})`);
+    if (missing || duplicates) {
+      const counts = `Component identity missing or duplicate (page=${components.length}, missing=${missing}, duplicates=${duplicates}, missing_with_designator=${missingWithDesignator}, missing_with_device=${missingWithDevice}, project_enet=${Object.keys(parsed.components).length})`;
+      // Bounded, rejected observation only. Preserve duplicate primitives independently of the ENET part.
+      const field = (v: unknown) => typeof v === 'string' && v.length <= 128 ? v : null;
+      const byId = new Map<string, number[]>();
+      for (const [i,c] of components.entries()) if (typeof c?.uniqueId === 'string' && c.uniqueId) {
+        const positions = byId.get(c.uniqueId);
+        if (positions) positions.push(i); else byId.set(c.uniqueId,[i]);
+      }
+      const duplicateGroups = [...byId].filter(([,positions])=>positions.length>1);
+      const groups = [];
+      for (const [id,positions] of duplicateGroups.slice(0,4)) {
+        const entry = Object.hasOwn(parsed.components,id) ? parsed.components[id] : null;
+        const map = entry?.pinInfoMap;
+        const pinNumbers = map && typeof map === 'object' && !Array.isArray(map) ? Object.keys(map) : null;
+        const primitives = [];
+        for (const i of positions.slice(0,8)) {
+          const c = components[i], live = Array.isArray(liveComponents) ? liveComponents[i] : undefined;
+          let pinStatus = 'unsupported', pinCount: number|null = null, pins: unknown[] = [];
+          if (typeof live?.getAllPins === 'function') {
+            await check();
+            try {
+              const fetched = copy(await live.getAllPins());
+              if (Array.isArray(fetched)) {
+                pinCount=fetched.length;
+                pins=fetched.slice(0,64).map(pin=>({id:field(pin?.primitiveId),number:field(pin?.pinNumber),name:field(pin?.pinName)}));
+                pinStatus=fetched.length>64?'truncated':'observed';
+              } else pinStatus='invalid-shape';
+            } catch { pinStatus='read-failed'; }
+            await check();
+          }
+          primitives.push({id:field(c.primitiveId),designator:field(c.designator),device:field(c.component?.uuid),
+            subpart:field(c.subPartName),pin_status:pinStatus,pin_count:pinCount,pins});
+        }
+        groups.push({unique_id:field(id),primitive_count:positions.length,primitives,
+          enet:{present:entry!==null,designator:field(entry?.props?.Designator),device:field(entry?.props?.Device),
+            pin_count:pinNumbers?.length??null,pin_numbers:pinNumbers?.slice(0,128).map(field)??null}});
+      }
+      await check();
+      const diagnostic = JSON.stringify({kind:'scoped-duplicate-identity-observation-v1',board_identity:boardIdentity,
+        duplicate_group_count:duplicateGroups.length,groups});
+      throw new Error(`${counts}; ${diagnostic.length<=16000?diagnostic:'duplicate detail exceeds diagnostic budget'}`);
+    }
   }
   const ids = new Set<string>();
   let pins = 0;
