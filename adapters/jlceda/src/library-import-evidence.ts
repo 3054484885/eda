@@ -8,6 +8,7 @@ import {observeSource} from './source-snapshot.js';
 import {compareLibrarySources} from './library-source-comparison.js';
 import {compareProjectDevice} from './project-device-comparison.js';
 import {validateLibraryImportRequest,verifyLibraryImportObservation} from './owned-library-import.cjs';
+import {sourceInstanceIdentity} from './source-instance-identity.js';
 
 const sha=(v:Buffer|string)=>createHash('sha256').update(v).digest('hex');
 const parse=(v:string):any=>{JSON.parse(v);return parseEnvelope('{"ok":true,"value":'+v+'}');};
@@ -103,6 +104,7 @@ export function verifyLibraryImportEvidence(inputRequest:any,observation:any){
     {before:observation.old_wires,current:sample.wires},added,sample.source);
   const doc=observeSource(Buffer.from(exported.source_text)).documents.find(d=>d.doc_type==='SCH_PAGE'&&d.uuid===request.page.page_uuid);
   if(!doc)throw Error('Selected target page missing from project archive');
+  const targetInstance=sourceInstanceIdentity(doc,added.primitiveId);
   const components=doc.atoms.filter(a=>a.type==='COMPONENT'&&a.id===added.primitiveId&&!a.deleted);
   const component=components[0]?.data;
   if(components.length!==1||!component||component.x!==request.x||component.y!==-request.y||component.rotation!==0||
@@ -133,7 +135,8 @@ export function verifyLibraryImportEvidence(inputRequest:any,observation:any){
     throw Error('Archived instance footprint override unsupported');
   return {schema_version:1,kind:'jlceda-library-import-evidence',status:'immediate-remapped-import-evidence-matched',
     request_sha256:sha(stableJson(request)),observation_sha256:sha(stableJson(observation)),
-    source_archive_sha256:request.file.sha256,target_archive_sha256:sha(targetBytes),
+    source_archive_sha256:request.file.sha256,target_archive_sha256:sha(targetBytes),target_source_sha256:sha(exported.source_text),
+    target_instance_sha256:targetInstance.sha256,target_component_part_id:targetInstance.part_id,
     project_uuid:request.page.project_uuid,page_uuid:request.page.page_uuid,primitive_id:added.primitiveId,
     unique_id:instance.canvas.uniqueId,mapping:structuredClone(mapping),device:deviceCheck,libraries:contentChecks,instance,original_symbol_pins:pins,
     archived_component:components[0],archived_identity_attributes:attributes.filter(a=>['Device','Symbol','Footprint','Unique ID','Designator'].includes(a.data?.key as string)),

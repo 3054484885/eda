@@ -2,10 +2,11 @@
 import type {BoundProject} from './source-context.js';
 import {extractSourceModule} from './source-module.js';
 import {observeNetlistBinding,type SourceEnetProfile} from './source-netlist.js';
+import type {PackageWitnessInput} from './source-package-witness.js';
 
 export function bindSourceModuleNetlist(project:BoundProject,pageUuid:string,result:unknown,componentIds:unknown,
- bytes:Buffer,profile:SourceEnetProfile='strict-v1'){
- const module=extractSourceModule(project,pageUuid,result,componentIds);
+ bytes:Buffer,profile:SourceEnetProfile='strict-v1',packageWitnesses:PackageWitnessInput[]=[]){
+ const module=extractSourceModule(project,pageUuid,result,componentIds,packageWitnesses);
  if(typeof module.selection.board!=='string')throw new Error('Module page lacks board binding');
  const observation=observeNetlistBinding(project,bytes,module.selection.board,profile);
  const graph=observation.enet.graph!;

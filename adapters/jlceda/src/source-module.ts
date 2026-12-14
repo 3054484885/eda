@@ -5,8 +5,9 @@ import {observeSourceContacts} from './source-contacts.js';
 import type {SourceAtom} from './source-snapshot.js';
 import {observeLibraryDependencies} from './source-library-dependencies.js';
 import {observeModulePackages} from './source-module-package.js';
+import type {PackageWitnessInput} from './source-package-witness.js';
 
-export function extractSourceModule(project:BoundProject,pageUuid:string,result:unknown,componentIds:unknown){
+export function extractSourceModule(project:BoundProject,pageUuid:string,result:unknown,componentIds:unknown,packageWitnesses:PackageWitnessInput[]=[]){
  if(!Array.isArray(componentIds)||!componentIds.length||componentIds.length>2048||
     componentIds.some(id=>typeof id!=='string'||!id.length)||new Set(componentIds).size!==componentIds.length)
   throw new Error('Module selection requires 1..2048 distinct nonempty component IDs');
@@ -57,7 +58,7 @@ export function extractSourceModule(project:BoundProject,pageUuid:string,result:
   components,component_atoms:doc.atoms.filter(a=>selectedAtomIds.has(a.id)).map(a=>({source:locate(a),atom:a})),
   library_claims:libraryClaims,library_documents:libraries,pins:selectedPins,wire_context:groups,
   library_dependencies:observeLibraryDependencies(binding,[...libraryKeys]),
-  package_candidates:observeModulePackages(project,binding,pageUuid,[...selected]),
+  package_candidates:observeModulePackages(project,binding,pageUuid,[...selected],packageWitnesses),
   potential_boundary_intersections:contacts.cross_group_intersections?.filter(x=>touched.has(x.a_group)||touched.has(x.b_group))??null,
   same_name_context:contacts.same_name_groups.filter(g=>g.groups.some(id=>touched.has(id))),
   unresolved_page_pins:unresolvedPins.map(p=>({id:p.id,component_id:pinOwners.get(p.id)!,issues:p.issues})),

@@ -19,15 +19,17 @@ import {bindSourceModuleNetlist} from './source-module-netlist.js';
 import {prepareModulePorts} from './source-module-ports.js';
 import {compileModuleConnectivity} from './module-connectivity.js';
 import type {BoundProject} from './source-context.js';
+import type {PackageWitnessInput} from './source-package-witness.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
- if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru|D:/project-folder --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--discover-modules source-contact-v1] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]] [--knowledge-root D:/eda-agent/knowledge --intake D:/receipts/project-intake.json --binding D:/receipts/project-observation.binding.json]; folder input requires exactly one root .eprj3 manifest');return;}
- for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--discover-modules','--enet','--enet-profile','--target-bindings','--knowledge-root','--intake','--binding'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
+ if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru|D:/project-folder --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--discover-modules source-contact-v1] [--package-witnesses D:/inputs/original-import-evidence.json] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]] [--knowledge-root D:/eda-agent/knowledge --intake D:/receipts/project-intake.json --binding D:/receipts/project-observation.binding.json]; folder input requires exactly one root .eprj3 manifest');return;}
+ for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--discover-modules','--enet','--enet-profile','--target-bindings','--package-witnesses','--knowledge-root','--intake','--binding'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
  if(!['--input','--page','--kernel','--output'].every(k=>options.has(k)))throw new Error('Four explicit options required');
  if(options.has('--discover-modules')&&options.get('--discover-modules')!=='source-contact-v1')throw new Error('Unsupported module discovery profile');
  if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')&&!options.has('--discover-modules')))throw new Error('ENET requires explicit profile and component selection or discovery');
  if(options.has('--target-bindings')&&(!options.has('--enet')||!options.has('--components')))throw new Error('Target bindings require ENET and explicit component selection');
+ if(options.has('--package-witnesses')&&(!options.has('--components')||options.has('--discover-modules')))throw new Error('Package witnesses require explicit selection without discovery');
  const provenanceOptions=['--knowledge-root','--intake','--binding'];
  const provenanceCount=provenanceOptions.filter(k=>options.has(k)).length;
  if(provenanceCount!==0&&provenanceCount!==provenanceOptions.length)throw new Error('Snapshot provenance requires knowledge root, intake and binding');
@@ -65,13 +67,22 @@ async function main(){
  }
  const enet=options.has('--enet')?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
  const targets=options.has('--target-bindings')?await readSourceInput(options.get('--target-bindings')!,4*1024*1024):null;
+ const witnessFile=options.has('--package-witnesses')?await readSourceInput(options.get('--package-witnesses')!,16*1024*1024):null;
+ let packageWitnesses:PackageWitnessInput[]=[];
+ if(witnessFile){
+  const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(witnessFile.bytes));
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join(',')!=='kind,schema_version,witnesses'||
+     value.schema_version!==1||value.kind!=='jlceda-import-package-witness-inputs'||!Array.isArray(value.witnesses)||
+     !value.witnesses.length||value.witnesses.length>32)throw new Error('Explicit original import package witnesses required');
+  packageWitnesses=value.witnesses;
+ }
  const kernelRequested=requireDPath(options.get('--kernel')!);
  if((await lstat(kernelRequested)).isSymbolicLink())throw new Error('Kernel symlink unsupported');
  const kernel=requireDPath(await realpath(kernelRequested));
  const binary=await readSourceInput(kernel,16*1024*1024);
  const target=requireDPath(options.get('--output')!);
  const output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
- if((sourceFile&&within(dirname(sourceFile.path),output))||(projectRoot&&within(projectRoot,output))||output===kernel||(enet&&output===enet.path)||(targets&&output===targets.path))throw new Error('Output overlaps source or kernel');
+ if((sourceFile&&within(dirname(sourceFile.path),output))||(projectRoot&&within(projectRoot,output))||output===kernel||(enet&&output===enet.path)||(targets&&output===targets.path)||(witnessFile&&output===witnessFile.path))throw new Error('Output overlaps source or kernel');
  const preparation=prepareSourceEndpoints(project,options.get('--page')!);
  const run=spawnSync(kernel,[],{input:JSON.stringify(preparation.request),encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,windowsHide:true});
  if(run.error||run.status!==0||run.stderr)throw new Error('Endpoint kernel failed');
@@ -81,8 +92,8 @@ async function main(){
  const moduleCandidates=options.has('--discover-modules')?discoverSourceModuleCandidates(project,options.get('--page')!,result):null;
  const ids=options.has('--components')?JSON.parse(options.get('--components')!):null;
  const discoveryReview=enet&&moduleCandidates?reviewDiscoveredModuleNetlists(project,options.get('--page')!,result,enet.bytes,profile!):null;
- const moduleNetlist=enet&&options.has('--components')?bindSourceModuleNetlist(project,options.get('--page')!,result,ids,enet.bytes,profile!):null;
- const module=moduleNetlist?.module??(options.has('--components')?extractSourceModule(project,options.get('--page')!,result,ids):null);
+ const moduleNetlist=enet&&options.has('--components')?bindSourceModuleNetlist(project,options.get('--page')!,result,ids,enet.bytes,profile!,packageWitnesses):null;
+ const module=moduleNetlist?.module??(options.has('--components')?extractSourceModule(project,options.get('--page')!,result,ids,packageWitnesses):null);
  let moduleConnectivity=null;
  if(targets){
   const value:unknown=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(targets.bytes));
@@ -100,6 +111,7 @@ async function main(){
  await recheckSourceInput(binary);
  if(enet)await recheckSourceInput(enet);
  if(targets)await recheckSourceInput(targets);
+ if(witnessFile)await recheckSourceInput(witnessFile);
  const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(snapshotProvenance?{snapshot_provenance:snapshotProvenance}:{}),...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),
   ...(moduleCandidates?{module_candidates:moduleCandidates}:{}),...(discoveryReview?{discovery_export_review:discoveryReview}:{}),...(moduleConnectivity?{module_connectivity:moduleConnectivity}:{}),kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};

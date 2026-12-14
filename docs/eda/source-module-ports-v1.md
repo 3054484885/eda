@@ -12,6 +12,12 @@
 
 2026-12-14 补充逐脚/焊盘声明覆盖：每件 `number_coverage` 独立于原封装文档候选状态。选中脚和焊盘均非空、号码已知、没有重复/仅脚/仅焊盘、没有其他部件或孤立符号脚时，才标为 `one-to-one-declaration-candidate`；否则列出具体 blockers 并在端口生成障碍中加入 `incomplete-pin-pad-declarations`。这只是保守的号码声明对照，不解析原生 pin-map，不认定换脚、裸露焊盘或多焊盘同脚等特殊封装错误；这些情况保留为待解释。相同号码仍不证明物理映射、封装适用性或电气正确。
 
+## 导入记录支持的封装候选
+
+`--package-witnesses` 只用于显式 `--components`，不可和模块发现同时使用。输入为 `{"schema_version":1,"kind":"jlceda-import-package-witness-inputs","witnesses":[{"request":原始请求,"observation":原始观测}]}`，上限 32 条、16 MiB。CLI 重新执行原始记录校验，并要求目标导出的 `.epru` 与绑定输入 SHA-256 一致，页、实例及部件声明一致；序列化的成功摘要不能替代输入。`.eprj3` 文件夹仍可正常提取模块，但不能使用此参数：即使页和实例标识相同，两个容器中的库声明也还没有独立对账。
+
+有效记录可以为所选实例报告 `recorded-import-witness` 封装候选，原始 `Footprint:null` 保留。`reported_project_uuid` 是记录自报值。运行时不会因此认证宿主、工程身份、记录新鲜度或保存状态；证据不会授权保存，也不验证物理引脚映射或模块电气有效性。
+
 ## 真实开发对照
 
 固定openbattery-hub提交`318d573ba75edd138b06d12b327720457bddc678`的U5/e770，报告8个边界网络、8个所选引脚、94个外部引脚引用，0个未映射源脚、0个部分映射网络。另从原始历史ENET独立枚举组件/脚号，逐网核对所选及外部成员一致。方向/角色保持unknown，四项基础障碍仍在。该样本不是首个四层电源验收案例。

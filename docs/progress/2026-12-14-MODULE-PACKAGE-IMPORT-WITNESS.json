@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-PACKAGE-IMPORT-WITNESS",
+  "title": "模块复用：按原始导入记录核对封装候选",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "M4 开源模块提取与跨工程复用；本工作包验证导出源的封装候选依据",
+  "work_completed": [
+    "端点 CLI 支持为显式所选器件附加原始导入请求与观测；重算归档、库记录、Source、画布及网表的一致性，并核对目标 EPRU 原始字节、页、实例及部件声明。",
+    "候选层保留原始 Footprint:null；只给被见证实例附加封装引用和号码声明覆盖。"
+  ],
+  "problems": [
+    "原生实例的 Footprint 可为 null，而 DEVICE 与宿主观测含封装。缺少独立记录时无法确认实际投影。",
+    "真实同页 EPRU 与 EPRJ3 有坐标表达差异；实例标识与属性匹配无法证明两边库内容等价。"
+  ],
+  "solutions": [
+    "限定记录适用范围为精确匹配的导出 EPRU；拒绝跨容器借用记录和修改了库内容的 EPRU。EPRJ3 常规读取保留原有未知。",
+    "区分记录自报工程 UUID 与认证，保留新鲜度、保存、物理映射等未验证状态。"
+  ],
+  "validation": [
+    "TypeScript 构建、9 项定向测试及 Node 全量 396 项通过，0 失败、0 跳过。",
+    "Python 全量 629 项，627 通过、0 失败、2 跳过（文件系统不允许创建符号链接、真实 ngspice47 不可用），退出码 0。",
+    "独立开发对照按文档 UUID、记录类型及 ID 配对：DEVICE 1 条和 FOOTPRINT 45 条数据一致；SYMBOL 17 条中 12 条、SCH_PAGE 60 条中 59 条有坐标相关字段差异。此探针为单样本，未建立坐标变换等价合同。原始投影留于 .runtime/module-witness-cross-container-library-probe.jsonl。",
+    "重放嘉立创 EDA 专业版 4.1.128 历史隔离样本：导出 EPRU 中被见证实例获得 2 个候选焊盘且号码一一覆盖；未见证实例仍未知。直接读取 EPRJ3 两件仍未知，附加跨容器记录明确拒绝且未写报告。",
+    "本地运行输出保留于 .runtime/module-witness-exact-epru-1797233012352.json 与 .runtime/module-witness-exact-folder-baseline-1797233012352.json。"
+  ],
+  "remaining_limits": [
+    "样本为两个电阻、四个引脚、零条导线；不是异构功能模块、四层 PCB 或跨工程绘制验收。",
+    "未认证宿主观测或工程 UUID，未验证原生 pin-map、完整几何、实际连接、保存状态或 ERC/DRC。"
+  ],
+  "research_basis": [
+    "DocEDA 与 Hardware Descriptions 启发分开保存来源、结构及语义候选；本工作包是工程接入，不复现论文结果。"
+  ],
+  "architecture_refs": ["docs/architecture/components.md", "docs/architecture/development-plan.md", "docs/architecture/language-stack.md"],
+  "evidence_refs": ["docs/eda/source-module-ports-v1.md", "adapters/jlceda/src/source-package-witness.ts", "adapters/jlceda/test/library-import-evidence.test.mjs"],
+  "next_goals": [
+    "回读并对照 EPRJ3 与其导出 EPRU 的完整器件、符号、封装声明及坐标约定，设计显式跨容器对应证据。",
+    "验证带真实连线的异构模块迁移、保存重开、独立回读和电气检查；再进入四层电源与制造复验。"
+  ]
+}

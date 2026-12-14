@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {verifyLibraryImportEvidence} from '../build/library-import-evidence.js';
+import {observeBundle} from '../build/source-bundle.js';
+import {sourceBindings} from '../build/source-context.js';
+import {observeModulePackages} from '../build/source-module-package.js';
+import {resolvePackageWitnesses} from '../build/source-package-witness.js';
+import {observeProject} from '../build/source-project.js';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 // Small stored ZIP fixture; actual production extraction is Python ZIP/CRC.
@@ -32,10 +37,10 @@ function fixture(){
   footprints:{[mapping[2].source_uuid]:{uuid:mapping[2].source_uuid}}};
  const row=(type,id,data)=>JSON.stringify({type,ticket:1,...(id?{id}:{})})+'||'+JSON.stringify(data)+'|\n';
  const head=(type,uuid)=>row('DOCHEAD',null,{docType:type,uuid,client:'local',version:'v1',editVersion:'test',user:{}});
- const libraries=side=>head('SYMBOL',mapping[1][side+'_uuid'])+row('PIN','pin',{partId:'Part.1',x:0,y:0})+
+ const libraries=side=>head('SYMBOL',mapping[1][side+'_uuid'])+row('PART','Part.1',{})+row('PIN','pin',{partId:'Part.1',x:0,y:0})+
   row('ATTR','pin-num',{parentId:'pin',partId:'Part.1',key:'Pin Number',value:'1'})+
   row('ATTR','pin-name',{parentId:'pin',partId:'Part.1',key:'Pin Name',value:'1'})+
-  head('FOOTPRINT',mapping[2][side+'_uuid'])+row('PAD','pad',{number:'1'});
+  head('FOOTPRINT',mapping[2][side+'_uuid'])+row('PAD','pad',{num:'1'});
  const targetMeta={attributes:attrs('target'),title:'Part',source:'original',tags:[],images:[]};
  const targetAttrs={Device:mapping[0].target_uuid,Symbol:mapping[1].target_uuid,Footprint:null,'Unique ID':'new',Designator:'R1'};
  const component={x:100,y:-50,rotation:0,isMirror:false,partId:'Part.1'};
@@ -55,19 +60,87 @@ function fixture(){
    footprint:{uuid:mapping[2].target_uuid,name:'Package'}}],netlist:JSON.stringify({components:{new:{props:{...props,FootprintName:'Package'},
     pinInfoMap:{'1':{number:'1',name:'1',net:''}}}}})},
   verification_observations:[{source,wires:[]}],identity_mapping_candidate:{target_project_uuid:page.project_uuid,primitive_id:added.primitiveId,mapping}};
- let extra='';
+ let extra='',targetText='';
  const repack=()=>{
   const original=zip({'original.elibu':libraries('source'),'device2.json':JSON.stringify(metadata)});
   request.file.base64=original.toString('base64');request.file.sha256=sha(original);
   observation.archive_sha256=request.file.sha256;observation.identity_mapping_candidate.archive_sha256=request.file.sha256;
-  const targetText=head('DEVICE',mapping[0].target_uuid)+row('META','META',targetMeta)+libraries('target')+
-   head('SCH_PAGE',page.page_uuid)+row('COMPONENT',added.primitiveId,component)+
+  targetText=head('DEVICE',mapping[0].target_uuid)+row('META','META',targetMeta)+libraries('target')+
+   head('BOARD','c'.repeat(16))+row('META','META',{title:'Board'})+
+   head('SCH','d'.repeat(16))+row('META','META',{title:'S',board:'c'.repeat(16)})+
+   head('SCH_PAGE',page.page_uuid)+row('META','META',{title:'P',schematic:'d'.repeat(16)})+row('COMPONENT',added.primitiveId,component)+
    Object.entries(targetAttrs).map(([key,value],i)=>row('ATTR','attr'+i,{parentId:added.primitiveId,key,value})).join('')+extra;
   const target=zip({'project.epru':targetText,'project2.json':JSON.stringify({title:'Target'})});
   observation.target_archive_observation={state:'value',archive_kind:'epro2',name:'target.epro2',size:target.length,base64:target.toString('base64')};
  };
- repack();return {request,observation,device,targetMeta,targetAttrs,component,repack,extra:v=>{extra=v;}};
+ repack();return {request,observation,device,targetMeta,targetAttrs,component,repack,targetText:()=>targetText,extra:v=>{extra=v;}};
 }
+
+test('recorded import witness resolves only effective package; original null and source bytes stay unchanged',()=>{
+ const f=fixture(),project=observeBundle('target.epru',Buffer.from(f.targetText()));
+ const binding=sourceBindings(project).find(b=>b.uuid===f.request.page.page_uuid);
+ const before=structuredClone(project);
+ const raw=observeModulePackages(project,binding,f.request.page.page_uuid,['instance']).components[0];
+ assert.equal(raw.state,'unresolved-footprint-reference');assert.equal(raw.pads.length,0);
+ const pack=observeModulePackages(project,binding,f.request.page.page_uuid,['instance'],[{request:f.request,observation:f.observation}]).components[0];
+ assert.equal(pack.state,'package-candidate');assert.equal(pack.basis,'recorded-import-witness');
+ assert.equal(pack.library_comparisons.footprint.instance.claims[0].value,null);
+ assert.equal(pack.pads.length,1);assert.equal(pack.number_coverage.state,'one-to-one-declaration-candidate');
+ assert.equal(pack.effective_reference_witness.freshness,'not-verified');
+ assert.equal(pack.effective_reference_witness.save_authorized,false);
+ assert.equal(pack.effective_reference_witness.scope,'exact-exported-epru-selected-instance');
+ assert.equal(pack.effective_reference_witness.project_identity,'not-verified');
+ assert.equal(pack.effective_reference_witness.host_observation_authenticity,'not-verified');
+ assert.equal(pack.effective_reference_witness.report_origin,'caller-supplied-record-recomputed');
+ assert.deepEqual(project,before);
+});
+
+function folderProject(text,pageUuid){
+ const row=(type,id,data)=>JSON.stringify({type,ticket:1,...(id?{id}:{})})+'||'+JSON.stringify(data)+'|\n';
+ const rows=text.split('\n'),pageRows=[];let active=false;
+ for(const line of rows){if(!line)continue;const separator=line.indexOf('||');
+  if(separator<0)throw Error('Invalid EPRU row in fixture');
+  const shell=JSON.parse(line.slice(0,separator)),data=JSON.parse(line.slice(separator+2).replace(/\|$/,''));
+  if(shell.type==='DOCHEAD'){
+   if(active)break;
+   active=data.docType==='SCH_PAGE'&&data.uuid===pageUuid;
+  }
+  if(active)pageRows.push(line);
+ }
+ if(!pageRows.length)throw Error('Selected page absent from EPRU fixture');
+ const manifest={format:'folder',profile:{boards:{board:{uuid:'board'}},schematics:{sch:{uuid:'sch',name:'Main',board:'board'}},
+  sheets:{[pageUuid]:{uuid:pageUuid,title:'Page',schematic_uuid:'sch'}},pcbs:{},panels:{},blockSymbols:{},simSchematics:{},simulations:{}}};
+ const files=new Map([['Generated.eprj3',Buffer.from(JSON.stringify(manifest))],
+  ['sch/Main/Main.ecfg',Buffer.from(row('DOCHEAD',null,{docType:'SCH',uuid:'sch',client:'c'})+row('META','META',{board:'board'}))],
+  ['sch/Main/Page.esch2',Buffer.from(pageRows.join('\n')+'\n')]]);
+ return observeProject('Generated.eprj3',files);
+}
+
+test('matching instance declarations cannot transfer archive evidence to an EPRJ3 folder',()=>{
+ const f=fixture(),project=folderProject(f.targetText(),f.request.page.page_uuid);
+ const binding=sourceBindings(project).find(b=>b.uuid===f.request.page.page_uuid),input={request:f.request,observation:f.observation};
+ assert.ok(binding);
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],[input]),/cross-container library binding is unsupported/);
+});
+
+test('different EPRU bytes reject witness even if selected instance attributes are unchanged',()=>{
+ const f=fixture();
+ const text=f.targetText().replace('"num":"1"','"num":"2"');
+ assert.notEqual(text,f.targetText());
+ const binding=sourceBindings(observeBundle('target.epru',Buffer.from(text))).find(b=>b.uuid===f.request.page.page_uuid);
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],[{request:f.request,observation:f.observation}]),/exported EPRU bytes differ/);
+});
+
+test('package witness rejects wrong page/selection, duplicates and forged verification summaries',()=>{
+ const f=fixture(),project=observeBundle('target.epru',Buffer.from(f.targetText()));
+ const binding=sourceBindings(project).find(b=>b.uuid===f.request.page.page_uuid);
+ const input={request:f.request,observation:f.observation};
+ assert.throws(()=>resolvePackageWitnesses(binding,'other',['instance'],[input]),/page/);
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['other'],[input]),/instance/);
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],[input,input]),/instance/);
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],[{request:f.request,observation:{status:'immediate-remapped-import-evidence-matched'}}]));
+ assert.throws(()=>resolvePackageWitnesses(binding,f.request.page.page_uuid,['instance'],Array(33).fill(input)),/32/);
+});
 test('owner binds original ZIP bytes, mapped content, actual instance and full pins without altering request',()=>{
  const f=fixture(),original=structuredClone(f.request),observed=structuredClone(f.observation);
  const result=verifyLibraryImportEvidence(f.request,f.observation);

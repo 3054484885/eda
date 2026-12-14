@@ -2,8 +2,9 @@
 import type {BoundProject,SourceBinding} from './source-context.js';
 import {observeDevices} from './source-device.js';
 import {observeCorrespondence} from './source-correspondence.js';
+import {resolvePackageWitnesses,type PackageWitnessInput} from './source-package-witness.js';
 
-export function observeModulePackages(project:BoundProject,binding:SourceBinding,pageUuid:string,componentIds:string[]){
+export function observeModulePackages(project:BoundProject,binding:SourceBinding,pageUuid:string,componentIds:string[],inputs:PackageWitnessInput[]=[]){
  if(!Array.isArray(componentIds)||!componentIds.length||componentIds.length>2048||componentIds.some(id=>typeof id!=='string'||!id.length)||new Set(componentIds).size!==componentIds.length)
   throw new Error('Explicit distinct module package selection required');
  const selected=new Set(componentIds);
@@ -11,13 +12,18 @@ export function observeModulePackages(project:BoundProject,binding:SourceBinding
  if(devices.length!==selected.size)throw new Error('Package selection absent from bound page');
  const documents=new Map(binding.observation.documents.map(d=>[d.uuid,d]));
  const sourceComponents=observeCorrespondence(project).components;
+ const witnesses=resolvePackageWitnesses(binding,pageUuid,componentIds,inputs);
  const components=devices.map(device=>{
   const correspondence=device.library_comparisons;
   const footprint=correspondence.footprint;
   const instance=footprint.instance,library=footprint.library;
+  const evidence=witnesses.get(device.source.atom_id);
+  const witnessedReference=evidence?.mapping.find((m:any)=>m.kind==='footprint')?.target_uuid as string|undefined;
+  if(evidence&&!(instance.state==='unknown'&&instance.claims.length===1&&instance.claims[0]!.value===null||
+     instance.state==='explicit'&&instance.value===witnessedReference))throw Error('Unsupported witnessed footprint instance claim');
   // A library candidate is a separate hypothesis; never overwrite absent/unknown instance values.
-  const reference=instance.state==='explicit'?instance.value:instance.state==='missing'&&library.state==='explicit'?library.value:null;
-  const basis=instance.state==='explicit'?'instance-explicit':instance.state==='missing'&&library.state==='explicit'?'device-library-candidate':'unresolved';
+  const reference=witnessedReference??(instance.state==='explicit'?instance.value:instance.state==='missing'&&library.state==='explicit'?library.value:null);
+  const basis=evidence?'recorded-import-witness':instance.state==='explicit'?'instance-explicit':instance.state==='missing'&&library.state==='explicit'?'device-library-candidate':'unresolved';
   const conflict=Object.values(correspondence).some(c=>c.state==='different-source-claims');
   const controls=device.instance_controls.some(c=>c.state==='reported-uninterpreted');
   const document=typeof reference==='string'?documents.get(reference):undefined;
@@ -45,6 +51,12 @@ export function observeModulePackages(project:BoundProject,binding:SourceBinding
   if(device.other_part_pins.length)blockers.push('other-part-pins-outside-selection');
   if(device.orphan_pins.length)blockers.push('orphan-symbol-pins');
   return {component_source:device.source,state,basis,reference,device:source,library_comparisons:correspondence,instance_controls:device.instance_controls,
+   effective_reference_witness:evidence?{request_sha256:evidence.request_sha256,observation_sha256:evidence.observation_sha256,
+    target_archive_sha256:evidence.target_archive_sha256,target_source_sha256:evidence.target_source_sha256,
+    reported_project_uuid:evidence.project_uuid,page_uuid:evidence.page_uuid,primitive_id:evidence.primitive_id,
+    target_instance_sha256:evidence.target_instance_sha256,mapping:evidence.mapping,
+    scope:'exact-exported-epru-selected-instance',project_identity:'not-verified',host_observation_authenticity:'not-verified',
+    report_origin:'caller-supplied-record-recomputed',persistence:'not-verified',freshness:'not-verified',save_authorized:false}:null,
    symbol_pin_scope:device.symbol_pin_scope,pins,pads,number_candidates:candidates,
    other_part_pins:device.other_part_pins,orphan_pins:device.orphan_pins,
    unknown_pin_numbers:pins.filter(p=>p.number===null).map(p=>p.source),unknown_pad_numbers:pads.filter(p=>p.number===null).map(p=>p.source),
