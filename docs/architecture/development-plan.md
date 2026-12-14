@@ -1,5 +1,7 @@
 # 阶段研发计划与任务依赖
 
+2026-12-14 [M4.1-CROSS-PROJECT-MODULE-READBACK](m4.1-cross-project-module-readback.md)：下一阶段规划已固定为证据约束的跨工程模块复用与独立回读，范围含完整EPRJ3摄取、非空多器件模块、库依赖闭包、pin→pad/pin→net、迁移计划、保存关闭重开、独立新鲜进程回读与模块级DRC基线；四层PCB、仿真、DFM、制造和增量保锁留待后续阶段，状态仍为规划。对应阶段反馈见[报告](../progress/2026-12-14-M4.1-CROSS-PROJECT-MODULE-READBACK.md)。
+
 2026-12-14 [EPRJ3-MODULE-INPUT](../progress/2026-12-14-EDA-EPRJ3-MODULE-INPUT.md)：来源端点/模块CLI现接受完整文件夹并继续调用现有C++内核；适配器全量383项通过。真实SHTC3历史样板通过输入链路，但人工选择的组件0引脚/0导线，故只证明文件夹解析和候选管线，不证明模块复用。下一步把经快照绑定的来源身份传入模块报告并找到真实有电气闭包的可复用功能块；四层案例仍待用户提供。
 
 2026-12-14 [PROJECT-LIBRARY-EVIDENCE](../progress/2026-12-14-EDA-PROJECT-LIBRARY-EVIDENCE.md)：M4经官方EPRO2整工程导出取得DEVICE/符号/封装，真实54内容对照匹配且未观察分类数据库异常；仍因既有身份核验拒绝退出95、未保存。[下一合同](../eda/project-library-evidence-v1.md)是归档/映射/实例与即时及重开证据绑定，再验收持久化和跨工程模块。

@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-CROSS-PROJECT-MODULE-READBACK",
+  "title": "证据约束的跨工程模块复用规划",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "下一阶段规划：依据五篇论文与现有 JSON 证据基座、嘉立创 EDA 专业版宿主适配和 M4 现有证据，完成一个多器件、非空电气模块的跨工程迁移、保存关闭重开和独立新鲜进程回读闭环。",
+  "work_completed": [
+    "完成下一阶段 M4.1 的范围、系统组成、工作包顺序和退出条件设计；该文档明确标记为规划，未宣称实现或验收。",
+    "将 DocEDA、MuaLLM、BEIR、Lost in the Middle 和 Hardware Descriptions 分别映射到模块证据图、候选检索、独立评测、上下文实验和厂商适配器/公共字段层。",
+    "把现有单器件导入、UUID 重映射、受控接线和宿主网络诊断的真实进度作为 M4.1 的输入边界，并保留依赖闭包、pin-pad、独立读回和四层 PCB 的未验证状态。"
+  ],
+  "problems": [
+    "当前 M4 仍缺少多器件跨工程迁移的完整证据；单器件映射、同进程保存重开或归档可读不能证明模块可复用。",
+    "五篇论文只被部分工程化借鉴，尚未完整复现其模型、数据集、独立标注或实验；下一阶段不能把论文主张写成项目效果。",
+    "用户选定的四层电源开源工程尚未进入真实板级 intake，因此 PCB 模块复用退出条件暂不能执行。"
+  ],
+  "solutions": [
+    "先把阶段目标收敛到来源证据图、目标库依赖闭包、多器件迁移和独立回读，避免在模块身份未闭合时扩展到整板自动生成。",
+    "为模块、迁移计划和评测建立版本化 JSON 派生合同，保留原始 EPRJ3/PDF 字节证据、来源定位、冲突和 unknown。",
+    "把保存、关闭、独立新进程、逐脚逐网、pin-pad 和 DRC 变化列为真实宿主退出门槛，并保持 candidate/reviewed/validated 分离。"
+  ],
+  "next_goals": [
+    "M4.1-A：从现有真实工程或用户四层电源工程中取得多器件、非空网络、明确边界的候选模块，并绑定来源快照。",
+    "M4.1-B：完成 device/symbol/footprint/3D-model/pin/pad/pin-pad 和修订依赖闭包；缺依赖或身份不唯一时拒绝迁移。",
+    "M4.1-C/D：扩展多器件原理图迁移，执行保存关闭重开和独立新鲜进程逐脚逐网回读，形成 M4.1 真实验收证据。",
+    "M4.1-E/F：收到四层电源项目后做板级 intake、PCB 模块边界提取和受控复用；在宿主回读和 DRC 前不升级为验证通过。"
+  ],
+  "validation": [
+    "规划文档已写入 docs/architecture/m4.1-cross-project-module-readback.md，明确阶段状态为 planned 和未覆盖范围。",
+    "本次未执行 EDA 写入、未修改用户工程、未运行模型准确率实验；因此本报告只记录规划，不提供工程通过结论。",
+    "发布前将运行 stage_feedback.py render/check，并核对 GitHub 提交和远端分支；结构检查不等于论文复现或工业验收。"
+  ],
+  "remaining_limits": [
+    "M4.1 尚未开始真实多器件跨工程迁移实验；fresh_process_verified、dependency_closure_verified、pin_pad_verified 和 engineering_verified 仍未授权升级。",
+    "检索 qrels、语义模型、图片描述、重排器和 Lost in the Middle 位置实验尚未形成独立留出证据。",
+    "四层板层叠、铜、过孔、走线、DFM、仿真和制造输出仍属于后续阶段。"
+  ],
+  "research_basis": [
+    "DocEDA：采用文档/版面/参数/图形/拓扑分层和证据关联的工程表示；未复现其 EDocNet、21 类识别或图转电路模型。",
+    "MuaLLM：采用词法与语义候选互补、检索后回到原图/原文的设计方向；未宣称完成其多模态模型、重排器或准确率。",
+    "BEIR：采用独立 qrels、开发/测试隔离和未标注结果不自动判负的评测纪律；当前尚未完成独立盲标和补标池。",
+    "Lost in the Middle：采用有界上下文、引用和位置扰动实验设计；当前预算仍是启发式。",
+    "Hardware Descriptions：采用厂商适配器与公共字段层分离、版本和冲突保留；通用跨厂商抽取仍待验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/architecture/language-stack.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-14-EDA-EPRJ3-MODULE-INPUT.json",
+    "docs/progress/2026-12-14-MODULE-EXPLICIT-BOUNDARY-HOST.json",
+    "docs/progress/2026-12-14-LIBRARY-REMAP-PERSISTENCE-AUDIT.json",
+    "docs/progress/2026-12-14-OWNED-RENDERER-NETWORK-DIAGNOSTIC.json",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-library-import.cts"
+  ]
+}
