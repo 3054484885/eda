@@ -49,6 +49,20 @@ test('accepts final EOF terminator omission only, BOM and CRLF',()=>{
   assert.throws(()=>observe(head().slice(0,-2)+'\n'+row('COMPONENT','c',{})),/terminator/);
 });
 
+test('preserves a final empty tombstone without a trailer; never treats the separator as an interior trailer',()=>{
+  const terminated=row('LINE','deleted-at-eof',undefined,18406);
+  const eof=terminated.slice(0,-2);
+  const prefix=head('SCH_PAGE','example');
+  const observed=observe(prefix+eof);
+  assert.equal(observed.summary.tombstones,1);
+  assert.deepEqual(observed.documents[0].atoms,observe(prefix+terminated).documents[0].atoms);
+  assert.throws(()=>observe(prefix+eof+'\n'+row('LINE','following',{})),/Missing row terminator at line 2/);
+  assert.throws(()=>observe(prefix+eof+'\r\n'),/Missing row terminator at line 2/);
+  assert.throws(()=>observe(prefix+eof.slice(0,-1)),/Missing shell separator at line 2/);
+  assert.throws(()=>observe(prefix+eof+'null'),/JSON null is not an empty tombstone/);
+  assert.throws(()=>observe(prefix+row('DOCHEAD',null,undefined).slice(0,-2)),/Invalid DOCHEAD shell\/payload/);
+});
+
 test('rejects historical competition, even different types or equivalent compound IDs',()=>{
   for(const s of [head()+row('LINE','a',{})+row('ATTR','a',{},2),
     head()+head('PCB','board'),head()+row('NET','["NET", "x"]',{})+row('NET','["NET","x"]',{})]) {

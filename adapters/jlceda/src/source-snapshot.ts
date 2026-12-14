@@ -32,10 +32,13 @@ export function observeSource(bytes: Buffer) {
     const line = raw.endsWith('\r') ? raw.slice(0,-1) : raw;
     if (line.trim() === '') continue;
     if (++records > 100000) throw new Error('Source exceeds 100000 records');
-    if (!line.endsWith('|') && index!==rows.length-1) throw new Error('Missing row terminator at line '+(index+1));
-    const row=line.endsWith('|')?line.slice(0,-1):line, separator=row.indexOf('||');
+    const separator=line.indexOf('||');
     if (separator < 0) throw new Error('Missing shell separator at line '+(index+1));
-    const shell=parse(row.slice(0,separator)), payload=row.slice(separator+2);
+    // The separator's second pipe is not the row trailer. A final tombstone
+    // may end at that separator, but interior records still need a trailer.
+    const hasTrailer=line.length>separator+2 && line.endsWith('|');
+    if (!hasTrailer && index!==rows.length-1) throw new Error('Missing row terminator at line '+(index+1));
+    const shell=parse(line.slice(0,separator)), payload=line.slice(separator+2,hasTrailer?-1:undefined);
     if (!object(shell) || !nonempty(shell.type)) throw new Error('Invalid row shell');
     if (Object.keys(shell).some(k => !['type','id','ticket','client','firstTicket'].includes(k))) {
       throw new Error('Unsupported shell state (including pend/revoke) at line '+(index+1));
