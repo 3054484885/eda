@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compileLibraryDependencyObservation} from '../build/library-dependency-observation.js';
+
+const sha = value => value.repeat(64).slice(0, 64);
+const locator = {
+  source_path: 'libraries/device.epru', source_sha256: sha('a'), document_id: 'dev-1',
+  document_type: 'DEVICE', atom_id: 'meta-1', line: 17, field_path: '/attributes/Symbol',
+};
+const targetNamespace = {namespace_id: 'target-library-1', snapshot_id: 'target-snap', revision: 'target-rev', root_sha256: sha('c')};
+const base = overrides => ({
+  schema_version: 1,
+  kind: 'jlceda-library-dependency-observation-input',
+  source_snapshot: {namespace_id: 'source-project-1', snapshot_id: 'snap-1', root_sha256: sha('b'), revision: 'source-rev'},
+  owner: {id: 'dev-1', kind: 'device'}, dependency_kind: 'SYMBOL', relation: 'DEVICE_META_SYMBOL',
+  raw_reference: 'sym-1', source_locator: locator, target_namespace: targetNamespace,
+  target_candidates: [],
+  coverage: {
+    inventory_id: 'inventory-1', target_namespace_id: targetNamespace.namespace_id,
+    target_snapshot_id: targetNamespace.snapshot_id, target_revision: targetNamespace.revision, target_root_sha256: targetNamespace.root_sha256,
+    enumeration_status: 'partial', complete: false, truncated: false, parser_status: 'success',
+    supported_dependency_kinds: ['SYMBOL'],
+  },
+  verification: {state: 'verified', reviewer: 'caller'},
+  ...overrides,
+});
+const candidate = (overrides = {}) => ({
+  dependency_kind: 'SYMBOL', namespace_id: targetNamespace.namespace_id,
+  snapshot_id: targetNamespace.snapshot_id, revision: targetNamespace.revision, root_sha256: targetNamespace.root_sha256,
+  source_reference: 'sym-source-1', target_identity: {id: 'sym-1', kind: 'SYMBOL'},
+  target_locator: {document_id: 'sym-1', document_type: 'SYMBOL'},
+  evidence: [{evidence_id: 'evidence-1'}], ...overrides,
+});
+const completeCoverage = overrides => ({
+  inventory_id: 'inventory-complete-1', target_namespace_id: targetNamespace.namespace_id,
+  target_snapshot_id: targetNamespace.snapshot_id, target_revision: targetNamespace.revision, target_root_sha256: targetNamespace.root_sha256,
+  enumeration_status: 'complete', complete: true, truncated: false, parser_status: 'success',
+  supported_dependency_kinds: ['SYMBOL'], ...overrides,
+});
+
+test('resolves one exact target candidate and preserves source/target locators', () => {
+  const result = compileLibraryDependencyObservation(base({target_candidates: [candidate()]}));
+  assert.equal(result.observation_state, 'observed');
+  assert.equal(result.resolution.state, 'resolved');
+  assert.equal(result.resolution.target.target_identity.id, 'sym-1');
+  assert.equal(result.source_locator.field_path, '/attributes/Symbol');
+  assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
+  assert.equal(result.verification.state, 'candidate-unreviewed');
+  assert.equal(result.verification.engineering_verified, false);
+  assert.equal(result.verification.caller_claim.state, 'verified');
+});
+
+test('matching candidates require exact target snapshot, revision and root digest binding', () => {
+  for (const missing of ['snapshot_id', 'revision', 'root_sha256']) {
+    const row = candidate();
+    row[missing] = null;
+    const result = compileLibraryDependencyObservation(base({target_candidates: [row]}));
+    assert.equal(result.resolution.state, 'unknown', `missing ${missing}`);
+    assert.equal(result.resolution.candidates.length, 1, 'unbound candidate remains inspectable');
+    assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
+  }
+  for (const [field, value] of [
+    ['snapshot_id', 'stale-snapshot'], ['revision', 'stale-revision'], ['root_sha256', sha('d')],
+  ]) {
+    const result = compileLibraryDependencyObservation(base({target_candidates: [candidate({[field]: value})]}));
+    assert.equal(result.resolution.state, 'conflict', `mismatched ${field}`);
+    assert.equal(result.resolution.candidates.length, 1, 'conflicting candidate remains inspectable');
+    assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
+  }
+});
+test('matching candidate conflicts with coverage snapshot, revision or root digest', () => {
+  for (const [field, value] of [
+    ['target_snapshot_id', 'other-snapshot'], ['target_revision', 'other-revision'], ['target_root_sha256', sha('d')],
+  ]) {
+    const result = compileLibraryDependencyObservation(base({
+      target_candidates: [candidate()], coverage: {...base().coverage, [field]: value},
+    }));
+    assert.equal(result.resolution.state, 'conflict', `mismatched ${field}`);
+    assert.equal(result.resolution.candidates.length, 1, 'conflicting candidate remains inspectable');
+    assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
+  }
+  for (const field of ['target_snapshot_id', 'target_revision', 'target_root_sha256']) {
+    const coverage = {...base().coverage};
+    delete coverage[field];
+    const result = compileLibraryDependencyObservation(base({target_candidates: [candidate()], coverage}));
+    assert.equal(result.resolution.state, 'unknown', `missing coverage ${field}`);
+    assert.equal(result.resolution.candidates.length, 1, 'unbound candidate remains inspectable');
+    assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
+  }
+});
+
+test('does not infer absent from an incomplete or unbound inventory', () => {
+  const partial = compileLibraryDependencyObservation(base());
+  assert.equal(partial.resolution.state, 'unknown');
+  assert.equal(partial.coverage.absent_authorized, false);
+  const wrongNamespace = compileLibraryDependencyObservation(base({
+    coverage: completeCoverage({target_namespace_id: 'other-library'}),
+  }));
+  assert.equal(wrongNamespace.resolution.state, 'unknown');
+  assert.equal(wrongNamespace.coverage.absent_authorized, false);
+});
+
+test('emits absent only for exact target-id lookup with complete supported coverage', () => {
+  const result = compileLibraryDependencyObservation(base({coverage: completeCoverage()}));
+  assert.equal(result.resolution.state, 'absent');
+  assert.equal(result.coverage.absent_authorized, true);
+});
+
+test('inventory without target snapshot/revision binding cannot establish absence', () => {
+  const result = compileLibraryDependencyObservation(base({
+    coverage: completeCoverage({target_snapshot_id: null, target_revision: null}),
+  }));
+  assert.equal(result.resolution.state, 'unknown');
+  assert.equal(result.coverage.absent_authorized, false);
+});
+
+test('does not infer absent from source-to-target mapping miss even with full inventory', () => {
+  const result = compileLibraryDependencyObservation(base({
+    reference_mode: 'source_id_mapping', raw_reference: 'source-symbol-id', coverage: completeCoverage(),
+  }));
+  assert.equal(result.resolution.state, 'unknown');
+  assert.equal(result.coverage.absent_authorized, false);
+});
+
+test('keeps multiple matches ambiguous and preserves all candidates', () => {
+  const result = compileLibraryDependencyObservation(base({target_candidates: [
+    candidate(), candidate({target_locator: {document_id: 'sym-1-copy', document_type: 'SYMBOL'}}),
+  ]}));
+  assert.equal(result.resolution.state, 'ambiguous');
+  assert.equal(result.resolution.candidates.length, 2);
+});
+
+test('marks a matching identity with the wrong kind as a conflict', () => {
+  const result = compileLibraryDependencyObservation(base({target_candidates: [
+    candidate({target_identity: {id: 'sym-1', kind: 'FOOTPRINT'}}),
+  ]}));
+  assert.equal(result.resolution.state, 'conflict');
+  assert.equal(result.resolution.target, null);
+});
+
+test('unsupported kinds stay unsupported even when a matching candidate is supplied', () => {
+  const result = compileLibraryDependencyObservation(base({
+    dependency_kind: 'MODEL3D',
+    target_candidates: [candidate({dependency_kind: 'MODEL3D', target_identity: {id: 'model-1', kind: 'MODEL3D'}})],
+  }));
+  assert.equal(result.resolution.state, 'unsupported');
+  assert.equal(result.coverage.absent_authorized, false);
+});
+
+test('missing, empty, null and malformed source references remain distinguishable and unresolved', () => {
+  const makeCases = [
+    [() => {const row = base({coverage: completeCoverage()}); delete row.raw_reference; return row;}, 'missing-reference'],
+    [() => base({raw_reference: '', coverage: completeCoverage()}), 'empty-reference'],
+    [() => base({raw_reference: null, coverage: completeCoverage()}), 'invalid-reference'],
+    [() => base({raw_reference: 12, coverage: completeCoverage()}), 'invalid-reference'],
+  ];
+  for (const [makeInput, expectedObservation] of makeCases) {
+    const result = compileLibraryDependencyObservation(makeInput());
+    assert.equal(result.observation_state, expectedObservation);
+    assert.equal(result.resolution.state, 'unknown');
+    assert.equal(result.coverage.absent_authorized, false);
+  }
+});
+
+test('compilation is deterministic for identical input and does not mutate input', () => {
+  const input = base({target_candidates: [candidate()]});
+  const before = structuredClone(input);
+  const first = compileLibraryDependencyObservation(input);
+  assert.deepEqual(first, compileLibraryDependencyObservation(input));
+  assert.deepEqual(input, before);
+});
+
+test('rejects missing provenance identities rather than fabricating locators', () => {
+  assert.throws(() => compileLibraryDependencyObservation(base({source_locator: {...locator, source_sha256: ''}})));
+  assert.throws(() => compileLibraryDependencyObservation(base({owner: {id: '', kind: 'device'}})));
+});
