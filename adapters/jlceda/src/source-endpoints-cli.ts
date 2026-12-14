@@ -1,11 +1,13 @@
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {open,realpath,lstat} from 'node:fs/promises';
+import {open,realpath,lstat,readdir} from 'node:fs/promises';
 import {basename,dirname,resolve} from 'node:path';
 import {requireDPath,parseEnvelope} from './probe.js';
 import {within} from './source-preflight.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {observeBundle} from './source-bundle.js';
+import {observeProject} from './source-project.js';
+import {inventory} from './project-inventory.js';
 import {prepareSourceEndpoints} from './source-endpoints.js';
 import {validateEndpointResult} from './endpoint-result.js';
 import {observeSourceContacts} from './source-contacts.js';
@@ -13,10 +15,11 @@ import {extractSourceModule} from './source-module.js';
 import {bindSourceModuleNetlist} from './source-module-netlist.js';
 import {prepareModulePorts} from './source-module-ports.js';
 import {compileModuleConnectivity} from './module-connectivity.js';
+import type {BoundProject} from './source-context.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
- if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]]');return;}
+ if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru|D:/project-folder --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]]; folder input requires exactly one root .eprj3 manifest');return;}
  for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--enet','--enet-profile','--target-bindings'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
  if(!['--input','--page','--kernel','--output'].every(k=>options.has(k)))throw new Error('Four explicit options required');
  if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')))throw new Error('ENET requires explicit profile and component selection');
@@ -25,7 +28,22 @@ async function main(){
  if(profile!==undefined&&profile!=='strict-v1'&&profile!=='observed-v2')throw new Error('Unsupported ENET profile');
  requireDPath(await realpath(process.cwd()));
  for(const k of ['TEMP','TMP'])requireDPath(await realpath(requireDPath(process.env[k]??'')));
- const source=await readSourceInput(options.get('--input')!,16*1024*1024);
+ const requestedInput=requireDPath(options.get('--input')!);
+ const inputInfo=await lstat(requestedInput);
+ let project:BoundProject, sourceFile:Awaited<ReturnType<typeof readSourceInput>>|null=null;
+ let projectRoot:string|null=null, projectInventory:Map<string,Buffer>|null=null;
+ if(inputInfo.isSymbolicLink())throw new Error('Source symlink/junction unsupported');
+ if(inputInfo.isDirectory()){
+  projectRoot=requireDPath(await realpath(requestedInput));
+  const entries=await readdir(projectRoot,{withFileTypes:true});
+  const manifests=entries.filter(e=>e.isFile()&&e.name.endsWith('.eprj3'));
+  if(manifests.length!==1)throw new Error('Project folder must contain exactly one root .eprj3 manifest');
+  projectInventory=await inventory(projectRoot);
+  project=observeProject(manifests[0]!.name,projectInventory);
+ }else{
+  sourceFile=await readSourceInput(requestedInput,16*1024*1024);
+  project=observeBundle(basename(sourceFile.path),sourceFile.bytes);
+ }
  const enet=options.has('--enet')?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
  const targets=options.has('--target-bindings')?await readSourceInput(options.get('--target-bindings')!,4*1024*1024):null;
  const kernelRequested=requireDPath(options.get('--kernel')!);
@@ -34,8 +52,7 @@ async function main(){
  const binary=await readSourceInput(kernel,16*1024*1024);
  const target=requireDPath(options.get('--output')!);
  const output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
- if(within(dirname(source.path),output)||output===kernel||(enet&&output===enet.path)||(targets&&output===targets.path))throw new Error('Output overlaps source or kernel');
- const project=observeBundle(basename(source.path),source.bytes);
+ if((sourceFile&&within(dirname(sourceFile.path),output))||(projectRoot&&within(projectRoot,output))||output===kernel||(enet&&output===enet.path)||(targets&&output===targets.path))throw new Error('Output overlaps source or kernel');
  const preparation=prepareSourceEndpoints(project,options.get('--page')!);
  const run=spawnSync(kernel,[],{input:JSON.stringify(preparation.request),encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,windowsHide:true});
  if(run.error||run.status!==0||run.stderr)throw new Error('Endpoint kernel failed');
@@ -54,7 +71,12 @@ async function main(){
   moduleConnectivity={...compileModuleConnectivity(moduleNetlist!,t.bindings,{projectId:t.projectId,documentId:t.documentId}),
    binding_source:{path:targets.path,sha256:createHash('sha256').update(targets.bytes).digest('hex')}};
  }
- await recheckSourceInput(source);await recheckSourceInput(binary);
+ if(sourceFile)await recheckSourceInput(sourceFile);
+ if(projectRoot&&projectInventory){
+  const after=await inventory(projectRoot);
+  if(projectInventory.size!==after.size||[...projectInventory].some(([path,bytes])=>!after.get(path)?.equals(bytes)))throw new Error('Project changed during module extraction');
+ }
+ await recheckSourceInput(binary);
  if(enet)await recheckSourceInput(enet);
  if(targets)await recheckSourceInput(targets);
  const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),

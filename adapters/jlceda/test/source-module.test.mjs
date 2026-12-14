@@ -183,6 +183,63 @@ test('CLI compiles fresh in-process source projection and rejects malformed targ
   assert.throws(()=>compile(value,target.bindings,{}),/binding fields/);
  }finally{await rm(directory,{recursive:true,force:true});}
 });
+
+function sourceText(documents){
+ let source='';for(const d of documents){source+=JSON.stringify(d.shell)+'||'+JSON.stringify(d.header)+'|\n';
+  for(const a of d.atoms)source+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';}
+ return source;
+}
+test('module endpoint CLI consumes a complete EPRJ3 folder using the same source and C++ pipeline',async()=>{
+ const project=fixture(),documents=project.observation.documents;
+ const sch=documents.find(d=>d.doc_type==='SCH'),page=documents.find(d=>d.doc_type==='SCH_PAGE'),symbol=documents.find(d=>d.doc_type==='SYMBOL');
+ const directory=await mkdtemp(fileURLToPath(new URL('../../../.runtime/module-folder-cli-',import.meta.url)));
+ const root=join(directory,'complete-project'),schDir=join(root,'sch','Schematic1'),report=join(directory,'report.json');
+ try{
+  await mkdir(schDir,{recursive:true});
+  const manifest={format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Schematic1',board:'b'}},
+   sheets:{p:{uuid:'p',title:'P1',schematic_uuid:'s'}},pcbs:{},panels:{}}};
+  await writeFile(join(root,'Folder.eprj3'),JSON.stringify(manifest));
+  await writeFile(join(schDir,'Schematic1.ecfg'),sourceText([sch]));
+  await writeFile(join(schDir,'P1.esch2'),sourceText([symbol,page]));
+  const cli=fileURLToPath(new URL('../build/source-endpoints-cli.js',import.meta.url));
+  const kernel=fileURLToPath(new URL('../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe',import.meta.url));
+  const call=spawnSync(process.execPath,[cli,'--input',root,'--page','p','--kernel',kernel,'--components','["a"]','--output',report],
+   {cwd:directory,encoding:'utf8',windowsHide:true,timeout:30000});
+  assert.equal(call.status,0,call.stdout+'\n'+call.stderr);
+  const out=JSON.parse(await readFile(report,'utf8'));
+  assert.equal(out.module.selection.component_ids[0],'a');
+  assert.equal(out.module.assessment.electrical_closure,'not-verified');
+  assert.equal(out.electrical_connectivity,'not-verified');
+  assert.equal(out.host_verification,'not-run');
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test('folder CLI rejects missing, duplicate and unsupported EPRJ3 roots and outputs inside source',async()=>{
+ const directory=await mkdtemp(fileURLToPath(new URL('../../../.runtime/module-folder-reject-',import.meta.url)));
+ const cli=fileURLToPath(new URL('../build/source-endpoints-cli.js',import.meta.url));
+ const kernel=fileURLToPath(new URL('../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe',import.meta.url));
+ const invoke=(root,output)=>spawnSync(process.execPath,[cli,'--input',root,'--page','p','--kernel',kernel,'--output',output],
+  {cwd:directory,encoding:'utf8',windowsHide:true,timeout:20000});
+ try{
+  const missing=join(directory,'missing');await mkdir(missing);
+  assert.notEqual(invoke(missing,join(directory,'missing-report.json')).status,0);
+  const duplicate=join(directory,'duplicate');await mkdir(duplicate);
+  await writeFile(join(duplicate,'a.eprj3'),'{}');await writeFile(join(duplicate,'b.eprj3'),'{}');
+  const duplicateResult=invoke(duplicate,join(directory,'duplicate-report.json'));
+  assert.notEqual(duplicateResult.status,0);assert.match(duplicateResult.stderr,/exactly one/);
+  const project=fixture(),documents=project.observation.documents,sch=documents.find(d=>d.doc_type==='SCH'),page=documents.find(d=>d.doc_type==='SCH_PAGE'),symbol=documents.find(d=>d.doc_type==='SYMBOL');
+  const root=join(directory,'valid');await mkdir(join(root,'sch','Schematic1'),{recursive:true});
+  await writeFile(join(root,'valid.eprj3'),JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},
+   schematics:{s:{uuid:'s',name:'Schematic1',board:'b'}},sheets:{p:{uuid:'p',title:'P1',schematic_uuid:'s'}},pcbs:{},panels:{}}}));
+  await writeFile(join(root,'sch','Schematic1','Schematic1.ecfg'),sourceText([sch]));
+  await writeFile(join(root,'sch','Schematic1','P1.esch2'),sourceText([symbol,page]));
+  const internal=invoke(root,join(root,'report.json'));
+  assert.notEqual(internal.status,0);assert.match(internal.stderr,/Output overlaps source/);
+  await writeFile(join(root,'unmapped.esch2'),'unsupported design source');
+  const unsafe=invoke(root,join(directory,'unsafe-report.json'));
+  assert.notEqual(unsafe.status,0);assert.match(unsafe.stderr,/Unmapped project design file/);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
 function fixture({unsupported=false,embedded=false}={}){
  return observeBundle('module.epru',Buffer.from(head('SYMBOL','sym')+row('PART','part',{})+
   row('PIN','pin',{partId:'part',x:0,y:0})+row('ATTR','num',{parentId:'pin',key:'Pin Number',value:'1'})+

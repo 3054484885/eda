@@ -4,7 +4,7 @@
 
 ## 输入与计算
 
-TypeScript复用BoundProject、sourceBindings与现有实例/符号关联，调用者必须显式选择唯一SCH_PAGE UUID。当前命令接受单文件EPRU；准备函数也接受文件夹绑定结果。不会按文档顺序选择图页，不另建源解析器。
+TypeScript复用BoundProject、sourceBindings与现有实例/符号关联，调用者必须显式选择唯一SCH_PAGE UUID。`source-endpoints-cli.js --input` 可接收单文件EPRU或完整EPRJ3文件夹：文件夹要求根目录恰有一个manifest，经既有有界、拒绝符号链接的inventory后调用同一 `observeProject`、端点准备、C++内核及模块消费者；处理后复查全目录文件集合和字节。输出不得位于输入工程内。不会按文档顺序选择图页，也不另建源解析器。
 
 C++20内核v1保持整数平移；v2先独立归一实例原点、符号局部点和导线的Y轴，再在Y向上坐标系对局部点执行0/90/180/270度逆时针旋转，最后平移。原始坐标单位为sch-raw-0.01inch。精确比较端点与水平/垂直线段内部，二者分开。
 

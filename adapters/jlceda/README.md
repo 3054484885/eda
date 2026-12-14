@@ -51,4 +51,6 @@ EDA-R6 的 [模块候选证据入口](../../docs/knowledge/enet-module-candidate
 
 EDA-R14 新增 [严格源码预检](../../docs/eda/source-preflight-adapter.md)：`build/source-preflight-cli.js` 对显式单文件调用安装内或固定修订的官方 Skill 校验器，使用固定严格参数，保留原始诊断与输入/Node/依赖前后指纹。诊断完整与格式通过分别报告，不执行有效日志归并、宿主调用或设计写入；完整工程仍须通过既有 `snapshot-project` 归档。文档与校验器之间的版本/删除/判优差异保留为来源冲突。
 
+2026-12-14 扩展 [来源端点/模块 CLI](../../docs/eda/source-endpoints-v2.md)：`build/source-endpoints-cli.js --input` 现支持 `.epru` 或完整 `.eprj3` 文件夹；文件夹直接使用现有 `observeProject`、边界/来源检查、C++端点内核及模块提取器，不生成虚构EPRU或第二套解析器。仅真实历史样板验证了文件夹解析/候选路径，所选组件没有引脚和导线，模块复用仍未证明；真实四层电源工程、独立网表闭合、目标库匹配和宿主持久化继续待验。
+
 2026-12-12 新增 [工程源与导出网表对账](../../docs/eda/source-netlist-observation-v1.md)：完整文件夹工程配合显式 `.enet` 及 board UUID，通过 `build/source-project-cli.js --analysis netlist --enet ... --board ...` 运行。相同 Unique ID 仅用于待比较分组；库身份缺测或声明冲突阻止引脚/焊盘关联，候选保留两侧来源与精确网络声明。仍未认证导出工程身份、器件 pin-map、实体连接、自动模块迁移或宿主持久化。
