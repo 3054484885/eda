@@ -1,6 +1,6 @@
 # 工程证据基座 v1 使用手册
 
-2026-12-14 M4.1-A：新增 [模块候选证据包合同](../eda/module-evidence-package-v1.md)，只聚合现有来源候选、网表候选和端口候选；快照身份目前是未认证 provenance claim，candidate 不能视为电气闭包或迁移许可。阶段限制见 [M4.1-A 反馈](../progress/2026-12-14-M4.1-A-MODULE-EVIDENCE-CLOSURE.md).
+2026-12-15 M4.1-A1.5：[模块候选证据包合同](../eda/module-evidence-package-v1.md) 逐网核对精确端点和来源声明；编译入口尚不认证同修订导出，输出保持 `blocked`。两套 SHTC3 历史网表的独立来源及候选复查见 [M4.1-A1.5 反馈](../progress/2026-12-15-M4.1-A1.5-SOURCE-EVIDENCE-RECONCILIATION.md)。
 
 2026-12-12 M2 继续接入[模型运行 CLI 与不可变归档](model-candidate-runs-v1.md)：generate/show、来源有效性检查、已存响应离线重建、pipeline-run 检索隔离及备份恢复；固定响应 HTTP 实验不构成真实模型效果验收。
 

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.5-SOURCE-EVIDENCE-RECONCILIATION",
+  "title": "M4.1-A1.5：来源网表恢复与证据包对账",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "推进 A1.1–A1.6，复核两套 SHTC3 历史嘉立创宿主采样、离线重放候选发现并加固 JSON 证据包。维持 A1 真实模块准入门槛。",
+  "work_completed": [
+    "A1.1–A1.2：更正先前盘点中未找到历史 SHTC3 网表的描述。核查找到两套不同的完整项目快照，各为 6 个文件；原始夹具的 4.1.128 历史宿主采样与连接版夹具的同会话 ENET 分别归属各自快照。两套的页面 UUID 相同，原理图字节不同。",
+    "按路径、大小和 SHA-256 逐项比对快照清单、运行前后项目文件及当前副本。原始夹具快照 febde719… 对应 formal-page-05/06/07：宿主双采样原文一致，导出 4 器件、11 脚；formal-page-07 原文 UTF-8 SHA-256 为 6c9146891ce4d22e759c8b307d5059fb632acf4c12ae33456299602282d6c53a。",
+    "连接版快照 e499fe3b… 对应历史同会话档案 module-connected-archive-1797236094717：源和副本运行前后清单匹配，ENET 与两次采样完全一致，导出 7 器件、17 脚，SHA-256 为 6f33aa7187b8e077218192db64db15791869e1f8664ebc13851c1c941b76f68a。",
+    "A1.3–A1.4：用现有 C++ 端点工具与 TypeScript ENET 严格解析器离线重放两套项目。原始夹具产生 0 个候选；连接版产生 1 个两器件候选，映射 2/2 器件和 4/4 引脚，有 2 个内部网、0 个边界端口。",
+    "A1.5：对比候选、网表、端口以及包的快照声明。以导出子图逐网检查端点、定位和内外归属，保留原始观察。当前编译器没有接入可信的同修订导出绑定，仍拒绝升级。",
+    "A1.6：由实现角色开发，另由 AI 审查角色分别复验历史宿主证据和审查代码。独立审查找出了导出定位、重复网络隔离与状态表达的问题。"
+  ],
+  "problems": [
+    "原始夹具无候选；连接版的已有候选只有内部网，不满足至少一个明确边界端口。",
+    "旧离线包接受观察自报的快照与网覆盖；历史宿主采样的事实尚无受信执行入口可供 TypeScript 编译器重算准入。"
+  ],
+  "solutions": [
+    "两份网表、快照与候选按独立来源管理。同页 UUID、名称或几何邻近不能把不同版本合并。",
+    "使用离线失败关闭及反例验证；在真实候选、边界与来源封装身份齐备之前保持阻塞。",
+    "核对网表与端口的共同导出摘要、逐脚 ENET 指针及映射；隔离全部同名重复网和共享端点网；明确冲突与未连接或未知状态分开。",
+    "移除本轮从宿主 JSON 派生的可再生独立 ENET 副本。保留已有原始捕获、两份本轮复查报告和测试日志。"
+  ],
+  "validation": [
+    "D 盘路径运行；测试前在无 profile PowerShell 进程中加载 scripts/project-env.ps1。Python unittest 共 629 项，其中 627 项通过、2 项跳过。",
+    "两次 source-endpoints-cli 严格 ENET 离线重放成功，未启动新嘉立创进程，未写入原工程或知识对象。",
+    "AI 证据及代码复核不是人工工程签核。两次离线报告与 Python 测试日志留存本地，不发布原始 ENET 或宿主运行记录。",
+    "TypeScript 构建和适配器全量测试通过，474 项、0 失败；Python 两项跳过原因为环境不允许创建符号链接和未找到 ngspice47。",
+    "连接版的实际候选、网表、端口生产器输出读入证据包；输出保留 2 个内部网、0 个边界端口，并报告未绑定的快照声明及缺失边界。一致声明的正例由合成夹具覆盖。",
+    "本地复查报告 .runtime/m41-a15-original-shtc3-discovery.json SHA-256 f99df459ed434a8bafb9c03a2409ea2d3f78605c1f5676c9fcafc1667f418602；.runtime/m41-a15-shtc3-discovery.json SHA-256 f8beca988609964aa1ab79eab8377d4852673f3852b8adb1542d044926031ef1；测试日志 .runtime/m41-a15-python.log。",
+    "独立 AI 静态复核确认导出定位、重复网隔离和状态分类三项修正；未代替人工签核。"
+  ],
+  "remaining_limits": [
+    "真实 A1 退出条件未满足，M4.1-C 不放行；B1 的依赖观察合同也不等于真实目标库闭包。",
+    "没有 EDA 写入、DRC、仿真或人工工程验收。真实四层电源项目链接仍未确定。",
+    "现有生产器不原生发出三个观察所需的 source_snapshot 字段；本轮未接线或升级下游库闭包状态。",
+    "重复 pin mapping 会阻塞整包，但诊断投影可能保留首条映射。在启用下游消费前需明确拦截所有 blocked 包，并隔离重复映射牵涉的诊断网。"
+  ],
+  "research_basis": [
+    "DocEDA：按规划采用来源定位与拓扑分层，未复现论文电路图识别。Hardware Descriptions：保留不同源修订与原始冲突，未复现其 PDF 提取工具。",
+    "MuaLLM、BEIR、Lost in the Middle 对应后续检索、独立评测和证据上下文实验；本节点未做此类实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/module-evidence-package-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1-SHTC3-SOURCE-NETLIST-BINDING.md",
+    "adapters/jlceda/src/module-evidence-package.ts",
+    "adapters/jlceda/test/module-evidence-package.test.mjs"
+  ],
+  "next_goals": [
+    "在版本已核验的工程中寻找有明确外部端点的两器件或多器件候选，同时核对来源封装与必要端点。若现有夹具不具备合格候选，切换到规划允许的其他真实来源，保留失败证据。",
+    "实现可重算的宿主采样准入回执与 A 到 B 的明确状态门，在目标库、物理引脚和映射闭包之前不进入迁移。"
+  ]
+}

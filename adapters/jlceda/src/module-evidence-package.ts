@@ -4,10 +4,17 @@
  * user-supplied snapshot identity or prove electrical/physical equivalence.
  */
 
+import {stableJson} from './project-tree.js';
+
 type JsonRecord = Record<string, unknown>;
 
 export type ModuleEvidenceBlockerCode =
   | 'invalid-source-snapshot-identity'
+  | 'missing-source-observation-snapshot'
+  | 'source-observation-snapshot-mismatch'
+  | 'source-export-revision-unverified'
+  | 'net-observation-mismatch'
+  | 'boundary-classification-mismatch'
   | 'source-page-unbound'
   | 'candidate-source-mismatch'
   | 'missing-netlist-observation'
@@ -106,6 +113,203 @@ const sha256 = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
 const clone = <T>(value: T): T => structuredClone(value);
 
+const validSnapshot = (value: unknown): value is SourceSnapshotIdentity => {
+  const row = record(value);
+  return !!row && !!nonemptyString(row.snapshot_id) && sha256(row.root_sha256) && !!nonemptyString(row.revision);
+};
+type AddBlocker = (code: ModuleEvidenceBlockerCode, path: string, detail: string) => void;
+const endpointKey = (component: unknown, pin: unknown) =>
+  nonemptyString(component) && nonemptyString(pin) ? JSON.stringify([component, pin]) : null;
+const sameSet = (a: Map<string, JsonRecord>, b: Map<string, JsonRecord>) =>
+  a.size === b.size && [...a].every(([key, row]) => stableJson(row) === stableJson(b.get(key)));
+function endpoints(value: unknown, useExportRef = false): Map<string, JsonRecord> | null {
+  if (!Array.isArray(value)) return null;
+  const result = new Map<string, JsonRecord>();
+  for (const entry of value) {
+    const ref = useExportRef ? record(record(entry)?.export_ref) : record(entry);
+    const key = endpointKey(ref?.component_id, ref?.pin_id);
+    if (!ref || !key || !nonemptyString(ref.source_pointer) || result.has(key)) return null;
+    result.set(key, ref);
+  }
+  return result;
+}
+
+function reconcilePortNets(graph: JsonRecord | null, netlist: JsonRecord | null, ports: JsonRecord | null,
+    selections: JsonRecord[], pinMappings: unknown[], add: AddBlocker): JsonRecord[] {
+  const netlistDigest = record(netlist?.export_source)?.sha256;
+  const portDigest = record(ports?.export_source)?.sha256;
+  const sameExport = sha256(netlistDigest) && sha256(portDigest) && netlistDigest === portDigest;
+  if (!sameExport) {
+    add('net-observation-mismatch', '/evidence/ports/export_source/sha256', 'Both observations must declare the same export digest. This is a consistency check, not source authentication.');
+  }
+  const invalidNames = new Set<string>();
+  const owners = new Map<string, Set<string>>();
+  const observeRef = (ref: JsonRecord | null, name: string) => {
+    const key = endpointKey(ref?.component_id, ref?.pin_id);
+    if (!key) return;
+    const names = owners.get(key) ?? new Set<string>();
+    names.add(name);
+    owners.set(key, names);
+  };
+  const byName = (value: unknown, path: string, usesExportRef = false) => {
+    const rows = new Map<string, {row: JsonRecord; index: number}>();
+    if (!Array.isArray(value)) {
+      add('net-observation-mismatch', path, 'An explicit net inventory is required.');
+      return rows;
+    }
+    value.forEach((entry, index) => {
+      const row = record(entry);
+      const name = nonemptyString(row?.name);
+      if (!row || !name) {
+        add('net-observation-mismatch', `${path}/${index}`, 'Net identity is missing.');
+        return;
+      }
+      for (const ref of [...array(row.pins), ...array(row.external_pins)]) observeRef(record(ref), name);
+      for (const ep of array(row.selected_pins)) {
+        const ref = record(ep);
+        observeRef(usesExportRef ? record(ref?.export_ref) : ref, name);
+      }
+      if (rows.has(name)) {
+        invalidNames.add(name);
+        add('net-observation-mismatch', `${path}/${index}`, 'Net identity is repeated; all observations of that name are excluded.');
+      } else rows.set(name, {row, index});
+    });
+    return rows;
+  };
+  const graphPath = '/evidence/netlist/export_subgraph/nets';
+  const portPath = '/evidence/ports/nets';
+  const graphNets = byName(graph?.nets, graphPath);
+  const portNets = byName(ports?.nets, portPath, true);
+  const graphUnconnected = endpoints(graph?.unconnected_pins);
+  const portUnconnected = endpoints(ports?.unconnected_pins, true);
+  const unconnectedKeys = new Set<string>();
+  for (const ref of [...array(graph?.unconnected_pins), ...array(ports?.unconnected_pins).map(entry => record(entry)?.export_ref)]) {
+    const row = record(ref);
+    const key = endpointKey(row?.component_id, row?.pin_id);
+    if (key) unconnectedKeys.add(key);
+  }
+  for (const [key, names] of owners) {
+    if (unconnectedKeys.has(key)) {
+      add('net-observation-mismatch', '/evidence/netlist/export_subgraph/unconnected_pins', 'An endpoint appears as both connected and unconnected; the implicated nets are excluded.');
+      for (const name of names) invalidNames.add(name);
+    }
+    if (names.size < 2) continue;
+    for (const name of names) {
+      invalidNames.add(name);
+      const observed = graphNets.get(name) ?? portNets.get(name)!;
+      const base = graphNets.has(name) ? graphPath : portPath;
+      add('net-observation-mismatch', `${base}/${observed.index}`, 'This net shares an endpoint with another net; all implicated nets are excluded.');
+    }
+  }
+  const exportIds = new Map<string, string>();
+  const selectedIds = new Set<string>();
+  for (const row of selections) {
+    const sourceId = nonemptyString(row.component_id);
+    const exportId = nonemptyString(row.export_component_id);
+    if (!sourceId || !exportId || exportIds.has(sourceId) || selectedIds.has(exportId)) {
+      add('unresolved-component-bindings', '/evidence/netlist/selections', 'Selected component and export identities must be present and unique.');
+    } else {
+      exportIds.set(sourceId, exportId);
+      selectedIds.add(exportId);
+    }
+  }
+  const mappingByEndpoint = new Map<string, JsonRecord>();
+  const sourcePins = new Set<string>();
+  for (const entry of pinMappings) {
+    const row = record(entry);
+    const component = nonemptyString(row?.component_id);
+    const key = endpointKey(component && exportIds.get(component), record(row?.export_pin)?.number);
+    const id = nonemptyString(row?.pin_id);
+    if (!row || !key || !id || !record(row.source) || sourcePins.has(id) || mappingByEndpoint.has(key)) {
+      add('unresolved-pin-bindings', '/evidence/netlist/pin_mappings', 'Each source pin needs a unique export endpoint mapping and source locator.');
+    } else {
+      mappingByEndpoint.set(key, row);
+      sourcePins.add(id);
+    }
+  }
+  const matched: JsonRecord[] = [];
+  const mapped = new Set<string>();
+  for (const [name, {row: graph, index}] of graphNets) {
+    if (invalidNames.has(name) || !sameExport) continue;
+    const observed = portNets.get(name);
+    if (!observed) {
+      add('net-observation-mismatch', `${graphPath}/${index}`, 'Export net has no corresponding port observation.');
+      continue;
+    }
+    const port = observed.row;
+    const path = `${portPath}/${observed.index}`;
+    const all = endpoints(graph.pins);
+    const selected = endpoints(graph.selected_pins);
+    const external = endpoints(graph.external_pins);
+    const portSelected = endpoints(port.selected_pins, true);
+    const portExternal = endpoints(port.external_pins);
+    if (!all || !selected?.size || !external || !portSelected || !portExternal ||
+        all.size !== selected.size + external.size || !sameSet(all, new Map([...selected, ...external])) ||
+        !sameSet(selected, portSelected) || !sameSet(external, portExternal) ||
+        port.id !== JSON.stringify(['export-net', name]) ||
+        [...selected.values()].some(ref => !selectedIds.has(String(ref.component_id))) ||
+        [...external.values()].some(ref => selectedIds.has(String(ref.component_id)))) {
+      add('net-observation-mismatch', path, 'Net identity and complete, disjoint selected/external endpoint sets must match.');
+      continue;
+    }
+    const complete = array(port.selected_pins).every(entry => {
+      const endpoint = record(entry);
+      const ref = record(endpoint?.export_ref);
+      const key = endpointKey(ref?.component_id, ref?.pin_id);
+      const mapping = key && mappingByEndpoint.get(key);
+      const pin = record(endpoint?.source_pin);
+      const exportPin = mapping ? record(mapping.export_pin) : null;
+      const exportPinSource = record(exportPin?.source);
+      return mapping && exportPin?.net === name && exportPinSource?.sha256 === netlistDigest &&
+        exportPinSource?.pointer === ref?.source_pointer && exportPin.connection_state === 'net-reported' &&
+        endpoint?.state === 'source-pin-candidate' &&
+        pin?.pin_id === mapping.pin_id && pin?.component_id === mapping.component_id &&
+        stableJson(pin?.source) === stableJson(mapping.source);
+    });
+    if (!complete || port.source_coverage !== 'all-export-selected-pins-mapped') {
+      add('incomplete-net-pin-coverage', path, 'Each selected endpoint must trace to the corresponding source pin and export net.');
+      continue;
+    }
+    for (const key of selected.keys()) mapped.add(key);
+    const boundary = external.size ? 'boundary-export' : 'internal-export';
+    const classification = external.size ? 'boundary-port-candidate' : 'internal-net-candidate';
+    if (graph.boundary !== boundary || port.export_boundary !== boundary || port.interface_kind !== classification) {
+      add('boundary-classification-mismatch', path, 'Internal and boundary labels must agree with the external endpoint set.');
+      continue;
+    }
+    matched.push(port);
+  }
+  for (const [name, {index}] of portNets) {
+    if (!graphNets.has(name)) add('net-observation-mismatch', `${portPath}/${index}`, 'Port observation has no corresponding export net.');
+  }
+  if (!graphUnconnected || !portUnconnected || !sameSet(graphUnconnected, portUnconnected)) {
+    add('net-observation-mismatch', '/evidence/ports/unconnected_pins', 'The explicit unconnected endpoint inventories must agree.');
+  } else if (sameExport) {
+    for (const [index, entry] of array(ports?.unconnected_pins).entries()) {
+      const row = record(entry);
+      const ref = record(row?.export_ref);
+      const key = endpointKey(ref?.component_id, ref?.pin_id);
+      const mapping = key && mappingByEndpoint.get(key);
+      const exportPin = mapping ? record(mapping.export_pin) : null;
+      const source = record(exportPin?.source);
+      const candidates = array(row?.source_candidates);
+      const candidate = record(candidates[0]);
+      if (!key || owners.has(key) || !mapping || exportPin?.net !== '' || source?.sha256 !== netlistDigest ||
+          source?.pointer !== ref?.source_pointer || exportPin.connection_state !== 'unconnected-reported' ||
+          exportPin.intentional_nc !== 'unknown' || row?.mapping_state !== 'source-pin-candidate' ||
+          row?.state !== 'unconnected-reported' || row?.intentional_nc !== 'unknown' || candidates.length !== 1 ||
+          candidate?.component_id !== mapping.component_id || candidate?.pin_id !== mapping.pin_id ||
+          stableJson(candidate?.source) !== stableJson(mapping.source)) {
+        add('incomplete-net-pin-coverage', `/evidence/ports/unconnected_pins/${index}`, 'Unconnected endpoint must trace to the same export and source pin, with NC intent unknown.');
+      } else mapped.add(key);
+    }
+  }
+  if ([...mappingByEndpoint.keys()].some(key => !mapped.has(key))) {
+    add('incomplete-net-pin-coverage', '/evidence/netlist/pin_mappings', 'A mapped source pin has no matching selected export endpoint.');
+  }
+  return matched;
+}
+
 /**
  * Compile the extant source candidate/netlist/port observations into a stable
  * evidence package. A package may be candidate only when the required graph
@@ -118,7 +322,7 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
   const module = record(netlist?.module);
   const candidateSelection = record(candidate?.selection);
   const netlistSelection = record(module?.selection);
-  const portNets = array(ports?.nets).map(record).filter((x): x is JsonRecord => x !== null);
+  const exportSubgraph = record(netlist?.export_subgraph);
   const sourceComponents = array(module?.components);
   const pinMappings = array(netlist?.pin_mappings);
   const mappedComponents = array(netlist?.selections).map(record).filter((x): x is JsonRecord => x !== null);
@@ -136,10 +340,24 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
 
   const blockers: ModuleEvidenceBlocker[] = [];
   const add = (code: ModuleEvidenceBlockerCode, path: string, detail: string) => blockers.push({code, path, detail});
-  if (!input.source_snapshot || !nonemptyString(input.source_snapshot.snapshot_id) ||
-      !sha256(input.source_snapshot.root_sha256) || !nonemptyString(input.source_snapshot.revision)) {
+  const snapshot = input.source_snapshot;
+  if (!validSnapshot(snapshot)) {
     add('invalid-source-snapshot-identity', '/source_snapshot', 'A snapshot id, 64-hex root SHA-256, and immutable revision are required.');
   }
+  for (const [label, observation] of [['candidate', candidate], ['netlist', netlist], ['ports', ports]] as const) {
+    const observed = observation?.source_snapshot;
+    const path = `/evidence/${label}/source_snapshot`;
+    if (!validSnapshot(observed)) {
+      add('missing-source-observation-snapshot', path, 'The observation lacks an exact snapshot identity claim.');
+    } else if (validSnapshot(snapshot) && (observed.snapshot_id !== snapshot.snapshot_id ||
+        observed.root_sha256 !== snapshot.root_sha256 || observed.revision !== snapshot.revision)) {
+      add('source-observation-snapshot-mismatch', path, 'Observation snapshot id, root digest or revision differs from the package claim.');
+    }
+  }
+  // The byte snapshot verifier cannot attest the same-revision export or bind
+  // these three derived observations to it. Caller input cannot fill this gap.
+  add('source-export-revision-unverified', '/evidence/netlist/export_source', 'No trusted same-revision export binding is available to this compiler.');
+  const portNets = reconcilePortNets(exportSubgraph, netlist, ports, mappedComponents, pinMappings, add);
   if (!pageUuid) add('source-page-unbound', '/source_page/page_uuid', 'No exact source page UUID is bound by the module observations.');
   if (!candidate) add('candidate-source-mismatch', '/evidence/candidate', 'Candidate observation must be a JSON object.');
   if (!netlist || !module) add('missing-netlist-observation', '/evidence/netlist', 'A source module netlist observation is required.');
@@ -167,28 +385,29 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
   })) {
     add('unresolved-pin-bindings', '/evidence/netlist/pin_mappings', 'At least one source pin is unresolved or only ambiguously mapped to the exported netlist.');
   }
-  if (portNets.some((net) => net.source_coverage !== 'all-export-selected-pins-mapped')) {
-    add('incomplete-net-pin-coverage', '/evidence/ports/nets', 'At least one net does not have complete selected-pin mapping coverage.');
-  }
-  if (portNets.some((net) => !['internal-net-candidate', 'boundary-port-candidate'].includes(String(net.interface_kind)))) {
-    add('ambiguous-net-classification', '/evidence/ports/nets', 'A net lacks an explicit internal/boundary candidate classification.');
-  }
-
+  const pinClaims = pinMappings.flatMap(entry => {
+    const pin = record(entry);
+    if (!pin) return [];
+    return array(pin.contacts).flatMap(contact => {
+      const row = record(contact);
+      return row ? [{...row, pin_id: pin.pin_id, component_id: pin.component_id, source: pin.source, comparison: row.comparison}] : [];
+    });
+  });
   const conflicts: unknown[] = [
     ...array(candidate?.conflicts),
     ...array(netlist?.conflicts),
     ...array(ports?.conflicts),
-    ...array(candidate?.unresolved_page_components),
-    ...array(candidate?.unresolved_page_pins),
-    ...array(netlist?.unresolved_source_pins),
-    ...array(record(netlist?.export_subgraph)?.unconnected_pins),
-    ...array(ports?.unresolved_source_pins),
-    ...array(ports?.unconnected_pins),
+    ...pinMappings.flatMap(entry => {
+      const pin = record(entry);
+      return pin?.name_comparison === 'different-source-claims' ? [pin] : [];
+    }),
+    ...pinClaims.filter(claim => claim.comparison === 'different-name-claims'),
   ];
   const unknowns: unknown[] = [
     ...array(candidate?.unknowns),
     ...array(netlist?.unknowns),
     ...array(ports?.unknowns),
+    ...pinClaims.filter(claim => claim.comparison === 'unknown-wire-name' || claim.comparison === 'unmapped-export-pin'),
     ...array(candidate?.unsupported_partition_groups),
     ...array(candidate?.unresolved_page_components),
     ...array(candidate?.unresolved_page_pins),
@@ -197,7 +416,7 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
     ...array(ports?.unresolved_source_pins),
     ...array(ports?.unconnected_pins),
   ];
-  if (conflicts.length) add('source-conflicts-present', '/module/conflicts', 'Input observations contain conflict or unresolved rows; they are retained and block candidate closure.');
+  if (conflicts.length) add('source-conflicts-present', '/module/conflicts', 'Input observations contain explicit conflicts; they are retained and block candidate closure.');
   if (unknowns.length) add('source-unknowns-present', '/module/unknowns', 'Input observations contain unknown or unsupported rows; they are retained and block candidate closure.');
 
   const allSources = [
@@ -271,7 +490,7 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
     },
     evidence: {candidate: clone(input.candidate), netlist: clone(input.netlist), ports: clone(input.ports)},
     limits: [
-      'Snapshot id, root hash and revision are caller-supplied provenance claims; this compiler does not authenticate them against evidence_base snapshot records.',
+      'Snapshot claims are compared exactly. Available byte verification cannot authenticate the export against that revision, so the package remains blocked.',
       'Component contact and ENET name/number correspondences remain source observations or candidates, not proof of electrical equivalence or complete connectivity.',
       'Internal-net and boundary-port labels are candidate classifications from the supplied export observation; hidden, unexported or unsupported topology may remain unknown.',
       'No functional recognition, device applicability, library dependency closure, pin-pad physical mapping, PCB reuse, host generation, save/reopen, DRC, simulation or engineering verification is performed.',
