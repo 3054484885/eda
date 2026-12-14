@@ -178,6 +178,10 @@ export async function runOwnedHostProbe(): Promise<void> {
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
   if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
   const isProjectImport = mode === 'project-import-offline';
+  const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
+  if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
+      (mode!=='page-readonly'||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+    throw new Error('Scoped inventory and board are permitted together in page-readonly only');
   if (isProjectImport && [process.env.EDA_OWNED_PROJECT_MANIFEST, process.env.EDA_OWNED_PROJECT_UUID, process.env.EDA_OWNED_PAGE_UUID].some(v => v !== undefined))
     throw Error('Archive import cannot target an existing project or page');
   let preparedImport: PreparedProjectImport | undefined;
@@ -185,7 +189,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let assemblyRequest: unknown;
   let libraryRequest: unknown;
   let projectExportRequest: unknown;
-  let page: {manifest: string; project_uuid: string; page_uuid: string} | undefined;
+  let page: {manifest: string; project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string} | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
   if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
@@ -195,7 +199,9 @@ export async function runOwnedHostProbe(): Promise<void> {
     if (!same(fs.realpathSync(manifest), manifest) || path.extname(manifest) !== '.eprj3') throw new Error('Canonical owned .eprj3 required');
     const project_uuid = process.env.EDA_OWNED_PROJECT_UUID ?? '', page_uuid = process.env.EDA_OWNED_PAGE_UUID ?? '';
     if ([project_uuid, page_uuid].some(id => id.length < 16 || id.length > 64 || /[^a-f0-9]/.test(id))) throw new Error('Explicit project/page identity required');
-    page = {manifest, project_uuid, page_uuid};
+    page = {manifest, project_uuid, page_uuid,...(board_uuid===undefined?{}:{board_uuid})};
+    if(board_uuid!==undefined&&project_uuid!==crypto.createHash('sha256').update(path.dirname(manifest),'utf8').digest('hex'))
+      throw new Error('Scoped reader directory projectId mismatch');
     if (mode === 'library-export') {
       const requestPath = assertContained(root, process.env.EDA_OWNED_LIBRARY_REQUEST);
       if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded library JSON required');
@@ -266,8 +272,18 @@ export async function runOwnedHostProbe(): Promise<void> {
     if (page) {
       projectInventory = await import('./project-inventory.js');
       beforeFiles = await projectInventory.inventory(path.dirname(page.manifest));
-      const {observeProject} = await import('./source-project.js');
-      observeProject(path.basename(page.manifest), beforeFiles);
+      if(page.board_uuid!==undefined&&inventory_sha256!==undefined) {
+        const {observeScopedPagePreflight}=await import('./scoped-page-preflight.js');
+        const preflight=observeScopedPagePreflight(path.basename(page.manifest),beforeFiles,
+          {board_uuid:page.board_uuid,page_uuid:page.page_uuid,inventory_sha256});
+        report.scoped_page_preflight=preflight;
+        page.board_title=preflight.selected.board_title;
+        page.schematic_uuid=preflight.selected.schematic_uuid;
+        progress('scoped-page-source-preflight-returned');
+      } else {
+        const {observeProject}=await import('./source-project.js');
+        observeProject(path.basename(page.manifest),beforeFiles);
+      }
     }
     if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
     if (isProjectImport) {

@@ -97,3 +97,134 @@ test('archive context preserves owner and tab checks without calling electrical 
  await assert.rejects(readOwnedPage(drift.api,request,{archiveContextOnly:true}),/Active context changed/);
  await assert.rejects(readOwnedPage(f.api,request,{archiveContextOnly:true,allowEmpty:true}),/option/);
 });
+
+const scopedRequest={...request,board_uuid:'c'.repeat(16)};
+const otherBoardUuid='d'.repeat(16);
+function scopedFixture(){
+ const f=fixture();
+ f.project.data[0].uuid=scopedRequest.board_uuid;
+ f.project.data[0].name='Board';
+ f.project.data.push({itemType:'Board',uuid:otherBoardUuid,name:'Board',schematic:{page:[]}});
+ return f;
+}
+
+test('scoped page read binds the exact board UUID in every returned sample; legacy payload stays unchanged',async()=>{
+ const f=scopedFixture();
+ const standalone=Function('return ('+readOwnedPage.toString()+')')();
+ const result=await standalone(f.api,scopedRequest);
+ assert.deepEqual(f.calls,[request.page_uuid]);
+ assert.equal(result.board_uuid,scopedRequest.board_uuid);
+ assert.deepEqual(result.samples.map(s=>s.board_uuid),[scopedRequest.board_uuid,scopedRequest.board_uuid]);
+ const unscoped=await readOwnedPage(fixture().api,request);
+ assert.equal(Object.hasOwn(unscoped,'board_uuid'),false);
+ assert.ok(unscoped.samples.every(s=>!Object.hasOwn(s,'board_uuid')));
+ const archive=await standalone(scopedFixture().api,scopedRequest,{archiveContextOnly:true});
+ assert.equal(archive.board_uuid,scopedRequest.board_uuid);
+ assert.equal(archive.netlist_scope,'not-run');
+});
+
+test('scoped page read rejects invalid, missing, different or duplicate board identity before page open',async()=>{
+ for(const bad of [undefined,null,12,'',scopedRequest.board_uuid+'\n','C'.repeat(16)]){
+  const f=scopedFixture();
+  f.api.dmt_Project.getCurrentProjectInfo=async()=>assert.fail('malformed identity must fail before API reads');
+  await assert.rejects(readOwnedPage(f.api,{...request,board_uuid:bad}),/Explicit board identity/);
+  assert.equal(f.calls.length,0);
+ }
+ for(const change of [
+  f=>delete f.project.data[0].uuid,
+  f=>{f.project.data[0].uuid='e'.repeat(16);},
+  f=>{f.project.data[1].uuid=scopedRequest.board_uuid;},
+  f=>{f.project.data[1].schematic.page.push(f.project.data[0].schematic.page[0]);},
+  f=>{f.project.data[1].schematic.page.push(f.project.data[0].schematic.page.pop());},
+ ]){
+  const f=scopedFixture();change(f);
+  await assert.rejects(readOwnedPage(f.api,scopedRequest),/[Bb]oard|membership/);
+  assert.equal(f.calls.length,0);
+ }
+});
+
+test('scoped page read stops on board drift at any of the six sample context fences',async()=>{
+ // Initial project read followed by before-components, before-netlist and
+ // after-netlist fences for each of the two samples. Do not reopen on drift.
+ for(let driftAt=2;driftAt<=7;driftAt++){
+  const f=scopedFixture();let reads=0;
+  f.api.dmt_Project.getCurrentProjectInfo=async()=>{
+   if(++reads!==driftAt)return f.project;
+   const drift=structuredClone(f.project);
+   if(driftAt%2) drift.data[1].uuid=scopedRequest.board_uuid;
+   else drift.data[1].schematic.page.push(drift.data[0].schematic.page.pop());
+   return drift;
+  };
+  await assert.rejects(readOwnedPage(f.api,scopedRequest),/[Bb]oard|membership/);
+  assert.equal(reads,driftAt);
+  assert.deepEqual(f.calls,[request.page_uuid]);
+ }
+});
+
+const manifestRequest={...scopedRequest,board_title:'地奇星RA6E2',schematic_uuid:'e'.repeat(16)};
+function manifestFixture(withUuid=false){
+ const f=scopedFixture(), b=f.project.data[0], s=b.schematic;
+ if(!withUuid)delete b.uuid;
+ Object.assign(b,{name:manifestRequest.board_title,parentProjectUuid:request.project_uuid});
+ Object.assign(s,{itemType:'Schematic',uuid:manifestRequest.schematic_uuid,parentProjectUuid:request.project_uuid,parentBoardName:b.name});
+ s.page[0].parentSchematicUuid=s.uuid;
+ return f;
+}
+
+test('manifest context distinguishes a missing host board UUID from an explicit match',async()=>{
+ for(const [withUuid,expected] of [[false,'manifest-bound-host-board-uuid-unavailable'],[true,'host-board-uuid']]){
+  const f=manifestFixture(withUuid), r=await readOwnedPage(f.api,manifestRequest);
+  assert.equal(r.board_uuid,manifestRequest.board_uuid);
+  assert.equal(r.board_identity,expected);
+  assert.deepEqual(r.samples.map(s=>s.board_identity),[expected,expected]);
+  assert.deepEqual(f.calls,[request.page_uuid]);
+  const archive=await readOwnedPage(manifestFixture(withUuid).api,manifestRequest,{archiveContextOnly:true});
+  assert.equal(archive.board_identity,expected);
+ }
+ await assert.rejects(readOwnedPage(manifestFixture().api,scopedRequest),/Board membership/);
+});
+
+test('manifest context must be paired and cannot waive explicit board or parent conflicts',async()=>{
+ for(const bad of [{...scopedRequest,board_title:manifestRequest.board_title},{...scopedRequest,schematic_uuid:manifestRequest.schematic_uuid},
+   {...manifestRequest,board_title:'\t'}, {...manifestRequest,board_title:manifestRequest.board_title+'\n'}, {...manifestRequest,board_uuid:undefined}]){
+  const f=manifestFixture();f.api.dmt_Project.getCurrentProjectInfo=async()=>assert.fail('invalid request called host');
+  await assert.rejects(readOwnedPage(f.api,bad),/[Ii]dentity/);
+ }
+ for(const change of [
+  b=>{b[0].uuid=null;}, b=>{b[0].uuid='';}, b=>{b[0].uuid=otherBoardUuid;}, b=>{b[1].uuid=manifestRequest.board_uuid;},
+  b=>{delete b[0].parentProjectUuid;}, b=>{b[0].schematic.parentProjectUuid=otherBoardUuid;},
+  b=>{b[0].name='different';}, b=>{b[0].schematic.parentBoardName='different';},
+  b=>{b[0].schematic.page[0].parentSchematicUuid=otherBoardUuid;},
+  b=>{b[1].schematic.uuid=manifestRequest.schematic_uuid;},
+  b=>{b[1].schematic.page.push(b[0].schematic.page[0]);},
+ ]){
+  const f=manifestFixture();change(f.project.data);
+  await assert.rejects(readOwnedPage(f.api,manifestRequest),/[Bb]oard|membership/);
+  assert.equal(f.calls.length,0);
+ }
+});
+
+test('manifest context refuses board identity mode changes and parent drift after sampling starts',async()=>{
+ for(const [withUuid,change,expected] of [
+  [false,b=>{b.uuid=manifestRequest.board_uuid;},/mode changed/],
+  [true,b=>{delete b.uuid;},/mode changed/],
+  [false,b=>{b.schematic.page[0].parentSchematicUuid=otherBoardUuid;},/membership mismatch/],
+ ]){
+  const f=manifestFixture(withUuid), get=f.api.sch_Netlist.getNetlist;let exports=0;
+  f.api.sch_Netlist.getNetlist=async(...args)=>{exports++;change(f.project.data[0]);return await get(...args);};
+  await assert.rejects(readOwnedPage(f.api,manifestRequest),expected);
+  assert.equal(exports,1);
+  assert.deepEqual(f.calls,[request.page_uuid]);
+ }
+});
+
+test('scoped duplicate primitives produce counts and never return a successful sample',async()=>{
+ const f=manifestFixture();
+ const get=f.api.sch_PrimitiveComponent.getAll;
+ f.api.sch_PrimitiveComponent.getAll=async(...args)=>{
+  const [component]=await get(...args);
+  return [component,{...component,primitiveId:'second-unit'},{...component,uniqueId:undefined}];
+ };
+ await assert.rejects(readOwnedPage(f.api,manifestRequest),/page=3, missing=1, duplicates=1, missing_with_designator=1, missing_with_device=1, project_enet=1/);
+ assert.deepEqual(f.calls,[request.page_uuid]);
+});

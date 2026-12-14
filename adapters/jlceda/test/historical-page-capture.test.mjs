@@ -6,6 +6,9 @@ import {verifyHistoricalPageCapture} from '../build/historical-page-capture.js';
 
 const {readOwnedPage} = createRequire(import.meta.url)('../build/owned-page-read.cjs');
 const expected = {project_uuid: 'a'.repeat(64), page_uuid: 'b'.repeat(16), session_id: 'test-editor'};
+const scope = {board_uuid: 'c'.repeat(16), board_title: 'Board with selected page', schematic_uuid: 'd'.repeat(16)};
+const hostBoardIdentity = 'host-board-uuid';
+const manifestBoardIdentity = 'manifest-bound-host-board-uuid-unavailable';
 const tabId = 'sample-tab';
 const netlist = JSON.stringify({projectId: expected.project_uuid, components: {
   u: {props: {Designator: 'U1', Device: 'device-u'}, pinInfoMap: {'1': {number: '1', name: '电源', net: 'VDD'}}},
@@ -13,10 +16,18 @@ const netlist = JSON.stringify({projectId: expected.project_uuid, components: {
   other: {props: {Designator: 'J1', Device: 'device-j'}},
 }});
 
-async function fixture() {
+async function fixture(mode) {
   const project = {uuid: expected.project_uuid, itemType: 'Project', data: [{itemType: 'Board', schematic: {page: [
     {itemType: 'Schematic Page', uuid: expected.page_uuid},
   ]}}]};
+  if (mode) {
+    const board = project.data[0];
+    Object.assign(board, {name: scope.board_title, parentProjectUuid: expected.project_uuid});
+    if (mode === hostBoardIdentity) board.uuid = scope.board_uuid;
+    Object.assign(board.schematic, {uuid: scope.schematic_uuid, itemType: 'Schematic', parentBoardName: scope.board_title,
+      parentProjectUuid: expected.project_uuid});
+    board.schematic.page[0].parentSchematicUuid = scope.schematic_uuid;
+  }
   const payload = await readOwnedPage({
     dmt_Project: {getCurrentProjectInfo: async () => project, getReadyState: async () => 'ready'},
     dmt_EditorControl: {openDocument: async () => tabId, waitForDocumentReady: async () => true},
@@ -26,7 +37,7 @@ async function fixture() {
       {uniqueId: 'c', designator: 'C1', component: {uuid: 'device-c'}},
     ]},
     sch_Netlist: {getNetlist: async () => netlist},
-  }, expected);
+  }, mode ? {...expected, ...scope} : expected);
   return {scope: 'read-only-handshake', design_write: 'not-run', ack: {ok: true, accepted: true, invocationId: 'invocation'},
     frame: {sessionId: expected.session_id, invocationId: 'invocation', reply: {ok: true, json: JSON.stringify(payload)}},
     payload: JSON.parse(JSON.stringify(payload))};
@@ -105,4 +116,95 @@ test('coherent copies still reject missing ENET pins and invalid Unicode', async
     resync(f);
     assert.throws(() => verifyHistoricalPageCapture(f, expected), reason);
   }
+});
+
+function copies(payload) { return [payload, ...payload.samples]; }
+function boardOf(sample) { return sample.project.data[0]; }
+
+for (const mode of [hostBoardIdentity, manifestBoardIdentity]) {
+  test(`offline scoped receipt independently validates ${mode}`, async () => {
+    const f = await fixture(mode);
+    const verified = verifyHistoricalPageCapture(f, expected, scope);
+    assert.equal(verified.board_uuid, scope.board_uuid);
+    assert.equal(verified.schematic_uuid, scope.schematic_uuid);
+    assert.equal(verified.board_identity, mode);
+    assert.equal(verified.source_authenticated, false);
+    assert.equal(verified.engineering_verified, false);
+    assert.throws(() => verifyHistoricalPageCapture(f, expected), /explicit expected scope/);
+  });
+}
+
+test('legacy receipts reject a scope field in any raw or decoded sample or result', async () => {
+  for (const raw of [false, true]) for (const position of [0, 1, 2]) for (const field of ['board_uuid', 'board_identity']) {
+    const f = await fixture();
+    const p = raw ? JSON.parse(f.frame.reply.json) : f.payload;
+    copies(p)[position][field] = null;
+    if (raw) f.frame.reply.json = JSON.stringify(p);
+    assert.throws(() => verifyHistoricalPageCapture(f, expected), /explicit expected scope/);
+  }
+});
+
+test('scoped receipts require scope fields in every copy and compare exact values', async () => {
+  for (const raw of [false, true]) for (const position of [0, 1, 2]) for (const field of ['board_uuid', 'board_identity']) {
+    const f = await fixture(hostBoardIdentity);
+    const p = raw ? JSON.parse(f.frame.reply.json) : f.payload;
+    delete copies(p)[position][field];
+    if (raw) f.frame.reply.json = JSON.stringify(p);
+    assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), new RegExp(`field missing: ${field}`));
+  }
+  const unscoped = await fixture();
+  assert.throws(() => verifyHistoricalPageCapture(unscoped, expected, scope), /field missing: board_uuid/);
+  const f = await fixture(hostBoardIdentity);
+  for (const wrong of [null, {...scope, board_uuid: ''}, {...scope, board_title: ' '}, {...scope, schematic_uuid: null}])
+    assert.throws(() => verifyHistoricalPageCapture(f, expected, wrong), /Explicit expected board UUID/);
+  f.payload.samples[1].board_identity = manifestBoardIdentity;
+  assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /decoded page fields differ/);
+});
+
+test('a coherent forged scope declaration or any mismatched tree is rejected', async () => {
+  const cases = [
+    [p => p.board_uuid = 'e'.repeat(16), /scope fields disagree/],
+    [p => p.board_identity = manifestBoardIdentity, /scope fields disagree/],
+    [p => p.project.uuid = 'f'.repeat(16), /project mismatch/],
+    [p => boardOf(p).name = 'Other title', /membership mismatch/],
+    [p => boardOf(p).parentProjectUuid = 'e'.repeat(16), /membership mismatch/],
+    [p => boardOf(p).schematic.parentProjectUuid = 'e'.repeat(16), /membership mismatch/],
+    [p => boardOf(p).schematic.parentBoardName = 'Other title', /membership mismatch/],
+    [p => boardOf(p).schematic.itemType = 'Different Type', /membership mismatch/],
+    [p => boardOf(p).schematic.uuid = 'e'.repeat(16), /membership mismatch/],
+    [p => boardOf(p).schematic.page[0].parentSchematicUuid = 'e'.repeat(16), /membership mismatch/],
+    [p => p.project.data.push({itemType: 'Board', name: scope.board_title}), /membership mismatch/],
+    [p => p.project.data.push({itemType: 'Board', uuid: scope.board_uuid}), /UUID.*ambiguous/],
+    [p => p.project.data.push({itemType: 'Board', schematic: {uuid: scope.schematic_uuid}}), /membership mismatch/],
+    [p => p.project.data.push({itemType: 'Board', schematic: {page: [structuredClone(boardOf(p).schematic.page[0])]}}), /membership missing or ambiguous/],
+  ];
+  for (const [change, reason] of cases) {
+    const f = await fixture(hostBoardIdentity);
+    for (const sample of copies(f.payload)) change(sample);
+    resync(f);
+    assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), reason);
+  }
+  const f = await fixture(hostBoardIdentity);
+  f.payload.samples[0].board_uuid = 'e'.repeat(16); resync(f);
+  assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /scope fields disagree/);
+});
+
+test('manifest fallback rejects invalid UUID properties and conflicting sibling claims', async () => {
+  for (const value of [null, '', 'e'.repeat(16), scope.board_uuid]) {
+    const f = await fixture(manifestBoardIdentity);
+    for (const sample of copies(f.payload)) boardOf(sample).uuid = value;
+    resync(f);
+    assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /Host board UUID|scope fields disagree/);
+  }
+  const f = await fixture(manifestBoardIdentity);
+  f.payload.samples[0].project.data.push({itemType: 'Board', uuid: scope.board_uuid}); resync(f);
+  assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /UUID claims conflict/);
+});
+
+test('locally valid scope modes cannot drift between the two stored samples', async () => {
+  const f = await fixture(hostBoardIdentity);
+  delete boardOf(f.payload.samples[0]).uuid;
+  f.payload.samples[0].board_identity = manifestBoardIdentity;
+  resync(f);
+  assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /identity mode changed/);
 });

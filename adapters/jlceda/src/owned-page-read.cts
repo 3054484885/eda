@@ -6,7 +6,7 @@ type Api = {
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
 };
-export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string}, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}) {
+export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string}, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}) {
   if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
   const copy = (v: any): any => {
@@ -16,34 +16,73 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   const identity = (v: unknown): v is string => typeof v === 'string' && v.length >= 16 && v.length <= 64 && !/[^a-f0-9]/.test(v);
   if (!request || !identity(request.project_uuid) || !identity(request.page_uuid))
     throw new Error('Explicit project and page identities required');
+  const boardUuid = Object.hasOwn(request, 'board_uuid') ? request.board_uuid : undefined;
+  if (Object.hasOwn(request, 'board_uuid') && !identity(boardUuid))
+    throw new Error('Explicit board identity required for scoped page read');
+  const hasManifestContext = Object.hasOwn(request, 'board_title') || Object.hasOwn(request, 'schematic_uuid');
+  const boardTitle = request.board_title, schematicUuid = request.schematic_uuid;
+  if (hasManifestContext && (boardUuid === undefined || !Object.hasOwn(request, 'board_title') || !Object.hasOwn(request, 'schematic_uuid') ||
+      typeof boardTitle !== 'string' || !boardTitle.trim() || /[\x00-\x1f\x7f]/.test(boardTitle) || !identity(schematicUuid)))
+    throw new Error('Manifest-bound page read requires exact board title and schematic identity');
+  type BoardIdentity = 'host-board-uuid' | 'manifest-bound-host-board-uuid-unavailable';
+  let boardIdentity: BoardIdentity | undefined;
+  const scopeFields = () => boardUuid === undefined ? {} : {board_uuid: boardUuid, board_identity: boardIdentity!};
+  const pageMemberships = (data: any[]): {board: any; page: any}[] => data.flatMap(board =>
+    board?.itemType === 'Board' && Array.isArray(board.schematic?.page)
+      ? board.schematic.page.filter((page: any) => page?.itemType === 'Schematic Page' && page.uuid === request.page_uuid).map((page: any) => ({board, page}))
+      : []);
+  const checkBoard = (current: any) => {
+    if (boardUuid === undefined) return;
+    if (current?.uuid !== request.project_uuid || current.itemType !== 'Project' || !Array.isArray(current.data))
+      throw new Error('Scoped project tree missing or identity changed');
+    const boards = current.data.filter((board: any) => board?.itemType === 'Board');
+    const matches = boards.filter((board: any) => board.uuid === boardUuid);
+    const memberships = pageMemberships(current.data);
+    if (memberships.length !== 1) throw new Error('Page membership missing or ambiguous');
+    const {board, page} = memberships[0]!;
+    if (hasManifestContext) {
+      const schematic = board.schematic;
+      const parents = boards.filter((candidate: any) => candidate.schematic?.uuid === schematicUuid);
+      if (parents.length !== 1 || parents[0] !== board || schematic?.itemType !== 'Schematic' ||
+          page.parentSchematicUuid !== schematicUuid || schematic.parentBoardName !== boardTitle || board.name !== boardTitle ||
+          schematic.parentProjectUuid !== request.project_uuid || board.parentProjectUuid !== request.project_uuid)
+        throw new Error('Manifest-bound board, schematic, or page membership mismatch');
+    }
+    let observed: BoardIdentity;
+    if (!Object.hasOwn(board, 'uuid') && hasManifestContext) {
+      if (matches.length) throw new Error('Board UUID claims conflict with manifest-bound page membership');
+      observed = 'manifest-bound-host-board-uuid-unavailable';
+    } else {
+      if (matches.length !== 1 || matches[0] !== board || board.uuid !== boardUuid)
+        throw new Error('Board membership missing or ambiguous');
+      observed = 'host-board-uuid';
+    }
+    if (boardIdentity !== undefined && observed !== boardIdentity)
+      throw new Error('Board identity mode changed during page read');
+    boardIdentity = observed;
+  };
   let project = copy(await api.dmt_Project.getCurrentProjectInfo());
   if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Project identity mismatch');
   // Initial project title may precede tree population. Poll reads, never reopen.
   for (let attempt = 0; attempt < 10; attempt++) {
     if (project.uuid !== request.project_uuid) throw new Error('Project identity changed during tree readiness');
-    const matching = project.data.flatMap((b: any) => b.itemType === 'Board' && Array.isArray(b.schematic?.page) ? b.schematic.page : [])
-      .filter((p: any) => p.itemType === 'Schematic Page' && p.uuid === request.page_uuid);
-    if (matching.length > 0) break;
+    if (pageMemberships(project.data).length > 0) break;
     if (attempt < 9) {
       await new Promise(resolve => setTimeout(resolve, 200));
       project = copy(await api.dmt_Project.getCurrentProjectInfo());
       if (!Array.isArray(project?.data)) throw new Error('Project tree missing during readiness');
     }
   }
-  const pages: string[] = [];
-  for (const board of project.data) {
-    if (board.itemType === 'Board' && Array.isArray(board.schematic?.page)) {
-      for (const page of board.schematic.page) if (page.itemType === 'Schematic Page') pages.push(page.uuid);
-    }
-  }
-  if (pages.filter(id => id === request.page_uuid).length !== 1) throw new Error('Page membership missing or ambiguous');
+  if (pageMemberships(project.data).length !== 1) throw new Error('Page membership missing or ambiguous');
+  checkBoard(project);
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw new Error('Project not ready');
   const tab = await api.dmt_EditorControl.openDocument(request.page_uuid);
   if (typeof tab !== 'string' || !tab) throw new Error('Page open failed; not retried');
   if (await api.dmt_EditorControl.waitForDocumentReady(request.page_uuid, 10000) !== true) throw new Error('Page not ready');
   const check = async () => {
     const p = copy(await api.dmt_Project.getCurrentProjectInfo());
+    checkBoard(p);
     const d = copy(await api.dmt_SelectControl.getCurrentDocumentInfo());
     if (p.uuid !== request.project_uuid || d.parentProjectUuid !== request.project_uuid || d.uuid !== request.page_uuid || d.tabId !== tab || d.documentType !== 1)
       throw new Error('Active context changed');
@@ -51,7 +90,7 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   };
   if (options.archiveContextOnly) {
     const after = await check();
-    return {schema_version: 1, scope: 'archive-context-only', design_write: 'not-run', project, after,
+    return {schema_version: 1, scope: 'archive-context-only', design_write: 'not-run', project, after, ...scopeFields(),
       netlist_scope: 'not-run', engineering_verified: false};
   }
   const sample = async () => {
@@ -66,6 +105,21 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
     throw new Error('Netlist project identity or component map missing');
   if(components.length===0&&Object.keys(parsed.components).length!==0)
     throw new Error('Empty page requires explicit empty project netlist');
+  if (boardUuid !== undefined) {
+    // Report counts only. A renderer primitive is not an ENET component by default.
+    const distinct = new Set<string>();
+    let missing = 0, duplicates = 0, missingWithDesignator = 0, missingWithDevice = 0;
+    for (const component of components) {
+      const id = component?.uniqueId;
+      if (typeof id !== 'string' || !id) {
+        missing++;
+        if (typeof component?.designator === 'string' && component.designator.trim()) missingWithDesignator++;
+        if (typeof component?.component?.uuid === 'string' && component.component.uuid.trim()) missingWithDevice++;
+      } else if (distinct.has(id)) duplicates++;
+      else distinct.add(id);
+    }
+    if (missing || duplicates) throw new Error(`Component identity missing or duplicate (page=${components.length}, missing=${missing}, duplicates=${duplicates}, missing_with_designator=${missingWithDesignator}, missing_with_device=${missingWithDevice}, project_enet=${Object.keys(parsed.components).length})`);
+  }
   const ids = new Set<string>();
   let pins = 0;
   for (const component of components) {
@@ -84,7 +138,7 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
     }
   }
   const after = await check();
-  return {schema_version: 1, scope: 'one-existing-page-read', design_write: 'not-run', project, before, after, components, netlist,
+  return {schema_version: 1, scope: 'one-existing-page-read', design_write: 'not-run', project, before, after, components, netlist, ...scopeFields(),
     selected_component_count: ids.size, selected_pin_count: pins, netlist_scope: 'project-export-selected-page-components-matched', engineering_verified: false};
   };
   const first = await sample();

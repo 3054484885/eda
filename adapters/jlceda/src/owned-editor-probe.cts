@@ -65,7 +65,7 @@ export async function invokeReadOnlyHandshake(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>,
   build: (input: Record<string, unknown>) => string, sessionId: string,
   timeoutMs = 10000,
-  page?: {project_uuid: string; page_uuid: string},
+  page?: {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string},
   libraryRequest?: unknown,
   projectExportRequest?: unknown,
 ): Promise<Record<string, unknown>> {
@@ -75,7 +75,7 @@ export async function invokeReadOnlyHandshake(
   if (libraryRequest !== undefined && projectExportRequest !== undefined) throw Error('Library and project export are mutually exclusive');
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
-  const frameLimit = exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, archiveRequest.maxBytes * 2) : page ? 1048576 : 65536;
+  const frameLimit = exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, archiveRequest.maxBytes * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -124,11 +124,16 @@ export async function invokeReadOnlyHandshake(
       const result: unknown = JSON.parse(value.reply.json);
       if (!object(result) || !object(result.project) || result.project.uuid !== page.project_uuid ||
           !object(result.after) || result.after.uuid !== page.page_uuid || result.after.parentProjectUuid !== page.project_uuid ||
-          result.design_write !== 'not-run' || result.engineering_verified !== false ||
+          result.board_uuid !== page.board_uuid || result.design_write !== 'not-run' || result.engineering_verified !== false ||
           (archiveRequest?.archiveOnly === true
             ? result.scope !== 'archive-context-only' || result.netlist_scope !== 'not-run' || 'netlist' in result || 'samples' in result
             : result.stability !== 'two-consecutive-samples-equal' || !Array.isArray(result.samples) || result.samples.length !== 2))
         throw new Error('Page read result identity or stability missing');
+      if (page.board_uuid !== undefined &&
+          ((result.board_identity !== 'host-board-uuid' && result.board_identity !== 'manifest-bound-host-board-uuid-unavailable') ||
+          !Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
+            sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))
+        throw new Error('Scoped page board identity evidence missing or inconsistent');
       payload = result;
       if (exportRequest) validateLibraryExportResult(result.library_export, exportRequest);
       if (archiveRequest) {
@@ -152,7 +157,7 @@ export async function invokeReadOnlyHandshake(
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: {manifest: string; project_uuid: string; page_uuid: string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}): Promise<Record<string, unknown>> {
+  page?: {manifest: string; project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}): Promise<Record<string, unknown>> {
   if (projectImport && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined))
     throw Error('Offline import requires its own fresh start-page session');
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');

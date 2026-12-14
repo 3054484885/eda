@@ -8,6 +8,14 @@ export type HistoricalPageIdentity = {
   session_id: string;
 };
 
+export type HistoricalPageScope = {
+  board_uuid: string;
+  board_title: string;
+  schematic_uuid: string;
+};
+type BoardIdentity = 'host-board-uuid' | 'manifest-bound-host-board-uuid-unavailable';
+const SCOPE_FIELDS = ['board_uuid', 'board_identity'] as const;
+
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 const MAX_PAGE_BYTES = 16 * 1024 * 1024;
 const FIELDS = ['schema_version', 'scope', 'design_write', 'engineering_verified', 'project',
@@ -35,10 +43,13 @@ function parse(text: string, context: string): JsonObject {
   try { decoded = JSON.parse(text); } catch { throw new Error(`${context}: invalid JSON`); }
   return object(decoded, context);
 }
-function projectPageFields(value: JsonObject): JsonObject {
+function projectPageFields(value: JsonObject, scoped: boolean): JsonObject {
   // Archive/library export metadata is outside page consistency. In historical
   // captures the receiver may fill the archive digest only in the decoded copy.
-  return Object.fromEntries(FIELDS.map(key => {
+  if (!scoped && SCOPE_FIELDS.some(key => Object.hasOwn(value, key)))
+    throw new Error('Board scope fields require an explicit expected scope');
+  const fields = scoped ? [...FIELDS, ...SCOPE_FIELDS] : FIELDS;
+  return Object.fromEntries(fields.map(key => {
     if (!Object.hasOwn(value, key)) throw new Error(`Page read field missing: ${key}`);
     return [key, value[key]];
   }));
@@ -77,26 +88,53 @@ function assertContext(value: unknown, expected: HistoricalPageIdentity, tabId: 
       context.tabId !== tabId || context.documentType !== 1)
     throw new Error('Page context project, page, tab or schematic type mismatch');
 }
-function validateSample(sample: JsonObject, expected: HistoricalPageIdentity, tabId: string, netlist: string,
-  netlistComponents: JsonObject): Map<string, JsonObject> {
-  if (sample.schema_version !== 1 || sample.scope !== 'one-existing-page-read' || sample.design_write !== 'not-run' ||
-      sample.engineering_verified !== false || sample.netlist_scope !== 'project-export-selected-page-components-matched')
-    throw new Error('Page read scope or status mismatch');
-  const project = object(sample.project, 'Page read project');
+function validateMembership(project: JsonObject, expected: HistoricalPageIdentity, scope?: HistoricalPageScope): BoardIdentity | undefined {
   if (project.uuid !== expected.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Page read project mismatch');
-  let occurrences = 0;
+  const memberships: {board: JsonObject; schematic: JsonObject; page: JsonObject}[] = [];
+  const boardUuidClaims: JsonObject[] = [];
+  const schematicClaims: JsonObject[] = [];
+  const boardTitleClaims: JsonObject[] = [];
   for (const rawBoard of project.data) {
     const board = object(rawBoard, 'Project child');
-    if (board.itemType !== 'Board' || board.schematic === undefined || board.schematic === null) continue;
+    if (board.itemType !== 'Board') continue;
+    if (scope && board.uuid === scope.board_uuid) boardUuidClaims.push(board);
+    if (scope && board.name === scope.board_title) boardTitleClaims.push(board);
+    if (board.schematic === undefined || board.schematic === null) continue;
     const schematic = object(board.schematic, 'Board schematic');
+    if (scope && schematic.uuid === scope.schematic_uuid) schematicClaims.push(board);
     if (!Array.isArray(schematic.page)) continue;
     for (const rawPage of schematic.page) {
       const page = object(rawPage, 'Schematic page');
-      if (page.itemType === 'Schematic Page' && page.uuid === expected.page_uuid) occurrences += 1;
+      if (page.itemType === 'Schematic Page' && page.uuid === expected.page_uuid)
+        memberships.push({board, schematic, page});
     }
   }
-  if (occurrences !== 1) throw new Error('Page membership missing or ambiguous');
+  const selected = memberships[0];
+  if (memberships.length !== 1 || !selected) throw new Error('Page membership missing or ambiguous');
+  if (!scope) return undefined;
+  const {board, schematic, page} = selected;
+  if (boardTitleClaims.length !== 1 || boardTitleClaims[0] !== board ||
+      schematicClaims.length !== 1 || schematicClaims[0] !== board || schematic.itemType !== 'Schematic' ||
+      page.parentSchematicUuid !== scope.schematic_uuid || schematic.parentBoardName !== scope.board_title ||
+      schematic.parentProjectUuid !== expected.project_uuid || board.parentProjectUuid !== expected.project_uuid)
+    throw new Error('Manifest-bound board, schematic or page membership mismatch');
+  if (!Object.hasOwn(board, 'uuid')) {
+    if (boardUuidClaims.length) throw new Error('Board UUID claims conflict with manifest-bound page membership');
+    return 'manifest-bound-host-board-uuid-unavailable';
+  }
+  if (boardUuidClaims.length !== 1 || boardUuidClaims[0] !== board)
+    throw new Error('Host board UUID missing, mismatched or ambiguous');
+  return 'host-board-uuid';
+}
+function validateSample(sample: JsonObject, expected: HistoricalPageIdentity, tabId: string, netlist: string,
+  netlistComponents: JsonObject, scope?: HistoricalPageScope) {
+  if (sample.schema_version !== 1 || sample.scope !== 'one-existing-page-read' || sample.design_write !== 'not-run' ||
+      sample.engineering_verified !== false || sample.netlist_scope !== 'project-export-selected-page-components-matched')
+    throw new Error('Page read scope or status mismatch');
+  const boardIdentity = validateMembership(object(sample.project, 'Page read project'), expected, scope);
+  if (scope && (sample.board_uuid !== scope.board_uuid || sample.board_identity !== boardIdentity))
+    throw new Error('Board scope fields disagree with expected board or observed host identity');
   assertContext(sample.before, expected, tabId);
   assertContext(sample.after, expected, tabId);
   if (sample.netlist !== netlist) throw new Error('ENET text differs between page read copies');
@@ -125,22 +163,25 @@ function validateSample(sample: JsonObject, expected: HistoricalPageIdentity, ta
     byId.set(id, component);
   }
   if (pins !== sample.selected_pin_count) throw new Error('Selected pin count mismatch');
-  return byId;
+  return {byId, boardIdentity};
 }
-function pagePayload(value: unknown) {
+function pagePayload(value: unknown, scoped: boolean) {
   const payload = object(value, 'Page read payload');
   if (payload.stability !== 'two-consecutive-samples-equal' || payload.atomic_snapshot !== false ||
       !Array.isArray(payload.samples) || payload.samples.length !== 2)
     throw new Error('Expected two consecutive samples with non-atomic capture status');
   return {
-    result: projectPageFields(payload),
-    first: projectPageFields(object(payload.samples[0], 'First sample')),
-    second: projectPageFields(object(payload.samples[1], 'Second sample')),
+    result: projectPageFields(payload, scoped),
+    first: projectPageFields(object(payload.samples[0], 'First sample'), scoped),
+    second: projectPageFields(object(payload.samples[1], 'Second sample'), scoped),
   };
 }
 
 /** Offline comparison of JSON capture data. A coherent capture is not authenticated source evidence. */
-export function verifyHistoricalPageCapture(value: unknown, expected: HistoricalPageIdentity) {
+export function verifyHistoricalPageCapture(value: unknown, expected: HistoricalPageIdentity, scope?: HistoricalPageScope) {
+  if (scope !== undefined && (!scope || !projectId(scope.board_uuid) || !projectId(scope.schematic_uuid) ||
+      !present(scope.board_title) || scope.board_title.length > 512 || /[\x00-\x1f\x7f]/.test(scope.board_title)))
+    throw new Error('Explicit expected board UUID, board title and schematic UUID required');
   if (!expected || !projectId(expected.project_uuid) || !projectId(expected.page_uuid) || !present(expected.session_id))
     throw new Error('Explicit expected project, page and editor session required');
   const handshake = object(value, 'Handshake');
@@ -151,8 +192,8 @@ export function verifyHistoricalPageCapture(value: unknown, expected: Historical
       ack.ok !== true || ack.accepted !== true || !present(frame.invocationId) || ack.invocationId !== frame.invocationId ||
       frame.sessionId !== expected.session_id || reply.ok !== true)
     throw new Error('Handshake acknowledgement, invocation, session or read-only status mismatch');
-  const raw = pagePayload(parse(boundedText(reply.json, MAX_FRAME_BYTES, 'Frame reply'), 'Frame reply'));
-  const decoded = pagePayload(handshake.payload);
+  const raw = pagePayload(parse(boundedText(reply.json, MAX_FRAME_BYTES, 'Frame reply'), 'Frame reply'), scope !== undefined);
+  const decoded = pagePayload(handshake.payload, scope !== undefined);
   boundedJson(raw);
   boundedJson(decoded);
   const netlist = boundedText(raw.result.netlist, MAX_FRAME_BYTES, 'ENET');
@@ -165,20 +206,24 @@ export function verifyHistoricalPageCapture(value: unknown, expected: Historical
   const netlistComponents = object(parsed.components, 'ENET component map');
   const tabId = object(raw.result.before, 'Page context').tabId;
   if (!present(tabId)) throw new Error('Page tab identity missing');
-  validateSample(raw.result, expected, tabId, netlist, netlistComponents);
-  const first = validateSample(raw.first, expected, tabId, netlist, netlistComponents);
-  const second = validateSample(raw.second, expected, tabId, netlist, netlistComponents);
+  const result = validateSample(raw.result, expected, tabId, netlist, netlistComponents, scope);
+  const first = validateSample(raw.first, expected, tabId, netlist, netlistComponents, scope);
+  const second = validateSample(raw.second, expected, tabId, netlist, netlistComponents, scope);
+  if (first.boardIdentity !== second.boardIdentity || result.boardIdentity !== second.boardIdentity)
+    throw new Error('Board identity mode changed between samples');
   if (!isDeepStrictEqual(raw.result, raw.second)) throw new Error('Page result differs from final sample');
-  if (!isDeepStrictEqual(first, second)) throw new Error('Selected inventory changed between samples');
+  if (!isDeepStrictEqual(first.byId, second.byId)) throw new Error('Selected inventory changed between samples');
   return {
     status: 'historical-consistency-only',
     project_uuid: expected.project_uuid,
     page_uuid: expected.page_uuid,
     session_id: expected.session_id,
+    ...(scope && second.boardIdentity ? {board_uuid: scope.board_uuid, schematic_uuid: scope.schematic_uuid,
+      board_identity: second.boardIdentity} : {}),
     invocation_id: frame.invocationId,
     tab_id: tabId,
     sample_count: 2,
-    selected_component_count: second.size,
+    selected_component_count: second.byId.size,
     selected_pin_count: raw.result.selected_pin_count as number,
     enet_bytes: Buffer.byteLength(netlist, 'utf8'),
     enet_sha256: createHash('sha256').update(netlist, 'utf8').digest('hex'),
