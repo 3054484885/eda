@@ -1,9 +1,10 @@
 /** Exact source inventory and page selection for the isolated read-only route. */
 import {createHash} from 'node:crypto';
+import {deriveScopedMultiunitSource} from './scoped-multiunit-source.js';
 import {observeProjectReadOnly} from './source-project.js';
 
 export function observeScopedPagePreflight(manifest:string, files:ReadonlyMap<string,Buffer>, request:{
-  board_uuid:string; page_uuid:string; inventory_sha256:string;
+  board_uuid:string; page_uuid:string; inventory_sha256:string; multiunit?:true;
 }) {
   if(!/^[a-f0-9]{16,64}$/.test(request.board_uuid)||! /^[a-f0-9]{16,64}$/.test(request.page_uuid)||
     !/^[a-f0-9]{64}$/.test(request.inventory_sha256)) throw new Error('Explicit scoped board/page and source inventory digest required');
@@ -19,8 +20,16 @@ export function observeScopedPagePreflight(manifest:string, files:ReadonlyMap<st
   const board_title=boards[request.board_uuid]?.title;
   if(typeof board_title!=='string'||!board_title.trim()||board_title.length>512||/[\x00-\x1f\x7f]/.test(board_title))
     throw new Error('Scoped source board title missing or invalid');
+  const identity=request.multiunit===true ? {
+    contract:'scoped-multiunit-page-read-v1' as const, inventory_sha256, page_sha256:selected.observation.source.sha256,
+    board_uuid:request.board_uuid, schematic_uuid:selected.parent, page_uuid:request.page_uuid, path:selected.path,
+    groups:deriveScopedMultiunitSource(selected),
+  } : undefined;
+  const source_identity=identity ? {...identity,
+    source_identity_sha256:createHash('sha256').update(JSON.stringify(identity),'utf8').digest('hex')} : undefined;
   return {schema_version:1,kind:'isolated-scoped-page-preflight', inventory_sha256, inventory:report.inventory,
     selected:{board_uuid:request.board_uuid,page_uuid:request.page_uuid,board_title,schematic_uuid:selected.parent,path:selected.path,
       sha256:selected.observation.source.sha256},excluded_design_files:report.excluded_design_files,
+    ...(source_identity ? {source_identity} : {}),
     host_verification:'not-run',engineering_verified:false} as const;
 }

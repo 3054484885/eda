@@ -3,7 +3,8 @@ import crypto = require('node:crypto');
 import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
-import {readOwnedPage} from './owned-page-read.cjs';
+import {readOwnedPage, type OwnedPageRequest} from './owned-page-read.cjs';
+import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
 import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
 import {exportOwnedProjectArchive, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
 
@@ -65,7 +66,7 @@ export async function invokeReadOnlyHandshake(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>,
   build: (input: Record<string, unknown>) => string, sessionId: string,
   timeoutMs = 10000,
-  page?: {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string},
+  page?: OwnedPageRequest,
   libraryRequest?: unknown,
   projectExportRequest?: unknown,
 ): Promise<Record<string, unknown>> {
@@ -73,6 +74,7 @@ export async function invokeReadOnlyHandshake(
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
   if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
   if (libraryRequest !== undefined && projectExportRequest !== undefined) throw Error('Library and project export are mutually exclusive');
+  if (page?.source_identity && (libraryRequest!==undefined||projectExportRequest!==undefined)) throw Error('Scoped multiunit read cannot export');
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
   const frameLimit = exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, archiveRequest.maxBytes * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
@@ -106,6 +108,7 @@ export async function invokeReadOnlyHandshake(
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
       : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true} : {}) + ');' +
       'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ');return page;'
+      : page?.source_identity ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,{},(' + verifyScopedMultiunitSample.toString() + '));'
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
     const expression = build({code, args: page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
@@ -134,6 +137,13 @@ export async function invokeReadOnlyHandshake(
           !Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
             sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))
         throw new Error('Scoped page board identity evidence missing or inconsistent');
+      if (page.source_identity) {
+        const {verifyScopedMultiunitHistoricalPageCapture}=await import('./historical-page-capture.js');
+        verifyScopedMultiunitHistoricalPageCapture({ack, frame:value,payload:result,scope:'read-only-handshake',design_write:'not-run'},
+          {project_uuid:page.project_uuid,page_uuid:page.page_uuid,session_id:sessionId},
+          {board_uuid:page.source_identity.board_uuid,board_title:page.board_title!,schematic_uuid:page.source_identity.schematic_uuid},page.source_identity);
+      } else if (Object.hasOwn(result,'multiunit') || (Array.isArray(result.samples) && result.samples.some(s=>object(s)&&Object.hasOwn(s,'multiunit'))))
+        throw Error('Unexpected scoped multiunit evidence');
       payload = result;
       if (exportRequest) validateLibraryExportResult(result.library_export, exportRequest);
       if (archiveRequest) {
@@ -157,7 +167,9 @@ export async function invokeReadOnlyHandshake(
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: {manifest: string; project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}): Promise<Record<string, unknown>> {
+  page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}): Promise<Record<string, unknown>> {
+  if (page?.source_identity && (assemblyRequest!==undefined||libraryRequest!==undefined||projectExportRequest!==undefined||projectImport!==undefined))
+    throw Error('Scoped multiunit read must run alone');
   if (projectImport && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined))
     throw Error('Offline import requires its own fresh start-page session');
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');

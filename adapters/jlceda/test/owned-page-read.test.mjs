@@ -277,3 +277,50 @@ test('scope drift during duplicate pin collection suppresses the diagnostic and 
  });
  assert.equal(secondReads,0);
 });
+
+const {verifyScopedMultiunitSample}=createRequire(import.meta.url)('../build/scoped-multiunit-match.cjs');
+const serializedRead=Function('api','args',`return (${readOwnedPage.toString()})(api,args,{},(${verifyScopedMultiunitSample.toString()}))`);
+function multiunitFixture(){
+ const f=manifestFixture(true), schematic=manifestRequest.schematic_uuid;
+ const args={...manifestRequest,source_identity:{
+  contract:'scoped-multiunit-page-read-v1',source_identity_sha256:'f'.repeat(64),board_uuid:scopedRequest.board_uuid,
+  schematic_uuid:schematic,page_uuid:request.page_uuid,groups:[{unique_id:'p',designator:'U1',device:'dev',symbol:'sym',units:[
+   {primitive_id:'x',part_id:'A',pins:[{source_pin_id:'src',number:'01',name:'IN'}]},
+   {primitive_id:'y',part_id:'B',pins:[{source_pin_id:'src',number:'1',name:'OUT'}]},
+  ]}]}};
+ const state={samples:0,pinReads:0,drift:false,whitespace:false,changeTab:false,tab:'tab'};
+ f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({uuid:request.page_uuid,parentProjectUuid:request.project_uuid,tabId:state.tab,documentType:1});
+ f.api.sch_PrimitiveComponent.getAll=async()=>{
+  const sample=++state.samples;
+  return [['x','A','01','IN'],['y','B','1','OUT']].map(([primitiveId,subPartName,pinNumber,pinName])=>({
+   primitiveId,subPartName,uniqueId:'p',designator:'U1',component:{uuid:'dev'},getAllPins:async()=>{
+    state.pinReads++;
+    if(sample===2&&state.changeTab) state.tab='other';
+    return [{primitiveId:primitiveId+'-src',pinNumber,pinName:sample===2&&state.drift?'changed':pinName}];
+   }
+  }));
+ };
+ f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:request.project_uuid,components:{p:{
+  props:{Designator:'U1',Device:'dev',Symbol:'sym','Unique ID':'p'},pinInfoMap:{'01':{number:'01',name:'IN',net:'A'},'1':{number:'1',name:'OUT',net:''}}
+ }}})+(state.samples===2&&state.whitespace?' ':'');
+ return {...f,args,state};
+}
+
+test('serialized host read and matcher preserve all units and raw ENET through two samples',async()=>{
+ const f=multiunitFixture();const r=await serializedRead(f.api,f.args);
+ assert.equal(f.state.samples,2);assert.equal(f.state.pinReads,4);assert.deepEqual(f.calls,[request.page_uuid]);
+ assert.equal(r.components.length,2);assert.equal(r.selected_component_count,1);assert.equal(r.selected_pin_count,2);
+ assert.deepEqual(r.samples.map(s=>s.multiunit.observed_pins.length),[2,2]);
+ assert.equal(r.samples[0].netlist,r.samples[1].netlist);assert.equal(r.engineering_verified,false);
+ const {source_identity,...legacy}=f.args;
+ await assert.rejects(readOwnedPage(multiunitFixture().api,legacy),/identity missing or duplicate/);
+ await assert.rejects(readOwnedPage(multiunitFixture().api,f.args),/fixed verifier required/);
+});
+
+for(const [flag,problem] of [['whitespace',/changed between samples/],['drift',/number or name mismatch/],['changeTab',/Active context changed/]]) {
+ test(`serialized scoped multiunit rejects second-sample ${flag}`,async()=>{
+  const f=multiunitFixture();f.state[flag]=true;
+  await assert.rejects(serializedRead(f.api,f.args),problem);
+  assert.equal(f.state.samples,2);
+ });
+}

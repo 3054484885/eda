@@ -7,6 +7,7 @@ import path = require('node:path');
 import os = require('node:os');
 import crypto = require('node:crypto');
 import asyncHooks = require('node:async_hooks');
+import type {OwnedPageRequest} from './owned-page-read.cjs';
 
 /** Observe promise creation only; never replace native modules or alter rejection handling. */
 export function tracePromiseOrigins() {
@@ -182,6 +183,9 @@ export async function runOwnedHostProbe(): Promise<void> {
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
       (mode!=='page-readonly'||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
     throw new Error('Scoped inventory and board are permitted together in page-readonly only');
+  const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
+  if(multiunitContract!==undefined && (multiunitContract!=='scoped-multiunit-page-read-v1'||mode!=='page-readonly'||!board_uuid||!inventory_sha256))
+    throw Error('Multiunit contract requires the isolated scoped page read and pinned inventory');
   if (isProjectImport && [process.env.EDA_OWNED_PROJECT_MANIFEST, process.env.EDA_OWNED_PROJECT_UUID, process.env.EDA_OWNED_PAGE_UUID].some(v => v !== undefined))
     throw Error('Archive import cannot target an existing project or page');
   let preparedImport: PreparedProjectImport | undefined;
@@ -189,7 +193,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let assemblyRequest: unknown;
   let libraryRequest: unknown;
   let projectExportRequest: unknown;
-  let page: {manifest: string; project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string} | undefined;
+  let page: (OwnedPageRequest & {manifest:string}) | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
   if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
@@ -275,8 +279,9 @@ export async function runOwnedHostProbe(): Promise<void> {
       if(page.board_uuid!==undefined&&inventory_sha256!==undefined) {
         const {observeScopedPagePreflight}=await import('./scoped-page-preflight.js');
         const preflight=observeScopedPagePreflight(path.basename(page.manifest),beforeFiles,
-          {board_uuid:page.board_uuid,page_uuid:page.page_uuid,inventory_sha256});
+          {board_uuid:page.board_uuid,page_uuid:page.page_uuid,inventory_sha256,...(multiunitContract ? {multiunit:true} : {})});
         report.scoped_page_preflight=preflight;
+        if(preflight.source_identity)page.source_identity=preflight.source_identity;
         page.board_title=preflight.selected.board_title;
         page.schematic_uuid=preflight.selected.schematic_uuid;
         progress('scoped-page-source-preflight-returned');

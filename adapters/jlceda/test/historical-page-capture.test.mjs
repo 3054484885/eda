@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {verifyHistoricalPageCapture} from '../build/historical-page-capture.js';
+import {verifyHistoricalPageCapture, verifyScopedMultiunitHistoricalPageCapture} from '../build/historical-page-capture.js';
 
 const {readOwnedPage} = createRequire(import.meta.url)('../build/owned-page-read.cjs');
 const expected = {project_uuid: 'a'.repeat(64), page_uuid: 'b'.repeat(16), session_id: 'test-editor'};
@@ -207,4 +207,98 @@ test('locally valid scope modes cannot drift between the two stored samples', as
   f.payload.samples[0].board_identity = manifestBoardIdentity;
   resync(f);
   assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /identity mode changed/);
+});
+
+const sourceIdentity = {source_identity_sha256: '9'.repeat(64), groups: [{unique_id: 'u', designator: 'U1',
+  device: 'device-u', symbol: 'symbol-u', units: [
+    {primitive_id: 'part-a', part_id: 'A', pins: [{source_pin_id: 'pa', number: '1', name: '电源'}]},
+    {primitive_id: 'part-b', part_id: 'B', pins: [{source_pin_id: 'pb', number: '2', name: 'ALT'}]},
+  ]}]};
+const multiunitContract = 'scoped-multiunit-page-read-v1';
+async function multiunitFixture() {
+  const f = await fixture(manifestBoardIdentity);
+  const enet = JSON.parse(netlist);
+  Object.assign(enet.components.u.props, {'Unique ID': 'u', Symbol: 'symbol-u'});
+  enet.components.u.pinInfoMap['2'] = {number: '2', name: 'ALT', net: ''};
+  for (const p of copies(f.payload)) {
+    p.netlist = JSON.stringify(enet);
+    p.selected_pin_count = 3;
+    const [u, c] = p.components;
+    p.components = [{...u, primitiveId: 'part-a', subPartName: 'A'}, {...u, primitiveId: 'part-b', subPartName: 'B'}, {...c, primitiveId: 'cap'}];
+    p.multiunit = {contract: multiunitContract, source_identity_sha256: sourceIdentity.source_identity_sha256,
+      observed_pins: [
+        {primitive_id: 'part-a', pins: [{primitiveId: 'part-a-pa', pinNumber: '1', pinName: '电源'}]},
+        {primitive_id: 'part-b', pins: [{primitiveId: 'part-b-pb', pinNumber: '2', pinName: 'ALT'}]},
+      ]};
+  }
+  resync(f);
+  return f;
+}
+const verifyMultiunit = (f, source = sourceIdentity) => verifyScopedMultiunitHistoricalPageCapture(f, expected, scope, source);
+
+test('scoped multiunit verifier recomputes logical and primitive counts against independent evidence', async () => {
+  const f = await multiunitFixture();
+  const result = verifyMultiunit(f);
+  assert.equal(result.contract, multiunitContract);
+  assert.equal(result.board_identity, manifestBoardIdentity);
+  assert.equal(result.selected_component_count, 2);
+  assert.equal(result.selected_primitive_count, 3);
+  assert.equal(result.selected_pin_count, 3);
+  assert.equal(result.enet_sha256, createHash('sha256').update(f.payload.netlist).digest('hex'));
+  assert.equal(result.atomic_snapshot, false);
+  assert.equal(result.source_authenticated, false);
+  assert.equal(result.engineering_verified, false);
+});
+
+test('legacy verifier rejects the multiunit field even when only one otherwise valid copy carries it', async () => {
+  for (const isRaw of [false, true]) for (const position of [0, 1, 2]) {
+    const f = await fixture(hostBoardIdentity);
+    const p = isRaw ? JSON.parse(f.frame.reply.json) : f.payload;
+    copies(p)[position].multiunit = null;
+    if (isRaw) f.frame.reply.json = JSON.stringify(p);
+    assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /explicit scoped multiunit/);
+  }
+  const f = await fixture(hostBoardIdentity);
+  f.frame.reply.multiunit = {};
+  assert.throws(() => verifyHistoricalPageCapture(f, expected, scope), /outside page read payload/);
+});
+
+test('multiunit verifier refuses missing or mismatched independent witness even if receipt is coherent', async () => {
+  const f = await multiunitFixture();
+  assert.throws(() => verifyScopedMultiunitHistoricalPageCapture(f, expected, scope), /Explicit scoped source/);
+  assert.throws(() => verifyMultiunit(f, {...sourceIdentity, source_identity_sha256: '8'.repeat(64)}), /source identity digest mismatch/);
+  const wrong = structuredClone(sourceIdentity);
+  wrong.groups[0].units[1].pins[0].source_pin_id = 'borrowed';
+  assert.throws(() => verifyMultiunit(f, wrong), /host pin primitive ID/);
+});
+
+test('multiunit fields are required and compared; per-primitive and pin drift cannot pass', async () => {
+  const cases = [
+    [f => delete f.payload.samples[0].multiunit, true, /field missing: multiunit/],
+    [f => f.payload.samples[0].multiunit.observed_pins[0].pins[0].pinName = 'different', false, /decoded page fields differ/],
+    [f => f.payload.samples[0].multiunit.observed_pins[0].pins[0].pinName = 'different', true, /host pin primitive ID/],
+    [f => f.payload.samples[0].multiunit.observed_pins[0].pins[0].x = 30, true, /Observed pins changed/],
+    [f => f.payload.samples[0].components[1].value = 'different', true, /inventory changed/],
+    [f => f.payload.samples[0].before.tabId = 'other-tab', true, /Page context/],
+    [f => f.payload.samples[0].selected_component_count = 3, true, /logical component count/],
+    [f => f.payload.samples[0].selected_pin_count = 5, true, /pin count/],
+    [f => f.payload.samples[0].netlist += '\n', true, /ENET text differs/],
+    [f => f.payload.project_export = {}, true, /cannot carry export data/],
+  ];
+  for (const [mutate, sync, message] of cases) {
+    const f = await multiunitFixture();
+    mutate(f);
+    if (sync) resync(f);
+    assert.throws(() => verifyMultiunit(f), message);
+  }
+});
+
+test('multiunit verifier rejects escaped duplicate keys in raw frame and coherent raw ENET', async () => {
+  const frame = await multiunitFixture();
+  frame.frame.reply.json = frame.frame.reply.json.replace('"multiunit":', '"m\\u0075ltiunit":null,"multiunit":');
+  assert.throws(() => verifyMultiunit(frame), /Frame reply: invalid JSON: Duplicate JSON key/);
+  const enet = await multiunitFixture();
+  for (const p of copies(enet.payload)) p.netlist = p.netlist.replace('"u":', '"\\u0075":null,"u":');
+  resync(enet);
+  assert.throws(() => verifyMultiunit(enet), /ENET: invalid JSON: Duplicate JSON key/);
 });

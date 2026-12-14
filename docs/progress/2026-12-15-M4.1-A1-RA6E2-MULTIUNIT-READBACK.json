@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-MULTIUNIT-READBACK",
+  "title": "M4.1-A1：RA6E2 多单元正式双采样与独立复验",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "限定在固定 RA6E2 完整工程的 Schematic1/P1，与嘉立创 EDA 专业版 4.1.128 做 A1 只读回读。此节点把此前的拒绝诊断推进到正式证据，未达到 A/B 放行条件。",
+  "work_completed": [
+    "从完整工程的选定原理图页派生多单元来源清单，保留每个图元、符号单元和引脚的原始身份。仅支持同一页完整放置且物理脚号互斥的单元组。",
+    "在显式启用的隔离只读入口接入宿主匹配器，保留全部图元，并以逻辑器件为单位统计 ENET；两次采样均核对多单元组和逐脚身份，并要求原始 ENET 字符串完全一致。普通、旧限定及导出入口仍不接受该合同。",
+    "增加离线复验入口：从另一份固定的完整工程重新派生来源清单，严格解析捕获，比较原始宿主帧、解码回执、样本和独立来源清单。"
+  ],
+  "problems": [
+    "旧入口将同一逻辑器件的四个原理图单元判为重复，上一轮仅得到诊断。相同数量与脚号集合也不足以证明逐脚电气连接。",
+    "执行环境自动审查以 blocked by policy 拒绝对五处本轮可重建浏览缓存的递归清理；删除未执行。"
+  ],
+  "solutions": [
+    "使用明确版本的限定合同。缺少单元、脚号冲突、宿主脚漂移、切页、原始 ENET 字符变化或 JSON 重复键均拒绝；空网名保留为原报值。",
+    "保留固定原件、隔离副本、日志和正式证据于 D 盘。公开范围为通用代码、合成测试和结果摘要；未发布第三方工程、私有回执、ENET 或缓存。"
+  ],
+  "validation": [
+    "第四轮宿主退出码 0，退出检查未发现可见同会话残留。原件和隔离副本各 21 个文件，前后均匹配固定库存。限定页两次均观察到 38 个原理图图元、35 个逻辑器件、173 个选定 ENET 引脚；唯一多单元组分为 4/29/12/4 脚。",
+    "两份原始 ENET 均为 128243 UTF-8 字节，独立复验求得 SHA-256 dc6053829491303732dc43f451faaad10a583ebe38437756240a18d3f8b5e0e4。宿主未报告板 UUID，使用固定清单绑定板、原理图和页。私有目录：工作树 .runtime/m41-ra6e2-scoped-04；editor-observation.json SHA-256 43a13cb7d5f50cecb6c6e0d90eec04273e24fdcb38879986c09b7ad081a605b6。",
+    "TypeScript 551/551 通过，包含序列化宿主函数的正例、旧入口拒绝，以及第二次采样的引脚变化、原始 ENET 空白变化和切页反例。Python 全量回归 629 项，627 通过、2 跳过。"
+  ],
+  "remaining_limits": [
+    "只证明本次采样的一致性与显式身份对应；采样非原子，不构成源认证、逐脚逐网、pin-pad、内部网或外部边界闭包，也未做 DRC。没有人工工程签核。",
+    "现有严格端点入口未接入限定页回执；A/B 未放行，C/D 未运行，E/F 仍需用户选定的立创开源社区四层电源案例。本节点未核实 GitHub CI。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 将原始表示与电气拓扑分开处理的思路，工程实现分别保留原始图元、单元身份与宿主 ENET。此次验证的是 RA6E2 回读合同与同次证据一致性，未运行论文算法或评估电路识别准确率。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-work-package-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/owned-page-read.cts", "adapters/jlceda/src/scoped-multiunit-replay-cli.ts", "adapters/jlceda/test/owned-page-read.test.mjs", "docs/progress/2026-12-15-M4.1-A1-RA6E2-MULTIUNIT-DIAGNOSTIC.md"],
+  "next_goals": [
+    "接通固定完整工程、限定页回执和端点计算的受限证据入口；保留原始 ENET 字节，逐脚对账网络与封装身份，验证遗漏、空网名、错绑和范围漂移反例。",
+    "复用现有 ENET 严格解析和端点投影，以完整工程级 ENET 保留外部端点；拒绝只选多单元器件的一部分。选择至少两个真实逻辑器件，核对至少一条实际互连和一个有内外端点的边界，再做独立复核与候选派生。"
+  ]
+}

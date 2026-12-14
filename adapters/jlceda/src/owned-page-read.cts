@@ -6,7 +6,10 @@ type Api = {
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
 };
-export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string}, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}) {
+export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
+  source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
+type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}, verifyMultiunit?:VerifyMultiunit) {
   if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
   const copy = (v: any): any => {
@@ -24,6 +27,15 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   if (hasManifestContext && (boardUuid === undefined || !Object.hasOwn(request, 'board_title') || !Object.hasOwn(request, 'schematic_uuid') ||
       typeof boardTitle !== 'string' || !boardTitle.trim() || /[\x00-\x1f\x7f]/.test(boardTitle) || !identity(schematicUuid)))
     throw new Error('Manifest-bound page read requires exact board title and schematic identity');
+  const sourceIdentity=request.source_identity;
+  if (Object.hasOwn(request,'source_identity') || verifyMultiunit !== undefined) {
+    if (!sourceIdentity || typeof verifyMultiunit!=='function' || !hasManifestContext || Object.keys(options).length!==0 ||
+        sourceIdentity.contract!=='scoped-multiunit-page-read-v1' || sourceIdentity.board_uuid!==boardUuid ||
+        sourceIdentity.schematic_uuid!==schematicUuid || sourceIdentity.page_uuid!==request.page_uuid ||
+        typeof sourceIdentity.source_identity_sha256!=='string' || sourceIdentity.source_identity_sha256.length!==64 ||
+        /[^a-f0-9]/.test(sourceIdentity.source_identity_sha256) || !Array.isArray(sourceIdentity.groups) || !sourceIdentity.groups.length)
+      throw Error('Scoped multiunit source identity and fixed verifier required');
+  }
   type BoardIdentity = 'host-board-uuid' | 'manifest-bound-host-board-uuid-unavailable';
   let boardIdentity: BoardIdentity | undefined;
   const scopeFields = () => boardUuid === undefined ? {} : {board_uuid: boardUuid, board_identity: boardIdentity!};
@@ -106,7 +118,7 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
     throw new Error('Netlist project identity or component map missing');
   if(components.length===0&&Object.keys(parsed.components).length!==0)
     throw new Error('Empty page requires explicit empty project netlist');
-  if (boardUuid !== undefined) {
+  if (boardUuid !== undefined && !sourceIdentity) {
     // Report counts only. A renderer primitive is not an ENET component by default.
     const distinct = new Set<string>();
     let missing = 0, duplicates = 0, missingWithDesignator = 0, missingWithDevice = 0;
@@ -163,10 +175,35 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
       throw new Error(`${counts}; ${diagnostic.length<=16000?diagnostic:'duplicate detail exceeds diagnostic budget'}`);
     }
   }
+  const observedPins: {primitive_id:string; pins:any[]}[]=[];
+  if (sourceIdentity && verifyMultiunit) {
+    const counts=new Map<string,number>();
+    const primitiveIds=new Set<string>();
+    for(const c of components) {
+      if(typeof c?.primitiveId!=='string'||!c.primitiveId||primitiveIds.has(c.primitiveId)||typeof c.uniqueId!=='string'||!c.uniqueId)
+        throw Error('Scoped multiunit primitive identity missing or repeated');
+      primitiveIds.add(c.primitiveId);
+      counts.set(c.uniqueId,(counts.get(c.uniqueId)??0)+1);
+    }
+    for(const [i,c] of components.entries()) if(counts.get(c.uniqueId)!>1) {
+      const live=Array.isArray(liveComponents)?liveComponents[i]:undefined;
+      if(live?.primitiveId!==c.primitiveId||typeof live.getAllPins!=='function') throw Error('Scoped multiunit pin API unavailable');
+      await check();
+      const fetched=copy(await live.getAllPins());
+      await check();
+      if(!Array.isArray(fetched))throw Error('Scoped multiunit pin inventory missing');
+      observedPins.push({primitive_id:c.primitiveId,pins:fetched});
+    }
+    verifyMultiunit(sourceIdentity.groups,components,observedPins,parsed.components);
+  }
   const ids = new Set<string>();
   let pins = 0;
   for (const component of components) {
-    if (typeof component?.uniqueId !== 'string' || !component.uniqueId || ids.has(component.uniqueId)) throw new Error('Component identity missing or duplicate');
+    if (typeof component?.uniqueId !== 'string' || !component.uniqueId) throw new Error('Component identity missing or duplicate');
+    if (ids.has(component.uniqueId)) {
+      if (!sourceIdentity) throw new Error('Component identity missing or duplicate');
+      continue; // Only after the fixed matcher has checked every duplicate occurrence.
+    }
     ids.add(component.uniqueId);
     const entry = parsed.components[component.uniqueId];
     const present = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
@@ -182,6 +219,7 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
   }
   const after = await check();
   return {schema_version: 1, scope: 'one-existing-page-read', design_write: 'not-run', project, before, after, components, netlist, ...scopeFields(),
+    ...(sourceIdentity ? {multiunit:{contract:sourceIdentity.contract,source_identity_sha256:sourceIdentity.source_identity_sha256,observed_pins:observedPins}} : {}),
     selected_component_count: ids.size, selected_pin_count: pins, netlist_scope: 'project-export-selected-page-components-matched', engineering_verified: false};
   };
   const first = await sample();
@@ -191,8 +229,10 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
     if (v !== null && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
     return JSON.stringify(v);
   };
-  const inventory = (v: typeof first) => [...v.components].sort((a, b) => String(a.uniqueId).localeCompare(String(b.uniqueId)));
-  if (canonical(inventory(first)) !== canonical(inventory(second)) || canonical(JSON.parse(first.netlist)) !== canonical(JSON.parse(second.netlist)))
+  const inventory = (v: typeof first) => [...v.components].sort((a, b) => String(a.uniqueId).localeCompare(String(b.uniqueId)) || (sourceIdentity ? String(a.primitiveId).localeCompare(String(b.primitiveId)) : 0));
+  if (canonical(inventory(first)) !== canonical(inventory(second)) || (sourceIdentity
+      ? first.netlist !== second.netlist || canonical(first.multiunit) !== canonical(second.multiunit)
+      : canonical(JSON.parse(first.netlist)) !== canonical(JSON.parse(second.netlist))))
     throw new Error('Inventory or project netlist changed between samples');
   if(first.components.length===0){
     const third=await sample();
