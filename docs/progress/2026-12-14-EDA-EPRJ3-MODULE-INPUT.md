@@ -13,18 +13,21 @@
 - 输出拒绝落入输入文件夹；C++处理后重读全目录并核对路径集合与字节，变化则拒绝生成报告。
 - 新增真实格式多文件文件夹 CLI 集成和缺失/重复 manifest、未知设计文件、工程内输出拒绝测试。
 - 更新端点合同、适配器 README 和阶段计划，说明 EPRJ3 文件夹到模块消费者的边界。
+- 新增快照 provenance 验证器与 CLI 前门：模块提取可选接收 knowledge-root、intake 和 binding，验证通过后才调用 C++ 内核并将 snapshot_provenance 写入报告。
 
 ## 遇到的问题
 
 - 旧入口只接受 EPRU 文件；虽有文件夹观察器和模块函数，但实际 CLI 未把完整 EPRJ3 项目交给模块路径。
 - 真实历史 SHTC3 样板的手动组件选择未形成有用模块：选中组件报告0个引脚、0条触碰导线，库依赖未验证。
 - 用户指定的真实四层电源社区工程尚未提供；旧样板不替代该目标案例。
+- 模块 CLI 之前没有消费 intake/binding receipt，报告只能保留相对文件路径和原文件哈希，无法证明当前工程与不可变快照一致。
 
 ## 解决方式与结果
 
 - 在现有 CLI 入口分派文件夹与 EPRU 两种来源，文件夹只读观察结果直接进入同一共享 BoundProject 消费链。
 - 报告保留 geometry hits、electrical_connectivity=not-verified、host_verification=not-run，不因处理成功将几何命中升级为电气连接或可复用模块。
 - 把样板结果限于输入链路与候选管线的烟测；下一阶段需用经网表/逐脚来源核对的非空功能模块验证提取和复用。
+- 复用 scripts/bind_project_observation.py 的权威 record/inventory 校验，重算 binding 来源报告并逐文件核对当前目录；失败在 C++ 调用前终止且不创建输出。
 
 ## 验证记录
 
@@ -32,13 +35,15 @@
 - 合成 folder-format 多文件工程通过实际 source-endpoints CLI 与 C++ endpoint-k1 kernel；所选器件源候选保留 electrical_closure=not-verified、host_verification=not-run。
 - 真实 4.1.128 历史 SHTC3 工程文件夹通过实际 CLI 与 C++ endpoint-k1 kernel：页面 cfe16a9cd49de5ae，8组件、17引脚、17条线段、13个导线组、15个几何命中；模块选择的单器件0引脚/0导线，库依赖未验证。私有报告.runtime/observation-binding-20261214/real-module-folder-report.json。
 - 真实样板试验只读运行，没有启动 EDA 宿主或修改工程；该样板不是用户选择的四层电源项目。
+- 快照验证定向测试 18 项：17 通过、1 项因当前 Windows 环境不允许创建符号链接而跳过；同一 no-profile PowerShell 已加载 scripts/project-env.ps1。
+- 合成完整 EPRJ3 文件夹带 intake/binding 实际走 CLI：验证返回 ok=true、6 文件、snapshot_record_id=0298dad8dbdb7d58cbafd2d9382ec721db10471ffafb288f79e5ec4df294fccb，并在报告中写入 snapshot_provenance；C++ endpoint-k1 随后运行。
 
 ## 未覆盖范围与限制
 
-- CLI暂不消费 project-intake/binding receipt；来源报告按相对文件路径、原文件哈希留证，但尚未把不可变 snapshot_record_id 传入模块证据链。
 - 未证明视觉/文本模型自动发现功能电路；模块仍需显式器件选择、数据手册/导出网表及独立引脚与网络核验。
 - 无跨工程目标库等价、模块宿主写入、保存重开、PCB布局布线、DRC、四层叠层、仿真或制造输出验收。
 - 完整许愿式硬件开发赛题仍未完成。
+- 当前 provenance 是可选前门；未提供三份收据时仍允许兼容的 EPRU/文件夹观察路径，未来真实开源工程模块验收应强制提供快照绑定。
 
 ## 论文依据及方法边界
 
@@ -62,9 +67,12 @@
 - [adapters/jlceda/src/source-project.ts](../../adapters/jlceda/src/source-project.ts)
 - [adapters/jlceda/src/source-module.ts](../../adapters/jlceda/src/source-module.ts)
 - [adapters/jlceda/test/source-module.test.mjs](../../adapters/jlceda/test/source-module.test.mjs)
+- [scripts/bind_project_observation.py](../../scripts/bind_project_observation.py)
+- [tests/test_project_observation_binding.py](../../tests/test_project_observation_binding.py)
+- [docs/eda/source-endpoints-v2.md](../../docs/eda/source-endpoints-v2.md)
 
 ## 下一目标
 
-- 将 project-intake 不可变快照 record ID 与观察绑定 receipt 接入模块报告的来源依赖；消费者必须重新解析快照源字节，不能只相信外部 observation JSON。
-- 在真实完整电源工程到位后，用导出网表和组件分组建立有非空器件/引脚/导线的模块候选，并独立核验端口闭包及适用功能。
-- 继续验证目标专业版库中的器件与封装等价，再开展隔离工程写入、保存重开与逐脚回读。
+- 在真实完整四层电源工程到位后执行摄取、观察、绑定和带 provenance 的模块提取；旧 SHTC3 样板不替代该案例。
+- 用导出网表和组件分组建立有非空器件/引脚/导线的功能模块候选，独立核验端口闭包、器件库等价和适用工况。
+- 继续开展宿主隔离工程写入、保存重开、逐脚回读，再进入PCB布局、DRC和仿真闭环。

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import zipfile
@@ -13,6 +14,15 @@ import evidence_base as eb
 
 
 HEX64 = "0123456789abcdef"
+_REPARSE_POINT = 0x400
+
+
+def _is_link_or_reparse(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return path.is_symlink() or bool(getattr(info, "st_file_attributes", 0) & _REPARSE_POINT)
 
 
 def _path(path: Path, *, must_exist: bool = True) -> Path:
@@ -146,14 +156,132 @@ def bind(knowledge_root: Path, intake_path: Path, observation_path: Path) -> dic
     return result
 
 
+def _project_inventory(project_root: Path) -> list[dict]:
+    """Read a complete EPRJ3 tree without following or silently skipping links."""
+    root = _path(project_root)
+    if not root.is_dir():
+        raise ValueError("project path must be a directory")
+    rows = []
+    manifests = []
+    for directory, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        base = Path(directory)
+        for name in list(dirs):
+            item = base / name
+            if _is_link_or_reparse(item):
+                raise ValueError("project contains unsupported symlink or junction")
+        dirs[:] = sorted(dirs)
+        for name in sorted(files):
+            item = base / name
+            if _is_link_or_reparse(item) or not item.is_file():
+                raise ValueError("project contains unsupported symlink or non-file entry")
+            rel = item.relative_to(root).as_posix()
+            if item.suffix.lower() == ".eprj3":
+                if item.parent != root:
+                    raise ValueError("nested .eprj3 manifest is unsupported")
+                manifests.append(item)
+            rows.append({"relative_path": rel, "size": item.stat().st_size, "sha256": _sha256(item)})
+    if len(manifests) != 1:
+        raise ValueError("project root must contain exactly one .eprj3 manifest")
+    if not rows:
+        raise ValueError("project contains no files")
+    return sorted(rows, key=lambda row: row["relative_path"])
+
+
+def verify_project_snapshot(knowledge_root: Path, intake_path: Path, binding_path: Path,
+                            project_path: Path) -> dict:
+    """Revalidate intake, binding and current project bytes against the immutable record."""
+    for supplied in (knowledge_root, intake_path, binding_path, project_path):
+        if _is_link_or_reparse(Path(supplied).expanduser()):
+            raise ValueError("verification input symlink or junction unsupported")
+    knowledge_root = _path(knowledge_root)
+    intake_path = _path(intake_path)
+    binding_path = _path(binding_path)
+    project_root = _path(project_path)
+    intake = _read_json(intake_path)
+    if intake.get("kind") != "jlceda-project-intake" or intake.get("profile_id") != "jlceda-project-intake-v1":
+        raise ValueError("unsupported intake receipt")
+    if intake.get("schema_version") != 1:
+        raise ValueError("unsupported intake schema version")
+    project = intake.get("project")
+    snapshot = intake.get("snapshot")
+    if not isinstance(project, dict) or not isinstance(snapshot, dict):
+        raise ValueError("intake project or snapshot is malformed")
+    if _path(Path(project.get("root_path", ""))) != project_root:
+        raise ValueError("project path does not match intake receipt")
+    if project.get("format") != "eprj3-folder" or snapshot.get("status") != "snapshot-created" or snapshot.get("byte_stable") != "observed":
+        raise ValueError("intake is not a stable EPRJ3 snapshot")
+    record_id = snapshot.get("record_id")
+    record, archive = _record(knowledge_root, record_id)
+    source = intake.get("source")
+    metadata = record.get("metadata")
+    if not isinstance(source, dict) or not isinstance(metadata, dict):
+        raise ValueError("intake source or snapshot metadata is malformed")
+    if record.get("source_uri") != source.get("uri") or record.get("license") != source.get("license"):
+        raise ValueError("snapshot record/source identity mismatch")
+    expected_metadata = {"source_retrieval": source.get("retrieval"),
+                         "source_revision": source.get("source_revision"),
+                         "source_published_at": source.get("published_at")}
+    if any(metadata.get(key) != value for key, value in expected_metadata.items()):
+        raise ValueError("snapshot record/source metadata mismatch")
+    authoritative = _archive_inventory(record, archive)
+    if snapshot.get("archive_inventory_sha256") != record.get("metadata", {}).get("archive_inventory_sha256"):
+        raise ValueError("intake archive inventory identity mismatch")
+    files = snapshot.get("files")
+    if not isinstance(files, list) or not files:
+        raise ValueError("intake file list is missing")
+    intake_inventory = []
+    for row in files:
+        if not isinstance(row, dict) or not isinstance(row.get("relative_path"), str) or type(row.get("size")) is not int or not isinstance(row.get("sha256"), str):
+            raise ValueError("intake file list is malformed")
+        intake_inventory.append({"path": row["relative_path"], "size": row["size"], "sha256": row["sha256"]})
+    expected_intake_hash = eb.identity(files)
+    if snapshot.get("intake_file_list_sha256") != expected_intake_hash:
+        raise ValueError("intake file list hash mismatch")
+    if sorted(intake_inventory, key=lambda row: row["path"]) != sorted(authoritative, key=lambda row: row["path"]):
+        raise ValueError("intake file list does not match authoritative snapshot")
+    manifest = _path(Path(project.get("manifest_path", "")))
+    if manifest.parent != project_root or manifest.suffix.lower() != ".eprj3" or _sha256(manifest) != project.get("manifest_sha256"):
+        raise ValueError("project manifest identity mismatch")
+    current = _project_inventory(project_root)
+    current_inventory = [{"path": row["relative_path"], "size": row["size"], "sha256": row["sha256"]} for row in current]
+    if sorted(current_inventory, key=lambda row: row["path"]) != sorted(authoritative, key=lambda row: row["path"]):
+        raise ValueError("current project inventory does not match snapshot")
+    binding = _read_json(binding_path)
+    observation = binding.get("observation")
+    if not isinstance(observation, dict) or not isinstance(observation.get("path"), str):
+        raise ValueError("binding receipt has no observation source")
+    # Recompute the binding from its source report; a caller-editable receipt is not authority.
+    recomputed = bind(knowledge_root, intake_path, Path(observation["path"]))
+    if binding != recomputed:
+        raise ValueError("binding receipt does not match recomputed observation binding")
+    if binding.get("snapshot_record_id") != record_id or binding.get("coverage", {}).get("inventory_match") is not True:
+        raise ValueError("binding receipt snapshot identity mismatch")
+    return {"ok": True, "schema_version": 1, "kind": "jlceda-project-snapshot-verification",
+            "snapshot_record_id": record_id, "archive_inventory_sha256": snapshot["archive_inventory_sha256"],
+            "binding_sha256": _sha256(binding_path), "project_inventory_sha256": eb.identity(current_inventory),
+            "file_count": len(current), "verification": "bytes-and-binding-verified",
+            "limits": ["此检查仅验证字节快照与观察绑定；不认证观察语义、模块电气闭包、四层状态、DRC或工程功能。"]}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--knowledge-root", type=Path, required=True)
     parser.add_argument("--intake", type=Path, required=True)
-    parser.add_argument("--observation", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--observation", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--binding", type=Path)
+    parser.add_argument("--project", type=Path)
     args = parser.parse_args(argv)
     try:
+        verify_mode = args.binding is not None or args.project is not None
+        if verify_mode:
+            if args.binding is None or args.project is None or args.observation is not None or args.output is not None:
+                raise ValueError("verification requires --binding and --project only")
+            result = verify_project_snapshot(args.knowledge_root, args.intake, args.binding, args.project)
+            print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+            return 0
+        if args.observation is None or args.output is None:
+            raise ValueError("binding creation requires --observation and --output")
         output = _path(args.output, must_exist=False)
         if output.exists():
             raise ValueError("refusing to overwrite output")
@@ -175,7 +303,10 @@ def main(argv=None) -> int:
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as exc:
-        print(json.dumps({"ok": False, "error": type(exc).__name__, "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        message = str(exc)
+        if len(message) > 512:
+            message = message[:509] + "..."
+        print(json.dumps({"ok": False, "error": type(exc).__name__, "message": message}, ensure_ascii=False, sort_keys=True), file=sys.stderr)
         return 1
 
 

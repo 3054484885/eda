@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {open,realpath,lstat,readdir} from 'node:fs/promises';
 import {basename,dirname,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {requireDPath,parseEnvelope} from './probe.js';
 import {within} from './source-preflight.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
@@ -19,11 +20,14 @@ import type {BoundProject} from './source-context.js';
 
 async function main(){
  const args=process.argv.slice(2),options=new Map<string,string>();
- if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru|D:/project-folder --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]]; folder input requires exactly one root .eprj3 manifest');return;}
- for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--enet','--enet-profile','--target-bindings'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
+ if(args.length===1&&args[0]==='--help'){console.log('node build/source-endpoints-cli.js --input D:/sources/source.epru|D:/project-folder --page exact-page-uuid --kernel D:/build/eda_endpoint_cli.exe --output D:/reports/new.json [--components JSON-array-of-source-instance-IDs] [--enet D:/exports/source.enet --enet-profile strict-v1|observed-v2 [--target-bindings D:/inputs/targets.json]] [--knowledge-root D:/eda-agent/knowledge --intake D:/receipts/project-intake.json --binding D:/receipts/project-observation.binding.json]; folder input requires exactly one root .eprj3 manifest');return;}
+ for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--enet','--enet-profile','--target-bindings','--knowledge-root','--intake','--binding'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
  if(!['--input','--page','--kernel','--output'].every(k=>options.has(k)))throw new Error('Four explicit options required');
  if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')))throw new Error('ENET requires explicit profile and component selection');
  if(options.has('--target-bindings')&&!options.has('--enet'))throw new Error('Target bindings require ENET projection');
+ const provenanceOptions=['--knowledge-root','--intake','--binding'];
+ const provenanceCount=provenanceOptions.filter(k=>options.has(k)).length;
+ if(provenanceCount!==0&&provenanceCount!==provenanceOptions.length)throw new Error('Snapshot provenance requires knowledge root, intake and binding');
  const profile=options.get('--enet-profile');
  if(profile!==undefined&&profile!=='strict-v1'&&profile!=='observed-v2')throw new Error('Unsupported ENET profile');
  requireDPath(await realpath(process.cwd()));
@@ -43,6 +47,18 @@ async function main(){
  }else{
   sourceFile=await readSourceInput(requestedInput,16*1024*1024);
   project=observeBundle(basename(sourceFile.path),sourceFile.bytes);
+ }
+ let snapshotProvenance:null|Record<string,unknown>=null;
+ if(provenanceCount===provenanceOptions.length){
+  if(!projectRoot||!projectInventory)throw new Error('Snapshot provenance requires a complete EPRJ3 folder input');
+  const knowledgeRoot=requireDPath(options.get('--knowledge-root')!);
+  const intake=requireDPath(options.get('--intake')!);
+  const binding=requireDPath(options.get('--binding')!);
+  const verifier=requireDPath(resolve(dirname(fileURLToPath(import.meta.url)),'../../../scripts/bind_project_observation.py'));
+  const call=spawnSync('python',[verifier,'--knowledge-root',knowledgeRoot,'--intake',intake,'--binding',binding,'--project',projectRoot],{encoding:'utf8',timeout:15000,maxBuffer:4*1024*1024,windowsHide:true});
+  if(call.error||call.status!==0)throw new Error(`Snapshot provenance verification failed: ${(call.stderr||call.stdout||call.error?.message||'unknown').trim()}`);
+  try { const parsed=JSON.parse(call.stdout); if(!parsed||parsed.ok!==true)throw new Error('verifier returned non-success'); snapshotProvenance=parsed; }
+  catch(e){throw new Error(`Snapshot provenance verifier returned invalid JSON: ${e instanceof Error?e.message:String(e)}`);}
  }
  const enet=options.has('--enet')?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
  const targets=options.has('--target-bindings')?await readSourceInput(options.get('--target-bindings')!,4*1024*1024):null;
@@ -79,7 +95,7 @@ async function main(){
  await recheckSourceInput(binary);
  if(enet)await recheckSourceInput(enet);
  if(targets)await recheckSourceInput(targets);
- const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),
+ const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(snapshotProvenance?{snapshot_provenance:snapshotProvenance}:{}),...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),
   ...(moduleConnectivity?{module_connectivity:moduleConnectivity}:{}),kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}

@@ -49,6 +49,72 @@ class ProjectObservationBindingTests(unittest.TestCase):
         finally:
             td.cleanup(); kd.cleanup()
 
+    def _verified_fixture(self):
+        td, kd, knowledge, intake_path, observation_path = self._fixture()
+        intake = json.loads(intake_path.read_text(encoding="utf-8"))
+        project = Path(intake["project"]["root_path"])
+        binding_path = Path(td.name) / "binding.json"
+        binding_path.write_text(json.dumps(binding_module.bind(knowledge, intake_path, observation_path)), encoding="utf-8")
+        return td, kd, knowledge, intake_path, observation_path, binding_path, project
+
+    def test_snapshot_verification_recomputes_binding_and_current_directory(self):
+        td, kd, knowledge, intake_path, observation_path, binding_path, project = self._verified_fixture()
+        try:
+            result = binding_module.verify_project_snapshot(knowledge, intake_path, binding_path, project)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["file_count"], 2)
+            self.assertEqual(result["snapshot_record_id"], json.loads(intake_path.read_text())["snapshot"]["record_id"])
+            self.assertEqual(result["verification"], "bytes-and-binding-verified")
+        finally:
+            td.cleanup(); kd.cleanup()
+
+    def test_snapshot_verification_rejects_tampered_binding_receipt(self):
+        td, kd, knowledge, intake_path, observation_path, binding_path, project = self._verified_fixture()
+        try:
+            binding = json.loads(binding_path.read_text())
+            binding["snapshot_record_id"] = "0" * 64
+            binding_path.write_text(json.dumps(binding), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not match recomputed"):
+                binding_module.verify_project_snapshot(knowledge, intake_path, binding_path, project)
+        finally:
+            td.cleanup(); kd.cleanup()
+
+    def test_snapshot_verification_rejects_changed_missing_and_extra_project_files(self):
+        for mutation in ("changed", "missing", "extra"):
+            td, kd, knowledge, intake_path, observation_path, binding_path, project = self._verified_fixture()
+            try:
+                source = project / "notes.md"
+                if mutation == "changed": source.write_text("changed", encoding="utf-8")
+                elif mutation == "missing": source.unlink()
+                else: (project / "extra.bin").write_bytes(b"extra")
+                with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "current project inventory"):
+                    binding_module.verify_project_snapshot(knowledge, intake_path, binding_path, project)
+            finally:
+                td.cleanup(); kd.cleanup()
+
+    def test_snapshot_verification_rejects_wrong_record_kind(self):
+        td, kd, knowledge, intake_path, observation_path, binding_path, project = self._verified_fixture()
+        try:
+            record_id = json.loads(intake_path.read_text())["snapshot"]["record_id"]
+            with patch.object(binding_module.eb, "load_record", return_value=({"kind": "datasheet"}, Path("D:/unused"))):
+                with self.assertRaisesRegex(ValueError, "not an EPRJ3 project bundle"):
+                    binding_module.verify_project_snapshot(knowledge, intake_path, binding_path, project)
+        finally:
+            td.cleanup(); kd.cleanup()
+
+    def test_snapshot_verification_refuses_project_symlinks(self):
+        td, kd, knowledge, intake_path, observation_path, binding_path, project = self._verified_fixture()
+        try:
+            link = project / "linked.md"
+            try:
+                link.symlink_to(project / "notes.md")
+            except (OSError, NotImplementedError):
+                self.skipTest("filesystem does not permit symlink creation")
+            with self.assertRaisesRegex(ValueError, "symlink or non-file"):
+                binding_module.verify_project_snapshot(knowledge, intake_path, binding_path, project)
+        finally:
+            td.cleanup(); kd.cleanup()
+
     def test_changed_observation_inventory_is_rejected(self):
         td, kd, knowledge, intake_path, observation_path = self._fixture()
         try:

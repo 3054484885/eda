@@ -6,6 +6,8 @@
 
 TypeScript复用BoundProject、sourceBindings与现有实例/符号关联，调用者必须显式选择唯一SCH_PAGE UUID。`source-endpoints-cli.js --input` 可接收单文件EPRU或完整EPRJ3文件夹：文件夹要求根目录恰有一个manifest，经既有有界、拒绝符号链接的inventory后调用同一 `observeProject`、端点准备、C++内核及模块消费者；处理后复查全目录文件集合和字节。输出不得位于输入工程内。不会按文档顺序选择图页，也不另建源解析器。
 
+当输入是完整EPRJ3文件夹时，可同时提供 `--knowledge-root`、`--intake` 和 `--binding`。CLI 会在调用C++内核前启动 `scripts/bind_project_observation.py` 的验证模式，重新核对不可变 record、归档 inventory、intake 文件清单、binding 来源报告以及当前目录逐文件字节；任一不一致都会拒绝且不创建输出。验证成功只把 `snapshot_provenance` 写入报告，仍不认证观察语义、模块电气闭包或宿主工程正确性。旧EPRU入口仍可不带这些参数运行。
+
 C++20内核v1保持整数平移；v2先独立归一实例原点、符号局部点和导线的Y轴，再在Y向上坐标系对局部点执行0/90/180/270度逆时针旋转，最后平移。原始坐标单位为sch-raw-0.01inch。精确比较端点与水平/垂直线段内部，二者分开。
 
 格式依据为项目本地easyeda-format技能的REFERENCE/ty-axis-direction、SCH_PAGE/component及SYMBOL/pin文档：缺失轴标记按down，旋转不随轴转换改值。原始字段、默认依据及来源行保留。符号PIN原点是否就是宿主电气连接位置仍为candidate-unverified，尚无真实宿主对照，不能从命中数证明此解释正确。
