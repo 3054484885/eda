@@ -58,3 +58,5 @@ DocEDA、Hardware Descriptions 提供结构/来源分离与比较方向；此包
 在加载项目环境后，从全新 D 盘输出路径启动 `node adapters/jlceda/build/owned-project-export-launch.js SOURCE.eprj3 REQUEST.json RUNTIME_ROOT FRESH_OUTPUT_ROOT`。请求采用 `owned-project-export-request` 合同，以当前实现的校验为准。入口接受完整 EPRJ3 工程的 manifest 路径；监督器读取兄弟目录并在隔离副本上调用官方宿主导出。退出码 2 表示捕获待验，1 表示未完成；不可用退出码 2 宣称工程验证通过。清理证据和源摘要检查通过后，以独占创建交付 `project-archive.epro2`；监督器记录相对路径、实际字节数和 SHA-256。下一步使用 `scripts/epro2_source.py` 检查归档，随后通过 `source-endpoints-cli` 读取未修改的 EPRU。
 
 真实带线样本归档 35,925 字节，严格解包 3 项。用同一隔离宿主会话返回的 ENET 与 EPRU 对账：2 个器件身份候选、4 个引脚编号候选、2 条导出内部网、0 条导出边界网；源导线网名逐脚 4 条相等、0 条不同。两个器件的 DEVICE 均显式引用各自的 SYMBOL 和 FOOTPRINT，6 个文档均在归档中解析到。历史重开 ENET 得到相同选中子图计数。宿主是两次稳定采样，未提供原子快照；结果不证明全部工程语义、同次保存持久性、目标库可写、目标工程重建或 DRC。
+
+`owned-project-export-request` 可显式添加布尔字段 `archiveOnly: true`，采样工程树与活动原理图页、核对导出前后的项目和标签身份，回执标记 `archive-context-only` 与 `netlist_scope: not-run`。该模式适用于还未绑定可用器件库的原理图候选，只获取 EPRO2，不产生逐脚 ENET 或 DRC 证据。省略该字段保留原双采样网表门禁；其它值无效。两种模式都要求原始工程及隔离副本的文件字节保持不变，宿主重写清单也会被拒绝。

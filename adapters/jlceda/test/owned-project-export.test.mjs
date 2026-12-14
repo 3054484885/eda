@@ -33,3 +33,16 @@ test('project export result verifies exact bytes, sha, identity, and read-only s
    {...valid,file:{...valid.file,name:'project.zip'}}
  ]) assert.throws(()=>validateProjectExportResult(bad,request));
 });
+
+test('archive-only is explicit and matching wrong identity is never accepted',()=>{
+ const archive={...request,archiveOnly:true};
+ assert.deepEqual(validateProjectExportRequest(archive,page),archive);
+ assert.throws(()=>validateProjectExportRequest({...archive,archiveOnly:false},page));
+ assert.throws(()=>validateProjectExportRequest({...archive,archiveOnly:'true'},page));
+ const wrong={...valid.before,parentProjectUuid:'c'.repeat(64)};
+ assert.throws(()=>validateProjectExportResult({...valid,request:archive,before:wrong,after:wrong},archive));
+ assert.equal(validateProjectExportResult({...valid,request:archive},archive).toString(),'abc');
+ const reordered={archiveOnly:true,maxBytes:archive.maxBytes,page:{page_uuid:page.page_uuid,project_uuid:page.project_uuid},kind:archive.kind,schema_version:1};
+ assert.equal(validateProjectExportResult({...valid,request:reordered},archive).toString(),'abc');
+ assert.throws(()=>validateProjectExportResult({...valid,request:{...reordered,maxBytes:31}},archive));
+});

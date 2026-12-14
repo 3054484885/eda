@@ -85,3 +85,15 @@ test('explicit empty baseline requires three stable samples and a truly empty pr
  await assert.rejects(readOwnedPage(drift.api,request,{allowEmpty:true}),/changed between samples/);
  for(const bad of [{allowEmpty:'true'},{allowEmpty:true,skip:true}])await assert.rejects(readOwnedPage(empty().api,request,bad),/option/);
 });
+
+test('archive context preserves owner and tab checks without calling electrical APIs', async()=>{
+ const f=fixture();
+ f.api.sch_PrimitiveComponent.getAll=f.api.sch_Netlist.getNetlist=async()=>assert.fail('electrical read called');
+ const r=await readOwnedPage(f.api,request,{archiveContextOnly:true});
+ assert.deepEqual(f.calls,[request.page_uuid]);
+ assert.equal(r.scope,'archive-context-only');assert.equal(r.netlist_scope,'not-run');
+ assert.equal('netlist' in r,false);assert.equal('samples' in r,false);assert.equal(r.engineering_verified,false);
+ const drift=fixture();drift.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...r.after,tabId:'other'});
+ await assert.rejects(readOwnedPage(drift.api,request,{archiveContextOnly:true}),/Active context changed/);
+ await assert.rejects(readOwnedPage(f.api,request,{archiveContextOnly:true,allowEmpty:true}),/option/);
+});

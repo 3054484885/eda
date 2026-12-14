@@ -88,7 +88,7 @@ export async function invokeReadOnlyHandshake(
   try {
     const code = exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
-      : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
+      : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true} : {}) + ');' +
       'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ');return page;'
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
     const expression = build({code, args: page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
@@ -108,8 +108,10 @@ export async function invokeReadOnlyHandshake(
       const result: unknown = JSON.parse(value.reply.json);
       if (!object(result) || !object(result.project) || result.project.uuid !== page.project_uuid ||
           !object(result.after) || result.after.uuid !== page.page_uuid || result.after.parentProjectUuid !== page.project_uuid ||
-          result.stability !== 'two-consecutive-samples-equal' || result.design_write !== 'not-run' || result.engineering_verified !== false ||
-          !Array.isArray(result.samples) || result.samples.length !== 2)
+          result.design_write !== 'not-run' || result.engineering_verified !== false ||
+          (archiveRequest?.archiveOnly === true
+            ? result.scope !== 'archive-context-only' || result.netlist_scope !== 'not-run' || 'netlist' in result || 'samples' in result
+            : result.stability !== 'two-consecutive-samples-equal' || !Array.isArray(result.samples) || result.samples.length !== 2))
         throw new Error('Page read result identity or stability missing');
       payload = result;
       if (exportRequest) validateLibraryExportResult(result.library_export, exportRequest);
@@ -118,6 +120,8 @@ export async function invokeReadOnlyHandshake(
         if (object(exported?.file) && exported.file.sha256 === null && typeof exported.file.base64 === 'string')
           exported.file.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.file.base64, 'base64')).digest('hex');
         validateProjectExportResult(exported, archiveRequest);
+        if (exported.before.tabId !== (result.after as Record<string, unknown>).tabId)
+          throw new Error('Project export tab differs from the observed page');
       }
       } catch (error) {
         throw Object.assign(error instanceof Error ? error : new Error(String(error)), {observation: {ack, frame: value}});

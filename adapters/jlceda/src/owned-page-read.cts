@@ -6,8 +6,8 @@ type Api = {
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
 };
-export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string}, options: {allowEmpty?: boolean} = {}) {
-  if(Object.keys(options).some(k=>k!=='allowEmpty') || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean'))
+export async function readOwnedPage(api: Api, request: {project_uuid: string; page_uuid: string}, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
@@ -49,6 +49,11 @@ export async function readOwnedPage(api: Api, request: {project_uuid: string; pa
       throw new Error('Active context changed');
     return d;
   };
+  if (options.archiveContextOnly) {
+    const after = await check();
+    return {schema_version: 1, scope: 'archive-context-only', design_write: 'not-run', project, after,
+      netlist_scope: 'not-run', engineering_verified: false};
+  }
   const sample = async () => {
   const before = await check();
   const components = copy(await api.sch_PrimitiveComponent.getAll('part', false));
