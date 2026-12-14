@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.4-COVERAGE-AUDIT",
+  "title": "RA6E2 EPRJ3 全工程覆盖审查",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "只读审查完整 RA6E2.eprj3 快照的 sibling source 文件、工程清单、原理图层次与本轮 ENET emitted 范围。",
+  "work_completed": [
+    "固定完整工程快照包含 21 个文件：RA6E2.eprj3、sch/Schematic1/P1.esch2、sch/Schematic2/P1.esch2、两份 ecfg、两份 simulation sch、4 份 PCB、Panel1 及 6 个图片/说明文件；原件与隔离副本库存一致。",
+    "manifest profile 记录 2 个 board、2 个 schematic、2 个 schematic sheet、4 个 PCB、2 个 simulation schematic、2 个 simulation、1 个 panel。",
+    "Schematic1/P1 的 source page UUID 为 e6a2528e624140759706b28dea1a71e6，Schematic2/P1 的 source page UUID 为 7981a0a73859af77；两者分别属于 board 0d6fdceced7bb345 与 bba5797d971f7fd8。",
+    "本轮真实 ENET/census 绑定 page e6a2528e624140759706b28dea1a71e6，scope=one-emitted-enet-export；未发现同次证据把 page 7981a0a73859af77 或其 board 的数据纳入该 ENET。"
+  ],
+  "problems": [
+    "本轮 ENET 只能证明 Schematic1/P1 emitted 范围；工程清单中的第二个原理图页、两个 simulation schematic、多个 PCB 和 panel 不在本轮拓扑覆盖证明内。",
+    "EPRJ3 manifest 的存在与 sibling 文件库存只能证明文件存在和身份，不能证明宿主导出跨所有页面，也不能证明导出包含隐藏网络、层次块或仿真数据。",
+    "因此不能将 topology_passed_within_emitted_enet 升级为 design-wide coverage 或全工程 validated。"
+  ],
+  "solutions": [
+    "将 coverage 明确分成 inventory-complete 与 emitted-netlist-coverage；不使用文件计数推断电气覆盖。",
+    "候选阶段保留 design_wide_coverage=unverified、assessment.scope=emitted-only；要求后续对第二 schematic page 和所有适用层次/板级关系取得同次导出或覆盖见证。"
+  ],
+  "validation": [
+    "读取固定 RA6E2.eprj3 manifest；确认 profile 中 2 boards、2 schematics、2 sheets、4 pcbs、2 simulations、2 simSchematics、1 panel。",
+    "读取 pre-launch-source-inventory.json；原件与副本各 21 个文件，路径、字节数和 SHA-256 一致。",
+    "读取 scoped-endpoint-census.json；page_uuid=e6a2528e624140759706b28dea1a71e6，project_export_component_count=35，enet_sha256=dc6053829491303732dc43f451faaad10a583ebe38437756240a18d3f8b5e0e4，design_wide_coverage=unverified。",
+    "本审查为 AI/data review，不是人工工程签核、DRC/ERC 或制造认证。"
+  ],
+  "remaining_limits": [
+    "未启动宿主获取第二原理图页或全工程 ENET；未执行 EDA 写入、保存重开、新进程回读。",
+    "仿真文件和 PCB 文件的存在不代表其与 Schematic1/P1 的电气关系已导出或已验证。"
+  ],
+  "research_basis": [
+    "Hardware Descriptions：保留源结构、修订与适配范围；不能用结构库存替代语义/电气覆盖证明。",
+    "DocEDA：文档、图形、参数和拓扑分层关联；本审查只确认源层次与拓扑导出边界，不宣称自动识别。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-ENDPOINT-CENSUS.md",
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-QA-REVIEW.md"
+  ],
+  "next_goals": [
+    "获得同一 project/revision 下覆盖 Schematic2/P1 及适用层次页面的可复现 ENET 或宿主导出范围证明。",
+    "在覆盖证明前保持 A1.4 blocked 和 candidate emitted-only。"
+  ]
+}

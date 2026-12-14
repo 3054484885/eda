@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NEXT-STAGE-EXECUTION-PLAN",
+  "title": "M4.1 下一阶段执行规划：来源闭包与依赖准入",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "把 M4.1-A1.3/A1.5/A1.6 的 emitted-only 候选推进到 A1.4 来源 locator 与覆盖范围审计，再决定是否进入 M4.1-B；不进行 EDA 写入或板级验收。",
+  "work_completed": [
+    "确认当前 U1/H2 候选仅在固定 emitted ENET 范围内通过身份、精确脚覆盖、8 条内部网和外部边界观察。",
+    "确认候选派生合同、失败关闭测试和 AI review 已完成，但 engineering_verified 仍为 false。",
+    "将下一阶段拆为 N1 来源 locator/覆盖审计、N2 候选冻结、N3 独立复核发布、N4 目标库依赖闭包和 N5 迁移门。"
+  ],
+  "problems": [
+    "U1/H2 source primitive 的 Footprint locator 尚未从 EPRJ3 原始层闭合。",
+    "ENET 尚不能证明完整 EPRJ3 所有页、层次块和隐藏网络覆盖。",
+    "空 net 值、未观测和 unresolved 状态不能解释为人工确认 NC。"
+  ],
+  "solutions": [
+    "把 primitive-level locator、DEVICE META 和 ENET 属性分层核对，只接受能回到原始 source 节点的 locator。",
+    "枚举完整 EPRJ3 文件与页结构，和宿主运行捕获及 ENET 产生上下文做覆盖对照；无法证明时保持 unverified。",
+    "继续使用 candidate/blocked/unknown 状态和反例拒绝，禁止由哈希、测试或 AI review 升级工程验证。"
+  ],
+  "next_goals": [
+    "完成 U1/H2 全部 primitive 的 source locator 精确解析。",
+    "完成 EPRJ3 全工程范围与 ENET emitted 范围审计。",
+    "根据 N1 结果更新 A1.4 blocker 并冻结新的候选证据包。",
+    "A1 准入无 blocker 后再进入 M4.1-B 目标库依赖闭包；否则记录 blocker 并请求真实来源输入。",
+    "每个节点完成 progress JSON/Markdown、验证、清理、提交、推送和远端 SHA 核对。"
+  ],
+  "validation": [
+    "本规划已对照 docs/architecture/m4.1-cross-project-module-readback.md、docs/architecture/m4.1-next-work-package-plan.md、docs/knowledge/README.md、docs/knowledge/architecture.md 和 docs/development/governance.md。",
+    "本规划不构成 EDA 写入成功、仿真/DRC/DFM 通过、检索准确率、手册抽取准确率或工业认证。"
+  ],
+  "remaining_limits": [
+    "A1.4 尚未通过；A1 与 B 仍未关闭。",
+    "当前候选只覆盖 emitted ENET 证据，design-wide coverage 未验证。",
+    "四层电源开源项目尚未作为本节点输入，板级 intake 仍待单独建立。"
+  ],
+  "research_basis": [
+    "DocEDA：分层表示与 locator 回链用于 N1/N2 的来源证据图。",
+    "MuaLLM：后续混合检索和回到原图原文的证据原则。",
+    "BEIR：后续冻结 qrels 与盲测，不把未标注候选判为负例。",
+    "Lost in the Middle：后续证据位置、长度和干扰实验。",
+    "Hardware Descriptions：后续厂商适配器与公共字段层分离。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-ENDPOINT-CENSUS.md",
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-QA-REVIEW.md",
+    "docs/progress/2026-12-15-M4.1-A1.5-A1.6-REVIEW.md",
+    "adapters/jlceda/src/scoped-topology-candidate.ts"
+  ]
+}
