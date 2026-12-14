@@ -6,6 +6,7 @@ import {observeBundle} from '../build/source-bundle.js';
 import {sourceBindings} from '../build/source-context.js';
 import {observeModulePackages} from '../build/source-module-package.js';
 import {resolvePackageWitnesses} from '../build/source-package-witness.js';
+import {compareBoundPackageLibrary} from '../build/source-package-library-binding.js';
 import {observeProject} from '../build/source-project.js';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -210,4 +211,28 @@ test('omitting a requested property cannot conceal wrong inherited Source and ne
  const n=JSON.parse(f.observation.immediate.netlist);n.components.new.props.Value='1k';
  f.observation.immediate.netlist=JSON.stringify(n);
  assert.throws(()=>verifyLibraryImportEvidence(f.request,f.observation),/template property mismatch/);
+});
+
+
+test('folder axis conversion compares nonzero, paired-null and malformed coordinates on both sides',()=>{
+ const f=fixture(),page=f.request.page.page_uuid,input={request:f.request,observation:f.observation};
+ const target=f.targetText().replace('"partId":"Part.1","x":0,"y":0','"partId":"Part.1","x":0,"y":9');
+ // PIN geometry is part of the original library comparison, so test the folder
+ // projection independently of the separate original import verifier.
+ const verified=verifyLibraryImportEvidence(input.request,input.observation);
+ const symbolize=(x,y)=>{const item=verified.libraries.find(l=>l.binding.docType==='SYMBOL');
+  return {...verified,libraries:verified.libraries.map(l=>l!==item?l:{...l,target:{...l.target,rows:l.target.rows.map(r=>
+   r.type==='PIN'?{...r,data:{...r.data,y:9}}:r.id==='pin-name'?{...r,data:{...r.data,x,y}}:r)}})};};
+ const find=p=>sourceBindings(p).find(b=>b.uuid===page).observation.documents;
+ const local=(x,y,axis='up',pinY=-9)=>find(folderProject(target,page,{includeLibraries:true,edit:(type,data)=>{
+  if(type==='PIN')return {...data,y:pinY,yAxisDirection:axis};
+  if(type==='ATTR'&&data.key==='Pin Name')return {...data,x,y,yAxisDirection:axis};
+  return data;
+ }}));
+ assert.doesNotThrow(()=>compareBoundPackageLibrary(local(2,-4),symbolize(2,4)));
+ assert.doesNotThrow(()=>compareBoundPackageLibrary(local(null,null),symbolize(null,null)));
+ assert.throws(()=>compareBoundPackageLibrary(local(2,-4,'up',9),symbolize(2,4)),/SYMBOL declarations differ/);
+ for(const [x,y,archiveY] of [[null,4,-4],[2,null,null],[undefined,4,-4]]){
+  assert.throws(()=>compareBoundPackageLibrary(local(x,y),symbolize(x,archiveY)),/Unsupported library axis coordinate/);
+ }
 });

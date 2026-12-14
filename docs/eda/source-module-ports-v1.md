@@ -14,7 +14,7 @@
 
 ## 导入记录支持的封装候选
 
-`--package-witnesses` 只用于显式 `--components`，不可和模块发现同时使用。输入为 `{"schema_version":1,"kind":"jlceda-import-package-witness-inputs","witnesses":[{"request":原始请求,"observation":原始观测}]}`，上限 32 条、16 MiB。CLI 重新执行原始记录校验，并要求页、实例及部件声明一致；序列化的成功摘要不能替代输入。对 `.epru`，继续要求绑定输入与目标导出的 SHA-256 一致。对完整 `.eprj3` 文件夹，要求绑定 `.esch2` 内存在所选的 DEVICE、SYMBOL、FOOTPRINT 三份文档，并逐 ID 核对行内容和文档头；忽略文档头 `client` 和行 `ticket` 的容器差异，其他头字段和行外壳仍对账。对于实测符号轴差异，按显式 `up`/`down` 统一 CANVAS、PIN、ATTR、RECT 的受支持表示；零 CANVAS 纵向原点、旋转缺省或 0/180；无坐标 ATTR 仅当 x/y 均为 null 时保留该状态。遇到缺库、删除记录、未知轴字段组合或内容不一致则拒绝。报告保留授权记录对应的导出哈希、实际绑定的文件哈希以及证据范围。
+`--package-witnesses` 只用于显式 `--components`，不可和模块发现同时使用。输入为 `{"schema_version":1,"kind":"jlceda-import-package-witness-inputs","witnesses":[{"request":原始请求,"observation":原始观测}]}`，上限 32 条、16 MiB。CLI 重新执行原始记录校验，并要求页、实例及部件声明一致；序列化的成功摘要不能替代输入。对 `.epru`，继续要求绑定输入与目标导出的 SHA-256 一致。对完整 `.eprj3` 文件夹，要求绑定 `.esch2` 内存在所选的 DEVICE、SYMBOL、FOOTPRINT 三份文档，并逐 ID 核对行内容和文档头；忽略文档头 `client` 和行 `ticket` 的容器差异，其余文档头数据字段和普通行外壳仍对账；不比较 DOCHEAD 行外壳。对于实测符号轴差异，按显式 `up`/`down` 统一 CANVAS、PIN、ATTR、RECT 的受支持表示；换轴时两侧都要符合坐标合同：CANVAS 原点为 (0,0)，旋转缺省或 0/180，ATTR 的 x/y 同为有限数或同为 null；无轴的常规对账不推断几何合法性。隐式轴只接受出现在官方导出侧。遇到缺库、删除记录、未知轴字段组合或内容不一致则拒绝。报告保留授权记录对应的导出哈希、实际绑定的文件哈希以及证据范围。
 
 有效记录可以为所选实例报告 `recorded-import-witness` 封装候选，原始 `Footprint:null` 保留。`reported_project_uuid` 是记录自报值。运行时不会因此认证宿主、工程身份、记录新鲜度或保存状态；证据不会授权保存，也不验证物理引脚映射或模块电气有效性。
 
