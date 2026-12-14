@@ -84,3 +84,44 @@ test('whole-module preflight rejects implicit reassignment of an already connect
  const clean=observed();assert.equal(verify(clean.before,clean.before,clean.oldWires,clean.oldWires,clean.plan,[],true).status,
   'module-baseline-pin-coverage-matched');
 });
+
+function boundaryFixture(){
+ const f=fixture();
+ f.candidate.provenance.boundary_ports=[{netId:'n',name:'SIGNAL',external_pins:[{sourceRef:'J1',pin:'1'}]}];
+ f.boundaries=[{mode:'existing-pin',netId:'n',targetNet:'INPUT',anchor:{primitiveId:'foreign-primitive',
+  uniqueId:'foreign-uid',designator:'J8',device:'device',libraryUuid:'library',pin:'2',x:400,y:0}}];
+ f.routes.push({netId:'n',from:{componentId:'c4',pin:'1'},to:{boundaryNetId:'n'},points:[[300,0],[400,0]]});
+ return f;
+}
+const boundaryPlan=f=>prepare(f.candidate,f.bindings,f.routes,f.context,f.boundaries);
+test('explicit existing-pin binding renames the full route graph and retains historical members as evidence only',()=>{
+ const f=boundaryFixture(),p=boundaryPlan(f);
+ assert.deepEqual(p.connections.at(-1).to,{uniqueId:'foreign-uid',designator:'J8',device:'device',pin:'2'});
+ assert.ok(p.connections.every(c=>c.net==='INPUT'));
+ assert.ok(p.pinIntents.filter(x=>x.net).every(x=>x.net==='INPUT' && x.uniqueId!=='foreign-uid'));
+ assert.deepEqual(p.boundaryBindings[0].sourcePort.external_pins,[{sourceRef:'J1',pin:'1'}]);
+ assert.equal(p.write_authorized,false);
+ p.boundaryBindings[0].sourcePort.external_pins[0].pin='changed';
+ assert.equal(f.candidate.provenance.boundary_ports[0].external_pins[0].pin,'1');
+});
+test('a single module pin requires an actual planned segment to its declared anchor',()=>{
+ const f=boundaryFixture();
+ f.candidate.connectivity.components=f.candidate.connectivity.components.slice(-1);
+ f.candidate.connectivity.connections=f.candidate.connectivity.connections.slice(-1);
+ f.bindings=f.bindings.slice(-1);f.routes=f.routes.slice(-1);
+ assert.equal(boundaryPlan(f).connections.length,1);
+ f.routes=[];assert.throws(()=>boundaryPlan(f),/exactly one explicit route/);
+});
+test('boundary graph rejects absent, wrong, stale, duplicated and implicit bindings',()=>{
+ for(const [alter,error] of [
+  [f=>{f.boundaries=[];},/one explicit binding/],
+  [f=>{f.boundaries[0].mode='hierarchical';},/port or mode/],
+  [f=>{f.boundaries[0].anchor.uniqueId='gge0';},/module-owned/],
+  [f=>{f.boundaries[0].anchor.x=405;},/geometry mismatch/],
+  [f=>{f.routes.at(-1).to={boundaryNetId:'other'};},/explicit route boundary/],
+  [f=>{f.routes.pop();},/exactly one explicit route/],
+  [f=>{f.routes.push({netId:'n',from:{componentId:'c3',pin:'1'},to:{boundaryNetId:'n'},points:[[200,0],[400,0]]});},/exactly one explicit route/],
+  [f=>{f.candidate.connectivity.nets.push({id:'other',name:'INPUT'});},/Duplicate effective target net name/],
+  [f=>{f.candidate.provenance.boundary_ports.push({...f.candidate.provenance.boundary_ports[0]});f.boundaries.push({...f.boundaries[0]});},/Duplicate boundary port/],
+ ]){ const f=boundaryFixture();alter(f);assert.throws(()=>boundaryPlan(f),error); }
+});

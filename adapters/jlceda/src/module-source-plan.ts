@@ -8,10 +8,14 @@ export type SourceBinding = {componentId: string; source: {
   primitiveId: string; designator: string; properties: {Device: string; 'Unique ID': string};
   pins: Array<{pinNumber: string; x: number; y: number}>;
 }};
-export type ModuleRoute = {netId: string; from: {componentId: string; pin: string};
-  to: {componentId: string; pin: string}; points: number[][]};
+export type ModuleRouteEndpoint = {componentId: string; pin: string} | {boundaryNetId: string};
+export type ModuleRoute = {netId: string; from: ModuleRouteEndpoint;
+  to: ModuleRouteEndpoint; points: number[][]};
+export type ModuleBoundaryBinding = {mode: 'existing-pin'; netId: string; targetNet: string;
+  anchor: {primitiveId: string; uniqueId: string; designator: string; device: string; libraryUuid: string;
+    pin: string; x: number; y: number}};
 export function prepareModuleSourcePlan(candidate: Candidate, bindings: SourceBinding[], routes: ModuleRoute[],
-  context: {projectId: string; pageId: string; schematicName: string; pageName: string}) {
+  context: {projectId: string; pageId: string; schematicName: string; pageName: string}, boundaryBindings: ModuleBoundaryBinding[] = []) {
   const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && !/[\u0000-\u001f]/u.test(v);
   const key = (id: string, pin: string) => JSON.stringify([id, pin]);
   function requireValue(condition: unknown, message: string): asserts condition {if (!condition) throw Error(message);}
@@ -22,7 +26,9 @@ export function prepareModuleSourcePlan(candidate: Candidate, bindings: SourceBi
     'Module and target context mismatch');
   requireValue(Array.isArray(c.components) && c.components.length > 0 && Array.isArray(c.nets) &&
     Array.isArray(c.connections) && Array.isArray(bindings) && Array.isArray(routes), 'Incomplete module inventory');
-  requireValue(candidate.provenance?.boundary_ports?.length === 0, 'External boundary ports require explicit host boundary support');
+  const ports = candidate.provenance?.boundary_ports;
+  requireValue(Array.isArray(ports) && Array.isArray(boundaryBindings) && ports.length === boundaryBindings.length,
+    'Every external boundary port requires one explicit binding');
   unique(c.components.map(v => v.id), 'component'); unique(c.components.map(v => v.ref), 'reference');
   unique(c.nets.map(v => v.id), 'net'); unique(c.nets.map(v => v.name), 'net name');
   unique(bindings.map(v => v.componentId), 'binding');
@@ -63,11 +69,39 @@ export function prepareModuleSourcePlan(candidate: Candidate, bindings: SourceBi
     state.netId = connection.netId; net.add(k);
   }
   for (const state of states.values()) requireValue(state.netId || state.disposition, 'Unknown pin intent');
-  // A route set must form one graph for every entire net, not merely touch its pins.
+  const boundaryKey = (id: string) => JSON.stringify([id]);
+  const anchors = new Map<string, ModuleBoundaryBinding>();
+  unique(ports.map(p => p.netId), 'boundary port');
+  unique(boundaryBindings.map(b => b.netId), 'boundary binding');
+  for (const b of boundaryBindings) {
+    const a = b.anchor, port = ports.find(p => p.netId === b.netId);
+    const net = c.nets.find(n => n.id === b.netId), set = members.get(b.netId);
+    requireValue(b.mode === 'existing-pin' && port && net && port.name === net.name && set?.size &&
+      Array.isArray(port.external_pins) && port.external_pins.length > 0, 'Invalid external boundary port or mode');
+    requireValue(a && [a.primitiveId, a.uniqueId, a.designator, a.device, a.libraryUuid, a.pin].every(text) &&
+      !bindings.some(({source: s}) => s.primitiveId === a.primitiveId || s.properties['Unique ID'] === a.uniqueId || s.designator === a.designator) &&
+      [a.x, a.y].every(v => Number.isFinite(v) && v % 5 === 0) &&
+      typeof b.targetNet === 'string' && /^[A-Z][A-Z0-9_]{0,47}$/.test(b.targetNet), 'Invalid or module-owned target anchor');
+    anchors.set(b.netId, b);
+    set.add(boundaryKey(b.netId));
+  }
+  unique(boundaryBindings.map(b => key(b.anchor.uniqueId, b.anchor.pin)), 'target anchor pin');
+  const netName = (id: string) => anchors.get(id)?.targetNet ?? c.nets.find(n => n.id === id)!.name;
+  unique(c.nets.map(n => netName(n.id)), 'effective target net name');
+  const resolveEndpoint = (p: ModuleRouteEndpoint, netId: string) => {
+    if (p && 'boundaryNetId' in p) {
+      requireValue(Object.keys(p).length === 1 && p.boundaryNetId === netId && anchors.has(netId), 'Invalid explicit route boundary');
+      return [boundaryKey(netId), anchors.get(netId)!.anchor] as const;
+    }
+    requireValue(p && text(p.componentId) && text(p.pin), 'Invalid module route endpoint');
+    const k = key(p.componentId, p.pin);
+    return [k, pins.get(k)] as const;
+  };
+  // A route set must form one graph for every entire net, including its explicit anchor.
   const edges = new Map(c.nets.map(n => [n.id, [] as Array<[string, string]>]));
   const connections = routes.map(r => {
-    const fk = key(r.from.componentId, r.from.pin), tk = key(r.to.componentId, r.to.pin);
-    const from = pins.get(fk), to = pins.get(tk), net = c.nets.find(n => n.id === r.netId);
+    const [fk, from] = resolveEndpoint(r.from, r.netId), [tk, to] = resolveEndpoint(r.to, r.netId);
+    const net = c.nets.find(n => n.id === r.netId);
     requireValue(net && from && to && fk !== tk && members.get(r.netId)?.has(fk) && members.get(r.netId)?.has(tk),
       'Route endpoint outside net');
     requireValue(Array.isArray(r.points) && r.points.length >= 2 && r.points.length <= 100 && r.points.every(p =>
@@ -79,14 +113,16 @@ export function prepareModuleSourcePlan(candidate: Candidate, bindings: SourceBi
       requireValue((a[0] === b[0]) !== (a[1] === b[1]), 'Route must be orthogonal and nonzero');
     }
     edges.get(r.netId)!.push([fk, tk]);
-    const endpoint = ({x, y, ...p}: NonNullable<typeof from>) => p;
+    const endpoint = ({uniqueId, designator, device, pin}: NonNullable<typeof from>) => ({uniqueId, designator, device, pin});
     return {projectId: context.projectId, schematicName: context.schematicName, pageName: context.pageName,
-      from: endpoint(from), to: endpoint(to), net: net.name, points: r.points.map(p => [...p])};
+      from: endpoint(from), to: endpoint(to), net: netName(net.id), points: r.points.map(p => [...p])};
   });
   for (const [netId, set] of members) {
     requireValue(set.size >= 2, 'Singleton net requires boundary or label support');
     const pairs = edges.get(netId)!, visited = new Set<string>([set.values().next().value!]);
     unique(pairs.map(p => [...p].sort().join('|')), 'route edge');
+    if (anchors.has(netId)) requireValue(pairs.filter(p => p.includes(boundaryKey(netId))).length === 1,
+      'Boundary anchor must have exactly one explicit route');
     let changed = true;
     while (changed) {changed = false; for (const [a, b] of pairs) {
       if (visited.has(a) && !visited.has(b)) {visited.add(b); changed = true;}
@@ -96,12 +132,15 @@ export function prepareModuleSourcePlan(candidate: Candidate, bindings: SourceBi
   }
   const pinIntents = [...pins].map(([k, p]) => {
     const state = states.get(k)!;
-    return {...p, net: state.netId ? c.nets.find(n => n.id === state.netId)!.name : '',
+    return {...p, net: state.netId ? netName(state.netId) : '',
       disposition: state.netId ? 'connected' : 'unconnected'};
   });
   return {schema_version: 1, kind: 'module-source-execution-candidate', context: {...context},
-    connections, pinIntents, write_authorized: false, engineering_verified: false,
+    connections, pinIntents,
+    boundaryBindings: boundaryBindings.map(b => ({mode: b.mode, netId: b.netId, targetNet: b.targetNet,
+      anchor: {...b.anchor}, sourcePort: JSON.parse(JSON.stringify(ports.find(p => p.netId === b.netId)))})),
+    write_authorized: false, engineering_verified: false,
     limits: ['Already placed instances only; library/package equivalence is not established.',
-      'No obstacle, junction, foreign-net, ERC, NC-marker or external boundary acceptance.',
+      'Boundary bindings specify intent only; no host membership, physical join, obstacle, junction, ERC or NC-marker acceptance.',
       'Bindings are supplied observations; executor must reread every instance before any mutation.']};
 }
