@@ -18,6 +18,9 @@ export interface ScopedTopologyCandidateInput {
   };
   primitive_ids: readonly string[];
   logical_ids: readonly string[];
+  source_locators: ReadonlyArray<{primitive_id:string; coverage:'exact'|'partial'|'unknown'; locator?: {path:string; sha256:string; document_uuid:string; document_type:string; atom_id:string; line:number}}>;
+  footprint_mapping: ReadonlyArray<{primitive_id:string; state:'verified-source'|'matching-declaration-only'|'missing'|'conflict'|'derived'; footprint_id?:string; source_locator?: {path:string; sha256:string; document_uuid:string; document_type:string; atom_id:string; line:number}}>;
+  coverage_state: 'emitted-only'|'design-wide-verified';
   topology: {
     project_uuid: string; enet_sha256: string; digest: string;
     internal_nets: Array<{raw_name:string; endpoints:Array<{component_id:string; pin_id:string}>}>;
@@ -78,17 +81,27 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     if (pin.network_state === 'unknown') unknown.push({kind:'network',primitive_id:c.primitive_id,pin:pin.number.value});
   }
   if (unknown.length) fail('selected pin or network evidence is unresolved');
+  const locatorByPrimitive = new Map(input.source_locators.map(row => [row.primitive_id, row]));
+  const footprintByPrimitive = new Map(input.footprint_mapping.map(row => [row.primitive_id, row]));
+  const sourceLocatorRows = primitiveIds.map(id => locatorByPrimitive.get(id) ?? {primitive_id:id, coverage:'unknown' as const});
+  const footprintRows = primitiveIds.map(id => footprintByPrimitive.get(id) ?? {primitive_id:id, state:'missing' as const});
+  const locatorGate = sourceLocatorRows.every(row => row.coverage === 'exact' && row.locator !== undefined && row.locator.sha256 === input.binding.source_page_sha256);
+  const footprintGate = footprintRows.every(row => row.state === 'verified-source' && text(row.footprint_id) && row.source_locator !== undefined);
+  const coverageGate = input.coverage_state === 'design-wide-verified' && input.binding.design_wide_coverage === 'verified';
+  const gateState = locatorGate && footprintGate && coverageGate ? 'ready-for-independent-review' as const : 'blocked' as const;
   return {
     schema_version: 1 as const,
     kind: 'jlceda-scoped-topology-candidate' as const,
     state: 'candidate' as const,
     engineering_verified: false as const,
+    gate: {state: gateState, source_locator: locatorGate ? 'passed' as const : 'blocked' as const, footprint_mapping: footprintGate ? 'passed' as const : 'blocked' as const, coverage: coverageGate ? 'passed' as const : 'blocked' as const},
     identity: {
       project_uuid: input.binding.project_uuid,
       source_revision: input.binding.source_revision,
       source: p.source,
       enet: {sha256: input.binding.enet_sha256, bytes: p.export_source.bytes, scope: input.binding.enet_scope},
       design_wide_coverage: input.binding.design_wide_coverage,
+      coverage_state: input.coverage_state,
     },
     components: logical.map(c => ({
       logical_id: c.unique_id.value!, designator: c.designator.value, primitive_ids: selected.filter(x => x.unique_id.value === c.unique_id.value).map(x => x.primitive_id),
@@ -96,6 +109,8 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
       pins: c.pins.map(pin => ({number: pin.number.value, name: pin.name.value, source: pin.source, enet_pin: pin.enet_pin, network_state: pin.network_state})),
     })),
     nets: nets.map(n => ({raw_name:n.raw_name,state:n.state,endpoints:n.endpoints.map(e => ({component_id:e.component_id,pin_id:e.pin_id,source_pointer:e.source_pointer,source_mapping:e.source_mapping,membership:e.membership}))})),
+    source_locators: sourceLocatorRows,
+    footprint_mapping: footprintRows,
     coverage: {selected_primitive_count: selected.length, selected_logical_count: logical.length, internal_net_count: internal.length, boundary_net_count: boundary.length, design_wide_coverage: input.binding.design_wide_coverage},
     assessment: {topology: 'passed-within-emitted-enet', scope: input.binding.design_wide_coverage === 'verified' ? 'design-wide' : 'emitted-only'},
     unknown,
