@@ -10,6 +10,7 @@ import {observeLibraryDependencies} from '../build/source-library-dependencies.j
 import {sourceBindings} from '../build/source-context.js';
 import {observeModulePackages} from '../build/source-module-package.js';
 import {prepareModulePorts} from '../build/source-module-ports.js';
+import {reviewDiscoveredModuleNetlists} from '../build/source-module-discovery-netlist.js';
 import {compileModuleConnectivity as compile} from '../build/module-connectivity.js';
 import {compileLibraryModule} from '../build/module-library.js';
 import {mkdtemp,writeFile,readFile,rm,access,mkdir} from 'node:fs/promises';
@@ -189,6 +190,61 @@ function sourceText(documents){
   for(const a of d.atoms)source+=JSON.stringify(a.shell)+'||'+JSON.stringify(a.data)+'|\n';}
  return source;
 }
+
+test('discovered candidates project all selected pins and preserve unresolved export identity',()=>{
+ const project=fixture(),result=run(project),before=JSON.stringify(project);
+ const reviewed=reviewDiscoveredModuleNetlists(project,'p',result,exportBytes(),'strict-v1');
+ assert.equal(reviewed.candidates.length,1);
+ assert.deepEqual(reviewed.candidates[0].selection.component_ids,['a','b']);
+ assert.equal(reviewed.candidates[0].netlist.summary.mapped_pins,2);
+ assert.equal(reviewed.candidates[0].assessment.reuse,'not-ready');
+ assert.ok(reviewed.candidates[0].ports.generation.blockers.includes('export-freshness-not-verified'));
+ const other=JSON.parse(exportBytes().toString());other.components['uid-b'].props.Device='different';
+ const rejected=reviewDiscoveredModuleNetlists(project,'p',result,Buffer.from(JSON.stringify(other)),'strict-v1');
+ assert.equal(rejected.candidates[0].netlist.summary.unresolved_components,1);
+ assert.ok(rejected.candidates[0].ports.generation.blockers.includes('unmapped-selected-components'));
+ assert.throws(()=>reviewDiscoveredModuleNetlists(project,'p',{...result,rows:[]},exportBytes(),'strict-v1'));
+ assert.throws(()=>reviewDiscoveredModuleNetlists(project,'p',result,Buffer.from('{}'),'strict-v1'));
+ assert.equal(JSON.stringify(project),before);
+});
+
+test('CLI discovery reviews an export without hand selection and refuses automatic target binding',async()=>{
+ const project=fixture(),directory=await mkdtemp(fileURLToPath(new URL('../../../.runtime/discovery-enet-',import.meta.url)));
+ try{
+  await mkdir(join(directory,'source'));
+  const input=join(directory,'source','fixture.epru'),enet=join(directory,'source','fixture.enet');
+  await writeFile(input,sourceText(project.observation.documents));await writeFile(enet,exportBytes());
+  const args=[fileURLToPath(new URL('../build/source-endpoints-cli.js',import.meta.url)),'--input',input,'--page','p',
+   '--kernel',fileURLToPath(new URL('../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe',import.meta.url)),
+   '--discover-modules','source-contact-v1','--enet',enet,'--enet-profile','strict-v1'];
+  const output=join(directory,'report.json');
+  const call=spawnSync(process.execPath,[...args,'--output',output],{cwd:directory,encoding:'utf8',windowsHide:true,timeout:20000});
+  assert.equal(call.status,0,call.stderr);
+  const report=JSON.parse(await readFile(output,'utf8'));
+  assert.equal(report.discovery_export_review.candidates.length,1);
+  assert.equal(report.module_connectivity,undefined);assert.equal(report.module,undefined);
+  const rejected=spawnSync(process.execPath,[...args,'--output',join(directory,'bad.json'),'--target-bindings',join(directory,'missing.json')],
+   {cwd:directory,encoding:'utf8',windowsHide:true,timeout:20000});
+  assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/explicit component selection/);
+  await assert.rejects(access(join(directory,'bad.json')));
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test('empty discovery still validates exports and oversized review refuses without truncation',()=>{
+ const empty=observeBundle('empty.epru',Buffer.from(alterSource(fixture(),(d,a,data)=>{
+  if(a.type==='LINE'){data.startX+=1000;data.endX+=1000;}return data;
+ })));
+ assert.equal(reviewDiscoveredModuleNetlists(empty,'p',run(empty),exportBytes(),'strict-v1').candidates.length,0);
+ assert.throws(()=>reviewDiscoveredModuleNetlists(empty,'p',run(empty),Buffer.from('{}'),'strict-v1'));
+ let source=sourceText(fixture().observation.documents);
+ for(let i=0;i<33;i++){
+  for(const suffix of ['a','b'])source+=row('COMPONENT',`extra-${i}-${suffix}`,{partId:'part',x:i*30,y:suffix==='a'?100:110,rotation:0,isMirror:false})+
+   row('ATTR',`sym-${i}-${suffix}`,{parentId:`extra-${i}-${suffix}`,key:'Symbol',value:'sym'});
+  source+=row('WIRE',`w-${i}`,{})+row('LINE',`line-${i}`,{lineGroup:`w-${i}`,startX:i*30,startY:100,endX:i*30,endY:110});
+ }
+ const oversized=observeBundle('oversized.epru',Buffer.from(source));
+ assert.throws(()=>reviewDiscoveredModuleNetlists(oversized,'p',run(oversized),exportBytes(),'strict-v1'),/32 candidates/);
+});
 test('module endpoint CLI consumes a complete EPRJ3 folder using the same source and C++ pipeline',async()=>{
  const project=fixture(),documents=project.observation.documents;
  const sch=documents.find(d=>d.doc_type==='SCH'),page=documents.find(d=>d.doc_type==='SCH_PAGE'),symbol=documents.find(d=>d.doc_type==='SYMBOL');

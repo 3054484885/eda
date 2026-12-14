@@ -13,6 +13,7 @@ import {prepareSourceEndpoints} from './source-endpoints.js';
 import {validateEndpointResult} from './endpoint-result.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {discoverSourceModuleCandidates} from './source-module-candidates.js';
+import {reviewDiscoveredModuleNetlists} from './source-module-discovery-netlist.js';
 import {extractSourceModule} from './source-module.js';
 import {bindSourceModuleNetlist} from './source-module-netlist.js';
 import {prepareModulePorts} from './source-module-ports.js';
@@ -25,8 +26,8 @@ async function main(){
  for(let i=0;i<args.length;i+=2){const k=args[i],v=args[i+1];if(!k||!['--input','--page','--kernel','--output','--components','--discover-modules','--enet','--enet-profile','--target-bindings','--knowledge-root','--intake','--binding'].includes(k)||!v||options.has(k))throw new Error('Invalid option');options.set(k,v);}
  if(!['--input','--page','--kernel','--output'].every(k=>options.has(k)))throw new Error('Four explicit options required');
  if(options.has('--discover-modules')&&options.get('--discover-modules')!=='source-contact-v1')throw new Error('Unsupported module discovery profile');
- if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')))throw new Error('ENET requires explicit profile and component selection');
- if(options.has('--target-bindings')&&!options.has('--enet'))throw new Error('Target bindings require ENET projection');
+ if(options.has('--enet')!==options.has('--enet-profile')||(options.has('--enet')&&!options.has('--components')&&!options.has('--discover-modules')))throw new Error('ENET requires explicit profile and component selection or discovery');
+ if(options.has('--target-bindings')&&(!options.has('--enet')||!options.has('--components')))throw new Error('Target bindings require ENET and explicit component selection');
  const provenanceOptions=['--knowledge-root','--intake','--binding'];
  const provenanceCount=provenanceOptions.filter(k=>options.has(k)).length;
  if(provenanceCount!==0&&provenanceCount!==provenanceOptions.length)throw new Error('Snapshot provenance requires knowledge root, intake and binding');
@@ -79,7 +80,8 @@ async function main(){
  const contacts=observeSourceContacts(preparation,result);
  const moduleCandidates=options.has('--discover-modules')?discoverSourceModuleCandidates(project,options.get('--page')!,result):null;
  const ids=options.has('--components')?JSON.parse(options.get('--components')!):null;
- const moduleNetlist=enet?bindSourceModuleNetlist(project,options.get('--page')!,result,ids,enet.bytes,profile!):null;
+ const discoveryReview=enet&&moduleCandidates?reviewDiscoveredModuleNetlists(project,options.get('--page')!,result,enet.bytes,profile!):null;
+ const moduleNetlist=enet&&options.has('--components')?bindSourceModuleNetlist(project,options.get('--page')!,result,ids,enet.bytes,profile!):null;
  const module=moduleNetlist?.module??(options.has('--components')?extractSourceModule(project,options.get('--page')!,result,ids):null);
  let moduleConnectivity=null;
  if(targets){
@@ -99,7 +101,7 @@ async function main(){
  if(enet)await recheckSourceInput(enet);
  if(targets)await recheckSourceInput(targets);
  const report={schema_version:1,kind:'jlceda-source-endpoint-observation',preparation,result,contacts,...(snapshotProvenance?{snapshot_provenance:snapshotProvenance}:{}),...(module?{module}:{}),...(moduleNetlist?{module_netlist:moduleNetlist,module_ports:prepareModulePorts(moduleNetlist)}:{}),
-  ...(moduleCandidates?{module_candidates:moduleCandidates}:{}),...(moduleConnectivity?{module_connectivity:moduleConnectivity}:{}),kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
+  ...(moduleCandidates?{module_candidates:moduleCandidates}:{}),...(discoveryReview?{discovery_export_review:discoveryReview}:{}),...(moduleConnectivity?{module_connectivity:moduleConnectivity}:{}),kernel:{path:kernel,sha256:createHash('sha256').update(binary.bytes).digest('hex')},
   summary:{...preparation.summary,geometric_hits:hits},pin_origin_interpretation:'candidate-unverified',electrical_connectivity:'not-verified',host_verification:'not-run'};
  const handle=await open(output,'wx');try{await handle.writeFile(JSON.stringify(report)+'\n');}finally{await handle.close();}
  console.log(JSON.stringify({output,summary:report.summary}));

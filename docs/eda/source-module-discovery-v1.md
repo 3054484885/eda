@@ -11,3 +11,9 @@
 输出状态保持 `candidate-unreviewed`、功能识别 `not-run`、电气闭包 `not-verified`、边界 `not-established`。该入口不识别 Buck/LDO 功能，不排序推荐、不确认工况、封装等价、PCB 归属或迁移适用性。后续需结合作者标注、手册参考电路、导出网表、独立逐脚标签和物理区域核查，继而进入宿主生成、保存重开与 DRC。
 
 本包是确定性来源图候选工程。DocEDA 的结构/拓扑分离和 Hardware Descriptions 的来源纪律支持这种数据分层，但不证明该发现算法或其准确率。对应 K01/E06 的完整目标仍包含语义识别与真实跨工程复用。MuaLLM、BEIR、Lost in the Middle 的检索与上下文实验不由本包代替。
+
+## 与导出网表核对
+
+同时提供 `--enet` 和 `--enet-profile strict-v1|observed-v2` 时，发现入口生成 `discovery_export_review`，不要求 `--components`。从当前源工程与原生结果重新发现候选，逐候选复用现有 `bindSourceModuleNetlist` 和 `prepareModulePorts`；不接受外部序列化候选覆盖选择。即使没有候选，导出仍须通过严格解析。
+
+导出报告保留原始哈希、精确身份/号码、未映射组件和脚、内部网与外部端口候选，以及全部生成阻碍。导出来源、修订和时效仍由调用方声明，不能认证；所有候选保持 `reuse=not-ready`。候选可重叠，汇总数按成员次数统计，不是独立器件/引脚数量或准确率。为限制重复投影成本，超过32个候选整体拒绝，要求明确选择，不静默截断。目标绑定和连接编译继续要求显式 `--components`，不能把自动发现当作写入授权或模块选择。
