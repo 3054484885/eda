@@ -8,7 +8,7 @@
 
 最多 32 MiB 压缩包、512 项、单项 16 MiB、展开总量 128 MiB；只允许 stored/deflated。拒绝路径逃逸、Windows 别名、重复/大小写冲突、文件父目录碰撞、加密和特殊文件。元数据小数先按原数字词法检查，拒绝超安全整数、非有限、下溢为零及十进制往返丢失；普通 0.1 可接受，原词法仍留在原 ZIP。输出目录必须全新；I/O 失败可能留下 source 而没有 inventory，不能视为成功或原子事务。路径检查不构成对恶意并发替换的沙箱证明。
 
-EPRU 保留单文件哈希和原行号；不伪造 EPRJ3 manifest。BOARD→SCH→SCH_PAGE 和 PCB 由明确 META 引用绑定。共享库只保留一份 observation，各 binding 按精确 uuid 展开。firstTicket 是非负安全整数的 opaque 数据，不参与版本选择或重放；重复 atom/document、控制状态和历史仍拒绝。CONFIG/BLOB/FONT/库数据保留不等于完整语义验证。
+整工程导出可包含 `PANEL`。来源观察保留其原始记录、行号和整包哈希，但不为 `PANEL` 建立板级绑定，也不验证拼板几何。未知文档类型仍拒绝。`PANEL` 的保留不表示拼板可读取、修改或制造。 EPRU 保留单文件哈希和原行号；不伪造 EPRJ3 manifest。BOARD→SCH→SCH_PAGE 和 PCB 由明确 META 引用绑定。共享库只保留一份 observation，各 binding 按精确 uuid 展开。firstTicket 是非负安全整数的 opaque 数据，不参与版本选择或重放；重复 atom/document、控制状态和历史仍拒绝。CONFIG/BLOB/FONT/库数据保留不等于完整语义验证。
 
 ## 命令
 
@@ -51,3 +51,10 @@ DocEDA、Hardware Descriptions 提供结构/来源分离与比较方向；此包
 原包记录 a5006e29c4abe54d88e1049beda8eb2fc9c2178d1a9b3673758c1de8c785696c；源记录 47e6ef306fd3feff6f96ff4b3003af3bfe028e767aecc16ad666e01fd960fd48；inventory记录 ba8fee5150f039d21470d104d3f373d4590b2813abc809da4dfce181cca1dd4b。SCH报告 120d8d50a5daa6eef87335aba3748e01e5716626b6526c1a3db62f974c320568；PCB报告 49deee3100f6713b2f7ffc9d728c07ae4120f65e9b6436b6ce67b2733e14ec7a。完整私有回执在 `.runtime/same-project-analysis-20261212/intake/receipt.json`。状态仍unverified，来源链和可重算不建立工程批准。
 
 主库历史1.0.0与开发1.8.0实现不同；用主库原CLI重建主库/恢复库索引，未以开发实现覆盖缓存。实现归档冻结代码/build，不冻结全部系统环境；跨版本迁移与异机复现须另验。
+
+
+## 专业版 4.1.128 整工程导出检查点
+
+在加载项目环境后，从全新 D 盘输出路径启动 `node adapters/jlceda/build/owned-project-export-launch.js SOURCE.eprj3 REQUEST.json RUNTIME_ROOT FRESH_OUTPUT_ROOT`。请求采用 `owned-project-export-request` 合同，以当前实现的校验为准。入口接受完整 EPRJ3 工程的 manifest 路径；监督器读取兄弟目录并在隔离副本上调用官方宿主导出。退出码 2 表示捕获待验，1 表示未完成；不可用退出码 2 宣称工程验证通过。清理证据和源摘要检查通过后，以独占创建交付 `project-archive.epro2`；监督器记录相对路径、实际字节数和 SHA-256。下一步使用 `scripts/epro2_source.py` 检查归档，随后通过 `source-endpoints-cli` 读取未修改的 EPRU。
+
+真实带线样本归档 35,925 字节，严格解包 3 项。用同一隔离宿主会话返回的 ENET 与 EPRU 对账：2 个器件身份候选、4 个引脚编号候选、2 条导出内部网、0 条导出边界网；源导线网名逐脚 4 条相等、0 条不同。两个器件的 DEVICE 均显式引用各自的 SYMBOL 和 FOOTPRINT，6 个文档均在归档中解析到。历史重开 ENET 得到相同选中子图计数。宿主是两次稳定采样，未提供原子快照；结果不证明全部工程语义、同次保存持久性、目标库可写、目标工程重建或 DRC。

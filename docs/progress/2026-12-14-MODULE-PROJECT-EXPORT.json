@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "MODULE-PROJECT-EXPORT",
+  "title": "真实整工程归档交付与模块子图对账",
+  "date": "2026-12-14",
+  "status": "in_progress",
+  "scope": "推进 M4 开源模块复用的真实宿主来源链，原阶段退出条件保持不变。",
+  "work_completed": [
+    "新增隔离专业版整工程导出入口，经原监督器校验，以独占创建交付 EPRO2 和字节哈希。",
+    "原 EPRU 保留 PANEL 拼板记录；原理图与 PCB 绑定仍只接受已有显式关联，并继续拒绝未知文档类型。",
+    "同次宿主 ENET 与归档 EPRU 完成两器件逐脚候选核对并查到六个库文档。"
+  ],
+  "problems": [
+    "单器件库导出虽捕获可解析包，宿主随后 SQLITE_CANTOPEN 退出 93，不能进入导入链。",
+    "官方整工程导出包含 PANEL，旧 EPRU 观察入口因此拒收。"
+  ],
+  "solutions": [
+    "使用隔离官方整工程导出提供来源证据，将失败单器件包留作诊断。",
+    "PANEL 保留为未验证语义的文档；不生成拼板或板级绑定。"
+  ],
+  "validation": [
+    "专业版 4.1.128 源清单未变，归档 35925 字节，SHA-256 190ef6adcb7a6c54443cdbfcbdcbcd9affff90111940cf38b7f8082ef57bb676；严格解包 3 项。",
+    "同次宿主对账为 2 器件、4 脚、2 内部网、0 导出边界网，4 条逐脚网名一致。私有回执 SHA-256 70cf8b13b593e732eccb77b9896aea7f0ea6d1ca501ffdbdb518f833ecd20946。",
+    "TypeScript 构建通过，改动后 Node 399 通过；Python 全量 629 项，627 通过、2 跳过、0 失败，本包未修改 Python。"
+  ],
+  "remaining_limits": [
+    "同会话 ENET 是稳定采样，未见原子快照或同次保存证明；归档不是单器件 ELIBZ2。",
+    "未执行第二器件目标绑定、目标工程持久化、规则检查、PCB 迁移或用户四层案例。真实工程、库字节和完整日志留在 D 盘。"
+  ],
+  "research_basis": [
+    "DocEDA 与 Hardware Descriptions 对应来源与结构分离；本包是宿主适配实证，不代表论文模型复现或检索评测通过。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/source-bundle-observation-v1.md",
+    "adapters/jlceda/src/owned-project-export-launch.ts",
+    "adapters/jlceda/src/owned-assembly-launch.ts",
+    "adapters/jlceda/test/source-bundle.test.mjs"
+  ],
+  "next_goals": [
+    "建立第二个器件的可信目标库绑定，并在完整隔离副本放置、接线、保存、独立重开、核对全部引脚与规则检查。",
+    "使用带边界的开源工程继续验证模块接口和 PCB 复用，保留完整赛题目标。"
+  ]
+}

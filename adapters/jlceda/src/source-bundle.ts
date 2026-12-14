@@ -7,7 +7,7 @@ export function observeBundle(path:string,bytes:Buffer) {
   safeSegment(path);
   if(!path.endsWith('.epru')) throw new Error('Explicit .epru bundle required');
   const observation=observeSource(bytes),documents=observation.documents;
-  const supported=new Set(['FOOTPRINT','SYMBOL','DEVICE','FONT','BLOB','CONFIG','BOARD','SCH','SCH_PAGE','PCB']);
+  const supported=new Set(['FOOTPRINT','SYMBOL','DEVICE','FONT','BLOB','CONFIG','BOARD','SCH','SCH_PAGE','PCB','PANEL']);
   for(const doc of documents) if(!supported.has(doc.doc_type)) throw new Error('Unsupported bundle document type: '+doc.doc_type);
   const primary=documents.filter(d=>['BOARD','SCH','SCH_PAGE','PCB'].includes(d.doc_type));
   const metadata=new Map(primary.map(d=>{
@@ -46,7 +46,7 @@ export function observeBundle(path:string,bytes:Buffer) {
     limits:['Observed EPRU metadata profile only; no archive unpacking, format conversion or synthetic folder manifest.',
       'Libraries share the original single-file scope; all original line numbers and the whole EPRU hash remain attached.',
       'BOARD/SCH/SCH_PAGE/PCB associations require explicit metadata. Unsupported document types, parents and references reject.',
-      'CONFIG/BLOB/FONT and library data are retained but not semantically validated; external archive images are outside this input.',
+      'PANEL/CONFIG/BLOB/FONT and library data are retained but not semantically validated; external archive images are outside this input.',
       'Distinct-ID observation only; firstTicket is opaque metadata, not replay/arbitration support.',
       'No host acceptance, pin-map, physical connectivity, module migration, save/reload, ERC or DRC validation.']};
 }

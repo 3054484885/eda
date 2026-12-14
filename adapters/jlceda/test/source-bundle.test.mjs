@@ -66,8 +66,18 @@ test('observed ENET profile must be explicit and preserves absent metadata throu
 
 test('board, schematic, nested PCB and unsupported document references reject without guessed defaults',()=>{
   for(const options of [{schBoard:'missing'},{pcbBoard:'missing'},{sheetParent:'missing'},{parent:'nested'},{parent:null},
-    {extra:meta('PANEL','panel',{title:'Panel'})}]) assert.throws(()=>observeBundle('design.epru',fixture(options)));
+    {extra:meta('UNKNOWN','unknown',{title:'Unknown'})}]) assert.throws(()=>observeBundle('design.epru',fixture(options)));
   for(const path of ['../design.epru','folder/design.epru','design.eprj3']) assert.throws(()=>observeBundle(path,fixture()));
+});
+
+test('official project bundle panel stays in source observation without a board binding',()=>{
+  const raw=fixture({extra:meta('PANEL','panel',{title:'Panel',zIndex:0})});
+  const p=observeBundle('design.epru',raw);
+  assert.equal(p.observation.documents.find(d=>d.uuid==='panel').doc_type,'PANEL');
+  assert.equal(p.observation.source.bytes,raw.length);
+  assert.equal(p.bindings.length,3);
+  assert.ok(p.bindings.every(b=>b.uuid!=='panel'));
+  assert.equal(observeNetlistBinding(p,enet(),'b').summary.identity_candidates,1);
 });
 
 test('missing, duplicate or empty primary metadata cannot silently exclude a document',()=>{

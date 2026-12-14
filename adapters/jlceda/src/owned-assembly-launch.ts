@@ -112,10 +112,12 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
     } else if (operation === 'project-export') {
       report.invocation = editor.handshake;
       const exported = editor.handshake?.payload?.project_export;
-      validateProjectExportResult(exported, request);
+      const bytes = validateProjectExportResult(exported, request);
       if (host.pid !== child!.pid || host.status !== 'probe-operations-returned' || host.host_observation?.active_after_dispose !== false ||
           editor.window_destroyed !== true || host.project_bytes_unchanged !== true || JSON.stringify(describe(files)) !== JSON.stringify(describe(finalFiles)))
         throw Error('Project export cleanup or read-only project evidence incomplete');
+      fs.writeFileSync(path.join(root, 'project-archive.epro2'), bytes, {flag: 'wx'});
+      report.exported_file = {path: 'project-archive.epro2', bytes: bytes.length, sha256: hash(bytes)};
       report.status = 'project-archive-exported-unverified'; report.mutation_state = 'not-started'; report.archive_identity_verified = false;
     } else {
     if (host.pid !== child!.pid || host.status !== 'probe-operations-returned' || host.host_observation?.active_after_dispose !== false ||
