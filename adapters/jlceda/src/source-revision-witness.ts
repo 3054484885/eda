@@ -218,3 +218,73 @@ export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
     ]
   } as const;
 }
+
+
+export interface HostExportReceipt {
+  schema_version: 1;
+  kind: 'jlceda-host-export-receipt';
+  status: 'exported';
+  host_session_id: string;
+  engine_sha256: string;
+  host_project_uuid: string;
+  page_uuid: string;
+  board_uuid?: string;
+  source_snapshot_id: string;
+  manifest_sha256: string;
+  inventory_sha256: string;
+  enet_sha256: string;
+  enet_bytes: number;
+  export_id: string;
+  revision: string;
+  revision_authority: 'host-readback' | 'project-revision' | 'source-commit';
+  independent: true;
+}
+
+export interface HostExportBindingIssue { code: string; message: string; locator: string; }
+
+/**
+ * Bind a host export receipt to an already-built source witness. This does not
+ * certify electrical correctness; it only closes the exact identity edge that
+ * was previously missing between a fresh host session and an ENET export.
+ */
+export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevisionWitness>, receipt: HostExportReceipt) {
+  const issues: HostExportBindingIssue[] = [];
+  const hex = (v: unknown, n = 64): v is string => typeof v === 'string' && new RegExp(`^[0-9a-f]{${n}}$`, 'i').test(v);
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00-\x1f\x7f]/.test(v);
+  const check = (ok: boolean, code: string, message: string, locator: string) => { if (!ok) issues.push({code, message, locator}); };
+  check(!!witness && witness.kind === 'jlceda-source-revision-witness', 'witness-invalid', 'Source revision witness is required', 'witness');
+  check(receipt?.schema_version === 1 && receipt?.kind === 'jlceda-host-export-receipt' && receipt?.status === 'exported', 'receipt-invalid', 'Fresh host export receipt shape is required', 'receipt');
+  check(text(receipt?.host_session_id), 'receipt-session-missing', 'Host session identity is required', 'receipt.host_session_id');
+  check(hex(receipt?.engine_sha256), 'receipt-engine-missing', 'Host engine digest is required', 'receipt.engine_sha256');
+  check(text(receipt?.host_project_uuid), 'receipt-project-missing', 'Host project identity is required', 'receipt.host_project_uuid');
+  check(hex(receipt?.page_uuid, 16), 'receipt-page-missing', 'Page identity is required', 'receipt.page_uuid');
+  if (receipt?.board_uuid !== undefined) check(hex(receipt.board_uuid, 16), 'receipt-board-invalid', 'Board identity must be hexadecimal', 'receipt.board_uuid');
+  check(hex(receipt?.source_snapshot_id), 'receipt-snapshot-missing', 'Source snapshot identity is required', 'receipt.source_snapshot_id');
+  check(hex(receipt?.manifest_sha256), 'receipt-manifest-missing', 'Manifest digest is required', 'receipt.manifest_sha256');
+  check(hex(receipt?.inventory_sha256), 'receipt-inventory-missing', 'Inventory digest is required', 'receipt.inventory_sha256');
+  check(hex(receipt?.enet_sha256), 'receipt-enet-missing', 'ENET digest is required', 'receipt.enet_sha256');
+  check(Number.isSafeInteger(receipt?.enet_bytes) && receipt.enet_bytes > 0, 'receipt-enet-size-invalid', 'ENET byte count must be positive', 'receipt.enet_bytes');
+  check(text(receipt?.export_id), 'receipt-export-id-missing', 'Export identity is required', 'receipt.export_id');
+  check(text(receipt?.revision), 'receipt-revision-missing', 'Independent revision value is required', 'receipt.revision');
+  check(['host-readback','project-revision','source-commit'].includes(receipt?.revision_authority), 'receipt-revision-authority-invalid', 'Receipt revision authority must be independent', 'receipt.revision_authority');
+  check(receipt?.independent === true, 'receipt-not-independent', 'Receipt must explicitly be independent', 'receipt.independent');
+  if (witness) {
+    check(receipt.source_snapshot_id === witness.source_snapshot_id, 'receipt-snapshot-mismatch', 'Receipt source snapshot differs from witness', 'receipt.source_snapshot_id');
+    check(receipt.manifest_sha256.toLowerCase() === witness.manifest.sha256, 'receipt-manifest-mismatch', 'Receipt manifest digest differs from witness', 'receipt.manifest_sha256');
+    check(receipt.inventory_sha256.toLowerCase() === witness.inventory.sha256, 'receipt-inventory-mismatch', 'Receipt inventory digest differs from witness', 'receipt.inventory_sha256');
+    const enet = witness.inputs.find(row => row.kind === 'enet');
+    check(!!enet && receipt.enet_sha256.toLowerCase() === enet.sha256, 'receipt-enet-mismatch', 'Receipt ENET digest differs from witness', 'receipt.enet_sha256');
+    check(witness.project_uuid === null || witness.project_uuid === receipt.host_project_uuid, 'receipt-project-mismatch', 'Receipt host project differs from witness project', 'receipt.host_project_uuid');
+  }
+  const state = issues.length === 0 ? 'bound' : 'blocked';
+  return {
+    schema_version: 1,
+    kind: 'jlceda-host-export-binding',
+    state,
+    receipt: issues.length === 0 ? JSON.parse(JSON.stringify(receipt)) : null,
+    source_snapshot_id: witness?.source_snapshot_id ?? null,
+    enet_binding: issues.length === 0 ? {state: 'same-revision-host-bound', source_snapshot_id: witness.source_snapshot_id, enet_sha256: receipt.enet_sha256.toLowerCase(), export_id: receipt.export_id, host_session_id: receipt.host_session_id} : {state: 'unbound'},
+    issues,
+    assessment: {host_verification: issues.length === 0 ? 'observed' : 'not-run', electrical_verification: 'not-run', engineering_verified: false}
+  } as const;
+}
