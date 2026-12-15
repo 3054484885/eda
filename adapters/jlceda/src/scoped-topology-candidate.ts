@@ -71,10 +71,11 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
   if (p.coverage.selected_unresolved_primitive_count !== 0) fail('selected primitive has unresolved identity or pin coverage');
   const logical = selected.filter(c => c.identity_state === 'matched-identity' && c.pin_coverage === 'exact');
   const observedLogical = logical.map(c => c.unique_id.value).filter((v): v is string => text(v));
-  if (observedLogical.length !== logicalIds.length || observedLogical.some(id => !logicalIds.includes(id))) fail('logical component set differs from binding');
-  if (new Set(observedLogical).size !== observedLogical.length) fail('logical component identity is duplicated');
+  const observedLogicalSet = new Set(observedLogical);
+  if (observedLogical.length !== logical.length || observedLogical.some(id => !logicalIds.includes(id)) || observedLogicalSet.size !== logicalIds.length || logicalIds.some(id => !observedLogicalSet.has(id))) fail('logical component set differs from binding');
   if (selected.some(c => c.identity_state !== 'matched-identity' || c.pin_coverage !== 'exact')) fail('selected component is not exact');
   const selectedLogical = new Set(logicalIds);
+  if (p.components.some(c => !c.selected && text(c.unique_id.value) && selectedLogical.has(c.unique_id.value))) fail('partial logical component unit selection');
   const nets = p.nets.filter(n => n.endpoints.some(e => selectedLogical.has(e.component_id)));
   const internal = input.topology.internal_nets;
   const boundary = input.topology.boundary_nets;
@@ -134,7 +135,28 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     Array.isArray(coverage.pages) && coverage.pages.length === coverage.page_count && coverage.hierarchy_complete === true && coverage.netlist_scope === 'all-project-documents' &&
     coverage.pages.every(page => text(page.path) && sha(page.sha256) && text(page.document_uuid) && text(page.document_type)) &&
     new Set(coverage.pages.map(page => page.document_uuid)).size === coverage.pages.length && sha(coverage.digest) && coverage.digest === digest(coveragePayload);
-  const gateState = locatorGate && footprintGate && coverageGate ? 'ready-for-independent-review' as const : 'blocked' as const;
+  const pinsByLogical = new Map<string, Array<{primitive_id:string; pin:Projection['components'][number]['pins'][number]}>>();
+  for (const c of logical) {
+    const rows = pinsByLogical.get(c.unique_id.value!) ?? [];
+    rows.push(...c.pins.map(pin => ({primitive_id:c.primitive_id,pin})));
+    pinsByLogical.set(c.unique_id.value!,rows);
+  }
+  const duplicatePinNumbers = new Set<string>();
+  for (const [logicalId,rows] of pinsByLogical) {
+    const byNumber = new Map<string,typeof rows>();
+    for (const row of rows) {
+      const number = row.pin.number.value;
+      if (!text(number)) continue;
+      const group = byNumber.get(number) ?? [];
+      group.push(row);
+      byNumber.set(number,group);
+    }
+    for (const [number,group] of byNumber) if (group.length > 1) {
+      duplicatePinNumbers.add(`${logicalId}:${number}`);
+      conflicts.push({kind:'duplicate-logical-pin-number',logical_id:logicalId,pin_number:number,primitive_ids:group.map(row=>row.primitive_id)});
+    }
+  }
+  const gateState = locatorGate && footprintGate && coverageGate && conflicts.length === 0 ? 'ready-for-independent-review' as const : 'blocked' as const;
   return {
     schema_version: 1 as const,
     kind: 'jlceda-scoped-topology-candidate' as const,
@@ -149,15 +171,21 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
       design_wide_coverage: coverageGate ? 'verified' as const : 'unverified' as const,
       coverage_state: coverageGate ? input.coverage_state : 'emitted-only' as const,
     },
-    components: logical.map(c => ({
-      logical_id: c.unique_id.value!, designator: c.designator.value, primitive_ids: selected.filter(x => x.unique_id.value === c.unique_id.value).map(x => x.primitive_id),
-      source: c.source, source_part: c.source_part, enet_component: c.enet_component,
-      pins: c.pins.map(pin => ({number: pin.number.value, name: pin.name.value, source: pin.source, enet_pin: pin.enet_pin, network_state: pin.network_state})),
-    })),
+    components: logicalIds.map(logicalId => {
+      const group = logical.filter(c => c.unique_id.value === logicalId);
+      if (!group.length) fail('logical component group is empty');
+      const c = group[0]!;
+      return {
+        logical_id: c.unique_id.value!, designator: c.designator.value, primitive_ids: group.map(x => x.primitive_id),
+        source: c.source, source_part: c.source_part, enet_component: c.enet_component,
+        units: group.map(unit => ({primitive_id:unit.primitive_id,source:unit.source,source_part:unit.source_part,enet_component:unit.enet_component})),
+        pins: group.flatMap(unit => unit.pins.map(pin => ({primitive_id:unit.primitive_id,number:pin.number.value,name:pin.name.value,source:pin.source,enet_pin:pin.enet_pin,network_state:pin.network_state,identity_conflict:duplicatePinNumbers.has(`${logicalId}:${pin.number.value}`)?'duplicate-logical-pin-number' as const:null}))),
+      };
+    }),
     nets: nets.map(n => ({raw_name:n.raw_name,state:n.state,endpoints:n.endpoints.map(e => ({component_id:e.component_id,pin_id:e.pin_id,source_pointer:e.source_pointer,source_mapping:e.source_mapping,membership:e.membership}))})),
     source_locators: sourceLocatorRows,
     footprint_mapping: footprintRows,
-    coverage: {selected_primitive_count: selected.length, selected_logical_count: logical.length, internal_net_count: internal.length, boundary_net_count: boundary.length, design_wide_coverage: coverageGate ? 'verified' : 'unverified'},
+    coverage: {selected_primitive_count: selected.length, selected_logical_count: logicalIds.length, internal_net_count: internal.length, boundary_net_count: boundary.length, design_wide_coverage: coverageGate ? 'verified' : 'unverified'},
     assessment: {topology: 'passed-within-emitted-enet', scope: coverageGate ? 'design-wide' : 'emitted-only'},
     unknown,
     conflicts,

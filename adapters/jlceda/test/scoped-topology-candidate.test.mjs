@@ -30,3 +30,74 @@ test('caller coverage flags alone cannot assert design-wide scope',()=>{const x=
 test('coverage evidence digest and whole-project inventory are required',()=>{const x=base();x.coverage_state='design-wide-verified';x.binding.design_wide_coverage='verified';x.coverage_evidence={kind:'complete-project-inventory',project_uuid:project,source_revision:'rev-1',root_sha256:'1'.repeat(64),inventory_sha256:'2'.repeat(64),page_count:1,pages:[{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE'}],hierarchy_complete:true,netlist_scope:'all-project-documents',digest:'0'.repeat(64)};const out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.coverage,'blocked');assert.equal(out.assessment.scope,'emitted-only');});
 test('valid inventory coverage digest is necessary but selected scope remains review-gated',()=>{const x=base();x.coverage_state='design-wide-verified';x.binding.design_wide_coverage='verified';x.coverage_evidence={kind:'complete-project-inventory',project_uuid:project,source_revision:'rev-1',root_sha256:'1'.repeat(64),inventory_sha256:'2'.repeat(64),page_count:1,pages:[{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE'}],hierarchy_complete:true,netlist_scope:'all-project-documents'};const payload={...x.coverage_evidence};x.coverage_evidence.digest=createHash('sha256').update(canonical(payload)).digest('hex');const out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.coverage,'passed');assert.equal(out.gate.state,'blocked');assert.equal(out.assessment.scope,'design-wide');});
 test('verified footprint must bind exact source META claim namespace, object and revision',()=>{const x=base();for(const c of x.projection.components){c.footprint={value:'fp-'+c.primitive_id};c.device_footprint={value:'fp-'+c.primitive_id,source:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'device-'+c.primitive_id,document_type:'DEVICE',atom_id:'META',line:1,field:'/attributes/Footprint'}};}for(const row of x.footprint_mapping){row.state='verified-source';row.revision='rev-1';row.footprint_id='fp-'+row.primitive_id;row.namespace_id='device-'+row.primitive_id;row.source_object_id=row.footprint_id;row.source_locator={path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'device-'+row.primitive_id,document_type:'DEVICE',atom_id:'META',line:1,field:'/attributes/Footprint'};}let out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.footprint_mapping,'passed');x.footprint_mapping[0].namespace_id='wrong-namespace';out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.footprint_mapping,'blocked');});
+
+test('groups multiple selected primitives under one logical component',()=>{
+  const x=base();
+  for (const [primitive,line] of [['a2',3],['a3',4],['a4',5]]) {
+    x.projection.components.push(component('u1',primitive,[['1','SIG'],['3','GND']]));
+    x.primitive_ids.push(primitive);
+    x.source_locators.push({primitive_id:primitive,revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:primitive,line}});
+    x.footprint_mapping.push({primitive_id:primitive,revision:'rev-1',state:'matching-declaration-only',footprint_id:'fp-'+primitive});
+  }
+  const out=deriveScopedTopologyCandidate(x);
+  assert.equal(out.state,'candidate');
+  assert.equal(out.coverage.selected_primitive_count,5);
+  assert.equal(out.coverage.selected_logical_count,2);
+  assert.deepEqual(out.components.find(c=>c.logical_id==='u1').primitive_ids,['a1','a2','a3','a4']);
+});
+
+test('rejects a selected primitive whose logical identity is outside the binding',()=>{
+  const x=base();
+  x.projection.components.push(component('u3','a2',[['1','SIG']]));
+  x.primitive_ids.push('a2');
+  x.source_locators.push({primitive_id:'a2',revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:'a2',line:3}});
+  x.footprint_mapping.push({primitive_id:'a2',revision:'rev-1',state:'matching-declaration-only',footprint_id:'fp-a2'});
+  assert.throws(()=>deriveScopedTopologyCandidate(x),/logical component set differs from binding/);
+});
+
+test('preserves all unit pin rows and per-unit provenance for 49 plus 20 pins',()=>{
+  const x=base();
+  const u1=x.projection.components[0];
+  const makePins=(start,count)=>Array.from({length:count},(_,i)=>{
+    const n=String(start+i), net=n==='1'?'SIG':n==='3'?'GND':'';
+    return pin(n,net);
+  });
+  const unitDefs=[['a1',1,4],['a2',5,29],['a3',34,12],['a4',46,4]];
+  x.projection.components=x.projection.components.filter(c=>c.primitive_id!=='a1'&&c.primitive_id!=='b1');
+  for(const [primitive,start,count] of unitDefs){
+    const c=component('u1',primitive,[]); c.pins=makePins(start,count); x.projection.components.push(c);
+    if(primitive!=='a1'){
+      x.primitive_ids.push(primitive);
+      x.source_locators.push({primitive_id:primitive,revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:primitive,line:start}});
+      x.footprint_mapping.push({primitive_id:primitive,revision:'rev-1',state:'matching-declaration-only',footprint_id:'fp-'+primitive});
+    }
+  }
+  const h2=component('h2','b1',[]); h2.pins=makePins(1,20); x.projection.components.push(h2);
+  const out=deriveScopedTopologyCandidate(x);
+  const u=out.components.find(c=>c.logical_id==='u1'), h=out.components.find(c=>c.logical_id==='h2');
+  assert.equal(u.pins.length,49); assert.equal(h.pins.length,20); assert.equal(u.pins.length+h.pins.length,69);
+  assert.deepEqual(u.units.map(unit=>unit.primitive_id),['a1','a2','a3','a4']);
+  assert.deepEqual(new Set(u.pins.map(row=>row.primitive_id)),new Set(['a1','a2','a3','a4']));
+  assert.equal(u.pins.filter(row=>row.source).length,49);
+  assert.equal(out.coverage.selected_primitive_count,5); assert.equal(out.coverage.selected_logical_count,2);
+});
+
+test('duplicate pin numbers across units are preserved and block review gate',()=>{
+  const x=base();
+  const duplicate=component('u1','a2',[['1','SIG']]);
+  x.projection.components.push(duplicate); x.primitive_ids.push('a2');
+  x.source_locators.push({primitive_id:'a2',revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:'a2',line:3}});
+  x.footprint_mapping.push({primitive_id:'a2',revision:'rev-1',state:'matching-declaration-only',footprint_id:'fp-a2'});
+  const out=deriveScopedTopologyCandidate(x), u=out.components.find(c=>c.logical_id==='u1');
+  assert.equal(out.state,'candidate'); assert.equal(out.engineering_verified,false); assert.equal(out.gate.state,'blocked');
+  assert.equal(out.conflicts[0].kind,'duplicate-logical-pin-number');
+  assert.equal(u.pins.filter(row=>row.number==='1').length,2);
+  assert.ok(u.pins.filter(row=>row.number==='1').every(row=>row.identity_conflict==='duplicate-logical-pin-number'));
+});
+
+test('rejects incomplete multiunit selection when an unselected unit shares selected logical identity',()=>{
+  const x=base();
+  const omitted=component('u1','a2',[['4','']]); omitted.selected=false;
+  x.projection.components.push(omitted);
+  assert.throws(()=>deriveScopedTopologyCandidate(x),/partial logical component unit selection/);
+});
