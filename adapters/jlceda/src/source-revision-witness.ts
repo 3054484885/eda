@@ -242,6 +242,61 @@ export interface HostExportReceipt {
 
 export interface HostExportBindingIssue { code: string; message: string; locator: string; }
 
+export interface HostExportRunObservation {
+  host_session_id: string;
+  engine_sha256: string;
+  host_project_uuid: string;
+  page_uuid: string;
+  board_uuid?: string;
+  source_snapshot_id: string;
+  manifest_sha256: string;
+  inventory_sha256: string;
+  netlist: string;
+  export_id: string;
+  revision?: string;
+  revision_authority?: 'host-readback' | 'project-revision' | 'source-commit';
+}
+
+/**
+ * Produce a HostExportReceipt only from one typed read-only host observation.
+ * The netlist bytes are hashed here; callers must still bind the result to a
+ * source witness with bindHostExportReceipt(). Missing independent revision
+ * authority remains blocked and never becomes a guessed revision.
+ */
+export function produceHostExportReceipt(observation: HostExportRunObservation):
+  {state: 'produced'; receipt: HostExportReceipt; enet: {bytes: Uint8Array; sha256: string}} |
+  {state: 'blocked'; issues: HostExportBindingIssue[]} {
+  const issues: HostExportBindingIssue[] = [];
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00-\x1f\x7f]/.test(v);
+  const hex = (v: unknown, n = 64): v is string => typeof v === 'string' && new RegExp(`^[0-9a-f]{${n}}$`, 'i').test(v);
+  const check = (ok: boolean, code: string, message: string, locator: string) => { if (!ok) issues.push({code, message, locator}); };
+  check(!!observation && typeof observation === 'object' && !Array.isArray(observation), 'run-invalid', 'Host run observation is required', 'observation');
+  check(text(observation?.host_session_id), 'run-session-missing', 'Host session identity is required', 'host_session_id');
+  check(hex(observation?.engine_sha256), 'run-engine-missing', 'Host engine digest is required', 'engine_sha256');
+  check(text(observation?.host_project_uuid), 'run-project-missing', 'Host project identity is required', 'host_project_uuid');
+  check(hex(observation?.page_uuid, 16), 'run-page-missing', 'Page identity is required', 'page_uuid');
+  if (observation?.board_uuid !== undefined) check(hex(observation.board_uuid, 16), 'run-board-invalid', 'Board identity must be hexadecimal', 'board_uuid');
+  check(hex(observation?.source_snapshot_id), 'run-snapshot-missing', 'Source snapshot identity is required', 'source_snapshot_id');
+  check(hex(observation?.manifest_sha256), 'run-manifest-missing', 'Manifest digest is required', 'manifest_sha256');
+  check(hex(observation?.inventory_sha256), 'run-inventory-missing', 'Inventory digest is required', 'inventory_sha256');
+  check(text(observation?.netlist), 'run-netlist-missing', 'Read-only host netlist is required', 'netlist');
+  check(text(observation?.export_id), 'run-export-id-missing', 'Export identity is required', 'export_id');
+  check(text(observation?.revision), 'run-revision-missing', 'Independent revision is required', 'revision');
+  check(['host-readback', 'project-revision', 'source-commit'].includes(observation?.revision_authority as string), 'run-revision-authority-missing', 'Independent revision authority is required', 'revision_authority');
+  if (issues.length) return {state: 'blocked', issues};
+  const enet = Buffer.from(observation.netlist, 'utf8');
+  const enet_sha256 = sha256(enet);
+  return {state: 'produced', enet: {bytes: new Uint8Array(enet), sha256: enet_sha256}, receipt: {
+    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported', independent: true,
+    host_session_id: observation.host_session_id, engine_sha256: observation.engine_sha256.toLowerCase(),
+    host_project_uuid: observation.host_project_uuid, page_uuid: observation.page_uuid.toLowerCase(),
+    ...(observation.board_uuid === undefined ? {} : {board_uuid: observation.board_uuid.toLowerCase()}),
+    source_snapshot_id: observation.source_snapshot_id.toLowerCase(), manifest_sha256: observation.manifest_sha256.toLowerCase(),
+    inventory_sha256: observation.inventory_sha256.toLowerCase(), enet_sha256, enet_bytes: enet.byteLength,
+    export_id: observation.export_id, revision: observation.revision!, revision_authority: observation.revision_authority!
+  }};
+}
+
 /**
  * Bind a host export receipt to an already-built source witness. This does not
  * certify electrical correctness; it only closes the exact identity edge that
@@ -276,6 +331,8 @@ export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevi
     check(!!enet && receipt.enet_sha256.toLowerCase() === enet.sha256, 'receipt-enet-mismatch', 'Receipt ENET digest differs from witness', 'receipt.enet_sha256');
     check(!!enet && enet.bytes === receipt.enet_bytes, 'receipt-enet-size-mismatch', 'Receipt ENET byte count differs from witness', 'receipt.enet_bytes');
     check(witness.project_uuid === null || witness.project_uuid === receipt.host_project_uuid, 'receipt-project-mismatch', 'Receipt host project differs from witness project', 'receipt.host_project_uuid');
+    check(witness.revision.state === 'observed' && witness.revision.values.length === 1,
+      'receipt-revision-witness-missing', 'A unique independent source revision is required before binding', 'witness.revision');
     if (witness.revision.state === 'observed' && witness.revision.values.length === 1)
       check(receipt.revision === witness.revision.values[0], 'receipt-revision-mismatch', 'Receipt revision differs from the witnessed independent revision', 'receipt.revision');
   }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { buildSourceRevisionWitness, bindHostExportReceipt } from '../build/source-revision-witness.js';
+import { buildSourceRevisionWitness, bindHostExportReceipt, produceHostExportReceipt } from '../build/source-revision-witness.js';
 
 const digest = (text) => 'a'.repeat(64 - text.length) + text;
 const bytes = (text) => Buffer.from(text);
@@ -186,4 +186,53 @@ test('rejects a host receipt whose revision differs from an observed witness rev
   const blocked = bindHostExportReceipt(witness, receipt);
   assert.equal(blocked.state, 'blocked');
   assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-revision-mismatch'));
+});
+
+
+test('produces a receipt from one typed host observation and binds its netlist bytes', () => {
+  const source = input();
+  const witness = buildSourceRevisionWitness(source);
+  const produced = produceHostExportReceipt({
+    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    page_uuid: 'abcdef0123456789', board_uuid: '0123456789abcdef', source_snapshot_id: witness.source_snapshot_id,
+    manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256, netlist: 'enet-source',
+    export_id: 'export-1', revision: 'rev-1', revision_authority: 'source-commit'
+  });
+  assert.equal(produced.state, 'produced');
+  assert.equal(produced.receipt.enet_bytes, Buffer.byteLength('enet-source'));
+  assert.equal(produced.receipt.enet_sha256, actualDigest('enet-source'));
+  const bound = bindHostExportReceipt(witness, produced.receipt);
+  assert.equal(bound.state, 'bound');
+});
+
+test('does not produce a host receipt without independent revision authority', () => {
+  const source = input();
+  const witness = buildSourceRevisionWitness(source);
+  const produced = produceHostExportReceipt({
+    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
+    manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256, netlist: 'enet-source',
+    export_id: 'export-1'
+  });
+  assert.equal(produced.state, 'blocked');
+  assert.ok(produced.issues.some((issue) => issue.code === 'run-revision-missing'));
+});
+
+
+test('does not bind a receipt when source revision authority remains unknown', () => {
+  const source = input();
+  for (const binding of source.bindings) { binding.revision = '2026-12-15T00:00:00Z'; binding.revision_authority = 'updateTime'; }
+  source.enet.revision = '2026-12-15T00:00:00Z'; source.enet.revision_authority = 'updateTime';
+  source.revision = '2026-12-15T00:00:00Z'; source.revision_authority = 'updateTime';
+  const witness = buildSourceRevisionWitness(source);
+  const produced = produceHostExportReceipt({
+    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
+    manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256, netlist: 'enet-source',
+    export_id: 'export-1', revision: '2026-12-15T00:00:00Z', revision_authority: 'host-readback'
+  });
+  assert.equal(produced.state, 'produced');
+  const bound = bindHostExportReceipt(witness, produced.receipt);
+  assert.equal(bound.state, 'blocked');
+  assert.ok(bound.issues.some((issue) => issue.code === 'receipt-revision-witness-missing'));
 });
