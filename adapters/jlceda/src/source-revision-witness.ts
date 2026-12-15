@@ -274,7 +274,10 @@ export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevi
     check(receipt.inventory_sha256.toLowerCase() === witness.inventory.sha256, 'receipt-inventory-mismatch', 'Receipt inventory digest differs from witness', 'receipt.inventory_sha256');
     const enet = witness.inputs.find(row => row.kind === 'enet');
     check(!!enet && receipt.enet_sha256.toLowerCase() === enet.sha256, 'receipt-enet-mismatch', 'Receipt ENET digest differs from witness', 'receipt.enet_sha256');
+    check(!!enet && enet.bytes === receipt.enet_bytes, 'receipt-enet-size-mismatch', 'Receipt ENET byte count differs from witness', 'receipt.enet_bytes');
     check(witness.project_uuid === null || witness.project_uuid === receipt.host_project_uuid, 'receipt-project-mismatch', 'Receipt host project differs from witness project', 'receipt.host_project_uuid');
+    if (witness.revision.state === 'observed' && witness.revision.values.length === 1)
+      check(receipt.revision === witness.revision.values[0], 'receipt-revision-mismatch', 'Receipt revision differs from the witnessed independent revision', 'receipt.revision');
   }
   const state = issues.length === 0 ? 'bound' : 'blocked';
   return {

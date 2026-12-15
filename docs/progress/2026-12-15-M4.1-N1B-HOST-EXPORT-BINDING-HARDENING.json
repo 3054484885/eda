@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-HOST-EXPORT-BINDING-HARDENING",
+  "title": "M4.1-N1B：宿主导出回执绑定合同加固",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "加固 HostExportReceipt 与 source revision witness 的一致性检查；不执行真实宿主导出、目标工程写入、模块迁移、PCB 复制、DRC/ERC、仿真或制造文件生成。",
+  "work_completed": [
+    "新增 ENET 字节数一致性检查：receipt.enet_bytes 必须与 witness 中 ENET 输入的实际字节数一致。",
+    "新增已观察 revision 一致性检查：当 witness 只有一个独立 observed revision 时，receipt.revision 必须逐字一致。",
+    "为两类不一致分别增加失败关闭反例测试，保持 blocked/unbound 状态和 engineering_verified=false。",
+    "完成嘉立创适配器 602 项回归与 Python 629 项回归；未改变真实 RA6E2 工程证据状态。"
+  ],
+  "problems": [
+    "真实 RA6E2 工程仍没有同一次 fresh host session 产生的 HostExportReceipt。",
+    "当前 RA6E2 source revision 仍为 unknown，manifest/DOCHEAD tuple mismatch 尚未取得独立宿主 authority 解释。",
+    "ENET 覆盖、pin-to-pad authority、完整设计范围和工程级电气验证仍未闭合。"
+  ],
+  "solutions": [
+    "把摘要哈希与摘要长度同时纳入回执绑定，避免同一内容身份的尺寸字段被篡改。",
+    "只在 witness 已有唯一独立 observed revision 时比较 receipt.revision；unknown 或多值 revision 继续保留 unknown，不强行放行。",
+    "新增针对两个审计缺口的最小反例，确保合同在输入不一致时失败关闭。"
+  ],
+  "validation": [
+    "npm test --prefix adapters/jlceda：602 tests pass，0 fail，0 skipped。",
+    "python -m unittest discover -s tests -v：629 tests pass，0 fail，2 个环境条件 skip。",
+    "python scripts/stage_feedback.py check：通过；检查只验证报告结构和引用，不证明工程真实性。",
+    "git diff --check：通过。",
+    "新反例：receipt.enet_bytes=999 返回 blocked，并报告 receipt-enet-size-mismatch。",
+    "新反例：唯一 observed revision 为 rev-1、回执为 rev-other 返回 blocked，并报告 receipt-revision-mismatch。"
+  ],
+  "remaining_limits": [
+    "M4.1-A1/N1 仍 blocked；本节点是合同加固，不是 fresh host receipt，也不关闭来源闭包门禁。",
+    "未取得真实 fresh host export receipt，不能宣称 RA6E2 已完成同修订宿主认证。",
+    "未执行 EDA 写入、目标模块迁移、PCB 复制、保存关闭重开、逐脚逐网、DRC/ERC、仿真或四层电源案例 intake。",
+    "合同测试是软件证据，不是人工工程验证、嘉立创 EDA 认证或电气准确率认证。"
+  ],
+  "research_basis": [
+    "DocEDA：来源定位、文档结构和电路拓扑证据必须分层并可回链；本节点把宿主导出与来源修订身份分层绑定。",
+    "Hardware Descriptions：厂商适配字段与公共身份字段分离并保留版本冲突；本节点保留 manifest/DOCHEAD 差异，不强行择一。",
+    "MuaLLM、BEIR、Lost in the Middle：本节点只提供后续证据编排、检索评测和受限上下文的输入边界，未报告模型或检索准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-stage-roadmap.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/test/source-revision-witness.test.mjs",
+    ".runtime/m41-ra6e2-scoped-04/input/project/RA6E2.eprj3"
+  ],
+  "next_goals": [
+    "N1-B-3：在新鲜嘉立创 EDA 宿主同一运行中取得真实 HostExportReceipt，并绑定 source snapshot、manifest/inventory、ENET、page/board UUID 与 host session/engine tuple。",
+    "N1-B-4：解释 manifest/DOCHEAD tuple mismatch 的字段语义或保留可审计 unknown，并补齐完整 schematic/page/hierarchy/hidden-net coverage。",
+    "N1-B-5：取得独立 pin-to-pad authority；A1 未关闭前不得进入目标工程写入。",
+    "N2/N3：仅在 A1 blocker 全部关闭后冻结候选包并执行独立复核。"
+  ]
+}

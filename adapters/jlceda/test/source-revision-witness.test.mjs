@@ -153,3 +153,37 @@ test('keeps host export unbound when any source identity changes', () => {
   assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-enet-mismatch'));
   assert.equal(blocked.assessment.engineering_verified, false);
 });
+
+
+test('rejects a host receipt whose ENET byte count differs from the witness', () => {
+  const witness = buildSourceRevisionWitness(input());
+  const receipt = {
+    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported',
+    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
+    manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
+    enet_sha256: witness.inputs.find((row) => row.kind === 'enet').sha256,
+    enet_bytes: 999, export_id: 'export-1', revision: 'rev-1',
+    revision_authority: 'source-commit', independent: true,
+  };
+  const blocked = bindHostExportReceipt(witness, receipt);
+  assert.equal(blocked.state, 'blocked');
+  assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-enet-size-mismatch'));
+});
+
+test('rejects a host receipt whose revision differs from an observed witness revision', () => {
+  const witness = buildSourceRevisionWitness(input());
+  const receipt = {
+    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported',
+    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
+    manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
+    enet_sha256: witness.inputs.find((row) => row.kind === 'enet').sha256,
+    enet_bytes: witness.inputs.find((row) => row.kind === 'enet').bytes,
+    export_id: 'export-1', revision: 'rev-other',
+    revision_authority: 'host-readback', independent: true,
+  };
+  const blocked = bindHostExportReceipt(witness, receipt);
+  assert.equal(blocked.state, 'blocked');
+  assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-revision-mismatch'));
+});
