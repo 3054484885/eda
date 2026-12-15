@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { parseEnvelope } from './probe.js';
 import { observeSource } from './source-snapshot.js';
+import { buildSourceRevisionWitness } from './source-revision-witness.js';
 
 type ObjectValue=Record<string,unknown>;
 const object=(v:unknown):v is ObjectValue=>typeof v==='object'&&v!==null&&!Array.isArray(v);
@@ -12,7 +13,7 @@ export function safeSegment(value:unknown):string {
      /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(value)) throw new Error('Unsafe project path segment');
   return value;
 }
-interface Expected {path:string;doc_type:string;uuid:string;board:string|null;parent:string|null}
+interface Expected {path:string;doc_type:string;uuid:string;board:string|null;parent:string|null;revision_fields?:{version?:string|number;updateTime?:string|number;editVersion?:string|number}|undefined}
 
 interface Excluded extends Expected {
   reason:'simulation-not-analyzed'|'unassigned-pcb-not-analyzed';
@@ -127,30 +128,37 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     if(!text(entry.board)||!Object.hasOwn(boards,entry.board)) throw new Error('Unknown board reference');
     return entry.board;
   };
+  const revisionFields=(entry:ObjectValue)=>{
+    const fields:{version?:string|number;updateTime?:string|number;editVersion?:string|number}={};
+    for(const key of ['version','updateTime','editVersion'] as const) {
+      if(typeof entry[key]==='string'||typeof entry[key]==='number') fields[key]=entry[key] as string|number;
+    }
+    return Object.keys(fields).length ? fields : undefined;
+  };
   for(const [uuid,value] of Object.entries(schematics)) {
     const entry=validateEntry(uuid,value),name=safeSegment(entry.name);
-    add({path:`sch/${name}/${name}.ecfg`,doc_type:'SCH',uuid,board:boardOf(entry),parent:null});
+    add({path:`sch/${name}/${name}.ecfg`,doc_type:'SCH',uuid,board:boardOf(entry),parent:null,...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
   }
   for(const [uuid,value] of Object.entries(sheets)) {
     const entry=validateEntry(uuid,value),title=safeSegment(entry.title);
     const parent=entry.schematic_uuid;
     if(!text(parent)||!Object.hasOwn(schematics,parent)) throw new Error('Unknown schematic parent');
     const sch=schematics[parent]; if(!object(sch)) throw new Error('Invalid schematic parent');
-    add({path:`sch/${safeSegment(sch.name)}/${title}.esch2`,doc_type:'SCH_PAGE',uuid,board:boardOf(sch),parent});
+    add({path:`sch/${safeSegment(sch.name)}/${title}.esch2`,doc_type:'SCH_PAGE',uuid,board:boardOf(sch),parent,...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
   }
   for(const [uuid,value] of Object.entries(pcbs)) {
     const entry=validateEntry(uuid,value);
     if(Object.hasOwn(entry,'parent_uuid')&&entry.parent_uuid!=='') throw new Error('Nested PCB parent unsupported');
     if(scoped&&entry.board===''&&entry.parent_uuid==='') {
       const title=safeSegment(entry.title);
-      exclude({path:`pcb/${title}.epcb2`,doc_type:'PCB',uuid,board:null,parent:null,title,reason:'unassigned-pcb-not-analyzed'});
+      exclude({path:`pcb/${title}.epcb2`,doc_type:'PCB',uuid,board:null,parent:null,title,reason:'unassigned-pcb-not-analyzed',...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
       continue;
     }
-    add({path:`pcb/${safeSegment(entry.title)}.epcb2`,doc_type:'PCB',uuid,board:boardOf(entry),parent:null});
+    add({path:`pcb/${safeSegment(entry.title)}.epcb2`,doc_type:'PCB',uuid,board:boardOf(entry),parent:null,...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
   }
   for(const [uuid,value] of Object.entries(panels)) {
     const entry=validateEntry(uuid,value);
-    add({path:`panel/${safeSegment(entry.title)}.epan2`,doc_type:'PANEL',uuid,board:null,parent:null});
+    add({path:`panel/${safeSegment(entry.title)}.epan2`,doc_type:'PANEL',uuid,board:null,parent:null,...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
   }
   const bindings=expected.map(entry=>{
     const bytes=files.get(entry.path); if(!bytes) throw new Error('Missing mapped source: '+entry.path);
@@ -187,8 +195,22 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     if(/\.(eprj3|esch2|epcb2|epan2|ecfg)$/i.test(path)||/^(sch|pcb|panel)\//i.test(path)) throw new Error('Unmapped project design file: '+path);
     auxiliary.push(path);
   }
-  return {manifest_path:manifestPath,manifest,excluded,
-    inventory:[...files].map(([path,bytes])=>({path,bytes:bytes.length,sha256:sha(bytes)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0),
+  const inventory=[...files].map(([path,bytes])=>({path,bytes:bytes.length,sha256:sha(bytes)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  const manifestSha=sha(manifestBytes);
+  const revisionBindings=bindings.map(binding=>{
+    const doc=binding.observation.documents.find(d=>d.uuid===binding.uuid&&d.doc_type===binding.doc_type);
+    const observedRevision=doc ? {
+      uuid:doc.uuid,
+      doc_type:doc.doc_type,
+      ...(doc.header.version===undefined?{}:{version:doc.header.version as string|number}),
+      ...(doc.header.updateTime===undefined?{}:{updateTime:doc.header.updateTime as string|number}),
+      ...(doc.header.editVersion===undefined?{}:{editVersion:doc.header.editVersion as string|number})
+    } : undefined;
+    return {path:binding.path,doc_type:binding.doc_type,uuid:binding.uuid,board:binding.board,parent:binding.parent,source_sha256:binding.observation.source.sha256,source_bytes:binding.observation.source.bytes,...(binding.revision_fields===undefined?{}:{revision_fields:binding.revision_fields}),observation:{source:binding.observation.source,...(observedRevision===undefined?{}:{documents:[observedRevision]})}};
+  });
+  const revisionWitness=buildSourceRevisionWitness({manifest_path:manifestPath,manifest_sha256:manifestSha,inventory,inventory_sha256:sha(Buffer.from(JSON.stringify(inventory))),bindings:revisionBindings});
+  return {manifest_path:manifestPath,manifest,excluded,revision_witness:revisionWitness,
+    inventory,
     bindings,auxiliary_files:auxiliary.sort(),
     summary:{files:files.size,bytes:total,bound_documents:bindings.length,
       host_verification:'not-run',electrical_verification:'not-run',connectivity:'not-inferred'},

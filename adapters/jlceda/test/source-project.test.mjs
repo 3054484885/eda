@@ -26,6 +26,32 @@ test('binds complete profile including schematic config, page, board and panel; 
   assert.deepEqual(r.auxiliary_files,['notes.md']);assert.equal(r.summary.files,6);
   assert.equal(r.summary.connectivity,'not-inferred');assert.equal(r.summary.host_verification,'not-run');
 });
+test('observeProject emits revision witness and preserves manifest/DOCHEAD tuple differences as blockers',()=>{
+  const {manifest,files}=fixture();
+  manifest.profile.schematics.s.version=7;
+  manifest.profile.schematics.s.updateTime=101;
+  manifest.profile.sheets.p.version=8;
+  manifest.profile.sheets.p.updateTime=102;
+  manifest.profile.pcbs.c.version=9;
+  manifest.profile.pcbs.c.updateTime=103;
+  const withRevision=(docType,uuid,revision,extra='')=>Buffer.from(row('DOCHEAD',null,{docType,uuid,client:'c',...revision})+extra);
+  files.set('sch/Main/Main.ecfg',withRevision('SCH','s',{version:7,updateTime:101},row('META','META',{board:'b'})));
+  files.set('sch/Main/Page.esch2',withRevision('SCH_PAGE','p',{version:8,updateTime:102}));
+  files.set('pcb/Board.epcb2',withRevision('PCB','c',{version:9,updateTime:103}));
+  const report=observeProject('design.eprj3',files);
+  assert.ok(report.revision_witness);
+  assert.equal(report.revision_witness.state,'blocked');
+  assert.ok(report.revision_witness.blockers.some(item=>item.code==='revision-witness-missing'));
+  assert.equal(report.revision_witness.inputs.length,11);
+  assert.ok(report.revision_witness.inputs.every(input=>input.observation?.documents?.[0]?.uuid===input.uuid));
+
+  manifest.profile.pcbs.c.updateTime=999;
+  files.set('design.eprj3',Buffer.from(JSON.stringify(manifest)));
+  const mismatch=observeProject('design.eprj3',files);
+  assert.ok(mismatch.revision_witness.issues.some(item=>item.code==='revision-field-mismatch'));
+  assert.equal(mismatch.summary.host_verification,'not-run');
+  assert.equal(mismatch.summary.electrical_verification,'not-run');
+});
 test('rejects missing source, UUID/type mismatch and source board mismatch',()=>{
   for(const fn of [(_m,f)=>f.delete('pcb/Board.epcb2'),(_m,f)=>f.set('pcb/Board.epcb2',source('PCB','wrong')),
     (_m,f)=>f.set('pcb/Board.epcb2',source('SCH_PAGE','c')),

@@ -16,11 +16,12 @@ export interface RevisionWitnessBinding {
   uuid: string;
   board?: string | null;
   parent?: string | null;
-  observation?: { source?: { sha256?: string; bytes?: number }; documents?: Array<{ uuid?: string; doc_type?: string }> };
+  observation?: { source?: { sha256?: string; bytes?: number }; documents?: Array<{ uuid?: string; doc_type?: string; version?: string | number; updateTime?: string | number; editVersion?: string | number }> };
   source_sha256?: string;
   source_bytes?: number;
   revision?: string | null;
   revision_authority?: RevisionClaimAuthority;
+  revision_fields?: { version?: string | number; updateTime?: string | number; editVersion?: string | number };
 }
 
 export interface RevisionWitnessInput {
@@ -135,6 +136,15 @@ export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
     }
     if (bytes !== null && !finiteBytes(bytes)) issues.push({ code: 'invalid-source-byte-count', message: 'Source byte count must be a safe non-negative integer', locator });
     const docs = binding.observation?.documents;
+    const observedDoc = docs?.find(d => d.uuid === binding.uuid && d.doc_type === binding.doc_type);
+    if (binding.revision_fields && observedDoc) {
+      for (const field of ['version', 'updateTime', 'editVersion'] as const) {
+        const declared = binding.revision_fields[field];
+        const observedValue = observedDoc[field];
+        if (declared !== undefined && observedValue !== undefined && String(declared) !== String(observedValue)) issues.push({ code: 'revision-field-mismatch', message: `Manifest ${field} differs from source DOCHEAD`, locator: `${locator}#${field}` });
+        if (declared !== undefined && observedValue === undefined) issues.push({ code: 'revision-field-missing', message: `Source DOCHEAD lacks manifest ${field}`, locator: `${locator}#${field}` });
+      }
+    }
     if (docs) {
       const uuids = docs.map(d => d.uuid).filter(nonempty);
       if (!uuids.includes(binding.uuid)) issues.push({ code: 'binding-document-missing', message: 'Observed source does not contain its bound document UUID', locator });
@@ -208,11 +218,3 @@ export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
     ]
   } as const;
 }
-
-
-
-
-
-
-
-
