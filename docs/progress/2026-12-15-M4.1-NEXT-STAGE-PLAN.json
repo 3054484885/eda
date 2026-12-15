@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NEXT-STAGE-PLAN",
+  "title": "M4.1 下一阶段规划检查点：来源闭包、独立权威与目标库准入",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "汇总 M4.1-A1 当前证据与 N1-N3 工作包结果，固化后续研发顺序、门禁、论文落点、团队责任和发布要求；本节点不执行 EDA 写入、目标库迁移、PCB 复制、仿真或 DRC/ERC 验收。",
+  "work_completed": [
+    "确认完整 RA6E2 EPRJ3 sibling snapshot 是当前来源审计基线；工程身份、文件库存和哈希已被记录，原始授权工程与私有运行数据不进入公开发布。",
+    "完成 U1/gge42 与 H2/gge7 的来源 Device/Symbol/Footprint 观察、PCB footprint 身份和局部 pin/pad declaration candidate；同号不等式、派生 footprint 和 PAD_NET 只能作为 candidate 或 corroboration，mapping 仍为 not-verified。",
+    "完成 PCB1/PCB1_1/PCB2/PCB3 与 Schematic1/Schematic2 的 board UUID 观察；board UUID 一致不能替代精确 revision lineage，空 board/source/parent_uuid 保持 unknown。",
+    "确认 emitted ENET 只覆盖 Schematic1/P1；第二 schematic、仿真文件、其他 PCB、层次块、隐藏网络和 design-wide coverage 尚未由同一可审计来源证明。",
+    "完成 N1-N3 的来源 locator、footprint mapping、coverage gate、source-closure input、候选冻结和独立 AI review 规划；所有必需证据缺失时保持 blocked/fail-closed。",
+    "将论文方法限制映射到实际组件：DocEDA 用于证据分层和 locator 回链，Hardware Descriptions 用于适配器/公共字段/修订/冲突分离，MuaLLM 用于后续混合检索回原图原文，BEIR 用于冻结 qrels 与盲测，Lost in the Middle 用于证据包长度和位置实验。"
+  ],
+  "problems": [
+    "A1 的 source pin 到 physical pad 逐脚映射仍未获得独立 native pin-map authority；PIN/PAD number equality 不是物理映射证明。",
+    "PAD_NET 和局部 PCB corroboration 尚不能证明 pin swap、实例覆盖、铜连续性、完整 design-wide 电气覆盖或工程适用性。",
+    "source locator、footprint mapping 和 coverage 仍存在 revision、唯一 namespace、对象身份及独立 coverage digest 的缺口。",
+    "Schematic1/P1.esch2 与 Simulation2/NGspice1.esch2 存在解析失败；解析失败不能被默认为无数据或 NC。",
+    "尚未完成嘉立创 EDA 专业版 fresh-process save/close/reopen/readback，也未完成目标库依赖、DRC/ERC、仿真或制造验证。",
+    "现有 scoped-topology-candidate 对同一逻辑器件的多 primitive 单元存在唯一逻辑器件 ID 假设；真实 U1 的四个单元不能直接按当前合同回放，需先修正分组与显式选择投影。"
+  ],
+  "solutions": [
+    "先完成 N1：逐 primitive 保存原始 source locator、document UUID/type、atom/line、source SHA 和 revision；独立审查 locator 与绑定关系，缺失或错配即 blocked。",
+    "再完成 N2：从真实 source-closure input 生成不可变候选派生记录，保留 snapshot、project/revision、ENET digest、scope、internal/boundary/unknown/conflict 和所有 blocker；不覆盖原始 object/record。",
+    "完成 N3：由 Evidence、EDA、QA 和 Root 分工进行只读复核、反例和公开范围审查；AI review 单独标识，不能替代人工工程签核。",
+    "只有 A1 门禁清零后才进入 N4/M4.1-B，读取目标库 device/symbol/footprint/3D/model/pin/pad/pin-to-pad/revision/namespace；任一缺失、歧义、freshness unknown 或错误类型都阻断迁移。",
+    "只有 A1 与 B 同时通过后才进入 M4.1-C/D：在隔离副本生成映射计划，串行写入，保存关闭后由独立新进程逐器件、逐脚、逐网、逐焊盘回读；四层电源开源项目另立 M4.1-E/F intake，不与 RA6E2 候选混用。",
+    "每个子节点保留 progress JSON/Markdown、验证范围、限制和远端提交；节点结束清理本节点临时目录、重复产物和缓存，但不删除历史真实运行证据。"
+  ],
+  "validation": [
+    "adapter 全量 Node 测试最近一次为 582 passed、0 failed、0 skipped；该结果来自正确加载 D 盘 project-env.ps1 的仓库根目录流程。",
+    "stage_feedback.py check 已通过；该检查只验证阶段报告结构和引用一致性，不证明 EDA 电气正确、AI 准确率或制造认证。",
+    "最近的 A1 lineage、pin/pad declaration、footprint audit、coverage audit、N1/N2 contract audit、N3 gate review 与 source-closure input 报告均保持 candidate/blocked 状态，未伪造 validated 或 engineering_verified。",
+    "当前工作树在发布前为干净状态，公开范围审查要求排除原始授权工程、私有运行记录、模型文件、缓存和备份。"
+  ],
+  "remaining_limits": [
+    "本报告是下一阶段规划检查点，不代表 M4.1-A1、M4.1-B、M4.1-C/D 或四层电源 M4.1-E/F 完成。",
+    "论文只提供方法、表示、检索和评测设计依据；没有论文结果可以直接证明嘉立创 EDA pin-map、网表、DRC/ERC 或迁移正确。",
+    "云端模型暂不作为来源事实权威；本阶段仍需优先建立本地可复现证据链，算力扩展和云端接入后置到模型评测阶段。",
+    "四层电源真实案例尚未纳入本次 M4.1-A1 证据闭包，后续必须建立独立 intake、完整 sibling snapshot 和板级验收范围。"
+  ],
+  "research_basis": [
+    "DocEDA：将文本、版面、参数、电路图、器件、引脚、网络、拓扑和 locator 分开表示并保留关联；本计划只采用证据分层原则，不声称复现其模型或准确率。",
+    "MuaLLM：词法和语义召回互补，命中后回到原图/原文；本计划把它放在来源闭包之后的检索阶段，不把检索候选当成工程适用。",
+    "BEIR：检索 corpus、query、qrels、开发/盲测和指标独立冻结；qrels 与评测报告不得进入 searchable text，本阶段不报告检索效果。",
+    "Lost in the Middle：后续证据包需控制长度、首中尾位置和干扰项；当前上下文预算是工程假设，尚无实验证明缓解位置效应。",
+    "Automatically Extracting Hardware Descriptions from PDF Technical Documentation：厂商适配器与公共字段层分开，保留表格结构、单位、修订、locator 和冲突；本阶段仅处理 EPRJ3/ENET 来源闭包。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1-CHECKPOINT.json",
+    "docs/progress/2026-12-15-M4.1-A1-PIN-PAD-DECLARATION-CANDIDATE.json",
+    "docs/progress/2026-12-15-M4.1-A1.4-FOOTPRINT-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-A1.4-COVERAGE-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-N1-N2-SOURCE-CLOSURE-CONTRACT-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-N2-SOURCE-CLOSURE-GATES.json",
+    "docs/progress/2026-12-15-M4.1-N3-SOURCE-CLOSURE-GATE-REVIEW.json",
+    "docs/progress/2026-12-15-M4.1-N3-SOURCE-CLOSURE-INPUT.json"
+  ],
+  "next_goals": [
+    "完成 PIN/PAD authority audit：确认是否存在独立 pinMap/pinSwap/native mapping authority；若没有，发布 blocked 结论并保留 declaration/corroboration 分层。",
+    "复用现有 source-netlist-observation 和 source-correspondence，不新造 parser；核对 U1/H2 的 PAD_NET、ENET、source locator 和覆盖范围。",
+    "将 revision-bound locator、footprint object identity、independent coverage digest 和反例集合落实到 candidate compiler/schema 与测试。",
+    "按逻辑器件分组回放真实 U1 四单元与 H2，覆盖 5 个单元、2 个器件和 69 个脚，补测半选、重复单元、端点遗漏、内外网错分和拓扑摘要重算。",
+    "完成 N3 发布复核后，再根据 A1 blocker 是否清零决定是否启动 M4.1-B；未清零则发布新的 blocked checkpoint。",
+    "保留四层电源案例为独立后续 intake，待用户提供真实开源项目后再建立板级基线。"
+  ]
+}
+
+
+
+
+
