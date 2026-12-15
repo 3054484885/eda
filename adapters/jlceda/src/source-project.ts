@@ -88,10 +88,13 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
   const map=(name:string):ObjectValue=>{
     const result=profile[name]; if(!object(result)) throw new Error('Missing profile map '+name); return result;
   };
-  for(const name of scoped?['blockSymbols']:['blockSymbols','simSchematics','simulations']) {
-    if(Object.hasOwn(profile,name)&&(!object(profile[name])||Object.keys(profile[name]).length>0)) throw new Error('Unsupported profile section '+name);
-  }
+  // Simulation documents are identity-scanned and retained as excluded evidence in
+  // both strict and scoped observations. They never enter board-level bindings or
+  // netlist correspondence. Unknown profile sections still fail closed.
+  if(Object.hasOwn(profile,'blockSymbols')&&(!object(profile.blockSymbols)||Object.keys(profile.blockSymbols).length>0)) throw new Error('Unsupported profile section blockSymbols');
   const boards=map('boards'),schematics=map('schematics'),sheets=map('sheets'),pcbs=map('pcbs'),panels=map('panels');
+  const groups=Object.hasOwn(profile,'simSchematics')?map('simSchematics'):{};
+  const pages=Object.hasOwn(profile,'simulations')?map('simulations'):{};
   const validateEntry=(id:string,value:unknown):ObjectValue=>{
     if(!text(id)||!object(value)||value.uuid!==id) throw new Error('Profile key/UUID mismatch');
     return value;
@@ -108,21 +111,17 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
   };
   const add=(entry:Expected)=>{reserve(entry);expected.push(entry);};
   const exclude=(entry:Excluded)=>{reserve(entry);exclusions.push(entry);};
-  if(scoped) {
-    const groups=Object.hasOwn(profile,'simSchematics')?map('simSchematics'):{};
-    const pages=Object.hasOwn(profile,'simulations')?map('simulations'):{};
-    for(const [uuid,value] of Object.entries(groups)) {
-      const entry=validateEntry(uuid,value),title=safeSegment(entry.title);
-      if(Object.hasOwn(entry,'board')) throw new Error('Simulation group board unsupported');
-      exclude({path:`sch/${title}/${title}.ecfg`,doc_type:'SIMULATION_SCH',uuid,board:null,parent:null,title,reason:'simulation-not-analyzed'});
-    }
-    for(const [uuid,value] of Object.entries(pages)) {
-      const entry=validateEntry(uuid,value),title=safeSegment(entry.title),parent=entry.simSchematic;
-      if(!text(parent)||!Object.hasOwn(groups,parent)) throw new Error('Unknown simulation parent');
-      if((entry.docType!==8&&entry.docType!==9)||Object.hasOwn(entry,'board')) throw new Error('Unsupported simulation page profile');
-      const group=safeSegment((groups[parent] as ObjectValue).title);
-      exclude({path:`sch/${group}/${title}.esch2`,doc_type:'SIMULATION',uuid,board:null,parent,title,simType:entry.docType,reason:'simulation-not-analyzed'});
-    }
+  for(const [uuid,value] of Object.entries(groups)) {
+    const entry=validateEntry(uuid,value),title=safeSegment(entry.title);
+    if(Object.hasOwn(entry,'board')) throw new Error('Simulation group board unsupported');
+    exclude({path:`sch/${title}/${title}.ecfg`,doc_type:'SIMULATION_SCH',uuid,board:null,parent:null,title,reason:'simulation-not-analyzed'});
+  }
+  for(const [uuid,value] of Object.entries(pages)) {
+    const entry=validateEntry(uuid,value),title=safeSegment(entry.title),parent=entry.simSchematic;
+    if(!text(parent)||!Object.hasOwn(groups,parent)) throw new Error('Unknown simulation parent');
+    if((entry.docType!==8&&entry.docType!==9)||Object.hasOwn(entry,'board')) throw new Error('Unsupported simulation page profile');
+    const group=safeSegment((groups[parent] as ObjectValue).title);
+    exclude({path:`sch/${group}/${title}.esch2`,doc_type:'SIMULATION',uuid,board:null,parent,title,simType:entry.docType,reason:'simulation-not-analyzed'});
   }
   const boardOf=(entry:ObjectValue):string=>{
     if(!text(entry.board)||!Object.hasOwn(boards,entry.board)) throw new Error('Unknown board reference');
@@ -201,8 +200,9 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
 
 /** Existing strict project gate used by business and host callers. */
 export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buffer>) {
-  const {excluded:_,summary,...report}=observeFolder(manifestPath,files,false);
+  const {summary,...report}=observeFolder(manifestPath,files,false);
   return {schema_version:1,kind:'jlceda-source-project-observation' as const,...report,
+    excluded_design_files:report.excluded,
     summary:{state:'observed-supported-folder',...summary}};
 }
 

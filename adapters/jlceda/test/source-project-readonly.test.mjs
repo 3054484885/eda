@@ -65,7 +65,17 @@ test('scoped observation inventories whole project and binds only supported desi
     {uuid, doc_type, board: null, parent, reason, sha256: hash(bytes), bytes: bytes.length});
     assert.ok(report.inventory.some(entry => entry.path === path && entry.sha256 === hash(bytes)), path);
   }
-  assert.throws(() => observeProject(manifestPath, files), /Unsupported profile section simSchematics/);
+  assert.throws(() => observeProject(manifestPath, files), /Unknown board reference/);
+
+  const strictFiles = fixture((profile, files) => {
+    delete profile.pcbs.f;
+    files.delete(freePcbPath);
+  });
+  const strict = observeProject(manifestPath, strictFiles);
+  assert.equal(strict.summary.state, 'observed-supported-folder');
+  assert.equal(strict.summary.bound_documents, 3);
+  assert.equal(strict.excluded_design_files.length, 2);
+  assert.deepEqual(strict.excluded_design_files.map(entry => entry.doc_type).sort(), ['SIMULATION', 'SIMULATION_SCH']);
   assert.throws(() => sourceBindings(report), /Strict folder project observation required/);
   assert.throws(() => sourceBoardIds(report), /Strict folder project observation required/);
 });

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RA6E2-SIMULATION-SAFE-DECLARATION-AUDIT",
+  "title": "M4.1 N1：完整 EPRJ3 仿真安全保留与 PAD_NET/ENET 声明审计",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "推进 M4.1-A1 来源闭包审计；允许完整 EPRJ3 只读观察保留仿真身份，执行来源声明层检查，不进行 EDA 写入、目标工程迁移或物理连通性认证。",
+  "work_completed": [
+    "扩展 source-project 只读解析，使完整项目可安全保留 simSchematics/simulations 的身份、路径、字节数和 SHA-256。",
+    "仿真文件继续作为 excluded design evidence，不进入 board-level bindings、netlist correspondence 或迁移准入。",
+    "保留非仿真 unsupported profile section 的 fail-closed 行为，并保留仿真 DOCHEAD/META、父子关系、类型、路径和覆盖检查。",
+    "对 RA6E2 的 PAD_NET 与宿主 ENET 进行了审计准备；确认现有留存 ENET 只覆盖 emitted 范围，尚未形成可放行的 U1/H2 逐焊盘对账。"
+  ],
+  "problems": [
+    "现有严格 netlist 入口要求 strict project observation，而 RA6E2 的完整工程仍包含未绑定 PCB 和被排除设计文件。",
+    "PAD_NET 与 ENET 的同名或同编号只能形成声明层交叉支持，不能证明 pin-to-pad 物理映射、铜连通、pin swap 或 DRC/ERC。",
+    "完整工程的 design-wide coverage、跨文件 revision lineage、独立新进程保存关闭重开回读仍未闭合。",
+    "完整适配器测试中发现既有 enet-v2-cli 导入 readSourceInput 的独立失败，不能据此将本节点标记为全量测试通过。"
+  ],
+  "solutions": [
+    "把 simulation identity 校验放在统一 source folder observation 中，并以 excluded_design_files 明确表达未分析范围。",
+    "不放宽非仿真未知 section；对缺失、重复、错误父级、错误类型、错误标题、错误 DOCHEAD/META 的仿真文件继续 fail closed。",
+    "把 PAD_NET/ENET 结果限定为 declaration audit；没有独立 pin-map authority、完整覆盖和 fresh-process readback 时保持 blocked/unknown。",
+    "采用定向测试验证本节点改动，保留全量测试中的既有失败作为待修复问题，不把单元测试或 AI review 当作工程认证。"
+  ],
+  "validation": [
+    "adapters/jlceda: npm run build 成功。",
+    "定向 source-project/source-netlist 测试：29 passed / 0 failed。",
+    "上一轮完整适配器测试基线：587 passed / 0 failed；本节点并行审计观察到一次既有 enet-v2-cli 导入失败，需单独修复和复测。",
+    "git diff --check 通过。",
+    "未启动嘉立创 EDA，未写入用户工程，未生成目标工程或 DRC/ERC 认证结果。"
+  ],
+  "remaining_limits": [
+    "M4.1-A1 仍 blocked；尚未进入 M4.1-B 目标库依赖闭包。",
+    "RA6E2 PAD_NET/ENET 仍未完成可复核的逐焊盘声明对账。",
+    "来源 pin-map 独立权威、design-wide coverage、revision lineage、fresh-process readback 和电气验证缺失。",
+    "仿真文件只完成身份和来源保留，不代表仿真语义已解析或仿真通过。"
+  ],
+  "research_basis": [
+    "DocEDA：分离文档、器件、引脚、网络、拓扑与来源定位；本节点落实为仿真身份与排除证据分层。",
+    "Hardware Descriptions：保留厂商字段、版本和结构并显式记录冲突；本节点不把声明层字段升级为物理事实。",
+    "MuaLLM、BEIR、Lost in the Middle：模块检索和证据包评测仍属后续阶段，本节点没有检索准确率结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-project.ts"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1-PIN-PAD-DECLARATION-CANDIDATE.md",
+    "docs/progress/2026-12-15-M4.1-A1.4-COVERAGE-AUDIT.md",
+    "docs/progress/2026-12-15-M4.1-NEXT-STAGE-EXECUTION-PLAN.md",
+    ".runtime/m41-a1-pad-enet-audit-20261215/RA6E2-observed.enet"
+  ],
+  "next_goals": [
+    "修复并独立复测 enet-v2-cli 的 readSourceInput 导入问题。",
+    "建立明确的 scoped PAD_NET-to-ENET declaration audit 合同，保留未绑定 PCB、排除文件和 coverage unknown。",
+    "继续寻找独立 pin-map authority、完整 EPRJ3 revision lineage 与 fresh-process readback 证据。",
+    "只有 A1 来源准入 blocker 全部关闭后，才启动 M4.1-B 目标库依赖闭包；随后仍需通过 C/D 写前门和独立回读。"
+  ]
+}
