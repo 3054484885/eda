@@ -68,7 +68,9 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
   return {head_line:headLine,meta_line:metaLine};
 }
 
-function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean) {
+type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array}};
+
+function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean, witnessOptions:RevisionWitnessOptions={}) {
   safeSegment(manifestPath);
   if(!manifestPath.endsWith('.eprj3')) throw new Error('Explicit .eprj3 manifest required');
   if(files.size<1||files.size>512) throw new Error('Project file count outside 1..512');
@@ -208,7 +210,9 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     } : undefined;
     return {path:binding.path,doc_type:binding.doc_type,uuid:binding.uuid,board:binding.board,parent:binding.parent,source_sha256:binding.observation.source.sha256,source_bytes:binding.observation.source.bytes,...(binding.revision_fields===undefined?{}:{revision_fields:binding.revision_fields}),observation:{source:binding.observation.source,...(observedRevision===undefined?{}:{documents:[observedRevision]})}};
   });
-  const revisionWitness=buildSourceRevisionWitness({manifest_path:manifestPath,manifest_sha256:manifestSha,inventory,inventory_sha256:sha(Buffer.from(JSON.stringify(inventory))),bindings:revisionBindings});
+  const revisionWitness=buildSourceRevisionWitness({manifest_path:manifestPath,manifest_sha256:manifestSha,inventory,inventory_sha256:sha(Buffer.from(JSON.stringify(inventory))),bindings:revisionBindings,
+    ...(witnessOptions.project_uuid===undefined?{}:{project_uuid:witnessOptions.project_uuid}),
+    ...(witnessOptions.enet===undefined?{}:{enet:witnessOptions.enet})});
   return {manifest_path:manifestPath,manifest,excluded,revision_witness:revisionWitness,
     inventory,
     bindings,auxiliary_files:auxiliary.sort(),
@@ -229,8 +233,8 @@ export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buf
 }
 
 /** Explicit static coverage report, not accepted as a full v1 observation. */
-export function observeProjectReadOnly(manifestPath:string, files:ReadonlyMap<string,Buffer>) {
-  const {excluded,summary,limits,...report}=observeFolder(manifestPath,files,true);
+export function observeProjectReadOnly(manifestPath:string, files:ReadonlyMap<string,Buffer>, witnessOptions:RevisionWitnessOptions={}) {
+  const {excluded,summary,limits,...report}=observeFolder(manifestPath,files,true,witnessOptions);
   return {schema_version:1,kind:'jlceda-source-project-scoped-observation' as const,...report,
     excluded_design_files:excluded,
     summary:{state:'observed-scoped-folder',...summary,excluded_design_files:excluded.length},

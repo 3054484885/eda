@@ -221,10 +221,14 @@ export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
 
 
 export interface HostExportReceipt {
-  schema_version: 1;
+  schema_version: 2;
   kind: 'jlceda-host-export-receipt';
   status: 'exported';
+  host_pid: number;
   host_session_id: string;
+  renderer_id: number;
+  renderer_session_id: string;
+  invocation_id: string;
   engine_sha256: string;
   host_project_uuid: string;
   page_uuid: string;
@@ -243,7 +247,12 @@ export interface HostExportReceipt {
 export interface HostExportBindingIssue { code: string; message: string; locator: string; }
 
 export interface HostExportRunObservation {
+  /** Supervisor-observed process and renderer identities for this single invocation. */
+  host_pid: number;
   host_session_id: string;
+  renderer_id: number;
+  renderer_session_id: string;
+  invocation_id: string;
   engine_sha256: string;
   host_project_uuid: string;
   page_uuid: string;
@@ -251,44 +260,56 @@ export interface HostExportRunObservation {
   source_snapshot_id: string;
   manifest_sha256: string;
   inventory_sha256: string;
-  netlist: string;
+  /** Exact host ENET text or bytes; multiline content is preserved without normalization. */
+  netlist: string | Uint8Array;
   export_id: string;
   revision?: string;
   revision_authority?: 'host-readback' | 'project-revision' | 'source-commit';
 }
 
 /**
- * Produce a HostExportReceipt only from one typed read-only host observation.
- * The netlist bytes are hashed here; callers must still bind the result to a
- * source witness with bindHostExportReceipt(). Missing independent revision
- * authority remains blocked and never becomes a guessed revision.
+ * Produce a v2 receipt from a supervisor-checked, single read-only host invocation.
+ * Process/session/invocation identities are carried through for the supervisor to
+ * validate; these fields alone do not authenticate a process or host observation.
+ * ENET is hashed as exact supplied bytes (or UTF-8 encoding of the exact host string),
+ * without newline normalization. Missing independent revision authority remains blocked.
  */
 export function produceHostExportReceipt(observation: HostExportRunObservation):
   {state: 'produced'; receipt: HostExportReceipt; enet: {bytes: Uint8Array; sha256: string}} |
   {state: 'blocked'; issues: HostExportBindingIssue[]} {
   const issues: HostExportBindingIssue[] = [];
-  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00-\x1f\x7f]/.test(v);
-  const hex = (v: unknown, n = 64): v is string => typeof v === 'string' && new RegExp(`^[0-9a-f]{${n}}$`, 'i').test(v);
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00\x7f]/.test(v);
+  const hex = (v: unknown, min = 64, max = min): v is string => typeof v === 'string' && v.length >= min && v.length <= max && /^[0-9a-f]+$/i.test(v);
   const check = (ok: boolean, code: string, message: string, locator: string) => { if (!ok) issues.push({code, message, locator}); };
   check(!!observation && typeof observation === 'object' && !Array.isArray(observation), 'run-invalid', 'Host run observation is required', 'observation');
+  check(Number.isSafeInteger(observation?.host_pid) && observation.host_pid > 0, 'run-host-pid-missing', 'Owned host process identity is required', 'host_pid');
   check(text(observation?.host_session_id), 'run-session-missing', 'Host session identity is required', 'host_session_id');
+  check(Number.isSafeInteger(observation?.renderer_id) && observation.renderer_id > 0, 'run-renderer-missing', 'Renderer identity is required', 'renderer_id');
+  check(text(observation?.renderer_session_id), 'run-renderer-session-missing', 'Renderer session identity is required', 'renderer_session_id');
+  check(text(observation?.invocation_id), 'run-invocation-missing', 'Renderer invocation identity is required', 'invocation_id');
   check(hex(observation?.engine_sha256), 'run-engine-missing', 'Host engine digest is required', 'engine_sha256');
   check(text(observation?.host_project_uuid), 'run-project-missing', 'Host project identity is required', 'host_project_uuid');
-  check(hex(observation?.page_uuid, 16), 'run-page-missing', 'Page identity is required', 'page_uuid');
-  if (observation?.board_uuid !== undefined) check(hex(observation.board_uuid, 16), 'run-board-invalid', 'Board identity must be hexadecimal', 'board_uuid');
+  check(hex(observation?.page_uuid, 16, 64), 'run-page-missing', 'Page identity must be 16 to 64 hexadecimal characters', 'page_uuid');
+  if (observation?.board_uuid !== undefined) check(hex(observation.board_uuid, 16, 64), 'run-board-invalid', 'Board identity must be 16 to 64 hexadecimal characters', 'board_uuid');
   check(hex(observation?.source_snapshot_id), 'run-snapshot-missing', 'Source snapshot identity is required', 'source_snapshot_id');
   check(hex(observation?.manifest_sha256), 'run-manifest-missing', 'Manifest digest is required', 'manifest_sha256');
   check(hex(observation?.inventory_sha256), 'run-inventory-missing', 'Inventory digest is required', 'inventory_sha256');
-  check(text(observation?.netlist), 'run-netlist-missing', 'Read-only host netlist is required', 'netlist');
+  const hasNetlist = (typeof observation?.netlist === 'string' && observation.netlist.length > 0) ||
+    (observation?.netlist instanceof Uint8Array && observation.netlist.byteLength > 0);
+  check(hasNetlist, 'run-netlist-missing', 'Read-only host ENET bytes are required', 'netlist');
   check(text(observation?.export_id), 'run-export-id-missing', 'Export identity is required', 'export_id');
   check(text(observation?.revision), 'run-revision-missing', 'Independent revision is required', 'revision');
   check(['host-readback', 'project-revision', 'source-commit'].includes(observation?.revision_authority as string), 'run-revision-authority-missing', 'Independent revision authority is required', 'revision_authority');
   if (issues.length) return {state: 'blocked', issues};
-  const enet = Buffer.from(observation.netlist, 'utf8');
+  const enet = typeof observation.netlist === 'string' ? Buffer.from(observation.netlist, 'utf8') : Buffer.from(observation.netlist);
+  if (typeof observation.netlist === 'string' && enet.toString('utf8') !== observation.netlist)
+    return {state: 'blocked', issues: [{code: 'run-netlist-utf8-invalid', message: 'Host ENET text does not round-trip through UTF-8 without loss', locator: 'netlist'}]};
   const enet_sha256 = sha256(enet);
   return {state: 'produced', enet: {bytes: new Uint8Array(enet), sha256: enet_sha256}, receipt: {
-    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported', independent: true,
-    host_session_id: observation.host_session_id, engine_sha256: observation.engine_sha256.toLowerCase(),
+    schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported', independent: true,
+    host_pid: observation.host_pid, host_session_id: observation.host_session_id,
+    renderer_id: observation.renderer_id, renderer_session_id: observation.renderer_session_id, invocation_id: observation.invocation_id,
+    engine_sha256: observation.engine_sha256.toLowerCase(),
     host_project_uuid: observation.host_project_uuid, page_uuid: observation.page_uuid.toLowerCase(),
     ...(observation.board_uuid === undefined ? {} : {board_uuid: observation.board_uuid.toLowerCase()}),
     source_snapshot_id: observation.source_snapshot_id.toLowerCase(), manifest_sha256: observation.manifest_sha256.toLowerCase(),
@@ -304,16 +325,20 @@ export function produceHostExportReceipt(observation: HostExportRunObservation):
  */
 export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevisionWitness>, receipt: HostExportReceipt) {
   const issues: HostExportBindingIssue[] = [];
-  const hex = (v: unknown, n = 64): v is string => typeof v === 'string' && new RegExp(`^[0-9a-f]{${n}}$`, 'i').test(v);
-  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00-\x1f\x7f]/.test(v);
+  const hex = (v: unknown, min = 64, max = min): v is string => typeof v === 'string' && v.length >= min && v.length <= max && /^[0-9a-f]+$/i.test(v);
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00\x7f]/.test(v);
   const check = (ok: boolean, code: string, message: string, locator: string) => { if (!ok) issues.push({code, message, locator}); };
   check(!!witness && witness.kind === 'jlceda-source-revision-witness', 'witness-invalid', 'Source revision witness is required', 'witness');
-  check(receipt?.schema_version === 1 && receipt?.kind === 'jlceda-host-export-receipt' && receipt?.status === 'exported', 'receipt-invalid', 'Fresh host export receipt shape is required', 'receipt');
+  check(receipt?.schema_version === 2 && receipt?.kind === 'jlceda-host-export-receipt' && receipt?.status === 'exported', 'receipt-invalid', 'Version 2 host export receipt shape is required', 'receipt');
+  check(Number.isSafeInteger(receipt?.host_pid) && receipt.host_pid > 0, 'receipt-host-pid-missing', 'Owned host process identity is required', 'receipt.host_pid');
   check(text(receipt?.host_session_id), 'receipt-session-missing', 'Host session identity is required', 'receipt.host_session_id');
+  check(Number.isSafeInteger(receipt?.renderer_id) && receipt.renderer_id > 0, 'receipt-renderer-missing', 'Renderer identity is required', 'receipt.renderer_id');
+  check(text(receipt?.renderer_session_id), 'receipt-renderer-session-missing', 'Renderer session identity is required', 'receipt.renderer_session_id');
+  check(text(receipt?.invocation_id), 'receipt-invocation-missing', 'Renderer invocation identity is required', 'receipt.invocation_id');
   check(hex(receipt?.engine_sha256), 'receipt-engine-missing', 'Host engine digest is required', 'receipt.engine_sha256');
   check(text(receipt?.host_project_uuid), 'receipt-project-missing', 'Host project identity is required', 'receipt.host_project_uuid');
-  check(hex(receipt?.page_uuid, 16), 'receipt-page-missing', 'Page identity is required', 'receipt.page_uuid');
-  if (receipt?.board_uuid !== undefined) check(hex(receipt.board_uuid, 16), 'receipt-board-invalid', 'Board identity must be hexadecimal', 'receipt.board_uuid');
+  check(hex(receipt?.page_uuid, 16, 64), 'receipt-page-missing', 'Page identity must be 16 to 64 hexadecimal characters', 'receipt.page_uuid');
+  if (receipt?.board_uuid !== undefined) check(hex(receipt.board_uuid, 16, 64), 'receipt-board-invalid', 'Board identity must be 16 to 64 hexadecimal characters', 'receipt.board_uuid');
   check(hex(receipt?.source_snapshot_id), 'receipt-snapshot-missing', 'Source snapshot identity is required', 'receipt.source_snapshot_id');
   check(hex(receipt?.manifest_sha256), 'receipt-manifest-missing', 'Manifest digest is required', 'receipt.manifest_sha256');
   check(hex(receipt?.inventory_sha256), 'receipt-inventory-missing', 'Inventory digest is required', 'receipt.inventory_sha256');

@@ -119,8 +119,8 @@ test('source snapshot identity is deterministic across inventory and binding enu
 test('binds a fresh host export only when snapshot, inventory, manifest and ENET identities agree', () => {
   const witness = buildSourceRevisionWitness(input());
   const receipt = {
-    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported',
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', board_uuid: '0123456789abcdef',
     source_snapshot_id: witness.source_snapshot_id, manifest_sha256: witness.manifest.sha256,
     inventory_sha256: witness.inventory.sha256,
@@ -138,8 +138,8 @@ test('binds a fresh host export only when snapshot, inventory, manifest and ENET
 test('keeps host export unbound when any source identity changes', () => {
   const witness = buildSourceRevisionWitness(input());
   const receipt = {
-    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported',
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
     manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
     enet_sha256: witness.inputs.find((row) => row.kind === 'enet').sha256,
@@ -158,8 +158,8 @@ test('keeps host export unbound when any source identity changes', () => {
 test('rejects a host receipt whose ENET byte count differs from the witness', () => {
   const witness = buildSourceRevisionWitness(input());
   const receipt = {
-    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported',
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
     manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
     enet_sha256: witness.inputs.find((row) => row.kind === 'enet').sha256,
@@ -174,8 +174,8 @@ test('rejects a host receipt whose ENET byte count differs from the witness', ()
 test('rejects a host receipt whose revision differs from an observed witness revision', () => {
   const witness = buildSourceRevisionWitness(input());
   const receipt = {
-    schema_version: 1, kind: 'jlceda-host-export-receipt', status: 'exported',
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
     manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
     enet_sha256: witness.inputs.find((row) => row.kind === 'enet').sha256,
@@ -193,7 +193,7 @@ test('produces a receipt from one typed host observation and binds its netlist b
   const source = input();
   const witness = buildSourceRevisionWitness(source);
   const produced = produceHostExportReceipt({
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', board_uuid: '0123456789abcdef', source_snapshot_id: witness.source_snapshot_id,
     manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256, netlist: 'enet-source',
     export_id: 'export-1', revision: 'rev-1', revision_authority: 'source-commit'
@@ -209,7 +209,7 @@ test('does not produce a host receipt without independent revision authority', (
   const source = input();
   const witness = buildSourceRevisionWitness(source);
   const produced = produceHostExportReceipt({
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
     manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256, netlist: 'enet-source',
     export_id: 'export-1'
@@ -226,7 +226,7 @@ test('does not bind a receipt when source revision authority remains unknown', (
   source.revision = '2026-12-15T00:00:00Z'; source.revision_authority = 'updateTime';
   const witness = buildSourceRevisionWitness(source);
   const produced = produceHostExportReceipt({
-    host_session_id: 'session-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', source_snapshot_id: witness.source_snapshot_id,
     manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256, netlist: 'enet-source',
     export_id: 'export-1', revision: '2026-12-15T00:00:00Z', revision_authority: 'host-readback'
@@ -235,4 +235,39 @@ test('does not bind a receipt when source revision authority remains unknown', (
   const bound = bindHostExportReceipt(witness, produced.receipt);
   assert.equal(bound.state, 'blocked');
   assert.ok(bound.issues.some((issue) => issue.code === 'receipt-revision-witness-missing'));
+});
+
+
+test('preserves multiline ENET bytes and accepts host page identifiers across the observed 16 to 64 hex range', () => {
+  const source = input();
+  const witness = buildSourceRevisionWitness(source);
+  const enet = Buffer.from('{\"components\":{}}\r\n{\"nets\":[\"GND\"]}\n', 'utf8');
+  const produced = produceHostExportReceipt({
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1',
+    engine_sha256: digest('e'), host_project_uuid: 'project-1', page_uuid: 'abcdef0123456789abcdef0123456789',
+    source_snapshot_id: witness.source_snapshot_id, manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
+    netlist: enet, export_id: 'export-2', revision: 'rev-1', revision_authority: 'source-commit'
+  });
+  assert.equal(produced.state, 'produced');
+  assert.equal(produced.receipt.schema_version, 2);
+  assert.equal(produced.receipt.page_uuid, 'abcdef0123456789abcdef0123456789');
+  assert.equal(produced.receipt.enet_bytes, enet.byteLength);
+  assert.equal(produced.receipt.enet_sha256, actualDigest(enet));
+  assert.deepEqual(Buffer.from(produced.enet.bytes), enet);
+});
+
+test('blocks receipts missing fresh host process, renderer, or invocation identity', () => {
+  const source = input();
+  const witness = buildSourceRevisionWitness(source);
+  const observation = {
+    host_pid: 4242, host_session_id: 'session-1', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1',
+    engine_sha256: digest('e'), host_project_uuid: 'project-1', page_uuid: 'abcdef0123456789',
+    source_snapshot_id: witness.source_snapshot_id, manifest_sha256: witness.manifest.sha256, inventory_sha256: witness.inventory.sha256,
+    netlist: 'enet-source', export_id: 'export-3', revision: 'rev-1', revision_authority: 'source-commit'
+  };
+  for (const [field, code] of [['host_pid', 'run-host-pid-missing'], ['renderer_id', 'run-renderer-missing'], ['invocation_id', 'run-invocation-missing']]) {
+    const result = produceHostExportReceipt({...observation, [field]: null});
+    assert.equal(result.state, 'blocked');
+    assert.ok(result.issues.some(issue => issue.code === code));
+  }
 });
