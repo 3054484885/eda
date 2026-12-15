@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NEXT-PHASE-EXECUTION-PLAN",
+  "title": "M4.1 下一阶段执行规划：来源闭包阻塞解除与目标库准入准备",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "基于最新 RA6E2 只读覆盖与 revision lineage 审计，规划 M4.1-N1/N2 之后的执行顺序；优先关闭 A1 来源闭包 blocker，再决定是否进入 B 目标库依赖闭包，不进行目标工程写入。",
+  "work_completed": [
+    "完成 RA6E2 完整 EPRJ3 文件、manifest board 归属、Schematic1/PCB2 页身份、simulation 项目和 scoped ENET 声明的只读审计。",
+    "确认 Schematic1 与 PCB2 共享 manifest board UUID 但 updateTime 不同，现有证据不能证明同一原子修订；PCB1/PCB1_1 的 board 归属为空，不能按文件名推断。",
+    "确认当前拓扑结果只覆盖 emitted ENET 声明：design-wide coverage、host verification、electrical verification 和 source pin-pad mapping 仍未验证。",
+    "确认 A1 仍 blocked，不能把 106 条 PAD_NET 对比相符、测试通过或 AI review 当作工程闭包。"
+  ],
+  "problems": [
+    "来源工程、原理图页、PCB、ENET 和修订版本尚未在同一新鲜进程回执中形成完整绑定。",
+    "U1/H2 的 source locator、库依赖闭包和权威 datasheet/package pin-to-pad 证据仍不完整。",
+    "全工程页、层次块、隐藏网络和 PCB 生成来源的覆盖见证不足，当前无法证明设计范围完整。",
+    "在 A1 未关闭前提前读取目标库或写入目标工程，会把候选映射误当成可迁移事实。"
+  ],
+  "solutions": [
+    "N3.1：对同一新鲜进程重新获取完整 manifest inventory、源 SCH_PAGE UUID、PCB UUID、版本/修订、ENET 原始字节和运行回执，生成绑定摘要；缺任何一项即保持 blocked。",
+    "N3.2：逐 primitive 补齐 U1/H2 source locator、source revision、库依赖和 pin-pad authority；区分 observed、derived、candidate、blocked 和 unknown。",
+    "N3.3：建立每个原理图页、层次块、隐藏网络和 ENET 导出范围的覆盖表，并保留 scope digest；无法观察的范围显式标记 unsupported/unverified。",
+    "N3.4：用独立复核与失败反例验证修订错配、缺页、空网、错误 locator、伪造 design-wide 状态不会放行。",
+    "N4：只有 A1 所有 blocker 关闭后，才进入目标库 device/symbol/footprint/3D/model/pin/pad/pin-to-pad/revision/namespace 依赖闭包；在此之前只开发离线解析和合同测试。",
+    "N5：A1 与 B 同时通过后，才在隔离副本生成迁移计划、串行写入并以独立新进程回读；四层电源项目另行作为 E/F 的真实 intake。"
+  ],
+  "next_goals": [
+    "完成 N3.1 的同修订来源绑定回执，并更新 A1 blocker 状态。",
+    "完成 N3.2/N3.3 的 locator、库依赖和全工程覆盖证据；保留所有未知和失败反例。",
+    "执行 N3.4 独立复核，生成新的候选包、反例包和 AI review 记录。",
+    "若 A1 仍 blocked，发布 blocker 和所需真实输入清单，不进入 B/C/D；若关闭，才启动 B 目标库依赖闭包。",
+    "每个节点生成 progress JSON/Markdown，执行 stage feedback check、相关测试、垃圾清理、提交推送和远端 SHA 核验。"
+  ],
+  "validation": [
+    "本规划依据 docs/architecture/m4.1-cross-project-module-readback.md、docs/architecture/m4.1-next-stage-execution-plan.md、docs/architecture/m4.1-next-work-package-plan.md、docs/knowledge/README.md、docs/knowledge/architecture.md 和 docs/development/governance.md。",
+    "本规划继承最新 RA6E2 revision lineage 与 scoped coverage 审计结论；该审计是只读证据，未执行 EDA 写入、迁移、DRC/ERC、仿真或人工工程签核。",
+    "本节点只声明执行顺序与准入门槛，不声明来源闭包、目标库闭包、检索准确率、手册抽取准确率或工业认证已经通过。"
+  ],
+  "remaining_limits": [
+    "A1 来源闭包仍 blocked；B/C/D 尚未启动，E/F 等待用户选定的四层电源开源项目完整快照。",
+    "当前 evidence_refs 中的私有运行产物不进入公开 Git；公开报告只保留可审计的路径、摘要、digest 和限制。",
+    "单元测试和哈希比对只能证明相应合同或声明一致，不能证明完整电气正确、DRC/DFM 通过或制造可行。"
+  ],
+  "research_basis": [
+    "DocEDA：将文档、版面、器件、脚、网、拓扑和 locator 分层表示；本阶段用于来源闭包和回链，不声称复现其模型或准确率。",
+    "MuaLLM：候选召回后必须回到原图和原文；本阶段不把候选模块或 emitted ENET 当工程适用性证明。",
+    "BEIR：后续模块检索需冻结 corpus/query/qrels 并盲测；本节点不报告检索效果。",
+    "Lost in the Middle：后续证据包需测试位置、长度和干扰项；当前上下文预算不是论文结果。",
+    "Hardware Descriptions：厂商适配器与公共字段分离并保留结构、修订和冲突；本阶段用于 locator、版本和依赖闭包纪律。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-N2-SOURCE-CLOSURE-GATES.json",
+    "docs/progress/2026-12-15-M4.1-N3-SOURCE-CLOSURE-GATE-REVIEW.json",
+    "docs/progress/2026-12-15-M4.1-N3-SOURCE-CLOSURE-INPUT.json",
+    "adapters/jlceda/src/scoped-topology-candidate.ts",
+    "adapters/jlceda/test/scoped-topology-candidate.test.mjs"
+  ]
+}
