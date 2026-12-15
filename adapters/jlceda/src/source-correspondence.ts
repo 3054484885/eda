@@ -1,8 +1,8 @@
 /** Source-backed candidates for reuse; never an electrical or pin-swap resolver. */
 import type { SourceAtom,SourceDocument } from './source-snapshot.js';
-import { sourceBindings, type BoundProject, type SourceBinding } from './source-context.js';
+import { sourceBindings, type BoundProject, type ScopedBoundProject, type SourceBinding } from './source-context.js';
 
-type Project=BoundProject;
+type Project=BoundProject|ScopedBoundProject;
 type Binding=SourceBinding;
 type Component=Binding['observation']['views'][number]['components'][number];
 type ObjectValue=Record<string,unknown>;
@@ -112,8 +112,8 @@ function numberCandidates(sch:Description,pcb:Description) {
 }
 
 /** Only consume the in-process observeProject result; do not trust serialized reports as inputs. */
-export function observeCorrespondence(project:Project) {
-  const bindings=sourceBindings(project);
+export function observeCorrespondence(project:Project,scope:'strict'|'scoped-readonly'='strict') {
+  const bindings=sourceBindings(project,scope);
   // Library atoms may be reused by many instances; reject excessive expansion
   // before allocating per-instance pin/attribute structures. No silent truncation.
   let count=0,expanded=0;
@@ -153,7 +153,7 @@ export function observeCorrespondence(project:Project) {
         footprint:comparison(sch!.identifiers.footprint,pcb!.identifiers.footprint),designator:comparison(sch!.identifiers.designator,pcb!.identifiers.designator)}:null,
       number_candidates:unique?numberCandidates(sch!,pcb!):[],engineering_verification:'not-run'};
   });
-  return {schema_version:1,kind:'jlceda-source-correspondence-observation',project,components,correspondences,
+  return {schema_version:1,kind:scope==='scoped-readonly'?'jlceda-source-correspondence-scoped-observation':'jlceda-source-correspondence-observation',project,components,correspondences,
     unresolved_components:unresolved.map(c=>c.source),pcb_primitive_records:primitiveRecords,
     summary:{state:'observed-candidates',components:components.length,identity_candidates:correspondences.filter(c=>c.state==='identity-candidate').length,
       ambiguous_identities:correspondences.filter(c=>c.state==='ambiguous').length,unresolved_components:unresolved.length,

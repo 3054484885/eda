@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SCOPED-DECLARATION-AUDIT",
+  "title": "M4.1-N1：按原理图页的来源声明审计",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "实现并验证只读 scoped-netlist 审计：由调用方显式选择 board、SCH_PAGE UUID 与 ENET，比较来源页及其精确 Unique ID 对应的 PCB 声明；不写入 EDA，不放行 A1。",
+  "work_completed": [
+    "新增 scoped-readonly 工程观察与 scoped-netlist CLI/API 路径，严格要求 board、SCH_PAGE UUID、ENET 和 profile。",
+    "保留完整工程 inventory 与 excluded_design_files；仿真文件和未绑定设计文件不进入网表绑定。",
+    "将同 board 其他 SCH_PAGE 的重复 Unique ID 标为跨页歧义并排除；scoped 结果不计算整板 net partition，并保持 design_wide_coverage=unverified。",
+    "在真实 RA6E2 工程上执行 scoped declaration audit：board 0d6fdceced7bb345、SCH_PAGE e6a2528e624140759706b28dea1a71e6、观察 ENET SHA-256 dc6053829491303732dc43f451faaad10a583ebe38437756240a18d3f8b5e0e4。",
+    "真实摘要为 35 个 binding、29 个 identity candidates、1 个 ambiguous identity、108 个 pin number candidates、106 个 pad number candidates，106/106 为 equal-export-declaration；这些数字只表示导出声明对账，不是 physical pin-pad verification。",
+    "独立代码审查发现 scoped summary 计数混入 board 级数据；已修复为按页面过滤后的 bindings/unresolved 重新计算，并新增多页 UID、未解析组件及跨页重复 UID 回归测试。"
+  ],
+  "problems": [
+    "独立 source symbol pin 到 package pad mapping authority 仍缺失；U1 DEVICE META、footprint pad geometry、PCB PAD_NET 和 pinSwap 字段不能单独组成 pin-map 闭包。",
+    "U1 的 gge42 在当前 scoped 结果中仍为 ambiguous-source-identity；gge7 为 identity-candidate，但其 20/20 结果仍只是声明级对账。",
+    "design-wide coverage、host readback、mapping_verification 和 electrical_verification 均未运行或未闭合。"
+  ],
+  "solutions": [
+    "把 scoped 读取与 strict 工程观察类型分开，默认 strict 路径保持原有门禁。",
+    "只对 caller 选定 SCH_PAGE 的显式 Unique ID 建立候选，重复跨页 UID 关闭绑定。",
+    "显式保留 unknown、not-run、unverified 和 export-claims-only 状态，不把空 net 当作 NC，也不把 106/106 当作物理连通或工程正确。"
+  ],
+  "validation": [
+    "D 盘工作区执行；TypeScript 构建通过。",
+    "适配器全量测试 591 项通过，0 失败、0 跳过；包含 scoped 多页过滤回归。",
+    "Python unittest 共 629 项，2 项跳过，全部其余测试通过；跳过项为环境缺少可用工具。",
+    "stage_feedback.py check 通过；测试与检查不是工程准确率、AI 准确率或工业认证。",
+    "真实 RA6E2 scoped audit 的原报告保存在本机 .runtime；106 条相符结果只表示 ENET 与 PAD_NET 声明一致。"
+  ],
+  "remaining_limits": [
+    "A1 仍 blocked；不得进入 M4.1-B/C/D，不得写入目标 EDA 工程或宣称跨工程模块迁移成功。",
+    "当前 scoped synthetic tests 没有真实 RA6E2 正例；真实结果仍受独立 pin-map、source revision lineage 和 fresh-process host readback 缺失限制。",
+    "DocEDA 和 Hardware Descriptions 仅落实分层表示、来源定位、适配器与修订保留启发；没有复现论文模型或准确率。",
+    "MuaLLM、BEIR、Lost in the Middle 对应的混合检索、冻结 qrels、盲测和证据位置实验尚未在本节点执行。"
+  ],
+  "research_basis": [
+    "DocEDA：文本、版面、器件、引脚、网络和拓扑分层并保留 locator 关联；本节点是工程接入，不是论文复现。",
+    "Hardware Descriptions：厂商适配器与公共字段分离，保留结构、修订和冲突；本节点未证明 EPRJ3 语义工业认证。",
+    "MuaLLM、BEIR、Lost in the Middle：作为后续模块检索和证据上下文评测依据，本节点没有检索效果结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-netlist.ts",
+    "adapters/jlceda/test/source-netlist.test.mjs",
+    "docs/progress/2026-12-15-M4.1-N1-RA6E2-SIMULATION-SAFE-DECLARATION-AUDIT.md"
+  ],
+  "next_goals": [
+    "继续补齐独立 datasheet/package pin authority、source revision lineage 和 fresh-process readback 证据，重新评估 A1.4。",
+    "建立独立 datasheet/package pin authority、source revision lineage 和 fresh-process readback 证据，重新评估 A1.4。",
+    "完成 N2/N3 独立复核后，才考虑 M4.1-B 目标库依赖闭包。"
+  ]
+}

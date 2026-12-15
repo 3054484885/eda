@@ -1,11 +1,11 @@
 /** Join fresh source observations to explicit ENET export claims; never infer electrical truth. */
-import { sourceBoardIds, type BoundProject } from './source-context.js';
+import { sourceBoardIds, type BoundProject, type ScopedBoundProject } from './source-context.js';
 import { comparePartitions } from './source-net-partition.js';
 import { observeCorrespondence } from './source-correspondence.js';
 import { normalizeEnet, type EnetComponent, type EnetPin } from './enet.js';
 import { normalizeEnetV2, type EnetV2Component, type EnetV2Pin } from './enet-v2.js';
 
-type Project=BoundProject;
+type Project=BoundProject|ScopedBoundProject;
 type Correspondence=ReturnType<typeof observeCorrespondence>;
 type Component=Correspondence['components'][number];
 type Claim=Component['identifiers']['device'];
@@ -13,6 +13,7 @@ export type SourceEnetProfile='strict-v1'|'observed-v2';
 type ExportComponent=EnetComponent|EnetV2Component;
 type ExportPin=EnetPin|EnetV2Pin;
 const order=(a:string,b:string)=>a<b?-1:a>b?1:0;
+const scopedCoverage=(project:ScopedBoundProject)=>({inventory:project.inventory,excluded_design_files:project.excluded_design_files,design_wide_coverage:'unverified' as const});
 
 function comparison(source:Claim|undefined, exported:string|undefined) {
   return source?.state!=='explicit'||exported===undefined?'unknown':
@@ -20,15 +21,15 @@ function comparison(source:Claim|undefined, exported:string|undefined) {
 }
 
 /** In-process folder/bundle observations only; observed-v2 requires explicit selection. */
-export function observeNetlistBinding(project:Project,bytes:Buffer,board:string,profile:SourceEnetProfile='strict-v1') {
+function observeNetlistBindingInScope(project:Project,bytes:Buffer,board:string,profile:SourceEnetProfile,scope:'strict'|'scoped-readonly') {
   if(profile!=='strict-v1'&&profile!=='observed-v2') throw new Error('Unsupported ENET profile');
-  if(typeof board!=='string'||board.length===0||!sourceBoardIds(project).includes(board)) throw new Error('Explicit known board required');
+  if(typeof board!=='string'||board.length===0||!sourceBoardIds(project,scope).includes(board)) throw new Error('Explicit known board required');
   if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>4*1024*1024) throw new Error('ENET source must be 1..4 MiB');
   // Keep BOM/newlines in the exact export hash, and reject damaged UTF-8.
   const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
   const enet=profile==='observed-v2'?normalizeEnetV2(text):normalizeEnet(text);
   if(enet.state!=='normalized'||!enet.graph) throw new Error('ENET export rejected: '+enet.state+'/'+enet.error);
-  const graph=enet.graph,correspondence=observeCorrespondence(project);
+  const graph=enet.graph,correspondence=observeCorrespondence(project,scope);
   const sourceComponents=correspondence.components.filter(c=>c.board===board);
   const groups=new Map<string,{schematic:Component[];pcb:Component[]}>();
   const unresolved=sourceComponents.filter(c=>c.identifiers.unique_id.state!=='explicit');
@@ -103,8 +104,8 @@ export function observeNetlistBinding(project:Project,bytes:Buffer,board:string,
       mapping_verification:'not-run'};
   });
   const allPads=bindings.flatMap(b=>b.pad_candidates),allPins=bindings.flatMap(b=>b.pin_candidates);
-  return {schema_version:1,kind:'jlceda-source-netlist-observation',board,
-    export_scope:'caller-declared-board',correspondence,enet,bindings,
+  return {schema_version:1,kind:scope==='scoped-readonly'?'jlceda-source-scoped-netlist-observation':'jlceda-source-netlist-observation',board,
+    export_scope:'caller-declared-board',correspondence,enet,bindings, ...(scope==='scoped-readonly'?scopedCoverage(project as ScopedBoundProject):{}),
     net_partition:comparePartitions(graph.components,sourceComponents,bindings),
     unresolved_source_components:unresolved.map(c=>({source:c.source,unique_id:c.identifiers.unique_id})),
     summary:{state:'observed-candidates',bindings:bindings.length,
@@ -129,4 +130,45 @@ export function observeNetlistBinding(project:Project,bytes:Buffer,board:string,
       'Net equality compares export and PAD_NET declarations, including empty strings; it does not prove NC intent or copper continuity.',
       'Device pin maps, swaps, instance overrides, wire geometry, SCH physical connectivity and complete module boundaries are not verified.',
       'The embedded original export and file-scoped source locations are data; no host writes, save/reload, DRC or automatic design approval.']};
+}
+
+/** Strict supported-folder/bundle path; default callers remain unchanged. */
+export function observeNetlistBinding(project:BoundProject,bytes:Buffer,board:string,profile:SourceEnetProfile='strict-v1') {
+  return observeNetlistBindingInScope(project,bytes,board,profile,'strict');
+}
+
+/** Explicit board-scoped declaration audit over a full folder inventory; never authorizes design operations. */
+export function observeScopedNetlistBinding(project:ScopedBoundProject,bytes:Buffer,board:string,sourceDocumentUuid:string,profile:SourceEnetProfile='strict-v1') {
+  if(project.kind!=='jlceda-source-project-scoped-observation') throw new Error('Scoped read-only folder observation required');
+  if(typeof board!=='string'||!board||!sourceBoardIds(project,'scoped-readonly').includes(board)) throw new Error('Explicit known board required');
+  if(typeof sourceDocumentUuid!=='string'||!sourceDocumentUuid) throw new Error('Explicit source document UUID required');
+  const correspondence=observeCorrespondence(project,'scoped-readonly');
+  const selected=correspondence.components.filter(c=>c.board===board&&c.source.document_uuid===sourceDocumentUuid&&c.source.document_type==='SCH_PAGE');
+  if(selected.length===0) throw new Error('Selected source page not found on board');
+  const selectedIds=new Set(selected.map(c=>c.identifiers.unique_id).filter(id=>id.state==='explicit').map(id=>id.value!));
+  const collisions=new Set(correspondence.components.filter(c=>c.board===board&&c.source.document_type==='SCH_PAGE'&&c.source.document_uuid!==sourceDocumentUuid&&c.identifiers.unique_id.state==='explicit'&&selectedIds.has(c.identifiers.unique_id.value!)).map(c=>c.identifiers.unique_id.value!));
+  const ambiguous=new Set([...collisions]);
+  const netlist=observeNetlistBindingInScope(project,bytes,board,profile,'scoped-readonly');
+  const bindings=netlist.bindings.filter(b=>!ambiguous.has(b.unique_id)&&selectedIds.has(b.unique_id));
+  const scopedComponents=correspondence.components.filter(c=>c.board===board&&((c.source.document_type==='SCH_PAGE'&&c.source.document_uuid===sourceDocumentUuid)||(c.source.document_type==='PCB'&&selectedIds.has(c.identifiers.unique_id.value??'')&&!ambiguous.has(c.identifiers.unique_id.value??''))));
+  const scopedCorrespondence={...netlist.correspondence,components:scopedComponents,correspondences:netlist.correspondence.correspondences.filter(c=>selectedIds.has(c.unique_id)&&!ambiguous.has(c.unique_id)),unresolved_components:netlist.correspondence.unresolved_components.filter(source=>source.document_uuid===sourceDocumentUuid)};  const unresolved=netlist.unresolved_source_components.filter(c=>c.source.document_uuid===sourceDocumentUuid);
+  const allPads=bindings.flatMap(b=>b.pad_candidates),allPins=bindings.flatMap(b=>b.pin_candidates);
+  const {excluded_other_board_components:_excludedOtherBoardComponents,...baseSummary}=netlist.summary;
+  return {...netlist,correspondence:scopedCorrespondence,bindings,unresolved_source_components:unresolved,net_partition:null,selected_source_scope:{board,document_uuid:sourceDocumentUuid,document_type:'SCH_PAGE',source_documents:selected.map(c=>c.source),selected_unique_ids:[...selectedIds].sort(order),cross_page_identity_collisions:[...collisions].sort(order)},
+    summary:{...baseSummary,bindings:bindings.length,
+      identity_candidates:bindings.filter(b=>b.state==='identity-candidate').length,
+      ambiguous_identities:bindings.filter(b=>b.state==='ambiguous-source-identity').length,
+      conflicting_component_claims:bindings.filter(b=>b.state==='conflicting-component-claims').length,
+      unconfirmed_identities:bindings.filter(b=>b.state==='identity-unconfirmed').length,
+      source_only:bindings.filter(b=>b.state==='source-only').length,export_only:bindings.filter(b=>b.state==='export-only').length,
+      unresolved_source_components:unresolved.length,
+      pin_number_candidates:allPins.filter(p=>p.state==='number-candidate').length,
+      pin_name_conflicts:allPins.filter(p=>p.name_comparison==='different-source-claims').length,
+      pad_number_candidates:allPads.filter(p=>p.state==='number-candidate').length,
+      equal_pad_net_declarations:allPads.filter(p=>p.net_comparison==='equal-export-declaration').length,
+      conflicting_pad_net_declarations:allPads.filter(p=>p.net_comparison==='conflicting-export-declaration').length,
+      excluded_scope_bindings:netlist.bindings.length-bindings.length,
+      ambiguous_cross_page_identities:collisions.size,
+      out_of_scope_components:correspondence.components.length-scopedComponents.length},
+    limits:[...netlist.limits,'ENET exports are board-scoped; comparison is restricted to caller-selected SCH_PAGE Unique IDs. Same-UID identities on other pages are withheld as ambiguous. PCB source declarations are included only through those exact Unique IDs. Whole-board net partition analysis is omitted for this scoped observation.']};
 }

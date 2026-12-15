@@ -10,16 +10,17 @@ import type { SourceEnetProfile } from './source-netlist.js';
 
 async function main() {
   const args=process.argv.slice(2),options=new Map<string,string>();
-  if(args.length===1&&args[0]==='--help') {console.log('node build/source-project-cli.js --manifest D:/project/name.eprj3 --output D:/reports/new.json [--analysis scoped-readonly | --analysis correspondence | --analysis devices | --analysis netlist --enet D:/export.enet --board exact-board-uuid [--enet-profile strict-v1|observed-v2]]');return;}
+  if(args.length===1&&args[0]==='--help') {console.log('node build/source-project-cli.js --manifest D:/project/name.eprj3 --output D:/reports/new.json [--analysis scoped-readonly | --analysis correspondence | --analysis devices | --analysis netlist --enet D:/export.enet --board exact-board-uuid [--enet-profile strict-v1|observed-v2] | --analysis scoped-netlist --enet D:/export.enet --board exact-board-uuid --source-document exact-sch-page-uuid]');return;}
   for(let i=0;i<args.length;i+=2) {
     const k=args[i],v=args[i+1];
-    if(!k||!['--manifest','--output','--analysis','--enet','--board','--enet-profile'].includes(k)||!v||options.has(k)) throw new Error('Invalid/duplicate option');options.set(k,v);
+    if(!k||!['--manifest','--output','--analysis','--enet','--board','--source-document','--enet-profile'].includes(k)||!v||options.has(k)) throw new Error('Invalid/duplicate option');options.set(k,v);
   }
   const analysis=options.get('--analysis');
   const profile=options.get('--enet-profile')??'strict-v1';
-  if(!['strict-v1','observed-v2'].includes(profile)||(options.has('--enet-profile')&&analysis!=='netlist')) throw new Error('Explicit ENET profile allowed only for netlist analysis');
-  if(analysis!==undefined&&!['scoped-readonly','correspondence','netlist','devices'].includes(analysis)) throw new Error('Unsupported analysis');
-  if(analysis==='netlist'?(!options.has('--enet')||!options.has('--board')):(options.has('--enet')||options.has('--board'))) throw new Error('ENET and board required only for netlist analysis');
+  if(!['strict-v1','observed-v2'].includes(profile)||(options.has('--enet-profile')&&!['netlist','scoped-netlist'].includes(analysis??''))) throw new Error('Explicit ENET profile allowed only for netlist analysis');
+  if(analysis!==undefined&&!['scoped-readonly','correspondence','netlist','scoped-netlist','devices'].includes(analysis)) throw new Error('Unsupported analysis');
+  if(['netlist','scoped-netlist'].includes(analysis??'')?(!options.has('--enet')||!options.has('--board')):(options.has('--enet')||options.has('--board')||options.has('--source-document'))) throw new Error('ENET and board required only for netlist analyses');
+  if(analysis==='scoped-netlist'?!options.has('--source-document'):options.has('--source-document')) throw new Error('Explicit source document required only for scoped-netlist analysis');
   requireDPath(await realpath(process.cwd()));
   for(const k of ['TEMP','TMP']) requireDPath(await realpath(requireDPath(process.env[k]??'')));
   const requested=requireDPath(options.get('--manifest')??'');
@@ -28,9 +29,9 @@ async function main() {
   const target=requireDPath(options.get('--output')??'');
   const output=requireDPath(resolve(requireDPath(await realpath(dirname(target))),basename(target)));
   if(within(root,output)) throw new Error('Output must be outside project root');
-  const files=await inventory(root),project=analysis==='scoped-readonly'?null:observeProject(basename(manifest),files);
-  const exported=analysis==='netlist'?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
-  const report=project===null?observeProjectReadOnly(basename(manifest),files):exported?(await import('./source-netlist.js')).observeNetlistBinding(project,exported.bytes,options.get('--board')!,profile as SourceEnetProfile):
+  const files=await inventory(root),project=analysis==='scoped-readonly'||analysis==='scoped-netlist'?null:observeProject(basename(manifest),files),scopedProject=analysis==='scoped-netlist'?observeProjectReadOnly(basename(manifest),files):null;
+  const exported=['netlist','scoped-netlist'].includes(analysis??'')?await readSourceInput(options.get('--enet')!,4*1024*1024):null;
+  const report=scopedProject&&exported?(await import('./source-netlist.js')).observeScopedNetlistBinding(scopedProject,exported.bytes,options.get('--board')!,options.get('--source-document')!,profile as SourceEnetProfile):project===null?observeProjectReadOnly(basename(manifest),files):exported?(await import('./source-netlist.js')).observeNetlistBinding(project,exported.bytes,options.get('--board')!,profile as SourceEnetProfile):
     analysis==='devices'?(await import('./source-device.js')).observeDevices(project):analysis==='correspondence'?observeCorrespondence(project):project;
   const after=await inventory(root);
   if(files.size!==after.size||[...files].some(([p,b])=>!after.get(p)?.equals(b))) throw new Error('Project inventory changed during observation');

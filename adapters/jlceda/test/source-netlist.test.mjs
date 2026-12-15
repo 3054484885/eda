@@ -6,8 +6,8 @@ import { mkdir,mkdtemp,readFile,writeFile,realpath,rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,dirname,basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { observeProject } from '../build/source-project.js';
-import { observeNetlistBinding } from '../build/source-netlist.js';
+import { observeProject,observeProjectReadOnly } from '../build/source-project.js';
+import { observeNetlistBinding,observeScopedNetlistBinding } from '../build/source-netlist.js';
 import {compareModulePads,sourcePadEvidence} from '../build/module-pads.js';
 
 // Partial source parser fixtures, deliberately not generated deliverable EDA designs.
@@ -33,6 +33,24 @@ function fixture({uid='u/~',number='01',net=' GND ',padNet=net,extraSch='',extra
   return {files,enet};
 }
 const execute=f=>observeNetlistBinding(observeProject('design.eprj3',f.files),Buffer.from(JSON.stringify(f.enet)),'b');
+function multiPageFixture(otherUid='other',selectedUnresolved=false) {
+  const f=fixture(),manifest=JSON.parse(f.files.get('design.eprj3').toString());
+  if(selectedUnresolved) f.files.set('sch/Main/Page.esch2',Buffer.from(f.files.get('sch/Main/Page.esch2').toString()+row('COMPONENT','selectedNoUid',{})+attr('selectedDes','selectedNoUid','Designator','U4')));
+  manifest.profile.sheets.p2={uuid:'p2',title:'Page2',schematic_uuid:'s'};
+  f.files.set('design.eprj3',Buffer.from(JSON.stringify(manifest)));
+  const page2=head('SYMBOL','symbol')+row('PART','part',{})+row('PIN','pin',{partId:'part'})+
+    attr('num2','pin','Pin Number','01')+attr('name2','pin','Pin Name','VDD')+
+    head('SCH_PAGE','p2')+row('COMPONENT','sch2',{partId:'part'})+
+    attr('uid2','sch2','Unique ID',otherUid)+attr('sym2','sch2','Symbol','symbol')+
+    attr('dev2','sch2','Device','device')+attr('fp2','sch2','Footprint',null)+attr('des2','sch2','Designator','U2')+
+    row('COMPONENT','sch3',{partId:'part'})+attr('sym3','sch3','Symbol','symbol')+
+    attr('dev3','sch3','Device','device')+attr('fp3','sch3','Footprint',null)+attr('des3','sch3','Designator','U3');
+  f.files.set('sch/Main/Page2.esch2',Buffer.from(page2));
+  const component=structuredClone(f.enet.components['u/~']);
+  component.props['Unique ID']=otherUid;component.props.Designator='U2';
+  f.enet.components[otherUid]=component;
+  return f;
+}
 
 function pair(net,padNet,uid='second') {
   const extraPcb=row('COMPONENT','other',{})+attr('u2','other','Unique ID',uid)+attr('f2','other','Footprint','footprint')+
@@ -43,6 +61,65 @@ function pair(net,padNet,uid='second') {
   second.props['Unique ID']='second';second.props.Designator='U2';second.pinInfoMap['01'].net=net;
   f.enet.components.second=second;return execute(f).net_partition;
 }
+test('scoped readonly audit is isolated, board-limited and retains full inventory and exclusions',()=>{
+  const f=fixture(),scoped=observeProjectReadOnly('design.eprj3',f.files),bytes=Buffer.from(JSON.stringify(f.enet));
+  const report=observeScopedNetlistBinding(scoped,bytes,'b','p');
+  assert.equal(report.kind,'jlceda-source-scoped-netlist-observation');
+  assert.equal(report.design_wide_coverage,'unverified');
+  assert.equal(report.selected_source_scope.board,'b');
+  assert.equal(report.selected_source_scope.document_uuid,'p');
+  assert.equal(report.selected_source_scope.document_type,'SCH_PAGE');
+  assert.deepEqual(report.selected_source_scope.selected_unique_ids,['u/~']);
+  assert.equal(report.selected_source_scope.source_documents[0].document_uuid,'p');
+  assert.deepEqual(report.inventory,scoped.inventory);
+  assert.deepEqual(report.excluded_design_files,scoped.excluded_design_files);
+  assert.equal(report.summary.host_verification,'not-run');
+  assert.equal(report.summary.electrical_verification,'not-run');
+  assert.equal(report.summary.connectivity,'export-claims-only');
+  assert.equal(report.net_partition,null);
+  assert.equal(report.bindings.length,1);
+  assert.throws(()=>observeScopedNetlistBinding(scoped,bytes,'unknown','p'),/known board/);
+  assert.throws(()=>observeScopedNetlistBinding(scoped,bytes,'b','absent'),/page not found/);
+  assert.throws(()=>observeScopedNetlistBinding(scoped,Buffer.alloc(0),'b','p'),/ENET source/);
+  const strict=observeNetlistBinding(observeProject('design.eprj3',f.files),bytes,'b');
+  assert.equal(strict.kind,'jlceda-source-netlist-observation');
+  assert.equal(Object.hasOwn(strict,'design_wide_coverage'),false);
+});
+test('scoped summary excludes other-page matches and unresolved components',()=>{
+  const f=multiPageFixture('other'),report=observeScopedNetlistBinding(observeProjectReadOnly('design.eprj3',f.files),Buffer.from(JSON.stringify(f.enet)),'b','p');
+  assert.deepEqual(report.bindings.map(b=>b.unique_id),['u/~']);
+  assert.equal(report.summary.bindings,1);
+  assert.equal(report.summary.identity_candidates,1);
+  assert.equal(report.summary.export_only,0);
+  assert.equal(report.summary.unresolved_source_components,0);
+  assert.equal(report.summary.excluded_scope_bindings,1);
+  assert.equal(report.summary.out_of_scope_components,2);
+  assert.equal(report.unresolved_source_components.length,0);
+  assert.equal(report.selected_source_scope.cross_page_identity_collisions.length,0);
+  const withSelectedUnknown=multiPageFixture('other',true);
+  const selectedUnknownReport=observeScopedNetlistBinding(observeProjectReadOnly('design.eprj3',withSelectedUnknown.files),Buffer.from(JSON.stringify(withSelectedUnknown.enet)),'b','p');
+  assert.equal(selectedUnknownReport.summary.unresolved_source_components,1);
+  assert.equal(selectedUnknownReport.unresolved_source_components.length,1);
+  assert.equal(selectedUnknownReport.unresolved_source_components[0].source.document_uuid,'p');
+});
+test('scoped summary withholds a selected UID repeated on another schematic page',()=>{
+  const f=multiPageFixture('u/~'),report=observeScopedNetlistBinding(observeProjectReadOnly('design.eprj3',f.files),Buffer.from(JSON.stringify(f.enet)),'b','p');
+  assert.equal(report.bindings.length,0);
+  assert.deepEqual(report.selected_source_scope.cross_page_identity_collisions,['u/~']);
+  assert.equal(report.summary.bindings,0);
+  assert.equal(report.summary.identity_candidates,0);
+  assert.equal(report.summary.ambiguous_cross_page_identities,1);
+  assert.equal(report.summary.excluded_scope_bindings,1);
+  assert.equal(report.summary.unresolved_source_components,0);
+  assert.equal(report.summary.out_of_scope_components,3);
+  assert.equal(report.correspondence.correspondences.length,0);
+});
+test('scoped declaration audit keeps empty net declarations and never upgrades them to NC',()=>{
+  const f=fixture({net:''}),report=observeScopedNetlistBinding(observeProjectReadOnly('design.eprj3',f.files),Buffer.from(JSON.stringify(f.enet)),'b','p');
+  assert.equal(report.bindings[0].pad_candidates[0].net_comparison,'equal-export-declaration');
+  assert.equal(report.bindings[0].pad_candidates[0].export_pin.intentional_nc,'unknown');
+  assert.equal(report.summary.electrical_verification,'not-run');
+});
 test('reciprocal endpoint sets distinguish swapped labels from split and merged nets',()=>{
   assert.deepEqual(pair('B','A').enet.map(n=>[n.state,n.peers]),[['rename-candidate',['B']],['rename-candidate',['A']]]);
   assert.equal(pair('A','B').enet[0].members.length,2);
@@ -197,6 +274,11 @@ test('actual D-only CLI produces source/export observation and refuses invalid i
   const run=a=>spawnSync(process.execPath,[cli,...a],{encoding:'utf8',windowsHide:true});
   const ok=run(args);assert.equal(ok.status,0,ok.stderr);const original=await readFile(output);
   assert.equal(JSON.parse(original).summary.equal_pad_net_declarations,1);
+  const scopedOutput=join(reports,'scoped.json'),scopedArgs=['--manifest',join(project,'design.eprj3'),'--output',scopedOutput,'--analysis','scoped-netlist','--enet',exported,'--board','b','--source-document','p'];
+  const scopedRun=run(scopedArgs);assert.equal(scopedRun.status,0,scopedRun.stderr);
+  const scopedReport=JSON.parse(await readFile(scopedOutput,'utf8'));assert.equal(scopedReport.kind,'jlceda-source-scoped-netlist-observation');
+  assert.equal(scopedReport.selected_source_scope.document_uuid,'p');assert.equal(scopedReport.design_wide_coverage,'unverified');
+  const missingScope=[...scopedArgs];missingScope.splice(missingScope.indexOf('--source-document'),2);missingScope[missingScope.indexOf('--output')+1]=join(reports,'missing-scope.json');assert.equal(run(missingScope).status,1);
   assert.equal(run(args).status,1);assert.deepEqual(await readFile(output),original);
   const changed=(key,value)=>{const a=[...args];a[a.indexOf(key)+1]=value;a[a.indexOf('--output')+1]=join(reports,'rejected.json');return a;};
   assert.equal(run(changed('--enet','C:/must-not-read.enet')).status,1);
