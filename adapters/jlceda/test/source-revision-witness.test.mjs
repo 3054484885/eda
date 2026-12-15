@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { buildSourceRevisionWitness } from '../build/source-revision-witness.js';
+
+const digest = (text) => 'a'.repeat(64 - text.length) + text;
+const bytes = (text) => Buffer.from(text);
+const actualDigest = (value) => createHash('sha256').update(value).digest('hex');
+function input(overrides = {}) {
+  const sch = bytes('sch-source');
+  const pcb = bytes('pcb-source');
+  const enet = bytes('enet-source');
+  return {
+    manifest_path: 'RA6E2.eprj3', manifest_sha256: digest('1'),
+    inventory: [
+      { path: 'RA6E2.eprj3', bytes: 10, sha256: digest('1') },
+      { path: 'sch/Schematic1/P1.esch2', bytes: sch.length, sha256: digest('2') },
+      { path: 'pcb/PCB2.epcb2', bytes: pcb.length, sha256: digest('3') },
+    ], inventory_sha256: digest('4'), project_uuid: 'project-1',
+    bindings: [
+      { path: 'sch/Schematic1/P1.esch2', doc_type: 'SCH_PAGE', uuid: 'sch-page', source_sha256: digest('2'), source_bytes: sch.length, revision: 'rev-1', revision_authority: 'source-commit', observation: { source: { sha256: digest('2'), bytes: sch.length }, documents: [{ uuid: 'sch-page', doc_type: 'SCH_PAGE' }] } },
+      { path: 'pcb/PCB2.epcb2', doc_type: 'PCB', uuid: 'pcb', source_sha256: digest('3'), source_bytes: pcb.length, revision: 'rev-1', revision_authority: 'source-commit', observation: { source: { sha256: digest('3'), bytes: pcb.length }, documents: [{ uuid: 'pcb', doc_type: 'PCB' }] } },
+    ],
+    enet: { path: 'RA6E2-observed.enet', bytes: enet, sha256: actualDigest(enet), revision: 'rev-1', revision_authority: 'source-commit' },
+    revision: 'rev-1', revision_authority: 'source-commit',
+    ...overrides,
+  };
+}
+
+test('records a complete byte and locator witness without certifying engineering state', () => {
+  const result = buildSourceRevisionWitness(input());
+  assert.equal(result.kind, 'jlceda-source-revision-witness');
+  assert.equal(result.state, 'observed');
+  assert.equal(result.revision.state, 'observed');
+  assert.deepEqual(result.revision.values, ['rev-1']);
+  assert.equal(result.inputs.filter((row) => row.kind === 'source-binding').length, 2);
+  assert.equal(result.inputs.find((row) => row.kind === 'enet')?.coverage, 'complete');
+  assert.equal(result.assessment.engineering_verified, false);
+  assert.equal(result.assessment.electrical_verification, 'not-run');
+});
+
+test('equal updateTime claims remain unknown and are never treated as a revision witness', () => {
+  const base = input();
+  for (const binding of base.bindings) { binding.revision = '2026-12-15T00:00:00Z'; binding.revision_authority = 'updateTime'; }
+  base.enet.revision = '2026-12-15T00:00:00Z'; base.enet.revision_authority = 'updateTime';
+  base.revision = '2026-12-15T00:00:00Z'; base.revision_authority = 'updateTime';
+  const result = buildSourceRevisionWitness(base);
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.revision.state, 'unknown');
+  assert.ok(result.issues.some((issue) => issue.code === 'update-time-not-authoritative'));
+  assert.ok(result.blockers.some((issue) => issue.code === 'revision-witness-missing'));
+});
+
+test('rejects missing or inconsistent source and ENET digests', () => {
+  const missing = input();
+  delete missing.bindings[0].source_sha256;
+  delete missing.bindings[0].observation.source.sha256;
+  const missingResult = buildSourceRevisionWitness(missing);
+  assert.equal(missingResult.state, 'blocked');
+  assert.ok(missingResult.issues.some((issue) => issue.code === 'missing-or-invalid-digest'));
+
+  const mismatch = input();
+  mismatch.enet.sha256 = digest('f');
+  const mismatchResult = buildSourceRevisionWitness(mismatch);
+  assert.equal(mismatchResult.state, 'blocked');
+  assert.ok(mismatchResult.issues.some((issue) => issue.code === 'enet-bytes-digest-mismatch'));
+
+  const sourceMismatch = input();
+  sourceMismatch.bindings[0].observation.source.sha256 = digest('f');
+  const sourceMismatchResult = buildSourceRevisionWitness(sourceMismatch);
+  assert.equal(sourceMismatchResult.state, 'blocked');
+  assert.ok(sourceMismatchResult.issues.some((issue) => issue.code === 'source-bytes-digest-mismatch'));
+});
+
+test('preserves duplicate UUIDs and revision conflicts as blockers', () => {
+  const duplicate = input();
+  duplicate.bindings[1].uuid = duplicate.bindings[0].uuid;
+  const duplicateResult = buildSourceRevisionWitness(duplicate);
+  assert.ok(duplicateResult.issues.some((issue) => issue.code === 'duplicate-document-uuid'));
+
+  const conflict = input();
+  conflict.bindings[1].revision = 'rev-2';
+  const conflictResult = buildSourceRevisionWitness(conflict);
+  assert.equal(conflictResult.state, 'blocked');
+  assert.ok(conflictResult.blockers.some((issue) => issue.code === 'revision-conflict'));
+});
+
+test('does not infer a source document from a binding locator', () => {
+  const wrong = input();
+  wrong.bindings[0].observation.documents = [{ uuid: 'other', doc_type: 'SCH_PAGE' }];
+  const result = buildSourceRevisionWitness(wrong);
+  assert.equal(result.state, 'blocked');
+  assert.ok(result.issues.some((issue) => issue.code === 'binding-document-missing'));
+});
+
+
+
+
+
+test('source snapshot identity is deterministic across inventory and binding enumeration order', () => {
+  const first = input();
+  const second = input();
+  second.inventory.reverse();
+  second.bindings.reverse();
+  const a = buildSourceRevisionWitness(first);
+  const b = buildSourceRevisionWitness(second);
+  assert.equal(a.source_snapshot_id, b.source_snapshot_id);
+  assert.equal(a.enet_binding.state, 'unbound');
+  assert.equal(a.enet_binding.sha256, a.inputs.find((row) => row.kind === 'enet').sha256);
+});
+
+
+
+
+
+

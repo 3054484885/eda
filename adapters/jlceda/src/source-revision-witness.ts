@@ -1,0 +1,218 @@
+import { createHash } from 'node:crypto';
+
+/**
+ * A conservative, read-only binding witness for an EPRJ3 project snapshot.
+ *
+ * This contract records what bytes and locators were supplied together. It does
+ * not certify host state, electrical connectivity, or that equal updateTime
+ * values refer to one revision.
+ */
+export type RevisionWitnessState = 'observed' | 'blocked' | 'unknown';
+export type RevisionClaimAuthority = 'source-commit' | 'project-revision' | 'host-readback' | 'updateTime' | 'caller';
+
+export interface RevisionWitnessBinding {
+  path: string;
+  doc_type: string;
+  uuid: string;
+  board?: string | null;
+  parent?: string | null;
+  observation?: { source?: { sha256?: string; bytes?: number }; documents?: Array<{ uuid?: string; doc_type?: string }> };
+  source_sha256?: string;
+  source_bytes?: number;
+  revision?: string | null;
+  revision_authority?: RevisionClaimAuthority;
+}
+
+export interface RevisionWitnessInput {
+  manifest_path: string;
+  manifest_sha256: string;
+  project_uuid?: string | null;
+  inventory?: Array<{ path: string; bytes: number; sha256: string }>;
+  inventory_sha256?: string;
+  bindings: RevisionWitnessBinding[];
+  enet?: {
+    path?: string;
+    bytes?: Uint8Array | Buffer;
+    sha256?: string;
+    revision?: string | null;
+    revision_authority?: RevisionClaimAuthority;
+  };
+  revision?: string | null;
+  revision_authority?: RevisionClaimAuthority;
+  revision_claims?: Array<{
+    locator: string;
+    value?: string | null;
+    authority: RevisionClaimAuthority;
+    independent?: boolean;
+  }>;
+}
+
+type Issue = { code: string; message: string; locator?: string };
+type InputDigest = {
+  kind: 'manifest' | 'inventory' | 'source-binding' | 'enet';
+  locator: string;
+  sha256: string | null;
+  bytes: number | null;
+  coverage: 'complete' | 'partial' | 'unknown';
+  state: 'observed' | 'blocked' | 'unknown';
+};
+
+const sha256 = (value: Uint8Array) => createHash('sha256').update(value).digest('hex');
+const stableJson = (value: unknown): string => JSON.stringify(value, (_key, item) => {
+  if (item && typeof item === 'object' && !Array.isArray(item)) {
+    return Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)));
+  }
+  return item;
+});
+const digest = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/i.test(value);
+const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const finiteBytes = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+const claimAuthority = new Set<RevisionClaimAuthority>(['source-commit', 'project-revision', 'host-readback', 'updateTime', 'caller']);
+
+function requireDigest(value: unknown, label: string, issues: Issue[], locator: string): string | null {
+  if (!digest(value)) {
+    issues.push({ code: 'missing-or-invalid-digest', message: `${label} must be a lowercase or uppercase SHA-256 digest`, locator });
+    return null;
+  }
+  return value.toLowerCase();
+}
+
+function readBytes(value: unknown): Uint8Array | null {
+  return value instanceof Uint8Array ? value : null;
+}
+
+/** Build a conservative revision witness from already observed immutable inputs. */
+export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Revision witness input object required');
+  const issues: Issue[] = [];
+  const blockers: Issue[] = [];
+  const inputs: InputDigest[] = [];
+  const manifestLocator = input.manifest_path;
+  const manifestSha = requireDigest(input.manifest_sha256, 'manifest_sha256', issues, manifestLocator);
+  if (!nonempty(manifestLocator)) issues.push({ code: 'missing-manifest-locator', message: 'manifest_path is required', locator: 'manifest' });
+  inputs.push({ kind: 'manifest', locator: manifestLocator || 'manifest', sha256: manifestSha, bytes: null, coverage: manifestSha ? 'complete' : 'unknown', state: manifestSha ? 'observed' : 'blocked' });
+
+  if (!Array.isArray(input.bindings) || input.bindings.length === 0 || input.bindings.length > 512) {
+    throw new Error('At least one and at most 512 source bindings required');
+  }
+  if (input.inventory !== undefined && !Array.isArray(input.inventory)) throw new Error('inventory must be an array when provided');
+
+  const inventoryPaths = new Set<string>();
+  for (const row of input.inventory ?? []) {
+    if (!row || !nonempty(row.path) || !finiteBytes(row.bytes)) throw new Error('Invalid inventory row');
+    const rowSha = requireDigest(row.sha256, 'inventory.sha256', issues, row.path);
+    const folded = row.path.toLowerCase();
+    if (inventoryPaths.has(folded)) issues.push({ code: 'duplicate-inventory-path', message: 'Inventory path is repeated', locator: row.path });
+    inventoryPaths.add(folded);
+    inputs.push({ kind: 'inventory', locator: row.path, sha256: rowSha, bytes: row.bytes, coverage: rowSha ? 'complete' : 'unknown', state: rowSha ? 'observed' : 'blocked' });
+  }
+  const inventorySha = input.inventory_sha256 === undefined ? null : requireDigest(input.inventory_sha256, 'inventory_sha256', issues, 'inventory');
+  if (input.inventory !== undefined && !inventorySha) issues.push({ code: 'inventory-digest-unbound', message: 'Inventory rows require an inventory_sha256 witness', locator: 'inventory' });
+
+  const seenPaths = new Set<string>();
+  const seenUuids = new Set<string>();
+  const revisions: Array<{ locator: string; value: string | null; authority: RevisionClaimAuthority; independent: boolean }> = [];
+  for (const binding of input.bindings) {
+    if (!binding || !nonempty(binding.path) || !nonempty(binding.doc_type) || !nonempty(binding.uuid)) throw new Error('Invalid source binding');
+    const locator = binding.path;
+    const foldedPath = locator.toLowerCase();
+    if (seenPaths.has(foldedPath)) issues.push({ code: 'duplicate-source-locator', message: 'Source binding locator is repeated', locator });
+    seenPaths.add(foldedPath);
+    if (seenUuids.has(binding.uuid)) issues.push({ code: 'duplicate-document-uuid', message: 'Document UUID is repeated across selected bindings', locator });
+    seenUuids.add(binding.uuid);
+    const observed = binding.observation?.source;
+    const declaredSourceSha = binding.source_sha256;
+    const observedSourceSha = observed?.sha256;
+    const sourceSha = requireDigest(declaredSourceSha ?? observedSourceSha, 'source binding digest', issues, locator);
+    if (declaredSourceSha !== undefined && observedSourceSha !== undefined && digest(declaredSourceSha) && digest(observedSourceSha) && declaredSourceSha.toLowerCase() !== observedSourceSha.toLowerCase()) {
+      issues.push({ code: 'source-bytes-digest-mismatch', message: 'Declared source bytes differ from observed source digest', locator });
+    }
+    const declaredBytes = binding.source_bytes;
+    const observedBytes = observed?.bytes;
+    const bytes = declaredBytes ?? observedBytes ?? null;
+    if (declaredBytes !== undefined && observedBytes !== undefined && finiteBytes(declaredBytes) && finiteBytes(observedBytes) && declaredBytes !== observedBytes) {
+      issues.push({ code: 'source-byte-count-mismatch', message: 'Declared source byte count differs from observed source byte count', locator });
+    }
+    if (bytes !== null && !finiteBytes(bytes)) issues.push({ code: 'invalid-source-byte-count', message: 'Source byte count must be a safe non-negative integer', locator });
+    const docs = binding.observation?.documents;
+    if (docs) {
+      const uuids = docs.map(d => d.uuid).filter(nonempty);
+      if (!uuids.includes(binding.uuid)) issues.push({ code: 'binding-document-missing', message: 'Observed source does not contain its bound document UUID', locator });
+      if (new Set(uuids).size !== uuids.length) issues.push({ code: 'duplicate-observed-document-uuid', message: 'Observed source contains duplicate document UUIDs', locator });
+    }
+    inputs.push({ kind: 'source-binding', locator, sha256: sourceSha, bytes: typeof bytes === 'number' ? bytes : null, coverage: sourceSha && bytes !== null ? 'complete' : 'partial', state: sourceSha ? 'observed' : 'blocked' });
+    if (binding.revision !== undefined) {
+      const authority = binding.revision_authority ?? 'caller';
+      if (!claimAuthority.has(authority)) issues.push({ code: 'invalid-revision-authority', message: 'Unknown revision authority', locator });
+      revisions.push({ locator, value: nonempty(binding.revision) ? binding.revision : null, authority, independent: authority !== 'caller' && authority !== 'updateTime' });
+    }
+  }
+
+  const enetBytes = readBytes(input.enet?.bytes);
+  let enetSha: string | null = null;
+  if (input.enet) {
+    const locator = input.enet.path || 'enet';
+    if (enetBytes) {
+      enetSha = sha256(enetBytes);
+      if (input.enet.sha256 !== undefined && !digest(input.enet.sha256)) issues.push({ code: 'missing-or-invalid-digest', message: 'enet.sha256 must be a SHA-256 digest', locator });
+      if (digest(input.enet.sha256) && input.enet.sha256.toLowerCase() !== enetSha) issues.push({ code: 'enet-bytes-digest-mismatch', message: 'ENET bytes differ from supplied digest', locator });
+    } else {
+      enetSha = requireDigest(input.enet.sha256, 'enet.sha256', issues, locator);
+      issues.push({ code: 'enet-bytes-unavailable', message: 'ENET digest is declared without source bytes; byte identity is unknown', locator });
+    }
+    inputs.push({ kind: 'enet', locator, sha256: enetSha, bytes: enetBytes?.byteLength ?? null, coverage: enetBytes ? 'complete' : 'unknown', state: enetBytes && enetSha ? 'observed' : 'unknown' });
+    if (input.enet.revision !== undefined) revisions.push({ locator, value: nonempty(input.enet.revision) ? input.enet.revision : null, authority: input.enet.revision_authority ?? 'caller', independent: (input.enet.revision_authority ?? 'caller') !== 'caller' && (input.enet.revision_authority ?? 'caller') !== 'updateTime' });
+  }
+
+  if (input.revision !== undefined) revisions.push({ locator: 'project', value: nonempty(input.revision) ? input.revision : null, authority: input.revision_authority ?? 'caller', independent: (input.revision_authority ?? 'caller') !== 'caller' && (input.revision_authority ?? 'caller') !== 'updateTime' });
+  for (const claim of input.revision_claims ?? []) {
+    if (!claim || !nonempty(claim.locator) || !claimAuthority.has(claim.authority)) throw new Error('Invalid revision claim');
+    revisions.push({ locator: claim.locator, value: nonempty(claim.value) ? claim.value : null, authority: claim.authority, independent: claim.independent === true && claim.authority !== 'updateTime' });
+  }
+  const nonemptyRevisions = revisions.filter(r => r.value !== null);
+  const revisionValues = new Set(nonemptyRevisions.map(r => r.value));
+  const updateTimeClaims = revisions.filter(r => r.authority === 'updateTime');
+  if (updateTimeClaims.length > 0) issues.push({ code: 'update-time-not-authoritative', message: 'Equal updateTime values cannot certify a common project revision', locator: 'revision' });
+  if (revisionValues.size > 1) blockers.push({ code: 'revision-conflict', message: 'Selected inputs declare different revision values', locator: 'revision' });
+  const independentComplete = nonemptyRevisions.length > 0 && revisionValues.size === 1 && revisions.every(r => r.value !== null && r.independent);
+  const structurallyComplete = issues.length === 0 && blockers.length === 0 && inputs.every(i => i.state === 'observed');
+  const revisionState: RevisionWitnessState = blockers.length > 0 ? 'blocked' : independentComplete && structurallyComplete ? 'observed' : 'unknown';
+  if (!independentComplete) blockers.push({ code: 'revision-witness-missing', message: 'No independent, non-updateTime revision witness covers every selected input', locator: 'revision' });
+  const state: RevisionWitnessState = blockers.length > 0 || issues.length > 0 ? 'blocked' : revisionState;
+  const sourceSnapshotPayload = {
+    manifest: { locator: manifestLocator, sha256: manifestSha },
+    inventory: (input.inventory ?? []).map(row => ({ path: row.path, bytes: row.bytes, sha256: row.sha256.toLowerCase() })).sort((a, b) => a.path.localeCompare(b.path)),
+    bindings: input.bindings.map(binding => ({ path: binding.path, doc_type: binding.doc_type, uuid: binding.uuid, board: binding.board ?? null, parent: binding.parent ?? null, source_sha256: binding.source_sha256 ?? binding.observation?.source?.sha256 ?? null, source_bytes: binding.source_bytes ?? binding.observation?.source?.bytes ?? null, revision: binding.revision ?? null, revision_authority: binding.revision_authority ?? 'caller' })).sort((a, b) => a.path.localeCompare(b.path) || a.uuid.localeCompare(b.uuid)),
+    enet: input.enet ? { path: input.enet.path ?? 'enet', sha256: enetSha, bytes: enetBytes?.byteLength ?? null } : null,
+  };
+  const sourceSnapshotId = sha256(Buffer.from(stableJson(sourceSnapshotPayload), 'utf8'));
+  const enetBinding = input.enet ? { path: input.enet.path ?? 'enet', sha256: enetSha, source_snapshot_id: sourceSnapshotId, state: enetBytes && enetSha ? 'unbound' : 'unknown' as const } : null;
+  return {
+    schema_version: 1,
+    kind: 'jlceda-source-revision-witness',
+    state,
+    project_uuid: nonempty(input.project_uuid) ? input.project_uuid : null,
+    manifest: { locator: manifestLocator, sha256: manifestSha },
+    source_snapshot_id: sourceSnapshotId,
+    enet_binding: enetBinding,
+    inventory: { sha256: inventorySha, rows: input.inventory?.length ?? 0, coverage: input.inventory ? (inventorySha ? 'complete' : 'unknown') : 'unknown' },
+    inputs,
+    revision: { state: revisionState, values: [...revisionValues], claims: revisions, updateTime_claims: updateTimeClaims.length, verification: 'not-run' },
+    blockers,
+    issues,
+    assessment: { engineering_verified: false, host_verification: 'not-run', electrical_verification: 'not-run', design_wide_coverage: 'unverified' },
+    limits: [
+      'This witness binds supplied locators and byte digests only; it does not authenticate EDA host state or electrical connectivity.',
+      'Equal updateTime or caller-declared revision strings never prove a shared revision without an independent authority.',
+      'A complete ENET byte digest is export identity evidence, not proof of source design-wide coverage or pin-pad correctness.'
+    ]
+  } as const;
+}
+
+
+
+
+
+
+
+
