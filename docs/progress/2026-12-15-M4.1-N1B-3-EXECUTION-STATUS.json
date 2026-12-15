@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-3-EXECUTION-STATUS",
+  "title": "N1-B-3 执行状态：真实监督器回执接入尚未闭合",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "记录本轮对真实嘉立创 EDA fresh supervisor 回执接入的执行状态、已确认事实、阻塞条件和下一步，不宣称 N1-B-3 或 M4.1 完成。",
+  "work_completed": [
+    "复核工作树、分支、远端 SHA 与上一份 N1-B-3 规划报告；本地 HEAD 与远端 agent/llm-provider-foundation 均为 298c1b71265dbb805e2e50a0e3fa0d16fa30392b。",
+    "确认 HostExportReceipt 生产器、绑定器及其单元测试已经存在，且上一份规划已提交 GitHub。",
+    "确认真实 scoped supervisor 仍把结果写为 scoped-readback-observed，尚未调用 produceHostExportReceipt 或 bindHostExportReceipt，也未形成同次运行 receipt/binding 文件。",
+    "确认已向 EDA 宿主工程和 QA 子节点重新分配 N1-B-3 实现与集成测试范围；截至本记录生成时没有可审查的新代码改动。"
+  ],
+  "problems": [
+    "真实 fresh supervisor 尚未贯通 run_id、host/renderer/handshake/snapshot/ENET 的同次运行关联。",
+    "receipt、binding、原始 ENET 及失败关闭摘要尚未由真实 supervisor 落盘。",
+    "RA6E2 独立 revision authority 仍缺失；不得使用 updateTime、caller 或人工填写值替代。",
+    "当前没有新的实现提交或真实 fresh run 证据，因此不能把本节点标记为 completed。"
+  ],
+  "solutions": [
+    "保留既有合同和历史证据，不覆盖、不删除、不回写原始 EPRJ3 工程。",
+    "将下一次实现限制在 owned-host-probe、scoped supervisor、适配器测试和运行脚本；receipt producer/binder 必须串行接入并保持 fail-closed。",
+    "真实运行成功但 revision authority 缺失时，明确输出 host receipt produced、source binding blocked、engineering_verified false。",
+    "将跨运行身份错配、快照摘要不一致、ENET hash/bytes 不一致、revision 缺失或多值等反例纳入集成测试。"
+  ],
+  "next_goals": [
+    "N1-B-3-A：生成并贯穿 supervisor run_id，证明 host、renderer、handshake、snapshot 与 ENET 属于同一次运行。",
+    "N1-B-3-B：真实调用 receipt producer/binder，落盘 host-export-receipt.json、host-export-binding.json、原始 ENET 与 supervisor-result.json。",
+    "N1-B-3-C：运行新的 D: fresh 嘉立创 EDA supervisor；记录 produced、blocked 或 not-accepted 的真实状态。",
+    "N1-B-3-D：运行适配器回归、Python 回归、stage_feedback check、公开范围审查，随后提交并核验远端 SHA。",
+    "N1-B-4：继续查明 manifest/DOCHEAD revision tuple 差异；在独立 authority 缺失前禁止目标工程写入。"
+  ],
+  "validation": [
+    "已核验工作树 clean，且本轮未产生临时文件或重复版本。",
+    "已核验上一份 N1-B-3 规划报告的状态为 in_progress，内容与当前代码事实一致。",
+    "尚未运行真实 fresh supervisor；因此没有工程认证、DRC/ERC、仿真或 AI/检索准确率结论。"
+  ],
+  "remaining_limits": [
+    "没有同一次 fresh 嘉立创 EDA 运行生成的 HostExportReceipt。",
+    "没有独立可核验的 RA6E2 revision authority。",
+    "本节点没有执行 EDA 写入、模块迁移、PCB 复制、DRC/ERC、仿真或制造文件生成。",
+    "论文只约束证据分层、来源回链、检索评测和上下文组织，不能替代宿主回读和工程签核。"
+  ],
+  "research_basis": [
+    "DocEDA：支持把文档、版面、参数、电路图和拓扑分开表示并建立稳定关联；本节点只采用证据分层原则。",
+    "Hardware Descriptions：支持厂商适配字段与公共字段分离并保留版本、修订和冲突；revision 不确定时保持 blocked。",
+    "MuaLLM、BEIR、Lost in the Middle：为后续混合召回、独立 qrels/盲测和有界证据上下文提供约束；本节点不报告模型或检索准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/src/source-project.ts",
+    "adapters/jlceda/test/source-revision-witness.test.mjs"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-N1B-3-NEXT-PLANNING.json",
+    ".runtime/run-m41-ra6e2-scoped.ps1",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/source-revision-witness.ts"
+  ]
+}
