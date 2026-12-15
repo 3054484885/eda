@@ -226,6 +226,7 @@ export interface HostExportReceipt {
   status: 'exported';
   host_pid: number;
   host_session_id: string;
+  supervisor_run_id: string;
   renderer_id: number;
   renderer_session_id: string;
   invocation_id: string;
@@ -250,6 +251,7 @@ export interface HostExportRunObservation {
   /** Supervisor-observed process and renderer identities for this single invocation. */
   host_pid: number;
   host_session_id: string;
+  supervisor_run_id: string;
   renderer_id: number;
   renderer_session_id: string;
   invocation_id: string;
@@ -284,6 +286,7 @@ export function produceHostExportReceipt(observation: HostExportRunObservation):
   check(!!observation && typeof observation === 'object' && !Array.isArray(observation), 'run-invalid', 'Host run observation is required', 'observation');
   check(Number.isSafeInteger(observation?.host_pid) && observation.host_pid > 0, 'run-host-pid-missing', 'Owned host process identity is required', 'host_pid');
   check(text(observation?.host_session_id), 'run-session-missing', 'Host session identity is required', 'host_session_id');
+  check(text(observation?.supervisor_run_id), 'run-supervisor-session-missing', 'Supervisor run identity is required', 'supervisor_run_id');
   check(Number.isSafeInteger(observation?.renderer_id) && observation.renderer_id > 0, 'run-renderer-missing', 'Renderer identity is required', 'renderer_id');
   check(text(observation?.renderer_session_id), 'run-renderer-session-missing', 'Renderer session identity is required', 'renderer_session_id');
   check(text(observation?.invocation_id), 'run-invocation-missing', 'Renderer invocation identity is required', 'invocation_id');
@@ -307,7 +310,7 @@ export function produceHostExportReceipt(observation: HostExportRunObservation):
   const enet_sha256 = sha256(enet);
   return {state: 'produced', enet: {bytes: new Uint8Array(enet), sha256: enet_sha256}, receipt: {
     schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported', independent: true,
-    host_pid: observation.host_pid, host_session_id: observation.host_session_id,
+    host_pid: observation.host_pid, host_session_id: observation.host_session_id, supervisor_run_id: observation.supervisor_run_id,
     renderer_id: observation.renderer_id, renderer_session_id: observation.renderer_session_id, invocation_id: observation.invocation_id,
     engine_sha256: observation.engine_sha256.toLowerCase(),
     host_project_uuid: observation.host_project_uuid, page_uuid: observation.page_uuid.toLowerCase(),
@@ -332,6 +335,7 @@ export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevi
   check(receipt?.schema_version === 2 && receipt?.kind === 'jlceda-host-export-receipt' && receipt?.status === 'exported', 'receipt-invalid', 'Version 2 host export receipt shape is required', 'receipt');
   check(Number.isSafeInteger(receipt?.host_pid) && receipt.host_pid > 0, 'receipt-host-pid-missing', 'Owned host process identity is required', 'receipt.host_pid');
   check(text(receipt?.host_session_id), 'receipt-session-missing', 'Host session identity is required', 'receipt.host_session_id');
+  check(text(receipt?.supervisor_run_id), 'receipt-supervisor-session-missing', 'Supervisor run identity is required', 'receipt.supervisor_run_id');
   check(Number.isSafeInteger(receipt?.renderer_id) && receipt.renderer_id > 0, 'receipt-renderer-missing', 'Renderer identity is required', 'receipt.renderer_id');
   check(text(receipt?.renderer_session_id), 'receipt-renderer-session-missing', 'Renderer session identity is required', 'receipt.renderer_session_id');
   check(text(receipt?.invocation_id), 'receipt-invocation-missing', 'Renderer invocation identity is required', 'receipt.invocation_id');

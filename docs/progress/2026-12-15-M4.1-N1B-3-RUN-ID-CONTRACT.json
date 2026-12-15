@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-3-RUN-ID-CONTRACT",
+  "title": "N1-B-3 运行身份合同与集成失败关闭",
+  "date": "2026-12-15",
+  "status": "in_progress",
+  "scope": "为 HostExportReceipt 合同增加 supervisor_run_id，并加入合成同次运行绑定与失败关闭集成测试；真实嘉立创 EDA supervisor 接入仍待完成。",
+  "work_completed": [
+    "HostExportReceipt 与 HostExportRunObservation 现在要求 supervisor_run_id，并在生产和绑定阶段执行必填校验。",
+    "新增 5 个合成集成测试，覆盖同次运行绑定、跨运行身份错配、快照与摘要不一致、ENET hash/byte mismatch、revision 缺失/非法/多值/不一致。",
+    "保留 evidence_authority=synthetic-contract-fixture 与 engineering_verified=false，避免把合同夹具误报为真实 EDA 认证。",
+    "撤回了未能编译的 owned-host-probe 临时插入代码；原始 supervisor 仍未接入 receipt producer/binder。"
+  ],
+  "problems": [
+    "真实 fresh supervisor 尚未把 supervisor_run_id、receipt、binding 和原始 ENET 一起落盘。",
+    "RA6E2 独立 revision authority 仍缺失，host-readback 不能由调用方人工填写。",
+    "当前测试证明合同和失败关闭逻辑，不证明嘉立创 EDA 真实运行成功。"
+  ],
+  "solutions": [
+    "把同次运行身份作为合同必填字段，而不是仅依靠相同 session 字符串。",
+    "所有不一致保持 blocked/unbound，并保留具体 issue code。",
+    "真实 supervisor 接入前不允许进入 EDA 写入、模块迁移或工程认证。"
+  ],
+  "next_goals": [
+    "N1-B-3-A/B：在可编译的 owned-host-probe 和 scoped supervisor 中生成 run_id，调用 receipt producer/binder，落盘完整回执链。",
+    "N1-B-3-C：执行新的 D: fresh 嘉立创 EDA read-only run，记录 produced 与 blocked 的真实状态。",
+    "N1-B-3-D：完成 Python 回归、阶段检查、公开范围审查、提交和远端 SHA 核验。",
+    "N1-B-4：取得或审计独立 revision authority，继续保持 fail-closed。"
+  ],
+  "validation": [
+    "npm test --prefix adapters/jlceda：612 passed, 0 failed。",
+    "node --test adapters/jlceda/test/host-export-receipt-integration.test.mjs：5 passed, 0 failed。",
+    "stage_feedback.py check 与 git diff --check 已执行；集成测试不构成真实宿主认证。"
+  ],
+  "remaining_limits": [
+    "没有 fresh 嘉立创 EDA supervisor 产生的真实 HostExportReceipt。",
+    "没有独立 revision authority。",
+    "没有 DRC/ERC、仿真、制造验证或目标工程写入证据。"
+  ],
+  "research_basis": [
+    "DocEDA：来源分层与稳定 locator 关联约束本合同的证据边界。",
+    "Hardware Descriptions：修订与冲突保留原则要求 revision authority 缺失时阻断。",
+    "MuaLLM、BEIR、Lost in the Middle：仅作为后续检索和证据包装阶段的输入约束，本节点不报告 AI 或检索准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-revision-witness.ts"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-N1B-3-EXECUTION-STATUS.json",
+    "adapters/jlceda/test/host-export-receipt-integration.test.mjs",
+    "adapters/jlceda/test/source-revision-witness.test.mjs"
+  ]
+}
