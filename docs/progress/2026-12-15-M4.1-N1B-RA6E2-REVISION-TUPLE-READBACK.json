@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-RA6E2-REVISION-TUPLE-READBACK",
+  "title": "M4.1-N1B：真实 RA6E2 修订元组回读与导出绑定审计",
+  "date": "2026-12-15",
+  "status": "blocked",
+  "scope": "对完整 21 文件 RA6E2 EPRJ3 工程执行只读 source observation，并审计 manifest、DOCHEAD、宿主会话、source snapshot 与 ENET 是否属于同一可验证修订链；不执行 EDA 写入、模块迁移、PCB 复制、DRC/ERC 或仿真。",
+  "work_completed": [
+    "完成完整 RA6E2 工程文件夹只读回放：21 个文件、11,818,164 bytes，inventory coverage=complete，inventory digest=247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e4。",
+    "source-project-cli 生成 revision-witness-readback，绑定 manifest sha256=a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a、source_snapshot_id=88fd339068c16212637b3564b38688aa7f56addf58e9d65c981929fe938ee0ce、7 个 bound documents 与 6 个 excluded design files。",
+    "精确回读 Schematic1/Schematic1.ecfg：manifest version/updateTime=1796297661088，DOCHEAD version/updateTime=1779795969153；UUID 均为 cb80613e63c347e58ccbc447b4a65b2a，editVersion=3.2.135 仅在 DOCHEAD 观测。",
+    "精确回读 Schematic2/Schematic2.ecfg：manifest version/updateTime=1789375400259，DOCHEAD version/updateTime=1789375389950；UUID 均为 a3f02ae8238916b9，editVersion=4.1.35 仅在 DOCHEAD 观测。",
+    "确认 revision-witness 输出 4 个 revision-field-mismatch，并将 revision.state 保持 unknown、state=blocked；未把差异解释成工程损坏，也未把 updateTime、UUID 或哈希当作修订权威。",
+    "审计旧 editor-observation、lifecycle-observation、probe-result、pre-launch-source-inventory 与 independent-replay：它们能绑定一次 host 只读会话和完整输入快照，但没有同次 host export receipt、ENET digest 与 source revision 的原子绑定。"
+  ],
+  "problems": [
+    "manifest 与两个 schematic DOCHEAD 的 version/updateTime 不一致，当前无法证明 manifest entry 与 DOCHEAD revision 的语义相同。",
+    "revision_witness.enet_binding=null，project_uuid=null，revision.state=unknown；RA6E2-observed.enet 只有独立字节证据，不能证明由旧 host 会话从同一修订导出。",
+    "旧 host 证据的 design_write=not-run、host_verification=not-run、electrical_verification=not-run；design_wide_coverage 仍 unverified。",
+    "pin-to-pad authority、完整 schematic/page/hierarchy/hidden-net coverage 以及工程级电气正确性仍未闭合。"
+  ],
+  "solutions": [
+    "把字段级 tuple mismatch 固定为可查询的阻塞事实，保留 manifest 与 DOCHEAD 原始值、UUID、editVersion 和源文件 digest。",
+    "把“同一新鲜 host 运行内的 source snapshot + manifest/inventory digest + export receipt/ENET sha + page/board UUID + host session/engine tuple”定义为 N1-B 下一次回放的最小闭包合同。",
+    "将 ENET 从单独 export identity evidence 提升为只有在 receipt 同修订绑定后才能参与 source closure 的输入；未绑定时保持 enet_binding=unbound/blocked。",
+    "把 revision mismatch 的解释保留为待调查分支：manifest 保存语义、stale config、entry 对象错配或真实 source mismatch，禁止自动择一。"
+  ],
+  "validation": [
+    "真实只读 CLI 回放成功：state=observed-scoped-folder，files=21，bytes=11818164，bound_documents=7，host_verification=not-run，electrical_verification=not-run，connectivity=not-inferred。",
+    "revision-witness-readback.json SHA-256=4f546648456d572494ddb98d3ff0b5e9d1188a9adff0ef0b5023e9bda6511861。",
+    "旧 host 证据定点审计确认无 ENET 同次运行导出回执；结论为 blocked，不构成工程验收。",
+    "本节点报告提交前运行适配器测试、Python 全量测试、stage feedback check、git diff --check。"
+  ],
+  "remaining_limits": [
+    "M4.1-A1/N1 仍 blocked；本节点只完成真实回放和审计，不关闭来源闭包门禁。",
+    "没有取得独立 revision authority；不能把 manifest/DOCHEAD 数值差异直接标为损坏或可忽略。",
+    "没有完成目标工程写入、保存关闭、独立进程 fresh readback、逐脚逐网、DRC/ERC、仿真或四层电源案例。"
+  ],
+  "research_basis": [
+    "DocEDA：将文档、图形/拓扑、来源定位与证据回链分层；本节点验证 revision/source locator 证据边界。",
+    "Hardware Descriptions：适配器字段与公共字段分离，并保留版本、缺失和冲突；本节点保留 manifest/DOCHEAD 冲突而不强行归一。",
+    "MuaLLM、BEIR、Lost in the Middle：本节点只提供后续检索评测、有界证据编排和回原文原图的输入边界，未报告模型准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-stage-roadmap.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    ".runtime/m41-n1-live-20261215/revision-witness-readback.json",
+    ".runtime/m41-ra6e2-scoped-04/input/project/RA6E2.eprj3",
+    ".runtime/m41-ra6e2-scoped-04/input/project/sch/Schematic1/Schematic1.ecfg",
+    ".runtime/m41-ra6e2-scoped-04/input/project/sch/Schematic2/Schematic2.ecfg",
+    ".runtime/m41-ra6e2-scoped-04/editor-observation.json",
+    ".runtime/m41-ra6e2-scoped-04/lifecycle-observation.json",
+    ".runtime/m41-ra6e2-scoped-04/probe-result.json",
+    ".runtime/m41-ra6e2-scoped-04/pre-launch-source-inventory.json",
+    ".runtime/m41-a1-pad-enet-audit-20261215/RA6E2-observed.enet"
+  ],
+  "next_goals": [
+    "N1-B-2：在新鲜嘉立创 EDA 宿主同一运行中记录 source snapshot、manifest/inventory digest、export receipt、ENET SHA、page/board UUID 和 host session/engine tuple。",
+    "N1-B-3：确定两个 .ecfg tuple mismatch 是字段语义差异、stale config、entry 对象错配还是实际 source revision mismatch；所有分支都要有证据或保留 unknown。",
+    "N1-B-4：补齐完整 schematic/page/hierarchy/hidden-net coverage 与独立 pin-to-pad authority；A1 未关闭前不进入目标工程写入。",
+    "N2/N3 只在 A1 blocker 全部关闭后执行 candidate package 冻结和独立 AI review；当前仍只准备反例，不宣称迁移准入。"
+  ]
+}
