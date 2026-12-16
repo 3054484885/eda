@@ -271,3 +271,17 @@ test('blocks receipts missing fresh host process, renderer, or invocation identi
     assert.ok(result.issues.some(issue => issue.code === code));
   }
 });
+
+test('caller cannot promote structurally complete bytes by asserting an independent revision claim', () => {
+  const base = input();
+  delete base.revision;
+  delete base.enet.revision;
+  for (const binding of base.bindings) delete binding.revision;
+  base.revision_claims = [{ locator: 'project', value: 'rev-1', authority: 'caller', independent: true }];
+  const witness = buildSourceRevisionWitness(base);
+  assert.equal(witness.state, 'blocked');
+  assert.equal(witness.revision.state, 'unknown');
+  assert.deepEqual(witness.revision.claims, [{ locator: 'project', value: 'rev-1', authority: 'caller', independent: false }]);
+  assert.ok(witness.blockers.some((issue) => issue.code === 'revision-witness-missing'));
+  assert.equal(witness.enet_binding.state, 'unbound');
+});

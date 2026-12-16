@@ -177,7 +177,7 @@ export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
   if (input.revision !== undefined) revisions.push({ locator: 'project', value: nonempty(input.revision) ? input.revision : null, authority: input.revision_authority ?? 'caller', independent: (input.revision_authority ?? 'caller') !== 'caller' && (input.revision_authority ?? 'caller') !== 'updateTime' });
   for (const claim of input.revision_claims ?? []) {
     if (!claim || !nonempty(claim.locator) || !claimAuthority.has(claim.authority)) throw new Error('Invalid revision claim');
-    revisions.push({ locator: claim.locator, value: nonempty(claim.value) ? claim.value : null, authority: claim.authority, independent: claim.independent === true && claim.authority !== 'updateTime' });
+    revisions.push({ locator: claim.locator, value: nonempty(claim.value) ? claim.value : null, authority: claim.authority, independent: claim.independent === true && claim.authority !== 'updateTime' && claim.authority !== 'caller' });
   }
   const nonemptyRevisions = revisions.filter(r => r.value !== null);
   const revisionValues = new Set(nonemptyRevisions.map(r => r.value));
