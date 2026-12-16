@@ -183,6 +183,10 @@ export async function runOwnedHostProbe(): Promise<void> {
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
       (mode!=='page-readonly'||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
     throw new Error('Scoped inventory and board are permitted together in page-readonly only');
+  const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
+  if (supervisorRunId !== undefined && (!board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+    throw Error('Supervisor identity requires a bounded, pinned scoped page read');
+  const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
   if(multiunitContract!==undefined && (multiunitContract!=='scoped-multiunit-page-read-v1'||mode!=='page-readonly'||!board_uuid||!inventory_sha256))
     throw Error('Multiunit contract requires the isolated scoped page read and pinned inventory');
@@ -340,6 +344,17 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.project_files = {before: describe(beforeFiles), after: describe(after)};
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
       if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
+    }
+    if (supervisorRunId !== undefined) {
+      if (!page || !beforeFiles || !board_uuid || !inventory_sha256 || !ownedHostSessionId || report.project_bytes_unchanged !== true)
+        throw Error('Scoped host receipt requires unchanged full project inventory');
+      const {observeScopedHostExport} = await import('./scoped-host-export-observation.js');
+      const exportObservation = observeScopedHostExport({runId: supervisorRunId, hostSessionId: ownedHostSessionId,
+        pid: process.pid, engineSha: ENGINE_SHA256, project: page.project_uuid, board: board_uuid, page: page.page_uuid,
+        inventorySha: inventory_sha256, manifest: path.basename(page.manifest), files: beforeFiles, host: report.host_observation});
+      fs.writeFileSync(path.join(root, 'host-readback.enet'), exportObservation.bytes, {flag: 'wx'});
+      report.supervisor_run_id = supervisorRunId;
+      report.host_export_observation = exportObservation.report;
     }
     finish(0);
   } catch (error) {

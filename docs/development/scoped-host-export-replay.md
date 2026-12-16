@@ -1,0 +1,24 @@
+# M4.1：限定页面的宿主 ENET 导出复跑
+
+此入口用于 N1-B-3，只读取一个已存在的原理图页。产物是同次运行观测和一次正式回执尝试。当前路径没有独立修订证据，即使运行退出码为 0，回执仍为空。
+
+在 Windows 上使用无 profile 的 PowerShell，在 D: 工作树加载 `scripts/project-env.ps1` 后运行 `npm --prefix adapters/jlceda run build`。启动前应准备以下本地输入：
+
+- 完整 EPRJ3 工程目录（含清单旁的源文件目录）、采集清单 JSON（`revision`、`files`）和静态限定页报告（`kind=jlceda-source-project-scoped-observation`、`inventory`、`bindings`）。采集修订仅用于固定所复制的输入，不能证明宿主读取了同一修订。
+- 已按本仓库 `owned-host-probe` 接入并核对摘要的私有隔离运行时。入口要求既有 `resources/app/probe-built.cjs` 加载构建后的探针，以及已固定版本的 `resources/jlceda-host-engine/app.js`。脚本不会下载、安装或准备运行时；普通安装目录未经配置不适用。启动前关闭同名 EDA 进程。
+- 独立记录的可执行文件与引擎 SHA-256、目标清单文件名、板 UUID 和页 UUID；都应来自已复核的本地输入。运行名每次唯一，不能覆盖历史记录。
+
+```powershell
+. .\scripts\project-env.ps1
+.\scripts\run-scoped-host-export.ps1 @runInputs -Multiunit
+```
+
+`$runInputs` 是由操作者填入的 PowerShell 参数表，键名为 `RunName`、`SourceRoot`、`InventoryReceipt`、`ReferenceReport`、`RuntimeRoot`、`ExecutableSha256`、`EngineSha256`、`AcquisitionRevision`、`ManifestName`、`BoardUuid`、`PageUuid`。路径使用 D: 上的规范绝对路径。`-Multiunit` 启用单独的采样回放检查。运行目录为工作树下 `.runtime/scoped-host-<RunName>`。
+
+对已保存的运行单独复核：
+
+```powershell
+node adapters/jlceda/build/scoped-export-supervisor-cli.js $runDirectory $expectedEngineSha256
+```
+
+CLI 比对启动身份、退出记录、清单比较结果和 ENET 字节；它读取已保存的记录，不重新启动宿主，也不验证记录署名。`independent-replay.json` 单独记录两次样本的回放结论。把 `scoped-export-consistent` 或 `historical-consistency-only` 用作工程认证、来源认证或迁移放行都不成立。保留本地完整证据；Git 仅发布入口、合成测试和摘要。
