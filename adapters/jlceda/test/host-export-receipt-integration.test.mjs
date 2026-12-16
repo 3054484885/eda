@@ -92,11 +92,17 @@ function observation(witness, overrides = {}) {
  * Test-only supervisor archive. The production contract has no run_id yet;
  * this wrapper keeps same-run correlation explicit without claiming host evidence.
  */
+function expectedContext(receipt) {
+  return { host_pid: receipt.host_pid, host_session_id: receipt.host_session_id, supervisor_run_id: receipt.supervisor_run_id,
+    renderer_id: receipt.renderer_id, renderer_session_id: receipt.renderer_session_id, invocation_id: receipt.invocation_id,
+    engine_sha256: receipt.engine_sha256, host_project_uuid: receipt.host_project_uuid, page_uuid: receipt.page_uuid,
+    ...(receipt.board_uuid === undefined ? {} : {board_uuid: receipt.board_uuid}), export_id: receipt.export_id };
+}
 function syntheticSupervisorRun(runId, witness, observationOverrides = {}) {
   const runObservation = observation(witness, observationOverrides);
   const produced = produceHostExportReceipt(runObservation);
   const binding = produced.state === 'produced'
-    ? bindHostExportReceipt(witness, produced.receipt)
+    ? bindHostExportReceipt(witness, produced.receipt, expectedContext(produced.receipt))
     : null;
   return {
     run_id: runId,

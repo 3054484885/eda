@@ -129,19 +129,46 @@ function validHostExportReceipt(witness) {
   };
 }
 
+
+function expectedContext(receipt) {
+  return {
+    host_pid: receipt.host_pid, host_session_id: receipt.host_session_id, supervisor_run_id: receipt.supervisor_run_id,
+    renderer_id: receipt.renderer_id, renderer_session_id: receipt.renderer_session_id, invocation_id: receipt.invocation_id,
+    engine_sha256: receipt.engine_sha256, host_project_uuid: receipt.host_project_uuid, page_uuid: receipt.page_uuid,
+    ...(receipt.board_uuid === undefined ? {} : {board_uuid: receipt.board_uuid}), export_id: receipt.export_id,
+  };
+}
 test('binds a fresh host export only when snapshot, inventory, manifest and ENET identities agree', () => {
   const witness = buildSourceRevisionWitness(input());
-  const bound = bindHostExportReceipt(witness, validHostExportReceipt(witness));
+  const bound = bindHostExportReceipt(witness, validHostExportReceipt(witness), expectedContext(validHostExportReceipt(witness)));
   assert.equal(bound.state, 'bound');
   assert.equal(bound.enet_binding.state, 'same-revision-host-bound');
   assert.equal(bound.assessment.host_verification, 'observed');
   assert.equal(bound.assessment.engineering_verified, false);
 });
 
+test('requires exact supervisor context for a binding', () => {
+  const witness = buildSourceRevisionWitness(input());
+  const receipt = validHostExportReceipt(witness);
+  const context = expectedContext(receipt);
+  const missing = bindHostExportReceipt(witness, receipt);
+  assert.equal(missing.state, 'blocked');
+  assert.ok(missing.issues.some((issue) => issue.code === 'run-context-missing'));
+  for (const field of ['host_pid', 'host_session_id', 'supervisor_run_id', 'renderer_id', 'renderer_session_id', 'invocation_id', 'engine_sha256', 'host_project_uuid', 'page_uuid', 'export_id']) {
+    const mismatched = { ...context, [field]: typeof context[field] === 'number' ? context[field] + 1 : `${context[field]}-other` };
+    const result = bindHostExportReceipt(witness, receipt, mismatched);
+    assert.equal(result.state, 'blocked', field);
+    assert.ok(result.issues.some((issue) => issue.code === `run-context-${field}-mismatch`), field);
+  }
+  const boardMismatch = bindHostExportReceipt(witness, receipt, { ...context, board_uuid: 'fedcba9876543210' });
+  assert.equal(boardMismatch.state, 'blocked');
+  assert.ok(boardMismatch.issues.some((issue) => issue.code === 'run-context-board_uuid-mismatch'));
+});
+
 test('returns a blocked binding for a missing receipt or malformed receipt digests', () => {
   const witness = buildSourceRevisionWitness(input());
   function assertBlocked(receipt, expectedCode, label) {
-    const result = bindHostExportReceipt(witness, receipt);
+    const result = bindHostExportReceipt(witness, receipt, receipt ? expectedContext(receipt) : undefined);
     assert.equal(result.state, 'blocked', label);
     assert.equal(result.enet_binding.state, 'unbound', label);
     assert.equal(result.receipt, null, label);
@@ -180,7 +207,7 @@ test('keeps host export unbound when any source identity changes', () => {
     revision_authority: 'host-readback', independent: true,
   };
   receipt.enet_sha256 = digest('z');
-  const blocked = bindHostExportReceipt(witness, receipt);
+  const blocked = bindHostExportReceipt(witness, receipt, expectedContext(receipt));
   assert.equal(blocked.state, 'blocked');
   assert.equal(blocked.enet_binding.state, 'unbound');
   assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-enet-mismatch'));
@@ -199,7 +226,7 @@ test('rejects a host receipt whose ENET byte count differs from the witness', ()
     enet_bytes: 999, export_id: 'export-1', revision: 'rev-1',
     revision_authority: 'source-commit', independent: true,
   };
-  const blocked = bindHostExportReceipt(witness, receipt);
+  const blocked = bindHostExportReceipt(witness, receipt, expectedContext(receipt));
   assert.equal(blocked.state, 'blocked');
   assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-enet-size-mismatch'));
 });
@@ -216,7 +243,7 @@ test('rejects a host receipt whose revision differs from an observed witness rev
     export_id: 'export-1', revision: 'rev-other',
     revision_authority: 'host-readback', independent: true,
   };
-  const blocked = bindHostExportReceipt(witness, receipt);
+  const blocked = bindHostExportReceipt(witness, receipt, expectedContext(receipt));
   assert.equal(blocked.state, 'blocked');
   assert.ok(blocked.issues.some((issue) => issue.code === 'receipt-revision-mismatch'));
 });
@@ -234,7 +261,7 @@ test('produces a receipt from one typed host observation and binds its netlist b
   assert.equal(produced.state, 'produced');
   assert.equal(produced.receipt.enet_bytes, Buffer.byteLength('enet-source'));
   assert.equal(produced.receipt.enet_sha256, actualDigest('enet-source'));
-  const bound = bindHostExportReceipt(witness, produced.receipt);
+  const bound = bindHostExportReceipt(witness, produced.receipt, expectedContext(produced.receipt));
   assert.equal(bound.state, 'bound');
 });
 
@@ -265,7 +292,7 @@ test('does not bind a receipt when source revision authority remains unknown', (
     export_id: 'export-1', revision: '2026-12-15T00:00:00Z', revision_authority: 'host-readback'
   });
   assert.equal(produced.state, 'produced');
-  const bound = bindHostExportReceipt(witness, produced.receipt);
+  const bound = bindHostExportReceipt(witness, produced.receipt, expectedContext(produced.receipt));
   assert.equal(bound.state, 'blocked');
   assert.ok(bound.issues.some((issue) => issue.code === 'receipt-revision-witness-missing'));
 });

@@ -247,6 +247,19 @@ export interface HostExportReceipt {
 
 export interface HostExportBindingIssue { code: string; message: string; locator: string; }
 
+export interface HostExportExpectedContext {
+  host_pid: number;
+  host_session_id: string;
+  supervisor_run_id: string;
+  renderer_id: number;
+  renderer_session_id: string;
+  invocation_id: string;
+  engine_sha256: string;
+  host_project_uuid: string;
+  page_uuid: string;
+  board_uuid?: string;
+  export_id: string;
+}
 export interface HostExportRunObservation {
   /** Supervisor-observed process and renderer identities for this single invocation. */
   host_pid: number;
@@ -326,7 +339,7 @@ export function produceHostExportReceipt(observation: HostExportRunObservation):
  * certify electrical correctness; it only closes the exact identity edge that
  * was previously missing between a fresh host session and an ENET export.
  */
-export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevisionWitness>, receipt: HostExportReceipt) {
+export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevisionWitness>, receipt: HostExportReceipt, expectedContext?: HostExportExpectedContext) {
   const issues: HostExportBindingIssue[] = [];
   const hex = (v: unknown, min = 64, max = min): v is string => typeof v === 'string' && v.length >= min && v.length <= max && /^[0-9a-f]+$/i.test(v);
   const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !/[\x00\x7f]/.test(v);
@@ -352,6 +365,16 @@ export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevi
   check(text(receipt?.revision), 'receipt-revision-missing', 'Independent revision value is required', 'receipt.revision');
   check(['host-readback','project-revision','source-commit'].includes(receipt?.revision_authority), 'receipt-revision-authority-invalid', 'Receipt revision authority must be independent', 'receipt.revision_authority');
   check(receipt?.independent === true, 'receipt-not-independent', 'Receipt must explicitly be independent', 'receipt.independent');
+  check(!!expectedContext && typeof expectedContext === 'object' && !Array.isArray(expectedContext), 'run-context-missing', 'Independent supervisor run context is required', 'expectedContext');
+  if (expectedContext) {
+    const contextFields: Array<keyof HostExportExpectedContext> = [
+      'host_pid', 'host_session_id', 'supervisor_run_id', 'renderer_id', 'renderer_session_id',
+      'invocation_id', 'engine_sha256', 'host_project_uuid', 'page_uuid', 'export_id'
+    ];
+    for (const field of contextFields)
+      check(receipt?.[field] === expectedContext[field], `run-context-${field}-mismatch`, `Receipt ${field} differs from supervisor context`, `receipt.${field}`);
+    check((receipt?.board_uuid ?? null) === (expectedContext.board_uuid ?? null), 'run-context-board_uuid-mismatch', 'Receipt board differs from supervisor context', 'receipt.board_uuid');
+  }
   if (witness && receipt) {
     check(receipt.source_snapshot_id === witness.source_snapshot_id, 'receipt-snapshot-mismatch', 'Receipt source snapshot differs from witness', 'receipt.source_snapshot_id');
     check(hex(receipt.manifest_sha256) && receipt.manifest_sha256.toLowerCase() === witness.manifest.sha256, 'receipt-manifest-mismatch', 'Receipt manifest digest differs from witness', 'receipt.manifest_sha256');

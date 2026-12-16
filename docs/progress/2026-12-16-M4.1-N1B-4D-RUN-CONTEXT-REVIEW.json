@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4D-RUN-CONTEXT-REVIEW",
+  "title": "同次监督器运行上下文绑定复核与下一阶段准入规划",
+  "date": "2026-12-16",
+  "status": "in_progress",
+  "scope": "只读复核 N1-B-4D 的 HostExportExpectedContext 与回执绑定逻辑，记录同次运行关联能力、宿主修订权威边界及下一工作包；不启动嘉立创 EDA，不执行宿主写入、跨工程迁移或 DRC/ERC。",
+  "work_completed": [
+    "核对 HostExportRunObservation、produceHostExportReceipt 和 bindHostExportReceipt 的字段链路；回执保留 host_pid、host_session_id、supervisor_run_id、renderer_id、renderer_session_id、invocation_id、engine_sha256、host_project_uuid、page_uuid、board_uuid、source_snapshot_id、工件摘要、export_id、revision 和 revision_authority。",
+    "确认 binder 要求 expectedContext，并逐字段核对宿主进程、会话、监督器运行、renderer、invocation、engine、工程、页、板和 export 身份；board_uuid 对缺失与 null 做同值归一，错配返回结构化 run-context-* 阻断。",
+    "确认 revision 仍必须来自独立 revision witness；同次运行上下文只能防止跨运行拼接，不能证明宿主把完整工程快照、选定图页和 ENET 在同一原子修订中生成。",
+    "补正测试文件的语法污染并保持已有生产改动；按 D 盘项目环境重跑 adapters/jlceda 全量测试，结果为 620/620 通过、0 失败。",
+    "保留当前工程状态为 blocked/in_progress：没有把监督器生成的身份字段升级成 host revision authority，也没有放行 A1、目标库依赖或工程写入。"
+  ],
+  "problems": [
+    "当前可观察字段是监督器运行关联和收到的字节摘要，不是嘉立创宿主签发的不可变修订凭据。",
+    "source_snapshot_id、manifest_sha256、inventory_sha256、enet_sha256 和 ENET 字节数只能证明输入摘要与回执一致，不能证明完整工程覆盖、宿主事务原子性、pin-to-pad 正确性或 DRC 正确性。",
+    "没有真实 fresh EDA 运行回执和独立 revision authority，A1 来源闭包、M4.1-D 独立新鲜进程闭环及后续写入准入仍无法关闭。"
+  ],
+  "solutions": [
+    "把 run_correlation、source_snapshot_identity 和 host_revision_authority 分成三个独立概念；expectedContext 只用于前两者的监督器一致性门禁。",
+    "保持 revision=unknown、enet_binding=unbound、atomic_snapshot=false 和工程验证未通过，拒绝使用 supervisor_run_id、session、renderer 或 invocation 伪造修订权威。",
+    "将后续实施顺序固定为：N1-B-4E 真实监督器回执覆盖与逐工件 scope 审计；若仍无权威则发布 blocker 和所需接口清单；只有 A1 关闭后才进入 M4.1-B 目标库依赖闭包。",
+    "继续采用 save → close/reopen → fresh readback 的验证链；任何宿主写入必须串行、隔离副本执行，并以独立新进程回读决定状态。"
+  ],
+  "next_goals": [
+    "N1-B-4E：在真实嘉立创 EDA 4.1.128 受控环境获取同次运行的完整 manifest、inventory、SCH/PCB 页身份、ENET 原始字节、回执和监督器上下文；缺任何必要字段即 blocked。",
+    "N1-B-4E：逐工件检查 revision witness 覆盖，区分 host-readback、project-revision、source-commit、caller、updateTime 和 unknown；caller/updateTime 不得作为独立权威。",
+    "N1-B-4E：用错运行、错会话、错 renderer、错页、错板、交换快照/ENET、缺值、过期 token 等失败反例验证 binder。",
+    "N1-B-4E 结束后重新评估 A1；A1 未关闭时不启动 M4.1-B/C/D，也不进入用户四层电源项目 intake 的工程写入路径。",
+    "根代理完成阶段报告渲染、check、全局测试、公开范围审查、提交、推送和远端 SHA 核验；本报告可供后续 agent 通过 phase_id 和 evidence_refs 继承。"
+  ],
+  "validation": [
+    "adapters/jlceda npm test：620/620 通过，0 失败，0 跳过；测试从 D:\\eda agent 项目环境脚本加载后运行。",
+    "git diff --check 通过；报告结构由 scripts/stage_feedback.py render/check 验证。",
+    "本节点只读审计和合同测试，不构成真实 EDA 宿主验证、来源认证、模块迁移、DRC/ERC、仿真、制造文件验收或 AI 准确率测量。"
+  ],
+  "remaining_limits": [
+    "没有同一次真实嘉立创 EDA 运行产生的 HostExportReceipt，当前 revision authority 仍不可证实。",
+    "expectedContext 能拒绝跨运行拼接，但不能证明宿主内部没有并发变更，也不能证明 ENET 覆盖整个工程。",
+    "未获得用户选定的四层电源开源项目完整 EPRJ3 快照，因此 M4.1-E/F 尚未启动。",
+    "测试结果是合同和失败关闭证据，不是工程正确性、制造可行性或工业认证。"
+  ],
+  "research_basis": [
+    "DocEDA：继续把原文、版面、器件、引脚、网表、拓扑和定位信息分层，并要求来源回链；本节点使用该原则组织 witness 与 receipt，不声称复现模型或准确率。",
+    "MuaLLM：候选召回后必须回到原文和原图；本节点不把摘要、哈希或模型判断当作宿主工程事实。",
+    "BEIR：后续模块检索需要冻结 corpus/query/qrels 并独立盲测；本节点不报告检索效果。",
+    "Lost in the Middle：后续证据包需控制长度、顺序和干扰项；本节点只锁定上下文身份，不宣称长上下文可靠。",
+    "Hardware Descriptions：厂商适配字段与公共字段分离，保留修订、来源和冲突；本节点把 host_revision_authority 与 run_correlation 分开。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/test/source-revision-witness.test.mjs",
+    "adapters/jlceda/test/host-export-receipt-integration.test.mjs"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-16-M4.1-N1B-4B-REVISION-AUTHORITY-REVIEW.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4C-RECEIPT-MALFORMED-GUARD.json",
+    "docs/progress/2026-12-16-M4.1-N1B-3-SCOPED-HOST-READBACK.json",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/test/source-revision-witness.test.mjs",
+    "adapters/jlceda/test/host-export-receipt-integration.test.mjs"
+  ]
+}
