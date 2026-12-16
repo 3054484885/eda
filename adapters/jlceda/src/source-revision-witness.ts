@@ -444,8 +444,31 @@ export interface StrictRevisionWitnessInput extends RevisionWitnessInput {
  * strings: only verified authority evidence referenced by complete claims can
  * make the revision eligible.
  */
-export function buildStrictSourceRevisionWitness(input: StrictRevisionWitnessInput) {
-  const blockers: Issue[] = [];
+export function buildStrictSourceRevisionWitness(input: StrictRevisionWitnessInput | null | undefined) {
+  const malformedStrictInput = (locator: string, message: string) => ({
+    schema_version: 2 as const,
+    kind: 'jlceda-source-revision-witness' as const,
+    state: 'blocked' as const,
+    project_uuid: null,
+    manifest: { locator: 'manifest', sha256: null },
+    source_snapshot_id: null,
+    enet_binding: null,
+    inventory: { sha256: null, rows: 0, coverage: 'unknown' as const },
+    inputs: [],
+    revision: { state: 'blocked' as const, values: [], claims: [], updateTime_claims: 0, verification: 'not-run' as const },
+    strict_gate: { eligible: false, revision: null, authority_evidence_id: null, required_artifacts: 0, covered_artifacts: 0 },
+    blockers: [{ code: 'strict-input-malformed', message, locator }],
+    issues: [],
+    assessment: { engineering_verified: false, host_verification: 'not-run' as const, electrical_verification: 'not-run' as const, design_wide_coverage: 'unverified' as const },
+    limits: ['Malformed strict input cannot be used as revision or authority evidence.']
+  });
+
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return malformedStrictInput('input', 'Strict revision witness input must be an object');
+  if (!Array.isArray(input.bindings) || input.bindings.length === 0 || input.bindings.length > 512) return malformedStrictInput('bindings', 'Strict revision witness bindings must be a non-empty array of at most 512 rows');
+  if (input.bindings.some(binding => !binding || typeof binding !== 'object' || Array.isArray(binding))) return malformedStrictInput('bindings', 'Strict revision witness bindings contain a malformed row');
+  if (input.inventory !== undefined && !Array.isArray(input.inventory)) return malformedStrictInput('inventory', 'Strict revision witness inventory must be an array');
+  if (input.inventory?.some(row => !row || typeof row !== 'object' || Array.isArray(row))) return malformedStrictInput('inventory', 'Strict revision witness inventory contains a malformed row');
+  if (input.revision_claims !== undefined && !Array.isArray(input.revision_claims)) return malformedStrictInput('revision_claims', 'Strict revision witness revision_claims must be an array when provided');\r\n  const blockers: Issue[] = [];
   const issues: Issue[] = [];
   if (!Array.isArray(input.inventory) || input.inventory.length === 0) blockers.push({ code: 'inventory-coverage-missing', message: 'Complete inventory is required', locator: 'inventory' });
   if (!digest(input.inventory_sha256)) blockers.push({ code: 'inventory-digest-missing', message: 'Inventory digest is required', locator: 'inventory_sha256' });

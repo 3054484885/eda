@@ -32,6 +32,16 @@ const base = () => {
   };
 };
 
+test('strict builder returns structured blocked result for malformed top-level inputs', () => {
+  for (const value of [null, 42, [], {}, { bindings: null }, { bindings: {} }]) {
+    assert.doesNotThrow(() => buildStrictSourceRevisionWitness(value));
+    const result = buildStrictSourceRevisionWitness(value);
+    assert.equal(result.state, 'blocked');
+    assert.equal(result.strict_gate.eligible, false);
+    assert.equal(result.assessment.engineering_verified, false);
+    assert.ok(result.blockers.some((x) => x.code === 'strict-input-malformed'));
+  }
+});
 test('strict complete structure remains blocked without trusted authority authentication', () => {
   const result = buildStrictSourceRevisionWitness(base());
   assert.equal(result.schema_version, 2);
