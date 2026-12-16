@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4B-REVISION-AUTHORITY-REVIEW",
+  "title": "公开修订接口审计与恢复条件",
+  "date": "2026-12-16",
+  "status": "blocked",
+  "scope": "仅核查嘉立创 EDA 专业版 4.1.128 的随附声明、公开版本历史和项目实际回执链路；基线 97c020399558cbda54fae1b4985be96d1ff95e5f。此记录关闭本次调查范围，A1.2 来源认证及 M4.1 仍未通过。",
+  "work_completed": [
+    "宿主适配代理与 QA 代理分别只读核对接口和生产调用链。随附公开声明版本 0.3.101.420b48f4，api-types.d.ts SHA-256 为 02cdaf68821e1aa4a5935e61ad545769022f650344d086338476ffd2a191edb7。",
+    "核对工程信息（api-types.d.ts 2137–2161、2383–2394）、虚拟工程（3580–3627）、库符号和封装历史（6832–6837、8556–8561）、PCB 撤销组（12001–12044）、网表文件（32852）及归档（49143）。项目/文档 UUID 用于定位；本地 lastModifiedAt 是最后打开时间；库历史和撤销组不覆盖所选源工程与 ENET。",
+    "官方编辑器 FAQ（https://prodocs.easyeda.com/en/faq/editor/）中的版本节点可只读查看，导入导出 FAQ（https://prodocs.easyeda.com/en/faq/import-export/）描述历史备份和恢复。所查公开说明未给出可让两个导出绑定同一不可变节点的机器可读凭据。",
+    "QA 确认当前生产采集仅提交 ENET 与会话身份；监督器保留历史一致性结果和正式回执拒绝状态，没有启用 binder。"
+  ],
+  "problems": [
+    "缺乏同时绑定完整源快照、选中图页与本次 ENET 的已证实宿主修订凭据。版本节点只读、前后哈希一致、落盘队列排空均不足以建立该绑定。",
+    "静态复核发现正向见证未严格检查修订证据覆盖全部工件；binder 尚未与预期运行、会话、板页等上下文做完整等值匹配。畸形摘要还需要补拒绝测试。当前生产路径未放行。"
+  ],
+  "solutions": [
+    "沿用实际采集结果 historical-consistency-only；保持 revision=unknown、ENET=unbound、atomic_snapshot=false，正式来源回执仍不可签发。",
+    "把公开版本节点保留为询证线索；不给无公开语义的字段赋予独立权威，也不进入依赖该门槛的目标工程写入。"
+  ],
+  "next_goals": [
+    "先用离线负例收紧入口允许列表、逐工件覆盖、回执上下文匹配和畸形输入拒绝；正向测试数据不能宣传为现场权威。",
+    "若获得官方版本绑定合同或可审计的等价权威，再用同一工程 UUID、拓扑不同的两个完整隔离副本做 A/B。固定各自快照和预期差异；正确配对才可通过，交换 ENET/快照、错板错页、跨运行/会话、缺值及过期凭据必须拒绝。",
+    "若没有可验证权威，保持门禁关闭；保留历史一致性证据供后续继续调查。"
+  ],
+  "validation": [
+    "独立只读复核覆盖公开接口签名、生产调用链及既有历史回放；本子节点未启动 EDA、未运行 A/B，未重跑行为测试（无代码变动）。",
+    "通过阶段 JSON 渲染、一致性检查及待发布差异检查。"
+  ],
+  "remaining_limits": [
+    "结论限于 4.1.128 所查公开声明、公开说明与本仓库当前接入路径，不证明软件没有其他能力。",
+    "无正式来源回执、迁移、DRC、仿真或 AI 准确率通过证据。本节点未产生宿主运行产物；上一节点的缓存清理仍受原审批限制。"
+  ],
+  "research_basis": [
+    "沿用 M4.1 的证据分层与回链：借鉴 DocEDA 的结构化表示，将节点、原始文件、网表与推断分别记录；本次接口与门禁审计属于工程验证设计，不是论文复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/scoped-host-export-observation.ts",
+    "adapters/jlceda/src/scoped-export-supervisor.ts",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "docs/progress/2026-12-16-M4.1-N1B-3-SCOPED-HOST-READBACK.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4A-CALLER-AUTHORITY-GUARD.json"
+  ]
+}
