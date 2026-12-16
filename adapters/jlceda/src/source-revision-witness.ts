@@ -430,12 +430,27 @@ export interface SourceScope {
   scope_digest: string;
   coverage: 'complete' | 'partial' | 'unknown';
 }
+
+export type RevisionLifecyclePhase = 'saved' | 'closed' | 'fresh' | 'reopened';
+export interface RevisionLifecycleReceipt {
+  receipt_id: string;
+  phase: RevisionLifecyclePhase;
+  project_uuid: string;
+  manifest_sha256: string;
+  inventory_sha256: string;
+  scope_digest: string;
+  revision: string;
+  process_identity: string;
+  parent_receipt_id?: string | null;
+  verification_state: 'observed' | 'blocked' | 'unknown';
+}
 export interface StrictRevisionWitnessInput extends RevisionWitnessInput {
   inventory: Array<{ path: string; bytes: number; sha256: string }>;
   inventory_sha256: string;
   source_scope: SourceScope;
   authority_evidence: RevisionAuthorityEvidence[];
   coverage_claims: RevisionCoverageClaim[];
+  lifecycle_receipts: RevisionLifecycleReceipt[];
 }
 
 /**
@@ -468,12 +483,43 @@ export function buildStrictSourceRevisionWitness(input: StrictRevisionWitnessInp
   if (input.bindings.some(binding => !binding || typeof binding !== 'object' || Array.isArray(binding))) return malformedStrictInput('bindings', 'Strict revision witness bindings contain a malformed row');
   if (input.inventory !== undefined && !Array.isArray(input.inventory)) return malformedStrictInput('inventory', 'Strict revision witness inventory must be an array');
   if (input.inventory?.some(row => !row || typeof row !== 'object' || Array.isArray(row))) return malformedStrictInput('inventory', 'Strict revision witness inventory contains a malformed row');
-  if (input.revision_claims !== undefined && !Array.isArray(input.revision_claims)) return malformedStrictInput('revision_claims', 'Strict revision witness revision_claims must be an array when provided');\r\n  const blockers: Issue[] = [];
+  if (input.revision_claims !== undefined && !Array.isArray(input.revision_claims)) return malformedStrictInput('revision_claims', 'Strict revision witness revision_claims must be an array when provided');
+  if (input.lifecycle_receipts !== undefined && !Array.isArray(input.lifecycle_receipts)) return malformedStrictInput('lifecycle_receipts', 'Strict revision witness lifecycle_receipts must be an array when provided');
+  const blockers: Issue[] = [];
   const issues: Issue[] = [];
   if (!Array.isArray(input.inventory) || input.inventory.length === 0) blockers.push({ code: 'inventory-coverage-missing', message: 'Complete inventory is required', locator: 'inventory' });
   if (!digest(input.inventory_sha256)) blockers.push({ code: 'inventory-digest-missing', message: 'Inventory digest is required', locator: 'inventory_sha256' });
   const scope = input.source_scope;
   if (!scope || !nonempty(scope.project_uuid) || !nonempty(scope.page_uuid) || !Array.isArray(scope.document_uuids) || scope.document_uuids.length === 0 || !digest(scope.scope_digest) || scope.coverage !== 'complete') blockers.push({ code: 'source-scope-incomplete', message: 'Complete project/page/board scope is required', locator: 'source_scope' });
+  const lifecycle = Array.isArray(input.lifecycle_receipts) ? input.lifecycle_receipts : [];
+  const lifecycleByPhase = new Map<RevisionLifecyclePhase, RevisionLifecycleReceipt>();
+  const lifecycleById = new Set<string>();
+  const phaseOrder: RevisionLifecyclePhase[] = ['saved', 'closed', 'fresh', 'reopened'];
+  if (lifecycle.length !== phaseOrder.length) blockers.push({ code: 'lifecycle-receipt-missing', message: 'Exactly one saved, closed, fresh and reopened receipt is required', locator: 'lifecycle_receipts' });
+  for (const receipt of lifecycle) {
+    if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt) || !nonempty(receipt.receipt_id) || !phaseOrder.includes(receipt.phase) || !nonempty(receipt.project_uuid) || !digest(receipt.manifest_sha256) || !digest(receipt.inventory_sha256) || !digest(receipt.scope_digest) || !nonempty(receipt.revision) || !nonempty(receipt.process_identity) || receipt.verification_state !== 'observed') {
+      issues.push({ code: 'lifecycle-receipt-invalid', message: 'Lifecycle receipt is incomplete or not independently observed', locator: receipt?.receipt_id ?? 'lifecycle_receipts' });
+      continue;
+    }
+    if (lifecycleById.has(receipt.receipt_id)) blockers.push({ code: 'lifecycle-receipt-duplicate', message: 'Lifecycle receipt id is repeated', locator: receipt.receipt_id });
+    lifecycleById.add(receipt.receipt_id);
+    if (lifecycleByPhase.has(receipt.phase)) blockers.push({ code: 'lifecycle-phase-duplicate', message: 'Lifecycle phase must have exactly one receipt', locator: receipt.phase });
+    lifecycleByPhase.set(receipt.phase, receipt);
+  }
+  for (const phase of phaseOrder) if (!lifecycleByPhase.has(phase)) blockers.push({ code: 'lifecycle-receipt-missing', message: 'Lifecycle phase is missing', locator: 'lifecycle_receipts' });
+  const ordered = phaseOrder.map(phase => lifecycleByPhase.get(phase)).filter((receipt): receipt is RevisionLifecycleReceipt => !!receipt);
+  if (ordered.length) {
+    for (const receipt of ordered) {
+      const checks: Array<[string, unknown, unknown]> = [['project_uuid', receipt.project_uuid, scope?.project_uuid], ['manifest_sha256', receipt.manifest_sha256, input.manifest_sha256], ['inventory_sha256', receipt.inventory_sha256, input.inventory_sha256], ['scope_digest', receipt.scope_digest, scope?.scope_digest], ['revision', receipt.revision, input.revision]];
+      for (const [field, actual, expected] of checks) if (expected !== undefined && String(actual).toLowerCase() !== String(expected).toLowerCase()) blockers.push({ code: 'lifecycle-identity-mismatch', message: 'Lifecycle receipt disagrees with witness', locator: 'lifecycle_receipts' });
+    }
+    for (let index = 1; index < ordered.length; index += 1) if (ordered[index]!.parent_receipt_id !== ordered[index - 1]!.receipt_id) blockers.push({ code: 'lifecycle-parent-mismatch', message: 'Lifecycle receipts must form a saved→closed→fresh→reopened chain', locator: ordered[index]!.receipt_id });
+    if (ordered.length === phaseOrder.length) {
+      if (ordered[0]!.process_identity !== ordered[1]!.process_identity) blockers.push({ code: 'lifecycle-process-mismatch', message: 'Saved and closed receipts must use the same process identity', locator: 'lifecycle_receipts.closed' });
+      if (ordered[2]!.process_identity === ordered[0]!.process_identity) blockers.push({ code: 'lifecycle-process-not-independent', message: 'Fresh process identity must differ from the saved process', locator: 'lifecycle_receipts.fresh' });
+      if (ordered[2]!.process_identity !== ordered[3]!.process_identity) blockers.push({ code: 'lifecycle-process-mismatch', message: 'Fresh and reopened receipts must use the same fresh process identity', locator: 'lifecycle_receipts.reopened' });
+    }
+  }
   const authorities = Array.isArray(input.authority_evidence) ? input.authority_evidence : [];
   const byId = new Map<string, RevisionAuthorityEvidence>();
   for (const evidence of authorities) {

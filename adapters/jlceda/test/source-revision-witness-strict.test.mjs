@@ -28,8 +28,12 @@ const base = () => {
       { path: 'pcb/PCB2.epcb2', doc_type: 'PCB', uuid: 'pcb', source_sha256: d('3'), source_bytes: pcb.length, revision: 'rev-1', revision_authority: 'source-commit', observation: { source: { sha256: d('3'), bytes: pcb.length }, documents: [{ uuid: 'pcb', doc_type: 'PCB' }] } },
     ],
     enet: { path: 'RA6E2-observed.enet', bytes: enet, sha256: actualDigest(enet), revision: 'rev-1', revision_authority: 'source-commit' },
-    revision: 'rev-1', revision_authority: 'source-commit', source_scope: { project_uuid: 'project-1', page_uuid: 'sch-page', document_uuids: ['sch-page', 'pcb'], scope_digest: d('8'), coverage: 'complete' }, authority_evidence: authority, coverage_claims: claims,
-  };
+    revision: 'rev-1', revision_authority: 'source-commit', source_scope: { project_uuid: 'project-1', page_uuid: 'sch-page', document_uuids: ['sch-page', 'pcb'], scope_digest: d('8'), coverage: 'complete' }, authority_evidence: authority, coverage_claims: claims, lifecycle_receipts: [
+      { receipt_id: 'saved-1', phase: 'saved', project_uuid: 'project-1', manifest_sha256: d('1'), inventory_sha256: d('4'), scope_digest: d('8'), revision: 'rev-1', process_identity: 'proc-saved', verification_state: 'observed' },
+      { receipt_id: 'closed-1', phase: 'closed', project_uuid: 'project-1', manifest_sha256: d('1'), inventory_sha256: d('4'), scope_digest: d('8'), revision: 'rev-1', process_identity: 'proc-saved', parent_receipt_id: 'saved-1', verification_state: 'observed' },
+      { receipt_id: 'fresh-1', phase: 'fresh', project_uuid: 'project-1', manifest_sha256: d('1'), inventory_sha256: d('4'), scope_digest: d('8'), revision: 'rev-1', process_identity: 'proc-fresh', parent_receipt_id: 'closed-1', verification_state: 'observed' },
+      { receipt_id: 'reopened-1', phase: 'reopened', project_uuid: 'project-1', manifest_sha256: d('1'), inventory_sha256: d('4'), scope_digest: d('8'), revision: 'rev-1', process_identity: 'proc-fresh', parent_receipt_id: 'fresh-1', verification_state: 'observed' },
+    ]  };
 };
 
 test('strict builder returns structured blocked result for malformed top-level inputs', () => {
@@ -110,4 +114,33 @@ test('strict gate rejects duplicate and unknown artifact claims', () => {
   const result = buildStrictSourceRevisionWitness(value);
   assert.ok(result.blockers.some((x) => x.code === 'revision-coverage-duplicate'));
   assert.ok(result.issues.some((x) => x.code === 'revision-coverage-unknown-artifact'));
+});
+
+
+
+test('strict lifecycle requires all four ordered receipts and parent links', () => {
+  const value = base(); value.lifecycle_receipts = value.lifecycle_receipts.filter((x) => x.phase !== 'fresh');
+  const result = buildStrictSourceRevisionWitness(value);
+  assert.ok(result.blockers.some((x) => x.code === 'lifecycle-receipt-missing'));
+});
+
+test('strict lifecycle rejects cross-project identity and reused fresh process', () => {
+  const value = base(); value.lifecycle_receipts[2] = { ...value.lifecycle_receipts[2], project_uuid: 'other-project', process_identity: 'proc-saved' };
+  const result = buildStrictSourceRevisionWitness(value);
+  assert.ok(result.blockers.some((x) => x.code === 'lifecycle-identity-mismatch'));
+  assert.ok(result.blockers.some((x) => x.code === 'lifecycle-process-not-independent'));
+});
+
+test('strict lifecycle rejects broken parent chain and malformed digest', () => {
+  const value = base(); value.lifecycle_receipts[3] = { ...value.lifecycle_receipts[3], parent_receipt_id: 'wrong', scope_digest: 'bad' };
+  const result = buildStrictSourceRevisionWitness(value);
+  assert.ok(result.issues.some((x) => x.code === 'lifecycle-receipt-invalid'));
+  assert.ok(result.blockers.some((x) => x.code === 'lifecycle-parent-mismatch' || x.code === 'lifecycle-receipt-missing'));
+});
+
+
+test('strict lifecycle rejects duplicate receipt ids', () => {
+  const value = base(); value.lifecycle_receipts[3] = { ...value.lifecycle_receipts[3], receipt_id: 'saved-1' };
+  const result = buildStrictSourceRevisionWitness(value);
+  assert.ok(result.blockers.some((x) => x.code === 'lifecycle-receipt-duplicate'));
 });
