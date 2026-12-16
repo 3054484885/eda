@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E3-HISTORICAL-READBACK-AUDIT",
+  "title": "M4.1-N1B-4E3：历史真实宿主保存、关闭、重开与回读证据审计",
+  "date": "2026-12-16",
+  "status": "in_progress",
+  "scope": "只读审计D盘已有嘉立创EDA专业版4.1.128运行记录，区分保存、关闭、fresh/reopen、pin-net/segment候选证据与可作为工程验收的独立快照、完整来源覆盖和revision authority；不进行目标工程写入，不修改原始运行记录。",
+  "work_completed": [
+    "wire-reopen-10/connection-verification.json记录saved=true、closed=true、fresh和reopened状态为fresh-pin-net-and-segments-matched，但engineering_verified=false。",
+    "launch与lifecycle记录显示使用D盘4.1.128运行副本，PID 51080退出码0。",
+    "window-result记录bridgeVersion 4.1.128.eafc08c8、window_all_closed=true、active_after_dispose=false，design_write为explicit-save-close-reopen。",
+    "样本输入目录含manifest、epan2、epcb2、esch2、ecfg和intro，共6文件；没有保存前后两套完整快照。",
+    "SAVE日志重复saving tabs []，且有Missing path、TypeError和空值校验警告；不能单独升级为save-confirmed。",
+    "wire-drc-11标记not-run-drc-readonly，未执行DRC。",
+    "标题为4.1.128但前端模块含4.1.129、4.1.111、4.1.103等不同版本，必须分别绑定。"
+  ],
+  "problems": [
+    "fresh/reopened缺独立进程ID、阶段快照digest、逐工件digest和原始回执绑定。",
+    "没有证据证明fresh与reopened是不同宿主进程，也没有关闭前后EPRJ3 sibling对照。",
+    "pin-net/segment只以状态字符串出现，缺逐脚逐网记录。",
+    "没有pin-pad与真实DRC结果。",
+    "宿主exe与前端模块版本混用，版本authority不完整。"
+  ],
+  "solutions": [
+    "将样本定性为保存—关闭—fresh/reopen候选已发现，保持engineering_verified=false和A1 blocked。",
+    "下一次实验记录pre-save、post-save、fresh-reopen三套完整工程快照并计算逐文件digest。",
+    "记录fresh/reopened进程身份、运行ID、输入路径、工程/page/board身份和SCH/PCB/ENET回读。",
+    "将pin-net、pin-pad、DRC分别作为独立证据分母。",
+    "在独立revision authority出现前不修改严格门禁、不做跨工程真实写入。"
+  ],
+  "validation": [
+    "只读解析wire-reopen-10 connection-verification、launch、lifecycle和window-result。",
+    "只读解析wire-drc-11并确认未运行DRC。",
+    "核对wire-reopen-10输入工程6个文件及hash，不将其当作保存后快照。",
+    "stage_feedback检查只证明报告结构，不证明EDA工程正确性。"
+  ],
+  "remaining_limits": [
+    "A1 blocked；跨工程写入禁止。",
+    "没有独立project/save revision或source commit verifier receipt。",
+    "没有保存前后与fresh/reopen完整EPRJ3快照对照。",
+    "没有逐对象pin-net、pin-pad和DRC结果。",
+    "首个四层电源工程尚未接入。",
+    "私有EPRJ3、ENET、runtime、日志和缓存不进入公共Git。"
+  ],
+  "research_basis": [
+    "DocEDA：分层保存文档、版面、参数、图形和拓扑并回到原始证据。",
+    "MuaLLM：候选须回到原文、原图和工程证据。",
+    "BEIR：评测需独立语料、查询、qrels和盲测；本节点冻结回读分母。",
+    "Lost in the Middle：证据包需有界、排序和定位。",
+    "Hardware Descriptions：适配器版本与公共revision分开并保留未知。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-revision-witness.ts"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-16-M4.1-N1B-4E2-REAL-HOST-REVISION-CANDIDATE-AUDIT.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4E1-REVISION-AUTHORITY-COVERAGE.json",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "next_goals": [
+    "建立pre-save/post-save/fresh-reopen三快照只读实验。",
+    "把运行ID、PID、宿主digest、工程/page/board UUID、逐工件digest和回读写入receipt。",
+    "完成逐对象pin-net、pin-pad和DRC基线与结果。",
+    "重新审查A1；未关闭则保持blocked，不进入跨工程写入。",
+    "节点结束后清理临时文件、适用测试、公开范围审查并发布GitHub反馈。"
+  ]
+}
