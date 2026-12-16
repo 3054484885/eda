@@ -116,9 +116,8 @@ test('source snapshot identity is deterministic across inventory and binding enu
 
 
 
-test('binds a fresh host export only when snapshot, inventory, manifest and ENET identities agree', () => {
-  const witness = buildSourceRevisionWitness(input());
-  const receipt = {
+function validHostExportReceipt(witness) {
+  return {
     schema_version: 2, kind: 'jlceda-host-export-receipt', status: 'exported',
     host_pid: 4242, host_session_id: 'session-1', supervisor_run_id: 'run-a', renderer_id: 17, renderer_session_id: 'renderer-session-1', invocation_id: 'invocation-1', engine_sha256: digest('e'), host_project_uuid: 'project-1',
     page_uuid: 'abcdef0123456789', board_uuid: '0123456789abcdef',
@@ -128,11 +127,45 @@ test('binds a fresh host export only when snapshot, inventory, manifest and ENET
     enet_bytes: 11, export_id: 'export-1', revision: 'rev-1',
     revision_authority: 'host-readback', independent: true,
   };
-  const bound = bindHostExportReceipt(witness, receipt);
+}
+
+test('binds a fresh host export only when snapshot, inventory, manifest and ENET identities agree', () => {
+  const witness = buildSourceRevisionWitness(input());
+  const bound = bindHostExportReceipt(witness, validHostExportReceipt(witness));
   assert.equal(bound.state, 'bound');
   assert.equal(bound.enet_binding.state, 'same-revision-host-bound');
   assert.equal(bound.assessment.host_verification, 'observed');
   assert.equal(bound.assessment.engineering_verified, false);
+});
+
+test('returns a blocked binding for a missing receipt or malformed receipt digests', () => {
+  const witness = buildSourceRevisionWitness(input());
+  function assertBlocked(receipt, expectedCode, label) {
+    const result = bindHostExportReceipt(witness, receipt);
+    assert.equal(result.state, 'blocked', label);
+    assert.equal(result.enet_binding.state, 'unbound', label);
+    assert.equal(result.receipt, null, label);
+    assert.equal(result.assessment.host_verification, 'not-run', label);
+    assert.ok(result.issues.some((issue) => issue.code === expectedCode), `${label}: ${expectedCode}`);
+  }
+
+  for (const receipt of [undefined, null]) {
+    assertBlocked(receipt, 'receipt-invalid', String(receipt));
+  }
+  for (const [field, code] of [
+    ['engine_sha256', 'receipt-engine-missing'],
+    ['source_snapshot_id', 'receipt-snapshot-missing'],
+    ['manifest_sha256', 'receipt-manifest-missing'],
+    ['inventory_sha256', 'receipt-inventory-missing'],
+    ['enet_sha256', 'receipt-enet-missing'],
+  ]) {
+    for (const value of [undefined, null, 42]) {
+      const receipt = validHostExportReceipt(witness);
+      if (value === undefined) delete receipt[field];
+      else receipt[field] = value;
+      assertBlocked(receipt, code, `${field}=${String(value)}`);
+    }
+  }
 });
 
 test('keeps host export unbound when any source identity changes', () => {

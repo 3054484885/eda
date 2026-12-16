@@ -352,12 +352,12 @@ export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevi
   check(text(receipt?.revision), 'receipt-revision-missing', 'Independent revision value is required', 'receipt.revision');
   check(['host-readback','project-revision','source-commit'].includes(receipt?.revision_authority), 'receipt-revision-authority-invalid', 'Receipt revision authority must be independent', 'receipt.revision_authority');
   check(receipt?.independent === true, 'receipt-not-independent', 'Receipt must explicitly be independent', 'receipt.independent');
-  if (witness) {
+  if (witness && receipt) {
     check(receipt.source_snapshot_id === witness.source_snapshot_id, 'receipt-snapshot-mismatch', 'Receipt source snapshot differs from witness', 'receipt.source_snapshot_id');
-    check(receipt.manifest_sha256.toLowerCase() === witness.manifest.sha256, 'receipt-manifest-mismatch', 'Receipt manifest digest differs from witness', 'receipt.manifest_sha256');
-    check(receipt.inventory_sha256.toLowerCase() === witness.inventory.sha256, 'receipt-inventory-mismatch', 'Receipt inventory digest differs from witness', 'receipt.inventory_sha256');
+    check(hex(receipt.manifest_sha256) && receipt.manifest_sha256.toLowerCase() === witness.manifest.sha256, 'receipt-manifest-mismatch', 'Receipt manifest digest differs from witness', 'receipt.manifest_sha256');
+    check(hex(receipt.inventory_sha256) && receipt.inventory_sha256.toLowerCase() === witness.inventory.sha256, 'receipt-inventory-mismatch', 'Receipt inventory digest differs from witness', 'receipt.inventory_sha256');
     const enet = witness.inputs.find(row => row.kind === 'enet');
-    check(!!enet && receipt.enet_sha256.toLowerCase() === enet.sha256, 'receipt-enet-mismatch', 'Receipt ENET digest differs from witness', 'receipt.enet_sha256');
+    check(!!enet && hex(receipt.enet_sha256) && receipt.enet_sha256.toLowerCase() === enet.sha256, 'receipt-enet-mismatch', 'Receipt ENET digest differs from witness', 'receipt.enet_sha256');
     check(!!enet && enet.bytes === receipt.enet_bytes, 'receipt-enet-size-mismatch', 'Receipt ENET byte count differs from witness', 'receipt.enet_bytes');
     check(witness.project_uuid === null || witness.project_uuid === receipt.host_project_uuid, 'receipt-project-mismatch', 'Receipt host project differs from witness project', 'receipt.host_project_uuid');
     check(witness.revision.state === 'observed' && witness.revision.values.length === 1,
