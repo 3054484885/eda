@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E6-OFFICIAL-PERMISSION-ROUTE-DISCOVERY",
+  "title": "4.1.128 官方外部交互权限入口只读核查",
+  "date": "2026-12-16",
+  "status": "blocked",
+  "scope": "只读核查隔离 4.1.128 与 EDA Agent Connector 的正式外部交互权限入口，确认下一次导入复测的必要前提；不修改用户版 4.1.117，不伪造权限状态，不执行绕过宿主安全机制的操作。",
+  "work_completed": [
+    "确认连接器文档要求先安装连接器、开启 Allow external interaction，并启动本地 daemon 后才能通过官方 eda.* API 工作。",
+    "确认 4.1.128 随附扩展运行代码使用 isAllowExternalInteractions 作为外部交互状态，并通过正式扩展状态接口切换该状态。",
+    "确认 4.1.128 的官方离线工程导入接口已经在上一节点返回未启用外部交互权限，当前没有证据表明隔离实例已安装并启用连接器。",
+    "将下一次实测边界限定为官方 GUI/扩展管理入口和隔离 D 盘运行目录，禁止修改用户版 4.1.117 的全局配置。"
+  ],
+  "problems": [
+    "当前隔离运行记录没有形成连接器已安装、权限已开启、daemon 已连接三项完整证据，因此不能直接重试导入。",
+    "连接器文档提供了正式入口，但当前自动化宿主没有可用的浏览器控制页来代替用户完成 GUI 设置。"
+  ],
+  "solutions": [
+    "从连接器 README、宿主 API 类型声明和扩展运行代码交叉核对权限名称与依赖关系，保留官方权限门禁，不修改宿主二进制或内部存储。",
+    "把下一次导入前提明确为用户在隔离 4.1.128 中完成连接器安装与 Allow interactive with external 开启，随后由自动化只读确认 daemon health 和窗口身份。"
+  ],
+  "validation": [
+    "连接器 README 的安装前检查明确列出 Allow external interaction 和 easyeda daemon start/easyeda health。",
+    "4.1.128 API 类型声明对 Offline Client Local Path 和 importProjectByProjectFile 标注外部交互权限要求。",
+    "扩展状态接口明确使用 isAllowExternalInteractions 字段保存并切换权限状态。",
+    "本节点未执行工程导入，未改变源 EPRO2、用户版 4.1.117 或任何全局配置。"
+  ],
+  "remaining_limits": [
+    "未证明连接器已在隔离 4.1.128 中安装并启用。",
+    "未证明 daemon 已连接隔离窗口。",
+    "未生成 EPRJ3，也未开始跨工程写入、关闭/新进程重开、pin-pad 或 revision authority 验证。",
+    "A1 来源闭包和 engineering_verified 仍保持 blocked/false。"
+  ],
+  "research_basis": [
+    "Hardware Descriptions 的适配层与公共字段分离原则用于保留宿主版本、连接器版本和权限状态；论文不能替代宿主权限或工程落盘证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/eda/host-connector-preflight-v1.md",
+    "docs/eda/daemon-live-preflight-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-16-M4.1-N1B-4E5-OFFICIAL-INTERACTION-PERMISSION-GATE.md",
+    "adapters/jlceda/src/owned-project-import-launch.ts",
+    "adapters/jlceda/test/owned-project-import.test.mjs"
+  ],
+  "next_goals": [
+    "用户在隔离 4.1.128 的扩展管理中安装连接器并开启 Allow interactive with external；不要改动 4.1.117。",
+    "自动化只读确认隔离 daemon health、窗口身份和权限状态后，再使用全新运行目录执行唯一一次合法 EPRO2 导入。",
+    "导入成功后执行 post-import snapshot、关闭、全新进程重开和独立读回；任一环节失败则保留证据并停止重试。"
+  ]
+}
