@@ -400,3 +400,160 @@ export function bindHostExportReceipt(witness: ReturnType<typeof buildSourceRevi
     assessment: {host_verification: issues.length === 0 ? 'observed' : 'not-run', electrical_verification: 'not-run', engineering_verified: false}
   } as const;
 }
+
+
+/** Evidence-backed v1 gate for N1-B-4E1. The legacy builder remains available
+ * for compatibility; callers claiming A1 eligibility must use this entrypoint. */
+export type StrictArtifactKind = 'manifest' | 'inventory' | 'schematic-page' | 'pcb-page' | 'binding' | 'enet' | 'project-scope' | 'page-scope' | 'board-scope';
+export interface RevisionAuthorityEvidence {
+  authority: 'source-commit' | 'project-revision' | 'host-readback';
+  evidence_id: string;
+  locator: string;
+  source_sha256: string;
+  observed_value: string;
+  producer: string;
+  verification_state: 'observed' | 'blocked' | 'unknown';
+}
+export interface RevisionCoverageClaim {
+  artifact_kind: StrictArtifactKind;
+  artifact_locator: string;
+  artifact_sha256: string;
+  revision: string;
+  authority_evidence_id: string;
+  coverage: 'complete' | 'partial' | 'unknown';
+}
+export interface SourceScope {
+  project_uuid: string;
+  page_uuid: string;
+  board_uuid?: string;
+  document_uuids: string[];
+  scope_digest: string;
+  coverage: 'complete' | 'partial' | 'unknown';
+}
+export interface StrictRevisionWitnessInput extends RevisionWitnessInput {
+  inventory: Array<{ path: string; bytes: number; sha256: string }>;
+  inventory_sha256: string;
+  source_scope: SourceScope;
+  authority_evidence: RevisionAuthorityEvidence[];
+  coverage_claims: RevisionCoverageClaim[];
+}
+
+/**
+ * Validate the new A1 gate without claiming that the host itself was observed.
+ * It is intentionally independent from the legacy caller-provided authority
+ * strings: only verified authority evidence referenced by complete claims can
+ * make the revision eligible.
+ */
+export function buildStrictSourceRevisionWitness(input: StrictRevisionWitnessInput) {
+  const blockers: Issue[] = [];
+  const issues: Issue[] = [];
+  if (!Array.isArray(input.inventory) || input.inventory.length === 0) blockers.push({ code: 'inventory-coverage-missing', message: 'Complete inventory is required', locator: 'inventory' });
+  if (!digest(input.inventory_sha256)) blockers.push({ code: 'inventory-digest-missing', message: 'Inventory digest is required', locator: 'inventory_sha256' });
+  const scope = input.source_scope;
+  if (!scope || !nonempty(scope.project_uuid) || !nonempty(scope.page_uuid) || !Array.isArray(scope.document_uuids) || scope.document_uuids.length === 0 || !digest(scope.scope_digest) || scope.coverage !== 'complete') blockers.push({ code: 'source-scope-incomplete', message: 'Complete project/page/board scope is required', locator: 'source_scope' });
+  const authorities = Array.isArray(input.authority_evidence) ? input.authority_evidence : [];
+  const byId = new Map<string, RevisionAuthorityEvidence>();
+  for (const evidence of authorities) {
+    if (!evidence || !nonempty(evidence.evidence_id) || !nonempty(evidence.locator) || !digest(evidence.source_sha256) || !nonempty(evidence.observed_value) || !nonempty(evidence.producer) || evidence.verification_state !== 'observed') {
+      issues.push({ code: 'revision-authority-evidence-invalid', message: 'Authority evidence is not independently observed', locator: evidence?.evidence_id ?? 'authority_evidence' });
+      continue;
+    }
+    if (byId.has(evidence.evidence_id)) issues.push({ code: 'duplicate-authority-evidence', message: 'Authority evidence id is repeated', locator: evidence.evidence_id });
+    byId.set(evidence.evidence_id, evidence);
+  }
+  const claims = Array.isArray(input.coverage_claims) ? input.coverage_claims : [];
+  const claimKeys = new Set<string>();
+  const expectedArtifacts = new Map<string, string>();
+  if (digest(input.manifest_sha256)) expectedArtifacts.set(`manifest:${input.manifest_path}`, input.manifest_sha256.toLowerCase());
+  if (digest(input.inventory_sha256)) expectedArtifacts.set('inventory:inventory', input.inventory_sha256.toLowerCase());
+  for (const binding of input.bindings) {
+    const sourceDigest = binding.source_sha256 ?? binding.observation?.source?.sha256;
+    if (digest(sourceDigest)) {
+      const kind = binding.doc_type === 'PCB' ? 'pcb-page' : 'schematic-page';
+      expectedArtifacts.set(`binding:${binding.path}`, sourceDigest.toLowerCase());
+      expectedArtifacts.set(`${kind}:${binding.path}`, sourceDigest.toLowerCase());
+    }
+  }
+  const legacyEnet = input.enet?.bytes instanceof Uint8Array ? sha256(input.enet.bytes) : input.enet?.sha256;
+  if (input.enet && digest(legacyEnet)) expectedArtifacts.set(`enet:${input.enet.path ?? 'enet'}`, legacyEnet.toLowerCase());
+  expectedArtifacts.set(`project-scope:${scope?.project_uuid ?? 'project'}`, scope?.scope_digest?.toLowerCase() ?? '');
+  expectedArtifacts.set(`page-scope:${scope?.page_uuid ?? 'page'}`, scope?.scope_digest?.toLowerCase() ?? '');
+  if (scope?.board_uuid) expectedArtifacts.set(`board-scope:${scope.board_uuid}`, scope.scope_digest.toLowerCase());
+  let revision: string | null = null;
+  let authorityId: string | null = null;
+  for (const claim of claims) {
+    const key = `${claim?.artifact_kind}:${claim?.artifact_locator}`;
+    const authority = byId.get(claim?.authority_evidence_id);
+    const expectedDigest = expectedArtifacts.get(key);
+    if (claimKeys.has(key)) {
+      blockers.push({ code: 'revision-coverage-duplicate', message: 'Coverage claim is duplicated for one artifact', locator: key });
+      continue;
+    }
+    if (!claim || !nonempty(claim.artifact_locator) || !digest(claim.artifact_sha256) || !nonempty(claim.revision) || claim.coverage !== 'complete' || !authority) {
+      issues.push({ code: 'revision-coverage-invalid', message: 'Coverage must be complete and reference observed authority evidence', locator: key });
+      continue;
+    }
+    if (expectedDigest === undefined) {
+      issues.push({ code: 'revision-coverage-unknown-artifact', message: 'Coverage claim does not match an observed required artifact', locator: key });
+      continue;
+    }
+    if (expectedDigest && claim.artifact_sha256.toLowerCase() !== expectedDigest) {
+      blockers.push({ code: 'revision-coverage-digest-mismatch', message: 'Coverage digest differs from observed artifact digest', locator: key });
+      continue;
+    }
+    if (revision === null) revision = claim.revision;
+    if (authorityId === null) authorityId = claim.authority_evidence_id;
+    if (revision !== claim.revision) blockers.push({ code: 'coverage-revision-conflict', message: 'Coverage claims disagree on revision', locator: key });
+    if (authorityId !== claim.authority_evidence_id) blockers.push({ code: 'coverage-authority-conflict', message: 'Coverage claims disagree on authority evidence', locator: key });
+    claimKeys.add(key);
+  }  const required = [
+    ['manifest', input.manifest_path], ['inventory', 'inventory'],
+    ...input.bindings.flatMap(binding => [['binding', binding.path], [binding.doc_type === 'PCB' ? 'pcb-page' : 'schematic-page', binding.path]]),
+    ...(input.enet ? [['enet', input.enet.path ?? 'enet']] : []),
+    ['project-scope', scope?.project_uuid ?? 'project'], ['page-scope', scope?.page_uuid ?? 'page'],
+    ...(scope?.board_uuid ? [['board-scope', scope.board_uuid]] : [])
+  ];
+  const missing = required.filter(([kind, locator]) => !claimKeys.has(`${kind}:${locator}`));
+  if (missing.length) blockers.push({ code: 'revision-coverage-missing', message: 'Authority coverage does not cover every required artifact', locator: missing.map(([kind, locator]) => `${kind}:${locator}`).join(',') });
+  const legacy = buildSourceRevisionWitness(input);
+  // Caller-supplied JSON cannot authenticate its own authority. Until a trusted
+  // host/source verifier produces a cryptographically or operationally bound
+  // verification receipt, this offline builder must never grant A1 eligibility.
+  const authorityAuthenticationAvailable = false;
+  if (!authorityAuthenticationAvailable) blockers.push({ code: 'authority-evidence-authentication-unavailable', message: 'Authority evidence is structurally present but has no trusted verifier receipt', locator: authorityId ?? 'authority_evidence' });
+  const eligible = authorityAuthenticationAvailable && blockers.length === 0 && issues.length === 0 && revision !== null && authorityId !== null && byId.get(authorityId)?.observed_value === revision && legacy.state !== 'blocked';
+  return {
+    ...legacy,
+    schema_version: 2,
+    state: eligible ? 'observed' : 'blocked',
+    strict_gate: { eligible, revision, authority_evidence_id: authorityId, required_artifacts: required.length, covered_artifacts: claimKeys.size },
+    blockers: [...legacy.blockers, ...blockers],
+    issues: [...legacy.issues, ...issues],
+    assessment: { ...legacy.assessment, engineering_verified: false, design_wide_coverage: eligible ? 'authority-attested' : 'unverified' }
+  } as const;
+}
+
+
+/** A1 binding gate. Legacy bindHostExportReceipt remains diagnostic-only. */
+export function bindStrictHostExportReceipt(witness: ReturnType<typeof buildStrictSourceRevisionWitness>, receipt: HostExportReceipt, expectedContext?: HostExportExpectedContext) {
+  if (!witness?.strict_gate?.eligible) {
+    return {
+      schema_version: 1,
+      kind: 'jlceda-strict-host-export-binding',
+      state: 'blocked' as const,
+      receipt: null,
+      issues: [{ code: 'strict-revision-witness-ineligible', message: 'A1 requires an authenticated strict revision witness', locator: 'witness.strict_gate' }],
+      assessment: { host_verification: 'not-run', electrical_verification: 'not-run', engineering_verified: false }
+    };
+  }
+  // Strict v2 cannot be passed into the v1 binder: its schema is different,
+  // and v1 binding does not authenticate the strict revision authority.
+  return {
+    schema_version: 1,
+    kind: 'jlceda-strict-host-export-binding',
+    state: 'blocked' as const,
+    receipt: null,
+    issues: [{ code: 'strict-binding-authenticator-unavailable', message: 'No trusted authority verifier is available to bind a strict host export receipt', locator: 'authority_evidence' }],
+    assessment: { host_verification: 'not-run', electrical_verification: 'not-run', engineering_verified: false }
+  } as const;
+}
