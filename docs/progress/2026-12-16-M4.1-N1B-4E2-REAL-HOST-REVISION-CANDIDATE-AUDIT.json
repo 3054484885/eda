@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E2-REAL-HOST-REVISION-CANDIDATE-AUDIT",
+  "title": "M4.1-N1B-4E2：4.1.128真实宿主版本与修订候选审计",
+  "date": "2026-12-16",
+  "status": "in_progress",
+  "scope": "审计D盘嘉立创EDA专业版运行副本、既有真实scoped host run及EPRJ3来源工件，核对实际版本、宿主回读字段和可作为revision authority的候选；不进行目标工程写入，不把DOCHEAD version/updateTime或普通哈希升级为工程修订权威。",
+  "work_completed": [
+    "核对D盘系统安装程序D:/Program Files/lceda-pro/lceda-pro.exe，文件版本为4.1.117，SHA-256为AB34256A7F63A491F642EC8A5183ADF04CC581C4C153191F777A0C16DF8F0814。",
+    "核对既有真实运行副本.runtime/scoped-host-n1b3-final-20261216/.runtime/lceda-4128-runtime/app/lceda-pro.exe，文件版本为4.1.128，SHA-256为2093E35D77EAB5B10E05F507FC5822DE8893C30F8457A22C81793AFBF068A3E5；既有样本的bridgeVersion为4.1.128.eafc08c8。",
+    "核对既有真实运行记录：进程退出码为0、源工程字节未变化、project/page/board身份、manifest/inventory/ENET工件和两次ENET采样均被保存。",
+    "审计owned host probe、source-project和EPRU语义比较路径，确认当前可观察的DOCHEAD version、updateTime、editVersion属于文档元数据候选，代码没有将其声明为独立project revision authority。",
+    "确认现有真实host export仍因run-revision-missing和run-revision-authority-missing被阻断，A1和engineering_verified保持关闭。"
+  ],
+  "problems": [
+    "系统安装目录4.1.117与D盘真实运行副本4.1.128并存，旧状态摘要容易把两者混为一个版本。",
+    "4.1.128真实运行观察中尚未发现由宿主独立产生的project revision、save revision或source commit receipt。",
+    "EPRJ3 DOCHEAD中的version、updateTime、editVersion、工程UUID、source snapshot、manifest/inventory/ENET哈希和运行会话标识均不足以单独证明工程修订权威。",
+    "既有样本仍缺少save-close-reopen、fresh process、pin-net、pin-pad、完整SCH/PCB覆盖和DRC证据。"
+  ],
+  "solutions": [
+    "将4.1.117系统安装与4.1.128 D盘运行副本分开记录，后续真实实验固定绑定可重算的4.1.128 executable和engine digest。",
+    "保留revision authority白名单：host-readback、project-revision、source-commit；caller、updateTime、session、PID、run ID、snapshot ID和普通文件哈希只能作为关联证据。",
+    "在下一次同一4.1.128新鲜宿主运行中增加只读字段盘点，并围绕save-close-reopen和独立进程重新打开采集候选；若仍无独立authority，则继续blocked，不改变门禁。",
+    "把版本核对结论和真实运行证据写入阶段报告，避免用安装目录版本差异掩盖真正的revision blocker。"
+  ],
+  "validation": [
+    "PowerShell只读核对了两个D盘可执行文件的ProductVersion、FileVersion、长度和SHA-256。",
+    "读取并核对.runtime/scoped-host-n1b3-final-20261216/supervisor-result.json、host-export-result.json、probe-result.json和launch.json。",
+    "审查adapters/jlceda/src/owned-host-probe.cts、owned-page-read.cts、source-project.ts、epru-semantic.ts和scripts/run-scoped-host-export.ps1的revision相关路径。",
+    "本报告需通过python scripts/stage_feedback.py render/check；该检查只验证报告结构和引用，不证明EDA工程正确性或revision authority存在。"
+  ],
+  "remaining_limits": [
+    "A1 source closure仍blocked，cross-project write仍prohibited。",
+    "尚未获得独立project revision、save revision或source commit verifier receipt。",
+    "尚未完成save→close/reopen→fresh process readback、pin-net、pin-pad、完整SCH/PCB页覆盖和DRC验证。",
+    "用户首个四层电源EPRJ3完整工程尚未作为真实案例输入。",
+    "原始EPRJ3、ENET、授权runtime、私有日志和缓存不进入公共Git；本节点只发布脱敏阶段事实。"
+  ],
+  "research_basis": [
+    "DocEDA：将文档、版面、参数、图形和拓扑保持为分层证据；本节点只审计来源身份和修订候选。",
+    "MuaLLM：模型或调用方摘要不能替代原始宿主和工程证据。",
+    "BEIR：后续评测需独立语料、查询、qrels和盲测；当前先冻结真实工件覆盖分母。",
+    "Lost in the Middle：证据包仍需有界、排序和引用；版本审计不证明长上下文可靠性。",
+    "Hardware Descriptions：厂商适配器元数据与公共revision字段分离，并保留冲突和未知。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/src/source-project.ts",
+    "adapters/jlceda/src/epru-semantic.ts",
+    "scripts/run-scoped-host-export.ps1"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-16-M4.1-N1B-4E1-REVISION-AUTHORITY-COVERAGE.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4E-REAL-HOST-RECEIPT-PLAN.json",
+    ".runtime/scoped-host-n1b3-final-20261216/supervisor-result.json",
+    ".runtime/scoped-host-n1b3-final-20261216/host-export-result.json",
+    ".runtime/scoped-host-n1b3-final-20261216/probe-result.json",
+    ".runtime/scoped-host-n1b3-final-20261216/launch.json"
+  ],
+  "next_goals": [
+    "固定4.1.128运行副本并执行一次新的只读host probe，记录宿主、工程、页、板和工件字段的完整键集合。",
+    "设计并运行save→close/reopen→fresh process实验，寻找宿主或工程真正提供的独立revision authority；禁止用候选元数据直接放行。",
+    "补齐真实SCH/PCB逐页覆盖、pin-net、pin-pad和DRC前置证据。",
+    "重新审查A1；A1未通过前不进入目标库依赖闭包和跨工程写入。",
+    "节点结束后清理可重建的审计临时文件，运行全仓适用测试，审查公开范围，提交并核验远端SHA。"
+  ]
+}
