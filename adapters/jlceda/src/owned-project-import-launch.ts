@@ -27,8 +27,7 @@ function matchingProcesses(exe: string, root: string, temp: string) {
   const program = `$ErrorActionPreference='Stop';
     $items=@(Get-CimInstance Win32_Process | Where-Object {
       $_.ProcessId -ne $PID -and ($_.ExecutablePath -ieq $env:EDA_CHECK_EXE -or
-      ($_.Name -ieq 'lceda-pro.exe' -and $_.CommandLine -and $_.CommandLine.IndexOf($env:EDA_CHECK_RUN,[StringComparison]::OrdinalIgnoreCase) -ge 0) -or
-      ($_.Name -ieq 'lceda-pro.exe' -and -not $_.ExecutablePath))
+      ($_.Name -ieq 'lceda-pro.exe' -and $_.CommandLine -and $_.CommandLine.IndexOf($env:EDA_CHECK_RUN,[StringComparison]::OrdinalIgnoreCase) -ge 0))
     } | ForEach-Object { [int]$_.ProcessId });
     [Console]::Write((ConvertTo-Json -InputObject $items -Compress));`;
   const result = spawnSync(path.join(process.env.SystemRoot!, 'System32/WindowsPowerShell/v1.0/powershell.exe'),

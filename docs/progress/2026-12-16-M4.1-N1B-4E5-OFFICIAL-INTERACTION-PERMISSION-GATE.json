@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E5-OFFICIAL-INTERACTION-PERMISSION-GATE",
+  "title": "4.1.128 官方离线导入权限门禁与隔离进程检测修正",
+  "date": "2026-12-16",
+  "status": "blocked",
+  "scope": "在 D 盘隔离 4.1.128 宿主中对合法 OpenBattery EPRO2 执行一次官方离线工程导入，核对宿主权限错误、退出和源文件不变性，并修正监督器对无路径子进程的误拦截。",
+  "work_completed": [
+    "验证 OpenBattery source.epro2 通过严格 EPRO2 检查：5 个成员、展开 4,620,138 字节、源 SHA-256 为 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e。",
+    "在用户版 4.1.117 仍运行时成功启动隔离 4.1.128，并记录独立 PID 48824、Electron 41.2.1-jlc-sa-win-x64.6、固定 engine 摘要和隔离 D 盘数据目录。",
+    "确认官方 importProjectByProjectFile 调用被宿主返回拒绝：未启用扩展和独立脚本的外部交互权限；退出码 95，未生成目标 EPRJ3，源归档摘要保持不变。",
+    "将监督器进程匹配从所有无路径 lceda-pro 子进程收窄到目标可执行文件或命令行明确引用本次隔离运行目录，避免把用户版 4.1.117 的子进程误判为冲突。"
+  ],
+  "problems": [
+    "官方 API 的离线本地路径导入明确要求启用扩展外部交互权限，当前隔离宿主未启用，因此没有工程落盘或可回读目标。",
+    "原监督器将无路径的用户版子进程视为冲突，导致实验在宿主启动前失败。"
+  ],
+  "solutions": [
+    "依据 4.1.128 随附 API 类型声明核对权限要求，不绕过宿主权限校验，也不把失败回执解释为导入成功。",
+    "修正匹配表达式并重新构建，隔离宿主已实际启动；保留失败运行证据并删除失败运行的可重建目录。"
+  ],
+  "validation": [
+    "npm --prefix adapters/jlceda run build：通过。",
+    "node --test adapters/jlceda/test/owned-project-import.test.mjs：6/6 通过。",
+    "隔离运行 m41-offline-import-valid-20261216-170635：宿主退出已确认、剩余匹配进程为空、source_unchanged=true、导入目录为空。",
+    "4.1.128 API 类型声明核对：Offline Client Local Path 明确标注需要扩展外部交互权限；importProjectByProjectFile 同样明确该要求。",
+    "本阶段未把单元测试或 API 错误回执升级为 engineering_verified。"
+  ],
+  "remaining_limits": [
+    "尚未取得用户授权的扩展外部交互设置，因此没有生成可独立重开的 EPRJ3；A1 来源闭包仍 blocked。",
+    "没有执行真实跨工程写入、逐脚逐网回读、pin-pad 核对、DRC、仿真或四层 PCB 模块复用。",
+    "监督器改动只解决进程误拦截，不能替代嘉立创宿主权限或证明 revision authority。"
+  ],
+  "research_basis": [
+    "Hardware Descriptions 的适配层与公共字段分离原则用于保留宿主版本和权限事实；DocEDA、MuaLLM、BEIR 与 Lost in the Middle 本阶段没有被当作宿主工程验证的替代证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-project-import-launch.ts",
+    "adapters/jlceda/test/owned-project-import.test.mjs",
+    "docs/progress/2026-12-15-M4.1-A1-OFFLINE-IMPORT-GATE.md"
+  ],
+  "next_goals": [
+    "在 4.1.128 隔离宿主中由用户明确启用扩展外部交互权限后，重新执行一次合法 EPRO2 导入；若宿主仍拒绝，记录新的权限证据并停止重试。",
+    "只有导入落盘且独立新进程回读成功后，才进入 M4.1-A/B 多器件模块闭包。"
+  ]
+}
