@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-REAL-HOST-RECEIPT-PLAN",
+  "title": "M4.1-N1-B-4E：真实宿主回执覆盖与来源闭包准入规划",
+  "date": "2026-12-16",
+  "status": "in_progress",
+  "scope": "严格依据 M4.1 规划，在嘉立创 EDA 专业版 4.1.128 受控环境规划真实宿主回执、逐工件 scope、revision witness、错误绑定反例和独立新进程回读；本节点不进行目标工程写入或板级验收。",
+  "work_completed": [
+    "审查 M4.1 总体规划、M4.1 下一阶段路线以及 N1-B-4D 运行上下文审计，确认当前最高优先级是 A1 来源闭包准入，而不是提前进入目标库或写入链路。",
+    "将下一节点拆为真实运行基线、逐工件回读、revision witness 分类、失败关闭、独立回读与 A1 门禁六个可继承工作包。",
+    "把真实宿主运行、工程工件覆盖、修订权威、绑定结果和合同测试分开定义，并固定每类证据的独立分母。"
+  ],
+  "problems": [
+    "当前没有同一次真实嘉立创 EDA 4.1.128 运行产生的完整 HostExportReceipt。",
+    "expectedContext 只能证明监督器运行关联，不能证明宿主内部不可变 revision、完整 EPRJ3 覆盖或原子快照。",
+    "现有合同测试通过数不能替代真实宿主运行、保存关闭重开、pin-net、pin-pad 或 DRC 证据。",
+    "用户选定的四层电源开源项目完整 EPRJ3 快照尚未作为本节点输入。"
+  ],
+  "solutions": [
+    "先在全新监督器和全新 EDA 宿主进程中建立运行基线，再按 manifest、inventory、SCH、PCB、仿真文件和 ENET 分别取得回读。",
+    "逐字段区分 host-readback、project-revision、source-commit、caller、updateTime 和 unknown；caller、updateTime 与运行标识只保留为关联信息。",
+    "使用错误运行、错误会话、错误页/板、交换快照与 ENET、缺字段、过期 token、并发变化、保存失败、关闭重开失败等失败反例验证绑定器拒绝行为。",
+    "只有 A1 blocker 全部由独立证据关闭后，才进入 M4.1-B 目标库依赖闭包；否则发布 blocked 报告和最小接口清单。"
+  ],
+  "validation": [
+    "本规划已对照 docs/architecture/m4.1-cross-project-module-readback.md、docs/architecture/m4.1-next-stage-execution-plan.md、docs/architecture/m4.1-n1b-4e-execution-plan.md、docs/knowledge/README.md、docs/knowledge/architecture.md 和 docs/development/governance.md。",
+    "stage_feedback.py 将验证本报告 JSON 与生成 Markdown 的结构、字段和仓库内引用；该检查不证明真实宿主事实。",
+    "当前阶段仍是 in_progress；真实宿主回执、独立 revision authority、独立新进程回读、pin-net、pin-pad 和 DRC 结果均待执行。"
+  ],
+  "remaining_limits": [
+    "A1 来源闭包仍 blocked，不能升级 revision、enet_binding、atomic_snapshot 或 engineering_verified。",
+    "没有真实新鲜 EDA 运行和完整 EPRJ3 快照，无法开始本节点的事实采集。",
+    "公开 Git 只能保存协议、脱敏摘要、测试代码、阶段报告和可复现实验描述；私有工程、原始 ENET、授权 runtime 记录、许可资料、缓存、模型权重和凭据必须排除。",
+    "本节点不包含目标工程写入、PCB 模块复制、数据手册识别、仿真、DRC/DFM、制造文件或工业认证。"
+  ],
+  "research_basis": [
+    "DocEDA：分层保存文档、版面、参数、图形、拓扑和 locator，并通过证据链回到原始对象。",
+    "MuaLLM：候选召回后回到原图、原文和工程证据；模型输出不能替代宿主事实。",
+    "BEIR：后续检索冻结 corpus/query/qrels 并独立盲测；当前先冻结工件覆盖和分母。",
+    "Lost in the Middle：后续证据包控制长度、顺序和干扰项；绑定成功不等于长上下文可靠。",
+    "Hardware Descriptions：厂商适配器与公共字段层分开，保留修订、结构和冲突。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/source-revision-witness.ts"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-16-M4.1-N1B-4D-RUN-CONTEXT-REVIEW.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4D-RUN-CONTEXT-REVIEW.md",
+    "docs/progress/2026-12-16-M4.1-N1B-4C-RECEIPT-MALFORMED-GUARD.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4B-REVISION-AUTHORITY-REVIEW.json"
+  ],
+  "next_goals": [
+    "E1-E5：取得同一次真实嘉立创 EDA 4.1.128 运行的完整回执与逐工件覆盖矩阵。",
+    "用错误运行、错误会话、错误页/板、交换快照与 ENET、缺字段和过期 token 样本验证绑定器拒绝。",
+    "完成独立新进程 save→close/reopen→readback，并单独报告真实宿主与各工件分母。",
+    "重新审查 A1；A1 未关闭时保持 blocked，不进入 M4.1-B/C/D 或目标工程写入。",
+    "节点结束后清理可重建日志和临时目录，保留原始证据对象并完成公开范围审查、提交、推送和远端 SHA 核验。"
+  ]
+}
