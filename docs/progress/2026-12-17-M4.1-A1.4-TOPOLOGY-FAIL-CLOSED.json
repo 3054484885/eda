@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.4-TOPOLOGY-FAIL-CLOSED",
+  "title": "M4.1-A1.4 拓扑分类边界与失败关闭合同修正",
+  "date": "2026-12-17",
+  "status": "blocked",
+  "scope": "收紧跨工程模块候选的逐网拓扑分类与逐脚冲突处理，修复此前审查发现的未知网继承分类、单端点网名冲突漏检和端点拼接键碰撞风险。该工作包只完成离线候选合同和回归验证，不代表来源 locator、全工程覆盖或真实模块工程闭包已经完成。",
+  "work_completed": [
+    "将组件/引脚端点与逻辑器件/引脚号身份编码统一为 JSON 二元组键，并用排序后的 JSON 编码比较端点集合，避免字符串分隔符造成身份碰撞。",
+    "建立投影网到拓扑分类的精确映射；unknown-membership 网不能从共享端点的已分类网继承分类。",
+    "对多个投影网共享同一端点保留歧义冲突；对 single-endpoint 投影网与 ENET 报告网名不一致的引脚记录冲突并阻断候选。",
+    "保持原始 pin_type 声明、引脚来源 locator 和网络来源数据进入候选输出；NC 意图仍为 unknown，不把未连接观察升级成人工确认 NC。",
+    "新增并纳入测试的回归场景覆盖未知网共享端点、single-endpoint 网名矛盾、整个已报告网络遗漏、边界网缺少外部端点及 NC 未验证状态。",
+    "修正 topology assessment 状态误报：存在冲突时输出 conflict；无冲突但 pin 状态仍为 unknown 或 nc-claim-unverified 时输出 unresolved；仅无冲突且已输出 ENET 范围内无未决分类时输出 consistent-with-emitted-enet。",
+    "补充孤立 unknown-membership 网络边界：当未知网端点指向选中器件中不存在的引脚时，拓扑摘要保持 unresolved，不再仅因逐脚分类集合中没有该端点而报告一致。"
+  ],
+  "problems": [
+    "此前拓扑分类可能通过端点共享将未知成员状态提升为已分类网络。",
+    "single-endpoint 引脚没有核对投影网名与 ENET 引脚报告网名，可能掩盖相互矛盾的证据。",
+    "分隔符拼接的复合身份存在碰撞可能；新增重复端点集合检查时还发现一处 TypeScript 字符串语法错误，导致此前适配器构建不能成功。",
+    "M4.1-A1.4 的真实来源闭包仍受 EPRJ3 完整修订与覆盖证据、器件来源 locator、同修订 ENET 以及独立 pin-to-pad 证据限制；代码合同测试不能关闭这些工程证据缺口。",
+    "此前 assessment.topology 曾在存在 unknown、NC 未验证或冲突时固定报告 passed-within-emitted-enet，虽 gate 可阻断，仍可能造成误读。",
+    "最终只读代码复审发现孤立 unknown-membership 投影网若引用不存在的选中引脚，可能未进入逐脚分类表，造成 assessment.topology 误报 consistent；整体工程 gate 仍然 blocked。"
+  ],
+  "solutions": [
+    "分类只从精确匹配的单条投影网生成；同一端点关联多网时记为歧义并保持 gate blocked。",
+    "逐脚比较投影网名与 ENET 报告网名；single-endpoint 也执行同一矛盾检测。",
+    "以 JSON tuple 表达复合键并排序后比较，保留输入原始身份值；修正重复端点集合检查的语法错误，并由本轮构建及测试验证。",
+    "保留 candidate 与 engineering_verified=false 状态；增加重复拓扑端点集合拒绝，避免相同投影网络在 coverage 中被重复计数；不写入 EDA 工程。",
+    "assessment.topology 改为由冲突和未决 pin 分类决定；增加 conflict、unresolved、clean emitted-ENET 状态断言，Node 全量回归通过。",
+    "拓扑未决条件同时检查 emitted nets 中的 unknown-membership 状态；新增 u1:999 孤立未知网测试，断言网络仍未知、assessment 为 unresolved 且 gate blocked。"
+  ],
+  "validation": [
+    "在 D 盘项目工作区同一无 profile PowerShell 进程加载 scripts/project-env.ps1 后执行 npm test --prefix adapters/jlceda；TypeScript 构建成功，Node 测试 704 项通过、0 项失败、0 项跳过（日志 .runtime/m41-a14-npm-final.log，保留在本地，不纳入 Git）。",
+    "在 D 盘项目工作区同一无 profile PowerShell 进程加载 scripts/project-env.ps1 后执行 python -m unittest discover -s tests -v；653 项运行，650 项通过、3 项因当前文件系统不允许创建符号链接而跳过、0 项失败（日志 .runtime/m41-a14-python-final.log，保留在本地，不纳入 Git）。",
+    "执行 git diff --check，通过；提交范围仅包含本工作包拓扑候选实现、回归测试及阶段 JSON/生成 Markdown 反馈。",
+    "两次 AI 只读代码复审覆盖 topology assessment 状态及孤立 unknown-membership 网络边界，最终复审未发现阻塞项；AI 复审不是人工工程签核。未执行嘉立创 EDA 宿主写入、保存关闭重开、独立进程回读、DRC/ERC、仿真或制造验证。"
+  ],
+  "remaining_limits": [
+    "A1.4 真实来源闭包与 M4.1 阶段退出条件仍 blocked；当前变更只收紧局部拓扑候选的分类、冲突与未知语义。",
+    "完整 EPRJ3 项目快照及来源修订权威、完整 schematic/hierarchy/PCB 覆盖、独立新进程回读和 pin-to-pad 独立证据仍未取得或未在本工作包验证。",
+    "候选函数的离线合同通过不证明电气连通正确、板级可制造、仿真正确或宿主实际保存成功。",
+    "首个四层电源真实开源项目仍需用户提供来源链接，才可进入针对该工程的模块抽取闭环。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层表示与关联思想用于区分投影网络、拓扑声明、引脚和冲突证据；该论文没有验证本项目分类算法或 EPRJ3 来源闭包。",
+    "Hardware Descriptions 的来源适配与公共字段分层原则支持保留 pin_type、原始 locator 与 ENET 报告的独立来源；该研究不证明本项目 pin-to-pad 正确性。",
+    "BEIR、MuaLLM 与 Lost in the Middle 为检索评价和证据上下文组织提供后续研究方向；本工作包没有进行检索基准、多模态抽取或上下文位置实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/development/governance.md",
+    "adapters/jlceda/src/scoped-topology-candidate.ts",
+    "adapters/jlceda/test/scoped-topology-candidate.test.mjs"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-17-M4.1-A1.3-PIN-NET-TOPOLOGY-CLOSURE.json",
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-QA-REVIEW.json",
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-ENDPOINT-CENSUS.json"
+  ],
+  "next_goals": [
+    "基于本工作包源码与回归用例记录候选输入摘要和可复现运行证据；继续由工程来源/独立回读证据关闭 A1.4 blocker，避免把离线合同测试当作真实 EDA 验证。",
+    "取得真实四层电源开源 EPRJ3 完整工程与来源修订证据，补全完整文件清单、源 locator、同修订 ENET 和 pin-to-pad 独立证据；缺一项继续保持 blocked。",
+    "只有 A1 各项准入 blocker 均由独立证据关闭后，才按 M4.1 规划继续目标库依赖闭包和隔离副本迁移；在此之前不进入工程写入。"
+  ]
+}

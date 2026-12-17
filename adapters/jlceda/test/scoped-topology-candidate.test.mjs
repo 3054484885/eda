@@ -7,7 +7,7 @@ const canonical=value=>Array.isArray(value)?`[${value.map(canonical).join(',')}]
 const pin=(number,net)=>({number:{value:number},name:{value:'P'+number},source:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'symbol',document_type:'SYMBOL',atom_id:'s'+number,line:Number(number)||1},state:'matched-pin',enet_pin:{number,name:'P'+number,net},network_state:net?'reported-network':'unconnected-reported'});
 const component=(logical,primitive,nums)=>({unique_id:{value:logical},designator:{value:logical==='u1'?'U1':'H2'},primitive_id:primitive,selected:true,identity_state:'matched-identity',pin_coverage:'exact',source:{atom_id:primitive},source_part:{atom_id:'part-'+primitive},enet_component:{pointer:'/components/'+logical},pins:nums.map(([n,net])=>pin(n,net))});
 function base(){const x={projection:{kind:'jlceda-scoped-source-endpoint-projection',scope:'explicit-selection',engineering_verified:false,source:{sha256:sourceSha,path:'sch/P1.esch2'},export_source:{project_uuid:project,sha256:enetSha,bytes:100},coverage:{selected_unresolved_primitive_count:0},components:[component('u1','a1',[['1','SIG'],['3','GND']]),component('h2','b1',[['2','SIG']])],nets:[{raw_name:'SIG',state:'internal-interconnect',endpoints:[{component_id:'u1',pin_id:'1',membership:'selected'},{component_id:'h2',pin_id:'2',membership:'selected'}]},{raw_name:'GND',state:'external-endpoints',endpoints:[{component_id:'u1',pin_id:'3',membership:'selected'},{component_id:'external',pin_id:'9',membership:'external-mapped-page-pin',source_pointer:'/nets/1/pins/1',sha256:enetSha,source_mapping:{component_source:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:'external'},pin_source:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:'pin9'}}}]}]},binding:{project_uuid:project,source_revision:'rev-1',source_page_sha256:sourceSha,enet_sha256:enetSha,enet_scope:'one-emitted-enet-export',design_wide_coverage:'unverified'},primitive_ids:['a1','b1'],logical_ids:['u1','h2'],source_locators:[{primitive_id:'a1',revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:'a1',line:1}},{primitive_id:'b1',revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:'b1',line:2}}],footprint_mapping:[{primitive_id:'a1',revision:'rev-1',state:'matching-declaration-only',footprint_id:'fp-u1'},{primitive_id:'b1',revision:'rev-1',state:'derived',footprint_id:'fp-h2'}],coverage_state:'emitted-only',topology:{project_uuid:project,enet_sha256:enetSha,digest:'',internal_nets:[{raw_name:'SIG',endpoints:[{component_id:'u1',pin_id:'1'},{component_id:'h2',pin_id:'2'}]}],boundary_nets:[{raw_name:'GND',endpoints:[{component_id:'u1',pin_id:'3'},{component_id:'external',pin_id:'9'}]}]}};const t=x.topology;t.digest=createHash('sha256').update(canonical({project_uuid:t.project_uuid,enet_sha256:t.enet_sha256,internal_nets:t.internal_nets,boundary_nets:t.boundary_nets})).digest('hex');return x;}
-test('derives emitted-only topology candidate and retains blocked scope',()=>{const out=deriveScopedTopologyCandidate(base());assert.equal(out.state,'candidate');assert.equal(out.engineering_verified,false);assert.equal(out.identity.design_wide_coverage,'unverified');assert.equal(out.assessment.scope,'emitted-only');assert.equal(out.assessment.topology,'passed-within-emitted-enet');assert.equal(out.gate.state,'blocked');assert.equal(out.gate.source_locator,'passed');assert.equal(out.gate.footprint_mapping,'blocked');assert.equal(out.gate.coverage,'blocked');assert.equal(out.coverage.internal_net_count,1);assert.equal(out.coverage.boundary_net_count,1);});
+test('derives emitted-only topology candidate and retains blocked scope',()=>{const out=deriveScopedTopologyCandidate(base());assert.equal(out.state,'candidate');assert.equal(out.engineering_verified,false);assert.equal(out.identity.design_wide_coverage,'unverified');assert.equal(out.assessment.scope,'emitted-only');assert.equal(out.assessment.topology,'consistent-with-emitted-enet');assert.equal(out.gate.state,'blocked');assert.equal(out.gate.source_locator,'passed');assert.equal(out.gate.footprint_mapping,'blocked');assert.equal(out.gate.coverage,'blocked');assert.equal(out.coverage.internal_net_count,1);assert.equal(out.coverage.boundary_net_count,1);});
 test('rejects engineering verified projection',()=>{const x=base();x.projection.engineering_verified=true;assert.throws(()=>deriveScopedTopologyCandidate(x),/observation-only/);});
 test('rejects revision mismatch',()=>{const x=base();x.binding.source_revision='';assert.throws(()=>deriveScopedTopologyCandidate(x),/revision/);});
 test('rejects partial primitive selection',()=>{const x=base();x.primitive_ids=['a1'];assert.throws(()=>deriveScopedTopologyCandidate(x),/selected primitive set/);});
@@ -192,4 +192,124 @@ test('internal topology net cannot include a non-selected endpoint',()=>{
  const t=x.topology;
  t.digest=createHash('sha256').update(canonical({project_uuid:t.project_uuid,enet_sha256:t.enet_sha256,internal_nets:t.internal_nets,boundary_nets:t.boundary_nets})).digest('hex');
  assert.throws(()=>deriveScopedTopologyCandidate(x),/internal topology contains non-selected endpoint/);
+});
+
+test('source NC claim with unconnected export remains unverified',()=>{
+ const x=base();
+ const nc=pin('4','');
+ nc.network_state='source-nc-claim-and-unconnected-export';
+ x.projection.components[0].pins.push(nc);
+ const out=deriveScopedTopologyCandidate(x);
+ const row=out.components.find(c=>c.logical_id==='u1').pins.find(p=>p.number==='4');
+ assert.equal(row.topology_state,'nc-claim-unverified');
+ assert.equal(row.intentional_nc,'unknown');
+ assert.equal(out.gate.state,'blocked');
+});
+
+test('boundary topology without an external endpoint is rejected',()=>{
+ const x=base();
+ x.topology.boundary_nets[0].endpoints=x.topology.boundary_nets[0].endpoints.filter(e=>e.component_id==='u1');
+ const t=x.topology;
+ t.digest=createHash('sha256').update(canonical({project_uuid:t.project_uuid,enet_sha256:t.enet_sha256,internal_nets:t.internal_nets,boundary_nets:t.boundary_nets})).digest('hex');
+ assert.throws(()=>deriveScopedTopologyCandidate(x),/boundary topology lacks external endpoint/);
+});
+
+test('omitted whole reported net conflicts while another internal net remains classified',()=>{
+ const x=base();
+ x.projection.components[0].pins.push(pin('4','AUX'));
+ x.projection.components[1].pins.push(pin('5','AUX'));
+ x.projection.nets=x.projection.nets.filter(n=>n.raw_name!=='SIG');
+ x.projection.nets.push({raw_name:'AUX',state:'internal-interconnect',endpoints:[{component_id:'u1',pin_id:'4',membership:'selected'},{component_id:'h2',pin_id:'5',membership:'selected'}]});
+ x.topology.internal_nets=[{raw_name:'AUX',endpoints:[{component_id:'u1',pin_id:'4'},{component_id:'h2',pin_id:'5'}]}];
+ const t=x.topology;
+ t.digest=createHash('sha256').update(canonical({project_uuid:t.project_uuid,enet_sha256:t.enet_sha256,internal_nets:t.internal_nets,boundary_nets:t.boundary_nets})).digest('hex');
+ const out=deriveScopedTopologyCandidate(x);
+ const row=out.components.find(c=>c.logical_id==='u1').pins.find(p=>p.number==='1');
+ assert.equal(out.nets.find(n=>n.raw_name==='AUX').classification,'internal-interconnect');
+ assert.equal(row.topology_state,'conflict');
+ assert.ok(out.conflicts.some(entry=>entry.kind==='reported-net-omitted-from-topology'&&entry.net==='SIG'));
+ assert.equal(out.gate.state,'blocked');
+});
+
+test('duplicate topology nets cannot reuse one projected net',()=>{
+ const input=base();
+ input.topology.internal_nets.push(structuredClone(input.topology.internal_nets[0]));
+ const t=input.topology;
+ t.digest=createHash('sha256').update(canonical({project_uuid:t.project_uuid,enet_sha256:t.enet_sha256,internal_nets:t.internal_nets,boundary_nets:t.boundary_nets})).digest('hex');
+ assert.throws(()=>deriveScopedTopologyCandidate(input),/topology contains duplicate net endpoint set/);
+});
+test('unknown projection net does not inherit classification from a shared endpoint',()=>{
+ const input=base();
+ input.projection.nets.push({
+  raw_name:'MYSTERY',
+  state:'unknown-membership',
+  endpoints:[{component_id:'u1',pin_id:'1',membership:'unknown-selected-pin'}],
+ });
+ const result=deriveScopedTopologyCandidate(input);
+ const knownNet=result.nets.find(net=>net.raw_name==='SIG');
+ const unknownNet=result.nets.find(net=>net.raw_name==='MYSTERY');
+ assert.equal(knownNet.classification,'internal-interconnect');
+ assert.equal(unknownNet.classification,'unknown-membership');
+ assert.equal(unknownNet.endpoints[0].membership,'unknown-selected-pin');
+ assert.equal(result.assessment.topology,'conflict');
+ assert.equal(result.gate.state,'blocked');
+});
+
+test('orphan unknown projection net keeps topology assessment unresolved',()=>{
+ const input=base();
+ input.projection.nets.push({
+  raw_name:'ORPHAN',
+  state:'unknown-membership',
+  endpoints:[{component_id:'u1',pin_id:'999',membership:'unknown-selected-pin'}],
+ });
+ const result=deriveScopedTopologyCandidate(input);
+ assert.equal(result.nets.find(net=>net.raw_name==='ORPHAN').classification,'unknown-membership');
+ assert.equal(result.conflicts.length,0);
+ assert.equal(result.assessment.topology,'unresolved');
+ assert.equal(result.gate.state,'blocked');
+});
+
+test('unverified NC intent keeps topology assessment unresolved',()=>{
+ const input=base();
+ const candidate=pin('4','');
+ candidate.network_state='source-nc-claim-and-unconnected-export';
+ input.projection.components[0].pins.push(candidate);
+ const result=deriveScopedTopologyCandidate(input);
+ assert.equal(result.assessment.topology,'unresolved');
+ assert.equal(result.components.find(component=>component.logical_id==='u1').pins.find(row=>row.number==='4').intentional_nc,'unknown');
+});
+
+test('single-endpoint projection with a conflicting reported net name stays blocked',()=>{
+ const input=base();
+ input.projection.components[0].pins.push(pin('4','REPORTED_NET'));
+ input.projection.nets.push({
+  raw_name:'PROJECTED_NET',
+  state:'single-endpoint',
+  endpoints:[{component_id:'u1',pin_id:'4',membership:'selected'}],
+ });
+ const result=deriveScopedTopologyCandidate(input);
+ const component=result.components.find(component=>component.logical_id==='u1');
+ const reportedPin=component.pins.find(pin=>pin.number==='4');
+ assert.equal(reportedPin.topology_state,'conflict');
+ assert.ok(result.conflicts.some(conflict=>conflict.logical_id==='u1'&&conflict.pin_number==='4'));
+ assert.equal(result.assessment.topology,'conflict');
+ assert.equal(result.gate.state,'blocked');
+});
+test('two classified projection nets sharing one pin preserve ambiguity',()=>{
+ const input=base();
+ input.projection.components[1].pins.push(pin('5','AUX'));
+ input.projection.nets.push({raw_name:'AUX',state:'internal-interconnect',endpoints:[{component_id:'u1',pin_id:'1',membership:'selected'},{component_id:'h2',pin_id:'5',membership:'selected'}]});
+ input.topology.internal_nets.push({raw_name:'AUX',endpoints:[{component_id:'u1',pin_id:'1'},{component_id:'h2',pin_id:'5'}]});
+ const t=input.topology;
+ t.digest=createHash('sha256').update(canonical({project_uuid:t.project_uuid,enet_sha256:t.enet_sha256,internal_nets:t.internal_nets,boundary_nets:t.boundary_nets})).digest('hex');
+ const result=deriveScopedTopologyCandidate(input);
+ const sharedPin=result.components.find(component=>component.logical_id==='u1').pins.find(row=>row.number==='1');
+ assert.equal(result.nets.find(net=>net.raw_name==='SIG').classification,'internal-interconnect');
+ assert.equal(result.nets.find(net=>net.raw_name==='AUX').classification,'internal-interconnect');
+ assert.equal(sharedPin.topology_state,'unknown');
+ assert.equal(sharedPin.intentional_nc,'unknown');
+ assert.equal(result.assessment.topology,'conflict');
+ assert.ok(result.conflicts.some(conflict=>conflict.kind==='endpoint-projection-membership-ambiguous'&&conflict.endpoint==='["u1","1"]'&&conflict.projected_net_count===2&&conflict.topology_classified_count===2));
+ assert.equal(result.gate.state,'blocked');
+ assert.equal(result.engineering_verified,false);
 });

@@ -83,13 +83,14 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
   const boundary = input.topology.boundary_nets;
   if (!internal.length) fail('no internal interconnect observed');
   if (!boundary.length) fail('no external boundary observed');
-  const selectedPins = new Set(selected.flatMap(c => c.pins.map(pin => `${c.unique_id.value}:${pin.number.value}`)));
-  const endpointKey = (e:{component_id:string;pin_id:string}) => JSON.stringify([e.component_id,e.pin_id]);
+  const tupleKey = (a:string,b:string) => JSON.stringify([a,b]);
+  const selectedPins = new Set(selected.flatMap(c => c.pins.map(pin => tupleKey(c.unique_id.value!, String(pin.number.value)))));
+  const endpointKey = (e:{component_id:string;pin_id:string}) => tupleKey(e.component_id,e.pin_id);
   const endpointSet = (rows:readonly {component_id:string;pin_id:string}[]) => {
     if(rows.some(e=>!text(e.component_id)||!text(e.pin_id))) fail('topology contains an invalid endpoint');
     const keys=rows.map(endpointKey);
     if(new Set(keys).size!==keys.length) fail('topology contains a duplicate endpoint');
-    return keys.sort().join('\u0001');
+    return JSON.stringify(keys.sort());
   };
   const projectedFor = (declared:{raw_name:string;endpoints:Array<{component_id:string;pin_id:string}>}) => {
     if (!text(declared.raw_name)) fail('topology net name is empty or invalid');
@@ -98,14 +99,28 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     if(matches.length!==1) fail('topology endpoint set is absent, partial, ambiguous, or inconsistent');
     return matches[0]!;
   };
+  const classificationByPin=new Map<string,{classification:'boundary-candidate'|'internal-interconnect';raw_name:string}>();
+  const endpointProjectionNets = new Map<string, typeof nets>();
+  for(const projected of nets) for(const endpoint of projected.endpoints){
+    const key=endpointKey(endpoint);
+    const rows=endpointProjectionNets.get(key)??[];
+    rows.push(projected);
+    endpointProjectionNets.set(key,rows);
+  }
+  const topologyByProjection=new Map<typeof nets[number],{classification:'boundary-candidate'|'internal-interconnect';raw_name:string}>();
+  const topologyEndpointSets=new Set<string>();
   for (const net of [...internal, ...boundary]) {
+    const declaredEndpointSet=endpointSet(net.endpoints);
+    if(topologyEndpointSets.has(declaredEndpointSet)) fail('topology contains duplicate net endpoint set');
+    topologyEndpointSets.add(declaredEndpointSet);
     if(internal.includes(net) && net.endpoints.some(endpoint=>!selectedLogical.has(endpoint.component_id))) fail('internal topology contains non-selected endpoint');
     if(boundary.includes(net) && !net.endpoints.some(endpoint=>!selectedLogical.has(endpoint.component_id))) fail('boundary topology lacks external endpoint');
     for (const endpoint of net.endpoints) {
-      const key = `${endpoint.component_id}:${endpoint.pin_id}`;
+      const key = tupleKey(endpoint.component_id,endpoint.pin_id);
       if (selectedLogical.has(endpoint.component_id) && !selectedPins.has(key)) fail('topology endpoint mismatch');
     }
     const projected=projectedFor(net);
+    topologyByProjection.set(projected,{classification:boundary.includes(net)?'boundary-candidate':'internal-interconnect',raw_name:net.raw_name});
     if(projected.endpoints.some(e=>selectedLogical.has(e.component_id)?e.membership!=='selected':e.membership==='selected')) fail('topology endpoint membership conflicts with selected scope');
     if(projected.raw_name!==net.raw_name) fail('topology net label conflicts with exact endpoint set');
     if(internal.includes(net) && projected.state!=='internal-interconnect') fail('internal topology classification conflicts with source projection');
@@ -116,14 +131,6 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
        !text((e.source_mapping.pin_source as Json).path) || !sha((e.source_mapping.pin_source as Json).sha256) || !text((e.source_mapping.pin_source as Json).document_type) || !text((e.source_mapping.pin_source as Json).atom_id) || !text((e.source_mapping.pin_source as Json).document_uuid))))
       fail('boundary endpoint lacks a source locator');
   }
-  const classificationByPin=new Map<string,{classification:'boundary-candidate'|'internal-interconnect';raw_name:string}>();
-  for(const net of [...internal,...boundary]) for(const endpoint of net.endpoints){
-    const key=endpointKey(endpoint);
-    if(classificationByPin.has(key)) fail('endpoint is classified by multiple topology nets');
-    classificationByPin.set(key,{classification:boundary.includes(net)?'boundary-candidate':'internal-interconnect',raw_name:net.raw_name});
-  }
-  for(const net of nets) for(const endpoint of net.endpoints) if(selectedLogical.has(endpoint.component_id) && !classificationByPin.has(endpointKey(endpoint)) &&
-    net.state!=='single-endpoint' && net.state!=='unknown-membership') fail('selected connected endpoint is omitted from topology classification');
   const conflicts: Json[] = [];
   const unknown: Json[] = [];
   for (const c of selected) for (const pin of c.pins) {
@@ -131,6 +138,16 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     if (pin.network_state === 'unknown') unknown.push({kind:'network',primitive_id:c.primitive_id,pin:pin.number.value});
   }
   if (unknown.length) fail('selected pin or network evidence is unresolved');
+  for(const [endpoint,rows] of endpointProjectionNets){
+    const matched=rows.map(row=>topologyByProjection.get(row)).filter((row):row is NonNullable<typeof row>=>row!==undefined);
+    if(rows.length>1){
+      conflicts.push({kind:'endpoint-projection-membership-ambiguous',endpoint,projected_net_count:rows.length,topology_classified_count:matched.length});
+      continue;
+    }
+    if(matched.length===1) classificationByPin.set(endpoint,matched[0]!);
+  }
+  for(const net of nets) for(const endpoint of net.endpoints) if(selectedLogical.has(endpoint.component_id) && !topologyByProjection.has(net) &&
+    net.state!=='single-endpoint' && net.state!=='unknown-membership') fail('selected connected endpoint is omitted from topology classification');
   const selectedPrimitiveSet = new Set(primitiveIds);
   const checkRows = (rows: ReadonlyArray<{primitive_id:string; revision?:string}>, label: string) => {
     const ids = rows.map(row => row.primitive_id);
@@ -186,17 +203,17 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
       byNumber.set(number,group);
     }
     for (const [number,group] of byNumber) if (group.length > 1) {
-      duplicatePinNumbers.add(`${logicalId}:${number}`);
+      duplicatePinNumbers.add(tupleKey(logicalId,number));
       conflicts.push({kind:'duplicate-logical-pin-number',logical_id:logicalId,pin_number:number,primitive_ids:group.map(row=>row.primitive_id)});
     }
   }
   const pinClassifications=new Map<string,{topology_state:'internal-interconnect'|'boundary-candidate'|'single-endpoint'|'unconnected-reported'|'nc-claim-unverified'|'unknown'|'conflict';intentional_nc:'unknown'}>();
-  const pinKey=(logicalId:string,number:string)=>logicalId+'\u0000'+number;
+  const pinKey=(logicalId:string,number:string)=>tupleKey(logicalId,number);
   for(const c of selected) for(const pin of c.pins) {
     const logicalId=c.unique_id.value!, number=pin.number.value;
     if(!text(number)) { conflicts.push({kind:'missing-logical-pin-number',primitive_id:c.primitive_id}); continue; }
     const key=pinKey(logicalId,number);
-    if(duplicatePinNumbers.has(logicalId+':'+number)) {
+    if(duplicatePinNumbers.has(tupleKey(logicalId,number))) {
       pinClassifications.set(key,{topology_state:'conflict',intentional_nc:'unknown'}); continue;
     }
     if(pin.state!=='matched-pin' || !pin.enet_pin || pin.network_state==='unknown') {
@@ -211,11 +228,16 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
         pinClassifications.set(key,{topology_state:'conflict',intentional_nc:'unknown'});
       } else pinClassifications.set(key,{topology_state:classified.classification,intentional_nc:'unknown'});
       continue;
-    }    const observedNet=nets.find(n=>n.endpoints.some(e=>selectedLogical.has(e.component_id) && endpointKey(e)===endpoint));
+    }    const observedNets=endpointProjectionNets.get(endpoint)??[];
+    const observedNet=observedNets.length===1?observedNets[0]:undefined;
+    if(observedNets.length>1){ pinClassifications.set(key,{topology_state:'unknown',intentional_nc:'unknown'}); continue; }
     if(observedNet && observedNet.state==='unknown-membership') {
       pinClassifications.set(key,{topology_state:'unknown',intentional_nc:'unknown'});
     } else if(observedNet && observedNet.state==='single-endpoint') {
-      pinClassifications.set(key,{topology_state:'single-endpoint',intentional_nc:'unknown'});
+      if(typeof net!=='string' || net.length===0 || net!==observedNet.raw_name){
+        conflicts.push({kind:'pin-net-topology-conflict',logical_id:logicalId,pin_number:number,reported_net:net,topology_net:observedNet.raw_name,topology_state:'single-endpoint'});
+        pinClassifications.set(key,{topology_state:'conflict',intentional_nc:'unknown'});
+      } else pinClassifications.set(key,{topology_state:'single-endpoint',intentional_nc:'unknown'});
     } else if(typeof net==='string' && net.length>0) {
       conflicts.push({kind:'reported-net-omitted-from-topology',logical_id:logicalId,pin_number:number,net});
       pinClassifications.set(key,{topology_state:'conflict',intentional_nc:'unknown'});
@@ -226,6 +248,8 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     } else pinClassifications.set(key,{topology_state:'unknown',intentional_nc:'unknown'});
   }
   const gateState = locatorGate && pinLocatorGate && footprintGate && coverageGate && conflicts.length === 0 ? 'ready-for-independent-review' as const : 'blocked' as const;
+  const hasUnresolvedTopology = [...pinClassifications.values()].some(value => value.topology_state === 'unknown' || value.topology_state === 'nc-claim-unverified') || nets.some(net => net.state === 'unknown-membership');
+  const topologyAssessment = conflicts.length > 0 ? 'conflict' as const : hasUnresolvedTopology ? 'unresolved' as const : 'consistent-with-emitted-enet' as const;
   return {
     schema_version: 1 as const,
     kind: 'jlceda-scoped-topology-candidate' as const,
@@ -248,17 +272,16 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
         logical_id: c.unique_id.value!, designator: c.designator.value, primitive_ids: group.map(x => x.primitive_id),
         source: c.source, source_part: c.source_part, enet_component: c.enet_component,
         units: group.map(unit => ({primitive_id:unit.primitive_id,source:unit.source,source_part:unit.source_part,enet_component:unit.enet_component})),
-        pins: group.flatMap(unit => unit.pins.map(pin => {const number=pin.number.value;const classification=typeof number==='string'?pinClassifications.get(pinKey(logicalId,number)):undefined;return {primitive_id:unit.primitive_id,number,name:pin.name.value,source:pin.source,enet_pin:pin.enet_pin,network_state:pin.network_state,topology_state:classification?.topology_state??'unknown',intentional_nc:classification?.intentional_nc??'unknown',identity_conflict:duplicatePinNumbers.has(logicalId+':'+number)?'duplicate-logical-pin-number' as const:null};})),
+        pins: group.flatMap(unit => unit.pins.map(pin => {const number=pin.number.value;const classification=typeof number==='string'?pinClassifications.get(pinKey(logicalId,number)):undefined;return {primitive_id:unit.primitive_id,number,name:pin.name.value,pin_type:pin.pin_type,source:pin.source,enet_pin:pin.enet_pin,network_state:pin.network_state,topology_state:classification?.topology_state??'unknown',intentional_nc:classification?.intentional_nc??'unknown',identity_conflict:(typeof number==='string' && duplicatePinNumbers.has(tupleKey(logicalId,number)))?'duplicate-logical-pin-number' as const:null};})),
       };
     }),
-    nets: nets.map(n => ({raw_name:n.raw_name,state:n.state,endpoints:n.endpoints.map(e => ({component_id:e.component_id,pin_id:e.pin_id,source_pointer:e.source_pointer,source_mapping:e.source_mapping,membership:e.membership})),classification:(n.endpoints.length>0 && n.endpoints.every(e=>classificationByPin.has(endpointKey(e)))) ? (n.state==='external-endpoints'?'boundary-candidate':'internal-interconnect') : n.state==='single-endpoint'?'single-endpoint':'unknown-membership'})),
+    nets: nets.map(n => ({raw_name:n.raw_name,state:n.state,endpoints:n.endpoints.map(e => ({component_id:e.component_id,pin_id:e.pin_id,source_pointer:e.source_pointer,source_mapping:e.source_mapping,membership:e.membership})),classification:topologyByProjection.get(n)?.classification ?? (n.state==='single-endpoint'?'single-endpoint':'unknown-membership')})),
     source_locators: sourceLocatorRows,
     footprint_mapping: footprintRows,
     coverage: {selected_primitive_count: selected.length, selected_logical_count: logicalIds.length, internal_net_count: internal.length, boundary_net_count: boundary.length, design_wide_coverage: coverageGate ? 'verified' : 'unverified'},
-    assessment: {topology: 'passed-within-emitted-enet', scope: coverageGate ? 'design-wide' : 'emitted-only'},
+    assessment: {topology: topologyAssessment, scope: coverageGate ? 'design-wide' : 'emitted-only'},
     unknown,
     conflicts,
     provenance: {projection_kind:p.kind, projection_scope:p.scope, source_sha256:p.source.sha256, enet_sha256:p.export_source.sha256, source_revision:input.binding.source_revision},
   };
 }
-
