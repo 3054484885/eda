@@ -111,6 +111,30 @@ test('unknown dependency evidence is preserved and blocks an unverified closure'
  assert.equal(result.state,'blocked');
  assert.ok(has(result,'unresolved-dependency'));
 });
+test('observed nested dependency resolution must be explicitly resolved to avoid a blocker',()=>{
+ for (const state of ['unknown','absent','ambiguous','unsupported','conflict','typo']) {
+  const rows=complete(); rows[0].dependencies=[{kind:'symbol',resolution:{state}}];
+  const result=run(rows);
+  assert.equal(result.state,'blocked',`${state} resolution must block`);
+  assert.ok(has(result,'unresolved-dependency'));
+ }
+});
+test('missing and conflicting dependency states fail closed',()=>{
+ for (const dependency of [{kind:'external-model'},{kind:'external-model',resolution:null},{kind:'external-model',state:'resolved',resolution:null},{kind:'external-model',state:'resolved',resolution:{}},{kind:'external-model',state:'resolved',resolution:{state:'unknown'}}]) {
+  const rows=complete(); rows[0].dependencies=[dependency];
+  const result=run(rows);
+  assert.equal(result.state,'blocked');
+  assert.ok(has(result,'unresolved-dependency'));
+ }
+});
+test('nested resolved dependency is recognized but does not verify the whole closure',()=>{
+ const rows=complete(); rows[0].dependencies=[{kind:'symbol',resolution:{state:'resolved'}}];
+ const result=run(rows);
+ assert.deepEqual(result.components[0].dependencies,rows[0].dependencies);
+ assert.equal(has(result,'unresolved-dependency'),false);
+ assert.equal(result.state,'unknown');
+ assert.equal(result.closure.dependency_state,'not-verified');
+});
 test('module package conflicts cannot be dropped by dependency compilation',()=>{
  const pkg=modulePackage({module:{...modulePackage().module,conflicts:[{kind:'identity-conflict'}]}});
  const result=run(complete(),pkg);

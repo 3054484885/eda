@@ -272,7 +272,17 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
     const dependencyRows = array(inputComponent.dependencies ?? inputComponent.libraries);
     const unresolvedDependencies = dependencyRows.filter(value => {
       const row = object(value);
-      return !row || row.state === 'unknown' || row.state === 'unresolved' || row.state === 'conflict' || row.resolved === false;
+      if (!row) return true;
+      // Accept only an explicit resolved status. The versioned observer stores
+      // it under resolution.state; legacy top-level state is supported, but
+      // missing, malformed, unknown, or contradictory states fail closed.
+      const hasResolution = Object.hasOwn(row, 'resolution');
+      const resolution = object(row.resolution);
+      if (hasResolution && (!resolution || !Object.hasOwn(resolution, 'state'))) return true;
+      const states: unknown[] = [];
+      if (Object.hasOwn(row, 'state')) states.push(row.state);
+      if (resolution) states.push(resolution.state);
+      return states.length === 0 || states.some(state => state !== 'resolved') || row.resolved === false;
     });
     if (unresolvedDependencies.length) localAdd('unresolved-dependency', null, '/dependencies', 'One or more declared dependencies are unknown, unresolved or conflicting.');
     const pins = array(inputComponent.pins);
