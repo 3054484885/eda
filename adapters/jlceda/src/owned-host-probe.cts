@@ -100,6 +100,59 @@ export function configurePaths(app: ProbeApp, root: string): Record<string, stri
   return expected;
 }
 
+/** Validate Node's effective home/temp against every controlled Windows environment alias. */
+export function verifyOwnedOsPaths(root: string, homeValue: string, tempValue: string, env: NodeJS.ProcessEnv): {home: string; temp: string} {
+  const home = assertContained(root, homeValue);
+  const userProfile = assertContained(root, env.USERPROFILE);
+  const homeEnv = assertContained(root, env.HOME);
+  if (!same(home, userProfile) || !same(home, homeEnv)) throw new Error('OS home directory must match owned HOME and USERPROFILE');
+  const temp = assertContained(root, tempValue);
+  for (const alias of ['TEMP', 'TMP', 'TMPDIR']) {
+    const value = assertContained(root, env[alias]);
+    if (!same(value, path.join(root, 'temp'))) throw new Error('OS temporary environment must match owned ' + alias);
+  }
+  if (!same(temp, path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
+  return {home, temp};
+}
+
+/** Read and verify all configured Electron paths after app readiness. */
+export function readElectronPathState(app: Pick<ProbeApp, 'getPath'>, root: string, expected: Record<string, string>): Record<string, string> {
+  const observed: Record<string, string> = {};
+  for (const name of PATH_NAMES) {
+    const value = assertContained(root, app.getPath(name));
+    if (!expected[name] || !same(value, expected[name])) throw new Error('Electron path readback mismatch: ' + name);
+    observed[name] = value;
+  }
+  return observed;
+}
+
+export async function collectPathsOnlyObservation(input: {
+  app: ProbeApp;
+  root: string;
+  env: NodeJS.ProcessEnv;
+  home: string;
+  temp: string;
+  versions: NodeJS.ProcessVersions;
+}): Promise<Record<string, unknown>> {
+  const expected = configurePaths(input.app, input.root);
+  const osPaths = verifyOwnedOsPaths(input.root, input.home, input.temp, input.env);
+  await input.app.whenReady();
+  return {
+    paths: expected,
+    global_home: osPaths.home,
+    os_temp_dir: osPaths.temp,
+    path_environment: Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'TMPDIR'].map(key => [key, input.env[key]])),
+    versions: {...input.versions},
+    electron_paths: readElectronPathState(input.app, input.root, expected),
+    vendor_engine_loaded: false,
+    data_directory_initialized: false,
+    host_started: false,
+    project_opened: false,
+    daemon_used: false,
+    path_probe_scope: 'configured-process-and-electron-paths-only',
+  };
+}
+
 export function checkConfigPaths(root: string, config: Record<string, unknown>): Record<string, unknown> {
   const output: Record<string, unknown> = {};
   for (const key of ['APP_PROJECT_DIR', 'LIB_DIR', 'ONLINE_BACKUP_DIR', 'TMP_BACKUP_DIR', 'exportFilePath']) {
@@ -177,7 +230,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
@@ -274,7 +327,19 @@ export async function runOwnedHostProbe(): Promise<void> {
   const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), isProjectImport ? 125000 : mode === 'module-assembly' ? 100000 : 60000);
   deadline.unref();
   try {
+    if (mode === 'paths-only') {
+      // This branch intentionally ends before protocol/vendor/project/daemon initialization.
+      Object.assign(report, await collectPathsOnlyObservation({app, root, env: process.env,
+        home: os.homedir(), temp: os.tmpdir(), versions: process.versions}));
+      report.paths = report.paths;
+      progress('paths-only-readback-complete');
+      finish(0);
+      return;
+    }
     report.paths = configurePaths(app, root);
+    const osPaths = verifyOwnedOsPaths(root, os.homedir(), os.tmpdir(), process.env);
+    report.global_home = osPaths.home;
+    report.os_temp_dir = osPaths.temp;
     configureOfflineSchemes(app, protocol);
     progress('offline-schemes-registered');
     if (page) {
@@ -294,7 +359,6 @@ export async function runOwnedHostProbe(): Promise<void> {
         observeProject(path.basename(page.manifest),beforeFiles);
       }
     }
-    if (!same(os.tmpdir(), path.join(root, 'temp'))) throw new Error('OS temporary directory must match owned temp');
     if (isProjectImport) {
       preparedImport = prepareOwnedProjectImport(root, process.env.EDA_OWNED_IMPORT_SHA256);
       report.project_import_preflight = {source_sha256: preparedImport.sourceSha, source_bytes: preparedImport.bytes,

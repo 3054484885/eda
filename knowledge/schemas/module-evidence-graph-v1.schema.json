@@ -1,0 +1,579 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda.local/schemas/module-evidence-graph-v1.schema.json",
+  "title": "嘉立创 EDA 统一模块证据图 v1",
+  "description": "JSON wire authority for untrusted source declarations and compiled candidate-only module evidence graphs. This is a low-level graph contract; even an empty graph in candidate state is not M4.1-A content admission and cannot admit A1 evidence.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/source"
+    },
+    {
+      "$ref": "#/$defs/compiled"
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[A-Fa-f0-9]{64}$"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "project_id",
+        "root_sha256",
+        "revision"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+        },
+        "root_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+        }
+      }
+    },
+    "locator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "project_id",
+        "root_sha256",
+        "revision",
+        "artifact_path",
+        "artifact_sha256",
+        "json_pointer"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+        },
+        "root_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+        },
+        "artifact_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!\\s)(?!.*\\s$)(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.?/)(?!.*(?:^|/)\\.\\.?$).+$"
+        },
+        "artifact_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "json_pointer": {
+          "$ref": "#/$defs/jsonPointer"
+        }
+      }
+    },
+    "witness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "locator",
+        "attestation_sha256"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "snapshot-binding",
+            "review",
+            "engineering-validation"
+          ]
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "attestation_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$",
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[^\\s](?:[\\s\\S]*[^\\s])?$"
+      }
+    },
+    "nodeKind": {
+      "enum": [
+        "component",
+        "symbol",
+        "footprint",
+        "pin",
+        "wire",
+        "net",
+        "boundary_port",
+        "pcb_footprint",
+        "pad",
+        "track",
+        "via",
+        "evidence_locator"
+      ]
+    },
+    "state": {
+      "enum": [
+        "candidate",
+        "reviewed",
+        "validated",
+        "unknown",
+        "conflict",
+        "unsupported"
+      ]
+    },
+    "relation": {
+      "enum": [
+        "contains",
+        "has-symbol",
+        "has-footprint",
+        "has-pin",
+        "pin-on-net",
+        "wire-connects-pin",
+        "wire-on-net",
+        "boundary-on-net",
+        "maps-to-footprint",
+        "realizes-component",
+        "pad-of-footprint",
+        "pad-for-pin",
+        "track-on-net",
+        "via-on-net",
+        "located-by"
+      ]
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "identity",
+        "state",
+        "locator"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/nodeKind"
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "witness": {
+          "$ref": "#/$defs/witness"
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "relation",
+        "from",
+        "to",
+        "state",
+        "locator"
+      ],
+      "properties": {
+        "relation": {
+          "$ref": "#/$defs/relation"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "witness": {
+          "$ref": "#/$defs/witness"
+        }
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "path",
+        "detail"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "invalid-input",
+            "invalid-snapshot",
+            "identity-witness-missing",
+            "identity-witness-unverified",
+            "conflicting-snapshot-witnesses",
+            "coverage-incomplete",
+            "locator-snapshot-mismatch",
+            "invalid-locator",
+            "invalid-identity",
+            "normalized-identity-key-collision",
+            "duplicate-identity",
+            "duplicate-node-id",
+            "invalid-edge",
+            "orphan-edge",
+            "incompatible-edge",
+            "duplicate-edge",
+            "state-witness-missing",
+            "state-witness-unverified",
+            "witness-snapshot-mismatch"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "source_snapshot",
+        "nodes",
+        "edges",
+        "coverage"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-module-evidence-graph"
+        },
+        "source_snapshot": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        },
+        "witnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rootWitness"
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "compiledNode": {
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "pattern": "^[a-z_]+:[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "witness_assessment": {
+          "enum": [
+            "unverified",
+            "not-required"
+          ]
+        },
+        "state_authority": {
+          "enum": [
+            "declared-unverified"
+          ]
+        },
+        "witness": {
+          "$ref": "#/$defs/witness"
+        },
+        "kind": {
+          "$ref": "#/$defs/nodeKind"
+        },
+        "properties": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "evidence_state": {
+          "$ref": "#/$defs/state"
+        }
+      },
+      "required": [
+        "kind",
+        "identity",
+        "state",
+        "locator",
+        "node_id",
+        "evidence_state",
+        "state_authority",
+        "witness_assessment"
+      ],
+      "type": "object"
+    },
+    "compiledEdge": {
+      "type": "object",
+      "required": [
+        "relation",
+        "from",
+        "to",
+        "state",
+        "locator",
+        "edge_id",
+        "from_id",
+        "to_id",
+        "evidence_state",
+        "state_authority",
+        "witness_assessment"
+      ],
+      "properties": {
+        "relation": {
+          "$ref": "#/$defs/relation"
+        },
+        "from_id": {
+          "type": "string"
+        },
+        "from": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "state_authority": {
+          "enum": [
+            "declared-unverified"
+          ]
+        },
+        "witness": {
+          "$ref": "#/$defs/witness"
+        },
+        "edge_id": {
+          "pattern": "^[a-z-]+:[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "evidence_state": {
+          "$ref": "#/$defs/state"
+        },
+        "witness_assessment": {
+          "enum": [
+            "unverified",
+            "not-required"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "to": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "properties": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "to_id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "compiled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "state",
+        "source_snapshot",
+        "identity_assessment",
+        "nodes",
+        "edges",
+        "blockers",
+        "limits",
+        "coverage"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "jlceda-module-evidence-graph"
+        },
+        "state": {
+          "enum": [
+            "candidate",
+            "blocked"
+          ]
+        },
+        "source_snapshot": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "identity_assessment": {
+          "enum": [
+            "unverified"
+          ]
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/compiledNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/compiledEdge"
+          }
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocker"
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expected_node_count",
+        "observed_node_count",
+        "expected_edge_count",
+        "observed_edge_count",
+        "truncated"
+      ],
+      "properties": {
+        "expected_node_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_node_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expected_edge_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_edge_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "jsonPointer": {
+      "type": "string",
+      "pattern": "^(?:/(?:[^~/]|~[01])*)*$"
+    },
+    "rootWitness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "locator",
+        "attestation_sha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "snapshot-binding"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "attestation_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

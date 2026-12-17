@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-REVISION-WITNESS-INPUT-COVERAGE-RECONCILIATION",
+  "title": "revision witness 输入与完整工程清单差集核对",
+  "date": "2026-12-17",
+  "status": "in_progress",
+  "scope": "只读核对既有 revision witness 的输入 locator、快照文件清单、source-binding、ENET 绑定与覆盖状态；不启动 EDA，不改工程，不将私有工程字节或原始回执写入公开反馈。",
+  "work_completed": [
+    "对 revision witness 的 29 项 inputs 按类型盘点：1 项 manifest、21 项 inventory、7 项 source-binding。",
+    "从完整快照目录逐文件重读 21 个文件并重新计算长度与 SHA-256；与 witness inventory 全部匹配，缺失/多余/摘要差异/长度差异均为 0，且未观察到重解析点文件。",
+    "确认 29 项输入均带 SHA-256 声明；manifest 输入缺少字节长度记录，其他 inventory 与 source-binding 输入有字节长度。",
+    "确认 ENET binding 为空，revision.state=unknown，独立非 updateTime 修订见证 blocker 仍存在。",
+    "确认 witness 汇总排除 6 个设计文件，design_wide_coverage=unverified；本核对未将文件清单完整性外推为设计范围覆盖或宿主导出同修订。",
+    "新增只读 Git 快照候选版本验证器及 11 项定向测试；定向测试 10 项通过、1 项因当前账户无法创建符号链接而跳过。",
+    "公开 Git 候选提交 6afb7258e8e46bd636240e8113a48a883f9488f8 的 samples/RA6E2-eprj3 目标子树已完整枚举并逐项读取本地 blob；21/21 文件与 D 盘快照逐字节一致。此结论只针对目标子树，不代表整个提交的全部文件内容已在本地取得。",
+    "收敛 Git 子进程环境，禁用 promisor lazy fetch 与 replace refs，并清除进程注入的 GIT_CONFIG_* 参数；保留仓库本地配置用于读取对象。",
+    "独立代码复审发现 Git 环境变量 GIT_DIR、GIT_OBJECT_DIRECTORY 等仍可重定向对象读取；验证器现已清除所有继承的 GIT_* 变量后只设置显式安全选项。",
+    "新增环境隔离回归：确认仓库、工作树、对象库、替代对象库、索引及 Git 执行目录等重定向变量均不进入验证子进程；定向套件共 11 项：10 项通过，1 项因符号链接权限跳过。",
+    "修复 Git 环境重定向后重跑全量回归：Ran 640 tests in 262.794s，OK，3 项跳过。该结果只证明仓库测试通过，不是 EDA 工程、来源修订或 AI 准确率验收。"
+  ],
+  "problems": [
+    "输入和快照清单一致，只能说明受观察文件集合的路径与摘要声明内部对应，不能证明该集合覆盖所有适用工程设计数据。",
+    "manifest 与两个原理图配置中 version/updateTime 的不一致仍未解释；这些字段不构成独立修订权威。",
+    "ENET 未被绑定到 witness 输入，且没有新鲜宿主会话把源工程修订、ENET 内容与板页身份原子关联。",
+    "6 个设计文件被排除，覆盖状态未验证；器件 pin-to-pad 权威、逐脚逐网独立读回和 DRC 基线仍缺失。",
+    "Git 候选提交 unsigned，未验证维护者签名；候选快照字节匹配不能证明 OSHWHub 发布修订映射。",
+    "OSHWHub 页面与 GitHub 样例目录存在不同更新时间；当前仍无证据证明两者代表同一发布修订。",
+    "候选 Git 仓库为 shallow partial clone。该提交树列出 322 个文件 blob，其中本地可读 23 个、缺失 299 个；目标子树所需的 21 个 blob 可读且已核对，因此子树核验有效，但不能表述为整个提交对象内容完整。",
+    "代码复审发现原始 verifier 未禁用 partial-clone lazy fetch 与 replace refs，可能在缺失对象时触发远端请求，或使指定 commit 解析到替代对象内容。",
+    "代码复审发现继承的 GIT_DIR、GIT_WORK_TREE、GIT_OBJECT_DIRECTORY、GIT_ALTERNATE_OBJECT_DIRECTORIES 等变量可能让 Git 忽略传入仓库或从外部对象库取对象。"
+  ],
+  "solutions": [
+    "使用 locator 集合与 SHA-256 声明执行双向差集核对，并把清单完整性、修订权威、设计覆盖和电气验证维持为不同状态。",
+    "仅记录可公开的计数和验证结论；原始工程、逐文件摘要、运行回执与私有路径继续保留在 D 盘本地证据区。",
+    "保留 M4.1-A1 为 in_progress；不以清单一致性解除 revision blocker，也不进入目标库迁移或 EDA 写入。",
+    "使用只读 verifier 对候选提交中明确指定的 samples/RA6E2-eprj3 子树与 EPRJ3 快照进行文件路径、数量、逐字节内容和规范化清单摘要比对；verified 只表示该候选子树与快照相符。",
+    "将先前 Git tree 重算失败保存在同一 D 盘记录内，作为已 supersede 的失败尝试；原因是把 API 显示模式 040000 误作 Git tree 序列化模式，规范模式为 40000。",
+    "将所有 rev-parse、tree 枚举和 blob 读取统一使用受限 Git 环境；GIT_NO_LAZY_FETCH=1、GIT_NO_REPLACE_OBJECTS=1，并移除 GIT_CONFIG_COUNT/KEY/VALUE/PARAMETERS 环境注入。",
+    "验证器现在从子进程环境移除全部继承的 GIT_* 变量，再显式设置离线、无 replace refs、无懒取回和无系统/全局配置选项；定向反例测试检查仓库与对象重定向变量被清除。"
+  ],
+  "next_goals": [
+    "确定本案例可接受的来源修订权威：可验证的社区发布修订，或明确标注为候选基准的公开 Git 样本提交；两者不可混称。",
+    "在固定来源版本上通过全新嘉立创 EDA 宿主进程重新导出 ENET，并在同一回执中绑定完整快照、ENET、板页、宿主会话和引擎身份。",
+    "解释或保留两个原理图配置的修订字段差异，并建立被排除设计内容的适用性/覆盖依据。",
+    "补齐无歧义器件身份、权威 pin-to-pad、逐脚逐网新进程回读及 DRC 基线后，才重新评估 A1 退出条件。",
+    "完成本工作树公开范围审查、阶段反馈 render/check、提交并推送，核验远端分支 SHA。"
+  ],
+  "validation": [
+    "在 D 盘工作树使用 no-profile PowerShell 加载 scripts/project-env.ps1 后，用只读解析核对 witness 输入与快照清单。",
+    "inventory 输入数为 21，快照清单数为 21；输入缺失、清单额外和摘要不一致均为 0。",
+    "输入构成为 manifest=1、inventory=21、source-binding=7；ENET binding=null，revision=unknown，design_wide_coverage=unverified。",
+    "完整快照 21 个文件的实际字节长度与 SHA-256 重新计算后均与 witness inventory 一致；这是本地字节身份核对，不是来源修订权威。",
+    "本节点完成 locator 集合核对及当前 D 盘快照逐文件字节重算；未运行宿主，未执行电气、DRC 或制造验证。",
+    "新增 scripts/verify_git_snapshot.py 定向测试：11 项中 10 项通过、1 项因符号链接创建权限不足而跳过；覆盖正确子树、清单摘要、增删改、错误 commit/子目录、Git 符号链接/gitlink、路径安全、partial clone 缺失对象、replace refs 和注入环境变量。",
+    "真实候选核验：D 盘本地 bare Git 仓库中存在提交对象；git show 确认 commit 6afb7258e8e46bd636240e8113a48a883f9488f8，root tree 为 424c1a2be36712a6081e01b2e318014f21002402，签名状态 sig=N。",
+    "verify_git_snapshot.py 对 samples/RA6E2-eprj3 的核验结果为 verified；21 个 Git 文件与 21 个快照文件的规范化清单摘要均为 5298db26dd69b9103a82c2016b64673e9f7ffc1793b65d633b6dfe249f9bfb55，缺失、多余和内容差异均为 0。",
+    "核验只覆盖公开 Git 候选版本与当前本地快照字节身份；OSHWHub 修订关联、设计覆盖、fresh-process ENET 同修订、pin-to-pad、DRC 和工程正确性仍未验证。",
+    "针对候选提交完整 tree 的 322 个文件条目执行本地 blob 可用性盘点：23 个 blob 可读、299 个缺失；目标子树 21 个 blob 全部可读并完成逐字节比对。该仓库是 shallow partial clone，此检查没有补取对象或发起网络请求。",
+    "安全回归：用本地 partial clone 和仅监听 127.0.0.1 的 HTTP 记录器验证缺失 promisor blob 时核验以 missing/unreadable 阻断；记录器未收到 GET/POST，请求前后 blob 均缺失，未写入缺失对象。",
+    "安全回归：为旧 commit 建立 replace ref 指向不同内容的新 commit；核验仍返回旧 commit 对应的原始 root tree，并与旧快照逐字节匹配。",
+    "全量回归：在加载 scripts/project-env.ps1 的同一 PowerShell 进程中运行 python -m unittest discover -s tests -v；Ran 640 tests in 268.434s，OK，3 项跳过。该结果只证明仓库测试通过，不是 EDA 工程、来源修订或 AI 准确率验收。"
+  ],
+  "remaining_limits": [
+    "实际字节重算只确认当前 D 盘快照与 witness inventory 所列字节一致，不认证 witness 数据来源、Git/OSHWHub 修订等价性、工程设计范围完整性或 ENET 与 EPRJ3 同修订。",
+    "manifest 输入未记录字节长度；摘要存在不代表独立修订见证。",
+    "pin-to-pad 关系、物理铜连通、NC 意图、工程正确性、DRC 基线及 fresh-process 回读均未验证。",
+    "本节点为中间记录；GitHub 发布状态取决于后续公开范围复核、提交、推送与远端核验。",
+    "真实 Git 候选提交验证通过，但提交 unsigned，且不认证 OSHWHub 页面发布版本与 Git commit 的映射。",
+    "公开候选树匹配不证明被排除设计文件的适用性/覆盖、ENET 与工程同修订、pin-to-pad、电气连通或 DRC。",
+    "候选提交所在本地仓库是 shallow partial clone；322 个文件 blob 中 299 个缺失。报告中的字节核验仅覆盖 samples/RA6E2-eprj3 目标子树 21 个可读 blob，不证明完整提交内容、上游其余文件或整个仓库快照已本地取得。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层证据表示启发将 locator/文件摘要核对与电路拓扑、工程验证分开；本节点未复现其抽取模型或准确率实验。",
+    "Hardware Descriptions 的来源保留原则支持记录原始文件身份与未知状态；本次只审计现有 EPRJ3 witness 清单，不验证跨来源字段语义。",
+    "清单差集、来源权威和失败关闭是项目工程治理措施，不是上述论文证明的 EDA 正确性结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/knowledge/validation.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-N1-SOURCE-LOCATOR-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-N1B-RA6E2-REVISION-TUPLE-READBACK.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4E1-REVISION-AUTHORITY-COVERAGE.json",
+    "docs/progress/2026-12-16-M4.1-N1B-4E2-REAL-HOST-REVISION-CANDIDATE-AUDIT.json",
+    "docs/progress/2026-12-17-M4.1-A1-RA6E2-SCOPED-PAD-ENET-DECLARATION-AUDIT.json"
+  ]
+}

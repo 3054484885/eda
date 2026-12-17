@@ -1,6 +1,7 @@
 from copy import deepcopy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -43,7 +44,7 @@ class StageFeedbackTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.run(
             ["git", *args], cwd=self.root, check=True, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=feedback._git_environment(),
         ).stdout.strip()
 
     def test_four_user_feedback_fields_cannot_be_omitted(self):
@@ -126,6 +127,36 @@ class StageFeedbackTests(unittest.TestCase):
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "feedback added")
         self.assertEqual(feedback.check_repository(self.root, base), 1)
 
+    def test_git_diff_ignores_hostile_inherited_repository_and_config_environment(self):
+        self.write_report()
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "baseline")
+        base = self.git("rev-parse", "HEAD")
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "new.py").write_text("# changed behavior", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "implementation without feedback")
+        attacker = Path(self.temp.name) / "attacker"
+        attacker.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=attacker, check=True, env=feedback._git_environment())
+        hostile = {
+            "GIT_DIR": str(attacker / ".git"),
+            "GIT_WORK_TREE": str(attacker),
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "core.repositoryformatversion",
+            "GIT_CONFIG_VALUE_0": "invalid",
+        }
+        original = {key: os.environ.get(key) for key in hostile}
+        try:
+            os.environ.update(hostile)
+            self.assertEqual(feedback.changed_paths(self.root, base), {"scripts/new.py"})
+        finally:
+            for key, value in original.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
     def test_invalid_git_base_is_not_passed_as_option(self):
         self.write_report()
         with self.assertRaises(feedback.FeedbackError):

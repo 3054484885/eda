@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-SCOPED-PAD-ENET-DECLARATION-AUDIT",
+  "title": "RA6E2 固定快照的 U1/H2 PAD_NET 与 ENET 声明候选对账",
+  "date": "2026-12-17",
+  "status": "in_progress",
+  "scope": "对既有完整 RA6E2 EPRJ3 本地快照及一份历史 ENET 执行只读、单页 scoped-netlist 声明对账，观察 U1/H2 候选；不认证两者同修订，不验证电气连接或 pin-to-pad 物理映射，不执行 EDA 写入。",
+  "work_completed": [
+    "核实固定工程快照 manifest 中板与原理图页身份；按受控选择的板/页范围运行现有 scoped-netlist CLI。",
+    "使用显式 observed-v2 解析既有 ENET，并由 CLI 对完整工程目录执行分析前后清单/字节一致性检查；详细输出保存在 D 盘私有运行证据区。",
+    "对账结果中 H2 有 20 个焊盘号码候选，20/20 的 PAD_NET 与 ENET 原始网名声明相等；所有候选 mapping_verification 仍为 not-run。",
+    "U1 被判为 ambiguous-source-identity：同一页存在重复原理图实例，因此其 pin/pad 候选数均为 0。",
+    "保留整份页面范围汇总：35 个绑定，29 个身份候选、1 个身份歧义、5 个身份未确认，34 个未解析源组件；106 个输出焊盘候选均为相等声明，0 个冲突声明。",
+    "QA 只读复核确认 H2 同时有 20 个 pin candidates 与 20 个 pad candidates；6 个设计文件被排除，design_wide_coverage=unverified。",
+    "使用嘉立创 EDA 专业版 4.1.128 完成一次 D 盘受控宿主重新导出观察，进程正常退出且源工程字节未变化；回执仍为 blocked，来源修订未认证且 engineering_verified=false。"
+  ],
+  "problems": [
+    "现存 ENET 没有独立工程修订权威及同一新鲜宿主运行的导出回执，不能证明 ENET 与 EPRJ3 快照属于同一修订。",
+    "U1 Unique ID 多重原理图实例导致身份歧义，工具按规则拒绝产出 U1 引脚/焊盘候选；不得选择其中一个实例继续对账。",
+    "单页观察汇总仍有 34 个未解析源组件；另有 36 个组件位于本次选择范围之外。该结果不构成全板完整覆盖。",
+    "H2 的 20/20 相等只比较来源 PAD_NET 与 ENET 导出声明；未核验权威 pin-to-pad、实体铜连通、NC 意图、ERC/DRC 或器件适用性。",
+    "观察报告明确排除 6 个设计文件，且 36 个组件位于本次所选板/页范围之外；不能将候选声明相等外推至全工程。",
+    "已有 revision witness 与本地 manifest SHA-256 一致，但 witness 状态为 blocked：缺少覆盖全部选定输入的独立、非 updateTime 修订见证；Schematic1 与 Schematic2 的 manifest version/updateTime 均与其来源 DOCHEAD 不一致。",
+    "受控宿主导出仅证明可重新导出，不提供覆盖所选输入的独立修订见证；因此不能解除 A1 阻塞。"
+  ],
+  "solutions": [
+    "采用现有 scoped-netlist 与 observed-v2 明确模式，保留所选板/页边界、身份歧义与未解析状态，不回退 strict-v1、不把未知值补成零或 NC。",
+    "把 U1 保持为歧义阻断项；把 H2 的相等结果保持为 candidate 声明交叉支持，mapping_verification 维持 not-run。",
+    "将完整 JSON 对账输出留在 D 盘私有运行证据区；公共阶段反馈只记录摘要、运行合同与限制，不纳入 EPRJ3、ENET 或其派生全文。"
+  ],
+  "next_goals": [
+    "取得独立修订权威，并在一个新鲜嘉立创 EDA 宿主运行中原子绑定工程快照、导出回执、ENET 内容身份、板页身份、宿主会话与引擎身份。",
+    "调查 U1 重复 Unique ID 的源对象语义；只在来源证据能无歧义消解时重跑，不通过按位号或器件名猜选实例。",
+    "补齐 Schematic1/P1 解析覆盖与全板来源声明范围，再取得器件/封装修订对应的独立 pin-to-pad 权威映射。",
+    "A1 退出条件全部满足前，不进入 M4.1-B 目标库闭包或 M4.1-C 迁移写入；四层电源 E/F 继续等待用户指定的真实开源工程链接。",
+    "完成公开范围检查、阶段记录检查、提交并推送本工作包，远端 SHA 成功核验后再报告发布完成。"
+  ],
+  "validation": [
+    "在 D 盘专用工作树中使用 no-profile PowerShell 加载 scripts/project-env.ps1 并成功构建 adapters/jlceda；退出码为 0。",
+    "运行 node adapters/jlceda/build/source-project-cli.js --analysis scoped-netlist --enet-profile observed-v2；退出码为 0，返回 state=observed-candidates、bindings=35、identity_candidates=29、ambiguous_identities=1、unconfirmed_identities=5、unresolved_source_components=34。",
+    "全页声明对账摘要为 pin_number_candidates=108、pad_number_candidates=106、equal_pad_net_declarations=106、conflicting_pad_net_declarations=0；这些计数仅覆盖工具返回的候选声明。",
+    "目标 H2：20 个 pad candidates、20 个 equal-export-declaration；目标 U1：ambiguous-source-identity、0 个 pin/pad candidate。",
+    "输入内容身份已在私有运行证据中记录；公开反馈不披露工程或网表摘要值。",
+    "详细对账输出保存在 D 盘私有运行证据区；CLI 会在单次分析中对工程清单/字节及 ENET 读前后状态做复查。原始运行回执不进入公开 Git。",
+    "原始 scoped-netlist 声明对账节点未启动 EDA 宿主、未执行目标工程写入，也未取得独立修订见证；后续 4.1.128 受控导出观察单独记录如下。",
+    "QA 复核确认报告状态 observed-candidates，design_wide_coverage=unverified，host_verification/electrical_verification=not-run，connectivity=export-claims-only；私有报告摘要仅保留在本地证据区。",
+    "只读复核已有 revision-witness-readback：state=blocked、engineering_verified=false；本地快照内容相等只绑定当前字节，部分原理图的版本/更新时间与来源文档头信息不一致，不能认证同修订。详情见既有 M4.1-N1B 阶段记录；原始回执仍留在 D 盘私有证据区。",
+    "受控宿主版本 4.1.128 的私有回执记录进程退出码为 0、工程字节未变化；来源认证与工程正确性仍未通过。"
+  ],
+  "remaining_limits": [
+    "M4.1-A1 仍未关闭；来源修订权威、fresh-process 同修订导出、完整覆盖、无歧义的 U1 身份和独立 pin-to-pad 权威均缺失。",
+    "不推断 PAD_NET 同名或号码相同代表网线连续、正确 pin-map、正确模块功能或制造可行性。",
+    "尚未验证 H2/U1 的目标库依赖闭包、器件参数适用性、多器件迁移、保存关闭重开、DRC 基线或新进程逐脚逐网回读。",
+    "阶段记录目前是中间记录；GitHub SSH 认证状态待提交后重新验证，不能声称本记录已发布。",
+    "报告排除 6 个设计文件，design_wide_coverage 为 unverified；36 个组件在所选范围外，H2 结果仅为候选声明对账。",
+    "已有 revision-witness-readback 明确 blocked，缺少独立修订权威，且两个 schematic 的 manifest version/updateTime 与 DOCHEAD 不一致；同修订来源绑定仍未满足。",
+    "本次宿主观察未证明独立修订绑定、完整 pin-to-pad 映射、工程级电气正确性或独立新进程逐脚逐网读回。"
+  ],
+  "research_basis": [
+    "DocEDA 启发分别保留文本/拓扑结构、器件端点与来源定位；本节点只执行确定性声明对账，没有复现其文档抽取模型或精度实验。",
+    "Hardware Descriptions 启发适配器字段与公共结构分层，并保留缺失和冲突；本节点遵循现有 EPRJ3/ENET 适配器合同，不证明跨修订语义等价。",
+    "MuaLLM、BEIR、Lost in the Middle 对本次离线声明对账没有直接效果证据；本次未测量检索质量、模型准确率或证据上下文效果。",
+    "选择 scoped 审计、候选状态和失败关闭属于项目工程治理，不是论文或单元测试证明的电气正确性。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/source-netlist-observation-v1.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/knowledge/validation.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project-cli.ts",
+    "adapters/jlceda/src/source-netlist.ts",
+    "docs/eda/source-netlist-observation-v1.md",
+    "docs/progress/2026-12-15-M4.1-N1-RA6E2-SIMULATION-SAFE-DECLARATION-AUDIT.json",
+    "docs/progress/2026-12-15-M4.1-N1B-RA6E2-REVISION-TUPLE-READBACK.json"
+  ]
+}

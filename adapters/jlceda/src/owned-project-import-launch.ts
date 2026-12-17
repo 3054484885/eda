@@ -8,6 +8,7 @@ import {ENGINE_SHA256, PATH_NAMES} from './owned-host-probe.cjs';
 import {checkOwnedEpro2, rejectReparse} from './owned-project-import.cjs';
 import {inventory} from './project-inventory.js';
 import {runOwnedChild} from './owned-child-lifecycle.js';
+import {createOwnedChildEnvironment} from './owned-child-environment.js';
 
 const sha = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex');
 function canonicalD(value: string) {
@@ -69,12 +70,10 @@ export async function launchOwnedProjectImport(sourceArg: string, digest: string
   try {
     for (const name of [...PATH_NAMES, 'input', 'localAppData']) fs.mkdirSync(path.join(root,name));
     fs.writeFileSync(path.join(root,'input/source.epro2'),bytes,{flag:'wx'});
-    const env = {...process.env};
-    for (const key of Object.keys(env)) if (/^EDA_OWNED_|^(?:NODE_OPTIONS|NODE_PATH|ELECTRON_RUN_AS_NODE)$/i.test(key)) delete env[key];
-    Object.assign(env,{EDA_OWNED_PROBE_ROOT:root,EDA_OWNED_PROBE_MODE:'project-import-offline', EDA_OWNED_IMPORT_SHA256:digest,
+    const env = createOwnedChildEnvironment(root, process.env, {
+      EDA_OWNED_PROBE_ROOT:root,EDA_OWNED_PROBE_MODE:'project-import-offline', EDA_OWNED_IMPORT_SHA256:digest,
       EDA_OWNED_ENGINE:engine,EDA_OWNED_PROBE_MODULE:canonicalD(path.join(buildRoot,'owned-host-probe.cjs')),
-      HOME:path.join(root,'home'),USERPROFILE:path.join(root,'home'),APPDATA:path.join(root,'appData'),LOCALAPPDATA:path.join(root,'localAppData'),
-      TEMP:path.join(root,'temp'),TMP:path.join(root,'temp'),TMPDIR:path.join(root,'temp')});
+    });
     write('build-identity.json',{files:fs.readdirSync(buildRoot).filter(n=>/\.(?:c?js)$/.test(n)).sort().map(n=>({path:n,sha256:sha(fs.readFileSync(canonicalD(path.join(buildRoot,n))))})),
       executable_sha256:exeSha,engine_sha256:ENGINE_SHA256,bootstrap_sha256:sha(fs.readFileSync(bootstrap))});
     const stdout = fs.openSync(path.join(root,'stdout.log'),'wx'); fds.push(stdout);
@@ -84,7 +83,7 @@ export async function launchOwnedProjectImport(sourceArg: string, digest: string
     if (report.preexisting_matching_pids.length) throw Error('An isolated runtime process is already present');
     const exit = await runOwnedChild(()=>spawn(exe,['--user-data-dir='+path.join(root,'userData'),'--crash-dumps-dir='+path.join(root,'crashDumps'),
         '--log-file='+path.join(root,'logs/chromium.log'),'--no-first-run','--disable-breakpad'],{cwd:runtime,env,windowsHide:true,stdio:['ignore',stdout,stderr]}),
-      child=>{while(fds.length) fs.closeSync(fds.pop()!);write('launch.json',{pid:child.pid,started_at:new Date().toISOString(),timeout_ms:timeout});},
+      child=>{while(fds.length) fs.closeSync(fds.pop()!);write('launch.json',{pid:child.pid,started_at:new Date().toISOString(),timeout_ms:timeout,path_environment:Object.fromEntries(['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TEMP','TMP','TMPDIR'].map(key=>[key,env[key]]))});},
       child=>{const result=spawnSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,encoding:'utf8',timeout:10000});return {status:result.status,error:result.error?.message};},report,timeout);
     report.remaining_matching_pids = matchingProcesses(exe,root,env.TEMP!);
     const probePath=canonicalD(path.join(root,'probe-result.json'));

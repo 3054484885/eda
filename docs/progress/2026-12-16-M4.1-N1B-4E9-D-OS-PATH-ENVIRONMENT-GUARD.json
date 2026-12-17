@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E9-D-OS-PATH-ENVIRONMENT-GUARD",
+  "title": "补齐隔离宿主子进程 OS 路径环境守卫",
+  "date": "2026-12-16",
+  "status": "in_progress",
+  "scope": "为隔离 EDA 子进程建立 D 盘 OS home、配置、临时及 Electron 路径守卫；通过 paths-only 启动器对嘉立创 EDA 专业版 4.1.128 做一次不加载厂商引擎、不启动 host、不打开工程、不连接 daemon 的路径读回，并尝试 OS 文件访问跟踪。",
+  "work_completed": [
+    "新增共享的 owned-child-environment 构造器，供模块/工程操作与离线 EPRJ3 导入启动器共同使用；HOME、USERPROFILE、APPDATA、LOCALAPPDATA、TEMP、TMP、TMPDIR 均绑定到新鲜 D 盘运行目录。",
+    "构造子进程环境时清除父环境中的 EDA_OWNED_*、NODE_OPTIONS、NODE_PATH、ELECTRON_RUN_AS_NODE，再注入本次调用的受控 EDA_OWNED_* 配置；大小写重复路径键被移除，父环境保持不变。",
+    "两个启动器的 launch.json 均记录实际传给 EDA 子进程的七项 OS 路径环境值。",
+    "宿主探针在厂商初始化前检查 os.homedir() 位于隔离根且与 HOME/USERPROFILE 一致，并检查 os.tmpdir() 指向隔离临时目录；记录实测 home 和 temp 路径。",
+    "新增独立 paths-only Electron supervisor，固定校验 D 盘 4.1.128 runtime、engine、bootstrap、package 与构建探针身份；为本次进程定向 Electron 路径及七项 OS 路径环境，探针在厂商引擎加载前完成读回并退出。",
+    "使用 D 盘隔离运行副本完成一次 paths-only 实测：Electron 41.2.1-jlc-sa-win-x64.6；Node home/temp 与全部 Electron 路径回读均位于新鲜 D 盘运行根；厂商引擎、数据目录、EDA host、工程和 daemon 均未触碰。"
+  ],
+  "problems": [
+    "此前模块操作与离线工程导入启动器分别实现环境清理，覆盖范围不同；模块操作路径会继承 NODE_OPTIONS、NODE_PATH、ELECTRON_RUN_AS_NODE 和旧 EDA_OWNED_* 设置。",
+    "构造环境的单元测试与启动代码静态检查不能证明 Electron、厂商代码或其后代进程只向 D 盘写入；也不能证明官方授权或导入能力已就绪。",
+    "首次全套适配器测试暴露了测试文件从错误构建模块导入共享构造器的问题；修复测试导入路径后完整套件通过。",
+    "只读代码复审确认两启动器已统一使用受控环境，且 home/tmp 路径守卫先于厂商初始化；但测试没有直接断言两个启动器传入 spawn 的环境，也没有覆盖路径校验失败时不启动子进程的行为。",
+    "最初的正式启动器与项目读回启动器都绑定工程请求，无法在不触碰工程的情况下独立验证 Electron 路径；本节点新增了隔离的 paths-only 入口解决这一缺口。",
+    "回执曾把没有枚举的 Electron 后代进程写成空列表；复审发现这会造成进程清零已验证的错误印象，已移除此字段并保留 descendant_processes.status=not-enumerated。",
+    "Windows Performance Recorder 的 FileIO 记录启动因 0x80070005 Access is denied 被拒绝，未生成 ETL，尚无 OS 级文件访问证据。",
+    "新增的离线导入路径回归测试首次失败：测试生成的运行目录后缀含大写字母，与生产启动器明确要求的小写目录名格式不符；失败发生在目标 TEMP 检查之前。"
+  ],
+  "solutions": [
+    "用共享构造器统一两条正式启动路径，移除继承的 Node/Electron 注入开关及陈旧 EDA_OWNED_* 配置，再显式加入本次运行参数和 D 盘 OS 路径。",
+    "扩展启动回执和只读宿主探针，使未来隔离运行可以比较子进程环境与 Electron/Node 实际报告的路径；探针不满足约束时在厂商初始化前失败。",
+    "将测试从错误的 owned-assembly-launch 构建模块改为共享环境模块，增加继承污染变量被清除、受控调用变量保留、父对象不变等断言。",
+    "采纳只读复审结论；为 paths-only 实际回执明确保留后代进程未枚举状态，避免把未知写成空集合。静态顺序复审和单元测试不作为完整运行时隔离证明。",
+    "新增 paths-only 运行入口并固定官方运行副本和探针身份；一次实测确认当前 Node/Electron 进程报告的 home、temp、userData、日志、crashDumps 等路径均指向新鲜 D 盘运行根，且未进入 EDA 厂商初始化边界。",
+    "尝试启动 WPR FileIO 跟踪；因当前权限收到 Access is denied，未重试、未生成 ETL，并将完整文件访问审计保留为未完成事项。",
+    "将测试夹具生成的运行目录后缀规范为小写，再次运行完整适配器套件，确认两条 C 盘 TEMP 早期拒绝用例通过；这只验证守卫拒绝路径，不证明成功启动后的子进程环境或文件隔离。"
+  ],
+  "next_goals": [
+    "在有权限的受控会话中完成 WPR FileIO/Registry 跟踪，或采用等效 OS 级观测；记录进程树、事件覆盖范围及 C:/D: 文件访问差异。权限受限时保持隔离结论未知。",
+    "根据 OS 跟踪结果检查路径回退、临时写入、配置、崩溃和日志目录；修复发现的越界写入后重做新鲜运行观测。",
+    "完成节点验收后修订阶段反馈、运行报告 render/check 与 git diff --check，审查公开范围，提交并验证 GitHub 远端；不把路径读回等同于完整隔离或 M4.1 通过。"
+  ],
+  "validation": [
+    "在同一无配置 PowerShell 进程加载 scripts/project-env.ps1 后，adapters/jlceda 的 npm test 完成：TypeScript 构建通过，644 项通过、0 项失败、0 项跳过。",
+    "D 盘 4.1.128 隔离运行副本的 paths-only Electron 实测通过；Node 24.14.1、Electron 41.2.1-jlc-sa-win-x64.6；全部受测 Electron path、os.homedir()、os.tmpdir() 与七项 OS 环境路径都回读为本次 D 盘输出根。回执明确标记 full_d_drive_isolation_proven=false、后代进程未枚举。",
+    "实测路径探针记录 vendor_engine_loaded=false、data_directory_initialized=false、host_started=false、project_opened=false、daemon_used=false；探针进程以退出码 0 结束。",
+    "wpr -profiles 只读枚举确认 FileIO profile 存在；wpr -start FileIO -filemode 返回 0x80070005 Access is denied，ETW 未启动，未生成 ETL，因而没有 C:/D: 文件访问差异审计。",
+    "重新运行完整 adapters/jlceda npm test：644 项通过、0 项失败、0 项跳过；构建包含 paths-only 进程回执修正。",
+    "此前 629 项 Python 单测、2 项符号链接限制跳过以及 194 份阶段报告结构检查为先前提交的验证证据；本轮没有重跑。",
+    "本工作包已提交到本地阶段分支；本轮 GitHub SSH push 返回 Permission denied (publickey)，远端提交未验证。",
+    "本轮在同一无配置 PowerShell 进程先加载 scripts/project-env.ps1（TEMP/TMP 均为 project-local D 盘项目本地临时目录）后运行 npm --prefix adapters/jlceda test：TypeScript 构建通过，644 项通过、0 项失败、0 项跳过。首轮 644 项中 643 通过、1 失败，定位为测试运行目录后缀大小写不满足现有命名合同；规范为小写后全量复跑通过。"
+  ],
+  "remaining_limits": [
+    "一次 paths-only 实测只覆盖本次 Electron 主进程对指定 Node/Electron 路径的回读；完整文件访问轨迹、子进程树、短暂/删除后写入、注册表写入和全 D 盘隔离均未证明。",
+    "WPR FileIO 启动因权限拒绝，未获得 ETL；完整 C:/D: 文件访问审计等待具备权限的受控观测。",
+    "连接器安装与 Allow interactive with external 授权、daemon health.windows、工程导入和独立进程读回均未验证。",
+    "M4.1 阶段仍未完成；A/B 门槛、工程级逐脚逐网、pin-pad、边界、几何与 DRC 验收未闭环，engineering_verified 保持 false。",
+    "后代进程没有枚举，回执将其明确标注为 not-enumerated；当前运行以主探针 PID 的退出码 0 和 supervisor 观测为限。",
+    "本工作包已提交到本地阶段分支，但尚未发布到 GitHub；SSH push 返回 Permission denied (publickey)，远端状态未验证。"
+  ],
+  "research_basis": [
+    "此节点是隔离运行路径治理。引用的 DocEDA、MuaLLM、BEIR、Lost in the Middle 与 Hardware Descriptions 不构成 Windows 环境隔离或 EDA 持久化证明；论文方法与工程事实分开记录。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md",
+    "docs/eda/host-entry-4128-static-audit-v1.md",
+    "docs/progress/2026-12-16-M4.1-N1B-4E8-OFFLINE-IMPORT-PERMISSION-REFUSAL.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-assembly-launch.ts",
+    "adapters/jlceda/test/owned-assembly-launch.test.mjs",
+    "adapters/jlceda/src/owned-project-import-launch.ts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/owned-electron-path-launch.ts",
+    "adapters/jlceda/test/owned-electron-path-launch.test.mjs",
+    "adapters/jlceda/test/owned-project-import.test.mjs"
+  ]
+}

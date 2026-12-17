@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {crc32} from 'node:zlib';
 import {createHash} from 'node:crypto';
-import {mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import {fileURLToPath} from 'node:url';
 import importApi from '../build/owned-project-import.cjs';
 const {assertOwnedProjectImportReady, checkOwnedEpro2, invokeOwnedProjectImport, prepareOwnedProjectImport, observeOwnedProjectImport} = importApi;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -141,4 +142,31 @@ test('fixed template constructs the pinned File and calls only the official loca
   assert.equal(invalid.state, 'not-invoked'); assert.equal(calls.length, 1);
   const denied = await execute({sys_FileManager:{importProjectByProjectFile(){throw Error('permission denied');}}}, body.args);
   assert.equal(denied.state, 'unknown'); assert.match(denied.message, /permission denied/);
+});
+
+test('supervisor rejects non-D temporary paths before creating a run directory', {skip: !winOwned}, async () => {
+  const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  const runtime = path.join(workspace, '.runtime/lceda-4128-runtime/app');
+  const scratch = mkdtempSync(path.join(workspace, '.runtime', 'm41-path-gate-'));
+  const source = path.join(scratch, 'source.epro2');
+  const run = path.join(workspace, '.runtime', `m41-offline-import-${path.basename(scratch).replaceAll('m41-path-gate-', '').toLowerCase()}`);
+  const previousTemp = process.env.TEMP;
+  const previousTmp = process.env.TMP;
+  const previousNpmCache = process.env.npm_config_cache;
+  writeFileSync(source, zip(), {flag: 'wx'});
+  try {
+    assert.equal(path.parse(workspace).root.toLowerCase(), 'd:\\');
+    process.env.TEMP = 'C:\\Windows\\Temp';
+    process.env.TMP = previousTmp ?? path.join(scratch, 'tmp');
+    process.env.npm_config_cache = previousNpmCache ?? path.join(scratch, 'npm-cache');
+    const {launchOwnedProjectImport} = await import('../build/owned-project-import-launch.js');
+    await assert.rejects(launchOwnedProjectImport(source, sha(readFileSync(source)), runtime, run), /Canonical existing D: path required/);
+    assert.equal(existsSync(run), false);
+  } finally {
+    if (previousTemp === undefined) delete process.env.TEMP; else process.env.TEMP = previousTemp;
+    if (previousTmp === undefined) delete process.env.TMP; else process.env.TMP = previousTmp;
+    if (previousNpmCache === undefined) delete process.env.npm_config_cache; else process.env.npm_config_cache = previousNpmCache;
+    unlinkSync(source);
+    rmdirSync(scratch);
+  }
 });

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from datetime import date
 import json
+import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
@@ -132,6 +133,21 @@ def load_report(path: Path, root: Path) -> dict:
     return validate_report(report, root)
 
 
+def _git_environment() -> dict[str, str]:
+    """Ignore inherited Git redirection and configuration for repository checks."""
+    env = dict(os.environ)
+    for key in tuple(env):
+        if key.startswith("GIT_"):
+            env.pop(key, None)
+    env.update({
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+    })
+    return env
+
 def changed_paths(root: Path, base: str) -> set[str]:
     if not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", base):
         raise FeedbackError("base must be a full commit SHA")
@@ -139,6 +155,7 @@ def changed_paths(root: Path, base: str) -> set[str]:
         result = subprocess.run(
             ["git", "diff", "--name-only", "-z", base, "HEAD", "--"],
             cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env=_git_environment(),
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise FeedbackError(f"cannot compare Git base: {exc}") from exc

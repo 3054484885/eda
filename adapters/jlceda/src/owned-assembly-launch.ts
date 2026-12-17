@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {inventory} from './project-inventory.js';
 import {observeProject} from './source-project.js';
 import {validateAssemblyRequest} from './owned-assembly-command.js';
+import {createOwnedChildEnvironment} from './owned-child-environment.js';
 import {runOwnedChild} from './owned-child-lifecycle.js';
 import {ENGINE_SHA256, PATH_NAMES} from './owned-host-probe.cjs';
 import {validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
@@ -19,6 +20,7 @@ function canonicalD(value: string) {
   return path.resolve(value);
 }
 const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: hash(bytes)}));
+
 export async function launchOwnedAssembly(options: {sourceManifest: string; requestFile: string; runtimeRoot: string; outputRoot: string; timeoutMs?: number; operation?: 'assembly' | 'library-export' | 'project-export'; diagnosticLogLevel?: 'trace'}) {
   const operation = options.operation ?? 'assembly';
   if (options.diagnosticLogLevel !== undefined && options.diagnosticLogLevel !== 'trace') throw Error('Unsupported diagnostic log level');
@@ -57,6 +59,7 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
   const target = path.join(root, 'input/project');
   try {
     for (const name of PATH_NAMES) fs.mkdirSync(path.join(root, name));
+    fs.mkdirSync(path.join(root, 'localAppData'));
     fs.mkdirSync(target, {recursive: true});
     for (const [name, bytes] of files) {const destination = path.join(target, ...name.split('/'));fs.mkdirSync(path.dirname(destination), {recursive: true});fs.writeFileSync(destination, bytes, {flag: 'wx'});}
     const copied = await inventory(target);
@@ -72,12 +75,13 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
     write('build-identity.json', {files: builds, executable_sha256: hash(fs.readFileSync(exe)), bootstrap_sha256: hash(fs.readFileSync(bootstrap))});
     const stdout = fs.openSync(path.join(root, 'stdout.log'), 'wx');logDescriptors.push(stdout);
     const stderr = fs.openSync(path.join(root, 'stderr.log'), 'wx');logDescriptors.push(stderr);
-    const env = {...process.env, EDA_OWNED_PROBE_ROOT: root, EDA_OWNED_PROBE_MODE: operation === 'assembly' ? 'module-assembly' : operation === 'library-export' ? 'library-export' : 'project-export',
+    const env = createOwnedChildEnvironment(root, process.env, {
+      EDA_OWNED_PROBE_ROOT: root, EDA_OWNED_PROBE_MODE: operation === 'assembly' ? 'module-assembly' : operation === 'library-export' ? 'library-export' : 'project-export',
       EDA_OWNED_ENGINE: engine, EDA_OWNED_PROBE_MODULE: path.join(buildRoot, 'owned-host-probe.cjs'),
       EDA_OWNED_PROJECT_MANIFEST: path.join(target, path.basename(sourceManifest)), EDA_OWNED_PROJECT_UUID: projectId,
       EDA_OWNED_PAGE_UUID: request.page.page_uuid, EDA_OWNED_ASSEMBLY_REQUEST: path.join(root, 'request.json'),
       EDA_OWNED_LIBRARY_REQUEST: path.join(root, 'request.json'), EDA_OWNED_PROJECT_REQUEST: path.join(root, 'request.json'),
-      TEMP: path.join(root, 'temp'), TMP: path.join(root, 'temp'), TMPDIR: path.join(root, 'temp'), ...(options.diagnosticLogLevel ? {EDA_OWNED_HOST_LOG_LEVEL: options.diagnosticLogLevel} : {})};
+      ...(options.diagnosticLogLevel ? {EDA_OWNED_HOST_LOG_LEVEL: options.diagnosticLogLevel} : {})});
     const processResult = await runOwnedChild(() => {
       child = spawn(exe, ['--user-data-dir=' + path.join(root, 'userData'), '--crash-dumps-dir=' + path.join(root, 'crashDumps'),
         '--log-file=' + path.join(root, 'logs/chromium.log'), '--no-first-run', '--disable-breakpad'],
@@ -85,7 +89,7 @@ export async function launchOwnedAssembly(options: {sourceManifest: string; requ
       return child;
     }, () => {
       while (logDescriptors.length) fs.closeSync(logDescriptors.pop()!);
-      write('launch.json', {pid: child!.pid, exe, started_at: new Date().toISOString(), timeout_ms: timeoutMs});
+      write('launch.json', {pid: child!.pid, exe, started_at: new Date().toISOString(), timeout_ms: timeoutMs, path_environment: Object.fromEntries(['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TEMP','TMP','TMPDIR'].map(key => [key, env[key]]))});
     }, owned => {
       if (!owned.pid) return {status: 'no-pid'};
       const killed = spawnSync('taskkill.exe', ['/PID', String(owned.pid), '/T', '/F'], {windowsHide: true, encoding: 'utf8', timeout: 10000});
