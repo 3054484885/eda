@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.1-SOURCE-CLOSURE-INPUT-INVENTORY",
+  "title": "M4.1-A1.1 来源闭包输入盘点",
+  "date": "2026-12-17",
+  "status": "blocked",
+  "scope": "对完整 EPRJ3 intake、来源 observation、revision binding、模块候选和 ENET/netlist 收据做显式只读盘点，为 A1.2 同修订绑定提供输入；不执行 EDA 写入、不生成工程验证结论。",
+  "work_completed": [
+    "新增 scripts/m41_a1_inventory.py，显式接收五类输入并记录路径、字节数、SHA-256、JSON 解析状态、状态和可识别身份字段。",
+    "保留 missing、ambiguous、conflicts、blocked、unknown 和 blockers，不从文件名、目录相似性或哈希相似性推断同一项目修订。",
+    "检测 snapshot_id、root_sha256、revision、project_uuid 冲突以及同类 receipt 重复显式身份。",
+    "限制项目输入和输出只能位于 D: 或 F:，拒绝 symlink、非普通文件、C: 路径和覆盖既有输出。",
+    "保持 knowledge/objects 与 knowledge/records 不变；编排器不调用 EDA，也不把候选状态升级为 validated。"
+  ],
+  "problems": [
+    "A1.1 只能建立输入盘点，不能独立证明五类收据属于同一真实 EPRJ3 修订。",
+    "真实工程来源仍存在 H2 PAD_NET/ENET 声明未独立核验、U1 Unique ID 歧义、未解析组件和 design-wide 覆盖未验证等缺口。",
+    "M4.1-N1B 宿主版本闸门仍受阻：当前 live host 为 4.1.117，用户提供的 4.1.128 安装包尚未成为实际运行实例，且窗口仍非唯一。"
+  ],
+  "solutions": [
+    "将输入盘点作为 A1.2 的显式前置 receipt，禁止把盘点结果直接当成同修订认证。",
+    "用不可变摘要和显式冲突数组保留可审计事实，把缺失和未知转交后续绑定节点处理。",
+    "把 EDA 写入继续锁在 4.1.128、单窗口、唯一 project route 和 connector/daemon 健康条件之后。"
+  ],
+  "validation": [
+    "在项目环境下运行 python -m unittest tests.test_m41_a1_inventory -v：5 项通过。",
+    "在项目环境下运行 python -m py_compile scripts/m41_a1_inventory.py tests/test_m41_a1_inventory.py：通过。",
+    "反例测试覆盖 C 盘输入/输出拒绝、覆盖输出拒绝、缺少输入 blocker、revision 冲突、重复身份和不写 knowledge authority 数据。",
+    "本节点未执行 project.import、project.open、save、close/reopen、pin-net/pin-pad、DRC/ERC 或工程写入。"
+  ],
+  "remaining_limits": [
+    "A1.2 同修订绑定未完成，不能声明 A1 来源闭包完成。",
+    "尚无真实工程上的已认证多器件非空内部网络和外部边界候选。",
+    "4.1.128 live host、单窗口路由和 OpenBattery typed import 仍未通过准入。",
+    "全量测试当前历史记录为 604 tests、6 errors、3 skipped；本节点仅对新增测试做定向验证，不能宣称全量测试通过。",
+    "单元测试、摘要哈希和输入字段解析不构成 EDA 工程正确性、DRC/ERC 通过或工业认证。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层证据表示启发输入类型和来源定位分离，但本节点未复现其模型或识别准确率。",
+    "MuaLLM 的检索后回原始证据原则对应候选不得直接写入 EDA，本节点只保留来源收据。",
+    "BEIR 的独立评测边界对应来源闭包与后续模块检索/工程验证分离，qrels 和评估报告不进入可检索文本。",
+    "Hardware Descriptions 的适配器层与公共字段层分离对应不同来源收据不能被文件名或单一字段强行合并。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md",
+    "scripts/m41_a1_inventory.py",
+    "tests/test_m41_a1_inventory.py"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-17-M4.1-N1B-4E14-HOST-VERSION-SINGLE-WINDOW-GATE.md",
+    "docs/progress/2026-12-17-M4.1-N1B-4E13-LIVE-ROUTING-REFRESH.md",
+    "docs/eda/m41-n1b-4e11-health-gate-v1.md"
+  ],
+  "next_goals": [
+    "实现并验证 A1.2 同修订绑定：要求独立 revision witness，无法认证时保持 unknown 或 blocked。",
+    "将 A1.1 receipt 与 A1.2 绑定结果接入 scoped-topology-candidate 派生记录，保留 logical component、primitive、internal net、boundary net 和 unknown。",
+    "继续等待并复核 4.1.128 live host 与单窗口闸门；未通过前不执行 OpenBattery typed import。",
+    "完成本节点 Git 提交、公开范围审查、远端发布和 SHA 核验。"
+  ]
+}
