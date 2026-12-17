@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-SOURCE-CLASSIFICATION-RECHECK",
+  "title": "RA6E2 EPRJ3 样例来源分类复核",
+  "date": "2026-12-17",
+  "status": "in_progress",
+  "scope": "只读复核 RA6E2 EPRJ3 样例的仓库来源和内嵌来源字段，判断现有证据能否绑定具体 OSHWHub 项目页及其发布修订；不启动 EDA、不修改工程，也不把样例字节匹配升级为社区来源认证。",
+  "work_completed": [
+    "重新读取 D 盘固定样例的 EPRJ3 清单，观察到项目名 RA6E2、原理图板页名地奇星RA6E2，以及一段指向立创图片存储的项目内容嵌入；清单未提供可直接识别的 OSHWHub 项目页 URL 或发布修订标识。",
+    "核对样例在公开 easyeda/easyeda-viewer 仓库的固定提交 6afb7258e8e46bd636240e8113a48a883f9488f8 下，路径为 samples/RA6E2-eprj3；该仓库自述用途是只读 EPRJ3/EPRO2 查看器，仓库内 eprj3-intro.md 介绍工程格式。",
+    "将来源结论限定为：公开查看器仓库中的 RA6E2 格式样例，与本地快照的文件字节身份已在前序节点核对；其与具体 OSHWHub 项目发布版本的映射仍未知。",
+    "独立复核样例清单：本地 RA6E2.eprj3 的 Git blob SHA-1 为 cf92ec8624f95fecd36579e2d9997fb59e109ad9，与固定公开提交回执记录的同路径 Git blob 相同；文件 SHA-256 为 a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a。由此确认 pullImage token 在本地清单与固定仓库样例中一致，修正此前子代理关于两者不一致的观察；该 token 仍未独立解析为项目页或发布修订。"
+  ],
+  "problems": [
+    "项目名、板页标题、所有者标识或图片嵌入信息均不能单独证明具体 OSHWHub 页面、公开发布修订或页面工程导出与当前样例同修订。",
+    "公开仓库固定提交可证明样例字节所在的代码仓库位置，但没有找到能把该目录与 OSHWHub 项目页或发布记录绑定的独立来源证据。",
+    "因此 RA6E2 仍可用于 EPRJ3 解析与适配兼容候选，不能作为已认证的社区开源工程来源来解除 M4.1-A1 门禁。"
+  ],
+  "solutions": [
+    "在证据模型与阶段报告中分别保留 repository_fixture_identity 和 community_release_identity；前者当前可追溯，后者保持 unknown，禁止通过名称相似、时间戳或哈希一致推导项目发布关系。",
+    "保留 RA6E2 的候选样例用途，同时继续寻找官方项目页导出、发布修订记录或由新鲜 EDA 宿主建立的工程修订绑定。",
+    "本次复核没有解决来源映射问题；M4.1-A1 仍为 in_progress，后续 pin-to-pad、独立逐脚逐网回读和 DRC 验收不变。"
+  ],
+  "next_goals": [
+    "取得能独立复核的 OSHWHub 项目页与导出修订对应证据，或将另一个明确公开来源的完整工程作为候选重新执行 A1 门禁。",
+    "在固定来源修订上由嘉立创 EDA 专业版 4.1.128 的新鲜进程绑定完整 EPRJ3 快照、ENET、工程页身份与引擎会话，并说明被排除文件和组件范围。",
+    "补齐无歧义器件实例、权威 pin-to-pad、保存关闭后独立进程逐脚逐网回读和 DRC 基线，再重新评估是否允许进入 M4.1-B。",
+    "完成公开范围审查、阶段记录检查、本地提交；GitHub 认证恢复后推送并核对远端 SHA。"
+  ],
+  "validation": [
+    "本节点只读检查了固定 EPRJ3 清单、样例说明文件和公开仓库固定提交页面；未写入源工程或 EDA 项目。",
+    "公开仓库证据：https://github.com/easyeda/easyeda-viewer/tree/6afb7258e8e46bd636240e8113a48a883f9488f8/samples/RA6E2-eprj3；该路径证明仓库样例位置，不证明 OSHWHub 页面映射。",
+    "未启动嘉立创 EDA、未执行电气或 DRC 验证、未运行测试；阶段验收保持未通过。",
+    "使用 git hash-object 对本地 RA6E2.eprj3 重新计算 blob，结果 cf92ec8624f95fecd36579e2d9997fb59e109ad9，与固定提交文件回执一致；该身份校验确认文件一致，不证明 OSHWHub 项目/发布身份。"
+  ],
+  "remaining_limits": [
+    "OSHWHub 项目页、发布修订及 EPRJ3/ENET/板页的同修订绑定仍未建立。",
+    "既有 21/21 字节一致性仅覆盖公开样例目标子树与当前快照，不认证公开社区来源、完整设计覆盖、器件身份、pin-to-pad 或电气连通。",
+    "来源分类复核不替代 M4.1-A1 的新鲜宿主回读、目标库依赖闭包、独立逐脚逐网验证和 DRC 基线。",
+    "本地报告与历史代码提交尚未推送到 GitHub；当前远端认证阻塞需单独解决。"
+  ],
+  "research_basis": [
+    "Hardware Descriptions 的来源保留启发要求把原始来源、解析字段和派生身份分开；本节点只执行来源身份边界复核，不验证其论文方法或识别效果。",
+    "DocEDA 的证据定位与结构分层启发支持分别记录仓库样例身份和社区发布身份；本节点没有复现 DocEDA 的版面或电路抽取实验。",
+    "候选与验证状态分离、对缺失来源映射保留 unknown 属于项目治理措施，不是上述论文证明的来源真实性结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md",
+    "docs/eda/project-intake-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1-RA6E2-SOURCE-COMPATIBILITY.json",
+    "docs/progress/2026-12-17-M4.1-A1-REVISION-WITNESS-INPUT-COVERAGE-RECONCILIATION.json",
+    "docs/progress/2026-12-17-M4.1-A1-RA6E2-SCOPED-PAD-ENET-DECLARATION-AUDIT.json"
+  ]
+}
