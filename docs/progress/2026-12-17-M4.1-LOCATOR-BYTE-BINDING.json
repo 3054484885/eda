@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-LOCATOR-BYTE-BINDING",
+  "title": "M4.1 通用模块证据定位与字节绑定",
+  "date": "2026-12-17",
+  "status": "in_progress",
+  "scope": "实现并复审通用候选模块证据图到 EPRJ3 快照文件字节和 JSON Pointer 的绑定入口，明确 inventory 编码合同；这是 M4.1 基础能力子节点，不代表 SHTC3 的 A1 输入绑定完成或整体 M4.1 放行。",
+  "work_completed": [
+    "新增 module-evidence-locator 解析器，将 evidence_locator 与完整 snapshot tuple、inventory 行、实际字节 SHA-256/长度及 JSON Pointer 逐项核对。",
+    "将 locator 解析接入模块证据图编译入口；输出保持 candidate/blocked，并保留外部修订权威和工程验证未完成的限制。",
+    "增加 ReadonlyMap 兼容、自定义 get 异常、无效路径先校验、inventory 行字段及顺序、摘要不匹配、重复 JSON 键和 12,000 层嵌套 JSON 测试。",
+    "代码复审未发现修复后阻塞性问题；复审指出 inventory 属性顺序是当前 source-project.ts 生产者约定，已在 M4.1 架构文档中写明。"
+  ],
+  "problems": [
+    "当前 locator 只验证调用方提供的清单与快照字节之间的一致性，不能认证 OSHWHub 发布来源或具体修订。",
+    "SHTC3 A1.2 仍 blocked/unknown：现有快照与历史网表缺少同一来源修订的权威绑定；接收记录的来源修订和发布时间为空，原始 .enet 未找到，许可证状态未知。",
+    "本节点代码、阶段报告尚未完成 GitHub 公开范围审查、推送及远端 SHA 核验。"
+  ],
+  "solutions": [
+    "对 locator、inventory、字节、UTF-8 JSON、重复键和 JSON Pointer 使用失败关闭校验；异常只产生 blocker，不生成工程验证声明。",
+    "明确当前 inventory 摘要字节协议和生产者顺序要求，避免把普通对象序列化误称为跨生产者规范 JSON。",
+    "将通用 locator 能力与 SHTC3 A1 输入闭包拆成不同工作包；A1 只有在权威同修订证据和逐脚逐网闭包满足计划要求后才能放行。"
+  ],
+  "next_goals": [
+    "完成本通用 locator 子节点的报告检查、公开范围审查、提交推送与远端 SHA 核验。",
+    "取得 SHTC3 完整项目来源及明确发布修订；在同一修订下取得原始网表和可审计的快照绑定证据。",
+    "完成 SHTC3 器件身份、权威 pin-to-pad、模块逐脚逐网映射、边界映射和失败负例的计划内验证；保持 A1.2 blocked/unknown 直到证据闭合。"
+  ],
+  "validation": [
+    "在无 profile PowerShell 中先加载 scripts/project-env.ps1，再运行 npm --prefix adapters/jlceda test；TypeScript 构建通过，进程退出码为 0：676 项通过、0 失败、0 跳过。完整终端日志保留在 D 盘项目本地运行目录，不纳入公开仓库。",
+    "独立代码复审检查 inventory 路径排序校验及 blocked 结果 limits 数组隔离修复与回归用例，未发现阻塞性问题；复审未运行测试。",
+    "本机公开范围复核未发现绝对路径或凭据样式内容；GitHub 远端身份核验因 SSH 公钥拒绝而失败（Permission denied (publickey)），且本机没有可用 gh CLI。未声称已推送或已核对远端 SHA。"
+  ],
+  "remaining_limits": [
+    "测试与代码复审只证明软件对合成/提供输入的处理行为，不证明真实项目来源、工程电气正确性或真实 EDA 回读。",
+    "本通用 locator 子节点不关闭 SHTC3 A1；同修订来源网表绑定和逐脚逐网/边界验证仍未满足。",
+    "GitHub 远端尚未核对本节点提交；当前发布受 SSH 公钥认证阻塞，报告保持 in_progress。"
+  ],
+  "research_basis": [
+    "DocEDA 启发证据定位、结构分层与来源回链；本轮仅将该原则落实为静态 JSON 节点定位，不复现论文模型或声称识别效果。",
+    "Hardware Descriptions 启发保留结构化来源与派生字段边界；当前清单字节一致性不构成外部来源权威证明。",
+    "candidate/blocked 状态与工程门禁是项目治理设计，测试没有证明论文准确率，也没有替代工程师复核。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/module-evidence-package-v1.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/module-evidence-locator.ts",
+    "adapters/jlceda/test/module-evidence-locator.test.mjs",
+    "adapters/jlceda/src/module-evidence-graph.ts",
+    "adapters/jlceda/test/module-evidence-graph.test.mjs",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/module-evidence-package-v1.md",
+    "docs/knowledge/architecture.md"
+  ]
+}

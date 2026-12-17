@@ -5,6 +5,7 @@
  */
 import {createHash} from 'node:crypto';
 import {stableJson} from './project-tree.js';
+import {resolveModuleEvidenceLocator, type ModuleSnapshotInventory, type ModuleLocatorResolution} from './module-evidence-locator.js';
 
 type Dict = Record<string, unknown>;
 const sha = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
@@ -218,4 +219,50 @@ function sameSnapshot(locator:ModuleGraphLocator,snapshot:ModuleGraphSnapshot):b
 }
 function normalizeIdentity(identity:Record<string,string|number|boolean>):Record<string,string|number|boolean> {
   return Object.fromEntries(Object.entries(identity).map(([key,value])=>[key.normalize('NFC'),typeof value==='string'?value.normalize('NFC'):value]).sort(([a],[b])=>String(a)<String(b)?-1:String(a)>String(b)?1:0));
+}
+
+export interface ResolvedModuleEvidenceGraphResult {
+  state: 'candidate'|'blocked';
+  graph: ModuleEvidenceGraphResult;
+  locator_resolutions: Array<{path:string; resolution:ModuleLocatorResolution}>;
+  blockers: Array<{code:string;path:string;detail:string}>;
+  limits: string[];
+}
+
+/**
+ * Compiles the declared graph and resolves every node, edge and root-witness
+ * locator against actual bytes from one complete, digest-bound snapshot inventory.
+ * A candidate result proves only path/byte/pointer correspondence within that
+ * supplied observation. Snapshot authority, electrical truth and A1 admission
+ * remain external and unverified.
+ */
+export function compileResolvedModuleEvidenceGraph(
+  input: ModuleEvidenceGraphInput,
+  inventory: ModuleSnapshotInventory,
+  artifactBytes: ReadonlyMap<string, Uint8Array>,
+): ResolvedModuleEvidenceGraphResult {
+  const graph=compileModuleEvidenceGraph(input);
+  const blockers:Array<{code:string;path:string;detail:string}>=[...graph.blockers];
+  const locator_resolutions:Array<{path:string;resolution:ModuleLocatorResolution}>=[];
+  if(graph.state==='candidate') {
+    const locators:Array<{path:string;locator:ModuleGraphLocator}>=[
+      ...graph.nodes.map((node,index)=>({path:`/nodes/${index}/locator`,locator:node.locator})),
+      ...graph.edges.map((edge,index)=>({path:`/edges/${index}/locator`,locator:edge.locator})),
+      ...(input.witnesses??[]).map((witness,index)=>({path:`/witnesses/${index}/locator`,locator:witness.locator})),
+      ...graph.nodes.flatMap((node,index)=>node.witness?[{path:`/nodes/${index}/witness/locator`,locator:node.witness.locator}]:[]),
+      ...graph.edges.flatMap((edge,index)=>edge.witness?[{path:`/edges/${index}/witness/locator`,locator:edge.witness.locator}]:[]),
+    ];
+    for(const row of locators) {
+      const resolution=resolveModuleEvidenceLocator(row.locator,inventory,artifactBytes);
+      locator_resolutions.push({path:row.path,resolution});
+      for(const blocker of resolution.blockers) blockers.push({code:`locator-${blocker.code}`,path:row.path,detail:blocker.detail});
+    }
+  }
+  const locatorBlocked=locator_resolutions.some(row=>row.resolution.state==='blocked');
+  const state=graph.state==='blocked'||locatorBlocked?'blocked':'candidate';
+  return {state,graph,locator_resolutions,blockers,limits:[
+    'Resolved status covers exact locator path, artifact bytes and JSON Pointer against the supplied complete inventory only.',
+    'The inventory and snapshot tuple are caller-supplied observations; this wrapper does not authenticate an external source revision or a fresh EDA host export.',
+    'This graph remains candidate-only and cannot admit M4.1-A1, prove electrical or physical correctness, or replace independent save/reopen, pin/net, pin/pad and DRC verification.',
+  ]};
 }

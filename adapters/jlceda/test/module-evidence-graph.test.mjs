@@ -200,3 +200,77 @@ test('artifact paths reject terminal dot segments in both schema and compiler',a
   assert.equal(compileModuleEvidenceGraph(input).state,'blocked');
  }
 });
+
+test('resolved graph requires every graph and witness locator to resolve against exact snapshot bytes',async()=>{
+ const {compileResolvedModuleEvidenceGraph}=await import('../build/module-evidence-graph.js');
+ const {createHash}=await import('node:crypto');
+ const source=Buffer.from(JSON.stringify({components:{U1:{ref:'U1',pins:{'1':'VIN'}},U2:{ref:'U2'}},nets:[{name:'VIN'}],ports:[{name:'VIN_IN'}],attestations:{snapshot:{id:'snap:one'}}}));
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const entry={path:'design/project.json',bytes:source.length,sha256:sha(source)};
+ const inventory={snapshot:structuredClone(snapshot),coverage:'complete',entries:[entry],inventory_sha256:sha(Buffer.from(JSON.stringify([entry])))};
+ const input=sourceGraph();
+ for(const node of input.nodes) node.locator.artifact_sha256=entry.sha256;
+ input.witnesses[0].locator.artifact_sha256=entry.sha256;
+ const ok=compileResolvedModuleEvidenceGraph(input,inventory,new Map([[entry.path,source]]));
+ assert.equal(ok.state,'candidate');assert.equal(ok.locator_resolutions.length,input.nodes.length+input.witnesses.length);
+ assert.ok(ok.locator_resolutions.every(row=>row.resolution.state==='resolved'));
+ assert.ok(ok.limits.some(limit=>/cannot admit M4\.1-A1/.test(limit)));
+ const missing=compileResolvedModuleEvidenceGraph(input,inventory,new Map());
+ assert.equal(missing.state,'blocked');assert.ok(missing.blockers.some(row=>row.code==='locator-artifact-bytes-absent'));
+});
+test('edge locator resolution failure blocks the whole resolved graph',async()=>{
+ const {compileResolvedModuleEvidenceGraph}=await import('../build/module-evidence-graph.js');
+ const {createHash}=await import('node:crypto');
+ const source=Buffer.from(JSON.stringify({components:{U1:{ref:'U1',pins:{'1':'VIN'}},U2:{ref:'U2'}},nets:[{name:'VIN'}],ports:[{name:'VIN_IN'}],attestations:{snapshot:{id:'snap:one'}}}));
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const entry={path:'design/project.json',bytes:source.length,sha256:sha(source)};
+ const inventory={snapshot:structuredClone(snapshot),coverage:'complete',entries:[entry],inventory_sha256:sha(Buffer.from(JSON.stringify([entry])))};
+ const input=linkGraph();
+ for(const node of input.nodes) node.locator.artifact_sha256=entry.sha256;
+ input.edges.forEach(edge=>edge.locator.artifact_sha256=entry.sha256);
+ input.witnesses[0].locator.artifact_sha256=entry.sha256;
+ input.edges[0].locator.artifact_path='design/missing-edge.json';
+ const result=compileResolvedModuleEvidenceGraph(input,inventory,new Map([[entry.path,source]]));
+ assert.equal(result.state,'blocked');
+ assert.ok(result.blockers.some(row=>row.path==='/edges/0/locator'&&row.code==='locator-locator-path-absent'));
+ assert.ok(result.locator_resolutions.some(row=>row.path==='/edges/0/locator'&&row.resolution.state==='blocked'));
+});
+
+test('node witness locator resolution failure blocks the whole resolved graph',async()=>{
+ const {compileResolvedModuleEvidenceGraph}=await import('../build/module-evidence-graph.js');
+ const {createHash}=await import('node:crypto');
+ const source=Buffer.from(JSON.stringify({components:{U1:{ref:'U1',pins:{'1':'VIN'}},U2:{ref:'U2'}},nets:[{name:'VIN'}],ports:[{name:'VIN_IN'}],attestations:{snapshot:{id:'snap:one'}}}));
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const entry={path:'design/project.json',bytes:source.length,sha256:sha(source)};
+ const inventory={snapshot:structuredClone(snapshot),coverage:'complete',entries:[entry],inventory_sha256:sha(Buffer.from(JSON.stringify([entry])))};
+ const input=sourceGraph();
+ for(const node of input.nodes) node.locator.artifact_sha256=entry.sha256;
+ input.witnesses[0].locator.artifact_sha256=entry.sha256;
+ input.nodes[0].state='reviewed';input.nodes[0].witness=witness('review');
+ input.nodes[0].witness.locator.artifact_sha256=entry.sha256;
+ input.nodes[0].witness.locator.artifact_path='design/missing-node-witness.json';
+ const result=compileResolvedModuleEvidenceGraph(input,inventory,new Map([[entry.path,source]]));
+ assert.equal(result.state,'blocked');
+ assert.ok(result.blockers.some(row=>row.path==='/nodes/0/witness/locator'&&row.code==='locator-locator-path-absent'));
+ assert.ok(result.locator_resolutions.some(row=>row.path==='/nodes/0/witness/locator'&&row.resolution.state==='blocked'));
+});
+
+test('edge witness locator resolution failure blocks the whole resolved graph',async()=>{
+ const {compileResolvedModuleEvidenceGraph}=await import('../build/module-evidence-graph.js');
+ const {createHash}=await import('node:crypto');
+ const source=Buffer.from(JSON.stringify({components:{U1:{ref:'U1',pins:{'1':'VIN'}},U2:{ref:'U2'}},nets:[{name:'VIN'}],ports:[{name:'VIN_IN'}],attestations:{snapshot:{id:'snap:one'}}}));
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const entry={path:'design/project.json',bytes:source.length,sha256:sha(source)};
+ const inventory={snapshot:structuredClone(snapshot),coverage:'complete',entries:[entry],inventory_sha256:sha(Buffer.from(JSON.stringify([entry])))};
+ const input=linkGraph();
+ for(const node of input.nodes) node.locator.artifact_sha256=entry.sha256;
+ input.edges.forEach(edge=>edge.locator.artifact_sha256=entry.sha256);
+ input.witnesses[0].locator.artifact_sha256=entry.sha256;
+ input.edges[0].state='reviewed';input.edges[0].witness=witness('review');
+ input.edges[0].witness.locator.artifact_sha256=entry.sha256;
+ input.edges[0].witness.locator.artifact_path='design/missing-edge-witness.json';
+ const result=compileResolvedModuleEvidenceGraph(input,inventory,new Map([[entry.path,source]]));
+ assert.equal(result.state,'blocked');
+ assert.ok(result.blockers.some(row=>row.path==='/edges/0/witness/locator'&&row.code==='locator-locator-path-absent'));
+ assert.ok(result.locator_resolutions.some(row=>row.path==='/edges/0/witness/locator'&&row.resolution.state==='blocked'));
+});
