@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-SHTC3-ENET-IDENTITY-RECHECK",
+  "title": "M4.1-A1：SHTC3 历史网表字节身份复查",
+  "date": "2026-12-17",
+  "status": "blocked",
+  "scope": "只读复查当前开发 worktree 的 .runtime 内 ENET 工件，验证是否存在与 SHTC3 历史网表 SHA-256 相同的文件；不把其他工程网表替代为 SHTC3 来源，不运行或写入 EDA。",
+  "work_completed": [
+    "重新递归盘点当前 D 盘工作树 .runtime 中所有普通 .enet 文件，逐个重算 SHA-256 与长度。",
+    "共盘点 12 个 .enet 文件；没有一个文件与已有 SHTC3 历史记录的网表摘要匹配。逐文件清单和摘要保存在 D 盘本地私有证据文件 .runtime/m41-a1-shtc3-enet-hash-inventory-20261217.json，未纳入公开仓库。",
+    "沿用 2026-12-15 来源网表绑定审计结论：现有 SHTC3 完整快照不含可验证的同修订原始网表，不能将 OpenBattery Hub 或其他项目的 ENET 替代为 SHTC3 电气证据。"
+  ],
+  "problems": [
+    "SHTC3 来源修订和发布时间仍未知，历史 ENET 摘要未在当前运行目录文件中找到；快照与历史网表之间没有同修订绑定。",
+    "本地运行目录盘点范围不能证明其他未提供位置不存在原始 ENET，也不能认证历史来源、许可或工程修订。"
+  ],
+  "solutions": [
+    "只报告本地实际盘点范围和逐字节摘要比较结果；缺少命中时保持 blocked/unknown，不用同名网络、几何关系、其他项目网表或模型推断补齐。",
+    "继续要求同一来源修订下的完整 EPRJ3/发布身份与官方原始 netlist 导出及可审计绑定；获得前不推进 A1.3 电气闭包或 M4.1-C 迁移。"
+  ],
+  "next_goals": [
+    "取得 SHTC3 原始开源项目准确链接及具体发布/提交修订，或由用户提供该修订的完整 EPRJ3 工程和原始官方网表导出。",
+    "验证快照身份、root hash、project/revision 与网表导出之间的同修订关系；通过后才逐器件、逐引脚、逐网端点建立模块内部网与外部边界。",
+    "继续在 A1 阻塞期间审查计划明确允许的离线 M4.1-B 观察/解析实现，不执行目标库写入，也不将其描述为目标依赖闭包通过。"
+  ],
+  "validation": [
+    "PowerShell 只读遍历工作树 .runtime 下的普通 *.enet 文件并逐个用 SHA-256 重算：12 个文件，历史摘要匹配数为 0。",
+    "本复查未启动 EasyEDA、未生成 ENET、未打开或写入用户工程、未运行 DRC/ERC、仿真或保存重开。",
+    "阶段反馈结构检查只验证报告格式；文件哈希盘点仅证明当前指定工作树运行目录的覆盖范围。"
+  ],
+  "remaining_limits": [
+    "此盘点仅覆盖当前 D 盘 worktree 的 .runtime 子树，不能证明未提供的其他目录、原始主机或上游公开来源中不存在所需网表。",
+    "SHTC3 的公开来源、具体修订、许可证、同修订网表、器件与 pin-to-pad 证据仍未闭合；A1.2 保持 blocked/unknown，整个 M4.1 未通过。",
+    "本地详细文件路径和逐文件摘要属于私有运行证据，保留在 D 盘 .runtime，未公开。"
+  ],
+  "research_basis": [
+    "DocEDA 提示来源定位应与电路拓扑分层关联；本复查只核对文件字节身份，没有从文档或图像识别拓扑。",
+    "Hardware Descriptions 提示保留来源结构与修订；本地摘要不认证外部发布修订。",
+    "blocked/unknown 与禁止跨项目替代为项目证据治理规则，不是论文性能或工程正确性结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/source-netlist-observation-v1.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1-SHTC3-SOURCE-NETLIST-BINDING.json",
+    "docs/progress/2026-12-15-M4.1-A1.5-SOURCE-EVIDENCE-RECONCILIATION.json",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/source-netlist-observation-v1.md"
+  ]
+}
