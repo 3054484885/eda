@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E11",
+  "title": "连接器接通后的正式导入准入审计",
+  "date": "2026-12-17",
+  "status": "blocked",
+  "scope": "只读核对 D 盘 easyeda-agent health 的 daemon、connector、窗口、工程上下文和宿主版本，并判断 OpenBattery 正式导入是否具备准入条件。",
+  "work_completed": [
+    "实测 easyeda health：daemon v1.18.0 在 127.0.0.1:60832 运行，CLI、daemon、connector 版本一致。",
+    "确认连接器已接通两个嘉立创 EDA 窗口，两个窗口均报告 schematic.v1 与 pcb.v1 能力。",
+    "确认两个窗口均报告工程名“毕业设计”和同一 projectUuid aa71cfb15cd54d79bc5a5aab7b16dc35。",
+    "确认实际宿主版本为 4.1.117.3627a1cf，而 M4.1 计划锁定版本为 4.1.128。",
+    "确认健康检查对多窗口给出 warn；本节点没有执行项目导入或任何工程写入。"
+  ],
+  "problems": [
+    "正式导入所需的宿主版本 4.1.128 尚未满足，当前连接窗口实际为 4.1.117。",
+    "两个窗口同时连接 daemon，写入目标存在路由歧义。",
+    "当前 health 工程是“毕业设计”，尚未导入 OpenBattery，不能作为来源工程验证。"
+  ],
+  "solutions": [
+    "将连接器状态从未接通更新为已接通，但保留多窗口路由和宿主版本阻塞，不把通道健康误判为工程准入。",
+    "要求正式导入前只保留单一目标窗口，并重新确认嘉立创 EDA 4.1.128 与匹配连接器。",
+    "继续遵守 project.import 后 project.find/project.open 回读、超时先查找而不盲重试的 typed action 顺序。"
+  ],
+  "next_goals": [
+    "准备并确认嘉立创 EDA 专业版 4.1.128 的单窗口、单工程、匹配连接器环境。",
+    "在新的 health 回执通过后，执行一次固定 OpenBattery EPRO2 的官方 project.import。",
+    "导入成功后绑定工程/page/PCB 身份、同会话 ENET、pin/net/pin-pad、保存关闭和独立进程回读。"
+  ],
+  "validation": [
+    "D 盘 easyeda-agent v1.18.0 的 easyeda health 已实际执行并保存完整输出。",
+    "health 返回 daemon ok、版本一致、宿主 V4 兼容检查 ok、project ok，但 connector 检查为两个窗口 warn。",
+    "本次运行没有 project.import、工程写入、保存关闭、独立进程回读或 DRC/ERC 执行。"
+  ],
+  "remaining_limits": [
+    "尚无 OpenBattery 的目标 EPRJ3、原生 ENET、逐器件/逐引脚/逐网络和 pin-pad 回读证据。",
+    "尚无 4.1.128 宿主版本的真实 health 回执。",
+    "M4.1-A1、M4.1-C、M4.1-D、M4.1-E 和 M4.1-F 仍不能标记为 validated。"
+  ],
+  "research_basis": [
+    "MuaLLM 的工具调用与调用后回读原则支持把 health、import、find、open 和内容验证分成不同证据步骤；本文不把论文当作宿主版本或工程正确性的证明。",
+    "Hardware Descriptions 的来源适配器分层原则支持分别记录 CLI、daemon、connector、宿主版本、窗口和工程身份；本节点仍是准入审计，不是工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/eda/host-connector-preflight-v1.md",
+    "docs/eda/daemon-live-preflight-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/m41-n1b-4e11-health-gate-v1.md",
+    "docs/eda/daemon-live-preflight-v1.md",
+    "docs/eda/host-connector-preflight-v1.md",
+    "adapters/jlceda/README.md",
+    "adapters/jlceda/src/owned-project-import-launch.ts"
+  ]
+}
