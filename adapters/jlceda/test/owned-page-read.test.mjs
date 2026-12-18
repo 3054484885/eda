@@ -392,6 +392,48 @@ test('scope sequence samples A, B, A serially in one project without certifying 
  assert.equal(result.engineering_verified,false);
 });
 
+function sameBoardScopeFixture(mode){
+ const f=scopeControlFixture(), b={...f.b,board_uuid:f.a.board_uuid,board_title:f.a.board_title,schematic_uuid:f.a.schematic_uuid};
+ const secondPage=f.project.data.pop().schematic.page[0];
+ f.project.data[0].schematic.page.push({...secondPage,parentSchematicUuid:b.schematic_uuid});
+ const anchors=[{designator:'R17',net:'LOCAL_A'},{designator:'C32',net:'LOCAL_B'}];
+ f.api.sch_PrimitiveComponent.getAll=async()=>[{}];
+ f.api.sch_Netlist.getNetlist=async()=>{
+  const second=f.calls.at(-1)===b.page_uuid;
+  const indices=mode==='board-wide'?[0,1]:[second&&mode!=='stale-middle'?1:0];
+  const components=Object.fromEntries(indices.map(i=>[`uid${i}`,{props:{Designator:anchors[i].designator},pinInfoMap:{'1':{net:anchors[i].net}}}]));
+  return JSON.stringify({projectId:f.a.project_uuid,components});
+ };
+ return {...f,b};
+}
+
+test('same-board nonempty pages retain distinct electrical anchors even when their counts match',async()=>{
+ const {api,calls,a,b}=sameBoardScopeFixture('page-local');
+ const r=await observeOwnedEnetContextSequence(api,[a,b],readOwnedPage);
+ assert.deepEqual(calls,[a.page_uuid,b.page_uuid,a.page_uuid]);
+ assert.equal(r.board_changed,false);
+ assert.deepEqual(r.observations.map(x=>[x.page_component_count,x.enet_component_count]),[[1,1],[1,1],[1,1]]);
+ assert.deepEqual(r.observations.map(x=>Object.values(JSON.parse(x.raw_enet).components)
+   .map(c=>[c.props.Designator,c.pinInfoMap['1'].net])),[[['R17','LOCAL_A']],[['C32','LOCAL_B']],[['R17','LOCAL_A']]]);
+ assert.notEqual(r.observations[0].raw_enet,r.observations[1].raw_enet);
+ assert.equal(r.first_page_exact_enet_repeat,true);
+ assert.equal(r.enet_page_scope,'unknown');
+ assert.equal(r.revision_authority,'unknown');
+});
+
+test('same-board board-wide or stale middle ENET remains diagnostic even with an exact A repeat',async()=>{
+ for(const mode of ['board-wide','stale-middle']){
+  const {api,a,b}=sameBoardScopeFixture(mode);
+  const r=await observeOwnedEnetContextSequence(api,[a,b],readOwnedPage);
+  assert.equal(r.observations[0].raw_enet,r.observations[1].raw_enet);
+  assert.equal(r.first_page_exact_enet_repeat,true);
+  assert.equal(r.enet_page_scope,'unknown');
+  assert.equal(r.revision_authority,'unknown');
+  assert.equal(r.design_write,'not-run');
+  assert.equal(r.engineering_verified,false);
+ }
+});
+
 test('scope sequence stops on wrong active page or wrong ENET project without a third sample',async()=>{
  for(const failure of ['active','enet']){
   const {api,calls,a,b}=scopeControlFixture();

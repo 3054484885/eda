@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-SAME-BOARD-CONTROLS",
+  "title": "同板 ENET 对照的回归验证",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "诊断夹具和拒绝过度推断的回归测试，未启动嘉立创宿主。",
+  "work_completed": [
+    "验证团队只读复核同项目、同板、同原理图的不同页可通过现有 A→B→A 诊断路径。",
+    "新增模拟用例：相同非零元件计数但拥有独立位号与网络、整板输出、B 页误返 A 的旧网表。"
+  ],
+  "problems": [
+    "计数一致、返回 A 后字节一致，均不足以区分页面网表、整板网表及 B 页旧数据。",
+    "H610 整体获取仍未完成；原始 PCB 分段请求获得 HTTP 206，但未闭合整件哈希。"
+  ],
+  "solutions": [
+    "保留原始样本和精确标记供逐页比对；对照序列继续返回范围与修订未知。",
+    "使用静态原始数据独立选取两页锚点；官方 Git blob 接口可分段重试，最终以完整文件长度和 blob SHA 为准。"
+  ],
+  "next_goals": [
+    "补齐固定提交的样本文件，落实大文件只读诊断边界；用真实宿主验证同板两页的双向锚点排除。",
+    "另行取得来源工件和宿主导出的共同修订凭据；A1 未通过前保持目标路径关闭。"
+  ],
+  "validation": [
+    "node --test adapters/jlceda/test/owned-page-read.test.mjs：31 项通过，包含两条新增同板用例。"
+  ],
+  "remaining_limits": [
+    "本轮无真实同板 ENET、无 PCB 完整回读、无修订见证。诊断输出不会生成正式回执。"
+  ],
+  "research_basis": [
+    "延续 DocEDA 原始记录与连接拓扑分开保留的设计原则；夹具仅验证项目接口行为。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "adapters/jlceda/src/owned-page-read.cts",
+    "docs/progress/2026-12-18-M4.1-A1-SAME-BOARD-ACQUISITION.md"
+  ]
+}
