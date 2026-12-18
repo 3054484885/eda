@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-PAGE2-HOST-COVERAGE",
+  "title": "第二张原理图宿主读取及覆盖缺口",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1；仅用冻结来源副本串行读取第二张原理图。",
+  "work_completed": [
+    "按固定清单校验 21 个文件；无并发宿主进程后，分别执行多单元与普通单页只读探针。",
+    "复核静态页视图：唯一 COMPONENT 引用 Drawing-Symbol_A4 图框，没有静态 WIRE 或 NET；将此事实与宿主查询分开记录。"
+  ],
+  "problems": [
+    "多单元入口因该页没有派生出的多单元器件组，返回 Scoped multiunit source identity and fixed verifier required。",
+    "普通入口通过活动页检查，到达 getAll(part, false)，随后返回 Nonempty component inventory required。该次未调用 getNetlist，不能据此声称 ENET 为空或完整。"
+  ],
+  "solutions": [
+    "保留两次退出和失败证据，保持导出范围未验证；不放宽普通读取、多单元或同修订的验收要求。",
+    "仅清理两个本次运行目录下 16 个空隔离子目录；保留观测、清单和运行输入。"
+  ],
+  "next_goals": [
+    "设计图框页的单独覆盖判据：复核宿主身份与图形/电气器件分类，并验证实际 ENET 导出范围，不以图框解释代替网表观测。",
+    "补足独立修订绑定与全工程覆盖；A1 未闭合前不进入目标库与写入。"
+  ],
+  "validation": [
+    "两次宿主均退出，退出码 95，无残留 PID；原来源及各自运行副本与采集清单一致。",
+    "私有 editor-observation.json 摘要：多单元 311da0ff8929c7696e559ce9285a5adc6767b27db0f7cf19dcc59117870e012a；普通 00b8f28e030fbece2623e9d0457198854338ea0dfb59f49042279d0241c4b0fc。",
+    "Python 全量回归运行 653 项，650 通过、3 跳过，无失败；该结果不替代宿主证据。"
+  ],
+  "remaining_limits": [
+    "没有第二页 ENET 或独立同修订见证；未执行目标工程创建、迁移、保存重开和 DRC。",
+    "原始工程及宿主输出留在本地，不随阶段报告发布。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层证据思路用于分别记录图框原子、宿主电气器件读数和拓扑导出；此节点没有复现论文模型或准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-18-M4.1-N1-PAGE2-PREFLIGHT.md",
+    "scripts/run-scoped-host-export.ps1",
+    "adapters/jlceda/src/owned-page-read.cts"
+  ]
+}
