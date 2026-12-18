@@ -15,7 +15,7 @@ const base = () => {
     artifact('pcb-page', 'pcb/PCB1.epcb2', 'PCB')
   ];
   const inventory = sourceArtifacts.map(({ locator: path, bytes, sha256 }) => ({ path, bytes, sha256 }))
-    .sort((a, b) => a.path.localeCompare(b.path));
+    .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   return {
     snapshot: { snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), inventory_sha256: sha(JSON.stringify(inventory)), inventory },
     authority: [{ evidence_id: 'auth-1', authority: 'host-readback', observed_value: 'rev-1', locator: 'host/revision', verification_state: 'observed' }],
@@ -132,3 +132,39 @@ test('source artifact bytes must match the frozen inventory even with a verified
   input.artifacts[0].sha256 = sha('other project bytes');
   assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked');
 });
+
+test('inventory digest uses ordinal UTF-16 paths including mixed case and non-ASCII', () => {
+  const input = base();
+  const rows = new Map(input.snapshot.inventory.map(row => [row.path, row]));
+  const expectedPaths = ['P.eprj3', 'Z.txt', 'a.txt', 'pcb/PCB1.epcb2', 'sch/P1.esch2', '\u00e9.txt', '\ud83d\ude00.txt', '\uff3a.txt'];
+  const ordered = expectedPaths.map(path => rows.get(path) ?? {path, bytes: 0, sha256: sha('')});
+  input.snapshot.inventory = [...ordered].reverse();
+  input.snapshot.inventory_sha256 = sha(JSON.stringify(ordered));
+  const result = verifyIndependentRevisionWitness(input, verifying());
+  assert.equal(result.statuses.inventory, 'verified');
+  assert.equal(result.state, 'verified');
+  assert.deepEqual(input.snapshot.inventory.map(row => row.path), [...expectedPaths].reverse());
+});
+
+for (const [authority, state, status] of [
+  ['caller', 'observed', 'unsupported'],
+  ['updateTime', 'observed', 'unsupported'],
+  ['host-readback', 'unknown', 'unknown'],
+  ['project-revision', 'blocked', 'unknown'],
+  ['source-commit', undefined, 'unknown'],
+]) {
+  test(`authority ${authority}/${state} is rejected before the verifier`, () => {
+    const input = base();
+    input.authority[0].authority = authority;
+    input.authority[0].verification_state = state;
+    let calls = 0;
+    const result = verifyIndependentRevisionWitness(input, {verify: () => {
+      calls++;
+      return {status: 'verified', reason: 'test double only'};
+    }});
+    assert.equal(calls, 0);
+    assert.equal(result.state, 'blocked');
+    assert.equal(result.checks.authority, false);
+    assert.equal(result.statuses['authority:auth-1'], status);
+  });
+}

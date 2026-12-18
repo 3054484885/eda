@@ -70,6 +70,8 @@ const SHA256 = /^[0-9a-f]{64}$/i;
 const stableDigest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const validSha = (value: unknown): value is string => typeof value === 'string' && SHA256.test(value);
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const ordinal = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
+const revisionAuthorities = new Set<unknown>(['source-commit', 'project-revision', 'host-readback']);
 
 /**
  * Independent A1.2 verifier port. It recomputes structural bindings and calls
@@ -100,7 +102,8 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   if (invalidInventoryRow) {
     blockers.push('inventory contains invalid or duplicate row'); statuses.inventory = 'failed';
   } else {
-    const inventoryDigest = stableDigest(snap.inventory.map(row => ({ path: row.path, bytes: row.bytes, sha256: row.sha256 })).sort((a, b) => a.path.localeCompare(b.path)));
+    // Match source-project's UTF-16 path ordering independent of locale.
+    const inventoryDigest = stableDigest(snap.inventory.map(row => ({ path: row.path, bytes: row.bytes, sha256: row.sha256 })).sort((a, b) => ordinal(a.path, b.path)));
     if (!validSha(snap.inventory_sha256) || inventoryDigest !== snap.inventory_sha256.toLowerCase()) {
       blockers.push('inventory digest mismatch'); statuses.inventory = 'conflict';
     } else {
@@ -120,12 +123,28 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   }
 
   const authorityById = new Map<string, RevisionAuthorityObservation>();
+  const rejectedAuthority = new Map<string, {status: IndependentStatus; reason: string}>();
   for (const authority of input.authority) {
     if (!nonempty(authority?.evidence_id) || !nonempty(authority.observed_value) || !nonempty(authority.locator)) {
       blockers.push('authority observation identity or locator is invalid');
       continue;
     }
-    if (authorityById.has(authority.evidence_id)) blockers.push(`duplicate authority evidence ${authority.evidence_id}`);
+    const id = authority.evidence_id;
+    if (authorityById.has(id) || rejectedAuthority.has(id)) {
+      const reason = `duplicate authority evidence ${id}`;
+      blockers.push(reason);
+      authorityById.delete(id);
+      rejectedAuthority.set(id, {status: 'conflict', reason});
+      continue;
+    }
+    const recognized = revisionAuthorities.has(authority.authority);
+    if (!recognized || authority.verification_state !== 'observed') {
+      const status = recognized ? 'unknown' : 'unsupported';
+      const reason = `authority evidence ${id} is ${recognized ? 'not observed' : 'an unsupported authority kind'}`;
+      blockers.push(reason);
+      rejectedAuthority.set(id, {status, reason});
+      continue;
+    }
     authorityById.set(authority.evidence_id, authority);
   }
 
@@ -169,7 +188,7 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     const outcomes = new Map<string, { status: IndependentStatus; reason: string }>();
     for (const evidenceId of referencedAuthorityIds) {
       const authority = authorityById.get(evidenceId);
-      const outcome = authority ? verifier.verify(authority, run) : { status: 'unknown' as const, reason: 'authority observation unavailable' };
+      const outcome = authority ? verifier.verify(authority, run) : rejectedAuthority.get(evidenceId) ?? { status: 'unknown' as const, reason: 'authority observation unavailable' };
       outcomes.set(evidenceId, outcome);
       statuses[`authority:${evidenceId}`] = outcome.status;
       if (outcome.status !== 'verified') {
