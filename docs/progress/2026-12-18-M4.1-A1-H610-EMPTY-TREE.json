@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-H610-EMPTY-TREE",
+  "title": "H610 宿主页归属失败定位为空树",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2 的只读 H610 同板对照；保持 A1/E6 门禁。",
+  "work_completed": [
+    "宿主适配子代理增加受限计数诊断，证据审计子代理复核历史运行；主代理在 D 盘隔离宿主串行复跑。",
+    "记录就绪阶段读取次数、匹配分类和树结构计数，只输出摘要；保留唯一页归属要求。"
+  ],
+  "problems": ["H610 在 A-first 的第 10 次工程树读取时返回零个顶层节点，零匹配，摘要没有截断。没有读到板或页，无法判断稍后是否出现。"],
+  "solutions": ["用匹配分类和节点计数区分空树与多匹配；在页面打开前安全停止，保留原件和隔离副本。"],
+  "next_goals": ["用固定超时做显式 waitForReady 前后树对照；只有重新证明页归属后才继续同板 ENET。", "取得可独立核验的同修订依据后再审查 A1。"],
+  "validation": ["TypeScript 构建通过；页面回读相关 34 项通过，含零匹配、多匹配和不泄出原始树的回归。", "真实运行退出 95，原件与副本各自前后清单相等，未发现残留进程。"],
+  "remaining_limits": ["未观察到 H610 waitForReady 前后的变化，未导出 ENET，未验证 PCB 语义或同修订权威。"],
+  "research_basis": ["宿主接入诊断沿用证据身份与拓扑分离；没有复现论文模型。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/test/owned-page-membership-diagnostic.test.mjs", "docs/progress/2026-12-18-M4.1-A1-H610-HOST-MEMBERSHIP.md"]
+}

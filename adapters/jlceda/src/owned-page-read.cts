@@ -47,6 +47,68 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     board?.itemType === 'Board' && Array.isArray(board.schematic?.page)
       ? board.schematic.page.filter((page: any) => page?.itemType === 'Schematic Page' && page.uuid === request.page_uuid).map((page: any) => ({board, page}))
       : []);
+  const pageMembershipFailure = (data: any[], matches: number, phase: 'readiness' | 'context', reads: number) => {
+    const prefix = 'Page membership missing or ambiguous';
+    if (!options.scopeControl) return new Error(prefix);
+    // Keep failure details safe to carry across the renderer boundary. This only
+    // describes shapes and exact-ID equality; nothing here can qualify a page.
+    const limit = 256;
+    const counts = {
+      entries: Math.min(data.length, limit), boards: 0, board_uuid_matches: 0,
+      page_uuid_on_board: 0, schematic_object: 0, schematic_array: 0,
+      schematic_missing: 0, schematic_other: 0, schematic_uuid_matches: 0,
+      page_uuid_on_schematic: 0, page_array: 0, page_object: 0,
+      page_missing: 0, page_other: 0, pages_alias_array: 0,
+      array_entries: 0, typed_pages: 0, page_uuid_on_page: 0,
+      page_uuid_on_untyped_page: 0, page_uuid_on_alias_page: 0,
+    };
+    const isObject = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v);
+    let truncated = data.length > limit;
+    let pageBudget = limit;
+    for (const entry of data.slice(0, limit)) {
+      if (entry?.itemType !== 'Board') continue;
+      counts.boards++;
+      if (entry.uuid === boardUuid) counts.board_uuid_matches++;
+      if (entry.uuid === request.page_uuid) counts.page_uuid_on_board++;
+      const schematic = entry.schematic;
+      if (!isObject(schematic)) {
+        if (Array.isArray(schematic)) counts.schematic_array++;
+        else if (schematic == null) counts.schematic_missing++;
+        else counts.schematic_other++;
+        continue;
+      }
+      counts.schematic_object++;
+      if (schematicUuid !== undefined && schematic.uuid === schematicUuid) counts.schematic_uuid_matches++;
+      if (schematic.uuid === request.page_uuid) counts.page_uuid_on_schematic++;
+      const entries = schematic.page;
+      if (Array.isArray(entries)) {
+        counts.page_array++;
+        if (entries.length > pageBudget) truncated = true;
+        for (const page of entries.slice(0, pageBudget)) {
+          pageBudget--;
+          counts.array_entries++;
+          if (page?.itemType === 'Schematic Page') counts.typed_pages++;
+          if (page?.uuid === request.page_uuid) {
+            if (page.itemType === 'Schematic Page') counts.page_uuid_on_page++;
+            else counts.page_uuid_on_untyped_page++;
+          }
+        }
+      } else if (isObject(entries)) {
+        counts.page_object++;
+      } else if (entries == null) counts.page_missing++;
+      else counts.page_other++;
+      if (Array.isArray(schematic.pages)) {
+        counts.pages_alias_array++;
+        if (schematic.pages.length > pageBudget) truncated = true;
+        for (const page of schematic.pages.slice(0, pageBudget)) {
+          pageBudget--;
+          if (page?.uuid === request.page_uuid) counts.page_uuid_on_alias_page++;
+        }
+      }
+    }
+    return new Error(`${prefix}; tree_diagnostic=${JSON.stringify({version:1,phase,reads,
+      match_state:matches === 0 ? 'none' : 'multiple', counts, truncated})}`);
+  };
   const checkBoard = (current: any) => {
     if (boardUuid === undefined) return;
     if (current?.uuid !== request.project_uuid || current.itemType !== 'Project' || !Array.isArray(current.data))
@@ -54,7 +116,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     const boards = current.data.filter((board: any) => board?.itemType === 'Board');
     const matches = boards.filter((board: any) => board.uuid === boardUuid);
     const memberships = pageMemberships(current.data);
-    if (memberships.length !== 1) throw new Error('Page membership missing or ambiguous');
+    if (memberships.length !== 1) throw pageMembershipFailure(current.data, memberships.length, 'context', 1);
     const {board, page} = memberships[0]!;
     if (hasManifestContext) {
       const schematic = board.schematic;
@@ -80,6 +142,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   let project = copy(await api.dmt_Project.getCurrentProjectInfo());
   if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Project identity mismatch');
+  let readinessReads = 1;
   // Initial project title may precede tree population. Poll reads, never reopen.
   for (let attempt = 0; attempt < 10; attempt++) {
     if (project.uuid !== request.project_uuid) throw new Error('Project identity changed during tree readiness');
@@ -87,10 +150,12 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     if (attempt < 9) {
       await new Promise(resolve => setTimeout(resolve, 200));
       project = copy(await api.dmt_Project.getCurrentProjectInfo());
+      readinessReads++;
       if (!Array.isArray(project?.data)) throw new Error('Project tree missing during readiness');
     }
   }
-  if (pageMemberships(project.data).length !== 1) throw new Error('Page membership missing or ambiguous');
+  const readyMemberships = pageMemberships(project.data);
+  if (readyMemberships.length !== 1) throw pageMembershipFailure(project.data, readyMemberships.length, 'readiness', readinessReads);
   checkBoard(project);
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw new Error('Project not ready');
   const tab = await api.dmt_EditorControl.openDocument(request.page_uuid);
