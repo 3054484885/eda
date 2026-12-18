@@ -183,3 +183,13 @@ test('request URL observation strips query and rejects malformed input',()=>{
   assert.equal(isRelevantDiagnosticUrl(null),false);
   assert.equal(sanitizeObservedRequestUrl('x'.repeat(4097)),null);
 });
+
+test('PCB pin supervisor identity is mandatory only on the pin route', () => {
+  const {validatePinSupervisorRunId} = require('../build/owned-host-probe.cjs');
+  const run = '145c8eb2-1470-45aa-8365-c472fb39e784';
+  assert.equal(validatePinSupervisorRunId(true, run), run);
+  assert.equal(validatePinSupervisorRunId(false, undefined), undefined);
+  for (const invalid of [undefined, '', 'legacy-run', run.toUpperCase(), run + '\n'])
+    assert.throws(() => validatePinSupervisorRunId(true, invalid), /required only in dedicated pin mode/);
+  assert.throws(() => validatePinSupervisorRunId(false, run), /required only in dedicated pin mode/);
+});

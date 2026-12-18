@@ -110,7 +110,7 @@ if($exeSha -cne $ExecutableSha256 -or
  $runtimePackage.main -cne 'probe-built.cjs' -or [IO.File]::ReadAllText($bootstrap).Replace("`r`n","`n") -cne $expectedBootstrap -or
  (Test-Path -LiteralPath (Join-EvidencePath $runtime 'resources/app.asar' -MayBeMissing))){throw 'Unexpected private runtime identity'}
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
-$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','source-project.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
+$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','source-project.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
  Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot $_) -Algorithm SHA256 | Select-Object Path,Hash
 }
 if($pinMode){
@@ -174,6 +174,7 @@ try {
  $env:EDA_OWNED_PROBE_MODULE=Join-EvidencePath $buildRoot 'owned-host-probe.cjs'
  $runId=[guid]::NewGuid().ToString('D')
  $env:EDA_OWNED_SUPERVISOR_RUN_ID=if($pinMode){$null}else{$runId}
+ $env:EDA_OWNED_PIN_SUPERVISOR_RUN_ID=if($pinMode){$runId}else{$null}
  $env:EDA_OWNED_ENGINE=$engine
  Write-Json (Join-Path $run 'build-identity.json') ([ordered]@{adapter=$build;executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=(Get-FileHash -LiteralPath $bootstrap).Hash.ToLowerInvariant()})
  $argv=@('--user-data-dir="'+(Join-EvidencePath $run 'userData')+'"','--crash-dumps-dir="'+(Join-EvidencePath $run 'crashDumps')+'"','--log-file="'+(Join-EvidencePath $run 'logs/chromium.log' -MayBeMissing)+'"','--no-first-run','--disable-breakpad')
@@ -206,7 +207,7 @@ try {
  if($pinMode){
   $preflight=$probe.scoped_pcb_pin_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
   $handshake=$editor.handshake; $payload=$handshake.payload
-  if($probe.pid -ne $p.Id -or $probe.mode -cne 'pcb-pin-selection' -or $probe.engine_sha256 -cne $engineSha -or
+  if($probe.pid -ne $p.Id -or $probe.pin_supervisor_run_id -cne $runId -or $probe.mode -cne 'pcb-pin-selection' -or $probe.engine_sha256 -cne $engineSha -or
      $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
      $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
      $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.manifest_board_uuid -cne $board -or

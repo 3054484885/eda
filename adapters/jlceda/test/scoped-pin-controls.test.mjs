@@ -107,7 +107,7 @@ function replayFixture() {
     before:{original:files(),copy:files()}, after:{original:'equal',copy:'equal',original_error:null,copy_error:null,original_inventory:files(),copy_inventory:files()},
     build:{engine_sha256:expected.engineSha},
     supervisor:{...run, status:'scoped-pcb-pin-selection-observed', process_exit_code:0, project_bytes_unchanged:true, engineering_verified:false,pin_pad_authority:'unknown'},
-    probe:{pid:run.pid, mode:'pcb-pin-selection',engine_sha256:expected.engineSha,status:'probe-operations-returned',host_started:true,design_write:'not-run',project_bytes_unchanged:true,
+    probe:{pid:run.pid, pin_supervisor_run_id:run.supervisor_run_id, mode:'pcb-pin-selection',engine_sha256:expected.engineSha,status:'probe-operations-returned',host_started:true,design_write:'not-run',project_bytes_unchanged:true,
       host_observation:{active_before:true,reused:false,active_after_dispose:false,editor:{window_destroyed:true,renderer_id:7,session_id:sessionId,handshake}},
       project_files:{before:files(),after:files()}, scoped_pcb_pin_preflight:{inventory_sha256:inventorySha,inventory:structuredClone(inventory),
         selected:{manifest_board_uuid:board,pcb_uuid:payload.board_uuid,path:inventory[0].path,sha256:inventory[0].sha256}}}};
@@ -132,6 +132,8 @@ test('matching raw frame preserves an inconclusive control outcome', () => {
 
 for (const [label, edit, reason] of [
   ['cross-run lifecycle', ({input}) => {input.lifecycle.supervisor_run_id = 'b'.repeat(36);}, /lifecycle/],
+  ['probe from a different run despite reusing the PID', ({input}) => {input.probe.pin_supervisor_run_id = '145c8eb2-1470-45aa-8365-c472fb39e784';}, /preflight/],
+  ['probe without the pin run ID', ({input}) => {delete input.probe.pin_supervisor_run_id;}, /preflight/],
   ['pending process', ({input}) => {input.lifecycle.possible_residual_pids.push(124);}, /lifecycle/],
   ['authority promotion', ({input}) => {input.supervisor.engineering_verified = true;}, /supervisor/],
   ['preflight board substitution', ({input}) => {input.probe.scoped_pcb_pin_preflight.selected.manifest_board_uuid = 'other';}, /preflight/],

@@ -179,6 +179,14 @@ export function configureOwnedTraceLog(root: string, configPath: string, request
   fs.writeFileSync(canonicalConfig, JSON.stringify(config, null, 2) + '\n');
   return true;
 }
+/** Distinct from the page-export identity, which activates the ENET receipt path. */
+export function validatePinSupervisorRunId(isPinSelection: boolean, value: string | undefined) {
+  const valid = typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value);
+  if (isPinSelection ? !valid : value !== undefined)
+    throw Error('PCB pin supervisor run ID is required only in dedicated pin mode');
+  return value;
+}
+
 export async function inspectHost(root: string, host: Host, extra?: () => Promise<unknown>, progress: (step: string) => void = () => {}, observation: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   observation.active_before = host.isActive(); observation.reused = host.reused;
   let primary: unknown;
@@ -243,6 +251,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
   if (supervisorRunId !== undefined && (mode !== 'page-readonly' || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
+  const pinSupervisorRunId = validatePinSupervisorRunId(isPinSelection, process.env.EDA_OWNED_PIN_SUPERVISOR_RUN_ID);
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
   if(multiunitContract!==undefined && (multiunitContract!=='scoped-multiunit-page-read-v1'||mode!=='page-readonly'||!board_uuid||!inventory_sha256))
@@ -321,6 +330,7 @@ export async function runOwnedHostProbe(): Promise<void> {
     mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport ? 'unknown' : 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
+  if (pinSupervisorRunId !== undefined) report.pin_supervisor_run_id = pinSupervisorRunId;
   // An owned editor window may be destroyed before asynchronous backend cleanup.
   // Keep this application alive until the supervisor's explicit quit below.
   if (mode === 'editor-readonly' || page || pinSelection || isProjectImport) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});

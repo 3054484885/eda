@@ -44,3 +44,4 @@ node adapters/jlceda/build/scoped-pin-controls-replay-cli.js $runDir $referenceR
 ```
 
 复核比对启动、退出、监督状态、源码和副本的六份前后清单，以及 renderer 原始 JSON 帧与解包副本。已有监督失败回执、文件或帧不一致会拒绝；材料一致但选择未达到五组预期时输出 `controls-inconclusive`。只有三次正向命中各自的独立组件焊盘、两次 U1/1 命中同一焊盘、缺失脚返回空选择且清单无该编号，才输出 `controls-consistent`。这项离线复核不会认证运行记录作者，也不会证明宿主 ID 与源 PIN/PAD locator 的对应关系；两个状态都保留 `engineering_verified:false`、`source_authenticated:false` 和 `pin_pad_authority:"unknown"`。
+逐脚探针使用专用 `pin_supervisor_run_id`。它必须由本次启动传入，并与启动、退出和监督回执的 `supervisor_run_id` 相同；PID 相同无法代替这个检查。缺少该字段的旧探针记录可人工诊断，不进入新版独立复核。逐脚探针采用独立的启动变量，限定原理图页的 ENET 导出也沿用原来的变量与处理分支。

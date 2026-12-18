@@ -50,7 +50,7 @@ export function replayRa6e2Pcb2PinControls(input: {
   const host = object(probe.host_observation), editor = object(host.editor);
   const preflight = object(probe.scoped_pcb_pin_preflight), selected = object(preflight.selected);
   const projectFiles = object(probe.project_files);
-  if (probe.pid !== pid || probe.mode !== 'pcb-pin-selection' || probe.engine_sha256 !== expected.engineSha ||
+  if (probe.pid !== pid || probe.pin_supervisor_run_id !== runId || probe.mode !== 'pcb-pin-selection' || probe.engine_sha256 !== expected.engineSha ||
       probe.status !== 'probe-operations-returned' || probe.host_started !== true || probe.design_write !== 'not-run' ||
       probe.project_bytes_unchanged !== true || host.active_before !== true || host.reused !== false ||
       host.active_after_dispose !== false || editor.window_destroyed !== true || !positiveInt(editor.renderer_id) ||
