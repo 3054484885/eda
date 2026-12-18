@@ -360,3 +360,47 @@ test('empty-page diagnostics fail on context drift without retaining ENET metada
     assert.equal(exports,at==='before'?0:1);
   }
  });
+
+const {observeOwnedEnetContextSequence}=createRequire(import.meta.url)('../build/owned-page-read.cjs');
+function scopeControlFixture(){
+ const f=manifestFixture(true), a=manifestRequest;
+ const b={...a, board_uuid:'1'.repeat(16), board_title:'Second', schematic_uuid:'2'.repeat(16),page_uuid:'3'.repeat(16)};
+ const other=structuredClone(f.project.data[0]);
+ Object.assign(other,{name:b.board_title,uuid:b.board_uuid});
+ Object.assign(other.schematic,{uuid:b.schematic_uuid,parentBoardName:b.board_title});
+ Object.assign(other.schematic.page[0],{uuid:b.page_uuid,parentSchematicUuid:b.schematic_uuid});
+ f.project.data.push(other);
+ let active;
+ f.api.dmt_EditorControl.openDocument=async id=>{f.calls.push(id);active=id;return `tab-${id}`;};
+ f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({uuid:active,parentProjectUuid:a.project_uuid,tabId:`tab-${active}`,documentType:1});
+ f.api.sch_PrimitiveComponent.getAll=async()=>active===a.page_uuid ? [{}] : [];
+ f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:a.project_uuid,components:active===a.page_uuid ? {c:{}} : {}});
+ return {...f,a,b};
+}
+
+test('scope sequence samples A, B, A serially in one project without certifying ENET scope',async()=>{
+ const {api,calls,a,b}=scopeControlFixture();
+ const result=await observeOwnedEnetContextSequence(api,[a,b],readOwnedPage);
+ assert.deepEqual(calls,[a.page_uuid,b.page_uuid,a.page_uuid]);
+ assert.deepEqual(result.observations.map(x=>[x.page_component_count,x.enet_component_count]),[[1,1],[0,0],[1,1]]);
+ assert.equal(result.first_page_exact_enet_repeat,true);
+ assert.equal(result.board_changed,true);
+ assert.equal(result.enet_page_scope,'unknown');
+ assert.equal(result.revision_authority,'unknown');
+ assert.equal(result.engineering_verified,false);
+});
+
+test('scope sequence stops on wrong active page or wrong ENET project without a third sample',async()=>{
+ for(const failure of ['active','enet']){
+  const {api,calls,a,b}=scopeControlFixture();
+  if(failure==='active'){
+   const get=api.dmt_SelectControl.getCurrentDocumentInfo;
+   api.dmt_SelectControl.getCurrentDocumentInfo=async()=>{const doc=await get();return calls.length===2 ? {...doc,uuid:a.page_uuid}:doc;};
+  }else{
+   const get=api.sch_Netlist.getNetlist;
+   api.sch_Netlist.getNetlist=async()=>calls.length===2 ? JSON.stringify({projectId:'wrong',components:{}}):get();
+  }
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),/Active context changed|ENET project identity/);
+  assert.deepEqual(calls,[a.page_uuid,b.page_uuid]);
+ }
+});

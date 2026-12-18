@@ -9,9 +9,11 @@ type Api = {
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
 type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
-export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}, verifyMultiunit?:VerifyMultiunit) {
-  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
+  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== 1))
+    throw new Error('Scope control cannot be combined with page acceptance options');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
     return JSON.parse(JSON.stringify(v));
@@ -27,6 +29,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (hasManifestContext && (boardUuid === undefined || !Object.hasOwn(request, 'board_title') || !Object.hasOwn(request, 'schematic_uuid') ||
       typeof boardTitle !== 'string' || !boardTitle.trim() || /[\x00-\x1f\x7f]/.test(boardTitle) || !identity(schematicUuid)))
     throw new Error('Manifest-bound page read requires exact board title and schematic identity');
+  if (options.scopeControl && !hasManifestContext) throw new Error('Scope control requires manifest-bound page context');
   const sourceIdentity=request.source_identity;
   if (Object.hasOwn(request,'source_identity') || verifyMultiunit !== undefined) {
     if (!sourceIdentity || typeof verifyMultiunit!=='function' || !hasManifestContext || Object.keys(options).length!==0 ||
@@ -104,6 +107,24 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     const after = await check();
     return {schema_version: 1, scope: 'archive-context-only', design_write: 'not-run', project, after, ...scopeFields(),
       netlist_scope: 'not-run', engineering_verified: false};
+  }
+  if (options.scopeControl) {
+    await check();
+    const parts = await api.sch_PrimitiveComponent.getAll('part', false);
+    if (!Array.isArray(parts)) throw new Error('Scope control component inventory unavailable');
+    const pageCount = parts.length;
+    await check();
+    const raw = await api.sch_Netlist.getNetlist('JLCEDA');
+    const after = await check();
+    if (typeof raw !== 'string' || raw.length > 4 * 1024 * 1024) throw new Error('Scope control ENET missing or over budget');
+    const envelope = JSON.parse(raw);
+    if (envelope?.projectId !== request.project_uuid || !envelope.components ||
+        typeof envelope.components !== 'object' || Array.isArray(envelope.components))
+      throw new Error('Scope control ENET project identity or inventory missing');
+    return {scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
+      project_uuid: request.project_uuid, schematic_uuid: schematicUuid, page_uuid: request.page_uuid, tab_id: after.tabId,
+      ...scopeFields(), page_component_count: pageCount, enet_component_count: Object.keys(envelope.components).length,
+      enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw};
   }
   const sample = async () => {
   const before = await check();
@@ -268,4 +289,28 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     return {...third,samples:[first,second,third],stability:'three-consecutive-empty-samples-equal',atomic_snapshot:false};
   }
   return {...second, samples: [first, second], stability: 'two-consecutive-samples-equal', atomic_snapshot: false};
+}
+
+export async function observeOwnedEnetContextSequence(api: Api, pages: readonly OwnedPageRequest[], read: typeof readOwnedPage) {
+  const [a,b] = pages;
+  if (pages.length !== 2 || !a || !b || a.project_uuid !== b.project_uuid || a.page_uuid === b.page_uuid ||
+      [a,b].some(p => !p.board_uuid || !p.board_title || !p.schematic_uuid || Object.hasOwn(p,'source_identity')))
+    throw new Error('Scope control requires two distinct manifest-bound pages from the same project');
+  const observations = [];
+  for (const page of [a,b,a]) {
+    const observation = await read(api, page, {scopeControl:true});
+    if (observation.scope !== 'enet-context-control-only' || !('raw_enet' in observation) ||
+        observation.project_uuid !== page.project_uuid || observation.board_uuid !== page.board_uuid ||
+        observation.schematic_uuid !== page.schematic_uuid || observation.page_uuid !== page.page_uuid)
+      throw new Error('Scope control observation identity mismatch');
+    observations.push(observation);
+  }
+  const [first,middle,last] = observations;
+  if (!first || !middle || !last || first.tab_id === middle.tab_id || middle.tab_id === last.tab_id)
+    throw new Error('Scope control tab identity ambiguous');
+  return {schema_version:1, scope:'enet-context-sequence-only', design_write:'not-run', engineering_verified:false,
+    project_uuid:a.project_uuid, board_changed:a.board_uuid !== b.board_uuid,
+    first_page_exact_enet_repeat:first.raw_enet === last.raw_enet,
+    first_page_count_repeat:first.page_component_count === last.page_component_count,
+    enet_page_scope:'unknown', revision_authority:'unknown', observations};
 }

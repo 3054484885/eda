@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-ENET-CONTEXT-SEQUENCE",
+  "title": "同一宿主页序列的 ENET 只读对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "E6 来源门禁的范围诊断；本检查点实现并测试固定序列的读取核心。",
+  "work_completed": [
+    "实现同一项目的 A→B→A 只读序列，验证 manifest 页板绑定与实际活动文档，在 ENET 调用前后检查上下文。",
+    "记录普通器件计数、ENET 组件计数、首尾 ENET 字符串是否完全相同，并单独标记是否切换了板。"
+  ],
+  "problems": [
+    "历史 35 对 0 来自两个独立宿主运行，不能区分上下文影响和跨运行差异。",
+    "现有案例的两页属于不同 PCB 板，单次跨板控制无法分别识别页作用域和板作用域。"
+  ],
+  "solutions": [
+    "保留私有 ENET 原始返回字符串供后续有界传输与独立摘要；读数不会产生正式回读回执，不提高既有门禁权限。",
+    "错活动页或错 ENET 项目立即停止序列；对照结果的范围与修订权威保持 unknown。"
+  ],
+  "next_goals": [
+    "把序列接入隔离监督器并为两个页分别绑定源清单、前后库存和同一会话标识。对照读取不能走原有单页回执验收。",
+    "现场执行 A→B→A。如需区分页与板，增加同一板的多页对照。并行查找可独立验证的同修订凭据。",
+    "本机 4.1.128 公共 API 声明明确区分编辑器文档就绪与原理图画布收敛。现场版在输出 ENET 前单独检查 waitForAllDocsConsistent，记录不支持和超时；画布收敛不是同修订凭据。"
+  ],
+  "validation": [
+    "TypeScript 编译通过，Node 全量测试 821 项通过；新增拟真宿主测试覆盖 1→0→1 和错页／错项目中途拒绝，共两个测试。",
+    "子代理只读审计严格见证合同，确认现有哈希和 Git 来源不替代宿主导出修订。",
+    "Python 全量回归运行 653 项，650 通过、3 跳过；反馈工具检查 249 份报告。",
+    "冻结来源清单确认 2 个板各有 1 个原理图页，当前样本无法提供同板多页对照。"
+  ],
+  "remaining_limits": [
+    "本次未接入生产宿主调用、未运行现场序列。字符串首尾相同不证明网表的电气完整性、作用域或共同修订。",
+    "A1 仍开放，目标库和目标项目未进入。原始工程、缓存和私有回执不在 Git 发布范围。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的图形与拓扑证据分离原则：活动页器件、ENET 投影与修订权威单独保留；未复现实验模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-page-read.cts",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/progress/2026-12-18-M4.1-A1-PAGE2-ENET-DIAGNOSTIC.md"
+  ]
+}
