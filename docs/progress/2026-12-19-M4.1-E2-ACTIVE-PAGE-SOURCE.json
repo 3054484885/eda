@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E2-ACTIVE-PAGE-SOURCE",
+  "title": "同一隔离宿主中的活动页源码与工程归档三方对照",
+  "date": "2026-12-19",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128，一个 RA6E2 诊断夹具原理图页，冻结源文件、一次活动页 getter、同次工程 EPRO2 归档。",
+  "work_completed": [
+    "新增显式 -ArchiveOnly -CapturePageSource：同一宿主调用中先确认活动页，读取官方 getDocumentSource 返回的字符串，再导出 EPRO2。监督器核对原始输入副本、进程回执和输出哈希。",
+    "实测活动页源码 15369 字节、EPRO2 746572 字节；选中页在磁盘、宿主、归档分别为 46、45、46 行记录，包含 DOCHEAD；三组有序正文均不相等。",
+    "对按类型和 ID 唯一配对的行，磁盘到宿主、磁盘到归档的五个固定标量 y 字段出现相同的 21 处符号反转；宿主到归档在已配对的可比较字段中无数值变化。归档仍有 ATTR、COMPONENT 载荷差异和 CANVAS、META、ELE_PLACEHOLDER 类型差异。"
+  ],
+  "problems": [
+    "同一次运行与页身份可以核验，不能证明它是不可变修订，也不能证明表示差异都是无害序列化。"
+  ],
+  "solutions": [
+    "限制活动页为 256 KiB UTF-8，固定标签身份并独立校验原始字节。三方比较要求实际文件与回执 SHA-256 一致，区分完整记录与载荷，私有工件不入 Git。"
+  ],
+  "next_goals": [
+    "扩展同板和跨板的活动页采集，核查哪些字段可做不丢失信息的跨表示映射；继续寻找独立不可变修订见证及与 ENET 等工件的绑定。"
+  ],
+  "validation": [
+    "TypeScript 构建通过；5 项归档适配测试、6 项 Python 对照测试通过。实际宿主退出码 0，源和运行副本各 22 个文件前后不变，宿主进程无残留。"
+  ],
+  "remaining_limits": [
+    "仅一张诊断页；未运行保存、重开、新进程回读、ERC、DRC、仿真或板级验收。仍缺 E3 权威修订证据，A1/E6 未通过。"
+  ],
+  "research_basis": [
+    "按 DocEDA 与 Hardware Descriptions 的分层和溯源思路隔离三份表示及其差异；未复制论文实验或宣称电气等价。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-18-M4.1-E2-ARCHIVE-BODY-AUDIT.md",
+    "docs/development/scoped-host-export-replay.md",
+    "scripts/audit_jlceda_archive_body.py",
+    "adapters/jlceda/src/owned-project-export.cts"
+  ]
+}

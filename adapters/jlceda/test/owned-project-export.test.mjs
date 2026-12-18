@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 const require=createRequire(import.meta.url);
-const {validateProjectExportRequest,validateProjectExportResult}=require('../build/owned-project-export.cjs');
+const {exportOwnedProjectArchive,validateProjectExportRequest,validateProjectExportResult}=require('../build/owned-project-export.cjs');
 
 const page={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)};
 const request={schema_version:1,kind:'owned-project-export-request',page,maxBytes:32};
@@ -52,4 +53,30 @@ test('only archive-only requests can use the 768 KiB cap',()=>{
  assert.throws(()=>validateProjectExportRequest(larger,page));
  assert.deepEqual(validateProjectExportRequest({...larger,archiveOnly:true},page),{...larger,archiveOnly:true});
  assert.throws(()=>validateProjectExportRequest({...larger,archiveOnly:true,maxBytes:larger.maxBytes+1},page));
+});
+
+test('page source follows pinned active tab and preserves UTF-8 bytes',async()=>{
+ const scoped={...request,archiveOnly:true,capturePageSource:true};
+ assert.deepEqual(validateProjectExportRequest(scoped,page),scoped);
+ assert.throws(()=>validateProjectExportRequest({...request,capturePageSource:true},page));
+ const text='\ufeff源\r\n';
+ let reads=0,exports=0,tabReads=0,drift=false;
+ const api={dmt_SelectControl:{getCurrentDocumentInfo:async()=>{
+   tabReads++;return {...valid.before,...(drift&&tabReads===2?{tabId:'wrong'}:{})};
+ }},sys_FileManager:{getDocumentSource:async()=>{reads++;return text;},getProjectFileByProjectUuid:async()=>{
+   exports++;return new File(['abc'],'project.epro2');
+ }}};
+ const hit=await exportOwnedProjectArchive(api,scoped);
+ assert.equal(reads,1);assert.equal(exports,1);assert.equal(tabReads,3);
+ assert.equal(Buffer.from(hit.page_source.base64,'base64').toString(),text);
+ hit.file.sha256=valid.file.sha256;
+ hit.page_source.sha256=createHash('sha256').update(text).digest('hex');
+ assert.equal(validateProjectExportResult(hit,scoped).toString(),'abc');
+ assert.throws(()=>validateProjectExportResult({...hit,page_source:{...hit.page_source,sha256:'0'.repeat(64)}},scoped));
+ tabReads=0;drift=true;
+ const stale=await exportOwnedProjectArchive(api,scoped);
+ assert.equal(stale.status,'incomplete');assert.match(stale.error,/tab changed/);assert.equal(exports,1);
+ api.sys_FileManager.getDocumentSource=async()=> '界'.repeat(90000);
+ const oversized=await exportOwnedProjectArchive(api,scoped);
+ assert.equal(oversized.status,'incomplete');assert.match(oversized.error,/UTF-8 budget/);assert.equal(exports,1);
 });

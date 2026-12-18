@@ -1,10 +1,11 @@
 from pathlib import Path
+import hashlib
 import json
 import tempfile
 import unittest
 import zipfile
 
-from scripts.audit_jlceda_archive_body import _documents, audit
+from scripts.audit_jlceda_archive_body import _documents, audit, audit_live_page
 
 
 def row(kind, value, **extra):
@@ -78,3 +79,23 @@ class ArchiveBodyAuditTest(unittest.TestCase):
         self.assertTrue(audit(self.archive, self.root)['documents'][0]['ordered_body_shell_and_payloads_equal'])
         self.save(self.head + tombstone + b'null|\n')
         self.assertFalse(audit(self.archive, self.root)['documents'][0]['ordered_body_payloads_equal'])
+
+    def test_three_way_comparison_requires_pinned_bytes_and_page(self):
+        self.save(self.head + self.second)
+        disk = self.root / 's.esch2'
+        active = self.root / 'active-page.txt'
+        active.write_bytes(self.head.replace(b'before', b'active') + self.first + self.second)
+        digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        receipt = {'status': 'scoped-project-archive-and-page-source-observed', 'project_bytes_unchanged': True,
+                   'engineering_verified': False, 'revision_authority': 'unknown', 'process_exit_code': 0,
+                   'page_uuid': 'synthetic-page', 'archive_sha256': digest(self.archive),
+                   'archive_bytes': self.archive.stat().st_size, 'source_page_file_sha256': digest(disk),
+                   'page_source_sha256': digest(active), 'page_source_bytes': active.stat().st_size}
+        report = audit_live_page(self.archive, disk, active, receipt)
+        self.assertEqual([p['ordered_body_payloads_equal'] for p in report['pairs']], [True, False, False])
+        self.assertFalse(report['pairs'][0]['raw_record_lines_equal'])
+        with self.assertRaisesRegex(ValueError, 'outside scope'):
+            audit_live_page(self.archive, disk, active, {**receipt, 'page_uuid': 'wrong-page'})
+        active.write_bytes(active.read_bytes() + b'\n')
+        with self.assertRaisesRegex(ValueError, 'bytes do not match'):
+            audit_live_page(self.archive, disk, active, receipt)

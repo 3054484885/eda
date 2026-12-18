@@ -102,7 +102,7 @@ def _diff_counts(delta):
     return dict(sorted(kinds.items()))
 
 
-def audit(archive, root):
+def _archive_member(archive):
     if archive.stat().st_size > LIMIT:
         raise ValueError('archive exceeds byte budget')
     archive_bytes = archive.read_bytes()
@@ -111,6 +111,11 @@ def audit(archive, root):
         if len(members) != 1 or members[0].file_size > LIMIT:
             raise ValueError('exactly one bounded EPRU member required')
         member = z.read(members[0])
+    return archive_bytes, member
+
+
+def audit(archive, root):
+    archive_bytes, member = _archive_member(archive)
     archived = _documents(member)
     sources = defaultdict(list)
     for path in sorted(root.rglob('*')):
@@ -158,11 +163,78 @@ def audit(archive, root):
                        'Unmatched payload counts are not deletion counts; changed values also contribute.'], 'documents': rows}
 
 
+def audit_live_page(archive, disk, live, receipt):
+    """Compare three receipt-bound byte streams without assigning revision authority."""
+    def read(path, limit):
+        with path.open('rb') as stream:
+            data = stream.read(limit + 1)
+        if not data or len(data) > limit:
+            raise ValueError('page comparison input outside byte budget')
+        return data
+
+    if (receipt.get('status') != 'scoped-project-archive-and-page-source-observed'
+            or receipt.get('project_bytes_unchanged') is not True
+            or receipt.get('engineering_verified') is not False
+            or receipt.get('revision_authority') != 'unknown'
+            or type(receipt.get('process_exit_code')) is not int or receipt['process_exit_code'] != 0):
+        raise ValueError('missing scoped comparison receipt')
+    archive_bytes, member = _archive_member(archive)
+    source_bytes, live_bytes = read(disk, LIMIT), read(live, 256 * 1024)
+    streams = {'archive': member, 'disk': source_bytes, 'live': live_bytes}
+    if (_digest(archive_bytes) != receipt.get('archive_sha256') or len(archive_bytes) != receipt.get('archive_bytes')
+            or _digest(source_bytes) != receipt.get('source_page_file_sha256')
+            or _digest(live_bytes) != receipt.get('page_source_sha256') or len(live_bytes) != receipt.get('page_source_bytes')):
+        raise ValueError('comparison bytes do not match receipt')
+    uuid = receipt.get('page_uuid')
+    if not isinstance(uuid, str) or not uuid:
+        raise ValueError('missing scoped page UUID')
+    blocks = {}
+    for label, data in streams.items():
+        docs = _documents(data)
+        rows = docs.get(('SCH_PAGE', uuid), [])
+        if len(rows) != 1 or (label == 'live' and set(docs) != {('SCH_PAGE', uuid)}):
+            raise ValueError(f'{label}: pinned page missing, ambiguous or outside scope')
+        blocks[label] = rows[0]
+    pairs = []
+    for a, b in (('disk', 'live'), ('live', 'archive'), ('disk', 'archive')):
+        left, right = blocks[a], blocks[b]
+        pairs.append({'from': a, 'to': b,
+                      'raw_record_lines_equal': [r[0] for r in left] == [r[0] for r in right],
+                      'ordered_body_shell_and_payloads_equal': _payload_rows(left, True) == _payload_rows(right, True),
+                      'ordered_body_payloads_equal': _payload_rows(left) == _payload_rows(right),
+                      'axis_field_diagnostic': _axis_evidence(left, right),
+                      'unmatched_from_payloads': _diff_counts(Counter(_payload_rows(left)) - Counter(_payload_rows(right))),
+                      'unmatched_to_payloads': _diff_counts(Counter(_payload_rows(right)) - Counter(_payload_rows(left)))})
+    return {'schema_version': 1, 'kind': 'jlceda-scoped-page-source-comparison', 'page_uuid': uuid,
+            'revision_authority': 'unknown', 'engineering_verified': False,
+            'archive_sha256': _digest(archive_bytes),
+            'representations': {k: {'container_sha256': _digest(v), 'container_bytes': len(v),
+                                     'page_records': len(blocks[k])} for k, v in streams.items()},
+            'pairs': pairs}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
-    parser.add_argument('source_root', type=Path)
+    parser.add_argument('source_root', nargs='?', type=Path)
+    parser.add_argument('--live-page', type=Path)
+    parser.add_argument('--disk-page', type=Path)
+    parser.add_argument('--receipt', type=Path)
     args = parser.parse_args()
+    live_inputs = (args.live_page, args.disk_page, args.receipt)
+    if any(live_inputs):
+        if not all(live_inputs) or args.source_root is not None:
+            parser.error('--live-page, --disk-page and --receipt must be supplied together without source_root')
+        archive, live, disk, receipt_path = (p.resolve(strict=True) for p in (args.archive, *live_inputs))
+        if any(p.drive.casefold() != 'd:' or not p.is_file() for p in (archive, live, disk, receipt_path)):
+            parser.error('D: files required for live comparison')
+        if receipt_path.stat().st_size > 64 * 1024:
+            parser.error('receipt exceeds byte budget')
+        print(json.dumps(audit_live_page(archive, disk, live, _parse_json(receipt_path.read_text(encoding='utf-8'))),
+                         ensure_ascii=True, indent=2, allow_nan=False))
+        return
+    if args.source_root is None:
+        parser.error('source_root required for archive-only comparison')
     paths = (args.archive.resolve(strict=True), args.source_root.resolve(strict=True))
     if any(p.drive.casefold() != 'd:' for p in paths) or not paths[0].is_file() or not paths[1].is_dir():
         parser.error('D: archive file and source directory required')

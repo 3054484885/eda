@@ -17,6 +17,7 @@ param(
  [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
  [Parameter(ParameterSetName='Page')][switch]$ObserveProjectTree,
  [Parameter(ParameterSetName='Page')][switch]$ArchiveOnly,
+ [Parameter(ParameterSetName='Page')][switch]$CapturePageSource,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
@@ -32,6 +33,8 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
 }
 
 if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
+
+if($CapturePageSource -and !$ArchiveOnly){throw 'Page source capture requires ArchiveOnly'}
 
 if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
 
@@ -164,7 +167,7 @@ if($exeSha -cne $ExecutableSha256 -or
  $runtimePackage.main -cne 'probe-built.cjs' -or [IO.File]::ReadAllText($bootstrap).Replace("`r`n","`n") -cne $expectedBootstrap -or
  (Test-Path -LiteralPath (Join-EvidencePath $runtime 'resources/app.asar' -MayBeMissing))){throw 'Unexpected private runtime identity'}
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
-$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','project-inventory.js','source-project.js','source-snapshot.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
+$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','project-inventory.js','source-project.js','source-snapshot.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($ArchiveOnly){@('owned-project-export.cjs')}else{@()}) + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
  Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot $_) -Algorithm SHA256 | Select-Object Path,Hash
 }
 if($pinMode){
@@ -240,6 +243,7 @@ try {
  if($ArchiveOnly){
   $archiveRequest=[ordered]@{schema_version=1;kind='owned-project-export-request';archiveOnly=$true;maxBytes=786432;page=[ordered]@{project_uuid=$env:EDA_OWNED_PROJECT_UUID;page_uuid=$page}}
   $env:EDA_OWNED_PROJECT_REQUEST=Join-EvidencePath $run 'archive-request.json' -MayBeMissing
+  if($CapturePageSource){$archiveRequest.capturePageSource=$true}
   Write-Json $env:EDA_OWNED_PROJECT_REQUEST $archiveRequest
  }
  $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
@@ -333,9 +337,27 @@ try {
      $file.size -lt 1 -or $file.size -gt $archiveRequest.maxBytes -or $file.sha256 -cnotmatch '\A[0-9a-f]{64}\z'){throw 'Scoped archive receipt is missing or mismatched'}
   $bytes=[Convert]::FromBase64String($file.base64)
   if($bytes.Length -ne $file.size -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -cne $file.sha256){throw 'Scoped archive digest mismatch'}
+  $receipt=[ordered]@{status='scoped-project-archive-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;inventory_sha256=$preflight.inventory_sha256;archive_sha256=$file.sha256;archive_bytes=$file.size;project_bytes_unchanged=$true;revision_authority='unknown';engineering_verified=$false}
+  if($CapturePageSource){
+   $source=$archive.page_source
+   if(!$source -or $source.size -lt 1 -or $source.size -gt 262144 -or $source.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $source.base64 -isnot [string] -or $source.base64.Length -gt 349528){throw 'Scoped page source receipt is missing or mismatched'}
+   $sourceBytes=[Convert]::FromBase64String($source.base64)
+   if($sourceBytes.Length -ne $source.size -or [Convert]::ToBase64String($sourceBytes) -cne $source.base64 -or
+      [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($sourceBytes)).ToLowerInvariant() -cne $source.sha256){throw 'Scoped page source digest mismatch'}
+   $receipt.status='scoped-project-archive-and-page-source-observed'
+   $receipt.page_source_sha256=$source.sha256
+   $receipt.page_source_bytes=$source.size
+   $receipt.page_uuid=$page
+   $receipt.board_uuid=$board
+   $receipt.source_page_file_sha256=$preflight.selected.sha256
+  }elseif($archive.Contains('page_source')){throw 'Unexpected page source in archive receipt'}
   $out=[IO.File]::Open((Join-EvidencePath $run 'project-archive.epro2' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
   try{$out.Write($bytes)}finally{$out.Dispose()}
-  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{status='scoped-project-archive-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;inventory_sha256=$preflight.inventory_sha256;archive_sha256=$file.sha256;archive_bytes=$file.size;project_bytes_unchanged=$true;revision_authority='unknown';engineering_verified=$false})
+  if($CapturePageSource){
+   $out=[IO.File]::Open((Join-EvidencePath $run 'active-page-source.txt' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+   try{$out.Write($sourceBytes)}finally{$out.Dispose()}
+  }
+  Write-Json (Join-Path $run 'supervisor-result.json') $receipt
   return
  }
  if($scopeControl){
