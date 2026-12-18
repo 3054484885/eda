@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PIN-TREE-READINESS",
+  "title": "PCB2 工程树就绪等待与离线预检",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1：PCB2 只读逐脚探针与五组控制的离线预检。",
+  "work_completed": [
+    "在 PCB 归属检查前调用 dmt_Project.waitForReady，分配 4000 毫秒，为握手内的归属核对、打开文档和逐脚读取留出时间；仅接受明确返回 true。",
+    "覆盖工程数据 ready 但工程树尚空的正例，以及树等待失败或接口缺失时不打开 PCB 的反例。"
+  ],
+  "problems": [
+    "上一轮隔离实测工程树为空，未触发引脚选择。现阶段未证明等待能够修复实际宿主行为。",
+    "本次预检发现 5 个可能并行的 EDA 进程，现场复验尚未执行。"
+  ],
+  "solutions": [
+    "保持原有板归属和 PCB 身份校验。等待接口缺失或未返回 true 时停止。",
+    "按已固定的私有宿主摘要、冻结工程清单和五组请求合同执行只读离线预检。"
+  ],
+  "next_goals": [
+    "常用 EDA 会话关闭、启动脚本确认无并行进程后，在新运行目录执行五组现场控制；符合预期后用独立进程回放。",
+    "只有前置门禁通过后才进入 PCB2 69 脚、PCB3 第二页 ENET 及同次运行独立修订证据；N1–N3 来源门禁关闭前不读取目标库。"
+  ],
+  "validation": [
+    "最终版 npm --prefix adapters/jlceda test：788 项通过，0 失败，0 跳过。",
+    "run-scoped-host-export.ps1 -PreflightOnly：状态 offline-pin-preflight-only，冻结来源含 21 个文件，5 组用例，检测到 5 个现有宿主进程，host_started=false。",
+    "python -m unittest discover -s tests -v：653 项，0 失败，3 跳过。",
+    "子代理静态审查识别出内外层超时预算重叠，修正后保留失败即停止的行为；此审查不属于工程验收。"
+  ],
+  "remaining_limits": [
+    "预检没有打开 PCB、读取宿主工程树或选择任何引脚。尚无本次改动后的真实宿主结果或独立回放。",
+    "未建立引脚与焊盘的权威对应、来源修订权威、DRC 或工程验证。"
+  ],
+  "research_basis": [
+    "延续 DocEDA 分别表示对象和来源关系的思路；在这里分别核对宿主工程与 PCB 文档身份。等待次序属于宿主接口约束，未复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/test/owned-pin-selection-integration.test.mjs",
+    "docs/development/scoped-pcb-pin-selection.md",
+    "docs/progress/2026-12-18-M4.1-N1-PIN-CONTROLS-HOST-DIAGNOSTIC.md"
+  ]
+}

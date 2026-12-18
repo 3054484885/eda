@@ -15,7 +15,7 @@ function mockHost() {
   const project = {uuid:project_uuid,itemType:'Project',data:[{itemType:'Board',name:board_title,parentProjectUuid:project_uuid,pcb}]};
   const info = {uuid:board_uuid,parentProjectUuid:project_uuid,documentType:3,tabId};
   return {calls,project,info,api:{
-    dmt_Project:{getReadyState:async()=> 'ready',getCurrentProjectInfo:async()=>project},
+    dmt_Project:{getReadyState:async()=> 'ready',waitForReady:async (id,timeout)=>{calls.push(['tree-ready',id,timeout]);return true;},getCurrentProjectInfo:async()=>project},
     dmt_EditorControl:{openDocument:async id=>{calls.push(['open',id]);return tabId;},getDocumentReadyState:async tab=>{calls.push(['ready',tab]);return 'ready';}},
     dmt_SelectControl:{getCurrentDocumentInfo:async()=>info},dmt_Pcb:{getCurrentPcbInfo:async()=>pcb},
     pcb_PrimitiveComponent:{
@@ -47,7 +47,7 @@ function framedRenderer(ipc, mock, alter) {
 test('fixed PCB handshake opens exact PCB and reads one selector at a time without a net name',async()=>{
   const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock);
   const result=await invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request);
-  assert.deepEqual(mock.calls,[['open',board_uuid],['ready','pcb-tab'],['probe',undefined,['U1_1'],undefined,false,true],['probe',undefined,['U1_9999'],undefined,false,true]]);
+  assert.deepEqual(mock.calls,[['tree-ready',project_uuid,4000],['open',board_uuid],['ready','pcb-tab'],['probe',undefined,['U1_1'],undefined,false,true],['probe',undefined,['U1_9999'],undefined,false,true]]);
   assert.deepEqual(result.payload.observations.map(row=>row.selected_primitive_ids),[['opaque-pad'],[]]);
   assert.deepEqual(result.payload.component_pads,[{designator:'U1',component_primitive_id:'host-component',pads:[
     {primitive_id:'opaque-pad',parent_component_primitive_id:'host-component',pad_number:'1'},
@@ -56,6 +56,33 @@ test('fixed PCB handshake opens exact PCB and reads one selector at a time witho
   assert.equal(result.payload.engineering_verified,false);
   assert.equal(result.design_write,'not-run');
   assert.equal(ipc.listenerCount('cliResult'),0);
+});
+
+test('waits for the asynchronous project tree before validating PCB membership',async()=>{
+  const mock=mockHost();
+  mock.project.data=[];
+  mock.api.dmt_Project.waitForReady=async (id,timeout)=>{
+    mock.calls.push(['tree-ready',id,timeout]);
+    mock.project.data.push({itemType:'Board',name:board_title,parentProjectUuid:project_uuid,pcb:{uuid:board_uuid,itemType:'PCB',parentProjectUuid:project_uuid}});
+    return true;
+  };
+  const sample=await openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection);
+  assert.equal(sample.board_uuid,board_uuid);
+  assert.deepEqual(mock.calls.slice(0,2),[['tree-ready',project_uuid,4000],['open',board_uuid]]);
+});
+
+test('project-tree readiness timeout fails closed before opening the PCB',async()=>{
+  const mock=mockHost();
+  mock.api.dmt_Project.waitForReady=async (id,timeout)=>{mock.calls.push(['tree-ready',id,timeout]);return false;};
+  await assert.rejects(openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection),/project tree not ready/);
+  assert.deepEqual(mock.calls,[['tree-ready',project_uuid,4000]]);
+});
+
+test('missing project-tree readiness API fails closed before opening the PCB',async()=>{
+  const mock=mockHost();
+  delete mock.api.dmt_Project.waitForReady;
+  await assert.rejects(openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection),/project-tree readiness API unavailable/);
+  assert.deepEqual(mock.calls,[]);
 });
 
 test('board-membership failure exposes bounded identity diagnostics and remains fail-closed',async()=>{
@@ -69,15 +96,15 @@ test('board-membership failure exposes bounded identity diagnostics and remains 
     assert.doesNotMatch(error.message,/must not leak/);
     return true;
   });
-  assert.deepEqual(mock.calls,[]);
+  assert.deepEqual(mock.calls,[['tree-ready',project_uuid,4000]]);
 });
 test('board drift rejects before opening; wrong tab rejects before touching the selection',async()=>{
   const first=mockHost(); first.project.data[0].name='other board';
   await assert.rejects(openAndCaptureOwnedPcbPins(first.api,request,captureScopedPinSelection),/membership mismatch/);
-  assert.deepEqual(first.calls,[]);
+  assert.deepEqual(first.calls,[['tree-ready',project_uuid,4000]]);
   const second=mockHost(); second.info.tabId='other-tab';
   await assert.rejects(openAndCaptureOwnedPcbPins(second.api,request,captureScopedPinSelection),/tab is not active/);
-  assert.deepEqual(second.calls,[['open',board_uuid],['ready','pcb-tab']]);
+  assert.deepEqual(second.calls,[['tree-ready',project_uuid,4000],['open',board_uuid],['ready','pcb-tab']]);
 });
 
 test('pin handshake rejects mixed operations before dispatch and preserves a mismatched case frame',async()=>{
@@ -100,7 +127,7 @@ test('a second tab with the same PCB UUID cannot become the initial selection co
   mock.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...mock.info,tabId:++reads===1?'pcb-tab':'duplicate-tab'});
   mock.api.pcb_SelectControl.clearSelected=async()=>assert.fail('selection must stay untouched');
   await assert.rejects(openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection),/tab changed during selection/);
-  assert.deepEqual(mock.calls,[['open',board_uuid],['ready','pcb-tab']]);
+  assert.deepEqual(mock.calls,[['tree-ready',project_uuid,4000],['open',board_uuid],['ready','pcb-tab']]);
 });
 
 test('pin frame rejects partial, stale, or cross-component pad inventory',async()=>{

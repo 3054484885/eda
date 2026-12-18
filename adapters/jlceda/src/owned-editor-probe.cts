@@ -111,6 +111,9 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
     }
   };
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw Error('PCB pin project not ready');
+  if (typeof api.dmt_Project.waitForReady !== 'function') throw Error('PCB pin project-tree readiness API unavailable');
+  // Leave time in the renderer handshake for membership, document, and pin reads.
+  if (await api.dmt_Project.waitForReady(request.project_uuid, 4000) !== true) throw Error('PCB pin project tree not ready');
   await assertProject();
   const tab = await api.dmt_EditorControl.openDocument(request.board_uuid);
   if (typeof tab !== 'string' || !tab.trim() || tab.length > 256) throw Error('PCB pin document open failed; not retried');
