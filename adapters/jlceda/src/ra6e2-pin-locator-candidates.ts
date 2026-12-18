@@ -78,3 +78,11 @@ export function observeRa6e2PinLocatorCandidates(files: ReadonlyMap<string, Buff
     schematic_page_uuid:page.uuid,pcb_uuid:pcb.uuid,board_uuid:board,components,
     association:'exact-number-declaration-candidate',host_verification:'not-run',pin_pad_authority:'unknown',engineering_verified:false} as const;
 }
+
+export function ra6e2PinSweepCases(result: ReturnType<typeof observeRa6e2PinLocatorCandidates>) {
+  return result.components.flatMap(({designator, rows}) => rows.map(({number}) => ({
+    case_id: `${designator}/${number}`,
+    designator,
+    pin_number: number,
+  })));
+}

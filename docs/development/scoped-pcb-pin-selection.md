@@ -71,3 +71,11 @@ node adapters/jlceda/build/ra6e2-pin-locator-candidates-cli.js $frozenSourceDir 
 ```
 
 退出码为零时，标准输出可保存为 D 盘单个 UTF-8 JSON 文件，供 `-PinCasesFile` 使用。用例 ID 为 `位号/脚号`，脚号保留字符串，包含 U1 的 49 脚和 H2 的 20 脚。静态定位报告仍可用原命令生成。五组控制通过后才能执行全量现场采集。69 脚是否适合单次宿主调用要以实际返回预算为准，且全量结果需要独立复核。
+
+全量采集成功后，在原运行路径执行独立回放。第四个参数指定原始冻结源目录，回放从其字节重新生成有序请求，再比对保存的原始帧及 69 条观测。
+
+```powershell
+node adapters/jlceda/build/scoped-pin-controls-replay-cli.js $runDir $referenceReport $engineSha $frozenSourceDir
+```
+
+`sweep-consistent` 表示全部请求均选中了对应组件清单内单一编号匹配的宿主焊盘。其他组件的同号焊盘、本组件重复编号、空选择和多选均不能满足该条件。此入口核对一个完整运行。若实际采集需要分批，须另行核对批次并集与重复项。宿主图元与源定位的绑定和同修订权威仍需单独核验。

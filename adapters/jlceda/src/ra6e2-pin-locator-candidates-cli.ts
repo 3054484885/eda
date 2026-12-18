@@ -2,7 +2,7 @@ import {resolve} from 'node:path';
 import {realpath} from 'node:fs/promises';
 import {inventory} from './project-inventory.js';
 import {requireDPath} from './probe.js';
-import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
+import {observeRa6e2PinLocatorCandidates, ra6e2PinSweepCases} from './ra6e2-pin-locator-candidates.js';
 import {validateOwnedPinSelectionRequest} from './owned-editor-probe.cjs';
 
 async function main() {
@@ -16,11 +16,7 @@ async function main() {
   const after = await inventory(path);
   if (after.size !== files.size || [...files].some(([p,b]) => !after.get(p)?.equals(b))) throw Error('Frozen source changed during read');
   if (mode === '--pin-cases') {
-    const cases = result.components.flatMap(({designator, rows}) => rows.map(({number}) => ({
-      case_id: `${designator}/${number}`,
-      designator,
-      pin_number: number,
-    })));
+    const cases = ra6e2PinSweepCases(result);
     // Apply the same request contract as the host. Only cases are written to stdout.
     const request = validateOwnedPinSelectionRequest({
       board_uuid: result.pcb_uuid,

@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {RA6E2_PCB2_UUID, reviewRa6e2Pcb2PinControls} from './scoped-pin-controls.js';
+import {RA6E2_PCB2_UUID, reviewRa6e2Pcb2PinControls, reviewRa6e2Pcb2PinSweep} from './scoped-pin-controls.js';
 
 const BOARD = '0d6fdceced7bb345';
 const PCB_PATH = 'pcb/PCB2.epcb2';
@@ -30,7 +30,7 @@ function fileInventory(value: unknown) {
 }
 
 /** Saved evidence cross-check. Run files can be rewritten; the result is not authentication. */
-export function replayRa6e2Pcb2PinControls(input: {
+function readSavedPinPayload(input: {
   launch: unknown; lifecycle: unknown; before: unknown; after: unknown; probe: unknown;
   build: unknown; supervisor: unknown;
 }, expected: {projectUuid: string; engineSha: string; inventorySha: string; inventory: unknown}) {
@@ -73,5 +73,19 @@ export function replayRa6e2Pcb2PinControls(input: {
   const payload = object(JSON.parse(reply.json));
   if (payload.project_uuid !== expected.projectUuid || !isDeepStrictEqual(payload, handshake.payload))
     throw Error('Saved pin control renderer payload mismatch');
-  return {...reviewRa6e2Pcb2PinControls(payload), supervisor_run_id: runId, source_authenticated: false};
+  return {payload, supervisor_run_id: runId, source_authenticated: false as const};
+}
+
+type SavedPinInput = Parameters<typeof readSavedPinPayload>[0];
+type SavedPinExpected = Parameters<typeof readSavedPinPayload>[1];
+
+export function replayRa6e2Pcb2PinControls(input: SavedPinInput, expected: SavedPinExpected) {
+  const {payload, ...receipt} = readSavedPinPayload(input, expected);
+  return {...reviewRa6e2Pcb2PinControls(payload), ...receipt};
+}
+
+export function replayRa6e2Pcb2PinSweep(input: SavedPinInput, expected: SavedPinExpected,
+  cases: Parameters<typeof reviewRa6e2Pcb2PinSweep>[1]) {
+  const {payload, ...receipt} = readSavedPinPayload(input, expected);
+  return {...reviewRa6e2Pcb2PinSweep(payload, cases), ...receipt};
 }

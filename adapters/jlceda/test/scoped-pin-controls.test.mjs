@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {reviewRa6e2Pcb2PinControls} from '../build/scoped-pin-controls.js';
+import {reviewRa6e2Pcb2PinControls, reviewRa6e2Pcb2PinSweep} from '../build/scoped-pin-controls.js';
 
 const componentId = 'host-component-U1';
 const fixture = () => ({
@@ -88,7 +88,7 @@ for (const [description, edit] of [
 }
 
 import {createHash} from 'node:crypto';
-import {replayRa6e2Pcb2PinControls} from '../build/scoped-pin-controls-replay.js';
+import {replayRa6e2Pcb2PinControls, replayRa6e2Pcb2PinSweep} from '../build/scoped-pin-controls-replay.js';
 
 function replayFixture() {
   const payload = fixture();
@@ -150,3 +150,105 @@ for (const [label, edit, reason] of [
     assert.throws(() => replayRa6e2Pcb2PinControls(context.input,context.expected),reason);
   });
 }
+
+function sweepFixture() {
+  const components = [['U1', 49], ['H2', 20]];
+  const expectedCases = components.flatMap(([designator, count]) =>
+    Array.from({length: count}, (_, index) => String(index + 1)).sort().map(pin_number => ({
+      case_id: `${designator}/${pin_number}`, designator, pin_number,
+    })),
+  );
+  const componentPrimitiveId = designator => `sweep-component-${designator}`;
+  const padPrimitiveId = (designator, number) => `sweep-pad-${designator}-${number}`;
+  const value = {
+    ...fixture(),
+    component_pads: components.map(([designator]) => ({
+      designator,
+      component_primitive_id: componentPrimitiveId(designator),
+      pads: expectedCases.filter(row => row.designator === designator).map(({pin_number}) => ({
+        primitive_id: padPrimitiveId(designator, pin_number),
+        parent_component_primitive_id: componentPrimitiveId(designator),
+        pad_number: pin_number,
+      })),
+    })),
+    observations: expectedCases.map(row => ({
+      ...row,
+      selected_primitive_ids: [padPrimitiveId(row.designator, row.pin_number)],
+      triggered: true,
+    })),
+  };
+  return {value, expectedCases};
+}
+
+function assertSweep(value, expectedCases, status) {
+  const before = structuredClone({value, expectedCases});
+  const result = reviewRa6e2Pcb2PinSweep(value, expectedCases);
+  assert.equal(result.status, status);
+  assert.equal(result.engineering_verified, false);
+  assert.equal(result.pin_pad_authority, 'unknown');
+  assert.deepEqual({value, expectedCases}, before);
+  assert.equal(result.expected_cases, 69);
+  assert.deepEqual(result.cases.map(row => row.case_id), expectedCases.map(row => row.case_id));
+  return result;
+}
+
+test('the full sweep resolves 69 singleton selections within each component without promoting authority', () => {
+  const {value, expectedCases} = sweepFixture();
+  const result = assertSweep(value, expectedCases, 'sweep-consistent');
+  assert.equal(result.matched_cases, 69);
+  assert.deepEqual(result.cases.map(row => row.matched_pad_id), value.observations.map(row => row.selected_primitive_ids[0]));
+});
+
+for (const [label, edit] of [
+  ['selection identifies the other component’s pad with the same number', v => {
+    v.observations[49].selected_primitive_ids = ['sweep-pad-U1-1'];
+  }],
+  ['selection identifies a different number on the correct component', v => {
+    v.observations[49].selected_primitive_ids = ['sweep-pad-H2-2'];
+  }],
+  ['two distinct pads of the same component have the requested number', v => {
+    v.component_pads[1].pads.push({
+      primitive_id: 'sweep-duplicate-number-pad',
+      parent_component_primitive_id: 'sweep-component-H2',
+      pad_number: '1',
+    });
+  }],
+  ['the selection includes two distinct pad IDs', v => {
+    v.observations[49].selected_primitive_ids.push('sweep-pad-H2-2');
+  }],
+]) {
+  test(`the sweep remains inconclusive when ${label}`, () => {
+    const {value, expectedCases} = sweepFixture();
+    edit(value);
+    const result = assertSweep(value, expectedCases, 'sweep-inconclusive');
+    assert.equal(result.matched_cases, 68);
+    assert.deepEqual(result.cases.filter(row => row.matched_pad_id === null).map(row => row.case_id), ['H2/1']);
+  });
+}
+
+test('the sweep rejects reordered rows even when the full set of cases is preserved', () => {
+  const {value, expectedCases} = sweepFixture();
+  [value.observations[0], value.observations[49]] = [value.observations[49], value.observations[0]];
+  assert.throws(() => reviewRa6e2Pcb2PinSweep(value, expectedCases), /observation case mismatch/);
+});
+
+test('the sweep rejects a truncated receipt and a correspondingly truncated request', () => {
+  const {value, expectedCases} = sweepFixture();
+  value.observations.pop();
+  assert.throws(() => reviewRa6e2Pcb2PinSweep(value, expectedCases), Error);
+  expectedCases.pop();
+  assert.throws(() => reviewRa6e2Pcb2PinSweep(value, expectedCases), Error);
+});
+
+test('saved sweep replay checks the original renderer frame before scoring the 69 cases', () => {
+  const {input, expected, handshake} = replayFixture();
+  const {value, expectedCases} = sweepFixture();
+  handshake.payload = value;
+  handshake.frame.reply.json = JSON.stringify(value);
+  const receipt = replayRa6e2Pcb2PinSweep(input, expected, expectedCases);
+  assert.equal(receipt.status, 'sweep-consistent');
+  assert.equal(receipt.source_authenticated, false);
+  assert.equal(receipt.supervisor_run_id, input.launch.supervisor_run_id);
+  handshake.payload.observations[0].selected_primitive_ids = [];
+  assert.throws(() => replayRa6e2Pcb2PinSweep(input, expected, expectedCases), /renderer payload mismatch/);
+});

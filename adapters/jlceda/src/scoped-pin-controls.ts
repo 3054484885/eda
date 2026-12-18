@@ -1,4 +1,4 @@
-import {validateOwnedPinSelectionResult} from './owned-editor-probe.cjs';
+import {validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult, type OwnedPinSelectionRequest} from './owned-editor-probe.cjs';
 
 export const RA6E2_PCB2_UUID = 'ea7c232c881335e0';
 const cases = [
@@ -45,4 +45,38 @@ export function reviewRa6e2Pcb2PinControls(value: unknown) {
     pcb_uuid:RA6E2_PCB2_UUID, status:consistent ? 'controls-consistent' : 'controls-inconclusive',
     distinct_positive_pad_ids:distinct, repeated_pad_id_consistent:repeated, cases:results,
     engineering_verified:false, pin_pad_authority:'unknown'} as const;
+}
+
+/** Compare saved selections against an independently derived full request. */
+export function reviewRa6e2Pcb2PinSweep(value: unknown, expectedCases: OwnedPinSelectionRequest['cases']) {
+  const projectUuid = value !== null && typeof value === 'object' && 'project_uuid' in value ? value.project_uuid : null;
+  if (typeof projectUuid !== 'string' || !/^[0-9a-f]{64}$/u.test(projectUuid)) throw Error('Invalid sweep project identity');
+  const request = validateOwnedPinSelectionRequest({project_uuid: projectUuid, board_uuid: RA6E2_PCB2_UUID, cases: expectedCases});
+  const u1 = request.cases.filter(row => row.designator === 'U1').length;
+  const h2 = request.cases.filter(row => row.designator === 'H2').length;
+  if (request.cases.length !== 69 || u1 !== 49 || h2 !== 20 ||
+      request.cases.some(row => row.case_id !== `${row.designator}/${row.pin_number}`))
+    throw Error('Invalid full PCB2 sweep scope');
+  const validated = validateOwnedPinSelectionResult(value, request);
+  const components = validated.component_pads as {designator: string; component_primitive_id: string; pads: Pad[]}[];
+  const observations = validated.observations as (Observation & {designator: string})[];
+  const results = observations.map(row => {
+    const component = components.find(entry => entry.designator === row.designator)!;
+    const ids = row.selected_primitive_ids;
+    const pad = ids.length === 1 ? component.pads.find(entry => entry.primitive_id === ids[0]) : undefined;
+    let reason = 'matched-component-pad-id';
+    if (ids.length !== 1) reason = 'expected-singleton-selection';
+    else if (!pad) reason = 'selected-id-not-a-component-pad';
+    else if (pad.pad_number !== row.pin_number) reason = 'selected-pad-number-mismatch-or-unknown';
+    else if (component.pads.filter(entry => entry.pad_number === row.pin_number).length !== 1) reason = 'ambiguous-component-pad-number';
+    return {case_id: row.case_id, designator: row.designator, pin_number: row.pin_number,
+      component_primitive_id: component.component_primitive_id, reason,
+      selected_primitive_ids: ids, matched_pad_id: reason === 'matched-component-pad-id' ? pad!.primitive_id : null,
+      triggered: row.triggered};
+  });
+  const matched = results.filter(row => row.matched_pad_id !== null).length;
+  return {schema_version: 1, kind: 'ra6e2-pcb2-pin-sweep-review', project_uuid: projectUuid,
+    pcb_uuid: RA6E2_PCB2_UUID, status: matched === results.length ? 'sweep-consistent' : 'sweep-inconclusive',
+    expected_cases: results.length, matched_cases: matched, cases: results,
+    engineering_verified: false, pin_pad_authority: 'unknown'} as const;
 }
