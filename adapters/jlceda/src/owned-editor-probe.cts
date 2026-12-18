@@ -209,8 +209,16 @@ export async function invokeReadOnlyHandshake(
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let rejectFrame!: (error: Error) => void;
+  let acknowledgementValidated = false;
+  let matchingFrameReceived = false;
   const deadline = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('Matching renderer result frame or acknowledgement timed out; not retried')), timeoutMs);
+    timer = setTimeout(() => {
+      const awaiting = acknowledgementValidated ? 'result-frame' : 'acknowledgement';
+      reject(Object.assign(new Error(`Renderer handshake timed out awaiting ${awaiting}; not retried`), {
+        observation: {kind:'renderer-handshake-timeout', awaiting,
+          acknowledgement_validated: acknowledgementValidated, matching_frame_received: matchingFrameReceived},
+      }));
+    }, timeoutMs);
   });
   void deadline.catch(() => {});
   const frame = new Promise<unknown>((resolve, reject) => {
@@ -224,6 +232,7 @@ export async function invokeReadOnlyHandshake(
         parsed = JSON.parse(raw);
       } catch (error) { reject(error); return; }
       if (!object(parsed) || parsed.sessionId !== sessionId || parsed.invocationId !== invocationId) return;
+      matchingFrameReceived = true;
       resolve(parsed);
     };
     ipc.on('cliResult', listener);
@@ -246,6 +255,7 @@ export async function invokeReadOnlyHandshake(
     ]);
     if (!object(ack) || ack.ok !== true || ack.accepted !== true || ack.invocationId !== invocationId)
       throw new Error('Renderer acknowledgement mismatch');
+    acknowledgementValidated = true;
     const value = await Promise.race([frame, deadline]);
     let payload: Record<string, unknown>;
     if (page) {

@@ -70,15 +70,24 @@ test('early result is correlated but acceptance acknowledgement is also required
  await assert.rejects(bad.run(),/acknowledgement mismatch/);assert.equal(bad.ipc.listenerCount('cliResult'),0);
 });
 
-test('wrong renderer, wrong session and stale invocation cannot complete a request',async()=>{
+test('validated acknowledgement without an identity-matching frame times out awaiting the frame',async()=>{
  const h=setup(({input,emit})=>{emit(good(input),18);emit({...good(input),sessionId:'other'});emit({...good(input),invocationId:'stale'});return ack(input);},20);
- await assert.rejects(h.run(),/timed out/);assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
+ await assert.rejects(h.run(),error=>{
+  assert.match(error.message,/timed out.*not retried/);
+  assert.deepEqual(error.observation,{kind:'renderer-handshake-timeout',awaiting:'result-frame',acknowledgement_validated:true,matching_frame_received:false});
+  return true;
+ });
+ assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
 });
 
-test('acknowledgement alone and early frame with stalled acknowledgement both time out',async()=>{
- for(const action of [({input})=>ack(input),({input,emit})=>{emit(good(input));return new Promise(()=>{});}]) {
-  const h=setup(action,20);await assert.rejects(h.run(),/timed out/);assert.equal(h.ipc.listenerCount('cliResult'),0);
- }
+test('early matching frame with stalled acknowledgement still times out awaiting the acknowledgement',async()=>{
+ const h=setup(({input,emit})=>{emit(good(input));return new Promise(()=>{});},20);
+ await assert.rejects(h.run(),error=>{
+  assert.match(error.message,/timed out.*not retried/);
+  assert.deepEqual(error.observation,{kind:'renderer-handshake-timeout',awaiting:'acknowledgement',acknowledgement_validated:false,matching_frame_received:true});
+  return true;
+ });
+ assert.equal(h.executions,1);assert.equal(h.ipc.listenerCount('cliResult'),0);
 });
 
 test('execution failures, malformed frames and result limits fail without retry or leaked listener',async()=>{
