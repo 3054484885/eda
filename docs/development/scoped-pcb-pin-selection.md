@@ -45,3 +45,15 @@ node adapters/jlceda/build/scoped-pin-controls-replay-cli.js $runDir $referenceR
 
 复核比对启动、退出、监督状态、源码和副本的六份前后清单，以及 renderer 原始 JSON 帧与解包副本。已有监督失败回执、文件或帧不一致会拒绝；材料一致但选择未达到五组预期时输出 `controls-inconclusive`。只有三次正向命中各自的独立组件焊盘、两次 U1/1 命中同一焊盘、缺失脚返回空选择且清单无该编号，才输出 `controls-consistent`。这项离线复核不会认证运行记录作者，也不会证明宿主 ID 与源 PIN/PAD locator 的对应关系；两个状态都保留 `engineering_verified:false`、`source_authenticated:false` 和 `pin_pad_authority:"unknown"`。
 逐脚探针使用专用 `pin_supervisor_run_id`。它必须由本次启动传入，并与启动、退出和监督回执的 `supervisor_run_id` 相同；PID 相同无法代替这个检查。缺少该字段的旧探针记录可人工诊断，不进入新版独立复核。逐脚探针采用独立的启动变量，限定原理图页的 ENET 导出也沿用原来的变量与处理分支。
+
+## 冻结工程的静态源定位候选
+
+在无 profile PowerShell 中，`$frozenSourceDir` 指向 D 盘冻结工程根目录下的 `source`，使用原生绝对路径。目录应包含 `RA6E2.eprj3` 和它的完整同级源树。可在 D 盘私有运行目录保存标准输出；退出码非零时不得使用输出。
+
+```powershell
+. .\scripts\project-env.ps1
+npm --prefix adapters/jlceda run build
+node adapters/jlceda/build/ra6e2-pin-locator-candidates-cli.js $frozenSourceDir
+```
+
+工具只接受预先固定的全目录清单 SHA-256，读取结束前再次对照源字节。每行分别保留原理图实例、符号 PIN、封装模板 PAD 和 PCB 实例 PAD_NET 的文件摘要、文档 UUID 及源行。U1 的符号来自同文件内嵌 DEVICE META `/attributes/Symbol`，其中四个实例无独立 `Symbol` 声明；H2 由实例的 `Symbol` 声明绑定。输出保留 PCB 实例的封装声明；同号只生成候选，模板引用还须与 PAD_NET 一致。输出固定 `host_verification: "not-run"`、`pin_pad_authority: "unknown"`、`engineering_verified: false`，不可作为候选编译器的正式脚焊盘输入。

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-STATIC-PIN-LOCATORS",
+  "title": "PCB2 静态引脚与焊盘定位候选",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1，限定冻结 RA6E2 工程的第一张原理图及 PCB2 上的 U1/H2；不读真实目标库。",
+  "work_completed": [
+    "新增只读 TypeScript 提取器与 CLI，绑定冻结版本 6afb7258e8e46bd636240e8113a48a883f9488f8 的 21 文件全清单，摘要为 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。CLI 在结束前再次核对源字节。",
+    "每行独立保留原理图实例、符号 PIN、封装模板 PAD、PCB 实例 PAD_NET 定位。U1 保留 DEVICE META 符号回退声明，H2 保留实例符号声明；PCB 侧保留封装绑定声明。",
+    "验证子代理新增三项公开反例，运行入口与判断边界已记入逐脚运行手册。"
+  ],
+  "problems": [
+    "U1 四个实例均无显式 Symbol，需要追溯到同页内嵌 DEVICE META；H2 的符号来源不同。",
+    "嘉立创 EDA 专业版 4.1.117 正打开用户的电源板。依串行护栏没有启动新会话或执行现场读取。"
+  ],
+  "solutions": [
+    "在同一回执内标注两个符号绑定来源，按文档和文件摘要限定原始定位，并拒绝不完整清单及非冻结输入。",
+    "保留一份静态回执及验证日志在 D 盘工作树 .runtime；反例使用合成内存夹具，无需保留测试目录。保留候选编译器原有门禁。"
+  ],
+  "next_goals": [
+    "专用宿主会话空闲后串行运行 PCB2 五组对照并独立回放；成功后再扩到 69 脚，分别获取第二页 PCB3 对应的 ENET。",
+    "继续核验宿主选中焊盘与静态 locator 的绑定、同修订证据和工程范围覆盖；N1 至 N3 完成前不读真实目标库。",
+    "五组对照的私有启动参数保存在当前工作树 .runtime/m41-ra6e2-pin-controls-v2-launch.json，已确认输入文件存在且用例顺序吻合；现场执行时使用新的运行名。"
+  ],
+  "validation": [
+    "真实冻结源输入连续两次生成相同 JSON，U1 的四单元贡献 4/29/12/4 行，H2 20 行，共 69 行；定位器类型分别为 SCH_PAGE、SYMBOL、FOOTPRINT、PCB。U1/1 对应符号 PIN e323（629 行）、封装 PAD e53（2114 行）和 PCB PAD_NET（2940 行），与此前 AI 离线审查一致。",
+    "TypeScript 适配器全量回归：767 项通过，无失败或跳过。",
+    "另用原文件逐行对照全部 69 组候选的文件 SHA-256、文档身份、行号、图元类型与 ID，以及 PAD 编号、PAD_NET 声明和 U1 的 META 字段。",
+    "Python 全量回归：653 项，650 通过，3 跳过，无失败。"
+  ],
+  "remaining_limits": [
+    "同编号、同网名、模板引用一致均不能代替宿主焊盘身份或电气映射；host_verification 为 not-run，pin_pad_authority 为 unknown，engineering_verified 为 false。",
+    "仅有 PCB2 U1/H2 的静态候选，第二页现场 ENET、同修订证据及整工程覆盖仍缺，A1 未放行。"
+  ],
+  "research_basis": [
+    "沿用 M4.1 对 DocEDA 的工程转用：将器件、脚、网和来源分别表示后建立可回溯关联；本节点验证静态 EDA 文件解析，没有复现论文模型或测量识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/development/scoped-pcb-pin-selection.md",
+    "docs/progress/2026-12-18-M4.1-N1-PAGE2-PREFLIGHT.md",
+    "adapters/jlceda/src/ra6e2-pin-locator-candidates.ts",
+    "adapters/jlceda/src/ra6e2-pin-locator-candidates-cli.ts",
+    "adapters/jlceda/test/ra6e2-pin-locator-candidates.test.mjs"
+  ]
+}
