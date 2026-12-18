@@ -1,0 +1,37 @@
+# M4.1 A1：PCB 逐脚选择观测
+
+本动作只针对冻结 EPRJ3 来源的隔离副本，读取一个已绑定 PCB 文档上的选中图元。逐项取证与最终 pin-pad 判定是两步：探针返回原始 ID 与调用诊断，审核时再按真实 PCB 焊盘与归属判定。这里的 `board_uuid` 在探针结果中表示 PCB 文档 UUID；工程树的 board UUID 是另一个身份。
+
+首跑用冻结的 RA6E2 `6afb7258e8e46bd636240e8113a48a883f9488f8`。Schematic1/P1 归属工程树板 `0d6fdceced7bb345`，页 `e6a2528e624140759706b28dea1a71e6`，对应 PCB2 文档 `ea7c232c881335e0`。这些 ID 用于定位公开样例，完整输入和原始运行保留在本地 D 盘。按以下顺序比较：
+
+| 用例 | 单脚输入 | 静态对照，不是宿主结论 |
+| --- | --- | --- |
+| known-pin | U1 / 1 | 对应封装段 PAD `e53`；脚功能 P402 |
+| shared-net-a | U1 / 6 | GND，对应封装段 PAD `e58` |
+| shared-net-b | U1 / 13 | GND，对应封装段 PAD `e65`；须与前一脚可区分 |
+| missing-pin | U1 / `999999` | 冻结样例中不存在；不得选出可归属焊盘 |
+| repeated-pin | U1 / 1 | 复跑应与 `known-pin` 的原始选择一致 |
+
+同一个裸 PAD ID 可能出现在不同封装段，因此从不按全文件裸 ID 关联。优先用选中 ID 精确关联宿主 PCB 器件的焊盘数组，记录组件图元身份、焊盘身份、父组件和 PCB 文档，再绑定源封装 PAD locator 和原理图 PIN locator。不得按相同引脚号、网名、相似 ID 或布尔诊断推定绑定。为空、仅组件、重复、找不到归属或歧义都保留未知。若控制组不满足预期，保留原始证据并停止扩大范围；通过后才扩大到 U1 的 49 脚和 H2 的 20 脚。
+
+选区读取和修改之间无法获得原子锁。本动作只在串行、独占的隔离进程运行，发现标签漂移即终止，不清理已经切换到的无关标签。宿主超时不重发。原始观察、过程退出、项目字节前后校验与工程结论分开记录。即使控制组成功，同修订链、第二真实页和全工程覆盖仍需单独核验。
+
+启动使用同一隔离准备流程，见 [限定页 ENET 复跑](scoped-host-export-replay.md)。在新的无 profile PowerShell 7.4 或更新版本中使用 D 盘项目环境和私有运行时。沿用其中的 `$runInputs` 参数表，删除 `PageUuid`，保留 `BoardUuid` 为工程树板 ID，填唯一 `RunName`，不要传 `-Multiunit`。`$pinCasesPath` 是 D 盘预先保存的 UTF-8 JSON 文件路径，内容仅为 `cases` 数组：
+
+```json
+{"cases":[
+  {"case_id":"known-pin","designator":"U1","pin_number":"1"},
+  {"case_id":"shared-net-a","designator":"U1","pin_number":"6"},
+  {"case_id":"shared-net-b","designator":"U1","pin_number":"13"},
+  {"case_id":"missing-pin","designator":"U1","pin_number":"999999"},
+  {"case_id":"repeated-pin","designator":"U1","pin_number":"1"}
+]}
+```
+
+```powershell
+. .\scripts\project-env.ps1
+npm --prefix adapters/jlceda run build
+.\scripts\run-scoped-host-export.ps1 @runInputs -PcbUuid ea7c232c881335e0 -PinCasesFile $pinCasesPath
+```
+
+监督脚本会保留启动身份、退出记录、冻结来源与运行副本前后清单、宿主原始返回和失败信息。`scoped-pcb-pin-selection-observed` 仅表示此轮得到可定位的原始观测，输出固定 `pin_pad_authority=unknown`，不生成 ENET 或同修订正式回执。历史运行目录不可覆盖。

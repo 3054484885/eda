@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
+import {createRequire} from 'node:module';
+const require = createRequire(import.meta.url);
+const {invokeReadOnlyHandshake, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest} = require('../build/owned-editor-probe.cjs');
+const {captureScopedPinSelection} = require('../build/scoped-pin-selection.cjs');
+const project_uuid = 'a'.repeat(64), board_uuid = 'b'.repeat(16), board_title = 'Board A';
+const cases = [{case_id:'positive',designator:'U1',pin_number:'1'}, {case_id:'negative',designator:'U1',pin_number:'9999'}];
+const request = {project_uuid,board_uuid,board_title,cases};
+function mockHost() {
+  const tabId = 'pcb-tab', calls = [];
+  let selected = [];
+  const pcb = {uuid:board_uuid,parentProjectUuid:project_uuid,itemType:'PCB'};
+  const project = {uuid:project_uuid,itemType:'Project',data:[{itemType:'Board',name:board_title,parentProjectUuid:project_uuid,pcb}]};
+  const info = {uuid:board_uuid,parentProjectUuid:project_uuid,documentType:3,tabId};
+  return {calls,project,info,api:{
+    dmt_Project:{getReadyState:async()=> 'ready',getCurrentProjectInfo:async()=>project},
+    dmt_EditorControl:{openDocument:async id=>{calls.push(['open',id]);return tabId;},getDocumentReadyState:async tab=>{calls.push(['ready',tab]);return 'ready';}},
+    dmt_SelectControl:{getCurrentDocumentInfo:async()=>info},dmt_Pcb:{getCurrentPcbInfo:async()=>pcb},
+    pcb_SelectControl:{clearSelected:async()=>{selected=[];},getAllSelectedPrimitives_PrimitiveId:async()=>selected,
+      doCrossProbeSelect:async (...args)=>{calls.push(['probe',...args]);selected=args[1][0]==='U1_1'?['opaque-pad']:[];return true;}}
+  }};
+}
+function framedRenderer(ipc, mock, alter) {
+  let launch;
+  return {build:input=>(launch=input,'fixed-test-expression'),contents:{id:42,executeJavaScript:async expression=>{
+    assert.equal(expression,'fixed-test-expression');
+    const {code,args,sessionId,invocationId} = launch;
+    const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+    const run=new AsyncFunction('eda','__CLI__',code);
+    const result=await run(mock.api,{args});
+    alter?.(result);
+    ipc.emit('cliResult',{sender:{id:42}},JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}}));
+    return {ok:true,accepted:true,invocationId};
+  }}};
+}
+
+test('fixed PCB handshake opens exact PCB and reads one selector at a time without a net name',async()=>{
+  const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock);
+  const result=await invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request);
+  assert.deepEqual(mock.calls,[['open',board_uuid],['ready','pcb-tab'],['probe',undefined,['U1_1'],undefined,false,true],['probe',undefined,['U1_9999'],undefined,false,true]]);
+  assert.deepEqual(result.payload.observations.map(row=>row.selected_primitive_ids),[['opaque-pad'],[]]);
+  assert.equal(result.payload.engineering_verified,false);
+  assert.equal(result.design_write,'not-run');
+  assert.equal(ipc.listenerCount('cliResult'),0);
+});
+
+test('board drift rejects before opening; wrong tab rejects before touching the selection',async()=>{
+  const first=mockHost(); first.project.data[0].name='other board';
+  await assert.rejects(openAndCaptureOwnedPcbPins(first.api,request,captureScopedPinSelection),/membership mismatch/);
+  assert.deepEqual(first.calls,[]);
+  const second=mockHost(); second.info.tabId='other-tab';
+  await assert.rejects(openAndCaptureOwnedPcbPins(second.api,request,captureScopedPinSelection),/tab is not active/);
+  assert.deepEqual(second.calls,[['open',board_uuid],['ready','pcb-tab']]);
+});
+
+test('pin handshake rejects mixed operations before dispatch and preserves a mismatched case frame',async()=>{
+  const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock,result=>{result.observations.reverse();});
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,{page_uuid:'x'},undefined,undefined,request),/dedicated handshake/);
+  assert.deepEqual(mock.calls,[]);
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request),
+    error=>/case mismatch/.test(error.message) && error.observation.frame.reply.ok===true);
+  assert.equal(ipc.listenerCount('cliResult'),0);
+});
+
+test('disk request cannot supply board title, design commands, or ambiguous case selectors',()=>{
+  assert.deepEqual(validateOwnedPinSelectionRequest({project_uuid,board_uuid,cases}),{project_uuid,board_uuid,cases});
+  assert.throws(()=>validateOwnedPinSelectionRequest(request),/Invalid owned PCB pin request/);
+  assert.throws(()=>validateOwnedPinSelectionRequest({project_uuid,board_uuid,cases:[{...cases[0],designator:'U_1'}]}),/Invalid or duplicate/);
+});
+
+test('a second tab with the same PCB UUID cannot become the initial selection context',async()=>{
+  const mock=mockHost(); let reads=0;
+  mock.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...mock.info,tabId:++reads===1?'pcb-tab':'duplicate-tab'});
+  mock.api.pcb_SelectControl.clearSelected=async()=>assert.fail('selection must stay untouched');
+  await assert.rejects(openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection),/tab changed during selection/);
+  assert.deepEqual(mock.calls,[['open',board_uuid],['ready','pcb-tab']]);
+});

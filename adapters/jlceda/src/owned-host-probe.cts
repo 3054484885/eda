@@ -7,6 +7,7 @@ import path = require('node:path');
 import os = require('node:os');
 import crypto = require('node:crypto');
 import asyncHooks = require('node:async_hooks');
+import type {OwnedPinSelectionRequest} from './owned-editor-probe.cjs';
 import type {OwnedPageRequest} from './owned-page-read.cjs';
 
 /** Observe promise creation only; never replace native modules or alter rejection handling. */
@@ -230,14 +231,17 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  const isPinSelection = mode === 'pcb-pin-selection';
+  const pinRequestPath = process.env.EDA_OWNED_PIN_SELECTION_REQUEST;
+  if (isPinSelection !== (pinRequestPath !== undefined)) throw Error('Dedicated PCB pin selection request required only in pin mode');
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
-      (mode!=='page-readonly'||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
-    throw new Error('Scoped inventory and board are permitted together in page-readonly only');
+      ((mode!=='page-readonly'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+    throw new Error('Scoped inventory and board are permitted together in page-readonly or pcb-pin-selection only');
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
-  if (supervisorRunId !== undefined && (!board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+  if (supervisorRunId !== undefined && (mode !== 'page-readonly' || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
@@ -250,6 +254,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let assemblyRequest: unknown;
   let libraryRequest: unknown;
   let projectExportRequest: unknown;
+  let pinSelection: OwnedPinSelectionRequest & {manifest:string} | undefined;
   let page: (OwnedPageRequest & {manifest:string}) | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
@@ -286,6 +291,21 @@ export async function runOwnedHostProbe(): Promise<void> {
       if (project_uuid !== computed) throw Error('Owned assembly directory projectId mismatch');
     }
   }
+  if (isPinSelection) {
+    if (!board_uuid || !inventory_sha256 || [process.env.EDA_OWNED_PAGE_UUID, process.env.EDA_OWNED_LIBRARY_REQUEST,
+      process.env.EDA_OWNED_PROJECT_REQUEST, process.env.EDA_OWNED_ASSEMBLY_REQUEST, process.env.EDA_OWNED_IMPORT_SHA256].some(v => v !== undefined))
+      throw Error('PCB pin selection requires pinned board and inventory and cannot combine with other actions');
+    const manifest = assertContained(assertContained(root, path.join(root, 'input')), process.env.EDA_OWNED_PROJECT_MANIFEST);
+    if (!same(fs.realpathSync(manifest), manifest) || path.extname(manifest) !== '.eprj3') throw Error('Canonical owned .eprj3 required');
+    const requestPath = assertContained(root, pinRequestPath);
+    const stat = fs.statSync(requestPath);
+    if (!same(fs.realpathSync(requestPath), requestPath) || !stat.isFile() || stat.size > 32768) throw Error('Canonical bounded PCB pin JSON required');
+    const {validateOwnedPinSelectionRequest} = require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs');
+    const request = validateOwnedPinSelectionRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')));
+    const computed = crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex');
+    if (request.project_uuid !== computed || process.env.EDA_OWNED_PROJECT_UUID !== computed) throw Error('Owned PCB pin selection directory projectId mismatch');
+    pinSelection = {...request, manifest};
+  }
   const reportPath = path.join(root, 'probe-result.json');
   if (fs.existsSync(reportPath) || fs.existsSync(path.join(root, 'documents', 'LCEDA-Pro')))
     throw new Error('Probe requires a fresh output and business data directory; no overwrite');
@@ -303,7 +323,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   };
   // An owned editor window may be destroyed before asynchronous backend cleanup.
   // Keep this application alive until the supervisor's explicit quit below.
-  if (mode === 'editor-readonly' || page || isProjectImport) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
+  if (mode === 'editor-readonly' || page || pinSelection || isProjectImport) app.on('window-all-closed', () => {report.window_all_closed_observed = true;});
   let done = false;
   const promiseOrigins = mode === 'library-export' || mode === 'project-export' ? tracePromiseOrigins() : undefined;
   const finish = (code: number, error?: unknown): void => {
@@ -359,6 +379,23 @@ export async function runOwnedHostProbe(): Promise<void> {
         observeProject(path.basename(page.manifest),beforeFiles);
       }
     }
+    if (pinSelection) {
+      projectInventory = await import('./project-inventory.js');
+      beforeFiles = await projectInventory.inventory(path.dirname(pinSelection.manifest));
+      const {observeProjectReadOnly} = await import('./source-project.js');
+      const source = observeProjectReadOnly(path.basename(pinSelection.manifest), beforeFiles);
+      const digest = crypto.createHash('sha256').update(JSON.stringify(source.inventory), 'utf8').digest('hex');
+      const matches = source.bindings.filter(b => b.doc_type === 'PCB' && b.uuid === pinSelection!.board_uuid);
+      const boardTitle = (source.manifest.profile as any)?.boards?.[board_uuid!]?.title;
+      if (digest !== inventory_sha256 || matches.length !== 1 || matches[0]!.board !== board_uuid ||
+          typeof boardTitle !== 'string' || !boardTitle.trim() || boardTitle.length > 512 || /[\x00-\x1f\x7f]/u.test(boardTitle))
+        throw Error('PCB does not match the pinned source inventory and board membership');
+      pinSelection.board_title = boardTitle;
+      report.scoped_pcb_pin_preflight = {inventory_sha256: digest, inventory: source.inventory,
+        selected: {manifest_board_uuid: board_uuid, pcb_uuid: pinSelection.board_uuid, board_title: boardTitle,
+          path: matches[0]!.path, sha256: matches[0]!.observation.source.sha256}};
+      progress('scoped-pcb-pin-source-preflight-returned');
+    }
     if (isProjectImport) {
       preparedImport = prepareOwnedProjectImport(root, process.env.EDA_OWNED_IMPORT_SHA256);
       report.project_import_preflight = {source_sha256: preparedImport.sourceSha, source_bytes: preparedImport.bytes,
@@ -376,7 +413,7 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.data_initialization = result;
     report.outputs = {config_bytes: fs.statSync(configPath).size, web_db_bytes: fs.statSync(dbPath).size};
     report.config_paths = checkConfigPaths(root, JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>);
-    if (mode === 'host-offline' || mode === 'editor-readonly' || page || isProjectImport) {
+    if (mode === 'host-offline' || mode === 'editor-readonly' || page || pinSelection || isProjectImport) {
       report.trace_logging_enabled = configureOwnedTraceLog(root, configPath, process.env.EDA_OWNED_HOST_LOG_LEVEL);
       await app.whenReady();
       progress('host-initialization-started');
@@ -384,8 +421,8 @@ export async function runOwnedHostProbe(): Promise<void> {
       progress('host-initialization-returned');
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
-      const extra = mode === 'editor-readonly' || page || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport)
+      const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
@@ -402,8 +439,9 @@ export async function runOwnedHostProbe(): Promise<void> {
       if (preparedImport && (report.project_import_disk as {status?: string})?.status !== 'archive-imported-on-disk-awaiting-fresh-readback')
         throw Error('Offline project import not established by API and on-disk evidence');
     }
-    if (page && beforeFiles && projectInventory) {
-      const after = await projectInventory.inventory(path.dirname(page.manifest));
+    const ownedProject = page ?? pinSelection;
+    if (ownedProject && beforeFiles && projectInventory) {
+      const after = await projectInventory.inventory(path.dirname(ownedProject.manifest));
       const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
       report.project_files = {before: describe(beforeFiles), after: describe(after)};
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
