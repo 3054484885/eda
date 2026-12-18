@@ -266,7 +266,6 @@ export async function invokeReadOnlyHandshake(
   markerDebugger?: Debugger,
   scopeControlPages?: readonly OwnedPageRequest[],
 ): Promise<Record<string, unknown>> {
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (scopeControlPages === undefined ? 10000 : 30000)) throw new Error('Invalid handshake timeout');
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
   if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
   if (libraryRequest !== undefined && projectExportRequest !== undefined) throw Error('Library and project export are mutually exclusive');
@@ -280,7 +279,8 @@ export async function invokeReadOnlyHandshake(
   }
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
-  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (scopeControlPages !== undefined || archiveRequest?.captureEnet === true ? 30000 : 10000)) throw new Error('Invalid handshake timeout');
+  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0) + (archiveRequest.captureEnet === true ? 1048576 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -401,6 +401,8 @@ export async function invokeReadOnlyHandshake(
           exported.file.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.file.base64, 'base64')).digest('hex');
         if (archiveRequest.capturePageSource === true && object(exported?.page_source) && exported.page_source.sha256 === null && typeof exported.page_source.base64 === 'string' && exported.page_source.base64.length <= 699052)
           exported.page_source.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.page_source.base64, 'base64')).digest('hex');
+        if (archiveRequest.captureEnet === true && object(exported?.enet) && exported.enet.sha256 === null && typeof exported.enet.base64 === 'string' && exported.enet.base64.length <= 1398104)
+          exported.enet.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.enet.base64, 'base64')).digest('hex');
         validateProjectExportResult(exported, archiveRequest);
         if (exported.before.tabId !== (result.after as Record<string, unknown>).tabId)
           throw new Error('Project export tab differs from the observed page');
@@ -722,6 +724,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');
   if (libraryRequest !== undefined && (!page || assemblyRequest !== undefined)) throw Error('Library export requires read-only owned project page');
   if (projectExportRequest !== undefined && (!page || assemblyRequest !== undefined || libraryRequest !== undefined)) throw Error('Project export requires read-only owned project page');
+  const captureEnet = projectExportRequest !== undefined && validateProjectExportRequest(projectExportRequest, page!).captureEnet === true;
   for (const name of ['startURL', 'editorWebPreferences', 'buildProbeExpression', 'buildRunExpression', 'createWindowProfileItem'])
     if (typeof genericHost[name] !== 'function') throw new Error('Missing owned editor helper: ' + name);
   const host = genericHost as EditorHost;
@@ -773,7 +776,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   const record = (step: string, detail?: unknown): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step, detail}) + '\n');
   };
-    const deadline = Date.now() + (projectImport || assemblyRequest !== undefined ? 80000 : scopeControlPages !== undefined ? 50000 : 35000);
+    const deadline = Date.now() + (projectImport || assemblyRequest !== undefined ? 80000 : scopeControlPages !== undefined || captureEnet ? 50000 : 35000);
   const bounded = <T,>(operation: Promise<T>, label: string): Promise<T> => {
     const remaining = deadline - Date.now();
     if (remaining < 1) throw new Error('Owned editor total budget exhausted; no retry');
@@ -862,7 +865,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (projectTreeControl !== undefined)
       await observeOwnedEnetProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, scopeControlPages!, deadline, record, projectTreeControl);
     if (assemblyRequest === undefined) {
-      const handshakeBudget = Math.min(scopeControlPages === undefined ? 10000 : 30000, deadline - Date.now());
+      const handshakeBudget = Math.min(scopeControlPages !== undefined || captureEnet ? 30000 : 10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
       report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
         (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger, scopeControlPages);

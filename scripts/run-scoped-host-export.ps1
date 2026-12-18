@@ -18,6 +18,7 @@ param(
  [Parameter(ParameterSetName='Page')][switch]$ObserveProjectTree,
  [Parameter(ParameterSetName='Page')][switch]$ArchiveOnly,
  [Parameter(ParameterSetName='Page')][switch]$CapturePageSource,
+ [Parameter(ParameterSetName='Page')][switch]$CaptureEnet,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
@@ -34,7 +35,7 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
 
 if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
 
-if($CapturePageSource -and !$ArchiveOnly){throw 'Page source capture requires ArchiveOnly'}
+if(($CapturePageSource -or $CaptureEnet) -and !$ArchiveOnly){throw 'Page source and ENET capture require ArchiveOnly'}
 
 if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
 
@@ -244,6 +245,7 @@ try {
   $archiveRequest=[ordered]@{schema_version=1;kind='owned-project-export-request';archiveOnly=$true;maxBytes=786432;page=[ordered]@{project_uuid=$env:EDA_OWNED_PROJECT_UUID;page_uuid=$page}}
   $env:EDA_OWNED_PROJECT_REQUEST=Join-EvidencePath $run 'archive-request.json' -MayBeMissing
   if($CapturePageSource){$archiveRequest.capturePageSource=$true}
+  if($CaptureEnet){$archiveRequest.captureEnet=$true}
   Write-Json $env:EDA_OWNED_PROJECT_REQUEST $archiveRequest
  }
  $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
@@ -351,11 +353,56 @@ try {
    $receipt.board_uuid=$board
    $receipt.source_page_file_sha256=$preflight.selected.sha256
   }elseif($archive.Contains('page_source')){throw 'Unexpected page source in archive receipt'}
+  if($CaptureEnet){
+   if(($editor.renderer_id -isnot [int] -and $editor.renderer_id -isnot [long]) -or $editor.renderer_id -lt 1 -or
+      $editor.session_id -isnot [string] -or [string]::IsNullOrWhiteSpace($editor.session_id) -or
+      $handshake.frame.invocationId -isnot [string] -or [string]::IsNullOrWhiteSpace($handshake.frame.invocationId) -or
+      $payload.project.uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $board){throw 'Scoped archive ENET host context is missing or mismatched'}
+   $net=$archive.enet
+   if(!$net -or ($net.size -isnot [int] -and $net.size -isnot [long]) -or $net.size -lt 1 -or $net.size -gt 1048576 -or
+      $net.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $net.base64 -isnot [string] -or $net.base64.Length -gt 1398104 -or
+      $net.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $net.context_page_uuid -cne $page -or
+      $net.context_tab_id -cne $archive.before.tabId -or $net.page_scope -cne 'unknown' -or $net.revision_authority -cne 'unknown' -or
+      ($net.component_count -isnot [int] -and $net.component_count -isnot [long]) -or $net.component_count -lt 0){throw 'Scoped archive ENET receipt is missing or mismatched'}
+   $enetBytes=[Convert]::FromBase64String($net.base64)
+   if($enetBytes.Length -ne $net.size -or [Convert]::ToBase64String($enetBytes) -cne $net.base64 -or
+      [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($enetBytes)).ToLowerInvariant() -cne $net.sha256){throw 'Scoped archive ENET digest mismatch'}
+   $enetText=[Text.UTF8Encoding]::new($false,$true).GetString($enetBytes)
+   try{$enetJson=$enetText | ConvertFrom-Json -AsHashtable}catch{throw 'Invalid scoped archive ENET JSON'}
+   if($enetJson -isnot [Collections.IDictionary] -or $enetJson.projectId -cne $net.project_uuid -or
+      $enetJson.components -isnot [Collections.IDictionary] -or $enetJson.components.Count -ne $net.component_count){throw 'Scoped archive ENET envelope or count mismatch'}
+   $receipt.status='scoped-project-archive-and-enet-observed'
+   $receipt.project_uuid=$net.project_uuid
+   $receipt.page_uuid=$page
+   $receipt.board_uuid=$board
+   $receipt.schematic_uuid=$preflight.selected.schematic_uuid
+   $receipt.source_page_file_sha256=$preflight.selected.sha256
+   $receipt.enet_context_tab_id=$net.context_tab_id
+   $receipt.enet_bytes=$net.size
+   $receipt.enet_sha256=$net.sha256
+   $receipt.enet_component_count=$net.component_count
+   $receipt.enet_page_scope='unknown'
+   $receipt.archive_scope='project-export'
+   $receipt.renderer_id=$editor.renderer_id
+   $receipt.owned_host_session_id=$probe.owned_host_session_id
+   $receipt.engine_sha256=$engineSha
+   $receipt.enet_byte_encoding='utf-8-of-host-returned-string'
+   $receipt.atomic_snapshot=$false
+  }elseif($archive.Contains('enet')){throw 'Unexpected ENET in archive receipt'}
   $out=[IO.File]::Open((Join-EvidencePath $run 'project-archive.epro2' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
   try{$out.Write($bytes)}finally{$out.Dispose()}
   if($CapturePageSource){
    $out=[IO.File]::Open((Join-EvidencePath $run 'active-page-source.txt' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
    try{$out.Write($sourceBytes)}finally{$out.Dispose()}
+  }
+  if($CaptureEnet){
+   $enetPath=Join-EvidencePath $run 'project-netlist.enet' -MayBeMissing
+   $out=[IO.File]::Open($enetPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+   try{$out.Write($enetBytes)}finally{$out.Dispose()}
+   foreach($artifact in @(@{name='project-archive.epro2';size=$file.size;sha256=$file.sha256},@{name='project-netlist.enet';size=$net.size;sha256=$net.sha256})){
+    $written=Get-Item -LiteralPath (Join-EvidencePath $run $artifact.name)
+    if($written.Length -ne $artifact.size -or (Get-FileHash -LiteralPath $written.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $artifact.sha256){throw 'Persisted archive or ENET digest mismatch'}
+   }
   }
   Write-Json (Join-Path $run 'supervisor-result.json') $receipt
   return

@@ -295,3 +295,33 @@ for (const scenario of ['ready','wait-false','wrong-parent','corrupt-frame','tim
   }
  });
 }
+
+test('paired export accepts only a matching renderer frame, then binds ENET bytes',async()=>{
+ const page={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16),board_uuid:'c'.repeat(16)};
+ const request={schema_version:1,kind:'owned-project-export-request',page:{project_uuid:page.project_uuid,page_uuid:page.page_uuid},archiveOnly:true,captureEnet:true,maxBytes:786432};
+ const raw=Buffer.from(`{"projectId":"${page.project_uuid}","components":{}}\r\n`);
+ for(const contextTab of ['observed-tab','other-tab']){
+  const ipc=new EventEmitter();let input;
+  const contents={id:17,executeJavaScript:async()=>{
+   const after={uuid:page.page_uuid,parentProjectUuid:page.project_uuid,tabId:'observed-tab',documentType:1};
+   const payload={schema_version:1,scope:'archive-context-only',design_write:'not-run',engineering_verified:false,
+    netlist_scope:'not-run',project:{uuid:page.project_uuid},after,board_uuid:page.board_uuid,board_identity:'host-board-uuid',
+    project_export:{schema_version:1,kind:'owned-project-export',status:'project-archive-exported-unverified',design_write:'not-run',
+     engineering_verified:false,request,before:after,after,file:{name:'sample.epro2',size:1,base64:'AQ==',sha256:null},
+     enet:{size:raw.length,base64:raw.toString('base64'),sha256:null,project_uuid:page.project_uuid,context_page_uuid:page.page_uuid,
+      context_tab_id:contextTab,page_scope:'unknown',revision_authority:'unknown',component_count:0}}};
+   const frame={sessionId:'s',invocationId:input.invocationId,reply:{ok:true,json:JSON.stringify(payload)}};
+   ipc.emit('cliResult',{sender:{id:18}},JSON.stringify({...frame,reply:{ok:false}}));
+   ipc.emit('cliResult',{sender:{id:17}},JSON.stringify({...frame,invocationId:'stale',reply:{ok:false}}));
+   ipc.emit('cliResult',{sender:{id:17}},JSON.stringify(frame));return ack(input);
+  }};
+  const run=()=>invokeReadOnlyHandshake(ipc,contents,v=>{input=v;return 'paired-export';},'s',15000,page,undefined,request);
+  if(contextTab==='other-tab') await assert.rejects(run(),/scoped ENET receipt/);
+  else {
+   const result=await run();
+   assert.deepEqual(Buffer.from(result.payload.project_export.enet.base64,'base64'),raw);
+   assert.match(result.payload.project_export.enet.sha256,/^[a-f0-9]{64}$/);
+  }
+  assert.equal(ipc.listenerCount('cliResult'),0);
+ }
+});

@@ -90,3 +90,60 @@ test('page source follows pinned active tab and preserves UTF-8 bytes',async()=>
    assert.equal(failure.page_source,undefined);assert.equal(exports,1);
  }
 });
+
+
+test('ENET and archive share pinned context and preserve the exact UTF-8 response',async()=>{
+ const scoped={...request,archiveOnly:true,captureEnet:true,capturePageSource:true};
+ assert.deepEqual(validateProjectExportRequest(scoped,page),scoped);
+ for(const bad of [{...request,captureEnet:true},{...scoped,captureEnet:false},{...scoped,captureEnet:'true'}])
+  assert.throws(()=>validateProjectExportRequest(bad,page));
+ const text=` {"projectId":"${page.project_uuid}","components":{"电源":{}}}\r\n`;
+ const events=[];
+ const api={
+  dmt_SelectControl:{getCurrentDocumentInfo:async()=>valid.before},
+  dmt_Project:{getCurrentProjectInfo:async()=>({uuid:page.project_uuid})},
+  sch_Document:{waitForAllDocsConsistent:async options=>{events.push('barrier');assert.deepEqual(options,{timeoutMs:5000});return {ok:true,timeout:false};}},
+  sch_Netlist:{getNetlist:async format=>{events.push('enet');assert.equal(format,'JLCEDA');return text;}},
+  sys_FileManager:{getDocumentSource:async()=>{events.push('source');return '# page';},getProjectFileByProjectUuid:async()=>{events.push('archive');return new File(['abc'],'project.epro2');}},
+ };
+ const hit=await exportOwnedProjectArchive(api,scoped);
+ assert.deepEqual(events,['source','barrier','enet','archive']);
+ assert.equal(hit.status,'project-archive-exported-unverified');
+ const digest=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(Buffer.from(hit.enet.base64,'base64').toString(),text);
+ assert.deepEqual(hit.enet,{size:Buffer.byteLength(text),base64:Buffer.from(text).toString('base64'),sha256:null,project_uuid:page.project_uuid,context_page_uuid:page.page_uuid,context_tab_id:valid.before.tabId,page_scope:'unknown',revision_authority:'unknown',component_count:1});
+ hit.enet.sha256=digest(text);hit.page_source.sha256=digest('# page');hit.file.sha256=valid.file.sha256;
+ assert.equal(validateProjectExportResult(hit,scoped).toString(),'abc');
+ for(const patch of [{context_tab_id:'wrong'},{context_page_uuid:'c'.repeat(16)},{page_scope:'page'},{revision_authority:'verified'},
+                     {sha256:'0'.repeat(64)},{component_count:2},{base64:hit.enet.base64+'='}])
+  assert.throws(()=>validateProjectExportResult({...hit,enet:{...hit.enet,...patch}},scoped));
+ for(const badBytes of [Buffer.from([255]),Buffer.from(text.replace(page.project_uuid,'c'.repeat(64)))])
+  assert.throws(()=>validateProjectExportResult({...hit,enet:{...hit.enet,size:badBytes.length,base64:badBytes.toString('base64'),sha256:digest(badBytes)}},scoped));
+ assert.throws(()=>validateProjectExportResult({...hit,enet:undefined},scoped));
+ assert.throws(()=>validateProjectExportResult({...valid,enet:hit.enet},request));
+});
+
+test('ENET failures prevent dispatch of the archive export',async()=>{
+ const scoped={...request,archiveOnly:true,captureEnet:true};
+ const raw=JSON.stringify({projectId:page.project_uuid,components:{}});
+ let exports=0,stale=false;
+ const api={
+  dmt_SelectControl:{getCurrentDocumentInfo:async()=>({...valid.before,...(stale?{tabId:'other'}:{})})},
+  dmt_Project:{getCurrentProjectInfo:async()=>({uuid:page.project_uuid})},
+  sch_Document:{waitForAllDocsConsistent:async()=>({ok:true,timeout:false})},
+  sch_Netlist:{getNetlist:async()=>raw},
+  sys_FileManager:{getProjectFileByProjectUuid:async()=>{exports++;return new File(['abc'],'project.epro2');}},
+ };
+ for(const [value,error] of [[null,/missing/],['{',/invalid JSON/],[raw.replace(page.project_uuid,'c'.repeat(64)),/identity/],
+                              [raw.replace('{}','[]'),/inventory/],['界'.repeat(350000),/UTF-8 budget/],['\ud800',/round trip/]]){
+  api.sch_Netlist.getNetlist=async()=>value;
+  const result=await exportOwnedProjectArchive(api,scoped);
+  assert.equal(result.status,'incomplete');assert.match(result.error,error);assert.equal(result.enet,undefined);
+ }
+ api.sch_Netlist.getNetlist=async()=>{stale=true;return raw;};
+ assert.match((await exportOwnedProjectArchive(api,scoped)).error,/tab changed/);
+ stale=false;
+ api.sch_Document.waitForAllDocsConsistent=async()=>({ok:false,timeout:true});
+ assert.match((await exportOwnedProjectArchive(api,scoped)).error,/canvas consistency/);
+ assert.equal(exports,0);
+});

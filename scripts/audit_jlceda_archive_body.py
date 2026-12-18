@@ -114,10 +114,14 @@ def _archive_member(archive):
     return archive_bytes, member
 
 
-def audit(archive, root, receipt=None):
+def audit(archive, root, receipt=None, enet=None):
     archive_bytes, member = _archive_member(archive)
     if receipt is not None:
         _validate_archive_receipt(receipt, archive_bytes)
+    paired = receipt is not None and receipt.get('status') == PAIRED_STATUS
+    if paired != (enet is not None):
+        raise ValueError('paired archive receipt and ENET file must be supplied together')
+    enet_observation = _validate_enet_receipt(receipt, enet) if paired else None
     archived = _documents(member)
     sources = defaultdict(list)
     for path in sorted(root.rglob('*')):
@@ -171,19 +175,23 @@ def audit(archive, root, receipt=None):
             'archive_sha256': _digest(archive_bytes), 'member_sha256': _digest(member),
             'revision_authority': 'unknown', 'engineering_verified': False,
             'archive_receipt_binding': 'bytes-match' if receipt is not None else 'not-requested',
+            **({'enet_observation': enet_observation} if paired else {}),
             'coverage': {'source_document_occurrences_by_kind': type_totals(sources),
                          'archive_document_occurrences_by_kind': type_totals(archived),
                          'archive_without_disk_match': archive_without_disk_match},
-            'limits': ['Matches type and UUID only; does not compare EPRJ3 or ENET.',
+            'limits': ['Matches native documents by type and UUID only; does not compare EPRJ3 or evaluate ENET connectivity.',
                        'Disk totals cover supported source file kinds only; an unmatched archive entry does not prove disk absence.',
-                       'An optional receipt binds archive bytes only, not the disk tree or revision.',
+                       'Receipt digest checks do not authenticate the producer, bind the disk tree, or establish revision authority.',
                        'Reports ordered body equality both with full shell fields and with row type only; both omit DOCHEAD.',
                        'Unmatched payload counts are not deletion counts; changed values also contribute.'], 'documents': rows}
 
 
+PAIRED_STATUS = 'scoped-project-archive-and-enet-observed'
+
+
 def _validate_archive_receipt(receipt, archive_bytes):
     if (not isinstance(receipt, dict) or receipt.get('status') not in (
-            'scoped-project-archive-observed', 'scoped-project-archive-and-page-source-observed')
+            'scoped-project-archive-observed', 'scoped-project-archive-and-page-source-observed', PAIRED_STATUS)
             or receipt.get('project_bytes_unchanged') is not True
             or receipt.get('engineering_verified') is not False
             or receipt.get('revision_authority') != 'unknown'
@@ -191,6 +199,31 @@ def _validate_archive_receipt(receipt, archive_bytes):
             or type(receipt.get('archive_bytes')) is not int or receipt['archive_bytes'] != len(archive_bytes)
             or receipt.get('archive_sha256') != _digest(archive_bytes)):
         raise ValueError('archive bytes or scoped archive receipt mismatch')
+
+
+def _validate_enet_receipt(receipt, path):
+    context_keys = ('project_uuid', 'board_uuid', 'page_uuid', 'schematic_uuid', 'enet_context_tab_id',
+                    'supervisor_run_id', 'session_id', 'invocation_id')
+    if (any(not isinstance(receipt.get(key), str) or not receipt[key].strip() for key in context_keys)
+            or receipt.get('atomic_snapshot') is not False or receipt.get('archive_scope') != 'project-export'
+            or receipt.get('enet_page_scope') != 'unknown'):
+        raise ValueError('invalid paired ENET context receipt')
+    with path.open('rb') as stream:
+        data = stream.read(1048577)
+    digest = _digest(data)
+    if (not 1 <= len(data) <= 1048576 or type(receipt.get('enet_bytes')) is not int
+            or receipt['enet_bytes'] != len(data) or receipt.get('enet_sha256') != digest):
+        raise ValueError('ENET bytes do not match paired receipt')
+    net = _parse_json(data.decode('utf-8'))
+    count = receipt.get('enet_component_count')
+    if (not isinstance(net, dict) or net.get('projectId') != receipt['project_uuid']
+            or not isinstance(net.get('components'), dict) or type(count) is not int
+            or len(net['components']) != count):
+        raise ValueError('ENET project identity or component count mismatch')
+    return {'enet_receipt_binding': 'bytes-match', 'project_uuid': net['projectId'],
+            'context_page_uuid': receipt['page_uuid'], 'context_board_uuid': receipt['board_uuid'],
+            'page_scope': 'unknown', 'revision_authority': 'unknown', 'atomic_snapshot': False,
+            'enet_bytes': len(data), 'enet_sha256': digest, 'component_count': count}
 
 
 def audit_live_page(archive, disk, live, receipt):
@@ -202,7 +235,7 @@ def audit_live_page(archive, disk, live, receipt):
             raise ValueError('page comparison input outside byte budget')
         return data
 
-    if (receipt.get('status') != 'scoped-project-archive-and-page-source-observed'
+    if (receipt.get('status') not in ('scoped-project-archive-and-page-source-observed', PAIRED_STATUS)
             or receipt.get('project_bytes_unchanged') is not True
             or receipt.get('engineering_verified') is not False
             or receipt.get('revision_authority') != 'unknown'
@@ -250,9 +283,12 @@ def main():
     parser.add_argument('--live-page', type=Path)
     parser.add_argument('--disk-page', type=Path)
     parser.add_argument('--receipt', type=Path)
+    parser.add_argument('--enet', type=Path)
     args = parser.parse_args()
     live_inputs = (args.live_page, args.disk_page)
     if any(live_inputs):
+        if args.enet is not None:
+            parser.error('--enet is only supported in whole archive mode')
         if not all(live_inputs) or args.receipt is None or args.source_root is not None:
             parser.error('--live-page, --disk-page and --receipt must be supplied together without source_root')
         archive, live, disk, receipt_path = (p.resolve(strict=True) for p in (args.archive, *live_inputs, args.receipt))
@@ -276,7 +312,10 @@ def main():
         receipt = _parse_json(receipt_path.read_text(encoding='utf-8'))
         if not isinstance(receipt, dict):
             parser.error('archive receipt must be an object')
-    print(json.dumps(audit(*paths, receipt=receipt), ensure_ascii=True, indent=2, allow_nan=False))
+    enet = args.enet.resolve(strict=True) if args.enet is not None else None
+    if enet is not None and (enet.drive.casefold() != 'd:' or not enet.is_file()):
+        parser.error('D: ENET file required')
+    print(json.dumps(audit(*paths, receipt=receipt, enet=enet), ensure_ascii=True, indent=2, allow_nan=False))
 
 
 if __name__ == '__main__':
