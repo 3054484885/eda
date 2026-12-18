@@ -58,6 +58,19 @@ test('fixed PCB handshake opens exact PCB and reads one selector at a time witho
   assert.equal(ipc.listenerCount('cliResult'),0);
 });
 
+test('board-membership failure exposes bounded identity diagnostics and remains fail-closed',async()=>{
+  const mock=mockHost();
+  mock.project.data[0].pcb.parentProjectUuid='wrong-project';
+  mock.project.data[0].privatePayload='must not leak';
+  await assert.rejects(openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection),error=>{
+    assert.match(error.message,/PCB pin host board membership mismatch/);
+    assert.match(error.message,/"item_type":"Board"/);
+    assert.match(error.message,/"parent_project_uuid":"wrong-project"/);
+    assert.doesNotMatch(error.message,/must not leak/);
+    return true;
+  });
+  assert.deepEqual(mock.calls,[]);
+});
 test('board drift rejects before opening; wrong tab rejects before touching the selection',async()=>{
   const first=mockHost(); first.project.data[0].name='other board';
   await assert.rejects(openAndCaptureOwnedPcbPins(first.api,request,captureScopedPinSelection),/membership mismatch/);

@@ -94,8 +94,21 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
     const matches = project.data.filter((n: any) => (n?.itemType === 'Board' ? n.pcb : n)?.uuid === request.board_uuid);
     const board = matches[0];
     if (matches.length !== 1 || board?.itemType !== 'Board' || board.name !== request.board_title ||
-        board.parentProjectUuid !== request.project_uuid || board.pcb?.itemType !== 'PCB' || board.pcb.parentProjectUuid !== request.project_uuid)
-      throw Error('PCB pin host board membership mismatch');
+        board.parentProjectUuid !== request.project_uuid || board.pcb?.itemType !== 'PCB' || board.pcb.parentProjectUuid !== request.project_uuid) {
+      const safeText = (value: unknown) => typeof value === 'string' ? value.slice(0, 128) : null;
+      const candidates = project.data.slice(0, 8).map((node: any) => ({
+        item_type: safeText(node?.itemType), uuid: safeText(node?.uuid), name: safeText(node?.name),
+        parent_project_uuid: safeText(node?.parentProjectUuid),
+        pcb: node?.pcb && typeof node.pcb === 'object' ? {
+          item_type: safeText(node.pcb.itemType), uuid: safeText(node.pcb.uuid),
+          parent_project_uuid: safeText(node.pcb.parentProjectUuid),
+        } : null,
+      }));
+      throw Error('PCB pin host board membership mismatch: ' + JSON.stringify({
+        expected_board_uuid: request.board_uuid, expected_board_title: request.board_title,
+        match_count: matches.length, project_nodes_observed: project.data.length, candidates,
+      }));
+    }
   };
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw Error('PCB pin project not ready');
   await assertProject();
