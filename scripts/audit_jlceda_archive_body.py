@@ -1,0 +1,173 @@
+"""Compare explicitly matched native document bodies without asserting revision authority."""
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+from io import BytesIO
+import json
+from pathlib import Path
+import zipfile
+
+KINDS = {'.esch2': {'SCH_PAGE', 'SIMULATION'}, '.ecfg': {'SCH', 'SIMULATION_SCH'},
+         '.epcb2': {'PCB'}, '.epan2': {'PANEL'}}
+LIMIT = 8 * 1024 * 1024
+TOMBSTONE = object()
+
+
+def _object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate JSON key')
+        result[key] = value
+    return result
+
+
+def _invalid_constant(_):
+    raise ValueError('nonfinite JSON constant')
+
+
+def _parse_json(text):
+    return json.loads(text, object_pairs_hook=_object, parse_constant=_invalid_constant)
+
+
+def _digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _documents(data):
+    if not data or len(data) > LIMIT:
+        raise ValueError('native input missing or exceeds byte budget')
+    documents = defaultdict(list)
+    active = None
+    lines = data.removesuffix(b'\n').split(b'\n')
+    for index, line in enumerate(lines):
+        clean = line.removesuffix(b'\r').removeprefix(b'\xef\xbb\xbf')
+        if not clean.strip():
+            continue
+        left, sep, right = clean.decode('utf-8').partition('||')
+        if not sep:
+            raise ValueError('missing native row separator')
+        shell = _parse_json(left)
+        has_trailer = right.endswith('|')
+        if not has_trailer and index != len(lines) - 1:
+            raise ValueError('missing native row terminator')
+        payload_text = right[:-1] if has_trailer else right
+        payload = _parse_json(payload_text) if payload_text else TOMBSTONE
+        if not isinstance(shell, dict) or not isinstance(shell.get('type'), str):
+            raise ValueError('invalid native row shell')
+        if shell['type'] == 'DOCHEAD':
+            if not isinstance(payload, dict) or any(not isinstance(payload.get(k), str) or not payload[k] for k in ('docType', 'uuid')):
+                raise ValueError('document identity missing')
+            active = []
+            documents[(payload['docType'], payload['uuid'])].append(active)
+        if active is None:
+            raise ValueError('native row preceding document header')
+        active.append((line, shell, payload))
+    return documents
+
+
+def _canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
+
+
+def _payload_rows(rows, keep_shell=False):
+    return [(_canonical(shell) if keep_shell else shell['type'],
+             '' if payload is TOMBSTONE else _canonical(payload))
+            for _, shell, payload in rows[1:]]
+
+
+def _axis_evidence(before, after):
+    keyed = [defaultdict(list), defaultdict(list)]
+    for output, rows in zip(keyed, (before, after)):
+        for _, shell, payload in rows[1:]:
+            if 'id' in shell:
+                output[(shell['type'], json.dumps(shell['id'], sort_keys=True, allow_nan=False))].append(payload)
+    result = Counter()
+    for key in keyed[0].keys() & keyed[1].keys():
+        left, right = keyed[0][key], keyed[1][key]
+        if len(left) != 1 or len(right) != 1 or not isinstance(left[0], dict) or not isinstance(right[0], dict):
+            continue
+        result['unique_body_id_pairs'] += 1
+        for field in ('y', 'startY', 'endY', 'dotY1', 'dotY2'):
+            a, b = left[0].get(field), right[0].get(field)
+            if type(a) in (int, float) and type(b) in (int, float) and a != b:
+                result['sign_flip' if a == -b else 'other_numeric_delta'] += 1
+    return {key: result[key] for key in ('unique_body_id_pairs', 'sign_flip', 'other_numeric_delta')}
+
+
+def _diff_counts(delta):
+    kinds = Counter()
+    for (kind, _), count in delta.items():
+        kinds[kind] += count
+    return dict(sorted(kinds.items()))
+
+
+def audit(archive, root):
+    if archive.stat().st_size > LIMIT:
+        raise ValueError('archive exceeds byte budget')
+    archive_bytes = archive.read_bytes()
+    with zipfile.ZipFile(BytesIO(archive_bytes)) as z:
+        members = [m for m in z.infolist() if not m.is_dir() and m.filename.endswith('.epru')]
+        if len(members) != 1 or members[0].file_size > LIMIT:
+            raise ValueError('exactly one bounded EPRU member required')
+        member = z.read(members[0])
+    archived = _documents(member)
+    sources = defaultdict(list)
+    for path in sorted(root.rglob('*')):
+        if path.suffix.lower() not in KINDS or not path.is_file():
+            continue
+        if not path.resolve().is_relative_to(root) or path.stat().st_size > LIMIT:
+            raise ValueError('source path or byte budget invalid')
+        source = path.read_bytes()
+        seen = 0
+        for (kind, uuid), blocks in _documents(source).items():
+            if kind in KINDS[path.suffix.lower()]:
+                seen += len(blocks)
+                sources[(kind, uuid)].extend((path.relative_to(root).as_posix(), _digest(source), block) for block in blocks)
+        if not seen:
+            raise ValueError('no recognized document in a design source file')
+    if not sources:
+        raise ValueError('no recognized source documents')
+    rows = []
+    for (kind, uuid), candidates in sorted(sources.items()):
+        matches = archived.get((kind, uuid), [])
+        row = {'kind': kind, 'uuid': uuid, 'source_path_candidates': [c[0] for c in candidates],
+               'source_occurrences': len(candidates), 'archive_occurrences': len(matches)}
+        if len(candidates) != 1 or len(matches) != 1:
+            rows.append({**row, 'comparison': 'missing-or-ambiguous'})
+            continue
+        _, source_sha, before = candidates[0]
+        after = matches[0]
+        left, right = _payload_rows(before), _payload_rows(after)
+        left_head, right_head = before[0][2], after[0][2]
+        rows.append({**row, 'comparison': 'compared', 'source_sha256': source_sha,
+                     'source_records': len(before), 'archive_records': len(after),
+                     'raw_record_lines_equal': [r[0] for r in before] == [r[0] for r in after],
+                     'ordered_body_shell_and_payloads_equal': _payload_rows(before, True) == _payload_rows(after, True),
+                     'ordered_body_payloads_equal': left == right,
+                     'axis_field_diagnostic': _axis_evidence(before, after),
+                     'head_payload_changed_keys': sorted(k for k in left_head.keys() | right_head.keys()
+                         if k not in left_head or k not in right_head or left_head[k] != right_head[k]),
+                     'unmatched_source_payloads': _diff_counts(Counter(left) - Counter(right)),
+                     'unmatched_archive_payloads': _diff_counts(Counter(right) - Counter(left))})
+    return {'schema_version': 1, 'kind': 'jlceda-archive-body-diagnostic',
+            'archive_sha256': _digest(archive_bytes), 'member_sha256': _digest(member),
+            'revision_authority': 'unknown', 'engineering_verified': False,
+            'limits': ['Matches type and UUID only; does not compare EPRJ3 or ENET.',
+                       'Reports ordered body equality both with full shell fields and with row type only; both omit DOCHEAD.',
+                       'Unmatched payload counts are not deletion counts; changed values also contribute.'], 'documents': rows}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive', type=Path)
+    parser.add_argument('source_root', type=Path)
+    args = parser.parse_args()
+    paths = (args.archive.resolve(strict=True), args.source_root.resolve(strict=True))
+    if any(p.drive.casefold() != 'd:' for p in paths) or not paths[0].is_file() or not paths[1].is_dir():
+        parser.error('D: archive file and source directory required')
+    print(json.dumps(audit(*paths), ensure_ascii=True, indent=2, allow_nan=False))
+
+
+if __name__ == '__main__':
+    main()

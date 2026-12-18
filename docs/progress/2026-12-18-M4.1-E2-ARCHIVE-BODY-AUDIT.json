@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E2-ARCHIVE-BODY-AUDIT",
+  "title": "原生归档与磁盘源文件的逐文档正文对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "只读对照 RA6E2 隔离运行归档 EPRU 与冻结磁盘设计文件，验证 UUID 覆盖能否推进到内容一致。",
+  "work_completed": [
+    "按文档类型和 UUID 唯一匹配 14 项：3 SCH_PAGE、2 SCH、4 PCB、2 SIMULATION、2 SIMULATION_SCH 和 1 PANEL。14 项非空原始记录行均不一致；不含 DOCHEAD 且按行类型和 JSON 载荷顺序比较时 7 项相等，7 项不等。相等项为 2 SCH、1 PCB、2 SIMULATION、2 SIMULATION_SCH。",
+    "按行类型与唯一记录 ID 对照三个普通原理图页。在五个固定标量 y 坐标字段中，观测到 735 处改变均为符号反转。忽略顺序仅用作诊断：另有 1 个 PCB 和 1 个 PANEL 的载荷多重集一致、顺序不同；另外 2 个 PCB 的不匹配载荷类型均为 ELE_PLACEHOLDER。",
+    "独立子代理复核后，由收紧后的解析器重新读取同一归档与磁盘副本：排除 DOCHEAD 后，按顺序比较完整记录外层字段及 JSON 载荷，仍为 7/14 相等；14 个 DOCHEAD 的 JSON 载荷仅 client 字段改变。两份不匹配 PCB 的归档记录总数分别少 516 和 582，差异集中于占位记录。"
+  ],
+  "problems": [
+    "归档包含可辨识的方向及记录差异；匹配 UUID、部分载荷或坐标符号反转都不足以证明项目内容等价。归档与 ENET 分属不同宿主运行。"
+  ],
+  "solutions": [
+    "增加有界、只读的比较入口，对文档重复、身份缺失、原始行与有序载荷分别报告。方向观测不参与等价判定，未匹配载荷数也不解释成删除数。结果不签发修订或工程权威。",
+    "内部缺行尾分隔符时拒绝，末行可省略，空载荷与显式 JSON null 分开；完整记录字段与仅行类型的比较分别输出。"
+  ],
+  "next_goals": [
+    "复用 SDK 的活动文档源码接口，先对一个已固定页比较宿主逐页源码、磁盘和归档三份表示。分别记录原始字节、作用域和运行身份，然后逐步扩大 E2 覆盖。继续保持 A1/E6 未通过。"
+  ],
+  "validation": [
+    "真实 EPRO2 与磁盘源文件重新运行对照；独立复算五个标量字段的符号变化数量。定向失败用例覆盖重复文档、重复行身份、重复 JSON 键和载荷未匹配。",
+    "收紧边界后重新运行真实工件及 5 项定向单测，包括内部缺分隔符和空载荷对显式 null 的反例。"
+  ],
+  "remaining_limits": [
+    "只适用本夹具及指定文档类型；不证明原理图轴向变换通用正确，不做几何或电气等价推断。未执行保存、独立回读、仿真或 DRC。"
+  ],
+  "research_basis": [
+    "借鉴 DocEDA 和 Hardware Descriptions 对结构、语义与来源的区分；本次是工件对照，不复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-18-M4.1-E2-ARCHIVE-READBACK.md",
+    "scripts/audit_jlceda_archive_body.py",
+    "tests/test_audit_jlceda_archive_body.py"
+  ]
+}
