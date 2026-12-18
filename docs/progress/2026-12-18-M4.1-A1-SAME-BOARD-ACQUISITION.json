@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-SAME-BOARD-ACQUISITION",
+  "title": "同板对照样本的部分获取与静态锚点",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "只读核查官方 H610 样本的已获取页，选择后续 ENET 同板对照的候选锚点。",
+  "work_completed": [
+    "固定 easyeda/easyeda-viewer 提交 6afb7258e8e46bd636240e8113a48a883f9488f8，递归目录响应未截断。H610 预期 38 文件；此次累计通过 6 文件的长度与 Git blob SHA 校验，共 1,571,144 字节。",
+    "已校验原始 manifest、原理图配置、说明和三张原理图页。优先用 P8 PCHSTRAP 与 P22 USB32：前者可见位号 YR11 和网络名 GPD_7，后者可见位号 C358 和网络名 F_USB3_TXN1。"
+  ],
+  "problems": [
+    "并发下载部分连接超时或重置；完整 PCB 和其他 sibling 尚未获取。",
+    "当前会话通过系统 SSH 和 Git 自带 SSH 访问 GitHub 写入远端均被 publickey 拒绝。"
+  ],
+  "solutions": [
+    "保留已校验的原文件，清理本次未通过校验的临时下载；下一轮仅处理缺失项并重新核对完整清单。",
+    "在隔离运行前复核候选锚点与原始图元的对应关系；对照两页分别检验己方锚点存在、对方特有锚点缺失，并核对返回 A 后结果一致。"
+  ],
+  "next_goals": [
+    "补齐 H610 完整目录或取得更小的同板样本；大板仅按独立诊断路径评估，不放宽正式回执门禁。",
+    "继续独立核验宿主是否提供可绑定工件的修订身份；通过 A1 前不进入目标库或创建目标工程。"
+  ],
+  "validation": [
+    "每个已获取文件与固定清单的长度及 Git blob SHA 匹配；对三张完整下载的页扫描原始 Designator、NET 和 Global Net Name 属性。下载任务已结束且没有遗留 .part 文件。"
+  ],
+  "remaining_limits": [
+    "锚点来自静态文本，尚未证明器件脚与网络相连，也没有排除未下载页出现同名网络。",
+    "没有取得完整源快照，未启动宿主，未验证 ENET 范围、同修订与任何工程放行。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 在源图属性与电气拓扑之间保留区分的原则；静态文本只用于选择实验锚点。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-18-M4.1-A1-SAME-BOARD-SURVEY.md",
+    "docs/progress/2026-12-18-M4.1-A1-ENET-LIVE.md"
+  ]
+}
