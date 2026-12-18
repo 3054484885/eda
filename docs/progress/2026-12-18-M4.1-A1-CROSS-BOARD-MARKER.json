@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-CROSS-BOARD-MARKER",
+  "title": "异板三标记 ENET 导出范围对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2：在嘉立创 EDA 专业版 4.1.128 隔离宿主中，比较两块板之间切换前后的器件网表范围。",
+  "work_completed": ["使用从首次诊断运行结束状态派生的独立 RA6E2 夹具；复制前核对全部 22 个文件的 SHA-256。第一块板 A 页含 U1、B 页含 R1；第二块板 C 页含 R2。本轮串行执行 C→B→C。", "工程树从 0 节点达到 5 节点，B/C 各有唯一且匹配的清单归属；三次画布器件数为 1/1/1，ENET 器件数为 1/34/1。读取原始 ENET 的 Designator：两次 C 均仅含 R2；B 包含 U1 和 R1，不含 R2。三份 ENET 的工程 ID 与请求一致，首尾 ENET 字节相同。"],
+  "problems": ["首轮 B→C→B 工程树就绪后出现 SQLITE_CANTOPEN，退出 93，未取得序列 ENET 回执；源输入未变，运行副本的清单与 C 页发生改写。失败根因未确认。", "当前回执未取得宿主原生板 UUID；板身份采用工程清单及树归属绑定。E2 逐工件覆盖与 E3 独立同修订见证尚缺。"],
+  "solutions": ["保留首次失败证据，从其完整运行副本另建带来源说明的派生夹具，并核对全量文件后执行反序。不把该操作表述为已修复 SQLite 根因。", "三标记结果支持本夹具的 ENET 器件范围随活动板切换；结合前次同板对照，可排除仅活动页及无差别整工程器件聚合两种解释。"],
+  "next_goals": ["继续补齐 E2 逐工件覆盖、独立验证后继网表接口的导出边界，并为 E3 寻找独立的同修订见证。在 A1/E6 通过前不创建迁移目标工程。"],
+  "validation": ["本轮宿主退出码 0，进程清点无残留；外部源和运行副本的全量字节比较均为 equal；未执行设计写入。完整本地证据保留在运行目录 scoped-host-m41-3mark-cbc，包括 supervisor-result.json、lifecycle-observation.json、external-source-comparison.json、editor-progress.jsonl 和 editor-observation.json。私有夹具、日志和原始 ENET 未纳入发布。"],
+  "remaining_limits": ["只验证当前版本和夹具的器件标记范围，未证明网络与引脚覆盖、通用板级语义、修订权威或工程正确性。调用方标签、目录哈希和重复读取不构成独立修订见证。A1/E6 未通过；没有创建迁移目标。"],
+  "research_basis": ["按执行计划区分源、观察、派生工件与修订权威；用可重复回读检验明确的工程假设，未复现论文算法。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md", "docs/eda/m41-source-closure-input-v1.md"],
+  "evidence_refs": ["docs/progress/2026-12-18-M4.1-A1-SAME-BOARD-DUAL-MARKER.md", "docs/eda/schematic-observation-v1.md", "adapters/jlceda/src/owned-page-read.cts"]
+}
