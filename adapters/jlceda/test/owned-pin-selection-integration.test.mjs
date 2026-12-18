@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {invokeReadOnlyHandshake, onOwnedCdpConsoleMarker, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
+const {invokeReadOnlyHandshake, onOwnedCdpConsoleMarker, observeOwnedPcbProjectApis, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
 const {captureScopedPinSelection} = require('../build/scoped-pin-selection.cjs');
 const project_uuid = 'a'.repeat(64), board_uuid = 'b'.repeat(16), board_title = 'Board A';
 const cases = [{case_id:'positive',designator:'U1',pin_number:'1'}, {case_id:'negative',designator:'U1',pin_number:'9999'}];
@@ -274,3 +274,34 @@ test('CDP marker subscription ignores unrelated and child session events and det
   assert.deepEqual(seen,[tag]);
   assert.equal(debuggerApi.listenerCount('message'),0);
 });
+
+for (const outcome of ['ready','false','unsettled']) {
+  test(`isolated project controls keep a ${outcome} wait distinct`, async () => {
+    const ipc = new EventEmitter(), records = [], invocations = [], calls = [];
+    let launch;
+    const host = mockHost();
+    host.api.dmt_Project.getReadyState = async id => {calls.push(['state',id]); return 'ready';};
+    host.api.dmt_Project.getCurrentProjectInfo = async () => {calls.push(['tree']); return host.project;};
+    host.api.dmt_Project.waitForReady = async (id, timeout) => {
+      calls.push(['wait',id,timeout]);
+      return outcome === 'unsettled' ? new Promise(() => {}) : outcome === 'ready';
+    };
+    const contents = {id:42, executeJavaScript:async () => {
+      const {code, sessionId, invocationId} = launch;
+      invocations.push(invocationId);
+      const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+      void new AsyncFunction('eda','__CLI__',code)(host.api,{sessionId}).then(result => ipc.emit('cliResult',{sender:{id:42}},
+        JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}})));
+      return {ok:true,accepted:true,invocationId};
+    }};
+    const run = observeOwnedPcbProjectApis(ipc,contents,input => (launch=input,'control'),'session',request,Date.now()+200,
+      (kind, detail) => records.push({kind,detail}));
+    if (outcome === 'ready') await run;
+    else await assert.rejects(run,outcome === 'false' ? /without readiness/ : /result-frame/);
+    assert.deepEqual(calls,[['state',project_uuid],['tree'],['wait',project_uuid,4000]]);
+    assert.equal(new Set(invocations).size,3);
+    assert.deepEqual(records[3].detail.payload,{identity:true,nodes:1,pcb_matches:1});
+    assert.equal(records.at(-1).kind,outcome === 'unsettled' ? 'pcb-project-api-failed' : 'pcb-project-api-returned');
+    assert.equal(ipc.listenerCount('cliResult'),0);
+  });
+}

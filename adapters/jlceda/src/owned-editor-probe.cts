@@ -453,6 +453,50 @@ export async function observeOwnedPcbTransport(
   }
 }
 
+export async function observeOwnedPcbProjectApis(
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
+  sessionId: string, request: OwnedPinSelectionRequest, deadline: number,
+  record: (step: string, detail: unknown) => void,
+): Promise<void> {
+  const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid), title = JSON.stringify(request.board_title);
+  const probes = [
+    ['project-ready-state', 2500, `const s=await eda.dmt_Project.getReadyState(${project});return {ready:s==='ready'};`],
+    ['project-tree-snapshot', 2500, `const p=await eda.dmt_Project.getCurrentProjectInfo();const a=Array.isArray(p?.data)?p.data:null;` +
+      `return {identity:p?.uuid===${project}&&p?.itemType==='Project',nodes:a?.length??null,` +
+      `pcb_matches:a?.filter(n=>n?.itemType==='Board'&&n.name===${title}&&n.parentProjectUuid===${project}&&` +
+      `n.pcb?.uuid===${pcb}&&n.pcb.itemType==='PCB'&&n.pcb.parentProjectUuid===${project}).length??null};`],
+    ['project-tree-wait', 5000, `if(typeof eda.dmt_Project.waitForReady!=='function')return {state:'unavailable'};` +
+      `const r=await eda.dmt_Project.waitForReady(${project},4000);return {state:r===true?'ready':r===false?'false':'unexpected'};`],
+  ] as const;
+  let ready = false, identity = false, wait = false;
+  for (const [stage, limit, body] of probes) {
+    const budget = Math.min(limit, deadline - Date.now());
+    if (budget < 1) throw Error('Owned editor budget exhausted before PCB project control');
+    record('pcb-project-api-dispatching', {stage, budget});
+    try {
+      const handshake = await invokeReadOnlyHandshake(ipc, contents, input => build({...input,
+        code: `const project_probe=await(async()=>{${body}})();return {...(()=>{${READ_ONLY_CODE}})(),project_probe};`,
+      }), sessionId, budget);
+      const payload = object(handshake.payload) ? handshake.payload.project_probe : null;
+      if (!object(payload)) throw Error('PCB project API control payload missing');
+      const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+      if (stage === 'project-ready-state' && Object.keys(payload).join(',') === 'ready' && typeof payload.ready === 'boolean') ready = payload.ready;
+      else if (stage === 'project-tree-snapshot' && Object.keys(payload).sort().join(',') === 'identity,nodes,pcb_matches' &&
+          typeof payload.identity === 'boolean' && ((payload.nodes === null && payload.pcb_matches === null) ||
+          (count(payload.nodes) && count(payload.pcb_matches) && payload.pcb_matches <= payload.nodes))) identity = payload.identity;
+      else if (stage === 'project-tree-wait' && Object.keys(payload).join(',') === 'state' &&
+          ['ready','false','unavailable','unexpected'].some(state => state === payload.state)) wait = payload.state === 'ready';
+      else throw Error('PCB project API control payload invalid');
+      record('pcb-project-api-returned', {stage, payload});
+    } catch (error) {
+      record('pcb-project-api-failed', {stage, observation: object(error) && object(error.observation) ? error.observation : null});
+      throw error;
+    }
+    if (stage === 'project-tree-snapshot' && !identity) throw Error('PCB project control identity did not match; wait and pin probe not dispatched');
+  }
+  if (!ready || !wait) throw Error('PCB project controls returned without readiness; pin probe not dispatched');
+}
+
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string}): Promise<Record<string, unknown>> {
   if (pinSelection && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport))
@@ -599,6 +643,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
         markerDebugger = debuggerApi;
       } catch { /* Diagnostic transport unavailable; keep original result gates. */ }
       await observeOwnedPcbTransport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, deadline, record, markerDebugger);
+      await observeOwnedPcbProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
     }
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
