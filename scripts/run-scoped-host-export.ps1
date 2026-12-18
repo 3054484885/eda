@@ -229,7 +229,10 @@ try {
  }
  $copyBefore=@(Inventory $inputRoot)
  Compare-Pinned $copyBefore @($audit.files)
- Write-Json (Join-Path $run 'pre-launch-source-inventory.json') ([ordered]@{original=$sourceBefore;copy=$copyBefore})
+ $runId=[guid]::NewGuid().ToString('D')
+ $preLaunchInventory=[ordered]@{original=$sourceBefore;copy=$copyBefore}
+ if($CaptureEnet){$preLaunchInventory.supervisor_run_id=$runId}
+ Write-Json (Join-Path $run 'pre-launch-source-inventory.json') $preLaunchInventory
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid
  $env:EDA_OWNED_PROBE_ROOT=$run
@@ -247,6 +250,7 @@ try {
   if($CapturePageSource){$archiveRequest.capturePageSource=$true}
   if($CaptureEnet){$archiveRequest.captureEnet=$true}
   Write-Json $env:EDA_OWNED_PROJECT_REQUEST $archiveRequest
+  if($CaptureEnet){$archiveRequestSha=(Get-FileHash -LiteralPath $env:EDA_OWNED_PROJECT_REQUEST).Hash.ToLowerInvariant()}
  }
  $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
  $env:EDA_OWNED_SCOPE_CONTROL_PAGE_UUID=if($scopeControl){$ScopeControlPageUuid}else{$null}
@@ -264,7 +268,6 @@ try {
  $env:EDA_OWNED_SOURCE_INVENTORY_SHA256=(& node --input-type=module -e 'import fs from "node:fs";import {createHash} from "node:crypto";const v=JSON.parse(fs.readFileSync(process.env.EDA_OWNED_REFERENCE_REPORT,"utf8"));console.log(createHash("sha256").update(JSON.stringify(v.inventory)).digest("hex"));')
  if($LASTEXITCODE -ne 0 -or $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -cnotmatch '\A[0-9a-f]{64}\z'){throw 'Could not reproduce pinned inventory digest'}
  $env:EDA_OWNED_PROBE_MODULE=Join-EvidencePath $buildRoot 'owned-host-probe.cjs'
- $runId=[guid]::NewGuid().ToString('D')
  $env:EDA_OWNED_SUPERVISOR_RUN_ID=if($pinMode){$null}else{$runId}
  $env:EDA_OWNED_PIN_SUPERVISOR_RUN_ID=if($pinMode){$runId}else{$null}
  $env:EDA_OWNED_ENGINE=$engine
@@ -281,6 +284,7 @@ try {
   $launch=[ordered]@{supervisor_run_id=$runId;pid=$p.Id;exe=$exe;args=$argv;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$env:EDA_OWNED_PROJECT_UUID;board_uuid=$board;page_uuid=$(if(!$pinMode){$page});inventory_sha256=$env:EDA_OWNED_SOURCE_INVENTORY_SHA256}
   if($pinMode){$launch.pcb_uuid=$PcbUuid}
   if($scopeControl){$launch.scope_control_board_uuid=$ScopeControlBoardUuid;$launch.scope_control_page_uuid=$ScopeControlPageUuid}
+  if($CaptureEnet){$launch.archive_request_sha256=$archiveRequestSha}
   Write-Json (Join-Path $run 'launch.json') $launch
  } finally {
   $exited=$p.WaitForExit(73000)
@@ -293,7 +297,9 @@ try {
  $originalInventory=$null; $copyInventory=$null
  try{$originalInventory=@(Inventory $source);Compare-Pinned $originalInventory @($audit.files)}catch{$originalState='different-or-unverifiable';$originalIssue=$_.Exception.Message}
  try{$copyInventory=@(Inventory $inputRoot);Compare-Pinned $copyInventory @($audit.files)}catch{$copyState='different-or-unverifiable';$copyIssue=$_.Exception.Message}
- Write-Json (Join-Path $run 'external-source-comparison.json') ([ordered]@{original=$originalState;copy=$copyState;original_error=$originalIssue;copy_error=$copyIssue;original_inventory=$originalInventory;copy_inventory=$copyInventory})
+ $sourceComparison=[ordered]@{original=$originalState;copy=$copyState;original_error=$originalIssue;copy_error=$copyIssue;original_inventory=$originalInventory;copy_inventory=$copyInventory}
+ if($CaptureEnet){$sourceComparison.supervisor_run_id=$runId; $sourceComparison.pid=$p.Id}
+ Write-Json (Join-Path $run 'external-source-comparison.json') $sourceComparison
  if($p.ExitCode -ne 0){throw ('Owned process exited nonzero: '+$p.ExitCode)}
  if($originalState -cne 'equal' -or $copyState -cne 'equal'){throw 'Post-exit complete project inventory is not unchanged'}
  $probe=Read-Json (Join-Path $run 'probe-result.json')
@@ -399,9 +405,11 @@ try {
    $enetPath=Join-EvidencePath $run 'project-netlist.enet' -MayBeMissing
    $out=[IO.File]::Open($enetPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
    try{$out.Write($enetBytes)}finally{$out.Dispose()}
-   foreach($artifact in @(@{name='project-archive.epro2';size=$file.size;sha256=$file.sha256},@{name='project-netlist.enet';size=$net.size;sha256=$net.sha256})){
+   $artifacts=@(@{name='project-archive.epro2';size=$file.size;sha256=$file.sha256},@{name='project-netlist.enet';size=$net.size;sha256=$net.sha256})
+   if($CapturePageSource){$artifacts+=@{name='active-page-source.txt';size=$receipt.page_source_bytes;sha256=$receipt.page_source_sha256}}
+   foreach($artifact in $artifacts){
     $written=Get-Item -LiteralPath (Join-EvidencePath $run $artifact.name)
-    if($written.Length -ne $artifact.size -or (Get-FileHash -LiteralPath $written.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $artifact.sha256){throw 'Persisted archive or ENET digest mismatch'}
+    if($written.Length -ne $artifact.size -or (Get-FileHash -LiteralPath $written.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $artifact.sha256){throw ('Persisted paired artifact digest mismatch: '+$artifact.name)}
    }
   }
   Write-Json (Join-Path $run 'supervisor-result.json') $receipt

@@ -1,4 +1,28 @@
 /** Read-only typed EPRO2 export from the current project. No save/close/reopen. */
+/** Parse bounded JSON while rejecting duplicate decoded object keys at every depth. */
+export type ScopedEnetParseErrorCode='malformed-json'|'duplicate-key'|'nesting-limit';
+export class ScopedEnetParseError extends Error{
+ constructor(readonly code:ScopedEnetParseErrorCode){super(`Scoped ENET JSON ${code}`);this.name='ScopedEnetParseError';}
+}
+
+export function parseUniqueJson(source:string,ParseError:typeof ScopedEnetParseError=ScopedEnetParseError):any{
+ let i=0;
+ const malformed=()=>new ParseError('malformed-json');
+ const ws=()=>{while(i<source.length&&/\s/.test(source[i]!))i++;};
+ const string=()=>{const start=i++;let escaped=false;while(i<source.length){const c=source[i++]!;if(escaped){escaped=false;continue;}if(c==='\\'){escaped=true;continue;}if(c==='"'){try{return JSON.parse(source.slice(start,i));}catch{throw malformed();}}}throw malformed();};
+ const value=(depth:number):void=>{
+  if(depth>256)throw new ParseError('nesting-limit');ws();const c=source[i];
+  if(c==='{'){
+   i++;ws();const keys=new Set<string>();if(source[i]==='}') {i++;return;}
+   while(i<source.length){ws();if(source[i]!=='"')throw malformed();const key=string();if(keys.has(key))throw new ParseError('duplicate-key');keys.add(key);ws();if(source[i++]!==':')throw malformed();value(depth+1);ws();const end=source[i++];if(end==='}')return;if(end!==',')throw malformed();}
+   throw malformed();
+  }
+  if(c==='['){i++;ws();if(source[i]===']'){i++;return;}while(i<source.length){value(depth+1);ws();const end=source[i++];if(end===']')return;if(end!==',')throw malformed();}throw malformed();}
+  if(c==='"'){string();return;}
+  const start=i;while(i<source.length&&!/[\s,\]}]/.test(source[i]!))i++;if(i===start)throw malformed();
+ };
+ try{value(0);ws();if(i!==source.length)throw malformed();return JSON.parse(source);}catch(error){if(error instanceof ParseError)throw error;throw malformed();}
+}
 export function validateProjectExportRequest(value:any,page:{project_uuid:string;page_uuid:string}){
  const object=(v:any)=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  const id=(v:any)=>typeof v==='string'&&/^[a-f0-9]{16,64}$/.test(v);
@@ -12,7 +36,7 @@ export function validateProjectExportRequest(value:any,page:{project_uuid:string
  return JSON.parse(JSON.stringify(value));
 }
 
-export async function exportOwnedProjectArchive(api:any,request:any){
+export async function exportOwnedProjectArchive(api:any,request:any,parseJson:typeof parseUniqueJson=parseUniqueJson,ParseError:typeof ScopedEnetParseError=ScopedEnetParseError){
  const report:any={schema_version:1,kind:'owned-project-export',status:'incomplete',design_write:'not-run',engineering_verified:false,request,steps:[]};
  const call=async(label:string,fn:()=>Promise<any>)=>{report.steps.push(label+'-started');let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([Promise.resolve().then(fn),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out; no cancellation or replay')),8000);})]);}finally{if(timer!==undefined)clearTimeout(timer);}};
  const identity=async(label:string)=>{const d=await call(label+'-page',()=>api.dmt_SelectControl.getCurrentDocumentInfo());if(d?.uuid!==request.page.page_uuid||d.parentProjectUuid!==request.page.project_uuid||d.documentType!==1||typeof d.tabId!=='string'||!d.tabId)throw Error('Project/page identity changed');return {uuid:d.uuid,parentProjectUuid:d.parentProjectUuid,tabId:d.tabId,documentType:d.documentType};};
@@ -51,7 +75,10 @@ export async function exportOwnedProjectArchive(api:any,request:any){
    if(raw.length>1048576)throw Error('Scoped ENET exceeds UTF-8 budget');
    if(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw)!==source)throw Error('Scoped ENET cannot round trip as UTF-8');
    let envelope:any;
-   try{envelope=JSON.parse(source);}catch{throw Error('Scoped ENET invalid JSON');}
+   try{envelope=parseJson(source,ParseError);}catch(error){
+    if(error instanceof ParseError){report.error_code=`scoped_enet_${error.code}`;throw Error(`Scoped ENET rejected (${error.code})`);}
+    report.error_code='scoped_enet_parser_failure';throw Error('Scoped ENET parser failure');
+   }
    if(envelope?.projectId!==request.page.project_uuid||!envelope.components||typeof envelope.components!=='object'||Array.isArray(envelope.components))throw Error('Scoped ENET project identity or inventory missing');
    let payload='';for(let i=0;i<raw.length;i+=8192)payload+=String.fromCharCode(...raw.subarray(i,i+8192));
    report.enet={size:raw.length,base64:btoa(payload),sha256:null,project_uuid:request.page.project_uuid,
@@ -71,6 +98,20 @@ export async function exportOwnedProjectArchive(api:any,request:any){
   if(request.captureEnet===true){
    const project=await call('after-export-project',()=>api.dmt_Project.getCurrentProjectInfo());
    if(project?.uuid!==request.page.project_uuid)throw Error('Active project changed during export');
+   const net=report.enet;
+   const parsed=parseJson(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Uint8Array.from(atob(net.base64), c=>c.charCodeAt(0))),ParseError);
+   const keys=(v:any)=>Object.keys(v).sort();
+   // EasyEDA Pro 4.1.128 emits the ENET envelope with version and optional
+   // project-level rule collections in addition to projectId/components. Keep
+   // the envelope closed against unknown top-level fields while accepting the
+   // documented vendor payload shape; parseUniqueJson still rejects duplicate
+   // keys (including escaped aliases).
+   const allowedEnetKeys=['components','designRule','differentialPair','differentialPairGroups','equalLengthNetGroup','netClass','projectId','version'];
+   const actualEnetKeys=keys(parsed);
+   if(parsed===null||typeof parsed!=='object'||Array.isArray(parsed)||actualEnetKeys.some(k=>!allowedEnetKeys.includes(k))||
+      !actualEnetKeys.includes('projectId')||!actualEnetKeys.includes('components')||
+      parsed.projectId!==request.page.project_uuid||parsed.components===null||typeof parsed.components!=='object'||Array.isArray(parsed.components)||
+      keys(parsed.components).length!==net.component_count)throw Error('Scoped ENET envelope has duplicate or unexpected keys');
   }
   report.after=await identity('after');
   if(JSON.stringify(report.before)!==JSON.stringify(report.after))throw Error('Project/page identity changed during export');
@@ -98,8 +139,16 @@ export function validateProjectExportResult(value:any,request:any){
   const raw=Buffer.from(enet.base64,'base64');
   if(raw.length!==enet.size||raw.toString('base64')!==enet.base64||require('node:crypto').createHash('sha256').update(raw).digest('hex')!==enet.sha256)throw Error('Scoped ENET bytes or SHA-256 mismatch');
   let envelope:any;
-  try{envelope=JSON.parse(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw));}catch{throw Error('Scoped ENET invalid UTF-8 JSON');}
-  if(envelope?.projectId!==request.page.project_uuid||!envelope.components||typeof envelope.components!=='object'||Array.isArray(envelope.components)||Object.keys(envelope.components).length!==enet.component_count)throw Error('Scoped ENET envelope disagrees with receipt');
+  let text:string;
+  try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);}catch{throw Error('Scoped ENET invalid UTF-8');}
+  try{envelope=parseUniqueJson(text);}catch(error){
+   if(error instanceof ScopedEnetParseError)throw Error(`Scoped ENET rejected (${error.code})`);
+   throw Error('Scoped ENET parser failure');
+  }
+  const allowedEnetKeys=['components','designRule','differentialPair','differentialPairGroups','equalLengthNetGroup','netClass','projectId','version'];
+  const actualEnetKeys=Object.keys(envelope).sort();
+  if(actualEnetKeys.some(k=>!allowedEnetKeys.includes(k))||!actualEnetKeys.includes('projectId')||!actualEnetKeys.includes('components')||
+     envelope.projectId!==request.page.project_uuid||envelope.components===null||typeof envelope.components!=='object'||Array.isArray(envelope.components)||Object.keys(envelope.components).length!==enet.component_count)throw Error('Scoped ENET envelope disagrees with receipt');
  }else if(Object.hasOwn(value,'enet'))throw Error('Unexpected scoped ENET');
  const bytes=Buffer.from(value.file.base64,'base64');if(bytes.length!==value.file.size||bytes.toString('base64')!==value.file.base64||require('node:crypto').createHash('sha256').update(bytes).digest('hex')!==value.file.sha256)throw Error('Project export bytes or SHA-256 mismatch');return bytes;
 }

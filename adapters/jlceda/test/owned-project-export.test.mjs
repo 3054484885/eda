@@ -123,6 +123,17 @@ test('ENET and archive share pinned context and preserve the exact UTF-8 respons
  assert.throws(()=>validateProjectExportResult({...valid,enet:hit.enet},request));
 });
 
+test('scoped ENET result validation rejects duplicate decoded JSON keys with valid receipt digests',()=>{
+ const archiveRequest={...request,archiveOnly:true,captureEnet:true};
+ const raw=`{"projectId":"${page.project_uuid}","pro\\u006aectId":"${page.project_uuid}","components":{}}`;
+ const bytes=Buffer.from(raw,'utf8');
+ const result={...valid,request:archiveRequest,enet:{
+  size:bytes.length,base64:bytes.toString('base64'),sha256:createHash('sha256').update(bytes).digest('hex'),
+  project_uuid:page.project_uuid,context_page_uuid:page.page_uuid,context_tab_id:valid.before.tabId,
+  page_scope:'unknown',revision_authority:'unknown',component_count:0,
+ }};
+ assert.throws(()=>validateProjectExportResult(result,archiveRequest),/duplicate-key/);
+});
 test('ENET failures prevent dispatch of the archive export',async()=>{
  const scoped={...request,archiveOnly:true,captureEnet:true};
  const raw=JSON.stringify({projectId:page.project_uuid,components:{}});
@@ -134,7 +145,7 @@ test('ENET failures prevent dispatch of the archive export',async()=>{
   sch_Netlist:{getNetlist:async()=>raw},
   sys_FileManager:{getProjectFileByProjectUuid:async()=>{exports++;return new File(['abc'],'project.epro2');}},
  };
- for(const [value,error] of [[null,/missing/],['{',/invalid JSON/],[raw.replace(page.project_uuid,'c'.repeat(64)),/identity/],
+ for(const [value,error] of [[null,/missing/],['{',/malformed-json/],[raw.replace(page.project_uuid,'c'.repeat(64)),/identity/],
                               [raw.replace('{}','[]'),/inventory/],['界'.repeat(350000),/UTF-8 budget/],['\ud800',/round trip/]]){
   api.sch_Netlist.getNetlist=async()=>value;
   const result=await exportOwnedProjectArchive(api,scoped);

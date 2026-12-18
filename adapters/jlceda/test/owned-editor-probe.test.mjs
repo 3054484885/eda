@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 const require=createRequire(import.meta.url);
 const {invokeReadOnlyHandshake,validateReadOnlyFrame,READ_ONLY_CODE,boundedEditorCall,probeOwnedEditor}=require('../build/owned-editor-probe.cjs');
 
@@ -323,5 +324,67 @@ test('paired export accepts only a matching renderer frame, then binds ENET byte
    assert.match(result.payload.project_export.enet.sha256,/^[a-f0-9]{64}$/);
   }
   assert.equal(ipc.listenerCount('cliResult'),0);
+ }
+});
+
+const {parseUniqueJson,ScopedEnetParseError,exportOwnedProjectArchive}=require('../build/owned-project-export.cjs');
+test('serialized renderer export receives parser dependencies and rejects duplicate ENET keys before archive export',async()=>{
+ const project='a'.repeat(64),page='b'.repeat(16),tab='renderer-tab';let archiveCalls=0;
+ const request={schema_version:1,kind:'owned-project-export-request',page:{project_uuid:project,page_uuid:page},archiveOnly:true,captureEnet:true,maxBytes:4096};
+ const api={
+  dmt_SelectControl:{getCurrentDocumentInfo:async()=>({uuid:page,parentProjectUuid:project,tabId:tab,documentType:1})},
+  dmt_Project:{getCurrentProjectInfo:async()=>({uuid:project})},
+  sch_Document:{waitForAllDocsConsistent:async()=>({ok:true,timeout:false})},
+  sch_Netlist:{getNetlist:async()=>'{"projectId":"'+project+'","components":{"c":{}},"project\\u0049d":"other"}'},
+  sys_FileManager:{getProjectFileByProjectUuid:async()=>{archiveCalls++;return {name:'sample.epro2',size:1,arrayBuffer:async()=>Uint8Array.of(1).buffer};}}
+ };
+ const injected=`(async()=>await (${exportOwnedProjectArchive.toString()})(api,request,(${parseUniqueJson.toString()}),(${ScopedEnetParseError.toString()})))()`;
+ const report=await vm.runInNewContext(injected,{api,request,TextEncoder,TextDecoder,btoa,atob,setTimeout,clearTimeout});
+ assert.equal(report.status,'incomplete');
+ assert.equal(report.error_code,'scoped_enet_duplicate-key',JSON.stringify(report));
+ assert.equal(report.error,'Scoped ENET rejected (duplicate-key)');
+ assert.equal(Object.hasOwn(report,'enet'),false);
+ assert.equal(archiveCalls,0);
+});
+
+test('strict ENET JSON parser accepts valid nested JSON and escaped key spellings',()=>{
+ const parsed=parseUniqueJson('{"projectId":"p","components":{"c":{"pins":[{"number":"1"}] }},"label":"a\\\"b"}');
+ assert.equal(parsed.projectId,'p');assert.equal(parsed.components.c.pins[0].number,'1');assert.equal(parsed.label,'a"b');
+});
+
+test('strict ENET JSON parser classifies duplicate, malformed, and over-nested input without source text',()=>{
+ const cases=[
+  ['{"projectId":"a","projectId":"b"}','duplicate-key'],
+  ['{"projectId":"a","project\\u0049d":"b"}','duplicate-key'],
+  ['{"a":}','malformed-json'],
+  ['{"a":1} false','malformed-json'],
+  ['{"a":1,}','malformed-json'],
+  ['01','malformed-json'],
+  ['['+'['.repeat(257)+'0'+']'.repeat(258),'nesting-limit']
+ ];
+ for(const [raw,code] of cases){
+  assert.throws(()=>parseUniqueJson(raw),error=>error instanceof ScopedEnetParseError&&error.code===code&&!error.message.includes(raw));
+ }
+});
+
+test('failed scoped ENET receipt exposes only a safe parser category and stops before EPRO2 export',async()=>{
+ const project='a'.repeat(64),page='b'.repeat(16),tab='test-tab';
+ const request={schema_version:1,kind:'owned-project-export-request',page:{project_uuid:project,page_uuid:page},archiveOnly:true,captureEnet:true,maxBytes:4096};
+ for(const [source,code] of [['{"projectId":"a","projectId":"b"}','duplicate-key'],['{"projectId":}','malformed-json']]){
+  let epro2Calls=0;
+  const api={
+   dmt_SelectControl:{getCurrentDocumentInfo:async()=>({uuid:page,parentProjectUuid:project,tabId:tab,documentType:1})},
+   dmt_Project:{getCurrentProjectInfo:async()=>({uuid:project})},
+   sch_Document:{waitForAllDocsConsistent:async()=>({ok:true,timeout:false})},
+   sch_Netlist:{getNetlist:async()=>source},
+   sys_FileManager:{getProjectFileByProjectUuid:async()=>{epro2Calls++;return null;}}
+  };
+  const report=await exportOwnedProjectArchive(api,request);
+  assert.equal(report.status,'incomplete');
+  assert.equal(report.design_write,'not-run');
+  assert.equal(report.error_code,`scoped_enet_${code}`);
+  assert.equal(report.error,`Scoped ENET rejected (${code})`);
+  assert.equal(Object.hasOwn(report,'enet'),false);
+  assert.equal(epro2Calls,0);
  }
 });
