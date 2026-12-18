@@ -236,3 +236,53 @@ test('ENET context transport rejects an incorrect middle identity, raw envelope,
   assert.equal(f.ipc.listenerCount('cliResult'),0);
  }
 });
+
+const {observeOwnedEnetProjectApis}=require('../build/owned-editor-probe.cjs');
+for (const scenario of ['ready','wait-false','wrong-parent','corrupt-frame','timeout']) {
+ test(`split ENET readiness: ${scenario}`, async()=>{
+  const ipc=new EventEmitter(), calls=[], frames=[], journal=[];
+  const a={project_uuid:'1'.repeat(64),board_uuid:'2'.repeat(16),schematic_uuid:'3'.repeat(16),page_uuid:'4'.repeat(16),board_title:'Power'};
+  const b={...a,page_uuid:'5'.repeat(16)};
+  const hostPage=(r,parentSchematicUuid=r.schematic_uuid)=>({itemType:'Schematic Page',uuid:r.page_uuid,parentSchematicUuid});
+  const tree={itemType:'Project',uuid:a.project_uuid,data:[]};
+  const api={dmt_EditorControl:{},dmt_Project:{
+    getCurrentProjectInfo:async()=>{calls.push('tree'); return tree;},
+    getReadyState:async id=>{assert.equal(id,a.project_uuid);calls.push('state');return 'ready';},
+    waitForReady:async (id,budget)=>{
+     assert.equal(id,a.project_uuid); assert.equal(budget,4000); calls.push('wait');
+     tree.data=[{itemType:'Board',uuid:a.board_uuid,name:a.board_title,parentProjectUuid:a.project_uuid,schematic:{
+       itemType:'Schematic',uuid:a.schematic_uuid,parentProjectUuid:a.project_uuid,parentBoardName:a.board_title,
+       page:[hostPage(a),hostPage(b,scenario==='wrong-parent'?'other':b.schematic_uuid)]}}];
+     return scenario!=='wait-false';
+    },
+  }};
+  let launch;
+  const renderer={id:12,executeJavaScript:async expression=>{
+   assert.equal(expression,'test-only');
+   const {code,args,sessionId,invocationId}=launch;
+   frames.push({sessionId,invocationId});
+   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+   const result=await new AsyncFunction('eda','__CLI__',code)(api,{args,sessionId});
+   if (scenario==='corrupt-frame') result.project_probe.nodes='malformed';
+   if (scenario!=='timeout')
+    ipc.emit('cliResult',{sender:{id:12}},JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}}));
+   return {ok:true,accepted:true,invocationId};
+  }};
+  const run=observeOwnedEnetProjectApis(ipc,renderer,input=>(launch=input,'test-only'),'enet-owned-session',[a,b],
+   Date.now()+(scenario==='timeout'?120:1500),(step,detail)=>journal.push({step,detail}));
+  if (scenario==='ready') await run;
+  else await assert.rejects(run,scenario==='timeout'?/frame-timeout/:scenario==='corrupt-frame'?/tree-before failed/:/readiness or membership/);
+  const stoppedEarly=scenario==='timeout'||scenario==='corrupt-frame';
+  assert.deepEqual(calls,stoppedEarly?['tree']:['tree','state','wait','tree']);
+  assert.equal(new Set(frames.map(f=>f.invocationId)).size,calls.length);
+  assert.ok(frames.every(f=>f.sessionId==='enet-owned-session'));
+  assert.equal(ipc.listenerCount('cliResult'),0);
+  const results=journal.filter(r=>r.step==='enet-project-api-returned');
+  if (stoppedEarly) assert.equal(journal.at(-1).step,'enet-project-api-failed');
+  else {
+   assert.deepEqual(results[0].detail.payload,{identity:true,nodes:0,a_matches:0,b_matches:0,a_member:false,b_member:false});
+   assert.deepEqual(results[2].detail.payload,{state:scenario==='wait-false'?'false':'true'});
+   assert.deepEqual(results[3].detail.payload,{identity:true,nodes:1,a_matches:1,b_matches:1,a_member:true,b_member:scenario!=='wrong-parent'});
+  }
+ });
+}

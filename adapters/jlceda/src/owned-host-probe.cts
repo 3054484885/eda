@@ -463,7 +463,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;

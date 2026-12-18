@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-H610-SPLIT-FRAMES",
+  "title": "H610 工程树的独立结果帧对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2：同一隔离窗口内分帧观察 H610 两页归属。A1/E6 门禁保持关闭。",
+  "work_completed": [
+    "宿主适配子代理实现了仅显式大 PCB 同板诊断启用的四个独立有界结果帧；主代理集成并串行运行。",
+    "固定源版本 6afb7258e8e46bd636240e8113a48a883f9488f8；D 盘预检核对 38 件、两个页面身份及零并发宿主。"
+  ],
+  "problems": [
+    "在同一隔离窗口，初始工程树的工程身份匹配，但有 0 节点、零页匹配；getReadyState 返回 ready，waitForReady(4000 ms) 返回严格 false。",
+    "之后的独立工程树再次证明工程身份匹配，但仍为 0 节点、零页匹配。该观测不确定根因，不能推广到其他工程或更长时间。"
+  ],
+  "solutions": [
+    "把等待结果与实际树归属分开记录；未获得严格等待成功及两页唯一归属，保持失败关闭。未进入 A→B→A、未打开对照页、未导出 ENET、未接触目标工程。",
+    "宿主退出码 95，无疑似残留进程；源原件及隔离副本各自的前后文件清单相等。私有运行证据留在 D 盘。"
+  ],
+  "next_goals": [
+    "用同一分帧探针对已知可填充的小型工程做阳性对照；稳定复核命令就绪与工程树填充的区别。对 H610 优先核实宿主加载过程和受支持的工程打开接口，避免原样重复等待。",
+    "E2 工件读取及 E3 独立同修订见证仍缺；取得前保持 A1 关闭。"
+  ],
+  "validation": [
+    "现场分帧取得四个返回，未发生帧超时。",
+    "适配器 npm test 在包目录完成，含 TypeScript 构建，847 项全部通过；新增测试覆盖等待 false 后的复读、身份不匹配、无效返回、超时和成功路径。",
+    "Python 全量回归：653 项，650 通过、3 跳过、0 失败。"
+  ],
+  "remaining_limits": [
+    "未验证 H610 ENET 页作用域、PCB 语义或同修订权威。无目标工程创建或迁移。",
+    "本轮 SSH 推送因 publickey 认证失败；HTTPS 远端查询连接被重置。"
+  ],
+  "research_basis": [
+    "本工作是宿主接入对照。保留观察、身份绑定和修订权威之间的区分，不宣称复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/owned-editor-probe.test.mjs",
+    "docs/progress/2026-12-18-M4.1-A1-H610-WAIT-CONTROL.md"
+  ]
+}

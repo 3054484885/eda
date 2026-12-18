@@ -565,6 +565,80 @@ export async function observeOwnedPcbProjectApis(
   }
 }
 
+/** Read the project APIs in separate correlated frames before opening either page. */
+export async function observeOwnedEnetProjectApis(
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
+  sessionId: string, pages: readonly OwnedPageRequest[], deadline: number,
+  record: (step: string, detail: unknown) => void,
+): Promise<void> {
+  validateScopeControlPages(pages[0], pages);
+  const [a,b] = pages;
+  if (a.board_uuid !== b.board_uuid || a.board_title !== b.board_title)
+    throw Error('ENET project control requires two pages on one pinned board');
+  const project = JSON.stringify(a.project_uuid);
+  const snapshot = `const p=await eda.dmt_Project.getCurrentProjectInfo();` +
+    `const identity=p?.uuid===${project}&&p?.itemType==='Project';` +
+    `if(!identity||!Array.isArray(p.data))return {identity,nodes:null,a_matches:null,b_matches:null,a_member:false,b_member:false};` +
+    `const entries=p.data;const boards=entries.filter(n=>n?.itemType==='Board');` +
+    `const inspect=r=>{const matches=[];for(const board of boards){const s=board.schematic;if(Array.isArray(s?.page))` +
+    `for(const page of s.page)if(page?.itemType==='Schematic Page'&&page.uuid===r.page_uuid)matches.push({board,s,page});}` +
+    `if(matches.length!==1)return [matches.length,false];const {board,s,page}=matches[0];` +
+    `const parents=boards.filter(b=>b.schematic?.uuid===r.schematic_uuid);const boardIds=boards.filter(b=>b.uuid===r.board_uuid);` +
+    `const boardMatches=Object.hasOwn(board,'uuid')?boardIds.length===1&&boardIds[0]===board:boardIds.length===0;` +
+    `return [1,boardMatches&&parents.length===1&&parents[0]===board&&s.itemType==='Schematic'&&` +
+    `page.parentSchematicUuid===r.schematic_uuid&&s.parentBoardName===r.board_title&&board.name===r.board_title&&` +
+    `s.parentProjectUuid===${project}&&board.parentProjectUuid===${project}];};` +
+    `const [a_matches,a_member]=inspect(${JSON.stringify(a)}),[b_matches,b_member]=inspect(${JSON.stringify(b)});` +
+    `return {identity,nodes:entries.length,a_matches,b_matches,a_member,b_member};`;
+  const probes = [
+    ['project-tree-before', 2500, snapshot],
+    ['project-ready-state', 2500, `if(typeof eda.dmt_Project.getReadyState!=='function')return {state:'unavailable'};` +
+      `const value=await eda.dmt_Project.getReadyState(${project});return {state:value==='ready'?'ready':'other'};`],
+    ['project-tree-wait', 5500, `if(typeof eda.dmt_Project.waitForReady!=='function')return {state:'unavailable'};` +
+      `const value=await eda.dmt_Project.waitForReady(${project},4000);return {state:value===true?'true':value===false?'false':'other'};`],
+    ['project-tree-after', 2500, snapshot],
+  ] as const;
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+  let waited = false;
+  for (const [stage, limit, body] of probes) {
+    const budget = Math.min(limit, deadline - Date.now());
+    if (budget < 1) throw Error('Owned editor budget exhausted before ENET project control');
+    record('enet-project-api-dispatching', {stage, budget});
+    let payload: Record<string, unknown>;
+    try {
+      const handshake = await invokeReadOnlyHandshake(ipc, contents, input => build({...input,
+        code: `const project_probe=await(async()=>{${body}})();return {...(()=>{${READ_ONLY_CODE}})(),project_probe};`,
+      }), sessionId, budget);
+      const value = object(handshake.payload) ? handshake.payload.project_probe : null;
+      if (!object(value)) throw Error('ENET project API control payload missing');
+      if (stage === 'project-tree-before' || stage === 'project-tree-after') {
+        if (Object.keys(value).sort().join(',') !== 'a_matches,a_member,b_matches,b_member,identity,nodes' ||
+            typeof value.identity !== 'boolean' || typeof value.a_member !== 'boolean' || typeof value.b_member !== 'boolean' ||
+            !(value.nodes === null && value.a_matches === null && value.b_matches === null && !value.a_member && !value.b_member ||
+              value.identity && count(value.nodes) && count(value.a_matches) && count(value.b_matches)) ||
+            (value.a_member && value.a_matches !== 1) || (value.b_member && value.b_matches !== 1))
+          throw Error('ENET project tree control payload invalid');
+      } else {
+        const states = stage === 'project-tree-wait' ? ['unavailable','true','false','other'] : ['unavailable','ready','other'];
+        if (Object.keys(value).join(',') !== 'state' || typeof value.state !== 'string' || !states.includes(value.state))
+          throw Error('ENET project state control payload invalid');
+      }
+      payload = value;
+    } catch (error) {
+      const observation = object(error) && object(error.observation) ? error.observation : null;
+      const kind = observation?.kind === 'renderer-handshake-timeout' ? 'frame-timeout' : 'failed';
+      record('enet-project-api-failed', {stage, kind});
+      throw Error(`ENET project API ${stage} ${kind}; no further command dispatched`);
+    }
+    record('enet-project-api-returned', {stage, payload});
+    if ((stage === 'project-tree-before' || stage === 'project-tree-after') && (!payload.identity || payload.nodes === null))
+      throw Error('ENET project control identity did not match; sequence not dispatched');
+    if (stage === 'project-tree-wait') waited = payload.state === 'true';
+    if (stage === 'project-tree-after' && (!waited || !payload.a_member || !payload.b_member))
+      throw Error('ENET project control readiness or membership not established after wait; sequence not dispatched');
+  }
+}
+
 /** Independent observations only; none of these results stand in for the five-case readback. */
 export async function observeOwnedPcbDocumentApis(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
@@ -623,7 +697,11 @@ export async function observeOwnedPcbDocumentApis(
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
-  scopeControlPages?: readonly OwnedPageRequest[]): Promise<Record<string, unknown>> {
+  scopeControlPages?: readonly OwnedPageRequest[], diagnosticProjectControls = false): Promise<Record<string, unknown>> {
+  if (typeof diagnosticProjectControls !== 'boolean' || (diagnosticProjectControls &&
+      (scopeControlPages === undefined || scopeControlPages[0]?.board_uuid !== scopeControlPages[1]?.board_uuid ||
+       scopeControlPages[0]?.board_title !== scopeControlPages[1]?.board_title)))
+    throw new Error('ENET project controls require explicit same-board context diagnostics');
   if (scopeControlPages !== undefined) {
     if (assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport !== undefined || pinSelection !== undefined)
       throw new Error('ENET context sequence requires its own fresh read-only session');
@@ -776,6 +854,8 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       await observeOwnedPcbProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
       await observeOwnedPcbDocumentApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
     }
+    if (diagnosticProjectControls)
+      await observeOwnedEnetProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, scopeControlPages!, deadline, record);
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(scopeControlPages === undefined ? 10000 : 30000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
