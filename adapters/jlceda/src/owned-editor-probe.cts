@@ -87,7 +87,9 @@ export function validateOwnedPinSelectionRequest(v: unknown): OwnedPinSelectionR
 }
 
 /** Runs only in the fixed owned renderer; keep dependencies explicit for embedding. */
-export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSelectionRequest, capture: typeof captureScopedPinSelection) {
+export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSelectionRequest, capture: typeof captureScopedPinSelection,
+  diagnostic?: (stage: string) => void) {
+  const mark = (stage: string) => diagnostic?.(stage);
   const assertProject = async () => {
     const project = await api.dmt_Project.getCurrentProjectInfo();
     if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data)) throw Error('PCB pin project identity mismatch');
@@ -110,14 +112,19 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
       }));
     }
   };
+  mark('project-readiness');
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw Error('PCB pin project not ready');
+  mark('project-tree-readiness');
   if (typeof api.dmt_Project.waitForReady !== 'function') throw Error('PCB pin project-tree readiness API unavailable');
   // Leave time in the renderer handshake for membership, document, and pin reads.
   if (await api.dmt_Project.waitForReady(request.project_uuid, 4000) !== true) throw Error('PCB pin project tree not ready');
+  mark('project-tree-membership');
   await assertProject();
+  mark('document-open');
   const tab = await api.dmt_EditorControl.openDocument(request.board_uuid);
   if (typeof tab !== 'string' || !tab.trim() || tab.length > 256) throw Error('PCB pin document open failed; not retried');
   let ready = false;
+  mark('document-readiness');
   for (let attempt = 0; attempt < 24; attempt++) {
     const state = await api.dmt_EditorControl.getDocumentReadyState(tab);
     if (state === 'ready') {ready = true; break;}
@@ -125,10 +132,12 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
     await new Promise(resolve => setTimeout(resolve, 200));
   }
   if (!ready) throw Error('PCB pin document not ready; not retried');
-  const assertDocument = async () => {
+  const assertDocument = async (reportInitialStages = true) => {
+    if (reportInitialStages) mark('active-document-identity');
     const info = await api.dmt_SelectControl.getCurrentDocumentInfo();
     if (info?.documentType !== 3 || info.uuid !== request.board_uuid || info.parentProjectUuid !== request.project_uuid || info.tabId !== tab)
       throw Error('Opened PCB pin tab is not active');
+    if (reportInitialStages) mark('active-pcb-identity');
     const pcb = await api.dmt_Pcb.getCurrentPcbInfo();
     if (pcb?.uuid !== request.board_uuid || pcb.parentProjectUuid !== request.project_uuid || pcb.itemType !== 'PCB') throw Error('Focused PCB identity mismatch');
   };
@@ -136,6 +145,7 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
   const {board_title: _boardTitle, ...selection} = request;
   // Pin the tab returned by openDocument on every operation-context read as well.
   // A second tab for the same PCB must not become the probe's initial context.
+  mark('pin-selection');
   const observed = await capture({pcb_PrimitiveComponent:api.pcb_PrimitiveComponent,pcb_SelectControl:api.pcb_SelectControl,dmt_SelectControl:{
     getCurrentDocumentInfo:async () => {
       const info = await api.dmt_SelectControl.getCurrentDocumentInfo();
@@ -144,8 +154,11 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
     },
   }}, selection);
   if (observed.tab_id !== tab) throw Error('PCB pin selection tab differs from opened tab');
-  await assertDocument();
+  mark('final-active-identity');
+  await assertDocument(false);
+  mark('final-project-membership');
   await assertProject();
+  mark('complete');
   return observed;
 }
 
@@ -240,7 +253,12 @@ export async function invokeReadOnlyHandshake(
   // Attach immediately: a frame may fail while the execution acknowledgement is pending.
   void frame.catch(() => {});
   try {
-    const code = pinSelection ? 'return await (' + openAndCaptureOwnedPcbPins.toString() + ')(eda,__CLI__.args,(' + captureScopedPinSelection.toString() + '));'
+    const code = pinSelection ? 'const __diag={stage:"renderer-start",last_completed:null};' +
+      'const __stages=["project-readiness","project-tree-readiness","project-tree-membership","document-open","document-readiness","active-document-identity","active-pcb-identity","pin-selection","final-active-identity","final-project-membership","complete"];' +
+      'const __mark=s=>{if(__stages.indexOf(s)>=0){__diag.last_completed=__diag.stage;__diag.stage=s;}};' +
+      'try{const __result=await (' + openAndCaptureOwnedPcbPins.toString() + ')(eda,__CLI__.args,(' + captureScopedPinSelection.toString() + '),__mark);' +
+      'return {__ownedPinProbe:1,diagnostics:__diag,result:__result};}' +
+      'catch(__error){return {__ownedPinProbe:1,diagnostics:__diag,failed:true};}'
       : exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
       : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true} : {}) + ');' +
@@ -258,6 +276,7 @@ export async function invokeReadOnlyHandshake(
     acknowledgementValidated = true;
     const value = await Promise.race([frame, deadline]);
     let payload: Record<string, unknown>;
+    let rendererDiagnostics: Record<string, unknown> | undefined;
     if (page) {
       try {
       if (!object(value) || value.sessionId !== sessionId || value.invocationId !== invocationId || !object(value.reply) || value.reply.ok !== true || typeof value.reply.json !== 'string')
@@ -299,12 +318,41 @@ export async function invokeReadOnlyHandshake(
       try {
         if (!object(value) || value.sessionId !== sessionId || value.invocationId !== invocationId || !object(value.reply) || value.reply.ok !== true || typeof value.reply.json !== 'string')
           throw Error('PCB pin result envelope failed');
-        payload = validateOwnedPinSelectionResult(JSON.parse(value.reply.json), pinSelection);
+        const rendererResult: unknown = JSON.parse(value.reply.json);
+        const stages = ['renderer-start','project-readiness','project-tree-readiness','project-tree-membership','document-open',
+          'document-readiness','active-document-identity','active-pcb-identity','pin-selection','final-active-identity','final-project-membership','complete'];
+        if (!object(rendererResult) || Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,failed' &&
+            Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,result' || rendererResult.__ownedPinProbe !== 1 ||
+            !object(rendererResult.diagnostics) || Object.keys(rendererResult.diagnostics).sort().join(',') !== 'last_completed,stage' ||
+            !stages.includes(rendererResult.diagnostics.stage as string))
+          throw Error('PCB pin renderer diagnostics envelope invalid');
+        const stageIndex = stages.indexOf(rendererResult.diagnostics.stage as string);
+        const expectedPrevious = stageIndex === 0 ? null : stages[stageIndex - 1];
+        if (rendererResult.diagnostics.last_completed !== expectedPrevious)
+          throw Error('PCB pin renderer stage sequence invalid');
+        rendererDiagnostics = {stage: rendererResult.diagnostics.stage, last_completed: rendererResult.diagnostics.last_completed};
+        if (Object.hasOwn(rendererResult, 'failed')) {
+          if (Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,failed' || rendererResult.failed !== true)
+            throw Error('PCB pin renderer failure envelope invalid');
+          throw Object.assign(new Error('PCB pin renderer probe failed at ' + String(rendererDiagnostics.stage)), {
+            observation: {kind:'pcb-pin-probe-failure', diagnostics: rendererDiagnostics},
+          });
+        }
+        if (Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,result' || rendererDiagnostics.stage !== 'complete')
+          throw Error('PCB pin renderer success envelope invalid');
+        payload = validateOwnedPinSelectionResult(rendererResult.result, pinSelection);
       } catch (error) {
-        throw Object.assign(error instanceof Error ? error : new Error(String(error)), {observation: {ack, frame: value}});
+        if (error instanceof Error && (error as any).observation?.kind === 'pcb-pin-probe-failure') {
+          const diagnostics = (error as any).observation.diagnostics;
+          throw Object.assign(error, {observation: {kind:'pcb-pin-probe-failure', ack, frame:value, diagnostics}});
+        }
+        throw Object.assign(error instanceof Error ? error : new Error('PCB pin result validation failed'), {
+          observation: {kind:'pcb-pin-result-validation-failed', ack, frame:value, diagnostics:rendererDiagnostics},
+        });
       }
     } else payload = validateReadOnlyFrame(value, sessionId, invocationId);
-    return {ack, frame: value, payload, scope: 'read-only-handshake', design_write: 'not-run'};
+    return {ack, frame: value, payload, scope: 'read-only-handshake', design_write: 'not-run',
+      ...(pinSelection ? {renderer_diagnostics: rendererDiagnostics} : {})};
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     ipc.removeListener('cliResult', listener!);

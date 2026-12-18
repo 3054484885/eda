@@ -55,6 +55,7 @@ test('fixed PCB handshake opens exact PCB and reads one selector at a time witho
   ]}]);
   assert.equal(result.payload.engineering_verified,false);
   assert.equal(result.design_write,'not-run');
+  assert.deepEqual(result.renderer_diagnostics,{stage:'complete',last_completed:'final-project-membership'});
   assert.equal(ipc.listenerCount('cliResult'),0);
 });
 
@@ -71,6 +72,14 @@ test('waits for the asynchronous project tree before validating PCB membership',
   assert.deepEqual(mock.calls.slice(0,2),[['tree-ready',project_uuid,4000],['open',board_uuid]]);
 });
 
+test('successful pin probe reports every renderer phase in order',async()=>{
+  const mock=mockHost(), phases=[];
+  const sample=await openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection,stage=>phases.push(stage));
+  assert.equal(sample.board_uuid,board_uuid);
+  assert.deepEqual(phases,['project-readiness','project-tree-readiness','project-tree-membership','document-open','document-readiness',
+    'active-document-identity','active-pcb-identity','pin-selection','final-active-identity',
+    'final-project-membership','complete']);
+});
 test('project-tree readiness timeout fails closed before opening the PCB',async()=>{
   const mock=mockHost();
   mock.api.dmt_Project.waitForReady=async (id,timeout)=>{mock.calls.push(['tree-ready',id,timeout]);return false;};
@@ -107,12 +116,36 @@ test('board drift rejects before opening; wrong tab rejects before touching the 
   assert.deepEqual(second.calls,[['tree-ready',project_uuid,4000],['open',board_uuid],['ready','pcb-tab']]);
 });
 
+test('empty project tree reports the failing renderer stage and preserves matching acknowledgement and frame',async()=>{
+  const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock);
+  mock.project.data=[];
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request),error=>{
+    assert.equal(error.observation.kind,'pcb-pin-probe-failure');
+    assert.equal(error.observation.diagnostics.stage,'project-tree-membership');
+    assert.equal(error.observation.diagnostics.last_completed,'project-tree-readiness');
+    assert.equal(error.observation.ack.ok,true);
+    assert.equal(error.observation.ack.invocationId,error.observation.frame.invocationId);
+    assert.equal(error.observation.frame.reply.ok,true);
+    const body=JSON.parse(error.observation.frame.reply.json);
+    assert.deepEqual(body,{__ownedPinProbe:1,diagnostics:{stage:'project-tree-membership',last_completed:'project-tree-readiness'},failed:true});
+    return true;
+  });
+  assert.deepEqual(mock.calls,[['tree-ready',project_uuid,4000]]);
+  assert.equal(ipc.listenerCount('cliResult'),0);
+});
+
 test('pin handshake rejects mixed operations before dispatch and preserves a mismatched case frame',async()=>{
-  const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock,result=>{result.observations.reverse();});
+  const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock,result=>{result.result.observations.reverse();});
   await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,{page_uuid:'x'},undefined,undefined,request),/dedicated handshake/);
   assert.deepEqual(mock.calls,[]);
-  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request),
-    error=>/case mismatch/.test(error.message) && error.observation.frame.reply.ok===true);
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request),error=>{
+    assert.match(error.message,/case mismatch/);
+    assert.equal(error.observation.kind,'pcb-pin-result-validation-failed');
+    assert.equal(error.observation.ack.ok,true);
+    assert.equal(error.observation.frame.reply.ok,true);
+    assert.equal(error.observation.diagnostics.stage,'complete');
+    return true;
+  });
   assert.equal(ipc.listenerCount('cliResult'),0);
 });
 
@@ -145,4 +178,20 @@ test('pin frame rejects partial, stale, or cross-component pad inventory',async(
     change(copy);
     assert.throws(()=>validateOwnedPinSelectionResult(copy,request),error);
   }
+});
+
+test('final identity drift preserves the final phase and matching renderer receipts',async()=>{
+  const ipc=new EventEmitter(), mock=mockHost(), renderer=framedRenderer(ipc,mock);
+  const readPcb=mock.api.dmt_Pcb.getCurrentPcbInfo;
+  let reads=0;
+  mock.api.dmt_Pcb.getCurrentPcbInfo=async()=>{
+    const pcb=await readPcb();
+    return ++reads===2?{...pcb,uuid:'different-pcb'}:pcb;
+  };
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request),error=>{
+    assert.equal(error.observation.kind,'pcb-pin-probe-failure');
+    assert.deepEqual(error.observation.diagnostics,{stage:'final-active-identity',last_completed:'pin-selection'});
+    assert.equal(error.observation.ack.invocationId,error.observation.frame.invocationId);
+    return true;
+  });
 });
