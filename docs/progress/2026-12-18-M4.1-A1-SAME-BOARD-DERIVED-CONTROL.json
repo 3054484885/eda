@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-SAME-BOARD-DERIVED-CONTROL",
+  "title": "同板派生对照的网表与字节完整性核查",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2：在 4.1.128 D 盘隔离宿主验证同板派生对照，未创建迁移目标工程。",
+  "work_completed": ["从已成功打开的 RA6E2 跨板对照另建同板诊断源，保留关联 PCB。A、B 页在宿主工程树中均唯一归属预期的同一板和父原理图；等待返回 true，树从 0 到 5 节点。", "检查运行前后 SHA-256 清单，并对唯一变化文件逐字节比较；检查三次网表快照。"],
+  "problems": ["隔离宿主运行退出 95。20 份文件中仅运行副本的 RA6E2.eprj3 变化，从 4134 字节到 4133 字节；精确差异为末尾 LF 被移除。派生输入保持不变，未定位运行中的写回时点。", "A→B→A 的页面器件数为 38/0/38，ENET 器件数为 35/35/35，三次原始 ENET 相同。该调用结果无法证明按页作用域，也无法单凭这一轮区分板级聚合、缓存或其他调用行为。"],
+  "solutions": ["保持字节完整性门禁，全部现场网表仅保留为被拒绝运行的诊断证据。分别记录工程树就绪、运行副本字节变化和网表内容，不把其中任何一项当成工程验收。"],
+  "next_goals": ["用全新隔离目录和无末尾 LF 的派生输入，先做仅加载的完整性对照；用两个非空且有不同已知标记的同板页面区分页面导出、板级聚合或缓存。继续补全 E2 工件和 E3 独立同修订见证。"],
+  "validation": ["查看工程树与进程收尾记录、对照外部源比较与运行清单，并直接比较源夹具和运行副本的 manifest。复核 A/B/首尾 ENET 一致及计数，运行退出后未发现残留宿主进程。原始工程、清单细节和网表保留在本地私有运行目录。"],
+  "remaining_limits": ["派生对照不能证明来源完整性、独立修订或正式验收。H610 原始工程加载失败根因未知。A1/E6 尚未通过。"],
+  "research_basis": ["此节点验证宿主回读和来源闭包的工程合同，未复现论文算法或测量模型准确率。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md", "docs/eda/m41-source-closure-input-v1.md"],
+  "evidence_refs": ["docs/progress/2026-12-18-M4.1-A1-OPEN-ROUTE-AND-CONTROLS.md", "docs/development/scoped-host-export-replay.md"]
+}
