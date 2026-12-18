@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.2-PIN-CDP-CONTROL",
+  "title": "PCB2 逐脚读回：第二条控制台通道验证",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "冻结 RA6E2 PCB2 的五组固定对照，同一隔离窗口验证 WebContents 和 CDP 控制台通道。",
+  "work_completed": [
+    "只在逐脚隔离窗口启用 CDP Runtime 观测，按本次随机标记识别固定短命令及逐脚阶段；不保存 CDP 原始消息。",
+    "宿主适配代理核对固定宿主入口及历史差异，确认短命令成功不代表逐脚命令完成，提出独立结果帧隔离三个工程 API 的方案。"
+  ],
+  "problems": [
+    "普通求值和宿主异步短命令都返回已知值，但 WebContents 和 CDP 两条通道均未记录对应标记。",
+    "正式逐脚调用 ACK 已验证，仍无匹配结果帧，两个通道都没有记录逐脚阶段。"
+  ],
+  "solutions": [
+    "把标记校准结果与短命令返回分别记录。CDP 只接收顶层会话的单字符串 info 事件，标记需匹配本次调用；不放宽项目归属、PCB 和结果验证。"
+  ],
+  "validation": [
+    "TypeScript 构建与 64 项逐脚集成和回放专项通过，包含过滤不相关和子会话事件、卸载监听器。",
+    "现场 m41-ra6e2-pin-cdp-20261218-173021：CDP 监听已启用，两个短命令返回但标记未观察到。正式五组调用等待结果帧超时，退出 95，窗口销毁，无疑似残留 PID，原件与副本文件清单分别一致。",
+    "独立回放因监督失败回执拒收；未执行 69 脚采集。"
+  ],
+  "next_goals": [
+    "用独立结果帧依次测 getReadyState、一次 getCurrentProjectInfo 和 waitForReady，各设主进程期限。若等待接口单独不结算，验证带截止时间的只读工程树轮询是否可用，并保留原归属门槛。"
+  ],
+  "remaining_limits": [
+    "CDP 监听启用不代表这条通道捕获了脚本日志；没有证据判定逐脚命令体停在哪个 API。等待接口只是嫌疑。未证明 PIN–PAD、工程迁移或重开。"
+  ],
+  "research_basis": [
+    "宿主诊断延续架构的独立证据和身份约束，控制台通道选择属于工程实验，不是论文复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/scoped-pcb-pin-selection.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/test/owned-pin-selection-integration.test.mjs",
+    "docs/progress/2026-12-18-M4.1-A1.2-PIN-TRANSPORT-CONTROLS.md"
+  ]
+}

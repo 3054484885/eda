@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {invokeReadOnlyHandshake, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
+const {invokeReadOnlyHandshake, onOwnedCdpConsoleMarker, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
 const {captureScopedPinSelection} = require('../build/scoped-pin-selection.cjs');
 const project_uuid = 'a'.repeat(64), board_uuid = 'b'.repeat(16), board_title = 'Board A';
 const cases = [{case_id:'positive',designator:'U1',pin_number:'1'}, {case_id:'negative',designator:'U1',pin_number:'9999'}];
@@ -258,3 +258,19 @@ for (const returnsFrame of [true, false]) {
     assert.equal(ipc.listenerCount('cliResult'),0);
   });
 }
+
+test('CDP marker subscription ignores unrelated and child session events and detaches', () => {
+  const debuggerApi = new EventEmitter(), seen = [];
+  const stop = onOwnedCdpConsoleMarker(debuggerApi, text => seen.push(text));
+  const tag = '[owned-pcb-pin-stage] test renderer-start';
+  const params = {type:'info',args:[{type:'string',value:tag}]};
+  debuggerApi.emit('message', {}, 'Runtime.consoleAPICalled', params, 'child-session');
+  debuggerApi.emit('message', {}, 'Network.requestWillBeSent', params);
+  debuggerApi.emit('message', {}, 'Runtime.consoleAPICalled', {...params,args:[...params.args,...params.args]});
+  debuggerApi.emit('message', {}, 'Runtime.consoleAPICalled', {...params,args:[{type:'string',value:'unrelated'}]});
+  debuggerApi.emit('message', {}, 'Runtime.consoleAPICalled', params);
+  stop();
+  debuggerApi.emit('message', {}, 'Runtime.consoleAPICalled', params);
+  assert.deepEqual(seen,[tag]);
+  assert.equal(debuggerApi.listenerCount('message'),0);
+});

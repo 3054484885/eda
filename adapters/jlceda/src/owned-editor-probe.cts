@@ -203,6 +203,18 @@ export function validateOwnedPinSelectionResult(v: unknown, request: OwnedPinSel
   if (units > 65536) throw Error('PCB pin and pad observation exceeds aggregate budget');
   return v;
 }
+export function onOwnedCdpConsoleMarker(debuggerApi: Debugger, observe: (text: string) => void): () => void {
+  const listener = (_event: unknown, method: string, params: unknown, session?: string) => {
+    if (session || method !== 'Runtime.consoleAPICalled' || !object(params) || params.type !== 'info' ||
+        !Array.isArray(params.args) || params.args.length !== 1) return;
+    const arg: unknown = params.args[0];
+    if (object(arg) && arg.type === 'string' && typeof arg.value === 'string' &&
+        (arg.value.startsWith(PIN_STAGE_PREFIX) || arg.value.startsWith(TRANSPORT_CONTROL_PREFIX))) observe(arg.value);
+  };
+  debuggerApi.on('message', listener);
+  return () => {debuggerApi.removeListener('message', listener);};
+}
+
 export async function invokeReadOnlyHandshake(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'> & Partial<Pick<Contents, 'on' | 'removeListener'>>,
   build: (input: Record<string, unknown>) => string, sessionId: string,
@@ -211,7 +223,8 @@ export async function invokeReadOnlyHandshake(
   libraryRequest?: unknown,
   projectExportRequest?: unknown,
   pinSelection?: OwnedPinSelectionRequest,
-  recordPinStage?: (stage: typeof PIN_STAGES[number]) => void,
+  recordPinStage?: (stage: typeof PIN_STAGES[number], channel: "webcontents" | "cdp") => void,
+  markerDebugger?: Debugger,
 ): Promise<Record<string, unknown>> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid handshake timeout');
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
@@ -232,14 +245,16 @@ export async function invokeReadOnlyHandshake(
   let stageIndex = 0;
   let stageJournalFailed = false;
   const marker = PIN_STAGE_PREFIX + invocationId + ' ';
-  const stageListener = (event: {message?: string; frame?: {parent?: unknown}}, _level?: unknown, legacyMessage?: unknown): void => {
-    if (event?.frame?.parent) return;
-    const text = event?.message ?? legacyMessage;
+  const observeStage = (text: unknown, channel: "webcontents" | "cdp"): void => {
     const stage = PIN_STAGES[stageIndex];
     if (stage === undefined || text !== marker + stage) return;
     stageIndex++;
-    try {recordPinStage?.(stage);} catch {stageJournalFailed = true;}
+    try {recordPinStage?.(stage, channel);} catch {stageJournalFailed = true;}
   };
+  const stageListener = (event: {message?: string; frame?: {parent?: unknown}}, _level?: unknown, legacyMessage?: unknown): void => {
+    if (!event?.frame?.parent) observeStage(event?.message ?? legacyMessage, 'webcontents');
+  };
+  let stopCdpStages: (() => void) | undefined;
   const canObserveStages = pinSelection !== undefined && typeof contents.on === 'function' && typeof contents.removeListener === 'function';
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -247,7 +262,7 @@ export async function invokeReadOnlyHandshake(
       reject(Object.assign(new Error(`Renderer handshake timed out awaiting ${awaiting}; not retried`), {
         observation: {kind:'renderer-handshake-timeout', awaiting,
           acknowledgement_validated: acknowledgementValidated, matching_frame_received: matchingFrameReceived,
-          ...(pinSelection ? {renderer_stage_observation: {available: canObserveStages,
+          ...(pinSelection ? {renderer_stage_observation: {available: canObserveStages || markerDebugger !== undefined,
             last_entered: PIN_STAGES[stageIndex - 1] ?? null, stage_count: stageIndex, journal_failed: stageJournalFailed}} : {})},
       }));
     }, timeoutMs);
@@ -273,6 +288,7 @@ export async function invokeReadOnlyHandshake(
   void frame.catch(() => {});
   try {
     if (canObserveStages) contents.on!('console-message', stageListener);
+    if (pinSelection && markerDebugger) stopCdpStages = onOwnedCdpConsoleMarker(markerDebugger, text => observeStage(text, 'cdp'));
     const code = pinSelection ? 'const __diag={stage:"renderer-start",last_completed:null};' +
       'const __stages=' + JSON.stringify(PIN_STAGES.slice(1)) + ';' +
       'const __emit=s=>{try{console.info(' + JSON.stringify(marker) + '+s);}catch{}};__emit(__diag.stage);' +
@@ -375,6 +391,7 @@ export async function invokeReadOnlyHandshake(
       ...(pinSelection ? {renderer_diagnostics: rendererDiagnostics} : {})};
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    stopCdpStages?.();
     if (canObserveStages) contents.removeListener!('console-message', stageListener);
     ipc.removeListener('cliResult', listener!);
     rejectFrame(new Error('Handshake listener disposed'));
@@ -385,12 +402,12 @@ const TRANSPORT_CONTROL_PREFIX = '[owned-pcb-transport-control] ';
 
 export async function observeOwnedPcbTransport(
   ipc: Ipc, contents: Contents, build: (input: Record<string, unknown>) => string, sessionId: string,
-  deadline: number, record: (step: string, detail: unknown) => void,
+  deadline: number, record: (step: string, detail: unknown) => void, markerDebugger?: Debugger,
 ): Promise<void> {
   const tag = TRANSPORT_CONTROL_PREFIX + crypto.randomUUID();
   const ordinary = tag + ' ordinary', command = tag + ' command';
   const emit = (marker: string) => `try{console.info(${JSON.stringify(marker)});}catch{}`;
-  let ordinaryObserved = false, commandObserved = false;
+  let ordinaryObserved = false, commandObserved = false, ordinaryCdp = false, commandCdp = false;
   const listener = (event: {message?: string; frame?: {parent?: unknown}}, _level?: unknown, legacyMessage?: unknown) => {
     if (event?.frame?.parent) return;
     const text = event?.message ?? legacyMessage;
@@ -399,6 +416,10 @@ export async function observeOwnedPcbTransport(
   };
   const markerListenerAvailable = typeof contents.removeListener === 'function';
   if (markerListenerAvailable) contents.on('console-message', listener);
+  const stopCdp = markerDebugger && onOwnedCdpConsoleMarker(markerDebugger, text => {
+    if (text === ordinary) ordinaryCdp = true;
+    if (text === command) commandCdp = true;
+  });
   try {
     let ordinaryReturned = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -423,9 +444,11 @@ export async function observeOwnedPcbTransport(
         {message: error instanceof Error ? error.message : 'Unknown transport control failure'};
     }
     record('pcb-pin-transport-controls', {marker_listener_available:markerListenerAvailable, ordinary_returned:ordinaryReturned, ordinary_marker_observed:ordinaryObserved,
+      cdp_listener_available:markerDebugger !== undefined, ordinary_cdp_marker_observed:ordinaryCdp, command_cdp_marker_observed:commandCdp,
       command_result_validated:commandReturned, command_marker_observed:commandObserved, command_failure:failure});
     if (!ordinaryReturned || !commandReturned) throw Error('PCB pin transport controls did not both return; pin probe not dispatched');
   } finally {
+    stopCdp?.();
     if (markerListenerAvailable) contents.removeListener!('console-message', listener);
   }
 }
@@ -569,12 +592,19 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       if (invocation.status !== 'api-returned') throw Error('Offline project import incomplete; see invocation and disk observations');
       return report;
     }
-    if (pinSelection) await observeOwnedPcbTransport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, deadline, record);
+    let markerDebugger: Debugger | undefined;
+    if (pinSelection) {
+      if (debuggerApi) try {
+        await bounded(debuggerApi.sendCommand('Runtime.enable'), 'Runtime marker enable');
+        markerDebugger = debuggerApi;
+      } catch { /* Diagnostic transport unavailable; keep original result gates. */ }
+      await observeOwnedPcbTransport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, deadline, record, markerDebugger);
+    }
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
       report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
-        stage => record('pcb-pin-renderer-stage-entered', {stage}));
+        (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger);
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
       const budget = Math.min(45000, deadline - Date.now());
