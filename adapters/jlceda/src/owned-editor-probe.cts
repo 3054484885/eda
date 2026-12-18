@@ -510,6 +510,60 @@ export async function observeOwnedPcbProjectApis(
   }
 }
 
+/** Independent observations only; none of these results stand in for the five-case readback. */
+export async function observeOwnedPcbDocumentApis(
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
+  sessionId: string, request: OwnedPinSelectionRequest, deadline: number,
+  record: (step: string, detail: unknown) => void,
+): Promise<void> {
+  const observe = async (stage: string, limit: number, body: string, accept: (value: unknown) => boolean) => {
+    const budget = Math.min(limit, deadline - Date.now());
+    if (budget < 1) throw Error('Owned editor budget exhausted before PCB document control');
+    record('pcb-document-api-dispatching', {stage,budget});
+    try {
+      const result = await invokeReadOnlyHandshake(ipc, contents, input => build({...input,
+        code: `const document_probe=await(async()=>{${body}})();return {...(()=>{${READ_ONLY_CODE}})(),document_probe};`,
+      }), sessionId, budget);
+      const payload = object(result.payload) ? result.payload.document_probe : null;
+      if (!accept(payload)) throw Error(`PCB document control rejected: ${stage}`);
+      record('pcb-document-api-returned', {stage,payload:stage === 'document-open' || stage === 'first-pin-component' ? {identity_returned:true} : payload});
+      return payload;
+    } catch (error) {
+      record('pcb-document-api-failed', {stage,observation:object(error) && object(error.observation) ? error.observation : null});
+      throw error;
+    }
+  };
+  const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid);
+  const tab = JSON.stringify(await observe('document-open', 3500,
+    `const t=await eda.dmt_EditorControl.openDocument(${pcb});return typeof t==='string'&&t.length<=256?t:null;`,
+    value => pinText(value,256)));
+  const trueResult = (value: unknown) => value === true;
+  await observe('document-ready',6000,
+    `for(let i=0;i<24;i++){const s=await eda.dmt_EditorControl.getDocumentReadyState(${tab});` +
+    `if(s==='ready')return true;if(s!=='loading'&&s!=='notLoaded')return false;await new Promise(r=>setTimeout(r,200));}return false;`, trueResult);
+  const context = `const context=async()=>{const i=await eda.dmt_SelectControl.getCurrentDocumentInfo();` +
+    `return i?.documentType===3&&i.uuid===${pcb}&&i.parentProjectUuid===${project}&&i.tabId===${tab};};`;
+  await observe('active-document',2500,`${context}return await context();`,trueResult);
+  await observe('active-pcb',2500,`const b=await eda.dmt_Pcb.getCurrentPcbInfo();` +
+    `return b?.uuid===${pcb}&&b.parentProjectUuid===${project}&&b.itemType==='PCB';`,trueResult);
+  const first = request.cases[0];
+  if (!first) throw Error('PCB document control has no pin case');
+  const componentId = JSON.stringify(await observe('first-pin-component',3000, `${context}if(!await context())return null;` +
+    `const a=await eda.pcb_PrimitiveComponent.getAll();if(!Array.isArray(a)||a.length<1||a.length>4096)return null;` +
+    `const m=a.filter(c=>c.getState_Designator()===${JSON.stringify(first.designator)});` +
+    `const id=m.length===1?m[0].getState_PrimitiveId():null;return await context()&&typeof id==='string'&&id.length<=512?id:null;`,
+    value => pinText(value,512)));
+  await observe('first-pin-pads',3500,`${context}if(!await context())return null;` +
+    `const a=await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(${componentId});if(!Array.isArray(a)||a.length<1||a.length>256)return null;` +
+    `const ids=new Set();let matches=0;for(const p of a){const id=p.getState_PrimitiveId();` +
+    `if(typeof id!=='string'||!id.trim()||id.length>512||ids.has(id)||id===${componentId}||p.getState_ParentComponentPrimitiveId()!==${componentId})return null;` +
+    `ids.add(id);if(p.getState_PadNumber()===${JSON.stringify(first.pin_number)})matches++;}` +
+    `return await context()?{pads:a.length,matching_number:matches}:null;`,
+    value => object(value) && Object.keys(value).sort().join(',') === 'matching_number,pads' &&
+      Number.isInteger(value.pads) && Number(value.pads) >= 1 && Number(value.pads) <= 256 &&
+      Number.isInteger(value.matching_number) && Number(value.matching_number) >= 0 && Number(value.matching_number) <= Number(value.pads));
+}
+
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string}): Promise<Record<string, unknown>> {
   if (pinSelection && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport))
@@ -657,6 +711,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       } catch { /* Diagnostic transport unavailable; keep original result gates. */ }
       await observeOwnedPcbTransport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, deadline, record, markerDebugger);
       await observeOwnedPcbProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
+      await observeOwnedPcbDocumentApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
     }
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());

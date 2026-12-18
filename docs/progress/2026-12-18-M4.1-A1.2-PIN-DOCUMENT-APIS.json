@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.2-PIN-DOCUMENT-APIS",
+  "title": "PCB2 逐脚回读：定位文档打开阶段",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "冻结 RA6E2 PCB2，隔离专业版宿主；不写入设计。",
+  "work_completed": [
+    "对 PCB 打开、就绪、活动文档、活动 PCB、首个器件和焊盘清单使用独立带期限的结果帧。文档和焊盘回执只作诊断，不替换五组对照。"
+  ],
+  "problems": [
+    "工程树确认目标 PCB 后，openDocument 独立调用收到有效 ACK，但 3.5 秒内没有匹配结果帧。不能断言文档没有打开，也不能把失败归因到焊盘读取。"
+  ],
+  "solutions": [
+    "首次没有验收回执即停止；未派发文档身份、器件清单、焊盘清单或完整五组调用。"
+  ],
+  "validation": [
+    "TypeScript 构建与 77 项专项通过，新增错误标签页、错误 PCB、焊盘父器件错误及重复脚号只计数的合成情况。",
+    "隔离宿主退出 95，窗口销毁，无疑似残留 PID；原件、副本清单各自不变。独立复核拒绝监督失败回执。"
+  ],
+  "next_goals": [
+    "区分 openDocument 等待、视图切换导致的回执丢失和确实没有打开：核对同源官方入口和运行现场，并独立观测当前文档。再跑正式五组控制。"
+  ],
+  "remaining_limits": [
+    "本轮无真实活动 PCB 或焊盘回执，无新工程创建、跨工程迁移、重开或电气验收。"
+  ],
+  "research_basis": [
+    "延续分开验证来源、文档身份和拓扑的设计原则；这是宿主接入诊断，未复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/scoped-pcb-pin-selection.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/test/owned-pin-selection-integration.test.mjs",
+    "docs/progress/2026-12-18-M4.1-A1.2-PIN-PROJECT-MEMBERSHIP.md"
+  ]
+}
