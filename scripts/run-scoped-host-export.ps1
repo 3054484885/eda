@@ -12,7 +12,7 @@ param(
  [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$BoardUuid,
  [Parameter(Mandatory,ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$PageUuid,
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
- [Parameter(ParameterSetName='Page')][switch]$PreflightOnly,
+ [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
 )
@@ -126,12 +126,24 @@ if($pinMode){
  if($caseFile.PSIsContainer -or $caseFile.Length -gt 24576){throw 'Expected bounded pin cases file'}
  $pinInput=Read-Json $casePath
  if($pinInput -isnot [Collections.IDictionary] -or ($pinInput.Keys -join ',') -cne 'cases' -or $pinInput.cases -isnot [array] -or $pinInput.cases.Count -notin (1..96)){throw 'Expected bounded cases JSON object'}
+ $pinProjectUuid=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((Join-EvidencePath $run 'input/project' -MayBeMissing)))).ToLowerInvariant()
+ $pinRequest=[ordered]@{project_uuid=$pinProjectUuid;board_uuid=$PcbUuid;cases=$pinInput.cases}
+ $pinValidator=Join-EvidencePath $buildRoot 'owned-editor-probe.cjs'
+ $pinJson=$pinRequest | ConvertTo-Json -Depth 12 -Compress -EscapeHandling EscapeNonAscii
+ $pinJson | & node --input-type=commonjs -e 'const fs=require("node:fs");try{require(process.argv[1]).validateOwnedPinSelectionRequest(JSON.parse(fs.readFileSync(0,"utf8")));}catch{process.exitCode=1;}' $pinValidator
+ if($LASTEXITCODE -ne 0){throw 'Invalid or duplicate owned PCB pin case'}
  $pcbBinding=@($static.bindings | Where-Object {$_.doc_type -ceq 'PCB' -and $_.uuid -ceq $PcbUuid -and $_.board -ceq $BoardUuid})
  if($pcbBinding.Count -ne 1){throw 'Pinned scoped report has no unique PCB binding'}
+ $listedPcb=@($sourceBefore | Where-Object {$_.path -ceq $pcbBinding[0].path})
+ if($listedPcb.Count -ne 1 -or $listedPcb[0].bytes -ne $pcbBinding[0].observation.source.bytes -or $listedPcb[0].sha256 -cne $pcbBinding[0].observation.source.sha256){throw 'Pinned board/PCB file digest mismatch'}
 }
 if(Test-Path -LiteralPath $run){throw 'Run root exists'}
 if($PreflightOnly){
  $existing=@(Find-RunProcesses $exe $run -BeforeLaunch)
+ if($pinMode){
+  [ordered]@{schema_version=1;status='offline-pin-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;pcb_uuid=$PcbUuid;source_path=$listedPcb[0].path;source_sha256=$listedPcb[0].sha256;source_file_count=$sourceBefore.Count;case_count=$pinInput.cases.Count;case_file_sha256=(Get-FileHash -LiteralPath $casePath -Algorithm SHA256).Hash.ToLowerInvariant();concurrent_host_count=$existing.Count;host_started=$false;pin_pad_authority='unknown';engineering_verified=$false} | ConvertTo-Json -Compress
+  return
+ }
  [ordered]@{schema_version=1;status='offline-page-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false} | ConvertTo-Json -Compress
  return
 }
@@ -172,7 +184,8 @@ try {
  $env:EDA_OWNED_PIN_SELECTION_REQUEST=$null
  if($pinMode){
   $pinPath=Join-EvidencePath $run 'pin-request.json' -MayBeMissing
-  Write-Json $pinPath ([ordered]@{project_uuid=$env:EDA_OWNED_PROJECT_UUID;board_uuid=$PcbUuid;cases=$pinInput.cases})
+  if($env:EDA_OWNED_PROJECT_UUID -cne $pinProjectUuid){throw 'Pin request project identity drift'}
+  Write-Json $pinPath $pinRequest
   $env:EDA_OWNED_PIN_SELECTION_REQUEST=$pinPath
  }
  $env:EDA_OWNED_REFERENCE_REPORT=$reference

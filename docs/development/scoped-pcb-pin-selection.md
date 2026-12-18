@@ -35,6 +35,8 @@ npm --prefix adapters/jlceda run build
 .\scripts\run-scoped-host-export.ps1 @runInputs -PcbUuid ea7c232c881335e0 -PinCasesFile $pinCasesPath
 ```
 
+宿主仍被占用时，可在同一条启动命令末尾加 `-PreflightOnly`。Pin 预检核对冻结清单、私有运行时摘要、静态板与 PCB 文件的绑定，以及宿主使用的逐脚请求合同。它返回 `offline-pin-preflight-only`、来源路径与摘要、用例文件摘要、用例数和现有宿主进程数；不创建单次运行目录，也不启动 EDA。这个结果只说明输入已预检，不能证明宿主接受了工程或选中了任何焊盘。恢复正式运行时去掉 `-PreflightOnly`，脚本仍会独立检查有无其他 EDA 进程。
+
 监督脚本会保留启动身份、退出记录、冻结来源与运行副本前后清单、宿主原始返回和失败信息。`scoped-pcb-pin-selection-observed` 仅表示此轮得到可定位的原始观测，输出固定 `pin_pad_authority=unknown`，不生成 ENET 或同修订正式回执。历史运行目录不可覆盖。
 
 用下列 CLI 独立复核已保存的五组对照。`$runDir` 是启动时使用的原始运行目录；项目身份由其中 `input\project` 的路径生成，搬过目录的副本不能当成原路径复跑。`$referenceReport` 和 `$engineSha` 来自启动前固定的输入，不从待复核运行结果中提取。
