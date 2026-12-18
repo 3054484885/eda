@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-BOUNDED-PCB-DIAGNOSTIC",
+  "title": "同板 ENET 对照的大 PCB 诊断准入",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2 的独立诊断路径；真实宿主回读仍待完整样本。",
+  "work_completed": [
+    "EDA 子代理实现有界 PCB 身份扫描和宿主链路；主代理集成测试。",
+    "同板两个不同页面才可进入显式诊断；只允许 manifest 中唯一、固定 SHA-256 的 PCB 放宽到 40 MiB，其他文件仍走原校验。",
+    "宿主前后读取完整文件清单。诊断结果标明 pcb_semantics: not-run，不能用于正式导出回执或修订见证。"
+  ],
+  "problems": [
+    "H610 大 PCB 落在正式解析上限之外；截断会破坏源文件身份。",
+    "真实 H610 文件在离线核对时仍存在缺页。",
+    "固定版本 ZIP 的延长下载仍超时；已删除这次未完成归档，保留逐件校验的源文件。"
+  ],
+  "solutions": [
+    "保留完整 PCB 原始字节及指纹，只扫描唯一 PCB 的 DOCHEAD 和 META。正式入口仍拒绝超限文件。",
+    "缺文件、额外 PCB、摘要或归属不符，以及其他文件发生改动均拒绝。"
+  ],
+  "next_goals": [
+    "补齐固定版本目录，生成完整获取清单，再做真实隔离宿主 A→B→A，按双方独立锚点判定。",
+    "为 A1 独立取得宿主或工程产生的可信同修订凭据；在此之前继续阻断目标工程。"
+  ],
+  "validation": [
+    "npm --prefix adapters/jlceda test：830 项通过。",
+    "PowerShell 语法检查通过；显式选用诊断但缺少对照页或请求跨板，均在读取工程与启动宿主前拒绝。",
+    "真实 PCB 离线：36,054,770 字节、116,682 条非空记录；DOCHEAD 第 50,790 行，META 第 54,155 行；固定摘要相符。完整预检在缺少 P1 PCIEX16.esch2 时拒绝。",
+    "python -m unittest discover -s tests -v：653 项，650 通过、3 跳过、0 失败。"
+  ],
+  "remaining_limits": [
+    "未运行真实同板 ENET、未解析大 PCB 的电气语义、未建立同修订权威。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的原始记录、文档身份和拓扑分离原则；本次验证是工程诊断，不是论文方法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/scoped-enet-diagnostic.test.mjs",
+    "adapters/jlceda/src/scoped-page-preflight.ts",
+    "scripts/run-scoped-host-export.ps1",
+    "docs/progress/2026-12-18-M4.1-A1-H610-PCB-RECOVERY.md"
+  ]
+}

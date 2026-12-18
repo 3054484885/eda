@@ -265,6 +265,12 @@ export async function runOwnedHostProbe(): Promise<void> {
       [multiunitContract, process.env.EDA_OWNED_ASSEMBLY_REQUEST, process.env.EDA_OWNED_LIBRARY_REQUEST,
         process.env.EDA_OWNED_PROJECT_REQUEST, process.env.EDA_OWNED_IMPORT_SHA256].some(v => v !== undefined)))
     throw Error('ENET context control requires two distinct pinned pages in a dedicated read-only supervisor run');
+  const diagnosticPcbPath=process.env.EDA_OWNED_DIAGNOSTIC_PCB_PATH;
+  const diagnosticPcbSha=process.env.EDA_OWNED_DIAGNOSTIC_PCB_SHA256;
+  const diagnosticPcb=diagnosticPcbPath===undefined&&diagnosticPcbSha===undefined ? undefined :
+    {path:diagnosticPcbPath??'',sha256:diagnosticPcbSha??''};
+  if(diagnosticPcb&&(!scopeControl||secondBoard!==board_uuid||!diagnosticPcb.path||!/^[0-9a-f]{64}$/.test(diagnosticPcb.sha256)))
+    throw Error('Diagnostic PCB requires a separate same-board ENET context control with pinned PCB identity');
   if (isProjectImport && [process.env.EDA_OWNED_PROJECT_MANIFEST, process.env.EDA_OWNED_PROJECT_UUID, process.env.EDA_OWNED_PAGE_UUID].some(v => v !== undefined))
     throw Error('Archive import cannot target an existing project or page');
   let preparedImport: PreparedProjectImport | undefined;
@@ -384,10 +390,14 @@ export async function runOwnedHostProbe(): Promise<void> {
     progress('offline-schemes-registered');
     if (page) {
       projectInventory = await import('./project-inventory.js');
-      beforeFiles = await projectInventory.inventory(path.dirname(page.manifest));
+      const projectRoot=path.dirname(page.manifest);
+      beforeFiles = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
+        : await projectInventory.inventory(projectRoot);
       if(page.board_uuid!==undefined&&inventory_sha256!==undefined) {
-        const {observeScopedPagePreflight}=await import('./scoped-page-preflight.js');
-        const preflight=observeScopedPagePreflight(path.basename(page.manifest),beforeFiles,
+        const {observeScopedPagePreflight,observeScopedEnetContextDiagnostic}=await import('./scoped-page-preflight.js');
+        const diagnostic=diagnosticPcb ? observeScopedEnetContextDiagnostic(path.basename(page.manifest),beforeFiles,
+          {board_uuid:page.board_uuid,page_uuid:page.page_uuid,second_page_uuid:secondPage!,inventory_sha256,pcb:diagnosticPcb}) : undefined;
+        const preflight=diagnostic?.first??observeScopedPagePreflight(path.basename(page.manifest),beforeFiles,
           {board_uuid:page.board_uuid,page_uuid:page.page_uuid,inventory_sha256,...(multiunitContract ? {multiunit:true} : {})});
         report.scoped_page_preflight=preflight;
         if(preflight.source_identity)page.source_identity=preflight.source_identity;
@@ -395,7 +405,7 @@ export async function runOwnedHostProbe(): Promise<void> {
         page.schematic_uuid=preflight.selected.schematic_uuid;
         progress('scoped-page-source-preflight-returned');
         if (scopeControl) {
-          const second = observeScopedPagePreflight(path.basename(page.manifest), beforeFiles,
+          const second = diagnostic?.second??observeScopedPagePreflight(path.basename(page.manifest), beforeFiles,
             {board_uuid:secondBoard!, page_uuid:secondPage!, inventory_sha256});
           report.scoped_context_second_preflight = second;
           scopeControlPages = [
@@ -472,7 +482,9 @@ export async function runOwnedHostProbe(): Promise<void> {
     }
     const ownedProject = page ?? pinSelection;
     if (ownedProject && beforeFiles && projectInventory) {
-      const after = await projectInventory.inventory(path.dirname(ownedProject.manifest));
+      const projectRoot=path.dirname(ownedProject.manifest);
+      const after = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
+        : await projectInventory.inventory(projectRoot);
       const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
       report.project_files = {before: describe(beforeFiles), after: describe(after)};
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));

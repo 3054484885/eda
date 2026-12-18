@@ -1,14 +1,16 @@
 /** Exact source inventory and page selection for the isolated read-only route. */
 import {createHash} from 'node:crypto';
 import {deriveScopedMultiunitSource} from './scoped-multiunit-source.js';
-import {observeProjectReadOnly} from './source-project.js';
+import {observeProjectDiagnosticPcb, observeProjectReadOnly} from './source-project.js';
+import type {DiagnosticPcbFile} from './project-inventory.js';
 
-export function observeScopedPagePreflight(manifest:string, files:ReadonlyMap<string,Buffer>, request:{
-  board_uuid:string; page_uuid:string; inventory_sha256:string; multiunit?:true;
-}) {
+type PageRequest={board_uuid:string; page_uuid:string; inventory_sha256:string; multiunit?:true};
+type ProjectReport=Pick<ReturnType<typeof observeProjectReadOnly>,'inventory'|'bindings'|'manifest'|'excluded_design_files'>;
+
+function selectPage(report:ProjectReport, request:PageRequest) {
   if(!/^[a-f0-9]{16,64}$/.test(request.board_uuid)||! /^[a-f0-9]{16,64}$/.test(request.page_uuid)||
     !/^[a-f0-9]{64}$/.test(request.inventory_sha256)) throw new Error('Explicit scoped board/page and source inventory digest required');
-  const report=observeProjectReadOnly(manifest,files);
+
   // The source observer orders by exact relative path and emits fixed field order.
   const inventory_sha256=createHash('sha256').update(JSON.stringify(report.inventory),'utf8').digest('hex');
   if(inventory_sha256!==request.inventory_sha256) throw new Error('Scoped source inventory digest mismatch');
@@ -32,4 +34,21 @@ export function observeScopedPagePreflight(manifest:string, files:ReadonlyMap<st
       sha256:selected.observation.source.sha256},excluded_design_files:report.excluded_design_files,
     ...(source_identity ? {source_identity} : {}),
     host_verification:'not-run',engineering_verified:false} as const;
+}
+
+export function observeScopedPagePreflight(manifest:string, files:ReadonlyMap<string,Buffer>, request:PageRequest) {
+  return selectPage(observeProjectReadOnly(manifest,files),request);
+}
+
+/** Scope diagnostics use a separate result kind and cannot produce formal source identity. */
+export function observeScopedEnetContextDiagnostic(manifest:string, files:ReadonlyMap<string,Buffer>, request:{
+  board_uuid:string; page_uuid:string; second_page_uuid:string; inventory_sha256:string; pcb:DiagnosticPcbFile;
+}) {
+  const {board_uuid,page_uuid,second_page_uuid,inventory_sha256,pcb}=request;
+  if(page_uuid===second_page_uuid||Object.hasOwn(request,'multiunit')) throw new Error('Diagnostic requires two distinct same-board pages');
+  const report=observeProjectDiagnosticPcb(manifest,files,pcb);
+  if(report.diagnostic_pcb.board!==board_uuid) throw new Error('Diagnostic PCB does not belong to requested board');
+  const observe=(id:string)=>({...selectPage(report,{board_uuid,page_uuid:id,inventory_sha256}),
+    kind:'isolated-scoped-enet-context-preflight' as const,diagnostic_pcb:report.diagnostic_pcb});
+  return {first:observe(page_uuid),second:observe(second_page_uuid)};
 }

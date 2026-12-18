@@ -14,6 +14,7 @@ param(
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlBoardUuid,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlPageUuid,
+ [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
@@ -26,6 +27,10 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
  ($scopeControl -and ($pinMode -or $Multiunit -or $ScopeControlPageUuid -ceq $PageUuid -or
   $ScopeControlPageUuid -cnotmatch '\A[0-9a-f]{16,64}\z' -or $ScopeControlBoardUuid -cnotmatch '\A[0-9a-f]{16,64}\z'))){
  throw 'ENET scope control requires two distinct pages and both secondary scope IDs, without Multiunit or Pin mode'
+}
+
+if($DiagnosticLargePcb -and (!$scopeControl -or $ScopeControlBoardUuid -cne $BoardUuid)){
+ throw 'Large PCB diagnostic requires two distinct pages on the same board'
 }
 
 function Get-SafeSegment([string]$Segment){
@@ -102,10 +107,24 @@ $source=Assert-CanonicalD $SourceRoot
 $reference=Assert-CanonicalD $ReferenceReport
 $audit=Read-Json (Assert-CanonicalD $InventoryReceipt)
 $static=Read-Json $reference
-if($audit.revision -cne $AcquisitionRevision -or $static.kind -cne 'jlceda-source-project-scoped-observation'){throw 'Unexpected source evidence'}
+$staticKind=if($DiagnosticLargePcb){'jlceda-source-project-enet-context-diagnostic'}else{'jlceda-source-project-scoped-observation'}
+$preflightKind=if($DiagnosticLargePcb){'isolated-scoped-enet-context-preflight'}else{'isolated-scoped-page-preflight'}
+if($audit.revision -cne $AcquisitionRevision -or $static.kind -cne $staticKind){throw 'Unexpected source evidence'}
 $sourceBefore=@(Inventory $source)
 Compare-Pinned $sourceBefore @($audit.files)
 Compare-Pinned @($static.inventory) @($audit.files)
+if($DiagnosticLargePcb){
+ $pcbDiagnostic=$static.diagnostic_pcb
+ $listedDiagnostic=@($sourceBefore | Where-Object {$_.path -ceq $pcbDiagnostic.path})
+ if($pcbDiagnostic.kind -cne 'jlceda-diagnostic-pcb-identity' -or $pcbDiagnostic.pcb_semantics -cne 'not-run' -or
+    $pcbDiagnostic.board -cne $BoardUuid -or $pcbDiagnostic.path -cnotmatch '\Apcb/[^/\\]+\.epcb2\z' -or
+    $pcbDiagnostic.uuid -cnotmatch '\A[0-9a-f]{16,64}\z' -or $listedDiagnostic.Count -ne 1 -or
+    $listedDiagnostic[0].bytes -lt 1 -or $listedDiagnostic[0].bytes -gt 40MB -or
+    $listedDiagnostic[0].bytes -ne $pcbDiagnostic.source.bytes -or
+    $listedDiagnostic[0].sha256 -cne $pcbDiagnostic.source.sha256 -or $static.Contains('revision_witness')){
+  throw 'Invalid pinned diagnostic PCB identity'
+ }
+}
 if(!$pinMode){
  $selected=@($static.bindings | Where-Object {$_.doc_type -ceq 'SCH_PAGE' -and $_.uuid -ceq $PageUuid -and $_.board -ceq $BoardUuid})
  if($selected.Count -ne 1){throw 'Pinned scoped report has no unique board/page binding'}
@@ -139,7 +158,7 @@ if($exeSha -cne $ExecutableSha256 -or
  $runtimePackage.main -cne 'probe-built.cjs' -or [IO.File]::ReadAllText($bootstrap).Replace("`r`n","`n") -cne $expectedBootstrap -or
  (Test-Path -LiteralPath (Join-EvidencePath $runtime 'resources/app.asar' -MayBeMissing))){throw 'Unexpected private runtime identity'}
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
-$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','source-project.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
+$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','project-inventory.js','source-project.js','source-snapshot.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
  Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot $_) -Algorithm SHA256 | Select-Object Path,Hash
 }
 if($pinMode){
@@ -212,6 +231,8 @@ try {
  $env:EDA_OWNED_PAGE_UUID=if($pinMode){$null}else{$page}
  $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
  $env:EDA_OWNED_SCOPE_CONTROL_PAGE_UUID=if($scopeControl){$ScopeControlPageUuid}else{$null}
+ $env:EDA_OWNED_DIAGNOSTIC_PCB_PATH=if($DiagnosticLargePcb){$pcbDiagnostic.path}else{$null}
+ $env:EDA_OWNED_DIAGNOSTIC_PCB_SHA256=if($DiagnosticLargePcb){$pcbDiagnostic.source.sha256}else{$null}
  $env:EDA_OWNED_PIN_SELECTION_REQUEST=$null
  if($pinMode){
   $pinPath=Join-EvidencePath $run 'pin-request.json' -MayBeMissing
@@ -280,7 +301,7 @@ try {
  if($probe.pid -ne $p.Id -or $probe.mode -cne 'page-readonly' -or $probe.engine_sha256 -cne $engineSha -or
   $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
   $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
-  $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
+  $preflight.kind -cne $preflightKind -or $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
   $preflight.selected.page_uuid -cne $page -or $preflight.selected.path -cne $selected[0].path -or $preflight.selected.sha256 -cne $selected[0].observation.source.sha256 -or
   $handshake.ack.ok -ne $true -or $handshake.frame.reply.ok -ne $true -or $handshake.frame.sessionId -cne $editor.session_id) {throw 'Host receipt does not establish scoped page context'}
  Compare-Pinned @($preflight.inventory) @($audit.files)
@@ -289,7 +310,7 @@ try {
  if($scopeControl){
   $secondPreflight=$probe.scoped_context_second_preflight
   if($probe.supervisor_run_id -cne $runId -or $probe.Contains('host_export_observation') -or
-     $secondPreflight.inventory_sha256 -cne $preflight.inventory_sha256 -or
+     $secondPreflight.kind -cne $preflightKind -or $secondPreflight.inventory_sha256 -cne $preflight.inventory_sha256 -or
      $secondPreflight.selected.board_uuid -cne $ScopeControlBoardUuid -or $secondPreflight.selected.page_uuid -cne $ScopeControlPageUuid -or
      $secondPreflight.selected.path -cne $listedSecond[0].path -or $secondPreflight.selected.sha256 -cne $listedSecond[0].sha256 -or
      $secondPreflight.selected.schematic_uuid -cne $second[0].parent -or $preflight.selected.schematic_uuid -cne $selected[0].parent -or
@@ -306,6 +327,19 @@ try {
    throw 'Host receipt does not establish same-session ENET context sequence'
   }
   Compare-Pinned @($secondPreflight.inventory) @($audit.files)
+  if($DiagnosticLargePcb){
+   foreach($diagnostic in @($preflight.diagnostic_pcb,$secondPreflight.diagnostic_pcb)){
+    if($diagnostic.kind -cne $pcbDiagnostic.kind -or $diagnostic.pcb_semantics -cne 'not-run' -or
+       $diagnostic.board -cne $pcbDiagnostic.board -or $diagnostic.path -cne $pcbDiagnostic.path -or
+       $diagnostic.uuid -cne $pcbDiagnostic.uuid -or $diagnostic.title -cne $pcbDiagnostic.title -or
+       $diagnostic.source.bytes -ne $pcbDiagnostic.source.bytes -or $diagnostic.source.sha256 -cne $pcbDiagnostic.source.sha256){
+     throw 'Host diagnostic PCB identity differs from pinned source'
+    }
+   }
+   if(Test-Path -LiteralPath (Join-EvidencePath $run 'host-readback.enet' -MayBeMissing)){
+    throw 'Diagnostic unexpectedly produced a formal export observation'
+   }
+  }
   $expect=@($preflight.selected,$secondPreflight.selected,$preflight.selected)
   $samples=@(for($i=0;$i -lt 3;$i++){
    $sample=$payload.observations[$i]; $expected=$expect[$i]
@@ -335,12 +369,14 @@ try {
      $payload.first_page_count_repeat -isnot [bool] -or $payload.first_page_count_repeat -ne ($samples[0].page_component_count -eq $samples[2].page_component_count)){
    throw 'ENET context sequence tab or repeat flags mismatch'
   }
-  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{schema_version=1;status='scoped-enet-context-sequence-observed';
+  $sequenceResult=[ordered]@{schema_version=1;status='scoped-enet-context-sequence-observed';
    pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;
    project_uuid=$payload.project_uuid;inventory_sha256=$preflight.inventory_sha256;project_bytes_unchanged=$true;
    engineering_verified=$false;design_write='not-run';enet_page_scope='unknown';revision_authority='unknown';
    board_changed=$payload.board_changed;first_page_exact_enet_repeat=$payload.first_page_exact_enet_repeat;
-   first_page_count_repeat=$payload.first_page_count_repeat;observations=$samples})
+   first_page_count_repeat=$payload.first_page_count_repeat;observations=$samples}
+  if($DiagnosticLargePcb){$sequenceResult.diagnostic_pcb=$preflight.diagnostic_pcb}
+  Write-Json (Join-Path $run 'supervisor-result.json') $sequenceResult
   return
  }
  if($payload.project.uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $board -or $payload.after.uuid -cne $page -or

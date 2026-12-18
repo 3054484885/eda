@@ -1,7 +1,8 @@
 /** Bind a folder-format manifest to actual source bytes. No host state inferred. */
 import { createHash } from 'node:crypto';
 import { parseEnvelope } from './probe.js';
-import { observeSource } from './source-snapshot.js';
+import { DIAGNOSTIC_PCB_MAX_BYTES, observeDiagnosticPcbIdentity, observeSource } from './source-snapshot.js';
+import type { DiagnosticPcbFile } from './project-inventory.js';
 import { buildSourceRevisionWitness } from './source-revision-witness.js';
 
 type ObjectValue=Record<string,unknown>;
@@ -70,7 +71,7 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
 
 type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array}};
 
-function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean, witnessOptions:RevisionWitnessOptions={}) {
+function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean, witnessOptions:RevisionWitnessOptions={}, diagnostic?:DiagnosticPcbFile) {
   safeSegment(manifestPath);
   if(!manifestPath.endsWith('.eprj3')) throw new Error('Explicit .eprj3 manifest required');
   if(files.size<1||files.size>512) throw new Error('Project file count outside 1..512');
@@ -79,7 +80,7 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     path.split('/').forEach(safeSegment);
     const folded=path.toLowerCase();
     if(paths.has(folded)) throw new Error('Case-ambiguous project path'); paths.add(folded);
-    if(bytes.length>16*1024*1024||(total+=bytes.length)>128*1024*1024) throw new Error('Project byte limit exceeded');
+    if(bytes.length>(path===diagnostic?.path?DIAGNOSTIC_PCB_MAX_BYTES:16*1024*1024)||(total+=bytes.length)>128*1024*1024) throw new Error('Project byte limit exceeded');
   }
   const manifestBytes=files.get(manifestPath);
   if(!manifestBytes||manifestBytes.length===0) throw new Error('Missing manifest bytes');
@@ -162,7 +163,18 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     const entry=validateEntry(uuid,value);
     add({path:`panel/${safeSegment(entry.title)}.epan2`,doc_type:'PANEL',uuid,board:null,parent:null,...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
   }
-  const bindings=expected.map(entry=>{
+  let diagnosticPcb:({path:string;uuid:string;board:string;title:string} & ReturnType<typeof observeDiagnosticPcbIdentity>)|undefined;
+  if(diagnostic) {
+    const pcb=expected.find(entry=>entry.doc_type==='PCB'&&entry.path===diagnostic.path);
+    if(Object.keys(pcbs).length!==1||!pcb?.board||!/^[0-9a-f]{64}$/.test(diagnostic.sha256))
+      throw new Error('Diagnostic PCB requires the only PCB to be explicitly manifest-bound');
+    const bytes=files.get(pcb.path);
+    if(!bytes) throw new Error('Missing mapped source: '+pcb.path);
+    const title=safeSegment((pcbs[pcb.uuid] as ObjectValue).title);
+    diagnosticPcb={path:pcb.path,uuid:pcb.uuid,board:pcb.board,title,
+      ...observeDiagnosticPcbIdentity(bytes,{uuid:pcb.uuid,board:pcb.board,title,parent:'',sha256:diagnostic.sha256})};
+  }
+  const bindings=expected.filter(entry=>entry.path!==diagnosticPcb?.path).map(entry=>{
     const bytes=files.get(entry.path); if(!bytes) throw new Error('Missing mapped source: '+entry.path);
     const observation=observeSource(bytes);
     const primary=observation.documents.filter(d=>['SCH','SCH_PAGE','PCB','PANEL'].includes(d.doc_type));
@@ -210,10 +222,10 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     } : undefined;
     return {path:binding.path,doc_type:binding.doc_type,uuid:binding.uuid,board:binding.board,parent:binding.parent,source_sha256:binding.observation.source.sha256,source_bytes:binding.observation.source.bytes,...(binding.revision_fields===undefined?{}:{revision_fields:binding.revision_fields}),observation:{source:binding.observation.source,...(observedRevision===undefined?{}:{documents:[observedRevision]})}};
   });
-  const revisionWitness=buildSourceRevisionWitness({manifest_path:manifestPath,manifest_sha256:manifestSha,inventory,inventory_sha256:sha(Buffer.from(JSON.stringify(inventory))),bindings:revisionBindings,
+  const revisionWitness=()=>buildSourceRevisionWitness({manifest_path:manifestPath,manifest_sha256:manifestSha,inventory,inventory_sha256:sha(Buffer.from(JSON.stringify(inventory))),bindings:revisionBindings,
     ...(witnessOptions.project_uuid===undefined?{}:{project_uuid:witnessOptions.project_uuid}),
     ...(witnessOptions.enet===undefined?{}:{enet:witnessOptions.enet})});
-  return {manifest_path:manifestPath,manifest,excluded,revision_witness:revisionWitness,
+  return {manifest_path:manifestPath,manifest,excluded,revisionWitness,diagnosticPcb,
     inventory,
     bindings,auxiliary_files:auxiliary.sort(),
     summary:{files:files.size,bytes:total,bound_documents:bindings.length,
@@ -226,17 +238,27 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
 
 /** Existing strict project gate used by business and host callers. */
 export function observeProject(manifestPath:string, files:ReadonlyMap<string,Buffer>) {
-  const {summary,...report}=observeFolder(manifestPath,files,false);
+  const {summary,revisionWitness,diagnosticPcb: _diagnostic,...report}=observeFolder(manifestPath,files,false);
   return {schema_version:1,kind:'jlceda-source-project-observation' as const,...report,
-    excluded_design_files:report.excluded,
+    excluded_design_files:report.excluded,revision_witness:revisionWitness(),
     summary:{state:'observed-supported-folder',...summary}};
 }
 
 /** Explicit static coverage report, not accepted as a full v1 observation. */
 export function observeProjectReadOnly(manifestPath:string, files:ReadonlyMap<string,Buffer>, witnessOptions:RevisionWitnessOptions={}) {
-  const {excluded,summary,limits,...report}=observeFolder(manifestPath,files,true,witnessOptions);
+  const {excluded,summary,limits,revisionWitness,diagnosticPcb: _diagnostic,...report}=observeFolder(manifestPath,files,true,witnessOptions);
   return {schema_version:1,kind:'jlceda-source-project-scoped-observation' as const,...report,
-    excluded_design_files:excluded,
+    excluded_design_files:excluded,revision_witness:revisionWitness(),
     summary:{state:'observed-scoped-folder',...summary,excluded_design_files:excluded.length},
     limits:[...limits,'Excluded design files are identity-bound bytes only, with no simulation, PCB or electrical conclusions. This report cannot authorize host operations or migration.']};
+}
+
+/** Separate diagnostic contract; never carries revision evidence or full PCB bindings. */
+export function observeProjectDiagnosticPcb(manifestPath:string, files:ReadonlyMap<string,Buffer>, pcb:DiagnosticPcbFile) {
+  const {excluded,summary,limits,revisionWitness:_unused,diagnosticPcb,...report}=observeFolder(manifestPath,files,true,{},pcb);
+  if(!diagnosticPcb) throw new Error('Missing diagnostic PCB observation');
+  return {schema_version:1,kind:'jlceda-source-project-enet-context-diagnostic' as const,...report,
+    diagnostic_pcb:diagnosticPcb,excluded_design_files:excluded,
+    summary:{state:'observed-diagnostic-folder',...summary,excluded_design_files:excluded.length},
+    limits:[...limits,'PCB identity and bytes only; PCB semantics not run. No formal receipt or revision authority.']};
 }

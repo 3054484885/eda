@@ -121,3 +121,77 @@ export function observeSource(bytes: Buffer) {
       'PAD_NET keys decoded as source claims, not verified physical pad matches or electrical continuity.',
       'No project-wide coverage, manifest binding, module classification, geometry transforms, DRC or host acceptance.']};
 }
+
+/** Byte cap used only by the explicitly separate same-board diagnostic. */
+export const DIAGNOSTIC_PCB_MAX_BYTES=40*1024*1024;
+
+export interface DiagnosticPcbBinding {
+  uuid:string;
+  title:string;
+  board:string;
+  parent:string;
+  sha256?:string;
+}
+
+/** Bind the sole PCB identity to caller-selected manifest fields. Opaque PCB
+ * atoms are not interpreted, and this result is not a source observation. */
+export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPcbBinding) {
+  if(bytes.length===0||bytes.length>DIAGNOSTIC_PCB_MAX_BYTES) throw new Error('Diagnostic PCB must be 1..40 MiB');
+  if(!nonempty(expected.uuid)||!nonempty(expected.title)||!nonempty(expected.board)||typeof expected.parent!=='string') {
+    throw new Error('Invalid diagnostic PCB manifest identity');
+  }
+  const digest=sha(bytes);
+  if(expected.sha256!==undefined&&digest!==expected.sha256) throw new Error('Diagnostic PCB digest mismatch');
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'');
+  const embedded=new Set(['SYMBOL','FOOTPRINT','DEVICE','FONT']);
+  const seen=new Set<string>();
+  const allowedShell=['type','id','ticket','client','firstTicket'];
+  const unsupportedShell=['EDIT_HEAD','DELETE_DOC','X_NET_GROUP','XNET_GROUP'];
+  let offset=0,line=0,records=0,headLine=0,metaLine=0,pcb=false;
+  while(offset<text.length) {
+    const start=offset, lf=text.indexOf('\n',offset);
+    const end=lf===-1?text.length:lf;
+    offset=lf===-1?text.length:lf+1;
+    ++line;
+    const row=text.slice(start,end-(text[end-1]==='\r'?1:0));
+    if(row.trim()==='') continue;
+    if(++records>250000) throw new Error('Diagnostic PCB exceeds 250000 records');
+    const separator=row.indexOf('||');
+    if(separator<1||separator>4096) throw new Error('Invalid diagnostic PCB row envelope at line '+line);
+    const trailer=row.length>separator+2&&row.endsWith('|');
+    if(!trailer&&lf!==-1) throw new Error('Missing diagnostic PCB row terminator at line '+line);
+    const shell=parse(row.slice(0,separator));
+    if(!object(shell)||!nonempty(shell.type)||unsupportedShell.includes(shell.type)||
+       Object.keys(shell).some(k=>!allowedShell.includes(k))||
+       (Object.hasOwn(shell,'client')&&!nonempty(shell.client))||
+       (Object.hasOwn(shell,'ticket')&&(!Number.isSafeInteger(shell.ticket)||(shell.ticket as number)<0))||
+       (Object.hasOwn(shell,'firstTicket')&&(!Number.isSafeInteger(shell.firstTicket)||(shell.firstTicket as number)<0))) {
+      throw new Error('Invalid diagnostic PCB shell at line '+line);
+    }
+    if(shell.type!=='DOCHEAD'&&(!seen.size||!nonempty(shell.id)||!Number.isSafeInteger(shell.ticket))) {
+      throw new Error('Diagnostic PCB atom requires document, ID and ticket at line '+line);
+    }
+    if(shell.type!=='DOCHEAD'&&!(pcb&&(shell.type==='META'||shell.id==='META'))) continue;
+    if(row.length-separator>64*1024) throw new Error('Diagnostic PCB identity row exceeds 64 KiB');
+    const body=parse(row.slice(separator+2,trailer?-1:undefined));
+    if(!object(body)) throw new Error('Invalid diagnostic PCB identity payload at line '+line);
+    if(shell.type==='DOCHEAD') {
+      if(Object.hasOwn(shell,'id')||!nonempty(body.docType)||!nonempty(body.uuid)||!nonempty(body.client)||seen.has(body.uuid)) {
+        throw new Error('Invalid or duplicate diagnostic PCB DOCHEAD at line '+line);
+      }
+      seen.add(body.uuid);
+      pcb=body.docType==='PCB';
+      if(pcb) {
+        if(headLine||body.uuid!==expected.uuid) throw new Error('Diagnostic PCB DOCHEAD mismatch');
+        headLine=line;
+      } else if(!embedded.has(body.docType)) throw new Error('Unexpected document in diagnostic PCB: '+body.docType);
+      continue;
+    }
+    if(metaLine||shell.type!=='META'||shell.id!=='META'||body.title!==expected.title||
+       body.board!==expected.board||body.parent!==expected.parent) throw new Error('Diagnostic PCB META mismatch');
+    metaLine=line;
+  }
+  if(!headLine||!metaLine) throw new Error('Missing diagnostic PCB DOCHEAD or META');
+  return {kind:'jlceda-diagnostic-pcb-identity' as const,source:{bytes:bytes.length,sha256:digest},
+    head_line:headLine,meta_line:metaLine,records,pcb_semantics:'not-run' as const};
+}
