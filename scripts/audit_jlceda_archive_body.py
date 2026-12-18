@@ -114,8 +114,10 @@ def _archive_member(archive):
     return archive_bytes, member
 
 
-def audit(archive, root):
+def audit(archive, root, receipt=None):
     archive_bytes, member = _archive_member(archive)
+    if receipt is not None:
+        _validate_archive_receipt(receipt, archive_bytes)
     archived = _documents(member)
     sources = defaultdict(list)
     for path in sorted(root.rglob('*')):
@@ -155,12 +157,40 @@ def audit(archive, root):
                          if k not in left_head or k not in right_head or left_head[k] != right_head[k]),
                      'unmatched_source_payloads': _diff_counts(Counter(left) - Counter(right)),
                      'unmatched_archive_payloads': _diff_counts(Counter(right) - Counter(left))})
+    def type_totals(index):
+        counts = Counter()
+        for (kind, _), occurrences in index.items():
+            counts[kind] += len(occurrences)
+        return dict(sorted(counts.items()))
+
+    archive_without_disk_match = [
+        {'kind': kind, 'uuid': uuid, 'archive_occurrences': len(archived[(kind, uuid)])}
+        for kind, uuid in sorted(archived.keys() - sources.keys())
+    ]
     return {'schema_version': 1, 'kind': 'jlceda-archive-body-diagnostic',
             'archive_sha256': _digest(archive_bytes), 'member_sha256': _digest(member),
             'revision_authority': 'unknown', 'engineering_verified': False,
+            'archive_receipt_binding': 'bytes-match' if receipt is not None else 'not-requested',
+            'coverage': {'source_document_occurrences_by_kind': type_totals(sources),
+                         'archive_document_occurrences_by_kind': type_totals(archived),
+                         'archive_without_disk_match': archive_without_disk_match},
             'limits': ['Matches type and UUID only; does not compare EPRJ3 or ENET.',
+                       'Disk totals cover supported source file kinds only; an unmatched archive entry does not prove disk absence.',
+                       'An optional receipt binds archive bytes only, not the disk tree or revision.',
                        'Reports ordered body equality both with full shell fields and with row type only; both omit DOCHEAD.',
                        'Unmatched payload counts are not deletion counts; changed values also contribute.'], 'documents': rows}
+
+
+def _validate_archive_receipt(receipt, archive_bytes):
+    if (not isinstance(receipt, dict) or receipt.get('status') not in (
+            'scoped-project-archive-observed', 'scoped-project-archive-and-page-source-observed')
+            or receipt.get('project_bytes_unchanged') is not True
+            or receipt.get('engineering_verified') is not False
+            or receipt.get('revision_authority') != 'unknown'
+            or type(receipt.get('process_exit_code')) is not int or receipt['process_exit_code'] != 0
+            or type(receipt.get('archive_bytes')) is not int or receipt['archive_bytes'] != len(archive_bytes)
+            or receipt.get('archive_sha256') != _digest(archive_bytes)):
+        raise ValueError('archive bytes or scoped archive receipt mismatch')
 
 
 def audit_live_page(archive, disk, live, receipt):
@@ -221,11 +251,11 @@ def main():
     parser.add_argument('--disk-page', type=Path)
     parser.add_argument('--receipt', type=Path)
     args = parser.parse_args()
-    live_inputs = (args.live_page, args.disk_page, args.receipt)
+    live_inputs = (args.live_page, args.disk_page)
     if any(live_inputs):
-        if not all(live_inputs) or args.source_root is not None:
+        if not all(live_inputs) or args.receipt is None or args.source_root is not None:
             parser.error('--live-page, --disk-page and --receipt must be supplied together without source_root')
-        archive, live, disk, receipt_path = (p.resolve(strict=True) for p in (args.archive, *live_inputs))
+        archive, live, disk, receipt_path = (p.resolve(strict=True) for p in (args.archive, *live_inputs, args.receipt))
         if any(p.drive.casefold() != 'd:' or not p.is_file() for p in (archive, live, disk, receipt_path)):
             parser.error('D: files required for live comparison')
         if receipt_path.stat().st_size > 64 * 1024:
@@ -238,7 +268,15 @@ def main():
     paths = (args.archive.resolve(strict=True), args.source_root.resolve(strict=True))
     if any(p.drive.casefold() != 'd:' for p in paths) or not paths[0].is_file() or not paths[1].is_dir():
         parser.error('D: archive file and source directory required')
-    print(json.dumps(audit(*paths), ensure_ascii=True, indent=2, allow_nan=False))
+    receipt = None
+    if args.receipt is not None:
+        receipt_path = args.receipt.resolve(strict=True)
+        if receipt_path.drive.casefold() != 'd:' or not receipt_path.is_file() or receipt_path.stat().st_size > 64 * 1024:
+            parser.error('bounded D: archive receipt file required')
+        receipt = _parse_json(receipt_path.read_text(encoding='utf-8'))
+        if not isinstance(receipt, dict):
+            parser.error('archive receipt must be an object')
+    print(json.dumps(audit(*paths, receipt=receipt), ensure_ascii=True, indent=2, allow_nan=False))
 
 
 if __name__ == '__main__':

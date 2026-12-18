@@ -55,6 +55,30 @@ class ArchiveBodyAuditTest(unittest.TestCase):
         self.assertEqual(doc['comparison'], 'missing-or-ambiguous')
         self.assertNotIn('ordered_body_payloads_equal', doc)
 
+    def test_receipt_bound_coverage_keeps_archive_only_and_missing_disk_pairs(self):
+        extra = row('DOCHEAD', {'docType': 'DEVICE', 'uuid': 'archive-device'})
+        missing = row('DOCHEAD', {'docType': 'PCB', 'uuid': 'disk-pcb'})
+        (self.root / 'b.epcb2').write_bytes(missing + self.first)
+        self.save(self.head + self.first + extra + self.second)
+        raw = self.archive.read_bytes()
+        receipt = {'status': 'scoped-project-archive-and-page-source-observed',
+                   'project_bytes_unchanged': True, 'engineering_verified': False,
+                   'revision_authority': 'unknown', 'process_exit_code': 0,
+                   'archive_sha256': hashlib.sha256(raw).hexdigest(), 'archive_bytes': len(raw)}
+        result = audit(self.archive, self.root, receipt)
+        self.assertEqual(result['archive_receipt_binding'], 'bytes-match')
+        self.assertEqual(result['revision_authority'], 'unknown')
+        self.assertEqual(result['coverage'], {
+            'source_document_occurrences_by_kind': {'PCB': 1, 'SCH_PAGE': 1},
+            'archive_document_occurrences_by_kind': {'DEVICE': 1, 'SCH_PAGE': 1},
+            'archive_without_disk_match': [{'kind': 'DEVICE', 'uuid': 'archive-device', 'archive_occurrences': 1}],
+        })
+        self.assertEqual(result['documents'][0]['archive_occurrences'], 0)
+        for tampered in ({'archive_sha256': '0' * 64}, {'archive_bytes': len(raw) + 1},
+                         {'revision_authority': 'host-readback'}, {'process_exit_code': False}):
+            with self.subTest(tampered=tampered), self.assertRaisesRegex(ValueError, 'receipt mismatch'):
+                audit(self.archive, self.root, {**receipt, **tampered})
+
     def test_rejects_duplicate_payload_keys_and_documents_without_header(self):
         for raw in (self.head + b'{"type":"COMPONENT"}||{"x":1,"x":2}|\n', self.first):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
