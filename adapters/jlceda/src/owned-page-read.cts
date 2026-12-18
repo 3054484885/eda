@@ -32,6 +32,8 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
       typeof boardTitle !== 'string' || !boardTitle.trim() || /[\x00-\x1f\x7f]/.test(boardTitle) || !identity(schematicUuid)))
     throw new Error('Manifest-bound page read requires exact board title and schematic identity');
   if (options.scopeControl && !hasManifestContext) throw new Error('Scope control requires manifest-bound page context');
+  const manifestArchive = options.archiveContextOnly === true && hasManifestContext;
+  const useExplicitTreeWait = options.scopeControl || manifestArchive;
   const sourceIdentity=request.source_identity;
   if (Object.hasOwn(request,'source_identity') || verifyMultiunit !== undefined) {
     if (!sourceIdentity || typeof verifyMultiunit!=='function' || !hasManifestContext || Object.keys(options).length!==0 ||
@@ -53,7 +55,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   let emptyTreeWait: EmptyTreeWait | undefined;
   const pageMembershipFailure = (data: any[], matches: number, phase: 'readiness' | 'context', reads: number) => {
     const prefix = 'Page membership missing or ambiguous';
-    if (!options.scopeControl) return new Error(prefix);
+    if (!useExplicitTreeWait) return new Error(prefix);
     // Keep failure details safe to carry across the renderer boundary. This only
     // describes shapes and exact-ID equality; nothing here can qualify a page.
     const limit = 256;
@@ -148,7 +150,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Project identity mismatch');
   let readinessReads = 1;
-  if (options.scopeControl && project.data.length === 0) {
+  if (useExplicitTreeWait && project.data.length === 0) {
     const wait = api.dmt_Project.waitForReady;
     const waitMs = 4000;
     const state: EmptyTreeWait['state'] = typeof wait !== 'function' ? 'unavailable' : await (async () => {
@@ -163,7 +165,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
       } finally {if (timer !== undefined) clearTimeout(timer);}
     })();
     emptyTreeWait = {state,before_nodes:0,after_nodes:null,after_truncated:false};
-    const waitFailure = (reason: string) => new Error(`Scope control empty project tree wait ${reason}; empty_tree_wait=${JSON.stringify(emptyTreeWait)}`);
+    const waitFailure = (reason: string) => new Error(`${manifestArchive ? 'Archive context' : 'Scope control'} empty project tree wait ${reason}; empty_tree_wait=${JSON.stringify(emptyTreeWait)}`);
     if (state !== 'ready') throw waitFailure(state);
     let refreshed: any;
     try {refreshed = copy(await api.dmt_Project.getCurrentProjectInfo());}
@@ -193,7 +195,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw new Error('Project not ready');
   const tab = await api.dmt_EditorControl.openDocument(request.page_uuid);
   if (typeof tab !== 'string' || !tab) throw new Error('Page open failed; not retried');
-  if (await api.dmt_EditorControl.waitForDocumentReady(options.scopeControl ? tab : request.page_uuid, options.scopeControl ? 5000 : 10000) !== true) throw new Error('Page not ready');
+  if (await api.dmt_EditorControl.waitForDocumentReady(useExplicitTreeWait ? tab : request.page_uuid, useExplicitTreeWait ? 5000 : 10000) !== true) throw new Error('Page not ready');
   const check = async () => {
     const p = copy(await api.dmt_Project.getCurrentProjectInfo());
     checkBoard(p);
@@ -205,7 +207,8 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (options.archiveContextOnly) {
     const after = await check();
     return {schema_version: 1, scope: 'archive-context-only', design_write: 'not-run', project, after, ...scopeFields(),
-      netlist_scope: 'not-run', engineering_verified: false};
+      netlist_scope: 'not-run', engineering_verified: false,
+      ...(emptyTreeWait === undefined ? {} : {empty_tree_wait:emptyTreeWait})};
   }
   if (options.scopeControl) {
     await check();

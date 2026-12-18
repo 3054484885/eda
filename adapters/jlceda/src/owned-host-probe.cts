@@ -246,10 +246,10 @@ export async function runOwnedHostProbe(): Promise<void> {
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
-      ((mode!=='page-readonly'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
-    throw new Error('Scoped inventory and board are permitted together in page-readonly or pcb-pin-selection only');
+      ((mode!=='page-readonly'&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+    throw new Error('Scoped inventory and board are permitted together only in page-readonly, project-export or pcb-pin-selection');
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
-  if (supervisorRunId !== undefined && (mode !== 'page-readonly' || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
   const pinSupervisorRunId = validatePinSupervisorRunId(isPinSelection, process.env.EDA_OWNED_PIN_SUPERVISOR_RUN_ID);
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
@@ -308,6 +308,8 @@ export async function runOwnedHostProbe(): Promise<void> {
       if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded project export JSON required');
       const {validateProjectExportRequest} = require('./owned-project-export.cjs') as typeof import('./owned-project-export.cjs');
       projectExportRequest = validateProjectExportRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')), page);
+      if (supervisorRunId !== undefined && (projectExportRequest as {archiveOnly?: boolean}).archiveOnly !== true)
+        throw Error('Scoped project export requires an archive-only request');
       if (project_uuid !== crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex')) throw Error('Owned project export directory projectId mismatch');
     }
     if (mode === 'module-assembly') {
@@ -493,9 +495,9 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
       if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
     }
-    if (scopeControl) {
-      if (!scopeControlPages || !ownedHostSessionId || report.project_bytes_unchanged !== true)
-        throw Error('ENET context control requires unchanged full project inventory');
+    if (scopeControl || (mode === 'project-export' && supervisorRunId !== undefined)) {
+      if ((!scopeControlPages && !projectExportRequest) || !ownedHostSessionId || report.project_bytes_unchanged !== true)
+        throw Error('Scoped diagnostic requires unchanged full project inventory');
       report.supervisor_run_id = supervisorRunId;
       report.owned_host_session_id = ownedHostSessionId;
     } else if (supervisorRunId !== undefined) {

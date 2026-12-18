@@ -383,8 +383,8 @@ export async function invokeReadOnlyHandshake(
         throw new Error('Page read result identity or stability missing');
       if (page.board_uuid !== undefined &&
           ((result.board_identity !== 'host-board-uuid' && result.board_identity !== 'manifest-bound-host-board-uuid-unavailable') ||
-          !Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
-            sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))
+          (archiveRequest?.archiveOnly !== true && (!Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
+            sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))))
         throw new Error('Scoped page board identity evidence missing or inconsistent');
       if (page.source_identity) {
         const {verifyScopedMultiunitHistoricalPageCapture}=await import('./historical-page-capture.js');

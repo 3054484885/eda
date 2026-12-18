@@ -16,6 +16,7 @@ param(
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlPageUuid,
  [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
  [Parameter(ParameterSetName='Page')][switch]$ObserveProjectTree,
+ [Parameter(ParameterSetName='Page')][switch]$ArchiveOnly,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
@@ -29,6 +30,8 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
   $ScopeControlPageUuid -cnotmatch '\A[0-9a-f]{16,64}\z' -or $ScopeControlBoardUuid -cnotmatch '\A[0-9a-f]{16,64}\z'))){
  throw 'ENET scope control requires two distinct pages and both secondary scope IDs, without Multiunit or Pin mode'
 }
+
+if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
 
 if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
 
@@ -226,12 +229,19 @@ try {
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid
  $env:EDA_OWNED_PROBE_ROOT=$run
- $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}else{'page-readonly'}
+ $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}else{'page-readonly'}
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}
  $env:EDA_OWNED_PROJECT_MANIFEST=$manifest
  $env:EDA_OWNED_PROJECT_UUID=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputRoot))).ToLowerInvariant()
  $env:EDA_OWNED_BOARD_UUID=$board
  $env:EDA_OWNED_PAGE_UUID=if($pinMode){$null}else{$page}
+ $archiveRequest=$null
+ $env:EDA_OWNED_PROJECT_REQUEST=$null
+ if($ArchiveOnly){
+  $archiveRequest=[ordered]@{schema_version=1;kind='owned-project-export-request';archiveOnly=$true;maxBytes=786432;page=[ordered]@{project_uuid=$env:EDA_OWNED_PROJECT_UUID;page_uuid=$page}}
+  $env:EDA_OWNED_PROJECT_REQUEST=Join-EvidencePath $run 'archive-request.json' -MayBeMissing
+  Write-Json $env:EDA_OWNED_PROJECT_REQUEST $archiveRequest
+ }
  $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
  $env:EDA_OWNED_SCOPE_CONTROL_PAGE_UUID=if($scopeControl){$ScopeControlPageUuid}else{$null}
  $env:EDA_OWNED_PROJECT_TREE_CONTROL=if($ObserveProjectTree){'1'}else{$null}
@@ -302,7 +312,7 @@ try {
  }
  $preflight=$probe.scoped_page_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
  $handshake=$editor.handshake; $payload=$handshake.payload
- if($probe.pid -ne $p.Id -or $probe.mode -cne 'page-readonly' -or $probe.engine_sha256 -cne $engineSha -or
+ if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
   $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
   $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
   $preflight.kind -cne $preflightKind -or $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
@@ -311,6 +321,23 @@ try {
  Compare-Pinned @($preflight.inventory) @($audit.files)
  Compare-Pinned @($probe.project_files.before) @($audit.files)
  Compare-Pinned @($probe.project_files.after) @($audit.files)
+ if($ArchiveOnly){
+  $archive=$payload.project_export; $file=$archive.file
+  if($probe.supervisor_run_id -cne $runId -or $probe.owned_host_session_id -isnot [string] -or !$probe.owned_host_session_id -or
+     $handshake.scope -cne 'read-only-handshake' -or $handshake.design_write -cne 'not-run' -or
+     $handshake.ack.accepted -ne $true -or !$handshake.frame.invocationId -or $handshake.ack.invocationId -cne $handshake.frame.invocationId -or
+     $payload.scope -cne 'archive-context-only' -or $payload.netlist_scope -cne 'not-run' -or
+     $payload.after.uuid -cne $page -or $payload.after.parentProjectUuid -cne $env:EDA_OWNED_PROJECT_UUID -or
+     $archive.status -cne 'project-archive-exported-unverified' -or $archive.engineering_verified -ne $false -or
+     $archive.design_write -cne 'not-run' -or $archive.before.tabId -cne $payload.after.tabId -or
+     $file.size -lt 1 -or $file.size -gt $archiveRequest.maxBytes -or $file.sha256 -cnotmatch '\A[0-9a-f]{64}\z'){throw 'Scoped archive receipt is missing or mismatched'}
+  $bytes=[Convert]::FromBase64String($file.base64)
+  if($bytes.Length -ne $file.size -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -cne $file.sha256){throw 'Scoped archive digest mismatch'}
+  $out=[IO.File]::Open((Join-EvidencePath $run 'project-archive.epro2' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  try{$out.Write($bytes)}finally{$out.Dispose()}
+  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{status='scoped-project-archive-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;inventory_sha256=$preflight.inventory_sha256;archive_sha256=$file.sha256;archive_bytes=$file.size;project_bytes_unchanged=$true;revision_authority='unknown';engineering_verified=$false})
+  return
+ }
  if($scopeControl){
   $secondPreflight=$probe.scoped_context_second_preflight
   if($probe.supervisor_run_id -cne $runId -or $probe.Contains('host_export_observation') -or

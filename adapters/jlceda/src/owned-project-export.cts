@@ -6,7 +6,7 @@ export function validateProjectExportRequest(value:any,page:{project_uuid:string
    value.schema_version!==1||value.kind!=='owned-project-export-request'||!object(value.page)||
    Object.keys(value.page).sort().join(',')!=='page_uuid,project_uuid'||value.page.project_uuid!==page.project_uuid||
    value.page.page_uuid!==page.page_uuid||!/^[a-f0-9]{64}$/.test(value.page.project_uuid)||!id(value.page.page_uuid)||
-   !Number.isSafeInteger(value.maxBytes)||value.maxBytes<1||value.maxBytes>512*1024) throw Error('Invalid bounded project export request or page identity');
+   !Number.isSafeInteger(value.maxBytes)||value.maxBytes<1||value.maxBytes>(value.archiveOnly===true?768:512)*1024) throw Error('Invalid bounded project export request or page identity');
  return JSON.parse(JSON.stringify(value));
 }
 
@@ -17,7 +17,10 @@ export async function exportOwnedProjectArchive(api:any,request:any){
  try{
   report.before=await identity('before');
   const file=await call('project-export',()=>api.sys_FileManager.getProjectFileByProjectUuid(request.page.project_uuid,'independent-readback',undefined,'epro2'));
-  if(!file||typeof file.name!=='string'||!file.name.endsWith('.epro2')||!Number.isSafeInteger(file.size)||file.size<1||file.size>request.maxBytes||typeof file.arrayBuffer!=='function')throw Error('Missing, unsupported or oversized EPRO2 project file');
+  if(!file)throw Error('Project export returned no EPRO2 file');
+  if(typeof file.name!=='string'||!file.name.endsWith('.epro2')||typeof file.arrayBuffer!=='function')throw Error('Project export returned an unsupported EPRO2 file shape');
+  if(!Number.isSafeInteger(file.size)||file.size<1)throw Error('Project export returned an invalid EPRO2 size');
+  if(file.size>request.maxBytes)throw Error(`EPRO2 project file exceeds byte budget: ${file.size} > ${request.maxBytes}`);
   const bytes=new Uint8Array(await call('file-bytes',()=>file.arrayBuffer()));if(bytes.length!==file.size)throw Error('Project export size changed');
   let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   // The vendor renderer does not expose WebCrypto in every 4.1.128 offline

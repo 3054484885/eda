@@ -473,3 +473,21 @@ test('scope sequence reports the failing sample and preserves the read boundary'
   assert.equal(reads,index);
  }
 });
+
+test('manifest-bound archive requires successful wait and unique live membership',async()=>{
+ for(const failure of ['wait','duplicate','drift']){
+  const f=manifestFixture(true), base=f.project; let reads=0;
+  f.api.dmt_Project.getCurrentProjectInfo=async()=>{
+   reads++;
+   if(reads===1)return {...base,data:[]};
+   if(failure==='duplicate')return {...base,data:[...base.data,base.data[0]]};
+   if(failure==='drift'&&reads===3)return {...base,data:[]};
+   return base;
+  };
+  f.api.dmt_Project.waitForReady=async(id,ms)=>{assert.equal(id,manifestRequest.project_uuid);assert.equal(ms,4000);return failure!=='wait';};
+  f.api.dmt_EditorControl.waitForDocumentReady=async(tab,ms)=>{assert.equal(tab,'tab');assert.equal(ms,5000);return true;};
+  await assert.rejects(readOwnedPage(f.api,manifestRequest,{archiveContextOnly:true}),failure==='wait'?/empty project tree wait false/:/Page membership missing or ambiguous/);
+  assert.equal(f.calls.length,failure==='drift'?1:0);
+  assert.equal(reads,{wait:1,duplicate:2,drift:3}[failure]);
+ }
+});

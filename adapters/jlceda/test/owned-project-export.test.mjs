@@ -46,3 +46,10 @@ test('archive-only is explicit and matching wrong identity is never accepted',()
  assert.equal(validateProjectExportResult({...valid,request:reordered},archive).toString(),'abc');
  assert.throws(()=>validateProjectExportResult({...valid,request:{...reordered,maxBytes:31}},archive));
 });
+
+test('only archive-only requests can use the 768 KiB cap',()=>{
+ const larger={...request,maxBytes:768*1024};
+ assert.throws(()=>validateProjectExportRequest(larger,page));
+ assert.deepEqual(validateProjectExportRequest({...larger,archiveOnly:true},page),{...larger,archiveOnly:true});
+ assert.throws(()=>validateProjectExportRequest({...larger,archiveOnly:true,maxBytes:larger.maxBytes+1},page));
+});
