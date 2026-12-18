@@ -381,6 +381,55 @@ export async function invokeReadOnlyHandshake(
   }
 }
 
+const TRANSPORT_CONTROL_PREFIX = '[owned-pcb-transport-control] ';
+
+export async function observeOwnedPcbTransport(
+  ipc: Ipc, contents: Contents, build: (input: Record<string, unknown>) => string, sessionId: string,
+  deadline: number, record: (step: string, detail: unknown) => void,
+): Promise<void> {
+  const tag = TRANSPORT_CONTROL_PREFIX + crypto.randomUUID();
+  const ordinary = tag + ' ordinary', command = tag + ' command';
+  const emit = (marker: string) => `try{console.info(${JSON.stringify(marker)});}catch{}`;
+  let ordinaryObserved = false, commandObserved = false;
+  const listener = (event: {message?: string; frame?: {parent?: unknown}}, _level?: unknown, legacyMessage?: unknown) => {
+    if (event?.frame?.parent) return;
+    const text = event?.message ?? legacyMessage;
+    if (text === ordinary) ordinaryObserved = true;
+    if (text === command) commandObserved = true;
+  };
+  const markerListenerAvailable = typeof contents.removeListener === 'function';
+  if (markerListenerAvailable) contents.on('console-message', listener);
+  try {
+    let ordinaryReturned = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const budget = Math.min(1500, deadline - Date.now());
+      if (budget > 0) ordinaryReturned = await Promise.race([
+        contents.executeJavaScript(`(() => {${emit(ordinary)}return 1;})()`),
+        new Promise(resolve => {timer = setTimeout(() => resolve(null), budget);}),
+      ]) === 1;
+    } catch { /* No successful ordinary result observed. */ }
+    finally {if (timer !== undefined) clearTimeout(timer);}
+    let commandReturned = false;
+    let failure: unknown = ordinaryReturned ? null : {kind:'command-control-not-dispatched'};
+    if (ordinaryReturned) try {
+      const budget = Math.min(4000, deadline - Date.now());
+      if (budget < 1) throw Error('Owned editor budget exhausted before command control');
+      await invokeReadOnlyHandshake(ipc, contents,
+        input => build({...input, code: emit(command) + READ_ONLY_CODE}), sessionId, budget);
+      commandReturned = true;
+    } catch (error) {
+      failure = object(error) && object(error.observation) ? error.observation :
+        {message: error instanceof Error ? error.message : 'Unknown transport control failure'};
+    }
+    record('pcb-pin-transport-controls', {marker_listener_available:markerListenerAvailable, ordinary_returned:ordinaryReturned, ordinary_marker_observed:ordinaryObserved,
+      command_result_validated:commandReturned, command_marker_observed:commandObserved, command_failure:failure});
+    if (!ordinaryReturned || !commandReturned) throw Error('PCB pin transport controls did not both return; pin probe not dispatched');
+  } finally {
+    if (markerListenerAvailable) contents.removeListener!('console-message', listener);
+  }
+}
+
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string}): Promise<Record<string, unknown>> {
   if (pinSelection && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport))
@@ -465,7 +514,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     host.globalRuntimeProfile.globalActiveWindowId = win.id;
     wc.on('console-message', (event: {message?: string; level?: string}) => {
       const entries = report.console as unknown[];
-      if (event.message?.startsWith(PIN_STAGE_PREFIX)) return;
+      if (event.message?.startsWith(PIN_STAGE_PREFIX) || event.message?.startsWith(TRANSPORT_CONTROL_PREFIX)) return;
       if (entries.length < 100) entries.push({message: event.message, level: event.level});
     });
     record('load-started', {url, window: win.id, renderer: wc.id});
@@ -520,6 +569,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       if (invocation.status !== 'api-returned') throw Error('Offline project import incomplete; see invocation and disk observations');
       return report;
     }
+    if (pinSelection) await observeOwnedPcbTransport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, deadline, record);
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');

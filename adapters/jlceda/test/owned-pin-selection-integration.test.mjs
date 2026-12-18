@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {invokeReadOnlyHandshake, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
+const {invokeReadOnlyHandshake, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
 const {captureScopedPinSelection} = require('../build/scoped-pin-selection.cjs');
 const project_uuid = 'a'.repeat(64), board_uuid = 'b'.repeat(16), board_title = 'Board A';
 const cases = [{case_id:'positive',designator:'U1',pin_number:'1'}, {case_id:'negative',designator:'U1',pin_number:'9999'}];
@@ -228,3 +228,33 @@ test('renderer stage events survive missing result; unrelated, duplicate and chi
   assert.equal(events.listenerCount('console-message'),0);
   assert.equal(ipc.listenerCount('cliResult'),0);
 });
+
+for (const returnsFrame of [true, false]) {
+  test(`transport controls distinguish a host body marker from result delivery (${returnsFrame})`, async () => {
+    const ipc = new EventEmitter(), contents = new EventEmitter(), events = [];
+    contents.id = 42;
+    let launch;
+    const build = input => (launch = input, 'built-control');
+    const emit = message => contents.emit('console-message', {message});
+    contents.executeJavaScript = async expression => {
+      if (expression !== 'built-control') return Function('console', 'return ' + expression)({info:emit});
+      const {code, sessionId, invocationId} = launch;
+      const result = Function('console', '__CLI__', 'eda', code)({info:emit},{sessionId},{dmt_EditorControl:{}});
+      if (returnsFrame) ipc.emit('cliResult',{sender:{id:42}},JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}}));
+      return {ok:true,accepted:true,invocationId};
+    };
+    const work = observeOwnedPcbTransport(ipc, contents, build, 'session', Date.now()+120, (step, detail) => events.push({step,detail}));
+    if (returnsFrame) await work;
+    else await assert.rejects(work, /pin probe not dispatched/);
+    assert.equal(events.length,1);
+    assert.equal(events[0].step,'pcb-pin-transport-controls');
+    const detail = events[0].detail;
+    assert.equal(detail.ordinary_returned,true);
+    assert.equal(detail.ordinary_marker_observed,true);
+    assert.equal(detail.command_marker_observed,true);
+    assert.equal(detail.command_result_validated,returnsFrame);
+    assert.equal(detail.command_failure?.awaiting,returnsFrame ? undefined : 'result-frame');
+    assert.equal(contents.listenerCount('console-message'),0);
+    assert.equal(ipc.listenerCount('cliResult'),0);
+  });
+}

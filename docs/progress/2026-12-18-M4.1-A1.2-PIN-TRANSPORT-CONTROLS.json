@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.2-PIN-TRANSPORT-CONTROLS",
+  "title": "PCB2 逐脚读回：隔离窗口传输对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "冻结 RA6E2 PCB2 的五组固定对照；同一隔离窗口内先运行两个固定只读传输对照。",
+  "work_completed": [
+    "普通渲染求值与宿主异步短命令各自返回已知结果。单独记录两条随机标记的送达状态；没有把对照结果计入引脚证据。",
+    "宿主适配代理核对固定引擎及启动合同，QA 代理复核结果解释和普通求值未完成时的顺序边界。"
+  ],
+  "problems": [
+    "普通求值和宿主短命令的控制台标记都未被专用监听收到，既有阶段日志的空白不能指示逐脚脚本的执行位置。",
+    "正式五组命令 ACK 已验证，仍无匹配结果帧，未取得逐脚数据。"
+  ],
+  "solutions": [
+    "同窗口记录普通求值返回、宿主短命令结果、两条标记分别是否可见。普通求值未返回时不继续派发宿主短命令，两项返回验证失败时不派发正式逐脚请求。"
+  ],
+  "validation": [
+    "适配器构建通过；逐脚集成与独立回放专项 63 项通过，包括命令体标记与回传结果可独立观察的反例。",
+    "现场 m41-ra6e2-pin-transport-20261218-172447：两个对照分别返回有效结果，两个标记均未观察到。五组调用等结果帧超时：退出 95、窗口销毁、无疑似残余进程。原件及副本各自文件清单一致。",
+    "独立回放拒绝该次运行。没有执行 69 脚采集。"
+  ],
+  "next_goals": [
+    "分离控制台通道与逐脚命令求值：先验证能否用同窗口 CDP Runtime 控制台事件观测已返回的短命令；若仍不可见，验证受限的宿主同步短命令入口及返回，再决定下一次 PCB 观测。"
+  ],
+  "remaining_limits": [
+    "短命令返回证明该轮异步回传可用，不能证明正式命令体启动、PCB 打开或 PIN–PAD 对应。没有跨工程写入、保存或独立重开。"
+  ],
+  "research_basis": [
+    "固定身份、来源绑定与证据分离延续阶段架构；传输短对照是宿主诊断设计，不是论文效果复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/scoped-pcb-pin-selection.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/test/owned-pin-selection-integration.test.mjs",
+    "docs/progress/2026-12-18-M4.1-A1.2-PIN-STAGE-JOURNAL.md"
+  ]
+}
