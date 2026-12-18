@@ -4,6 +4,7 @@ import {observeCorrespondence} from './source-correspondence.js';
 import {deriveScopedMultiunitSource} from './scoped-multiunit-source.js';
 import {RA6E2_INVENTORY_SHA} from './scoped-pin-controls-replay.js';
 import {RA6E2_PCB2_UUID} from './scoped-pin-controls.js';
+import {observePrimitiveAttributeEvidence} from './primitive-attribute-evidence.js';
 
 const board = '0d6fdceced7bb345';
 const pageUuid = 'e6a2528e624140759706b28dea1a71e6';
@@ -32,6 +33,8 @@ export function observeRa6e2PinLocatorCandidates(files: ReadonlyMap<string, Buff
     document_type:schDevice.doc_type,line:deviceMeta.line,atom_id:deviceMeta.id,field:'/attributes/Symbol'};
   const h2 = exactlyOne(byDesignator(page.uuid, 'H2'), 'H2 schematic instance');
   if (h2.pins.state !== 'observed-part') throw Error('Missing H2 symbol part');
+  const sheetDoc = exactlyOne(page.observation.documents.filter(d => d.uuid === page.uuid && d.doc_type === 'SCH_PAGE'), 'source sheet document');
+  const pcbDoc = exactlyOne(pcb.observation.documents.filter(d => d.uuid === pcb.uuid && d.doc_type === 'PCB'), 'source PCB document');
   const pinGroups = [
     {designator:'U1', device:multi.device, expected:49, pins:multi.units.flatMap(unit => {
       const owner = exactlyOne(u1.filter(row => row.source.atom_id === unit.primitive_id && row.component.data?.partId === unit.part_id), 'U1 schematic unit');
@@ -64,9 +67,14 @@ export function observeRa6e2PinLocatorCandidates(files: ReadonlyMap<string, Buff
           assignment.template_pad.atom_id !== pad.source.atom_id) throw Error(`Conflicting source PAD_NET for ${designator}/${pin.number}`);
       return {...pin, footprint_pad:pad.source, pcb_pad_net:{source:assignment.source,net_name:assignment.net_name}};
     }).sort((a,b) => a.number < b.number ? -1 : a.number > b.number ? 1 : 0);
-    return {designator,device,pcb_instance:instance.source,footprint_claim:instance.footprint.reference,rows};
+    const schematic_primitives = [...new Set(rows.map(row => row.schematic_instance.atom_id))].sort().map(id =>
+      observePrimitiveAttributeEvidence(sheetDoc,exactlyOne(sheetDoc.atoms.filter(a => !a.deleted && a.id === id && a.type === 'COMPONENT'), 'schematic primitive'),
+        {path:page.path,sha256:page.observation.source.sha256}));
+    const pcb_primitive = observePrimitiveAttributeEvidence(pcbDoc,exactlyOne(pcbDoc.atoms.filter(a => !a.deleted && a.id === instance.source.atom_id && a.type === 'COMPONENT'), 'PCB primitive'),
+      {path:pcb.path,sha256:pcb.observation.source.sha256});
+    return {designator,device,schematic_primitives,pcb_primitive,pcb_instance:instance.source,footprint_claim:instance.footprint.reference,rows};
   });
-  return {schema_version:1,kind:'ra6e2-pcb2-static-pin-locator-candidates',inventory_sha256,
+  return {schema_version:2,kind:'ra6e2-pcb2-static-pin-locator-candidates',inventory_sha256,
     schematic_page_uuid:page.uuid,pcb_uuid:pcb.uuid,board_uuid:board,components,
     association:'exact-number-declaration-candidate',host_verification:'not-run',pin_pad_authority:'unknown',engineering_verified:false} as const;
 }

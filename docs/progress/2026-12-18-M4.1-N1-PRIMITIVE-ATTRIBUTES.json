@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PRIMITIVE-ATTRIBUTES",
+  "title": "来源图元属性与 parentId 归属定位",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1；同一冻结 RA6E2 清单，仅第一张原理图和 PCB2 的 U1/H2 原始实例属性。",
+  "work_completed": [
+    "证据子代理核对已有端点普查与冻结来源：回执已有属性 /value 定位，但未显式记录 ATTR 的 /parentId 原值与定位，也未在静态逐脚回执中关联全部五个原理图图元。",
+    "静态定位回执升级到 schema_version 2，补充四个 U1 单元、一个 H2 原理图实例与两个 PCB 实例的身份属性。保留原有 69 组定位行及其权限界限。",
+    "验证子代理增加四项内存反例，覆盖来源归属、非活动声明、同值重复、无效类型和文档归属。"
+  ],
+  "problems": [
+    "冻结样例同时存在独立 ATTR 与 PCB COMPONENT 内联声明；不能为内联声明造出 ATTR 的 parentId。",
+    "原理图 U1 四单元无实例 Symbol，U1/H2 五个原理图图元均无实例 Footprint。嘉立创仍打开用户电源板，未执行现场对照。"
+  ],
+  "solutions": [
+    "分开记录独立 ATTR 的 /value 和 /parentId、内联来源、实例缺失和既有符号元数据回退；不以 ENET 或 META 补写实例字段。",
+    "七个图元按文件摘要、文档 UUID、图元 ID 与逐脚证据关联。保留 v1、v2 及验证日志于 D 盘私有运行目录，内存夹具没有遗留文件。"
+  ],
+  "next_goals": [
+    "用户 EDA 会话空闲后，跑 PCB2 五组固定对照并用保留的启动、退出和原始帧证据独立回放；通过后扩大到 69 脚，再获取 PCB3 对应第二页 ENET。",
+    "继续核对独立修订权威及全工程覆盖。三项来源门禁未完成前不开始真实目标库读写。"
+  ],
+  "validation": [
+    "两次冻结源回放输出一致，且 69 组候选逐行与 v1 相同。独立逐行核对七个图元、35 个字段槽位：24 明示、11 缺失；对照原文件确认 22 个独立 ATTR 的值及归属，以及两个 COMPONENT 内联声明。",
+    "TypeScript 适配器全量回归：771 项通过，无失败或跳过。",
+    "私有 v2 回执 SHA-256：31943f9efeaad7e1774a4acccc092cb8ab2de59b2628006134c3cd345e246bd1。",
+    "Python 全量回归：653 项，650 通过、3 跳过，无失败。"
+  ],
+  "remaining_limits": [
+    "本次只审计五个列明的实例身份字段，不能证明宿主 Pin–Pad 映射、PCB 原理图跨文件同修订或全工程电气覆盖。A1/N1 未放行。"
+  ],
+  "research_basis": [
+    "采用 DocEDA 的分层表示与原始来源回链：实例属性、所有权、器件元数据与 ENET 属性分开存放。本节点为工程文件解析，不验证论文的模型表现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/development/scoped-pcb-pin-selection.md",
+    "docs/progress/2026-12-18-M4.1-N1-STATIC-PIN-LOCATORS.md",
+    "docs/progress/2026-12-15-M4.1-A1.3-A1.4-ENDPOINT-CENSUS.md",
+    "adapters/jlceda/src/primitive-attribute-evidence.ts",
+    "adapters/jlceda/test/primitive-attribute-evidence.test.mjs"
+  ]
+}
