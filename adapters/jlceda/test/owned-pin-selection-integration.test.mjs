@@ -36,8 +36,8 @@ function framedRenderer(ipc, mock, alter) {
     assert.equal(expression,'fixed-test-expression');
     const {code,args,sessionId,invocationId} = launch;
     const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-    const run=new AsyncFunction('eda','__CLI__',code);
-    const result=await run(mock.api,{args});
+    const run=new AsyncFunction('eda','__CLI__','console',code);
+    const result=await run(mock.api,{args},{info:()=>{}});
     alter?.(result);
     ipc.emit('cliResult',{sender:{id:42}},JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}}));
     return {ok:true,accepted:true,invocationId};
@@ -194,4 +194,37 @@ test('final identity drift preserves the final phase and matching renderer recei
     assert.equal(error.observation.ack.invocationId,error.observation.frame.invocationId);
     return true;
   });
+});
+
+test('renderer stage events survive missing result; unrelated, duplicate and child-frame messages do not advance evidence',async()=>{
+  const ipc=new EventEmitter(), events=new EventEmitter(), mock=mockHost(), stages=[];
+  let calls=0;
+  mock.api.dmt_Project.waitForReady=()=>new Promise(()=>{});
+  let input;
+  const contents={id:42,on:events.on.bind(events),removeListener:events.removeListener.bind(events),executeJavaScript:async()=>{
+    calls++;
+    const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+    const run=new AsyncFunction('eda','__CLI__','console',input.code);
+    void run(mock.api,{args:input.args},{info(message){
+      const marker='[owned-pcb-pin-stage] '+input.invocationId+' ';
+      events.emit('console-message',{message:'[owned-pcb-pin-stage] unrelated project-tree-membership'});
+      events.emit('console-message',{message:marker+'project-tree-membership'});
+      events.emit('console-message',{message,frame:{parent:{}}});
+      events.emit('console-message',{message,frame:{parent:null}});
+      events.emit('console-message',{},1,message);
+    }});
+    return {ok:true,accepted:true,invocationId:input.invocationId};
+  }};
+  await assert.rejects(invokeReadOnlyHandshake(ipc,contents,v=>(input=v,'test-expression'),'session',35,
+    undefined,undefined,undefined,request,stage=>stages.push(stage)),e=>{
+    assert.equal(e.observation.awaiting,'result-frame');
+    assert.equal(e.observation.acknowledgement_validated,true);
+    assert.equal(e.observation.matching_frame_received,false);
+    assert.deepEqual(e.observation.renderer_stage_observation,{available:true,last_entered:'project-tree-readiness',stage_count:3,journal_failed:false});
+    return true;
+  });
+  assert.deepEqual(stages,['renderer-start','project-readiness','project-tree-readiness']);
+  assert.equal(calls,1);
+  assert.equal(events.listenerCount('console-message'),0);
+  assert.equal(ipc.listenerCount('cliResult'),0);
 });

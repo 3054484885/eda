@@ -39,6 +39,8 @@ npm --prefix adapters/jlceda run build
 
 监督脚本会保留启动身份、退出记录、冻结来源与运行副本前后清单、宿主原始返回和失败信息。`scoped-pcb-pin-selection-observed` 仅表示此轮得到可定位的原始观测，输出固定 `pin_pad_authority=unknown`，不生成 ENET 或同修订正式回执。历史运行目录不可覆盖。
 
+逐脚探针还会把独立于最终结果帧的阶段标记写入本地 `editor-progress.jsonl`（事件 `pcb-pin-renderer-stage-entered`）。只接收本窗口、本调用、按预期顺序出现的固定阶段名；日志不写入调用随机标记或阶段载荷。超时回执记录送达数量、最后进入的阶段和日志写入状态。阶段进入不能替代结果帧；零条阶段记录只表示未观测到，不能判定命令体未执行。诊断不参与独立回放放行。
+
 用下列 CLI 独立复核已保存的五组对照。`$runDir` 是启动时使用的原始运行目录；项目身份由其中 `input\project` 的路径生成，搬过目录的副本不能当成原路径复跑。`$referenceReport` 和 `$engineSha` 来自启动前固定的输入，不从待复核运行结果中提取。
 
 ```powershell

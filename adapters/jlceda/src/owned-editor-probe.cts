@@ -18,7 +18,7 @@ type Debugger = {attach(version?: string): void; isAttached(): boolean; detach()
   on(event: 'message', listener: (event: unknown, method: string, params: any, sessionId?: string) => void): unknown;
   removeListener(event: 'message', listener: (event: unknown, method: string, params: any, sessionId?: string) => void): unknown};
 type Contents = {id: number; debugger?: Debugger; executeJavaScript(code: string): Promise<unknown>; getURL(): string; getTitle(): string;
-  capturePage(): Promise<{toPNG(): Buffer}>; on(event: string, listener: (...args: any[]) => void): unknown};
+  capturePage(): Promise<{toPNG(): Buffer}>; on(event: string, listener: (...args: any[]) => void): unknown; removeListener?(event: string, listener: (...args: any[]) => void): unknown};
 type Window = {id: number; webContents: Contents; loadURL(url: string): Promise<void>; destroy(): void; isDestroyed(): boolean};
 type EditorRuntime = {BrowserWindow: new (options: Record<string, unknown>) => Window; ipcMain: Ipc};
 type EditorHost = Host & {
@@ -28,6 +28,10 @@ type EditorHost = Host & {
   globalRuntimeProfile: {globalWindowsMap: Record<number, unknown>; globalActiveWindowId: number | null};
 };
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const PIN_STAGE_PREFIX = '[owned-pcb-pin-stage] ';
+const PIN_STAGES = ['renderer-start','project-readiness','project-tree-readiness','project-tree-membership','document-open',
+  'document-readiness','active-document-identity','active-pcb-identity','pin-selection','final-active-identity','final-project-membership','complete'] as const;
 
 export const READ_ONLY_CODE = 'return {probe:1,sessionId:__CLI__.sessionId,edaType:typeof eda,editorControl:typeof eda.dmt_EditorControl};';
 
@@ -200,13 +204,14 @@ export function validateOwnedPinSelectionResult(v: unknown, request: OwnedPinSel
   return v;
 }
 export async function invokeReadOnlyHandshake(
-  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>,
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'> & Partial<Pick<Contents, 'on' | 'removeListener'>>,
   build: (input: Record<string, unknown>) => string, sessionId: string,
   timeoutMs = 10000,
   page?: OwnedPageRequest,
   libraryRequest?: unknown,
   projectExportRequest?: unknown,
   pinSelection?: OwnedPinSelectionRequest,
+  recordPinStage?: (stage: typeof PIN_STAGES[number]) => void,
 ): Promise<Record<string, unknown>> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid handshake timeout');
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
@@ -224,12 +229,26 @@ export async function invokeReadOnlyHandshake(
   let rejectFrame!: (error: Error) => void;
   let acknowledgementValidated = false;
   let matchingFrameReceived = false;
+  let stageIndex = 0;
+  let stageJournalFailed = false;
+  const marker = PIN_STAGE_PREFIX + invocationId + ' ';
+  const stageListener = (event: {message?: string; frame?: {parent?: unknown}}, _level?: unknown, legacyMessage?: unknown): void => {
+    if (event?.frame?.parent) return;
+    const text = event?.message ?? legacyMessage;
+    const stage = PIN_STAGES[stageIndex];
+    if (stage === undefined || text !== marker + stage) return;
+    stageIndex++;
+    try {recordPinStage?.(stage);} catch {stageJournalFailed = true;}
+  };
+  const canObserveStages = pinSelection !== undefined && typeof contents.on === 'function' && typeof contents.removeListener === 'function';
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       const awaiting = acknowledgementValidated ? 'result-frame' : 'acknowledgement';
       reject(Object.assign(new Error(`Renderer handshake timed out awaiting ${awaiting}; not retried`), {
         observation: {kind:'renderer-handshake-timeout', awaiting,
-          acknowledgement_validated: acknowledgementValidated, matching_frame_received: matchingFrameReceived},
+          acknowledgement_validated: acknowledgementValidated, matching_frame_received: matchingFrameReceived,
+          ...(pinSelection ? {renderer_stage_observation: {available: canObserveStages,
+            last_entered: PIN_STAGES[stageIndex - 1] ?? null, stage_count: stageIndex, journal_failed: stageJournalFailed}} : {})},
       }));
     }, timeoutMs);
   });
@@ -253,9 +272,11 @@ export async function invokeReadOnlyHandshake(
   // Attach immediately: a frame may fail while the execution acknowledgement is pending.
   void frame.catch(() => {});
   try {
+    if (canObserveStages) contents.on!('console-message', stageListener);
     const code = pinSelection ? 'const __diag={stage:"renderer-start",last_completed:null};' +
-      'const __stages=["project-readiness","project-tree-readiness","project-tree-membership","document-open","document-readiness","active-document-identity","active-pcb-identity","pin-selection","final-active-identity","final-project-membership","complete"];' +
-      'const __mark=s=>{if(__stages.indexOf(s)>=0){__diag.last_completed=__diag.stage;__diag.stage=s;}};' +
+      'const __stages=' + JSON.stringify(PIN_STAGES.slice(1)) + ';' +
+      'const __emit=s=>{try{console.info(' + JSON.stringify(marker) + '+s);}catch{}};__emit(__diag.stage);' +
+      'const __mark=s=>{if(__stages.indexOf(s)>=0){__diag.last_completed=__diag.stage;__diag.stage=s;__emit(s);}};' +
       'try{const __result=await (' + openAndCaptureOwnedPcbPins.toString() + ')(eda,__CLI__.args,(' + captureScopedPinSelection.toString() + '),__mark);' +
       'return {__ownedPinProbe:1,diagnostics:__diag,result:__result};}' +
       'catch(__error){return {__ownedPinProbe:1,diagnostics:__diag,failed:true};}'
@@ -319,8 +340,7 @@ export async function invokeReadOnlyHandshake(
         if (!object(value) || value.sessionId !== sessionId || value.invocationId !== invocationId || !object(value.reply) || value.reply.ok !== true || typeof value.reply.json !== 'string')
           throw Error('PCB pin result envelope failed');
         const rendererResult: unknown = JSON.parse(value.reply.json);
-        const stages = ['renderer-start','project-readiness','project-tree-readiness','project-tree-membership','document-open',
-          'document-readiness','active-document-identity','active-pcb-identity','pin-selection','final-active-identity','final-project-membership','complete'];
+        const stages: readonly string[] = PIN_STAGES;
         if (!object(rendererResult) || Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,failed' &&
             Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,result' || rendererResult.__ownedPinProbe !== 1 ||
             !object(rendererResult.diagnostics) || Object.keys(rendererResult.diagnostics).sort().join(',') !== 'last_completed,stage' ||
@@ -355,6 +375,7 @@ export async function invokeReadOnlyHandshake(
       ...(pinSelection ? {renderer_diagnostics: rendererDiagnostics} : {})};
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    if (canObserveStages) contents.removeListener!('console-message', stageListener);
     ipc.removeListener('cliResult', listener!);
     rejectFrame(new Error('Handshake listener disposed'));
   }
@@ -444,6 +465,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     host.globalRuntimeProfile.globalActiveWindowId = win.id;
     wc.on('console-message', (event: {message?: string; level?: string}) => {
       const entries = report.console as unknown[];
+      if (event.message?.startsWith(PIN_STAGE_PREFIX)) return;
       if (entries.length < 100) entries.push({message: event.message, level: event.level});
     });
     record('load-started', {url, window: win.id, renderer: wc.id});
@@ -501,7 +523,8 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
-      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined);
+      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
+        stage => record('pcb-pin-renderer-stage-entered', {stage}));
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
       const budget = Math.min(45000, deadline - Date.now());

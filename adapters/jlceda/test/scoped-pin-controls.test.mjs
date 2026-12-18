@@ -90,6 +90,9 @@ for (const [description, edit] of [
 import {createHash} from 'node:crypto';
 import {replayRa6e2Pcb2PinControls, replayRa6e2Pcb2PinSweep} from '../build/scoped-pin-controls-replay.js';
 
+const wireResult = (result, diagnostics = {stage:'complete',last_completed:'final-project-membership'}) =>
+  JSON.stringify({__ownedPinProbe:1,diagnostics,result});
+
 function replayFixture() {
   const payload = fixture();
   const inventory = [{path:'pcb/PCB2.epcb2',bytes:21,sha256:'b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3'},
@@ -101,7 +104,7 @@ function replayFixture() {
   const invocationId = 'c775c8aa-2ccb-43ef-b489-22554ad24d02';
   const files = () => structuredClone(inventory).reverse();
   const handshake = {scope:'read-only-handshake', design_write:'not-run', payload,
-    ack:{ok:true, accepted:true, invocationId}, frame:{sessionId, invocationId, reply:{ok:true,json:JSON.stringify(payload)}}};
+    ack:{ok:true, accepted:true, invocationId}, frame:{sessionId, invocationId, reply:{ok:true,json:wireResult(payload)}}};
   const input = {launch:{...run, project_uuid:payload.project_uuid, board_uuid:board, page_uuid:null, pcb_uuid:payload.board_uuid, inventory_sha256:inventorySha},
     lifecycle:{...run, exited:true, exit_code:0, possible_residual_pids:[], census_error:null},
     before:{original:files(),copy:files()}, after:{original:'equal',copy:'equal',original_error:null,copy_error:null,original_inventory:files(),copy_inventory:files()},
@@ -126,7 +129,7 @@ test('saved control evidence accepts order-independent inventories and preserves
 test('matching raw frame preserves an inconclusive control outcome', () => {
   const {input, expected, handshake} = replayFixture();
   handshake.payload.observations[3].selected_primitive_ids = ['host-pad-X'];
-  handshake.frame.reply.json = JSON.stringify(handshake.payload);
+  handshake.frame.reply.json = wireResult(handshake.payload);
   assert.equal(replayRa6e2Pcb2PinControls(input,expected).status,'controls-inconclusive');
 });
 
@@ -141,8 +144,11 @@ for (const [label, edit, reason] of [
   ['forged preflight inventory behind the expected digest', ({input}) => {input.probe.scoped_pcb_pin_preflight.inventory[0].bytes += 1;}, /inventory/],
   ['duplicate project path', ({input}) => {input.before.copy[0] = input.before.copy[1];}, /inventory/],
   ['frame from a different invocation', ({handshake}) => {handshake.frame.invocationId = handshake.frame.sessionId;}, /frame/],
+  ['legacy bare frame', ({handshake}) => {handshake.frame.reply.json = JSON.stringify(handshake.payload);}, /envelope/],
+  ['renderer failure', ({handshake}) => {handshake.frame.reply.json = JSON.stringify({__ownedPinProbe:1,diagnostics:{stage:'pin-selection',last_completed:'active-pcb-identity'},failed:true});}, /envelope/],
+  ['completion without final project membership', ({handshake}) => {handshake.frame.reply.json = wireResult(handshake.payload,{stage:'complete',last_completed:'final-active-identity'});}, /stage/],
   ['decoded payload tampering', ({handshake}) => {handshake.payload.observations[0].triggered = false;}, /payload/],
-  ['project identity swapped in both payload copies', ({handshake}) => {handshake.payload.project_uuid = '4f'.repeat(32); handshake.frame.reply.json = JSON.stringify(handshake.payload);}, /payload/],
+  ['project identity swapped in both payload copies', ({handshake}) => {handshake.payload.project_uuid = '4f'.repeat(32); handshake.frame.reply.json = wireResult(handshake.payload);}, /payload/],
 ]) {
   test(`saved control replay rejects ${label}`, () => {
     const context = replayFixture();
@@ -244,7 +250,7 @@ test('saved sweep replay checks the original renderer frame before scoring the 6
   const {input, expected, handshake} = replayFixture();
   const {value, expectedCases} = sweepFixture();
   handshake.payload = value;
-  handshake.frame.reply.json = JSON.stringify(value);
+  handshake.frame.reply.json = wireResult(value);
   const receipt = replayRa6e2Pcb2PinSweep(input, expected, expectedCases);
   assert.equal(receipt.status, 'sweep-consistent');
   assert.equal(receipt.source_authenticated, false);

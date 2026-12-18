@@ -70,7 +70,14 @@ function readSavedPinPayload(input: {
       typeof reply.json !== 'string' || reply.json.length > 1024 * 1024 ||
       handshake.scope !== 'read-only-handshake' || handshake.design_write !== 'not-run')
     throw Error('Saved pin control renderer frame mismatch');
-  const payload = object(JSON.parse(reply.json));
+  const rendererResult = object(JSON.parse(reply.json));
+  if (Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,result' || rendererResult.__ownedPinProbe !== 1)
+    throw Error('Saved pin control renderer success envelope mismatch');
+  const diagnostics = object(rendererResult.diagnostics);
+  if (Object.keys(diagnostics).sort().join(',') !== 'last_completed,stage' ||
+      diagnostics.stage !== 'complete' || diagnostics.last_completed !== 'final-project-membership')
+    throw Error('Saved pin control renderer stage mismatch');
+  const payload = object(rendererResult.result);
   if (payload.project_uuid !== expected.projectUuid || !isDeepStrictEqual(payload, handshake.payload))
     throw Error('Saved pin control renderer payload mismatch');
   return {payload, supervisor_run_id: runId, source_authenticated: false as const};
