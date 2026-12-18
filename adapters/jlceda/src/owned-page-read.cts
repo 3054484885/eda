@@ -1,6 +1,7 @@
 /** Fixed typed API sequence: opens one existing page; never changes design data. */
 type Api = {
-  dmt_Project: {getCurrentProjectInfo(): Promise<any>; getReadyState(uuid: string): Promise<unknown>};
+  dmt_Project: {getCurrentProjectInfo(): Promise<any>; getReadyState(uuid: string): Promise<unknown>;
+    waitForReady?(uuid: string, timeout: number): Promise<unknown>};
   dmt_EditorControl: {openDocument(uuid: string): Promise<unknown>; waitForDocumentReady(uuid: string, timeout: number): Promise<unknown>};
   dmt_SelectControl: {getCurrentDocumentInfo(): Promise<any>};
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
@@ -47,6 +48,9 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     board?.itemType === 'Board' && Array.isArray(board.schematic?.page)
       ? board.schematic.page.filter((page: any) => page?.itemType === 'Schematic Page' && page.uuid === request.page_uuid).map((page: any) => ({board, page}))
       : []);
+  type EmptyTreeWait = {state:'unavailable'|'false'|'unexpected'|'rejected'|'timed-out'|'ready';
+    before_nodes:0; after_nodes:number|null; after_truncated:boolean};
+  let emptyTreeWait: EmptyTreeWait | undefined;
   const pageMembershipFailure = (data: any[], matches: number, phase: 'readiness' | 'context', reads: number) => {
     const prefix = 'Page membership missing or ambiguous';
     if (!options.scopeControl) return new Error(prefix);
@@ -107,7 +111,8 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
       }
     }
     return new Error(`${prefix}; tree_diagnostic=${JSON.stringify({version:1,phase,reads,
-      match_state:matches === 0 ? 'none' : 'multiple', counts, truncated})}`);
+      match_state:matches === 0 ? 'none' : 'multiple', counts, truncated,
+      ...(emptyTreeWait === undefined ? {} : {empty_tree_wait:emptyTreeWait})})}`);
   };
   const checkBoard = (current: any) => {
     if (boardUuid === undefined) return;
@@ -143,8 +148,36 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Project identity mismatch');
   let readinessReads = 1;
+  if (options.scopeControl && project.data.length === 0) {
+    const wait = api.dmt_Project.waitForReady;
+    const waitMs = 4000;
+    const state: EmptyTreeWait['state'] = typeof wait !== 'function' ? 'unavailable' : await (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          new Promise<'timed-out'>(resolve => {timer = setTimeout(() => resolve('timed-out'), waitMs);}),
+          Promise.resolve().then(() => wait.call(api.dmt_Project, request.project_uuid, waitMs)).then(
+            value => value === true ? 'ready' as const : value === false ? 'false' as const : 'unexpected' as const,
+            () => 'rejected' as const),
+        ]);
+      } finally {if (timer !== undefined) clearTimeout(timer);}
+    })();
+    emptyTreeWait = {state,before_nodes:0,after_nodes:null,after_truncated:false};
+    const waitFailure = (reason: string) => new Error(`Scope control empty project tree wait ${reason}; empty_tree_wait=${JSON.stringify(emptyTreeWait)}`);
+    if (state !== 'ready') throw waitFailure(state);
+    let refreshed: any;
+    try {refreshed = copy(await api.dmt_Project.getCurrentProjectInfo());}
+    catch {throw waitFailure('project tree reread failed');}
+    readinessReads++;
+    if (refreshed?.uuid !== request.project_uuid || refreshed.itemType !== 'Project' || !Array.isArray(refreshed.data))
+      throw waitFailure('project identity mismatch after wait');
+    emptyTreeWait.after_nodes = Math.min(refreshed.data.length,256);
+    emptyTreeWait.after_truncated = refreshed.data.length > 256;
+    project = refreshed;
+  }
   // Initial project title may precede tree population. Poll reads, never reopen.
-  for (let attempt = 0; attempt < 10; attempt++) {
+  // A successful explicit wait requires a unique membership in the immediate reread.
+  for (let attempt = 0; emptyTreeWait === undefined && attempt < 10; attempt++) {
     if (project.uuid !== request.project_uuid) throw new Error('Project identity changed during tree readiness');
     if (pageMemberships(project.data).length > 0) break;
     if (attempt < 9) {
@@ -197,7 +230,8 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     return {scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
       project_uuid: request.project_uuid, schematic_uuid: schematicUuid, page_uuid: request.page_uuid, tab_id: after.tabId,
       ...scopeFields(), page_component_count: pageCount, enet_component_count: Object.keys(envelope.components).length,
-      canvas_consistency: 'settled', enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw};
+      canvas_consistency: 'settled', enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw,
+      ...(emptyTreeWait === undefined ? {} : {empty_tree_wait:emptyTreeWait})};
   }
   const sample = async () => {
   const before = await check();

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-H610-WAIT-CONTROL",
+  "title": "H610 空树的显式就绪等待对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2 H610 A→B→A 的宿主就绪前置对照，A1/E6 门禁保持关闭。",
+  "work_completed": ["宿主适配子代理补充有界等待；主代理用相同固定源、隔离宿主与同板两页配置串行复跑。", "仅当对照序列匹配工程身份但首次树为空时显式等待一次。须返回严格 true、重新读取并核实同工程和唯一页归属才可打开页面。"],
+  "problems": ["真实 H610 在 A-first 读到零个节点；waitForReady(4000 ms) 返回布尔 false。失败后未读取第二份树，不能声称等待后的树为空。"],
+  "solutions": ["保留失败关闭并分别记录 false、超时、不可用、拒绝及不受支持返回；普通回读与首次非空树路径沿用原行为。", "对比此前 RA6E2 独立命令中等待成功的证据。两者工程和调用边界不同，不直接归因到工程规模或接口差异。"],
+  "next_goals": ["在同一隔离窗口将 getCurrentProjectInfo、getReadyState、waitForReady 及之后的树采样拆成独立、有界的只读结果帧，以判别 H610 工程就绪与单个命令的调用时序。", "只有页归属与工程身份明确时才继续 ENET 对照；仍需独立同修订凭证。"],
+  "validation": ["TypeScript 构建与相关 57 项测试通过，包含晚到结果、未填充树、工程身份变化与普通路径回归。", "真实运行收到 false 后以 95 退出；原件和隔离副本各自的前后清单相同，无疑似残留 PID。", "Python 回归 653 项，650 通过、3 跳过、0 失败。"],
+  "remaining_limits": ["未取得任何 H610 ENET 或等待后的树；PCB 语义、正式回执和同修订权威未验证。没有操作目标工程。"],
+  "research_basis": ["工程接入对照，保留宿主观测与证据判定的区分，不作为论文方法复现。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/test/owned-page-membership-diagnostic.test.mjs", "docs/progress/2026-12-18-M4.1-A1-H610-EMPTY-TREE.md", "docs/progress/2026-12-18-M4.1-A1.2-PIN-PROJECT-MEMBERSHIP.md"]
+}
