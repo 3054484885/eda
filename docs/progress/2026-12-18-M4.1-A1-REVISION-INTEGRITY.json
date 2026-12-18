@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-REVISION-INTEGRITY",
+  "title": "来源修订校验和历史多单元回放",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 N1/N3 来源证据完整性；仅离线校验和历史回放。",
+  "work_completed": [
+    "修订校验器拒绝空证据记录、重复预期运行及重复工件，并按精确路径比较来源清单、原理图和 PCB 文件的字节数及 SHA-256。",
+    "EDA 子代理复核通用网表选择：下游按逻辑器件 ID 归属引脚；保留通用路径的重复 UID 拒绝，M4.1 继续使用已有的完整单元检查路径。",
+    "重新运行保存的 4.1.128 宿主回执校验和专用多单元回放。"
+  ],
+  "problems": [
+    "旧实现可能因空记录抛异常，或由重复观测和错误来源文件得到 verified。",
+    "仅放宽通用 UID 规则会把未选单元的引脚提前纳入模块边界。"
+  ],
+  "solutions": [
+    "加入定向失败反例，保留来源工件冲突与缺证状态。",
+    "采用已有的专用多单元路径；通用路径保留严格语义。"
+  ],
+  "next_goals": [
+    "当前用户会话关闭后，用隔离 4.1.128 获取与同次导出绑定的独立修订及来源库映射。",
+    "核对本工作包发布后远端提交与本地 HEAD 一致。"
+  ],
+  "validation": [
+    "旧版本 4 新增反例失败；修正后 11 项定向测试通过。适配器全量 709 项通过；随后对非法清单摘要增加类型保护并复跑 11 项定向测试。",
+    "历史回放输出 38 图元、35 器件、173 脚，ENET SHA-256 697e0d21b72d2971d6f11e3252e2d9b3be53ee5c9ddffa8eaa051dbfb51fa7af；仍无正式回执。",
+    "Python unittest 全量 653 项通过，退出码 0。",
+    "Git 自带 SSH 客户端恢复本项目远端访问；此前 9 个待发布提交已推送，核验远端到 3f3d61a2b506f89479a30f62df52568e1ea977cc。"
+  ],
+  "remaining_limits": [
+    "历史一致性仅覆盖限定页，不能证明独立修订、pin-to-pad、全工程覆盖或工程放行。",
+    "本轮没有开启或写入宿主工程；已有 EDA 会话保持打开。"
+  ],
+  "research_basis": [
+    "DocEDA 的来源分层用于保留工件和观察关系；摘要、去重与运行身份检查是本项目的工程实现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "adapters/jlceda/test/independent-revision-witness-verifier.test.mjs",
+    "docs/development/scoped-host-export-replay.md",
+    "docs/progress/2026-12-18-M4.1-A1-HISTORICAL-DECLARATION-RECONCILIATION.json"
+  ]
+}

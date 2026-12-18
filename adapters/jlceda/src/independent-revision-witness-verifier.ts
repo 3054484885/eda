@@ -87,31 +87,37 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     statuses.snapshot = 'verified'; checks.snapshot = true;
   }
 
-  const seenInventoryPaths = new Set<string>();
+  const inventoryByPath = new Map<string, typeof snap.inventory[number]>();
   const invalidInventoryRow = snap.inventory.some(row => {
-    if (!row || !nonempty(row.path) || seenInventoryPaths.has(row.path) || !Number.isSafeInteger(row.bytes) || row.bytes < 0 || !validSha(row.sha256)) return true;
-    seenInventoryPaths.add(row.path);
+    if (!row || !nonempty(row.path) || inventoryByPath.has(row.path) || !Number.isSafeInteger(row.bytes) || row.bytes < 0 || !validSha(row.sha256)) return true;
+    inventoryByPath.set(row.path, row);
     return false;
   });
-  const inventoryDigest = stableDigest(snap.inventory.map(row => ({ path: row.path, bytes: row.bytes, sha256: row.sha256 })).sort((a, b) => a.path.localeCompare(b.path)));
-  if (inventoryDigest !== snap.inventory_sha256.toLowerCase()) {
-    blockers.push('inventory digest mismatch'); statuses.inventory = 'conflict';
-  } else if (invalidInventoryRow) {
+  if (invalidInventoryRow) {
     blockers.push('inventory contains invalid or duplicate row'); statuses.inventory = 'failed';
   } else {
-    statuses.inventory = 'verified'; checks.inventory = true;
+    const inventoryDigest = stableDigest(snap.inventory.map(row => ({ path: row.path, bytes: row.bytes, sha256: row.sha256 })).sort((a, b) => a.path.localeCompare(b.path)));
+    if (!validSha(snap.inventory_sha256) || inventoryDigest !== snap.inventory_sha256.toLowerCase()) {
+      blockers.push('inventory digest mismatch'); statuses.inventory = 'conflict';
+    } else {
+      statuses.inventory = 'verified'; checks.inventory = true;
+    }
   }
 
-  const run = input.runs.find(candidate => candidate.run_id === input.expected_run_id);
+  const matchingRuns = input.runs.filter(candidate => candidate?.run_id === input.expected_run_id);
+  const run = matchingRuns.length === 1 ? matchingRuns[0] : undefined;
+  if (input.runs.some(candidate => !nonempty(candidate?.run_id))) {
+    blockers.push('run observation identity is invalid');
+  }
   if (!run || run.snapshot_id !== snap.snapshot_id || run.project_uuid !== snap.project_uuid) {
-    blockers.push('expected run is missing or not bound to snapshot/project'); statuses.run = 'conflict';
+    blockers.push('expected run is missing, ambiguous, or not bound to snapshot/project'); statuses.run = 'conflict';
   } else {
     statuses.run = 'verified'; checks.run = true;
   }
 
   const authorityById = new Map<string, RevisionAuthorityObservation>();
   for (const authority of input.authority) {
-    if (!nonempty(authority.evidence_id) || !nonempty(authority.observed_value) || !nonempty(authority.locator)) {
+    if (!nonempty(authority?.evidence_id) || !nonempty(authority.observed_value) || !nonempty(authority.locator)) {
       blockers.push('authority observation identity or locator is invalid');
       continue;
     }
@@ -122,13 +128,28 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   const revisions = new Set<string>();
   const referencedAuthorityIds = new Set<string>();
   let selectedAuthority: string | null = null;
-  for (const artifact of input.artifacts) {
+  const artifactKeys = new Set<string>();
+  for (const [index, artifact] of input.artifacts.entries()) {
+    if (!artifact || !nonempty(artifact.kind) || !nonempty(artifact.locator)) {
+      blockers.push(`invalid artifact observation at index ${index}`);
+      continue;
+    }
     const key = `${artifact.kind}:${artifact.locator}`;
+    if (artifactKeys.has(key)) {
+      blockers.push(`duplicate artifact observation for ${key}`); statuses[key] = 'conflict'; continue;
+    }
+    artifactKeys.add(key);
     const authority = authorityById.get(artifact.authority_evidence_id);
     referencedAuthorityIds.add(artifact.authority_evidence_id);
     if (!authority) { blockers.push(`missing authority for ${key}`); statuses[key] = 'unknown'; unknowns.push(key); continue; }
     if (!nonempty(artifact.locator) || artifact.coverage !== 'complete') { unknowns.push(`${key}:incomplete-coverage`); statuses[key] = 'unknown'; continue; }
     if (!validSha(artifact.sha256) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0 || !nonempty(artifact.revision)) { blockers.push(`invalid artifact ${key}`); statuses[key] = 'failed'; continue; }
+    if (artifact.kind === 'manifest' || artifact.kind === 'schematic-page' || artifact.kind === 'pcb-page') {
+      const sourceFile = inventoryByPath.get(artifact.locator);
+      if (!sourceFile || sourceFile.bytes !== artifact.bytes || sourceFile.sha256.toLowerCase() !== artifact.sha256.toLowerCase()) {
+        blockers.push(`source artifact does not match snapshot inventory for ${key}`); statuses[key] = 'conflict'; continue;
+      }
+    }
     if (artifact.revision !== authority.observed_value) { blockers.push(`revision conflict for ${key}`); statuses[key] = 'conflict'; continue; }
     revisions.add(artifact.revision); selectedAuthority ??= authority.evidence_id; statuses[key] = 'verified';
   }
@@ -153,7 +174,7 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     if ([...outcomes.values()].every(outcome => outcome.status === 'verified')) { statuses.authority = 'verified'; checks.authority = true; }
     else statuses.authority = [...outcomes.values()].some(outcome => outcome.status === 'conflict') ? 'conflict' : 'unknown';
   }
-  checks.artifacts = input.artifacts.length > 0 && input.artifacts.every(artifact => statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
+  checks.artifacts = input.artifacts.length > 0 && input.artifacts.every(artifact => artifact && statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
   const allChecks = Object.values(checks).every(Boolean);
   return { schema_version: 1, kind: 'jlceda-independent-revision-witness-verification', state: allChecks && blockers.length === 0 ? 'verified' : 'blocked', statuses, revision: revisions.size === 1 ? ([...revisions][0] ?? null) : null, authority_evidence_id: selectedAuthority, blockers, unknowns, checks };
 }

@@ -71,3 +71,29 @@ test('duplicate inventory paths are rejected even when digest is recomputed', ()
   assert.equal(result.state, 'blocked');
   assert.equal(result.statuses.inventory, 'failed');
 });
+
+test('malformed evidence rows return blocked rather than throw', () => {
+  for (const rows of [input => input.snapshot.inventory, input => input.authority, input => input.artifacts, input => input.runs]) {
+    const input = base();
+    rows(input).push(null);
+    assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked');
+  }
+});
+
+test('a second record for the expected run cannot be ignored', () => {
+  const input = base();
+  input.runs.push({ ...input.runs[0], host_session_id: 'other-session' });
+  assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked');
+});
+
+test('a complete duplicate must not erase incomplete coverage for the same artifact', () => {
+  const input = base();
+  input.artifacts.unshift({ ...input.artifacts[0], coverage: 'partial' });
+  assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked');
+});
+
+test('source artifact bytes must match the frozen inventory even with a verified revision', () => {
+  const input = base();
+  input.artifacts[0].sha256 = sha('other project bytes');
+  assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked');
+});
