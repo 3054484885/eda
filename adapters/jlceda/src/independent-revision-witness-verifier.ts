@@ -62,6 +62,10 @@ export interface IndependentRevisionWitnessResult {
   checks: Record<string, boolean>;
 }
 
+// A single-page M4.1 witness needs all four roles. Wider coverage is checked
+// by the source closure gate, not inferred from these minimum artifact kinds.
+const REQUIRED_ARTIFACT_KINDS = ['manifest', 'schematic-page', 'pcb-page', 'enet'] as const;
+
 const SHA256 = /^[0-9a-f]{64}$/i;
 const stableDigest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const validSha = (value: unknown): value is string => typeof value === 'string' && SHA256.test(value);
@@ -129,6 +133,7 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   const referencedAuthorityIds = new Set<string>();
   let selectedAuthority: string | null = null;
   const artifactKeys = new Set<string>();
+  const observedKinds = new Set<RevisionArtifactObservation["kind"]>();
   for (const [index, artifact] of input.artifacts.entries()) {
     if (!artifact || !nonempty(artifact.kind) || !nonempty(artifact.locator)) {
       blockers.push(`invalid artifact observation at index ${index}`);
@@ -139,6 +144,7 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
       blockers.push(`duplicate artifact observation for ${key}`); statuses[key] = 'conflict'; continue;
     }
     artifactKeys.add(key);
+    observedKinds.add(artifact.kind);
     const authority = authorityById.get(artifact.authority_evidence_id);
     referencedAuthorityIds.add(artifact.authority_evidence_id);
     if (!authority) { blockers.push(`missing authority for ${key}`); statuses[key] = 'unknown'; unknowns.push(key); continue; }
@@ -174,7 +180,14 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     if ([...outcomes.values()].every(outcome => outcome.status === 'verified')) { statuses.authority = 'verified'; checks.authority = true; }
     else statuses.authority = [...outcomes.values()].some(outcome => outcome.status === 'conflict') ? 'conflict' : 'unknown';
   }
-  checks.artifacts = input.artifacts.length > 0 && input.artifacts.every(artifact => artifact && statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
+  const missingKinds = REQUIRED_ARTIFACT_KINDS.filter(kind => !observedKinds.has(kind));
+  for (const kind of missingKinds) {
+    const key = `required-artifact:${kind}`;
+    statuses[key] = 'unknown';
+    blockers.push(`missing required artifact kind: ${kind}`);
+    unknowns.push(key);
+  }
+  checks.artifacts = missingKinds.length === 0 && input.artifacts.every(artifact => artifact && statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
   const allChecks = Object.values(checks).every(Boolean);
   return { schema_version: 1, kind: 'jlceda-independent-revision-witness-verification', state: allChecks && blockers.length === 0 ? 'verified' : 'blocked', statuses, revision: revisions.size === 1 ? ([...revisions][0] ?? null) : null, authority_evidence_id: selectedAuthority, blockers, unknowns, checks };
 }

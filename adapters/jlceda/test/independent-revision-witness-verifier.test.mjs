@@ -4,12 +4,22 @@ import { createHash } from 'node:crypto';
 import { verifyIndependentRevisionWitness } from '../build/independent-revision-witness-verifier.js';
 
 const sha = (value) => createHash('sha256').update(value).digest('hex');
+const artifact = (kind, locator, content) => ({
+  kind, locator, bytes: Buffer.byteLength(content), sha256: sha(content),
+  revision: 'rev-1', authority_evidence_id: 'auth-1', coverage: 'complete'
+});
 const base = () => {
-  const inventory = [{ path: 'P.eprj3', bytes: 1, sha256: sha('p') }];
+  const sourceArtifacts = [
+    artifact('manifest', 'P.eprj3', 'project'),
+    artifact('schematic-page', 'sch/P1.esch2', 'schematic'),
+    artifact('pcb-page', 'pcb/PCB1.epcb2', 'PCB')
+  ];
+  const inventory = sourceArtifacts.map(({ locator: path, bytes, sha256 }) => ({ path, bytes, sha256 }))
+    .sort((a, b) => a.path.localeCompare(b.path));
   return {
     snapshot: { snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), inventory_sha256: sha(JSON.stringify(inventory)), inventory },
     authority: [{ evidence_id: 'auth-1', authority: 'host-readback', observed_value: 'rev-1', locator: 'host/revision', verification_state: 'observed' }],
-    artifacts: [{ kind: 'manifest', locator: 'P.eprj3', bytes: 1, sha256: sha('p'), revision: 'rev-1', authority_evidence_id: 'auth-1', coverage: 'complete' }],
+    artifacts: [...sourceArtifacts, artifact('enet', 'page.enet', 'netlist')],
     runs: [{ run_id: 'run-1', snapshot_id: 'snap-1', project_uuid: 'project-1', host_session_id: 'session-1' }],
     expected_run_id: 'run-1'
   };
@@ -28,6 +38,31 @@ test('independent authority port can verify a structurally complete witness', ()
   assert.equal(result.state, 'verified');
   assert.equal(result.revision, 'rev-1');
   assert.equal(result.statuses['authority:auth-1'], 'verified');
+});
+
+for (const kind of ['manifest', 'schematic-page', 'pcb-page', 'enet']) {
+  test(`verified authority cannot replace a missing ${kind} artifact`, () => {
+    const input = base();
+    input.artifacts = input.artifacts.filter((observation) => observation.kind !== kind);
+    const result = verifyIndependentRevisionWitness(input, verifying());
+    assert.equal(result.state, 'blocked');
+    assert.equal(result.checks.authority, true);
+    assert.equal(result.checks.revision, true);
+    assert.equal(result.checks.inventory, true);
+    assert.equal(result.checks.artifacts, false);
+    assert.equal(result.statuses[`required-artifact:${kind}`], 'unknown');
+    assert.ok(result.unknowns.includes(`required-artifact:${kind}`));
+  });
+}
+
+test('a listed ENET with partial coverage still blocks verified authority', () => {
+  const input = base();
+  input.artifacts.find((observation) => observation.kind === 'enet').coverage = 'partial';
+  const result = verifyIndependentRevisionWitness(input, verifying());
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.checks.authority, true);
+  assert.equal(result.checks.artifacts, false);
+  assert.equal(result.statuses['enet:page.enet'], 'unknown');
 });
 
 test('inventory mismatch and cross-run pairing fail closed', () => {
@@ -51,7 +86,7 @@ test('caller supplied authority is not an independent verifier result', () => {
 test('every referenced authority observation must be independently verified', () => {
   const input = base();
   input.authority.push({ evidence_id: 'auth-2', authority: 'project-revision', observed_value: 'rev-1', locator: 'project/revision', verification_state: 'observed' });
-  input.artifacts.push({ kind: 'enet', locator: 'page.enet', bytes: 1, sha256: sha('e'), revision: 'rev-1', authority_evidence_id: 'auth-2', coverage: 'complete' });
+  input.artifacts.find((observation) => observation.kind === 'enet').authority_evidence_id = 'auth-2';
   const result = verifyIndependentRevisionWitness(input, { verify: (observation) => observation.evidence_id === 'auth-1' ? { status: 'verified', reason: 'ok' } : { status: 'unknown', reason: 'second authority unavailable' } });
   assert.equal(result.state, 'blocked');
   assert.equal(result.statuses['authority:auth-2'], 'unknown');
@@ -65,7 +100,7 @@ test('expected revision mismatch blocks an otherwise coherent witness', () => {
 
 test('duplicate inventory paths are rejected even when digest is recomputed', () => {
   const input = base();
-  input.snapshot.inventory.push({ path: 'P.eprj3', bytes: 1, sha256: sha('p') });
+  input.snapshot.inventory.push({ ...input.snapshot.inventory.find((row) => row.path === 'P.eprj3') });
   input.snapshot.inventory_sha256 = sha(JSON.stringify(input.snapshot.inventory));
   const result = verifyIndependentRevisionWitness(input, verifying());
   assert.equal(result.state, 'blocked');

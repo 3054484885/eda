@@ -44,6 +44,8 @@
 
 所有 ID、SHA-256、修订和 locator 都必须来自同一声明的 source snapshot 或被明确绑定的同修订导出。`closure_id` 是该输入的派生身份，不能替代任何来源哈希。
 
+A1.2 独立修订校验器对单页见证至少要求四类工件：`manifest`、`schematic-page`、`pcb-page`、`enet`。缺少任一类，返回 `required-artifact:<kind>` 为 `unknown`，并阻断校验，即使现有工件的修订权威已通过。这个最低门槛只检查必需工件种类和提交行，不能证明页板绑定或全工程覆盖；闭包仍须核对范围内的每一页、每个 PCB 及其导出。
+
 ## 关键对象
 
 ### `source_project`

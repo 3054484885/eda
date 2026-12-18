@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.2-REQUIRED-REVISION-ARTIFACTS",
+  "title": "同修订见证拒绝缺失必需工件",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1.2/N1 独立修订校验的单页最低工件组合，不改变来源闭包、设计范围和宿主验收条件。",
+  "work_completed": [
+    "将工程清单、原理图页、PCB 页和 ENET 设为单页见证的四类必需工件。独立来源校验成功且已提交工件修订一致时，缺少任一类仍会阻断。",
+    "验证子代理负责测试，将正例更新为完整组合，逐类删除工件，并覆盖 ENET 覆盖不完整的场景。"
+  ],
+  "problems": [
+    "旧校验只审查提交的工件；只提交工程清单时，有通过回调就可能得到 verified。",
+    "现有 RA6E2 离线冻结材料仍不能证明历史宿主 PCB 与 ENET 来自同一修订；用户的嘉立创会话仍打开。"
+  ],
+  "solutions": [
+    "缺失种类单独记录为 required-artifact:<kind> / unknown，工件检查为 false；保留已有逐行摘要、覆盖及权威检查。",
+    "修改仅落在 TypeScript 校验、内存负例和合同说明，未启动宿主、未修改冻结源或知识基座。"
+  ],
+  "next_goals": [
+    "宿主空闲后串行执行五组 PCB2 逐脚对照并独立回放；通过后扩展 69 脚并采集第二张原理图 ENET。",
+    "取得宿主证据后，按冻结输入逐一核对页面、板和导出关系与修订权威；A1/N1 未满足前不放行 B。"
+  ],
+  "validation": [
+    "TypeScript 全量回归 776 项全部通过，其中五个新反例覆盖四类缺失和 ENET 覆盖不完整；缺失反例保留通过的独立权威和其他工件。",
+    "Python 全量回归 653 项，650 通过、3 跳过；TypeScript 与 Python 原始日志均留在 D 盘私有运行目录。"
+  ],
+  "remaining_limits": [
+    "四类齐备只证明满足最低输入组合，不能证明同一页板、实际宿主修订、全工程覆盖或可制造性。当前独立校验器是验证端口，未接入真实宿主权威，A1.2/N1 未放行。"
+  ],
+  "research_basis": [
+    "延续 Automatically Extracting Hardware Descriptions 的来源与修订保留原则：把工件和修订权威分开核对。最低工件要求为本项目工程约束，论文并未验证嘉立创 EDA 的修订权威。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "adapters/jlceda/test/independent-revision-witness-verifier.test.mjs",
+    "docs/progress/2026-12-17-M4.1-A1.2-R1-INDEPENDENT-AUTHORITY-PORT.md",
+    "docs/progress/2026-12-18-M4.1-N1-PIN-PREFLIGHT.md"
+  ]
+}
