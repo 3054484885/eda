@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-PIN-PAD-HOST-ROUTE",
+  "title": "核对库归档样本并确定宿主逐脚取证顺序",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "N1 来源 pin-pad 取证路线；基线 d23f1ada43a04b9917d7e4728d8b6820a4e4085c。读取既有私有库归档、固定 RA6E2 sibling 文件、隔离 4.1.128 附带的 SDK 类型声明；不启动宿主。",
+  "work_completed": [
+    "用现有 elibz2_source.inspect_bytes 在内存读取两份历史归档：导出样本含 2 个器件、2 个符号、2 个封装，另一份样本各 1 个。遍历 device2.json 字段和 ELIBU 行，未找到明确的符号 PIN ID 到封装 PAD ID 的关系字段。",
+    "检查 RA6E2 两个真实原理图页和四个 PCB 文件的顶层 pinMap、padMap、pinSwap、pinSwapInfo 字段。仅 PCB3 有所检查的字段：35 个 COMPONENT 的 pinSwap=false；pinSwapInfo 共 175 个子项，值字段均为 pinClass 和 differentialPairClass。该字段形状不提供显式焊盘对应；PCB3 的结果不得用于补 PCB2。",
+    "EDA 子代理核对本地 SDK：Source get 声明支持 primitiveId 精确查询；当前宿主路由禁止多单元纯读与库导出合并。主代理在同版类型声明中定位 PCB_SelectControl.doCrossProbeSelect 与 getAllSelectedPrimitives_PrimitiveId，可在隔离副本验证按单脚选择后返回的图元。"
+  ],
+  "problems": [
+    "已测归档仅代表样本，无法承诺 U1/H2 导出会提供映射。v2 导出不支持 U1 多单元；单改 Source 参数仍会被唯一性或 ENET 全量比较拒绝。",
+    "交叉选择接口的布尔值只表示调用结果；位号与引脚号是输入，实际返回的图元类型、焊盘身份和跨页归属仍须实跑验证。"
+  ],
+  "solutions": [
+    "先验证现有宿主逐脚选择能否产生指向确切 PCB 焊盘的独立观测。无返回、只返回器件、返回多个未消歧图元或返回旧选择均保留 unknown。",
+    "保留归档作为补充路线。如果需要新导出模式，在独立版本中按 primitiveId 逐单元读取，核对全部单元和唯一物理脚号，再以脚并集核对逻辑 ENET；前后绑定同项目、板、页及活动标签。保留 v2 合同。"
+  ],
+  "next_goals": [
+    "待现有 EDA 会话退出，在 D 盘隔离副本上用 PCB2 做正负对照：每脚先清空并确认选择为空，只传一个位号和脚号且不传网名；记录实际选中 ID、类型、归属器件和板。用不存在的脚号作反例，并用同网多脚排查整网选中。",
+    "若宿主确能返回确切焊盘，则绑定来源原理图 PIN 原始 ID、宿主选中 PAD 和 PCB2 原始 PAD locator，逐一覆盖 U1 49 脚与 H2 20 脚；同修订及全工程覆盖要求独立核验。"
+  ],
+  "validation": [
+    "本地只读归档 SHA-256：2662371cf5006ec406216bdba51f4dbbcac1d9f2445ec1530e35a93da4dc7a8e 和 0bd66b7a5cf7f05536b745beeb0efa16aa43471ab83e1621882b4617f4db7b40。PCB3 SHA-256：1acde2f870ec1f1be935b5ffb0c300b817afe290c08bf26c2451dc982a90ec7f。",
+    "核对隔离运行时 SDK 0.3.101.420b48f4 的 api-types.d.ts：PCB 选中读回 31343 行、按脚交叉选择 31438 行、Source 查询参数 45865 行及调用声明附近 46173 行。未调用接口；无运行时代码变化。"
+  ],
+  "remaining_limits": [
+    "归档字段巡查无法穷尽未知编码；PCB3 字段观察没有证明交换语义。接口声明不证明实际映射且无人工签核。",
+    "A1 仍未放行；未读取真实 B 目标库、写工程或运行 DRC。仅发布摘要；私有归档保留原处，没有额外解包副本。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 与 Hardware Descriptions 的分层与原始字段保留原则；该路线区分库声明、宿主读回与工程验收，没有复现论文准确率。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-next-stage-execution-plan.md", "docs/eda/m41-source-closure-input-v1.md"],
+  "evidence_refs": ["docs/progress/2026-12-18-M4.1-A1-PIN-PAD-AUTHORITY-AUDIT.json", "docs/eda/page-source-library-export-v2.md", "adapters/jlceda/src/owned-editor-probe.cts", "scripts/elibz2_source.py"]
+}
