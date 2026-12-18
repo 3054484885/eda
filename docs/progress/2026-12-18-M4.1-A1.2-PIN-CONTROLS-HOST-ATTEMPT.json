@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1.2-PIN-CONTROLS-HOST-ATTEMPT",
+  "title": "PCB2 五组引脚对照：隔离宿主打开工程，结果返回超时",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "RA6E2 冻结来源、PCB2、五组只读引脚对照；保留 A1.2/N1 准入门禁。",
+  "work_completed": [
+    "用户退出日常 EDA 后，启动 D 盘隔离的嘉立创专业版 4.1.128。命令通道探测通过，编辑器标题出现 RA6E2，确认打开的是预期工程。"
+  ],
+  "problems": [
+    "工程窗口身份匹配后，编辑器在约十秒内未取得完整握手；现有结果未区分确认信号和结果帧缺失，也未定位具体宿主 API。宿主退出码 95。"
+  ],
+  "solutions": [
+    "保留首次失败的监督、编辑器与进程记录；运行按原有门禁终止，未自动重发。"
+  ],
+  "validation": [
+    "冻结来源和隔离工作副本的前后文件清单均为 equal。监督器确认自有进程退出、无候选残留 PID。未取得可接受的引脚观测。"
+  ],
+  "next_goals": [
+    "区分握手确认信号和结果帧，定位具体停止点；只有在验证了修正、确认前次已退出后另起隔离运行。",
+    "五组对照通过独立复核前不扩大到 69 脚，不推进来源认证或目标库操作。"
+  ],
+  "remaining_limits": [
+    "窗口标题与字节一致性不证明已选中焊盘，不证明 PIN–PAD 映射、同修订或整工程覆盖。私有现场记录保留在 D 盘。"
+  ],
+  "research_basis": [
+    "本节点是宿主接入实验；保留原始观测及来源归属以支持独立复核，未将论文结论当作宿主已验证的替代。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/scoped-pcb-pin-selection.md"
+  ],
+  "evidence_refs": [
+    "scripts/run-scoped-host-export.ps1",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "docs/progress/2026-12-18-M4.1-A1.2-REVISION-AUTHORITY-INPUT.md"
+  ]
+}
