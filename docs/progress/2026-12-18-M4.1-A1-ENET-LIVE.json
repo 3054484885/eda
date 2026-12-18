@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-ENET-LIVE",
+  "title": "同一宿主会话 ENET 切页实测",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "隔离监督器实测 A→B→A；范围诊断属于 E6 的输入，不作为 A1 放行。",
+  "work_completed": [
+    "嘉立创 EDA 专业版 4.1.128 同一进程、会话及调用内完成 A→B→A 只读对照。",
+    "活动页器件 38→0→38，ENET 组件 35→0→35。两次 A 的 ENET 字节完全相同。原件和隔离副本前后库存一致；退出码 0，无残留进程。"
+  ],
+  "problems": [
+    "首轮在 3 秒画布一致性等待超时，未取得完整序列；旧诊断未识别失败样本位置。",
+    "A、B 分属不同板，不能区分页与板作用域。"
+  ],
+  "solutions": [
+    "增加样本位置诊断，将等待预算从 3 秒改为 5 秒。复测成功一次，未证明首次超时的内部根因。非成功一致性状态仍停止读取。"
+  ],
+  "next_goals": [
+    "建立同板多页对照并准备可区分的网表锚点。",
+    "继续验证覆盖 manifest、库存、SCH、PCB、ENET 的独立共同修订见证。"
+  ],
+  "validation": [
+    "最终 Node 全量 826 项通过，定向 43 项通过。Python 全量 653 项，650 通过、3 跳过；其后仅修改 TypeScript 和对应 Node 测试。",
+    "两次真实宿主运行：一次超时，一次通过只读监督器验收。未计为工程放行。"
+  ],
+  "remaining_limits": [
+    "作用域与共同修订保持未知；未验证 pin-to-net、pin-to-pad，未读取目标库、未创建目标工程、未迁移。",
+    "原始项目、网表及私有运行记录不进入 Git。当前会话 GitHub SSH 身份验证失败。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的图形、拓扑和文档证据分离思路：分别记录活动页器件、ENET 投影与修订权威；未复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-18-M4.1-A1-ENET-CONTEXT-SEQUENCE.md",
+    "scripts/run-scoped-host-export.ps1",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "adapters/jlceda/test/owned-editor-probe.test.mjs"
+  ]
+}

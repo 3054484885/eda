@@ -256,6 +256,15 @@ export async function runOwnedHostProbe(): Promise<void> {
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
   if(multiunitContract!==undefined && (multiunitContract!=='scoped-multiunit-page-read-v1'||mode!=='page-readonly'||!board_uuid||!inventory_sha256))
     throw Error('Multiunit contract requires the isolated scoped page read and pinned inventory');
+  const secondBoard = process.env.EDA_OWNED_SCOPE_CONTROL_BOARD_UUID;
+  const secondPage = process.env.EDA_OWNED_SCOPE_CONTROL_PAGE_UUID;
+  const scopeControl = secondBoard !== undefined || secondPage !== undefined;
+  const explicitId = (v: string | undefined): v is string => typeof v === 'string' && v.length >= 16 && v.length <= 64 && !/[^a-f0-9]/.test(v);
+  if (scopeControl && (!explicitId(secondBoard) || !explicitId(secondPage) || mode !== 'page-readonly' ||
+      !supervisorRunId || !board_uuid || !inventory_sha256 || secondPage === process.env.EDA_OWNED_PAGE_UUID ||
+      [multiunitContract, process.env.EDA_OWNED_ASSEMBLY_REQUEST, process.env.EDA_OWNED_LIBRARY_REQUEST,
+        process.env.EDA_OWNED_PROJECT_REQUEST, process.env.EDA_OWNED_IMPORT_SHA256].some(v => v !== undefined)))
+    throw Error('ENET context control requires two distinct pinned pages in a dedicated read-only supervisor run');
   if (isProjectImport && [process.env.EDA_OWNED_PROJECT_MANIFEST, process.env.EDA_OWNED_PROJECT_UUID, process.env.EDA_OWNED_PAGE_UUID].some(v => v !== undefined))
     throw Error('Archive import cannot target an existing project or page');
   let preparedImport: PreparedProjectImport | undefined;
@@ -265,6 +274,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let projectExportRequest: unknown;
   let pinSelection: OwnedPinSelectionRequest & {manifest:string} | undefined;
   let page: (OwnedPageRequest & {manifest:string}) | undefined;
+  let scopeControlPages: readonly OwnedPageRequest[] | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
   if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
@@ -384,6 +394,17 @@ export async function runOwnedHostProbe(): Promise<void> {
         page.board_title=preflight.selected.board_title;
         page.schematic_uuid=preflight.selected.schematic_uuid;
         progress('scoped-page-source-preflight-returned');
+        if (scopeControl) {
+          const second = observeScopedPagePreflight(path.basename(page.manifest), beforeFiles,
+            {board_uuid:secondBoard!, page_uuid:secondPage!, inventory_sha256});
+          report.scoped_context_second_preflight = second;
+          scopeControlPages = [
+            {project_uuid:page.project_uuid, board_uuid:page.board_uuid, schematic_uuid:page.schematic_uuid, board_title:page.board_title, page_uuid:page.page_uuid},
+            {project_uuid:page.project_uuid, board_uuid:second.selected.board_uuid, schematic_uuid:second.selected.schematic_uuid,
+              board_title:second.selected.board_title, page_uuid:second.selected.page_uuid},
+          ];
+          progress('scoped-context-second-preflight-returned');
+        }
       } else {
         const {observeProject}=await import('./source-project.js');
         observeProject(path.basename(page.manifest),beforeFiles);
@@ -432,7 +453,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
@@ -457,7 +478,12 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
       if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
     }
-    if (supervisorRunId !== undefined) {
+    if (scopeControl) {
+      if (!scopeControlPages || !ownedHostSessionId || report.project_bytes_unchanged !== true)
+        throw Error('ENET context control requires unchanged full project inventory');
+      report.supervisor_run_id = supervisorRunId;
+      report.owned_host_session_id = ownedHostSessionId;
+    } else if (supervisorRunId !== undefined) {
       if (!page || !beforeFiles || !board_uuid || !inventory_sha256 || !ownedHostSessionId || report.project_bytes_unchanged !== true)
         throw Error('Scoped host receipt requires unchanged full project inventory');
       const {observeScopedHostExport} = await import('./scoped-host-export-observation.js');

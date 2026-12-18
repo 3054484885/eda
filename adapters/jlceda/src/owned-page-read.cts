@@ -5,6 +5,7 @@ type Api = {
   dmt_SelectControl: {getCurrentDocumentInfo(): Promise<any>};
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
+  sch_Document?: {waitForAllDocsConsistent(params: {timeoutMs:number}): Promise<unknown>};
 };
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
@@ -94,7 +95,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw new Error('Project not ready');
   const tab = await api.dmt_EditorControl.openDocument(request.page_uuid);
   if (typeof tab !== 'string' || !tab) throw new Error('Page open failed; not retried');
-  if (await api.dmt_EditorControl.waitForDocumentReady(request.page_uuid, 10000) !== true) throw new Error('Page not ready');
+  if (await api.dmt_EditorControl.waitForDocumentReady(options.scopeControl ? tab : request.page_uuid, options.scopeControl ? 5000 : 10000) !== true) throw new Error('Page not ready');
   const check = async () => {
     const p = copy(await api.dmt_Project.getCurrentProjectInfo());
     checkBoard(p);
@@ -110,13 +111,20 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   }
   if (options.scopeControl) {
     await check();
+    if (typeof api.sch_Document?.waitForAllDocsConsistent !== 'function') throw new Error('Scope control canvas consistency unavailable');
+    let barrier: any;
+    try {barrier = await api.sch_Document.waitForAllDocsConsistent({timeoutMs:5000});}
+    catch {throw new Error('Scope control canvas consistency call failed');}
+    if (barrier?.ok === false && barrier.timeout === true) throw new Error('Scope control canvas consistency timed out');
+    if (barrier?.ok !== true || barrier.timeout !== false) throw new Error('Scope control canvas consistency not established');
+    await check();
     const parts = await api.sch_PrimitiveComponent.getAll('part', false);
     if (!Array.isArray(parts)) throw new Error('Scope control component inventory unavailable');
     const pageCount = parts.length;
     await check();
     const raw = await api.sch_Netlist.getNetlist('JLCEDA');
     const after = await check();
-    if (typeof raw !== 'string' || raw.length > 4 * 1024 * 1024) throw new Error('Scope control ENET missing or over budget');
+    if (typeof raw !== 'string' || raw.length > 350000 || new TextEncoder().encode(raw).byteLength > 1048576) throw new Error('Scope control ENET missing or over budget');
     const envelope = JSON.parse(raw);
     if (envelope?.projectId !== request.project_uuid || !envelope.components ||
         typeof envelope.components !== 'object' || Array.isArray(envelope.components))
@@ -124,7 +132,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     return {scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
       project_uuid: request.project_uuid, schematic_uuid: schematicUuid, page_uuid: request.page_uuid, tab_id: after.tabId,
       ...scopeFields(), page_component_count: pageCount, enet_component_count: Object.keys(envelope.components).length,
-      enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw};
+      canvas_consistency: 'settled', enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw};
   }
   const sample = async () => {
   const before = await check();
@@ -297,8 +305,12 @@ export async function observeOwnedEnetContextSequence(api: Api, pages: readonly 
       [a,b].some(p => !p.board_uuid || !p.board_title || !p.schematic_uuid || Object.hasOwn(p,'source_identity')))
     throw new Error('Scope control requires two distinct manifest-bound pages from the same project');
   const observations = [];
-  for (const page of [a,b,a]) {
-    const observation = await read(api, page, {scopeControl:true});
+  for (const [index, page] of [a,b,a].entries()) {
+    const observation = await read(api, page, {scopeControl:true}).catch((error: unknown) => {
+      const step = ['A-first', 'B', 'A-return'][index];
+      const message = error instanceof Error ? error.message : 'Page read failed';
+      throw new Error(`ENET context sample ${step}: ${message}`);
+    });
     if (observation.scope !== 'enet-context-control-only' || !('raw_enet' in observation) ||
         observation.project_uuid !== page.project_uuid || observation.board_uuid !== page.board_uuid ||
         observation.schematic_uuid !== page.schematic_uuid || observation.page_uuid !== page.page_uuid)

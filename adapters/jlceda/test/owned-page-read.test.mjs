@@ -373,6 +373,8 @@ function scopeControlFixture(){
  let active;
  f.api.dmt_EditorControl.openDocument=async id=>{f.calls.push(id);active=id;return `tab-${id}`;};
  f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({uuid:active,parentProjectUuid:a.project_uuid,tabId:`tab-${active}`,documentType:1});
+ f.api.dmt_EditorControl.waitForDocumentReady=async id=>{assert.equal(id,`tab-${active}`);return true;};
+ f.api.sch_Document={waitForAllDocsConsistent:async options=>{assert.deepEqual(options,{timeoutMs:5000});return {ok:true,timeout:false};}};
  f.api.sch_PrimitiveComponent.getAll=async()=>active===a.page_uuid ? [{}] : [];
  f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:a.project_uuid,components:active===a.page_uuid ? {c:{}} : {}});
  return {...f,a,b};
@@ -402,5 +404,30 @@ test('scope sequence stops on wrong active page or wrong ENET project without a 
   }
   await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),/Active context changed|ENET project identity/);
   assert.deepEqual(calls,[a.page_uuid,b.page_uuid]);
+ }
+});
+
+test('scope sequence does not query ENET if canvas consistency is missing, times out or returns unavailable',async()=>{
+ for(const sample of [undefined,{ok:false,timeout:true},{ok:false,timeout:false},{ok:true,timeout:true}]){
+  const {api,calls,a,b}=scopeControlFixture();
+  api.sch_Document=sample ? {waitForAllDocsConsistent:async()=>sample} : undefined;
+  api.sch_Netlist.getNetlist=async()=>assert.fail('Unexpected ENET call');
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),/canvas consistency/);
+  assert.deepEqual(calls,[a.page_uuid]);
+ }
+});
+
+
+test('scope sequence reports the failing sample and preserves the read boundary',async()=>{
+ for(const [index,label] of ['A-first','B','A-return'].entries()){
+  const {api,calls,a,b}=scopeControlFixture();
+  let reads=0, waits=0;
+  const getNetlist=api.sch_Netlist.getNetlist;
+  api.sch_Netlist.getNetlist=async(...args)=>{reads++;return getNetlist(...args);};
+  api.sch_Document.waitForAllDocsConsistent=async()=>waits++===index ? {ok:false,timeout:true} : {ok:true,timeout:false};
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),
+    {message:`ENET context sample ${label}: Scope control canvas consistency timed out`});
+  assert.deepEqual(calls,[a.page_uuid,b.page_uuid,a.page_uuid].slice(0,index+1));
+  assert.equal(reads,index);
  }
 });

@@ -184,3 +184,55 @@ test('owned renderer CDP observation is bounded, redacted, and detached on failu
   assert.equal(JSON.stringify(report.network).includes('secret'),false);
  } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
+
+function scopeSequenceFixture(){
+ const a={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16),board_uuid:'c'.repeat(16),board_title:'A',schematic_uuid:'d'.repeat(16)};
+ const b={...a,page_uuid:'e'.repeat(16),board_uuid:'f'.repeat(16),board_title:'B',schematic_uuid:'9'.repeat(16)};
+ const diagnostic={design_write:'not-run',engineering_verified:false,enet_page_scope:'unknown',revision_authority:'unknown'};
+ const sample=(p,count)=>({...diagnostic,scope:'enet-context-control-only',project_uuid:p.project_uuid,board_uuid:p.board_uuid,
+  schematic_uuid:p.schematic_uuid,page_uuid:p.page_uuid,tab_id:p.board_title,board_identity:'host-board-uuid',canvas_consistency:'settled',
+  page_component_count:count,enet_component_count:count,raw_enet:JSON.stringify({projectId:p.project_uuid,components:count ? {c:{}} : {}})});
+ const payload={...diagnostic,schema_version:1,scope:'enet-context-sequence-only',project_uuid:a.project_uuid,board_changed:true,
+  first_page_exact_enet_repeat:true,first_page_count_repeat:true,observations:[sample(a,1),sample(b,0),sample(a,1)]};
+ let input, executions=0;
+ const ipc=new EventEmitter();
+ const contents={id:17,executeJavaScript:async()=>{
+  executions++;
+  ipc.emit('cliResult',{sender:{id:17}},JSON.stringify({...good(input),reply:{ok:true,json:JSON.stringify(payload)}}));
+  return ack(input);
+ }};
+ const run=(pages=[a,b],libraryRequest)=>invokeReadOnlyHandshake(ipc,contents,v=>{input=v;return 'fixed-enet-context-sequence';},'owned-session',100,
+   a,libraryRequest,undefined,undefined,undefined,undefined,pages);
+ return {a,b,ipc,payload,run,get input(){return input;},get executions(){return executions;}};
+}
+
+test('ENET context transport records one bounded diagnostic handshake for the fixed page sequence',async()=>{
+ const f=scopeSequenceFixture();
+ const result=await f.run();
+ assert.equal(f.executions,1);
+ assert.deepEqual(f.input.args,[f.a,f.b]);
+ assert.match(f.input.code,/observeOwnedEnetContextSequence/);
+ assert.equal(f.input.maxResultBytes,8*1048576);
+ assert.deepEqual(result.payload,f.payload);
+ assert.equal(f.ipc.listenerCount('cliResult'),0);
+});
+
+test('ENET context transport rejects wrong scope requests before invoking the renderer',async()=>{
+ const f=scopeSequenceFixture();
+ await assert.rejects(f.run([f.b,f.a]),/pinned pages/);
+ await assert.rejects(f.run([f.a,f.a]),/pinned pages/);
+ await assert.rejects(f.run([f.a,{...f.b,project_uuid:'1'.repeat(64)}]),/pinned pages/);
+ await assert.rejects(f.run([f.a,f.b],{}),/dedicated read-only handshake/);
+ assert.equal(f.executions,0);
+});
+
+test('ENET context transport rejects an incorrect middle identity, raw envelope, summary, or claimed scope',async()=>{
+ for(const mutate of [p=>p.observations[1].page_uuid=p.observations[0].page_uuid,
+   p=>p.observations[1].raw_enet=p.observations[1].raw_enet.replaceAll('a'.repeat(64),'1'.repeat(64)),
+   p=>p.first_page_exact_enet_repeat=false,p=>p.observations[2].canvas_consistency='unknown',p=>p.revision_authority='host-readback']){
+  const f=scopeSequenceFixture();mutate(f.payload);
+  await assert.rejects(f.run(),e=>{assert.ok(e.observation?.frame);assert.ok(e.observation.ack?.accepted);return true;});
+  assert.equal(f.executions,1);
+  assert.equal(f.ipc.listenerCount('cliResult'),0);
+ }
+});
