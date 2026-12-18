@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-H610-HOST-MEMBERSHIP",
+  "title": "H610 固定源获取与同板宿主页归属检查",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2 的 H610 同板只读诊断；A1/E6 执行门禁保持关闭。",
+  "work_completed": [
+    "补齐 H610 固定版本目录。逐件复核 38 个文件的路径、大小、SHA-256 和 Git blob 身份；离线报告关联全部 34 张原理图。",
+    "在 D 盘隔离宿主运行同板 P8 PCHSTRAP → P22 USB32 → P8 PCHSTRAP 对照，宿主显示工程名，执行在第一次页面归属校验处停止。"
+  ],
+  "problems": [
+    "宿主命令接受序列后返回 ENET context sample A-first: Page membership missing or ambiguous；进程退出码 95。现有证据不能区分匹配为零或大于一，也不能确定原因是宿主树字段、UUID 或就绪时序。"
+  ],
+  "solutions": [
+    "保持页面归属硬校验，失败时未进入 ENET 导出。保留 D 盘本地原始证据，公开记录仅包含摘要。"
+  ],
+  "next_goals": [
+    "用只读的类型和计数摘要区分宿主树未就绪、结构不匹配与身份不匹配；不按页面标题猜测身份。",
+    "页面归属与工程身份可证明后再运行同板对照，并单独核验同修订权威。"
+  ],
+  "validation": [
+    "离线预检通过：38 件、两个不同页面、同一板、零并发宿主。",
+    "原始目录和隔离副本的启动前后文件清单均相等；进程退出，无观察到的残留进程。"
+  ],
+  "remaining_limits": [
+    "未得到 A、B 或第二次 A 的 ENET；PCB 电气语义与同修订权威未验证，未读取目标库或创建目标工程。"
+  ],
+  "research_basis": [
+    "保留文档身份、原始记录及拓扑的区分；这是宿主接入诊断，没有复现 DocEDA 方法。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/owned-page-read.cts", "scripts/run-scoped-host-export.ps1", "docs/progress/2026-12-18-M4.1-A1-BOUNDED-PCB-DIAGNOSTIC.md"]
+}
