@@ -76,7 +76,17 @@ test('page source follows pinned active tab and preserves UTF-8 bytes',async()=>
  tabReads=0;drift=true;
  const stale=await exportOwnedProjectArchive(api,scoped);
  assert.equal(stale.status,'incomplete');assert.match(stale.error,/tab changed/);assert.equal(exports,1);
- api.sys_FileManager.getDocumentSource=async()=> '界'.repeat(90000);
+ api.sys_FileManager.getDocumentSource=async()=> '界'.repeat(180000);
  const oversized=await exportOwnedProjectArchive(api,scoped);
  assert.equal(oversized.status,'incomplete');assert.match(oversized.error,/UTF-8 budget/);assert.equal(exports,1);
+ for(const [result,expected] of [
+   [null,/non-string \(null\)/], [{private:'do not echo'},/non-string \(object\)/],
+   ['',/empty string/], ['a'.repeat(524289),/524289 UTF-16 code units/],
+   ['\ud800',/cannot round trip as UTF-8/],
+ ]){
+   api.sys_FileManager.getDocumentSource=async()=>result;
+   const failure=await exportOwnedProjectArchive(api,scoped);
+   assert.equal(failure.status,'incomplete');assert.match(failure.error,expected);
+   assert.equal(failure.page_source,undefined);assert.equal(exports,1);
+ }
 });

@@ -340,7 +340,7 @@ try {
   $receipt=[ordered]@{status='scoped-project-archive-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;inventory_sha256=$preflight.inventory_sha256;archive_sha256=$file.sha256;archive_bytes=$file.size;project_bytes_unchanged=$true;revision_authority='unknown';engineering_verified=$false}
   if($CapturePageSource){
    $source=$archive.page_source
-   if(!$source -or $source.size -lt 1 -or $source.size -gt 262144 -or $source.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $source.base64 -isnot [string] -or $source.base64.Length -gt 349528){throw 'Scoped page source receipt is missing or mismatched'}
+   if(!$source -or $source.size -lt 1 -or $source.size -gt 524288 -or $source.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $source.base64 -isnot [string] -or $source.base64.Length -gt 699052){throw 'Scoped page source receipt is missing or mismatched'}
    $sourceBytes=[Convert]::FromBase64String($source.base64)
    if($sourceBytes.Length -ne $source.size -or [Convert]::ToBase64String($sourceBytes) -cne $source.base64 -or
       [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($sourceBytes)).ToLowerInvariant() -cne $source.sha256){throw 'Scoped page source digest mismatch'}

@@ -31,4 +31,4 @@ CLI 比对启动身份、退出记录、清单比较结果和 ENET 字节；它�
 
 归档正文诊断：加载项目环境后，运行 `python scripts/audit_jlceda_archive_body.py $archive $sourceRoot`。两个输入均为 D: 上的本地路径。工具只读取并将 JSON 输出至标准输出，需保存时将输出留在私有运行目录。`raw_record_lines_equal` 比较非空原始记录行，`ordered_body_payloads_equal` 比较不含 DOCHEAD 的行类型和有序 JSON 载荷，`ordered_body_shell_and_payloads_equal` 同时比较完整记录外层字段；未匹配载荷数同时包含变化和缺失，不能推为删除数。方向检测只在同一对文档内按唯一行类别及 ID 关联五个固定标量字段，不做坐标正规化及等价认证。
 
-`-ArchiveOnly -CapturePageSource` 另行采集已固定的活动原理图页，宿主把 `getDocumentSource()` 返回值无损编码为最多 256 KiB 的 UTF-8，保存为 `active-page-source.txt`。源码 getter 和归档调用前后校验同一项目、页和 tab。两者仍是串行观测，回执不签发修订权威。使用 `python scripts/audit_jlceda_archive_body.py $archive --live-page $activePage --disk-page $pinnedDiskPage --receipt $supervisorResult` 比较三组记录。源码、归档、日志和三方比较的原始工件保存在 D: 私有运行目录。
+`-ArchiveOnly -CapturePageSource` 另行采集已固定的活动原理图页，宿主把 `getDocumentSource()` 返回值无损编码为最多 512 KiB 的 UTF-8，保存为 `active-page-source.txt`。源码 getter 和归档调用前后校验同一项目、页和 tab。两者仍是串行观测，回执不签发修订权威。使用 `python scripts/audit_jlceda_archive_body.py $archive --live-page $activePage --disk-page $pinnedDiskPage --receipt $supervisorResult` 比较三组记录。源码、归档、日志和三方比较的原始工件保存在 D: 私有运行目录。

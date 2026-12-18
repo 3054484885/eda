@@ -280,7 +280,7 @@ export async function invokeReadOnlyHandshake(
   }
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
-  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 262144 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
+  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -399,7 +399,7 @@ export async function invokeReadOnlyHandshake(
         const exported = result.project_export as any;
         if (object(exported?.file) && exported.file.sha256 === null && typeof exported.file.base64 === 'string')
           exported.file.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.file.base64, 'base64')).digest('hex');
-        if (archiveRequest.capturePageSource === true && object(exported?.page_source) && exported.page_source.sha256 === null && typeof exported.page_source.base64 === 'string' && exported.page_source.base64.length <= 349528)
+        if (archiveRequest.capturePageSource === true && object(exported?.page_source) && exported.page_source.sha256 === null && typeof exported.page_source.base64 === 'string' && exported.page_source.base64.length <= 699052)
           exported.page_source.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.page_source.base64, 'base64')).digest('hex');
         validateProjectExportResult(exported, archiveRequest);
         if (exported.before.tabId !== (result.after as Record<string, unknown>).tabId)

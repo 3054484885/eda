@@ -179,7 +179,7 @@ def audit_live_page(archive, disk, live, receipt):
             or type(receipt.get('process_exit_code')) is not int or receipt['process_exit_code'] != 0):
         raise ValueError('missing scoped comparison receipt')
     archive_bytes, member = _archive_member(archive)
-    source_bytes, live_bytes = read(disk, LIMIT), read(live, 256 * 1024)
+    source_bytes, live_bytes = read(disk, LIMIT), read(live, 512 * 1024)
     streams = {'archive': member, 'disk': source_bytes, 'live': live_bytes}
     if (_digest(archive_bytes) != receipt.get('archive_sha256') or len(archive_bytes) != receipt.get('archive_bytes')
             or _digest(source_bytes) != receipt.get('source_page_file_sha256')

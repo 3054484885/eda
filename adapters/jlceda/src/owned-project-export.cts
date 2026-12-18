@@ -20,9 +20,12 @@ export async function exportOwnedProjectArchive(api:any,request:any){
   if(request.capturePageSource===true){
    if(typeof api.sys_FileManager.getDocumentSource!=='function')throw Error('Active page source API unavailable');
    const source:unknown=await call('page-source',()=>api.sys_FileManager.getDocumentSource());
-   if(typeof source!=='string'||!source.length||source.length>262144)throw Error('Invalid or oversized active page source');
+   if(typeof source!=='string')throw Error(`Active page source returned a non-string (${source===null?'null':typeof source})`);
+   if(!source.length)throw Error('Active page source returned an empty string');
+   if(source.length>524288)throw Error(`Active page source exceeds UTF-8 budget lower bound: ${source.length} UTF-16 code units > 524288`);
    const raw=new TextEncoder().encode(source);
-   if(raw.length>262144||new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw)!==source)throw Error('Active page source cannot round trip within UTF-8 budget');
+   if(raw.length>524288)throw Error(`Active page source exceeds UTF-8 budget: ${raw.length} bytes > 524288`);
+   if(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw)!==source)throw Error('Active page source cannot round trip as UTF-8');
    const pinned=await identity('after-source');
    if(JSON.stringify(pinned)!==JSON.stringify(report.before))throw Error('Active tab changed during page source capture');
    let payload='';for(let i=0;i<raw.length;i+=8192)payload+=String.fromCharCode(...raw.subarray(i,i+8192));
@@ -51,7 +54,7 @@ export function validateProjectExportResult(value:any,request:any){
  if(value?.schema_version!==1||value.kind!=='owned-project-export'||value.status!=='project-archive-exported-unverified'||value.design_write!=='not-run'||value.engineering_verified!==false||canon(value.request)!==canon(request)||value.before?.uuid!==request.page.page_uuid||value.before?.parentProjectUuid!==request.page.project_uuid||value.before?.documentType!==1||typeof value.before?.tabId!=='string'||!value.before.tabId||!value.after||JSON.stringify(value.before)!==JSON.stringify(value.after)||typeof value.file?.name!=='string'||!value.file.name.endsWith('.epro2')||!Number.isSafeInteger(value.file.size)||value.file.size<1||value.file.size>request.maxBytes||typeof value.file.base64!=='string'||typeof value.file.sha256!=='string'||!/^[a-f0-9]{64}$/.test(value.file.sha256))throw Error('Project export result identity or bounded file mismatch');
  const source=value.page_source;
  if(request.capturePageSource===true){
-  if(!source||!Number.isSafeInteger(source.size)||source.size<1||source.size>262144||typeof source.base64!=='string'||source.base64.length>349528||typeof source.sha256!=='string'||!/^[a-f0-9]{64}$/.test(source.sha256))throw Error('Invalid bounded active page source receipt');
+  if(!source||!Number.isSafeInteger(source.size)||source.size<1||source.size>524288||typeof source.base64!=='string'||source.base64.length>699052||typeof source.sha256!=='string'||!/^[a-f0-9]{64}$/.test(source.sha256))throw Error('Invalid bounded active page source receipt');
   const raw=Buffer.from(source.base64,'base64');
   if(raw.length!==source.size||raw.toString('base64')!==source.base64||require('node:crypto').createHash('sha256').update(raw).digest('hex')!==source.sha256)throw Error('Active page source bytes or SHA-256 mismatch');
   new TextDecoder('utf-8',{fatal:true}).decode(raw);
