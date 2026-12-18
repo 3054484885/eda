@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-PIN-CONTROLS-REPLAY",
+  "title": "五组逐脚选择对照与保存记录的独立复核",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1，冻结 RA6E2 PCB2。完成离线检查点；没有新采集的 EDA 现场结果。",
+  "work_completed": [
+    "实现五组控制评审：先按宿主图元 ID 对照独立组件焊盘清单，再核对原始脚号。三次正向命中须彼此独立；重复脚须命中同一图元；缺失脚须为空选区，且清单不可出现该编号。调用返回的布尔值只作诊断。",
+    "增加 CLI 复核保存的运行：绑定冻结工程树与 PCB 文档、原运行路径派生身份、指定引擎摘要、进程退出、文件清单、监督结果和 renderer 原始帧。CLI 明确区分证据不一致和证据一致但控制未通过。",
+    "验证子代理编写 22 项控制用例，主代理完成保存记录复核、额外 12 项用例及集成。"
+  ],
+  "problems": [
+    "原始选区的 ID、布尔值、脚号相等和同名网络不能单独证明命中指定焊盘。",
+    "已有嘉立创 EDA 会话，真实隔离运行未启动。"
+  ],
+  "solutions": [
+    "对比独立清单和选择原始帧。拒绝跨运行记录、未清理进程、文件漂移和原始帧与解包内容不符；材料一致但控制失配时保留未知。",
+    "原工程、隔离运行时和测试日志留在 D 盘；本次发布仅含代码、合成测试、说明和结果摘要。"
+  ],
+  "next_goals": [
+    "既有 EDA 会话退出后，按固定输入执行五组对照并离线复核真实运行目录。失败或不明确即保存现场材料并停止扩大范围。",
+    "现场对照通过后，扩至 U1/H2 共 69 脚，绑定源 PIN/PAD locator、核对同修订与全工程覆盖；A1 完成前不读取 B 的真实目标库。"
+  ],
+  "validation": [
+    "适配器 npm test：761 通过，0 失败。该次新增 34 个合成测试，涵盖错误焊盘、重复不一致、缺失脚误选、跨运行、文件清单漂移及帧失配。本地证据 .runtime/m41-pin-controls-replay-adapter-tests.log。",
+    "在私有 D 盘核对了冻结来源的 21 项清单摘要和 PCB2 文件摘要，与固定值一致。启动前护栏以既有 EDA 进程为由拒绝，无新进程或运行目录。未改 Python 行为。"
+  ],
+  "remaining_limits": [
+    "复核只判断保存材料的一致性，不能认证记录作者、绑定宿主焊盘和源文件 locator 或判断工程质量；输出维持 source_authenticated:false、engineering_verified:false、pin_pad_authority:unknown。",
+    "未验证真实五组控制、69 脚覆盖、N1–N3 完整关闭、B 目标库、C/D 跨工程写入回读或 E/F 四层电源验收。"
+  ],
+  "research_basis": ["沿用 DocEDA 分开表达器件、脚位和拓扑的思路，以及 Hardware Descriptions 分开处理不同来源的边界；这里的帧校验、哈希和正反对照是工程措施。未复现论文实验或得出 AI 准确率。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["docs/development/scoped-pcb-pin-selection.md", "adapters/jlceda/test/scoped-pin-controls.test.mjs", "adapters/jlceda/src/scoped-pin-controls-replay-cli.ts"]
+}

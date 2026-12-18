@@ -36,3 +36,11 @@ npm --prefix adapters/jlceda run build
 ```
 
 监督脚本会保留启动身份、退出记录、冻结来源与运行副本前后清单、宿主原始返回和失败信息。`scoped-pcb-pin-selection-observed` 仅表示此轮得到可定位的原始观测，输出固定 `pin_pad_authority=unknown`，不生成 ENET 或同修订正式回执。历史运行目录不可覆盖。
+
+用下列 CLI 独立复核已保存的五组对照。`$runDir` 是启动时使用的原始运行目录；项目身份由其中 `input\project` 的路径生成，搬过目录的副本不能当成原路径复跑。`$referenceReport` 和 `$engineSha` 来自启动前固定的输入，不从待复核运行结果中提取。
+
+```powershell
+node adapters/jlceda/build/scoped-pin-controls-replay-cli.js $runDir $referenceReport $engineSha
+```
+
+复核比对启动、退出、监督状态、源码和副本的六份前后清单，以及 renderer 原始 JSON 帧与解包副本。已有监督失败回执、文件或帧不一致会拒绝；材料一致但选择未达到五组预期时输出 `controls-inconclusive`。只有三次正向命中各自的独立组件焊盘、两次 U1/1 命中同一焊盘、缺失脚返回空选择且清单无该编号，才输出 `controls-consistent`。这项离线复核不会认证运行记录作者，也不会证明宿主 ID 与源 PIN/PAD locator 的对应关系；两个状态都保留 `engineering_verified:false`、`source_authenticated:false` 和 `pin_pad_authority:"unknown"`。
