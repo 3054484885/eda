@@ -15,6 +15,7 @@ param(
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlBoardUuid,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlPageUuid,
  [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
+ [Parameter(ParameterSetName='Page')][switch]$ObserveProjectTree,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
@@ -28,6 +29,8 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
   $ScopeControlPageUuid -cnotmatch '\A[0-9a-f]{16,64}\z' -or $ScopeControlBoardUuid -cnotmatch '\A[0-9a-f]{16,64}\z'))){
  throw 'ENET scope control requires two distinct pages and both secondary scope IDs, without Multiunit or Pin mode'
 }
+
+if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
 
 if($DiagnosticLargePcb -and (!$scopeControl -or $ScopeControlBoardUuid -cne $BoardUuid)){
  throw 'Large PCB diagnostic requires two distinct pages on the same board'
@@ -186,7 +189,7 @@ if($PreflightOnly){
   return
  }
  if($scopeControl){
-  [ordered]@{schema_version=1;status='offline-enet-context-preflight-only';acquisition_revision=$AcquisitionRevision;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false;pages=@(
+  [ordered]@{schema_version=1;status='offline-enet-context-preflight-only';project_tree_control=[bool]($ObserveProjectTree -or $DiagnosticLargePcb);acquisition_revision=$AcquisitionRevision;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false;pages=@(
    [ordered]@{board_uuid=$BoardUuid;schematic_uuid=$selected[0].parent;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256},
    [ordered]@{board_uuid=$ScopeControlBoardUuid;schematic_uuid=$second[0].parent;page_uuid=$ScopeControlPageUuid;source_path=$listedSecond[0].path;source_sha256=$listedSecond[0].sha256}
   )} | ConvertTo-Json -Depth 4 -Compress
@@ -231,6 +234,7 @@ try {
  $env:EDA_OWNED_PAGE_UUID=if($pinMode){$null}else{$page}
  $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
  $env:EDA_OWNED_SCOPE_CONTROL_PAGE_UUID=if($scopeControl){$ScopeControlPageUuid}else{$null}
+ $env:EDA_OWNED_PROJECT_TREE_CONTROL=if($ObserveProjectTree){'1'}else{$null}
  $env:EDA_OWNED_DIAGNOSTIC_PCB_PATH=if($DiagnosticLargePcb){$pcbDiagnostic.path}else{$null}
  $env:EDA_OWNED_DIAGNOSTIC_PCB_SHA256=if($DiagnosticLargePcb){$pcbDiagnostic.source.sha256}else{$null}
  $env:EDA_OWNED_PIN_SELECTION_REQUEST=$null
@@ -373,6 +377,7 @@ try {
    pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;
    project_uuid=$payload.project_uuid;inventory_sha256=$preflight.inventory_sha256;project_bytes_unchanged=$true;
    engineering_verified=$false;design_write='not-run';enet_page_scope='unknown';revision_authority='unknown';
+   project_tree_control=[bool]($ObserveProjectTree -or $DiagnosticLargePcb);
    board_changed=$payload.board_changed;first_page_exact_enet_repeat=$payload.first_page_exact_enet_repeat;
    first_page_count_repeat=$payload.first_page_count_repeat;observations=$samples}
   if($DiagnosticLargePcb){$sequenceResult.diagnostic_pcb=$preflight.diagnostic_pcb}

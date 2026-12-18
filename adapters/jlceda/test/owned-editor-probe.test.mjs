@@ -238,21 +238,25 @@ test('ENET context transport rejects an incorrect middle identity, raw envelope,
 });
 
 const {observeOwnedEnetProjectApis}=require('../build/owned-editor-probe.cjs');
-for (const scenario of ['ready','wait-false','wrong-parent','corrupt-frame','timeout']) {
+for (const scenario of ['ready','wait-false','wrong-parent','corrupt-frame','timeout','paired-ready','paired-wrong-board','same-board-cross-board-reject']) {
  test(`split ENET readiness: ${scenario}`, async()=>{
   const ipc=new EventEmitter(), calls=[], frames=[], journal=[];
   const a={project_uuid:'1'.repeat(64),board_uuid:'2'.repeat(16),schematic_uuid:'3'.repeat(16),page_uuid:'4'.repeat(16),board_title:'Power'};
-  const b={...a,page_uuid:'5'.repeat(16)};
+  const paired=scenario.startsWith('paired-');
+  const crossed=paired||scenario==='same-board-cross-board-reject';
+  const b={...a,page_uuid:'5'.repeat(16),...(crossed?{board_uuid:'6'.repeat(16),schematic_uuid:'7'.repeat(16),board_title:'IO'}:{})};
   const hostPage=(r,parentSchematicUuid=r.schematic_uuid)=>({itemType:'Schematic Page',uuid:r.page_uuid,parentSchematicUuid});
+  const hostBoard=(r,pages)=>({itemType:'Board',uuid:r.board_uuid,name:r.board_title,parentProjectUuid:r.project_uuid,schematic:{
+   itemType:'Schematic',uuid:r.schematic_uuid,parentProjectUuid:r.project_uuid,parentBoardName:r.board_title,page:pages}});
   const tree={itemType:'Project',uuid:a.project_uuid,data:[]};
   const api={dmt_EditorControl:{},dmt_Project:{
     getCurrentProjectInfo:async()=>{calls.push('tree'); return tree;},
     getReadyState:async id=>{assert.equal(id,a.project_uuid);calls.push('state');return 'ready';},
     waitForReady:async (id,budget)=>{
      assert.equal(id,a.project_uuid); assert.equal(budget,4000); calls.push('wait');
-     tree.data=[{itemType:'Board',uuid:a.board_uuid,name:a.board_title,parentProjectUuid:a.project_uuid,schematic:{
-       itemType:'Schematic',uuid:a.schematic_uuid,parentProjectUuid:a.project_uuid,parentBoardName:a.board_title,
-       page:[hostPage(a),hostPage(b,scenario==='wrong-parent'?'other':b.schematic_uuid)]}}];
+     const pageB=hostPage(b,scenario==='wrong-parent'?'other':b.schematic_uuid);
+     tree.data=crossed ? [hostBoard(a,[hostPage(a)]),hostBoard(scenario==='paired-wrong-board'?{...b,board_uuid:'8'.repeat(16)}:b,[pageB])]
+       : [hostBoard(a,[hostPage(a),pageB])];
      return scenario!=='wait-false';
     },
   }};
@@ -269,8 +273,13 @@ for (const scenario of ['ready','wait-false','wrong-parent','corrupt-frame','tim
    return {ok:true,accepted:true,invocationId};
   }};
   const run=observeOwnedEnetProjectApis(ipc,renderer,input=>(launch=input,'test-only'),'enet-owned-session',[a,b],
-   Date.now()+(scenario==='timeout'?120:1500),(step,detail)=>journal.push({step,detail}));
-  if (scenario==='ready') await run;
+   Date.now()+(scenario==='timeout'?120:1500),(step,detail)=>journal.push({step,detail}),paired?'paired':undefined);
+  if (scenario==='same-board-cross-board-reject') {
+   await assert.rejects(run,/one pinned board/);
+   assert.deepEqual([calls,frames,journal],[[],[],[]]);
+   return;
+  }
+  if (scenario==='ready'||scenario==='paired-ready') await run;
   else await assert.rejects(run,scenario==='timeout'?/frame-timeout/:scenario==='corrupt-frame'?/tree-before failed/:/readiness or membership/);
   const stoppedEarly=scenario==='timeout'||scenario==='corrupt-frame';
   assert.deepEqual(calls,stoppedEarly?['tree']:['tree','state','wait','tree']);
@@ -282,7 +291,7 @@ for (const scenario of ['ready','wait-false','wrong-parent','corrupt-frame','tim
   else {
    assert.deepEqual(results[0].detail.payload,{identity:true,nodes:0,a_matches:0,b_matches:0,a_member:false,b_member:false});
    assert.deepEqual(results[2].detail.payload,{state:scenario==='wait-false'?'false':'true'});
-   assert.deepEqual(results[3].detail.payload,{identity:true,nodes:1,a_matches:1,b_matches:1,a_member:true,b_member:scenario!=='wrong-parent'});
+   assert.deepEqual(results[3].detail.payload,{identity:true,nodes:crossed?2:1,a_matches:1,b_matches:1,a_member:true,b_member:!['wrong-parent','paired-wrong-board'].includes(scenario)});
   }
  });
 }

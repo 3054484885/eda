@@ -24,3 +24,5 @@ node adapters/jlceda/build/scoped-export-supervisor-cli.js $runDirectory $expect
 ```
 
 CLI 比对启动身份、退出记录、清单比较结果和 ENET 字节；它读取已保存的记录，不重新启动宿主，也不验证记录署名。`independent-replay.json` 单独记录两次样本的回放结论。把 `scoped-export-consistent` 或 `historical-consistency-only` 用作工程认证、来源认证或迁移放行都不成立。保留本地完整证据；Git 仅发布入口、合成测试和摘要。
+
+`-ObserveProjectTree` 仅可搭配 `ScopeControlBoardUuid` 和 `ScopeControlPageUuid`，在尝试两页回读前独立记录工程树、就绪状态、等待结果和第二次工程树。等待必须严格成功，且两页分别具有唯一的预期板及原理图归属，才可继续。指定 `-DiagnosticLargePcb` 的入口仍要求同板；跨板观测不可用于认定同板页作用域。

@@ -265,6 +265,9 @@ export async function runOwnedHostProbe(): Promise<void> {
       [multiunitContract, process.env.EDA_OWNED_ASSEMBLY_REQUEST, process.env.EDA_OWNED_LIBRARY_REQUEST,
         process.env.EDA_OWNED_PROJECT_REQUEST, process.env.EDA_OWNED_IMPORT_SHA256].some(v => v !== undefined)))
     throw Error('ENET context control requires two distinct pinned pages in a dedicated read-only supervisor run');
+  const pairedTreeControl = process.env.EDA_OWNED_PROJECT_TREE_CONTROL;
+  if (pairedTreeControl !== undefined && (pairedTreeControl !== '1' || !scopeControl))
+    throw Error('Project tree control requires explicit 1 and two distinct pinned pages in a read-only supervisor run');
   const diagnosticPcbPath=process.env.EDA_OWNED_DIAGNOSTIC_PCB_PATH;
   const diagnosticPcbSha=process.env.EDA_OWNED_DIAGNOSTIC_PCB_SHA256;
   const diagnosticPcb=diagnosticPcbPath===undefined&&diagnosticPcbSha===undefined ? undefined :
@@ -463,7 +466,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;

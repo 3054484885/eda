@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-SPLIT-FRAMES",
+  "title": "RA6E2 跨板工程树分帧对照",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 E1/E2：复用 H610 的四帧探针，只读检查 RA6E2 两个跨板页面，A1/E6 保持关闭。",
+  "work_completed": [
+    "适配子代理接入显式模式和跨板页归属测试；主代理在 D 盘隔离宿主串行验证固定版本 6afb7258e8e46bd636240e8113a48a883f9488f8 的完整 21 文件源。"
+  ],
+  "problems": [
+    "H610 在同一探针中等待返回 false，工程树一直为空。RA6E2 工程树通过就绪检查之后，A→B→A 在 B 页等待画布一致性超时，未返回完整序列。"
+  ],
+  "solutions": [
+    "RA6E2 工程身份匹配；初始 0 节点、两页均 0 匹配；状态 ready；waitForReady(4000 ms) 严格返回 true；随后 5 节点，两页分别唯一匹配并符合实际板和原理图归属。把工程树就绪与网表回读分别记录。",
+    "宿主退出码 95，无疑似残留；原件和副本各自前后文件清单一致，无设计写入。"
+  ],
+  "next_goals": [
+    "核查 H610 工程加载条件；独立定位 RA6E2 B 页切换后的画布一致性等待。E2 来源工件和 E3 独立同修订见证到齐前不接触目标工程。"
+  ],
+  "validation": [
+    "真实宿主四个独立结果帧均返回。适配器构建和聚焦测试 22/22 通过，覆盖跨板通过、B 页父级错误，以及同板入口拒绝跨板。",
+    "适配器包目录 npm test 全量 850/850 通过。"
+  ],
+  "remaining_limits": [
+    "RA6E2 只能对照跨板工程树；不能验证同板页作用域、完整 ENET 序列、同修订权威或放行迁移。无目标工程创建。私有运行记录和工程副本留在 D 盘。"
+  ],
+  "research_basis": [
+    "本轮验证宿主行为，不宣称复现论文模型或建立独立修订权威。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/owned-editor-probe.test.mjs",
+    "docs/progress/2026-12-18-M4.1-A1-H610-SPLIT-FRAMES.md"
+  ]
+}

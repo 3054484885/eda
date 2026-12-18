@@ -565,15 +565,17 @@ export async function observeOwnedPcbProjectApis(
   }
 }
 
+type ProjectTreeControl = 'same-board' | 'paired';
+
 /** Read the project APIs in separate correlated frames before opening either page. */
 export async function observeOwnedEnetProjectApis(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
   sessionId: string, pages: readonly OwnedPageRequest[], deadline: number,
-  record: (step: string, detail: unknown) => void,
+  record: (step: string, detail: unknown) => void, mode: ProjectTreeControl = 'same-board',
 ): Promise<void> {
   validateScopeControlPages(pages[0], pages);
   const [a,b] = pages;
-  if (a.board_uuid !== b.board_uuid || a.board_title !== b.board_title)
+  if (mode !== 'paired' && (mode !== 'same-board' || a.board_uuid !== b.board_uuid || a.board_title !== b.board_title))
     throw Error('ENET project control requires two pages on one pinned board');
   const project = JSON.stringify(a.project_uuid);
   const snapshot = `const p=await eda.dmt_Project.getCurrentProjectInfo();` +
@@ -697,11 +699,12 @@ export async function observeOwnedPcbDocumentApis(
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
-  scopeControlPages?: readonly OwnedPageRequest[], diagnosticProjectControls = false): Promise<Record<string, unknown>> {
-  if (typeof diagnosticProjectControls !== 'boolean' || (diagnosticProjectControls &&
-      (scopeControlPages === undefined || scopeControlPages[0]?.board_uuid !== scopeControlPages[1]?.board_uuid ||
-       scopeControlPages[0]?.board_title !== scopeControlPages[1]?.board_title)))
-    throw new Error('ENET project controls require explicit same-board context diagnostics');
+  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl): Promise<Record<string, unknown>> {
+  if (projectTreeControl !== undefined && (scopeControlPages === undefined ||
+      (projectTreeControl !== 'paired' && (projectTreeControl !== 'same-board' ||
+        scopeControlPages[0]?.board_uuid !== scopeControlPages[1]?.board_uuid ||
+        scopeControlPages[0]?.board_title !== scopeControlPages[1]?.board_title))))
+    throw new Error('ENET project tree control requires an explicit pinned page pair');
   if (scopeControlPages !== undefined) {
     if (assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport !== undefined || pinSelection !== undefined)
       throw new Error('ENET context sequence requires its own fresh read-only session');
@@ -854,8 +857,8 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       await observeOwnedPcbProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
       await observeOwnedPcbDocumentApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
     }
-    if (diagnosticProjectControls)
-      await observeOwnedEnetProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, scopeControlPages!, deadline, record);
+    if (projectTreeControl !== undefined)
+      await observeOwnedEnetProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, scopeControlPages!, deadline, record, projectTreeControl);
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(scopeControlPages === undefined ? 10000 : 30000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
