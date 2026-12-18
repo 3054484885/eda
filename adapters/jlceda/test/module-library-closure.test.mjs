@@ -226,3 +226,24 @@ test('fabricated request and observation with fake project context fail witness 
  assert.equal(result.assessments.engineering_verification,'not-run');
  assert.ok(result.components.every(row=>row.recomputed_package_observation===null));
 });
+
+test('every pin and pad identity is checked even when followed by a complete row',()=>{
+ for (const [field,kind] of [['pins','pin'],['pads','pad']]) {
+  const examples = [
+   ['unresolved-dependency', {source_revision:'s',target_revision:'t'}],
+   ['source-target-identity-conflict', {...identity(kind,'bad'),target_sha256:sha('b')}],
+   ['missing-revision-witness', {...identity(kind,'bad'),target_revision:null}],
+   ['uuid-remap-unverified', {...identity(kind,'bad'),target_uuid:'other'}],
+  ];
+  for (const [code,bad] of examples) {
+   for (const index of [0,1]) {
+    const rows=complete();
+    const good=identity(kind,'good');
+    rows[0][field]=index===0?[bad,good]:[good,bad];
+    const result=run(rows);
+    if (code!=='uuid-remap-unverified') assert.equal(result.state,'blocked');
+    assert.ok(result.blockers.some(b=>b.component_id==='R1' && b.kind===kind && b.code===code && b.path===`/${field}/${index}`),`${field} ${code} at ${index}`);
+   }
+  }
+ }
+});

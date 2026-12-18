@@ -6,6 +6,8 @@
 
 UUID remap 结果将输入的 `claim` 与 compiler 的 `verification_state: not-verified` 分开，调用方 claim 内容仍保留以供审查。revision 检查只识别 top-level 与各身份行之间的自相矛盾；不认证来源/目标 revision authority 或 freshness。依赖字段的当前观察覆盖及建议状态定义见[库依赖覆盖合同](module-dependency-coverage-v1.md)。
 
+每条引脚和焊盘身份观察均独立检查来源/目标身份、冲突、修订和 UUID 重映射。多条观察的身份 blocker 使用输入索引定位，例如 `/pins/0` 或 `/pads/1`；有效的后续条目不能掩盖前面条目的缺证。既有 blocker 代码与候选状态保持不变。
+
 ## 论文与架构边界
 
 DocEDA 对应分层证据节点和来源定位；Hardware Descriptions 对应厂商来源与公共字段分层；MuaLLM 对应候选与验证分离。它们提供设计启发，不是 compiler 正确性证明。BEIR 与 Lost in the Middle 的评测不属于该实现，也没有在本工作包中进行。

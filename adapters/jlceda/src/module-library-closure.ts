@@ -262,12 +262,15 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
       }
       observedKinds.add(kind);
       if (values.length !== 1 && !['pin', 'pad'].includes(kind)) localAdd('ambiguous-target-identity', kind, `/${kind}`, `Multiple ${kind} observations cannot be selected automatically.`);
-      values.forEach(value => identities.push(componentIdentity(inputComponent, kind, value)));
-      const claim = identities[identities.length - 1]!;
-      if (claim.identity_state === 'unresolved') localAdd('unresolved-dependency', kind, `/${kind}`, 'Source or target identity is incomplete.');
-      if (claim.identity_state === 'conflict') localAdd('source-target-identity-conflict', kind, `/${kind}`, 'Source and target claims conflict; name or hash alone cannot resolve it.');
-      if (!claim.source_revision || !claim.target_revision) localAdd('missing-revision-witness', kind, `/${kind}`, 'Both source and target revision witnesses are required.');
-      if (claim.source_uuid && claim.target_uuid && claim.source_uuid !== claim.target_uuid) localAdd('uuid-remap-unverified', kind, `/${kind}`, 'UUID remap is preserved as a candidate and requires host evidence.');
+      values.forEach((value, index) => {
+        const claim = componentIdentity(inputComponent, kind, value);
+        identities.push(claim);
+        const path = values.length > 1 && (kind === 'pin' || kind === 'pad') ? `/${kind}s/${index}` : `/${kind}`;
+        if (claim.identity_state === 'unresolved') localAdd('unresolved-dependency', kind, path, 'Source or target identity is incomplete.');
+        if (claim.identity_state === 'conflict') localAdd('source-target-identity-conflict', kind, path, 'Source and target claims conflict; name or hash alone cannot resolve it.');
+        if (!claim.source_revision || !claim.target_revision) localAdd('missing-revision-witness', kind, path, 'Both source and target revision witnesses are required.');
+        if (claim.source_uuid && claim.target_uuid && claim.source_uuid !== claim.target_uuid) localAdd('uuid-remap-unverified', kind, path, 'UUID remap is preserved as a candidate and requires host evidence.');
+      });
     }
     const dependencyRows = array(inputComponent.dependencies ?? inputComponent.libraries);
     const unresolvedDependencies = dependencyRows.filter(value => {
