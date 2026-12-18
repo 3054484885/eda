@@ -459,16 +459,19 @@ export async function observeOwnedPcbProjectApis(
   record: (step: string, detail: unknown) => void,
 ): Promise<void> {
   const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid), title = JSON.stringify(request.board_title);
+  const snapshot = `const p=await eda.dmt_Project.getCurrentProjectInfo();const a=Array.isArray(p?.data)?p.data:null;` +
+    `const matches=a?.filter(n=>(n?.itemType==='Board'?n.pcb:n)?.uuid===${pcb});const b=matches?.[0];` +
+    `return {identity:p?.uuid===${project}&&p?.itemType==='Project',nodes:a?.length??null,pcb_matches:matches?.length??null,` +
+    `member:matches?.length===1&&b.itemType==='Board'&&b.name===${title}&&b.parentProjectUuid===${project}&&` +
+    `b.pcb?.itemType==='PCB'&&b.pcb.parentProjectUuid===${project}};`;
   const probes = [
     ['project-ready-state', 2500, `const s=await eda.dmt_Project.getReadyState(${project});return {ready:s==='ready'};`],
-    ['project-tree-snapshot', 2500, `const p=await eda.dmt_Project.getCurrentProjectInfo();const a=Array.isArray(p?.data)?p.data:null;` +
-      `return {identity:p?.uuid===${project}&&p?.itemType==='Project',nodes:a?.length??null,` +
-      `pcb_matches:a?.filter(n=>n?.itemType==='Board'&&n.name===${title}&&n.parentProjectUuid===${project}&&` +
-      `n.pcb?.uuid===${pcb}&&n.pcb.itemType==='PCB'&&n.pcb.parentProjectUuid===${project}).length??null};`],
+    ['project-tree-snapshot', 2500, snapshot],
     ['project-tree-wait', 5000, `if(typeof eda.dmt_Project.waitForReady!=='function')return {state:'unavailable'};` +
       `const r=await eda.dmt_Project.waitForReady(${project},4000);return {state:r===true?'ready':r===false?'false':'unexpected'};`],
+    ['project-tree-after-wait', 2500, snapshot],
   ] as const;
-  let ready = false, identity = false, wait = false;
+  let ready = false, identity = false, wait = false, member = false;
   for (const [stage, limit, body] of probes) {
     const budget = Math.min(limit, deadline - Date.now());
     if (budget < 1) throw Error('Owned editor budget exhausted before PCB project control');
@@ -481,9 +484,15 @@ export async function observeOwnedPcbProjectApis(
       if (!object(payload)) throw Error('PCB project API control payload missing');
       const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
       if (stage === 'project-ready-state' && Object.keys(payload).join(',') === 'ready' && typeof payload.ready === 'boolean') ready = payload.ready;
-      else if (stage === 'project-tree-snapshot' && Object.keys(payload).sort().join(',') === 'identity,nodes,pcb_matches' &&
-          typeof payload.identity === 'boolean' && ((payload.nodes === null && payload.pcb_matches === null) ||
-          (count(payload.nodes) && count(payload.pcb_matches) && payload.pcb_matches <= payload.nodes))) identity = payload.identity;
+      else if ((stage === 'project-tree-snapshot' || stage === 'project-tree-after-wait') &&
+          Object.keys(payload).sort().join(',') === 'identity,member,nodes,pcb_matches' &&
+          typeof payload.identity === 'boolean' && typeof payload.member === 'boolean' &&
+          ((payload.nodes === null && payload.pcb_matches === null) ||
+          (count(payload.nodes) && count(payload.pcb_matches) && payload.pcb_matches <= payload.nodes)) &&
+          (!payload.member || payload.pcb_matches === 1)) {
+        identity = payload.identity && payload.nodes !== null;
+        member = payload.member;
+      }
       else if (stage === 'project-tree-wait' && Object.keys(payload).join(',') === 'state' &&
           ['ready','false','unavailable','unexpected'].some(state => state === payload.state)) wait = payload.state === 'ready';
       else throw Error('PCB project API control payload invalid');
@@ -492,9 +501,13 @@ export async function observeOwnedPcbProjectApis(
       record('pcb-project-api-failed', {stage, observation: object(error) && object(error.observation) ? error.observation : null});
       throw error;
     }
-    if (stage === 'project-tree-snapshot' && !identity) throw Error('PCB project control identity did not match; wait and pin probe not dispatched');
+    if ((stage === 'project-tree-snapshot' || stage === 'project-tree-after-wait') && !identity)
+      throw Error('PCB project control identity did not match; pin probe not dispatched');
+    if (stage === 'project-tree-wait' && (!ready || !wait))
+      throw Error('PCB project controls returned without readiness; pin probe not dispatched');
+    if (stage === 'project-tree-after-wait' && !member)
+      throw Error('PCB project control membership not established after readiness; pin probe not dispatched');
   }
-  if (!ready || !wait) throw Error('PCB project controls returned without readiness; pin probe not dispatched');
 }
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,

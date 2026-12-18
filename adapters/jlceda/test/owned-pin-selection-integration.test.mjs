@@ -275,16 +275,27 @@ test('CDP marker subscription ignores unrelated and child session events and det
   assert.equal(debuggerApi.listenerCount('message'),0);
 });
 
-for (const outcome of ['ready','false','unsettled']) {
+for (const outcome of ['ready','empty','default-tree','duplicate','foreign','wrong-board-parent','wrong-pcb-parent','false','unsettled']) {
   test(`isolated project controls keep a ${outcome} wait distinct`, async () => {
     const ipc = new EventEmitter(), records = [], invocations = [], calls = [];
     let launch;
     const host = mockHost();
     host.api.dmt_Project.getReadyState = async id => {calls.push(['state',id]); return 'ready';};
-    host.api.dmt_Project.getCurrentProjectInfo = async () => {calls.push(['tree']); return host.project;};
+    let treeReads = 0;
+    host.api.dmt_Project.getCurrentProjectInfo = async () => {
+      calls.push(['tree']);
+      if (++treeReads === 1 || outcome === 'empty') return {...host.project,data:[]};
+      if (outcome === 'duplicate') return {...host.project,data:[...host.project.data,{uuid:request.board_uuid}]};
+      if (outcome === 'foreign') return {...host.project,uuid:'foreign'};
+      const board = host.project.data[0];
+      if (outcome === 'default-tree') return {...host.project,data:[{...board,pcb:{...board.pcb,uuid:'unrelated'}}]};
+      if (outcome === 'wrong-board-parent') return {...host.project,data:[{...board,parentProjectUuid:'unrelated'}]};
+      if (outcome === 'wrong-pcb-parent') return {...host.project,data:[{...board,pcb:{...board.pcb,parentProjectUuid:'unrelated'}}]};
+      return host.project;
+    };
     host.api.dmt_Project.waitForReady = async (id, timeout) => {
       calls.push(['wait',id,timeout]);
-      return outcome === 'unsettled' ? new Promise(() => {}) : outcome === 'ready';
+      return outcome === 'unsettled' ? new Promise(() => {}) : outcome !== 'false';
     };
     const contents = {id:42, executeJavaScript:async () => {
       const {code, sessionId, invocationId} = launch;
@@ -297,10 +308,16 @@ for (const outcome of ['ready','false','unsettled']) {
     const run = observeOwnedPcbProjectApis(ipc,contents,input => (launch=input,'control'),'session',request,Date.now()+200,
       (kind, detail) => records.push({kind,detail}));
     if (outcome === 'ready') await run;
-    else await assert.rejects(run,outcome === 'false' ? /without readiness/ : /result-frame/);
-    assert.deepEqual(calls,[['state',project_uuid],['tree'],['wait',project_uuid,4000]]);
-    assert.equal(new Set(invocations).size,3);
-    assert.deepEqual(records[3].detail.payload,{identity:true,nodes:1,pcb_matches:1});
+    else await assert.rejects(run, {false:/without readiness/,unsettled:/result-frame/,
+      empty:/membership/,duplicate:/membership/,foreign:/identity/,'default-tree':/membership/,
+      'wrong-board-parent':/membership/,'wrong-pcb-parent':/membership/}[outcome]);
+    const settled = !['false','unsettled'].includes(outcome);
+    assert.deepEqual(calls,[['state',project_uuid],['tree'],['wait',project_uuid,4000],...(settled ? [['tree']] : [])]);
+    assert.equal(new Set(invocations).size,settled ? 4 : 3);
+    assert.deepEqual(records[3].detail.payload,{identity:true,nodes:0,pcb_matches:0,member:false});
+    if (outcome === 'ready') assert.deepEqual(records.at(-1).detail.payload,{identity:true,nodes:1,pcb_matches:1,member:true});
+    if (outcome === 'default-tree') assert.deepEqual(records.at(-1).detail.payload,{identity:true,nodes:1,pcb_matches:0,member:false});
+    if (outcome.startsWith('wrong-')) assert.deepEqual(records.at(-1).detail.payload,{identity:true,nodes:1,pcb_matches:1,member:false});
     assert.equal(records.at(-1).kind,outcome === 'unsettled' ? 'pcb-project-api-failed' : 'pcb-project-api-returned');
     assert.equal(ipc.listenerCount('cliResult'),0);
   });
