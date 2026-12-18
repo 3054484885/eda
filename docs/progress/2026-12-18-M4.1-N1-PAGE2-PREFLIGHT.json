@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PAGE2-PREFLIGHT",
+  "title": "第二张原理图的离线启动预检",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1；固定 RA6E2 来源，限定第二张原理图，不打开目标工程。",
+  "work_completed": [
+    "证据子代理复查历史页读取，确认四次报告实际选中的都是第一页；第二页属于 PCB3 对应的板。",
+    "启动器增加仅预检模式，在创建隔离目录前检查页板绑定和源文件摘要，返回现有会话数量；逐脚模式去掉重复的构建摘要条目。",
+    "独立调用既有 TypeScript 源解析，从冻结原始文件复算页板绑定和清单，结果与启动预检一致。"
+  ],
+  "problems": [
+    "历史报告文本包含第二页 UUID，但实际选中页和宿主读取页均为第一页。",
+    "预检时发现 5 个正在运行的 EDA 进程；未启动 PCB2 现场对照或第二页现场读回。"
+  ],
+  "solutions": [
+    "先通过离线选页和拒绝对照确认输入；宿主仍按串行护栏运行。",
+    "维护可复跑入口；故意改坏摘要的临时文件已删除，原始项目与本地证据保留。"
+  ],
+  "next_goals": [
+    "会话退出后先跑冻结的 PCB2 五组逐脚对照并独立回放，再按独立运行名串行采集第二页。",
+    "逐脚对照通过才扩展 69 脚，继续闭合来源 locator、独立修订和工程范围；N1 至 N3 未闭合前不读取真实目标库。"
+  ],
+  "validation": [
+    "PowerShell 语法通过；正例匹配 sch/Schematic2/P1.esch2 和原始文件 SHA-256，固定清单共 21 文件；错误板与故意改坏的页摘要均被拒绝；各例未创建运行目录，也未启动宿主。",
+    "现有 TypeScript 从冻结源字节独立复算，同一页路径、摘要、清单及错板拒绝均与预期一致。完整证据留在 D 盘工作树的 .runtime。",
+    "Python 全量回归：共 653 项，650 通过、3 跳过，无失败。"
+  ],
+  "remaining_limits": [
+    "启动器预检的页板绑定依赖输入报告；本次额外进行了独立离线复算。",
+    "没有第二页现场 ENET、独立修订权威或整项目覆盖证明，不能作为 DRC、工程认证或迁移放行。"
+  ],
+  "research_basis": [
+    "DocEDA 的结构与来源关联思想用于将页身份、文件字节及后续拓扑分开记录；本次仅验证工程预检，不复现其模型或识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-15-M4.1-A1.4-COVERAGE-AUDIT.md",
+    "docs/development/scoped-host-export-replay.md",
+    "scripts/run-scoped-host-export.ps1",
+    "adapters/jlceda/src/scoped-page-preflight.ts"
+  ]
+}

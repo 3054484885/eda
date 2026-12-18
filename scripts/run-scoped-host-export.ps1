@@ -12,6 +12,7 @@ param(
  [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$BoardUuid,
  [Parameter(Mandatory,ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$PageUuid,
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
+ [Parameter(ParameterSetName='Page')][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
 )
@@ -97,6 +98,12 @@ if($audit.revision -cne $AcquisitionRevision -or $static.kind -cne 'jlceda-sourc
 $sourceBefore=@(Inventory $source)
 Compare-Pinned $sourceBefore @($audit.files)
 Compare-Pinned @($static.inventory) @($audit.files)
+if(!$pinMode){
+ $selected=@($static.bindings | Where-Object {$_.doc_type -ceq 'SCH_PAGE' -and $_.uuid -ceq $PageUuid -and $_.board -ceq $BoardUuid})
+ if($selected.Count -ne 1){throw 'Pinned scoped report has no unique board/page binding'}
+ $listedPage=@($sourceBefore | Where-Object {$_.path -ceq $selected[0].path})
+ if($listedPage.Count -ne 1 -or $listedPage[0].sha256 -cne $selected[0].observation.source.sha256){throw 'Pinned board/page file digest mismatch'}
+}
 $runtime=Assert-CanonicalD $RuntimeRoot
 $exe=Join-EvidencePath $runtime 'lceda-pro.exe'
 $engine=Join-EvidencePath $runtime 'resources/jlceda-host-engine/app.js'
@@ -114,7 +121,6 @@ $build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','
  Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot $_) -Algorithm SHA256 | Select-Object Path,Hash
 }
 if($pinMode){
- $build += Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot 'scoped-pin-selection.cjs') -Algorithm SHA256 | Select-Object Path,Hash
  $casePath=Assert-CanonicalD $PinCasesFile
  $caseFile=Get-Item -LiteralPath $casePath
  if($caseFile.PSIsContainer -or $caseFile.Length -gt 24576){throw 'Expected bounded pin cases file'}
@@ -124,6 +130,11 @@ if($pinMode){
  if($pcbBinding.Count -ne 1){throw 'Pinned scoped report has no unique PCB binding'}
 }
 if(Test-Path -LiteralPath $run){throw 'Run root exists'}
+if($PreflightOnly){
+ $existing=@(Find-RunProcesses $exe $run -BeforeLaunch)
+ [ordered]@{schema_version=1;status='offline-page-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false} | ConvertTo-Json -Compress
+ return
+}
 if(@(Find-RunProcesses $exe $run -BeforeLaunch).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 $null=New-Item -ItemType Directory -Path $run
 try {
@@ -151,10 +162,6 @@ try {
  Write-Json (Join-Path $run 'pre-launch-source-inventory.json') ([ordered]@{original=$sourceBefore;copy=$copyBefore})
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid
- if(!$pinMode){
-  $selected=@($static.bindings | Where-Object {$_.doc_type -ceq 'SCH_PAGE' -and $_.uuid -ceq $page -and $_.board -ceq $board})
-  if($selected.Count -ne 1){throw 'Pinned scoped report has no unique board/page binding'}
- }
  $env:EDA_OWNED_PROBE_ROOT=$run
  $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}else{'page-readonly'}
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}

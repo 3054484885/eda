@@ -15,6 +15,8 @@
 
 `$runInputs` 是由操作者填入的 PowerShell 参数表，键名为 `RunName`、`SourceRoot`、`InventoryReceipt`、`ReferenceReport`、`RuntimeRoot`、`ExecutableSha256`、`EngineSha256`、`AcquisitionRevision`、`ManifestName`、`BoardUuid`、`PageUuid`。路径使用 D: 上的规范绝对路径。`-Multiunit` 启用单独的采样回放检查。运行目录为工作树下 `.runtime/scoped-host-<RunName>`。
 
+如果只想确认输入，可从工作树根目录运行 `./scripts/run-scoped-host-export.ps1 @runInputs -PreflightOnly`。它核对完整文件清单、固定的宿主文件摘要和静态报告中的页板绑定，返回选中页路径、SHA-256 和匹配的现有进程数。该模式不启动宿主、不创建单次运行目录，也不复跑多单元分析。页板绑定来自输入报告；如需独立重算，请用 `source-project-cli.js --analysis scoped-readonly` 从冻结源工程重新生成报告并比较。预检通过后，仍须等待现有 EDA 会话退出才能执行真实读回。
+
 对已保存的运行单独复核：
 
 ```powershell
