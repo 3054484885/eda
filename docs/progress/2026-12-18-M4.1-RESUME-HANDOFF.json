@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-RESUME-HANDOFF",
+  "title": "恢复检查：RA6E2 来源路径、隔离宿主与发布",
+  "date": "2026-12-18",
+  "status": "blocked",
+  "scope": "依据 M4.1 执行计划纠正准入交接，并验证可继续使用的 D 盘运行材料与 GitHub 发布状态。",
+  "work_completed": [
+    "确认 RA6E2 完整来源目录仍在 D 盘。执行计划指定 U1/H2 为当前 A1 来源候选；用户所选的四层电源案例属于 E/F，链接缺失不阻挡 RA6E2 的 A1 调查。",
+    "确认 D 盘已有 4.1.128 私有隔离运行副本；可执行文件、引擎和探针入口三个 SHA-256 均与 2026-12-16 的 build-identity.json 相匹配。",
+    "通过 HTTPS 实读 GitHub 目标分支，远端仍为 d9ff093a330d6ac6367a9cc2d62d8c7850cca218，尚未包含 f3140e2。",
+    "已有 N1 来源封装映射支持 U1/H2 在所查 PCB 文件内的局部身份；后续复用该映射，仍需核验全工程、修订及逐脚逐焊盘关系。"
+  ],
+  "problems": [
+    "历史 4.1.128 ENET 导出仍缺同次运行独立修订见证，结果包含 run-revision-missing 和 run-revision-authority-missing。可识别的当前运行进程仍是 4.1.117；隔离复跑入口要求先关闭同名进程，不能替用户关闭现有 EDA 会话。",
+    "SSH 推送被 publickey 认证拒绝；HTTPS 可读取远端，非交互推送没有可用登录凭据。"
+  ],
+  "solutions": [
+    "复用已核验的 D 盘隔离副本，无须重复安装。取得新运行条件后优先寻找同次导出修订见证，避免只重复缺少权威的历史导出。",
+    "纠正上一轮交接：A1 负责来源身份、locator、脚网、来源 pin-to-pad 和跨文件修订；目标写后回读及 DRC 属于后续 C/D 验收。scoped-topology-candidate 的 unknown 收集选中引脚和网络状态；module-evidence-package 的 unknowns 汇集输入观测。两个字段并非同一合同，无须为此改变实现。"
+  ],
+  "next_goals": [
+    "在现有 4.1.117 会话结束后，使用已核验的 4.1.128 隔离副本重新检查宿主身份与唯一目标路由，并继续 RA6E2 来源闭包；如独立修订见证不足，继续保留 blocker。",
+    "待认证恢复后推送开发分支，再用远端 SHA 确认同步。用户指定项目链接用于后续 E/F。"
+  ],
+  "validation": [
+    "重新计算三个运行文件 SHA-256 并与历史身份记录逐项比对，全部一致。读取进程版本、历史导出结果与计划分工；本次未启动宿主、写工程或产生新的 ENET。",
+    "本交接没有修改生产行为；只移除旧测试文件末尾多余空行，以通过待发布提交范围的 git diff --check。"
+  ],
+  "remaining_limits": [
+    "隔离副本存在不能替代新鲜运行证据、设计全覆盖、独立 pin-to-pad 或来源修订认证。M4.1 真实迁移与独立回读仍未完成。",
+    "报告结构检查与远端只读访问均不代表发布或 CI 通过。"
+  ],
+  "research_basis": [
+    "沿用 M4.1 的 DocEDA 分层证据与 Hardware Descriptions 来源保真思想。本次为运行与发布交接，未复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/development/scoped-host-export-replay.md",
+    "adapters/jlceda/src/scoped-topology-candidate.ts",
+    "adapters/jlceda/src/module-evidence-package.ts"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-18-M4.1-READINESS-AND-A1-BLOCKERS.json",
+    "docs/progress/2026-12-16-M4.1-N1B-3-SCOPED-HOST-READBACK.json",
+    "docs/progress/2026-12-15-M4.1-N1-SOURCE-FOOTPRINT-MAP.json"
+  ]
+}
