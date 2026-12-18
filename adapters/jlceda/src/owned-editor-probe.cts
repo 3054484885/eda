@@ -120,7 +120,7 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
   const {board_title: _boardTitle, ...selection} = request;
   // Pin the tab returned by openDocument on every operation-context read as well.
   // A second tab for the same PCB must not become the probe's initial context.
-  const observed = await capture({pcb_SelectControl:api.pcb_SelectControl,dmt_SelectControl:{
+  const observed = await capture({pcb_PrimitiveComponent:api.pcb_PrimitiveComponent,pcb_SelectControl:api.pcb_SelectControl,dmt_SelectControl:{
     getCurrentDocumentInfo:async () => {
       const info = await api.dmt_SelectControl.getCurrentDocumentInfo();
       if (info?.tabId !== tab) throw Error('Opened PCB pin tab changed during selection');
@@ -134,10 +134,30 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
 }
 
 export function validateOwnedPinSelectionResult(v: unknown, request: OwnedPinSelectionRequest): Record<string, unknown> {
-  if (!object(v) || Object.keys(v).sort().join(',') !== 'board_uuid,engineering_verified,kind,observations,project_uuid,schema_version,tab_id' ||
-      v.schema_version !== 1 || v.kind !== 'scoped-pcb-pin-selection-observation' || v.engineering_verified !== false ||
+  if (!object(v) || Object.keys(v).sort().join(',') !== 'board_uuid,component_pads,engineering_verified,kind,observations,project_uuid,schema_version,tab_id' ||
+      v.schema_version !== 2 || v.kind !== 'scoped-pcb-pin-selection-observation' || v.engineering_verified !== false ||
       v.project_uuid !== request.project_uuid || v.board_uuid !== request.board_uuid || !pinText(v.tab_id,256) ||
       !Array.isArray(v.observations) || v.observations.length !== request.cases.length) throw Error('PCB pin observation identity mismatch');
+  const designators = [...new Set(request.cases.map(row => row.designator))];
+  if (!Array.isArray(v.component_pads) || v.component_pads.length !== designators.length)
+    throw Error('PCB component pad inventory coverage mismatch');
+  const ids = new Set<string>();
+  let units = 0;
+  for (const [i, designator] of designators.entries()) {
+    const row: unknown = v.component_pads[i];
+    if (!object(row) || Object.keys(row).sort().join(',') !== 'component_primitive_id,designator,pads' || row.designator !== designator ||
+        !pinText(row.component_primitive_id,512) || ids.has(row.component_primitive_id) || !Array.isArray(row.pads) ||
+        row.pads.length < 1 || row.pads.length > 256) throw Error('PCB component pad inventory row mismatch');
+    ids.add(row.component_primitive_id);
+    for (const pad of row.pads) {
+      if (!object(pad) || Object.keys(pad).sort().join(',') !== 'pad_number,parent_component_primitive_id,primitive_id' ||
+          pad.parent_component_primitive_id !== row.component_primitive_id || !pinText(pad.primitive_id,512) || ids.has(pad.primitive_id) ||
+          (pad.pad_number !== null && (typeof pad.pad_number !== 'string' || pad.pad_number.length > 128 || /[\x00-\x1f\x7f]/u.test(pad.pad_number))))
+        throw Error('PCB pad inventory identity or ownership mismatch');
+      ids.add(pad.primitive_id);
+    }
+    units += JSON.stringify(row).length;
+  }
   for (let i=0; i<request.cases.length; i++) {
     const c = request.cases[i]!, row: unknown = v.observations[i];
     if (!object(row) || Object.keys(row).sort().join(',') !== 'case_id,designator,pin_number,selected_primitive_ids,triggered' ||
@@ -145,7 +165,9 @@ export function validateOwnedPinSelectionResult(v: unknown, request: OwnedPinSel
         !Array.isArray(row.selected_primitive_ids) || row.selected_primitive_ids.length > 256 ||
         Array.from(row.selected_primitive_ids).some(id => !pinText(id,512)) || new Set(row.selected_primitive_ids).size !== row.selected_primitive_ids.length)
       throw Error('PCB pin observation case mismatch or invalid selected IDs');
+    units += JSON.stringify(row).length;
   }
+  if (units > 65536) throw Error('PCB pin and pad observation exceeds aggregate budget');
   return v;
 }
 export async function invokeReadOnlyHandshake(

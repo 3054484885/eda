@@ -32,6 +32,57 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
   };
   const select = api.pcb_SelectControl;
   const tab_id = await context();
+  let serializedRows = 0;
+  const account = (row: unknown) => {
+    serializedRows += JSON.stringify(row).length;
+    if (serializedRows > 65536) throw Error('PCB pin selection aggregate response exceeds budget');
+  };
+
+  // Capture the SDK's independently enumerated component pads before changing the selection.
+  const requestedDesignators = new Set(cases.map(c => c.designator));
+  const components = api.pcb_PrimitiveComponent;
+  await context(tab_id);
+  const allComponents: unknown = await components.getAll();
+  await context(tab_id);
+  if (!Array.isArray(allComponents) || allComponents.length < 1 || allComponents.length > 4096)
+    throw Error('Invalid or oversized PCB component inventory');
+  const componentIds = new Set<string>();
+  const requestedComponents = new Map<string, string>();
+  for (const component of allComponents) {
+    const id: unknown = component.getState_PrimitiveId();
+    if (!text(id, 512) || componentIds.has(id)) throw Error('Invalid or duplicate PCB component primitive ID');
+    componentIds.add(id);
+    const designator: unknown = component.getState_Designator();
+    if (typeof designator !== 'string' || !requestedDesignators.has(designator)) continue;
+    if (requestedComponents.has(designator)) throw Error('Ambiguous PCB component designator');
+    requestedComponents.set(designator, id);
+  }
+  if (requestedComponents.size !== requestedDesignators.size) throw Error('Missing requested PCB component designator');
+  const padIds = new Set<string>();
+  const component_pads = [];
+  for (const designator of requestedDesignators) {
+    const component_primitive_id = requestedComponents.get(designator)!;
+    await context(tab_id);
+    const found: unknown = await components.getAllPinsByPrimitiveId(component_primitive_id);
+    await context(tab_id);
+    if (!Array.isArray(found) || found.length < 1 || found.length > 256)
+      throw Error('Invalid or oversized PCB component pad inventory');
+    const pads = Array.from(found, pad => {
+      const primitive_id: unknown = pad.getState_PrimitiveId();
+      const parent_component_primitive_id: unknown = pad.getState_ParentComponentPrimitiveId();
+      const pad_number: unknown = pad.getState_PadNumber();
+      if (!text(primitive_id, 512) || componentIds.has(primitive_id) || padIds.has(primitive_id))
+        throw Error('Invalid or duplicate PCB component pad primitive ID');
+      if (parent_component_primitive_id !== component_primitive_id) throw Error('PCB pad parent component mismatch');
+      if (pad_number !== undefined && (typeof pad_number !== 'string' || pad_number.length > 128 || /[\x00-\x1f\x7f]/u.test(pad_number)))
+        throw Error('Invalid PCB pad number');
+      padIds.add(primitive_id);
+      return { primitive_id, parent_component_primitive_id, pad_number: pad_number === undefined ? null : pad_number };
+    });
+    const row = { designator, component_primitive_id, pads };
+    account(row);
+    component_pads.push(row);
+  }
   const readIds = async () => {
     await context(tab_id);
     const ids: unknown = await select.getAllSelectedPrimitives_PrimitiveId();
@@ -47,7 +98,6 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
     if ((await readIds()).length !== 0) throw Error('PCB selection did not clear');
   };
   const observations = [];
-  let serializedRows = 0;
   for (const c of cases) {
     let failed = false;
     let failure: unknown;
@@ -58,8 +108,7 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
         [`${c.designator}_${c.pin_number}`], undefined, false, true);
       if (typeof triggered !== 'boolean') throw Error('Invalid PCB cross-probe diagnostic');
       const observation = { ...c, triggered, selected_primitive_ids: await readIds() };
-      serializedRows += JSON.stringify(observation).length;
-      if (serializedRows > 65536) throw Error('PCB pin selection aggregate response exceeds budget');
+      account(observation);
       observations.push(observation);
     } catch (error) {
       failed = true;
@@ -75,6 +124,6 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
       }
     }
   }
-  return { schema_version: 1, kind: 'scoped-pcb-pin-selection-observation',
-    project_uuid, board_uuid, tab_id, observations, engineering_verified: false };
+  return { schema_version: 2, kind: 'scoped-pcb-pin-selection-observation',
+    project_uuid, board_uuid, tab_id, observations, component_pads, engineering_verified: false };
 }

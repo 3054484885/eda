@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {invokeReadOnlyHandshake, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest} = require('../build/owned-editor-probe.cjs');
+const {invokeReadOnlyHandshake, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
 const {captureScopedPinSelection} = require('../build/scoped-pin-selection.cjs');
 const project_uuid = 'a'.repeat(64), board_uuid = 'b'.repeat(16), board_title = 'Board A';
 const cases = [{case_id:'positive',designator:'U1',pin_number:'1'}, {case_id:'negative',designator:'U1',pin_number:'9999'}];
@@ -18,6 +18,14 @@ function mockHost() {
     dmt_Project:{getReadyState:async()=> 'ready',getCurrentProjectInfo:async()=>project},
     dmt_EditorControl:{openDocument:async id=>{calls.push(['open',id]);return tabId;},getDocumentReadyState:async tab=>{calls.push(['ready',tab]);return 'ready';}},
     dmt_SelectControl:{getCurrentDocumentInfo:async()=>info},dmt_Pcb:{getCurrentPcbInfo:async()=>pcb},
+    pcb_PrimitiveComponent:{
+      getAll:async()=>[{getState_Designator:()=> 'U1',getState_PrimitiveId:()=> 'host-component'}],
+      getAllPinsByPrimitiveId:async id=>{
+        assert.equal(id,'host-component');
+        return ['opaque-pad','other-pad'].map(n=>({getState_PrimitiveId:()=>n,
+          getState_ParentComponentPrimitiveId:()=>id,getState_PadNumber:()=> '1'}));
+      },
+    },
     pcb_SelectControl:{clearSelected:async()=>{selected=[];},getAllSelectedPrimitives_PrimitiveId:async()=>selected,
       doCrossProbeSelect:async (...args)=>{calls.push(['probe',...args]);selected=args[1][0]==='U1_1'?['opaque-pad']:[];return true;}}
   }};
@@ -41,6 +49,10 @@ test('fixed PCB handshake opens exact PCB and reads one selector at a time witho
   const result=await invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,request);
   assert.deepEqual(mock.calls,[['open',board_uuid],['ready','pcb-tab'],['probe',undefined,['U1_1'],undefined,false,true],['probe',undefined,['U1_9999'],undefined,false,true]]);
   assert.deepEqual(result.payload.observations.map(row=>row.selected_primitive_ids),[['opaque-pad'],[]]);
+  assert.deepEqual(result.payload.component_pads,[{designator:'U1',component_primitive_id:'host-component',pads:[
+    {primitive_id:'opaque-pad',parent_component_primitive_id:'host-component',pad_number:'1'},
+    {primitive_id:'other-pad',parent_component_primitive_id:'host-component',pad_number:'1'},
+  ]}]);
   assert.equal(result.payload.engineering_verified,false);
   assert.equal(result.design_write,'not-run');
   assert.equal(ipc.listenerCount('cliResult'),0);
@@ -76,4 +88,21 @@ test('a second tab with the same PCB UUID cannot become the initial selection co
   mock.api.pcb_SelectControl.clearSelected=async()=>assert.fail('selection must stay untouched');
   await assert.rejects(openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection),/tab changed during selection/);
   assert.deepEqual(mock.calls,[['open',board_uuid],['ready','pcb-tab']]);
+});
+
+test('pin frame rejects partial, stale, or cross-component pad inventory',async()=>{
+  const mock=mockHost();
+  const sample=await openAndCaptureOwnedPcbPins(mock.api,request,captureScopedPinSelection);
+  for (const [change,error] of [
+    [v=>{v.schema_version=1;delete v.component_pads;},/observation identity/],
+    [v=>{v.component_pads=[];},/inventory coverage/],
+    [v=>{v.component_pads[0].designator='U2';},/inventory row/],
+    [v=>{v.component_pads[0].pads[0].parent_component_primitive_id='other';},/identity or ownership/],
+    [v=>{v.component_pads[0].pads[1].primitive_id='opaque-pad';},/identity or ownership/],
+    [v=>{v.component_pads[0].pads[0].primitive_id='host-component';},/identity or ownership/],
+  ]) {
+    const copy=structuredClone(sample);
+    change(copy);
+    assert.throws(()=>validateOwnedPinSelectionResult(copy,request),error);
+  }
 });

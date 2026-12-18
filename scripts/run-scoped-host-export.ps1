@@ -124,6 +124,7 @@ if($pinMode){
  if($pcbBinding.Count -ne 1){throw 'Pinned scoped report has no unique PCB binding'}
 }
 if(Test-Path -LiteralPath $run){throw 'Run root exists'}
+if(@(Find-RunProcesses $exe $run -BeforeLaunch).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 $null=New-Item -ItemType Directory -Path $run
 try {
  foreach($name in @('home','documents','appData','localAppData','userData','sessionData','temp','desktop','downloads','music','pictures','videos','recent','logs','crashDumps','input')){
@@ -211,7 +212,7 @@ try {
      $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.manifest_board_uuid -cne $board -or
      $preflight.selected.pcb_uuid -cne $PcbUuid -or $preflight.selected.path -cne $pcbBinding[0].path -or $preflight.selected.sha256 -cne $pcbBinding[0].observation.source.sha256 -or
      $handshake.ack.ok -ne $true -or $handshake.frame.reply.ok -ne $true -or $handshake.frame.sessionId -cne $editor.session_id -or
-     $payload.kind -cne 'scoped-pcb-pin-selection-observation' -or $payload.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $PcbUuid -or
+     $payload.schema_version -ne 2 -or $payload.kind -cne 'scoped-pcb-pin-selection-observation' -or $payload.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $PcbUuid -or
      $payload.engineering_verified -ne $false -or @($payload.observations).Count -ne $pinInput.cases.Count){
    throw 'Host did not establish scoped PCB pin-selection observation'
   }

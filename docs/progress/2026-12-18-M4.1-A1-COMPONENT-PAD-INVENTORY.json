@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-COMPONENT-PAD-INVENTORY",
+  "title": "逐脚选区与宿主组件焊盘清单分开取证",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1 来源 PCB2。基线 909ce270bb2c8e84597a4b121257049cfc5e66e9，冻结 RA6E2 6afb7258e8e46bd636240e8113a48a883f9488f8。只扩充同次宿主观测和离线合同，未执行实际 PCB 回读。",
+  "work_completed": [
+    "v2 在第一次改变选区之前，精确按请求位号收集宿主组件及其焊盘。分别记录宿主组件 ID、焊盘 ID、父组件 ID、原始编号和逐脚选中 ID；没有按编号补关系。",
+    "子代理实现可嵌入探针与生产者反例；主代理集成宿主桥、接收端校验、启动护栏和发布文档。",
+    "在私有 D 盘固定五组对照输入和启动参数。复制前新增并发检查，既有的复制前后与启动前复验继续保留。"
+  ],
+  "problems": [
+    "交叉选择返回的原始 ID 自身无法证明图元类型或所属器件；按同号或同网匹配会把候选误当作真实连接。",
+    "既有嘉立创 EDA 进程仍在运行，不能用并行启动代替独占实测。"
+  ],
+  "solutions": [
+    "调用单独的组件焊盘枚举，使用严格的项目、PCB、活动标签和父组件检查，拒绝位号歧义、跨组件、重复图元 ID、清单缺失和输出超限。重复焊盘号与空字符串保留，缺失返回编号记 null。",
+    "v2 接收端再次核对顺序、范围、归属、图元 ID 和预算；监督脚本仅接受 v2。原始选区结果和焊盘清单分别保存，选择未命中或匹配歧义不会升级为 pin-pad 权威。"
+  ],
+  "next_goals": [
+    "既有 EDA 会话正常退出后，使用固定配置在隔离 PCB2 上跑五组对照。对照必须核对两个同网脚指向不同焊盘、不存在脚未误选、重复脚返回一致，并保留所有失败原文。",
+    "对照通过后再扩量至 U1/H2 共 69 脚，绑定原始 PIN/PAD locator，继续独立核对同修订与全工程覆盖；A1 通过之前不读取真实目标库。"
+  ],
+  "validation": [
+    "隔离 4.1.128 SDK 的 0.3.101.420b48f4 声明核对：getAll、getAllPinsByPrimitiveId、父组件和焊盘编号接口可定位。声明仅说明签名。",
+    "适配器 npm test 727 项全通过；本地 .runtime/m41-pin-pad-inventory-adapter-tests.log。新增合成用例覆盖组件/焊盘冲突、归属、文档漂移、预算和失配帧；Python 未改，本节点未重跑上次 Python 套件。",
+    "真实冻结输入及运行时通过启动脚本的身份前置检查后被既有进程护栏拒绝，未启动、未创建运行目录；结构化本地记录为 .runtime/m41-pin-pad-inventory-supervisor-gate.json。PowerShell 脚本通过解析。"
+  ],
+  "remaining_limits": [
+    "厂商运行时尚未执行焊盘枚举和五组选择对照；未证明真实 PAD 身份、原始 locator 关联、逐脚全覆盖或工程质量。A1、B、C/D 和四层电源验收仍未完成。",
+    "公开范围仅实现、合成测试、文档和验证摘要；冻结工程、运行时、输入参数与原始日志保存在 D 盘。"
+  ],
+  "research_basis": ["沿用 DocEDA 的器件、引脚和拓扑分层及 Hardware Descriptions 的来源边界思路；这里验证的是宿主证据合同，没有复现论文准确率，也没有采集真实 PAD 结果。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["docs/development/scoped-pcb-pin-selection.md", "adapters/jlceda/test/owned-pin-selection-integration.test.mjs", "adapters/jlceda/test/scoped-pin-selection.test.mjs", "scripts/run-scoped-host-export.ps1"]
+}
