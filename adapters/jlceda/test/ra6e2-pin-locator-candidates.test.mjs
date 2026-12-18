@@ -47,7 +47,7 @@ test('rejects missing project siblings instead of emitting partial locator candi
 
 test('CLI rejects missing or extra arguments without writing a receipt to stdout', () => {
   const cli = fileURLToPath(new URL('../build/ra6e2-pin-locator-candidates-cli.js', import.meta.url));
-  for (const args of [[], ['unused-directory', 'unexpected-argument']]) {
+  for (const args of [[], ['unused-directory', 'unexpected-argument'], ['unused-directory', '--pin-cases', 'extra']]) {
     const result = spawnSync(process.execPath, [cli, ...args], {encoding: 'utf8', windowsHide: true});
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);

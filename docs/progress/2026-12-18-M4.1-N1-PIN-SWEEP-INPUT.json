@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PIN-SWEEP-INPUT",
+  "title": "从冻结工程生成 69 脚验证请求",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 N1 的 PCB2 全量逐脚请求准备",
+  "work_completed": [
+    "新增 --pin-cases 模式，从冻结定位候选生成 U1 49 脚和 H2 20 脚的请求。",
+    "验证子代理核对了 69 项宿主请求合同、输入预算和响应逐项顺序。"
+  ],
+  "problems": [
+    "手工准备 69 项会引入遗漏、重复或脚号类型漂移。",
+    "R9 电源板仍打开，宿主独占检查发现五个进程。"
+  ],
+  "solutions": [
+    "复用冻结清单、精确脚号和宿主请求校验器。采用位号/脚号作为确定性用例 ID。"
+  ],
+  "next_goals": [
+    "宿主空闲后串行实测并独立复核五组控制。",
+    "补齐 69 脚独立回放和批次覆盖核对。控制组通过后再采集全量观测及第二页 ENET。"
+  ],
+  "validation": [
+    "从相同冻结源重复生成两次，输出一致。PowerShell 离线预检通过，源清单含 21 文件，请求含 69 用例。",
+    "TypeScript 全量测试 776 项通过。",
+    "Python 全量测试 653 项，650 通过、3 跳过。原始测试日志及本次请求 JSON 保存在 D 盘私有运行目录。"
+  ],
+  "remaining_limits": [
+    "全量现场采集尚未执行，单次宿主响应预算、宿主焊盘与来源定位的绑定、同修订证据和 A1/N1 放行均待验证。"
+  ],
+  "research_basis": [
+    "本步在 E06 前置准备中保留来源、实体和请求间的关联。逐脚请求属于工程验证合同，相关论文没有验证嘉立创的宿主行为。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/development/scoped-pcb-pin-selection.md",
+    "adapters/jlceda/src/ra6e2-pin-locator-candidates-cli.ts",
+    "adapters/jlceda/test/ra6e2-pin-locator-candidates.test.mjs"
+  ]
+}

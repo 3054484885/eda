@@ -61,3 +61,13 @@ node adapters/jlceda/build/ra6e2-pin-locator-candidates-cli.js $frozenSourceDir
 工具只接受预先固定的全目录清单 SHA-256，读取结束前再次对照源字节。每行分别保留原理图实例、符号 PIN、封装模板 PAD 和 PCB 实例 PAD_NET 的文件摘要、文档 UUID 及源行。U1 的符号来自同文件内嵌 DEVICE META `/attributes/Symbol`，其中四个实例无独立 `Symbol` 声明；H2 由实例的 `Symbol` 声明绑定。输出保留 PCB 实例的封装声明；同号只生成候选，模板引用还须与 PAD_NET 一致。输出固定 `host_verification: "not-run"`、`pin_pad_authority: "unknown"`、`engineering_verified: false`，不可作为候选编译器的正式脚焊盘输入。
 
 静态回执 `schema_version: 2` 在每个器件下增加 `schematic_primitives` 和 `pcb_primitive`，按 `path + sha256 + document_uuid + atom_id` 关联原有候选行。每个图元记录 `Unique ID`、`Designator`、`Device`、`Symbol`、`Footprint` 的实例声明。独立 `ATTR` 同时记录 `/value` 和 `/parentId`；内联声明记录在图元的 `/attrs/<key>`，`parent_link` 为 `null`。同值的重复声明仍标为歧义；缺失实例声明不会用 DEVICE META 或 ENET 填补。第一版回执可保留用于历史复验。
+
+## 生成 69 脚请求
+
+用同一个冻结源生成完整请求。先按上文加载项目环境并构建适配器，再运行：
+
+```powershell
+node adapters/jlceda/build/ra6e2-pin-locator-candidates-cli.js $frozenSourceDir --pin-cases
+```
+
+退出码为零时，标准输出可保存为 D 盘单个 UTF-8 JSON 文件，供 `-PinCasesFile` 使用。用例 ID 为 `位号/脚号`，脚号保留字符串，包含 U1 的 49 脚和 H2 的 20 脚。静态定位报告仍可用原命令生成。五组控制通过后才能执行全量现场采集。69 脚是否适合单次宿主调用要以实际返回预算为准，且全量结果需要独立复核。
