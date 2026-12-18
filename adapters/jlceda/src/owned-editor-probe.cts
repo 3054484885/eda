@@ -534,7 +534,9 @@ export async function observeOwnedPcbDocumentApis(
     }
   };
   const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid);
-  const tab = JSON.stringify(await observe('document-open', 3500,
+  // A cold PCB open can still be loading component data after 3.5 seconds.
+  // Allow one bounded open; the overall editor deadline still applies.
+  const tab = JSON.stringify(await observe('document-open', 10000,
     `const t=await eda.dmt_EditorControl.openDocument(${pcb});return typeof t==='string'&&t.length<=256?t:null;`,
     value => pinText(value,256)));
   const trueResult = (value: unknown) => value === true;
