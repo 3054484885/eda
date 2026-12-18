@@ -324,3 +324,39 @@ for(const [flag,problem] of [['whitespace',/changed between samples/],['drift',/
   assert.equal(f.state.samples,2);
  });
 }
+
+test('manifest-bound empty page records project export count only on a rejected path',async()=>{
+  const standalone=Function('return ('+readOwnedPage.toString()+')')();
+  for(const [state,count,make] of [
+    ['project-envelope-matched',1,get=>get('JLCEDA')],
+    ['project-envelope-matched',0,()=>JSON.stringify({projectId:request.project_uuid,components:{}})],
+    ['project-identity-unverified',null,()=>JSON.stringify({projectId:'other',components:{secretPart:{}}})],
+    ['invalid-json',null,()=>'{broken'],
+    ['read-failed',null,()=>{throw Error('private detail');}],
+  ]){
+    const f=manifestFixture(),get=f.api.sch_Netlist.getNetlist; let exports=0;
+    f.api.sch_PrimitiveComponent.getAll=async()=>[];
+    f.api.sch_Netlist.getNetlist=async kind=>{assert.equal(kind,'JLCEDA');exports++;return make(get);};
+    await assert.rejects(standalone(f.api,manifestRequest),error=>{
+      assert.match(error.message,/^Nonempty component inventory required; /);
+      assert.doesNotMatch(error.message,/private detail|secretPart|Designator/);
+      const obs=JSON.parse(error.message.split('; ')[1]);
+      assert.deepEqual(obs,{kind:'scoped-empty-page-enet-observation-v1',board_identity:'manifest-bound-host-board-uuid-unavailable',
+        page_component_count:0,enet_state:state,enet_component_count:count,enet_page_scope:'unknown',engineering_verified:false});
+      return true;
+    });
+    assert.equal(exports,1);assert.deepEqual(f.calls,[request.page_uuid]);
+  }
+ });
+
+test('empty-page diagnostics fail on context drift without retaining ENET metadata',async()=>{
+  for(const at of ['before','after']){
+    const f=manifestFixture(),context=f.api.dmt_SelectControl.getCurrentDocumentInfo,exportEnet=f.api.sch_Netlist.getNetlist;
+    let drift=false,exports=0;
+    f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...await context(),...(drift ? {tabId:'other'} : {})});
+    f.api.sch_PrimitiveComponent.getAll=async()=>{drift=at==='before';return [];};
+    f.api.sch_Netlist.getNetlist=async kind=>{exports++;drift=true;return exportEnet(kind);};
+    await assert.rejects(readOwnedPage(f.api,manifestRequest),error=>error.message==='Active context changed');
+    assert.equal(exports,at==='before'?0:1);
+  }
+ });

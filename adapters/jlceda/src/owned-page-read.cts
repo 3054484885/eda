@@ -109,6 +109,33 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   const before = await check();
   const liveComponents = await api.sch_PrimitiveComponent.getAll('part', false);
   const components = copy(liveComponents);
+  if (Array.isArray(components) && components.length === 0 && hasManifestContext &&
+      !sourceIdentity && options.allowEmpty !== true && Object.keys(options).length === 0) {
+    // A project export can be nonempty while the active page has no electrical parts.
+    // Record the distinction on the rejected path; never issue a scoped receipt here.
+    await check();
+    let raw: unknown;
+    let state = 'returned';
+    try { raw = await api.sch_Netlist.getNetlist('JLCEDA'); } catch { state = 'read-failed'; }
+    await check();
+    let componentCount: number | null = null;
+    if (state === 'returned') {
+      if (typeof raw !== 'string' || !raw.trim()) state = 'missing-or-invalid-shape';
+      else if (raw.length > 4 * 1024 * 1024) state = 'over-observation-budget';
+      else {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.projectId !== request.project_uuid) state = 'project-identity-unverified';
+          else if (!parsed.components || typeof parsed.components !== 'object' || Array.isArray(parsed.components)) state = 'missing-or-invalid-shape';
+          else { state = 'project-envelope-matched'; componentCount = Object.keys(parsed.components).length; }
+        } catch { state = 'invalid-json'; }
+      }
+    }
+    throw new Error('Nonempty component inventory required; ' + JSON.stringify({
+      kind: 'scoped-empty-page-enet-observation-v1', board_identity: boardIdentity, page_component_count: 0,
+      enet_state: state, enet_component_count: componentCount, enet_page_scope: 'unknown', engineering_verified: false,
+    }));
+  }
   if (!Array.isArray(components) || (components.length === 0 && options.allowEmpty !== true)) throw new Error('Nonempty component inventory required');
   await check();
   const netlist = await api.sch_Netlist.getNetlist('JLCEDA');

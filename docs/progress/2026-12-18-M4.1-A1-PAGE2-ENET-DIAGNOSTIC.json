@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-PAGE2-ENET-DIAGNOSTIC",
+  "title": "无普通器件页的 ENET 拒绝诊断",
+  "date": "2026-12-18",
+  "status": "in_progress",
+  "scope": "M4.1 A1；冻结来源副本上的普通单页读取，仅补齐失败诊断。",
+  "work_completed": [
+    "普通单页读取在清单页板上下文成立且宿主明确返回空器件数组时，增加一次只读 ENET 查询，在查询前后校验活动上下文。",
+    "失败回执只保留项目身份核对状态、计数和未知范围；原始 ENET 不进入诊断，现有普通读取验收和显式空工程合同不放宽。"
+  ],
+  "problems": [
+    "图页普通器件为 0，既不能排除图框、端口、层次图元，也不能证明工程或页作用域的 ENET 为空。",
+    "运行时没有给出可独立核验的板 UUID 和原子修订见证。"
+  ],
+  "solutions": [
+    "错误路径保留机器可读摘要；对错项目、坏 JSON、读取失败分别记录，活动页漂移直接拒绝且不保留网表计数。",
+    "关闭确认后清理本次 8 个空隔离子目录，保留完整本地证据。"
+  ],
+  "next_goals": [
+    "比较同次宿主运行每个板的网表范围及父子页绑定；缺少宿主提供的范围依据时继续记 unknown。",
+    "取得覆盖 manifest、SCH、PCB、ENET 的独立同修订见证；A1 未闭合前不进入目标库及写入。"
+  ],
+  "validation": [
+    "真实第二页：普通器件 0，ENET 项目 ID 与本次宿主请求一致，响应组件表 0；页范围未知，进程退出码 95，无残留 PID，原来源及运行副本与固定清单一致。",
+    "私有 editor-observation.json SHA-256：50f5ddffbbe165d291b1759a71f1345f5cc7a3381ab30c318e9607c4f4d8d0d0。",
+    "TypeScript 构建通过；819 项 Node 测试通过，无失败或跳过。反例覆盖错项目、坏 JSON、调用失败和查询前后切页。",
+    "历史第一页 ENET 有 35 个组件，采集清单摘要相同，但运行 ID 和隔离项目 ID 均不同。35 对 0 是设计同会话范围实验的线索，不能据此证明按板导出。"
+  ],
+  "remaining_limits": [
+    "本次是一次拒绝状态的有界观测；不是完整 ENET 内容、全工程作用域、同修订认证或目标迁移放行。原始工程及私有回执不发布。"
+  ],
+  "research_basis": [
+    "借鉴 DocEDA 对图形与拓扑分层的证据组织，区分静态图框、宿主普通器件和 ENET 响应；未复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-page-read.cts",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "docs/eda/schematic-observation-v1.md",
+    "docs/progress/2026-12-18-M4.1-A1-PAGE2-HOST-COVERAGE.md"
+  ]
+}
