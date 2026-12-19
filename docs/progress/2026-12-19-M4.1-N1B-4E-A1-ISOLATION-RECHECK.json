@@ -9,7 +9,8 @@
     "用户确认已退出嘉立创 EDA；宿主复核未发现匹配的进程。",
     "分别复核 RA6E2、SHTC3、H610 和 OpenBattery 的可用范围。RA6E2 仍可作为限定页只读样板；SHTC3 的完整工程夹具仍在；H610 属主板案例；本次未找到可核验的 OpenBattery 工程副本。",
     "确认 WPR 文件 I/O 记录属于观察手段，不能阻止未知路径写入。",
-    "定位到可访问的立创开源硬件平台地奇星 RA6E2 项目页： https://oshwhub.com/li-chuang-kai-fa-ban/di-qi-xing-ra6e20-kai-fa-ban 。对照公开页面中 uuid、project_uuid、parent_uuid 三类字段提取的 15 个不同标识，未发现与冻结 EPRJ3 manifest 字面重合的值；冻结样例的板、原理图页和 PCB 文档标识也未在公开响应中找到。"
+    "定位到可访问的立创开源硬件平台地奇星 RA6E2 项目页： https://oshwhub.com/li-chuang-kai-fa-ban/di-qi-xing-ra6e20-kai-fa-ban 。对照公开页面中 uuid、project_uuid、parent_uuid 三类字段提取的 15 个不同标识，未发现与冻结 EPRJ3 manifest 字面重合的值；冻结样例的板、原理图页和 PCB 文档标识也未在公开响应中找到。",
+    "独立复核立创开发板技术文档 https://wiki.lckfb.com/zh-hans/a6e2/index.html ：其开源工程入口直达同一社区项目页，确认页面身份。公开项目页面未提供可直接核验的可编辑 EDA 文件或不可变发布号；官方文档列有网盘资料，但本轮未取得可核验的 EDA 文件清单。"
   ],
   "problems": [
     "RA6E2 缺少独立来源修订见证；SHTC3 未建立来源修订和 pin/pad 闭包。未确认用户指定的四层电源样本。",
