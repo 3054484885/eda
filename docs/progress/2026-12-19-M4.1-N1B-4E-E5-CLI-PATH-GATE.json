@@ -5,13 +5,42 @@
   "date": "2026-12-19",
   "status": "blocked",
   "scope": "已安装嘉立创专业版 4.1.117.3627a1cf 的现有原理图测试工程探针；未创建目标工程。",
-  "work_completed": ["观察到 headless open 返回 session 和 renderer 标识，能获取工程 UUID。页面未加载时 save 返回 false；打开明确的原理图页、等待 ready 后 save 返回 true。", "持久化 API 报告 pendingDocs 为空且 pendingManifest=false。session close --destroy 返回 closed；stop 后一次按进程名查询未见 lceda-pro.exe，未取得受控进程退出码。", "清理本次在 D 盘创建的五个临时探针代码文件。"],
-  "problems": ["调用 open 前没有核验自动启动路径；Windows 进程参数显示 owner 和子进程使用 C 盘用户缓存。没有文件写入跟踪，不能报告改动的文件清单。", "工具未采集保存前后磁盘清单，也没有采集第二个宿主的独立回读。文档标签查询的探针因空 splitScreenId 失败。"],
-  "solutions": ["停止本次启动的宿主；禁止把默认自动启动接入真实 E5。", "把本次探针记为独立的 API 行为观察，不计入合格 E5、A1 或工程验收；公开记录省略用户路径、运行标识与工程内容。"],
-  "next_goals": ["优先复用受控宿主监督器，验证启动前的路径门禁和实际 Electron 派生路径；C 盘、未知路径或旧宿主一律拒绝启动或衔接。", "隔离通过后仅使用完整测试工程副本，复验存盘、退出、独立重开及真实工件回读；仍按原计划禁止提前迁移模块。"],
-  "validation": ["一次实际 CLI 探针会话；合格 E5 完成数 0，独立重开 0，pin-net/pin-pad/DRC 0。", "本轮初始 driver 草稿通过 TypeScript 构建，但首次定向测试 0/2，通过真实 CLI 的验证未执行。"],
-  "remaining_limits": ["4.1.128 未验证。C 盘运行缓存未移动或删除，不能将单次进程名查询等同于完整进程树退出证据。", "四层电源来源、A1 独立修订权威及 E6 复审仍未闭合。"],
-  "research_basis": ["本轮为工程接入观察。沿用来源定位、独立回读和未知显式保留的架构决定，没有复现论文实验。"],
-  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-n1b-4e-execution-plan.md"],
-  "evidence_refs": ["adapters/jlceda/src/owned-electron-path-launch.ts", "adapters/jlceda/src/owned-independent-readback-runner.ts", "docs/progress/2026-12-19-M4.1-N1B-4E-E5-LIFECYCLE-GAP.md"]
+  "work_completed": [
+    "观察到 headless open 返回 session 和 renderer 标识，能获取工程 UUID。页面未加载时 save 返回 false；打开明确的原理图页、等待 ready 后 save 返回 true。",
+    "持久化 API 报告 pendingDocs 为空且 pendingManifest=false。session close --destroy 返回 closed；stop 后一次按进程名查询未见 lceda-pro.exe，未取得受控进程退出码。",
+    "清理本次在 D 盘创建的五个临时探针代码文件。"
+  ],
+  "problems": [
+    "调用 open 前没有核验自动启动路径；Windows 进程参数显示 owner 和子进程使用 C 盘用户缓存。没有文件写入跟踪，不能报告改动的文件清单。",
+    "工具未采集保存前后磁盘清单，也没有采集第二个宿主的独立回读。文档标签查询的探针因空 splitScreenId 失败。"
+  ],
+  "solutions": [
+    "停止本次启动的宿主；禁止把默认自动启动接入真实 E5。",
+    "把本次探针记为独立的 API 行为观察，不计入合格 E5、A1 或工程验收；公开记录省略用户路径、运行标识与工程内容。"
+  ],
+  "next_goals": [
+    "优先复用受控宿主监督器，验证启动前的路径门禁和实际 Electron 派生路径；C 盘、未知路径或旧宿主一律拒绝启动或衔接。",
+    "隔离通过后仅使用完整测试工程副本，复验存盘、退出、独立重开及真实工件回读；仍按原计划禁止提前迁移模块。"
+  ],
+  "validation": [
+    "一次实际 CLI 探针会话；合格 E5 完成数 0，独立重开 0，pin-net/pin-pad/DRC 0。",
+    "adapter 全量测试 854/854 通过；E5 真实 driver 定向测试 2/2 通过。",
+    "真实 CLI 启动门禁在任何 CLI 调用前拒绝未验证的 C: 写入路径，未伪造宿主回读。"
+  ],
+  "remaining_limits": [
+    "4.1.128 未验证。C 盘运行缓存未移动或删除，不能将单次进程名查询等同于完整进程树退出证据。",
+    "四层电源来源、A1 独立修订权威及 E6 复审仍未闭合。"
+  ],
+  "research_basis": [
+    "本轮为工程接入观察。沿用来源定位、独立回读和未知显式保留的架构决定，没有复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-electron-path-launch.ts",
+    "adapters/jlceda/src/owned-independent-readback-runner.ts",
+    "docs/progress/2026-12-19-M4.1-N1B-4E-E5-LIFECYCLE-GAP.md"
+  ]
 }
