@@ -4,23 +4,27 @@
   "title": "限定页宿主回读与独立重开缺口",
   "date": "2026-12-19",
   "status": "blocked",
-  "scope": "记录一次隔离来源样板只读运行及 E5 缺口；不涉及目标工程创建或写入。",
+  "scope": "记录一次隔离来源样板只读运行、E5 生命周期编排器和 E5 缺口；不涉及目标工程创建或写入。",
   "work_completed": [
     "记录一份包含 21 个文件的完整输入快照清单；本次新监督运行取得限定原理图页的宿主观察及 ENET 导出。",
     "宿主退出码为 0；运行后源工程及运行副本的清单分别与基线一致。",
     "宿主路径与覆盖审查确认离线回放只检查历史回执一致性。",
     "完成 E5 独立回读合同：冻结 manifest 原始字节与 SHA-256，双向核对 SCH/PCB/simulation 文件范围，并将 manifest、inventory、ENET 与两次回读绑定到冻结副本。",
-    "增加 28 个失败闭环测试，覆盖保存/持久化/关闭/退出、新 PID 与 run ID、隔离根复用、过早重开、文件漂移、漏页/漏仿真、回执父链和 ENET 错配。"
+    "增加 E5 生命周期 runner：复制完整 EPRJ3 工程到两个独立 D 盘隔离根，编排 save→persist→close→exit→freeze→fresh start→reopen→independent readback，并输出 verifier-ready 证据包。",
+    "runner 通过 IndependentReadbackDriver 注入宿主能力，不在核心中猜测嘉立创 CLI；拒绝源根重叠、目标目录冲突、复用 PID/run ID/隔离根。",
+    "独立 runner 测试 2/2 通过；嘉立创适配器全量测试 852/852 通过。"
   ],
   "problems": [
     "现有受控 runner 未执行保存、关闭工程及独立新进程重开回读，E5 未通过。",
     "来源修订和可独立核验的修订权威缺失，ENET 绑定被阻止，A1 仍 blocked。",
+    "真实嘉立创 CLI 尚未由 4.1.128 安装包验证，具体 save、close、reopen 命令仍未知。",
     "隔离运行缓存及重复输入副本的递归清理被执行环境拒绝，留存待清理。"
   ],
   "solutions": [
     "明确区分限定范围宿主观察、离线回放、真实重开和修订权威；保留失败关闭。",
     "公开报告仅记录计数、结论和可复核的代码入口；原始工程和回执留在私有环境。",
-    "将结构合同作为真实 runner 的准入验证器；合同一致只代表 structural-receipt-correlation，不升级 source authority 或 engineering verification。"
+    "将结构合同作为真实 runner 的准入验证器；合同一致只代表 structural-receipt-correlation，不升级 source authority 或 engineering verification。",
+    "把宿主能力放进 IndependentReadbackDriver，先完成可测试的生命周期层，再用真实版本 CLI help/doc 回执接入驱动。"
   ],
   "next_goals": [
     "按嘉立创官方 CLI 指南核对本机版本的文档 save、waitForPersistReady、会话销毁和工程重开能力；使用隔离副本并单独证明新宿主进程与重开的工程身份。",
@@ -29,20 +33,22 @@
   ],
   "validation": [
     "本报告覆盖 1 次真实宿主运行：限定页观察 1，进程退出码 0，ENET 导出观察 1，认证绑定 0。",
-    "本次保存、关闭工程、独立新进程重开回读、逐脚逐网、pin-pad 和 DRC 的执行次数均为 0；不是尝试失败次数。",
-    "在加载 scripts/project-env.ps1 的同一无 profile PowerShell 进程中运行 npm test --prefix adapters/jlceda：850/850 通过，0 失败，0 跳过。",
-    "独立合同测试：28/28 通过，覆盖全部新增失败分支。"
+    "本次真实保存、关闭工程、独立新进程重开回读、逐脚逐网、pin-pad 和 DRC 的执行次数均为 0；不是尝试失败次数。",
+    "在加载 scripts/project-env.ps1 的同一无 profile PowerShell 进程中运行 npm test --prefix adapters/jlceda：852/852 通过，0 失败，0 跳过。",
+    "独立 runner 测试：2/2 通过；覆盖正常双隔离生命周期和复用首进程失败分支。",
+    "本次没有启动真实嘉立创 EDA，因此不产生真实 E5 通过证据。"
   ],
   "remaining_limits": [
     "未完成全原理图页、全 PCB 页与仿真文件回读；不推断其缺失或完整。",
-    "来源未认证，工程未验证，未验证四层电源参赛样例；本次仅改阶段记录。",
+    "来源未认证，工程未验证，未验证四层电源参赛样例；本次仅增加可注入生命周期编排器。",
     "官方文档所列接口只是候选路径，尚未验证本机版本兼容或独立进程行为。",
-    "尚未实现或运行专用 E5 runner；没有真实 save→close→新 PID reopen 的宿主回执，因此 E5 仍 blocked。",
+    "runner 尚未接入真实嘉立创宿主驱动；没有真实 save→close→新 PID reopen 的宿主回执，因此 E5 仍 blocked。",
     "本轮未启动嘉立创 EDA（用户已退出），未增加真实宿主运行分母。"
   ],
   "research_basis": [
     "DocEDA 对应工程工件与来源定位分层；Hardware Descriptions 对应来源结构与修订分离。本节点仅验证记录边界，不复现论文的抽取能力。",
-    "未运行 MuaLLM、BEIR 或 Lost in the Middle 相关实验，不据此宣称 AI 或检索效果。"
+    "MuaLLM 的回读后回到原始证据原则体现在冻结副本与第二宿主 readback 绑定；本节点未复现实验。",
+    "BEIR 的真实运行分母与合同测试分开；Lost in the Middle 的有界证据包原则体现在完整 inventory/manifest 与固定回读范围；本节点未运行检索效果实验。"
   ],
   "architecture_refs": [
     "docs/architecture/m4.1-cross-project-module-readback.md",
@@ -53,7 +59,9 @@
     "docs/development/scoped-host-export-replay.md",
     "adapters/jlceda/test/source-revision-witness-strict.test.mjs",
     "adapters/jlceda/src/independent-host-readback.ts",
+    "adapters/jlceda/src/owned-independent-readback-runner.ts",
     "adapters/jlceda/test/independent-host-readback.test.mjs",
+    "adapters/jlceda/test/owned-independent-readback-runner.test.mjs",
     "adapters/jlceda/package.json"
   ]
 }
