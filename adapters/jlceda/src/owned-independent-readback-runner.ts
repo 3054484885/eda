@@ -9,6 +9,8 @@ type ProcessIdentity = {run_id:string; pid:number; process_started_ms:number; is
 type HostReadback = {manifest_path:string; snapshot_id:string; artifacts:E5ReadbackArtifact[]; [field:string]:unknown};
 type HostHandle = ProcessIdentity & {save():Promise<{result:'saved'}>; persist():Promise<{result:'ready'; pending_documents:[]}>; close():Promise<{result:'project-closed'}>; waitForExit():Promise<{exit_code:0; child_tree:'census-complete'; remaining_pids:[]}>; readback():Promise<HostReadback>; dispose():Promise<void>};
 export type IndependentReadbackDriver = {
+  /** Check launch prerequisites without starting the host or creating run directories. */
+  preflight(input:{phase:'first'|'second'; runtimeRoot:string; isolationRoot:string}):Promise<void>;
   start(input:{runId:string; isolationRoot:string; projectRoot:string; sourceSnapshot:Map<string,Buffer>; phase:'first'|'second'; inputRoot:string; snapshotId:string}):Promise<HostHandle>;
 };
 export type IndependentReadbackRunnerOptions = {
@@ -64,6 +66,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
   const manifestRel=isAbsolute(manifest) ? relative(sourceRoot,dpath(manifest)) : manifest;
   if (basename(manifestRel)!==manifestRel || !/^[^<>:"/\\|?*\x00-\x1f]+\.eprj3$/i.test(manifestRel))
     throw new Error('Manifest must be a root-level EPRJ3 file inside the source project');
+  await options.driver.preflight({phase:'first',runtimeRoot,isolationRoot:firstRoot});
   const reportPath=join(outputRoot,'e5-independent-readback.json');
   await mkdir(dirname(outputRoot),{recursive:true});
   await mkdir(outputRoot);
@@ -124,6 +127,32 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     const manifestBytes=postExitFiles.get(manifestRel);
     if (!manifestBytes) throw new Error('Manifest missing from post-exit snapshot: '+manifestRel);
     const freeze=add(firstRun,'freeze',{snapshot:snap(snapshotId,manifestRel,postExitFiles)});
+    try {
+      await options.driver.preflight({phase:'second',runtimeRoot,isolationRoot:secondRoot});
+    } catch (error) {
+      const candidateCode = typeof error === 'object' && error !== null && 'code' in error
+        ? (error as {code?:unknown}).code
+        : undefined;
+      const code = typeof candidateCode === 'string' && /^[A-Z0-9_]{1,80}$/.test(candidateCode)
+        ? candidateCode
+        : 'SECOND_PREFLIGHT_REJECTED';
+      const checkpoint = {
+        schema_version:1,
+        kind:'independent-host-readback-checkpoint',
+        status:'blocked',
+        completed_phase:'first',
+        blocked_at:{phase:'second',operation:'preflight',code},
+        frozen_manifest_json:manifestBytes.toString('utf8'),scope,first:firstRun,...firstSteps,freeze,
+        second:{run_id:secondRunId,phase:'second',preflight:'rejected',start:'not-run'},
+      };
+      try {
+        await report.writeFile(JSON.stringify(checkpoint,null,2)+'\n','utf8');
+        await report.sync(); reportWritten=true;
+      } catch (checkpointError) {
+        throw new AggregateError([error,checkpointError],'Second-stage preflight rejected and its blocked checkpoint could not be persisted');
+      }
+      throw error;
+    }
     await mkdir(dirname(secondRoot),{recursive:true});
     await mkdir(secondRoot);
     await copyProject(firstRootProject,secondRootProject);

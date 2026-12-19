@@ -13,11 +13,12 @@ const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'}
 
 for (const omitEnet of [false,true]) test(omitEnet ? 'runner rejects matching outputs that omit requested ENET' : 'runner creates two isolated lifecycle runs and a verifier-ready evidence package', async t=>{
   const root=await mkdtemp('D:\\gptwork\\m41-e5-runner-');
+  t.after(()=>rm(root,{recursive:true,force:true}));
   const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
   await mkdir(join(source,'sch','Main'),{recursive:true}); await mkdir(join(source,'pcb'),{recursive:true});
   const manifest=JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},sheets:{p:{uuid:'p',schematic_uuid:'s',title:'Page'}},pcbs:{c:{uuid:'c',title:'Power',board:'b'}},panels:{}}});
   await writeFile(join(source,'Power.eprj3'),manifest); await writeFile(join(source,'sch','Main','Main.ecfg'),'sch config'); await writeFile(join(source,'sch','Main','Page.esch2'),'sch page'); await writeFile(join(source,'pcb','Power.epcb2'),'pcb page');
-  let starts=0; const driver={start:async({runId,isolationRoot,projectRoot,sourceSnapshot,snapshotId})=>{ starts++;
+  let starts=0; const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot,sourceSnapshot,snapshotId})=>{ starts++;
     if (starts === 2) await new Promise(resolve=>setTimeout(resolve,10));
     const enet=sha('enet'); const artifactHash=id=>id.kind==='inventory'?inventoryHash(sourceSnapshot):id.kind==='enet'?enet:sha(sourceSnapshot.get(id.id));
     const read=()=>({manifest_path:'Power.eprj3',snapshot_id:snapshotId,artifacts:ids.filter(id=>!omitEnet || id.kind!=='enet').map(id=>({kind:id.kind,id:id.id,state:'observed',comparison_sha256:artifactHash(id)}))});
@@ -33,9 +34,10 @@ for (const omitEnet of [false,true]) test(omitEnet ? 'runner rejects matching ou
 
 test('runner rejects a driver that reuses the first process', async t=>{
   const root=await mkdtemp('D:\\gptwork\\m41-e5-runner-fail-'); const source=join(root,'source');
+  t.after(()=>rm(root,{recursive:true,force:true}));
   await mkdir(join(source,'sch','Main'),{recursive:true}); await mkdir(join(source,'pcb'),{recursive:true});
   await writeFile(join(source,'Power.eprj3'),JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},sheets:{p:{uuid:'p',schematic_uuid:'s',title:'Page'}},pcbs:{c:{uuid:'c',title:'Power',board:'b'}},panels:{}}})); await writeFile(join(source,'sch','Main','Main.ecfg'),'x'); await writeFile(join(source,'sch','Main','Page.esch2'),'x'); await writeFile(join(source,'pcb','Power.epcb2'),'x');
-  const driver={start:async({runId,isolationRoot,projectRoot})=>({run_id:runId,pid:77,process_started_ms:100,isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>({result:'project-closed'}),waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>({manifest_path:'Power.eprj3',snapshot_id:'frozen',artifacts:[]}),dispose:async()=>{}})};
+  const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot})=>({run_id:runId,pid:77,process_started_ms:100,isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>({result:'project-closed'}),waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>({manifest_path:'Power.eprj3',snapshot_id:'frozen',artifacts:[]}),dispose:async()=>{}})};
   await assert.rejects(()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:join(root,'a'),secondIsolationRoot:join(root,'b'),outputRoot:join(root,'out'),driver}),/Second process is not independent/);
 });
 
@@ -44,6 +46,6 @@ test('runner rejects an existing second isolation root before starting either ho
   t.after(()=>rm(root,{recursive:true,force:true}));
   const source=join(root,'source'), second=join(root,'second');
   await mkdir(source); await mkdir(second);
-  const driver={start:async()=>assert.fail('host start was called')};
+  const driver={preflight:async()=>{},start:async()=>assert.fail('host start was called')};
   await assert.rejects(()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:join(root,'first'),secondIsolationRoot:second,outputRoot:join(root,'out'),driver}),/Fresh directory required/);
 });

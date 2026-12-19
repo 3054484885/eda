@@ -19,6 +19,9 @@ export class RealReadbackStartupBlockedError extends Error {
  */
 export function createRealIndependentReadbackDriver(): IndependentReadbackDriver {
   return {
+    async preflight({phase}) {
+      throw new RealReadbackStartupBlockedError(phase);
+    },
     async start({phase}) {
       throw new RealReadbackStartupBlockedError(phase);
     },
