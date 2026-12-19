@@ -10,8 +10,9 @@ export type E5ArtifactScope = {kind:E5ArtifactKind; id:string};
 type FileRow = {path:string; bytes:number; sha256:string};
 type Snapshot = {id:string; scope:'complete-project'; manifest_path:string; files:FileRow[]};
 type Run = {run_id:string; pid:number; process_started_ms:number; isolation_root:string; project_root:string};
-type Step = {receipt_id:string; parent_receipt_id:string|null; run_id:string; pid:number; process_started_ms:number; observed_ms:number; receipt_sha256:string};
-type Read = Step & {project_root:string; manifest_path:string; snapshot_id:string; artifacts:Array<E5ArtifactScope & {state:'observed'|'unknown'|'unsupported'|'failed'|'not-run'; comparison_sha256?:string}>};
+export type E5ReadbackArtifact = E5ArtifactScope & {state:'observed'|'unknown'|'unsupported'|'failed'|'not-run'; comparison_sha256?:string; [field:string]:unknown};
+type Step = {receipt_id:string; parent_receipt_id:string|null; run_id:string; pid:number; process_started_ms:number; observed_ms:number; receipt_sha256:string; artifact_payload_sha256?:string; readback_payload_sha256?:string; [field:string]:unknown};
+type Read = Step & {project_root:string; manifest_path:string; snapshot_id:string; artifact_payload_sha256:string; readback_payload_sha256:string; artifacts:E5ReadbackArtifact[]; readback_observation:unknown};
 export type IndependentHostReadbackInput = {
   schema_version:1;
   kind:'independent-host-readback';
@@ -44,6 +45,31 @@ const isKind = (v:unknown):v is E5ArtifactKind => kinds.some(kind => kind === v)
 const key = (kind:E5ArtifactKind, id:string) => JSON.stringify([kind,id]);
 
 const sha256 = (value:string) => createHash('sha256').update(value,'utf8').digest('hex');
+const canonicalJson = (value:unknown):string => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new TypeError('Receipt payload must contain finite JSON numbers');
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return '[' + value.map(item => canonicalJson(item)).join(',') + ']';
+  if (typeof value === 'object' && value !== null) {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new TypeError('Receipt payload must contain plain JSON objects');
+    const object = value as Record<string,unknown>;
+    return '{' + Object.keys(object).sort().map(key => JSON.stringify(key) + ':' + canonicalJson(object[key])).join(',') + '}';
+  }
+  throw new TypeError('Receipt payload must contain JSON values');
+};
+export function computeReadbackPayloadSha256(payload:unknown):string {
+  return sha256(canonicalJson(payload));
+}
+export function computeReadbackArtifactPayloadSha256(artifacts:readonly unknown[]):string {
+  return computeReadbackPayloadSha256(artifacts);
+}
+export function computeIndependentReadbackReceiptSha256(receipt:Record<string,unknown>):string {
+  const {receipt_sha256:_ignored, ...payload} = receipt;
+  return computeReadbackPayloadSha256(payload);
+}
 const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<string,FileRow>) => {
   const entry = rows.get(manifestPath);
   if (!entry || manifestJson.length > 16*1024*1024 || Buffer.byteLength(manifestJson,'utf8') !== entry.bytes || sha256(manifestJson) !== entry.sha256)
@@ -129,6 +155,8 @@ export function verifyIndependentHostReadback(input:unknown) {
     if (token(step.receipt_id) && digest(step.receipt_sha256)) {
       guard(!receiptIds.has(step.receipt_id) && !receiptDigests.has(step.receipt_sha256),'receipt-reused',loc);
       receiptIds.add(step.receipt_id); receiptDigests.add(step.receipt_sha256);
+      try { guard(step.receipt_sha256 === computeIndependentReadbackReceiptSha256(step),'receipt-digest-mismatch',loc); }
+      catch { guard(false,'receipt-digest-mismatch',loc); }
     } else guard(false,'receipt-reference-invalid',loc);
     guard(step.parent_receipt_id === (label === 'save' ? null : previous.receipt_id),'receipt-parent-mismatch',loc);
     guard(step.run_id === run.run_id && step.pid === run.pid && step.process_started_ms === run.process_started_ms,'receipt-run-mismatch',loc);
@@ -194,7 +222,20 @@ export function verifyIndependentHostReadback(input:unknown) {
   const counts = {expected:scope.size, saved_observed:0, reopened_observed:0, matched:0};
   for (const label of ['saved_readback','independent_readback'] as const) {
     const reading = record(data[label]), seen = new Set<string>();
-    guard(reading.manifest_path === frozen.snap.manifest_path && reading.snapshot_id === frozen.snap.id,'readback-project-mismatch',`/${label}`);
+    const readbackLoc = '/' + label;
+    guard(reading.manifest_path === frozen.snap.manifest_path && reading.snapshot_id === frozen.snap.id,'readback-project-mismatch',readbackLoc);
+    const observation = record(reading.readback_observation);
+    let actualArtifactDigest:string|undefined, observedArtifactDigest:string|undefined, actualReadbackDigest:string|undefined;
+    try {
+      if (Array.isArray(reading.artifacts)) actualArtifactDigest = computeReadbackArtifactPayloadSha256(reading.artifacts);
+      if (Array.isArray(observation.artifacts)) observedArtifactDigest = computeReadbackArtifactPayloadSha256(observation.artifacts);
+      actualReadbackDigest = computeReadbackPayloadSha256(reading.readback_observation);
+    } catch { /* invalid payload remains blocked */ }
+    guard(digest(reading.artifact_payload_sha256) && reading.artifact_payload_sha256 === actualArtifactDigest &&
+      reading.artifact_payload_sha256 === observedArtifactDigest &&
+      digest(reading.readback_payload_sha256) && reading.readback_payload_sha256 === actualReadbackDigest &&
+      observation.manifest_path === reading.manifest_path && observation.snapshot_id === reading.snapshot_id,
+      'artifact-payload-digest-mismatch',readbackLoc + '/artifacts');
     for (const entry of Array.isArray(reading.artifacts) ? reading.artifacts : []) {
       const row = record(entry);
       if (!isKind(row.kind) || !token(row.id)) {guard(false,'artifact-row-invalid',`/${label}/artifacts`); continue;}

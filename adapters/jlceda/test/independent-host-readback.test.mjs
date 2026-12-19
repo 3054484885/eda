@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { verifyIndependentHostReadback } from '../build/independent-host-readback.js';
+import { computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback } from '../build/independent-host-readback.js';
 
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -26,19 +26,26 @@ function syntheticChain() {
     {kind:'simulation-file',id:'sch/Sim/Sim.ecfg'}, {kind:'simulation-file',id:'sch/Sim/Case1.esch2'} ];
   const artifacts = scope.map(({kind,id})=>({kind,id,state:'observed',comparison_sha256:kind==='enet'?sha('canonical comparison netlist'):
     kind==='inventory'?sha(JSON.stringify(files)):sha(contents[id])}));
-  const read = {manifest_path,snapshot_id:snapshot.id,artifacts};
+  const readback_observation = {manifest_path,snapshot_id:snapshot.id,capture_id:'capture-1',artifacts:structuredClone(artifacts)};
+  const artifact_payload_sha256=computeReadbackArtifactPayloadSha256(artifacts);
+  const readback_payload_sha256=computeReadbackPayloadSha256(readback_observation);
+  const read = {manifest_path,snapshot_id:snapshot.id,artifacts,artifact_payload_sha256,readback_payload_sha256,readback_observation};
   const labels = ['save','persist','saved_readback','close','exit','freeze','reopen','independent_readback'];
   const steps = Object.fromEntries(labels.map((label,i)=>{
     const run = i<6 ? first : second;
-    return [label,{receipt_id:label,parent_receipt_id:labels[i-1]??null,run_id:run.run_id,pid:run.pid,
-      process_started_ms:run.process_started_ms,observed_ms:i<6?101+i:120+i,receipt_sha256:sha(`synthetic receipt ${label}`),project_root:run.project_root}];
+    const payload={receipt_id:label,parent_receipt_id:labels[i-1]??null,run_id:run.run_id,pid:run.pid,
+      process_started_ms:run.process_started_ms,observed_ms:i<6?101+i:120+i,project_root:run.project_root,
+      ...(label==='saved_readback'||label==='independent_readback'?{artifact_payload_sha256,readback_payload_sha256,manifest_path,snapshot_id:snapshot.id}: {})};
+    return [label,{...payload,receipt_sha256:computeIndependentReadbackReceiptSha256(payload)}];
   }));
-  return {schema_version:1,kind:'independent-host-readback',frozen_manifest_json:manifest,scope,first,second,
+  const input = {schema_version:1,kind:'independent-host-readback',frozen_manifest_json:manifest,scope,first,second,
     save:{...steps.save,result:'saved'},persist:{...steps.persist,result:'ready',pending_documents:[]},
     saved_readback:{...steps.saved_readback,...structuredClone(read)},close:{...steps.close,result:'project-closed'},
     exit:{...steps.exit,result:'exited',exit_code:0,child_tree:'census-complete',remaining_pids:[]},freeze:{...steps.freeze,snapshot},
     reopen:{...steps.reopen,result:'project-opened',input_origin:'post-exit-frozen-copy',frozen_receipt_id:'freeze',input_snapshot:structuredClone(snapshot)},
     independent_readback:{...steps.independent_readback,...structuredClone(read)}};
+  for (const label of labels) input[label].receipt_sha256=computeIndependentReadbackReceiptSha256(input[label]);
+  return input;
 }
 
 function check(message, code, mutate) {
@@ -60,6 +67,7 @@ function removeScope(input,id) {
 test('synthetic lifecycle binds all declared artifacts to the post-exit frozen copy',()=>{
   const input=syntheticChain();
   input.reopen.input_snapshot.files.reverse();
+  input.reopen.receipt_sha256=computeIndependentReadbackReceiptSha256(input.reopen);
   const outcome=verifyIndependentHostReadback(input);
   assert.equal(outcome.state,'consistent-receipts',JSON.stringify(outcome.issues));
   assert.deepEqual(outcome.issues,[]);
@@ -67,6 +75,18 @@ test('synthetic lifecycle binds all declared artifacts to the post-exit frozen c
   assert.equal(outcome.authority,'structural-receipt-correlation-only');
   assert.equal(outcome.source_authenticated,false);
   assert.equal(outcome.engineering_verified,false);
+});
+
+for (const [field,value] of [['id','tampered-id'],['state','unknown'],['comparison_sha256',sha('tampered artifact')]]) {
+  check(`tampered artifact ${field} fails payload digest`, 'artifact-payload-digest-mismatch', x=>{
+    x.independent_readback.artifacts[0][field]=value;
+  });
+}
+check('tampered raw host payload fails payload digest','artifact-payload-digest-mismatch',x=>{
+  x.independent_readback.readback_observation.capture_id='tampered-capture';
+});
+check('tampered receipt field fails receipt digest','receipt-digest-mismatch',x=>{
+  x.independent_readback.artifact_payload_sha256=sha('substituted payload');
 });
 check('missing save','save-not-observed',x=>delete x.save);
 check('documents still waiting to persist','persist-not-confirmed',x=>x.persist.pending_documents.push('A'));

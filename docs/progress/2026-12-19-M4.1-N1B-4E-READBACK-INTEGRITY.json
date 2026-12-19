@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-READBACK-INTEGRITY",
+  "title": "E5 回读范围、回执完整性与目录保护",
+  "date": "2026-12-19",
+  "status": "blocked",
+  "scope": "离线适配器实现和回归；使用注入的测试 driver；没有启动嘉立创 EDA、创建目标工程或迁移模块。",
+  "work_completed": [
+    "规范化 JSON 后重算回执和回读载荷摘要，核对回读对象与回执的绑定。",
+    "由调用方声明工件范围，并核对完整工程清单。保存后与重开后的输出即使一致，缺失指定 ENET 也拒绝。",
+    "启动前检查两次隔离和输出目录均为新目录；创建时拒绝覆盖。测试夹具移动到项目环境指定的 D 盘临时区并注册清理。"
+  ],
+  "problems": [
+    "两次输出一致可能只表示同一份不完整的结果；哈希格式正确也不能证明载荷一致。",
+    "先前失败的 runner 测试留下两个合成夹具；删除命令被执行策略拦截，两个目录保留。",
+    "真实宿主进程树的 D 盘写入隔离和 A1 来源闭包仍未验证。"
+  ],
+  "solutions": [
+    "保留独立运行及完整副本合同；将调用范围和回读覆盖分别校验，显式拒绝旧目录、复用进程和载荷篡改。",
+    "公开代码、测试和可读的阶段摘要；真实工程和原始运行日志留在私有 D 盘。"
+  ],
+  "next_goals": [
+    "继续验证能在启动前限制实际宿主及全部子进程写入的环境，并补齐 A1 来源修订与电气证据。",
+    "门禁满足后，按 E1–E6 规划在完整工程副本上实测，并记录退出状态、逐脚逐网结果和 DRC 变化。"
+  ],
+  "validation": [
+    "npm --prefix adapters/jlceda test：TypeScript 构建成功，861/861 测试通过。",
+    "python -m unittest discover -s tests -v：运行 655 项，652 通过、3 跳过、0 失败。",
+    "真实 E5 独立重开、工程迁移、pin-net、pin-pad 和 DRC 本次均未执行。"
+  ],
+  "remaining_limits": [
+    "摘要只能证明载荷一致，不证明厂商宿主真实性、来源修订权威或工程正确性。",
+    "A1、E5 和 M4.1 均不能关闭。"
+  ],
+  "research_basis": [
+    "落实 M4.1 的证据定位、覆盖与未知保留。目录保护和回执校验属于工程治理，无论文复现主张。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/independent-host-readback.ts", "adapters/jlceda/src/owned-independent-readback-runner.ts", "adapters/jlceda/test/owned-independent-readback-runner.test.mjs", "docs/progress/2026-12-19-M4.1-N1B-4E-A1-ISOLATION-RECHECK.md"]
+}
