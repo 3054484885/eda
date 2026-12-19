@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-LIFECYCLE-GAP",
+  "title": "限定页宿主回读与独立重开缺口",
+  "date": "2026-12-19",
+  "status": "blocked",
+  "scope": "记录一次隔离来源样板只读运行及 E5 缺口；不涉及目标工程创建或写入。",
+  "work_completed": [
+    "记录一份包含 21 个文件的完整输入快照清单；本次新监督运行取得限定原理图页的宿主观察及 ENET 导出。",
+    "宿主退出码为 0；运行后源工程及运行副本的清单分别与基线一致。",
+    "宿主路径与覆盖审查确认离线回放只检查历史回执一致性。"
+  ],
+  "problems": [
+    "现有受控 runner 未执行保存、关闭工程及独立新进程重开回读，E5 未通过。",
+    "来源修订和可独立核验的修订权威缺失，ENET 绑定被阻止，A1 仍 blocked。",
+    "隔离运行缓存及重复输入副本的递归清理被执行环境拒绝，留存待清理。"
+  ],
+  "solutions": [
+    "明确区分限定范围宿主观察、离线回放、真实重开和修订权威；保留失败关闭。",
+    "公开报告仅记录计数、结论和可复核的代码入口；原始工程和回执留在私有环境。"
+  ],
+  "next_goals": [
+    "按嘉立创官方 CLI 指南核对本机版本的文档 save、waitForPersistReady、会话销毁和工程重开能力；使用隔离副本并单独证明新宿主进程与重开的工程身份。",
+    "取得可验证生命周期回执，统计真实运行和各工件的覆盖及缺口；同时查明独立修订权威。",
+    "按 E6 复审 A1；门禁通过前保持无目标写入。"
+  ],
+  "validation": [
+    "本报告覆盖 1 次真实宿主运行：限定页观察 1，进程退出码 0，ENET 导出观察 1，认证绑定 0。",
+    "本次保存、关闭工程、独立新进程重开回读、逐脚逐网、pin-pad 和 DRC 的执行次数均为 0；不是尝试失败次数。"
+  ],
+  "remaining_limits": [
+    "未完成全原理图页、全 PCB 页与仿真文件回读；不推断其缺失或完整。",
+    "来源未认证，工程未验证，未验证四层电源参赛样例；本次仅改阶段记录。",
+    "官方文档所列接口只是候选路径，尚未验证本机版本兼容或独立进程行为。"
+  ],
+  "research_basis": [
+    "DocEDA 对应工程工件与来源定位分层；Hardware Descriptions 对应来源结构与修订分离。本节点仅验证记录边界，不复现论文的抽取能力。",
+    "未运行 MuaLLM、BEIR 或 Lost in the Middle 相关实验，不据此宣称 AI 或检索效果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "scripts/run-scoped-host-export.ps1",
+    "docs/development/scoped-host-export-replay.md",
+    "adapters/jlceda/test/source-revision-witness-strict.test.mjs"
+  ]
+}
