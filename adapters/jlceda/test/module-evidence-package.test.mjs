@@ -88,6 +88,50 @@ test('missing or malformed snapshot id, root hash, and revision are blocked',()=
  }
 });
 
+test('only complete-project identity_scope is accepted at every source location',()=>{
+ const locations=[
+  {path:'/identity_scope',apply:(input,value)=>input.identity_scope=value},
+  {path:'/source_snapshot/identity_scope',apply:(input,value)=>input.source_snapshot.identity_scope=value},
+  {path:'/evidence/candidate/source_snapshot/identity_scope',apply:(input,value)=>input.candidate.source_snapshot.identity_scope=value},
+  {path:'/evidence/netlist/source_snapshot/identity_scope',apply:(input,value)=>input.netlist.source_snapshot.identity_scope=value},
+  {path:'/evidence/ports/source_snapshot/identity_scope',apply:(input,value)=>input.ports.source_snapshot.identity_scope=value},
+ ];
+ for(const {path,apply} of locations){
+  for(const value of ['single-source-document','target-library','unrecognized-scope',null]){
+   const input=fixture();
+   apply(input,value);
+   const result=compileModuleEvidencePackage(input);
+   assert.equal(result.state,'blocked',`${path}=${value}`);
+   assert.ok(result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+  }
+  const input=fixture();
+  apply(input,'complete-project');
+  const result=compileModuleEvidencePackage(input);
+  assert.ok(!result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+ }
+});
+
+test('legacy identities without identity_scope remain accepted by the scope check',()=>{
+ const result=compileModuleEvidencePackage(fixture());
+ assert.ok(!result.blockers.some(b=>b.code==='source-identity-not-complete-project'),JSON.stringify(result.blockers));
+});
+
+test('single-document content identity remains blocked',()=>{
+ for(const [path,apply] of [
+  ['/source_snapshot/identity_kind',input=>input.source_snapshot.identity_kind='source-document-content'],
+  ['/evidence/candidate/source_snapshot/identity_kind',input=>input.candidate.source_snapshot.identity_kind='source-document-content'],
+  ['/evidence/netlist/source_snapshot/identity_kind',input=>input.netlist.source_snapshot.identity_kind='source-document-content'],
+  ['/evidence/ports/source_snapshot/identity_kind',input=>input.ports.source_snapshot.identity_kind='source-document-content'],
+  ['/identity_kind',input=>input.identity_kind='source-document-content'],
+ ]){
+  const input=fixture();
+  apply(input);
+  const result=compileModuleEvidencePackage(input);
+  assert.equal(result.state,'blocked',path);
+  assert.ok(result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+ }
+});
+
 test('candidate and netlist source hashes must agree; a conflict is blocked',()=>{
  const result=compileModuleEvidencePackage(fixture({candidateHash:shaA,netlistHash:shaB}));
  assert.equal(result.state,'blocked');

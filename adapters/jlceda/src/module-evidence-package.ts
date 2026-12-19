@@ -10,6 +10,7 @@ type JsonRecord = Record<string, unknown>;
 
 export type ModuleEvidenceBlockerCode =
   | 'invalid-source-snapshot-identity'
+  | 'source-identity-not-complete-project'
   | 'missing-source-observation-snapshot'
   | 'source-observation-snapshot-mismatch'
   | 'source-export-revision-unverified'
@@ -116,6 +117,14 @@ const clone = <T>(value: T): T => structuredClone(value);
 const validSnapshot = (value: unknown): value is SourceSnapshotIdentity => {
   const row = record(value);
   return !!row && !!nonemptyString(row.snapshot_id) && sha256(row.root_sha256) && !!nonemptyString(row.revision);
+};
+const incompleteProjectIdentityFields = (value: unknown): string[] => {
+  const row = record(value);
+  if (!row) return [];
+  const fields: string[] = [];
+  if (Object.hasOwn(row, 'identity_scope') && row.identity_scope !== 'complete-project') fields.push('identity_scope');
+  if (row.identity_kind === 'source-document-content') fields.push('identity_kind');
+  return fields;
 };
 type AddBlocker = (code: ModuleEvidenceBlockerCode, path: string, detail: string) => void;
 const endpointKey = (component: unknown, pin: unknown) =>
@@ -351,6 +360,20 @@ export function compileModuleEvidencePackage(input: ModuleEvidencePackageInput):
   const blockers: ModuleEvidenceBlocker[] = [];
   const add = (code: ModuleEvidenceBlockerCode, path: string, detail: string) => blockers.push({code, path, detail});
   const snapshot = input.source_snapshot;
+  // A source-document content digest is useful provenance, but it cannot stand
+  // in for the identity of the complete EPRJ3 project and its sibling files.
+  for (const [value, basePath] of [
+    [record(input), ''],
+    [record(snapshot), '/source_snapshot'],
+    [record(candidate?.source_snapshot), '/evidence/candidate/source_snapshot'],
+    [record(netlist?.source_snapshot), '/evidence/netlist/source_snapshot'],
+    [record(ports?.source_snapshot), '/evidence/ports/source_snapshot'],
+  ] as const) {
+    for (const field of incompleteProjectIdentityFields(value)) {
+      add('source-identity-not-complete-project', `${basePath}/${field}`,
+        'Identity scope must explicitly identify a complete EPRJ3 project snapshot.');
+    }
+  }
   if (!validSnapshot(snapshot)) {
     add('invalid-source-snapshot-identity', '/source_snapshot', 'A snapshot id, 64-hex root SHA-256, and immutable revision are required.');
   }

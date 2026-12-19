@@ -29,6 +29,8 @@ export interface DependencyLocator {
 
 export interface DependencyNamespace {
   namespace_id: string;
+  /** Declares whether identity covers a whole project, one source document, or a target library. */
+  identity_scope?: 'complete-project' | 'single-source-document' | 'target-library';
   snapshot_id?: string | null;
   revision?: string | null;
   root_sha256?: string | null;

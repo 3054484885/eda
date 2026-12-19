@@ -472,6 +472,44 @@ function withDevice({footprint='foot',secondMeta=false}={}){
  bytes+=head('FOOTPRINT','foot')+row('PAD','pad',{num:'1'});
  return observeBundle('device.epru',Buffer.from(bytes));
 }
+function withDeviceVariants(){
+ let bytes=alterSource(withDevice(),(d,a,data)=>{
+  if(a.type==='ATTR'&&a.id==='b-device')data.value='device-b';
+  return data;
+ });
+ bytes+=head('DEVICE','device-b')+row('META','meta-b',{attributes:{Symbol:'sym-b',Footprint:'foot-b'}})+
+  head('SYMBOL','sym-b')+row('PART','part-b',{})+head('FOOTPRINT','foot-b')+row('PAD','pad-b',{num:'1'});
+ return observeBundle('device-variants.epru',Buffer.from(bytes));
+}
+test('source module adapts only selected DEVICE roots and keeps target resolution unknown',()=>{
+ const project=withDeviceVariants(),result=run(project);
+ const selectedA=extractSourceModule(project,'p',result,['a']);
+ assert.deepEqual(selectedA.library_dependencies.roots,['device']);
+ assert.ok(!selectedA.library_dependencies.documents.some(x=>x.document.uuid==='device-b'));
+ assert.deepEqual([...new Set(selectedA.library_dependency_projection.inputs.map(x=>x.owner.id))],['device']);
+ assert.equal(selectedA.library_dependencies.issues.length,0);
+ assert.equal(selectedA.library_dependency_projection.observations.length,2);
+ for(const observation of selectedA.library_dependency_projection.observations){
+  assert.equal(observation.resolution.state,'unknown');
+  assert.equal(observation.resolution.target,null);
+  assert.equal(observation.target_namespace,null);
+  assert.equal(observation.coverage.absent_authorized,false);
+ }
+ const selectedB=extractSourceModule(project,'p',result,['b']);
+ assert.deepEqual(selectedB.library_dependencies.roots,['device-b']);
+ assert.deepEqual([...new Set(selectedB.library_dependency_projection.inputs.map(x=>x.owner.id))],['device-b']);
+ assert.ok(!selectedB.library_dependencies.documents.some(x=>x.document.uuid==='device'));
+ const both=extractSourceModule(project,'p',result,['a','b']);
+ assert.deepEqual(both.library_dependencies.roots,['device','device-b']);
+ assert.deepEqual([...new Set(both.library_dependency_projection.inputs.map(x=>x.owner.id))],['device','device-b']);
+});
+test('source module with no observed DEVICE root does not invent dependency or absence',()=>{
+ const project=fixture(),value=extractSourceModule(project,'p',run(project),['a']);
+ assert.deepEqual(value.library_dependency_projection.inputs,[]);
+ assert.deepEqual(value.library_dependency_projection.observations,[]);
+ assert.deepEqual(value.library_dependencies.roots,[]);
+ assert.equal(value.library_dependencies.summary.edges,0);
+});
 test('DEVICE dependencies retain indirect footprint without applying it to the instance',()=>{
  const project=withDevice(),value=extractSourceModule(project,'p',run(project),['a']);
  assert.equal(value.library_documents.length,2);
@@ -547,10 +585,19 @@ test('missing, wrong-type, empty and invalid DEVICE targets remain explicit',()=
   const project=withDevice({footprint}),deps=extractSourceModule(project,'p',run(project),['a']).library_dependencies;
   assert.equal(deps.edges.find(e=>e.key==='Footprint').state,state);
   assert.equal(deps.summary.unresolved_edges,1);
+  const value=extractSourceModule(project,'p',run(project),['a']);
+  const baseline=extractSourceModule(withDevice({footprint}), 'p', run(withDevice({footprint})), ['a']);
+  assert.deepEqual(value.library_claims,baseline.library_claims,
+   'a broken DEVICE dependency does not rewrite component-level library claims');
  }
- const project=withDevice({secondMeta:true}),deps=extractSourceModule(project,'p',run(project),['a']).library_dependencies;
+ const project=withDevice({secondMeta:true}),value=extractSourceModule(project,'p',run(project),['a']);
+ const deps=value.library_dependencies;
  assert.equal(deps.edges.length,4);assert.equal(deps.issues[0].state,'ambiguous-device-metadata');
  assert.equal(deps.summary.unresolved_edges,2);
+ const singleMeta=withDevice(),singleValue=extractSourceModule(singleMeta,'p',run(singleMeta),['a']);
+ const normalizeClaims=claims=>JSON.parse(JSON.stringify(claims,(key,item)=>key==='sha256'?undefined:item));
+ assert.deepEqual(normalizeClaims(value.library_claims),normalizeClaims(singleValue.library_claims),
+  'ambiguous DEVICE metadata does not upgrade or erase component-level library claims');
 });
 test('missing META, invalid attributes and absent keys cannot become a complete dependency claim',()=>{
  for(const [suffix,state] of [['','missing-device-metadata'],[row('META','m',{attributes:null}),'invalid-device-attributes'],[row('META','m',{attributes:{}}),'missing-Symbol']]){

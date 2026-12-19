@@ -3,7 +3,7 @@ import {sourceBindings,type BoundProject} from './source-context.js';
 import {prepareSourceEndpoints} from './source-endpoints.js';
 import {observeSourceContacts} from './source-contacts.js';
 import type {SourceAtom} from './source-snapshot.js';
-import {observeLibraryDependencies} from './source-library-dependencies.js';
+import {adaptSourceLibraryDependencies} from './source-library-dependency-adapter.js';
 import {observeModulePackages} from './source-module-package.js';
 import type {PackageWitnessInput} from './source-package-witness.js';
 
@@ -52,12 +52,15 @@ export function extractSourceModule(project:BoundProject,pageUuid:string,result:
  const libraries=binding.observation.documents.filter(d=>libraryKeys.has(d.uuid)).map(d=>({
   source:{path:binding.path,sha256:binding.observation.source.sha256,document_uuid:d.uuid,document_type:d.doc_type,line:d.start_line},
   document:d,dependency_closure:'not-verified'}));
+ const selectedDeviceRoots=[...new Set(libraryClaims.filter(c=>c.key==='Device').flatMap(c=>c.claims.filter(x=>x.state==='observed'&&typeof x.value==='string').map(x=>x.value as string)))];
+ const dependencyAdaptation=adaptSourceLibraryDependencies(binding,selectedDeviceRoots);
+ const {source_observation:libraryDependencies,...libraryDependencyProjection}=dependencyAdaptation;
  const selectedAtomIds=new Set(components.flatMap(c=>[c.atom.id,...c.atom.attributes.map(a=>a.id),...c.instance_pin_attributes.map(a=>a.id)]));
  const assignedAtomIds=new Set([...selectedAtomIds,...groups.flatMap(g=>g.atoms.map(x=>x.atom.id))]);
  return {schema_version:1,kind:'jlceda-source-module-selection',selection:{...preparation.selection,component_ids:[...selected].sort()},
   components,component_atoms:doc.atoms.filter(a=>selectedAtomIds.has(a.id)).map(a=>({source:locate(a),atom:a})),
   library_claims:libraryClaims,library_documents:libraries,pins:selectedPins,wire_context:groups,
-  library_dependencies:observeLibraryDependencies(binding,[...libraryKeys]),
+  library_dependencies:libraryDependencies,library_dependency_projection:libraryDependencyProjection,
   package_candidates:observeModulePackages(project,binding,pageUuid,[...selected],packageWitnesses),
   potential_boundary_intersections:contacts.cross_group_intersections?.filter(x=>touched.has(x.a_group)||touched.has(x.b_group))??null,
   same_name_context:contacts.same_name_groups.filter(g=>g.groups.some(id=>touched.has(id))),
