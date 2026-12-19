@@ -1,19 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
-import {join} from 'node:path';
+import {mkdtemp, mkdir, realpath, writeFile, rm} from 'node:fs/promises';
+import {dirname, join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {runIndependentHostReadback} from '../build/owned-independent-readback-runner.js';
+
+const windowsFixture = {skip: process.platform !== 'win32' && 'requires Windows and a D: project temp directory'};
+
+async function fixtureRoot(t, label) {
+  const temp = await realpath(tmpdir());
+  assert.match(temp, /^D:\\/i, 'load scripts/project-env.ps1 before running this test');
+  const projectTemp = fileURLToPath(new URL('../../../.runtime/tmp', import.meta.url));
+  assert.equal(temp.toLowerCase(), projectTemp.toLowerCase(), 'load scripts/project-env.ps1 for this worktree');
+  const root = await mkdtemp(join(temp, label));
+  t.after(async () => {
+    const resolved = await realpath(root);
+    assert.equal(resolved.toLowerCase(), root.toLowerCase());
+    assert.equal(dirname(resolved).toLowerCase(), temp.toLowerCase());
+    await rm(resolved, {recursive: true, force: true});
+  });
+  return root;
+}
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const inventoryHash=files=>sha(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,b])=>({path,bytes:b.byteLength,sha256:sha(b)}))));
 
 const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
 
-for (const omitEnet of [false,true]) test(omitEnet ? 'runner rejects matching outputs that omit requested ENET' : 'runner creates two isolated lifecycle runs and a verifier-ready evidence package', async t=>{
-  const root=await mkdtemp('D:\\gptwork\\m41-e5-runner-');
-  t.after(()=>rm(root,{recursive:true,force:true}));
+for (const omitEnet of [false,true]) test(omitEnet ? 'runner rejects matching outputs that omit requested ENET' : 'runner creates two isolated lifecycle runs and a verifier-ready evidence package', windowsFixture, async t=>{
+  const root=await fixtureRoot(t,'m41-e5-runner-');
   const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
   await mkdir(join(source,'sch','Main'),{recursive:true}); await mkdir(join(source,'pcb'),{recursive:true});
   const manifest=JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},sheets:{p:{uuid:'p',schematic_uuid:'s',title:'Page'}},pcbs:{c:{uuid:'c',title:'Power',board:'b'}},panels:{}}});
@@ -32,18 +49,16 @@ for (const omitEnet of [false,true]) test(omitEnet ? 'runner rejects matching ou
   assert.equal(result.verification.source_authenticated,false);
 });
 
-test('runner rejects a driver that reuses the first process', async t=>{
-  const root=await mkdtemp('D:\\gptwork\\m41-e5-runner-fail-'); const source=join(root,'source');
-  t.after(()=>rm(root,{recursive:true,force:true}));
+test('runner rejects a driver that reuses the first process', windowsFixture, async t=>{
+  const root=await fixtureRoot(t,'m41-e5-runner-fail-'); const source=join(root,'source');
   await mkdir(join(source,'sch','Main'),{recursive:true}); await mkdir(join(source,'pcb'),{recursive:true});
   await writeFile(join(source,'Power.eprj3'),JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},sheets:{p:{uuid:'p',schematic_uuid:'s',title:'Page'}},pcbs:{c:{uuid:'c',title:'Power',board:'b'}},panels:{}}})); await writeFile(join(source,'sch','Main','Main.ecfg'),'x'); await writeFile(join(source,'sch','Main','Page.esch2'),'x'); await writeFile(join(source,'pcb','Power.epcb2'),'x');
   const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot})=>({run_id:runId,pid:77,process_started_ms:100,isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>({result:'project-closed'}),waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>({manifest_path:'Power.eprj3',snapshot_id:'frozen',artifacts:[]}),dispose:async()=>{}})};
   await assert.rejects(()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:join(root,'a'),secondIsolationRoot:join(root,'b'),outputRoot:join(root,'out'),driver}),/Second process is not independent/);
 });
 
-test('runner rejects an existing second isolation root before starting either host', async t=>{
-  const root=await mkdtemp(join(tmpdir(),'m41-e5-runner-preflight-'));
-  t.after(()=>rm(root,{recursive:true,force:true}));
+test('runner rejects an existing second isolation root before starting either host', windowsFixture, async t=>{
+  const root=await fixtureRoot(t,'m41-e5-runner-preflight-');
   const source=join(root,'source'), second=join(root,'second');
   await mkdir(source); await mkdir(second);
   const driver={preflight:async()=>{},start:async()=>assert.fail('host start was called')};
