@@ -86,3 +86,53 @@ export function digestCrossRunAudit(value: unknown) {
   const bytes = Buffer.from(JSON.stringify(value), 'utf8');
   return createHash('sha256').update(bytes).digest('hex');
 }
+
+export type DriftExplanation = {
+  field: string;
+  reason: 'supervisor-path-derived-project-identity' | 'epro2-runtime-fields' | 'enet-project-id' | 'page-dochead-runtime-fields';
+  evidence: string[];
+};
+
+const EXPLANATION_RULES: Readonly<Record<string, DriftExplanation['reason']>> = {
+  host_project_uuid: 'supervisor-path-derived-project-identity',
+  archive_sha256: 'epro2-runtime-fields',
+  enet_sha256: 'enet-project-id',
+  page_source_sha256: 'page-dochead-runtime-fields',
+};
+
+/**
+ * Attach a bounded root-cause explanation to a blocked cross-run audit.
+ * Explanation never authorizes cross-run binding, revision identity, or EDA writes.
+ */
+export function explainCrossRunDrift(auditInput: unknown, explanationsInput: unknown) {
+  const audit = object(auditInput) ? auditInput : null;
+  if (!audit || audit.kind !== 'jlceda-cross-run-drift-audit' || !Array.isArray(audit.blockers))
+    throw new Error('Invalid cross-run drift audit');
+  if (!Array.isArray(explanationsInput) || explanationsInput.length === 0)
+    throw new Error('At least one drift explanation is required');
+  const explanations = explanationsInput.map((entry, index) => {
+    if (!object(entry) || typeof entry.field !== 'string' || typeof entry.reason !== 'string' || !Array.isArray(entry.evidence) || entry.evidence.length === 0 ||
+        entry.evidence.some(value => typeof value !== 'string' || value.length === 0) || EXPLANATION_RULES[entry.field] !== entry.reason)
+      throw new Error(`Invalid drift explanation at index ${index}`);
+    return { field: entry.field, reason: entry.reason, evidence: [...entry.evidence] };
+  });
+  const driftFields = audit.blockers.map(item => object(item) ? item.field : null).filter((field): field is string => typeof field === 'string');
+  const explainedFields = new Set(explanations.map(item => item.field));
+  const complete = driftFields.length > 0 && driftFields.every(field => explainedFields.has(field));
+  return {
+    schema_version: 1,
+    kind: 'jlceda-cross-run-explained-drift-audit',
+    status: complete ? 'explained-drift-but-revision-unknown' : 'blocked',
+    cross_run_binding: 'rejected',
+    revision_authority: 'unknown',
+    engineering_verified: false,
+    explained_fields: explanations,
+    unexplained_fields: driftFields.filter(field => !explainedFields.has(field)),
+    source_audit: audit,
+    limits: [
+      'Explanations are bounded observations about serializer or supervisor behavior; they do not rewrite source bytes or artifact hashes.',
+      'A path-derived project identity is a run binding, not a project revision witness.',
+      'Explained drift still requires save, close/reopen, independent fresh-process readback and a host/project revision authority before A1 can pass.',
+    ],
+  } as const;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {auditCrossRunDrift, digestCrossRunAudit} from '../build/cross-run-drift-audit.js';
+import {auditCrossRunDrift, digestCrossRunAudit, explainCrossRunDrift} from '../build/cross-run-drift-audit.js';
 
 const sha = (char) => char.repeat(64);
 const observation = (suffix, project, archive, enet, pageSource) => ({
@@ -56,4 +56,36 @@ test('audit digest is deterministic', () => {
     observation('b', 'project-b', sha('e'), sha('f'), sha('a')),
   );
   assert.equal(digestCrossRunAudit(result), digestCrossRunAudit(structuredClone(result)));
+});
+
+
+test('records fully explained serializer drift without accepting a revision', () => {
+  const audit = auditCrossRunDrift(
+    observation('a', 'project-a', sha('b'), sha('c'), sha('d')),
+    observation('b', 'project-b', sha('e'), sha('f'), sha('a')),
+  );
+  const explained = explainCrossRunDrift(audit, [
+    {field: 'host_project_uuid', reason: 'supervisor-path-derived-project-identity', evidence: ['run_manifest.inputRoot']},
+    {field: 'archive_sha256', reason: 'epro2-runtime-fields', evidence: ['epro2.project2.json', 'epro2.epru.DOCHEAD']},
+    {field: 'enet_sha256', reason: 'enet-project-id', evidence: ['enet.projectId']},
+    {field: 'page_source_sha256', reason: 'page-dochead-runtime-fields', evidence: ['page-source.DOCHEAD']},
+  ]);
+  assert.equal(explained.status, 'explained-drift-but-revision-unknown');
+  assert.equal(explained.cross_run_binding, 'rejected');
+  assert.equal(explained.revision_authority, 'unknown');
+  assert.equal(explained.engineering_verified, false);
+  assert.deepEqual(explained.unexplained_fields, []);
+});
+
+test('keeps unexplained drift blocked and rejects invalid explanation reasons', () => {
+  const audit = auditCrossRunDrift(
+    observation('a', 'project-a', sha('b'), sha('c'), sha('d')),
+    observation('b', 'project-b', sha('e'), sha('f'), sha('a')),
+  );
+  const explained = explainCrossRunDrift(audit, [
+    {field: 'host_project_uuid', reason: 'supervisor-path-derived-project-identity', evidence: ['run_manifest.inputRoot']},
+  ]);
+  assert.equal(explained.status, 'blocked');
+  assert.deepEqual(explained.unexplained_fields, ['archive_sha256', 'enet_sha256', 'page_source_sha256']);
+  assert.throws(() => explainCrossRunDrift(audit, [{field: 'archive_sha256', reason: 'enet-project-id', evidence: ['bad']}]), /Invalid drift explanation/);
 });
