@@ -90,13 +90,17 @@ def validate_report(report: object, root: Path) -> dict:
         raise FeedbackError("unsupported status")
     for field in LIST_FIELDS:
         values = report[field]
-        if not isinstance(values, list) or not values or any(
+        allow_empty_evidence = field == "evidence_refs" and report["status"] in {"in_progress", "blocked"}
+        if not isinstance(values, list) or (not values and not allow_empty_evidence) or any(
             not isinstance(item, str) or not item.strip() for item in values
         ):
             raise FeedbackError(f"{field} must be a nonempty array of nonempty strings")
     for field in ("architecture_refs", "evidence_refs"):
         for reference in report[field]:
             checked_reference(root, reference)
+    if not report["evidence_refs"] and report["status"] in {"in_progress", "blocked"}:
+        if not any("无公开证据" in item or "公开证据" in item for item in report["remaining_limits"]):
+            raise FeedbackError("empty evidence_refs requires an explicit public-evidence limitation")
     if report["status"] == "completed" and all(
         PENDING.match(item.strip()) for item in report["validation"]
     ):
@@ -114,6 +118,8 @@ def render_report(report: dict) -> str:
     ]
     for field, heading in HEADINGS:
         lines.extend((f"## {heading}", ""))
+        if field == "evidence_refs" and not report[field]:
+            lines.append("- （无公开证据入口；原始运行材料保留在私有本地存储，未随仓库发布。）")
         for value in report[field]:
             if field in {"architecture_refs", "evidence_refs"}:
                 # Only paths already validated against the root reach this view.

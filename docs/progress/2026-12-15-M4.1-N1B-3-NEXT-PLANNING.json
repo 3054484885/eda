@@ -59,7 +59,6 @@
   ],
   "evidence_refs": [
     "docs/progress/2026-12-15-M4.1-NEXT-STAGE-PLAN.json",
-    "docs/progress/2026-12-15-M4.1-N1B-HOST-EXPORT-BINDING-HARDENING.md",
-    ".runtime/m41-ra6e2-scoped-04/input/project/RA6E2.eprj3"
+    "docs/progress/2026-12-15-M4.1-N1B-HOST-EXPORT-BINDING-HARDENING.md"
   ]
 }

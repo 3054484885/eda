@@ -40,10 +40,6 @@
   "evidence_refs": [
     "docs/eda/project-intake-v1.md",
     "docs/eda/host-connector-preflight-v1.md",
-    ".runtime/same-project-research-20261212/tree.json",
-    ".runtime/same-project-research-20261212/source.epro2",
-    ".runtime/same-project-research-20261212/source.epru",
-    ".runtime/same-project-analysis-20261212/module-historical-export.enet",
     "docs/progress/2026-12-17-M4.1-N1B-4E9-CONNECTOR-CLI-PREFLIGHT.md",
     "docs/progress/2026-12-17-M4.1-N1B-4E10-BASELINE-TEST-AUDIT.md"
   ],

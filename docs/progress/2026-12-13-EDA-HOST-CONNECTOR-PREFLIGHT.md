@@ -59,7 +59,6 @@
 - [docs/progress/2026-12-13-EDA-CONTENT-WRITE-PLAN.json](../../docs/progress/2026-12-13-EDA-CONTENT-WRITE-PLAN.json)
 - [docs/progress/2026-12-13-EDA-HOST-WRITE.json](../../docs/progress/2026-12-13-EDA-HOST-WRITE.json)
 - [docs/eda/WRITE-SURFACE-AUDIT.md](../../docs/eda/WRITE-SURFACE-AUDIT.md)
-- [.runtime/edge-host-20261212/host-observation.json](../../.runtime/edge-host-20261212/host-observation.json)
 
 ## 下一目标
 

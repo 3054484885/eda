@@ -6,7 +6,7 @@ import {prepareModulePorts} from '../build/source-module-ports.js';
 const shaA='a'.repeat(64), shaB='b'.repeat(64);
 const source=(hash=shaA,id='atom')=>({path:'sch/Schematic1/P1.esch2',sha256:hash,document_uuid:'page-1',document_type:'SCH_PAGE',line:10,atom_id:id});
 const pinPointer=(component,number)=>`/components/exp-${component}/pinInfoMap/${number}`;
-const knownSnapshot={snapshot_id:'snap-1',root_sha256:'c'.repeat(64),revision:'commit:abc123'};
+const knownSnapshot={identity_scope:'complete-project',snapshot_id:'snap-1',root_sha256:'c'.repeat(64),revision:'commit:abc123'};
 function fixture({componentIds=['R1','U1'],pins=['1','1','2'],nets=['internal-net-candidate','boundary-port-candidate'],candidateHash=shaA,netlistHash=shaA,snapshot=knownSnapshot,candidateComponents=componentIds}={}){
  const components=componentIds.map(id=>({atom:{id},source:source(netlistHash,id)}));
  const netName=i=>i<2?'N_INT':'N_BOUNDARY';
@@ -28,7 +28,7 @@ function fixture({componentIds=['R1','U1'],pins=['1','1','2'],nets=['internal-ne
  const candidate={schema_version:1,kind:'jlceda-source-module-candidate-discovery',source_snapshot:structuredClone(knownSnapshot),selection:{page_uuid:'page-1',component_ids:componentIds},candidates:[{candidate_id:'candidate-1',selection:{page_uuid:'page-1',component_ids:candidateComponents},components:candidateRows}],conflicts:[],unknowns:[]};
  const netlist={schema_version:1,kind:'jlceda-source-module-netlist-candidates',source_snapshot:structuredClone(knownSnapshot),module:{selection:{page_uuid:'page-1',component_ids:componentIds},components,package_candidates:{components:[]},summary:{}},selections,pin_mappings:pinMappings,export_subgraph:{nets:graphNets,unconnected_pins:[]},export_source:{sha256:shaB,provenance:'caller-supplied-not-authenticated',freshness:'not-verified'},summary:{},conflicts:[],unknowns:[]};
  const ports={...structuredClone(prepareModulePorts(netlist)),source_snapshot:structuredClone(knownSnapshot)};
- return {source_snapshot:structuredClone(snapshot),candidate,netlist,ports};
+ return {identity_scope:'complete-project',source_snapshot:structuredClone(snapshot),candidate,netlist,ports};
 }
 const has=(result,code)=>result.blockers.some((b)=>b.code===code);
 
@@ -111,9 +111,21 @@ test('only complete-project identity_scope is accepted at every source location'
  }
 });
 
-test('legacy identities without identity_scope remain accepted by the scope check',()=>{
- const result=compileModuleEvidencePackage(fixture());
- assert.ok(!result.blockers.some(b=>b.code==='source-identity-not-complete-project'),JSON.stringify(result.blockers));
+test('missing identity_scope at any project identity location blocks admission',()=>{
+ const locations=[
+  {path:'/identity_scope',remove:input=>delete input.identity_scope},
+  {path:'/source_snapshot/identity_scope',remove:input=>delete input.source_snapshot.identity_scope},
+  {path:'/evidence/candidate/source_snapshot/identity_scope',remove:input=>delete input.candidate.source_snapshot.identity_scope},
+  {path:'/evidence/netlist/source_snapshot/identity_scope',remove:input=>delete input.netlist.source_snapshot.identity_scope},
+  {path:'/evidence/ports/source_snapshot/identity_scope',remove:input=>delete input.ports.source_snapshot.identity_scope},
+ ];
+ for(const {path,remove} of locations){
+  const input=fixture();
+  remove(input);
+  const result=compileModuleEvidencePackage(input);
+  assert.equal(result.state,'blocked',path);
+  assert.ok(result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+ }
 });
 
 test('single-document content identity remains blocked',()=>{

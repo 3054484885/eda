@@ -57,11 +57,7 @@
   ],
   "evidence_refs": [
     "docs/progress/2026-12-16-M4.1-N1B-4E1-REVISION-AUTHORITY-COVERAGE.json",
-    "docs/progress/2026-12-16-M4.1-N1B-4E-REAL-HOST-RECEIPT-PLAN.json",
-    ".runtime/scoped-host-n1b3-final-20261216/supervisor-result.json",
-    ".runtime/scoped-host-n1b3-final-20261216/host-export-result.json",
-    ".runtime/scoped-host-n1b3-final-20261216/probe-result.json",
-    ".runtime/scoped-host-n1b3-final-20261216/launch.json"
+    "docs/progress/2026-12-16-M4.1-N1B-4E-REAL-HOST-RECEIPT-PLAN.json"
   ],
   "next_goals": [
     "固定4.1.128运行副本并执行一次新的只读host probe，记录宿主、工程、页、板和工件字段的完整键集合。",

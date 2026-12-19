@@ -26,7 +26,8 @@
   ],
   "remaining_limits": [
     "A1.4 严格门禁仍 blocked_by_footprint_and_scope_evidence。",
-    "未执行 EDA 写入、跨工程迁移、新进程回读或 DRC/ERC。"
+    "未执行 EDA 写入、跨工程迁移、新进程回读或 DRC/ERC。",
+    "无公开证据入口；原始运行材料属于私有 .runtime 产物，未随仓库发布，不能用架构或合同文件替代运行证据。"
   ],
   "research_basis": [
     "DocEDA 的分层表示原则用于区分逻辑器件、单元、引脚和拓扑。",
@@ -36,10 +37,7 @@
     "docs/architecture/m4.1-cross-project-module-readback.md",
     "docs/architecture/m4.1-next-work-package-plan.md"
   ],
-  "evidence_refs": [
-    ".runtime/m41-ra6e2-scoped-04/scoped-endpoint-census.json",
-    ".runtime/m41-ra6e2-scoped-04/independent-replay.json"
-  ],
+  "evidence_refs": [],
   "next_goals": [
     "补齐封装来源 locator 与工程修订绑定。",
     "获得全工程页覆盖证据后再升级 A1.4。"

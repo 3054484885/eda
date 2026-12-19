@@ -34,7 +34,8 @@
   "remaining_limits": [
     "M4.1-A1/N1 仍 blocked；本节点只完成真实回放和审计，不关闭来源闭包门禁。",
     "没有取得独立 revision authority；不能把 manifest/DOCHEAD 数值差异直接标为损坏或可忽略。",
-    "没有完成目标工程写入、保存关闭、独立进程 fresh readback、逐脚逐网、DRC/ERC、仿真或四层电源案例。"
+    "没有完成目标工程写入、保存关闭、独立进程 fresh readback、逐脚逐网、DRC/ERC、仿真或四层电源案例。",
+    "无公开证据入口；原始运行材料属于私有 .runtime 产物，未随仓库发布，不能用架构或合同文件替代运行证据。"
   ],
   "research_basis": [
     "DocEDA：将文档、图形/拓扑、来源定位与证据回链分层；本节点验证 revision/source locator 证据边界。",
@@ -49,17 +50,7 @@
     "docs/knowledge/architecture.md",
     "docs/development/governance.md"
   ],
-  "evidence_refs": [
-    ".runtime/m41-n1-live-20261215/revision-witness-readback.json",
-    ".runtime/m41-ra6e2-scoped-04/input/project/RA6E2.eprj3",
-    ".runtime/m41-ra6e2-scoped-04/input/project/sch/Schematic1/Schematic1.ecfg",
-    ".runtime/m41-ra6e2-scoped-04/input/project/sch/Schematic2/Schematic2.ecfg",
-    ".runtime/m41-ra6e2-scoped-04/editor-observation.json",
-    ".runtime/m41-ra6e2-scoped-04/lifecycle-observation.json",
-    ".runtime/m41-ra6e2-scoped-04/probe-result.json",
-    ".runtime/m41-ra6e2-scoped-04/pre-launch-source-inventory.json",
-    ".runtime/m41-a1-pad-enet-audit-20261215/RA6E2-observed.enet"
-  ],
+  "evidence_refs": [],
   "next_goals": [
     "N1-B-2：在新鲜嘉立创 EDA 宿主同一运行中记录 source snapshot、manifest/inventory digest、export receipt、ENET SHA、page/board UUID 和 host session/engine tuple。",
     "N1-B-3：确定两个 .ecfg tuple mismatch 是字段语义差异、stale config、entry 对象错配还是实际 source revision mismatch；所有分支都要有证据或保留 unknown。",

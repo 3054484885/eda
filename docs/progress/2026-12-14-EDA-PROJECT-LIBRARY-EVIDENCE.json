@@ -86,8 +86,7 @@
     "docs/eda/project-library-evidence-v1.md",
     "adapters/jlceda/src/epru-semantic.ts",
     "adapters/jlceda/test/epru-semantic.test.mjs",
-    "scripts/cross_process_evidence.py",
-    ".runtime/lceda-4128-library-import-67/epru-cross-process-evidence.json"
+    "scripts/cross_process_evidence.py"
   ],
   "next_goals": [
     "导入真实立创开源社区四层电源项目，执行完整snapshot-project和独立工程清单核对；随后提取电源模块、参考电路、器件、引脚、网络与PCB模块。",

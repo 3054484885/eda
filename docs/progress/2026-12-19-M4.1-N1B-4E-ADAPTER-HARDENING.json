@@ -8,18 +8,18 @@
   "work_completed": [
     "新增来源库依赖适配器，将 DEVICE 对 SYMBOL/FOOTPRINT 的引用与原始文档路径、摘要、行号和 JSON 字段定位关联。",
     "依赖观察保留 source-document-content / single-source-document 身份；目标解析、缺少引用、空引用和损坏引用均保持 unknown 或显式问题，不授权 absence 或 engineering_verified。",
-    "模块证据包在根身份、source_snapshot 及 candidate/netlist/ports 来源快照处拒绝显式声明为非 complete-project 的身份范围。"
+    "模块证据包在根身份、source_snapshot 及 candidate/netlist/ports 来源快照处拒绝缺失或非 complete-project 的身份范围声明。"
   ],
   "problems": [
-    "完整项目身份范围检查只拦截显式声明的非完整范围；旧数据省略 identity_scope 时保留兼容，但整体证据包仍受独立修订见证门禁约束。",
+    "此前兼容路径允许省略 identity_scope；本轮将该缺失改为阻塞，身份范围声明仍不能代替独立修订见证。",
     "现有真实宿主回读没有提供可独立核验的来源工程、原理图页、PCB 页与 ENET 同修订权威；该准入 blocker 仍未解除。",
     "隔离公开工作树的仓库全量阶段反馈检查被 2026-12-12-PCB-ROUTES.json 对 .runtime/pcb-route-move.json 的历史引用阻断；该运行文件属于本地私有回放产物。"
   ],
   "solutions": [
-    "明确区分单文档内容身份和完整 EPRJ3 项目身份，并将非完整身份转换为定位明确的 blocker。",
+    "明确区分单文档内容身份和完整 EPRJ3 项目身份，并将缺失或非完整身份转换为定位明确的 blocker。",
     "保持未解析依赖与缺失证据为 unknown/blocked；不从相同 UUID、摘要或声明推导工程验证。",
     "将宿主操作按 M4.1-N1-B-4E 计划限制为来源闭包准入范围，A1 关闭前不执行目标工程迁移写入。",
-    "只验证并渲染当前阶段报告；保留原始回放证据在私有工作区，公开提交不添加该运行文件或伪造替代件，并在本阶段反馈中如实记录全量检查失败。",
+    "更新历史公开路线报告，移除已清理私有运行文件的不可达引用；将该报告改为明确说明私有证据未公开，不伪造替代件。",
     "补充最终 extractSourceModule 投影断言，确保依赖缺陷只产生显式问题，不改变组件级 library_claims。"
   ],
   "next_goals": [
@@ -28,12 +28,11 @@
     "A1 未关闭前继续禁止进入目标库依赖闭包和目标工程写入。"
   ],
   "validation": [
-    "npm test --prefix adapters/jlceda：815 项通过、0 失败、0 跳过；在隔离发布工作树运行，退出码 0。",
-    "python -m unittest discover -s tests -v：653 项通过、3 项因测试账户无符号链接创建权限而跳过、0 失败；按 scripts/project-env.ps1 配置，在隔离发布工作树运行，退出码 0。",
+    "npm test --prefix adapters/jlceda：821 项通过、0 失败、0 跳过；在隔离 D 盘工作树运行，退出码 0。",
+    "python -m unittest discover -s tests -v：655 项通过、3 项跳过、0 失败；其中符号链接测试受文件系统限制、ngspice47 未安装；按 scripts/project-env.ps1 配置，在隔离 D 盘工作树运行，退出码 0。",
     "新增端到端来源依赖投影断言：缺失、错类型、空值、无效引用及 META 歧义不会改写 library_claims，未解析目标仍为 unknown。",
-    "目标阶段报告通过 stage_feedback.py render 结构校验并生成对应 Markdown。",
-    "仓库全量 stage_feedback.py check 未通过：历史报告 docs/progress/2026-12-12-PCB-ROUTES.json 引用未发布的私有运行文件 .runtime/pcb-route-move.json；没有将本地运行证据复制进公开树。",
-    "git diff --check 通过；远端分支身份核验显示本分支 HEAD 与 origin/agent/llm-provider-foundation 当前均为 32486e50。"
+    "目标阶段报告通过 stage_feedback.py render 结构校验并生成对应 Markdown；stage_feedback.py check 曾被历史私有 .runtime 引用阻断；本轮已移除不可公开引用并重新执行检查。",
+    "git diff --check 通过；已检查待发布变更清单，仅包含适配器代码、测试和阶段记录，不含许可 PDF、EPRJ3、ENET、knowledge 对象/记录、缓存或私有 runtime 回执。"
   ],
   "remaining_limits": [
     "M4.1 仍未完成：尚无已验证的独立同修订 revision witness、目标工程多器件写入、保存关闭重开、独立进程逐脚逐网与 pin-net/pin-pad 核验，也没有 DRC 基线及变化解释。",
@@ -56,6 +55,7 @@
     "adapters/jlceda/src/module-evidence-package.ts",
     "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
     "adapters/jlceda/test/module-evidence-package.test.mjs",
+    "adapters/jlceda/test/module-evidence-package.types.ts",
     "adapters/jlceda/test/source-module.test.mjs"
   ]
 }

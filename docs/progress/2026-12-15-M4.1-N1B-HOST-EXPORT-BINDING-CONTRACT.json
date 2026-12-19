@@ -54,8 +54,7 @@
   "evidence_refs": [
     "adapters/jlceda/src/source-revision-witness.ts",
     "adapters/jlceda/test/source-revision-witness.test.mjs",
-    "docs/progress/2026-12-15-M4.1-N1B-RA6E2-REVISION-TUPLE-READBACK.json",
-    ".runtime/m41-ra6e2-scoped-04/input/project/RA6E2.eprj3"
+    "docs/progress/2026-12-15-M4.1-N1B-RA6E2-REVISION-TUPLE-READBACK.json"
   ],
   "next_goals": [
     "N1-B-3：在新鲜嘉立创 EDA 宿主同一运行中取得真实 export receipt，并绑定 source snapshot、manifest/inventory、ENET、page/board UUID 与 host session/engine tuple。",

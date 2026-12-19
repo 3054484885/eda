@@ -25,7 +25,7 @@
 ## 验证记录
 
 - TypeScript 编译通过；Node 229 项通过；Python 586 项通过，ngspice47 缺失跳过 1 项。
-- 真实工程输出 .runtime/pcb-route-move.json 合法，15 个网络均以 external-pads 拒绝，未发生宿主写入。
+- 真实工程运行曾生成私有路线候选报告，15 个网络均以 external-pads 拒绝，未发生宿主写入；原始运行文件未进入公开仓库，不能作为当前公开证据入口。
 
 ## 未覆盖范围与限制
 
@@ -34,6 +34,7 @@
 - connectivity=not-verified
 - host_write=not-run
 - 未完成嘉立创专业版保存重开、保锁回读、重铺铜和 DRC。
+- 真实运行路线报告属于私有回放产物，已清理且不纳入公开 Git；当前阶段只能依据代码合同和公开记录复查。
 
 ## 论文依据及方法边界
 
@@ -49,7 +50,6 @@
 - [adapters/jlceda/src/pcb-route-plan.ts](../../adapters/jlceda/src/pcb-route-plan.ts)
 - [adapters/jlceda/src/source-pcb-centers-cli.ts](../../adapters/jlceda/src/source-pcb-centers-cli.ts)
 - [adapters/jlceda/test/source-pcb-centers.test.mjs](../../adapters/jlceda/test/source-pcb-centers.test.mjs)
-- [.runtime/pcb-route-move.json](../../.runtime/pcb-route-move.json)
 
 ## 下一目标
 

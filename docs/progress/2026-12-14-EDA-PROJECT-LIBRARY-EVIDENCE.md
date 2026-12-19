@@ -96,7 +96,6 @@
 - [adapters/jlceda/src/epru-semantic.ts](../../adapters/jlceda/src/epru-semantic.ts)
 - [adapters/jlceda/test/epru-semantic.test.mjs](../../adapters/jlceda/test/epru-semantic.test.mjs)
 - [scripts/cross_process_evidence.py](../../scripts/cross_process_evidence.py)
-- [.runtime/lceda-4128-library-import-67/epru-cross-process-evidence.json](../../.runtime/lceda-4128-library-import-67/epru-cross-process-evidence.json)
 
 ## 下一目标
 

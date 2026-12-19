@@ -52,8 +52,7 @@
     "adapters/jlceda/test/source-revision-witness.test.mjs",
     "adapters/jlceda/src/owned-page-read.cts",
     "adapters/jlceda/src/owned-editor-probe.cts",
-    "adapters/jlceda/src/owned-assembly-launch.ts",
-    ".runtime/m41-ra6e2-scoped-04/scoped-endpoint-selection.json"
+    "adapters/jlceda/src/owned-assembly-launch.ts"
   ],
   "next_goals": [
     "N1-B-3：将 produceHostExportReceipt() 接入 fresh owned page-read supervisor，在同次宿主运行中落盘正式 receipt。",

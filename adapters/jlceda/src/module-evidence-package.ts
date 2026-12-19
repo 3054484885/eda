@@ -32,6 +32,8 @@ export type ModuleEvidenceBlockerCode =
   | 'source-unknowns-present';
 
 export interface SourceSnapshotIdentity {
+  /** Explicitly identifies the snapshot as the complete EPRJ3 project. */
+  identity_scope: 'complete-project';
   /** Stable ID assigned by snapshot-project, when available. */
   snapshot_id: string;
   /** SHA-256 of the complete EPRJ3 project snapshot manifest/root. */
@@ -41,6 +43,8 @@ export interface SourceSnapshotIdentity {
 }
 
 export interface ModuleEvidencePackageInput {
+  /** Explicitly identifies the package input as a complete EPRJ3 project. */
+  identity_scope: 'complete-project';
   source_snapshot: SourceSnapshotIdentity;
   /** Existing output of discoverSourceModuleCandidates. */
   candidate: unknown;
@@ -122,7 +126,7 @@ const incompleteProjectIdentityFields = (value: unknown): string[] => {
   const row = record(value);
   if (!row) return [];
   const fields: string[] = [];
-  if (Object.hasOwn(row, 'identity_scope') && row.identity_scope !== 'complete-project') fields.push('identity_scope');
+  if (row.identity_scope !== 'complete-project') fields.push('identity_scope');
   if (row.identity_kind === 'source-document-content') fields.push('identity_kind');
   return fields;
 };

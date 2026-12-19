@@ -52,8 +52,7 @@
   "evidence_refs": [
     "docs/progress/2026-12-15-M4.1-A1-PIN-PAD-DECLARATION-CANDIDATE.md",
     "docs/progress/2026-12-15-M4.1-A1.4-COVERAGE-AUDIT.md",
-    "docs/progress/2026-12-15-M4.1-NEXT-STAGE-EXECUTION-PLAN.md",
-    ".runtime/m41-a1-pad-enet-audit-20261215/RA6E2-observed.enet"
+    "docs/progress/2026-12-15-M4.1-NEXT-STAGE-EXECUTION-PLAN.md"
   ],
   "next_goals": [
     "修复并独立复测 enet-v2-cli 的 readSourceInput 导入问题。",

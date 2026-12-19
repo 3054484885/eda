@@ -76,6 +76,22 @@ class StageFeedbackTests(unittest.TestCase):
         with self.assertRaises(feedback.FeedbackError):
             feedback.validate_report(bad, self.root)
 
+    def test_blocked_stage_may_explicitly_have_no_public_evidence(self):
+        blocked = deepcopy(self.report)
+        blocked["status"] = "blocked"
+        blocked["evidence_refs"] = []
+        blocked["remaining_limits"].append("无公开证据入口；原始运行材料保留在私有本地存储。")
+        feedback.validate_report(blocked, self.root)
+        rendered = feedback.render_report(blocked)
+        self.assertIn("无公开证据入口", rendered)
+
+    def test_empty_evidence_requires_public_boundary_explanation(self):
+        blocked = deepcopy(self.report)
+        blocked["status"] = "blocked"
+        blocked["evidence_refs"] = []
+        with self.assertRaises(feedback.FeedbackError):
+            feedback.validate_report(blocked, self.root)
+
     def test_pending_validation_cannot_close_stage(self):
         bad = deepcopy(self.report)
         bad["validation"] = ["未执行：等待会话", "pending: tests"]
