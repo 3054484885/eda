@@ -168,3 +168,13 @@ for (const [authority, state, status] of [
     assert.equal(result.statuses['authority:auth-1'], status);
   });
 }
+
+test('missing artifact revision fails closed even when bytes and authority match', () => {
+  const input = base();
+  input.artifacts.find((observation) => observation.kind === 'schematic-page').revision = '';
+  const result = verifyIndependentRevisionWitness(input, verifying());
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.statuses['schematic-page:sch/P1.esch2'], 'failed');
+  assert.ok(result.blockers.some((item) => item.includes('invalid artifact schematic-page:sch/P1.esch2')));
+  assert.equal(result.checks.artifacts, false);
+});

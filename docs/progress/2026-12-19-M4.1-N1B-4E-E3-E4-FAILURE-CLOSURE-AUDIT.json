@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E3-E4-FAILURE-CLOSURE-AUDIT",
+  "title": "M4.1 E3/E4 修订见证分类与失败关闭审计",
+  "date": "2026-12-19",
+  "status": "in_progress",
+  "scope": "审计跨工程模块回读适配器对修订见证来源的分类、独立权威门禁和失败关闭行为；不执行目标工程写入、模块迁移、保存重开或 DRC/DFM 验收。",
+  "work_completed": [
+    "确认 source-revision-witness 与 independent-revision-witness-verifier 已将 host-readback、project-revision、source-commit、updateTime 和 caller 分为不同见证类别。",
+    "确认 caller、updateTime、supervisor run id、session、renderer、invocation 只能作为关联信息，不能形成独立 revision authority；缺失或多重修订见证保持 blocked。",
+    "新增失败关闭测试，验证原理图工件 revision 缺失时，即使字节和 authority 匹配，验证器仍返回 blocked、工件 failed 且 checks.artifacts=false。",
+    "复核已有测试覆盖快照/清单不一致、必需工件缺失或重复、partial coverage、ENET 字节与摘要不一致、跨运行配对、工程/页/宿主身份冲突及 verifier 缺失。"
+  ],
+  "problems": [
+    "真实宿主限定页回读没有提供可独立核验的同修订权威，无法把 observed host export 升级为 source_authenticated 或 engineering_verified。",
+    "合同测试只能证明适配器在已声明输入下失败关闭，不能替代真实 EDA 工程的保存、关闭、重开、逐脚逐网和电气验证。",
+    "当前没有用户指定的四层电源 EPRJ3，RA6E2 多单元样板不能作为参赛案例验收分母。"
+  ],
+  "solutions": [
+    "在验证入口先拒绝不允许形成独立权威的 authority 类型，再执行完整修订、身份、清单和工件一致性检查。",
+    "对缺失 revision、重复或 partial 工件、跨运行回执和身份冲突统一返回 blocked，并保留具体 blocker/status/unknown，避免把未知降级为空或成功。",
+    "把本轮代码测试和状态记录发布到公开仓库；原始 EPRJ3、ENET、运行日志、截图和宿主回执继续留在 D 盘私有目录。"
+  ],
+  "next_goals": [
+    "完成 E5：同一完整 EPRJ3 的保存、关闭、重开和独立新进程回读，获得可独立核验的 revision witness。",
+    "建立逐页、逐脚、逐网和 pin-pad 的真实回读分母，区分 observed、verified、blocked 与 unknown。",
+    "在 A1 关闭前继续禁止目标库闭包、目标工程写入、模块迁移、四层电源案例验收、仿真、DRC/DFM 和制造文件结论。"
+  ],
+  "validation": [
+    "npm test --prefix adapters/jlceda：822 项通过、0 失败、0 跳过。",
+    "新增 missing artifact revision 失败关闭测试通过；缺失 revision 不会被匹配字节或 authority 掩盖。",
+    "真实宿主 multiunit 限定页回读退出码为 0，observed host export 一致；engineering_verified=false、source_authenticated=false。",
+    "阶段反馈检查器将继续验证所有公开阶段 JSON/Markdown 的结构和仓库相对引用；该门禁不等同于真实宿主工程验收。"
+  ],
+  "remaining_limits": [
+    "A1 仍为 blocked：尚未获得独立同修订 revision authority。",
+    "E5 保存、关闭、重开、独立新进程回读尚未执行；没有真实 pin-net、pin-pad、DRC/DFM 或制造验证证据。",
+    "当前没有公开证据入口可以替代私有宿主运行回执；原始运行材料不会提交到 GitHub。",
+    "本轮 822 项测试和失败关闭合同不构成 AI 识别准确率、EDA 工程正确性或工业认证。"
+  ],
+  "research_basis": [
+    "Hardware Descriptions：适配器事实层与公共字段/验证层分离，保留来源修订、结构身份和冲突状态。",
+    "DocEDA：工程文件、组件/引脚/网络观察与来源定位分开保存；宿主摘要不能单独充当完整电路识别结果。",
+    "MuaLLM、BEIR 与 Lost in the Middle：本轮只强化证据身份、失败关闭和有界回读，不把检索或长上下文设计宣称为已验证效果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "adapters/jlceda/test/source-revision-witness.test.mjs",
+    "adapters/jlceda/test/host-export-receipt-integration.test.mjs",
+    "adapters/jlceda/test/independent-revision-witness-verifier.test.mjs",
+    "adapters/jlceda/test/source-revision-witness-strict.test.mjs",
+    "docs/progress/2026-12-19-M4.1-N1B-4E-REAL-HOST-PAGE-READBACK.json"
+  ]
+}
