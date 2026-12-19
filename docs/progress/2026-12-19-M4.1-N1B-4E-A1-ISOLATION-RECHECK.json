@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-A1-ISOLATION-RECHECK",
+  "title": "A1 来源与 E5 宿主隔离复核",
+  "date": "2026-12-19",
+  "status": "blocked",
+  "scope": "只读复核来源资格和宿主隔离前提；本工作包未启动嘉立创 EDA 或 WPR，未创建目标工程。",
+  "work_completed": [
+    "用户确认已退出嘉立创 EDA；宿主复核未发现匹配的进程。",
+    "分别复核 RA6E2、SHTC3、H610 和 OpenBattery 的可用范围。RA6E2 仍可作为限定页只读样板；SHTC3 的完整工程夹具仍在；H610 属主板案例；本次未找到可核验的 OpenBattery 工程副本。",
+    "确认 WPR 文件 I/O 记录属于观察手段，不能阻止未知路径写入。"
+  ],
+  "problems": [
+    "RA6E2 缺少独立来源修订见证；SHTC3 未建立来源修订和 pin/pad 闭包。未确认用户指定的四层电源样本。",
+    "退出 EDA 不证明下次启动的宿主及子进程只能写入 D 盘。已有有限范围的只读结果和工程字节不变记录不足以证明完整隔离。"
+  ],
+  "solutions": [
+    "保留 E5_HOST_ISOLATION_UNVERIFIED；不通过默认 CLI 自动启动来探测未知写入。",
+    "保留各夹具的已知适用范围和缺口，不把只读结果升级为 A1 通过，也不进入目标库闭包或迁移写入。"
+  ],
+  "next_goals": [
+    "先验证能在执行前约束整个宿主进程树写入范围的运行环境，再考虑受控采集；若使用文件 I/O 追踪，额外核对进程覆盖与事件丢失。",
+    "补齐来源修订见证和电气范围，重审 A1；四层电源样本确定后，按完整 EPRJ3 工程摄入并独立记录。"
+  ],
+  "validation": [
+    "此工作包为只读审查。宿主重新启动、合格独立重开、迁移写入、逐脚逐网回读和 DRC 均未执行。",
+    "两条审查线均未产生需要清理的工程副本或采集文件；既有样板、证据和历史报告保留。"
+  ],
+  "remaining_limits": [
+    "未证明运行时全路径写入隔离；未建立 A1 独立来源修订与电气闭包。",
+    "M4.1 退出条件未满足。"
+  ],
+  "research_basis": [
+    "落实 M4.1 的来源定位与状态分离原则。论文启发证据表示；隔离、修订权威与宿主回读属于本项目的独立工程验收。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["docs/progress/2026-12-19-M4.1-N1B-4E-REAL-HOST-PAGE-READBACK.md", "docs/progress/2026-12-19-M4.1-N1B-4E-SOURCE-SNAPSHOT.md", "docs/progress/2026-12-19-M4.1-N1B-4E-E5-CLI-PATH-GATE.md"]
+}
