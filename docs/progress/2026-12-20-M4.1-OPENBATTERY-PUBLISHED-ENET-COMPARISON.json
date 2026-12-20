@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-PUBLISHED-ENET-COMPARISON",
+  "title": "OpenBattery：公开网表与专业版重导出同侧对账",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1 的离线对账工作包。以固定发布提交和同一窗口的 4.1.128 原生菜单导出为输入；保持来源见证与物理焊盘回读门禁。",
+  "work_completed": [
+    "实现只读 ENET 对比 CLI：构建适配器后运行 node adapters/jlceda/build/published-enet-comparison-cli.js <D盘公开网表路径> <D盘宿主导出路径>；结果写标准输出。以实例键、脚号、原始网名及位号、Device、Footprint、Symbol 字段对比。",
+    "核对上游 swingstate/openbattery-hub 提交 318d573ba75edd138b06d12b327720457bddc678（树 8da034ea28d06381dd709ca42d86993b76e791fd）的双 ENET，双侧分别执行对账：原理图 61 个实例、248/248 个端点，PCB 67 个实例、269/269 个端点。差异数均为零。",
+    "原理图和 PCB 中分别有 10 和 11 个匹配端点的网名为空。PCB 67 个匹配的实例投影均有至少一个身份字段在两边缺失。两份上游原件都没有可用 projectId；两份同一窗口导出共享运行工程 ID。"
+  ],
+  "problems": [
+    "上游和宿主文件不能通过工程 ID 对账。字段投影一致可能包含同样缺失的身份或网络字段，不能当作连通或修订认证。",
+    "此前普通界面可见、另存和导出成功；自动路径却超时在打开 PCB 步骤，并未触及焊盘枚举。"
+  ],
+  "solutions": [
+    "保留两份输入的字节摘要，分别报告工程 ID 状态、同缺失身份的实例数量及空网与非空网匹配。结果固定为不授予来源认证或工程认证。",
+    "固定的公开网表 SHA-256：SCH 4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5、PCB 22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7。宿主重导出：SCH 6b7cb5aab47e0d72cb7e77845a6d086dcc1a45c30bce27625141dd61f9ba3d37、PCB bbc33c070d8d2fbdaf7d732c013040a34d922c1f94fe1f6ffd5b75af1cb370a7。"
+  ],
+  "validation": [
+    "TypeScript 构建、Node 全量测试 874 项、对账定向测试 5 项和两组真实输入 CLI 重放通过；测试覆盖重复键、非法 UTF-8、网名或身份变化、缺失端点和全空网络。",
+    "Python 全量运行 655 项，3 跳过，无失败。",
+    "团队复核了上游公开件和冻结工程的对应关系；代码审查发现的空网及同缺失身份语义已纳入报告。"
+  ],
+  "remaining_limits": [
+    "投影未比较铜连通、DRC、几何、规则或外部发布修订与宿主快照之间的独立受信绑定。退出码 0 仅表示投影匹配；不接入 A1 放行。",
+    "CLI 检查 D 盘解析路径和读入期间的文件元数据，未验证解析与打开之间并发替换；使用受控的本地输入。",
+    "尚无四个单焊盘的实时宿主图元对象回读及独立来源见证。未创建迁移目标，未进入 M4.1-B/C/D。"
+  ],
+  "research_basis": [
+    "DocEDA 启发将文档拓扑表示和原生版图对象分开；Hardware Descriptions 启发保留厂商字段、缺测和版本来源。这里验证的是 ENET 投影比较的工程实现，没有复现论文模型或报告识别准确率。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-OPENBATTERY-PAD-READBACK-DIAGNOSTIC.md",
+    "adapters/jlceda/src/published-enet-comparison-cli.ts",
+    "adapters/jlceda/test/published-enet-comparison.test.mjs"
+  ],
+  "next_goals": [
+    "用正常界面打开 PCB，从活动板确认四个候选焊盘；不能读到的宿主对象标为未知。避免重跑已知超时的自动打开路径。",
+    "将上游固定 Git 树、归档成员、允许的正文转换、完整冻结清单及宿主导出前后文档身份和散列绑定给独立验证入口。"
+  ]
+}
