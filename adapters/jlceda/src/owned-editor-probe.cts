@@ -290,13 +290,19 @@ export async function invokeReadOnlyHandshake(
   try {
     if (canObserveStages) contents.on!('console-message', stageListener);
     if (pinSelection && markerDebugger) stopCdpStages = onOwnedCdpConsoleMarker(markerDebugger, text => observeStage(text, 'cdp'));
+    // Reserve part of the transport budget for returning an inventory failure frame.
+    // Never race the selection path: that path must finish its selection cleanup.
+    const inventoryBudget = pinSelection?.inventory_only ? Math.max(1, timeoutMs - Math.ceil(timeoutMs / 5)) : undefined;
     const code = pinSelection ? 'const __diag={stage:"renderer-start",last_completed:null};' +
       'const __stages=' + JSON.stringify(PIN_STAGES.slice(1)) + ';' +
       'const __emit=s=>{try{console.info(' + JSON.stringify(marker) + '+s);}catch{}};__emit(__diag.stage);' +
       'const __mark=s=>{if(__stages.indexOf(s)>=0){__diag.last_completed=__diag.stage;__diag.stage=s;__emit(s);}};' +
-      'try{const __result=await (' + openAndCaptureOwnedPcbPins.toString() + ')(eda,__CLI__.args,(' + captureScopedPinSelection.toString() + '),__mark);' +
+      (inventoryBudget === undefined ? '' : 'let __timer,__expired=false;const __deadline=new Promise((_,reject)=>{__timer=setTimeout(()=>{__expired=true;reject(Error());},' + inventoryBudget + ');});') +
+      'try{const __work=(' + openAndCaptureOwnedPcbPins.toString() + ')(eda,__CLI__.args,(' + captureScopedPinSelection.toString() + '),' +
+      (inventoryBudget === undefined ? '__mark);const __result=await __work;' : 's=>{if(__expired)throw Error();__mark(s);});const __result=await Promise.race([__work,__deadline]);') +
       'return {__ownedPinProbe:1,diagnostics:__diag,result:__result};}' +
-      'catch(__error){return {__ownedPinProbe:1,diagnostics:__diag,failed:true};}'
+      'catch(__error){return {__ownedPinProbe:1,diagnostics:__diag,failed:true' +
+      (inventoryBudget === undefined ? '};}' : ',...(__expired?{inventory_timed_out:true}:{})};}finally{clearTimeout(__timer);}')
       : exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
       : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true} : {}) + ');' +
@@ -358,8 +364,11 @@ export async function invokeReadOnlyHandshake(
           throw Error('PCB pin result envelope failed');
         const rendererResult: unknown = JSON.parse(value.reply.json);
         const stages: readonly string[] = PIN_STAGES;
-        if (!object(rendererResult) || Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,failed' &&
-            Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,result' || rendererResult.__ownedPinProbe !== 1 ||
+        const keys = object(rendererResult) ? Object.keys(rendererResult).sort().join(',') : '';
+        const inventoryTimedOut = keys === '__ownedPinProbe,diagnostics,failed,inventory_timed_out';
+        if (!object(rendererResult) || (!inventoryTimedOut && keys !== '__ownedPinProbe,diagnostics,failed' &&
+            keys !== '__ownedPinProbe,diagnostics,result') || (inventoryTimedOut &&
+            (pinSelection.inventory_only !== true || rendererResult.inventory_timed_out !== true)) || rendererResult.__ownedPinProbe !== 1 ||
             !object(rendererResult.diagnostics) || Object.keys(rendererResult.diagnostics).sort().join(',') !== 'last_completed,stage' ||
             !stages.includes(rendererResult.diagnostics.stage as string))
           throw Error('PCB pin renderer diagnostics envelope invalid');
@@ -369,10 +378,11 @@ export async function invokeReadOnlyHandshake(
           throw Error('PCB pin renderer stage sequence invalid');
         rendererDiagnostics = {stage: rendererResult.diagnostics.stage, last_completed: rendererResult.diagnostics.last_completed};
         if (Object.hasOwn(rendererResult, 'failed')) {
-          if (Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,failed' || rendererResult.failed !== true)
+          if ((!inventoryTimedOut && keys !== '__ownedPinProbe,diagnostics,failed') || rendererResult.failed !== true ||
+              (inventoryTimedOut && rendererDiagnostics.stage === 'complete'))
             throw Error('PCB pin renderer failure envelope invalid');
-          throw Object.assign(new Error('PCB pin renderer probe failed at ' + String(rendererDiagnostics.stage)), {
-            observation: {kind:'pcb-pin-probe-failure', diagnostics: rendererDiagnostics},
+          throw Object.assign(new Error('PCB pin renderer probe ' + (inventoryTimedOut ? 'timed out' : 'failed') + ' at ' + String(rendererDiagnostics.stage)), {
+            observation: {kind:'pcb-pin-probe-failure', diagnostics: rendererDiagnostics, ...(inventoryTimedOut ? {reason:'inventory-renderer-deadline'} : {})},
           });
         }
         if (Object.keys(rendererResult).sort().join(',') !== '__ownedPinProbe,diagnostics,result' || rendererDiagnostics.stage !== 'complete')
@@ -380,8 +390,7 @@ export async function invokeReadOnlyHandshake(
         payload = validateOwnedPinSelectionResult(rendererResult.result, pinSelection);
       } catch (error) {
         if (error instanceof Error && (error as any).observation?.kind === 'pcb-pin-probe-failure') {
-          const diagnostics = (error as any).observation.diagnostics;
-          throw Object.assign(error, {observation: {kind:'pcb-pin-probe-failure', ack, frame:value, diagnostics}});
+          throw Object.assign(error, {observation: {...(error as any).observation, ack, frame:value}});
         }
         throw Object.assign(error instanceof Error ? error : new Error('PCB pin result validation failed'), {
           observation: {kind:'pcb-pin-result-validation-failed', ack, frame:value, diagnostics:rendererDiagnostics},

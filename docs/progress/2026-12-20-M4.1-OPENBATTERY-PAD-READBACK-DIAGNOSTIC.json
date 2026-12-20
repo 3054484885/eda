@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-PAD-READBACK-DIAGNOSTIC",
+  "title": "OpenBattery：定位自动打开 PCB 的超时，补充上游独立对照",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1 子节点。只读测试 OpenBattery Hub 1.9.3 模块 R1 + LED1；继续保留来源认证与物理焊盘回读门禁。",
+  "work_completed": [
+    "纯枚举探针增加结果截止时间，在外层超时前尝试交回最后阶段；普通选针路径不参与计时竞争，保持原清理流程。",
+    "D 盘隔离环境预检匹配 5 文件、6 个用例、正确板和 PCB 文档，且无并行宿主。实际运行收到 ACK 和诊断帧，最后完成 project-tree-membership，超时阶段 document-open。宿主退出码 95、窗口销毁、未发现残留 PID；退出后源和副本均为 5/5 不变。",
+    "证据角色从 swingstate/openbattery-hub 固定提交 318d573ba75edd138b06d12b327720457bddc678 核验公开 EPRO2 和双 ENET；公开版与宿主重导出分别逐端点匹配 248/248 和 269/269。全部 29 个单侧端点属于仅见于一侧的器件；同属 GND 不足以把 SCREW1.1 配到 H1.1。",
+    "同一公开提交的 Gerber ZIP 中 FlyingProbeTesting.json 提供四个实名焊盘坐标，单位 mil，与冻结 PCB 的器件变换和封装坐标符合共同平移。LED1.2 与 U1.38 的飞针网名为 NET_1，对应 ENET 的 LED1_NETWORK。缺脚与重复行可作负例，制造文件不是飞针实测结果。",
+    "证据角色另以文档 UUID 和记录键对照公开 EPRU 与冻结 EPRJ3：PCB 3110/3110、原理图页 2487/2487、原理图容器 3/3 键相符。PCB 与容器内容相等；原理图页内容差异可由 Y 方向转换和坐标方向标记解释；部分票据变化。两器件 Device 与 Footprint 记录对应。"
+  ],
+  "problems": [
+    "工程打开、界面可见及官方菜单导出此前成功；本次失败发生在自动打开 PCB 文档步骤，尚未观测到焊盘枚举，不能归因于读焊盘 API。",
+    "公开发布物、冻结工程和重导出存在内容对应证据，但缺正式来源见证验证器和独立宿主回执。",
+    "清理本次会话五个可重建缓存目录的终端请求被策略拒绝，没有确认删除。"
+  ],
+  "solutions": [
+    "返回带阶段的失败诊断，保持失败退出、字节复核和进程核对；诊断超时本身不取消已发起的宿主调用。",
+    "分开保留外部发布件、文件拓扑、制造坐标对照、可见界面观察和宿主对象回读，不以同名网络或相同坐标补齐未知。"
+  ],
+  "validation": [
+    "TS 构建成功，适配器定向测试 32 通过；全量 Node 适配器 869 通过；Python unittest 运行 655 项，其中 3 跳过、无失败。",
+    "独立代码审查无阻塞；指出同阶段在窗口销毁前可能有迟到读取，旧模拟器未覆盖 ACK 先于结果帧的顺序，本次真实宿主已返回独立结果帧。",
+    "现场会话 scoped-host-m41-openbattery-pad-deadline-20261220 的原始诊断和散列清单保留 D 盘；不把工程、运行缓存或完整内部日志发到 GitHub。"
+  ],
+  "remaining_limits": [
+    "未从真实宿主逐个读取四个焊盘的对象 ID、网络、坐标与单位；未验证铜连通、DRC 或目标工程持久化。",
+    "A1 保持进行中；未进入 B/C/D。公开样本不替代正式四层电源案例。",
+    "本次启动器重定向项目与配置路径并核对完整工程清单；未取得覆盖宿主及后代进程全部路径的操作系统写入跟踪。"
+  ],
+  "research_basis": [
+    "DocEDA 启发将图元和拓扑分层；Hardware Descriptions 启发保留来源结构和版本。此处是两个独立来源层次的工程对照，未复现论文模型或测量其准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-OPENBATTERY-DUAL-ENET-RECONCILIATION.md",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/test/owned-pin-selection-integration.test.mjs"
+  ],
+  "next_goals": [
+    "沿已经验证的普通打开路径把 PCB 切到活动文档，确认 PCB UUID，再将宿主读取拆成单器件短调用；先以界面可见单焊盘及公开坐标为独立对照，不盲重跑旧自动打开。",
+    "把固定发布修订、完整冻结快照、宿主导出前后文档身份及导出摘要绑定到受信验证链，A1 通过后才进入目标库和迁移。",
+    "优先验收已安装的 1.18.0 .eext 连接器能否在隔离 4.1.128 上报告唯一窗口和活动 PCB；如可用，用只读 pad 列表核对并保留捕获失败，不能把整板枚举当成单器件短调用。"
+  ]
+}

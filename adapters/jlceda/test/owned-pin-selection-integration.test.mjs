@@ -289,3 +289,33 @@ test('inventory-only host frame validates scoped pads without accessing the sele
   assert.throws(()=>validateOwnedPinSelectionResult(captured.payload,request),/identity mismatch/);
   assert.throws(()=>validateOwnedPinSelectionRequest({...input,inventory_only:false}),/Invalid/);
 });
+
+test('inventory reports a stalled renderer stage over the result channel without console markers', async () => {
+  const ipc = new EventEmitter(), mock = mockHost();
+  let finishOpen;
+  mock.api.dmt_EditorControl.openDocument = () => new Promise(resolve => {finishOpen = resolve;});
+  const renderer = framedRenderer(ipc,mock);
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',500,
+    undefined,undefined,undefined,{...request,inventory_only:true}), error => {
+    assert.match(error.message,/timed out at document-open/);
+    assert.equal(error.observation.reason,'inventory-renderer-deadline');
+    assert.deepEqual(error.observation.diagnostics,{stage:'document-open',last_completed:'project-tree-membership'});
+    return true;
+  });
+  finishOpen('pcb-tab');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(mock.calls,[['tree-ready',project_uuid,4000]]);
+  assert.equal(ipc.listenerCount('cliResult'),0);
+});
+
+test('selection probe cannot report an inventory deadline as an authenticated renderer failure', async () => {
+  const ipc = new EventEmitter(), mock = mockHost();
+  const renderer = framedRenderer(ipc,mock,result=>{
+    delete result.result;
+    result.failed = true;
+    result.inventory_timed_out = true;
+    result.diagnostics = {stage:'document-open',last_completed:'project-tree-membership'};
+  });
+  await assert.rejects(invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,
+    undefined,undefined,undefined,request), error => error.observation?.kind === 'pcb-pin-result-validation-failed');
+});
