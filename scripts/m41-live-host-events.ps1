@@ -1,0 +1,141 @@
+# Live event stream for the process owned by start-m41-visible-readback.ps1.
+function New-M41LivePipe([string]$RunId) {
+    if ($RunId -cnotmatch '\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z') { throw 'Invalid pipe run ID' }
+    if (-not ('M41PipePeer' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+public static class M41PipePeer {
+    [DllImport("kernel32.dll", SetLastError=true)]
+    public static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint pid);
+}
+"@
+    }
+    [IO.Pipes.NamedPipeServerStream]::new("eda-m41-$RunId", [IO.Pipes.PipeDirection]::In, 1,
+        [IO.Pipes.PipeTransmissionMode]::Byte, ([IO.Pipes.PipeOptions]::Asynchronous -bor [IO.Pipes.PipeOptions]::CurrentUserOnly))
+}
+
+function Connect-M41LivePipe($Pipe, $Connection, [Diagnostics.Process]$HostProcess, $Launch, [datetime]$Deadline) {
+    $remaining = [int][Math]::Max(0, ($Deadline - [datetime]::UtcNow).TotalMilliseconds)
+    if (!$Connection.Wait([Math]::Min(30000, $remaining))) { throw 'Live host event channel did not connect' }
+    $peer = [uint32]0
+    if ($HostProcess.HasExited -or ![M41PipePeer]::GetNamedPipeClientProcessId($Pipe.SafePipeHandle, [ref]$peer) -or $peer -ne $HostProcess.Id) {
+        throw 'Live event channel peer is not the retained host process'
+    }
+    $middle = if ($Launch.operation -ceq 'native-import-save') {
+        'native-import-intent','native-import-manifest-observed','native-save-selection','native-save-result','native-save-selection','native-save-result'
+    } else { 'active-tab','export-sealed','active-tab','export-sealed','pads-observed','same-session-captures-returned' }
+    $steps = @('mode-query-started','mode-query-returned','doctor-started','doctor-returned','editor-started','window-visible','command-context-ready') +
+        $middle + @('editor-returned','dispose-started','dispose-returned','host-disposed')
+    @{Pipe=$Pipe; Buffer=[byte[]]::new(8192); Offset=0; Length=0; Bytes=[IO.MemoryStream]::new(); UTF8=[Text.UTF8Encoding]::new($false,$true);
+      Launch=$Launch; Deadline=$Deadline; Peer=$peer; Steps=$steps; Session=$null;
+      Events=[Collections.Generic.List[object]]::new()}
+}
+
+function Read-M41LiveLine($State, [int]$MaxMs=25000) {
+    $remaining = [int][Math]::Max(0, ($State.Deadline - [datetime]::UtcNow).TotalMilliseconds)
+    $cancel = [Threading.CancellationTokenSource]::new([Math]::Min($MaxMs,$remaining))
+    $frame=[IO.MemoryStream]::new()
+    try {
+        while ($true) {
+            if ($State.Offset -eq $State.Length) {
+                $State.Length=$State.Pipe.ReadAsync($State.Buffer,0,$State.Buffer.Length,$cancel.Token).GetAwaiter().GetResult()
+                $State.Offset=0
+                if (!$State.Length) {
+                    if ($frame.Length) { throw 'Live host event missing LF terminator' }
+                    return $null
+                }
+            }
+            $lf=[Array]::IndexOf($State.Buffer,[byte]10,$State.Offset,$State.Length-$State.Offset)
+            $end=if ($lf -lt 0) {$State.Length} else {$lf+1}
+            $count=$end-$State.Offset
+            if ($frame.Length+$count -gt 300001) { throw 'Live host event over byte budget' }
+            $frame.Write($State.Buffer,$State.Offset,$count)
+            $State.Offset=$end
+            if ($lf -ge 0) {
+                $raw=$frame.ToArray()
+                if ($raw.Length -gt 1 -and $raw[$raw.Length-2] -eq 13) { throw 'Live host event must use LF framing' }
+                $State.Bytes.Write($raw,0,$raw.Length)
+                return $State.UTF8.GetString($raw,0,$raw.Length-1)
+            }
+        }
+    } finally { $frame.Dispose(); $cancel.Dispose() }
+}
+
+function Assert-M41UniqueJson([Text.Json.JsonElement]$Element) {
+    switch ($Element.ValueKind) {
+        Object {
+            $keys=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            foreach ($property in $Element.EnumerateObject()) {
+                if (!$keys.Add($property.Name)) { throw 'Duplicate live JSON property' }
+                Assert-M41UniqueJson $property.Value
+            }
+        }
+        Array { foreach ($item in $Element.EnumerateArray()) { Assert-M41UniqueJson $item } }
+    }
+}
+function Test-M41Integer($Value) { $Value -is [int] -or $Value -is [long] }
+
+function Read-M41LiveEvent($State) {
+    $line = Read-M41LiveLine $State
+    if (!$line -or $line.Length -gt 300000) { throw 'Live host event missing or over budget' }
+    $options=[Text.Json.JsonDocumentOptions]::new(); $options.MaxDepth=20
+    $document=[Text.Json.JsonDocument]::Parse($line,$options)
+    try {
+        if ($document.RootElement.ValueKind -ne [Text.Json.JsonValueKind]::Object) { throw 'Expected live JSON event object' }
+        Assert-M41UniqueJson $document.RootElement
+    } finally { $document.Dispose() }
+    $event = ConvertFrom-Json -InputObject $line -AsHashtable -Depth 20
+    $i = $State.Events.Count
+    if ($i -ge $State.Steps.Count -or $event.step -cne $State.Steps[$i] -or $event.run_id -cne $State.Launch.run_id -or
+        $event.host_session_id -cnotmatch '\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z') { throw 'Unexpected live host event sequence or run identity' }
+    if ($i -eq 0) { $State.Session = $event.host_session_id }
+    if ($event.host_session_id -cne $State.Session) { throw 'Live host event session changed' }
+    if ($event.step -ceq 'window-visible' -and (!(Test-M41Integer $event.pid) -or $event.pid -ne $State.Peer -or $event.project_uuid -cne $State.Launch.project_uuid)) { throw 'Live window identity mismatch' }
+    if ($event.step -cin 'native-save-selection','native-save-result','active-tab','export-sealed') {
+        $expectedSide = if ($i -in (9,10) -and $State.Launch.operation -ceq 'native-import-save' -or $i -in (7,8) -and $State.Launch.operation -ceq 'readback') { 'schematic' } else { 'pcb' }
+        if ($event.side -cne $expectedSide) { throw 'Unexpected live document order' }
+    }
+    if ($event.step -ceq 'native-save-result') {
+        $selection=$State.Events[$i-1]
+        $active=$selection.response
+        $result=$event.response
+        $window=$State.Events[5]
+        $wantedDoc=if($event.side -ceq 'schematic'){$window.schematic_document_uuid}else{$window.pcb_document_uuid}
+        $wantedType=if($event.side -ceq 'schematic'){1}else{3}
+        $wantedProject=$State.Events[7].imported_project_uuid
+        $wantedTab="$wantedDoc@$wantedProject"
+        if ($active.uuid -cne $wantedDoc -or $active.project -cne $wantedProject -or !(Test-M41Integer $active.type) -or $active.type -ne $wantedType -or $active.tab -cne $wantedTab -or
+            $event.project_uuid -cne $wantedProject -or $selection.project_uuid -cne $wantedProject -or
+            $event.window_id -ne $window.window_id -or $event.renderer_id -ne $window.renderer_id -or
+            $selection.window_id -ne $window.window_id -or $selection.renderer_id -ne $window.renderer_id -or
+            !$event.invocation_id -or !$selection.invocation_id -or $event.invocation_id -ceq $selection.invocation_id -or
+            !(Test-M41Integer $result.schema_version) -or $result.schema_version -ne 1 -or $result.kind -cne "active-$($event.side)-save" -or $result.project_uuid -cne $wantedProject -or
+            $result["$($event.side)_uuid"] -cne $wantedDoc -or $result.saved -isnot [bool] -or !$result.saved -or $result.sdk_result -cne 'true' -or
+            $result.before.state -cne 'matched' -or $result.after.state -cne 'matched' -or $result.before.tab_id -cne $wantedTab -or $result.after.tab_id -cne $wantedTab) {
+            throw 'Live typed save did not succeed on the selected document'
+        }
+    }
+    $State.Events.Add($event)
+
+    return $event
+}
+
+function Wait-M41LiveStep($State, [string]$Step, [string]$Side='') {
+    $seen = @($State.Events | Where-Object { $_.step -ceq $Step -and (!$Side -or $_.side -ceq $Side) })
+    if ($seen.Count -eq 1) { return $seen[0] }
+    while ($State.Events.Count -lt $State.Steps.Count) {
+        $event=Read-M41LiveEvent $State
+        if ($event.step -ceq $Step -and (!$Side -or $event.side -ceq $Side)) { return $event }
+    }
+    throw 'Requested live step not found'
+}
+
+function Confirm-M41LiveStream($State, [string]$HostLog) {
+    while ($State.Events.Count -lt $State.Steps.Count) { $null=Read-M41LiveEvent $State }
+    if ($null -ne (Read-M41LiveLine $State)) { throw 'Unexpected extra live host event' }
+    $bytes=$State.Bytes.ToArray()
+    $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+    if ((Get-Item -LiteralPath $HostLog).Length -ne $bytes.Length -or (Hash $HostLog) -cne $hash) { throw 'Host disk log differs from live stream' }
+    $hash
+}

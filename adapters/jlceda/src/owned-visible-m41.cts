@@ -2,6 +2,7 @@
 import fs = require('node:fs');
 import path = require('node:path');
 import os = require('node:os');
+import net = require('node:net');
 import crypto = require('node:crypto');
 import {setTimeout as delay} from 'node:timers/promises';
 import * as guard from './owned-host-probe.cjs';
@@ -11,6 +12,67 @@ const pcb_document_uuid = 'f61d39bb179e4f0994d11938c0c3db5e';
 const digest = (v: Buffer|string) => crypto.createHash('sha256').update(v).digest('hex');
 const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const editorUrl = (v: string) => { const url = new URL(v); return url.origin === 'https://client' && url.pathname === '/editor'; };
+
+const visibleRunId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const liveEventBudget = 300_000;
+
+/** A write-only client for the owning supervisor. No result or command is read from the pipe. */
+export async function connectVisibleEventStream(runId: string, operation: string) {
+  if (process.platform !== 'win32' || !visibleRunId.test(runId) || !['native-import-save','readback'].includes(operation))
+    throw Error('Unsupported live visible event stream');
+  // The supervisor pipe is input-only: its opposite direction reaches EOF
+  // immediately. Keep our write direction open until finish() explicitly ends it.
+  const socket = net.createConnection({path:`\\\\.\\pipe\\eda-m41-${runId}`,allowHalfOpen:true});
+  let failure: Error | undefined;
+  let closing = false;
+  const noteFailure = (error: Error) => {failure ??= error;};
+  const assertHealthy = () => {if (failure) throw failure;};
+  socket.on('error',noteFailure);
+  const closed = new Promise<void>(resolve => socket.once('close',() => {
+    if (!closing) noteFailure(Error('Live visible event stream closed before completion'));
+    resolve();
+  }));
+  async function bounded<T>(stage: string, work: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([work,new Promise<never>((_,reject) => {
+        timer=setTimeout(()=>reject(Error(`Live visible event ${stage} timed out`)),10000);
+      })]);
+    } catch (error) {
+      socket.destroy();
+      throw error;
+    } finally {if (timer) clearTimeout(timer);}
+  }
+  await bounded('connection',Promise.race([
+    new Promise<void>(resolve => socket.once('connect',resolve)),
+    closed.then(() => {assertHealthy();throw Error('Live visible event stream is unavailable');}),
+  ]));
+  assertHealthy();
+  return {
+    assertHealthy,
+    send(line: string) {
+      assertHealthy();
+      const size=Buffer.byteLength(line,'utf8');
+      if (closing || !socket.writable || size>liveEventBudget || socket.writableLength+size>liveEventBudget)
+        throw Error('Live visible event stream is not writable within budget');
+      socket.write(line,'utf8',error => {if (error) noteFailure(error);});
+    },
+    async finish() {
+      assertHealthy();
+      if (closing || !socket.writable) throw Error('Live visible event stream is not writable at finish');
+      closing=true;
+      await bounded('flush',Promise.race([
+        new Promise<void>(resolve => socket.end(resolve)),
+        closed.then(() => {throw failure ?? Error('Live visible event stream closed before flush');}),
+      ]));
+      assertHealthy();
+      socket.destroy();
+      await bounded('close',closed);
+      assertHealthy();
+    },
+    abort() {socket.destroy();},
+  };
+}
 
 /** Fixed caller in the owned window; after any timeout the run must stop rather than retry. */
 async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: string, maxResultBytes: number) {
@@ -51,24 +113,40 @@ export async function runOwnedHostProbe() {
   const engine = fs.realpathSync.native(process.env.EDA_VIEW_ENGINE ?? '');
   if (!/^D:\\/iu.test(engine) || digest(fs.readFileSync(engine)) !== guard.ENGINE_SHA256) throw Error('Unexpected owned engine');
   const run_id = process.env.EDA_VIEW_RUN_ID ?? '';
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(run_id)) throw Error('Invalid supervisor run ID');
+  if (!visibleRunId.test(run_id)) throw Error('Invalid supervisor run ID');
   const operation = process.env.EDA_VIEW_OPERATION ?? 'readback';
   if (operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
   const host_session_id = crypto.randomUUID();
-  const record = (step: string, detail: object = {}) => fs.appendFileSync(path.join(root,'visible-readback.jsonl'), JSON.stringify({step,run_id,host_session_id,...detail})+'\n');
-  const expected = guard.configurePaths(app,root);
-  guard.verifyOwnedOsPaths(root,os.homedir(),os.tmpdir(),process.env);
-  guard.configureOfflineSchemes(app,protocol);
-  app.on('window-all-closed',()=>{});
-  const vendor = require(engine);
-  const init = await vendor.initDataDirectory({flavor:'lceda'});
-  for (const key of ['directory','configPath','webDbPath']) guard.assertContained(expected.documents!,init[key]);
-  guard.checkConfigPaths(root,JSON.parse(fs.readFileSync(init.configPath,'utf8')));
-  await app.whenReady();
-  guard.readElectronPathState(app,root,expected);
-  const host = await vendor.initApp({flavor:'lceda',mode:'OFFLINE'});
+  const live = process.env.EDA_VIEW_LIVE_EVENTS === '1' ? await connectVisibleEventStream(run_id,operation) : undefined;
+  const record = (step: string, detail: object = {}) => {
+    const line=JSON.stringify({step,run_id,host_session_id,...detail})+'\n';
+    fs.appendFileSync(path.join(root,'visible-readback.jsonl'),line,'utf8');
+    live?.send(line);
+  };
+  let progressFailure: unknown;
+  const assertLiveHealthy = () => {
+    if (progressFailure !== undefined) throw progressFailure;
+    live?.assertHealthy();
+  };
+  // The host's synchronous progress callback also runs immediately before its
+  // dispose call. Reporting failures must never prevent that cleanup.
+  const progress = (step: string) => {
+    try {record(step);} catch (error) {progressFailure ??= error;}
+  };
   try {
+    const expected = guard.configurePaths(app,root);
+    guard.verifyOwnedOsPaths(root,os.homedir(),os.tmpdir(),process.env);
+    guard.configureOfflineSchemes(app,protocol);
+    app.on('window-all-closed',()=>{});
+    const vendor = require(engine);
+    const init = await vendor.initDataDirectory({flavor:'lceda'});
+    for (const key of ['directory','configPath','webDbPath']) guard.assertContained(expected.documents!,init[key]);
+    guard.checkConfigPaths(root,JSON.parse(fs.readFileSync(init.configPath,'utf8')));
+    await app.whenReady();
+    guard.readElectronPathState(app,root,expected);
+    const host = await vendor.initApp({flavor:'lceda',mode:'OFFLINE'});
     await guard.inspectHost(root,host,async () => {
+      assertLiveHealthy();
       const {buildActiveEnetScript} = await import('./active-enet-export.js');
       const {sealActiveEnet} = await import('./seal-active-enet.js');
       const {createOwnedEnetCaptureReader} = await import('./owned-dual-enet-files.js');
@@ -108,6 +186,7 @@ export async function runOwnedHostProbe() {
         const until = Date.now()+(operation === 'native-import-save' ? 420000 : 180000);
         let ready = false;
         while (!win.isDestroyed() && Date.now()<until) {
+          assertLiveHealthy();
           const status=await wc.executeJavaScript(host.buildProbeExpression());
           if (status?.ready === true && status.asyncResults === true) {ready=true;break;}
           await delay(1000);
@@ -128,7 +207,8 @@ export async function runOwnedHostProbe() {
           record('native-import-intent',{archive_sha256,archive_bytes:archiveBytes.length,imported_project_uuid:importedProject,project_name:name});
           const waitSignal = async (signalName:string) => {
             const signal = path.join(root,signalName);
-            while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
+            while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) {assertLiveHealthy();await delay(250);}
+            assertLiveHealthy();
             if (win.isDestroyed() || Date.now()>=until) throw Error(`Visible UI signal not observed: ${signalName}`);
           };
           await waitSignal('capture-import.ready');
@@ -157,7 +237,7 @@ export async function runOwnedHostProbe() {
         if (operation === 'schematic-save-probe') {
           const {buildActiveSchematicSaveScript} = await import('./active-schematic-save.js');
           const signal = path.join(root, 'capture-save.ready');
-          while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
+          while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) {assertLiveHealthy();await delay(250);}
           if (win.isDestroyed() || Date.now()>=until) throw Error('No visible schematic selection confirmed before deadline');
           const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
           const open = await invoke(ipcMain,wc,host,host_session_id,probe,16384);
@@ -172,7 +252,8 @@ export async function runOwnedHostProbe() {
         let pads: unknown;
         for (const side of ['schematic','pcb'] as const) {
           const signal = path.join(root, `capture-${side}.ready`);
-          while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
+          while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) {assertLiveHealthy();await delay(250);}
+          assertLiveHealthy();
           if (win.isDestroyed() || Date.now()>=until) throw Error(`No visible ${side} selection confirmed before deadline`);
           const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
           const {response: active, invocation_id: before_invocation_id} = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any;invocation_id:string};
@@ -230,7 +311,13 @@ export async function runOwnedHostProbe() {
         if(!win.isDestroyed())win.destroy();
         delete host.globalRuntimeProfile.globalWindowsMap[window_id];
       }
-    },record);
-    record('host-disposed'); app.quit();
-  } catch (error) {record('failed',{message:error instanceof Error ? error.message : String(error)});throw error;}
+    },progress);
+    assertLiveHealthy();
+    record('host-disposed');
+    await live?.finish();
+    app.quit();
+  } catch (error) {
+    try {record('failed',{message:error instanceof Error ? error.message : String(error)});} catch { /* retain the primary failure */ }
+    throw error;
+  } finally { live?.abort(); }
 }

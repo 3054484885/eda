@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Launch')][string]$ModulePath,
     [Parameter(ParameterSetName='Launch')][switch]$PreflightOnly,
     [Parameter(ParameterSetName='Launch')][switch]$WaitForExit,
+    [Parameter(ParameterSetName='Launch')][switch]$SuperviseVisibleMenu,
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
     [Parameter(ParameterSetName='Launch')][string]$NativeImportArchive,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
@@ -159,6 +160,13 @@ $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
 $operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}else{'readback'}
+if($SuperviseVisibleMenu){
+    if($ProbeSchematicSave -or (!$customSource -and !$archive) -or (!$WaitForExit -and !$PreflightOnly)){throw 'Supervised menu requires a pinned import or reopen and a retained host process'}
+    if($module -cne (Child $work 'adapters/jlceda/build/owned-visible-m41.cjs')){throw 'Supervised menu requires the worktree visible adapter build'}
+    if(!($env:TEMP -and $env:TMP) -or (Assert-DPath $env:TEMP) -cne (Child $rt 'tmp') -or (Assert-DPath $env:TMP) -cne (Child $rt 'tmp')){throw 'Load this worktree project environment in the calling PowerShell'}
+    . (Child $work 'scripts/m41-live-host-events.ps1')
+    . (Child $work 'scripts/m41-visible-menu-driver.ps1')
+}
 if($PreflightOnly){return [ordered]@{state='preflight-only';operation=$operation;run_root=$root;frozen_files=$expected.Count;source_manifest_relative=$manifestRelative;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
 
 # CreateNew semantics: a racing or previous run must never share this root.
@@ -196,6 +204,13 @@ $argv=@('--user-data-dir="'+(Child $root 'userData')+'"','--crash-dumps-dir="'+(
     '--log-file="'+(Child $root 'logs/chromium.log' -MissingOK)+'"','--no-first-run','--disable-breakpad')
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if((Hash $module) -cne $moduleSha -or (Hash $guard) -cne $guardSha){throw 'Reviewed adapter changed during setup'}
+$pipe=$null;$live=$null;$p=$null
+try {
+if($SuperviseVisibleMenu){
+    $pipe=New-M41LivePipe $runId
+    $connection=$pipe.WaitForConnectionAsync()
+    $childEnv.EDA_VIEW_LIVE_EVENTS='1'
+}else{$childEnv.EDA_VIEW_LIVE_EVENTS=$null}
 $p=Start-Process -Environment $childEnv -FilePath $exe -ArgumentList $argv -WorkingDirectory $runtime -WindowStyle Normal -PassThru `
     -RedirectStandardOutput (Child $root 'stdout.log' -MissingOK) -RedirectStandardError (Child $root 'stderr.log' -MissingOK)
 if($WaitForExit){ $null=$p.SafeHandle; $processCreatedUtc=$p.StartTime.ToUniversalTime().ToString('o') }
@@ -207,7 +222,22 @@ Save-NewJson (Join-Path $root 'launch.json') $record
 $record
 if($WaitForExit){
     try {
-        $exited=$p.WaitForExit($ExitDeadlineSeconds*1000)
+        $deadline=[datetime]::UtcNow.AddSeconds($ExitDeadlineSeconds)
+        $liveFailure=$null;$liveHash=$null
+        $uiEvents=[Collections.Generic.List[object]]::new()
+        if($SuperviseVisibleMenu){
+            try {
+                $live=Connect-M41LivePipe $pipe $connection $p $record $deadline
+                $startStep=if($archive){'native-import-intent'}else{'command-context-ready'}
+                $null=Wait-M41LiveStep $live $startStep
+                $waitEvent={param($step,$side) Wait-M41LiveStep $live $step $side}
+                $recordUi={param($event) $uiEvents.Add($event)}.GetNewClosure()
+                $null=Invoke-M41VisibleMenuDriver -Launch $record -HostProcess $p -WaitHostEvent $waitEvent -RecordUiEvent $recordUi
+                $liveHash=Confirm-M41LiveStream $live (Child $root 'visible-readback.jsonl')
+            }catch{$liveFailure=$_.Exception.Message; Write-Warning "Supervised live observation incomplete: $liveFailure`n$($_.ScriptStackTrace)"}
+        }
+        $remaining=[int][Math]::Max(0,($deadline-[datetime]::UtcNow).TotalMilliseconds)
+        $exited=$p.WaitForExit($remaining)
         $exitCode=if($exited){$p.ExitCode}else{$null}
         $residual=$null
         $censusError=$null
@@ -219,7 +249,10 @@ if($WaitForExit){
         }
         Save-NewJson (Child $root 'process-observation.json' -MissingOK) $observation
         if(!$exited -or $exitCode -ne 0 -or $censusError -or $residual.Count){throw 'Clean host exit not established; retain this run without replay'}
-        Save-Postflight $record $exitCode 'retained-process-handle'
+        $post=Save-Postflight $record $exitCode 'retained-process-handle'
+        $post
+        if($liveFailure){throw "Supervised live observation incomplete: $liveFailure"}
+        if($SuperviseVisibleMenu -and (!$post.original_unchanged -or !$post.copy_unchanged)){throw 'Supervised live source or copy changed'}
         if($archive){
             if((Hash $stagedArchive) -cne $archiveSha -or (Hash $archive) -cne $archiveSha){throw 'Import archive changed during the run'}
             $importRoot=Child $root "documents/LCEDA-Pro/projects/$importName"
@@ -228,5 +261,20 @@ if($WaitForExit){
             if(!($files | Where-Object {$_.path -cmatch '\Asch/.+\.esch2$' -and $_.bytes -gt 0}) -or !($files | Where-Object {$_.path -cmatch '\Apcb/.+\.epcb2$' -and $_.bytes -gt 0})){throw 'Imported sibling design files missing'}
             Save-NewJson (Child $root 'native-import-inventory.json' -MissingOK) ([ordered]@{revision=$importName;revision_kind='native-ui-import-after-observed-exit';run_id=$runId;archive_sha256=$archiveSha;files=$files})
         }
-    } finally {$p.Dispose()}
+        if($SuperviseVisibleMenu){
+            $inventoryPath=if($archive){Child $root 'native-import-inventory.json'}else{Child $root 'preflight-inventory.json'}
+            Save-NewJson (Child $root 'live-supervisor-observation.json' -MissingOK) ([ordered]@{
+                schema_version=1;kind='retained-process-ui-observation';operation=$operation;run_id=$runId;pid=$p.Id
+                process_created_utc=$processCreatedUtc;host_session_id=$live.Session;module_sha256=$moduleSha
+                live_log_sha256=$liveHash;host_event_count=$live.Events.Count;ui_events=@($uiEvents.ToArray())
+                inventory_sha256=(Hash $inventoryPath);process_observation_sha256=(Hash (Child $root 'process-observation.json'))
+                source_revision_verified=$false;engineering_verified=$false;migration_authorized=$false
+            })
+        }
+    } finally { if ($p) { $p.Dispose(); $p=$null } }
+}
+} finally {
+    if($live){$live.Bytes.Dispose()}
+    if($pipe){$pipe.Dispose()}
+    if($p){$p.Dispose()}
 }
