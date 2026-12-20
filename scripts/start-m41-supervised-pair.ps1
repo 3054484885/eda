@@ -2,12 +2,14 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('\A[a-z0-9][a-z0-9-]{0,48}\z')][string]$RunName,
     [Parameter(Mandatory)][string]$NativeImportArchive,
-    [ValidatePattern('\A[0-9a-f]{64}\z')][string]$ExpectedArchiveSha256
+    [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{64}\z')][string]$ExpectedArchiveSha256
 )
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/project-env.ps1"
 $work=Split-Path -Parent $PSScriptRoot
 $module=(Resolve-Path -LiteralPath (Join-Path $work 'adapters/jlceda/build/owned-visible-m41.cjs')).Path
+$worker=(Resolve-Path -LiteralPath (Join-Path $work 'adapters/jlceda/build/owned-visible-pair-stdin.js')).ProviderPath
+$node=(Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $launcher=Join-Path $PSScriptRoot 'start-m41-visible-readback.ps1'
 . (Join-Path $PSScriptRoot 'm41-pair-capture.ps1')
 $import=Join-Path $work ".runtime/m41-visible-$RunName-import"
@@ -56,5 +58,16 @@ $replay=ConvertFrom-Json -InputObject ($raw -join "`n") -AsHashtable
 if ($replay.import_run -cne $a.run_id -or $replay.cold_run -cne $b.run_id -or
     $replay.import_log_sha256 -cne $a.live_log_sha256 -or $replay.cold_log_sha256 -cne $b.live_log_sha256 -or
     $replay.frozen_receipt_sha256 -cne $a.inventory_sha256) {throw 'Live and replayed bytes disagree'}
+$native=Invoke-M41PairTypeScript $node $worker $liveImport $liveCold $ExpectedArchiveSha256
+if($native.run.run_id -cne $replay.cold_run -or $native.run.host_session_id -cne $b.host_session_id -or
+   $native.archive_sha256 -cne $replay.archive_sha256 -or $native.source_revision_verified -isnot [bool] -or $native.source_revision_verified -or
+   $native.engineering_verified -isnot [bool] -or $native.engineering_verified -or
+   $native.migration_authorized -isnot [bool] -or $native.migration_authorized -or @($native.captured).Count -ne 2){throw 'TypeScript and independent offline replay disagree'}
+foreach($side in 'schematic','pcb'){
+    $match=@($native.captured | Where-Object {$_.side -ceq $side})
+    if($match.Count -ne 1 -or $match[0].sha256 -cne $replay.exports[$side].sha256 -or
+       $match[0].bytes -ne $replay.exports[$side].bytes){throw 'TypeScript and offline ENET readers disagree'}
+}
+$replay.typescript_reconciliation=[ordered]@{state=$native.state;inventory_sha256=$native.inventory_sha256}
 # Local observation only. Neither this output nor its input files authorize migration.
 $replay | ConvertTo-Json -Depth 20

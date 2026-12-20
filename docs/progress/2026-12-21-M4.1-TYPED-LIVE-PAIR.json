@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-TYPED-LIVE-PAIR",
+  "title": "原生另存与冷回读的双路复核",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 A1；让嘉立创 EDA 专业版的原生另存与冷回读进入 TypeScript 一致性检查，并与 Python 离线复核对账。",
+  "work_completed": [
+    "接通启动器、配对脚本与 TypeScript：两次退出后的原始采集通过子进程标准输入交付，不生成交接包。",
+    "复核同一宿主版本上的原生另存、冷启动工作副本清单和实际 ENET 字节；配对脚本要求显式提供原始归档摘要。",
+    "在专业版 4.1.128 使用 OpenBattery 固定归档重新跑了一轮原生导入、另存、退出和冷启动回读。"
+  ],
+  "problems": [
+    "仅有落盘回执无法证明 TypeScript 与 Python 检查的是同一次实机操作。",
+    "ENET 的版本字段是格式版本，项目 ID 标识项目；已检查的保存文件没有可信字段能独立将两份 ENET 绑定到同一保存修订。上游提交只识别导入之前的归档。"
+  ],
+  "solutions": [
+    "校验两次独立宿主运行的记录、目录和导出文件；只有 TypeScript 与 Python 对冷启动身份、归档及每侧 ENET 的摘要和字节数一致时才接受。证据不足时停止，三个授权标记固定为 false。"
+  ],
+  "validation": [
+    "新实机 m41-ts-pair-01：Python 返回 observed-lineage-consistent，TypeScript 返回 reconciled-native-lineage；冻结工程 5 文件，原理图 ENET 183034 字节，PCB ENET 132743 字节，复核 4 条范围内原始焊盘观察。",
+    "TypeScript 清单 SHA-256：be196ea010bdf40cd0130c4a78bbb4c129891151fc18feb3375e806956f5aa1c。原始归档 SHA-256：d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e。",
+    "PowerShell 配对与接收器检查通过；全量 Python unittest 670 项通过；TypeScript / Node 测试 970 项通过。"
+  ],
+  "remaining_limits": [
+    "OpenBattery 是集成样例。source_revision_verified、engineering_verified、migration_authorized 均为 false；未读取目标库、未执行迁移、未验证全板覆盖、独立引脚焊盘映射、依赖闭合或 DRC。",
+    "现场原件、完整副本、导出与日志仅留 D 盘。本次不生成交接包；旧运行目录的递归清理此前被运行环境拒绝。"
+  ],
+  "research_basis": ["借用 DocEDA 将原文、图形及连接分开表示的思路。本节点检验宿主来源和文件一致性，不重复论文实验，也不测量电路识别准确率。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["scripts/start-m41-supervised-pair.ps1", "adapters/jlceda/src/owned-visible-pair-acquisition.ts", "adapters/jlceda/src/owned-visible-pair-stdin.ts", "adapters/jlceda/test/owned-visible-pair-acquisition.test.mjs", "docs/progress/2026-12-21-M4.1-OWNED-PAIR-REPLAY-HANDOFF.md"],
+  "next_goals": ["复用本轮冻结工程，验证宿主对当前原理图和 PCB 源数据的独立观察能否绑定保存修订；若不能，继续保留 unknown。", "补充 A1 的设计覆盖、独立引脚焊盘映射和依赖闭合证据，达到规划退出条件后才进入目标项目。"]
+}

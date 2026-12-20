@@ -84,6 +84,8 @@ jobs:
           node --version
           npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/m41-live-receiver.tests.ps1
+          ./tests/m41-pair-capture.tests.ps1
           npm.cmd --prefix adapters/jlceda test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_jlceda_probe.py --report .runtime/jlceda-r1-ci/synthetic-report.json

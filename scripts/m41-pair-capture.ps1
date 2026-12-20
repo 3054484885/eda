@@ -34,3 +34,44 @@ function Assert-M41PairReceipt($Capture,$Receipt) {
     $disk=ConvertTo-Json -InputObject $Receipt -Depth 40 -Compress
     if($live -cne $disk){throw 'Persisted supervisor receipt differs from the in-memory capture'}
 }
+
+function Invoke-M41PairTypeScript([string]$Node,[string]$Entry,$ImportCapture,$ColdCapture,[string]$ArchiveSha256) {
+    $request=[ordered]@{schema_version=1;expected_archive_sha256=$ArchiveSha256;import_capture=$ImportCapture;cold_capture=$ColdCapture}
+    $utf8=[Text.UTF8Encoding]::new($false,$true)
+    $bytes=$utf8.GetBytes((ConvertTo-Json -InputObject $request -Depth 40 -Compress -WarningAction Stop))
+    if($bytes.Length -gt 16MB){throw 'Live pair input exceeds TypeScript byte budget'}
+    $si=[Diagnostics.ProcessStartInfo]::new($Node)
+    $si.ArgumentList.Add($Entry)
+    $si.WorkingDirectory=Split-Path -Parent $Entry
+    $si.UseShellExecute=$false
+    $si.CreateNoWindow=$true
+    $si.RedirectStandardInput=$true
+    $si.RedirectStandardOutput=$true
+    $si.RedirectStandardError=$true
+    $si.StandardOutputEncoding=$utf8
+    $si.StandardErrorEncoding=$utf8
+    foreach($variable in 'NODE_OPTIONS','NODE_PATH','NODE_COMPILE_CACHE'){$null=$si.Environment.Remove($variable)}
+    $child=[Diagnostics.Process]::Start($si)
+    try {
+        $output=$child.StandardOutput.ReadToEndAsync()
+        $errors=$child.StandardError.ReadToEndAsync()
+        $stream=$child.StandardInput.BaseStream
+        $deadline=[Diagnostics.Stopwatch]::StartNew()
+        $write=$stream.WriteAsync($bytes,0,$bytes.Length)
+        if(!$write.Wait(30000)){throw 'TypeScript did not read the live pair within 30 seconds'}
+        $child.StandardInput.Close()
+        if(!$child.WaitForExit([Math]::Max(0,30000-[int]$deadline.ElapsedMilliseconds))){throw 'TypeScript pair replay timed out'}
+        if(!$output.IsCompletedSuccessfully -or !$errors.IsCompletedSuccessfully){
+            if(![Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($output,$errors),2000)){throw 'TypeScript output did not close'}
+        }
+        $raw=$output.Result
+        if(!$raw -or $raw.Length -gt 128KB -or $errors.Result){throw 'Invalid TypeScript pair output'}
+        $result=ConvertFrom-Json -InputObject $raw -AsHashtable
+        if($child.ExitCode -ne 0 -or $result.state -cne 'reconciled-native-lineage'){
+            throw "TypeScript pair reconciliation failed ($($result.stage)): $($result.reason)"
+        }
+        return $result
+    } finally {
+        try {if(!$child.HasExited){$child.Kill(); $null=$child.WaitForExit(2000)}} finally {$child.Dispose()}
+    }
+}
