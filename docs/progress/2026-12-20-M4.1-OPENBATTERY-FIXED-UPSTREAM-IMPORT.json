@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-FIXED-UPSTREAM-IMPORT",
+  "title": "OpenBattery 固定上游直接导入与来源差异定位",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1 A1：区分固定上游归档、本地另存归档、另存归档导入后的冻结工程以及原件直接导入的新工程。",
+  "work_completed": [
+    "核对固定上游修订 318d573ba75edd138b06d12b327720457bddc678 的 EPRO2 摘要 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e，与另存归档做 EPRU 逐记录比较：263 条 DOCHEAD.client 不同，6 个文档记录顺序不同，无新增或缺失记录；另有一个非 EPRU 归档文件的路径与内容摘要组合不匹配。",
+    "重新核对上一轮冻结清单及五个工程文件。固定上游到该冻结快照报告 230 项差异：211 项文档头载荷、6 项记录顺序、13 条 PCB PRIMITIVE 新增。实际导入的另存归档到同一快照报告 15 项，均在 PCB：1 项文档头、1 项顺序、13 条新增记录。",
+    "团队独立复核上一轮 R1 与 LED1 的六份直接库文档、四个逐脚连接、两份 ENET 和宿主焊盘。三条相关网络在双 ENET 的完整端点数一致，分别为 2、2、24；其中一个为模块内部网，两个为外部边界。",
+    "启动器和嘉立创宿主适配均固定校验社区原件的字节长度与摘要。4.1.128 直接导入该原件，创建隔离 EPRJ3，原理图返回布尔 saved:true。"
+  ],
+  "problems": [
+    "旧另存件不能直接继承上游修订身份；三文件对账不覆盖全部库与归档资源。",
+    "直接导入运行 9c788cff-92c8-465f-9d45-6ef1a898e606 在原理图保存后的 PCB 打开调用超时；进程退出码 96，无残留，未签发冻结或独立重开回执。"
+  ],
+  "solutions": [
+    "按原件直接导入、另保存的方式消除下一轮实验对旧另存归档的依赖；离线正反例确认现有入口接受固定原件、拒绝旧另存件。",
+    "保留旧导入链的成功与新直接导入链的失败为独立结果。失败工程只保留为观察资料，没有盲重试或提升 A1 状态。"
+  ],
+  "next_goals": [
+    "先观察新工程 PCB 标签页的加载与文档身份，再确认保存并从冻结后的完整目录独立重开。",
+    "在直接导入链上绑定原始归档、冻结清单、逐脚观测、独立重开证据，验证传递依赖和资源范围，再审定 A1。"
+  ],
+  "validation": [
+    "旧清单 SHA-256 20082b54f60696908a201fd1b884fc4e3bce08fe2b2a714f47b6aa958fb2838b；原理图、PCB、集合文件分别对账 5399、6324、4 条。",
+    "固定原件 531586 字节，启动器预检通过；547671 字节的旧另存件在启动前被拒绝，未生成试验目录。"
+  ],
+  "remaining_limits": [
+    "直接导入新工程未确认 PCB 保存，也未执行独立重开；来源修订、迁移许可、工程正确性、DRC、四层电源案例均未通过。",
+    "只发布入口代码和脱敏摘要。原始工程、网表和现场记录留在 D 盘；本次未另行导出源归档或差异列表。"
+  ],
+  "research_basis": [
+    "参照 DocEDA 分离原始项目、文档和拓扑，并将逐脚证据回链。三方对账和宿主调用属于本项目工程验证，不代表论文实验复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/openbattery-folder-record-comparison.ts",
+    "adapters/jlceda/src/owned-visible-m41.cts",
+    "scripts/start-m41-visible-readback.ps1",
+    "docs/progress/2026-12-20-M4.1-OPENBATTERY-OBSERVED-PAIR.md"
+  ]
+}

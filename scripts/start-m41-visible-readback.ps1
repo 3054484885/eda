@@ -79,12 +79,12 @@ $root=Child $rt "m41-visible-$RunName" -MissingOK
 $customSource=$PSBoundParameters.ContainsKey('SourceRoot') -or $PSBoundParameters.ContainsKey('SourceInventoryPath') -or $PSBoundParameters.ContainsKey('SourceInventorySha256')
 if($ProbeSchematicSave -and (!$customSource -or (!$WaitForExit -and !$PreflightOnly))){throw 'Save probe requires explicit frozen source, and a retained process handle for execution'}
 $archive=$null
-$archiveSha='80082b7cfba713442ba79c3baf520bbf2951b68a329e6bed9711fa3ddad07f31'
+$archiveSha='d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e'
 $importName='OpenBattery-M41-Lineage-Typed'
 if($NativeImportArchive){
     if($ProbeSchematicSave -or (!$WaitForExit -and !$PreflightOnly)){throw 'Native import requires a retained process handle and its own operation'}
     $archive=Assert-DPath $NativeImportArchive
-    if([IO.Path]::GetExtension($archive) -cne '.epro2' -or (Get-Item -LiteralPath $archive).Length -ne 547671 -or (Hash $archive) -cne $archiveSha){throw 'Unexpected native import archive bytes'}
+    if([IO.Path]::GetExtension($archive) -cne '.epro2' -or (Get-Item -LiteralPath $archive).Length -ne 531586 -or (Hash $archive) -cne $archiveSha){throw 'Unexpected native import archive bytes'}
 }
 if($customSource){
     if(!$SourceRoot -or !$SourceInventoryPath -or !$SourceInventorySha256){throw 'An explicit source requires SourceRoot, SourceInventoryPath, and SourceInventorySha256'}
@@ -217,7 +217,7 @@ if($WaitForExit){ $null=$p.SafeHandle; $processCreatedUtc=$p.StartTime.ToUnivers
 $record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;operation=$operation;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
     executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=$bootstrapSha;runtime_manifest_sha256=$packageSha;guard_sha256=$guardSha;module_sha256=$moduleSha}
 if($customSource){$record.source_root=$source;$record.source_inventory_path=$receipt;$record.source_manifest_relative=$manifestRelative}
-if($archive){$record.import_archive_sha256=$archiveSha;$record.import_archive_bytes=547671;$record.import_project_name=$importName}
+if($archive){$record.import_archive_sha256=$archiveSha;$record.import_archive_bytes=531586;$record.import_project_name=$importName}
 Save-NewJson (Join-Path $root 'launch.json') $record
 $record
 if($WaitForExit){

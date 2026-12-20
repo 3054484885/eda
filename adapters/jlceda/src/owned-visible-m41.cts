@@ -234,7 +234,7 @@ export async function runOwnedHostProbe() {
           const archive = guard.assertContained(root,path.join(root,'input','native-source.epro2'));
           const archiveBytes = fs.readFileSync(archive);
           const archive_sha256 = digest(archiveBytes);
-          if (archiveBytes.length !== 547671 || archive_sha256 !== '80082b7cfba713442ba79c3baf520bbf2951b68a329e6bed9711fa3ddad07f31') throw Error('Unexpected native import archive');
+          if (archiveBytes.length !== 531586 || archive_sha256 !== 'd3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e') throw Error('Unexpected native import archive');
           const importedFolder = guard.assertContained(root,path.join(expected.documents!,'LCEDA-Pro','projects',name));
           const importedManifest = guard.assertContained(root,path.join(importedFolder,`${name}.eprj3`));
           const importedProject = digest(importedFolder);
