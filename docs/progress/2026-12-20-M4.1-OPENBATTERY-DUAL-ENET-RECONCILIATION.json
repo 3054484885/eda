@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-DUAL-ENET-RECONCILIATION",
+  "title": "OpenBattery：同会话端点对账、模块闭包与来源边界",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "复核嘉立创 EDA 专业版 4.1.128 同窗口导出的 OpenBattery Hub 1.9.3 双 ENET 和完整五文件清单；A1 仍未验收。本次未再次启动宿主。",
+  "work_completed": [
+    "拒绝重复 JSON 成员和重复端点键，按器件实例 ID 与脚号精确对齐。248/269 个端点，共有 244 个，225 个网名一致、19 个不同，单侧 4/25 个。19 条按实例、脚号、两侧位号与网名逐项匹配旧对账。",
+    "排除空网名后两侧声明 64/68 个网；共有名字 57 个，其中完整端点集合一致 44 个、不同 13 个，仅在单侧出现 7/11 个。10/11 个空网名端点独立计数，不标为 NC。",
+    "R1 和 LED1 的实例键及封装 ID 对齐，4/4 选定端点网名一致。三个相关网络的完整成员集合双侧一致：内部网 $1N106 仅 R1.2 与 LED1.1；+3V3 经 R1.1 接出，共 24 个端点；LED1_NETWORK 经 LED1.2 接到外部 U1.38。",
+    "复核冻结源与退出后副本各五文件，分别与各自已记录清单完全匹配。跨清单仅 EPRJ3 不同，顶层变动为 config/profile；profile 中 owner、pcbs、schematics、simSchematics 和 simulations 有变化，板、原理图、页及 PCB 文档 UUID 对应不变。",
+    "证据角色对全部 19 条差异按网络成员复核：12 个端点属于六组完整成员一致的异名网络；其余 7 个端点涉及成员集合不同。19/19 均能按实例 ID 与脚号追到唯一 PCB 正文 PAD_NET 声明，网名与 PCB ENET 一致。候选四个 PAD_NET 也能追到对应封装 PAD 记录；这些均属于文件声明。"
+  ],
+  "problems": [
+    "同运行工程 ID 不能认证来源修订。19 条差异持续存在；网名不同和成员集合不一致已分开，但不能仅据网表宣称布线错误。来源观察仍为 source_authenticated=false、receipt=null。",
+    "双 ENET 未证明四个物理焊盘已经逐个回读。严格见证和绑定接口仍缺受信来源验证器，模块包保留 source-export-revision-unverified。",
+    "同一次 D 盘运行留下两份相同 PCB ENET：原始取得路径的文件名分别为 Netlist_PCB_1.9.3_2026-12-20.enet 和 openbattery-pcb.enet。"
+  ],
+  "solutions": [
+    "把运行项目身份、完整快照字节、网络声明和物理焊盘观察分开。只承认 R1 + LED1 是有完整网表边界的候选，不升级为工程验收。",
+    "重复 PCB 导出均为 132743 字节，SHA-256 bbc33c070d8d2fbdaf7d732c013040a34d922c1f94fe1f6ffd5b75af1cb370a7，规范保留 Netlist_PCB_1.9.3_2026-12-20.enet，保留另一取得名作为历史别名。"
+  ],
+  "validation": [
+    "根代理和 QA 分别按键复算端点与网络成员，证据工程角色独立对照 PCB 源文件记录。复核均为工具和 AI 角色审计，不是人工标注。",
+    "现有真实宿主导出和退出记录在 D 盘运行目录；原始工程、网表和运行日志不随本报告发布。"
+  ],
+  "remaining_limits": [
+    "来源修订未认证、逐个物理焊盘未回读、铜连通与 DRC 未测；未创建或写入迁移目标。",
+    "本次为取证复算和记录，无行为代码变更。OpenBattery 不替代后续正式四层电源案例。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的对象和拓扑分层、Hardware Descriptions 的来源与结构分层；本次检验的是既有工程证据链，不复现论文识别模型，也不测量检索或模型准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-OPENBATTERY-VISIBLE-DUAL-ENET.md",
+    "adapters/jlceda/src/module-evidence-package.ts",
+    "adapters/jlceda/src/source-revision-witness.ts"
+  ],
+  "next_goals": [
+    "在可证明 D 盘写入隔离的宿主中，用精确 PCB 文档身份和已就绪状态读取单器件的真实焊盘；逐一记录编号、对象 ID、网络与坐标，加入同网异脚、缺脚、重复反例。",
+    "实现并验证来源修订信任链：独立来源修订证据绑定完整冻结快照、宿主精确文档身份、导出前后状态与 ENET 摘要；在通过前保留 A1 门禁及目标工程写入限制。"
+  ]
+}
