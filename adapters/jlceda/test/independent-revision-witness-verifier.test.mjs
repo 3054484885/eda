@@ -11,8 +11,8 @@ const artifact = (kind, locator, content) => ({
 const base = () => {
   const sourceArtifacts = [
     artifact('manifest', 'P.eprj3', 'project'),
-    artifact('schematic-page', 'sch/P1.esch2', 'schematic'),
-    artifact('pcb-page', 'pcb/PCB1.epcb2', 'PCB')
+    {...artifact('schematic-page', 'sch/P1.esch2', 'schematic'), document_uuid: 'sch-doc'},
+    {...artifact('pcb-page', 'pcb/PCB1.epcb2', 'PCB'), document_uuid: 'pcb-doc'}
   ];
   const inventory = sourceArtifacts.map(({ locator: path, bytes, sha256 }) => ({ path, bytes, sha256 }))
     .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -223,3 +223,24 @@ for (const [label, fields] of [
     assert.equal(result.statuses.enet, 'conflict');
   });
 }
+test('source page roles cannot be relabelled or detached from the active document', () => {
+  for (const mutation of [
+    input => Object.assign(input.artifacts[1], {locator: 'P.eprj3', bytes: input.artifacts[0].bytes, sha256: input.artifacts[0].sha256}),
+    input => { input.artifacts[1].document_uuid = 'pcb-doc'; },
+    input => { delete input.artifacts[2].document_uuid; },
+    input => {
+      const other = {...artifact('pcb-page', 'pcb/PCB2.epcb2', 'other PCB'), document_uuid: 'pcb-doc'};
+      input.artifacts.push(other);
+      input.snapshot.inventory.push({path: other.locator, bytes: other.bytes, sha256: other.sha256});
+      input.snapshot.inventory.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+      input.snapshot.inventory_sha256 = sha(JSON.stringify(input.snapshot.inventory));
+    },
+  ]) {
+    const input = base();
+    mutation(input);
+    const result = verifyIndependentRevisionWitness(input, verifying(), captureReader());
+    assert.equal(result.state, 'blocked');
+    assert.equal(result.checks.artifacts, false);
+    assert.match(result.blockers.join('|'), /wrong role path or active document binding|multiple source artifacts/);
+  }
+});

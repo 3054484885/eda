@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-SOURCE-ROLE-BINDING",
+  "title": "双网表修订见证绑定原始文档角色",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1 单活动原理图页和单活动 PCB 的独立修订见证。",
+  "work_completed": ["同时核对源清单、原理图页、PCB 文件的专属路径类别和冻结清单中的字节摘要；要求源页面声明与同会话活动原理图、PCB UUID 相符。"],
+  "problems": ["原见证只比对库存路径与摘要，不能拒绝把清单原样声明成另一种源文件或把另一份 PCB 记入同一活动角色。"],
+  "solutions": ["单页面见证的三个原始角色各允许一条完整、非空记录。缺活动 UUID、角色路径错配和多条同角色记录均阻断；仍要求独立来源权威和两次宿主导出。"],
+  "validation": ["TypeScript 编译通过；见证定向测试 35/35 通过，含跨角色复用同清单、错文档、缺文档、多 PCB 对应同一角色四个反例。", "已跟踪的适配器 Node 测试 902/902 通过。复算历史隔离工程目录的 UTF-8 路径摘要，与该运行两份真实 ENET 的 projectId 相符；仅作为该样本宿主命名行为的证据，不当作上游修订标识。"],
+  "remaining_limits": ["UUID 及路径交叉检查不替代可信的宿主事件或 EPRJ3 清单解析。仍需从监督会话和冻结字节生成证据；未运行新宿主会话、目标迁移或 DRC。"],
+  "research_basis": ["这是来源一致性检查。按 DocEDA 启发区分源文档和导出拓扑，未复现论文算法。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["adapters/jlceda/src/independent-revision-witness-verifier.ts", "adapters/jlceda/test/independent-revision-witness-verifier.test.mjs"],
+  "next_goals": ["由串行宿主监督器从已验证项目树获取活动文档 UUID，并将冻结清单、双 ENET、焊盘读数和运行身份组装为可信见证。"]
+}

@@ -15,6 +15,7 @@ export type EnetSide = 'schematic' | 'pcb';
 
 export interface RevisionArtifactObservation {
   enet_side?: EnetSide;
+  document_uuid?: string;
   kind: 'manifest' | 'inventory' | 'schematic-page' | 'pcb-page' | 'binding' | 'enet' | 'project-scope' | 'page-scope' | 'board-scope';
   locator: string;
   bytes: number;
@@ -188,7 +189,21 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     if (!nonempty(artifact.locator) || artifact.coverage !== 'complete') { unknowns.push(`${key}:incomplete-coverage`); statuses[key] = 'unknown'; continue; }
     if (!validSha(artifact.sha256) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0 || !nonempty(artifact.revision)) { blockers.push(`invalid artifact ${key}`); statuses[key] = 'failed'; continue; }
     if (artifact.kind === 'manifest' || artifact.kind === 'schematic-page' || artifact.kind === 'pcb-page') {
-      const sourceFile = inventoryByPath.get(artifact.locator);
+      const rule = artifact.kind === 'manifest' ? {suffix: '.eprj3', prefix: '', doc: undefined} : artifact.kind === 'schematic-page'
+        ? {suffix: '.esch2', prefix: 'sch/', doc: run?.schematic_document_uuid}
+        : {suffix: '.epcb2', prefix: 'pcb/', doc: run?.pcb_document_uuid};
+      const path = artifact.locator;
+      const pathSegments = path.split('/');
+      const safePath = pathSegments.every(segment => segment && segment !== '.' && segment !== '..' &&
+        !/[<>:"\\|?*\x00-\x1f\x7f]/u.test(segment) && !/[. ]$/u.test(segment));
+      const rolePath = path.endsWith(rule.suffix) && (rule.prefix ? path.startsWith(rule.prefix) : pathSegments.length === 1);
+      const roleDoc = artifact.kind === 'manifest' ? artifact.document_uuid === undefined :
+        nonempty(rule.doc) && artifact.document_uuid === rule.doc;
+      if (!safePath || !rolePath || !roleDoc || artifact.bytes === 0) {
+        blockers.push(`source artifact has the wrong role path or active document binding for ${key}`);
+        statuses[key] = 'conflict'; continue;
+      }
+      const sourceFile = inventoryByPath.get(path);
       if (!sourceFile || sourceFile.bytes !== artifact.bytes || sourceFile.sha256.toLowerCase() !== artifact.sha256.toLowerCase()) {
         blockers.push(`source artifact does not match snapshot inventory for ${key}`); statuses[key] = 'conflict'; continue;
       }
@@ -224,7 +239,12 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     blockers.push(`missing required artifact kind: ${kind}`);
     unknowns.push(key);
   }
-  checks.artifacts = missingKinds.length === 0 && input.artifacts.every(artifact => artifact && statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
+  const exactSourceRoles = REQUIRED_ARTIFACT_KINDS.filter(kind => kind !== 'enet').every(kind => {
+    const count = input.artifacts.filter(row => row?.kind === kind).length;
+    if (count > 1) blockers.push(`multiple source artifacts for active role: ${kind}`);
+    return count === 1;
+  });
+  checks.artifacts = exactSourceRoles && missingKinds.length === 0 && input.artifacts.every(artifact => artifact && statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
   const sides = ['schematic', 'pcb'] as const;
   const enets = input.artifacts.filter(artifact => artifact?.kind === 'enet');
   const pair = sides.map(side => enets.filter(artifact => artifact.enet_side === side));
