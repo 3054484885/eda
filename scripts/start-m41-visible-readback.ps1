@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Launch')][string]$ModulePath,
     [Parameter(ParameterSetName='Launch')][switch]$PreflightOnly,
     [Parameter(ParameterSetName='Launch')][switch]$WaitForExit,
+    [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
     [Parameter(Mandatory,ParameterSetName='Postflight')][switch]$Postflight,
     [string]$SourceRoot,
@@ -74,6 +75,7 @@ $work=Assert-DPath (Split-Path -Parent $PSScriptRoot)
 $rt=Child $work '.runtime'
 $root=Child $rt "m41-visible-$RunName" -MissingOK
 $customSource=$PSBoundParameters.ContainsKey('SourceRoot') -or $PSBoundParameters.ContainsKey('SourceInventoryPath') -or $PSBoundParameters.ContainsKey('SourceInventorySha256')
+if($ProbeSchematicSave -and (!$customSource -or (!$WaitForExit -and !$PreflightOnly))){throw 'Save probe requires explicit frozen source, and a retained process handle for execution'}
 if($customSource){
     if(!$SourceRoot -or !$SourceInventoryPath -or !$SourceInventorySha256){throw 'An explicit source requires SourceRoot, SourceInventoryPath, and SourceInventorySha256'}
     $source=Assert-DPath $SourceRoot
@@ -147,7 +149,8 @@ $moduleSha=Hash $module
 $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
-if($PreflightOnly){return [ordered]@{state='preflight-only';run_root=$root;frozen_files=$expected.Count;source_manifest_relative=$manifestRelative;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
+$operation=if($ProbeSchematicSave){'schematic-save-probe'}else{'readback'}
+if($PreflightOnly){return [ordered]@{state='preflight-only';operation=$operation;run_root=$root;frozen_files=$expected.Count;source_manifest_relative=$manifestRelative;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
 
 # CreateNew semantics: a racing or previous run must never share this root.
 $null=New-Item -Path $root -ItemType Directory
@@ -172,7 +175,7 @@ $childEnv=@{
     APPDATA=(Child $root 'appData');LOCALAPPDATA=(Child $root 'localAppData')
     TEMP=(Child $root 'temp');TMP=(Child $root 'temp');TMPDIR=(Child $root 'temp');PSModuleAnalysisCachePath=(Child $root 'temp/ps-module-analysis' -MissingOK)
     EDA_OWNED_PROBE_MODULE=$module;EDA_VIEW_ROOT=$root;EDA_VIEW_ENGINE=$engine;EDA_VIEW_GUARD=$guard
-    EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;EDA_VIEW_MANIFEST_NAME=$manifestRelative;EDA_VIEW_MANIFEST_SHA256=$manifests[0].sha256;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
+    EDA_VIEW_OPERATION=$operation;EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;EDA_VIEW_MANIFEST_NAME=$manifestRelative;EDA_VIEW_MANIFEST_SHA256=$manifests[0].sha256;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
 }
 $argv=@('--user-data-dir="'+(Child $root 'userData')+'"','--crash-dumps-dir="'+(Child $root 'crashDumps')+'"',
     '--log-file="'+(Child $root 'logs/chromium.log' -MissingOK)+'"','--no-first-run','--disable-breakpad')
@@ -181,7 +184,7 @@ if((Hash $module) -cne $moduleSha -or (Hash $guard) -cne $guardSha){throw 'Revie
 $p=Start-Process -Environment $childEnv -FilePath $exe -ArgumentList $argv -WorkingDirectory $runtime -WindowStyle Normal -PassThru `
     -RedirectStandardOutput (Child $root 'stdout.log' -MissingOK) -RedirectStandardError (Child $root 'stderr.log' -MissingOK)
 if($WaitForExit){ $null=$p.SafeHandle; $processCreatedUtc=$p.StartTime.ToUniversalTime().ToString('o') }
-$record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
+$record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;operation=$operation;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
     executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=$bootstrapSha;runtime_manifest_sha256=$packageSha;guard_sha256=$guardSha;module_sha256=$moduleSha}
 if($customSource){$record.source_root=$source;$record.source_inventory_path=$receipt;$record.source_manifest_relative=$manifestRelative}
 Save-NewJson (Join-Path $root 'launch.json') $record

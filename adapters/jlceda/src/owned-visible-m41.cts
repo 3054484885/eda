@@ -1,4 +1,4 @@
-/** Visible, read-only M4.1 validation window for a supervisor-owned OpenBattery copy. */
+/** Visible M4.1 validation window for a supervisor-owned OpenBattery copy. */
 import fs = require('node:fs');
 import path = require('node:path');
 import os = require('node:os');
@@ -52,6 +52,8 @@ export async function runOwnedHostProbe() {
   if (!/^D:\\/iu.test(engine) || digest(fs.readFileSync(engine)) !== guard.ENGINE_SHA256) throw Error('Unexpected owned engine');
   const run_id = process.env.EDA_VIEW_RUN_ID ?? '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(run_id)) throw Error('Invalid supervisor run ID');
+  const operation = process.env.EDA_VIEW_OPERATION ?? 'readback';
+  if (operation !== 'readback' && operation !== 'schematic-save-probe') throw Error('Unexpected visible operation');
   const host_session_id = crypto.randomUUID();
   const record = (step: string, detail: object = {}) => fs.appendFileSync(path.join(root,'visible-readback.jsonl'), JSON.stringify({step,run_id,host_session_id,...detail})+'\n');
   const expected = guard.configurePaths(app,root);
@@ -112,6 +114,20 @@ export async function runOwnedHostProbe() {
         }
         if (!ready) throw Error('Owned command context unavailable');
         record('command-context-ready');
+        if (operation === 'schematic-save-probe') {
+          const {buildActiveSchematicSaveScript} = await import('./active-schematic-save.js');
+          const signal = path.join(root, 'capture-save.ready');
+          while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
+          if (win.isDestroyed() || Date.now()>=until) throw Error('No visible schematic selection confirmed before deadline');
+          const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
+          const open = await invoke(ipcMain,wc,host,host_session_id,probe,16384);
+          record('save-probe-schematic-selected',{invocation_id:open.invocation_id,response:open.response,...context});
+          const active = open.response as {uuid?:unknown;project?:unknown;type?:unknown;tab?:unknown} | null;
+          if (active?.uuid !== schematic_document_uuid || active.project !== project_uuid || active.type !== 1 || typeof active.tab !== 'string' || !active.tab) throw Error('Save probe active schematic identity mismatch');
+          const save = await invoke(ipcMain,wc,host,host_session_id,buildActiveSchematicSaveScript({project_uuid,schematic_uuid:schematic_document_uuid,tab_id:active.tab}),16384);
+          record('schematic-save-probe-result',{invocation_id:save.invocation_id,response:save.response,...context,manifest_sha256});
+          return;
+        }
         const events: Partial<Record<'schematic'|'pcb',ReturnType<typeof sealActiveEnet>>> = {};
         let pads: unknown;
         for (const side of ['schematic','pcb'] as const) {

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NATIVE-SCHEMATIC-SAVE",
+  "title": "原生界面打开原理图与显式保存探针",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1 A1 来源交接：嘉立创 EDA 专业版 4.1.128 的 OpenBattery 隔离副本。只验证已打开且未编辑的原理图，不操作迁移目标。",
+  "work_completed": [
+    "适配器专员实现固定保存调用，独立 QA 核对档案、既有原生导入的项目身份和同一会话的因果条件；以上是 AI 审查。集成将正常界面导航与官方 API 保存分开，保存前锁定工程、文档类型和页签，再逐项确认保存后身份。",
+    "在嘉立创项目树双击打开 1. Schematic，触发一次 sch_Document.save()。回执记录为 sdk_result=true、saved=true，保存前后为同一原理图页签。"
+  ],
+  "problems": [
+    "第一次把 openDocument 和就绪等待置于一次调用，宿主等待超时；无法区分两个动作各自结果，尚未触发保存，进程退出码 96，无残留。该轮不得作为成功回执。"
+  ],
+  "solutions": [
+    "第二次使用新隔离副本，通过项目树打开原理图，确认已经显示后，才让适配器读取当前页签及调用官方保存接口。两轮彼此独立，没有在未确认退出的进程中重试。",
+    "探针把 false、undefined、错误类型、异常、超时、接口缺失及未调用保留为不同状态；超时后不发后续 SDK 请求。"
+  ],
+  "validation": [
+    "成功运行 8ecd2f63-da09-44df-823a-2b51fbf09651，宿主 cef82cd2-cbaf-434c-9afa-45462e03723f，保存调用 87ad8c4b-b74d-4d57-abdd-5724a23ae3ca。退出码 0、无残留进程，结束后核对源和副本各 5 个文件，清单均未改变。",
+    "私有证据 SHA-256：成功运行事件 07570d083a163f44648dbf8591048db6ddfd79a48a59117b620cc7dab609c83f；退出后清单 51e1835b5abaf54323b2a946969b6ecae16f5c77558f190c7b042f614f8df1；超时运行事件 291d26f7c128b0d86dcff8e85e6d5f8d17f7c9ca53f0f8a7328bf85a3aa5a16e。",
+    "Python 回归 655 项，3 项跳过，无失败；适配器全套在切换界面选页前通过 932 项，最终页签锁定改动后重建并通过 5 项保存专项测试。"
+  ],
+  "remaining_limits": [
+    "这次是已有冻结工程的隔离副本，未执行新导入、PCB 保存或设计编辑；字节未变仅支持本次无编辑保存，不能补签此前导入的同会话保存，也不能证明修改持久化。",
+    "此前独立成功的 PCB 和原理图回读仍是不同运行的证据。A1 其余覆盖、定位和来源权威要求保持原状态，未启动目标迁移或 DRC。归档和运行原件不上传。"
+  ],
+  "research_basis": [
+    "DocEDA 启发把原理图表示和工程来源分别追踪。本节点验证宿主保存回执及文件来源，属于工程验证，并非论文结论或复现。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["docs/progress/2026-12-20-M4.1-OBSERVED-NATIVE-LINEAGE.md", "adapters/jlceda/src/active-schematic-save.ts", "adapters/jlceda/test/active-schematic-save.test.mjs", "adapters/jlceda/src/owned-visible-m41.cts", "scripts/start-m41-visible-readback.ps1"],
+  "next_goals": [
+    "在同一隔离宿主中原生导入固定归档，确认新工程身份，再取原理图和 PCB 分别的显式保存回执。按顺序记录退出、冻结完整源目录及独立复开双侧回读，保留每个动作的实际权限与证据来源。",
+    "逐项核对 A1 其它准入要求，再决定能否进入目标工程库核对。"
+  ]
+}
