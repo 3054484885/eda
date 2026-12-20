@@ -134,7 +134,7 @@ async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: str
     if (!object(ack) || ack.ok !== true || ack.accepted !== true || ack.invocationId !== invocationId) throw Error('Active document acknowledgement mismatch');
     const result = await Promise.race([deadline,frame]);
     if (!editorUrl(wc.getURL()) || result.reply?.ok !== true || typeof result.reply.json !== 'string' || Buffer.byteLength(result.reply.json)>maxResultBytes)
-      throw Error(includeReplyDiagnostics ? `Active document result unavailable: ${JSON.stringify(result.reply).slice(0,360)}` : 'Active document source result unavailable');
+      throw Error(includeReplyDiagnostics ? `Active document result unavailable: ${JSON.stringify(result.reply).slice(0,360)}` : 'Active document result unavailable (reply omitted)');
     return {invocation_id: invocationId, response: JSON.parse(result.reply.json) as unknown, response_json: result.reply.json as string};
   } finally {
     if (timer) clearTimeout(timer);
@@ -287,7 +287,9 @@ export async function runOwnedHostProbe() {
         }
         const sourceProbe = process.env.EDA_VIEW_DOCUMENT_SOURCE === '1'
           ? await import('./active-document-source-observation.js') : undefined;
-        if (sourceProbe && !live) throw Error('Document source observation requires live supervision');
+        const archiveProbe = process.env.EDA_VIEW_PROJECT_ARCHIVE === '1'
+          ? await import('./active-project-archive-observation.js') : undefined;
+        if ((sourceProbe || archiveProbe) && !live) throw Error('Optional source observations require live supervision');
         const events: Partial<Record<'schematic'|'pcb',ReturnType<typeof sealActiveEnet>>> = {};
         let pads: unknown;
         for (const side of ['schematic','pcb'] as const) {
@@ -328,7 +330,26 @@ export async function runOwnedHostProbe() {
           if(after.response?.project!==active.project||after.response.uuid!==active.uuid||
              after.response.type!==active.type||after.response.tab!==active.tab) throw Error(`Active ${side} identity changed after sealing`);
           const asDocument = (d:typeof active) => ({project_uuid:d.project,document_uuid:d.uuid,document_type:d.type,tab_id:d.tab});
+          let projectArchiveObservation: unknown;
+          if (side === 'schematic' && archiveProbe) {
+            const expectedArchive = {project_uuid,document_uuid:request.document_uuid,tab_id:active.tab};
+            const observed = await invoke(ipcMain,wc,host,host_session_id,
+              archiveProbe.buildActiveProjectArchiveScript(expectedArchive),2*1024*1024,18_000,false);
+            const decoded = archiveProbe.decodeActiveProjectArchiveResult(observed.response,expectedArchive);
+            const artifact = decoded.state === 'value' ? decoded.bytes : undefined;
+            let saved: {name:string;byte_length:number;sha256:string} | undefined;
+            if (artifact) {
+              const name='active-project.epro2';
+              const file=guard.assertContained(root,path.join(output,name));
+              fs.writeFileSync(file,artifact,{flag:'wx'});
+              if (!fs.readFileSync(file).equals(artifact)) throw Error('Project archive capture readback mismatch');
+              saved={name,byte_length:artifact.length,sha256:digest(artifact)};
+            }
+            projectArchiveObservation={schema_version:1,invocation_id:observed.invocation_id,state:decoded.state,
+              ...(saved ? {file:saved} : {}),source_revision_verified:false};
+          }
           record('export-sealed',{side,event:events[side],active_before:asDocument(active),active_after:asDocument(after.response),
+            ...(projectArchiveObservation ? {project_archive_observation:projectArchiveObservation} : {}),
             before_invocation_id,after_invocation_id:after.invocation_id,
             ...(sourceProbe && savedSource && sourceBefore ? {document_source_observation:{
               schema_version:1,saved_file:sourceRelative.join('/'),saved_sha256:digest(savedSource),saved_byte_length:savedSource.length,
