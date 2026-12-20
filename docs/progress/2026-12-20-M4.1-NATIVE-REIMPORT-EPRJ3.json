@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NATIVE-REIMPORT-EPRJ3",
+  "title": "原生另存归档重导为 EPRJ3",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1；嘉立创 EDA 专业版 4.1.128 隔离宿主，仅验证源工程重导。",
+  "work_completed": [
+    "以本次原生另存的 EPRO2 为输入，选择导入文档、新建工程，并在提交前确认 eprj3（git 友好）单选处于选中状态。宿主提示创建成功，工程名 OpenBattery-M41-Native-Reimport。",
+    "导入后暂不在同一进程打开新工程，正常关闭隔离窗口；核对磁盘清单。"
+  ],
+  "problems": [
+    "先前默认 EPRJ2，且两个 EPRJ2 双网表探针没有导出结果：一次未绑定启动路径，一次未确认原理图选择。"
+  ],
+  "solutions": [
+    "改用嘉立创原生界面路径，从真实另存包单独创建 EPRJ3；文件类型以磁盘检验为准。"
+  ],
+  "validation": [
+    "输入 EPRO2 547671 字节，SHA-256 80082b7cfba713442ba79c3baf520bbf2951b68a329e6bed9711fa3ddad07f31；导入退出后摘要仍匹配。",
+    "磁盘共五个文件：2775 字节 EPRJ3 清单、1642471 字节 ESCH2、1663308 字节 EPCB2、923 字节 ECFG 与格式说明。清单 SHA-256 ec6fda3eef6574cfcca74bcee889e1bef082463b294d67d2294e47ca5757d56e。",
+    "运行 ea471d0e-6dd6-4933-a9ad-7166d181cdf8，PID 33932，监督器从保留的进程句柄取得退出码 0，无残留进程；监督器的前后清单覆盖启动夹具。"
+  ],
+  "remaining_limits": [
+    "新生成的 EPRJ3 尚未在独立进程打开、导出两页网表或完成四端点核验；未写入迁移目标工程。",
+    "工程产物与原始日志留 D 盘，公开记录仅含必要来源摘要。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的文档与拓扑分层原则。重导、退出与文件存在性属于实机验证，不等于电气验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-NATIVE-SOURCE-SAVE.md",
+    "docs/progress/2026-12-20-M4.1-NATIVE-SOURCE-COLD.md",
+    "scripts/start-m41-visible-readback.ps1"
+  ],
+  "next_goals": [
+    "冻结新生成的完整 EPRJ3，以其独立副本启动，逐页读回两份 ENET 和 R1/LED1 焊盘证据。"
+  ]
+}
