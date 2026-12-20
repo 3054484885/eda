@@ -12,7 +12,7 @@ const say = (error: unknown) => (error instanceof Error ? error.message : String
 const safeSegment = (s: string) => !!s && s !== '.' && s !== '..' && !/[\x00-\x1f<>:"/\\|?*]|[ .]$/.test(s) &&
   !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(s);
 
-/** Deliberately narrow ZIP profile: tested carrier uses contiguous stored/deflated local entries, with sibling resources. */
+/** Deliberately narrow ZIP profile: tested carrier uses contiguous stored/deflated local entries, with sibling resources and an optional signed classic deflate descriptor. */
 export function checkOwnedEpro2(bytes: Buffer) {
   if (bytes.length < 22 || bytes.length > LIMIT) throw Error('EPRO2 input size out of bounds');
   const u16 = (i: number) => bytes.readUInt16LE(i), u32 = (i: number) => bytes.readUInt32LE(i);
@@ -27,7 +27,9 @@ export function checkOwnedEpro2(bytes: Buffer) {
     const flags = u16(p + 8), codec = u16(p + 10), crc = u32(p + 16), packedSize = u32(p + 20), size = u32(p + 24);
     const nameSize = u16(p + 28), disk = u16(p + 34), attr = u32(p + 38), start = u32(p + 42);
     const next = p + 46 + nameSize;
-    if (next > end || disk || u16(p + 30) || u16(p + 32) || (flags & ~0x800) || (codec !== 0 && codec !== 8) || (attr & 0x400) || (attr >>> 28) === 0xa ||
+    const descriptor = (flags & 0x8) !== 0;
+    const permittedFlags = codec === 8 ? 0x80e : 0x800;
+    if (next > end || disk || u16(p + 30) || u16(p + 32) || (flags & ~permittedFlags) || (codec !== 0 && codec !== 8) || (attr & 0x400) || (attr >>> 28) === 0xa ||
         size > 8 * LIMIT || (total += size) > 16 * LIMIT) throw Error('Unsupported ZIP member flags, file type, or size');
     const rawName = bytes.subarray(p + 46, p + 46 + nameSize);
     const name = new TextDecoder('utf-8', {fatal: true}).decode(rawName), isDirectory = name.endsWith('/');
@@ -37,10 +39,14 @@ export function checkOwnedEpro2(bytes: Buffer) {
     if (seen.has(key)) throw Error('Duplicate ZIP member');
     seen.set(key, isDirectory);
     if (start + 30 > directory || u32(start) !== 0x04034b50 || u16(start + 6) !== flags || u16(start + 8) !== codec ||
-        u32(start + 14) !== crc || u32(start + 18) !== packedSize || u32(start + 22) !== size || u16(start + 26) !== nameSize || u16(start + 28) !== 0 ||
+        u32(start + 14) !== (descriptor ? 0 : crc) || u32(start + 18) !== (descriptor ? 0 : packedSize) ||
+        u32(start + 22) !== (descriptor ? 0 : size) || u16(start + 26) !== nameSize || u16(start + 28) !== 0 ||
         !rawName.equals(bytes.subarray(start + 30, start + 30 + nameSize))) throw Error('ZIP local and central headers differ');
     const contentStart = start + 30 + nameSize + u16(start + 28), contentEnd = contentStart + packedSize;
-    if (contentEnd > directory || (isDirectory && size !== 0)) throw Error('Invalid ZIP member bounds');
+    const recordEnd = contentEnd + (descriptor ? 16 : 0);
+    if (recordEnd > directory || (isDirectory && size !== 0)) throw Error('Invalid ZIP member bounds');
+    if (descriptor && (u32(contentEnd) !== 0x08074b50 || u32(contentEnd + 4) !== crc ||
+        u32(contentEnd + 8) !== packedSize || u32(contentEnd + 12) !== size)) throw Error('ZIP signed data descriptor mismatch');
     const packed = bytes.subarray(contentStart, contentEnd);
     const plain = codec === 8 ? zlib.inflateRawSync(packed, {maxOutputLength: size + 1}) : packed;
     if (plain.length !== size || zlib.crc32(plain) !== crc) throw Error('ZIP size or CRC mismatch');
@@ -53,7 +59,7 @@ export function checkOwnedEpro2(bytes: Buffer) {
       if (segments.length !== 1 || isDirectory || size === 0) throw Error('Expected a nonempty top-level EPRU');
       designs++;
     }
-    ranges.push({start, end: contentEnd});
+    ranges.push({start, end: recordEnd});
     p = next;
   }
   for (const name of seen.keys()) {

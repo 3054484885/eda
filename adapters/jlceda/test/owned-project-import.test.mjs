@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {crc32} from 'node:zlib';
+import {crc32, deflateRawSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -42,6 +42,53 @@ test('offline archive admission rejects traversal, duplicates, mismatched local 
   const nameMismatch = zip(); nameMismatch[30] = 0;
   assert.throws(() => checkOwnedEpro2(nameMismatch), /headers differ/);
   assert.throws(() => checkOwnedEpro2(Buffer.concat([zip(), Buffer.of(1)])), /end record/);
+});
+
+// The 4.1.128 exporter uses raw DEFLATE even for the empty IMAGE/ directory,
+// leaves local sizes/CRC zero, and appends a signed 32-bit data descriptor.
+function vendorDescriptorZip(flags = 0x000a) {
+  const entries = [['IMAGE/', ''], ['project2.json', '{}'], ['Design.epru', 'record']];
+  const central = [], local = [], descriptors = [];
+  let offset = 0;
+  for (const [name, text] of entries) {
+    const n = Buffer.from(name), plain = Buffer.from(text), packed = deflateRawSync(plain), crc = crc32(plain);
+    const a = Buffer.alloc(30), b = Buffer.alloc(46), d = Buffer.alloc(16);
+    a.writeUInt32LE(0x04034b50); a.writeUInt16LE(20, 4); a.writeUInt16LE(flags, 6);
+    a.writeUInt16LE(8, 8); a.writeUInt16LE(n.length, 26);
+    d.writeUInt32LE(0x08074b50); d.writeUInt32LE(crc, 4);
+    d.writeUInt32LE(packed.length, 8); d.writeUInt32LE(plain.length, 12);
+    b.writeUInt32LE(0x02014b50); b.writeUInt16LE(20, 4); b.writeUInt16LE(20, 6);
+    b.writeUInt16LE(flags, 8); b.writeUInt16LE(8, 10); b.writeUInt32LE(crc, 16);
+    b.writeUInt32LE(packed.length, 20); b.writeUInt32LE(plain.length, 24);
+    b.writeUInt16LE(n.length, 28); b.writeUInt32LE(offset, 42);
+    descriptors.push(offset + a.length + n.length + packed.length);
+    local.push(a, n, packed, d); central.push(b, n);
+    offset += a.length + n.length + packed.length + d.length;
+  }
+  const cd = Buffer.concat(central), footer = Buffer.alloc(22);
+  footer.writeUInt32LE(0x06054b50); footer.writeUInt16LE(entries.length, 8); footer.writeUInt16LE(entries.length, 10);
+  footer.writeUInt32LE(cd.length, 12); footer.writeUInt32LE(offset, 16);
+  return {bytes: Buffer.concat([...local, cd, footer]), descriptors};
+}
+
+test('offline archive admission accepts the vendor signed descriptor profile', () => {
+  for (const flags of [0x000a, 0x0008]) {
+    const {bytes} = vendorDescriptorZip(flags);
+    assert.deepEqual(checkOwnedEpro2(bytes), {members: 3, expanded_bytes: 8});
+  }
+});
+
+test('offline archive admission rejects a descriptor whose signature, CRC or lengths differ', () => {
+  for (const field of [0, 4, 8, 12]) {
+    const {bytes, descriptors} = vendorDescriptorZip();
+    bytes[descriptors[1] + field] ^= 1;
+    assert.throws(() => checkOwnedEpro2(bytes), /descriptor/i, `descriptor field offset ${field}`);
+  }
+});
+
+test('offline archive admission still rejects encrypted streaming members', () => {
+  const {bytes} = vendorDescriptorZip(0x000b);
+  assert.throws(() => checkOwnedEpro2(bytes), /flags|encrypt/i);
 });
 
 const winOwned = process.platform === 'win32' && /^D:\\/i.test(os.tmpdir());
