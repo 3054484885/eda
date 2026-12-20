@@ -11,7 +11,10 @@ export interface RevisionAuthorityObservation {
   verification_state: 'observed' | 'blocked' | 'unknown';
 }
 
+export type EnetSide = 'schematic' | 'pcb';
+
 export interface RevisionArtifactObservation {
+  enet_side?: EnetSide;
   kind: 'manifest' | 'inventory' | 'schematic-page' | 'pcb-page' | 'binding' | 'enet' | 'project-scope' | 'page-scope' | 'board-scope';
   locator: string;
   bytes: number;
@@ -26,6 +29,8 @@ export interface RevisionRunContext {
   snapshot_id: string;
   project_uuid: string;
   host_session_id?: string;
+  schematic_document_uuid?: string;
+  pcb_document_uuid?: string;
   renderer_id?: string;
   invocation_id?: string;
   process_identity?: string;
@@ -50,8 +55,21 @@ export interface AuthorityVerifier {
   verify(observation: RevisionAuthorityObservation, context: RevisionRunContext): { status: IndependentStatus; reason: string };
 }
 
+/** Read from a supervisor-owned capture, not from a locator supplied by the report. */
+export interface EnetCaptureReader {
+  read(side: EnetSide, context: RevisionRunContext): {
+    locator: string;
+    file_identity: string;
+    export_id: string;
+    run_id: string;
+    host_session_id: string;
+    document_uuid: string;
+    bytes: Uint8Array;
+  } | undefined;
+}
+
 export interface IndependentRevisionWitnessResult {
-  schema_version: 1;
+  schema_version: 2;
   kind: 'jlceda-independent-revision-witness-verification';
   state: IndependentGateState;
   statuses: Record<string, IndependentStatus>;
@@ -78,13 +96,13 @@ const revisionAuthorities = new Set<unknown>(['source-commit', 'project-revision
  * an explicitly supplied trusted authority verifier. Without that port the
  * authority check remains unknown and the aggregate gate is blocked.
  */
-export function verifyIndependentRevisionWitness(input: IndependentRevisionWitnessInput, verifier?: AuthorityVerifier): IndependentRevisionWitnessResult {
+export function verifyIndependentRevisionWitness(input: IndependentRevisionWitnessInput, verifier?: AuthorityVerifier, captureReader?: EnetCaptureReader): IndependentRevisionWitnessResult {
   const blockers: string[] = [];
   const unknowns: string[] = [];
   const statuses: Record<string, IndependentStatus> = {};
-  const checks = { snapshot: false, inventory: false, artifacts: false, authority: false, run: false, revision: false };
+  const checks = { snapshot: false, inventory: false, artifacts: false, authority: false, run: false, revision: false, enet: false };
   if (!input || !input.snapshot || !Array.isArray(input.snapshot.inventory) || !Array.isArray(input.authority) || !Array.isArray(input.artifacts) || !Array.isArray(input.runs)) {
-    return { schema_version: 1, kind: 'jlceda-independent-revision-witness-verification', state: 'blocked', statuses: { input: 'failed' }, revision: null, authority_evidence_id: null, blockers: ['malformed input'], unknowns: [], checks };
+    return { schema_version: 2, kind: 'jlceda-independent-revision-witness-verification', state: 'blocked', statuses: { input: 'failed' }, revision: null, authority_evidence_id: null, blockers: ['malformed input'], unknowns: [], checks };
   }
   const snap = input.snapshot;
   if (!nonempty(snap.snapshot_id) || !nonempty(snap.project_uuid) || !validSha(snap.root_sha256) || !validSha(snap.inventory_sha256)) {
@@ -207,6 +225,37 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     unknowns.push(key);
   }
   checks.artifacts = missingKinds.length === 0 && input.artifacts.every(artifact => artifact && statuses[`${artifact.kind}:${artifact.locator}`] === 'verified');
+  const sides = ['schematic', 'pcb'] as const;
+  const enets = input.artifacts.filter(artifact => artifact?.kind === 'enet');
+  const pair = sides.map(side => enets.filter(artifact => artifact.enet_side === side));
+  const [schematic, pcb] = pair.map(rows => rows.length === 1 ? rows[0] : undefined);
+  if (enets.length !== 2 || !schematic || !pcb || schematic.locator === pcb.locator) {
+    statuses.enet = 'conflict'; blockers.push('distinct schematic and PCB ENET observations are required');
+  } else if (!checks.artifacts || schematic.bytes === 0 || pcb.bytes === 0) {
+    statuses.enet = 'failed'; blockers.push('both ENET observations must be complete and nonempty');
+  } else if (!captureReader || !run || !nonempty(run.host_session_id) || !nonempty(run.schematic_document_uuid) ||
+      !nonempty(run.pcb_document_uuid) || run.schematic_document_uuid === run.pcb_document_uuid) {
+    statuses.enet = 'unknown'; unknowns.push('independent ENET capture or run document identity unavailable');
+  } else {
+    try {
+      const captures = sides.map(side => captureReader.read(side, run));
+      const matches = captures.every((capture, i) => {
+        const row = i === 0 ? schematic : pcb;
+        const documentUuid = i === 0 ? run.schematic_document_uuid : run.pcb_document_uuid;
+        return capture && capture.locator === row.locator && nonempty(capture.file_identity) && nonempty(capture.export_id) &&
+          capture.run_id === run.run_id && capture.host_session_id === run.host_session_id && capture.document_uuid === documentUuid &&
+          capture.bytes instanceof Uint8Array && capture.bytes.length === row.bytes &&
+          createHash('sha256').update(capture.bytes).digest('hex') === row.sha256.toLowerCase();
+      });
+      if (matches && captures[0]!.file_identity !== captures[1]!.file_identity && captures[0]!.export_id !== captures[1]!.export_id) {
+        statuses.enet = 'verified'; checks.enet = true;
+      } else {
+        statuses.enet = 'conflict'; blockers.push('independent ENET captures do not match distinct exports from this run');
+      }
+    } catch {
+      statuses.enet = 'failed'; blockers.push('independent ENET capture reader failed');
+    }
+  }
   const allChecks = Object.values(checks).every(Boolean);
-  return { schema_version: 1, kind: 'jlceda-independent-revision-witness-verification', state: allChecks && blockers.length === 0 ? 'verified' : 'blocked', statuses, revision: revisions.size === 1 ? ([...revisions][0] ?? null) : null, authority_evidence_id: selectedAuthority, blockers, unknowns, checks };
+  return { schema_version: 2, kind: 'jlceda-independent-revision-witness-verification', state: allChecks && blockers.length === 0 ? 'verified' : 'blocked', statuses, revision: revisions.size === 1 ? ([...revisions][0] ?? null) : null, authority_evidence_id: selectedAuthority, blockers, unknowns, checks };
 }
