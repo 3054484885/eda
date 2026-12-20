@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-SOURCE-CROSSCHECK",
+  "title": "OpenBattery：原生另存后的双路线采证与候选核对",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A；OpenBattery Hub 1.9.3 的独立本地工程；只读核对，未迁移或编辑设计。",
+  "work_completed": [
+    "确认原生另存的 EPRJ3 仍打开，PCB 画布已渲染。重新枚举到三个独立的导出窗口；下载目录没有新 ENET。上份记录中‘确认后关闭’缺乏有效依据，以本次观察纠正。",
+    "用 source-project-cli 的 scoped-readonly 两次读取并比较五个工程文件的字节，绑定 SCH、SCH_PAGE、PCB 三个文档，无排除设计文件。此前无法读取的 eprj3-intro.md 本次可取摘要；不补写此前的覆盖缺口。",
+    "用 scoped-netlist / observed-v2，将历史 ENET 与另存工程的同一板和原理图页做离线对照。R1+LED1、R2+LED2 各得到四组一对一候选；每组均有当前 PCB 实例的 PAD_NET 声明及准确指向嵌入封装 PAD 原子的引用。两组分别有一条内部网和两个边界：R1.2—LED1.1，边界 +3V3 / LED1_NETWORK；R2.2—LED2.2，边界 +3V3 / LED1_INVERTER。"
+  ],
+  "problems": [
+    "原生导出对话框仍存在，但本次桌面控制未取得可点击的保存控件；尝试定位焦点返回 foreground window did not report a process id。未触发新的导出。",
+    "较大对账范围内有 19 条焊盘网络声明与历史 ENET 不一致，另有 3 项器件声明冲突；仅凭此对照不能确定冲突原因。"
+  ],
+  "solutions": [
+    "保留原生另存的工程，在受支持的导出路线之外，使用既有只读适配器从 EPRJ3 及其兄弟文件独立获取落盘证据。历史 ENET 严格作为候选对照；不把模板焊盘引用或声明一致性当作宿主实测与铜连通。"
+  ],
+  "next_goals": [
+    "在隔离工程中完成原理图与 PCB 的宿主回读：分别取得可解析的当前导出或等价且有页绑定的宿主证据，与当前源文件做逐脚逐网比较。",
+    "复核选定模块的宿主 pin-pad 对应和来源修订边界，完成 A 的证据后再进入 B 的目标库依赖闭包。"
+  ],
+  "validation": [
+    "本次读取五个文件共 3315278 字节；目录清单 SHA-256 f8640d1686b74c1e8043d2bc4f4ef91e540ae8a97b15e3ff16314b88825d977d；历史 ENET SHA-256 4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5。",
+    "历史对照范围：61 个绑定、58 个身份候选、229 个焊盘编号候选，其中 210 条网络声明一致、19 条冲突。两组候选共 8 组焊盘声明一致，均指向准确的封装模板引用。",
+    "两个主要只读输出和原工程留在 D 盘运行目录；Git 仅发布阶段反馈，不发布原工程、原网表、模型、运行日志或截图。无行为代码变更。"
+  ],
+  "remaining_limits": [
+    "未取得当前宿主 ENET；未证实独立修订绑定、实际宿主 pin-pad、铜连通、DRC、迁移或独立新进程回读。M4.1-A 保持进行中；OpenBattery 不替代约定的四层电源案例。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 启发的对象分层，把画布、工程字节、库焊盘、网络声明与工程验证区分；本次是工具接入取证，没有复现论文实验或测量模型准确率。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["docs/progress/2026-12-20-M4.1-OPENBATTERY-NATIVE-INTAKE.md", "adapters/jlceda/src/source-project-cli.ts", "adapters/jlceda/src/source-netlist.ts"]
+}
