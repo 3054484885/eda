@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-OBSERVED-LINEAGE",
+  "title": "原生导入、双侧保存与独立复开的证据对账",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1，嘉立创 EDA 专业版 4.1.128 离线隔离运行。复核 OpenBattery 的 R1/LED1 候选与冻结工程，不写目标工程。",
+  "work_completed": [
+    "新增只读回放脚本，核对运行和会话、保留进程句柄的退出记录、双侧选页与保存回执、完整冻结清单、复开前后副本以及实盘 ENET 摘要。",
+    "新增适配器候选对账函数，按精确 Designator 和脚号比较原理图、PCB 和焊盘，并比较候选网络的完整端点集合。团队独立复查现场证据，根代理复核与集成。"
+  ],
+  "problems": [
+    "原始日志记录了导入意图和 manifest 落盘观察，未记录可供正式 verifier 使用的原生导入调用凭据。导入过程看到的 manifest 与保存退出后冻结的 manifest 摘要不同；现有资料不证明对应变更的含义。",
+    "复开日志只保留生产者对重复焊盘读取的汇总。独立回放可以核对会话、PCB 页和两个调用 ID，不能从该汇总重算两份原始返回值。",
+    "全板 232 个共有端点中，19 个的连接值不同；18 个两边均非空。另有 16 个只见于原理图、37 个只见于 PCB。"
+  ],
+  "solutions": [
+    "历史回放只输出 observed-lineage-consistent，继续保持 source_revision_verified、engineering_verified、migration_authorized 为 false。正式的来源验证器保持原有门槛。",
+    "区分只涉及候选的连通结果与全板差异；仅单侧存在或未报告网络的端点不能推断为设计意图 NC。"
+  ],
+  "validation": [
+    "通过 scripts/m41_observed_lineage.py 回放导入运行 fa5c4b38-9de9-455e-b507-6226d3b17597 与独立运行 790a99b7-fce6-4c30-8b66-8baf5a74894c，五份冻结文件及两份 ENET 一致于各自的记录；之前超时的复开由于缺少成功后检记录被拒绝。",
+    "以复核过的网表和日志摘要重读实盘数据，四个候选端点三方一致：R1.1/+3V3、R1.2/$1N106、LED1.1/$1N106、LED1.2/LED1_NETWORK。内部网 $1N106 有 2 个端点；两条边界网分别有 24 和 2 个端点。",
+    "适配器共 943 项测试通过；Python 全量 unittest 返回退出码 0，最终脚本另通过 7 项回放专项测试。新增 Python 回放测试覆盖换会话、错序、旧页签、字符串保存结果、非零退出、缺 PCB 文件、归档/网表替换、冻结清单替换和重复 JSON 键。"
+  ],
+  "remaining_limits": [
+    "本地回放只能验证已有记录与文件相互一致，不对记录签名或证明历史真实性，也未验证上游发布修订、编辑持久性、目标工程或 DRC。",
+    "原始工程及唯一运行证据仍留 D 盘；GitHub 只发布代码、合成测试和报告。未清理此前被自动策略拒绝的历史运行目录。"
+  ],
+  "research_basis": [
+    "采用 DocEDA 的分层证据及关联思路，将原理图网表、PCB 网表、焊盘观测分别表示并按实体关联。这里验证原生回读和归属，未测论文的文档抽取性能。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-FROZEN-DUAL-READBACK.md",
+    "scripts/m41_observed_lineage.py",
+    "tests/test_m41_observed_lineage.py",
+    "adapters/jlceda/src/observed-candidate-enet.ts",
+    "adapters/jlceda/test/observed-candidate-enet.test.mjs"
+  ],
+  "next_goals": [
+    "从同一完整快照为候选器件、引脚、封装和边界生成可解析的字节定位，区分已定位、缺失和未知。",
+    "补齐真实来源所需的原生导入凭据或另行取得明确的上游修订凭据；按 A1 门槛复核后再进入目标库依赖。"
+  ]
+}
