@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NATIVE-SOURCE-COLD",
+  "title": "独立进程复开本地源工程",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1：独立核对原生导入产生的本地 EPRJ2 能否复开。",
+  "work_completed": [
+    "以刚才原生导入产生的 EPRJ2 副本启动 D 盘隔离实例，OpenBattery-M41-Source-Native 的原理图页与 PCB 标签均已打开。",
+    "对上一步归档与冻结源的记录顺序差异进行定位：四处 META 换位和两处同一库符号的 Pin Type 属性换位。"
+  ],
+  "problems": [
+    "本轮复开对象是本地 EPRJ2；未导入上一步另存的 EPRO2，也未通过独立进程重新导出双页 ENET。",
+    "监督脚本登记的前后清单覆盖启动夹具 EPRJ3 原本及副本，并非本轮实际查看的 EPRJ2，不把该清单作为 EPRJ2 不变的证明。"
+  ],
+  "solutions": [
+    "在验收记录中分开实际打开对象、用于启动的夹具与未来 EPRO2 转入 EPRJ3 的来源链。"
+  ],
+  "validation": [
+    "实际打开副本的 SHA-256 为 0e5ab236e5b387216494fe83ab54eceb09f62fcd05079142d91256a25e84ef96；启动日志和退出后哈希一致。",
+    "隔离运行 f0f2eac0-6461-42be-8898-974a509fc93c，PID 4108；监督器通过保留句柄记录退出码 0，无残留 PID。",
+    "记录换序的键集合一致；涉及 Pin Type 的符号不属于 R1 或 LED1。"
+  ],
+  "remaining_limits": [
+    "只验证两页可打开和该次进程正常退出。A1 完整原生来源链仍未通过，不代表工程之间电气、几何或 DRC 等价。",
+    "源工程、应用运行记录和归档仅在 D 盘，公开仓库保留摘要、证据边界和下一步。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 对图页和拓扑分开表示的原则；宿主复开和进程退出是工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-NATIVE-SOURCE-SAVE.md",
+    "scripts/start-m41-visible-readback.ps1"
+  ],
+  "next_goals": [
+    "在隔离宿主中以新另存的 EPRO2 创建 EPRJ3，验证磁盘完整工程后另起进程逐页读回，再进入库依赖闭包和目标迁移。"
+  ]
+}
