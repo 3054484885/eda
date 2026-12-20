@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NATIVE-SAVE-RESOURCE-AUDIT",
+  "title": "核对原生另存工程的 PCB 记录及未保留资源",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 A1.4：对照已固定的 OpenBattery EPRO2 与嘉立创原生另存的五文件 EPRJ3 副本。复用正式 03 导入及冷回读证据。",
+  "work_completed": [
+    "PCB 主文档原有 3111 条记录的键和相对顺序全部保留；输出 3124 条，13 条附加 PRIMITIVE 全部排在末尾，正文只含 display 和/或 color。原有记录只有 25 条外层票据归并（23 LAYER、1 ACTIVE_LAYER、1 META，输出 ticket 等于源 firstTicket）和 1 条 DOCHEAD 正文变化（client、updateTime、version）。严格比较器的 15 项差异仍成立：1 个键序列差异、13 个新增、1 个头字段差异。",
+    "分别核对 SCH_PAGE 和 SCH：原有键序列全保留，分别 2488 和 4 条。另对照了 BOARD 的 title/zIndex 与 CONFIG 的 defaultSheet 在清单中的对应字段。",
+    "在固定源 EPRU 重建一条缺席资源链：DEVICE 5d6f3250239442acb77d23ceb6fd2ca9 的 META 指向 SYMBOL 24936439a67c43beac5323d58f2dc7e7，符号中的 OBJ e709 引用一条 SVG BLOB。源归档的设备 ID 文本仅出现在其自身 DOCHEAD，主原理图、PCB 未出现该确切 ID；这三个标识均未在另存的五个文件中找到。"
+  ],
+  "problems": [
+    "能打开并另存工程只证明宿主可用及有落盘结果；整个归档的资源保留与跨文件修订同一性仍需分别核验。",
+    "按文档类型与 UUID 去重后，比较的三个原生文档文件未直接包含源侧 45 DEVICE、87 FOOTPRINT、2 SYMBOL，以及 BLOB、BOARD、CONFIG 各 1。清单中选定字段可解释后两者的部分映射。"
+  ],
+  "solutions": [
+    "沿用原生打开、独立另存、冷回读的验证路径；用确切文档类型、ID、记录键及资源引用对照，区分本文档已匹配、字段映射、未找到与未核对。保留严格比较器与来源见证门禁。",
+    "本节点使用已有固定证据，复算全部在内存中进行；仅新增本阶段 JSON 和生成的 Markdown，不再复制工程、资源或日志。"
+  ],
+  "validation": [
+    "固定发布提交 318d573ba75edd138b06d12b327720457bddc678，源 EPRO2 SHA-256 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e，EPRU SHA-256 61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab；与前次严格监督复验为同一配对。",
+    "读取主文档记录，按类型和 ID 对齐，核对既有键序、追加位置和逐字段差异。缺席资源依据固定 EPRU 的 7754、7782、9176–9177、14896–14897 行及五文件反查。源 SVG 的原标识、数据 URI 和解码字节未原样命中；两张 ZIP WebP 的字节与 Base64 表示亦未原样命中。"
+  ],
+  "remaining_limits": [
+    "没有重新启动宿主；打开、另存和冷回读来自此前实机记录。未命中不排除重新编码、再生成、其他存储或未覆盖的引用语义；未核查所有传递依赖。",
+    "PCB 新增字段的观察不构成宿主语义证明、整板拓扑等价、DRC 结果或可制造性评估。source_revision_verified、engineering_verified、migration_authorized 仍为 false；A1 尚未放行。"
+  ],
+  "research_basis": ["DocEDA 的文本、视觉与拓扑分层用于安排可分别复核的证据；原生另存差异和资源保留属于本项目的宿主集成实测，不是论文实验复现。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/openbattery-folder-record-comparison.ts", "docs/progress/2026-12-20-M4.1-OPENBATTERY-MODULE-RECONCILIATION.md", "docs/progress/2026-12-21-M4.1-SUPERVISOR-RECEIPT-REPLAY.md"],
+  "next_goals": ["固定正本及另存副本，独立重建实际模块 device→symbol/footprint→pin/pad→网络及来源定位，分别记录源权威、局部覆盖和整板缺口；任何未验证的对应关系继续阻断 A1，不进入目标库。"]
+}
