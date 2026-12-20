@@ -10,6 +10,10 @@ import {inventory} from './project-inventory.js';
 import {runOwnedChild} from './owned-child-lifecycle.js';
 import {createOwnedChildEnvironment} from './owned-child-environment.js';
 
+// Reuse the same pinned shared runtime as the visible readback launcher.
+const sharedRuntime = 'D:\\eda agent\\.runtime\\github-publish-review\\.runtime\\lceda-4128-runtime\\app';
+const bootstrapDigest = '3eba6bcaa088c665133ec159d9225f5f974b411c3fed4d40c6974079cafdb034';
+const packageDigest = '4f9cbf9773d1918ecf5e4fe4f53dbaafe015bcbde37ba97352bc6e195758f7a0';
 const sha = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex');
 function canonicalD(value: string) {
   const resolved = path.resolve(value);
@@ -40,11 +44,12 @@ function matchingProcesses(exe: string, root: string, temp: string) {
   if (!Array.isArray(pids) || !pids.every(pid=>Number.isInteger(pid))) throw Error('Invalid process census');
   return pids as number[];
 }
-export async function launchOwnedProjectImport(sourceArg: string, digest: string, runtimeArg: string, outputArg: string) {
+export async function launchOwnedProjectImport(sourceArg: string, digest: string, runtimeArg: string, outputArg: string, preflightOnly = false) {
   const source = canonicalD(sourceArg), runtime = canonicalD(runtimeArg);
   const buildRoot = canonicalD(path.dirname(fileURLToPath(import.meta.url)));
   const runs = canonicalD(path.resolve(buildRoot, '../../../.runtime'));
-  if (runtime !== canonicalD(path.join(runs,'lceda-4128-runtime/app')) || fs.existsSync(path.join(runtime,'resources/app.asar'))) throw Error('Expected the composed isolated runtime');
+  if (![path.join(runs,'lceda-4128-runtime/app'),sharedRuntime].some(candidate=>candidate.toLowerCase()===runtime.toLowerCase()) ||
+      fs.existsSync(path.join(runtime,'resources/app.asar'))) throw Error('Expected a pinned composed isolated runtime');
   const root = path.resolve(outputArg);
   if (!path.isAbsolute(outputArg) || canonicalD(path.dirname(root)) !== runs || !/^m41-offline-import-[a-z0-9-]+$/.test(path.basename(root)))
     throw Error('A fresh m41-offline-import-* run directory under the worktree .runtime is required');
@@ -58,10 +63,14 @@ export async function launchOwnedProjectImport(sourceArg: string, digest: string
   const exe = canonicalD(path.join(runtime,'lceda-pro.exe'));
   const exeSha = sha(fs.readFileSync(exe));
   if (exeSha !== '2093e35d77eab5b10e05f507fc5822de8893c30f8457a22c81793afbf068a3e5') throw Error('Fixed isolated executable identity mismatch');
+  const packagePath = canonicalD(path.join(runtime,'resources/app/package.json'));
   const expectedBootstrap = "'use strict';\nrequire(process.env.EDA_OWNED_PROBE_MODULE).runOwnedHostProbe().catch(error=>{console.error(error);require('electron').app.exit(96);});\n";
   if (sha(fs.readFileSync(engine)) !== ENGINE_SHA256 || fs.readFileSync(bootstrap,'utf8').replaceAll('\r\n','\n') !== expectedBootstrap ||
-    JSON.parse(fs.readFileSync(canonicalD(path.join(runtime,'resources/app/package.json')),'utf8')).main !== 'probe-built.cjs')
+    sha(fs.readFileSync(bootstrap)) !== bootstrapDigest || sha(fs.readFileSync(packagePath)) !== packageDigest)
     throw Error('Fixed isolated runtime identity mismatch');
+  if (fs.existsSync(root)) throw Error('Run directory already exists; use a new run name');
+  if (preflightOnly) return {status:'preflight-only',source_sha256:digest,source_bytes:bytes.length,
+    executable_sha256:exeSha,engine_sha256:ENGINE_SHA256,bootstrap_sha256:bootstrapDigest,package_sha256:packageDigest};
   fs.mkdirSync(root);
   const write = (name: string, value: unknown) => fs.writeFileSync(path.join(root,name),JSON.stringify(value,null,2)+'\n',{flag:'wx'});
   const report: Record<string, any> = {schema_version:1,kind:'owned-offline-project-import-supervisor',status:'incomplete',
@@ -127,9 +136,11 @@ export async function launchOwnedProjectImport(sourceArg: string, digest: string
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args=process.argv.slice(2);
-  if(args.length!==4) throw Error('Usage: node owned-project-import-launch.js SOURCE.epro2 SHA256 ISOLATED_APP_ROOT FRESH_RUN_DIR');
-  launchOwnedProjectImport(args[0]!,args[1]!,args[2]!,args[3]!).then(r=>{
-    console.log(JSON.stringify({status:r.status,pid:r.pid,error:r.error,output:args[3]}));
-    process.exitCode=r.status==='archive-imported-on-disk-awaiting-fresh-readback'?0:1;
+  const preflightOnly=args[0]==='--preflight-only';
+  if(preflightOnly) args.shift();
+  if(args.length!==4) throw Error('Usage: node owned-project-import-launch.js [--preflight-only] SOURCE.epro2 SHA256 ISOLATED_APP_ROOT FRESH_RUN_DIR');
+  launchOwnedProjectImport(args[0]!,args[1]!,args[2]!,args[3]!,preflightOnly).then(r=>{
+    console.log(JSON.stringify(r.status==='preflight-only'?r:{status:r.status,pid:r.pid,error:r.error,output:args[3]}));
+    process.exitCode=r.status==='archive-imported-on-disk-awaiting-fresh-readback'||r.status==='preflight-only'?0:1;
   }).catch(error=>{console.error(error.message);process.exitCode=1;});
 }
