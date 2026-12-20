@@ -38,7 +38,7 @@ async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: str
     const result = await Promise.race([deadline,frame]);
     if (!editorUrl(wc.getURL()) || result.reply?.ok !== true || typeof result.reply.json !== 'string' || Buffer.byteLength(result.reply.json)>maxResultBytes)
       throw Error(`Active document result unavailable: ${JSON.stringify(result.reply).slice(0,360)}`);
-    return {invocation_id: invocationId, response: JSON.parse(result.reply.json) as unknown};
+    return {invocation_id: invocationId, response: JSON.parse(result.reply.json) as unknown, response_json: result.reply.json as string};
   } finally {
     if (timer) clearTimeout(timer);
     if (listener) ipc.removeListener('cliResult',listener);
@@ -202,7 +202,22 @@ export async function runOwnedHostProbe() {
             const led=a.components.find((part:any)=>part.designator==='LED1');
             if(!Array.isArray(led?.pads)||led.pads.some((pad:any)=>pad.pad_number===null||pad.pad_number==='999999')) throw Error('LED1 nonexistent pad control inconclusive');
             pads={first_invocation_id:first.invocation_id,second_invocation_id:second.invocation_id,tab_id:a.tab_id,rows,led1_999999:'not-reported-in-inventory'};
-            record('pads-observed',{pads});
+            const padAfter=await invoke(ipcMain,wc,host,host_session_id,probe,16384);
+            const final=padAfter.response as typeof active;
+            if(final?.project!==active.project||final.uuid!==active.uuid||final.type!==active.type||final.tab!==active.tab)
+              throw Error('Active PCB identity changed during pad capture');
+            // Preserve the exact JSON texts received from the renderer. The envelope
+            // is local observation evidence; it does not attest a source revision.
+            const name='pcb-pads-observation.json';
+            const bytes=Buffer.from(JSON.stringify({schema_version:1,kind:'active-pcb-pad-observation',
+              run_id,host_session_id,pcb_enet_export_id:events[side]!.export_id,
+              active_before:asDocument(after.response),active_after:asDocument(final),
+              before_invocation_id:after.invocation_id,after_invocation_id:padAfter.invocation_id,
+              responses:[first,second].map(({invocation_id,response_json})=>({invocation_id,response_json}))})+'\n','utf8');
+            const file=guard.assertContained(root,path.join(output,name));
+            fs.writeFileSync(file,bytes,{flag:'wx'});
+            if(!fs.readFileSync(file).equals(bytes)) throw Error('PCB pad capture readback mismatch');
+            record('pads-observed',{pads,capture:{name,byte_length:bytes.length,sha256:digest(bytes)}});
           }
         }
         if (!events.schematic || !events.pcb || !pads) throw Error('Live session lacks both exports and repeated pad readback');
