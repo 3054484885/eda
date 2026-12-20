@@ -3,6 +3,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('\A[a-z0-9][a-z0-9-]{0,63}\z')][string]$RunName,
     [Parameter(Mandatory,ParameterSetName='Launch')][string]$ModulePath,
     [Parameter(ParameterSetName='Launch')][switch]$PreflightOnly,
+    [Parameter(ParameterSetName='Launch')][switch]$WaitForExit,
+    [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
     [Parameter(Mandatory,ParameterSetName='Postflight')][switch]$Postflight,
     [string]$RuntimeRoot='D:\eda agent\.runtime\github-publish-review\.runtime\lceda-4128-runtime\app'
 )
@@ -75,17 +77,20 @@ if($receiptSha -cne '6a585e52363594d66b5568f4c8203d42a3101fb9f9164081027705b9dc6
 $pin=Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json -AsHashtable
 $expected=@($pin.files)
 if($expected.Count -ne 5 -or $pin.revision_kind -cne 'local-acquisition-checkpoint-not-upstream'){throw 'Unexpected acquisition inventory'}
-if($Postflight){
-    $launch=Get-Content -Raw -LiteralPath (Child $root 'launch.json') | ConvertFrom-Json -AsHashtable
-    if($launch.inventory_receipt_sha256 -cne $receiptSha -or $launch.run_root -cne $root -or $launch.pid -isnot [long] -and $launch.pid -isnot [int] -or $launch.pid -le 0){throw 'Invalid launch record'}
-    if((Get-Process -Id $launch.pid -ErrorAction SilentlyContinue) -or @(HostProcesses $root).Count){throw 'Host exit is not confirmed; retain the run without replay'}
+function Save-Postflight($launch,$ExitCode,[string]$Origin){
     $after=@(Inventory $source)
     $copied=@(Inventory (Child $root 'input/project'))
     $originalDelta=@(Differences $after $expected)
     $copyDelta=@(Differences $copied $expected)
-    $result=[ordered]@{run_id=$launch.run_id;pid=$launch.pid;observed_utc=[DateTime]::UtcNow.ToString('o');process_absent=$true;exit_code=$null;original_unchanged=($originalDelta.Count -eq 0);copy_unchanged=($copyDelta.Count -eq 0);original_difference=$originalDelta;copy_difference=$copyDelta;original_inventory=$after;copy_inventory=$copied}
+    $result=[ordered]@{run_id=$launch.run_id;pid=$launch.pid;observed_utc=[DateTime]::UtcNow.ToString('o');process_absent=$true;exit_code=$ExitCode;exit_evidence_origin=$Origin;original_unchanged=($originalDelta.Count -eq 0);copy_unchanged=($copyDelta.Count -eq 0);original_difference=$originalDelta;copy_difference=$copyDelta;original_inventory=$after;copy_inventory=$copied}
     Save-NewJson (Join-Path $root 'postflight-inventory.json') $result
     return $result
+}
+if($Postflight){
+    $launch=Get-Content -Raw -LiteralPath (Child $root 'launch.json') | ConvertFrom-Json -AsHashtable
+    if($launch.inventory_receipt_sha256 -cne $receiptSha -or $launch.run_root -cne $root -or $launch.pid -isnot [long] -and $launch.pid -isnot [int] -or $launch.pid -le 0){throw 'Invalid launch record'}
+    if((Get-Process -Id $launch.pid -ErrorAction SilentlyContinue) -or @(HostProcesses $root).Count){throw 'Host exit is not confirmed; retain the run without replay'}
+    return Save-Postflight $launch $null 'process-census-only'
 }
 if(Test-Path -LiteralPath $root){throw 'Run directory already exists; use a new run name'}
 $before=@(Inventory $source)
@@ -143,7 +148,25 @@ if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no l
 if((Hash $module) -cne $moduleSha -or (Hash $guard) -cne $guardSha){throw 'Reviewed adapter changed during setup'}
 $p=Start-Process -Environment $childEnv -FilePath $exe -ArgumentList $argv -WorkingDirectory $runtime -WindowStyle Normal -PassThru `
     -RedirectStandardOutput (Child $root 'stdout.log' -MissingOK) -RedirectStandardError (Child $root 'stderr.log' -MissingOK)
+if($WaitForExit){ $null=$p.SafeHandle; $processCreatedUtc=$p.StartTime.ToUniversalTime().ToString('o') }
 $record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
     executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=$bootstrapSha;runtime_manifest_sha256=$packageSha;guard_sha256=$guardSha;module_sha256=$moduleSha}
 Save-NewJson (Join-Path $root 'launch.json') $record
 $record
+if($WaitForExit){
+    try {
+        $exited=$p.WaitForExit($ExitDeadlineSeconds*1000)
+        $exitCode=if($exited){$p.ExitCode}else{$null}
+        $residual=$null
+        $censusError=$null
+        try {$residual=@(HostProcesses $root | ForEach-Object {$_.ProcessId})}
+        catch {$censusError=$_.Exception.GetType().Name}
+        $observation=[ordered]@{
+            run_id=$runId;pid=$p.Id;process_created_utc=$processCreatedUtc;exited=$exited;exit_code=$exitCode;residual_pids=$residual;census_error=$censusError
+            evidence_origin='retained-process-handle';observed_utc=[DateTime]::UtcNow.ToString('o')
+        }
+        Save-NewJson (Child $root 'process-observation.json' -MissingOK) $observation
+        if(!$exited -or $exitCode -ne 0 -or $censusError -or $residual.Count){throw 'Clean host exit not established; retain this run without replay'}
+        Save-Postflight $record $exitCode 'retained-process-handle'
+    } finally {$p.Dispose()}
+}

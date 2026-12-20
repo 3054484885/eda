@@ -105,8 +105,8 @@ export async function runOwnedHostProbe() {
           while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
           if (win.isDestroyed() || Date.now()>=until) throw Error(`No visible ${side} selection confirmed before deadline`);
           const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
-          const {response: active} = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any};
-          record('active-tab',{side,active});
+          const {response: active, invocation_id: before_invocation_id} = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any;invocation_id:string};
+          record('active-tab',{side,active,invocation_id:before_invocation_id});
           if(active?.project!==project_uuid||active.uuid!==(side==='pcb'?pcb_document_uuid:schematic_document_uuid)||active.type!==(side==='pcb'?3:1)||!active.tab) throw Error(`Active ${side} identity mismatch`);
           const request = {side,project_uuid,document_uuid:side==='pcb'?pcb_document_uuid:schematic_document_uuid} as const;
           const capture = await invoke(ipcMain,wc,host,host_session_id,buildActiveEnetScript(request),6*1024*1024);
@@ -116,7 +116,7 @@ export async function runOwnedHostProbe() {
              after.response.type!==active.type||after.response.tab!==active.tab) throw Error(`Active ${side} identity changed after sealing`);
           const asDocument = (d:typeof active) => ({project_uuid:d.project,document_uuid:d.uuid,document_type:d.type,tab_id:d.tab});
           record('export-sealed',{side,event:events[side],active_before:asDocument(active),active_after:asDocument(after.response),
-            after_invocation_id:after.invocation_id});
+            before_invocation_id,after_invocation_id:after.invocation_id});
           if (side === 'pcb') {
             const code=buildActivePcbPadScript({project_uuid,pcb_uuid:pcb_document_uuid,designators:['R1','LED1']});
             const first=await invoke(ipcMain,wc,host,host_session_id,code,160000);

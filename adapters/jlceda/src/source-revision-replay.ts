@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto';
 import {observeProjectReadOnly} from './source-project.js';
 import {observeScopedNetlistBinding} from './source-netlist.js';
+import {observePcbEnetProjection} from './pcb-enet-projection.js';
 import {verifyIndependentRevisionWitness, type AuthorityVerifier, type EnetCaptureReader,
   type EnetSide, type IndependentRevisionWitnessInput} from './independent-revision-witness-verifier.js';
 
@@ -68,9 +69,13 @@ export function replaySourceRevision(input: SourceRevisionReplayInput) {
       const source = Buffer.from(entry.bytes);
       const {projectId} = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(source));
       if (projectId !== snapshot.project_uuid) throw Error('ENET payload project does not match the selected project');
-      const observation = observeScopedNetlistBinding(project, source, board, page.uuid, 'observed-v2');
       const {bytes, ...identity} = entry;
-      return {side, identity:{...identity, sha256:sha(bytes), byte_length:bytes.length}, observation};
+      const sealed = {...identity, sha256:sha(bytes), byte_length:bytes.length};
+      return side === 'schematic'
+        ? {side, identity:sealed, observation:observeScopedNetlistBinding(project, source, board, page.uuid, 'observed-v2')}
+        : {side, identity:sealed, observation:observePcbEnetProjection(project, source, {
+          board_uuid:board, pcb_document_uuid:pcb[0]!.uuid, project_uuid:snapshot.project_uuid
+        })};
     });
     const {inventory: _inventory, ...snapshotIdentity} = snapshot;
     return {state:'candidate-unreviewed' as const, blockers:[], verification,

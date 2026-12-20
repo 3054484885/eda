@@ -129,7 +129,15 @@ test('paired independent captures with identical bytes yield only unreviewed sou
     assert.equal(identity.file_identity,original.file_identity);
     assert.equal(identity.export_id,original.export_id);
     assert.equal(identity.sha256,sha(original.bytes));
-    assert.equal(observation.summary.bindings,1);
-    assert.equal(observation.summary.electrical_verification,'not-run');
+    if (side === 'schematic') {
+      assert.equal(observation.summary.bindings,1);
+      assert.equal(observation.summary.electrical_verification,'not-run');
+    } else {
+      assert.equal(observation.scope.pcb_document_uuid,'c');
+      assert.equal(observation.summary.exact_single_count,1);
+      assert.equal(observation.components[0].endpoints[0].physical_pads[0].local_pad_id,'pad');
+      assert.equal(observation.components[0].endpoints[0].agreed_declared_net,net);
+      assert.equal(observation.verification.drc,'not-run');
+    }
   }
 });

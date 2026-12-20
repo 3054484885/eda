@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-VISIBLE-SOURCE-EXIT",
+  "title": "源工程可见回读与实际退出",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1：使用嘉立创 EDA 专业版 4.1.128 复查 OpenBattery 冻结副本，补齐读取进程实际退出证据与独立 PCB 投影。",
+  "work_completed": [
+    "通过嘉立创的工程树打开原理图及 PCB，核对两个图页各自的活动身份并封存 ENET；在同一进程中再次读取 PCB 的候选模块焊盘。",
+    "监督端保留进程句柄，记录实际创建时间、退出状态、退出码及残留进程检查。旧的独立事后检查仍只报告进程是否存在。",
+    "PCB 按当前板文档、器件唯一标识、Device、Footprint 和实际焊盘号回放，保留同号的每个物理焊盘及冲突声明。与原理图页重算分开。"
+  ],
+  "problems": [
+    "旧退出检查只能证明事后未发现进程，不能确认实际退出码。",
+    "旧 PCB 路径错误地要求匹配原理图 Symbol；同号多焊盘不能挑一个代替整组。",
+    "本次进程从已冻结的 EPRJ3 启动，未捕获上游归档的本次导入和原生另存；生产来源验证器暂未接通所需的完整因果链。"
+  ],
+  "solutions": [
+    "从进程句柄读取退出码，且仅在退出码为 0、进程检查成功及无残留时执行终态清单比较。",
+    "新增 PCB 专用投影，按物理焊盘保留当前模板和网络声明，并将不同图页的投影分别接入已验证的字节回放接口。"
+  ],
+  "validation": [
+    "实机：同一可见进程的原理图网表 183034 字节、PCB 网表 132743 字节，两份都记录导出前后活动文档身份和查询调用 ID。退出码 0、无残留进程；冻结原件及实验副本各 5 个文件与运行前清单一致。",
+    "真实 PCB 字节回放：67/67 器件身份匹配；269 个逻辑端点中 266 个单焊盘、3 个多焊盘，合计 279 个物理焊盘。R1/LED1 的四个端点有确切记录。",
+    "候选涉及的三条网共 28 个端点在原理图与 PCB 网表中一致；整板另有 19 个共有端点的网名不同，不将候选结果推广到整板。",
+    "集成适配器全量 Node 测试：925/925 通过，退出码 0。"
+  ],
+  "remaining_limits": [
+    "这里只证明所选源工程的打开、导出、退出与 PCB 文件声明一致。PCB 走线铜箔连通、目标库闭包、目标工程改写、目标独立重开及 DRC 未验收。",
+    "原始工程、网表和日志留在 D 盘的同一轮运行目录，不上传 GitHub。"
+  ],
+  "research_basis": [
+    "DocEDA 提供分开表示图页、器件和拓扑再建立关联的思路；独立进程、退出码、焊盘来源和文件摘要属于本项目的验证设计，未复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "scripts/start-m41-visible-readback.ps1",
+    "adapters/jlceda/src/owned-visible-m41.cts",
+    "adapters/jlceda/src/pcb-enet-projection.ts",
+    "adapters/jlceda/test/pcb-enet-projection.test.mjs",
+    "adapters/jlceda/src/source-revision-replay.ts",
+    "docs/progress/2026-12-20-M4.1-NATIVE-SOURCE-REPLAY.md"
+  ],
+  "next_goals": [
+    "按 A1 补齐独立采集的原生导入、另存、冻结和重开关联，审查 R1/LED1 的内部网络及两个边界端口，再进入目标库闭包与目标工程。"
+  ]
+}
