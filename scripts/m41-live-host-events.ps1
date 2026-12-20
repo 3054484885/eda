@@ -93,7 +93,8 @@ function Read-M41LiveEvent($State) {
     if ($event.host_session_id -cne $State.Session) { throw 'Live host event session changed' }
     if ($event.step -ceq 'window-visible' -and (!(Test-M41Integer $event.pid) -or $event.pid -ne $State.Peer -or $event.project_uuid -cne $State.Launch.project_uuid)) { throw 'Live window identity mismatch' }
     if ($event.step -cin 'native-save-selection','native-save-result','active-tab','export-sealed') {
-        $expectedSide = if ($i -in (9,10) -and $State.Launch.operation -ceq 'native-import-save' -or $i -in (7,8) -and $State.Launch.operation -ceq 'readback') { 'schematic' } else { 'pcb' }
+        $expectedSide = if (($State.Launch.operation -ceq 'native-import-save' -and $i -in (9,10)) -or
+            ($State.Launch.operation -ceq 'readback' -and $i -in (7,8))) { 'schematic' } else { 'pcb' }
         if ($event.side -cne $expectedSide) { throw 'Unexpected live document order' }
     }
     if ($event.step -ceq 'native-save-result') {

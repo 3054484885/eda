@@ -52,6 +52,19 @@ public static class M41VisibleMenuDriverNative {
     }
     public static bool SameDialog(IntPtr left, IntPtr right) {return GetAncestor(left,2)==GetAncestor(right,2);}
     public static bool OwnedPoint(int x,int y,int pid) {return Owned(WindowFromPoint(new Point {X=x,Y=y}),pid);}
+    [StructLayout(LayoutKind.Sequential)] struct Keyboard {public ushort Vk, Scan; public uint Flags, Time; public UIntPtr Extra;}
+    [StructLayout(LayoutKind.Sequential)] struct Mouse {public int X,Y; public uint Data, Flags, Time; public UIntPtr Extra;}
+    [StructLayout(LayoutKind.Explicit)] struct InputUnion {[FieldOffset(0)] public Keyboard Key; [FieldOffset(0)] public Mouse MouseData;}
+    [StructLayout(LayoutKind.Sequential)] struct Input {public uint Kind; public InputUnion Data;}
+    [DllImport("user32.dll", SetLastError=true)] static extern uint SendInput(uint count, Input[] inputs, int size);
+    public static bool TypeUnicode(string value,int pid) {
+        var inputs=new Input[value.Length*2];
+        for(int i=0;i<value.Length;i++) {
+            inputs[i*2]=new Input {Kind=1, Data=new InputUnion {Key=new Keyboard {Scan=value[i], Flags=4}}};
+            inputs[i*2+1]=new Input {Kind=1, Data=new InputUnion {Key=new Keyboard {Scan=value[i], Flags=6}}};
+        }
+        return Owned(GetForegroundWindow(),pid) && SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(Input)))==inputs.Length;
+    }
     public static bool ConfirmFilePath(IntPtr edit,string expected) {
         UIntPtr result;
         if(SendMessageTimeout(edit,12,UIntPtr.Zero,expected,2,1500,out result)==IntPtr.Zero) return false;
@@ -127,7 +140,9 @@ public static class M41VisibleMenuDriverNative {
         $Node.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
     }
     function Test-MenuSelected($Node) {
-        $Node.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+        $state=$Node.GetCurrentPropertyValue([System.Windows.Automation.SelectionItemPattern]::IsSelectedProperty,$true)
+        if($state -is [bool]){return $state}
+        return $null
     }
     function Emit-MenuEvent([string]$Step,[System.Collections.IDictionary]$Fields) {
         $window=Get-MenuWindow
@@ -178,9 +193,9 @@ public static class M41VisibleMenuDriverNative {
         Emit-MenuEvent 'chooser-confirmed' @{path=$archive;sha256=$archiveHash;target_absent=$true}
         Select-MenuNode (Find-MenuName '导入' 'Button')
         $create=Find-MenuName '新建工程' 'RadioButton'
-        if(!(Test-MenuSelected $create)){Select-MenuNode $create}
+        if((Test-MenuSelected $create) -ceq $false){Select-MenuNode $create}
         $eprj=Find-MenuName 'eprj3（git友好） ?' 'RadioButton'
-        if(!(Test-MenuSelected $eprj)){Select-MenuNode $eprj}
+        if((Test-MenuSelected $eprj) -ceq $false){Select-MenuNode $eprj}
         $formatRect=$eprj.Current.BoundingRectangle
         $label=(Find-MenuNode 'project selector label inside import form' {param($node) $c=$node.Current; $r=$c.BoundingRectangle;
             $c.Name -ceq '工程' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.Text' -and
@@ -192,15 +207,32 @@ public static class M41VisibleMenuDriverNative {
         $focusWait=[Diagnostics.Stopwatch]::StartNew()
         while(!$nameField.Current.HasKeyboardFocus -and $focusWait.ElapsedMilliseconds -lt 2500){Start-Sleep -Milliseconds 80}
         if(!$native::Owned($native::GetForegroundWindow(),$hostId) -or !$nameField.Current.HasKeyboardFocus){throw 'New project name field could not receive focus'}
+        # Use literal Unicode input so application keyboard shortcuts do not consume digits.
         [System.Windows.Forms.SendKeys]::SendWait('^a')
-        [System.Windows.Forms.SendKeys]::SendWait($project)
+        if(!$nameField.Current.HasKeyboardFocus -or !$native::TypeUnicode($project,$hostId)){
+            throw 'Could not enter the exact project name in the owned form'
+        }
         $folder=(Find-MenuName '工程路径' 'Text').Current.BoundingRectangle
         $folderInput=Find-MenuNode 'project directory field' {param($node) $c=$node.Current; $c.ControlType.ProgrammaticName -ceq 'ControlType.Edit' -and
             [Math]::Abs($c.BoundingRectangle.Y-$folder.Y) -lt 10 -and $c.BoundingRectangle.X -ge $folder.Right -and $c.BoundingRectangle.Width -gt 200}
-        if((Read-MenuValue $nameField) -cne $project -or (Read-MenuValue $folderInput) -ine $targetParent -or
-            !(Test-MenuSelected $create) -or !(Test-MenuSelected $eprj) -or (Test-Path -LiteralPath $target)){
-            throw 'Native creation form does not match the pinned destination and EPRJ3 format'
-        }
+        $formWait=[Diagnostics.Stopwatch]::StartNew()
+        do {
+            $nameValue=Read-MenuValue $nameField
+            $formChecks=[ordered]@{
+                name_matches=$nameValue -ceq $project
+                name_length=$nameValue.Length
+                directory_matches=(Read-MenuValue $folderInput) -ieq $targetParent
+                create_selected=Test-MenuSelected (Find-MenuName '新建工程' 'RadioButton')
+                eprj3_selected=Test-MenuSelected (Find-MenuName 'eprj3（git友好） ?' 'RadioButton')
+                target_absent=!(Test-Path -LiteralPath $target)
+            }
+            if($formChecks.name_matches -and $formChecks.directory_matches -and $formChecks.create_selected -and
+                $formChecks.eprj3_selected -and $formChecks.target_absent){break}
+            if(!$formChecks.target_absent -or $formWait.ElapsedMilliseconds -ge 1500){
+                throw ('Native creation form did not match: '+($formChecks|ConvertTo-Json -Compress))
+            }
+            Start-Sleep -Milliseconds 100
+        } while($true)
         Assert-MenuPath $targetParent
         Assert-MenuPath $archive
         if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $archiveHash){throw 'Staged archive changed before native import'}

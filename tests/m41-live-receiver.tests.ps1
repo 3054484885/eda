@@ -23,4 +23,24 @@ Reject { Read-M41LiveLine (State ($utf8.GetBytes($valid))) } 'missing LF termina
 Reject { Read-M41LiveLine (State ($utf8.GetBytes($valid+"`r`n"))) } 'must use LF framing'
 Reject { Read-M41LiveLine (State ([byte[]](255,10))) } 'Unable to translate bytes'
 Reject { Read-M41LiveLine (State ([byte[]]::new(300002))) } 'over byte budget'
-Write-Output '7 live receiver checks passed'
+function DocumentState([string]$Operation,[int]$Index,[string]$Step,[string]$Side) {
+    $frame=$valid.Replace('"start"','"'+$Step+'"').Replace('"value":"电源"','"side":"'+$Side+'"')
+    $state=State ($utf8.GetBytes($frame+"`n"))
+    $state.Launch.operation=$Operation
+    $state.Session='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    $state.Steps=(@('earlier')*$Index)+@($Step)
+    for($i=0;$i -lt $Index;$i++){$state.Events.Add(@{step='earlier'})}
+    return $state
+}
+foreach($lane in @(
+    @{operation='native-import-save';step='native-save-selection';schematic=9;pcb=11},
+    @{operation='readback';step='active-tab';schematic=7;pcb=9}
+)){
+    foreach($side in 'schematic','pcb'){
+        $event=Read-M41LiveEvent (DocumentState $lane.operation $lane[$side] $lane.step $side)
+        if($event.side -cne $side){throw 'Valid document order was not accepted'}
+        $wrong=if($side -ceq 'schematic'){'pcb'}else{'schematic'}
+        Reject { Read-M41LiveEvent (DocumentState $lane.operation $lane[$side] $lane.step $wrong) } 'Unexpected live document order'
+    }
+}
+Write-Output '15 live receiver checks passed'

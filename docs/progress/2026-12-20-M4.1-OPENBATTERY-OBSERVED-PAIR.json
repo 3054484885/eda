@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-OBSERVED-PAIR",
+  "title": "OpenBattery 导入、双文档保存与独立重开",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1 A1 的嘉立创专业版 4.1.128 实机接入：对本地另存的 EPRO2 原生导入，保存为完整 EPRJ3，独立重开并严格回放。",
+  "work_completed": [
+    "新建表单提交前精确核对工程名称、D 盘位置、创建模式、EPRJ3 格式和目标尚不存在。实机创建了含原理图和 PCB 源目录的完整 EPRJ3。",
+    "导入进程中原理图和 PCB 均返回布尔 saved:true；进程退出后封存 5 个工程文件。新进程基于这份冻结清单独立重开。",
+    "独立进程回读两份 ENET 和 4 个目标焊盘的原始观测；严格回放结果为 observed-lineage-consistent，并与两份现场监督回执摘要核对。"
+  ],
+  "problems": [
+    "原先键盘输入漏掉工程名中的数字 41，且表单控件更新后旧控件引用不能可靠读取选中状态。",
+    "PowerShell 混合逻辑判断将原理图事件误判为错序；首次已保存工程的冷开虽完成数据回读，但宿主退出时报 N-API 致命错误，退出码 134，未签发成功回执。"
+  ],
+  "solutions": [
+    "在确认目标窗口和字段焦点后输入 Unicode 文本；重新定位当前单选控件并读取布尔状态，未知或不匹配禁止提交。",
+    "按操作分别判断文档顺序，加入两种模式正反例。首次冷开记录保留为失败；用同一构建和同一份冻结清单重新启动冷开，未重新导入。"
+  ],
+  "next_goals": [
+    "把固定社区修订的原生记录对账绑定到本轮冻结清单，界定资源与库裁剪差异是否触及选定模块。",
+    "从本轮真实快照重新定位 R1 与 LED1 器件、封装、极性及逐脚证据，核对内部网络与外部边界后再判断 A1。"
+  ],
+  "validation": [
+    "导入 dda385c0-044e-428b-a6ca-14772928126d；通过的独立冷开 ec7a0ec5-36b7-4f84-ab2e-1e43f99a0a44；两个进程退出码均为 0 且无残留；首次冷开 318f6696-9e6f-47cd-8caa-2df3037ccebc 不计入通过。",
+    "严格模式 --require-raw-pads 校验两份 ENET、四个焊盘和同一冻结清单；清单 SHA-256 为 20082b54f60696908a201fd1b884fc4e3bce08fe2b2a714f47b6aa958fb2838b。",
+    "PowerShell 回执检查 15 项通过；Python unittest 共 668 项，665 通过、3 跳过。"
+  ],
+  "remaining_limits": [
+    "本地派生归档不是固定上游提交的原始字节；source_revision_verified、engineering_verified、migration_authorized 均为 false。A1、M4.1、四层案例、跨工程迁移和 DRC 未完成。",
+    "只公开代码、测试和脱敏阶段反馈。原始工程、网表、运行日志及缓存未发布；此前批量清理执行被拒的目录不改用其他方式处理。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 将文档和拓扑分别表示并关联的思路，本节点以原理图、PCB 网表和焊盘观测分别取证；宿主保存与回放是工程接入验证，未复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "scripts/m41-visible-menu-driver.ps1",
+    "scripts/m41-live-host-events.ps1",
+    "tests/m41-live-receiver.tests.ps1",
+    "scripts/m41_observed_lineage.py"
+  ]
+}
