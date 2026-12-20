@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-CONFLICT-STABILITY",
+  "title": "OpenBattery：历史与新鲜 ENET 的冲突逐项复核",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "冻结 OpenBattery Hub 1.9.3 的同一 EPRJ3 目录和同一原理图页；离线复放两个独立保存的 ENET。",
+  "work_completed": [
+    "使用 source-project-cli 的 scoped-netlist / observed-v2 模式分别复放历史与新鲜原理图 ENET，对比两组投影后的冲突记录。两边均为 22 条，逐项比较差集为 0。",
+    "19 条焊盘声明差异中，12 条集中在六组 VEDIRECT 与 MPPT/SHUNT 网名差异中，每组两条；余下 7 条包括两个局部网名互换、三条同名原理图网络对应两个不同的板侧声明值、一条 VBUS 差异和一条 GND 对空板侧值。3 项器件声明差异均涉及 PCB 位号。"
+  ],
+  "problems": [
+    "冲突稳定出现只说明更换原理图 ENET 未改变这些声明差异；不能仅凭字符串断定是网名重命名、电路改变还是工程中的未分配字段。PCB 逐脚结果帧仍缺失。"
+  ],
+  "solutions": [
+    "复核用例按 PCB 实例、焊盘编号、封装局部 ID 与对应网名定位；建议保留同网异脚、潜在改名、空声明三类对照，按宿主返回的实际端点判断。"
+  ],
+  "validation": [
+    "既有 CLI 分别绑定板 1bfbe5b1d177788a 与原理图页 e187997236cb4f72b65467e1c5f6316f。用组件唯一 ID、PCB 行号与属性比较状态投影 3 条器件差异；用组件唯一 ID、焊盘编号、原理图网名、PAD_NET ID/板侧值/行号投影 19 条焊盘差异；按区分大小写的记录集合做比较。",
+    "新鲜与历史对账 JSON 摘要分别为 dfb107daf24f4d23a99e131b7316eed533ece94eb915bbab60c21cf44876fd4d、9a6d47e773643bab94df9d0d85e1e23c189a66e0eed0e01879ca4e40a4cd631a。保留在既有 D 盘宿主取证目录下。本轮无行为代码、原始工程或日志进入 Git。"
+  ],
+  "remaining_limits": [
+    "投影比较没有比较整份网表或电气拓扑。没有 PCB 宿主端点读回、独立来源修订回执、铜连通或 DRC，M4.1-A 继续进行。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 启发的身份、声明和连接拓扑分层；本轮是对账实验，不是论文算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-OPENBATTERY-FRESH-HOST-READBACK.md",
+    "adapters/jlceda/src/source-netlist.ts"
+  ],
+  "next_goals": [
+    "用官方宿主接口独立读取 PCB 焊盘，区分读取、选择和结果传输，并复核定位出的网络声明差异。"
+  ]
+}
