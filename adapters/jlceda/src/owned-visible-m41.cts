@@ -110,12 +110,12 @@ export async function connectVisibleEventStream(runId: string, operation: string
 }
 
 /** Fixed caller in the owned window; after any timeout the run must stop rather than retry. */
-async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: string, maxResultBytes: number) {
+async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: string, maxResultBytes: number, deadlineMs: 10_000 | 18_000 = 10_000) {
   if (wc.isDestroyed() || !editorUrl(wc.getURL())) throw Error('Owned editor is not active');
   const invocationId = crypto.randomUUID();
   let listener: ((event:any,raw:unknown)=>void)|undefined;
   let timer: ReturnType<typeof setTimeout>|undefined;
-  const deadline = new Promise<never>((_,reject) => {timer = setTimeout(()=>reject(Error('Active document invocation timed out; not retried')),10000);});
+  const deadline = new Promise<never>((_,reject) => {timer = setTimeout(()=>reject(Error('Active document invocation timed out; not retried')),deadlineMs);});
   const frame = new Promise<any>((resolve,reject) => {
     listener = (event,raw) => {
       if (event.sender !== wc || typeof raw !== 'string') return;
@@ -256,7 +256,8 @@ export async function runOwnedHostProbe() {
             await waitSignal(`capture-${side}-save.ready`);
             const uuid = side === 'schematic' ? schematic_document_uuid : pcb_document_uuid;
             const selection = live && side === 'pcb' ? buildVisibleDocumentOpenScript(importedProject,uuid,3) : probe;
-            const selected = await invoke(ipcMain,wc,host,host_session_id,selection,16384);
+            // Fresh import can still be loading the PCB. Keep this below the supervisor's 25 s wait.
+            const selected = await invoke(ipcMain,wc,host,host_session_id,selection,16384,live && side === 'pcb' ? 18_000 : 10_000);
             record('native-save-selection',{side,project_uuid:importedProject,window_id,renderer_id,...selected});
             const active = selected.response as {uuid?:unknown;project?:unknown;type?:unknown;tab?:unknown} | null;
             if (active?.uuid !== uuid || active.project !== importedProject || active.type !== (side === 'schematic' ? 1 : 3) || typeof active.tab !== 'string' || !active.tab) throw Error(`Imported ${side} tab identity mismatch`);
@@ -352,6 +353,8 @@ export async function runOwnedHostProbe() {
     assertLiveHealthy();
     record('host-disposed');
     await live?.finish();
+    // Match the owned host probe: let native callbacks drain before normal Electron shutdown.
+    await new Promise<void>(resolve => setTimeout(resolve, 1000));
     app.quit();
   } catch (error) {
     try {record('failed',{message:error instanceof Error ? error.message : String(error)});} catch { /* retain the primary failure */ }
