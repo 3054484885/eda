@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-OPENBATTERY-PIN-PAD",
+  "title": "OpenBattery 四个引脚与 PCB 焊盘的候选定位",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "复用 OpenBattery 已冻结工程、双侧 ENET 和同轮宿主焊盘读数，限定 R1、LED1 共四脚。没有启动新的宿主进程。",
+  "work_completed": [
+    "按位号、Unique ID 和 Device UUID 交叉定位两侧实例。原理图的 Symbol 及 Device META 的 Footprint 声明与相应 PCB 封装可对应；PCB PAD_NET 显式记录实例 ID、脚号、模板焊盘 ID。",
+    "把原理图 PIN 定位、PCB 模板 PAD、实例 PAD_NET 与历史宿主焊盘 ID 对照，保留四个精确候选，无需复制原始工程。"
+  ],
+  "problems": [
+    "当前观测没有给出同时指明原理图符号脚和 PCB 物理焊盘的权威映射或脚交换策略。两侧编号、网名相同仍不足以独立证明映射。",
+    "R1.2 和 LED1.1 在原始原理图中接触同一条 WIRE 的同一线段；原始线段未显式标注 NET，不能从线段独立推导其网名。"
+  ],
+  "solutions": [
+    "保留符号脚、物理焊盘、实例网络、几何接触及宿主观测的各自来源。四项只作为候选；pin_pad_authority 保持 unknown。"
+  ],
+  "validation": [
+    "冻结清单 SHA-256 50e24ad4e67433c61886353117ed818df39ffef8e1e97187bc20ef20bf4eebbb；原理图 SHA-256 3c0dd7165544de967bb3cc8cdd5d0c850b8140ad61847fbc54d9822f2f139297；PCB SHA-256 1f013150ee9b13897bdb6840755f157a323f673c6fe9a79d8913eccccaf683bf。",
+    "R1.1：SCH PIN e7（100 行），PCB 模板 e13 / PAD_NET 6022 行，宿主 e40e13；R1.2：SCH PIN e3（95 行），模板 e12 / PAD_NET 6021 行，宿主 e40e12。",
+    "LED1.1：SCH PIN e13（381 行），PCB 模板 e15 / PAD_NET 6003 行，宿主 e37e15；LED1.2：SCH PIN e9（376 行），模板 e16 / PAD_NET 6004 行，宿主 e37e16。",
+    "四个焊盘中心按实例旋转与平移复算后，与宿主报告的一位小数坐标及层吻合。证据由 AI 独立复核，主代理重算文件摘要并核对四条 PAD_NET 和符号脚编号记录。"
+  ],
+  "remaining_limits": [
+    "不能推广到整板、RA6E2 U1/H2 或厂商器件引脚真实性。未关闭跨文档保存修订或库依赖问题；未读取目标库，未迁移，未做 DRC。",
+    "仅发布定位和摘要；完整工程、网表与现场证据继续留在 D 盘。此节点未新建原始证据、临时工程或运行缓存。"
+  ],
+  "research_basis": ["采用 DocEDA 将图页与拓扑分开表示并关联的思路；焊盘定位和权威判定是工程设计，本次没有复现论文抽取实验。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-A1-DOCUMENT-SOURCE.md", "docs/progress/2026-12-20-M4.1-NATIVE-EPRJ3-COLD-READBACK.md"],
+  "next_goals": ["继续复用冻结工程和已有归档，查找能指向原理图引脚和 PCB 焊盘的明确映射，以及能与活动页和双侧 ENET 核对的完整工程另存件。", "按照 N1 验收标准核查 RA6E2 的 U1/H2；OpenBattery 结果只作为接入样例。"]
+}
