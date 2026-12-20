@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ACTIVE-PCB-PAD-READER",
+  "title": "活动 PCB 焊盘只读适配",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1 工程接入子节点。读取已通过正常方式打开的 PCB 页；不写入工程，也不从这里发起打开文档。",
+  "work_completed": ["新增可在宿主脚本上下文运行的 TypeScript 焊盘读口。以工程 UUID、PCB UUID、标签页 ID 校验活动页，读取指定器件的焊盘 ID、父件、脚号、网名、原始坐标及层。", "分开保留空字符串与未知值；拒绝身份不符、重复 ID、含混的位号、非预期焊盘层和结果超预算。宿主内置 SDK 只读复核确认焊盘层声明为顶层、底层和多层。"],
+  "problems": ["既有自动开页路径超时；此前 UI 四焊盘和双 ENET 分属不同宿主进程。普通桌面窗口是否可接受官方 CLI 调用不能由 UI 打开成功推出。", "同轮导出证据仍缺独立的会话身份绑定及双侧文件验证；官方 CLI 路线的应用数据与缓存落点仍待验证。"],
+  "solutions": ["把普通开页与活动页读取解耦，读口不调用打开、选择或保存；以替身复现切错页、无效属性和父件错误。把现场身份见证单列为后续验收。"],
+  "validation": ["TS 构建通过。软件替身回归：加焊盘层约束前 Node 全量 878/878 通过；加约束后重建，活动 PCB 读口定向测试 5/5 通过。", "Python 全量运行 655 项，652 通过、3 跳过。测试日志保留在 D 盘本地，不纳入公开仓库。"],
+  "remaining_limits": ["本读口未在 4.1.128 真实宿主执行；SDK 声明及替身测试不证明运行时返回形状、坐标原点、铜连接或 DRC。", "不存在的 LED1 脚号反例和同轮网表尚无新现场证据。source-export-revision-unverified 保持；未创建迁移目标。"],
+  "research_basis": ["DocEDA 的多模态分离表示对应将焊盘属性与网表拓扑分别保留；Hardware Descriptions 对应把宿主原值与归一化判断分开。这里只验证接口合同，不复现论文模型或评价识别准确率。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["adapters/jlceda/src/active-pcb-pad-observation.ts", "adapters/jlceda/test/active-pcb-pad-observation.test.mjs", "docs/progress/2026-12-20-M4.1-OPENBATTERY-UI-PAD-OBSERVATION.md"],
+  "next_goals": ["确认 D 盘隔离下的官方脚本调用渠道，在同一宿主依次正常开原理图及 PCB、各自另存，并读取四个焊盘、复读和检查不存在的脚号。", "出具绑定启动会话、两侧实际导出字节和完整来源清单的独立回执，再判定 A1；随后启动目标库闭包。"]
+}
