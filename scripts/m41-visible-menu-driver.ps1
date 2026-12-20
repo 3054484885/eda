@@ -14,7 +14,7 @@ function Invoke-M41VisibleMenuDriver {
     $operation=[string]$Launch.operation
     if($root -cnotmatch '^D:\\.+\\m41-visible-[a-z0-9-]+$' -or [IO.Path]::GetFullPath($root) -cne $root -or
         $run -cnotmatch '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' -or
-        $operation -cnotin 'native-import-save','readback','ra6e2-second-pair-enet' -or $HostProcess.Id -ne $Launch.pid -or $HostProcess.HasExited -or
+        $operation -cnotin 'native-import-save','readback','ra6e2-second-pair-enet','ra6e2-single-pcb3-enet','ra6e2-single-schematic1-p1-enet' -or $HostProcess.Id -ne $Launch.pid -or $HostProcess.HasExited -or
         $HostProcess.SafeHandle.IsInvalid -or $HostProcess.SafeHandle.IsClosed){throw 'Invalid live menu-driver launch'}
 
     function Assert-MenuPath([string]$Target) {
@@ -247,13 +247,15 @@ public static class M41VisibleMenuDriverNative {
         $null=Find-MenuName $project 'ListItem'
     }
 
-    if($operation -ceq 'ra6e2-second-pair-enet'){
+    if($operation -cin 'ra6e2-second-pair-enet','ra6e2-single-pcb3-enet','ra6e2-single-schematic1-p1-enet'){
+        $windowLimit=if($operation -ceq 'ra6e2-second-pair-enet'){12000}else{50000}
         $windowWait=[Diagnostics.Stopwatch]::StartNew()
         while(!(Get-MenuWindow)){
-            if($windowWait.ElapsedMilliseconds -ge 12000){throw 'Owned RA6E2 window missing'}
+            if($windowWait.ElapsedMilliseconds -ge $windowLimit){throw 'Owned RA6E2 window missing'}
             Start-Sleep -Milliseconds 175
         }
-        foreach($side in 'schematic','pcb'){
+        $sides=if($operation -ceq 'ra6e2-single-pcb3-enet'){'pcb'}elseif($operation -ceq 'ra6e2-single-schematic1-p1-enet'){'schematic'}else{'schematic','pcb'}
+        foreach($side in $sides){
             Send-MenuSignal $side
             $null=Receive-MenuHostEvent 'export-sealed' $side
         }

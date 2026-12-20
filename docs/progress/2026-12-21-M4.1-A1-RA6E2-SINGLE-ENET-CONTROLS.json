@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-SINGLE-ENET-CONTROLS",
+  "title": "RA6E2 单侧对照：区分页签打开和网表文件导出",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "固定冻结修订 6afb7258e8e46bd636240e8113a48a883f9488f8；嘉立创 EDA 专业版 4.1.128；只对隔离副本做两次独立单侧验证。",
+  "work_completed": [
+    "21c 从 Board1/bba5797d971f7fd8 定位 PCB3/0826ab7fe62d4b7d，宿主窗口与命令环境就绪。21d 从 0d6fdceced7bb345 定位 Schematic1/P1/e6a2528e624140759706b28dea1a71e6，确认为活动原理图页。",
+    "新增限定单侧适配、现场事件校验与独立回放。回放核查完整目录、运行前后清单、退出、窗口与活动标签身份、唯一封存文件及其字节摘要；没有成功证据时拒绝结论。"
+  ],
+  "problems": [
+    "21c 未取得活动页确认，活动文档调用超时，退出 96；本轮不能判断 PCB3 是否可导出。21d 活动页确认后，SDK 返回 Missing, empty or oversized ENET file，退出 134。均未封存 ENET。",
+    "失败后的 dispose 事件打断了成功路径的事件顺序，现场监督器据此拒绝出具成功回执。当前组合错误不能区分缺失、长度、文件上限或 arrayBuffer 不可用；也不能证明由保存路径或接线数量造成。"
+  ],
+  "solutions": [
+    "用已有正对照区分 File 接口与文本接口：12 月 19 日 Schematic1/P1 曾由 getNetlist('JLCEDA') 得到 128243 字节项目级网表，并通过限定页匹配；不能将该结果归给本次 File 接口。两次新运行均保留失败，不推断空网或 NC。"
+  ],
+  "validation": [
+    "运行于 2026-12-20 18:16:53 和 18:17:12 UTC。退出后无残余 PID；固定源与两个项目副本分别核对相对路径、长度和 SHA-256，均为 21 文件、零差异，下载目录各 0 文件。",
+    "21c 宿主日志 SHA-256 5c627aa91836e2bfd5ff47da18c0455f6e41f4d41ad7b308dd26e674675b7e3e、退出回执 b755b160530d1774f2a711c193cb94d40f892431d9f921c371a7ff311983c31d。21d 宿主日志 7b8fdbfc840b6c51fe95a9415cda5e167a2de7e330104e1136b6e79aa444c09f、退出回执 210150e4582b8a5b4f0bb85277e2d576c5b59206440fafebe075a4faedc16df9。",
+    "TypeScript 构建与 988 项 Node 测试通过。13 项单侧和双侧回放专项通过；两次现场运行均被独立回放拒绝，缺少成功后清单及封存 ENET。离线正例为合成数据。",
+    "Python 全量 unittest discover -s tests -v 退出码 0。"
+  ],
+  "remaining_limits": [
+    "没有另存或重开、没有共同保存修订、逐脚或库闭包，也没有 DRC。source_revision_verified、engineering_verified、migration_authorized 仍为 false。",
+    "公开交付仅含实现、测试与摘要；未发布项目副本、原运行日志、网表或缓存。宿主原始运行目录留在 D 盘用于复核。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 表示分离的设计启发，把页板身份、拓扑文件和现场观察独立记证。本轮是工具互操作验证，未复现论文的模型或数据抽取评测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-19-M4.1-N1B-4E-REAL-HOST-PAGE-READBACK.md",
+    "docs/progress/2026-12-21-M4.1-A1-RA6E2-SECOND-PAIR-ENET.md",
+    "docs/progress/2026-12-21-M4.1-A1-OPENBATTERY-ARCHIVE-REOPEN.md",
+    "adapters/jlceda/test/owned-ra6e2-single-control.test.mjs",
+    "scripts/m41_ra6e2_single_enet_replay.py",
+    "tests/test_m41_ra6e2_single_enet_replay.py"
+  ],
+  "next_goals": [
+    "优先回到 U1/H2 正确的 Schematic1/P1 与 PCB2，以原生打开、另存独立副本及新进程重开作为主对照；分别验明持久化、原理图与 PCB 的活动身份及回读能力。",
+    "原理图从已验证的文本接口取证；对固定 PCB 优先确认活动页，分开验证本地项目源与原生网表，不跨运行拼接证据。"
+  ]
+}
