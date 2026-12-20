@@ -5,6 +5,7 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$PreflightOnly,
     [Parameter(ParameterSetName='Launch')][switch]$WaitForExit,
     [Parameter(ParameterSetName='Launch')][switch]$SuperviseVisibleMenu,
+    [Parameter(ParameterSetName='Launch')][ValidateNotNull()][scriptblock]$OnLiveCapture,
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
     [Parameter(ParameterSetName='Launch')][string]$NativeImportArchive,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
@@ -15,6 +16,9 @@ param(
     [string]$RuntimeRoot='D:\eda agent\.runtime\github-publish-review\.runtime\lceda-4128-runtime\app'
 )
 $ErrorActionPreference='Stop'
+if($OnLiveCapture -and ($PreflightOnly -or !$SuperviseVisibleMenu -or !$WaitForExit -or $ProbeSchematicSave)){
+    throw 'Live capture callback requires a supervised run with a retained process handle'
+}
 
 function Assert-DPath([string]$Path,[switch]$MissingOK) {
     if ($Path -notmatch '^D:\\' -or [IO.Path]::GetFullPath($Path) -cne $Path) { throw 'Expected canonical absolute D: path' }
@@ -263,13 +267,24 @@ if($WaitForExit){
         }
         if($SuperviseVisibleMenu){
             $inventoryPath=if($archive){Child $root 'native-import-inventory.json'}else{Child $root 'preflight-inventory.json'}
-            Save-NewJson (Child $root 'live-supervisor-observation.json' -MissingOK) ([ordered]@{
+            $supervisor=[ordered]@{
                 schema_version=1;kind='retained-process-ui-observation';operation=$operation;run_id=$runId;pid=$p.Id
                 process_created_utc=$processCreatedUtc;host_session_id=$live.Session;module_sha256=$moduleSha
                 live_log_sha256=$liveHash;host_event_count=$live.Events.Count;ui_events=@($uiEvents.ToArray())
                 inventory_sha256=(Hash $inventoryPath);process_observation_sha256=(Hash (Child $root 'process-observation.json'))
                 source_revision_verified=$false;engineering_verified=$false;migration_authorized=$false
-            })
+            }
+            Save-NewJson (Child $root 'live-supervisor-observation.json' -MissingOK) $supervisor
+            if($OnLiveCapture){
+                $payload=[ordered]@{
+                    launch=$record; supervisor=$supervisor; process=$observation
+                    before=@($before); copy_before=@($copy); after=$post
+                    imported_files=if($archive){@($files)}else{@()}
+                    host_log_base64=[Convert]::ToBase64String($live.Bytes.ToArray())
+                }
+                $detached=ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $payload -Depth 40 -Compress) -AsHashtable
+                $null=& $OnLiveCapture $detached
+            }
         }
     } finally { if ($p) { $p.Dispose(); $p=$null } }
 }

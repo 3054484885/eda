@@ -9,6 +9,7 @@ $ErrorActionPreference='Stop'
 $work=Split-Path -Parent $PSScriptRoot
 $module=(Resolve-Path -LiteralPath (Join-Path $work 'adapters/jlceda/build/owned-visible-m41.cjs')).Path
 $launcher=Join-Path $PSScriptRoot 'start-m41-visible-readback.ps1'
+. (Join-Path $PSScriptRoot 'm41-pair-capture.ps1')
 $import=Join-Path $work ".runtime/m41-visible-$RunName-import"
 $cold=Join-Path $work ".runtime/m41-visible-$RunName-cold"
 if ((Test-Path -LiteralPath $import) -or (Test-Path -LiteralPath $cold)) {throw 'Both run directories must be new'}
@@ -31,14 +32,22 @@ function Read-PairReceipt([string]$Root,[string]$Operation,[string]$Inventory) {
     $seen
 }
 if ($ExpectedArchiveSha256 -and (Get-PairHash $NativeImportArchive) -cne $ExpectedArchiveSha256) {throw 'Selected archive does not match the pinned archive SHA-256'}
-$null=& $launcher -RunName "$RunName-import" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -NativeImportArchive $NativeImportArchive
+$importSlot=New-M41PairCaptureSlot $import 'native-import-save'
+$null=& $launcher -OnLiveCapture $importSlot.Callback -RunName "$RunName-import" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -NativeImportArchive $NativeImportArchive
 $inventory=Join-Path $import 'native-import-inventory.json'
+$liveImport=Get-M41PairCapture $importSlot
 $a=Read-PairReceipt $import 'native-import-save' $inventory
 if ($ExpectedArchiveSha256 -and (Get-PairJson $inventory).archive_sha256 -cne $ExpectedArchiveSha256) {throw 'Imported archive does not match the pinned archive SHA-256'}
+Assert-M41PairReceipt $liveImport $a
 $source=Join-Path $import 'documents/LCEDA-Pro/projects/OpenBattery-M41-Lineage-Typed'
-$null=& $launcher -RunName "$RunName-cold" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -SourceRoot $source `
+$coldSlot=New-M41PairCaptureSlot $cold 'readback'
+$null=& $launcher -OnLiveCapture $coldSlot.Callback -RunName "$RunName-cold" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -SourceRoot $source `
     -SourceInventoryPath $inventory -SourceInventorySha256 (Get-PairHash $inventory)
+$liveCold=Get-M41PairCapture $coldSlot
 $b=Read-PairReceipt $cold 'readback' (Join-Path $cold 'preflight-inventory.json')
+Assert-M41PairReceipt $liveCold $b
+if ($liveImport.launch.run_id -ceq $liveCold.launch.run_id -or
+    $liveImport.supervisor.host_session_id -ceq $liveCold.supervisor.host_session_id) {throw 'Pair must use distinct live runs and host sessions'}
 $replayArgs=@((Join-Path $PSScriptRoot 'm41_observed_lineage.py'), $import, $cold, '--require-raw-pads', '--require-live-supervisor')
 if ($ExpectedArchiveSha256) {$replayArgs+=@('--expected-archive-sha256', $ExpectedArchiveSha256)}
 $raw=python @replayArgs

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-LIVE-PAIR-CAPTURE",
+  "title": "原生另存与冷回读的同次运行交接",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 A1 现场来源证据：同一个配对入口接收两次独立宿主运行的观察；原件是固定上游提交的 OpenBattery 归档。",
+  "work_completed": [
+    "启动器在命名管道和日志一致、宿主退出、原件与工作副本清单检查完成后，将现场事件原始字节、界面操作、进程与宿主身份及文件清单交给本次配对。",
+    "配对入口拒绝缺失、重复或不一致的现场交接；只在两次不同会话的内存观察与落盘回执一致后接受离线复核。离线入口仍可复验历史，不会补发现场观察。",
+    "在嘉立创 EDA 专业版用固定归档完成一次新的原生导入和另存、退出、冷启动回读，冻结副本包含 5 个文件。"
+  ],
+  "problems": ["原配对脚本只消费落盘回执，缺少启动器向调用方交付进程内观察的接线。"],
+  "solutions": ["在释放采集资源之前交付一次独立的值副本；配对分别保存两次观察并核对回执内容、运行身份和宿主会话。缺失时停止。"],
+  "validation": [
+    "实机运行 m41-capture-01 返回 observed-lineage-consistent：原始归档摘要匹配；原理图 ENET 183034 字节、PCB ENET 132743 字节；复核四条范围内焊盘原始观察。结果依赖两个不同的宿主进程与会话。",
+    "PowerShell 检查通过：现场采集缺失、重复、错运行、非零退出、工作副本变更、现场日志不符、落盘回执不符、预检模式交付等反例；15 项原接收器检查通过；全量 Python unittest 670 项通过。"
+  ],
+  "remaining_limits": [
+    "OpenBattery 仅作集成验证，不是用户指定的四层电源案例。当前结果尚未接到 TypeScript 的独立修订权威，source_revision_verified、engineering_verified、migration_authorized 仍为 false。",
+    "未证明完整设计覆盖、源 pin-to-pad 独立校验、传递依赖闭合或 DRC，未读取目标库或执行迁移。",
+    "只发布代码、检查和报告。实机运行产物和日志保留在 D 盘；递归清理命令被运行环境策略拒绝，可再生成的浏览器缓存尚未删除。"
+  ],
+  "research_basis": ["用 DocEDA 的分层思想区分原始字节、图页、连接与来源；同次运行交接和另存身份约束是工程验证措施，不是论文实验结果。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["scripts/start-m41-visible-readback.ps1", "scripts/start-m41-supervised-pair.ps1", "scripts/m41-pair-capture.ps1", "tests/m41-pair-capture.tests.ps1", "docs/progress/2026-12-21-M4.1-OWNED-PAIR-REPLAY-HANDOFF.md"],
+  "next_goals": ["把配对协调器的现场观察交给 TypeScript，并接入独立修订证据，完成 A1 其余来源和范围检查。"]
+}
