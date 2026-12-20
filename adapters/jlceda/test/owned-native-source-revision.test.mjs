@@ -36,26 +36,29 @@ function fixture(){
   const host=(key)=>({run_id:`run-${key}`,host_session_id:`session-${key}`,process_identity:`process-${key}`,host_build_sha256});
   const import_event={...host('import'),event_id:'import',sequence:1,outcome:'native-import-succeeded',invocation_id:'invoke-import',
     archive_sha256:expected.archive_sha256,archive_bytes:archive.length,project_uuid:project};
-  const save_event={...host('import'),event_id:'save',sequence:2,outcome:'persisted-after-owned-exit',invocation_id:'invoke-save',
+  const save_event={...host('import'),event_id:'save',sequence:4,outcome:'persisted-after-owned-exit',invocation_id:'invoke-save',
     import_event_id:'import',project_uuid:project,folder_identity:'folder-1',manifest_path,inventory:structuredClone(inventory)};
-  const freeze_event={event_id:'freeze',sequence:3,save_event_id:'save',source_folder_identity:'folder-1',folder_identity:'folder-1',snapshot_id:'snapshot-1',
+  const freeze_event={event_id:'freeze',sequence:5,save_event_id:'save',source_folder_identity:'folder-1',folder_identity:'folder-1',snapshot_id:'snapshot-1',
     copy_kind:'same-folder',inventory:structuredClone(inventory)};
-  const open_event={...host('read'),event_id:'open',sequence:4,outcome:'opened-frozen-folder',freeze_event_id:'freeze',folder_identity:'folder-1',
+  const open_event={...host('read'),event_id:'open',sequence:6,outcome:'opened-frozen-folder',freeze_event_id:'freeze',folder_identity:'folder-1',
     snapshot_id:'snapshot-1',project_uuid:project,inventory_before:structuredClone(inventory)};
-  const close_event={...host('read'),event_id:'close',sequence:7,outcome:'readback-closed-after-owned-exit',open_event_id:'open',
+  const close_event={...host('read'),event_id:'close',sequence:9,outcome:'readback-closed-after-owned-exit',open_event_id:'open',
     folder_identity:'folder-1',inventory_after:structuredClone(inventory)};
-  const captures={},exports={};
+  const captures={},exports={},document_saves={};
   for(const [i,side] of keys.entries()){
     const document_uuid=side==='schematic'?page:pcb;
     const active={project_uuid:project,document_uuid,document_type:side==='schematic'?1:3,tab_id:`tab-${i}`};
+    const savedTab={...active,tab_id:`save-tab-${i}`};
+    document_saves[side]={...host('import'),event_id:`document-save-${side}`,sequence:2+i,import_event_id:'import',
+      invocation_id:`invoke-save-${side}`,saved:true,active_before:{...savedTab},active_after:{...savedTab}};
     const bytes=Buffer.from(JSON.stringify({version:'2.0.0',projectId:project,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{},
       components:{R:{props:{Designator:'R1'},pinInfoMap:{'1':{number:'1',name:'pin',net:'GND'}}}}}));
     const export_id=`invoke-${side}`,file_identity=`123:${i+456}`;
-    exports[side]={...host('read'),event_id:`event-${side}`,sequence:5+i,open_event_id:'open',export_id,file_identity,bytes:bytes.length,
+    exports[side]={...host('read'),event_id:`event-${side}`,sequence:7+i,open_event_id:'open',export_id,file_identity,bytes:bytes.length,
       sha256:sha(bytes),active_before:{...active},active_after:{...active}};
     captures[side]={...host('read'),locator:`${side}.enet`,bytes,export_id,file_identity,document_uuid};
   }
-  const bundle={acquisition_id,archive,import_event,save_event,freeze_event,open_event,close_event,exports,frozen_files,
+  const bundle={acquisition_id,archive,import_event,document_saves,save_event,freeze_event,open_event,close_event,exports,frozen_files,
     capture_reader:{read(side,run){assert.equal(run.run_id,open_event.run_id);return captures[side];}}};
   return {expected,bundle,captures,supervisor:{readAcquisition(id){assert.equal(id,acquisition_id);return bundle;}}};
 }
@@ -104,9 +107,57 @@ test('rejects wrong board, switched tabs, swapped files or events, cross-session
     ['active-exports',f=>{f.bundle.exports.schematic=f.bundle.exports.pcb;}],
     ['active-exports',f=>{f.captures.schematic=f.captures.pcb;}],
     ['active-exports',f=>{f.captures.pcb.bytes[0]=0;}],
-    ['active-exports',f=>{f.bundle.close_event.sequence=5;}]
+    ['active-exports',f=>{f.bundle.close_event.sequence=7;}]
   ]){
     const f=fixture();mutate(f);const r=verify(f.expected,f.supervisor);
     assert.equal(r.state,'blocked');assert.equal(r.stage,stage,r.reason);
   }
+});
+
+test('accepts either document save order and requires both observed page saves',()=>{
+  const f=fixture(),{document_saves:saves}=f.bundle;
+  [saves.schematic.sequence,saves.pcb.sequence]=[saves.pcb.sequence,saves.schematic.sequence];
+  const ok=verify(f.expected,f.supervisor);
+  assert.equal(ok.state,'reconciled-native-lineage',ok.reason);
+  for(const missing of [b=>delete b.document_saves,b=>delete b.document_saves.pcb]){
+    const f=fixture();missing(f.bundle);
+    const r=verify(f.expected,f.supervisor);
+    assert.equal(r.state,'blocked');assert.equal(r.stage,'import-save',r.reason);
+  }
+});
+
+test('rejects saves with stale or ambiguous host, page, order, and invocation identities',()=>{
+  for(const [label,mutate] of [
+    ['wrong import reference',({schematic})=>{schematic.import_event_id='another-import';}],
+    ['before import',({pcb})=>{pcb.sequence=0;}],
+    ['after persistence',({pcb},b)=>{pcb.sequence=b.save_event.sequence+1;}],
+    ['duplicate sequence',({schematic,pcb})=>{pcb.sequence=schematic.sequence;}],
+    ['duplicate save event',({schematic,pcb})=>{pcb.event_id=schematic.event_id;}],
+    ['duplicate import event',({pcb},b)=>{pcb.event_id=b.import_event.event_id;}],
+    ['duplicate save invocation',({schematic,pcb})=>{pcb.invocation_id=schematic.invocation_id;}],
+    ['reused import invocation',({pcb},b)=>{pcb.invocation_id=b.import_event.invocation_id;}],
+    ['reused persistence invocation',({pcb},b)=>{pcb.invocation_id=b.save_event.invocation_id;}],
+    ['different session',({schematic})=>{schematic.host_session_id='session-other';}],
+    ['different process',({pcb})=>{pcb.process_identity='process-other';}],
+    ['different run',({pcb})=>{pcb.run_id='run-other';}],
+    ['different host build',({pcb})=>{pcb.host_build_sha256='0'.repeat(64);}],
+    ['different project',({schematic})=>{schematic.active_after.project_uuid=uuid('f');}],
+    ['different page',({schematic})=>{schematic.active_before.document_uuid=pcb;}],
+    ['wrong document type',({pcb})=>{pcb.active_before.document_type=1;pcb.active_after.document_type=1;}],
+    ['switched tab',({pcb})=>{pcb.active_after.tab_id='switched';}],
+    ['duplicate tab',({schematic,pcb})=>{pcb.active_before.tab_id=schematic.active_before.tab_id;pcb.active_after.tab_id=schematic.active_after.tab_id;}],
+    ['false result',({pcb})=>{pcb.saved=false;}],
+    ['boolean-like result',({pcb})=>{pcb.saved='true';}],
+  ]){
+    const f=fixture();mutate(f.bundle.document_saves,f.bundle);
+    const r=verify(f.expected,f.supervisor);
+    assert.equal(r.state,'blocked',label);assert.equal(r.stage,'import-save',`${label}: ${r.reason}`);
+  }
+});
+
+test('rejects ENET export reusing a page save invocation even when its capture agrees',()=>{
+  const f=fixture();
+  f.bundle.exports.pcb.export_id=f.captures.pcb.export_id=f.bundle.document_saves.schematic.invocation_id;
+  const r=verify(f.expected,f.supervisor);
+  assert.equal(r.state,'blocked');assert.equal(r.stage,'active-exports',r.reason);
 });

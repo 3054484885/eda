@@ -28,6 +28,10 @@ type Open = HostEvent & Readonly<{
   inventory_before:readonly FileRow[];
 }>;
 type Active = Readonly<{project_uuid:string; document_uuid:string; document_type:1|3; tab_id:string}>;
+type DocumentSave = HostEvent & Readonly<{
+  import_event_id:string; invocation_id:string; saved:true;
+  active_before:Active; active_after:Active;
+}>;
 type Export = HostEvent & Readonly<{
   open_event_id:string; export_id:string; file_identity:string; bytes:number; sha256:string;
   active_before:Active; active_after:Active;
@@ -38,6 +42,7 @@ type Close = HostEvent & Readonly<{
 export type OwnedNativeSourceAcquisition = Readonly<{
   acquisition_id:string; archive:Uint8Array; frozen_files:ReadonlyMap<string,Buffer>;
   import_event?:Import; save_event?:Save; freeze_event?:Freeze; open_event?:Open; close_event?:Close;
+  document_saves?:Readonly<Partial<Record<EnetSide,DocumentSave>>>;
   exports?:Readonly<Partial<Record<EnetSide,Export>>>; capture_reader?:EnetCaptureReader;
 }>;
 /** Privileged dependency: use real supervisor-owned events and bytes, never deserialize a candidate witness as an acquisition. */
@@ -81,11 +86,27 @@ export function verifyOwnedNativeSourceRevision(expected:OwnedSourceExpected,sup
     };
     stage='import-save';
     if(!imp||!save)throw Error('Missing native import/save linkage');
-    next(imp);next(save);
+    next(imp);
     need(host(imp,expected.host_build_sha256)&&sameHost(imp,save)&&imp.outcome==='native-import-succeeded'&&
       save.outcome==='persisted-after-owned-exit'&&id(imp.invocation_id)&&id(save.invocation_id)&&imp.invocation_id!==save.invocation_id&&
       imp.archive_bytes===expected.archive_bytes&&imp.archive_sha256===expected.archive_sha256&&doc(imp.project_uuid)&&
       save.import_event_id===imp.event_id&&save.project_uuid===imp.project_uuid&&id(save.folder_identity),'Native save is not causally bound to the pinned import');
+    const invocations=new Set([imp.invocation_id,save.invocation_id]);
+    const saveTabs=new Set<string>();
+    const schSave=b.document_saves?.schematic,pcbSave=b.document_saves?.pcb;
+    if(!schSave||!pcbSave)throw Error('Missing explicit schematic or PCB save receipt');
+    for(const [side,e] of ([['schematic',schSave],['pcb',pcbSave]] satisfies [EnetSide,DocumentSave][]).sort((a,b)=>a[1].sequence-b[1].sequence)) {
+      next(e);
+      const uuid=side==='schematic'?expected.schematic_document_uuid:expected.pcb_document_uuid;
+      const type=side==='schematic'?1:3;
+      const a=e.active_before,z=e.active_after;
+      need(e.import_event_id===imp.event_id&&sameHost(e,imp)&&e.saved===true&&id(e.invocation_id)&&!invocations.has(e.invocation_id)&&
+        a&&z&&a.project_uuid===imp.project_uuid&&z.project_uuid===imp.project_uuid&&a.document_uuid===uuid&&z.document_uuid===uuid&&
+        a.document_type===type&&z.document_type===type&&tab(a.tab_id)&&z.tab_id===a.tab_id&&!saveTabs.has(a.tab_id),
+        `Invalid ${side} document save or active document identity`);
+      invocations.add(e.invocation_id);saveTabs.add(a.tab_id);
+    }
+    next(save);
     stage='freeze';
     if(!freeze)throw Error('Missing supervisor freeze receipt');
     next(freeze);
@@ -114,7 +135,6 @@ export function verifyOwnedNativeSourceRevision(expected:OwnedSourceExpected,sup
       project_uuid:open.project_uuid,schematic_document_uuid:expected.schematic_document_uuid,pcb_document_uuid:expected.pcb_document_uuid};
     stage='active-exports';
     const captured=[];
-    const invocations=new Set([imp.invocation_id,save.invocation_id]);
     const fileIds=new Set<string>(),tabs=new Set<string>();
     const sch=b.exports?.schematic,pcb=b.exports?.pcb;
     if(!sch||!pcb||!b.capture_reader)throw Error('Both supervisor-owned active exports and the byte reader are required');

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-DUAL-DOCUMENT-SAVE",
+  "title": "原理图和 PCB 分别保存的验收约束",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1 A1／E4；完成原生来源验证器的双侧保存检查，真实宿主导入来源验收仍未完成。",
+  "work_completed": [
+    "原生来源验证器分别检查原理图和 PCB 的保存回执，要求两次保存均明确成功。两侧可任意先后，但必须都发生在同次导入之后、观察到退出落盘之前。",
+    "分别绑定导入事件、宿主构建、会话、进程、项目、活动文档和页签；拒绝重复保存调用以及后续网表导出复用该调用标识。",
+    "复用既有冻结工程和归档开展只读来源审计，未新增 EDA 运行或工程副本。"
+  ],
+  "problems": [
+    "单条退出落盘回执此前无法说明原理图和 PCB 分别保存成功；已有 GUI 观察缺少可核验的成功导入调用回执。",
+    "独立来源入口也仍缺转换证明：公开提交能直接锚定其 EPRO2 原件，不能直接锚定本地 EPRJ3 或独立复开时生成的双 ENET。"
+  ],
+  "solutions": [
+    "把双侧保存作为私有监督器输入的必需证据，缺失、保存返回非布尔成功、错页、错会话、错顺序或重复调用均失败关闭。仍分别核对退出后完整清单及冷复开。",
+    "保留独立发布修订入口，要求转换链绑定完整快照、实际板页及双侧网表。现有样本不授予可信回调，候选模块不自动放行。"
+  ],
+  "validation": [
+    "TypeScript 构建和适配器全量 952 项通过，其中原生来源链专项 7 项。保存验证用合成回执；覆盖两种保存顺序及缺失、失败、错绑定、重复和导出调用复用等反例。",
+    "团队只读复核：上游 134 份库文档未作为独立文档出现在五文件冻结快照，且其 UUID 在快照中无字面引用。上游唯一 SVG BLOB 的文档标识仍见于随附说明，但未在冻结文件中找到其原始数据 URI。两项均不证明宿主转换语义。"
+  ],
+  "remaining_limits": [
+    "生产监督器尚未把真实导入、双侧保存、退出与独立重开记录接入验证器。未执行新宿主测试、目标迁移、DRC 或工程验证；A1 仍未通过。",
+    "代码检查不覆盖资源转换语义、全工程等价性、目标库依赖或真实硬件性能。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 启发的文件、原生记录和拓扑分层；此次保存回执和来源验收是工程验证合同，不是论文算法复现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-native-source-revision.ts",
+    "adapters/jlceda/test/owned-native-source-revision.test.mjs",
+    "adapters/jlceda/src/source-revision-replay.ts",
+    "docs/progress/2026-12-20-M4.1-A1-NATIVE-SAVE-CONTROL.md"
+  ],
+  "next_goals": [
+    "把受控宿主中可实际观察的导入或独立发布修订证据，与同一版本的双侧保存、退出清单和独立冷复开绑定；验收前不写目标工程。"
+  ]
+}
