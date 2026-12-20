@@ -50,6 +50,16 @@ test('resolves one exact target candidate and preserves source/target locators',
   assert.equal(result.verification.caller_claim.state, 'verified');
 });
 
+test('SHA-256 digest identity is case-insensitive across namespace, coverage and candidate', () => {
+  const upperRoot = sha('C');
+  const result = compileLibraryDependencyObservation(base({
+    target_namespace: {...targetNamespace, root_sha256: upperRoot},
+    target_candidates: [candidate({root_sha256: sha('c')})],
+    coverage: completeCoverage({target_root_sha256: sha('c')}),
+  }));
+  assert.equal(result.resolution.state, 'resolved');
+});
+
 test('matching candidates require exact target snapshot, revision and root digest binding', () => {
   for (const missing of ['snapshot_id', 'revision', 'root_sha256']) {
     const row = candidate();

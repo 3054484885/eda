@@ -127,6 +127,7 @@ const stableJson = (value: unknown): string => {
 
 const clone = <T>(value: T): T => structuredClone(value);
 const nonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const sameSha256 = (left: unknown, right: unknown): boolean => typeof left === 'string' && typeof right === 'string' && left.toLowerCase() === right.toLowerCase();
 
 function observationState(input: LibraryDependencyObservationInput): DependencyObservationState {
   if (!Object.hasOwn(input, 'raw_reference')) return 'missing-reference';
@@ -146,7 +147,7 @@ function inventoryIsCompleteFor(input: LibraryDependencyObservationInput): boole
     nonEmptyString(targetNamespace.root_sha256) && /^[a-f0-9]{64}$/i.test(targetNamespace.root_sha256) &&
     coverage.target_snapshot_id === targetNamespace.snapshot_id &&
     coverage.target_revision === targetNamespace.revision &&
-    coverage.target_root_sha256 === targetNamespace.root_sha256 &&
+    sameSha256(coverage.target_root_sha256, targetNamespace.root_sha256) &&
     coverage.enumeration_status === 'complete' && coverage.complete === true &&
     coverage.truncated === false && coverage.parser_status === 'success' &&
     Array.isArray(coverage.supported_dependency_kinds) &&
@@ -205,10 +206,10 @@ export function compileLibraryDependencyObservation(
   const staleCandidates = matchingReferences.filter(candidate =>
     (nonEmptyString(candidate.snapshot_id) && candidate.snapshot_id !== input.target_namespace?.snapshot_id) ||
     (nonEmptyString(candidate.revision) && candidate.revision !== input.target_namespace?.revision) ||
-    (nonEmptyString(candidate.root_sha256) && candidate.root_sha256 !== input.target_namespace?.root_sha256) ||
+    (nonEmptyString(candidate.root_sha256) && !sameSha256(candidate.root_sha256, input.target_namespace?.root_sha256)) ||
     (nonEmptyString(candidate.snapshot_id) && nonEmptyString(input.coverage.target_snapshot_id) && candidate.snapshot_id !== input.coverage.target_snapshot_id) ||
     (nonEmptyString(candidate.revision) && nonEmptyString(input.coverage.target_revision) && candidate.revision !== input.coverage.target_revision) ||
-    (nonEmptyString(candidate.root_sha256) && nonEmptyString(input.coverage.target_root_sha256) && candidate.root_sha256 !== input.coverage.target_root_sha256));
+    (nonEmptyString(candidate.root_sha256) && nonEmptyString(input.coverage.target_root_sha256) && !sameSha256(candidate.root_sha256, input.coverage.target_root_sha256)));
   const unboundCandidates = matchingReferences.filter(candidate =>
     !nonEmptyString(candidate.snapshot_id) || !nonEmptyString(candidate.revision) ||
     !nonEmptyString(candidate.root_sha256) || !/^[a-f0-9]{64}$/i.test(candidate.root_sha256) ||
