@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-PCB2-CONTROLS",
+  "title": "RA6E2 PCB2 五组焊盘选择对照未取得返回帧",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1 的来源侧验证。2026-12-20 17:24 UTC 在嘉立创 EDA 专业版 4.1.128 的隔离副本运行 RA6E2 PCB2 单板控制：U1/1、U1/6、U1/13、缺失脚 U1/999999、重复 U1/1。N1 和 A1 未验收。",
+  "work_completed": [
+    "预检核对 21 个冻结文件、工程树板 0d6fdceced7bb345、PCB 文档 ea7c232c881335e0 和五组有序请求。现场编辑器报告 RA6E2 窗口标题；普通调用返回，命令传输控制返回通过校验。",
+    "采集、保存来源清单比对、宿主超时诊断与监督退出回执，并对保留运行验证独立回放拒绝行为。"
+  ],
+  "problems": [
+    "直接失败点是调用确认后等待匹配结果帧超时：确认已通过验证，匹配帧为零，未观察到阶段标记。监督进程退出码 95；本次未重发。",
+    "控制命令和普通调用的诊断标记也均未观测到，因此零条阶段标记不能证明逐脚命令体没有执行，现有证据无法定位内部失败的具体 SDK 调用。五组均无可验收结果，缺失脚亦不能记为已返回空选区。"
+  ],
+  "solutions": [
+    "保留同轮原始失败记录，由回放入口拒绝有 supervisor-failure.json 的运行；不以已有静态 PAD 编号或网名补五组现场结果。",
+    "控制未通过，停止扩大到 U1 49 脚和 H2 20 脚。保留已有隔离输入和必要回执供复验，不复制另一份冻结工程。"
+  ],
+  "validation": [
+    "冻结清单 SHA-256 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e；PCB2 SHA-256 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3；宿主固化后的 pin-request.json SHA-256 67723c75d62c5333bae1d720081f1993b61e8c5d245564c8cfab9e0613bb5046。",
+    "宿主编辑器失败回执 SHA-256 7d17ae349648395a76d3b805bf1a8bfbe86d91abf84481a9c2561d8f250b8bac；外部字节比对回执 SHA-256 0af4f1244c8695baba2a8a09cc6b79ba60f9b9256d40cf6dd488cae824ae52e8。冻结原件与运行副本的各 21 项清单前后相等，退出观察未检出可能残留的宿主进程。",
+    "工作树基线 9624ca16c713046f993f60b0e09fc129a393e45a；实际运行的编辑器探针 SHA-256 cf21ad41d3d31e77e022160ed04cc511139e3e8a8d39f45b5d98e0c3339626df。Node 独立回放在 D 盘原运行位置以退出码 1 拒绝：Run has a supervisor failure receipt。此项仅验证失败门禁；入口在读取冻结参考报告之前即退出，未复核任何逐脚结果。"
+  ],
+  "remaining_limits": [
+    "五组请求的现场可验收结果为 0/5。未取得宿主焊盘清单与选择回读，无证据认证对应关系；pin_pad_authority=unknown，source_revision_verified=false，engineering_verified=false，migration_authorized=false。",
+    "本次没有导出双侧 ENET，没有读取目标库、迁移或运行 DRC。原始工程、运行记录和宿主缓存不进入公开 Git；此节点没有新增版本化运行产物。"
+  ],
+  "research_basis": ["采用 DocEDA 分开表示电路图与拓扑证据并显式关联的思路。该次运行检验宿主取证，未复现论文实验，也不把静态编号当作现场权威。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["docs/development/scoped-pcb-pin-selection.md", "docs/progress/2026-12-18-M4.1-A1-PIN-PAD-HOST-ROUTE.md"],
+  "next_goals": ["先核查能在官方宿主界面打开、另存并重新打开设计的观测路线，将设计可见性与逐脚返回能力分别验证。", "若恢复可靠的逐脚观测，先在隔离副本重新验证五组；只有 controls-consistent 才扩大到 69 脚。"]
+}
