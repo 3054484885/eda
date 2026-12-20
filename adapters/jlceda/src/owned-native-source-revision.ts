@@ -131,7 +131,7 @@ export function verifyOwnedNativeSourceRevision(expected:OwnedSourceExpected,sup
       matchesInventory(open.inventory_before,inventory)&&matchesInventory(close.inventory_after,inventory),'Readback lifecycle does not bracket the unchanged frozen folder');
     // Host project UUID may be derived from the folder path. A supervisor copy can change it.
     need(freeze.copy_kind!=='same-folder'||open.project_uuid===save.project_uuid,'Host project identity changed for the same folder');
-    const run:RevisionRunContext={run_id:open.run_id,host_session_id:open.host_session_id,snapshot_id:freeze.snapshot_id,
+    const run:RevisionRunContext={run_id:open.run_id,host_session_id:open.host_session_id,process_identity:open.process_identity,snapshot_id:freeze.snapshot_id,
       project_uuid:open.project_uuid,schematic_document_uuid:expected.schematic_document_uuid,pcb_document_uuid:expected.pcb_document_uuid};
     stage='active-exports';
     const captured=[];
