@@ -6,6 +6,9 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$WaitForExit,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
     [Parameter(Mandatory,ParameterSetName='Postflight')][switch]$Postflight,
+    [string]$SourceRoot,
+    [string]$SourceInventoryPath,
+    [ValidatePattern('\A[0-9a-f]{64}\z')][string]$SourceInventorySha256,
     [string]$RuntimeRoot='D:\eda agent\.runtime\github-publish-review\.runtime\lceda-4128-runtime\app'
 )
 $ErrorActionPreference='Stop'
@@ -70,13 +73,40 @@ function HostProcesses([string]$RunRoot){
 $work=Assert-DPath (Split-Path -Parent $PSScriptRoot)
 $rt=Child $work '.runtime'
 $root=Child $rt "m41-visible-$RunName" -MissingOK
-$source=Child $rt 'scoped-host-m41-openbattery-hub-schematic-20261220/input/project'
-$receipt=Child $rt 'm41-openbattery-visible-export-20261220-123119/source-inventory.json'
-$receiptSha=Hash $receipt
-if($receiptSha -cne '6a585e52363594d66b5568f4c8203d42a3101fb9f9164081027705b9dc68f4d3'){throw 'Frozen inventory receipt changed'}
-$pin=Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json -AsHashtable
+$customSource=$PSBoundParameters.ContainsKey('SourceRoot') -or $PSBoundParameters.ContainsKey('SourceInventoryPath') -or $PSBoundParameters.ContainsKey('SourceInventorySha256')
+if($customSource){
+    if(!$SourceRoot -or !$SourceInventoryPath -or !$SourceInventorySha256){throw 'An explicit source requires SourceRoot, SourceInventoryPath, and SourceInventorySha256'}
+    $source=Assert-DPath $SourceRoot
+    $receipt=Assert-DPath $SourceInventoryPath
+    if(!(Test-Path -LiteralPath $source -PathType Container) -or !(Test-Path -LiteralPath $receipt -PathType Leaf)){throw 'Expected a source directory and an inventory receipt file'}
+    if($source.TrimEnd('\') -ieq 'D:' -or $source.EndsWith('\') -or $root.Equals($source,[StringComparison]::OrdinalIgnoreCase) -or
+       $root.StartsWith($source+'\',[StringComparison]::OrdinalIgnoreCase) -or $source.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase) -or
+       $receipt.StartsWith($source+'\',[StringComparison]::OrdinalIgnoreCase) -or $receipt.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Source, inventory receipt and run directory must be separate'}
+}else{
+    $source=Child $rt 'scoped-host-m41-openbattery-hub-schematic-20261220/input/project'
+    $receipt=Child $rt 'm41-openbattery-visible-export-20261220-123119/source-inventory.json'
+    $SourceInventorySha256='6a585e52363594d66b5568f4c8203d42a3101fb9f9164081027705b9dc68f4d3'
+}
+# Parse the exact bytes whose digest was checked, so a replaced receipt cannot change the copy inputs.
+$receiptBytes=[IO.File]::ReadAllBytes($receipt)
+$receiptSha=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($receiptBytes)).ToLowerInvariant()
+if($receiptSha -cne $SourceInventorySha256){throw 'Frozen inventory receipt changed'}
+$pin=[Text.UTF8Encoding]::new($false,$true).GetString($receiptBytes).TrimStart([char]0xfeff) | ConvertFrom-Json -AsHashtable
 $expected=@($pin.files)
-if($expected.Count -ne 5 -or $pin.revision_kind -cne 'local-acquisition-checkpoint-not-upstream'){throw 'Unexpected acquisition inventory'}
+if(!$customSource -and ($expected.Count -ne 5 -or $pin.revision_kind -cne 'local-acquisition-checkpoint-not-upstream')){throw 'Unexpected acquisition inventory'}
+if($customSource -and ($pin.files -isnot [array] -or $pin.revision -isnot [string] -or !$pin.revision.Trim() -or $pin.revision_kind -isnot [string] -or !$pin.revision_kind.Trim())){throw 'Invalid explicit acquisition inventory'}
+$seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach($entry in $expected){
+    if($entry -isnot [Collections.IDictionary] -or $entry.Count -ne 3 -or $entry.path -isnot [string] -or
+       ($entry.bytes -isnot [int] -and $entry.bytes -isnot [long]) -or $entry.bytes -lt 0 -or
+       $entry.sha256 -isnot [string] -or $entry.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or !$seen.Add($entry.path)){throw 'Invalid or duplicate inventory entry'}
+    if(!(Test-Path -LiteralPath (Child $source $entry.path) -PathType Leaf)){throw 'Inventory entry is not a source file'}
+}
+$manifests=@($expected | Where-Object {$_.path -notmatch '/' -and $_.path -cmatch '\.eprj3$'})
+if($manifests.Count -ne 1 -or $manifests[0].bytes -le 0){throw 'Expected one nonempty root EPRJ3 manifest'}
+$manifestRelative=$manifests[0].path
+if($customSource -and (!(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Asch/.+\.esch2$'})) -or
+    !(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Apcb/.+\.epcb2$'})))){throw 'Expected nonempty sibling schematic and PCB source files'}
 function Save-Postflight($launch,$ExitCode,[string]$Origin){
     $after=@(Inventory $source)
     $copied=@(Inventory (Child $root 'input/project'))
@@ -89,12 +119,13 @@ function Save-Postflight($launch,$ExitCode,[string]$Origin){
 if($Postflight){
     $launch=Get-Content -Raw -LiteralPath (Child $root 'launch.json') | ConvertFrom-Json -AsHashtable
     if($launch.inventory_receipt_sha256 -cne $receiptSha -or $launch.run_root -cne $root -or $launch.pid -isnot [long] -and $launch.pid -isnot [int] -or $launch.pid -le 0){throw 'Invalid launch record'}
+    if(($customSource -or $launch.source_root) -and ($launch.source_root -cne $source -or $launch.source_manifest_relative -cne $manifestRelative -or $launch.source_inventory_path -cne $receipt)){throw 'Postflight source binding differs from the launch record'}
     if((Get-Process -Id $launch.pid -ErrorAction SilentlyContinue) -or @(HostProcesses $root).Count){throw 'Host exit is not confirmed; retain the run without replay'}
     return Save-Postflight $launch $null 'process-census-only'
 }
 if(Test-Path -LiteralPath $root){throw 'Run directory already exists; use a new run name'}
 $before=@(Inventory $source)
-if(@(Differences $before $expected).Count){throw 'Frozen source does not match the 5-file acquisition inventory'}
+if(@(Differences $before $expected).Count){throw 'Frozen source does not match the acquisition inventory'}
 $runtime=Assert-DPath $RuntimeRoot
 $exe=Child $runtime 'lceda-pro.exe'
 $engine=Child $runtime 'resources/jlceda-host-engine/app.js'
@@ -116,7 +147,7 @@ $moduleSha=Hash $module
 $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
-if($PreflightOnly){return [ordered]@{state='preflight-only';run_root=$root;frozen_files=$expected.Count;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
+if($PreflightOnly){return [ordered]@{state='preflight-only';run_root=$root;frozen_files=$expected.Count;source_manifest_relative=$manifestRelative;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
 
 # CreateNew semantics: a racing or previous run must never share this root.
 $null=New-Item -Path $root -ItemType Directory
@@ -132,6 +163,7 @@ foreach($entry in $expected){
 }
 $copy=@(Inventory $inputRoot)
 if(@(Differences $copy $expected).Count){throw 'Copied input does not match frozen inventory'}
+if(@(Differences @(Inventory $source) $expected).Count){throw 'Source changed during copy'}
 Save-NewJson (Join-Path $root 'preflight-inventory.json') ([ordered]@{revision=$pin.revision;revision_kind=$pin.revision_kind;inventory_receipt_sha256=$receiptSha;original=$before;copy=$copy})
 $runId=[guid]::NewGuid().ToString('D')
 $projectUuid=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputRoot))).ToLowerInvariant()
@@ -140,7 +172,7 @@ $childEnv=@{
     APPDATA=(Child $root 'appData');LOCALAPPDATA=(Child $root 'localAppData')
     TEMP=(Child $root 'temp');TMP=(Child $root 'temp');TMPDIR=(Child $root 'temp');PSModuleAnalysisCachePath=(Child $root 'temp/ps-module-analysis' -MissingOK)
     EDA_OWNED_PROBE_MODULE=$module;EDA_VIEW_ROOT=$root;EDA_VIEW_ENGINE=$engine;EDA_VIEW_GUARD=$guard
-    EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
+    EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;EDA_VIEW_MANIFEST_NAME=$manifestRelative;EDA_VIEW_MANIFEST_SHA256=$manifests[0].sha256;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
 }
 $argv=@('--user-data-dir="'+(Child $root 'userData')+'"','--crash-dumps-dir="'+(Child $root 'crashDumps')+'"',
     '--log-file="'+(Child $root 'logs/chromium.log' -MissingOK)+'"','--no-first-run','--disable-breakpad')
@@ -151,6 +183,7 @@ $p=Start-Process -Environment $childEnv -FilePath $exe -ArgumentList $argv -Work
 if($WaitForExit){ $null=$p.SafeHandle; $processCreatedUtc=$p.StartTime.ToUniversalTime().ToString('o') }
 $record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
     executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=$bootstrapSha;runtime_manifest_sha256=$packageSha;guard_sha256=$guardSha;module_sha256=$moduleSha}
+if($customSource){$record.source_root=$source;$record.source_inventory_path=$receipt;$record.source_manifest_relative=$manifestRelative}
 Save-NewJson (Join-Path $root 'launch.json') $record
 $record
 if($WaitForExit){

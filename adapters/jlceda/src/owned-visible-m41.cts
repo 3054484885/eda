@@ -71,7 +71,21 @@ export async function runOwnedHostProbe() {
       const {sealActiveEnet} = await import('./seal-active-enet.js');
       const {createOwnedEnetCaptureReader} = await import('./owned-dual-enet-files.js');
       const {buildActivePcbPadScript} = await import('./active-pcb-pad-observation.js');
-      const manifest = guard.assertContained(root,path.join(root,'input','project','OpenBattery-M41-A.eprj3'));
+      const manifestName = process.env.EDA_VIEW_MANIFEST_NAME ?? 'OpenBattery-M41-A.eprj3';
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]*\.eprj3$/u.test(manifestName)) throw Error('Invalid supervisor manifest name');
+      const manifest = guard.assertContained(root,path.join(root,'input','project',manifestName));
+      const manifestBytes = fs.readFileSync(manifest);
+      const manifest_sha256 = digest(manifestBytes);
+      if (manifestName !== 'OpenBattery-M41-A.eprj3' || process.env.EDA_VIEW_MANIFEST_SHA256 !== undefined) {
+        if (manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256) throw Error('Supervisor manifest digest mismatch');
+        const project = JSON.parse(manifestBytes.toString('utf8'));
+        const {sheets, pcbs, schematics, boards} = project?.profile ?? {};
+        const sheet = sheets?.[schematic_document_uuid], pcb = pcbs?.[pcb_document_uuid];
+        const schematic = schematics?.[sheet?.schematic_uuid];
+        if (project.format !== 'folder' || sheet?.uuid !== schematic_document_uuid || pcb?.uuid !== pcb_document_uuid ||
+            schematic?.uuid !== sheet.schematic_uuid || !pcb.board || schematic.board !== pcb.board || boards?.[pcb.board]?.uuid !== pcb.board)
+          throw Error('Selected source lacks the expected OpenBattery sheet and PCB on the same board');
+      }
       const output = guard.assertContained(root,path.join(root,'downloads'));
       const project_uuid = digest(path.dirname(manifest));
       if (project_uuid !== process.env.EDA_VIEW_PROJECT_UUID) throw Error('Supervisor project UUID mismatch');
@@ -88,7 +102,7 @@ export async function runOwnedHostProbe() {
         host.globalRuntimeProfile.globalWindowsMap[window_id] = host.createWindowProfileItem({win,initLanguage:'zh-cn',initURL:url});
         host.globalRuntimeProfile.globalActiveWindowId = window_id;
         await win.loadURL(url); win.show(); win.focus();
-        record('window-visible',{pid:process.pid,...context});
+        record('window-visible',{pid:process.pid,manifest_name:manifestName,manifest_sha256,...context});
         const until = Date.now()+180000;
         let ready = false;
         while (!win.isDestroyed() && Date.now()<until) {
