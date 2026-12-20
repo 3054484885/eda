@@ -7,7 +7,8 @@
   "scope": "M4.1-A1 来源修订工作包。复用已冻结的嘉立创 EDA 专业版 4.1.128 原生另存工程和同窗口读回；本轮无目标工程写入。",
   "work_completed": [
     "核对 swingstate/openbattery-hub 提交 318d573ba75edd138b06d12b327720457bddc678 的 Git 树 8da034ea28d06381dd709ca42d86993b76e791fd。路径 hardware/source/ProPrj_OpenBattery Hub 1.9.3_2026-07-22.epro2 的 blob ID e75127411fbe07d330a6865caa57e909e342c797 与本地归档相同。归档 SHA-256 为 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e；内含 EPRU 的 SHA-256 为 61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab。",
-    "在来源归档、冻结原理图文件及冻结 PCB 文件三处，均找到 R1 和 LED1 声明的全部六个器件、符号和封装身份。原理图实例为 R1/e1599 与 LED1/e1651；两个实例的封装来自器件库声明，四个脚号均与对应封装的焊盘编号形成一对一候选。"
+    "在来源归档、冻结原理图文件及冻结 PCB 文件三处，均找到 R1 和 LED1 声明的全部六个器件、符号和封装身份。原理图实例为 R1/e1599 与 LED1/e1651；两个实例的封装来自器件库声明，四个脚号均与对应封装的焊盘编号形成一对一候选。",
+    "新增只读比较函数 compareOpenBatteryFolderRecords(sourceEpru, folder)。输入为归档里的 .epru 原始字节，以及 schematic-page (.esch2)、pcb (.epcb2)、schematic-collection (.ecfg) 三个角色的原始字节；不产生新的项目归档。"
   ],
   "problems": [
     "冻结文件含 126 个去重后的原生文档，归档 EPRU 含 263 个；其中 134 个库文档仅在上游库清单出现。另有 BOARD、CONFIG、BLOB 未直接出现于 .esch2/.epcb2/.ecfg；前两类可在 .eprj3 内嵌配置中定位。",
@@ -22,10 +23,14 @@
     "观察到的 79 处文档内票号变化符合旧 firstTicket 覆盖 ticket 后移除 firstTicket；主原理图指定 Y 字段精确取反，主 PCB 记录载荷一致。两侧 DEVICE 与 FOOTPRINT 载荷一致；此统计按文档出现计，跨文件重复身份未合并。",
     "内嵌 BOARD 和 CONFIG 分别为 3、2 条记录；与归档对应文档逐条比较，各仅有 DOCHEAD.client 值变化。上游 BLOB 文档含 DOCHEAD 和一条 BLOB 记录，未证明该资源在另存后的对应关系。",
     "R1、LED1 的每个编号候选均来自原理图符号与封装的明确声明；把它与已经发布的四个焊盘现场读数分开记录。",
-    "进一步对账候选的六个库文档：两份器件记录一致；两份封装载荷、顺序一致，仅各有 ACTIVE_LAYER 票号变化；两份符号差异集中于坐标和 Y 轴方向。LED1 的 6 个多边形共 60 个点，均满足 X 不变、Y 取反；不外推到其他符号。"
+    "进一步对账候选的六个库文档：两份器件记录一致；两份封装载荷、顺序一致，仅各有 ACTIVE_LAYER 票号变化；两份符号差异集中于坐标和 Y 轴方向。LED1 的 6 个多边形共 60 个点，均满足 X 不变、Y 取反；不外推到其他符号。",
+    "真实文件回放：原理图文件 5399、PCB 文件 6311、原理图集合配置 4，共 11714 条，未发现规则之外的差异。工具验证了已载入符号的嵌套多段线坐标，遇到非预期字段变化、未取反的非零坐标、记录缺失、重排或歧义 JSON 时会拒绝或报告差异。",
+    "按相同 ID 检索字面引用时，归档 BLOB ID 仅在一个不属于 R1/LED1 的符号 OBJ/content 中出现；冻结的三个文件未找到该字面值。这不能证明资源在宿主运行时的解析方式。",
+    "按同窗口冻结 ENET 对账，模块对应三张网的 28 个项目级端点在两侧一致。$1N106 为模块内部网；+3V3 与 LED1_NETWORK 为外部端口，目标须显式绑定。",
+    "适配器 TypeScript 构建和 906 项 Node 测试全部通过；Python unittest 全套退出码 0；阶段报告结构与生成文件一致性检查通过。"
   ],
   "remaining_limits": [
-    "仍需覆盖符号嵌套坐标、归档资源及库筛选的解释和反例，建立确切快照、两侧导出、现场回读与模块重算之间的独立绑定。A1 保持 blocked。",
+    "仍需解释归档资源处理及库筛选，并建立确切快照、两侧导出、现场回读与模块重算之间的独立绑定。三个原生文件记录对账不是整个 EPRJ3 归档等价。A1 保持 blocked。",
     "未建立目标库闭包、未创建迁移工程、未验证关闭后由独立进程重开、未运行 DRC；本报告不发布原始工程、网表或内部运行记录。"
   ],
   "research_basis": [
@@ -38,9 +43,11 @@
     "docs/progress/2026-12-20-M4.1-SAME-WINDOW-READBACK.md",
     "adapters/jlceda/src/source-module-package.ts",
     "adapters/jlceda/src/independent-revision-witness-verifier.ts",
-    "adapters/jlceda/src/module-evidence-package.ts"
+    "adapters/jlceda/src/module-evidence-package.ts",
+    "adapters/jlceda/src/openbattery-folder-record-comparison.ts",
+    "adapters/jlceda/test/openbattery-folder-record-comparison.test.mjs"
   ],
   "next_goals": [
-    "形成可重跑的记录差异规则；确认遗漏的资源和库项是否在已声明范围内被正确处理；由独立入口按原始字节重算并绑定来源修订及同次双 ENET，保持旧纯 JSON 入口默认拒绝。"
+    "核验遗漏的资源和库项如何处理；由独立入口按原始字节重算并绑定来源修订及同次双 ENET，保持旧纯 JSON 入口默认拒绝。"
   ]
 }
