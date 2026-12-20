@@ -41,7 +41,10 @@ $liveImport=Get-M41PairCapture $importSlot
 $a=Read-PairReceipt $import 'native-import-save' $inventory
 if ($ExpectedArchiveSha256 -and (Get-PairJson $inventory).archive_sha256 -cne $ExpectedArchiveSha256) {throw 'Imported archive does not match the pinned archive SHA-256'}
 Assert-M41PairReceipt $liveImport $a
-$source=Join-Path $import 'documents/LCEDA-Pro/projects/OpenBattery-M41-Lineage-Typed'
+$projectName=$liveImport.launch.import_project_name
+if($projectName -cnotin 'OpenBattery-M41-Lineage-Typed','OpenBattery-M41-Archive-Reopen' -or
+   (Get-PairJson $inventory).revision -cne $projectName){throw 'Unexpected imported project identity'}
+$source=Join-Path $import "documents/LCEDA-Pro/projects/$projectName"
 $coldSlot=New-M41PairCaptureSlot $cold 'readback'
 $null=& $launcher -OnLiveCapture $coldSlot.Callback -RunName "$RunName-cold" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -SourceRoot $source `
     -SourceInventoryPath $inventory -SourceInventorySha256 (Get-PairHash $inventory)

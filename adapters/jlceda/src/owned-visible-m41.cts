@@ -6,6 +6,7 @@ import net = require('node:net');
 import crypto = require('node:crypto');
 import {setTimeout as delay} from 'node:timers/promises';
 import * as guard from './owned-host-probe.cjs';
+import {assertOwnedM41ImportArchive, getOwnedM41ImportFixture} from './owned-m41-import-fixture.cjs';
 
 const schematic_document_uuid = 'e187997236cb4f72b65467e1c5f6316f';
 const pcb_document_uuid = 'f61d39bb179e4f0994d11938c0c3db5e';
@@ -229,12 +230,13 @@ export async function runOwnedHostProbe() {
         if (!ready) throw Error('Owned command context unavailable');
         record('command-context-ready');
         if (operation === 'native-import-save') {
-          const name = process.env.EDA_VIEW_IMPORT_NAME;
-          if (name !== 'OpenBattery-M41-Lineage-Typed') throw Error('Unexpected native import project name');
+          const fixture = getOwnedM41ImportFixture(process.env.EDA_VIEW_IMPORT_NAME);
+          const {name} = fixture;
           const archive = guard.assertContained(root,path.join(root,'input','native-source.epro2'));
+          const archiveStat = fs.statSync(archive);
+          if (!archiveStat.isFile() || archiveStat.size !== fixture.bytes) throw Error('Unexpected native import archive');
           const archiveBytes = fs.readFileSync(archive);
-          const archive_sha256 = digest(archiveBytes);
-          if (archiveBytes.length !== 531586 || archive_sha256 !== 'd3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e') throw Error('Unexpected native import archive');
+          const archive_sha256 = assertOwnedM41ImportArchive(fixture,archiveBytes);
           const importedFolder = guard.assertContained(root,path.join(expected.documents!,'LCEDA-Pro','projects',name));
           const importedManifest = guard.assertContained(root,path.join(importedFolder,`${name}.eprj3`));
           const importedProject = digest(importedFolder);
