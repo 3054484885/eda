@@ -1,0 +1,146 @@
+/** Visible, read-only M4.1 validation window for a supervisor-owned OpenBattery copy. */
+import fs = require('node:fs');
+import path = require('node:path');
+import os = require('node:os');
+import crypto = require('node:crypto');
+import {setTimeout as delay} from 'node:timers/promises';
+import * as guard from './owned-host-probe.cjs';
+
+const schematic_document_uuid = 'e187997236cb4f72b65467e1c5f6316f';
+const pcb_document_uuid = 'f61d39bb179e4f0994d11938c0c3db5e';
+const digest = (v: Buffer|string) => crypto.createHash('sha256').update(v).digest('hex');
+const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const editorUrl = (v: string) => { const url = new URL(v); return url.origin === 'https://client' && url.pathname === '/editor'; };
+
+/** Fixed caller in the owned window; after any timeout the run must stop rather than retry. */
+async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: string, maxResultBytes: number) {
+  if (wc.isDestroyed() || !editorUrl(wc.getURL())) throw Error('Owned editor is not active');
+  const invocationId = crypto.randomUUID();
+  let listener: ((event:any,raw:unknown)=>void)|undefined;
+  let timer: ReturnType<typeof setTimeout>|undefined;
+  const deadline = new Promise<never>((_,reject) => {timer = setTimeout(()=>reject(Error('Active document invocation timed out; not retried')),10000);});
+  const frame = new Promise<any>((resolve,reject) => {
+    listener = (event,raw) => {
+      if (event.sender !== wc || typeof raw !== 'string') return;
+      try {
+        if (Buffer.byteLength(raw) > maxResultBytes * 2) throw Error('Renderer frame exceeded budget');
+        const reply = JSON.parse(raw);
+        if (reply?.sessionId !== sessionId || reply.invocationId !== invocationId) return;
+        resolve(reply);
+      } catch (error) {reject(error);}
+    };
+    ipc.on('cliResult',listener);
+  });
+  void frame.catch(()=>{});
+  try {
+    const ack = await Promise.race([deadline, wc.executeJavaScript(host.buildRunExpression({code,args:{},sessionId,renderId:wc.id,invocationId,asyncResults:true,maxResultBytes}))]);
+    if (!object(ack) || ack.ok !== true || ack.accepted !== true || ack.invocationId !== invocationId) throw Error('Active document acknowledgement mismatch');
+    const result = await Promise.race([deadline,frame]);
+    if (!editorUrl(wc.getURL()) || result.reply?.ok !== true || typeof result.reply.json !== 'string' || Buffer.byteLength(result.reply.json)>maxResultBytes)
+      throw Error(`Active document result unavailable: ${JSON.stringify(result.reply).slice(0,360)}`);
+    return {invocation_id: invocationId, response: JSON.parse(result.reply.json) as unknown};
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (listener) ipc.removeListener('cliResult',listener);
+  }
+}
+
+export async function runOwnedHostProbe() {
+  const {app, protocol, BrowserWindow, ipcMain} = require('electron');
+  const root = guard.assertOwnedRoot(process.env.EDA_VIEW_ROOT ?? '');
+  const engine = fs.realpathSync.native(process.env.EDA_VIEW_ENGINE ?? '');
+  if (!/^D:\\/iu.test(engine) || digest(fs.readFileSync(engine)) !== guard.ENGINE_SHA256) throw Error('Unexpected owned engine');
+  const run_id = process.env.EDA_VIEW_RUN_ID ?? '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(run_id)) throw Error('Invalid supervisor run ID');
+  const host_session_id = crypto.randomUUID();
+  const record = (step: string, detail: object = {}) => fs.appendFileSync(path.join(root,'visible-readback.jsonl'), JSON.stringify({step,run_id,host_session_id,...detail})+'\n');
+  const expected = guard.configurePaths(app,root);
+  guard.verifyOwnedOsPaths(root,os.homedir(),os.tmpdir(),process.env);
+  guard.configureOfflineSchemes(app,protocol);
+  app.on('window-all-closed',()=>{});
+  const vendor = require(engine);
+  const init = await vendor.initDataDirectory({flavor:'lceda'});
+  for (const key of ['directory','configPath','webDbPath']) guard.assertContained(expected.documents!,init[key]);
+  guard.checkConfigPaths(root,JSON.parse(fs.readFileSync(init.configPath,'utf8')));
+  await app.whenReady();
+  guard.readElectronPathState(app,root,expected);
+  const host = await vendor.initApp({flavor:'lceda',mode:'OFFLINE'});
+  try {
+    await guard.inspectHost(root,host,async () => {
+      const {buildActiveEnetScript} = await import('./active-enet-export.js');
+      const {sealActiveEnet} = await import('./seal-active-enet.js');
+      const {createOwnedEnetCaptureReader} = await import('./owned-dual-enet-files.js');
+      const {buildActivePcbPadScript} = await import('./active-pcb-pad-observation.js');
+      const manifest = guard.assertContained(root,path.join(root,'input','project','OpenBattery-M41-A.eprj3'));
+      const output = guard.assertContained(root,path.join(root,'downloads'));
+      const project_uuid = digest(path.dirname(manifest));
+      if (project_uuid !== process.env.EDA_VIEW_PROJECT_UUID) throw Error('Supervisor project UUID mismatch');
+      const url = host.startURL(manifest);
+      if (!editorUrl(url)) throw Error('Unexpected owned editor URL');
+      const win = new BrowserWindow({show:false,width:1350,height:820,webPreferences:host.editorWebPreferences()});
+      const wc = win.webContents, window_id = win.id, renderer_id = wc.id;
+      const context = {run_id,host_session_id,project_uuid,schematic_document_uuid,pcb_document_uuid,window_id,renderer_id};
+      const session = (e:any) => {e.returnValue = e.sender === wc ? host_session_id : null;};
+      const window = (e:any) => {e.returnValue = e.sender === wc ? window_id : null;};
+      if (ipcMain.listenerCount('getSessionId') || ipcMain.listenerCount('getWinId')) {win.destroy();throw Error('Window identity channel already owned');}
+      ipcMain.on('getSessionId',session); ipcMain.on('getWinId',window);
+      try {
+        host.globalRuntimeProfile.globalWindowsMap[window_id] = host.createWindowProfileItem({win,initLanguage:'zh-cn',initURL:url});
+        host.globalRuntimeProfile.globalActiveWindowId = window_id;
+        await win.loadURL(url); win.show(); win.focus();
+        record('window-visible',{pid:process.pid,...context});
+        const until = Date.now()+180000;
+        let ready = false;
+        while (!win.isDestroyed() && Date.now()<until) {
+          const status=await wc.executeJavaScript(host.buildProbeExpression());
+          if (status?.ready === true && status.asyncResults === true) {ready=true;break;}
+          await delay(1000);
+        }
+        if (!ready) throw Error('Owned command context unavailable');
+        record('command-context-ready');
+        const events: Partial<Record<'schematic'|'pcb',ReturnType<typeof sealActiveEnet>>> = {};
+        let pads: unknown;
+        for (const side of ['schematic','pcb'] as const) {
+          const signal = path.join(root, `capture-${side}.ready`);
+          while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
+          if (win.isDestroyed() || Date.now()>=until) throw Error(`No visible ${side} selection confirmed before deadline`);
+          const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
+          const {response: active} = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any};
+          record('active-tab',{side,active});
+          if(active?.project!==project_uuid||active.uuid!==(side==='pcb'?pcb_document_uuid:schematic_document_uuid)||active.type!==(side==='pcb'?3:1)||!active.tab) throw Error(`Active ${side} identity mismatch`);
+          const request = {side,project_uuid,document_uuid:side==='pcb'?pcb_document_uuid:schematic_document_uuid} as const;
+          const capture = await invoke(ipcMain,wc,host,host_session_id,buildActiveEnetScript(request),6*1024*1024);
+          events[side] = sealActiveEnet(output,request,{run_id,host_session_id,invocation_id:capture.invocation_id},capture.response);
+          record('export-sealed',{side,event:events[side]});
+          if (side === 'pcb') {
+            const code=buildActivePcbPadScript({project_uuid,pcb_uuid:pcb_document_uuid,designators:['R1','LED1']});
+            const first=await invoke(ipcMain,wc,host,host_session_id,code,160000);
+            const second=await invoke(ipcMain,wc,host,host_session_id,code,160000);
+            const [a,b]=[first.response,second.response] as any[];
+            if(a?.project_uuid!==project_uuid||a?.pcb_uuid!==pcb_document_uuid||a?.tab_id!==active.tab||JSON.stringify(a)!==JSON.stringify(b)) throw Error('PCB pad repeat changed');
+            const observed=(ref:string,pin:string)=>{
+              const matches=a.components.find((part:any)=>part.designator===ref)?.pads.filter((pad:any)=>pad.pad_number===pin);
+              if(matches?.length!==1) throw Error(`PCB pad identity missing or ambiguous: ${ref}.${pin}`);
+              return {ref,pin,...matches[0]};
+            };
+            const rows=[observed('R1','1'),observed('R1','2'),observed('LED1','1'),observed('LED1','2')];
+            const led=a.components.find((part:any)=>part.designator==='LED1');
+            if(!Array.isArray(led?.pads)||led.pads.some((pad:any)=>pad.pad_number===null||pad.pad_number==='999999')) throw Error('LED1 nonexistent pad control inconclusive');
+            pads={first_invocation_id:first.invocation_id,second_invocation_id:second.invocation_id,tab_id:a.tab_id,rows,led1_999999:'not-reported-in-inventory'};
+            record('pads-observed',{pads});
+          }
+        }
+        if (!events.schematic || !events.pcb || !pads) throw Error('Live session lacks both exports and repeated pad readback');
+        const reader=createOwnedEnetCaptureReader(output,{schematic:events.schematic,pcb:events.pcb});
+        const run={...context,snapshot_id:'not-yet-source-verified'};
+        if(!reader.read('schematic',run)||!reader.read('pcb',run)) throw Error('Independent ENET file reads did not match');
+        record('same-session-captures-returned',{engineering_verified:false,source_revision_verified:false});
+      } finally {
+        ipcMain.removeListener('getSessionId',session); ipcMain.removeListener('getWinId',window);
+        if(!win.isDestroyed())win.destroy();
+        delete host.globalRuntimeProfile.globalWindowsMap[window_id];
+      }
+    },record);
+    record('host-disposed'); app.quit();
+  } catch (error) {record('failed',{message:error instanceof Error ? error.message : String(error)});throw error;}
+}

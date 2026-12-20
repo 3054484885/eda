@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-SAME-WINDOW-READBACK",
+  "title": "OpenBattery：正常切页后同窗口导出与焊盘复读",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1 源工程现场采集工作包，嘉立创 EDA 专业版 4.1.128 全离线，D 盘隔离副本。",
+  "work_completed": [
+    "正常界面依次打开源原理图和 PCB；宿主确认两个活动文档身份后分别返回 ENET 2.0.0，监督器封存并重新读入文件。",
+    "同一运行读取 R1 与 LED1 的四个 PCB 焊盘两次。"
+  ],
+  "problems": [
+    "开始页轮询首次返回空文档，随后的调用超时；该运行没有导出。"
+  ],
+  "solutions": [
+    "改为正常界面切页、确认后一次触发；每次核对工程、文档类型、文档 ID、窗口与会话。超时停止。"
+  ],
+  "validation": [
+    "实际文件原理图 183034 字节、PCB 132743 字节；两份文件的长度及摘要与封存事件相符。独立复验与历史同侧基准逐端点匹配 248/248、269/269。",
+    "四个焊盘两次读取相同，且网名与两侧 ENET 均一致。冻结 PCB 的五条泪滴记录引用相应图元，记录的网名亦一致；这不是直接的焊盘序列化证明。LED1.999999 未出现在完整返回的 LED1 焊盘列表。",
+    "宿主退出后，冻结源和副本的五份文件均与启动前清单匹配。适配器 TypeScript 编译通过。"
+  ],
+  "remaining_limits": [
+    "本次没有建立固定上游 Git 树、发布归档、转换过程与本地冻结工程之间的独立修订见证；A1 尚未放行。",
+    "未创建迁移目标、未检查铜连通、未运行 DRC；没有发布原始工程、网表和日志。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的表示分离思路，对原生图元和两侧拓扑分别取证。此节点验证宿主读回，不复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-visible-m41.cts",
+    "scripts/start-m41-visible-readback.ps1",
+    "docs/progress/2026-12-20-M4.1-SOURCE-ROLE-BINDING.md"
+  ],
+  "next_goals": [
+    "核验公开来源归档与冻结工程之间的转换，接入独立修订见证。A1 放行后再进入目标库闭包。"
+  ]
+}

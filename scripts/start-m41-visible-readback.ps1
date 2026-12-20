@@ -1,0 +1,149 @@
+[CmdletBinding(DefaultParameterSetName='Launch')]
+param(
+    [Parameter(Mandatory)][ValidatePattern('\A[a-z0-9][a-z0-9-]{0,63}\z')][string]$RunName,
+    [Parameter(Mandatory,ParameterSetName='Launch')][string]$ModulePath,
+    [Parameter(ParameterSetName='Launch')][switch]$PreflightOnly,
+    [Parameter(Mandatory,ParameterSetName='Postflight')][switch]$Postflight,
+    [string]$RuntimeRoot='D:\eda agent\.runtime\github-publish-review\.runtime\lceda-4128-runtime\app'
+)
+$ErrorActionPreference='Stop'
+
+function Assert-DPath([string]$Path,[switch]$MissingOK) {
+    if ($Path -notmatch '^D:\\' -or [IO.Path]::GetFullPath($Path) -cne $Path) { throw 'Expected canonical absolute D: path' }
+    $parts=$Path.Substring(3).Split('\',[StringSplitOptions]::RemoveEmptyEntries)
+    $cursor='D:\'
+    foreach($part in $parts) {
+        if ($part -in '.','..' -or $part -match '[<>:"/\\|?*\x00-\x1f]|[. ]$|^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)') { throw 'Invalid path segment' }
+        $cursor=Join-Path $cursor $part
+        try { $attr=[IO.File]::GetAttributes($cursor) }
+        catch [IO.FileNotFoundException] { if($MissingOK){continue}; throw }
+        catch [IO.DirectoryNotFoundException] { if($MissingOK){continue}; throw }
+        if($attr -band [IO.FileAttributes]::ReparsePoint){ throw 'Reparse point rejected' }
+    }
+    $Path
+}
+function Child([string]$Root,[string]$Relative,[switch]$MissingOK){
+    if(!$Relative -or $Relative -match '\\' -or [IO.Path]::IsPathRooted($Relative)){throw 'Expected relative inventory path'}
+    $parts=$Relative.Split('/')
+    if($parts -contains '' -or $parts -contains '.' -or $parts -contains '..'){throw 'Invalid relative path segment'}
+    $result=Assert-DPath (Join-Path $Root ($parts -join '\')) -MissingOK:$MissingOK
+    if(!$result.StartsWith($Root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Path outside selected directory'}
+    $result
+}
+function Hash([string]$Path){ (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant() }
+function Inventory([string]$Root){
+    $queue=[Collections.Generic.Queue[string]]::new()
+    $queue.Enqueue((Assert-DPath $Root))
+    while($queue.Count){
+        foreach($item in Get-ChildItem -Force -LiteralPath ($queue.Dequeue())){
+            $path=Assert-DPath $item.FullName
+            if($item.PSIsContainer){$queue.Enqueue($path);continue}
+            [ordered]@{path=[IO.Path]::GetRelativePath($Root,$path).Replace('\','/');bytes=$item.Length;sha256=(Hash $path)}
+        }
+    }
+}
+function Differences([object[]]$Actual,[object[]]$Expected){
+    $rows=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach($row in $Actual){$rows.Add($row.path,$row)}
+    foreach($row in $Expected){
+        if(!$rows.ContainsKey($row.path)){[ordered]@{path=$row.path;change='missing'};continue}
+        $found=$rows[$row.path]
+        if($found.bytes -ne $row.bytes -or $found.sha256 -cne $row.sha256){[ordered]@{path=$row.path;change='different';before=$row;after=$found}}
+        $null=$rows.Remove($row.path)
+    }
+    foreach($row in $rows.Values){[ordered]@{path=$row.path;change='added';after=$row}}
+}
+function Save-NewJson([string]$Path,$Data){
+    $path=Assert-DPath $Path -MissingOK
+    $encoded=[Text.UTF8Encoding]::new($false).GetBytes(($Data|ConvertTo-Json -Depth 12)+"`n")
+    $file=[IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try{$file.Write($encoded,0,$encoded.Length)}finally{$file.Dispose()}
+}
+function HostProcesses([string]$RunRoot){
+    Get-CimInstance Win32_Process | Where-Object {
+        $_.Name -ieq 'lceda-pro.exe' -or ($_.CommandLine -and $_.Name -ne 'pwsh.exe' -and $_.CommandLine.Contains($RunRoot,[StringComparison]::OrdinalIgnoreCase))
+    }
+}
+
+$work=Assert-DPath (Split-Path -Parent $PSScriptRoot)
+$rt=Child $work '.runtime'
+$root=Child $rt "m41-visible-$RunName" -MissingOK
+$source=Child $rt 'scoped-host-m41-openbattery-hub-schematic-20261220/input/project'
+$receipt=Child $rt 'm41-openbattery-visible-export-20261220-123119/source-inventory.json'
+$receiptSha=Hash $receipt
+if($receiptSha -cne '6a585e52363594d66b5568f4c8203d42a3101fb9f9164081027705b9dc68f4d3'){throw 'Frozen inventory receipt changed'}
+$pin=Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json -AsHashtable
+$expected=@($pin.files)
+if($expected.Count -ne 5 -or $pin.revision_kind -cne 'local-acquisition-checkpoint-not-upstream'){throw 'Unexpected acquisition inventory'}
+if($Postflight){
+    $launch=Get-Content -Raw -LiteralPath (Child $root 'launch.json') | ConvertFrom-Json -AsHashtable
+    if($launch.inventory_receipt_sha256 -cne $receiptSha -or $launch.run_root -cne $root -or $launch.pid -isnot [long] -and $launch.pid -isnot [int] -or $launch.pid -le 0){throw 'Invalid launch record'}
+    if((Get-Process -Id $launch.pid -ErrorAction SilentlyContinue) -or @(HostProcesses $root).Count){throw 'Host exit is not confirmed; retain the run without replay'}
+    $after=@(Inventory $source)
+    $copied=@(Inventory (Child $root 'input/project'))
+    $originalDelta=@(Differences $after $expected)
+    $copyDelta=@(Differences $copied $expected)
+    $result=[ordered]@{run_id=$launch.run_id;pid=$launch.pid;observed_utc=[DateTime]::UtcNow.ToString('o');process_absent=$true;exit_code=$null;original_unchanged=($originalDelta.Count -eq 0);copy_unchanged=($copyDelta.Count -eq 0);original_difference=$originalDelta;copy_difference=$copyDelta;original_inventory=$after;copy_inventory=$copied}
+    Save-NewJson (Join-Path $root 'postflight-inventory.json') $result
+    return $result
+}
+if(Test-Path -LiteralPath $root){throw 'Run directory already exists; use a new run name'}
+$before=@(Inventory $source)
+if(@(Differences $before $expected).Count){throw 'Frozen source does not match the 5-file acquisition inventory'}
+$runtime=Assert-DPath $RuntimeRoot
+$exe=Child $runtime 'lceda-pro.exe'
+$engine=Child $runtime 'resources/jlceda-host-engine/app.js'
+$bootstrap=Child $runtime 'resources/app/probe-built.cjs'
+$manifest=Child $runtime 'resources/app/package.json'
+$guard=Child $work 'adapters/jlceda/build/owned-host-probe.cjs'
+$module=Assert-DPath $ModulePath
+if([IO.Path]::GetExtension($module) -cne '.cjs' -or !(Test-Path -LiteralPath $module -PathType Leaf)){throw 'Expected an existing reviewed .cjs module'}
+$exeSha=Hash $exe
+$engineSha=Hash $engine
+$bootstrapSha=Hash $bootstrap
+$packageSha=Hash $manifest
+if($exeSha -cne '2093e35d77eab5b10e05f507fc5822de8893c30f8457a22c81793afbf068a3e5' -or
+   $engineSha -cne '65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57' -or
+   $bootstrapSha -cne '3eba6bcaa088c665133ec159d9225f5f974b411c3fed4d40c6974079cafdb034' -or
+   $packageSha -cne '4f9cbf9773d1918ecf5e4fe4f53dbaafe015bcbde37ba97352bc6e195758f7a0' -or
+   (Test-Path -LiteralPath (Child $runtime 'resources/app.asar' -MissingOK))){throw 'Runtime package identity mismatch'}
+$moduleSha=Hash $module
+$guardSha=Hash $guard
+if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
+if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
+if($PreflightOnly){return [ordered]@{state='preflight-only';run_root=$root;frozen_files=$expected.Count;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
+
+# CreateNew semantics: a racing or previous run must never share this root.
+$null=New-Item -Path $root -ItemType Directory
+foreach($name in 'home','home/Desktop','documents','appData','localAppData','userData','sessionData','temp','desktop','downloads','music','pictures','videos','recent','logs','crashDumps','input','input/project'){
+    $null=New-Item -Path (Child $root $name -MissingOK) -ItemType Directory
+}
+$inputRoot=Child $root 'input/project'
+foreach($entry in $expected){
+    $from=Child $source $entry.path
+    $to=Child $inputRoot $entry.path -MissingOK
+    $null=New-Item -Path ([IO.Path]::GetDirectoryName($to)) -ItemType Directory -Force
+    [IO.File]::Copy($from,(Assert-DPath $to -MissingOK),$false)
+}
+$copy=@(Inventory $inputRoot)
+if(@(Differences $copy $expected).Count){throw 'Copied input does not match frozen inventory'}
+Save-NewJson (Join-Path $root 'preflight-inventory.json') ([ordered]@{revision=$pin.revision;revision_kind=$pin.revision_kind;inventory_receipt_sha256=$receiptSha;original=$before;copy=$copy})
+$runId=[guid]::NewGuid().ToString('D')
+$projectUuid=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputRoot))).ToLowerInvariant()
+$childEnv=@{
+    HOME=(Child $root 'home');USERPROFILE=(Child $root 'home');HOMEDRIVE='D:';HOMEPATH=(Child $root 'home').Substring(2)
+    APPDATA=(Child $root 'appData');LOCALAPPDATA=(Child $root 'localAppData')
+    TEMP=(Child $root 'temp');TMP=(Child $root 'temp');TMPDIR=(Child $root 'temp');PSModuleAnalysisCachePath=(Child $root 'temp/ps-module-analysis' -MissingOK)
+    EDA_OWNED_PROBE_MODULE=$module;EDA_VIEW_ROOT=$root;EDA_VIEW_ENGINE=$engine;EDA_VIEW_GUARD=$guard
+    EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
+}
+$argv=@('--user-data-dir="'+(Child $root 'userData')+'"','--crash-dumps-dir="'+(Child $root 'crashDumps')+'"',
+    '--log-file="'+(Child $root 'logs/chromium.log' -MissingOK)+'"','--no-first-run','--disable-breakpad')
+if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
+if((Hash $module) -cne $moduleSha -or (Hash $guard) -cne $guardSha){throw 'Reviewed adapter changed during setup'}
+$p=Start-Process -Environment $childEnv -FilePath $exe -ArgumentList $argv -WorkingDirectory $runtime -WindowStyle Normal -PassThru `
+    -RedirectStandardOutput (Child $root 'stdout.log' -MissingOK) -RedirectStandardError (Child $root 'stderr.log' -MissingOK)
+$record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
+    executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=$bootstrapSha;runtime_manifest_sha256=$packageSha;guard_sha256=$guardSha;module_sha256=$moduleSha}
+Save-NewJson (Join-Path $root 'launch.json') $record
+$record
