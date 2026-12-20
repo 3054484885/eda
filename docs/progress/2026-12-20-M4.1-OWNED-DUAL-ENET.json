@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OWNED-DUAL-ENET",
+  "title": "双网表实际文件读取与导出凭据核对",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1 的 D 盘双网表读取器及离线回放。",
+  "work_completed": [
+    "实现监督端指定目录内两份 ENET 的实际字节读取、文件身份和前后状态检查。解析两份 ENET v2，要求非空引脚图和一致的工程 ID。",
+    "接受独立监督端声明的导出文件身份、字节数和 SHA-256，与读取结果核对后才交给见证校验器。"
+  ],
+  "problems": [
+    "早期测试样例缺少 ENET v2 必需段且引脚键与脚号不一致。",
+    "代码审查发现，仅匹配文件名及会话不能发现导出后同名文件被替换。旧 GUI 会话日志没有逐次导出的文档与文件凭据。"
+  ],
+  "solutions": [
+    "依据已接受的格式样例修正测试数据，保持解析器判定不变。补上文件凭据匹配和同长度改写、同内容文件替换、合法结构但无引脚的反例。"
+  ],
+  "validation": [
+    "TypeScript 编译通过；当前适配器 Node 全套 895/895 通过。",
+    "对之前同一次真实 GUI 会话导出的 OpenBattery 原理图和 PCB ENET 做离线回放：分别为 183034 和 132743 字节，文件身份各异，工程 ID 一致。两份 SHA-256 分别为 6b7cb5aab47e0d72cb7e77845a6d086dcc1a45c30bce27625141dd61f9ba3d37 和 bbc33c070d8d2fbdaf7d732c013040a34d922c1f94fe1f6ffd5b75af1cb370a7。模拟凭据匹配时接受，换会话拒绝。"
+  ],
+  "remaining_limits": [
+    "回放中的运行、会话、文档、导出标识和凭据是测试构造，不能补成历史现场回执。生产端仍须在每次真实导出完成时绑定文件凭据。真实双导出与四个焊盘观测未在同一次运行完成。",
+    "source-export-revision-unverified 仍阻断；未创建迁移目标，无物理铜连通、DRC 或发布验收结论。原工程、完整网表和私有日志不随 GitHub 发布。"
+  ],
+  "research_basis": [
+    "DocEDA 的分离表示启发分别保存原始输出与结构化引脚图；本次为 EDA 集成与取证工程，未复现论文或测量模型准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-dual-enet-files.ts",
+    "adapters/jlceda/test/owned-dual-enet-files.test.mjs",
+    "docs/progress/2026-12-20-M4.1-DUAL-ENET-WITNESS-V2.md"
+  ],
+  "next_goals": [
+    "在 D 盘隔离副本用正常界面打开原理图和 PCB 并分别导出；逐次记录活动文档、会话与文件凭据。沿同一会话读取四个焊盘并做复读及不存在引脚对照。",
+    "对照启动前冻结输入和退出后变化，再独立核实开源上游修订与转换链后审定 A1。"
+  ]
+}
