@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-NATIVE-PCB-ENET",
+  "title": "OpenBattery：原生界面另存 PCB 网表并逐脚对账",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128 全离线，D 盘隔离实例，OpenBattery-M41-A 工程的 Hub / PCB 1.9.3。核验原生导出与端点声明；不修改设计。",
+  "work_completed": [
+    "在编辑器中看到原理图和 PCB 均能渲染，且 PCB 属性面板能显示所选焊盘的编号、网络、坐标和 ID。该面板样本不是 R1 或 LED1。",
+    "从 PCB 编辑器使用「导出 → 网表文件」，核对范围 Hub : PCB 1.9.3 和 ENET 格式，将文件另存到 D 盘隔离目录。",
+    "以组件实例 ID 和端点编号为联合键，与此前独立宿主的原理图 ENET 对账。原理图与 PCB 分别有 61/67 个组件、248/269 个端点；共享 57 个组件 ID、244 个端点键，其中 225 个网名一致、19 个不同（18 个两侧均非空、1 个 PCB 侧为空）。仅在原理图出现 4 个端点键，仅在 PCB 出现 25 个端点键。",
+    "R1.1、R1.2、LED1.1、LED1.2 的 ENET 网名依次为 +3V3、$1N106、$1N106、LED1_NETWORK，四个端点在两边一致。"
+  ],
+  "problems": [
+    "专用焊盘探针的传输仍超时。Windows 保存对话框打开时出现「位置不可用」；关闭提示后改用明确的 D 盘绝对路径，确认文件实际落盘。",
+    "两个 ENET 的运行时 projectId 不同。现有端点和网名差异不能自动合并，也不能视为两份网表是同一来源修订的证明。"
+  ],
+  "solutions": [
+    "把原生 GUI 导出作为独立于专用焊盘结果帧的证据通道；保留两份网表、联合键匹配结果及不匹配项，原始数据仅留 D 盘。"
+  ],
+  "validation": [
+    "原生 PCB ENET 为 132743 字节，SHA-256 bbc33c070d8d2fbdaf7d732c013040a34d922c1f94fe1f6ffd5b75af1cb370a7。原理图 ENET SHA-256 b407b05aabc13153eb821d9f4173aa741569ea5f1aa43590cceda6aad0a49d60。",
+    "对账时解析两份 ENET JSON，校验 pinInfoMap 的键与 number 一致，再逐项精确比较 net 字符串；隔离工程的五份输入文件逐一与启动前清单的 SHA-256 对上。",
+    "本提交仅发布阶段记录。此前 InventoryOnly 的本地测试日志已确认 Python 套件 655 项运行、3 项跳过；该结果不验证真实宿主的焊盘 API，本提交也不包含该未提交的探针代码。"
+  ],
+  "remaining_limits": [
+    "网表证明宿主导出的编号和网络声明；不提供 R1/LED1 的物理焊盘对象 ID、共享编号的物理焊盘区分、铜连通、DRC 或独立来源修订认证。19 个不同键的数量与旧对账相同，不据此声称逐项差集已核对。M4.1-A 尚未验收。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 启发的对象身份、网络声明和连接拓扑分层。界面导出及对账是工程验证，不是论文算法复现。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["docs/progress/2026-12-20-M4.1-OPENBATTERY-CONFLICT-STABILITY.md", "docs/progress/2026-12-20-M4.1-OPENBATTERY-FRESH-HOST-READBACK.md"],
+  "next_goals": [
+    "用原生编辑器复核 R1 与 LED1 的物理焊盘，保存对象身份记录；随后把文档身份和逐器件焊盘读取拆成可单独验收的短调用，保留同网异脚、缺脚和重复读回反例。"
+  ]
+}
