@@ -21,7 +21,7 @@
   "validation": [
     "原生 PCB ENET 为 132743 字节，SHA-256 bbc33c070d8d2fbdaf7d732c013040a34d922c1f94fe1f6ffd5b75af1cb370a7。原理图 ENET SHA-256 b407b05aabc13153eb821d9f4173aa741569ea5f1aa43590cceda6aad0a49d60。",
     "对账时解析两份 ENET JSON，校验 pinInfoMap 的键与 number 一致，再逐项精确比较 net 字符串；隔离工程的五份输入文件逐一与启动前清单的 SHA-256 对上。",
-    "本提交仅发布阶段记录。此前 InventoryOnly 的本地测试日志已确认 Python 套件 655 项运行、3 项跳过；该结果不验证真实宿主的焊盘 API，本提交也不包含该未提交的探针代码。"
+    "本提交仅发布阶段记录。此前 InventoryOnly 的本地测试日志已确认 Python 套件 655 项运行、3 项跳过；该结果不验证真实宿主的焊盘 API，探针代码及其模拟与超时结果见独立检查点 80f5fc5。"
   ],
   "remaining_limits": [
     "网表证明宿主导出的编号和网络声明；不提供 R1/LED1 的物理焊盘对象 ID、共享编号的物理焊盘区分、铜连通、DRC 或独立来源修订认证。19 个不同键的数量与旧对账相同，不据此声称逐项差集已核对。M4.1-A 尚未验收。"
