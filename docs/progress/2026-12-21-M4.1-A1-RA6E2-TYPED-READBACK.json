@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-RA6E2-TYPED-READBACK",
+  "title": "RA6E2：通过原生工程树读取项目级网表文本与 PCB2 焊盘",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 A1/N1 来源侧验证。嘉立创 EDA 专业版 4.1.128 全离线，从固定的 RA6E2 另存副本启动；只读，不进入迁移。",
+  "work_completed": [
+    "从原生工程树依次打开 Schematic1/P1、PCB2。每侧读取前后核对工程、文档 UUID、类型和活动页签；板归属由冻结清单及宿主树共同确认，宿主未返回板 UUID。",
+    "在 P1 活动时取得 128243 UTF-8 字节的项目级 JLCEDA 网表文本。在 PCB2 活动时读取 U1 的 49 个及 H2 的 20 个焊盘，记录各自的实例标识及焊盘原始编号、网络、坐标和层。",
+    "在本次冻结副本中独立定位 P1 的 U1 四单元与 H2 单单元，在 PCB2 定位两器件；原理图引脚、封装模板焊盘和 PCB 实例 PAD_NET 三份库存各为 U1 49 条、H2 20 条。各编号集合一致，且 PCB 宿主两实例 ID 字面匹配本次静态 PCB 实例。项目级文本 projectId 与当前工程一致；按位号和编号比较 69 条网名一致、0 条不同。这是同号对照，跨文档映射权威仍未知。"
+  ],
+  "problems": [
+    "完整 15 文件静态解析拒绝 sch/Simulation1/Simulation1.ecfg：该另存副本的 profile 没有 simSchematics 或 simulations 映射，但两个仿真组的 4 个文件实际存在。宿主可打开原理图和 PCB，并不补齐静态清单的覆盖。"
+  ],
+  "solutions": [
+    "把原生界面切页与固定的只读取数分开；取数超时不自动重试。完整静态失败保留，P1/PCB2 的来源定位另作限域诊断，未从磁盘删减工程文件。",
+    "只发布代码、测试和摘要。原始网表、焊盘数据、宿主回执与冻结工程只保留在 D 盘；完成后删除两个空触发文件。"
+  ],
+  "validation": [
+    "本地时间 2026-12-21，UTC 2026-12-20 18:59–19:02。运行 d7b0a57d-194f-43f3-b71f-6004710ced13，进程退出码 0，无残余进程，原输入及运行副本各 15 文件零差异。冻结回执 SHA-256 dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a。",
+    "网表原始文本 SHA-256 ba0dbe1e389dc75c08823d795bf66aaf3b3204e51ef51f74d1859454ce93cf1a；焊盘读取记录 SHA-256 b31536e29667b1639138b5ec2d11c201f74a0fa52c019f58393f986433de36f3。宿主日志 SHA-256 7a47cb6312875a30d670d25385909d7e475c8dd1a64e1d3b4591b4f989bb4f3e；退出清单 SHA-256 be86c6d035724e048b11ea832180c7b6d056f5012f87f5d6ecf3502760f45022。",
+    "P1 的 U1 实例在第 2683、2694、2705、2716 行，H2 第 3164 行；PCB2 的 U1 和 H2 实例在第 2754、3002 行。行号仅适用本次冻结输入；源页和板的 SHA-256 分别为 e99d8c6973bf17e3e8bea776cdf27fdb12378846f7564d4163b029e163640208、fd1104389f09c0edb541475cbee62b15261ee6513e877418023ee1bdc0661e03。",
+    "TypeScript 构建与 Node 全量 1002 项通过；Python 683 项中 680 通过、3 跳过。新增 9 项专项测试覆盖错工程、错文档、PCB 归属错误、页签漂移以及损坏或超限回复等失败路径。"
+  ],
+  "remaining_limits": [
+    "项目级文本不是指定页独有网表，也不是原生 ENET 文件。尚未把文本中的全部网络成员逐一与本次 P1 源定位对账；PCB 是按唯一位号识别的宿主实例焊盘观测。",
+    "来源库完整性、独立 pin→pad 权威和共同保存修订仍待验证；未执行仿真、DRC 或目标工程写入。source_revision_verified、engineering_verified、migration_authorized 均为 false。RA6E2 不替代正式四层电源案例。"
+  ],
+  "research_basis": [
+    "借鉴 DocEDA 将文档内容、图形与电路拓扑分别表示的做法，把界面观察、源记录定位及宿主拓扑取数作为不同证据。此节点不复现论文模型，也不测模型识别精度。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-A1-RA6E2-NATIVE-TREE.md",
+    "adapters/jlceda/src/owned-ra6e2-visible-tree.cts",
+    "adapters/jlceda/src/owned-ra6e2-active-readback.cts",
+    "adapters/jlceda/test/owned-ra6e2-active-readback.test.mjs"
+  ],
+  "next_goals": [
+    "把同一冻结副本的 P1 显式来源定位与本次项目级网表按身份逐脚对账，分别记录设计范围与导出范围；保留未绑定仿真文件，不用文件名推断归属。",
+    "查证独立的 pin→pad 关系、来源库依赖与共同保存修订；在证据不足时保持 A1 门禁关闭。"
+  ]
+}

@@ -4,7 +4,9 @@ import path = require('node:path');
 import os = require('node:os');
 import crypto = require('node:crypto');
 import * as guard from './owned-host-probe.cjs';
-import {COLD_RA6E2, assertColdInventory, assertColdManifest} from './owned-ra6e2-cold-open.cjs';
+import {COLD_RA6E2, assertColdInventory, assertColdManifest, assertColdTab} from './owned-ra6e2-cold-open.cjs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {activeReadbackSide, buildRa6e2ActiveReadbackScript, invokeRa6e2ActiveReadback} from './owned-ra6e2-active-readback.cjs';
 
 const digest = (input: Buffer|string) => crypto.createHash('sha256').update(input).digest('hex');
 const runPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -27,6 +29,9 @@ export function assertVisibleEditorUrl(value: string) {
 export async function runOwnedHostProbe() {
   const env = process.env;
   const run_id = assertVisibleTreeLaunch(env);
+  const activeMode = env.EDA_VIEW_CAPTURE_ACTIVE === '1';
+  if (env.EDA_VIEW_CAPTURE_ACTIVE !== undefined && !activeMode) throw Error('Invalid active readback opt-in');
+  const outcomes = {schematic:'not-requested',pcb:'not-requested'};
   const root = guard.assertOwnedRoot(env.EDA_VIEW_ROOT ?? '');
   const {app, protocol, BrowserWindow, ipcMain} = require('electron');
   const host_session_id = crypto.randomUUID();
@@ -98,6 +103,70 @@ export async function runOwnedHostProbe() {
         assertVisibleEditorUrl(wc.getURL());
         win.show(); win.focus();
         record('window-visible', context);
+        if (activeMode) {
+          const markers = Object.fromEntries(activeReadbackSide.map(side => [side,
+            guard.assertContained(root,path.join(root,`capture-${side}.request`))]));
+          for (const marker of Object.values(markers)) {
+            try { fs.lstatSync(marker); throw Error('Active readback marker predates arming'); }
+            catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+          }
+          record('active-readback-armed', {...context,markers:activeReadbackSide.map(side=>`capture-${side}.request`)});
+          const deadline = Date.now() + 180_000;
+          const capturedTabs: Partial<Record<typeof activeReadbackSide[number],string>> = {};
+          while (!win.isDestroyed() && Date.now() < deadline) {
+            for (const side of activeReadbackSide) {
+              if (win.isDestroyed() || outcomes[side] !== 'not-requested') continue;
+              const marker = markers[side]!;
+              let stat: fs.Stats;
+              try { stat = fs.lstatSync(marker); }
+              catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue; throw error; }
+              outcomes[side] = 'not-verified'; // consume one attempt even for a rejected request
+              record('active-readback-attempt',{...context,side});
+              try {
+                if (!stat.isFile() || stat.nlink !== 1 || stat.size !== 0 || !stat.birthtimeMs ||
+                    stat.birthtimeMs < deadline - 180_000 - 1000) throw Error('Invalid active readback marker');
+                // No arguments come from the marker. It grants one sample of the already active document.
+                guard.assertContained(root,marker);
+                const capture = await invokeRa6e2ActiveReadback(ipcMain,wc,host,host_session_id,
+                  await buildRa6e2ActiveReadbackScript(project_uuid,side),assertVisibleEditorUrl);
+                const result = capture.response as Record<string,any>;
+                const distinct = capturedTabs[side === 'pcb' ? 'schematic' : 'pcb'];
+                const before = assertColdTab(side,project_uuid,result.before,distinct);
+                const after = assertColdTab(side,project_uuid,result.after,distinct);
+                const board_identity = result.before?.board_identity;
+                if (before.tab_id !== after.tab_id || result.before?.board_uuid !== COLD_RA6E2.board ||
+                    result.after?.board_uuid !== COLD_RA6E2.board || board_identity !== result.after?.board_identity ||
+                    !['host-board-uuid','manifest-bound-host-board-uuid-unavailable'].includes(board_identity))
+                  throw Error('Active RA6E2 context receipt inconsistent');
+                if (side === 'schematic') {
+                  if (result.scope !== 'project-level-jlceda-text' || typeof result.value !== 'string' ||
+                      !result.value.trim()) throw Error('Missing project-level JLCEDA text');
+                } else if (result.scope !== 'pcb-u1-h2-pad-observations' || result.value?.project_uuid !== project_uuid ||
+                    result.value?.pcb_uuid !== COLD_RA6E2.pcb || result.value?.tab_id !== before.tab_id ||
+                    result.value?.engineering_verified !== false || !Array.isArray(result.value?.components) ||
+                    result.value.components.length !== 2 || result.value.components.some((c:any,i:number) =>
+                      c?.designator !== ['U1','H2'][i] || !Array.isArray(c.pads) || !c.pads.length)) {
+                  throw Error('Missing U1/H2 raw PCB pad observations');
+                }
+                const name = side === 'schematic' ? 'ra6e2-active-schematic-jlceda.json' : 'ra6e2-active-pcb-pads.json';
+                const file = guard.assertContained(root,path.join(root,name));
+                const bytes = Buffer.from(capture.response_json,'utf8');
+                fs.writeFileSync(file,bytes,{flag:'wx'});
+                if (!fs.readFileSync(file).equals(bytes)) throw Error('Active RA6E2 capture readback mismatch');
+                capturedTabs[side] = before.tab_id;
+                record('active-readback-captured',{...context,...before,side,board_identity,scope:result.scope,
+                  invocation_id:capture.invocation_id,capture:{name,byte_length:bytes.length,sha256:digest(bytes)},
+                  value_sha256:side === 'schematic' ? digest(result.value) : null});
+                outcomes[side] = 'captured';
+              } catch (error) {
+                record('active-readback-unavailable',{...context,side,message:error instanceof Error ? error.message : String(error)});
+              }
+            }
+            if (activeReadbackSide.every(side=>outcomes[side] !== 'not-requested')) break;
+            if (!win.isDestroyed()) await delay(200);
+          }
+          record('active-readback-disarmed',{...context,outcomes});
+        }
         await closed;
         if (rendererExit !== undefined) throw Error(`Editor renderer exited before window close: ${rendererExit}`);
         record('window-closed', context);
@@ -113,6 +182,7 @@ export async function runOwnedHostProbe() {
     record('host-disposed', {active_after_dispose: observation.active_after_dispose});
     record('visible-tree-session-completed', {project_uuid, board_uuid: COLD_RA6E2.board,
       page_confirmation: 'external-observation-required', design_write: 'not-invoked-by-adapter', enet_export: 'not-run',
+      ...(activeMode ? {active_readback:outcomes} : {}),
       source_revision_verified: false, engineering_verified: false, migration_authorized: false});
     app.quit();
   } catch (error) {
