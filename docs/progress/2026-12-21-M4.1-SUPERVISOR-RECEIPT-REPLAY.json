@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-SUPERVISOR-RECEIPT-REPLAY",
+  "title": "把原生导入监督回执接进正式配对复验",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 A1：将正式配对中的宿主记录和监督端记录逐项交叉核验，保留独立来源权威和整板转换覆盖缺口。",
+  "work_completed": [
+    "正式配对入口启用严格监督回执复验；校验两次独立进程的日志、退出观测、文件清单、模块和会话绑定。导入另核验三个 UI 观察的顺序、同一进程和窗口、导入前目标不存在、归档字节与创建结果的路径。",
+    "提供调用者选择的归档 SHA-256 固定值：启动前、冷回读启动前和离线复验分别校验。未指定时仅作本地一致性检查。仅输出摘要，不生成额外工程或原始日志。"
+  ],
+  "problems": [
+    "原有脚本分别核验宿主流和监督回执，未回放 UI 观察序列，也未在主入口把预先选定的原件摘要与导入后的证据链核对。",
+    "团队 QA 发现冷回读真实打开的是五文件副本，两个运行的项目 UUID 可以不同；历史文件身份只能转述采集时记录。"
+  ],
+  "solutions": [
+    "复用既有配对入口及回放器；继续使用原生另存方式，核验实际工程及其副本、双 ENET 和原始焊盘响应。无需把手动操作方式迁移到另一套工程格式。",
+    "监督回执交叉核验只说明记录间一致；不把历史 JSON 作为有权限的来源见证，也不授予迁移权限。"
+  ],
+  "validation": [
+    "复用 03 正式配对：固定归档 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e；同时启用 --require-raw-pads、--require-live-supervisor、--expected-archive-sha256 返回 observed-lineage-consistent，archive_pin_matched=true。",
+    "从已有本地上游 Git 对象复算：固定提交 318d573ba75edd138b06d12b327720457bddc678 按发布路径解析到 blob e75127411fbe07d330a6865caa57e909e342c797，531586 字节逐字节等于正式导入暂存原件；唯一 EPRU 摘要 61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab。该核查支持发布输入，未认证转换后工程。",
+    "实测导入监督回执 SHA-256 80f384e1db84260c1172abd4ecc43f5f28444551d36351369626bd1055c78278，冷回读回执 c59bce6684f0ae7fcfab742661b2153a37e8114dc86f9946afa0c91544dd3c68。",
+    "Python 全量 unittest 命令退出码 0，定向 15 项通过；反例覆盖错原件、篡改日志摘要、提升权限标记、错窗口和错时序。PowerShell 入口语法通过，给实际归档传入错误固定值时在启动前拒绝，未产生新运行目录。"
+  ],
+  "remaining_limits": [
+    "未重新启动嘉立创；生产入口的完整正向运行使用已有实机记录离线复验。新入口没有认证外部修订或调用独立见证库。15 项 PCB 记录差异、资源保留、传递依赖和整板拓扑缺口仍未关闭。",
+    "source_revision_verified、engineering_verified、migration_authorized 仍为 false。保留 D 盘正式及失败证据，不发布原工程、ENET、UI 记录或本机路径。"
+  ],
+  "research_basis": ["沿用 DocEDA 的分层思想区分工程字节、文档、拓扑和宿主观测；监督记录交叉核验属于工程验证，未复现论文算法。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["scripts/start-m41-supervised-pair.ps1", "scripts/m41_observed_lineage.py", "tests/test_m41_observed_lineage.py", "docs/progress/2026-12-20-M4.1-OPENBATTERY-MODULE-RECONCILIATION.md"],
+  "next_goals": ["以已核对的固定上游 Git 对象为输入，逐项分类主 PCB 原生差异并核对 BLOB/文档/依赖覆盖。只有满足独立来源权威和 A1 其他准入项，才进入实际目标库。"]
+}

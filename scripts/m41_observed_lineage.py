@@ -98,7 +98,8 @@ COLD = ("active-tab", "export-sealed", "active-tab", "export-sealed", "pads-obse
 
 def stage(root, operation, middle):
     launch = parse(read(root / "launch.json"))
-    process = parse(read(root / "process-observation.json"))
+    process_raw = read(root / "process-observation.json")
+    process = parse(process_raw)
     post = parse(read(root / "postflight-inventory.json"))
     log = read(root / "visible-readback.jsonl")
     events = [parse(line) for line in log.decode("utf-8-sig").splitlines()]
@@ -118,12 +119,53 @@ def stage(root, operation, middle):
             and post["original_unchanged"] is True and post["copy_unchanged"] is True
             and post["original_difference"] == [] and post["copy_difference"] == [], f"{operation}: clean exit and unchanged inputs not established")
     require(utc(process["process_created_utc"]) <= utc(launch["started_utc"]) <= utc(process["observed_utc"]) <= utc(post["observed_utc"]), f"{operation}: process timestamps out of order")
-    pre = parse(read(root / "preflight-inventory.json"))
+    pre_raw = read(root / "preflight-inventory.json")
+    pre = parse(pre_raw)
     require(pre["inventory_receipt_sha256"] == launch["inventory_receipt_sha256"], f"{operation}: input receipt mismatch")
     bound = inventory(pre["original"])
     require(all(inventory(rows) == bound for rows in (pre["copy"], post["original_inventory"], post["copy_inventory"], snapshot(root / "input/project")))
             and bound[window["manifest_name"].casefold()]["sha256"] == window["manifest_sha256"], f"{operation}: input inventory differs")
-    return launch, process, post, window, session, events[len(PREFIX):-len(SUFFIX)], bound, digest(log)
+    return launch, process, post, window, session, events[len(PREFIX):-len(SUFFIX)], bound, digest(log), digest(process_raw), digest(pre_raw)
+
+
+def check_live_supervisor(root, launch, process, session, log_hash, process_hash, inventory_hash,
+                          event_count, *, archive_hash=None, frozen_root=None):
+    raw = read(root / "live-supervisor-observation.json")
+    seen = parse(raw)
+    label = "live supervisor receipt"
+    require(type(seen["schema_version"]) is int and seen["schema_version"] == 1
+            and seen["kind"] == "retained-process-ui-observation"
+            and all(seen[k] == launch[k] for k in ("operation", "run_id", "pid", "module_sha256"))
+            and type(seen["pid"]) is int and seen["process_created_utc"] == process["process_created_utc"]
+            and seen["host_session_id"] == session and seen["live_log_sha256"] == log_hash
+            and seen["process_observation_sha256"] == process_hash and seen["inventory_sha256"] == inventory_hash
+            and type(seen["host_event_count"]) is int and seen["host_event_count"] == event_count
+            and all(seen[k] is False for k in ("source_revision_verified", "engineering_verified", "migration_authorized")),
+            f"{label}: wrong run, captured bytes, event count, or authority")
+    events = seen["ui_events"]
+    if archive_hash is None:
+        require(events == [], f"{label}: unexpected readback UI events")
+        return digest(raw)
+    require(isinstance(events, list) and tuple(e["step"] for e in events) == (
+        "chooser-confirmed", "create-form-confirmed", "native-success-observed"),
+        f"{label}: native import UI sequence missing")
+    chooser, form, success = events
+    ids = [event["observation_id"] for event in events]
+    times = [utc(event["utc"]) for event in events]
+    require(all(nonempty(value) for value in ids) and len(set(ids)) == 3
+            and all(event["run_id"] == launch["run_id"] and type(event["pid"]) is int
+                    and event["pid"] == launch["pid"] and event["process_created_utc"] == process["process_created_utc"]
+                    and type(event["window_handle"]) is int and event["window_handle"] > 0
+                    and event["window_handle"] == chooser["window_handle"] for event in events)
+            and utc(launch["started_utc"]) <= times[0] <= times[1] <= times[2] <= utc(process["observed_utc"]),
+            f"{label}: native import UI identity or chronology differs")
+    require(Path(chooser["path"]) == root / "input/native-source.epro2" and chooser["sha256"] == archive_hash
+            and chooser["target_absent"] is True and form["target_absent"] is True
+            and Path(form["directory"]) == frozen_root.parent and form["project"] == frozen_root.name
+            and form["format"] == "eprj3" and success["manifest_exists"] is True and nonempty(success["text"])
+            and Path(success["manifest_path"]) == frozen_root / (frozen_root.name + ".eprj3"),
+            f"{label}: chooser archive or created project differs")
+    return digest(raw)
 
 
 def check_active(active, project, doc, kind):
@@ -226,15 +268,18 @@ def replay_pad_capture(root, observed, pcb_seal, summary_rows):
     return capture["after_invocation_id"]
 
 
-def verify(import_root, cold_root, *, require_raw_pads=False):
+def verify(import_root, cold_root, *, require_raw_pads=False, expected_archive_sha256=None, require_live_supervisor=False):
     import_root, cold_root = checked_path(import_root), checked_path(cold_root)
-    a, ap, apost, aw, a_session, ae, _, a_log = stage(import_root, "native-import-save", IMPORT)
-    b, bp, _, bw, b_session, be, cold_inventory, b_log = stage(cold_root, "readback", COLD)
+    a, ap, apost, aw, a_session, ae, _, a_log, ap_hash, _ = stage(import_root, "native-import-save", IMPORT)
+    b, bp, _, bw, b_session, be, cold_inventory, b_log, bp_hash, b_pre_hash = stage(cold_root, "readback", COLD)
     require(a["run_id"] != b["run_id"] and a_session != b_session
             and utc(apost["observed_utc"]) < utc(bp["process_created_utc"])
             and all(a[k] == b[k] for k in BUILD_KEYS), "expected later independent run on the same build")
     archive = read(import_root / "input/native-source.epro2")
     archive_hash = digest(archive)
+    if expected_archive_sha256 is not None:
+        require(sha(expected_archive_sha256) and archive_hash == expected_archive_sha256,
+                "staged archive does not match pinned archive SHA-256")
     intent, manifest = ae[:2]
     name = a["import_project_name"]
     require(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]+", name) is not None, "invalid project name")
@@ -257,6 +302,14 @@ def verify(import_root, cold_root, *, require_raw_pads=False):
     require(frozen == cold_inventory == inventory(snapshot(frozen_root)) and manifest_name.casefold() in frozen
             and all(any(row["path"].startswith(prefix) and row["path"].endswith(ext) and row["bytes"] > 0 for row in frozen.values())
                     for prefix, ext in (("sch/", ".esch2"), ("pcb/", ".epcb2"))), "incomplete or substituted frozen project")
+    supervisor_receipts = {}
+    if require_live_supervisor:
+        supervisor_receipts = {
+            "import": check_live_supervisor(import_root, a, ap, a_session, a_log, ap_hash, digest(receipt_raw),
+                                            len(PREFIX + IMPORT + SUFFIX), archive_hash=archive_hash, frozen_root=frozen_root),
+            "cold": check_live_supervisor(cold_root, b, bp, b_session, b_log, bp_hash, b_pre_hash,
+                                          len(PREFIX + COLD + SUFFIX)),
+        }
     save_ids, cold_ids, export_ids, file_ids, files = [], [], [], [], {}
     for i, (side, kind) in enumerate((("schematic", 1), ("pcb", 3))):
         doc = bw[f"{side}_document_uuid"]
@@ -311,7 +364,9 @@ def verify(import_root, cold_root, *, require_raw_pads=False):
             "migration_authorized": False, "import_run": a["run_id"], "cold_run": b["run_id"],
             "import_log_sha256": a_log, "cold_log_sha256": b_log, "frozen_receipt_sha256": digest(receipt_raw),
             "frozen_files": len(frozen), "exports": files, "scoped_pad_rows": len(pads["rows"]),
-            "pad_evidence": pad_evidence}
+            "pad_evidence": pad_evidence,
+            "archive_sha256": archive_hash, "archive_pin_matched": expected_archive_sha256 is not None,
+            "live_supervisor_receipts": supervisor_receipts}
 
 
 def main():
@@ -319,9 +374,13 @@ def main():
     parser.add_argument("import_run", type=Path)
     parser.add_argument("cold_run", type=Path)
     parser.add_argument("--require-raw-pads", action="store_true", help="reject legacy summary-only pad observations")
+    parser.add_argument("--expected-archive-sha256", help="check staged bytes against an independently selected digest")
+    parser.add_argument("--require-live-supervisor", action="store_true", help="require and cross-check both retained supervisor receipts")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.import_run, args.cold_run, require_raw_pads=args.require_raw_pads)))
+        print(json.dumps(verify(args.import_run, args.cold_run, require_raw_pads=args.require_raw_pads,
+                                expected_archive_sha256=args.expected_archive_sha256,
+                                require_live_supervisor=args.require_live_supervisor)))
     except (ValueError, OSError, RuntimeError, KeyError, TypeError, AttributeError) as error:
         parser.exit(1, f"Observation rejected: {error}\n")
 

@@ -96,6 +96,62 @@ class ObservedLineageTest(unittest.TestCase):
     def write_log(self, root, rows):
         self.write(root / 'visible-readback.jsonl', '\n'.join(json.dumps(row) for row in rows).encode())
 
+    def write_live_receipts(self):
+        for root in (self.a, self.b):
+            launch = json.loads((root / 'launch.json').read_bytes())
+            process_path = root / 'process-observation.json'
+            process = json.loads(process_path.read_bytes())
+            log = (root / 'visible-readback.jsonl').read_bytes()
+            events = []
+            run = launch['run_id']
+            if root == self.a:
+                manifest = self.frozen / 'Example.eprj3'
+                for i, (step, fields) in enumerate((
+                    ('chooser-confirmed', dict(path=str(root / 'input/native-source.epro2'),
+                                               sha256=replay.digest(self.archive), target_absent=True)),
+                    ('create-form-confirmed', dict(directory=str(self.frozen.parent), project=self.name,
+                                                   format='eprj3', target_absent=True)),
+                    ('native-success-observed', dict(manifest_path=str(manifest), manifest_exists=True, text='success')),
+                )):
+                    events.append(dict(step=step, observation_id=str(i), run_id=run, pid=launch['pid'], window_handle=9,
+                                       process_created_utc=process['process_created_utc'], utc=f'2026-12-20T01:01:0{i}Z', **fields))
+            inventory_path = self.receipt if root == self.a else root / 'preflight-inventory.json'
+            self.write(root / 'live-supervisor-observation.json', dict(
+                schema_version=1, kind='retained-process-ui-observation', operation=launch['operation'], run_id=run,
+                pid=launch['pid'], process_created_utc=process['process_created_utc'], host_session_id=f'{run}-session',
+                module_sha256=launch['module_sha256'], live_log_sha256=replay.digest(log), host_event_count=len(log.splitlines()),
+                ui_events=events, inventory_sha256=replay.digest(inventory_path.read_bytes()),
+                process_observation_sha256=replay.digest(process_path.read_bytes()),
+                source_revision_verified=False, engineering_verified=False, migration_authorized=False))
+
+    def test_pinned_archive_and_live_supervisor_replay_remain_observations(self):
+        self.seal_raw_capture(*self.raw_capture_fixture())
+        self.write_live_receipts()
+        result = replay.verify(self.a, self.b, require_raw_pads=True, require_live_supervisor=True,
+                               expected_archive_sha256=replay.digest(self.archive))
+        self.assertTrue(result['archive_pin_matched'])
+        self.assertEqual(set(result['live_supervisor_receipts']), {'import', 'cold'})
+        self.assertFalse(result['source_revision_verified'])
+        with self.assertRaisesRegex(ValueError, 'pinned archive'):
+            replay.verify(self.a, self.b, expected_archive_sha256='f' * 64)
+
+    def test_live_supervisor_rejects_wrong_log_or_import_ui(self):
+        self.write_live_receipts()
+        path = self.a / 'live-supervisor-observation.json'
+        original = json.loads(path.read_bytes())
+        for patch in (
+            lambda row: row.update(live_log_sha256='f' * 64),
+            lambda row: row.update(source_revision_verified=True),
+            lambda row: row['ui_events'][0].update(sha256='f' * 64),
+            lambda row: row['ui_events'][2].update(window_handle=8),
+            lambda row: row['ui_events'][2].update(utc='2026-12-20T01:00:59Z'),
+        ):
+            current = deepcopy(original)
+            patch(current)
+            self.write(path, current)
+            with self.assertRaisesRegex(ValueError, 'live supervisor receipt'):
+                replay.verify(self.a, self.b, require_live_supervisor=True)
+
     def raw_capture_fixture(self):
         log = self.b / 'visible-readback.jsonl'
         events = [json.loads(line) for line in log.read_text().splitlines()]

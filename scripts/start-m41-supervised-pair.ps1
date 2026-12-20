@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('\A[a-z0-9][a-z0-9-]{0,48}\z')][string]$RunName,
-    [Parameter(Mandatory)][string]$NativeImportArchive
+    [Parameter(Mandatory)][string]$NativeImportArchive,
+    [ValidatePattern('\A[0-9a-f]{64}\z')][string]$ExpectedArchiveSha256
 )
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/project-env.ps1"
@@ -29,14 +30,18 @@ function Read-PairReceipt([string]$Root,[string]$Operation,[string]$Inventory) {
         $seen.migration_authorized -isnot [bool] -or $seen.migration_authorized) {throw 'Run receipt does not match the retained observation'}
     $seen
 }
+if ($ExpectedArchiveSha256 -and (Get-PairHash $NativeImportArchive) -cne $ExpectedArchiveSha256) {throw 'Selected archive does not match the pinned archive SHA-256'}
 $null=& $launcher -RunName "$RunName-import" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -NativeImportArchive $NativeImportArchive
 $inventory=Join-Path $import 'native-import-inventory.json'
 $a=Read-PairReceipt $import 'native-import-save' $inventory
+if ($ExpectedArchiveSha256 -and (Get-PairJson $inventory).archive_sha256 -cne $ExpectedArchiveSha256) {throw 'Imported archive does not match the pinned archive SHA-256'}
 $source=Join-Path $import 'documents/LCEDA-Pro/projects/OpenBattery-M41-Lineage-Typed'
 $null=& $launcher -RunName "$RunName-cold" -ModulePath $module -WaitForExit -SuperviseVisibleMenu -SourceRoot $source `
     -SourceInventoryPath $inventory -SourceInventorySha256 (Get-PairHash $inventory)
 $b=Read-PairReceipt $cold 'readback' (Join-Path $cold 'preflight-inventory.json')
-$raw=python (Join-Path $PSScriptRoot 'm41_observed_lineage.py') $import $cold --require-raw-pads
+$replayArgs=@((Join-Path $PSScriptRoot 'm41_observed_lineage.py'), $import, $cold, '--require-raw-pads', '--require-live-supervisor')
+if ($ExpectedArchiveSha256) {$replayArgs+=@('--expected-archive-sha256', $ExpectedArchiveSha256)}
+$raw=python @replayArgs
 if ($LASTEXITCODE -ne 0) {throw 'Strict ENET and raw pad replay did not pass'}
 $replay=ConvertFrom-Json -InputObject ($raw -join "`n") -AsHashtable
 if ($replay.import_run -cne $a.run_id -or $replay.cold_run -cne $b.run_id -or
