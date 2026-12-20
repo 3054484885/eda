@@ -5,6 +5,7 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$PreflightOnly,
     [Parameter(ParameterSetName='Launch')][switch]$WaitForExit,
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
+    [Parameter(ParameterSetName='Launch')][string]$NativeImportArchive,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
     [Parameter(Mandatory,ParameterSetName='Postflight')][switch]$Postflight,
     [string]$SourceRoot,
@@ -76,6 +77,14 @@ $rt=Child $work '.runtime'
 $root=Child $rt "m41-visible-$RunName" -MissingOK
 $customSource=$PSBoundParameters.ContainsKey('SourceRoot') -or $PSBoundParameters.ContainsKey('SourceInventoryPath') -or $PSBoundParameters.ContainsKey('SourceInventorySha256')
 if($ProbeSchematicSave -and (!$customSource -or (!$WaitForExit -and !$PreflightOnly))){throw 'Save probe requires explicit frozen source, and a retained process handle for execution'}
+$archive=$null
+$archiveSha='80082b7cfba713442ba79c3baf520bbf2951b68a329e6bed9711fa3ddad07f31'
+$importName='OpenBattery-M41-Lineage-Typed'
+if($NativeImportArchive){
+    if($ProbeSchematicSave -or (!$WaitForExit -and !$PreflightOnly)){throw 'Native import requires a retained process handle and its own operation'}
+    $archive=Assert-DPath $NativeImportArchive
+    if([IO.Path]::GetExtension($archive) -cne '.epro2' -or (Get-Item -LiteralPath $archive).Length -ne 547671 -or (Hash $archive) -cne $archiveSha){throw 'Unexpected native import archive bytes'}
+}
 if($customSource){
     if(!$SourceRoot -or !$SourceInventoryPath -or !$SourceInventorySha256){throw 'An explicit source requires SourceRoot, SourceInventoryPath, and SourceInventorySha256'}
     $source=Assert-DPath $SourceRoot
@@ -149,7 +158,7 @@ $moduleSha=Hash $module
 $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
-$operation=if($ProbeSchematicSave){'schematic-save-probe'}else{'readback'}
+$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}else{'readback'}
 if($PreflightOnly){return [ordered]@{state='preflight-only';operation=$operation;run_root=$root;frozen_files=$expected.Count;source_manifest_relative=$manifestRelative;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
 
 # CreateNew semantics: a racing or previous run must never share this root.
@@ -164,6 +173,11 @@ foreach($entry in $expected){
     $null=New-Item -Path ([IO.Path]::GetDirectoryName($to)) -ItemType Directory -Force
     [IO.File]::Copy($from,(Assert-DPath $to -MissingOK),$false)
 }
+if($archive){
+    $stagedArchive=Child $root 'input/native-source.epro2' -MissingOK
+    [IO.File]::Copy($archive,$stagedArchive,$false)
+    if((Hash $stagedArchive) -cne $archiveSha){throw 'Staged import archive differs from the pinned input'}
+}
 $copy=@(Inventory $inputRoot)
 if(@(Differences $copy $expected).Count){throw 'Copied input does not match frozen inventory'}
 if(@(Differences @(Inventory $source) $expected).Count){throw 'Source changed during copy'}
@@ -177,6 +191,7 @@ $childEnv=@{
     EDA_OWNED_PROBE_MODULE=$module;EDA_VIEW_ROOT=$root;EDA_VIEW_ENGINE=$engine;EDA_VIEW_GUARD=$guard
     EDA_VIEW_OPERATION=$operation;EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;EDA_VIEW_MANIFEST_NAME=$manifestRelative;EDA_VIEW_MANIFEST_SHA256=$manifests[0].sha256;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
 }
+if($archive){$childEnv.EDA_VIEW_IMPORT_NAME=$importName}
 $argv=@('--user-data-dir="'+(Child $root 'userData')+'"','--crash-dumps-dir="'+(Child $root 'crashDumps')+'"',
     '--log-file="'+(Child $root 'logs/chromium.log' -MissingOK)+'"','--no-first-run','--disable-breakpad')
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
@@ -187,6 +202,7 @@ if($WaitForExit){ $null=$p.SafeHandle; $processCreatedUtc=$p.StartTime.ToUnivers
 $record=[ordered]@{run_id=$runId;run_root=$root;pid=$p.Id;operation=$operation;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$projectUuid;inventory_receipt_sha256=$receiptSha;
     executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=$bootstrapSha;runtime_manifest_sha256=$packageSha;guard_sha256=$guardSha;module_sha256=$moduleSha}
 if($customSource){$record.source_root=$source;$record.source_inventory_path=$receipt;$record.source_manifest_relative=$manifestRelative}
+if($archive){$record.import_archive_sha256=$archiveSha;$record.import_archive_bytes=547671;$record.import_project_name=$importName}
 Save-NewJson (Join-Path $root 'launch.json') $record
 $record
 if($WaitForExit){
@@ -204,5 +220,13 @@ if($WaitForExit){
         Save-NewJson (Child $root 'process-observation.json' -MissingOK) $observation
         if(!$exited -or $exitCode -ne 0 -or $censusError -or $residual.Count){throw 'Clean host exit not established; retain this run without replay'}
         Save-Postflight $record $exitCode 'retained-process-handle'
+        if($archive){
+            if((Hash $stagedArchive) -cne $archiveSha -or (Hash $archive) -cne $archiveSha){throw 'Import archive changed during the run'}
+            $importRoot=Child $root "documents/LCEDA-Pro/projects/$importName"
+            $files=@(Inventory $importRoot)
+            $null=Child $importRoot "$importName.eprj3"
+            if(!($files | Where-Object {$_.path -cmatch '\Asch/.+\.esch2$' -and $_.bytes -gt 0}) -or !($files | Where-Object {$_.path -cmatch '\Apcb/.+\.epcb2$' -and $_.bytes -gt 0})){throw 'Imported sibling design files missing'}
+            Save-NewJson (Child $root 'native-import-inventory.json' -MissingOK) ([ordered]@{revision=$importName;revision_kind='native-ui-import-after-observed-exit';run_id=$runId;archive_sha256=$archiveSha;files=$files})
+        }
     } finally {$p.Dispose()}
 }

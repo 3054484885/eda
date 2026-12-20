@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-NATIVE-DUAL-SAVE",
+  "title": "原生新建 EPRJ3 双侧保存与独立复开",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1，嘉立创 EDA 专业版 4.1.128 离线隔离运行，OpenBattery 来源工程，不执行目标迁移。",
+  "work_completed": [
+    "通过嘉立创原生界面导入归档并新建 EPRJ3。打开原理图与 PCB，在同一宿主会话分别运行一次活动文档保存并取得官方 SDK 成功回执。干净退出后冻结五文件工程。",
+    "独立进程加载以上冻结工程，观察到原理图和 PCB 画布，完成原理图原生 ENET 导出、读盘及身份校验。"
+  ],
+  "problems": [
+    "首次原生新建运行在选择导入工程时到期，未触发保存。独立复开运行在确认 PCB 选择的共用时限到期，未取得 PCB ENET 或重复焊盘观测，退出码 96，无残留进程。",
+    "原生导入意图和落盘观察尚未进入正式监督事件链；就绪文件与 UI 成功提示不是接口返回。"
+  ],
+  "solutions": [
+    "活动文档保存校验工程、文档、类型和页签。一次调用，只接受字面布尔 true 且保存后身份匹配。失败或超时均不补签、不重放。",
+    "成功冻结与部分复开分别记账。旧节点的四端点吻合与全板 19/232 差异只做历史基线，本次未重算。"
+  ],
+  "validation": [
+    "导入保存运行 fa5c4b38-9de9-455e-b507-6226d3b17597，退出码 0，无残留。原理图调用 e59625be-6f19-40db-b451-a6b092e62ad4、PCB 调用 ae16df78-5e8a-4dce-a5ce-fb18eb03acb9，均 saved=true，SDK 返回字面 true。五文件冻结清单 SHA-256 b16bc8394e95903e2ed3c4769fb1e247f2a3cacfdfe0d7344607c1e737935dd8。",
+    "独立复开 1d1a2bca-b2a6-4d2b-b341-e49f97c62a6d。原理图 ENET 183034 字节，SHA-256 c3167a16f00f503645598ea292a4fce60fe548d673e637771493ec2f148dc9ac；运行日志 SHA-256 648960ac5a458eb703d3f37f8e28ad38caaef6ec816f4b1661750408c5b20d29。",
+    "TS 适配器全量 937 项通过；Python unittest 全量退出码 0。团队对保存合同及回读血缘进行了 AI 复核。"
+  ],
+  "remaining_limits": [
+    "未做电路编辑，不能据保存回执断言编辑持久化。完整原生导入监督、PCB 回读、差异对账与来源权威仍未闭合。A1 未通过，未执行目标写入或 DRC。",
+    "完整工程及私有网表和运行证据只留 D 盘。GitHub 仅发布代码、测试和本记录。"
+  ],
+  "research_basis": [
+    "采用 DocEDA 对文档、图形和连接拓扑分别表示并关联的思路；本次验证的是宿主保存和回读，不是论文的识别实验。保存回执、进程隔离与失败处理是工程设计决定。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-OBSERVED-NATIVE-LINEAGE.md",
+    "scripts/start-m41-visible-readback.ps1",
+    "adapters/jlceda/src/active-pcb-save.ts",
+    "adapters/jlceda/test/active-pcb-save.test.mjs",
+    "adapters/jlceda/src/owned-native-source-revision.ts"
+  ],
+  "next_goals": [
+    "把已证实可工作的原生导入和双侧保存接进正式来源事件链。复开后以活动 PCB 身份触发导出，单独记录阶段时限，捕获重复焊盘观测并重新核对 R1/LED1、三条完整网和全板差异。完成来源核验后才评估目标迁移准入。"
+  ]
+}

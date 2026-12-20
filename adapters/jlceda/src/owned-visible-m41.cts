@@ -53,7 +53,7 @@ export async function runOwnedHostProbe() {
   const run_id = process.env.EDA_VIEW_RUN_ID ?? '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(run_id)) throw Error('Invalid supervisor run ID');
   const operation = process.env.EDA_VIEW_OPERATION ?? 'readback';
-  if (operation !== 'readback' && operation !== 'schematic-save-probe') throw Error('Unexpected visible operation');
+  if (operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
   const host_session_id = crypto.randomUUID();
   const record = (step: string, detail: object = {}) => fs.appendFileSync(path.join(root,'visible-readback.jsonl'), JSON.stringify({step,run_id,host_session_id,...detail})+'\n');
   const expected = guard.configurePaths(app,root);
@@ -105,7 +105,7 @@ export async function runOwnedHostProbe() {
         host.globalRuntimeProfile.globalActiveWindowId = window_id;
         await win.loadURL(url); win.show(); win.focus();
         record('window-visible',{pid:process.pid,manifest_name:manifestName,manifest_sha256,...context});
-        const until = Date.now()+180000;
+        const until = Date.now()+(operation === 'native-import-save' ? 420000 : 180000);
         let ready = false;
         while (!win.isDestroyed() && Date.now()<until) {
           const status=await wc.executeJavaScript(host.buildProbeExpression());
@@ -114,6 +114,46 @@ export async function runOwnedHostProbe() {
         }
         if (!ready) throw Error('Owned command context unavailable');
         record('command-context-ready');
+        if (operation === 'native-import-save') {
+          const name = process.env.EDA_VIEW_IMPORT_NAME;
+          if (name !== 'OpenBattery-M41-Lineage-Typed') throw Error('Unexpected native import project name');
+          const archive = guard.assertContained(root,path.join(root,'input','native-source.epro2'));
+          const archiveBytes = fs.readFileSync(archive);
+          const archive_sha256 = digest(archiveBytes);
+          if (archiveBytes.length !== 547671 || archive_sha256 !== '80082b7cfba713442ba79c3baf520bbf2951b68a329e6bed9711fa3ddad07f31') throw Error('Unexpected native import archive');
+          const importedFolder = guard.assertContained(root,path.join(expected.documents!,'LCEDA-Pro','projects',name));
+          const importedManifest = guard.assertContained(root,path.join(importedFolder,`${name}.eprj3`));
+          const importedProject = digest(importedFolder);
+          if (fs.existsSync(importedFolder) || importedProject === project_uuid) throw Error('Native import destination is not fresh');
+          record('native-import-intent',{archive_sha256,archive_bytes:archiveBytes.length,imported_project_uuid:importedProject,project_name:name});
+          const waitSignal = async (signalName:string) => {
+            const signal = path.join(root,signalName);
+            while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) await delay(250);
+            if (win.isDestroyed() || Date.now()>=until) throw Error(`Visible UI signal not observed: ${signalName}`);
+          };
+          await waitSignal('capture-import.ready');
+          if (!fs.statSync(importedManifest).isFile()) throw Error('Native import manifest unavailable');
+          record('native-import-manifest-observed',{archive_sha256,imported_project_uuid:importedProject,manifest_sha256:digest(fs.readFileSync(importedManifest))});
+          const {buildActiveSchematicSaveScript} = await import('./active-schematic-save.js');
+          const {buildActivePcbSaveScript} = await import('./active-pcb-save.js');
+          const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
+          for (const side of ['schematic','pcb'] as const) {
+            await waitSignal(`capture-${side}-save.ready`);
+            const selected = await invoke(ipcMain,wc,host,host_session_id,probe,16384);
+            record('native-save-selection',{side,project_uuid:importedProject,window_id,renderer_id,...selected});
+            const active = selected.response as {uuid?:unknown;project?:unknown;type?:unknown;tab?:unknown} | null;
+            const uuid = side === 'schematic' ? schematic_document_uuid : pcb_document_uuid;
+            if (active?.uuid !== uuid || active.project !== importedProject || active.type !== (side === 'schematic' ? 1 : 3) || typeof active.tab !== 'string' || !active.tab) throw Error(`Imported ${side} tab identity mismatch`);
+            const code = side === 'schematic'
+              ? buildActiveSchematicSaveScript({project_uuid:importedProject,schematic_uuid:uuid,tab_id:active.tab})
+              : buildActivePcbSaveScript({project_uuid:importedProject,pcb_uuid:uuid,tab_id:active.tab});
+            const result = await invoke(ipcMain,wc,host,host_session_id,code,16384);
+            record('native-save-result',{side,project_uuid:importedProject,window_id,renderer_id,...result});
+            const response = result.response as {saved?:unknown;sdk_result?:unknown} | null;
+            if (response?.saved !== true || response.sdk_result !== 'true') throw Error(`Imported ${side} explicit save not confirmed`);
+          }
+          return;
+        }
         if (operation === 'schematic-save-probe') {
           const {buildActiveSchematicSaveScript} = await import('./active-schematic-save.js');
           const signal = path.join(root, 'capture-save.ready');
