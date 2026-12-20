@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-FROZEN-DUAL-READBACK",
+  "title": "保存后冻结工程的双网表和焊盘回读",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1-A1，嘉立创 EDA 专业版 4.1.128 离线隔离复开；使用上一节点原生新建并完成双侧保存的完整五文件 EPRJ3。",
+  "work_completed": [
+    "保持上次失败运行原样。新进程打开冻结副本，先观察原理图画布并确认导出完成，再切到 PCB 画布并立即确认选页。两次导出均有活动文档前后身份及字节摘要；同一 PCB 页两次独立调用读取焊盘，返回一致。",
+    "用现有 ENET v2 解析器，按精确 Designator 与脚号配对，拒绝重复键；比较原理图、PCB 与实测焊盘，并核对候选三条网络的完整端点集合。"
+  ],
+  "problems": [
+    "上一轮 PCB 信号错过时限。本轮在原有时限内完成，没有修改超时机制；仍需减少人工顺序与窗口时限的不确定性。",
+    "全板两种导出中 232 个公共端点有 19 个报告不同连接值。原生导入、保存、冻结、冷读的正式来源事件链仍未闭合。"
+  ],
+  "solutions": [
+    "用独立的新运行取得真实 PCB 读数。冻结源、读取副本和原始网表分别校验；不拼接旧运行输出。",
+    "把候选三网与全板差异分开报告；仅单侧出现的端点单独计数。组件内部 ID 不充当位号，空网不推断为意图 NC。"
+  ],
+  "validation": [
+    "保存运行 fa5c4b38-9de9-455e-b507-6226d3b17597；独立复开 790a99b7-fce6-4c30-8b66-8baf5a74894c（PID 33264），退出码 0，无残留进程，源和隔离副本五文件前后均未变化。后检清单 SHA-256 da7245b17fde4df115c9bf49705afa898a0541d5ce895677ba4d2ff685ee50f6。",
+    "原理图 ENET 183034 字节、SHA-256 1e64435ff71a9aa453da3464cb578cca35d0b1456c46aa6049439e72e36ca5b9；PCB ENET 132743 字节、SHA-256 18f42a590a1008cad03bd625d27ef2740d14e95f960ebed5ec435f1432bb0019；运行日志 SHA-256 a1ef58a8d9d3e8805e013f7b1ce3c5464641083fb40801c1450c6cbd25692e22。",
+    "原理图 ENET、PCB ENET、重复焊盘三方吻合：R1.1/+3V3、R1.2/$1N106、LED1.1/$1N106、LED1.2/LED1_NETWORK；三条网的完整配对键集合分别为 24、2、2，两侧相等。",
+    "全板原理图 248、PCB 269 个端点。232 个公共端点中 19 个值不同，其中 18 个两边均非空；原理图单侧 16、PCB 单侧 37。差异不是 DRC 结论。"
+  ],
+  "remaining_limits": [
+    "证明的是该保存结果的独立复开、双网表和限定焊盘观测。未编辑电路，未验证变更持久化、目标库或 DRC；A1 未通过。",
+    "原始工程、网表与日志留在 D 盘隔离目录 m41-visible-native-lineage-typed-cold-03，GitHub 只留公开记录。上一节点递归清理被策略拒绝，本节点未删运行证据。"
+  ],
+  "research_basis": [
+    "采用 DocEDA 的分层表示与关联思路，将原理图网络、PCB 网络和焊盘分别读取再用端点关联。本测试验证原生 EDA 回读，未复现论文的文档抽取指标。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-20-M4.1-NATIVE-DUAL-SAVE.md",
+    "adapters/jlceda/src/owned-visible-m41.cts",
+    "adapters/jlceda/src/enet-v2.ts",
+    "adapters/jlceda/src/owned-native-source-revision.ts"
+  ],
+  "next_goals": [
+    "把原生导入与活动文档保存回执接入正式来源校验，机器核对导入归档、冻结副本、两份网表和焊盘观测是否属于同一因果链。保留全板差异，按 A1 判断模块来源及边界覆盖，再评估目标工程迁移。"
+  ]
+}
