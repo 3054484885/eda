@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-OPENBATTERY-SAME-BUILD-REPLAY",
+  "title": "OpenBattery 同构建导入与独立重开回放",
+  "date": "2026-12-20",
+  "status": "in_progress",
+  "scope": "M4.1 A1：检查本地原生菜单导入、保存、独立重开和局部焊盘工件的一致性。",
+  "work_completed": [
+    "使用同一个嘉立创专业版 4.1.128 适配器构建完成原生菜单导入和独立进程重开。导入后原理图和 PCB 两个文档都返回 saved:true；退出后冻结 5 个工程文件，包含 .eprj3、.esch2 和 .epcb2。",
+    "原始焊盘回放核验文件字节、同一 PCB 网表导出和活动文档身份，复核两次调用并从原始响应重算摘要。",
+    "清理本次三次运行产生的 18 个空目录；保留成功与失败判据依赖的文件。"
+  ],
+  "problems": [
+    "早期导入和焊盘采集属于不同构建，不符合配对契约。第 08 次独立重开仅完成原理图导出：PCB 页签实际名称与脚本期望不同，进程退出码为 96。",
+    "目前的回放读取本地观测文件，不能提供生产监督器的来源权威。"
+  ],
+  "solutions": [
+    "保留同构建约束；按实际页签打开并确认 PCB 活动文档，第 09 次重开完整完成。失败运行未参与配对。",
+    "新验收显式要求原始焊盘工件；声明存在但验证失败时拒绝，不降级为旧摘要。"
+  ],
+  "next_goals": [
+    "将原生菜单观察、两次保存与进程退出、完整快照和独立回读接入实际生产监督器；分别记录观察与修订权威。",
+    "补齐候选模块精确器件与引脚到焊盘映射、原生行定位和范围覆盖；A1 通过后才进入目标库和迁移。"
+  ],
+  "validation": [
+    "本地导入运行 e9d39333-a8c2-4851-a78b-18c68280b1f1，独立重开 d6e4b60a-1aca-4ae4-842c-baf892260944；两次均退出码 0，无残留。成功重开的源和复制文件盘点均无差异。",
+    "回放配对输出 observed-lineage-consistent。原理图 ENET 183034 字节，PCB ENET 132743 字节，原始焊盘回执 2818 字节、SHA-256 38eae0923f4d7fb8be0f9081ce30eaf6d0ef252e54ddeec7942f90ec91f1a1cb，共四条 R1 / LED1 焊盘观测。",
+    "独立 AI 复核覆盖重封摘要后的错配、重复调用、原始值与摘要背离等失败路径；13 项专项测试通过。",
+    "当前工作树 Python unittest 共 668 项：665 通过，3 跳过，0 失败。"
+  ],
+  "remaining_limits": [
+    "运行检验仅覆盖本地样本，样本 archive 字节与公开上游固定提交的 EPRO2 不同。未确立公开项目修订等价。",
+    "A1 未通过。未确认 LED 封装及极性映射、完整电气范围；未迁移、未执行 DRC，未验证四层电源案例。",
+    "公开仓库仅记录源码、测试和摘要，原始工程、网表、运行缓存及私有工件保持本地。",
+    "可见宿主 launcher 保留实际进程退出证据；离线回放不会签发 native-import-succeeded 或提升来源权威。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 分层保留原始资料及拓扑证据的思路。运行配对与失效拒绝是本项目的工程验证，未复现论文实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "scripts/m41_observed_lineage.py",
+    "tests/test_m41_observed_lineage.py",
+    "docs/progress/2026-12-20-M4.1-OPENBATTERY-PAD-CAPTURE.md"
+  ]
+}

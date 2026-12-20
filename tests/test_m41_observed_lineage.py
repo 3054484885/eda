@@ -96,6 +96,125 @@ class ObservedLineageTest(unittest.TestCase):
     def write_log(self, root, rows):
         self.write(root / 'visible-readback.jsonl', '\n'.join(json.dumps(row) for row in rows).encode())
 
+    def raw_capture_fixture(self):
+        log = self.b / 'visible-readback.jsonl'
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        seal, observed = events[10:12]
+        active = seal['active_after']
+        parts = []
+        for ref, pins in (('R1', ('2', '1')), ('LED1', ('1', '2'))):
+            parts.append(dict(designator=ref, component_primitive_id=f'component-{ref}', pads=[
+                dict(primitive_id=f'primitive-{ref}-{pin}', pad_number=pin, net=f'net-{pin}',
+                     x=int(pin), y=1.5, layer=1) for pin in pins]))
+        rows = [dict(ref=part['designator'], pin=row['pad_number'], **row)
+                for part in parts for row in sorted(part['pads'], key=lambda row: row['pad_number'])]
+        # Raw inventories may contain additional pads and missing SDK labels.
+        parts[0]['pads'].append(dict(primitive_id='mechanical', pad_number=None, net=None, x=0, y=0, layer=12))
+        response = dict(project_uuid=active['project_uuid'], pcb_uuid=active['document_uuid'], tab_id=active['tab_id'],
+                        engineering_verified=False, components=parts)
+        pads = observed['pads']
+        pads.update(rows=rows, led1_999999='not-reported-in-inventory')
+        capture = dict(schema_version=1, kind='active-pcb-pad-observation', run_id=observed['run_id'],
+                       host_session_id=observed['host_session_id'], pcb_enet_export_id=seal['event']['export_id'],
+                       active_before=active, active_after=deepcopy(active), before_invocation_id=seal['after_invocation_id'],
+                       after_invocation_id='final-pad-probe', responses=[
+                           dict(invocation_id=pads[key], response_json=json.dumps(response, indent=indent))
+                           for key, indent in (('first_invocation_id', None), ('second_invocation_id', 2))])
+        return events, capture
+
+    def seal_raw_capture(self, events, capture):
+        path = self.b / 'downloads' / replay.PAD_CAPTURE_NAME
+        self.write(path, capture)
+        raw = path.read_bytes()
+        events[11]['capture'] = dict(name=path.name, byte_length=len(raw), sha256=replay.digest(raw))
+        self.write_log(self.b, events)
+        return path
+
+    def test_replays_two_raw_observations_and_scopes_authority(self):
+        self.seal_raw_capture(*self.raw_capture_fixture())
+        result = replay.verify(self.a, self.b, require_raw_pads=True)
+        self.assertEqual(result['state'], 'observed-lineage-consistent')
+        self.assertEqual(result['pad_evidence'], 'raw-pad-observation-replayed')
+        self.assertEqual(result['scoped_pad_rows'], 4)
+        self.assertTrue(all(result[key] is False for key in ('source_revision_verified', 'engineering_verified', 'migration_authorized')))
+
+    def test_legacy_is_explicit_and_never_used_for_a_malformed_declaration(self):
+        self.assertEqual(replay.verify(self.a, self.b)['pad_evidence'], 'producer-reported-repeat-summary')
+        with self.assertRaisesRegex(ValueError, 'capture required'):
+            replay.verify(self.a, self.b, require_raw_pads=True)
+        events, _ = self.raw_capture_fixture()
+        events[11]['capture'] = None
+        self.write_log(self.b, events)
+        with self.assertRaisesRegex(ValueError, 'invalid raw PCB pad capture declaration'):
+            replay.verify(self.a, self.b)
+
+    def test_rejects_missing_or_tampered_capture(self):
+        path = self.seal_raw_capture(*self.raw_capture_fixture())
+        self.write(path, path.read_bytes().replace(b'final-pad-probe', b'other-pad-probe'))
+        with self.assertRaisesRegex(ValueError, 'capture integrity mismatch'):
+            replay.verify(self.a, self.b, require_raw_pads=True)
+        path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            replay.verify(self.a, self.b)
+
+    def test_rejects_resealed_cross_context_or_invocation_reuse(self):
+        fixture = self.raw_capture_fixture()
+        for mutate, message in (
+            (lambda e, c: c.update(run_id='other'), 'capture binding mismatch'),
+            (lambda e, c: c.update(host_session_id='other'), 'capture binding mismatch'),
+            (lambda e, c: c.update(pcb_enet_export_id='schematic-export'), 'capture binding mismatch'),
+            (lambda e, c: c.update(before_invocation_id='schematic-after'), 'capture binding mismatch'),
+            (lambda e, c: c['active_after'].update(tab_id='foreign'), 'capture binding mismatch'),
+            (lambda e, c: c['responses'].reverse(), 'invalid raw PCB pad invocation'),
+            (lambda e, c: c.update(after_invocation_id='first-pad'), 'reused or missing invocation'),
+            (lambda e, c: e[11]['pads']['rows'][0].update(net='different'), 'summary mismatch'),
+            (lambda e, c: e[11]['pads'].update(led1_999999='absent'), 'summary mismatch'),
+        ):
+            with self.subTest(message=message):
+                events, capture = deepcopy(fixture)
+                mutate(events, capture)
+                self.seal_raw_capture(events, capture)
+                with self.assertRaisesRegex(ValueError, message):
+                    replay.verify(self.a, self.b, require_raw_pads=True)
+
+    def test_rejects_resealed_response_disagreements_and_invalid_properties(self):
+        fixture = self.raw_capture_fixture()
+        for mutate, message in (
+            (lambda r: r.update(pcb_uuid='wrong'), 'response scope'),
+            (lambda r: r.update(engineering_verified=0), 'response scope'),
+            (lambda r: r['components'][0]['pads'][0].update(net='different'), 'responses differ'),
+            (lambda r: r['components'][0]['pads'][0].update(x=True), 'invalid or duplicate raw PCB pad'),
+            (lambda r: r['components'][0]['pads'][0].update(x=10**400), 'invalid or duplicate raw PCB pad'),
+            (lambda r: r['components'][0]['pads'][0].update(layer=3), 'invalid or duplicate raw PCB pad'),
+            (lambda r: r['components'][0]['pads'].pop(0), 'selected raw PCB pad missing'),
+            (lambda r: r['components'][1]['pads'].append(dict(primitive_id='unknown', pad_number=None, net=None,
+                                                             x=0, y=0, layer=1)), 'raw LED1 pad control inconclusive'),
+        ):
+            with self.subTest(message=message):
+                events, capture = deepcopy(fixture)
+                response = capture['responses'][1]
+                parsed = json.loads(response['response_json'])
+                mutate(parsed)
+                response['response_json'] = json.dumps(parsed)
+                self.seal_raw_capture(events, capture)
+                with self.assertRaisesRegex(ValueError, message):
+                    replay.verify(self.a, self.b, require_raw_pads=True)
+
+    def test_rejects_resealed_duplicate_nested_members_and_overflow_exponent(self):
+        fixture = self.raw_capture_fixture()
+        for old, new, message in (
+            ('"x": 2', '"x": 2, "x": 2', 'duplicate JSON member: x'),
+            ('"x": 2', '"x": 1e999', 'invalid or duplicate raw PCB pad'),
+        ):
+            with self.subTest(message=message):
+                events, capture = deepcopy(fixture)
+                response = capture['responses'][0]
+                self.assertIn(old, response['response_json'])
+                response['response_json'] = response['response_json'].replace(old, new, 1)
+                self.seal_raw_capture(events, capture)
+                with self.assertRaisesRegex(ValueError, message):
+                    replay.verify(self.a, self.b, require_raw_pads=True)
+
     def test_observations_do_not_grant_authority(self):
         result = replay.verify(self.a, self.b)
         self.assertEqual(result['state'], 'observed-lineage-consistent')

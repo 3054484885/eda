@@ -132,7 +132,101 @@ def check_active(active, project, doc, kind):
     return tab
 
 
-def verify(import_root, cold_root):
+PAD_CAPTURE_NAME = "pcb-pads-observation.json"
+PAD_CAPTURE_LIMIT = 1024 * 1024
+PAD_SCOPE = {(ref, pin) for ref in ("R1", "LED1") for pin in ("1", "2")}
+
+
+def finite_number(value):
+    return (type(value) in (int, float) and abs(value) <= 1.7976931348623157e308
+            and math.isfinite(value))
+
+
+def raw_pad_label(value, maximum, *, identity=False):
+    if value is None:
+        return not identity
+    return (isinstance(value, str) and len(value.encode("utf-16-le", "surrogatepass")) <= 2 * maximum
+            and re.search(r"[\x00-\x1f\x7f]", value) is None
+            and (not identity or (bool(value) and value.strip() == value)))
+
+
+def raw_pad_rows(response, active):
+    require(isinstance(response, dict) and set(response) == {
+        "project_uuid", "pcb_uuid", "tab_id", "components", "engineering_verified"
+    } and response["project_uuid"] == active["project_uuid"]
+        and response["pcb_uuid"] == active["document_uuid"] and response["tab_id"] == active["tab_id"]
+        and response["engineering_verified"] is False, "wrong raw PCB pad response scope or authority")
+    components = response["components"]
+    require(isinstance(components, list) and len(components) == 2, "wrong raw PCB component scope")
+    refs, primitive_ids, rows = set(), set(), {}
+    for component in components:
+        require(isinstance(component, dict) and set(component) == {
+            "designator", "component_primitive_id", "pads"
+        }, "invalid raw PCB component")
+        ref, component_id, pads = (component[k] for k in ("designator", "component_primitive_id", "pads"))
+        require(ref in ("R1", "LED1") and ref not in refs and raw_pad_label(component_id, 512, identity=True)
+                and component_id not in primitive_ids and isinstance(pads, list) and 1 <= len(pads) <= 256,
+                "invalid or duplicate raw PCB component")
+        refs.add(ref)
+        primitive_ids.add(component_id)
+        for pad in pads:
+            require(isinstance(pad, dict) and set(pad) == {"primitive_id", "pad_number", "net", "x", "y", "layer"}
+                    and raw_pad_label(pad["primitive_id"], 512, identity=True)
+                    and pad["primitive_id"] not in primitive_ids and raw_pad_label(pad["pad_number"], 128)
+                    and raw_pad_label(pad["net"], 512) and type(pad["layer"]) is int and pad["layer"] in (1, 2, 12)
+                    and all(finite_number(pad[k]) for k in ("x", "y")), "invalid or duplicate raw PCB pad")
+            primitive_ids.add(pad["primitive_id"])
+            if ref == "LED1":
+                require(pad["pad_number"] not in (None, "999999"), "raw LED1 pad control inconclusive")
+            key = ref, pad["pad_number"]
+            if key in PAD_SCOPE:
+                require(key not in rows, "ambiguous selected raw PCB pad")
+                rows[key] = {"ref": ref, "pin": key[1], **pad}
+    require(set(rows) == PAD_SCOPE, "selected raw PCB pad missing")
+    return rows
+
+
+def replay_pad_capture(root, observed, pcb_seal, summary_rows):
+    declaration = observed["capture"]
+    require(isinstance(declaration, dict) and set(declaration) == {"name", "byte_length", "sha256"}
+            and declaration["name"] == PAD_CAPTURE_NAME and type(declaration["byte_length"]) is int
+            and 0 < declaration["byte_length"] <= PAD_CAPTURE_LIMIT and sha(declaration["sha256"]),
+            "invalid raw PCB pad capture declaration")
+    path = checked_path(root / "downloads" / PAD_CAPTURE_NAME)
+    require(path.is_file(), "expected regular raw PCB pad capture file")
+    with path.open("rb") as file:
+        raw = file.read(declaration["byte_length"] + 1)
+    require(len(raw) == declaration["byte_length"] and digest(raw) == declaration["sha256"],
+            "raw PCB pad capture integrity mismatch")
+    capture = parse(raw.decode("utf-8"))
+    active = pcb_seal["active_after"]
+    require(isinstance(capture, dict) and set(capture) == {
+        "schema_version", "kind", "run_id", "host_session_id", "pcb_enet_export_id", "active_before",
+        "active_after", "before_invocation_id", "after_invocation_id", "responses"
+    } and type(capture["schema_version"]) is int and capture["schema_version"] == 1
+        and capture["kind"] == "active-pcb-pad-observation"
+        and all(capture[k] == observed[k] for k in ("run_id", "host_session_id"))
+        and capture["pcb_enet_export_id"] == pcb_seal["event"]["export_id"]
+        and capture["active_before"] == capture["active_after"] == active
+        and all(type(capture[key]["document_type"]) is int for key in ("active_before", "active_after"))
+        and capture["before_invocation_id"] == pcb_seal["after_invocation_id"], "raw PCB pad capture binding mismatch")
+    pads = observed["pads"]
+    responses = capture["responses"]
+    require(isinstance(responses, list) and len(responses) == 2, "expected two raw PCB pad responses")
+    parsed = []
+    for response, key in zip(responses, ("first_invocation_id", "second_invocation_id")):
+        require(isinstance(response, dict) and set(response) == {"invocation_id", "response_json"}
+                and response["invocation_id"] == pads[key] and isinstance(response["response_json"], str)
+                and 0 < len(response["response_json"].encode("utf-8")) <= 160_000, "invalid raw PCB pad invocation or response")
+        parsed.append(parse(response["response_json"]))
+    first, second = (raw_pad_rows(response, active) for response in parsed)
+    require(parsed[0] == parsed[1], "raw PCB pad responses differ")
+    require(first == second == summary_rows and pads.get("led1_999999") == "not-reported-in-inventory",
+            "raw PCB pad summary mismatch")
+    return capture["after_invocation_id"]
+
+
+def verify(import_root, cold_root, *, require_raw_pads=False):
     import_root, cold_root = checked_path(import_root), checked_path(cold_root)
     a, ap, apost, aw, a_session, ae, _, a_log = stage(import_root, "native-import-save", IMPORT)
     b, bp, _, bw, b_session, be, cold_inventory, b_log = stage(cold_root, "readback", COLD)
@@ -191,35 +285,43 @@ def verify(import_root, cold_root):
         file_ids.append(event["file_identity"])
         files[side] = {"bytes": len(raw), "sha256": event["sha256"]}
     require(bw["schematic_document_uuid"] != bw["pcb_document_uuid"], "documents must be distinct")
-    pads = be[4]["pads"]
-    require(pads["tab_id"] == cold_tab and isinstance(pads["rows"], list) and pads["rows"] and
+    pcb_seal, observed = be[3:5]
+    pads = observed["pads"]
+    require(pads["tab_id"] == pcb_seal["active_after"]["tab_id"] and isinstance(pads["rows"], list) and pads["rows"] and
             be[5]["engineering_verified"] is False and be[5]["source_revision_verified"] is False, "wrong pad scope or inflated authority")
-    pad_keys, primitive_ids = set(), set()
+    pad_rows, primitive_ids = {}, set()
     for row in pads["rows"]:
         require(all(nonempty(row[k]) for k in ("ref", "pin", "primitive_id")) and row["pad_number"] == row["pin"]
                 and isinstance(row["net"], str) and type(row["layer"]) is int
-                and all(type(row[k]) in (int, float) and math.isfinite(row[k]) for k in ("x", "y")), "invalid pad summary row")
-        pad_keys.add((row["ref"], row["pin"]))
+                and all(finite_number(row[k]) for k in ("x", "y")), "invalid pad summary row")
+        pad_rows[row["ref"], row["pin"]] = row
         primitive_ids.add(row["primitive_id"])
-    require(len(pad_keys) == len(primitive_ids) == len(pads["rows"]) and len(set(file_ids)) == 2,
+    require(len(pad_rows) == len(primitive_ids) == len(pads["rows"]) and len(set(file_ids)) == 2,
             "reused pad or export file identity")
     cold_ids.extend((pads["first_invocation_id"], pads["second_invocation_id"]))
+    pad_evidence = "producer-reported-repeat-summary"
+    if "capture" in observed:
+        cold_ids.append(replay_pad_capture(cold_root, observed, pcb_seal, pad_rows))
+        pad_evidence = "raw-pad-observation-replayed"
+    else:
+        require(not require_raw_pads, "raw PCB pad capture required")
     identifiers = save_ids + cold_ids + export_ids
     require(all(nonempty(i) for i in identifiers) and len(set(identifiers)) == len(identifiers), "reused or missing invocation or export ID")
     return {"schema_version": 1, "state": "observed-lineage-consistent", "source_revision_verified": False, "engineering_verified": False,
             "migration_authorized": False, "import_run": a["run_id"], "cold_run": b["run_id"],
             "import_log_sha256": a_log, "cold_log_sha256": b_log, "frozen_receipt_sha256": digest(receipt_raw),
             "frozen_files": len(frozen), "exports": files, "scoped_pad_rows": len(pads["rows"]),
-            "pad_evidence": "producer-reported-repeat-summary"}
+            "pad_evidence": pad_evidence}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("import_run", type=Path)
     parser.add_argument("cold_run", type=Path)
+    parser.add_argument("--require-raw-pads", action="store_true", help="reject legacy summary-only pad observations")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.import_run, args.cold_run)))
+        print(json.dumps(verify(args.import_run, args.cold_run, require_raw_pads=args.require_raw_pads)))
     except (ValueError, OSError, RuntimeError, KeyError, TypeError, AttributeError) as error:
         parser.exit(1, f"Observation rejected: {error}\n")
 
