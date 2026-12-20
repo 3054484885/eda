@@ -274,3 +274,18 @@ test('CDP marker subscription ignores unrelated and child session events and det
   assert.deepEqual(seen,[tag]);
   assert.equal(debuggerApi.listenerCount('message'),0);
 });
+
+test('inventory-only host frame validates scoped pads without accessing the selection API', async () => {
+  const ipc = new EventEmitter();
+  const mock = mockHost();
+  Object.defineProperty(mock.api, 'pcb_SelectControl', {get(){throw Error('selection service must not be used');}});
+  const input = {board_uuid,project_uuid,cases,inventory_only:true};
+  const validated = validateOwnedPinSelectionRequest(input);
+  const renderer = framedRenderer(ipc,mock);
+  const captured = await invokeReadOnlyHandshake(ipc,renderer.contents,renderer.build,'session',1000,undefined,undefined,undefined,{...validated,board_title});
+  assert.equal(captured.payload.kind,'scoped-pcb-pad-inventory-observation');
+  assert.deepEqual(captured.payload.observations,[]);
+  assert.equal(captured.payload.component_pads[0].pads.length,2);
+  assert.throws(()=>validateOwnedPinSelectionResult(captured.payload,request),/identity mismatch/);
+  assert.throws(()=>validateOwnedPinSelectionRequest({...input,inventory_only:false}),/Invalid/);
+});

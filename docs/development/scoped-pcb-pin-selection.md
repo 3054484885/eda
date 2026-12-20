@@ -81,3 +81,9 @@ node adapters/jlceda/build/scoped-pin-controls-replay-cli.js $runDir $referenceR
 ```
 
 `sweep-consistent` 表示全部请求均选中了对应组件清单内单一编号匹配的宿主焊盘。其他组件的同号焊盘、本组件重复编号、空选择和多选均不能满足该条件。此入口核对一个完整运行。若实际采集需要分批，须另行核对批次并集与重复项。宿主图元与源定位的绑定和同修订权威仍需单独核验。
+
+### 仅枚举指定器件焊盘
+
+沿用上面的板、PCB 文档和查询输入，追加 `-InventoryOnly`。该模式绑定同一个工程和 PCB，只枚举用例指定器件的焊盘，不读取选区服务，也不选择或恢复焊盘。输出类型为 `scoped-pcb-pad-inventory-observation`，`observations` 为空；逐脚模式拒绝将其当作逐脚回执。
+
+在嘉立创 EDA 专业版 4.1.128 对冻结的 OpenBattery Hub 1.9.3 实测：普通控制命令有效，但受限枚举未返回结果帧或阶段标记，监督进程退出码为 95，源工程和副本的 5 文件清单在执行前后相同。该对照不能定位到某个 SDK 调用，也没有得到实际焊盘清单。

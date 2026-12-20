@@ -9,7 +9,7 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
     typeof v === 'string' && v.length >= 1 && v.length <= max && v === v.trim() && !/[\x00-\x1f\x7f]/u.test(v);
   const uuid = (v: unknown): v is string => typeof v === 'string' && /^(?:[a-f0-9]{16}|[a-f0-9]{32}|[a-f0-9]{64})$/u.test(v);
   // board_uuid is the PCB document UUID, not the enclosing project-tree board ID.
-  if (!object(input) || Object.keys(input).sort().join(',') !== 'board_uuid,cases,project_uuid' ||
+  if (!object(input) || !['board_uuid,cases,project_uuid', 'board_uuid,cases,inventory_only,project_uuid'].includes(Object.keys(input).sort().join(',')) || ('inventory_only' in input && input.inventory_only !== true) ||
       !uuid(input.board_uuid) || !uuid(input.project_uuid) || !Array.isArray(input.cases) ||
       input.cases.length < 1 || input.cases.length > 96) throw Error('Invalid bounded PCB pin selection request');
   const { board_uuid, project_uuid } = input;
@@ -98,7 +98,7 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
     if ((await readIds()).length !== 0) throw Error('PCB selection did not clear');
   };
   const observations = [];
-  for (const c of cases) {
+  for (const c of input.inventory_only === true ? [] : cases) {
     let failed = false;
     let failure: unknown;
     try {
@@ -124,6 +124,6 @@ export async function captureScopedPinSelection(api: any, input: unknown) {
       }
     }
   }
-  return { schema_version: 2, kind: 'scoped-pcb-pin-selection-observation',
+  return { schema_version: 2, kind: input.inventory_only === true ? 'scoped-pcb-pad-inventory-observation' : 'scoped-pcb-pin-selection-observation',
     project_uuid, board_uuid, tab_id, observations, component_pads, engineering_verified: false };
 }

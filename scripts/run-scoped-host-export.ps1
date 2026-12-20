@@ -14,7 +14,8 @@ param(
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
- [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
+ [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile,
+ [Parameter(ParameterSetName='Pin')][switch]$InventoryOnly
 )
 $ErrorActionPreference='Stop'
 
@@ -128,6 +129,7 @@ if($pinMode){
  if($pinInput -isnot [Collections.IDictionary] -or ($pinInput.Keys -join ',') -cne 'cases' -or $pinInput.cases -isnot [array] -or $pinInput.cases.Count -notin (1..96)){throw 'Expected bounded cases JSON object'}
  $pinProjectUuid=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((Join-EvidencePath $run 'input/project' -MayBeMissing)))).ToLowerInvariant()
  $pinRequest=[ordered]@{project_uuid=$pinProjectUuid;board_uuid=$PcbUuid;cases=$pinInput.cases}
+ if($InventoryOnly){$pinRequest.inventory_only=$true}
  $pinValidator=Join-EvidencePath $buildRoot 'owned-editor-probe.cjs'
  $pinJson=$pinRequest | ConvertTo-Json -Depth 12 -Compress -EscapeHandling EscapeNonAscii
  $pinJson | & node --input-type=commonjs -e 'const fs=require("node:fs");try{require(process.argv[1]).validateOwnedPinSelectionRequest(JSON.parse(fs.readFileSync(0,"utf8")));}catch{process.exitCode=1;}' $pinValidator
@@ -227,20 +229,22 @@ try {
  if($pinMode){
   $preflight=$probe.scoped_pcb_pin_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
   $handshake=$editor.handshake; $payload=$handshake.payload
+  $expectedKind=if($InventoryOnly){'scoped-pcb-pad-inventory-observation'}else{'scoped-pcb-pin-selection-observation'}
+  $expectedCases=if($InventoryOnly){0}else{$pinInput.cases.Count}
   if($probe.pid -ne $p.Id -or $probe.pin_supervisor_run_id -cne $runId -or $probe.mode -cne 'pcb-pin-selection' -or $probe.engine_sha256 -cne $engineSha -or
      $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
      $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
      $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.manifest_board_uuid -cne $board -or
      $preflight.selected.pcb_uuid -cne $PcbUuid -or $preflight.selected.path -cne $pcbBinding[0].path -or $preflight.selected.sha256 -cne $pcbBinding[0].observation.source.sha256 -or
      $handshake.ack.ok -ne $true -or $handshake.frame.reply.ok -ne $true -or $handshake.frame.sessionId -cne $editor.session_id -or
-     $payload.schema_version -ne 2 -or $payload.kind -cne 'scoped-pcb-pin-selection-observation' -or $payload.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $PcbUuid -or
-     $payload.engineering_verified -ne $false -or @($payload.observations).Count -ne $pinInput.cases.Count){
+     $payload.schema_version -ne 2 -or $payload.kind -cne $expectedKind -or $payload.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $PcbUuid -or
+     $payload.engineering_verified -ne $false -or @($payload.observations).Count -ne $expectedCases){
    throw 'Host did not establish scoped PCB pin-selection observation'
   }
   Compare-Pinned @($preflight.inventory) @($audit.files)
   Compare-Pinned @($probe.project_files.before) @($audit.files)
   Compare-Pinned @($probe.project_files.after) @($audit.files)
-  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{status='scoped-pcb-pin-selection-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;project_bytes_unchanged=$true;engineering_verified=$false;pin_pad_authority='unknown'})
+  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{status=$(if($InventoryOnly){'scoped-pcb-pad-inventory-observed'}else{'scoped-pcb-pin-selection-observed'});pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;project_bytes_unchanged=$true;engineering_verified=$false;pin_pad_authority='unknown'})
   return
  }
  $preflight=$probe.scoped_page_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor

@@ -71,12 +71,13 @@ export type OwnedPinSelectionRequest = {
   board_uuid: string; project_uuid: string;
   cases: {case_id: string; designator: string; pin_number: string}[];
   board_title?: string;
+  inventory_only?: true;
 };
 const pinText = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.length >= 1 && v.length <= max && v === v.trim() && !/[\x00-\x1f\x7f]/u.test(v);
 export function validateOwnedPinSelectionRequest(v: unknown): OwnedPinSelectionRequest {
   const uuid = (x: unknown): x is string => typeof x === 'string' && /^(?:[a-f0-9]{16}|[a-f0-9]{32}|[a-f0-9]{64})$/u.test(x);
-  if (!object(v) || Object.keys(v).sort().join(',') !== 'board_uuid,cases,project_uuid' ||
+  if (!object(v) || !['board_uuid,cases,project_uuid','board_uuid,cases,inventory_only,project_uuid'].includes(Object.keys(v).sort().join(',')) || ('inventory_only' in v && v.inventory_only !== true) ||
       !uuid(v.board_uuid) || !uuid(v.project_uuid) || !Array.isArray(v.cases) || v.cases.length < 1 || v.cases.length > 96)
     throw Error('Invalid owned PCB pin request');
   const ids = new Set<string>();
@@ -87,7 +88,7 @@ export function validateOwnedPinSelectionRequest(v: unknown): OwnedPinSelectionR
     ids.add(c.case_id);
     return {case_id:c.case_id,designator:c.designator,pin_number:c.pin_number};
   });
-  return {board_uuid:v.board_uuid,project_uuid:v.project_uuid,cases};
+  return {board_uuid:v.board_uuid,project_uuid:v.project_uuid,cases,...(v.inventory_only === true ? {inventory_only:true as const} : {})};
 }
 
 /** Runs only in the fixed owned renderer; keep dependencies explicit for embedding. */
@@ -150,7 +151,7 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
   // Pin the tab returned by openDocument on every operation-context read as well.
   // A second tab for the same PCB must not become the probe's initial context.
   mark('pin-selection');
-  const observed = await capture({pcb_PrimitiveComponent:api.pcb_PrimitiveComponent,pcb_SelectControl:api.pcb_SelectControl,dmt_SelectControl:{
+  const observed = await capture({pcb_PrimitiveComponent:api.pcb_PrimitiveComponent,...(request.inventory_only ? {} : {pcb_SelectControl:api.pcb_SelectControl}),dmt_SelectControl:{
     getCurrentDocumentInfo:async () => {
       const info = await api.dmt_SelectControl.getCurrentDocumentInfo();
       if (info?.tabId !== tab) throw Error('Opened PCB pin tab changed during selection');
@@ -168,9 +169,9 @@ export async function openAndCaptureOwnedPcbPins(api: any, request: OwnedPinSele
 
 export function validateOwnedPinSelectionResult(v: unknown, request: OwnedPinSelectionRequest): Record<string, unknown> {
   if (!object(v) || Object.keys(v).sort().join(',') !== 'board_uuid,component_pads,engineering_verified,kind,observations,project_uuid,schema_version,tab_id' ||
-      v.schema_version !== 2 || v.kind !== 'scoped-pcb-pin-selection-observation' || v.engineering_verified !== false ||
+      v.schema_version !== 2 || v.kind !== (request.inventory_only ? 'scoped-pcb-pad-inventory-observation' : 'scoped-pcb-pin-selection-observation') || v.engineering_verified !== false ||
       v.project_uuid !== request.project_uuid || v.board_uuid !== request.board_uuid || !pinText(v.tab_id,256) ||
-      !Array.isArray(v.observations) || v.observations.length !== request.cases.length) throw Error('PCB pin observation identity mismatch');
+      !Array.isArray(v.observations) || v.observations.length !== (request.inventory_only ? 0 : request.cases.length)) throw Error('PCB pin observation identity mismatch');
   const designators = [...new Set(request.cases.map(row => row.designator))];
   if (!Array.isArray(v.component_pads) || v.component_pads.length !== designators.length)
     throw Error('PCB component pad inventory coverage mismatch');
@@ -191,7 +192,7 @@ export function validateOwnedPinSelectionResult(v: unknown, request: OwnedPinSel
     }
     units += JSON.stringify(row).length;
   }
-  for (let i=0; i<request.cases.length; i++) {
+  for (let i=0; i<(request.inventory_only ? 0 : request.cases.length); i++) {
     const c = request.cases[i]!, row: unknown = v.observations[i];
     if (!object(row) || Object.keys(row).sort().join(',') !== 'case_id,designator,pin_number,selected_primitive_ids,triggered' ||
         row.case_id !== c.case_id || row.designator !== c.designator || row.pin_number !== c.pin_number || typeof row.triggered !== 'boolean' ||
@@ -603,7 +604,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
-      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
+      report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!,...(pinSelection.inventory_only ? {inventory_only:true as const} : {})} : undefined,
         (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger);
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
