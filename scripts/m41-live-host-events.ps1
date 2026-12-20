@@ -24,6 +24,8 @@ function Connect-M41LivePipe($Pipe, $Connection, [Diagnostics.Process]$HostProce
     }
     $middle = if ($Launch.operation -ceq 'native-import-save') {
         'native-import-intent','native-import-manifest-observed','native-save-selection','native-save-result','native-save-selection','native-save-result'
+    } elseif ($Launch.operation -ceq 'ra6e2-second-pair-enet') {
+        'active-tab','export-sealed','active-tab','export-sealed','same-session-captures-returned'
     } else { 'active-tab','export-sealed','active-tab','export-sealed','pads-observed','same-session-captures-returned' }
     $steps = @('mode-query-started','mode-query-returned','doctor-started','doctor-returned','editor-started','window-visible','command-context-ready') +
         $middle + @('editor-returned','dispose-started','dispose-returned','host-disposed')
@@ -94,9 +96,30 @@ function Read-M41LiveEvent($State) {
     if ($event.step -ceq 'window-visible' -and (!(Test-M41Integer $event.pid) -or $event.pid -ne $State.Peer -or $event.project_uuid -cne $State.Launch.project_uuid)) { throw 'Live window identity mismatch' }
     if ($event.step -cin 'native-save-selection','native-save-result','active-tab','export-sealed') {
         $expectedSide = if (($State.Launch.operation -ceq 'native-import-save' -and $i -in (9,10)) -or
-            ($State.Launch.operation -ceq 'readback' -and $i -in (7,8))) { 'schematic' } else { 'pcb' }
+            ($State.Launch.operation -cin 'readback','ra6e2-second-pair-enet' -and $i -in (7,8))) { 'schematic' } else { 'pcb' }
         if ($event.side -cne $expectedSide) { throw 'Unexpected live document order' }
     }
+    if ($State.Launch.operation -ceq 'ra6e2-second-pair-enet') {
+        $project=$State.Launch.project_uuid
+        if ($event.step -ceq 'window-visible' -and ($event.manifest_name -cne 'RA6E2.eprj3' -or
+            $event.schematic_document_uuid -cne '7981a0a73859af77' -or $event.pcb_document_uuid -cne '0826ab7fe62d4b7d')) { throw 'RA6E2 visible pairs are not the expected documents' }
+        if ($event.step -cin 'active-tab','export-sealed') {
+            $doc,$type=if($event.side -ceq 'schematic'){'7981a0a73859af77',1}else{'0826ab7fe62d4b7d',3}
+            $first=if($event.step -ceq 'active-tab'){$event}else{$State.Events[$i-1]}
+            $active=$first.active
+            if ($active.project -cne $project -or $active.uuid -cne $doc -or !(Test-M41Integer $active.type) -or
+                $active.type -ne $type -or $active.tab -isnot [string] -or !$active.tab.Trim()) { throw 'RA6E2 active document identity mismatch' }
+            if ($event.step -ceq 'export-sealed') {
+                foreach($tab in $event.active_before,$event.active_after){
+                    if ($tab.project_uuid -cne $project -or $tab.document_uuid -cne $doc -or !(Test-M41Integer $tab.document_type) -or
+                        $tab.document_type -ne $type -or $tab.tab_id -cne $active.tab){throw 'RA6E2 tab changed during ENET export'}
+                }
+                if ($event.before_invocation_id -cne $first.invocation_id -or $event.event.document_uuid -cne $doc -or
+                    $event.event.run_id -cne $event.run_id -or $event.event.host_session_id -cne $event.host_session_id) {throw 'RA6E2 file receipt identity mismatch'}
+            }
+        }
+    }
+
     if ($event.step -ceq 'native-save-result') {
         $selection=$State.Events[$i-1]
         $active=$selection.response

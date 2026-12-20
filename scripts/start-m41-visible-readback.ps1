@@ -8,6 +8,7 @@ param(
     [Parameter(ParameterSetName='Launch')][ValidateNotNull()][scriptblock]$OnLiveCapture,
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
     [Parameter(ParameterSetName='Launch')][switch]$ObserveDocumentSource,
+    [Parameter(ParameterSetName='Launch')][switch]$Ra6e2SecondPairEnet,
     [Parameter(ParameterSetName='Launch')][switch]$ObserveProjectArchive,
     [Parameter(ParameterSetName='Launch')][string]$NativeImportArchive,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
@@ -86,6 +87,7 @@ $customSource=$PSBoundParameters.ContainsKey('SourceRoot') -or $PSBoundParameter
 if($ProbeSchematicSave -and (!$customSource -or (!$WaitForExit -and !$PreflightOnly))){throw 'Save probe requires explicit frozen source, and a retained process handle for execution'}
 if($ObserveDocumentSource -and (!$customSource -or !$SuperviseVisibleMenu -or (!$WaitForExit -and !$PreflightOnly) -or $ProbeSchematicSave -or $NativeImportArchive)){throw 'Document source observation requires a supervised readback of an explicit frozen source'}
 if($ObserveProjectArchive -and (!$customSource -or !$SuperviseVisibleMenu -or (!$WaitForExit -and !$PreflightOnly) -or $ProbeSchematicSave -or $NativeImportArchive)){throw 'Project archive observation requires a supervised readback of an explicit frozen source'}
+if($Ra6e2SecondPairEnet -and (!$customSource -or !$SuperviseVisibleMenu -or (!$WaitForExit -and !$PreflightOnly) -or $ProbeSchematicSave -or $NativeImportArchive -or $ObserveDocumentSource -or $ObserveProjectArchive -or $OnLiveCapture)){throw 'RA6E2 second-pair ENET requires a supervised, unmodified frozen source read'}
 $archive=$null
 $archiveSha='d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e'
 $archiveBytes=531586
@@ -122,6 +124,12 @@ $receiptBytes=[IO.File]::ReadAllBytes($receipt)
 $receiptSha=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($receiptBytes)).ToLowerInvariant()
 if($receiptSha -cne $SourceInventorySha256){throw 'Frozen inventory receipt changed'}
 $pin=[Text.UTF8Encoding]::new($false,$true).GetString($receiptBytes).TrimStart([char]0xfeff) | ConvertFrom-Json -AsHashtable
+if($Ra6e2SecondPairEnet){
+    if($receiptSha -cne 'c700431060ee41967a680f24c7bcde6912cf1292e12ea127261e97f1151a2bbb' -or
+        $pin.revision -cne '6afb7258e8e46bd636240e8113a48a883f9488f8' -or $pin.files -isnot [array] -or $pin.files.Count -ne 21){throw 'Incorrect fixed RA6E2 acquisition receipt'}
+    $pin.files=@($pin.files | ForEach-Object {[ordered]@{path=$_.path;bytes=$_.bytes;sha256=$_.sha256}})
+    $pin.revision_kind='pinned-local-acquisition-receipt'
+}
 $expected=@($pin.files)
 if(!$customSource -and ($expected.Count -ne 5 -or $pin.revision_kind -cne 'local-acquisition-checkpoint-not-upstream')){throw 'Unexpected acquisition inventory'}
 if($customSource -and ($pin.files -isnot [array] -or $pin.revision -isnot [string] -or !$pin.revision.Trim() -or $pin.revision_kind -isnot [string] -or !$pin.revision_kind.Trim())){throw 'Invalid explicit acquisition inventory'}
@@ -135,6 +143,7 @@ foreach($entry in $expected){
 $manifests=@($expected | Where-Object {$_.path -notmatch '/' -and $_.path -cmatch '\.eprj3$'})
 if($manifests.Count -ne 1 -or $manifests[0].bytes -le 0){throw 'Expected one nonempty root EPRJ3 manifest'}
 $manifestRelative=$manifests[0].path
+if($Ra6e2SecondPairEnet -and $manifestRelative -cne 'RA6E2.eprj3'){throw 'Incorrect fixed RA6E2 manifest name'}
 if($customSource -and (!(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Asch/.+\.esch2$'})) -or
     !(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Apcb/.+\.epcb2$'})))){throw 'Expected nonempty sibling schematic and PCB source files'}
 function Save-Postflight($launch,$ExitCode,[string]$Origin){
@@ -177,7 +186,7 @@ $moduleSha=Hash $module
 $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
-$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}else{'readback'}
+$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}elseif($Ra6e2SecondPairEnet){'ra6e2-second-pair-enet'}else{'readback'}
 if($SuperviseVisibleMenu){
     if($ProbeSchematicSave -or (!$customSource -and !$archive) -or (!$WaitForExit -and !$PreflightOnly)){throw 'Supervised menu requires a pinned import or reopen and a retained host process'}
     if($module -cne (Child $work 'adapters/jlceda/build/owned-visible-m41.cjs')){throw 'Supervised menu requires the worktree visible adapter build'}

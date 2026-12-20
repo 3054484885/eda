@@ -8,8 +8,10 @@ import {setTimeout as delay} from 'node:timers/promises';
 import * as guard from './owned-host-probe.cjs';
 import {assertOwnedM41ImportArchive, getOwnedM41ImportFixture} from './owned-m41-import-fixture.cjs';
 
-const schematic_document_uuid = 'e187997236cb4f72b65467e1c5f6316f';
-const pcb_document_uuid = 'f61d39bb179e4f0994d11938c0c3db5e';
+import {RA6E2_SECOND_PAIR, assertRa6e2SecondPairSource, assertRa6e2SecondPairActiveTab, assertRa6e2SecondPairEnetResponse} from './owned-ra6e2-second-pair.cjs';
+
+const openbattery_schematic_uuid = 'e187997236cb4f72b65467e1c5f6316f';
+const openbattery_pcb_uuid = 'f61d39bb179e4f0994d11938c0c3db5e';
 const digest = (v: Buffer|string) => crypto.createHash('sha256').update(v).digest('hex');
 const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const editorUrl = (v: string) => { const url = new URL(v); return url.origin === 'https://client' && url.pathname === '/editor'; };
@@ -18,7 +20,7 @@ const activeDocumentProbe = 'const d=await eda.dmt_SelectControl.getCurrentDocum
 
 /** Open exactly one document through the host API; pin the returned tab. */
 export function buildVisibleDocumentOpenScript(project: string, uuid: string, type: 1 | 3) {
-  if (!/^[0-9a-f]{64}$/u.test(project) || !/^[0-9a-f]{32}$/u.test(uuid) || (type !== 1 && type !== 3))
+  if (!/^[0-9a-f]{64}$/u.test(project) || !/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/u.test(uuid) || (type !== 1 && type !== 3))
     throw Error('Invalid document open identity');
   return `const {project,uuid,type}=${JSON.stringify({project,uuid,type})};
 const pm=eda.dmt_Project, editor=eda.dmt_EditorControl;
@@ -54,7 +56,7 @@ const liveEventBudget = 300_000;
 
 /** A write-only client for the owning supervisor. No result or command is read from the pipe. */
 export async function connectVisibleEventStream(runId: string, operation: string) {
-  if (process.platform !== 'win32' || !visibleRunId.test(runId) || !['native-import-save','readback'].includes(operation))
+  if (process.platform !== 'win32' || !visibleRunId.test(runId) || !['native-import-save','readback','ra6e2-second-pair-enet'].includes(operation))
     throw Error('Unsupported live visible event stream');
   // The supervisor pipe is input-only: its opposite direction reaches EOF
   // immediately. Keep our write direction open until finish() explicitly ends it.
@@ -151,9 +153,11 @@ export async function runOwnedHostProbe() {
   const run_id = process.env.EDA_VIEW_RUN_ID ?? '';
   if (!visibleRunId.test(run_id)) throw Error('Invalid supervisor run ID');
   const operation = process.env.EDA_VIEW_OPERATION ?? 'readback';
-  if (operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
+  const secondPair = operation === 'ra6e2-second-pair-enet';
+  if (!secondPair && operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
   const host_session_id = crypto.randomUUID();
   const live = process.env.EDA_VIEW_LIVE_EVENTS === '1' ? await connectVisibleEventStream(run_id,operation) : undefined;
+  if (secondPair && !live) throw Error('RA6E2 second-pair read requires live supervision');
   const record = (step: string, detail: object = {}) => {
     const line=JSON.stringify({step,run_id,host_session_id,...detail})+'\n';
     fs.appendFileSync(path.join(root,'visible-readback.jsonl'),line,'utf8');
@@ -192,7 +196,14 @@ export async function runOwnedHostProbe() {
       const manifest = guard.assertContained(root,path.join(root,'input','project',manifestName));
       const manifestBytes = fs.readFileSync(manifest);
       const manifest_sha256 = digest(manifestBytes);
-      if (manifestName !== 'OpenBattery-M41-A.eprj3' || process.env.EDA_VIEW_MANIFEST_SHA256 !== undefined) {
+      const schematic_document_uuid = secondPair ? RA6E2_SECOND_PAIR.schematic_document_uuid : openbattery_schematic_uuid;
+      const pcb_document_uuid = secondPair ? RA6E2_SECOND_PAIR.pcb_document_uuid : openbattery_pcb_uuid;
+      if (secondPair) {
+        if (manifestName !== RA6E2_SECOND_PAIR.manifest.path || manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256)
+          throw Error('Unexpected RA6E2 second-pair manifest');
+        const readSource = (relative: string) => fs.readFileSync(guard.assertContained(root,path.join(path.dirname(manifest),relative)));
+        assertRa6e2SecondPairSource({manifest:manifestBytes,schematic:readSource(RA6E2_SECOND_PAIR.schematic.path),pcb:readSource(RA6E2_SECOND_PAIR.pcb.path)});
+      } else if (manifestName !== 'OpenBattery-M41-A.eprj3' || process.env.EDA_VIEW_MANIFEST_SHA256 !== undefined) {
         if (manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256) throw Error('Supervisor manifest digest mismatch');
         const project = JSON.parse(manifestBytes.toString('utf8'));
         const {sheets, pcbs, schematics, boards} = project?.profile ?? {};
@@ -300,8 +311,10 @@ export async function runOwnedHostProbe() {
           assertLiveHealthy();
           if (win.isDestroyed() || Date.now()>=until) throw Error(`No visible ${side} selection confirmed before deadline`);
           const probe = activeDocumentProbe;
-          const selection = live && side === 'pcb' ? buildVisibleDocumentOpenScript(project_uuid,pcb_document_uuid,3) : probe;
+          const selection = secondPair ? buildVisibleDocumentOpenScript(project_uuid,side==='pcb'?pcb_document_uuid:schematic_document_uuid,side==='pcb'?3:1) :
+            live && side === 'pcb' ? buildVisibleDocumentOpenScript(project_uuid,pcb_document_uuid,3) : probe;
           const {response: active, invocation_id: before_invocation_id} = await invoke(ipcMain,wc,host,host_session_id,selection,16384) as {response:any;invocation_id:string};
+          if (secondPair) assertRa6e2SecondPairActiveTab(side,project_uuid,active);
           record('active-tab',{side,active,invocation_id:before_invocation_id});
           if(active?.project!==project_uuid||active.uuid!==(side==='pcb'?pcb_document_uuid:schematic_document_uuid)||active.type!==(side==='pcb'?3:1)||!active.tab) throw Error(`Active ${side} identity mismatch`);
           const request = {side,project_uuid,document_uuid:side==='pcb'?pcb_document_uuid:schematic_document_uuid} as const;
@@ -327,8 +340,10 @@ export async function runOwnedHostProbe() {
           };
           const sourceBefore=sourceProbe ? await observeSource() : undefined;
           const capture = await invoke(ipcMain,wc,host,host_session_id,buildActiveEnetScript(request),6*1024*1024);
+          if (secondPair) assertRa6e2SecondPairEnetResponse(side,project_uuid,active,capture.response);
           events[side] = sealActiveEnet(output,request,{run_id,host_session_id,invocation_id:capture.invocation_id},capture.response);
           const after = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any;invocation_id:string};
+          if (secondPair) assertRa6e2SecondPairActiveTab(side,project_uuid,after.response,active.tab);
           if(after.response?.project!==active.project||after.response.uuid!==active.uuid||
              after.response.type!==active.type||after.response.tab!==active.tab) throw Error(`Active ${side} identity changed after sealing`);
           const asDocument = (d:typeof active) => ({project_uuid:d.project,document_uuid:d.uuid,document_type:d.type,tab_id:d.tab});
@@ -357,7 +372,7 @@ export async function runOwnedHostProbe() {
               schema_version:1,saved_file:sourceRelative.join('/'),saved_sha256:digest(savedSource),saved_byte_length:savedSource.length,
               before:sourceBefore,after:await observeSource(),source_revision_verified:false,
             }} : {})});
-          if (side === 'pcb') {
+          if (side === 'pcb' && !secondPair) {
             const code=buildActivePcbPadScript({project_uuid,pcb_uuid:pcb_document_uuid,designators:['R1','LED1']});
             const first=await invoke(ipcMain,wc,host,host_session_id,code,160000);
             const second=await invoke(ipcMain,wc,host,host_session_id,code,160000);
@@ -390,7 +405,7 @@ export async function runOwnedHostProbe() {
             record('pads-observed',{pads,capture:{name,byte_length:bytes.length,sha256:digest(bytes)}});
           }
         }
-        if (!events.schematic || !events.pcb || !pads) throw Error('Live session lacks both exports and repeated pad readback');
+        if (!events.schematic || !events.pcb || (!secondPair && !pads)) throw Error('Live session lacks both exports and repeated pad readback');
         const reader=createOwnedEnetCaptureReader(output,{schematic:events.schematic,pcb:events.pcb});
         const run={...context,snapshot_id:'not-yet-source-verified'};
         if(!reader.read('schematic',run)||!reader.read('pcb',run)) throw Error('Independent ENET file reads did not match');
