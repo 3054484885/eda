@@ -110,7 +110,7 @@ export async function connectVisibleEventStream(runId: string, operation: string
 }
 
 /** Fixed caller in the owned window; after any timeout the run must stop rather than retry. */
-async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: string, maxResultBytes: number, deadlineMs: 10_000 | 18_000 = 10_000) {
+async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: string, maxResultBytes: number, deadlineMs: 10_000 | 18_000 = 10_000, includeReplyDiagnostics = true) {
   if (wc.isDestroyed() || !editorUrl(wc.getURL())) throw Error('Owned editor is not active');
   const invocationId = crypto.randomUUID();
   let listener: ((event:any,raw:unknown)=>void)|undefined;
@@ -134,7 +134,7 @@ async function invoke(ipc: any, wc: any, host: any, sessionId: string, code: str
     if (!object(ack) || ack.ok !== true || ack.accepted !== true || ack.invocationId !== invocationId) throw Error('Active document acknowledgement mismatch');
     const result = await Promise.race([deadline,frame]);
     if (!editorUrl(wc.getURL()) || result.reply?.ok !== true || typeof result.reply.json !== 'string' || Buffer.byteLength(result.reply.json)>maxResultBytes)
-      throw Error(`Active document result unavailable: ${JSON.stringify(result.reply).slice(0,360)}`);
+      throw Error(includeReplyDiagnostics ? `Active document result unavailable: ${JSON.stringify(result.reply).slice(0,360)}` : 'Active document source result unavailable');
     return {invocation_id: invocationId, response: JSON.parse(result.reply.json) as unknown, response_json: result.reply.json as string};
   } finally {
     if (timer) clearTimeout(timer);
@@ -285,6 +285,9 @@ export async function runOwnedHostProbe() {
           record('schematic-save-probe-result',{invocation_id:save.invocation_id,response:save.response,...context,manifest_sha256});
           return;
         }
+        const sourceProbe = process.env.EDA_VIEW_DOCUMENT_SOURCE === '1'
+          ? await import('./active-document-source-observation.js') : undefined;
+        if (sourceProbe && !live) throw Error('Document source observation requires live supervision');
         const events: Partial<Record<'schematic'|'pcb',ReturnType<typeof sealActiveEnet>>> = {};
         let pads: unknown;
         for (const side of ['schematic','pcb'] as const) {
@@ -298,6 +301,27 @@ export async function runOwnedHostProbe() {
           record('active-tab',{side,active,invocation_id:before_invocation_id});
           if(active?.project!==project_uuid||active.uuid!==(side==='pcb'?pcb_document_uuid:schematic_document_uuid)||active.type!==(side==='pcb'?3:1)||!active.tab) throw Error(`Active ${side} identity mismatch`);
           const request = {side,project_uuid,document_uuid:side==='pcb'?pcb_document_uuid:schematic_document_uuid} as const;
+          // This experiment is scoped to the checked OpenBattery fixture. Compare
+          // exact source bytes; a matching page is not a shared revision authority.
+          const sourceRelative = side === 'pcb' ? ['pcb','PCB 1.9.3.epcb2'] : ['sch','Schematics 1.9.3','Schematic.esch2'];
+          const savedSource = sourceProbe ? fs.readFileSync(guard.assertContained(root,path.join(path.dirname(manifest),...sourceRelative))) : undefined;
+          const observeSource = async () => {
+            if (!sourceProbe || !savedSource) throw Error('Missing scoped source input');
+            const observed = await invoke(ipcMain,wc,host,host_session_id,
+              sourceProbe.buildActiveDocumentSourceScript({...request,tab_id:active.tab}),26*1024*1024,18_000,false);
+            const info = observed.response as {schema_version?:unknown;kind?:unknown;state?:unknown;source?:unknown;byte_length?:unknown;side?:unknown;project_uuid?:unknown;document_uuid?:unknown;tab_id?:unknown;document_type?:unknown};
+            if (info?.schema_version!==1 || info.kind!=='active-document-source' || info.side!==side || info.document_type!==active.type || info.project_uuid!==project_uuid || info.document_uuid!==request.document_uuid || info.tab_id!==active.tab ||
+                typeof info.state!=='string' || !['value','unsupported','undefined','empty','error','oversized'].includes(info.state))
+              throw Error('Source readback identity or state mismatch');
+            if (info.state==='value') {
+              if (typeof info.source!=='string' || info.byte_length!==Buffer.byteLength(info.source) || info.byte_length<1 || info.byte_length>4*1024*1024) throw Error('Source readback exceeds byte contract');
+              const bytes=Buffer.from(info.source,'utf8');
+              return {invocation_id:observed.invocation_id,state:info.state,sha256:digest(bytes),byte_length:bytes.length,exact_saved_bytes:bytes.equals(savedSource)};
+            }
+            if (info.source!==undefined || info.byte_length!==undefined) throw Error('Unexpected data on unavailable source response');
+            return {invocation_id:observed.invocation_id,state:info.state};
+          };
+          const sourceBefore=sourceProbe ? await observeSource() : undefined;
           const capture = await invoke(ipcMain,wc,host,host_session_id,buildActiveEnetScript(request),6*1024*1024);
           events[side] = sealActiveEnet(output,request,{run_id,host_session_id,invocation_id:capture.invocation_id},capture.response);
           const after = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any;invocation_id:string};
@@ -305,7 +329,11 @@ export async function runOwnedHostProbe() {
              after.response.type!==active.type||after.response.tab!==active.tab) throw Error(`Active ${side} identity changed after sealing`);
           const asDocument = (d:typeof active) => ({project_uuid:d.project,document_uuid:d.uuid,document_type:d.type,tab_id:d.tab});
           record('export-sealed',{side,event:events[side],active_before:asDocument(active),active_after:asDocument(after.response),
-            before_invocation_id,after_invocation_id:after.invocation_id});
+            before_invocation_id,after_invocation_id:after.invocation_id,
+            ...(sourceProbe && savedSource && sourceBefore ? {document_source_observation:{
+              schema_version:1,saved_file:sourceRelative.join('/'),saved_sha256:digest(savedSource),saved_byte_length:savedSource.length,
+              before:sourceBefore,after:await observeSource(),source_revision_verified:false,
+            }} : {})});
           if (side === 'pcb') {
             const code=buildActivePcbPadScript({project_uuid,pcb_uuid:pcb_document_uuid,designators:['R1','LED1']});
             const first=await invoke(ipcMain,wc,host,host_session_id,code,160000);

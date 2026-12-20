@@ -7,6 +7,7 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$SuperviseVisibleMenu,
     [Parameter(ParameterSetName='Launch')][ValidateNotNull()][scriptblock]$OnLiveCapture,
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
+    [Parameter(ParameterSetName='Launch')][switch]$ObserveDocumentSource,
     [Parameter(ParameterSetName='Launch')][string]$NativeImportArchive,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
     [Parameter(Mandatory,ParameterSetName='Postflight')][switch]$Postflight,
@@ -82,6 +83,7 @@ $rt=Child $work '.runtime'
 $root=Child $rt "m41-visible-$RunName" -MissingOK
 $customSource=$PSBoundParameters.ContainsKey('SourceRoot') -or $PSBoundParameters.ContainsKey('SourceInventoryPath') -or $PSBoundParameters.ContainsKey('SourceInventorySha256')
 if($ProbeSchematicSave -and (!$customSource -or (!$WaitForExit -and !$PreflightOnly))){throw 'Save probe requires explicit frozen source, and a retained process handle for execution'}
+if($ObserveDocumentSource -and (!$customSource -or !$SuperviseVisibleMenu -or (!$WaitForExit -and !$PreflightOnly) -or $ProbeSchematicSave -or $NativeImportArchive)){throw 'Document source observation requires a supervised readback of an explicit frozen source'}
 $archive=$null
 $archiveSha='d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e'
 $importName='OpenBattery-M41-Lineage-Typed'
@@ -204,6 +206,7 @@ $childEnv=@{
     EDA_VIEW_OPERATION=$operation;EDA_VIEW_RUN_ID=$runId;EDA_VIEW_PROJECT_UUID=$projectUuid;EDA_VIEW_MANIFEST_NAME=$manifestRelative;EDA_VIEW_MANIFEST_SHA256=$manifests[0].sha256;NODE_OPTIONS=$null;ELECTRON_RUN_AS_NODE=$null
 }
 if($archive){$childEnv.EDA_VIEW_IMPORT_NAME=$importName}
+$childEnv.EDA_VIEW_DOCUMENT_SOURCE=if($ObserveDocumentSource){'1'}else{$null}
 $argv=@('--user-data-dir="'+(Child $root 'userData')+'"','--crash-dumps-dir="'+(Child $root 'crashDumps')+'"',
     '--log-file="'+(Child $root 'logs/chromium.log' -MissingOK)+'"','--no-first-run','--disable-breakpad')
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}

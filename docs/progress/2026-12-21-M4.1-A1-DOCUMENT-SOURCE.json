@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-DOCUMENT-SOURCE",
+  "title": "嘉立创原理图和 PCB 源码回读验证",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 A1，在同一冻结的 OpenBattery 完整另存副本上检验宿主当前文档源码能否绑定磁盘保存修订。",
+  "work_completed": [
+    "新增可选的只读探针，在原理图和 PCB 各自导出 ENET 前后调用 getDocumentSource；每次检查当前项目、文档 UUID、文档类型和标签页。原文只用于内存比较，已有现场事件只增加长度和摘要。",
+    "在嘉立创 EDA 专业版 4.1.128 冷启动运行 m41-docsource-01。源工程与工作副本均保持不变，宿主正常退出；两份 ENET 均已保存。",
+    "核对冻结源工程的文档及组件覆盖：清单为一张原理图页、一份 PCB，均被访问。原理图源的 61 个有位号组件与原理图 ENET 的位号集合一致；PCB 的 67 个位号与 PCB ENET 的集合一致。"
+  ],
+  "problems": [
+    "两侧的宿主源码都不是磁盘源文件的精确字节；即使同一标签页、同一冷启动进程，导出前后的源码摘要也不同。该实验未定位变化的源码字段。",
+    "原理图与 PCB 的位号集合交集为 54，原理图独有 7、PCB 独有 13。原理图中另有 64 条无位号组件记录，不能用位号集合验证其网络语义。4 条已观测焊盘不足以验证全板的引脚到焊盘映射。"
+  ],
+  "solutions": [
+    "保留磁盘字节和宿主返回值的不同证据身份，不把各页 DOCHEAD 的时间值或 API 返回的源码摘要当作工程公共修订。只接受实测结论，修订标记保留 false。",
+    "逐字段比较本轮和上一轮的两份 ENET JSON，分别只发现根字段 projectId 不同；这将两轮观测的 ENET 差异缩小到隔离工程标识。"
+  ],
+  "validation": [
+    "固定冻结来源清单 SHA-256 为 50e24ad4e67433c61886353117ed818df39ffef8e1e97187bc20ef20bf4eebbb；现场日志 SHA-256 为 1f853fb6c25cbb3a36c65ea37091df6c5b942fc3b5e685fa234fbcd719fc3091。",
+    "原理图磁盘 1642471 字节，宿主前后各 701007 字节，前后 SHA-256 不同；PCB 磁盘 1664654 字节，宿主前后各 734668 字节，前后 SHA-256 不同。两侧 ENET 分别为 183034、132743 字节。",
+    "Node 全量 974 项通过（含 4 项宿主源码专项测试）；Python 共运行 670 项，3 项跳过，其余通过；配对 PowerShell 检查通过。"
+  ],
+  "remaining_limits": [
+    "没有获得独立保存修订、全设计语义覆盖或完整的来源映射和依赖闭合。未读目标库、未迁移、未验证 DRC。样例不是用户选定的四层电源项目。",
+    "原始工程、导出和现场记录仅留 D 盘。源码原文没有另存，已有运行生成的可重建缓存未递归清理。"
+  ],
+  "research_basis": ["DocEDA 提供将原始工程、图页与拓扑分别表示并建立证据关联的设计依据。此处验证 EDA 宿主与磁盘源的关联边界，没有复现论文模型或电路抽取实验。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/active-document-source-observation.ts", "adapters/jlceda/src/owned-visible-m41.cts", "adapters/jlceda/test/active-document-source-observation.test.mjs", "scripts/start-m41-visible-readback.ps1", "docs/progress/2026-12-21-M4.1-TYPED-LIVE-PAIR.md"],
+  "next_goals": ["测试能否由宿主读取完整工程包或权威保存快照，并验证它与当前活动文档和导出文件的可核对关联。当前文档 getter 不承担此职责。", "使用冻结的原始页面和 PCB 逐项解释两侧位号差异、核对模块范围内的封装脚序和网络；未解释项保持 unknown。"]
+}
