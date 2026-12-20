@@ -111,7 +111,12 @@ export async function runOwnedHostProbe() {
           const request = {side,project_uuid,document_uuid:side==='pcb'?pcb_document_uuid:schematic_document_uuid} as const;
           const capture = await invoke(ipcMain,wc,host,host_session_id,buildActiveEnetScript(request),6*1024*1024);
           events[side] = sealActiveEnet(output,request,{run_id,host_session_id,invocation_id:capture.invocation_id},capture.response);
-          record('export-sealed',{side,event:events[side]});
+          const after = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any;invocation_id:string};
+          if(after.response?.project!==active.project||after.response.uuid!==active.uuid||
+             after.response.type!==active.type||after.response.tab!==active.tab) throw Error(`Active ${side} identity changed after sealing`);
+          const asDocument = (d:typeof active) => ({project_uuid:d.project,document_uuid:d.uuid,document_type:d.type,tab_id:d.tab});
+          record('export-sealed',{side,event:events[side],active_before:asDocument(active),active_after:asDocument(after.response),
+            after_invocation_id:after.invocation_id});
           if (side === 'pcb') {
             const code=buildActivePcbPadScript({project_uuid,pcb_uuid:pcb_document_uuid,designators:['R1','LED1']});
             const first=await invoke(ipcMain,wc,host,host_session_id,code,160000);
