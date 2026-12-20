@@ -138,7 +138,8 @@ public static class M41VisibleMenuDriverNative {
         $null=& $RecordUiEvent $event
     }
     function Send-MenuSignal([ValidateSet('import','schematic-save','pcb-save','schematic','pcb')][string]$Signal) {
-        if(!(Get-MenuWindow)){throw 'Owned window absent before sending marker'}
+        if($HostProcess.HasExited -or $HostProcess.SafeHandle.IsClosed -or $budget.ElapsedMilliseconds -ge $driverDeadline){throw 'Owned host unavailable before sending marker'}
+        if($Signal -ceq 'import' -and !(Get-MenuWindow)){throw 'Owned import window absent before sending marker'}
         Assert-MenuPath $root
         [IO.File]::Open((Join-Path $root "capture-$Signal.ready"),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None).Dispose()
     }
@@ -214,23 +215,19 @@ public static class M41VisibleMenuDriverNative {
         $null=Find-MenuName $project 'ListItem'
     }
 
+    # Cold start the project through the schematic tree entry; the host owns PCB navigation.
+    $sheet=Find-MenuName 'Schematics 1.9.3' 'ListItem'
+    $sheetKey=$sheet.GetRuntimeId() -join ':'
+    $sheetRect=$sheet.Current.BoundingRectangle
+    Select-MenuNode $sheet -Double
+    $tab=Find-MenuNode 'opened schematic tab' {param($node)
+        $c=$node.Current
+        $c.Name -ceq 'Schematic.Schematics 1.9.3' -and ($node.GetRuntimeId() -join ':') -cne $sheetKey -and
+            $c.BoundingRectangle.X -gt $sheetRect.Right -and $c.BoundingRectangle.Y -lt $sheetRect.Y
+    }
+    Select-MenuNode $tab
+    # A control marker requests one action; only the live typed receipt completes it.
     foreach($side in 'schematic','pcb'){
-        $treeName=if($side -ceq 'schematic'){'Schematics 1.9.3'}else{'PCB 1.9.3'}
-        $tabNames=if($side -ceq 'schematic'){@('Schematic.Schematics 1.9.3')}else{@('PCB 1.9.3','PCB.PCB 1.9.3')}
-        $item=Find-MenuName $treeName 'ListItem'
-        $itemRuntimeKey=$item.GetRuntimeId() -join ':'
-        $treeRect=$item.Current.BoundingRectangle
-        Select-MenuNode $item -Double
-        $tab=Find-MenuNode "$side document tab" {param($node)
-            $c=$node.Current
-            # The PCB tree row and its open tab can carry the same display text.
-            # Select the distinct control to the right of, and above, the tree row.
-            $c.Name -cin $tabNames -and ($node.GetRuntimeId() -join ':') -cne $itemRuntimeKey -and
-                $c.BoundingRectangle.X -gt $treeRect.Right -and $c.BoundingRectangle.Y -lt $treeRect.Y
-        }
-        Select-MenuNode $tab
-        Start-Sleep -Milliseconds 3000
-        Emit-MenuEvent 'visible-tab-observed' @{side=$side;label=$treeName;tab_label=$tab.Current.Name}
         if($operation -ceq 'native-import-save'){
             Send-MenuSignal "$side-save"
             $saved=Receive-MenuHostEvent 'native-save-result' $side

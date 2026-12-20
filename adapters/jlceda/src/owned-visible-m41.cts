@@ -13,6 +13,41 @@ const digest = (v: Buffer|string) => crypto.createHash('sha256').update(v).diges
 const object = (v: any) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const editorUrl = (v: string) => { const url = new URL(v); return url.origin === 'https://client' && url.pathname === '/editor'; };
 
+const activeDocumentProbe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
+
+/** Open exactly one document through the host API; pin the returned tab. */
+export function buildVisibleDocumentOpenScript(project: string, uuid: string, type: 1 | 3) {
+  if (!/^[0-9a-f]{64}$/u.test(project) || !/^[0-9a-f]{32}$/u.test(uuid) || (type !== 1 && type !== 3))
+    throw Error('Invalid document open identity');
+  return `const {project,uuid,type}=${JSON.stringify({project,uuid,type})};
+const pm=eda.dmt_Project, editor=eda.dmt_EditorControl;
+let projectReady=false;
+for (let i=0; i<28; i++) {
+  const info=await pm.getCurrentProjectInfo();
+  if (info?.uuid != null && info.uuid !== project) throw Error('Document project is not active');
+  if (info?.uuid === project && await pm.getReadyState(project) === 'ready') {projectReady=true;break;}
+  await new Promise(resolve => setTimeout(resolve, 150));
+}
+if (!projectReady) throw Error('Expected project did not become active and ready');
+const tab=await editor.openDocument(uuid);
+if (typeof tab !== 'string' || !tab.trim() || tab.length > 256) throw Error('Document open returned no usable tab');
+for (let i=0; i<24; i++) {
+  const state=await editor.getDocumentReadyState(tab);
+  if (state === 'ready') {
+    const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();
+    if (d?.uuid === uuid && d.parentProjectUuid === project && d.documentType === type && d.tabId === tab) {
+      if (type === 3) {
+        const pcb=await eda.dmt_Pcb.getCurrentPcbInfo();
+        if (pcb?.uuid !== uuid || pcb.parentProjectUuid !== project || pcb.itemType !== 'PCB')
+          throw Error('Opened PCB identity does not match');
+      }
+      return {uuid,project,type,tab};
+    }
+  } else if (state !== 'notLoaded' && state !== 'loading') throw Error('Opened document readiness failed');
+  await new Promise(resolve => setTimeout(resolve, 150));
+}
+throw Error('Opened document is not ready and active on the expected tab');`;
+}
 const visibleRunId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const liveEventBudget = 300_000;
 
@@ -216,13 +251,14 @@ export async function runOwnedHostProbe() {
           record('native-import-manifest-observed',{archive_sha256,imported_project_uuid:importedProject,manifest_sha256:digest(fs.readFileSync(importedManifest))});
           const {buildActiveSchematicSaveScript} = await import('./active-schematic-save.js');
           const {buildActivePcbSaveScript} = await import('./active-pcb-save.js');
-          const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
+          const probe = activeDocumentProbe;
           for (const side of ['schematic','pcb'] as const) {
             await waitSignal(`capture-${side}-save.ready`);
-            const selected = await invoke(ipcMain,wc,host,host_session_id,probe,16384);
+            const uuid = side === 'schematic' ? schematic_document_uuid : pcb_document_uuid;
+            const selection = live && side === 'pcb' ? buildVisibleDocumentOpenScript(importedProject,uuid,3) : probe;
+            const selected = await invoke(ipcMain,wc,host,host_session_id,selection,16384);
             record('native-save-selection',{side,project_uuid:importedProject,window_id,renderer_id,...selected});
             const active = selected.response as {uuid?:unknown;project?:unknown;type?:unknown;tab?:unknown} | null;
-            const uuid = side === 'schematic' ? schematic_document_uuid : pcb_document_uuid;
             if (active?.uuid !== uuid || active.project !== importedProject || active.type !== (side === 'schematic' ? 1 : 3) || typeof active.tab !== 'string' || !active.tab) throw Error(`Imported ${side} tab identity mismatch`);
             const code = side === 'schematic'
               ? buildActiveSchematicSaveScript({project_uuid:importedProject,schematic_uuid:uuid,tab_id:active.tab})
@@ -239,7 +275,7 @@ export async function runOwnedHostProbe() {
           const signal = path.join(root, 'capture-save.ready');
           while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) {assertLiveHealthy();await delay(250);}
           if (win.isDestroyed() || Date.now()>=until) throw Error('No visible schematic selection confirmed before deadline');
-          const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
+          const probe = activeDocumentProbe;
           const open = await invoke(ipcMain,wc,host,host_session_id,probe,16384);
           record('save-probe-schematic-selected',{invocation_id:open.invocation_id,response:open.response,...context});
           const active = open.response as {uuid?:unknown;project?:unknown;type?:unknown;tab?:unknown} | null;
@@ -255,8 +291,9 @@ export async function runOwnedHostProbe() {
           while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(signal)) {assertLiveHealthy();await delay(250);}
           assertLiveHealthy();
           if (win.isDestroyed() || Date.now()>=until) throw Error(`No visible ${side} selection confirmed before deadline`);
-          const probe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
-          const {response: active, invocation_id: before_invocation_id} = await invoke(ipcMain,wc,host,host_session_id,probe,16384) as {response:any;invocation_id:string};
+          const probe = activeDocumentProbe;
+          const selection = live && side === 'pcb' ? buildVisibleDocumentOpenScript(project_uuid,pcb_document_uuid,3) : probe;
+          const {response: active, invocation_id: before_invocation_id} = await invoke(ipcMain,wc,host,host_session_id,selection,16384) as {response:any;invocation_id:string};
           record('active-tab',{side,active,invocation_id:before_invocation_id});
           if(active?.project!==project_uuid||active.uuid!==(side==='pcb'?pcb_document_uuid:schematic_document_uuid)||active.type!==(side==='pcb'?3:1)||!active.tab) throw Error(`Active ${side} identity mismatch`);
           const request = {side,project_uuid,document_uuid:side==='pcb'?pcb_document_uuid:schematic_document_uuid} as const;
