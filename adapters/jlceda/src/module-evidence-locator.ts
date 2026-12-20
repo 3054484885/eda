@@ -31,7 +31,7 @@ const kindOf = (value: unknown): ResolvedModuleLocator['value_kind'] => value ==
 const LIMITS = ['This resolver does not authenticate external revision authority or admit A1.'];
 const blocked = (blockers: ModuleLocatorBlocker[]): ModuleLocatorResolution => ({state:'blocked', blockers, limits:[...LIMITS]});
 
-function resolvePointer(root: unknown, pointer: string): {ok:true;value:unknown}|{ok:false;reason:string} {
+export function resolvePointer(root: unknown, pointer: string): {ok:true;value:unknown}|{ok:false;reason:string} {
   if (pointer === '') return {ok:true,value:root};
   if (!pointer.startsWith('/') || /~(?:[^01]|$)/.test(pointer)) return {ok:false,reason:'invalid-json-pointer'};
   const tokens = pointer.slice(1).split('/').map(token => token.replace(/~1/g,'/').replace(/~0/g,'~'));
