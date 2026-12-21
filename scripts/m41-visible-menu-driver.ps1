@@ -101,7 +101,7 @@ public static class M41VisibleMenuDriverNative {
         if ($Picker) {return $native::PickerControl([IntPtr][long]$Node.Current.NativeWindowHandle,[IntPtr][long]$Window.Current.NativeWindowHandle,$hostId)}
         return $Node.Current.ProcessId -eq $hostId
     }
-    function Find-MenuNode([string]$Description,[scriptblock]$Match,[switch]$Picker,[ValidateRange(100,45000)][int]$WaitMs=12000) {
+    function Find-MenuNode([string]$Description,[scriptblock]$Match,[switch]$Picker,[switch]$IfPresent,[scriptblock]$Prefer,[ValidateRange(100,45000)][int]$WaitMs=12000) {
         $wait=[Diagnostics.Stopwatch]::StartNew()
         do {
             $window=Get-MenuWindow
@@ -110,8 +110,14 @@ public static class M41VisibleMenuDriverNative {
                     try {if((& $Match $node) -and (Test-MenuVisible $node $window -Picker:$Picker)){ $node }}
                     catch [System.Windows.Automation.ElementNotAvailableException] { }
                 })
+                if($Prefer -and $hits.Count -gt 1){
+                    $preferred=@($hits | Where-Object { & $Prefer $_ })
+                    if($preferred.Count -gt 0){$hits=$preferred}
+                }
                 if($hits.Count -eq 1){return $hits[0]}
+                if($IfPresent -and $hits.Count -gt 1){throw "Ambiguous owned UI control: $Description"}
             }
+            if($IfPresent){return}
             Start-Sleep -Milliseconds 175
         } while($wait.ElapsedMilliseconds -lt $WaitMs)
         throw "Missing or ambiguous owned UI control: $Description"
@@ -121,16 +127,19 @@ public static class M41VisibleMenuDriverNative {
     }
     function Select-MenuNode($Node,[switch]$Hover,[switch]$Double) {
         $window=Get-MenuWindow
-        if(!$window -or !(Test-MenuVisible $Node)){throw "Menu control is no longer visible in the owned window: $($Node.Current.Name)"}
+        if(!$window -or !(Test-MenuVisible $Node $window)){throw "Menu control is no longer visible in the owned window: $($Node.Current.Name)"}
+        $null=$native::SetForegroundWindow([IntPtr]$window.Current.NativeWindowHandle)
+        $window=Get-MenuWindow
+        if(!$window -or !(Test-MenuVisible $Node $window)){throw 'Owned menu control disappeared after foreground activation'}
         $rect=$Node.Current.BoundingRectangle
         $x=[int]($rect.X+$rect.Width/2); $y=[int]($rect.Y+$rect.Height/2)
-        $null=$native::SetForegroundWindow([IntPtr]$window.Current.NativeWindowHandle)
         if(!$native::Owned($native::GetForegroundWindow(),$hostId) -or !$native::SetCursorPos($x,$y) -or !$native::OwnedPoint($x,$y,$hostId)){
             throw 'Menu control is not at an owned foreground point'
         }
         if($Hover){return}
         for($index=0;$index -lt (1+[int]$Double.IsPresent);$index++){
             if(!$native::Owned($native::GetForegroundWindow(),$hostId) -or !$native::OwnedPoint($x,$y,$hostId)){throw 'Owned menu control lost foreground'}
+            if($Double -and !$Node.Current.BoundingRectangle.Equals($rect)){throw 'Owned menu control moved before double-click completed'}
             $native::mouse_event(2,0,0,0,[UIntPtr]::Zero)
             $native::mouse_event(4,0,0,0,[UIntPtr]::Zero)
             if($Double -and $index -eq 0){Start-Sleep -Milliseconds 85}
@@ -168,52 +177,62 @@ public static class M41VisibleMenuDriverNative {
         foreach($side in 'schematic','pcb'){
             try {
                 if($side -ceq 'schematic'){
-                    $sheetMatcher={param($node)
+                    $schematicTabMatcher={param($node)
                         $c=$node.Current
-                        $c.Name -ceq 'P1' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.ListItem'
+                        $c.Name -ceq 'P1.RA6E2-M41-PCB2-Reuse' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.Text'
                     }
-                    $expand=Find-MenuNode 'CBB schematic container or P1 tree row' {param($node)
-                        $node.Current.ClassName -ceq 'tree-extend-icon-wrap_VNrcH' -or (& $sheetMatcher $node)
-                    } -WaitMs 42000
-                    if(& $sheetMatcher $expand){$sheet=$expand}else{
-                        $treeBox=$expand.Current.BoundingRectangle
-                        Select-MenuNode $expand
-                        Start-Sleep -Milliseconds 425
-                        try {$sheet=Find-MenuNode 'CBB schematic P1 tree row' $sheetMatcher}
-                        catch {
-                            $window=Get-MenuWindow
-                            if($window){
-                                $treeControls=@($window.FindAll($descendants,$any) | Where-Object {
-                                    $rect=$_.Current.BoundingRectangle
-                                    $rect.X -ge ($treeBox.X-45) -and $rect.X -lt ($treeBox.X+65) -and
-                                        $rect.Y -ge ($treeBox.Y-55) -and $rect.Y -lt ($treeBox.Y+85) -and (Test-MenuVisible $_ $window)
-                                } | Select-Object -First 40 | ForEach-Object {
-                                    $c=$_.Current; $parent=[System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($_)
-                                    @{name=$c.Name;type=$c.ControlType.ProgrammaticName;class=$c.ClassName;rect=$c.BoundingRectangle.ToString();parent_class=$parent.Current.ClassName}
-                                })
-                                Emit-MenuEvent 'cbb-tree-after-expand' @{target_rect=$treeBox.ToString();controls=$treeControls}
-                            }
-                            throw
+                    $tab=Find-MenuNode 'CBB schematic tab' $schematicTabMatcher -IfPresent
+                    if(!$tab){
+                        $sheetMatcher={param($node)
+                            $c=$node.Current
+                            ($c.Name -ceq 'P1' -or $c.Name -ceq '1. P1') -and $c.ControlType.ProgrammaticName -ceq 'ControlType.ListItem'
                         }
+                        $expand=Find-MenuNode 'CBB schematic container or P1 tree row' {param($node)
+                            $node.Current.ClassName -ceq 'tree-extend-icon-wrap_VNrcH' -or (& $sheetMatcher $node)
+                        } -Prefer $sheetMatcher -WaitMs 42000
+                        if(& $sheetMatcher $expand){$sheet=$expand}else{
+                            $treeBox=$expand.Current.BoundingRectangle
+                            Select-MenuNode $expand
+                            Start-Sleep -Milliseconds 425
+                            try {$sheet=Find-MenuNode 'CBB schematic P1 tree row' $sheetMatcher}
+                            catch {
+                                $window=Get-MenuWindow
+                                if($window){
+                                    $treeControls=@($window.FindAll($descendants,$any) | Where-Object {
+                                        $rect=$_.Current.BoundingRectangle
+                                        $rect.X -ge ($treeBox.X-45) -and $rect.X -lt ($treeBox.X+65) -and
+                                            $rect.Y -ge ($treeBox.Y-55) -and $rect.Y -lt ($treeBox.Y+85) -and (Test-MenuVisible $_ $window)
+                                    } | Select-Object -First 40 | ForEach-Object {
+                                        $c=$_.Current; $parent=[System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($_)
+                                        @{name=$c.Name;type=$c.ControlType.ProgrammaticName;class=$c.ClassName;rect=$c.BoundingRectangle.ToString();parent_class=$parent.Current.ClassName}
+                                    })
+                                    Emit-MenuEvent 'cbb-tree-after-expand' @{target_rect=$treeBox.ToString();controls=$treeControls}
+                                }
+                                throw
+                            }
+                        }
+                        Select-MenuNode $sheet -Double
+                        $tab=Find-MenuName 'P1.RA6E2-M41-PCB2-Reuse' 'Text'
                     }
-                    $treeRect=$sheet.Current.BoundingRectangle
-                    Select-MenuNode $sheet -Double
-                    $tab=Find-MenuName 'P1.RA6E2-M41-PCB2-Reuse' 'Text'
                 }else{
-                    $pcbRow=Find-MenuNode 'CBB named PCB leaf' {param($node)
-                        if($node.Current.Name -cne 'RA6E2-M41-PCB2-Reuse' -or
-                            $node.Current.ControlType.ProgrammaticName -cne 'ControlType.ListItem'){return $false}
-                        !@($node.FindAll($descendants,$any) | Where-Object {$_.Current.ClassName -like 'tree-extend-icon-wrap_VNrcH*'}).Count
-                    }
-                    Select-MenuNode $pcbRow -Double
-                    $tab=Find-MenuNode 'CBB PCB tab in the schematic tab strip' {param($node)
+                    $schematicTabRect=(Find-MenuNode 'CBB schematic tab as PCB strip anchor' $schematicTabMatcher).Current.BoundingRectangle
+                    $pcbTabMatcher={param($node)
                         $c=$node.Current; $rect=$c.BoundingRectangle
                         $c.Name -ceq 'RA6E2-M41-PCB2-Reuse' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.Text' -and
-                            $rect.X -gt $treeRect.Right -and [Math]::Abs($rect.Y-$schematicTabRect.Y) -lt 3
+                            $rect.X -ge $schematicTabRect.Right -and [Math]::Abs($rect.Y-$schematicTabRect.Y) -lt 3
+                    }
+                    $tab=Find-MenuNode 'CBB PCB tab in the schematic tab strip' $pcbTabMatcher -IfPresent
+                    if(!$tab){
+                        $pcbRow=Find-MenuNode 'CBB named PCB leaf' {param($node)
+                            if($node.Current.Name -cne 'RA6E2-M41-PCB2-Reuse' -or
+                                $node.Current.ControlType.ProgrammaticName -cne 'ControlType.ListItem'){return $false}
+                            !@($node.FindAll($descendants,$any) | Where-Object {$_.Current.ClassName -like 'tree-extend-icon-wrap_VNrcH*'}).Count
+                        }
+                        Select-MenuNode $pcbRow -Double
+                        $tab=Find-MenuNode 'CBB PCB tab in the schematic tab strip' $pcbTabMatcher
                     }
                 }
                 Select-MenuNode $tab
-                if($side -ceq 'schematic'){$schematicTabRect=$tab.Current.BoundingRectangle}
                 Assert-MenuPath $root
                 [IO.File]::Open((Join-Path $root "capture-cbb-$side-selected.ready"),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None).Dispose()
                 $before=Receive-MenuHostEvent 'cbb-active-before' $side
