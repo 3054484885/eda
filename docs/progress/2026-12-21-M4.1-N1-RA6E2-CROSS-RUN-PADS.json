@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RA6E2-CROSS-RUN-PADS",
+  "title": "RA6E2：重算 U1/H2 焊盘对应，检查 H2 原生另存依赖",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "在嘉立创 EDA 专业版 4.1.128 的两次隔离运行间复核 PCB2 的 U1/H2 焊盘，并只读检查先前由宿主另存的原生工程归档。",
+  "work_completed": [
+    "用两套固定摘要的启动记录、同一冻结回执、完整 15 个源文件、PCB2 原生网表及另一轮宿主焊盘记录重算。U1 的 49 个、H2 的 20 个焊盘，器件与焊盘标识、编号和声明网名均相符。",
+    "团队只读检查原生另存的 RA6E2-native.epro2：归档包含 project2.json、RA6E2.epru 和空 IMAGE 目录。H2 的库及模型引用保留；唯一 BLOB 是 SVG，未发现到该模型引用的关联。"
+  ],
+  "problems": [
+    "能在宿主打开 PCB 并导出、能看到模型绑定，与能取回并核验原始模型字节是不同的验证项。另存归档中的 H2 模型字节仍未知。",
+    "两次运行的工程 ID 不同；相同冻结回执和焊盘对应不能替代独立的权威保存修订见证。"
+  ],
+  "solutions": [
+    "重算先验证全部 15 个源文件；仅静态 PCB 投影排除四个当前解析器无法映射的仿真文件。重算拒绝缺失覆盖、重复焊盘或标识、编号、网名不符。",
+    "把宿主模型实例绑定、官方库条目元数据、板级派生几何、原始库模型字节分别记录；已有 4.1.128 SDK 声明支持只读的前三类检查，仍需在宿主执行模型专项验证。"
+  ],
+  "validation": [
+    "在无配置 PowerShell 加载 scripts/project-env.ps1 并构建 adapters/jlceda，从仓库根目录由 Node 导入 ./adapters/jlceda/build/ra6e2-cross-run-pad-check.js；调用 replayRa6e2CrossRunPads，依序传入 .runtime/m41-visible-ra6e2-pcb2-enet-21 和 .runtime/m41-visible-m41-ra6e2-typed-native-20261221 的绝对路径。私有输入仍在本地 D 盘。",
+    "现场采集证据重算结果为 cross-run-pad-corroboration，pad_counts 为 U1=49、H2=20。适配器 Node 测试 1006 项通过。原生另存物复查使用前一工作包封存的归档，未启动新宿主会话。"
+  ],
+  "remaining_limits": [
+    "N1 进行中，A1 未通过，目标工程没有迁移。source_revision_verified、engineering_verified、migration_authorized 均为 false；未运行铜箔连通或 DRC。",
+    "该工具只回放固定 RA6E2 证据，不把宿主焊盘观测、原生网表或 STEP 当作通用依赖闭包。原始工程、归档和私有观测不随 Git 发布。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层表示落实为原始工件、定位字段、器件绑定与网络拓扑分别记录和对照；本次未复现论文模型，也不测量 AI 抽取准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-EXPORT-INVENTORY.md",
+    "adapters/jlceda/src/ra6e2-cross-run-pad-check.ts",
+    "adapters/jlceda/test/ra6e2-cross-run-pad-check.test.mjs"
+  ],
+  "next_goals": [
+    "用隔离副本的活动 PCB2 读回 H2 模型 UUID、库 UUID、库元数据；核查受支持的原始库模型导出或可信上游文件。派生 STEP 仅在能单独定位 H2 时作为几何证据。",
+    "补齐独立修订见证及 A1 剩余来源条件；通过后才写入隔离目标，在独立进程重开并核对连接、焊盘、几何和 DRC。"
+  ]
+}
