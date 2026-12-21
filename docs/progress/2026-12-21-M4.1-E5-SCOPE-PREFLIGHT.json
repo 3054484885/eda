@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-SCOPE-PREFLIGHT",
+  "title": "独立回读启动前核对网表采集范围",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 E5：核对原定双电阻工程与当前双 ENET 验证范围；保留完整工程与隔离要求。",
+  "work_completed": [
+    "只读复核原定 MID 双电阻样例：完整 8 文件、258464 字节；有两个板、两个原理图、两个普通页、一个 PCB、一个拼板。Schematic2/P1 与 PCB1 属于 Board2；另一普通页属于 Board1。原样例保留为历史电路对照，当前无法直接进入双 ENET 宿主验收。",
+    "将同一份单页、单 PCB、同板检查用于输入清单预检和冻结后 ENET 验证。启动流程先比对固定的完整清单摘要，再检查范围；遇到多页或非法 UTF-8 时，在调用宿主驱动及创建输出目录前拒绝。"
+  ],
+  "problems": [
+    "原定 MID 样例虽有可对照的双侧网络，但现有 ENET 批次只支持全工程恰好一页原理图和一块 PCB。活动标签身份只能说明调用上下文，不能单独证明输出文件覆盖的实际页板。",
+    "本轮仍未验证一个独立宿主能同时满足不干扰办公桌面及全部项目写入留在 D 盘。"
+  ],
+  "solutions": [
+    "保留原工程全部同级文件，给出明确的范围拒绝码，避免为不兼容的样本启动 EDA。冻结后仍重验，防止保存前后范围变化。",
+    "并行只读评估一份历史单页单 PCB 工程：两侧均有非空网络，但未发现实验加入的两条原理图模块网在 PCB 中对应，因此最多作为双侧非空传输对照候选，不替代 MID 对照或 A1。"
+  ],
+  "validation": [
+    "双电阻完整清单仍与原报告一致：5a014fb99d43bbf709d754b7d0b19aa36d95803e8487226f37217f9eb14a90d0。 以该摘要对原件运行离线入口，实测返回 enet-document-scope-unsupported，未进入宿主预检，未创建运行目录。",
+    "适配器构建及全量测试 1067 项通过，包括多页清单和非法 UTF-8 的新反例、已有单页正向和冻结后的范围拒绝。两项新反例检查宿主未接触、输出目录未创建、输入字节未变。",
+    "Python 全量回归运行 688 项，685 通过、3 跳过，无失败。",
+    "本轮未启动嘉立创 EDA、虚拟机或真实宿主，无源工程写入，无新 ENET、DRC 或共同修订证据。"
+  ],
+  "remaining_limits": [
+    "预检说明输入形态兼容性，不验证导出实际作用域、真实铜连通、宿主隔离或跨进程身份。A1 不通过，不进入 M4.1-B。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 启发的原始文件、文档对象与拓扑证据分离；宿主范围门禁、同板绑定和隔离为接入工程要求，本轮未复现论文或测量识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-E5-SMOKE-BASELINE.md",
+    "docs/progress/2026-12-21-M4.1-E6-A1-GATE.md",
+    "adapters/jlceda/src/independent-host-readback.ts",
+    "adapters/jlceda/src/owned-independent-readback-runner.ts",
+    "adapters/jlceda/test/owned-independent-readback-runner.test.mjs"
+  ],
+  "next_goals": [
+    "保留完整双电阻工程；在合规隔离宿主中用含另一板专属端点的对照区分导出到底覆盖选定页板还是整个工程。两轮均确认实际范围后再考虑多板绑定；若导出混入其他板或范围仍不明，拒绝作为该板的独立证据。",
+    "如果先使用独立的单页非空对照验证传输，单独固定其完整清单并保留验收边界；仍须实证原定 MID 的跨文件拓扑及真实来源候选的逐脚逐网、焊盘与源库闭合。"
+  ]
+}

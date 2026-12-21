@@ -4,7 +4,7 @@ import {basename, dirname, isAbsolute, join, relative, resolve, win32} from 'nod
 import {inventory} from './project-inventory.js';
 import {auditFrozenCbbBlocks} from './source-project.js';
 import {requireDPath} from './probe.js';
-import {computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback, verifyE5DualEnetReadback, type E5EnetSource, type E5InventoryAudit, type E5InventoryObservation, type IndependentHostReadbackInput, type E5ReadbackArtifact, type E5ArtifactScope} from './independent-host-readback.js';
+import {computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback, verifyE5DualEnetReadback, inspectE5EnetDocumentScope, type E5EnetSource, type E5InventoryAudit, type E5InventoryObservation, type IndependentHostReadbackInput, type E5ReadbackArtifact, type E5ArtifactScope} from './independent-host-readback.js';
 
 type ProcessIdentity = {run_id:string; pid:number; process_started_ms:number; isolation_root:string; project_root:string};
 type HostReadback = {manifest_path:string; snapshot_id:string; artifacts:E5ReadbackArtifact[]; [field:string]:unknown};
@@ -83,12 +83,20 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
   const expectedSource=options.expectedSourceInventorySha256;
   if (expectedSource!==undefined && !/^[a-f0-9]{64}$/.test(expectedSource))
     throw new Error('Expected source inventory SHA-256 must use 64 lowercase hex characters');
-  await options.driver.preflight({phase:'first',runtimeRoot,isolationRoot:firstRoot});
   const sourceFiles=await inventory(sourceRoot);
   if (!sourceFiles.has(manifestRel)) throw new Error('Manifest missing from source snapshot: '+manifestRel);
   const sourceInventorySha256=sha(JSON.stringify(snap('',manifestRel,sourceFiles).files));
   if (expectedSource!==undefined && sourceInventorySha256!==expectedSource)
     throw new Error('Source inventory SHA-256 does not match the expected fixture');
+  if (options.captureEnet) {
+    let manifestText:string;
+    try { manifestText=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(sourceFiles.get(manifestRel)!); }
+    catch { throw Object.assign(new Error('Source manifest is not valid UTF-8'),{code:'enet-evidence-unreadable'}); }
+    const captureScope=inspectE5EnetDocumentScope(manifestText);
+    if (captureScope.state==='blocked')
+      throw Object.assign(new Error('Source manifest cannot be used for E5 dual ENET capture'),{code:captureScope.code});
+  }
+  await options.driver.preflight({phase:'first',runtimeRoot,isolationRoot:firstRoot});
   const reportPath=join(outputRoot,'e5-independent-readback.json');
   await mkdir(dirname(outputRoot),{recursive:true});
   await mkdir(outputRoot);

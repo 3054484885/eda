@@ -189,3 +189,28 @@ test('E5 rejects a pinned fixture with a changed sibling before creating output 
     secondIsolationRoot:second,outputRoot:out,driver}),/Source inventory SHA-256 does not match/);
   for (const path of [first,second,out]) await assert.rejects(realpath(path),{code:'ENOENT'});
 });
+
+for (const [label, contents, code] of [
+  ['multiple schematic pages', Buffer.from(JSON.stringify({profile:{
+    boards:{b:{uuid:'b'},other:{uuid:'other'}},
+    schematics:{s:{board:'b'},elsewhere:{board:'other'}},
+    sheets:{p:{schematic_uuid:'s'},extra:{schematic_uuid:'elsewhere'}},
+    pcbs:{c:{board:'b'}},panels:{panel:{uuid:'panel'}},
+  }})), 'enet-document-scope-unsupported'],
+  ['invalid UTF-8', Buffer.from([0xc3,0x28]), 'enet-evidence-unreadable'],
+]) {
+  test(`E5 capture rejects ${label} before host preflight or workspace creation`, windowsFixture, async t=>{
+    const root=await fixtureRoot(t,'m41-e5-capture-scope-');
+    const source=join(root,'source'), first=join(root,'first'), second=join(root,'second');
+    const runtime=join(root,'runtime'), out=join(root,'output','report');
+    await mkdir(source);
+    await writeFile(join(source,'Power.eprj3'),contents);
+    const expectedSourceInventorySha256=inventoryHash(new Map([['Power.eprj3',contents]]));
+    const driver={preflight:async()=>assert.fail('host preflight was called'),start:async()=>assert.fail('host start was called')};
+    await assert.rejects(()=>runIndependentHostReadback({sourceRoot:source,expectedSourceInventorySha256,
+      manifestPath:'Power.eprj3',runtimeRoot:runtime,scope:ids,firstIsolationRoot:first,
+      secondIsolationRoot:second,outputRoot:out,driver,captureEnet:async()=>assert.fail('host capture was called')}),{code});
+    for (const path of [first,second,runtime,join(root,'output')]) await assert.rejects(realpath(path),{code:'ENOENT'});
+    assert.deepEqual(await readFile(join(source,'Power.eprj3')),contents);
+  });
+}

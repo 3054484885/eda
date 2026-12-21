@@ -300,6 +300,26 @@ export function verifyE5InventoryAudit(input:IndependentHostReadbackInput, value
     verifyE5DualEnetReadback(input,sources,frozenSource).state === 'consistent-dual-enet';
 }
 
+/** Offline check of the current capture shape, with no host authority. */
+export function inspectE5EnetDocumentScope(manifestJson:string) {
+  try {
+    const profile = record(record(parseEnvelope('{"ok":true,"value":'+manifestJson+'}')).profile);
+    const sheets = Object.entries(record(profile.sheets)), pcbs = Object.entries(record(profile.pcbs));
+    if (sheets.length !== 1 || pcbs.length !== 1)
+      return {state:'blocked',code:'enet-document-scope-unsupported'} as const;
+    const [sheetId,sheet] = sheets[0]!, [pcbId,pcb] = pcbs[0]!;
+    const parentId = record(sheet).schematic_uuid;
+    const boardId = record(pcb).board;
+    if (sheetId === pcbId || !token(parentId) || !token(boardId) ||
+        !Object.hasOwn(record(profile.schematics),parentId) ||
+        !Object.hasOwn(record(profile.boards),boardId) || record(record(profile.boards)[boardId]).uuid !== boardId ||
+        record(record(profile.schematics)[parentId]).board !== boardId)
+      return {state:'blocked',code:'enet-board-binding-invalid'} as const;
+    const documents:Record<EnetSide,string> = {schematic:sheetId,pcb:pcbId};
+    return {state:'supported-shape',documents} as const;
+  } catch { return {state:'blocked',code:'enet-evidence-unreadable'} as const; }
+}
+
 /** Evidence is supplied independently of the JSON receipt; never resolve its file locators. */
 export function verifyE5DualEnetReadback(input:IndependentHostReadbackInput, sources?:E5EnetSources,
     frozenSource?:ReadonlyMap<string,Buffer>) {
@@ -309,18 +329,9 @@ export function verifyE5DualEnetReadback(input:IndependentHostReadbackInput, sou
   try {
     if (verifyIndependentHostReadback(input,frozenSource).state !== 'consistent-receipts')
       return blocked('enet-structural-receipts-invalid',locator);
-    const profile = record(record(parseEnvelope('{"ok":true,"value":'+input.frozen_manifest_json+'}')).profile);
-    const sheets = Object.entries(record(profile.sheets)), pcbs = Object.entries(record(profile.pcbs));
-    if (sheets.length !== 1 || pcbs.length !== 1) return blocked('enet-document-scope-unsupported',locator);
-    const [sheetId,sheet] = sheets[0]!, [pcbId,pcb] = pcbs[0]!;
-    const parentId = record(sheet).schematic_uuid;
-    const boardId = record(pcb).board;
-    if (sheetId === pcbId || !token(parentId) || !token(boardId) ||
-        !Object.hasOwn(record(profile.schematics),parentId) ||
-        !Object.hasOwn(record(profile.boards),boardId) || record(record(profile.boards)[boardId]).uuid !== boardId ||
-        record(record(profile.schematics)[parentId]).board !== boardId)
-      return blocked('enet-board-binding-invalid',locator);
-    const documents:Record<EnetSide,string> = {schematic:sheetId,pcb:pcbId};
+    const scope = inspectE5EnetDocumentScope(input.frozen_manifest_json);
+    if (scope.state === 'blocked') return blocked(scope.code,locator);
+    const {documents} = scope;
     const files = new Set<string>(), exports = new Set<string>(), sessions = new Set<string>();
     const baseline = new Map<EnetSide,Buffer>();
     for (const [phase, run, reading] of [
@@ -331,7 +342,7 @@ export function verifyE5DualEnetReadback(input:IndependentHostReadbackInput, sou
       const context = source?.context;
       if (!context || context.run_id !== run.run_id || context.snapshot_id !== input.freeze.snapshot.id ||
           !token(context.project_uuid) || !token(context.host_session_id) || sessions.has(context.host_session_id) ||
-          context.schematic_document_uuid !== sheetId || context.pcb_document_uuid !== pcbId)
+          context.schematic_document_uuid !== documents.schematic || context.pcb_document_uuid !== documents.pcb)
         return blocked('enet-run-context-invalid',locator);
       sessions.add(context.host_session_id);
       const seals = record(record(reading.readback_observation).enet_exports);
