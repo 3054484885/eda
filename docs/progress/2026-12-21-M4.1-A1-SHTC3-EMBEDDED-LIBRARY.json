@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-SHTC3-EMBEDDED-LIBRARY",
+  "title": "SHTC3 双文档内嵌库与封装焊盘引用核对",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "与上一原理图几何节点同字节的 SHTC3 双层夹具；只读核对四个电气实例依赖的内嵌库和 PAD_NET 引用。",
+  "work_completed": [
+    "按原理图实例 Unique ID 找到 PCB 实例，核对两侧 Device 引用及 PCB DeviceName UUID。三种器件各自的 DEVICE META Symbol 与原理图实例引用相符，Footprint 与 PCB 实例的明确引用相符。",
+    "按类型和 UUID 核对两侧 9 个内嵌文档（DEVICE、SYMBOL、FOOTPRINT 各 3 个）：DOCHEAD 的 version 相同，之后直至下一个 DOCHEAD 的解析记录序列（头及正文）逐项相等。未要求 DOCHEAD 的所有字段相等。",
+    "每条 PAD_NET 的实例标识解析到所属 PCB 实例，模板 pad ID 精确定位到该实例 Footprint 内的 PAD，字符串号码一致。11 条覆盖四个实例的全部模板焊盘，未按名称跨封装匹配。"
+  ],
+  "problems": [
+    "原理图四个实例的 Footprint ATTR 均为 null。三种 DEVICE META attributes 未观察到 pinMap、pinSwap、pinSwapInfo 三个具体键；PCB 实例的 pinSwap=false。没有独立宿主证据说明原理图实例如何应用器件默认封装或确认符号脚到实体焊盘的映射。"
+  ],
+  "solutions": [
+    "保留原理图实例空值；单独报告器件库声明与 PCB 实例封装引用相符。把 PAD_NET 到模板 PAD 记为可追溯的文件引用，不把它升级成权威的原理图脚到实体焊盘映射。"
+  ],
+  "validation": [
+    "表述顺序：每对数字为 SCH/PCB 中同库文档 DOCHEAD 的一基行号，顺序 DEVICE、SYMBOL、FOOTPRINT；末尾为 PCB 中按数字脚序排列的模板 PAD 行。",
+    "U1：351/298、52/1、130/79；111–115。RP1 与 RP2 共用库文档：353/300、89/38、178/127；169、168。C1：355/302、107/56、224/173；286、285。",
+    "重算两份源文件摘要并与原理图几何节点比较；9/9 内嵌文档的版本字段和解析记录一致，11/11 PAD_NET 引用及号码一致。无运行代码变更，未启动 EDA，未修改源工程。"
+  ],
+  "remaining_limits": [
+    "内嵌记录一致不证明当前厂商库身份、工程共同保存修订、脚交换语义、实体焊盘映射、铜连通、DRC 或模块迁移。该核对不覆盖仿真模型或 3D 资产。",
+    "A1 保持未通过；双层夹具不替代用户选定的四层电源工程。仅发布定位和结果，不上传库原件或工程数据副本。"
+  ],
+  "research_basis": [
+    "沿用已定的 DocEDA 来源与拓扑分离思路。器件库版本、引用范围和工程持久化是本项目工程证据，非论文复现。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-A1-SHTC3-SCHEMATIC-GEOMETRY.md", "docs/progress/2026-12-21-M4.1-E6-A1-GATE.md"],
+  "next_goals": [
+    "取得合格隔离宿主，先做两电阻保存、退出、重开的验证，再从真实候选的同保存修订取得可独立核验的符号脚到物理焊盘映射和模块边界。"
+  ]
+}
