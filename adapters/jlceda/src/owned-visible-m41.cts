@@ -6,6 +6,8 @@ import net = require('node:net');
 import crypto = require('node:crypto');
 import {setTimeout as delay} from 'node:timers/promises';
 import * as guard from './owned-host-probe.cjs';
+import {buildDocumentOpenScript as buildVisibleDocumentOpenScript} from './document-open-script.cjs';
+export {buildDocumentOpenScript as buildVisibleDocumentOpenScript} from './document-open-script.cjs';
 import {assertOwnedM41ImportArchive, getOwnedM41ImportFixture} from './owned-m41-import-fixture.cjs';
 
 import {RA6E2_SECOND_PAIR, assertRa6e2SecondPairSource, assertRa6e2SecondPairActiveTab, assertRa6e2SecondPairEnetResponse,
@@ -25,39 +27,6 @@ const editorUrl = (v: string) => { const url = new URL(v); return url.origin ===
 
 const activeDocumentProbe = 'const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();return {uuid:d?.uuid??null,project:d?.parentProjectUuid??null,type:d?.documentType??null,tab:d?.tabId??null};';
 
-/** Open exactly one document through the host API; pin the returned tab. */
-export function buildVisibleDocumentOpenScript(project: string, uuid: string, type: 1 | 3) {
-  if (!/^[0-9a-f]{64}$/u.test(project) || !/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/u.test(uuid) || (type !== 1 && type !== 3))
-    throw Error('Invalid document open identity');
-  return `const {project,uuid,type}=${JSON.stringify({project,uuid,type})};
-const pm=eda.dmt_Project, editor=eda.dmt_EditorControl;
-let projectReady=false;
-for (let i=0; i<28; i++) {
-  const info=await pm.getCurrentProjectInfo();
-  if (info?.uuid != null && info.uuid !== project) throw Error('Document project is not active');
-  if (info?.uuid === project && await pm.getReadyState(project) === 'ready') {projectReady=true;break;}
-  await new Promise(resolve => setTimeout(resolve, 150));
-}
-if (!projectReady) throw Error('Expected project did not become active and ready');
-const tab=await editor.openDocument(uuid);
-if (typeof tab !== 'string' || !tab.trim() || tab.length > 256) throw Error('Document open returned no usable tab');
-for (let i=0; i<24; i++) {
-  const state=await editor.getDocumentReadyState(tab);
-  if (state === 'ready') {
-    const d=await eda.dmt_SelectControl.getCurrentDocumentInfo();
-    if (d?.uuid === uuid && d.parentProjectUuid === project && d.documentType === type && d.tabId === tab) {
-      if (type === 3) {
-        const pcb=await eda.dmt_Pcb.getCurrentPcbInfo();
-        if (pcb?.uuid !== uuid || pcb.parentProjectUuid !== project || pcb.itemType !== 'PCB')
-          throw Error('Opened PCB identity does not match');
-      }
-      return {uuid,project,type,tab};
-    }
-  } else if (state !== 'notLoaded' && state !== 'loading') throw Error('Opened document readiness failed');
-  await new Promise(resolve => setTimeout(resolve, 150));
-}
-throw Error('Opened document is not ready and active on the expected tab');`;
-}
 const visibleRunId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const liveEventBudget = 300_000;
 
