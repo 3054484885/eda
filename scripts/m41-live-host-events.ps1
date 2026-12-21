@@ -24,6 +24,8 @@ function Connect-M41LivePipe($Pipe, $Connection, [Diagnostics.Process]$HostProce
     }
     $middle = if ($Launch.operation -ceq 'native-import-save') {
         'native-import-intent','native-import-manifest-observed','native-save-selection','native-save-result','native-save-selection','native-save-result'
+    } elseif ($Launch.operation -ceq 'cbb-native-dual-enet') {
+        'cbb-active-before','cbb-active-after','cbb-active-before','cbb-active-after','cbb-native-observations-returned'
     } elseif ($Launch.operation -ceq 'ra6e2-second-pair-enet') {
         'active-tab','export-sealed','active-tab','export-sealed','same-session-captures-returned'
     } elseif ($Launch.operation -cin 'ra6e2-single-pcb3-enet','ra6e2-single-pcb2-enet','ra6e2-single-schematic1-p1-enet') {
@@ -96,6 +98,27 @@ function Read-M41LiveEvent($State) {
     if ($i -eq 0) { $State.Session = $event.host_session_id }
     if ($event.host_session_id -cne $State.Session) { throw 'Live host event session changed' }
     if ($event.step -ceq 'window-visible' -and (!(Test-M41Integer $event.pid) -or $event.pid -ne $State.Peer -or $event.project_uuid -cne $State.Launch.project_uuid)) { throw 'Live window identity mismatch' }
+    if ($State.Launch.operation -ceq 'cbb-native-dual-enet') {
+        $sch='e6a2528e624140759706b28dea1a71e6'; $pcb='ea7c232c881335e0'
+        if ($event.step -ceq 'window-visible' -and ($event.manifest_name -cne 'RA6E2-M41-PCB2-Reuse.eprj3' -or
+            $event.manifest_sha256 -cne '5f2d59205d1f87af962ac1653987cd71c6e6d3fbd528b66d00649334f269e8e3' -or
+            $event.schematic_document_uuid -cne $sch -or $event.pcb_document_uuid -cne $pcb)) {throw 'CBB window identity mismatch'}
+        if ($event.step -cin 'cbb-active-before','cbb-active-after') {
+            $side,$doc,$type=if($i -in 7,8){'schematic',$sch,1}else{'pcb',$pcb,3}
+            if ($event.project_uuid -cne $State.Launch.project_uuid -or $event.side -cne $side -or $event.document_uuid -cne $doc -or
+                !(Test-M41Integer $event.document_type) -or $event.document_type -ne $type -or $event.tab_id -isnot [string] -or
+                !$event.tab_id.Trim() -or $event.invocation_id -isnot [string] -or !$event.invocation_id.Trim()){throw 'CBB active document identity mismatch'}
+            if ($event.step -ceq 'cbb-active-after' -and ($event.tab_id -cne $State.Events[$i-1].tab_id -or
+                $event.invocation_id -ceq $State.Events[$i-1].invocation_id -or !(Test-M41Integer $event.byte_length) -or
+                $event.byte_length -le 0 -or $event.byte_length -gt 6MB -or $event.sha256 -isnot [string] -or
+                $event.sha256 -cnotmatch '\A[0-9a-f]{64}\z')){throw 'CBB native ENET receipt identity or bytes invalid'}
+        }
+        if ($event.step -ceq 'cbb-native-observations-returned') {
+            foreach($flag in 'source_revision_verified','engineering_verified','migration_authorized'){
+                if($event[$flag] -isnot [bool] -or $event[$flag]){throw 'CBB native observations cannot raise authority flags'}
+            }
+        }
+    }
     $singlePcb=$State.Launch.operation -cin 'ra6e2-single-pcb3-enet','ra6e2-single-pcb2-enet'
     $singleSch=$State.Launch.operation -ceq 'ra6e2-single-schematic1-p1-enet'
     if ($event.step -cin 'native-save-selection','native-save-result','active-tab','export-sealed') {

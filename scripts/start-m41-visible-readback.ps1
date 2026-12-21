@@ -8,6 +8,7 @@ param(
     [Parameter(ParameterSetName='Launch')][ValidateNotNull()][scriptblock]$OnLiveCapture,
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
     [Parameter(ParameterSetName='Launch')][switch]$ObserveDocumentSource,
+    [Parameter(ParameterSetName='Launch')][switch]$CbbNativeDualEnet,
     [Parameter(ParameterSetName='Launch')][switch]$Ra6e2SecondPairEnet,
     [Parameter(ParameterSetName='Launch')][ValidateSet('Pcb3','Pcb2','Schematic1P1')][string]$Ra6e2SingleEnetControl,
     [Parameter(ParameterSetName='Launch')][switch]$ObserveProjectArchive,
@@ -91,6 +92,7 @@ if($ObserveProjectArchive -and (!$customSource -or !$SuperviseVisibleMenu -or (!
 if($Ra6e2SecondPairEnet -and $Ra6e2SingleEnetControl){throw 'RA6E2 pair and single ENET controls cannot share a run'}
 $fixedRa6e2Enet=$Ra6e2SecondPairEnet -or $Ra6e2SingleEnetControl
 if($fixedRa6e2Enet -and (!$customSource -or !$SuperviseVisibleMenu -or (!$WaitForExit -and !$PreflightOnly) -or $ProbeSchematicSave -or $NativeImportArchive -or $ObserveDocumentSource -or $ObserveProjectArchive -or $OnLiveCapture)){throw 'RA6E2 ENET requires a supervised, unmodified frozen source read'}
+if($CbbNativeDualEnet -and (!$customSource -or !$SuperviseVisibleMenu -or (!$WaitForExit -and !$PreflightOnly) -or $ProbeSchematicSave -or $NativeImportArchive -or $ObserveDocumentSource -or $ObserveProjectArchive -or $OnLiveCapture -or $fixedRa6e2Enet)){throw 'CBB ENET requires a supervised, unmodified frozen source read'}
 $archive=$null
 $archiveSha='d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e'
 $archiveBytes=531586
@@ -148,6 +150,12 @@ foreach($entry in $expected){
 $manifests=@($expected | Where-Object {$_.path -notmatch '/' -and $_.path -cmatch '\.eprj3$'})
 if($manifests.Count -ne 1 -or $manifests[0].bytes -le 0){throw 'Expected one nonempty root EPRJ3 manifest'}
 $manifestRelative=$manifests[0].path
+if($CbbNativeDualEnet){
+    $cbbRevision='5f2d59205d1f87af962ac1653987cd71c6e6d3fbd528b66d00649334f269e8e3'
+    if($receiptSha -cne 'e2b81d1e884a16425d776c448691f08d55b58c657a50d7cb6b0828dcdf1fdf52' -or
+        $pin.revision -cne $cbbRevision -or $expected.Count -ne 5 -or $manifests[0].sha256 -cne $cbbRevision -or
+        $manifestRelative -cne 'RA6E2-M41-PCB2-Reuse.eprj3'){throw 'Incorrect frozen CBB source receipt or manifest'}
+}
 $expectedManifestName=if($Ra6e2SingleEnetControl -ceq 'Pcb2'){'RA6E2-UI-Reopen.eprj3'}else{'RA6E2.eprj3'}
 if($fixedRa6e2Enet -and $manifestRelative -cne $expectedManifestName){throw 'Incorrect fixed RA6E2 manifest name'}
 if($customSource -and (!(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Asch/.+\.esch2$'})) -or
@@ -192,13 +200,14 @@ $moduleSha=Hash $module
 $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
-$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}elseif($Ra6e2SecondPairEnet){'ra6e2-second-pair-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb3'){'ra6e2-single-pcb3-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb2'){'ra6e2-single-pcb2-enet'}elseif($Ra6e2SingleEnetControl -eq 'Schematic1P1'){'ra6e2-single-schematic1-p1-enet'}else{'readback'}
+$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}elseif($CbbNativeDualEnet){'cbb-native-dual-enet'}elseif($Ra6e2SecondPairEnet){'ra6e2-second-pair-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb3'){'ra6e2-single-pcb3-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb2'){'ra6e2-single-pcb2-enet'}elseif($Ra6e2SingleEnetControl -eq 'Schematic1P1'){'ra6e2-single-schematic1-p1-enet'}else{'readback'}
 if($SuperviseVisibleMenu){
     if($ProbeSchematicSave -or (!$customSource -and !$archive) -or (!$WaitForExit -and !$PreflightOnly)){throw 'Supervised menu requires a pinned import or reopen and a retained host process'}
     if($module -cne (Child $work 'adapters/jlceda/build/owned-visible-m41.cjs')){throw 'Supervised menu requires the worktree visible adapter build'}
     if(!($env:TEMP -and $env:TMP) -or (Assert-DPath $env:TEMP) -cne (Child $rt 'tmp') -or (Assert-DPath $env:TMP) -cne (Child $rt 'tmp')){throw 'Load this worktree project environment in the calling PowerShell'}
     . (Child $work 'scripts/m41-live-host-events.ps1')
     . (Child $work 'scripts/m41-visible-menu-driver.ps1')
+    if($CbbNativeDualEnet){ . (Child $work 'scripts/m41-cbb-native-enet-save.ps1') }
 }
 if($PreflightOnly){return [ordered]@{state='preflight-only';operation=$operation;run_root=$root;frozen_files=$expected.Count;source_manifest_relative=$manifestRelative;inventory_receipt_sha256=$receiptSha;engine_sha256=$engineSha;executable_sha256=$exeSha;module_sha256=$moduleSha}}
 
@@ -271,6 +280,12 @@ if($WaitForExit){
                 $liveHash=Confirm-M41LiveStream $live (Child $root 'visible-readback.jsonl')
             }catch{$liveFailure=$_.Exception.Message; Write-Warning "Supervised live observation incomplete: $liveFailure`n$($_.ScriptStackTrace)"}
         }
+        if($CbbNativeDualEnet -and $liveFailure){
+            if(!$p.HasExited){
+                [IO.File]::Open((Child $root 'capture-cbb-abort.ready' -MissingOK),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None).Dispose()
+            }
+            Save-NewJson (Child $root 'cbb-supervisor-failure.json' -MissingOK) ([ordered]@{run_id=$runId;state='incomplete';message=$liveFailure;ui_events=@($uiEvents.ToArray())})
+        }
         $remaining=[int][Math]::Max(0,($deadline-[datetime]::UtcNow).TotalMilliseconds)
         $exited=$p.WaitForExit($remaining)
         $exitCode=if($exited){$p.ExitCode}else{$null}
@@ -283,7 +298,13 @@ if($WaitForExit){
             evidence_origin='retained-process-handle';observed_utc=[DateTime]::UtcNow.ToString('o')
         }
         Save-NewJson (Child $root 'process-observation.json' -MissingOK) $observation
-        if(!$exited -or $exitCode -ne 0 -or $censusError -or $residual.Count){throw 'Clean host exit not established; retain this run without replay'}
+        if(!$exited -or $censusError -or $residual.Count){throw 'Host termination with no residual processes not established; retain this run without replay'}
+        if($CbbNativeDualEnet -and $liveFailure){
+            $post=Save-Postflight $record $exitCode 'retained-process-handle'
+            $post
+            throw "Supervised CBB observation incomplete (host exit $exitCode): $liveFailure"
+        }
+        if($exitCode -ne 0){throw 'Clean host exit not established; retain this run without replay'}
         $post=Save-Postflight $record $exitCode 'retained-process-handle'
         $post
         if($liveFailure){throw "Supervised live observation incomplete: $liveFailure"}

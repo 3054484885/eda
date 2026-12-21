@@ -12,6 +12,11 @@ import {RA6E2_SECOND_PAIR, assertRa6e2SecondPairSource, assertRa6e2SecondPairAct
   getRa6e2SingleControl, assertRa6e2SingleControlSource, assertRa6e2SingleControlActiveTab,
   assertRa6e2SingleControlEnetResponse, assertRa6e2SingleControlSealedFile} from './owned-ra6e2-second-pair.cjs';
 
+const cbb = {
+  manifest: 'RA6E2-M41-PCB2-Reuse.eprj3',
+  sha256: '5f2d59205d1f87af962ac1653987cd71c6e6d3fbd528b66d00649334f269e8e3',
+  schematic: 'e6a2528e624140759706b28dea1a71e6', pcb: 'ea7c232c881335e0',
+};
 const openbattery_schematic_uuid = 'e187997236cb4f72b65467e1c5f6316f';
 const openbattery_pcb_uuid = 'f61d39bb179e4f0994d11938c0c3db5e';
 const digest = (v: Buffer|string) => crypto.createHash('sha256').update(v).digest('hex');
@@ -58,7 +63,7 @@ const liveEventBudget = 300_000;
 
 /** A write-only client for the owning supervisor. No result or command is read from the pipe. */
 export async function connectVisibleEventStream(runId: string, operation: string) {
-  if (process.platform !== 'win32' || !visibleRunId.test(runId) || (!['native-import-save','readback','ra6e2-second-pair-enet'].includes(operation) && !getRa6e2SingleControl(operation)))
+  if (process.platform !== 'win32' || !visibleRunId.test(runId) || (!['native-import-save','readback','ra6e2-second-pair-enet','cbb-native-dual-enet'].includes(operation) && !getRa6e2SingleControl(operation)))
     throw Error('Unsupported live visible event stream');
   // The supervisor pipe is input-only: its opposite direction reaches EOF
   // immediately. Keep our write direction open until finish() explicitly ends it.
@@ -155,15 +160,16 @@ export async function runOwnedHostProbe() {
   const run_id = process.env.EDA_VIEW_RUN_ID ?? '';
   if (!visibleRunId.test(run_id)) throw Error('Invalid supervisor run ID');
   const operation = process.env.EDA_VIEW_OPERATION ?? 'readback';
+  const nativeCbb = operation === 'cbb-native-dual-enet';
   const secondPair = operation === 'ra6e2-second-pair-enet';
   const singleOperation = operation === 'ra6e2-single-pcb3-enet' || operation === 'ra6e2-single-pcb2-enet' || operation === 'ra6e2-single-schematic1-p1-enet' ? operation : undefined;
   const singleControl = getRa6e2SingleControl(singleOperation);
   const ra6e2 = secondPair || singleControl !== undefined;
-  if (!ra6e2 && operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
+  if (!ra6e2 && !nativeCbb && operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
   const host_session_id = crypto.randomUUID();
   const live = process.env.EDA_VIEW_LIVE_EVENTS === '1' ? await connectVisibleEventStream(run_id,operation) : undefined;
-  if (ra6e2 && (!live || process.env.EDA_VIEW_DOCUMENT_SOURCE === '1' || process.env.EDA_VIEW_PROJECT_ARCHIVE === '1'))
-    throw Error('RA6E2 ENET requires live supervision without optional source observations');
+  if ((ra6e2 || nativeCbb) && (!live || process.env.EDA_VIEW_DOCUMENT_SOURCE === '1' || process.env.EDA_VIEW_PROJECT_ARCHIVE === '1'))
+    throw Error('Fixed native ENET operations require live supervision without optional source observations');
   const record = (step: string, detail: object = {}) => {
     const line=JSON.stringify({step,run_id,host_session_id,...detail})+'\n';
     fs.appendFileSync(path.join(root,'visible-readback.jsonl'),line,'utf8');
@@ -202,9 +208,13 @@ export async function runOwnedHostProbe() {
       const manifest = guard.assertContained(root,path.join(root,'input','project',manifestName));
       const manifestBytes = fs.readFileSync(manifest);
       const manifest_sha256 = digest(manifestBytes);
-      const schematic_document_uuid = singleControl?.side === 'schematic' ? singleControl.uuid : ra6e2 ? RA6E2_SECOND_PAIR.schematic_document_uuid : openbattery_schematic_uuid;
-      const pcb_document_uuid = singleControl?.side === 'pcb' ? singleControl.uuid : ra6e2 ? RA6E2_SECOND_PAIR.pcb_document_uuid : openbattery_pcb_uuid;
-      if (ra6e2) {
+      const schematic_document_uuid = nativeCbb ? cbb.schematic : singleControl?.side === 'schematic' ? singleControl.uuid : ra6e2 ? RA6E2_SECOND_PAIR.schematic_document_uuid : openbattery_schematic_uuid;
+      const pcb_document_uuid = nativeCbb ? cbb.pcb : singleControl?.side === 'pcb' ? singleControl.uuid : ra6e2 ? RA6E2_SECOND_PAIR.pcb_document_uuid : openbattery_pcb_uuid;
+      if (nativeCbb) {
+        if (manifestName !== cbb.manifest || manifest_sha256 !== cbb.sha256 ||
+            manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256 ||
+            JSON.parse(manifestBytes.toString('utf8'))?.cbb_project !== true) throw Error('Unexpected frozen CBB manifest');
+      } else if (ra6e2) {
         if (manifestName !== (singleControl && 'manifest' in singleControl ? singleControl.manifest.path : RA6E2_SECOND_PAIR.manifest.path) || manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256)
           throw Error('Unexpected fixed RA6E2 manifest');
         const readSource = (relative: string) => fs.readFileSync(guard.assertContained(root,path.join(path.dirname(manifest),relative)));
@@ -290,6 +300,49 @@ export async function runOwnedHostProbe() {
             const response = result.response as {saved?:unknown;sdk_result?:unknown} | null;
             if (response?.saved !== true || response.sdk_result !== 'true') throw Error(`Imported ${side} explicit save not confirmed`);
           }
+          return;
+        }
+        if (nativeCbb) {
+          for (const side of ['schematic','pcb'] as const) {
+            const document_uuid = side === 'schematic' ? cbb.schematic : cbb.pcb;
+            const type = side === 'schematic' ? 1 : 3;
+            const file = path.join(output,`cbb-${side}.enet`);
+            const active = async () => {
+              const observed = await invoke(ipcMain,wc,host,host_session_id,activeDocumentProbe,16384) as
+                {response:{project?:unknown;uuid?:unknown;type?:unknown;tab?:unknown}|null;invocation_id:string};
+              const d = observed.response;
+              if (d?.project !== project_uuid || d.uuid !== document_uuid || d.type !== type ||
+                  typeof d.tab !== 'string' || !d.tab.trim() || d.tab.length > 256) throw Error(`Unexpected CBB active ${side} document`);
+              return {project_uuid,document_uuid,document_type:type,tab_id:d.tab,invocation_id:observed.invocation_id};
+            };
+            const waitMarker = async (phase:string) => {
+              const marker=path.join(root,`capture-cbb-${side}-${phase}.ready`);
+              const abort=path.join(root,'capture-cbb-abort.ready');
+              while (!win.isDestroyed() && Date.now()<until && !fs.existsSync(marker) && !fs.existsSync(abort)) {assertLiveHealthy();await delay(200);}
+              if (fs.existsSync(abort)) throw Error('CBB operation stopped by supervisor; no export retry');
+              assertLiveHealthy();
+              if (win.isDestroyed() || Date.now()>=until) throw Error(`CBB ${side} ${phase} marker missing`);
+              const stat=fs.lstatSync(guard.assertContained(root,marker));
+              if (stat.isSymbolicLink() || !stat.isFile() || stat.size!==0) throw Error('Invalid CBB marker');
+            };
+            await waitMarker('selected');
+            if (fs.existsSync(file)) throw Error('CBB output already exists before export');
+            const before = await active();
+            record('cbb-active-before',{side,...before});
+            await waitMarker('saved');
+            const after = await active();
+            if (before.tab_id!==after.tab_id || before.invocation_id===after.invocation_id) throw Error('CBB tab changed during native export');
+            const safe = guard.assertContained(output,file);
+            const fd = fs.openSync(safe,'r');
+            try {
+              const stat=fs.fstatSync(fd);
+              if (!stat.isFile() || stat.size<1 || stat.size>6*1024*1024) throw Error('Invalid CBB native export size');
+              const bytes = fs.readFileSync(fd);
+              if (bytes.length!==stat.size || fs.fstatSync(fd).mtimeMs!==stat.mtimeMs) throw Error('CBB native export changed during readback');
+              record('cbb-active-after',{side,...after,byte_length:bytes.length,sha256:digest(bytes)});
+            } finally {fs.closeSync(fd);}
+          }
+          record('cbb-native-observations-returned',{source_revision_verified:false,engineering_verified:false,migration_authorized:false});
           return;
         }
         if (operation === 'schematic-save-probe') {

@@ -14,7 +14,7 @@ function Invoke-M41VisibleMenuDriver {
     $operation=[string]$Launch.operation
     if($root -cnotmatch '^D:\\.+\\m41-visible-[a-z0-9-]+$' -or [IO.Path]::GetFullPath($root) -cne $root -or
         $run -cnotmatch '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$' -or
-        $operation -cnotin 'native-import-save','readback','ra6e2-second-pair-enet','ra6e2-single-pcb3-enet','ra6e2-single-pcb2-enet','ra6e2-single-schematic1-p1-enet' -or $HostProcess.Id -ne $Launch.pid -or $HostProcess.HasExited -or
+        $operation -cnotin 'native-import-save','readback','cbb-native-dual-enet','ra6e2-second-pair-enet','ra6e2-single-pcb3-enet','ra6e2-single-pcb2-enet','ra6e2-single-schematic1-p1-enet' -or $HostProcess.Id -ne $Launch.pid -or $HostProcess.HasExited -or
         $HostProcess.SafeHandle.IsInvalid -or $HostProcess.SafeHandle.IsClosed){throw 'Invalid live menu-driver launch'}
 
     function Assert-MenuPath([string]$Target) {
@@ -82,7 +82,7 @@ public static class M41VisibleMenuDriverNative {
     $children=[System.Windows.Automation.TreeScope]::Children
     $descendants=[System.Windows.Automation.TreeScope]::Descendants
     $budget=[Diagnostics.Stopwatch]::StartNew()
-    $driverDeadline=if($operation -eq 'native-import-save'){120000}else{95000}
+    $driverDeadline=if($operation -cin 'native-import-save','cbb-native-dual-enet'){120000}else{95000}
 
     function Get-MenuWindow {
         if($HostProcess.HasExited -or $HostProcess.SafeHandle.IsClosed -or $budget.ElapsedMilliseconds -ge $driverDeadline){throw 'Owned menu-driver window no longer available'}
@@ -101,7 +101,7 @@ public static class M41VisibleMenuDriverNative {
         if ($Picker) {return $native::PickerControl([IntPtr][long]$Node.Current.NativeWindowHandle,[IntPtr][long]$Window.Current.NativeWindowHandle,$hostId)}
         return $Node.Current.ProcessId -eq $hostId
     }
-    function Find-MenuNode([string]$Description,[scriptblock]$Match,[switch]$Picker) {
+    function Find-MenuNode([string]$Description,[scriptblock]$Match,[switch]$Picker,[ValidateRange(100,45000)][int]$WaitMs=12000) {
         $wait=[Diagnostics.Stopwatch]::StartNew()
         do {
             $window=Get-MenuWindow
@@ -113,7 +113,7 @@ public static class M41VisibleMenuDriverNative {
                 if($hits.Count -eq 1){return $hits[0]}
             }
             Start-Sleep -Milliseconds 175
-        } while($wait.ElapsedMilliseconds -lt 12000)
+        } while($wait.ElapsedMilliseconds -lt $WaitMs)
         throw "Missing or ambiguous owned UI control: $Description"
     }
     function Find-MenuName([string]$Name,[string]$Type) {
@@ -162,6 +162,101 @@ public static class M41VisibleMenuDriverNative {
         $event=& $WaitHostEvent $Step $Side
         if(!$event -or $event.step -cne $Step -or $event.side -cne $Side -or $event.run_id -cne $run){throw "Unexpected live host event: $Step/$Side"}
         $event
+    }
+
+    if($operation -ceq 'cbb-native-dual-enet'){
+        foreach($side in 'schematic','pcb'){
+            try {
+                if($side -ceq 'schematic'){
+                    $sheetMatcher={param($node)
+                        $c=$node.Current
+                        $c.Name -ceq 'P1' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.ListItem'
+                    }
+                    $expand=Find-MenuNode 'CBB schematic container or P1 tree row' {param($node)
+                        $node.Current.ClassName -ceq 'tree-extend-icon-wrap_VNrcH' -or (& $sheetMatcher $node)
+                    } -WaitMs 42000
+                    if(& $sheetMatcher $expand){$sheet=$expand}else{
+                        $treeBox=$expand.Current.BoundingRectangle
+                        Select-MenuNode $expand
+                        Start-Sleep -Milliseconds 425
+                        try {$sheet=Find-MenuNode 'CBB schematic P1 tree row' $sheetMatcher}
+                        catch {
+                            $window=Get-MenuWindow
+                            if($window){
+                                $treeControls=@($window.FindAll($descendants,$any) | Where-Object {
+                                    $rect=$_.Current.BoundingRectangle
+                                    $rect.X -ge ($treeBox.X-45) -and $rect.X -lt ($treeBox.X+65) -and
+                                        $rect.Y -ge ($treeBox.Y-55) -and $rect.Y -lt ($treeBox.Y+85) -and (Test-MenuVisible $_ $window)
+                                } | Select-Object -First 40 | ForEach-Object {
+                                    $c=$_.Current; $parent=[System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($_)
+                                    @{name=$c.Name;type=$c.ControlType.ProgrammaticName;class=$c.ClassName;rect=$c.BoundingRectangle.ToString();parent_class=$parent.Current.ClassName}
+                                })
+                                Emit-MenuEvent 'cbb-tree-after-expand' @{target_rect=$treeBox.ToString();controls=$treeControls}
+                            }
+                            throw
+                        }
+                    }
+                    $treeRect=$sheet.Current.BoundingRectangle
+                    Select-MenuNode $sheet -Double
+                    $tab=Find-MenuName 'P1.RA6E2-M41-PCB2-Reuse' 'Text'
+                }else{
+                    $pcbRow=Find-MenuNode 'CBB named PCB leaf' {param($node)
+                        if($node.Current.Name -cne 'RA6E2-M41-PCB2-Reuse' -or
+                            $node.Current.ControlType.ProgrammaticName -cne 'ControlType.ListItem'){return $false}
+                        !@($node.FindAll($descendants,$any) | Where-Object {$_.Current.ClassName -like 'tree-extend-icon-wrap_VNrcH*'}).Count
+                    }
+                    Select-MenuNode $pcbRow -Double
+                    $tab=Find-MenuNode 'CBB PCB tab in the schematic tab strip' {param($node)
+                        $c=$node.Current; $rect=$c.BoundingRectangle
+                        $c.Name -ceq 'RA6E2-M41-PCB2-Reuse' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.Text' -and
+                            $rect.X -gt $treeRect.Right -and [Math]::Abs($rect.Y-$schematicTabRect.Y) -lt 3
+                    }
+                }
+                Select-MenuNode $tab
+                if($side -ceq 'schematic'){$schematicTabRect=$tab.Current.BoundingRectangle}
+                Assert-MenuPath $root
+                [IO.File]::Open((Join-Path $root "capture-cbb-$side-selected.ready"),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None).Dispose()
+                $before=Receive-MenuHostEvent 'cbb-active-before' $side
+                Emit-MenuEvent 'cbb-document-selected' @{side=$side;document_uuid=$before.document_uuid;tab_id=$before.tab_id}
+                Select-MenuNode (Find-MenuName '文件' 'Text')
+                Select-MenuNode (Find-MenuName '导出(E)' 'Text')
+                Select-MenuNode (Find-MenuName '网表文件...' 'Text')
+                $label=(Find-MenuName '文件名称:' 'Text').Current.BoundingRectangle
+                $field=Find-MenuNode 'CBB export filename field' {param($node)
+                    $c=$node.Current; $rect=$c.BoundingRectangle
+                    $c.ControlType.ProgrammaticName -ceq 'ControlType.Edit' -and
+                        [Math]::Abs($rect.Y-$label.Y) -lt 10 -and $rect.X -gt $label.X -and $rect.X -lt ($label.X+190)
+                }
+                $name="cbb-$side"
+                $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($name)
+                if((Read-MenuValue $field) -cne $name){throw 'CBB export filename readback mismatch'}
+                $format=Find-MenuNode 'native ENET format radio' {param($node)
+                    $c=$node.Current
+                    $c.ControlType.ProgrammaticName -ceq 'ControlType.RadioButton' -and $c.Name -match '(?i)\bENET\b'
+                }
+                if((Test-MenuSelected $format) -ne $true){Select-MenuNode $format}
+                if((Test-MenuSelected $format) -ne $true){throw 'Native ENET format selection could not be read back'}
+                Select-MenuNode (Find-MenuName '导出' 'Button')
+                $saved=Invoke-M41CbbNativeEnetSave -Launch $Launch -HostProcess $HostProcess -ProcessCreatedUtc $HostProcess.StartTime.ToUniversalTime() -Side $side
+                Emit-MenuEvent 'cbb-native-save-observed' @{side=$side;bytes=$saved.bytes;sha256=$saved.sha256}
+                Assert-MenuPath $root
+                [IO.File]::Open((Join-Path $root "capture-cbb-$side-saved.ready"),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None).Dispose()
+                $after=Receive-MenuHostEvent 'cbb-active-after' $side
+                if($after.byte_length -ne $saved.bytes -or $after.sha256 -cne $saved.sha256){throw 'CBB native save no longer matches host file observation'}
+            } catch {
+                $window=Get-MenuWindow
+                if($window){
+                    $controls=@($window.FindAll($descendants,$any) | Where-Object {
+                        $_.Current.Name -match '网表|ENET|导出|文件名称|格式|P1|RA6E2|确定' -and (Test-MenuVisible $_ $window)
+                    } | Select-Object -First 32 | ForEach-Object {
+                        @{name=$_.Current.Name;type=$_.Current.ControlType.ProgrammaticName}
+                    })
+                    Emit-MenuEvent 'cbb-menu-incomplete' @{side=$side;controls=$controls}
+                }
+                throw
+            }
+        }
+        return
     }
 
     if($operation -ceq 'native-import-save'){

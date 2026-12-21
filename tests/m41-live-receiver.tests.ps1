@@ -65,3 +65,25 @@ Reject { Read-M41LiveEvent (VisibleState 'RA6E2-UI-Reopen.eprj3' $pcb2Manifest '
 Reject { Read-M41LiveEvent (VisibleState 'RA6E2-UI-Reopen.eprj3' $pcb2Manifest $pcb2Doc 'bba5797d971f7fd8') } 'RA6E2 single control did not bind the expected document'
 Reject { Read-M41LiveEvent (VisibleState 'RA6E2.eprj3' $pcb2Manifest $pcb2Doc $pcb2Board) } 'Unexpected RA6E2 visible manifest'
 Write-Output '19 live receiver checks passed'
+
+function CbbState([string]$Tab,[string]$Doc,[string]$Side,[object]$Bytes,[string]$Invocation='second') {
+    $id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    $frame=@{step='cbb-active-after';run_id='run';host_session_id=$id;project_uuid='cbb-copy';side=$Side;
+        document_uuid=$Doc;document_type=1;tab_id=$Tab;invocation_id=$Invocation;byte_length=$Bytes;sha256=('a'*64)}
+    $state=State ($utf8.GetBytes((ConvertTo-Json -InputObject $frame -Compress)+"`n"))
+    $state.Launch=@{operation='cbb-native-dual-enet';run_id='run';project_uuid='cbb-copy'}
+    $state.Session=$id
+    $state.Steps=(@('earlier')*8)+@('cbb-active-after')
+    for($i=0;$i -lt 7;$i++){$state.Events.Add(@{step='earlier'})}
+    $state.Events.Add(@{step='cbb-active-before';tab_id='tab';invocation_id='first'})
+    $state
+}
+$cbbP1='e6a2528e624140759706b28dea1a71e6'
+$event=Read-M41LiveEvent (CbbState 'tab' $cbbP1 'schematic' 128243)
+if($event.byte_length -ne 128243){throw 'CBB native observation was not accepted'}
+Reject { Read-M41LiveEvent (CbbState 'drift' $cbbP1 'schematic' 128243) } 'CBB native ENET receipt identity or bytes invalid'
+Reject { Read-M41LiveEvent (CbbState 'tab' 'cb80613e63c347e58ccbc447b4a65b2a' 'schematic' 128243) } 'CBB active document identity mismatch'
+Reject { Read-M41LiveEvent (CbbState 'tab' $cbbP1 'pcb' 128243) } 'CBB active document identity mismatch'
+Reject { Read-M41LiveEvent (CbbState 'tab' $cbbP1 'schematic' '128243') } 'CBB native ENET receipt identity or bytes invalid'
+Reject { Read-M41LiveEvent (CbbState 'tab' $cbbP1 'schematic' 128243 'first') } 'CBB native ENET receipt identity or bytes invalid'
+Write-Output '6 CBB native ENET receiver checks passed'
