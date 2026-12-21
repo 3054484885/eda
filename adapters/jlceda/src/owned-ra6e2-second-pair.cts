@@ -25,10 +25,15 @@ const pcb3Control = Object.freeze({
   side:'pcb', uuid:RA6E2_SECOND_PAIR.pcb_document_uuid, board_uuid:RA6E2_SECOND_PAIR.board_uuid,
   board_title:'Board1', source:RA6E2_SECOND_PAIR.pcb,
 } as const);
-const singleControls = Object.freeze({'ra6e2-single-pcb3-enet':pcb3Control,'ra6e2-single-schematic1-p1-enet':schematic1Control});
+const pcb2Control = Object.freeze({
+  side:'pcb', uuid:'ea7c232c881335e0', board_uuid:'0d6fdceced7bb345', board_title:'地奇星RA6E2', pcb_title:'PCB2',
+  manifest:Object.freeze({path:'RA6E2-UI-Reopen.eprj3',bytes:4563,sha256:'d3e28d2767293e7309f7768d3ac3e7eaf61640752782f1fb8b6f73d2eee3f39a'}),
+  source:Object.freeze({path:'pcb/PCB2.epcb2',bytes:1058915,sha256:'fd1104389f09c0edb541475cbee62b15261ee6513e877418023ee1bdc0661e03'}),
+} as const);
+const singleControls = Object.freeze({'ra6e2-single-pcb3-enet':pcb3Control,'ra6e2-single-pcb2-enet':pcb2Control,'ra6e2-single-schematic1-p1-enet':schematic1Control});
 export type Ra6e2SingleControlOperation = keyof typeof singleControls;
 export function getRa6e2SingleControl(operation: unknown) {
-  return operation === 'ra6e2-single-pcb3-enet' || operation === 'ra6e2-single-schematic1-p1-enet'
+  return operation === 'ra6e2-single-pcb3-enet' || operation === 'ra6e2-single-pcb2-enet' || operation === 'ra6e2-single-schematic1-p1-enet'
     ? singleControls[operation] : undefined;
 }
 
@@ -55,7 +60,7 @@ function readProfile(manifest: Uint8Array) {
 export function assertRa6e2SingleControlSource(operation: Ra6e2SingleControlOperation, manifest: Uint8Array, source: Uint8Array) {
   const control = getRa6e2SingleControl(operation);
   if(!control) throw Error('Unknown RA6E2 single ENET control');
-  assertSourceBytes('single control manifest',manifest,fixed.manifest);
+  assertSourceBytes('single control manifest',manifest,'manifest' in control ? control.manifest : fixed.manifest);
   assertSourceBytes('single control document',source,control.source);
   const profile = readProfile(manifest), board = row(row(profile?.boards)?.[control.board_uuid]);
   if(board?.uuid !== control.board_uuid || board.title !== control.board_title) throw Error('RA6E2 single control board binding mismatch');
@@ -66,7 +71,7 @@ export function assertRa6e2SingleControlSource(operation: Ra6e2SingleControlOper
       throw Error('RA6E2 single control schematic binding mismatch');
   } else {
     const pcb = row(row(profile?.pcbs)?.[control.uuid]);
-    if(pcb?.uuid !== control.uuid || pcb.title !== 'PCB3' || pcb.board !== control.board_uuid)
+    if(pcb?.uuid !== control.uuid || pcb.title !== ('pcb_title' in control ? control.pcb_title : 'PCB3') || pcb.board !== control.board_uuid)
       throw Error('RA6E2 single control PCB binding mismatch');
   }
   return control;

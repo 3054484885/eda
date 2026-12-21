@@ -26,7 +26,7 @@ function Connect-M41LivePipe($Pipe, $Connection, [Diagnostics.Process]$HostProce
         'native-import-intent','native-import-manifest-observed','native-save-selection','native-save-result','native-save-selection','native-save-result'
     } elseif ($Launch.operation -ceq 'ra6e2-second-pair-enet') {
         'active-tab','export-sealed','active-tab','export-sealed','same-session-captures-returned'
-    } elseif ($Launch.operation -cin 'ra6e2-single-pcb3-enet','ra6e2-single-schematic1-p1-enet') {
+    } elseif ($Launch.operation -cin 'ra6e2-single-pcb3-enet','ra6e2-single-pcb2-enet','ra6e2-single-schematic1-p1-enet') {
         'active-tab','export-sealed','single-capture-returned'
     } else { 'active-tab','export-sealed','active-tab','export-sealed','pads-observed','same-session-captures-returned' }
     $steps = @('mode-query-started','mode-query-returned','doctor-started','doctor-returned','editor-started','window-visible','command-context-ready') +
@@ -96,7 +96,7 @@ function Read-M41LiveEvent($State) {
     if ($i -eq 0) { $State.Session = $event.host_session_id }
     if ($event.host_session_id -cne $State.Session) { throw 'Live host event session changed' }
     if ($event.step -ceq 'window-visible' -and (!(Test-M41Integer $event.pid) -or $event.pid -ne $State.Peer -or $event.project_uuid -cne $State.Launch.project_uuid)) { throw 'Live window identity mismatch' }
-    $singlePcb=$State.Launch.operation -ceq 'ra6e2-single-pcb3-enet'
+    $singlePcb=$State.Launch.operation -cin 'ra6e2-single-pcb3-enet','ra6e2-single-pcb2-enet'
     $singleSch=$State.Launch.operation -ceq 'ra6e2-single-schematic1-p1-enet'
     if ($event.step -cin 'native-save-selection','native-save-result','active-tab','export-sealed') {
         $expectedSide = if ($singleSch -or ($State.Launch.operation -ceq 'native-import-save' -and $i -in (9,10)) -or
@@ -105,9 +105,10 @@ function Read-M41LiveEvent($State) {
     }
     if ($singlePcb -or $singleSch -or $State.Launch.operation -ceq 'ra6e2-second-pair-enet') {
         $project=$State.Launch.project_uuid
-        $singleSide,$singleDoc,$singleBoard=if($singleSch){'schematic','e6a2528e624140759706b28dea1a71e6','0d6fdceced7bb345'}else{'pcb','0826ab7fe62d4b7d','bba5797d971f7fd8'}
+        $singleSide,$singleDoc,$singleBoard=if($singleSch){'schematic','e6a2528e624140759706b28dea1a71e6','0d6fdceced7bb345'}elseif($State.Launch.operation -ceq 'ra6e2-single-pcb2-enet'){'pcb','ea7c232c881335e0','0d6fdceced7bb345'}else{'pcb','0826ab7fe62d4b7d','bba5797d971f7fd8'}
         if ($event.step -ceq 'window-visible') {
-            if ($event.manifest_name -cne 'RA6E2.eprj3' -or $event.manifest_sha256 -cne 'a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a') { throw 'Unexpected RA6E2 visible manifest' }
+            $manifestName,$manifestSha=if($State.Launch.operation -ceq 'ra6e2-single-pcb2-enet'){'RA6E2-UI-Reopen.eprj3','d3e28d2767293e7309f7768d3ac3e7eaf61640752782f1fb8b6f73d2eee3f39a'}else{'RA6E2.eprj3','a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a'}
+            if ($event.manifest_name -cne $manifestName -or $event.manifest_sha256 -cne $manifestSha) { throw 'Unexpected RA6E2 visible manifest' }
             if ($singlePcb -or $singleSch) {
                 if ($event.side -cne $singleSide -or $event.document_uuid -cne $singleDoc -or $event.board_uuid -cne $singleBoard) { throw 'RA6E2 single control did not bind the expected document' }
             } elseif ($event.schematic_document_uuid -cne '7981a0a73859af77' -or $event.pcb_document_uuid -cne '0826ab7fe62d4b7d') { throw 'RA6E2 visible pairs are not the expected documents' }
@@ -116,7 +117,7 @@ function Read-M41LiveEvent($State) {
             $event.engineering_verified -isnot [bool] -or $event.engineering_verified -or $event.source_revision_verified -isnot [bool] -or $event.source_revision_verified -or
             $event.migration_authorized -isnot [bool] -or $event.migration_authorized)) { throw 'Invalid RA6E2 single control completion' }
         if ($event.step -cin 'active-tab','export-sealed') {
-            $doc,$type=if($singleSch){$singleDoc,1}elseif($event.side -ceq 'schematic'){'7981a0a73859af77',1}else{'0826ab7fe62d4b7d',3}
+            $doc,$type=if($singleSch){$singleDoc,1}elseif($singlePcb){$singleDoc,3}elseif($event.side -ceq 'schematic'){'7981a0a73859af77',1}else{'0826ab7fe62d4b7d',3}
             $first=if($event.step -ceq 'active-tab'){$event}else{$State.Events[$i-1]}
             $active=$first.active
             if ($active.project -cne $project -or $active.uuid -cne $doc -or !(Test-M41Integer $active.type) -or

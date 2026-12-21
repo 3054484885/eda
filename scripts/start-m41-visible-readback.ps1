@@ -9,7 +9,7 @@ param(
     [Parameter(ParameterSetName='Launch')][switch]$ProbeSchematicSave,
     [Parameter(ParameterSetName='Launch')][switch]$ObserveDocumentSource,
     [Parameter(ParameterSetName='Launch')][switch]$Ra6e2SecondPairEnet,
-    [Parameter(ParameterSetName='Launch')][ValidateSet('Pcb3','Schematic1P1')][string]$Ra6e2SingleEnetControl,
+    [Parameter(ParameterSetName='Launch')][ValidateSet('Pcb3','Pcb2','Schematic1P1')][string]$Ra6e2SingleEnetControl,
     [Parameter(ParameterSetName='Launch')][switch]$ObserveProjectArchive,
     [Parameter(ParameterSetName='Launch')][string]$NativeImportArchive,
     [Parameter(ParameterSetName='Launch')][ValidateRange(1,600)][int]$ExitDeadlineSeconds=240,
@@ -128,8 +128,10 @@ $receiptSha=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($rec
 if($receiptSha -cne $SourceInventorySha256){throw 'Frozen inventory receipt changed'}
 $pin=[Text.UTF8Encoding]::new($false,$true).GetString($receiptBytes).TrimStart([char]0xfeff) | ConvertFrom-Json -AsHashtable
 if($fixedRa6e2Enet){
-    if($receiptSha -cne 'c700431060ee41967a680f24c7bcde6912cf1292e12ea127261e97f1151a2bbb' -or
-        $pin.revision -cne '6afb7258e8e46bd636240e8113a48a883f9488f8' -or $pin.files -isnot [array] -or $pin.files.Count -ne 21){throw 'Incorrect fixed RA6E2 acquisition receipt'}
+    $expectedReceiptSha=if($Ra6e2SingleEnetControl -ceq 'Pcb2'){'dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a'}else{'c700431060ee41967a680f24c7bcde6912cf1292e12ea127261e97f1151a2bbb'}
+    $expectedRevision=if($Ra6e2SingleEnetControl -ceq 'Pcb2'){'d3e28d2767293e7309f7768d3ac3e7eaf61640752782f1fb8b6f73d2eee3f39a'}else{'6afb7258e8e46bd636240e8113a48a883f9488f8'}
+    $expectedFileCount=if($Ra6e2SingleEnetControl -ceq 'Pcb2'){15}else{21}
+    if($receiptSha -cne $expectedReceiptSha -or $pin.revision -cne $expectedRevision -or $pin.files -isnot [array] -or $pin.files.Count -ne $expectedFileCount){throw 'Incorrect fixed RA6E2 acquisition receipt'}
     $pin.files=@($pin.files | ForEach-Object {[ordered]@{path=$_.path;bytes=$_.bytes;sha256=$_.sha256}})
     $pin.revision_kind='pinned-local-acquisition-receipt'
 }
@@ -146,7 +148,8 @@ foreach($entry in $expected){
 $manifests=@($expected | Where-Object {$_.path -notmatch '/' -and $_.path -cmatch '\.eprj3$'})
 if($manifests.Count -ne 1 -or $manifests[0].bytes -le 0){throw 'Expected one nonempty root EPRJ3 manifest'}
 $manifestRelative=$manifests[0].path
-if($fixedRa6e2Enet -and $manifestRelative -cne 'RA6E2.eprj3'){throw 'Incorrect fixed RA6E2 manifest name'}
+$expectedManifestName=if($Ra6e2SingleEnetControl -ceq 'Pcb2'){'RA6E2-UI-Reopen.eprj3'}else{'RA6E2.eprj3'}
+if($fixedRa6e2Enet -and $manifestRelative -cne $expectedManifestName){throw 'Incorrect fixed RA6E2 manifest name'}
 if($customSource -and (!(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Asch/.+\.esch2$'})) -or
     !(($expected | Where-Object {$_.bytes -gt 0 -and $_.path -cmatch '\Apcb/.+\.epcb2$'})))){throw 'Expected nonempty sibling schematic and PCB source files'}
 function Save-Postflight($launch,$ExitCode,[string]$Origin){
@@ -189,7 +192,7 @@ $moduleSha=Hash $module
 $guardSha=Hash $guard
 if(@(HostProcesses $root).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
 if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or newer is required'}
-$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}elseif($Ra6e2SecondPairEnet){'ra6e2-second-pair-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb3'){'ra6e2-single-pcb3-enet'}elseif($Ra6e2SingleEnetControl -eq 'Schematic1P1'){'ra6e2-single-schematic1-p1-enet'}else{'readback'}
+$operation=if($archive){'native-import-save'}elseif($ProbeSchematicSave){'schematic-save-probe'}elseif($Ra6e2SecondPairEnet){'ra6e2-second-pair-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb3'){'ra6e2-single-pcb3-enet'}elseif($Ra6e2SingleEnetControl -eq 'Pcb2'){'ra6e2-single-pcb2-enet'}elseif($Ra6e2SingleEnetControl -eq 'Schematic1P1'){'ra6e2-single-schematic1-p1-enet'}else{'readback'}
 if($SuperviseVisibleMenu){
     if($ProbeSchematicSave -or (!$customSource -and !$archive) -or (!$WaitForExit -and !$PreflightOnly)){throw 'Supervised menu requires a pinned import or reopen and a retained host process'}
     if($module -cne (Child $work 'adapters/jlceda/build/owned-visible-m41.cjs')){throw 'Supervised menu requires the worktree visible adapter build'}

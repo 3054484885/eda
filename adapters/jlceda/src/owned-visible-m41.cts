@@ -156,7 +156,7 @@ export async function runOwnedHostProbe() {
   if (!visibleRunId.test(run_id)) throw Error('Invalid supervisor run ID');
   const operation = process.env.EDA_VIEW_OPERATION ?? 'readback';
   const secondPair = operation === 'ra6e2-second-pair-enet';
-  const singleOperation = operation === 'ra6e2-single-pcb3-enet' || operation === 'ra6e2-single-schematic1-p1-enet' ? operation : undefined;
+  const singleOperation = operation === 'ra6e2-single-pcb3-enet' || operation === 'ra6e2-single-pcb2-enet' || operation === 'ra6e2-single-schematic1-p1-enet' ? operation : undefined;
   const singleControl = getRa6e2SingleControl(singleOperation);
   const ra6e2 = secondPair || singleControl !== undefined;
   if (!ra6e2 && operation !== 'readback' && operation !== 'schematic-save-probe' && operation !== 'native-import-save') throw Error('Unexpected visible operation');
@@ -203,9 +203,9 @@ export async function runOwnedHostProbe() {
       const manifestBytes = fs.readFileSync(manifest);
       const manifest_sha256 = digest(manifestBytes);
       const schematic_document_uuid = singleControl?.side === 'schematic' ? singleControl.uuid : ra6e2 ? RA6E2_SECOND_PAIR.schematic_document_uuid : openbattery_schematic_uuid;
-      const pcb_document_uuid = ra6e2 ? RA6E2_SECOND_PAIR.pcb_document_uuid : openbattery_pcb_uuid;
+      const pcb_document_uuid = singleControl?.side === 'pcb' ? singleControl.uuid : ra6e2 ? RA6E2_SECOND_PAIR.pcb_document_uuid : openbattery_pcb_uuid;
       if (ra6e2) {
-        if (manifestName !== RA6E2_SECOND_PAIR.manifest.path || manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256)
+        if (manifestName !== (singleControl && 'manifest' in singleControl ? singleControl.manifest.path : RA6E2_SECOND_PAIR.manifest.path) || manifest_sha256 !== process.env.EDA_VIEW_MANIFEST_SHA256)
           throw Error('Unexpected fixed RA6E2 manifest');
         const readSource = (relative: string) => fs.readFileSync(guard.assertContained(root,path.join(path.dirname(manifest),relative)));
         if (singleOperation && singleControl) assertRa6e2SingleControlSource(singleOperation,manifestBytes,readSource(singleControl.source.path));

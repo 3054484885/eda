@@ -4,31 +4,59 @@
   "title": "RA6E2：核对现有网表、跨运行连接一致性和隔离副本",
   "date": "2026-12-21",
   "status": "in_progress",
-  "scope": "只读核对当前开发工作树的本地 ENET、RA6E2 固定来源和两个隔离副本，区分原理图重复观测与缺失的 PCB2 原生导出。",
+  "scope": "在嘉立创 EDA 专业版 4.1.128 的 D 盘隔离工程打开 PCB2 并导出原生网表，离线复核活动页、原理图逻辑端点与静态焊盘模板，记录 A1 残留项。",
   "work_completed": [
-    "盘点工作树 .runtime 中排除 node_modules、appData、localAppData 后的 50 个 .enet：50 个通过现有 v2 解析，50 个字节 SHA-256 各异。按固定另存回执关联 10 个可读启动记录，其运行期工程 ID 只命中 1 个文件，即已知 P1 活动时的原理图导出。另用两个模块成员的 Unique ID、位号与 Device 检查，找到 1 份较早的 RA6E2 限定原理图回读；没有找到可绑定为 PCB2 的文件。",
-    "复用现有 ENET 比对器比较两份原理图回读：35 个器件身份投影、173 个引脚端点全部吻合，170 个非空网端点、3 个空网端点，各 46 个非空网名，无端点增删或网络变化。",
-    "原件、已有原理图导出的副本、仍在运行的隔离副本各 15 个文件；逐路径、字节数和 SHA-256 与冻结清单匹配。当前运行副本有一个 Markdown 文件需以共享只读方式重新核对。"
+    "按 PCB2 绑定本地另存的 15 文件冻结回执；通过宿主实际打开 PCB2，在导出前后分别核查活动页，封存 pcb.enet 后正常退出。PCB3 与指定 P1 对照继续使用独立的 21 文件上游回执。",
+    "P1 与 PCB2 两份原生 ENET 有 35 个同 Unique ID 的器件。173 个逻辑端点及网名逐项相同，其中 170 个网名非空，3 个为空；无独有端点、无网络变化，两边均有 46 个非空网名。Designator、Device、Footprint 投影一致；PCB2 导出不含 Symbol，故保留 35 个字段差异，整体结果 different-projection。",
+    "PCB2 ENET 与冻结 PCB2 静态模板和 PAD_NET 对照：34/35 个器件身份完整，168 个端点匹配单焊盘，2 个端点各匹配多个焊盘，合计 172 个物理焊盘模板；剩余 3 个逻辑端点因 H4 实例封装声明未定位而身份未决。",
+    "H2 的 3D Model 在原理图和 PCB2 上有相同引用。调查中可见的 4 条 BLOB 有相同内容，BLOB 标识不等于 H2 的模型标识；模型字节关联仍未知。",
+    "复核另一隔离运行的 PCB2 宿主焊盘数据：U1 49 个、H2 20 个焊盘与本次 PCB2 ENET 静态投影的器件 ID、焊盘 ID、编号和网名逐项相同。两次运行使用同一冻结清单、各自的启动身份。"
   ],
   "problems": [
-    "同一来源的两个隔离运行使用不同运行期工程 ID。直接用仍在运行的 ID 搜索会漏掉旧的原理图导出；只凭相同器件统计也会误把其他原理图或其他 PCB 认成 PCB2。",
-    "旧隔离进程仍活着，监控已解除且未发出导出请求。当前文件清单观察不是进程退出后的复验。"
+    "两个隔离运行的工程 ID 不同，原理图和 PCB 导出的字段也不同。项目 ID 或端点计数不能替代工程、板、活动文档、回执和导出字节的独立绑定。",
+    "完整冻结清单中的 4 个另存仿真文件未被当前局部工程解析器映射；直接输入完整工程会拒绝，不能将范围缩小后的输出当完整依赖清单。",
+    "H4 的静态实例未提供可用 Footprint 声明，而导出有值。H2 引用与模型字节间缺少可验证关系。"
   ],
   "solutions": [
-    "分开检查运行 ID、冻结清单、网表内容投影和出处。启动脚本按隔离输入目录计算运行期工程 ID，使用各运行自己的启动记录；内容一致作为拓扑佐证，不能替代同一宿主保存修订证明。",
-    "使用既有解析器和比对程序直接读取原文件。未创建新工程、未操控宿主、未生成私有副本；不同哈希的历史 ENET 不按同名或相同计数删除。"
+    "用启动记录提供预期工程 ID，固定活动标签页、板、文档和封存字节；回放分开校验 PCB2 本地清单和 PCB3/P1 上游清单。",
+    "先核对完整 15 文件，再仅为静态投影排除范围外的 Simulation1/Simulation1.ecfg、Simulation1/Simulide1.esch2、Simulation2/Simulation2.ecfg、Simulation2/NGspice1.esch2（均在 sch/ 下）。投影因此只用于此 PCB 的候选对应。",
+    "保持逻辑端点、源文件的 PAD_NET 与焊盘模板、宿主实际焊盘、铜箔连通四种证据分开，不把空网当成设计指定 NC。"
   ],
   "validation": [
-    "固定清单回执 SHA-256 dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a；较早的限定原理图回读 ENET SHA-256 e52af112d5317a043942894afaaad2769abe488dab285cfb4f8fdb1dbd6cb41c；另存工程原理图活动时的 SDK File SHA-256 975c54fc32245479a6d7aa319f4c8cdbb2ac1b5b6b41945f754e5b45be6404cf。比对输出 matching-projection，project_identity 为 different。"
+    "嘉立创 EDA 专业版 4.1.128；板 0d6fdceced7bb345，PCB 文档 ea7c232c881335e0；pcb.enet 86,092 字节，SHA-256 c1802537c338bd02314266367fdcf4cfe1b94dd989b5737b6ccca1602331bd4b。14 条事件离线回放通过；进程退出码 0、无残留；冻结源与输入副本各 15 文件，路径、大小及摘要一致。",
+    "本地冻结回执 SHA-256 dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a；P1 原理图项目级 ENET SHA-256 975c54fc32245479a6d7aa319f4c8cdbb2ac1b5b6b41945f754e5b45be6404cf。用 comparePublishedEnet 核对逐端点，用 observePcbEnetProjection 核对静态模板。原工程、ENET 和逐项私有证据留在 D 盘。",
+    "宿主接收器 19 项通过，TypeScript 适配器测试 1004 项通过；单侧回放专项 11 项通过，含拒绝掉包或改变本地清单的负例。",
+    "Python 全仓测试运行 688 项，685 项通过，3 项因符号链接条件跳过。",
+    "独立隔离运行 d7b0a57d-194f-43f3-b71f-6004710ced13 的宿主焊盘观测 SHA-256 b31536e29667b1639138b5ec2d11c201f74a0fa52c019f58393f986433de36f3；采集前后活动文档一致，进程退出码 0。69 个焊盘逐项对照为跨运行佐证。"
   ],
   "remaining_limits": [
-    "盘点只覆盖指定目录中可见的现有 .enet 和启动记录；不能断言软件无法导出 PCB2。两份原理图连接一致不能证明页级导出、PCB 物理连接、依赖闭包、同一权威修订或 DRC。",
-    "N1 进行中，A1 未通过，目标工程未迁移。"
+    "source_revision_verified、engineering_verified、migration_authorized 均为 false。N1 仍进行中，A1 未通过，目标工程未迁移。",
+    "本次 ENET 运行未同时采集宿主焊盘；另一隔离运行已验证模块成员 U1/H2 的 69 个焊盘。铜箔连通、DRC 和仿真均未运行；独立的权威保存修订仍未验证。H4 不属于 U1/H2 模块，仍是全板严格静态对照的缺口。"
   ],
   "research_basis": [
     "沿用 DocEDA 的分层表示思路，区分原始工件、宿主标识与拓扑投影。此处为证据归属和拓扑复现检查，未复现论文模型或评估抽取准确率。"
   ],
-  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/eda/m41-source-closure-input-v1.md"],
-  "evidence_refs": ["docs/progress/2026-12-21-M4.1-N1-RA6E2-EMITTED-BOUNDARY.md", "adapters/jlceda/src/published-enet-comparison.ts", "adapters/jlceda/src/enet-v2.ts", "scripts/start-m41-visible-readback.ps1"],
-  "next_goals": ["捕获独立绑定到 PCB2 的宿主原生 .enet，先核对实际板、文档、导出范围和回执，再逐网逐脚与两侧原件核对。", "建立器件库及引脚到焊盘的独立绑定，并完成来源修订检查。A1 通过后才进入目标工程迁移。"]
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-EMITTED-BOUNDARY.md",
+    "adapters/jlceda/src/published-enet-comparison.ts",
+    "adapters/jlceda/src/enet-v2.ts",
+    "scripts/start-m41-visible-readback.ps1",
+    "adapters/jlceda/src/source-snapshot.ts",
+    "adapters/jlceda/src/source-library-dependencies.ts",
+    "adapters/jlceda/src/source-correspondence.ts",
+    "scripts/m41_ra6e2_single_enet_replay.py",
+    "tests/test_m41_ra6e2_single_enet_replay.py",
+    "adapters/jlceda/src/pcb-enet-projection.ts",
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-PCB2-STATIC-PAIR.md",
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-H4-FOOTPRINT.md",
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts"
+  ],
+  "next_goals": [
+    "保留 H4 器件定义、候选封装与三个 PAD_NET 的间接证据，不提升实例声明。优先定位 H2 可独立核验的模型字节、来源及引用关系，并把 U1/H2 的跨运行佐证纳入来源门禁。",
+    "补齐选定模块的器件库、来源修订与引脚到焊盘的独立绑定；A1 通过后才写入隔离目标工程，并独立重开进行回读与 DRC 基线对照。"
+  ]
 }

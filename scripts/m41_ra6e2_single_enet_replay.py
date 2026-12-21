@@ -14,46 +14,60 @@ else:
 
 q = pair.q
 PCB3 = "ra6e2-single-pcb3-enet"
+PCB2 = "ra6e2-single-pcb2-enet"
 SCHEMATIC1 = "ra6e2-single-schematic1-p1-enet"
 CONTROLS = {
-    PCB3: ("pcb", pair.PCB, 3, "pcb/PCB3.epcb2", pair.BOARD, "Board1"),
+    PCB3: ("pcb", pair.PCB, 3, "pcb/PCB3.epcb2", pair.BOARD, "Board1", "PCB3"),
+    PCB2: ("pcb", "ea7c232c881335e0", 3, "pcb/PCB2.epcb2", "0d6fdceced7bb345",
+           "\u5730\u5947\u661fRA6E2", "PCB2"),
     SCHEMATIC1: ("schematic", "e6a2528e624140759706b28dea1a71e6", 1, "sch/Schematic1/P1.esch2",
-                 "0d6fdceced7bb345", "\u5730\u5947\u661fRA6E2"),
+                 "0d6fdceced7bb345", "\u5730\u5947\u661fRA6E2", "P1"),
 }
+PCB2_MANIFEST = "RA6E2-UI-Reopen.eprj3"
+PCB2_REVISION = "d3e28d2767293e7309f7768d3ac3e7eaf61640752782f1fb8b6f73d2eee3f39a"
+PCB2_RECEIPT = "dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a"
 SCHEMATIC1_COLLECTION = "cb80613e63c347e58ccbc447b4a65b2a"
 MIDDLE = ("active-tab", "export-sealed", "single-capture-returned")
 
 
 def verify(root, acquisition_path, operation):
     q.require(operation in CONTROLS, "Unknown RA6E2 single control")
-    side, doc, kind, relative, board_uuid, title = CONTROLS[operation]
+    side, doc, kind, relative, board_uuid, board_title, document_title = CONTROLS[operation]
     root, acquisition_path = q.checked_path(root), q.checked_path(acquisition_path)
     if os.name == "nt":
         q.require(root.drive.casefold() == acquisition_path.drive.casefold() == "d:", "RA6E2 evidence must be on D:")
+    native = operation == PCB2
+    receipt_sha = PCB2_RECEIPT if native else pair.ACQUISITION_SHA
+    revision = PCB2_REVISION if native else pair.REVISION
+    manifest_name = PCB2_MANIFEST if native else pair.MANIFEST
     raw_acquisition = q.read(acquisition_path)
-    q.require(q.digest(raw_acquisition) == pair.ACQUISITION_SHA, "Wrong pinned acquisition receipt digest")
+    q.require(q.digest(raw_acquisition) == receipt_sha, "Wrong pinned acquisition receipt digest")
     acquisition = q.parse(raw_acquisition)
-    q.require(acquisition["revision"] == pair.REVISION and acquisition["repository"] == "easyeda/easyeda-viewer",
-              "Wrong acquisition identity")
+    q.require(acquisition["revision"] == revision and (
+        acquisition.get("revision_kind") == "local-native-import-snapshot-manifest-not-upstream"
+        and q.sha(acquisition.get("native_archive_sha256")) if native else
+        acquisition.get("repository") == "easyeda/easyeda-viewer"), "Wrong acquisition identity")
     pinned = q.inventory([{key: row[key] for key in ("path", "bytes", "sha256")} for row in acquisition["files"]])
-    q.require(len(pinned) == 21, "Incomplete pinned acquisition inventory")
+    q.require(len(pinned) == (15 if native else 21), "Incomplete pinned acquisition inventory")
+    if native:
+        q.require(pinned[manifest_name.casefold()]["sha256"] == revision, "Native manifest revision mismatch")
     launch, process, _, window, session, events, inventory, log_hash, process_hash, pre_hash = q.stage(root, operation, MIDDLE)
     count = len(q.PREFIX) + len(MIDDLE) + len(q.SUFFIX)
     supervisor_hash = q.check_live_supervisor(root, launch, process, session, log_hash, process_hash, pre_hash, count)
     source, isolated = q.checked_path(Path(launch["source_root"])), root / "input" / "project"
-    q.require(launch["inventory_receipt_sha256"] == pair.ACQUISITION_SHA and Path(launch["source_inventory_path"]) == acquisition_path
+    q.require(launch["inventory_receipt_sha256"] == receipt_sha and Path(launch["source_inventory_path"]) == acquisition_path
               and root not in source.parents and source != root and source not in root.parents
               and q.inventory(q.snapshot(source)) == inventory == pinned and relative.casefold() in pinned, "Source or isolated inventory differs from pinned acquisition")
     project = launch["project_uuid"]
     q.require(q.sha(project) and q.digest(str(isolated).encode()) == project
               and type(window["pid"]) is int and window["side"] == side and window["document_uuid"] == doc
-              and window["board_uuid"] == board_uuid and launch["source_manifest_relative"] == window["manifest_name"] == pair.MANIFEST
+              and window["board_uuid"] == board_uuid and launch["source_manifest_relative"] == window["manifest_name"] == manifest_name
               and {"schematic_document_uuid", "pcb_document_uuid"}.isdisjoint(window), "Wrong single-control window or project scope")
 
-    manifest = q.parse(q.read(isolated / pair.MANIFEST))
+    manifest = q.parse(q.read(isolated / manifest_name))
     profile = manifest["profile"]
     board = profile["boards"][board_uuid]
-    q.require(manifest["format"] == "folder" and board["uuid"] == board_uuid and board["title"] == title,
+    q.require(manifest["format"] == "folder" and board["uuid"] == board_uuid and board["title"] == board_title,
               "Wrong manifest board binding")
     if side == "schematic":
         collection, page = profile["schematics"][SCHEMATIC1_COLLECTION], profile["sheets"][doc]
@@ -62,7 +76,8 @@ def verify(root, acquisition_path, operation):
                   and page["schematic_uuid"] == SCHEMATIC1_COLLECTION, "Wrong manifest schematic binding")
     else:
         pcb = profile["pcbs"][doc]
-        q.require(pcb["uuid"] == doc and pcb["board"] == board_uuid and pcb["title"] == "PCB3", "Wrong manifest PCB binding")
+        q.require(pcb["uuid"] == doc and pcb["board"] == board_uuid and pcb["title"] == document_title,
+                  "Wrong manifest PCB binding")
 
     select, seal, complete = events
     ids = pair.EVENT_KEYS
@@ -97,7 +112,7 @@ def verify(root, acquisition_path, operation):
               "Single ENET export seal mismatch")
     return {"schema_version": 1, "state": "observed-single-enet-consistent", "operation": operation, "side": side,
             "run_id": launch["run_id"], "host_session_id": session, "board_uuid": board_uuid, "document_uuid": doc,
-            "source_receipt_sha256": pair.ACQUISITION_SHA, "source_revision": pair.REVISION, "frozen_files": len(pinned),
+            "source_receipt_sha256": receipt_sha, "source_revision": revision, "frozen_files": len(pinned),
             "observed_event_count": count, "live_log_sha256": log_hash, "supervisor_receipt_sha256": supervisor_hash,
             "export": {"name": name, "bytes": size, "sha256": item["sha256"], **pair.enet_counts(raw, project)},
             "pad_observation": "not-run", "drc": "not-run", **dict.fromkeys(pair.GATES, False)}

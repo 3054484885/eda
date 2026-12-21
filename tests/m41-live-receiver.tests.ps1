@@ -43,4 +43,25 @@ foreach($lane in @(
         Reject { Read-M41LiveEvent (DocumentState $lane.operation $lane[$side] $lane.step $wrong) } 'Unexpected live document order'
     }
 }
-Write-Output '15 live receiver checks passed'
+function VisibleState([string]$ManifestName,[string]$ManifestSha,[string]$Document,[string]$Board) {
+    $hostSession='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    $run='bbbbbbbb-cccc-dddd-eeee-ffffffffffff'
+    $frame=[ordered]@{step='window-visible';run_id=$run;host_session_id=$hostSession;pid=1234;project_uuid='project-pcb2';
+        manifest_name=$ManifestName;manifest_sha256=$ManifestSha;side='pcb';document_uuid=$Document;board_uuid=$Board}
+    $state=State ($utf8.GetBytes((ConvertTo-Json -InputObject $frame -Compress)+"`n"))
+    $state.Peer=1234
+    $state.Launch=@{run_id=$run;project_uuid='project-pcb2';operation='ra6e2-single-pcb2-enet'}
+    $state.Session=$hostSession
+    $state.Steps=@('mode-query-started','mode-query-returned','doctor-started','doctor-returned','editor-started','window-visible')
+    for($i=0;$i -lt 5;$i++){$state.Events.Add(@{step=$state.Steps[$i]})}
+    return $state
+}
+$pcb2Manifest='d3e28d2767293e7309f7768d3ac3e7eaf61640752782f1fb8b6f73d2eee3f39a'
+$pcb2Doc='ea7c232c881335e0'
+$pcb2Board='0d6fdceced7bb345'
+$visible=Read-M41LiveEvent (VisibleState 'RA6E2-UI-Reopen.eprj3' $pcb2Manifest $pcb2Doc $pcb2Board)
+if($visible.side -cne 'pcb' -or $visible.document_uuid -cne $pcb2Doc -or $visible.board_uuid -cne $pcb2Board){throw 'Valid PCB2 visible identity was not accepted'}
+Reject { Read-M41LiveEvent (VisibleState 'RA6E2-UI-Reopen.eprj3' $pcb2Manifest '0826ab7fe62d4b7d' $pcb2Board) } 'RA6E2 single control did not bind the expected document'
+Reject { Read-M41LiveEvent (VisibleState 'RA6E2-UI-Reopen.eprj3' $pcb2Manifest $pcb2Doc 'bba5797d971f7fd8') } 'RA6E2 single control did not bind the expected document'
+Reject { Read-M41LiveEvent (VisibleState 'RA6E2.eprj3' $pcb2Manifest $pcb2Doc $pcb2Board) } 'Unexpected RA6E2 visible manifest'
+Write-Output '19 live receiver checks passed'
