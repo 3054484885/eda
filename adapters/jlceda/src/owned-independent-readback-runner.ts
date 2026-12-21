@@ -232,7 +232,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     const input:IndependentHostReadbackInput={schema_version:1,kind:'independent-host-readback',
       frozen_manifest_json:manifestBytes.toString('utf8'),scope,
       first:firstRun,second:secondRun,...firstSteps.steps,freeze,...secondSteps};
-    const verification=verifyIndependentHostReadback(input);
+    const verification=verifyIndependentHostReadback(input,postExitFiles);
     const inventory_audit:E5InventoryAudit={schema_version:1,kind:'e5-inventory-endpoints',
       input_sha256:computeReadbackPayloadSha256(input),observations};
     await report.writeFile(JSON.stringify({input,verification,inventory_audit,frozen_cbb_audit,source_input:sourceInput},null,2)+'\n','utf8');

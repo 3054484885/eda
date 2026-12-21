@@ -28,7 +28,7 @@ async function fixtureRoot(t, label) {
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const inventoryHash=files=>sha(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,b])=>({path,bytes:b.byteLength,sha256:sha(b)}))));
 
-const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
+const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-config',id:'sch/Main/Main.ecfg'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
 
 for (const scenario of ['consistent','missing-enet','first-export','first-close-exit','second-open','second-mutable-baseline','second-export','second-dispose','source-drift','source-unavailable']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
   const omitEnet=scenario==='missing-enet';

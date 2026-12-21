@@ -1,28 +1,39 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback } from '../build/independent-host-readback.js';
+import { computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, e5InventoryBoundaries, verifyE5InventoryAudit, verifyIndependentHostReadback } from '../build/independent-host-readback.js';
 
+const ordinaryConfigPath = 'sch/Main/Main.ecfg';
+const readLabels = ['saved_readback','independent_readback'];
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
 
 // Synthetic receipts and files only: this fixture does not run or emulate the EDA host.
-function syntheticChain({panels={},panelFiles={},blockSymbols={}}={}) {
+function syntheticChain({panels={},panelFiles={},blockSymbols={},cbbConfig,frozenSource}={}) {
   const first = {run_id:'saved-run',pid:201,process_started_ms:100,isolation_root:'D:\\fake\\run-a',project_root:'D:\\fake\\run-a\\project'};
   const second = {run_id:'fresh-run',pid:202,process_started_ms:120,isolation_root:'D:\\fake\\run-b',project_root:'D:\\fake\\run-b\\project'};
   const manifest_path = 'Untitled.eprj3';
-  const manifest = JSON.stringify({format:'folder',profile:{
+  const manifest = JSON.stringify({format:'folder',...(cbbConfig===undefined?{}:{cbb_project:true}),profile:{
     boards:{board:{uuid:'board'}}, schematics:{schematic:{uuid:'schematic',name:'Main',board:'board'}},
     sheets:{alpha:{uuid:'alpha',schematic_uuid:'schematic',title:'A'},beta:{uuid:'beta',schematic_uuid:'schematic',title:'B'}},
     pcbs:{layout:{uuid:'layout',title:'Board',board:'board'}}, panels, blockSymbols,
     simSchematics:{sim:{uuid:'sim',title:'Sim'}}, simulations:{sim1:{uuid:'sim1',simSchematic:'sim',title:'Case1',docType:8}},
   }});
-  const contents = {[manifest_path]:manifest, 'sch/Main/Main.ecfg':'schematic metadata', 'sch/Main/A.esch2':'first page',
+  const contents = {[manifest_path]:manifest, [ordinaryConfigPath]:'schematic metadata', 'sch/Main/A.esch2':'first page',
     'sch/Main/B.esch2':'second page', 'pcb/Board.epcb2':'layout', 'sch/Sim/Sim.ecfg':'simulation metadata',
     'sch/Sim/Case1.esch2':'simulation document', 'README.txt':'auxiliary file', ...panelFiles};
+  if (cbbConfig!==undefined) Object.assign(contents,{
+    [ordinaryConfigPath]:cbbConfig+source('SCH','schematic',{board:'board'}),
+    'sch/Main/A.esch2':source('SCH_PAGE','alpha',{title:'A',schematic:'schematic'}),
+    'sch/Main/B.esch2':source('SCH_PAGE','beta',{title:'B',schematic:'schematic'}),
+    'pcb/Board.epcb2':source('PCB','layout',{title:'Board',board:'board',parent:''}),
+    'sch/Sim/Sim.ecfg':source('SIMULATION_SCH','sim',{title:'Sim'}),
+    'sch/Sim/Case1.esch2':source('SIMULATION','sim1',{title:'Case1',simSchematic:'sim',docType:8}),
+  });
+  if (frozenSource) for (const [path,text] of Object.entries(contents)) frozenSource.set(path,Buffer.from(text));
   const files = Object.keys(contents).sort().map(path => ({path,bytes:Buffer.byteLength(contents[path]),sha256:sha(contents[path])}));
   const snapshot = {id:'frozen-1',scope:'complete-project',manifest_path,files};
   const scope = [ {kind:'manifest',id:manifest_path}, {kind:'inventory',id:'whole-tree'}, {kind:'enet',id:'board-export'},
-    {kind:'schematic-page',id:'sch/Main/A.esch2'}, {kind:'schematic-page',id:'sch/Main/B.esch2'}, {kind:'pcb-page',id:'pcb/Board.epcb2'},
+    {kind:'schematic-config',id:ordinaryConfigPath}, {kind:'schematic-page',id:'sch/Main/A.esch2'}, {kind:'schematic-page',id:'sch/Main/B.esch2'}, {kind:'pcb-page',id:'pcb/Board.epcb2'},
     {kind:'simulation-file',id:'sch/Sim/Sim.ecfg'}, {kind:'simulation-file',id:'sch/Sim/Case1.esch2'}, ...Object.keys(panelFiles).map(id=>({kind:'panel-file',id})) ];
   const artifacts = scope.map(({kind,id})=>({kind,id,state:'observed',comparison_sha256:kind==='enet'?sha('canonical comparison netlist'):
     kind==='inventory'?sha(JSON.stringify(files)):sha(contents[id])}));
@@ -71,7 +82,7 @@ test('synthetic lifecycle binds all declared artifacts to the post-exit frozen c
   const outcome=verifyIndependentHostReadback(input);
   assert.equal(outcome.state,'consistent-receipts',JSON.stringify(outcome.issues));
   assert.deepEqual(outcome.issues,[]);
-  assert.deepEqual(outcome.counts,{expected:8,saved_observed:8,reopened_observed:8,matched:8});
+  assert.deepEqual(outcome.counts,{expected:9,saved_observed:9,reopened_observed:9,matched:9});
   assert.equal(outcome.authority,'structural-receipt-correlation-only');
   assert.equal(outcome.source_authenticated,false);
   assert.equal(outcome.engineering_verified,false);
@@ -139,7 +150,7 @@ function resealRead(input,label) {
 test('mapped panel bytes count as a separate file without granting host or electrical authority',()=>{
   const outcome=verifyIndependentHostReadback(panelChain());
   assert.equal(outcome.state,'consistent-receipts',JSON.stringify(outcome.issues));
-  assert.deepEqual(outcome.counts,{expected:9,saved_observed:9,reopened_observed:9,matched:9});
+  assert.deepEqual(outcome.counts,{expected:10,saved_observed:10,reopened_observed:10,matched:10});
   assert.equal(outcome.authority,'structural-receipt-correlation-only');
   assert.equal(outcome.source_authenticated,false);
   assert.equal(outcome.engineering_verified,false);
@@ -177,4 +188,81 @@ for (const [description,code,makeInput] of [
   assert.equal(outcome.state,'blocked');
   assert.ok(outcome.issues.some(issue=>issue.code===code),JSON.stringify(outcome.issues));
   assert.equal(outcome.issues.some(issue=>issue.code==='artifact-payload-digest-mismatch'||issue.code==='receipt-digest-mismatch'),false);
+});
+
+function assertScopeBlocked(input,code,frozenSource) {
+  const outcome=verifyIndependentHostReadback(input,frozenSource);
+  assert.equal(outcome.state,'blocked');
+  assert.ok(outcome.issues.some(issue=>issue.code===code),JSON.stringify(outcome.issues));
+  assert.equal(outcome.issues.some(issue=>issue.code==='artifact-payload-digest-mismatch'||issue.code==='receipt-digest-mismatch'),false);
+}
+
+test('ordinary schematic config is required even when both receipts and caller scope agree to omit it',()=>{
+  const input=syntheticChain();
+  removeScope(input,ordinaryConfigPath);
+  for (const label of readLabels) resealRead(input,label);
+  assertScopeBlocked(input,'artifact-file-scope-mismatch');
+});
+
+for (const label of readLabels) test(`${label} must independently account for the ordinary schematic config`,()=>{
+  const input=syntheticChain();
+  input[label].artifacts=input[label].artifacts.filter(row=>row.id!==ordinaryConfigPath);
+  resealRead(input,label);
+  assertScopeBlocked(input,'artifact-coverage-incomplete');
+});
+
+test('agreement on an unrelated schematic config digest does not bind it to the freeze',()=>{
+  const input=syntheticChain();
+  for (const label of readLabels) {
+    input[label].artifacts.find(row=>row.id===ordinaryConfigPath).comparison_sha256=sha('unrelated config');
+    resealRead(input,label);
+  }
+  assertScopeBlocked(input,'artifact-frozen-binding-mismatch');
+});
+
+const docRow=(type,data,fields={})=>JSON.stringify({type,...fields})+'||'+JSON.stringify(data)+'|\n';
+const source=(docType,uuid,meta,revision={})=>docRow('DOCHEAD',{docType,uuid,client:'c',...revision})+
+  docRow('META',meta,{id:'META',ticket:1});
+function cbbChain({embeddedId='symbol'}={}) {
+  const frozenSource=new Map();
+  const revision={version:'10',updateTime:10};
+  const meta={title:'Main',docType:17,source:''};
+  const input=syntheticChain({frozenSource,blockSymbols:{symbol:{uuid:'symbol',...revision,...meta}},
+    cbbConfig:source('SYMBOL',embeddedId,meta,revision)});
+  return {input,frozenSource};
+}
+
+test('CBB scope is admitted only with matching frozen bytes and remains structural',()=>{
+  const {input,frozenSource}=cbbChain();
+  const outcome=verifyIndependentHostReadback(input,frozenSource);
+  assert.equal(outcome.state,'consistent-receipts',JSON.stringify(outcome.issues));
+  assert.deepEqual(outcome.counts,{expected:9,saved_observed:9,reopened_observed:9,matched:9});
+  assert.equal(outcome.authority,'structural-receipt-correlation-only');
+  assert.equal(outcome.source_authenticated,false);
+  assert.equal(outcome.engineering_verified,false);
+
+  const audit={schema_version:1,kind:'e5-inventory-endpoints',input_sha256:computeReadbackPayloadSha256(input),
+    observations:e5InventoryBoundaries.map((boundary,i)=>({boundary,snapshot:i<2?input.freeze.snapshot:input.reopen.input_snapshot}))};
+  assert.equal(verifyE5InventoryAudit(input,audit,frozenSource),true);
+  assert.equal(verifyE5InventoryAudit(input,audit),false);
+  assertScopeBlocked(input,'manifest-file-scope-unverified');
+});
+
+test('CBB checkpoint rejects a partial byte inventory or even equal-size changed config bytes',()=>{
+  const {input,frozenSource}=cbbChain();
+  const partial=new Map(frozenSource);
+  partial.delete('README.txt');
+  assertScopeBlocked(input,'manifest-file-scope-unverified',partial);
+
+  const oldConfig=frozenSource.get(ordinaryConfigPath);
+  const altered=Buffer.from(oldConfig.toString().replace('"uuid":"symbol"','"uuid":"tamper"'));
+  assert.equal(altered.length,oldConfig.length);
+  assert.notDeepEqual(altered,oldConfig);
+  const tampered=new Map(frozenSource).set(ordinaryConfigPath,altered);
+  assertScopeBlocked(input,'manifest-file-scope-unverified',tampered);
+});
+
+test('CBB checkpoint rejects mismatched embedded identity even when every byte digest matches',()=>{
+  const {input,frozenSource}=cbbChain({embeddedId:'tamper'});
+  assertScopeBlocked(input,'manifest-file-scope-unverified',frozenSource);
 });

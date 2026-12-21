@@ -1,10 +1,11 @@
 import {createHash} from 'node:crypto';
 import {win32} from 'node:path';
 import {parseEnvelope} from './probe.js';
+import {auditFrozenCbbBlocks} from './source-project.js';
 
 // A projection from independently captured supervisor and host records. This
 // verifier does not capture processes, authenticate receipt writers or issue A1.
-const kinds = ['manifest', 'inventory', 'schematic-page', 'pcb-page', 'panel-file', 'simulation-file', 'enet'] as const;
+const kinds = ['manifest', 'inventory', 'schematic-config', 'schematic-page', 'pcb-page', 'panel-file', 'simulation-file', 'enet'] as const;
 export type E5ArtifactKind = typeof kinds[number];
 export type E5ArtifactScope = {kind:E5ArtifactKind; id:string};
 type FileRow = {path:string; bytes:number; sha256:string};
@@ -69,9 +70,9 @@ export const e5InventoryBoundaries = ['first-export', 'first-close-exit', 'secon
 export type E5InventoryObservation = {boundary:typeof e5InventoryBoundaries[number]; snapshot:Snapshot};
 export type E5InventoryAudit = {schema_version:1; kind:'e5-inventory-endpoints'; input_sha256:string; observations:E5InventoryObservation[]};
 
-export function verifyE5InventoryAudit(input:IndependentHostReadbackInput, value:unknown):boolean {
+export function verifyE5InventoryAudit(input:IndependentHostReadbackInput, value:unknown, frozenSource?:ReadonlyMap<string,Buffer>):boolean {
   try {
-    if (verifyIndependentHostReadback(input).state !== 'consistent-receipts') return false;
+    if (verifyIndependentHostReadback(input,frozenSource).state !== 'consistent-receipts') return false;
     const audit = record(value);
     if (audit.schema_version !== 1 || audit.kind !== 'e5-inventory-endpoints' ||
         audit.input_sha256 !== computeReadbackPayloadSha256(input) ||
@@ -91,7 +92,7 @@ export function computeIndependentReadbackReceiptSha256(receipt:Record<string,un
   const {receipt_sha256:_ignored, ...payload} = receipt;
   return computeReadbackPayloadSha256(payload);
 }
-const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<string,FileRow>) => {
+const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<string,FileRow>, inventorySha256:string, frozenSource?:ReadonlyMap<string,Buffer>) => {
   const entry = rows.get(manifestPath);
   if (!entry || manifestJson.length > 16*1024*1024 || Buffer.byteLength(manifestJson,'utf8') !== entry.bytes || sha256(manifestJson) !== entry.sha256)
     throw new Error('Manifest bytes do not match frozen inventory');
@@ -114,7 +115,9 @@ const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<st
     if (typeof value !== 'string' || !segment(value)) throw new Error('Invalid manifest document path');
     return value;
   };
-  if (Object.keys(map('blockSymbols',true)).length) throw new Error('Unsupported design scope');
+  if (Object.keys(map('blockSymbols',true)).length &&
+      (!frozenSource || auditFrozenCbbBlocks(manifestPath,frozenSource,inventorySha256).status !== 'observed-excluded'))
+    throw new Error('Frozen CBB identity unverified');
   const result:E5ArtifactScope[] = [{kind:'manifest',id:manifestPath}];
   const paths = new Set([manifestPath.toLowerCase()]);
   const add = (path:string,kind?:E5ArtifactKind) => {
@@ -127,7 +130,7 @@ const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<st
   for (const [uuid,row] of entries('schematics')) {
     const group = name(row.name);
     schematics.set(uuid,group);
-    add(`sch/${group}/${group}.ecfg`);
+    add(`sch/${group}/${group}.ecfg`,'schematic-config');
   }
   for (const [,row] of entries('sheets')) {
     const group = token(row.schematic_uuid) ? schematics.get(row.schematic_uuid) : undefined;
@@ -154,7 +157,7 @@ const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<st
   return result;
 };
 
-export function verifyIndependentHostReadback(input:unknown) {
+export function verifyIndependentHostReadback(input:unknown, frozenSource?:ReadonlyMap<string,Buffer>) {
   const issues:Array<{code:string; locator:string}> = [];
   const guard = (condition:unknown, code:string, locator:string) => {if (!condition) issues.push({code, locator});};
   const data = record(input);
@@ -231,16 +234,16 @@ export function verifyIndependentHostReadback(input:unknown) {
     const singleton = kind === 'manifest' || kind === 'inventory' || kind === 'enet';
     guard(singleton ? count === 1 : count > 0,'artifact-scope-incomplete',`/scope/${kind}`);
   }
+  const inventorySha256 = sha256(JSON.stringify([...frozen.rows.values()].sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
   let expectedFiles:E5ArtifactScope[]|undefined;
   try {
     if (typeof frozen.snap.manifest_path === 'string' && typeof data.frozen_manifest_json === 'string')
-      expectedFiles = fileScope(frozen.snap.manifest_path,data.frozen_manifest_json,frozen.rows);
+      expectedFiles = fileScope(frozen.snap.manifest_path,data.frozen_manifest_json,frozen.rows,inventorySha256,frozenSource);
   } catch { /* Invalid, missing or unsupported scope always blocks. */ }
   guard(expectedFiles !== undefined,'manifest-file-scope-unverified','/freeze/snapshot');
   const fileRows = scopeRows.filter(row => row.kind !== 'inventory' && row.kind !== 'enet');
   if (expectedFiles) guard(expectedFiles.length === fileRows.length && expectedFiles.every(row => scope.has(key(row.kind,row.id))),
     'artifact-file-scope-mismatch','/scope');
-  const inventorySha256 = sha256(JSON.stringify([...frozen.rows.values()].sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
   const baseline = new Map<string,string>();
   const counts = {expected:scope.size, saved_observed:0, reopened_observed:0, matched:0};
   for (const label of ['saved_readback','independent_readback'] as const) {
