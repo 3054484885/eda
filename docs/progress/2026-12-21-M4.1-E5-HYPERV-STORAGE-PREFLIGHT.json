@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-HYPERV-STORAGE-PREFLIGHT",
+  "title": "为独立测试机增加只读磁盘存放预检",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 的 E5 宿主前提：对明确指定的关机 Hyper-V 测试机查询宿主侧存储配置；不进行 EDA 运行与迁移。",
+  "work_completed": ["新增按确切虚拟机标识运行的只读预检，检查宿主 D 盘、配置目录、附盘及父盘链；既有检查点、联网配置、无法核实的设备或路径会拒绝。回执始终不授予启动。", "整理了管理员可执行的只读命令及报告范围。"],
+  "problems": ["本机会话读取 Hyper-V 虚拟机清单仍返回权限不足。此前独立桌面测试仅验证窗口归属，不能约束未知文件写入，也不能验证单实例转发。"],
+  "solutions": ["把获取宿主磁盘配置证据与启动权限分开。保持 E5_HOST_ISOLATION_UNVERIFIED，未修改真实驱动，不用启动嘉立创来探测未知写入。"],
+  "validation": ["9 项 PowerShell 模拟用例通过：完整 D 盘父盘链，以及 C 盘父链、父链成环、检查点、运行中、网络连接、权限拒绝、直通盘、挂载 ISO 的拒绝。实际只读调用在 vm_identity 阶段被 Hyper-V 权限拒绝，退出 1，launch_authorized=false。临时夹具仅写 D 盘，执行后核对无残留。", "项目 Python unittest discover 回归进程退出 0；宿主脚本行为另由上述 PowerShell 用例覆盖。"],
+  "remaining_limits": ["未取得真实测试虚拟机配置，未检查来宾目录、可写宿主共享或运行时写入，也未运行真实宿主、保存、独立重开、DRC 或迁移。"],
+  "research_basis": ["此节点是宿主接入验收。沿用 M4.1 的观测与授权分离；不把操作系统配置验证归因于 PCB 或检索论文。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["scripts/m41-hyperv-storage-preflight.ps1", "tests/m41-hyperv-storage-preflight.tests.ps1", "docs/eda/m41-hyperv-preflight.md", "docs/progress/2026-12-21-M4.1-N1-E5-ALTERNATE-DESKTOP.md"],
+  "next_goals": ["由有读取权限的会话对指定专用测试机出具实测回执，验查宿主共享与来宾写入，再以合成工程验证隔离保存、关闭和独立重开。"]
+}
