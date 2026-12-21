@@ -94,7 +94,9 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
   // Simulation documents are identity-scanned and retained as excluded evidence in
   // both strict and scoped observations. They never enter board-level bindings or
   // netlist correspondence. Unknown profile sections still fail closed.
-  if(Object.hasOwn(profile,'blockSymbols')&&(!object(profile.blockSymbols)||Object.keys(profile.blockSymbols).length>0)) throw new Error('Unsupported profile section blockSymbols');
+  const blockSymbols=Object.hasOwn(profile,'blockSymbols')?profile.blockSymbols:{};
+  if(!object(blockSymbols)||(Object.keys(blockSymbols).length>0&&(!scoped||manifest.cbb_project!==true)))
+    throw new Error('Unsupported profile section blockSymbols');
   const boards=map('boards'),schematics=map('schematics'),sheets=map('sheets'),pcbs=map('pcbs'),panels=map('panels');
   const groups=Object.hasOwn(profile,'simSchematics')?map('simSchematics'):{};
   const pages=Object.hasOwn(profile,'simulations')?map('simulations'):{};
@@ -173,6 +175,29 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     }
     return {...entry,observation};
   });
+  // A native CBB symbol shares the .ecfg with the SCH document. Bind the
+  // manifest entry to this specific embedded document, without using its atoms
+  // as board, pin, model or geometry evidence.
+  const excludedBlockSymbols=Object.entries(blockSymbols).map(([uuid,value])=>{
+    const entry=validateEntry(uuid,value),title=safeSegment(entry.title);
+    remember(uuid);
+    if(entry.docType!==17||entry.source!==''||Object.hasOwn(entry,'board')) throw new Error('Unsupported CBB block symbol profile');
+    const matches=bindings.flatMap(binding=>binding.observation.documents.filter(d=>d.uuid===uuid).map(doc=>({binding,doc})));
+    const match=matches[0];
+    if(matches.length!==1||!match||match.binding.doc_type!=='SCH'||match.doc.doc_type!=='SYMBOL')
+      throw new Error('CBB block symbol requires one exact embedded SCH config document');
+    const metadata=match.doc.atoms.filter(a=>a.type==='META'&&!a.deleted),meta=metadata[0];
+    if(metadata.length!==1||!meta||meta.id!=='META'||meta.data?.title!==title||meta.data?.docType!==17||meta.data?.source!==entry.source)
+      throw new Error('CBB block symbol META mismatch');
+    for(const field of ['version','updateTime'] as const){
+      if((typeof entry[field]!=='string'&&typeof entry[field]!=='number')||match.doc.header[field]!==entry[field])
+        throw new Error('CBB block symbol revision field mismatch: '+field);
+    }
+    const {path,observation}=match.binding;
+    return {path,doc_type:'SYMBOL',uuid,board:null,parent:null,reason:'cbb-block-symbol-not-analyzed' as const,
+      manifest_title:title,manifest_doc_type:17,head_line:match.doc.start_line,meta_line:meta.line,
+      bytes:observation.source.bytes,sha256:observation.source.sha256};
+  });
   const excluded=exclusions.map(({title,simType,...entry})=>{
     try {
       const bytes=files.get(entry.path);
@@ -213,7 +238,7 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
   const revisionWitness=buildSourceRevisionWitness({manifest_path:manifestPath,manifest_sha256:manifestSha,inventory,inventory_sha256:sha(Buffer.from(JSON.stringify(inventory))),bindings:revisionBindings,
     ...(witnessOptions.project_uuid===undefined?{}:{project_uuid:witnessOptions.project_uuid}),
     ...(witnessOptions.enet===undefined?{}:{enet:witnessOptions.enet})});
-  return {manifest_path:manifestPath,manifest,excluded,revision_witness:revisionWitness,
+  return {manifest_path:manifestPath,manifest,excluded:[...excluded,...excludedBlockSymbols],revision_witness:revisionWitness,
     inventory,
     bindings,auxiliary_files:auxiliary.sort(),
     summary:{files:files.size,bytes:total,bound_documents:bindings.length,

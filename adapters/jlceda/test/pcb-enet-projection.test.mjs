@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {basename, dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observePcbEnetProjection} from '../build/pcb-enet-projection.js';
 
@@ -21,7 +26,7 @@ function fixture({nets=['GND','GND'], extra='', extraPad='', library=true, numbe
     pinInfoMap:{[number]:{number,name:'GND',net}}}},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}};
   const project=observeProjectReadOnly('design.eprj3',files,{project_uuid:'host'});
   const run=(given=scope, bytes=Buffer.from(JSON.stringify(enet)))=>observePcbEnetProjection(project,bytes,given);
-  return {enet,run,endpoint:()=>run().components[0].endpoints[0]};
+  return {files,enet,run,endpoint:()=>run().components[0].endpoints[0]};
 }
 
 test('PCB needs no Symbol claim and retains every agreeing physical pad and its exact locator',()=>{
@@ -127,4 +132,29 @@ test('an unnumbered template pad prevents an apparently complete same-number gro
   assert.deepEqual(component.endpoints[0].physical_pads.map(p=>p.local_pad_id),['p1','p2']);
   assert.equal(component.endpoints[0].state,'source-pad-coverage-unknown');
   assert.equal(component.endpoints[0].agreed_declared_net,null);
+});
+
+test('D-only PCB projection CLI binds explicit project and document, and rejects without a report on mismatch',async t=>{
+  if(process.platform!=='win32') return t.skip('Windows D-only CLI');
+  const parent=await realpath(tmpdir());
+  assert.match(parent,/^D:[\\/]/i);
+  const root=await mkdtemp(join(parent,'pcb-enet-projection-'));
+  t.after(async()=>{const actual=await realpath(root);assert.equal(dirname(actual),parent);assert.match(basename(actual),/^pcb-enet-projection-/u);await rm(actual,{recursive:true,force:true});});
+  const project=join(root,'project');
+  const f=fixture();
+  for(const [path,bytes] of f.files){const target=join(project,path);await mkdir(dirname(target),{recursive:true});await writeFile(target,bytes);}
+  const enet=join(root,'input.enet');await writeFile(enet,JSON.stringify(f.enet));
+  const cli=fileURLToPath(new URL('../build/source-project-cli.js',import.meta.url));
+  const args=['--manifest',join(project,'design.eprj3'),'--analysis','pcb-enet-projection','--enet',enet,'--board','b','--source-document','c'];
+  const run=(options,output)=>spawnSync(process.execPath,[cli,...options,'--output',output],{encoding:'utf8',windowsHide:true});
+  const output=join(root,'pass.json'),bad=join(root,'reject.json');
+  const ok=run([...args,'--expected-project-id','host'],output);
+  assert.equal(ok.status,0,ok.stderr);
+  const report=JSON.parse(await readFile(output,'utf8'));
+  assert.equal(report.summary.exact_physical_pad_count,2);
+  assert.equal(report.verification.same_revision,'requires-independent-evidence');
+  assert.match(run(args,bad).stderr,/Explicit expected project ID/u);
+  assert.match(run([...args,'--expected-project-id','wrong'],bad).stderr,/PCB ENET project does not match/u);
+  assert.match(run([...args.slice(0,-1),'wrong','--expected-project-id','host'],bad).stderr,/PCB document does not belong/u);
+  await assert.rejects(readFile(bad),{code:'ENOENT'});
 });

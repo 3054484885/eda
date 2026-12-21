@@ -32,7 +32,7 @@ function fixture(edit = () => {}) {
     [simulationPath, source('SIMULATION', 't', {title: 'Transient', simSchematic: 'g', docType: 8}, simPrefix)],
     ['notes.md', Buffer.from('Ancillary file')],
   ]);
-  edit(manifest.profile, files);
+  edit(manifest.profile, files, manifest);
   files.set(manifestPath, Buffer.from(JSON.stringify(manifest)));
   return files;
 }
@@ -116,4 +116,48 @@ test('scoped observation rejects incomplete coverage and a second primary DOCHEA
     'extra SCH_PAGE with another UUID before expected simulation': (_p, f) => f.set(simulationPath, Buffer.concat([Buffer.from(head('SCH_PAGE', 'extra')), f.get(simulationPath)])),
   };
   for (const [label, edit] of Object.entries(cases)) assert.throws(() => observe(edit), undefined, label);
+});
+
+const schConfigPath = 'sch/Main/Main.ecfg';
+const cbbSource = (uuid, {title = 'Main', version = '10', updateTime = 10, docType = 17} = {}) =>
+  row('DOCHEAD', {docType: 'SYMBOL', uuid, client: 'c', version, updateTime}) + meta({title, docType, source: ''});
+function cbbFixture(edit = () => {}) {
+  return fixture((profile, files, manifest) => {
+    manifest.cbb_project = true;
+    profile.blockSymbols = {sym: {uuid: 'sym', title: 'Main', docType: 17, source: '', version: '10', updateTime: 10}};
+    files.set(schConfigPath, Buffer.concat([Buffer.from(cbbSource('sym')), files.get(schConfigPath)]));
+    edit(profile, files, manifest);
+  });
+}
+
+test('scoped CBB observation binds the excluded symbol to its shared config bytes', () => {
+  const files = cbbFixture((p, f) => { delete p.pcbs.f; f.delete(freePcbPath); });
+  const report = observeProjectReadOnly(manifestPath, files);
+  assert.equal(report.revision_witness.manifest.sha256, hash(files.get(manifestPath)));
+  assert.deepEqual(report.bindings.map(b => b.uuid).sort(), ['c', 'p', 's']);
+  assert.deepEqual(report.excluded_design_files.find(b => b.uuid === 'sym'), {
+    path: schConfigPath, doc_type: 'SYMBOL', uuid: 'sym', board: null, parent: null,
+    reason: 'cbb-block-symbol-not-analyzed', manifest_title: 'Main', manifest_doc_type: 17,
+    head_line: 1, meta_line: 2, bytes: files.get(schConfigPath).length, sha256: hash(files.get(schConfigPath)),
+  });
+  assert.equal(report.inventory.filter(entry => entry.path === schConfigPath).length, 1);
+  assert.equal(report.summary.electrical_verification, 'not-run');
+  assert.throws(() => observeProject(manifestPath, files), /Unsupported profile section blockSymbols/);
+});
+
+test('scoped CBB observation rejects ambiguous and malformed symbol bindings', () => {
+  const cases = [
+    [(_p, _f, m) => { m.cbb_project = 1; }, /Unsupported profile section blockSymbols/],
+    [p => { p.blockSymbols = []; }, /Unsupported profile section blockSymbols/],
+    [p => { p.blockSymbols.sym.uuid = 'other'; }, /Profile key\/UUID mismatch/],
+    [p => { p.blockSymbols.sym.docType = 16; }, /Unsupported CBB block symbol profile/],
+    [p => { p.blockSymbols.sym.source = 'external'; }, /Unsupported CBB block symbol profile/],
+    [p => { p.blockSymbols.s = {...p.blockSymbols.sym, uuid: 's'}; }, /Duplicate primary project UUID/],
+    [(_p, f) => f.set(schConfigPath, source('SCH', 's', {board: 'b'})), /requires one exact embedded SCH config document/],
+    [(_p, f) => f.set('pcb/Board.epcb2', Buffer.concat([Buffer.from(cbbSource('sym')), f.get('pcb/Board.epcb2')])), /requires one exact embedded SCH config document/],
+    [p => { p.blockSymbols.sym.title = 'Other'; }, /META mismatch/],
+    [p => { p.blockSymbols.sym.version = '11'; }, /revision field mismatch: version/],
+    [(_p, f) => f.set('sch/Main/Extra.ecfg', Buffer.from(cbbSource('extra'))), /Unmapped project design file/],
+  ];
+  for (const [edit, pattern] of cases) assert.throws(() => observeProjectReadOnly(manifestPath, cbbFixture(edit)), pattern);
 });
