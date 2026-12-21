@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RA6E2-PCB2-STATIC-PAIR",
+  "title": "RA6E2：另存副本 PCB2 与原理图网表对账",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1 来源侧；复用嘉立创 EDA 专业版 4.1.128 原生另存重开副本和实机取回的原理图 ENET，核查 PCB2 静态网名声明；不执行迁移。",
+  "work_completed": [
+    "逐项核对被冻结的 15 个文件及原理图 ENET 的摘要和工程 ID。使用独立的 PCB2 源文档和 P1 活动时导出的项目级 ENET，两侧各观察到 35 个器件。先对齐显式 Unique ID、位号、Device、Footprint，再按精确号码比较导出网名与 PCB 实例的 PAD_NET 声明。",
+    "34 个器件的身份字段一致；这 34 个器件中 165 个号码的网名与单个焊盘相同、2 个号码与多个物理焊盘相同、3 个号码没有原理图网名。其中 USB1 为 3 和 9，LDO1 为 4。身份未闭合的一个器件（gge6）单列，未进入端点对账。"
+  ],
+  "problems": [
+    "原始完整工程的解析器仍拒绝 4 个未登记的仿真文件。诊断只在内存中排除这四个文件，原清单和冻结副本仍保留全部原件。",
+    "隔离宿主两次原生树自动定位均未发出 PCB 文件请求。21c 定位时观测到板和 PCB2 的标题节点，但原理图页未找到，随后进程退出码 134、无残余进程且未产出退出后清单；21d 没有观测到预期标签，退出码 0 且原件与隔离副本各 15 文件无差异。两次都不能判定 PCB 的 File API 成败。"
+  ],
+  "solutions": [
+    "保留通过正常界面打开过 P1 和 PCB2 的证据，改从已保存工程源文件做可重复的对照。未将静态声明标成宿主 PCB ENET；缺失网名保留未知，不推断 NC。",
+    "移除未通过实机验证的临时 DOM 定位代码以及它单独生成的编译文件。GitHub 仅发布聚合结果与方法；不上载原始工程、网表和运行目录。"
+  ],
+  "validation": [
+    "冻结回执 SHA-256 dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a；原理图 ENET SHA-256 975c54fc32245479a6d7aa319f4c8cdbb2ac1b5b6b41945f754e5b45be6404cf；PCB2 源 SHA-256 fd1104389f09c0edb541475cbee62b15261ee6513e877418023ee1bdc0661e03。对照输入为 173 个导出引脚和 172 个静态物理焊盘，不把两种计数当成一一对应。",
+    "本地对账 JSON SHA-256 951d2d9120eb86834df7471ee33109057fff9c6660becec38cb9598486df2c46。21c 运行 72177234-a242-47bd-95d6-a9a26877d700；21d 运行 b7431347-7c34-4465-9d8f-dbb6ad7f0daa。发布只改进度记录，未修改正式实现。"
+  ],
+  "remaining_limits": [
+    "对照结果是两类来源在显式标识和编号上的一致性，不证明原理图与 PCB 来自同一权威保存修订，也不构成独立 PIN 到 PAD 映射。未取得 PCB2 ENET，未闭合页范围、完整库/3D 依赖、模块边界，未执行 DRC 或仿真。",
+    "A1 未通过，来源修订、工程正确性及迁移授权均为 false。RA6E2 是互操作样板，不是四层电源正式案例。"
+  ],
+  "research_basis": [
+    "沿用架构对 DocEDA 的证据层区分：图面、原生文件、静态拓扑和物理端点分别保留来源。此次是工程协议对照，未复现论文模型，也未测量识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-A1-RA6E2-NATIVE-TREE.md",
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-NATIVE-ENET-FILE.md",
+    "adapters/jlceda/src/source-correspondence.ts"
+  ],
+  "next_goals": [
+    "先查清 gge6 的封装字段及三个空网名的原始声明。独立获取 PCB2 活动身份和宿主输出时，优先复用实际另存重开及原生界面方案，验证前后文档身份；不用界面定位失败推定 API 不支持。",
+    "继续查证同一次保存、独立引脚映射及依赖和边界，满足 A1 后才进入目标项目迁移。"
+  ]
+}
