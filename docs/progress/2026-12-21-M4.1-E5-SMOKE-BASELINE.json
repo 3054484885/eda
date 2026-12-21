@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-SMOKE-BASELINE",
+  "title": "固定双电阻工程作为独立宿主回读正对照",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 E5：为嘉立创 EDA 专业版 4.1.128 的隔离宿主准备已存在的非空 SCH/PCB 正对照；本次只读现有 4.1.117 样本。",
+  "work_completed": [
+    "选择 PCB 烟测留存的本地新建双电阻工程。工程来自历史 Source API 实验，使用本机系统库两个 C25744，经导入 PCB、布线、保存及 CLI 会话重开；不是通过公开整板截取的模块。独立代理核对了样本来源、文件范围与历史记录。",
+    "用 TypeScript inventory 与 observeProjectReadOnly 读取同一个内存文件集：8 文件、258464 字节、6 个绑定文档、0 项被排除的设计文件。完整清单按相对路径 UTF-16 字典序排列，每行依次为 path、bytes、sha256，对紧凑 JSON 的 UTF-8 字节计算 SHA-256：5a014fb99d43bbf709d754b7d0b19aa36d95803e8487226f37217f9eb14a90d0。",
+    "固定正对照：绑定的 Schematic2/P1 与 PCB1 均有非空内容；原理图 MID 线段从 (120,100) 到 (280,100)；历史 Source 几何与 Protel2 网表均将 MID 绑定至 R1-2、R2-1。当前 PCB 两个 PAD_NET 分别对应 R1 焊盘 2 与 R2 焊盘 1；同名顶层线段从 (57.2,-219.5) 到 (123.2,-219.5)，宽 10 mil。"
+  ],
+  "problems": ["空模板无法验证跨文件、跨进程后仍保留真实网端点及走线；4.1.117 的历史会话重开没有足够的进程身份证据，也没有验证 4.1.128 的桌面及写入隔离。"],
+  "solutions": ["复用现存完整工程目录，基线包含清单及全部同级设计文件；将文件身份、可读的拓扑、历史宿主观测分开记录。4.1.128 的启动门禁保持关闭。"],
+  "validation": [
+    "样本位于本地工作区 research/experiments/pcb-smoke-v4117/AI Agent Test 20261207。清单 SHA-256 c4d41839046583dfc723d14ab5c2e4d122c3fb793aa5b588035bd11c3f5067f7；SCH f91b957c52650f69478c66fbd6b0fb8a3a4f1f5aa030e2b6107df5231eb7cb37 与原理图历史记录相同；PCB d45204d093bc6dcadf6d9ce8f9377aad6512b465edda143c1332c56a75fa7bf9，历史 PCB 报告没有文件摘要，仅能对照端点及几何。",
+    "原始记录定位：sch/Schematic2/P1.esch2:215；pcb/PCB1.epcb2:217、221、224、227、230。本地历史记录：docs/eda/eprj3-roundtrip-result.md 与 docs/eda/pcb-smoke-test-v4117.md。",
+    "本轮真实宿主启动、显式保存、关闭、独立进程重开、宿主 pin-net/pin-pad 回读与 DRC 均为 0 次。未创建样本副本、运行日志或临时工件。只公开基线摘要和复验条件；包含系统库内容的原始工程保留在本地。"
+  ],
+  "remaining_limits": ["静态文件声明无法证明实际铜连通及宿主回读。历史 4.1.117 证据不能代替当前隔离证明或 4.1.128 验收。双电阻是受控正对照，外侧引脚刻意不接；它不能替代 A1 真实来源模块、四层电源样本或工程验收。"],
+  "research_basis": ["按总规划保留 DocEDA 启发的文件、拓扑和定位关联；这个工作包是宿主接入对照，没有复现论文模型，也没有评估检索或 AI 准确率。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/project-inventory.ts", "adapters/jlceda/src/source-project.ts", "adapters/jlceda/src/real-independent-readback-driver.ts"],
+  "next_goals": [
+    "先实证独立宿主不会转发请求或抢占办公桌面，并核对主进程、子进程及运行数据的写入边界都在 D 盘；在此之前不启动。",
+    "隔离通过后仅操作完整 D 盘副本：比对起始清单、确认显式保存和关闭、见证原进程退出，再用不同进程出生身份重开。比较保存后和重开时的完整工件与修订、两侧 R1-2/R2-1、MID 走线与层；独立记录 DRC 是否执行、规则和结果，并核对原样本未改动。",
+    "正对照成功后恢复 A1 真实来源覆盖：同一权威修订、独立回读、逐脚逐网及脚到焊盘闭合。A1 未过，不进入 M4.1-B。"
+  ]
+}
