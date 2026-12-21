@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-HISTORICAL-PAIR-REPLAY",
+  "title": "用真实历史回读做保存链和网表交叉错配对照",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 E5：复用上一轮留存的 5 个导入和 10 个双 ENET 回读。实验在内存中交换引用或回执字段，只读原始文件，不新起宿主或虚拟机。",
+  "work_completed": [
+    "上一轮的 7 个清单匹配中，5 个通过 Python 严格回放，结果为 observed-lineage-consistent；另 2 个被独立时间顺序或宿主构建一致性要求拒绝。清单相同不再计作严格回放通过。",
+    "以 5 个严格通过的冷回读为正对照，分别交叉配对其他 4 个留存导入：20/20 拒绝。17 个在时间顺序或构建身份检查处拒绝，3 个到达冻结回执绑定检查并拒绝。独立 QA 复核了 5 个正对照与 20 个负对照；这 3 个负对照使用同一份上游归档。",
+    "10 个双网表回读全部通过 TypeScript 的原始文件与封存回执绑定读取。对 90 个有序跨运行组合，分别把原理图或 PCB 的封存回执替换为另一运行的同侧回执：180/180 拒绝被换侧且仍可读未换侧。从相反方向读取另一运行目录、只保留原运行的被测侧回执，同样 180/180 拒绝被换侧。90/90 个外来运行上下文在两侧均被拒绝。",
+    "保留原 ENET 文件不变，分别改动回执中的运行 ID、会话 ID、文档 UUID、文件身份、字节数或 SHA-256：每字段 20 个对照，120/120 拒绝被改侧且仍可读未改侧。真实跨运行的同侧互换样本没有同摘要组合；此项只补充原字节不变的单字段对照。"
+  ],
+  "problems": ["历史报告的清单匹配无法区分会在哪一级拒绝错误输入，也不能说明真实封存工件会不会被接错。"],
+  "solutions": ["复用已有 Python 严格回放和 TypeScript 网表读取器。按保存链、单侧封存和运行上下文分别统计，不把不同校验层的对照合并为独立宿主运行。"],
+  "validation": [
+    "Python 入口 verify(import_root, cold_root, require_raw_pads=True, require_live_supervisor=True, expected_archive_sha256=导入清单的固定归档摘要)。先用清单路径、大小、摘要、revision 和 revision_kind 选出 7 个候选，然后以 5 个严格通过的原配对做交叉对照。5 个正对照的来源修订、工程验证与迁移授权仍为 false。",
+    "TypeScript 入口 createOwnedEnetCaptureReader：用各监督样本 downloads 目录、两条原始 export-sealed 事件和原活动工程/文档/运行身份构造正对照；交换单侧回执或运行上下文，不改磁盘上的工件。此检查通过文件与单次导出的绑定，不是独立的修订见证。",
+    "未新增原始工件副本、运行缓存或调试脚本。只发布脱敏阶段报告。"
+  ],
+  "remaining_limits": ["没有新增真实宿主运行。旧证据不证明当前独立隔离、共同持久修订、全量 pin-net/pin-pad 对账、DRC 或允许正式迁移；A1 保持未通过。"],
+  "research_basis": ["用实际工程文件做配对对照属于工程验证，不是论文复现或模型准确率评估。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-E5-HISTORICAL-COVERAGE.md", "scripts/m41_observed_lineage.py", "adapters/jlceda/src/owned-dual-enet-files.ts"],
+  "next_goals": ["在确认不唤醒办公桌面且项目写入只留在 D 盘后，以完整合成工程验证独立宿主保存、关闭和新进程重开，再补真实模块的共同持久修订及电气对账。"]
+}
