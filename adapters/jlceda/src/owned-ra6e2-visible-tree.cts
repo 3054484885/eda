@@ -6,7 +6,7 @@ import crypto = require('node:crypto');
 import * as guard from './owned-host-probe.cjs';
 import {COLD_RA6E2, assertColdInventory, assertColdManifest, assertColdTab} from './owned-ra6e2-cold-open.cjs';
 import {setTimeout as delay} from 'node:timers/promises';
-import {activeReadbackSide, buildRa6e2ActiveReadbackScript, invokeRa6e2ActiveReadback} from './owned-ra6e2-active-readback.cjs';
+import {enetFailures, activeReadbackSide, buildRa6e2ActiveReadbackScript, invokeRa6e2ActiveReadback} from './owned-ra6e2-active-readback.cjs';
 
 const digest = (input: Buffer|string) => crypto.createHash('sha256').update(input).digest('hex');
 const runPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -29,7 +29,8 @@ export function assertVisibleEditorUrl(value: string) {
 export async function runOwnedHostProbe() {
   const env = process.env;
   const run_id = assertVisibleTreeLaunch(env);
-  const activeMode = env.EDA_VIEW_CAPTURE_ACTIVE === '1';
+  const enetDiagnostic = env.EDA_VIEW_CAPTURE_ACTIVE === 'enet-file';
+  const activeMode = env.EDA_VIEW_CAPTURE_ACTIVE === '1' || enetDiagnostic;
   if (env.EDA_VIEW_CAPTURE_ACTIVE !== undefined && !activeMode) throw Error('Invalid active readback opt-in');
   const outcomes = {schematic:'not-requested',pcb:'not-requested'};
   const root = guard.assertOwnedRoot(env.EDA_VIEW_ROOT ?? '');
@@ -128,7 +129,7 @@ export async function runOwnedHostProbe() {
                 // No arguments come from the marker. It grants one sample of the already active document.
                 guard.assertContained(root,marker);
                 const capture = await invokeRa6e2ActiveReadback(ipcMain,wc,host,host_session_id,
-                  await buildRa6e2ActiveReadbackScript(project_uuid,side),assertVisibleEditorUrl);
+                  await buildRa6e2ActiveReadbackScript(project_uuid,side,enetDiagnostic),assertVisibleEditorUrl,enetDiagnostic);
                 const result = capture.response as Record<string,any>;
                 const distinct = capturedTabs[side === 'pcb' ? 'schematic' : 'pcb'];
                 const before = assertColdTab(side,project_uuid,result.before,distinct);
@@ -138,7 +139,31 @@ export async function runOwnedHostProbe() {
                     result.after?.board_uuid !== COLD_RA6E2.board || board_identity !== result.after?.board_identity ||
                     !['host-board-uuid','manifest-bound-host-board-uuid-unavailable'].includes(board_identity))
                   throw Error('Active RA6E2 context receipt inconsistent');
-                if (side === 'schematic') {
+                if (enetDiagnostic) {
+                  const value = result.value;
+                  if (result.scope !== 'active-jlceda-enet-file-diagnostic' || !value ||
+                      !['export','byte-read'].includes(value.phase)) throw Error('Invalid ENET diagnostic');
+                  capturedTabs[side] = before.tab_id;
+                  const receipt = {...context,...before,side,board_identity,invocation_id:capture.invocation_id,phase:value.phase};
+                  if (enetFailures.includes(value.status) && !Object.hasOwn(value,'file')) {
+                    outcomes[side] = 'diagnostic-only';
+                    record('enet-file-diagnostic',{...receipt,status:value.status});
+                    continue;
+                  }
+                  if (value.status !== 'file-read' || value.phase !== 'byte-read' || value.file?.tab_id !== before.tab_id)
+                    throw Error('Invalid ENET File envelope');
+                  const {sealActiveEnet} = await import('./seal-active-enet.js');
+                  try {
+                    const sealed = sealActiveEnet(root,{side,project_uuid,document_uuid:side === 'schematic' ? COLD_RA6E2.schematic : COLD_RA6E2.pcb},
+                      {run_id,host_session_id,invocation_id:capture.invocation_id},value.file);
+                    outcomes[side] = 'file-sealed';
+                    record('enet-file-diagnostic',{...receipt,status:'file-sealed',file:sealed});
+                  } catch {
+                    outcomes[side] = 'not-sealed';
+                    record('enet-file-diagnostic',{...receipt,status:'seal-rejected'});
+                  }
+                  continue;
+                }                if (side === 'schematic') {
                   if (result.scope !== 'project-level-jlceda-text' || typeof result.value !== 'string' ||
                       !result.value.trim()) throw Error('Missing project-level JLCEDA text');
                 } else if (result.scope !== 'pcb-u1-h2-pad-observations' || result.value?.project_uuid !== project_uuid ||
@@ -159,7 +184,7 @@ export async function runOwnedHostProbe() {
                   value_sha256:side === 'schematic' ? digest(result.value) : null});
                 outcomes[side] = 'captured';
               } catch (error) {
-                record('active-readback-unavailable',{...context,side,message:error instanceof Error ? error.message : String(error)});
+                record('active-readback-unavailable',{...context,side,message:enetDiagnostic ? 'context-or-transport-unverified' : (error instanceof Error ? error.message : String(error))});
               }
             }
             if (activeReadbackSide.every(side=>outcomes[side] !== 'not-requested')) break;
@@ -181,7 +206,7 @@ export async function runOwnedHostProbe() {
     if (progressFailure !== undefined) throw progressFailure;
     record('host-disposed', {active_after_dispose: observation.active_after_dispose});
     record('visible-tree-session-completed', {project_uuid, board_uuid: COLD_RA6E2.board,
-      page_confirmation: 'external-observation-required', design_write: 'not-invoked-by-adapter', enet_export: 'not-run',
+      page_confirmation: 'external-observation-required', design_write: 'not-invoked-by-adapter', enet_export: enetDiagnostic ? 'diagnostic-attempt-mode' : 'not-run',
       ...(activeMode ? {active_readback:outcomes} : {}),
       source_revision_verified: false, engineering_verified: false, migration_authorized: false});
     app.quit();

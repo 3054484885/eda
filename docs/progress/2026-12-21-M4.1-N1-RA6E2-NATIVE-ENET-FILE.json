@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RA6E2-NATIVE-ENET-FILE",
+  "title": "RA6E2：原理图原生 ENET 文件实机回读",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1 来源侧，嘉立创 EDA 专业版 4.1.128 隔离另存重开副本。仅观测公开 SDK 的原理图/PCB JLCEDA 网表文件返回，不写工程。",
+  "work_completed": [
+    "给已有原生工程树回读加显式 enet-file 模式，逐侧一次请求。通过同一工程、板卡成员关系和活动页签的前后核验后才接收结果。File 原始字节由已有校验器验证工程 ID、端点图及编码后封存。",
+    "实机第一次从 P1 活动页取得并验证原理图 File：128243 字节，35 个器件、173 个引脚、46 个网络。PCB 侧调用返回上下文或传输未证实，不能将其归因于 PCB 文件 API。"
+  ],
+  "problems": [
+    "先前错误将 File 为空、大小非法及不可读取混成同一结论。本轮在可确认上下文的原理图页成功取到文件，仍不能追溯确认先前失败的单一原因。",
+    "独立的 PCB 导航检查中，测试窗口曾最小化；恢复后 Windows 界面命中检测仍将点击位置归于另一进程。没有发出 PCB 文件请求。监督器在期限内也未建立干净退出；之后关闭了隔离窗口，日志记录宿主已释放，但没有补造原监督器的退出证明。",
+    "QA 子代理被服务端 HTTP 403（余额不足）拒绝，本节点无新的独立 AI 复核。"
+  ],
+  "solutions": [
+    "区分接口缺失、无返回、无效大小、空文件、超限、缺少读取方法、无效缓冲区、长度不一致、宿主异常与超时，保留上下文失败作为独立状态。原始宿主异常文本不入诊断日志。",
+    "诊断模式容纳 4 MiB 文件的 Base64 及固定信封开销，普通回读保持原限额。失败结果不进入迁移判定。"
+  ],
+  "validation": [
+    "运行 4bb5ee12-9868-4c9e-961c-9d06bbf4714c：原理图 SHA-256 975c54fc32245479a6d7aa319f4c8cdbb2ac1b5b6b41945f754e5b45be6404cf，原件与读取用副本的 15 文件逐项复核均未变更；监督器从进程句柄读得退出码 0。",
+    "运行 f1c0f62b-00f0-412b-a13c-a16fbabd141b：PCB 请求未发出，不计入接口成功或失败样本。",
+    "TypeScript 构建与两组专项 13 项测试通过，包括失败返回仍复核活动上下文、不同 File 失败类型及字节保真。全量 Node 1004 项通过，Python 683 项中 680 项通过、3 项跳过。"
+  ],
+  "remaining_limits": [
+    "原理图的活动页身份不证明 File 只涵盖该页；尚未取得同一运行的 PCB2 File，也未证明共同保存修订、独立 PIN→PAD 对应、完整库依赖及模块内外边界。A1 尚未通过，迁移未授权，未执行 DRC 或仿真。",
+    "GitHub 仅发布代码、测试与脱敏回执。原始 File 和运行记录留在 D 盘；本次尝试删除已核对的重复测试副本和缓存，被执行审批策略拦截，目录仍保留。"
+  ],
+  "research_basis": [
+    "沿用架构对 DocEDA 的多层证据建模：宿主文件、原始设计、拓扑和物理端点分别记录。本节点是工程接入实证，没有复现论文模型或测量 AI 识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-REOPEN-SOURCE-AUDIT.md",
+    "adapters/jlceda/src/owned-ra6e2-active-readback.cts",
+    "adapters/jlceda/src/owned-ra6e2-visible-tree.cts",
+    "adapters/jlceda/src/seal-active-enet.ts"
+  ],
+  "next_goals": [
+    "改用绑定到隔离窗口的导航，先以独立身份检查确认 PCB2 活动页，再在一次受监督运行内采集两侧 File 并核对图差异。",
+    "继续核查共同保存修订、两侧对象引用与完整依赖；任何缺项仍阻止将模块写入目标工程。"
+  ]
+}

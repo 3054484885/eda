@@ -7,10 +7,49 @@ export const activeReadbackSide = ['schematic','pcb'] as const;
 export type ActiveReadbackSide = typeof activeReadbackSide[number];
 export const activeReadbackLimit = 1024 * 1024;
 
+// This mode measures the public SDK File response without accepting it as A1 evidence.
+export const diagnosticEnetMax = 4 * 1024 * 1024;
+export const enetFailures = ['api-unavailable','no-result','invalid-size','empty-file','oversize-file',
+  'byte-reader-unavailable','invalid-buffer','length-mismatch','host-error','host-timeout'] as const;
+export async function diagnoseEnetFile(api: any, side: ActiveReadbackSide, project: string, document: string,
+  tab: string, max: number, timeoutMs: number) {
+  const timeout = Symbol('timeout');
+  const call = async (fn: () => any) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([Promise.resolve().then(fn), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(timeout), timeoutMs);
+      })]);
+    } finally { if (timer !== undefined) clearTimeout(timer); }
+  };
+  let phase = 'export';
+  try {
+    const endpoint = side === 'schematic' ? api.sch_ManufactureData : api.pcb_ManufactureData;
+    if (typeof endpoint?.getNetlistFile !== 'function') return {status:'api-unavailable',phase};
+    const file = await call(() => endpoint.getNetlistFile(`m41-${side}`, 'JLCEDA'));
+    if (file == null || file === false) return {status:'no-result',phase};
+    const size = file.size;
+    if (!Number.isSafeInteger(size) || size < 0) return {status:'invalid-size',phase};
+    if (size === 0) return {status:'empty-file',phase};
+    if (size > max) return {status:'oversize-file',phase};
+    phase = 'byte-read';
+    if (typeof file.arrayBuffer !== 'function') return {status:'byte-reader-unavailable',phase};
+    const buffer = await call(() => file.arrayBuffer());
+    if (!(buffer instanceof ArrayBuffer)) return {status:'invalid-buffer',phase};
+    if (buffer.byteLength !== size) return {status:'length-mismatch',phase};
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i=0; i<bytes.length; i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+    return {status:'file-read',phase,file:{schema_version:1, kind:'active-enet-file', side,
+      project_uuid:project, document_uuid:document, tab_id:tab, byte_length:size, base64:btoa(binary)}};
+  } catch (error) {
+    return {status:error === timeout ? 'host-timeout' : 'host-error',phase};
+  }
+}
 export async function observeRa6e2ActivePage(api: any, q: {
   project: string; board: string; boardTitle: string; schematic: string; schematicParent: string;
-  pcb: string; side: ActiveReadbackSide;
-}, pads: typeof observeActivePcbPads) {
+  pcb: string; side: ActiveReadbackSide; enetMax?: number;
+}, pads: typeof observeActivePcbPads, enet: typeof diagnoseEnetFile) {
   const expected = q.side === 'schematic' ? q.schematic : q.pcb;
   const documentType = q.side === 'schematic' ? 1 : 3;
   const check = async (requiredTab?: string) => {
@@ -48,7 +87,10 @@ export async function observeRa6e2ActivePage(api: any, q: {
   };
   const before = await check();
   let value: unknown, scope: string;
-  if (q.side === 'schematic') {
+  if (q.enetMax !== undefined) {
+    value = await enet(api,q.side,q.project,expected,before.tab,q.enetMax,8000);
+    scope = 'active-jlceda-enet-file-diagnostic';
+  } else if (q.side === 'schematic') {
     value = await api.sch_Netlist.getNetlist('JLCEDA');
     if (typeof value !== 'string' || !value.trim() || value.length > 350_000) throw Error('Invalid project-level JLCEDA text');
     const parsed: unknown = JSON.parse(value);
@@ -66,19 +108,19 @@ export async function observeRa6e2ActivePage(api: any, q: {
   return {before, after, scope, value};
 }
 
-export async function buildRa6e2ActiveReadbackScript(project: string, side: ActiveReadbackSide) {
+export async function buildRa6e2ActiveReadbackScript(project: string, side: ActiveReadbackSide, enetDiagnostic = false) {
   if (!/^[a-f0-9]{64}$/u.test(project) || !activeReadbackSide.includes(side)) throw Error('Invalid RA6E2 active readback request');
   const q = {project, board:COLD_RA6E2.board, boardTitle:'地奇星RA6E2', schematic:COLD_RA6E2.schematic,
-    schematicParent:'cb80613e63c347e58ccbc447b4a65b2a', pcb:COLD_RA6E2.pcb, side};
+    schematicParent:'cb80613e63c347e58ccbc447b4a65b2a', pcb:COLD_RA6E2.pcb, side, ...(enetDiagnostic ? {enetMax:diagnosticEnetMax} : {})};
   const {observeActivePcbPads:readPads} = await import('./active-pcb-pad-observation.js');
-  return `return await (${observeRa6e2ActivePage.toString()})(eda, ${JSON.stringify(q)}, (${readPads.toString()}));`;
+  return `return await (${observeRa6e2ActivePage.toString()})(eda, ${JSON.stringify(q)}, (${readPads.toString()}), (${diagnoseEnetFile.toString()}));`;
 }
 
-export async function invokeRa6e2ActiveReadback(ipc: any, wc: any, host: any, sessionId: string, code: string, assertVisibleEditorUrl: (url:string)=>void) {
+export async function invokeRa6e2ActiveReadback(ipc: any, wc: any, host: any, sessionId: string, code: string, assertVisibleEditorUrl: (url:string)=>void, enetDiagnostic = false) {
   if (wc.isDestroyed()) throw Error('Owned editor is no longer available');
   assertVisibleEditorUrl(wc.getURL());
   const invocation_id = crypto.randomUUID();
-  const budget = activeReadbackLimit;
+  const budget = enetDiagnostic ? 4 * Math.ceil(diagnosticEnetMax / 3) + 4096 : activeReadbackLimit;
   let listener: ((e: any, raw: unknown) => void)|undefined;
   let timer: ReturnType<typeof setTimeout>|undefined;
   let onDestroyed: (() => void)|undefined;

@@ -172,3 +172,33 @@ test('invocation drops already framed evidence if the acknowledgement is wrong o
   await assert.rejects(origin.run(),/Unexpected owned editor URL/);
   noListeners(origin);
 });
+
+test('ENET diagnostic checks both contexts even when the SDK returns no file or throws',async()=>{
+  const run = new AsyncFunction('eda',await buildRa6e2ActiveReadbackScript(project,'schematic',true));
+  const f = fixture('schematic');
+  f.api.sch_ManufactureData = {getNetlistFile:async()=>{throw Error('private payload');}};
+  const result = await run(f.api);
+  assert.deepEqual(result.value,{status:'host-error',phase:'export'});
+  assert.deepEqual(result.before,result.after);
+  f.api.sch_ManufactureData.getNetlistFile=async()=>{f.doc.tabId='different';return undefined;};
+  await assert.rejects(run(f.api),/tab identity mismatch/);
+  assert.deepEqual(f.calls,[]);
+});
+
+test('ENET diagnostic distinguishes file failures and preserves exact File bytes',async()=>{
+  const run = new AsyncFunction('eda',await buildRa6e2ActiveReadbackScript(project,'pcb',true));
+  const f = fixture('pcb');
+  assert.equal((await run(f.api)).value.status,'api-unavailable');
+  for (const [file,status] of [[undefined,'no-result'],[{},'invalid-size'],[{size:0},'empty-file'],
+    [{size:4194305},'oversize-file'],[{size:1},'byte-reader-unavailable'],
+    [{size:1,arrayBuffer:()=>[1]},'invalid-buffer'],[{size:2,arrayBuffer:()=>new ArrayBuffer(1)},'length-mismatch']]) {
+    f.api.pcb_ManufactureData = {getNetlistFile:async(...args)=>{assert.deepEqual(args,['m41-pcb','JLCEDA']);return file;}};
+    assert.equal((await run(f.api)).value.status,status);
+  }
+  f.api.pcb_ManufactureData.getNetlistFile=async()=>new File([new Uint8Array([0,128,255])],'pcb.enet');
+  const {value} = await run(f.api);
+  assert.equal(value.status,'file-read');
+  assert.equal(value.file.base64,'AID/');
+  assert.equal(value.file.tab_id,'active-tab');
+  assert.deepEqual(f.calls,[]);
+});
