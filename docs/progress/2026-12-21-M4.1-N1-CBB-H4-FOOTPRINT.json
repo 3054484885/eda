@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-CBB-H4-FOOTPRINT",
+  "title": "依据 H4 封装引用完成 PCB 网络声明对账",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "以 4.1.128 已冻结的 CBB 工程和此前独立重开后另存的 PCB ENET 为输入；本轮不启动宿主。",
+  "work_completed": ["在指定 PCB 的 ENET 对账中处理缺少实例 Footprint 的情况。依据实例 Device、同文件唯一 DEVICE、唯一有效 META 的 Footprint、同文件 FOOTPRINT 和 PAD_NET 逐跳对账，保留源文件摘要与定位。", "宿主适配角色实现并验证引用链；独立代码审查角色审阅现场协调器和持久修订证据的缺口；集成负责人复算真实样本。"],
+  "problems": ["H4 PCB 实例只有 Device 属性，旧实现无法确认其封装并留下 3 个未确认端点。", "既有双 ENET 与独立冷打开记录缺少受监督的导出身份及完整封存链，不能补发同修订认证。现有配对脚本的现场序列依赖 OpenBattery。"],
+  "solutions": ["仅真正缺失 Footprint 的实例可循同文件引用链；显式实例值优先。重复、空值、跨文件、缺失、导出冲突或 PAD_NET 不符时保留不确定或冲突。不从 ENET 反填来源。默认工程对应关系观察不变。", "既有冷打开和两份 ENET 继续用于静态重放；把新的现场协议采集安排在协调器和独立核验入口准备完成之后，避免重复打开和另存。"],
+  "validation": ["冻结工程清单和 ENET 输入身份均与基线相同；逐器件对比仅 H4 的结果变化。H4 的三条端点均对应单焊盘。35/35 实例身份相符，173/173 个导出逻辑端点的焊盘号及网络声明相符（171 个对应单焊盘，2 个对应多焊盘，共 175 个模板焊盘声明）。", "复算文件 cbb-pcb-device-chain-projection.json 的 SHA-256 为 08bd33b7dcab583f6b2c7f46dcbc65cf1292a07ce857fb71baf7cc4ab48c0710。原件及现场报告保留在 D 盘既有证据目录，未创建新工程副本。", "TypeScript 构建、定向测试 25 项、Node 全量测试 1017 项均通过；反例包括重复 DEVICE 和 FOOTPRINT 文档、多个 META、模板跨文件、显式覆盖、空值/缺失、错误封装或 PAD_NET。Python 全量回归 688 项，3 项跳过，其余通过。"],
+  "remaining_limits": ["仅验证冻结 PCB 源的模板和网络声明，未独立核实原理图全部 pin-to-pad、实际焊盘几何或铜连接。空网名仍未定性为 NC。", "A1 未通过：独立持久修订和 H2 精确原库 3D 模型字节仍无证据。目标工程迁移、增量改版和 DRC 未运行。"],
+  "research_basis": ["借鉴 DocEDA 将资料结构、引用和拓扑分开记录的思路；此处是确定性的 EDA 文件对账，未复现论文识别或生成实验。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-N1-CBB-FROZEN-SOURCE.md", "docs/progress/2026-12-21-M4.1-OWNED-PAIR-REPLAY-HANDOFF.md", "adapters/jlceda/src/pcb-enet-projection.ts", "adapters/jlceda/test/pcb-enet-projection.test.mjs", "scripts/start-m41-visible-readback.ps1", "scripts/start-m41-supervised-pair.ps1"],
+  "next_goals": ["将现场采集的校验、冻结和配对对象构造从回放结果拆开；继续保留 stdin 回放为一致性检查。为 CBB 配置原生另存操作及导出前后活动文档核验，不补写未观察到的保存事件。", "仅当独立来源能将完整持久快照与本轮两份导出绑定时评审同修订；同时核对 H2 原库模型来源。"]
+}

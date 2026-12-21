@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {basename, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {observeProjectReadOnly} from '../build/source-project.js';
+import {observeCorrespondence} from '../build/source-correspondence.js';
 import {observePcbEnetProjection} from '../build/pcb-enet-projection.js';
 
 const scope={board_uuid:'b',pcb_document_uuid:'c',project_uuid:'host'};
@@ -14,11 +15,13 @@ const row=(type,id,data)=>JSON.stringify({type,...(id?{id,ticket:1}:{})})+'||'+J
 const head=(docType,uuid)=>row('DOCHEAD',null,{docType,uuid,client:'fixture'});
 const attr=(id,key,value)=>row('ATTR',id,{parentId:'pcb',key,value});
 const declaration=(pad,number,net)=>row('PAD_NET',JSON.stringify(['PAD_NET','pcb',number,pad]),{padNet:net});
-function fixture({nets=['GND','GND'], extra='', extraPad='', library=true, number='01', net='GND'}={}) {
+const deviceDoc=(reference='footprint')=>head('DEVICE','device')+row('META','META',{attributes:{Footprint:reference}});
+function fixture({nets=['GND','GND'], extra='', extraPad='', library=true, number='01', net='GND',
+  instanceFootprint=attr('fp','Footprint','footprint'),deviceLibrary=''}={}) {
   const manifest={format:'folder',profile:{boards:{b:{uuid:'b'},other:{uuid:'other'}},schematics:{},sheets:{},
     pcbs:{c:{uuid:'c',title:'Board',board:'b',parent_uuid:''}},panels:{}}};
   const pcb=(library ? head('FOOTPRINT','footprint')+row('PAD','p1',{num:number})+row('PAD','p2',{num:number})+extraPad : '')+
-    head('PCB','c')+row('COMPONENT','pcb',{})+attr('uid','Unique ID','u/~')+attr('fp','Footprint','footprint')+
+    deviceLibrary+head('PCB','c')+row('COMPONENT','pcb',{})+attr('uid','Unique ID','u/~')+instanceFootprint+
     attr('device','Device','device')+attr('des','Designator','U1')+
     nets.map((value,i)=>value===undefined?'':declaration('p'+(i+1),number,value)).join('')+extra;
   const files=new Map([['design.eprj3',Buffer.from(JSON.stringify(manifest))],['pcb/Board.epcb2',Buffer.from(pcb)]]);
@@ -26,8 +29,89 @@ function fixture({nets=['GND','GND'], extra='', extraPad='', library=true, numbe
     pinInfoMap:{[number]:{number,name:'GND',net}}}},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}};
   const project=observeProjectReadOnly('design.eprj3',files,{project_uuid:'host'});
   const run=(given=scope, bytes=Buffer.from(JSON.stringify(enet)))=>observePcbEnetProjection(project,bytes,given);
-  return {files,enet,run,endpoint:()=>run().components[0].endpoints[0]};
+  return {files,enet,project,run,endpoint:()=>run().components[0].endpoints[0]};
 }
+
+test('missing instance Footprint can follow exact same-file Device metadata with byte locators',()=>{
+  const f=fixture({instanceFootprint:'',deviceLibrary:deviceDoc()});
+  const c=f.run().components[0], candidate=c.source_candidates[0], trace=candidate.footprint_resolution;
+  assert.equal(c.state,'identity-matched');
+  assert.equal(c.endpoints[0].state,'exact-multiple-pads');
+  assert.equal(candidate.identifiers.footprint.state,'missing');
+  assert.equal(trace.state,'observed');
+  assert.equal(trace.device_reference.claims[0].source.field,'/value');
+  assert.equal(trace.device_document.document_uuid,'device');
+  assert.equal(trace.device_document.record_type,'DOCHEAD');
+  assert.equal(trace.metadata_footprint_reference.claims[0].source.field,'/attributes/Footprint');
+  assert.equal(trace.footprint_document.document_uuid,'footprint');
+  assert.deepEqual([...new Set([trace.device_document,trace.device_metadata[0],trace.footprint_document,
+    c.endpoints[0].physical_pads[0].declarations[0].source].map(l=>l.sha256))],
+    [createHash('sha256').update(f.files.get('pcb/Board.epcb2')).digest('hex')]);
+  const unchanged=observeCorrespondence(f.project,'scoped-readonly').components[0];
+  assert.deepEqual(unchanged.footprint,{state:'missing',reference:{state:'missing',value:null,claims:[]}});
+  assert.equal(unchanged.pad_net_declarations[0].state,'unknown-footprint');
+});
+
+test('missing, invalid or duplicate Device and template evidence cannot be filled by ENET',()=>{
+  const absent={instanceFootprint:''};
+  const cases=[
+    [{},'device-not-found'],
+    [{deviceLibrary:head('SYMBOL','device')},'device-wrong-type'],
+    [{deviceLibrary:head('DEVICE','device')},'missing-or-invalid-device-meta'],
+    [{deviceLibrary:deviceDoc()+row('META','other',{attributes:{Footprint:'footprint'}})},'ambiguous-device-meta'],
+    [{deviceLibrary:deviceDoc()+row('META','other',{attributes:{Footprint:'other'}})},'ambiguous-device-meta'],
+    [{deviceLibrary:head('DEVICE','device')+row('META','META',{attributes:{}})},'footprint-missing'],
+    [{deviceLibrary:deviceDoc(' ')},'footprint-unknown'],
+    [{deviceLibrary:deviceDoc('unavailable')},'footprint-not-found'],
+    [{deviceLibrary:deviceDoc('device')},'footprint-wrong-type'],
+    [{deviceLibrary:deviceDoc(),extra:attr('device2','Device','device')},'device-ambiguous'],
+  ];
+  for(const [options,expected] of cases){
+    const c=fixture({...absent,...options}).run().components[0];
+    assert.equal(c.source_candidates[0].footprint_resolution.state,expected);
+    assert.equal(c.endpoints[0].state,'identity-unresolved',expected);
+    assert.equal(c.endpoints[0].agreed_declared_net,null,expected);
+  }
+  assert.throws(()=>fixture({...absent,deviceLibrary:deviceDoc()+head('DEVICE','device')}),/Repeated document UUID/u);
+  assert.throws(()=>fixture({...absent,deviceLibrary:deviceDoc()+head('FOOTPRINT','footprint')}),/Repeated document UUID/u);
+  const f=fixture({...absent,library:false,deviceLibrary:deviceDoc()});
+  const manifest=JSON.parse(f.files.get('design.eprj3'));
+  manifest.profile.pcbs.foreign={uuid:'foreign',title:'Foreign',board:'other',parent_uuid:''};
+  f.files.set('design.eprj3',Buffer.from(JSON.stringify(manifest)));
+  f.files.set('pcb/Foreign.epcb2',Buffer.from(head('FOOTPRINT','footprint')+row('PAD','p1',{num:'01'})+head('PCB','foreign')));
+  const project=observeProjectReadOnly('design.eprj3',f.files,{project_uuid:'host'});
+  const c=observePcbEnetProjection(project,Buffer.from(JSON.stringify(f.enet)),scope).components[0];
+  assert.equal(c.source_candidates[0].footprint_resolution.state,'footprint-not-found');
+  assert.equal(c.endpoints[0].state,'identity-unresolved');
+});
+
+test('explicit instance Footprint overrides DEVICE metadata; malformed and ambiguous instance claims do not inherit',()=>{
+  const explicit=fixture({deviceLibrary:deviceDoc('unavailable')}).run().components[0];
+  assert.equal(explicit.endpoints[0].state,'exact-multiple-pads');
+  assert.equal(explicit.source_candidates[0].footprint_resolution,undefined);
+  for(const value of [null,'',42]){
+    const c=fixture({instanceFootprint:attr('fp','Footprint',value),deviceLibrary:deviceDoc()}).run().components[0];
+    assert.equal(c.endpoints[0].state,'identity-unresolved');
+    assert.equal(c.source_candidates[0].footprint_resolution,undefined);
+  }
+  const duplicated=fixture({extra:attr('fp2','Footprint','footprint'),deviceLibrary:deviceDoc()}).run().components[0];
+  assert.equal(duplicated.endpoints[0].state,'identity-unresolved');
+  assert.equal(duplicated.source_candidates[0].footprint_resolution,undefined);
+});
+
+test('inherited source footprint still rejects ENET footprint conflicts and wrong PAD_NET declarations',()=>{
+  const options={instanceFootprint:'',deviceLibrary:deviceDoc()};
+  const f=fixture(options);
+  f.enet.components['u/~'].props.Footprint='other';
+  assert.equal(f.run().components[0].state,'identity-conflict');
+  assert.equal(f.endpoint().physical_pads.length,0);
+  for(const endpoint of [fixture({...options,nets:['GND','VBUS']}).endpoint(),
+    fixture({...options,nets:[undefined,'GND'],extra:declaration('p1','02','GND')}).endpoint(),
+    fixture({...options,extra:declaration('not-a-template-pad','01','GND')}).endpoint()]){
+    assert.equal(endpoint.state,'net-conflict');
+    assert.equal(endpoint.agreed_declared_net,null);
+  }
+});
 
 test('PCB needs no Symbol claim and retains every agreeing physical pad and its exact locator',()=>{
   const f=fixture(), bytes=Buffer.from('\uFEFF'+JSON.stringify(f.enet)+'\r\n'), result=f.run(scope,bytes);

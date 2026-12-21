@@ -16,8 +16,8 @@ function locator(binding:Binding,doc:SourceDocument,atom:SourceAtom,field?:strin
 }
 type Locator=ReturnType<typeof locator>;
 interface Claim {value:unknown;source:Locator}
-function claim(claims:Claim[]) {
-  const state=claims.length===0?'missing':claims.length>1?'ambiguous':text(claims[0]!.value)?'explicit':'unknown';
+function claim(claims:Claim[],isText=text) {
+  const state=claims.length===0?'missing':claims.length>1?'ambiguous':isText(claims[0]!.value)?'explicit':'unknown';
   return {state,value:state==='explicit'?claims[0]!.value as string:null,claims};
 }
 function atomClaim(binding:Binding,doc:SourceDocument,attributes:SourceAtom[],name:string) {
@@ -38,6 +38,33 @@ function resolveLibrary(binding:Binding,reference:ClaimResult,expected:string) {
   const state=reference.state!=='explicit'?reference.state:!doc?'not-found':doc.doc_type!==expected?'wrong-type':'observed';
   return {state,reference,document:state==='observed'?doc!:null};
 }
+function headLocator(binding:Binding,doc:SourceDocument) {
+  return {path:binding.path,sha256:binding.observation.source.sha256,document_uuid:doc.uuid,
+    document_type:doc.doc_type,line:doc.start_line,record_type:'DOCHEAD' as const,field:'/uuid'};
+}
+
+// Only the PCB ENET projection opts in. The resolver never consumes the export.
+function pcbEnetFootprint(binding:Binding,instance:ClaimResult,deviceReference:ClaimResult) {
+  const device=resolveLibrary(binding,deviceReference,'DEVICE');
+  const metadata=device.document?active(device.document,'META'):[];
+  const deviceMetadata=metadata.map(a=>locator(binding,device.document!,a));
+  const meta=metadata.length===1&&metadata[0]!.id==='META'?metadata[0]:undefined;
+  const attrs=meta?.data?.attributes;
+  const hasReference=object(attrs)&&Object.hasOwn(attrs,'Footprint');
+  const reported=hasReference?attrs.Footprint:undefined;
+  const metaReference=claim(meta&&hasReference?[{value:reported,
+    source:locator(binding,device.document!,meta,'/attributes/Footprint')}]:[],
+    (value):value is string=>typeof value==='string'&&value.trim().length>0);
+  const footprint=resolveLibrary(binding,metaReference,'FOOTPRINT');
+  const state=device.state!=='observed'?'device-'+device.state:
+    metadata.length>1?'ambiguous-device-meta':!meta?'missing-or-invalid-device-meta':
+    footprint.state==='observed'?'observed':'footprint-'+footprint.state;
+  return {library:footprint,trace:{state,instance_claim:instance,device_reference:device.reference,
+    device_document:device.document?headLocator(binding,device.document):null,
+    device_metadata:deviceMetadata,metadata_footprint_reference:metaReference,
+    footprint_document:footprint.document?headLocator(binding,footprint.document):null}};
+}
+
 function symbolPins(binding:Binding,component:Component,library:ReturnType<typeof resolveLibrary>) {
   const doc=library.document,partId=component.data?.partId;
   if(!doc) return {state:library.state,part_id:partId??null,part:null,pins:[],other_part_pins:[],orphan_pins:[]};
@@ -60,11 +87,13 @@ function footprintPads(binding:Binding,library:ReturnType<typeof resolveLibrary>
   return {state:library.state,pads:doc?active(doc,'PAD').map(a=>({source:locator(binding,doc,a),atom:a,
     number:claim(Object.hasOwn(a.data??{},'num')?[{value:a.data!.num,source:locator(binding,doc,a,'/num')}]:[])})):[]};
 }
-function describeComponent(binding:Binding,doc:SourceDocument,component:Component) {
+function describeComponent(binding:Binding,doc:SourceDocument,component:Component,enablePcbEnetFootprint=false) {
   const get=(name:string)=>componentClaim(binding,doc,component,name);
   const identifiers={unique_id:get('Unique ID'),designator:get('Designator'),device:get('Device'),symbol:get('Symbol'),footprint:get('Footprint')};
   const symbol=resolveLibrary(binding,identifiers.symbol,'SYMBOL');
-  const footprint=resolveLibrary(binding,identifiers.footprint,'FOOTPRINT');
+  const pcbFootprint=enablePcbEnetFootprint&&identifiers.footprint.state==='missing'?
+    pcbEnetFootprint(binding,identifiers.footprint,identifiers.device):undefined;
+  const footprint=pcbFootprint?.library??resolveLibrary(binding,identifiers.footprint,'FOOTPRINT');
   const device=resolveLibrary(binding,identifiers.device,'DEVICE');
   const pins=symbolPins(binding,component,symbol),pads=footprintPads(binding,footprint);
   const labelKeys=['Name','Global Net Name','_NETLABEL_'];
@@ -88,7 +117,7 @@ function describeComponent(binding:Binding,doc:SourceDocument,component:Componen
   });
   return {source:locator(binding,doc,doc.atoms.find(a=>a.id===component.id)!),board:binding.board,
     component,identifiers,symbol:{state:symbol.state,reference:symbol.reference},
-    footprint:{state:footprint.state,reference:footprint.reference},
+    footprint:{state:footprint.state,reference:footprint.reference,...(pcbFootprint?{pcb_enet_resolution:pcbFootprint.trace}:{})},
     device:{state:device.state,reference:device.reference,metadata:device.document?active(device.document,'META').map(a=>({source:locator(binding,device.document!,a),atom:a})):[]},
     pins,pads,labels,pad_net_declarations:declarations};
 }
@@ -112,8 +141,11 @@ function numberCandidates(sch:Description,pcb:Description) {
 }
 
 /** Only consume the in-process observeProject result; do not trust serialized reports as inputs. */
-export function observeCorrespondence(project:Project,scope:'strict'|'scoped-readonly'='strict') {
+export function observeCorrespondence(project:Project,scope:'strict'|'scoped-readonly'='strict',
+  options:{pcbEnetFootprintDocumentUuid?:string}={}) {
   const bindings=sourceBindings(project,scope);
+  const enablePcbEnetFootprint=(doc:SourceDocument)=>scope==='scoped-readonly'&&doc.doc_type==='PCB'&&
+    doc.uuid===options.pcbEnetFootprintDocumentUuid;
   // Library atoms may be reused by many instances; reject excessive expansion
   // before allocating per-instance pin/attribute structures. No silent truncation.
   let count=0,expanded=0;
@@ -122,7 +154,10 @@ export function observeCorrespondence(project:Project,scope:'strict'|'scoped-rea
     for(const component of view.components) {
       if(++count>2048) throw new Error('Correspondence component limit exceeded');
       for(const [name,type] of [['Symbol','SYMBOL'],['Footprint','FOOTPRINT'],['Device','DEVICE']]) {
-        const lib=resolveLibrary(binding,componentClaim(binding,doc,component,name!),type!);
+        const reference=componentClaim(binding,doc,component,name!);
+        const lib=name==='Footprint'&&reference.state==='missing'&&enablePcbEnetFootprint(doc)?
+          pcbEnetFootprint(binding,reference,componentClaim(binding,doc,component,'Device')).library:
+          resolveLibrary(binding,reference,type!);
         expanded+=lib.document?.atoms.length??0;
       }
       if(expanded>200000) throw new Error('Correspondence library expansion limit exceeded');
@@ -132,7 +167,7 @@ export function observeCorrespondence(project:Project,scope:'strict'|'scoped-rea
   for(const binding of bindings) {
     for(const view of binding.observation.views.filter(v=>v.uuid===binding.uuid)) {
       const doc=binding.observation.documents.find(d=>d.uuid===view.uuid)!;
-      for(const component of view.components) components.push(describeComponent(binding,doc,component));
+      for(const component of view.components) components.push(describeComponent(binding,doc,component,enablePcbEnetFootprint(doc)));
       if(doc.doc_type==='PCB') primitiveRecords.push({path:binding.path,document_uuid:doc.uuid,
         records:active(doc,'PRIMITIVE').map(a=>({source:locator(binding,doc,a),atom:a})),application:'not-applied'});
     }
@@ -160,7 +195,9 @@ export function observeCorrespondence(project:Project,scope:'strict'|'scoped-rea
       host_verification:'not-run',electrical_verification:'not-run',connectivity:'not-inferred'},
     limits:['Board plus explicit Unique ID groups source claims only; repeated identities are ambiguous, not automatically multipart merged.',
       'ATTR and embedded attrs have no inferred priority; missing, null, empty, invalid and duplicate claims cannot supply identity.',
-      'Device metadata is preserved separately; null/missing instance library references do not inherit defaults.',
+      options.pcbEnetFootprintDocumentUuid?
+        'Only the selected PCB ENET projection may resolve a missing instance footprint by exact same-file DEVICE and FOOTPRINT references.' :
+        'Device metadata is preserved separately; null/missing instance library references do not inherit defaults.',
       'Pins are selected by explicit PART identity; templates and primitive records are not transformed into actual instance geometry.',
       'Exact pin/pad numbers propose candidates only; device maps, swaps, overrides, multipart and electrical topology need independent verification.',
       'Empty net declarations are not NC. No SCH wire connectivity, module migration, host save/reload or DRC certification.']};
