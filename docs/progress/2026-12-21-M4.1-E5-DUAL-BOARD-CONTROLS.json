@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-DUAL-BOARD-CONTROLS",
+  "title": "从完整双板工程独立生成网表范围对照",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "E5 的离线双板来源对照。使用可重建的合成文件夹和现有 C++ 几何程序，分别从原理图和 PCB 提取端点；不启动嘉立创。",
+  "work_completed": [
+    "锁定完整文件清单及两块板的身份，分别读取原理图元件、引脚与具名导线，以及 PCB 元件、封装焊盘和明确的 PAD_NET 声明；两侧独立提取后才比对。",
+    "按板保存文档摘要及元件、引脚、导线、焊盘和网络声明的来源定位。控制样本由测试代码确定性构造：两板各两器件、两条网络，每板四个端点；原理图与 PCB 各自有四个端点，合并范围有八个。此数量是合成对照的预期，不是嘉立创导出实测。"
+  ],
+  "problems": [
+    "历史样本无法可靠区分当前文档与项目范围。直接从待判定的 ENET 建立期望值会形成循环验证。只有形状和编号正确的几何回执也可能返回错位坐标。"
+  ],
+  "solutions": [
+    "离线比较只使用文件夹工程原始字节和单独的几何计算；要求两板元件编号互不重叠，每侧端点非空、两侧逐一匹配。拒绝不支持的几何、缺失或冲突的焊盘归属及脱离源线段的端点。"
+  ],
+  "validation": [
+    "由团队独立编写固定对照及其反例，根代理复核集成，并验证几何响应中的坐标必须落在原始线段端点。",
+    "适配器全量 npm test：1097 项通过，0 失败，0 跳过。",
+    "Python 全量 unittest discover -s tests -v：运行 688 项，685 项通过、3 项跳过，退出码 0。"
+  ],
+  "remaining_limits": [
+    "合成文件验证解析和对照逻辑，未验证真实宿主能够保存或重开；原理图几何和 PCB PAD_NET 声明不等于电气或铜连接验证。未取得真实双侧 ENET、共同保存修订、独立进程回读或 DRC，A1 尚未通过。当前账户再次只读查询 Hyper-V 返回权限不足，未证实有可用的隔离环境。"
+  ],
+  "research_basis": [
+    "采用 DocEDA 的来源与拓扑分开表示的思路：元件、几何与端点关系保留各自来源定位。独立双板对照、清单锁定和拒绝条件是本项目工程设计，不是论文结果或 AI 准确率数据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/dual-board-source-controls.ts",
+    "adapters/jlceda/test/dual-board-source-controls.test.mjs",
+    "docs/progress/2026-12-21-M4.1-E6-A1-GATE.md"
+  ],
+  "next_goals": [
+    "在已核验的独立环境里由嘉立创实际保存两块普通板，独立冻结完整工程文件夹并重建本节点的对照。",
+    "保存、退出后由独立进程重开，获取同一修订的两份原理图 ENET 和两份 PCB ENET，逐侧验证范围后按 E6 复查 A1。"
+  ]
+}
