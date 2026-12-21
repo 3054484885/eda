@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A1-SHTC3-PAD-GEOMETRY",
+  "title": "SHTC3 顶层走线叶端点与模板焊盘几何核对",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "固定 SHTC3 双层夹具 PCB；只读验证模型内的顶层焊盘覆盖，不启动 EDA。",
+  "work_completed": ["对 48 段顶层 LINE 逐网按精确坐标计端点度数。GND/SCL/SDA/VDD 分别有 3/2/2/4 个叶端点。11 个叶端点各严格落入唯一对应的同网模板焊盘保守内切圆，覆盖 11 个不同 PAD_NET 焊盘。", "所有叶端点到对应内切圆边界的最小余量为 9.60537 mil；对每个端点，它与其余 10 个受审焊盘的外包圆均不相交，最小余量为 11.04759 mil。"],
+  "problems": ["上一检查只有走线图和中心近距，无法判定点是否位于模板焊盘形状内。零原点与顶层正向角结果不能外推到非零原点或背面镜像。"],
+  "solutions": ["根据 COMPONENT 的 Footprint 属性和 PAD_NET 的精确焊盘图元 ID、字符串脚号选取模板。板与三个封装的 CANVAS 原点均为零；将模板中心按实例角度逆时针旋转后平移到板坐标。", "仅处理本样本无孔或孔宽高均为零、无 specialPad 的顶层矩形和长圆形焊盘。用半短边为内切圆原始半径、半对角线为外包圆原始半径。格式说明将 padOffsetX/Y 定义为孔偏移；计算不平移铜形中心，额外按偏移的模缩内圆、扩外圆，保守吸收偏移歧义。"],
+  "validation": ["从源字节重算 PCB SHA-256：471c8aa2f26724396a8d79a7edd8da2375426b3dfcf957df8149d8144bcae80b。主代理与只读 QA 子代理独立复算 11/11 及最小内圆余量。", "仅在内存把旋转方向反转，严格同网且唯一的匹配降为 5/11；把第一个 GND 叶端点横向移开 1000 mil 后降为 10/11。原工程未改变。"],
+  "remaining_limits": ["几何结论限该文件的 11 个 PAD_NET 模板焊盘与 11 个顶层 LINE 叶端点；未核验线路沿途跨网接触、其他铜形、制造规则、宿主实体、共同保存修订及模块边界。专用 Windows 测试环境仍未核验，A1 未通过。"],
+  "research_basis": ["沿用 DocEDA 分开保留文档结构与拓扑证据的思路，将几何证据独立于网络标识和边界语义。此内切/外包圆实验是本项目的几何核对，非论文算法复现。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-A1-SHTC3-TRACE-BOUNDARY.md", "docs/progress/2026-12-21-M4.1-A1-SHTC3-EMBEDDED-LIBRARY.md", "docs/progress/2026-12-21-M4.1-E6-A1-GATE.md"],
+  "next_goals": ["取得可核验的专用 Windows 环境；先用两电阻工程验证保存、退出与独立重开，再在真实来源候选的同一保存修订上补齐双侧导出、宿主焊盘及边界证据。"]
+}
