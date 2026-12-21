@@ -358,6 +358,7 @@ export function verifyE5DualEnetReadback(input:IndependentHostReadbackInput, sou
           return blocked('enet-project-identity-mismatch',locator);
         const comparison = comparePublishedEnet(baseline.get(side) ?? bytes,bytes);
         if (comparison.status !== 'matching-projection') return blocked('enet-endpoint-projection-unverified',locator);
+        if (!comparison.summary?.matching_nonempty_net_endpoints) return blocked('enet-nonempty-net-endpoints-missing',locator);
         files.add(capture.file_identity);
         exports.add(capture.export_id);
         if (phase === 'saved') baseline.set(side,bytes);

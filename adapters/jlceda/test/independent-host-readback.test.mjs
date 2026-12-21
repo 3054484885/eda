@@ -358,6 +358,21 @@ for (const [name,mutate] of [
   assert.equal(result.engineering_verified,false);
 });
 
+for (const side of enetSides) test(`E5 rejects matching ${side} exports with pins but no named nets`,()=>{
+  const {input,sources,frozenSource,captures}=enetReadbackChain();
+  for (const phase of ['saved','reopened']) {
+    captures[phase][side].bytes=enetBytes(sources[phase].context.project_uuid,'');
+    resealEnet(input,phase,captures[phase]);
+  }
+  assert.equal(verifyIndependentHostReadback(input,frozenSource).state,'consistent-receipts',
+    'correctly sealed files and a complete lifecycle do not establish that endpoints carry net labels');
+  const result=verifyE5DualEnetReadback(input,sources,frozenSource);
+  assert.equal(result.state,'blocked',JSON.stringify(result));
+  assert.deepEqual(result.issues,[{code:'enet-nonempty-net-endpoints-missing',
+    locator:`/saved_readback/readback_observation/enet_exports/${side}`}]);
+  assert.equal(result.engineering_verified,false);
+});
+
 test('E5 rejects multi-page projects until scope-specific captures are supported',()=>{
   const {input,sources,frozenSource}=enetReadbackChain(false);
   assert.equal(verifyE5DualEnetReadback(input,sources,frozenSource).issues[0].code,'enet-document-scope-unsupported');

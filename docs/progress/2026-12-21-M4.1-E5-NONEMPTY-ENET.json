@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-NONEMPTY-ENET",
+  "title": "拒绝两次一致但网名全空的双侧回读",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 E5：双侧 ENET 回读的非空观察门槛。",
+  "work_completed": ["保存后与独立重开后的原理图、PCB ENET 都需通过已有的绑定和同侧端点一致性检查。两侧各自还须观察到至少一个非空网名；否则返回固定错误码和具体失败位置。"],
+  "problems": ["两轮文件的摘要和结构均可一致，即使某侧所有引脚的网名都是空字符串。原比较器把这种情况记为投影一致，单用该状态会把空观察误当作满足 E5 前提。"],
+  "solutions": ["E5 直接使用已有比较器的非空网名计数，阻断全空侧；保留一般 ENET 比较器的原有语义。未连接端点允许存在，也不会被解释为明确 NC。"],
+  "validation": ["适配器全量 1065 项通过，无跳过。原理图和 PCB 各一条新增反例：该侧保存后与重开后都有引脚、签封正确、结构一致，但网名全空；验证拒绝并定位到该侧。Python unittest 全量回归退出 0。未见本轮 E5 运行器临时目录残留。"],
+  "remaining_limits": ["非空网名不证明该网含多个器件、导出范围完整、两视图拓扑等价或候选已闭合；仍须单独取证。当前账户重查 Hyper-V 虚拟机清单仍被拒绝。未启动嘉立创、未新增真实宿主样本、未写入正式目标；A1 未通过。"],
+  "research_basis": ["DocEDA 的分层表示用于区分工件和拓扑。拒绝空投影是本项目的取证要求，未新增论文主张或实验复现。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["adapters/jlceda/src/independent-host-readback.ts", "adapters/jlceda/src/published-enet-comparison.ts", "adapters/jlceda/test/independent-host-readback.test.mjs", "docs/progress/2026-12-21-M4.1-E6-A1-GATE.md"],
+  "next_goals": ["核验专用 Windows 测试环境及 D 盘写入边界，再用固定两电阻夹具验证真实保存、退出与独立重开；随后在真实候选上验证共同修订及逐脚逐网和库依赖闭合。"]
+}
