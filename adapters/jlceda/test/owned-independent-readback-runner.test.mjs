@@ -32,7 +32,7 @@ const inventoryHash=files=>sha(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:
 
 const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-config',id:'sch/Main/Main.ecfg'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
 
-for (const scenario of ['consistent','missing-capture','missing-enet','first-export','first-close-exit','second-open','second-mutable-baseline','second-export','second-dispose','source-drift','source-unavailable']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
+for (const scenario of ['consistent','missing-capture','missing-enet','capture-saved','capture-reopened','capture-reopened-dispose-failure','first-export','first-close-exit','second-open','second-mutable-baseline','second-export','second-dispose','source-drift','source-unavailable']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
   const omitEnet=scenario==='missing-enet';
   const root=await fixtureRoot(t,'m41-e5-runner-');
   const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
@@ -40,6 +40,10 @@ for (const scenario of ['consistent','missing-capture','missing-enet','first-exp
   const manifest=JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},sheets:{p:{uuid:'p',schematic_uuid:'s',title:'Page'}},pcbs:{c:{uuid:'c',title:'Power',board:'b'}},panels:{}}});
   await writeFile(join(source,'Power.eprj3'),manifest); await writeFile(join(source,'sch','Main','Main.ecfg'),'sch config'); await writeFile(join(source,'sch','Main','Page.esch2'),'sch page'); await writeFile(join(source,'pcb','Power.epcb2'),'pcb page');
   const captures={};
+  const captureFailurePhase=scenario.startsWith('capture-')?(scenario==='capture-saved'?'saved':'reopened'):undefined;
+  const disposeFailed=scenario==='capture-reopened-dispose-failure';
+  const capturedPhases=[], disposedPhases=[];
+  const privateDiagnostic='private capture path and raw ENET payload';
   let starts=0; const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot,sourceSnapshot,snapshotId,phase})=>{ starts++;
     const drift=async boundary=>{ if (scenario===boundary) await writeFile(join(projectRoot,'Power.eprj3'), manifest+' '); };
         if (phase==='second') await drift('second-open');
@@ -66,12 +70,31 @@ for (const scenario of ['consistent','missing-capture','missing-enet','first-exp
       }
       if (scenario!=='missing-capture' || key==='saved') captures[key]={context,reader:createOwnedEnetCaptureReader(directory,events)};
       return {enet_exports,manifest_path:'Power.eprj3',snapshot_id:snapshotId,artifacts:ids.filter(id=>!omitEnet || id.kind!=='enet').map(id=>({kind:id.kind,id:id.id,state:'observed',comparison_sha256:artifactHash(id)}))}; };
-    return {run_id:runId,pid:starts===1?101:202,process_started_ms:Date.now(),isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>{if (phase==='first') await drift('first-close-exit'); return {result:'project-closed'};},waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>{ await drift(phase+'-export'); return read(); },dispose:async()=>{if (phase==='second') { await drift('second-dispose'); if (scenario==='source-drift') await writeFile(join(source,'Power.eprj3'), manifest+' '); if (scenario==='source-unavailable') await rename(source,join(root,'source-moved')); }}};
+    return {run_id:runId,pid:starts===1?101:202,process_started_ms:Date.now(),isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>{if (phase==='first') await drift('first-close-exit'); return {result:'project-closed'};},waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>{ await drift(phase+'-export'); return read(); },dispose:async()=>{disposedPhases.push(phase); if (phase==='second') { if (disposeFailed) throw new Error('synthetic dispose failure'); await drift('second-dispose'); if (scenario==='source-drift') await writeFile(join(source,'Power.eprj3'), manifest+' '); if (scenario==='source-unavailable') await rename(source,join(root,'source-moved')); }}};
   }};
   const expectedSourceInventorySha256=inventoryHash(new Map(await Promise.all([
     'Power.eprj3','sch/Main/Main.ecfg','sch/Main/Page.esch2','pcb/Power.epcb2',
   ].map(async path=>[path,await readFile(join(source,path))]))));
-  const run=()=>runIndependentHostReadback({captureEnet:async(_handle,phase)=>captures[phase],sourceRoot:source,expectedSourceInventorySha256,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
+  const run=()=>runIndependentHostReadback({captureEnet:async(_handle,phase)=>{
+    capturedPhases.push(phase);
+    if (phase===captureFailurePhase) throw Object.assign(new Error(privateDiagnostic),{code:'PRIVATE_CAPTURE_CODE'});
+    return captures[phase];
+  },sourceRoot:source,expectedSourceInventorySha256,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
+  if (captureFailurePhase) {
+    if (disposeFailed) await assert.rejects(run);
+    else await assert.rejects(run,{code:'E5_ENET_CAPTURE_FAILED',message:`ENET capture failed at ${captureFailurePhase}`});
+    const savedFailed=captureFailurePhase==='saved';
+    assert.equal(starts,savedFailed?1:2);
+    assert.deepEqual(capturedPhases,savedFailed?['saved']:['saved','reopened']);
+    assert.deepEqual(disposedPhases,savedFailed?['first']:['first','second']);
+    if (savedFailed) await assert.rejects(realpath(second),{code:'ENOENT'});
+    const raw=await readFile(join(out,'e5-independent-readback.json'),'utf8');
+    assert.ok(!raw.includes(privateDiagnostic));
+    assert.deepEqual(JSON.parse(raw),{schema_version:1,kind:'independent-host-readback-capture-failure',
+      status:'blocked',phase:captureFailurePhase,code:'E5_ENET_CAPTURE_FAILED'});
+    assert.equal(await readFile(join(source,'Power.eprj3'),'utf8'),manifest);
+    return;
+  }
   if (scenario==='source-unavailable') {
     await assert.rejects(run,/Source inventory could not be read/);
     const report=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));

@@ -94,6 +94,24 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
   await mkdir(outputRoot);
   const report=await open(reportPath,'wx');
   let reportWritten=false;
+  const captureEnet=async(run:ProcessIdentity,phase:'saved'|'reopened')=>{
+    try {
+      return await options.captureEnet?.({...run},phase);
+    } catch {
+      // Capture errors may include private paths or raw exports. Keep only our own codes.
+      const failure={schema_version:1,kind:'independent-host-readback-capture-failure',
+        status:'blocked',phase,code:'E5_ENET_CAPTURE_FAILED'};
+      const rejected=Object.assign(new Error(`ENET capture failed at ${phase}`),{code:failure.code});
+      try {
+        await report.writeFile(JSON.stringify(failure,null,2)+'\n','utf8');
+        await report.sync(); reportWritten=true;
+      } catch {
+        throw Object.assign(new Error(`ENET capture failed at ${phase}; diagnostic could not be persisted`),
+          {code:'E5_ENET_CAPTURE_DIAGNOSTIC_FAILED'});
+      }
+      throw rejected;
+    }
+  };
   try {
     const firstRootProject=join(firstRoot,'project'), secondRootProject=join(secondRoot,'project');
     await mkdir(dirname(firstRoot),{recursive:true});
@@ -150,7 +168,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         const persist=add(firstRun,'persist',persisted);
         const afterPersist=await inventory(firstRootProject);
         const saved_readback=add(firstRun,'saved-read',await read(first));
-        const savedEnet=await options.captureEnet?.({...firstRun},'saved');
+        const savedEnet=await captureEnet(firstRun,'saved');
         await requireStable('first-export',afterPersist,await inventory(firstRootProject));
         const closed=await first.close();
         if (closed.result!=='project-closed') throw new Error('Project close not confirmed');
@@ -213,7 +231,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         const reopen=add(secondRun,'reopen',{result:'project-opened' as const,input_origin:'post-exit-frozen-copy' as const,
           frozen_receipt_id:freeze.receipt_id,input_snapshot:inputSnapshot});
         const independent_readback=add(secondRun,'independent-read',await read(second));
-        const reopenedEnet=await options.captureEnet?.({...secondRun},'reopened');
+        const reopenedEnet=await captureEnet(secondRun,'reopened');
         await requireStable('second-export',secondFiles,await inventory(secondRootProject));
         return {steps:{reopen,independent_readback},reopenedEnet};
       } finally { await dispose(); }
