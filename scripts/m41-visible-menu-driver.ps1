@@ -1,5 +1,12 @@
 # Dot-source only. This driver receives launch identity and live host events from
 # its owning supervisor. Only exclusive-create control markers are written here.
+function Test-M41EnetDropdownValue([string]$Name,[string]$Type,$Rect,$Label,[switch]$RequireEnet) {
+    if($Type -cne 'ControlType.Text' -or $Rect.IsEmpty -or $Label.IsEmpty){return $false}
+    if([Math]::Abs($Rect.Y-$Label.Y) -ge 8 -or $Rect.X -lt $Label.Right -or $Rect.X -gt ($Label.Right+160)){return $false}
+    if($RequireEnet){return $Name -ceq '嘉立创EDA(专业版)(.enet)'}
+    return $Name -cmatch '^\S.{0,79}\(\.[a-zA-Z0-9]{1,12}\)$'
+}
+
 function Invoke-M41VisibleMenuDriver {
     [CmdletBinding()]
     param(
@@ -248,13 +255,32 @@ public static class M41VisibleMenuDriverNative {
                 }
                 $name="cbb-$side"
                 $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($name)
-                if((Read-MenuValue $field) -cne $name){throw 'CBB export filename readback mismatch'}
-                $format=Find-MenuNode 'native ENET format radio' {param($node)
+                $null=Find-MenuNode 'CBB export filename readback' {param($node)
+                    $c=$node.Current; $rect=$c.BoundingRectangle
+                    $c.ControlType.ProgrammaticName -ceq 'ControlType.Edit' -and
+                        [Math]::Abs($rect.Y-$label.Y) -lt 10 -and $rect.X -gt $label.X -and $rect.X -lt ($label.X+190) -and
+                        (Read-MenuValue $node) -ceq $name
+                } -WaitMs 3500
+                $formatLabel=(Find-MenuName '网表类型:' 'Text').Current.BoundingRectangle
+                $value=Find-MenuNode 'CBB netlist format displayed value' {param($node)
                     $c=$node.Current
-                    $c.ControlType.ProgrammaticName -ceq 'ControlType.RadioButton' -and $c.Name -match '(?i)\bENET\b'
+                    Test-M41EnetDropdownValue $c.Name $c.ControlType.ProgrammaticName $c.BoundingRectangle $formatLabel
                 }
-                if((Test-MenuSelected $format) -ne $true){Select-MenuNode $format}
-                if((Test-MenuSelected $format) -ne $true){throw 'Native ENET format selection could not be read back'}
+                if($value.Current.Name -cne '嘉立创EDA(专业版)(.enet)'){
+                    $optionMatch={param($node)
+                        $c=$node.Current
+                        $c.Name -ceq '嘉立创EDA(专业版)(.enet)' -and $c.ControlType.ProgrammaticName -ceq 'ControlType.Text'
+                    }
+                    if(Find-MenuNode 'unexpected pre-open ENET option' $optionMatch -IfPresent){throw 'ENET option already visible outside the format dropdown'}
+                    Select-MenuNode $value
+                    $option=Find-MenuNode 'CBB ENET dropdown option' $optionMatch
+                    if($option.Current.BoundingRectangle.Y -le ($formatLabel.Y+8)){throw 'ENET option is not below the format row'}
+                    Select-MenuNode $option
+                }
+                $null=Find-MenuNode 'selected ENET format shown beside its label' {param($node)
+                    $c=$node.Current
+                    Test-M41EnetDropdownValue $c.Name $c.ControlType.ProgrammaticName $c.BoundingRectangle $formatLabel -RequireEnet
+                } -WaitMs 3500
                 Select-MenuNode (Find-MenuName '导出' 'Button')
                 $saved=Invoke-M41CbbNativeEnetSave -Launch $Launch -HostProcess $HostProcess -ProcessCreatedUtc $HostProcess.StartTime.ToUniversalTime() -Side $side
                 Emit-MenuEvent 'cbb-native-save-observed' @{side=$side;bytes=$saved.bytes;sha256=$saved.sha256}
