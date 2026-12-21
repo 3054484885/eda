@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-E5-READBACK-DRIFT",
+  "title": "独立回读遇到完整工程清单变化时停止",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "E5 回读监督器及合成 Windows D 盘工程；本轮不启动嘉立创。",
+  "work_completed": [
+    "在第一次持久化确认后对完整工程取样，分别核对首次导出及关工程、退出与清理后字节。独立进程启动前已核对复制内容，本轮新增独立打开、导出及清理后核对。",
+    "任一观察区间发生清单变化时停止；保存前后两份完整文件摘要，不产生成功回执。"
+  ],
+  "problems": [
+    "已有真实样本出现副本清单变化；旧监督器只在首次退出后冻结、仅在第二宿主启动前核对复制字节，缺少操作后的独立磁盘对账。"
+  ],
+  "solutions": [
+    "使用监督器直接读盘，不依赖宿主回报自己读了哪个修订；保留原路径、字节数和哈希规则，不排除清单字段。"
+  ],
+  "validation": [
+    "定向测试 13/13：五个新增对照分别模拟首次导出、首次关闭、独立打开、再次导出、再次清理期间改写清单；均阻止成功、保留前后摘要、源清单不变。",
+    "适配器全量 1023/1023 通过。",
+    "另一代理审查了回执兼容性与观测边界；未将代理审查作为人工验收。"
+  ],
+  "remaining_limits": [
+    "成功回执结构保持原样，不从该回执单独推断五次额外读盘均发生。观察只覆盖端点，不能排除区间内短暂改写，也无法区分两份导出的各自时点。",
+    "真实启动隔离仍待验证；原厂静默宿主、共同持久修订、铜连通、DRC 和正式迁移均未通过验收。"
+  ],
+  "research_basis": [
+    "工程证据门禁；沿用阶段规划对宿主观察和文件快照的区分，不主张复现论文。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-CBB-MANIFEST-FORENSICS.md",
+    "adapters/jlceda/src/owned-independent-readback-runner.ts",
+    "adapters/jlceda/test/owned-independent-readback-runner.test.mjs"
+  ],
+  "next_goals": [
+    "确认可静默且所有项目写入留在 D 盘的宿主；以真实独立进程和每份导出的身份、修订与清单证据复验。"
+  ]
+}

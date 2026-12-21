@@ -100,6 +100,13 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         artifact_payload_sha256:computeReadbackArtifactPayloadSha256(observation.artifacts),
         readback_payload_sha256:computeReadbackPayloadSha256(observation),readback_observation:observation};
     };
+    const requireStable=async(boundary:string, before:Map<string,Buffer>, after:Map<string,Buffer>)=>{
+      if (before.size===after.size && [...before].every(([path,bytes])=>after.get(path)?.equals(bytes))) return;
+      await report.writeFile(JSON.stringify({schema_version:1,kind:'independent-host-readback-drift',status:'blocked',
+        boundary,before:snap(snapshotId,manifestRel,before),after:snap(snapshotId,manifestRel,after)},null,2)+'\n','utf8');
+      await report.sync(); reportWritten=true;
+      throw new Error('Project inventory changed at '+boundary);
+    };
     const firstSteps=await (async()=>{
       const dispose=disposeOnce(first);
       try {
@@ -112,7 +119,9 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         if (persisted.result!=='ready' || !Array.isArray(persisted.pending_documents) || persisted.pending_documents.length!==0)
           throw new Error('Persistence not confirmed');
         const persist=add(firstRun,'persist',persisted);
+        const afterPersist=await inventory(firstRootProject);
         const saved_readback=add(firstRun,'saved-read',await read(first));
+        await requireStable('first-export',afterPersist,await inventory(firstRootProject));
         const closed=await first.close();
         if (closed.result!=='project-closed') throw new Error('Project close not confirmed');
         const close=add(firstRun,'close',closed);
@@ -120,10 +129,11 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         if (exited.exit_code!==0 || exited.child_tree!=='census-complete' || !Array.isArray(exited.remaining_pids) || exited.remaining_pids.length!==0)
           throw new Error('Process tree exit not confirmed');
         const exit=add(firstRun,'exit',{...exited,result:'exited' as const});
-        return {save,persist,saved_readback,close,exit};
+        return {steps:{save,persist,saved_readback,close,exit},afterPersist};
       } finally { await dispose(); }
     })();
     const postExitFiles=await inventory(firstRootProject);
+    await requireStable('first-close-exit',firstSteps.afterPersist,postExitFiles);
     const manifestBytes=postExitFiles.get(manifestRel);
     if (!manifestBytes) throw new Error('Manifest missing from post-exit snapshot: '+manifestRel);
     const freeze=add(firstRun,'freeze',{snapshot:snap(snapshotId,manifestRel,postExitFiles)});
@@ -142,7 +152,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         status:'blocked',
         completed_phase:'first',
         blocked_at:{phase:'second',operation:'preflight',code},
-        frozen_manifest_json:manifestBytes.toString('utf8'),scope,first:firstRun,...firstSteps,freeze,
+        frozen_manifest_json:manifestBytes.toString('utf8'),scope,first:firstRun,...firstSteps.steps,freeze,
         second:{run_id:secondRunId,phase:'second',preflight:'rejected',start:'not-run'},
       };
       try {
@@ -168,15 +178,18 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         if (secondRun.run_id===firstRun.run_id || secondRun.pid===firstRun.pid || overlaps(secondRun.isolation_root,firstRun.isolation_root) ||
             secondRun.run_id!==secondRunId || secondRun.project_root!==secondRootProject || secondRun.isolation_root!==secondRoot)
           throw new Error('Second process is not independent or returned mismatched process identity');
+        await requireStable('second-open',secondFiles,await inventory(secondRootProject));
         const reopen=add(secondRun,'reopen',{result:'project-opened' as const,input_origin:'post-exit-frozen-copy' as const,
           frozen_receipt_id:freeze.receipt_id,input_snapshot:inputSnapshot});
         const independent_readback=add(secondRun,'independent-read',await read(second));
+        await requireStable('second-export',secondFiles,await inventory(secondRootProject));
         return {reopen,independent_readback};
       } finally { await dispose(); }
     })();
+    await requireStable('second-dispose',secondFiles,await inventory(secondRootProject));
     const input:IndependentHostReadbackInput={schema_version:1,kind:'independent-host-readback',
       frozen_manifest_json:manifestBytes.toString('utf8'),scope,
-      first:firstRun,second:secondRun,...firstSteps,freeze,...secondSteps};
+      first:firstRun,second:secondRun,...firstSteps.steps,freeze,...secondSteps};
     const verification=verifyIndependentHostReadback(input);
     await report.writeFile(JSON.stringify({input,verification},null,2)+'\n','utf8');
     await report.sync(); reportWritten=true;

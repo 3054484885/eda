@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, realpath, writeFile, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, realpath, readFile, writeFile, rm} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -29,19 +29,35 @@ const inventoryHash=files=>sha(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:
 
 const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
 
-for (const omitEnet of [false,true]) test(omitEnet ? 'runner rejects matching outputs that omit requested ENET' : 'runner creates two isolated lifecycle runs and a verifier-ready evidence package', windowsFixture, async t=>{
+for (const scenario of ['consistent','missing-enet','first-export','first-close-exit','second-open','second-export','second-dispose']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
+  const omitEnet=scenario==='missing-enet';
   const root=await fixtureRoot(t,'m41-e5-runner-');
   const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
   await mkdir(join(source,'sch','Main'),{recursive:true}); await mkdir(join(source,'pcb'),{recursive:true});
   const manifest=JSON.stringify({format:'folder',profile:{boards:{b:{uuid:'b'}},schematics:{s:{uuid:'s',name:'Main',board:'b'}},sheets:{p:{uuid:'p',schematic_uuid:'s',title:'Page'}},pcbs:{c:{uuid:'c',title:'Power',board:'b'}},panels:{}}});
   await writeFile(join(source,'Power.eprj3'),manifest); await writeFile(join(source,'sch','Main','Main.ecfg'),'sch config'); await writeFile(join(source,'sch','Main','Page.esch2'),'sch page'); await writeFile(join(source,'pcb','Power.epcb2'),'pcb page');
-  let starts=0; const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot,sourceSnapshot,snapshotId})=>{ starts++;
+  let starts=0; const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot,sourceSnapshot,snapshotId,phase})=>{ starts++;
+    const drift=async boundary=>{ if (scenario===boundary) await writeFile(join(projectRoot,'Power.eprj3'), manifest+' '); };
+    if (phase==='second') await drift('second-open');
     if (starts === 2) await new Promise(resolve=>setTimeout(resolve,10));
     const enet=sha('enet'); const artifactHash=id=>id.kind==='inventory'?inventoryHash(sourceSnapshot):id.kind==='enet'?enet:sha(sourceSnapshot.get(id.id));
     const read=()=>({manifest_path:'Power.eprj3',snapshot_id:snapshotId,artifacts:ids.filter(id=>!omitEnet || id.kind!=='enet').map(id=>({kind:id.kind,id:id.id,state:'observed',comparison_sha256:artifactHash(id)}))});
-    return {run_id:runId,pid:starts===1?101:202,process_started_ms:Date.now(),isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>({result:'project-closed'}),waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>read(),dispose:async()=>{}};
+    return {run_id:runId,pid:starts===1?101:202,process_started_ms:Date.now(),isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>{if (phase==='first') await drift('first-close-exit'); return {result:'project-closed'};},waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>{ await drift(phase+'-export'); return read(); },dispose:async()=>{if (phase==='second') await drift('second-dispose');}};
   }};
-  const result=await runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
+  const run=()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
+  if (scenario!=='consistent' && !omitEnet) {
+    await assert.rejects(run,new RegExp('Project inventory changed at '+scenario));
+    const report=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
+    assert.equal(report.status,'blocked');
+    assert.equal(report.boundary,scenario);
+    assert.equal(report.before.files.length,4);
+    assert.equal(report.after.files.length,4);
+    assert.notEqual(report.before.files.find(f=>f.path==='Power.eprj3').sha256,report.after.files.find(f=>f.path==='Power.eprj3').sha256);
+    assert.equal(starts,scenario.startsWith('first')?1:2);
+    assert.equal(await readFile(join(source,'Power.eprj3'),'utf8'),manifest);
+    return;
+  }
+  const result=await run();
   if (omitEnet) {
     assert.notEqual(result.verification.state,'consistent-receipts');
     assert.ok(result.verification.issues.some(issue=>issue.code==='artifact-coverage-incomplete'));
