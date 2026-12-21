@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { observeProject, observeProjectReadOnly } from '../build/source-project.js';
+import { auditFrozenCbbBlocks, observeProject, observeProjectReadOnly } from '../build/source-project.js';
 import { sourceBindings,sourceBoardIds } from '../build/source-context.js';
 
 const manifestPath = 'design.eprj3';
@@ -160,4 +160,27 @@ test('scoped CBB observation rejects ambiguous and malformed symbol bindings', (
     [(_p, f) => f.set('sch/Main/Extra.ecfg', Buffer.from(cbbSource('extra'))), /Unmapped project design file/],
   ];
   for (const [edit, pattern] of cases) assert.throws(() => observeProjectReadOnly(manifestPath, cbbFixture(edit)), pattern);
+});
+
+test('frozen CBB checkpoint requires both original inventory and matching embedded identity', () => {
+  const frozen=cbbFixture();
+  const digestOf=files=>hash(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:a>b?1:0)
+    .map(([path,bytes])=>({path,bytes:bytes.length,sha256:hash(bytes)}))));
+  const digest=digestOf(frozen);
+  const audit=auditFrozenCbbBlocks(manifestPath,frozen,digest);
+  assert.equal(audit.status,'observed-excluded');
+  assert.equal(audit.documents.length,1);
+  assert.equal(audit.documents[0].path,schConfigPath);
+  assert.equal(audit.documents[0].sha256,hash(frozen.get(schConfigPath)));
+  const replaced=new Map(frozen);
+  replaced.set(schConfigPath,Buffer.from(frozen.get(schConfigPath).toString().replace('"title":"Main"','"title":"Else"')));
+  assert.equal(replaced.get(schConfigPath).length,frozen.get(schConfigPath).length);
+  assert.equal(auditFrozenCbbBlocks(manifestPath,replaced,digest).code,'frozen-inventory-mismatch');
+  assert.equal(auditFrozenCbbBlocks(manifestPath,replaced,digestOf(replaced)).code,'block-symbol-identity-unverified');
+  const missing=new Map(frozen);
+  missing.delete(schConfigPath);
+  assert.equal(auditFrozenCbbBlocks(manifestPath,missing,digest).code,'frozen-inventory-mismatch');
+  assert.equal(auditFrozenCbbBlocks(manifestPath,missing,digestOf(missing)).code,'block-symbol-identity-unverified');
+  const ordinary=fixture();
+  assert.deepEqual(auditFrozenCbbBlocks(manifestPath,ordinary,digestOf(ordinary)),{status:'not-applicable'});
 });

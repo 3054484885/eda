@@ -2,6 +2,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {cp, lstat, mkdir, open, realpath, rm, writeFile} from 'node:fs/promises';
 import {basename, dirname, isAbsolute, join, relative, resolve, win32} from 'node:path';
 import {inventory} from './project-inventory.js';
+import {auditFrozenCbbBlocks} from './source-project.js';
 import {requireDPath} from './probe.js';
 import {computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback, type E5InventoryAudit, type E5InventoryObservation, type IndependentHostReadbackInput, type E5ReadbackArtifact, type E5ArtifactScope} from './independent-host-readback.js';
 
@@ -163,6 +164,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     const manifestBytes=postExitFiles.get(manifestRel);
     if (!manifestBytes) throw new Error('Manifest missing from post-exit snapshot: '+manifestRel);
     const freeze=add(firstRun,'freeze',{snapshot:snap(snapshotId,manifestRel,postExitFiles)});
+    const frozen_cbb_audit=auditFrozenCbbBlocks(manifestRel,postExitFiles,sha(JSON.stringify(freeze.snapshot.files)));
     try {
       await options.driver.preflight({phase:'second',runtimeRoot,isolationRoot:secondRoot});
     } catch (error) {
@@ -176,7 +178,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         schema_version:1,
         kind:'independent-host-readback-checkpoint',
         status:'blocked',
-        completed_phase:'first',source_input:sourceInput,
+        completed_phase:'first',source_input:sourceInput,frozen_cbb_audit,
         blocked_at:{phase:'second',operation:'preflight',code},
         frozen_manifest_json:manifestBytes.toString('utf8'),scope,first:firstRun,...firstSteps.steps,freeze,
         second:{run_id:secondRunId,phase:'second',preflight:'rejected',start:'not-run'},
@@ -233,7 +235,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     const verification=verifyIndependentHostReadback(input);
     const inventory_audit:E5InventoryAudit={schema_version:1,kind:'e5-inventory-endpoints',
       input_sha256:computeReadbackPayloadSha256(input),observations};
-    await report.writeFile(JSON.stringify({input,verification,inventory_audit,source_input:sourceInput},null,2)+'\n','utf8');
+    await report.writeFile(JSON.stringify({input,verification,inventory_audit,frozen_cbb_audit,source_input:sourceInput},null,2)+'\n','utf8');
     await report.sync(); reportWritten=true;
     return {input,verification,inventory_audit};
   } finally {

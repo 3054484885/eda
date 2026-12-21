@@ -265,3 +265,29 @@ export function observeProjectReadOnly(manifestPath:string, files:ReadonlyMap<st
     summary:{state:'observed-scoped-folder',...summary,excluded_design_files:excluded.length},
     limits:[...limits,'Excluded design files are identity-bound bytes only, with no simulation, PCB or electrical conclusions. This report cannot authorize host operations or migration.']};
 }
+
+/** Derive a private structural checkpoint from the producer's frozen project bytes. */
+export function auditFrozenCbbBlocks(manifestPath:string, files:ReadonlyMap<string,Buffer>, expectedInventorySha256:string) {
+  const manifestBytes=files.get(manifestPath);
+  const blocked=(code:string)=>({status:'blocked' as const,code,inventory_sha256:expectedInventorySha256});
+  if (!manifestBytes) return blocked('manifest-missing');
+  try {
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(manifestBytes);
+    JSON.parse(text);
+    const manifest=parseEnvelope('{"ok":true,"value":'+text+'}');
+    if (!object(manifest)||!object(manifest.profile)) return blocked('invalid-profile');
+    const blocks=manifest.profile.blockSymbols;
+    if (blocks===undefined) return {status:'not-applicable' as const};
+    if (!object(blocks)) return blocked('invalid-block-symbol-section');
+    if (!Object.keys(blocks).length) return {status:'not-applicable' as const};
+    const inventory=[...files].map(([path,bytes])=>({path,bytes:bytes.length,sha256:sha(bytes)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+    if (sha(Buffer.from(JSON.stringify(inventory)))!==expectedInventorySha256) return blocked('frozen-inventory-mismatch');
+    const source=observeProjectReadOnly(manifestPath,files);
+    const documents=source.excluded_design_files.filter(row=>row.reason==='cbb-block-symbol-not-analyzed');
+    if (documents.length!==Object.keys(blocks).length) return blocked('incomplete-block-symbol-coverage');
+    return {status:'observed-excluded' as const,inventory_sha256:expectedInventorySha256,
+      manifest_sha256:sha(manifestBytes),documents};
+  } catch {
+    return blocked('block-symbol-identity-unverified');
+  }
+}
