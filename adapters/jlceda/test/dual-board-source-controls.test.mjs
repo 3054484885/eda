@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {existsSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmdirSync,unlinkSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
 import {prepareDualBoardSourceControls} from '../build/dual-board-source-controls.js';
+import {captureSourceBoundEnetScopes} from '../build/source-bound-enet-scope-capture.js';
 
 const head = (type, uuid) => row('DOCHEAD', null, {docType:type,uuid,client:'test-fixture'});
 const row = (type, id, data) => JSON.stringify({type,...(id === null ? {} : {id,ticket:1})}) + '||' + JSON.stringify(data) + '|\n';
@@ -134,4 +138,149 @@ test('rejects a structurally valid endpoint result with a point off the source s
     result.rows[0].point[0]+=1;
     return result;
   }),/differs from its source endpoint/);
+});
+
+const runtimeProject = 'a'.repeat(64);
+const run = {project_uuid:runtimeProject,run_id:'dual-source-run',host_session_id:'dual-source-session'};
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+
+function outputDirectory(t) {
+  const base=realpathSync.native(tmpdir());
+  if(process.platform==='win32') assert.match(base,/^D:\\/iu);
+  const root=mkdtempSync(join(base,'m41-source-bound-scope-'));
+  t.after(()=>{
+    for(const side of ['schematic','pcb']) {
+      const sidePath=join(root,side);
+      if(!existsSync(sidePath)) continue;
+      for(const slot of ['first','second']) {
+        const directory=join(sidePath,slot);
+        if(!existsSync(directory)) continue;
+        const file=join(directory,`${side}.enet`);
+        if(existsSync(file)) unlinkSync(file);
+        rmdirSync(directory);
+      }
+      rmdirSync(sidePath);
+    }
+    rmdirSync(root);
+  });
+  return root;
+}
+
+function enet(rows,projectId=runtimeProject) {
+  const components={};
+  for(const {ref,pin,net} of rows) {
+    components[ref]??={props:{Designator:ref},pinInfoMap:{}};
+    components[ref].pinInfoMap[pin]={number:pin,name:pin,net};
+  }
+  return Buffer.from(JSON.stringify({version:'2.0.0',projectId,components,
+    designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}}));
+}
+
+function pairedHost(boards,{failAt,repeatAt,before,wrongRawProject=false}={}) {
+  const documents=new Map(boards.flatMap(({page,pcb},index)=>[[page,{index,type:1}],[pcb,{index,type:3}]]));
+  const calls=[],actions=[];
+  const schematicBytes=expected.map(rows=>enet(rows)),pcbBytes=enet(expected.flat(),wrongRawProject?'e'.repeat(64):runtimeProject);
+  let current;
+  const exporter=side=>({async getNetlistFile(name,format){
+    assert.equal(name,`m41-${side}`);
+    assert.equal(format,'JLCEDA');
+    assert.equal(current.documentType,side==='schematic'?1:3);
+    actions.push(['export',side,current.uuid]);
+    const bytes=side==='schematic'?schematicBytes[documents.get(current.uuid).index]:pcbBytes;
+    return {size:bytes.length,async arrayBuffer(){return Uint8Array.from(bytes).buffer;}};
+  }});
+  const eda={
+    dmt_Project:{async getCurrentProjectInfo(){return {uuid:runtimeProject};},async getReadyState(){return 'ready';}},
+    dmt_EditorControl:{async openDocument(uuid){
+      const doc=documents.get(uuid);
+      assert.ok(doc);
+      current={uuid,parentProjectUuid:runtimeProject,documentType:doc.type,tabId:`tab-${uuid}`};
+      actions.push(['open',uuid]);
+      return current.tabId;
+    },async getDocumentReadyState(){return 'ready';}},
+    dmt_SelectControl:{async getCurrentDocumentInfo(){return {...current};}},
+    dmt_Pcb:{async getCurrentPcbInfo(){return {...current,itemType:'PCB'};}},
+    sch_ManufactureData:exporter('schematic'),pcb_ManufactureData:exporter('pcb'),
+  };
+  async function invoke(script,limits) {
+    const i=calls.length;
+    calls.push(limits);
+    if(i===failAt) throw Error('synthetic transport outcome unknown');
+    before?.(i);
+    const response=await new AsyncFunction('eda',script)(eda);
+    return {invocation_id:i===repeatAt?'Paired-0':`paired-${i}`,response};
+  }
+  return {invoke,calls,actions,schematicBytes,pcbBytes};
+}
+
+const controlInput=({files,request})=>({manifest:manifestName,files,request,evaluate});
+
+function sideActions(boards,field,side) {
+  return boards.flatMap(board=>[['open',board[field]],['export',side,board[field]]]);
+}
+
+test('source-bound capture independently distinguishes the two sides and preserves all four raw exports',async t=>{
+  const source=fixture(), root=outputDirectory(t), host=pairedHost(source.boards);
+  const result=await captureSourceBoundEnetScopes(root,run,controlInput(source),host.invoke);
+  assert.deepEqual(host.actions,[...sideActions(source.boards,'page','schematic'),...sideActions(source.boards,'pcb','pcb')]);
+  assert.equal(host.calls.length,8);
+  assert.equal(result.inventory_sha256,source.request.inventory_sha256);
+  assert.equal(result.schematic.diagnostic.state,'selected-documents-only');
+  assert.equal(result.pcb.diagnostic.state,'project-endpoints-in-both');
+  assert.deepEqual(result.schematic.diagnostic.samples.map(sample=>sample.endpoint_count),[4,4]);
+  assert.deepEqual(result.pcb.diagnostic.samples.map(sample=>sample.endpoint_count),[8,8]);
+  assert.equal(result.common_saved_revision_verified,false);
+  assert.equal(result.host_scope_verified,false);
+  assert.equal(result.source_authenticated,false);
+  assert.equal(result.engineering_verified,false);
+  for(const side of ['schematic','pcb']) for(const [i,slot] of ['first','second'].entries()) {
+    assert.equal(result[side].capture_root,side);
+    assert.equal(result[side].captures[i].relative_path,`${slot}/${side}.enet`);
+    const bytes=readFileSync(join(root,result[side].capture_root,result[side].captures[i].relative_path));
+    assert.deepEqual(bytes,side==='schematic'?host.schematicBytes[i]:host.pcbBytes);
+    assert.equal(result[side].captures[i].sha256,sha(bytes));
+  }
+});
+
+test('source-bound capture refuses a mismatched inventory before host calls or output reservation',async t=>{
+  const source=fixture(), root=outputDirectory(t), host=pairedHost(source.boards);
+  const input=controlInput(source);
+  input.request={...input.request,inventory_sha256:'f'.repeat(64)};
+  await assert.rejects(captureSourceBoundEnetScopes(root,run,input,host.invoke),/inventory digest mismatch/iu);
+  assert.deepEqual(host.calls,[]);
+  assert.deepEqual(readdirSync(root),[]);
+});
+
+test('source-bound capture rejects case-insensitive invocation reuse across sides',async t=>{
+  const source=fixture(), root=outputDirectory(t), host=pairedHost(source.boards,{repeatAt:4});
+  await assert.rejects(captureSourceBoundEnetScopes(root,run,controlInput(source),host.invoke),/repeated.*invocation/iu);
+  assert.equal(host.calls.length,5);
+  assert.deepEqual(host.actions,[...sideActions(source.boards,'page','schematic'),['open',source.boards[0].pcb]]);
+  assert.deepEqual(readdirSync(join(root,'pcb','first')),[]);
+  assert.deepEqual(readFileSync(join(root,'schematic','second','schematic.enet')),host.schematicBytes[1]);
+});
+
+test('source-bound capture keeps earlier evidence and never retries an unknown second-side export outcome',async t=>{
+  const source=fixture(), root=outputDirectory(t), host=pairedHost(source.boards,{failAt:5});
+  await assert.rejects(captureSourceBoundEnetScopes(root,run,controlInput(source),host.invoke),/outcome unknown/u);
+  assert.equal(host.calls.length,6);
+  assert.deepEqual(host.actions,[...sideActions(source.boards,'page','schematic'),['open',source.boards[0].pcb]]);
+  assert.deepEqual(readdirSync(join(root,'pcb','first')),[]);
+  assert.deepEqual(readFileSync(join(root,'schematic','first','schematic.enet')),host.schematicBytes[0]);
+});
+
+test('source-bound capture rechecks sealed schematic bytes after the PCB invocations',async t=>{
+  const source=fixture(), root=outputDirectory(t);
+  const host=pairedHost(source.boards,{before(i){
+    if(i===7) writeFileSync(join(root,'schematic','first','schematic.enet'),enet(expected[0]).fill(0x20,0,1));
+  }});
+  await assert.rejects(captureSourceBoundEnetScopes(root,run,controlInput(source),host.invoke),/Sealed ENET no longer matches its capture/u);
+  assert.equal(host.calls.length,8);
+});
+
+test('source-bound capture rejects a different raw ENET project despite matching SDK response identity',async t=>{
+  const source=fixture(), root=outputDirectory(t), host=pairedHost(source.boards,{wrongRawProject:true});
+  await assert.rejects(captureSourceBoundEnetScopes(root,run,controlInput(source),host.invoke),/lacks a matching project/u);
+  assert.equal(host.calls.length,6);
+  assert.deepEqual(readdirSync(join(root,'pcb','first')),[]);
 });
