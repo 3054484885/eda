@@ -45,11 +45,25 @@ function fixture(){
   sch_PrimitiveWire:{getAll:async()=>[]},sch_Drc:{check:async(_a,_b,details)=>details?[{severity:'warning'}]:false},
   dmt_SelectControl:{getCurrentDocumentInfo:async()=>doc},
   sch_SourcePrimitiveComponent:{addFromLibraryFile:async()=>{writes++;return {ok:true,value:added};},get:async()=>({ok:true,value:source})},
-  sch_SourceDocument:{waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[]}})},
+  sch_SourceDocument:{getPersistState:async()=>({ok:true,value:{isFolder:true,pendingDocs:[],pendingManifest:false}}),waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[]}})},
   sch_Document:{save:async()=>{saves++;return true;}},dmt_EditorControl:{closeDocument:async()=>{closes++;return true;}}};
  return {r,before,after,source,added,api,read:async()=>reads++===0?before:after,counts:()=>({writes,saves,closes})};
 }
 
+test('generated renderer command runs the serialized persistence check before save and close',async()=>{
+ for(const pendingManifest of [true,false]){
+  const f=fixture(),api=f.api;
+  api.dmt_Project={getCurrentProjectInfo:async()=>({uuid:page.project_uuid,itemType:'Project',data:[{itemType:'Board',schematic:{name:'Schematic1',page:[{itemType:'Schematic Page',uuid:page.page_uuid,name:'P1'}]}}]}),getReadyState:async()=> 'ready'};
+  Object.assign(api.dmt_EditorControl,{openDocument:async()=> 'tab',waitForDocumentReady:async()=>true});
+  api.sch_PrimitiveComponent={getAll:async()=>f.counts().writes?f.after.components:f.before.components};
+  api.sch_Netlist={getNetlist:async()=>f.counts().writes?f.after.netlist:f.before.netlist};
+  api.sch_SourceDocument.getPersistState=async()=>({ok:true,value:{isFolder:true,pendingDocs:[],pendingManifest}});
+  const result=await new Function('eda',`return (async()=>{${buildOwnedAssemblyCommand(f.r,page)}})()`)(api);
+  assert.deepEqual(f.counts(),{writes:1,saves:pendingManifest?0:1,closes:pendingManifest?0:1},result.error);
+  if(pendingManifest)assert.match(result.error,/Folder persistence snapshot is not ready/);
+  else assert.equal(result.status,'library-import-persisted-drc-findings',result.error);
+ }
+});
 test('library descriptor projection preserves archive while verifying UUID, names, pins and business values',()=>{
  const f=fixture();validateLibraryImportRequest(f.r,page);
  const v=()=>verifyLibraryImportObservation(f.r,f.before,f.after,{before:[],current:[]},f.added,f.source);
@@ -160,14 +174,16 @@ test('public project export uses exact project context and never falls back afte
 });
 
 test('failed save or changed reopened source cannot be reported persisted; observations survive rejection',async()=>{
- for(const scenario of ['save','reopen','place']){
+ for(const scenario of ['save','reopen','place','manifest']){
   const f=fixture();
   if(scenario==='save')f.api.sch_Document.save=async()=>false;
   if(scenario==='place')f.api.sch_SourcePrimitiveComponent.addFromLibraryFile=async()=>{throw Error('write response lost');};
   let calls=0;if(scenario==='reopen')f.api.sch_SourcePrimitiveComponent.get=async()=>({ok:true,value:
    calls++===0?structuredClone(f.source):{...f.source,x:5}});
+  if(scenario==='manifest')f.api.sch_SourceDocument.getPersistState=async()=>({ok:true,value:{isFolder:true,pendingDocs:[],pendingManifest:true}});
   const result=await runOwnedLibraryImport(f.api,f.r,f.read);
   assert.equal(result.status,'incomplete');assert.equal(result.mutation_state,'unknown');assert.ok(result.error);
+  if(scenario==='manifest')assert.deepEqual(f.counts(),{writes:1,saves:0,closes:0});
   if(scenario==='save')assert.equal(f.counts().closes,0);
   if(scenario==='reopen')assert.equal(result.verification_observations.length,2);
  }

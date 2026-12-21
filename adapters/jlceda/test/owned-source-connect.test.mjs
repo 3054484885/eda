@@ -10,7 +10,7 @@ function fixture(){
  const api={sch_SourcePrimitiveComponent:{get:async o=>({ok:true,value:{primitiveId:o.designator,designator:o.designator,
   properties:{Device:'dev','Unique ID':o.designator==='R1'?'gge1':'gge2'},pins:[{pinNumber:o.designator==='R1'?'2':'1',x:o.designator==='R1'?100:200,y:100}]}})},
   sch_SourcePrimitiveWire:{add:async o=>{calls.push(o);return {ok:true,value:{primitiveId:'wire',net:o.net}};}},
-  sch_SourceDocument:{waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[],waitedMs:2}})}};
+  sch_SourceDocument:{getPersistState:async()=>({ok:true,value:{isFolder:true,pendingDocs:[],pendingManifest:false}}),waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[],waitedMs:2}})}};
  return {api,request,calls};
 }
 test('exact pin endpoints accepted but queue drain never claims fresh verification',async()=>{
@@ -31,6 +31,18 @@ test('identity, geometry and malformed requests fail before mutations',async()=>
   f=>f.request.points=[[100,100],[100,100]],f=>f.request.net+='\n',f=>f.request.projectId+='\n',f=>f.request.preflightOnly='true']){
   const f=fixture();change(f);const r=await connectOwnedSourcePins(f.api,f.request);
   assert.equal(r.status,'incomplete');assert.equal(r.mutation_state,'not-started');assert.equal(f.calls.length,0);
+ }
+});
+test('wait success cannot advance a wire write when the folder snapshot is missing, busy or failed',async()=>{
+ for(const state of [undefined,{isFolder:true,pendingDocs:[]},{isFolder:true,pendingDocs:[],pendingManifest:true},
+   {isFolder:true,pendingDocs:['page'],pendingManifest:false},{isFolder:false,pendingDocs:[],pendingManifest:false},
+   {isFolder:true,pendingDocs:[],pendingManifest:false,lastError:'disk write failed'}]){
+  const f=fixture();let reads=0;
+  if(state===undefined) delete f.api.sch_SourceDocument.getPersistState;
+  else f.api.sch_SourceDocument.getPersistState=async request=>{reads++;assert.equal(request.projectId,f.request.projectId);return {ok:true,value:state};};
+  const r=await connectOwnedSourcePins(f.api,f.request);
+  assert.equal(r.status,'incomplete');assert.equal(r.mutation_state,state===undefined?'not-started':'unknown');
+  assert.equal(f.calls.length,state===undefined?0:1);assert.equal(reads,state===undefined?0:1);
  }
 });
 test('write rejection and persistence failure remain unknown without replay',async()=>{

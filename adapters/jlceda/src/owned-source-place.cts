@@ -1,9 +1,11 @@
+import {requireFolderPersistSnapshot} from './folder-persist-snapshot.cjs';
+
 /** Clone exact observed project-library parts through typed Source.add.
  * Translation only: preserves the template rotation/mirror/subpart. Source.add
  * properties overwrite the complete business table; omit structural reserved keys.
  * Explicit caller owns project copy, serial session, deadlines and teardown.
  */
-export async function placeOwnedSourceComponents(api: any, before: any, request: any) {
+export async function placeOwnedSourceComponents(api: any, before: any, request: any, checkPersistSnapshot = requireFolderPersistSnapshot) {
   const report: any = {schema_version: 1, kind: 'owned-source-component-placement', status: 'incomplete',
     mutation_state: 'not-started', engineering_verified: false, persistence_verified: false, placements: [], steps: []};
   const call = async (label: string, action: () => Promise<any>) => {
@@ -88,6 +90,7 @@ export async function placeOwnedSourceComponents(api: any, before: any, request:
             !['Designator', 'Group ID', 'Channel ID', 'Reuse Block'].includes(k))), Designator: p.designator}}});
     }
     if (preflightOnly === true) {report.status = 'source-placement-preflight-matched';return report;}
+    if (typeof api.sch_SourceDocument?.getPersistState !== 'function' || typeof api.sch_SourceDocument?.waitForPersistReady !== 'function') throw Error('Folder persistence API unavailable');
     for (const p of report.plan) {
       await contextCheck();report.mutation_state = 'unknown';
       const entry: any = {componentId: p.componentId};report.placements.push(entry);
@@ -98,6 +101,8 @@ export async function placeOwnedSourceComponents(api: any, before: any, request:
       entry.persist = await call('persist-wait', () => api.sch_SourceDocument.waitForPersistReady({projectId: context.projectId, timeoutMs: 5000}));
       const persisted = value(entry.persist);
       if (!Array.isArray(persisted.pendingDocs) || persisted.pendingDocs.length || persisted.notApplicable === true) throw Error('Placement persistence not established');
+      entry.persist_snapshot = await call('persist-state', () => api.sch_SourceDocument.getPersistState({projectId: context.projectId}));
+      checkPersistSnapshot(value(entry.persist_snapshot));
       entry.source = value(await call('placed-read', () => api.sch_SourcePrimitiveComponent.get({...identity, designator: p.designator})));
       const s = entry.source;
       if (JSON.stringify(business(s.properties ?? {})) !== JSON.stringify(p.expectedProperties)) throw Error('Placed business properties differ from template');

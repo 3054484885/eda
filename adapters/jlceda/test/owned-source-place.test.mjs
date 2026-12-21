@@ -25,7 +25,7 @@ function fixture(){
   get:async p=>p.designator==='R1'?{ok:true,value:clone(source)}:{ok:true,value:clone(added)},
   add:async p=>{calls.push(clone(p));added={...clone(source),primitiveId:'newprim',designator:p.designator,x:p.x,y:p.y,
    properties:{...clone(source.properties),...p.properties,Device:canvas.component.uuid,'Unique ID':'new'},pins:source.pins.map(pin=>({...pin,x:pin.x+p.x-100,y:pin.y+p.y-100}))};return {ok:true,value:{primitiveId:'newprim',designator:p.designator}};}},
-  sch_SourceDocument:{waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[]}})},
+  sch_SourceDocument:{getPersistState:async()=>({ok:true,value:{isFolder:true,pendingDocs:[],pendingManifest:false}}),waitForPersistReady:async()=>({ok:true,value:{pendingDocs:[]}})},
   sch_Document:{waitForAllDocsConsistent:async()=>({ok:true})},sch_PrimitiveWire:{getAll:async()=>[]},sch_Drc:{check:async()=>[]}};
  const after=()=>{const a=clone(before);a.components.push({...clone(canvas),uniqueId:'new',primitiveId:'newprim',designator:'R9',x:300,y:200});
   const n=clone(net);n.components.new={props:{Device:canvas.component.uuid,Designator:'R9','Unique ID':'new'},pinInfoMap:{'1':{number:'1',name:'A',net:''},'2':{number:'2',name:'B',net:''}}};a.netlist=JSON.stringify(n);return a;};
@@ -59,7 +59,8 @@ test('source pin ambiguity and changed document reject before creation',async()=
 test('wrong created designator, pin geometry and persistence failure stay unknown without replay',async()=>{
  for(const change of [f=>{const add=f.api.sch_SourcePrimitiveComponent.add;f.api.sch_SourcePrimitiveComponent.add=async p=>{const r=await add(p);r.value.designator='R2';return r;};},
   f=>{const get=f.api.sch_SourcePrimitiveComponent.get;f.api.sch_SourcePrimitiveComponent.get=async p=>{const r=await get(p);if(p.designator==='R9')r.value.pins[0].x+=5;return r;};},
-  f=>f.api.sch_SourceDocument.waitForPersistReady=async()=>({ok:true,value:{pendingDocs:['busy']}})]){
+  f=>f.api.sch_SourceDocument.waitForPersistReady=async()=>({ok:true,value:{pendingDocs:['busy']}}),
+  f=>f.api.sch_SourceDocument.getPersistState=async()=>({ok:true,value:{isFolder:true,pendingDocs:[],pendingManifest:true}})]){
   const f=fixture();change(f);const r=await placeOwnedSourceComponents(f.api,f.before,f.request);assert.equal(r.mutation_state,'unknown');assert.equal(f.calls.length,1);assert.equal(r.status,'incomplete');
  }
 });

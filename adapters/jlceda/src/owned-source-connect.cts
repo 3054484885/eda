@@ -1,3 +1,5 @@
+import {requireFolderPersistSnapshot} from './folder-persist-snapshot.cjs';
+
 /** Fixed typed Source operation. Caller owns the complete project copy and serial session.
  * One explicit orthogonal connection between two already resolved component pins.
  */
@@ -6,7 +8,7 @@ export async function connectOwnedSourcePins(api: any, request: {
   from: {designator: string; device: string; uniqueId: string; pin: string};
   to: {designator: string; device: string; uniqueId: string; pin: string};
   net: string; points: number[][]; preflightOnly?: boolean;
-}) {
+}, checkPersistSnapshot = requireFolderPersistSnapshot) {
   const report: any = {schema_version: 1, kind: 'owned-source-pin-connection', status: 'incomplete',
     mutation_state: 'not-started', persistence_verified: false, engineering_verified: false, steps: []};
   const call = async (label: string, action: () => Promise<any>) => {
@@ -56,6 +58,7 @@ export async function connectOwnedSourcePins(api: any, request: {
     }
     // Exact endpoint matching is not an obstacle, junction, or electrical verification.
     if (request.preflightOnly === true) {report.status = 'source-connection-preflight-matched';return report;}
+    if (typeof api.sch_SourceDocument?.getPersistState !== 'function' || typeof api.sch_SourceDocument?.waitForPersistReady !== 'function') throw Error('Folder persistence API unavailable');
     report.mutation_state = 'unknown';
     report.add = await call('wire-add', () => api.sch_SourcePrimitiveWire.add({...identity, line: request.points, net: request.net}));
     const wire = value(report.add, 'Wire add');
@@ -64,6 +67,8 @@ export async function connectOwnedSourcePins(api: any, request: {
     const persisted = value(report.persist, 'Persist');
     if (!Array.isArray(persisted.pendingDocs) || persisted.pendingDocs.length !== 0 || persisted.notApplicable === true)
       throw new Error('Folder persistence not established');
+    report.persist_snapshot = await call('persist-state', () => api.sch_SourceDocument.getPersistState({projectId: request.projectId}));
+    checkPersistSnapshot(value(report.persist_snapshot, 'Persist snapshot'));
     report.mutation_state = 'source-accepted-persist-queue-drained';
     report.status = 'source-connection-pending-fresh-verification';
   } catch (error) {report.error = error instanceof Error ? error.message : String(error);}

@@ -1,3 +1,5 @@
+import {requireFolderPersistSnapshot} from './folder-persist-snapshot.cjs';
+
 /** Fixed official single-device file placement. No history rewriting or source injection. */
 import crypto = require('node:crypto');
 
@@ -98,7 +100,7 @@ export function verifyLibraryImportObservation(request:any,before:any,after:any,
 }
 
 export async function runOwnedLibraryImport(api: any, request: any, read: (api:any,page:any)=>Promise<any>,
-  verifyObservation=verifyLibraryImportObservation) {
+  verifyObservation=verifyLibraryImportObservation, checkPersistSnapshot=requireFolderPersistSnapshot) {
   const r: any = {schema_version:1,kind:'owned-library-file-placement',status:'incomplete',mutation_state:'not-started',
     engineering_verified:false,fresh_process_verified:false,steps:[],archive_sha256:request.file.sha256};
   const canonical=(v:any):string=>JSON.stringify(v !== null && typeof v === 'object' ? Array.isArray(v)
@@ -140,6 +142,7 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
     if(!Array.isArray(r.old_wires))throw Error('Import baseline wires missing');
     r.baseline_drc=await call('baseline-drc',()=>api.sch_Drc.check(true,false,true));
     if(!Array.isArray(r.baseline_drc))throw Error('Import baseline DRC missing');
+    if(typeof api.sch_SourceDocument?.getPersistState!=='function'||typeof api.sch_SourceDocument?.waitForPersistReady!=='function')throw Error('Folder persistence API unavailable');
     await context();r.mutation_state='unknown';
     r.add=await call('file-place',()=>api.sch_SourcePrimitiveComponent.addFromLibraryFile({...identity,source:file,x:request.x,y:request.y,rotation:0}));
     const added=val(r.add);
@@ -147,6 +150,8 @@ export async function runOwnedLibraryImport(api: any, request: any, read: (api:a
       r.before.components.some((c:any)=>c.primitiveId===added.primitiveId||c.designator===added.designator))throw Error('Import added identity missing or colliding');
     const ready=val(await call('persist-wait',()=>api.sch_SourceDocument.waitForPersistReady({projectId:page.project_uuid,timeoutMs:5000})));
     if(!Array.isArray(ready.pendingDocs)||ready.pendingDocs.length||ready.notApplicable===true)throw Error('Import persistence queue incomplete');
+    r.persist_snapshot = await call('persist-state', () => api.sch_SourceDocument.getPersistState({projectId:page.project_uuid}));
+    checkPersistSnapshot(val(r.persist_snapshot));
     const verify=async(after:any)=>{
       const wires=await call('verify-wires',()=>api.sch_PrimitiveWire.getAll());
       const s=val(await call('source-read',()=>api.sch_SourcePrimitiveComponent.get({...identity,designator:added.designator})));

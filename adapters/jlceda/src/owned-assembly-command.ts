@@ -1,5 +1,6 @@
 /** Fixed compiled command factory. JSON input is data, never caller-provided code. */
 import {readOwnedPage} from './owned-page-read.cjs';
+import {requireFolderPersistSnapshot} from './folder-persist-snapshot.cjs';
 import {placeOwnedSourceComponents, verifyOwnedSourcePlacement} from './owned-source-place.cjs';
 import {runOwnedSourceAssembly} from './owned-source-assembly.cjs';
 import {runOwnedSourceConnection} from './owned-source-workflow.cjs';
@@ -36,14 +37,15 @@ export function validateAssemblyRequest(value: unknown, page: {project_uuid: str
 
 export function buildOwnedAssemblyCommand(value: unknown, page: {project_uuid: string; page_uuid: string}): string {
   const request = validateAssemblyRequest(value, page);
-  if (request.kind === 'owned-library-file-placement-request') return `const read=(${readOwnedPage.toString()});return await (${runOwnedLibraryImport.toString()})(eda,${JSON.stringify(request)},(api,page)=>read(api,page,{allowEmpty:true}),(${verifyLibraryImportObservation.toString()}));`;
+  if (request.kind === 'owned-library-file-placement-request') return `const read=(${readOwnedPage.toString()});return await (${runOwnedLibraryImport.toString()})(eda,${JSON.stringify(request)},(api,page)=>read(api,page,{allowEmpty:true}),(${verifyLibraryImportObservation.toString()}),(${requireFolderPersistSnapshot.toString()}));`;
   // Only compiled reviewed function bodies become code; all input is a JSON literal.
   return `const request=${JSON.stringify(request)};
+const checkPersistSnapshot=(${requireFolderPersistSnapshot.toString()});
 const read=(${readOwnedPage.toString()}),prepare=(${prepareModuleSourcePlan.toString()}),resolveBoundary=(${resolveOwnedBoundaryBindings.toString()}),checkRoutes=(${verifyOwnedBoundaryRoutePins.toString()});
 return await (${runOwnedSourceAssembly.toString()})(eda,request,{
-read,prepare,resolveBoundary,checkRoutes,resolveExisting:(${resolveOwnedExistingComponents.toString()}),place:(${placeOwnedSourceComponents.toString()}),verifyPlacement:(${verifyOwnedSourcePlacement.toString()}),
+read,prepare,resolveBoundary,checkRoutes,resolveExisting:(${resolveOwnedExistingComponents.toString()}),place:(api,before,request)=>(${placeOwnedSourceComponents.toString()})(api,before,request,checkPersistSnapshot),verifyPlacement:(${verifyOwnedSourcePlacement.toString()}),
 runConnections:async(api,request,read)=>(${runOwnedSourceConnection.toString()})(api,request,{
-read,connect:(${connectOwnedSourcePins.toString()}),verify:(${verifyOwnedSourceConnection.toString()}),
+read,connect:(api,request)=>(${connectOwnedSourcePins.toString()})(api,request,checkPersistSnapshot),verify:(${verifyOwnedSourceConnection.toString()}),
 verifyModule:(${verifyOwnedModuleConnections.toString()}),
 planModule:async(api,before,module)=>(${planOwnedSourceModule.toString()})(api,before,module,prepare,resolveBoundary,checkRoutes)})});`;
 }
