@@ -63,6 +63,27 @@ const canonicalJson = (value:unknown):string => {
 export function computeReadbackPayloadSha256(payload:unknown):string {
   return sha256(canonicalJson(payload));
 }
+// The supervisor samples project bytes at interval endpoints. This audit is an
+// additive report field; it does not authenticate the host or prove no transient writes.
+export const e5InventoryBoundaries = ['first-export', 'first-close-exit', 'second-open', 'second-export', 'second-dispose'] as const;
+export type E5InventoryObservation = {boundary:typeof e5InventoryBoundaries[number]; snapshot:Snapshot};
+export type E5InventoryAudit = {schema_version:1; kind:'e5-inventory-endpoints'; input_sha256:string; observations:E5InventoryObservation[]};
+
+export function verifyE5InventoryAudit(input:IndependentHostReadbackInput, value:unknown):boolean {
+  try {
+    if (verifyIndependentHostReadback(input).state !== 'consistent-receipts') return false;
+    const audit = record(value);
+    if (audit.schema_version !== 1 || audit.kind !== 'e5-inventory-endpoints' ||
+        audit.input_sha256 !== computeReadbackPayloadSha256(input) ||
+        !Array.isArray(audit.observations) || audit.observations.length !== e5InventoryBoundaries.length) return false;
+    return e5InventoryBoundaries.every((boundary, index) => {
+      const row = record((audit.observations as unknown[])[index]);
+      const anchor = index < 2 ? input.freeze.snapshot : input.reopen.input_snapshot;
+      return row.boundary === boundary && computeReadbackPayloadSha256(row.snapshot) === computeReadbackPayloadSha256(anchor);
+    });
+  } catch { return false; }
+}
+
 export function computeReadbackArtifactPayloadSha256(artifacts:readonly unknown[]):string {
   return computeReadbackPayloadSha256(artifacts);
 }

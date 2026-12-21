@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-E5-INVENTORY-ENDPOINTS",
+  "title": "E5：保存独立回读的五个工程清单观察点",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "TypeScript 独立回读监督器的本地报告与离线复核；Windows D 盘合成工程，不启动嘉立创。",
+  "work_completed": [
+    "在已有回执外层增加带版本的 inventory_audit。报告保留首次导出、关闭至退出、第二进程打开、第二次导出以及清理结束后的完整工程文件清单。",
+    "离线复核器先检查原有回读回执，再核对输入摘要、观察点的数量和顺序、清单与冻结副本或重开输入的一致性。",
+    "采纳独立 AI 代码审查发现：监督器保留自己的基线，只将 Map 与文件字节的副本传给驱动。"
+  ],
+  "problems": [
+    "原有成功报告无法看出本次执行是否记录了五个清单观察点。第二次启动原先还会向驱动暴露用于随后检查的可变基线。"
+  ],
+  "solutions": [
+    "旧回执仍按旧合同读取；缺失观察点的旧报告不能通过新增复核。驱动修改自己收到的 Map 或文件字节不能更改监督器的基线。"
+  ],
+  "validation": [
+    "定向测试 10 项通过：从磁盘重读成功报告；拒绝缺少观察点、重复观察点、替换文件摘要和替换运行绑定；拒绝驱动同时改写磁盘副本及其收到的基线。",
+    "Node 适配器全量 1024 项通过；Python unittest discover 全量命令退出码为 0。合成工程测试目录和本轮临时测试日志已清理。"
+  ],
+  "remaining_limits": [
+    "内部一致性验证不认证回执作者，也不排除采样间的改写后恢复；首次关闭至退出观察涵盖清理，不能定位到单一步骤。",
+    "没有启动真实 EDA；静默隔离、保存修订、真实跨工程迁移、实际铜连通和 DRC 均未在本节点验收。"
+  ],
+  "research_basis": ["沿用 DocEDA 启发的分层表示；运行证据、清单绑定、基线隔离和验收门槛是工程设计，未复现论文实验。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["adapters/jlceda/src/independent-host-readback.ts", "adapters/jlceda/src/owned-independent-readback-runner.ts", "adapters/jlceda/test/owned-independent-readback-runner.test.mjs"],
+  "next_goals": ["在可核验的静默隔离宿主中完成合成完整工程保存、退出与独立重开，随后收集真实双文档共同持久修订证据。"]
+}

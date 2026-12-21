@@ -5,6 +5,7 @@ import {dirname, join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {verifyE5InventoryAudit} from '../build/independent-host-readback.js';
 import {runIndependentHostReadback} from '../build/owned-independent-readback-runner.js';
 
 const windowsFixture = {skip: process.platform !== 'win32' && 'requires Windows and a D: project temp directory'};
@@ -29,7 +30,7 @@ const inventoryHash=files=>sha(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:
 
 const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
 
-for (const scenario of ['consistent','missing-enet','first-export','first-close-exit','second-open','second-export','second-dispose']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
+for (const scenario of ['consistent','missing-enet','first-export','first-close-exit','second-open','second-mutable-baseline','second-export','second-dispose']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
   const omitEnet=scenario==='missing-enet';
   const root=await fixtureRoot(t,'m41-e5-runner-');
   const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
@@ -38,7 +39,12 @@ for (const scenario of ['consistent','missing-enet','first-export','first-close-
   await writeFile(join(source,'Power.eprj3'),manifest); await writeFile(join(source,'sch','Main','Main.ecfg'),'sch config'); await writeFile(join(source,'sch','Main','Page.esch2'),'sch page'); await writeFile(join(source,'pcb','Power.epcb2'),'pcb page');
   let starts=0; const driver={preflight:async()=>{},start:async({runId,isolationRoot,projectRoot,sourceSnapshot,snapshotId,phase})=>{ starts++;
     const drift=async boundary=>{ if (scenario===boundary) await writeFile(join(projectRoot,'Power.eprj3'), manifest+' '); };
-    if (phase==='second') await drift('second-open');
+        if (phase==='second') await drift('second-open');
+    if (phase==='second' && scenario==='second-mutable-baseline') {
+      const changed = manifest+' ';
+      await writeFile(join(projectRoot,'Power.eprj3'),changed);
+      sourceSnapshot.set('Power.eprj3',Buffer.from(changed));
+    }
     if (starts === 2) await new Promise(resolve=>setTimeout(resolve,10));
     const enet=sha('enet'); const artifactHash=id=>id.kind==='inventory'?inventoryHash(sourceSnapshot):id.kind==='enet'?enet:sha(sourceSnapshot.get(id.id));
     const read=()=>({manifest_path:'Power.eprj3',snapshot_id:snapshotId,artifacts:ids.filter(id=>!omitEnet || id.kind!=='enet').map(id=>({kind:id.kind,id:id.id,state:'observed',comparison_sha256:artifactHash(id)}))});
@@ -46,10 +52,11 @@ for (const scenario of ['consistent','missing-enet','first-export','first-close-
   }};
   const run=()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
   if (scenario!=='consistent' && !omitEnet) {
-    await assert.rejects(run,new RegExp('Project inventory changed at '+scenario));
+    const boundary=scenario==='second-mutable-baseline'?'second-open':scenario;
+    await assert.rejects(run,new RegExp('Project inventory changed at '+boundary));
     const report=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
     assert.equal(report.status,'blocked');
-    assert.equal(report.boundary,scenario);
+    assert.equal(report.boundary,boundary);
     assert.equal(report.before.files.length,4);
     assert.equal(report.after.files.length,4);
     assert.notEqual(report.before.files.find(f=>f.path==='Power.eprj3').sha256,report.after.files.find(f=>f.path==='Power.eprj3').sha256);
@@ -61,7 +68,24 @@ for (const scenario of ['consistent','missing-enet','first-export','first-close-
   if (omitEnet) {
     assert.notEqual(result.verification.state,'consistent-receipts');
     assert.ok(result.verification.issues.some(issue=>issue.code==='artifact-coverage-incomplete'));
-  } else assert.equal(result.verification.state,'consistent-receipts');
+    } else {
+    assert.equal(result.verification.state,'consistent-receipts');
+    const {input,inventory_audit:audit}=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
+    assert.equal(verifyE5InventoryAudit(input,audit),true);
+    assert.equal(verifyE5InventoryAudit(input,undefined),false);
+    const missing=structuredClone(audit);
+    missing.observations.pop();
+    assert.equal(verifyE5InventoryAudit(input,missing),false);
+    const duplicate=structuredClone(audit);
+    duplicate.observations[3]=structuredClone(duplicate.observations[2]);
+    assert.equal(verifyE5InventoryAudit(input,duplicate),false);
+    const edited=structuredClone(audit);
+    edited.observations[3].snapshot.files[0].sha256=sha('changed bytes');
+    assert.equal(verifyE5InventoryAudit(input,edited),false);
+    const wrongRun=structuredClone(audit);
+    wrongRun.input_sha256=sha('different run');
+    assert.equal(verifyE5InventoryAudit(input,wrongRun),false);
+  }
   assert.equal(result.verification.source_authenticated,false);
 });
 
