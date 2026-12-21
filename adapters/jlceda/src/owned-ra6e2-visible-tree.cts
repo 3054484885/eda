@@ -6,7 +6,7 @@ import crypto = require('node:crypto');
 import * as guard from './owned-host-probe.cjs';
 import {COLD_RA6E2, assertColdInventory, assertColdManifest, assertColdTab} from './owned-ra6e2-cold-open.cjs';
 import {setTimeout as delay} from 'node:timers/promises';
-import {enetFailures, activeReadbackSide, buildRa6e2ActiveReadbackScript, invokeRa6e2ActiveReadback} from './owned-ra6e2-active-readback.cjs';
+import {enetFailures, activeReadbackSide, buildRa6e2ActiveReadbackScript, buildRa6e2H2OpenReadbackScript, invokeRa6e2ActiveReadback} from './owned-ra6e2-active-readback.cjs';
 
 const digest = (input: Buffer|string) => crypto.createHash('sha256').update(input).digest('hex');
 const runPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -30,7 +30,10 @@ export async function runOwnedHostProbe() {
   const env = process.env;
   const run_id = assertVisibleTreeLaunch(env);
   const enetDiagnostic = env.EDA_VIEW_CAPTURE_ACTIVE === 'enet-file';
-  const activeMode = env.EDA_VIEW_CAPTURE_ACTIVE === '1' || enetDiagnostic;
+  const hostOpensPcb = env.EDA_VIEW_CAPTURE_ACTIVE === 'h2-model-open';
+  const h2Model = env.EDA_VIEW_CAPTURE_ACTIVE === 'h2-model' || hostOpensPcb;
+  const activeMode = env.EDA_VIEW_CAPTURE_ACTIVE === '1' || enetDiagnostic || h2Model;
+  const captureSides = h2Model ? (['pcb'] as const) : activeReadbackSide;
   if (env.EDA_VIEW_CAPTURE_ACTIVE !== undefined && !activeMode) throw Error('Invalid active readback opt-in');
   const outcomes = {schematic:'not-requested',pcb:'not-requested'};
   const root = guard.assertOwnedRoot(env.EDA_VIEW_ROOT ?? '');
@@ -105,17 +108,17 @@ export async function runOwnedHostProbe() {
         win.show(); win.focus();
         record('window-visible', context);
         if (activeMode) {
-          const markers = Object.fromEntries(activeReadbackSide.map(side => [side,
+          const markers = Object.fromEntries(captureSides.map(side => [side,
             guard.assertContained(root,path.join(root,`capture-${side}.request`))]));
           for (const marker of Object.values(markers)) {
             try { fs.lstatSync(marker); throw Error('Active readback marker predates arming'); }
             catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
           }
-          record('active-readback-armed', {...context,markers:activeReadbackSide.map(side=>`capture-${side}.request`)});
+          record('active-readback-armed', {...context,markers:captureSides.map(side=>`capture-${side}.request`)});
           const deadline = Date.now() + 180_000;
           const capturedTabs: Partial<Record<typeof activeReadbackSide[number],string>> = {};
           while (!win.isDestroyed() && Date.now() < deadline) {
-            for (const side of activeReadbackSide) {
+            for (const side of captureSides) {
               if (win.isDestroyed() || outcomes[side] !== 'not-requested') continue;
               const marker = markers[side]!;
               let stat: fs.Stats;
@@ -129,7 +132,8 @@ export async function runOwnedHostProbe() {
                 // No arguments come from the marker. It grants one sample of the already active document.
                 guard.assertContained(root,marker);
                 const capture = await invokeRa6e2ActiveReadback(ipcMain,wc,host,host_session_id,
-                  await buildRa6e2ActiveReadbackScript(project_uuid,side,enetDiagnostic),assertVisibleEditorUrl,enetDiagnostic);
+                  hostOpensPcb ? await buildRa6e2H2OpenReadbackScript(project_uuid) :
+                    await buildRa6e2ActiveReadbackScript(project_uuid,side,enetDiagnostic,h2Model),assertVisibleEditorUrl,enetDiagnostic);
                 const result = capture.response as Record<string,any>;
                 const distinct = capturedTabs[side === 'pcb' ? 'schematic' : 'pcb'];
                 const before = assertColdTab(side,project_uuid,result.before,distinct);
@@ -163,7 +167,15 @@ export async function runOwnedHostProbe() {
                     record('enet-file-diagnostic',{...receipt,status:'seal-rejected'});
                   }
                   continue;
-                }                if (side === 'schematic') {
+                }
+                if (h2Model) {
+                  const v = result.value;
+                  if (result.scope !== 'pcb-h2-model-observation' || v?.schema_version !== 1 ||
+                      v.kind !== 'ra6e2-h2-model-observation' || v.designator !== 'H2' ||
+                      v.component_primitive_id !== '6e70fceab5db871c' || v.model_bytes !== 'unknown' ||
+                      v.source_revision_verified !== false || v.engineering_verified !== false ||
+                      v.migration_authorized !== false) throw Error('Invalid H2 model diagnostic');
+                } else if (side === 'schematic') {
                   if (result.scope !== 'project-level-jlceda-text' || typeof result.value !== 'string' ||
                       !result.value.trim()) throw Error('Missing project-level JLCEDA text');
                 } else if (result.scope !== 'pcb-u1-h2-pad-observations' || result.value?.project_uuid !== project_uuid ||
@@ -173,7 +185,7 @@ export async function runOwnedHostProbe() {
                       c?.designator !== ['U1','H2'][i] || !Array.isArray(c.pads) || !c.pads.length)) {
                   throw Error('Missing U1/H2 raw PCB pad observations');
                 }
-                const name = side === 'schematic' ? 'ra6e2-active-schematic-jlceda.json' : 'ra6e2-active-pcb-pads.json';
+                const name = h2Model ? 'ra6e2-h2-model-observation.json' : side === 'schematic' ? 'ra6e2-active-schematic-jlceda.json' : 'ra6e2-active-pcb-pads.json';
                 const file = guard.assertContained(root,path.join(root,name));
                 const bytes = Buffer.from(capture.response_json,'utf8');
                 fs.writeFileSync(file,bytes,{flag:'wx'});
@@ -187,11 +199,12 @@ export async function runOwnedHostProbe() {
                 record('active-readback-unavailable',{...context,side,message:enetDiagnostic ? 'context-or-transport-unverified' : (error instanceof Error ? error.message : String(error))});
               }
             }
-            if (activeReadbackSide.every(side=>outcomes[side] !== 'not-requested')) break;
+            if (captureSides.every(side=>outcomes[side] !== 'not-requested')) break;
             if (!win.isDestroyed()) await delay(200);
           }
           record('active-readback-disarmed',{...context,outcomes});
         }
+        if (hostOpensPcb && !win.isDestroyed()) win.close();
         await closed;
         if (rendererExit !== undefined) throw Error(`Editor renderer exited before window close: ${rendererExit}`);
         record('window-closed', context);
@@ -206,7 +219,7 @@ export async function runOwnedHostProbe() {
     if (progressFailure !== undefined) throw progressFailure;
     record('host-disposed', {active_after_dispose: observation.active_after_dispose});
     record('visible-tree-session-completed', {project_uuid, board_uuid: COLD_RA6E2.board,
-      page_confirmation: 'external-observation-required', design_write: 'not-invoked-by-adapter', enet_export: enetDiagnostic ? 'diagnostic-attempt-mode' : 'not-run',
+      page_confirmation: hostOpensPcb ? (outcomes.pcb === 'captured' ? 'host-open-and-active-tab-readback' : 'not-verified') : 'external-observation-required', design_write: 'not-invoked-by-adapter', enet_export: enetDiagnostic ? 'diagnostic-attempt-mode' : 'not-run',
       ...(activeMode ? {active_readback:outcomes} : {}),
       source_revision_verified: false, engineering_verified: false, migration_authorized: false});
     app.quit();

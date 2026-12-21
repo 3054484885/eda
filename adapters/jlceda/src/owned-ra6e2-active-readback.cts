@@ -1,6 +1,7 @@
 /** Fixed RA6E2 active-page observations. Serialized host code has no access to the filesystem. */
 import crypto = require('node:crypto');
 import {COLD_RA6E2} from './owned-ra6e2-cold-open.cjs';
+import type {observeRa6e2H2Model} from './active-pcb-model-observation.js';
 import type {observeActivePcbPads} from './active-pcb-pad-observation.js';
 
 export const activeReadbackSide = ['schematic','pcb'] as const;
@@ -48,8 +49,8 @@ export async function diagnoseEnetFile(api: any, side: ActiveReadbackSide, proje
 }
 export async function observeRa6e2ActivePage(api: any, q: {
   project: string; board: string; boardTitle: string; schematic: string; schematicParent: string;
-  pcb: string; side: ActiveReadbackSide; enetMax?: number;
-}, pads: typeof observeActivePcbPads, enet: typeof diagnoseEnetFile) {
+  pcb: string; side: ActiveReadbackSide; enetMax?: number; h2Model?: boolean;
+}, pads: typeof observeActivePcbPads, enet: typeof diagnoseEnetFile, h2?: typeof observeRa6e2H2Model) {
   const expected = q.side === 'schematic' ? q.schematic : q.pcb;
   const documentType = q.side === 'schematic' ? 1 : 3;
   const check = async (requiredTab?: string) => {
@@ -90,6 +91,10 @@ export async function observeRa6e2ActivePage(api: any, q: {
   if (q.enetMax !== undefined) {
     value = await enet(api,q.side,q.project,expected,before.tab,q.enetMax,8000);
     scope = 'active-jlceda-enet-file-diagnostic';
+  } else if (q.h2Model) {
+    if (q.side !== 'pcb' || !h2) throw Error('H2 model diagnostic requires PCB2');
+    value = await h2(api);
+    scope = 'pcb-h2-model-observation';
   } else if (q.side === 'schematic') {
     value = await api.sch_Netlist.getNetlist('JLCEDA');
     if (typeof value !== 'string' || !value.trim() || value.length > 350_000) throw Error('Invalid project-level JLCEDA text');
@@ -108,14 +113,26 @@ export async function observeRa6e2ActivePage(api: any, q: {
   return {before, after, scope, value};
 }
 
-export async function buildRa6e2ActiveReadbackScript(project: string, side: ActiveReadbackSide, enetDiagnostic = false) {
+export async function buildRa6e2ActiveReadbackScript(project: string, side: ActiveReadbackSide, enetDiagnostic = false, h2Model = false) {
   if (!/^[a-f0-9]{64}$/u.test(project) || !activeReadbackSide.includes(side)) throw Error('Invalid RA6E2 active readback request');
+  if (h2Model && (side !== 'pcb' || enetDiagnostic)) throw Error('H2 model diagnostic requires PCB2');
   const q = {project, board:COLD_RA6E2.board, boardTitle:'地奇星RA6E2', schematic:COLD_RA6E2.schematic,
-    schematicParent:'cb80613e63c347e58ccbc447b4a65b2a', pcb:COLD_RA6E2.pcb, side, ...(enetDiagnostic ? {enetMax:diagnosticEnetMax} : {})};
+    schematicParent:'cb80613e63c347e58ccbc447b4a65b2a', pcb:COLD_RA6E2.pcb, side, ...(enetDiagnostic ? {enetMax:diagnosticEnetMax} : {}), ...(h2Model ? {h2Model:true} : {})};
   const {observeActivePcbPads:readPads} = await import('./active-pcb-pad-observation.js');
-  return `return await (${observeRa6e2ActivePage.toString()})(eda, ${JSON.stringify(q)}, (${readPads.toString()}), (${diagnoseEnetFile.toString()}));`;
+  const h2Source = h2Model ? (await import('./active-pcb-model-observation.js')).observeRa6e2H2Model.toString() : 'undefined';
+  return `return await (${observeRa6e2ActivePage.toString()})(eda, ${JSON.stringify(q)}, (${readPads.toString()}), (${diagnoseEnetFile.toString()}), (${h2Source}));`;
 }
 
+/** Open the fixed PCB2 through the host and bind the diagnostic to its returned tab. */
+export async function buildRa6e2H2OpenReadbackScript(project: string) {
+  const {buildVisibleDocumentOpenScript} = await import('./owned-visible-m41.cjs');
+  const open = buildVisibleDocumentOpenScript(project,COLD_RA6E2.pcb,3);
+  const read = await buildRa6e2ActiveReadbackScript(project,'pcb',false,true);
+  return `const opened=await (async()=>{${open}})();
+const result=await (async()=>{${read}})();
+if (opened.tab!==result.before.tab || opened.tab!==result.after.tab) throw Error('H2 diagnostic active tab differs from opened PCB2');
+return result;`;
+}
 export async function invokeRa6e2ActiveReadback(ipc: any, wc: any, host: any, sessionId: string, code: string, assertVisibleEditorUrl: (url:string)=>void, enetDiagnostic = false) {
   if (wc.isDestroyed()) throw Error('Owned editor is no longer available');
   assertVisibleEditorUrl(wc.getURL());

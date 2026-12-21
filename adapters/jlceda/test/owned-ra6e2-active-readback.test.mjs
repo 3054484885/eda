@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {test} from 'node:test';
 import {
-  activeReadbackLimit, buildRa6e2ActiveReadbackScript, invokeRa6e2ActiveReadback,
+  activeReadbackLimit, buildRa6e2ActiveReadbackScript, buildRa6e2H2OpenReadbackScript, invokeRa6e2ActiveReadback,
 } from '../build/owned-ra6e2-active-readback.cjs';
 import {COLD_RA6E2} from '../build/owned-ra6e2-cold-open.cjs';
 import {assertVisibleEditorUrl} from '../build/owned-ra6e2-visible-tree.cjs';
@@ -201,4 +201,79 @@ test('ENET diagnostic distinguishes file failures and preserves exact File bytes
   assert.equal(value.file.base64,'AID/');
   assert.equal(value.file.tab_id,'active-tab');
   assert.deepEqual(f.calls,[]);
+});
+
+test('fixed H2 diagnostic confirms SDK pair and emits no original bytes or authority',async()=>{
+  const run=new AsyncFunction('eda',await buildRa6e2ActiveReadbackScript(project,'pcb',false,true));
+  const f=fixture('pcb');
+  const model='3a23733f0ee3481e9756e4311e8a6823', library='0819f05c4eef4c71ace90d822a990e87';
+  f.api.pcb_PrimitiveComponent.get=async id=>({getState_PrimitiveId:()=>id,getState_Designator:()=> 'H2',
+    getState_Model3D:()=>({uuid:model,libraryUuid:library})});
+  f.api.lib_3DModel={get:async (...args)=>{
+    assert.deepEqual(args,[model,library]);
+    return {uuid:model,libraryUuid:library,name:'H2 fixture',file:'must not surface'};
+  }};
+  const result=await run(f.api);
+  assert.equal(result.scope,'pcb-h2-model-observation');
+  assert.equal(result.value.state,'library-metadata-matched');
+  assert.equal(result.value.model_bytes,'unknown');
+  assert.equal(result.value.migration_authorized,false);
+  assert.equal(Object.hasOwn(result.value.library_item,'file'),false);
+  f.api.lib_3DModel.get=async()=>({uuid:model,libraryUuid:'a'.repeat(32)});
+  assert.equal((await run(f.api)).value.state,'library-item-mismatch');
+  f.api.lib_3DModel.get=async()=>undefined;
+  assert.equal((await run(f.api)).value.state,'library-item-not-returned');
+  f.api.lib_3DModel.get=async()=>{f.doc.tabId='changed';return undefined;};
+  await assert.rejects(run(f.api),/tab identity mismatch/);
+});
+
+test('H2 diagnostic refuses wrong PCB or source pair before library query',async()=>{
+  await assert.rejects(buildRa6e2ActiveReadbackScript(project,'schematic',false,true),/requires PCB2/);
+  await assert.rejects(buildRa6e2ActiveReadbackScript(project,'pcb',true,true),/requires PCB2/);
+  const run=new AsyncFunction('eda',await buildRa6e2ActiveReadbackScript(project,'pcb',false,true));
+  const f=fixture('pcb');
+  f.api.pcb_PrimitiveComponent.get=async id=>({getState_PrimitiveId:()=>id,getState_Designator:()=> 'H2',
+    getState_Model3D:()=>({uuid:'c'.repeat(32),libraryUuid:'d'.repeat(32)})});
+  let libraryReads=0;
+  f.api.lib_3DModel={get:async()=>{libraryReads++;}};
+  assert.equal((await run(f.api)).value.state,'binding-reference-mismatch');
+  f.api.pcb_PrimitiveComponent.get=async id=>({getState_PrimitiveId:()=>id,getState_Designator:()=> 'H2',
+    getState_Model3D:()=>({uuid:'0819f05c4eef4c71ace90d822a990e87',libraryUuid:'3a23733f0ee3481e9756e4311e8a6823'})});
+  assert.equal((await run(f.api)).value.state,'binding-reference-mismatch');
+  f.api.pcb_PrimitiveComponent.get=async()=>undefined;
+  assert.equal((await run(f.api)).value.state,'instance-not-confirmed');
+  assert.equal(libraryReads,0);
+});
+
+test('native H2 readback opens the fixed PCB and reports an incomplete binding without returning unvalidated values',async()=>{
+  const run=new AsyncFunction('eda',await buildRa6e2H2OpenReadbackScript(project));
+  const f=fixture('pcb');
+  f.doc.uuid='inactive';
+  f.api.dmt_Project.getReadyState=async()=> 'ready';
+  f.api.dmt_EditorControl={openDocument:async uuid=>{
+    assert.equal(uuid,COLD_RA6E2.pcb); f.doc.uuid=uuid; return f.doc.tabId;
+  },getDocumentReadyState:async()=> 'ready'};
+  f.api.pcb_PrimitiveComponent.get=async id=>({getState_PrimitiveId:()=>id,getState_Designator:()=> 'H2',
+    getState_Model3D:()=>({uuid:'3a23733f0ee3481e9756e4311e8a6823',libraryUuid:'unvalidated private string'})});
+  f.api.lib_3DModel={get:async()=>assert.fail('must not query incomplete binding')};
+  const result=await run(f.api);
+  assert.equal(result.before.tab,f.doc.tabId);
+  assert.equal(result.value.state,'binding-invalid');
+  assert.deepEqual(result.value.binding_shape,{returned_type:'object',model_uuid:{form:'uuid',source_candidate:'model'},
+    library_uuid:{form:'other-string',source_candidate:null}});
+  assert.equal(JSON.stringify(result).includes('unvalidated private string'),false);
+  const model='3a23733f0ee3481e9756e4311e8a6823', library='0819f05c4eef4c71ace90d822a990e87';
+  const component=(libraryUuid)=>async id=>({getState_PrimitiveId:()=>id,getState_Designator:()=> 'H2',
+    getState_Model3D:()=>({uuid:`${model}|${library}`,libraryUuid})});
+  f.api.pcb_PrimitiveComponent.get=component(library);
+  const calls=[];
+  f.api.lib_3DModel.get=async (...args)=>{ calls.push(args); return undefined; };
+  const composite=await run(f.api);
+  assert.equal(composite.value.state,'library-item-not-returned');
+  assert.equal(composite.value.binding.encoding,'exact-source-pair');
+  f.api.pcb_PrimitiveComponent.get=component('d'.repeat(32));
+  assert.equal((await run(f.api)).value.state,'binding-invalid');
+  assert.deepEqual(calls,[[model,library]]);
+  f.api.dmt_EditorControl.openDocument=async()=>undefined;
+  await assert.rejects(run(f.api),/no usable tab/);
 });
