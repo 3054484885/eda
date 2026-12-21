@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, realpath, readFile, writeFile, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, realpath, readFile, writeFile, rm, rename} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -30,7 +30,7 @@ const inventoryHash=files=>sha(JSON.stringify([...files].sort(([a],[b])=>a<b?-1:
 
 const ids=[{kind:'manifest',id:'Power.eprj3'},{kind:'inventory',id:'whole-tree'},{kind:'schematic-page',id:'sch/Main/Page.esch2'},{kind:'pcb-page',id:'pcb/Power.epcb2'},{kind:'enet',id:'power.enet'}];
 
-for (const scenario of ['consistent','missing-enet','first-export','first-close-exit','second-open','second-mutable-baseline','second-export','second-dispose']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
+for (const scenario of ['consistent','missing-enet','first-export','first-close-exit','second-open','second-mutable-baseline','second-export','second-dispose','source-drift','source-unavailable']) test('runner lifecycle: '+scenario, windowsFixture, async t=>{
   const omitEnet=scenario==='missing-enet';
   const root=await fixtureRoot(t,'m41-e5-runner-');
   const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
@@ -48,9 +48,29 @@ for (const scenario of ['consistent','missing-enet','first-export','first-close-
     if (starts === 2) await new Promise(resolve=>setTimeout(resolve,10));
     const enet=sha('enet'); const artifactHash=id=>id.kind==='inventory'?inventoryHash(sourceSnapshot):id.kind==='enet'?enet:sha(sourceSnapshot.get(id.id));
     const read=()=>({manifest_path:'Power.eprj3',snapshot_id:snapshotId,artifacts:ids.filter(id=>!omitEnet || id.kind!=='enet').map(id=>({kind:id.kind,id:id.id,state:'observed',comparison_sha256:artifactHash(id)}))});
-    return {run_id:runId,pid:starts===1?101:202,process_started_ms:Date.now(),isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>{if (phase==='first') await drift('first-close-exit'); return {result:'project-closed'};},waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>{ await drift(phase+'-export'); return read(); },dispose:async()=>{if (phase==='second') await drift('second-dispose');}};
+    return {run_id:runId,pid:starts===1?101:202,process_started_ms:Date.now(),isolation_root:isolationRoot,project_root:projectRoot,save:async()=>({result:'saved'}),persist:async()=>({result:'ready',pending_documents:[]}),close:async()=>{if (phase==='first') await drift('first-close-exit'); return {result:'project-closed'};},waitForExit:async()=>({exit_code:0,child_tree:'census-complete',remaining_pids:[]}),readback:async()=>{ await drift(phase+'-export'); return read(); },dispose:async()=>{if (phase==='second') { await drift('second-dispose'); if (scenario==='source-drift') await writeFile(join(source,'Power.eprj3'), manifest+' '); if (scenario==='source-unavailable') await rename(source,join(root,'source-moved')); }}};
   }};
-  const run=()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
+  const expectedSourceInventorySha256=inventoryHash(new Map(await Promise.all([
+    'Power.eprj3','sch/Main/Main.ecfg','sch/Main/Page.esch2','pcb/Power.epcb2',
+  ].map(async path=>[path,await readFile(join(source,path))]))));
+  const run=()=>runIndependentHostReadback({sourceRoot:source,expectedSourceInventorySha256,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,secondIsolationRoot:second,outputRoot:out,driver});
+  if (scenario==='source-unavailable') {
+    await assert.rejects(run,/Source inventory could not be read/);
+    const report=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
+    assert.equal(report.reason,'source-inventory-unavailable');
+    assert.equal(report.source_input.expected_inventory_sha256,expectedSourceInventorySha256);
+    return;
+  }
+  if (scenario==='source-drift') {
+    await assert.rejects(run,/Source project changed during independent readback/);
+    assert.equal(starts,2);
+    const report=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
+    assert.equal(report.status,'blocked');
+    assert.equal(report.boundary,'source-after-readback');
+    assert.notDeepEqual(report.before.files,report.after.files);
+    assert.equal(report.verification,undefined);
+    return;
+  }
   if (scenario!=='consistent' && !omitEnet) {
     const boundary=scenario==='second-mutable-baseline'?'second-open':scenario;
     await assert.rejects(run,new RegExp('Project inventory changed at '+boundary));
@@ -70,7 +90,11 @@ for (const scenario of ['consistent','missing-enet','first-export','first-close-
     assert.ok(result.verification.issues.some(issue=>issue.code==='artifact-coverage-incomplete'));
     } else {
     assert.equal(result.verification.state,'consistent-receipts');
-    const {input,inventory_audit:audit}=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
+    const {input,inventory_audit:audit,source_input}=JSON.parse(await readFile(join(out,'e5-independent-readback.json'),'utf8'));
+    assert.equal(source_input.first_run_id,input.first.run_id);
+    assert.equal(source_input.expected_inventory_sha256,expectedSourceInventorySha256);
+    assert.equal(source_input.observed_inventory_sha256,expectedSourceInventorySha256);
+    assert.equal(sha(JSON.stringify(source_input.files)),expectedSourceInventorySha256);
     assert.equal(verifyE5InventoryAudit(input,audit),true);
     assert.equal(verifyE5InventoryAudit(input,undefined),false);
     const missing=structuredClone(audit);
@@ -103,4 +127,21 @@ test('runner rejects an existing second isolation root before starting either ho
   await mkdir(source); await mkdir(second);
   const driver={preflight:async()=>{},start:async()=>assert.fail('host start was called')};
   await assert.rejects(()=>runIndependentHostReadback({sourceRoot:source,manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:join(root,'first'),secondIsolationRoot:second,outputRoot:join(root,'out'),driver}),/Fresh directory required/);
+});
+
+
+test('E5 rejects a pinned fixture with a changed sibling before creating output or starting the host', windowsFixture, async t=>{
+  const root=await fixtureRoot(t,'m41-e5-source-pin-');
+  const source=join(root,'source'), first=join(root,'first'), second=join(root,'second'), out=join(root,'out');
+  await mkdir(join(source,'pcb'),{recursive:true});
+  await writeFile(join(source,'Power.eprj3'),'manifest');
+  await writeFile(join(source,'pcb','Power.epcb2'),'different');
+  const expectedSourceInventorySha256=inventoryHash(new Map([
+    ['Power.eprj3',Buffer.from('manifest')],['pcb/Power.epcb2',Buffer.from('original!')],
+  ]));
+  const driver={preflight:async()=>{},start:async()=>assert.fail('host start was called')};
+  await assert.rejects(()=>runIndependentHostReadback({sourceRoot:source,expectedSourceInventorySha256,
+    manifestPath:'Power.eprj3',runtimeRoot:join(root,'runtime'),scope:ids,firstIsolationRoot:first,
+    secondIsolationRoot:second,outputRoot:out,driver}),/Source inventory SHA-256 does not match/);
+  for (const path of [first,second,out]) await assert.rejects(realpath(path),{code:'ENOENT'});
 });

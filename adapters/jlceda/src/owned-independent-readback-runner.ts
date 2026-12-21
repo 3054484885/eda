@@ -1,5 +1,5 @@
 import {createHash, randomUUID} from 'node:crypto';
-import {cp, lstat, mkdir, open, realpath, rm} from 'node:fs/promises';
+import {cp, lstat, mkdir, open, realpath, rm, writeFile} from 'node:fs/promises';
 import {basename, dirname, isAbsolute, join, relative, resolve, win32} from 'node:path';
 import {inventory} from './project-inventory.js';
 import {requireDPath} from './probe.js';
@@ -14,7 +14,7 @@ export type IndependentReadbackDriver = {
   start(input:{runId:string; isolationRoot:string; projectRoot:string; sourceSnapshot:Map<string,Buffer>; phase:'first'|'second'; inputRoot:string; snapshotId:string}):Promise<HostHandle>;
 };
 export type IndependentReadbackRunnerOptions = {
-  sourceRoot:string; manifestPath:string; runtimeRoot:string; firstIsolationRoot:string; secondIsolationRoot:string; outputRoot:string; scope:readonly E5ArtifactScope[]; driver:IndependentReadbackDriver;
+  sourceRoot:string; manifestPath:string; runtimeRoot:string; firstIsolationRoot:string; secondIsolationRoot:string; outputRoot:string; expectedSourceInventorySha256?:string; scope:readonly E5ArtifactScope[]; driver:IndependentReadbackDriver;
 };
 
 const sha=(b:Buffer|string)=>createHash('sha256').update(b).digest('hex');
@@ -43,6 +43,16 @@ async function checkFreshDirectory(path:string):Promise<void> {
   throw new Error('Fresh directory required: '+path);
 }
 const snap=(id:string, root:string, files:Map<string,Buffer>)=>({id,scope:'complete-project' as const,manifest_path:basename(root),files:[...files].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,b])=>({path,bytes:b.byteLength,sha256:sha(b)}))});
+const sameFiles=(left:Map<string,Buffer>,right:Map<string,Buffer>)=>
+  left.size===right.size && [...left].every(([path,bytes])=>right.get(path)?.equals(bytes));
+async function writeSnapshot(root:string, files:Map<string,Buffer>):Promise<void> {
+  await mkdir(root);
+  for (const [path,bytes] of files) {
+    const dest=join(root,path);
+    await mkdir(dirname(dest),{recursive:true});
+    await writeFile(dest,bytes,{flag:'wx'});
+  }
+}
 const copySnapshot=(files:Map<string,Buffer>)=>new Map([...files].map(([path,bytes])=>[path,Buffer.from(bytes)]));
 const copyProject=async(source:string,dest:string)=>{await mkdir(dirname(dest),{recursive:true}); await cp(source,dest,{recursive:true,force:false,errorOnExist:true});};
 const overlaps=(left:string,right:string)=>{const a=left.toLowerCase(),b=right.toLowerCase(); return a===b||a.startsWith(b+'\\')||b.startsWith(a+'\\');};
@@ -67,7 +77,15 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
   const manifestRel=isAbsolute(manifest) ? relative(sourceRoot,dpath(manifest)) : manifest;
   if (basename(manifestRel)!==manifestRel || !/^[^<>:"/\\|?*\x00-\x1f]+\.eprj3$/i.test(manifestRel))
     throw new Error('Manifest must be a root-level EPRJ3 file inside the source project');
+  const expectedSource=options.expectedSourceInventorySha256;
+  if (expectedSource!==undefined && !/^[a-f0-9]{64}$/.test(expectedSource))
+    throw new Error('Expected source inventory SHA-256 must use 64 lowercase hex characters');
   await options.driver.preflight({phase:'first',runtimeRoot,isolationRoot:firstRoot});
+  const sourceFiles=await inventory(sourceRoot);
+  if (!sourceFiles.has(manifestRel)) throw new Error('Manifest missing from source snapshot: '+manifestRel);
+  const sourceInventorySha256=sha(JSON.stringify(snap('',manifestRel,sourceFiles).files));
+  if (expectedSource!==undefined && sourceInventorySha256!==expectedSource)
+    throw new Error('Source inventory SHA-256 does not match the expected fixture');
   const reportPath=join(outputRoot,'e5-independent-readback.json');
   await mkdir(dirname(outputRoot),{recursive:true});
   await mkdir(outputRoot);
@@ -77,9 +95,9 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     const firstRootProject=join(firstRoot,'project'), secondRootProject=join(secondRoot,'project');
     await mkdir(dirname(firstRoot),{recursive:true});
     await mkdir(firstRoot);
-    await copyProject(sourceRoot,firstRootProject);
+    await writeSnapshot(firstRootProject, sourceFiles);
     const firstFiles=await inventory(firstRootProject);
-    if (!firstFiles.has(manifestRel)) throw new Error('Manifest missing from first snapshot: '+manifestRel);
+    if (!sameFiles(sourceFiles,firstFiles)) throw new Error('First input does not match the source snapshot');
     const firstRunId='e5-'+randomUUID(), secondRunId='e5-'+randomUUID(), snapshotId='frozen-'+randomUUID();
     const first=await options.driver.start({runId:firstRunId,isolationRoot:firstRoot,projectRoot:firstRootProject,sourceSnapshot:copySnapshot(firstFiles),phase:'first',inputRoot:firstRootProject,snapshotId});
     const identity=(handle:HostHandle):ProcessIdentity=>({
@@ -87,6 +105,9 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
       isolation_root:handle.isolation_root,project_root:handle.project_root,
     });
     const firstRun=identity(first);
+    const sourceInput={first_run_id:firstRunId, expected_inventory_sha256:expectedSource??null,
+      observed_inventory_sha256:sourceInventorySha256, manifest_path:manifestRel,
+      files:snap('',manifestRel,firstFiles).files};
     let parent:string|null=null;
     const add=<T extends Record<string,unknown>>(run:ProcessIdentity, label:string, payload:T)=>{
       const step={...payload,run_id:run.run_id,pid:run.pid,process_started_ms:run.process_started_ms,project_root:run.project_root,
@@ -103,7 +124,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     };
     const observations:E5InventoryObservation[]=[];
     const requireStable=async(boundary:E5InventoryObservation["boundary"], before:Map<string,Buffer>, after:Map<string,Buffer>)=>{
-      if (before.size===after.size && [...before].every(([path,bytes])=>after.get(path)?.equals(bytes))) {
+      if (sameFiles(before,after)) {
         observations.push({boundary,snapshot:snap(snapshotId,manifestRel,after)});
         return;
       }
@@ -155,7 +176,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         schema_version:1,
         kind:'independent-host-readback-checkpoint',
         status:'blocked',
-        completed_phase:'first',
+        completed_phase:'first',source_input:sourceInput,
         blocked_at:{phase:'second',operation:'preflight',code},
         frozen_manifest_json:manifestBytes.toString('utf8'),scope,first:firstRun,...firstSteps.steps,freeze,
         second:{run_id:secondRunId,phase:'second',preflight:'rejected',start:'not-run'},
@@ -172,7 +193,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     await mkdir(secondRoot);
     await copyProject(firstRootProject,secondRootProject);
     const secondFiles=await inventory(secondRootProject);
-    if (secondFiles.size!==postExitFiles.size || [...postExitFiles].some(([path,bytes])=>!secondFiles.get(path)?.equals(bytes)))
+    if (!sameFiles(postExitFiles,secondFiles))
       throw new Error('Second input does not match the post-exit snapshot');
     const inputSnapshot=snap(snapshotId,manifestRel,secondFiles);
     const second=await options.driver.start({runId:secondRunId,isolationRoot:secondRoot,projectRoot:secondRootProject,sourceSnapshot:copySnapshot(secondFiles),phase:'second',inputRoot:secondRootProject,snapshotId});
@@ -192,13 +213,27 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
       } finally { await dispose(); }
     })();
     await requireStable('second-dispose',secondFiles,await inventory(secondRootProject));
+    let sourceAfter:Map<string,Buffer>;
+    try { sourceAfter=await inventory(sourceRoot); }
+    catch (error) {
+      await report.writeFile(JSON.stringify({schema_version:1,kind:'independent-host-readback-drift',status:'blocked',
+        boundary:'source-after-readback',reason:'source-inventory-unavailable',source_input:sourceInput},null,2)+'\n','utf8');
+      await report.sync(); reportWritten=true;
+      throw new Error('Source inventory could not be read after independent readback',{cause:error});
+    }
+    if (!sameFiles(sourceFiles,sourceAfter)) {
+      await report.writeFile(JSON.stringify({schema_version:1,kind:'independent-host-readback-drift',status:'blocked',
+        boundary:'source-after-readback',source_input:sourceInput,before:snap(snapshotId,manifestRel,sourceFiles),after:snap(snapshotId,manifestRel,sourceAfter)},null,2)+'\n','utf8');
+      await report.sync(); reportWritten=true;
+      throw new Error('Source project changed during independent readback');
+    }
     const input:IndependentHostReadbackInput={schema_version:1,kind:'independent-host-readback',
       frozen_manifest_json:manifestBytes.toString('utf8'),scope,
       first:firstRun,second:secondRun,...firstSteps.steps,freeze,...secondSteps};
     const verification=verifyIndependentHostReadback(input);
     const inventory_audit:E5InventoryAudit={schema_version:1,kind:'e5-inventory-endpoints',
       input_sha256:computeReadbackPayloadSha256(input),observations};
-    await report.writeFile(JSON.stringify({input,verification,inventory_audit},null,2)+'\n','utf8');
+    await report.writeFile(JSON.stringify({input,verification,inventory_audit,source_input:sourceInput},null,2)+'\n','utf8');
     await report.sync(); reportWritten=true;
     return {input,verification,inventory_audit};
   } finally {
