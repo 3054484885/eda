@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RA6E2-H4-FOOTPRINT",
+  "title": "RA6E2：澄清 H4 封装缺失与三个空网名",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1 来源侧：对冻结的另存工程副本及既有原理图 ENET 做定点核查；记录隔离宿主 21f 的采集状态。",
+  "work_completed": [
+    "H4（gge6）的 PCB2 实例（3062 行）没有直接声明 Footprint；Device（3067 行）与 ENET 一致。PCB2 DEVICE META（2517 行）和 P1 DEVICE META（2621 行）引用同一封装，且与 ENET 中的器件记录一致。两份 META 的 3D Model 字段也一致，但没有检查模型字节是否可用。",
+    "候选封装的三个 PAD（PCB2 1540–1542 行）由 H4 的 PAD_NET（3063–3065 行）引用，编号 1–3，各网名与 ENET 一致。该结果单列为间接证据，严格对账仍为 34 个器件。",
+    "LDO1.4（NC）、USB1.3（SBU2）和 USB1.9（SBU1）在原理图 ENET 与 PCB2 PAD_NET（2847、2879、2885 行）都显式声明空网名。三个引脚保留 intentional_nc: unknown。"
+  ],
+  "problems": [
+    "21f 确认隔离工程窗口和回读侦听已建立，但截止时原理图和 PCB 均为 not-requested，未产生 PCB2 File。桌面工具仍报告窗口最小化；单独的系统查询曾确认所属窗口恢复，未能据此取得有效桌面绑定。",
+    "监督记录显示截止时进程仍存活且有子进程，未取得退出后清单，不能宣称正常退出或根据本轮结果判断 PCB File 接口成败。"
+  ],
+  "solutions": [
+    "区分实例直接声明、器件定义推导和原生导出。保留严格统计，不把重复的库引用、同名网络或空字符串当作已验证的工程关系。",
+    "本节点只发布可交接的结论与引用位置；原工程、原始网表和隔离运行材料留在 D 盘，本次不生成额外诊断副本。"
+  ],
+  "validation": [
+    "沿用上一节点冻结的 15 文件输入，回执 SHA-256 dfbdd2a054876f73c38665b4a334b95dbb23a98572823a18002b268f7f31e97a；原理图 ENET SHA-256 975c54fc32245479a6d7aa319f4c8cdbb2ac1b5b6b41945f754e5b45be6404cf。",
+    "21f 运行 e57a33fc-ea59-4d56-81fa-6703bebe2be0；事件日志 SHA-256 b156779a8bcbc705c8ea38758199cef18305a7ea0bd1884b89a2d16097ee25cc；进程观测 SHA-256 23861c0d41d528ba13307e1438310ee53709acb7487c65b7e32e367a8a05fa25。正式实现未变更。"
+  ],
+  "remaining_limits": [
+    "未验证有意不连接标记、同次保存的权威修订、导出范围、完整库和模型依赖、独立 PIN→PAD 关系以及模块边界。尚未获得 PCB2 的宿主 File。",
+    "A1 仍未通过，不执行目标迁移。RA6E2 是互操作样板，不是四层电源正式案例。"
+  ],
+  "research_basis": [
+    "按 DocEDA 启发分别记录图面、器件定义、封装、网络和来源位置。本节点验证的是项目文件字段关系，不是论文模型复现或 AI 准确率实验。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/eda/m41-source-closure-input-v1.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-N1-RA6E2-PCB2-STATIC-PAIR.md", "adapters/jlceda/src/owned-ra6e2-visible-tree.cts"],
+  "next_goals": [
+    "先处理隔离运行的退出与清单，再用与当前窗口失败不同的途径验证正常打开 PCB2 和导出；分别记录菜单导出与 SDK File 的文档范围和输出身份。",
+    "追查三处引脚是否有显式不连接标记，并继续闭合来源修订、库依赖、独立引脚关系和模块边界。"
+  ]
+}
