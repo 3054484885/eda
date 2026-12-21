@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-NATIVE-CBB-IMPORT",
+  "title": "原生导入本地复用包，打开 P1 与 PCB",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128，离线隔离 D 盘模块库；固定 RA6E2 Schematic1/P1 + PCB2 复用包。",
+  "work_completed": [
+    "通过 文件 → 导入 → 嘉立创EDA(专业版) 选择原生 EPRO2，并关闭自动关联封装和 3D 模型。第二步显示复用模块，选择新建工程、eprj3，确认路径为本次隔离 libraries 后才写入。",
+    "创建成功后选择在新窗口打开，从模块工程树展开原理图，双击 P1 后再打开 PCB；PCB 页签出现，并显示顶层、底层等 PCB 层控件。"
+  ],
+  "problems": [
+    "同名工程树项不能按名称盲选。导入重命名 SCH 与 PCB 显示标题，仍须用页、板和实例标识确认身份。",
+    "初始监督达到期限。按 PID 和精确启动时间重新绑定后正常关闭并获得退出码 0。通用后检脚本拒绝其反序列化的启动记录；另以冻结清单进行只读后检。"
+  ],
+  "solutions": [
+    "使用宿主原生复用模块导入表单，不改包内标志；保留完整 EPRJ3 工程及同级 sch、pcb 文件。复用模块导入记录与后续 ENET 证据分开。",
+    "保留一个有用的落盘工程和核验记录；移除本轮临时窗口助手。"
+  ],
+  "validation": [
+    "输入 EPRO2 SHA-256 20fc413bc3b6cfb99b1d9dd62b5dee540c642e57c92d2b9e21791debc143b2ae，退出后未变。原工程和新会话的输入副本均为 15 文件，逐件长度和 SHA-256 未变。",
+    "生成 EPRJ3、P1.esch2、PCB.epcb2 及两个同目录辅助文件；EPRJ3 的 cbb_project=true。保留原 SCH UUID cb80613e63c347e58ccbc447b4a65b2a、页 e6a2528e624140759706b28dea1a71e6、PCB ea7c232c881335e0。",
+    "落盘 PCB 源中，H2 实例 6e70fceab5db871c 有 20 条 PAD_NET 记录。另有该 PCB 文件与 P1 文件的 SHA-256，以及双页签记录；退出后无残留嘉立创进程。"
+  ],
+  "remaining_limits": [
+    "在新启动的宿主中导入，并在同一进程的新窗口打开。未在退出后再次启动宿主打开生成的 EPRJ3，未验证完整网络/几何等价、增量改版、DRC。",
+    "本节点未另存新 ENET。H2 原库模型字节和双侧 ENET 同一持久修订的独立证据仍缺；A1 未通过，未写正式迁移目标。原工程、复用包、运行日志和导入副本不公开。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层证据思路用于分别记录原理图、PCB 持久源和协议证据。这里验证的是嘉立创原生导入路径，没有复现实验或评估 AI 准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-NATIVE-REUSE-ARCHIVE.md",
+    "docs/progress/2026-12-21-M4.1-OWNED-PAIR-REPLAY-HANDOFF.md",
+    "scripts/start-m41-visible-readback.ps1"
+  ],
+  "next_goals": [
+    "独立启动后重开落盘 EPRJ3，分别从 P1 和 PCB 另存协议，核对网络和几何覆盖范围。",
+    "继续查 H2 原库模型和独立保存节点证据，再按 A1 门槛决定是否迁移。"
+  ]
+}
