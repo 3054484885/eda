@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-RAW-DUAL-ENET",
+  "title": "两次回读核验原理图与 PCB 的四份原始网表",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 E5：冻结工程独立重开的双侧 ENET 证据及离线复验。只执行后台合成验证。",
+  "work_completed": [
+    "在保存后回读与独立重开回读中，各自绑定原理图、PCB 的监督端封存输入。按冻结清单关联文档及共同板归属，用四份独立文件的实际内容复核导出、文件、运行、会话、文档、字节数及摘要。",
+    "按同一侧别对比两轮网表的器件身份字段和端点投影。每份网表的项目身份独立核对，因冻结副本路径变化而产生的宿主项目 ID 差异不作失败处理。",
+    "编排器与离线清单复验使用同一双侧验证；旧结构回执和清单端点检查仍可单独诊断，单个摘要无法给出双侧通过。"
+  ],
+  "problems": ["旧 ENET 条目只能比对两份回执提供的摘要，无法证明每轮的原理图和 PCB 各有一次导出，也无法发现被替换的内容。"],
+  "solutions": ["验证器仅通过独立提供的捕获读取器取得字节，不按回执中的任意文件地址读盘。拒绝缺侧、错页、等长内容替换、跨运行复用及同侧端点变化。当前仅接受一个普通原理图页和一个 PCB 的冻结范围；超出范围明确拒绝。"],
+  "validation": ["76 项 E5 定向测试及 1060 项适配器全量测试通过、无跳过。生命周期测试用合成响应调用实际封存函数及文件读取器，在 D 盘生成每轮两份文件；另测试没有第二轮捕获时，结构一致仍不能通过双侧验证。Python unittest 全量命令退出 0。AI 代码审查未发现阻止公开本次合成验证的缺陷。"],
+  "remaining_limits": ["E5 仍需接入已核验的实际宿主驱动。原始文件绑定与同侧结构一致不提供共同修订权威，不证明原理图和 PCB 的电气语义等价，也不替代全候选 pin-pad 闭合、DRC 或制板验证。同侧投影不能单独证明存在非空网络或导出范围完整；捕获读取抛错时尚未保留单独的失败阶段回执。",
+    "本节点没有启动嘉立创桌面、没有新增真实宿主分母，也没有改写正式目标。A1 未通过，M4.1-B 未放行。发布仅包含代码、合成用例和报告；真实网表、私有回执和原始工程留在原位置。"],
+  "research_basis": ["借鉴 DocEDA 将原始工件与电路拓扑分别表示的思路，分别记录文件绑定和可比较的端点投影。独立进程取证和修订权威属于本项目接入工程，未复现论文实验。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md", "docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["adapters/jlceda/src/independent-host-readback.ts", "adapters/jlceda/src/owned-independent-readback-runner.ts", "adapters/jlceda/src/owned-dual-enet-files.ts", "adapters/jlceda/src/seal-active-enet.ts", "adapters/jlceda/test/independent-host-readback.test.mjs", "adapters/jlceda/test/owned-independent-readback-runner.test.mjs", "docs/progress/2026-12-21-M4.1-E6-A1-GATE.md"],
+  "next_goals": ["核验独立的 D 盘宿主路径和写入边界；先在固定两电阻样例上采集两次生命周期、四份已封存 ENET 和共同保存修订，再验证真实候选的电气和库依赖映射。"]
+}

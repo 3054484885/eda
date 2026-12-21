@@ -1,20 +1,20 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, e5InventoryBoundaries, verifyE5InventoryAudit, verifyIndependentHostReadback } from '../build/independent-host-readback.js';
+import { computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, e5InventoryBoundaries, verifyE5InventoryAudit, verifyE5InventoryEndpointsAudit, verifyIndependentHostReadback, verifyE5DualEnetReadback } from '../build/independent-host-readback.js';
 
 const ordinaryConfigPath = 'sch/Main/Main.ecfg';
 const readLabels = ['saved_readback','independent_readback'];
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
 
 // Synthetic receipts and files only: this fixture does not run or emulate the EDA host.
-function syntheticChain({panels={},panelFiles={},blockSymbols={},cbbConfig,frozenSource}={}) {
+function syntheticChain({panels={},panelFiles={},blockSymbols={},cbbConfig,frozenSource,singlePage=false}={}) {
   const first = {run_id:'saved-run',pid:201,process_started_ms:100,isolation_root:'D:\\fake\\run-a',project_root:'D:\\fake\\run-a\\project'};
   const second = {run_id:'fresh-run',pid:202,process_started_ms:120,isolation_root:'D:\\fake\\run-b',project_root:'D:\\fake\\run-b\\project'};
   const manifest_path = 'Untitled.eprj3';
   const manifest = JSON.stringify({format:'folder',...(cbbConfig===undefined?{}:{cbb_project:true}),profile:{
     boards:{board:{uuid:'board'}}, schematics:{schematic:{uuid:'schematic',name:'Main',board:'board'}},
-    sheets:{alpha:{uuid:'alpha',schematic_uuid:'schematic',title:'A'},beta:{uuid:'beta',schematic_uuid:'schematic',title:'B'}},
+    sheets:{alpha:{uuid:'alpha',schematic_uuid:'schematic',title:'A'},...(singlePage?{}:{beta:{uuid:'beta',schematic_uuid:'schematic',title:'B'}})},
     pcbs:{layout:{uuid:'layout',title:'Board',board:'board'}}, panels, blockSymbols,
     simSchematics:{sim:{uuid:'sim',title:'Sim'}}, simulations:{sim1:{uuid:'sim1',simSchematic:'sim',title:'Case1',docType:8}},
   }});
@@ -29,11 +29,12 @@ function syntheticChain({panels={},panelFiles={},blockSymbols={},cbbConfig,froze
     'sch/Sim/Sim.ecfg':source('SIMULATION_SCH','sim',{title:'Sim'}),
     'sch/Sim/Case1.esch2':source('SIMULATION','sim1',{title:'Case1',simSchematic:'sim',docType:8}),
   });
+  if (singlePage) delete contents['sch/Main/B.esch2'];
   if (frozenSource) for (const [path,text] of Object.entries(contents)) frozenSource.set(path,Buffer.from(text));
   const files = Object.keys(contents).sort().map(path => ({path,bytes:Buffer.byteLength(contents[path]),sha256:sha(contents[path])}));
   const snapshot = {id:'frozen-1',scope:'complete-project',manifest_path,files};
   const scope = [ {kind:'manifest',id:manifest_path}, {kind:'inventory',id:'whole-tree'}, {kind:'enet',id:'board-export'},
-    {kind:'schematic-config',id:ordinaryConfigPath}, {kind:'schematic-page',id:'sch/Main/A.esch2'}, {kind:'schematic-page',id:'sch/Main/B.esch2'}, {kind:'pcb-page',id:'pcb/Board.epcb2'},
+    {kind:'schematic-config',id:ordinaryConfigPath}, {kind:'schematic-page',id:'sch/Main/A.esch2'}, ...(singlePage?[]:[{kind:'schematic-page',id:'sch/Main/B.esch2'}]), {kind:'pcb-page',id:'pcb/Board.epcb2'},
     {kind:'simulation-file',id:'sch/Sim/Sim.ecfg'}, {kind:'simulation-file',id:'sch/Sim/Case1.esch2'}, ...Object.keys(panelFiles).map(id=>({kind:'panel-file',id})) ];
   const artifacts = scope.map(({kind,id})=>({kind,id,state:'observed',comparison_sha256:kind==='enet'?sha('canonical comparison netlist'):
     kind==='inventory'?sha(JSON.stringify(files)):sha(contents[id])}));
@@ -243,7 +244,8 @@ test('CBB scope is admitted only with matching frozen bytes and remains structur
 
   const audit={schema_version:1,kind:'e5-inventory-endpoints',input_sha256:computeReadbackPayloadSha256(input),
     observations:e5InventoryBoundaries.map((boundary,i)=>({boundary,snapshot:i<2?input.freeze.snapshot:input.reopen.input_snapshot}))};
-  assert.equal(verifyE5InventoryAudit(input,audit,frozenSource),true);
+  assert.equal(verifyE5InventoryEndpointsAudit(input,audit,frozenSource),true);
+  assert.equal(verifyE5InventoryAudit(input,audit,frozenSource),false);
   assert.equal(verifyE5InventoryAudit(input,audit),false);
   assertScopeBlocked(input,'manifest-file-scope-unverified');
 });
@@ -265,4 +267,98 @@ test('CBB checkpoint rejects a partial byte inventory or even equal-size changed
 test('CBB checkpoint rejects mismatched embedded identity even when every byte digest matches',()=>{
   const {input,frozenSource}=cbbChain({embeddedId:'tamper'});
   assertScopeBlocked(input,'manifest-file-scope-unverified',frozenSource);
+});
+
+// The synthetic export files are independent of the receipt metadata. The
+// reader stub deliberately does not check the requested context: the E5
+// verifier must check it itself, even if a caller passes the wrong reader.
+const enetSides=['schematic','pcb'];
+const phaseLabels={saved:'saved_readback',reopened:'independent_readback'};
+function enetReadbackChain(singlePage=true) {
+  const frozenSource=new Map();
+  const input=syntheticChain({frozenSource,singlePage});
+  const sources={}, captures={};
+  for (const [phase,run] of [['saved',input.first],['reopened',input.second]]) {
+    const context={run_id:run.run_id,snapshot_id:input.freeze.snapshot.id,host_session_id:`${phase}-session`,
+      project_uuid:`${phase}-project`, schematic_document_uuid:'alpha',pcb_document_uuid:'layout'};
+    const phaseCaptures=captures[phase]={};
+    sources[phase]={context,reader:{read(side){return phaseCaptures[side];}}};
+    for (const side of enetSides) {
+      const document_uuid=context[`${side}_document_uuid`];
+      const bytes=enetBytes(context.project_uuid,side==='schematic'?'SCH_NET':'PCB_NET');
+      phaseCaptures[side]={locator:`${side}.enet`,export_id:`${phase}-${side}-export`,file_identity:`${phase}-${side}-file`,
+        run_id:run.run_id,host_session_id:context.host_session_id,document_uuid,bytes};
+    }
+    resealEnet(input,phase,phaseCaptures);
+  }
+  return {input,sources,frozenSource,captures};
+}
+
+function enetBytes(projectId,net) {
+  return Buffer.from(JSON.stringify({version:'2.0.0',projectId,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{},
+    components:{R:{props:{Designator:'R1'},pinInfoMap:{'1':{number:'1',name:'one',net}}}}}));
+}
+
+function resealEnet(input,phase,captures) {
+  const label=phaseLabels[phase];
+  input[label].readback_observation.enet_exports=Object.fromEntries(Object.entries(captures).map(([side,capture])=>[side,{
+    export_id:capture.export_id,file_identity:capture.file_identity,document_uuid:capture.document_uuid,
+    bytes:capture.bytes.byteLength,sha256:sha(capture.bytes),
+  }]));
+  resealRead(input,label);
+}
+
+test('E5 validates both raw exports in each run and compares each view across runs',()=>{
+  const {input,sources,frozenSource,captures}=enetReadbackChain();
+  assert.notEqual(sha(captures.saved.schematic.bytes),sha(captures.reopened.schematic.bytes),'project ids are session-specific in this fixture');
+  assert.notEqual(sha(captures.saved.schematic.bytes),sha(captures.saved.pcb.bytes),'views need not export identical bytes');
+  const result=verifyE5DualEnetReadback(input,sources,frozenSource);
+  assert.equal(result.state,'consistent-dual-enet',JSON.stringify(result));
+  assert.equal(result.engineering_verified,false);
+});
+
+for (const [name,mutate] of [
+  ['missing independent source',({sources})=>{delete sources.reopened;}],
+  ['missing PCB capture with receipt intact',({captures})=>{delete captures.reopened.pcb;}],
+  ['missing PCB capture and receipt agree to omit it',({input,captures})=>{
+    delete captures.reopened.pcb;
+    resealEnet(input,'reopened',captures.reopened);
+  }],
+  ['equal-length bytes differ from the seal',({captures})=>{
+    const file=captures.saved.schematic, changed=Buffer.from(file.bytes.toString().replace('SCH_NET','ALT_NET'));
+    assert.equal(changed.byteLength,file.bytes.byteLength);
+    assert.notDeepEqual(changed,file.bytes);
+    file.bytes=changed;
+  }],
+  ['reader returns a different export id',({captures})=>{captures.saved.schematic.export_id='foreign-export';}],
+  ['reader returns the first run with the second reader',({sources})=>{sources.reopened.reader=sources.saved.reader;}],
+  ['re-sealed PCB capture reuses the first run’s file identity',({input,captures})=>{
+    captures.reopened.pcb.file_identity=captures.saved.pcb.file_identity;
+    resealEnet(input,'reopened',captures.reopened);
+  }],
+  ['re-sealed PCB capture has a document UUID absent from the frozen PCB scope',({input,sources,captures})=>{
+    captures.reopened.pcb.document_uuid=sources.reopened.context.pcb_document_uuid='other-board';
+    resealEnet(input,'reopened',captures.reopened);
+  }],
+  ['re-sealed schematic capture carries the wrong project UUID',({input,captures})=>{
+    captures.reopened.schematic.bytes=enetBytes('wrong-project','SCH_NET');
+    resealEnet(input,'reopened',captures.reopened);
+  }],
+  ['re-sealed PCB capture has different endpoint connectivity',({input,sources,captures})=>{
+    captures.reopened.pcb.bytes=enetBytes(sources.reopened.context.project_uuid,'DIFFERENT_NET');
+    resealEnet(input,'reopened',captures.reopened);
+  }],
+]) test('E5 dual ENET blocks '+name,()=>{
+  const evidence=enetReadbackChain();
+  mutate(evidence);
+  assert.equal(verifyIndependentHostReadback(evidence.input,evidence.frozenSource).state,'consistent-receipts',
+    'the legacy receipt shape remains internally consistent; this failure must come from dual ENET verification');
+  const result=verifyE5DualEnetReadback(evidence.input,evidence.sources,evidence.frozenSource);
+  assert.equal(result.state,'blocked',JSON.stringify(result));
+  assert.equal(result.engineering_verified,false);
+});
+
+test('E5 rejects multi-page projects until scope-specific captures are supported',()=>{
+  const {input,sources,frozenSource}=enetReadbackChain(false);
+  assert.equal(verifyE5DualEnetReadback(input,sources,frozenSource).issues[0].code,'enet-document-scope-unsupported');
 });

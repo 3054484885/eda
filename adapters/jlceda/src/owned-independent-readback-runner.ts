@@ -4,7 +4,7 @@ import {basename, dirname, isAbsolute, join, relative, resolve, win32} from 'nod
 import {inventory} from './project-inventory.js';
 import {auditFrozenCbbBlocks} from './source-project.js';
 import {requireDPath} from './probe.js';
-import {computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback, type E5InventoryAudit, type E5InventoryObservation, type IndependentHostReadbackInput, type E5ReadbackArtifact, type E5ArtifactScope} from './independent-host-readback.js';
+import {computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayloadSha256, computeReadbackPayloadSha256, verifyIndependentHostReadback, verifyE5DualEnetReadback, type E5EnetSource, type E5InventoryAudit, type E5InventoryObservation, type IndependentHostReadbackInput, type E5ReadbackArtifact, type E5ArtifactScope} from './independent-host-readback.js';
 
 type ProcessIdentity = {run_id:string; pid:number; process_started_ms:number; isolation_root:string; project_root:string};
 type HostReadback = {manifest_path:string; snapshot_id:string; artifacts:E5ReadbackArtifact[]; [field:string]:unknown};
@@ -16,6 +16,8 @@ export type IndependentReadbackDriver = {
 };
 export type IndependentReadbackRunnerOptions = {
   sourceRoot:string; manifestPath:string; runtimeRoot:string; firstIsolationRoot:string; secondIsolationRoot:string; outputRoot:string; expectedSourceInventorySha256?:string; scope:readonly E5ArtifactScope[]; driver:IndependentReadbackDriver;
+  /** Supervisor-owned export captures; separate from the host JSON observation. */
+  captureEnet?(handle:Readonly<ProcessIdentity>,phase:'saved'|'reopened'):Promise<E5EnetSource|undefined>;
 };
 
 const sha=(b:Buffer|string)=>createHash('sha256').update(b).digest('hex');
@@ -64,7 +66,7 @@ const disposeOnce=(handle:HostHandle)=>{let disposed=false; return async()=>{if(
  * Orchestrates M4.1 E5 lifecycle evidence. The driver is the only component
  * allowed to speak to the host; this layer never guesses vendor CLI behavior.
  */
-export async function runIndependentHostReadback(options:IndependentReadbackRunnerOptions):Promise<{input:IndependentHostReadbackInput; inventory_audit:E5InventoryAudit; verification:ReturnType<typeof verifyIndependentHostReadback>}> {
+export async function runIndependentHostReadback(options:IndependentReadbackRunnerOptions):Promise<{input:IndependentHostReadbackInput; inventory_audit:E5InventoryAudit; verification:ReturnType<typeof verifyE5DualEnetReadback>; structural_verification:ReturnType<typeof verifyIndependentHostReadback>}> {
   const sourceRoot=dpath(options.sourceRoot), runtimeRoot=dpath(options.runtimeRoot), firstRoot=dpath(options.firstIsolationRoot), secondRoot=dpath(options.secondIsolationRoot), outputRoot=dpath(options.outputRoot);
   assertDisjointRoots([['sourceRoot',sourceRoot],['runtimeRoot',runtimeRoot],['firstIsolationRoot',firstRoot],['secondIsolationRoot',secondRoot],['outputRoot',outputRoot]]);
   await checkDirectory(sourceRoot,false);
@@ -148,6 +150,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         const persist=add(firstRun,'persist',persisted);
         const afterPersist=await inventory(firstRootProject);
         const saved_readback=add(firstRun,'saved-read',await read(first));
+        const savedEnet=await options.captureEnet?.({...firstRun},'saved');
         await requireStable('first-export',afterPersist,await inventory(firstRootProject));
         const closed=await first.close();
         if (closed.result!=='project-closed') throw new Error('Project close not confirmed');
@@ -156,7 +159,7 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         if (exited.exit_code!==0 || exited.child_tree!=='census-complete' || !Array.isArray(exited.remaining_pids) || exited.remaining_pids.length!==0)
           throw new Error('Process tree exit not confirmed');
         const exit=add(firstRun,'exit',{...exited,result:'exited' as const});
-        return {steps:{save,persist,saved_readback,close,exit},afterPersist};
+        return {steps:{save,persist,saved_readback,close,exit},afterPersist,savedEnet};
       } finally { await dispose(); }
     })();
     const postExitFiles=await inventory(firstRootProject);
@@ -210,8 +213,9 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
         const reopen=add(secondRun,'reopen',{result:'project-opened' as const,input_origin:'post-exit-frozen-copy' as const,
           frozen_receipt_id:freeze.receipt_id,input_snapshot:inputSnapshot});
         const independent_readback=add(secondRun,'independent-read',await read(second));
+        const reopenedEnet=await options.captureEnet?.({...secondRun},'reopened');
         await requireStable('second-export',secondFiles,await inventory(secondRootProject));
-        return {reopen,independent_readback};
+        return {steps:{reopen,independent_readback},reopenedEnet};
       } finally { await dispose(); }
     })();
     await requireStable('second-dispose',secondFiles,await inventory(secondRootProject));
@@ -231,13 +235,16 @@ export async function runIndependentHostReadback(options:IndependentReadbackRunn
     }
     const input:IndependentHostReadbackInput={schema_version:1,kind:'independent-host-readback',
       frozen_manifest_json:manifestBytes.toString('utf8'),scope,
-      first:firstRun,second:secondRun,...firstSteps.steps,freeze,...secondSteps};
-    const verification=verifyIndependentHostReadback(input,postExitFiles);
+      first:firstRun,second:secondRun,...firstSteps.steps,freeze,...secondSteps.steps};
+    const structural_verification=verifyIndependentHostReadback(input,postExitFiles);
+    const sources={...(firstSteps.savedEnet?{saved:firstSteps.savedEnet}:{}),
+      ...(secondSteps.reopenedEnet?{reopened:secondSteps.reopenedEnet}:{})};
+    const verification=verifyE5DualEnetReadback(input,sources,postExitFiles);
     const inventory_audit:E5InventoryAudit={schema_version:1,kind:'e5-inventory-endpoints',
       input_sha256:computeReadbackPayloadSha256(input),observations};
-    await report.writeFile(JSON.stringify({input,verification,inventory_audit,frozen_cbb_audit,source_input:sourceInput},null,2)+'\n','utf8');
+    await report.writeFile(JSON.stringify({input,verification,structural_verification,inventory_audit,frozen_cbb_audit,source_input:sourceInput},null,2)+'\n','utf8');
     await report.sync(); reportWritten=true;
-    return {input,verification,inventory_audit};
+    return {input,verification,structural_verification,inventory_audit};
   } finally {
     await report.close();
     if (!reportWritten) await rm(reportPath,{force:true});

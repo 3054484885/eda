@@ -2,6 +2,9 @@ import {createHash} from 'node:crypto';
 import {win32} from 'node:path';
 import {parseEnvelope} from './probe.js';
 import {auditFrozenCbbBlocks} from './source-project.js';
+import {ENET_V2_MAX_BYTES} from './enet-v2.js';
+import {comparePublishedEnet} from './published-enet-comparison.js';
+import type {EnetCaptureReader, EnetSide, RevisionRunContext} from './independent-revision-witness-verifier.js';
 
 // A projection from independently captured supervisor and host records. This
 // verifier does not capture processes, authenticate receipt writers or issue A1.
@@ -70,7 +73,7 @@ export const e5InventoryBoundaries = ['first-export', 'first-close-exit', 'secon
 export type E5InventoryObservation = {boundary:typeof e5InventoryBoundaries[number]; snapshot:Snapshot};
 export type E5InventoryAudit = {schema_version:1; kind:'e5-inventory-endpoints'; input_sha256:string; observations:E5InventoryObservation[]};
 
-export function verifyE5InventoryAudit(input:IndependentHostReadbackInput, value:unknown, frozenSource?:ReadonlyMap<string,Buffer>):boolean {
+export function verifyE5InventoryEndpointsAudit(input:IndependentHostReadbackInput, value:unknown, frozenSource?:ReadonlyMap<string,Buffer>):boolean {
   try {
     if (verifyIndependentHostReadback(input,frozenSource).state !== 'consistent-receipts') return false;
     const audit = record(value);
@@ -285,4 +288,81 @@ export function verifyIndependentHostReadback(input:unknown, frozenSource?:Reado
   }
   return {state: issues.length === 0 ? 'consistent-receipts' as const : 'blocked' as const, issues, counts,
     source_authenticated:false as const, engineering_verified:false as const, authority:'structural-receipt-correlation-only' as const};
+}
+
+export type E5EnetSource = Readonly<{context:RevisionRunContext; reader:EnetCaptureReader}>;
+export type E5EnetSources = Readonly<Partial<Record<'saved'|'reopened',E5EnetSource>>>;
+const enetSides = ['schematic','pcb'] as const;
+
+export function verifyE5InventoryAudit(input:IndependentHostReadbackInput, value:unknown,
+    frozenSource?:ReadonlyMap<string,Buffer>, sources?:E5EnetSources):boolean {
+  return verifyE5InventoryEndpointsAudit(input,value,frozenSource) &&
+    verifyE5DualEnetReadback(input,sources,frozenSource).state === 'consistent-dual-enet';
+}
+
+/** Evidence is supplied independently of the JSON receipt; never resolve its file locators. */
+export function verifyE5DualEnetReadback(input:IndependentHostReadbackInput, sources?:E5EnetSources,
+    frozenSource?:ReadonlyMap<string,Buffer>) {
+  const limits = {source_authenticated:false, engineering_verified:false, revision_authority_verified:false} as const;
+  const blocked = (code:string, locator:string) => ({...limits,state:'blocked' as const,issues:[{code,locator}]});
+  let locator = '/freeze/snapshot';
+  try {
+    if (verifyIndependentHostReadback(input,frozenSource).state !== 'consistent-receipts')
+      return blocked('enet-structural-receipts-invalid',locator);
+    const profile = record(record(parseEnvelope('{"ok":true,"value":'+input.frozen_manifest_json+'}')).profile);
+    const sheets = Object.entries(record(profile.sheets)), pcbs = Object.entries(record(profile.pcbs));
+    if (sheets.length !== 1 || pcbs.length !== 1) return blocked('enet-document-scope-unsupported',locator);
+    const [sheetId,sheet] = sheets[0]!, [pcbId,pcb] = pcbs[0]!;
+    const parentId = record(sheet).schematic_uuid;
+    const boardId = record(pcb).board;
+    if (sheetId === pcbId || !token(parentId) || !token(boardId) ||
+        !Object.hasOwn(record(profile.schematics),parentId) ||
+        !Object.hasOwn(record(profile.boards),boardId) || record(record(profile.boards)[boardId]).uuid !== boardId ||
+        record(record(profile.schematics)[parentId]).board !== boardId)
+      return blocked('enet-board-binding-invalid',locator);
+    const documents:Record<EnetSide,string> = {schematic:sheetId,pcb:pcbId};
+    const files = new Set<string>(), exports = new Set<string>(), sessions = new Set<string>();
+    const baseline = new Map<EnetSide,Buffer>();
+    for (const [phase, run, reading] of [
+      ['saved',input.first,input.saved_readback], ['reopened',input.second,input.independent_readback],
+    ] as const) {
+      locator = '/' + (phase === 'saved' ? 'saved_readback' : 'independent_readback') + '/readback_observation/enet_exports';
+      const source = sources?.[phase];
+      const context = source?.context;
+      if (!context || context.run_id !== run.run_id || context.snapshot_id !== input.freeze.snapshot.id ||
+          !token(context.project_uuid) || !token(context.host_session_id) || sessions.has(context.host_session_id) ||
+          context.schematic_document_uuid !== sheetId || context.pcb_document_uuid !== pcbId)
+        return blocked('enet-run-context-invalid',locator);
+      sessions.add(context.host_session_id);
+      const seals = record(record(reading.readback_observation).enet_exports);
+      if (Object.keys(seals).length !== 2 || enetSides.some(side => !Object.hasOwn(seals,side)))
+        return blocked('enet-pair-incomplete',locator);
+      const pairLocator = locator;
+      for (const side of enetSides) {
+        locator = pairLocator + '/' + side;
+        const seal = record(seals[side]);
+        const capture = source.reader.read(side,{...context});
+        if (!capture || !token(capture.locator) || !token(capture.export_id) || !token(capture.file_identity) ||
+            capture.run_id !== run.run_id || capture.host_session_id !== context.host_session_id ||
+            capture.document_uuid !== documents[side] || seal.document_uuid !== capture.document_uuid ||
+            seal.export_id !== capture.export_id || seal.file_identity !== capture.file_identity ||
+            files.has(capture.file_identity) || exports.has(capture.export_id) ||
+            !(capture.bytes instanceof Uint8Array) || capture.bytes.byteLength < 1 ||
+            capture.bytes.byteLength > ENET_V2_MAX_BYTES || seal.bytes !== capture.bytes.byteLength)
+          return blocked('enet-capture-binding-invalid',locator);
+        const bytes = Buffer.from(capture.bytes);
+        if (seal.sha256 !== createHash('sha256').update(bytes).digest('hex'))
+          return blocked('enet-capture-digest-mismatch',locator);
+        const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+        if (record(JSON.parse(text)).projectId !== context.project_uuid)
+          return blocked('enet-project-identity-mismatch',locator);
+        const comparison = comparePublishedEnet(baseline.get(side) ?? bytes,bytes);
+        if (comparison.status !== 'matching-projection') return blocked('enet-endpoint-projection-unverified',locator);
+        files.add(capture.file_identity);
+        exports.add(capture.export_id);
+        if (phase === 'saved') baseline.set(side,bytes);
+      }
+    }
+    return {...limits,state:'consistent-dual-enet' as const,issues:[],captures_verified:4,same_side_projections_matched:2};
+  } catch { return blocked('enet-evidence-unreadable',locator); }
 }
