@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-CBB-COLD-OPEN",
+  "title": "独立进程重开本地复用模块并查看双页",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128；固定 RA6E2 Schematic1/P1 + PCB2 导入后生成的完整 EPRJ3 模块。",
+  "work_completed": [
+    "在独立于导入进程的宿主中，经 文件 → 打开工程 → 选择文件 对话框选择隔离模块的 EPRJ3；宿主窗口标题变为 RA6E2-M41-PCB2-Reuse。",
+    "从工程树打开 P1 与 PCB。观察原理图 P1 页签、PCB 页签以及 PCB 布局和顶层、底层控件。"
+  ],
+  "problems": [
+    "打开工程的原生文件选择器使用‘确认’按钮，旧助手按‘打开’匹配不到。",
+    "原理图网表菜单可选嘉立创 EDA 专业版 ENET，但当前只读宿主主动拒绝 renderer 下载，点击导出未落盘；没有再从 PCB 重试同一路径。",
+    "启动器的进程观测在实际关窗前到期；未取得这次进程的退出码。"
+  ],
+  "solutions": [
+    "按宿主窗口归属核对选择器控件，提交完整的 D 盘模块路径，分别确认两个页签。",
+    "保留原有下载阻断；后续用显式限定 D 盘路径的另存方案或现有的官方 SDK 网表接口，独立核实每次的活动页。",
+    "宿主日志记录关闭后释放完成，随后检查模块五件文件。移除本轮临时窗口助手。"
+  ],
+  "validation": [
+    "关窗后隔离模块清单为 5/5 文件，长度和 SHA-256 全部一致，无额外模块文件。",
+    "本次目录内 ENET 文件为 0；现场宿主日志记录 host-disposed，但启动器的超时回执没有退出码。"
+  ],
+  "remaining_limits": [
+    "能打开双页，是现场可用性证据；尚无两份 ENET 字节、独立共同持久修订、H2 原库模型字节或逐网逐几何对账。",
+    "A1 未通过；未执行正式跨工程迁移、DRC 或增量改版；原始工程、隔离副本与日志不公开。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的分层证据思路，将宿主页面可见性、持久化源文件与协议另存作为不同证据；此次为宿主验证，未复现论文实验。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["docs/progress/2026-12-21-M4.1-N1-NATIVE-CBB-IMPORT.md", "adapters/jlceda/src/owned-ra6e2-visible-tree.cts"],
+  "next_goals": ["把原理图和 PCB 分别另存到 D 盘并绑定到实际活动文档，再独立证明共同持久修订与 H2 依赖来源。"]
+}
