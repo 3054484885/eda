@@ -4,7 +4,7 @@ import {closeSync,fstatSync,lstatSync,openSync,readdirSync,readSync,realpathSync
 import type {BigIntStats} from 'node:fs';
 import {basename,dirname,join,normalize} from 'node:path';
 import {createOwnedEnetCaptureReader} from './owned-dual-enet-files.js';
-import {verifyOwnedNativeSourceRevision,type OwnedNativeSourceAcquisition,type OwnedSourceExpected} from './owned-native-source-revision.js';
+import {verifyOwnedNativeSourceRevision,type OwnedNativeSourceAcquisition,type OwnedSourceExpected,type OwnedNativeSourceSupervisor} from './owned-native-source-revision.js';
 import {observeProjectReadOnly,safeSegment} from './source-project.js';
 
 type RecordValue=Record<string,unknown>;
@@ -126,8 +126,9 @@ function active(v:unknown,side:Side,project:unknown,doc:unknown) {
   return {project_uuid:str(project),document_uuid:str(doc),document_type:type as 1|3,tab_id:str(a.tab)};
 }
 
-/** Caller owns the live process. The wire representation proves consistency only; it grants no authority. */
-export function reconcileOwnedVisiblePair(input:unknown) {
+/** Decode and bind the pair for an in-process supervisor. The input may be replayed;
+ * this function does not establish live provenance or grant revision authority. */
+export function prepareOwnedVisiblePair(input:unknown) {
   try {
     const envelope=row(input);need(envelope.schema_version===1&&digest(envelope.expected_archive_sha256),'Version 1 and a pinned archive digest are required');
     const pin=str(envelope.expected_archive_sha256);
@@ -200,7 +201,16 @@ export function reconcileOwnedVisiblePair(input:unknown) {
     const acquisition:OwnedNativeSourceAcquisition={acquisition_id:expected.acquisition_id,archive,frozen_files:copy.captured,
       import_event:imp,save_event:save,freeze_event:freeze,open_event:open,close_event:close,document_saves:docSaves,
       exports:{schematic:sch.observation,pcb:board.observation},capture_reader:bytes};
-    const result=verifyOwnedNativeSourceRevision(expected,{readAcquisition:id=>id===acquisition.acquisition_id?acquisition:undefined});
-    return {...result,...outputFlags};
+    const supervisor:OwnedNativeSourceSupervisor={readAcquisition:id=>id===acquisition.acquisition_id?acquisition:undefined};
+    return {state:'prepared' as const,expected,supervisor,...outputFlags};
+  }catch(error){return {state:'blocked' as const,stage:'visible-pair-capture' as const,reason:(error instanceof Error?error.message:String(error)).slice(0,512),...outputFlags};}
+}
+
+/** Wire replay evaluates consistency and never confers revision authority. */
+export function reconcileOwnedVisiblePair(input:unknown) {
+  try {
+    const pair=prepareOwnedVisiblePair(input);
+    if(pair.state==='blocked')return pair;
+    return {...verifyOwnedNativeSourceRevision(pair.expected,pair.supervisor),...outputFlags};
   }catch(error){return {state:'blocked' as const,stage:'visible-pair-capture' as const,reason:(error instanceof Error?error.message:String(error)).slice(0,512),...outputFlags};}
 }

@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {reconcileOwnedVisiblePair} from '../build/owned-visible-pair-acquisition.js';
+import {prepareOwnedVisiblePair,reconcileOwnedVisiblePair} from '../build/owned-visible-pair-acquisition.js';
 
 const prefix=['mode-query-started','mode-query-returned','doctor-started','doctor-returned','editor-started','window-visible','command-context-ready'];
 const suffix=['editor-returned','dispose-started','dispose-returned','host-disposed'];
@@ -68,4 +68,13 @@ test('cold copy inventory and safe drive are checked before reading material',()
   const input=pair();input.cold_capture.after.copy_inventory[0].sha256='b'.repeat(64);
   reject(input,/working copy inventory changed/);
   reject(pair(),/canonical D: path/);
+});
+
+test('invalid pair cannot provide an acquisition to an in-process caller',()=>{
+  const input=pair();delete input.import_capture.host_log_base64;
+  const prepared=prepareOwnedVisiblePair(input);
+  assert.deepEqual(prepared,reconcileOwnedVisiblePair(input));
+  assert.equal(prepared.state,'blocked');
+  assert.equal('supervisor' in prepared,false);
+  assert.equal('expected' in prepared,false);
 });

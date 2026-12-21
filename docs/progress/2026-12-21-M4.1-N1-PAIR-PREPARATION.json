@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PAIR-PREPARATION",
+  "title": "拆开宿主配对数据准备与离线回放",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128，现有 OpenBattery 现场记录的离线兼容性与 CBB 原生另存接入准备。",
+  "work_completed": ["提取进程内配对准备接口。沿用原有运行顺序、进程归属、文件清单和双 ENET 检查，供上层消费；stdin 入口仍只做一致性回放。", "协作复核定位 CBB 的原生另存路线和独立保存窗口。集成负责人实现接口及回归，无新工程副本或新宿主运行。"],
+  "problems": ["原配对入口只返回一致性结果，无法把同一批校验过的输入交给后续的独立验证器。", "CBB 的原生另存与 OpenBattery 的两次 typed save 证据不同，现有受监督序列不能直接套用。"],
+  "solutions": ["共享准备入口输出按采集身份选择的配对对象，不提供修订权威；现有 stdin 保持原返回状态与三个否定标志。缺少事件流时不会暴露配对对象。", "复用既有原始证据目录进行历史回放，不复制输入或补写现场事件。"],
+  "validation": ["Node 全量 1018 项通过。使用既有 OpenBattery 监督记录重放，准备成功，按错误采集 ID 无法取回对象，原入口得到 reconciled-native-lineage 并保留双 ENET；三个授权及验证标志仍为 false。Python 全量 688 项，3 项跳过，其余通过。"],
+  "remaining_limits": ["本轮未启动或写入宿主；OpenBattery 历史回放没有新增现场证据。CBB 原生自动采集尚未接通，独立持久修订权威和 H2 原库模型仍待验证。A1 未通过，未执行迁移和 DRC。"],
+  "research_basis": ["借鉴 DocEDA 的分层思想，将导出观测、结构一致性、独立修订证明和工程结论分开；本轮是接入重构，不复现论文实验。"],
+  "architecture_refs": ["docs/architecture/m4.1-cross-project-module-readback.md"],
+  "evidence_refs": ["adapters/jlceda/src/owned-visible-pair-acquisition.ts", "adapters/jlceda/test/owned-visible-pair-acquisition.test.mjs", "docs/progress/2026-12-21-M4.1-N1-CBB-DUAL-ENET.md", "docs/progress/2026-12-21-M4.1-OWNED-PAIR-REPLAY-HANDOFF.md"],
+  "next_goals": ["为 CBB 增加独立的原生另存采集序列：在真实菜单及保存窗口动作前后绑定活动文档和落盘文件身份，不生成未观察到的页面保存证据。", "接入独立保存修订观察，补齐 H2 依赖后再评审 A1 是否满足正式迁移门槛。"]
+}
