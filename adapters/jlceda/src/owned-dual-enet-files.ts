@@ -14,18 +14,17 @@ const unchanged = (a: BigIntStats, b: BigIntStats) => b.isFile() && identity(a) 
   a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs && a.nlink === b.nlink;
 
 /** Read only direct entries preselected by the supervisor in a closed run directory. */
-export function readOwnedEnetPair(root: string, names: Readonly<Record<EnetSide, string>>) {
+function readOwnedEnetEntries(root: string, entries: readonly {side:EnetSide;name:string}[]) {
   if (!isAbsolute(root) || (process.platform === 'win32' && !/^D:[\\/]/i.test(root))) throw Error('Invalid owned ENET directory');
   const directory = realpathSync.native(root);
   const anchor = lstatSync(directory, {bigint: true});
   if (!samePath(directory, normalize(root)) || !anchor.isDirectory() || anchor.ino === 0n) throw Error('Invalid owned ENET directory');
-  const files = sides.map(side => names[side]);
+  const files = entries.map(entry => entry.name);
   if (files.some(name => typeof name !== 'string' || !fileName.test(name) || /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:[ .]|$)/i.test(name)) ||
-      samePath(files[0]!, files[1]!)) throw Error('Distinct direct ENET names required');
+      (files.length === 2 && samePath(files[0]!, files[1]!))) throw Error('Distinct direct ENET names required');
   const opened: Array<{side: EnetSide; name: string; path: string; fd: number; initial: BigIntStats}> = [];
   try {
-    for (const side of sides) {
-      const name = names[side];
+    for (const {side,name} of entries) {
       const path = join(directory, name);
       const before = lstatSync(path, {bigint: true});
       if (!before.isFile() || before.ino === 0n || before.size < 1n || before.size > BigInt(maxFileBytes) ||
@@ -34,7 +33,7 @@ export function readOwnedEnetPair(root: string, names: Readonly<Record<EnetSide,
       opened.push({side, name, path, fd, initial: before});
       if (!unchanged(before, fstatSync(fd, {bigint: true}))) throw Error('Owned ENET changed during open');
     }
-    if (identity(opened[0]!.initial) === identity(opened[1]!.initial)) throw Error('ENET inputs identify the same file');
+    if (opened.length === 2 && identity(opened[0]!.initial) === identity(opened[1]!.initial)) throw Error('ENET inputs identify the same file');
     const output = opened.map(({side, name, fd, initial}) => {
       const bytes = Buffer.alloc(Number(initial.size));
       for (let offset = 0; offset < bytes.length;) {
@@ -54,6 +53,18 @@ export function readOwnedEnetPair(root: string, names: Readonly<Record<EnetSide,
   } finally {
     for (const file of opened) closeSync(file.fd);
   }
+}
+
+export function readOwnedEnetPair(root: string, names: Readonly<Record<EnetSide, string>>) {
+  return readOwnedEnetEntries(root,sides.map(side => ({side,name:names[side]})));
+}
+
+/** Check that a direct sealed entry still has the captured identity and bytes. */
+export function readSealedEnet(root:string, side:EnetSide, event:ExportEvent) {
+  const [file] = readOwnedEnetEntries(root,[{side,name:event.name}]);
+  if (!file || event.file_identity !== file.file_identity || event.byte_length !== file.bytes.length ||
+      event.sha256 !== createHash('sha256').update(file.bytes).digest('hex')) throw Error('Sealed ENET no longer matches its capture');
+  return file.bytes;
 }
 
 type ExportEvent = Readonly<{name: string; export_id: string; run_id: string; host_session_id: string; document_uuid: string; file_identity: string; byte_length: number; sha256: string}>;

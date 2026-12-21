@@ -23,18 +23,29 @@ function index(rows:readonly Endpoint[]) {
 }
 const same = (a:Map<string,string>,b:Map<string,string>) => a.size===b.size && [...a].every(([k,v])=>b.get(k)===v);
 
+function prepareControls(expected:readonly DocumentControl[]) {
+  if (!Array.isArray(expected)||expected.length!==2||expected.some(doc=>!doc||!label(doc.document_uuid))||
+      expected[0]!.document_uuid===expected[1]!.document_uuid) return 'invalid-document-controls';
+  const first=expected[0]!, second=expected[1]!;
+  const a=index(first.endpoints),b=index(second.endpoints);
+  if (![a,b].every(control=>[...control.index.values()].some(net=>net!=='')) || [...a.refs].some(ref=>b.refs.has(ref)))
+    return 'controls-not-discriminating';
+  return {first,second,a,b};
+}
+
+export function canDistinguishEnetBoardScope(expected:readonly DocumentControl[]):boolean {
+  try { return typeof prepareControls(expected)!=='string'; } catch { return false; }
+}
+
 /** Caller must supply independently extracted *complete* controls from one unchanged fixture.
  * This helper cannot verify custody, active tab, capture independence or fixture completeness. */
 export function diagnoseEnetBoardScope(expected:readonly DocumentControl[],captures:readonly Capture[]) {
   const limits={host_scope_verified:false,source_authenticated:false,engineering_verified:false} as const;
   const incomplete=(reason:string,samples:Sample[]=[])=>({...limits,state:'inconclusive' as const,reason,samples});
   try {
-    if (!Array.isArray(expected)||expected.length!==2||expected.some(doc=>!doc||!label(doc.document_uuid))||
-        expected[0]!.document_uuid===expected[1]!.document_uuid) return incomplete('invalid-document-controls');
-    const first=expected[0]!, second=expected[1]!;
-    const a=index(first.endpoints),b=index(second.endpoints);
-    if (![a,b].every(control=>[...control.index.values()].some(net=>net!=='')) || [...a.refs].some(ref=>b.refs.has(ref)))
-      return incomplete('controls-not-discriminating');
+    const controls=prepareControls(expected);
+    if (typeof controls==='string') return incomplete(controls);
+    const {first,second,a,b}=controls;
     const union=new Map([...a.index,...b.index]);
     if (!Array.isArray(captures)||captures.length!==2||new Set(captures.map(c=>c?.document_uuid)).size!==2)
       return incomplete('invalid-capture-pair');

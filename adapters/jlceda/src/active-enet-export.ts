@@ -1,6 +1,6 @@
 import type { EnetSide } from './independent-revision-witness-verifier.js';
 
-export type ActiveEnetRequest = {side: EnetSide; project_uuid: string; document_uuid: string};
+export type ActiveEnetRequest = {side: EnetSide; project_uuid: string; document_uuid: string; expected_tab_id?: string};
 
 /** Capture the SDK File without invoking the host's file picker or writing a design. */
 export async function exportActiveEnet(eda: any, request: ActiveEnetRequest) {
@@ -25,7 +25,7 @@ export async function exportActiveEnet(eda: any, request: ActiveEnetRequest) {
       throw Error('Active ENET document identity changed');
     return doc.tabId as string;
   };
-  const tab_id = await context();
+  const tab_id = await context(request.expected_tab_id);
   const exporter = side === 'schematic' ? eda.sch_ManufactureData : eda.pcb_ManufactureData;
   if (typeof exporter?.getNetlistFile !== 'function') throw Error('Active ENET file export unavailable');
   const file = await call<any>('ENET export', () => exporter.getNetlistFile(`m41-${side}`, 'JLCEDA'));
