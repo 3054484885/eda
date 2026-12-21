@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-NATIVE-REUSE-EXPORT-BOUNDARY",
+  "title": "本地复用另存入口与隔离运行收尾",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128；核对上一次原生窗口试验的退出结果，静态核对随安装分发的 SDK 0.3.101.420b48f4。",
+  "work_completed": [
+    "正常关闭本次启动的隔离宿主。将设计文件的可打开、可另存和证据单独记录；不把其中一项代替另一项。",
+    "固定 SDK 声明列出普通工程、文档、原理图导出，以及按既有复用模块 UUID 下载。模板参数是原理图和 PCB 的文档 UUID；原理图页 UUID 不可代替模板原理图 UUID。"
+  ],
+  "problems": [
+    "上一次原生窗口试验未到达复用另存入口，没有获得新复用包。",
+    "本次检查的 SDK 声明中没有定位到从普通工程直接创建本地复用包、按模型 UUID 下载原库字节或读取独立保存节点的公开入口。静态未定位不证明宿主不存在这些能力。"
+  ],
+  "solutions": [
+    "先用宿主原生另存完成设计交付，再将协议记录为独立证据；本地复用包若取得，先用现有归档检查器核验，再按精确绑定确定是否含模型负载。",
+    "已有库复用模块下载接口要求正确模块身份和权限；不传普通工程 UUID。PCB 的零件级 STEP 可用于几何对照，不能替代 H2 原库模型字节和修订。"
+  ],
+  "validation": [
+    "运行 59987a23-2255-42a1-9b19-e2819e2aef3e 关闭后由原进程句柄确认退出码 0，未见残留进程；源工程与隔离副本清单均未变化。运行目录中未见 EPRO/EPRO2 输出。",
+    "所查 api-types.d.ts SHA-256 为 02cdaf68821e1aa4a5935e61ad545769022f650344d086338476ffd2a191edb7；检查 SYS_FileManager、LIB_3DModel、DMT_Project 及 PCB 3D 导出声明。本次未修改实现。"
+  ],
+  "remaining_limits": [
+    "H2 原库模型字节和双侧 ENET 的独立保存修订仍未知；A1 未通过，未写入迁移目标，未运行 DRC。",
+    "原生窗口收尾结果保留于 D 盘原运行目录；未公开原工程、日志或库模型。尚未移除该运行目录。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 启发的分层表示，区分可打开的设计、可引用的模型以及可独立复核的来源证据；本节点不涉及复现论文算法。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-H2-TAB-RECEIPT.md",
+    "docs/progress/2026-12-21-M4.1-OWNED-PAIR-REPLAY-HANDOFF.md",
+    "scripts/epro2_source.py"
+  ],
+  "next_goals": [
+    "选择整份 Schematic1 和 PCB2，在 D 盘用官方本地复用另存打开并检查实际产物；以精确实例和库引用核对模型负载。",
+    "单独验证只读保存节点能否把两份 ENET 绑定到同一持久修订；继续执行 M4.1 原有验收门槛。"
+  ]
+}
