@@ -192,7 +192,7 @@ export async function runOwnedHostProbe() {
                 if (!fs.readFileSync(file).equals(bytes)) throw Error('Active RA6E2 capture readback mismatch');
                 capturedTabs[side] = before.tab_id;
                 record('active-readback-captured',{...context,...before,side,board_identity,scope:result.scope,
-                  invocation_id:capture.invocation_id,capture:{name,byte_length:bytes.length,sha256:digest(bytes)},
+                  invocation_id:capture.invocation_id,call_source_sha256:capture.call_source_sha256,capture:{name,byte_length:bytes.length,sha256:digest(bytes)},
                   value_sha256:side === 'schematic' ? digest(result.value) : null});
                 outcomes[side] = 'captured';
               } catch (error) {

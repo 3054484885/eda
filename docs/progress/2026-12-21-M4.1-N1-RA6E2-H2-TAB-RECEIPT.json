@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RA6E2-H2-TAB-RECEIPT",
+  "title": "RA6E2：冷启动绑定 PCB2 页签和实际调用代码",
+  "date": "2026-12-21",
+  "status": "in_progress",
+  "scope": "嘉立创 EDA 专业版 4.1.128；独立启动对现有冻结源的隔离副本做 H2 只读回读。",
+  "work_completed": [
+    "H2 专用入口把打开 PCB2 返回的页签传入回读函数，在读取器件前检查，采集后再次核对。回执记录实际提交给宿主的调用源码摘要，覆盖序列化时载入的 H2 查询代码。",
+    "新的实机进程重开 PCB2 并重复 H2 绑定查询；查询再次未返回库条目，原始模型仍未知。团队只读定位到官方器件库另存、复用模块另存和只读保存节点三条后续入口。"
+  ],
+  "problems": [
+    "旧回执仅绑定入口，且在器件读取后才将活动页签与打开结果核对。",
+    "厂商文档未承诺复用包包含原 3D 模型，也未证明隔离本地 EPRJ3 提供可把两份 ENET 绑定到同一保存修订的标识。"
+  ],
+  "solutions": [
+    "加入页签漂移的失败用例，验证不会读取 H2 实例或查询库；只保存实际调用代码的 SHA-256，不将项目内容写入公开日志。",
+    "先查器件模型另存是否能保留原模型、库和修订对应，再检查 P1/PCB2 的本地复用包。没有可验证映射的同料号 STEP 只当候选几何。"
+  ],
+  "validation": [
+    "Node 全量测试 1010 项通过。此节点只改 TypeScript 和对应测试，未重跑 Python。",
+    "隔离运行 8ad515fd-8579-42fb-9a11-08dbe00e11da 正常退出，退出码 0 且无残留；源和副本各 15 个文件均未变化。适配器重算实际调用 SHA-256 为 9289adfe72ecb2d21ffecdf8104fa35321645eb9b8b6ee9fd07601bf770426b7，与回执一致。观察文件的 SHA-256 为 7abc79b5c0bec471f64412b6e3ae299f063ceeec402fc58a5f58e7db40916d25。"
+  ],
+  "remaining_limits": [
+    "本节点未成功取得原始模型或独立修订见证，未执行复用包另存、目标迁移或 DRC；A1 仍未通过。调用代码摘要能证实适配器提交了哪段代码，不认证宿主保存修订。",
+    "本轮运行证据仍在 D 盘，未发布私有工程或缓存；先前被策略拒绝的递归清理未改用其他方式。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的表示分离思路，将工程、实例、库查询、来源状态分开核对；页签、进程、摘要和修订门槛是工程治理，未复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-21-M4.1-N1-RA6E2-H2-HOST-BINDING.md",
+    "adapters/jlceda/src/owned-ra6e2-active-readback.cts",
+    "adapters/jlceda/src/owned-ra6e2-visible-tree.cts",
+    "adapters/jlceda/test/owned-ra6e2-active-readback.test.mjs"
+  ],
+  "next_goals": [
+    "用宿主原生菜单在 D 盘隔离副本测试 C50981 的 3D 模型另存及 P1/PCB2 的本地复用包，查验精确模型、库、修订和负载。若需写个人库，先转用本地包验证。",
+    "验证工程版本控制在本机 4.1.128 的隔离模式下能否提供可独立核验的保存节点和快照绑定，供原理图 P1 和 PCB2 的 ENET 复核。"
+  ]
+}

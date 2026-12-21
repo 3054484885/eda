@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import {
   activeReadbackLimit, buildRa6e2ActiveReadbackScript, buildRa6e2H2OpenReadbackScript, invokeRa6e2ActiveReadback,
 } from '../build/owned-ra6e2-active-readback.cjs';
@@ -148,6 +149,7 @@ test('invocation ignores foreign senders, sessions and invocation IDs and keeps 
   });
   const result=await f.run();
   assert.deepEqual(result.response,{right:true});
+  assert.equal(result.call_source_sha256,createHash('sha256').update('fixed-script','utf8').digest('hex'));
   assert.equal(result.response_json,' {"right":true} ');
   noListeners(f);
 });
@@ -276,4 +278,21 @@ test('native H2 readback opens the fixed PCB and reports an incomplete binding w
   assert.deepEqual(calls,[[model,library]]);
   f.api.dmt_EditorControl.openDocument=async()=>undefined;
   await assert.rejects(run(f.api),/no usable tab/);
+});
+
+test('tab drift after open readiness stops before the H2 instance or library is read',async()=>{
+  const run=new AsyncFunction('eda',await buildRa6e2H2OpenReadbackScript(project));
+  const f=fixture('pcb');
+  f.api.dmt_Project.getReadyState=async()=> 'ready';
+  f.api.dmt_EditorControl={openDocument:async()=>f.doc.tabId,getDocumentReadyState:async()=> 'ready'};
+  const read=f.api.dmt_SelectControl.getCurrentDocumentInfo;
+  let reads=0;
+  f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>{
+    const doc=await read();
+    return ++reads===1 ? doc : {...doc,tabId:'different-tab'};
+  };
+  f.api.pcb_PrimitiveComponent.get=async()=>assert.fail('must not read H2 on a different tab');
+  f.api.lib_3DModel={get:async()=>assert.fail('must not query the library on a different tab')};
+  await assert.rejects(run(f.api),/tab identity mismatch/);
+  assert.equal(reads,2);
 });

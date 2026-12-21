@@ -50,7 +50,7 @@ export async function diagnoseEnetFile(api: any, side: ActiveReadbackSide, proje
 export async function observeRa6e2ActivePage(api: any, q: {
   project: string; board: string; boardTitle: string; schematic: string; schematicParent: string;
   pcb: string; side: ActiveReadbackSide; enetMax?: number; h2Model?: boolean;
-}, pads: typeof observeActivePcbPads, enet: typeof diagnoseEnetFile, h2?: typeof observeRa6e2H2Model) {
+}, pads: typeof observeActivePcbPads, enet: typeof diagnoseEnetFile, h2?: typeof observeRa6e2H2Model, openedTab?: string) {
   const expected = q.side === 'schematic' ? q.schematic : q.pcb;
   const documentType = q.side === 'schematic' ? 1 : 3;
   const check = async (requiredTab?: string) => {
@@ -86,7 +86,7 @@ export async function observeRa6e2ActivePage(api: any, q: {
     return {project: q.project, uuid: expected, type: documentType, tab: d.tabId as string, board_uuid: q.board,
       board_identity: Object.hasOwn(board,'uuid') ? 'host-board-uuid' : 'manifest-bound-host-board-uuid-unavailable'};
   };
-  const before = await check();
+  const before = await check(openedTab);
   let value: unknown, scope: string;
   if (q.enetMax !== undefined) {
     value = await enet(api,q.side,q.project,expected,before.tab,q.enetMax,8000);
@@ -113,21 +113,21 @@ export async function observeRa6e2ActivePage(api: any, q: {
   return {before, after, scope, value};
 }
 
-export async function buildRa6e2ActiveReadbackScript(project: string, side: ActiveReadbackSide, enetDiagnostic = false, h2Model = false) {
+export async function buildRa6e2ActiveReadbackScript(project: string, side: ActiveReadbackSide, enetDiagnostic = false, h2Model = false, bindOpenedTab = false) {
   if (!/^[a-f0-9]{64}$/u.test(project) || !activeReadbackSide.includes(side)) throw Error('Invalid RA6E2 active readback request');
   if (h2Model && (side !== 'pcb' || enetDiagnostic)) throw Error('H2 model diagnostic requires PCB2');
   const q = {project, board:COLD_RA6E2.board, boardTitle:'地奇星RA6E2', schematic:COLD_RA6E2.schematic,
     schematicParent:'cb80613e63c347e58ccbc447b4a65b2a', pcb:COLD_RA6E2.pcb, side, ...(enetDiagnostic ? {enetMax:diagnosticEnetMax} : {}), ...(h2Model ? {h2Model:true} : {})};
   const {observeActivePcbPads:readPads} = await import('./active-pcb-pad-observation.js');
   const h2Source = h2Model ? (await import('./active-pcb-model-observation.js')).observeRa6e2H2Model.toString() : 'undefined';
-  return `return await (${observeRa6e2ActivePage.toString()})(eda, ${JSON.stringify(q)}, (${readPads.toString()}), (${diagnoseEnetFile.toString()}), (${h2Source}));`;
+  return `return await (${observeRa6e2ActivePage.toString()})(eda, ${JSON.stringify(q)}, (${readPads.toString()}), (${diagnoseEnetFile.toString()}), (${h2Source})${bindOpenedTab ? ", opened.tab" : ""});`;
 }
 
 /** Open the fixed PCB2 through the host and bind the diagnostic to its returned tab. */
 export async function buildRa6e2H2OpenReadbackScript(project: string) {
   const {buildVisibleDocumentOpenScript} = await import('./owned-visible-m41.cjs');
   const open = buildVisibleDocumentOpenScript(project,COLD_RA6E2.pcb,3);
-  const read = await buildRa6e2ActiveReadbackScript(project,'pcb',false,true);
+  const read = await buildRa6e2ActiveReadbackScript(project,'pcb',false,true,true);
   return `const opened=await (async()=>{${open}})();
 const result=await (async()=>{${read}})();
 if (opened.tab!==result.before.tab || opened.tab!==result.after.tab) throw Error('H2 diagnostic active tab differs from opened PCB2');
@@ -170,7 +170,7 @@ export async function invokeRa6e2ActiveReadback(ipc: any, wc: any, host: any, se
       // Do not emit raw reply: even error-shaped renderer data can contain design material.
       throw Error('Active RA6E2 readback result unavailable');
     }
-    return {invocation_id,response:JSON.parse(reply.json) as unknown,response_json:reply.json as string};
+    return {invocation_id,call_source_sha256:crypto.createHash('sha256').update(code,'utf8').digest('hex'),response:JSON.parse(reply.json) as unknown,response_json:reply.json as string};
   } finally {
     if (timer) clearTimeout(timer);
     if (listener) ipc.removeListener('cliResult',listener);
