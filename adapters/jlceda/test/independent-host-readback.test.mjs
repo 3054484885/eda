@@ -6,24 +6,24 @@ import { computeIndependentReadbackReceiptSha256, computeReadbackArtifactPayload
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
 
 // Synthetic receipts and files only: this fixture does not run or emulate the EDA host.
-function syntheticChain() {
+function syntheticChain({panels={},panelFiles={},blockSymbols={}}={}) {
   const first = {run_id:'saved-run',pid:201,process_started_ms:100,isolation_root:'D:\\fake\\run-a',project_root:'D:\\fake\\run-a\\project'};
   const second = {run_id:'fresh-run',pid:202,process_started_ms:120,isolation_root:'D:\\fake\\run-b',project_root:'D:\\fake\\run-b\\project'};
   const manifest_path = 'Untitled.eprj3';
   const manifest = JSON.stringify({format:'folder',profile:{
     boards:{board:{uuid:'board'}}, schematics:{schematic:{uuid:'schematic',name:'Main',board:'board'}},
     sheets:{alpha:{uuid:'alpha',schematic_uuid:'schematic',title:'A'},beta:{uuid:'beta',schematic_uuid:'schematic',title:'B'}},
-    pcbs:{layout:{uuid:'layout',title:'Board',board:'board'}}, panels:{},
+    pcbs:{layout:{uuid:'layout',title:'Board',board:'board'}}, panels, blockSymbols,
     simSchematics:{sim:{uuid:'sim',title:'Sim'}}, simulations:{sim1:{uuid:'sim1',simSchematic:'sim',title:'Case1',docType:8}},
   }});
   const contents = {[manifest_path]:manifest, 'sch/Main/Main.ecfg':'schematic metadata', 'sch/Main/A.esch2':'first page',
     'sch/Main/B.esch2':'second page', 'pcb/Board.epcb2':'layout', 'sch/Sim/Sim.ecfg':'simulation metadata',
-    'sch/Sim/Case1.esch2':'simulation document', 'README.txt':'auxiliary file'};
+    'sch/Sim/Case1.esch2':'simulation document', 'README.txt':'auxiliary file', ...panelFiles};
   const files = Object.keys(contents).sort().map(path => ({path,bytes:Buffer.byteLength(contents[path]),sha256:sha(contents[path])}));
   const snapshot = {id:'frozen-1',scope:'complete-project',manifest_path,files};
   const scope = [ {kind:'manifest',id:manifest_path}, {kind:'inventory',id:'whole-tree'}, {kind:'enet',id:'board-export'},
     {kind:'schematic-page',id:'sch/Main/A.esch2'}, {kind:'schematic-page',id:'sch/Main/B.esch2'}, {kind:'pcb-page',id:'pcb/Board.epcb2'},
-    {kind:'simulation-file',id:'sch/Sim/Sim.ecfg'}, {kind:'simulation-file',id:'sch/Sim/Case1.esch2'} ];
+    {kind:'simulation-file',id:'sch/Sim/Sim.ecfg'}, {kind:'simulation-file',id:'sch/Sim/Case1.esch2'}, ...Object.keys(panelFiles).map(id=>({kind:'panel-file',id})) ];
   const artifacts = scope.map(({kind,id})=>({kind,id,state:'observed',comparison_sha256:kind==='enet'?sha('canonical comparison netlist'):
     kind==='inventory'?sha(JSON.stringify(files)):sha(contents[id])}));
   const readback_observation = {manifest_path,snapshot_id:snapshot.id,capture_id:'capture-1',artifacts:structuredClone(artifacts)};
@@ -122,3 +122,59 @@ check('identical source receipts can still fail frozen-file binding','artifact-f
   for(const label of ['saved_readback','independent_readback']) x[label].artifacts.find(r=>r.kind==='schematic-page').comparison_sha256=sha('same but unrelated');
 });
 check('manifest claims must bind to actual frozen inventory','manifest-file-scope-unverified',x=>x.frozen_manifest_json+=' ');
+
+const panelPath = 'panel/Production.epan2';
+const panels = {panel:{uuid:'panel',title:'Production'}};
+const panelFiles = {[panelPath]:'opaque panel contents'};
+const panelChain = (overrides={}) => syntheticChain({panels,panelFiles,...overrides});
+
+function resealRead(input,label) {
+  const read = input[label];
+  read.readback_observation.artifacts = structuredClone(read.artifacts);
+  read.artifact_payload_sha256 = computeReadbackArtifactPayloadSha256(read.artifacts);
+  read.readback_payload_sha256 = computeReadbackPayloadSha256(read.readback_observation);
+  read.receipt_sha256 = computeIndependentReadbackReceiptSha256(read);
+}
+
+test('mapped panel bytes count as a separate file without granting host or electrical authority',()=>{
+  const outcome=verifyIndependentHostReadback(panelChain());
+  assert.equal(outcome.state,'consistent-receipts',JSON.stringify(outcome.issues));
+  assert.deepEqual(outcome.counts,{expected:9,saved_observed:9,reopened_observed:9,matched:9});
+  assert.equal(outcome.authority,'structural-receipt-correlation-only');
+  assert.equal(outcome.source_authenticated,false);
+  assert.equal(outcome.engineering_verified,false);
+});
+
+for (const [description,code,makeInput] of [
+  ['missing mapped panel file','manifest-file-scope-unverified',()=>panelChain({panelFiles:{}})],
+  ['empty panel file','manifest-file-scope-unverified',()=>panelChain({panelFiles:{[panelPath]:''}})],
+  ['unmapped panel file','manifest-file-scope-unverified',()=>panelChain({panels:{}})],
+  ['duplicate panel mapping','manifest-file-scope-unverified',()=>panelChain({panels:{...panels,second:{uuid:'second',title:'Production'}}})],
+  ['wrong panel document identity','manifest-file-scope-unverified',()=>panelChain({panels:{panel:{uuid:'other',title:'Production'}}})],
+  ['unhandled hierarchy','manifest-file-scope-unverified',()=>panelChain({blockSymbols:{block:{uuid:'block'}}})],
+  ['panel omitted from both receipts and caller scope','artifact-file-scope-mismatch',()=>{
+    const input=panelChain();
+    removeScope(input,panelPath);
+    for (const label of ['saved_readback','independent_readback']) resealRead(input,label);
+    return input;
+  }],
+  ['reopen omits panel','artifact-coverage-incomplete',()=>{
+    const input=panelChain();
+    input.independent_readback.artifacts=input.independent_readback.artifacts.filter(row=>row.id!==panelPath);
+    resealRead(input,'independent_readback');
+    return input;
+  }],
+  ['both receipts agree on unrelated panel bytes','artifact-frozen-binding-mismatch',()=>{
+    const input=panelChain();
+    for (const label of ['saved_readback','independent_readback']) {
+      input[label].artifacts.find(row=>row.id===panelPath).comparison_sha256=sha('other panel');
+      resealRead(input,label);
+    }
+    return input;
+  }],
+]) test(description+' is blocked',()=>{
+  const outcome=verifyIndependentHostReadback(makeInput());
+  assert.equal(outcome.state,'blocked');
+  assert.ok(outcome.issues.some(issue=>issue.code===code),JSON.stringify(outcome.issues));
+  assert.equal(outcome.issues.some(issue=>issue.code==='artifact-payload-digest-mismatch'||issue.code==='receipt-digest-mismatch'),false);
+});

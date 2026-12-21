@@ -4,7 +4,7 @@ import {parseEnvelope} from './probe.js';
 
 // A projection from independently captured supervisor and host records. This
 // verifier does not capture processes, authenticate receipt writers or issue A1.
-const kinds = ['manifest', 'inventory', 'schematic-page', 'pcb-page', 'simulation-file', 'enet'] as const;
+const kinds = ['manifest', 'inventory', 'schematic-page', 'pcb-page', 'panel-file', 'simulation-file', 'enet'] as const;
 export type E5ArtifactKind = typeof kinds[number];
 export type E5ArtifactScope = {kind:E5ArtifactKind; id:string};
 type FileRow = {path:string; bytes:number; sha256:string};
@@ -114,7 +114,7 @@ const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<st
     if (typeof value !== 'string' || !segment(value)) throw new Error('Invalid manifest document path');
     return value;
   };
-  if (Object.keys(map('panels')).length || Object.keys(map('blockSymbols',true)).length) throw new Error('Unsupported design scope');
+  if (Object.keys(map('blockSymbols',true)).length) throw new Error('Unsupported design scope');
   const result:E5ArtifactScope[] = [{kind:'manifest',id:manifestPath}];
   const paths = new Set([manifestPath.toLowerCase()]);
   const add = (path:string,kind?:E5ArtifactKind) => {
@@ -135,6 +135,8 @@ const fileScope = (manifestPath:string, manifestJson:string, rows:ReadonlyMap<st
     add(`sch/${group}/${name(row.title)}.esch2`,'schematic-page');
   }
   for (const [,row] of entries('pcbs')) add(`pcb/${name(row.title)}.epcb2`,'pcb-page');
+  // Panel coverage binds opaque file bytes; it does not attest panel geometry or connectivity.
+  for (const [,row] of entries('panels')) add(`panel/${name(row.title)}.epan2`,'panel-file');
   for (const [uuid,row] of entries('simSchematics',true)) {
     const group = name(row.title);
     simulations.set(uuid,group);
