@@ -19,7 +19,8 @@
   ],
   "validation": [
     "在无配置 PowerShell 加载 scripts/project-env.ps1 并构建 adapters/jlceda，从仓库根目录由 Node 导入 ./adapters/jlceda/build/ra6e2-cross-run-pad-check.js；调用 replayRa6e2CrossRunPads，依序传入 .runtime/m41-visible-ra6e2-pcb2-enet-21 和 .runtime/m41-visible-m41-ra6e2-typed-native-20261221 的绝对路径。私有输入仍在本地 D 盘。",
-    "现场采集证据重算结果为 cross-run-pad-corroboration，pad_counts 为 U1=49、H2=20。适配器 Node 测试 1006 项通过。原生另存物复查使用前一工作包封存的归档，未启动新宿主会话。"
+    "现场采集证据重算结果为 cross-run-pad-corroboration，pad_counts 为 U1=49、H2=20。适配器 Node 测试 1006 项通过。原生另存物复查使用前一工作包封存的归档，未启动新宿主会话。",
+    "复跑全仓 Python 测试：688 项运行，685 项通过，3 项跳过。"
   ],
   "remaining_limits": [
     "N1 进行中，A1 未通过，目标工程没有迁移。source_revision_verified、engineering_verified、migration_authorized 均为 false；未运行铜箔连通或 DRC。",
