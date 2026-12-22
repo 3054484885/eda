@@ -50,6 +50,50 @@ class BindingTests(unittest.TestCase):
             self.assertEqual(result["status"], "blocked")
             self.assertIn("missing revision witness", result["blockers"])
 
+    def test_duplicate_json_identity_members_are_rejected(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            inventory = folder / "inventory.json"
+            inventory.write_text('{"kind":"m41-a1-input-inventory","status":"candidate","status":"blocked","inputs":[]}', encoding="utf-8")
+            result = module.build_binding(str(inventory), [str(self.witness(folder))], str(folder / "out.json"))
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn("inventory receipt is not parseable JSON object", result["blockers"])
+            self.assertIn("duplicate JSON member: status", module._load(inventory)[1])
+
+    def test_fields_cannot_be_combined_across_incomplete_witnesses(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            inventory = self.inventory(folder)
+            witness_a = self.write(folder, "witness-a.json", {
+                "snapshot_id": "snap-1", "root_sha256": "a" * 64,
+                "independent_source": "source-a", "observation_context": "capture-001",
+            })
+            witness_b = self.write(folder, "witness-b.json", {
+                "revision": "rev-1", "project_uuid": "proj-1",
+                "independent_source": "source-b", "observation_context": "capture-002",
+            })
+            result = module.build_binding(str(inventory), [str(witness_a), str(witness_b)], str(folder / "out.json"))
+            self.assertEqual(result["status"], "blocked")
+            self.assertTrue(any("witness identity incomplete" in item for item in result["blockers"]))
+
+    def test_witness_identity_types_and_root_digest_format_are_validated(self):
+        for field, value in (("snapshot_id", {"id": "snap-1"}), ("revision", ["rev-1"]), ("project_uuid", 7), ("root_sha256", "not-a-sha256")):
+            with self.subTest(field=field), tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+                folder = Path(td)
+                witness = self.witness(folder, **{field: value})
+                result = module.build_binding(str(self.inventory(folder)), [str(witness)], str(folder / "out.json"))
+                self.assertEqual(result["status"], "blocked")
+                self.assertTrue(any("witness identity invalid" in item for item in result["blockers"]))
+
+    def test_inventory_identity_types_and_root_digest_format_are_validated(self):
+        for field, value in (("snapshot_id", {"id": "snap-1"}), ("revision", ["rev-1"]), ("project_uuid", 7), ("root_sha256", "not-a-sha256")):
+            with self.subTest(field=field), tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+                folder = Path(td)
+                inventory = self.inventory(folder, **{field: value})
+                result = module.build_binding(str(inventory), [str(self.witness(folder))], str(folder / "out.json"))
+                self.assertEqual(result["status"], "blocked")
+                self.assertTrue(any("inventory identity invalid" in item for item in result["blockers"]))
+
     def test_witness_revision_conflict_is_blocked(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
             folder = Path(td)
@@ -79,6 +123,10 @@ class BindingTests(unittest.TestCase):
             witness = self.witness(folder)
             with self.assertRaises(ValueError):
                 module.build_binding("C:/private/inventory.json", [str(witness)], str(folder / "out.json"))
+            with self.assertRaises(ValueError):
+                module.build_binding("F:/external/inventory.json", [str(witness)], str(folder / "out.json"))
+            with self.assertRaises(ValueError):
+                module.build_binding(str(inventory), [str(witness)], "F:/external/out.json")
             output = folder / "out.json"
             self.assertEqual(module.main(["--inventory", str(inventory), "--revision-witness", str(witness), "--output", str(output)]), 0)
             stderr = StringIO()

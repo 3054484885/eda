@@ -17,6 +17,10 @@ export interface RevisionArtifactObservation {
   bytes: number;
   sha256: string;
   revision: string;
+  run_id: string;
+  snapshot_id: string;
+  project_uuid: string;
+  root_sha256: string;
   authority_evidence_id: string;
   coverage: 'complete' | 'partial' | 'unknown';
 }
@@ -25,6 +29,7 @@ export interface RevisionRunContext {
   run_id: string;
   snapshot_id: string;
   project_uuid: string;
+  root_sha256: string;
   host_session_id?: string;
   renderer_id?: string;
   invocation_id?: string;
@@ -116,8 +121,8 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   if (input.runs.some(candidate => !nonempty(candidate?.run_id))) {
     blockers.push('run observation identity is invalid');
   }
-  if (!run || run.snapshot_id !== snap.snapshot_id || run.project_uuid !== snap.project_uuid) {
-    blockers.push('expected run is missing, ambiguous, or not bound to snapshot/project'); statuses.run = 'conflict';
+  if (!run || run.snapshot_id !== snap.snapshot_id || run.project_uuid !== snap.project_uuid || !validSha(run.root_sha256) || !validSha(snap.root_sha256) || run.root_sha256.toLowerCase() !== snap.root_sha256.toLowerCase()) {
+    blockers.push('expected run is missing, ambiguous, or not bound to snapshot/project/root'); statuses.run = 'conflict';
   } else {
     statuses.run = 'verified'; checks.run = true;
   }
@@ -169,6 +174,8 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     if (!authority) { blockers.push(`missing authority for ${key}`); statuses[key] = 'unknown'; unknowns.push(key); continue; }
     if (!nonempty(artifact.locator) || artifact.coverage !== 'complete') { unknowns.push(`${key}:incomplete-coverage`); statuses[key] = 'unknown'; continue; }
     if (!validSha(artifact.sha256) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0 || !nonempty(artifact.revision)) { blockers.push(`invalid artifact ${key}`); statuses[key] = 'failed'; continue; }
+    if (!nonempty(artifact.run_id) || !nonempty(artifact.snapshot_id) || !nonempty(artifact.project_uuid) || !validSha(artifact.root_sha256)) { blockers.push(`invalid artifact binding identity for ${key}`); statuses[key] = 'failed'; continue; }
+    if (!run || artifact.run_id !== run.run_id || artifact.snapshot_id !== snap.snapshot_id || artifact.project_uuid !== snap.project_uuid || !validSha(snap.root_sha256) || !validSha(artifact.root_sha256) || artifact.root_sha256.toLowerCase() !== snap.root_sha256.toLowerCase()) { blockers.push(`artifact binding identity mismatch for ${key}`); statuses[key] = 'conflict'; continue; }
     if (artifact.kind === 'manifest' || artifact.kind === 'schematic-page' || artifact.kind === 'pcb-page') {
       const sourceFile = inventoryByPath.get(artifact.locator);
       if (!sourceFile || sourceFile.bytes !== artifact.bytes || sourceFile.sha256.toLowerCase() !== artifact.sha256.toLowerCase()) {

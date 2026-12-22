@@ -10,12 +10,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path, PureWindowsPath
 import sys
 from typing import Any
 
-ALLOWED_DRIVES = {"D:", "F:"}
+ALLOWED_DRIVES = {"D:"}
 REQUIRED_FIELDS = ("snapshot_id", "root_sha256", "revision", "project_uuid")
+SHA256_RE = re.compile(r"[0-9a-fA-F]{64}\Z")
+
+def _valid_identity_field(field: str, value: Any) -> bool:
+    if field == "root_sha256":
+        return isinstance(value, str) and SHA256_RE.fullmatch(value) is not None
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _drive(value: str) -> str:
@@ -29,10 +36,10 @@ def _path(value: str, *, must_exist: bool) -> Path:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("path is required")
     if _drive(value) not in ALLOWED_DRIVES:
-        raise ValueError("project input/output must be on D: or F:")
+        raise ValueError("project input/output must be on D:")
     path = Path(value).expanduser().resolve(strict=must_exist)
     if _drive(str(path)) not in ALLOWED_DRIVES:
-        raise ValueError("project input/output must be on D: or F:")
+        raise ValueError("project input/output must be on D:")
     return path
 
 
@@ -47,9 +54,17 @@ def _digest(path: Path) -> tuple[int, str]:
 
 
 def _load(path: Path) -> tuple[Any | None, str | None]:
+    def unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON member: {key}")
+            result[key] = value
+        return result
+
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig")), None
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_members), None
+    except (OSError, UnicodeError, ValueError) as exc:
         return None, f"{type(exc).__name__}: {exc}"
 
 
@@ -166,6 +181,9 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
             conflicts.append({"field": field, "values": unique, "reason": "inventory receipts disagree"})
         if len(unique) == 1:
             canonical[field] = unique[0]
+            if not _valid_identity_field(field, unique[0]):
+                blockers.append(f"inventory identity invalid: {field}")
+                missing.append(f"inventory.{field}:invalid")
         else:
             missing.append(field)
     if conflicts:
@@ -187,7 +205,18 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
         if not entry.get("independent", False):
             blockers.append(f"witness independence unknown: {entry['path']}")
             continue
-        witness_docs.append(entry.get("document", {}))
+        witness_document = entry.get("document", {})
+        absent = [field for field in REQUIRED_FIELDS if witness_document.get(field) in (None, "")]
+        invalid = [field for field in REQUIRED_FIELDS if field not in absent and not _valid_identity_field(field, witness_document.get(field))]
+        if absent:
+            blockers.append(f"witness identity incomplete: {entry['path']}")
+            missing.extend(f"witness.{field}" for field in absent)
+            continue
+        if invalid:
+            blockers.append(f"witness identity invalid: {entry['path']}")
+            missing.extend(f"witness.{field}:invalid" for field in invalid)
+            continue
+        witness_docs.append(witness_document)
     for field in REQUIRED_FIELDS:
         values = [doc.get(field) for doc in witness_docs if doc.get(field) not in (None, "")]
         unique = []
@@ -218,7 +247,7 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
         "limits": [
             "同名文件、UUID、SHA-256 或字段相似不能独立证明同一项目修订。",
             "candidate 绑定不等于 reviewed、engineering_verified 或 validated。",
-            "本命令只做离线收据绑定，不执行 EDA 读取或写入。",
+            "本命令只做离线收据绑定，不执行 EDA 读取或写入；不认证 witness 与 E1 run_manifest 属于同一次宿主运行。",
             "本命令不证明网表、电气闭包、DRC/ERC 或制造可行性。",
         ],
     }

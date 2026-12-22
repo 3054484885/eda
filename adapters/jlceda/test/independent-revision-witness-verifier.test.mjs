@@ -6,7 +6,8 @@ import { verifyIndependentRevisionWitness } from '../build/independent-revision-
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const artifact = (kind, locator, content) => ({
   kind, locator, bytes: Buffer.byteLength(content), sha256: sha(content),
-  revision: 'rev-1', authority_evidence_id: 'auth-1', coverage: 'complete'
+  revision: 'rev-1', run_id: 'run-1', snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'),
+  authority_evidence_id: 'auth-1', coverage: 'complete'
 });
 const base = () => {
   const sourceArtifacts = [
@@ -20,7 +21,7 @@ const base = () => {
     snapshot: { snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), inventory_sha256: sha(JSON.stringify(inventory)), inventory },
     authority: [{ evidence_id: 'auth-1', authority: 'host-readback', observed_value: 'rev-1', locator: 'host/revision', verification_state: 'observed' }],
     artifacts: [...sourceArtifacts, artifact('enet', 'page.enet', 'netlist')],
-    runs: [{ run_id: 'run-1', snapshot_id: 'snap-1', project_uuid: 'project-1', host_session_id: 'session-1' }],
+    runs: [{ run_id: 'run-1', snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), host_session_id: 'session-1' }],
     expected_run_id: 'run-1'
   };
 };
@@ -125,6 +126,33 @@ test('a complete duplicate must not erase incomplete coverage for the same artif
   const input = base();
   input.artifacts.unshift({ ...input.artifacts[0], coverage: 'partial' });
   assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked');
+});
+
+test('snapshot root digest is bound to the selected run and every artifact', () => {
+  const changedRun = base();
+  changedRun.runs[0].root_sha256 = sha('other root');
+  assert.equal(verifyIndependentRevisionWitness(changedRun, verifying()).state, 'blocked');
+
+  const changedArtifact = base();
+  changedArtifact.artifacts[1].root_sha256 = sha('other root');
+  assert.equal(verifyIndependentRevisionWitness(changedArtifact, verifying()).state, 'blocked');
+});
+
+test('malformed snapshot root digests return blocked instead of throwing', () => {
+  for (const root of [undefined, null, {}, 'not-a-sha256']) {
+    const input = base();
+    if (root === undefined) delete input.snapshot.root_sha256;
+    else input.snapshot.root_sha256 = root;
+    assert.doesNotThrow(() => assert.equal(verifyIndependentRevisionWitness(input, verifying()).state, 'blocked'));
+  }
+});
+
+test('artifact readback from another run is rejected', () => {
+  const input = base();
+  input.artifacts[1].run_id = 'run-other';
+  const result = verifyIndependentRevisionWitness(input, verifying());
+  assert.equal(result.state, 'blocked');
+  assert.ok(result.blockers.some((item) => item.includes('artifact binding identity mismatch')));
 });
 
 test('source artifact bytes must match the frozen inventory even with a verified revision', () => {
