@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
-    "probe": "node build/cli.js"
+    "probe": "node build/cli.js",
+    "verify-independent-witness": "npm run build && node build/independent-revision-witness-cli.js"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

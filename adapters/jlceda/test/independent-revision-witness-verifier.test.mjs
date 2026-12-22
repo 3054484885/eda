@@ -41,6 +41,17 @@ test('independent authority port can verify a structurally complete witness', ()
   assert.equal(result.statuses['authority:auth-1'], 'verified');
 });
 
+test('unknown runtime artifact kinds fail closed even with verified authority', () => {
+  const input = base();
+  input.artifacts.push({ ...input.artifacts[0], kind: 'unexpected-kind', locator: 'unknown.json' });
+  const result = verifyIndependentRevisionWitness(input, verifying());
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.checks.authority, true);
+  assert.equal(result.checks.artifacts, false);
+  assert.equal(result.statuses['unexpected-kind:unknown.json'], 'failed');
+  assert.ok(result.blockers.some((item) => item.includes('invalid artifact observation')));
+});
+
 for (const kind of ['manifest', 'schematic-page', 'pcb-page', 'enet']) {
   test(`verified authority cannot replace a missing ${kind} artifact`, () => {
     const input = base();

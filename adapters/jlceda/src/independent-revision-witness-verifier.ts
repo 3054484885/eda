@@ -73,6 +73,9 @@ export interface IndependentRevisionWitnessResult {
 
 // A single-page M4.1 witness needs all four roles. Wider coverage is checked
 // by the source closure gate, not inferred from these minimum artifact kinds.
+const ARTIFACT_KINDS = new Set<RevisionArtifactObservation['kind']>([
+  'manifest', 'inventory', 'schematic-page', 'pcb-page', 'binding', 'enet', 'project-scope', 'page-scope', 'board-scope'
+]);
 const REQUIRED_ARTIFACT_KINDS = ['manifest', 'schematic-page', 'pcb-page', 'enet'] as const;
 
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -175,8 +178,9 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   const artifactKeys = new Set<string>();
   const observedKinds = new Set<RevisionArtifactObservation["kind"]>();
   for (const [index, artifact] of input.artifacts.entries()) {
-    if (!artifact || !nonempty(artifact.kind) || !nonempty(artifact.locator)) {
+    if (!artifact || typeof artifact.kind !== 'string' || !ARTIFACT_KINDS.has(artifact.kind as RevisionArtifactObservation['kind']) || !nonempty(artifact.locator)) {
       blockers.push(`invalid artifact observation at index ${index}`);
+      if (artifact && nonempty(artifact.kind) && nonempty(artifact.locator)) statuses[`${artifact.kind}:${artifact.locator}`] = 'failed';
       continue;
     }
     const key = `${artifact.kind}:${artifact.locator}`;
