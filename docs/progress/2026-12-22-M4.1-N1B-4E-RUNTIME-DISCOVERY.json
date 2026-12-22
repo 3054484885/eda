@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-RUNTIME-DISCOVERY",
+  "title": "4.1.128 隔离宿主与既有真实回读证据复核",
+  "date": "2026-12-22",
+  "status": "blocked",
+  "scope": "复核 D 盘 4.1.128 隔离运行时和既有真实宿主回读记录，修正过时的运行准备判断；不写目标工程，不把缺少 revision witness 的回读升级为 A1 通过。",
+  "work_completed": [
+    "确认 D 盘已存在符合探针布局的 4.1.128 隔离运行时：lceda-pro.exe、resources/jlceda-host-engine/app.js、resources/app/probe-built.cjs 和探针 package.json 均齐全。",
+    "核对 lceda-pro.exe SHA-256 为 2093e35d77eab5b10e05f507fc5822de8893c30f8457a22c81793afbf068a3e5；宿主引擎 app.js SHA-256 为 65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57，版本为 4.1.128.eafc08c8。",
+    "复核既有 D 盘真实隔离回读记录：宿主退出码为 0，工程副本保持不变，已产生 manifest/inventory 绑定信息、原理图/PCB 相关观测和 128243 字节 ENET 回读；窗口为隐藏隔离路径，未发现当前用户的 lceda-pro 前台进程。",
+    "确认该既有回读由系统正确标记为 blocked：缺少 independent revision 和 revision_authority，ENET 未绑定到可独立核验的修订；独立回放只能得到 historical-consistency-only。"
+  ],
+  "problems": [
+    "此前阶段报告把 4.1.128 隔离目录描述为空、把 E1-E5 描述为未执行，已被 D 盘实际候选和既有回读记录纠正。",
+    "真实回读虽然存在，但宿主没有提供可独立核验的 revision witness；caller/session/invocation/updateTime 不能替代工程或宿主权威。",
+    "既有记录仍不是四层电源验收工程，也不能证明目标工程写入、模块迁移、DRC/DFM 或制造文件通过。"
+  ],
+  "solutions": [
+    "将匹配的 4.1.128 隔离运行时固定为后续 M4.1 复核入口，不使用缺少 jlceda-host-engine 的普通解包目录。",
+    "保留真实回读证据的 blocked 结论，不伪造 revision 字段、不把历史一致性提升为来源认证。",
+    "下一次只补独立 revision authority 和保存—关闭—新进程重开—回读闭环；在 A1 放行前不进入 M4.1-B、不写目标工程。"
+  ],
+  "next_goals": [
+    "定位嘉立创宿主或 EPRJ3 工程中可独立核验的 revision authority 字段或接口，并设计最小观测补丁。",
+    "在同一完整 EPRJ3 副本上重跑 E1-E5，确保 manifest、inventory、SCH、PCB、ENET 和 revision witness 同次运行绑定。",
+    "完成保存、关闭、独立新进程重开和回读，形成可验证的 fresh-process 证据与分母统计。",
+    "若宿主仍不给权威修订，提交带具体接口缺口的 blocked 报告；不以合同测试或历史一致性替代工程验收。"
+  ],
+  "validation": [
+    "只读核对两个 D 盘 4.1.128 候选：优先目录含 jlceda-host-engine；普通 extracted 目录不符合探针入口布局。",
+    "只读核对既有 D 盘运行记录 m41-e5-private-readback-20261219：process_exit_code=0、project_bytes_unchanged=true、host-readback.enet=128243 bytes。",
+    "只读核对回执阻塞码 run-revision-missing 和 run-revision-authority-missing；independent-replay 状态为 historical-consistency-only。",
+    "本节点未启动嘉立创 EDA、未打开用户工程、未写目标工程、未发布私有运行日志或工程文件。"
+  ],
+  "remaining_limits": [
+    "没有独立 revision authority，因此 M4.1-A1 继续 blocked。",
+    "现有回读工程是内部验证夹具，不是用户最终选定的四层电源项目。",
+    "本记录不证明 DRC、DFM、仿真、制造输出或 AI 设计准确率。",
+    "阶段反馈结构检查和单元测试不能替代真实宿主工程验收。"
+  ],
+  "research_basis": [
+    "本节点只落实架构中的来源闭包、工件范围和 revision witness 门禁；DocEDA、MuaLLM、BEIR、Lost in the Middle 与 Hardware Descriptions 仍是证据分层、回链、检索评测、上下文预算和厂商适配的设计依据，不是宿主回读通过证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/scoped-host-export-replay.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-assembly-launch.ts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "scripts/run-scoped-host-export.ps1",
+    "docs/progress/2026-12-22-M4.1-N1B-4E-A1-HOST-READBACK-BLOCKED.json"
+  ]
+}
