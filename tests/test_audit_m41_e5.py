@@ -11,17 +11,80 @@ class M41AuditProjectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
             root = Path(directory)
             (root / "supervisor-result.json").write_text(json.dumps({"project_bytes_unchanged": True, "engineering_verified": False}), encoding="utf-8")
-            (root / "host-export-result.json").write_text(json.dumps({"state": "blocked", "observation": {"manifest_sha256": "m", "inventory_sha256": "i", "enet": {"sha256": "e"}, "revision": {"state": "unknown"}, "receipt_attempt": {"issues": [{"code": "run-revision-missing"}]}}}), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({"state": "blocked", "observation": {"manifest_sha256": "m", "inventory_sha256": "i", "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 10}, "revision": {"state": "unknown"}, "receipt_attempt": {"issues": [{"code": "run-revision-missing"}]}}}), encoding="utf-8")
             (root / "lifecycle-observation.json").write_text(json.dumps({"exited": True, "exit_code": 0, "possible_residual_pids": []}), encoding="utf-8")
             (root / "independent-replay.json").write_text(json.dumps({"status": "historical-consistency-only"}), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({"status": "scoped-export-consistent", "source_authenticated": False, "engineering_verified": False, "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 10}}), encoding="utf-8")
             result = audit(root)
         self.assertEqual(result["overall"], "blocked")
         self.assertEqual(result["gates"]["E1_supervised_run"]["status"], "observed")
         self.assertEqual(result["gates"]["E3_revision_authority"]["status"], "unknown")
         self.assertEqual(result["gates"]["E5_fresh_reopen"]["status"], "unknown")
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "observed")
+        self.assertEqual(result["gates"]["E4_binding_integrity"]["status"], "unknown")
+        self.assertIn("complete-engineering-binding-not-proven", result["blockers"])
         self.assertIn("run-revision-missing", result["blockers"])
         self.assertIn("fresh-reopen-not-observed", result["blockers"])
         self.assertEqual(result["not_run"], ["save", "close", "fresh-process-reopen", "pin-net", "pin-pad", "drc"])
+
+    def test_digest_summary_cannot_upgrade_complete_binding(self):
+        with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({"project_bytes_unchanged": True}), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({"state": "blocked", "observation": {"manifest_sha256": "m", "inventory_sha256": "i", "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "revision": {"state": "unknown"}}}), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
+        self.assertEqual(result["gates"]["E4_binding_integrity"]["status"], "unknown")
+        self.assertIn("complete-engineering-binding-not-proven", result["blockers"])
+
+    def test_claimed_complete_binding_cannot_promote_without_verifier(self):
+        with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({"project_bytes_unchanged": True}), encoding="utf-8")
+            host = {"state": "blocked", "observation": {"manifest_sha256": "m", "inventory_sha256": "i", "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 10}, "binding": {"state": "independently-verified-complete"}}}
+            (root / "host-export-result.json").write_text(json.dumps(host), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E4_binding_integrity"]["status"], "unknown")
+        self.assertIn("complete-engineering-binding-not-proven", result["blockers"])
+
+    def test_scoped_pairing_requires_success_and_matching_digest(self):
+        cases = [
+            {"status": "failed", "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 10}},
+            {"status": "scoped-export-consistent", "enet": {"sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "bytes": 10}},
+            {"status": "scoped-export-consistent", "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 11}},
+        ]
+        for scoped in cases:
+            with self.subTest(scoped=scoped), tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+                root = Path(directory)
+                (root / "supervisor-result.json").write_text(json.dumps({"project_bytes_unchanged": True}), encoding="utf-8")
+                (root / "host-export-result.json").write_text(json.dumps({"state": "blocked", "observation": {"manifest_sha256": "m", "inventory_sha256": "i", "enet": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 10}, "revision": {"state": "unknown"}}}), encoding="utf-8")
+                (root / "scoped-export-verification.json").write_text(json.dumps(scoped), encoding="utf-8")
+                result = audit(root)
+                self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
+                self.assertEqual(result["gates"]["E4_binding_integrity"]["status"], "unknown")
+
+    def test_scoped_pairing_rejects_missing_or_malformed_enet_identity(self):
+        invalid_identities = [
+            {"sha256": "e"},
+            {"sha256": "e", "bytes": 10},
+            {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+            {"sha256": "g" * 64, "bytes": 10},
+            {"sha256": "a" * 64, "bytes": -1},
+            {"sha256": "a" * 64, "bytes": True},
+        ]
+        valid_identity = {"sha256": "a" * 64, "bytes": 10}
+        for host_identity, scoped_identity in (
+            (identity, valid_identity) for identity in invalid_identities
+        ):
+            with self.subTest(host_identity=host_identity), tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+                root = Path(directory)
+                (root / "supervisor-result.json").write_text(json.dumps({"project_bytes_unchanged": True}), encoding="utf-8")
+                host = {"state": "blocked", "observation": {"enet": host_identity, "revision": {"state": "unknown"}}}
+                (root / "host-export-result.json").write_text(json.dumps(host), encoding="utf-8")
+                scoped = {"status": "scoped-export-consistent", "enet": scoped_identity}
+                (root / "scoped-export-verification.json").write_text(json.dumps(scoped), encoding="utf-8")
+                result = audit(root)
+                self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
 
     def test_missing_lifecycle_is_not_called_failed(self):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:

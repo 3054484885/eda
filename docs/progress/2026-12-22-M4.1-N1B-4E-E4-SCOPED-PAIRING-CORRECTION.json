@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E4-SCOPED-PAIRING-CORRECTION",
+  "title": "E4 scoped pairing 语义收紧",
+  "date": "2026-12-22",
+  "status": "in_progress",
+  "scope": "修正 E5 离线投影器的 E4 语义：仅在 scoped verifier 明确成功且 ENET 摘要与字节数匹配时观察 scoped pairing；完整 EPRJ3 binding 仍须独立回执，缺失时保持 unknown。",
+  "work_completed": [
+    "将原先依赖 manifest/inventory/ENET 摘要字段存在的 E4 判定，改为要求 scoped-export-verification 状态成功且 ENET SHA-256 与字节数一致。",
+    "拆分 E4_scoped_pairing 与 E4_binding_integrity；由于投影器没有完整 EPRJ3 binding 独立验证器，完整 binding 固定保持 unknown，不信任生产者自报状态。",
+    "增加 scoped verifier 缺失、失败、摘要不匹配和字节数不匹配反例；均不得通过 scoped pairing 或完整 binding。",
+    "AI 代码审查发现初版状态语义过宽；已按其指出的缺少回执验证问题修订。未启动 EDA，未读取私有工程内容写入公开报告。",
+    "新增伪造 complete-binding verified 字段反例，确认没有独立 verifier 时不能升级为 observed。",
+    "按独立代码复核意见收紧 ENET identity：必须提供 64 位十六进制 SHA-256 与非负整数 bytes，缺失、畸形、负数或 bool 均不能形成 observed；新增对应反例。"
+  ],
+  "problems": [
+    "旧判定把若干摘要字段存在误当作 E4 binding 证据，可能让后续 agent 高估完整工程闭包。",
+    "历史 scoped verifier 只证明当前受限导出的摘要一致，且 source_authenticated=false、engineering_verified=false；不能证明完整 EPRJ3 binding。",
+    "M4.1 仍缺独立 revision authority 与真实 save-close-fresh-process-reopen 证据。",
+    "目标测试之外的全量套件存在 3 项环境相关跳过；它们不是本工作包的 EDA 或 AI 准确性证据。",
+    "复核发现两边 bytes 同时缺失时，None == None 会误当作相等；同时任意非空字符串也可能绕过 SHA-256 格式约束。"
+  ],
+  "solutions": [
+    "scoped pairing 现在必须由 scoped verifier 成功状态与 ENET SHA-256、字节数双重匹配共同支持。",
+    "完整工程 binding 需要未来接入独立 verifier；本投影器当前无该能力，因此无条件保留 unknown 并输出 blocker。",
+    "测试临时夹具位于工作树 .runtime 下并自动清理；没有启动 GUI。",
+    "添加独立 ENET identity 校验函数，拒绝不完整或类型/格式无效的摘要与字节数；继续以 unknown 表示不完整证据。"
+  ],
+  "next_goals": [
+    "在获取完整 EPRJ3 工程和可信 revision receipt 后，将审计投影器接入真实 E1–E5 采集流程。",
+    "补充 fresh-process 的 OS 进程身份、save/close/reopen、pin-net、pin-pad 与 DRC 分母字段；没有真实证据时保持 blocked。",
+    "完成公开范围审查后提交并推送本分支；当前 GitHub SSH 权限仍待恢复。"
+  ],
+  "validation": [
+    "python -B -m unittest tests.test_audit_m41_e5 -v：6 个目标测试通过，覆盖 verifier 缺失/失败、摘要/字节不匹配、SHA-256 格式、缺失 bytes、负数和 bool。",
+    "python -B -m unittest discover -s tests -v：675 个测试通过、3 个跳过；包含本次最终补丁。",
+    "独立只读代码复核：没有发现本次 E4 scoped-pairing 范围内的剩余误报路径；这不是人工审批或真实 EDA 验收。",
+    "python -B scripts/stage_feedback.py check：246 份阶段报告结构检查通过；此检查不验证报告事实。",
+    "git diff --check：通过；未启动嘉立创 EDA。"
+  ],
+  "remaining_limits": [
+    "本工具不认证宿主、不生成 revision、不证明 EPRJ3 完整快照、不证明工程正确性。",
+    "本工具不替代独立新进程重开、pin/net/pad 对照、DRC、仿真或制造验证。",
+    "M4.1 A1 仍 blocked；本子节点是可查询的审计基础，不是阶段完成声明。"
+  ],
+  "research_basis": [
+    "DocEDA：将不同证据类型分层并保留来源定位的思想落实到门禁投影字段；没有复现其识别模型。",
+    "BEIR：把评测/审计结果作为独立记录，不混入可检索语料；本节点没有宣称检索准确率。",
+    "Lost in the Middle：输出固定、有限的门禁摘要，避免把完整长日志直接交给后续 agent；没有把该论文当作工程正确性证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/governance.md",
+    "scripts/audit_m41_e5.py"
+  ],
+  "evidence_refs": [
+    "tests/test_audit_m41_e5.py",
+    "scripts/audit_m41_e5.py",
+    "scripts/verify_scoped_paired_export.py"
+  ]
+}
