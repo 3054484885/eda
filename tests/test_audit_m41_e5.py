@@ -7,7 +7,7 @@ from scripts.audit_m41_e5 import audit
 
 
 class M41AuditProjectionTests(unittest.TestCase):
-    def test_paired_readback_stays_blocked_and_reports_not_run(self):
+    def test_paired_readback_stays_blocked_and_denominators_remain_unknown(self):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
             root = Path(directory)
             (root / "supervisor-result.json").write_text(json.dumps({"project_bytes_unchanged": True, "engineering_verified": False}), encoding="utf-8")
@@ -25,7 +25,19 @@ class M41AuditProjectionTests(unittest.TestCase):
         self.assertIn("complete-engineering-binding-not-proven", result["blockers"])
         self.assertIn("run-revision-missing", result["blockers"])
         self.assertIn("fresh-reopen-not-observed", result["blockers"])
-        self.assertEqual(result["not_run"], ["save", "close", "fresh-process-reopen", "pin-net", "pin-pad", "drc"])
+        accounting = result["e5_denominators"]
+        self.assertEqual(accounting["basis_state"], "unknown")
+        self.assertIsNone(accounting["real_host_runs"]["denominator"])
+        self.assertIsNone(accounting["execution_accounting"]["save"]["executed_count"])
+        self.assertIsNone(accounting["execution_accounting"]["save"]["not_executed_count"])
+        self.assertEqual(accounting["execution_accounting"]["save"]["state"], "unknown")
+        self.assertEqual(accounting["execution_accounting"]["drc"]["state"], "unknown")
+        self.assertEqual(
+            [row["kind"] for row in accounting["coverage_matrix"]],
+            ["manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "enet"],
+        )
+        self.assertTrue(all(row["observed_count"] is None for row in accounting["coverage_matrix"]))
+        self.assertIsNone(accounting["pairing_samples"]["correct_pairings"]["denominator"])
 
     def test_digest_summary_cannot_upgrade_complete_binding(self):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
@@ -96,7 +108,9 @@ class M41AuditProjectionTests(unittest.TestCase):
                 "engineering_verified": True
             }), encoding="utf-8")
             (root / "independent-replay.json").write_text(json.dumps({
-                "status": "fresh-process-verified"
+                "status": "fresh-process-verified",
+                "execution_accounting": {"drc": {"executed_count": 100, "not_executed_count": 0}},
+                "coverage_matrix": [{"kind": "enet", "expected_count": 1, "observed_count": 1}],
             }), encoding="utf-8")
             result = audit(root)
         self.assertEqual(result["gates"]["E3_revision_authority"]["status"], "unknown")
@@ -107,6 +121,9 @@ class M41AuditProjectionTests(unittest.TestCase):
             "engineering_verified:sidecar-claimed-true",
         ])
         self.assertFalse(result["engineering_verified"])
+        accounting = result["e5_denominators"]
+        self.assertIsNone(accounting["execution_accounting"]["drc"]["executed_count"])
+        self.assertIsNone(accounting["coverage_matrix"][-1]["observed_count"])
 
     def test_malformed_nested_values_and_duplicate_json_members_do_not_crash(self):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
@@ -160,6 +177,9 @@ class M41AuditProjectionTests(unittest.TestCase):
             result = audit(Path(directory))
         self.assertEqual(result["gates"]["E1_supervised_run"]["status"], "not-run")
         self.assertEqual(result["overall"], "blocked")
+        self.assertEqual(result["e5_denominators"]["basis_state"], "unknown")
+        self.assertIsNone(result["e5_denominators"]["real_host_runs"]["denominator"])
+        self.assertIsNone(result["e5_denominators"]["execution_accounting"]["pin_net"]["not_executed_count"])
 
 
 if __name__ == "__main__":

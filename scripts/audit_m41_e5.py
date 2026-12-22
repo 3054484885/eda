@@ -64,6 +64,63 @@ def valid_enet_identity(value: Any) -> bool:
         and size >= 0
     )
 
+def unknown_denominator(reason: str) -> dict[str, Any]:
+    """Represent an unavailable count without converting missing evidence to zero."""
+    return {
+        "expected_count": None,
+        "observed_count": None,
+        "denominator": None,
+        "state": "unknown",
+        "evidence_refs": [],
+        "gap_reason": reason,
+    }
+
+
+def e5_accounting() -> dict[str, Any]:
+    """Return the E5 denominator shape when no trusted stage inventory is available."""
+    reason = "No independently verified stage run inventory or receipt enumeration is available to this offline projection."
+    execution_checks = (
+        "fresh_process", "save", "close", "close_reopen", "independent_readback",
+        "pin_net", "pin_pad", "drc",
+    )
+    coverage_kinds = (
+        "manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "enet",
+    )
+    authority_kinds = (
+        "host_readback", "project_revision", "source_commit", "caller", "update_time", "unknown",
+    )
+    return {
+        "basis_state": "unknown",
+        "basis": reason,
+        "real_host_runs": {
+            **unknown_denominator(reason),
+            "success_count": None,
+            "failure_count": None,
+            "missing_field_count": None,
+        },
+        "execution_accounting": {
+            name: {
+                **unknown_denominator(reason),
+                "executed_count": None,
+                "not_executed_count": None,
+                "failed_count": None,
+                "missing_field_count": None,
+            }
+            for name in execution_checks
+        },
+        "coverage_matrix": [
+            {"kind": kind, **unknown_denominator(reason), "coverage": "unknown"}
+            for kind in coverage_kinds
+        ],
+        "revision_authority_counts": {
+            name: unknown_denominator(reason) for name in authority_kinds
+        },
+        "pairing_samples": {
+            "correct_pairings": unknown_denominator(reason),
+            "cross_mismatches": unknown_denominator(reason),
+        },
+    }
+
 def audit(run_dir: Path) -> dict[str, Any]:
     sidecars = {
         name: load(run_dir, name)
@@ -156,7 +213,7 @@ def audit(run_dir: Path) -> dict[str, Any]:
         "invalid_fields": sorted(invalid_fields),
         "project_bytes_unchanged": unchanged,
         "blockers": sorted(set(blockers + (["no-independent-revision-receipt"] if not revision_observed else []) + (["fresh-reopen-not-observed"] if not replay_complete else []))),
-        "not_run": ["save", "close", "fresh-process-reopen", "pin-net", "pin-pad", "drc"],
+        "e5_denominators": e5_accounting(),
         "limits": [
             "This projection does not authenticate the EDA host or create revision authority.",
             "A paired ENET observation does not prove a complete EPRJ3 snapshot or engineering correctness.",
