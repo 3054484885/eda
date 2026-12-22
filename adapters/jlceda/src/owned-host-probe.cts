@@ -246,16 +246,34 @@ export async function runOwnedHostProbe(): Promise<void> {
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
-      ((mode!=='page-readonly'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
-    throw new Error('Scoped inventory and board are permitted together in page-readonly or pcb-pin-selection only');
+      ((mode!=='page-readonly'&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+    throw new Error('Scoped inventory and board are permitted together only in page-readonly, project-export or pcb-pin-selection');
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
-  if (supervisorRunId !== undefined && (mode !== 'page-readonly' || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
   const pinSupervisorRunId = validatePinSupervisorRunId(isPinSelection, process.env.EDA_OWNED_PIN_SUPERVISOR_RUN_ID);
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
   if(multiunitContract!==undefined && (multiunitContract!=='scoped-multiunit-page-read-v1'||mode!=='page-readonly'||!board_uuid||!inventory_sha256))
     throw Error('Multiunit contract requires the isolated scoped page read and pinned inventory');
+  const secondBoard = process.env.EDA_OWNED_SCOPE_CONTROL_BOARD_UUID;
+  const secondPage = process.env.EDA_OWNED_SCOPE_CONTROL_PAGE_UUID;
+  const scopeControl = secondBoard !== undefined || secondPage !== undefined;
+  const explicitId = (v: string | undefined): v is string => typeof v === 'string' && v.length >= 16 && v.length <= 64 && !/[^a-f0-9]/.test(v);
+  if (scopeControl && (!explicitId(secondBoard) || !explicitId(secondPage) || mode !== 'page-readonly' ||
+      !supervisorRunId || !board_uuid || !inventory_sha256 || secondPage === process.env.EDA_OWNED_PAGE_UUID ||
+      [multiunitContract, process.env.EDA_OWNED_ASSEMBLY_REQUEST, process.env.EDA_OWNED_LIBRARY_REQUEST,
+        process.env.EDA_OWNED_PROJECT_REQUEST, process.env.EDA_OWNED_IMPORT_SHA256].some(v => v !== undefined)))
+    throw Error('ENET context control requires two distinct pinned pages in a dedicated read-only supervisor run');
+  const pairedTreeControl = process.env.EDA_OWNED_PROJECT_TREE_CONTROL;
+  if (pairedTreeControl !== undefined && (pairedTreeControl !== '1' || !scopeControl))
+    throw Error('Project tree control requires explicit 1 and two distinct pinned pages in a read-only supervisor run');
+  const diagnosticPcbPath=process.env.EDA_OWNED_DIAGNOSTIC_PCB_PATH;
+  const diagnosticPcbSha=process.env.EDA_OWNED_DIAGNOSTIC_PCB_SHA256;
+  const diagnosticPcb=diagnosticPcbPath===undefined&&diagnosticPcbSha===undefined ? undefined :
+    {path:diagnosticPcbPath??'',sha256:diagnosticPcbSha??''};
+  if(diagnosticPcb&&(!scopeControl||secondBoard!==board_uuid||!diagnosticPcb.path||!/^[0-9a-f]{64}$/.test(diagnosticPcb.sha256)))
+    throw Error('Diagnostic PCB requires a separate same-board ENET context control with pinned PCB identity');
   if (isProjectImport && [process.env.EDA_OWNED_PROJECT_MANIFEST, process.env.EDA_OWNED_PROJECT_UUID, process.env.EDA_OWNED_PAGE_UUID].some(v => v !== undefined))
     throw Error('Archive import cannot target an existing project or page');
   let preparedImport: PreparedProjectImport | undefined;
@@ -265,6 +283,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let projectExportRequest: unknown;
   let pinSelection: OwnedPinSelectionRequest & {manifest:string} | undefined;
   let page: (OwnedPageRequest & {manifest:string}) | undefined;
+  let scopeControlPages: readonly OwnedPageRequest[] | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
   if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
@@ -289,6 +308,8 @@ export async function runOwnedHostProbe(): Promise<void> {
       if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded project export JSON required');
       const {validateProjectExportRequest} = require('./owned-project-export.cjs') as typeof import('./owned-project-export.cjs');
       projectExportRequest = validateProjectExportRequest(JSON.parse(fs.readFileSync(requestPath, 'utf8').replace(/^\uFEFF/, '')), page);
+      if (supervisorRunId !== undefined && (projectExportRequest as {archiveOnly?: boolean}).archiveOnly !== true)
+        throw Error('Scoped project export requires an archive-only request');
       if (project_uuid !== crypto.createHash('sha256').update(path.dirname(manifest), 'utf8').digest('hex')) throw Error('Owned project export directory projectId mismatch');
     }
     if (mode === 'module-assembly') {
@@ -374,16 +395,31 @@ export async function runOwnedHostProbe(): Promise<void> {
     progress('offline-schemes-registered');
     if (page) {
       projectInventory = await import('./project-inventory.js');
-      beforeFiles = await projectInventory.inventory(path.dirname(page.manifest));
+      const projectRoot=path.dirname(page.manifest);
+      beforeFiles = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
+        : await projectInventory.inventory(projectRoot);
       if(page.board_uuid!==undefined&&inventory_sha256!==undefined) {
-        const {observeScopedPagePreflight}=await import('./scoped-page-preflight.js');
-        const preflight=observeScopedPagePreflight(path.basename(page.manifest),beforeFiles,
+        const {observeScopedPagePreflight,observeScopedEnetContextDiagnostic}=await import('./scoped-page-preflight.js');
+        const diagnostic=diagnosticPcb ? observeScopedEnetContextDiagnostic(path.basename(page.manifest),beforeFiles,
+          {board_uuid:page.board_uuid,page_uuid:page.page_uuid,second_page_uuid:secondPage!,inventory_sha256,pcb:diagnosticPcb}) : undefined;
+        const preflight=diagnostic?.first??observeScopedPagePreflight(path.basename(page.manifest),beforeFiles,
           {board_uuid:page.board_uuid,page_uuid:page.page_uuid,inventory_sha256,...(multiunitContract ? {multiunit:true} : {})});
         report.scoped_page_preflight=preflight;
         if(preflight.source_identity)page.source_identity=preflight.source_identity;
         page.board_title=preflight.selected.board_title;
         page.schematic_uuid=preflight.selected.schematic_uuid;
         progress('scoped-page-source-preflight-returned');
+        if (scopeControl) {
+          const second = diagnostic?.second??observeScopedPagePreflight(path.basename(page.manifest), beforeFiles,
+            {board_uuid:secondBoard!, page_uuid:secondPage!, inventory_sha256});
+          report.scoped_context_second_preflight = second;
+          scopeControlPages = [
+            {project_uuid:page.project_uuid, board_uuid:page.board_uuid, schematic_uuid:page.schematic_uuid, board_title:page.board_title, page_uuid:page.page_uuid},
+            {project_uuid:page.project_uuid, board_uuid:second.selected.board_uuid, schematic_uuid:second.selected.schematic_uuid,
+              board_title:second.selected.board_title, page_uuid:second.selected.page_uuid},
+          ];
+          progress('scoped-context-second-preflight-returned');
+        }
       } else {
         const {observeProject}=await import('./source-project.js');
         observeProject(path.basename(page.manifest),beforeFiles);
@@ -432,7 +468,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
@@ -451,13 +487,20 @@ export async function runOwnedHostProbe(): Promise<void> {
     }
     const ownedProject = page ?? pinSelection;
     if (ownedProject && beforeFiles && projectInventory) {
-      const after = await projectInventory.inventory(path.dirname(ownedProject.manifest));
+      const projectRoot=path.dirname(ownedProject.manifest);
+      const after = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
+        : await projectInventory.inventory(projectRoot);
       const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
       report.project_files = {before: describe(beforeFiles), after: describe(after)};
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
       if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
     }
-    if (supervisorRunId !== undefined) {
+    if (scopeControl || (mode === 'project-export' && supervisorRunId !== undefined)) {
+      if ((!scopeControlPages && !projectExportRequest) || !ownedHostSessionId || report.project_bytes_unchanged !== true)
+        throw Error('Scoped diagnostic requires unchanged full project inventory');
+      report.supervisor_run_id = supervisorRunId;
+      report.owned_host_session_id = ownedHostSessionId;
+    } else if (supervisorRunId !== undefined) {
       if (!page || !beforeFiles || !board_uuid || !inventory_sha256 || !ownedHostSessionId || report.project_bytes_unchanged !== true)
         throw Error('Scoped host receipt requires unchanged full project inventory');
       const {observeScopedHostExport} = await import('./scoped-host-export-observation.js');

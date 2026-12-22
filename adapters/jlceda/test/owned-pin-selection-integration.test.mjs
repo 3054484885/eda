@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {invokeReadOnlyHandshake, onOwnedCdpConsoleMarker, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
+const {invokeReadOnlyHandshake, onOwnedCdpConsoleMarker, observeOwnedPcbDocumentApis, observeOwnedPcbProjectApis, observeOwnedPcbTransport, openAndCaptureOwnedPcbPins, validateOwnedPinSelectionRequest, validateOwnedPinSelectionResult} = require('../build/owned-editor-probe.cjs');
 const {captureScopedPinSelection} = require('../build/scoped-pin-selection.cjs');
 const project_uuid = 'a'.repeat(64), board_uuid = 'b'.repeat(16), board_title = 'Board A';
 const cases = [{case_id:'positive',designator:'U1',pin_number:'1'}, {case_id:'negative',designator:'U1',pin_number:'9999'}];
@@ -37,7 +37,7 @@ function framedRenderer(ipc, mock, alter) {
     const {code,args,sessionId,invocationId} = launch;
     const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
     const run=new AsyncFunction('eda','__CLI__','console',code);
-    const result=await run(mock.api,{args},{info:()=>{}});
+    const result=await run(mock.api,{args,sessionId},{info:()=>{}});
     alter?.(result);
     ipc.emit('cliResult',{sender:{id:42}},JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}}));
     return {ok:true,accepted:true,invocationId};
@@ -274,3 +274,78 @@ test('CDP marker subscription ignores unrelated and child session events and det
   assert.deepEqual(seen,[tag]);
   assert.equal(debuggerApi.listenerCount('message'),0);
 });
+
+for (const outcome of ['ready','empty','default-tree','duplicate','foreign','wrong-board-parent','wrong-pcb-parent','false','unsettled']) {
+  test(`isolated project controls keep a ${outcome} wait distinct`, async () => {
+    const ipc = new EventEmitter(), records = [], invocations = [], calls = [];
+    let launch;
+    const host = mockHost();
+    host.api.dmt_Project.getReadyState = async id => {calls.push(['state',id]); return 'ready';};
+    let treeReads = 0;
+    host.api.dmt_Project.getCurrentProjectInfo = async () => {
+      calls.push(['tree']);
+      if (++treeReads === 1 || outcome === 'empty') return {...host.project,data:[]};
+      if (outcome === 'duplicate') return {...host.project,data:[...host.project.data,{uuid:request.board_uuid}]};
+      if (outcome === 'foreign') return {...host.project,uuid:'foreign'};
+      const board = host.project.data[0];
+      if (outcome === 'default-tree') return {...host.project,data:[{...board,pcb:{...board.pcb,uuid:'unrelated'}}]};
+      if (outcome === 'wrong-board-parent') return {...host.project,data:[{...board,parentProjectUuid:'unrelated'}]};
+      if (outcome === 'wrong-pcb-parent') return {...host.project,data:[{...board,pcb:{...board.pcb,parentProjectUuid:'unrelated'}}]};
+      return host.project;
+    };
+    host.api.dmt_Project.waitForReady = async (id, timeout) => {
+      calls.push(['wait',id,timeout]);
+      return outcome === 'unsettled' ? new Promise(() => {}) : outcome !== 'false';
+    };
+    const contents = {id:42, executeJavaScript:async () => {
+      const {code, sessionId, invocationId} = launch;
+      invocations.push(invocationId);
+      const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+      void new AsyncFunction('eda','__CLI__',code)(host.api,{sessionId}).then(result => ipc.emit('cliResult',{sender:{id:42}},
+        JSON.stringify({sessionId,invocationId,reply:{ok:true,json:JSON.stringify(result)}})));
+      return {ok:true,accepted:true,invocationId};
+    }};
+    const run = observeOwnedPcbProjectApis(ipc,contents,input => (launch=input,'control'),'session',request,Date.now()+200,
+      (kind, detail) => records.push({kind,detail}));
+    if (outcome === 'ready') await run;
+    else await assert.rejects(run, {false:/without readiness/,unsettled:/result-frame/,
+      empty:/membership/,duplicate:/membership/,foreign:/identity/,'default-tree':/membership/,
+      'wrong-board-parent':/membership/,'wrong-pcb-parent':/membership/}[outcome]);
+    const settled = !['false','unsettled'].includes(outcome);
+    assert.deepEqual(calls,[['state',project_uuid],['tree'],['wait',project_uuid,4000],...(settled ? [['tree']] : [])]);
+    assert.equal(new Set(invocations).size,settled ? 4 : 3);
+    assert.deepEqual(records[3].detail.payload,{identity:true,nodes:0,pcb_matches:0,member:false});
+    if (outcome === 'ready') assert.deepEqual(records.at(-1).detail.payload,{identity:true,nodes:1,pcb_matches:1,member:true});
+    if (outcome === 'default-tree') assert.deepEqual(records.at(-1).detail.payload,{identity:true,nodes:1,pcb_matches:0,member:false});
+    if (outcome.startsWith('wrong-')) assert.deepEqual(records.at(-1).detail.payload,{identity:true,nodes:1,pcb_matches:1,member:false});
+    assert.equal(records.at(-1).kind,outcome === 'unsettled' ? 'pcb-project-api-failed' : 'pcb-project-api-returned');
+    assert.equal(ipc.listenerCount('cliResult'),0);
+  });
+}
+
+for (const outcome of ['read','wrong-tab','wrong-pcb','wrong-pad-owner']) {
+  test(`independent document API observations ${outcome}`, async()=>{
+    const ipc=new EventEmitter(), mock=mockHost(), records=[];
+    if (outcome === 'wrong-tab') mock.info.tabId='unrelated';
+    if (outcome === 'wrong-pcb') mock.api.dmt_Pcb.getCurrentPcbInfo=async()=>({uuid:'unrelated'});
+    if (outcome === 'wrong-pad-owner') mock.api.pcb_PrimitiveComponent.getAllPinsByPrimitiveId=async()=>[{
+      getState_PrimitiveId:()=> 'one',getState_ParentComponentPrimitiveId:()=> 'unrelated',getState_PadNumber:()=> '1',
+    }];
+    const renderer=framedRenderer(ipc,mock);
+    const run=observeOwnedPcbDocumentApis(ipc,renderer.contents,renderer.build,'session',request,Date.now()+1000,
+      (kind,detail)=>records.push({kind,detail}));
+    const stages=['document-open','document-ready','active-document','active-pcb','first-pin-component','first-pin-pads'];
+    if (outcome === 'read') {
+      await run;
+      assert.deepEqual(records.at(-1).detail.payload,{pads:2,matching_number:2});
+    } else {
+      await assert.rejects(run, /document control rejected/);
+      assert.equal(records.at(-1).kind,'pcb-document-api-failed');
+    }
+    const stageCount={read:6,'wrong-tab':3,'wrong-pcb':4,'wrong-pad-owner':6}[outcome];
+    assert.deepEqual(records.filter(r=>r.kind.endsWith('dispatching')).map(r=>r.detail.stage),stages.slice(0,stageCount));
+    assert.equal(mock.calls.filter(c=>c[0]==='open').length,1);
+    assert.equal(mock.calls.some(c=>c[0]==='probe'),false);
+    assert.equal(ipc.listenerCount('cliResult'),0);
+  });
+}

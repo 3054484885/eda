@@ -1,17 +1,21 @@
 /** Fixed typed API sequence: opens one existing page; never changes design data. */
 type Api = {
-  dmt_Project: {getCurrentProjectInfo(): Promise<any>; getReadyState(uuid: string): Promise<unknown>};
+  dmt_Project: {getCurrentProjectInfo(): Promise<any>; getReadyState(uuid: string): Promise<unknown>;
+    waitForReady?(uuid: string, timeout: number): Promise<unknown>};
   dmt_EditorControl: {openDocument(uuid: string): Promise<unknown>; waitForDocumentReady(uuid: string, timeout: number): Promise<unknown>};
   dmt_SelectControl: {getCurrentDocumentInfo(): Promise<any>};
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
+  sch_Document?: {waitForAllDocsConsistent(params: {timeoutMs:number}): Promise<unknown>};
 };
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
 type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
-export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean} = {}, verifyMultiunit?:VerifyMultiunit) {
-  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
+  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== 1))
+    throw new Error('Scope control cannot be combined with page acceptance options');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
     return JSON.parse(JSON.stringify(v));
@@ -27,6 +31,9 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (hasManifestContext && (boardUuid === undefined || !Object.hasOwn(request, 'board_title') || !Object.hasOwn(request, 'schematic_uuid') ||
       typeof boardTitle !== 'string' || !boardTitle.trim() || /[\x00-\x1f\x7f]/.test(boardTitle) || !identity(schematicUuid)))
     throw new Error('Manifest-bound page read requires exact board title and schematic identity');
+  if (options.scopeControl && !hasManifestContext) throw new Error('Scope control requires manifest-bound page context');
+  const manifestArchive = options.archiveContextOnly === true && hasManifestContext;
+  const useExplicitTreeWait = options.scopeControl || manifestArchive;
   const sourceIdentity=request.source_identity;
   if (Object.hasOwn(request,'source_identity') || verifyMultiunit !== undefined) {
     if (!sourceIdentity || typeof verifyMultiunit!=='function' || !hasManifestContext || Object.keys(options).length!==0 ||
@@ -43,6 +50,72 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     board?.itemType === 'Board' && Array.isArray(board.schematic?.page)
       ? board.schematic.page.filter((page: any) => page?.itemType === 'Schematic Page' && page.uuid === request.page_uuid).map((page: any) => ({board, page}))
       : []);
+  type EmptyTreeWait = {state:'unavailable'|'false'|'unexpected'|'rejected'|'timed-out'|'ready';
+    before_nodes:0; after_nodes:number|null; after_truncated:boolean};
+  let emptyTreeWait: EmptyTreeWait | undefined;
+  const pageMembershipFailure = (data: any[], matches: number, phase: 'readiness' | 'context', reads: number) => {
+    const prefix = 'Page membership missing or ambiguous';
+    if (!useExplicitTreeWait) return new Error(prefix);
+    // Keep failure details safe to carry across the renderer boundary. This only
+    // describes shapes and exact-ID equality; nothing here can qualify a page.
+    const limit = 256;
+    const counts = {
+      entries: Math.min(data.length, limit), boards: 0, board_uuid_matches: 0,
+      page_uuid_on_board: 0, schematic_object: 0, schematic_array: 0,
+      schematic_missing: 0, schematic_other: 0, schematic_uuid_matches: 0,
+      page_uuid_on_schematic: 0, page_array: 0, page_object: 0,
+      page_missing: 0, page_other: 0, pages_alias_array: 0,
+      array_entries: 0, typed_pages: 0, page_uuid_on_page: 0,
+      page_uuid_on_untyped_page: 0, page_uuid_on_alias_page: 0,
+    };
+    const isObject = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v);
+    let truncated = data.length > limit;
+    let pageBudget = limit;
+    for (const entry of data.slice(0, limit)) {
+      if (entry?.itemType !== 'Board') continue;
+      counts.boards++;
+      if (entry.uuid === boardUuid) counts.board_uuid_matches++;
+      if (entry.uuid === request.page_uuid) counts.page_uuid_on_board++;
+      const schematic = entry.schematic;
+      if (!isObject(schematic)) {
+        if (Array.isArray(schematic)) counts.schematic_array++;
+        else if (schematic == null) counts.schematic_missing++;
+        else counts.schematic_other++;
+        continue;
+      }
+      counts.schematic_object++;
+      if (schematicUuid !== undefined && schematic.uuid === schematicUuid) counts.schematic_uuid_matches++;
+      if (schematic.uuid === request.page_uuid) counts.page_uuid_on_schematic++;
+      const entries = schematic.page;
+      if (Array.isArray(entries)) {
+        counts.page_array++;
+        if (entries.length > pageBudget) truncated = true;
+        for (const page of entries.slice(0, pageBudget)) {
+          pageBudget--;
+          counts.array_entries++;
+          if (page?.itemType === 'Schematic Page') counts.typed_pages++;
+          if (page?.uuid === request.page_uuid) {
+            if (page.itemType === 'Schematic Page') counts.page_uuid_on_page++;
+            else counts.page_uuid_on_untyped_page++;
+          }
+        }
+      } else if (isObject(entries)) {
+        counts.page_object++;
+      } else if (entries == null) counts.page_missing++;
+      else counts.page_other++;
+      if (Array.isArray(schematic.pages)) {
+        counts.pages_alias_array++;
+        if (schematic.pages.length > pageBudget) truncated = true;
+        for (const page of schematic.pages.slice(0, pageBudget)) {
+          pageBudget--;
+          if (page?.uuid === request.page_uuid) counts.page_uuid_on_alias_page++;
+        }
+      }
+    }
+    return new Error(`${prefix}; tree_diagnostic=${JSON.stringify({version:1,phase,reads,
+      match_state:matches === 0 ? 'none' : 'multiple', counts, truncated,
+      ...(emptyTreeWait === undefined ? {} : {empty_tree_wait:emptyTreeWait})})}`);
+  };
   const checkBoard = (current: any) => {
     if (boardUuid === undefined) return;
     if (current?.uuid !== request.project_uuid || current.itemType !== 'Project' || !Array.isArray(current.data))
@@ -50,7 +123,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     const boards = current.data.filter((board: any) => board?.itemType === 'Board');
     const matches = boards.filter((board: any) => board.uuid === boardUuid);
     const memberships = pageMemberships(current.data);
-    if (memberships.length !== 1) throw new Error('Page membership missing or ambiguous');
+    if (memberships.length !== 1) throw pageMembershipFailure(current.data, memberships.length, 'context', 1);
     const {board, page} = memberships[0]!;
     if (hasManifestContext) {
       const schematic = board.schematic;
@@ -76,22 +149,53 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   let project = copy(await api.dmt_Project.getCurrentProjectInfo());
   if (project?.uuid !== request.project_uuid || project.itemType !== 'Project' || !Array.isArray(project.data))
     throw new Error('Project identity mismatch');
+  let readinessReads = 1;
+  if (useExplicitTreeWait && project.data.length === 0) {
+    const wait = api.dmt_Project.waitForReady;
+    const waitMs = 4000;
+    const state: EmptyTreeWait['state'] = typeof wait !== 'function' ? 'unavailable' : await (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          new Promise<'timed-out'>(resolve => {timer = setTimeout(() => resolve('timed-out'), waitMs);}),
+          Promise.resolve().then(() => wait.call(api.dmt_Project, request.project_uuid, waitMs)).then(
+            value => value === true ? 'ready' as const : value === false ? 'false' as const : 'unexpected' as const,
+            () => 'rejected' as const),
+        ]);
+      } finally {if (timer !== undefined) clearTimeout(timer);}
+    })();
+    emptyTreeWait = {state,before_nodes:0,after_nodes:null,after_truncated:false};
+    const waitFailure = (reason: string) => new Error(`${manifestArchive ? 'Archive context' : 'Scope control'} empty project tree wait ${reason}; empty_tree_wait=${JSON.stringify(emptyTreeWait)}`);
+    if (state !== 'ready') throw waitFailure(state);
+    let refreshed: any;
+    try {refreshed = copy(await api.dmt_Project.getCurrentProjectInfo());}
+    catch {throw waitFailure('project tree reread failed');}
+    readinessReads++;
+    if (refreshed?.uuid !== request.project_uuid || refreshed.itemType !== 'Project' || !Array.isArray(refreshed.data))
+      throw waitFailure('project identity mismatch after wait');
+    emptyTreeWait.after_nodes = Math.min(refreshed.data.length,256);
+    emptyTreeWait.after_truncated = refreshed.data.length > 256;
+    project = refreshed;
+  }
   // Initial project title may precede tree population. Poll reads, never reopen.
-  for (let attempt = 0; attempt < 10; attempt++) {
+  // A successful explicit wait requires a unique membership in the immediate reread.
+  for (let attempt = 0; emptyTreeWait === undefined && attempt < 10; attempt++) {
     if (project.uuid !== request.project_uuid) throw new Error('Project identity changed during tree readiness');
     if (pageMemberships(project.data).length > 0) break;
     if (attempt < 9) {
       await new Promise(resolve => setTimeout(resolve, 200));
       project = copy(await api.dmt_Project.getCurrentProjectInfo());
+      readinessReads++;
       if (!Array.isArray(project?.data)) throw new Error('Project tree missing during readiness');
     }
   }
-  if (pageMemberships(project.data).length !== 1) throw new Error('Page membership missing or ambiguous');
+  const readyMemberships = pageMemberships(project.data);
+  if (readyMemberships.length !== 1) throw pageMembershipFailure(project.data, readyMemberships.length, 'readiness', readinessReads);
   checkBoard(project);
   if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw new Error('Project not ready');
   const tab = await api.dmt_EditorControl.openDocument(request.page_uuid);
   if (typeof tab !== 'string' || !tab) throw new Error('Page open failed; not retried');
-  if (await api.dmt_EditorControl.waitForDocumentReady(request.page_uuid, 10000) !== true) throw new Error('Page not ready');
+  if (await api.dmt_EditorControl.waitForDocumentReady(useExplicitTreeWait ? tab : request.page_uuid, useExplicitTreeWait ? 5000 : 10000) !== true) throw new Error('Page not ready');
   const check = async () => {
     const p = copy(await api.dmt_Project.getCurrentProjectInfo());
     checkBoard(p);
@@ -103,12 +207,66 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (options.archiveContextOnly) {
     const after = await check();
     return {schema_version: 1, scope: 'archive-context-only', design_write: 'not-run', project, after, ...scopeFields(),
-      netlist_scope: 'not-run', engineering_verified: false};
+      netlist_scope: 'not-run', engineering_verified: false,
+      ...(emptyTreeWait === undefined ? {} : {empty_tree_wait:emptyTreeWait})};
+  }
+  if (options.scopeControl) {
+    await check();
+    if (typeof api.sch_Document?.waitForAllDocsConsistent !== 'function') throw new Error('Scope control canvas consistency unavailable');
+    let barrier: any;
+    try {barrier = await api.sch_Document.waitForAllDocsConsistent({timeoutMs:5000});}
+    catch {throw new Error('Scope control canvas consistency call failed');}
+    if (barrier?.ok === false && barrier.timeout === true) throw new Error('Scope control canvas consistency timed out');
+    if (barrier?.ok !== true || barrier.timeout !== false) throw new Error('Scope control canvas consistency not established');
+    await check();
+    const parts = await api.sch_PrimitiveComponent.getAll('part', false);
+    if (!Array.isArray(parts)) throw new Error('Scope control component inventory unavailable');
+    const pageCount = parts.length;
+    await check();
+    const raw = await api.sch_Netlist.getNetlist('JLCEDA');
+    const after = await check();
+    if (typeof raw !== 'string' || raw.length > 350000 || new TextEncoder().encode(raw).byteLength > 1048576) throw new Error('Scope control ENET missing or over budget');
+    const envelope = JSON.parse(raw);
+    if (envelope?.projectId !== request.project_uuid || !envelope.components ||
+        typeof envelope.components !== 'object' || Array.isArray(envelope.components))
+      throw new Error('Scope control ENET project identity or inventory missing');
+    return {scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
+      project_uuid: request.project_uuid, schematic_uuid: schematicUuid, page_uuid: request.page_uuid, tab_id: after.tabId,
+      ...scopeFields(), page_component_count: pageCount, enet_component_count: Object.keys(envelope.components).length,
+      canvas_consistency: 'settled', enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw,
+      ...(emptyTreeWait === undefined ? {} : {empty_tree_wait:emptyTreeWait})};
   }
   const sample = async () => {
   const before = await check();
   const liveComponents = await api.sch_PrimitiveComponent.getAll('part', false);
   const components = copy(liveComponents);
+  if (Array.isArray(components) && components.length === 0 && hasManifestContext &&
+      !sourceIdentity && options.allowEmpty !== true && Object.keys(options).length === 0) {
+    // A project export can be nonempty while the active page has no electrical parts.
+    // Record the distinction on the rejected path; never issue a scoped receipt here.
+    await check();
+    let raw: unknown;
+    let state = 'returned';
+    try { raw = await api.sch_Netlist.getNetlist('JLCEDA'); } catch { state = 'read-failed'; }
+    await check();
+    let componentCount: number | null = null;
+    if (state === 'returned') {
+      if (typeof raw !== 'string' || !raw.trim()) state = 'missing-or-invalid-shape';
+      else if (raw.length > 4 * 1024 * 1024) state = 'over-observation-budget';
+      else {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.projectId !== request.project_uuid) state = 'project-identity-unverified';
+          else if (!parsed.components || typeof parsed.components !== 'object' || Array.isArray(parsed.components)) state = 'missing-or-invalid-shape';
+          else { state = 'project-envelope-matched'; componentCount = Object.keys(parsed.components).length; }
+        } catch { state = 'invalid-json'; }
+      }
+    }
+    throw new Error('Nonempty component inventory required; ' + JSON.stringify({
+      kind: 'scoped-empty-page-enet-observation-v1', board_identity: boardIdentity, page_component_count: 0,
+      enet_state: state, enet_component_count: componentCount, enet_page_scope: 'unknown', engineering_verified: false,
+    }));
+  }
   if (!Array.isArray(components) || (components.length === 0 && options.allowEmpty !== true)) throw new Error('Nonempty component inventory required');
   await check();
   const netlist = await api.sch_Netlist.getNetlist('JLCEDA');
@@ -241,4 +399,32 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     return {...third,samples:[first,second,third],stability:'three-consecutive-empty-samples-equal',atomic_snapshot:false};
   }
   return {...second, samples: [first, second], stability: 'two-consecutive-samples-equal', atomic_snapshot: false};
+}
+
+export async function observeOwnedEnetContextSequence(api: Api, pages: readonly OwnedPageRequest[], read: typeof readOwnedPage) {
+  const [a,b] = pages;
+  if (pages.length !== 2 || !a || !b || a.project_uuid !== b.project_uuid || a.page_uuid === b.page_uuid ||
+      [a,b].some(p => !p.board_uuid || !p.board_title || !p.schematic_uuid || Object.hasOwn(p,'source_identity')))
+    throw new Error('Scope control requires two distinct manifest-bound pages from the same project');
+  const observations = [];
+  for (const [index, page] of [a,b,a].entries()) {
+    const observation = await read(api, page, {scopeControl:true}).catch((error: unknown) => {
+      const step = ['A-first', 'B', 'A-return'][index];
+      const message = error instanceof Error ? error.message : 'Page read failed';
+      throw new Error(`ENET context sample ${step}: ${message}`);
+    });
+    if (observation.scope !== 'enet-context-control-only' || !('raw_enet' in observation) ||
+        observation.project_uuid !== page.project_uuid || observation.board_uuid !== page.board_uuid ||
+        observation.schematic_uuid !== page.schematic_uuid || observation.page_uuid !== page.page_uuid)
+      throw new Error('Scope control observation identity mismatch');
+    observations.push(observation);
+  }
+  const [first,middle,last] = observations;
+  if (!first || !middle || !last || first.tab_id === middle.tab_id || middle.tab_id === last.tab_id)
+    throw new Error('Scope control tab identity ambiguous');
+  return {schema_version:1, scope:'enet-context-sequence-only', design_write:'not-run', engineering_verified:false,
+    project_uuid:a.project_uuid, board_changed:a.board_uuid !== b.board_uuid,
+    first_page_exact_enet_repeat:first.raw_enet === last.raw_enet,
+    first_page_count_repeat:first.page_component_count === last.page_component_count,
+    enet_page_scope:'unknown', revision_authority:'unknown', observations};
 }

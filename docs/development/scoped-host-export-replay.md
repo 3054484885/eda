@@ -24,3 +24,23 @@ node adapters/jlceda/build/scoped-export-supervisor-cli.js $runDirectory $expect
 ```
 
 CLI 比对启动身份、退出记录、清单比较结果和 ENET 字节；它读取已保存的记录，不重新启动宿主，也不验证记录署名。`independent-replay.json` 单独记录两次样本的回放结论。把 `scoped-export-consistent` 或 `historical-consistency-only` 用作工程认证、来源认证或迁移放行都不成立。保留本地完整证据；Git 仅发布入口、合成测试和摘要。
+
+`-ObserveProjectTree` 仅可搭配 `ScopeControlBoardUuid` 和 `ScopeControlPageUuid`，在尝试两页回读前独立记录工程树、就绪状态、等待结果和第二次工程树。等待必须严格成功，且两页分别具有唯一的预期板及原理图归属，才可继续。指定 `-DiagnosticLargePcb` 的入口仍要求同板；跨板观测不可用于认定同板页作用域。
+
+`-ArchiveOnly` 复用同一份 `$runInputs`，不能和 `-Multiunit` 或 ENET 两页对照参数合用。它串行打开已固定的源工程副本，确认页和板的上下文，调用宿主归档接口；成功时在运行目录留下 `project-archive.epro2` 以及 `scoped-project-archive-observed` 回执。归档上限 768 KiB，超过上限时保留实际大小并拒绝写出归档。默认不调用 ENET，不能用上面的 ENET CLI 验收；复核者应比对 `supervisor-result.json` 的 `archive_bytes`、`archive_sha256`、进程退出状态及两侧完整清单，再按 DOCHEAD 的类型和 UUID 统计覆盖。运行目录保留私有字节，不随 Git 发布。归档回执的 `revision_authority` 固定为 `unknown`。
+
+归档正文诊断：加载项目环境后，运行 `python scripts/audit_jlceda_archive_body.py $archive $sourceRoot`。两个输入均为 D: 上的本地路径。工具只读取并将 JSON 输出至标准输出，需保存时将输出留在私有运行目录。`raw_record_lines_equal` 比较非空原始记录行，`ordered_body_payloads_equal` 比较不含 DOCHEAD 的行类型和有序 JSON 载荷，`ordered_body_shell_and_payloads_equal` 同时比较完整记录外层字段；未匹配载荷数同时包含变化和缺失，不能推为删除数。方向检测只在同一对文档内按唯一行类别及 ID 关联五个固定标量字段，不做坐标正规化及等价认证。
+
+`-ArchiveOnly -CapturePageSource` 另行采集已固定的活动原理图页，宿主把 `getDocumentSource()` 返回值无损编码为最多 512 KiB 的 UTF-8，保存为 `active-page-source.txt`。源码 getter 和归档调用前后校验同一项目、页和 tab。两者仍是串行观测，回执不签发修订权威。使用 `python scripts/audit_jlceda_archive_body.py $archive --live-page $activePage --disk-page $pinnedDiskPage --receipt $supervisorResult` 比较三组记录。源码、归档、日志和三方比较的原始工件保存在 D: 私有运行目录。
+
+对同次导出的全工程归档，可以运行 `python scripts/audit_jlceda_archive_body.py $archive $frozenProject --receipt $supervisorResult`。工具独立核对回执状态与归档大小、SHA-256，然后按文档类型和 UUID 列出磁盘、归档的覆盖及未配对项。回执选项只绑定归档字节；磁盘目录应选该次已核对的冻结输入。工具仅扫描声明支持的磁盘设计文件类型，因此归档单边项不证明磁盘缺失。归档成员存在也不等于独立活动页回读、同次 ENET 或同修订见证。
+`-ArchiveOnly -CaptureEnet` 在固定的活动原理图页等到画布一致后读取 ENET，再导出 EPRO2。可同时指定 `-CapturePageSource`。`project-netlist.enet` 保存 API 返回字符串的 UTF-8 字节（上限 1 MiB），保留空白和换行；`project-archive.epro2` 保存宿主返回的文件字节。两件文件落盘校验通过后才写 `scoped-project-archive-and-enet-observed` 回执；单件文件出现而无成功回执只可作为诊断。活动板和页是读取时的上下文，不能用来断定 ENET 包含哪些页面。`enet_page_scope` 与 `revision_authority` 为 `unknown`，`atomic_snapshot` 为 `false`。
+
+```powershell
+. .\scripts\project-env.ps1
+.\scripts\run-scoped-host-export.ps1 @runInputs -ArchiveOnly -CaptureEnet -PreflightOnly
+# Confirm D: capacity and zero concurrent host processes before dropping -PreflightOnly.
+python scripts/audit_jlceda_archive_body.py $archive $frozenProject --receipt $supervisorResult --enet $enetFile
+```
+
+审计器重算两件文件的摘要并检查 ENET 工程标识和器件数。它不验证生产者签名，不核对电气连接，也不据回执签发同修订证明。

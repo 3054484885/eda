@@ -13,9 +13,11 @@
 - `candidate`：`discoverSourceModuleCandidates` 产生的候选；
 - `netlist`：`bindSourceModuleNetlist` 产生的来源网表候选；
 - `ports`：模块端口候选观察；
-- `source_snapshot`：`snapshot_id`、完整工程根 SHA-256、不可变修订。
+- `source_snapshot`：完整四字段元组 `snapshot_id`、`project_id`、完整工程根 SHA-256、不可变修订。
 
-三个观察各自的 `source_snapshot` 必须与包的 `snapshot_id`、`root_sha256`、`revision` 精确一致。缺少身份或有错配会形成可追溯的阻塞原因。一致声明只说明 JSON 中的值相符。`bind_project_observation.py` 可重算完整工程目录的字节清单和既有观察绑定；现有回执不认证另外传入的 ENET 是否出自该快照的同一修订。当前编译入口保留 `source-export-revision-unverified` 作为阻塞原因。
+三个观察各自的 `source_snapshot` 必须与包的四字段元组逐项一致；根哈希按十六进制大小写不敏感比较，其余字段精确比较。缺少 `project_id` 或任一错配都会产生可追溯阻塞。
+
+证据包本身和 candidate/netlist/ports 的每个 `source_snapshot` 都必须显式声明 `identity_kind: "jlceda-source-project-observation"` 与 `identity_scope: "complete-project"`。这里的 identity kind 复用 `source-project.ts` 的严格完整工程观察 `kind`；scoped/diagnostic/source-document kind 不接受。缺失或不匹配会产生 `source-identity-not-complete-project` 阻塞项，并以 JSON Pointer 标出位置。`project_id` 与 kind/scope 的结构一致只说明调用方声明一致；它们仍是 `caller-supplied-not-authenticated`，不能证明身份真实性。`bind_project_observation.py` 可重算完整工程目录字节清单和既有观察绑定；现有回执不认证另外传入的 ENET 来自该快照同一修订，故编译入口继续保留 `source-export-revision-unverified`。
 
 ## 门禁
 

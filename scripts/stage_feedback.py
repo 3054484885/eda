@@ -52,15 +52,23 @@ class FeedbackError(ValueError):
     """An invalid or incomplete stage feedback artifact."""
 
 
-def checked_reference(root: Path, value: str) -> Path:
-    """Resolve only a repository-relative, existing regular file."""
+def checked_reference(root: Path, value: str, *, allow_local_only: bool = False) -> Path:
+    """Resolve repository files, or explicit local-only runtime evidence pointers."""
     if "\\" in value or "\x00" in value:
         raise FeedbackError(f"reference must use relative POSIX syntax: {value!r}")
+    if any(character in value for character in "\r\n`"):
+        raise FeedbackError(f"reference contains Markdown control characters: {value!r}")
     posix, windows = PurePosixPath(value), PureWindowsPath(value)
     if posix.is_absolute() or windows.drive or ".." in posix.parts:
         raise FeedbackError(f"absolute/traversal reference: {value!r}")
     resolved = (root / value).resolve()
-    if not resolved.is_relative_to(root.resolve()) or not resolved.is_file():
+    if not resolved.is_relative_to(root.resolve()):
+        raise FeedbackError(f"missing or out-of-repository file: {value!r}")
+    if allow_local_only and value.startswith(".runtime/"):
+        if resolved.exists() and not resolved.is_file():
+            raise FeedbackError(f"local-only evidence reference is not a file: {value!r}")
+        return resolved
+    if not resolved.is_file():
         raise FeedbackError(f"missing or out-of-repository file: {value!r}")
     return resolved
 
@@ -96,7 +104,7 @@ def validate_report(report: object, root: Path) -> dict:
             raise FeedbackError(f"{field} must be a nonempty array of nonempty strings")
     for field in ("architecture_refs", "evidence_refs"):
         for reference in report[field]:
-            checked_reference(root, reference)
+            checked_reference(root, reference, allow_local_only=(field == "evidence_refs"))
     if report["status"] == "completed" and all(
         PENDING.match(item.strip()) for item in report["validation"]
     ):
@@ -116,9 +124,12 @@ def render_report(report: dict) -> str:
         lines.extend((f"## {heading}", ""))
         for value in report[field]:
             if field in {"architecture_refs", "evidence_refs"}:
-                # Only paths already validated against the root reach this view.
-                label = value.replace("[", "\\[").replace("]", "\\]")
-                lines.append(f"- [{label}](../../{value})")
+                # Private runtime evidence stays a plain-text pointer, never a broken public link.
+                if field == "evidence_refs" and value.startswith(".runtime/"):
+                    lines.append(f"- 本地私有证据（未随仓库发布）：`{value}`")
+                else:
+                    label = value.replace("[", "\\[").replace("]", "\\]")
+                    lines.append(f"- [{label}](../../{value})")
             else:
                 lines.append("- " + value.replace("\r\n", "\n").replace("\n", "\n  "))
         lines.append("")

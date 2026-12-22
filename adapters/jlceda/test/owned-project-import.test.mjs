@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {crc32} from 'node:zlib';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync, unlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -146,27 +146,74 @@ test('fixed template constructs the pinned File and calls only the official loca
 
 test('supervisor rejects non-D temporary paths before creating a run directory', {skip: !winOwned}, async () => {
   const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const runtime = path.join(workspace, '.runtime/lceda-4128-runtime/app');
-  const scratch = mkdtempSync(path.join(workspace, '.runtime', 'm41-path-gate-'));
-  const source = path.join(scratch, 'source.epro2');
-  const run = path.join(workspace, '.runtime', `m41-offline-import-${path.basename(scratch).replaceAll('m41-path-gate-', '').toLowerCase()}`);
+  const runtimeRoot = path.join(workspace, '.runtime/lceda-4128-runtime');
+  const runtime = path.join(runtimeRoot, 'app');
+  const runtimeRootExisted = existsSync(runtimeRoot);
+  const runtimeExisted = existsSync(runtime);
+  let runtimeRootCreated = false;
+  let runtimeCreated = false;
+  let scratch;
+  let source;
   const previousTemp = process.env.TEMP;
   const previousTmp = process.env.TMP;
   const previousNpmCache = process.env.npm_config_cache;
-  writeFileSync(source, zip(), {flag: 'wx'});
   try {
-    assert.equal(path.parse(workspace).root.toLowerCase(), 'd:\\');
-    process.env.TEMP = 'C:\\Windows\\Temp';
+    if (!runtimeRootExisted) { mkdirSync(runtimeRoot); runtimeRootCreated = true; }
+    if (!runtimeExisted) { mkdirSync(runtime); runtimeCreated = true; }
+    scratch = mkdtempSync(path.join(workspace, '.runtime', 'm41-path-gate-'));
+    source = path.join(scratch, 'source.epro2');
+    const run = path.join(workspace, '.runtime', `m41-offline-import-${path.basename(scratch).replaceAll('m41-path-gate-', '').toLowerCase()}`);
+    writeFileSync(source, zip(), {flag: 'wx'});
+    assert.equal(path.parse(workspace).root[0].toLowerCase(), 'd');
+    process.env.TEMP = 'C:/Windows/Temp';
     process.env.TMP = previousTmp ?? path.join(scratch, 'tmp');
     process.env.npm_config_cache = previousNpmCache ?? path.join(scratch, 'npm-cache');
     const {launchOwnedProjectImport} = await import('../build/owned-project-import-launch.js');
     await assert.rejects(launchOwnedProjectImport(source, sha(readFileSync(source)), runtime, run), /Canonical existing D: path required/);
     assert.equal(existsSync(run), false);
   } finally {
-    if (previousTemp === undefined) delete process.env.TEMP; else process.env.TEMP = previousTemp;
-    if (previousTmp === undefined) delete process.env.TMP; else process.env.TMP = previousTmp;
-    if (previousNpmCache === undefined) delete process.env.npm_config_cache; else process.env.npm_config_cache = previousNpmCache;
-    unlinkSync(source);
-    rmdirSync(scratch);
+    const cleanupErrors = [];
+    const cleanup = (label, action) => {
+      try { action(); }
+      catch (error) { cleanupErrors.push(new Error(`${label}: ${error.message}`, {cause: error})); }
+    };
+    cleanup('restore TEMP', () => { if (previousTemp === undefined) delete process.env.TEMP; else process.env.TEMP = previousTemp; });
+    cleanup('restore TMP', () => { if (previousTmp === undefined) delete process.env.TMP; else process.env.TMP = previousTmp; });
+    cleanup('restore npm cache', () => { if (previousNpmCache === undefined) delete process.env.npm_config_cache; else process.env.npm_config_cache = previousNpmCache; });
+    if (source) cleanup('remove test source', () => { if (existsSync(source)) unlinkSync(source); });
+    if (scratch) cleanup('remove empty scratch directory', () => {
+      try { rmdirSync(scratch); }
+      catch (error) {
+        if (error.code === 'ENOENT') return;
+        if (error.code === 'ENOTEMPTY') {
+          console.warn(`Preserved non-empty test scratch directory: ${scratch}`);
+          return;
+        }
+        throw error;
+      }
+    });
+    if (runtimeCreated) cleanup('remove empty test runtime directory', () => {
+      try { rmdirSync(runtime); }
+      catch (error) {
+        if (error.code === 'ENOENT') return;
+        if (error.code === 'ENOTEMPTY') {
+          console.warn(`Preserved non-empty test runtime directory: ${runtime}`);
+          return;
+        }
+        throw error;
+      }
+    });
+    if (runtimeRootCreated) cleanup('remove empty test runtime parent', () => {
+      try { rmdirSync(runtimeRoot); }
+      catch (error) {
+        if (error.code === 'ENOENT') return;
+        if (error.code === 'ENOTEMPTY') {
+          console.warn(`Preserved non-empty test runtime parent: ${runtimeRoot}`);
+          return;
+        }
+        throw error;
+      }
+    });
+    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, 'Owned project import test cleanup failed');
   }
 });

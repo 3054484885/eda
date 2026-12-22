@@ -12,6 +12,13 @@ param(
  [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$BoardUuid,
  [Parameter(Mandatory,ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$PageUuid,
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
+ [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlBoardUuid,
+ [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlPageUuid,
+ [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
+ [Parameter(ParameterSetName='Page')][switch]$ObserveProjectTree,
+ [Parameter(ParameterSetName='Page')][switch]$ArchiveOnly,
+ [Parameter(ParameterSetName='Page')][switch]$CapturePageSource,
+ [Parameter(ParameterSetName='Page')][switch]$CaptureEnet,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
@@ -19,6 +26,22 @@ param(
 $ErrorActionPreference='Stop'
 
 $pinMode=$PSCmdlet.ParameterSetName -ceq 'Pin'
+$scopeControl=$PSBoundParameters.ContainsKey('ScopeControlPageUuid')
+if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
+ ($scopeControl -and ($pinMode -or $Multiunit -or $ScopeControlPageUuid -ceq $PageUuid -or
+  $ScopeControlPageUuid -cnotmatch '\A[0-9a-f]{16,64}\z' -or $ScopeControlBoardUuid -cnotmatch '\A[0-9a-f]{16,64}\z'))){
+ throw 'ENET scope control requires two distinct pages and both secondary scope IDs, without Multiunit or Pin mode'
+}
+
+if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
+
+if(($CapturePageSource -or $CaptureEnet) -and !$ArchiveOnly){throw 'Page source and ENET capture require ArchiveOnly'}
+
+if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
+
+if($DiagnosticLargePcb -and (!$scopeControl -or $ScopeControlBoardUuid -cne $BoardUuid)){
+ throw 'Large PCB diagnostic requires two distinct pages on the same board'
+}
 
 function Get-SafeSegment([string]$Segment){
  if(!$Segment -or $Segment -in '.', '..' -or $Segment -match '[<>:"/\\|?*\x00-\x1f]|[. ]$|^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)'){
@@ -94,15 +117,43 @@ $source=Assert-CanonicalD $SourceRoot
 $reference=Assert-CanonicalD $ReferenceReport
 $audit=Read-Json (Assert-CanonicalD $InventoryReceipt)
 $static=Read-Json $reference
-if($audit.revision -cne $AcquisitionRevision -or $static.kind -cne 'jlceda-source-project-scoped-observation'){throw 'Unexpected source evidence'}
+$staticKind=if($DiagnosticLargePcb){'jlceda-source-project-enet-context-diagnostic'}else{'jlceda-source-project-scoped-observation'}
+$preflightKind=if($DiagnosticLargePcb){'isolated-scoped-enet-context-preflight'}else{'isolated-scoped-page-preflight'}
+if($audit.revision -cne $AcquisitionRevision -or $static.kind -cne $staticKind){throw 'Unexpected source evidence'}
 $sourceBefore=@(Inventory $source)
 Compare-Pinned $sourceBefore @($audit.files)
 Compare-Pinned @($static.inventory) @($audit.files)
+if($DiagnosticLargePcb){
+ $pcbDiagnostic=$static.diagnostic_pcb
+ $listedDiagnostic=@($sourceBefore | Where-Object {$_.path -ceq $pcbDiagnostic.path})
+ if($pcbDiagnostic.kind -cne 'jlceda-diagnostic-pcb-identity' -or $pcbDiagnostic.pcb_semantics -cne 'not-run' -or
+    $pcbDiagnostic.board -cne $BoardUuid -or $pcbDiagnostic.path -cnotmatch '\Apcb/[^/\\]+\.epcb2\z' -or
+    $pcbDiagnostic.uuid -cnotmatch '\A[0-9a-f]{16,64}\z' -or $listedDiagnostic.Count -ne 1 -or
+    $listedDiagnostic[0].bytes -lt 1 -or $listedDiagnostic[0].bytes -gt 40MB -or
+    $listedDiagnostic[0].bytes -ne $pcbDiagnostic.source.bytes -or
+    $listedDiagnostic[0].sha256 -cne $pcbDiagnostic.source.sha256 -or $static.Contains('revision_witness')){
+  throw 'Invalid pinned diagnostic PCB identity'
+ }
+}
 if(!$pinMode){
  $selected=@($static.bindings | Where-Object {$_.doc_type -ceq 'SCH_PAGE' -and $_.uuid -ceq $PageUuid -and $_.board -ceq $BoardUuid})
  if($selected.Count -ne 1){throw 'Pinned scoped report has no unique board/page binding'}
  $listedPage=@($sourceBefore | Where-Object {$_.path -ceq $selected[0].path})
  if($listedPage.Count -ne 1 -or $listedPage[0].sha256 -cne $selected[0].observation.source.sha256){throw 'Pinned board/page file digest mismatch'}
+ if($scopeControl){
+  $second=@($static.bindings | Where-Object {$_.doc_type -ceq 'SCH_PAGE' -and $_.uuid -ceq $ScopeControlPageUuid})
+  $firstMatches=@($static.bindings | Where-Object {$_.doc_type -ceq 'SCH_PAGE' -and $_.uuid -ceq $PageUuid})
+  if($firstMatches.Count -ne 1 -or $selected[0].parent -cnotmatch '\A[0-9a-f]{16,64}\z' -or
+     $second.Count -ne 1 -or $second[0].board -cne $ScopeControlBoardUuid -or
+     $second[0].parent -cnotmatch '\A[0-9a-f]{16,64}\z' -or $second[0].path -ceq $selected[0].path){
+   throw 'Pinned scope-control pages do not have unique board and schematic bindings'
+  }
+  $listedSecond=@($sourceBefore | Where-Object {$_.path -ceq $second[0].path})
+  if($listedPage[0].bytes -ne $selected[0].observation.source.bytes -or $listedSecond.Count -ne 1 -or
+     $listedSecond[0].bytes -ne $second[0].observation.source.bytes -or $listedSecond[0].sha256 -cne $second[0].observation.source.sha256){
+   throw 'Pinned scope-control page digest or length mismatch'
+  }
+ }
 }
 $runtime=Assert-CanonicalD $RuntimeRoot
 $exe=Join-EvidencePath $runtime 'lceda-pro.exe'
@@ -117,7 +168,7 @@ if($exeSha -cne $ExecutableSha256 -or
  $runtimePackage.main -cne 'probe-built.cjs' -or [IO.File]::ReadAllText($bootstrap).Replace("`r`n","`n") -cne $expectedBootstrap -or
  (Test-Path -LiteralPath (Join-EvidencePath $runtime 'resources/app.asar' -MayBeMissing))){throw 'Unexpected private runtime identity'}
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
-$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','source-project.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
+$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','project-inventory.js','source-project.js','source-snapshot.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($ArchiveOnly){@('owned-project-export.cjs')}else{@()}) + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
  Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot $_) -Algorithm SHA256 | Select-Object Path,Hash
 }
 if($pinMode){
@@ -142,6 +193,13 @@ if($PreflightOnly){
  $existing=@(Find-RunProcesses $exe $run -BeforeLaunch)
  if($pinMode){
   [ordered]@{schema_version=1;status='offline-pin-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;pcb_uuid=$PcbUuid;source_path=$listedPcb[0].path;source_sha256=$listedPcb[0].sha256;source_file_count=$sourceBefore.Count;case_count=$pinInput.cases.Count;case_file_sha256=(Get-FileHash -LiteralPath $casePath -Algorithm SHA256).Hash.ToLowerInvariant();concurrent_host_count=$existing.Count;host_started=$false;pin_pad_authority='unknown';engineering_verified=$false} | ConvertTo-Json -Compress
+  return
+ }
+ if($scopeControl){
+  [ordered]@{schema_version=1;status='offline-enet-context-preflight-only';project_tree_control=[bool]($ObserveProjectTree -or $DiagnosticLargePcb);acquisition_revision=$AcquisitionRevision;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false;pages=@(
+   [ordered]@{board_uuid=$BoardUuid;schematic_uuid=$selected[0].parent;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256},
+   [ordered]@{board_uuid=$ScopeControlBoardUuid;schematic_uuid=$second[0].parent;page_uuid=$ScopeControlPageUuid;source_path=$listedSecond[0].path;source_sha256=$listedSecond[0].sha256}
+  )} | ConvertTo-Json -Depth 4 -Compress
   return
  }
  [ordered]@{schema_version=1;status='offline-page-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false} | ConvertTo-Json -Compress
@@ -171,16 +229,34 @@ try {
  }
  $copyBefore=@(Inventory $inputRoot)
  Compare-Pinned $copyBefore @($audit.files)
- Write-Json (Join-Path $run 'pre-launch-source-inventory.json') ([ordered]@{original=$sourceBefore;copy=$copyBefore})
+ $runId=[guid]::NewGuid().ToString('D')
+ $preLaunchInventory=[ordered]@{original=$sourceBefore;copy=$copyBefore}
+ if($CaptureEnet){$preLaunchInventory.supervisor_run_id=$runId}
+ Write-Json (Join-Path $run 'pre-launch-source-inventory.json') $preLaunchInventory
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid
  $env:EDA_OWNED_PROBE_ROOT=$run
- $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}else{'page-readonly'}
+ $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}else{'page-readonly'}
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}
  $env:EDA_OWNED_PROJECT_MANIFEST=$manifest
  $env:EDA_OWNED_PROJECT_UUID=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputRoot))).ToLowerInvariant()
  $env:EDA_OWNED_BOARD_UUID=$board
  $env:EDA_OWNED_PAGE_UUID=if($pinMode){$null}else{$page}
+ $archiveRequest=$null
+ $env:EDA_OWNED_PROJECT_REQUEST=$null
+ if($ArchiveOnly){
+  $archiveRequest=[ordered]@{schema_version=1;kind='owned-project-export-request';archiveOnly=$true;maxBytes=786432;page=[ordered]@{project_uuid=$env:EDA_OWNED_PROJECT_UUID;page_uuid=$page}}
+  $env:EDA_OWNED_PROJECT_REQUEST=Join-EvidencePath $run 'archive-request.json' -MayBeMissing
+  if($CapturePageSource){$archiveRequest.capturePageSource=$true}
+  if($CaptureEnet){$archiveRequest.captureEnet=$true}
+  Write-Json $env:EDA_OWNED_PROJECT_REQUEST $archiveRequest
+  if($CaptureEnet){$archiveRequestSha=(Get-FileHash -LiteralPath $env:EDA_OWNED_PROJECT_REQUEST).Hash.ToLowerInvariant()}
+ }
+ $env:EDA_OWNED_SCOPE_CONTROL_BOARD_UUID=if($scopeControl){$ScopeControlBoardUuid}else{$null}
+ $env:EDA_OWNED_SCOPE_CONTROL_PAGE_UUID=if($scopeControl){$ScopeControlPageUuid}else{$null}
+ $env:EDA_OWNED_PROJECT_TREE_CONTROL=if($ObserveProjectTree){'1'}else{$null}
+ $env:EDA_OWNED_DIAGNOSTIC_PCB_PATH=if($DiagnosticLargePcb){$pcbDiagnostic.path}else{$null}
+ $env:EDA_OWNED_DIAGNOSTIC_PCB_SHA256=if($DiagnosticLargePcb){$pcbDiagnostic.source.sha256}else{$null}
  $env:EDA_OWNED_PIN_SELECTION_REQUEST=$null
  if($pinMode){
   $pinPath=Join-EvidencePath $run 'pin-request.json' -MayBeMissing
@@ -192,7 +268,6 @@ try {
  $env:EDA_OWNED_SOURCE_INVENTORY_SHA256=(& node --input-type=module -e 'import fs from "node:fs";import {createHash} from "node:crypto";const v=JSON.parse(fs.readFileSync(process.env.EDA_OWNED_REFERENCE_REPORT,"utf8"));console.log(createHash("sha256").update(JSON.stringify(v.inventory)).digest("hex"));')
  if($LASTEXITCODE -ne 0 -or $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -cnotmatch '\A[0-9a-f]{64}\z'){throw 'Could not reproduce pinned inventory digest'}
  $env:EDA_OWNED_PROBE_MODULE=Join-EvidencePath $buildRoot 'owned-host-probe.cjs'
- $runId=[guid]::NewGuid().ToString('D')
  $env:EDA_OWNED_SUPERVISOR_RUN_ID=if($pinMode){$null}else{$runId}
  $env:EDA_OWNED_PIN_SUPERVISOR_RUN_ID=if($pinMode){$runId}else{$null}
  $env:EDA_OWNED_ENGINE=$engine
@@ -208,6 +283,8 @@ try {
  try {
   $launch=[ordered]@{supervisor_run_id=$runId;pid=$p.Id;exe=$exe;args=$argv;started_utc=[DateTime]::UtcNow.ToString('o');project_uuid=$env:EDA_OWNED_PROJECT_UUID;board_uuid=$board;page_uuid=$(if(!$pinMode){$page});inventory_sha256=$env:EDA_OWNED_SOURCE_INVENTORY_SHA256}
   if($pinMode){$launch.pcb_uuid=$PcbUuid}
+  if($scopeControl){$launch.scope_control_board_uuid=$ScopeControlBoardUuid;$launch.scope_control_page_uuid=$ScopeControlPageUuid}
+  if($CaptureEnet){$launch.archive_request_sha256=$archiveRequestSha}
   Write-Json (Join-Path $run 'launch.json') $launch
  } finally {
   $exited=$p.WaitForExit(73000)
@@ -220,7 +297,9 @@ try {
  $originalInventory=$null; $copyInventory=$null
  try{$originalInventory=@(Inventory $source);Compare-Pinned $originalInventory @($audit.files)}catch{$originalState='different-or-unverifiable';$originalIssue=$_.Exception.Message}
  try{$copyInventory=@(Inventory $inputRoot);Compare-Pinned $copyInventory @($audit.files)}catch{$copyState='different-or-unverifiable';$copyIssue=$_.Exception.Message}
- Write-Json (Join-Path $run 'external-source-comparison.json') ([ordered]@{original=$originalState;copy=$copyState;original_error=$originalIssue;copy_error=$copyIssue;original_inventory=$originalInventory;copy_inventory=$copyInventory})
+ $sourceComparison=[ordered]@{original=$originalState;copy=$copyState;original_error=$originalIssue;copy_error=$copyIssue;original_inventory=$originalInventory;copy_inventory=$copyInventory}
+ if($CaptureEnet){$sourceComparison.supervisor_run_id=$runId; $sourceComparison.pid=$p.Id}
+ Write-Json (Join-Path $run 'external-source-comparison.json') $sourceComparison
  if($p.ExitCode -ne 0){throw ('Owned process exited nonzero: '+$p.ExitCode)}
  if($originalState -cne 'equal' -or $copyState -cne 'equal'){throw 'Post-exit complete project inventory is not unchanged'}
  $probe=Read-Json (Join-Path $run 'probe-result.json')
@@ -245,20 +324,175 @@ try {
  }
  $preflight=$probe.scoped_page_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
  $handshake=$editor.handshake; $payload=$handshake.payload
- if($probe.pid -ne $p.Id -or $probe.mode -cne 'page-readonly' -or $probe.engine_sha256 -cne $engineSha -or
+ if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
   $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
   $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
-  $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
+  $preflight.kind -cne $preflightKind -or $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
   $preflight.selected.page_uuid -cne $page -or $preflight.selected.path -cne $selected[0].path -or $preflight.selected.sha256 -cne $selected[0].observation.source.sha256 -or
-  $handshake.ack.ok -ne $true -or $handshake.frame.reply.ok -ne $true -or $handshake.frame.sessionId -cne $editor.session_id -or
-  $payload.project.uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $board -or $payload.after.uuid -cne $page -or
+  $handshake.ack.ok -ne $true -or $handshake.frame.reply.ok -ne $true -or $handshake.frame.sessionId -cne $editor.session_id) {throw 'Host receipt does not establish scoped page context'}
+ Compare-Pinned @($preflight.inventory) @($audit.files)
+ Compare-Pinned @($probe.project_files.before) @($audit.files)
+ Compare-Pinned @($probe.project_files.after) @($audit.files)
+ if($ArchiveOnly){
+  $archive=$payload.project_export; $file=$archive.file
+  if($probe.supervisor_run_id -cne $runId -or $probe.owned_host_session_id -isnot [string] -or !$probe.owned_host_session_id -or
+     $handshake.scope -cne 'read-only-handshake' -or $handshake.design_write -cne 'not-run' -or
+     $handshake.ack.accepted -ne $true -or !$handshake.frame.invocationId -or $handshake.ack.invocationId -cne $handshake.frame.invocationId -or
+     $payload.scope -cne 'archive-context-only' -or $payload.netlist_scope -cne 'not-run' -or
+     $payload.after.uuid -cne $page -or $payload.after.parentProjectUuid -cne $env:EDA_OWNED_PROJECT_UUID -or
+     $archive.status -cne 'project-archive-exported-unverified' -or $archive.engineering_verified -ne $false -or
+     $archive.design_write -cne 'not-run' -or $archive.before.tabId -cne $payload.after.tabId -or
+     $file.size -lt 1 -or $file.size -gt $archiveRequest.maxBytes -or $file.sha256 -cnotmatch '\A[0-9a-f]{64}\z'){throw 'Scoped archive receipt is missing or mismatched'}
+  $bytes=[Convert]::FromBase64String($file.base64)
+  if($bytes.Length -ne $file.size -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -cne $file.sha256){throw 'Scoped archive digest mismatch'}
+  $receipt=[ordered]@{status='scoped-project-archive-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;inventory_sha256=$preflight.inventory_sha256;archive_sha256=$file.sha256;archive_bytes=$file.size;project_bytes_unchanged=$true;revision_authority='unknown';engineering_verified=$false}
+  if($CapturePageSource){
+   $source=$archive.page_source
+   if(!$source -or $source.size -lt 1 -or $source.size -gt 524288 -or $source.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $source.base64 -isnot [string] -or $source.base64.Length -gt 699052){throw 'Scoped page source receipt is missing or mismatched'}
+   $sourceBytes=[Convert]::FromBase64String($source.base64)
+   if($sourceBytes.Length -ne $source.size -or [Convert]::ToBase64String($sourceBytes) -cne $source.base64 -or
+      [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($sourceBytes)).ToLowerInvariant() -cne $source.sha256){throw 'Scoped page source digest mismatch'}
+   $receipt.status='scoped-project-archive-and-page-source-observed'
+   $receipt.page_source_sha256=$source.sha256
+   $receipt.page_source_bytes=$source.size
+   $receipt.page_uuid=$page
+   $receipt.board_uuid=$board
+   $receipt.source_page_file_sha256=$preflight.selected.sha256
+  }elseif($archive.Contains('page_source')){throw 'Unexpected page source in archive receipt'}
+  if($CaptureEnet){
+   if(($editor.renderer_id -isnot [int] -and $editor.renderer_id -isnot [long]) -or $editor.renderer_id -lt 1 -or
+      $editor.session_id -isnot [string] -or [string]::IsNullOrWhiteSpace($editor.session_id) -or
+      $handshake.frame.invocationId -isnot [string] -or [string]::IsNullOrWhiteSpace($handshake.frame.invocationId) -or
+      $payload.project.uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $board){throw 'Scoped archive ENET host context is missing or mismatched'}
+   $net=$archive.enet
+   if(!$net -or ($net.size -isnot [int] -and $net.size -isnot [long]) -or $net.size -lt 1 -or $net.size -gt 1048576 -or
+      $net.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $net.base64 -isnot [string] -or $net.base64.Length -gt 1398104 -or
+      $net.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $net.context_page_uuid -cne $page -or
+      $net.context_tab_id -cne $archive.before.tabId -or $net.page_scope -cne 'unknown' -or $net.revision_authority -cne 'unknown' -or
+      ($net.component_count -isnot [int] -and $net.component_count -isnot [long]) -or $net.component_count -lt 0){throw 'Scoped archive ENET receipt is missing or mismatched'}
+   $enetBytes=[Convert]::FromBase64String($net.base64)
+   if($enetBytes.Length -ne $net.size -or [Convert]::ToBase64String($enetBytes) -cne $net.base64 -or
+      [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($enetBytes)).ToLowerInvariant() -cne $net.sha256){throw 'Scoped archive ENET digest mismatch'}
+   $enetText=[Text.UTF8Encoding]::new($false,$true).GetString($enetBytes)
+   try{$enetJson=$enetText | ConvertFrom-Json -AsHashtable}catch{throw 'Invalid scoped archive ENET JSON'}
+   if($enetJson -isnot [Collections.IDictionary] -or $enetJson.projectId -cne $net.project_uuid -or
+      $enetJson.components -isnot [Collections.IDictionary] -or $enetJson.components.Count -ne $net.component_count){throw 'Scoped archive ENET envelope or count mismatch'}
+   $receipt.status='scoped-project-archive-and-enet-observed'
+   $receipt.project_uuid=$net.project_uuid
+   $receipt.page_uuid=$page
+   $receipt.board_uuid=$board
+   $receipt.schematic_uuid=$preflight.selected.schematic_uuid
+   $receipt.source_page_file_sha256=$preflight.selected.sha256
+   $receipt.enet_context_tab_id=$net.context_tab_id
+   $receipt.enet_bytes=$net.size
+   $receipt.enet_sha256=$net.sha256
+   $receipt.enet_component_count=$net.component_count
+   $receipt.enet_page_scope='unknown'
+   $receipt.archive_scope='project-export'
+   $receipt.renderer_id=$editor.renderer_id
+   $receipt.owned_host_session_id=$probe.owned_host_session_id
+   $receipt.engine_sha256=$engineSha
+   $receipt.enet_byte_encoding='utf-8-of-host-returned-string'
+   $receipt.atomic_snapshot=$false
+  }elseif($archive.Contains('enet')){throw 'Unexpected ENET in archive receipt'}
+  $out=[IO.File]::Open((Join-EvidencePath $run 'project-archive.epro2' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  try{$out.Write($bytes)}finally{$out.Dispose()}
+  if($CapturePageSource){
+   $out=[IO.File]::Open((Join-EvidencePath $run 'active-page-source.txt' -MayBeMissing),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+   try{$out.Write($sourceBytes)}finally{$out.Dispose()}
+  }
+  if($CaptureEnet){
+   $enetPath=Join-EvidencePath $run 'project-netlist.enet' -MayBeMissing
+   $out=[IO.File]::Open($enetPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+   try{$out.Write($enetBytes)}finally{$out.Dispose()}
+   $artifacts=@(@{name='project-archive.epro2';size=$file.size;sha256=$file.sha256},@{name='project-netlist.enet';size=$net.size;sha256=$net.sha256})
+   if($CapturePageSource){$artifacts+=@{name='active-page-source.txt';size=$receipt.page_source_bytes;sha256=$receipt.page_source_sha256}}
+   foreach($artifact in $artifacts){
+    $written=Get-Item -LiteralPath (Join-EvidencePath $run $artifact.name)
+    if($written.Length -ne $artifact.size -or (Get-FileHash -LiteralPath $written.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $artifact.sha256){throw ('Persisted paired artifact digest mismatch: '+$artifact.name)}
+   }
+  }
+  Write-Json (Join-Path $run 'supervisor-result.json') $receipt
+  return
+ }
+ if($scopeControl){
+  $secondPreflight=$probe.scoped_context_second_preflight
+  if($probe.supervisor_run_id -cne $runId -or $probe.Contains('host_export_observation') -or
+     $secondPreflight.kind -cne $preflightKind -or $secondPreflight.inventory_sha256 -cne $preflight.inventory_sha256 -or
+     $secondPreflight.selected.board_uuid -cne $ScopeControlBoardUuid -or $secondPreflight.selected.page_uuid -cne $ScopeControlPageUuid -or
+     $secondPreflight.selected.path -cne $listedSecond[0].path -or $secondPreflight.selected.sha256 -cne $listedSecond[0].sha256 -or
+     $secondPreflight.selected.schematic_uuid -cne $second[0].parent -or $preflight.selected.schematic_uuid -cne $selected[0].parent -or
+     $handshake.scope -cne 'read-only-handshake' -or $handshake.design_write -cne 'not-run' -or
+     $handshake.ack.accepted -ne $true -or $editor.session_id -isnot [string] -or [string]::IsNullOrWhiteSpace($editor.session_id) -or
+     $handshake.frame.invocationId -isnot [string] -or [string]::IsNullOrWhiteSpace($handshake.frame.invocationId) -or
+     $handshake.ack.invocationId -cne $handshake.frame.invocationId -or
+     $payload.schema_version -ne 1 -or $payload.scope -cne 'enet-context-sequence-only' -or
+     $payload.project_uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.design_write -cne 'not-run' -or
+     $payload.engineering_verified -isnot [bool] -or $payload.engineering_verified -or
+     $payload.enet_page_scope -cne 'unknown' -or $payload.revision_authority -cne 'unknown' -or
+     $payload.board_changed -isnot [bool] -or $payload.board_changed -ne ($BoardUuid -cne $ScopeControlBoardUuid) -or
+     $payload.observations -isnot [array] -or $payload.observations.Count -ne 3){
+   throw 'Host receipt does not establish same-session ENET context sequence'
+  }
+  Compare-Pinned @($secondPreflight.inventory) @($audit.files)
+  if($DiagnosticLargePcb){
+   foreach($diagnostic in @($preflight.diagnostic_pcb,$secondPreflight.diagnostic_pcb)){
+    if($diagnostic.kind -cne $pcbDiagnostic.kind -or $diagnostic.pcb_semantics -cne 'not-run' -or
+       $diagnostic.board -cne $pcbDiagnostic.board -or $diagnostic.path -cne $pcbDiagnostic.path -or
+       $diagnostic.uuid -cne $pcbDiagnostic.uuid -or $diagnostic.title -cne $pcbDiagnostic.title -or
+       $diagnostic.source.bytes -ne $pcbDiagnostic.source.bytes -or $diagnostic.source.sha256 -cne $pcbDiagnostic.source.sha256){
+     throw 'Host diagnostic PCB identity differs from pinned source'
+    }
+   }
+   if(Test-Path -LiteralPath (Join-EvidencePath $run 'host-readback.enet' -MayBeMissing)){
+    throw 'Diagnostic unexpectedly produced a formal export observation'
+   }
+  }
+  $expect=@($preflight.selected,$secondPreflight.selected,$preflight.selected)
+  $samples=@(for($i=0;$i -lt 3;$i++){
+   $sample=$payload.observations[$i]; $expected=$expect[$i]
+   if($sample.scope -cne 'enet-context-control-only' -or $sample.design_write -cne 'not-run' -or
+      $sample.engineering_verified -isnot [bool] -or $sample.engineering_verified -or
+      $sample.canvas_consistency -cne 'settled' -or
+      $sample.enet_page_scope -cne 'unknown' -or $sample.revision_authority -cne 'unknown' -or
+      $sample.project_uuid -cne $payload.project_uuid -or $sample.board_uuid -cne $expected.board_uuid -or
+      $sample.schematic_uuid -cne $expected.schematic_uuid -or $sample.page_uuid -cne $expected.page_uuid -or
+      $sample.tab_id -isnot [string] -or [string]::IsNullOrWhiteSpace($sample.tab_id) -or
+      $sample.board_identity -cnotin @('host-board-uuid','manifest-bound-host-board-uuid-unavailable') -or
+      ($sample.page_component_count -isnot [int] -and $sample.page_component_count -isnot [long]) -or $sample.page_component_count -lt 0 -or
+      ($sample.enet_component_count -isnot [int] -and $sample.enet_component_count -isnot [long]) -or $sample.enet_component_count -lt 0 -or
+      $sample.raw_enet -isnot [string] -or !$sample.raw_enet.Trim() -or $sample.raw_enet.Length -gt 4MB){throw 'Invalid ENET context sample'}
+   try{$enet=$sample.raw_enet | ConvertFrom-Json -AsHashtable}catch{throw 'Invalid ENET context JSON'}
+   if($enet -isnot [Collections.IDictionary] -or $enet.projectId -cne $payload.project_uuid -or
+      $enet.components -isnot [Collections.IDictionary] -or $enet.components.Count -ne $sample.enet_component_count){throw 'ENET context envelope or count mismatch'}
+   $bytes=[Text.Encoding]::UTF8.GetBytes($sample.raw_enet)
+   [ordered]@{board_uuid=$sample.board_uuid;schematic_uuid=$sample.schematic_uuid;page_uuid=$sample.page_uuid;board_identity=$sample.board_identity;
+    canvas_consistency=$sample.canvas_consistency;
+    page_component_count=$sample.page_component_count;enet_component_count=$sample.enet_component_count;enet_utf8_bytes=$bytes.Length;
+    enet_utf8_sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()}
+  })
+  $obs=$payload.observations
+  if($obs[0].tab_id -ceq $obs[1].tab_id -or $obs[1].tab_id -ceq $obs[2].tab_id -or
+     $payload.first_page_exact_enet_repeat -isnot [bool] -or $payload.first_page_exact_enet_repeat -ne [string]::Equals($obs[0].raw_enet,$obs[2].raw_enet,[StringComparison]::Ordinal) -or
+     $payload.first_page_count_repeat -isnot [bool] -or $payload.first_page_count_repeat -ne ($samples[0].page_component_count -eq $samples[2].page_component_count)){
+   throw 'ENET context sequence tab or repeat flags mismatch'
+  }
+  $sequenceResult=[ordered]@{schema_version=1;status='scoped-enet-context-sequence-observed';
+   pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$runId;session_id=$editor.session_id;invocation_id=$handshake.frame.invocationId;
+   project_uuid=$payload.project_uuid;inventory_sha256=$preflight.inventory_sha256;project_bytes_unchanged=$true;
+   engineering_verified=$false;design_write='not-run';enet_page_scope='unknown';revision_authority='unknown';
+   project_tree_control=[bool]($ObserveProjectTree -or $DiagnosticLargePcb);
+   board_changed=$payload.board_changed;first_page_exact_enet_repeat=$payload.first_page_exact_enet_repeat;
+   first_page_count_repeat=$payload.first_page_count_repeat;observations=$samples}
+  if($DiagnosticLargePcb){$sequenceResult.diagnostic_pcb=$preflight.diagnostic_pcb}
+  Write-Json (Join-Path $run 'supervisor-result.json') $sequenceResult
+  return
+ }
+ if($payload.project.uuid -cne $env:EDA_OWNED_PROJECT_UUID -or $payload.board_uuid -cne $board -or $payload.after.uuid -cne $page -or
   $payload.scope -cne 'one-existing-page-read' -or $payload.stability -cne 'two-consecutive-samples-equal' -or $payload.atomic_snapshot -ne $false -or
   @($payload.samples).Count -ne 2 -or $payload.netlist -isnot [string] -or !$payload.netlist.Trim()){
   throw 'Host receipt does not establish scoped page readback'
  }
- Compare-Pinned @($preflight.inventory) @($audit.files)
- Compare-Pinned @($probe.project_files.before) @($audit.files)
- Compare-Pinned @($probe.project_files.after) @($audit.files)
  if($Multiunit){
   $replay=Join-EvidencePath $buildRoot 'scoped-multiunit-replay-cli.js'
   $receipt=& node $replay (Join-EvidencePath $source $ManifestName) (Join-EvidencePath $run 'editor-observation.json') $board $page $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 $env:EDA_OWNED_PROJECT_UUID $editor.session_id

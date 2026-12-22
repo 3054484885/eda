@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SPEC = importlib.util.spec_from_file_location(
@@ -73,6 +74,47 @@ class StageFeedbackTests(unittest.TestCase):
     def test_missing_evidence_is_rejected(self):
         bad = deepcopy(self.report)
         bad["evidence_refs"] = ["not-present.txt"]
+        with self.assertRaises(feedback.FeedbackError):
+            feedback.validate_report(bad, self.root)
+
+    def test_runtime_evidence_reference_is_explicitly_local_only(self):
+        bad = deepcopy(self.report)
+        bad["evidence_refs"] = [".runtime/private-observation.json"]
+        feedback.validate_report(bad, self.root)
+        rendered = feedback.render_report(bad)
+        self.assertIn("本地私有证据（未随仓库发布）", rendered)
+        self.assertNotIn("../../.runtime/private-observation.json", rendered)
+
+    def test_runtime_reference_rejects_markdown_injection_characters(self):
+        for reference in (
+            ".runtime/private`\n- [fake](https://example.invalid).json",
+            ".runtime/private\r\n- injected heading",
+        ):
+            with self.subTest(reference=reference):
+                bad = deepcopy(self.report)
+                bad["evidence_refs"] = [reference]
+                with self.assertRaises(feedback.FeedbackError):
+                    feedback.validate_report(bad, self.root)
+
+    def test_runtime_reference_rejects_resolved_path_outside_repository(self):
+        runtime_path = self.root / ".runtime" / "escape.json"
+        outside = self.root.parent / "outside-evidence.json"
+        original_resolve = Path.resolve
+
+        def resolve_with_external_target(path, *args, **kwargs):
+            if path == runtime_path:
+                return outside
+            return original_resolve(path, *args, **kwargs)
+
+        bad = deepcopy(self.report)
+        bad["evidence_refs"] = [".runtime/escape.json"]
+        with patch.object(Path, "resolve", resolve_with_external_target):
+            with self.assertRaises(feedback.FeedbackError):
+                feedback.validate_report(bad, self.root)
+
+    def test_runtime_reference_is_not_allowed_as_architecture_reference(self):
+        bad = deepcopy(self.report)
+        bad["architecture_refs"] = [".runtime/private-observation.json"]
         with self.assertRaises(feedback.FeedbackError):
             feedback.validate_report(bad, self.root)
 

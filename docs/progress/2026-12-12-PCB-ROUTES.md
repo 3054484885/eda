@@ -49,7 +49,7 @@
 - [adapters/jlceda/src/pcb-route-plan.ts](../../adapters/jlceda/src/pcb-route-plan.ts)
 - [adapters/jlceda/src/source-pcb-centers-cli.ts](../../adapters/jlceda/src/source-pcb-centers-cli.ts)
 - [adapters/jlceda/test/source-pcb-centers.test.mjs](../../adapters/jlceda/test/source-pcb-centers.test.mjs)
-- [.runtime/pcb-route-move.json](../../.runtime/pcb-route-move.json)
+- 本地私有证据（未随仓库发布）：`.runtime/pcb-route-move.json`
 
 ## 下一目标
 

@@ -4,10 +4,10 @@ import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
 import {captureScopedPinSelection} from './scoped-pin-selection.cjs';
-import {readOwnedPage, type OwnedPageRequest} from './owned-page-read.cjs';
+import {observeOwnedEnetContextSequence, readOwnedPage, type OwnedPageRequest} from './owned-page-read.cjs';
 import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
 import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
-import {exportOwnedProjectArchive, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
+import {exportOwnedProjectArchive, parseUniqueJson, ScopedEnetParseError, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
 
 import {assertOwnedProjectImportReady, invokeOwnedProjectImport, type PreparedProjectImport} from './owned-project-import.cjs';
 
@@ -215,6 +215,45 @@ export function onOwnedCdpConsoleMarker(debuggerApi: Debugger, observe: (text: s
   return () => {debuggerApi.removeListener('message', listener);};
 }
 
+function validateScopeControlPages(page: OwnedPageRequest | undefined, pages: readonly OwnedPageRequest[]): asserts pages is readonly [OwnedPageRequest, OwnedPageRequest] {
+  const id = (value: unknown): boolean => typeof value === 'string' && value.length >= 16 && value.length <= 64 && !/[^0-9a-f]/.test(value);
+  const [a,b] = Array.isArray(pages) ? pages : [];
+  if (!page || !a || !b || pages.length !== 2 || [a,b].some(p => !object(p) ||
+      !id(p.project_uuid) || !id(p.page_uuid) || !id(p.board_uuid) || !id(p.schematic_uuid) ||
+      !pinText(p.board_title, 512) || Object.hasOwn(p, 'source_identity') || p.project_uuid !== page.project_uuid) ||
+      Object.hasOwn(page, 'source_identity') || a.page_uuid === b.page_uuid ||
+      (['page_uuid','board_uuid','schematic_uuid','board_title'] as const).some(k => page[k] !== a[k]))
+    throw new Error('ENET context sequence requires two distinct pinned pages with the first matching the owned page');
+}
+
+function validateScopeControlResult(value: unknown, pages: readonly [OwnedPageRequest, OwnedPageRequest]): Record<string, unknown> {
+  const diagnostic = (v: Record<string, unknown>, scope: string) => v.scope === scope && v.design_write === 'not-run' &&
+    v.engineering_verified === false && v.enet_page_scope === 'unknown' && v.revision_authority === 'unknown';
+  const [a,b] = pages;
+  if (!object(value) || !diagnostic(value,'enet-context-sequence-only') || value.schema_version !== 1 ||
+      value.project_uuid !== a.project_uuid || value.board_changed !== (a.board_uuid !== b.board_uuid) ||
+      !Array.isArray(value.observations) || value.observations.length !== 3)
+    throw new Error('ENET context sequence diagnostic envelope invalid');
+  for (const [index, expected] of [a,b,a].entries()) {
+    const observed: unknown = value.observations[index];
+    if (!object(observed) || !diagnostic(observed,'enet-context-control-only') || observed.project_uuid !== expected.project_uuid ||
+        observed.board_uuid !== expected.board_uuid || observed.schematic_uuid !== expected.schematic_uuid || observed.page_uuid !== expected.page_uuid ||
+        observed.canvas_consistency !== 'settled' || !pinText(observed.tab_id, 512) || !['host-board-uuid','manifest-bound-host-board-uuid-unavailable'].some(k => k === observed.board_identity) ||
+        typeof observed.page_component_count !== 'number' || !Number.isSafeInteger(observed.page_component_count) || observed.page_component_count < 0 ||
+        typeof observed.raw_enet !== 'string' || observed.raw_enet.length > 350000 || Buffer.byteLength(observed.raw_enet, 'utf8') > 1048576)
+      throw new Error(`ENET context observation ${index} has invalid identity or diagnostic metadata`);
+    const parsed: unknown = JSON.parse(observed.raw_enet);
+    if (!object(parsed) || parsed.projectId !== expected.project_uuid || !object(parsed.components) ||
+        observed.enet_component_count !== Object.keys(parsed.components).length)
+      throw new Error(`ENET context observation ${index} has a mismatching ENET envelope or count`);
+  }
+  const [first,middle,last] = value.observations;
+  if (first.tab_id === middle.tab_id || middle.tab_id === last.tab_id || first.board_identity !== last.board_identity ||
+      value.first_page_exact_enet_repeat !== (first.raw_enet === last.raw_enet) ||
+      value.first_page_count_repeat !== (first.page_component_count === last.page_component_count))
+    throw new Error('ENET context sequence observations contradict the summary');
+  return value;
+}
 export async function invokeReadOnlyHandshake(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'> & Partial<Pick<Contents, 'on' | 'removeListener'>>,
   build: (input: Record<string, unknown>) => string, sessionId: string,
@@ -225,17 +264,23 @@ export async function invokeReadOnlyHandshake(
   pinSelection?: OwnedPinSelectionRequest,
   recordPinStage?: (stage: typeof PIN_STAGES[number], channel: "webcontents" | "cdp") => void,
   markerDebugger?: Debugger,
+  scopeControlPages?: readonly OwnedPageRequest[],
 ): Promise<Record<string, unknown>> {
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error('Invalid handshake timeout');
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
   if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
   if (libraryRequest !== undefined && projectExportRequest !== undefined) throw Error('Library and project export are mutually exclusive');
   if (page?.source_identity && (libraryRequest!==undefined||projectExportRequest!==undefined)) throw Error('Scoped multiunit read cannot export');
   if (pinSelection && (page || libraryRequest !== undefined || projectExportRequest !== undefined || !pinText(pinSelection.board_title,512)))
     throw Error('PCB pin selection requires a dedicated handshake and pinned board title');
+  if (scopeControlPages !== undefined) {
+    if (libraryRequest !== undefined || projectExportRequest !== undefined || pinSelection !== undefined)
+      throw new Error('ENET context sequence requires a dedicated read-only handshake');
+    validateScopeControlPages(page, scopeControlPages);
+  }
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
-  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, archiveRequest.maxBytes * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (scopeControlPages !== undefined || archiveRequest?.captureEnet === true ? 30000 : 10000)) throw new Error('Invalid handshake timeout');
+  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0) + (archiveRequest.captureEnet === true ? 1048576 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -296,13 +341,14 @@ export async function invokeReadOnlyHandshake(
       'try{const __result=await (' + openAndCaptureOwnedPcbPins.toString() + ')(eda,__CLI__.args,(' + captureScopedPinSelection.toString() + '),__mark);' +
       'return {__ownedPinProbe:1,diagnostics:__diag,result:__result};}' +
       'catch(__error){return {__ownedPinProbe:1,diagnostics:__diag,failed:true};}'
+      : scopeControlPages !== undefined ? 'return await (' + observeOwnedEnetContextSequence.toString() + ')(eda,__CLI__.args,(' + readOwnedPage.toString() + '));'
       : exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
       : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true} : {}) + ');' +
-      'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ');return page;'
+      'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ',(' + parseUniqueJson.toString() + '),(' + ScopedEnetParseError.toString() + '));return page;'
       : page?.source_identity ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,{},(' + verifyScopedMultiunitSample.toString() + '));'
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
-    const expression = build({code, args: pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
+    const expression = build({code, args: scopeControlPages ?? pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
       contents.executeJavaScript(expression),
       deadline,
@@ -314,7 +360,16 @@ export async function invokeReadOnlyHandshake(
     const value = await Promise.race([frame, deadline]);
     let payload: Record<string, unknown>;
     let rendererDiagnostics: Record<string, unknown> | undefined;
-    if (page) {
+    if (scopeControlPages !== undefined) {
+      try {
+        validateScopeControlPages(page, scopeControlPages);
+        if (!object(value) || value.sessionId !== sessionId || value.invocationId !== invocationId || !object(value.reply) || value.reply.ok !== true || typeof value.reply.json !== 'string')
+          throw new Error('ENET context sequence result frame failed');
+        payload = validateScopeControlResult(JSON.parse(value.reply.json), scopeControlPages);
+      } catch (error) {
+        throw Object.assign(error instanceof Error ? error : new Error(String(error)), {observation: {ack, frame: value}});
+      }
+    } else if (page) {
       try {
       if (!object(value) || value.sessionId !== sessionId || value.invocationId !== invocationId || !object(value.reply) || value.reply.ok !== true || typeof value.reply.json !== 'string')
         throw Object.assign(new Error('Page read result envelope failed'), {observation: {ack, frame: value}});
@@ -328,8 +383,8 @@ export async function invokeReadOnlyHandshake(
         throw new Error('Page read result identity or stability missing');
       if (page.board_uuid !== undefined &&
           ((result.board_identity !== 'host-board-uuid' && result.board_identity !== 'manifest-bound-host-board-uuid-unavailable') ||
-          !Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
-            sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))
+          (archiveRequest?.archiveOnly !== true && (!Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
+            sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))))
         throw new Error('Scoped page board identity evidence missing or inconsistent');
       if (page.source_identity) {
         const {verifyScopedMultiunitHistoricalPageCapture}=await import('./historical-page-capture.js');
@@ -344,6 +399,10 @@ export async function invokeReadOnlyHandshake(
         const exported = result.project_export as any;
         if (object(exported?.file) && exported.file.sha256 === null && typeof exported.file.base64 === 'string')
           exported.file.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.file.base64, 'base64')).digest('hex');
+        if (archiveRequest.capturePageSource === true && object(exported?.page_source) && exported.page_source.sha256 === null && typeof exported.page_source.base64 === 'string' && exported.page_source.base64.length <= 699052)
+          exported.page_source.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.page_source.base64, 'base64')).digest('hex');
+        if (archiveRequest.captureEnet === true && object(exported?.enet) && exported.enet.sha256 === null && typeof exported.enet.base64 === 'string' && exported.enet.base64.length <= 1398104)
+          exported.enet.sha256 = crypto.createHash('sha256').update(Buffer.from(exported.enet.base64, 'base64')).digest('hex');
         validateProjectExportResult(exported, archiveRequest);
         if (exported.before.tabId !== (result.after as Record<string, unknown>).tabId)
           throw new Error('Project export tab differs from the observed page');
@@ -453,8 +512,208 @@ export async function observeOwnedPcbTransport(
   }
 }
 
+export async function observeOwnedPcbProjectApis(
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
+  sessionId: string, request: OwnedPinSelectionRequest, deadline: number,
+  record: (step: string, detail: unknown) => void,
+): Promise<void> {
+  const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid), title = JSON.stringify(request.board_title);
+  const snapshot = `const p=await eda.dmt_Project.getCurrentProjectInfo();const a=Array.isArray(p?.data)?p.data:null;` +
+    `const matches=a?.filter(n=>(n?.itemType==='Board'?n.pcb:n)?.uuid===${pcb});const b=matches?.[0];` +
+    `return {identity:p?.uuid===${project}&&p?.itemType==='Project',nodes:a?.length??null,pcb_matches:matches?.length??null,` +
+    `member:matches?.length===1&&b.itemType==='Board'&&b.name===${title}&&b.parentProjectUuid===${project}&&` +
+    `b.pcb?.itemType==='PCB'&&b.pcb.parentProjectUuid===${project}};`;
+  const probes = [
+    ['project-ready-state', 2500, `const s=await eda.dmt_Project.getReadyState(${project});return {ready:s==='ready'};`],
+    ['project-tree-snapshot', 2500, snapshot],
+    ['project-tree-wait', 5000, `if(typeof eda.dmt_Project.waitForReady!=='function')return {state:'unavailable'};` +
+      `const r=await eda.dmt_Project.waitForReady(${project},4000);return {state:r===true?'ready':r===false?'false':'unexpected'};`],
+    ['project-tree-after-wait', 2500, snapshot],
+  ] as const;
+  let ready = false, identity = false, wait = false, member = false;
+  for (const [stage, limit, body] of probes) {
+    const budget = Math.min(limit, deadline - Date.now());
+    if (budget < 1) throw Error('Owned editor budget exhausted before PCB project control');
+    record('pcb-project-api-dispatching', {stage, budget});
+    try {
+      const handshake = await invokeReadOnlyHandshake(ipc, contents, input => build({...input,
+        code: `const project_probe=await(async()=>{${body}})();return {...(()=>{${READ_ONLY_CODE}})(),project_probe};`,
+      }), sessionId, budget);
+      const payload = object(handshake.payload) ? handshake.payload.project_probe : null;
+      if (!object(payload)) throw Error('PCB project API control payload missing');
+      const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+      if (stage === 'project-ready-state' && Object.keys(payload).join(',') === 'ready' && typeof payload.ready === 'boolean') ready = payload.ready;
+      else if ((stage === 'project-tree-snapshot' || stage === 'project-tree-after-wait') &&
+          Object.keys(payload).sort().join(',') === 'identity,member,nodes,pcb_matches' &&
+          typeof payload.identity === 'boolean' && typeof payload.member === 'boolean' &&
+          ((payload.nodes === null && payload.pcb_matches === null) ||
+          (count(payload.nodes) && count(payload.pcb_matches) && payload.pcb_matches <= payload.nodes)) &&
+          (!payload.member || payload.pcb_matches === 1)) {
+        identity = payload.identity && payload.nodes !== null;
+        member = payload.member;
+      }
+      else if (stage === 'project-tree-wait' && Object.keys(payload).join(',') === 'state' &&
+          ['ready','false','unavailable','unexpected'].some(state => state === payload.state)) wait = payload.state === 'ready';
+      else throw Error('PCB project API control payload invalid');
+      record('pcb-project-api-returned', {stage, payload});
+    } catch (error) {
+      record('pcb-project-api-failed', {stage, observation: object(error) && object(error.observation) ? error.observation : null});
+      throw error;
+    }
+    if ((stage === 'project-tree-snapshot' || stage === 'project-tree-after-wait') && !identity)
+      throw Error('PCB project control identity did not match; pin probe not dispatched');
+    if (stage === 'project-tree-wait' && (!ready || !wait))
+      throw Error('PCB project controls returned without readiness; pin probe not dispatched');
+    if (stage === 'project-tree-after-wait' && !member)
+      throw Error('PCB project control membership not established after readiness; pin probe not dispatched');
+  }
+}
+
+type ProjectTreeControl = 'same-board' | 'paired';
+
+/** Read the project APIs in separate correlated frames before opening either page. */
+export async function observeOwnedEnetProjectApis(
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
+  sessionId: string, pages: readonly OwnedPageRequest[], deadline: number,
+  record: (step: string, detail: unknown) => void, mode: ProjectTreeControl = 'same-board',
+): Promise<void> {
+  validateScopeControlPages(pages[0], pages);
+  const [a,b] = pages;
+  if (mode !== 'paired' && (mode !== 'same-board' || a.board_uuid !== b.board_uuid || a.board_title !== b.board_title))
+    throw Error('ENET project control requires two pages on one pinned board');
+  const project = JSON.stringify(a.project_uuid);
+  const snapshot = `const p=await eda.dmt_Project.getCurrentProjectInfo();` +
+    `const identity=p?.uuid===${project}&&p?.itemType==='Project';` +
+    `if(!identity||!Array.isArray(p.data))return {identity,nodes:null,a_matches:null,b_matches:null,a_member:false,b_member:false};` +
+    `const entries=p.data;const boards=entries.filter(n=>n?.itemType==='Board');` +
+    `const inspect=r=>{const matches=[];for(const board of boards){const s=board.schematic;if(Array.isArray(s?.page))` +
+    `for(const page of s.page)if(page?.itemType==='Schematic Page'&&page.uuid===r.page_uuid)matches.push({board,s,page});}` +
+    `if(matches.length!==1)return [matches.length,false];const {board,s,page}=matches[0];` +
+    `const parents=boards.filter(b=>b.schematic?.uuid===r.schematic_uuid);const boardIds=boards.filter(b=>b.uuid===r.board_uuid);` +
+    `const boardMatches=Object.hasOwn(board,'uuid')?boardIds.length===1&&boardIds[0]===board:boardIds.length===0;` +
+    `return [1,boardMatches&&parents.length===1&&parents[0]===board&&s.itemType==='Schematic'&&` +
+    `page.parentSchematicUuid===r.schematic_uuid&&s.parentBoardName===r.board_title&&board.name===r.board_title&&` +
+    `s.parentProjectUuid===${project}&&board.parentProjectUuid===${project}];};` +
+    `const [a_matches,a_member]=inspect(${JSON.stringify(a)}),[b_matches,b_member]=inspect(${JSON.stringify(b)});` +
+    `return {identity,nodes:entries.length,a_matches,b_matches,a_member,b_member};`;
+  const probes = [
+    ['project-tree-before', 2500, snapshot],
+    ['project-ready-state', 2500, `if(typeof eda.dmt_Project.getReadyState!=='function')return {state:'unavailable'};` +
+      `const value=await eda.dmt_Project.getReadyState(${project});return {state:value==='ready'?'ready':'other'};`],
+    ['project-tree-wait', 5500, `if(typeof eda.dmt_Project.waitForReady!=='function')return {state:'unavailable'};` +
+      `const value=await eda.dmt_Project.waitForReady(${project},4000);return {state:value===true?'true':value===false?'false':'other'};`],
+    ['project-tree-after', 2500, snapshot],
+  ] as const;
+  const count = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+  let waited = false;
+  for (const [stage, limit, body] of probes) {
+    const budget = Math.min(limit, deadline - Date.now());
+    if (budget < 1) throw Error('Owned editor budget exhausted before ENET project control');
+    record('enet-project-api-dispatching', {stage, budget});
+    let payload: Record<string, unknown>;
+    try {
+      const handshake = await invokeReadOnlyHandshake(ipc, contents, input => build({...input,
+        code: `const project_probe=await(async()=>{${body}})();return {...(()=>{${READ_ONLY_CODE}})(),project_probe};`,
+      }), sessionId, budget);
+      const value = object(handshake.payload) ? handshake.payload.project_probe : null;
+      if (!object(value)) throw Error('ENET project API control payload missing');
+      if (stage === 'project-tree-before' || stage === 'project-tree-after') {
+        if (Object.keys(value).sort().join(',') !== 'a_matches,a_member,b_matches,b_member,identity,nodes' ||
+            typeof value.identity !== 'boolean' || typeof value.a_member !== 'boolean' || typeof value.b_member !== 'boolean' ||
+            !(value.nodes === null && value.a_matches === null && value.b_matches === null && !value.a_member && !value.b_member ||
+              value.identity && count(value.nodes) && count(value.a_matches) && count(value.b_matches)) ||
+            (value.a_member && value.a_matches !== 1) || (value.b_member && value.b_matches !== 1))
+          throw Error('ENET project tree control payload invalid');
+      } else {
+        const states = stage === 'project-tree-wait' ? ['unavailable','true','false','other'] : ['unavailable','ready','other'];
+        if (Object.keys(value).join(',') !== 'state' || typeof value.state !== 'string' || !states.includes(value.state))
+          throw Error('ENET project state control payload invalid');
+      }
+      payload = value;
+    } catch (error) {
+      const observation = object(error) && object(error.observation) ? error.observation : null;
+      const kind = observation?.kind === 'renderer-handshake-timeout' ? 'frame-timeout' : 'failed';
+      record('enet-project-api-failed', {stage, kind});
+      throw Error(`ENET project API ${stage} ${kind}; no further command dispatched`);
+    }
+    record('enet-project-api-returned', {stage, payload});
+    if ((stage === 'project-tree-before' || stage === 'project-tree-after') && (!payload.identity || payload.nodes === null))
+      throw Error('ENET project control identity did not match; sequence not dispatched');
+    if (stage === 'project-tree-wait') waited = payload.state === 'true';
+    if (stage === 'project-tree-after' && (!waited || !payload.a_member || !payload.b_member))
+      throw Error('ENET project control readiness or membership not established after wait; sequence not dispatched');
+  }
+}
+
+/** Independent observations only; none of these results stand in for the five-case readback. */
+export async function observeOwnedPcbDocumentApis(
+  ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
+  sessionId: string, request: OwnedPinSelectionRequest, deadline: number,
+  record: (step: string, detail: unknown) => void,
+): Promise<void> {
+  const observe = async (stage: string, limit: number, body: string, accept: (value: unknown) => boolean) => {
+    const budget = Math.min(limit, deadline - Date.now());
+    if (budget < 1) throw Error('Owned editor budget exhausted before PCB document control');
+    record('pcb-document-api-dispatching', {stage,budget});
+    try {
+      const result = await invokeReadOnlyHandshake(ipc, contents, input => build({...input,
+        code: `const document_probe=await(async()=>{${body}})();return {...(()=>{${READ_ONLY_CODE}})(),document_probe};`,
+      }), sessionId, budget);
+      const payload = object(result.payload) ? result.payload.document_probe : null;
+      if (!accept(payload)) throw Error(`PCB document control rejected: ${stage}`);
+      record('pcb-document-api-returned', {stage,payload:stage === 'document-open' || stage === 'first-pin-component' ? {identity_returned:true} : payload});
+      return payload;
+    } catch (error) {
+      record('pcb-document-api-failed', {stage,observation:object(error) && object(error.observation) ? error.observation : null});
+      throw error;
+    }
+  };
+  const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid);
+  // A cold PCB open can still be loading component data after 3.5 seconds.
+  // Allow one bounded open; the overall editor deadline still applies.
+  const tab = JSON.stringify(await observe('document-open', 10000,
+    `const t=await eda.dmt_EditorControl.openDocument(${pcb});return typeof t==='string'&&t.length<=256?t:null;`,
+    value => pinText(value,256)));
+  const trueResult = (value: unknown) => value === true;
+  await observe('document-ready',6000,
+    `for(let i=0;i<24;i++){const s=await eda.dmt_EditorControl.getDocumentReadyState(${tab});` +
+    `if(s==='ready')return true;if(s!=='loading'&&s!=='notLoaded')return false;await new Promise(r=>setTimeout(r,200));}return false;`, trueResult);
+  const context = `const context=async()=>{const i=await eda.dmt_SelectControl.getCurrentDocumentInfo();` +
+    `return i?.documentType===3&&i.uuid===${pcb}&&i.parentProjectUuid===${project}&&i.tabId===${tab};};`;
+  await observe('active-document',2500,`${context}return await context();`,trueResult);
+  await observe('active-pcb',2500,`const b=await eda.dmt_Pcb.getCurrentPcbInfo();` +
+    `return b?.uuid===${pcb}&&b.parentProjectUuid===${project}&&b.itemType==='PCB';`,trueResult);
+  const first = request.cases[0];
+  if (!first) throw Error('PCB document control has no pin case');
+  const componentId = JSON.stringify(await observe('first-pin-component',3000, `${context}if(!await context())return null;` +
+    `const a=await eda.pcb_PrimitiveComponent.getAll();if(!Array.isArray(a)||a.length<1||a.length>4096)return null;` +
+    `const m=a.filter(c=>c.getState_Designator()===${JSON.stringify(first.designator)});` +
+    `const id=m.length===1?m[0].getState_PrimitiveId():null;return await context()&&typeof id==='string'&&id.length<=512?id:null;`,
+    value => pinText(value,512)));
+  await observe('first-pin-pads',3500,`${context}if(!await context())return null;` +
+    `const a=await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(${componentId});if(!Array.isArray(a)||a.length<1||a.length>256)return null;` +
+    `const ids=new Set();let matches=0;for(const p of a){const id=p.getState_PrimitiveId();` +
+    `if(typeof id!=='string'||!id.trim()||id.length>512||ids.has(id)||id===${componentId}||p.getState_ParentComponentPrimitiveId()!==${componentId})return null;` +
+    `ids.add(id);if(p.getState_PadNumber()===${JSON.stringify(first.pin_number)})matches++;}` +
+    `return await context()?{pads:a.length,matching_number:matches}:null;`,
+    value => object(value) && Object.keys(value).sort().join(',') === 'matching_number,pads' &&
+      Number.isInteger(value.pads) && Number(value.pads) >= 1 && Number(value.pads) <= 256 &&
+      Number.isInteger(value.matching_number) && Number(value.matching_number) >= 0 && Number(value.matching_number) <= Number(value.pads));
+}
+
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
-  page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string}): Promise<Record<string, unknown>> {
+  page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
+  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl): Promise<Record<string, unknown>> {
+  if (projectTreeControl !== undefined && (scopeControlPages === undefined ||
+      (projectTreeControl !== 'paired' && (projectTreeControl !== 'same-board' ||
+        scopeControlPages[0]?.board_uuid !== scopeControlPages[1]?.board_uuid ||
+        scopeControlPages[0]?.board_title !== scopeControlPages[1]?.board_title))))
+    throw new Error('ENET project tree control requires an explicit pinned page pair');
+  if (scopeControlPages !== undefined) {
+    if (assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport !== undefined || pinSelection !== undefined)
+      throw new Error('ENET context sequence requires its own fresh read-only session');
+    validateScopeControlPages(page, scopeControlPages);
+  }
   if (pinSelection && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport))
     throw Error('PCB pin selection requires its own fresh session');
   const ownedProject = page ?? pinSelection;
@@ -465,6 +724,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   if (assemblyRequest !== undefined && !page) throw Error('Assembly requires explicit owned project page');
   if (libraryRequest !== undefined && (!page || assemblyRequest !== undefined)) throw Error('Library export requires read-only owned project page');
   if (projectExportRequest !== undefined && (!page || assemblyRequest !== undefined || libraryRequest !== undefined)) throw Error('Project export requires read-only owned project page');
+  const captureEnet = projectExportRequest !== undefined && validateProjectExportRequest(projectExportRequest, page!).captureEnet === true;
   for (const name of ['startURL', 'editorWebPreferences', 'buildProbeExpression', 'buildRunExpression', 'createWindowProfileItem'])
     if (typeof genericHost[name] !== 'function') throw new Error('Missing owned editor helper: ' + name);
   const host = genericHost as EditorHost;
@@ -516,7 +776,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   const record = (step: string, detail?: unknown): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step, detail}) + '\n');
   };
-    const deadline = Date.now() + (projectImport ? 80000 : assemblyRequest === undefined ? 35000 : 80000);
+    const deadline = Date.now() + (projectImport || assemblyRequest !== undefined ? 80000 : scopeControlPages !== undefined || captureEnet ? 50000 : 35000);
   const bounded = <T,>(operation: Promise<T>, label: string): Promise<T> => {
     const remaining = deadline - Date.now();
     if (remaining < 1) throw new Error('Owned editor total budget exhausted; no retry');
@@ -599,12 +859,16 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
         markerDebugger = debuggerApi;
       } catch { /* Diagnostic transport unavailable; keep original result gates. */ }
       await observeOwnedPcbTransport(ipcMain, wc, input => host.buildRunExpression(input), sessionId, deadline, record, markerDebugger);
+      await observeOwnedPcbProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
+      await observeOwnedPcbDocumentApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, pinSelection, deadline, record);
     }
+    if (projectTreeControl !== undefined)
+      await observeOwnedEnetProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, scopeControlPages!, deadline, record, projectTreeControl);
     if (assemblyRequest === undefined) {
-      const handshakeBudget = Math.min(10000, deadline - Date.now());
+      const handshakeBudget = Math.min(scopeControlPages !== undefined || captureEnet ? 30000 : 10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
       report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
-        (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger);
+        (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger, scopeControlPages);
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
       const budget = Math.min(45000, deadline - Date.now());

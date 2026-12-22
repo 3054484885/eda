@@ -324,3 +324,170 @@ for(const [flag,problem] of [['whitespace',/changed between samples/],['drift',/
   assert.equal(f.state.samples,2);
  });
 }
+
+test('manifest-bound empty page records project export count only on a rejected path',async()=>{
+  const standalone=Function('return ('+readOwnedPage.toString()+')')();
+  for(const [state,count,make] of [
+    ['project-envelope-matched',1,get=>get('JLCEDA')],
+    ['project-envelope-matched',0,()=>JSON.stringify({projectId:request.project_uuid,components:{}})],
+    ['project-identity-unverified',null,()=>JSON.stringify({projectId:'other',components:{secretPart:{}}})],
+    ['invalid-json',null,()=>'{broken'],
+    ['read-failed',null,()=>{throw Error('private detail');}],
+  ]){
+    const f=manifestFixture(),get=f.api.sch_Netlist.getNetlist; let exports=0;
+    f.api.sch_PrimitiveComponent.getAll=async()=>[];
+    f.api.sch_Netlist.getNetlist=async kind=>{assert.equal(kind,'JLCEDA');exports++;return make(get);};
+    await assert.rejects(standalone(f.api,manifestRequest),error=>{
+      assert.match(error.message,/^Nonempty component inventory required; /);
+      assert.doesNotMatch(error.message,/private detail|secretPart|Designator/);
+      const obs=JSON.parse(error.message.split('; ')[1]);
+      assert.deepEqual(obs,{kind:'scoped-empty-page-enet-observation-v1',board_identity:'manifest-bound-host-board-uuid-unavailable',
+        page_component_count:0,enet_state:state,enet_component_count:count,enet_page_scope:'unknown',engineering_verified:false});
+      return true;
+    });
+    assert.equal(exports,1);assert.deepEqual(f.calls,[request.page_uuid]);
+  }
+ });
+
+test('empty-page diagnostics fail on context drift without retaining ENET metadata',async()=>{
+  for(const at of ['before','after']){
+    const f=manifestFixture(),context=f.api.dmt_SelectControl.getCurrentDocumentInfo,exportEnet=f.api.sch_Netlist.getNetlist;
+    let drift=false,exports=0;
+    f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...await context(),...(drift ? {tabId:'other'} : {})});
+    f.api.sch_PrimitiveComponent.getAll=async()=>{drift=at==='before';return [];};
+    f.api.sch_Netlist.getNetlist=async kind=>{exports++;drift=true;return exportEnet(kind);};
+    await assert.rejects(readOwnedPage(f.api,manifestRequest),error=>error.message==='Active context changed');
+    assert.equal(exports,at==='before'?0:1);
+  }
+ });
+
+const {observeOwnedEnetContextSequence}=createRequire(import.meta.url)('../build/owned-page-read.cjs');
+function scopeControlFixture(){
+ const f=manifestFixture(true), a=manifestRequest;
+ const b={...a, board_uuid:'1'.repeat(16), board_title:'Second', schematic_uuid:'2'.repeat(16),page_uuid:'3'.repeat(16)};
+ const other=structuredClone(f.project.data[0]);
+ Object.assign(other,{name:b.board_title,uuid:b.board_uuid});
+ Object.assign(other.schematic,{uuid:b.schematic_uuid,parentBoardName:b.board_title});
+ Object.assign(other.schematic.page[0],{uuid:b.page_uuid,parentSchematicUuid:b.schematic_uuid});
+ f.project.data.push(other);
+ let active;
+ f.api.dmt_EditorControl.openDocument=async id=>{f.calls.push(id);active=id;return `tab-${id}`;};
+ f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({uuid:active,parentProjectUuid:a.project_uuid,tabId:`tab-${active}`,documentType:1});
+ f.api.dmt_EditorControl.waitForDocumentReady=async id=>{assert.equal(id,`tab-${active}`);return true;};
+ f.api.sch_Document={waitForAllDocsConsistent:async options=>{assert.deepEqual(options,{timeoutMs:5000});return {ok:true,timeout:false};}};
+ f.api.sch_PrimitiveComponent.getAll=async()=>active===a.page_uuid ? [{}] : [];
+ f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:a.project_uuid,components:active===a.page_uuid ? {c:{}} : {}});
+ return {...f,a,b};
+}
+
+test('scope sequence samples A, B, A serially in one project without certifying ENET scope',async()=>{
+ const {api,calls,a,b}=scopeControlFixture();
+ const result=await observeOwnedEnetContextSequence(api,[a,b],readOwnedPage);
+ assert.deepEqual(calls,[a.page_uuid,b.page_uuid,a.page_uuid]);
+ assert.deepEqual(result.observations.map(x=>[x.page_component_count,x.enet_component_count]),[[1,1],[0,0],[1,1]]);
+ assert.equal(result.first_page_exact_enet_repeat,true);
+ assert.equal(result.board_changed,true);
+ assert.equal(result.enet_page_scope,'unknown');
+ assert.equal(result.revision_authority,'unknown');
+ assert.equal(result.engineering_verified,false);
+});
+
+function sameBoardScopeFixture(mode){
+ const f=scopeControlFixture(), b={...f.b,board_uuid:f.a.board_uuid,board_title:f.a.board_title,schematic_uuid:f.a.schematic_uuid};
+ const secondPage=f.project.data.pop().schematic.page[0];
+ f.project.data[0].schematic.page.push({...secondPage,parentSchematicUuid:b.schematic_uuid});
+ const anchors=[{designator:'R17',net:'LOCAL_A'},{designator:'C32',net:'LOCAL_B'}];
+ f.api.sch_PrimitiveComponent.getAll=async()=>[{}];
+ f.api.sch_Netlist.getNetlist=async()=>{
+  const second=f.calls.at(-1)===b.page_uuid;
+  const indices=mode==='board-wide'?[0,1]:[second&&mode!=='stale-middle'?1:0];
+  const components=Object.fromEntries(indices.map(i=>[`uid${i}`,{props:{Designator:anchors[i].designator},pinInfoMap:{'1':{net:anchors[i].net}}}]));
+  return JSON.stringify({projectId:f.a.project_uuid,components});
+ };
+ return {...f,b};
+}
+
+test('same-board nonempty pages retain distinct electrical anchors even when their counts match',async()=>{
+ const {api,calls,a,b}=sameBoardScopeFixture('page-local');
+ const r=await observeOwnedEnetContextSequence(api,[a,b],readOwnedPage);
+ assert.deepEqual(calls,[a.page_uuid,b.page_uuid,a.page_uuid]);
+ assert.equal(r.board_changed,false);
+ assert.deepEqual(r.observations.map(x=>[x.page_component_count,x.enet_component_count]),[[1,1],[1,1],[1,1]]);
+ assert.deepEqual(r.observations.map(x=>Object.values(JSON.parse(x.raw_enet).components)
+   .map(c=>[c.props.Designator,c.pinInfoMap['1'].net])),[[['R17','LOCAL_A']],[['C32','LOCAL_B']],[['R17','LOCAL_A']]]);
+ assert.notEqual(r.observations[0].raw_enet,r.observations[1].raw_enet);
+ assert.equal(r.first_page_exact_enet_repeat,true);
+ assert.equal(r.enet_page_scope,'unknown');
+ assert.equal(r.revision_authority,'unknown');
+});
+
+test('same-board board-wide or stale middle ENET remains diagnostic even with an exact A repeat',async()=>{
+ for(const mode of ['board-wide','stale-middle']){
+  const {api,a,b}=sameBoardScopeFixture(mode);
+  const r=await observeOwnedEnetContextSequence(api,[a,b],readOwnedPage);
+  assert.equal(r.observations[0].raw_enet,r.observations[1].raw_enet);
+  assert.equal(r.first_page_exact_enet_repeat,true);
+  assert.equal(r.enet_page_scope,'unknown');
+  assert.equal(r.revision_authority,'unknown');
+  assert.equal(r.design_write,'not-run');
+  assert.equal(r.engineering_verified,false);
+ }
+});
+
+test('scope sequence stops on wrong active page or wrong ENET project without a third sample',async()=>{
+ for(const failure of ['active','enet']){
+  const {api,calls,a,b}=scopeControlFixture();
+  if(failure==='active'){
+   const get=api.dmt_SelectControl.getCurrentDocumentInfo;
+   api.dmt_SelectControl.getCurrentDocumentInfo=async()=>{const doc=await get();return calls.length===2 ? {...doc,uuid:a.page_uuid}:doc;};
+  }else{
+   const get=api.sch_Netlist.getNetlist;
+   api.sch_Netlist.getNetlist=async()=>calls.length===2 ? JSON.stringify({projectId:'wrong',components:{}}):get();
+  }
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),/Active context changed|ENET project identity/);
+  assert.deepEqual(calls,[a.page_uuid,b.page_uuid]);
+ }
+});
+
+test('scope sequence does not query ENET if canvas consistency is missing, times out or returns unavailable',async()=>{
+ for(const sample of [undefined,{ok:false,timeout:true},{ok:false,timeout:false},{ok:true,timeout:true}]){
+  const {api,calls,a,b}=scopeControlFixture();
+  api.sch_Document=sample ? {waitForAllDocsConsistent:async()=>sample} : undefined;
+  api.sch_Netlist.getNetlist=async()=>assert.fail('Unexpected ENET call');
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),/canvas consistency/);
+  assert.deepEqual(calls,[a.page_uuid]);
+ }
+});
+
+
+test('scope sequence reports the failing sample and preserves the read boundary',async()=>{
+ for(const [index,label] of ['A-first','B','A-return'].entries()){
+  const {api,calls,a,b}=scopeControlFixture();
+  let reads=0, waits=0;
+  const getNetlist=api.sch_Netlist.getNetlist;
+  api.sch_Netlist.getNetlist=async(...args)=>{reads++;return getNetlist(...args);};
+  api.sch_Document.waitForAllDocsConsistent=async()=>waits++===index ? {ok:false,timeout:true} : {ok:true,timeout:false};
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],readOwnedPage),
+    {message:`ENET context sample ${label}: Scope control canvas consistency timed out`});
+  assert.deepEqual(calls,[a.page_uuid,b.page_uuid,a.page_uuid].slice(0,index+1));
+  assert.equal(reads,index);
+ }
+});
+
+test('manifest-bound archive requires successful wait and unique live membership',async()=>{
+ for(const failure of ['wait','duplicate','drift']){
+  const f=manifestFixture(true), base=f.project; let reads=0;
+  f.api.dmt_Project.getCurrentProjectInfo=async()=>{
+   reads++;
+   if(reads===1)return {...base,data:[]};
+   if(failure==='duplicate')return {...base,data:[...base.data,base.data[0]]};
+   if(failure==='drift'&&reads===3)return {...base,data:[]};
+   return base;
+  };
+  f.api.dmt_Project.waitForReady=async(id,ms)=>{assert.equal(id,manifestRequest.project_uuid);assert.equal(ms,4000);return failure!=='wait';};
+  f.api.dmt_EditorControl.waitForDocumentReady=async(tab,ms)=>{assert.equal(tab,'tab');assert.equal(ms,5000);return true;};
+  await assert.rejects(readOwnedPage(f.api,manifestRequest,{archiveContextOnly:true}),failure==='wait'?/empty project tree wait false/:/Page membership missing or ambiguous/);
+  assert.equal(f.calls.length,failure==='drift'?1:0);
+  assert.equal(reads,{wait:1,duplicate:2,drift:3}[failure]);
+ }
+});
