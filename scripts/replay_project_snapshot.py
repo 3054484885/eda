@@ -9,7 +9,7 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
 import stat
 import sys
@@ -107,8 +107,31 @@ def _strict_inventory(raw: bytes, record: dict) -> list[dict]:
 
 def _verify_intake_receipt(receipt_path: Path, record_id: str, record: dict, inventory: list[dict]) -> dict:
     receipt = _strict_json(receipt_path.read_bytes(), "intake receipt")
+    schema_path = Path(__file__).resolve().parents[1] / "knowledge" / "schemas" / "project-intake-v1.schema.json"
+    schema = _strict_json(schema_path.read_bytes(), "intake schema")
+    import jsonschema
+
+    try:
+        jsonschema.validate(receipt, schema)
+    except jsonschema.ValidationError as error:
+        raise ValueError("intake receipt does not satisfy project-intake-v1 schema") from error
+    except jsonschema.SchemaError as error:
+        raise ValueError("project-intake-v1 schema is invalid") from error
     if not isinstance(receipt, dict) or receipt.get("kind") != "jlceda-project-intake" or receipt.get("profile_id") != "jlceda-project-intake-v1":
         raise ValueError("intake receipt kind or profile is unsupported")
+    source = receipt["source"]
+    metadata = record.get("metadata")
+    if not isinstance(metadata, dict):
+        raise ValueError("snapshot record metadata is malformed")
+    expected_metadata = {
+        "source_retrieval": source["retrieval"],
+        "source_revision": source.get("source_revision"),
+        "source_published_at": source.get("published_at"),
+    }
+    if record.get("source_uri") != source["uri"] or record.get("license") != source["license"] or any(
+        metadata.get(key) != value for key, value in expected_metadata.items()
+    ):
+        raise ValueError("intake receipt source metadata does not match immutable snapshot record")
     snapshot = receipt.get("snapshot")
     if not isinstance(snapshot, dict) or snapshot.get("status") != "snapshot-created":
         raise ValueError("intake receipt does not report a completed snapshot")
@@ -141,6 +164,10 @@ def _verify_intake_receipt(receipt_path: Path, record_id: str, record: dict, inv
     project = receipt.get("project")
     if not isinstance(project, dict) or project.get("manifest_sha256") != manifest["sha256"]:
         raise ValueError("intake receipt manifest digest does not match archive inventory")
+    root_path = PureWindowsPath(project["root_path"])
+    manifest_path = PureWindowsPath(project["manifest_path"])
+    if manifest_path.parent != root_path or manifest_path.name.casefold() != PureWindowsPath(manifest["path"]).name.casefold():
+        raise ValueError("intake receipt manifest path does not match archive root manifest")
     return {
         "state": "verified",
         "record_id": record_id,

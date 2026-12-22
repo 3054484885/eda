@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import jsonschema
+from unittest import mock
 from pathlib import Path
 import sys
 import tempfile
@@ -133,6 +135,65 @@ class ProjectSnapshotReplayTests(unittest.TestCase):
         )
         self.assertEqual(result["engineering_state"], "blocked")
 
+    def test_rejects_intake_receipt_that_violates_schema(self):
+        area, project, knowledge, _, destination = self._snapshot_fixture()
+        receipt = intake_module.intake(
+            knowledge, project, "project://fixture", "unknown", "local-copy"
+        )
+        receipt["assessment"]["engineering_verified"] = True
+        receipt_path = area / "intake.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "does not satisfy project-intake-v1 schema"):
+            replay_module.replay(
+                knowledge, receipt["snapshot"]["record_id"], destination, receipt_path
+            )
+        self.assertFalse(destination.exists())
+
+    def test_invalid_intake_schema_is_reported_without_publishing(self):
+        area, project, knowledge, _, destination = self._snapshot_fixture()
+        receipt = intake_module.intake(
+            knowledge, project, "project://fixture", "unknown", "local-copy"
+        )
+        receipt_path = area / "intake.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+        with mock.patch("jsonschema.validate", side_effect=jsonschema.SchemaError("bad schema")):
+            with self.assertRaisesRegex(ValueError, "project-intake-v1 schema is invalid"):
+                replay_module.replay(
+                    knowledge, receipt["snapshot"]["record_id"], destination, receipt_path
+                )
+        self.assertFalse(destination.exists())
+
+    def test_rejects_intake_receipt_with_source_revision_mismatch(self):
+        area, project, knowledge, _, destination = self._snapshot_fixture()
+        receipt = intake_module.intake(
+            knowledge, project, "project://fixture", "unknown", "local-copy", "rev-1"
+        )
+        receipt["source"]["source_revision"] = "rev-2"
+        receipt_path = area / "intake.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "source metadata does not match immutable snapshot record"):
+            replay_module.replay(
+                knowledge, receipt["snapshot"]["record_id"], destination, receipt_path
+            )
+        self.assertFalse(destination.exists())
+
+    def test_rejects_intake_receipt_manifest_outside_recorded_root(self):
+        area, project, knowledge, _, destination = self._snapshot_fixture()
+        receipt = intake_module.intake(
+            knowledge, project, "project://fixture", "unknown", "local-copy"
+        )
+        receipt["project"]["manifest_path"] = "D:/elsewhere/Board.eprj3"
+        receipt_path = area / "intake.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "manifest path does not match archive root manifest"):
+            replay_module.replay(
+                knowledge, receipt["snapshot"]["record_id"], destination, receipt_path
+            )
+        self.assertFalse(destination.exists())
     def test_rejects_intake_receipt_with_wrong_snapshot_record_id(self):
         area, project, knowledge, _, destination = self._snapshot_fixture()
         receipt = intake_module.intake(
