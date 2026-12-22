@@ -55,6 +55,7 @@ export function verifyScopedMultiunitSample(groups: unknown, components: unknown
     const memberById = new Map(members.map(member => [own(member, 'primitiveId'), member]));
     const partIds = new Set<string>();
     const physicalNumbers = new Set<string>();
+    const sourcePinNames = new Map<string, string>();
     const entry = record(own(enet, uid), 'ENET component for source group');
     const props = record(own(entry, 'props'), 'ENET component properties');
     if (own(props, 'Unique ID') !== uid || own(props, 'Designator') !== designator ||
@@ -90,6 +91,7 @@ export function verifyScopedMultiunitSample(groups: unknown, components: unknown
         if (typeof name !== 'string') throw new Error('Multiunit source pin name must be a string');
         if (physicalNumbers.has(number)) throw new Error('Multiunit physical pin numbers must be disjoint');
         physicalNumbers.add(number);
+        sourcePinNames.set(number, name);
         const compositeId = `${primitive}-${id}`;
         if (compositePinIds.has(compositeId)) throw new Error('Multiunit duplicate composed pin primitive ID');
         compositePinIds.add(compositeId);
@@ -102,7 +104,7 @@ export function verifyScopedMultiunitSample(groups: unknown, components: unknown
     if (Object.keys(pinMap).length !== physicalNumbers.size) throw new Error('Multiunit ENET pin map size differs');
     for (const number of physicalNumbers) {
       const pin = record(own(pinMap, number), 'ENET pin for source number');
-      if (own(pin, 'number') !== number || typeof own(pin, 'name') !== 'string' || typeof own(pin, 'net') !== 'string')
+      if (own(pin, 'number') !== number || typeof own(pin, 'name') !== 'string' || own(pin, 'name') !== sourcePinNames.get(number) || typeof own(pin, 'net') !== 'string')
         throw new Error('Multiunit ENET pin number, name or net is invalid');
       if (Object.hasOwn(pin, 'props')) {
         const pinProps = record(own(pin, 'props'), 'ENET pin properties');

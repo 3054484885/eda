@@ -18,7 +18,7 @@ function fixture() {
     {primitive_id:'u-b',pins:[{primitiveId:'u-b-left',pinNumber:'A1',pinName:'IO'}]},
   ];
   const entry = {props:{'Unique ID':'multi-key',Designator:'U1',Device:'device',Symbol:'symbol'},pinInfoMap:{
-    '01':{number:'01',name:'VCC as exported',net:'VCC'},
+    '01':{number:'01',name:'VCC',net:'VCC'},
     '1':{number:'1',name:'',net:''},
     A1:{number:'A1',name:'IO',net:'OUT',props:{'Pin Number':'A1'}},
   }};
@@ -58,6 +58,7 @@ const cases = [
   ['conflicting ENET symbol', ([,,,en])=>en['multi-key'].props.Symbol='other', /ENET component identity/],
   ['same ENET pin count with a different key', ([,,,en])=>{const p=en['multi-key'].pinInfoMap;p.A2=p.A1;delete p.A1;}, /ENET pin for source number/],
   ['wrong ENET pin number for the right key', ([,,,en])=>en['multi-key'].pinInfoMap.A1.number='a1', /ENET pin number, name or net/],
+  ['wrong ENET pin name for the right key', ([,,,en])=>en['multi-key'].pinInfoMap['01'].name='VCC as exported', /ENET pin number, name or net/],
   ['numeric ENET pin number', ([,,,en])=>en['multi-key'].pinInfoMap['01'].number=1, /ENET pin number, name or net/],
   ['absent ENET net in place of explicit unconnected', ([,,,en])=>delete en['multi-key'].pinInfoMap['1'].net, /ENET pin number, name or net/],
   ['contradicting ENET pin property', ([,,,en])=>en['multi-key'].pinInfoMap.A1.props['Pin Number']='A2', /Pin Number property mismatch/],
