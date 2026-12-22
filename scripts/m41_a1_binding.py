@@ -91,6 +91,9 @@ def _document_fields(document: Any) -> dict[str, Any]:
     return {key: value for key, value in fields.items() if value not in (None, "")}
 
 
+def _nonblank_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
 def _witness_independence(document: Any) -> tuple[bool, str]:
     if not isinstance(document, dict):
         return False, "witness top-level JSON value must be an object"
@@ -102,10 +105,10 @@ def _witness_independence(document: Any) -> tuple[bool, str]:
     source_id = document.get("source_id")
     marker = source if source not in (None, "", False) else producer if producer not in (None, "", False) else source_id
     context = _first(document, "observation_context", "capture_context", "generated_at", "observed_at", "command")
-    if marker in (None, "", False):
-        return False, "missing independent witness source identity"
-    if context in (None, "", False):
-        return False, "missing independent witness observation context"
+    if not _nonblank_text(marker):
+        return False, "missing or invalid independent witness source identity"
+    if not _nonblank_text(context):
+        return False, "missing or invalid independent witness observation context"
     return True, "explicit independent source and observation context present"
 
 

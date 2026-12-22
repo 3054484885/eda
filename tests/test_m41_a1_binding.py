@@ -109,6 +109,31 @@ class BindingTests(unittest.TestCase):
             self.assertEqual(result["status"], "blocked")
             self.assertTrue(any("independence unknown" in item for item in result["blockers"]))
 
+    def test_invalid_independence_markers_are_blocked(self):
+        for value in ({}, [], "   ", 7):
+            with self.subTest(value=value), tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+                folder = Path(td)
+                witness = self.witness(folder)
+                payload = json.loads(witness.read_text(encoding="utf-8"))
+                payload["independent_source"] = value
+                witness.write_text(json.dumps(payload), encoding="utf-8")
+                result = module.build_binding(str(self.inventory(folder)), [str(witness)], str(folder / "out.json"))
+                self.assertEqual(result["status"], "blocked")
+                self.assertFalse(result["witnesses"][0]["independent"])
+                self.assertTrue(any("independence unknown" in item for item in result["blockers"]))
+
+    def test_invalid_independence_contexts_are_blocked(self):
+        for value in ({}, [], "   ", 7):
+            with self.subTest(value=value), tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+                folder = Path(td)
+                witness = self.witness(folder)
+                payload = json.loads(witness.read_text(encoding="utf-8"))
+                payload["observation_context"] = value
+                witness.write_text(json.dumps(payload), encoding="utf-8")
+                result = module.build_binding(str(self.inventory(folder)), [str(witness)], str(folder / "out.json"))
+                self.assertEqual(result["status"], "blocked")
+                self.assertFalse(result["witnesses"][0]["independent"])
+                self.assertTrue(any("independence unknown" in item for item in result["blockers"]))
     def test_blocked_inventory_does_not_get_upgraded(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
             folder = Path(td)

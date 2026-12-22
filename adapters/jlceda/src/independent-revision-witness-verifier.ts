@@ -5,6 +5,10 @@ export type IndependentGateState = 'verified' | 'blocked';
 
 export interface RevisionAuthorityObservation {
   evidence_id: string;
+  run_id: string;
+  snapshot_id: string;
+  project_uuid: string;
+  root_sha256: string;
   authority: 'source-commit' | 'project-revision' | 'host-readback';
   observed_value: string;
   locator: string;
@@ -139,6 +143,18 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
       const reason = `duplicate authority evidence ${id}`;
       blockers.push(reason);
       authorityById.delete(id);
+      rejectedAuthority.set(id, {status: 'conflict', reason});
+      continue;
+    }
+    if (!nonempty(authority.run_id) || !nonempty(authority.snapshot_id) || !nonempty(authority.project_uuid) || !validSha(authority.root_sha256)) {
+      const reason = `authority evidence ${id} has invalid run/snapshot/project/root binding`;
+      blockers.push(reason);
+      rejectedAuthority.set(id, {status: 'failed', reason});
+      continue;
+    }
+    if (!run || !validSha(snap.root_sha256) || authority.run_id !== run.run_id || authority.snapshot_id !== snap.snapshot_id || authority.project_uuid !== snap.project_uuid || authority.root_sha256.toLowerCase() !== snap.root_sha256.toLowerCase()) {
+      const reason = `authority evidence ${id} binding identity mismatch`;
+      blockers.push(reason);
       rejectedAuthority.set(id, {status: 'conflict', reason});
       continue;
     }

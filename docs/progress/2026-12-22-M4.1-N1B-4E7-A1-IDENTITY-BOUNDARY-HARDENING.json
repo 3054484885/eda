@@ -7,34 +7,39 @@
   "scope": "按 M4.1 N1-B-4E 接口与验证计划修正离线 A1 候选绑定及 E4 独立 verifier 的身份格式、根摘要与逐工件运行绑定；不启动或写入 EDA，不关闭 A1/M4.1。",
   "work_completed": [
     "Python A1 候选绑定器限定项目输入和输出为 D:；拒绝重复 JSON 成员、跨 witness 拼接身份、非字符串身份及非 64 位十六进制 root_sha256。",
+    "Python A1 要求独立来源标记与观测上下文为去空白后非空字符串；空对象、空列表、空白文本及错误类型保持 blocked。",
     "TypeScript E4 verifier 将 run 与 snapshot/root 绑定，并将每个 artifact 与同次 run、snapshot、project UUID 和 root digest 逐项绑定。",
-    "畸形 snapshot root 或 artifact root 在 run 和 artifact 比较前均返回 blocked，不再因 toLowerCase 抛异常。",
-    "增加 witness 类型/摘要格式及 malformed root 失败反例，并在接口合同中明确 Python 离线候选绑定器不认证 E1 同次运行关系。"
+    "TypeScript revision authority witness 现携带 run_id、snapshot_id、project_uuid、root_sha256；在调用可信 verifier 前绑定被选 run 和 snapshot，拒绝跨 run/snapshot/project/root witness。",
+    "畸形 snapshot、artifact 与 authority root 摘要均以结构化 blocker 处理。",
+    "更新 E3 authority witness 接口合同与跨身份失败用例。"
   ],
   "problems": [
     "只读审查发现 Python 身份字段仅检查非空，格式错误值可被一致性比较接受；接口原文对同次 run 的要求没有清楚划出 Python 离线工具边界。",
     "TypeScript verifier 对 snapshot root 的初步校验失败后仍继续逐工件比较，缺失 root 会触发异常而非结构化 blocker。",
-    "本次没有真实 EDA 宿主回执可用于 E1–E5 端到端验证；AI 复审指出的逻辑问题与真实宿主验收缺口仍需分别处理。"
+    "E4 审查发现 revision authority witness 自身缺少 run/snapshot/project/root 身份，可信 verifier 可能收到跨运行的修订见证。",
+    "Python 独立性标记和采集上下文字段接受空容器、空白文本或错误类型；它们可能被误判为显式独立来源。",
+    "本次没有真实 EDA 宿主回执可用于 E1–E5 端到端验证。"
   ],
   "solutions": [
-    "对 inventory 与每条 witness 的身份字段执行独立类型检查；root_sha256 必须匹配完整 SHA-256 格式，任何不合格字段都阻断 candidate。",
-    "在 run/root 与 artifact/root 比较之前重复验证摘要格式，确保 malformed input 以 blocked 结果退出。",
-    "明确 A1 Python 工具只产生离线候选，E1 run 身份与 E2 artifact 运行绑定必须由 E4 严格 verifier 完成；没有把合成测试结果提升为宿主证据。"
+    "对 inventory、witness 与 authority witness 的身份字段执行独立类型和 SHA-256 格式检查；任何不合格输入都阻断 candidate。",
+    "在 E4 调用可信 authority verifier 前核对 witness 与所选 run、snapshot、project 和 root 的完整元组。",
+    "将 Python 独立来源与采集上下文约束为非空字符串，并补充空容器、空白文本和类型错误的失败测试。",
+    "明确 Python 工具只生成离线候选；E1/E2 同次运行回读仍须由 E4 严格验证，真实 authority 仍需宿主证据。"
   ],
   "next_goals": [
-    "完成最终定向 Python 测试、适配器构建及全量测试、阶段反馈结构检查、差异与公开范围审查。",
-    "提交本工作包并尝试推送 GitHub；只有核实远端 HEAD 后才报告发布完成。",
-    "保持 M4.1 A1/E6 blocked，直到取得真实 EPRJ3 完整快照、可信 revision authority、同次 SCH/PCB/ENET 回读、保存关闭与独立新进程重开证据。"
+    "审查本工作包代码差异与公开范围，提交并尝试推送 GitHub；只有读取远端 HEAD 才报告远端验证完成。",
+    "保持 A1/E6 blocked，直到取得真实 EPRJ3 完整快照、可信 revision authority、同次 SCH/PCB/ENET 回读、保存关闭与独立新进程重开证据。"
   ],
   "validation": [
-    "嘉立创 EDA 适配器 npm test：TypeScript 构建成功，878 项测试通过，0 失败、0 跳过；含 malformed snapshot/root 结构化阻断反例。",
-    "Python 全量 unittest：683 项通过、3 项跳过，退出码 0；之后对 inventory/witness 身份格式增加边界保护，追加后的 m41_a1_binding 定向测试 10 项通过。",
+    "嘉立创 EDA 适配器 npm test：TypeScript 构建成功，883 项测试通过，0 失败、0 跳过；包含 authority witness 跨 run、snapshot、project、root 和畸形 root 拒绝。",
+    "Python A1 定向 unittest：12 项通过；覆盖空容器、空白文本和错误类型不能把来源标记或采集上下文升级为 independent。",
+    "Python 全量 unittest：686 项通过、0 失败、3 项跳过，用时 281.215 秒；跳过项按测试框架标记保留，不能视作已执行通过。",
     "验证均为离线代码和合成测试；没有启动 EDA、修改用户工程或取得真实宿主验收证据。"
   ],
   "remaining_limits": [
     "A1/E6 仍 blocked；没有证明真实 EDA 同次运行、独立修订 authority、完整工程覆盖、保存关闭重开或 E1–E5 闭环。",
-    "测试通过不证明器件/电路正确、SCH/PCB 可迁移、DRC/DFM 通过、仿真成立、AI 准确率或工业认证。",
-    "尚未推送或验证本工作包远端提交；GitHub 发布状态待完成。"
+    "离线单元测试不证明器件/电路正确、SCH/PCB 可迁移、DRC/DFM 通过、仿真成立、AI 准确率或工业认证。",
+    "GitHub 推送与远端 HEAD 核验待完成；当前工作仍为离线代码与合同修复。"
   ],
   "research_basis": [
     "DocEDA 的来源分层与关联思想用于保留 snapshot、root、revision 和 artifact 边界；本工作没有实现文档/电路识别。",

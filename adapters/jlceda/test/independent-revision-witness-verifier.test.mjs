@@ -19,7 +19,7 @@ const base = () => {
     .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   return {
     snapshot: { snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), inventory_sha256: sha(JSON.stringify(inventory)), inventory },
-    authority: [{ evidence_id: 'auth-1', authority: 'host-readback', observed_value: 'rev-1', locator: 'host/revision', verification_state: 'observed' }],
+    authority: [{ evidence_id: 'auth-1', run_id: 'run-1', snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), authority: 'host-readback', observed_value: 'rev-1', locator: 'host/revision', verification_state: 'observed' }],
     artifacts: [...sourceArtifacts, artifact('enet', 'page.enet', 'netlist')],
     runs: [{ run_id: 'run-1', snapshot_id: 'snap-1', project_uuid: 'project-1', root_sha256: sha('root'), host_session_id: 'session-1' }],
     expected_run_id: 'run-1'
@@ -86,7 +86,7 @@ test('caller supplied authority is not an independent verifier result', () => {
 
 test('every referenced authority observation must be independently verified', () => {
   const input = base();
-  input.authority.push({ evidence_id: 'auth-2', authority: 'project-revision', observed_value: 'rev-1', locator: 'project/revision', verification_state: 'observed' });
+  input.authority.push({ ...input.authority[0], evidence_id: 'auth-2', authority: 'project-revision', locator: 'project/revision' });
   input.artifacts.find((observation) => observation.kind === 'enet').authority_evidence_id = 'auth-2';
   const result = verifyIndependentRevisionWitness(input, { verify: (observation) => observation.evidence_id === 'auth-1' ? { status: 'verified', reason: 'ok' } : { status: 'unknown', reason: 'second authority unavailable' } });
   assert.equal(result.state, 'blocked');
@@ -155,6 +155,35 @@ test('artifact readback from another run is rejected', () => {
   assert.ok(result.blockers.some((item) => item.includes('artifact binding identity mismatch')));
 });
 
+for (const [field, value] of [
+  ['run_id', 'run-other'],
+  ['snapshot_id', 'snap-other'],
+  ['project_uuid', 'project-other'],
+  ['root_sha256', sha('other root')]
+]) {
+  test(`revision authority witness with mismatched ${field} is rejected before trusted verification`, () => {
+    const input = base();
+    input.authority[0][field] = value;
+    let calls = 0;
+    const verifier = { verify: () => { calls++; return {status: 'verified', reason: 'test double only'}; } };
+    const result = verifyIndependentRevisionWitness(input, verifier);
+    assert.equal(result.state, 'blocked');
+    assert.equal(result.checks.authority, false);
+    assert.equal(result.statuses['authority:auth-1'], 'conflict');
+    assert.equal(calls, 0);
+  });
+}
+
+test('revision authority witness with malformed root digest is rejected before trusted verification', () => {
+  const input = base();
+  input.authority[0].root_sha256 = 'invalid';
+  let calls = 0;
+  const result = verifyIndependentRevisionWitness(input, { verify: () => { calls++; return {status: 'verified', reason: 'test double only'}; } });
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.checks.authority, false);
+  assert.equal(result.statuses['authority:auth-1'], 'failed');
+  assert.equal(calls, 0);
+});
 test('source artifact bytes must match the frozen inventory even with a verified revision', () => {
   const input = base();
   input.artifacts[0].sha256 = sha('other project bytes');
