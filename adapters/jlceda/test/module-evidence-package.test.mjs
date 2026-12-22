@@ -6,7 +6,7 @@ import {prepareModulePorts} from '../build/source-module-ports.js';
 const shaA='a'.repeat(64), shaB='b'.repeat(64);
 const source=(hash=shaA,id='atom')=>({path:'sch/Schematic1/P1.esch2',sha256:hash,document_uuid:'page-1',document_type:'SCH_PAGE',line:10,atom_id:id});
 const pinPointer=(component,number)=>`/components/exp-${component}/pinInfoMap/${number}`;
-const knownSnapshot={snapshot_id:'snap-1',root_sha256:'c'.repeat(64),revision:'commit:abc123'};
+const knownSnapshot={snapshot_id:'snap-1',root_sha256:'c'.repeat(64),revision:'commit:abc123',identity_scope:'complete-project'};
 function fixture({componentIds=['R1','U1'],pins=['1','1','2'],nets=['internal-net-candidate','boundary-port-candidate'],candidateHash=shaA,netlistHash=shaA,snapshot=knownSnapshot,candidateComponents=componentIds}={}){
  const components=componentIds.map(id=>({atom:{id},source:source(netlistHash,id)}));
  const netName=i=>i<2?'N_INT':'N_BOUNDARY';
@@ -28,7 +28,7 @@ function fixture({componentIds=['R1','U1'],pins=['1','1','2'],nets=['internal-ne
  const candidate={schema_version:1,kind:'jlceda-source-module-candidate-discovery',source_snapshot:structuredClone(knownSnapshot),selection:{page_uuid:'page-1',component_ids:componentIds},candidates:[{candidate_id:'candidate-1',selection:{page_uuid:'page-1',component_ids:candidateComponents},components:candidateRows}],conflicts:[],unknowns:[]};
  const netlist={schema_version:1,kind:'jlceda-source-module-netlist-candidates',source_snapshot:structuredClone(knownSnapshot),module:{selection:{page_uuid:'page-1',component_ids:componentIds},components,package_candidates:{components:[]},summary:{}},selections,pin_mappings:pinMappings,export_subgraph:{nets:graphNets,unconnected_pins:[]},export_source:{sha256:shaB,provenance:'caller-supplied-not-authenticated',freshness:'not-verified'},summary:{},conflicts:[],unknowns:[]};
  const ports={...structuredClone(prepareModulePorts(netlist)),source_snapshot:structuredClone(knownSnapshot)};
- return {source_snapshot:structuredClone(snapshot),candidate,netlist,ports};
+ return {identity_scope:'complete-project',source_snapshot:structuredClone(snapshot),candidate,netlist,ports};
 }
 const has=(result,code)=>result.blockers.some((b)=>b.code===code);
 
@@ -85,6 +85,62 @@ test('missing or malformed snapshot id, root hash, and revision are blocked',()=
   const result=compileModuleEvidencePackage(fixture({snapshot:source_snapshot}));
   assert.equal(result.state,'blocked');
   assert.ok(has(result,'invalid-source-snapshot-identity'));
+ }
+});
+
+test('only complete-project identity_scope is accepted at every source location',()=>{
+ const locations=[
+  {path:'/identity_scope',apply:(input,value)=>input.identity_scope=value},
+  {path:'/source_snapshot/identity_scope',apply:(input,value)=>input.source_snapshot.identity_scope=value},
+  {path:'/evidence/candidate/source_snapshot/identity_scope',apply:(input,value)=>input.candidate.source_snapshot.identity_scope=value},
+  {path:'/evidence/netlist/source_snapshot/identity_scope',apply:(input,value)=>input.netlist.source_snapshot.identity_scope=value},
+  {path:'/evidence/ports/source_snapshot/identity_scope',apply:(input,value)=>input.ports.source_snapshot.identity_scope=value},
+ ];
+ for(const {path,apply} of locations){
+  for(const value of ['single-source-document','target-library','unrecognized-scope',null]){
+   const input=fixture();
+   apply(input,value);
+   const result=compileModuleEvidencePackage(input);
+   assert.equal(result.state,'blocked',`${path}=${value}`);
+   assert.ok(result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+  }
+  const input=fixture();
+  apply(input,'complete-project');
+  const result=compileModuleEvidencePackage(input);
+  assert.ok(!result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+ }
+});
+
+test('missing identity_scope is blocked at every source location',()=>{
+ const locations=[
+  {path:'/identity_scope',apply:input=>delete input.identity_scope},
+  {path:'/source_snapshot/identity_scope',apply:input=>delete input.source_snapshot.identity_scope},
+  {path:'/evidence/candidate/source_snapshot/identity_scope',apply:input=>delete input.candidate.source_snapshot.identity_scope},
+  {path:'/evidence/netlist/source_snapshot/identity_scope',apply:input=>delete input.netlist.source_snapshot.identity_scope},
+  {path:'/evidence/ports/source_snapshot/identity_scope',apply:input=>delete input.ports.source_snapshot.identity_scope},
+ ];
+ for(const {path,apply} of locations){
+  const input=fixture();
+  apply(input);
+  const result=compileModuleEvidencePackage(input);
+  assert.equal(result.state,'blocked',path);
+  assert.ok(result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
+ }
+});
+
+test('single-document content identity remains blocked',()=>{
+ for(const [path,apply] of [
+  ['/source_snapshot/identity_kind',input=>input.source_snapshot.identity_kind='source-document-content'],
+  ['/evidence/candidate/source_snapshot/identity_kind',input=>input.candidate.source_snapshot.identity_kind='source-document-content'],
+  ['/evidence/netlist/source_snapshot/identity_kind',input=>input.netlist.source_snapshot.identity_kind='source-document-content'],
+  ['/evidence/ports/source_snapshot/identity_kind',input=>input.ports.source_snapshot.identity_kind='source-document-content'],
+  ['/identity_kind',input=>input.identity_kind='source-document-content'],
+ ]){
+  const input=fixture();
+  apply(input);
+  const result=compileModuleEvidencePackage(input);
+  assert.equal(result.state,'blocked',path);
+  assert.ok(result.blockers.some(b=>b.code==='source-identity-not-complete-project'&&b.path===path),JSON.stringify(result.blockers));
  }
 });
 

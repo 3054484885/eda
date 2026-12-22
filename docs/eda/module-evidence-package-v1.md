@@ -17,6 +17,8 @@
 
 三个观察各自的 `source_snapshot` 必须与包的 `snapshot_id`、`root_sha256`、`revision` 精确一致。缺少身份或有错配会形成可追溯的阻塞原因。一致声明只说明 JSON 中的值相符。`bind_project_observation.py` 可重算完整工程目录的字节清单和既有观察绑定；现有回执不认证另外传入的 ENET 是否出自该快照的同一修订。当前编译入口保留 `source-export-revision-unverified` 作为阻塞原因。
 
+证据包本身及 candidate/netlist/ports 的每个 `source_snapshot` 都必须显式声明 `identity_scope: "complete-project"`。缺失或其他值均产生 `source-identity-not-complete-project` 阻塞项，并将 JSON Pointer 指向对应字段（例如 `/evidence/netlist/source_snapshot/identity_scope`）。若同时声明 `identity_kind: "source-document-content"`，也单独阻塞。单个原理图/文档的内容哈希只能证明该文档内容身份，不能替代 EPRJ3 工程根身份，也不能代表其同级源文件；候选、网表和端口原始观察仍逐字保留在 `evidence` 中供审查。
+
 ## 门禁
 
 端口观察与 `export_subgraph.nets` 按原样网名逐一对应。每条网检查导出端点全集、所选器件端点和外部端点，以及选中端点与来源脚映射的对应关系。根据实际观察到的外部端点决定内部网或边界候选；重复、遗漏、错网和分类不一致都产生定位明确的阻塞原因。空网或未观察到的端点不能推断为明确 NC。核对也包括导出摘要与逐脚 ENET 指针；同名重复行及共享同一端点的所有网均从派生网表隔离。明确名称冲突、未解析项和导出未连接而 NC 意图未知的项分别记录。原始观察保留在 `evidence`，可回查被拒绝的分类和端点。
