@@ -64,6 +64,36 @@ def valid_enet_identity(value: Any) -> bool:
         and size >= 0
     )
 
+_RUN_ID_KEYS = ("run_id", "supervisor_run_id")
+
+
+def declared_run_identity(value: Any) -> tuple[str, ...]:
+    """Return explicit run identity values without inventing an identity."""
+    if not isinstance(value, dict):
+        return ()
+    identities: list[str] = []
+    for key in _RUN_ID_KEYS:
+        raw = value.get(key)
+        if isinstance(raw, str) and raw.strip():
+            identities.append(raw)
+    return tuple(identities)
+
+
+def compatible_run_scope(named_sidecars: list[tuple[str, Any]]) -> tuple[str, str]:
+    """Require one explicit, consistent run identity on every paired sidecar."""
+    declared = [(name, declared_run_identity(value)) for name, value in named_sidecars]
+    missing = [name for name, identities in declared if not identities]
+    values = {identity for _, identities in declared for identity in identities}
+    contradictory = [name for name, identities in declared if len(set(identities)) > 1]
+    if contradictory or len(values) > 1:
+        detail = contradictory or [name for name, identities in declared if any(identity not in values for identity in identities)]
+        return "mismatch", f"sidecars declare different run identities: {', '.join(detail)}"
+    if missing:
+        return "unknown", f"run identity missing from: {', '.join(missing)}"
+    if not values:
+        return "unknown", "no explicit run identity was supplied"
+    return "consistent", f"shared run identity={next(iter(values))}"
+
 def unknown_denominator(reason: str) -> dict[str, Any]:
     """Represent an unavailable count without converting missing evidence to zero."""
     return {
@@ -163,14 +193,22 @@ def audit(run_dir: Path) -> dict[str, Any]:
     host_enet = object_field(host_observation, "enet")
     scoped_enet = object_field(scoped, "enet")
     host_readback = host.get("state") == "blocked" and valid_enet_identity(host_enet)
+    pairing_scope, pairing_scope_reason = compatible_run_scope([
+        ("supervisor-result.json", supervisor),
+        ("host-export-result.json", host),
+        ("scoped-export-verification.json", scoped),
+    ])
     scoped_pairing = (
-        scoped.get("status") == "scoped-export-consistent"
+        pairing_scope == "consistent"
+        and scoped.get("status") == "scoped-export-consistent"
         and valid_enet_identity(host_enet)
         and valid_enet_identity(scoped_enet)
         and host_enet.get("sha256") == scoped_enet.get("sha256")
         and host_enet.get("bytes") == scoped_enet.get("bytes")
         and unchanged
     )
+    if pairing_scope == "mismatch":
+        blockers.append("cross-run-evidence-mismatch")
     # This projection has no independent EPRJ3 binding verifier. A producer-supplied
     # "verified" field is data, not authority, so complete binding remains unknown.
     complete_binding = False
@@ -202,7 +240,7 @@ def audit(run_dir: Path) -> dict[str, Any]:
             "E1_supervised_run": {"status": status(exited), "basis": "lifecycle-observation" if exited else "missing lifecycle evidence"},
             "E2_scoped_readback": {"status": status(host_readback), "basis": "host ENET SHA-256 and byte count" if host_readback else "missing or malformed host ENET identity"},
             "E3_revision_authority": {"status": status(revision_observed, unknown=True), "basis": "independent revision witness" if revision_observed else "revision witness unavailable"},
-            "E4_scoped_pairing": {"status": status(scoped_pairing, unknown=True), "basis": "scoped verifier status and matching ENET digest/size" if scoped_pairing else "scoped verifier missing, unsuccessful, or mismatched"},
+            "E4_scoped_pairing": {"status": status(scoped_pairing, unknown=True), "basis": "scoped verifier status, matching ENET digest/size, and compatible run scope" if scoped_pairing else "scoped verifier missing, unsuccessful, mismatched, or from a different run"},
             "E4_binding_integrity": {"status": status(complete_binding, unknown=True), "basis": "independently verified complete EPRJ3 binding receipt" if complete_binding else "complete engineering binding not independently proven"},
             "E5_fresh_reopen": {"status": status(replay_complete, unknown=True), "basis": "fresh process save-close-reopen receipt" if replay_complete else "historical consistency only"},
             "E6_reporting": {"status": "observed", "basis": "offline audit projection"},
@@ -212,10 +250,12 @@ def audit(run_dir: Path) -> dict[str, Any]:
         "invalid_inputs": invalid_inputs,
         "invalid_fields": sorted(invalid_fields),
         "project_bytes_unchanged": unchanged,
+        "evidence_scope": {"state": pairing_scope, "basis": pairing_scope_reason},
         "blockers": sorted(set(blockers + (["no-independent-revision-receipt"] if not revision_observed else []) + (["fresh-reopen-not-observed"] if not replay_complete else []))),
         "e5_denominators": e5_accounting(),
         "limits": [
             "This projection does not authenticate the EDA host or create revision authority.",
+        "Scoped pairing requires one explicit shared run ID on supervisor, host, and scoped-verifier sidecars; missing IDs do not establish same-run scope.",
             "A paired ENET observation does not prove a complete EPRJ3 snapshot or engineering correctness.",
             "Unit tests validate the projection contract, not EDA behavior or AI accuracy.",
         ],

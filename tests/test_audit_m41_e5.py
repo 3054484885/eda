@@ -3,10 +3,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.audit_m41_e5 import audit
+from scripts.audit_m41_e5 import audit, declared_run_identity
 
 
 class M41AuditProjectionTests(unittest.TestCase):
+    def test_run_identity_accepts_only_nonblank_strings(self):
+        self.assertEqual(declared_run_identity({"run_id": "run-a"}), ("run-a",))
+        for value in ("", "   ", 1, True, None):
+            with self.subTest(value=value):
+                self.assertEqual(declared_run_identity({"run_id": value}), ())
+
     def test_paired_readback_stays_blocked_and_denominators_remain_unknown(self):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
             root = Path(directory)
@@ -20,7 +26,8 @@ class M41AuditProjectionTests(unittest.TestCase):
         self.assertEqual(result["gates"]["E1_supervised_run"]["status"], "observed")
         self.assertEqual(result["gates"]["E3_revision_authority"]["status"], "unknown")
         self.assertEqual(result["gates"]["E5_fresh_reopen"]["status"], "unknown")
-        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "observed")
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
+        self.assertEqual(result["evidence_scope"]["state"], "unknown")
         self.assertEqual(result["gates"]["E4_binding_integrity"]["status"], "unknown")
         self.assertIn("complete-engineering-binding-not-proven", result["blockers"])
         self.assertIn("run-revision-missing", result["blockers"])
@@ -181,6 +188,143 @@ class M41AuditProjectionTests(unittest.TestCase):
         self.assertIsNone(result["e5_denominators"]["real_host_runs"]["denominator"])
         self.assertIsNone(result["e5_denominators"]["execution_accounting"]["pin_net"]["not_executed_count"])
 
+    def test_scoped_pairing_requires_shared_explicit_run_identity(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "run_id": "run-a", "project_bytes_unchanged": True
+            }), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({
+                "run_id": "run-a", "state": "blocked", "observation": {
+                    "enet": {"sha256": "a" * 64, "bytes": 10}
+                }
+            }), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({
+                "run_id": "run-a", "status": "scoped-export-consistent",
+                "enet": {"sha256": "a" * 64, "bytes": 10}
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E2_scoped_readback"]["status"], "observed")
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "observed")
+        self.assertEqual(result["evidence_scope"]["state"], "consistent")
+
+    def test_supervisor_run_id_alias_matches_canonical_run_identity(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            root = Path(directory)
+            run_id = "run-alias"
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "supervisor_run_id": run_id, "project_bytes_unchanged": True
+            }), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({
+                "run_id": run_id, "state": "blocked", "observation": {
+                    "enet": {"sha256": "a" * 64, "bytes": 10}
+                }
+            }), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({
+                "supervisor_run_id": run_id, "status": "scoped-export-consistent",
+                "enet": {"sha256": "a" * 64, "bytes": 10}
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "observed")
+        self.assertEqual(result["evidence_scope"]["state"], "consistent")
+    def test_scoped_pairing_requires_identity_from_every_sidecar(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "project_bytes_unchanged": True
+            }), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({
+                "run_id": "run-a", "state": "blocked", "observation": {
+                    "enet": {"sha256": "a" * 64, "bytes": 10}
+                }
+            }), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({
+                "status": "scoped-export-consistent",
+                "enet": {"sha256": "a" * 64, "bytes": 10}
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E2_scoped_readback"]["status"], "observed")
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
+        self.assertEqual(result["evidence_scope"]["state"], "unknown")
+
+    def test_session_identity_does_not_substitute_for_run_identity(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "session_id": "session-a", "project_bytes_unchanged": True
+            }), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({
+                "session_id": "session-a", "state": "blocked", "observation": {
+                    "enet": {"sha256": "a" * 64, "bytes": 10}
+                }
+            }), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({
+                "session_id": "session-a", "status": "scoped-export-consistent",
+                "enet": {"sha256": "a" * 64, "bytes": 10}
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
+        self.assertEqual(result["evidence_scope"]["state"], "unknown")
+        self.assertIn("run identity missing from", result["evidence_scope"]["basis"])
+
+    def test_scoped_pairing_rejects_cross_run_sidecars(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "run_id": "run-a", "project_bytes_unchanged": True
+            }), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({
+                "run_id": "run-a", "state": "blocked",
+                "observation": {"enet": {"sha256": "a" * 64, "bytes": 10}}
+            }), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({
+                "run_id": "run-b", "status": "scoped-export-consistent",
+                "enet": {"sha256": "a" * 64, "bytes": 10}
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E2_scoped_readback"]["status"], "observed")
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
+        self.assertEqual(result["evidence_scope"]["state"], "mismatch")
+        self.assertIn("cross-run-evidence-mismatch", result["blockers"])
+
+    def test_enet_match_does_not_promote_schematic_pcb_or_full_coverage(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            root = Path(directory)
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "run_id": "run-c", "project_bytes_unchanged": True,
+                "coverage_matrix": [
+                    {"kind": "schematic_page", "expected_count": 2, "observed_count": 2},
+                    {"kind": "pcb_page", "expected_count": 2, "observed_count": 2},
+                ]
+            }), encoding="utf-8")
+            (root / "host-export-result.json").write_text(json.dumps({
+                "run_id": "run-c", "state": "blocked", "observation": {
+                    "enet": {"sha256": "a" * 64, "bytes": 10},
+                    "binding": {"state": "independently-verified-complete"}
+                }
+            }), encoding="utf-8")
+            (root / "scoped-export-verification.json").write_text(json.dumps({
+                "run_id": "run-c", "status": "scoped-export-consistent",
+                "enet": {"sha256": "a" * 64, "bytes": 10},
+                "coverage_matrix": [
+                    {"kind": "schematic_page", "observed_count": 2},
+                    {"kind": "pcb_page", "observed_count": 2},
+                ]
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "observed")
+        self.assertEqual(result["gates"]["E4_binding_integrity"]["status"], "unknown")
+        self.assertEqual(result["e5_denominators"]["basis_state"], "unknown")
+        self.assertTrue(all(row["observed_count"] is None for row in result["e5_denominators"]["coverage_matrix"]))
+
+    def test_missing_execution_receipt_is_unknown_not_not_executed(self):
+        with tempfile.TemporaryDirectory(dir="D:/eda agent/.runtime") as directory:
+            result = audit(Path(directory))
+        for name, accounting in result["e5_denominators"]["execution_accounting"].items():
+            with self.subTest(check=name):
+                self.assertEqual(accounting["state"], "unknown")
+                self.assertIsNone(accounting["executed_count"])
+                self.assertIsNone(accounting["not_executed_count"])
 
 if __name__ == "__main__":
     unittest.main()
