@@ -79,17 +79,12 @@ def _first(mapping: dict[str, Any], *keys: str) -> Any:
 def _document_fields(document: Any) -> dict[str, Any]:
     if not isinstance(document, dict):
         return {}
-    snapshot = document.get("snapshot") if isinstance(document.get("snapshot"), dict) else {}
-    project = document.get("project") if isinstance(document.get("project"), dict) else {}
-    source = document.get("source") if isinstance(document.get("source"), dict) else {}
-    fields = {
-        "snapshot_id": _first(document, "snapshot_id", "snapshotId", "source_snapshot_id") or _first(snapshot, "snapshot_id", "snapshotId", "record_id", "recordId"),
-        "root_sha256": _first(document, "root_sha256", "root_hash", "rootHash") or _first(snapshot, "root_sha256", "root_hash", "rootHash", "archive_inventory_sha256"),
-        "revision": _first(document, "revision", "source_revision", "generated_revision") or _first(source, "source_revision", "revision") or _first(project, "revision"),
-        "project_uuid": _first(document, "project_uuid", "projectUuid", "uuid") or _first(project, "project_uuid", "projectUuid", "uuid"),
-    }
-    return {key: value for key, value in fields.items() if value not in (None, "")}
-
+    # A1's offline witness envelope is separate from the actual EDA producer's
+    # jlceda-source-revision-witness contract. It can support candidate comparison
+    # only; it never grants strict-gate authority.
+    if document.get("kind") != "m41-a1-revision-witness" or document.get("schema_version") != 1:
+        return {}
+    return {field: document[field] for field in REQUIRED_FIELDS if field in document and document[field] not in (None, "")}
 
 def _nonblank_text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
@@ -97,6 +92,8 @@ def _nonblank_text(value: Any) -> bool:
 def _witness_independence(document: Any) -> tuple[bool, str]:
     if not isinstance(document, dict):
         return False, "witness top-level JSON value must be an object"
+    if document.get("kind") != "m41-a1-revision-witness" or document.get("schema_version") != 1:
+        return False, "unsupported or unversioned M4.1 A1 revision witness envelope"
     # These markers identify provenance, but are intentionally not trusted as
     # engineering validation. A caller must provide one explicit independent
     # producer/source identity and a non-empty observation context.
@@ -128,10 +125,10 @@ def _receipt(path: Path, role: str) -> dict[str, Any]:
         return entry
     entry.update({"state": "present", "status": "unknown", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
     if parse_error:
-        entry.update({"status": "unknown", "parse_error": parse_error})
+        entry.update({"state": "blocked", "status": "blocked", "parse_error": parse_error})
         return entry
     if not isinstance(document, dict):
-        entry.update({"status": "unknown", "parse_error": "top-level JSON value must be an object"})
+        entry.update({"state": "blocked", "status": "blocked", "parse_error": "top-level JSON value must be an object"})
         return entry
     entry["document"] = _document_fields(document)
     entry["_raw_document"] = document
@@ -173,6 +170,8 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
         if not isinstance(entry, dict) or entry.get("state") != "present":
             continue
         fields = entry.get("document") if isinstance(entry.get("document"), dict) else {}
+        if entry.get("type") != "observation" or fields.get("kind") != "jlceda-source-project-observation":
+            continue
         for field in REQUIRED_FIELDS:
             if fields.get(field) not in (None, ""):
                 identity_values[field].append(fields[field])
@@ -249,6 +248,10 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
         "ambiguous": ambiguous,
         "conflicts": conflicts,
         "blockers": sorted(set(blockers)),
+        "strict_gate": {
+            "eligible": False,
+            "reason": "trusted independent revision authority verifier is unavailable; this offline match remains candidate-only",
+        },
         "limits": [
             "同名文件、UUID、SHA-256 或字段相似不能独立证明同一项目修订。",
             "candidate 绑定不等于 reviewed、engineering_verified 或 validated。",

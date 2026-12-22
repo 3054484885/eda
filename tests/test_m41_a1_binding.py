@@ -27,13 +27,15 @@ class BindingTests(unittest.TestCase):
     def inventory(self, folder: Path, status="candidate", **overrides) -> Path:
         fields = dict(self.identity)
         fields.update(overrides)
-        entries = [{"type": "intake", "state": "present", "document": fields}]
+        fields.update({"kind": "jlceda-source-project-observation", "schema_version": 1})
+        entries = [{"type": "observation", "state": "present", "document": fields}]
         return self.write(folder, "inventory.json", {"kind": "m41-a1-input-inventory", "status": status, "inputs": entries})
 
     def witness(self, folder: Path, name="witness.json", **overrides) -> Path:
         fields = dict(self.identity)
         fields.update(overrides)
-        fields.update({"independent_source": "host-readback", "observation_context": "capture-001"})
+        fields.update({"kind": "m41-a1-revision-witness", "schema_version": 1,
+                       "independent_source": "host-readback", "observation_context": "capture-001"})
         return self.write(folder, name, fields)
 
     def test_matching_independent_witness_is_candidate_only(self):
@@ -43,6 +45,38 @@ class BindingTests(unittest.TestCase):
             self.assertEqual(result["status"], "candidate")
             self.assertEqual(result["comparisons"]["result"], "match")
             self.assertNotEqual(result["status"], "validated")
+
+    def test_real_source_project_observation_shape_does_not_invent_snapshot_identity(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            observation = {
+                "schema_version": 1,
+                "kind": "jlceda-source-project-observation",
+                "inventory": [{"path": "project.json", "bytes": 10, "sha256": "a" * 64}],
+                "revision_witness": {
+                    "kind": "jlceda-source-revision-witness",
+                    "source_snapshot_id": "source-snapshot-1",
+                    "project_uuid": "project-1",
+                    "revision": {"state": "unknown", "values": [], "verification": "not-run"},
+                },
+            }
+            inventory = self.write(folder, "inventory.json", {
+                "kind": "m41-a1-input-inventory", "status": "candidate",
+                "inputs": [{"type": "observation", "state": "present",
+                            "document": module._document_fields(observation)}],
+            })
+            result = module.build_binding(str(inventory), [str(self.witness(folder))], str(folder / "out.json"))
+            self.assertEqual(result["status"], "blocked")
+            self.assertTrue(any("missing inventory identity" in item for item in result["blockers"]))
+
+    def test_unversioned_witness_cannot_supply_identity(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            witness = self.write(folder, "witness.json", {
+                **self.identity, "independent_source": "claimed", "observation_context": "capture-1"})
+            result = module.build_binding(str(self.inventory(folder)), [str(witness)], str(folder / "out.json"))
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(result["comparisons"]["result"], "unknown")
 
     def test_missing_witness_is_blocked(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
@@ -97,10 +131,12 @@ class BindingTests(unittest.TestCase):
             folder = Path(td)
             inventory = self.inventory(folder)
             witness_a = self.write(folder, "witness-a.json", {
+                "kind": "m41-a1-revision-witness", "schema_version": 1,
                 "snapshot_id": "snap-1", "root_sha256": "a" * 64,
                 "independent_source": "source-a", "observation_context": "capture-001",
             })
             witness_b = self.write(folder, "witness-b.json", {
+                "kind": "m41-a1-revision-witness", "schema_version": 1,
                 "revision": "rev-1", "project_uuid": "proj-1",
                 "independent_source": "source-b", "observation_context": "capture-002",
             })

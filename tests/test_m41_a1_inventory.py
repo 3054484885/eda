@@ -56,7 +56,20 @@ class M41A1InventoryTests(unittest.TestCase):
             self.assertEqual(result["conflicts"], [])
             self.assertEqual(result["inputs"][0]["state"], "present")
             self.assertRegex(result["inputs"][0]["sha256"], r"^[0-9a-f]{64}$")
-            self.assertEqual(result["inputs"][0]["document"]["snapshot_id"], "snap-1")
+            self.assertEqual(result["inputs"][0]["document"]["record_id"], "snap-1")
+            self.assertNotIn("snapshot_id", result["inputs"][0]["document"])
+
+    def test_duplicate_json_members_block_the_receipt(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            path = folder / "bad.json"
+            path.write_text('{"kind":"module-candidate","record_id":"first","record_id":"second"}', encoding="utf-8")
+            result = module.build_inventory({"intake": [], "observation": [], "binding": [],
+                                             "candidate": [str(path)], "netlist": []})
+            entry = result["inputs"][0]
+            self.assertEqual(entry["state"], "blocked")
+            self.assertIn("duplicate JSON member", entry["parse_error"])
+            self.assertTrue(any("blocked input" in item for item in result["blockers"]))
 
     def test_inventory_identity_and_digest_use_the_same_read_bytes(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:

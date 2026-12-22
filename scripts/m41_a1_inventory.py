@@ -52,9 +52,17 @@ def _sha256(path: Path) -> str:
 
 
 def _read_json(data: bytes) -> tuple[Any | None, str | None]:
+    def unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON member: {key}")
+            result[key] = value
+        return result
+
     try:
-        return json.loads(data.decode("utf-8-sig")), None
-    except (UnicodeError, json.JSONDecodeError) as exc:
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique_members), None
+    except (UnicodeError, ValueError) as exc:
         return None, f"{type(exc).__name__}: {exc}"
 
 def _first(mapping: dict[str, Any], *keys: str) -> Any:
@@ -88,55 +96,62 @@ def _extract(document: Any, kind: str) -> dict[str, Any]:
     project = document.get("project") if isinstance(document.get("project"), dict) else {}
     source = document.get("source") if isinstance(document.get("source"), dict) else {}
     coverage = document.get("coverage") if isinstance(document.get("coverage"), dict) else {}
-    summary = document.get("summary") if isinstance(document.get("summary"), dict) else {}
     out: dict[str, Any] = {"kind": document.get("kind"), "profile_id": document.get("profile_id")}
     if kind == "intake":
+        # Intake archive metadata has its own meanings. Keep it visible, but do
+        # not promote archive inventory digests or source declarations to the
+        # M4.1 complete-project identity tuple.
         out.update({
-            "record_id": _first(snapshot, "record_id", "recordId"),
-            "snapshot_id": _first(snapshot, "snapshot_id", "snapshotId", "record_id"),
-            "root_sha256": _first(snapshot, "root_sha256", "root_hash", "rootHash", "archive_inventory_sha256"),
-            "revision": _first(source, "source_revision", "revision") or _first(project, "revision"),
-            "project_uuid": _first(project, "project_uuid", "projectUuid", "uuid"),
-            "manifest_path": _first(project, "manifest_path", "manifestPath"),
-            "inventory_state": _first(snapshot, "inventory_state", "coverage") or "complete" if snapshot else "unknown",
+            "record_id": snapshot.get("record_id"),
+            "archive_inventory_sha256": snapshot.get("archive_inventory_sha256"),
+            "source_revision": source.get("source_revision"),
+            "project_uuid": project.get("project_uuid"),
+            "manifest_path": project.get("manifest_path"),
+            "inventory_state": snapshot.get("inventory_state", "unknown"),
         })
     elif kind == "observation":
-        out.update({
-            "record_id": _first(document, "record_id", "recordId", "observation_id", "observationId"),
-            "snapshot_id": _first(document, "snapshot_id", "snapshotId", "source_snapshot_id"),
-            "root_sha256": _first(document, "root_sha256", "root_hash", "rootHash"),
-            "revision": _first(document, "revision", "source_revision", "generated_revision"),
-            "project_uuid": _first(document, "project_uuid", "projectUuid"),
-            "inventory_state": _first(document, "inventory_state") or _first(coverage, "inventory_state", "state"),
-            "bound_documents": _first(document, "bound_documents", "reported_bound_documents"),
-        })
+        # Only the strict full-project producer can supply project tuple fields.
+        # Scoped, diagnostic, and local PCB-context reports remain descriptive.
+        if document.get("kind") == "jlceda-source-project-observation":
+            out.update({
+                "record_id": document.get("record_id"),
+                "snapshot_id": document.get("snapshot_id"),
+                "root_sha256": document.get("root_sha256"),
+                "revision": document.get("revision"),
+                "project_uuid": document.get("project_uuid"),
+                "inventory_state": document.get("inventory_state", coverage.get("inventory_state")),
+                "bound_documents": document.get("bound_documents"),
+            })
+        else:
+            out["identity_scope"] = "not-eligible-complete-project"
     elif kind == "binding":
         observation = document.get("observation") if isinstance(document.get("observation"), dict) else {}
         out.update({
-            "record_id": _first(document, "binding_id", "record_id", "recordId"),
-            "snapshot_id": _first(document, "snapshot_record_id", "snapshot_id", "snapshotId"),
-            "root_sha256": _first(document, "root_sha256", "root_hash", "rootHash"),
-            "revision": _first(document, "revision", "source_revision"),
-            "project_uuid": _first(document, "project_uuid", "projectUuid"),
-            "observation_path": _first(observation, "path", "observation_path"),
-            "inventory_match": _first(coverage, "inventory_match") if coverage else document.get("inventory_match"),
+            "record_id": document.get("binding_id"),
+            "snapshot_record_id": document.get("snapshot_record_id"),
+            "root_sha256": document.get("root_sha256"),
+            "revision": document.get("revision"),
+            "project_uuid": document.get("project_uuid"),
+            "observation_path": observation.get("path"),
+            "inventory_match": coverage.get("inventory_match"),
         })
     elif kind in {"candidate", "netlist"}:
+        # Preserve only exact field names. source_snapshot_id, generated_revision,
+        # page_uuid and content_sha256 have different scopes and stay separate.
         out.update({
-            "record_id": _first(document, "record_id", "recordId", "candidate_record_id", "candidate_id", "module_id", "netlist_id"),
-            "snapshot_id": _first(document, "snapshot_id", "snapshotId", "source_snapshot_id"),
-            "root_sha256": _first(document, "root_sha256", "root_hash", "rootHash"),
-            "revision": _first(document, "revision", "source_revision", "generated_revision"),
-            "project_uuid": _first(document, "project_uuid", "projectUuid"),
-            "board_uuid": _first(document, "board_uuid", "boardUuid", "board"),
-            "source_document_uuid": _first(document, "source_document_uuid", "sourceDocumentUuid", "page_uuid"),
-            "export_sha256": _first(document, "export_sha256", "enet_sha256", "source_hash", "content_sha256"),
-            "producer_context": _first(document, "producer_context", "producer", "runtime_context"),
-            "inventory_state": _first(document, "inventory_state") or _first(coverage, "inventory_state", "state"),
-            "electrical_state": _first(document, "electrical_state"),
+            "record_id": document.get("record_id"),
+            "snapshot_id": document.get("snapshot_id"),
+            "root_sha256": document.get("root_sha256"),
+            "revision": document.get("revision"),
+            "project_uuid": document.get("project_uuid"),
+            "board_uuid": document.get("board_uuid"),
+            "source_document_uuid": document.get("source_document_uuid"),
+            "export_sha256": document.get("export_sha256"),
+            "producer_context": document.get("producer_context"),
+            "inventory_state": document.get("inventory_state", coverage.get("inventory_state")),
+            "electrical_state": document.get("electrical_state"),
         })
     return {key: value for key, value in out.items() if value is not None}
-
 
 def _input_entry(kind: str, raw_path: str) -> dict[str, Any]:
     path = _d_or_f_path(raw_path, must_exist=False)
@@ -160,8 +175,9 @@ def _input_entry(kind: str, raw_path: str) -> dict[str, Any]:
     entry["status"] = _status(kind, document, parse_error)
     entry["document"] = _extract(document, kind)
     if parse_error:
-        entry["parse_error"] = parse_error
+        entry.update({"state": "blocked", "status": "blocked", "parse_error": parse_error})
     elif not isinstance(document, dict):
+        entry.update({"state": "blocked", "status": "blocked"})
         entry["parse_error"] = "top-level JSON value must be an object"
     return entry
 
