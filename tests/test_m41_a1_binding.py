@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from io import StringIO
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("m41_a1_binding", ROOT / "scripts" / "m41_a1_binding.py")
@@ -58,7 +59,38 @@ class BindingTests(unittest.TestCase):
             result = module.build_binding(str(inventory), [str(self.witness(folder))], str(folder / "out.json"))
             self.assertEqual(result["status"], "blocked")
             self.assertIn("inventory receipt is not parseable JSON object", result["blockers"])
-            self.assertIn("duplicate JSON member: status", module._load(inventory)[1])
+            self.assertIn("duplicate JSON member: status", module._load(inventory.read_bytes())[1])
+
+    def test_inventory_replacement_after_read_cannot_change_binding_decision(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            inventory = self.inventory(folder, revision="rev-old")
+            witness = self.witness(folder)
+            original_inventory_bytes = inventory.read_bytes()
+            replacement = json.dumps({
+                "kind": "m41-a1-input-inventory",
+                "status": "candidate",
+                "inputs": [{"type": "intake", "state": "present", "document": self.identity}],
+            }).encode("utf-8")
+            original_read_bytes = Path.read_bytes
+            swapped = False
+
+            def read_bytes(path):
+                nonlocal swapped
+                raw = original_read_bytes(path)
+                if path == inventory and not swapped:
+                    swapped = True
+                    inventory.write_bytes(replacement)
+                return raw
+
+            with patch.object(Path, "read_bytes", read_bytes):
+                result = module.build_binding(str(inventory), [str(witness)], str(folder / "out.json"))
+
+            self.assertTrue(swapped)
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(result["comparisons"]["result"], "conflict")
+            self.assertTrue(any(conflict["field"] == "revision" for conflict in result["conflicts"]))
+            self.assertEqual(result["inventory"]["sha256"], __import__("hashlib").sha256(original_inventory_bytes).hexdigest())
 
     def test_fields_cannot_be_combined_across_incomplete_witnesses(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:

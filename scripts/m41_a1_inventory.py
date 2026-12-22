@@ -51,12 +51,11 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _read_json(path: Path) -> tuple[Any | None, str | None]:
+def _read_json(data: bytes) -> tuple[Any | None, str | None]:
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig")), None
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return json.loads(data.decode("utf-8-sig")), None
+    except (UnicodeError, json.JSONDecodeError) as exc:
         return None, f"{type(exc).__name__}: {exc}"
-
 
 def _first(mapping: dict[str, Any], *keys: str) -> Any:
     for key in keys:
@@ -153,7 +152,7 @@ def _input_entry(kind: str, raw_path: str) -> dict[str, Any]:
         return entry
     try:
         data = path.read_bytes()
-        document, parse_error = _read_json(path)
+        document, parse_error = _read_json(data)
     except OSError as exc:
         entry.update({"state": "unknown", "reason": f"{type(exc).__name__}: {exc}"})
         return entry

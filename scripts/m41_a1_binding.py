@@ -53,7 +53,7 @@ def _digest(path: Path) -> tuple[int, str]:
     return size, digest.hexdigest()
 
 
-def _load(path: Path) -> tuple[Any | None, str | None]:
+def _load(raw: bytes) -> tuple[Any | None, str | None]:
     def unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
         for key, value in pairs:
@@ -63,8 +63,8 @@ def _load(path: Path) -> tuple[Any | None, str | None]:
         return result
 
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_members), None
-    except (OSError, UnicodeError, ValueError) as exc:
+        return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_members), None
+    except (UnicodeError, ValueError) as exc:
         return None, f"{type(exc).__name__}: {exc}"
 
 
@@ -122,7 +122,7 @@ def _receipt(path: Path, role: str) -> dict[str, Any]:
         return entry
     try:
         raw = path.read_bytes()
-        document, parse_error = _load(path)
+        document, parse_error = _load(raw)
     except OSError as exc:
         entry.update({"state": "unknown", "status": "unknown", "reason": f"{type(exc).__name__}: {exc}"})
         return entry
@@ -134,6 +134,7 @@ def _receipt(path: Path, role: str) -> dict[str, Any]:
         entry.update({"status": "unknown", "parse_error": "top-level JSON value must be an object"})
         return entry
     entry["document"] = _document_fields(document)
+    entry["_raw_document"] = document
     entry["raw_status"] = document.get("status")
     if role == "revision-witness":
         independent, reason = _witness_independence(document)
@@ -149,7 +150,8 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
         raise ValueError("refusing to overwrite output")
     witnesses = [_path(value, must_exist=False) for value in witness_paths]
     inv_receipt = _receipt(inventory, "inventory")
-    document, parse_error = _load(inventory)
+    document = inv_receipt.get("_raw_document")
+    parse_error = inv_receipt.get("parse_error")
     missing: list[str] = []
     ambiguous: list[str] = []
     conflicts: list[dict[str, Any]] = []
@@ -241,7 +243,7 @@ def build_binding(inventory_path: str, witness_paths: list[str], output_path: st
         "profile_id": "m41-a1-revision-binding-v1",
         "status": "blocked" if blockers else "candidate",
         "inventory": {key: inv_receipt[key] for key in ("path", "bytes", "sha256") if key in inv_receipt},
-        "witnesses": [{key: value for key, value in entry.items() if key != "raw_status"} for entry in witness_receipts],
+        "witnesses": [{key: value for key, value in entry.items() if key not in {"raw_status", "_raw_document"}} for entry in witness_receipts],
         "comparisons": {**canonical, "result": "conflict" if conflicts else ("unknown" if blockers else "match")},
         "missing": sorted(set(missing)),
         "ambiguous": ambiguous,

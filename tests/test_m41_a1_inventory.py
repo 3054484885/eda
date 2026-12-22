@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -6,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("m41_a1_inventory", ROOT / "scripts" / "m41_a1_inventory.py")
@@ -56,6 +58,40 @@ class M41A1InventoryTests(unittest.TestCase):
             self.assertRegex(result["inputs"][0]["sha256"], r"^[0-9a-f]{64}$")
             self.assertEqual(result["inputs"][0]["document"]["snapshot_id"], "snap-1")
 
+    def test_inventory_identity_and_digest_use_the_same_read_bytes(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            folder = Path(td)
+            receipt = folder / "intake.json"
+            first_bytes = json.dumps({
+                "snapshot": {"record_id": "first-read"},
+                "project": {"project_uuid": "project-first-read"},
+            }).encode("utf-8")
+            replacement_bytes = json.dumps({
+                "snapshot": {"record_id": "replacement-read"},
+                "project": {"project_uuid": "project-replacement-read"},
+            }).encode("utf-8")
+            receipt.write_bytes(first_bytes)
+            actual_read_bytes = Path.read_bytes
+            read_count = 0
+
+            def read_then_replace(path):
+                nonlocal read_count
+                data = actual_read_bytes(path)
+                if path == receipt:
+                    read_count += 1
+                    if read_count == 1:
+                        receipt.write_bytes(replacement_bytes)
+                return data
+
+            with patch.object(Path, "read_bytes", read_then_replace):
+                entry = module._input_entry("intake", str(receipt))
+
+            self.assertEqual(read_count, 1)
+            self.assertEqual(entry["sha256"], hashlib.sha256(first_bytes).hexdigest())
+            self.assertEqual(entry["bytes"], len(first_bytes))
+            self.assertEqual(entry["document"]["record_id"], "first-read")
+            self.assertEqual(entry["document"]["project_uuid"], "project-first-read")
+            self.assertEqual(receipt.read_bytes(), replacement_bytes)
     def test_missing_input_is_explicit_blocker_and_does_not_get_invented(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
             folder = Path(td)
