@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-A1-HOST-READBACK-READINESS",
+  "title": "真实宿主回读入口与隔离运行准备",
+  "date": "2026-12-22",
+  "status": "blocked",
+  "scope": "按 M4.1-N1-B-4E 执行计划核验真实宿主只读回读的前置条件；只做计划、代码路径、安装包身份与运行时可用性审计，不执行 E1-E5，不写目标工程。",
+  "work_completed": [
+    "依据 M4.1 执行计划和适配器实现审计 E1-E5 所需的真实宿主、完整 EPRJ3 快照、SCH/PCB/ENET 回读、独立 revision witness 与独立进程回读条件。",
+    "代理团队的只读可行性与计划缺口审计确认：隔离后台启动路径存在，但当前验证器不能自产宿主权威见证；路径探测模式不等于宿主项目回读。",
+    "只读检查用户提供的 4.1.128 安装包身份：嘉立创签名可验证，产品版本为 4.1.128，SHA-256 为 3976389f78bcae0379d1094f87e4f745ddb66820a13d757209ce0e58be5587fc；PE 内部包含 Inno Setup 6.1.0 标记。",
+    "确认 D 盘当前安装运行时为 4.1.117.3627a1cf；为 4.1.128 预留的隔离运行目录当前没有运行时文件，不能启动本计划要求的目标版本。",
+    "确认本地存在完整 SHTC3 EPRJ3 候选输入；本节点未启动 EDA、未打开工程、未写入工程，也未把该候选当作用户指定的四层电源验收样本。"
+  ],
+  "problems": [
+    "无法以现有 4.1.117 运行时替代计划规定的 4.1.128 真实宿主。",
+    "4.1.128 安装包尚未安全展开到 D 盘隔离运行时；一次性解包工具的执行调用被自动策略拒绝，后续清理调用也被自动策略拒绝。一个 520705 字节的临时下载仍位于 D 盘 .runtime/tools/innoextract-1.9-once/innoextract-1.9-windows.zip，未进入 Git。",
+    "没有真实 fresh host receipt、完整 EPRJ3-SCH/PCB/ENET 同修订绑定、独立新进程冷重开回读或可独立验证的宿主/工程 revision authority，因此 M4.1-A1 继续 blocked。",
+    "通过 HTTPS 只读查询 GitHub 分支时连接被重置；本节点尚未发布远端或核对新的远端提交。"
+  ],
+  "solutions": [
+    "保留原有的失败关闭门禁，明确把版本不匹配、缺少运行时和缺少权威见证分别记录为阻塞，不用 4.1.117、重复哈希、caller 字段或合成回执替代。",
+    "不执行可能改变系统注册信息或触发桌面启动的安装步骤；等待可被允许的 D 盘隔离展开方式后，再使用现有 owned host probe 对一次性完整工程副本进行只读观测。",
+    "把 4.1.128 解包工具的执行策略拒绝和临时文件清理拒绝列为显式环境限制；不尝试通过其他执行器绕过策略。",
+    "远端发布未声称完成；本地节点记录会与任何代码、合同、完整 E1-E5 证据分开。"
+  ],
+  "next_goals": [
+    "先取得 D 盘上的完整且版本核验为 4.1.128 的隔离运行时，并实际确认隐藏启动不会接管用户前台窗口。",
+    "在完整来源工程副本上取得同一次真实宿主运行中的 manifest、inventory、全部 SCH/PCB、ENET、运行身份和逐工件 scope。",
+    "确认宿主或工程能提供独立可核验 revision witness；若无此接口，记录具体未支持字段和最小宿主接口需求，并继续保持 A1 blocked。",
+    "具备真实回读后再执行错误配对拒绝、保存关闭/重开、独立新进程回读和分母统计；A1 通过前不进入 M4.1-B、不写目标工程。",
+    "网络恢复后按严格白名单提交阶段记录，核验 GitHub 远端提交；不发布 EPRJ3、ENET、运行日志、安装包或临时缓存。"
+  ],
+  "validation": [
+    "只读文件和源码检查：执行计划、owned-assembly-launch、owned-host-probe、owned-editor-probe、owned-electron-path-launch 和 independent-revision-witness-verifier 文件存在；审阅仅确认实现路径与限制，不等于运行证据。",
+    "只读检查结果：D 盘应用 package.json 报告 4.1.117.3627a1cf；4.1.128 隔离运行目录没有运行时文件。",
+    "4.1.128 安装包签名状态和版本资源已检查；未启动安装包或 EDA。",
+    "本节点未运行测试、未执行宿主、未产生 E1-E5 receipt；上一节点报告的 813 项适配器测试未在本节点重跑。",
+    "HTTPS GitHub ls-remote 请求因连接重置失败；远端推送与提交核对均未执行。"
+  ],
+  "remaining_limits": [
+    "本节点为 blocked 中间记录，不是 M4.1-N1B-4E 阶段完成声明。",
+    "没有真实宿主运行次数、保存/关闭/重开结果、ENET 同修订证据或独立回读；DRC、ERC、DFM、仿真、pin-net/pin-pad 和四层电源工程均未验证。",
+    "此前代理审查属于辅助代码与计划审阅，不是人工签核、真实宿主证据或工业认证。",
+    "临时解包下载因自动策略拒绝清理，仍留在被 .gitignore 排除的 D 盘本地 .runtime 路径；后续应在允许的清理方式下移除。"
+  ],
+  "research_basis": [
+    "本节点不做论文复现实验，也不主张论文已经证明宿主回读或 revision witness。DocEDA、MuaLLM、BEIR、Lost in the Middle 与 Hardware Descriptions 仅按已发布架构映射到分层证据、回链、检索评测、上下文预算及厂商适配/公共字段，不作为本节点通过依据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md",
+    "docs/eda/module-evidence-package-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-assembly-launch.ts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-electron-path-launch.ts",
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "docs/progress/2026-12-22-M4.1-N1B-4E-STRICT-IDENTITY-SCOPE.json",
+    "scripts/stage_feedback.py"
+  ]
+}
