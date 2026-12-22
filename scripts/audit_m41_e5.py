@@ -13,15 +13,36 @@ from pathlib import Path
 from typing import Any
 
 
+class DuplicateJsonMember(ValueError):
+    pass
+
+
+def reject_duplicate_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise DuplicateJsonMember(key)
+        result[key] = value
+    return result
+
+
 def load(path: Path, name: str) -> dict[str, Any] | None:
     candidate = path / name
     if not candidate.is_file() or candidate.is_symlink():
         return None
     try:
-        value = json.loads(candidate.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
+        value = json.loads(
+            candidate.read_text(encoding="utf-8"),
+            object_pairs_hook=reject_duplicate_members,
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError, DuplicateJsonMember):
         return {"_error": f"invalid:{name}"}
     return value if isinstance(value, dict) else {"_error": f"not-object:{name}"}
+
+
+def object_field(parent: dict[str, Any], key: str) -> dict[str, Any]:
+    value = parent.get(key)
+    return value if isinstance(value, dict) else {}
 
 
 def status(observed: bool, unknown: bool = False) -> str:
@@ -44,22 +65,47 @@ def valid_enet_identity(value: Any) -> bool:
     )
 
 def audit(run_dir: Path) -> dict[str, Any]:
-    supervisor = load(run_dir, "supervisor-result.json") or {}
-    host = load(run_dir, "host-export-result.json") or {}
-    lifecycle = load(run_dir, "lifecycle-observation.json") or {}
-    replay = load(run_dir, "independent-replay.json") or {}
-    scoped = load(run_dir, "scoped-export-verification.json") or {}
-    blockers: list[str] = []
-    host_observation = host.get("observation") if isinstance(host.get("observation"), dict) else {}
-    issues = host_observation.get("receipt_attempt", {}).get("issues", [])
-    for issue in issues if isinstance(issues, list) else []:
-        if isinstance(issue, dict) and isinstance(issue.get("code"), str):
-            blockers.append(issue["code"])
+    sidecars = {
+        name: load(run_dir, name)
+        for name in (
+            "supervisor-result.json",
+            "host-export-result.json",
+            "lifecycle-observation.json",
+            "independent-replay.json",
+            "scoped-export-verification.json",
+        )
+    }
+    invalid_inputs = sorted(
+        name for name, value in sidecars.items()
+        if isinstance(value, dict) and isinstance(value.get("_error"), str)
+    )
+    supervisor = sidecars["supervisor-result.json"] or {}
+    host = sidecars["host-export-result.json"] or {}
+    lifecycle = sidecars["lifecycle-observation.json"] or {}
+    replay = sidecars["independent-replay.json"] or {}
+    scoped = sidecars["scoped-export-verification.json"] or {}
+    blockers: list[str] = [f"invalid-sidecar:{name}" for name in invalid_inputs]
+    invalid_fields: list[str] = []
+    host_observation = object_field(host, "observation")
+    receipt_value = host_observation.get("receipt_attempt")
+    if "receipt_attempt" in host_observation and not isinstance(receipt_value, dict):
+        invalid_fields.append("host-export-result.json:observation.receipt_attempt")
+    receipt_attempt = object_field(host_observation, "receipt_attempt")
+    if "issues" in receipt_attempt:
+        issues = receipt_attempt["issues"]
+        if not isinstance(issues, list):
+            invalid_fields.append("host-export-result.json:observation.receipt_attempt.issues")
+        else:
+            for index, issue in enumerate(issues):
+                if isinstance(issue, dict) and isinstance(issue.get("code"), str):
+                    blockers.append(issue["code"])
+                else:
+                    invalid_fields.append(f"host-export-result.json:observation.receipt_attempt.issues[{index}]")
     unchanged = supervisor.get("project_bytes_unchanged") is True
     exited = lifecycle.get("exited") is True and lifecycle.get("exit_code") == 0 and lifecycle.get("possible_residual_pids") == []
-    host_readback = host.get("state") == "blocked" and bool(host_observation.get("enet", {}).get("sha256"))
-    host_enet = host_observation.get("enet", {})
-    scoped_enet = scoped.get("enet", {})
+    host_enet = object_field(host_observation, "enet")
+    scoped_enet = object_field(scoped, "enet")
+    host_readback = host.get("state") == "blocked" and valid_enet_identity(host_enet)
     scoped_pairing = (
         scoped.get("status") == "scoped-export-consistent"
         and valid_enet_identity(host_enet)
@@ -71,10 +117,23 @@ def audit(run_dir: Path) -> dict[str, Any]:
     # This projection has no independent EPRJ3 binding verifier. A producer-supplied
     # "verified" field is data, not authority, so complete binding remains unknown.
     complete_binding = False
-    revision = host_observation.get("revision", {})
-    revision_observed = revision.get("state") == "verified"
-    replay_complete = replay.get("status") in {"fresh-process-verified", "engineering-verified"}
-    engineering = supervisor.get("engineering_verified") is True
+    revision_claim = object_field(host_observation, "revision").get("state")
+    replay_claim = replay.get("status")
+    # Input sidecars are untrusted data. This projector has no independent
+    # revision-authority or fresh-process verifier, so labels cannot satisfy E3/E5.
+    revision_observed = False
+    replay_complete = False
+    unverified_claims = []
+    if revision_claim == "verified":
+        unverified_claims.append("E3_revision_authority:sidecar-claimed-verified")
+    if isinstance(replay_claim, str) and replay_claim in {"fresh-process-verified", "engineering-verified"}:
+        unverified_claims.append("E5_fresh_reopen:sidecar-claimed-verified")
+    engineering_claim = supervisor.get("engineering_verified")
+    engineering = False
+    if engineering_claim is True:
+        unverified_claims.append("engineering_verified:sidecar-claimed-true")
+    if invalid_fields:
+        blockers.extend(f"invalid-field:{field}" for field in invalid_fields)
     if not complete_binding:
         blockers.append("complete-engineering-binding-not-proven")
     report = {
@@ -84,7 +143,7 @@ def audit(run_dir: Path) -> dict[str, Any]:
         "overall": "blocked",
         "gates": {
             "E1_supervised_run": {"status": status(exited), "basis": "lifecycle-observation" if exited else "missing lifecycle evidence"},
-            "E2_scoped_readback": {"status": status(host_readback), "basis": "host ENET hash and identity sidecar" if host_readback else "missing host export"},
+            "E2_scoped_readback": {"status": status(host_readback), "basis": "host ENET SHA-256 and byte count" if host_readback else "missing or malformed host ENET identity"},
             "E3_revision_authority": {"status": status(revision_observed, unknown=True), "basis": "independent revision witness" if revision_observed else "revision witness unavailable"},
             "E4_scoped_pairing": {"status": status(scoped_pairing, unknown=True), "basis": "scoped verifier status and matching ENET digest/size" if scoped_pairing else "scoped verifier missing, unsuccessful, or mismatched"},
             "E4_binding_integrity": {"status": status(complete_binding, unknown=True), "basis": "independently verified complete EPRJ3 binding receipt" if complete_binding else "complete engineering binding not independently proven"},
@@ -92,6 +151,9 @@ def audit(run_dir: Path) -> dict[str, Any]:
             "E6_reporting": {"status": "observed", "basis": "offline audit projection"},
         },
         "engineering_verified": engineering,
+        "unverified_claims": unverified_claims,
+        "invalid_inputs": invalid_inputs,
+        "invalid_fields": sorted(invalid_fields),
         "project_bytes_unchanged": unchanged,
         "blockers": sorted(set(blockers + (["no-independent-revision-receipt"] if not revision_observed else []) + (["fresh-reopen-not-observed"] if not replay_complete else []))),
         "not_run": ["save", "close", "fresh-process-reopen", "pin-net", "pin-pad", "drc"],

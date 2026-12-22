@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E7-E5-PROJECTION-FAIL-CLOSED-HARDENING",
+  "title": "E5 投影器失败关闭与输入诊断加固",
+  "date": "2026-12-22",
+  "status": "in_progress",
+  "scope": "加固 M4.1 E5 离线审计投影器的输入可信边界与畸形侧车处理；不扩展真实 EDA 验收范围，不关闭 M4.1。",
+  "work_completed": [
+    "E3 revision.state 和 E5 replay.status 的侧车自报状态不再升级为 observed，报告仅在 unverified_claims 中保留自报内容。",
+    "E2 host ENET 回读要求格式正确的 SHA-256 与非负整数 byte count；缺失或畸形身份不显示为 observed。",
+    "监督器侧车的 engineering_verified=true 不再投影为工程验证事实；仅作为未验证声明记录。",
+    "拒绝重复 JSON 成员并安全处理畸形嵌套字段；无效侧车和无效 receipt_attempt 形状会生成诊断与 blocker。",
+    "新增 E2、E3、E5、自报工程验证、重复 JSON、畸形状态和诊断反例测试。"
+  ],
+  "problems": [
+    "只读 AI 复审发现 E3 revision 与 E5 fresh reopen 可被输入侧车自报字段升级为 observed，违反审计投影器不创造权威的设计边界。",
+    "复审还发现 ENET identity 格式未完整约束、非哈希 replay status 会触发异常、engineering_verified 自报值会被输出为 true，且损坏 sidecar/receipt 诊断不足。",
+    "现有输入不能独立证明宿主 revision authority、工程完整 binding 或 save-close-fresh-process-reopen。"
+  ],
+  "solutions": [
+    "移除基于自报字符串的 E3/E5 通过判定；缺少独立验证器时两项固定为 unknown，并保留侧车声明供审计。",
+    "在 E2 检查 ENET SHA-256 和 bytes 的类型、格式与范围；工程验证输出在无权威 verifier 时固定为 false。",
+    "对 JSON 重复成员、嵌套类型和状态字段做失败关闭处理，并在报告中区分无效输入与缺失输入。",
+    "测试夹具使用 D 盘工作树 .runtime 临时目录并在测试结束时自动清理；未启动 EDA。"
+  ],
+  "next_goals": [
+    "完成本次修改后的全量测试、阶段报告 check 和公开范围审查。",
+    "保持 M4.1 A1 blocked，直到获得可信 revision witness、完整 EPRJ3 binding、真实保存关闭与独立新进程回读、pin-net/pin-pad 和 DRC 证据。",
+    "按授权提交并尝试推送本阶段反馈；只有核验远端提交后才报告已发布。"
+  ],
+  "validation": [
+    "python -m unittest tests.test_audit_m41_e5 -v：11 项定向测试通过，覆盖自报状态、E2 ENET 身份、畸形/重复 JSON、异常 replay 类型与诊断保留。",
+    "python -m unittest discover -s tests -v：680 项通过，3 项跳过；这是软件测试结果，不是工业验收或 AI 准确率。",
+    "git diff --check：通过。",
+    "scripts/stage_feedback.py check：检查 247 份阶段报告，结构与 Markdown 一致。",
+    "三轮独立只读 AI 代码复审发现的问题已修正并补充反例测试；最后一轮未发现新的阻断问题。AI 复审不是人工审批、真实 EDA 验收或工业认证。"
+  ],
+  "remaining_limits": [
+    "投影器不认证 EDA 宿主、不生成 revision authority、不证明完整 EPRJ3 binding，也不执行 save/close/reopen。",
+    "没有真实 pin/net/pad 对照、DRC、仿真或制造验证；现有结果不是设计正确性或 AI 准确率证明。",
+    "M4.1 A1 仍 blocked；此报告是进行中的加固工作包，不代表阶段完成。"
+  ],
+  "research_basis": [
+    "DocEDA：按证据类型和来源拆分表示；本工作只处理门禁投影，不复现其文档识别方法。",
+    "BEIR：检索和评测证据要区分；本工作是离线审计投影，没有形成检索准确率评估。",
+    "Lost in the Middle：给下游提供有界、结构化证据；本工作没有验证模型上下文利用能力。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md",
+    "scripts/audit_m41_e5.py"
+  ],
+  "evidence_refs": [
+    "tests/test_audit_m41_e5.py",
+    "scripts/audit_m41_e5.py",
+    "docs/progress/2026-12-22-M4.1-N1B-4E7-E5-AUDIT-PROJECTION.json"
+  ]
+}

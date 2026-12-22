@@ -86,6 +86,75 @@ class M41AuditProjectionTests(unittest.TestCase):
                 result = audit(root)
                 self.assertEqual(result["gates"]["E4_scoped_pairing"]["status"], "unknown")
 
+    def test_sidecar_claims_cannot_promote_revision_or_fresh_reopen(self):
+        with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+            root = Path(directory)
+            (root / "host-export-result.json").write_text(json.dumps({
+                "observation": {"revision": {"state": "verified"}}
+            }), encoding="utf-8")
+            (root / "supervisor-result.json").write_text(json.dumps({
+                "engineering_verified": True
+            }), encoding="utf-8")
+            (root / "independent-replay.json").write_text(json.dumps({
+                "status": "fresh-process-verified"
+            }), encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E3_revision_authority"]["status"], "unknown")
+        self.assertEqual(result["gates"]["E5_fresh_reopen"]["status"], "unknown")
+        self.assertEqual(result["unverified_claims"], [
+            "E3_revision_authority:sidecar-claimed-verified",
+            "E5_fresh_reopen:sidecar-claimed-verified",
+            "engineering_verified:sidecar-claimed-true",
+        ])
+        self.assertFalse(result["engineering_verified"])
+
+    def test_malformed_nested_values_and_duplicate_json_members_do_not_crash(self):
+        with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+            root = Path(directory)
+            (root / "host-export-result.json").write_text(json.dumps({
+                "observation": {"receipt_attempt": "bad", "enet": [], "revision": []}
+            }), encoding="utf-8")
+            (root / "independent-replay.json").write_text('{"status":"historical","status":"fresh-process-verified"}', encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["gates"]["E3_revision_authority"]["status"], "unknown")
+        self.assertEqual(result["gates"]["E5_fresh_reopen"]["status"], "unknown")
+        self.assertEqual(result["unverified_claims"], [])
+        self.assertEqual(result["invalid_fields"], [
+            "host-export-result.json:observation.receipt_attempt"
+        ])
+
+    def test_e2_requires_complete_valid_enet_identity(self):
+        invalid_identities = [
+            {"sha256": "x", "bytes": 1},
+            {"sha256": "g" * 64, "bytes": 1},
+            {"sha256": "a" * 64, "bytes": True},
+            {"sha256": "a" * 64},
+        ]
+        for identity in invalid_identities:
+            with self.subTest(identity=identity), tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+                root = Path(directory)
+                (root / "host-export-result.json").write_text(json.dumps({
+                    "state": "blocked", "observation": {"enet": identity}
+                }), encoding="utf-8")
+                result = audit(root)
+                self.assertEqual(result["gates"]["E2_scoped_readback"]["status"], "not-run")
+
+    def test_unhashable_replay_status_does_not_crash(self):
+        for value in ([], {}):
+            with self.subTest(value=value), tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+                root = Path(directory)
+                (root / "independent-replay.json").write_text(json.dumps({"status": value}), encoding="utf-8")
+                result = audit(root)
+                self.assertEqual(result["gates"]["E5_fresh_reopen"]["status"], "unknown")
+
+    def test_invalid_sidecar_is_reported_as_diagnostic(self):
+        with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
+            root = Path(directory)
+            (root / "independent-replay.json").write_text('{"status":', encoding="utf-8")
+            result = audit(root)
+        self.assertEqual(result["invalid_inputs"], ["independent-replay.json"])
+        self.assertIn("invalid-sidecar:independent-replay.json", result["blockers"])
+
     def test_missing_lifecycle_is_not_called_failed(self):
         with tempfile.TemporaryDirectory(dir="D:\\eda agent\\.runtime") as directory:
             result = audit(Path(directory))
