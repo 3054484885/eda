@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-REVISION-AUTHORITY-AUDIT",
+  "title": "EPRJ3 与宿主回读修订权威审计",
+  "date": "2026-12-22",
+  "status": "blocked",
+  "scope": "只读审计隔离回读工程的 DOCHEAD 修订字段、EPRJ3 manifest 字段和宿主回读回执，判断是否存在可独立核验的共同工程修订权威；不写目标工程。",
+  "work_completed": [
+    "读取 D 盘隔离回读副本 RA6E2.eprj3 及其完整 sibling source tree，确认 manifest 与 SCH/PCB 文件的 version/updateTime 字段是按对象分别存在的字段。",
+    "确认 RA6E2.eprj3 至少包含多个不同的 version/updateTime 值，例如 1796297661088、1789375400259、1779795967042、1779845361801、1779850067903 和 1789470900607；这些值没有形成单一工程修订值。",
+    "确认 EPRJ3 manifest 的这些字段出现在 board/schematic/library 条目中，不能仅凭字段名或数值把它们升级为独立宿主权威。",
+    "复核 m41-e5-private-readback-20261219 的 host-export-result.json、supervisor-result.json 和 independent-replay.json：宿主退出码为 0、工程字节未变化、ENET 已生成，但 revision.state 仍为 unknown，enet_binding 为 unbound，独立回放为 historical-consistency-only。",
+    "确认 source-revision-witness 与 independent-revision-witness-verifier 的允许权威只有 source-commit、project-revision、host-readback；updateTime、caller、session、invocation 和 renderer 不在允许集合内。"
+  ],
+  "problems": [
+    "EPRJ3 中的 version/updateTime 是对象级或容器级候选字段，当前证据没有证明它们覆盖整个工程、由宿主独立产生、或能在 fresh process 中作为同一修订重现。",
+    "现有真实回读没有独立 revision witness，无法把 manifest、inventory、SCH、PCB、ENET 和保存/关闭/重开生命周期绑定到同一个工程修订。",
+    "阶段验证结构检查仍受历史报告引用的缺失本地文件阻塞；该文件不应伪造补写。"
+  ],
+  "solutions": [
+    "将 DOCHEAD version/updateTime 降级为 revision candidate/container metadata，不作为 A1 放行依据。",
+    "保留 host-readback.enet、工程身份和源工程不变性证据，但继续标记 enet_binding=unbound 与 revision-witness-missing。",
+    "下一次只尝试寻找宿主显式 project revision、保存事务 ID 或可独立导出的 host-readback revision；找不到则以具体接口缺口结束 blocked 节点。"
+  ],
+  "next_goals": [
+    "在不触碰用户前台窗口的前提下，只读检查 4.1.128 宿主导出/保存 API 是否有未被当前探针读取的 revision 字段或事务返回值。",
+    "若发现候选权威，在同一完整 EPRJ3 副本上重跑保存、关闭、fresh process 重开和逐脚逐网回读，并让 verifier 重新判定。",
+    "若仍无权威，提交接口缺口报告，保持 M4.1-A1 blocked，不进入模块迁移和目标工程写入。"
+  ],
+  "validation": [
+    "只读扫描 RA6E2.eprj3 与 sibling SCH/PCB 文件中的 DOCHEAD、manifest version/updateTime 字段。",
+    "只读读取 D:/eda agent/.runtime/m41-e5-private-readback-20261219/host-export-result.json、supervisor-result.json 与 independent-replay.json。",
+    "只读核对 adapters/jlceda/src/source-revision-witness.ts 与 adapters/jlceda/src/independent-revision-witness-verifier.ts 的允许权威集合。",
+    "本节点未启动用户嘉立创 EDA、未打开用户工程、未写工程文件、未发布私有工程或运行日志。"
+  ],
+  "remaining_limits": [
+    "没有独立 revision authority，M4.1-A1 继续 blocked。",
+    "version/updateTime 的存在只证明候选字段存在，不证明共同工程修订或保存事务权威。",
+    "本节点不证明模块迁移、四层电源 PCB、DRC、DFM、仿真、制造文件或 AI 设计准确率。"
+  ],
+  "research_basis": [
+    "本节点落实 DocEDA 的分层证据与回链原则，并遵守项目合同中原始字节、派生记录、候选字段和工程验证状态分离；五篇论文不被用作宿主修订权威证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/scoped-host-export-replay.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "adapters/jlceda/src/epru-semantic.ts",
+    "docs/progress/2026-12-22-M4.1-N1B-4E-RUNTIME-DISCOVERY.json"
+  ]
+}
