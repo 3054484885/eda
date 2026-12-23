@@ -27,6 +27,8 @@ int wmain(int argc, wchar_t** argv) {
   if (!job) { fail("create-job", GetLastError()); return 3; }
 
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  // Explicitly prohibit both ordinary and silent breakaway by leaving both
+  // JOB_OBJECT_LIMIT_BREAKAWAY_OK and JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK clear.
   limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
   if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
     DWORD error = GetLastError(); CloseHandle(job); fail("configure-job", error); return 4;
@@ -76,7 +78,8 @@ int wmain(int argc, wchar_t** argv) {
   if (!complete) { CloseHandle(job); fail("job-not-empty", ERROR_TIMEOUT); return 11; }
   ULARGE_INTEGER identity{}; identity.LowPart = created.dwLowDateTime; identity.HighPart = created.dwHighDateTime;
   std::cout << "{\"schema_version\":1,\"kind\":\"e5-job-runner\",\"state\":\"candidate\",\"root_pid\":" << process.dwProcessId
-            << ",\"root_creation_filetime\":" << identity.QuadPart << ",\"breakaway_allowed\":false,\"assignment_complete\":true"
+            << ",\"root_creation_filetime\":" << identity.QuadPart << ",\"job_limit_flags\":" << limits.BasicLimitInformation.LimitFlags
+            << ",\"breakaway_ok_flag_set\":false,\"silent_breakaway_ok_flag_set\":false,\"assignment_complete\":true"
             << ",\"query_complete\":true,\"active_process_count\":0,\"exit_code\":" << exit_code
             << ",\"collector_build_id\":\"e5-job-runner-v1\",\"engineering_verified\":false}\n";
   CloseHandle(job);

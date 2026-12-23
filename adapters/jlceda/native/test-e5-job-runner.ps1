@@ -19,7 +19,9 @@ function Invoke-RunnerCase([string]$Name, [string[]]$Arguments, [int]$ExpectedEx
   if ($lines.Count -ne 1) { throw "$Name expected one JSON line, got $($lines.Count)" }
   $receipt = $lines[0] | ConvertFrom-Json
   if ($receipt.kind -ne 'e5-job-runner' -or $receipt.state -ne 'candidate' -or $receipt.active_process_count -ne 0 -or
-      $receipt.assignment_complete -ne $true -or $receipt.query_complete -ne $true -or $receipt.breakaway_allowed -ne $false -or
+      $receipt.assignment_complete -ne $true -or $receipt.query_complete -ne $true -or
+      $receipt.breakaway_ok_flag_set -ne $false -or $receipt.silent_breakaway_ok_flag_set -ne $false -or
+      $receipt.job_limit_flags -ne 0x2000 -or
       $receipt.engineering_verified -ne $false -or $receipt.exit_code -ne $ExpectedExit -or $watch.ElapsedMilliseconds -lt $MinimumMs) {
     throw "$Name failed candidate contract, expected child exit $ExpectedExit and >= ${MinimumMs}ms, got $($lines -join ' ') after $($watch.ElapsedMilliseconds)ms"
   }
