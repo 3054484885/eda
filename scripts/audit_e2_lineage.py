@@ -10,6 +10,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from pathlib import PureWindowsPath
+import re
 from typing import Any
 
 
@@ -27,7 +29,29 @@ def read_json(path: Path) -> Any:
 
 def _inventory(root: Path) -> list[dict[str, Any]]:
     source = read_json(root / "pre-launch-source-inventory.json")
-    return list(source.get("original") or [])
+    if not isinstance(source, dict) or not isinstance(source.get("original"), list):
+        raise ValueError("inventory original must be an explicit list")
+    entries = source["original"]
+    if not entries:
+        raise ValueError("inventory original must not be empty")
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("inventory entry must be an object")
+        relative = entry.get("path")
+        if not isinstance(relative, str) or not relative or "\\" in relative or ":" in relative:
+            raise ValueError("inventory path must be a non-empty relative slash path")
+        if any(part in {"", ".", ".."} for part in relative.split("/")):
+            raise ValueError("inventory path contains an unsafe segment")
+        folded = relative.casefold()
+        if folded in seen:
+            raise ValueError("inventory paths must be unique case-insensitively")
+        seen.add(folded)
+        if type(entry.get("bytes")) is not int or entry["bytes"] < 0:
+            raise ValueError("inventory byte count must be a non-negative integer")
+        if not isinstance(entry.get("sha256"), str) or re.fullmatch(r"[0-9a-fA-F]{64}", entry["sha256"]) is None:
+            raise ValueError("inventory sha256 is invalid")
+    return entries
 
 
 def _find_disk_file(project: Path, relative: str) -> Path | None:
@@ -54,6 +78,8 @@ def build_report(run_root: Path, capture_dir: Path | None = None) -> dict[str, A
     runs: list[dict[str, Any]] = []
     for result_file in result_files:
         result = read_json(result_file)
+        if not isinstance(result, dict):
+            raise ValueError(f"supervisor result must be an object: {result_file}")
         run_name = result_file.parent.name
         artifacts: list[dict[str, Any]] = []
 
@@ -145,18 +171,34 @@ def build_report(run_root: Path, capture_dir: Path | None = None) -> dict[str, A
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("run_root", type=Path)
     parser.add_argument("--capture-dir", type=Path)
     parser.add_argument("--output", type=Path)
-    args = parser.parse_args()
-    report = build_report(args.run_root, args.capture_dir)
-    payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    if args.output:
-        args.output.write_text(payload, encoding="utf-8", newline="\n")
-    else:
-        print(payload, end="")
+    args = parser.parse_args(argv)
+    try:
+        for path in (args.run_root, args.capture_dir):
+            if path is None:
+                continue
+            if PureWindowsPath(str(path)).drive.upper() != "D:":
+                raise ValueError("audit inputs must be on D:")
+        if args.output:
+            if PureWindowsPath(str(args.output)).drive.upper() != "D:":
+                raise ValueError("audit output must be on D:")
+            if args.output.exists() or args.output.is_symlink():
+                raise ValueError("refusing to overwrite output")
+        report = build_report(args.run_root, args.capture_dir)
+        payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(payload)
+        else:
+            print(payload, end="")
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print(json.dumps({"ok": False, "error": type(exc).__name__, "message": str(exc)}, ensure_ascii=False))
+        return 1
     return 0
 
 

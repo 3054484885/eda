@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-AUDIT-INPUT-HARDENING",
+  "date": "2026-12-23",
+  "title": "E2 离线来源审计器拒绝畸形清单与危险路径",
+  "status": "in_progress",
+  "scope": "仅加固离线 E2/E3 来源审计器的输入与输出边界，不启动 EDA、不读取或写入用户工程。",
+  "work_completed": [
+    "原审计器把缺失或空 original 清单折算为空列表，并继续生成报告；现在要求显式清单，逐项验证路径、字节数和 SHA-256。",
+    "拒绝绝对盘符、反斜杠、空/点/父路径片段、大小写折叠重名和非法字节/hash 类型。",
+    "CLI 输入与输出限定 D 盘，输出采用排他创建并拒绝覆盖；结果工件要求为 JSON 对象。"
+  ],
+  "problems": [
+    "空清单可能把缺失输入伪装成零文件审计结果。",
+    "清单路径未验证时可能指向项目根目录外；CLI 输出此前没有 D 盘限制或覆盖保护。"
+  ],
+  "solutions": [
+    "为空/非列表清单、父路径、布尔伪装整数、错误 SHA-256、已有输出加入失败测试。",
+    "保持报告的非权威定位，不因本次结构校验将 host revision 或 engineering_verified 升级。"
+  ],
+  "validation": [
+    "加载 scripts/project-env.ps1 后运行 E2/E3、E4、E5 定向测试共 23 项，全部通过。",
+    "运行 python -m unittest discover -s tests -v，最终工作树 747 项通过、3 项跳过、0 项失败。"
+  ],
+  "remaining_limits": [
+    "审计器仍不认证宿主来源、revision authority、原子快照或工程正确性。",
+    "真实 E2 完整工件覆盖与 E5 独立重开仍缺失。"
+  ],
+  "research_basis": [
+    "这是来源清单边界与未知状态的工程防错措施；文档结构论文不证明本审计器能恢复或认证 EDA 状态。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/audit_e2_lineage.py",
+    "tests/test_audit_e2_lineage.py"
+  ],
+  "next_goals": [
+    "补齐 E4 令牌有效期和完整运行上下文的失败关闭合同，并继续保持离线校验与宿主认证分离。",
+    "取得完整的真实工件范围、可信修订见证和独立重开证据后，重新评审 A1。"
+  ]
+}

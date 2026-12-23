@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E4-BINDING-TOKEN-CONTRACT",
+  "date": "2026-12-23",
+  "title": "E4 令牌时效、完整上下文与失败状态校验合同",
+  "status": "in_progress",
+  "scope": "新增纯离线 E4 结构一致性门禁样例，不替换只读宿主采集器，不认证任何宿主或令牌。",
+  "work_completed": [
+    "新增 scripts/verify_m41_e4_binding.py，以调用方固定时钟校验缺失、过期、未来签发、无时区或上下文错配的 binding token。",
+    "逐工件核对 run/snapshot/project/root 与 session/renderer/invocation/engine，并检查页/板身份、完整工件集合、宿主前后观察和 save/close/reopen/readback 状态。",
+    "新增 12 项定向测试，涵盖 token 失败、A/B 串配、宿主身份错配、并发变化、生命周期失败和成功形状仍不升级工程验证。"
+  ],
+  "problems": [
+    "现有只读 paired export verifier 只验证采集记录内部配对，不覆盖完整 E4 token freshness 和生命周期绑定。",
+    "由调用方提供时间和 receipt 的离线合同无法证明 token issuer、宿主实例或状态断言真实性。"
+  ],
+  "solutions": [
+    "把 E4 门禁和只读采集验证分开，避免将未执行的 save/reopen 写成采集器能力。",
+    "即使合同结果为 contract-consistent，host_authenticated 和 engineering_verified 仍固定为 false。"
+  ],
+  "validation": [
+    "加载 scripts/project-env.ps1 后运行 E4、E2/E3、E5 三组定向测试，共 23 项通过。",
+    "运行 python -m unittest discover -s tests -v，747 项通过、3 项跳过、0 项失败。日志保存在本地 .runtime/m41-e2-e4-contract-final-unittest.log。",
+    "scripts/stage_feedback.py check 通过结构检查，不代表 EDA 或工程认证。"
+  ],
+  "remaining_limits": [
+    "token 签发者、trusted verifier、宿主和时间源均未认证；schema 是离线合同样例，尚无真实 E4 receipt producer。",
+    "真实 E2 全工件闭包、E3 独立修订见证、E5 独立重开和 pin-net/pin-pad/DRC 仍缺失，A1 仍 blocked。"
+  ],
+  "research_basis": [
+    "本工作包是对 M4.1 E4 失败清单的工程合同落实，不是论文复现或 AI 准确率实验。BEIR 的分母纪律仅提示保留证据集合与缺失状态。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/verify_m41_e4_binding.py",
+    "tests/test_verify_m41_e4_binding.py",
+    "scripts/verify_scoped_paired_export.py"
+  ],
+  "next_goals": [
+    "定义可信 token issuer、host event enumerator 和 revision verifier 的实际接入边界，再建立真实 E4 receipt producer。",
+    "获得独立同修订见证和真实独立重开数据后，继续 E5/E6 审查；不因离线合同通过而放行 A1。"
+  ]
+}

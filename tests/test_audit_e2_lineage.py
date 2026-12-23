@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.audit_e2_lineage import build_report
+from scripts.audit_e2_lineage import build_report, main
 
 
 class E2LineageAuditTests(unittest.TestCase):
@@ -45,13 +45,42 @@ class E2LineageAuditTests(unittest.TestCase):
             root = Path(tmp)
             (root / "formatted" / "cold-0").mkdir(parents=True)
             (root / "formatted" / "project").mkdir()
+            (root / "source.bin").write_bytes(b"source")
             (root / "pre-launch-source-inventory.json").write_text(
-                json.dumps({"original": []}), encoding="utf-8")
+                json.dumps({"original": [{"path": "source.bin", "bytes": 6,
+                                           "sha256": hashlib.sha256(b"source").hexdigest()}]}), encoding="utf-8")
+            (root / "formatted" / "project" / "source.bin").write_bytes(b"source")
             (root / "formatted" / "cold-0" / "supervisor-result.json").write_text(
                 json.dumps({"revision_authority": "caller", "inventory_sha256": "x"}), encoding="utf-8")
             report = build_report(root)
             self.assertEqual(report["runs"][0]["artifacts"][-1]["revision_authority"], "caller")
             self.assertFalse(report["runs"][0]["checks"]["independent_revision_witness"])
+
+    def test_malformed_or_escaping_inventory_never_becomes_empty_success(self):
+        for entries in (None, [], [{"path": "../outside", "bytes": 1, "sha256": "a" * 64}],
+                        [{"path": "a", "bytes": True, "sha256": "a" * 64}],
+                        [{"path": "a", "bytes": 1, "sha256": "bad"}]):
+            with self.subTest(entries=entries), tempfile.TemporaryDirectory(dir="D:/") as tmp:
+                root = Path(tmp)
+                (root / "pre-launch-source-inventory.json").write_text(
+                    json.dumps({"original": entries}), encoding="utf-8")
+                (root / "formatted" / "cold-0").mkdir(parents=True)
+                (root / "formatted" / "cold-0" / "supervisor-result.json").write_text("{}", encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    build_report(root)
+
+    def test_cli_refuses_existing_output_without_overwrite(self):
+        with tempfile.TemporaryDirectory(dir="D:/") as tmp:
+            root = Path(tmp)
+            output = root / "audit.json"
+            original = b"keep"
+            output.write_bytes(original)
+            stderr = __import__("io").StringIO()
+            from contextlib import redirect_stdout
+            with redirect_stdout(stderr):
+                code = main([str(root), "--output", str(output)])
+            self.assertEqual(code, 1)
+            self.assertEqual(output.read_bytes(), original)
 
 
 if __name__ == "__main__":
