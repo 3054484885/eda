@@ -7,6 +7,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "build:e5-job-runner": "powershell.exe -NoProfile -File native/build-e5-job-runner.ps1",
+    "test:e5-job-runner": "powershell.exe -NoProfile -File native/test-e5-job-runner.ps1",
     "probe": "node build/cli.js",
     "verify-independent-witness": "npm run build && node build/independent-revision-witness-cli.js"
   },
