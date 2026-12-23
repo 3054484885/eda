@@ -239,6 +239,28 @@ test('repeated pad numbers are ambiguous even when one declaration agrees',()=>{
   assert.equal(r.bindings[0].pad_candidates[0].net_comparison,'unknown-pad-identity');assert.equal(r.summary.equal_pad_net_declarations,0);
 });
 
+test('compares each physical pad declaration without promoting repeated pad numbers',()=>{
+  const added=(net,number='01')=>row('PAD_NET',JSON.stringify(['PAD_NET','pcb',number,'second']),{padNet:net});
+  for(const [extra,expected] of [
+    [added(' GND '),'equal-export-declaration'],
+    [added('other'),'conflicting-export-declaration'],
+    ['','missing-declaration'],
+    [added(' GND ','1'),'invalid-template-reference'],
+    [added(' GND ')+added(' GND ','1'),'ambiguous-declaration'],
+  ]) {
+    const f=fixture({extraPcb:extra}),path='pcb/Board.epcb2';
+    f.files.set(path,Buffer.from(f.files.get(path).toString().replace(head('PCB','c'),row('PAD','second',{num:'01'})+head('PCB','c'))));
+    const r=execute(f),p=r.bindings[0].pad_candidates[0];
+    assert.equal(p.net_comparison,'unknown-pad-identity');
+    assert.equal(p.mapping_verification,'not-run');
+    assert.equal(r.summary.equal_pad_net_declarations,0);
+    assert.deepEqual(p.per_pad_declarations.map(d=>[d.local_pad_id,d.net_comparison]),[
+      ['pad','equal-export-declaration'],['second',expected],
+    ]);
+    assert.ok(p.per_pad_declarations.every(d=>d.declarations.every(claim=>claim.local_pad_id===d.local_pad_id)));
+  }
+});
+
 test('board selection is explicit and identical UID on another board never contributes',()=>{
   const f=fixture(),m=JSON.parse(f.files.get('design.eprj3'));m.profile.boards.b2={uuid:'b2'};m.profile.pcbs.c.board='b2';
   f.files.set('design.eprj3',Buffer.from(JSON.stringify(m)));

@@ -64,15 +64,25 @@ function observeNetlistBindingInScope(project:Project,bytes:Buffer,board:string,
     }
     const ep=new Map((exp?.pins??[]).map(p=>[p.number,p]));
     const declarations=source?.pad_net_declarations??[];
+    const byLocalId=new Map<string,typeof declarations>();
+    for(const claim of declarations) {
+      const bucket=byLocalId.get(claim.local_pad_id)??[];
+      bucket.push(claim);byLocalId.set(claim.local_pad_id,bucket);
+    }
     return [...new Set([...byNumber.keys(),...ep.keys()])].sort(order).map(number=>{
       const pp=byNumber.get(number)??[],p=ep.get(number);
       // Include conflicting number declarations for the same local pad, rather than losing them by number filtering.
       const localIds=new Set(pp.map(v=>v.atom.id)),claims=declarations.filter(d=>localIds.has(d.local_pad_id));
-      const netComparison=!p?'no-export-pin':pp.length!==1?'unknown-pad-identity':claims.length===0?'missing-declaration':
-        claims.length!==1?'ambiguous-declaration':claims[0]!.state!=='exact-template-reference'?'invalid-template-reference':
-        claims[0]!.net_name===p.net?'equal-export-declaration':'conflicting-export-declaration';
+      const compareDeclarations=(rows:typeof declarations)=>!p?'no-export-pin':rows.length===0?'missing-declaration':
+        rows.length!==1?'ambiguous-declaration':rows[0]!.state!=='exact-template-reference'?'invalid-template-reference':
+        rows[0]!.net_name===p.net?'equal-export-declaration':'conflicting-export-declaration';
+      const netComparison=p&&pp.length!==1?'unknown-pad-identity':compareDeclarations(claims);
+      const per_pad_declarations=pp.map(pad=>{
+        const rows=byLocalId.get(pad.atom.id)??[];
+        return {local_pad_id:pad.atom.id,source:pad.source,declarations:rows,net_comparison:compareDeclarations(rows)};
+      });
       return {number,state:pp.length===0?'export-only':!p?'source-only':pp.length!==1?'ambiguous-source-number':'number-candidate',
-        source_pads:pp.map(v=>({source:v.source,number:v.number})),export_pin:pinRef(p),declarations:claims,
+        source_pads:pp.map(v=>({source:v.source,number:v.number})),export_pin:pinRef(p),declarations:claims,per_pad_declarations,
         net_comparison:netComparison,mapping_verification:'not-run'};
     });
   }
