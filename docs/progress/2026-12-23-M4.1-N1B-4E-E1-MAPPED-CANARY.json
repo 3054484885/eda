@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E1-MAPPED-CANARY",
+  "title": "E1 同次卷映射与原始跟踪复核",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "备用 Windows 主机上的三层合成哨兵校准，未启动嘉立创 EDA。",
+  "work_completed": [
+    "在同一次跟踪内、哨兵启动前和全部退出后分别读取 D 盘映射，并与原始事件中的文件路径逐项对照。",
+    "增加合成哨兵验证器，从原始 ETL 直接生成临时投影，验证文件摘要、会话身份、进程实例和各组文件操作。"
+  ],
+  "problems": [
+    "上一轮只在停录后查询卷映射，无法把盘符对应关系绑定到采集窗口。",
+    "备用机 D 盘已有版本为 4.1.128 的标准安装，查询时有活动 EDA 进程；在已检查的路径和 PATH 内未找到独立运行时、三页对照夹具或所需的 PowerShell 7.4 及以上。"
+  ],
+  "solutions": [
+    "两次同次映射一致并包围哨兵运行。与创建、改名前后、读回和删除所用的原生路径吻合。STOP 模式与文件头模式分别按本轮可观测字段核对。"
+  ],
+  "validation": [
+    "原始 ETL 为 24772608 字节。原始文件头、停止回执和重新生成的投影一致支持零事件和零日志缓冲丢失；共 189 个缓冲区、91757 条投影事件。",
+    "匹配 3/3 进程启动、3/3 退出、2/2 父子关系和 3/3 组创建、写入、双端改名、正向读回及删除。EOF 不计入正向读回。",
+    "新增回归覆盖错误卷、路径不符、丢失统计、对象关闭与请求复用。全量发现 721 项，718 项通过、3 项跳过。独立复跑结果与私有回执一致，已清除可重建的 XML 投影。"
+  ],
+  "remaining_limits": [
+    "校准仅覆盖三个合成哨兵。盘符前后样本和哨兵原生路径不证明实际宿主进程树、代写进程或所有目录与卷的隔离；真实运行仍需独立核对路径解析及写入归属。",
+    "E1 真实宿主仍未验收，A1 未放行，目标工程没有写入。未测试整套软件的性能或功能等价。原始 ETL 和逐事件回执不公开。"
+  ],
+  "next_goals": [
+    "复用本机已固定的私有运行时和三页电气对照夹具，为备用机准备独立 D 盘运行环境并完成不启动 EDA 的预检；对照夹具不冒充四层电源案例。",
+    "随后串行执行真实 E1–E5，覆盖整棵进程树的相关文件操作，并取得独立重开回读证据。A1 放行前不写目标工程。"
+  ],
+  "research_basis": [
+    "本节点是验证基础设施。以单次运行内可回链的原始证据落实架构要求；不以论文代替 Windows 采集覆盖或 EDA 性能实测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/e1_verify_canary_trace.py",
+    "tests/test_e1_verify_canary_trace.py",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E1-SOURCE-ETW.md",
+    ".runtime/EDA-E1-d124e0aa4bcc4ec5b0069da01a531106/verified-canary.json"
+  ]
+}

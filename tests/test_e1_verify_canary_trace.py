@@ -1,0 +1,90 @@
+import copy
+import unittest
+
+from scripts.e1_verify_canary_trace import Event, FILE_MODE, VerificationError, group, receipts
+
+
+class CanaryTraceTests(unittest.TestCase):
+    def setUp(self):
+        self.run = 'EDA-E1-' + 'a' * 32
+        self.root = f'D:\\{self.run}\\e1-canary-12345678-1234-1234-1234-123456789abc'
+        self.mapping = r'\Device\HarddiskVolume5'
+        self.receipt = dict(run=self.run, start=0, stop=0, canaryExit=0, mode=FILE_MODE | 0x00800000,
+                            eventsLost=0, logBuffersLost=0, mappingBefore=self.mapping,
+                            mappingAfter=self.mapping, mappingBeforeUtc='2026-12-23T10:49:49.0Z',
+                            mappingAfterUtc='2026-12-23T10:49:49.9Z')
+        child = None
+        for depth in reversed(range(3)):
+            child = dict(depth=depth, pid=100 + depth, ppid=99 + depth,
+                         started=f'2026-12-23T10:49:49.{depth + 1}Z',
+                         finished=f'2026-12-23T10:49:49.{8 - depth}Z',
+                         child=child, **{'from': f'{self.root}\\{depth}.tmp', 'to': f'{self.root}\\{depth}.marker'})
+        self.canary = dict(root=self.root, event=child)
+        self.tmp = self.mapping + self.root[2:] + r'\0.tmp'
+        self.marker = self.mapping + self.root[2:] + r'\0.marker'
+
+    def test_receipt_requires_matching_mapping_active_through_canary(self):
+        self.assertEqual(receipts(self.receipt, self.canary)[0][0], (100, 99, self.tmp, self.marker))
+        for key, value, message in (
+            ('mappingAfter', r'\Device\HarddiskVolume6', 'mapping absent or changed'),
+            ('mappingAfterUtc', '2026-12-23T10:49:49.7Z', 'timestamps outside'),
+            ('eventsLost', 1, 'invalid eventsLost'),
+            ('eventsLost', False, 'invalid eventsLost'),
+        ):
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(VerificationError, message):
+                receipts(self.receipt | {key: value}, self.canary)
+
+    def test_receipt_disallows_sibling_path_substitution(self):
+        wrong = copy.deepcopy(self.canary)
+        wrong['event']['from'] = wrong['event']['from'].replace(self.run, self.run + 'x')
+        with self.assertRaisesRegex(VerificationError, 'inconsistent canary paths'):
+            receipts(self.receipt, wrong)
+
+    def group_rows(self):
+        rows = []
+        for op, src, path_op, dest, size, done in (
+            ('Write', self.tmp, None, None, 36, 36),
+            ('Rename', self.tmp, 'RenamePath', self.marker, None, 0),
+            ('Read', self.marker, None, None, 8192, 36),
+            ('Delete', self.marker, 'DletePath', self.marker, None, 0),
+        ):
+            obj = str(len(rows) + 1)
+            rows.append(('Create', {'FileObject': obj, 'TTID': '200', 'OpenPath': src}))
+            if op == 'Write':
+                rows.append(('FileCreate', dict(FileObject='90', FileName=src)))
+            key = dict(FileObject=obj, FileKey='90', IrpPtr='8', TTID='200')
+            rows.append((op, key if size is None else key | dict(Offset='0', IoSize=str(size))))
+            if path_op:
+                rows.append((path_op, key | dict(FileName=dest)))
+            rows.append(('OperationEnd', dict(IrpPtr='8', NtStatus='0', ExtraInfo=str(done))))
+        return [Event(i * 3, 100, 200, op, '2' if op == 'FileCreate' else '3', data)
+                for i, (op, data) in enumerate(rows, 1)]
+
+    def test_request_reuse_uses_first_completion_and_rejects_intervening_request(self):
+        rows = self.group_rows()
+        result = group(100, self.tmp, self.marker, rows)
+        self.assertLess(result['WriteEnd'], result['ReadEnd'])
+        write = next(r for r in rows if r.op == 'Write')
+        position = rows.index(write) + 1
+        rows.insert(position, Event(write.ordinal + 1, 100, 200, 'QueryInfo', '3', {'IrpPtr': '8'}))
+        with self.assertRaisesRegex(VerificationError, 'first matching request event'):
+            group(100, self.tmp, self.marker, rows)
+
+    def test_closed_object_cannot_bind_to_old_open(self):
+        rows = self.group_rows()
+        read = next(r for r in rows if r.op == 'Read')
+        rows.insert(rows.index(read), Event(read.ordinal - 1, 100, 200, 'Close', '3',
+                                           {'FileObject': read.fields['FileObject']}))
+        with self.assertRaisesRegex(VerificationError, 'wrong open path or object lifetime'):
+            group(100, self.tmp, self.marker, rows)
+
+    def test_rename_requires_both_paths_and_matching_operation_identity(self):
+        for key, substitute in [('FileName', self.marker.replace('Volume5', 'Volume7')), ('FileObject', '999')]:
+            rows = self.group_rows()
+            next(r for r in rows if r.op == 'RenamePath').fields[key] = substitute
+            with self.subTest(key=key), self.assertRaisesRegex(VerificationError, 'wrong destination or operation identity'):
+                group(100, self.tmp, self.marker, rows)
+
+
+if __name__ == '__main__':
+    unittest.main()
