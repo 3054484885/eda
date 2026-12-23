@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E1-CANARY-CALIBRATION",
+  "title": "LIMENGPC WPR 独立采集 canary 校准",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "只在 LIMENGPC 上运行 D 盘 synthetic canary，校准 WPR FileIO.Verbose、文件模式和 ETL 解析链；不启动嘉立创、不写目标工程。",
+  "work_completed": [
+    "通过 SSH 只读核对 LIMENGPC、D 盘运行根和 WPR 空闲状态。",
+    "使用明确的 FileIO.Verbose 配置、-filemode、-recordtempto 和独立 instance，在 D 盘完成一次三层进程 canary。",
+    "WPR 成功停止并保存 516947968 字节 ETL；SHA-256 为 95041543C2DB5B7D96D550C482ED99AFBCAE7469BAADCC706821379481D7D4DE。",
+    "tracerpt 可读取 ETL，处理 493 个缓冲区和 1648312 个事件，摘要报告 Total Events Lost 为 0。"
+  ],
+  "problems": [
+    "此前使用 FileIO 简写和旧参数组合未能得到可核查 ETL，失败输出还存在编码问题。",
+    "当前还没有从原始 ETL 完成逐事件的进程实例、父子边、创建/写入/改名/读回/删除闭合，因此不能把 canary 标为 accepted。"
+  ],
+  "solutions": [
+    "改用 WPR 文档支持的显式 FileIO.Verbose 配置和 -filemode，所有运行目录、临时目录、输出回执均放在 LIMENGPC D 盘。",
+    "保留原始 ETL、canary 输出、WPR 摘要和工具版本作为私有阶段证据；下一步使用可保留事件身份的解析路径逐项核对固定分母。"
+  ],
+  "next_goals": [
+    "从 ETL header 或等效 ETW 解析结果确认 EventsLost、BuffersLost 等最终字段；无法取得则保持 unknown。",
+    "逐项闭合 3 个进程实例、2 条父子边，以及每个深度的 create/write/rename/read/delete，并确认改名前后由同一文件对象或稳定操作身份关联。",
+    "只有 canary 校准通过后，才在独立 fresh host 上执行 E1–E5；A1 通过前不写入目标工程。"
+  ],
+  "validation": [
+    "LIMENGPC 主机名由远端 PowerShell 核对；WPR 版本为 10.0.26100 (CoreSystem)。",
+    "开始前 wpr -status 返回 WPR is not recording；启动命令使用 FileIO.Verbose。录制期间状态显示 file mode、D 盘临时目录和 Dropped event 0。",
+    "tracerpt exit=0；摘要中的 Total Events Lost=0。该摘要不能替代全部 ETW header 丢失字段，也不能替代路径闭合。"
+  ],
+  "remaining_limits": [
+    "尚未证明整个宿主进程树的路径事件都可稳定解析；尚未证明 D 盘名称未被重解析到其他卷。",
+    "该实验只校准独立观测链，不证明嘉立创行为、EPRJ3 读回或工业级正确性。",
+    "原始 ETL 保存在测试主机 D 盘。canary 回执和摘要在本地 D 盘留存。两者都不进入公开 Git。"
+  ],
+  "research_basis": [
+    "WPR/ETW 采集是工程验证基础设施；论文与 Agent 架构要求证据可回链，但不证明 Windows 采集器覆盖或 EDA 落盘边界。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/e1-observer-canary.mjs",
+    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/canary.json",
+    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/summary.txt"
+  ]
+}
