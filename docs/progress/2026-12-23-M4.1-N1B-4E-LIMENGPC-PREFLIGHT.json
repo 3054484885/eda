@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-LIMENGPC-PREFLIGHT",
+  "title": "LIMENGPC 三页离线预检",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "按 M4.1-N1B-4E 计划，在备用 Windows 主机完成工具与三页夹具的离线准入预检；未启动嘉立创 EDA，真实 E1–E5 与 A1 仍未完成。",
+  "work_completed": [
+    "通过用户已提供的备用机连接配置，建立位于备用机 D 盘的阶段预检目录；核对工具包与固定 EDA 4.1.128 可执行文件身份，取得 PowerShell 7.7.0。未安装全局工具、未修改全局配置。",
+    "在远端 D 盘按固定来源版本运行五项离线预检：A1、A2、B1 三页单页夹具与 A1↔A2、A1↔B1 两个项目树范围对照。所有输入工程有 22 个受摘要约束的文件。",
+    "回执分别给出三个不同的预期工程身份；两个项目树对照的页面、板 UUID 和源文件摘要均与冻结输入相符。"
+  ],
+  "problems": [
+    "每项预检前都观察到 5 个既有嘉立创 EDA 进程。按串行执行要求，不打断用户实例、不启动隔离宿主。",
+    "备用机当前仅部署最小运行时身份预检材料，没有足以运行真实宿主的完整隔离运行时。"
+  ],
+  "solutions": [
+    "使用 -PreflightOnly 完成数据/身份检查，五项回执均为 host_started=false、engineering_verified=false；远端没有创建 scoped-host 运行目录。",
+    "为临时目录和 PowerShell 模块分析缓存只设置本次子进程 D 盘路径，保留严格 SSH 主机验证；没有改动备用机全局环境或现存 EDA 进程。"
+  ],
+  "next_goals": [
+    "先补齐独立 D 盘完整运行时并验证隔离路径。只在预检看到同名 EDA 并发为零时，按执行计划串行开展真实 E1–E5；不强制关闭已有实例。",
+    "真实宿主来源闭包和失败关闭证据通过后，另行进行 A1 审查；A1 放行前不写目标工程，也不把三页夹具或 RA6E2 样板称作用户指定的四层电源案例。"
+  ],
+  "validation": [
+    "备用机回执版本为 PowerShell 7.7.0；预检绑定的产品可执行文件 SHA-256 与已固定 4.1.128 身份一致。",
+    "3/3 单页回执的采集版本和 22 文件源工程清单相符；3 个预期工程 UUID 互异；2/2 项目树对照通过页面、板与源文件摘要核验。",
+    "5/5 回执均报告 5 个既有宿主进程、host_started=false、engineering_verified=false；远端 scoped-host 运行目录数为 0。私有回执保留在 D 盘；以上仅证明离线预检结果。"
+  ],
+  "remaining_limits": [
+    "没有启动真实宿主，没有真实进程树、全盘写入跟踪、真实 ENET 或独立重开回读。A1 尚未放行，目标工程未写入。",
+    "该三页电气对照夹具只用于工具身份绑定验证，不能代表四层电源板案例、PCB 模块复用正确性或任何电气/制造验收。",
+    "本记录不证明删减 99% 代码、提速 1000 倍或功能全面保持；没有进行整套产品性能和兼容性测量。"
+  ],
+  "research_basis": [
+    "该子节点是宿主准入与样本身份绑定的工程验证，不实现论文中的模型或算法。论文原则不能代替本地宿主启动、数据来源和独立回读证据；后续算法任务仍需按研究矩阵单独设计盲测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/run-scoped-host-export.ps1",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E1-MAPPED-CANARY.json",
+    ".runtime/limengpc-preflight-45e7f71/preflight-receipt.json"
+  ]
+}
