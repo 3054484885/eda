@@ -1,0 +1,84 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <string>
+#include <vector>
+#include <iostream>
+
+static std::wstring quote_arg(const std::wstring& value) {
+  std::wstring out = L"\"";
+  unsigned slashes = 0;
+  for (wchar_t ch : value) {
+    if (ch == L'\\') { ++slashes; continue; }
+    if (ch == L'\"') { out.append(slashes * 2 + 1, L'\\'); out += ch; slashes = 0; continue; }
+    out.append(slashes, L'\\'); slashes = 0; out += ch;
+  }
+  out.append(slashes * 2, L'\\'); out += L'\"';
+  return out;
+}
+
+static void fail(const char* stage, DWORD code) {
+  std::cout << "{\"schema_version\":1,\"kind\":\"e5-job-runner\",\"state\":\"blocked\",\"stage\":\"" << stage
+            << "\",\"win32_error\":" << code << ",\"engineering_verified\":false}\n";
+}
+
+int wmain(int argc, wchar_t** argv) {
+  if (argc < 2) { fail("arguments", ERROR_INVALID_PARAMETER); return 2; }
+  HANDLE job = CreateJobObjectW(nullptr, nullptr);
+  if (!job) { fail("create-job", GetLastError()); return 3; }
+
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
+    DWORD error = GetLastError(); CloseHandle(job); fail("configure-job", error); return 4;
+  }
+
+  std::wstring command;
+  for (int i = 1; i < argc; ++i) { if (!command.empty()) command += L' '; command += quote_arg(argv[i]); }
+  std::vector<wchar_t> mutable_command(command.begin(), command.end()); mutable_command.push_back(L'\0');
+  STARTUPINFOW startup{}; startup.cb = sizeof(startup);
+  PROCESS_INFORMATION process{};
+  if (!CreateProcessW(nullptr, mutable_command.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
+                      nullptr, nullptr, &startup, &process)) {
+    DWORD error = GetLastError(); CloseHandle(job); fail("create-process-suspended", error); return 5;
+  }
+  FILETIME created{}, exited{}, kernel{}, user{};
+  if (!GetProcessTimes(process.hProcess, &created, &exited, &kernel, &user) || !AssignProcessToJobObject(job, process.hProcess)) {
+    DWORD error = GetLastError(); TerminateProcess(process.hProcess, 126); WaitForSingleObject(process.hProcess, 5000);
+    CloseHandle(process.hThread); CloseHandle(process.hProcess); CloseHandle(job); fail("assign-before-resume", error); return 6;
+  }
+  if (ResumeThread(process.hThread) == static_cast<DWORD>(-1)) {
+    DWORD error = GetLastError(); TerminateProcess(process.hProcess, 126); WaitForSingleObject(process.hProcess, 5000);
+    CloseHandle(process.hThread); CloseHandle(process.hProcess); CloseHandle(job); fail("resume", error); return 7;
+  }
+  CloseHandle(process.hThread);
+  DWORD wait = WaitForSingleObject(process.hProcess, 180000);
+  if (wait != WAIT_OBJECT_0) {
+    DWORD error = wait == WAIT_TIMEOUT ? WAIT_TIMEOUT : GetLastError(); TerminateJobObject(job, 124);
+    WaitForSingleObject(process.hProcess, 10000); CloseHandle(process.hProcess); CloseHandle(job); fail("writer-wait", error); return 8;
+  }
+  DWORD exit_code = 0;
+  if (!GetExitCodeProcess(process.hProcess, &exit_code)) {
+    DWORD error = GetLastError(); CloseHandle(process.hProcess); CloseHandle(job); fail("exit-code", error); return 9;
+  }
+  CloseHandle(process.hProcess);
+
+  JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
+  bool complete = false;
+  ULONGLONG deadline = GetTickCount64() + 10000;
+  do {
+    if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr)) {
+      DWORD error = GetLastError(); CloseHandle(job); fail("query-job", error); return 10;
+    }
+    if (accounting.ActiveProcesses == 0) { complete = true; break; }
+    Sleep(20);
+  } while (GetTickCount64() < deadline);
+
+  if (!complete) { CloseHandle(job); fail("job-not-empty", ERROR_TIMEOUT); return 11; }
+  ULARGE_INTEGER identity{}; identity.LowPart = created.dwLowDateTime; identity.HighPart = created.dwHighDateTime;
+  std::cout << "{\"schema_version\":1,\"kind\":\"e5-job-runner\",\"state\":\"candidate\",\"root_pid\":" << process.dwProcessId
+            << ",\"root_creation_filetime\":" << identity.QuadPart << ",\"breakaway_allowed\":false,\"assignment_complete\":true"
+            << ",\"query_complete\":true,\"active_process_count\":0,\"exit_code\":" << exit_code
+            << ",\"collector_build_id\":\"e5-job-runner-v1\",\"engineering_verified\":false}\n";
+  CloseHandle(job);
+  return 0;
+}
