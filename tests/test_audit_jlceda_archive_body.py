@@ -143,6 +143,12 @@ class ArchiveBodyAuditTest(unittest.TestCase):
         self.save(self.head + tombstone + b'null|\n')
         self.assertFalse(audit(self.archive, self.root)['documents'][0]['ordered_body_payloads_equal'])
 
+    def test_changed_payload_does_not_skip_invalid_shell_validation(self):
+        invalid_shell = b'{"type":"COMPONENT","ticket":1e999}||{"x":2}|\n'
+        self.save(self.head + invalid_shell + self.second)
+        with self.assertRaisesRegex(ValueError, 'Out of range float'):
+            audit(self.archive, self.root)
+
     def test_three_way_comparison_requires_pinned_bytes_and_page(self):
         self.save(self.head + self.second)
         disk = self.root / 's.esch2'

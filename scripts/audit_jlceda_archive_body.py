@@ -1,6 +1,7 @@
 """Compare explicitly matched native document bodies without asserting revision authority."""
 import argparse
 from collections import Counter, defaultdict
+from functools import cached_property
 import hashlib
 from io import BytesIO
 import json
@@ -69,6 +70,25 @@ def _documents(data):
 
 def _canonical(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
+
+
+class _Body:
+    def __init__(self, rows):
+        self.rows = rows
+
+    @cached_property
+    def payloads(self):
+        return [(shell['type'], '' if payload is TOMBSTONE else _canonical(payload))
+                for _, shell, payload in self.rows[1:]]
+
+    @cached_property
+    def shells(self):
+        return [(_canonical(shell), payload)
+                for (_, shell, _), (_, payload) in zip(self.rows[1:], self.payloads)]
+
+    @cached_property
+    def counts(self):
+        return Counter(self.payloads)
 
 
 def _payload_rows(rows, keep_shell=False):
@@ -193,18 +213,19 @@ def audit(archive, root, receipt=None, enet=None, manifest_inventory=None):
             continue
         _, source_sha, before = candidates[0]
         after = matches[0]
-        left, right = _payload_rows(before), _payload_rows(after)
+        left, right = _Body(before), _Body(after)
+        payloads_equal = left.payloads == right.payloads
         left_head, right_head = before[0][2], after[0][2]
         rows.append({**row, 'comparison': 'compared', 'source_sha256': source_sha,
                      'source_records': len(before), 'archive_records': len(after),
                      'raw_record_lines_equal': [r[0] for r in before] == [r[0] for r in after],
-                     'ordered_body_shell_and_payloads_equal': _payload_rows(before, True) == _payload_rows(after, True),
-                     'ordered_body_payloads_equal': left == right,
+                     'ordered_body_shell_and_payloads_equal': left.shells == right.shells,
+                     'ordered_body_payloads_equal': payloads_equal,
                      'axis_field_diagnostic': _axis_evidence(before, after),
                      'head_payload_changed_keys': sorted(k for k in left_head.keys() | right_head.keys()
                          if k not in left_head or k not in right_head or left_head[k] != right_head[k]),
-                     'unmatched_source_payloads': _diff_counts(Counter(left) - Counter(right)),
-                     'unmatched_archive_payloads': _diff_counts(Counter(right) - Counter(left))})
+                     'unmatched_source_payloads': _diff_counts(left.counts - right.counts),
+                     'unmatched_archive_payloads': _diff_counts(right.counts - left.counts)})
     def type_totals(index):
         counts = Counter()
         for (kind, _), occurrences in index.items():
