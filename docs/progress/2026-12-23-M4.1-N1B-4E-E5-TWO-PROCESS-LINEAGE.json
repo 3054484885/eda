@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-TWO-PROCESS-LINEAGE",
+  "date": "2026-12-23",
+  "title": "E5 跨两次宿主运行的证据谱系合同",
+  "status": "in_progress",
+  "scope": "定义隔离第一宿主 save-close、退出后完整 EPRJ3 冻结，以及独立第二宿主只读 reopen-readback 之间的 JSON 证据合同，并加固合同字段检查。未启动 EDA 或改变运行时宿主适配器。",
+  "work_completed": [
+    "新增 docs/architecture/m4.1-e5-two-process-lineage.md，分开 stage/run/snapshot/project/OS process 身份，避免把路径生成 projectId 强行设为跨进程相同。",
+    "定义跨运行 lineage、每次 launch envelope、完整工件比较、coverage 矩阵和 revision witness 字段及绑定键。",
+    "说明 E5 v2 校验器只作单次 JSON 形状检查，不能确认两次运行顺序、项目字节谱系或逐文档比较。",
+    "建立 E5-T0 到 T5 的实现顺序和保存失败、关闭残留、快照错配、覆盖遗漏、authority 自证等失败关闭用例。",
+    "将 lineage 最低要求落实到 v3 校验器，要求 writer/reader 各有独立 launch 与 OS process identity、明确先后、reader-copy 完整根摘要、逐工件项目/快照/run 绑定和完整所需类型覆盖。",
+    "把保存后快照和 reopen 副本的 root/inventory 纳入同一 lineage 对账，writer 与 reader process/run 分开绑定，逐工件子项绑定 reader project/run 和定位集合摘要。",
+    "补充两次 launch 重复、时区时间乱序、格式非法、保存副本根错配、逐工件子项身份错配、空类别枚举及 DRC 未实际执行等反例。可信 verifier allowlist 为空或缺省时保留 blocked。"
+  ],
+  "problems": [
+    "现有只读 scoped export 不能直接复用为保存写入流程。已有同进程 reopen 也不满足独立新进程条件。",
+    "宿主 projectId 可能随打开路径变化，不能将该 ID 当作跨运行同一性键。",
+    "当前没有可信独立 revision authority verifier，结构正确的样例不能放行 revision witness。",
+    "对抗审查发现原始 v3 允许自洽但不一致的保存快照/reader 副本，也未绑定逐工件项目集合完整性；结构接受曾比规范保证多。"
+  ],
+  "solutions": [
+    "先由第一运行确认保存、关闭、进程树退出，再形成保存态完整快照；第二运行从该快照生成逐字节核对的新路径副本并只读回读。",
+    "分别记录两次 host-observed projectId，以完整快照 lineage 和 byte-identical-copy 关系跨路径关联，不修改实际观测值。",
+    "把合同接受和工程验证分离；authority verifier 缺席时 E5/A1 明确保留 blocked。",
+    "加入显式可信 verifier allowlist 注入点，缺省为空，任意自报 verified_by 不再足够。"
+  ],
+  "next_goals": [
+    "把两进程字段合同与本轮 v3 minimum-lineage validator 的每一个字段/边界整理为单一 JSON Schema，并由真实本地证据目录解析器复算字节和枚举集合。",
+    "以明确授权的隔离样板逐步实现 save-close、快照封存和独立 fresh-process readback，记录真实运行分母。",
+    "找到并接入可独立验证 revision authority 的来源与 verifier；在此之前不升级 A1。"
+  ],
+  "validation": [
+    "依据 AGENTS.md、docs/development/governance.md、M4.1-N1B-4E 执行计划和 E5 接口清单，以及当前 E5 validator/source workflow/child lifecycle 实现完成静态对照。",
+    "E5 v3 minimum-lineage validator 定向 unittest 21/21 通过，覆盖 launch 分离/顺序与时区、reader copy 对 sealed snapshot、writer/reopen 身份、逐工件子项/集合、空集合证据及默认 authority 拒绝。",
+    "npm.cmd --prefix adapters/jlceda test 911/911 通过，宿主适配器构建与测试回归范围未受该 Python 合同校验器改动影响。",
+    "阶段反馈结构检查通过。未启动 EDA 或执行宿主流程；合同测试不认证宿主、文件字节来源、authority 或 E5 工程结果。"
+  ],
+  "remaining_limits": [
+    "v3 minimum-lineage 校验器未接入可信运行时 producer；没有独立 JSON Schema 文件或读取原始工件的生产级核验器。caller 在 API 中传入 allowlist 也不是受信任 verifier 身份认证。",
+    "没有真实 save-close-fresh-process-reopen、完整板级覆盖、可信 revision witness、pin-net、pin-pad 或 DRC 证据。",
+    "完整覆盖仍依赖待实现的 trusted manifest/inventory enumerator。字段摘要自报和 unit tests 不能证明原始 EPRJ3 中所有对象均被列出。",
+    "不得以本设计文档、论文映射或历史双进程样例宣称 E5/A1 已通过。"
+  ],
+  "research_basis": [
+    "DocEDA 的来源和拓扑分层启发 evidence locator 设计，未复现其模型。",
+    "BEIR 的独立评测集及分母纪律启发区分启动、采集和独立重开样本，未运行检索评测。",
+    "MuaLLM、Lost in the Middle 与 Hardware Descriptions 的研究背景用于说明证据回链、范围控制和适配层差异；不支持宿主能力或工程正确性结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/validate_e5_independent_readback.py",
+    "scripts/run-scoped-host-export.ps1",
+    "tests/test_validate_e5_independent_readback.py",
+    "adapters/jlceda/src/owned-source-workflow.cts",
+    "adapters/jlceda/src/owned-child-lifecycle.ts",
+    "tests/test_validate_e5_independent_readback.py"
+  ]
+}

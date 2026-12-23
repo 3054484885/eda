@@ -2,41 +2,55 @@ import copy
 import unittest
 
 from scripts.validate_e5_independent_readback import validate
+import hashlib
+import json
 
 
 def receipt():
     artifacts = [
-        {"kind": kind, "state": "equal", "original_sha256": "a" * 64, "reopened_sha256": "a" * 64, "locator": f"{kind}.json", "evidence_id": f"a-{kind}", "run_id": "run-1", "snapshot_id": "snap-1", "project_uuid": "project-1", "root_sha256": "b" * 64}
-        for kind in ("manifest", "inventory", "schematic_page", "pcb_page", "enet")
+        {"kind": kind, "state": "equal", "original_sha256": "a" * 64, "reopened_sha256": "a" * 64, "locator": f"{kind}.json", "evidence_id": f"a-{kind}", "run_id": "run-reader", "snapshot_id": "snap-1", "project_uuid": "project-2", "root_sha256": "b" * 64, "expected_count": 1, "observed_count": 1, "items": [{"locator": f"{kind}.json", "original_sha256": "a" * 64, "reopened_sha256": "a" * 64, "kind": kind, "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-2", "run_id": "run-reader"}]}
+        for kind in ("manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "enet")
     ]
+    for artifact in artifacts:
+        artifact["expected_identity_set_sha256"] = hashlib.sha256(json.dumps([artifact["locator"]], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+        artifact["observed_identity_set_sha256"] = artifact["expected_identity_set_sha256"]
     return {
-        "schema_version": 2,
-        "run_id": "run-1",
+        "schema_version": 3,
+        "run_id": "run-reader",
         "snapshot_id": "snap-1",
-        "project_uuid": "project-1",
+        "project_uuid": "project-2",
         "root_sha256": "b" * 64,
-        "save_close": {"save": "saved", "close": "closed"},
+        "lineage": {"saved_snapshot_id":"snap-saved", "saved_root_sha256":"b"*64, "saved_inventory_sha256":"c"*64, "reopen_copy_snapshot_id":"snap-1", "reopen_copy_root_sha256":"b"*64, "reopen_copy_inventory_sha256":"c"*64, "copy_evidence_id":"ev-copy"},
+        "launches": [
+            {"role": "writer", "run_id": "run-writer", "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-1", "opened_root_sha256": "b" * 64, "opened_inventory_sha256": "c" * 64, "input_process_instance_key":"key-parent", "started_at": "2026-12-23T00:00:00Z", "finished_at": "2026-12-23T00:01:00Z", "exit_state": "confirmed-exit", "process_identity": {"instance_key": "key-1", "pid": 41, "started_at": "2026-12-23T00:00:00Z"}},
+            {"role": "reader", "run_id": "run-reader", "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-2", "opened_root_sha256": "b" * 64, "opened_inventory_sha256": "c" * 64, "started_at": "2026-12-23T00:02:00Z", "finished_at": "2026-12-23T00:03:00Z", "exit_state": "active-readback-complete", "process_identity": {"instance_key": "key-2", "pid": 42, "started_at": "2026-12-23T00:02:00Z"}},
+        ],
+        "save_close": {"run_id": "run-writer", "process_identity":{"instance_key":"key-1","pid":41,"started_at":"2026-12-23T00:00:00Z"}, "save": "saved", "save_evidence_id": "save-1", "persist_barrier":"drained", "persist_evidence_id":"persist-1", "close": "closed", "close_evidence_id": "close-1", "tab_state":"absent", "tab_close_evidence_id":"tab-closed-1", "possible_residual_pids": []},
         "independent_reopen": {
             "result": "reopened",
             "independent": True,
             "original_process_identity": {"instance_key": "key-1", "pid": 41, "started_at": "2026-12-23T00:00:00Z"},
-            "process_identity": {"instance_key": "key-2", "pid": 42, "started_at": "2026-12-23T00:00:00Z"},
+            "process_identity": {"instance_key": "key-2", "pid": 42, "started_at": "2026-12-23T00:02:00Z"},
+            "run_id": "run-reader", "saved_copy_root_sha256": "b" * 64, "saved_copy_inventory_sha256": "c" * 64, "saved_copy_evidence_id": "saved-copy-1", "saved_copy_project_uuid": "project-2",
         },
         "artifact_comparisons": artifacts,
         "coverage_matrix": [
-            {"kind": kind, "expected_count": 1, "observed_count": 1, "state": "complete", "coverage": "complete", "scope_basis": "frozen manifest inventory", "evidence_id": f"c-{kind}", "run_id": "run-1", "snapshot_id": "snap-1", "project_uuid": "project-1", "root_sha256": "b" * 64}
-            for kind in ("manifest", "inventory", "schematic_page", "pcb_page", "enet")
+            {"kind": kind, "expected_count": 1, "observed_count": 1, "state": "complete", "coverage": "complete", "scope_basis": "frozen manifest inventory", "evidence_id": f"c-{kind}", "enumerator_id": "manifest-enumerator-v1", "inventory_evidence_id": "inventory-1", "scope_basis_evidence_id":"inventory-1", "enumerated_identity_set_sha256":"a"*64, "matched_identity_set_sha256":"a"*64, "run_id": "run-reader", "snapshot_id": "snap-1", "project_uuid": "project-2", "root_sha256": "b" * 64}
+            for kind in ("manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "hierarchy_block", "enet")
         ],
-        "revision_witness": {"verification_state": "verified", "authority": "project-revision", "verified_by": "trusted-verifier", "evidence_id": "w-1", "locator": "project/revision", "observed_value": "rev-1", "run_id": "run-1", "snapshot_id": "snap-1", "project_uuid": "project-1", "root_sha256": "b" * 64},
-        "checks": {name: {"state": "passed", "evidence_id": f"e-{name}"} for name in ("pin_net", "pin_pad", "drc")},
+        "revision_witness": {"verification_state": "verified", "authority": "project-revision", "verified_by": "trusted-verifier", "evidence_id": "w-1", "locator": "project/revision", "observed_value": "rev-1", "run_id": "run-reader", "snapshot_id": "snap-1", "project_uuid": "project-2", "root_sha256": "b" * 64},
+        "checks": {name: {"state": "passed", "execution_state": "executed", "evidence_id": f"e-{name}", "run_id": "run-reader", "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-2"} for name in ("pin_net", "pin_pad", "drc")},
     }
 
 
 class E5IndependentReadbackContractTests(unittest.TestCase):
     def test_complete_shape_is_contract_accepted_only(self):
-        result = validate(receipt())
+        result = validate(receipt(), trusted_authority_verifiers={"trusted-verifier"})
         self.assertEqual(result["state"], "accepted")
         self.assertFalse(result["engineering_verified"])
+
+    def test_self_declared_verifier_is_not_trusted_by_default(self):
+        self.assertIn("revision-witness-not-verified", validate(receipt())["blockers"])
 
     def test_missing_reopen_and_checks_fail_closed(self):
         value = receipt()
@@ -66,7 +80,7 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
     def test_digest_and_identity_mismatch_fail_even_when_state_claims_equal(self):
         value = receipt()
         value["artifact_comparisons"][0]["reopened_sha256"] = "c" * 64
-        value["artifact_comparisons"][1]["run_id"] = "other-run"
+        value["artifact_comparisons"][1]["project_uuid"] = "other-project"
         result = validate(value)
         self.assertIn("artifact-manifest-digest-mismatch", result["blockers"])
         self.assertIn("artifact-inventory-identity-mismatch", result["blockers"])
@@ -76,7 +90,7 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         value["coverage_matrix"][0]["expected_count"] = 0
         value["coverage_matrix"].append(copy.deepcopy(value["coverage_matrix"][1]))
         result = validate(value)
-        self.assertIn("coverage-manifest-invalid-count", result["blockers"])
+        self.assertIn("coverage-manifest-count-mismatch", result["blockers"])
         self.assertIn("duplicate-coverage-kind:inventory", result["blockers"])
 
     def test_reopened_instance_must_differ_from_original(self):
@@ -84,6 +98,93 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         value["independent_reopen"]["process_identity"]["instance_key"] = "key-1"
         result = validate(value)
         self.assertIn("reopen-process-instance-reused", result["blockers"])
+
+    def test_writer_and_reader_must_be_distinct_ordered_process_runs(self):
+        value = receipt()
+        value["launches"][1]["run_id"] = value["launches"][0]["run_id"]
+        value["launches"][1]["started_at"] = "2026-12-23T00:00:30Z"
+        result = validate(value)
+        self.assertIn("launch-run-reused", result["blockers"])
+        self.assertIn("launch-order-not-proven", result["blockers"])
+
+    def test_saved_copy_must_match_second_process_project_and_exact_root(self):
+        value = receipt()
+        value["independent_reopen"]["saved_copy_root_sha256"] = "f" * 64
+        result = validate(value)
+        self.assertIn("reader-root-does-not-match-saved-copy", result["blockers"])
+
+    def test_each_covered_page_or_simulation_item_requires_per_item_digest(self):
+        value = receipt()
+        value["artifact_comparisons"][3]["items"].append({"locator": "pcb/second.epcb2", "original_sha256": "a" * 64, "reopened_sha256": "f" * 64})
+        result = validate(value)
+        self.assertIn("artifact-pcb_page-incomplete-items", result["blockers"])
+        self.assertIn("artifact-pcb_page-item-1-digest-mismatch", result["blockers"])
+
+    def test_reports_with_unknown_chronology_or_checks_not_executed_are_blocked(self):
+        value = receipt()
+        value["launches"][1].pop("started_at")
+        value["checks"]["drc"]["execution_state"] = "not-executed"
+        result = validate(value)
+        self.assertIn("launch-order-not-proven", result["blockers"])
+        self.assertIn("drc-not-observed-pass", result["blockers"])
+
+    def test_naive_and_invalid_timestamps_block_without_raising(self):
+        value = receipt()
+        value["launches"][1]["started_at"] = "2026-12-23T00:02:00"
+        self.assertIn("launch-order-not-proven", validate(value)["blockers"])
+
+    def test_timestamp_order_uses_offsets_not_string_order(self):
+        value = receipt()
+        value["launches"][0]["finished_at"] = "2026-12-23T02:00:00+02:00"
+        value["launches"][1]["started_at"] = "2026-12-23T01:30:00+02:00"
+        self.assertIn("launch-order-not-proven", validate(value, trusted_authority_verifiers={"trusted-verifier"})["blockers"])
+        value["launches"][1]["started_at"] = "not-a-time"
+        self.assertIn("launch-order-not-proven", validate(value)["blockers"])
+
+    def test_evidence_must_bind_to_reader_run_and_project(self):
+        value = receipt()
+        value["revision_witness"]["run_id"] = "run-writer"
+        result = validate(value)
+        self.assertIn("revision-witness-identity-mismatch", result["blockers"])
+
+    def test_reader_must_open_copy_created_from_writer_saved_root(self):
+        value = receipt()
+        value["launches"][1]["opened_root_sha256"] = "f" * 64
+        result = validate(value)
+        self.assertIn("reader-root-does-not-match-saved-copy", result["blockers"])
+
+    def test_receipt_root_must_link_to_saved_snapshot_copy(self):
+        value = receipt()
+        value["launches"][1]["snapshot_id"] = "other-snapshot"
+        value["independent_reopen"]["saved_copy_root_sha256"] = value["root_sha256"]
+        value["launches"][1]["opened_root_sha256"] = value["root_sha256"]
+        value["launches"][1]["opened_inventory_sha256"] = value["independent_reopen"]["saved_copy_inventory_sha256"]
+        result = validate(value)
+        self.assertIn("launch-reader-identity-mismatch", result["blockers"])
+
+    def test_saved_snapshot_and_reopen_copy_roots_cannot_be_self_consistently_changed(self):
+        value = receipt()
+        value["lineage"]["reopen_copy_root_sha256"] = "f" * 64
+        value["launches"][1]["opened_root_sha256"] = "f" * 64
+        value["independent_reopen"]["saved_copy_root_sha256"] = "f" * 64
+        self.assertIn("saved-snapshot-and-reopen-root-differ", validate(value, trusted_authority_verifiers={"trusted-verifier"})["blockers"])
+
+    def test_writer_process_identity_must_match_reopen_origin(self):
+        value = receipt()
+        value["independent_reopen"]["original_process_identity"]["pid"] = 999
+        self.assertIn("writer-process-identity-mismatch", validate(value, trusted_authority_verifiers={"trusted-verifier"})["blockers"])
+
+    def test_every_artifact_item_binds_to_reader_run_and_project(self):
+        value = receipt()
+        value["artifact_comparisons"][0]["items"][0]["run_id"] = "run-other"
+        self.assertIn("artifact-manifest-item-0-run-mismatch", validate(value, trusted_authority_verifiers={"trusted-verifier"})["blockers"])
+
+    def test_empty_category_is_allowed_only_with_bound_complete_enumeration(self):
+        value = receipt()
+        row = next(x for x in value["coverage_matrix"] if x["kind"] == "hierarchy_block")
+        row["expected_count"] = row["observed_count"] = 0
+        result = validate(value, trusted_authority_verifiers={"trusted-verifier"})
+        self.assertNotIn("coverage-hierarchy_block-invalid-count", result["blockers"])
 
 
 if __name__ == "__main__":
