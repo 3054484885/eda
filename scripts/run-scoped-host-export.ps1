@@ -175,7 +175,17 @@ if($exeSha -cne $ExecutableSha256 -or
  $runtimePackage.main -cne 'probe-built.cjs' -or [IO.File]::ReadAllText($bootstrap).Replace("`r`n","`n") -cne $expectedBootstrap -or
  (Test-Path -LiteralPath (Join-EvidencePath $runtime 'resources/app.asar' -MayBeMissing))){throw 'Unexpected private runtime identity'}
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
-$build=@('owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','scoped-page-preflight.js','project-inventory.js','source-project.js','source-snapshot.js','source-revision-witness.js','scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js') + $(if($ArchiveOnly){@('owned-project-export.cjs')}else{@()}) + $(if($pinMode){@('scoped-pin-selection.cjs')}else{@()}) + $(if($Multiunit){@('scoped-multiunit-source.js','scoped-multiunit-match.cjs','historical-page-capture.js','scoped-multiunit-replay-cli.js')}else{@()}) | ForEach-Object {
+# The editor imports pin, multiunit and library helpers even for archive-only runs.
+$buildFiles=@(
+ 'owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs',
+ 'owned-project-import.cjs','owned-project-export.cjs','owned-library-export.cjs',
+ 'scoped-pin-selection.cjs','scoped-multiunit-match.cjs','scoped-multiunit-source.js',
+ 'probe.js','source-preflight.js','scoped-page-preflight.js','project-inventory.js',
+ 'source-project.js','source-snapshot.js','source-revision-witness.js',
+ 'scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js'
+)
+if($Multiunit){$buildFiles+=@('historical-page-capture.js','scoped-multiunit-replay-cli.js')}
+$build=$buildFiles | ForEach-Object {
  Get-FileHash -LiteralPath (Join-EvidencePath $buildRoot $_) -Algorithm SHA256 | Select-Object Path,Hash
 }
 if($pinMode){
