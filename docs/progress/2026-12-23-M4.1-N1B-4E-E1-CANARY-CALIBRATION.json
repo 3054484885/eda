@@ -11,26 +11,29 @@
     "WPR 成功停止并保存 516947968 字节 ETL；SHA-256 为 95041543C2DB5B7D96D550C482ED99AFBCAE7469BAADCC706821379481D7D4DE。",
     "tracerpt 可读取 ETL，处理 493 个缓冲区和 1648312 个事件，摘要报告 Total Events Lost 为 0。",
     "从 ETL 的 XML 投影读到 EventTrace Header 的 EventsLost=0、BuffersLost=0 和非零 EndTime。三组标记文件均出现来源路径、RenamePath 目标及删除路径事件。采集后卷映射将这些路径指向 D 盘。",
-    "保留原始 ETL、摘要及精简事件摘录，已清理约 2.49 GB 的可重新生成 XML 和临时筛选结果。"
+    "保留原始 ETL、摘要及精简事件摘录，已清理约 2.49 GB 的可重新生成 XML 和临时筛选结果。",
+    "通过 SSH 后台复核现有 ETL，逐事件读取的结束标记为 1648312 条，等于 tracerpt 摘要，未重新录制。以载荷 PID 和 UniqueProcessKey 配对启动与退出 3/3，锁定内部父子关系 2/2，三次退出状态均为 0。",
+    "在三个测试文件上各找到创建、写入、改名、读回和删除的对应候选与成功完成事件。旧名到新名配对 3/3，改名和删除均有状态为 0 的 OperationEnd。保留限定范围的私有坐标，清理两份宽范围投影和远端临时 XML。"
   ],
   "problems": [
     "此前使用 FileIO 简写和旧参数组合未能得到可核查 ETL，失败输出还存在编码问题。",
-    "当前还没有从原始 ETL 完成逐事件的进程实例、父子边、创建/写入/改名/读回/删除闭合，因此不能把 canary 标为 accepted。"
+    "tracerpt 对目标 Read/Write 行返回 15005 并保留原始载荷；因此写入和读回为已定位、待独立解码的候选。严格 XML 解析还遇到无效字符，已改按事件边界筛选并核对总数。"
   ],
   "solutions": [
     "改用 WPR 文档支持的显式 FileIO.Verbose 配置和 -filemode，所有运行目录、临时目录、输出回执均放在 LIMENGPC D 盘。",
-    "保留原始 ETL、canary 输出、WPR 摘要和工具版本作为私有阶段证据；下一步使用可保留事件身份的解析路径逐项核对固定分母。"
+    "保留结构化字段、事件序号和读取/写入原始载荷。相同 IRP 在阶段内以及进程之间会复用，按事件顺序、线程、对象生命周期和文件键共同归属，不能按指针单独配对。"
   ],
   "next_goals": [
     "以会话完整性和各相关采集器统计为准，继续核查已取得的 ETL Header 丢失统计覆盖范围。",
-    "逐项闭合 3 个进程实例、2 条父子边，以及每个深度的 create/write/rename/read/delete，并确认改名前后由同一文件对象或稳定操作身份关联。",
+    "用独立事件解码核实 3/3 写入与 3/3 读回载荷的字段口径，核对每组操作成功状态和会话内卷身份，收齐各采集器的最终丢失计数后再裁定校准。",
     "只有 canary 校准通过后，才在独立 fresh host 上执行 E1–E5；A1 通过前不写入目标工程。"
   ],
   "validation": [
     "LIMENGPC 主机名由远端 PowerShell 核对；WPR 版本为 10.0.26100 (CoreSystem)。",
     "开始前 wpr -status 返回 WPR is not recording；启动命令使用 FileIO.Verbose。录制期间状态显示 file mode、D 盘临时目录和 Dropped event 0。",
     "tracerpt exit=0；摘要中的 Total Events Lost=0。该摘要不能替代全部 ETW header 丢失字段，也不能替代路径闭合。",
-    "本轮全量 Python unittest 命令退出码 0。该回归验证代码既有行为，不能补足系统跟踪覆盖。"
+    "本轮全量 Python unittest 命令退出码 0。该回归验证代码既有行为，不能补足系统跟踪覆盖。",
+    "私有坐标的事件序号以 tracerpt XML 投影为准。三组写入/正向读取候选各有同线程、同操作请求的成功完成，完成事件均报告 0x24 字节。匹配只覆盖这三个哨兵文件。"
   ],
   "remaining_limits": [
     "尚未证明整个宿主进程树的路径事件都可稳定解析；尚未证明 D 盘名称未被重解析到其他卷。",
@@ -50,6 +53,7 @@
     ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/canary.json",
     ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/summary.txt",
     ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/selected.txt",
-    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/target-events.txt"
+    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/target-events.txt",
+    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/canary-event-coordinates.tsv"
   ]
 }
