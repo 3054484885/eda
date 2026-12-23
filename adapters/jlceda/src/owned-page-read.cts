@@ -34,6 +34,18 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (options.scopeControl && !hasManifestContext) throw new Error('Scope control requires manifest-bound page context');
   const manifestArchive = options.archiveContextOnly === true && hasManifestContext;
   const useExplicitTreeWait = options.scopeControl || manifestArchive;
+  const readStage = async <T,>(stage: string, call: () => Promise<T>): Promise<T> => {
+    try {return await call();}
+    catch (error) {
+      if (!useExplicitTreeWait) throw error;
+      const e = error as {code?:unknown;message?:unknown} | null;
+      const message = typeof error === 'string' ? error : e?.message;
+      const cantOpen = e?.code === 'SQLITE_CANTOPEN' ||
+        (typeof message === 'string' && /\bSQLITE_CANTOPEN\b/.test(message));
+      // Record the public operation that rejected; native paths and causality are unknown.
+      throw new Error(`Scoped page ${stage} rejected${cantOpen ? ' (SQLITE_CANTOPEN)' : ''}`);
+    }
+  };
   const sourceIdentity=request.source_identity;
   if (Object.hasOwn(request,'source_identity') || verifyMultiunit !== undefined) {
     if (!sourceIdentity || typeof verifyMultiunit!=='function' || !hasManifestContext || Object.keys(options).length!==0 ||
@@ -192,14 +204,14 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   const readyMemberships = pageMemberships(project.data);
   if (readyMemberships.length !== 1) throw pageMembershipFailure(project.data, readyMemberships.length, 'readiness', readinessReads);
   checkBoard(project);
-  if (await api.dmt_Project.getReadyState(request.project_uuid) !== 'ready') throw new Error('Project not ready');
-  const tab = await api.dmt_EditorControl.openDocument(request.page_uuid);
+  if (await readStage('project-ready-state', () => api.dmt_Project.getReadyState(request.project_uuid)) !== 'ready') throw new Error('Project not ready');
+  const tab = await readStage('document-open', () => api.dmt_EditorControl.openDocument(request.page_uuid));
   if (typeof tab !== 'string' || !tab) throw new Error('Page open failed; not retried');
-  if (await api.dmt_EditorControl.waitForDocumentReady(useExplicitTreeWait ? tab : request.page_uuid, useExplicitTreeWait ? 5000 : 10000) !== true) throw new Error('Page not ready');
+  if (await readStage('document-ready', () => api.dmt_EditorControl.waitForDocumentReady(useExplicitTreeWait ? tab : request.page_uuid, useExplicitTreeWait ? 5000 : 10000)) !== true) throw new Error('Page not ready');
   const check = async () => {
-    const p = copy(await api.dmt_Project.getCurrentProjectInfo());
+    const p = copy(await readStage('active-project-read', () => api.dmt_Project.getCurrentProjectInfo()));
     checkBoard(p);
-    const d = copy(await api.dmt_SelectControl.getCurrentDocumentInfo());
+    const d = copy(await readStage('active-document-read', () => api.dmt_SelectControl.getCurrentDocumentInfo()));
     if (p.uuid !== request.project_uuid || d.parentProjectUuid !== request.project_uuid || d.uuid !== request.page_uuid || d.tabId !== tab || d.documentType !== 1)
       throw new Error('Active context changed');
     return d;
@@ -213,17 +225,15 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (options.scopeControl) {
     await check();
     if (typeof api.sch_Document?.waitForAllDocsConsistent !== 'function') throw new Error('Scope control canvas consistency unavailable');
-    let barrier: any;
-    try {barrier = await api.sch_Document.waitForAllDocsConsistent({timeoutMs:5000});}
-    catch {throw new Error('Scope control canvas consistency call failed');}
+    const barrier: any = await readStage('canvas-consistency', () => api.sch_Document!.waitForAllDocsConsistent({timeoutMs:5000}));
     if (barrier?.ok === false && barrier.timeout === true) throw new Error('Scope control canvas consistency timed out');
     if (barrier?.ok !== true || barrier.timeout !== false) throw new Error('Scope control canvas consistency not established');
     await check();
-    const parts = await api.sch_PrimitiveComponent.getAll('part', false);
+    const parts = await readStage('page-component-read', () => api.sch_PrimitiveComponent.getAll('part', false));
     if (!Array.isArray(parts)) throw new Error('Scope control component inventory unavailable');
     const pageCount = parts.length;
     await check();
-    const raw = await api.sch_Netlist.getNetlist('JLCEDA');
+    const raw = await readStage('enet-read', () => api.sch_Netlist.getNetlist('JLCEDA'));
     const after = await check();
     if (typeof raw !== 'string' || raw.length > 350000 || new TextEncoder().encode(raw).byteLength > 1048576) throw new Error('Scope control ENET missing or over budget');
     const envelope = JSON.parse(raw);

@@ -491,3 +491,30 @@ test('manifest-bound archive requires successful wait and unique live membership
   assert.equal(reads,{wait:1,duplicate:2,drift:3}[failure]);
  }
 });
+
+
+test('scoped A/B sequence identifies rejected host operations without exporting or retrying',async()=>{
+ for(const [apiName,method,stage,opened,sqlite] of [
+  ['dmt_Project','getReadyState','project-ready-state',0,true],
+  ['dmt_EditorControl','openDocument','document-open',0,true],
+  ['dmt_EditorControl','waitForDocumentReady','document-ready',1,true],
+  ['dmt_SelectControl','getCurrentDocumentInfo','active-document-read',1,true],
+  ['sch_Document','waitForAllDocsConsistent','canvas-consistency',1,true],
+  ['sch_Netlist','getNetlist','enet-read',1,false],
+ ]){
+  const {api,calls,a,b}=scopeControlFixture(); let attempts=0, exports=0;
+  const original=api.sch_Netlist.getNetlist;
+  api.sch_Netlist.getNetlist=async(...args)=>{exports++;return original(...args);};
+  api[apiName][method]=()=>{
+   attempts++;
+   return Promise.reject(Object.assign(new Error('Private database path'),{code:sqlite?'SQLITE_CANTOPEN':'other'}));
+  };
+  // Like the command bridge, execute the functions reconstructed from their emitted source.
+  const portableRead=Function('return ('+readOwnedPage.toString()+');')();
+  await assert.rejects(observeOwnedEnetContextSequence(api,[a,b],portableRead),{
+   message:`ENET context sample A-first: Scoped page ${stage} rejected${sqlite?' (SQLITE_CANTOPEN)':''}`,
+  });
+  assert.equal(attempts,1); assert.equal(exports,0);
+  assert.deepEqual(calls,opened?[a.page_uuid]:[]);
+ }
+});
