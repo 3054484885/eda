@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {parseStrictJson} from './probe.js';
+import {lstat,realpath} from 'node:fs/promises';
 
 // This pin changes only with an intentionally reviewed native runner revision.
-export const E5_JOB_RUNNER_SHA256 = '07b0f764ac497348ca4da7a33b2db275249699f3146774ee026d7c1933dd3e52';
+export const E5_JOB_RUNNER_SHA256 = '3b00340b8f1cc1f1c576fd52f3811907b388c1e5e5f548a546725183ae88b894';
 const MAX_RECEIPT_BYTES = 16 * 1024;
 
 export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: number): value is Record<string, unknown> {
@@ -19,6 +20,15 @@ export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: nu
     parsed.job_limit_flags === 0x2000 && typeof parsed.root_creation_filetime === 'string' && /^\d{1,20}$/.test(parsed.root_creation_filetime) && parsed.root_creation_filetime !== '0' &&
     typeof parsed.runner_creation_filetime === 'string' && /^\d{1,20}$/.test(parsed.runner_creation_filetime) && parsed.runner_creation_filetime !== '0' &&
     Number.isSafeInteger(parsed.exit_code);
+}
+
+export function validateE5HostReceiptAgainstJob(value: unknown, job: Record<string, unknown>, expectedMode: string): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const host=value as Record<string,unknown>;
+  return host.schema_version===1 && host.kind==='owned-host-startup-probe' && host.status==='probe-operations-returned' &&
+    host.pid===job.root_pid && host.mode===expectedMode && host.engine_sha256!==undefined &&
+    host.host_observation!==null && typeof host.host_observation==='object' &&
+    (host.host_observation as Record<string,unknown>).active_after_dispose===false;
 }
 
 async function independentlyReadRunnerCreationTime(runnerPath: string, targetPid: number, timeoutMs: number) {
@@ -118,4 +128,25 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
     child.once('close', (code,signal) => finish(code,signal));
     timer = setTimeout(() => {timedOut = true;try {child.kill();} catch {/* preserve unknown outcome */}},timeoutMs);
   });
+}
+
+/** Runs one fixed host executable under the Job Object runner, then binds the
+ * host's on-disk bridge receipt PID to the exact Job root PID. The result stays
+ * candidate-only and does not certify tab, snapshot, revision, or EDA semantics. */
+export async function runOwnedE5HostChild(options: {runnerPath:string; executablePath:string; args?:string[]; hostReceiptPath:string; expectedMode:string; timeoutMs?:number}) {
+  const job=await runOwnedE5JobChild(options);
+  const result:{state:'blocked'|'host-process-bound-candidate';engineering_verified:false;evidence_trust:string;job:OwnedE5JobResult;host_receipt?:Record<string,unknown>;host_receipt_sha256?:string;error?:string}=
+    {state:'blocked',engineering_verified:false,evidence_trust:'candidate-unverified',job};
+  if(job.state!=='candidate'||!job.receipt){result.error=job.error??'Job runner did not return a candidate';return result;}
+  try {
+    const file=path.resolve(options.hostReceiptPath);
+    if(!/^D:\\/i.test(file)||await realpath(file)!==file)throw Error('Canonical D: host receipt required');
+    const stat=await lstat(file);
+    if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<2||stat.size>2*1024*1024)throw Error('Host receipt file boundary invalid');
+    const bytes=await fs.readFile(file);
+    const host=parseStrictJson(bytes.toString('utf8').replace(/^\uFEFF/,'')) as Record<string,unknown>;
+    if(!validateE5HostReceiptAgainstJob(host,job.receipt,options.expectedMode))throw Error('Host bridge PID or receipt status does not match Job root');
+    result.state='host-process-bound-candidate';result.host_receipt=host;result.host_receipt_sha256=crypto.createHash('sha256').update(bytes).digest('hex');
+    return result;
+  } catch(error) {result.error=error instanceof Error?error.message:String(error);return result;}
 }

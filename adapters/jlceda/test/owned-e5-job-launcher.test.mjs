@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-const {runOwnedE5JobChild,E5_JOB_RUNNER_SHA256,validateE5JobRunnerReceipt}=createRequire(import.meta.url)('../build/owned-e5-job-launcher.js');
+const {runOwnedE5JobChild,runOwnedE5HostChild,E5_JOB_RUNNER_SHA256,validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob}=createRequire(import.meta.url)('../build/owned-e5-job-launcher.js');
+import fs from 'node:fs/promises';
 const adapterRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const runnerPath=path.join(adapterRoot,'build','e5_job_runner.exe');
 const powershell=path.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
@@ -21,6 +22,16 @@ test('E5 Job receipt validator rejects identity, precision, escape and residual-
  assert.equal(validateE5JobRunnerReceipt([],100),false);assert.equal(validateE5JobRunnerReceipt(base,0),false);
 });
 
+test('E5 host bridge PID must equal the exact Job root PID',()=>{
+ const job={root_pid:321};
+ const host={schema_version:1,kind:'owned-host-startup-probe',status:'probe-operations-returned',pid:321,mode:'fixture',engine_sha256:'a'.repeat(64),host_observation:{active_after_dispose:false}};
+ assert.equal(validateE5HostReceiptAgainstJob(host,job,'fixture'),true);
+ assert.equal(validateE5HostReceiptAgainstJob({...host,pid:322},job,'fixture'),false);
+ assert.equal(validateE5HostReceiptAgainstJob({...host,mode:'other'},job,'fixture'),false);
+ assert.equal(validateE5HostReceiptAgainstJob({...host,status:'failed'},job,'fixture'),false);
+ assert.equal(validateE5HostReceiptAgainstJob({...host,host_observation:{active_after_dispose:true}},job,'fixture'),false);
+});
+
 test('owned E5 launcher pins runner bytes and retains direct-child identity plus raw Job candidate', {skip:process.platform!=='win32'}, async()=>{
  const result=await runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command','exit 0']});
  assert.equal(result.state,'candidate');assert.equal(result.engineering_verified,false);assert.equal(result.evidence_trust,'direct-child-capture-candidate');
@@ -28,6 +39,16 @@ test('owned E5 launcher pins runner bytes and retains direct-child identity plus
  assert.equal(result.receipt.runner_pid,result.runner_pid);assert.equal(result.receipt.active_process_count,0);
  assert.equal(result.receipt.breakaway_ok_flag_set,false);assert.equal(result.receipt.silent_breakaway_ok_flag_set,false);
  assert.match(result.raw_stdout_utf8,/"kind":"e5-job-runner"/);
+});
+
+test('owned E5 host launcher binds fake host bridge PID to Job root and hashes raw receipt',{skip:process.platform!=='win32'},async()=>{
+ const receiptPath=path.join(adapterRoot,'build','e5-host-receipt-'+process.pid+'.json');
+ const script=`$r='${receiptPath.replaceAll("'","''")}'; $x=@{schema_version=1;kind='owned-host-startup-probe';status='probe-operations-returned';pid=$PID;mode='fixture';engine_sha256='${'a'.repeat(64)}';host_observation=@{active_after_dispose=$false}}; $x | ConvertTo-Json -Compress -Depth 5 | Set-Content -Encoding utf8 $r; Start-Sleep -Milliseconds 150`;
+ try {
+  const result=await runOwnedE5HostChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command',script],hostReceiptPath:receiptPath,expectedMode:'fixture'});
+  assert.equal(result.state,'host-process-bound-candidate',result.error);assert.equal(result.engineering_verified,false);
+  assert.equal(result.host_receipt.pid,result.job.receipt.root_pid);assert.match(result.host_receipt_sha256,/^[a-f0-9]{64}$/);
+ } finally {await fs.rm(receiptPath,{force:true});}
 });
 
 test('owned E5 launcher rejects an unpinned runner before process creation', {skip:process.platform!=='win32'}, async()=>{
