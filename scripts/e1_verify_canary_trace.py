@@ -51,6 +51,14 @@ def filetime(text):
 
 
 def receipts(receipt, canary):
+    # Earlier sentinel receipts predate the shared controller. If the extended
+    # fields are present, require an explicit completed synthetic run.
+    if {'synthetic', 'workloadReturned', 'controllerPid'} & receipt.keys():
+        need(receipt.get('synthetic') is True and receipt.get('workloadReturned') is True,
+             'expected completed synthetic workload')
+        pid = receipt.get('controllerPid')
+        need(type(pid) is int and pid > 0 and pid == canary['event']['ppid'],
+             'unexpected sentinel controller')
     for key, expected in dict(start=0, stop=0, canaryExit=0, mode=FILE_MODE | 0x00800000,
                               eventsLost=0, logBuffersLost=0).items():
         need(type(receipt.get(key)) is int and receipt[key] == expected, f'STOP receipt: invalid {key}')

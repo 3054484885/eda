@@ -30,9 +30,19 @@ class CanaryTraceTests(unittest.TestCase):
             ('mappingAfterUtc', '2026-12-23T10:49:49.7Z', 'timestamps outside'),
             ('eventsLost', 1, 'invalid eventsLost'),
             ('eventsLost', False, 'invalid eventsLost'),
+            ('stop', 4201, 'invalid stop'),
         ):
             with self.subTest(key=key, value=value), self.assertRaisesRegex(VerificationError, message):
                 receipts(self.receipt | {key: value}, self.canary)
+
+    def test_controller_cannot_substitute_a_host_or_unfinished_trace(self):
+        current = self.receipt | dict(synthetic=True, workloadReturned=True, controllerPid=99)
+        receipts(current, self.canary)
+        for change in (dict(synthetic=False), dict(workloadReturned=False), dict(controllerPid=100)):
+            with self.subTest(change=change), self.assertRaises(VerificationError):
+                receipts(current | change, self.canary)
+        with self.assertRaises(VerificationError):
+            receipts(self.receipt | dict(synthetic=True), self.canary)
 
     def test_receipt_disallows_sibling_path_substitution(self):
         wrong = copy.deepcopy(self.canary)
