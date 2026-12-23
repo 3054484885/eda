@@ -82,6 +82,28 @@ class E2LineageAuditTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertEqual(output.read_bytes(), original)
 
+    def test_explicit_derived_inventory_is_compared_without_claiming_authority(self):
+        with tempfile.TemporaryDirectory(dir="D:/") as tmp:
+            root = Path(tmp)
+            project = root / "formatted" / "project"
+            project.mkdir(parents=True)
+            (root / "formatted" / "cold-0").mkdir()
+            content = b"derived manifest"
+            digest = hashlib.sha256(content).hexdigest()
+            (project / "manifest.json").write_bytes(content)
+            (root / "formatted" / "cold-0" / "supervisor-result.json").write_text(
+                json.dumps({"revision_authority": "unknown", "engineering_verified": False,
+                            "atomic_snapshot": False}), encoding="utf-8")
+            explicit = root / "derived-inventory.json"
+            explicit.write_text(json.dumps({"authority": "local-derived-input-not-host-revision",
+                                            "revision": "derived-1", "files": [
+                                                {"path": "manifest.json", "bytes": len(content), "sha256": digest}
+                                            ]}), encoding="utf-8")
+            report = build_report(root, inventory_path=explicit)
+            self.assertEqual(report["source_inventory"]["authority"], "local-derived-input-not-host-revision")
+            self.assertEqual(report["runs"][0]["disk_documents"][0]["status"], "present")
+            self.assertFalse(report["runs"][0]["checks"]["independent_revision_witness"])
+
 
 if __name__ == "__main__":
     unittest.main()

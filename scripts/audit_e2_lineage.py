@@ -27,11 +27,20 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _inventory(root: Path) -> list[dict[str, Any]]:
-    source = read_json(root / "pre-launch-source-inventory.json")
-    if not isinstance(source, dict) or not isinstance(source.get("original"), list):
-        raise ValueError("inventory original must be an explicit list")
-    entries = source["original"]
+def _inventory(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    source = read_json(path)
+    if not isinstance(source, dict):
+        raise ValueError("inventory must be an object")
+    if isinstance(source.get("original"), list):
+        entries = source["original"]
+        authority = "caller-prelaunch-inventory"
+        revision = None
+    elif isinstance(source.get("files"), list):
+        entries = source["files"]
+        authority = source.get("authority", "unknown")
+        revision = source.get("revision")
+    else:
+        raise ValueError("inventory requires explicit original or files list")
     if not entries:
         raise ValueError("inventory original must not be empty")
     seen: set[str] = set()
@@ -51,7 +60,7 @@ def _inventory(root: Path) -> list[dict[str, Any]]:
             raise ValueError("inventory byte count must be a non-negative integer")
         if not isinstance(entry.get("sha256"), str) or re.fullmatch(r"[0-9a-fA-F]{64}", entry["sha256"]) is None:
             raise ValueError("inventory sha256 is invalid")
-    return entries
+    return entries, {"path": str(path), "authority": authority, "revision": revision}
 
 
 def _find_disk_file(project: Path, relative: str) -> Path | None:
@@ -59,7 +68,7 @@ def _find_disk_file(project: Path, relative: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def build_report(run_root: Path, capture_dir: Path | None = None) -> dict[str, Any]:
+def build_report(run_root: Path, capture_dir: Path | None = None, inventory_path: Path | None = None) -> dict[str, Any]:
     """Return a JSON-serialisable, non-authoritative E2/E3 lineage report."""
     run_root = run_root.resolve()
     capture_dir = (capture_dir or run_root / "formatted").resolve()
@@ -67,7 +76,7 @@ def build_report(run_root: Path, capture_dir: Path | None = None) -> dict[str, A
     if not result_files:
         raise ValueError(f"no supervisor results under {capture_dir}")
 
-    disk_inventory = _inventory(run_root)
+    disk_inventory, source_inventory = _inventory(inventory_path or (run_root / "pre-launch-source-inventory.json"))
     disk_map = {entry["path"]: entry for entry in disk_inventory if entry.get("path")}
     project = capture_dir / "project"
     project_files = {
@@ -158,6 +167,7 @@ def build_report(run_root: Path, capture_dir: Path | None = None) -> dict[str, A
         "input_run_root": str(run_root),
         "capture_dir": str(capture_dir),
         "source_inventory_count": len(disk_inventory),
+        "source_inventory": source_inventory,
         "project_file_count": len(project_files),
         "revision_policy": {"unknown_is_explicit": True, "caller_is_not_witness": True},
         "runs": runs,
@@ -175,20 +185,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("run_root", type=Path)
     parser.add_argument("--capture-dir", type=Path)
+    parser.add_argument("--source-inventory", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
-        for path in (args.run_root, args.capture_dir):
+        for path in (args.run_root, args.capture_dir, args.source_inventory):
             if path is None:
                 continue
-            if PureWindowsPath(str(path)).drive.upper() != "D:":
+            if PureWindowsPath(str(path.resolve())).drive.upper() != "D:":
                 raise ValueError("audit inputs must be on D:")
         if args.output:
-            if PureWindowsPath(str(args.output)).drive.upper() != "D:":
+            if PureWindowsPath(str(args.output.resolve())).drive.upper() != "D:":
                 raise ValueError("audit output must be on D:")
             if args.output.exists() or args.output.is_symlink():
                 raise ValueError("refusing to overwrite output")
-        report = build_report(args.run_root, args.capture_dir)
+        report = build_report(args.run_root, args.capture_dir, args.source_inventory)
         payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)

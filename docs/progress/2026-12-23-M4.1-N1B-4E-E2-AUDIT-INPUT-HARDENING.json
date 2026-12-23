@@ -6,7 +6,7 @@
   "status": "in_progress",
   "scope": "仅加固离线 E2/E3 来源审计器的输入与输出边界，不启动 EDA、不读取或写入用户工程。",
   "work_completed": [
-    "原审计器把缺失或空 original 清单折算为空列表，并继续生成报告；现在要求显式清单，逐项验证路径、字节数和 SHA-256。",
+    "原审计器把缺失或空 original 清单折算为空列表，并继续生成报告；现在要求显式清单，逐项验证路径、字节数和 SHA-256。新增显式派生 inventory 输入，来源/修订 authority 原样保留。",
     "拒绝绝对盘符、反斜杠、空/点/父路径片段、大小写折叠重名和非法字节/hash 类型。",
     "CLI 输入与输出限定 D 盘，输出采用排他创建并拒绝覆盖；结果工件要求为 JSON 对象。"
   ],
@@ -19,11 +19,12 @@
     "保持报告的非权威定位，不因本次结构校验将 host revision 或 engineering_verified 升级。"
   ],
   "validation": [
-    "加载 scripts/project-env.ps1 后运行 E2/E3、E4、E5 定向测试共 23 项，全部通过。",
-    "运行 python -m unittest discover -s tests -v，最终工作树 747 项通过、3 项跳过、0 项失败。"
+    "加载 scripts/project-env.ps1 后运行 E2/E3、E4、E5 定向测试共 24 项，全部通过。",
+    "显式用本地派生 inventory 8b118676... 对比三份冷启动工程副本，22/22 逐项匹配，0 mismatch；authority 保留 local-derived-input-not-host-revision，不能据此称宿主权威或修订见证。",
+    "最初使用原始 prelaunch 清单会正确报告 RA6E2.eprj3 从 3263 到 4624 字节变化；该派生步骤之前已作为失败和重新冻结输入记录。"
   ],
   "remaining_limits": [
-    "审计器仍不认证宿主来源、revision authority、原子快照或工程正确性。",
+    "审计器仍不认证宿主来源、revision authority、原子快照或工程正确性。冷启动清单由调用方派生，22 项匹配只证明该派生输入字节与本地副本对应。",
     "真实 E2 完整工件覆盖与 E5 独立重开仍缺失。"
   ],
   "research_basis": [
