@@ -12,7 +12,7 @@ if (-not (Test-Path -LiteralPath $pwsh -PathType Leaf)) { throw 'Windows PowerSh
 
 function Invoke-RunnerCase([string]$Name, [string[]]$Arguments, [int]$ExpectedExit, [long]$MinimumMs = 0) {
   $watch = [Diagnostics.Stopwatch]::StartNew()
-  $lines = @(& $runner @Arguments)
+  $lines = @('ACK' | & $runner @Arguments)
   $wrapperExit = $LASTEXITCODE
   $watch.Stop()
   if ($wrapperExit -ne 0) { throw "$Name wrapper exit $wrapperExit, output $($lines -join ' ')" }

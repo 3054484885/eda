@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include <sstream>
 
 static std::wstring quote_arg(const std::wstring& value) {
   std::wstring out = L"\"";
@@ -22,6 +23,23 @@ static void fail(const char* stage, DWORD code) {
 }
 
 int wmain(int argc, wchar_t** argv) {
+  if (argc == 3 && std::wstring(argv[1]) == L"--inspect-process") {
+    wchar_t* end = nullptr;
+    unsigned long target_pid = std::wcstoul(argv[2], &end, 10);
+    if (!end || *end || target_pid == 0 || target_pid > MAXDWORD) { fail("inspect-arguments", ERROR_INVALID_PARAMETER); return 20; }
+    HANDLE target = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(target_pid));
+    if (!target) { fail("inspect-open-process", GetLastError()); return 21; }
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetProcessTimes(target, &created, &exited, &kernel, &user)) {
+      DWORD error = GetLastError(); CloseHandle(target); fail("inspect-process-times", error); return 22;
+    }
+    CloseHandle(target);
+    ULARGE_INTEGER identity{}; identity.LowPart = created.dwLowDateTime; identity.HighPart = created.dwHighDateTime;
+    std::cout << "{\"schema_version\":1,\"kind\":\"e5-job-process-inspection\",\"state\":\"candidate\",\"inspector_pid\":"
+              << GetCurrentProcessId() << ",\"target_pid\":" << target_pid << ",\"target_creation_filetime\":\""
+              << identity.QuadPart << "\",\"engineering_verified\":false}\n" << std::flush;
+    return 0;
+  }
   if (argc < 2) { fail("arguments", ERROR_INVALID_PARAMETER); return 2; }
   FILETIME runner_created{}, runner_exited{}, runner_kernel{}, runner_user{};
   if (!GetProcessTimes(GetCurrentProcess(), &runner_created, &runner_exited, &runner_kernel, &runner_user)) {
@@ -87,7 +105,11 @@ int wmain(int argc, wchar_t** argv) {
             << ",\"root_creation_filetime\":\"" << identity.QuadPart << "\",\"job_limit_flags\":" << limits.BasicLimitInformation.LimitFlags
             << ",\"breakaway_ok_flag_set\":false,\"silent_breakaway_ok_flag_set\":false,\"assignment_complete\":true"
             << ",\"query_complete\":true,\"active_process_count\":0,\"exit_code\":" << exit_code
-            << ",\"collector_build_id\":\"e5-job-runner-v1\",\"engineering_verified\":false}\n";
+            << ",\"collector_build_id\":\"e5-job-runner-v1\",\"engineering_verified\":false}\n" << std::flush;
+  std::string acknowledgement;
+  if (!std::getline(std::cin, acknowledgement) || acknowledgement != "ACK") {
+    CloseHandle(job); fail("parent-identity-acknowledgement", ERROR_INVALID_DATA); return 12;
+  }
   CloseHandle(job);
   return 0;
 }

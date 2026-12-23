@@ -5,8 +5,42 @@ import {spawn} from 'node:child_process';
 import {parseStrictJson} from './probe.js';
 
 // This pin changes only with an intentionally reviewed native runner revision.
-export const E5_JOB_RUNNER_SHA256 = '730c86f033580a7c772d821c959e60a7f0fc35097c9bae6aeab89060e42cf870';
+export const E5_JOB_RUNNER_SHA256 = '07b0f764ac497348ca4da7a33b2db275249699f3146774ee026d7c1933dd3e52';
 const MAX_RECEIPT_BYTES = 16 * 1024;
+
+export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: number): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const parsed = value as Record<string, unknown>;
+  return Number.isSafeInteger(expectedRunnerPid) && expectedRunnerPid > 0 &&
+    parsed.kind === 'e5-job-runner' && parsed.state === 'candidate' && parsed.engineering_verified === false &&
+    parsed.runner_pid === expectedRunnerPid && Number.isSafeInteger(parsed.root_pid) && (parsed.root_pid as number) > 0 &&
+    parsed.assignment_complete === true && parsed.query_complete === true &&
+    parsed.breakaway_ok_flag_set === false && parsed.silent_breakaway_ok_flag_set === false && parsed.active_process_count === 0 &&
+    parsed.job_limit_flags === 0x2000 && typeof parsed.root_creation_filetime === 'string' && /^\d{1,20}$/.test(parsed.root_creation_filetime) && parsed.root_creation_filetime !== '0' &&
+    typeof parsed.runner_creation_filetime === 'string' && /^\d{1,20}$/.test(parsed.runner_creation_filetime) && parsed.runner_creation_filetime !== '0' &&
+    Number.isSafeInteger(parsed.exit_code);
+}
+
+async function independentlyReadRunnerCreationTime(runnerPath: string, targetPid: number, timeoutMs: number) {
+  return await new Promise<{pid:number; targetPid:number; filetime:string}>( (resolve,reject) => {
+    const inspector=spawn(runnerPath,['--inspect-process',String(targetPid)],{shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
+    const out:Buffer[]=[];let bytes=0,failed=false;
+    const timer=setTimeout(()=>{failed=true;inspector.kill();reject(Error('Runner process identity query timed out'));},timeoutMs);
+    inspector.stdout.on('data',(chunk:Buffer)=>{bytes+=chunk.length;if(bytes>MAX_RECEIPT_BYTES){failed=true;inspector.kill();reject(Error('Runner identity query output limit exceeded'));}else out.push(Buffer.from(chunk));});
+    inspector.once('error',error=>{if(!failed){failed=true;clearTimeout(timer);reject(error);}});
+    inspector.once('close',(code,signal)=>{
+      if(failed)return;clearTimeout(timer);
+      try {
+        if(code!==0||signal!==null||!inspector.pid)throw Error('Runner process identity query failed');
+        const value=parseStrictJson(Buffer.concat(out).toString('utf8')) as Record<string,unknown>;
+        if(value.kind!=='e5-job-process-inspection'||value.state!=='candidate'||value.inspector_pid!==inspector.pid||value.target_pid!==targetPid||
+           value.engineering_verified!==false||typeof value.target_creation_filetime!=='string'||!/^\d{1,20}$/.test(value.target_creation_filetime)||value.target_creation_filetime==='0')
+          throw Error('Runner process identity query contract invalid');
+        resolve({pid:inspector.pid,targetPid,filetime:value.target_creation_filetime});
+      } catch(error){reject(error);}
+    });
+  });
+}
 
 export interface OwnedE5JobResult {
   state: 'candidate' | 'blocked';
@@ -37,9 +71,10 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
   if (!Array.isArray(options.args) || options.args.length > 64 || options.args.some(a => typeof a !== 'string' || a.includes('\0'))) throw Error('E5 child argument list invalid');
 
   return await new Promise(resolve => {
-    const child = spawn(runnerPath, [executablePath, ...(options.args ?? [])], {shell:false, windowsHide:true, stdio:['ignore','pipe','pipe']});
+    const child = spawn(runnerPath, [executablePath, ...(options.args ?? [])], {shell:false, windowsHide:true, stdio:['pipe','pipe','pipe']});
     const stdout: Buffer[] = [], stderr: Buffer[] = [];
-    let stdoutBytes = 0, stderrBytes = 0, overflow = false, settled = false, timedOut = false;
+    let stdoutBytes = 0, stderrBytes = 0, overflow = false, settled = false, timedOut = false, identityCheckStarted = false, identityVerified = false;
+    let resultIdentityError: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (code: number | null, signal: NodeJS.Signals | null, error?: string) => {
       if (settled) return; settled = true; if (timer) clearTimeout(timer);
@@ -47,25 +82,37 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
       const result: OwnedE5JobResult = {state:'blocked',evidence_trust:'direct-child-capture-candidate',engineering_verified:false,
         runner_sha256:runnerSha,runner_pid:child.pid ?? null,runner_exit_code:code,runner_signal:signal,receipt_bytes:stdoutBytes,raw_stdout_utf8:raw};
       if (error) result.error = error;
+      else if (resultIdentityError) result.error = resultIdentityError;
       else if (timedOut) result.error = 'Native runner timeout, outcome unknown, do not replay';
       else if (overflow || stderrBytes > MAX_RECEIPT_BYTES) result.error = 'Native runner output exceeded capture limits';
       else if (code !== 0 || signal !== null || !child.pid) result.error = 'Native runner did not exit successfully';
+      else if (!identityVerified) result.error = 'Native runner process identity was not independently queried';
       else {
         try {
           const parsed = parseStrictJson(raw) as Record<string, unknown>;
-          if (parsed.kind !== 'e5-job-runner' || parsed.state !== 'candidate' || parsed.engineering_verified !== false ||
-              parsed.runner_pid !== child.pid || !Number.isSafeInteger(parsed.root_pid) || (parsed.root_pid as number) < 1 ||
-              parsed.assignment_complete !== true || parsed.query_complete !== true ||
-              parsed.breakaway_ok_flag_set !== false || parsed.silent_breakaway_ok_flag_set !== false || parsed.active_process_count !== 0 ||
-              parsed.job_limit_flags !== 0x2000 || typeof parsed.root_creation_filetime !== 'string' || !/^\d{1,20}$/.test(parsed.root_creation_filetime) || parsed.root_creation_filetime === '0' ||
-              typeof parsed.runner_creation_filetime !== 'string' || !/^\d{1,20}$/.test(parsed.runner_creation_filetime) || parsed.runner_creation_filetime === '0' ||
-              !Number.isSafeInteger(parsed.exit_code)) throw Error('Native Job receipt failed strict contract');
+          if (!validateE5JobRunnerReceipt(parsed, child.pid)) throw Error('Native Job receipt failed strict contract');
           result.state = 'candidate'; result.receipt = parsed;
         } catch (cause) { result.error = cause instanceof Error ? cause.message : String(cause); }
       }
       resolve(result);
     };
-    child.stdout.on('data', (chunk: Buffer) => {stdoutBytes += chunk.length;if(stdoutBytes <= MAX_RECEIPT_BYTES) stdout.push(Buffer.from(chunk));else overflow = true;});
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdoutBytes += chunk.length;
+      if(stdoutBytes > MAX_RECEIPT_BYTES){overflow=true;return;}
+      stdout.push(Buffer.from(chunk));
+      if(identityCheckStarted||!child.pid||!Buffer.concat(stdout).includes(10))return;
+      identityCheckStarted=true;
+      try {
+        const prefix=Buffer.concat(stdout).toString('utf8').trimEnd();
+        const parsed=parseStrictJson(prefix) as Record<string,unknown>;
+        if(!validateE5JobRunnerReceipt(parsed,child.pid))throw Error('Native Job receipt failed strict contract');
+        void independentlyReadRunnerCreationTime(runnerPath,child.pid,Math.min(timeoutMs,10000)).then(identity=>{
+          if(identity.targetPid!==child.pid||identity.filetime!==parsed.runner_creation_filetime)throw Error('Runner PID creation identity mismatch');
+          identityVerified=true;
+          if(child.stdin&&!child.stdin.destroyed){child.stdin.end('ACK\n');}
+        }).catch(error=>{resultIdentityError=error instanceof Error?error.message:String(error);child.kill();});
+      } catch(error) {resultIdentityError=error instanceof Error?error.message:String(error);child.kill();}
+    });
     child.stderr.on('data', (chunk: Buffer) => {stderrBytes += chunk.length;});
     child.once('error', error => finish(null,null,error.message));
     child.once('close', (code,signal) => finish(code,signal));
