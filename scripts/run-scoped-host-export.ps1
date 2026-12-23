@@ -298,7 +298,7 @@ try {
  try{$originalInventory=@(Inventory $source);Compare-Pinned $originalInventory @($audit.files)}catch{$originalState='different-or-unverifiable';$originalIssue=$_.Exception.Message}
  try{$copyInventory=@(Inventory $inputRoot);Compare-Pinned $copyInventory @($audit.files)}catch{$copyState='different-or-unverifiable';$copyIssue=$_.Exception.Message}
  $sourceComparison=[ordered]@{original=$originalState;copy=$copyState;original_error=$originalIssue;copy_error=$copyIssue;original_inventory=$originalInventory;copy_inventory=$copyInventory}
- if($CaptureEnet){$sourceComparison.supervisor_run_id=$runId; $sourceComparison.pid=$p.Id}
+ $sourceComparison.supervisor_run_id=$runId; $sourceComparison.pid=$p.Id
  Write-Json (Join-Path $run 'external-source-comparison.json') $sourceComparison
  if($p.ExitCode -ne 0){throw ('Owned process exited nonzero: '+$p.ExitCode)}
  if($originalState -cne 'equal' -or $copyState -cne 'equal'){throw 'Post-exit complete project inventory is not unchanged'}
@@ -501,9 +501,11 @@ try {
  }
  $postedCheck=& node (Join-EvidencePath $buildRoot 'scoped-export-supervisor-cli.js') $run $engineSha
  if($LASTEXITCODE -ne 0){throw 'Tracked scoped export verifier rejected the run'}
- Write-Json (Join-Path $run 'scoped-export-verification.json') (($postedCheck -join "`n") | ConvertFrom-Json -AsHashtable)
+ $verifiedExport=($postedCheck -join "`n") | ConvertFrom-Json -AsHashtable
+ if($verifiedExport.run_id -cne $runId){throw 'Scoped export verifier run identity mismatch'}
+ Write-Json (Join-Path $run 'scoped-export-verification.json') $verifiedExport
  $obs=$probe.host_export_observation
- $hostExport=[ordered]@{state='blocked';receipt=$null;observation=$obs}
+ $hostExport=[ordered]@{run_id=$runId;state='blocked';receipt=$null;observation=$obs}
  Write-Json (Join-Path $run 'host-export-result.json') $hostExport
  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{status='scoped-readback-observed';pid=$p.Id;process_exit_code=$p.ExitCode;supervisor_run_id=$probe.supervisor_run_id;project_bytes_unchanged=$true;engineering_verified=$false;host_export=$hostExport})
 } catch {

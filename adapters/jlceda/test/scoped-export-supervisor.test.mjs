@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readdirSync, rmSync, rmdirSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {verifyScopedExport} from '../build/scoped-export-supervisor.js';
 
 const {readOwnedPage} = createRequire(import.meta.url)('../build/owned-page-read.cjs');
@@ -115,5 +120,33 @@ test('rejects status upgrades despite intact launch identity and netlist bytes',
     const {expected, probe, bytes} = await fixture();
     change(probe.host_export_observation);
     assert.throws(() => verifyScopedExport(expected, probe, bytes), /receipt state mismatch/);
+  }
+});
+
+test('CLI emits the checked run identity and rejects post-exit inventories from another run or process', async t => {
+  const {expected, probe, bytes} = await fixture();
+  const root = mkdtempSync(join(tmpdir(), 'eda-scoped-summary-'));
+  t.after(() => {
+    for (const file of readdirSync(root)) rmSync(join(root, file));
+    rmdirSync(root);
+  });
+  const write = (name, data) => writeFileSync(join(root, name), JSON.stringify(data));
+  const processIdentity = {supervisor_run_id: expected.supervisor_run_id, pid: expected.pid};
+  write('launch.json', expected);
+  write('lifecycle-observation.json', {...processIdentity, exited: true, exit_code: 0, possible_residual_pids: [], census_error: null});
+  write('probe-result.json', probe);
+  writeFileSync(join(root, 'host-readback.enet'), bytes);
+  const compare = override => write('external-source-comparison.json', {...processIdentity, original: 'equal', copy: 'equal', ...override});
+  const invoke = () => spawnSync(process.execPath, [fileURLToPath(new URL('../build/scoped-export-supervisor-cli.js', import.meta.url)), root, expected.engine_sha256], {encoding: 'utf8'});
+  compare({});
+  const result = invoke();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {status: 'scoped-export-consistent', run_id: expected.supervisor_run_id, receipt: null, enet: probe.host_export_observation.enet, source_authenticated: false, engineering_verified: false});
+  for (const override of [{supervisor_run_id: 'other-run'}, {pid: expected.pid + 1}, {supervisor_run_id: undefined}]) {
+    compare(override);
+    const rejected = invoke();
+    assert.notEqual(rejected.status, 0);
+    assert.equal(rejected.stdout, '');
+    assert.match(rejected.stderr, /lifecycle or inventory observation mismatch/);
   }
 });
