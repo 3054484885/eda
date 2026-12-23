@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-ARCHIVE-COVERAGE",
+  "title": "RA6E2 历史归档逐文档覆盖对账",
+  "date": "2026-12-23",
+  "status": "blocked",
+  "scope": "用现有离线工具对比冻结的 RA6E2 EPRJ3 源目录与 2026-12-19 宿主历史 EPRO2/ENET，不启动宿主，不修改工程。",
+  "work_completed": [
+    "启动前原工程和运行副本清单各 21 条，按相对路径、字节数和 SHA-256 与冻结源回执逐条一致。此为输入对账。",
+    "核对宿主回执中的归档和 ENET 字节数与 SHA-256，并用现有诊断器按文档类型和 UUID 对账。",
+    "磁盘解析器识别的 13 个文档在归档中全部唯一配对：PANEL 1、PCB 4、SCH 2、SCH_PAGE 2、SIMULATION 2、SIMULATION_SCH 2。",
+    "正文 payload 按原顺序比对（排除 DOCHEAD 和记录外壳）：8/13 相同；PANEL 1、PCB 3、SCH_PAGE 1 存在差异。13 对完整记录行均不相等。",
+    "ENET 通过该历史回执的字节匹配和项目身份、组件数量校验；其页面范围仍为 unknown。"
+  ],
+  "problems": [
+    "归档中存在文档与逐页直接读回是不同证据；历史 ENET 不声明覆盖范围，无法确认每页都进入同次网表。",
+    "正文差异尚未做语义归因，无法判断是序列化、状态差异或其他原因。没有独立修订见证，也没有 E5 保存、关闭、独立进程重开的验收证据。"
+  ],
+  "solutions": [
+    "沿用已有工具输出脱敏计数，不创建第二份归档、源工程、索引或运行目录。",
+    "仅把唯一配对和字节校验登记为 E2 的部分证据；保留 A1 阻断。"
+  ],
+  "next_goals": [
+    "在验证 D 盘写入边界的后台宿主环境中，将原理图、PCB、层次块、仿真工件及 ENET 的逐项范围绑定到同一次运行。",
+    "针对有差异的文档做逐项语义核对，并取得独立修订见证；按 E5 执行新进程回读和引脚、网络、焊盘对照。"
+  ],
+  "validation": [
+    "加载项目环境后运行 scripts/audit_jlceda_archive_body.py，传入历史 EPRO2、冻结源目录、--receipt 和 --enet；退出码 0。计数从 JSON 输出在内存汇总。",
+    "本节点只新增报告，不改可执行逻辑；未重跑代码回归或宿主。"
+  ],
+  "remaining_limits": [
+    "13 是磁盘解析器支持的文档记录口径，含面板、原理图和仿真容器记录，不能当作实际页数或按文档外推层次块、全部工件及 ENET 覆盖。",
+    "回执匹配归档与网表字节，不能认证回执来源或将磁盘树与宿主对象绑定到同一修订。",
+    "A1 仍未通过，不进入 M4.1-B，未生成跨工程迁移工程。"
+  ],
+  "research_basis": [
+    "沿用证据基座分开记录来源、结构和推断的架构原则；嘉立创原生工件覆盖与保存语义以工程实测为准。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/development/scoped-host-export-replay.md",
+    "scripts/audit_jlceda_archive_body.py",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-HOST-ACCEPTANCE-GATE.json",
+    ".runtime/github-publish-review/.runtime/scoped-host-m41-ra6e2-e4-capture-enet-20261219-c",
+    ".runtime/m41-ra6e2-source-6afb7258"
+  ]
+}
