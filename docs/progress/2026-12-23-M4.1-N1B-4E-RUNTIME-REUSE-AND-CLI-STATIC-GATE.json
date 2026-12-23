@@ -4,7 +4,7 @@
   "title": "4.1.128 现有运行时复用与标准 CLI 门禁复核",
   "date": "2026-12-23",
   "status": "blocked",
-  "scope": "复核现有 D 盘 4.1.128 runtime 是否能减少重复准备，并定位标准 CLI owner、目录重定向和退出语义；只读静态检查，不启动 EDA、不打开工程、不改全局配置。",
+  "scope": "复核现有 D 盘 4.1.128 运行时、标准 CLI 隔离及官方等待接口；使用普通 Node 对现有 RA6E2 源件实跑独立格式校验，并与离线观察器对照。未启动标准 CLI owner 或 EDA 宿主，未在宿主打开工程，未改全局配置。",
   "work_completed": [
     "确认完整 4.1.128 runtime 已在 D 盘存在，不需要重复下载或解包。",
     "逐文件比较 runtime 与既有提取目录中的 472 个 host-engine 文件；471 个哈希一致，lceda-std.elib 一项不同，因此不把两套 payload 声称为完全相同。",
@@ -23,9 +23,10 @@
     "Hyper-V cmdlet 可用但当前账户没有枚举虚拟机的权限；WindowsSandbox.exe 不存在。当前无法确认或使用受控隔离客体来记录完整进程树和全路径写入。"
   ],
   "solutions": [
+    "团队复核后保留厂商严格结构诊断与项目语义观察两个独立结果；若合并共用解析代码，分别验证输出和拒绝行为。",
     "复用已有 D 盘 runtime，避免再次提取约 1.09 GB payload；仅把此路径用于只读静态定位。",
     "将 owned-host 历史证据、标准 CLI 静态结论和真实宿主验收分开记录，保留 E1-E6 blocked 状态。",
-    "未启动 CLI/EDA，未创建项目或工程副本，未触碰用户工程或 C 盘写入路径。",
+    "未启动标准 CLI owner 或 EDA，未创建项目或工程副本，未触碰用户工程或 C 盘写入路径。",
     "只读检查 Hyper-V/Windows Sandbox 可用性；没有启动或修改虚拟机服务，没有更改系统功能或权限。"
   ],
   "next_goals": [
@@ -36,10 +37,13 @@
     "在 E1 受控验证启用后，串行比较接口等待与现有等待策略：记录落盘业务返回、pendingManifest、编辑器范围及画布收敛结果，再导出 ENET；对快照、ENET 与独立回读作语义和工件覆盖对照。包含等待超时和错误编辑器用例，守住 E3 和 E5。"
   ],
   "validation": [
+    "严格校验 9 个 RA6E2 现有源件：4.1.128 随附 SDK 0.3.101.420b48f4，Node v24.18.0；校验入口 cli.js SHA-256 AED7C504624BE3B155D9D992B3BA150D3AD58495487F6592576DFF6E23ECA7F5。不使用宽松模式；运行前后源件、工具库存和 Node 身份一致。",
+    "1 个 EPAN2 通过且零诊断；4 个 EPCB2 均失败，SCHEMA_REQUIRED 分别为 63、63、60、24 项；2 个常规 ESCH2 均失败，分别为 20、2 项；2 个仿真 ESCH2 均失败，分别为 16、6 项。离线观察器可读其中 8 个的受支持子集，另一仿真 ESCH2 报 Invalid ticket。",
+    "9 次调用的子进程各耗时 126–250 ms，含身份检查的单文件端到端各耗时 451–564 ms。仅为单轮观测，不是同功能对照，也未证明提速。",
     "只读 runtime 盘点：556 个文件，约 1.09 GB；lceda-pro.exe 文件版本 4.1.128，SHA-256 2093E35D77EAB5B10E05F507FC5822DE8893C30F8457A22C81793AFBF068A3E5。",
     "只读 payload 对照：472 个文件中 471 个一致；唯一差异为 assets\\db\\lceda-std.elib，提取目录大小 353021952 字节，runtime 大小 353034240 字节。",
     "静态读取 probe-built.cjs 发现其长度 152 字节，通过 EDA_OWNED_PROBE_MODULE 环境变量调用 runOwnedHostProbe()；旧 owned-host 材料也明确不把它称作标准 CLI owner。",
-    "未启动 EDA CLI 或宿主，未打开任何工程，未生成新的 EDA 运行回执。",
+    "未启动标准 EDA CLI owner 或宿主，未在宿主打开工程，未生成新的 EDA 运行回执。",
     "复核标准 CLI 文件：app.js SHA-256 65B073139C6DEDDAF531A0D755F756DC3FE205DF4ABDE7A069FA15EC99AAAA57；cli-node.js SHA-256 980C1853BF80E7C8A2CD026E18E49D89085DBA493C3382A1B263E554B11C69D1；runtime 与已提取目录逐文件相同。旧 probe-built.cjs 为 152 字节，SHA-256 3EBA6BCAA088C665133EC159D9225F5F974B411C3FED4D40C6974079CAFDB034。",
     "只读隔离环境盘点：Get-VM/Get-VMHost 因当前账户无权限而无法枚举；WindowsSandbox.exe 不存在；未尝试改变权限或启动 VM。",
     "全量 Python unittest：discover -s tests -v 返回 0；带本地验收日志的同范围 -q 复跑为 713 项，710 通过、3 跳过，301.969 秒。这是 Python 回归结果，不是性能基准、真实宿主或工程验收。",
@@ -47,6 +51,7 @@
     "官文 https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_sourcedocument.html 与本地 api-types.d.ts 对照：声明摘要 02CDAF68821E1AA4A5935E61AD545769022F650344D086338476FFD2A191EDB7；画布等待声明注明需激活原理图编辑器，无响应与超时分开；落盘状态有 pendingDocs、pendingManifest、lastPersistAt、lastError。仅核对声明，未调用。"
   ],
   "remaining_limits": [
+    "独立格式校验失败不能判定宿主打不开工程；观察器可读也不证明通过格式校验、DRC 或仿真。此次对照没有产生 E1 或 E2 所需的宿主证据。",
     "没有实际标准 CLI 写盘观察、全进程树结束证明或隔离环境证明；现有 runtime 包含匹配的 CLI 文件，但可审计 E1 仍未通过。",
     "没有单次新宿主运行对 manifest、inventory、全部 SCH/PCB 页、仿真相关工件、ENET 的完整覆盖；E2 尚未通过。",
     "没有独立宿主/工程 revision witness；E3 尚未通过。",
@@ -63,6 +68,8 @@
     "docs/development/governance.md"
   ],
   "evidence_refs": [
+    "docs/eda/source-preflight-adapter.md",
+    ".runtime/m41-ra6e2-source-6afb7258/source",
     "docs/eda/owned-host-startup-probe-v1.md",
     "docs/eda/native-disk-isolation-result-v1.md",
     ".runtime/github-publish-review/.runtime/lceda-4128-runtime/app",
