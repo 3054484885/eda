@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-PERF-CODE-SIZE-AUDIT",
+  "title": "离线回读优化的代码量与速度验收对照",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "以现有真实 RA6E2 离线计时的同一对比提交核对代码量，单列含后续焊盘和范围实验功能的分支快照。排除测试、构建产物和文档；不代表全 Agent。",
+  "work_completed": ["从 Git 树统计 adapters/jlceda/src 下已跟踪的 .ts、.cts、.mts 文件，分别计算物理行和有非空白字符的行。物理行含空行及注释；非空白行仍含注释。"],
+  "problems": ["此前的耗时记录未给出与同一提交配对的明确代码量分母；后续功能增量也不能混入单次优化的对照。"],
+  "solutions": ["固定 f94ae03 为计时基线、97cb698 为优化提交；另列 cfd2f6e 的同口径快照。可用 git ls-tree -r --name-only 取文件范围，以 git grep -c -e '^' 和 git grep -c -e '[^[:space:]]' 分别计数，再按扩展名过滤并汇总。"],
+  "validation": ["f94ae03：128 文件、15,513 物理行、15,071 非空白行；97cb698：128 文件、15,514 物理行、15,071 非空白行。此次优化物理行增 1，非空白行不变；其中 probe.ts 和 source-snapshot.ts 合计 443→444 物理行。", "cfd2f6e：129 文件、15,577 物理行、15,131 非空白行，相对计时基线分别增加 64 和 60 行；此快照加入了新的诊断和范围判读功能。", "引用已完成的交替计时：中位数 869.6→727.1 毫秒，约 1.196 倍，冻结样板 14 次输出的字节摘要相同。此次仅重新统计代码量，未重新计时。"],
+  "remaining_limits": ["此口径未达到删减 99%；既有离线计时未达到 1000 倍，也不覆盖真实宿主。本节点只编辑报告，不改变运行代码。", "同字节输出与已有回归只能证明所测行为；新进程持久化、跨工程功能保持和受影响指标均未完成宿主核验。"],
+  "next_goals": ["在可核验的 D 盘隔离环境继续 A1；取得真实迁移耗时后，按相同输入、范围和工程输出对账再比较端到端性能。"],
+  "research_basis": ["代码量和等价性是工程测量，不属于论文复现。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["docs/progress/2026-12-23-M4.1-N1B-SOURCE-RECORD-SINGLE-PARSE.md", "adapters/jlceda/src/source-snapshot.ts", "adapters/jlceda/src/probe.ts"]
+}
