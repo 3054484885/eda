@@ -74,7 +74,7 @@ const digestFile = async (file: string) => crypto.createHash('sha256').update(aw
 /** Launches only the pinned native helper and retains stdout as raw evidence.
  * Direct-child capture binds transport to Node's spawn handle. It does not
  * authenticate OS Job internals, renderer identity, or EDA behavior. */
-export async function runOwnedE5JobChild(options: {runnerPath: string; executablePath: string; args?: string[]; cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number}): Promise<OwnedE5JobResult> {
+export async function runOwnedE5JobChild(options: {runnerPath: string; executablePath: string; args?: string[]; cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number; signal?: AbortSignal}): Promise<OwnedE5JobResult> {
   const timeoutMs = options.timeoutMs ?? 200000;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 210000) throw Error('E5 job timeout invalid');
   const runnerPath = path.resolve(options.runnerPath);
@@ -114,13 +114,18 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
     let stdoutBytes = 0, stderrBytes = 0, overflow = false, settled = false, timedOut = false, identityCheckStarted = false, identityVerified = false;
     let resultIdentityError: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancellationRequested = false;
+    const abort = () => { cancellationRequested = true; try { child.kill(); } catch {/* wait for close and preserve unknown outcome */} };
+    if (options.signal?.aborted) abort();
+    else options.signal?.addEventListener('abort', abort, {once:true});
     const finish = (code: number | null, signal: NodeJS.Signals | null, error?: string) => {
-      if (settled) return; settled = true; if (timer) clearTimeout(timer);
+      if (settled) return; settled = true; if (timer) clearTimeout(timer); options.signal?.removeEventListener('abort',abort);
       const raw = Buffer.concat(stdout).toString('utf8');
       const result: OwnedE5JobResult = {state:'blocked',evidence_trust:'direct-child-capture-candidate',engineering_verified:false,
         runner_sha256:runnerSha,runner_pid:child.pid ?? null,runner_exit_code:code,runner_signal:signal,receipt_bytes:stdoutBytes,raw_stdout_utf8:raw};
       if (error) result.error = error;
       else if (resultIdentityError) result.error = resultIdentityError;
+      else if (cancellationRequested) result.error = 'Native runner cancellation requested; Job Object teardown observed at runner close';
       else if (timedOut) result.error = 'Native runner timeout, outcome unknown, do not replay';
       else if (overflow || stderrBytes > MAX_RECEIPT_BYTES) result.error = 'Native runner output exceeded capture limits';
       else if (code !== 0 || signal !== null || !child.pid) result.error = 'Native runner did not exit successfully';
@@ -147,7 +152,8 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
         void independentlyReadRunnerCreationTime(runnerPath,child.pid,Math.min(timeoutMs,10000)).then(identity=>{
           if(identity.targetPid!==child.pid||identity.filetime!==parsed.runner_creation_filetime)throw Error('Runner PID creation identity mismatch');
           identityVerified=true;
-          if(child.stdin&&!child.stdin.destroyed){child.stdin.end('ACK\n');}
+          if(cancellationRequested||timedOut){try { child.kill(); } catch {/* wait for Job runner close */}}
+          else if(child.stdin&&!child.stdin.destroyed){child.stdin.end('ACK\n');}
         }).catch(error=>{resultIdentityError=error instanceof Error?error.message:String(error);child.kill();});
       } catch(error) {resultIdentityError=error instanceof Error?error.message:String(error);child.kill();}
     });
@@ -161,7 +167,7 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
 /** Runs one fixed host executable under the Job Object runner, then binds the
  * host's on-disk bridge receipt PID to the exact Job root PID. The result stays
  * candidate-only and does not certify tab, snapshot, revision, or EDA semantics. */
-export async function runOwnedE5HostChild(options: {runnerPath:string; executablePath:string; expectedExecutableSha256:string; args?:string[]; cwd?:string; env?:NodeJS.ProcessEnv; hostReceiptPath:string; expectedMode:string; timeoutMs?:number}) {
+export async function runOwnedE5HostChild(options: {runnerPath:string; executablePath:string; expectedExecutableSha256:string; args?:string[]; cwd?:string; env?:NodeJS.ProcessEnv; hostReceiptPath:string; expectedMode:string; timeoutMs?:number; signal?:AbortSignal}) {
   if(!path.isAbsolute(options.hostReceiptPath))throw Error('Absolute host receipt path required');
   if(!options.cwd||!options.env)throw Error('E5 host launch requires an explicit isolated D: cwd and environment');
   if(!/^[a-f0-9]{64}$/.test(options.expectedExecutableSha256)||await digestFile(options.executablePath)!==options.expectedExecutableSha256)

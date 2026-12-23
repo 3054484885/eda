@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T4.4-NATIVE-CANCEL",
+  "title": "E5 截止时间到 native Job launcher 取消接线",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "把 supervisor 的 AbortSignal 传入 native Job launcher。取消后关闭 runner，runner 的 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE 清理受管子进程；launcher 等待 runner close 后返回。该候选能力不等于 E5 supervisor 已有可信宿主集成。",
+  "work_completed": [
+    "runOwnedE5JobChild 和 host-child options 新增 AbortSignal，并在 runner 启动时注册单次取消监听，在进程 close 时移除。",
+    "取消触发 Node 子进程关闭；Windows Job runner 关闭 Job handle 后按 KILL_ON_JOB_CLOSE 清理受管后代，launcher 等待 runner 的 close 事件后记录候选取消失败状态。",
+    "Windows launcher 测试实际启动 30 秒 sleep 子进程，250 毫秒后发出取消信号，验证 runner 在约 262 毫秒关闭且返回 blocked。",
+    "native runner 原有 stdout 身份核验与 ACK 握手经检查保持不变；runner hash pin 仍为 3b00340b8f1cc1f1c576fd52f3811907b388c1e5e5f548a546725183ae88b894。"
+  ],
+  "problems": [
+    "E5 supervisor 仍未连接生产 host save/close、完整快照 seal 和独立 reader launch 适配器。",
+    "监督器 ports 及 verified witnesses 仍由调用方提供，无法抵御调用方伪造。",
+    "Job runner 退出后代归零证据当前仍由同一 runner receipt 提供，缺少独立 OS authority 验证器。",
+    "GitHub SSH push 曾认证拒绝，本轮继续受之前的网络解析失败影响。"
+  ],
+  "solutions": [
+    "让 cancellation signal 到达底层 Job launcher，runner close 后由 Windows Job Object 的 kill-on-close 机制处理后代。",
+    "保持候选状态和工程验证 false，后续仍需 supervisor-owned launcher、独立退出见证及完整隔离 EPRJ3 验证。"
+  ],
+  "next_goals": [
+    "设计并接入 supervisor-owned writer/reader launcher，端口输入仅接受不可变请求而非声明 verified 结果。",
+    "为 native runner 建立与 runner 自报 receipt 独立的 Job handle/进程清零观测。",
+    "通过真实隔离 EPRJ3 writer save/close、快照封存和 fresh readback 验证全链路。",
+    "重试 GitHub push 并核验远端。"
+  ],
+  "validation": [
+    "在 D 盘项目环境中 `npm --prefix adapters\\\\jlceda run build:e5-job-runner` 构建成功，native runner hash 与 pin 相等。",
+    "`npm --prefix adapters\\\\jlceda run test:e5-job-runner`：4 项 native smoke test 通过。",
+    "`node --test adapters\\\\jlceda\\\\test\\\\owned-e5-job-launcher.test.mjs`：7 passed，0 failed。",
+    "`npm --prefix adapters\\\\jlceda test`：937 passed，0 failed，0 skipped。",
+    "没有运行 EDA 工程 writer/reader。取消测试是 Windows child-process fixture，不验证真实 Electron/Eda renderer 行为。"
+  ],
+  "remaining_limits": [
+    "仅证明 fixture 子进程通过 Job runner 取消并关闭；host renderer 进程谱系和真实 EPRJ3 操作未验证。",
+    "AbortSignal 只有通过 runOwnedE5JobChild 才会进入受控 Job owner，其他 supervisor callback 可忽略该信号。",
+    "Job runner receipt 尚无独立 verifier 认证，不能作为真实 E5 进程退出授权。",
+    "没有获取完整 E5 writer-reader 双进程、逐脚逐网、pin-pad、revision authority 和 DRC 证据。",
+    "GitHub push 未成功。",
+    "此前未提交 CLI isolation static audit Markdown 未改且未加入本提交。"
+  ],
+  "research_basis": [
+    "M4.1 E5 lineage 规定串行 writer 退出、快照封存、独立 reader 及 reader 退出。本文新增实现只覆盖 native child cancellation 行为。",
+    "Windows Job Object 生命周期属于平台工程机制，相关论文不能证明它或 EDA 设计语义正确。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-job-launcher.ts",
+    "adapters/jlceda/test/owned-e5-job-launcher.test.mjs",
+    "adapters/jlceda/native/e5_job_runner.cpp",
+    "adapters/jlceda/native/test-e5-job-runner.ps1"
+  ]
+}

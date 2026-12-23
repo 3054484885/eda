@@ -79,3 +79,13 @@ test('owned E5 launcher rejects invalid arguments and timeout before process cre
  await assert.rejects(runOwnedE5HostChild({runnerPath,executablePath:powershell,args:[],hostReceiptPath:path.join(adapterRoot,'build','missing-receipt.json'),expectedMode:'fixture'}),/explicit isolated D: cwd and environment/);
  await assert.rejects(runOwnedE5HostChild({runnerPath,executablePath:powershell,expectedExecutableSha256:'0'.repeat(64),args:[],cwd:adapterRoot,env:ownedEnv,hostReceiptPath:path.join(adapterRoot,'build','uncreated-receipt.json'),expectedMode:'fixture'}),/executable SHA-256 mismatch/);
 });
+
+test('owned E5 launcher observes supervisor cancellation through native Job teardown', {skip:process.platform!=='win32'}, async()=>{
+ const controller=new AbortController();
+ const running=runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command','Start-Sleep -Seconds 30'],timeoutMs:60000,signal:controller.signal});
+ setTimeout(()=>controller.abort(),250);
+ const result=await running;
+ assert.equal(result.state,'blocked');
+ assert.match(result.error,/cancellation requested/);
+ assert.ok(result.runner_pid>0);
+});
