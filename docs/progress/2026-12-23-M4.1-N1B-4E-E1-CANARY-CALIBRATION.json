@@ -13,19 +13,21 @@
     "从 ETL 的 XML 投影读到 EventTrace Header 的 EventsLost=0、BuffersLost=0 和非零 EndTime。三组标记文件均出现来源路径、RenamePath 目标及删除路径事件。采集后卷映射将这些路径指向 D 盘。",
     "保留原始 ETL、摘要及精简事件摘录，已清理约 2.49 GB 的可重新生成 XML 和临时筛选结果。",
     "通过 SSH 后台复核现有 ETL，逐事件读取的结束标记为 1648312 条，等于 tracerpt 摘要，未重新录制。以载荷 PID 和 UniqueProcessKey 配对启动与退出 3/3，锁定内部父子关系 2/2，三次退出状态均为 0。",
-    "在三个测试文件上各找到创建、写入、改名、读回和删除的对应候选与成功完成事件。旧名到新名配对 3/3，改名和删除均有状态为 0 的 OperationEnd。保留限定范围的私有坐标，清理两份宽范围投影和远端临时 XML。"
+    "在三个测试文件上各找到创建、写入、改名、读回和删除的对应候选与成功完成事件。旧名到新名配对 3/3，改名和删除均有状态为 0 的 OperationEnd。保留限定范围的私有坐标，清理两份宽范围投影和远端临时 XML。",
+    "从同一 ETL 以 Get-WinEvent 独立取得 FileIo provider、版本 3、读写 opcode、PID/TID 及与 tracerpt 一致的原始载荷。按开源 Microsoft PerfView TraceEvent 的固定版本字段布局解码，确认写入 3/3、正向读回 3/3。",
+    "在 LIMENGPC 的本次采集目录递归复核，现存文件中只有一个合并 ETL，没有可供独立核验的源会话 ETL。"
   ],
   "problems": [
     "此前使用 FileIO 简写和旧参数组合未能得到可核查 ETL，失败输出还存在编码问题。",
-    "tracerpt 对目标 Read/Write 行返回 15005 并保留原始载荷；因此写入和读回为已定位、待独立解码的候选。严格 XML 解析还遇到无效字符，已改按事件边界筛选并核对总数。"
+    "tracerpt 对目标 Read/Write 行返回 15005；已从同一 ETL 验证并解码这些行。仍缺原始采集器逐会话的最终丢失计数，合并产物的零计数不足以关闭校准。"
   ],
   "solutions": [
     "改用 WPR 文档支持的显式 FileIO.Verbose 配置和 -filemode，所有运行目录、临时目录、输出回执均放在 LIMENGPC D 盘。",
-    "保留结构化字段、事件序号和读取/写入原始载荷。相同 IRP 在阶段内以及进程之间会复用，按事件顺序、线程、对象生命周期和文件键共同归属，不能按指针单独配对。"
+    "读写通过事件顺序、进程线程、对象生命周期、文件键与完成请求共同核验。IRP 会复用，禁止只以指针配对。读操作请求 8192 字节、完成 36 字节；偏移 36 的后续读取不计入正向分母。"
   ],
   "next_goals": [
-    "以会话完整性和各相关采集器统计为准，继续核查已取得的 ETL Header 丢失统计覆盖范围。",
-    "用独立事件解码核实 3/3 写入与 3/3 读回载荷的字段口径，核对每组操作成功状态和会话内卷身份，收齐各采集器的最终丢失计数后再裁定校准。",
+    "若可找到同次运行、身份可绑定的停录后逐会话统计，优先回用；否则只补跑短 canary，由项目控制的 ETW 会话在停录时保存最终统计，保留未合并 ETL、结束时间和摘要。",
+    "补全会话内卷身份；验收时逐采集器核对 EventsLost、LogBuffersLost、BuffersWritten 与模式，未启用的实时消费不纳入分母。原样记录缺失或非零，不从合并统计推断。",
     "只有 canary 校准通过后，才在独立 fresh host 上执行 E1–E5；A1 通过前不写入目标工程。"
   ],
   "validation": [
@@ -33,7 +35,8 @@
     "开始前 wpr -status 返回 WPR is not recording；启动命令使用 FileIO.Verbose。录制期间状态显示 file mode、D 盘临时目录和 Dropped event 0。",
     "tracerpt exit=0；摘要中的 Total Events Lost=0。该摘要不能替代全部 ETW header 丢失字段，也不能替代路径闭合。",
     "本轮全量 Python unittest 命令退出码 0。该回归验证代码既有行为，不能补足系统跟踪覆盖。",
-    "私有坐标的事件序号以 tracerpt XML 投影为准。三组写入/正向读取候选各有同线程、同操作请求的成功完成，完成事件均报告 0x24 字节。匹配只覆盖这三个哨兵文件。"
+    "私有坐标的事件序号以 tracerpt XML 投影为准。三组写入/正向读取候选各有同线程、同操作请求的成功完成，完成事件均报告 0x24 字节。匹配只覆盖这三个哨兵文件。",
+    "布局依据为 microsoft/perfview 提交 5bb755726ec5943687c46b3dee2b1d6977083034 的 KernelTraceEventParser.cs 中 FileIOReadWriteTraceData；限定此次 provider、opcode、版本和 8 字节指针宽度。该路径不读取文件内容，仅验证完成的字节数；哨兵内容对比来自脚本成功退出。"
   ],
   "remaining_limits": [
     "尚未证明整个宿主进程树的路径事件都可稳定解析；尚未证明 D 盘名称未被重解析到其他卷。",
@@ -54,6 +57,7 @@
     ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/summary.txt",
     ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/selected.txt",
     ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/target-events.txt",
-    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/canary-event-coordinates.tsv"
+    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/canary-event-coordinates.tsv",
+    ".runtime/m41-e1-canary-aefc09fb3b1048beade1ac21277d12b5/canary-rw-validation.json"
   ]
 }
