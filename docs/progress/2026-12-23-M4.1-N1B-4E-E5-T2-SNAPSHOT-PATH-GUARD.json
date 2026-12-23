@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T2-SNAPSHOT-PATH-GUARD",
+  "title": "E5 完整工程快照路径与清单完整性门控",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "修复 E5 快照清单路径可越界读取的缺陷，收紧清单结构校验并增加拒绝路径回归用例。未实现可信 OS 进程树证据或真实 EDA 回读。",
+  "work_completed": [
+    "快照复制前校验 inventory 路径为规范相对路径，拒绝绝对路径、盘符路径、反斜杠、空段、点段、父目录段、重复/乱序路径，并限制文件数与累计字节数。",
+    "快照复核先验证 UUID、writer run ID、manifest 类型、每行长度与摘要格式，再访问磁盘；攻击构造的清单不再交给文件复制逻辑。",
+    "新增 traversal、盘符、根路径、重复路径和乱序路径拒绝测试。"
+  ],
+  "problems": [
+    "独立代码审查发现之前 verifyE5Snapshot/copyVerifiedE5Snapshot 接受调用方构造的 inventory，copyFiles 直接 path.join，因此 ../ 路径可能指向工程根之外。",
+    "GitHub SSH 推送失败，原因是无可用 SSH agent key；HTTPS 凭据管理器尝试未获得认证，gh CLI 不存在。提交仍在本地，远端尚未验证。"
+  ],
+  "solutions": [
+    "增加 inventory 单一入口验证器，校验结构、相对路径规范、排序唯一性及大小上限。",
+    "为越界输入测试使用重算/伪造摘要组合，确保路径校验在文件读取和副本写入前失败。"
+  ],
+  "next_goals": [
+    "实现由 supervisor 自有采集器产生并验证的 Windows 进程树清点，绑定 PID、创建时间/进程身份、父子关系和扫描时间，拒绝调用方自报 verified。",
+    "为 tab-absence 建立有能力探测的独立观测器，或将其明确保持 unsupported；所有前置不可信时 reader 不启动。",
+    "取得有效 GitHub 认证后推送本地提交，并用 ls-remote 核对远端。"
+  ],
+  "validation": [
+    "完整适配器测试 npm test：927 passed，0 failed，0 skipped，约 81.7 秒；含 TypeScript build。",
+    "E5 快照定向测试 4 项通过，覆盖完整多文件复制、内容变更拒绝、路径/清单攻击输入拒绝及输出位置约束。",
+    "离线测试没有运行嘉立创专业版，不证明真实 EDA 保存、退出、工程修订或电气正确性。",
+    "本轮补丁尚未提交，GitHub 远端仍未包含该修改。"
+  ],
+  "remaining_limits": [
+    "快照哈希与完整文件清单证明的是当前本地字节复核，不认证来源真实性、Windows ACL 冻结或不存在并发写入者。",
+    "监督器 process-exit、seal 和 reader 回调的 verified 字段仍是调用方候选声明，不应授权真实 reader。",
+    "reader 进程退出、LIMENGPC D 盘完整会话隔离及 A1/M4.1 退出条件均未验证。"
+  ],
+  "research_basis": [
+    "DocEDA 的结构化证据和来源关联启发了保留完整项目 inventory 与逐文件摘要，但没有证明当前路径安全实现。",
+    "本次路径验证和威胁边界是工程审计结论，不是论文实验结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/e5-project-snapshot.ts",
+    "adapters/jlceda/test/e5-project-snapshot.test.mjs",
+    "adapters/jlceda/src/owned-e5-supervisor.ts",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E5-T1-PERSIST-CLOSE-GATE.json"
+  ]
+}

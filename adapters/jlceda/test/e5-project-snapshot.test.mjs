@@ -38,6 +38,20 @@ test('E5-T2 rejects changed, missing, extra and forged snapshot content',async t
  await assert.rejects(verifyE5Snapshot(forged));
 });
 
+test('E5-T2 rejects traversal, rooted, duplicate and unsorted inventory paths before file access',async t=>{
+ const f=await fixture(t),saved=await sealCompleteE5Snapshot({sourceProjectRoot:f.source,outputRoot:path.join(f.parent,'saved'),sourceRunId:'writer-run'});
+ for(const pathValue of ['../outside.bin','/outside.bin','C:/outside.bin','sch/../../outside.bin','sch\\..\\outside.bin']){
+  const inventory=saved.inventory.map(row=>({...row}));inventory[0].path=pathValue;
+  const forged={...saved,inventory,inventory_sha256:'0'.repeat(64),root_sha256:'0'.repeat(64)};
+  await assert.rejects(verifyE5Snapshot(forged));
+  await assert.rejects(copyVerifiedE5Snapshot({seal:forged,outputRoot:path.join(f.parent,'reader-'+Buffer.from(pathValue).toString('hex'))}));
+ }
+ const duplicate={...saved,inventory:[...saved.inventory,{...saved.inventory[0]}]};
+ await assert.rejects(verifyE5Snapshot(duplicate));
+ const unsorted={...saved,inventory:[...saved.inventory].reverse()};
+ await assert.rejects(verifyE5Snapshot(unsorted));
+});
+
 test('E5-T2 rejects non-D, source-nested, reused and manifest-ambiguous locations',async t=>{
  const f=await fixture(t);
  await assert.rejects(sealCompleteE5Snapshot({sourceProjectRoot:f.source,outputRoot:path.join(f.source,'nested'),sourceRunId:'writer-run'}));

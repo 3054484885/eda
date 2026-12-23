@@ -14,6 +14,25 @@ const rows = (files: Map<string, Buffer>): SnapshotFile[] => [...files].map(([na
 const inventoryHash = (value: SnapshotFile[]) => hash(JSON.stringify(value));
 const sameRows = (a: SnapshotFile[], b: SnapshotFile[]) => JSON.stringify(a) === JSON.stringify(b);
 
+function validateInventory(value: unknown): asserts value is SnapshotFile[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 512) throw Error('Snapshot inventory size invalid');
+  let previous = '';
+  let total = 0;
+  const seen = new Set<string>();
+  for (const row of value) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) ||
+        typeof row.path !== 'string' || !row.path || row.path.includes('\\') || row.path.startsWith('/') ||
+        /^[A-Za-z]:/.test(row.path) || row.path.split('/').some((part: string) => !part || part === '.' || part === '..') ||
+        !Number.isSafeInteger(row.bytes) || row.bytes < 0 || !/^[a-f0-9]{64}$/.test(row.sha256))
+      throw Error('Snapshot inventory row invalid');
+    if (seen.has(row.path) || (previous && row.path <= previous)) throw Error('Snapshot inventory paths duplicate or unsorted');
+    seen.add(row.path);
+    previous = row.path;
+    total += row.bytes;
+    if (total > 128 * 1024 * 1024) throw Error('Snapshot inventory total size exceeded');
+  }
+}
+
 async function canonicalD(p: string) {
   if (!path.isAbsolute(p) || !/^D:\\/i.test(path.resolve(p))) throw Error('Canonical D: path required');
   const real = await fs.realpath(p);
@@ -28,6 +47,7 @@ function manifestName(files: SnapshotFile[]) {
 }
 
 async function copyFiles(sourceRoot: string, destinationRoot: string, expected: SnapshotFile[]) {
+  validateInventory(expected);
   await fs.mkdir(destinationRoot, {recursive: true});
   for (const row of expected) {
     const source = path.join(sourceRoot, ...row.path.split('/'));
@@ -77,9 +97,11 @@ export async function sealCompleteE5Snapshot(options: {sourceProjectRoot: string
 
 export async function verifyE5Snapshot(seal: E5SnapshotSeal & {project_root: string}) {
   if (!seal || seal.schema_version !== 1 || seal.kind !== 'e5-complete-project-snapshot' || seal.state !== 'byte-snapshot-sealed-candidate' ||
-      !Array.isArray(seal.inventory) || seal.inventory.length < 1 || !/^[a-f0-9]{64}$/.test(seal.root_sha256) ||
+      !/^[a-f0-9-]{36}$/.test(seal.snapshot_id) || typeof seal.source_run_id !== 'string' || !seal.source_run_id.trim() ||
+      typeof seal.project_manifest !== 'string' || !/^[a-f0-9]{64}$/.test(seal.root_sha256) ||
       !/^[a-f0-9]{64}$/.test(seal.inventory_sha256) || inventoryHash(seal.inventory) !== seal.inventory_sha256 || seal.root_sha256 !== seal.inventory_sha256)
     throw Error('Snapshot seal contract invalid');
+  validateInventory(seal.inventory);
   const root = await canonicalD(seal.project_root), observed = rows(await inventory(root));
   if (!sameRows(observed, seal.inventory) || manifestName(observed) !== seal.project_manifest) throw Error('Snapshot bytes or manifest mismatch');
   return {verified: true, run_id: seal.source_run_id, snapshot_id: seal.snapshot_id, root_sha256: seal.root_sha256, evidence_id: 'local-byte-recomputation:' + seal.snapshot_id, file_count: observed.length,
