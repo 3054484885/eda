@@ -44,3 +44,17 @@ python scripts/audit_jlceda_archive_body.py $archive $frozenProject --receipt $s
 ```
 
 审计器重算两件文件的摘要并检查 ENET 工程标识和器件数。它不验证生产者签名，不核对电气连接，也不据回执签发同修订证明。
+
+### 用三页对照区分 ENET 范围
+
+在专用验收副本中，板 A 放原理图页 A1、A2，板 B 放页 B1。每一页用两个独立、有显式 `Unique ID` 的器件引脚接一条该页独有的测试网，且该网只有这两个端点。先从原理图源或独立回读确认六个器件 ID 与三个网名，固定这份对照表。依次让 A1、A2、B1 活动，在每次捕获前后核对活动页身份，保留三份未改写的 ENET。不要从 ENET 本身反推对照表。
+
+在 D 盘私有目录放一份 JSON 清单；`pages` 每项形如 `{"page":"A1","board":"A","net":"SCOPE_A1","terminals":[{"uid":"实际ID_1","pin":"1"},{"uid":"实际ID_2","pin":"2"}]}`。`page` 和 `board` 应填实际页、板身份；`captures` 每项形如 `{"activePage":"A1","enetFile":"A1.enet"}`，文件路径相对清单目录。根对象需有 `schema_version: 1`、三项 `pages` 和三项 `captures`。
+
+```powershell
+. .\scripts\project-env.ps1
+npm --prefix adapters/jlceda run build
+node adapters/jlceda/enet-scope-experiment.mjs 'D:\验收目录\marker-manifest.json'
+```
+
+结果 `active-page`、`active-board`、`project` 只表示这组受控捕获的标记矩阵相符；三组预测不符或对照缺失给 `unknown`。返回的 ENET 摘要可与原始捕获核对。调用者提供的页身份及对照表不是宿主见证，网表范围观测不适用于其他捕获，也不证明修订、持久化或 A1 通过。命令只读输入并向终端输出；不要提交真实工程清单、网表或报告中的私有标识。
