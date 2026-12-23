@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E1-SOURCE-ETW",
+  "title": "E1 原始 ETW 停录统计与哨兵复核",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "在授权的备用 Windows 主机上，使用 D 盘独立会话补采三层合成哨兵。未启动 EDA 或操作任何工程。",
+  "work_completed": [
+    "使用唯一名称开启文件模式系统跟踪，只停止本次启动的会话。StartTraceW、ControlTraceW STOP 和 canary 均返回 0。",
+    "同次 STOP 返回 EventsLost=0、LogBuffersLost=0、BuffersWritten=188；未启用实时消费，其统计不适用。未合并原始 ETL 头的会话名、输出路径、文件模式、缓冲区数及零丢失字段一致，结束时间有效。",
+    "原始 ETL 24641536 字节，SHA-256 为 9074E6DC6F2FC9D437E0F4142AE7EE04925480CE28D07EA11DD56F4DC7CE28D3。自同一文件投影核对 95415 条事件。"
+  ],
+  "problems": [
+    "上一份 WPR 合并产物没有绑定源会话停录统计，本次补齐。",
+    "新采集路径中的原生卷映射由停录后查询取得，尚未保留与运行同时间的系统卷映射回执。"
+  ],
+  "solutions": [
+    "用不经合并的日志及同次 STOP 回执关闭零丢失缺口；完整路径、事件坐标与单次文件摘要保留在私有证据中。",
+    "tracerpt 使用 -lr 导出后，此次版本 3 的读写事件带可解码的 Offset、IoSize、线程、对象及文件键。用进程实例、线程、打开对象与有序完成事件匹配，排除复用 IRP 与 EOF。"
+  ],
+  "next_goals": [
+    "将同次卷映射补进采集控制器，并确认独立 Windows 嘉立创专业版 4.1.128 的运行边界，再执行真实宿主 E1–E5。",
+    "A1 放行前保留目标工程原状。"
+  ],
+  "validation": [
+    "3/3 次进程启动、3/3 次退出及 2/2 条内部父子边可配对，子进程退出状态均为 0。",
+    "创建、写入、双端改名、正向读回、删除均 3/3；三组写入与正向读取均完成 36 字节，读取请求 8192 字节；后续 EOF 单独处理。文件内容一致由哨兵退出结果验证。",
+    "本阶段不以 WPR 旧合并文件替代任何新采集分母。"
+  ],
+  "remaining_limits": [
+    "未完成 E1 真实宿主回读；A1 尚未放行、目标迁移未开始。",
+    "原始 ETL、脚本运行记录和事件坐标不公开；本轮没有做软件整体速度或功能等价验收。"
+  ],
+  "research_basis": [
+    "本次是工程观测实验。以同一运行的可回链证据落实架构约束，不将论文当作 Windows 采集覆盖或 EDA 性能实测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/e1-observer-canary.mjs",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E1-CAPTURE-HANDOFF.md"
+  ]
+}
