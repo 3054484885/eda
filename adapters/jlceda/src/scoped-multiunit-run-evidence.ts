@@ -151,17 +151,19 @@ export function verifyScopedMultiunitRunEvidence(receipts: ScopedMultiunitRunRec
   const runReceipts = {launch, lifecycle, pre_launch: before, external_comparison: after, probe, supervisor};
   let declaredRun: string | null = null;
   let taggedReceipts = 0;
+  function bindRunId(value: unknown, label: string) {
+    if (typeof value !== 'string' || value.length !== 36 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) ||
+        (declaredRun !== null && value !== declaredRun)) throw new Error(`${label}: contradictory or invalid run identity`);
+    declaredRun = value;
+  }
   for (const [label, receipt] of Object.entries(runReceipts)) {
-    let tagged = false;
-    for (const key of ['run_id', 'supervisor_run_id']) {
-      if (!Object.hasOwn(receipt, key)) continue;
-      const value = receipt[key];
-      if (typeof value !== 'string' || value.length !== 36 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) ||
-          (declaredRun !== null && value !== declaredRun)) throw new Error(`${label}: contradictory or invalid run identity`);
-      declaredRun = value;
-      tagged = true;
-    }
-    if (tagged) taggedReceipts++;
+    const keys = ['run_id', 'supervisor_run_id'].filter(key => Object.hasOwn(receipt, key));
+    for (const key of keys) bindRunId(receipt[key], `${label}.${key}`);
+    if (keys.length) taggedReceipts++;
+  }
+  if (Object.hasOwn(supervisor, 'host_export')) {
+    const hostExport = obj(supervisor.host_export, 'Supervisor host export');
+    if (Object.hasOwn(hostExport, 'run_id')) bindRunId(hostExport.run_id, 'supervisor.host_export.run_id');
   }
   const run_identity_state = taggedReceipts === Object.keys(runReceipts).length ? 'matched' : 'unknown';
   const run_id = run_identity_state === 'matched' ? declaredRun : null;

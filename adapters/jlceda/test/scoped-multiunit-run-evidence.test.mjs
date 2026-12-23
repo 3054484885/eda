@@ -129,6 +129,18 @@ test('binds declared run IDs and rejects contradictory receipts even when PID an
   malformed.receipts.launch.run_id = null;
   assert.throws(() => result(malformed), /run identity/i);
   assert.equal(result(fixtureWithRun()).provenance.run_id, id);
+  const nested = fixtureWithRun();
+  nested.receipts.supervisor.host_export = {run_id: id, state: 'blocked'};
+  assert.equal(result(nested).provenance.run_id, id);
+  nested.receipts.supervisor.host_export.run_id = '87654321-1234-4123-8123-123456789abc';
+  assert.throws(() => result(nested), /run identity/i);
+  nested.receipts.supervisor.host_export.run_id = null;
+  assert.throws(() => result(nested), /run identity/i);
+  const onlyNested = fixtureWithRun();
+  delete onlyNested.receipts.supervisor.run_id;
+  delete onlyNested.receipts.supervisor.supervisor_run_id;
+  onlyNested.receipts.supervisor.host_export = {run_id: id, state: 'blocked'};
+  assert.equal(result(onlyNested).provenance.run_identity_state, 'unknown');
   const partial = fixtureWithRun();
   delete partial.receipts.pre_launch.supervisor_run_id;
   for (const f of [partial, fixture()]) {
