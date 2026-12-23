@@ -52,6 +52,13 @@ test('bad envelope, booleans, missing values, unsafe numbers and malformed JSON 
     [{}, [], true, { q: 'a"b', nested: { q: 'x' } }]);
 });
 
+test('JSON scanning skips escaped values but still checks nested keys after primitive values', () => {
+  const prefix = String.raw`{"ok":true,"value":[null, false, -1.25e-2, "escaped\" , ] \\ string",`+'\r\n\t';
+  assert.deepEqual(parseEnvelope(prefix+'{"κ":"\u0061"}]}'),
+    [null, false, -0.0125, 'escaped" , ] \\ string', { κ: 'a' }]);
+  assert.throws(() => parseEnvelope(prefix+'{"κ":1,"\\u03ba":2}]}'), /Duplicate JSON key/);
+});
+
 test('unknown or malformed doctor/session data is not empty/ready', () => {
   for (const value of [null, {}, { connected: 'false', versionMatch: null }, { connected: true }]) {
     assert.equal(interpret('doctor', raw(value)).state, 'error');
