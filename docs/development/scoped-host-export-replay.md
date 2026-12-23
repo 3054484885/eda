@@ -58,3 +58,7 @@ node adapters/jlceda/enet-scope-experiment.mjs 'D:\验收目录\marker-manifest.
 ```
 
 结果 `active-page`、`active-board`、`project` 只表示这组受控捕获的标记矩阵相符；三组预测不符或对照缺失给 `unknown`。返回的 ENET 摘要可与原始捕获核对。调用者提供的页身份及对照表不是宿主见证，网表范围观测不适用于其他捕获，也不证明修订、持久化或 A1 通过。命令只读输入并向终端输出；不要提交真实工程清单、网表或报告中的私有标识。
+
+真实宿主采集用 `schema_version: 2`：沿用独立记录的 `pages`，根对象增加冻结工程的 `project_uuid` 和 `inventory_sha256`，每个 `captures` 项改为 `{"activePage":"实际页UUID","receiptFile":"本次运行目录/supervisor-result.json"}`。三个回执应来自同一冻结工程、同一宿主版本的不同运行；回执所在目录需保留同次 `project-archive.epro2` 和 `project-netlist.enet`。命令核对两份工件的长度和摘要，以及回执中的工程、板、页和运行标识。`input_binding: receipt-byte-match` 仅表示输入字节与所给回执吻合，不能证明回执未被伪造、导出是原子的或工程修订已获认证。`schema_version: 1` 仍可用于测试外部 ENET 输入，输出会标注 `caller-input`。
+
+复用已通过[同板和跨板离线预检的三页副本](../progress/2026-12-23-M4.1-N1B-4E-E2-THREE-PAGE-FIXTURE-PREFLIGHT.md)。使用固定活动页分三次采集；须先在经过写盘核验的隔离宿主中解决历史 SQLite 数据库打开失败，并独立确认标记端点。离线预检不证明网表范围。

@@ -63,3 +63,51 @@ test('CLI reads relative capture paths, fingerprints the exact bytes and rejects
     assert.equal(run().status,2);
   } finally { for (const file of files) unlinkSync(file); rmdirSync(dir); }
 });
+
+test('receipt input rejects cross-page, cross-run, cross-inventory and changed captured bytes', () => {
+  const dir = mkdtempSync(join(tmpdir(),'enet-receipt-')), cleanup = [];
+  const write = (path,value) => { if (!cleanup.includes(path)) cleanup.push(path); writeFileSync(path,value); };
+  const hash = data => createHash('sha256').update(data).digest('hex');
+  const project_uuid = 'fixture-project', inventory_sha256 = hash('inventory');
+  const manifest = {schema_version:2, project_uuid, inventory_sha256, pages, captures:[]};
+  try {
+    const archive = 'opaque test archive';
+    const receipts = captures([[0,1],[0,1],[2]]).map(({activePage,enet},i) => {
+      const sub = mkdtempSync(join(dir,`${i}-`)); cleanup.push(sub);
+      const parsed = JSON.parse(enet); const bytes = JSON.stringify({...parsed, projectId:project_uuid});
+      const receipt = {status:'scoped-project-archive-and-enet-observed',process_exit_code:0,
+        project_bytes_unchanged:true,revision_authority:'unknown',atomic_snapshot:false,enet_page_scope:'unknown',
+        archive_scope:'project-export',engineering_verified:false,enet_byte_encoding:'utf-8-of-host-returned-string',
+        project_uuid,inventory_sha256,engine_sha256:hash('engine'),page_uuid:activePage,board_uuid:pages[i].board,
+        schematic_uuid:'schematic',enet_context_tab_id:'tab',session_id:'session',owned_host_session_id:'owner',
+        renderer_id:1,supervisor_run_id:`run-${i}`,invocation_id:`invocation-${i}`,
+        archive_bytes:Buffer.byteLength(archive),archive_sha256:hash(archive),enet_bytes:Buffer.byteLength(bytes),
+        enet_sha256:hash(bytes),enet_component_count:Object.keys(parsed.components).length};
+      const path = join(sub,'supervisor-result.json');
+      write(path,JSON.stringify(receipt)); write(join(sub,'project-archive.epro2'),archive); write(join(sub,'project-netlist.enet'),bytes);
+      manifest.captures.push({activePage,receiptFile:path});
+      return {path,receipt,sub,bytes};
+    });
+    const input = join(dir,'manifest.json'); write(input,JSON.stringify(manifest));
+    const run = () => spawnSync(process.execPath,[fileURLToPath(new URL('../enet-scope-experiment.mjs',import.meta.url)),input],{encoding:'utf8'});
+    const success = run(); assert.equal(success.status,0,success.stderr);
+    const report = JSON.parse(success.stdout);
+    assert.equal(report.observation,'active-board'); assert.equal(report.input_binding,'receipt-byte-match');
+    assert.equal(report.revision_authority,'unknown'); assert.equal(report.receipt_digests.length,3);
+    const {path,receipt,sub,bytes} = receipts[0];
+    for (const patch of [{page_uuid:'p2'}, {board_uuid:'b2'}, {supervisor_run_id:'run-1'}, {inventory_sha256:hash('different')},
+      {enet_component_count:999}, {engine_sha256:hash('different')}]) {
+      write(path,JSON.stringify({...receipt,...patch})); assert.equal(run().status,2);
+    }
+    const swapped = bytes.replace(project_uuid,'fixture-project-other');
+    write(join(sub,'project-netlist.enet'),swapped);
+    write(path,JSON.stringify({...receipt,enet_bytes:Buffer.byteLength(swapped),enet_sha256:hash(swapped)}));
+    assert.match(run().stderr,/project identity/);
+    write(path,JSON.stringify(receipt)); assert.match(run().stderr,/project-netlist.enet/);
+    write(join(sub,'project-netlist.enet'),bytes); write(join(sub,'project-archive.epro2'),archive+'changed');
+    assert.match(run().stderr,/project-archive.epro2/);
+  } finally {
+    for (const path of cleanup.reverse()) path.endsWith('.json') || /\.(enet|epro2)$/.test(path) ? unlinkSync(path) : rmdirSync(path);
+    rmdirSync(dir);
+  }
+});
