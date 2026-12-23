@@ -240,7 +240,7 @@ try {
  Compare-Pinned $copyBefore @($audit.files)
  $runId=[guid]::NewGuid().ToString('D')
  $preLaunchInventory=[ordered]@{original=$sourceBefore;copy=$copyBefore}
- if($CaptureEnet){$preLaunchInventory.supervisor_run_id=$runId}
+ if($CaptureEnet -or $Multiunit){$preLaunchInventory.supervisor_run_id=$runId}
  Write-Json (Join-Path $run 'pre-launch-source-inventory.json') $preLaunchInventory
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid

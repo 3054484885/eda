@@ -110,3 +110,29 @@ test('rejects swapped editor sessions, manifests, tabs, witnesses and historical
     [f => {f.receipts.editor.handshake.payload.samples[1].netlist += ' '; syncEditor(f);}, /raw ENET samples differ/],
   ]) {const f = fixture(); change(f); assert.throws(() => result(f), pattern);}
 });
+
+test('binds declared run IDs and rejects contradictory receipts even when PID and bytes match', () => {
+  const keys = ['launch', 'lifecycle', 'pre_launch', 'external_comparison', 'probe', 'supervisor'];
+  const id = '12345678-1234-4123-8123-123456789abc';
+  const fixtureWithRun = () => {
+    const f = fixture();
+    for (const key of keys) f.receipts[key].supervisor_run_id = id;
+    f.receipts.supervisor.run_id = id;
+    return f;
+  };
+  for (const key of keys) {
+    const f = fixtureWithRun();
+    f.receipts[key].supervisor_run_id = '87654321-1234-4123-8123-123456789abc';
+    assert.throws(() => result(f), /run identity/i, key);
+  }
+  const malformed = fixtureWithRun();
+  malformed.receipts.launch.run_id = null;
+  assert.throws(() => result(malformed), /run identity/i);
+  assert.equal(result(fixtureWithRun()).provenance.run_id, id);
+  const partial = fixtureWithRun();
+  delete partial.receipts.pre_launch.supervisor_run_id;
+  for (const f of [partial, fixture()]) {
+    assert.equal(result(f).provenance.run_identity_state, 'unknown');
+    assert.equal(result(f).provenance.run_id, null);
+  }
+});

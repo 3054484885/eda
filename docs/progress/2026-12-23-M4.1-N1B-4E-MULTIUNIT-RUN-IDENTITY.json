@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-MULTIUNIT-RUN-IDENTITY",
+  "title": "多单元原理图回执核对运行编号",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "修复 E4 单页多单元回读的离线归并缺口。",
+  "work_completed": [
+    "通过回归样本复现运行编号冲突仍被接受的问题，随后修复归并校验。",
+    "多单元采集在启动前清单中写入与其他回执相同的运行编号。"
+  ],
+  "problems": [
+    "PID、时间及工程清单相符时，旧归并逻辑会忽略回执中明确冲突的运行编号。"
+  ],
+  "solutions": [
+    "核对启动、退出、启动前清单、退出后对照、探针以及监督器六份回执。拒绝非法编号、不同编号和冲突别名。",
+    "缺编号的历史回执保留离线回放能力，输出 run_identity_state=unknown。六份齐全且一致时记录 matched。"
+  ],
+  "next_goals": [
+    "在隔离 Windows 上校准独立采集后，从真实宿主验证完整工程、全页和独立修订见证，再执行保存关闭重开。"
+  ],
+  "validation": [
+    "新增反例在修改前失败，修改后通过，覆盖六份回执分别替换、非法别名以及历史编号缺失。TypeScript 全量 907 项通过。Python 全量测试退出码 0，PowerShell 采集脚本语法检查通过。"
+  ],
+  "remaining_limits": [
+    "运行编号一致仅描述六份回执的关联。E1 真实宿主采集和 A1 验收仍待完成，本轮未执行真实 EDA 或工程迁移。"
+  ],
+  "research_basis": [
+    "将运行归属与工件定位分开记录，延续分层证据与来源回链的架构原则。运行编号校验是工程合同。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/scoped-multiunit-run-evidence.ts",
+    "adapters/jlceda/test/scoped-multiunit-run-evidence.test.mjs",
+    "scripts/run-scoped-host-export.ps1"
+  ]
+}

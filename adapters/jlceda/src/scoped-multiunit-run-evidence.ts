@@ -148,6 +148,24 @@ export function verifyScopedMultiunitRunEvidence(receipts: ScopedMultiunitRunRec
       finalUrl.get('prjPath') !== copiedManifest || finalUrl.get('id') !== expected.project_uuid || finalUrl.get('tab') !== `*${expected.page_uuid}@${expected.project_uuid}`)
     throw new Error('Editor URL does not bind the isolated copy and exact tab');
 
+  const runReceipts = {launch, lifecycle, pre_launch: before, external_comparison: after, probe, supervisor};
+  let declaredRun: string | null = null;
+  let taggedReceipts = 0;
+  for (const [label, receipt] of Object.entries(runReceipts)) {
+    let tagged = false;
+    for (const key of ['run_id', 'supervisor_run_id']) {
+      if (!Object.hasOwn(receipt, key)) continue;
+      const value = receipt[key];
+      if (typeof value !== 'string' || value.length !== 36 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) ||
+          (declaredRun !== null && value !== declaredRun)) throw new Error(`${label}: contradictory or invalid run identity`);
+      declaredRun = value;
+      tagged = true;
+    }
+    if (tagged) taggedReceipts++;
+  }
+  const run_identity_state = taggedReceipts === Object.keys(runReceipts).length ? 'matched' : 'unknown';
+  const run_id = run_identity_state === 'matched' ? declaredRun : null;
+
   const handshake = obj(editor.handshake, 'Editor handshake');
   const frame = obj(handshake.frame, 'Editor frame');
   const reply = obj(frame.reply, 'Editor frame reply');
@@ -181,7 +199,7 @@ export function verifyScopedMultiunitRunEvidence(receipts: ScopedMultiunitRunRec
     schematic_uuid: selected.schematic_uuid, page_uuid: expected.page_uuid, inventory_sha256: expected.inventory_sha256,
     source_page_sha256: page.sha256, source_identity_sha256, invocation_id: history.invocation_id,
     observed_file_count: pinned.length, enet_byte_count: enet_bytes.length, enet_sha256,
-    observed_exit_code: 0, observed_residual_pid_count: 0, source_authenticated: false,
+    observed_exit_code: 0, observed_residual_pid_count: 0, run_id, run_identity_state, source_authenticated: false,
     engineering_verified: false, atomic_snapshot: false,
   }} as const;
 }
