@@ -327,7 +327,7 @@ def main() -> int:
         args.output.write_text(text, encoding="utf-8", newline="\n")
     else:
         print(text, end="")
-    return 0
+    return 0 if result.get("state") == "accepted" else 2
 
 
 if __name__ == "__main__":

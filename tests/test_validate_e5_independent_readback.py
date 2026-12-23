@@ -4,6 +4,10 @@ import unittest
 from scripts.validate_e5_independent_readback import validate
 import hashlib
 import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
 
 def receipt():
@@ -60,6 +64,14 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         value["artifact_comparisons"][0]["kind"] = "unsupported_kind"
         result = validate(value)
         self.assertTrue(any(blocker.startswith("schema-invalid:artifact_comparisons") for blocker in result["blockers"]))
+
+    def test_cli_returns_nonzero_when_receipt_is_blocked(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / ".runtime") as temp_dir:
+            receipt_path = Path(temp_dir) / "blocked.json"
+            receipt_path.write_text("{}", encoding="utf-8")
+            completed = subprocess.run([sys.executable, "scripts/validate_e5_independent_readback.py", str(receipt_path)], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, check=False)
+        self.assertEqual(completed.returncode, 2)
+        self.assertIn('"state": "blocked"', completed.stdout)
 
     def test_self_declared_verifier_is_not_trusted_by_default(self):
         self.assertIn("revision-witness-not-verified", validate(receipt())["blockers"])
