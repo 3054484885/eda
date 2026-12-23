@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E1-OBSERVER-CANARY",
+  "title": "E1 进程和文件跟踪校准探针",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "准备并实跑可公开的非 EDA 校准样本，供隔离 Windows 内的独立系统跟踪比对。没有运行 EDA、启动 VM 或改变权限。",
+  "work_completed": [
+    "新增可随仓库拉取的单文件 Node 探针。根、子、孙进程分别在唯一 D 盘目录创建标记，改名、读回和删除；标准输出给出 PID/PPID、路径与脚本内时间。子进程隐藏且同步等待。",
+    "团队通过只读检查复核本机隔离环境和历史退出回执；当前没有可访问且已核对存储路径的 Windows 测试客体。"
+  ],
+  "problems": [
+    "Hyper-V 服务运行，但当前会话无法枚举虚拟机；Windows Sandbox 和其他已查本机虚拟化工具未发现可用实例。当前没有可复用的实时独立系统跟踪会话。",
+    "历史退出回执没有完整系统写入轨迹，也没有通过来源绑定，不能代作新 E1/E5。"
+  ],
+  "solutions": [
+    "校准样本只给出可预期事件；系统跟踪必须另行观察，输出显式标记 independent_capture 为 not-checked。",
+    "正常路径删除自己的标记；复验确认目录为空且仍在项目临时根后，仅删除本次空目录。未生成额外日志副本。"
+  ],
+  "next_goals": [
+    "核对可访问测试客体的虚拟磁盘及父链、配置、检查点、分页及共享路径。核对宿主和客体路径，避免把两边 C 盘混为一谈。",
+    "在无配置文件 PowerShell 中加载 scripts/project-env.ps1，置空 NODE_OPTIONS、设置 NODE_DISABLE_COMPILE_CACHE=1。先开启独立系统跟踪，再执行 node scripts/e1-observer-canary.mjs 并传入已经存在的 D 盘目录；跟踪覆盖进程启动前到结束后。",
+    "核对 3 个进程的独立启动与退出事件、父子关系、3 组标记实际创建写入/改名/删除事件、路径映射及丢失计数。脚本内时间只是辅助定位；缺事件、丢失未知或路径无法归因不得通过。随后在隔离客体串行执行原 E1–E6，保留 A1 门禁。"
+  ],
+  "validation": [
+    "Node 语法检查通过。一次本地正常运行退出码 0，父子关系 2/2，标记读回 3/3；输出中的三层 PID 不重复，全部标记路径在 D 盘。结束后本次临时目录为空并已删除。",
+    "相对路径和系统盘根两个反例均在进入写入分支前返回非零。未运行独立系统跟踪。"
+  ],
+  "remaining_limits": [
+    "自报事件不是 OS 跟踪结果；不能证明观察完整、路径隔离、EDA 行为或性能提升。E1 与 A1 仍未通过。",
+    "本次仅添加测试环境校准工具，没有改动 Agent 产品执行、知识基座或 EDA 适配行为。"
+  ],
+  "research_basis": [
+    "本节点是宿主验证基础设施；论文支撑证据可追溯的架构选择，但不能作为 Windows 路径或进程覆盖的证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/e1-observer-canary.mjs",
+    "docs/eda/native-disk-isolation-result-v1.md"
+  ]
+}
