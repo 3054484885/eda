@@ -9,7 +9,7 @@ function fixture(){
   sch_Document:{save:async()=>{calls.push('save');return true;}},
   sch_SourceDocument:{waitForPersistReady:async()=>{calls.push('persist');return {ok:true,value:{pendingDocs:[]}};}},
   dmt_EditorControl:{closeDocument:async()=>{calls.push('close');return true;}}};
- const observer=async tabId=>{calls.push('tab-absence');return {state:'absent',tab_id:tabId,evidence_id:'synthetic-tab-observation'};};
+ const observer=async tabId=>{calls.push('tab-absence');return {authority:'independent-observer',observer_id:'synthetic-os-ui-census',observed_at:'2026-12-23T00:00:00Z',state:'absent',tab_id:tabId,evidence_id:'synthetic-tab-observation'};};
  return {api,identity,observer,calls};
 }
 
@@ -30,7 +30,10 @@ test('save or persistence failure blocks before close without replay',async()=>{
 });
 
 test('missing or positive tab observation blocks after close',async()=>{
- for(const observer of [async tabId=>({state:'present',tab_id:tabId,evidence_id:'synthetic'}),async()=>({state:'absent',tab_id:'wrong',evidence_id:'synthetic'}),async tabId=>({state:'absent',tab_id:tabId})]){
+ for(const observer of [async tabId=>({authority:'independent-observer',observer_id:'synthetic',observed_at:'2026-12-23T00:00:00Z',state:'present',tab_id:tabId,evidence_id:'synthetic'}),
+  async()=>({authority:'independent-observer',observer_id:'synthetic',observed_at:'2026-12-23T00:00:00Z',state:'absent',tab_id:'wrong',evidence_id:'synthetic'}),
+  async tabId=>({authority:'independent-observer',observer_id:'synthetic',observed_at:'2026-12-23T00:00:00Z',state:'absent',tab_id:tabId}),
+  async tabId=>({authority:'host-self-report',observer_id:'synthetic',observed_at:'2026-12-23T00:00:00Z',state:'absent',tab_id:tabId,evidence_id:'synthetic'})]){
   const f=fixture();const r=await runOwnedE5SaveClose(f.api,f.identity,observer);
   assert.equal(r.state,'blocked');assert.equal(f.calls.includes('close'),true);
  }
@@ -53,4 +56,11 @@ test('document identity drift blocks before save and no E5 process/seal claim is
  const r=await runOwnedE5SaveClose(f.api,f.identity,f.observer);
  assert.equal(r.state,'blocked');assert.deepEqual(f.calls,[]);assert.equal(r.fresh_process_verified,false);
  assert.equal(r.process_tree_exit,'not-observed');assert.equal(r.snapshot_seal,'not-run');
+});
+
+test('invalid deadlines block before any save or close',async()=>{
+ for(const timeout of [0,-1,1.5,180001,Number.NaN]){
+  const f=fixture(),r=await runOwnedE5SaveClose(f.api,f.identity,f.observer,timeout);
+  assert.equal(r.state,'blocked');assert.deepEqual(f.calls,[]);
+ }
 });

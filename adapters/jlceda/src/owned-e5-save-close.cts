@@ -1,7 +1,7 @@
 /** E5-T1 save-close primitive. Process-tree teardown and snapshot sealing belong
  * to the external supervisor. This function never claims either observation.
  */
-export async function runOwnedE5SaveClose(api: any, identity: {projectId: string; pageUuid: string; tabId: string}, observeTabAbsent: (tabId: string) => Promise<any>, timeoutMs = 10000) {
+export async function runOwnedE5SaveClose(api: any, identity: {projectId: string; pageUuid: string; tabId: string}, observeTabAbsent: ((tabId: string) => Promise<any>) | undefined, timeoutMs = 10000) {
   const result: any = {schema_version: 1, kind: 'owned-e5-save-close', state: 'blocked', mutation_state: 'unknown', engineering_verified: false,
     fresh_process_verified: false, process_tree_exit: 'not-observed', snapshot_seal: 'not-run', steps: []};
   const bounded = async (label: string, operation: () => Promise<any>) => {
@@ -19,7 +19,7 @@ export async function runOwnedE5SaveClose(api: any, identity: {projectId: string
       throw Error('E5 save-close document identity changed');
   };
   try {
-    if (!identity || typeof identity.projectId !== 'string' || !identity.projectId || typeof identity.pageUuid !== 'string' || !identity.pageUuid ||
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180000 || !identity || typeof identity.projectId !== 'string' || !identity.projectId || typeof identity.pageUuid !== 'string' || !identity.pageUuid ||
         typeof identity.tabId !== 'string' || !identity.tabId || typeof observeTabAbsent !== 'function' ||
         typeof api?.sch_Document?.save !== 'function' || typeof api?.sch_SourceDocument?.waitForPersistReady !== 'function' ||
         typeof api?.dmt_EditorControl?.closeDocument !== 'function' || typeof api?.dmt_SelectControl?.getCurrentDocumentInfo !== 'function')
@@ -35,7 +35,10 @@ export async function runOwnedE5SaveClose(api: any, identity: {projectId: string
     result.close = await bounded('close', () => api.dmt_EditorControl.closeDocument(identity.tabId));
     if (result.close !== true) throw Error('E5 document close did not return true');
     result.tab_absence = await bounded('tab-absence', () => observeTabAbsent(identity.tabId));
-    if (result.tab_absence?.state !== 'absent' || result.tab_absence?.tab_id !== identity.tabId || typeof result.tab_absence?.evidence_id !== 'string' || !result.tab_absence.evidence_id.trim())
+    if (result.tab_absence?.authority !== 'independent-observer' || result.tab_absence?.state !== 'absent' || result.tab_absence?.tab_id !== identity.tabId ||
+        typeof result.tab_absence?.evidence_id !== 'string' || !result.tab_absence.evidence_id.trim() ||
+        typeof result.tab_absence?.observer_id !== 'string' || !result.tab_absence.observer_id.trim() ||
+        typeof result.tab_absence?.observed_at !== 'string' || !Number.isFinite(Date.parse(result.tab_absence.observed_at)))
       throw Error('E5 independent tab absence not observed');
     result.state = 'tab-closed-process-exit-pending';
     result.mutation_state = 'save-close-observed';
