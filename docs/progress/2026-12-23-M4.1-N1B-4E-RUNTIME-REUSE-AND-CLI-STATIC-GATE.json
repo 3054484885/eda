@@ -8,33 +8,37 @@
   "work_completed": [
     "确认完整 4.1.128 runtime 已在 D 盘存在，不需要重复下载或解包。",
     "逐文件比较 runtime 与既有提取目录中的 472 个 host-engine 文件；471 个哈希一致，lceda-std.elib 一项不同，因此不把两套 payload 声称为完全相同。",
-    "确认 runtime 中 probe-built.cjs 仅调用 EDA_OWNED_PROBE_MODULE.runOwnedHostProbe()，属于旧 owned-host 探针，不是标准 CLI owner。",
+    "确认完整 runtime 内的 app.js 与 cli-node.js 存在于 resources/jlceda-host-engine，且 SHA-256 分别与既有提取目录中的对应源文件相同；resources/app/probe-built.cjs 另为旧 owned-host 探针，不是标准 CLI owner。",
     "静态追踪标准 CLI 的 app.js 模式分派、Windows owner 启动、userDataDir、工程/数据库/日志/恢复路径初始化以及 stop/session close 语义。"
   ],
   "problems": [
     "userDataDir 传入 owner 并用于 Electron userData，但当前代码证据没有证明它覆盖按 Electron documents 等根路径另行生成的全部业务写入路径。",
     "Windows CLI 可以通过分离进程启动 owner；CLI 进程结束、stop 请求或 session close --destroy 均不证明 owner/server/子进程整棵进程树已退出。",
     "open --headless 会启动宿主 bridge 并打开工程或空编辑器；headless 表示隐藏渲染，不证明零写入或不影响桌面。",
-    "lceda-std.elib 在两份 D 盘 runtime 中字节不同；不能将差异归因或认定为无害，若使用它必须记录两边摘要并把实验结果绑定到实际文件。"
+    "lceda-std.elib 在两份 D 盘 runtime 中字节不同；不能将差异归因或认定为无害，若使用它必须记录两边摘要并把实验结果绑定到实际文件。",
+    "Hyper-V cmdlet 可用但当前账户没有枚举虚拟机的权限；WindowsSandbox.exe 不存在。当前无法确认或使用受控隔离客体来记录完整进程树和全路径写入。"
   ],
   "solutions": [
     "复用已有 D 盘 runtime，避免再次提取约 1.09 GB payload；仅把此路径用于只读静态定位。",
     "将 owned-host 历史证据、标准 CLI 静态结论和真实宿主验收分开记录，保留 E1-E6 blocked 状态。",
-    "未启动 CLI/EDA，未创建项目或工程副本，未触碰用户工程或 C 盘写入路径。"
+    "未启动 CLI/EDA，未创建项目或工程副本，未触碰用户工程或 C 盘写入路径。",
+    "只读检查 Hyper-V/Windows Sandbox 可用性；没有启动或修改虚拟机服务，没有更改系统功能或权限。"
   ],
   "next_goals": [
     "继续映射每个 Electron/业务目录的实际根路径来源，验证是否存在可控且全覆盖的 D 盘路径重定向。",
-    "确认能否在不打扰用户桌面的独立受控环境中记录完整 owner/server/子进程树及全部写入；无法证实时继续阻断真实宿主运行。",
+    "取得管理员授权的现有隔离 Windows VM，或其他可审计的 Windows 隔离宿主；在其可用前不启动标准 CLI/EDA。",
     "由 E3 审计独立 revision witness 可用字段和替代方案；E1-E2、E3、E4、E5 仍需分别取得计划规定的证据后才能进入 A1 复核。"
   ],
   "validation": [
     "只读 runtime 盘点：556 个文件，约 1.09 GB；lceda-pro.exe 文件版本 4.1.128，SHA-256 2093E35D77EAB5B10E05F507FC5822DE8893C30F8457A22C81793AFBF068A3E5。",
     "只读 payload 对照：472 个文件中 471 个一致；唯一差异为 assets\\db\\lceda-std.elib，提取目录大小 353021952 字节，runtime 大小 353034240 字节。",
     "静态读取 probe-built.cjs 发现其长度 152 字节，通过 EDA_OWNED_PROBE_MODULE 环境变量调用 runOwnedHostProbe()；旧 owned-host 材料也明确不把它称作标准 CLI owner。",
-    "未启动 EDA CLI 或宿主，未打开任何工程，未生成新的 EDA 运行回执。"
+    "未启动 EDA CLI 或宿主，未打开任何工程，未生成新的 EDA 运行回执。",
+    "复核标准 CLI 文件：app.js SHA-256 65B073139C6DEDDAF531A0D755F756DC3FE205DF4ABDE7A069FA15EC99AAAA57；cli-node.js SHA-256 980C1853BF80E7C8A2CD026E18E49D89085DBA493C3382A1B263E554B11C69D1；runtime 与已提取目录逐文件相同。旧 probe-built.cjs 为 152 字节，SHA-256 3EBA6BCAA088C665133EC159D9225F5F974B411C3FED4D40C6974079CAFDB034。",
+    "只读隔离环境盘点：Get-VM/Get-VMHost 因当前账户无权限而无法枚举；WindowsSandbox.exe 不存在；未尝试改变权限或启动 VM。"
   ],
   "remaining_limits": [
-    "没有实际标准 CLI 写盘观察、全进程树结束证明或隔离环境证明；E1 尚未通过。",
+    "没有实际标准 CLI 写盘观察、全进程树结束证明或隔离环境证明；现有 runtime 包含匹配的 CLI 文件，但可审计 E1 仍未通过。",
     "没有单次新宿主运行对 manifest、inventory、全部 SCH/PCB 页、仿真相关工件、ENET 的完整覆盖；E2 尚未通过。",
     "没有独立宿主/工程 revision witness；E3 尚未通过。",
     "没有计划要求的保存、关闭、独立进程重开及逐项回读闭环；E5 尚未通过，A1 仍 blocked。",
@@ -52,6 +56,9 @@
     "docs/eda/owned-host-startup-probe-v1.md",
     "docs/eda/native-disk-isolation-result-v1.md",
     ".runtime/github-publish-review/.runtime/lceda-4128-runtime/app",
-    ".runtime/lceda-pro-4.1.128-extracted-20261219/app/resources/app/cli-node.js"
+    ".runtime/lceda-pro-4.1.128-extracted-20261219/app/resources/app/cli-node.js",
+    ".runtime/github-publish-review/.runtime/lceda-4128-runtime/app/resources/jlceda-host-engine/app.js",
+    ".runtime/github-publish-review/.runtime/lceda-4128-runtime/app/resources/jlceda-host-engine/cli-node.js",
+    ".runtime/github-publish-review/.runtime/lceda-4128-runtime/app/resources/app/probe-built.cjs"
   ]
 }
