@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T4.2-READER-EXIT-GATE",
+  "title": "E5 reader 进程退出门控",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "在既有 E5 ordering supervisor 中加入 reader 进程树退出核验，确保 reader 回读后先确认无残留进程，再核验读取副本；本节点只验证候选回调合同，不接入可信 Job owner、不运行真实 EDA writer/reader。",
+  "work_completed": [
+    "根据两份只读审查确认 supervisor 回调当前不可认证，且 reader 进程树退出门控缺失。",
+    "supervisor 在 reader 返回后新增 reader 进程树退出核验，要求 run_id、进程身份一致、零残留 PID 和证据 ID，失败时不会继续接受 reader 输入副本核验。",
+    "新增负例覆盖 reader 进程残留时阻断副本核验；定向 8 项及适配器全量 935 项测试通过。"
+  ],
+  "problems": [
+    "writer/reader ports 仍由调用方注入，状态字段及退出回执无法在本节点认证来源。",
+    "超时 race 不会取消底层宿主操作，迟到回调可能继续运行；真实运行需由受控 Job owner 做统一终止/收敛。",
+    "GitHub SSH push 仍被拒绝，本阶段提交暂时无法发布远端。"
+  ],
+  "solutions": [
+    "增加 reader exit gate 并保持 engineering_verified=false，仅报告候选顺序观测。",
+    "遵循审查建议，真实 reader 集成继续阻断，直到可信 Job owner、保存屏障、完整快照封存和独立进程退出核验统一编排。"
+  ],
+  "next_goals": [
+    "实现 supervisor 内部可信 launcher/Job owner 适配层，限制调用方声明状态，绑定受控进程创建和身份。",
+    "补充迟到超时回调的收敛/取消语义及 writer/reader 共同运行截止时间。",
+    "以完整隔离 EPRJ3 工程验证 writer 保存关闭、快照封存、独立 reader 回读和 reader 退出后副本复核。",
+    "审查公开范围后提交并尝试推送 GitHub，核验远端提交。"
+  ],
+  "validation": [
+    "加载 D 盘项目环境后执行 .\\\\scripts\\\\project-env.ps1，再运行 npm --prefix adapters\\\\jlceda test：TypeScript 编译成功，935 passed，0 failed，0 skipped。",
+    "node --test adapters\\\\jlceda\\\\test\\\\owned-e5-supervisor.test.mjs：8 passed，0 failed，覆盖 reader 进程树退出阻断。",
+    "没有启动 EDA、没有触碰用户工程、没有在 LIMENGPC 运行 writer/reader。",
+    "验证范围仅为 supervisor 候选顺序与回调合同，不代表 OS 进程来源认证、E5 工程正确性或 M4.1 退出条件。"
+  ],
+  "remaining_limits": [
+    "真实 E5 writer/reader 未运行，完整 EPRJ3 工程与逐脚逐网核对未覆盖。",
+    "调用方可伪造 ports 的 verified 字段，当前 supervisor 不能认证 witness 来源。",
+    "超时操作尚无可信中断与确认进程树归零机制。",
+    "既有未提交 CLI isolation static audit markdown 与本节点无关，保持未改且不纳入提交。",
+    "GitHub push 尚未成功。"
+  ],
+  "research_basis": [
+    "M4.1 two-process lineage 规定 writer 关闭和进程树退出、完整快照封存、独立 reader 及其退出。",
+    "论文提供的结构化证据和检索设计启发不能证明 Windows Job Object 生命周期、EDA 保存成功或电气正确性。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-supervisor.ts",
+    "adapters/jlceda/test/owned-e5-supervisor.test.mjs"
+  ]
+}

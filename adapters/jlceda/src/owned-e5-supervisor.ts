@@ -8,6 +8,7 @@ export interface E5SupervisorPorts {
   sealSavedSnapshot: (writer: unknown, processExit: unknown) => Promise<unknown>;
   verifySnapshotSeal: (writer: unknown, processExit: unknown, seal: unknown) => Promise<unknown>;
   runFreshReader: (seal: unknown) => Promise<unknown>;
+  verifyReaderProcessTreeExit: (reader: unknown) => Promise<unknown>;
   verifyReaderInputCopy: (seal: unknown, reader: unknown) => Promise<unknown>;
 }
 
@@ -48,7 +49,7 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
   };
   try {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180000) throw Error('E5 supervisor deadline invalid');
-    for (const name of ['runWriter','verifyWriterProcessTreeExit','sealSavedSnapshot','verifySnapshotSeal','runFreshReader','verifyReaderInputCopy'])
+    for (const name of ['runWriter','verifyWriterProcessTreeExit','sealSavedSnapshot','verifySnapshotSeal','runFreshReader','verifyReaderProcessTreeExit','verifyReaderInputCopy'])
       if (typeof (ports as any)?.[name] !== 'function') throw Error('E5 supervisor port unsupported: ' + name);
     report.writer = await run('writer', ports.runWriter);
     if (!object(report.writer) || report.writer.state !== 'tab-closed-process-exit-pending' || report.writer.fresh_process_verified !== false ||
@@ -74,6 +75,12 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
       throw Error('Saved snapshot seal not verified');
     report.reader_started = true;
     report.reader = await run('fresh-reader', () => ports.runFreshReader(report.saved_snapshot));
+    report.reader_process_tree_exit = await run('reader-process-tree-exit-verification', () => ports.verifyReaderProcessTreeExit(report.reader));
+    if (!affirmative(report.reader_process_tree_exit, 'verified') || report.reader_process_tree_exit.run_id !== report.reader?.run_id ||
+        JSON.stringify(report.reader_process_tree_exit.process_identity) !== JSON.stringify(report.reader?.process_identity) ||
+        !Array.isArray(report.reader_process_tree_exit.residual_pids) || report.reader_process_tree_exit.residual_pids.length !== 0 ||
+        typeof report.reader_process_tree_exit.evidence_id !== 'string' || !report.reader_process_tree_exit.evidence_id.trim())
+      throw Error('Reader process-tree exit not verified');
     report.reader_copy = await run('reader-copy-verification', () => ports.verifyReaderInputCopy(report.saved_snapshot, report.reader));
     if (!affirmative(report.reader_copy, 'verified') || report.reader_copy.snapshot_id !== report.saved_snapshot.snapshot_id ||
         report.reader_copy.root_sha256 !== report.saved_snapshot.root_sha256 || !object(report.reader) || report.reader.state !== 'readback-captured' ||

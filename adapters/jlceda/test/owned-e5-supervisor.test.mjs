@@ -27,6 +27,7 @@ function fixture(){
   sealSavedSnapshot:async(w)=>{calls.push('snapshot-seal');return {...saved,source_run_id:w.run_id};},
   verifySnapshotSeal:async(w,_p,s)=>{calls.push('verify-seal');return {verified:true,evidence_trust:'local-byte-consistency-only',engineering_verified:false,run_id:w.run_id,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256,evidence_id:'seal-evidence'};},
   runFreshReader:async s=>{calls.push('reader');return {...reader,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256};},
+  verifyReaderProcessTreeExit:async r=>{calls.push('reader-process-exit');return {verified:true,run_id:r.run_id,process_identity:r.process_identity,residual_pids:[],evidence_id:'reader-exit-evidence'};},
   verifyReaderInputCopy:async(s,r)=>{calls.push('reader-copy');return {verified:true,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256,reader_run_id:r.run_id};}
  };
  return {ports,calls};
@@ -35,7 +36,7 @@ function fixture(){
 test('reader launches only after verified process-tree exit and sealed complete-root candidate',async()=>{
  const f=fixture(),r=await runOwnedE5Supervisor(f.ports);
  assert.equal(r.state,'reader-observed-pending-e5-validation');assert.equal(r.evidence_trust,'candidate-unverified');assert.equal(r.engineering_verified,false);
- assert.deepEqual(f.calls,['writer','process-exit','snapshot-seal','verify-seal','reader','reader-copy']);
+ assert.deepEqual(f.calls,['writer','process-exit','snapshot-seal','verify-seal','reader','reader-process-exit','reader-copy']);
 });
 
 test('unconfirmed process exit or residual renderer blocks before snapshot and reader',async()=>{
@@ -63,6 +64,12 @@ test('reader must be a distinct run/process bound to the sealed snapshot',async(
   const f=fixture();change(f.ports);const r=await runOwnedE5Supervisor(f.ports);
   assert.equal(r.state,'blocked');assert.equal(r.reader_started,true);assert.equal(r.engineering_verified,false);
  }
+});
+
+test('reader input copy is not accepted until the reader process tree has exited',async()=>{
+ const f=fixture();f.ports.verifyReaderProcessTreeExit=async r=>({verified:false,run_id:r.run_id,process_identity:r.process_identity,residual_pids:[333],evidence_id:'reader-exit'});
+ const r=await runOwnedE5Supervisor(f.ports);
+ assert.equal(r.state,'blocked');assert.equal(r.engineering_verified,false);assert.equal(f.calls.includes('reader-copy'),false);
 });
 
 test('missing ports block before the writer launches',async()=>{
