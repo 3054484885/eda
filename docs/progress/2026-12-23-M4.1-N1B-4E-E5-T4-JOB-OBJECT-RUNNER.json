@@ -14,7 +14,9 @@
     "使用 pwsh 做启动烟测，普通短进程报告 active_process_count=0；父进程启动子 PowerShell 后退出的烟测耗时约 1860 ms，证明 helper 等待 Job 内后代结束。",
     "新增 adapters/jlceda/native/build-e5-job-runner.ps1 和 test-e5-job-runner.ps1，并暴露 npm run build:e5-job-runner / npm run test:e5-job-runner 可重复入口；脚本以 NoProfile 运行，构建输出仅在 D 盘 adapter build 缓存。",
     "完整适配器测试在自动化脚本和本轮 runner 变更之后重新通过 928 项。",
-    "补充自动化构建和测试脚本，检查 Job 限制位中普通与静默 breakaway 标志均未置位；测试仍保留 candidate-unverified 语义。"
+    "补充自动化构建和测试脚本，检查 Job 限制位中普通与静默 breakaway 标志均未置位；测试仍保留 candidate-unverified 语义。",
+    "新增 owned-e5-job-launcher.ts：固定 native runner SHA-256，使用 Node 直接子进程句柄捕获 PID、退出码、信号和原始 stdout bytes，严格解析并验证 runner PID 与候选字段。",
+    "新增 launcher 单测，覆盖 pin mismatch、参数/超时拒绝和真实 Windows helper 直连采集。"
   ],
   "problems": [
     "这是独立 helper 原型，尚未与 owned-child-lifecycle 或 E5 writer/reader launcher 集成，也未对嘉立创 Electron/renderer 实际进程树验证。",
@@ -33,7 +35,7 @@
     "完成 reader 自身退出和回读证据绑定，再申请真实隔离 EDA 验收。"
   ],
   "validation": [
-    "MSVC 19.51 x64, C++20 /EHsc /W4 /WX 编译成功，SHA-256 e39defebc707fbde906c35db67f8ff6a625e31e03fa96594b7213dcb6fc32443。 npm run test:e5-job-runner：4 项通过，检查零/非零退出、父进程提前退出而后代收敛、缺失可执行文件失败关闭以及 Job 限制位。 npm test：928 passed，0 failed，0 skipped，约 80.9 秒。 本轮 C++ Job 限制位修正后原生构建及 4 项 Windows 烟测重跑通过。 自动化阶段反馈结构检查通过。测试不包括嘉立创宿主，不能证明真实 EDA 流程。"
+    "MSVC 19.51 x64 编译成功；当前 native helper SHA-256 730c86f033580a7c772d821c959e60a7f0fc35097c9bae6aeab89060e42cf870。 npm run test:e5-job-runner：4 项 Windows 烟测通过，包含后代进程收敛与失败关闭。 npm test：931 passed，0 failed，0 skipped，约 79.9 秒；包含 TypeScript launcher build 与 3 项 launcher 测试。 阶段反馈结构检查通过。未启动嘉立创。"
   ],
   "remaining_limits": [
     "stdout 结果可伪造且没有独立 IPC/父进程认证，Job identity 没有返回 OS Job handle 关联证明；不能作 E5 授权证据。",
@@ -41,7 +43,9 @@
     "Windows 主机进程可能有 pre-existing job 约束或权限差异，需对 supported OS/version 明确拒绝/支持矩阵。",
     "E5 supervisor 未接入 helper，reader 不会因该原型而启动。",
     "helper 仍以 stdout 返回候选结果，不能防止父调用方伪造输出；尚未建立专属继承句柄/可信 IPC 和父进程独立验证。",
-    "现有 package.json 中构建与测试命令可复现 helper 检查，但 runner 尚未替代或包装 E5 writer/reader 生命周期。"
+    "现有 package.json 中构建与测试命令可复现 helper 检查，但 runner 尚未替代或包装 E5 writer/reader 生命周期。",
+    "Node 直连捕获绑定的是 native runner 进程，不足以证明 writer 对应 Electron/renderer 都在其 Job 中；runner 的 stdout 仍须与宿主返回的 PID、FILETIME 身份做内部交叉核对。",
+    "构建脚本当前调用预装 VS locator 与 VsDevCmd，构建本机缓存不是 Git 跟踪二进制；不同构建环境产物哈希需通过审查后更新 pin。"
   ],
   "research_basis": [
     "M4.1 对独立新鲜进程、顺序监督和失败阻断的要求驱动本原型。",
