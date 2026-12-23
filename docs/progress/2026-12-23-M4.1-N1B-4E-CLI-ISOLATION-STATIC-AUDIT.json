@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-CLI-ISOLATION-STATIC-AUDIT",
+  "title": "4.1.128 CLI 宿主与落盘边界静态审查",
+  "date": "2026-12-23",
+  "status": "blocked",
+  "scope": "M4.1-N1-B-4E 的宿主启动前置审查。仅审阅 4.1.128 CLI 静态实现与现有本地安装材料，判断是否具备在 D 盘边界下启动真实宿主的准入条件。",
+  "work_completed": [
+    "审阅 4.1.128 cli-node.js 中 open、Windows owner 启动、应用目录初始化及 session close/stop 相关路径。",
+    "将 headless 的隐藏渲染语义与工程/应用目录落盘边界分开核对，整理运行前必须满足的证据条件。",
+    "复核既有 4.1.128 D 盘 owned-host 离线启动实测；确认它证明了特定实验装配的离线路径与部分业务目录，但不等同于标准 CLI 全进程写盘证明。",
+    "确认当前 CLI 解包目录缺少 probe-built.cjs 和 jlceda-host-engine/app.js，不能复跑本次审查所针对的标准 CLI 路径。"
+  ],
+  "problems": [
+    "open --headless 仍会调用宿主 bridge 并初始化应用；headless 只说明隐藏渲染，不能证明无宿主启动或无副作用。",
+    "静态实现列出 Electron documents 与 userData 下多个日志、数据库、库、工程、缓存和恢复目录；现有材料没有证明标准 CLI 的 userDataDir 能将所有相关写入限制在 D 盘。",
+    "既有 owned-host 实测采用独立 D 盘实验装配，且明确记录 C 盘观察覆盖有限；它不能证明标准 CLI owner/server 及完整进程树的落盘边界。",
+    "session close --destroy 结束对应窗口/session 不等同于证明 owner/server 及子进程完整退出；当前没有标准 CLI 全进程路径写入观测与退出收敛证据。",
+    "当前 CLI 解包目录缺少 probe-built.cjs 和 jlceda-host-engine/app.js，无法复跑标准 CLI 路径；此限制不否定仓库记录的旧 owned-host 离线实验。"
+  ],
+  "solutions": [
+    "本节点保持 blocked：未启动 EDA、未创建工程、未触碰用户工程或更改全局应用配置。",
+    "明确下一步必须先取得完整宿主材料和有权限检查的 D 盘受控隔离环境，再用独立工程副本验证实际目录和进程边界。"
+  ],
+  "next_goals": [
+    "补齐与安装包版本匹配的 4.1.128 宿主文件，并记录文件来源、版本及摘要；不把不完整解包件作为运行时证据。",
+    "取得可检查虚拟磁盘、检查点、分页文件和共享目录位置的受控 Windows 环境，先证明项目可控落盘全部在 D 盘。",
+    "在通过隔离门禁后，仅对 D 盘专用 RA6E2 副本串行执行 E1-E2；记录完整进程树、路径写入和工程工件覆盖。",
+    "继续按 E3-E6 验证独立修订见证、失败关闭身份绑定、保存关闭后的独立进程回读与 A1 审查；未满足前不得宣称 M4.1 通过。"
+  ],
+  "validation": [
+    "对 cli-node.js 的 open、目录初始化、Windows owner 启动与关闭流程进行静态定位；静态结论仅说明实现路径和潜在范围，不是实际运行观测。",
+    "复核 docs/eda/owned-host-startup-probe-v1.md：记录了 4.1.128 特定独立实验装配、D 盘业务路径与 host-offline 生命周期实测，同时注明 endpoint unknown、resultChannel null 且 C 盘观察覆盖有限。该证据不能替代本计划 E1-E6 的标准 CLI、同次工件绑定和独立回读验收。",
+    "确认本节点没有执行 EDA CLI、没有打开任何工程、没有产生新的 EDA 工程或真实宿主运行回执。",
+    "核查当前 CLI 解包目标缺少 probe-built.cjs 与 jlceda-host-engine/app.js；该目录无法用于本次标准 CLI 路径复现。"
+  ],
+  "remaining_limits": [
+    "没有标准 CLI 实际写盘审计、完整 owner/server/子进程退出证明、E1/E2 同次完整采集、E3 独立修订见证或 E5 新进程回读。",
+    "本节点不能证明 userDataDir 无效；只能说明当前材料不足以证明它覆盖标准 CLI 的全部落盘目录。",
+    "既有 owned-host 离线实测仍是有效的特定装配证据，但不代表标准 CLI 隔离门禁通过；RA6E2 副本也没有被本节点迁移。"
+  ],
+  "research_basis": [
+    "本节点是 M4.1 工程前置门禁审查；论文设计原则不替代宿主隔离、工程身份和独立回读的直接证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-23-M4.1-N1B-4E-HOST-ACCEPTANCE-GATE.json",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E2-REQUIRED-CAPTURE-PIN.json",
+    "docs/eda/owned-host-startup-probe-v1.md",
+    "docs/eda/native-disk-isolation-result-v1.md",
+    ".runtime/lceda-pro-4.1.128-extracted-20261219/app/resources/app/cli-node.js"
+  ]
+}
