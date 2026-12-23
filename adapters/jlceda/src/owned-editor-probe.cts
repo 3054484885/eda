@@ -344,7 +344,7 @@ export async function invokeReadOnlyHandshake(
       : scopeControlPages !== undefined ? 'return await (' + observeOwnedEnetContextSequence.toString() + ')(eda,__CLI__.args,(' + readOwnedPage.toString() + '));'
       : exportRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' +
       'page.library_export=await (' + exportOwnedDeviceLibrary.toString() + ')(eda,' + JSON.stringify(exportRequest) + ');return page;'
-      : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true} : {}) + ');' +
+      : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true, captureEnet:archiveRequest.captureEnet} : {}) + ');' +
       'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ',(' + parseUniqueJson.toString() + '),(' + ScopedEnetParseError.toString() + '));return page;'
       : page?.source_identity ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,{},(' + verifyScopedMultiunitSample.toString() + '));'
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;

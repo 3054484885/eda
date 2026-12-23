@@ -474,6 +474,31 @@ test('scope sequence reports the failing sample and preserves the read boundary'
  }
 });
 
+test('cold ENET archive waits beyond 4s once, but cannot open after the watchdog',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const opts={archiveContextOnly:true,captureEnet:true};
+ for(const late of [false,true]){
+  const f=manifestFixture(true);
+  let reads=0, waits=0, ready;
+  f.api.dmt_Project.getCurrentProjectInfo=async()=>reads++ ? f.project : {...f.project,data:[]};
+  f.api.dmt_Project.waitForReady=async(id,ms)=>{
+   waits++; assert.equal(id,manifestRequest.project_uuid); assert.equal(ms,10000);
+   return new Promise(resolve=>{ready=resolve;});
+  };
+  const result=readOwnedPage(f.api,manifestRequest,opts);
+  const rejected=late && assert.rejects(result,/empty project tree wait timed-out/);
+  await new Promise(setImmediate);
+  t.mock.timers.tick(late ? 10000 : 4500);
+  if(late)await rejected;
+  ready(true);
+  if(!late)assert.equal((await result).empty_tree_wait.state,'ready');
+  await new Promise(setImmediate);
+  assert.equal(waits,1);
+  assert.equal(f.calls.length,late ? 0 : 1);
+ }
+ await assert.rejects(readOwnedPage(fixture().api,request,opts),/manifest-bound archive/);
+});
+
 test('manifest-bound archive requires successful wait and unique live membership',async()=>{
  for(const failure of ['wait','duplicate','drift']){
   const f=manifestFixture(true), base=f.project; let reads=0;

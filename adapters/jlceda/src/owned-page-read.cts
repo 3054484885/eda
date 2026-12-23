@@ -11,8 +11,8 @@ type Api = {
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
 type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
-export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
-  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
   if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== 1))
     throw new Error('Scope control cannot be combined with page acceptance options');
@@ -33,6 +33,8 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     throw new Error('Manifest-bound page read requires exact board title and schematic identity');
   if (options.scopeControl && !hasManifestContext) throw new Error('Scope control requires manifest-bound page context');
   const manifestArchive = options.archiveContextOnly === true && hasManifestContext;
+  if (Object.hasOwn(options,'captureEnet') && (options.captureEnet !== true || !manifestArchive))
+    throw new Error('ENET capture requires manifest-bound archive context');
   const useExplicitTreeWait = options.scopeControl || manifestArchive;
   const readStage = async <T,>(stage: string, call: () => Promise<T>): Promise<T> => {
     try {return await call();}
@@ -164,7 +166,9 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   let readinessReads = 1;
   if (useExplicitTreeWait && project.data.length === 0) {
     const wait = api.dmt_Project.waitForReady;
-    const waitMs = 4000;
+    // ENET archive handshakes allow up to 30s. A cold project can still have
+    // an empty tree 4s after its title appears. A ready response returns early.
+    const waitMs = options.captureEnet === true ? 10000 : 4000;
     const state: EmptyTreeWait['state'] = typeof wait !== 'function' ? 'unavailable' : await (async () => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {

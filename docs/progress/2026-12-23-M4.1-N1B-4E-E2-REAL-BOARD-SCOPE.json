@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-REAL-BOARD-SCOPE",
+  "date": "2026-12-23",
+  "title": "专业版 4.1.128 三页实测显示 ENET 覆盖活动板，跨运行错配全部拒绝",
+  "status": "in_progress",
+  "scope": "M4.1-N1B-4E 的 E1、E2、E4 部分实测。RA6E2 两板三页电气夹具，五次独立启动，三页有效采集按 A1、A2、B1 顺序报告。页名 A1 与来源准入关卡 A1 无关。",
+  "work_completed": [
+    "用 555 个运行时文件和 22 个脚本与适配器文件核对环境。保留两次退出 95 的失败证据。后三次独立运行前冻结三组两端点网络、页面、运行名和预期工程身份。三次主进程均退出 0，工程树从空变为 5 个节点。",
+    "分别激活 A1、A2、B1 页。前两次均见 SCOPE_A1 和 SCOPE_A2，第三次只见 SCOPE_B1。V3 离线重放得到 active-board 和 receipt-byte-match。仅在此版本和夹具上观察到按活动板导出，后续比对不能直接用活动页作为全板网表分母。",
+    "私有保留五份原始 ETL。逐项复核两端 98 个根级文件及 5 份警告日志后，清理备用机 5 个跟踪目录、5 个运行目录与库传输包。本机清理被执行策略拦截，22 文件的可重建副本及 84479056 字节传输包仍在。"
+  ],
+  "problems": [
+    "首次隔离副本清单由 3263 变为 4624 字节，跟踪证实主进程实际写入，原件未变。第二次清单一致，但工程标题出现后树仍空，等待 4 秒超时。",
+    "第二和第三份有效运行中，已退出实例的 UniqueProcessKey 被后来的另一 PID 重用，生存期未重叠。严格进程树拒绝两份记录。另观察到 GPU 子进程退出 34 和宿主错误日志，主进程成功不能覆盖这些异常。"
+  ],
+  "solutions": [
+    "独立复核 JSON.stringify(value, null, 2) 与首次副本逐字节相等。保留失败记录，用格式化清单重新派生并绑定 22 项输入，未忽略字节变化。输入清单 SHA256 前 40 位 8b1186767cb4fe534730c51d99a20e56506c7c4e 仅作本地标识。",
+    "只对绑定完整清单的 ENET 归档读取将就绪等待与外层时限同步提高到 10 秒，就绪即返回。保留其余模式 4 秒及原有工程、板和页校验。实例键冲突保留严格拒绝，另作诊断。"
+  ],
+  "validation": [
+    "三次各核对 22 项源文件、3 个工件及同次回执。归档字节数 747948、747932、747904，活动页 294882、19829、19787，ENET 136610、136610、9274，元件数 38、38、3。原件及副本前后摘要一致，但第二个有效样本仍观察到清单重写。",
+    "6 种有序跨运行配对分别替换归档、活动页、ENET 或监督器回执，24/24 被拒绝。未覆盖全部 E4 反例。",
+    "每次清单文档 8/8 可配对。按类型和 UUID 比较 14 个支持的磁盘文档，7 个有序正文相同，7 个不同（1 PANEL、3 PCB、3 SCH_PAGE）。另 84 个归档文档在比较范围外。三页磁盘、活动源码和归档有序正文两两不同，磁盘到活动源码的轴字段反号数为 697、25、7。差异尚未证明电气影响。",
+    "三次有效样本的跟踪事件数依次 857833、750713、840264。直接 Write 请求已关联 D 盘与未归属数分别为 7711/1311、7776/1310、7781/1360。后两组仅为诊断计数，非严格验收。请求不等于成功写入。",
+    "npm.cmd test 911/911 通过。python -m unittest discover -s tests -v 共 724 项，721 通过，符号链接权限两项和 ngspice47 一项跳过。新增 4.5 秒就绪、10 秒超时后迟到响应及缺失清单反例。"
+  ],
+  "remaining_limits": [
+    "E1 未确认全部路径与代写。E2 仍缺全部工件覆盖证明。E3 三次均为 revision_authority=unknown、atomic_snapshot=false、engineering_verified=false。E5 未验证保存关闭后独立新进程重开。",
+    "A1 未放行，未写入目标工程。四层电源、引脚连接、DRC、仿真、AI 准确率、全功能等价、99% 代码缩减与 1000 倍加速均未经本轮证明。"
+  ],
+  "research_basis": [
+    "依照 DocEDA 分离源文档与拓扑，按 Hardware Descriptions 保留适配层差异与未知修订。按 BEIR 的评测思路先固定分母和反例，未做检索盲测。MuaLLM 原始证据回链与 Lost in the Middle 上下文组织仍需后续模型评测。等待时限和进程判据是工程选择。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-page-read.cts",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "adapters/jlceda/enet-scope-experiment.mjs",
+    "scripts/verify_scoped_paired_export.py",
+    "scripts/audit_jlceda_archive_body.py",
+    "docs/development/scoped-host-export-replay.md",
+    ".runtime/EDA-E1-c3454daf0b3b4a0784ac6c2054519080/formatted/scope-result.json",
+    ".runtime/EDA-E1-c3454daf0b3b4a0784ac6c2054519080/formatted/cold.json",
+    ".runtime/EDA-E1-c3454daf0b3b4a0784ac6c2054519080/formatted/swap-results.json",
+    ".runtime/m41-e1-cold-0.log",
+    ".runtime/m41-e1-cold-1.log"
+  ],
+  "next_goals": [
+    "用已留存的 ETL 离线核对实例生存区间、写入路径与完成事件。保留重叠、缺结束及身份冲突反例。",
+    "按执行计划补齐逐工件来源表、独立修订见证和 E4 剩余负例。保存与独立重开后再评审 A1。"
+  ]
+}
