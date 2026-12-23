@@ -228,3 +228,21 @@ test('real CLI accepts preinstalled Node with D project paths and preserves stan
   assert.equal(report.raw.stdout_sha256,sha(report.raw.stdout));
   const bad=invoke('C:/disallowed-project-output.json');assert.equal(bad.status,1);assert.match(bad.stderr,/absolute D:/);
 });
+
+test('a parsed diagnostic and independent postcheck failure are both preserved',async t=>{
+  const f=await fixture(t);
+  f.value.input.bytes++;
+  const response=raw(f.value);
+  const report=await sourcePreflight(f.options,async()=>{
+    await writeFile(f.dependency,'{"version":2}\n');
+    return response;
+  });
+  incomplete(report);
+  assert.deepEqual(report.value,f.value);
+  assert.equal(report.raw.stdout,response.stdout);
+  assert.notDeepEqual(report.before.tool,report.after.tool);
+  assert.deepEqual(report.diagnostics,[
+    'Diagnostic input identity or document shape mismatch',
+    'Node/source/tool inventory changed during validation',
+  ]);
+});

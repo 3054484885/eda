@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { hashFile, parseEnvelope, requireDPath, runProcess, type Runner, type RawResult } from './probe.js';
+import { hashFile, parseStrictJson, requireDPath, runProcess, type Runner, type RawResult } from './probe.js';
 
 export type ToolKind = 'installed-cli' | 'format-skill';
 export interface PreflightOptions { kind: ToolKind; tool: string; input: string; timeoutMs?: number; onlyD?: boolean }
@@ -113,11 +113,7 @@ export async function sourcePreflight(options: PreflightOptions, runner: Runner 
   const diagnostics: string[]=[];
   try {
     if (Buffer.byteLength(raw.stdout)+Buffer.byteLength(raw.stderr)>4*1024*1024) throw new Error('Captured output exceeds byte budget');
-    // Existing strict parser checks duplicate escaped keys and unsafe numbers;
-    // wrapper is adapter-owned and does not treat the validator's ok:false as an envelope failure.
-    const stdout=raw.stdout.replace(/^\uFEFF/,'');
-    JSON.parse(stdout); // Require one complete value before adding our trusted wrapper.
-    value=parseEnvelope('{"ok":true,"value":'+stdout+'}');
+    value=parseStrictJson(raw.stdout.replace(/^\uFEFF/,''));
     validateDiagnostics(value,raw,before.source);
   } catch(e) { diagnostics.push(message(e)); }
   let after: typeof before | null=null;
