@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-ADVERSARIAL-HARDENING",
+  "date": "2026-12-23",
+  "title": "E5 合同对抗加固与运行前置复核",
+  "status": "in_progress",
+  "scope": "定义隔离第一宿主 save-close、退出后完整 EPRJ3 冻结，以及独立第二宿主只读 reopen-readback 之间的 JSON 证据合同，并加固合同字段检查。未启动 EDA 或改变运行时宿主适配器。",
+  "work_completed": [
+    "按对抗审查新增失败关闭规则：零数量类别必须绑定规范空身份集摘要，工件 expected 身份集合必须与逐项 locator 集合一致，未知/非支持工件类型阻断。",
+    "launch 顺序验证要求 reader 启动时间晚于 writer 进程退出观察与保存态快照封存，不接受仅比较自报 writer finished_at。",
+    "新增 5 项对抗回归，定向 E5 测试 26/26 通过；完整 Python 测试 767 项，其中 764 通过、3 跳过。"
+  ],
+  "problems": [
+    "独立 AI 对抗审查发现空覆盖摘要可伪造、工件 expected 集合未绑定逐项清单、时间顺序未覆盖退出/封存、未支持类型可混入等缺口。",
+    "LIMENGPC 只读检查显示当前没有嘉立创进程，但用户数据/缓存仍在 C 盘；既有 D 盘 canary 仅覆盖受控样板，不证明 EDA 完整会话写入隔离。"
+  ],
+  "solutions": [
+    "把上述结构性反例转为 validator blockers 和定向负例测试；修订只提升离线字段关系检查，不赋予 producer 或证据来源可信性。",
+    "暂不启动真实宿主流程，先要求能证明整个 EDA 会话的进程树、缓存、日志、数据库和临时写入都在 D 盘，避免触碰用户会话或 C 盘项目数据。"
+  ],
+  "next_goals": [
+    "把两进程字段合同与本轮 v3 minimum-lineage validator 的每一个字段/边界整理为单一 JSON Schema，并由真实本地证据目录解析器复算字节和枚举集合。",
+    "以明确授权的隔离样板逐步实现 save-close、快照封存和独立 fresh-process readback，记录真实运行分母。",
+    "找到并接入可独立验证 revision authority 的来源与 verifier；在此之前不升级 A1。"
+  ],
+  "validation": [
+    "依据 AGENTS.md、docs/development/governance.md、M4.1-N1B-4E 执行计划和 E5 接口清单，以及当前 E5 validator/source workflow/child lifecycle 实现完成静态对照。",
+    "E5 v3 minimum-lineage validator 定向 unittest 21/21 通过，覆盖 launch 分离/顺序与时区、reader copy 对 sealed snapshot、writer/reopen 身份、逐工件子项/集合、空集合证据及默认 authority 拒绝。",
+    "npm.cmd --prefix adapters/jlceda test 911/911 通过，宿主适配器构建与测试回归范围未受该 Python 合同校验器改动影响。",
+    "阶段反馈结构检查通过。未启动 EDA 或执行宿主流程；合同测试不认证宿主、文件字节来源、authority 或 E5 工程结果。"
+  ],
+  "remaining_limits": [
+    "v3 minimum-lineage 校验器未接入可信运行时 producer；没有独立 JSON Schema 文件或读取原始工件的生产级核验器。caller 在 API 中传入 allowlist 也不是受信任 verifier 身份认证。",
+    "没有真实 save-close-fresh-process-reopen、完整板级覆盖、可信 revision witness、pin-net、pin-pad 或 DRC 证据。",
+    "完整覆盖仍依赖待实现的 trusted manifest/inventory enumerator。字段摘要自报和 unit tests 不能证明原始 EPRJ3 中所有对象均被列出。",
+    "不得以本设计文档、论文映射或历史双进程样例宣称 E5/A1 已通过。"
+  ],
+  "research_basis": [
+    "DocEDA 的来源和拓扑分层启发 evidence locator 设计，未复现其模型。",
+    "BEIR 的独立评测集及分母纪律启发区分启动、采集和独立重开样本，未运行检索评测。",
+    "MuaLLM、Lost in the Middle 与 Hardware Descriptions 的研究背景用于说明证据回链、范围控制和适配层差异；不支持宿主能力或工程正确性结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/validate_e5_independent_readback.py",
+    "tests/test_validate_e5_independent_readback.py"
+  ]
+}

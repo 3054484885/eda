@@ -20,6 +20,7 @@ from typing import Any
 SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 REQUIRED_ARTIFACTS = {"manifest", "inventory", "schematic_page", "pcb_page", "enet"}
 REQUIRED_COVERAGE = REQUIRED_ARTIFACTS | {"simulation_file", "hierarchy_block"}
+ALLOWED_ARTIFACTS = REQUIRED_COVERAGE
 REQUIRED_CHECKS = {"pin_net", "pin_pad", "drc"}
 
 
@@ -34,6 +35,16 @@ def _digest(value: Any) -> bool:
 def _block(blockers: list[str], label: str, condition: bool) -> None:
     if not condition:
         blockers.append(label)
+
+
+def _timestamp(value: Any) -> datetime | None:
+    if not _text(value):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
 
 
 def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = None) -> dict[str, Any]:
@@ -85,7 +96,6 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
                 _block(blockers, "launch-process-reused", _text(wproc.get("instance_key")) and _text(rproc.get("instance_key")) and wproc["instance_key"] != rproc["instance_key"] and (wproc.get("pid") != rproc.get("pid") or wproc.get("started_at") != rproc.get("started_at")))
                 _block(blockers, "writer-source-process-is-distinct", _text(writer.get("input_process_instance_key")) and wproc.get("instance_key") != writer.get("input_process_instance_key"))
                 _block(blockers, "reader-does-not-use-declared-saved-copy", lineage is not None and reader.get("snapshot_id") == lineage.get("reopen_copy_snapshot_id") and reader.get("opened_root_sha256") == lineage.get("reopen_copy_root_sha256") and reader.get("opened_inventory_sha256") == lineage.get("reopen_copy_inventory_sha256"))
-
     save_close = receipt.get("save_close")
     if not isinstance(save_close, dict):
         blockers.append("missing-save-close")
@@ -143,16 +153,13 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
                 _block(blockers, "reader-copy-inventory-does-not-match-sealed-snapshot", reopen.get("saved_copy_inventory_sha256") == lineage.get("saved_inventory_sha256"))
             writer = launch_by_role.get("writer", {})
             _block(blockers, "saved-copy-not-derived-from-writer-input", _digest(writer.get("opened_root_sha256")) and _digest(writer.get("opened_inventory_sha256")) and reopen.get("saved_copy_root_sha256") == writer.get("opened_root_sha256") and reopen.get("saved_copy_inventory_sha256") == writer.get("opened_inventory_sha256"))
-        times = []
-        for role in ("writer", "reader"):
-            launch = launch_by_role.get(role, {})
-            value = launch.get("started_at") if role == "reader" else launch.get("finished_at")
-            try:
-                parsed_time = datetime.fromisoformat(value.replace("Z", "+00:00")) if _text(value) else None
-                times.append(parsed_time if parsed_time is not None and parsed_time.tzinfo is not None and parsed_time.utcoffset() is not None else None)
-            except (ValueError, TypeError, OverflowError):
-                times.append(None)
-        _block(blockers, "launch-order-not-proven", bool(all(times) and times[0] < times[1]))
+        writer_exit = _timestamp(launch_by_role.get("writer", {}).get("exit_observed_at"))
+        snapshot_sealed = _timestamp(launch_by_role.get("writer", {}).get("saved_snapshot_sealed_at"))
+        reader_start = _timestamp(launch_by_role.get("reader", {}).get("started_at"))
+        _block(blockers, "writer-exit-time-not-proven", writer_exit is not None)
+        _block(blockers, "saved-snapshot-seal-time-not-proven", snapshot_sealed is not None)
+        _block(blockers, "reader-start-time-not-proven", reader_start is not None)
+        _block(blockers, "launch-order-not-proven", bool(writer_exit and snapshot_sealed and reader_start and writer_exit <= snapshot_sealed < reader_start))
 
     artifacts = receipt.get("artifact_comparisons")
     seen: set[str] = set()
@@ -166,6 +173,9 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
             kind = artifact.get("kind")
             if not _text(kind):
                 blockers.append(f"artifact-{index}-missing-kind")
+                continue
+            if kind not in ALLOWED_ARTIFACTS:
+                blockers.append(f"unsupported-artifact-kind:{kind}")
                 continue
             if kind in seen:
                 blockers.append(f"duplicate-artifact-kind:{kind}")
@@ -204,7 +214,8 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
                 item_set = sorted(locator for locator in locators)
                 computed_set_hash = hashlib.sha256(json.dumps(item_set, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
                 _block(blockers, f"artifact-{kind}-item-set-hash-mismatch", _digest(artifact.get("observed_identity_set_sha256")) and artifact["observed_identity_set_sha256"] == computed_set_hash)
-        for kind in sorted(REQUIRED_ARTIFACTS - seen):
+                _block(blockers, f"artifact-{kind}-expected-set-does-not-match-items", _digest(artifact.get("expected_identity_set_sha256")) and artifact["expected_identity_set_sha256"] == computed_set_hash)
+        for kind in sorted(ALLOWED_ARTIFACTS - seen):
             blockers.append(f"missing-artifact-kind:{kind}")
 
     coverage = receipt.get("coverage_matrix")
@@ -225,6 +236,9 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
             _block(blockers, f"coverage-{kind}-invalid-count", type(expected) is int and type(observed) is int and expected >= 0 and observed >= 0 and _text(row.get("scope_basis_evidence_id")))
             _block(blockers, f"coverage-{kind}-count-mismatch", type(expected) is int and type(observed) is int and expected == observed and (expected != 0 or row.get("enumerated_identity_set_sha256") == row.get("matched_identity_set_sha256")))
             _block(blockers, f"coverage-{kind}-enumeration-set-mismatch", _digest(row.get("enumerated_identity_set_sha256")) and _digest(row.get("matched_identity_set_sha256")) and row["enumerated_identity_set_sha256"] == row["matched_identity_set_sha256"])
+            empty_set_hash = hashlib.sha256(b"[]").hexdigest()
+            if type(expected) is int and expected == 0:
+                _block(blockers, f"coverage-{kind}-empty-set-not-proven", row.get("enumerated_identity_set_sha256") == empty_set_hash and row.get("matched_identity_set_sha256") == empty_set_hash)
             _block(blockers, f"coverage-{kind}-identity-mismatch", row.get("snapshot_id") == receipt_identity["snapshot_id"] and row.get("root_sha256") == receipt_identity["root_sha256"] and row.get("project_uuid") == launch_by_role.get("reader", {}).get("project_uuid"))
             _block(blockers, f"coverage-{kind}-missing-basis", _text(row.get("scope_basis")))
             _block(blockers, f"coverage-{kind}-missing-evidence-id", _text(row.get("evidence_id")))

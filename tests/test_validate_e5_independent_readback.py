@@ -9,7 +9,7 @@ import json
 def receipt():
     artifacts = [
         {"kind": kind, "state": "equal", "original_sha256": "a" * 64, "reopened_sha256": "a" * 64, "locator": f"{kind}.json", "evidence_id": f"a-{kind}", "run_id": "run-reader", "snapshot_id": "snap-1", "project_uuid": "project-2", "root_sha256": "b" * 64, "expected_count": 1, "observed_count": 1, "items": [{"locator": f"{kind}.json", "original_sha256": "a" * 64, "reopened_sha256": "a" * 64, "kind": kind, "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-2", "run_id": "run-reader"}]}
-        for kind in ("manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "enet")
+        for kind in ("manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "hierarchy_block", "enet")
     ]
     for artifact in artifacts:
         artifact["expected_identity_set_sha256"] = hashlib.sha256(json.dumps([artifact["locator"]], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -22,7 +22,7 @@ def receipt():
         "root_sha256": "b" * 64,
         "lineage": {"saved_snapshot_id":"snap-saved", "saved_root_sha256":"b"*64, "saved_inventory_sha256":"c"*64, "reopen_copy_snapshot_id":"snap-1", "reopen_copy_root_sha256":"b"*64, "reopen_copy_inventory_sha256":"c"*64, "copy_evidence_id":"ev-copy"},
         "launches": [
-            {"role": "writer", "run_id": "run-writer", "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-1", "opened_root_sha256": "b" * 64, "opened_inventory_sha256": "c" * 64, "input_process_instance_key":"key-parent", "started_at": "2026-12-23T00:00:00Z", "finished_at": "2026-12-23T00:01:00Z", "exit_state": "confirmed-exit", "process_identity": {"instance_key": "key-1", "pid": 41, "started_at": "2026-12-23T00:00:00Z"}},
+            {"role": "writer", "run_id": "run-writer", "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-1", "opened_root_sha256": "b" * 64, "opened_inventory_sha256": "c" * 64, "input_process_instance_key":"key-parent", "started_at": "2026-12-23T00:00:00Z", "finished_at": "2026-12-23T00:01:00Z", "exit_observed_at":"2026-12-23T00:01:05Z", "saved_snapshot_sealed_at":"2026-12-23T00:01:10Z", "exit_state": "confirmed-exit", "process_identity": {"instance_key": "key-1", "pid": 41, "started_at": "2026-12-23T00:00:00Z"}},
             {"role": "reader", "run_id": "run-reader", "snapshot_id": "snap-1", "root_sha256": "b" * 64, "project_uuid": "project-2", "opened_root_sha256": "b" * 64, "opened_inventory_sha256": "c" * 64, "started_at": "2026-12-23T00:02:00Z", "finished_at": "2026-12-23T00:03:00Z", "exit_state": "active-readback-complete", "process_identity": {"instance_key": "key-2", "pid": 42, "started_at": "2026-12-23T00:02:00Z"}},
         ],
         "save_close": {"run_id": "run-writer", "process_identity":{"instance_key":"key-1","pid":41,"started_at":"2026-12-23T00:00:00Z"}, "save": "saved", "save_evidence_id": "save-1", "persist_barrier":"drained", "persist_evidence_id":"persist-1", "close": "closed", "close_evidence_id": "close-1", "tab_state":"absent", "tab_close_evidence_id":"tab-closed-1", "possible_residual_pids": []},
@@ -107,6 +107,19 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         self.assertIn("launch-run-reused", result["blockers"])
         self.assertIn("launch-order-not-proven", result["blockers"])
 
+    def test_reader_must_start_after_writer_exit_and_snapshot_seal(self):
+        value = receipt()
+        value["launches"][1]["started_at"] = "2026-12-23T00:01:08Z"
+        result = validate(value)
+        self.assertIn("launch-order-not-proven", result["blockers"])
+
+    def test_missing_exit_or_seal_timestamp_fails_closed(self):
+        value = receipt()
+        value["launches"][0].pop("saved_snapshot_sealed_at")
+        result = validate(value)
+        self.assertIn("saved-snapshot-seal-time-not-proven", result["blockers"])
+        self.assertIn("launch-order-not-proven", result["blockers"])
+
     def test_saved_copy_must_match_second_process_project_and_exact_root(self):
         value = receipt()
         value["independent_reopen"]["saved_copy_root_sha256"] = "f" * 64
@@ -119,6 +132,18 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         result = validate(value)
         self.assertIn("artifact-pcb_page-incomplete-items", result["blockers"])
         self.assertIn("artifact-pcb_page-item-1-digest-mismatch", result["blockers"])
+
+    def test_expected_artifact_set_must_match_enumerated_items(self):
+        value = receipt()
+        value["artifact_comparisons"][0]["expected_identity_set_sha256"] = "d" * 64
+        self.assertIn("artifact-manifest-expected-set-does-not-match-items", validate(value)["blockers"])
+
+    def test_unknown_artifact_type_is_rejected(self):
+        value = receipt()
+        extra = copy.deepcopy(value["artifact_comparisons"][0])
+        extra["kind"] = "vendor_private_blob"
+        value["artifact_comparisons"].append(extra)
+        self.assertIn("unsupported-artifact-kind:vendor_private_blob", validate(value)["blockers"])
 
     def test_reports_with_unknown_chronology_or_checks_not_executed_are_blocked(self):
         value = receipt()
@@ -183,8 +208,19 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         value = receipt()
         row = next(x for x in value["coverage_matrix"] if x["kind"] == "hierarchy_block")
         row["expected_count"] = row["observed_count"] = 0
+        empty_hash = hashlib.sha256(b"[]").hexdigest()
+        row["enumerated_identity_set_sha256"] = empty_hash
+        row["matched_identity_set_sha256"] = empty_hash
         result = validate(value, trusted_authority_verifiers={"trusted-verifier"})
         self.assertNotIn("coverage-hierarchy_block-invalid-count", result["blockers"])
+        self.assertNotIn("coverage-hierarchy_block-empty-set-not-proven", result["blockers"])
+
+    def test_empty_category_requires_canonical_empty_identity_set_digest(self):
+        value = receipt()
+        row = next(x for x in value["coverage_matrix"] if x["kind"] == "hierarchy_block")
+        row["expected_count"] = row["observed_count"] = 0
+        result = validate(value, trusted_authority_verifiers={"trusted-verifier"})
+        self.assertIn("coverage-hierarchy_block-empty-set-not-proven", result["blockers"])
 
 
 if __name__ == "__main__":
