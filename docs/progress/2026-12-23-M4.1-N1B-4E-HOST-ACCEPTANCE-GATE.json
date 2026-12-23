@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-HOST-ACCEPTANCE-GATE",
+  "title": "真实宿主验收：隔离环境与证据缺口",
+  "date": "2026-12-23",
+  "status": "blocked",
+  "scope": "M4.1-N1-B-4E 宿主验收子节点。以现有只读样本和运行记录说明 E1–E6 各项证据状态。",
+  "work_completed": [
+    "确认 Windows Hyper-V 管理服务运行；通过只读 Get-VM 查询核对当前会话能否查看虚拟机与存储位置。",
+    "汇总已有 4.1.128 路径探针、RA6E2 单页回读及 E4 运行绑定的覆盖范围。"
+  ],
+  "problems": [
+    "Get-VM 返回权限不足；未取得虚拟机清单和虚拟磁盘、检查点或分页文件位置。先前 WPR FileIO 也返回拒绝访问。",
+    "隐藏窗口选项与 D 盘写入边界是两项独立验证。完整 EDA 进程树的写入边界缺证。",
+    "跨工件的独立修订见证以及保存、关闭、独立进程重开的逐脚逐网与焊盘核对均未落实。"
+  ],
+  "solutions": [
+    "维持 A1 门禁；本轮未启动 EDA、未新建工程、未改系统配置。",
+    "用一份记录明确真实宿主证据、离线校验和未执行项，供下一位执行者接续。"
+  ],
+  "next_goals": [
+    "先确认一个现有且有访问权限的隔离环境，核对虚拟磁盘、检查点、分页目录和共享盘的宿主路径；或使用已获权限的等效隔离环境。确认项目级输出均留在 D 盘后再启动隐藏宿主。",
+    "用 RA6E2 完整副本执行 E1–E2：记录新的宿主运行身份，取得完整的工件和页覆盖；沿用 E4 单页绑定并查验跨工件覆盖。",
+    "E3 单独核验宿主或工程本身提供的修订见证；E5 则在来源完全隔离的验收副本保存、关闭并由新进程重开，对照引脚、网络和焊盘。E6 保持阻塞直到两项通过。"
+  ],
+  "validation": [
+    "本轮 Get-Service vmms 返回 Running；Get-VM 返回权限不足，仅证明当前权限下无法读取虚拟机清单。",
+    "历史 E1/E2：4.1.128 路径探针覆盖指定路径，未加载厂商引擎；RA6E2 有单页证据和 21 文件冻结清单的离线预检，未取得一轮覆盖全部页面的真实读回。",
+    "E3 未见可独立核验的修订权威；顺序导出、运行 ID 和字节摘要只提供关联或一致性信息。",
+    "E4 已有单页 run_id 绑定测试与回执；本轮未重跑宿主或回归套件。E5 未执行保存后独立进程重开验证，E6 A1 未通过。"
+  ],
+  "remaining_limits": [
+    "没有虚拟机可用性或隔离成立的结论。没有新工程生成、目标迁移或四层电源案例通过的结论。",
+    "隐藏窗口参数文档与本机帮助不能证明实际效果或完整写盘边界。"
+  ],
+  "research_basis": [
+    "承接 M4.1 的来源分层与回链要求；操作系统隔离、原生持久化和修订权威用直接工程证据验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/native-disk-isolation-result-v1.md",
+    "docs/progress/2026-12-16-M4.1-N1B-4E9-D-OS-PATH-ENVIRONMENT-GUARD.json",
+    "docs/progress/2026-12-23-M4.1-N1B-4E9-SCOPED-RUN-PAIRING.json",
+    "docs/development/scoped-host-export-replay.md"
+  ]
+}
