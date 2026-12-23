@@ -9,16 +9,19 @@
     "新增 adapters/jlceda/src/owned-e5-save-close.cts 作为独立 E5-T1 helper，不改变现有 assembly/source workflow 的同进程行为。",
     "save() 返回 true 后要求 sch_SourceDocument.waitForPersistReady(projectId, timeoutMs) 成功且 pendingDocs 为空，notApplicable 不能通过。",
     "closeDocument() 返回 true 后要求独立 tab-absence observer 返回原 tab ID、absent 状态和非空 evidence ID。当前官方适配层没有已验证的标签枚举 API，因此缺 observer 时明确阻断。",
-    "持久化屏障超时、失败、pending 文档、tab 仍存在时均保留 blocked，不重放操作。完成状态明确保留 process tree exit 与 snapshot seal 未观察。"
+    "持久化屏障超时、失败、pending 文档、tab 仍存在时均保留 blocked，不重放操作。完成状态明确保留 process tree exit 与 snapshot seal 未观察。",
+    "新增 E5 顺序监督器骨架，强制 writer save-close 候选 → writer 进程树退出候选验证 → 保存快照封存/复核 → fresh reader → reader 输入副本复核；缺少先决证据时 reader 未启动。"
   ],
   "problems": [
     "关闭 API 返回 true 只证明调用返回值，不证明 tab 已经不存在。代码库当前没有找到可独立枚举 tabs 的已验证官方 API。",
     "保存关闭 helper 的 observer 回调会返回 authority/observer ID 等声明字段；架构复核确认这些字段可由调用方自报，不能证明观察器可信或独立。",
+    "监督器的 process-tree、seal 和 reader 验证也是注入接口，其 verified 字段仍为候选声明；没有 supervisor-local configured verifier 或 OS 证据采集器认证。",
     "即使上述条件通过，runOwnedChild 仍只证明直接子进程 close，不证明 Electron renderer 或完整后代进程树退出。"
   ],
   "solutions": [
     "将 E5-T1 save-close 做成独立 helper，避免改变既有 EDA assembly workflow 的行为。",
-    "观察标签页、进程树和快照封存来源分层记录，当前未实现的观察来源留 blocked/not-observed。Tab observer 返回仅为候选声明，不能作为 reader gate。",
+    "观察标签页、进程树和快照封存来源分层记录，当前未实现的观察来源留 blocked/not-observed。Tab observer 返回仅为候选声明，不能作为真实 reader gate。",
+    "新监督器增加身份/根摘要/空残留校验和全步骤超时门槛，并将总体结果标记为 candidate-unverified，拒绝声称工程验证。",
     "为 synthetic timeout 单测注入 20 ms 阈值，默认 helper 操作上限为 10 秒。"
   ],
   "next_goals": [
@@ -27,8 +30,8 @@
     "让 E5 writer 完全退出并封存完整 EPRJ3 后，才允许独立 reader 进程启动。"
   ],
   "validation": [
-    "node --test test/owned-e5-save-close.test.mjs test/owned-source-workflow.test.mjs test/owned-source-place.test.mjs：29 项通过。",
-    "npm test：916 项通过，0 失败，0 跳过；包含 TypeScript 构建。",
+    "node --test test/owned-e5-supervisor.test.mjs test/owned-e5-save-close.test.mjs：12 项通过。",
+    "npm test：923 项通过，0 失败，0 跳过；包含 TypeScript 构建。",
     "git diff --check 通过。",
     "上述均为离线合成/静态适配器测试，未执行真实 EDA 宿主或 process-tree observation。"
   ],
@@ -52,6 +55,8 @@
     "adapters/jlceda/test/owned-source-workflow.test.mjs",
     "adapters/jlceda/test/owned-source-place.test.mjs",
     "adapters/jlceda/src/owned-child-lifecycle.ts",
+    "adapters/jlceda/src/owned-e5-supervisor.ts",
+    "adapters/jlceda/test/owned-e5-supervisor.test.mjs",
     "docs/architecture/m4.1-e5-two-process-lineage.md"
   ]
 }

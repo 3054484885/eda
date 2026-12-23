@@ -1,0 +1,68 @@
+/** Pure fail-closed ordering for E5 writer, process-exit verification, snapshot
+ * seal, and reader. Injected observations are candidate evidence only. This
+ * harness cannot authenticate its own callbacks or authorize engineering pass.
+ */
+export interface E5SupervisorPorts {
+  runWriter: () => Promise<unknown>;
+  verifyWriterProcessTreeExit: (writer: unknown) => Promise<unknown>;
+  sealSavedSnapshot: (writer: unknown, processExit: unknown) => Promise<unknown>;
+  verifySnapshotSeal: (writer: unknown, processExit: unknown, seal: unknown) => Promise<unknown>;
+  runFreshReader: (seal: unknown) => Promise<unknown>;
+  verifyReaderInputCopy: (seal: unknown, reader: unknown) => Promise<unknown>;
+}
+
+const object = (value: unknown): value is Record<string, any> => value !== null && typeof value === 'object' && !Array.isArray(value);
+const affirmative = (value: unknown, key: string) => object(value) && value[key] === true;
+
+export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs = 180000) {
+  const report: any = {schema_version: 1, kind: 'owned-e5-supervisor-ordering', state: 'blocked', engineering_verified: false,
+    reader_started: false, steps: [], evidence_trust: 'candidate-unverified'};
+  const run = async (name: string, operation: () => Promise<unknown>) => {
+    report.steps.push(name + '-started');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([Promise.resolve().then(operation), new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(Error(name + ' timed out; outcome unknown; no replay')), timeoutMs);
+    })]).finally(() => {if (timer !== undefined) clearTimeout(timer);});
+    report.steps.push(name + '-returned');
+    return result;
+  };
+  try {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180000) throw Error('E5 supervisor deadline invalid');
+    for (const name of ['runWriter','verifyWriterProcessTreeExit','sealSavedSnapshot','verifySnapshotSeal','runFreshReader','verifyReaderInputCopy'])
+      if (typeof (ports as any)?.[name] !== 'function') throw Error('E5 supervisor port unsupported: ' + name);
+    report.writer = await run('writer', ports.runWriter);
+    if (!object(report.writer) || report.writer.state !== 'tab-closed-process-exit-pending' || report.writer.fresh_process_verified !== false ||
+        !object(report.writer.process_identity) || !Number.isSafeInteger(report.writer.process_identity.pid) || report.writer.process_identity.pid < 1 ||
+        typeof report.writer.process_identity.instance_key !== 'string' || !report.writer.process_identity.instance_key.trim() ||
+        typeof report.writer.run_id !== 'string' || !report.writer.run_id.trim())
+      throw Error('Writer save-close candidate incomplete');
+    report.process_tree_exit = await run('writer-process-tree-exit-verification', () => ports.verifyWriterProcessTreeExit(report.writer));
+    if (!affirmative(report.process_tree_exit, 'verified') || report.process_tree_exit.run_id !== report.writer.run_id ||
+        JSON.stringify(report.process_tree_exit.process_identity) !== JSON.stringify(report.writer.process_identity) ||
+        !Array.isArray(report.process_tree_exit.residual_pids) || report.process_tree_exit.residual_pids.length !== 0 ||
+        typeof report.process_tree_exit.evidence_id !== 'string' || !report.process_tree_exit.evidence_id.trim())
+      throw Error('Writer process-tree exit not verified');
+    report.saved_snapshot = await run('saved-snapshot-seal', () => ports.sealSavedSnapshot(report.writer, report.process_tree_exit));
+    report.snapshot_seal = await run('saved-snapshot-seal-verification', () => ports.verifySnapshotSeal(report.writer, report.process_tree_exit, report.saved_snapshot));
+    if (!affirmative(report.snapshot_seal, 'verified') || report.snapshot_seal.run_id !== report.writer.run_id ||
+        report.snapshot_seal.snapshot_id !== report.saved_snapshot?.snapshot_id || report.snapshot_seal.root_sha256 !== report.saved_snapshot?.root_sha256 ||
+        !object(report.saved_snapshot) || report.saved_snapshot.state !== 'sealed' || report.saved_snapshot.source_run_id !== report.writer.run_id ||
+        typeof report.saved_snapshot.snapshot_id !== 'string' || !report.saved_snapshot.snapshot_id.trim() ||
+        typeof report.saved_snapshot.root_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(report.saved_snapshot.root_sha256) ||
+        typeof report.snapshot_seal.evidence_id !== 'string' || !report.snapshot_seal.evidence_id.trim())
+      throw Error('Saved snapshot seal not verified');
+    report.reader_started = true;
+    report.reader = await run('fresh-reader', () => ports.runFreshReader(report.saved_snapshot));
+    report.reader_copy = await run('reader-copy-verification', () => ports.verifyReaderInputCopy(report.saved_snapshot, report.reader));
+    if (!affirmative(report.reader_copy, 'verified') || report.reader_copy.snapshot_id !== report.saved_snapshot.snapshot_id ||
+        report.reader_copy.root_sha256 !== report.saved_snapshot.root_sha256 || !object(report.reader) || report.reader.state !== 'readback-captured' ||
+        report.reader.snapshot_id !== report.saved_snapshot.snapshot_id || report.reader.root_sha256 !== report.saved_snapshot.root_sha256 ||
+        !object(report.reader.process_identity) || !Number.isSafeInteger(report.reader.process_identity.pid) || report.reader.process_identity.pid < 1 ||
+        report.reader.process_identity.instance_key === report.writer.process_identity.instance_key || report.reader.run_id === report.writer.run_id)
+      throw Error('Reader input copy/readback not verified');
+    report.state = 'reader-observed-pending-e5-validation';
+  } catch (error) {
+    report.error = error instanceof Error ? error.message : String(error);
+  }
+  return report;
+}
