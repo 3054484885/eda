@@ -11,14 +11,14 @@
   ],
   "problems": [
     "仅手工填页身份可能误把另一页或另一轮导出交给范围判读器。",
-    "历史宿主运行无法打开 SQLite 数据库（SQLITE_CANTOPEN），没有可判读的三页网表；当前仍缺可核验的 D 盘隔离宿主。"
+    "历史宿主完成初始化和项目树读取后报 SQLITE_CANTOPEN，失败数据库路径未知；现有三页副本缺少独立测试网，且仍缺可核验 D 盘写入边界的宿主。"
   ],
   "solutions": [
     "真实采集入口按回执绑定工件，拒绝跨页、跨清单和重复运行；保留独立标记表作为实验输入。",
     "复用原有三页副本与冻结清单，不为本节点重复创建工程；本轮未调用宿主。"
   ],
   "next_goals": [
-    "在可核实 D 盘写入隔离的 Windows 宿主中解决数据库打开失败，复用现有副本完成三次采集。",
+    "在可核实 D 盘写入隔离的 Windows 宿主中，定位数据库异常，在现有副本的验收分支上建立并独立核对三条测试网，再完成三次采集。",
     "继续获取独立修订见证和保存后独立进程重开结果。"
   ],
   "validation": [
@@ -40,6 +40,7 @@
     "adapters/jlceda/enet-scope-experiment.mjs",
     "adapters/jlceda/test/enet-scope-experiment.test.mjs",
     "docs/development/scoped-host-export-replay.md",
-    "docs/progress/2026-12-23-M4.1-N1B-4E-E2-THREE-PAGE-FIXTURE-PREFLIGHT.md"
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E2-THREE-PAGE-FIXTURE-PREFLIGHT.md",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E2-THREE-PAGE-CONTROL-AUDIT.md"
   ]
 }
