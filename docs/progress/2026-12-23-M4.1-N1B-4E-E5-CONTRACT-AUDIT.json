@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-CONTRACT-AUDIT",
+  "date": "2026-12-23",
+  "title": "E5 回读合同补上身份、哈希与覆盖分母一致性检查",
+  "status": "in_progress",
+  "scope": "离线审计并强化前一工作包的 E5 receipt 校验器。没有启动嘉立创、没有认证任何真实 receipt、没有读取或写入用户工程。",
+  "work_completed": [
+    "发现旧合同会接受 state=equal 但 reopened_sha256 与 original_sha256 不同的工件，也允许零数量及重复 coverage kind。旧版仍仅称 contract accepted，不曾代表真实验收。",
+    "把 E5 receipt schema 提升到 v2，要求工件、覆盖行和 revision witness 都绑定 receipt 的 run_id、snapshot_id、project_uuid、root_sha256；要求工件摘要相等、覆盖分母为正且唯一，并为行记录 scope_basis/evidence_id。",
+    "要求原运行实例与重新打开实例有不同 instance_key。仍保留工程验证状态为 false，输入中的可信 verifier 身份仅作为声明，不被本地合同校验器认证。"
+  ],
+  "problems": [
+    "旧校验器分别检查摘要格式和 state 标签，没有检查摘要之间的等值关系，因而不满足其文档所称的内部一致性。",
+    "旧覆盖校验允许 expected_count=observed_count=0，也允许同一 kind 多行重复，可能让空分母或重复记录呈现为 complete。",
+    "artifact 与 witness 缺少快照四元组的逐行绑定，单独存在的 receipt 身份不能证明工件属于同次同快照。"
+  ],
+  "solutions": [
+    "新增负例测试覆盖摘要冲突但 state 声称 equal、跨 run 工件、零分母、重复 coverage 与重开复用进程实例键。",
+    "明示该校验器只验证结构与内部一致性，producer 声明、verified_by 字段或测试通过均不构成宿主认证、独立修订验证或工程签核。"
+  ],
+  "validation": [
+    "加载 scripts/project-env.ps1 后运行 python -m unittest tests.test_validate_e5_independent_readback -v，7/7 通过。",
+    "运行 python -m unittest discover -s tests -v，全量 733 项通过，3 项跳过，0 项失败；日志留在本地 .runtime/m41-e5-contract-audit-unittest.log。",
+    "scripts/stage_feedback.py check 通过结构检查；此检查不验证叙述真实性或工程正确性。"
+  ],
+  "remaining_limits": [
+    "真实 save/close/reopen、逐工件回读、独立 revision witness、pin-net、pin-pad 和 DRC 仍缺失，E5/A1 仍未通过。",
+    "schema v2 目前没有真实 receipt producer 接入，也未证明 run/snapshot 四元组或 process instance key 来自可信采集器。"
+  ],
+  "research_basis": [
+    "这是依据 M4.1-E5 证据合同做的一致性防错工程审计；BEIR 的分母纪律只提供评测设计启发，不证明 EDA 接口或工程正确。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/validate_e5_independent_readback.py",
+    "tests/test_validate_e5_independent_readback.py"
+  ],
+  "next_goals": [
+    "定义真实 receipt producer 与 trusted enumerator/verifier 接口，并拒绝 caller 伪造的覆盖分母和权威声明。",
+    "在用户允许且隔离输入可用时取得真实 save-close-reopen 工件，再评审 E5；在此之前保持 A1 blocked。"
+  ]
+}

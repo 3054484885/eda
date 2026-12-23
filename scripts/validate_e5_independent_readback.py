@@ -39,10 +39,11 @@ def validate(receipt: Any) -> dict[str, Any]:
     if not isinstance(receipt, dict):
         return {"schema_version": 1, "state": "blocked", "blockers": ["receipt-not-object"]}
 
-    _block(blockers, "schema-version", receipt.get("schema_version") == 1)
+    _block(blockers, "schema-version", receipt.get("schema_version") == 2)
     for key in ("run_id", "snapshot_id", "project_uuid"):
         _block(blockers, f"missing-{key}", _text(receipt.get(key)))
     _block(blockers, "invalid-root-sha256", _digest(receipt.get("root_sha256")))
+    receipt_identity = {key: receipt.get(key) for key in ("run_id", "snapshot_id", "project_uuid", "root_sha256")}
 
     save_close = receipt.get("save_close")
     if not isinstance(save_close, dict):
@@ -55,6 +56,7 @@ def validate(receipt: Any) -> dict[str, Any]:
     if not isinstance(reopen, dict):
         blockers.append("missing-independent-reopen")
     else:
+        original = reopen.get("original_process_identity")
         _block(blockers, "reopen-not-confirmed", reopen.get("result") == "reopened")
         _block(blockers, "reopen-not-independent", reopen.get("independent") is True)
         identity = reopen.get("process_identity")
@@ -67,6 +69,17 @@ def validate(receipt: Any) -> dict[str, Any]:
             and identity["pid"] > 0
             and _text(identity.get("started_at")),
         )
+        _block(
+            blockers,
+            "missing-original-process-identity",
+            isinstance(original, dict)
+            and _text(original.get("instance_key"))
+            and type(original.get("pid")) is int
+            and original["pid"] > 0
+            and _text(original.get("started_at")),
+        )
+        if isinstance(original, dict) and isinstance(identity, dict) and _text(original.get("instance_key")) and _text(identity.get("instance_key")):
+            _block(blockers, "reopen-process-instance-reused", original["instance_key"] != identity["instance_key"])
 
     artifacts = receipt.get("artifact_comparisons")
     seen: set[str] = set()
@@ -84,10 +97,15 @@ def validate(receipt: Any) -> dict[str, Any]:
             if kind in seen:
                 blockers.append(f"duplicate-artifact-kind:{kind}")
             seen.add(kind)
+            _block(blockers, f"artifact-{kind}-identity-mismatch", all(artifact.get(key) == value for key, value in receipt_identity.items()))
             _block(blockers, f"artifact-{kind}-not-equal", artifact.get("state") == "equal")
-            _block(blockers, f"artifact-{kind}-missing-original-digest", _digest(artifact.get("original_sha256")))
-            _block(blockers, f"artifact-{kind}-missing-reopened-digest", _digest(artifact.get("reopened_sha256")))
+            original_digest, reopened_digest = artifact.get("original_sha256"), artifact.get("reopened_sha256")
+            _block(blockers, f"artifact-{kind}-missing-original-digest", _digest(original_digest))
+            _block(blockers, f"artifact-{kind}-missing-reopened-digest", _digest(reopened_digest))
+            if _digest(original_digest) and _digest(reopened_digest):
+                _block(blockers, f"artifact-{kind}-digest-mismatch", original_digest.lower() == reopened_digest.lower())
             _block(blockers, f"artifact-{kind}-missing-locator", _text(artifact.get("locator")))
+            _block(blockers, f"artifact-{kind}-missing-evidence-id", _text(artifact.get("evidence_id")))
         for kind in sorted(REQUIRED_ARTIFACTS - seen):
             blockers.append(f"missing-artifact-kind:{kind}")
 
@@ -101,10 +119,16 @@ def validate(receipt: Any) -> dict[str, Any]:
                 blockers.append(f"coverage-{index}-malformed")
                 continue
             kind = row["kind"]
+            if kind in covered:
+                blockers.append(f"duplicate-coverage-kind:{kind}")
             covered.add(kind)
             expected, observed = row.get("expected_count"), row.get("observed_count")
             _block(blockers, f"coverage-{kind}-not-complete", row.get("state") == "complete" and row.get("coverage") == "complete")
+            _block(blockers, f"coverage-{kind}-invalid-count", type(expected) is int and type(observed) is int and expected > 0 and observed > 0)
             _block(blockers, f"coverage-{kind}-count-mismatch", type(expected) is int and type(observed) is int and expected == observed)
+            _block(blockers, f"coverage-{kind}-identity-mismatch", all(row.get(key) == value for key, value in receipt_identity.items()))
+            _block(blockers, f"coverage-{kind}-missing-basis", _text(row.get("scope_basis")))
+            _block(blockers, f"coverage-{kind}-missing-evidence-id", _text(row.get("evidence_id")))
         for kind in sorted(REQUIRED_ARTIFACTS - covered):
             blockers.append(f"missing-coverage-kind:{kind}")
 
@@ -117,6 +141,11 @@ def validate(receipt: Any) -> dict[str, Any]:
         and witness.get("authority") in {"host-readback", "project-revision", "source-commit"}
         and _text(witness.get("verified_by")),
     )
+    if isinstance(witness, dict):
+        _block(blockers, "revision-witness-identity-mismatch", all(witness.get(key) == value for key, value in receipt_identity.items()))
+        _block(blockers, "revision-witness-missing-evidence-id", _text(witness.get("evidence_id")))
+        _block(blockers, "revision-witness-missing-locator", _text(witness.get("locator")))
+        _block(blockers, "revision-witness-missing-value", _text(witness.get("observed_value")))
 
     checks = receipt.get("checks")
     if not isinstance(checks, dict):
@@ -128,7 +157,7 @@ def validate(receipt: Any) -> dict[str, Any]:
 
     unique = sorted(set(blockers))
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "state": "accepted" if not unique else "blocked",
         "blockers": unique,
         "engineering_verified": False,
