@@ -19,11 +19,13 @@ param(
  [Parameter(ParameterSetName='Page')][switch]$ArchiveOnly,
  [Parameter(ParameterSetName='Page')][switch]$CapturePageSource,
  [Parameter(ParameterSetName='Page')][switch]$CaptureEnet,
+ [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{64}\z')][string]$ExpectedCaptureProjectUuid,
  [Parameter()][switch]$PreflightOnly,
  [Parameter(Mandatory,ParameterSetName='Pin')][ValidatePattern('\A(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9a-f]{64})\z')][string]$PcbUuid,
  [Parameter(Mandatory,ParameterSetName='Pin')][string]$PinCasesFile
 )
 $ErrorActionPreference='Stop'
+if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or later is required for isolated child paths'}
 
 $pinMode=$PSCmdlet.ParameterSetName -ceq 'Pin'
 $scopeControl=$PSBoundParameters.ContainsKey('ScopeControlPageUuid')
@@ -36,6 +38,7 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
 if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
 
 if(($CapturePageSource -or $CaptureEnet) -and !$ArchiveOnly){throw 'Page source and ENET capture require ArchiveOnly'}
+if($ExpectedCaptureProjectUuid -and !$CaptureEnet){throw 'Expected capture identity requires CaptureEnet'}
 
 if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
 
@@ -113,6 +116,9 @@ function Find-RunProcesses([string]$Executable,[string]$RunRoot,[switch]$BeforeL
 $work=Assert-CanonicalD ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')))
 $launcherRoot=Join-EvidencePath $work '.runtime'
 $run=Join-EvidencePath $launcherRoot ('scoped-host-'+$RunName) -MayBeMissing
+$inputRoot=Join-EvidencePath $run 'input/project' -MayBeMissing
+$inputProjectUuid=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputRoot))).ToLowerInvariant()
+if($ExpectedCaptureProjectUuid -and $ExpectedCaptureProjectUuid -cne $inputProjectUuid){throw 'Capture project identity differs from the preflight pin'}
 $source=Assert-CanonicalD $SourceRoot
 $reference=Assert-CanonicalD $ReferenceReport
 $audit=Read-Json (Assert-CanonicalD $InventoryReceipt)
@@ -177,7 +183,7 @@ if($pinMode){
  if($caseFile.PSIsContainer -or $caseFile.Length -gt 24576){throw 'Expected bounded pin cases file'}
  $pinInput=Read-Json $casePath
  if($pinInput -isnot [Collections.IDictionary] -or ($pinInput.Keys -join ',') -cne 'cases' -or $pinInput.cases -isnot [array] -or $pinInput.cases.Count -notin (1..96)){throw 'Expected bounded cases JSON object'}
- $pinProjectUuid=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((Join-EvidencePath $run 'input/project' -MayBeMissing)))).ToLowerInvariant()
+ $pinProjectUuid=$inputProjectUuid
  $pinRequest=[ordered]@{project_uuid=$pinProjectUuid;board_uuid=$PcbUuid;cases=$pinInput.cases}
  $pinValidator=Join-EvidencePath $buildRoot 'owned-editor-probe.cjs'
  $pinJson=$pinRequest | ConvertTo-Json -Depth 12 -Compress -EscapeHandling EscapeNonAscii
@@ -202,7 +208,9 @@ if($PreflightOnly){
   )} | ConvertTo-Json -Depth 4 -Compress
   return
  }
- [ordered]@{schema_version=1;status='offline-page-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false} | ConvertTo-Json -Compress
+ $pagePreflight=[ordered]@{schema_version=1;status='offline-page-preflight-only';acquisition_revision=$AcquisitionRevision;board_uuid=$BoardUuid;page_uuid=$PageUuid;source_path=$listedPage[0].path;source_sha256=$listedPage[0].sha256;source_file_count=$sourceBefore.Count;concurrent_host_count=$existing.Count;host_started=$false;engineering_verified=$false}
+ if($CaptureEnet){$pagePreflight.expected_project_uuid=$inputProjectUuid}
+ $pagePreflight | ConvertTo-Json -Compress
  return
 }
 if(@(Find-RunProcesses $exe $run -BeforeLaunch).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
@@ -219,7 +227,7 @@ try {
  . (Join-EvidencePath $work 'scripts/project-env.ps1')
  $env:TEMP=Join-EvidencePath $run 'temp'; $env:TMP=$env:TEMP; $env:TMPDIR=$env:TEMP
  if(@(Find-RunProcesses $exe $run -BeforeLaunch).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
- $inputRoot=Join-EvidencePath $run 'input/project' -MayBeMissing
+ $null=Assert-CanonicalD $inputRoot -MayBeMissing
  $null=New-Item -ItemType Directory -Path $inputRoot
  foreach($entry in $audit.files){
   $from=Join-EvidencePath $source $entry.path
@@ -239,7 +247,7 @@ try {
  $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}else{'page-readonly'}
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}
  $env:EDA_OWNED_PROJECT_MANIFEST=$manifest
- $env:EDA_OWNED_PROJECT_UUID=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputRoot))).ToLowerInvariant()
+ $env:EDA_OWNED_PROJECT_UUID=$inputProjectUuid
  $env:EDA_OWNED_BOARD_UUID=$board
  $env:EDA_OWNED_PAGE_UUID=if($pinMode){$null}else{$page}
  $archiveRequest=$null
@@ -274,7 +282,6 @@ try {
  Write-Json (Join-Path $run 'build-identity.json') ([ordered]@{adapter=$build;executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=(Get-FileHash -LiteralPath $bootstrap).Hash.ToLowerInvariant()})
  $argv=@('--user-data-dir="'+(Join-EvidencePath $run 'userData')+'"','--crash-dumps-dir="'+(Join-EvidencePath $run 'crashDumps')+'"','--log-file="'+(Join-EvidencePath $run 'logs/chromium.log' -MayBeMissing)+'"','--no-first-run','--disable-breakpad')
  if(@(Find-RunProcesses $exe $run -BeforeLaunch).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
- if(!(Get-Command Start-Process).Parameters.ContainsKey('Environment')){throw 'PowerShell 7.4 or later is required for isolated child paths'}
  $childEnv=@{
   HOME=(Join-EvidencePath $run 'home'); USERPROFILE=(Join-EvidencePath $run 'home')
   APPDATA=(Join-EvidencePath $run 'appData'); LOCALAPPDATA=(Join-EvidencePath $run 'localAppData')

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-CAPTURE-PIN-PREFLIGHT",
+  "title": "跨主机网表采集的启动前身份校验",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "仅覆盖 M4.1 E2 三页采集准备；不执行宿主启动或目标工程写入。",
+  "work_completed": [
+    "ENET 预检现在返回与实际执行共用同一计算逻辑的项目 ID。采集可传入预先固定的 ID，路径或运行名不同导致错配时，启动器在创建目录前拒绝。",
+    "将启动器对 Start-Process 的环境隔离参数检查前移，预检也能发现不支持此参数的 PowerShell。"
+  ],
+  "problems": [
+    "跨机器复用清单时，路径派生的项目 ID 随工作树或运行名变化。手工算错会让实际采集后才发现回放不能用。",
+    "本会话的虚拟化 WMI 列表仍只返回物理宿主；可核验项目写入仅在 D 盘的后台 Windows 环境仍未确认。"
+  ],
+  "solutions": [
+    "在目标主机按真实运行名先做离线预检，从结果固定 ID；实际采集以同一 ID 验证。搬运旧回执只调整文件引用路径。"
+  ],
+  "validation": [
+    "使用真实夹具分别预检三页：3 个 ID 与既有清单逐一匹配，每页核对 22 个工程文件；运行名变更产生不同 ID。把旧 ID 传给新运行名时拒绝，未创建运行目录。",
+    "最终脚本在 PowerShell 7.7.0 对实际夹具预检通过；故意传错可执行文件摘要被拒绝。均未启动嘉立创。",
+    "完整 Python 回归共运行 713 项，710 项通过，3 项跳过，无失败；退出码 0。这不是宿主实机验收。"
+  ],
+  "remaining_limits": [
+    "未在另一台 Windows 主机运行，未取得新的真实网表、独立修订见证或跨进程保存重开读回。A1 未放行。",
+    "路径派生 ID 只绑定运行副本。它不是修订认证，也不能证明原子快照或 D 盘写入隔离。"
+  ],
+  "next_goals": [
+    "有可核验的隔离宿主后，先在该主机重建三次采集的身份清单，再按固定页串行采集 ENET 和归档。"
+  ],
+  "research_basis": [
+    "使用工程证据的身份前置与独立对照原则，不作为论文方法复现或准确率结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "scripts/run-scoped-host-export.ps1",
+    "docs/development/scoped-host-export-replay.md",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E2-ISOLATED-CAPTURE-IDENTITY.json"
+  ]
+}
