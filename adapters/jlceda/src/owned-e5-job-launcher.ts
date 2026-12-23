@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {parseStrictJson} from './probe.js';
 
 // This pin changes only with an intentionally reviewed native runner revision.
 export const E5_JOB_RUNNER_SHA256 = '730c86f033580a7c772d821c959e60a7f0fc35097c9bae6aeab89060e42cf870';
@@ -51,13 +52,13 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
       else if (code !== 0 || signal !== null || !child.pid) result.error = 'Native runner did not exit successfully';
       else {
         try {
-          const parsed = JSON.parse(raw) as Record<string, unknown>;
+          const parsed = parseStrictJson(raw) as Record<string, unknown>;
           if (parsed.kind !== 'e5-job-runner' || parsed.state !== 'candidate' || parsed.engineering_verified !== false ||
               parsed.runner_pid !== child.pid || !Number.isSafeInteger(parsed.root_pid) || (parsed.root_pid as number) < 1 ||
               parsed.assignment_complete !== true || parsed.query_complete !== true ||
               parsed.breakaway_ok_flag_set !== false || parsed.silent_breakaway_ok_flag_set !== false || parsed.active_process_count !== 0 ||
-              parsed.job_limit_flags !== 0x2000 || typeof parsed.root_creation_filetime !== 'string' || !/^\d+$/.test(parsed.root_creation_filetime) ||
-              typeof parsed.runner_creation_filetime !== 'string' || !/^\d+$/.test(parsed.runner_creation_filetime) || parsed.runner_creation_filetime.length > 20 ||
+              parsed.job_limit_flags !== 0x2000 || typeof parsed.root_creation_filetime !== 'string' || !/^\d{1,20}$/.test(parsed.root_creation_filetime) || parsed.root_creation_filetime === '0' ||
+              typeof parsed.runner_creation_filetime !== 'string' || !/^\d{1,20}$/.test(parsed.runner_creation_filetime) || parsed.runner_creation_filetime === '0' ||
               !Number.isSafeInteger(parsed.exit_code)) throw Error('Native Job receipt failed strict contract');
           result.state = 'candidate'; result.receipt = parsed;
         } catch (cause) { result.error = cause instanceof Error ? cause.message : String(cause); }
