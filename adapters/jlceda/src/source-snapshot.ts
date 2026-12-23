@@ -1,23 +1,19 @@
 /** Conservative, offline source observation. No log arbitration or electrical inference. */
 import { createHash } from 'node:crypto';
-import { parseEnvelope } from './probe.js';
+import { parseStrictJson } from './probe.js';
 
 type ObjectValue = Record<string, unknown>;
 export interface SourceAtom { line: number; type: string; id: string; ticket: number; shell: ObjectValue; deleted: boolean; data: ObjectValue | null }
 export interface SourceDocument { doc_type: string; uuid: string; header: ObjectValue; shell: ObjectValue; start_line: number; atoms: SourceAtom[] }
 const object = (v: unknown): v is ObjectValue => typeof v === 'object' && v !== null && !Array.isArray(v);
 const nonempty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
-const parse = (text: string): unknown => {
-  JSON.parse(text); // Exactly one standalone JSON value before the trusted wrapper.
-  return parseEnvelope('{"ok":true,"value":'+text+'}');
-};
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 // Canonicalize JSON-array keys conservatively, rejecting equivalent encodings even
 // when a vendor version might keep them separate. Do not reinterpret ordinary IDs.
 function key(id: string): string {
   if (!id.startsWith('[')) return 'literal:'+id;
-  const decoded = parse(id);
+  const decoded = parseStrictJson(id);
   if (!Array.isArray(decoded)) throw new Error('Array ID required');
   return 'array:'+JSON.stringify(decoded);
 }
@@ -38,7 +34,7 @@ export function observeSource(bytes: Buffer) {
     // may end at that separator, but interior records still need a trailer.
     const hasTrailer=line.length>separator+2 && line.endsWith('|');
     if (!hasTrailer && index!==rows.length-1) throw new Error('Missing row terminator at line '+(index+1));
-    const shell=parse(line.slice(0,separator)), payload=line.slice(separator+2,hasTrailer?-1:undefined);
+    const shell=parseStrictJson(line.slice(0,separator)), payload=line.slice(separator+2,hasTrailer?-1:undefined);
     if (!object(shell) || !nonempty(shell.type)) throw new Error('Invalid row shell');
     if (Object.keys(shell).some(k => !['type','id','ticket','client','firstTicket'].includes(k))) {
       throw new Error('Unsupported shell state (including pend/revoke) at line '+(index+1));
@@ -49,7 +45,7 @@ export function observeSource(bytes: Buffer) {
     if (['EDIT_HEAD','DELETE_DOC','X_NET_GROUP','XNET_GROUP'].includes(shell.type)) throw new Error('Unsupported history/control atom '+shell.type);
     if (shell.type === 'DOCHEAD') {
       if (Object.hasOwn(shell,'id') || !payload) throw new Error('Invalid DOCHEAD shell/payload');
-      const header=parse(payload);
+      const header=parseStrictJson(payload);
       if (!object(header) || !nonempty(header.docType) || !nonempty(header.uuid) || !nonempty(header.client)) throw new Error('Invalid document identity');
       // UUID repetition is ambiguous even across different document types.
       if (identities.has(header.uuid)) throw new Error('Repeated document UUID; log replay unsupported');
@@ -62,7 +58,7 @@ export function observeSource(bytes: Buffer) {
     const normalized=key(shell.id);
     if (ids.has(normalized)) throw new Error('Repeated atom ID; log replay unsupported at line '+(index+1));
     ids.add(normalized);
-    const data=payload==='' ? null : parse(payload);
+    const data=payload==='' ? null : parseStrictJson(payload);
     if (data!==null && !object(data)) throw new Error('Atom payload must be object or empty tombstone');
     if (payload!=='' && data===null) throw new Error('JSON null is not an empty tombstone');
     current.atoms.push({line:index+1,type:shell.type,id:shell.id,ticket:shell.ticket as number,shell,deleted:payload==='',data});
@@ -94,7 +90,7 @@ export function observeSource(bytes: Buffer) {
     });
     const componentIds=new Set(components.map(c=>c.id));
     const pad_nets=active.filter(a=>a.type==='PAD_NET').map(a=>{
-      const decoded=parse(a.id);
+      const decoded=parseStrictJson(a.id);
       if (!Array.isArray(decoded)||decoded.length!==4||decoded[0]!=='PAD_NET'||
           !decoded.slice(1).every(v=>typeof v==='string')||!nonempty(decoded[1])||!nonempty(decoded[2])||
           !componentIds.has(decoded[1] as string)||typeof a.data?.padNet!=='string') throw new Error('Invalid/orphan PAD_NET');
@@ -160,7 +156,7 @@ export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPc
     if(separator<1||separator>4096) throw new Error('Invalid diagnostic PCB row envelope at line '+line);
     const trailer=row.length>separator+2&&row.endsWith('|');
     if(!trailer&&lf!==-1) throw new Error('Missing diagnostic PCB row terminator at line '+line);
-    const shell=parse(row.slice(0,separator));
+    const shell=parseStrictJson(row.slice(0,separator));
     if(!object(shell)||!nonempty(shell.type)||unsupportedShell.includes(shell.type)||
        Object.keys(shell).some(k=>!allowedShell.includes(k))||
        (Object.hasOwn(shell,'client')&&!nonempty(shell.client))||
@@ -173,7 +169,7 @@ export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPc
     }
     if(shell.type!=='DOCHEAD'&&!(pcb&&(shell.type==='META'||shell.id==='META'))) continue;
     if(row.length-separator>64*1024) throw new Error('Diagnostic PCB identity row exceeds 64 KiB');
-    const body=parse(row.slice(separator+2,trailer?-1:undefined));
+    const body=parseStrictJson(row.slice(separator+2,trailer?-1:undefined));
     if(!object(body)) throw new Error('Invalid diagnostic PCB identity payload at line '+line);
     if(shell.type==='DOCHEAD') {
       if(Object.hasOwn(shell,'id')||!nonempty(body.docType)||!nonempty(body.uuid)||!nonempty(body.client)||seen.has(body.uuid)) {

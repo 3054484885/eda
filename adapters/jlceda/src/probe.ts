@@ -87,9 +87,9 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parseEnvelope(text: string): unknown {
-  text = text.replace(/^\uFEFF/, '');
-  const envelope: unknown = JSON.parse(text, (_key, value: unknown) => {
+/** Parse one standalone JSON value. Transport framing is the caller's responsibility. */
+export function parseStrictJson(text: string): unknown {
+  const parsed: unknown = JSON.parse(text, (_key, value: unknown) => {
     if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
       throw new Error('Non-finite or unsafe integer in CLI JSON; original output retained');
     }
@@ -145,6 +145,11 @@ export function parseEnvelope(text: string): unknown {
     }
   };
   walk();
+  return parsed;
+}
+
+export function parseEnvelope(text: string): unknown {
+  const envelope = parseStrictJson(text.replace(/^\uFEFF/, ''));
   if (!object(envelope) || envelope.ok !== true || !Object.hasOwn(envelope, 'value')) {
     throw new Error('CLI envelope must have boolean ok:true and an explicit value');
   }

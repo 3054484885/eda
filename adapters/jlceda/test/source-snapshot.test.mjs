@@ -89,6 +89,18 @@ test('rejects JSON ambiguity, invalid encoding, malformed rows and unsafe number
   assert.throws(()=>observeSource(Buffer.alloc(16*1024*1024+1)),/MiB/);
 });
 
+test('keeps BOM handling at file start and rejects ambiguous standalone payloads',()=>{
+  const prefix=head()+'{"type":"COMPONENT","id":"c","ticket":1}||';
+  const withPayload=payload=>observe(prefix+payload+'|\n');
+  const nested='{"nested":'+ '['.repeat(64)+'0'+']'.repeat(64)+'}';
+  assert.deepEqual(withPayload(nested).documents[0].atoms[0].data,JSON.parse(nested));
+  for(const payload of ['\uFEFF{}','{}{}','{},"extra":true']) {
+    assert.throws(()=>withPayload(payload),SyntaxError);
+  }
+  assert.throws(()=>withPayload('{"nested":{"x":1,"\\u0078":2}}'),/Duplicate JSON key/);
+  assert.throws(()=>withPayload('{"x":1e400}'),/Non-finite or unsafe integer/);
+});
+
 test('rejects orphan and malformed PAD_NET source claims',()=>{
   for(const id of [JSON.stringify(['PAD_NET','missing','1','']),JSON.stringify(['PAD_NET','c',1,'']),'bad'])
     assert.throws(()=>observe(head()+row('COMPONENT','c',{})+row('PAD_NET',id,{padNet:'VDD'})));
