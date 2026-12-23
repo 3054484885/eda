@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T4.6-CANCEL-TEST-CORRECTION",
+  "title": "修正 E5 取消测试的进程筛选身份",
+  "date": "2026-12-25",
+  "status": "in_progress",
+  "scope": "依据独立只读代码审查，修正取消后 CIM 进程查询筛选器，使唯一 fixture 标记实际出现在长时间 PowerShell 命令行中并由 CIM 查询匹配。",
+  "work_completed": [
+    "审查发现上一轮测试定义 marker 但没有纳入目标 PowerShell 命令，CIM 查询使用通用 Start-Sleep 片段，容易匹配其他任务。",
+    "现已把唯一 E5_CANCEL_FIXTURE_<pid> 标记置于目标 PowerShell 脚本命令行注释，并让 CIM 查询同时限定 PowerShell 路径与精确 marker。",
+    "重建 TypeScript 后在 Windows 重跑 owned-e5-job-launcher 定向测试，7 项通过，含取消后唯一 marker 进程计数为 0。"
+  ],
+  "problems": [
+    "目标进程识别仍由 Windows CIM 命令行匹配，可能受 Windows 命令行投影/执行策略变化影响，需要观察实际 fixture 环境。",
+    "查询只证明精确目标 PowerShell 根进程不在列表中，不枚举 Job 内所有 descendants。",
+    "监督器和真实 EDA E5 writer/reader 尚未接通。"
+  ],
+  "solutions": [
+    "将唯一 marker 纳入真实被测命令和独立查询条件，消除通用进程命令误匹配。",
+    "保留结果范围限定，并继续将完整 EDA renderer 进程谱系设为未验证。"
+  ],
+  "next_goals": [
+    "由 E5 supervisor 内部固定并运行 launcher，不接受调用方声明的 verified 结果。",
+    "增加独立 OS Job/Object 与全体 descendants 证据，再做真实隔离 EPRJ3 writer/reader 验证。",
+    "恢复 GitHub SSH 发布后核对远端提交。"
+  ],
+  "validation": [
+    "`npm --prefix adapters\\\\jlceda run build`：通过。",
+    "`node --test adapters\\\\jlceda\\\\test\\\\owned-e5-job-launcher.test.mjs`：7 passed，0 failed。",
+    "`python scripts/stage_feedback.py check`：报告结构检查通过。",
+    "没有启动 EDA 或 LIMENGPC E5 writer/reader；仍不代表完整 M4.1 验收。"
+  ],
+  "remaining_limits": [
+    "当前进程筛选仅核验 unique fixture PowerShell root，不证明 Job 内全体 descendants 清零。",
+    "Supervisor ports 未内聚可信 launcher；reader fresh reopen 和电气证据均缺失。",
+    "GitHub remote 发布未成功。",
+    "未提交 CLI static audit Markdown 仍独立保留。"
+  ],
+  "research_basis": [
+    "M4.1 E5 lineage 合同要求 first-run exit、完整 snapshot、fresh reader 和 reader exit；本工作包只改进 launcher fixture 取消观察。",
+    "进程治理为平台工程工作，不由 DocEDA/MuaLLM/BEIR/Lost-in-the-Middle/Hardware-Descriptions 论文实验验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/owned-e5-job-launcher.test.mjs",
+    "adapters/jlceda/src/owned-e5-job-launcher.ts"
+  ]
+}

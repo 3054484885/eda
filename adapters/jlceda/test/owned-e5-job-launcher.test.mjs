@@ -86,14 +86,14 @@ test('owned E5 launcher rejects invalid arguments and timeout before process cre
 test('owned E5 launcher observes supervisor cancellation through native Job teardown', {skip:process.platform!=='win32'}, async()=>{
  const controller=new AbortController();
  const marker='E5_CANCEL_FIXTURE_'+process.pid;
- const command=`Start-Sleep -Seconds 30`;
+ const command=`# ${marker}; Start-Sleep -Seconds 30`;
  const running=runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command',command],timeoutMs:60000,signal:controller.signal});
  setTimeout(()=>controller.abort(),250);
  const result=await running;
  assert.equal(result.state,'blocked');
  assert.match(result.error,/cancellation requested/);
  assert.ok(result.runner_pid>0);
- const check=`@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '${powershell.replaceAll('\\','\\\\')}' -and $_.CommandLine -like '*Start-Sleep -Seconds 30*' }).Count`;
+ const check=`@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '${powershell.replaceAll('\\','\\\\')}' -and $_.CommandLine -like '*${marker}*' }).Count`;
  const {stdout}=await execFileAsync(powershell,['-NoLogo','-NoProfile','-Command',check],{windowsHide:true});
  assert.equal(Number(stdout.trim()),0);
 });
