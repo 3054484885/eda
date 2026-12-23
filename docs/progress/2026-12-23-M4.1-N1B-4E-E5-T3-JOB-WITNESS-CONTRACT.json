@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T3-JOB-WITNESS-CONTRACT",
+  "title": "E5 Windows Job Object 退出见证合同草案",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "定义并测试 E5 writer 进程树退出的候选 Job Object 见证结构。未实现 Windows Job Object 创建/绑定 native collector，且该候选结构不能授权 reader。",
+  "work_completed": [
+    "新增 validateE5JobExitWitness，要求 OS Job Object 类型声明、writer run/PID/启动身份匹配、禁止 breakaway、完整进程分配、完整查询、零活动/残留进程、退出后时间戳及采集器构建标识。",
+    "成功结构校验仍返回 candidate-unverified 和 engineering_verified=false，不能把调用方构造的 JSON 升级为可信观察。",
+    "增加伪造 run/PID/身份、允许脱离、分配/查询不完整、活动或残留进程、时间倒置等失败用例。"
+  ],
+  "problems": [
+    "架构与 QA 审查确认 PowerShell/CIM 轮询可能漏采、PID 重用且无法封住进程逃逸。必须在进程创建时加入 Windows Job Object，禁用 breakaway，并从受控 native collector 查询活动进程数。",
+    "当前 E5 supervisor 仍接受 verifier callback 自报 verified，本工作只建立候选合同，不改变真实 reader 授权边界。",
+    "GitHub 仍无法认证推送，本地提交保留；本节点变更还未提交。"
+  ],
+  "solutions": [
+    "将 Job Object 必需观测条件独立编码为纯校验函数，方便后续 native collector 合同和负例对照。",
+    "明示纯合同校验不认证 collector 来源，不将它连接到现有 reader gate。"
+  ],
+  "next_goals": [
+    "实现 Windows native Job Object owner，要求 spawn 绑定无 breakaway Job、保留 job handle、采集进程身份并在 writer 完全退出后验证 active process 数为零。",
+    "把 collector 输出通过 supervisor 内部独立来源校验后才提供给 E5 gate；超时、查询错误、进程逃逸、身份矛盾均保持 blocked。",
+    "补 reader 进程自身退出和收敛门控；未知或未完成时不封存正式 E5 成功。",
+    "GitHub 认证恢复后推送并核对远端提交。"
+  ],
+  "validation": [
+    "定向快照与监督器测试：11 passed，0 failed。",
+    "完整适配器测试 npm test：928 passed，0 failed，0 skipped，约 83.0 秒，含 TypeScript build。",
+    "测试为本机离线合成合同，不创建 Job Object，不启动嘉立创，不证明真实 Windows 进程树收敛。"
+  ],
+  "remaining_limits": [
+    "尚无 native Job Object collector，也没有进程创建后立即绑定 Job 的受控 launcher；见证结构可能由调用方伪造。",
+    "监督器仍把 writer process-exit callback 结果按结构消费，但总体输出保留 candidate-unverified；这不能用于真实项目或工程通过声明。",
+    "writer/reader 双进程真实运行、完整快照持久化、reader 退出和 LIMENGPC D 盘会话隔离都未验证。"
+  ],
+  "research_basis": [
+    "M4.1 计划要求独立新鲜进程、保存关闭和回读闭环；Windows Job Object 选择是进程治理工程判断，不由所列 EDA 论文验证。",
+    "本节点未运行 BEIR 等检索研究实验，合成合同测试不能视为真实 EDA 评测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-supervisor.ts",
+    "adapters/jlceda/test/owned-e5-supervisor.test.mjs",
+    "adapters/jlceda/src/owned-child-lifecycle.ts",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E5-T2-SNAPSHOT-PATH-GUARD.json"
+  ]
+}

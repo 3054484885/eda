@@ -14,6 +14,26 @@ export interface E5SupervisorPorts {
 const object = (value: unknown): value is Record<string, any> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const affirmative = (value: unknown, key: string) => object(value) && value[key] === true;
 
+/** A process list is diagnostic only. A future trusted collector must provide
+ * a Windows Job Object witness that was attached at process creation, with
+ * breakaway disabled and a complete active-process query after writer exit.
+ * This shape checker does not authenticate a caller-supplied witness. */
+export function validateE5JobExitWitness(value: unknown, writer: Record<string, any>) {
+  if (!object(value) || value.kind !== 'windows-job-object-exit-witness' || value.state !== 'candidate' ||
+      value.run_id !== writer.run_id || value.root_pid !== writer.process_identity?.pid ||
+      value.root_instance_key !== writer.process_identity?.instance_key ||
+      typeof value.job_instance_key !== 'string' || !value.job_instance_key.trim() ||
+      value.breakaway_allowed !== false || value.assignment_complete !== true || value.query_complete !== true ||
+      value.active_process_count !== 0 || !Array.isArray(value.residual_processes) || value.residual_processes.length !== 0 ||
+      !Number.isSafeInteger(value.observed_at_unix_ms) || value.observed_at_unix_ms < 1 ||
+      !Number.isSafeInteger(value.writer_exit_at_unix_ms) || value.writer_exit_at_unix_ms < 1 ||
+      value.observed_at_unix_ms < value.writer_exit_at_unix_ms ||
+      typeof value.collector_build_id !== 'string' || !value.collector_build_id.trim())
+    return {accepted: false, evidence_trust: 'candidate-unverified', reason: 'Incomplete or inconsistent Windows Job Object witness'};
+  return {accepted: true, evidence_trust: 'candidate-unverified', engineering_verified: false,
+    reason: 'Witness structure is coherent but collector provenance is not authenticated'};
+}
+
 export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs = 180000) {
   const report: any = {schema_version: 1, kind: 'owned-e5-supervisor-ordering', state: 'blocked', engineering_verified: false,
     reader_started: false, steps: [], evidence_trust: 'candidate-unverified'};

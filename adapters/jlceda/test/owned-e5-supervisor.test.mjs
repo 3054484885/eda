@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-const {runOwnedE5Supervisor}=createRequire(import.meta.url)('../build/owned-e5-supervisor.js');
+const {runOwnedE5Supervisor,validateE5JobExitWitness}=createRequire(import.meta.url)('../build/owned-e5-supervisor.js');
+
+test('E5 Job Object witness requires complete no-breakaway zero-process census bound to exact writer',()=>{
+ const writer={run_id:'run-a',process_identity:{pid:123,instance_key:'pid-start-identity'}};
+ const witness={kind:'windows-job-object-exit-witness',state:'candidate',run_id:'run-a',root_pid:123,root_instance_key:'pid-start-identity',
+  job_instance_key:'job-start-identity',breakaway_allowed:false,assignment_complete:true,query_complete:true,active_process_count:0,
+  residual_processes:[],writer_exit_at_unix_ms:1000,observed_at_unix_ms:1001,collector_build_id:'build-a'};
+ assert.deepEqual(validateE5JobExitWitness(witness,writer),{accepted:true,evidence_trust:'candidate-unverified',engineering_verified:false,
+  reason:'Witness structure is coherent but collector provenance is not authenticated'});
+ for(const mutate of [w=>w.breakaway_allowed=true,w=>w.assignment_complete=false,w=>w.query_complete=false,w=>w.active_process_count=1,
+  w=>w.residual_processes=[{pid:456}],w=>w.root_pid=124,w=>w.root_instance_key='other',w=>w.run_id='foreign',
+  w=>w.observed_at_unix_ms=999]){
+  const bad=structuredClone(witness);mutate(bad);assert.equal(validateE5JobExitWitness(bad,writer).accepted,false);
+ }
+});
 
 function fixture(){
  const calls=[],root='a'.repeat(64),writer={state:'tab-closed-process-exit-pending',fresh_process_verified:false,run_id:'writer-run',process_identity:{pid:111,instance_key:'writer-instance'}};
