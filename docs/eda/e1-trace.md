@@ -11,10 +11,15 @@
 $result = & ./scripts/run-e1-trace.ps1 -Canary | ConvertFrom-Json
 $dir = Join-Path 'D:\' $result.run
 python scripts/e1_verify_canary_trace.py --etl "$dir/source.etl" --receipt "$dir/receipt.json" --canary "$dir/canary.json"
+if ($LASTEXITCODE -eq 2) { throw 'Inspect observed_tree and stderr before continuing' }
 if ($LASTEXITCODE) { throw 'E1 calibration failed' }
 ~~~
 
 验证器要求原始 ETL 摘要、文件头、STOP 统计、同次 D 盘映射、三层父子进程和三组文件操作一致。合成样本上限 128 MiB。控制器以 1024 MiB 为文件上限，达到上限、丢事件或记录不完整时不能以已采到的片段放行。
+
+验证器从根哨兵开始，按 ETL 中进程启动时的父进程归属发现后代。退出时核对实例键和身份，父进程退出后继续跟踪仍存活的子进程。进程号复用、缺少结束事件或实例键冲突都拒绝验证。输出中的 internal_parent_edges 仅统计哨兵之间的边。observed_tree 包含已发现的进程实例、直接文件事件计数和写请求序号。
+
+当标准输出含完整 JSON 且 observed_tree.receipt_covers_observed_tree 为 false 时，验证器以 2 退出。此时哨兵操作已核对，回执遗漏的进程在 unlisted_pids 中。参数错误也可能返回 2，应结合标准错误和 JSON 判断。两份历史样本均额外观察到两个 conhost.exe。不能因名称相同而自动放行。未观察到直接 Write 请求不能排除其他进程代写、重命名、删除或其他文件变更。退出 0 也只表示回执覆盖本次观察到的进程并通过合成检查。
 
 ## 单页真实运行
 

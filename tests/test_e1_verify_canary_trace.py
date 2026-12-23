@@ -1,7 +1,55 @@
 import copy
+from io import BytesIO
 import unittest
 
-from scripts.e1_verify_canary_trace import Event, FILE_MODE, VerificationError, group, receipts
+from scripts.e1_verify_canary_trace import (
+    EV, FILE, FILE_MODE, HEADER, PROCESS, TR, Event, VerificationError,
+    group, process_inventory, process_tree, projection, receipts,
+)
+
+
+class ProcessTreeTests(unittest.TestCase):
+    @staticmethod
+    def boundary(i, op, pid, parent, key):
+        return Event(i, 999, 1, op, '4', dict(ProcessId=str(pid), ParentId=str(parent),
+                                             UniqueProcessKey=str(key), ImageFileName='tool.exe',
+                                             ExitStatus='0'))
+
+    def test_unlisted_intermediate_and_grandchild_write_after_parent_exit(self):
+        def row(guid, op, pid, **data):
+            fields = ''.join(f'<Data Name="{k}">{v}</Data>' for k, v in data.items())
+            return (f'<Event xmlns="{EV[1:-1]}"><System><Execution ProcessID="{pid}" ThreadID="1"/>'
+                    f'<Version>4</Version></System><RenderingInfo><Opcode>{op}</Opcode></RenderingInfo>'
+                    f'<ExtendedTracingInfo xmlns="{TR[1:-1]}"><EventGuid>{guid}</EventGuid>'
+                    f'</ExtendedTracingInfo><EventData>{fields}</EventData></Event>')
+
+        def proc(op, pid, parent):
+            return row(PROCESS, op, 999, ProcessId=pid, ParentId=parent, UniqueProcessKey=pid+10,
+                       ImageFileName='tool.exe', ExitStatus=0)
+
+        xml = '<Events>' + ''.join([
+            row(HEADER, 'Header', 9), proc('Start', 10, 9), proc('Start', 11, 10),
+            proc('Start', 12, 11), proc('End', 11, 10), proc('End', 10, 9),
+            row(FILE, 'Write', 12, FileName='other-volume'), proc('End', 12, 11),
+            row(FILE, 'Write', 12), proc('Start', 13, 9), proc('End', 13, 9),
+        ]) + '</Events>'
+        _, _, events, files = projection(BytesIO(xml.encode()), 10, [])
+        result = process_inventory(process_tree(events, 10, 9), files, {10})
+        self.assertFalse(result['receipt_covers_observed_tree'])
+        self.assertEqual(result['unlisted_pids'], [11, 12])
+        self.assertTrue(result['instances'][2]['outlived_parent'])
+        self.assertEqual(result['instances'][2]['write_request_ordinals'], [7])
+
+    def test_reused_or_incomplete_instance_is_not_accepted(self):
+        event = self.boundary
+        root = event(1, 'Start', 10, 9, 101)
+        child = event(2, 'Start', 11, 10, 102)
+        end = event(3, 'End', 11, 10, 102)
+        for events in ([child], [end], [child, event(3, 'End', 11, 10, 103)],
+                       [child, event(3, 'Start', 11, 10, 103)],
+                       [child, end, event(4, 'Start', 11, 99, 103)]):
+            with self.subTest(events=events), self.assertRaises(VerificationError):
+                process_tree([root, *events, event(5, 'End', 10, 9, 101)], 10, 9)
 
 
 class CanaryTraceTests(unittest.TestCase):

@@ -1,6 +1,7 @@
 """Verify the known E1 Windows sentinel contract from a source ETL and its receipts."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import ntpath
@@ -112,11 +113,12 @@ class Event:
         return self.fields.get(key, '').casefold() == expected.casefold()
 
 
-def projection(xml, ids, paths):
+def projection(xml, root_pid, paths):
     stream = ET.iterparse(xml, events=('start', 'end'))
     _, root = next(stream)
     need(root.tag == 'Events', 'unexpected tracerpt root')
     headers, processes, files = [], [], []
+    active = set()
     names = {path.casefold() for path in paths}
     count = 0
     for event, node in stream:
@@ -133,9 +135,15 @@ def projection(xml, ids, paths):
                 pairs = [(field.attrib.get('Name'), (field.text or '').strip())
                          for field in node.findall(EV + 'EventData/' + EV + 'Data')]
                 data = dict(pairs)
-                relevant = ((guid == HEADER) or
-                            (guid == PROCESS and num(data.get('ProcessId', '0')) in ids) or
-                            (guid == FILE and (pid in ids or any(data.get(k, '').casefold() in names
+                if guid == PROCESS:
+                    subject = num(data['ProcessId'])
+                    if op == 'Start' and (subject == root_pid or num(data['ParentId']) in active):
+                        active.add(subject)
+                    elif op == 'End':
+                        active.discard(subject)
+                # Keep every process boundary. The receipt may omit a child.
+                relevant = (guid in (HEADER, PROCESS) or
+                            (guid == FILE and (pid in active or any(data.get(k, '').casefold() in names
                                                                for k in ('FileName', 'OpenPath')))))
                 if relevant:
                     need(len(data) == len(pairs), f'event {count}: duplicate fields')
@@ -143,6 +151,63 @@ def projection(xml, ids, paths):
                     {HEADER: headers, PROCESS: processes, FILE: files}[guid].append(item)
         root.remove(node)
     return count, one(headers, 'original ETL header'), processes, files
+
+
+def process_tree(processes, root_pid, controller_pid):
+    """Discover descendants from ordered process payloads, without trusting a PID list."""
+    active, finished, keys = {}, {}, set()
+    previous = 0
+    for event in processes:
+        need(event.ordinal > previous and event.op in ('Start', 'End'), 'unordered process boundaries')
+        previous = event.ordinal
+        pid, parent = event.value('ProcessId'), event.value('ParentId')
+        if event.op == 'Start':
+            need(pid not in active and pid not in finished, f'PID {pid}: ambiguous reuse')
+            if pid != root_pid and parent not in active:
+                continue
+            key = event.value('UniqueProcessKey')
+            need(pid > 0 and pid != parent and event.version == '4' and key > 0 and key not in keys
+                 and (pid != root_pid or parent == controller_pid), f'PID {pid}: invalid start')
+            keys.add(key)
+            active[pid] = event
+        elif pid in active:
+            start = active.pop(pid)
+            need(event.version == start.version and parent == start.value('ParentId') and
+                 event.value('UniqueProcessKey') == start.value('UniqueProcessKey') and
+                 event.fields.get('ImageFileName') == start.fields.get('ImageFileName'),
+                 f'PID {pid}: inconsistent exit')
+            finished[pid] = start, event
+        else:
+            need(pid != root_pid and pid not in finished and parent not in active,
+                 f'PID {pid}: unmatched exit')
+    need(root_pid in finished and not active, 'missing root or incomplete process lifetime')
+    return finished
+
+
+def process_inventory(tree, files, listed):
+    """Count direct observations only. File requests need separate completion/path evidence."""
+    need(listed <= tree.keys(), 'missing sentinel process')
+    counts = {pid: Counter() for pid in tree}
+    writes = {pid: [] for pid in tree}
+    for event in files:
+        if event.pid not in tree:
+            continue
+        start, end = tree[event.pid]
+        if start.ordinal < event.ordinal < end.ordinal:
+            counts[event.pid][event.op] += 1
+            if event.op == 'Write':
+                writes[event.pid].append(event.ordinal)
+    instances = []
+    for pid, (start, end) in sorted(tree.items(), key=lambda item: item[1][0].ordinal):
+        parent = start.value('ParentId')
+        instances.append(dict(pid=pid, parent=parent, key=hex(start.value('UniqueProcessKey')),
+                              image=start.fields['ImageFileName'], listed=pid in listed,
+                              start=start.ordinal, end=end.ordinal, exit_status=end.value('ExitStatus'),
+                              outlived_parent=parent in tree and end.ordinal > tree[parent][1].ordinal,
+                              direct_file_events=dict(counts[pid]), write_request_ordinals=writes[pid]))
+    return dict(instances=instances, observed_internal_edges=len(tree)-1,
+                unlisted_pids=sorted(tree.keys()-listed), receipt_covers_observed_tree=tree.keys() == listed,
+                write_confinement='not-verified')
 
 
 def group(pid, tmp, marker, rows):
@@ -200,7 +265,7 @@ def group(pid, tmp, marker, rows):
 
 def verify(xml, receipt, canary, stats):
     rows, (before, after), base = receipts(receipt, canary)
-    count, header, processes, files = projection(xml, {r[0] for r in rows}, [p for r in rows for p in r[2:]])
+    count, header, processes, files = projection(xml, rows[0][0], [p for r in rows for p in r[2:]])
     need(count == stats['events'] and stats['lost'] == 0 and stats['buffers'] == receipt['buffersWritten'],
          'tracerpt summary disagrees with projected count, STOP buffers or zero loss')
     for key, expected in dict(LogFileMode=FILE_MODE, PointerSize=8, EventsLost=0, BuffersLost=0,
@@ -211,17 +276,14 @@ def verify(xml, receipt, canary, stats):
          header.path('LogFileNameString', ntpath.join(base, 'source.etl')) and
          0 < header.value('StartTime') <= before <= after <= header.value('EndTime'),
          'ETL header: original session identity or time bounds do not match')
-    bounds, groups, keys = [], [], set()
+    tree = process_tree(processes, rows[0][0], rows[0][1])
+    inventory = process_inventory(tree, files, {row[0] for row in rows})
+    bounds, groups = [], []
     for pid, ppid, tmp, marker in rows:
-        events = [r for r in processes if r.value('ProcessId') == pid]
-        start, end = (one((r for r in events if r.op == op), f'PID {pid} {op}') for op in ('Start', 'End'))
-        key = start.value('UniqueProcessKey')
-        need(key != 0 and key not in keys and key == end.value('UniqueProcessKey') and
-             start.ordinal < end.ordinal and end.value('ExitStatus') == 0 and
-             all(r.version == '4' and r.value('ParentId') == ppid and
-                 r.fields.get('ImageFileName', '').casefold() == 'node.exe' for r in (start, end)),
+        start, end = tree[pid]
+        need(end.value('ExitStatus') == 0 and start.value('ParentId') == ppid and
+             start.fields.get('ImageFileName', '').casefold() == 'node.exe',
              f'PID {pid}: invalid process identity, ancestry or exit')
-        keys.add(key)
         if bounds:
             need(bounds[-1][0] < start.ordinal < end.ordinal < bounds[-1][1],
                  f'PID {pid}: child lifetime is outside parent lifetime')
@@ -231,7 +293,8 @@ def verify(xml, receipt, canary, stats):
             'projected_events': count, 'buffers_written': stats['buffers'], 'events_lost': 0,
             'log_buffers_lost': 0, 'realtime_buffers_lost': 'not_applicable',
             'mapping': 'same_before_and_after_during_capture', 'process_boundaries': bounds,
-            'internal_parent_edges': 2, 'marker_event_ordinals': groups}
+            'internal_parent_edges': len(rows)-1, 'marker_event_ordinals': groups,
+            'observed_tree': inventory}
 
 
 def json_object(path):
@@ -279,6 +342,8 @@ def main():
             evidence = verify(xml, receipt, canary, stats)
             need(sha256(src) == expected, 'original ETL bytes changed during verification')
         print(json.dumps(evidence, indent=2))
+        if not evidence['observed_tree']['receipt_covers_observed_tree']:
+            parser.exit(2, 'Sentinel checks passed but receipt omits observed descendants. See observed_tree.\n')
     except (ValueError, TypeError, KeyError, AttributeError, ET.ParseError, OSError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f'E1 canary evidence insufficient: {exc}\n')
 
