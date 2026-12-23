@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-STRICT-JSON-INPUT",
+  "date": "2026-12-23",
+  "title": "E5 收据 JSON 严格解析加固",
+  "status": "in_progress",
+  "scope": "加固 E5 v3 receipt CLI 的 JSON 输入歧义处理并执行回归。没有启动嘉立创，也没有运行真实 EDA 写入、保存、关闭或回读流程。",
+  "work_completed": [
+    "E5 validator CLI 拒绝重复 JSON 成员，避免解析器静默保留后值。",
+    "E5 validator CLI 拒绝 NaN 等非标准 JSON 数值常量。",
+    "新增 subprocess 级负例，断言非法输入输出 blocked 状态与退出码 2。",
+    "复核 E5-T1 现状和独立架构/QA 审查结论，确认现有生命周期工具只证明直接子进程 close，不能证明完整后代进程树退出。"
+  ],
+  "problems": [
+    "Python 默认 JSON 解析器接受重复对象成员，并接受 NaN 扩展，receipt 的实际解释可能与生产者或其他实现不同。",
+    "现有 owned-child-lifecycle 只能确认直接子进程 close，不能单独满足 E5 对完整进程树、标签页消失和持久化屏障的证据要求。",
+    "当前 LIMENGPC EDA 完整会话 D 盘写入隔离仍未证明，真实 save-close 与 fresh-process readback 不具备运行准入证据。"
+  ],
+  "solutions": [
+    "在 CLI JSON load 边界拒绝重复成员和非 JSON 常量，失败时保留机器可读 blocked 结果并返回非零状态。",
+    "只运行离线合同测试，不启动 EDA；真实宿主步骤继续 blocked，避免将环境变量重定向误当完整隔离证明。"
+  ],
+  "next_goals": [
+    "按 M4.1-E5 T1-T5 设计独立 save-close supervisor 合同，明确 tab 消失、persistence barrier、完整进程树清空和快照 seal 的独立证据来源。",
+    "先用 synthetic child 测试验证 supervisor 失败关闭和不重放行为，再评估真实 EDA 启动准入。",
+    "补齐完整 EPRJ3 工程副本、可信 revision verifier、完整 inventory/artifact enumerator，以及全会话 D 盘隔离证据后，再进行真实 E5 运行。"
+  ],
+  "validation": [
+    "E5 定向测试 32 项通过。",
+    "python -m unittest discover -s tests -v：773 项运行，770 项通过，3 项因当前账户/文件系统不能创建符号链接而跳过，0 项失败。",
+    "git diff --check 通过。",
+    "未执行任何 EDA 命令或用户工程写入。"
+  ],
+  "remaining_limits": [
+    "严格 JSON 解析只消除 receipt 输入歧义，不认证 receipt 生产者、载荷字节、完整工程枚举或 EDA 事实。",
+    "架构及 QA 复核为 AI 审查，不是独立人工签核。",
+    "真实 E5/A1 仍未通过；保存、关闭、独立重开、逐脚逐网、DRC 和完整进程树均无本轮真实运行证据。"
+  ],
+  "research_basis": [
+    "BEIR 的评测边界纪律用于强调合同测试不是独立真实工程评测；本次没有运行 BEIR 检索实验。",
+    "E5 生命周期与严格 JSON 的具体合同属于项目工程决策，不能归因于上述论文验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/validate_e5_independent_readback.py",
+    "tests/test_validate_e5_independent_readback.py",
+    "knowledge/schemas/m41-e5-independent-readback-v3.schema.json",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-CLI-ISOLATION-STATIC-AUDIT.md"
+  ]
+}

@@ -73,6 +73,23 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 2)
         self.assertIn('"state": "blocked"', completed.stdout)
 
+    def test_cli_rejects_duplicate_json_members(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / ".runtime") as temp_dir:
+            receipt_path = Path(temp_dir) / "duplicate.json"
+            receipt_path.write_text('{"schema_version":3,"schema_version":3}', encoding="utf-8")
+            completed = subprocess.run([sys.executable, "scripts/validate_e5_independent_readback.py", str(receipt_path)], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, check=False)
+        self.assertEqual(completed.returncode, 2)
+        self.assertIn('"state": "blocked"', completed.stdout)
+        self.assertIn("invalid-receipt:ValueError", completed.stdout)
+
+    def test_cli_rejects_non_json_numeric_constants(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / ".runtime") as temp_dir:
+            receipt_path = Path(temp_dir) / "constant.json"
+            receipt_path.write_text('{"schema_version":NaN}', encoding="utf-8")
+            completed = subprocess.run([sys.executable, "scripts/validate_e5_independent_readback.py", str(receipt_path)], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, check=False)
+        self.assertEqual(completed.returncode, 2)
+        self.assertIn("invalid-receipt:ValueError", completed.stdout)
+
     def test_self_declared_verifier_is_not_trusted_by_default(self):
         self.assertIn("revision-witness-not-verified", validate(receipt())["blockers"])
 

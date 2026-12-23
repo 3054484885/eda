@@ -38,6 +38,19 @@ def _schema_errors(receipt: Any) -> list[str]:
     return ["schema-invalid:" + "/".join(str(x) for x in error.absolute_path) + ":" + error.validator for error in errors]
 
 
+def _reject_duplicate_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate-json-member")
+        result[key] = value
+    return result
+
+
+def _reject_non_json_constant(value: str) -> None:
+    raise ValueError("invalid-json-constant:" + value)
+
+
 def _text(value: Any) -> bool:
     return type(value) is str and bool(value.strip())
 
@@ -312,8 +325,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
-        receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        receipt = json.loads(args.receipt.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_members, parse_constant=_reject_non_json_constant)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         result = {"schema_version": 1, "state": "blocked", "blockers": [f"invalid-receipt:{type(exc).__name__}"]}
     else:
         result = validate(receipt)
