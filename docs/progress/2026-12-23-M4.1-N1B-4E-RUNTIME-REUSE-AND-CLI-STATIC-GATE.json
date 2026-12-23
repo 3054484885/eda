@@ -12,7 +12,8 @@
     "静态追踪标准 CLI 的 app.js 模式分派、Windows owner 启动、userDataDir、工程/数据库/日志/恢复路径初始化以及 stop/session close 语义。",
     "确认 serve-hidden 在初始化后跳过启动页，owner 仍驻留；userData、Documents、用户目录下 AppData/Local 是不同的路径来源，不能用一个参数推断全部重定向。",
     "核查公开 CLI 指南（https://prodocs.lceda.cn/cn/api/guide/cli.html）与 IDMT_ProjectItem 参考（https://prodocs.lceda.cn/cn/api/reference/pro-api.idmt_projectitem.html）：指南记录隐藏渲染和 .eprj3 双向同步；在所查资料中未发现可独立核验、覆盖同一份多工件快照的项目修订字段。此结论仅限所查公开接口，不否定未公开或其他版本的能力。",
-    "已读取用户提供的官方文章（https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q）并对照扩展广场（https://jlc-ext.com/item/oshwhub/run-api-gateway）：Run API Gateway V2 改用 MCP，内置接入 Skill，旧脚本和 Skill 不兼容；桌面端优先评估原生 CLI/MCP。它是接入层复用候选，无独立回读或写盘隔离证明。"
+    "已读取用户提供的官方文章（https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q）并对照扩展广场（https://jlc-ext.com/item/oshwhub/run-api-gateway）：Run API Gateway V2 改用 MCP，内置接入 Skill，旧脚本和 Skill 不兼容；桌面端优先评估原生 CLI/MCP。它是接入层复用候选，无独立回读或写盘隔离证明。",
+    "找到两条不同的官方等待接口，并在现有 4.1.128 所带 SDK 0.3.101.420b48f4 的声明中找到同名方法：SCH_SourceDocument.waitForPersistReady 用于等待 EPRJ3 落盘，SCH_Document.waitForAllDocsConsistent 用于等待原理图画布重建。分别作为替代固定等待的候选。"
   ],
   "problems": [
     "userDataDir 传入 owner 并用于 Electron userData，但当前代码证据没有证明它覆盖按 Electron documents 等根路径另行生成的全部业务写入路径。",
@@ -31,7 +32,8 @@
     "继续映射每个 Electron/业务目录的实际根路径来源，验证是否存在可控且全覆盖的 D 盘路径重定向。",
     "优先确认本机现有隔离 Windows VM；核对虚拟磁盘及差分链、配置、检查点、智能分页和共享目录的宿主路径，先用非 EDA 探针验证进程树和写入事件均可观测，再做 E1。若本机无可用 VM，再评估隔离的远程 Windows。",
     "由 E3 审计独立 revision witness 可用字段和替代方案；E1-E2、E3、E4、E5 仍需分别取得计划规定的证据后才能进入 A1 复核。",
-    "使用官方 CLI/MCP 文档盘点现有适配器与官方能力的重叠；用相同输入比较耗时与输出再决定删减，保留接入合约和证据基座。官方 Gateway 指南中的默认安装目录不适用于本项目的 D 盘约束。"
+    "使用官方 CLI/MCP 文档盘点现有适配器与官方能力的重叠；用相同输入比较耗时与输出再决定删减，保留接入合约和证据基座。官方 Gateway 指南中的默认安装目录不适用于本项目的 D 盘约束。",
+    "在 E1 受控验证启用后，串行比较接口等待与现有等待策略：记录落盘业务返回、pendingManifest、编辑器范围及画布收敛结果，再导出 ENET；对快照、ENET 与独立回读作语义和工件覆盖对照。包含等待超时和错误编辑器用例，守住 E3 和 E5。"
   ],
   "validation": [
     "只读 runtime 盘点：556 个文件，约 1.09 GB；lceda-pro.exe 文件版本 4.1.128，SHA-256 2093E35D77EAB5B10E05F507FC5822DE8893C30F8457A22C81793AFBF068A3E5。",
@@ -41,14 +43,16 @@
     "复核标准 CLI 文件：app.js SHA-256 65B073139C6DEDDAF531A0D755F756DC3FE205DF4ABDE7A069FA15EC99AAAA57；cli-node.js SHA-256 980C1853BF80E7C8A2CD026E18E49D89085DBA493C3382A1B263E554B11C69D1；runtime 与已提取目录逐文件相同。旧 probe-built.cjs 为 152 字节，SHA-256 3EBA6BCAA088C665133EC159D9225F5F974B411C3FED4D40C6974079CAFDB034。",
     "只读隔离环境盘点：Get-VM/Get-VMHost 因当前账户无权限而无法枚举；WindowsSandbox.exe 不存在；未尝试改变权限或启动 VM。",
     "全量 Python unittest：discover -s tests -v 返回 0；带本地验收日志的同范围 -q 复跑为 713 项，710 通过、3 跳过，301.969 秒。这是 Python 回归结果，不是性能基准、真实宿主或工程验收。",
-    "团队只读复核：本机 HypervisorPresent=True，vmms/vmcompute 运行；当前会话无法读取 VM 清单及存储位置。已有 D 盘路径探针未加载厂商引擎或捕获完整进程树，不能用于关闭 E1。"
+    "团队只读复核：本机 HypervisorPresent=True，vmms/vmcompute 运行；当前会话无法读取 VM 清单及存储位置。已有 D 盘路径探针未加载厂商引擎或捕获完整进程树，不能用于关闭 E1。",
+    "官文 https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_sourcedocument.html 与本地 api-types.d.ts 对照：声明摘要 02CDAF68821E1AA4A5935E61AD545769022F650344D086338476FFD2A191EDB7；画布等待声明注明需激活原理图编辑器，无响应与超时分开；落盘状态有 pendingDocs、pendingManifest、lastPersistAt、lastError。仅核对声明，未调用。"
   ],
   "remaining_limits": [
     "没有实际标准 CLI 写盘观察、全进程树结束证明或隔离环境证明；现有 runtime 包含匹配的 CLI 文件，但可审计 E1 仍未通过。",
     "没有单次新宿主运行对 manifest、inventory、全部 SCH/PCB 页、仿真相关工件、ENET 的完整覆盖；E2 尚未通过。",
     "没有独立宿主/工程 revision witness；E3 尚未通过。",
     "没有计划要求的保存、关闭、独立进程重开及逐项回读闭环；E5 尚未通过，A1 仍 blocked。",
-    "历史 owned-host 探针结果仍仅适用于其特定装配和覆盖范围，不可替代标准 CLI 的当前验收。"
+    "历史 owned-host 探针结果仍仅适用于其特定装配和覆盖范围，不可替代标准 CLI 的当前验收。",
+    "等待接口报告队列或画布状态；lastPersistAt 是时间戳，branchUuid 是通道标识。没有证据表明它们是工程修订，或能绑定全工程 PCB、仿真和 ENET。两条等待都不能替代独立进程重开。"
   ],
   "research_basis": [
     "DocEDA、MuaLLM、BEIR、Lost in the Middle 与 Hardware Descriptions 可支持证据分层、检索评测、受限上下文和厂商适配器的架构选择；它们不证明嘉立创 EDA 进程隔离、路径覆盖、revision authority 或模块回读正确。"
