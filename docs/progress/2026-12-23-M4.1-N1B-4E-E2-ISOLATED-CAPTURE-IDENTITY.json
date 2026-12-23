@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-ISOLATED-CAPTURE-IDENTITY",
+  "title": "三页网表复测的独立副本身份核对",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "仅验证两板三页对照的采集计划与回放身份；不写入迁移目标工程。",
+  "work_completed": [
+    "在三个固定的活动页上完成离线预检；每次核对 22 个冻结工程文件、板页身份和活动页字节摘要。三个运行均未启动宿主。",
+    "在 D 盘私有实验目录预先固定三次运行的副本身份与同一冻结清单摘要。"
+  ],
+  "problems": [
+    "启动器每次从独立副本的绝对路径派生项目 ID，旧回放格式却要求三个回执提供同一个 ID，因此会拒绝这组独立运行。",
+    "当前账号查询 Hyper-V 实例仍返回权限错误；只读 WMI 查询在本会话未列出可用虚拟机。尚未证实可以在不唤醒办公软件且满足 D 盘写入要求的真实 Windows 宿主上运行。"
+  ],
+  "solutions": [
+    "回放清单 v3 为每次采集预先固定不同的项目 ID，并分别校验回执和 ENET 的项目身份。保留共享清单摘要、引擎、活动页和板、运行身份及原始工件字节核对；继续兼容 v1/v2。"
+  ],
+  "validation": [
+    "Node 网表范围测试 8 项通过，覆盖三种范围、原回执约束及 v3 独立 ID 成功、错配、重复和缺失拒绝。",
+    "Python unittest 全套执行返回退出码 0。此结果与离线预检都不是宿主迁移验收。"
+  ],
+  "remaining_limits": [
+    "尚未取得三份真实 ENET 或独立修订见证；不能定论 ENET 的页范围，也不能放行 A1 或写目标工程。路径派生 ID 只用于本次观测身份核对。",
+    "未新增真实宿主的耗时或持久化数据；不据此认定删码、提速或功能保持达标。"
+  ],
+  "next_goals": [
+    "在已核验写入边界的 Windows 宿主中，依次采集三页真实 ENET 与同次归档，再用已固定的清单回放并核对对照矩阵。"
+  ],
+  "research_basis": ["使用独立对照和原始观测绑定；本项是工程接口兼容和验收设计，未验证论文模型效果。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": [
+    "adapters/jlceda/enet-scope-experiment.mjs",
+    "adapters/jlceda/test/enet-scope-experiment.test.mjs",
+    "docs/development/scoped-host-export-replay.md",
+    ".runtime/m41-three-electrical-controls-2dbc92ba/scope-capture-preflight.json",
+    ".runtime/m41-three-electrical-controls-2dbc92ba/scope-capture-manifest.json"
+  ]
+}

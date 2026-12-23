@@ -106,6 +106,30 @@ test('receipt input rejects cross-page, cross-run, cross-inventory and changed c
     write(path,JSON.stringify(receipt)); assert.match(run().stderr,/project-netlist.enet/);
     write(join(sub,'project-netlist.enet'),bytes); write(join(sub,'project-archive.epro2'),archive+'changed');
     assert.match(run().stderr,/project-archive.epro2/);
+
+    // Launcher hashes the absolute project copy path, so every isolated
+    // invocation has a different host ID even for the same frozen bytes.
+    write(join(sub,'project-archive.epro2'),archive);
+    const isolated = {schema_version:3, inventory_sha256, pages, captures:[]};
+    for (const [i, item] of receipts.entries()) {
+      const expectedProjectUuid = hash(`isolated-input-${i}`);
+      const enet = JSON.stringify({...JSON.parse(item.bytes), projectId:expectedProjectUuid});
+      write(join(item.sub,'project-netlist.enet'),enet);
+      write(item.path,JSON.stringify({...item.receipt,project_uuid:expectedProjectUuid,
+        enet_bytes:Buffer.byteLength(enet),enet_sha256:hash(enet)}));
+      isolated.captures.push({...manifest.captures[i],expectedProjectUuid});
+    }
+    write(input,JSON.stringify(isolated));
+    const scoped = run(); assert.equal(scoped.status,0,scoped.stderr);
+    assert.equal(JSON.parse(scoped.stdout).observation,'active-board');
+    const changed = captures => write(input,JSON.stringify({...isolated,captures}));
+    const [first, second, third] = isolated.captures;
+    changed([{...first,expectedProjectUuid:second.expectedProjectUuid},second,third]);
+    assert.match(run().stderr,/receipt context mismatch/);
+    changed([first,{...second,expectedProjectUuid:first.expectedProjectUuid},third]);
+    assert.match(run().stderr,/repeated pinned isolated project ID/);
+    changed([first,second,{...third,expectedProjectUuid:undefined}]);
+    assert.match(run().stderr,/missing or repeated pinned isolated project ID/);
   } finally {
     for (const path of cleanup.reverse()) path.endsWith('.json') || /\.(enet|epro2)$/.test(path) ? unlinkSync(path) : rmdirSync(path);
     rmdirSync(dir);

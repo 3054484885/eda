@@ -29,19 +29,25 @@ const text = value => typeof value === 'string' && value.trim().length > 0;
 const json = value => parseEnvelope('{"ok":true,"value":'+value.replace(/^\uFEFF/, '')+'}');
 
 function receiptCaptures(manifest, base) {
-  if (!text(manifest.project_uuid) || !sha256(manifest.inventory_sha256) || !Array.isArray(manifest.pages))
+  const isolated = manifest.schema_version === 3;
+  if (!(isolated ? !Object.hasOwn(manifest, 'project_uuid') : text(manifest.project_uuid)) ||
+      !sha256(manifest.inventory_sha256) || !Array.isArray(manifest.pages))
     throw new Error('Missing independently pinned project or inventory');
   const pages = new Map(manifest.pages.map(p => [p.page,p.board]));
-  const runs = new Set(), invocations = new Set();
+  const runs = new Set(), invocations = new Set(), projects = new Set();
   let engine;
   return manifest.captures.map((c,i) => {
+    const expectedProject = isolated ? c.expectedProjectUuid : manifest.project_uuid;
+    if (isolated && (!sha256(expectedProject) || projects.has(expectedProject)))
+      throw new Error(`Capture ${i+1}: missing or repeated pinned isolated project ID`);
+    projects.add(expectedProject);
     const path = resolve(base,c.receiptFile);
     const receiptBytes = readBounded(path, 64 * 1024);
     const r = json(utf8.decode(receiptBytes));
     if (r?.status !== 'scoped-project-archive-and-enet-observed' || r.process_exit_code !== 0 ||
         r.project_bytes_unchanged !== true || r.revision_authority !== 'unknown' || r.atomic_snapshot !== false ||
         r.enet_page_scope !== 'unknown' || r.archive_scope !== 'project-export' || r.engineering_verified !== false ||
-        r.enet_byte_encoding !== 'utf-8-of-host-returned-string' || r.project_uuid !== manifest.project_uuid ||
+        r.enet_byte_encoding !== 'utf-8-of-host-returned-string' || r.project_uuid !== expectedProject ||
         r.inventory_sha256 !== manifest.inventory_sha256 || !sha256(r.engine_sha256) || (engine && engine !== r.engine_sha256) ||
         ![r.page_uuid,r.board_uuid,r.schematic_uuid,r.enet_context_tab_id,r.session_id,r.owned_host_session_id,
           r.supervisor_run_id,r.invocation_id].every(text) || !Number.isSafeInteger(r.renderer_id) || r.renderer_id < 1 ||
@@ -68,9 +74,9 @@ try {
   if (process.argv.length !== 3) throw new Error('Usage: node enet-scope-experiment.mjs <manifest.json>');
   const path = resolve(process.argv[2]);
   const manifest = json(utf8.decode(readBounded(path, 64 * 1024)));
-  if (![1,2].includes(manifest?.schema_version) || !Array.isArray(manifest.captures) || manifest.captures.length !== 3)
-    throw new Error('Expected schema_version 1 or 2 and exactly three captures');
-  const bound = manifest.schema_version === 2;
+  if (![1,2,3].includes(manifest?.schema_version) || !Array.isArray(manifest.captures) || manifest.captures.length !== 3)
+    throw new Error('Expected schema_version 1, 2 or 3 and exactly three captures');
+  const bound = manifest.schema_version !== 1;
   const captures = bound ? receiptCaptures(manifest, dirname(path)) : manifest.captures.map(c => ({activePage:c.activePage,
     enet:utf8.decode(readBounded(resolve(dirname(path), c.enetFile), ENET_V2_MAX_BYTES))}));
   const result = classifyEnetScope(manifest.pages, captures);

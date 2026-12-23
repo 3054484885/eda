@@ -61,7 +61,9 @@ node adapters/jlceda/enet-scope-experiment.mjs 'D:\验收目录\marker-manifest.
 
 真实宿主采集用 `schema_version: 2`：沿用独立记录的 `pages`，根对象增加冻结工程的 `project_uuid` 和 `inventory_sha256`，每个 `captures` 项改为 `{"activePage":"实际页UUID","receiptFile":"本次运行目录/supervisor-result.json"}`。三个回执应来自同一冻结工程、同一宿主版本的不同运行；回执所在目录需保留同次 `project-archive.epro2` 和 `project-netlist.enet`。命令核对两份工件的长度和摘要，以及回执中的工程、板、页和运行标识。`input_binding: receipt-byte-match` 仅表示输入字节与所给回执吻合，不能证明回执未被伪造、导出是原子的或工程修订已获认证。`schema_version: 1` 仍可用于测试外部 ENET 输入，输出会标注 `caller-input`。
 
-使用已通过[同板和跨板离线预检的三页副本](../progress/2026-12-23-M4.1-N1B-4E-E2-THREE-PAGE-FIXTURE-PREFLIGHT.md)作为输入结构。现有三页缺少电气阳性对照；详见[电气对照审计](../progress/2026-12-23-M4.1-N1B-4E-E2-THREE-PAGE-CONTROL-AUDIT.md)。在可核实写盘边界的宿主中，使用专用副本建立三条独立的两端点测试网，确认端点后冻结输入；再按固定活动页分三次采集。历史 SQLite 异常发生于初始化和项目树读取之后，失败的具体数据库路径未知。
+若启动器每次使用不同的独立输入副本，改用 `schema_version: 3`。根对象保留 `inventory_sha256`，省略 `project_uuid`；每个 `captures` 项增加 `expectedProjectUuid`。启动前，按启动器相同的路径解析规则得到该次副本 `input/project` 的绝对路径，对路径字符串的 UTF-8 字节计算 SHA-256，使用 64 位小写十六进制。三个 ID 必须互不相同，并在采集前写入清单；不得从回执反填。校验回执和 ENET 内的项目身份时使用对应运行的 ID，三个回执仍须绑定同一冻结清单摘要和同一引擎。路径派生 ID 只用于区分运行副本，不认证源工程修订，也不证明各项读数来自原子的工程快照。
+
+旧的三页结构副本只验证了同板和跨板的页切换准备条件，缺少电气阳性对照。新[电气对照副本](../progress/2026-12-23-M4.1-N1B-4E-E2-OFFLINE-ELECTRICAL-CONTROLS.md)已离线核对三条独立的两端点测试网；在可核实写盘边界的宿主中，需再确认宿主能读取这些端点，并按固定活动页分三次采集。历史 SQLite 异常发生于初始化和项目树读取之后，失败的具体数据库路径未知。
 
 
 当宿主公开接口以错误返回时，页范围实验会在对应样本记录失败的步骤：工程就绪、打开文档、文档就绪、活动工程/文档回读、画布一致性、器件读取或 ENET 读取。如错误提供 `SQLITE_CANTOPEN`，同时保留该错误码，不记录原始数据库路径。运行到失败步骤即停止；记录不能确定内部数据库或故障根因，也不能覆盖宿主崩溃或未返回错误的超时。正式归档中的网表读取另有导出步骤记录。
