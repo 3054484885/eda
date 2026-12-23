@@ -16,12 +16,26 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator, FormatChecker
+
 
 SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 REQUIRED_ARTIFACTS = {"manifest", "inventory", "schematic_page", "pcb_page", "enet"}
 REQUIRED_COVERAGE = REQUIRED_ARTIFACTS | {"simulation_file", "hierarchy_block"}
 ALLOWED_ARTIFACTS = REQUIRED_COVERAGE
 REQUIRED_CHECKS = {"pin_net", "pin_pad", "drc"}
+SCHEMA_PATH = Path(__file__).resolve().parents[1] / "knowledge" / "schemas" / "m41-e5-independent-readback-v3.schema.json"
+
+
+def _schema_errors(receipt: Any) -> list[str]:
+    try:
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema, format_checker=FormatChecker())
+        errors = sorted(validator.iter_errors(receipt), key=lambda item: (tuple(str(x) for x in item.absolute_path), item.message))
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        return [f"schema-unavailable:{type(exc).__name__}"]
+    return ["schema-invalid:" + "/".join(str(x) for x in error.absolute_path) + ":" + error.validator for error in errors]
 
 
 def _text(value: Any) -> bool:
@@ -52,6 +66,7 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
     blockers: list[str] = []
     if not isinstance(receipt, dict):
         return {"schema_version": 1, "state": "blocked", "blockers": ["receipt-not-object"]}
+    blockers.extend(_schema_errors(receipt))
 
     _block(blockers, "schema-version", receipt.get("schema_version") == 3)
     for key in ("run_id", "snapshot_id", "project_uuid"):
@@ -220,6 +235,10 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
 
     coverage = receipt.get("coverage_matrix")
     covered: set[str] = set()
+    artifact_counts = {
+        row.get("kind"): (row.get("expected_count"), row.get("observed_count"))
+        for row in artifacts if isinstance(row, dict) and _text(row.get("kind"))
+    } if isinstance(artifacts, list) else {}
     if not isinstance(coverage, list):
         blockers.append("missing-coverage-matrix")
     else:
@@ -245,6 +264,9 @@ def validate(receipt: Any, *, trusted_authority_verifiers: set[str] | None = Non
             _block(blockers, f"coverage-{kind}-run-mismatch", row.get("run_id") == launch_by_role.get("reader", {}).get("run_id"))
             _block(blockers, f"coverage-{kind}-missing-enumerator", _text(row.get("enumerator_id")))
             _block(blockers, f"coverage-{kind}-inventory-evidence-missing", _text(row.get("inventory_evidence_id")))
+            if kind in artifact_counts:
+                artifact_expected, artifact_observed = artifact_counts[kind]
+                _block(blockers, f"coverage-{kind}-artifact-count-mismatch", type(expected) is int and type(observed) is int and type(artifact_expected) is int and type(artifact_observed) is int and expected == artifact_expected and observed == artifact_observed)
         for kind in sorted(REQUIRED_COVERAGE - covered):
             blockers.append(f"missing-coverage-kind:{kind}")
 

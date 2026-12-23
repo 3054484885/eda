@@ -49,6 +49,18 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         self.assertEqual(result["state"], "accepted")
         self.assertFalse(result["engineering_verified"])
 
+    def test_canonical_json_schema_is_used_by_validator(self):
+        value = receipt()
+        del value["lineage"]["saved_root_sha256"]
+        result = validate(value)
+        self.assertTrue(any(blocker.startswith("schema-invalid:lineage") for blocker in result["blockers"]))
+
+    def test_schema_blocks_unsupported_artifact_before_semantic_checks(self):
+        value = receipt()
+        value["artifact_comparisons"][0]["kind"] = "unsupported_kind"
+        result = validate(value)
+        self.assertTrue(any(blocker.startswith("schema-invalid:artifact_comparisons") for blocker in result["blockers"]))
+
     def test_self_declared_verifier_is_not_trusted_by_default(self):
         self.assertIn("revision-witness-not-verified", validate(receipt())["blockers"])
 
@@ -137,6 +149,12 @@ class E5IndependentReadbackContractTests(unittest.TestCase):
         value = receipt()
         value["artifact_comparisons"][0]["expected_identity_set_sha256"] = "d" * 64
         self.assertIn("artifact-manifest-expected-set-does-not-match-items", validate(value)["blockers"])
+
+    def test_coverage_counts_must_match_artifact_item_counts(self):
+        value = receipt()
+        row = next(x for x in value["coverage_matrix"] if x["kind"] == "manifest")
+        row["expected_count"] = row["observed_count"] = 2
+        self.assertIn("coverage-manifest-artifact-count-mismatch", validate(value)["blockers"])
 
     def test_unknown_artifact_type_is_rejected(self):
         value = receipt()

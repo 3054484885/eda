@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:m41-e5-independent-readback:v3",
+  "title": "M4.1 E5 independent readback receipt projection v3",
+  "description": "Structural contract only. It does not authenticate receipt producers, recompute payload digests, prove project completeness, or certify engineering correctness. Cross-record relations are enforced by validate_e5_independent_readback.py.",
+  "type": "object",
+  "required": ["schema_version", "run_id", "snapshot_id", "project_uuid", "root_sha256", "lineage", "launches", "save_close", "independent_reopen", "artifact_comparisons", "coverage_matrix", "revision_witness", "checks"],
+  "properties": {
+    "schema_version": {"const": 3},
+    "run_id": {"type": "string", "minLength": 1},
+    "snapshot_id": {"type": "string", "minLength": 1},
+    "project_uuid": {"type": "string", "minLength": 1},
+    "root_sha256": {"$ref": "#/$defs/sha256"},
+    "lineage": {
+      "type": "object",
+      "required": ["saved_snapshot_id", "saved_root_sha256", "saved_inventory_sha256", "reopen_copy_snapshot_id", "reopen_copy_root_sha256", "reopen_copy_inventory_sha256", "copy_evidence_id"],
+      "properties": {
+        "saved_snapshot_id": {"type": "string", "minLength": 1},
+        "saved_root_sha256": {"$ref": "#/$defs/sha256"},
+        "saved_inventory_sha256": {"$ref": "#/$defs/sha256"},
+        "reopen_copy_snapshot_id": {"type": "string", "minLength": 1},
+        "reopen_copy_root_sha256": {"$ref": "#/$defs/sha256"},
+        "reopen_copy_inventory_sha256": {"$ref": "#/$defs/sha256"},
+        "copy_evidence_id": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "launches": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["role", "run_id", "snapshot_id", "root_sha256", "project_uuid", "process_identity", "started_at", "exit_state"],
+        "properties": {
+          "role": {"enum": ["writer", "reader"]},
+          "run_id": {"type": "string", "minLength": 1},
+          "snapshot_id": {"type": "string", "minLength": 1},
+          "root_sha256": {"$ref": "#/$defs/sha256"},
+          "project_uuid": {"type": "string", "minLength": 1},
+          "process_identity": {"$ref": "#/$defs/processIdentity"},
+          "started_at": {"type": "string", "format": "date-time"},
+          "finished_at": {"type": "string", "format": "date-time"},
+          "exit_observed_at": {"type": "string", "format": "date-time"},
+          "saved_snapshot_sealed_at": {"type": "string", "format": "date-time"},
+          "exit_state": {"enum": ["confirmed-exit", "active-readback-complete"]}
+        },
+        "allOf": [
+          {"if": {"properties": {"role": {"const": "writer"}}, "required": ["role"]}, "then": {"required": ["exit_observed_at", "saved_snapshot_sealed_at"]}},
+          {"if": {"properties": {"role": {"const": "reader"}}, "required": ["role"]}, "then": {"required": ["opened_root_sha256", "opened_inventory_sha256"]}}
+        ],
+        "additionalProperties": true
+      }
+    },
+    "save_close": {
+      "type": "object",
+      "required": ["run_id", "process_identity", "save", "save_evidence_id", "persist_barrier", "persist_evidence_id", "close", "close_evidence_id", "tab_state", "tab_close_evidence_id", "possible_residual_pids"],
+      "properties": {
+        "run_id": {"type": "string", "minLength": 1},
+        "process_identity": {"$ref": "#/$defs/processIdentity"},
+        "save": {"const": "saved"}, "save_evidence_id": {"type": "string", "minLength": 1},
+        "persist_barrier": {"const": "drained"}, "persist_evidence_id": {"type": "string", "minLength": 1},
+        "close": {"const": "closed"}, "close_evidence_id": {"type": "string", "minLength": 1},
+        "tab_state": {"const": "absent"}, "tab_close_evidence_id": {"type": "string", "minLength": 1},
+        "possible_residual_pids": {"type": "array", "items": {"type": "integer", "minimum": 1}}
+      }, "additionalProperties": true
+    },
+    "independent_reopen": {
+      "type": "object",
+      "required": ["result", "independent", "original_process_identity", "process_identity", "run_id", "saved_copy_root_sha256", "saved_copy_inventory_sha256", "saved_copy_evidence_id", "saved_copy_project_uuid"],
+      "properties": {
+        "result": {"const": "reopened"}, "independent": {"const": true},
+        "original_process_identity": {"$ref": "#/$defs/processIdentity"}, "process_identity": {"$ref": "#/$defs/processIdentity"},
+        "run_id": {"type": "string", "minLength": 1},
+        "saved_copy_root_sha256": {"$ref": "#/$defs/sha256"}, "saved_copy_inventory_sha256": {"$ref": "#/$defs/sha256"},
+        "saved_copy_evidence_id": {"type": "string", "minLength": 1}, "saved_copy_project_uuid": {"type": "string", "minLength": 1}
+      }, "additionalProperties": true
+    },
+    "artifact_comparisons": {"type": "array", "minItems": 7, "items": {"$ref": "#/$defs/artifact"}, "allOf": [{"contains": {"properties": {"kind": {"const": "manifest"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "inventory"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "schematic_page"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "pcb_page"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "simulation_file"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "hierarchy_block"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "enet"}}, "required": ["kind"]}}]},
+    "coverage_matrix": {"type": "array", "minItems": 7, "items": {"$ref": "#/$defs/coverage"}, "allOf": [{"contains": {"properties": {"kind": {"const": "manifest"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "inventory"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "schematic_page"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "pcb_page"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "simulation_file"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "hierarchy_block"}}, "required": ["kind"]}}, {"contains": {"properties": {"kind": {"const": "enet"}}, "required": ["kind"]}}]},
+    "revision_witness": {"type": "object"},
+    "checks": {
+      "type": "object",
+      "required": ["pin_net", "pin_pad", "drc"],
+      "properties": {"pin_net": {"$ref": "#/$defs/check"}, "pin_pad": {"$ref": "#/$defs/check"}, "drc": {"$ref": "#/$defs/check"}},
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "processIdentity": {"type": "object", "required": ["instance_key", "pid", "started_at"], "properties": {"instance_key": {"type": "string", "minLength": 1}, "pid": {"type": "integer", "minimum": 1}, "started_at": {"type": "string", "format": "date-time"}}, "additionalProperties": true},
+    "artifact": {
+      "type": "object", "required": ["kind", "state", "original_sha256", "reopened_sha256", "locator", "evidence_id", "run_id", "snapshot_id", "project_uuid", "root_sha256", "expected_count", "observed_count", "expected_identity_set_sha256", "observed_identity_set_sha256", "items"],
+      "properties": {
+        "kind": {"enum": ["manifest", "inventory", "schematic_page", "pcb_page", "simulation_file", "hierarchy_block", "enet"]},
+        "state": {"const": "equal"}, "original_sha256": {"$ref": "#/$defs/sha256"}, "reopened_sha256": {"$ref": "#/$defs/sha256"},
+        "locator": {"type": "string", "minLength": 1}, "evidence_id": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1},
+        "snapshot_id": {"type": "string", "minLength": 1}, "project_uuid": {"type": "string", "minLength": 1}, "root_sha256": {"$ref": "#/$defs/sha256"},
+        "expected_count": {"type": "integer", "minimum": 0}, "observed_count": {"type": "integer", "minimum": 0},
+        "expected_identity_set_sha256": {"$ref": "#/$defs/sha256"}, "observed_identity_set_sha256": {"$ref": "#/$defs/sha256"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/artifactItem"}}
+      }, "additionalProperties": true
+    },
+    "artifactItem": {"type": "object", "required": ["locator", "original_sha256", "reopened_sha256", "kind", "snapshot_id", "root_sha256", "project_uuid", "run_id"], "properties": {"locator": {"type": "string", "minLength": 1}, "original_sha256": {"$ref": "#/$defs/sha256"}, "reopened_sha256": {"$ref": "#/$defs/sha256"}, "kind": {"type": "string", "minLength": 1}, "snapshot_id": {"type": "string", "minLength": 1}, "root_sha256": {"$ref": "#/$defs/sha256"}, "project_uuid": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1}}, "additionalProperties": true},
+    "coverage": {"type": "object", "required": ["kind", "expected_count", "observed_count", "state", "coverage", "scope_basis", "evidence_id", "enumerator_id", "inventory_evidence_id", "scope_basis_evidence_id", "enumerated_identity_set_sha256", "matched_identity_set_sha256", "run_id", "snapshot_id", "project_uuid", "root_sha256"], "properties": {"kind": {"type": "string", "minLength": 1}, "expected_count": {"type": "integer", "minimum": 0}, "observed_count": {"type": "integer", "minimum": 0}, "state": {"const": "complete"}, "coverage": {"const": "complete"}, "scope_basis": {"type": "string", "minLength": 1}, "evidence_id": {"type": "string", "minLength": 1}, "enumerator_id": {"type": "string", "minLength": 1}, "inventory_evidence_id": {"type": "string", "minLength": 1}, "scope_basis_evidence_id": {"type": "string", "minLength": 1}, "enumerated_identity_set_sha256": {"$ref": "#/$defs/sha256"}, "matched_identity_set_sha256": {"$ref": "#/$defs/sha256"}, "run_id": {"type": "string", "minLength": 1}, "snapshot_id": {"type": "string", "minLength": 1}, "project_uuid": {"type": "string", "minLength": 1}, "root_sha256": {"$ref": "#/$defs/sha256"}}, "additionalProperties": true},
+    "check": {"type": "object", "required": ["state", "execution_state", "evidence_id", "run_id", "snapshot_id", "root_sha256", "project_uuid"], "properties": {"state": {"const": "passed"}, "execution_state": {"const": "executed"}, "evidence_id": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1}, "snapshot_id": {"type": "string", "minLength": 1}, "root_sha256": {"$ref": "#/$defs/sha256"}, "project_uuid": {"type": "string", "minLength": 1}}, "additionalProperties": true}
+  },
+  "additionalProperties": true
+}
