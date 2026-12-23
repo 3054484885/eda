@@ -39,6 +39,7 @@ if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode ca
 
 if(($CapturePageSource -or $CaptureEnet) -and !$ArchiveOnly){throw 'Page source and ENET capture require ArchiveOnly'}
 if($ExpectedCaptureProjectUuid -and !$CaptureEnet){throw 'Expected capture identity requires CaptureEnet'}
+if($CaptureEnet -and !$PreflightOnly -and !$ExpectedCaptureProjectUuid){throw 'CaptureEnet execution requires the preflight project identity pin'}
 
 if($ObserveProjectTree -and !$scopeControl){throw 'Project tree observation requires two pinned scope-control pages'}
 

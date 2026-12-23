@@ -61,7 +61,7 @@ node adapters/jlceda/enet-scope-experiment.mjs 'D:\验收目录\marker-manifest.
 
 真实宿主采集用 `schema_version: 2`：沿用独立记录的 `pages`，根对象增加冻结工程的 `project_uuid` 和 `inventory_sha256`，每个 `captures` 项改为 `{"activePage":"实际页UUID","receiptFile":"本次运行目录/supervisor-result.json"}`。三个回执应来自同一冻结工程、同一宿主版本的不同运行；回执所在目录需保留同次 `project-archive.epro2` 和 `project-netlist.enet`。命令核对两份工件的长度和摘要，以及回执中的工程、板、页和运行标识。`input_binding: receipt-byte-match` 仅表示输入字节与所给回执吻合，不能证明回执未被伪造、导出是原子的或工程修订已获认证。`schema_version: 1` 仍可用于测试外部 ENET 输入，输出会标注 `caller-input`。
 
-若启动器每次使用不同的独立输入副本，改用 `schema_version: 3`。根对象保留 `inventory_sha256`，省略 `project_uuid`；每个 `captures` 项增加 `expectedProjectUuid`。在执行采集的机器和工作树中，以各次采集相同的 `RunName` 跑 `-ArchiveOnly -CaptureEnet -PreflightOnly`，将输出的 `expected_project_uuid` 写入清单的对应 `expectedProjectUuid`。三个 ID 必须互不相同，不能由事后回执反填。实际采集传 `-ExpectedCaptureProjectUuid` 使用这个预先固定的值；换目录或改运行名导致 ID 不匹配时，启动器在创建目录和打开宿主前拒绝。将既有回执搬到别处回放时，保留原先固定的 ID，只调整 `receiptFile`。校验回执和 ENET 内的项目身份时使用对应运行的 ID，三个回执仍须绑定同一冻结清单摘要和同一引擎。路径派生 ID 只用于区分运行副本，不认证源工程修订，也不证明各项读数来自原子的工程快照。
+若启动器每次使用不同的独立输入副本，改用 `schema_version: 3`。根对象保留 `inventory_sha256`，省略 `project_uuid`；每个 `captures` 项增加 `expectedProjectUuid`。在执行采集的机器和工作树中，以各次采集相同的 `RunName` 跑 `-ArchiveOnly -CaptureEnet -PreflightOnly`，将输出的 `expected_project_uuid` 写入清单的对应 `expectedProjectUuid`。三个 ID 必须互不相同，不能由事后回执反填。实际采集必须传 `-ExpectedCaptureProjectUuid` 使用这个预先固定的值；缺少参数或换目录、改运行名导致 ID 不匹配时，启动器在创建目录和打开宿主前拒绝。将既有回执搬到别处回放时，保留原先固定的 ID，只调整 `receiptFile`。校验回执和 ENET 内的项目身份时使用对应运行的 ID，三个回执仍须绑定同一冻结清单摘要和同一引擎。路径派生 ID 只用于区分运行副本，不认证源工程修订，也不证明各项读数来自原子的工程快照。
 
 旧的三页结构副本只验证了同板和跨板的页切换准备条件，缺少电气阳性对照。新[电气对照副本](../progress/2026-12-23-M4.1-N1B-4E-E2-OFFLINE-ELECTRICAL-CONTROLS.md)已离线核对三条独立的两端点测试网；在可核实写盘边界的宿主中，需再确认宿主能读取这些端点，并按固定活动页分三次采集。历史 SQLite 异常发生于初始化和项目树读取之后，失败的具体数据库路径未知。
 
