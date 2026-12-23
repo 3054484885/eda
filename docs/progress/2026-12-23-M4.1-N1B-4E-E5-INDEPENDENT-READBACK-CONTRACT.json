@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-INDEPENDENT-READBACK-CONTRACT",
+  "date": "2026-12-23",
+  "title": "E5 独立回读合同的失败关闭校验",
+  "status": "in_progress",
+  "scope": "离线定义与校验保存、关闭、独立新进程重开、逐工件比较、覆盖矩阵、修订见证、pin-net、pin-pad 与 DRC 的 E5 receipt。没有启动嘉立创或把合同样例当真实工程验收。",
+  "work_completed": [
+    "新增 scripts/validate_e5_independent_readback.py，对未来 E5 receipt 的 run/snapshot/project/root 身份、save/close、独立进程、五类核心工件、覆盖、revision witness 及三项工程检查执行失败关闭。",
+    "新增四个反例测试。缺少 PCB 或覆盖、非独立重开、DRC 未执行、caller 见证均保持 blocked。完整形状仅得到 contract accepted，engineering_verified 仍为 false。"
+  ],
+  "problems": [
+    "现有三页真实采集没有保存关闭后独立新进程重开回执，也没有可以独立核验的 pin-net、pin-pad 与 DRC 结果。",
+    "活动板观察不能替代完整 PCB/原理图覆盖，sidecar 自报 revision 或工程通过不能作为权威见证。"
+  ],
+  "solutions": [
+    "把 E5 作为版本化 JSON receipt contract，要求五类核心工件和完整覆盖分别出现，缺失字段不得折算为零或成功。",
+    "将合同接受与工程验证分离。即使字段齐全，校验器仍输出 engineering_verified=false，等待可信宿主与独立 verifier。"
+  ],
+  "validation": [
+    "在加载 scripts/project-env.ps1 的 D 盘环境中运行 python -m unittest tests.test_validate_e5_independent_readback -v，4/4 通过。",
+    "测试临时数据仅驻留 D:\\eda agent\\.runtime，未启动嘉立创、未读取或写入用户工程。"
+  ],
+  "remaining_limits": [
+    "合同校验器不认证宿主进程、不读取 EPRJ3、不建立 revision authority，也不执行 pin/net、pin/pad 或 DRC。",
+    "真实 E5 仍 blocked，必须取得同次保存、关闭、独立重开和逐工件证据后才能填入 receipt。"
+  ],
+  "research_basis": [
+    "沿用 M4.1 证据合同对 observed、unknown、unsupported 和 blocked 的区分。这是工程合同治理，不是论文复现或准确率实验。",
+    "DocEDA 的分层证据思想用于区分工件与定位，BEIR 的分母纪律用于拒绝缺失分母，未据此宣称 EDA 或 AI 正确性。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/validate_e5_independent_readback.py",
+    "tests/test_validate_e5_independent_readback.py"
+  ],
+  "next_goals": [
+    "把校验器接入真实 E5 receipt 生成器，先验证同一 run/snapshot/root 绑定。",
+    "取得真实 save-close-reopen 与 pin-net/pin-pad/DRC 证据后，再运行本合同并维持 A1 blocked 直到独立 verifier 通过。"
+  ]
+}
