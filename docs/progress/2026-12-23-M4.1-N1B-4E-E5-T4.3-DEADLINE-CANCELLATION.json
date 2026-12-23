@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T4.3-DEADLINE-CANCELLATION",
+  "title": "E5 共享截止时间与取消信号",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "为 E5 writer、进程退出、快照封存和 reader 步骤增加单一绝对截止时间，并向端口提供 AbortSignal。本节点仍为可取消合作型回调合同，不证明 Job Object 已终止进程树。",
+  "work_completed": [
+    "E5 supervisor 为所有串行操作共享一个绝对截止时间，防止每一步重置完整阶段预算。",
+    "每一步调用接收 AbortSignal，步骤超时时触发中止信号并立即 fail-closed，不进入依赖后续步骤。",
+    "新增 writer 超时及后续 reader 步骤超时测试，确认信号触发、reader-copy 不被调用；定向 9 项与适配器全量 936 项测试通过。"
+  ],
+  "problems": [
+    "AbortSignal 是合作型通知，不能强制终止忽略信号的 EDA/Electron 子进程。",
+    "supervisor 仍接受调用方 ports 与 verified 字段，缺少可信 Job owner 与回执来源认证。",
+    "GitHub SSH 公钥仍未授权，无法推送阶段记录。"
+  ],
+  "solutions": [
+    "以共享绝对截止时间减少超时预算漂移，并把取消状态传给后续可信实现。",
+    "保留 E5 reader gate 与 engineering_verified=false；实际 Job Object 进程树收敛仍作为后续工作，不把 AbortSignal 当作其替代。"
+  ],
+  "next_goals": [
+    "构建 supervisor 内部可信 Job owner/launcher，取消后验证真实进程树清零，而非接受调用方字段。",
+    "接通真实 typed host save/close 与完整 EPRJ3 快照封存。",
+    "在隔离工程串行执行独立 reader，并核查完整 artifact、pin-net、pin-pad 和 DRC。",
+    "重新尝试 GitHub 发布并核验远端提交。"
+  ],
+  "validation": [
+    "在 D 盘项目环境中 npm --prefix adapters\\\\jlceda test：936 passed、0 failed、0 skipped；TypeScript 构建成功。",
+    "node --test adapters\\\\jlceda\\\\test\\\\owned-e5-supervisor.test.mjs：9 passed、0 failed；包含共享总截止时间和 AbortSignal 负例。",
+    "stage_feedback.py render/check：本阶段报告完成渲染及全库结构检查。",
+    "没有启动嘉立创 EDA 或 LIMENGPC writer/reader；验证不涵盖真实 EDA 生命周期、操作系统级进程终止或设计正确性。"
+  ],
+  "remaining_limits": [
+    "忽略 AbortSignal 的端口仍可能持续运行，Supervisor 返回 blocked 不等于子进程退出。",
+    "进程身份和零残留见证仍来自注入式调用方，不能认证来源。",
+    "未完成保存持久化屏障、完整工程封存、新鲜 reader 工程回读和 E5 电气/DRC核验。",
+    "GitHub 远端 push 仍失败。",
+    "既有 CLI isolation static audit Markdown 保持未提交且未纳入本工作包。"
+  ],
+  "research_basis": [
+    "M4.1 E5 两进程合同要求串行进程生命周期和失败闭合。共享截止时间与 AbortSignal 是工程实现选择，不能证明 OS 进程退出。",
+    "Windows Job Object 证据仍需要独立启动和进程树清零观测。所列五篇论文不证明宿主生命周期或 EDA 工程正确性。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-supervisor.ts",
+    "adapters/jlceda/test/owned-e5-supervisor.test.mjs"
+  ]
+}

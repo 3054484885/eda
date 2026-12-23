@@ -78,9 +78,17 @@ test('missing ports block before the writer launches',async()=>{
 });
 
 test('writer timeout or invalid supervisor deadline blocks before reader',async()=>{
- const f=fixture();f.ports.runWriter=()=>new Promise(()=>{});
+ const f=fixture();let observedSignal;f.ports.runWriter=signal=>{observedSignal=signal;return new Promise(()=>{});};
  const r=await runOwnedE5Supervisor(f.ports,20);
  assert.equal(r.state,'blocked');assert.equal(r.reader_started,false);assert.match(r.error,/writer timed out/);
+ assert.equal(observedSignal.aborted,true);
  const bad=fixture(),invalid=await runOwnedE5Supervisor(bad.ports,0);
  assert.equal(invalid.state,'blocked');assert.deepEqual(bad.calls,[]);
+});
+
+test('one absolute deadline is shared across sequential stages and aborts a late reader check',async()=>{
+ const f=fixture();let readerSignal;f.ports.verifyReaderProcessTreeExit=(_reader,signal)=>{readerSignal=signal;return new Promise(()=>{});};
+ const started=Date.now(),r=await runOwnedE5Supervisor(f.ports,50),elapsed=Date.now()-started;
+ assert.equal(r.state,'blocked');assert.equal(r.reader_started,true);assert.match(r.error,/reader-process-tree-exit-verification timed out/);
+ assert.equal(readerSignal.aborted,true);assert.equal(f.calls.includes('reader-copy'),false);assert.ok(elapsed<250);
 });

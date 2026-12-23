@@ -3,13 +3,13 @@
  * harness cannot authenticate its own callbacks or authorize engineering pass.
  */
 export interface E5SupervisorPorts {
-  runWriter: () => Promise<unknown>;
-  verifyWriterProcessTreeExit: (writer: unknown) => Promise<unknown>;
-  sealSavedSnapshot: (writer: unknown, processExit: unknown) => Promise<unknown>;
-  verifySnapshotSeal: (writer: unknown, processExit: unknown, seal: unknown) => Promise<unknown>;
-  runFreshReader: (seal: unknown) => Promise<unknown>;
-  verifyReaderProcessTreeExit: (reader: unknown) => Promise<unknown>;
-  verifyReaderInputCopy: (seal: unknown, reader: unknown) => Promise<unknown>;
+  runWriter: (signal: AbortSignal) => Promise<unknown>;
+  verifyWriterProcessTreeExit: (writer: unknown, signal: AbortSignal) => Promise<unknown>;
+  sealSavedSnapshot: (writer: unknown, processExit: unknown, signal: AbortSignal) => Promise<unknown>;
+  verifySnapshotSeal: (writer: unknown, processExit: unknown, seal: unknown, signal: AbortSignal) => Promise<unknown>;
+  runFreshReader: (seal: unknown, signal: AbortSignal) => Promise<unknown>;
+  verifyReaderProcessTreeExit: (reader: unknown, signal: AbortSignal) => Promise<unknown>;
+  verifyReaderInputCopy: (seal: unknown, reader: unknown, signal: AbortSignal) => Promise<unknown>;
 }
 
 const object = (value: unknown): value is Record<string, any> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -38,11 +38,15 @@ export function validateE5JobExitWitness(value: unknown, writer: Record<string, 
 export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs = 180000) {
   const report: any = {schema_version: 1, kind: 'owned-e5-supervisor-ordering', state: 'blocked', engineering_verified: false,
     reader_started: false, steps: [], evidence_trust: 'candidate-unverified'};
-  const run = async (name: string, operation: () => Promise<unknown>) => {
+  const deadline = Date.now() + timeoutMs;
+  const run = async (name: string, operation: (signal: AbortSignal) => Promise<unknown>) => {
     report.steps.push(name + '-started');
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) throw Error(name + ' timed out; outcome unknown; no replay');
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const result = await Promise.race([Promise.resolve().then(operation), new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(Error(name + ' timed out; outcome unknown; no replay')), timeoutMs);
+    const result = await Promise.race([Promise.resolve().then(() => operation(controller.signal)), new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {controller.abort(Error(name + ' timed out')); reject(Error(name + ' timed out; outcome unknown; no replay'));}, remainingMs);
     })]).finally(() => {if (timer !== undefined) clearTimeout(timer);});
     report.steps.push(name + '-returned');
     return result;
@@ -57,14 +61,14 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
         typeof report.writer.process_identity.instance_key !== 'string' || !report.writer.process_identity.instance_key.trim() ||
         typeof report.writer.run_id !== 'string' || !report.writer.run_id.trim())
       throw Error('Writer save-close candidate incomplete');
-    report.process_tree_exit = await run('writer-process-tree-exit-verification', () => ports.verifyWriterProcessTreeExit(report.writer));
+    report.process_tree_exit = await run('writer-process-tree-exit-verification', signal => ports.verifyWriterProcessTreeExit(report.writer, signal));
     if (!affirmative(report.process_tree_exit, 'verified') || report.process_tree_exit.run_id !== report.writer.run_id ||
         JSON.stringify(report.process_tree_exit.process_identity) !== JSON.stringify(report.writer.process_identity) ||
         !Array.isArray(report.process_tree_exit.residual_pids) || report.process_tree_exit.residual_pids.length !== 0 ||
         typeof report.process_tree_exit.evidence_id !== 'string' || !report.process_tree_exit.evidence_id.trim())
       throw Error('Writer process-tree exit not verified');
-    report.saved_snapshot = await run('saved-snapshot-seal', () => ports.sealSavedSnapshot(report.writer, report.process_tree_exit));
-    report.snapshot_seal = await run('saved-snapshot-seal-verification', () => ports.verifySnapshotSeal(report.writer, report.process_tree_exit, report.saved_snapshot));
+    report.saved_snapshot = await run('saved-snapshot-seal', signal => ports.sealSavedSnapshot(report.writer, report.process_tree_exit, signal));
+    report.snapshot_seal = await run('saved-snapshot-seal-verification', signal => ports.verifySnapshotSeal(report.writer, report.process_tree_exit, report.saved_snapshot, signal));
     if (report.snapshot_seal?.evidence_trust !== 'local-byte-consistency-only' || !affirmative(report.snapshot_seal, 'verified') || report.snapshot_seal.run_id !== report.writer.run_id ||
         report.snapshot_seal.engineering_verified !== false ||
         report.snapshot_seal.snapshot_id !== report.saved_snapshot?.snapshot_id || report.snapshot_seal.root_sha256 !== report.saved_snapshot?.root_sha256 ||
@@ -74,14 +78,14 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
         typeof report.snapshot_seal.evidence_id !== 'string' || !report.snapshot_seal.evidence_id.trim())
       throw Error('Saved snapshot seal not verified');
     report.reader_started = true;
-    report.reader = await run('fresh-reader', () => ports.runFreshReader(report.saved_snapshot));
-    report.reader_process_tree_exit = await run('reader-process-tree-exit-verification', () => ports.verifyReaderProcessTreeExit(report.reader));
+    report.reader = await run('fresh-reader', signal => ports.runFreshReader(report.saved_snapshot, signal));
+    report.reader_process_tree_exit = await run('reader-process-tree-exit-verification', signal => ports.verifyReaderProcessTreeExit(report.reader, signal));
     if (!affirmative(report.reader_process_tree_exit, 'verified') || report.reader_process_tree_exit.run_id !== report.reader?.run_id ||
         JSON.stringify(report.reader_process_tree_exit.process_identity) !== JSON.stringify(report.reader?.process_identity) ||
         !Array.isArray(report.reader_process_tree_exit.residual_pids) || report.reader_process_tree_exit.residual_pids.length !== 0 ||
         typeof report.reader_process_tree_exit.evidence_id !== 'string' || !report.reader_process_tree_exit.evidence_id.trim())
       throw Error('Reader process-tree exit not verified');
-    report.reader_copy = await run('reader-copy-verification', () => ports.verifyReaderInputCopy(report.saved_snapshot, report.reader));
+    report.reader_copy = await run('reader-copy-verification', signal => ports.verifyReaderInputCopy(report.saved_snapshot, report.reader, signal));
     if (!affirmative(report.reader_copy, 'verified') || report.reader_copy.snapshot_id !== report.saved_snapshot.snapshot_id ||
         report.reader_copy.root_sha256 !== report.saved_snapshot.root_sha256 || !object(report.reader) || report.reader.state !== 'readback-captured' ||
         report.reader.snapshot_id !== report.saved_snapshot.snapshot_id || report.reader.root_sha256 !== report.saved_snapshot.root_sha256 ||
