@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-TWO-BOARD-PREFLIGHT",
+  "title": "两个板的活动页证据采集预检",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "使用冻结 RA6E2 和已固定的 4.1.128 私有引擎，对两个不同板的两张原理图做一次不启动宿主的项目树观测预检。",
+  "work_completed": ["使用 -ObserveProjectTree -PreflightOnly 校验两张页各自唯一的板和原理图归属，逐页核对源文件摘要，与完整源文件和原始清单交叉核对。"],
+  "problems": ["现有样板只提供两个板各一张绑定原理图；即使两页都能切换，也不能区分当前页与当前板。", "当前会话的 Get-VM 仍被拒绝，未取得可以审计宿主写盘边界的隔离环境。"],
+  "solutions": ["将两板页识别和三页可辨识实验分开。后者必须在同一个板上有两页，另一板有一页，每页各有固定的两个端点与独有网。"],
+  "validation": ["预检返回 offline-enet-context-preflight-only，源文件 21 个，两个板和两张原理图绑定，潜在并发宿主 0，host_started=false，engineering_verified=false。没有创建运行目录，未启动或接管桌面嘉立创。"],
+  "remaining_limits": ["本次只验证冻结输入、引擎身份和静态页面绑定。未观察实际工程树、活动页切换、三次 ENET 捕获、同修订见证或保存关闭独立重开。", "不进入目标工程或标记 A1 通过。"],
+  "next_goals": ["取得有权限的 D 盘隔离宿主后，用三页专用验收副本执行真实范围采集；然后完成冻结源的全页采集、修订见证和独立重开，再判定 A1。"],
+  "research_basis": ["采用独立阳性对照、固定输入与显式覆盖记录；本节点为接口预检，不是论文复现。"],
+  "architecture_refs": ["docs/architecture/m4.1-n1b-4e-execution-plan.md"],
+  "evidence_refs": ["scripts/run-scoped-host-export.ps1", "docs/progress/2026-12-23-M4.1-N1B-4E-E2-SCOPE-MATRIX.md", "docs/progress/2026-12-23-M4.1-N1B-4E-HOST-ACCEPTANCE-GATE.md"]
+}
