@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T4.1-REMOTE-PATHS-ONLY-IDENTITY",
+  "title": "LIMENGPC paths-only 新进程身份链验证",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "在 LIMENGPC 的既有 D 盘隔离运行时运行 4.1.128 paths-only Electron 进程，验证 E5 Job Object runner 与真实宿主回执 PID 的候选绑定。保持不加载厂商引擎、不初始化 EDA 数据、不打开工程；不宣称真实 E5 writer/reader 回读通过。",
+  "work_completed": [
+    "收紧 E5 launcher，要求显式 D 盘工作目录与应用数据环境，环境目录须为 canonical 且位于该次运行根目录内，并拒绝 NODE_OPTIONS/NODE_PATH/ELECTRON_RUN_AS_NODE 注入。",
+    "host-child launcher 在启动前拒绝已存在的回执路径，要求回执位于运行根目录下，按 paths-only 与已启动 host 两种模式分别检查回执字段和固定引擎 SHA-256，并强制核对目标可执行文件 SHA-256。",
+    "在 LIMENGPC 上通过 SSH 使用既有 D 盘 4.1.128 隔离 runtime 执行 paths-only 探测。Job runner PID 32404，EDA 子进程 PID 49780，host 回执 PID 与 Job root PID 相等；runner SHA-256 为 3b00340b8f1cc1f1c576fd52f3811907b388c1e5e5f548a546725183ae88b894，目标可执行文件 SHA-256 为 2093e35d77eab5b10e05f507fc5822de8893c30f8457a22c81793afbf068a3e5，回执字节 SHA-256 为 70728e0d39d9045d37264c93c1d145c4a4b9f4488f7d57082e77b8957d31086a。",
+    "真实 paths-only 回执显示 status=probe-operations-returned，vendor_engine_loaded=false，data_directory_initialized=false，host_started=false，project_opened=false，daemon_used=false。launcher 输出 host-process-bound-candidate 且 engineering_verified=false。",
+    "LIMENGPC 临时 runner、launcher、脚本和唯一运行目录已清理；复查临时文件均不存在，匹配 lceda/easyeda/electron 进程计数为 0。",
+    "适配器 Node 全量测试 934 passed、0 failed、0 skipped；launcher 定向测试 6 项通过；native Windows runner 烟测 4 项通过。"
+  ],
+  "problems": [
+    "paths-only 只证明真实 Electron 进程的路径回读及候选 PID 绑定，不初始化官方 host、没有打开工程，也未运行 E5 writer 保存关闭或 fresh reader。",
+    "Job receipt 与 host receipt 仍以普通 stdout/文件传递。PID、创建时间、SHA 和文件边界校验降低错配风险，但不构成认证 IPC 或不可伪造的操作系统来源证明。",
+    "E5 supervisor 尚未接入 launcher，renderer 与完整 Job 进程树关系、reader 退出门禁及真实模块逐脚逐网复验仍未完成。",
+    "GitHub push 仍被 SSH publickey authentication 拒绝，本次及前次提交只在本地分支。"
+  ],
+  "solutions": [
+    "使用用户已退出的 LIMENGPC 隔离运行时和 D 盘专用临时目录，限定为不初始化 vendor/data/project 的 paths-only 模式。",
+    "仅传输本次 runner 与 launcher JS 到既有隔离工作树，按项目环境脚本启动 Node，检查真实 receipt 与 Job root PID 后删除临时副本。",
+    "加强显式运行根目录和环境路径约束、receipt fresh-path 检查及分模式回执合同，未知状态继续保持 candidate-unverified。",
+    "保持 E5 supervisor 的 reader gate 未变，不根据 paths-only 结果标记 engineering verified。"
+  ],
+  "next_goals": [
+    "把可信 Job owner 集成进 E5 supervisor，避免由调用方回调或普通文件自行声明验证通过。",
+    "验证 vendor host-offline 初始化与 renderer 生命周期如何受 Job 管理，先证明进程身份和窗口可控，再决定是否进行真实隔离 writer 测试。",
+    "分别为 writer 与 reader 建立退出和超时闭环，保存完整 EPRJ3 快照并在独立 reader 中按 M4.1 计划逐对象、逐脚逐网核对。",
+    "完成公开范围审查后推送本地提交，并核对远端提交；SSH 公钥认证恢复前如实保留未发布状态。"
+  ],
+  "validation": [
+    "D 盘 no-profile PowerShell 加载 scripts/project-env.ps1 后执行适配器 npm test，934 passed、0 failed、0 skipped，约 84.0 秒。",
+    "node --test adapters\\jlceda\\test\\owned-e5-job-launcher.test.mjs：6 passed、0 failed。",
+    "npm --prefix adapters\\jlceda run test:e5-job-runner：4 项原生 Windows 烟测通过，含父进程先退后代仍运行以及缺失可执行文件失败关闭。",
+    "LIMENGPC paths-only 候选观察：root PID 49780；receipt status 与路径合同匹配；vendor_engine_loaded=false、data_directory_initialized=false、host_started=false、project_opened=false、daemon_used=false；PID、runner/target hash 与回执 hash 如 work_completed 记录。",
+    "验证范围是本机测试与 LIMENGPC 隔离 paths-only 进程，不是完整 EDA host 初始化、EPRJ3 写入、板级验证或工业认证。"
+  ],
+  "remaining_limits": [
+    "本节点没有触碰用户工程，也没有拿到任何真实 E5 board/project readback。",
+    "路径探测未加载嘉立创 host engine，不能证明 Electron renderer 与业务 host 归属于同一受控 Job。",
+    "文件回执边界核验存在普通文件 IPC 的信任限制，不能作为单独的 supervisor 授权证据。",
+    "reader 仍须在 writer 进程树完整收敛和完整项目快照封存之后才可能运行；当前未接入。",
+    "GitHub 远端没有本轮 commit，SSH push 报 Permission denied (publickey)。"
+  ],
+  "research_basis": [
+    "M4.1 计划要求独立新鲜进程、保存关闭、快照封存和逐脚逐网 fresh readback。paths-only 仅验证其中的运行时身份探测前置部分。",
+    "Windows Job Object 是平台进程治理工程机制，不是 DocEDA、MuaLLM、BEIR、Lost in the Middle 或 Hardware Descriptions 论文的实验结论。",
+    "论文未用于证明本次 EDA 设计正确性或 host 进程身份；本节点没有运行检索或电路实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/native/e5_job_runner.cpp",
+    "adapters/jlceda/src/owned-e5-job-launcher.ts",
+    "adapters/jlceda/test/owned-e5-job-launcher.test.mjs",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E5-T4-JOB-OBJECT-RUNNER.json"
+  ]
+}

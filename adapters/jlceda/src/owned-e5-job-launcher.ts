@@ -25,9 +25,12 @@ export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: nu
 export function validateE5HostReceiptAgainstJob(value: unknown, job: Record<string, unknown>, expectedMode: string): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const host=value as Record<string,unknown>;
-  return host.schema_version===1 && host.kind==='owned-host-startup-probe' && host.status==='probe-operations-returned' &&
-    host.pid===job.root_pid && host.mode===expectedMode && host.engine_sha256!==undefined &&
-    host.host_observation!==null && typeof host.host_observation==='object' &&
+  if(host.schema_version!==1||host.kind!=='owned-host-startup-probe'||host.status!=='probe-operations-returned'||
+    host.pid!==job.root_pid||host.mode!==expectedMode||typeof host.engine_sha256!=='string'||! /^[a-f0-9]{64}$/.test(host.engine_sha256))return false;
+  if(expectedMode==='paths-only')return host.path_probe_scope==='configured-process-and-electron-paths-only'&&
+    host.vendor_engine_loaded===false&&host.data_directory_initialized===false&&host.host_started===false&&
+    host.project_opened===false&&host.daemon_used===false;
+  return host.host_started===true&&host.host_observation!==null&&typeof host.host_observation==='object'&&
     (host.host_observation as Record<string,unknown>).active_after_dispose===false;
 }
 
@@ -71,17 +74,42 @@ const digestFile = async (file: string) => crypto.createHash('sha256').update(aw
 /** Launches only the pinned native helper and retains stdout as raw evidence.
  * Direct-child capture binds transport to Node's spawn handle. It does not
  * authenticate OS Job internals, renderer identity, or EDA behavior. */
-export async function runOwnedE5JobChild(options: {runnerPath: string; executablePath: string; args?: string[]; timeoutMs?: number}): Promise<OwnedE5JobResult> {
+export async function runOwnedE5JobChild(options: {runnerPath: string; executablePath: string; args?: string[]; cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number}): Promise<OwnedE5JobResult> {
   const timeoutMs = options.timeoutMs ?? 200000;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 210000) throw Error('E5 job timeout invalid');
-  const runnerPath = path.resolve(options.runnerPath), executablePath = path.resolve(options.executablePath);
-  if (!path.isAbsolute(runnerPath) || !path.isAbsolute(executablePath) || process.platform !== 'win32') throw Error('E5 native runner requires absolute Windows paths');
+  const runnerPath = path.resolve(options.runnerPath);
+  let executablePath = path.resolve(options.executablePath);
+  if (!path.isAbsolute(options.runnerPath)||!path.isAbsolute(options.executablePath)||!/^D:\\/i.test(runnerPath)||! /^[A-Z]:\\/i.test(executablePath)||process.platform!=='win32')
+    throw Error('E5 native runner requires D: and child requires a local absolute Windows path');
+  if(await realpath(runnerPath)!==runnerPath)throw Error('E5 native runner must be a canonical D: file');
+  executablePath=await realpath(executablePath);
+  if(!/^[A-Z]:\\/i.test(executablePath))throw Error('E5 child executable must resolve to a local Windows path');
+  const runnerStat=await lstat(runnerPath),executableStat=await lstat(executablePath);
+  if(!runnerStat.isFile()||runnerStat.isSymbolicLink()||runnerStat.nlink!==1||!executableStat.isFile()||executableStat.isSymbolicLink()||executableStat.nlink<1)
+    throw Error('E5 executable file boundary invalid');
+  if (options.cwd !== undefined) {
+    const cwd=path.resolve(options.cwd);
+    if(!/^D:\\/i.test(cwd)||await realpath(cwd)!==cwd||!(await fs.stat(cwd)).isDirectory())throw Error('E5 child working directory must be an existing canonical D: directory');
+  }
+  if(options.env!==undefined){
+    if(!options.cwd||typeof options.env!=='object'||options.env===null||Object.entries(options.env).some(([key,value])=>typeof value!=='string'||/^(?:NODE_OPTIONS|NODE_PATH|ELECTRON_RUN_AS_NODE)$/i.test(key)))
+      throw Error('E5 child environment is invalid or contains a Node/Electron injection switch');
+    const cwd=path.resolve(options.cwd);
+    for(const name of ['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TEMP','TMP','TMPDIR']){
+      const value=options.env[name];
+      if(!value||!/^D:\\/i.test(path.resolve(value)))throw Error('E5 child environment path must be explicit on D:');
+      const resolved=path.resolve(value),relative=path.relative(cwd,resolved);
+      if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)||await realpath(resolved)!==resolved||!(await fs.stat(resolved)).isDirectory())
+        throw Error('E5 child environment path must be a canonical directory contained by its D: cwd');
+    }
+  }
   const runnerSha = await digestFile(runnerPath);
   if (runnerSha !== E5_JOB_RUNNER_SHA256) throw Error('Pinned E5 native runner identity mismatch');
   if (!Array.isArray(options.args) || options.args.length > 64 || options.args.some(a => typeof a !== 'string' || a.includes('\0'))) throw Error('E5 child argument list invalid');
 
   return await new Promise(resolve => {
-    const child = spawn(runnerPath, [executablePath, ...(options.args ?? [])], {shell:false, windowsHide:true, stdio:['pipe','pipe','pipe']});
+    const child = spawn(runnerPath, [executablePath, ...(options.args ?? [])], {shell:false, windowsHide:true,
+      ...(options.cwd?{cwd:path.resolve(options.cwd)}:{}),...(options.env?{env:options.env}:{}),stdio:['pipe','pipe','pipe']});
     const stdout: Buffer[] = [], stderr: Buffer[] = [];
     let stdoutBytes = 0, stderrBytes = 0, overflow = false, settled = false, timedOut = false, identityCheckStarted = false, identityVerified = false;
     let resultIdentityError: string | undefined;
@@ -133,14 +161,24 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
 /** Runs one fixed host executable under the Job Object runner, then binds the
  * host's on-disk bridge receipt PID to the exact Job root PID. The result stays
  * candidate-only and does not certify tab, snapshot, revision, or EDA semantics. */
-export async function runOwnedE5HostChild(options: {runnerPath:string; executablePath:string; args?:string[]; hostReceiptPath:string; expectedMode:string; timeoutMs?:number}) {
+export async function runOwnedE5HostChild(options: {runnerPath:string; executablePath:string; expectedExecutableSha256:string; args?:string[]; cwd?:string; env?:NodeJS.ProcessEnv; hostReceiptPath:string; expectedMode:string; timeoutMs?:number}) {
+  if(!path.isAbsolute(options.hostReceiptPath))throw Error('Absolute host receipt path required');
+  if(!options.cwd||!options.env)throw Error('E5 host launch requires an explicit isolated D: cwd and environment');
+  if(!/^[a-f0-9]{64}$/.test(options.expectedExecutableSha256)||await digestFile(options.executablePath)!==options.expectedExecutableSha256)
+    throw Error('E5 host executable SHA-256 mismatch');
+  const receiptPath=path.resolve(options.hostReceiptPath), parent=path.dirname(receiptPath);
+  if(!/^D:\\/i.test(receiptPath)||await realpath(parent)!==parent)throw Error('Canonical D: host receipt parent required');
+  const receiptRelative=path.relative(path.resolve(options.cwd!),parent);
+  if(receiptRelative==='..'||receiptRelative.startsWith('..'+path.sep)||path.isAbsolute(receiptRelative))throw Error('Host receipt must remain inside the owned E5 run directory');
+  try { await lstat(receiptPath); throw Error('Fresh host receipt path required'); }
+  catch(error) { if(error instanceof Error&&error.message==='Fresh host receipt path required')throw error; if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error; }
   const job=await runOwnedE5JobChild(options);
   const result:{state:'blocked'|'host-process-bound-candidate';engineering_verified:false;evidence_trust:string;job:OwnedE5JobResult;host_receipt?:Record<string,unknown>;host_receipt_sha256?:string;error?:string}=
     {state:'blocked',engineering_verified:false,evidence_trust:'candidate-unverified',job};
   if(job.state!=='candidate'||!job.receipt){result.error=job.error??'Job runner did not return a candidate';return result;}
   try {
-    const file=path.resolve(options.hostReceiptPath);
-    if(!/^D:\\/i.test(file)||await realpath(file)!==file)throw Error('Canonical D: host receipt required');
+    const file=receiptPath;
+    if(await realpath(file)!==file)throw Error('Canonical D: host receipt required');
     const stat=await lstat(file);
     if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<2||stat.size>2*1024*1024)throw Error('Host receipt file boundary invalid');
     const bytes=await fs.readFile(file);
