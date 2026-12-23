@@ -5,13 +5,13 @@ const {runOwnedE5Supervisor}=createRequire(import.meta.url)('../build/owned-e5-s
 
 function fixture(){
  const calls=[],root='a'.repeat(64),writer={state:'tab-closed-process-exit-pending',fresh_process_verified:false,run_id:'writer-run',process_identity:{pid:111,instance_key:'writer-instance'}};
- const saved={state:'sealed',snapshot_id:'saved-snapshot',root_sha256:root,source_run_id:'writer-run'};
+ const saved={state:'byte-snapshot-sealed-candidate',snapshot_id:'saved-snapshot',root_sha256:root,source_run_id:'writer-run'};
  const reader={state:'readback-captured',run_id:'reader-run',snapshot_id:saved.snapshot_id,root_sha256:root,process_identity:{pid:222,instance_key:'reader-instance'}};
  const ports={
   runWriter:async()=>{calls.push('writer');return structuredClone(writer);},
   verifyWriterProcessTreeExit:async w=>{calls.push('process-exit');return {verified:true,run_id:w.run_id,process_identity:w.process_identity,residual_pids:[],evidence_id:'exit-evidence'};},
   sealSavedSnapshot:async(w)=>{calls.push('snapshot-seal');return {...saved,source_run_id:w.run_id};},
-  verifySnapshotSeal:async(w,_p,s)=>{calls.push('verify-seal');return {verified:true,run_id:w.run_id,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256,evidence_id:'seal-evidence'};},
+  verifySnapshotSeal:async(w,_p,s)=>{calls.push('verify-seal');return {verified:true,evidence_trust:'local-byte-consistency-only',engineering_verified:false,run_id:w.run_id,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256,evidence_id:'seal-evidence'};},
   runFreshReader:async s=>{calls.push('reader');return {...reader,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256};},
   verifyReaderInputCopy:async(s,r)=>{calls.push('reader-copy');return {verified:true,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256,reader_run_id:r.run_id};}
  };
@@ -35,7 +35,7 @@ test('unconfirmed process exit or residual renderer blocks before snapshot and r
 
 test('failed or mismatched snapshot seal blocks before reader',async()=>{
  for(const change of [p=>p.verifySnapshotSeal=async()=>({verified:false,evidence_id:'bad'}),
-  p=>p.verifySnapshotSeal=async()=>({verified:true,run_id:'writer-run',snapshot_id:'wrong',root_sha256:'b'.repeat(64),evidence_id:'wrong'}),
+  p=>p.verifySnapshotSeal=async()=>({verified:true,evidence_trust:'local-byte-consistency-only',engineering_verified:false,run_id:'writer-run',snapshot_id:'wrong',root_sha256:'b'.repeat(64),evidence_id:'wrong'}),
   p=>p.sealSavedSnapshot=async()=>({state:'sealed',snapshot_id:'saved-snapshot',root_sha256:'not-a-digest',source_run_id:'writer-run'})]){
   const f=fixture();change(f.ports);const r=await runOwnedE5Supervisor(f.ports);
   assert.equal(r.state,'blocked');assert.equal(r.reader_started,false);assert.equal(f.calls.includes('reader'),false);

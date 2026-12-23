@@ -44,9 +44,10 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
       throw Error('Writer process-tree exit not verified');
     report.saved_snapshot = await run('saved-snapshot-seal', () => ports.sealSavedSnapshot(report.writer, report.process_tree_exit));
     report.snapshot_seal = await run('saved-snapshot-seal-verification', () => ports.verifySnapshotSeal(report.writer, report.process_tree_exit, report.saved_snapshot));
-    if (!affirmative(report.snapshot_seal, 'verified') || report.snapshot_seal.run_id !== report.writer.run_id ||
+    if (report.snapshot_seal?.evidence_trust !== 'local-byte-consistency-only' || !affirmative(report.snapshot_seal, 'verified') || report.snapshot_seal.run_id !== report.writer.run_id ||
+        report.snapshot_seal.engineering_verified !== false ||
         report.snapshot_seal.snapshot_id !== report.saved_snapshot?.snapshot_id || report.snapshot_seal.root_sha256 !== report.saved_snapshot?.root_sha256 ||
-        !object(report.saved_snapshot) || report.saved_snapshot.state !== 'sealed' || report.saved_snapshot.source_run_id !== report.writer.run_id ||
+        !object(report.saved_snapshot) || report.saved_snapshot.state !== 'byte-snapshot-sealed-candidate' || report.saved_snapshot.source_run_id !== report.writer.run_id ||
         typeof report.saved_snapshot.snapshot_id !== 'string' || !report.saved_snapshot.snapshot_id.trim() ||
         typeof report.saved_snapshot.root_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(report.saved_snapshot.root_sha256) ||
         typeof report.snapshot_seal.evidence_id !== 'string' || !report.snapshot_seal.evidence_id.trim())
