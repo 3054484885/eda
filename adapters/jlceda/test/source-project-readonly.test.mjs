@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { observeProject, observeProjectReadOnly } from '../build/source-project.js';
+import { archiveManifestInventory, observeProject, observeProjectReadOnly } from '../build/source-project.js';
 import { sourceBindings,sourceBoardIds } from '../build/source-context.js';
 
 const manifestPath = 'design.eprj3';
@@ -78,6 +78,20 @@ test('scoped observation inventories whole project and binds only supported desi
   assert.deepEqual(strict.excluded_design_files.map(entry => entry.doc_type).sort(), ['SIMULATION', 'SIMULATION_SCH']);
   assert.throws(() => sourceBindings(report), /Strict folder project observation required/);
   assert.throws(() => sourceBoardIds(report), /Strict folder project observation required/);
+});
+
+test('archive manifest inventory declares expected paths without requiring source bodies', () => {
+  const files = fixture();
+  const bytes = files.get(manifestPath);
+  const {bindings, excluded_design_files} = observeProjectReadOnly(manifestPath, files);
+  assert.deepEqual(archiveManifestInventory(manifestPath, bytes), {
+    schema_version: 1,
+    manifest_sha256: hash(bytes),
+    documents: bindings.map(({path, doc_type, uuid}) => ({path, doc_type, uuid})),
+    excluded: excluded_design_files.map(({path, doc_type, uuid, reason}) => ({path, doc_type, uuid, reason})),
+  });
+  const ambiguous = fixture(p => { p.sheets.duplicate = {...p.sheets.p, uuid: 'duplicate', title: 'page'}; });
+  assert.throws(() => archiveManifestInventory(manifestPath, ambiguous.get(manifestPath)), /Duplicate mapped project path/);
 });
 
 test('scoped observation with no exclusions remains a scoped report', () => {

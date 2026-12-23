@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E2-MANIFEST-COVERAGE",
+  "title": "以工程清单核对归档覆盖",
+  "date": "2026-12-23",
+  "status": "in_progress",
+  "scope": "补齐 E2 归档离线诊断的预期文档清单。使用历史工件回放，未启动嘉立创 EDA 或写入设计工程。",
+  "work_completed": [
+    "从现有 TypeScript 工程适配器提取并共享 EPRJ3 映射。清单解析不依赖源文件仍然存在。CLI 输出清单摘要、预期文档和带原因的排除项。",
+    "Python 归档审计增加可选 --manifest 参数，使用清单声明建立分母，逐项核对磁盘路径和两侧类型、UUID 的唯一性。原正文对比保留，并列出源文件中不符合该扩展名类型约定的文档。",
+    "团队分别负责 TypeScript 映射、反例和历史样本审阅、Python 集成与发布。"
+  ],
+  "problems": [
+    "旧覆盖分母来自磁盘现存文档。当磁盘和归档都缺同一页时，旧报告没有该页的记录。",
+    "同一 UUID 在错误磁盘路径出现，或者一侧出现多个同类型同 UUID 的文档时，仅依赖正文内容可能高估覆盖。"
+  ],
+  "solutions": [
+    "直接调用已构建的清单适配入口，复用同一套映射。报告分别给出清单预期数、唯一配对数和每侧缺失或歧义状态。核对清单摘要，无需落盘中间 JSON。",
+    "仿真与未分配 PCB 仍按现有 scoped 规则列为显式排除项。离线回放保留原有归档正文行数和 ENET 覆盖限制。"
+  ],
+  "next_goals": [
+    "在可核查的独立 Windows 环境完成 E1 进程树与写入边界记录。",
+    "把清单分母用于新宿主运行，补齐仿真、PCB、ENET 页范围和工程修订见证。随后执行错误配对反例和独立进程重开回读，再复核 A1。"
+  ],
+  "validation": [
+    "Python 定向测试 10 项通过。两页夹具验证两侧都齐、同页两侧都缺、磁盘路径错误、磁盘同身份重复及归档同身份重复。",
+    "TypeScript 全量 908 项通过，包括共享映射和大小写路径冲突。Python 全量 unittest discover -s tests -v 退出码为 0。",
+    "RA6E2 历史回放为预期 7、配对 7、显式排除 6、正文比较行 13。SHTC3 为预期 4、配对 4、显式排除 0、正文比较行 4。均附历史 ENET，页范围和修订权威均为 unknown。"
+  ],
+  "remaining_limits": [
+    "配对计数表示声明的路径和文档身份存在唯一对应，不表达正文相同、工程电气正确或同一不可变修订。",
+    "未生成新宿主回执，E1 隔离、E2 全工件覆盖、E3 独立修订、E5 持久化回读及 A1 仍未验收。",
+    "未进行目标工程写入、DRC、仿真或性能对照。"
+  ],
+  "research_basis": [
+    "对应 DocEDA 的证据分层，以及 Hardware Descriptions 的厂商适配与保留结构。预期分母是本阶段工程验收规则，无模型准确率或论文复现结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/archive-manifest-inventory-cli.ts",
+    "adapters/jlceda/test/source-project-readonly.test.mjs",
+    "scripts/audit_jlceda_archive_body.py",
+    "tests/test_audit_jlceda_archive_body.py",
+    ".runtime/github-publish-review/.runtime/scoped-host-m41-ra6e2-e4-capture-enet-20261219-c",
+    ".runtime/github-publish-review/.runtime/scoped-host-shtc3-archive-enet-20261219b"
+  ]
+}

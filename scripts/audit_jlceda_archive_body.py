@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import zipfile
+import subprocess
 
 KINDS = {'.esch2': {'SCH_PAGE', 'SIMULATION'}, '.ecfg': {'SCH', 'SIMULATION_SCH'},
          '.epcb2': {'PCB'}, '.epan2': {'PANEL'}}
@@ -114,7 +115,43 @@ def _archive_member(archive):
     return archive_bytes, member
 
 
-def audit(archive, root, receipt=None, enet=None):
+def _manifest_coverage(inventory, sources, archived):
+    if type(inventory.get('schema_version')) is not int or inventory['schema_version'] != 1:
+        raise ValueError('unsupported manifest inventory')
+    rows, excluded = [], []
+    identities, paths = set(), set()
+    for section in ('documents', 'excluded'):
+        entries = inventory.get(section)
+        if not isinstance(entries, list):
+            raise ValueError('missing manifest inventory section')
+        for entry in entries:
+            kind, uuid, path = (entry[key] for key in ('doc_type', 'uuid', 'path'))
+            if uuid in identities or path.casefold() in paths:
+                raise ValueError('duplicate manifest inventory identity')
+            identities.add(uuid)
+            paths.add(path.casefold())
+            if section == 'excluded':
+                excluded.append({'kind': kind, 'uuid': uuid, 'path': path, 'reason': entry['reason']})
+                continue
+            source_paths = [candidate[0] for candidate in sources.get((kind, uuid), ())]
+            count = len(archived.get((kind, uuid), ()))
+            if not source_paths:
+                source_status = 'missing'
+            elif len(source_paths) != 1:
+                source_status = 'ambiguous'
+            else:
+                source_status = 'matched' if source_paths[0] == path else 'wrong-path'
+            archive_status = 'missing' if count == 0 else 'matched' if count == 1 else 'ambiguous'
+            rows.append({'kind': kind, 'uuid': uuid, 'expected_path': path,
+                         'source_paths': source_paths, 'source_status': source_status,
+                         'archive_status': archive_status, 'archive_occurrences': count})
+    return {'manifest_sha256': inventory.get('manifest_sha256'),
+            'expected_documents': len(rows),
+            'paired_documents': sum(row['source_status'] == row['archive_status'] == 'matched' for row in rows),
+            'documents': rows, 'excluded_documents': excluded}
+
+
+def audit(archive, root, receipt=None, enet=None, manifest_inventory=None):
     archive_bytes, member = _archive_member(archive)
     if receipt is not None:
         _validate_archive_receipt(receipt, archive_bytes)
@@ -124,20 +161,27 @@ def audit(archive, root, receipt=None, enet=None):
     enet_observation = _validate_enet_receipt(receipt, enet) if paired else None
     archived = _documents(member)
     sources = defaultdict(list)
+    outside_suffix_contract = []
     for path in sorted(root.rglob('*')):
         if path.suffix.lower() not in KINDS or not path.is_file():
             continue
         if not path.resolve().is_relative_to(root) or path.stat().st_size > LIMIT:
             raise ValueError('source path or byte budget invalid')
         source = path.read_bytes()
+        relative_path = path.relative_to(root).as_posix()
+        source_sha256 = _digest(source)
+        supported_kinds = KINDS[path.suffix.lower()]
         seen = 0
         for (kind, uuid), blocks in _documents(source).items():
-            if kind in KINDS[path.suffix.lower()]:
-                seen += len(blocks)
-                sources[(kind, uuid)].extend((path.relative_to(root).as_posix(), _digest(source), block) for block in blocks)
+            if kind not in supported_kinds:
+                outside_suffix_contract.append({'kind': kind, 'uuid': uuid, 'path': relative_path,
+                                                'occurrences': len(blocks)})
+                continue
+            seen += len(blocks)
+            sources[(kind, uuid)].extend((relative_path, source_sha256, block) for block in blocks)
         if not seen:
             raise ValueError('no recognized document in a design source file')
-    if not sources:
+    if not sources and manifest_inventory is None:
         raise ValueError('no recognized source documents')
     rows = []
     for (kind, uuid), candidates in sorted(sources.items()):
@@ -177,9 +221,13 @@ def audit(archive, root, receipt=None, enet=None):
             'archive_receipt_binding': 'bytes-match' if receipt is not None else 'not-requested',
             **({'enet_observation': enet_observation} if paired else {}),
             'coverage': {'source_document_occurrences_by_kind': type_totals(sources),
+                         'source_documents_outside_suffix_contract': outside_suffix_contract,
                          'archive_document_occurrences_by_kind': type_totals(archived),
-                         'archive_without_disk_match': archive_without_disk_match},
-            'limits': ['Matches native documents by type and UUID only; does not compare EPRJ3 or evaluate ENET connectivity.',
+                         'archive_without_disk_match': archive_without_disk_match,
+                         **({'manifest_inventory': _manifest_coverage(manifest_inventory, sources, archived)}
+                            if manifest_inventory is not None else {})},
+            'limits': ['Body comparison matches type and UUID. Optional manifest coverage additionally checks the expected disk path.',
+                       'Manifest coverage does not establish revision authority or evaluate ENET connectivity.',
                        'Disk totals cover supported source file kinds only; an unmatched archive entry does not prove disk absence.',
                        'Receipt digest checks do not authenticate the producer, bind the disk tree, or establish revision authority.',
                        'Reports ordered body equality both with full shell fields and with row type only; both omit DOCHEAD.',
@@ -284,11 +332,12 @@ def main():
     parser.add_argument('--disk-page', type=Path)
     parser.add_argument('--receipt', type=Path)
     parser.add_argument('--enet', type=Path)
+    parser.add_argument('--manifest', type=Path, help='explicit EPRJ3 in source_root; requires built adapter')
     args = parser.parse_args()
     live_inputs = (args.live_page, args.disk_page)
     if any(live_inputs):
-        if args.enet is not None:
-            parser.error('--enet is only supported in whole archive mode')
+        if args.enet is not None or args.manifest is not None:
+            parser.error('--enet and --manifest are only supported in whole archive mode')
         if not all(live_inputs) or args.receipt is None or args.source_root is not None:
             parser.error('--live-page, --disk-page and --receipt must be supplied together without source_root')
         archive, live, disk, receipt_path = (p.resolve(strict=True) for p in (args.archive, *live_inputs, args.receipt))
@@ -315,7 +364,21 @@ def main():
     enet = args.enet.resolve(strict=True) if args.enet is not None else None
     if enet is not None and (enet.drive.casefold() != 'd:' or not enet.is_file()):
         parser.error('D: ENET file required')
-    print(json.dumps(audit(*paths, receipt=receipt, enet=enet), ensure_ascii=True, indent=2, allow_nan=False))
+    inventory = None
+    if args.manifest is not None:
+        manifest = args.manifest.resolve(strict=True)
+        if (manifest.parent != paths[1] or manifest.suffix != '.eprj3' or not manifest.is_file()
+                or manifest.stat().st_size > LIMIT):
+            parser.error('bounded .eprj3 file directly inside source_root required')
+        cli = Path(__file__).resolve().parents[1] / 'adapters/jlceda/build/archive-manifest-inventory-cli.js'
+        if not cli.is_file():
+            parser.error('build the jlceda adapter before using --manifest')
+        result = subprocess.run(['node', str(cli), str(manifest)], check=True, stdout=subprocess.PIPE, timeout=15)
+        inventory = _parse_json(result.stdout.decode('utf-8'))
+    report = audit(*paths, receipt=receipt, enet=enet, manifest_inventory=inventory)
+    if inventory is not None and inventory.get('manifest_sha256') != _digest(manifest.read_bytes()):
+        raise ValueError('manifest inventory digest mismatch')
+    print(json.dumps(report, ensure_ascii=True, indent=2, allow_nan=False))
 
 
 if __name__ == '__main__':

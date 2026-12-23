@@ -71,19 +71,7 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
 
 type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array}};
 
-function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean, witnessOptions:RevisionWitnessOptions={}, diagnostic?:DiagnosticPcbFile) {
-  safeSegment(manifestPath);
-  if(!manifestPath.endsWith('.eprj3')) throw new Error('Explicit .eprj3 manifest required');
-  if(files.size<1||files.size>512) throw new Error('Project file count outside 1..512');
-  let total=0; const paths=new Set<string>();
-  for(const [path,bytes] of files) {
-    path.split('/').forEach(safeSegment);
-    const folded=path.toLowerCase();
-    if(paths.has(folded)) throw new Error('Case-ambiguous project path'); paths.add(folded);
-    if(bytes.length>(path===diagnostic?.path?DIAGNOSTIC_PCB_MAX_BYTES:16*1024*1024)||(total+=bytes.length)>128*1024*1024) throw new Error('Project byte limit exceeded');
-  }
-  const manifestBytes=files.get(manifestPath);
-  if(!manifestBytes||manifestBytes.length===0) throw new Error('Missing manifest bytes');
+function parseFolderManifest(manifestBytes:Buffer, scoped:boolean) {
   const decoded=new TextDecoder('utf-8',{fatal:true}).decode(manifestBytes);
   JSON.parse(decoded); // Reject wrapper injection or trailing JSON fragments.
   const manifest=parseEnvelope('{"ok":true,"value":'+decoded+'}');
@@ -163,6 +151,36 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     const entry=validateEntry(uuid,value);
     add({path:`panel/${safeSegment(entry.title)}.epan2`,doc_type:'PANEL',uuid,board:null,parent:null,...(revisionFields(entry)===undefined?{}:{revision_fields:revisionFields(entry)})});
   }
+  return {manifest,pcbs,expected,exclusions,expectedPaths};
+}
+
+/** Project document declarations from the manifest alone. Source bodies are not inspected. */
+export function archiveManifestInventory(manifestPath:string, manifestBytes:Buffer) {
+  safeSegment(manifestPath);
+  if(!manifestPath.endsWith('.eprj3')) throw new Error('Explicit .eprj3 manifest required');
+  const {expected,exclusions}=parseFolderManifest(manifestBytes,true);
+  return {
+    schema_version:1,
+    manifest_sha256:sha(manifestBytes),
+    documents:expected.map(({path,doc_type,uuid})=>({path,doc_type,uuid})),
+    excluded:exclusions.map(({path,doc_type,uuid,reason})=>({path,doc_type,uuid,reason})),
+  };
+}
+
+function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, scoped:boolean, witnessOptions:RevisionWitnessOptions={}, diagnostic?:DiagnosticPcbFile) {
+  safeSegment(manifestPath);
+  if(!manifestPath.endsWith('.eprj3')) throw new Error('Explicit .eprj3 manifest required');
+  if(files.size<1||files.size>512) throw new Error('Project file count outside 1..512');
+  let total=0; const paths=new Set<string>();
+  for(const [path,bytes] of files) {
+    path.split('/').forEach(safeSegment);
+    const folded=path.toLowerCase();
+    if(paths.has(folded)) throw new Error('Case-ambiguous project path'); paths.add(folded);
+    if(bytes.length>(path===diagnostic?.path?DIAGNOSTIC_PCB_MAX_BYTES:16*1024*1024)||(total+=bytes.length)>128*1024*1024) throw new Error('Project byte limit exceeded');
+  }
+  const manifestBytes=files.get(manifestPath);
+  if(!manifestBytes||manifestBytes.length===0) throw new Error('Missing manifest bytes');
+  const {manifest,pcbs,expected,exclusions,expectedPaths}=parseFolderManifest(manifestBytes,scoped);
   let diagnosticPcb:({path:string;uuid:string;board:string;title:string} & ReturnType<typeof observeDiagnosticPcbIdentity>)|undefined;
   if(diagnostic) {
     const pcb=expected.find(entry=>entry.doc_type==='PCB'&&entry.path===diagnostic.path);

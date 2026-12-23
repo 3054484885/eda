@@ -70,6 +70,7 @@ class ArchiveBodyAuditTest(unittest.TestCase):
         self.assertEqual(result['revision_authority'], 'unknown')
         self.assertEqual(result['coverage'], {
             'source_document_occurrences_by_kind': {'PCB': 1, 'SCH_PAGE': 1},
+            'source_documents_outside_suffix_contract': [],
             'archive_document_occurrences_by_kind': {'DEVICE': 1, 'SCH_PAGE': 1},
             'archive_without_disk_match': [{'kind': 'DEVICE', 'uuid': 'archive-device', 'archive_occurrences': 1}],
         })
@@ -78,6 +79,44 @@ class ArchiveBodyAuditTest(unittest.TestCase):
                          {'revision_authority': 'host-readback'}, {'process_exit_code': False}):
             with self.subTest(tampered=tampered), self.assertRaisesRegex(ValueError, 'receipt mismatch'):
                 audit(self.archive, self.root, {**receipt, **tampered})
+
+    def test_reports_documents_outside_disk_suffix_contract(self):
+        embedded = row('DOCHEAD', {'docType': 'PCB', 'uuid': 'outside-suffix'})
+        (self.root / 's.esch2').write_bytes(self.head + self.first + embedded + self.second)
+        self.save(self.head + self.first)
+        coverage = audit(self.archive, self.root)['coverage']
+        self.assertEqual(coverage['source_document_occurrences_by_kind'], {'SCH_PAGE': 1})
+        self.assertEqual(coverage['source_documents_outside_suffix_contract'], [
+            {'kind': 'PCB', 'uuid': 'outside-suffix', 'path': 's.esch2', 'occurrences': 1},
+        ])
+
+    def test_manifest_denominator_survives_missing_page_on_both_sides(self):
+        page_b = row('DOCHEAD', {'docType': 'SCH_PAGE', 'uuid': 'page-b'}) + self.first
+        second = self.root / 'b.esch2'
+        inventory = {'schema_version': 1, 'excluded': [], 'documents': [
+            {'doc_type': 'SCH_PAGE', 'uuid': 'synthetic-page', 'path': 's.esch2'},
+            {'doc_type': 'SCH_PAGE', 'uuid': 'page-b', 'path': 'b.esch2'},
+        ]}
+        second.write_bytes(page_b)
+        self.save(self.head + self.first + page_b)
+        def coverage():
+            return audit(self.archive, self.root, manifest_inventory=inventory)['coverage']['manifest_inventory']
+
+        self.assertEqual(coverage()['paired_documents'], 2)
+        second.rename(self.root / 'wrong.esch2')
+        self.assertEqual(coverage()['documents'][1]['source_status'], 'wrong-path')
+        self.assertEqual(coverage()['paired_documents'], 1)
+        second.write_bytes(page_b)
+        self.assertEqual(coverage()['documents'][1]['source_status'], 'ambiguous')
+        (self.root / 'wrong.esch2').unlink()
+        self.save(self.head + self.first + page_b + page_b)
+        self.assertEqual(coverage()['documents'][1]['archive_status'], 'ambiguous')
+        second.unlink()
+        self.save(self.head + self.first)
+        report = coverage()
+        self.assertEqual((report['expected_documents'], report['paired_documents']), (2, 1))
+        self.assertEqual(report['documents'][1]['source_status'], 'missing')
+        self.assertEqual(report['documents'][1]['archive_status'], 'missing')
 
     def test_rejects_duplicate_payload_keys_and_documents_without_header(self):
         for raw in (self.head + b'{"type":"COMPONENT"}||{"x":1,"x":2}|\n', self.first):
