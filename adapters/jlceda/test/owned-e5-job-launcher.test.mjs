@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import {spawn,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const {runOwnedE5JobChild,runOwnedE5HostChild,E5_JOB_RUNNER_SHA256,validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob}=createRequire(import.meta.url)('../build/owned-e5-job-launcher.js');
@@ -9,6 +11,7 @@ import {createHash} from 'node:crypto';
 const adapterRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const runnerPath=path.join(adapterRoot,'build','e5_job_runner.exe');
 const powershell=path.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+const execFileAsync=promisify(execFile);
 
 test('E5 Job receipt validator rejects identity, precision, escape and residual-process drift',()=>{
  const base={kind:'e5-job-runner',state:'candidate',engineering_verified:false,runner_pid:100,runner_creation_filetime:'134425229342979811',
@@ -82,10 +85,15 @@ test('owned E5 launcher rejects invalid arguments and timeout before process cre
 
 test('owned E5 launcher observes supervisor cancellation through native Job teardown', {skip:process.platform!=='win32'}, async()=>{
  const controller=new AbortController();
- const running=runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command','Start-Sleep -Seconds 30'],timeoutMs:60000,signal:controller.signal});
+ const marker='E5_CANCEL_FIXTURE_'+process.pid;
+ const command=`Start-Sleep -Seconds 30`;
+ const running=runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command',command],timeoutMs:60000,signal:controller.signal});
  setTimeout(()=>controller.abort(),250);
  const result=await running;
  assert.equal(result.state,'blocked');
  assert.match(result.error,/cancellation requested/);
  assert.ok(result.runner_pid>0);
+ const check=`@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '${powershell.replaceAll('\\','\\\\')}' -and $_.CommandLine -like '*Start-Sleep -Seconds 30*' }).Count`;
+ const {stdout}=await execFileAsync(powershell,['-NoLogo','-NoProfile','-Command',check],{windowsHide:true});
+ assert.equal(Number(stdout.trim()),0);
 });
