@@ -4,7 +4,7 @@
   "date": "2026-12-23",
   "title": "真实宿主采集分母与 E5 回读缺口复核",
   "status": "blocked",
-  "scope": "复核现有五次隔离宿主启动尝试、三次成功的单页归档/ENET 采集及 E5 合同状态。没有把 EDA 启动尝试、离线审计或单页回执计作 save-close-reopen 成功。",
+  "scope": "复核现有五次隔离宿主启动尝试、三次成功的项目归档、ENET 与活动页源码采集及 E5 合同状态。没有把 EDA 启动尝试、离线审计或单页回执计作 save-close-reopen 成功。",
   "work_completed": [
     "重新核对三次保存的 scoped capture 配对回执，均为 saved-paired-observation-consistent；每次绑定 22 个源清单文件。此状态说明离线回执内部配对一致。",
     "重新核对三份归档审计，archive 与 receipt 字节、ENET 与 receipt 字节均匹配。支持范围内逐文档审计与另行记录的 8/8 manifest 配对结果保持独立统计；当前后缀解析合同范围外的 328 项不用于推断磁盘缺失。",
@@ -12,14 +12,14 @@
     "从 LIMENGPC 只读确认当前没有匹配的嘉立创进程。未启动或唤醒软件，也未改变该机配置。"
   ],
   "problems": [
-    "现有成功样本是 scoped archive/ENET 与活动页采集，缺少保存结果、原进程关闭、新鲜独立进程重新打开及重开后工件逐项回读。",
+    "三次采集分别包含项目归档、活动板 ENET 和活动页源码，缺少保存结果、原进程关闭、新鲜独立进程重新打开及重开后工件逐项回读。",
     "三次成功运行没有可独立验证的 revision witness；单页 ENET 观察不能证明完整工程覆盖、原理图与 PCB 全覆盖或工程电气正确。",
     "目标 E5 的 pin-net、pin-pad 和 DRC 执行数没有可信宿主运行枚举作为依据，必须保留 unknown，不能写成未执行数量或通过数量。"
   ],
   "solutions": [
     "保留 E5 合同的失败关闭语义。当前离线审计只用于确认配对和范围，不升级 A1 或 E5 状态。",
     "把五次启动尝试、三次采集工件配对结果、8/8 manifest 支持范围配对和 E5 独立重开分母分开报告，避免分母混用。",
-    "没有清理三次原始私有运行材料，因为它们是唯一支撑配对与归档审计结果的运行证据；本工作包没有复制它们到仓库。"
+    "保留三次原始私有运行材料，供后续重新计算与追溯；本工作包没有复制它们到仓库。"
   ],
   "next_goals": [
     "在隔离副本及明确 D 盘写入边界内实现真实 E5 save-close-reopen 运行与可信 receipt 生产。",
@@ -28,7 +28,7 @@
   ],
   "validation": [
     "针对 tests.test_validate_e5_independent_readback 执行 7 项测试，7/7 通过。",
-    "在加载 scripts/project-env.ps1 的 D 盘环境中运行 Python 全量测试，748 项运行，748 通过，3 项跳过，0 项失败。完整日志留在本地临时证据路径。",
+    "在加载 scripts/project-env.ps1 的 D 盘环境中运行 Python 全量测试，共 748 项，其中 745 通过、3 项跳过、0 项失败。完整日志留在本地临时证据路径。",
     "三份 paired-check.json 均为 saved-paired-observation-consistent；对应归档审计的 archive_receipt_binding 与 enet_receipt_binding 均为 bytes-match。",
     "LIMENGPC 只读进程检查未发现 lceda/easyeda 进程；没有进行 EDA 操作。"
   ],
