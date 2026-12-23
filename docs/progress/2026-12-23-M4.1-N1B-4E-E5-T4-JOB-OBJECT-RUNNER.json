@@ -8,7 +8,7 @@
   "work_completed": [
     "新增 adapters/jlceda/native/e5_job_runner.cpp，CreateProcessW(CREATE_SUSPENDED) 后先 AssignProcessToJobObject 再 ResumeThread；assignment 失败则终止根进程并失败关闭。",
     "Job 配置 KILL_ON_JOB_CLOSE，不设置 BREAKAWAY/ SILENT_BREAKAWAY；根进程退出后轮询 QueryInformationJobObject，只有 ActiveProcesses=0 才输出 candidate。",
-    "在 D:\\VS\\BuildTools 预装 MSVC 19.51/Windows SDK 下以 C++20 /W4 /WX 编译成功；构建产物 SHA-256 为 ",
+    "在 D:\\VS\\BuildTools 预装 MSVC 19.51/Windows SDK 下以 C++20 /W4 /WX 编译成功；构建产物 SHA-256 为 f110488232acf8ce20fb54398de57586287424625fd2871ddc70b57298484337，二进制留在 ignored build 缓存，不进入 Git。",
     "f110488232acf8ce20fb54398de57586287424625fd2871ddc70b57298484337",
     "，构建二进制留在 ignored build 缓存，不进入 Git。",
     "使用 pwsh 做启动烟测，普通短进程报告 active_process_count=0；父进程启动子 PowerShell 后退出的烟测耗时约 1860 ms，证明 helper 等待 Job 内后代结束。"
