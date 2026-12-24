@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-FREEFALL-BACKGROUND-CHECK",
+  "title": "Freefall Windows 后台接入的固定版本核查",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "响应用户指定 Freefall 在后台继续 M4.1 的要求，核查其当前 Windows 实现能否接管已有最小化隔离 EDA 窗口；这是源码兼容性调查，不是安装、真实后台运行或工程验收。",
+  "work_completed": [
+    "root 将官方仓库浅克隆至 D 盘临时目录，HEAD 实测为 88520b21c6afdb85ad616d3486ca6cf988a40eeb；审查代理独立核查 Windows Rust 客户端、Python CLI、MCP 及路径默认，root 复读关键源码。未执行仓库安装器。",
+    "Rust Windows 客户端的 private 模式按可执行文件名绑定可见进程实例及创建时间；它不按完整可执行路径唯一绑定。最小化窗口被 on_screen 排除，后续目标选择、捕获与 UIA 使用这一集合，所查正式入口没有恢复窗口参数。",
+    "后台原始鼠标消息会先用 WindowFromPoint 校验点属于目标进程，遮挡时可返回 off_target_window；UIA 操作另有支持，不能把坐标限制概括为全部后台操作均不可用。发送成功不能替代 EDA 业务回读。",
+    "Python WindowsBackend 使用全局 SendInput，不是按窗口隔离的后台替代；MCP 有直接 act 工具，但仍通过本地 brain/session 和客户端执行，不会自动获得最小化窗口控制能力。",
+    "确认 FREEFALL_DATA_DIR 不覆盖所有状态目录：Python control 文件仍依赖 Path.home，Rust consent 默认使用 USERPROFILE/HOME。未以普通 C 盘 home 启动 MCP、brain 或客户端；未创建虚拟环境、下载模型、配置密钥或发送屏幕。"
+  ],
+  "problems": [
+    "当前 EDA PID 38888 仍运行，但 CUA 对窗口 8066054 再次返回 window is minimized；实际来源输出和回执仍为空。本次 Freefall 实现也排除最小化窗口，不能消除这一阻塞。",
+    "Freefall 的 exe basename 目标匹配不能单独证明绑定 D 盘隔离运行时，且所查实现没有按精确 HWND 选择目标的正式参数。不能把安装软件当作已完成安全接管。",
+    "首次 Git HTTPS 查询 DNS 失败；后续使用既有受验证 SSH 连接取得固定 HEAD 并克隆成功。一次终止克隆前的身份检查发现进程已结束，检查抛错停止，没有终止任何进程。"
+  ],
+  "solutions": [
+    "采用固定源码与行级公开链接记录适用范围，不将 README 的 Background 宣传推广为最小化窗口支持，不关闭目标匹配或越界保护，不伪造扩展身份。",
+    "在确认能力不匹配后停止安装/构建，避免产生依赖、客户端、模型和常驻服务。保留现有唯一 EDA 进程与原单次请求；安装与外部交互授权此前已确认，不再要求重复设置。",
+    "本次临时浅克隆可从公开固定提交重新取得。root 对精确 D 盘目录设计了路径与 reparse 检查，但 Remove-Item 清理命令在进程启动前被自动审批以 blocked by policy 拒绝。825 文件/45599783 字节仍保留在 .runtime/tools/freefall；没有改用其它删除方式绕过，不能宣称已清理。"
+  ],
+  "next_goals": [
+    "恢复现有隔离 EDA 窗口后，在准确窗口重新观察菜单并只选择一次既有 intake-request.json；已有 intent、超时或结果未知时先检查，禁止重复摄取。",
+    "若后续接入 Freefall，先证明目标进程/窗口唯一性、D 盘全部进程状态路径和真实 EDA 后台接收；不能用 Python 全局输入替代后台或直接切换到前台驱动。",
+    "取得来源摄取回执及完整 EPRJ3 兄弟目录后，继续原规划的快照、来源修订、独立新进程 pin-net/pin-pad 与 DRC 验收，不绕过 A1 进入目标迁移。"
+  ],
+  "validation": [
+    "本地 git rev-parse HEAD 与先前官方 ls-remote 一致，固定提交为 88520b21c6afdb85ad616d3486ca6cf988a40eeb。临时克隆清理前共 825 文件、45599783 字节（含 .git），未纳入项目版本库。",
+    "关键静态依据：clients/windows/src/winlist.rs:136-163,197,353-354；clients/windows/src/win/input.rs:82-116；clients/windows/src/win/ax.rs；clients/windows/README.md；src/freefall/act/windows.py；src/freefall/mcp/__init__.py:80-110；src/freefall/server/__init__.py:32-35；src/freefall/config.py:291。源码阅读不是运行验收。",
+    "本节点没有业务、合同、测试或运行时实现变更，未重复全量测试。root 运行 stage_feedback.py render/check 及 git diff --check；发布范围仅本节点 JSON 与生成 Markdown，不包含 Freefall 源码、依赖、私有 EDA 或运行数据。GitHub 精确远端提交在 push 后核对。"
+  ],
+  "remaining_limits": [
+    "未安装或真实运行 Freefall，未证明其 Windows 预览版在本机 EDA 上的 UIA、截图、中文路径或后台接收效果；仅证明所查固定源码不支持本次最小化接管路线。",
+    "来源摄取、M4.1-A1 及完整 M4.1 未完成；没有 AI 准确率、工业验收、99% 删码或 1000 倍性能证据。",
+    "本次新下载 Freefall 源码的清理被自动审批拒绝；此前被拒绝的缓存及异机清理也未解决。没有本轮清理成功声明。"
+  ],
+  "research_basis": [
+    "这是用户指定工具的工程兼容性调查，无论文模型或效果实验。上游固定源码：https://github.com/walidboulanouar/freefall/tree/88520b21c6afdb85ad616d3486ca6cf988a40eeb 。最小化与目标匹配见 https://github.com/walidboulanouar/freefall/blob/88520b21c6afdb85ad616d3486ca6cf988a40eeb/clients/windows/src/winlist.rs#L136 ；后台消息见 https://github.com/walidboulanouar/freefall/blob/88520b21c6afdb85ad616d3486ca6cf988a40eeb/clients/windows/src/win/input.rs#L82 。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-24-M4.1-A-EEXT-INSTALL-OBSERVATION.json",
+    "adapters/jlceda/eext-intake/src/index.ts",
+    "docs/eda/owned-extension-ui-v1.md"
+  ]
+}
