@@ -29,6 +29,8 @@ def main() -> int:
     if r.get("status") != "e5-tab-baseline-candidate": blockers.append("reader-state")
     if r.get("project_bytes_unchanged") is not True: blockers.append("reader-copy-mutated")
     if not isinstance(s.get("snapshot_id"), str) or not isinstance(s.get("root_sha256"), str): blockers.append("snapshot-identity")
+    if wp.get("inventory_sha256") != s.get("root_sha256"): blockers.append("writer-snapshot-inventory-mismatch")
+    if rp.get("inventory_sha256") != s.get("root_sha256"): blockers.append("reader-snapshot-inventory-mismatch")
     writer_exit=instant(wl.get("observed_utc")); sealed=instant(s.get("created_at")); reader_start=instant(rp.get("started_utc"))
     if not all((writer_exit, sealed, reader_start)): blockers.append("lifecycle-timestamps-missing")
     elif not (writer_exit <= sealed <= reader_start): blockers.append("lifecycle-order-invalid")
