@@ -251,6 +251,9 @@ export async function runOwnedHostProbe(): Promise<void> {
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
   if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'e5-tab-readonly' && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
+  const saveClose = process.env.EDA_OWNED_E5_SAVE_CLOSE;
+  if (saveClose !== undefined && (saveClose !== '1' || mode !== 'e5-tab-readonly' || !supervisorRunId))
+    throw Error('E5 save-close requires the isolated scoped supervisor');
   const pinSupervisorRunId = validatePinSupervisorRunId(isPinSelection, process.env.EDA_OWNED_PIN_SUPERVISOR_RUN_ID);
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
@@ -350,7 +353,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   const report: Record<string, unknown> = {
     schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
     started_at: new Date().toISOString(), global_home: os.homedir(), versions: process.versions,
-    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport ? 'unknown' : 'not-run',
+    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport || saveClose === '1' ? 'unknown' : 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
   if (pinSupervisorRunId !== undefined) report.pin_supervisor_run_id = pinSupervisorRunId;
@@ -470,11 +473,18 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly')
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly', saveClose === '1')
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
-      try { await inspectHost(root, host, extra, progress, observation); }
+      try {
+        await inspectHost(root, host, extra, progress, observation);
+        if (saveClose === '1') {
+          const editor = observation.editor as {design_write?: string} | undefined;
+          if (editor?.design_write !== 'save-close-host-candidate') throw Error('E5 writer observation missing');
+          report.design_write = editor.design_write;
+        }
+      }
       finally {
         if (preparedImport) {
           // Host inactive is not proof of OS process exit. Never replay a failed or pending invocation.

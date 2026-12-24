@@ -13,6 +13,7 @@ param(
  [Parameter(Mandatory,ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$PageUuid,
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
  [Parameter(ParameterSetName='Page')][switch]$E5TabBaseline,
+ [Parameter(ParameterSetName='Page')][switch]$E5SaveClose,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlBoardUuid,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlPageUuid,
  [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
@@ -36,6 +37,7 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
  throw 'ENET scope control requires two distinct pages and both secondary scope IDs, without Multiunit or Pin mode'
 }
 
+if($E5SaveClose -and !$E5TabBaseline){throw 'E5 save-close requires the dedicated tab baseline'}
 if($E5TabBaseline -and ($ArchiveOnly -or $scopeControl -or $Multiunit)){throw 'E5 tab baseline requires a dedicated scoped page run'}
 if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
 
@@ -258,6 +260,7 @@ try {
  $board=$BoardUuid; $page=$PageUuid
  $env:EDA_OWNED_PROBE_ROOT=$run
  $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}
+ $env:EDA_OWNED_E5_SAVE_CLOSE=if($E5SaveClose){'1'}else{$null}
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}
  $env:EDA_OWNED_PROJECT_MANIFEST=$manifest
  $env:EDA_OWNED_PROJECT_UUID=$inputProjectUuid
@@ -345,7 +348,7 @@ try {
  $preflight=$probe.scoped_page_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
  $handshake=$editor.handshake; $payload=$handshake.payload
  if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
-  $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
+  $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne $(if($E5SaveClose){'save-close-host-candidate'}else{'not-run'}) -or $probe.project_bytes_unchanged -ne $true -or
   $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
   $preflight.kind -cne $preflightKind -or $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
   $preflight.selected.page_uuid -cne $page -or $preflight.selected.path -cne $selected[0].path -or $preflight.selected.sha256 -cne $selected[0].observation.source.sha256 -or
@@ -365,6 +368,25 @@ try {
      $census.tab_id -cne $payload.after.tabId -or $census.state -cne 'present' -or
      $census.evidence_trust -cne 'host-sample-candidate' -or $census.evidence_id -cnotmatch '\A[0-9a-f]{64}\z'){
    throw 'E5 tab baseline is missing or does not match the scoped page run'
+  }
+  if($E5SaveClose){
+   $writer=$editor.e5_writer
+   $after=$editor.e5_tab_after_close
+   $observed=$after.invocation
+   $ids=@($handshake.frame.invocationId,$invocation.frame.invocationId,$writer.frame.invocationId,$observed.frame.invocationId)
+   if(@($ids | Where-Object {$_} | Sort-Object -Unique).Count -ne 4 -or
+      $writer.scope -cne 'e5-writer-invocation' -or $writer.frame.sessionId -cne $editor.session_id -or
+      $writer.ack.invocationId -cne $writer.frame.invocationId -or $writer.payload.writer.save -ne $true -or $writer.payload.writer.close -ne $true -or $writer.payload.writer.persist.ok -ne $true -or
+      $after.renderer_id -ne $editor.renderer_id -or $after.window_id -ne $editor.window_id -or
+      $observed.frame.sessionId -cne $editor.session_id -or $observed.ack.invocationId -cne $observed.frame.invocationId -or
+      $after.census.tab_id -cne $census.tab_id -or $after.census.state -cne 'absent'){
+    throw 'E5 save-close result lacks a separate matched tab query'
+   }
+   Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{
+    status='e5-save-close-host-candidate';pid=$p.Id;supervisor_run_id=$runId;project_bytes_unchanged=$true
+    before_evidence_id=$census.evidence_id;after_evidence_id=$after.census.evidence_id;engineering_verified=$false
+   })
+   return
   }
   Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{
    status='e5-tab-baseline-candidate';pid=$p.Id;supervisor_run_id=$runId;project_bytes_unchanged=$true;

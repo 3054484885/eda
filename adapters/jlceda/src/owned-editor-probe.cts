@@ -3,7 +3,7 @@ import crypto = require('node:crypto');
 import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
-import {observeE5TabAbsence} from './owned-e5-save-close.cjs';
+import {buildOwnedE5SaveCloseCode, observeE5TabAbsence} from './owned-e5-save-close.cjs';
 import {captureScopedPinSelection} from './scoped-pin-selection.cjs';
 import {observeOwnedEnetContextSequence, readOwnedPage, type OwnedPageRequest} from './owned-page-read.cjs';
 import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
@@ -267,6 +267,7 @@ export async function invokeReadOnlyHandshake(
   markerDebugger?: Debugger,
   scopeControlPages?: readonly OwnedPageRequest[],
   e5ContextOnly = false,
+  e5Writer?: {projectId: string; pageUuid: string; tabId: string},
 ): Promise<Record<string, unknown>> {
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
   if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
@@ -283,6 +284,8 @@ export async function invokeReadOnlyHandshake(
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (scopeControlPages !== undefined || archiveRequest?.captureEnet === true ? 30000 : 10000)) throw new Error('Invalid handshake timeout');
   const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0) + (archiveRequest.captureEnet === true ? 1048576 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
+  if (e5Writer && (page || libraryRequest || projectExportRequest || pinSelection || scopeControlPages || e5ContextOnly || timeoutMs < 1000))
+    throw Error('E5 writer requires a dedicated invocation and sufficient budget');
   const invocationId = crypto.randomUUID();
   let listener: Listener;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -349,7 +352,9 @@ export async function invokeReadOnlyHandshake(
       : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true, captureEnet:archiveRequest.captureEnet} : {}) + ');' +
       'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ',(' + parseUniqueJson.toString() + '),(' + ScopedEnetParseError.toString() + '));return page;'
       : page?.source_identity ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,{},(' + verifyScopedMultiunitSample.toString() + '));'
-      : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + (e5ContextOnly ? '{archiveContextOnly:true}' : '{}') + ');' : READ_ONLY_CODE;
+      : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + (e5ContextOnly ? '{archiveContextOnly:true}' : '{}') + ');' : e5Writer
+        ? 'const writer=await(async()=>{'+buildOwnedE5SaveCloseCode(e5Writer, timeoutMs-250)+'})();return {...(()=>{'+READ_ONLY_CODE+'})(),writer};'
+        : READ_ONLY_CODE;
     const expression = build({code, args: scopeControlPages ?? pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
       contents.executeJavaScript(expression),
@@ -448,7 +453,7 @@ export async function invokeReadOnlyHandshake(
         });
       }
     } else payload = validateReadOnlyFrame(value, sessionId, invocationId);
-    return {ack, frame: value, payload, scope: 'read-only-handshake', design_write: 'not-run',
+    return {ack, frame: value, payload, scope: e5Writer ? 'e5-writer-invocation' : 'read-only-handshake', design_write: e5Writer ? 'unknown' : 'not-run',
       ...(pinSelection ? {renderer_diagnostics: rendererDiagnostics} : {})};
   } finally {
     if (timer !== undefined) clearTimeout(timer);
@@ -705,7 +710,7 @@ export async function observeOwnedPcbDocumentApis(
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
-  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false): Promise<Record<string, unknown>> {
+  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false, e5SaveClose = false): Promise<Record<string, unknown>> {
   if (e5TabReadOnly && (!page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport || pinSelection || scopeControlPages || projectTreeControl))
     throw Error('E5 tab census requires a dedicated owned schematic page');
   if (projectTreeControl !== undefined && (scopeControlPages === undefined ||
@@ -720,6 +725,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   }
   if (pinSelection && (page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport))
     throw Error('PCB pin selection requires its own fresh session');
+  if (e5SaveClose && !e5TabReadOnly) throw Error('E5 save-close requires a scoped tab baseline');
   const ownedProject = page ?? pinSelection;
   if (page?.source_identity && (assemblyRequest!==undefined||libraryRequest!==undefined||projectExportRequest!==undefined||projectImport!==undefined))
     throw Error('Scoped multiunit read must run alone');
@@ -899,6 +905,36 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       const census = observeE5TabAbsence(tree, prior.tabId);
       if (census.state !== 'present') throw Error('E5 tab absent from read-only baseline');
       report.e5_tab_baseline = {invocation, census, renderer_id: wc.id, window_id: win.id};
+      if (e5SaveClose) {
+        report.design_write = 'unknown';
+        const writerBudget = Math.min(10000, deadline - Date.now());
+        const writer = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, writerBudget,
+          undefined, undefined, undefined, undefined, undefined, undefined, undefined, false,
+          {projectId: page!.project_uuid, pageUuid: page!.page_uuid, tabId: prior.tabId});
+        report.e5_writer = writer;
+        const result = (writer.payload as Record<string, unknown>).writer;
+        if (!object(result) || result.save !== true || result.close !== true || !object(result.tab_before_close) || result.tab_before_close.tab_id !== prior.tabId || result.tab_before_close.state !== 'present' || !object(result.persist) || result.persist.ok !== true)
+          throw Error('E5 save-close did not finish: '+(object(result) ? String(result.error).slice(0, 512) : 'invalid result'));
+        const postCode = 'const tree=await eda.dmt_EditorControl.getSplitScreenTree();return {...(()=>{'+READ_ONLY_CODE+'})(),e5_tab_tree:tree};';
+        const postDeadline = Math.min(deadline, Date.now() + 2500);
+        const observations: unknown[] = [];
+        report.e5_tab_after_close_samples = observations;
+        for (;;) {
+          const budget = postDeadline - Date.now();
+          if (budget < 1) throw Error('E5 separate query still lists the target tab');
+          const after = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression({...input, code:postCode}), sessionId, budget);
+          const afterCensus = observeE5TabAbsence((after.payload as Record<string, unknown>).e5_tab_tree, prior.tabId);
+          const sample = {invocation:after,census:afterCensus,renderer_id:wc.id,window_id:win.id};
+          observations.push(sample);
+          if (afterCensus.state === 'absent') {
+            report.e5_tab_after_close = sample;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        report.design_write = 'save-close-host-candidate';
+        return report;
+      }
     }
     record('async-handshake-returned');
     // UI readiness is observed separately from the earlier command-space probe.
