@@ -43,7 +43,9 @@ def main() -> int:
     receipt={"schema_version":1,"kind":"m41-e5-candidate-lifecycle-receipt","state":"candidate" if not blockers else "blocked","engineering_verified":False,"writer_run_id":wp.get("supervisor_run_id"),"reader_run_id":rp.get("supervisor_run_id"),"writer_pid":wp.get("pid"),"reader_pid":rp.get("pid"),"snapshot_id":s.get("snapshot_id"),"root_sha256":s.get("root_sha256"),"writer_exit_observed_at":wl.get("observed_utc"),"snapshot_sealed_at":s.get("created_at"),"reader_started_at":rp.get("started_utc"),"writer_before_tab_evidence_id":w.get("before_evidence_id"),"writer_after_tab_evidence_id":w.get("after_evidence_id"),"reader_status":r.get("status"),"blockers":blockers}
     raw=json.dumps(receipt,ensure_ascii=False,sort_keys=True,separators=(",",":" )).encode()
     receipt["receipt_sha256"]=hashlib.sha256(raw).hexdigest()
-    a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    if a.output.exists(): raise FileExistsError("candidate receipt output already exists")
+    a.output.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")
     print(json.dumps({"state":receipt["state"],"blockers":blockers,"output":str(a.output)}))
     return 0 if not blockers else 2
 if __name__ == "__main__": raise SystemExit(main())
