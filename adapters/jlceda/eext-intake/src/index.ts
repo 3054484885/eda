@@ -20,7 +20,7 @@ declare const eda:IntakeApi;
 declare function sourceIntakeSha256(bytes:Uint8Array):string;
 interface IntakeRequest {schema_version:1;kind:'eda-source-intake-request';operation:'offline-source-intake';run_id:string;run_root:string;archive_sha256:string;archive_bytes:number}
 const REQUEST_KEYS=['schema_version','kind','operation','run_id','run_root','archive_sha256','archive_bytes'];
-const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.3.0';
+const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.3.1';
 const SLOT_SUFFIX='\\.ai-intake-v2';
 let workerRoot:string|undefined;
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(value);
@@ -106,7 +106,7 @@ export function parseBackgroundJob(text:string,slotRoot:string):Readonly<Backgro
   if(lexicalDPath(fields.request_path)!==slotRoot+'\\jobs\\'+fields.job_id+'\\intake-request.json')fail('后台请求必须位于固定 job 目录');
   return Object.freeze({...fields}) as unknown as Readonly<BackgroundJob>;
 }
-async function fileBytes(file:File|undefined,maximum:number,label='文件'):Promise<Uint8Array>{
+async function fileBytes(file:File|undefined,maximum:number,label='文件'):Promise<Uint8Array<ArrayBuffer>>{
   if(!file)fail(label+'：官方接口未返回文件（可能未获目录访问、文件不存在或宿主读取失败）');
   if(!Number.isSafeInteger(file.size)||typeof file.arrayBuffer!=='function')fail(label+'：官方文件返回形状无效');
   if(file.size<1||file.size>maximum)fail(label+'：文件为空或超过 '+maximum+' 字节上限');
@@ -196,8 +196,15 @@ async function runIntake(options:CoreOptions={}):Promise<unknown>{
     const empty=async()=>{if(checkedListing(await bounded('空目标检查',()=>eda.sys_FileSystem.listFilesOfFileSystem(output,true)),output).length)fail('目标目录不是空目录');};
     const source=async()=>{
       const file=await bounded('来源读取',()=>eda.sys_FileSystem.readFileFromFileSystem(input)),bytes=await bounded('来源字节读取',()=>fileBytes(file,1048576,'来源读取'));
-      if(file!.name!=='source.epro2'||bytes.length!==request!.archive_bytes||await bounded('来源摘要',()=>digest(bytes))!==request!.archive_sha256)fail('来源字节/摘要与请求不符');
-      return {file:file!,bytes};
+      // File.name is host metadata and may be the complete Windows path. Only the
+      // fixed read path and measured bytes establish this source's identity.
+      const name:unknown=file!.name,observation={api_file_name:typeof name==='string'?name.slice(0,1024):null,
+        api_file_name_truncated:typeof name==='string'&&name.length>1024,actual_bytes:bytes.length,actual_sha256:null as string|null};
+      receipt.source_observations=[...((receipt.source_observations as unknown[]|undefined)??[]),observation].slice(-3);
+      if(bytes.length!==request!.archive_bytes)fail('来源实际字节长度与请求不符');
+      observation.actual_sha256=await bounded('来源摘要',()=>digest(bytes));
+      if(observation.actual_sha256!==request!.archive_sha256)fail('来源实际摘要与请求不符');
+      return {bytes};
     };
     await empty();const first=await source();
     const intent={schema_version:1,kind:'eda-source-intake-intent',run_id:request.run_id,request_sha256:receipt.request_sha256,
@@ -207,7 +214,8 @@ async function runIntake(options:CoreOptions={}):Promise<unknown>{
     const second=await source();if(!sameBytes(first.bytes,second.bytes))fail('两次来源字节不同');await empty();
     (receipt.steps as unknown[]).push('intent-written-and-readback-matched','source-rechecked','empty-output-rechecked');
     receipt.state='unknown';receipt.import_attempted=true;
-    const imported=await bounded('官方离线来源导入',()=>eda.sys_FileManager.importProjectByProjectFile(second.file,'EasyEDA Pro',undefined,
+    const importFile=new File([second.bytes],'source.epro2',{type:'application/octet-stream'});
+    const imported=await bounded('官方离线来源导入',()=>eda.sys_FileManager.importProjectByProjectFile(importFile,'EasyEDA Pro',undefined,
       {operation:'Offline Client Local Path',folderPath:output,fileFormat:'eprj3'}));
     receipt.api_result=imported??null;
     // Versioned offline-only contract: public types 0.3.101.420b48f4, lines 49321-49324.

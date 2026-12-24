@@ -157,11 +157,13 @@ export async function serveOwnedExtensionUi(input: UiDependencies, report = newU
     if (parsed.protocol !== 'https:' || parsed.hostname !== 'client' || parsed.port || parsed.username || parsed.password || parsed.pathname !== '/editor')
       throw Error('Expected fixed offline client editor origin');
     win = new input.BrowserWindow({show: true, width: 1280, height: 850, webPreferences: host.editorWebPreferences()});
-    const window = win, sessionId = crypto.randomUUID(), wc = window.webContents;
+    const window = win, observationId = crypto.randomUUID(), wc = window.webContents;
     ownedWindowId = window.id; ownedContents = wc; ownedRendererId = wc.id;
     const profile = host.globalRuntimeProfile;
-    report.window_id = ownedWindowId; report.renderer_id = ownedRendererId; report.session_id = sessionId; report.start_url = url;
-    sessionListener = event => {event.returnValue = event.sender?.id === ownedRendererId ? sessionId : null;};
+    report.window_id = ownedWindowId; report.renderer_id = ownedRendererId; report.ui_observation_id = observationId;
+    report.session_id = null; report.cli_session_registered = false; report.start_url = url;
+    // An embedded UI has no registered official CLI session. A local observation ID must never reach preload's session channel.
+    sessionListener = event => {event.returnValue = null;};
     windowListener = event => {event.returnValue = event.sender?.id === ownedRendererId ? ownedWindowId : null;};
     ipcMain.on('getWinId', windowListener); ipcMain.on('getSessionId', sessionListener);
     profile.globalWindowsMap[ownedWindowId] = host.createWindowProfileItem({win: window, initLanguage: 'zh-cn', initURL: url});

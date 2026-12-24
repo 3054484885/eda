@@ -4,6 +4,12 @@
 
 本入口仅打开可见、持久到用户关闭的离线编辑器，用于检查官方扩展管理入口。不会执行原理图/PCB操作，不自动安装扩展、开启权限或导入工程。安全权限必须由用户在该隔离窗口手动设置。
 
+## 普通 renderer 与 CLI 会话身份
+
+这个 embedded UI 不注册官方 CLI bridge 会话。`getSessionId` 必须返回 `null`，本地随机观察编号仅写 `ui_observation_id`；不得把它传给 preload 作为官方 CLI session。回执保留 `session_id:null` 与 `cli_session_registered:false`，`getWinId` 继续严格匹配自身 renderer。
+
+旧启动器返回自建 UUID，会让官方 app:// 文件接口附带一个未注册 session，触发 `SESSION_NOT_ACTIVE`，即使用户已开启外部交互且路径属于允许目录。修正只移除错误的身份声明，继续接受宿主原有 renderer 路径白名单和扩展权限检查；不修改厂商验证器、权限存储或扩展 UUID。历史回执中的旧 UUID 保留原样，不能回写为有效会话。
+
 ## 输入与启动边界
 
 先在无 profile PowerShell 中加载 `scripts/project-env.ps1` 并构建适配器，再使用：

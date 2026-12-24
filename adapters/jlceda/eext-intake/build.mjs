@@ -63,7 +63,7 @@ try{
   if(manifest.entry!=='./dist/index'||manifest.headerMenus.home[0].menuItems[0].registerFn!=='intakeSource')throw Error('Unexpected extension entry contract.');
   if(manifest.engines?.eda!=='~3.2.0'||manifest.categories!=='Project'||manifest.images!==undefined||!/^[a-z0-9]{32}$/u.test(manifest.uuid))
     throw Error('Manifest differs from the reviewed engine, category, image or UUID contract.');
-  if(manifest.version!=='0.3.0'||manifest.activationEvents?.onStartupFinished!==true||!compiled.includes('exports.activate = activate;')||!compiled.includes('exports.deactivate = deactivate;')||manifest.headerMenus.home[0].menuItems[1]?.registerFn!=='startBackgroundWorker')
+  if(manifest.version!=='0.3.1'||manifest.activationEvents?.onStartupFinished!==true||!compiled.includes('exports.activate = activate;')||!compiled.includes('exports.deactivate = deactivate;')||manifest.headerMenus.home[0].menuItems[1]?.registerFn!=='startBackgroundWorker')
     throw Error('Background activation exports/version differ from the reviewed contract.');
   const provenance=JSON.parse(await readFile(join(here,'provenance.json'),'utf8'));
   const receipt={schema_version:1,kind:'eda-source-intake-build-receipt',extension_version:manifest.version,compiler:compilerVersion,

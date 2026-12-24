@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-RENDERER-FILE-COMPAT",
+  "title": "真实 renderer 会话及官方 File 名称兼容修复",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "接续完整M4.1-A摄取，不缩减A1/迁移/独立回读目标；修复两个真实宿主边界，0.3.0消费终态与0.3.1未执行严格分开。",
+  "work_completed": [
+    "通过受支持的现有窗口接口恢复既有窗口，现场确认0.3.0、准确扩展UUID、已启用与允许外部交互勾选。手动选正确请求后，读取/解析已成功，但目录存在性返回false；没有再归因于用户未授权。",
+    "架构只读跟踪preload/API/宿主，定位自有launcher把本地随机观察UUID经getSessionId传成官方CLI session。embedded initApp并未注册CLI bridge，该值被SESSION_NOT_ACTIVE拒绝，exists折成false。改为getSessionId恒null，随机值仅ui_observation_id；getWinId发送者绑定、厂商验证器/权限/路径检查未变。",
+    "旧owner43652正常关闭，监督会话44703退出0、remaining_pids空、closed-and-disposed且active_after_dispose=false。以同一profile受控重开，新owner13228回执session_id=null/cli_session_registered=false；真实0.3.0 ready随后出现，证明此前误拒接入已改变。",
+    "Root显式单次投递同run_id 614a0cc9-d4d2-47c4-ba79-4b3587bfb671，job SHA256 2414d7b3f5f77446e98bf5d2ada6794eefa22c832297e9b01661461669ad11d9；worker生成result-saved，但core为blocked，intent_write_attempted=false/import_attempted=false，receipts/output均空。结果不是成功导入。",
+    "第二个确定性兼容缺陷来自官方文件读取辅助函数未按单个反斜杠取basename，File.name可保留完整路径。0.3.0名称检查先短路，尚未计算来源hash就报字节/摘要不符。0.3.1不以name代替身份，严格复核路径/实测长度/hash，以第二次已验证字节构造source.epro2；首二读比较、intent读回、第三次源核验与unknown停止保留。",
+    "默认VM现模拟完整Windows名称；有界source_observations最多三条、name截断1024，未测摘要null。当前唯一分发路径替换为0.3.1，无新依赖、数据下载或多版本包目录。QA独占实现/测试、架构定向取证、独立审查只读，root集成与发布。"
+  ],
+  "problems": [
+    "原窗口启动器错误身份声明使已授权且目录合法的文件调用失败；旧替身只核UUID格式，没覆盖官方CLI注册关系。",
+    "File.name元数据被误作basename身份，真实返回形态与旧测试不一致；笼统错误未说明哪一项失败。",
+    "用户按物理Esc停止界面控制，root当轮立即停止；本次继续仅在后台审查、构建、测试与发布。当前0.3.1未安装，真实摄取未恢复。"
+  ],
+  "solutions": [
+    "普通embedded UI明确无CLI session，不注册伪会话、不改厂商RM或权限表；保留窗口发送者身份检查和旧记录原字节。",
+    "来源长度与摘要错误分别报告，name仅作诊断；导入File包装的是同一已验证原字节，未重建或执行来源内容。",
+    "已投递job/result保留终态。只有独立核实前次为无intent/import的已知前置失败、目录仍空、旧消费者已停后才制定显式恢复；不删除result、不换run_id、不自动重投，unknown不适用。"
+  ],
+  "next_goals": [
+    "通过官方机制实际加载0.3.1；保留现有授权事实，若宿主更新重置权限，由用户手动恢复。用户Esc后不自动再次控制其界面。",
+    "逐字节重新核对旧终态和空目录等恢复前提，再以同一请求制定显式单次恢复；任何unknown保留现场。",
+    "取得实际完整EPRJ3及兄弟来源、入唯一证据基座、独立来源修订绑定和逐脚逐网/焊盘/DRC证据，A1未通过前不进入目标迁移。"
+  ],
+  "validation": [
+    "QA目标扩展114/114通过，exit0，2256.8048ms；窗口21/21通过，exit0，1107.5504ms。独立AI只读复核两修复无实质阻断，未跑测试/UI，不是人类工程验证。",
+    "最终TypeScript全量1165/1165通过，0fail/skip，106934.5829ms，exit0，覆盖冻结后的0.3.1和launcher；前一轮launcher-only1158/1158通过，126074.206ms。Python本轮全量814项，811通过/3skip/0fail，394.683秒，exit0；跳过两项symlink权限与真实ngspice47，反例ProviderTransportError不代表真实模型调用。",
+    "真实原归档磁盘531586字节，SHA256 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e与请求一致；不能冒充0.3.0宿主已计算该来源摘要（其名称检查先短路）。0.3.0 result SHA256 e355ef9b3b9a1fec13582848b5e2839fb7d53b1b3e38e586fded59d94cdf116c。",
+    "当前0.3.1包14033字节，SHA256 76bfd705c20bc4301a2fca90f8dc2f4d0be76e43469e8f3cf7845c47e39e9002；仅manifest/IIFE两成员。0.3.0实际ready/job消费与0.3.1替身通过不等于实际导入。",
+    "构建staging与测试各自临时夹具沿原流程清理；未新增下载、缓存副本或带日期包。既往被自动审批阻止删除的材料保持原状，未绕过或声称全工作区/异机清理完成。",
+    "公开范围仅17份实现/测试/说明/当前包/节点报告；许可原工程、私有运行回执/任务/配置、用户截图与缓存未加入Git。保留已有未归属Markdown修改。stage_feedback结构检查336份报告通过，diff检查通过；远端提交在推送后核对，未声明CI成功。"
+  ],
+  "remaining_limits": [
+    "真实导入、完整来源工程、A1、独立重开、pin-net/pin-pad、DRC和目标迁移仍未完成；没有99%删码、1000倍业务提速或AI准确率证据。",
+    "当前控制进程存活不证明全部功能正常；新启动器ordinary renderer通过真实ready/消费，不认证生产者或唯一消费者，也不提供OS原子消费锁。",
+    "File名称修正仅0.3.1构建/替身验证；尚未现场加载或恢复，当前原请求/任务/终态均保留。",
+    "不修改许可原工程/权威记录；私有运行原件、用户截图、许可资料和缓存不自动公开。limengpc没有新的成功继承或清理实验。"
+  ],
+  "research_basis": [
+    "本节点是宿主实现兼容及证据真实性修正，无新增论文模型或算法效果主张；M4.1论文→来源图→独立回读目标未变。",
+    "本机4.1.128公开API/实现只读核对：preload getSessionId约offset170；api.js uH/hg约1908596；app.js session guard约2993318。File名称kc约475055、no约475635、readFileFromFileSystem约1910095。未复制厂商源代码进入公开包。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-extension-ui.cts",
+    "adapters/jlceda/test/owned-extension-ui.test.mjs",
+    "adapters/jlceda/eext-intake/src/index.ts",
+    "adapters/jlceda/test/eext-intake.test.mjs",
+    "adapters/jlceda/eext-intake/provenance.json",
+    "distributions/eda-source-intake/build-receipt.json",
+    "docs/eda/owned-extension-ui-v1.md",
+    ".runtime/ui-renderer-session-validation/preflight.json",
+    ".runtime/ui-renderer-session-validation/runtime-outcome.json",
+    ".runtime/ui-renderer-session-validation/typescript-tests.log",
+    ".runtime/ui-renderer-session-validation/typescript-final-tests.log",
+    ".runtime/ui-renderer-session-validation/python-tests.log"
+  ]
+}

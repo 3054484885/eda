@@ -62,7 +62,7 @@ function fixture(t){
   const preparedPath=path.join(logicalRoot,'jobs',jobId,'prepared-job.json');
   const prepare=()=>prepareSourceIntake(project,originalRequest,parsers,io);
   const ready=(patch={})=>fs.writeFileSync(actual('worker-status.json'),JSON.stringify({schema_version:1,
-    kind:'eda-source-intake-worker-status',extension_version:'0.3.0',slot_root:slot,state:'ready',worker_session_id:workerId,
+    kind:'eda-source-intake-worker-status',extension_version:'0.3.1',slot_root:slot,state:'ready',worker_session_id:workerId,
     observed_at:new Date(now).toISOString(),...patch}));
   const submit=(session=workerId,attested=true)=>submitSourceIntake(project,preparedPath,session,attested,parsers,io,now);
   return {folder,project,slot,original,source,request,originalRequest,actual,preparedPath,prepare,ready,submit,io,calls};

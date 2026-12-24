@@ -38,7 +38,9 @@ function harness(options={}){
   const calls={imports:[],saves:[],reads:[],dialogs:[],messages:[],exists:[],intervals:[],cleared:[],projectQueries:[]};
   const timers=new Map(),intervals=new Map();let timerId=0,now=0,sourceReads=0,releaseImport,releaseRead,releaseSave,releaseProjectQuery;
   files.set(requestPath,new File([options.requestText??JSON.stringify({...request,run_root:runRoot,archive_sha256:hash(source),archive_bytes:source.length,...options.request})],'intake-request.json'));
-  files.set(input,new File([source],'source.epro2'));
+  const sourceFile=new File([source],Object.hasOwn(options,'sourceName')?String(options.sourceName):input);
+  if(Object.hasOwn(options,'sourceName'))Object.defineProperty(sourceFile,'name',{value:options.sourceName});
+  files.set(input,sourceFile);
   const listing=folder=>[...files.keys()].filter(path=>path.startsWith(folder+'\\')).map(path=>({name:path.split('\\').at(-1),isDirectory:false,fullPath:path}));
   const api={
     sys_Environment:{isClient:()=>options.client!==false,isOfflineMode:()=>options.offline!==false},
@@ -122,7 +124,7 @@ for(const options of [{projectRoots:[]},{projectRoots:{}},{projectRoots:['C:\\pr
 test('background queries the official project root once and only touches its derived slot',async()=>{
   const h=harness({background:true});h.poll();await until(()=>h.files.has(statusPath));await tick();
   h.poll();await tick();assert.equal(h.calls.projectQueries.length,1);
-  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.3.0');
+  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.3.1');
   for(const value of [...h.calls.exists,...h.calls.reads,...h.calls.saves])assert.ok(value===backgroundRoot||value.startsWith(backgroundRoot+'\\'),value);
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...jobFor(h),kind:'eda-source-intake-job'}),backgroundRoot));
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify(jobFor(h)),'D:\\other\\.ai-intake-v2'));
@@ -170,6 +172,7 @@ test('happy path writes and reads intent before one fixed official offline impor
   assert.equal(result.receipt.state,'api-returned-files-observed-candidate');assert.equal(result.receipt_saved,true);
   assert.deepEqual(h.calls.dialogs,[['.json',false]]);assert.equal(h.calls.imports.length,1);
   const args=h.calls.imports[0];assert.equal(args[0].name,'source.epro2');assert.equal(args[1],'EasyEDA Pro');assert.equal(args[2],undefined);
+  assert.equal(args[0].type,'application/octet-stream');assert.deepEqual(new Uint8Array(await args[0].arrayBuffer()),source);
   assert.deepEqual(JSON.parse(JSON.stringify(args[3])),{operation:'Offline Client Local Path',folderPath:output,fileFormat:'eprj3'});
   assert.deepEqual(h.calls.saves,[intentPath,receiptPath]);assert.equal(h.calls.reads.filter(path=>path===input).length,3);
   const intent=JSON.parse(await h.files.get(intentPath).text()),receipt=JSON.parse(await h.files.get(receiptPath).text());
@@ -192,8 +195,33 @@ for(const options of [{client:false},{offline:false},{missingMethod:'saveFileToF
     const h=harness(options),result=await h.ext.intakeSource();assert.notEqual(result.receipt?.state,'api-returned-files-observed-candidate');noMutation(h);
   });
 test('source hash mismatch before intent performs no write/import',async()=>{
-  const h=harness({request:{archive_sha256:'0'.repeat(64)}}),result=await h.ext.intakeSource();assert.match(reason(result),/来源/);noMutation(h);
+  const h=harness({request:{archive_sha256:'0'.repeat(64)}}),result=await h.ext.intakeSource();assert.match(reason(result),/来源实际摘要/);noMutation(h);
+  assert.equal(result.receipt.source_observations[0].actual_bytes,source.length);
+  assert.equal(result.receipt.source_observations[0].actual_sha256,hash(source));
+  assert.notEqual(result.receipt.source_observations[0].actual_sha256,result.receipt.archive_sha256);
 });
+
+test('source length mismatch before intent reports measured length without inventing a digest',async()=>{
+  const h=harness({request:{archive_bytes:source.length+1}}),result=await h.ext.intakeSource();
+  assert.match(reason(result),/来源实际字节长度/);noMutation(h);assert.equal(result.receipt.state,'blocked');
+  assert.equal(result.receipt.intent_write_attempted,false);assert.equal(result.receipt.import_attempted,false);
+  assert.equal(result.receipt.source_observations[0].actual_bytes,source.length);
+  assert.equal(result.receipt.source_observations[0].actual_sha256,null);
+});
+
+for(const sourceName of [input,'other-name.bin',undefined,null,123,'x'.repeat(2048)])
+  test('verified source bytes import with a normalized carrier despite API name '+String(sourceName).slice(0,80),async()=>{
+    const h=harness({sourceName}),result=await h.ext.intakeSource();
+    assert.equal(result.receipt.state,'api-returned-files-observed-candidate');assert.equal(h.calls.imports.length,1);
+    const imported=h.calls.imports[0][0];assert.equal(imported.name,'source.epro2');assert.equal(imported.type,'application/octet-stream');
+    assert.notEqual(imported,h.files.get(input));assert.deepEqual(new Uint8Array(await imported.arrayBuffer()),source);
+    assert.equal(h.calls.reads.filter(path=>path===input).length,3);assert.equal(result.receipt.source_observations.length,3);
+    for(const observation of result.receipt.source_observations){
+      assert.equal(observation.api_file_name,typeof sourceName==='string'?sourceName.slice(0,1024):null);
+      assert.equal(observation.api_file_name_truncated,typeof sourceName==='string'&&sourceName.length>1024);
+      assert.equal(observation.actual_bytes,source.length);assert.equal(observation.actual_sha256,hash(source));
+    }
+  });
 
 test('manual route hashes unchanged bytes correctly even when the sandbox exposes no crypto object',async()=>{
   const h=harness({noCrypto:true}),result=await h.ext.intakeSource();

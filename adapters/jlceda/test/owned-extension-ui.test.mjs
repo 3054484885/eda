@@ -222,7 +222,9 @@ test('visible UI validates every path before vendor load, remains open, binds on
     assert.deepEqual(f.report.electron_paths, f.paths);
     const ready = JSON.parse(fs.readFileSync(path.join(f.root, 'extension-ui-ready.json'), 'utf8'));
     assert.equal(ready.engineering_verified, false); assert.equal(ready.full_d_drive_isolation_proven, false);
-    for (const [channel, expected] of [['getWinId', 8], ['getSessionId', f.report.session_id]]) {
+    assert.equal(ready.session_id,null);assert.equal(ready.cli_session_registered,false);
+    assert.match(ready.ui_observation_id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u);
+    for (const [channel, expected] of [['getWinId', 8], ['getSessionId', null]]) {
       const owned = {sender: {id: 9}}, foreign = {sender: {id: 99}};
       f.ipcMain.emit(channel, owned); f.ipcMain.emit(channel, foreign);
       assert.equal(owned.returnValue, expected); assert.equal(foreign.returnValue, null);
@@ -237,6 +239,26 @@ test('visible UI validates every path before vendor load, remains open, binds on
     assert.equal(f.ipcMain.listenerCount('getWinId'), 0); assert.equal(f.ipcMain.listenerCount('getSessionId'), 0);
     assert.equal(f.app.listenerCount('before-quit'), 0); assert.equal(f.app.listenerCount('window-all-closed'), 0);
   } finally {f.cleanup();}
+});
+
+test('embedded UI observation UUID is never exposed as an official session, including spoofed or missing senders and reused profiles', {skip:!windows},async()=>{
+  for(const reused of [false,true]){
+    const f=reused?profileFixture():fixture();
+    try{
+      const originalReady=reused?fs.readFileSync(path.join(f.root,'extension-ui-ready.json')):undefined;
+      const options=reused?{...f.input,observationRoot:f.observationRoot,profileReuse:await readUiProfileParent(f.root,f.runtime)}:f.input;
+      const serving=serveOwnedExtensionUi(options,f.report);await turn();
+      const observed=f.report.ui_observation_id;assert.equal(typeof observed,'string');
+      for(const event of [{sender:{id:9}},{sender:{id:99}},{sender:{id:9},sessionId:observed},{}, {sender:{}}]){
+        f.ipcMain.emit('getSessionId',event);assert.equal(event.returnValue,null);assert.notEqual(event.returnValue,observed);
+      }
+      const owned={sender:{id:9}},foreign={sender:{id:99}};f.ipcMain.emit('getWinId',owned);f.ipcMain.emit('getWinId',foreign);
+      assert.equal(owned.returnValue,8);assert.equal(foreign.returnValue,null);
+      assert.equal(f.report.session_id,null);assert.equal(f.report.cli_session_registered,false);
+      f.window.close();await serving;assert.equal(f.disposed,1);assert.equal(f.ipcMain.listenerCount('getSessionId'),0);
+      if(reused)assert.deepEqual(fs.readFileSync(path.join(f.root,'extension-ui-ready.json')),originalReady);
+    }finally{f.cleanup();}
+  }
 });
 
 test('missing consent, reused data, wrong OS home or occupied IPC never initialize vendor', {skip: !windows}, async () => {

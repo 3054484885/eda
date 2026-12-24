@@ -20,7 +20,7 @@ export function loadSlotParsers(): SlotParsers {
   const build = path.join(projectRoot, '.runtime/eext-intake');
   const bundle = readBounded(path.join(build, 'host-bundle.js'), 131072);
   const receipt = JSON.parse(readBounded(path.join(build, 'build-receipt.json'), 16384).toString('utf8'));
-  if (receipt.extension_version !== '0.3.0' || receipt.bundle_sha256 !== hash(bundle)) throw Error('Build the current reviewed 0.3.0 extension first');
+  if (receipt.extension_version !== '0.3.1' || receipt.bundle_sha256 !== hash(bundle)) throw Error('Build the current reviewed 0.3.1 extension first');
   const context = vm.createContext({TextEncoder, TextDecoder, Uint8Array, ArrayBuffer});
   vm.runInContext(bundle.toString('utf8'), context, {timeout: 1000, filename: 'fixed-source-intake-bundle.js'});
   const api = context.edaEsbuildExportName;
@@ -133,7 +133,7 @@ export function submitSourceIntake(projectDirectory: string, preparedFile: strin
   if (io.existsSync(path.join(slotRoot, 'job.json')) || io.existsSync(path.join(slotRoot, 'result.json'))) throw Error('The single slot is occupied; no overwrite or retry');
   const status = JSON.parse(readBounded(path.join(slotRoot, 'worker-status.json'), 8192, io).toString('utf8'));
   const observed = Date.parse(status.observed_at);
-  if (status.schema_version !== 1 || status.kind !== 'eda-source-intake-worker-status' || status.extension_version !== '0.3.0' || status.slot_root !== slotRoot || status.state !== 'ready' ||
+  if (status.schema_version !== 1 || status.kind !== 'eda-source-intake-worker-status' || status.extension_version !== '0.3.1' || status.slot_root !== slotRoot || status.state !== 'ready' ||
       status.worker_session_id !== workerSession || !Number.isFinite(observed) || now < observed || now - observed > 120000)
     throw Error('No matching recent candidate worker-ready observation');
   // Recheck bytes and empty output immediately before publishing; this is not an OS-wide consumer lock.
