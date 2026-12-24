@@ -4,12 +4,17 @@
 export async function runOwnedE5SaveClose(api: any, identity: {projectId: string; pageUuid: string; tabId: string}, observeTabAbsent: ((tabId: string) => Promise<any>) | undefined, timeoutMs = 10000) {
   const result: any = {schema_version: 1, kind: 'owned-e5-save-close', state: 'blocked', mutation_state: 'unknown', engineering_verified: false,
     fresh_process_verified: false, process_tree_exit: 'not-observed', snapshot_seal: 'not-run', steps: []};
+  const deadline = performance.now() + timeoutMs;
   const bounded = async (label: string, operation: () => Promise<any>) => {
-    result.steps.push(label + '-started');let timer: ReturnType<typeof setTimeout> | undefined;
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining <= 0) throw Error(label + ' deadline exhausted before invocation');
+    result.steps.push(label + '-started');
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const value = await Promise.race([Promise.resolve().then(operation), new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(Error(label + ' timed out; outcome unknown; no replay')), timeoutMs);
+        timer = setTimeout(() => reject(Error(label + ' timed out; outcome unknown; no replay')), remaining);
       })]);
+      if (performance.now() >= deadline) throw Error(label + ' timed out; outcome unknown; no replay');
       result.steps.push(label + '-returned');return value;
     } finally {if (timer !== undefined) clearTimeout(timer);}
   };

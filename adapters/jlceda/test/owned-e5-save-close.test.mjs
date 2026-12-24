@@ -64,3 +64,22 @@ test('invalid deadlines block before any save or close',async()=>{
   assert.equal(r.state,'blocked');assert.deepEqual(f.calls,[]);
  }
 });
+
+test('the save and persistence calls share the writer deadline', async () => {
+ const f = fixture();
+ f.api.sch_Document.save = async () => {
+  f.calls.push('save');
+  await new Promise(resolve => setTimeout(resolve, 65));
+  return true;
+ };
+ f.api.sch_SourceDocument.waitForPersistReady = async () => {
+  f.calls.push('persist');
+  await new Promise(resolve => setTimeout(resolve, 65));
+  return {ok: true, value: {pendingDocs: []}};
+ };
+ const result = await runOwnedE5SaveClose(f.api, f.identity, f.observer, 100);
+ assert.equal(result.state, 'blocked');
+ assert.match(result.error, /timed out|deadline exhausted/);
+ assert.equal(f.calls.includes('close'), false);
+ assert.equal(f.calls.includes('tab-absence'), false);
+});

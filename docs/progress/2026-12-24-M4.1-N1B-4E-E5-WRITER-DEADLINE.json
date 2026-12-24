@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-WRITER-DEADLINE",
+  "title": "E5 保存和关闭共用截止时间",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "隔离宿主的原理图保存、持久化、关闭与标签页观测",
+  "work_completed": [
+    "使用单调时钟计算统一截止时间，每次调用只使用剩余时间。"
+  ],
+  "problems": [
+    "各步骤原先各自使用完整预算，累计可超过调用方配置的期限。"
+  ],
+  "solutions": [
+    "到期前未启动的步骤直接停止，迟到结果保留为未知，不进入关闭或后续回读。"
+  ],
+  "next_goals": [
+    "接入真实宿主的标签页观测与独立进程回读。"
+  ],
+  "validation": [
+    "TypeScript 构建与 7 项定向测试通过。新增回归覆盖单个步骤在预算内但累计超过预算的场景。"
+  ],
+  "remaining_limits": [
+    "待取得真实隔离工程的标签页关闭、完整工程回读及电气验证。"
+  ],
+  "research_basis": [
+    "共享截止时间属于进程编排的工程设计，依据 E5 生命周期合同。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-e5-two-process-lineage.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-save-close.cts",
+    "adapters/jlceda/test/owned-e5-save-close.test.mjs"
+  ]
+}
