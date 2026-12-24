@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
-import {parseExtensionUiArguments, launchOwnedExtensionUi, superviseVisibleUiChild} from '../build/owned-extension-ui-launcher.js';
+import {spawnSync} from 'node:child_process';
+import {parseExtensionUiArguments, launchOwnedExtensionUi, superviseVisibleUiChild, prepareOwnedUiProfileDesktop} from '../build/owned-extension-ui-launcher.js';
 const require = createRequire(import.meta.url);
 const {serveOwnedExtensionUi, newUiObservation, UI_CONSENT, runOwnedHostProbe} = require('../build/owned-extension-ui.cjs');
 const {PATH_NAMES} = require('../build/owned-host-probe.cjs');
@@ -62,6 +63,37 @@ test('UI arguments require an explicit visible action and reject code/module/pro
   for (const args of [base.slice(0, -1), [...base, '--code', 'anything'], [...base, '--module', 'D:\\other.cjs'],
     [...base, '--permission', 'true'], [...base, '--project', 'D:\\source.eprj3'], [...base, '--open-isolated-extension-ui']])
     assert.throws(() => parseExtensionUiArguments(args));
+});
+
+test('isolated native shell profile has a usable Desktop before a child is started without changing caller paths', {skip: !windows}, () => {
+  const f = fixture(), callerProfile = process.env.USERPROFILE, callerHome = process.env.HOME;
+  try {
+    const expected = path.join(f.root, 'home', 'Desktop');
+    assert.equal(fs.existsSync(expected), false);
+    const desktop = prepareOwnedUiProfileDesktop(f.root, f.input.env);
+    // This child is plain Node, not Electron/EDA or a native file dialog.
+    const child = spawnSync(process.execPath, ['-e', 'process.stdout.write(JSON.stringify({cwd:process.cwd(),profile:process.env.USERPROFILE}))'],
+      {cwd: desktop, env: {...process.env, ...f.input.env}, encoding: 'utf8', windowsHide: true});
+    assert.equal(child.status, 0, child.stderr);
+    assert.deepEqual(JSON.parse(child.stdout), {cwd: expected, profile: path.join(f.root, 'home')});
+    assert.equal(process.env.USERPROFILE, callerProfile); assert.equal(process.env.HOME, callerHome);
+    assert.equal(fs.existsSync(path.join(f.root, 'desktop', 'Desktop')), false);
+    assert.throws(() => prepareOwnedUiProfileDesktop(f.root, f.input.env), /EEXIST/);
+  } finally {f.cleanup();}
+});
+
+test('native shell fallback refuses another profile and existing redirected Desktop without modifying the outside directory', {skip: !windows}, () => {
+  const f = fixture(), outside = fixture();
+  try {
+    assert.throws(() => prepareOwnedUiProfileDesktop(f.root, {...f.input.env, USERPROFILE: outside.input.env.USERPROFILE}), /isolated USERPROFILE/);
+    assert.equal(fs.existsSync(path.join(outside.root, 'home', 'Desktop')), false);
+    assert.equal(fs.existsSync(path.join(f.root, 'home', 'Desktop')), false);
+    const link = path.join(f.root, 'home', 'Desktop');
+    fs.symlinkSync(path.join(outside.root, 'home'), link, 'junction');
+    assert.throws(() => prepareOwnedUiProfileDesktop(f.root, f.input.env), /EEXIST/);
+    assert.deepEqual(fs.readdirSync(path.join(outside.root, 'home')), []);
+    fs.unlinkSync(link);
+  } finally {f.cleanup(); outside.cleanup();}
 });
 
 test('launch record write failure retains supervision until manual child close', async () => {

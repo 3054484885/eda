@@ -20,6 +20,8 @@ bootstrap 本身按环境变量加载模块，**不是**强制代码白名单。
 
 ## 路径、窗口与生命周期
 
+Windows 原生文件选择器可能独立解析隔离 `USERPROFILE\Desktop`，不采用 Electron 的 `desktop` 路径。可见 UI 启动器在启动子进程前额外准备这一目录：只接受本次规范 D 盘运行根内的 `home`，要求 `USERPROFILE` 精确指向该目录，独占创建 `Desktop`；已有路径或重定向直接拒绝。它不修改注册表、系统 Known Folders 或调用者环境。普通 Node 子进程测试只证明目录可用和环境不外溢，不能证明原生文件选择器或所有 Windows 位置解析已通过。
+
 子进程环境复用 `createOwnedChildEnvironment`；Electron 路径逐项复用当前 `PATH_NAMES`，不另维护遗漏字段的副本。所有目录预建后，必须在 Electron ready 和厂商初始化前配置路径，回读 OS home/temp、Electron 路径、数据目录/配置/数据库和宿主业务路径，并确认新宿主处于 OFFLINE。以上仅是配置与回读观察，不证明所有第三方/系统写入均受限于 D:。
 
 窗口仅在这些检查通过后以 `show:true` 创建。只为该窗口绑定 `getWinId/getSessionId`，维护其 window registry；不建立命令执行后门。加载入口只允许固定离线 client origin。页面加载有期限，加载成功后没有自动关闭计时器，等待用户主动关闭。

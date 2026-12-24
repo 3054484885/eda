@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-NATIVE-DIALOG-DESKTOP-REPAIR",
+  "title": "隔离文件选择器缺失 Desktop 的实测修复",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "修复 M4.1-A 来源摄取准备中用户真实遇到的 Windows 原生文件选择器位置不可用问题；只补齐隔离目录并修复后续 UI 启动准备，不将其等同于来源导入或完整 M4.1 验收。",
+  "work_completed": [
+    "用户截图显示原生文件选择器默认 Desktop 位置不可用。root 核对现有 launch.json 的 HOME/USERPROFILE 均在本次 D 盘隔离 home，且该目录确实没有 Desktop；现有请求文件仍存在，输出及回执为空。",
+    "root 只在现有运行的隔离 home 下创建 Desktop 并检查存在；保留同一 EDA PID 38888、原请求及原始输入，没有重启、修改系统路径或再次调用摄取。目录修复候选回执保留在本次私有运行目录。",
+    "QA/EDA 代理负责 launcher 与专项测试，root 负责当前目录修复、集成验证及发布，审查代理只读复核。后续启动器在 spawn 前验证规范 D 盘运行根、home 与 USERPROFILE，独占创建 home/Desktop，遇已有路径、文件或 junction 拒绝启动。",
+    "文档区分 Electron desktop 路径与 Windows 原生 USERPROFILE/Desktop 回退；两个真实文件系统测试验证普通 Node 子进程可使用目录且调用者环境不变、错误 profile/已有 junction 被拒绝且外部目录未写入。没有把普通子进程测试当作原生对话框验收。"
+  ],
+  "problems": [
+    "此前只预建了 Electron 的隔离 desktop 路径，没有准备 Windows 文件选择器另行解析的 USERPROFILE/Desktop；用户因此在选请求前遇到位置错误。",
+    "新目录存在不能证明当前已打开的选择器自动恢复，也不能证明请求已选中、实际导入已开始或成功；当前仍需在原选择器中选择准确请求。"
+  ],
+  "solutions": [
+    "对当前运行只补齐确实缺失的 D 盘目录，并给出原请求的完整路径，保持同一次选择/摄取动作，不通过新 run 或重发业务调用规避状态。",
+    "在后续 launcher 中加入最小目录准备与独占创建，不给纯环境构造函数增加文件系统副作用，不改注册表或全局 Known Folders。",
+    "独立 AI 审查未发现本次 diff 的实质问题；保留规范路径检查与目录创建之间并非敌对并发原子隔离的既有边界，不扩大为全盘写入保证。"
+  ],
+  "next_goals": [
+    "在原生选择器中选中已准备请求一次，观察 intent、回执和完整输出；用户可切回其他工作，后续从磁盘检查结果，不要求持续保持 EDA 在前台。",
+    "已有 intent、失败或超时时先核对原运行及磁盘，不重按菜单、删除 intent、改 run_id 或新建目录盲重试。",
+    "取得完整 EPRJ3 与兄弟目录后按既有 snapshot-project 入库、重建索引和 doctor，继续来源修订、独立新进程 pin-net/pin-pad 与 DRC 验收；满足 A1 前不进入目标迁移。"
+  ],
+  "validation": [
+    "当前 launch.json 中 USERPROFILE 指向本次运行的 home；创建前目录列表只有 AppData 及已有工具目录，没有 Desktop。root 创建后 Test-Path -PathType Container 为 true，原请求存在，EDA 原进程仍运行。",
+    "代理在加载 project-env.ps1 的无 profile PowerShell 中构建并运行专项测试：13/13 通过、0 skipped，733.6894 ms；其中新增两项为真实文件系统及普通 Node 子进程检查。",
+    "root npm test --prefix adapters/jlceda 实际通过 1063/1063，0 fail、0 skip，123542.4016 ms，退出码 0。",
+    "root python -m unittest discover -s tests -v 实际运行 814 项，811 通过、3 skipped、0 fail，422.670 秒，退出码 0；跳过项是两项符号链接权限及真实 ngspice47 不可用。日志中的预期 ProviderTransportError 是失败路径测试输出，不是本次真实模型或 EDA 调用。",
+    "分发包 SHA256 仍为 481e6536c753e2a8a9b02b5bb083ba6155686348b0b74dc6e622b010a6203fc2，来源输入仍为 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e；二者均未改变。",
+    "stage_feedback.py render/check 通过 330 份结构反馈，git diff --check 通过。公开仅两个实现/测试文件、UI 合同及本节点 JSON/Markdown，保留旧未提交 CLI 审计，不发布私有运行材料。提交后核对精确远端；上述测试和结构检查均不证明原生选择器或工程导入成功。",
+    "用户表示选择后没有提示，root 再次检查 receipts 和 import-output 仍为空，CUA 报主窗口最小化，独立窗口列表没有可接管的 EDA 文件选择器；因此未代发另一次摄取，保持结果未验收。"
+  ],
+  "remaining_limits": [
+    "当前真实文件选择器恢复、请求选中、来源导入 API、回执和完整落盘工程尚未验收；本次目录修复不代表业务成功。",
+    "原 EDA 进程没有重启，未来启动器的新增准备逻辑只由测试验证，未另开第二个 EDA 实例增加观测次数。",
+    "M4.1-A1 和完整 M4.1 未完成；没有工程验证、工业认证、AI 准确率、99% 删码或 1000 倍性能声明。",
+    "本轮测试使用既有 fixture 清理机制；此前被自动审批拒绝的缓存、Freefall 克隆及异机清理不属于本次修复或清理成功范围。"
+  ],
+  "research_basis": [
+    "本节点是既定宿主隔离和真实失败处理的工程修复，无论文模型实验。论文不能证明 Windows 文件选择器行为、导入正确性或工程验收。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-extension-ui-launcher.ts",
+    "adapters/jlceda/test/owned-extension-ui.test.mjs",
+    "docs/eda/owned-extension-ui-v1.md",
+    ".runtime/extension-ui-20261224-a/launch.json",
+    ".runtime/extension-ui-20261224-a/desktop-repair.json",
+    ".runtime/desktop-dialog-repair/typescript-tests.log",
+    ".runtime/desktop-dialog-repair/python-tests.log"
+  ]
+}

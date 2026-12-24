@@ -19,6 +19,16 @@ function canonical(value: string) {
   return resolved;
 }
 
+/** Native shell dialogs can fall back to USERPROFILE/Desktop independently of Electron's desktop path. */
+export function prepareOwnedUiProfileDesktop(root: string, env: NodeJS.ProcessEnv): string {
+  const ownedRoot = canonical(root), home = canonical(path.join(ownedRoot, 'home'));
+  if (!fs.statSync(home).isDirectory() || !env.USERPROFILE || !same(canonical(env.USERPROFILE), home))
+    throw Error('UI shell fallback requires the isolated USERPROFILE');
+  const desktop = path.join(home, 'Desktop');
+  fs.mkdirSync(desktop); // Fresh run only; never follow or reuse a pre-existing path.
+  return desktop;
+}
+
 export function parseExtensionUiArguments(args: string[]) {
   const options = new Map<string, string>(); let consent = false;
   for (let i = 0; i < args.length; i++) {
@@ -96,6 +106,7 @@ export async function launchOwnedExtensionUi(options: {runtimeRoot: string; runR
     const env = createOwnedChildEnvironment(root, process.env, {EDA_OWNED_PROBE_ROOT: root,
       EDA_OWNED_PROBE_MODE: 'extension-ui', EDA_OWNED_UI_CONSENT: UI_CONSENT, EDA_OWNED_ENGINE: engine,
       EDA_OWNED_PROBE_MODULE: module, EDA_OWNED_UI_MODULE_SHA256: identities.ui_module});
+    report.native_shell_fallback_desktop = prepareOwnedUiProfileDesktop(root, env);
     if (census(executable, env.TEMP!).length || hash(module) !== identities.ui_module || hash(engine) !== identities.engine ||
         hash(executable) !== identities.executable || hash(bootstrap) !== identities.bootstrap) throw Error('UI launch identity/concurrency changed before spawn');
     // Reserve every evidence path before spawning. Partial/empty launch bytes are never a success receipt.
