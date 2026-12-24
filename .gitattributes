@@ -3,3 +3,5 @@ third_party/nlohmann-json/json.hpp -text
 third_party/nlohmann-json/LICENSE.MIT -text whitespace=-blank-at-eol
 adapters/jlceda/eext-intake/third_party/js-sha256/sha256.js -text
 adapters/jlceda/eext-intake/third_party/js-sha256/LICENSE.txt -text
+# The manifest is packaged verbatim; keep its bytes stable across Windows checkouts.
+adapters/jlceda/eext-intake/extension.json text eol=lf
