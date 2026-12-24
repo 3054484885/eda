@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-RECORD-ENDPOINT",
+  "title": "E5 逐记录差异与真实来源端点回读",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "接续完整 M4.1 与 4E/E5 目标，对既有真实 native writer→seal→reader 运行作逐记录诊断并消费同次 ENET、项目与进程证据；不关闭 A1、不进入目标库闭包或迁移。本节点没有新增 EDA 运行。",
+  "work_completed": [
+    "证据代理、宿主架构代理和只读审查代理按互斥文件职责协作；root 整合，复用已有 D 盘技能和依赖。没有用测试数或 AI 审查冒充人审与工程验收。",
+    "新增有界只读归档逐记录比较器，复用现有严格 parser，按文档身份和记录 ID 配对；保留 shell、ticket、payload、DOCHEAD、顺序、原始数值词法与物理行/字节定位。缺失、null、空串、重复历史和 tombstone 不被归一化通过。",
+    "新增 native E5 来源端点消费者和 CLI，复用已有 Python build_v2 生命周期校验、来源投影和冻结语料 pin locator；不另写第二套生命周期判断。核对实际 Job 原始/解析回执、退出码、大小、host SHA、角色与 board 身份及 raw renderer frame。",
+    "实际 CLI 消费既有真实运行并生成唯一 native-endpoint-readback.json，保留全部选中引脚、全部相关外部端点、C1 显式空 Device 冲突、封装继承未知与工程 blocker。",
+    "静态核对本机 4.1.128 组件，分别记录 Y 字段变换、占位记录读取、持久化等待与修订时间戳的范围；不复制厂商代码入公开仓库，不把较新格式技能的泛化说明当成本机工程真值。",
+    "核对替代 OpenBattery 原始许可归档与旧失败退出，确认本地导入需要真实扩展上下文及其外部交互授权；现成社区连接器的 New Project 路线不能替代本地 EPRJ3 导入。后续以最小自有 .eext 和隔离 UI 推进，不伪造权限或重试未知写入。"
+  ],
+  "problems": [
+    "前序有序正文比较不能解释坐标表示、记录顺序、占位及历史差异，不能据 8/13 相同推出全工程等价。",
+    "实际比较中存在 1098 条仅源侧 ELE_PLACEHOLDER、149 处 ticket、147 处 dataType 和 138 处 max 差异；本机 PCB 实现确实读取占位编号状态，不能无条件忽略。",
+    "914 处 yAxisDirection 与 717 处明确 Y 反号仅是表示变化候选；9 条 tombstone 仍 unsupported。",
+    "真实端点声明虽有 69 条相等，仍有 1 个外部来源身份冲突和 5 个实例封装继承未知；来源修订、ENET 页范围、物理 pin-pad、DRC 均未闭合。",
+    "独立只读审查发现最终输出预算遗漏后来追加的计数字段及换行，可能超一字节却报告完整；已修复并增加精确边界反例。",
+    "旧 OpenBattery 导入均退出 95，源输入未变且输出为空，但初始化创建过数据库，旧 mutation_state=unknown 保留；不把空输出说成零副作用。",
+    "LIMENGPC 既有 SSH 认证仍不可用；此前约 78 MB 渲染缓存清理被自动审批拒绝，没有远端或删除成功声明。"
+  ],
+  "solutions": [
+    "逐记录比较保留每一个差异与原始行定位，并把诊断 complete、candidate、unsupported 和工程 blocked 分开；PANEL 仅可列完整唯一 body 顺序变化候选，DOCHEAD 差异仍存在。",
+    "消费者从固定文件读取并在结束时重读侧车与完整工程库存；拒绝错误 board、矛盾 Job 退出/大小/角色 metadata、原始帧与 normalized payload 不一致或工件替换。自洽本地回执仍不认证生产者。",
+    "C1 的源 Device 是显式空串，保留其 ATTR 定位和实际 ENET 非空声明，不称为缺失、不填回退值；选中组件 Footprint 缺失另列 unknown。没有 pinMap/pinSwap 不等于恒等物理映射。",
+    "保留唯一完整 3,361,009 字节私有差异报告，最终实现只内存复算并留小摘要；删除本节点 8550 字节重复中间摘要，不生成第二份完整报告。预算修复后另留 1235 字节小回执区分实现 SHA；原报告不被覆写。",
+    "最终所有字段及 LF 使用同一 UTF-8 序列化计入预算；降级清空明细后重查，写入前再查。实际子树上限 1,807,113 字节时完整，少一字节则 blocked/partial 且仅输出 1,040 字节；元数据本身超限时不创建文件。",
+    "后续 .eext 必须实际加载后由用户在官方扩展管理中授权，再证明调用绑定该扩展；不得改 vendor、内部权限表、extensionUuid 或猜 env 开关。完整授权及导入尚未执行。"
+  ],
+  "next_goals": [
+    "实现最小自有 .eext 来源 intake 菜单与 D 盘持续可见隔离 UI，完成官方安装、手动外部交互授权及真实扩展身份观察，再对原始 OpenBattery 执行一次受控来源导入。",
+    "继续查明独立 revision→准确工件的可验证见证及全页面覆盖；无权威时保留 A1 blocker，不以本地 hash、时间戳或新进程替代。",
+    "补齐来源身份、封装继承、物理 pin-pad 和 DRC 原始结果与分母；满足 A1 后再按 M4.1-B/C/D 顺序进入目标闭包和多器件迁移。",
+    "维护 GitHub 精确提交继承与可重建入口；有可用 LIMENGPC 连接身份后再做异机实际验证和清理，不猜账号、不关主机校验。"
+  ],
+  "validation": [
+    "根代理同一无 profile PowerShell 加载项目环境后，完整适配器测试 984/984 通过、0 fail/skip，104894.4773 ms，退出码 0；包含新增 native endpoint 12 项正反例。",
+    "实际 native endpoint CLI 退出 0，candidate/engineering_gate=blocked；5 primitives、2 logical components、69 selected pins，69 equal source-net declarations、0 conflicting/unmapped selected rows；8 internal nets、32 boundary nets、83 external endpoint references、1 unresolved external、5 footprint inheritance unverified。",
+    "实际逐记录诊断 13 份支持设计文档、2078 处字段变化；13 份 DOCHEAD 均有 client 差异。最终小摘要绑定实际报告、工具与 parser 摘要，不覆盖原报告。",
+    "比较器最终 18 项定向测试与既有 parser 11 项回归通过；含最终计数字段、LF、Unicode 和 API/CLI 精确边界。原私有报告哈希未变，13 文档/2078 字段事实按最终实现内存复算一致。",
+    "首次 Python 全量在预算修复前已载入 17 项新测试，813 tests/810 pass/3 skip/0 fail，354.366 秒；最终修复后重新运行全量得到 814 tests/811 pass/3 skip/0 fail，392.766 秒，退出码 0。三项跳过仍为两项符号链接权限和真实 ngspice47 不可用。",
+    "stage_feedback.py check 核对 325 份结构，git diff --check 通过；不以结构通过代替内容真实性或工程验收。发布身份与远端/CI 观察另存公开发布回执。"
+  ],
+  "remaining_limits": [
+    "完整 M4.1 未完成；A1、E5、工程门禁未放行，无目标库闭包、目标多器件写入、四层电源或制造验收。",
+    "比较器诊断范围不含通用库闭包、CRDT 最终态或电气等价；归档比较未传 receipt，archive_receipt_binding=not-requested，不能独立认证来源。",
+    "端点消费者仅适配冻结 RA6E2 来源，来源声明一致不是物理 pin-pad、铜连通、全工程 pin-net 或 DRC 通过。raw/normalized frame 与 Job sidecar 检查是关系一致性，不是认证或不可变修订。",
+    "没有本节点模型推理、盲测准确率、论文效果复现、工业认证，亦无删减 99% 代码或业务提速 1000 倍证据。",
+    "本地唯一原件、回执和私有诊断不公开；公开摘要不能恢复私有工程。旧未提交 CLI 审计 Markdown、其它工作树和前轮私有材料不纳入本次发布或清理。",
+    "LIMENGPC 认证与此前被策略拒绝的缓存清理仍未解决；后续扩展外部交互须用户在官方 UI 授权，尚无真实 .eext 运行成功结论。"
+  ],
+  "research_basis": [
+    "DocEDA 启发分层对象、拓扑声明和精确 locator；Hardware Descriptions 启发厂商表示、声明与物理身份分离。本节点落点为逐记录字段差异与来源端点证据，不是自动电路识别模型复现。",
+    "MuaLLM、BEIR、Lost in the Middle 的语义召回、独立盲标和证据位置实验未执行；预算、Job 关系校验、语言分工、权限与清理规则均为本项目工程决定。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/compare_jlceda_archive_records.py",
+    "scripts/audit_jlceda_archive_body.py",
+    "tests/test_compare_jlceda_archive_records.py",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback-cli.ts",
+    "adapters/jlceda/test/native-e5-endpoint-readback.test.mjs",
+    "docs/eda/archive-record-comparison-v1.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/eda/native-4128-format-observations.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    ".runtime/archive-record-comparison-validation/actual-record-differences.json",
+    ".runtime/archive-record-comparison-validation/final-summary.json",
+    ".runtime/archive-record-comparison-validation/budget-fix-observation.json",
+    ".runtime/archive-record-comparison-validation/targeted-budget-fix.log",
+    ".runtime/archive-record-comparison-validation/legacy-parser-budget-fix.log",
+    ".runtime/current-node-validation/native-endpoint-cli.log",
+    ".runtime/current-node-validation/record-endpoint-ts-tests.log",
+    ".runtime/current-node-validation/record-endpoint-python-tests.log",
+    ".runtime/current-node-validation/record-endpoint-python-final.log"
+  ]
+}

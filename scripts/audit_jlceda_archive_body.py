@@ -36,13 +36,18 @@ def _digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _documents(data):
+def _documents(data, *, locations=None):
     if not data or len(data) > LIMIT:
         raise ValueError('native input missing or exceeds byte budget')
+    if locations is not None and not isinstance(locations, dict):
+        raise ValueError('native row location sink must be a dictionary')
     documents = defaultdict(list)
     active = None
+    offset = 0
     lines = data.removesuffix(b'\n').split(b'\n')
     for index, line in enumerate(lines):
+        line_offset = offset
+        offset += len(line) + 1
         clean = line.removesuffix(b'\r').removeprefix(b'\xef\xbb\xbf')
         if not clean.strip():
             continue
@@ -64,7 +69,12 @@ def _documents(data):
             documents[(payload['docType'], payload['uuid'])].append(active)
         if active is None:
             raise ValueError('native row preceding document header')
-        active.append((line, shell, payload))
+        record = (line, shell, payload)
+        active.append(record)
+        if locations is not None:
+            locations[id(record)] = {'line_number': index + 1, 'byte_offset': line_offset,
+                                     'record_index': len(active) - 1,
+                                     'document_occurrence': len(documents[(active[0][2]['docType'], active[0][2]['uuid'])]) - 1}
     return documents
 
 

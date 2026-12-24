@@ -75,6 +75,15 @@ if ($LASTEXITCODE -ne 0) { throw '阶段反馈校验失败' }
 
 ## 子节点结束时只清理可恢复产物
 
+本轮新增两个只读回查入口：
+
+- `python scripts/compare_jlceda_archive_records.py D:/eda-private/run/reader/project-archive.epro2 D:/eda-private/run/saved-snapshot/project --output D:/eda-private/new-record-comparison.json`，精确语义与预算见 [逐记录比较合同](../eda/archive-record-comparison-v1.md)。退出 0 也可能为 `blocked`，须读取报告状态与覆盖范围；不做 CRDT 最终化或工程归一化通过。
+- `node adapters/jlceda/build/native-e5-endpoint-readback-cli.js D:/eda-private/run '<实际唯一 primitive ID JSON 数组>'`，见 [native 来源端点合同](../eda/native-e5-endpoint-readback-v1.md)。固定消费已完成的 native coordinator 运行，仅 CreateNew 写一份 `native-endpoint-readback.json`；已有该文件时用库函数只读重算，不能删除原结果后冒充首次运行。RA6E2 冻结适配器不支持其它工程，缺原件或换语料须明确 unsupported。
+
+以上均在已加载项目环境的无 profile PowerShell 中运行，不启动 EDA。69 条来源脚网声明一致不能替代物理 pin-pad、完整边界身份、修订权威或 DRC。详细实际分母与未解项见 [阶段反馈](../progress/2026-12-24-M4.1-N1B-4E-E5-RECORD-ENDPOINT.md)。本轮保留唯一完整私有比较报告，删除了 8550 字节可复算中间摘要，没有创建第二份完整报告。
+
+OpenBattery 后续入口必须是官方授权的真实扩展上下文：现成社区连接器仅提供团队 New Project 导入，不能当成本地 EPRJ3 intake。旧 native 导入的退出 95 与 `mutation_state=unknown` 保留；没有公开 per-run env/config 开关可赋予调用者扩展权限。不得修改 vendor 或内部权限表、伪造 extensionUuid，也不能把另一扩展获权当成 native CLI 获权。自有 `.eext` 与可见隔离 UI 尚须构建和实际验证，外部交互由用户在官方 UI 手动授权。
+
 | 内容 | 留存与清理规则 |
 | --- | --- |
 | 已发布源码、合同、合成测试、阶段 JSON/Markdown | 留在 GitHub；本机仅保留一个当前开发克隆，历史版本按提交查询，避免复制多份目录。确认远端 SHA 后才可评估移除无改动旧 worktree。 |

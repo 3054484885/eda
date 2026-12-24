@@ -1,0 +1,209 @@
+/** Native E5 -> existing source endpoint/declaration consumers. No EDA calls. */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
+import {parseStrictJson,requireDPath} from './probe.js';
+import {readSourceInput,recheckSourceInput} from './source-input.js';
+import {inventory} from './project-inventory.js';
+import {observeProjectReadOnly} from './source-project.js';
+import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
+import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
+import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
+import {ENGINE_SHA256} from './owned-host-probe.cjs';
+
+type Json=Record<string,any>;
+const object=(value:unknown):value is Json=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const hash=(raw:Buffer|string)=>createHash('sha256').update(raw).digest('hex');
+const hex=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}(?![\s\S])/u.test(value);
+const requireThat=(ok:unknown,reason:string):void=>{if(!ok)throw Error('Native E5 readback rejected: '+reason);};
+const equalFiles=(left:Map<string,Buffer>,right:Map<string,Buffer>)=>left.size===right.size&&[...left].every(([name,raw])=>right.get(name)?.equals(raw));
+const sourceRows=(files:Map<string,Buffer>)=>[...files].map(([name,raw])=>({path:name,bytes:raw.length,sha256:hash(raw)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+const SIDECARS=['coordinator-result.json','saved-snapshot/snapshot-seal.json','writer/launch.json','writer/lifecycle-observation.json',
+  'writer/probe-result.json','writer/job-result.json','writer/supervisor-result.json','writer/final-project-inventory.json',
+  'reader/launch.json','reader/lifecycle-observation.json','reader/probe-result.json','reader/job-result.json',
+  'reader/supervisor-result.json','reader/archive-request.json'] as const;
+const PYTHON_LIFECYCLE_CHECK="import sys,json; from pathlib import Path; from build_e5_candidate_receipt import build_v2; r=Path(sys.argv[1]); v=build_v2(r/'writer'/'supervisor-result.json',r/'reader'/'supervisor-result.json',r/'saved-snapshot'/'snapshot-seal.json',r/'writer'/'final-project-inventory.json'); print(json.dumps(v,ensure_ascii=True,separators=(',',':')))";
+
+export function validateNativeE5PrimitiveIds(value:unknown):readonly string[] {
+  requireThat(Array.isArray(value)&&value.length>0&&value.length<=512&&value.every(id=>typeof id==='string'&&id.length>0&&id.length<=128&&!/[\x00-\x1f\x7f]/u.test(id))&&new Set(value).size===value.length,'explicit distinct primitive ID selection required');
+  return Object.freeze([...(value as string[])]);
+}
+async function canonicalDirectory(requested:string) {
+  const root=requireDPath(requested),actual=await fs.realpath(root),stat=await fs.lstat(root);
+  requireThat(path.resolve(root)===root&&actual===root&&stat.isDirectory()&&!stat.isSymbolicLink(),'canonical unlinked D: run directory required');
+  return root;
+}
+function lifecycleCandidate(run:string) {
+  requireThat(process.env.PYTHONDONTWRITEBYTECODE==='1','load project environment before Python subprocess');
+  for(const name of ['TEMP','TMP','TMPDIR'])requireDPath(process.env[name]??'');
+  const scripts=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../scripts');
+  const call=spawnSync('python',['-B','-c',PYTHON_LIFECYCLE_CHECK,run],{cwd:scripts,env:process.env,encoding:'utf8',timeout:30000,maxBuffer:1024*1024,windowsHide:true});
+  requireThat(!call.error&&call.status===0&&!call.stderr,'existing lifecycle verifier failed: '+(call.error?.message??call.stderr??'').slice(0,1024));
+  const result=parseStrictJson(call.stdout);
+  requireThat(object(result)&&result.schema_version===2&&result.kind==='m41-e5-candidate-lifecycle-receipt'&&result.state==='candidate'&&
+    result.engineering_verified===false&&result.producer_authenticated===false&&result.process_exit_authority==='unverified'&&
+    result.revision_authority==='unknown'&&Array.isArray(result.blockers)&&result.blockers.length===0,'existing lifecycle input is blocked');
+  return result as Json;
+}
+
+/** Validate exact raw and normalized renderer payloads, without authenticating their producer. */
+export function verifyNativeE5ReaderFrame(probe:unknown,launch:unknown,request:unknown,archive:Buffer,enet:Buffer) {
+  requireThat(object(probe)&&object(launch)&&object(request),'reader frame inputs must be objects');
+  const host=probe as Json,run=launch as Json,operation=request as Json;
+  const editor=host.host_observation?.editor,hand=editor?.handshake,frame=hand?.frame,payload=hand?.payload;
+  requireThat(object(editor)&&object(hand)&&object(frame)&&object(payload)&&frame.reply?.ok===true&&typeof frame.reply.json==='string','raw reader frame missing');
+  requireThat(host.mode==='project-export'&&host.design_write==='not-run'&&host.supervisor_run_id===run.supervisor_run_id&&
+    host.pid===run.pid&&host.engine_sha256===ENGINE_SHA256&&host.host_observation?.active_before===true&&host.host_observation?.reused===false&&
+    host.host_observation?.active_after_dispose===false&&editor.window_destroyed===true,'reader host/run identity mismatch');
+  requireThat(typeof editor.session_id==='string'&&editor.session_id.length>0&&frame.sessionId===editor.session_id&&
+    typeof frame.invocationId==='string'&&frame.invocationId.length>0&&hand.ack?.invocationId===frame.invocationId&&hand.ack?.ok===true&&
+    hand.ack?.accepted===true&&hand.scope==='read-only-handshake'&&hand.design_write==='not-run','reader handshake identity mismatch');
+  requireThat(Number.isSafeInteger(editor.renderer_id)&&editor.renderer_id>0,'reader renderer identity missing');
+  const raw=parseStrictJson(frame.reply.json);
+  requireThat(object(raw)&&object(raw.project_export)&&object(payload.project_export),'reader export envelope missing');
+  const normalized=payload.project_export,original=(raw as Json).project_export;
+  requireThat(normalized.status==='project-archive-exported-unverified'&&normalized.design_write==='not-run'&&normalized.engineering_verified===false&&
+    isDeepStrictEqual(normalized.request,operation)&&isDeepStrictEqual(operation,{schema_version:1,kind:'owned-project-export-request',archiveOnly:true,captureEnet:true,
+      maxBytes:786432,page:{project_uuid:run.project_uuid,page_uuid:run.page_uuid}}),'reader fixed export request mismatch');
+  for(const [key,bytes,limit] of [['file',archive,786432],['enet',enet,1048576]] as const){
+    const left=original[key],right=normalized[key];
+    requireThat(object(left)&&object(right)&&left.sha256===null&&hex(right.sha256)&&Number.isSafeInteger(right.size)&&right.size>0&&right.size<=limit&&
+      bytes.length===right.size&&hash(bytes)===right.sha256&&right.base64===bytes.toString('base64'),'reader artifact bytes/digest/base64 mismatch: '+key);
+    // The main-process collector alone adds these two digest fields.
+    left.sha256=hash(bytes);
+  }
+  requireThat(isDeepStrictEqual(raw,payload),'raw renderer frame differs from normalized payload');
+  const tab=payload.after?.tabId;
+  requireThat(typeof tab==='string'&&tab.length>0&&payload.project?.uuid===run.project_uuid&&payload.scope==='archive-context-only'&&
+    payload.design_write==='not-run'&&payload.engineering_verified===false,'reader project/context mismatch');
+  requireThat(payload.board_uuid===run.board_uuid&&['host-board-uuid','manifest-bound-host-board-uuid-unavailable'].includes(payload.board_identity),
+    'reader board identity or observation basis mismatch');
+  for(const context of [payload.after,normalized.before,normalized.after])requireThat(context?.uuid===run.page_uuid&&context?.parentProjectUuid===run.project_uuid&&
+    context?.tabId===tab&&context?.documentType===1,'reader active page/tab changed');
+  requireThat(normalized.enet.project_uuid===run.project_uuid&&normalized.enet.context_page_uuid===run.page_uuid&&
+    normalized.enet.context_tab_id===tab&&normalized.enet.page_scope==='unknown'&&normalized.enet.revision_authority==='unknown','reader ENET scope cannot be upgraded');
+  return {enet_sha256:hash(enet),enet_bytes:enet.length,archive_sha256:hash(archive),archive_bytes:archive.length,
+    project_uuid:run.project_uuid,page_uuid:run.page_uuid,board_uuid:run.board_uuid,board_identity:payload.board_identity,session_id:editor.session_id,renderer_id:editor.renderer_id,
+    invocation_id:frame.invocationId,producer_authenticated:false,revision_authority:'unknown',enet_page_scope:'unknown',atomic_snapshot:false};
+}
+
+/** Sidecar consistency only. This never authenticates a historical Job collector. */
+export function verifyNativeE5JobSidecars(role:'writer'|'reader',launch:Json,probe:Json,job:Json,life:Json,coordinatorRole:Json,probeBytes:Buffer) {
+  const receipt=job.job?.receipt,rawJob=job.job?.raw_stdout_utf8,inspector=job.job?.job_exit_observation;
+  const positive=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0;
+  requireThat(object(launch)&&object(probe)&&object(job)&&object(life)&&object(coordinatorRole),'native role sidecars missing');
+  requireThat(job.state==='host-process-bound-candidate'&&job.engineering_verified===false&&job.job?.state==='candidate'&&
+    job.job?.runner_sha256===E5_JOB_RUNNER_SHA256&&typeof rawJob==='string'&&
+    Number.isSafeInteger(job.job.receipt_bytes)&&job.job.receipt_bytes===Buffer.byteLength(rawJob,'utf8')&&job.job.receipt_bytes<=16*1024&&
+    isDeepStrictEqual(parseStrictJson(rawJob),receipt)&&validateE5JobRunnerReceipt(receipt,job.job.runner_pid,receipt?.job_name)&&
+    validateE5HostReceiptAgainstJob(probe,receipt,role==='writer'?'e5-writer':'project-export')&&
+    receipt.exit_code===0&&job.job.runner_exit_code===0&&job.job.runner_signal===null&&life.exit_code===receipt.exit_code&&life.exited===true&&
+    life.pid===launch.pid&&life.supervisor_run_id===launch.supervisor_run_id&&
+    receipt.root_pid===launch.pid&&receipt.root_creation_filetime===launch.process_creation_filetime&&probe.engine_sha256===ENGINE_SHA256&&
+    probe.supervisor_run_id===launch.supervisor_run_id&&job.host_receipt_sha256===hash(probeBytes)&&
+    inspector?.active_process_count===0&&inspector?.job_name===receipt.job_name&&positive(inspector?.inspector_pid)&&inspector.inspector_pid!==job.job.runner_pid,
+    'native Job/host sidecar binding mismatch: '+role);
+  requireThat(launch.schema_version===1&&launch.kind==='e5-coordinator-host-launch'&&launch.role===role&&
+    coordinatorRole.run_id===launch.supervisor_run_id&&coordinatorRole.root_pid===launch.pid&&
+    coordinatorRole.state===job.state&&coordinatorRole.job_state===job.job.state&&coordinatorRole.host_receipt_sha256===job.host_receipt_sha256,
+    'coordinator role differs from saved sidecars');
+  return {state:'candidate-consistent',producer_authenticated:false,engineering_verified:false};
+}
+
+/** Every selected source pin is retained, including unmatched/ambiguous declarations. */
+export function compareNativeE5PinDeclarations(projection:ReturnType<typeof projectScopedMultiunitEndpoints>,locators:ReturnType<typeof observeRa6e2PinLocatorCandidates>) {
+  const selected=projection.components.filter(component=>component.selected);
+  const rows=selected.flatMap(component=>component.pins.map(pin=>{
+    const candidates=locators.components.filter(item=>item.designator===component.designator.value)
+      .flatMap(item=>item.rows.filter(row=>row.number===pin.number.value&&row.schematic_instance.atom_id===component.primitive_id));
+    const candidate=candidates.length===1?candidates[0]:null;
+    const state=!candidate?'missing-or-ambiguous-source-declaration':pin.state!=='matched-pin'||!pin.enet_pin?'unmapped-selected-pin':
+      candidate.pcb_pad_net.net_name===pin.enet_pin.net?'equal-source-net-declarations':'conflicting-source-net-declarations';
+    return {primitive_id:component.primitive_id,logical_id:component.unique_id.value,designator:component.designator.value,
+      number:pin.number.value,name:pin.name.value,source_pin:pin.source,enet_pin:pin.enet_pin,network_state:pin.network_state,
+      footprint_pad:candidate?.footprint_pad??null,pcb_pad_net:candidate?.pcb_pad_net??null,source_symbol_binding:candidate?.symbol_binding??null,
+      state,association:'same-number-declaration-candidate',physical_mapping:'not-verified',intentional_nc:'unknown'};
+  }));
+  const boundary=projection.nets.flatMap(net=>net.endpoints.filter(endpoint=>endpoint.membership!=='selected').map(endpoint=>({raw_name:net.raw_name,...endpoint})));
+  const unknownExternal=boundary.filter(endpoint=>endpoint.membership!=='external-mapped-page-pin'||!endpoint.source_mapping);
+  const unresolvedExternalComponents=[...new Set(unknownExternal.map(endpoint=>endpoint.component_id))].map(logicalId=>({logical_id:logicalId,
+    source_candidates:projection.components.filter(component=>component.unique_id.value===logicalId).map(component=>({primitive_id:component.primitive_id,
+      source:component.source,designator:component.designator,device:component.device,symbol:component.symbol,footprint:component.footprint,
+      identity_state:component.identity_state,identity_issues:component.identity_issues,enet_component:component.enet_component}))}));
+  const unresolvedSelected=selected.filter(component=>component.identity_state!=='matched-identity'||component.pin_coverage!=='exact');
+  const footprint=selected.map(component=>({primitive_id:component.primitive_id,logical_id:component.unique_id.value,designator:component.designator.value,
+    instance_claim:component.footprint,device_meta:component.device_footprint,inheritance:'not-verified',state:component.footprint_state}));
+  return {rows,boundary_endpoints:boundary,unresolved_external_endpoints:unknownExternal,
+    unresolved_external_components:unresolvedExternalComponents,
+    selected_unresolved_components:unresolvedSelected.map(component=>({primitive_id:component.primitive_id,issues:component.identity_issues,pin_coverage:component.pin_coverage})),
+    footprint_inheritance:footprint,
+    summary:{selected_primitives:selected.length,selected_logical_components:new Set(selected.map(c=>c.unique_id.value).filter(v=>typeof v==='string')).size,
+      selected_pin_rows:rows.length,equal_source_net_declarations:rows.filter(row=>row.state==='equal-source-net-declarations').length,
+      conflicting_source_net_declarations:rows.filter(row=>row.state==='conflicting-source-net-declarations').length,
+      unmapped_selected_pin_rows:rows.filter(row=>!['equal-source-net-declarations','conflicting-source-net-declarations'].includes(row.state)).length,
+      internal_nets:projection.nets.filter(net=>net.state==='internal-interconnect').length,
+      boundary_nets:projection.nets.filter(net=>net.state==='external-endpoints').length,boundary_endpoint_references:boundary.length,
+      unresolved_external_endpoint_references:unknownExternal.length,footprint_inheritance_unverified:footprint.length},
+    physical_mapping:'not-verified',engineering_verified:false};
+}
+
+export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown) {
+  const ids=validateNativeE5PrimitiveIds(requestedIds),run=await canonicalDirectory(requestedRun);
+  const captured=new Map<string,Awaited<ReturnType<typeof readSourceInput>>>(),data=new Map<string,Json>();
+  const capture=async(relative:string)=>{
+    const requested=path.join(run,...relative.split('/')),stat=await fs.lstat(requested);
+    requireThat(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1,'unlinked single-file evidence required: '+relative);
+    const file=await readSourceInput(requested,16*1024*1024);requireThat(file.path===requested,'canonical evidence file required');captured.set(relative,file);return file.bytes;
+  };
+  for(const name of SIDECARS){const raw=await capture(name),text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
+    requireThat(text.charCodeAt(0)!==0xfeff,'BOM unsupported');const value=parseStrictJson(text);requireThat(object(value),'sidecar object required');data.set(name,value as Json);}
+  const archive=await capture('reader/project-archive.epro2'),enet=await capture('reader/project-netlist.enet');
+  const coordinator=data.get('coordinator-result.json')!,seal=data.get('saved-snapshot/snapshot-seal.json')!,reader=data.get('reader/launch.json')!;
+  requireThat(coordinator.schema_version===1&&coordinator.kind==='owned-e5-coordinator-result'&&coordinator.state==='candidate-chain-observed'&&coordinator.engineering_gate==='blocked'&&coordinator.engineering_verified===false&&
+    coordinator.revision_authority==='unknown'&&coordinator.request?.output_root===run,'coordinator native run boundary mismatch');
+  requireThat(reader.schema_version===1&&reader.kind==='e5-coordinator-host-launch'&&reader.role==='reader'&&reader.mode==='project-export'&&
+    reader.source_snapshot_id===seal.snapshot_id&&reader.source_root_sha256===seal.root_sha256,'reader saved snapshot lineage mismatch');
+  const lifecycle=lifecycleCandidate(run);
+  for(const role of ['writer','reader'] as const){
+    const launch=data.get(role+'/launch.json')!,probe=data.get(role+'/probe-result.json')!,job=data.get(role+'/job-result.json')!;
+    verifyNativeE5JobSidecars(role,launch,probe,job,data.get(role+'/lifecycle-observation.json')!,coordinator[role],captured.get(role+'/probe-result.json')!.bytes);
+    requireThat(coordinator[role]?.run_root===path.join(run,role),'coordinator role run path mismatch');
+  }
+  const readerRoot=await canonicalDirectory(path.join(run,'reader','input','project')),savedRoot=await canonicalDirectory(path.join(run,'saved-snapshot','project'));
+  requireThat(reader.project_uuid===hash(readerRoot),'reader path/project identity mismatch');
+  const artifact=verifyNativeE5ReaderFrame(data.get('reader/probe-result.json'),reader,data.get('reader/archive-request.json'),archive,enet);
+  const files=await inventory(savedRoot),readerFiles=await inventory(readerRoot),actualRows=sourceRows(files);
+  requireThat(equalFiles(files,readerFiles)&&isDeepStrictEqual(actualRows,seal.inventory)&&hash(JSON.stringify(actualRows))===seal.root_sha256,'saved/reader complete inventory mismatch');
+  const project=observeProjectReadOnly(seal.project_manifest,files),bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
+  requireThat(bindings.length===1,'unique reader source page binding missing');
+  const projection=projectScopedMultiunitEndpoints(bindings[0]!,enet,reader.project_uuid,ids);
+  const pinLocators=observeRa6e2PinLocatorCandidates(files),declarations=compareNativeE5PinDeclarations(projection,pinLocators);
+  const doc=bindings[0]!.observation.documents.find(document=>document.uuid===reader.page_uuid)!;
+  const controls=projection.components.filter(component=>component.selected).map(component=>{
+    const atom=doc.atoms.find(atom=>!atom.deleted&&atom.type==='COMPONENT'&&atom.id===component.primitive_id)!;
+    return {primitive_id:component.primitive_id,source:component.source,fields:['pinMap','pinSwap','pinSwapInfo'].map(key=>({key,
+      state:Object.hasOwn(atom.data??{},key)?'reported-uninterpreted':'not-present',value:atom.data?.[key]??null,meaning:'unknown'}))};
+  });
+  await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
+  const [savedAfter,readerAfter]=await Promise.all([inventory(savedRoot),inventory(readerRoot)]);
+  requireThat(equalFiles(files,savedAfter)&&equalFiles(readerFiles,readerAfter),'source snapshot changed during endpoint observation');
+  requireThat(isDeepStrictEqual(lifecycleCandidate(run),lifecycle),'lifecycle evidence changed during observation');
+  await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
+  const blockers=['source-export-revision-unverified','design-wide-coverage-unverified','physical-pin-pad-not-verified','pin-controls-meaning-unknown','drc-not-run'];
+  if(declarations.summary.unresolved_external_endpoint_references)blockers.push('unresolved-external-source-endpoints');
+  if(declarations.summary.footprint_inheritance_unverified)blockers.push('footprint-inheritance-not-verified');
+  if(projection.coverage.selected_unresolved_primitive_count||declarations.summary.unmapped_selected_pin_rows||declarations.summary.conflicting_source_net_declarations)
+    blockers.push('selected-pin-declaration-conflict-or-unknown');
+  return {schema_version:1,kind:'native-e5-source-endpoint-readback',state:'candidate',engineering_gate:'blocked',engineering_verified:false,
+    producer_authenticated:false,revision_authority:'unknown',scope:'one-emitted-enet-export',design_wide_coverage:'unverified',
+    provenance:{run_root:run,reader_run_id:reader.supervisor_run_id,reader_project_uuid:reader.project_uuid,saved_snapshot_id:seal.snapshot_id,
+      saved_inventory_sha256:seal.inventory_sha256,selected_primitive_ids:ids,lifecycle_verification_scope:'existing-v2-candidate-consistency',
+      file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))},
+    lifecycle,artifact,projection,pin_pad_net_candidates:declarations,pin_controls:controls,blockers,
+    limitations:['Exact source numbers and equal net declarations do not prove native pin mapping, copper continuity, design-wide coverage, or engineering correctness.',
+      'RA6E2 source adapter is frozen-fixture-specific; no target library or target EDA operation is authorized.',
+      'Raw/normalized frames and local Job sidecars are consistency evidence, not independent producer authentication.']};
+}

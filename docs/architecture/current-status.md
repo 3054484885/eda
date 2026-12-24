@@ -1,6 +1,6 @@
 # 当前实施状态与公开范围
 
-当前 M4.1 接续入口是 [E5 生产生命周期反馈](../progress/2026-12-24-M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE.md) 与 [协调器合同](../eda/owned-e5-coordinator-v1.md)：已实际运行独立 writer→保存态封存→新 reader，并由 v2 消费者重算同次文件；候选链通过，工程门禁仍 blocked。完整页面语义、修订权威、pin-net/pin-pad 和 DRC 继续待补，不能据此进入目标迁移。前序边界修复见 [记录](../progress/2026-12-24-M4.1-N1B-4E-E5-WRITER-LAUNCH-BOUNDARY.md)，异机操作见 [继承与清理说明](../development/m41-recovery-and-cleanup.md)，Gateway V2 文章见 [评估](../development/run-api-gateway-v2-assessment.md)。以下为历史实施记录。
+当前 M4.1 接续入口是 [E5 逐记录与端点回读反馈](../progress/2026-12-24-M4.1-N1B-4E-E5-RECORD-ENDPOINT.md)：真实来源消费得到 69 条脚网声明一致，全部 83 个外部端点引用仍保留，其中 1 个身份冲突；逐记录诊断保留坐标表示、占位记录和历史差异。工程门禁仍 blocked，不能进入目标迁移。前序实际独立 writer→保存态封存→新 reader 见 [生产生命周期反馈](../progress/2026-12-24-M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE.md)；[格式观察](../eda/native-4128-format-observations.md)、[端点合同](../eda/native-e5-endpoint-readback-v1.md) 和 [比较器合同](../eda/archive-record-comparison-v1.md) 给出具体范围。下一步为官方授权的最小自有 .eext 来源 intake，尚无安装/导入成功声明。完整页面、修订权威、物理 pin-pad 与 DRC 继续待补。异机操作见 [继承与清理说明](../development/m41-recovery-and-cleanup.md)，Gateway V2 文章见 [评估](../development/run-api-gateway-v2-assessment.md)。以下为历史实施记录。
 
 2026-12-12 [标签模板来源](../eda/source-label-claims-v1.md)补正前次仅查实例：真实64个实例模板有非空Global Net Name，均与所接WIRE名称相等。实例null不覆盖，继承/作用域未验证，见[SOURCE-LABELS](../progress/2026-12-12-SOURCE-LABELS.md)。
 
