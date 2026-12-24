@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-EEXT-INSTALL-OBSERVATION",
+  "title": "来源摄取扩展安装与人工授权观察",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "记录用户完成自研扩展安装及外部交互授权后的真实宿主观察；本中间节点未执行来源摄取，不关闭 M4.1-A1 或总阶段。",
+  "work_completed": [
+    "用户报告已完成安装和授权；根代理通过实时 CUA 读取窗口 8066054 的扩展管理器，观察到 AI 来源摄取（候选）、版本 0.1.0、UUID d41b8f0e2c6a45c1a8b7d6e0f3249a51、已启用及允许外部交互已勾选，用户随后提供截图相互印证。安装和人工授权已从未知更新为该次 UI 观察事实。",
+    "根代理复算 distributions/eda-source-intake/eda-source-intake.eext，SHA-256 为 481e6536c753e2a8a9b02b5bb083ba6155686348b0b74dc6e622b010a6203fc2；后续交接使用此统一分发路径，不推荐重复运行包。",
+    "根代理使用现有 host-bundle.js 的 parseIntakeRequest 读取实际准备请求，解析成功；run_root 的反斜杠为正常 JSON 显示转义，无需更改。准备输入为 531586 字节，SHA-256 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e；本次检查时 receipts 和 import-output 均为空，未调用 intake。"
+  ],
+  "problems": [
+    "根代理检测到用户输入后停止该次自动操作；刷新时窗口再次最小化，当前 CUA 无可用的窗口恢复接口，尚未取得持续窗口控制。",
+    "包摘要和 UI 展示的扩展身份不能认证实际已安装执行字节，也不证明菜单调用或官方来源导入已成功。"
+  ],
+  "solutions": [
+    "保留已观察到的安装、启用及人工授权结果，当前阻塞收敛为恢复同一隔离窗口；不再将安装或授权列为等待确认。",
+    "保持未执行摄取状态，不因窗口失控而另开普通 EDA、改权限存储或重复发起业务动作；该次 UI 读取以外的状态继续待核对。"
+  ],
+  "next_goals": [
+    "由用户恢复现有隔离窗口，重新核对窗口及扩展身份后，通过 AI 来源摄取菜单选择已准备请求，仅执行一次来源摄取。",
+    "若产生 intent、超时或结果未知，先核查实际进程、原始回执和输出；不删除 intent、修改 run_id 或另建目录绕过未知状态重试。",
+    "取得真实摄取回执后，对完整 EPRJ3 及兄弟目录建立快照并进行保存、关闭与独立新进程回读；继续核对来源修订、pin-net、pin-pad 和 DRC，按规划满足 A1 后再进入下游。"
+  ],
+  "validation": [
+    "验证依据为根代理本次实时 CUA 扩展管理器读取、用户截图，以及实际请求解析和准备目录只读检查；截图、请求和原始工程不随公开反馈发布。",
+    "本节点只新增状态反馈和当前入口状态，无业务或测试代码变更，未重复运行全量测试。stage_feedback.py render/check 实际通过，328 份报告结构一致，git diff --check 通过；结构检查不是业务验收。公开范围限定这两份新反馈及 current-status.md，不包含用户截图、输入、回执、缓存或既有未提交 CLI 审计 Markdown。GitHub 发布后由根代理核对精确远端提交。"
+  ],
+  "remaining_limits": [
+    "未执行本次来源摄取，未取得真实官方导入 API 返回、完整落盘工程或摄取回执；M4.1-A1 和总阶段保持未完成。",
+    "本次 UI 授权观察不证明完整磁盘隔离、生产者认证、独立修订权威、工程正确性或工业验收。",
+    "此前清理被拒绝的事项仍未解决，本节点没有执行或声称完成旧缓存及异机清理。"
+  ],
+  "research_basis": [
+    "本节点是既定宿主适配与证据分层的工程接入观察；论文不能替代真实扩展授权、业务调用、来源修订或工程回读验收，本节点没有模型推理或论文效果实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-intake/README.md",
+    "adapters/jlceda/eext-intake/src/index.ts",
+    "adapters/jlceda/eext-intake/extension.json",
+    "distributions/eda-source-intake/build-receipt.json",
+    "distributions/eda-source-intake/README.md",
+    ".runtime/extension-ui-20261224-a/extension-ui-ready.json",
+    ".runtime/extension-ui-20261224-a/source-intake/intake-request.json"
+  ]
+}

@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+2026-12-24 [扩展安装与授权实测](../progress/2026-12-24-M4.1-A-EEXT-INSTALL-OBSERVATION.md)：用户完成操作后，root 在现有隔离窗口实时读到来源摄取扩展 0.1.0、准确 UUID、已启用及“允许外部交互”勾选，安装与授权未知已解除。后续窗口最小化及用户输入检测阻止继续接管；尚未执行本次摄取，准备请求已通过现有解析器，输出与回执仍为空。保留原窗口和单次请求，不另起实例或盲重试；下面历史记录中的“待安装/授权”描述其当时状态。M4.1 与 A1 仍未完成。
+
 2026-12-24 [原始双器件候选与查询恢复](../progress/2026-12-24-M4.1-A-SOURCE-CANDIDATE-REPLAY.md)推进 M4.1-A：原始 OpenBattery 的 R1/LED1 候选有 2 器件、4 脚、1 内部网和 2 边界网，24 个外部引脚引用保留；历史 ENET 和一个缺名 WIRE 的两个引脚成员均未被升级为同修订工程事实。与 native E5 的 U1/H2 子图一起复用现有不可变候选库，实际查询及最小三记录备份恢复通过，临时副本已清理；本节点新增业务代码为 0。源闭包、物理 pin-pad、DRC 和 A1 仍未完成。具体命令与恢复范围见 [消费说明](../eda/real-module-candidate-replay-v1.md)。
 
 当前 M4.1 接续入口是 [自有来源扩展与隔离 UI 反馈](../progress/2026-12-24-M4.1-N1B-4E-EEXT-INTAKE-UI.md)：已构建 [6141 字节候选包](../../distributions/eda-source-intake/README.md)，真实打开 4.1.128 隔离扩展管理器；安装和外部交互授权待用户手动完成，尚无导入成功声明。[前序 E5 逐记录与端点回读](../progress/2026-12-24-M4.1-N1B-4E-E5-RECORD-ENDPOINT.md) 得到 69 条脚网声明一致，全部 83 个外部端点引用保留，其中 1 个身份冲突；占位、坐标和历史差异没有被归一化通过。工程门禁仍 blocked，不能进入目标迁移。前序实际独立 writer→保存态封存→新 reader 见 [生产生命周期反馈](../progress/2026-12-24-M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE.md)。完整页面、修订权威、物理 pin-pad 与 DRC 继续待补。异机操作见 [继承与清理说明](../development/m41-recovery-and-cleanup.md)，Gateway V2 文章见 [评估](../development/run-api-gateway-v2-assessment.md)。以下为历史实施记录。
