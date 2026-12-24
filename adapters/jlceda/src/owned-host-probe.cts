@@ -10,6 +10,7 @@ import crypto = require('node:crypto');
 import asyncHooks = require('node:async_hooks');
 import type {OwnedPinSelectionRequest} from './owned-editor-probe.cjs';
 import type {OwnedPageRequest} from './owned-page-read.cjs';
+import {canonicalOriginalD,parseOriginalReadonlyRequest,validateOriginalReadonlySnapshot,type OriginalReadonlyRequest} from './owned-project-export.cjs';
 
 /** Observe promise creation only; never replace native modules or alter rejection handling. */
 export function tracePromiseOrigins() {
@@ -316,7 +317,16 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline','original-source-readonly-v1'].includes(mode)) throw new Error('Unsupported probe mode');
+  let originalRequest:Readonly<OriginalReadonlyRequest>|undefined;
+  if(mode==='original-source-readonly-v1'){
+    const allowed=new Set(['EDA_OWNED_PROBE_ROOT','EDA_OWNED_PROBE_MODE','EDA_OWNED_ENGINE','EDA_OWNED_PROBE_MODULE','EDA_OWNED_ORIGINAL_REQUEST','EDA_OWNED_ORIGINAL_REQUEST_SHA256']);
+    if(Object.keys(process.env).some(k=>/^EDA_OWNED_/i.test(k)&&!allowed.has(k)))throw Error('Original source forbids combined modes/environment overrides');
+    const file=canonicalOriginalD(assertContained(root,process.env.EDA_OWNED_ORIGINAL_REQUEST),'file'),stat=fs.statSync(file),expected=process.env.EDA_OWNED_ORIGINAL_REQUEST_SHA256;
+    if(stat.size<2||stat.size>262144||!expected||!/^[a-f0-9]{64}(?![\s\S])/u.test(expected))throw Error('Pinned original source request required');
+    const raw=fs.readFileSync(file);if(raw.length!==stat.size||crypto.createHash('sha256').update(raw).digest('hex')!==expected)throw Error('Original request external SHA mismatch');
+    originalRequest=parseOriginalReadonlyRequest(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw));canonicalOriginalD(originalRequest.project_path,'file');
+  }else if(process.env.EDA_OWNED_ORIGINAL_REQUEST!==undefined||process.env.EDA_OWNED_ORIGINAL_REQUEST_SHA256!==undefined)throw Error('Original request allowed only in dedicated mode');
   const writerRequestPath = process.env.EDA_OWNED_E5_WRITER_REQUEST;
   const writerRequestSha = process.env.EDA_OWNED_E5_WRITER_REQUEST_SHA256;
   const isE5Writer = validateE5WriterMode(mode, writerRequestPath, writerRequestSha, process.env.EDA_OWNED_E5_SAVE_CLOSE);
@@ -377,6 +387,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let scopeControlPages: readonly OwnedPageRequest[] | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
+  if(originalRequest)page={manifest:originalRequest.project_path,project_uuid:originalRequest.project_uuid,page_uuid:originalRequest.page_uuid,board_uuid:originalRequest.board_uuid};
   if (mode === 'e5-tab-readonly' || isE5Writer || mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
@@ -446,6 +457,7 @@ export async function runOwnedHostProbe(): Promise<void> {
     mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport || executeSaveClose ? 'unknown' : 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
+  if(originalRequest)report.original_source_request={request:originalRequest,sha256:process.env.EDA_OWNED_ORIGINAL_REQUEST_SHA256};
   if (e5WriterRequest) report.e5_writer_request = e5WriterRequest;
   if (pinSupervisorRunId !== undefined) report.pin_supervisor_run_id = pinSupervisorRunId;
   // An owned editor window may be destroyed before asynchronous backend cleanup.
@@ -471,7 +483,7 @@ export async function runOwnedHostProbe(): Promise<void> {
     report.rejected_promise_origin = promiseOrigins?.origin(promise);
     finish(93, error);
   });
-  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), isProjectImport ? 125000 : mode === 'module-assembly' ? 100000 : 60000);
+  const deadline = setTimeout(() => finish(94, new Error('Probe deadline exceeded; no automatic retry')), originalRequest ? 150000 : isProjectImport ? 125000 : mode === 'module-assembly' ? 100000 : 60000);
   deadline.unref();
   try {
     if (mode === 'paths-only') {
@@ -494,7 +506,11 @@ export async function runOwnedHostProbe(): Promise<void> {
       const projectRoot=path.dirname(page.manifest);
       beforeFiles = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
         : await projectInventory.inventory(projectRoot);
-      if(page.board_uuid!==undefined&&inventory_sha256!==undefined) {
+      if(originalRequest){
+        for(const name of beforeFiles.keys())canonicalOriginalD(path.join(projectRoot,...name.split('/')),'file');
+        const preflight=await validateOriginalReadonlySnapshot(originalRequest,beforeFiles);report.original_source_preflight=preflight;
+        page.board_title=preflight.selected.board_title;page.schematic_uuid=preflight.selected.schematic_uuid;
+      }else if(page.board_uuid!==undefined&&inventory_sha256!==undefined) {
         const {observeScopedPagePreflight,observeScopedEnetContextDiagnostic}=await import('./scoped-page-preflight.js');
         const diagnostic=diagnosticPcb ? observeScopedEnetContextDiagnostic(path.basename(page.manifest),beforeFiles,
           {board_uuid:page.board_uuid,page_uuid:page.page_uuid,second_page_uuid:secondPage!,inventory_sha256,pcb:diagnosticPcb}) : undefined;
@@ -564,7 +580,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose,originalRequest)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
@@ -593,6 +609,10 @@ export async function runOwnedHostProbe(): Promise<void> {
       const projectRoot=path.dirname(ownedProject.manifest);
       const after = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
         : await projectInventory.inventory(projectRoot);
+      if(originalRequest){
+        for(const name of after.keys())canonicalOriginalD(path.join(projectRoot,...name.split('/')),'file');
+        report.original_source_postflight=await validateOriginalReadonlySnapshot(originalRequest,after);
+      }
       const files = observeOwnedProjectFiles(beforeFiles, after, mode);
       Object.assign(report, files.observation);
       if (files.read_only_violation) throw new Error('Owned project bytes changed; see before/after inventory');

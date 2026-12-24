@@ -1,4 +1,133 @@
 /** Read-only typed EPRO2 export from the current project. No save/close/reopen. */
+import fs = require('node:fs');
+import path = require('node:path');
+import crypto = require('node:crypto');
+
+export interface OriginalReadonlyRequest {
+ schema_version:1;kind:'owned-original-source-readonly-request';operation:'capture-original-source';run_id:string;
+ project_path:string;project_uuid:string;board_uuid:string;page_uuid:string;manifest_sha256:string;inventory_sha256:string;
+ inventory:{path:string;bytes:number;sha256:string}[];reconciles_readback_id:string;reconciles_receipt_sha256:string;
+}
+export type OriginalReadonlyStage='source'|'enet'|'epro2';
+const originalKeys=['schema_version','kind','operation','run_id','project_path','project_uuid','board_uuid','page_uuid','manifest_sha256','inventory_sha256','inventory','reconciles_readback_id','reconciles_receipt_sha256'];
+const originalObject=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const originalSha=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}(?![\s\S])/u.test(v);
+const originalHash=(v:Buffer|string)=>crypto.createHash('sha256').update(v).digest('hex');
+const originalUuid=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(v);
+function originalRows(value:unknown){
+ if(!Array.isArray(value)||!value.length||value.length>512)throw Error('Original inventory requires 1..512 rows');
+ let total=0,previous:string|undefined;const folded=new Set<string>();
+ return value.map(row=>{
+  if(!originalObject(row)||Object.keys(row).sort().join(',')!=='bytes,path,sha256'||typeof row.path!=='string'||
+    row.path.split('/').some((segment:string)=>!segment||segment==='.'||segment==='..'||/[<>:"\\|?*\x00-\x1f\x7f]/u.test(segment)||/[. ]$/u.test(segment)||/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(segment))||
+    !Number.isSafeInteger(row.bytes)||row.bytes<0||row.bytes>16*1048576||!originalSha(row.sha256)||
+    (total+=row.bytes)>128*1048576||folded.has(row.path.toLowerCase())||(previous!==undefined&&previous>=row.path))throw Error('Original inventory row/order/case/bytes invalid');
+  previous=row.path;folded.add(row.path.toLowerCase());return {path:row.path,bytes:row.bytes,sha256:row.sha256};
+ });
+}
+export function parseOriginalReadonlyRequest(text:string):Readonly<OriginalReadonlyRequest>{
+ if(typeof text!=='string'||Buffer.byteLength(text,'utf8')>262144)throw Error('Original read-only request exceeds budget');
+ const v=parseUniqueJson(text);
+ if(!originalObject(v)||Object.keys(v).length!==13||originalKeys.some(k=>!Object.hasOwn(v,k))||v.schema_version!==1||v.kind!=='owned-original-source-readonly-request'||v.operation!=='capture-original-source'||
+   !originalUuid(v.run_id)||!originalUuid(v.reconciles_readback_id)||v.run_id===v.reconciles_readback_id||
+   typeof v.project_path!=='string'||!/^D:\\/u.test(v.project_path)||path.win32.normalize(v.project_path)!==v.project_path||
+   !v.project_path.endsWith('.eprj3')||/[\x00-\x1f\x7f]/u.test(v.project_path)||v.project_path.slice(3).split('\\').some((s:string)=>!s||s==='.'||s==='..'||/[<>:"/|?*]/u.test(s)||/[. ]$/u.test(s))||
+   !originalSha(v.project_uuid)||!originalSha(v.manifest_sha256)||!originalSha(v.inventory_sha256)||!originalSha(v.reconciles_receipt_sha256)||
+   typeof v.board_uuid!=='string'||!/^[a-f0-9]{16,64}(?![\s\S])/u.test(v.board_uuid)||typeof v.page_uuid!=='string'||!/^[a-f0-9]{32}(?![\s\S])/u.test(v.page_uuid))throw Error('Invalid fixed original read-only request');
+ const rows=originalRows(v.inventory);
+ if(originalHash(JSON.stringify(rows))!==v.inventory_sha256||originalHash(path.win32.dirname(v.project_path))!==v.project_uuid)throw Error('Original inventory or directory project digest mismatch');
+ if(rows.filter(row=>row.path.toLowerCase().endsWith('.eprj3')).length!==1||rows.find(row=>row.path===path.win32.basename(v.project_path))?.sha256!==v.manifest_sha256)throw Error('Original manifest inventory mismatch');
+ return Object.freeze({...v,inventory:Object.freeze(rows.map(row=>Object.freeze(row)))}) as unknown as Readonly<OriginalReadonlyRequest>;
+}
+/** Reject reparse ancestors and case aliases, including outside the input tree. */
+export function canonicalOriginalD(value:string,kind:'file'|'directory'){
+ if(!/^D:\\/u.test(value)||path.resolve(value)!==value||fs.realpathSync.native(value)!==value)throw Error('Canonical exact-case D: path required');
+ for(let part=value;part!==path.dirname(part);part=path.dirname(part))if(fs.lstatSync(part).isSymbolicLink())throw Error('Original path reparse point rejected');
+ const stat=fs.lstatSync(value);if(kind==='file'?(!stat.isFile()||stat.nlink!==1):!stat.isDirectory())throw Error('Original path kind/hardlink invalid');return value;
+}
+export async function validateOriginalReadonlySnapshot(request:Readonly<OriginalReadonlyRequest>,files:ReadonlyMap<string,Buffer>){
+ const checked=parseOriginalReadonlyRequest(JSON.stringify(request));
+ const rows=[...files].map(([name,raw])=>({path:name,bytes:raw.length,sha256:originalHash(raw)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+ originalRows(rows);
+ if(JSON.stringify(rows)!==JSON.stringify(checked.inventory))throw Error('Original complete inventory changed');
+ const manifest=files.get(path.win32.basename(request.project_path));if(!manifest||originalHash(manifest)!==request.manifest_sha256)throw Error('Original manifest bytes changed');
+ const {observeScopedPagePreflight}=await import('./scoped-page-preflight.js');
+ return observeScopedPagePreflight(path.win32.basename(request.project_path),files,{board_uuid:request.board_uuid,page_uuid:request.page_uuid,inventory_sha256:request.inventory_sha256});
+}
+
+/** Self-contained fixed renderer action; stringified into the reviewed framework. */
+export async function captureOriginalReadonlyArtifact(api:any,request:Pick<OriginalReadonlyRequest,'project_uuid'|'page_uuid'>&{board_uuid?:string;schematic_uuid?:string;board_title?:string},stage:OriginalReadonlyStage,expectedContext?:unknown){
+ let stopped=false;const deadline=Date.now()+25000;
+ const call=async<T,>(label:string,fn:()=>Promise<T>):Promise<T>=>{
+  if(stopped||Date.now()>=deadline)throw Error('Original capture stopped; no replay');let timer:ReturnType<typeof setTimeout>|undefined;
+  try{const result=await Promise.race([Promise.resolve().then(()=>{if(stopped)throw Error('Original capture stopped');return fn();}),new Promise<never>((_,reject)=>{timer=setTimeout(()=>{stopped=true;reject(Error(label+' timed out; no replay'));},Math.min(8000,deadline-Date.now()));})]);
+   if(stopped||Date.now()>=deadline){stopped=true;throw Error('Original capture deadline exceeded');}return result;
+  }catch(error){stopped=true;throw error;}finally{if(timer!==undefined)clearTimeout(timer);}
+ };
+ const membership=(p:any)=>{
+  if(request.schematic_uuid===undefined)return;
+  if(p?.uuid!==request.project_uuid||p.itemType!=='Project'||!Array.isArray(p.data))throw Error('Original project tree unavailable');
+  const boards=p.data.filter((b:any)=>b?.itemType==='Board'&&b.schematic?.itemType==='Schematic'&&b.schematic.uuid===request.schematic_uuid);
+  if(boards.length!==1)throw Error('Original schematic membership ambiguous');const b=boards[0],s=b.schematic;
+  const pages=Array.isArray(s.page)?s.page.filter((d:any)=>d?.itemType==='Schematic Page'&&d.uuid===request.page_uuid):[];
+  if(pages.length!==1||s.parentProjectUuid!==request.project_uuid||b.parentProjectUuid!==request.project_uuid||b.name!==request.board_title||s.parentBoardName!==request.board_title||pages[0].parentSchematicUuid!==request.schematic_uuid||
+    (Object.hasOwn(b,'uuid')&&b.uuid!==request.board_uuid))throw Error('Original board/schematic/page membership mismatch');
+ };
+ const context=async()=>{
+  const p:any=await call('context-project',()=>api.dmt_Project.getCurrentProjectInfo());
+  membership(p);
+  const d:any=await call('context-page',()=>api.dmt_SelectControl.getCurrentDocumentInfo());
+  if(p?.uuid!==request.project_uuid||d?.uuid!==request.page_uuid||d?.parentProjectUuid!==request.project_uuid||d?.documentType!==1||typeof d.tabId!=='string'||!d.tabId||d.tabId.length>256||/[\x00-\x1f\x7f]/u.test(d.tabId))throw Error('Original project/page/tab context mismatch');
+  return {project_uuid:p.uuid,page_uuid:d.uuid,tab_id:d.tabId,document_type:1};
+ };
+ if(!['source','enet','epro2'].includes(stage))throw Error('Unknown original capture stage');
+ if(stage==='source'&&expectedContext===undefined&&request.schematic_uuid!==undefined){
+  let project:any=await call('initial-project',()=>api.dmt_Project.getCurrentProjectInfo());
+  if(project?.uuid!==request.project_uuid)throw Error('Original initial project identity mismatch');
+  if(Array.isArray(project.data)&&project.data.length===0){
+   if(await call('project-ready',()=>api.dmt_Project.waitForReady(request.project_uuid,5000))!==true)throw Error('Original project not ready');
+   project=await call('ready-project',()=>api.dmt_Project.getCurrentProjectInfo());
+  }
+  membership(project);
+  if(await call('project-state',()=>api.dmt_Project.getReadyState(request.project_uuid))!=='ready')throw Error('Original project readiness unavailable');
+  const tab=await call('page-open',()=>api.dmt_EditorControl.openDocument(request.page_uuid));
+  if(typeof tab!=='string'||!tab||await call('page-ready',()=>api.dmt_EditorControl.waitForDocumentReady(tab,5000))!==true)throw Error('Original page open/readiness failed; no replay');
+  const opened=await context();if(opened.tab_id!==tab)throw Error('Original opened tab identity mismatch');
+ }
+ const before=await context();if(expectedContext!==undefined&&JSON.stringify(expectedContext)!==JSON.stringify(before))throw Error('Original context changed between stages');
+ let raw:Uint8Array;
+ if(stage==='epro2'){
+  const file:any=await call('project-export',()=>api.sys_FileManager.getProjectFileByProjectUuid(request.project_uuid,'original-source-readonly',undefined,'epro2'));
+  if(!file||!Number.isSafeInteger(file.size)||file.size<1||file.size>4*1048576||typeof file.arrayBuffer!=='function')throw Error('Original EPRO2 file missing or over budget');
+  raw=new Uint8Array(await call<ArrayBuffer>('project-export-bytes',()=>file.arrayBuffer()));if(raw.length!==file.size)throw Error('Original EPRO2 byte size mismatch');
+ }else{
+  if(stage==='enet'){
+   const barrier:any=await call('canvas-barrier',()=>api.sch_Document.waitForAllDocsConsistent({timeoutMs:5000}));
+   if(barrier?.ok!==true||barrier.timeout!==false)throw Error('Original canvas consistency unknown');
+  }
+  const value:unknown=stage==='source'?await call('page-source',()=>api.sys_FileManager.getDocumentSource()):await call('enet',()=>api.sch_Netlist.getNetlist('JLCEDA'));
+  const limit=(stage==='source'?8:4)*1048576;
+  if(typeof value!=='string'||!value.length||value.length>limit)throw Error('Original text empty/non-string/over budget');raw=new TextEncoder().encode(value);
+  if(raw.length>limit||new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw)!==value)throw Error('Original UTF-8 byte budget/roundtrip failed');
+ }
+ const after=await context();if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Original project/page/tab changed during stage');
+ let encoded='';for(let i=0;i<raw.length;i+=8192)encoded+=String.fromCharCode(...raw.subarray(i,i+8192));
+ return {schema_version:1,kind:'owned-original-source-readonly-artifact',stage,before,after,file:{size:raw.length,base64:btoa(encoded)}};
+}
+export function validateOriginalReadonlyArtifact(result:unknown,request:Readonly<OriginalReadonlyRequest>,stage:OriginalReadonlyStage):Buffer{
+ if(!['source','enet','epro2'].includes(stage)||!originalObject(result)||Object.keys(result).sort().join(',')!=='after,before,file,kind,schema_version,stage'||result.schema_version!==1||result.kind!=='owned-original-source-readonly-artifact'||result.stage!==stage)throw Error('Original artifact envelope mismatch');
+ const valid=(v:any)=>originalObject(v)&&Object.keys(v).sort().join(',')==='document_type,page_uuid,project_uuid,tab_id'&&v.project_uuid===request.project_uuid&&v.page_uuid===request.page_uuid&&v.document_type===1&&typeof v.tab_id==='string'&&!!v.tab_id&&v.tab_id.length<=256&&!/[\x00-\x1f\x7f]/u.test(v.tab_id);
+ if(!valid(result.before)||!valid(result.after)||JSON.stringify(result.before)!==JSON.stringify(result.after))throw Error('Original artifact context mismatch');
+ const limit=(stage==='source'?8:4)*1048576,file=result.file;
+ if(!originalObject(file)||Object.keys(file).sort().join(',')!=='base64,size'||!Number.isSafeInteger(file.size)||file.size<1||file.size>limit||typeof file.base64!=='string'||file.base64.length>4*Math.ceil(limit/3))throw Error('Original artifact byte budget invalid');
+ const raw=Buffer.from(file.base64,'base64');if(raw.length!==file.size||raw.toString('base64')!==file.base64)throw Error('Original artifact base64 mismatch');
+ if(stage!=='epro2'){
+  const decoded=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);if(!Buffer.from(decoded,'utf8').equals(raw))throw Error('Original artifact UTF-8 mismatch');
+  if(stage==='enet'){const v=parseUniqueJson(decoded),allowed=['components','designRule','differentialPair','differentialPairGroups','equalLengthNetGroup','netClass','projectId','version'];
+   if(!originalObject(v)||v.projectId!==request.project_uuid||!originalObject(v.components)||Object.keys(v).some(k=>!allowed.includes(k)))throw Error('Original ENET project/envelope mismatch');}
+ }
+ return raw;
+}
 /** Parse bounded JSON while rejecting duplicate decoded object keys at every depth. */
 export type ScopedEnetParseErrorCode='malformed-json'|'duplicate-key'|'nesting-limit';
 export class ScopedEnetParseError extends Error{

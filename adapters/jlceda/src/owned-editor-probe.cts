@@ -9,6 +9,7 @@ import {observeOwnedEnetContextSequence, readOwnedPage, type OwnedPageRequest} f
 import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
 import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
 import {exportOwnedProjectArchive, parseUniqueJson, ScopedEnetParseError, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
+import {captureOriginalReadonlyArtifact,validateOriginalReadonlyArtifact,type OriginalReadonlyRequest,type OriginalReadonlyStage} from './owned-project-export.cjs';
 
 import {assertOwnedProjectImportReady, invokeOwnedProjectImport, type PreparedProjectImport} from './owned-project-import.cjs';
 
@@ -29,6 +30,54 @@ type EditorHost = Host & {
   globalRuntimeProfile: {globalWindowsMap: Record<number, unknown>; globalActiveWindowId: number | null};
 };
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Dedicated independent frames: never changes legacy handshake frame budgets. */
+export async function invokeOriginalReadonlyArtifact(ipc:Ipc,contents:Pick<Contents,'id'|'executeJavaScript'>,build:(input:Record<string,unknown>)=>string,sessionId:string,
+ request:Readonly<OriginalReadonlyRequest>,stage:OriginalReadonlyStage,timeoutMs:number,expectedContext?:unknown){
+ if(!['source','enet','epro2'].includes(stage)||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw Error('Invalid original artifact invocation');
+ const limit=(stage==='source'?12:6)*1048576,invocationId=crypto.randomUUID();let timer:ReturnType<typeof setTimeout>|undefined;
+ let listener:Listener=()=>{};let finished=false;
+ const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{finished=true;reject(Error('Original artifact handshake timed out; no replay'));},timeoutMs);});
+ void deadline.catch(()=>{});
+ const frame=new Promise<unknown>((resolve,reject)=>{
+  listener=(event,raw)=>{
+   if(finished||event.sender.id!==contents.id||typeof raw!=='string')return;
+   try{if(Buffer.byteLength(raw,'utf8')>limit)throw Error('Original renderer frame too large');const v=parseUniqueJson(raw);
+    if(!object(v)||v.sessionId!==sessionId||v.invocationId!==invocationId)return;resolve(v);
+   }catch(error){reject(error);}
+  };ipc.on('cliResult',listener);
+ });void frame.catch(()=>{});
+ try{
+  const code='return await ('+captureOriginalReadonlyArtifact.toString()+')(eda,__CLI__.args.request,__CLI__.args.stage,__CLI__.args.expectedContext);';
+  const ack=await Promise.race([contents.executeJavaScript(build({code,args:{request,stage,...(expectedContext===undefined?{}:{expectedContext})},sessionId,renderId:contents.id,invocationId,asyncResults:true,maxResultBytes:limit})),deadline,frame.then(()=>new Promise<never>(()=>{}))]);
+  if(!object(ack)||ack.ok!==true||ack.accepted!==true||ack.invocationId!==invocationId)throw Error('Original renderer acknowledgement mismatch');
+  const v=await Promise.race([frame,deadline]);
+  if(!object(v)||!object(v.reply)||v.reply.ok!==true||typeof v.reply.json!=='string'){
+   const reply=object(v)&&object(v.reply)?v.reply:{};const detail=typeof reply.message==='string'?reply.message:typeof reply.error==='string'?reply.error:
+    object(reply.error)&&typeof reply.error.message==='string'?reply.error.message:typeof reply.code==='string'?reply.code:'renderer returned no error detail';
+   throw Error(`Original ${stage} renderer failed: ${detail.slice(0,256)}`);
+  }
+  const payload=parseUniqueJson(v.reply.json),bytes=validateOriginalReadonlyArtifact(payload,request,stage);
+  if(expectedContext!==undefined&&JSON.stringify(payload.before)!==JSON.stringify(expectedContext))throw Error('Original context drift between stages');
+  return {payload,bytes,invocation_id:invocationId};
+ }finally{finished=true;if(timer!==undefined)clearTimeout(timer);ipc.removeListener('cliResult',listener);}
+}
+
+export async function captureOriginalReadonlyStages(root:string,invoke:(stage:OriginalReadonlyStage,expectedContext?:unknown)=>Promise<{payload:any;bytes:Buffer;invocation_id:string}>,request:Readonly<OriginalReadonlyRequest>){
+ const artifacts:unknown[]=[];let expected:unknown;
+ const journal=path.join(root,'original-source-readonly-artifacts.jsonl');
+ for(const stage of ['source','enet','epro2'] as const){
+  const result=await invoke(stage,expected),raw=validateOriginalReadonlyArtifact(result.payload,request,stage);
+  if(!raw.equals(result.bytes))throw Error('Original transport bytes mismatch');
+  if(expected!==undefined&&JSON.stringify(expected)!==JSON.stringify(result.payload.before))throw Error('Original stage context changed');expected=result.payload.after;
+  const name=stage==='source'?'source-page.esch2':stage==='enet'?'source.enet':'project.epro2',destination=path.join(root,name);
+  fs.writeFileSync(destination,raw,{flag:'wx'});const observed=fs.readFileSync(destination);
+  if(!observed.equals(raw))throw Error('Original artifact raw-byte readback mismatch');
+  const metadata={stage,path:name,bytes:observed.length,sha256:crypto.createHash('sha256').update(observed).digest('hex'),before:result.payload.before,after:result.payload.after,invocation_id:result.invocation_id};
+  fs.appendFileSync(journal,JSON.stringify(metadata)+'\n',{flag:'a'});artifacts.push(metadata);
+ }
+ return {contract:'original-source-readonly-v1',artifacts};
+}
 
 const PIN_STAGE_PREFIX = '[owned-pcb-pin-stage] ';
 const PIN_STAGES = ['renderer-start','project-readiness','project-tree-readiness','project-tree-membership','document-open',
@@ -710,7 +759,8 @@ export async function observeOwnedPcbDocumentApis(
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
-  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false, e5SaveClose = false): Promise<Record<string, unknown>> {
+  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false, e5SaveClose = false, originalRequest?:Readonly<OriginalReadonlyRequest>): Promise<Record<string, unknown>> {
+  if(originalRequest&&(!page||assemblyRequest||libraryRequest||projectExportRequest||projectImport||pinSelection||scopeControlPages||projectTreeControl||e5TabReadOnly||e5SaveClose))throw Error('Original source requires a dedicated read-only route');
   if (e5TabReadOnly && (!page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport || pinSelection || scopeControlPages || projectTreeControl))
     throw Error('E5 tab census requires a dedicated owned schematic page');
   if (projectTreeControl !== undefined && (scopeControlPages === undefined ||
@@ -786,7 +836,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
   const record = (step: string, detail?: unknown): void => {
     fs.appendFileSync(journal, JSON.stringify({at: new Date().toISOString(), step, detail}) + '\n');
   };
-    const deadline = Date.now() + (projectImport || assemblyRequest !== undefined ? 80000 : scopeControlPages !== undefined || captureEnet ? 50000 : 35000);
+    const deadline = Date.now() + (originalRequest ? 120000 : projectImport || assemblyRequest !== undefined ? 80000 : scopeControlPages !== undefined || captureEnet ? 50000 : 35000);
   const bounded = <T,>(operation: Promise<T>, label: string): Promise<T> => {
     const remaining = deadline - Date.now();
     if (remaining < 1) throw new Error('Owned editor total budget exhausted; no retry');
@@ -825,13 +875,19 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (ownedProject) {
       // Command space can precede initial project loading. Poll reads only, never re-open.
       let projectReady = false;
-      for (let n = 0; n < 20; n++) {
+      for (let n = 0; n < (originalRequest ? 80 : 20); n++) {
         const result = await bounded(wc.executeJavaScript('document.title'), 'Project identity observation');
         record('project-identity', result);
         if (typeof result === 'string' && result.includes(path.basename(ownedProject.manifest, '.eprj3'))) {projectReady = true; break;}
         await new Promise(resolve => setTimeout(resolve, 500));
       }
       if (!projectReady) throw new Error('Requested project identity not observed');
+    }
+    if(originalRequest){
+      const budget=()=>{const left=Math.min(30000,deadline-Date.now());if(left<1)throw Error('Original editor deadline exhausted; no replay');return left;};
+      const pinned={...originalRequest,schematic_uuid:page!.schematic_uuid!,board_title:page!.board_title!};
+      report.original_source=await captureOriginalReadonlyStages(root,(stage,expected)=>invokeOriginalReadonlyArtifact(ipcMain,wc,input=>host.buildRunExpression(input),sessionId,pinned,stage,budget(),expected),originalRequest);
+      report.ui_scope='original-source-readonly';return report;
     }
     if (projectImport) {
       const handshakeBudget = Math.min(10000, deadline - Date.now());

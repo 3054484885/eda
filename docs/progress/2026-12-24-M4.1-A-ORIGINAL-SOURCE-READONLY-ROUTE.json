@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-ORIGINAL-SOURCE-READONLY-ROUTE",
+  "title": "原路径独立进程只读回读路线与失败诊断",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "原完整EPRJ3路径独立隐藏进程三工件回读取得candidate，保留两次unknown及失败诊断修复；当前仍未完成M4.1-A闭包或M4.1退出验收。",
+  "work_completed": [
+    "按M4.1-A/D新增owned-original-source-readonly-v1：精确绑定原EPRJ3路径、完整5文件inventory、manifest/project/board/page标识、既有unknown readback引用；独立隐藏进程按source→ENET→EPRO2顺序只读导出，固定API，无save/close/import/assembly。",
+    "实际后台尝试唯一run f73ffa8c-2aaa-45dc-8af8-828fe406e997：原源码701007 bytes SHA-256 91414d7134dbee15bf871bb80abc9dbc68f06a7a407e271ee84c3a4614d0d405 已外部写后回读；ENET配对renderer失败，EPRO2未调用。进程PID9884 exit95/signal null，进程清点为空，window destroyed与dispose inactive均观察到；结果unknown。",
+    "审查发现失败路径丢失renderer错误细节且被后续缺失success inventory错误遮蔽，并且中断时已完成source缺少独立metadata记录。改为保留stage及有界renderer error、优先保留host/editor主失败，并为每个完成工件追加metadata journal，不重复存base64。",
+    "原完整工程5个文件的末次前后inventory仍与请求相符；没有改变项目字节。既有save-close readback仍保留unknown，未重试或重写。",
+    "本路线仍仅是实施候选和失败可诊断性改进，未将candidate升级工程验证、fresh_process_verified或阶段完成。",
+    "新诊断run216f2dc8-6aee-4975-94cf-a2a3b425a22c保留Requested project identity not observed，10秒初始加载等待不足，exit95且无残留；只对新路线改为最多80次500ms有界等待，旧路线20次不变。",
+    "最后只读核验run2f9c81fa-6988-4aca-847f-a0380bbc58e8取得original-source-readback-candidate：PID4640新进程exit0/signalnull，无残留；source701007 B SHA2f1a65c097a3dfb373d22dc993a8444933cc883a108e46b3d0ab8f92ea14b558；ENET183034 B SHAe27b337a3e039ef83ed84af924c771b4245ddccc695affd47f606fe29c641330；EPRO2238755 B SHAa84994c0fb6e95be7c6daf84bd0bf0f27d28eba50c44f2643bc7e54f72329c58。外部再次核对全部工件长度与hash匹配，原5文件inventory不变。",
+    "新ENET与首个真实capture ENET字节完全一致；不以此证明工程功能、page scope、revision或旧关闭屏障。35个本轮实际run文件共2159907 bytes已通过既有CLI入D盘不可变knowledge并逐对象复核字节。",
+    "新ENET上确定性枚举R1/LED1的4个声明引脚：内部网$1N106有2个selected端点、0外部端点；+3V3有23个外部端点，LED1_NETWORK有1个外部端点。此为声明成员候选，不推断物理连通或工程闭包。"
+  ],
+  "problems": [
+    "首次真实路线执行在ENET阶段收到配对renderer失败帧，原探针只返回通用失败文字，未留具体宿主调用错误；该次原因无法从现存原始回执恢复，不能归因为权限、canvas barrier或缓存。",
+    "失败host observation无成功project_files结构，原CLI优先报inventory/request mismatch，掩盖了原始renderer失败。",
+    "source工件落盘后第二阶段失败，旧实现未保留该source的invocation/context/hash metadata；失败执行退出95而非干净候选。",
+    "首次全量适配器测试错误地从子目录加载不存在的相对环境脚本，D盘环境未设置，导致相关旧测试失败；已纠正为仓库根先加载，再进入子目录执行，最终1269项全部通过。",
+    "归档后清理独立运行临时profile目录的PowerShell命令被自动审批检查拒绝（blocked by policy，未给具体原因）；未执行删除，临时profile仍保留。",
+    "一次额外大对比报告入库碰到索引/doctor写锁并超时，未生成新记录、未删除原报告；现有索引检查已正常完成。为避免重复大检查，本节点保留该可复核报告，未强行写库或移除锁。"
+  ],
+  "solutions": [
+    "给新只读renderer传输错误增加stage和最多256字符的实际reply错误摘要；成功帧仍完整执行严格身份、UTF-8、预算、上下文与哈希校验。",
+    "CLI先检查host/editor operation status和主错误，再验证成功路线的project inventory，未知保持unknown。",
+    "每个工件逐个写入后追加小型JSONL metadata（stage、路径、长度、sha256、上下文、invocation id）；中途失败不删除成功工件，不重试后续stage。",
+    "新路线增加有界加载等待后另一次已记录的只读实验取得candidate。首次ENET失败主因仍不可恢复，未以随后成功倒改历史unknown。"
+  ],
+  "next_goals": [
+    "继续用新candidate的实际ENET对R1/LED1模块身份、pin-net、边界与库封装依赖作证据绑定，未核实项保持unknown；不得倒改原save-close与两次只读unknown。",
+    "A阶段继续核实来源模块和内部网/边界，保留revision、source page和工程真实性未知；随后按依赖进入B库闭包、C多器件迁移、D干净新进程逐脚逐网与pin-pad/DRC。",
+    "完整M4.1退出条件未达成前持续发布in_progress工作包，不将阶段收窄或标记完成。"
+  ],
+  "validation": [
+    "TypeScript build：从仓库根先加载scripts/project-env.ps1后，Push-Location adapters/jlceda，npm run build退出0。",
+    "新original-source-readonly专用node test：35/35通过，覆盖严格合同、三类工件字节、跨stage context、超时晚帧、明确renderer错误、失败后不调用EPRO2、metadata journal、进程生命周期和环境隔离。",
+    "完整adapters/jlceda npm test：1269/1269通过，0失败；命令从D:\\eda agent/.runtime/m41-strict-identity-publication仓库根加载项目环境后在子目录运行。",
+    "实际原路径尝试不是成功验证：run f73ffa8c-2aaa-45dc-8af8-828fe406e997 state=unknown，PID9884 exit95，remaining process census为空；source成功，ENET失败，EPRO2未执行。",
+    "不得把单元/全套测试通过解释成真实EDA回读、pin-net/pin-pad正确、工程正确或工业认证。",
+    "最后真实核验run2f9c81fa-6988-4aca-847f-a0380bbc58e8的三工件metadata、context前后、外部原5文件inventory、进程创建时间/exit0、dispose inactive、window destroyed、空census均有本地记录；该结果只为candidate。",
+    "最终代码完整npm test再次通过1269/1269，0失败，117533.4201ms；日志.runtime/source-readback-validation/original-readonly-full-suite.log。",
+    "Python全量814 tests，811通过、3跳过、0失败，395.408s；从仓库根加载project-env并设置UTF-8，日志.runtime/source-readback-validation/python-original-readonly.log。",
+    "证据库检查完成：显式root D:/eda agent/knowledge，680 records checked、errors[]、6019 units、SQLite integrity ok、index_fresh/implementation_fresh/cached_units_verified/complete_units_verified均true。该时点覆盖本轮35个已归档run文件；后续本地候选摘要未入库。"
+  ],
+  "remaining_limits": [
+    "首次ENET失败详细原因已由旧实现丢弃，仍unknown；第二次加载等待失败仍unknown。第三次新核验成功三工件只读candidate，但未证明旧save-close屏障、revision authority或工程验收。",
+    "虽已成功取得新进程三工件candidate，但尚未完成M4.1-A模块完整闭包、B目标依赖、C目标写入或D pin-net/pin-pad/DRC；fresh_process_verified与engineering_verified仍false，M4.1不能关闭。",
+    "page内部源码身份、ENET page scope、revision authority和工程语义正确性仍unknown；新路线固定hidden window虽在独立进程运行，但candidate不会标fresh_process_verified。",
+    "未做99%代码删除或1000倍性能主张；无性能基准支持这些目标。",
+    "本次临时profile清理被自动审批拒绝，目录仍保留，不能声称垃圾清理已完成；不可恢复原件、unknown与已归档证据均未删除。",
+    "本地全量测试结果不等于GitHub CI结果；本轮没有取得CI状态。"
+  ],
+  "research_basis": [
+    "DocEDA仅启发来源字节、结构观测与派生记录分别保存并保留locator；本轮未复现DocEDA模型。",
+    "MuaLLM、BEIR、Lost in the Middle和Hardware Descriptions在本轮没有新增模型或准确性实验，不能声称论文方法已复现。失败状态、固定调用模板、身份绑定与journal是工程治理实现。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-intake/src/source-readback.ts",
+    "adapters/jlceda/test/eext-source-readback.test.mjs",
+    "distributions/eda-source-intake/build-receipt.json",
+    ".runtime/source-readback-validation/capture-archive-44794d74.json",
+    ".runtime/source-readback-validation/save-close-archive-8ece2bdb.json",
+    ".runtime/source-readback-validation/live-capture-analysis.json",
+    ".runtime/source-readback-validation/capture-vs-save-diff.json",
+    ".runtime/source-readback-validation/old-owner-normal-close-request.json",
+    ".runtime/source-readback-validation/typescript-tests-042-final.log",
+    ".runtime/source-readback-validation/python-tests-042.log",
+    ".runtime/source-readback-validation/doctor-live-042.log",
+    ".runtime/source-readback-validation/live-cleanup.json",
+    "adapters/jlceda/src/owned-original-source-readonly-cli.ts",
+    "adapters/jlceda/test/owned-original-source-readonly.test.mjs",
+    ".runtime/source-readback-validation/original-source-readonly-request.json",
+    ".runtime/original-source-readonly-f73ffa8c-2aaa-45dc-8af8-828fe406e997/original-source-readonly-result.json",
+    ".runtime/original-source-readonly-f73ffa8c-2aaa-45dc-8af8-828fe406e997/editor-observation.json",
+    ".runtime/original-source-readonly-f73ffa8c-2aaa-45dc-8af8-828fe406e997/source-page.esch2",
+    ".runtime/source-readback-validation/original-readonly-tests.log",
+    ".runtime/source-readback-validation/original-readonly-full-suite.log",
+    ".runtime/original-source-readonly-216f2dc8-6aee-4975-94cf-a2a3b425a22c/original-source-readonly-result.json",
+    ".runtime/original-source-readonly-2f9c81fa-6988-4aca-847f-a0380bbc58e8/original-source-readonly-result.json",
+    ".runtime/original-source-readonly-2f9c81fa-6988-4aca-847f-a0380bbc58e8/original-source-readonly-artifacts.jsonl",
+    ".runtime/source-readback-validation/original-readonly-archive.json",
+    ".runtime/source-readback-validation/python-original-readonly.log",
+    ".runtime/source-readback-validation/index-original-readonly.log",
+    ".runtime/source-readback-validation/doctor-original-readonly.log",
+    ".runtime/source-readback-validation/fresh-source-module-summary.json",
+    "adapters/jlceda/README.md"
+  ]
+}

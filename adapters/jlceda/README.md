@@ -56,3 +56,7 @@ EDA-R14 新增 [严格源码预检](../../docs/eda/source-preflight-adapter.md)�
 2026-12-12 新增 [工程源与导出网表对账](../../docs/eda/source-netlist-observation-v1.md)：完整文件夹工程配合显式 `.enet` 及 board UUID，通过 `build/source-project-cli.js --analysis netlist --enet ... --board ...` 运行。相同 Unique ID 仅用于待比较分组；库身份缺测或声明冲突阻止引脚/焊盘关联，候选保留两侧来源与精确网络声明。仍未认证导出工程身份、器件 pin-map、实体连接、自动模块迁移或宿主持久化。
 
 2026-12-14 新增[来源图模块候选发现](../../docs/eda/source-module-discovery-v1.md)：source-endpoints-cli 可选 --discover-modules source-contact-v1，从同一 WIRE 的具体几何分量产生候选，无需先手选组件。保留歧义/孤立及外部上下文；不是功能识别或自动迁移验收。
+
+2026-12-24 新增原路径后台只读入口 `build/owned-original-source-readonly-cli.js`。只接受 `--runtime-root`、`--run-root`、`--request`、`--request-sha256` 四个参数；先在仓库根加载 `scripts/project-env.ps1`，使用明确固定身份的运行时和全新 D 盘输出目录。请求合同、完整来源清单和原路径目录身份由入口校验，不提供任意代码或混合写入模式。它按 source → ENET → EPRO2 串行读取，逐工件保留元数据日志，并检查外部原文件清单、进程退出和残留进程。成功状态仅为 `original-source-readback-candidate`，`fresh_process_verified` 与 `engineering_verified` 仍为 false。
+
+真实 OpenBattery 原路径运行已取得三工件候选，另两次失败仍保留 unknown；具体范围、测试与限制见[本工作包反馈](../../docs/progress/2026-12-24-M4.1-A-ORIGINAL-SOURCE-READONLY-ROUTE.md)。该入口是已有固定宿主适配器的独立候选路线，不代表已安装 `.eext` 更新或完成 M4.1。
