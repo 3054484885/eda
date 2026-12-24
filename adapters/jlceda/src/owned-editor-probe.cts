@@ -3,6 +3,7 @@ import crypto = require('node:crypto');
 import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
+import {observeE5TabAbsence} from './owned-e5-save-close.cjs';
 import {captureScopedPinSelection} from './scoped-pin-selection.cjs';
 import {observeOwnedEnetContextSequence, readOwnedPage, type OwnedPageRequest} from './owned-page-read.cjs';
 import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
@@ -703,7 +704,9 @@ export async function observeOwnedPcbDocumentApis(
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
-  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl): Promise<Record<string, unknown>> {
+  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false): Promise<Record<string, unknown>> {
+  if (e5TabReadOnly && (!page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport || pinSelection || scopeControlPages || projectTreeControl))
+    throw Error('E5 tab census requires a dedicated owned schematic page');
   if (projectTreeControl !== undefined && (scopeControlPages === undefined ||
       (projectTreeControl !== 'paired' && (projectTreeControl !== 'same-board' ||
         scopeControlPages[0]?.board_uuid !== scopeControlPages[1]?.board_uuid ||
@@ -878,6 +881,23 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       report.assembly = invocation;
       report.design_write = invocation.mutation_state;
       if (invocation.status === 'incomplete') throw Error('Assembly invocation incomplete; see preserved observation');
+    }
+    if (e5TabReadOnly) {
+      const prior = (report.handshake as {payload?: {after?: {tabId?: unknown}}}).payload?.after;
+      if (typeof prior?.tabId !== 'string' || !prior.tabId) throw Error('E5 page tab identity missing');
+      const expected = JSON.stringify({tabId: prior.tabId, uuid: page!.page_uuid, parentProjectUuid: page!.project_uuid});
+      const code = 'const expected='+expected+';const matches=i=>i?.documentType===1&&i.tabId===expected.tabId&&i.uuid===expected.uuid&&i.parentProjectUuid===expected.parentProjectUuid;' +
+        'if(!matches(await eda.dmt_SelectControl.getCurrentDocumentInfo()))throw Error("E5 tab identity changed");' +
+        'const tree=await eda.dmt_EditorControl.getSplitScreenTree();' +
+        'if(!matches(await eda.dmt_SelectControl.getCurrentDocumentInfo()))throw Error("E5 tab identity changed");' +
+        'return {...(()=>{'+READ_ONLY_CODE+'})(),e5_tab_tree:tree};';
+      const budget = Math.min(10000, deadline - Date.now());
+      if (budget < 1) throw Error('Owned editor total budget exhausted before E5 census');
+      const invocation = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression({...input, code}), sessionId, budget);
+      const tree = (invocation.payload as Record<string, unknown>).e5_tab_tree;
+      const census = observeE5TabAbsence(tree, prior.tabId);
+      if (census.state !== 'present') throw Error('E5 tab absent from read-only baseline');
+      report.e5_tab_baseline = {invocation, census, renderer_id: wc.id, window_id: win.id};
     }
     record('async-handshake-returned');
     // UI readiness is observed separately from the earlier command-space probe.

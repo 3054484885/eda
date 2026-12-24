@@ -239,7 +239,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
   const isPinSelection = mode === 'pcb-pin-selection';
   const pinRequestPath = process.env.EDA_OWNED_PIN_SELECTION_REQUEST;
   if (isPinSelection !== (pinRequestPath !== undefined)) throw Error('Dedicated PCB pin selection request required only in pin mode');
@@ -286,7 +286,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let scopeControlPages: readonly OwnedPageRequest[] | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
-  if (mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
+  if (mode === 'e5-tab-readonly' || mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
     assertContained(inputRoot, manifest);
@@ -294,6 +294,8 @@ export async function runOwnedHostProbe(): Promise<void> {
     const project_uuid = process.env.EDA_OWNED_PROJECT_UUID ?? '', page_uuid = process.env.EDA_OWNED_PAGE_UUID ?? '';
     if ([project_uuid, page_uuid].some(id => id.length < 16 || id.length > 64 || /[^a-f0-9]/.test(id))) throw new Error('Explicit project/page identity required');
     page = {manifest, project_uuid, page_uuid,...(board_uuid===undefined?{}:{board_uuid})};
+    if (mode === 'e5-tab-readonly' && project_uuid !== crypto.createHash('sha256').update(path.dirname(manifest),'utf8').digest('hex'))
+      throw Error('E5 tab census directory projectId mismatch');
     if(board_uuid!==undefined&&project_uuid!==crypto.createHash('sha256').update(path.dirname(manifest),'utf8').digest('hex'))
       throw new Error('Scoped reader directory projectId mismatch');
     if (mode === 'library-export') {
@@ -468,7 +470,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly')
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
