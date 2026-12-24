@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-A-SOURCE-CANDIDATE-REPLAY",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "publication_commit": "2f8f628b7847ea2cc7433fd2b8735469aa699684",
+  "observed_remote_head": "2f8f628b7847ea2cc7433fd2b8735469aa699684",
+  "source_implementation_commit": "d83fb50b827a65e03e1ae6d8e419314e0630b978",
+  "new_business_code_lines": 0,
+  "verification": "Successful push and exact-branch git ls-remote equality; no product implementation changed in this experiment node.",
+  "ci_observation": {"source": "GitHub Actions runs API filtered by publication_commit", "total_count": 0, "state": "no-run-observed", "conclusion": null},
+  "openbattery_original_discovery": {
+    "source_components": 125, "source_pins": 312,
+    "geometry_candidate_count": 118,
+    "candidate_count_is_functional_accuracy": false,
+    "batch_review_limit": 32, "batch_review_state": "rejected-with-existing-budget",
+    "candidates_with_internal_and_boundary": 21,
+    "fully_identity_and_pin_mapped_in_that_subset": 5,
+    "selected_original_designators": ["R1", "LED1"],
+    "selected_components": 2, "selected_pins": 4,
+    "internal_nets": 1, "boundary_nets": 2,
+    "external_components": 22, "external_pin_references": 24,
+    "source_wire_missing_NET": 1, "unknown_wire_name_pin_memberships": 2,
+    "historical_export_freshness": "unknown",
+    "source_and_normalization_records": "existing-original-chain-reused",
+    "engineering_verified": false
+  },
+  "native_e5_candidate": {
+    "selected_components": 2, "selected_primitives": 5, "selected_pins": 69,
+    "internal_nets": 8, "boundary_nets": 32,
+    "external_components": 33, "external_pin_references": 83,
+    "GND_selected_pin_references": 9, "GND_external_pin_references": 31,
+    "unresolved_source_C1_external_reference_preserved": true,
+    "engineering_verified": false
+  },
+  "candidate_recovery": {
+    "trials": 2, "records_per_minimum_consumer_store": 3,
+    "files_per_backup": 6, "backup_bytes": [45428, 52093],
+    "resolve_and_queries_exact_after_restore": true,
+    "raw_touched_net_endpoint_sets_exact": true,
+    "original_and_restored_doctor_ok": true,
+    "broad_search_units_per_minimum_store": 0,
+    "temporary_directories_removed": true,
+    "scope": "Minimum ENET consumer closure only; no full EPRJ3, main-store or remote-machine restoration."
+  },
+  "local_validation": {
+    "existing_consumer_tests": {"tests": 22, "passed": 22, "failed": 0, "skipped": 0, "seconds": 5.173, "exit_code": 0},
+    "main_store_doctor": {"ok": true, "records_checked": 626, "units": 6019, "index_fresh": true, "implementation_fresh": true, "cached_units_verified": true, "complete_units_verified": true},
+    "stage_feedback": {"reports": 327, "structural_check": "passed"},
+    "independent_review": "AI read-only source rerun and publication-scope review; not human engineering approval"
+  },
+  "cleanup": {
+    "new_runtime_or_worktree_copies": 0,
+    "temporary_backups_and_restored_stores": "cleaned",
+    "original_source_private_receipts_and_unique_diagnostic": "preserved",
+    "previous_renderer_cache_and_build_output_cleanup": "still-rejected-not-retried",
+    "automatic_rejection_reason": "blocked by policy"
+  },
+  "limits": [
+    "The publication commit contains protocol, current status and stage JSON/Markdown only. Private authoritative records, sources, exports and diagnostics were not published.",
+    "Raw native and source diagnostic child records are locatable associations, not authenticated attestations consumed by the candidate resolver.",
+    "No extension installation, permission change, fresh EDA import, target migration, A1, physical pin-pad or DRC approval occurred.",
+    "No 99 percent code reduction, 1000-fold business speedup, AI accuracy or industrial certification is established."
+  ]
+}

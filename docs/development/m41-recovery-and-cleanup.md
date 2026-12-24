@@ -88,6 +88,8 @@ OpenBattery 后续入口必须是官方授权的真实扩展上下文：现成�
 
 本轮 [真实来源候选消费说明](../eda/real-module-candidate-replay-v1.md)提供无需新业务代码的已有 `enet_module_store.py import/resolve/query` 入口。原始 OpenBattery 双器件候选与 native ENET 子图已在本机私有知识库验证；新代理须从私有导入回执取得准确候选记录 ID，根目录为实际 `knowledge` 目录，不能把工作区父目录当成库根。两次已完成恢复只覆盖各自三个 ENET 消费记录，不是完整 EPRJ3 或 LIMENGPC 验收。安装确认未收到时不得自行安装 `.eext`，也不靠反复重发确认问题代替研发进展。
 
+当前候选实验的 [发布回执](evidence/m41-source-candidate-replay-publication.json)区分 `publication_commit`（实验协议/记录）与 `source_implementation_commit`（未改动的业务实现）。取得后者可运行原有消费链；要继承本轮具体分母、未知与下一实验入口，应同时读取已确认的文档提交。最新元数据提交可能继续前进，不能把分支 HEAD 误称为原实验实现身份。
+
 | 内容 | 留存与清理规则 |
 | --- | --- |
 | 已发布源码、合同、合成测试、阶段 JSON/Markdown | 留在 GitHub；本机仅保留一个当前开发克隆，历史版本按提交查询，避免复制多份目录。确认远端 SHA 后才可评估移除无改动旧 worktree。 |
