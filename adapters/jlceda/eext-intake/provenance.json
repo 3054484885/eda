@@ -2,18 +2,150 @@
   "schema_version": 1,
   "kind": "eext-intake-api-provenance",
   "implementation": "original-project-code",
-  "bundling_contract": {"format":"iife","globalName":"edaEsbuildExportName","entry":"./dist/index","sdk_source":"https://github.com/easyeda/easyeda-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/config/esbuild.common.ts","sdk_commit":"6dd790c92482968f6431709fad80da6cc01b0b07","pinned_content_read":true,"sdk_installed":false,"full_sdk_validation":false},
-  "packaging_contract": {"format":"ZIP","source":"https://github.com/easyeda/easyeda-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/build/utils.ts","pinned_content_read":true,"implementation":"Python standard library zipfile; fixed allowlist"},
-  "manifest_contract": {"documentation":"https://prodocs.lceda.cn/cn/api/guide/extension-json.html","pinned_sdk_template":"https://github.com/easyeda/easyeda-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json","template_content_read":true,"template_engine_range":"^3.2.0","selected_engine_range":"~3.2.0","range_decision":"Narrow SDK online engine compatibility to 3.2.x; not the desktop product 4.1.128 version. Real installation/API compatibility remains unverified.","category":"Project","category_documented_enum":true,"images_omitted":true},
-  "local_public_types": {"version":"0.3.101.420b48f4","sha256":"02cdaf68821e1aa4a5935e61ad545769022f650344d086338476ffd2a191edb7","runtime":"4.1.128","methods_read":["SYS_Environment.isClient","SYS_Environment.isOfflineMode","SYS_FileSystem.openReadFilePathDialog","SYS_FileSystem.readFileFromFileSystem","SYS_FileSystem.existsPathInFileSystem","SYS_FileSystem.listFilesOfFileSystem","SYS_FileSystem.saveFileToFileSystem","SYS_FileSystem.saveFile","SYS_FileManager.importProjectByProjectFile","SYS_Dialog.showInformationMessage","SYS_FileSystem.getProjectsPaths"],"types_read":["ISYS_FileSystemFileList","ISYS_FileManagerImportProjectSaveToOfflineClient","IDMT_BriefProjectItem","EDMT_ProjectFileFormat","EDMT_ItemType"]},
-  "offline_import_return_contract": {"public_types_version":"0.3.101.420b48f4","method_declaration_line":49326,"comment_lines":[49321,49324],"uuid":"SHA-256 of absolute local project-file path; checked as 64 lowercase hex only, not recomputed/canonicalized","teamUuid":"local user UUID rather than a team identity; recorded as returned","folderUuid":"undefined for offline client; a present value rejects this fixed offline route","scope":"Versioned Offline Client Local Path return semantics, not a rule for all project APIs; runtime success remains unverified."},
-  "background_activation_contract": {"extension_version":"0.3.1","activation_event":"onStartupFinished:true","entry_exports":["activate","deactivate","startBackgroundWorker"],"manual_activation":"Explicit startBackgroundWorker menu; no file dialog or information dialog. Only allowed before any observed/unknown job; loading a new extension context is not an unknown-job retry mechanism.","official_reference":"https://github.com/easyeda/eext-run-api-gateway/tree/471e412815c881f2abbb8f0268d29c79b1925803","manifest_lines":[35,37],"entry_lines":[126,127,164,170],"public_timer_reference":"https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_timer.html","local_public_timer_lines":[53341,53371],"implementation":"Original fixed single-slot polling; no gateway evaluator, networking or general RPC copied.","initial_installation_and_activation":"Required through official extension mechanism; not remotely bootstrapped by the 0.1.0 instance.","runtime_activation_verified":false},
-  "sandbox_hash_compatibility": {"real_runtime_crypto":"randomUUID/getRandomValues without subtle","implementation":"Pinned js-sha256 0.11.1 browser adapter","provenance":"third_party/js-sha256/provenance.json","algorithm_modified":false,"license_included_in_bundle":true,"validation":"Node SHA-256 oracle across binary/padding/1 MiB input boundaries; default VM now models actual crypto shape rather than WebCrypto."},
-  "background_transport_contract": {"root":"First canonical lexical D: root returned by public getProjectsPaths + fixed \\.ai-intake-v2 suffix; no legacy-root fallback","job":"job.json","result":"result.json","control_status":"worker-status.json","request_path":"jobs/<job_id>/intake-request.json","producer_authentication":false,"atomic_consumer_claim":"unsupported","desktop_dialogs":"none in the background route; manual compatibility menu remains separate","job_submission":"Separate explicit Node CLI; preparation never submits or invokes a host.","job_kind":"eda-source-intake-job-v2","version":"v2","project_root_discovery":{"public_api":"SYS_FileSystem.getProjectsPaths","public_type_lines":[49759,49769],"public_reference":"https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filesystem.html","root_pinned_per_module":true,"cli_explicit_project_root":true,"status_result_slot_root":true,"known_derived_path_max_utf16":250,"project_root_max_utf16":129}},
-  "limits": ["No Node or private main-process API in the extension.","Official filesystem APIs expose no canonical/reparse identity or exclusive-create guarantee.","saveFile returns void, so a save dialog cannot prove a D: evidence path.","User manually grants official external-interaction permission.","A local writable slot and its hashes do not authenticate a producer or establish a unique consumer.","Building a package does not update or load the installed extension. 0.3.0 ready/job consumption was observed, ending blocked before intent/import on File.name compatibility. 0.3.1 execution remains unverified."],
-  "filesystem_file_name_contract": {"runtime":"4.1.128","public_reader":"SYS_FileSystem.readFileFromFileSystem","implementation_observation":"api.js kc offset475055 splits on consecutive slash+backslash; no offset475635 uses the unnormalized full input path as File name. A basename return is not guaranteed.","identity":"Fixed lexical request-derived path plus exact length and SHA-256 of observed bytes; returned File.name is metadata only.","import_file":"A new browser File named source.epro2 wraps the verified bytes; no input is executed."},
+  "bundling_contract": {
+    "format": "iife",
+    "globalName": "edaEsbuildExportName",
+    "entry": "./dist/index",
+    "sdk_source": "https://github.com/easyeda/easyeda-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/config/esbuild.common.ts",
+    "sdk_commit": "6dd790c92482968f6431709fad80da6cc01b0b07",
+    "pinned_content_read": true,
+    "sdk_installed": false,
+    "full_sdk_validation": false
+  },
+  "packaging_contract": {
+    "format": "ZIP",
+    "source": "https://github.com/easyeda/easyeda-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/build/utils.ts",
+    "pinned_content_read": true,
+    "implementation": "Python standard library zipfile; fixed allowlist"
+  },
+  "manifest_contract": {
+    "documentation": "https://prodocs.lceda.cn/cn/api/guide/extension-json.html",
+    "pinned_sdk_template": "https://github.com/easyeda/easyeda-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json",
+    "template_content_read": true,
+    "template_engine_range": "^3.2.0",
+    "selected_engine_range": "~3.2.0",
+    "range_decision": "Narrow SDK online engine compatibility to 3.2.x; not the desktop product 4.1.128 version. Real installation/API compatibility remains unverified.",
+    "category": "Project",
+    "category_documented_enum": true,
+    "images_omitted": true
+  },
+  "local_public_types": {
+    "version": "0.3.101.420b48f4",
+    "sha256": "02cdaf68821e1aa4a5935e61ad545769022f650344d086338476ffd2a191edb7",
+    "runtime": "4.1.128",
+    "methods_read": [
+      "SYS_Environment.isClient",
+      "SYS_Environment.isOfflineMode",
+      "SYS_FileSystem.openReadFilePathDialog",
+      "SYS_FileSystem.readFileFromFileSystem",
+      "SYS_FileSystem.existsPathInFileSystem",
+      "SYS_FileSystem.listFilesOfFileSystem",
+      "SYS_FileSystem.saveFileToFileSystem",
+      "SYS_FileSystem.saveFile",
+      "SYS_FileManager.importProjectByProjectFile",
+      "SYS_Dialog.showInformationMessage",
+      "SYS_FileSystem.getProjectsPaths"
+    ],
+    "types_read": [
+      "ISYS_FileSystemFileList",
+      "ISYS_FileManagerImportProjectSaveToOfflineClient",
+      "IDMT_BriefProjectItem",
+      "EDMT_ProjectFileFormat",
+      "EDMT_ItemType"
+    ]
+  },
+  "offline_import_return_contract": {
+    "public_types_version": "0.3.101.420b48f4",
+    "method_declaration_line": 49326,
+    "comment_lines": [
+      49321,
+      49324
+    ],
+    "uuid": "SHA-256 of absolute local project-file path; checked as 64 lowercase hex only, not recomputed/canonicalized",
+    "teamUuid": "local user UUID rather than a team identity; recorded as returned",
+    "folderUuid": "undefined for offline client; a present value rejects this fixed offline route",
+    "scope": "Versioned Offline Client Local Path return semantics, not a rule for all project APIs; runtime success remains unverified."
+  },
+  "background_activation_contract": {
+    "extension_version": "0.3.1",
+    "activation_event": "onStartupFinished:true",
+    "entry_exports": [
+      "activate",
+      "deactivate",
+      "startBackgroundWorker"
+    ],
+    "manual_activation": "Explicit startBackgroundWorker menu; no file dialog or information dialog. Only allowed before any observed/unknown job; loading a new extension context is not an unknown-job retry mechanism.",
+    "official_reference": "https://github.com/easyeda/eext-run-api-gateway/tree/471e412815c881f2abbb8f0268d29c79b1925803",
+    "manifest_lines": [
+      35,
+      37
+    ],
+    "entry_lines": [
+      126,
+      127,
+      164,
+      170
+    ],
+    "public_timer_reference": "https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_timer.html",
+    "local_public_timer_lines": [
+      53341,
+      53371
+    ],
+    "implementation": "Original fixed single-slot polling; no gateway evaluator, networking or general RPC copied.",
+    "initial_installation_and_activation": "Required through official extension mechanism; not remotely bootstrapped by the 0.1.0 instance.",
+    "runtime_activation_verified": false
+  },
+  "sandbox_hash_compatibility": {
+    "real_runtime_crypto": "randomUUID/getRandomValues without subtle",
+    "implementation": "Pinned js-sha256 0.11.1 browser adapter",
+    "provenance": "third_party/js-sha256/provenance.json",
+    "algorithm_modified": false,
+    "license_included_in_bundle": true,
+    "validation": "Node SHA-256 oracle across binary/padding/1 MiB input boundaries; default VM now models actual crypto shape rather than WebCrypto."
+  },
+  "background_transport_contract": {
+    "root": "First canonical lexical D: root returned by public getProjectsPaths + fixed \\.ai-intake-v2 suffix; no legacy-root fallback",
+    "job": "job.json",
+    "result": "result.json",
+    "control_status": "worker-status.json",
+    "request_path": "jobs/<job_id>/intake-request.json",
+    "producer_authentication": false,
+    "atomic_consumer_claim": "unsupported",
+    "desktop_dialogs": "none in the background route; manual compatibility menu remains separate",
+    "job_submission": "Separate explicit Node CLI; preparation never submits or invokes a host.",
+    "job_kind": "eda-source-intake-job-v2",
+    "version": "v2",
+    "project_root_discovery": {
+      "public_api": "SYS_FileSystem.getProjectsPaths",
+      "public_type_lines": [
+        49759,
+        49769
+      ],
+      "public_reference": "https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filesystem.html",
+      "root_pinned_per_module": true,
+      "cli_explicit_project_root": true,
+      "status_result_slot_root": true,
+      "known_derived_path_max_utf16": 250,
+      "project_root_max_utf16": 129
+    }
+  },
+  "limits": [
+    "No Node or private main-process API in the extension.",
+    "Official filesystem APIs expose no canonical/reparse identity or exclusive-create guarantee.",
+    "saveFile returns void, so a save dialog cannot prove a D: evidence path.",
+    "User manually grants official external-interaction permission.",
+    "A local writable slot and its hashes do not authenticate a producer or establish a unique consumer.",
+    "Building a package does not update or load the installed extension. 0.3.0 ready/job consumption was observed, ending blocked before intent/import on File.name compatibility. 0.3.1 execution remains unverified."
+  ],
+  "filesystem_file_name_contract": {
+    "runtime": "4.1.128",
+    "public_reader": "SYS_FileSystem.readFileFromFileSystem",
+    "implementation_observation": "api.js kc offset475055 splits on consecutive slash+backslash; no offset475635 uses the unnormalized full input path as File name. A basename return is not guaranteed.",
+    "identity": "Fixed lexical request-derived path plus exact length and SHA-256 of observed bytes; returned File.name is metadata only.",
+    "import_file": "A new browser File named source.epro2 wraps the verified bytes; no input is executed."
+  },
   "source_readback_contract": {
-    "extension_version": "0.4.1",
+    "extension_version": "0.4.2",
     "implementation": "src/source-readback.ts",
     "request": "Fixed nine-field readback-request.json; operation capture or save-close; no arbitrary code or path actions",
     "initial_context": "Exact source page must already be active via official UI; project/page/tab rechecked around captures; no openProject/openDocument dependency",

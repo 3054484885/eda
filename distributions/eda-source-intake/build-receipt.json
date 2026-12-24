@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "kind": "eda-source-intake-build-receipt",
-  "extension_version": "0.4.1",
+  "extension_version": "0.4.2",
   "compiler": "Version 5.9.3",
   "official_sdk_build": false,
   "upstream_commit_pin": "6dd790c92482968f6431709fad80da6cc01b0b07",
@@ -9,19 +9,19 @@
   "menu_export": "intakeSource",
   "readback_menu_environment": "schematic",
   "readback_menu_export": "readbackSource",
-  "bundle_sha256": "3f2b40fff79ab8298688e45fcfb50111c69c02ff283f329a8316c2176b1e6f6c",
-  "package_bytes": 19723,
-  "package_sha256": "ee8b77ab8446058500e93e849a3e2b4137914679634d33486757d30ed8f8b7e0",
+  "bundle_sha256": "88cb5b3448b5c02205e9bcc9d4132aa97c5ab9185fc0ef1e2e1ca08b0a4de61e",
+  "package_bytes": 20087,
+  "package_sha256": "06b168c90e8316deb5b5cb55f22ca1e5fd4c5aa2d16203f39b7a4700ad1a89e0",
   "members": [
     {
       "name": "extension.json",
       "bytes": 1358,
-      "sha256": "1d120c954a949e7e201df0bc1a441aaec10e69cb54dca91d14dca020627e5b3d"
+      "sha256": "3e82d2f5d8c31ed0f5fbf98ea651f0f901438694bd6504da8b5590b4645b69ef"
     },
     {
       "name": "dist/index.js",
-      "bytes": 74660,
-      "sha256": "3f2b40fff79ab8298688e45fcfb50111c69c02ff283f329a8316c2176b1e6f6c"
+      "bytes": 76062,
+      "sha256": "88cb5b3448b5c02205e9bcc9d4132aa97c5ab9185fc0ef1e2e1ca08b0a4de61e"
     }
   ],
   "engineering_verified": false

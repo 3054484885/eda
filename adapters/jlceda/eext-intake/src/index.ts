@@ -22,7 +22,7 @@ declare function sourceIntakeSha256(bytes:Uint8Array):string;
 declare const sourceReadbackModule:typeof import('./source-readback');
 interface IntakeRequest {schema_version:1;kind:'eda-source-intake-request';operation:'offline-source-intake';run_id:string;run_root:string;archive_sha256:string;archive_bytes:number}
 const REQUEST_KEYS=['schema_version','kind','operation','run_id','run_root','archive_sha256','archive_bytes'];
-const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.4.1';
+const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.4.2';
 const SLOT_SUFFIX='\\.ai-intake-v2';
 let workerRoot:string|undefined;
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(value);

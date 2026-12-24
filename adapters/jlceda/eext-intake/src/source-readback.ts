@@ -107,15 +107,15 @@ function rbTabState(tree:unknown,tabId:string):'present'|'absent'{
 }
 
 export async function runSourceReadback(api:SourceReadbackApi,slotRoot:string,helpers:SourceReadbackHelpers){
-  const receipt:Record<string,unknown>={schema_version:1,kind:'eda-source-readback-receipt',extension_version:'0.4.1',state:'blocked',engineering_verified:false,
+  const receipt:Record<string,unknown>={schema_version:1,kind:'eda-source-readback-receipt',extension_version:'0.4.2',state:'blocked',engineering_verified:false,
     fresh_process_verified:false,revision_authority:'unknown',raw_source_identity_verification:'unsupported',source_context_binding:'host-samples-before-and-after',canonical_path_verification:'unsupported',atomic_exclusive_create:false,
     overwrite_protection:'existence-precheck-only',path_scope:'lexical-D-only',steps:[],artifacts:[]};
   let request:Readonly<SourceReadbackRequest>|undefined,root:string|undefined,receiptPath:string|undefined;
   let unknown=false,stopped=false,intentAttempted=false,receiptAttempted=false,receiptSaved=false,hostActionAttempted=false;
   const deadline=performance.now()+180000;
   const guard=()=>{helpers.guard?.();if(stopped||unknown)rbFail('回读已停止，禁止迟到动作或自动重试');if(performance.now()>=deadline){unknown=true;stopped=true;rbFail('回读总时限已耗尽，结果未知，禁止自动重试');}};
-  const call=async<T>(label:string,operation:()=>Promise<T>):Promise<T>=>{
-    guard();const remaining=Math.min(15000,Math.ceil(deadline-performance.now()));let timer:ReturnType<typeof setTimeout>|undefined;
+  const call=async<T>(label:string,operation:()=>Promise<T>,timeoutMs=15000):Promise<T>=>{
+    guard();const remaining=Math.min(timeoutMs,15000,Math.ceil(deadline-performance.now()));let timer:ReturnType<typeof setTimeout>|undefined;
     (receipt.steps as unknown[]).push({step:label,state:'started'});
     try{const value=await Promise.race([Promise.resolve().then(()=>{guard();return operation();}),new Promise<never>((_resolve,reject)=>{
       timer=setTimeout(()=>{unknown=true;stopped=true;reject(Error(label+' 超时，结果未知，禁止自动重试'));},remaining);
@@ -209,10 +209,26 @@ export async function runSourceReadback(api:SourceReadbackApi,slotRoot:string,he
       const before=await scoped('tab-before-close',()=>api.dmt_EditorControl!.getSplitScreenTree!());if(rbTabState(before,tab!)!=='present')rbFail('关闭前完整分屏树未见目标标签');
       receipt.tab_before_close={state:'present',tab_id:tab,evidence_trust:'host-sample-candidate'};
       await context('before-close');receipt.close=await call('document-close',()=>api.dmt_EditorControl!.closeDocument!(tab!));if(receipt.close!==true)rbFail('关闭未返回 true');
-      const after=await call('tab-after-close',()=>api.dmt_EditorControl!.getSplitScreenTree!());
-      if(rbTabState(after,tab!)!=='absent')rbFail('关闭后目标标签仍在分屏树中');
-      const treeRaw=jsonBytes(after);if(treeRaw.length>32768)rbFail('分屏树证据超限');
-      receipt.tab_after_close={state:'absent',tab_id:tab,tree:after,actual_sha256:await hash(treeRaw,'tab-tree-sha256'),evidence_trust:'host-sample-candidate'};
+      // Closing is a single host action; only complete read-only tree samples
+      // may settle afterwards. A malformed sample must fail immediately.
+      const settleStarted=performance.now(),settleDeadline=settleStarted+5000;let settled=false;
+      for(let poll=1;poll<=26;poll++){
+        guard();const remaining=settleDeadline-performance.now();
+        if(remaining<=0)rbFail('关闭后目标标签在 5000 毫秒内未从完整分屏树消失');
+        const after=await call('tab-after-close-'+poll,()=>api.dmt_EditorControl!.getSplitScreenTree!(),Math.ceil(remaining));
+        const state=rbTabState(after,tab!),elapsed=performance.now()-settleStarted;
+        receipt.tab_after_close={state,tab_id:tab,poll_count:poll,settled_after_ms:elapsed,evidence_trust:'host-sample-candidate'};
+        if(elapsed>5000)rbFail('关闭后分屏树取样超过 5000 毫秒时限');
+        if(state==='absent'){
+          const treeRaw=jsonBytes(after);if(treeRaw.length>32768)rbFail('分屏树证据超限');
+          receipt.tab_after_close={...(receipt.tab_after_close as Record<string,unknown>),tree:after,actual_sha256:await hash(treeRaw,'tab-tree-sha256')};
+          settled=true;break;
+        }
+        const delay=Math.min(200,settleDeadline-performance.now());
+        if(poll===26||delay<=0)break;
+        await call('tab-after-close-wait-'+poll,()=>new Promise<void>(resolve=>setTimeout(resolve,delay)));
+      }
+      if(!settled)rbFail('关闭后目标标签在 5000 毫秒内未从完整分屏树消失');
     }
     receipt.state='source-readback-candidate';receipt.intent_write_attempted=intentAttempted;receipt.host_action_attempted=hostActionAttempted;
     receiptAttempted=true;await persist(receiptPath,receiptBytes(),'receipt');receiptSaved=true;

@@ -66,7 +66,7 @@ try{
   if(manifest.entry!=='./dist/index'||manifest.headerMenus.home[0].menuItems[0].registerFn!=='intakeSource')throw Error('Unexpected extension entry contract.');
   if(manifest.engines?.eda!=='~3.2.0'||manifest.categories!=='Project'||manifest.images!==undefined||!/^[a-z0-9]{32}$/u.test(manifest.uuid))
     throw Error('Manifest differs from the reviewed engine, category, image or UUID contract.');
-  if(manifest.version!=='0.4.1'||manifest.activationEvents?.onStartupFinished!==true||!compiled.includes('exports.activate = activate;')||!compiled.includes('exports.deactivate = deactivate;')||manifest.headerMenus.home[0].menuItems[1]?.registerFn!=='startBackgroundWorker')
+  if(manifest.version!=='0.4.2'||manifest.activationEvents?.onStartupFinished!==true||!compiled.includes('exports.activate = activate;')||!compiled.includes('exports.deactivate = deactivate;')||manifest.headerMenus.home[0].menuItems[1]?.registerFn!=='startBackgroundWorker')
     throw Error('Background activation exports/version differ from the reviewed contract.');
   if(manifest.headerMenus.schematic?.[0]?.menuItems?.[0]?.registerFn!=='readbackSource'||
     manifest.headerMenus.sch!==undefined||

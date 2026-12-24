@@ -38,7 +38,7 @@ function harness(options={}){
   files.set(intakePath,new File([options.intakeText??JSON.stringify(intake)],intakePath));
   files.set(projectPath,new File([options.manifest??manifest],projectPath));
   if(options.occupied)files.set(outputRoot+'\\'+options.occupied,new File(['old evidence'],options.occupied));
-  const calls=[],saves=[],timers=new Map();let timerId=0,now=0,projectQueries=0,documentQueries=0,closed=false,release;
+  const calls=[],saves=[],timers=new Map();let timerId=0,now=0,projectQueries=0,documentQueries=0,closed=false,release,closedTreeQueries=0;
   const record=async(name,args,value)=>{
     calls.push({name,args});
     if(options.hold===name)await new Promise(resolve=>{release=resolve;});
@@ -69,7 +69,10 @@ function harness(options={}){
       openDocument:async(...args)=>record('open-document',args,options.tab??tabId),
       waitForDocumentReady:async(...args)=>record('document-ready',args,options.documentReady??true),
       closeDocument:async(...args)=>{const value=await record('close',args,options.close??true);if(value===true)closed=true;return value;},
-      getSplitScreenTree:async()=>record('tree',[],()=>options.tree??{id:'root',tabs:closed&&!options.keepClosedTab?[]:[{tabId}]}),
+      getSplitScreenTree:async()=>record('tree',[],()=>{
+        if(closed&&options.treeAfterClose){const index=closedTreeQueries++;return options.treeAfterClose[Math.min(index,options.treeAfterClose.length-1)];}
+        return options.tree??{id:'root',tabs:closed&&!options.keepClosedTab?[]:[{tabId}]};
+      }),
     },
     dmt_SelectControl:{getCurrentDocumentInfo:async()=>record('document-context',[],()=>({uuid:pageId,parentProjectUuid:projectId,tabId,
       documentType:1,...(++documentQueries===options.wrongDocumentAt?options.documentPatch??{uuid:'c'.repeat(32)}:{})}))},
@@ -96,12 +99,22 @@ function harness(options={}){
   const ext=context.edaEsbuildExportName;
   assert.equal(typeof ext.parseSourceReadbackRequest,'function','build the current source readback extension before running this suite');
   assert.equal(typeof ext.readbackSource,'function','build the current source readback extension before running this suite');
+  const settleTimers=()=>[...timers].filter(([,item])=>item.ms===200);
   return {files,api,calls,saves,timers,ext,run:()=>ext.readbackSource(),release:()=>release?.(),
-    expire:()=>{assert.equal(timers.size,1);const item=[...timers.values()][0];assert.ok(item.ms<=15000);item.fn();}};
+    settlePending:()=>settleTimers().length===1,
+    advanceSettle:async()=>{const pending=settleTimers();assert.equal(pending.length,1,'exactly one controlled 200 ms settle wait must be pending');
+      const [id,item]=pending[0];timers.delete(id);now+=200;item.fn();await tick();},
+    expire:()=>{const deadlines=[...timers].filter(([,item])=>item.ms!==200);assert.equal(deadlines.length,1,'expire only the operation deadline, never its settle wait');
+      const [id,item]=deadlines[0];assert.ok(item.ms>200&&item.ms<=15000);timers.delete(id);item.fn();}};
 }
 const named=(h,name)=>h.calls.filter(call=>call.name===name);
 const noHost=h=>assert.equal(h.calls.filter(call=>['open-project','save','source','enet','export','close'].includes(call.name)).length,0);
 const state=result=>result.receipt?.state??result.state;
+const treeAfterClose=h=>h.calls.slice(h.calls.findIndex(call=>call.name==='close')+1).filter(call=>call.name==='tree');
+function oneSaveClose(h){
+  assert.equal(named(h,'save').length,1);assert.equal(named(h,'close').length,1);
+  assert.equal(named(h,'open-project').length,0);assert.equal(named(h,'open-document').length,0);
+}
 function schematicReadbackExport(manifest,exports){
   const items=manifest.headerMenus?.schematic?.flatMap(menu=>menu.menuItems??[])??[];
   const selected=items.filter(item=>item.registerFn==='readbackSource');
@@ -138,7 +151,7 @@ test('source readback request is frozen and rejects ambiguous identity, path and
 
 for(const operation of ['capture','save-close'])test('the packaged schematic menu dispatches '+operation+' against the already-active source page',async()=>{
   const h=harness({request:{operation}}),beforeManifest=JSON.stringify(packedManifest);
-  assert.equal(packedManifest.version,'0.4.1');assert.equal(packedManifest.headerMenus.sch,undefined);
+  assert.equal(packedManifest.version,'0.4.2');assert.equal(packedManifest.headerMenus.sch,undefined);
   const invoke=schematicReadbackExport(packedManifest,h.ext),result=await invoke();
   assert.equal(state(result),'source-readback-candidate');assert.equal(result.receipt_saved,true);
   assert.equal(result.receipt.context.project_uuid,projectId);assert.equal(result.receipt.context.page_uuid,pageId);
@@ -240,10 +253,65 @@ for(const options of [{source:'x'.repeat(8*1024*1024+1)},{enet:'x'.repeat(4*1024
     const h=harness(options),result=await h.run();assert.equal(state(result),'unknown');assert.equal(h.files.has(outputRoot+'\\project.epro2'),false);
   });
 
-for(const options of [{close:false},{keepClosedTab:true},{tree:{id:'root'}},{tree:{id:'root',tabs:[],children:[]}}])
+for(const options of [{close:false},{tree:{id:'root'}},{tree:{id:'root',tabs:[],children:[]}}])
   test('save-close requires true close and complete target-tab absence '+JSON.stringify(options),async()=>{
     const h=harness({...options,request:{operation:'save-close'}}),result=await h.run();assert.equal(state(result),'unknown');assert.equal(result.receipt.tab_after_close,undefined);
   });
+
+test('one successful close may settle from a present tab to absent through read-only polling',async()=>{
+  const h=harness({request:{operation:'save-close'},treeAfterClose:[{id:'root',tabs:[{tabId}]},{id:'root',tabs:[]}]}),running=h.run();
+  await until(()=>h.settlePending());assert.equal(treeAfterClose(h).length,1);oneSaveClose(h);
+  assert.equal(h.files.has(outputRoot+'\\readback-receipt.json'),false);
+  await h.advanceSettle();const result=await running;
+  assert.equal(state(result),'source-readback-candidate');assert.equal(result.receipt_saved,true);assert.equal(result.outcome_unknown,false);
+  assert.equal(result.receipt.tab_after_close.state,'absent');assert.equal(result.receipt.tab_after_close.poll_count,2);
+  assert.equal(result.receipt.tab_after_close.settled_after_ms,200);assert.equal(treeAfterClose(h).length,2);oneSaveClose(h);
+  assert.equal(h.timers.size,0);
+});
+
+test('a tab that stays present reaches the bounded settle limit without another save, close or open',async()=>{
+  const h=harness({request:{operation:'save-close'},keepClosedTab:true});let completed=false;
+  const running=h.run().then(result=>{completed=true;return result;});await until(()=>h.settlePending());
+  let waits=0;
+  while(!completed&&waits<25){await h.advanceSettle();waits++;await until(()=>completed||h.settlePending());}
+  assert.equal(completed,true,'settle must terminate after at most 25 controlled waits');const result=await running;
+  assert.equal(state(result),'unknown');assert.equal(result.outcome_unknown,true);assert.ok(waits<=25);
+  const observation=result.receipt.tab_after_close;
+  assert.equal(observation.state,'present');assert.equal(observation.tab_id,tabId);
+  assert.equal(observation.poll_count,treeAfterClose(h).length);assert.ok(observation.poll_count>1&&observation.poll_count<=26);
+  assert.ok(observation.settled_after_ms>=0&&observation.settled_after_ms<5000);assert.equal(observation.evidence_trust,'host-sample-candidate');
+  assert.equal(result.receipt.engineering_verified,false);assert.notEqual(state(result),'source-readback-candidate');oneSaveClose(h);
+  const persisted=JSON.parse(await h.files.get(outputRoot+'\\readback-receipt.json').text());
+  assert.equal(persisted.state,'unknown');assert.equal(persisted.tab_after_close.state,'present');
+  assert.equal(persisted.tab_after_close.poll_count,observation.poll_count);
+  const calls=h.calls.length,saved=[...h.saves];assert.equal(state(await h.run()),'blocked');assert.equal(h.calls.length,calls);assert.deepEqual(h.saves,saved);
+  assert.equal(h.timers.size,0);
+});
+
+test('malformed post-close tree coverage stops immediately instead of being polled into success',async()=>{
+  const h=harness({request:{operation:'save-close'},treeAfterClose:[{id:'root'},{id:'root',tabs:[]}]}),result=await h.run();
+  assert.equal(state(result),'unknown');assert.equal(result.outcome_unknown,true);assert.equal(treeAfterClose(h).length,1);
+  assert.equal(h.settlePending(),false);assert.equal(result.receipt.tab_after_close,undefined);oneSaveClose(h);
+});
+
+test('deactivate during a settle wait prevents its late completion from dispatching another tree read or write',async()=>{
+  const h=harness({request:{operation:'save-close'},treeAfterClose:[{id:'root',tabs:[{tabId}]},{id:'root',tabs:[]}]}),running=h.run();
+  await until(()=>h.settlePending());const beforeCalls=h.calls.length,beforeSaves=[...h.saves];oneSaveClose(h);
+  h.ext.deactivate();await h.advanceSettle();const result=await running;
+  assert.equal(state(result),'unknown');assert.equal(result.outcome_unknown,true);assert.equal(result.receipt_saved,false);
+  await tick();assert.equal(h.calls.length,beforeCalls);assert.deepEqual(h.saves,beforeSaves);assert.equal(treeAfterClose(h).length,1);oneSaveClose(h);
+  assert.equal(state(await h.run()),'blocked');assert.equal(h.calls.length,beforeCalls);assert.deepEqual(h.saves,beforeSaves);
+  assert.equal(h.files.has(outputRoot+'\\readback-receipt.json'),false);assert.equal(h.timers.size,0);
+});
+
+test('an expired settle operation cannot resume polling or writing when its 200 ms callback returns late',async()=>{
+  const h=harness({request:{operation:'save-close'},treeAfterClose:[{id:'root',tabs:[{tabId}]},{id:'root',tabs:[]}]}),running=h.run();
+  await until(()=>h.settlePending());const beforeCalls=h.calls.length,beforeSaves=[...h.saves];
+  h.expire();const result=await running;assert.equal(state(result),'unknown');assert.equal(result.outcome_unknown,true);assert.equal(result.receipt_saved,false);
+  assert.equal(h.calls.length,beforeCalls);assert.deepEqual(h.saves,beforeSaves);await h.advanceSettle();await tick();
+  assert.equal(h.calls.length,beforeCalls);assert.deepEqual(h.saves,beforeSaves);assert.equal(treeAfterClose(h).length,1);oneSaveClose(h);
+  assert.equal(state(await h.run()),'blocked');assert.equal(h.calls.length,beforeCalls);assert.deepEqual(h.saves,beforeSaves);assert.equal(h.timers.size,0);
+});
 
 test('a timed-out export stops the run; its late return cannot create artifacts or a success receipt',async()=>{
   const h=harness({hold:'export'}),running=h.run();await until(()=>named(h,'export').length===1);const before=[...h.saves];

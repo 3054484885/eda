@@ -124,7 +124,7 @@ for(const options of [{projectRoots:[]},{projectRoots:{}},{projectRoots:['C:\\pr
 test('background queries the official project root once and only touches its derived slot',async()=>{
   const h=harness({background:true});h.poll();await until(()=>h.files.has(statusPath));await tick();
   h.poll();await tick();assert.equal(h.calls.projectQueries.length,1);
-  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.4.1');
+  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.4.2');
   for(const value of [...h.calls.exists,...h.calls.reads,...h.calls.saves])assert.ok(value===backgroundRoot||value.startsWith(backgroundRoot+'\\'),value);
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...jobFor(h),kind:'eda-source-intake-job'}),backgroundRoot));
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify(jobFor(h)),'D:\\other\\.ai-intake-v2'));
@@ -170,7 +170,7 @@ test('ZIP contains exactly the manifest and matching browser bundle with determi
   assert.deepEqual(rows.map(row=>row.name),['extension.json','dist/index.js']);
   assert.ok(rows.every(row=>JSON.stringify(row.date)==='[1980,1,1,0,0,0]'));assert.equal(rows[1].sha256,hash(bundle));
   assert.deepEqual(packed.manifest,JSON.parse(await readFile(new URL('../eext-intake/extension.json',import.meta.url),'utf8')));
-  assert.equal(packed.manifest.version,'0.4.1');
+  assert.equal(packed.manifest.version,'0.4.2');
   assert.equal(packed.manifest.headerMenus.schematic.flatMap(menu=>menu.menuItems??[]).filter(item=>item.registerFn==='readbackSource').length,1);
   const receipt=JSON.parse(await readFile(new URL('../../../.runtime/eext-intake/build-receipt.json',import.meta.url),'utf8'));
   assert.equal(receipt.package_sha256,hash(await readFile(zipPath)));assert.equal(receipt.engineering_verified,false);
