@@ -13,7 +13,7 @@
   "limits": ["No Node or private main-process API in the extension.","Official filesystem APIs expose no canonical/reparse identity or exclusive-create guarantee.","saveFile returns void, so a save dialog cannot prove a D: evidence path.","User manually grants official external-interaction permission.","A local writable slot and its hashes do not authenticate a producer or establish a unique consumer.","Building a package does not update or load the installed extension. 0.3.0 ready/job consumption was observed, ending blocked before intent/import on File.name compatibility. 0.3.1 execution remains unverified."],
   "filesystem_file_name_contract": {"runtime":"4.1.128","public_reader":"SYS_FileSystem.readFileFromFileSystem","implementation_observation":"api.js kc offset475055 splits on consecutive slash+backslash; no offset475635 uses the unnormalized full input path as File name. A basename return is not guaranteed.","identity":"Fixed lexical request-derived path plus exact length and SHA-256 of observed bytes; returned File.name is metadata only.","import_file":"A new browser File named source.epro2 wraps the verified bytes; no input is executed."},
   "source_readback_contract": {
-    "extension_version": "0.4.0",
+    "extension_version": "0.4.1",
     "implementation": "src/source-readback.ts",
     "request": "Fixed nine-field readback-request.json; operation capture or save-close; no arbitrary code or path actions",
     "initial_context": "Exact source page must already be active via official UI; project/page/tab rechecked around captures; no openProject/openDocument dependency",
@@ -41,6 +41,19 @@
     },
     "lifecycle": "deactivate invalidates pending readbacks; timeout/ambiguous writes block late actions and automatic retry; issued host calls cannot be cancelled",
     "evidence_state": "candidate; page-scoped ENET, revision authority, independent fresh process, pin-pad and engineering correctness remain unverified",
-    "real_040_execution_verified": false
+    "real_040_execution_verified": false,
+    "menu": {
+      "environment": "schematic",
+      "home_route": false,
+      "deprecated_sch_alias_registered": false,
+      "reference": "https://prodocs.lceda.cn/cn/api/reference/pro-api.isys_headermenus.html",
+      "local_public_type_lines": [
+        50047,
+        50050,
+        50054
+      ],
+      "runtime_4128": "insertHeaderMenus normalizes schematic to the schematic environment; registering both aliases is unnecessary",
+      "context": "Menu dispatch does not freeze active context; existing project/page/tab guards remain required"
+    }
   }
 }

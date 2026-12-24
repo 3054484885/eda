@@ -124,7 +124,7 @@ for(const options of [{projectRoots:[]},{projectRoots:{}},{projectRoots:['C:\\pr
 test('background queries the official project root once and only touches its derived slot',async()=>{
   const h=harness({background:true});h.poll();await until(()=>h.files.has(statusPath));await tick();
   h.poll();await tick();assert.equal(h.calls.projectQueries.length,1);
-  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.4.0');
+  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.4.1');
   for(const value of [...h.calls.exists,...h.calls.reads,...h.calls.saves])assert.ok(value===backgroundRoot||value.startsWith(backgroundRoot+'\\'),value);
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...jobFor(h),kind:'eda-source-intake-job'}),backgroundRoot));
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify(jobFor(h)),'D:\\other\\.ai-intake-v2'));
@@ -154,16 +154,24 @@ test('actual generated IIFE exposes the manifest menu function and no Node execu
   assert.equal(manifest.entry,'./dist/index');assert.equal(manifest.headerMenus.home[0].menuItems[0].registerFn,'intakeSource');
   assert.equal(typeof h.ext.startBackgroundWorker,'function');
   assert.ok(manifest.headerMenus.home[0].menuItems.some(item=>item.registerFn==='startBackgroundWorker'));
+  const schematicItems=manifest.headerMenus.schematic?.flatMap(menu=>menu.menuItems??[])??[];
+  assert.equal(schematicItems.filter(item=>item.registerFn==='readbackSource').length,1);
+  assert.equal(typeof h.ext[schematicItems.find(item=>item.registerFn==='readbackSource').registerFn],'function');
+  assert.equal(manifest.headerMenus.home.flatMap(menu=>menu.menuItems??[]).some(item=>item.registerFn==='readbackSource'),false);
+  assert.equal(manifest.headerMenus.sch,undefined,'use the supported schematic route once, not a duplicate deprecated alias');
   assert.equal(manifest.engines.eda,'~3.2.0');assert.equal(manifest.categories,'Project');assert.equal(manifest.images,undefined);
   assert.match(manifest.uuid,/^[a-z0-9]{32}$/u);assert.match(manifest.name,/^[a-z0-9-]{5,30}$/u);
 });
 test('ZIP contains exactly the manifest and matching browser bundle with deterministic metadata',async()=>{
-  const script='import json,zipfile,hashlib,sys;z=zipfile.ZipFile(sys.argv[1]);print(json.dumps([{ "name":i.filename,"date":i.date_time,"sha256":hashlib.sha256(z.read(i)).hexdigest()} for i in z.infolist()]))';
+  const script='import json,zipfile,hashlib,sys;z=zipfile.ZipFile(sys.argv[1]);print(json.dumps({"rows":[{"name":i.filename,"date":i.date_time,"sha256":hashlib.sha256(z.read(i)).hexdigest()} for i in z.infolist()],"manifest":json.loads(z.read("extension.json"))}))';
   const zipPath=fileURLToPath(new URL('../../../.runtime/eext-intake/eda-source-intake.eext',import.meta.url));
   const result=spawnSync('python',['-c',script,zipPath],{cwd:root,env:process.env,encoding:'utf8',windowsHide:true});
-  assert.equal(result.status,0,result.stderr);const rows=JSON.parse(result.stdout);
+  assert.equal(result.status,0,result.stderr);const packed=JSON.parse(result.stdout),rows=packed.rows;
   assert.deepEqual(rows.map(row=>row.name),['extension.json','dist/index.js']);
   assert.ok(rows.every(row=>JSON.stringify(row.date)==='[1980,1,1,0,0,0]'));assert.equal(rows[1].sha256,hash(bundle));
+  assert.deepEqual(packed.manifest,JSON.parse(await readFile(new URL('../eext-intake/extension.json',import.meta.url),'utf8')));
+  assert.equal(packed.manifest.version,'0.4.1');
+  assert.equal(packed.manifest.headerMenus.schematic.flatMap(menu=>menu.menuItems??[]).filter(item=>item.registerFn==='readbackSource').length,1);
   const receipt=JSON.parse(await readFile(new URL('../../../.runtime/eext-intake/build-receipt.json',import.meta.url),'utf8'));
   assert.equal(receipt.package_sha256,hash(await readFile(zipPath)));assert.equal(receipt.engineering_verified,false);
 });

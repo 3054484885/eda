@@ -3,11 +3,17 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {createHash,webcrypto} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 // The parent intake suite builds once before this file in the serial test run.
 // A standalone invocation must first build; missing exports fail instead of skipping.
 const bundle=await readFile(new URL('../../../.runtime/eext-intake/host-bundle.js',import.meta.url),'utf8');
 const hash=value=>createHash('sha256').update(value).digest('hex');
+const packed=spawnSync('python',['-c','import json,zipfile,hashlib,sys;z=zipfile.ZipFile(sys.argv[1]);print(json.dumps({"manifest":json.loads(z.read("extension.json")),"bundle_sha256":hashlib.sha256(z.read("dist/index.js")).hexdigest()}))',
+  fileURLToPath(new URL('../../../.runtime/eext-intake/eda-source-intake.eext',import.meta.url))],{encoding:'utf8',windowsHide:true,env:process.env});
+assert.equal(packed.status,0,packed.stderr);const packedMetadata=JSON.parse(packed.stdout),packedManifest=packedMetadata.manifest;
+assert.equal(packedMetadata.bundle_sha256,hash(bundle),'menu integration must use the bundle from the same actual package');
 const projectRoot='D:\\readback-projects',slot=projectRoot+'\\.ai-intake-v2';
 const runId='00000000-0000-4000-8000-000000000001',readbackId='00000000-0000-4000-8000-000000000002';
 const projectId='a'.repeat(64),pageId='b'.repeat(32),tabId='source-tab';
@@ -96,6 +102,13 @@ function harness(options={}){
 const named=(h,name)=>h.calls.filter(call=>call.name===name);
 const noHost=h=>assert.equal(h.calls.filter(call=>['open-project','save','source','enet','export','close'].includes(call.name)).length,0);
 const state=result=>result.receipt?.state??result.state;
+function schematicReadbackExport(manifest,exports){
+  const items=manifest.headerMenus?.schematic?.flatMap(menu=>menu.menuItems??[])??[];
+  const selected=items.filter(item=>item.registerFn==='readbackSource');
+  assert.equal(selected.length,1,'the active schematic must expose exactly one source-readback entry');
+  assert.equal(typeof exports[selected[0].registerFn],'function','the packaged schematic entry must resolve to its own bundled export');
+  return ()=>exports[selected[0].registerFn]();
+}
 
 /** 0.3.1 persisted a flat traversal while retaining each directory's nested children. */
 function legacyIntakeInventory(){
@@ -122,6 +135,24 @@ test('source readback request is frozen and rejects ambiguous identity, path and
   for(const raw of ['\ufeff'+JSON.stringify(request),JSON.stringify(request)+'true',JSON.stringify(request).replace('"run_id":','"run_id":"'+runId+'","run_\\u0069d":')])
     assert.throws(()=>h.ext.parseSourceReadbackRequest(raw,slot));
 });
+
+for(const operation of ['capture','save-close'])test('the packaged schematic menu dispatches '+operation+' against the already-active source page',async()=>{
+  const h=harness({request:{operation}}),beforeManifest=JSON.stringify(packedManifest);
+  assert.equal(packedManifest.version,'0.4.1');assert.equal(packedManifest.headerMenus.sch,undefined);
+  const invoke=schematicReadbackExport(packedManifest,h.ext),result=await invoke();
+  assert.equal(state(result),'source-readback-candidate');assert.equal(result.receipt_saved,true);
+  assert.equal(result.receipt.context.project_uuid,projectId);assert.equal(result.receipt.context.page_uuid,pageId);
+  assert.equal(result.receipt.context.tab_id,tabId);assert.equal(named(h,'open-project').length,0);assert.equal(named(h,'open-document').length,0);
+  assert.equal(named(h,'export').length,1);assert.equal(named(h,'close').length,operation==='save-close'?1:0);
+  assert.equal(JSON.stringify(packedManifest),beforeManifest);
+});
+
+for(const [label,menus] of [['missing schematic',{}],['home-only route',{home:[{menuItems:[{registerFn:'readbackSource'}]}]}],
+  ['deprecated alias only',{sch:[{menuItems:[{registerFn:'readbackSource'}]}]}]])
+  test('an unavailable active-schematic menu cannot be counted as callable: '+label,()=>{
+    const h=harness();assert.throws(()=>schematicReadbackExport({...packedManifest,headerMenus:menus},h.ext),/active schematic/);
+    noHost(h);assert.equal(h.saves.length,0);
+  });
 
 for(const operation of ['capture','save-close'])test(operation+' pins imported source, captures exact raw artifacts, and retains candidate scope',async()=>{
   const h=harness({request:{operation}}),result=await h.run();

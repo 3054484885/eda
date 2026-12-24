@@ -107,7 +107,7 @@ function rbTabState(tree:unknown,tabId:string):'present'|'absent'{
 }
 
 export async function runSourceReadback(api:SourceReadbackApi,slotRoot:string,helpers:SourceReadbackHelpers){
-  const receipt:Record<string,unknown>={schema_version:1,kind:'eda-source-readback-receipt',extension_version:'0.4.0',state:'blocked',engineering_verified:false,
+  const receipt:Record<string,unknown>={schema_version:1,kind:'eda-source-readback-receipt',extension_version:'0.4.1',state:'blocked',engineering_verified:false,
     fresh_process_verified:false,revision_authority:'unknown',raw_source_identity_verification:'unsupported',source_context_binding:'host-samples-before-and-after',canonical_path_verification:'unsupported',atomic_exclusive_create:false,
     overwrite_protection:'existence-precheck-only',path_scope:'lexical-D-only',steps:[],artifacts:[]};
   let request:Readonly<SourceReadbackRequest>|undefined,root:string|undefined,receiptPath:string|undefined;
