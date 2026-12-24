@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-PROJECT-ROOT-TRANSPORT",
+  "title": "宿主允许项目根与 v2 后台摄取通道修复",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "修复真实扩展文件访问与任务入口的集成缺陷，保留M4.1全阶段及A1目标；0.3.0候选离线验证，不把准备、测试或发布当作现场摄取成功。",
+  "work_completed": [
+    "架构代理只读跟踪4.1.128公开文件接口和宿主实现：HTTPS读取按renderer允许根检查；APP_BASE_DIR整体不在允许根；读取文件选择框只选择文件、不增加文件/父目录授权。旧固定槽及原source-intake根在配置项目根之外，与exists=false/read=undefined及无ready一致。本次未取得具体被拒请求的原始宿主响应，不将静态机制推断冒充逐请求日志。",
+    "用户明确选了build-receipt.json；这是独立的错误输入事实。此前通用报错既未区分输入文件，也在没有intent时说已有intent。现先检查intake-request.json文件名，读取失败/返回形状/空或超限分开，并记录request_path、intent_write_attempted与import_attempted。",
+    "0.3.0通过公开getProjectsPaths查询当前项目根，首个规范词法D根派生.ai-intake-v2固定槽；路径预算检查最长自有intent至多250字符，首根过长即停，不切到另一个项目。CLI复用构建中的同一纯解析函数，prepare/submit显式project-root，ready和result包含slot_root，提交严格匹配0.3.0、根、session与新鲜时间。job kind版本化v2防止旧包误消费。",
+    "独立审查发现目录查询晚返回可能干扰新worker的P2竞态；现先guard再缓存目录、busy时禁止重启、过时代次catch不停止或诊断其它会话，补超时/停止/晚返回无IO与settled后恢复反例。",
+    "Root只读检查旧两处来源receipts/output均空，旧slot无job/result/status；新项目根使用同一run_id与来源hash执行prepare-only。新请求hash 595844b226e6f0b1d993af876b75f15ab9235243d8cbf42f842b7b94f8206b6f，最长intent路径236字符，未创建job，未调用导入。真实旧进程43652保持运行，未操作UI或重复启动。",
+    "架构角色负责路径机制只读定位；QA独占CLI及其测试，root实现扩展/集成/报告，审查角色独立只读复核。构建包只替换同一个分发路径；包内无本机项目根，无新增依赖下载或多版本分发目录。"
+  ],
+  "problems": [
+    "已开启外部交互不等于宿主允许任意D盘路径；旧设计错误地使用未获允许的固定目录，反复要求用户开权限未解决真正接入缺陷。",
+    "build-receipt是构建元数据，曾被误选；旧提示无法区分读入失败阶段与已有intent，也不能证明导入已发生。",
+    "目录查询新增await造成停止/重启竞态，审查后已通过反例修复。",
+    "本次0.3.0未在真实扩展管理器安装运行；没有现场ready、导入、完整EPRJ3或同修订权威绑定。"
+  ],
+  "solutions": [
+    "使用公开getProjectsPaths动态定位已有允许根，不改配置目录、权限表、UUID或私有授权存储；不再依赖读取选择框授予目录访问。",
+    "通道显式升级为v2，不消费/移动旧准备目录；所有来源摘要、空目录、双读、intent先行、不覆盖、未知停止和原子发布保护保留。",
+    "前置错误说明未尝试intent或导入，未知操作保留现场，不生成虚构回执；后台全程没有扩展自建对话框。",
+    "用户此前选择自行更新，root尊重该选择，先交付可审查包与预备任务；安装后实际状态须另外验证，不宣称后台已通。"
+  ],
+  "next_goals": [
+    "通过官方机制实际加载0.3.0，在已知无未决动作情况下启动后台工作器；读取真实新鲜ready，核对slot_root、版本、唯一消费者及原手动动作已结束，再显式提交一次。",
+    "检查原始intent/result与完整兄弟来源文件；超时或未知不重试、不换run_id或清除现场。",
+    "继续完整来源快照、独立同修订绑定与A1；A1通过前不读取目标清单或迁移目标工程。M4.1多器件迁移、独立进程回读与DRC退出条件保持不变。"
+  ],
+  "validation": [
+    "最终专项扩展107/107通过，0fail/skip，2552.8673ms，退出0；root另在最终包上运行CLI专项46/46通过，0fail/skip，1066.1974ms，退出0。",
+    "TypeScript最终全量1157/1157通过，0fail/skip，115633.7064ms，退出0；该轮在停止竞态与新增反例冻结后启动，最终包与源码一致。Python全量814项：811通过、3跳过、0失败，386.350秒，退出0；跳过两项符号链接权限及真实ngspice47。ProviderTransportError等输出来自反例替身，不是本次真实模型调用。",
+    "独立只读审查复核P2修正已闭合且无新增实质发现，未运行测试或操作现场；AI审查不是人类工程确认。",
+    "分发0.3.0共13784字节，SHA256 7704e2646d3abfc0133285e03c272dff664b85633d99aa21d589a3994489141b；包仅manifest与browser IIFE，未引入Node执行原语。",
+    "实际prepare-only源531586字节，SHA256 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e；新槽job/result/status不存在，receipts/output空。私有预备观测未随GitHub发布。",
+    "构建staging和测试各自临时夹具由原流程清理；既往自动审批阻止删除的缓存/克隆/下载副本保持原状，未换工具绕过；本次不宣称全工作区或limengpc已清理。",
+    "发布范围为14份实现/测试/当前包/说明/节点报告文件，未包含许可原工程、私有准备/运行记录、用户截图、配置或缓存；保留已有未归属Markdown修改，不加入本提交。stage_feedback结构检查335份报告通过，git diff --check通过；远端提交在推送后单独核对，不预报CI成功。"
+  ],
+  "remaining_limits": [
+    "静态实现机制与替身通过不能代替本次具体拒绝日志或真实导入；新版尚未安装。用户已授权是已知事实，不以缺ready反推未授权。",
+    "公开文件接口只提供词法范围和写后读回，不提供canonical/reparse或原子消费保证；CLI声明、slot_root、hash与status均不认证生产者或唯一消费者。",
+    "根在模块上下文只查询一次；修改配置需确认无未决任务后通过官方机制加载新上下文，不能用重新载入绕过unknown。",
+    "250字符只覆盖我方已知路径，不保证任意宿主生成文件名；首个D项目根过长/无D项目根不支持。",
+    "A1/M4.1未完成，没有AI准确率、工业认证、99%删码或1000倍提速证据；无新模型调用，limengpc未实际继承运行。"
+  ],
+  "research_basis": [
+    "本节点是官方宿主接入与合同修复；论文支撑的来源图/跨工程回读目标未改变，未新增论文算法或模型效果主张。",
+    "公开文件API参考 https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filesystem.html；本机公开类型0.3.101.420b48f4的getProjectsPaths声明49759-49769；SHA256 02cdaf68821e1aa4a5935e61ad545769022f650344d086338476ffd2a191edb7。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-intake/src/index.ts",
+    "adapters/jlceda/eext-intake/provenance.json",
+    "adapters/jlceda/eext-intake/README.md",
+    "adapters/jlceda/src/source-intake-background-cli.ts",
+    "adapters/jlceda/test/eext-intake.test.mjs",
+    "adapters/jlceda/test/source-intake-background-cli.test.mjs",
+    "distributions/eda-source-intake/build-receipt.json",
+    ".runtime/project-root-preflight.json",
+    ".runtime/extension-path-tests.log",
+    ".runtime/project-root-typescript-tests.log",
+    ".runtime/project-root-python-tests.log",
+    ".runtime/project-root-cli-tests.log",
+    ".runtime/project-root-typescript-final-tests.log"
+  ]
+}

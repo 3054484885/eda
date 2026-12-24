@@ -3,6 +3,7 @@ interface FileItem {name:string;isDirectory:boolean;fullPath:string;relativePath
 interface IntakeApi {
   sys_Environment:{isClient():boolean;isOfflineMode():boolean};
   sys_FileSystem:{
+    getProjectsPaths():Promise<string[]>;
     openReadFilePathDialog(extensions:string,multiFiles:false):Promise<string|undefined>;
     readFileFromFileSystem(uri:string):Promise<File|undefined>;
     existsPathInFileSystem(uri:string):Promise<boolean>;
@@ -19,12 +20,12 @@ declare const eda:IntakeApi;
 declare function sourceIntakeSha256(bytes:Uint8Array):string;
 interface IntakeRequest {schema_version:1;kind:'eda-source-intake-request';operation:'offline-source-intake';run_id:string;run_root:string;archive_sha256:string;archive_bytes:number}
 const REQUEST_KEYS=['schema_version','kind','operation','run_id','run_root','archive_sha256','archive_bytes'];
-export const BACKGROUND_ROOT='D:\\eda-agent-source-intake';
-const JOB_PATH=BACKGROUND_ROOT+'\\job.json',RESULT_PATH=BACKGROUND_ROOT+'\\result.json',STATUS_PATH=BACKGROUND_ROOT+'\\worker-status.json';
-const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.2.1';
+const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.3.0';
+const SLOT_SUFFIX='\\.ai-intake-v2';
+let workerRoot:string|undefined;
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(value);
 const sha256=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}(?![\s\S])/u.test(value);
-interface BackgroundJob {schema_version:1;kind:'eda-source-intake-job';job_id:string;request_path:string;exact_request_sha256:string}
+interface BackgroundJob {schema_version:1;kind:'eda-source-intake-job-v2';job_id:string;request_path:string;exact_request_sha256:string}
 let active=false;
 let outcomeUnknown=false;
 let workerTimedOut=false;
@@ -40,6 +41,26 @@ export function lexicalDPath(value:unknown):string {
   if(pieces.some(part=>!part||part==='.'||part==='..'||/[<>:"/\\|?*\x00-\x1f\x7f]/u.test(part)||/[. ]$/u.test(part)||/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(part)))
     fail('路径含不支持的分段');
   return value;
+}
+/** Only an existing project root reported by the public host API may select this fixed suffix. */
+export function resolveBackgroundRoot(projectRoots:unknown):string {
+  if(!Array.isArray(projectRoots))fail('官方项目目录查询未返回数组');
+  for(const root of projectRoots){
+    try{lexicalDPath(root);}catch{continue;}
+    const slot=root+SLOT_SUFFIX;
+    // A too-long first eligible root stops; never silently switch to another project.
+    lexicalDPath(slot+'\\jobs\\00000000-0000-4000-8000-000000000000\\receipts\\intake-00000000-0000-4000-8000-000000000000.intent.json');
+    return slot;
+  }
+  return fail('没有路径长度受支持的官方 D 盘项目目录');
+}
+async function backgroundRoot(guard?:()=>void):Promise<string>{
+  if(workerRoot===undefined){
+    if(typeof eda.sys_FileSystem.getProjectsPaths!=='function')fail('unsupported: 官方项目目录接口 getProjectsPaths 缺失');
+    const root=resolveBackgroundRoot(await eda.sys_FileSystem.getProjectsPaths());
+    guard?.();workerRoot=root;
+  }
+  return workerRoot;
 }
 /** Strict flat JSON; decoded duplicate keys and nested input are rejected. */
 function parseFlat(text:string):Record<string,unknown> {
@@ -73,18 +94,22 @@ export function parseIntakeRequest(text:string):Readonly<IntakeRequest> {
     typeof fields.run_id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(fields.run_id)||
     typeof fields.archive_sha256!=='string'||!/^[a-f0-9]{64}(?![\s\S])/u.test(fields.archive_sha256)||
     !Number.isSafeInteger(fields.archive_bytes)||(fields.archive_bytes as number)<22||(fields.archive_bytes as number)>1048576)fail('请求不符合固定白名单合同');
-  const root=lexicalDPath(fields.run_root);if(root.length>180)fail('隔离根路径过长');
+  const root=lexicalDPath(fields.run_root);
+  lexicalDPath(root+'\\receipts\\intake-'+fields.run_id+'.intent.json');
   return Object.freeze({...fields,run_root:root}) as unknown as Readonly<IntakeRequest>;
 }
-export function parseBackgroundJob(text:string):Readonly<BackgroundJob> {
+export function parseBackgroundJob(text:string,slotRoot:string):Readonly<BackgroundJob> {
+  lexicalDPath(slotRoot);
   const fields=parseFlat(text),keys=['schema_version','kind','job_id','request_path','exact_request_sha256'];
   if(Object.keys(fields).length!==keys.length||keys.some(key=>!Object.hasOwn(fields,key))||fields.schema_version!==1||
-    fields.kind!=='eda-source-intake-job'||!uuid(fields.job_id)||!sha256(fields.exact_request_sha256))fail('后台任务不符合固定单槽合同');
-  if(lexicalDPath(fields.request_path)!==BACKGROUND_ROOT+'\\jobs\\'+fields.job_id+'\\intake-request.json')fail('后台请求必须位于固定 job 目录');
+    fields.kind!=='eda-source-intake-job-v2'||!uuid(fields.job_id)||!sha256(fields.exact_request_sha256))fail('后台任务不符合 v2 单槽合同');
+  if(lexicalDPath(fields.request_path)!==slotRoot+'\\jobs\\'+fields.job_id+'\\intake-request.json')fail('后台请求必须位于固定 job 目录');
   return Object.freeze({...fields}) as unknown as Readonly<BackgroundJob>;
 }
-async function fileBytes(file:File|undefined,maximum:number):Promise<Uint8Array>{
-  if(!file||!Number.isSafeInteger(file.size)||file.size<1||file.size>maximum||typeof file.arrayBuffer!=='function')fail('文件缺失或大小超限');
+async function fileBytes(file:File|undefined,maximum:number,label='文件'):Promise<Uint8Array>{
+  if(!file)fail(label+'：官方接口未返回文件（可能未获目录访问、文件不存在或宿主读取失败）');
+  if(!Number.isSafeInteger(file.size)||typeof file.arrayBuffer!=='function')fail(label+'：官方文件返回形状无效');
+  if(file.size<1||file.size>maximum)fail(label+'：文件为空或超过 '+maximum+' 字节上限');
   const bytes=new Uint8Array(await file.arrayBuffer());if(bytes.length!==file.size)fail('文件读取长度变化');return bytes;
 }
 async function digest(bytes:Uint8Array):Promise<string>{
@@ -145,17 +170,20 @@ async function runIntake(options:CoreOptions={}):Promise<unknown>{
       if(typeof eda.sys_FileSystem?.[name]!=='function')fail('unsupported: 官方文件接口缺失 '+name);
     if(!options.background&&typeof eda.sys_FileSystem.openReadFilePathDialog!=='function')fail('unsupported: 官方文件接口缺失 openReadFilePathDialog');
     if(typeof eda.sys_FileManager?.importProjectByProjectFile!=='function')fail('unsupported: 官方离线导入接口缺失');
+    const slotRoot=options.background?await bounded('官方项目目录查询',()=>backgroundRoot(options.guard),10000):undefined;
     // Immediate dialog preserves the originating user gesture. Cancellation performs no write.
     if(options.background&&(!uuid(options.expectedRunId)||!sha256(options.expectedRequestSha256)||
-      options.requestPath!==BACKGROUND_ROOT+'\\jobs\\'+options.expectedRunId+'\\intake-request.json'))fail('后台请求身份或单槽路径无效');
+      options.requestPath!==slotRoot+'\\jobs\\'+options.expectedRunId+'\\intake-request.json'))fail('后台请求身份或单槽路径无效');
     const selected=options.background?options.requestPath:await eda.sys_FileSystem.openReadFilePathDialog('.json',false);
     if(selected===undefined)return {state:'cancelled',engineering_verified:false};
     const requestPath=lexicalDPath(selected);deadline=performance.now()+120000;
-    const requestBytes=await bounded('请求读取',async()=>fileBytes(await eda.sys_FileSystem.readFileFromFileSystem(requestPath),8192));
+    if(requestPath.split('\\').at(-1)!=='intake-request.json')fail('请选择 intake-request.json；build-receipt.json 是构建回执，不能用于摄取');
+    receipt.request_path=requestPath;
+    const requestBytes=await bounded('请求读取',async()=>fileBytes(await eda.sys_FileSystem.readFileFromFileSystem(requestPath),8192,'请求读取'));
     const requestSha=await bounded('请求摘要',()=>digest(requestBytes));
     if(options.background&&requestSha!==options.expectedRequestSha256)fail('后台请求原始字节摘要不符');
     request=parseIntakeRequest(decode(requestBytes));
-    if(options.background&&(request.run_id!==options.expectedRunId||request.run_root!==BACKGROUND_ROOT+'\\jobs\\'+options.expectedRunId))
+    if(options.background&&(request.run_id!==options.expectedRunId||request.run_root!==slotRoot+'\\jobs\\'+options.expectedRunId))
       fail('后台请求 run_id 或 run_root 不匹配单槽任务');
     if(requestPath!==request.run_root+'\\intake-request.json')fail('请求必须位于其独立运行根');
     const root=request.run_root,input=root+'\\input\\source.epro2',output=root+'\\import-output',receipts=root+'\\receipts';
@@ -167,7 +195,7 @@ async function runIntake(options:CoreOptions={}):Promise<unknown>{
     if(entries.length||await bounded('intent 检查',()=>eda.sys_FileSystem.existsPathInFileSystem(intentPath)))fail('已有 intent 或回执，禁止复用或自动重试');
     const empty=async()=>{if(checkedListing(await bounded('空目标检查',()=>eda.sys_FileSystem.listFilesOfFileSystem(output,true)),output).length)fail('目标目录不是空目录');};
     const source=async()=>{
-      const file=await bounded('来源读取',()=>eda.sys_FileSystem.readFileFromFileSystem(input)),bytes=await bounded('来源字节读取',()=>fileBytes(file,1048576));
+      const file=await bounded('来源读取',()=>eda.sys_FileSystem.readFileFromFileSystem(input)),bytes=await bounded('来源字节读取',()=>fileBytes(file,1048576,'来源读取'));
       if(file!.name!=='source.epro2'||bytes.length!==request!.archive_bytes||await bounded('来源摘要',()=>digest(bytes))!==request!.archive_sha256)fail('来源字节/摘要与请求不符');
       return {file:file!,bytes};
     };
@@ -204,7 +232,10 @@ async function runIntake(options:CoreOptions={}):Promise<unknown>{
       receiptWriteAttempted=true;
       try{await persistFresh(request.run_root+'\\receipts\\intake-'+request.run_id+'.json',receipt);saved=true;}catch{/* retain intent; no write or import replay */}
     }
-    info(String(receipt.error)+'\n不自动重试；已有 intent 保留供人工核对。');
+    receipt.intent_write_attempted=intentAttempted;
+    receipt.import_attempted=receipt.import_attempted===true;
+    info(String(receipt.error)+'\n'+(receipt.state==='unknown'?'操作结果可能未知，保留现场，禁止自动重试。':
+      '尚未尝试写入 intent 或调用导入；没有确认产生导入操作。'));
     return {receipt,receipt_saved:saved};
   }finally{if(!outcomeUnknown)active=false;}
 }
@@ -240,7 +271,7 @@ async function writeWorkerJson(target:string,value:unknown,fresh:boolean,maximum
 }
 async function status(state:string,details:Record<string,unknown>={}){
   if(workerStatus===state&&(state!=='ready'||performance.now()-readyWrittenAt<30000))return;
-  try{await writeWorkerJson(STATUS_PATH,{schema_version:1,kind:'eda-source-intake-worker-status',extension_version:VERSION,state,
+  try{await writeWorkerJson(workerRoot+'\\worker-status.json',{schema_version:1,kind:'eda-source-intake-worker-status',extension_version:VERSION,state,slot_root:workerRoot,
     worker_session_id:workerSession,started_at:workerStartedAt,observed_at:new Date().toISOString(),
     producer_authentication:false,exclusive_claim:'unsupported',engineering_verified:false,authority:'non-authoritative-control-status',...details},false,4096);}
   catch(error){workerStatusFailed=true;throw error;}
@@ -254,15 +285,17 @@ async function workerTick(){
   const guard=()=>{if(!workerStarted||generation!==workerGeneration)fail('后台工作器已停止；不得继续派发');};
   try{
     if(eda.sys_Environment.isClient()!==true||eda.sys_Environment.isOfflineMode()!==true)fail('后台仅允许官方离线客户端');
+    const root=await workerBounded(()=>backgroundRoot(guard));guard();
+    const JOB_PATH=root+'\\job.json',RESULT_PATH=root+'\\result.json';
     if(await workerBounded(()=>eda.sys_FileSystem.existsPathInFileSystem(RESULT_PATH))){workerObserved=true;stopWorker();return;}
     guard();
     if(await workerBounded(()=>eda.sys_FileSystem.existsPathInFileSystem(JOB_PATH))!==true){
-      guard();if(await workerBounded(()=>eda.sys_FileSystem.existsPathInFileSystem(BACKGROUND_ROOT))){guard();await status('ready');}return;
+      guard();if(await workerBounded(()=>eda.sys_FileSystem.existsPathInFileSystem(root))){guard();await status('ready');}return;
     }
     workerObserved=true; // A seen slot, including malformed input, is never automatically consumed twice.
     const raw=await workerBounded(async()=>fileBytes(await eda.sys_FileSystem.readFileFromFileSystem(JOB_PATH),8192));
     pinnedJobSha=await workerBounded(()=>digest(raw));guard();
-    const job=parseBackgroundJob(decode(raw));
+    const job=parseBackgroundJob(decode(raw),root);
     parsedJobId=job.job_id;
     await status('busy');guard();
     const current=await workerBounded(async()=>fileBytes(await eda.sys_FileSystem.readFileFromFileSystem(JOB_PATH),8192));
@@ -277,13 +310,14 @@ async function workerTick(){
     if(unknown)outcomeUnknown=true;
     resultAttempted=true;await writeWorkerJson(RESULT_PATH,{schema_version:1,kind:'eda-source-intake-job-result',job_id:job.job_id,
       job_sha256:pinnedJobSha,exact_request_sha256:job.exact_request_sha256,worker_session_id:workerSession,
-      extension_version:VERSION,core_result:core,engineering_verified:false},true,262144);
+      extension_version:VERSION,slot_root:root,core_result:core,engineering_verified:false},true,262144);
     guard();await status(unknown?'unknown':'result-saved');stopWorker();
   }catch(error){
+    if(generation!==workerGeneration)return; // A stopped generation cannot diagnose or stop a later session.
     if(mayHaveSideEffects||resultAttempted)outcomeUnknown=true;
     stopWorker();
     // At most one diagnostic status attempt; a failed/late status operation is never replayed.
-    if(!workerTimedOut&&!workerStatusFailed){
+    if(workerRoot!==undefined&&!workerTimedOut&&!workerStatusFailed){
       try{await status('failed-or-unknown',{error:(error instanceof Error?error.message:String(error)).slice(0,1024),
         job_sha256:pinnedJobSha??null,job_id:parsedJobId,outcome_unknown:outcomeUnknown});}catch{/* retain raw job and intent; no recursion */}
     }
@@ -291,7 +325,7 @@ async function workerTick(){
   finally{workerBusy=false;}
 }
 export function startBackgroundWorker():void{
-  if(workerStarted||workerObserved||outcomeUnknown)return;
+  if(workerStarted||workerBusy||workerObserved||outcomeUnknown)return;
   if(typeof eda==='undefined'||typeof eda.sys_Timer?.setIntervalTimer!=='function'||typeof eda.sys_Timer.clearIntervalTimer!=='function')return;
   if(typeof crypto==='undefined'||typeof crypto.randomUUID!=='function')return;
   workerSession=crypto.randomUUID();workerStartedAt=new Date().toISOString();workerStatus='';readyWrittenAt=Number.NEGATIVE_INFINITY;

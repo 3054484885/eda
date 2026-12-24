@@ -5,26 +5,26 @@ import vm from 'node:vm';
 import {createHash, randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
-export const SOURCE_INTAKE_SLOT = 'D:\\eda-agent-source-intake';
 const projectRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const text = (bytes: Uint8Array) => new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes);
 const same = (left: string, right: string) => path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase();
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 type Request = Readonly<{schema_version: 1; kind: string; operation: string; run_id: string; run_root: string; archive_sha256: string; archive_bytes: number}>;
-type Job = Readonly<{schema_version: 1; kind: 'eda-source-intake-job'; job_id: string; request_path: string; exact_request_sha256: string}>;
-export type SlotParsers = {parseIntakeRequest(text: string): Request; parseBackgroundJob(text: string): Job};
+type Job = Readonly<{schema_version: 1; kind: 'eda-source-intake-job-v2'; job_id: string; request_path: string; exact_request_sha256: string}>;
+export type SlotParsers = {parseIntakeRequest(text: string): Request; resolveBackgroundRoot(roots: string[]): string;
+  parseBackgroundJob(text: string, slotRoot: string): Job};
 
 /** Loads only the fixed project build; request/source bytes are never evaluated. */
 export function loadSlotParsers(): SlotParsers {
   const build = path.join(projectRoot, '.runtime/eext-intake');
   const bundle = readBounded(path.join(build, 'host-bundle.js'), 131072);
   const receipt = JSON.parse(readBounded(path.join(build, 'build-receipt.json'), 16384).toString('utf8'));
-  if (receipt.extension_version !== '0.2.1' || receipt.bundle_sha256 !== hash(bundle)) throw Error('Build the current reviewed 0.2.1 extension first');
+  if (receipt.extension_version !== '0.3.0' || receipt.bundle_sha256 !== hash(bundle)) throw Error('Build the current reviewed 0.3.0 extension first');
   const context = vm.createContext({TextEncoder, TextDecoder, Uint8Array, ArrayBuffer});
   vm.runInContext(bundle.toString('utf8'), context, {timeout: 1000, filename: 'fixed-source-intake-bundle.js'});
   const api = context.edaEsbuildExportName;
-  if (typeof api?.parseIntakeRequest !== 'function' || typeof api?.parseBackgroundJob !== 'function') throw Error('Fixed build is missing its contract parsers');
+  if (typeof api?.parseIntakeRequest !== 'function' || typeof api?.parseBackgroundJob !== 'function' || typeof api?.resolveBackgroundRoot !== 'function') throw Error('Fixed build is missing its contract parsers');
   return api as SlotParsers;
 }
 
@@ -78,11 +78,11 @@ export function publishWithoutReplacement(file: string, bytes: Uint8Array, io = 
   return {published, ...(cleanupError === undefined ? {} : {staging_cleanup_error: cleanupError})};
 }
 
-function checkPrepared(job: Job, parsers: SlotParsers, io = fs) {
+function checkPrepared(job: Job, slotRoot: string, parsers: SlotParsers, io = fs) {
   const bytes = readBounded(job.request_path, 8192, io);
   if (hash(bytes) !== job.exact_request_sha256) throw Error('Prepared request bytes changed');
   const request = parsers.parseIntakeRequest(text(bytes));
-  const expectedRoot = path.join(SOURCE_INTAKE_SLOT, 'jobs', job.job_id);
+  const expectedRoot = path.join(slotRoot, 'jobs', job.job_id);
   if (request.run_id !== job.job_id || request.run_root !== expectedRoot) throw Error('Prepared job and request identity differ');
   emptyDirectory(path.join(expectedRoot, 'receipts'), io); emptyDirectory(path.join(expectedRoot, 'import-output'), io);
   const source = readBounded(path.join(expectedRoot, 'input/source.epro2'), 1048576, io);
@@ -91,49 +91,56 @@ function checkPrepared(job: Job, parsers: SlotParsers, io = fs) {
 }
 
 /** Preparation does not create job.json, start a host, or invoke the extension. */
-export function prepareSourceIntake(requestFile: string, parsers = loadSlotParsers(), io = fs) {
+function projectSlot(projectDirectory: string, parsers: SlotParsers, io = fs) {
+  const project = canonical(projectDirectory, io);
+  if (!io.statSync(project).isDirectory()) throw Error('An existing canonical D: project directory is required');
+  return parsers.resolveBackgroundRoot([project]);
+}
+export function prepareSourceIntake(projectDirectory: string, requestFile: string, parsers = loadSlotParsers(), io = fs) {
+  const slotRoot = projectSlot(projectDirectory, parsers, io);
   const originalBytes = readBounded(requestFile, 8192, io), original = parsers.parseIntakeRequest(text(originalBytes));
   if (canonical(requestFile, io) !== path.join(original.run_root, 'intake-request.json')) throw Error('Original request is outside its declared root');
   emptyDirectory(path.join(original.run_root, 'receipts'), io); emptyDirectory(path.join(original.run_root, 'import-output'), io);
   const source = readBounded(path.join(original.run_root, 'input/source.epro2'), 1048576, io);
   if (source.length !== original.archive_bytes || hash(source) !== original.archive_sha256) throw Error('Original source differs from the request');
-  ensureDirectory(SOURCE_INTAKE_SLOT, io); ensureDirectory(path.join(SOURCE_INTAKE_SLOT, 'jobs'), io);
-  if (['job.json', 'result.json'].some(name => io.existsSync(path.join(SOURCE_INTAKE_SLOT, name)))) throw Error('The single slot is occupied; inspect it before any new preparation');
-  const runRoot = path.join(SOURCE_INTAKE_SLOT, 'jobs', original.run_id);
+  ensureDirectory(slotRoot, io); ensureDirectory(path.join(slotRoot, 'jobs'), io);
+  if (['job.json', 'result.json'].some(name => io.existsSync(path.join(slotRoot, name)))) throw Error('The single slot is occupied; inspect it before any new preparation');
+  const runRoot = path.join(slotRoot, 'jobs', original.run_id);
   io.mkdirSync(runRoot); // Existing or partial preparation is retained, never silently reused.
   for (const name of ['input', 'receipts', 'import-output']) io.mkdirSync(path.join(runRoot, name));
   const request = {...original, run_root: runRoot}, requestBytes = Buffer.from(JSON.stringify(request) + '\n');
   parsers.parseIntakeRequest(requestBytes.toString('utf8'));
   freshFile(path.join(runRoot, 'input/source.epro2'), source, io);
   freshFile(path.join(runRoot, 'intake-request.json'), requestBytes, io);
-  const job: Job = {schema_version: 1, kind: 'eda-source-intake-job', job_id: original.run_id,
+  const job: Job = {schema_version: 1, kind: 'eda-source-intake-job-v2', job_id: original.run_id,
     request_path: path.join(runRoot, 'intake-request.json'), exact_request_sha256: hash(requestBytes)};
-  const jobBytes = Buffer.from(JSON.stringify(job) + '\n'); parsers.parseBackgroundJob(jobBytes.toString('utf8'));
+  const jobBytes = Buffer.from(JSON.stringify(job) + '\n'); parsers.parseBackgroundJob(jobBytes.toString('utf8'), slotRoot);
   const preparedFile = path.join(runRoot, 'prepared-job.json'); freshFile(preparedFile, jobBytes, io);
-  checkPrepared(job, parsers, io);
-  return {state: 'prepared-not-submitted', prepared_file: preparedFile, job_id: job.job_id,
+  checkPrepared(job, slotRoot, parsers, io);
+  return {state: 'prepared-not-submitted', slot_root: slotRoot, prepared_file: preparedFile, job_id: job.job_id,
     original_request_sha256: hash(originalBytes), exact_request_sha256: job.exact_request_sha256,
     producer_authentication: false, engineering_verified: false};
 }
 
 /** Caller attestation is a prerequisite, not proof that there is a single consumer. */
-export function submitSourceIntake(preparedFile: string, workerSession: string, singleConsumerAndLegacyIdle: boolean,
+export function submitSourceIntake(projectDirectory: string, preparedFile: string, workerSession: string, singleConsumerAndLegacyIdle: boolean,
   parsers = loadSlotParsers(), io = fs, now = Date.now()) {
   if (!singleConsumerAndLegacyIdle || !uuid.test(workerSession)) throw Error('Explicit single-consumer/legacy-idle attestation and worker session are required');
-  const jobBytes = readBounded(preparedFile, 8192, io), job = parsers.parseBackgroundJob(text(jobBytes));
-  if (canonical(preparedFile, io) !== path.join(SOURCE_INTAKE_SLOT, 'jobs', job.job_id, 'prepared-job.json')) throw Error('Unexpected prepared-file location');
-  checkPrepared(job, parsers, io);
-  if (io.existsSync(path.join(SOURCE_INTAKE_SLOT, 'job.json')) || io.existsSync(path.join(SOURCE_INTAKE_SLOT, 'result.json'))) throw Error('The single slot is occupied; no overwrite or retry');
-  const status = JSON.parse(readBounded(path.join(SOURCE_INTAKE_SLOT, 'worker-status.json'), 8192, io).toString('utf8'));
+  const slotRoot = projectSlot(projectDirectory, parsers, io);
+  const jobBytes = readBounded(preparedFile, 8192, io), job = parsers.parseBackgroundJob(text(jobBytes), slotRoot);
+  if (canonical(preparedFile, io) !== path.join(slotRoot, 'jobs', job.job_id, 'prepared-job.json')) throw Error('Unexpected prepared-file location');
+  checkPrepared(job, slotRoot, parsers, io);
+  if (io.existsSync(path.join(slotRoot, 'job.json')) || io.existsSync(path.join(slotRoot, 'result.json'))) throw Error('The single slot is occupied; no overwrite or retry');
+  const status = JSON.parse(readBounded(path.join(slotRoot, 'worker-status.json'), 8192, io).toString('utf8'));
   const observed = Date.parse(status.observed_at);
-  if (status.schema_version !== 1 || status.kind !== 'eda-source-intake-worker-status' || status.extension_version !== '0.2.1' || status.state !== 'ready' ||
+  if (status.schema_version !== 1 || status.kind !== 'eda-source-intake-worker-status' || status.extension_version !== '0.3.0' || status.slot_root !== slotRoot || status.state !== 'ready' ||
       status.worker_session_id !== workerSession || !Number.isFinite(observed) || now < observed || now - observed > 120000)
     throw Error('No matching recent candidate worker-ready observation');
   // Recheck bytes and empty output immediately before publishing; this is not an OS-wide consumer lock.
-  checkPrepared(job, parsers, io);
+  checkPrepared(job, slotRoot, parsers, io);
   if (!readBounded(preparedFile, 8192, io).equals(jobBytes)) throw Error('Prepared job changed before publication');
-  const publication = publishWithoutReplacement(path.join(SOURCE_INTAKE_SLOT, 'job.json'), jobBytes, io);
-  return {state: 'submitted-execution-unverified', job_id: job.job_id, job_sha256: hash(jobBytes), ...publication,
+  const publication = publishWithoutReplacement(path.join(slotRoot, 'job.json'), jobBytes, io);
+  return {state: 'submitted-execution-unverified', slot_root: slotRoot, job_id: job.job_id, job_sha256: hash(jobBytes), ...publication,
     producer_authentication: false, exclusive_consumer_claim: 'unsupported', engineering_verified: false};
 }
 
@@ -143,21 +150,21 @@ export function parseBackgroundCli(args: string[]) {
   for (let index = 1; index < args.length; index++) {
     const key = args[index]!;
     if (key === '--confirm-single-consumer-and-no-pending-legacy' && !attested) {attested = true; continue;}
-    if (!['--request', '--prepared', '--worker-session'].includes(key) || values.has(key) || !args[index + 1] || args[index + 1]!.startsWith('--')) throw Error('Unexpected or duplicate argument');
+    if (!['--project-root', '--request', '--prepared', '--worker-session'].includes(key) || values.has(key) || !args[index + 1] || args[index + 1]!.startsWith('--')) throw Error('Unexpected or duplicate argument');
     values.set(key, args[++index]!);
   }
   if (command === 'prepare') {
-    if (values.size !== 1 || !values.has('--request') || attested) throw Error('prepare accepts only --request');
-    return {command, request: values.get('--request')!} as const;
+    if (values.size !== 2 || !values.has('--request') || !values.has('--project-root') || attested) throw Error('prepare requires project-root and request');
+    return {command, projectRoot: values.get('--project-root')!, request: values.get('--request')!} as const;
   }
-  if (values.size !== 2 || !values.has('--prepared') || !values.has('--worker-session') || !attested) throw Error('submit requires prepared, worker-session and explicit prerequisite attestation');
-  return {command, prepared: values.get('--prepared')!, session: values.get('--worker-session')!, attested} as const;
+  if (values.size !== 3 || !values.has('--project-root') || !values.has('--prepared') || !values.has('--worker-session') || !attested) throw Error('submit requires project-root, prepared, worker-session and explicit prerequisite attestation');
+  return {command, projectRoot: values.get('--project-root')!, prepared: values.get('--prepared')!, session: values.get('--worker-session')!, attested} as const;
 }
 
 if (process.argv[1] && same(process.argv[1], fileURLToPath(import.meta.url))) {
   try {
     for (const name of ['TEMP', 'TMP', 'npm_config_cache']) if (!/^D:\\/iu.test(process.env[name] ?? '')) throw Error('Load scripts/project-env.ps1 first');
     const args = parseBackgroundCli(process.argv.slice(2));
-    console.log(JSON.stringify(args.command === 'prepare' ? prepareSourceIntake(args.request) : submitSourceIntake(args.prepared, args.session, args.attested)));
+    console.log(JSON.stringify(args.command === 'prepare' ? prepareSourceIntake(args.projectRoot, args.request) : submitSourceIntake(args.projectRoot, args.prepared, args.session, args.attested)));
   } catch (error) {console.error(JSON.stringify({state: 'failed-or-unknown-no-retry', error: error instanceof Error ? error.message : String(error), engineering_verified: false})); process.exitCode = 1;}
 }

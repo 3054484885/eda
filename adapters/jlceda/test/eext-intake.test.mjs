@@ -23,7 +23,8 @@ const source=new Uint8Array(80).fill(65);
 const request={schema_version:1,kind:'eda-source-intake-request',operation:'offline-source-intake',run_id:runId,
   run_root:runRoot,archive_sha256:hash(source),archive_bytes:source.length};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const backgroundRoot='D:\\eda-agent-source-intake';
+const projectDirectory='D:\\eda-projects';
+const backgroundRoot=projectDirectory+'\\.ai-intake-v2';
 const jobPath=backgroundRoot+'\\job.json',resultPath=backgroundRoot+'\\result.json',statusPath=backgroundRoot+'\\worker-status.json';
 async function until(condition){for(let count=0;count<100;count++){if(condition())return;await tick();}assert.fail('background observation did not settle');}
 
@@ -34,14 +35,15 @@ function harness(options={}){
   const intentPath=receipts+'\\intake-'+runId+'.intent.json',receiptPath=receipts+'\\intake-'+runId+'.json';
   const files=new Map(),directories=new Set([runRoot,runRoot+'\\input',output,receipts]);
   if(options.background)directories.add(backgroundRoot);
-  const calls={imports:[],saves:[],reads:[],dialogs:[],messages:[],exists:[],intervals:[],cleared:[]};
-  const timers=new Map(),intervals=new Map();let timerId=0,now=0,sourceReads=0,releaseImport,releaseRead,releaseSave;
+  const calls={imports:[],saves:[],reads:[],dialogs:[],messages:[],exists:[],intervals:[],cleared:[],projectQueries:[]};
+  const timers=new Map(),intervals=new Map();let timerId=0,now=0,sourceReads=0,releaseImport,releaseRead,releaseSave,releaseProjectQuery;
   files.set(requestPath,new File([options.requestText??JSON.stringify({...request,run_root:runRoot,archive_sha256:hash(source),archive_bytes:source.length,...options.request})],'intake-request.json'));
   files.set(input,new File([source],'source.epro2'));
   const listing=folder=>[...files.keys()].filter(path=>path.startsWith(folder+'\\')).map(path=>({name:path.split('\\').at(-1),isDirectory:false,fullPath:path}));
   const api={
     sys_Environment:{isClient:()=>options.client!==false,isOfflineMode:()=>options.offline!==false},
     sys_FileSystem:{
+      getProjectsPaths:async()=>{calls.projectQueries.push(true);if(options.holdProjectQuery)await new Promise(resolve=>{releaseProjectQuery=resolve;});if(options.projectQueryError)throw Error('project lookup failed');return options.projectRoots??[projectDirectory];},
       openReadFilePathDialog:async(...args)=>{calls.dialogs.push(args);if(options.dialogError)throw Error('permission denied');return options.cancel?undefined:(options.selected??requestPath);},
       readFileFromFileSystem:async path=>{calls.reads.push(path);if(options.holdRead===path)await new Promise(resolve=>{releaseRead=resolve;});if(path===input){sourceReads++;if(options.changedSourceAt===sourceReads)return new File([new Uint8Array(80).fill(66)],'source.epro2');}return files.get(path);},
       existsPathInFileSystem:async path=>{calls.exists.push(path);return directories.has(path)||files.has(path);},
@@ -81,11 +83,66 @@ function harness(options={}){
   vm.runInContext(bundle,context,{filename:'dist/index.js'});
   return {api,files,calls,context,ext:context.edaEsbuildExportName,intervals,paths:{runRoot,requestPath,input,output,receipts,intentPath,receiptPath},
     expire:()=>{assert.equal(timers.size,1);[...timers.values()][0].callback();},
-    release:()=>releaseImport?.(),releaseRead:()=>releaseRead?.(),releaseSave:()=>releaseSave?.(),advance:ms=>{now+=ms;},timers,
+    release:()=>releaseImport?.(),releaseRead:()=>releaseRead?.(),releaseSave:()=>releaseSave?.(),releaseProjectQuery:()=>releaseProjectQuery?.(),advance:ms=>{now+=ms;},timers,
     poll:()=>{assert.equal(intervals.size,1);[...intervals.values()][0]();}};
 }
 const reason=result=>result.receipt?.error??result.reason??'';
 function noMutation(h){assert.equal(h.calls.imports.length,0);assert.equal(h.calls.saves.length,0);}
+
+test('selecting build metadata gives a precise input error before any read, intent or import',async()=>{
+  const h=harness({selected:'D:\\build-receipt.json'}),result=await h.ext.intakeSource();
+  assert.match(reason(result),/build-receipt.json 是构建回执/);assert.equal(h.calls.reads.length,0);noMutation(h);
+  assert.equal(result.receipt.intent_write_attempted,false);assert.equal(result.receipt.import_attempted,false);
+  assert.doesNotMatch(h.calls.messages[0][0],/已有 intent/);assert.match(h.calls.messages[0][0],/尚未尝试/);
+});
+
+test('an undefined official file response is distinguished from size and does not claim an existing intent',async()=>{
+  const h=harness();h.files.delete(requestPath);const result=await h.ext.intakeSource();
+  assert.match(reason(result),/请求读取：官方接口未返回文件/);assert.doesNotMatch(reason(result),/大小超限/);
+  assert.equal(result.receipt.request_path,requestPath);assert.equal(result.receipt.state,'blocked');noMutation(h);
+  assert.equal(result.receipt.intent_write_attempted,false);assert.equal(result.receipt.import_attempted,false);
+  assert.doesNotMatch(h.calls.messages[0][0],/已有 intent/);
+});
+
+test('public project resolver selects the first canonical lexical D root and enforces the full derived path budget',()=>{
+  const {ext}=harness();assert.equal(ext.resolveBackgroundRoot(['C:\\projects',projectDirectory,'D:\\second']),backgroundRoot);
+  const atLimit='D:\\'+'p'.repeat(126);assert.equal(atLimit.length,129);
+  assert.equal(ext.resolveBackgroundRoot([atLimit]).length,143);
+  assert.throws(()=>ext.resolveBackgroundRoot([atLimit+'p','D:\\second']));
+  for(const roots of [[],{},['C:\\projects'],['D:\\p\\..\\escape'],['D:\\p\\'],['D:\\CON']])assert.throws(()=>ext.resolveBackgroundRoot(roots));
+});
+
+for(const options of [{projectRoots:[]},{projectRoots:{}},{projectRoots:['C:\\projects']},{projectQueryError:true},
+  {projectRoots:['D:\\'+'p'.repeat(127),'D:\\second']},{missingMethod:'getProjectsPaths'}])
+  test('unsupported project root never accesses the old slot or imports '+JSON.stringify(options),async()=>{
+    const h=harness({background:true,...options});h.poll();await until(()=>h.intervals.size===0);
+    noMutation(h);assert.equal(h.calls.exists.length,0);assert.equal(h.calls.reads.length,0);assert.equal(h.calls.messages.length,0);
+  });
+
+test('background queries the official project root once and only touches its derived slot',async()=>{
+  const h=harness({background:true});h.poll();await until(()=>h.files.has(statusPath));await tick();
+  h.poll();await tick();assert.equal(h.calls.projectQueries.length,1);
+  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.3.0');
+  for(const value of [...h.calls.exists,...h.calls.reads,...h.calls.saves])assert.ok(value===backgroundRoot||value.startsWith(backgroundRoot+'\\'),value);
+  assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...jobFor(h),kind:'eda-source-intake-job'}),backgroundRoot));
+  assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify(jobFor(h)),'D:\\other\\.ai-intake-v2'));
+  h.ext.deactivate();
+});
+
+test('project-root query timeout is bounded and its late return never touches files or restores dispatch',async()=>{
+  const h=harness({background:true,holdProjectQuery:true});h.poll();await until(()=>h.calls.projectQueries.length===1);
+  h.expire();await until(()=>h.intervals.size===0);h.releaseProjectQuery();await tick();await tick();
+  h.ext.startBackgroundWorker();assert.equal(h.intervals.size,0);assert.equal(h.calls.exists.length,0);assert.equal(h.calls.reads.length,0);noMutation(h);
+});
+
+test('deactivation during the public root query prevents filesystem dispatch after a late return',async()=>{
+  const h=harness({background:true,holdProjectQuery:true});h.poll();await until(()=>h.calls.projectQueries.length===1);
+  h.ext.deactivate();h.ext.startBackgroundWorker();assert.equal(h.intervals.size,0);
+  h.releaseProjectQuery();await tick();await tick();
+  assert.equal(h.intervals.size,0);assert.equal(h.calls.exists.length,0);assert.equal(h.calls.reads.length,0);noMutation(h);
+  h.ext.startBackgroundWorker();assert.equal(h.intervals.size,1);h.poll();await until(()=>h.calls.projectQueries.length===2);
+  h.releaseProjectQuery();await until(()=>h.files.has(statusPath));h.ext.deactivate();
+});
 
 test('actual generated IIFE exposes the manifest menu function and no Node execution primitive',async()=>{
   const h=harness();assert.equal(typeof h.ext.intakeSource,'function');assert.equal(h.context.require,undefined);
@@ -212,7 +269,7 @@ for(const listing of [null,{},[{name:'outside',isDirectory:false,fullPath:'D:\\o
   [{name:'a',isDirectory:false,fullPath:output+'\\a',subFiles:[]}]])
   test('listing rejects invalid shape, path escape or duplicated paths '+JSON.stringify(listing),()=>assert.throws(()=>harness().ext.checkedListing(listing,output)));
 
-function jobFor(h,patch={}){return {schema_version:1,kind:'eda-source-intake-job',job_id:runId,
+function jobFor(h,patch={}){return {schema_version:1,kind:'eda-source-intake-job-v2',job_id:runId,
   request_path:h.paths.requestPath,exact_request_sha256:hash(new TextEncoder().encode(JSON.stringify({...request,run_root:h.paths.runRoot}))),...patch};}
 async function postJob(h,patch={}){
   const actual=await h.files.get(h.paths.requestPath).arrayBuffer();
@@ -221,7 +278,7 @@ async function postJob(h,patch={}){
 }
 
 test('flat background envelope is frozen and accepts only the exact fixed job path',()=>{
-  const h=harness({background:true}),job=jobFor(h),parsed=h.ext.parseBackgroundJob(JSON.stringify(job));
+  const h=harness({background:true}),job=jobFor(h),parsed=h.ext.parseBackgroundJob(JSON.stringify(job),backgroundRoot);
   assert.equal(Object.isFrozen(parsed),true);assert.deepEqual(JSON.parse(JSON.stringify(parsed)),job);
   const cases=[{request_path:requestPath},{request_path:backgroundRoot+'\\JOBS\\'+runId+'\\intake-request.json'},
     {request_path:backgroundRoot+'\\jobs\\'+runId+'\\..\\intake-request.json'},
@@ -230,10 +287,10 @@ test('flat background envelope is frozen and accepts only the exact fixed job pa
     {job_id:'00000000-0000-1000-8000-000000000001'}, {job_id:runId+'\n'}, {exact_request_sha256:'A'.repeat(64)},
     {source:'D:\\other.epro2'},{code:'ignored'},{method:'importProject'},{output:'D:\\other'},{uuid:'anything'},
     {schema_version:true}];
-  for(const patch of cases)assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...job,...patch})),JSON.stringify(patch));
+  for(const patch of cases)assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...job,...patch}),backgroundRoot),JSON.stringify(patch));
   for(const text of ['\ufeff'+JSON.stringify(job),JSON.stringify(job).replace('"job_id"','"job_id":"'+runId+'","job_\\u0069d"'),
     JSON.stringify({...job,extra:{nested:1}}),JSON.stringify({...job,request_path:undefined}),JSON.stringify(job)+'true'])
-    assert.throws(()=>h.ext.parseBackgroundJob(text));
+    assert.throws(()=>h.ext.parseBackgroundJob(text,backgroundRoot));
 });
 
 test('background direct core pins exact raw request bytes and run identity before writing intent without any dialog',async()=>{
