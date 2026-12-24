@@ -1,9 +1,15 @@
 from __future__ import annotations
 import argparse, hashlib, json
+from datetime import datetime
 from pathlib import Path
 
 def load(path: Path):
     with path.open(encoding="utf-8") as f: return json.load(f)
+
+def instant(value):
+    if not isinstance(value, str): return None
+    try: return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError: return None
 
 def main() -> int:
     ap=argparse.ArgumentParser()
@@ -23,7 +29,10 @@ def main() -> int:
     if r.get("status") != "e5-tab-baseline-candidate": blockers.append("reader-state")
     if r.get("project_bytes_unchanged") is not True: blockers.append("reader-copy-mutated")
     if not isinstance(s.get("snapshot_id"), str) or not isinstance(s.get("root_sha256"), str): blockers.append("snapshot-identity")
-    receipt={"schema_version":1,"kind":"m41-e5-candidate-lifecycle-receipt","state":"candidate" if not blockers else "blocked","engineering_verified":False,"writer_run_id":wp.get("supervisor_run_id"),"reader_run_id":rp.get("supervisor_run_id"),"writer_pid":wp.get("pid"),"reader_pid":rp.get("pid"),"snapshot_id":s.get("snapshot_id"),"root_sha256":s.get("root_sha256"),"writer_before_tab_evidence_id":w.get("before_evidence_id"),"writer_after_tab_evidence_id":w.get("after_evidence_id"),"reader_status":r.get("status"),"blockers":blockers}
+    writer_exit=instant(wl.get("observed_utc")); sealed=instant(s.get("created_at")); reader_start=instant(rp.get("started_utc"))
+    if not all((writer_exit, sealed, reader_start)): blockers.append("lifecycle-timestamps-missing")
+    elif not (writer_exit <= sealed <= reader_start): blockers.append("lifecycle-order-invalid")
+    receipt={"schema_version":1,"kind":"m41-e5-candidate-lifecycle-receipt","state":"candidate" if not blockers else "blocked","engineering_verified":False,"writer_run_id":wp.get("supervisor_run_id"),"reader_run_id":rp.get("supervisor_run_id"),"writer_pid":wp.get("pid"),"reader_pid":rp.get("pid"),"snapshot_id":s.get("snapshot_id"),"root_sha256":s.get("root_sha256"),"writer_exit_observed_at":wl.get("observed_utc"),"snapshot_sealed_at":s.get("created_at"),"reader_started_at":rp.get("started_utc"),"writer_before_tab_evidence_id":w.get("before_evidence_id"),"writer_after_tab_evidence_id":w.get("after_evidence_id"),"reader_status":r.get("status"),"blockers":blockers}
     raw=json.dumps(receipt,ensure_ascii=False,sort_keys=True,separators=(",",":" )).encode()
     receipt["receipt_sha256"]=hashlib.sha256(raw).hexdigest()
     a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")
