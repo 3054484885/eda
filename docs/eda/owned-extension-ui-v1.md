@@ -14,6 +14,10 @@ node adapters/jlceda/build/owned-extension-ui-launcher.js --runtime-root '<已�
 
 仅接受这三个参数；不接受模块路径、任意 JS、RPC、项目路径或权限配置。运行目录必须全新且不与运行时、构建目录重叠。启动器固定当前构建目录下 `owned-extension-ui.cjs`，核对固定 executable/engine 和既有 bootstrap 的字节；不修改厂商代码、共享运行时或全局配置。其 `runOwnedHostProbe` 导出兼容既有 bootstrap 的模块加载约定。
 
+若此前受控窗口的进程已确认不存在，可额外传 `--reopen-stopped-profile`，并令 `--run-root` 仍指向原资料目录。该模式先核对旧 `launch.json` 与 ready 的原字节、PID、运行时、环境和路径，要求 config、数据库、所有隔离目录与 Desktop 已存在且规范；缺失或进程状态不可读直接拒绝。旧模块摘要只要求两份旧记录互相一致，新模块身份另记。启动前再次确认旧 PID 不存在且同运行时无人使用；这是非原子的进程普查，不是全局互斥锁。
+
+重开不复制 profile 或改权限表；新 `launch/ready/result/supervisor`、stdout/stderr 和 Chromium 日志只写 `原目录/ui-reopens/<新UUID>`。旧缺失的退出回执保持缺失，`previous_exit=unknown`，不会补写成功。原配置可被宿主正常更新，不能称整个 profile 字节不变；安装和授权是否恢复必须另外实测。新进程启动也不能升级来源工程的 `fresh_process_verified`。
+
 bootstrap 本身按环境变量加载模块，**不是**强制代码白名单。这里的限定由可信启动器固定模块规范路径、计算并传递摘要，入口再核对自身摘要实现；不接受调用方替换模块路径。它能检测正常执行中的身份漂移，不认证代码发布者，也不防恶意本机操作者替换整个启动链。
 
 进程启动前后盘点同一 runtime 的进程。此盘点不是原子锁，两个恶意或同时启动的控制器仍可能竞争；不得据此声称系统级互斥。发现其他同 runtime 进程即停止，不停止用户普通实例或其他运行。

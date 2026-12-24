@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {EventEmitter} from 'node:events';
+import {createHash, randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
-import {parseExtensionUiArguments, launchOwnedExtensionUi, superviseVisibleUiChild, prepareOwnedUiProfileDesktop} from '../build/owned-extension-ui-launcher.js';
+import {parseExtensionUiArguments, launchOwnedExtensionUi, superviseVisibleUiChild, prepareOwnedUiProfileDesktop, validateUiStoppedCensus} from '../build/owned-extension-ui-launcher.js';
 const require = createRequire(import.meta.url);
-const {serveOwnedExtensionUi, newUiObservation, UI_CONSENT, runOwnedHostProbe} = require('../build/owned-extension-ui.cjs');
-const {PATH_NAMES} = require('../build/owned-host-probe.cjs');
+const {serveOwnedExtensionUi, newUiObservation, UI_CONSENT, runOwnedHostProbe, readUiProfileParent, validateUiObservationRoot} = require('../build/owned-extension-ui.cjs');
+const {PATH_NAMES, ENGINE_SHA256} = require('../build/owned-host-probe.cjs');
 const windows = process.platform === 'win32';
 const turn = () => new Promise(resolve => setImmediate(resolve));
 
@@ -47,9 +48,9 @@ function fixture(options = {}) {
     loadVendor: () => {
       assert.deepEqual(Object.keys(f.paths).sort(), [...PATH_NAMES].sort()); assert.equal(f.schemes.length, 2); f.loaded = true;
       return {initDataDirectory: async () => {
-        const directory = path.join(root, 'documents', 'LCEDA-Pro'); fs.mkdirSync(directory);
-        const configPath = path.join(directory, 'config.json'), webDbPath = path.join(directory, 'web.db');
-        fs.writeFileSync(configPath, JSON.stringify({APP_PROJECT_DIR: [path.join(directory, 'projects')]})); fs.writeFileSync(webDbPath, 'fixture');
+        const directory = path.join(root, 'documents', 'LCEDA-Pro'); if (!options.existingData) fs.mkdirSync(directory);
+        const configPath = path.join(directory, 'config.json'), webDbPath = path.join(directory, 'database', 'web.db');
+        if (!options.existingData) {fs.mkdirSync(path.dirname(webDbPath));fs.writeFileSync(configPath, JSON.stringify({APP_PROJECT_DIR: [path.join(directory, 'projects')]})); fs.writeFileSync(webDbPath, 'fixture');}
         return {directory, configPath, webDbPath};
       }, initApp: async request => {assert.deepEqual(request, {flavor: 'lceda', mode: 'OFFLINE'}); return host;}};
     }, ...(options.loadNever ? {loadTimeoutMs: 15} : {})};
@@ -57,12 +58,93 @@ function fixture(options = {}) {
     cleanup: () => {assert.ok(root.startsWith(path.join(os.tmpdir(), 'owned-extension-ui-'))); fs.rmSync(root, {recursive: true, force: true});}});
 }
 
+function profileFixture() {
+  const f = fixture({existingData:true}), data = path.join(f.root, 'documents', 'LCEDA-Pro');
+  const business = {APP_BASE_DIR:data,APP_PROJECT_DIR:path.join(data,'projects'),APP_LIB_DIR:path.join(data,'libraries'),
+    APP_EXAMPLE_PROJECT_DIR:path.join(data,'example-projects'),APP_CONFIG:path.join(data,'config.json'),
+    APP_WEB_DB:path.join(data,'database','web.db'),APP_LOGS_DIR:path.join(data,'logs')};
+  for (const [key, value] of Object.entries(business)) {
+    f.host[key]=value;
+    fs.mkdirSync(key==='APP_CONFIG'||key==='APP_WEB_DB'?path.dirname(value):value,{recursive:true});
+  }
+  fs.mkdirSync(path.join(f.root,'home','Desktop'));
+  fs.writeFileSync(business.APP_CONFIG,JSON.stringify({APP_PROJECT_DIR:[business.APP_PROJECT_DIR]}));
+  fs.writeFileSync(business.APP_WEB_DB,'existing-private-profile-db');
+  const paths=Object.fromEntries(PATH_NAMES.map(name=>[name,path.join(f.root,name)]));
+  const runtime=f.root+'-runtime', oldModule='a'.repeat(64);
+  const launch={pid:12345,root:f.root,runtime,visible_ui_requested:true,
+    identities:{engine:ENGINE_SHA256,ui_module:oldModule},path_environment:{...f.input.env}};
+  const ready={kind:'owned-extension-ui-observation',state:'ui-awaiting-manual-interaction',pid:12345,
+    engineering_verified:false,engine_sha256:ENGINE_SHA256,ui_module_sha256:oldModule,paths,electron_paths:paths,
+    data_initialization:{directory:data,configPath:business.APP_CONFIG,webDbPath:business.APP_WEB_DB},mode:{mode:'OFFLINE'},business_paths:business};
+  fs.writeFileSync(path.join(f.root,'launch.json'),JSON.stringify(launch));
+  fs.writeFileSync(path.join(f.root,'extension-ui-ready.json'),JSON.stringify(ready));
+  const observationRoot=path.join(f.root,'ui-reopens',randomUUID());fs.mkdirSync(observationRoot,{recursive:true});
+  return Object.assign(f,{runtime,launch,ready,business,observationRoot});
+}
+
 test('UI arguments require an explicit visible action and reject code/module/project/permission inputs', () => {
   const base = ['--runtime-root', 'D:\\runtime', '--run-root', 'D:\\run', '--open-isolated-extension-ui'];
   assert.deepEqual(parseExtensionUiArguments(base), {runtimeRoot: 'D:\\runtime', runRoot: 'D:\\run'});
+  assert.deepEqual(parseExtensionUiArguments([...base,'--reopen-stopped-profile']),{runtimeRoot:'D:\\runtime',runRoot:'D:\\run',reopenStoppedProfile:true});
   for (const args of [base.slice(0, -1), [...base, '--code', 'anything'], [...base, '--module', 'D:\\other.cjs'],
     [...base, '--permission', 'true'], [...base, '--project', 'D:\\source.eprj3'], [...base, '--open-isolated-extension-ui']])
     assert.throws(() => parseExtensionUiArguments(args));
+});
+
+test('stopped profile parent binds exact old launch/ready/config bytes without inventing previous exit or current module identity', {skip:!windows}, async()=>{
+  const f=profileFixture();
+  try{
+    const parent=await readUiProfileParent(f.root,f.runtime),sha=name=>createHash('sha256').update(fs.readFileSync(path.join(f.root,name))).digest('hex');
+    assert.equal(parent.previous_pid,12345);assert.equal(parent.previous_exit,'unknown');assert.equal(parent.previous_ui_module_sha256,'a'.repeat(64));
+    assert.equal(parent.launch_sha256,sha('launch.json'));assert.equal(parent.ready_sha256,sha('extension-ui-ready.json'));
+    assert.equal(parent.config_sha256,sha('documents/LCEDA-Pro/config.json'));
+    assert.equal(fs.existsSync(path.join(f.root,'extension-ui-result.json')),false);
+    assert.equal(fs.existsSync(path.join(f.root,'extension-ui-supervisor.json')),false);
+    const desktop=prepareOwnedUiProfileDesktop(f.root,f.input.env,true);assert.equal(desktop,path.join(f.root,'home','Desktop'));
+  }finally{f.cleanup();}
+});
+
+test('profile reuse rejects missing paths, escaped config, wrong old PID/module and duplicate decoded JSON members', {skip:!windows}, async()=>{
+  const cases=[f=>fs.rmSync(f.business.APP_WEB_DB),f=>fs.rmdirSync(path.join(f.root,'sessionData')),
+    f=>fs.writeFileSync(f.business.APP_CONFIG,JSON.stringify({APP_PROJECT_DIR:['C:\\outside']})),
+    f=>fs.writeFileSync(path.join(f.root,'extension-ui-ready.json'),JSON.stringify({...f.ready,pid:12346})),
+    f=>fs.writeFileSync(path.join(f.root,'extension-ui-ready.json'),JSON.stringify({...f.ready,ui_module_sha256:'b'.repeat(64)})),
+    f=>fs.writeFileSync(path.join(f.root,'launch.json'),JSON.stringify(f.launch).replace('"pid":12345','"pid":12345,"p\\u0069d":12345')),
+    f=>fs.writeFileSync(path.join(f.root,'launch.json'),'\ufeff'+JSON.stringify(f.launch))];
+  for(const mutate of cases){const f=profileFixture();try{mutate(f);await assert.rejects(readUiProfileParent(f.root,f.runtime));assert.equal(f.loaded,false);}finally{f.cleanup();}}
+});
+
+test('profile reuse output must be a canonical new direct UUID child and cannot overwrite an existing observation', {skip:!windows},()=>{
+  const f=profileFixture();
+  try{
+    assert.equal(validateUiObservationRoot(f.root,f.observationRoot),f.observationRoot);
+    for(const target of [f.root,path.join(f.root,'home'),path.dirname(f.observationRoot)])assert.throws(()=>validateUiObservationRoot(f.root,target));
+    fs.writeFileSync(path.join(f.observationRoot,'extension-ui-ready.json'),'old');
+    assert.throws(()=>validateUiObservationRoot(f.root,f.observationRoot),/unexpected|existing/);
+  }finally{f.cleanup();}
+});
+
+test('any observed prior PID including reuse and malformed/unknown census refuses reopen',()=>{
+  assert.deepEqual(validateUiStoppedCensus([]),[]);
+  for(const value of [[12345],[999],null,{},[0],['12345'],[false]])assert.throws(()=>validateUiStoppedCensus(value));
+});
+
+test('reopened UI uses original profile paths and new observation only, leaving missing original exits missing', {skip:!windows},async()=>{
+  const f=profileFixture();
+  try{
+    const parent=await readUiProfileParent(f.root,f.runtime),originalLaunch=fs.readFileSync(path.join(f.root,'launch.json')),
+      originalReady=fs.readFileSync(path.join(f.root,'extension-ui-ready.json')),originalConfig=fs.readFileSync(f.business.APP_CONFIG);
+    const serving=serveOwnedExtensionUi({...f.input,observationRoot:f.observationRoot,profileReuse:parent},f.report);await turn();
+    assert.equal(f.windowOptions.show,true);assert.equal(f.report.profile_reused,true);assert.equal(f.report.previous_exit,'unknown');
+    assert.equal(f.report.source_fresh_process_verified,false);assert.equal(f.report.paths.home,path.join(f.root,'home'));
+    assert.equal(fs.existsSync(path.join(f.observationRoot,'extension-ui-ready.json')),true);
+    f.window.close();await serving;
+    assert.equal(f.report.active_after_dispose,false);assert.deepEqual(fs.readFileSync(path.join(f.root,'launch.json')),originalLaunch);
+    assert.deepEqual(fs.readFileSync(path.join(f.root,'extension-ui-ready.json')),originalReady);assert.deepEqual(fs.readFileSync(f.business.APP_CONFIG),originalConfig);
+    assert.equal(fs.existsSync(path.join(f.root,'extension-ui-result.json')),false);assert.equal(fs.existsSync(path.join(f.root,'extension-ui-supervisor.json')),false);
+    assert.equal(f.report.engineering_verified,false);
+  }finally{f.cleanup();}
 });
 
 test('isolated native shell profile has a usable Desktop before a child is started without changing caller paths', {skip: !windows}, () => {

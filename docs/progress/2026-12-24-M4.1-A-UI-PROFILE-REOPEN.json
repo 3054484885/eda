@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-UI-PROFILE-REOPEN",
+  "title": "停止后的隔离配置重开及来源扩展真实更新",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "继续 M4.1-A 背景摄取的真实接入。在独立 OS 与新 CUA 窗口清单确认旧窗口已结束后，恢复同一隔离 profile 并通过官方界面更新 0.2.0；不伪造旧退出、安装授权或摄取结果，不改来源任务 ID、不投递任务。",
+  "work_completed": [
+    "此前监督句柄 81747 消失；root 多次直接检查旧 PID 38888 不存在，所有 lceda-pro.exe 进程为 0，新 CUA 窗口清单过滤结果也为空。旧 result/supervisor 均缺失，终止原因及退出码 unknown，不把一次读取超时当进程停止。",
+    "架构代理审查重开准入，QA/EDA 代理仅修改两个 UI 实现及其测试，独立审查代理只读复核，root 负责集成测试、真实重开、UI 更新和发布。资料目录与观测目录分离，避免复制整套配置或覆盖旧证据。",
+    "显式 --reopen-stopped-profile 核对固定旧 launch/ready 的严格 UTF-8 JSON、重复键、父摘要与路径；关键目录/config/db/Desktop 缺失拒绝。任何旧 PID 存在、同运行时进程或不可读同名 EDA 身份都阻断，临近 spawn 再普查。仅真实 spawn 后标记新进程已启动。",
+    "root 实际重开产生 PID 35964、原生窗口 4201494，新观测目录为原 root 的 ui-reopens/44210e12-0154-4fbc-9362-e7b29573a311。ready 显示 OFFLINE，configWritten=false、webDbCreated=false，HOME 与 sessionData 保持原 D 盘路径，未重建资料库。",
+    "root 在新窗口实时读取到原 0.1.0、准确 UUID、已启用和外部交互勾选，证明本次配置确实恢复了这些 UI 状态。随后经官方扩展管理器选择当前 8437 字节包，真实显示 AI 来源摄取 v0.2.0 更新成功。",
+    "更新后 EDA 安全提示明确外部交互权限默认禁用；root 未代点安全权限。用户随后报告已为 0.2.0 开启权限，后续 UI 复核遇用户物理 Esc 立即停止。磁盘仍无 worker-status/job/result，故后台就绪和摄取均保持未验收。"
+  ],
+  "problems": [
+    "旧进程没有正常退出回执。原 fresh-only 入口不能保留既有安装和授权地重新打开窗口；新建另一份 profile 会丢失这类状态，且会造成无用复制。",
+    "新窗口初始可访问性树尚不完整，显示后才出现完整客户端；native 文件选择器的元素索引操作被工具缓存拒绝，坐标又被识别为非目标子窗口。root 改用已观察的原生文件名焦点与键盘输入，确认完整包路径后独立提交，没有执行 shell 文本。",
+    "0.2.0 自动加载首次调用外部文件接口时，EDA 在更新后重置权限。更新成功不等于权限保留或后台消费者就绪；用户报告授权也未被 root 升级为已实测的后台执行。"
+  ],
+  "solutions": [
+    "重开仅复用已有 canonical D 盘资料，新观测严格位于 ui-reopens 的直接 UUID 子目录，独占创建记录；不覆盖旧缺失退出，不修改权限存储、源工程或通用运行时。旧模块摘要保持父链一致，不要求与升级后的模块摘要相等。",
+    "真实 UI 验证将配置恢复、旧授权观察、0.2 更新成功、新版权限重置和用户报告再授权分开。操作期间取消了 4.1.140 下载提示，没有改变不再提示选项。",
+    "收到用户 Esc 后停止界面控制；保留现有进程和准备文件，只读检查后台状态，不因状态缺失重复投递或构造新任务。"
+  ],
+  "next_goals": [
+    "在不重复更新或授权的前提下确认 0.2 消费者重新激活；如需正常关闭/重开，先确认无未决任务并保留实际生命周期证据，不能强杀未知写入。",
+    "取得实际新鲜 worker-ready 后，确认唯一消费者与旧动作结束，再显式投递已准备任务一次；观察原始回执及完整工程文件，不把 submit 或 API 外层成功当工程验收。",
+    "继续原规划的完整 EPRJ3 快照、来源修订、独立新进程逐脚逐网/焊盘和 DRC；A1 未满足前不进入目标迁移。"
+  ],
+  "validation": [
+    "重开前私有 preflight 保留旧 owner 缺席、进程/窗口清单为空、旧退出记录缺失和槽未投递的实测；不是从文件锁或旧日志推断终止。",
+    "旧 launch SHA256 为 676c302b17c0c8b66967548f62c8f1665cff42eae4390d2b95f368751912b0d4，旧 ready 为 5fc8aa610a8914ebc5ae2e47efc065440a1bc3c158a5f7099f6828221e6194b9；两份旧原件保持不变。新 ready/launch 保留父摘要及 previous_exit=unknown，原库/配置创建标志均 false。",
+    "专项 18/18 通过；root npm test --prefix adapters/jlceda 实际全量 1131/1131 通过，0 fail/skip，115218.6303 ms，退出码 0。测试包含父链/缺失 profile/既有路径、进程普查与新观测目录、fresh 模式原有失败及生命周期反例；替身不证明真实授权。",
+    "root python -m unittest discover -s tests -v 实际 814 项，811 通过、3 skipped、0 fail，387.244 秒，退出码 0；跳过两项符号链接权限及真实 ngspice47。模型错误输出为反例测试，不是实际模型调用。",
+    "真实重开 ready、CUA 扩展管理器与更新成功消息实际观察，安全提示原文也已读取；root 没有开启权限开关。用户报告授权后后台就绪文件仍不存在，slot 没有 job/result，旧/新准备输出与回执未产生。",
+    "stage_feedback.py render/check 和 git diff --check 在发布前执行；公开仅实现、测试、UI 合同/状态说明与本节点反馈，不上传 profile、许可资料、截图或原始运行日志。push 后核对精确远端提交。"
+  ],
+  "remaining_limits": [
+    "新窗口和监督进程仍 live；本次尚无正常关闭/dispose/退出结果。旧进程停止原因 unknown，不补写成功或声称 clean exit。",
+    "0.2.0 已见更新成功，但用户再授权后的真实状态与后台激活尚未复核，更无来源导入结果。源任务 ID 和 prepared job 均未更换，当前未投递。",
+    "进程普查是 best effort，非原子锁；同路径恢复不等于生产者认证、全盘隔离或整个 profile 字节不变。",
+    "M4.1/A1 仍未完成；没有目标写入、工程验证、DRC 或 AI 准确率/工业性能声明。"
+  ],
+  "research_basis": [
+    "本节点是受限宿主生命周期与真实 UI 接入的工程恢复，没有论文模型实验。父摘要和运行观测分别保存，不用完整性一致替代工程语义或授权验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-extension-ui-launcher.ts",
+    "adapters/jlceda/src/owned-extension-ui.cts",
+    "adapters/jlceda/test/owned-extension-ui.test.mjs",
+    "docs/eda/owned-extension-ui-v1.md",
+    "distributions/eda-source-intake/build-receipt.json",
+    ".runtime/ui-reopen-validation/preflight.json",
+    ".runtime/ui-reopen-validation/typescript-tests.log",
+    ".runtime/ui-reopen-validation/python-tests.log",
+    ".runtime/extension-ui-20261224-a/ui-reopens/44210e12-0154-4fbc-9362-e7b29573a311/launch.json",
+    ".runtime/extension-ui-20261224-a/ui-reopens/44210e12-0154-4fbc-9362-e7b29573a311/extension-ui-ready.json"
+  ]
+}
