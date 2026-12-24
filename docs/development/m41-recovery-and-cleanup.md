@@ -6,7 +6,7 @@
 
 前置条件：已有 Git、Node.js 22 或更新版本、Python，以及可用的仓库访问凭据；全套回归还需已安装的 Visual Studio C++ 工具链与 CMake。使用无 profile PowerShell，所有项目路径放 D:。无需复制旧工作树、旧构建或 node_modules，也不改全局 HOME、Git 配置及应用配置。
 
-先从[发布回执](evidence/m41-e5-writer-launch-publication.json)取得 `branch` 与 `implementation_commit`，再查看[阶段报告](../progress/2026-12-24-M4.1-N1B-4E-E5-WRITER-LAUNCH-BOUNDARY.md)。不要用本地 `ahead` 数字、聊天中的旧 SHA 或未推送分支代替远端确认。在不存在的目录克隆并固定到被测试的提交；分支可因后续元数据提交前进：
+先从[当前发布回执](evidence/m41-e5-production-lifecycle-publication.json)取得 `branch` 与 `implementation_commit`，再查看[阶段报告](../progress/2026-12-24-M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE.md)。前序 writer 边界发布保留在[历史回执](evidence/m41-e5-writer-launch-publication.json)。不要用本地 `ahead` 数字、聊天中的旧 SHA 或未推送分支代替远端确认。在不存在的目录克隆并固定到被测试的提交；分支可因后续元数据提交前进：
 
 ```powershell
 $publishedBranch = '<阶段报告中的已发布分支>'

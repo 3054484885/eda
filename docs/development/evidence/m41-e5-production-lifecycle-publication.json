@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "implementation_commit": "11ddd62e4d0a820b4a6a290d55340a5984102617",
+  "observed_remote_head": "11ddd62e4d0a820b4a6a290d55340a5984102617",
+  "observed_at": "2026-12-24T12:11:52+08:00",
+  "verification": "Successful git push, exact-branch git ls-remote equality, and post-commit reread of actual lifecycle inputs.",
+  "local_validation": {
+    "adapter": {"tests": 972, "passed": 972, "failed": 0, "skipped": 0, "exit_code": 0},
+    "python": {"tests": 796, "passed": 793, "failed": 0, "skipped": 3, "exit_code": 0},
+    "stage_feedback": {"reports": 324, "structural_check": "passed"}
+  },
+  "real_experiment": {
+    "dedicated_powershell_writers": 1,
+    "native_coordinator_chains": 1,
+    "native_writer_hosts": 1,
+    "native_reader_hosts": 1,
+    "host_exit_codes": [0, 0, 0],
+    "candidate_state": "candidate-chain-observed",
+    "engineering_gate": "blocked",
+    "files_per_compared_project_tree": 21,
+    "bytes_per_compared_project_tree": 11818164,
+    "compared_project_trees": 5,
+    "actual_saved_bytes_changed": false,
+    "archive_bytes": 746541,
+    "enet_bytes": 128243,
+    "enet_components": 35,
+    "enet_page_scope": "unknown",
+    "revision_authority": "unknown",
+    "atomic_snapshot": false,
+    "post_commit_v2_state": "candidate",
+    "post_commit_v2_blockers": [],
+    "producer_authenticated": false,
+    "engineering_verified": false
+  },
+  "archive_diagnostic": {
+    "supported_design_documents_compared": 13,
+    "ordered_body_payload_equal": 8,
+    "ordered_body_payload_different": 5,
+    "manifest_eligible_documents": 7,
+    "manifest_paired_documents": 7,
+    "manifest_excluded_documents": 6,
+    "archive_receipt_binding": "not-requested",
+    "engineering_verified": false
+  },
+  "ci_observation": {"source": "GitHub Actions runs API filtered by implementation_commit", "total_count": 0, "state": "no-run-observed", "conclusion": null},
+  "cleanup": {
+    "synthetic_test_fixtures": "removed by test cleanup",
+    "renderer_cache_directories": 21,
+    "renderer_cache_files": 176,
+    "renderer_cache_bytes": 78289510,
+    "renderer_cache_cleanup": "not-performed-automatic-approval-rejected",
+    "rejection_reason": "blocked by policy",
+    "private_originals_and_runtime_evidence": "preserved"
+  },
+  "limengpc": {"name_resolution": "available", "ssh_authentication": "failed-with-existing-identity", "deployment_and_cleanup": "not-performed"},
+  "limits": [
+    "The metadata commit may advance the branch; implementation_commit identifies the tested implementation.",
+    "A=B in the real save experiment. Changed A-to-B saves are covered by file-based tests, not claimed as a real host mutation here.",
+    "Byte inventories, raw Job observations and candidate receipts do not establish revision authority, full design semantics, pin-net/pin-pad or DRC acceptance.",
+    "The manifest exclusion count does not mean six archive documents are missing.",
+    "M4.1, A1 and E5 remain incomplete; no 99 percent reduction or 1000-fold business speedup is established."
+  ]
+}
