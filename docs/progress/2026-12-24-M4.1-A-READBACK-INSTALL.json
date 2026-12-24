@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-READBACK-INSTALL",
+  "title": "0.4.1真实官方更新成功，等待宿主权限恢复",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "root通过本机官方扩展管理器导入唯一0.4.1包，真实UI显示更新成功；宿主随即重置外部交互权限，尚未发起回读，不关闭A1或M4.1。",
+  "work_completed": [
+    "用户明确要求自行完成后，root恢复本机EDA窗口，通过支持的Sky原生输入显式left/click_count1打开Advanced和扩展管理器；本次控件操作产生预期状态转换，未修改launcher、权限存储或vendor。",
+    "从唯一distributions路径实际选择0.4.1 eext，官方UI明确显示更新成功；包19723字节SHA256 ee8b77ab8446058500e93e849a3e2b4137914679634d33486757d30ed8f8b7e0。",
+    "随后观察到宿主安全提示：外部交互权限已默认禁用；未代改安全控件。已有回读请求摘要不变，readback44794d74-db32-496f-965c-e2343c2bb315目录仍空，无intent/receipt，来源工程未重新导入。"
+  ],
+  "problems": [
+    "之前原生菜单操作未生效，最新本轮显式左键操作成功；当前证据不能将根因断言为默认鼠标按钮、用户输入或应用挂死。",
+    "宿主更新真实重置了外部交互权限。电脑控制工具禁止代改安全权限，因此需要用户在官方界面恢复该控件后才能读写固定D盘槽。"
+  ],
+  "solutions": [
+    "已完成实际导入，不再把包交给用户自行安装；控制恢复事实与根因unknown分开记录，没有引入额外自动化进程。",
+    "保留当前官方安全提示和原请求，未通过新UUID、权限文件、私有调用、重复安装或重新摄取绕过；权限恢复后继续同一个已准备capture。"
+  ],
+  "next_goals": [
+    "用户确认安全提示，并在0.4.1配置恢复允许外部交互；root随后核实来源原理图激活和菜单可见性。",
+    "消费已有readback44794d74-db32-496f-965c-e2343c2bb315，取得同次源码/ENET/EPRO2；再完成保存关闭、独立新进程、来源闭包、库依赖和受控迁移。"
+  ],
+  "validation": [
+    "真实UI toast观测到v0.4.1更新成功，安装包SHA复核一致；未独立回读宿主存储中的安装字节，不升级为API兼容证明。",
+    "实际固定请求SHA256仍2eaab4f4df0432fa09615ebd0059470b01165709bcb80edfd90e4791da409bb7，输出目录0文件、intent/receipt均未产生。",
+    "本节点无产品行为代码变更；不重复运行既有1230TS/814Python或将其冒充本次真实导出。控制动作串行，仅本机；LIMENGPC未连接。"
+  ],
+  "remaining_limits": [
+    "真实active原理图菜单调用、源码/ENET/EPRO2、save-close/fresh-process、pin-net/pin-pad和DRC仍缺，M4.1未完成。",
+    "用户既有授权与宿主当前权限状态分开；0.4.1更新成功不代表其外部交互权限自动保留，安全控件未由agent操作。"
+  ],
+  "research_basis": [
+    "此节点是工程接入与实际安装观测，不是论文方法复现或工程正确性结果。",
+    "DocEDA分层来源原则用于分开安装UI观察、请求、宿主API回执和工程验证，避免用任一层成功替代全链成功。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "distributions/eda-source-intake/build-receipt.json",
+    "adapters/jlceda/eext-intake/extension.json",
+    "docs/progress/2026-12-24-M4.1-A-SCHEMATIC-ENTRY-AND-CANDIDATE.json",
+    ".runtime/source-readback-validation/installation-observation-041.json",
+    ".runtime/source-readback-validation/readback-preparation.json"
+  ]
+}
