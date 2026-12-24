@@ -13,11 +13,18 @@ def instant(value):
 
 def main() -> int:
     ap=argparse.ArgumentParser()
-    ap.add_argument("--writer", type=Path, required=True)
-    ap.add_argument("--reader", type=Path, required=True)
-    ap.add_argument("--seal", type=Path, required=True)
-    ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--writer", type=Path)
+    ap.add_argument("--reader", type=Path)
+    ap.add_argument("--seal", type=Path)
+    ap.add_argument("--output", type=Path)
+    ap.add_argument("--verify", type=Path)
     a=ap.parse_args()
+    if a.verify:
+        value=load(a.verify); supplied=value.pop("receipt_sha256", None)
+        expected=hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":" )).encode()).hexdigest()
+        print(json.dumps({"valid": supplied == expected, "path": str(a.verify)}))
+        return 0 if supplied == expected else 2
+    if not all((a.writer, a.reader, a.seal, a.output)): ap.error("writer, reader, seal and output are required unless --verify is used")
     w=load(a.writer); r=load(a.reader); s=load(a.seal)
     blockers=[]
     wp=load(a.writer.parent/"launch.json"); rp=load(a.reader.parent/"launch.json")
