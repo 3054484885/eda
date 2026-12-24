@@ -1,0 +1,83 @@
+# M4.1：异机继承、恢复与子节点清理
+
+本说明适用于本机与 limengpc。公开源码、合同、合成测试和阶段摘要以 GitHub 中**已经核对远端提交**的版本继承；原始许可文档、完整 EDA 工程、私有宿主运行记录及不可变证据库不在公开仓库。克隆成功不能恢复这些私有证据，也不能证明真实宿主验收通过。
+
+## 最小继承入口
+
+前置条件：已有 Git、Node.js 22 或更新版本、Python，以及可用的仓库访问凭据；全套回归还需已安装的 Visual Studio C++ 工具链与 CMake。使用无 profile PowerShell，所有项目路径放 D:。无需复制旧工作树、旧构建或 node_modules，也不改全局 HOME、Git 配置及应用配置。
+
+先从该子节点的 GitHub 阶段报告取得发布分支与完整提交 SHA；不要用本地 `ahead` 数字、聊天中的旧 SHA 或未推送分支代替远端确认。在不存在的目录克隆：
+
+```powershell
+$publishedBranch = '<阶段报告中的已发布分支>'
+$publishedCommit = '<经远端确认的完整提交SHA>'
+git clone --filter=blob:none --single-branch --branch $publishedBranch https://github.com/3054484885/eda.git D:/eda-work
+if ($LASTEXITCODE -ne 0) { throw '克隆失败，停止后续操作' }
+Set-Location D:/eda-work
+if ((git rev-parse HEAD) -ne $publishedCommit) { throw '提交不匹配，停止继承' }
+. ./scripts/project-env.ps1
+```
+
+仓库需要认证时使用现有 Git 凭据；不要把 token 写进 URL、报告或命令文件。`D:/eda-work` 只是新机器示例目录，不应覆盖现有工程。已有干净克隆可 `git fetch origin` 后切到已确认提交；有未提交修改先保留并整合，不能 `reset --hard` 丢弃。
+
+新代理依次读取 `AGENTS.md`、`.agents/team.json`、自己角色文件、M4.1 总规划、[4E 执行计划](../architecture/m4.1-n1b-4e-execution-plan.md) 和该提交最新阶段 JSON。存储/提取/来源行为还须读取 `docs/knowledge/README.md` 与 `architecture.md`。`.agents/skills/` 被忽略，不随克隆恢复；需要技能时按其来源清单重新取得 D: 上的项目副本，不能从未知内容执行安装指令。
+
+## 重建与验证
+
+在同一个已加载项目环境的无 profile PowerShell 中执行；每一步非零退出立即停止。已有环境直接复用，不重复安装：
+
+```powershell
+python -m venv .venv
+if ($LASTEXITCODE -ne 0) { throw '虚拟环境创建失败' }
+./.venv/Scripts/python.exe -m pip install -r requirements.txt -c requirements-evidence.constraints.txt
+if ($LASTEXITCODE -ne 0) { throw 'Python 依赖安装失败' }
+npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw '适配器依赖安装失败' }
+foreach ($kernel in @('range', 'change', 'power', 'rail', 'endpoint', 'pcb-transform')) {
+    & "./core/$kernel/build.ps1"
+    if ($LASTEXITCODE -ne 0) { throw "原生内核构建失败：$kernel" }
+}
+npm.cmd --prefix adapters/jlceda run build:e5-job-runner
+if ($LASTEXITCODE -ne 0) { throw 'E5 包装器构建失败' }
+npm.cmd --prefix adapters/jlceda run build
+if ($LASTEXITCODE -ne 0) { throw '适配器构建失败' }
+$expectedRunnerSha = node --input-type=module -e "import { E5_JOB_RUNNER_SHA256 } from './adapters/jlceda/build/owned-e5-job-launcher.js'; console.log(E5_JOB_RUNNER_SHA256)"
+if ($LASTEXITCODE -ne 0) { throw '无法读取已审查包装器身份' }
+$actualRunnerSha = (Get-FileHash -LiteralPath adapters/jlceda/build/e5_job_runner.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualRunnerSha -cne $expectedRunnerSha) { throw '本机构建与已审查包装器 SHA 不符；保留构建证据并停止，不覆盖身份常量' }
+npm.cmd --prefix adapters/jlceda run test:e5-job-runner
+if ($LASTEXITCODE -ne 0) { throw 'E5 包装器行为检查失败' }
+npm.cmd --prefix adapters/jlceda test
+if ($LASTEXITCODE -ne 0) { throw '适配器回归失败' }
+./.venv/Scripts/python.exe -m unittest discover -s tests -v
+if ($LASTEXITCODE -ne 0) { throw 'Python 回归失败' }
+./.venv/Scripts/python.exe scripts/stage_feedback.py check
+if ($LASTEXITCODE -ne 0) { throw '阶段反馈校验失败' }
+```
+
+六个原生内核的路径与顺序来自 [现有 CI](../../.github/workflows/stage-feedback.yml)。必须在 `npm test` **之前**完成内核及 E5 包装器准备：`source-module.test.mjs` 实际调用 endpoint 可执行文件，Windows 的 `owned-e5-job-launcher.test.mjs` 实际调用 `build/e5_job_runner.exe`；仅运行 TypeScript 构建不会产生它们。当前 CI 尚未包含 E5 包装器构建/身份检查步骤，因此不能把上述补全流程说成已由 CI 验证。
+
+`build-e5-job-runner.ps1` 使用本机已安装 Visual Studio 并输出实际 SHA；编译器、Windows SDK 版本和构建路径变化可能改变输出。使用前记录本机工具链版本与构建输出，并与当前源码导出的 `E5_JOB_RUNNER_SHA256` 比较。当前 launcher **没有环境变量覆盖 SHA 的接口**；不能设置一个环境变量、自动改源码常量或复用旧机器 SHA 来宣称适配成功。不同则保留差异并 `blocked`，经专门构建身份审查后再改版本合同。包装器检查不是 EDA 冷重开或工程验证；上述仅为待运行继承入口，没有声称干净机或 limengpc 已验证。
+
+## 私有证据恢复与历史回放
+
+- `knowledge/objects`、`knowledge/records` 是权威字节和版本关系，不能手改、去重删除或靠公开摘要重造。已有 `evidence_base.py backup/restore` 是唯一恢复入口；不另建一套存储。
+- 如已有经核对的 D: 私有备份，先读知识手册，然后运行 `python scripts/evidence_base.py restore D:/eda-private/backup.zip D:/eda-private/restored`，目标必须为全新目录；随后以 `--root D:/eda-private/restored` 运行 `index`、`doctor`。示例路径需换为实际文件。索引是缓存，可以重建。
+- 完整 EPRJ3 必须保留 manifest 的兄弟源目录并通过 `snapshot-project` 导入；只从 GitHub 获取清单或阶段 JSON 无法恢复电路。
+- 已保存宿主运行可按 [限定页回放入口](scoped-host-export-replay.md) 审计。`scripts/verify_scoped_paired_export.py` 要求实际运行目录、独立固定的 `--expected-run-id` 与 `--expected-engine-sha256`；缺原件即记录 `blocked`，不能拼接不同运行或伪造回执。历史一致性不等于权威修订绑定、新鲜进程回读或 A1 放行。
+- 真正重跑宿主还需 D: 上已核对身份的私有隔离运行时、完整源快照及对应参数。它们不随克隆提供；缺失时停在离线验证，不创建迁移目标或盲重试。
+
+## 子节点结束时只清理可恢复产物
+
+| 内容 | 留存与清理规则 |
+| --- | --- |
+| 已发布源码、合同、合成测试、阶段 JSON/Markdown | 留在 GitHub；本机仅保留一个当前开发克隆，历史版本按提交查询，避免复制多份目录。确认远端 SHA 后才可评估移除无改动旧 worktree。 |
+| `adapters/jlceda/build`、明确的一次性构建目录、node_modules、编译中间文件 | 可从锁定依赖和源码重建；任务结束且无进程/证据引用后按精确路径清理。旧目录不能仅凭名字判断为垃圾。 |
+| `.runtime/cache`、`.runtime/tmp`、Python 缓存 | 仅清理本节点自己产生、已释放的条目；不递归删除整个 `.runtime`，其中可能保存唯一真实运行证据。 |
+| 一次性合成测试/恢复副本 | 核对可公开摘要、失败证据及必要原件已留存后，删除本节点专属副本；不删除测试引用的唯一输入。 |
+| 原始 PDF/EDA、不可变 objects/records、唯一宿主原始回执、失败日志、私有备份 | 不因已上传阶段摘要而删除。只有现有备份完成实际恢复及 doctor、逐项核对后才评估冗余副本；保留至少一份可恢复的私有证据及其必要关联。 |
+| 其他分支/worktree、既有未提交修改 | 根代理先核对 `git worktree list`、`git status`、相对远端的提交与公开范围；本子节点不越权删除或回滚。 |
+
+禁止 `git clean -fdx` 或对项目根、`knowledge`、`.runtime`、`backups` 批量递归删除：被忽略不代表可删除。Windows 清理必须先解析并检查绝对路径确实位于明确的 D: 任务目录，使用原生 PowerShell `-LiteralPath`，不跨 shell 拼接删除。结束记录写清实际删除路径/数量、保留原因和验证结果；未执行清理不能写成已清理。
+
+阶段发布由根代理逐文件及待推提交历史检查，使用明确路径暂存，提交/推送后核对 GitHub 远端 SHA；配置了 CI 不代表 CI 已通过。不能 `git add .` 把意外构建、私有工程或原始运行数据混入公开提交。GitHub 查询入口是版本化阶段 JSON 及生成的 Markdown，不需要每个子节点复制整个项目。

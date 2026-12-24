@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-WRITER-LAUNCH-BOUNDARY",
+  "title": "E5 保存启动入口与独立读回身份边界",
+  "date": "2026-12-24",
+  "status": "completed",
+  "scope": "M4.1 E5-T1 的固定 writer 请求、正式启动脚本接线及候选 reader 身份修复子节点。仅交付源码、合同、合成正反例与继承说明；没有在本节点启动 EDA、操作迁移目标或关闭 E5/A1/M4.1。",
+  "work_completed": [
+    "架构、宿主开发、代码审查和 QA 按互不重叠文件职责协作；根代理整合。重新核对最新工作树，避免在旧工作树重复开发；发现历史 T4.7 审计部分描述已落后于已有 save-close 与 tab census 接线。",
+    "新增专用 e5-writer 模式及固定标量 JSON 请求，严格绑定 run、project、board、page、inventory 和请求原始字节摘要。拒绝重复 JSON 成员、非法 UTF-8、BOM、额外动作/代码字段、跨运行身份及 reader 混用 writer 请求；请求返回冻结副本。",
+    "run-scoped-host-export.ps1 的 E5SaveClose 正式入口改用新模式，生成全新请求文件并在 launch 与 host 两侧核对。保存后的隔离副本可以产生真实字节变化，完整保留 added/removed/changed 和两侧 inventory；外部重新枚举逐文件复核，原工程仍必须不变，reader 变化继续拒绝。",
+    "reader 在任何后续验证器执行前必须提供非空 run ID、非空进程实例键、合法 PID 和精确封存快照身份；输入副本证据必须绑定同一 reader_run_id。所有通过仍限 candidate，engineering_verified 保持 false。",
+    "增加可查询的当前状态入口、limengpc/其它代理的克隆继承与精确清理说明，并核对用户提供的 Run API Gateway V2 文章；未安装或切换插件，也未新增重复技能下载。"
+  ],
+  "problems": [
+    "既有保存 helper 已接线，但宿主和正式启动器仍要求保存前后字节完全不变，会阻塞正常持久化；旧回执还硬编码 project_bytes_unchanged=true。",
+    "reader 门禁只比较标识与 writer 不同，没有先要求自身标识非空；副本证据的 reader_run_id 也未核对，可能接受缺身份或跨运行的候选。",
+    "旧候选回执组装器仍比较 writer 启动前 inventory 与保存后 seal root；保存实际改变字节时会保持 blocked，本节点没有绕过该消费缺口。",
+    "Git 默认 SSH 调用首次返回 publickey 错误；显式选择已存在的 SSH 身份后远端读取和 fetch 成功。没有生成新密钥或更改全局 Git 配置。",
+    "干净异机回归还依赖先构建 C++ 内核与 Windows Job 包装器；包装器固定 SHA 可能与其它工具链产物不同，现有 CI 尚缺包装器准备。"
+  ],
+  "solutions": [
+    "在新 writer 路径允许已独立核对的保存差异，并透传实测布尔值；不放宽原件、reader 和其它只读模式的文件不变要求。历史诊断 save-close 开关仅保留原有兼容路径，正式脚本不再使用它。",
+    "把 reader 身份校验前移，补齐 copy→reader 的精确绑定，以损坏输入及调用顺序测试证明失败时不执行后续验证器。",
+    "候选回执消费冲突、可信 OS 退出、修订权威、完整工程回读及电气检查留为明确后续任务；本次接线不启动封存或 reader，也不把 callback verified 当作权威。",
+    "继承文档规定六个内核和 E5 包装器先构建，再检查已审查 SHA，身份不符即停止；不自动改写 pin，不声称 limengpc 或干净 CI 已验收。",
+    "本节点测试夹具在 finally/t.after 中清理，验证日志单独保留于被 Git 忽略的 D 盘目录；不复制原始工程，不新建备份版本，不删除旧未提交工作或唯一私有证据。"
+  ],
+  "next_goals": [
+    "下一开发子节点先版本化区分 writer 输入库存、退出后的保存库存、seal 和 reader copy；以保存前 A→保存后 B 为正例，拒绝前库存冒充保存态、错 writer、退出后再变与错 reader 副本。",
+    "再按 M4.1 E5 顺序内聚生产 coordinator、独立核验 OS Job 退出、完整工程封存、新副本与独立 reader；不得用自报字段或删门禁补证。",
+    "补齐同修订 revision witness、全工件覆盖、pin-net/pin-pad 与 DRC 证据后提交 A1 复核；A1 未通过前不进入目标库闭包和目标工程迁移。",
+    "Run API Gateway V2 后续另立适配器试验，先固定扩展/服务/技能版本及 D 盘实际路径，再做只读能力观测；不能以文章宣传替代当前来源与回读合同。"
+  ],
+  "validation": [
+    "本机 Node v24.18.0、Python 3.14.6、PowerShell 7.7.0。在无 profile PowerShell 同进程加载 scripts/project-env.ps1，改前 npm test --prefix adapters/jlceda：941 tests，941 pass，0 fail、0 skip，退出码 0。",
+    "python -m unittest discover -s tests -v：777 tests，774 通过、3 跳过、0 失败，342.416 秒，退出码 0。跳过为两项当前账户不可创建符号链接的测试及真实 ngspice47 不可用测试。Python 实现与测试本节点未修改。",
+    "统一 TypeScript 构建成功；host-probe、supervisor、writer-launcher、capture-pin-launcher 四组定向合计 42 tests 全部通过，无跳过。包括实际 Buffer 文件差异和执行真实 PowerShell 函数的跨语言合同测试，未启动真实 EDA。",
+    "最终 npm test --prefix adapters/jlceda：959 tests，959 pass，0 fail、0 skip，101804.0288 ms，退出码 0；这是适配器/启动器行为回归，不是 EDA 工程或性能倍数验收。",
+    "最终 scripts/stage_feedback.py check：323 份阶段反馈结构检查通过；JSON 与生成 Markdown 一致，git diff --check 通过。AI 只读复审覆盖源码、合同、测试、恢复说明、待推历史和本报告，未发现新增阻塞或私有原件混入。",
+    "最终检查确认 adapters/jlceda/.archive-test-* 与本轮测试临时目录已由夹具退出清理；.runtime/tmp 仅保留节点开始前已有的 node-compile-cache 和 system-commandline-sentinel-files。本轮独立验证目录仅保留日志，无原始工程副本或重复备份。"
+  ],
+  "remaining_limits": [
+    "本节点没有真实 EDA 运行、目标工程写入、可信进程树退出认证、保存态封存或独立冷重开；E5、A1、M4.1 均未通过。",
+    "runOwnedE5Supervisor 尚无完整生产 coordinator；旧 build_e5_candidate_receipt.py 对保存态库存的消费仍会阻止正常变更样本端到端通过。",
+    "缺独立修订权威、完整 pin-net/pin-pad、DRC 对照及用户选定四层电源工程。不能从单元测试、摘要、进程 ID 或模型置信度推导工程验证。",
+    "未执行 limengpc 远程部署/清理或干净机恢复；文档仅提供可继承入口，并保留工具链固定 SHA 和现有 CI 准备缺口。",
+    "本节点没有运行模型推理或检索/上下文盲测，AI 团队审查不是人工签核。没有测得删减 99% 代码或提速 1000 倍，回归测试耗时不作为业务性能收益。",
+    "旧未提交审计 Markdown、其它工作树和私有原始工件不属于本次发布/删除范围；验证原始日志保留本地，公开的是代码、合成测试、合同和阶段摘要。"
+  ],
+  "research_basis": [
+    "DocEDA 与 Hardware Descriptions 对分层证据、精确身份、来源与修订保留提供结构启发；本节点实现宿主入口和候选运行绑定，不复现论文抽取模型或证明电路理解准确率。",
+    "MuaLLM、BEIR、Lost in the Middle 的检索与上下文实验未在本节点运行，不能据此报告相关论文效果。固定请求、失败关闭、进程生命周期和 Git 清理策略是项目工程决定。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/owned-e5-supervisor.ts",
+    "adapters/jlceda/test/owned-host-probe.test.mjs",
+    "adapters/jlceda/test/owned-e5-supervisor.test.mjs",
+    "adapters/jlceda/test/e5-writer-launcher.test.mjs",
+    "scripts/run-scoped-host-export.ps1",
+    "scripts/build_e5_candidate_receipt.py",
+    "docs/eda/owned-e5-writer-mode-v1.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/development/run-api-gateway-v2-assessment.md",
+    ".runtime/current-node-validation/adapter-baseline.log",
+    ".runtime/current-node-validation/python-baseline.log",
+    ".runtime/current-node-validation/writer-reader-targeted.log",
+    ".runtime/current-node-validation/adapter-final.log",
+    ".runtime/current-node-validation/feedback-final.log"
+  ]
+}

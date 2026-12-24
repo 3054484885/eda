@@ -1,5 +1,7 @@
 # 当前实施状态与公开范围
 
+当前 M4.1 接续入口是 [E5 writer 启动边界子节点](../progress/2026-12-24-M4.1-N1B-4E-E5-WRITER-LAUNCH-BOUNDARY.md)，以及 [异机继承与清理说明](../development/m41-recovery-and-cleanup.md)。本轮修复保存后字节变化与只读检查的冲突，收紧 reader 运行身份；实际完成范围、验证和下一任务以该阶段 JSON 为准。E5、A1、M4.1 整阶段仍未通过，不能依据历史报告编号或日期排序推断已经允许模块迁移。Run API Gateway V2 的文章接入评估见 [说明](../development/run-api-gateway-v2-assessment.md)。以下为历史实施记录。
+
 2026-12-12 [标签模板来源](../eda/source-label-claims-v1.md)补正前次仅查实例：真实64个实例模板有非空Global Net Name，均与所接WIRE名称相等。实例null不覆盖，继承/作用域未验证，见[SOURCE-LABELS](../progress/2026-12-12-SOURCE-LABELS.md)。
 
 2026-12-12 [WIRE几何v4](../eda/source-wire-geometry-v4.md)正式C++计算组内分量和跨组交叉；真实176组单分量、30内部交叉，不合并电气网络。见[SOURCE-WIRE-GEOMETRY](../progress/2026-12-12-SOURCE-WIRE-GEOMETRY.md)。

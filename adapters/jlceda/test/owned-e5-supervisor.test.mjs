@@ -66,6 +66,41 @@ test('reader must be a distinct run/process bound to the sealed snapshot',async(
  }
 });
 
+test('malformed reader identity or snapshot blocks before any reader verifier is called',async()=>{
+ const edits=[
+  r=>delete r.run_id,r=>r.run_id=null,r=>r.run_id='',r=>r.run_id=' ',r=>r.run_id='writer-run',
+  r=>delete r.process_identity.instance_key,r=>r.process_identity.instance_key=null,
+  r=>r.process_identity.instance_key='',r=>r.process_identity.instance_key=' ',r=>r.process_identity.instance_key='writer-instance',
+  r=>r.process_identity.pid=0,r=>r.process_identity.pid=1.5,r=>r.process_identity=null,
+  r=>r.state='unknown',r=>r.snapshot_id='foreign-snapshot',r=>r.root_sha256='b'.repeat(64),
+ ];
+ for(const edit of edits){
+  const f=fixture(),read=f.ports.runFreshReader;
+  f.ports.runFreshReader=async s=>{const reader=await read(s);edit(reader);return reader;};
+  const result=await runOwnedE5Supervisor(f.ports);
+  assert.equal(result.state,'blocked');assert.equal(result.reader_started,true);
+  assert.match(result.error,/Reader run\/process identity or sealed snapshot binding invalid/);
+  assert.equal(f.calls.includes('reader-process-exit'),false);
+  assert.equal(f.calls.includes('reader-copy'),false);
+  assert.equal(result.engineering_verified,false);
+ }
+});
+
+test('reader input-copy evidence must identify the exact reader run',async()=>{
+ for(const runId of [undefined,null,'',' ','foreign-run','writer-run']){
+  const f=fixture();
+  f.ports.verifyReaderInputCopy=async(s)=>{
+   f.calls.push('reader-copy');
+   return {verified:true,snapshot_id:s.snapshot_id,root_sha256:s.root_sha256,...(runId===undefined?{}:{reader_run_id:runId})};
+  };
+  const result=await runOwnedE5Supervisor(f.ports);
+  assert.equal(result.state,'blocked');assert.match(result.error,/Reader input copy\/readback not verified/);
+  assert.equal(f.calls.includes('reader-process-exit'),true);
+  assert.equal(f.calls.includes('reader-copy'),true);
+  assert.equal(result.engineering_verified,false);
+ }
+});
+
 test('reader input copy is not accepted until the reader process tree has exited',async()=>{
  const f=fixture();f.ports.verifyReaderProcessTreeExit=async r=>({verified:false,run_id:r.run_id,process_identity:r.process_identity,residual_pids:[333],evidence_id:'reader-exit'});
  const r=await runOwnedE5Supervisor(f.ports);

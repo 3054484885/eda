@@ -1,5 +1,6 @@
 /** Experimental startup probe for a separately composed Electron application.
- * No vendor code is patched. This is not a CLI owner or design-write adapter.
+ * No vendor code is patched. Dedicated E5 writer mode only saves/closes a pinned
+ * isolated schematic; it does not authorize migration or engineering approval.
  * Importing this module performs no filesystem or Electron operation.
  */
 import fs = require('node:fs');
@@ -187,6 +188,82 @@ export function validatePinSupervisorRunId(isPinSelection: boolean, value: strin
   return value;
 }
 
+export interface OwnedE5WriterRequest {
+  readonly schema_version: 1;
+  readonly kind: 'owned-e5-writer-request';
+  readonly operation: 'save-close-schematic';
+  readonly run_id: string;
+  readonly project_uuid: string;
+  readonly board_uuid: string;
+  readonly page_uuid: string;
+  readonly inventory_sha256: string;
+}
+type E5WriterIdentity = Pick<OwnedE5WriterRequest, 'run_id' | 'project_uuid' | 'board_uuid' | 'page_uuid' | 'inventory_sha256'>;
+const E5_WRITER_KEYS = ['schema_version', 'kind', 'operation', 'run_id', 'project_uuid', 'board_uuid', 'page_uuid', 'inventory_sha256'] as const;
+
+/** Fixed, scalar-only launch input. A frozen copy is never an authority receipt. */
+export function validateOwnedE5WriterRequest(value: unknown, expected: E5WriterIdentity): Readonly<OwnedE5WriterRequest> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('E5 writer request object required');
+  const row = value as Record<string, unknown>;
+  const keys = Object.keys(row);
+  if (keys.length !== E5_WRITER_KEYS.length || E5_WRITER_KEYS.some(key => !Object.hasOwn(row, key)) ||
+      keys.some(key => !(E5_WRITER_KEYS as readonly string[]).includes(key)) ||
+      Object.values(row).some(item => typeof item === 'string' && /[\u0000-\u001f\u007f]/u.test(item)) ||
+      row.schema_version !== 1 || row.kind !== 'owned-e5-writer-request' || row.operation !== 'save-close-schematic' ||
+      typeof row.run_id !== 'string' || !/^[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$/u.test(row.run_id) ||
+      ![row.project_uuid, row.inventory_sha256].every(id => typeof id === 'string' && /^[a-f0-9]{64}$/u.test(id)) ||
+      ![row.board_uuid, row.page_uuid].every(id => typeof id === 'string' && /^[a-f0-9]{16,64}$/u.test(id)))
+    throw Error('Invalid fixed E5 writer request');
+  for (const key of ['run_id', 'project_uuid', 'board_uuid', 'page_uuid', 'inventory_sha256'] as const)
+    if (row[key] !== expected?.[key]) throw Error('E5 writer launch identity mismatch: ' + key);
+  return Object.freeze(Object.fromEntries(E5_WRITER_KEYS.map(key => [key, row[key]]))) as unknown as Readonly<OwnedE5WriterRequest>;
+}
+
+export function validateE5WriterMode(mode: string, requestPath: string | undefined, requestSha: string | undefined, legacyFlag: string | undefined): boolean {
+  if (mode !== 'e5-writer') {
+    if (requestPath !== undefined || requestSha !== undefined) throw Error('E5 writer request is permitted only in dedicated writer mode');
+    return false;
+  }
+  if (!requestPath || !requestSha || !/^[a-f0-9]{64}$/u.test(requestSha) || legacyFlag !== undefined)
+    throw Error('Dedicated E5 writer requires a pinned request and no legacy save-close switch');
+  return true;
+}
+
+export async function readOwnedE5WriterRequest(root: string, file: string, expectedSha: string, expected: E5WriterIdentity) {
+  const requestPath = assertContained(root, file);
+  // Requests are launch inputs, not part of the project whose bytes save may change.
+  const inputRelative = path.relative(path.join(root, 'input'), requestPath);
+  if (inputRelative === '' || (!inputRelative.startsWith('..' + path.sep) && inputRelative !== '..' && !path.isAbsolute(inputRelative)))
+    throw Error('E5 writer request must be outside project input');
+  const stat = fs.lstatSync(requestPath);
+  if (!same(fs.realpathSync(requestPath), requestPath) || stat.isSymbolicLink() || !stat.isFile() || stat.nlink !== 1 || stat.size < 1 || stat.size > 8192)
+    throw Error('Canonical bounded E5 writer request file required');
+  const raw = fs.readFileSync(requestPath);
+  const sha256 = crypto.createHash('sha256').update(raw).digest('hex');
+  if (!/^[a-f0-9]{64}$/u.test(expectedSha) || sha256 !== expectedSha || raw.length > 8192)
+    throw Error('E5 writer request digest mismatch');
+  const text = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(raw);
+  if (text.charCodeAt(0) === 0xfeff) throw Error('E5 writer request BOM unsupported');
+  const {parseStrictJson} = await import('./probe.js');
+  return Object.freeze({request: validateOwnedE5WriterRequest(parseStrictJson(text), expected), sha256, bytes: raw.length});
+}
+
+export function observeE5ProjectFileChanges(before: Map<string, Buffer>, after: Map<string, Buffer>) {
+  const added = [...after.keys()].filter(name => !before.has(name)).sort();
+  const removed = [...before.keys()].filter(name => !after.has(name)).sort();
+  const changed = [...before].filter(([name, bytes]) => after.has(name) && !after.get(name)!.equals(bytes)).map(([name]) => name).sort();
+  return {added, removed, changed, unchanged: added.length === 0 && removed.length === 0 && changed.length === 0};
+}
+
+export function observeOwnedProjectFiles(before: Map<string, Buffer>, after: Map<string, Buffer>, mode: string) {
+  const changes = observeE5ProjectFileChanges(before, after);
+  const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) =>
+    ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
+  const observation = {project_files: {before: describe(before), after: describe(after)}, project_bytes_unchanged: changes.unchanged,
+    ...(mode === 'e5-writer' ? {e5_writer_file_changes: changes} : {})};
+  return {observation, read_only_violation: mode !== 'module-assembly' && mode !== 'e5-writer' && !changes.unchanged};
+}
+
 export async function inspectHost(root: string, host: Host, extra?: () => Promise<unknown>, progress: (step: string) => void = () => {}, observation: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   observation.active_before = host.isActive(); observation.reused = host.reused;
   let primary: unknown;
@@ -239,21 +316,32 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline'].includes(mode)) throw new Error('Unsupported probe mode');
+  const writerRequestPath = process.env.EDA_OWNED_E5_WRITER_REQUEST;
+  const writerRequestSha = process.env.EDA_OWNED_E5_WRITER_REQUEST_SHA256;
+  const isE5Writer = validateE5WriterMode(mode, writerRequestPath, writerRequestSha, process.env.EDA_OWNED_E5_SAVE_CLOSE);
   const isPinSelection = mode === 'pcb-pin-selection';
   const pinRequestPath = process.env.EDA_OWNED_PIN_SELECTION_REQUEST;
   if (isPinSelection !== (pinRequestPath !== undefined)) throw Error('Dedicated PCB pin selection request required only in pin mode');
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
-      ((mode!=='page-readonly'&&mode!=='e5-tab-readonly'&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+      ((mode!=='page-readonly'&&mode!=='e5-tab-readonly'&&!isE5Writer&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
     throw new Error('Scoped inventory and board are permitted together only in page-readonly, project-export or pcb-pin-selection');
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
-  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'e5-tab-readonly' && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'e5-tab-readonly' && !isE5Writer && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
   const saveClose = process.env.EDA_OWNED_E5_SAVE_CLOSE;
   if (saveClose !== undefined && (saveClose !== '1' || mode !== 'e5-tab-readonly' || !supervisorRunId))
     throw Error('E5 save-close requires the isolated scoped supervisor');
+  if (isE5Writer && (!supervisorRunId || !board_uuid || !inventory_sha256 ||
+      ['EDA_OWNED_ASSEMBLY_REQUEST','EDA_OWNED_LIBRARY_REQUEST','EDA_OWNED_PROJECT_REQUEST','EDA_OWNED_IMPORT_SHA256',
+        'EDA_OWNED_SCOPED_READ_CONTRACT','EDA_OWNED_SCOPE_CONTROL_BOARD_UUID','EDA_OWNED_SCOPE_CONTROL_PAGE_UUID',
+        'EDA_OWNED_PROJECT_TREE_CONTROL','EDA_OWNED_DIAGNOSTIC_PCB_PATH','EDA_OWNED_DIAGNOSTIC_PCB_SHA256']
+        .some(key => process.env[key] !== undefined)))
+    throw Error('E5 writer requires a dedicated pinned scoped supervisor');
+  const executeSaveClose = isE5Writer || saveClose === '1';
+  let e5WriterRequest: Awaited<ReturnType<typeof readOwnedE5WriterRequest>> | undefined;
   const pinSupervisorRunId = validatePinSupervisorRunId(isPinSelection, process.env.EDA_OWNED_PIN_SUPERVISOR_RUN_ID);
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
   const multiunitContract=process.env.EDA_OWNED_SCOPED_READ_CONTRACT;
@@ -289,7 +377,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let scopeControlPages: readonly OwnedPageRequest[] | undefined;
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
-  if (mode === 'e5-tab-readonly' || mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
+  if (mode === 'e5-tab-readonly' || isE5Writer || mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
     assertContained(inputRoot, manifest);
@@ -301,6 +389,8 @@ export async function runOwnedHostProbe(): Promise<void> {
       throw Error('E5 tab census directory projectId mismatch');
     if(board_uuid!==undefined&&project_uuid!==crypto.createHash('sha256').update(path.dirname(manifest),'utf8').digest('hex'))
       throw new Error('Scoped reader directory projectId mismatch');
+    if (isE5Writer) e5WriterRequest = await readOwnedE5WriterRequest(root, writerRequestPath!, writerRequestSha!,
+      {run_id: supervisorRunId!, project_uuid, board_uuid: board_uuid!, page_uuid, inventory_sha256: inventory_sha256!});
     if (mode === 'library-export') {
       const requestPath = assertContained(root, process.env.EDA_OWNED_LIBRARY_REQUEST);
       if (!same(fs.realpathSync(requestPath), requestPath) || fs.statSync(requestPath).size > 1048576) throw Error('Canonical bounded library JSON required');
@@ -353,9 +443,10 @@ export async function runOwnedHostProbe(): Promise<void> {
   const report: Record<string, unknown> = {
     schema_version: 1, kind: 'owned-host-startup-probe', pid: process.pid,
     started_at: new Date().toISOString(), global_home: os.homedir(), versions: process.versions,
-    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport || saveClose === '1' ? 'unknown' : 'not-run',
+    mode, engine_sha256: ENGINE_SHA256, design_write: mode === 'module-assembly' || isProjectImport || executeSaveClose ? 'unknown' : 'not-run',
     process_exit: 'external-observation-required', status: 'starting', host_started: false,
   };
+  if (e5WriterRequest) report.e5_writer_request = e5WriterRequest;
   if (pinSupervisorRunId !== undefined) report.pin_supervisor_run_id = pinSupervisorRunId;
   // An owned editor window may be destroyed before asynchronous backend cleanup.
   // Keep this application alive until the supervisor's explicit quit below.
@@ -473,13 +564,13 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly', saveClose === '1')
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
       try {
         await inspectHost(root, host, extra, progress, observation);
-        if (saveClose === '1') {
+        if (executeSaveClose) {
           const editor = observation.editor as {design_write?: string} | undefined;
           if (editor?.design_write !== 'save-close-host-candidate') throw Error('E5 writer observation missing');
           report.design_write = editor.design_write;
@@ -502,12 +593,18 @@ export async function runOwnedHostProbe(): Promise<void> {
       const projectRoot=path.dirname(ownedProject.manifest);
       const after = diagnosticPcb ? await projectInventory.diagnosticPcbInventory(projectRoot,diagnosticPcb)
         : await projectInventory.inventory(projectRoot);
-      const describe = (files: Map<string, Buffer>) => [...files].map(([name, bytes]) => ({path: name, bytes: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex')}));
-      report.project_files = {before: describe(beforeFiles), after: describe(after)};
-      report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
-      if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
+      const files = observeOwnedProjectFiles(beforeFiles, after, mode);
+      Object.assign(report, files.observation);
+      if (files.read_only_violation) throw new Error('Owned project bytes changed; see before/after inventory');
     }
-    if (mode === 'e5-tab-readonly' && supervisorRunId !== undefined) {
+    if (isE5Writer) {
+      if (!ownedHostSessionId || !e5WriterRequest || !report.project_files || report.design_write !== 'save-close-host-candidate')
+        throw Error('E5 writer host result incomplete');
+      report.supervisor_run_id = supervisorRunId;
+      report.owned_host_session_id = ownedHostSessionId;
+      report.e5_writer_lifecycle = {state: 'tab-closed-process-exit-pending', engineering_verified: false,
+        fresh_process_verified: false, process_tree_exit: 'external-observation-required', snapshot_seal: 'not-run'};
+    } else if (mode === 'e5-tab-readonly' && supervisorRunId !== undefined) {
       if (!ownedHostSessionId || report.project_bytes_unchanged !== true) throw Error('E5 tab baseline requires unchanged full project inventory');
       report.supervisor_run_id = supervisorRunId;
       report.owned_host_session_id = ownedHostSessionId;

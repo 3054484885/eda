@@ -98,6 +98,59 @@ function Compare-Pinned([object[]]$Items,[object[]]$Pinned){
   if($row.Count -ne 1 -or $row[0].bytes -ne $entry.bytes -or $row[0].sha256 -cne $entry.sha256){throw 'Pinned source digest mismatch'}
  }
 }
+function New-E5WriterRequest([string]$RunId,[string]$Project,[string]$Board,[string]$Page,[string]$InventorySha){
+ if($RunId -cnotmatch '\A[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?\z' -or
+    $Project -cnotmatch '\A[0-9a-f]{64}\z' -or $Board -cnotmatch '\A[0-9a-f]{16,64}\z' -or
+    $Page -cnotmatch '\A[0-9a-f]{16,64}\z' -or $InventorySha -cnotmatch '\A[0-9a-f]{64}\z'){throw 'Invalid E5 writer launch identity'}
+ [ordered]@{schema_version=1;kind='owned-e5-writer-request';operation='save-close-schematic';run_id=$RunId;
+  project_uuid=$Project;board_uuid=$Board;page_uuid=$Page;inventory_sha256=$InventorySha}
+}
+function Assert-E5WriterRequestBinding($Expected,$Launch,$Probe,[string]$Sha,[long]$Bytes){
+ if($Sha -cnotmatch '\A[0-9a-f]{64}\z' -or $Bytes -lt 1 -or $Bytes -gt 8192 -or
+    $Launch.e5_writer_request.relative_path -cne 'e5-writer-request.json'){throw 'E5 writer request receipt missing'}
+ foreach($record in @($Launch.e5_writer_request,$Probe.e5_writer_request)){
+  if($record.sha256 -cne $Sha -or $record.bytes -isnot [long] -and $record.bytes -isnot [int] -or $record.bytes -ne $Bytes -or
+     $record.request -isnot [Collections.IDictionary] -or $record.request.Count -ne $Expected.Count){throw 'E5 writer request receipt mismatch'}
+  foreach($key in $Expected.Keys){
+   if(!$record.request.Contains($key) -or $record.request[$key].GetType() -ne $Expected[$key].GetType() -and
+      !($key -ceq 'schema_version' -and ($record.request[$key] -is [int] -or $record.request[$key] -is [long])) -or
+      $record.request[$key] -cne $Expected[$key]){throw ('E5 writer request binding mismatch: '+$key)}
+  }
+ }
+ $life=$Probe.e5_writer_lifecycle
+ if($life.state -cne 'tab-closed-process-exit-pending' -or $life.engineering_verified -isnot [bool] -or $life.engineering_verified -or
+    $life.fresh_process_verified -isnot [bool] -or $life.fresh_process_verified -or
+    $life.process_tree_exit -cne 'external-observation-required' -or $life.snapshot_seal -cne 'not-run'){
+  throw 'E5 writer lifecycle cannot claim process exit or snapshot sealing'
+ }
+}
+function Assert-E5InventoryReadback([object[]]$OriginalBefore,[object[]]$OriginalAfter,[object[]]$CopyBefore,[object[]]$CopyAfter,$Probe,[bool]$Writer){
+ Compare-Pinned $OriginalAfter $OriginalBefore
+ Compare-Pinned $CopyBefore $OriginalBefore
+ Compare-Pinned $CopyAfter $CopyAfter
+ Compare-Pinned @($Probe.project_files.before) $CopyBefore
+ Compare-Pinned @($Probe.project_files.after) $CopyAfter
+ $added=@($CopyAfter | Where-Object {$entry=$_; @($CopyBefore | Where-Object {$_.path -ceq $entry.path}).Count -eq 0} | ForEach-Object {$_.path})
+ $removed=@($CopyBefore | Where-Object {$entry=$_; @($CopyAfter | Where-Object {$_.path -ceq $entry.path}).Count -eq 0} | ForEach-Object {$_.path})
+ $changed=@($CopyBefore | ForEach-Object {$entry=$_;$next=@($CopyAfter | Where-Object {$_.path -ceq $entry.path});
+   if($next.Count -eq 1 -and ($entry.bytes -ne $next[0].bytes -or $entry.sha256 -cne $next[0].sha256)){$entry.path}})
+ foreach($paths in @($added,$removed,$changed)){[Array]::Sort($paths,[StringComparer]::Ordinal)}
+ $unchanged=$added.Count -eq 0 -and $removed.Count -eq 0 -and $changed.Count -eq 0
+ if($Probe.project_bytes_unchanged -isnot [bool] -or $Probe.project_bytes_unchanged -ne $unchanged){throw 'E5 project change flag disagrees with external inventory'}
+ if(!$Writer -and !$unchanged){throw 'Read-only copy changed'}
+ if($Writer){
+  $delta=$Probe.e5_writer_file_changes
+  if($delta -isnot [Collections.IDictionary] -or $delta.unchanged -isnot [bool] -or $delta.unchanged -ne $unchanged){throw 'E5 writer change summary missing or mismatched'}
+  foreach($pair in @(@('added',$added),@('removed',$removed),@('changed',$changed))){
+   $key=$pair[0];$paths=$pair[1]
+   if(!$delta.Contains($key) -or $delta[$key] -isnot [array] -or
+      (ConvertTo-Json -InputObject @($delta[$key]) -Compress) -cne (ConvertTo-Json -InputObject @($paths) -Compress)){
+    throw ('E5 writer change paths disagree with external inventory: '+$key)
+   }
+  }
+ }
+ [ordered]@{unchanged=$unchanged;added=$added;removed=$removed;changed=$changed;basis='external-complete-inventory-comparison'}
+}
 function Read-Json([string]$File){
  $null=Assert-CanonicalD $File
  if(!(Test-Path -LiteralPath $File -PathType Leaf)){throw 'Expected evidence file'}
@@ -254,13 +307,18 @@ try {
  Compare-Pinned $copyBefore @($audit.files)
  $runId=[guid]::NewGuid().ToString('D')
  $preLaunchInventory=[ordered]@{original=$sourceBefore;copy=$copyBefore}
- if($CaptureEnet -or $Multiunit){$preLaunchInventory.supervisor_run_id=$runId}
+ if($CaptureEnet -or $Multiunit -or $E5TabBaseline){$preLaunchInventory.supervisor_run_id=$runId}
  Write-Json (Join-Path $run 'pre-launch-source-inventory.json') $preLaunchInventory
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid
  $env:EDA_OWNED_PROBE_ROOT=$run
- $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}
- $env:EDA_OWNED_E5_SAVE_CLOSE=if($E5SaveClose){'1'}else{$null}
+ $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}elseif($E5SaveClose){'e5-writer'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}
+ $env:EDA_OWNED_E5_SAVE_CLOSE=$null
+ $env:EDA_OWNED_E5_WRITER_REQUEST=$null
+ $env:EDA_OWNED_E5_WRITER_REQUEST_SHA256=$null
+ $env:EDA_OWNED_ASSEMBLY_REQUEST=$null
+ $env:EDA_OWNED_LIBRARY_REQUEST=$null
+ $env:EDA_OWNED_IMPORT_SHA256=$null
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}
  $env:EDA_OWNED_PROJECT_MANIFEST=$manifest
  $env:EDA_OWNED_PROJECT_UUID=$inputProjectUuid
@@ -295,6 +353,13 @@ try {
  $env:EDA_OWNED_SUPERVISOR_RUN_ID=if($pinMode){$null}else{$runId}
  $env:EDA_OWNED_PIN_SUPERVISOR_RUN_ID=if($pinMode){$runId}else{$null}
  $env:EDA_OWNED_ENGINE=$engine
+ if($E5SaveClose){
+  $writerRequest=New-E5WriterRequest $runId $inputProjectUuid $board $page $env:EDA_OWNED_SOURCE_INVENTORY_SHA256
+  $env:EDA_OWNED_E5_WRITER_REQUEST=Join-EvidencePath $run 'e5-writer-request.json' -MayBeMissing
+  Write-Json $env:EDA_OWNED_E5_WRITER_REQUEST $writerRequest
+  $env:EDA_OWNED_E5_WRITER_REQUEST_SHA256=(Get-FileHash -LiteralPath $env:EDA_OWNED_E5_WRITER_REQUEST -Algorithm SHA256).Hash.ToLowerInvariant()
+  $writerRequestBytes=(Get-Item -LiteralPath $env:EDA_OWNED_E5_WRITER_REQUEST).Length
+ }
  Write-Json (Join-Path $run 'build-identity.json') ([ordered]@{adapter=$build;executable_sha256=$exeSha;engine_sha256=$engineSha;bootstrap_sha256=(Get-FileHash -LiteralPath $bootstrap).Hash.ToLowerInvariant()})
  $argv=@('--user-data-dir="'+(Join-EvidencePath $run 'userData')+'"','--crash-dumps-dir="'+(Join-EvidencePath $run 'crashDumps')+'"','--log-file="'+(Join-EvidencePath $run 'logs/chromium.log' -MayBeMissing)+'"','--no-first-run','--disable-breakpad')
  if(@(Find-RunProcesses $exe $run -BeforeLaunch).Count){throw 'Potential concurrent LCEDA process; no launch attempted'}
@@ -308,6 +373,7 @@ try {
   if($pinMode){$launch.pcb_uuid=$PcbUuid}
   if($scopeControl){$launch.scope_control_board_uuid=$ScopeControlBoardUuid;$launch.scope_control_page_uuid=$ScopeControlPageUuid}
   if($CaptureEnet){$launch.archive_request_sha256=$archiveRequestSha}
+  if($E5SaveClose){$launch.e5_writer_request=[ordered]@{relative_path='e5-writer-request.json';request=$writerRequest;sha256=$env:EDA_OWNED_E5_WRITER_REQUEST_SHA256;bytes=$writerRequestBytes}}
   Write-Json (Join-Path $run 'launch.json') $launch
  } finally {
   $exited=$p.WaitForExit(73000)
@@ -319,13 +385,21 @@ try {
  $originalState='equal'; $copyState='equal'; $originalIssue=$null; $copyIssue=$null
  $originalInventory=$null; $copyInventory=$null
  try{$originalInventory=@(Inventory $source);Compare-Pinned $originalInventory @($audit.files)}catch{$originalState='different-or-unverifiable';$originalIssue=$_.Exception.Message}
- try{$copyInventory=@(Inventory $inputRoot);Compare-Pinned $copyInventory @($audit.files)}catch{$copyState='different-or-unverifiable';$copyIssue=$_.Exception.Message}
+ try{$copyInventory=@(Inventory $inputRoot);if($E5SaveClose){Compare-Pinned $copyInventory $copyInventory;$copyState='writer-copy-enumerated'}else{Compare-Pinned $copyInventory @($audit.files)}}catch{$copyState='different-or-unverifiable';$copyIssue=$_.Exception.Message}
  $sourceComparison=[ordered]@{original=$originalState;copy=$copyState;original_error=$originalIssue;copy_error=$copyIssue;original_inventory=$originalInventory;copy_inventory=$copyInventory}
  $sourceComparison.supervisor_run_id=$runId; $sourceComparison.pid=$p.Id
  Write-Json (Join-Path $run 'external-source-comparison.json') $sourceComparison
  if($p.ExitCode -ne 0){throw ('Owned process exited nonzero: '+$p.ExitCode)}
- if($originalState -cne 'equal' -or $copyState -cne 'equal'){throw 'Post-exit complete project inventory is not unchanged'}
+ if($originalState -cne 'equal' -or $copyState -cne $(if($E5SaveClose){'writer-copy-enumerated'}else{'equal'})){throw 'Post-exit complete project inventory is not established'}
  $probe=Read-Json (Join-Path $run 'probe-result.json')
+ if($E5TabBaseline){
+  $externalChanges=Assert-E5InventoryReadback $sourceBefore $originalInventory $copyBefore $copyInventory $probe ([bool]$E5SaveClose)
+  if($E5SaveClose){
+   if((Get-FileHash -LiteralPath $env:EDA_OWNED_E5_WRITER_REQUEST -Algorithm SHA256).Hash.ToLowerInvariant() -cne $env:EDA_OWNED_E5_WRITER_REQUEST_SHA256){throw 'Writer launch request changed during run'}
+   Assert-E5WriterRequestBinding $writerRequest (Read-Json (Join-Path $run 'launch.json')) $probe $env:EDA_OWNED_E5_WRITER_REQUEST_SHA256 $writerRequestBytes
+   Write-Json (Join-Path $run 'e5-writer-external-file-comparison.json') $externalChanges
+  }
+ }
  if($pinMode){
   $preflight=$probe.scoped_pcb_pin_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
   $handshake=$editor.handshake; $payload=$handshake.payload
@@ -347,20 +421,20 @@ try {
  }
  $preflight=$probe.scoped_page_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
  $handshake=$editor.handshake; $payload=$handshake.payload
- if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
-  $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne $(if($E5SaveClose){'save-close-host-candidate'}else{'not-run'}) -or $probe.project_bytes_unchanged -ne $true -or
+ if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}elseif($E5SaveClose){'e5-writer'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
+  $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne $(if($E5SaveClose){'save-close-host-candidate'}else{'not-run'}) -or (!$E5SaveClose -and $probe.project_bytes_unchanged -ne $true) -or
   $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
   $preflight.kind -cne $preflightKind -or $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
   $preflight.selected.page_uuid -cne $page -or $preflight.selected.path -cne $selected[0].path -or $preflight.selected.sha256 -cne $selected[0].observation.source.sha256 -or
   $handshake.ack.ok -ne $true -or $handshake.frame.reply.ok -ne $true -or $handshake.frame.sessionId -cne $editor.session_id) {throw 'Host receipt does not establish scoped page context'}
  Compare-Pinned @($preflight.inventory) @($audit.files)
  Compare-Pinned @($probe.project_files.before) @($audit.files)
- Compare-Pinned @($probe.project_files.after) @($audit.files)
+ if(!$E5SaveClose){Compare-Pinned @($probe.project_files.after) @($audit.files)}
  if($E5TabBaseline){
   $baseline=$editor.e5_tab_baseline
   $invocation=$baseline.invocation
   $census=$baseline.census
-  if($payload.scope -cne 'archive-context-only' -or $payload.after.uuid -cne $page -or $payload.after.parentProjectUuid -cne $inputProjectUuid -or $probe.mode -cne 'e5-tab-readonly' -or $probe.supervisor_run_id -cne $runId -or
+  if($payload.scope -cne 'archive-context-only' -or $payload.after.uuid -cne $page -or $payload.after.parentProjectUuid -cne $inputProjectUuid -or $probe.mode -cne $(if($E5SaveClose){'e5-writer'}else{'e5-tab-readonly'}) -or $probe.supervisor_run_id -cne $runId -or
      $baseline.window_id -ne $editor.window_id -or $baseline.renderer_id -ne $editor.renderer_id -or
      $invocation.frame.sessionId -cne $editor.session_id -or $invocation.frame.invocationId -ceq $handshake.frame.invocationId -or
      !$invocation.frame.invocationId -or $invocation.ack.invocationId -cne $invocation.frame.invocationId -or
@@ -383,7 +457,9 @@ try {
     throw 'E5 save-close result lacks a separate matched tab query'
    }
    Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{
-    status='e5-save-close-host-candidate';pid=$p.Id;supervisor_run_id=$runId;project_bytes_unchanged=$true
+    status='e5-save-close-host-candidate';pid=$p.Id;supervisor_run_id=$runId;project_bytes_unchanged=$externalChanges.unchanged
+    file_changes=$externalChanges;writer_request_sha256=$env:EDA_OWNED_E5_WRITER_REQUEST_SHA256
+    process_tree_exit='external-observation-required';snapshot_seal='not-run';fresh_process_verified=$false
     before_evidence_id=$census.evidence_id;after_evidence_id=$after.census.evidence_id;engineering_verified=$false
    })
    return

@@ -79,6 +79,13 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
       throw Error('Saved snapshot seal not verified');
     report.reader_started = true;
     report.reader = await run('fresh-reader', signal => ports.runFreshReader(report.saved_snapshot, signal));
+    if (!object(report.reader) || report.reader.state !== 'readback-captured' ||
+        typeof report.reader.run_id !== 'string' || !report.reader.run_id.trim() || report.reader.run_id === report.writer.run_id ||
+        report.reader.snapshot_id !== report.saved_snapshot.snapshot_id || report.reader.root_sha256 !== report.saved_snapshot.root_sha256 ||
+        !object(report.reader.process_identity) || !Number.isSafeInteger(report.reader.process_identity.pid) || report.reader.process_identity.pid < 1 ||
+        typeof report.reader.process_identity.instance_key !== 'string' || !report.reader.process_identity.instance_key.trim() ||
+        report.reader.process_identity.instance_key === report.writer.process_identity.instance_key)
+      throw Error('Reader run/process identity or sealed snapshot binding invalid');
     report.reader_process_tree_exit = await run('reader-process-tree-exit-verification', signal => ports.verifyReaderProcessTreeExit(report.reader, signal));
     if (!affirmative(report.reader_process_tree_exit, 'verified') || report.reader_process_tree_exit.run_id !== report.reader?.run_id ||
         JSON.stringify(report.reader_process_tree_exit.process_identity) !== JSON.stringify(report.reader?.process_identity) ||
@@ -87,10 +94,7 @@ export async function runOwnedE5Supervisor(ports: E5SupervisorPorts, timeoutMs =
       throw Error('Reader process-tree exit not verified');
     report.reader_copy = await run('reader-copy-verification', signal => ports.verifyReaderInputCopy(report.saved_snapshot, report.reader, signal));
     if (!affirmative(report.reader_copy, 'verified') || report.reader_copy.snapshot_id !== report.saved_snapshot.snapshot_id ||
-        report.reader_copy.root_sha256 !== report.saved_snapshot.root_sha256 || !object(report.reader) || report.reader.state !== 'readback-captured' ||
-        report.reader.snapshot_id !== report.saved_snapshot.snapshot_id || report.reader.root_sha256 !== report.saved_snapshot.root_sha256 ||
-        !object(report.reader.process_identity) || !Number.isSafeInteger(report.reader.process_identity.pid) || report.reader.process_identity.pid < 1 ||
-        report.reader.process_identity.instance_key === report.writer.process_identity.instance_key || report.reader.run_id === report.writer.run_id)
+        report.reader_copy.root_sha256 !== report.saved_snapshot.root_sha256 || report.reader_copy.reader_run_id !== report.reader.run_id)
       throw Error('Reader input copy/readback not verified');
     report.state = 'reader-observed-pending-e5-validation';
   } catch (error) {

@@ -193,3 +193,97 @@ test('PCB pin supervisor identity is mandatory only on the pin route', () => {
     assert.throws(() => validatePinSupervisorRunId(true, invalid), /required only in dedicated pin mode/);
   assert.throws(() => validatePinSupervisorRunId(false, run), /required only in dedicated pin mode/);
 });
+
+const writerIdentity = () => ({run_id: 'writer-run-1', project_uuid: 'a'.repeat(64), board_uuid: 'b'.repeat(16),
+  page_uuid: 'c'.repeat(32), inventory_sha256: 'd'.repeat(64)});
+const writerRequest = () => ({schema_version: 1, kind: 'owned-e5-writer-request', operation: 'save-close-schematic', ...writerIdentity()});
+const {validateOwnedE5WriterRequest, validateE5WriterMode, readOwnedE5WriterRequest, observeOwnedProjectFiles} = require('../build/owned-host-probe.cjs');
+
+test('dedicated writer launch produces an isolated frozen scalar request', () => {
+  const original = writerRequest(), validated = validateOwnedE5WriterRequest(original, writerIdentity());
+  assert.deepEqual(validated, original);
+  assert.ok(Object.isFrozen(validated));
+  assert.notEqual(validated, original);
+  original.page_uuid = 'e'.repeat(32);
+  assert.equal(validated.page_uuid, 'c'.repeat(32));
+  assert.throws(() => {validated.page_uuid = 'e'.repeat(32);}, TypeError);
+});
+
+for (const key of ['run_id', 'project_uuid', 'board_uuid', 'page_uuid', 'inventory_sha256']) {
+  test(`writer refuses cross-launch ${key} substitution`, () => {
+    const request = writerRequest();
+    request[key] = key === 'run_id' ? 'other-run' : 'f'.repeat(key === 'board_uuid' ? 16 : 64);
+    assert.throws(() => validateOwnedE5WriterRequest(request, writerIdentity()), /identity mismatch/);
+  });
+}
+
+test('writer request rejects arbitrary actions, nested options, absent pins and identity coercion', () => {
+  for (const change of [
+    r => {r.operation = 'run-code';}, r => {r.schema_version = 2;}, r => {r.kind = 'other';},
+    r => {r.code = 'return true';}, r => {r.verified = true;}, r => {r.options = {code:'return true'};},
+    r => {delete r.board_uuid;}, r => {r.run_id = 'writer-run-1\n';}, r => {r.run_id = 'run-';},
+    r => {r.run_id = '-run';}, r => {r.project_uuid = ['a'.repeat(64)];}, r => {r.inventory_sha256 = 'D'.repeat(64);},
+  ]) {
+    const request = writerRequest(); change(request);
+    assert.throws(() => validateOwnedE5WriterRequest(request, writerIdentity()));
+  }
+});
+
+test('reader refuses writer launch inputs and dedicated writer refuses legacy save-close flag', () => {
+  for (const mode of ['e5-tab-readonly', 'page-readonly', 'project-export', 'init-only']) {
+    assert.equal(validateE5WriterMode(mode, undefined, undefined, undefined), false);
+    assert.throws(() => validateE5WriterMode(mode, 'D:\\request.json', 'a'.repeat(64), undefined), /only in dedicated writer/);
+    assert.throws(() => validateE5WriterMode(mode, undefined, 'a'.repeat(64), undefined), /only in dedicated writer/);
+  }
+  assert.equal(validateE5WriterMode('e5-writer', 'D:\\request.json', 'a'.repeat(64), undefined), true);
+  for (const [file, sha, legacy] of [[undefined, 'a'.repeat(64)], ['D:\\request.json', undefined],
+    ['D:\\request.json', 'bad'], ['D:\\request.json', 'a'.repeat(64), '1']])
+    assert.throws(() => validateE5WriterMode('e5-writer', file, sha, legacy), /pinned request/);
+});
+
+test('writer request reading binds exact bytes and rejects malformed serialization before host use', async () => {
+  const f = fixture(), file = path.join(f.root, 'writer-request.json');
+  const {createHash} = await import('node:crypto');
+  const digest = raw => createHash('sha256').update(raw).digest('hex');
+  try {
+    const raw = Buffer.from(JSON.stringify(writerRequest()));
+    fs.writeFileSync(file, raw);
+    const result = await readOwnedE5WriterRequest(f.root, file, digest(raw), writerIdentity());
+    assert.equal(result.sha256, digest(raw));
+    assert.equal(result.bytes, raw.length);
+    assert.ok(Object.isFrozen(result)); assert.ok(Object.isFrozen(result.request));
+    await assert.rejects(readOwnedE5WriterRequest(f.root, file, '0'.repeat(64), writerIdentity()), /digest mismatch/);
+    for (const malformed of [Buffer.from('{"run_id":"x","run_id":"y"}'),
+      Buffer.from('{"run_id":"x","run_\\u0069d":"y"}'), Buffer.from('\ufeff'+raw.toString('utf8')),
+      Buffer.concat([raw, Buffer.from([0xff])]), Buffer.alloc(8193, 32)]) {
+      fs.writeFileSync(file, malformed);
+      await assert.rejects(readOwnedE5WriterRequest(f.root, file, digest(malformed), writerIdentity()));
+    }
+    fs.mkdirSync(path.join(f.root,'input'));
+    const inside = path.join(f.root,'input','writer.json'); fs.writeFileSync(inside, raw);
+    await assert.rejects(readOwnedE5WriterRequest(f.root, inside, digest(raw), writerIdentity()), /outside project input/);
+    fs.writeFileSync(file, raw);
+    const alias = path.join(f.root, 'writer-alias.json'); fs.linkSync(file, alias);
+    await assert.rejects(readOwnedE5WriterRequest(f.root, file, digest(raw), writerIdentity()), /Canonical bounded/);
+  } finally {f.cleanup();}
+});
+
+test('changed writer bytes retain complete before/after evidence while reader remains fail-closed', () => {
+  const before = new Map([['P.eprj3', Buffer.from('manifest')], ['sch/page.esch2', Buffer.from('old')], ['removed.txt',Buffer.from('old')]]);
+  const after = new Map([['P.eprj3', Buffer.from('manifest')], ['sch/page.esch2', Buffer.from('saved')], ['added.txt',Buffer.from('new')]]);
+  const writer = observeOwnedProjectFiles(before, after, 'e5-writer');
+  assert.equal(writer.read_only_violation, false);
+  assert.equal(writer.observation.project_bytes_unchanged, false);
+  assert.deepEqual(writer.observation.e5_writer_file_changes,
+    {added:['added.txt'], removed:['removed.txt'], changed:['sch/page.esch2'], unchanged:false});
+  assert.equal(writer.observation.project_files.before.length, 3);
+  assert.equal(writer.observation.project_files.after.length, 3);
+  assert.notEqual(writer.observation.project_files.before[1].sha256, writer.observation.project_files.after[1].sha256);
+  for (const mode of ['e5-tab-readonly','page-readonly','project-export']) {
+    const reader = observeOwnedProjectFiles(before, after, mode);
+    assert.equal(reader.read_only_violation, true);
+    assert.equal(reader.observation.e5_writer_file_changes, undefined);
+    assert.deepEqual(reader.observation.project_files, writer.observation.project_files);
+    assert.equal(observeOwnedProjectFiles(before,before,mode).read_only_violation,false);
+  }
+});
