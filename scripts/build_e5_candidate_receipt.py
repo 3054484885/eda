@@ -1,0 +1,32 @@
+from __future__ import annotations
+import argparse, hashlib, json
+from pathlib import Path
+
+def load(path: Path):
+    with path.open(encoding="utf-8") as f: return json.load(f)
+
+def main() -> int:
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--writer", type=Path, required=True)
+    ap.add_argument("--reader", type=Path, required=True)
+    ap.add_argument("--seal", type=Path, required=True)
+    ap.add_argument("--output", type=Path, required=True)
+    a=ap.parse_args()
+    w=load(a.writer); r=load(a.reader); s=load(a.seal)
+    blockers=[]
+    wp=load(a.writer.parent/"launch.json"); rp=load(a.reader.parent/"launch.json")
+    wl=load(a.writer.parent/"lifecycle-observation.json"); rl=load(a.reader.parent/"lifecycle-observation.json")
+    if wp.get("pid") == rp.get("pid"): blockers.append("process-identities-not-distinct")
+    if not (wl.get("exited") is True and wl.get("exit_code") == 0 and not wl.get("possible_residual_pids")): blockers.append("writer-exit-unconfirmed")
+    if not (rl.get("exited") is True and rl.get("exit_code") == 0 and not rl.get("possible_residual_pids")): blockers.append("reader-exit-unconfirmed")
+    if w.get("status") != "e5-save-close-host-candidate": blockers.append("writer-state")
+    if r.get("status") != "e5-tab-baseline-candidate": blockers.append("reader-state")
+    if r.get("project_bytes_unchanged") is not True: blockers.append("reader-copy-mutated")
+    if not isinstance(s.get("snapshot_id"), str) or not isinstance(s.get("root_sha256"), str): blockers.append("snapshot-identity")
+    receipt={"schema_version":1,"kind":"m41-e5-candidate-lifecycle-receipt","state":"candidate" if not blockers else "blocked","engineering_verified":False,"writer_run_id":wp.get("supervisor_run_id"),"reader_run_id":rp.get("supervisor_run_id"),"writer_pid":wp.get("pid"),"reader_pid":rp.get("pid"),"snapshot_id":s.get("snapshot_id"),"root_sha256":s.get("root_sha256"),"writer_before_tab_evidence_id":w.get("before_evidence_id"),"writer_after_tab_evidence_id":w.get("after_evidence_id"),"reader_status":r.get("status"),"blockers":blockers}
+    raw=json.dumps(receipt,ensure_ascii=False,sort_keys=True,separators=(",",":" )).encode()
+    receipt["receipt_sha256"]=hashlib.sha256(raw).hexdigest()
+    a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")
+    print(json.dumps({"state":receipt["state"],"blockers":blockers,"output":str(a.output)}))
+    return 0 if not blockers else 2
+if __name__ == "__main__": raise SystemExit(main())
