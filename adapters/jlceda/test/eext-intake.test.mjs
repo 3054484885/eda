@@ -23,26 +23,35 @@ const source=new Uint8Array(80).fill(65);
 const request={schema_version:1,kind:'eda-source-intake-request',operation:'offline-source-intake',run_id:runId,
   run_root:runRoot,archive_sha256:hash(source),archive_bytes:source.length};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const backgroundRoot='D:\\eda-agent-source-intake';
+const jobPath=backgroundRoot+'\\job.json',resultPath=backgroundRoot+'\\result.json',statusPath=backgroundRoot+'\\worker-status.json';
+async function until(condition){for(let count=0;count<100;count++){if(condition())return;await tick();}assert.fail('background observation did not settle');}
 
 function harness(options={}){
+  const runRoot=options.background?backgroundRoot+'\\jobs\\'+runId:'D:\\eext-intake-isolated';
+  const requestPath=runRoot+'\\intake-request.json',input=runRoot+'\\input\\source.epro2',output=runRoot+'\\import-output',receipts=runRoot+'\\receipts';
+  const intentPath=receipts+'\\intake-'+runId+'.intent.json',receiptPath=receipts+'\\intake-'+runId+'.json';
   const files=new Map(),directories=new Set([runRoot,runRoot+'\\input',output,receipts]);
-  const calls={imports:[],saves:[],reads:[],dialogs:[],messages:[],exists:[]};
-  const timers=new Map();let timerId=0,now=0,sourceReads=0,releaseImport;
-  files.set(requestPath,new File([options.requestText??JSON.stringify({...request,...options.request})],'intake-request.json'));
+  if(options.background)directories.add(backgroundRoot);
+  const calls={imports:[],saves:[],reads:[],dialogs:[],messages:[],exists:[],intervals:[],cleared:[]};
+  const timers=new Map(),intervals=new Map();let timerId=0,now=0,sourceReads=0,releaseImport,releaseRead,releaseSave;
+  files.set(requestPath,new File([options.requestText??JSON.stringify({...request,run_root:runRoot,...options.request})],'intake-request.json'));
   files.set(input,new File([source],'source.epro2'));
   const listing=folder=>[...files.keys()].filter(path=>path.startsWith(folder+'\\')).map(path=>({name:path.split('\\').at(-1),isDirectory:false,fullPath:path}));
   const api={
     sys_Environment:{isClient:()=>options.client!==false,isOfflineMode:()=>options.offline!==false},
     sys_FileSystem:{
       openReadFilePathDialog:async(...args)=>{calls.dialogs.push(args);if(options.dialogError)throw Error('permission denied');return options.cancel?undefined:(options.selected??requestPath);},
-      readFileFromFileSystem:async path=>{calls.reads.push(path);if(path===input){sourceReads++;if(options.changedSourceAt===sourceReads)return new File([new Uint8Array(80).fill(66)],'source.epro2');}return files.get(path);},
+      readFileFromFileSystem:async path=>{calls.reads.push(path);if(options.holdRead===path)await new Promise(resolve=>{releaseRead=resolve;});if(path===input){sourceReads++;if(options.changedSourceAt===sourceReads)return new File([new Uint8Array(80).fill(66)],'source.epro2');}return files.get(path);},
       existsPathInFileSystem:async path=>{calls.exists.push(path);return directories.has(path)||files.has(path);},
       listFilesOfFileSystem:async folder=>options.listing?.(folder,listing(folder))??listing(folder),
       saveFileToFileSystem:async(path,blob)=>{
         calls.saves.push(path);
+        if(options.holdSave===path)await new Promise(resolve=>{releaseSave=resolve;});
         if(options.denySave===path)return false;
         const content=options.badReadback===path?'altered':await blob.arrayBuffer();
         files.set(path,new File([content],path.split('\\').at(-1)));
+        if(options.replaceJobAtBusy&&path===statusPath)files.set(jobPath,new File(['changed slot'],'job.json'));
         if(options.advanceAtIntent&&path===intentPath)now=120001;
         return true;
       },
@@ -52,20 +61,26 @@ function harness(options={}){
       if(options.pendingImport)await new Promise(resolve=>{releaseImport=resolve;});
       if(options.importThrows)throw Error('official import rejected');
       if(options.oldReceiptAtImport)files.set(receiptPath,new File(['old receipt'],'old.json'));
+      if(options.oldSlotResultAtImport)files.set(resultPath,new File(['other result'],'result.json'));
       files.set(output+'\\source.eprj3',new File(['manifest'],'source.eprj3'));
       if(!options.manifestOnly)files.set(output+'\\source\\SHEET.esch',new File(['source'],'SHEET.esch'));
       return options.importResult??{itemType:'Project',uuid:'a'.repeat(64),friendlyName:'来源',teamUuid:''};
     }},
     sys_Dialog:{showInformationMessage:(...args)=>calls.messages.push(args)},
   };
+  if(options.background)api.sys_Timer={
+    setIntervalTimer:(id,ms,callback)=>{calls.intervals.push({id,ms});if(options.timerDenied)return false;intervals.set(id,callback);return true;},
+    clearIntervalTimer:id=>{calls.cleared.push(id);return intervals.delete(id);},
+  };
   if(options.missingMethod)delete api.sys_FileSystem[options.missingMethod];
   const context=vm.createContext({eda:api,File,Blob,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,
     crypto:options.noCrypto?undefined:webcrypto,performance:{now:()=>now},
     setTimeout:(callback,ms)=>{const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(bundle,context,{filename:'dist/index.js'});
-  return {api,files,calls,context,ext:context.edaEsbuildExportName,
+  return {api,files,calls,context,ext:context.edaEsbuildExportName,intervals,paths:{runRoot,requestPath,input,output,receipts,intentPath,receiptPath},
     expire:()=>{assert.equal(timers.size,1);[...timers.values()][0].callback();},
-    release:()=>releaseImport?.(),timers};
+    release:()=>releaseImport?.(),releaseRead:()=>releaseRead?.(),releaseSave:()=>releaseSave?.(),advance:ms=>{now+=ms;},timers,
+    poll:()=>{assert.equal(intervals.size,1);[...intervals.values()][0]();}};
 }
 const reason=result=>result.receipt?.error??result.reason??'';
 function noMutation(h){assert.equal(h.calls.imports.length,0);assert.equal(h.calls.saves.length,0);}
@@ -175,3 +190,197 @@ for(const listing of [null,{},[{name:'outside',isDirectory:false,fullPath:'D:\\o
   [{name:'a',isDirectory:false,fullPath:output+'\\a'},{name:'a',isDirectory:false,fullPath:output+'\\a'}],
   [{name:'a',isDirectory:false,fullPath:output+'\\a',subFiles:[]}]])
   test('listing rejects invalid shape, path escape or duplicated paths '+JSON.stringify(listing),()=>assert.throws(()=>harness().ext.checkedListing(listing,output)));
+
+function jobFor(h,patch={}){return {schema_version:1,kind:'eda-source-intake-job',job_id:runId,
+  request_path:h.paths.requestPath,exact_request_sha256:hash(new TextEncoder().encode(JSON.stringify({...request,run_root:h.paths.runRoot}))),...patch};}
+async function postJob(h,patch={}){
+  const actual=await h.files.get(h.paths.requestPath).arrayBuffer();
+  const job=jobFor(h,{exact_request_sha256:hash(new Uint8Array(actual)),...patch});
+  h.files.set(jobPath,new File([JSON.stringify(job)],'job.json'));return job;
+}
+
+test('flat background envelope is frozen and accepts only the exact fixed job path',()=>{
+  const h=harness({background:true}),job=jobFor(h),parsed=h.ext.parseBackgroundJob(JSON.stringify(job));
+  assert.equal(Object.isFrozen(parsed),true);assert.deepEqual(JSON.parse(JSON.stringify(parsed)),job);
+  const cases=[{request_path:requestPath},{request_path:backgroundRoot+'\\JOBS\\'+runId+'\\intake-request.json'},
+    {request_path:backgroundRoot+'\\jobs\\'+runId+'\\..\\intake-request.json'},
+    {request_path:backgroundRoot+'\\jobs\\'+runId+'\\other.json'},
+    {request_path:backgroundRoot+'-other\\jobs\\'+runId+'\\intake-request.json'},
+    {job_id:'00000000-0000-1000-8000-000000000001'}, {job_id:runId+'\n'}, {exact_request_sha256:'A'.repeat(64)},
+    {source:'D:\\other.epro2'},{code:'ignored'},{method:'importProject'},{output:'D:\\other'},{uuid:'anything'},
+    {schema_version:true}];
+  for(const patch of cases)assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...job,...patch})),JSON.stringify(patch));
+  for(const text of ['\ufeff'+JSON.stringify(job),JSON.stringify(job).replace('"job_id"','"job_id":"'+runId+'","job_\\u0069d"'),
+    JSON.stringify({...job,extra:{nested:1}}),JSON.stringify({...job,request_path:undefined}),JSON.stringify(job)+'true'])
+    assert.throws(()=>h.ext.parseBackgroundJob(text));
+});
+
+test('background direct core pins exact raw request bytes and run identity before writing intent without any dialog',async()=>{
+  const h=harness({background:true});delete h.api.sys_FileSystem.openReadFilePathDialog;delete h.api.sys_Dialog;
+  const requestBytes=new Uint8Array(await h.files.get(h.paths.requestPath).arrayBuffer());
+  const result=await h.ext.intakeSourceAtPath(h.paths.requestPath,hash(requestBytes),runId);
+  assert.equal(result.receipt.state,'api-returned-files-observed-candidate');assert.equal(h.calls.imports.length,1);
+  assert.equal(h.calls.dialogs.length,0);assert.equal(h.calls.messages.length,0);
+});
+
+for(const patch of [{expectedSha:'0'.repeat(64)},{id:'00000000-0000-4000-8000-000000000002'},
+  {path:requestPath},{request:{run_id:'00000000-0000-4000-8000-000000000002'}},{request:{run_root:runRoot}}])
+  test('background direct core rejects request byte/id/root/path mismatch '+JSON.stringify(patch),async()=>{
+    const h=harness({background:true,...(patch.request?{request:patch.request}:{})});
+    const raw=new Uint8Array(await h.files.get(h.paths.requestPath).arrayBuffer());
+    const result=await h.ext.intakeSourceAtPath(patch.path??h.paths.requestPath,patch.expectedSha??hash(raw),patch.id??runId);
+    assert.equal(result.receipt.state,'blocked');noMutation(h);assert.deepEqual(h.calls.dialogs,[]);assert.deepEqual(h.calls.messages,[]);
+  });
+
+test('worker auto activation and lifecycle activation are idempotent, ready status never consumes an absent job',async()=>{
+  const h=harness({background:true});assert.equal(h.intervals.size,1);assert.equal(h.calls.intervals[0].ms,1000);
+  h.ext.activate();h.ext.startBackgroundWorker();assert.equal(h.calls.intervals.length,1);
+  h.poll();await until(()=>h.files.has(statusPath));await tick();
+  const status=JSON.parse(await h.files.get(statusPath).text());assert.equal(status.state,'ready');
+  assert.match(status.worker_session_id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u);
+  assert.equal(Number.isNaN(Date.parse(status.started_at)),false);assert.equal(Number.isNaN(Date.parse(status.observed_at)),false);
+  assert.equal(status.producer_authentication,false);assert.equal(status.exclusive_claim,'unsupported');
+  assert.equal(h.calls.imports.length,0);assert.equal(h.files.has(resultPath),false);
+  const writes=h.calls.saves.length;h.poll();await tick();assert.equal(h.calls.saves.length,writes);
+  h.ext.deactivate();assert.equal(h.intervals.size,0);assert.equal(h.calls.imports.length,0);
+  h.ext.activate();assert.equal(h.intervals.size,1);h.ext.deactivate();
+});
+
+test('missing official timer support leaves manual harness unchanged',async()=>{
+  const h=harness();h.ext.activate();h.ext.startBackgroundWorker();assert.equal(h.calls.intervals.length,0);assert.equal(h.calls.saves.length,0);
+  const result=await h.ext.intakeSource();assert.equal(result.receipt.state,'api-returned-files-observed-candidate');
+});
+
+test('idle ready heartbeat refreshes at most once per 30 monotonic seconds using the existing tick lock',async()=>{
+  const h=harness({background:true});h.poll();await until(()=>h.files.has(statusPath));await tick();
+  const first=JSON.parse(await h.files.get(statusPath).text());
+  h.advance(29999);h.poll();await tick();assert.equal(h.calls.saves.filter(path=>path===statusPath).length,1);
+  h.advance(1);h.poll();h.poll();await until(()=>h.calls.saves.filter(path=>path===statusPath).length===2);await tick();
+  const refreshed=JSON.parse(await h.files.get(statusPath).text());assert.equal(refreshed.state,'ready');
+  assert.equal(refreshed.worker_session_id,first.worker_session_id);assert.equal(refreshed.started_at,first.started_at);
+  assert.equal(refreshed.producer_authentication,false);assert.equal(refreshed.exclusive_claim,'unsupported');
+  h.poll();await tick();assert.equal(h.calls.saves.filter(path=>path===statusPath).length,2);
+  assert.equal(h.calls.intervals.length,1);assert.equal(h.calls.imports.length,0);h.ext.deactivate();
+});
+
+test('official timer registration rejection never starts a fake ready worker or writes data',()=>{
+  const h=harness({background:true,timerDenied:true});assert.equal(h.intervals.size,0);noMutation(h);
+  assert.equal(h.calls.reads.length,0);assert.equal(h.calls.cleared.length,1);
+});
+
+test('missing Web Crypto leaves the optional background worker inactive without throwing at module load',()=>{
+  const h=harness({background:true,noCrypto:true});h.ext.activate();assert.equal(h.intervals.size,0);noMutation(h);assert.equal(h.calls.reads.length,0);
+});
+
+test('worker consumes exactly one job, pins original bytes and writes independently read-back result without popup',async()=>{
+  const h=harness({background:true}),job=await postJob(h),jobBytes=new Uint8Array(await h.files.get(jobPath).arrayBuffer());
+  h.poll();await until(()=>h.intervals.size===0);
+  const result=JSON.parse(await h.files.get(resultPath).text());
+  assert.equal(result.job_id,runId);assert.equal(result.job_sha256,hash(jobBytes));assert.equal(result.exact_request_sha256,job.exact_request_sha256);
+  assert.equal(result.core_result.receipt.state,'api-returned-files-observed-candidate');assert.equal(result.engineering_verified,false);
+  assert.equal(h.calls.imports.length,1);assert.equal(h.calls.saves.filter(path=>path===resultPath).length,1);
+  assert.equal(h.calls.reads.filter(path=>path===resultPath).length,1);assert.equal(h.calls.dialogs.length,0);assert.equal(h.calls.messages.length,0);
+  assert.equal(JSON.parse(await h.files.get(statusPath).text()).state,'result-saved');
+  assert.equal(result.worker_session_id,JSON.parse(await h.files.get(statusPath).text()).worker_session_id);
+  h.ext.activate();assert.equal(h.intervals.size,0);
+});
+
+test('an old result blocks all slot consumption and cannot be overwritten',async()=>{
+  const h=harness({background:true});await postJob(h);h.files.set(resultPath,new File(['old result'],'result.json'));
+  h.poll();await until(()=>h.intervals.size===0);assert.equal(h.calls.reads.includes(jobPath),false);noMutation(h);
+  assert.equal(await h.files.get(resultPath).text(),'old result');h.ext.activate();assert.equal(h.intervals.size,0);
+});
+
+test('malformed observed job is never retried even when its slot bytes are replaced',async()=>{
+  const h=harness({background:true});h.files.set(jobPath,new File(['\ufeff{}'],'job.json'));
+  h.poll();await until(()=>h.intervals.size===0);assert.equal(h.calls.imports.length,0);
+  await until(()=>h.files.has(statusPath));await tick();
+  const diagnostic=JSON.parse(await h.files.get(statusPath).text());assert.equal(diagnostic.state,'failed-or-unknown');
+  assert.equal(diagnostic.job_id,null);assert.equal(diagnostic.job_sha256,hash(new TextEncoder().encode('\ufeff{}')));
+  assert.match(diagnostic.error,/BOM/);assert.equal(diagnostic.engineering_verified,false);
+  await postJob(h);h.ext.activate();assert.equal(h.intervals.size,0);assert.equal(h.calls.reads.filter(path=>path===jobPath).length,1);
+});
+
+test('reentrant ticks and manual intake share one unresolved import lock',async()=>{
+  const h=harness({background:true,pendingImport:true});await postJob(h);
+  h.poll();h.poll();await until(()=>h.calls.imports.length===1);h.poll();
+  const manual=await h.ext.intakeSource();assert.equal(manual.state,'blocked');assert.equal(h.calls.dialogs.length,0);
+  h.release();await until(()=>h.intervals.size===0);assert.equal(h.calls.imports.length,1);
+});
+
+test('background import timeout stops polling; late API return does not write a result or perform another import',async()=>{
+  const h=harness({background:true,pendingImport:true});await postJob(h);h.poll();await until(()=>h.calls.imports.length===1);
+  h.expire();await until(()=>h.intervals.size===0);assert.equal(h.files.has(resultPath),false);
+  h.ext.activate();assert.equal(h.intervals.size,0);h.release();await tick();
+  assert.equal(h.calls.imports.length,1);assert.equal(h.files.has(resultPath),false);assert.equal(h.calls.messages.length,0);
+  assert.equal(h.files.has(h.paths.intentPath),true);assert.equal(h.files.has(h.paths.receiptPath),false);
+});
+
+test('result save failure retains the import result and intent, never repeats the import or result write',async()=>{
+  const h=harness({background:true,denySave:resultPath});await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  await until(()=>h.calls.saves.filter(path=>path===statusPath).length===2);await tick();
+  assert.equal(h.calls.imports.length,1);assert.equal(h.calls.saves.filter(path=>path===resultPath).length,1);
+  assert.equal(h.files.has(h.paths.receiptPath),true);assert.equal(h.files.has(resultPath),false);
+  h.ext.activate();assert.equal(h.intervals.size,0);assert.equal(h.calls.messages.length,0);
+  const diagnostic=JSON.parse(await h.files.get(statusPath).text());assert.equal(diagnostic.state,'failed-or-unknown');
+  assert.equal(diagnostic.job_id,runId);assert.match(diagnostic.job_sha256,/^[a-f0-9]{64}$/u);
+  assert.equal(diagnostic.outcome_unknown,true);assert.match(diagnostic.error,/写入未返回/);
+  assert.equal((await h.ext.intakeSource()).state,'blocked');
+});
+
+test('a changed job after its bytes were pinned is rejected before any source import',async()=>{
+  const h=harness({background:true,replaceJobAtBusy:true});await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  assert.equal(h.calls.imports.length,0);assert.equal(h.files.has(h.paths.intentPath),false);assert.equal(h.files.has(resultPath),false);
+});
+
+test('old result appearing while import runs is retained, never overwritten and never causes another import',async()=>{
+  const h=harness({background:true,oldSlotResultAtImport:true});await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  assert.equal(h.calls.imports.length,1);assert.equal(await h.files.get(resultPath).text(),'other result');
+  assert.equal(h.calls.saves.includes(resultPath),false);h.ext.activate();assert.equal(h.intervals.size,0);
+});
+
+test('a non-timeout unknown core receipt is preserved as unknown and stops both worker and direct intake',async()=>{
+  const h=harness({background:true,importThrows:true});await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  const result=JSON.parse(await h.files.get(resultPath).text());assert.equal(result.core_result.receipt.state,'unknown');
+  assert.equal(JSON.parse(await h.files.get(statusPath).text()).state,'unknown');
+  assert.equal((await h.ext.intakeSource()).state,'blocked');h.ext.activate();assert.equal(h.intervals.size,0);
+  assert.equal(h.calls.imports.length,1);assert.equal(h.calls.dialogs.length,0);assert.equal(h.calls.messages.length,0);
+});
+
+test('result readback mismatch never repeats its save or import and does not report result-saved',async()=>{
+  const h=harness({background:true,badReadback:resultPath});await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  assert.equal(h.calls.imports.length,1);assert.equal(h.calls.saves.filter(path=>path===resultPath).length,1);
+  assert.notEqual(JSON.parse(await h.files.get(statusPath).text()).state,'result-saved');
+  assert.equal(await h.files.get(resultPath).text(),'altered');h.ext.activate();assert.equal(h.intervals.size,0);
+});
+
+test('a late result write after timeout cannot become a successful worker observation or retry',async()=>{
+  const h=harness({background:true,holdSave:resultPath});await postJob(h);h.poll();await until(()=>h.calls.saves.includes(resultPath));
+  h.expire();await until(()=>h.intervals.size===0);h.releaseSave();await tick();
+  assert.equal(h.calls.imports.length,1);assert.equal(h.calls.saves.filter(path=>path===resultPath).length,1);
+  assert.equal(h.calls.reads.includes(resultPath),false);assert.notEqual(JSON.parse(await h.files.get(statusPath).text()).state,'result-saved');
+  h.ext.activate();assert.equal(h.intervals.size,0);
+});
+
+test('status write failure stops worker before import; no retry or dialog',async()=>{
+  const h=harness({background:true,denySave:statusPath});await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  assert.equal(h.calls.imports.length,0);assert.equal(h.calls.saves.length,1);assert.equal(h.calls.messages.length,0);
+});
+
+test('deactivation while awaiting a read does not dispatch after its late return',async()=>{
+  const h=harness({background:true,holdRead:jobPath});await postJob(h);h.poll();await until(()=>h.calls.reads.includes(jobPath));
+  h.ext.deactivate();h.releaseRead();await tick();await tick();
+  assert.equal(h.calls.imports.length,0);assert.equal(h.files.has(resultPath),false);h.ext.activate();assert.equal(h.intervals.size,0);
+});
+
+test('worker read timeout is bounded and its late return cannot dispatch',async()=>{
+  const h=harness({background:true,holdRead:jobPath});await postJob(h);h.poll();await until(()=>h.calls.reads.includes(jobPath));
+  h.expire();await until(()=>h.intervals.size===0);h.releaseRead();await tick();
+  assert.equal(h.calls.imports.length,0);assert.equal(h.files.has(resultPath),false);assert.equal(h.calls.messages.length,0);
+});
+
+test('status write timeout remains stopped even when the save later completes',async()=>{
+  const h=harness({background:true,holdSave:statusPath});await postJob(h);h.poll();await until(()=>h.calls.saves.includes(statusPath));
+  h.expire();await until(()=>h.intervals.size===0);h.releaseSave();await tick();
+  assert.equal(h.calls.imports.length,0);assert.equal(h.files.has(resultPath),false);h.ext.activate();assert.equal(h.intervals.size,0);
+});

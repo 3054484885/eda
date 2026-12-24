@@ -2,6 +2,37 @@
 
 这是自有 `.eext` 源码，仅执行一次来源 EPRO2 → 空隔离目录的官方离线 EPRJ3 导入。它不迁移模块、不执行输入代码、不启动 daemon、不修改宿主权限或 UUID、不连接现有私有桥接。未完成真实扩展安装/API 动作验证前不能称已接通。
 
+## 0.2 后台入口
+
+0.2.0 保留原手动菜单，新增由官方 `onStartupFinished` / `activate` 与 `sys_Timer` 启动的固定单槽消费者。后台路线不调用文件选择器或信息对话框，不操作鼠标键盘，不接入模型或网络。官方导入 API 自身是否始终无弹窗、最小化宿主中的实际激活与运行，仍需真实安装后的实验；不能从替身测试推断。
+
+传输目录固定为公开约定 `D:\eda-agent-source-intake`，不含私有工作区路径。`job.json` 仅接受五个字段：`schema_version:1`、`kind:"eda-source-intake-job"`、`job_id`、`request_path`、`exact_request_sha256`。UUID 必须是小写 v4，路径必须精确等于 `D:\eda-agent-source-intake\jobs\<job_id>\intake-request.json`；请求原始字节摘要、`run_id` 与 `run_root` 都必须匹配。BOM、转义后重复键、未知字段、越界/替换路径和超限输入拒绝。协议解析器由本包导出；CLI 只加载固定已构建 IIFE 的同一解析器，不执行输入数据。
+
+`result.json` 已存在时不消费，任何原始 job 被观察后在该扩展会话内只处理一次。同一实例先取得忙锁，重读 job 字节后复用原 intent/源摘要/空输出/写后回读流程；结果未知停止整个消费者，不通过新 ID 或修改 job 触发自动重试。`result-saved` 只说明结果文件保存，须检查 `core_result.receipt.state`；`blocked` 或 `unknown` 不能当摄取成功。`worker-status.json` 是可更新的非权威控制状态，ready 每 30 秒最多刷新一次；不是身份、唯一消费者或工程验证证明。状态写入本身失败时，连失败诊断落盘也不能保证。
+
+构建后，在仓库根的无 profile PowerShell 加载环境，再准备源副本：
+
+```powershell
+. ./scripts/project-env.ps1
+npm run build --prefix adapters/jlceda
+node adapters/jlceda/eext-intake/build.mjs
+node adapters/jlceda/build/source-intake-background-cli.js prepare --request '<原已准备请求的完整D盘路径>'
+```
+
+prepare 只生成固定 jobs 子目录的来源副本、重写 `run_root` 的请求及 `prepared-job.json`，保留原 `run_id` 和输入摘要；它不创建 `job.json`，不调用 EDA，也不会清除既有/部分准备。准备成功不是旧 0.1 摄取已终止的证据。
+
+**首次更新与加载仍是明确前置步骤。** 通过官方扩展机制实际加载 0.2.0，保留用户真实授予的外部交互权限；先确认旧 0.1 文件选择动作已结束、没有未决摄取，而且只有一个消费者。禁止靠修改权限存储、UUID 或强杀未知写入完成该步骤。当前已安装的 0.1.0 不会因代码构建自动升级。
+
+确认上述条件后，读取新鲜 `worker-status.json` 的 `worker_session_id`，才可显式投递：
+
+```powershell
+node adapters/jlceda/build/source-intake-background-cli.js submit --prepared 'D:\eda-agent-source-intake\jobs\<job_id>\prepared-job.json' --worker-session '<实际新鲜session>' --confirm-single-consumer-and-no-pending-legacy
+```
+
+该声明来自 CLI 调用方，不代表独立人工签核。CLI 重新验证输入、空目录和 worker 状态，通过 staging + fsync + 原子硬链接不覆盖发布完整 job；不支持硬链接则拒绝，不退回可覆盖 rename。硬链接发布后的 staging 清理失败会保留 `published:true` 与诊断，不能重投。提交仅表示字节已投递，是否执行与工程结果必须另外回读。
+
+同权限本地进程可投递或替换整个槽，摘要不认证提交者。浏览器文件 API 没有原子消费锁，两个 worker 可能竞争；单实例内存锁和状态文件不能证明唯一消费者。故此入口是固定来源摄取候选，不是可信授权队列、通用 RPC、任意 JS 入口或目标迁移许可。原始 intent、请求、归档及结果属于私有证据，不能随扩展包公开。
+
 ## 请求和实际动作
 
 菜单 `AI 来源摄取 → 选择请求并摄取` 对应无参数导出 `intakeSource()`。用户先在隔离客户端手动安装扩展，并按官方设置授权外部交互。菜单立即通过官方 `openReadFilePathDialog('.json',false)` 选择请求路径；仅接受规范词法 D 盘路径。请求必须是 `<run_root>\intake-request.json`，严格 UTF-8、无 BOM/重复成员，最多 8192 字节，只允许以下字段：

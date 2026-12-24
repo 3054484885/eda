@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-BACKGROUND-SOURCE-INTAKE",
+  "title": "无文件选择器的来源单槽消费者与准备投递分离",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "针对用户需要正常使用电脑、要求 Agent 自行后台操作的实际缺口，扩展自有来源摄取 .eext 为 0.2.0 候选。仅固定来源摄取与候选证据，不增加通用 RPC、任意 JS 或目标写入；尚未在现有 0.1.0 窗口更新加载或执行后台摄取。",
+  "work_completed": [
+    "架构代理核对官方 timer、启动激活及参考扩展固定提交；QA/EDA 代理负责浏览器侧 core/worker 与测试，架构代理负责独立 CLI 测试，root 负责受限 Node 控制器、包构建集成、实际准备及发布，审查代理只读复核。所有所有权互斥，没有操作现有 EDA 界面。",
+    "0.2.0 保留手动菜单，并增加不调用文件选择器或信息框的来源入口。固定 D:\\eda-agent-source-intake 下 job 只接受五字段；精确请求路径、原始字节 SHA、run_id/run_root 绑定后复用既有 intent、源摘要、空输出和写后读回，不接受代码、方法、UUID 或任意输入输出覆盖。",
+    "后台消费者通过官方 onStartupFinished/activate 和 sys_Timer 激活；首个 await 前取得忙锁，观察到的 job 会话内只处理一次，unknown 停整个消费者。ready 由既有轮询每 30 秒最多刷新一次；失败能写时保留 job ID/原 SHA/错误，状态写入自身失败不递归。",
+    "CLI 使用固定已构建 IIFE 的同一协议解析器，输入数据不进入 VM 执行。prepare 只准备来源副本、派生请求与 prepared-job；submit 是单独显式动作，要求匹配的新鲜 worker-session 及调用方单消费者/旧动作已结束的声明，再以 staging+fsync+硬链接不覆盖发布完整 job。提交不等于执行成功。",
+    "root 对既有真实 OpenBattery 请求执行 prepare-only，保留相同 run_id 与来源摘要，生成固定 jobs 子目录的来源副本和派生请求；job.json/result.json/worker-status.json 均不存在，原运行的输出与回执仍为空。没有安装、激活新版或投递业务任务。",
+    "当前唯一分发路径更新为 0.2.0，8437 字节，SHA256 2647d6a306e934ae02015f3fbb3c7604a7917e3427be179db968fd21400206a0；包内仍只有 extension.json 和 dist/index.js。历史版本保留在 Git，没有新增带日期的包副本或模型/daemon。"
+  ],
+  "problems": [
+    "0.1.0 来源入口依赖原生选择器；当前工具不能恢复最小化窗口，导致已获用户授权后仍反复要求用户代点。该缺口属于接入设计，不是用户未授权。",
+    "初版 ready 只写一次但 CLI 拒绝超过 120 秒的观察，会让健康空闲 worker 无法提交；初版 catch 只停 timer，可能留下旧 ready/busy 且没有绑定 job 的诊断。两项均被独立 AI 审查指出。",
+    "固定文件槽没有生产者认证；官方浏览器文件 API 没有原子消费锁，多个 worker 仍可能竞争。状态新鲜度与内存锁都不能证明只有一个消费者，也不能处置旧版未决选择动作。",
+    "已有 0.1.0 不会因源码或新包产生而自动升级。首次官方更新、加载及真实后台/最小化行为仍未验证；官方导入 API 自身是否始终静默也未实测。"
+  ],
+  "solutions": [
+    "采用受限单槽数据入口，准备与提交分离；本轮只准备、不投递，保留当前运行与原请求。新版初次安装/加载和消费者准入单独验收，不用替身、摘要或旧版授权观察替代。",
+    "加入有界低频 ready 心跳以及一次性结构化失败诊断；导入或结果保存尝试后失败标 unknown 并停，超时/晚返回不升级，不重写失败结果或再次调用 API。审查复核后未发现新的实质问题。",
+    "Node 端原子发布不覆盖，硬链接不支持即拒绝；发布已成功但 staging 清理失败返回 published:true 和诊断，不诱导重投。浏览器消费仍保留 precheck-only/无 canonical 与原子认领的限制。",
+    "只维护当前包、协议、可继承命令和本节点反馈；源工程、prepared job、状态与测试原始日志留在私有 D 盘，不随 GitHub 发布。"
+  ],
+  "next_goals": [
+    "通过官方机制实际更新并加载 0.2.0，核对准确 UUID/版本及真实外部交互授权。确认旧 0.1 选择动作结束且没有未决摄取、只有一个消费者，再读取新鲜 worker session；不能直接强杀或伪造准入。",
+    "满足准入后才显式 submit 这份已准备任务，检查原始 job/result、intent、API 返回和完整工程文件。任何未知都保留现场，不换 job ID、改字节或另建 run 绕过。",
+    "对真实完整 EPRJ3 建立快照并 index/doctor，继续原 M4.1-A1 的来源修订、逐脚逐网/焊盘、独立新进程和 DRC 验收；未满足 A1 前不进行目标迁移。"
+  ],
+  "validation": [
+    "官方参考为 easyeda/eext-run-api-gateway 固定提交 471e412815c881f2abbb8f0268d29c79b1925803 的启动激活/官方 timer 用法；本机公开类型 0.3.101.420b48f4 的 53341/53371 行与实现核对。这里只借鉴公开激活合同，未复制通用 evaluator 或开放内部桥接。",
+    "扩展专项 93/93、CLI 专项 36/36 通过；root npm test --prefix adapters/jlceda 全量实际通过 1126/1126，0 fail/skip，115696.0654 ms，退出码 0。覆盖协议重复/BOM/身份、无对话框路线、并发、换 job、unknown、超时/晚返回、heartbeat、诊断、prepare-only、就绪/旧结果门禁、输入晚变更及真实硬链接不覆盖。",
+    "root python -m unittest discover -s tests -v 实际运行 814 项，811 通过、3 skipped、0 fail，386.444 秒，退出码 0；跳过项为两项符号链接权限与真实 ngspice47 不可用。模型传输失败输出属于既有反例测试，不是本次真实模型调用。",
+    "实际 prepare 返回 prepared-not-submitted；原请求 SHA 92aa9da30fab3686d335b64f9d73f18c29bb82803ccdaba9cfdf731edd1f090d，派生请求 SHA ea796f92e155bed203717ce686988d0cebbaa49fe176b0093bc0abcc4ac09d55，保留 run_id 614a0cc9-d4d2-47c4-ba79-4b3587bfb671。准备归档 SHA 仍为 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e，空输出/回执检查通过；没有可消费 job，没有官方导入调用。",
+    "当前包 8437 字节、两成员 703/26351 字节，构建 staging 已清除。真实 CLI 测试在 D 临时夹具内映射槽路径，不访问生产槽，finally 清理各自夹具；真实准备保留待用，不作为垃圾删除。",
+    "stage_feedback.py render/check 与 git diff --check 在发布前实际执行；公开范围仅实现、测试、协议/来源说明、当前分发包、状态入口与本节点反馈，不包含原件、prepared job、原始测试/运行日志或旧未提交 CLI 审计。push 后核对精确远端提交；没有新增 GitHub Actions 成功声明。"
+  ],
+  "remaining_limits": [
+    "0.2.0 的真实安装、加载、后台消费和官方来源 API 尚未执行。没有当前宿主最小化运行、完全静默或后台工程成功证据。",
+    "worker-status 是非权威控制观察；生产者认证=false、唯一消费原子锁=unsupported。调用方准入声明不是独立人工签核，AI 审查也不是工程验证。",
+    "固定单槽不提供多作业调度、自动清空或未知任务恢复。状态写失败可能无法持久化诊断；已有原始 job、intent 和部分结果必须人工/独立工具核对后再决定。",
+    "M4.1 和 A1 未完成，无目标工程写入、物理 pin-pad 或 DRC 验收，无 AI 准确率/论文效果/工业认证、99% 删码或 1000 倍业务性能证据。",
+    "此前被自动审批拒绝的缓存、Freefall 克隆及异机清理仍未解决，本轮不重试或绕过，也不宣称这些清理成功。"
+  ],
+  "research_basis": [
+    "本节点是受限宿主接入与失败证据的工程实现；DocEDA 的分层证据原则启发区分请求、控制状态、原始回执和工程验证，但不证明后台正确性。没有运行新的模型、检索评测或论文复现实验。",
+    "公开激活依据：https://github.com/easyeda/eext-run-api-gateway/blob/471e412815c881f2abbb8f0268d29c79b1925803/extension.json#L35 及 https://github.com/easyeda/eext-run-api-gateway/blob/471e412815c881f2abbb8f0268d29c79b1925803/src/index.ts#L126 。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-intake/README.md",
+    "adapters/jlceda/eext-intake/src/index.ts",
+    "adapters/jlceda/eext-intake/provenance.json",
+    "adapters/jlceda/src/source-intake-background-cli.ts",
+    "adapters/jlceda/test/eext-intake.test.mjs",
+    "adapters/jlceda/test/source-intake-background-cli.test.mjs",
+    "distributions/eda-source-intake/build-receipt.json",
+    ".runtime/background-source-intake-validation/preparation.json",
+    ".runtime/background-source-intake-validation/typescript-tests.log",
+    ".runtime/background-source-intake-validation/python-tests.log"
+  ]
+}
