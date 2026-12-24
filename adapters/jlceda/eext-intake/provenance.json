@@ -11,5 +11,36 @@
   "sandbox_hash_compatibility": {"real_runtime_crypto":"randomUUID/getRandomValues without subtle","implementation":"Pinned js-sha256 0.11.1 browser adapter","provenance":"third_party/js-sha256/provenance.json","algorithm_modified":false,"license_included_in_bundle":true,"validation":"Node SHA-256 oracle across binary/padding/1 MiB input boundaries; default VM now models actual crypto shape rather than WebCrypto."},
   "background_transport_contract": {"root":"First canonical lexical D: root returned by public getProjectsPaths + fixed \\.ai-intake-v2 suffix; no legacy-root fallback","job":"job.json","result":"result.json","control_status":"worker-status.json","request_path":"jobs/<job_id>/intake-request.json","producer_authentication":false,"atomic_consumer_claim":"unsupported","desktop_dialogs":"none in the background route; manual compatibility menu remains separate","job_submission":"Separate explicit Node CLI; preparation never submits or invokes a host.","job_kind":"eda-source-intake-job-v2","version":"v2","project_root_discovery":{"public_api":"SYS_FileSystem.getProjectsPaths","public_type_lines":[49759,49769],"public_reference":"https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filesystem.html","root_pinned_per_module":true,"cli_explicit_project_root":true,"status_result_slot_root":true,"known_derived_path_max_utf16":250,"project_root_max_utf16":129}},
   "limits": ["No Node or private main-process API in the extension.","Official filesystem APIs expose no canonical/reparse identity or exclusive-create guarantee.","saveFile returns void, so a save dialog cannot prove a D: evidence path.","User manually grants official external-interaction permission.","A local writable slot and its hashes do not authenticate a producer or establish a unique consumer.","Building a package does not update or load the installed extension. 0.3.0 ready/job consumption was observed, ending blocked before intent/import on File.name compatibility. 0.3.1 execution remains unverified."],
-  "filesystem_file_name_contract": {"runtime":"4.1.128","public_reader":"SYS_FileSystem.readFileFromFileSystem","implementation_observation":"api.js kc offset475055 splits on consecutive slash+backslash; no offset475635 uses the unnormalized full input path as File name. A basename return is not guaranteed.","identity":"Fixed lexical request-derived path plus exact length and SHA-256 of observed bytes; returned File.name is metadata only.","import_file":"A new browser File named source.epro2 wraps the verified bytes; no input is executed."}
+  "filesystem_file_name_contract": {"runtime":"4.1.128","public_reader":"SYS_FileSystem.readFileFromFileSystem","implementation_observation":"api.js kc offset475055 splits on consecutive slash+backslash; no offset475635 uses the unnormalized full input path as File name. A basename return is not guaranteed.","identity":"Fixed lexical request-derived path plus exact length and SHA-256 of observed bytes; returned File.name is metadata only.","import_file":"A new browser File named source.epro2 wraps the verified bytes; no input is executed."},
+  "source_readback_contract": {
+    "extension_version": "0.4.0",
+    "implementation": "src/source-readback.ts",
+    "request": "Fixed nine-field readback-request.json; operation capture or save-close; no arbitrary code or path actions",
+    "initial_context": "Exact source page must already be active via official UI; project/page/tab rechecked around captures; no openProject/openDocument dependency",
+    "methods": [
+      "DMT_Project.getCurrentProjectInfo",
+      "DMT_SelectControl.getCurrentDocumentInfo",
+      "SCH_Document.waitForAllDocsConsistent",
+      "SCH_Document.save",
+      "SCH_SourceDocument.waitForPersistReady",
+      "SCH_SourceDocument.getPersistState",
+      "SCH_Netlist.getNetlist",
+      "SYS_FileManager.getDocumentSource",
+      "SYS_FileManager.getProjectFileByProjectUuid",
+      "DMT_EditorControl.getSplitScreenTree",
+      "DMT_EditorControl.closeDocument"
+    ],
+    "identity": "Prior successful intake receipt, unique inventory EPRJ3, current manifest byte hash, and sampled official context. Legacy 0.3.1 retained nested rows require exact matching flat metadata; contradictions reject.",
+    "budgets": {
+      "source_bytes": 8388608,
+      "enet_bytes": 4194304,
+      "epro2_bytes": 4194304,
+      "receipt_bytes": 65536,
+      "per_call_ms": 15000,
+      "overall_ms": 180000
+    },
+    "lifecycle": "deactivate invalidates pending readbacks; timeout/ambiguous writes block late actions and automatic retry; issued host calls cannot be cancelled",
+    "evidence_state": "candidate; page-scoped ENET, revision authority, independent fresh process, pin-pad and engineering correctness remain unverified",
+    "real_040_execution_verified": false
+  }
 }

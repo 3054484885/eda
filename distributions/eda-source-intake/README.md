@@ -1,9 +1,9 @@
-# 来源摄取扩展候选包
+# 来源摄取与回读扩展候选包
 
-当前唯一分发包为 [eda-source-intake.eext](eda-source-intake.eext)，版本 `0.3.1`，14033 字节，SHA-256 `76bfd705c20bc4301a2fca90f8dc2f4d0be76e43469e8f3cf7845c47e39e9002`。包内仅 manifest 与浏览器 JS，包含固定 js-sha256 及完整 MIT；不含工程、请求、模型或私有路径。历史版本从 Git 查询，不复制多版本目录。
+当前仅保留 [eda-source-intake.eext](eda-source-intake.eext)，版本 `0.4.0`，19690 字节，SHA-256 `5d5a4699a868f1230b9a172f5f6d975a8b85df7e047e1f871153f3cabd52d67c`。历史版本从 Git 查询，不复制多版本目录。包只含 manifest、浏览器 JS 和固定摘要依赖的 MIT 许可，不含工程、请求、模型或私有路径。
 
-0.3.0 已在真实宿主出现 ready 并消费一次任务，结果在 intent/导入之前因官方 File.name 返回完整路径而 blocked。0.3.1 修正名称包装：固定路径、实际长度和摘要仍须一致，导入 File 使用已验证原字节和规范名称。独立修正的窗口启动器不再把自建观察编号冒充官方 CLI session；它仍接受宿主原有权限与目录检查。
+0.3.1 已真实完成 OpenBattery 官方导入及5文件完整来源快照，见[实际摄取记录](../../docs/progress/2026-12-24-M4.1-A-OFFICIAL-INTAKE-SUCCESS.md)。0.4.0 在同一扩展中增加固定来源源码/ENET/EPRO2 回读，以及受限保存、持久化屏障和关闭标签证据；已构建和替身测试不表示本机0.4已加载或实际执行。
 
-0.3.1 尚未现场加载或导入。旧 result 保持终态，不删除、换 run_id 或自动重投。仅已独立确认未尝试 intent/导入、目录仍空、旧消费者已停的前置失败，才可制定显式恢复；unknown 必须保留现场。用户按官方机制更新，外部交互权限由用户真实授予。
+旧 job/result 与摄取 intent 保留，不删除、换 run_id 或重新导入。回读使用独立 readback_id 和预备空目录，来源页须先在官方界面激活。安装仍走官方机制，外部交互权限由用户授予；不修改权限存储或扩展 UUID。
 
-源码、完整合同、CLI 与已知限制见 [扩展说明](../../adapters/jlceda/eext-intake/README.md)。构建摘要见 [build-receipt.json](build-receipt.json)。本包仍为候选，完整 M4.1/A1、来源修订、独立重开、pin-net/pin-pad 与 DRC 尚未完成。
+源码、合同和限制见[扩展说明](../../adapters/jlceda/eext-intake/README.md)，构建摘要见[build-receipt.json](build-receipt.json)。结果仍为 candidate；完整 M4.1/A1、独立新鲜进程、pin-net/pin-pad 与 DRC 未完成。

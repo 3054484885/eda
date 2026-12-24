@@ -124,7 +124,7 @@ for(const options of [{projectRoots:[]},{projectRoots:{}},{projectRoots:['C:\\pr
 test('background queries the official project root once and only touches its derived slot',async()=>{
   const h=harness({background:true});h.poll();await until(()=>h.files.has(statusPath));await tick();
   h.poll();await tick();assert.equal(h.calls.projectQueries.length,1);
-  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.3.1');
+  const state=JSON.parse(await h.files.get(statusPath).text());assert.equal(state.slot_root,backgroundRoot);assert.equal(state.extension_version,'0.4.0');
   for(const value of [...h.calls.exists,...h.calls.reads,...h.calls.saves])assert.ok(value===backgroundRoot||value.startsWith(backgroundRoot+'\\'),value);
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify({...jobFor(h),kind:'eda-source-intake-job'}),backgroundRoot));
   assert.throws(()=>h.ext.parseBackgroundJob(JSON.stringify(jobFor(h)),'D:\\other\\.ai-intake-v2'));

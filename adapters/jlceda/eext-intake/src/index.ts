@@ -18,9 +18,11 @@ interface IntakeApi {
 declare const eda:IntakeApi;
 /** Build-local adapter backed by the pinned, licensed js-sha256 browser implementation. */
 declare function sourceIntakeSha256(bytes:Uint8Array):string;
+/** Fixed build-local browser module; never loaded from request data. */
+declare const sourceReadbackModule:typeof import('./source-readback');
 interface IntakeRequest {schema_version:1;kind:'eda-source-intake-request';operation:'offline-source-intake';run_id:string;run_root:string;archive_sha256:string;archive_bytes:number}
 const REQUEST_KEYS=['schema_version','kind','operation','run_id','run_root','archive_sha256','archive_bytes'];
-const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.3.1';
+const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.4.0';
 const SLOT_SUFFIX='\\.ai-intake-v2';
 let workerRoot:string|undefined;
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(value);
@@ -28,6 +30,7 @@ const sha256=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9
 interface BackgroundJob {schema_version:1;kind:'eda-source-intake-job-v2';job_id:string;request_path:string;exact_request_sha256:string}
 let active=false;
 let outcomeUnknown=false;
+let readbackGeneration=0;
 let workerTimedOut=false;
 const object=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function fail(message:string):never {throw Error(message);}
@@ -254,6 +257,30 @@ export function intakeSourceAtPath(requestPath:string,expectedRequestSha256:stri
   return runIntake({background:true,requestPath,expectedRequestSha256,expectedRunId});
 }
 
+const readbackHelpers=(generation=readbackGeneration)=>({lexicalDPath,parseFlat,digest,fileBytes,checkedListing,
+  guard:()=>{if(generation!==readbackGeneration){outcomeUnknown=true;fail('扩展已停用，回读结果未知，禁止迟到动作');}
+    if(outcomeUnknown)fail('已有未知结果，禁止继续回读动作');}});
+export function parseSourceReadbackRequest(text:string,slotRoot:string){
+  return sourceReadbackModule.parseSourceReadbackRequest(text,slotRoot,readbackHelpers());
+}
+/** Fixed source-only action; the caller must activate the exact source page first. */
+export async function readbackSource():Promise<unknown>{
+  if(active||workerBusy||outcomeUnknown)return {state:'blocked',reason:'已有动作或未知结果，禁止并发回读',engineering_verified:false};
+  active=true;
+  const helpers=readbackHelpers();
+  try{
+    const root=await workerBounded(backgroundRoot);
+    helpers.guard();
+    const result=await sourceReadbackModule.runSourceReadback(eda as unknown as import('./source-readback').SourceReadbackApi,root,helpers);
+    if(result.outcome_unknown)outcomeUnknown=true;
+    if(outcomeUnknown)return result;
+    try{eda.sys_Dialog.showInformationMessage('来源回读状态：'+String(result.state)+'。'+
+      (result.receipt_saved?'回执已写入并读回。':'回执未确认保存，请保留现场。')+' 仍为候选，不是工程验证。','AI 来源回读（候选）','知道了');}catch{/* preserve returned evidence */}
+    return result;
+  }catch(error){return {state:outcomeUnknown?'unknown':'blocked',error:(error instanceof Error?error.message:String(error)).slice(0,1024),engineering_verified:false};}
+  finally{if(!outcomeUnknown)active=false;}
+}
+
 let workerStarted=false,workerBusy=false,workerObserved=false,workerGeneration=0,workerStatus='';
 let pinnedJobSha:string|undefined;
 let workerSession='',workerStartedAt='';
@@ -342,5 +369,5 @@ export function startBackgroundWorker():void{
   catch{stopWorker();}
 }
 export function activate():void{startBackgroundWorker();}
-export function deactivate():void{stopWorker();}
+export function deactivate():void{readbackGeneration++;stopWorker();}
 if(typeof eda!=='undefined'&&eda.sys_Timer)startBackgroundWorker();

@@ -4,6 +4,14 @@
 
 这是自有 `.eext` 源码，仅执行一次来源 EPRO2 → 空隔离目录的官方离线 EPRJ3 导入。它不迁移模块、不执行输入代码、不启动 daemon、不修改宿主权限或 UUID、不连接现有私有桥接。未完成真实扩展安装/API 动作验证前不能称已接通。
 
+## 0.4 固定来源回读与保存关闭
+
+0.4.0 新增“来源回读与保存（固定请求）”菜单，复用现有项目根槽，消费 `<slot>\readback-request.json`。它不重新摄取工程。请求的唯一权威类型见 `src/source-readback.ts` 的 `SourceReadbackRequest`；仅允许 `capture` 或 `save-close`。调用方准备新的空 `<slot>\readbacks\<readback_id>`，绑定原成功摄取 `run_id`、清单中的唯一 EPRJ3 路径、返回的工程 UUID、目标页 UUID 和当前 manifest SHA-256。原摄取回执不改写；0.3.1 目录嵌套与平铺重复表示只在全部对应元数据一致时兼容，真正重复/缺项/冲突仍拒绝。
+
+先通过官方界面激活确切来源页。模块不会以未经验证的离线 `openProject(uuid)` 猜测目录或依赖私有路径接口。初始工程/页/标签不符时在 intent 前阻止；通过后写入并读回 intent，在每个关键导出前后重查身份。`capture` 只捕获当前源码、JLCEDA ENET 和 EPRO2；`save-close` 先要求 save 明确 true、persist barrier 排空、文件夹持久化状态无 pendingManifest/pendingDocs，再捕获并用完整分屏树证明该标签关闭。关闭最后页后不再要求 currentProject 存在。
+
+原始三份工件分别写入并逐字节读回摘要；源码预算8MiB，ENET/EPRO2各4MiB，回执64KiB，每调用15秒/总180秒。超时、写入不明、停用期间晚返回都停止后续动作，禁止自动重试；已发出的宿主调用不能撤销。现有目录/intent不清除复用。单槽与哈希不是提交者认证、原子独占或修订权威。源码是原始不透明字节，身份依赖前后官方上下文采样；ENET page_scope 与 revision 保留 unknown，全部结果仅 candidate。构建及替身测试不代表本机0.4已安装或实际执行。
+
 ## 0.3 后台入口
 
 0.3.1 保留原手动菜单与由官方 `onStartupFinished` / `activate`、`sys_Timer` 启动的固定单槽消费者，另提供“启动后台摄取”菜单。后台路线及这个启动菜单不调用文件选择器或信息对话框，不接入模型或网络。官方导入 API 自身是否始终无弹窗、最小化宿主中的实际激活与运行，仍需真实安装后的实验；不能从替身测试推断。
