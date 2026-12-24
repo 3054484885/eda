@@ -127,6 +127,7 @@ export async function serveOwnedExtensionUi(input: UiDependencies, report = newU
     ...(input.profileReuse ? {parent_observation: input.profileReuse, previous_exit: 'unknown', fresh_process: true, source_fresh_process_verified: false} : {})});
   configureOfflineSchemes(app, protocol);
   let host: Host | undefined, ownedHost = false, win: Window | undefined, primary: unknown;
+  let ownedWindowId: number | undefined, ownedContents: Contents | undefined, ownedRendererId: number | undefined;
   let sessionListener: Listener | undefined, windowListener: Listener | undefined, goneListener: Listener | undefined;
   let closedListener: Listener | undefined, beforeQuitListener: Listener | undefined;
   const keepAlive: Listener = () => {};
@@ -157,13 +158,14 @@ export async function serveOwnedExtensionUi(input: UiDependencies, report = newU
       throw Error('Expected fixed offline client editor origin');
     win = new input.BrowserWindow({show: true, width: 1280, height: 850, webPreferences: host.editorWebPreferences()});
     const window = win, sessionId = crypto.randomUUID(), wc = window.webContents;
+    ownedWindowId = window.id; ownedContents = wc; ownedRendererId = wc.id;
     const profile = host.globalRuntimeProfile;
-    report.window_id = window.id; report.renderer_id = wc.id; report.session_id = sessionId; report.start_url = url;
-    sessionListener = event => {event.returnValue = event.sender?.id === wc.id ? sessionId : null;};
-    windowListener = event => {event.returnValue = event.sender?.id === wc.id ? window.id : null;};
+    report.window_id = ownedWindowId; report.renderer_id = ownedRendererId; report.session_id = sessionId; report.start_url = url;
+    sessionListener = event => {event.returnValue = event.sender?.id === ownedRendererId ? sessionId : null;};
+    windowListener = event => {event.returnValue = event.sender?.id === ownedRendererId ? ownedWindowId : null;};
     ipcMain.on('getWinId', windowListener); ipcMain.on('getSessionId', sessionListener);
-    profile.globalWindowsMap[window.id] = host.createWindowProfileItem({win: window, initLanguage: 'zh-cn', initURL: url});
-    profile.globalActiveWindowId = window.id;
+    profile.globalWindowsMap[ownedWindowId] = host.createWindowProfileItem({win: window, initLanguage: 'zh-cn', initURL: url});
+    profile.globalActiveWindowId = ownedWindowId;
     let resolveClosed!: () => void, rejectGone!: (error: Error) => void;
     const closed = new Promise<void>(resolve => {resolveClosed = resolve;});
     const gone = new Promise<never>((_, reject) => {rejectGone = reject;});
@@ -185,16 +187,25 @@ export async function serveOwnedExtensionUi(input: UiDependencies, report = newU
     report.state = 'window-closed';
   } catch (error) {primary = error; report.state = 'failed'; report.error = errorText(error);}
   finally {
-    if (beforeQuitListener) app.removeListener('before-quit', beforeQuitListener);
-    if (windowListener) ipcMain.removeListener('getWinId', windowListener);
-    if (sessionListener) ipcMain.removeListener('getSessionId', sessionListener);
+    const cleanupErrors: {step: string; error: string}[] = [];
+    const cleanup = (step: string, action: () => void) => {
+      try {action();} catch (error) {
+        cleanupErrors.push({step, error: errorText(error)}); primary ??= error;
+        report.error ??= errorText(error); report.state = 'failed';
+      }
+    };
+    if (beforeQuitListener) cleanup('before-quit-listener', () => {app.removeListener('before-quit', beforeQuitListener!);});
+    if (windowListener) cleanup('window-ipc-listener', () => {ipcMain.removeListener('getWinId', windowListener!);});
+    if (sessionListener) cleanup('session-ipc-listener', () => {ipcMain.removeListener('getSessionId', sessionListener!);});
     if (win) {
-      if (goneListener) win.webContents.removeListener('render-process-gone', goneListener);
-      if (closedListener) win.removeListener('closed', closedListener);
-      if (!win.isDestroyed()) win.destroy();
-      if (host) {
-        delete host.globalRuntimeProfile.globalWindowsMap[win.id];
-        if (host.globalRuntimeProfile.globalActiveWindowId === win.id) host.globalRuntimeProfile.globalActiveWindowId = null;
+      if (goneListener && ownedContents) cleanup('renderer-listener', () => {ownedContents!.removeListener('render-process-gone', goneListener!);});
+      if (closedListener) cleanup('closed-listener', () => {win!.removeListener('closed', closedListener!);});
+      cleanup('window-destroy', () => {if (!win!.isDestroyed()) win!.destroy();});
+      if (host && ownedWindowId !== undefined) {
+        cleanup('window-registry', () => {delete host!.globalRuntimeProfile.globalWindowsMap[ownedWindowId!];});
+        cleanup('active-window-registry', () => {
+          if (host!.globalRuntimeProfile.globalActiveWindowId === ownedWindowId) host!.globalRuntimeProfile.globalActiveWindowId = null;
+        });
       }
     }
     if (host && ownedHost) {
@@ -202,7 +213,8 @@ export async function serveOwnedExtensionUi(input: UiDependencies, report = newU
         if (report.active_after_dispose !== false) throw Error('Host remained active after dispose');}
       catch (error) {report.dispose_error = errorText(error); primary ??= error; report.state = 'failed';}
     }
-    app.removeListener('window-all-closed', keepAlive);
+    cleanup('keepalive-listener', () => {app.removeListener('window-all-closed', keepAlive);});
+    if (cleanupErrors.length) report.cleanup_errors = cleanupErrors;
   }
   report.finished_at = new Date().toISOString();
   if (primary) throw primary;

@@ -32,6 +32,8 @@ Windows 原生文件选择器可能独立解析隔离 `USERPROFILE\Desktop`，�
 
 关闭或失败后移除本入口的 IPC、窗口和注册项，等待 `dispose` 并确认宿主 inactive，最后才退出应用。初始化/关闭失败保留 `failed` 和具体错误；没有自动重试。
 
+窗口和 renderer 的 ID、contents 在创建后立即缓存，正常 `closed` 后不再读取可能已销毁的原生 getter。每项清理分别捕获错误并保留 `cleanup_errors`，任何前序清理失败也必须继续尝试 `host.dispose()`；原始操作、清理及 dispose 失败不被互相覆盖。此处修复来自一次真实关闭后退出 95 的反例，不能将该历史失败重新标为成功。
+
 启动器在 spawn 前独占预留 `launch.json` 文件，spawn 后先绑定子进程 error/close 监听，再写入并 fsync。即使记录写入失败，也持续监督已启动窗口直到用户关闭；只在 close 后记录最终失败及退出观察，不自动重启或终止窗口。空/部分 launch 文件不是成功回执。
 
 ## 输出与判断

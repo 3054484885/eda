@@ -32,7 +32,10 @@ function fixture(options = {}) {
     host[key] = path.join(root, 'documents', key);
   if (options.escapedHost) host.APP_WEB_DB = 'C:\\outside\\web.db';
   class FakeWindow extends EventEmitter {
-    constructor(config) {super(); this.id = 8; this.webContents = Object.assign(new EventEmitter(), {id: 9});
+    constructor(config) {super(); this.contents = Object.assign(new EventEmitter(), {id: 9});
+      Object.defineProperty(this, 'id', {get: () => {if (options.destroyedGetters && this.destroyed) throw Error('Object has been destroyed'); return 8;}});
+      Object.defineProperty(this, 'webContents', {get: () => {if (options.destroyedGetters && this.destroyed) throw Error('Object has been destroyed'); return this.contents;}});
+      if (options.cleanupError) this.contents.removeListener = () => {throw Error('renderer listener cleanup failure');};
       this.destroyed = false; f.window = this; f.windowOptions = config; f.created++;}
     async loadURL(url) {f.loadedUrl = url; if (options.loadError) throw Error('load failure');
       if (options.loadNever) await new Promise(() => {});}
@@ -276,6 +279,34 @@ test('renderer crash remains failed; normal app quit is deferred until user-wind
         assert.equal(prevented, true); assert.equal(f.report.state, 'closed-and-disposed');}
       assert.equal(f.disposed, 1); assert.equal(f.window.isDestroyed(), true); assert.equal(f.quits, 0);
     } finally {f.cleanup();}
+  }
+});
+
+test('normal native close tolerates destroyed Electron property getters by using cached IDs and contents', {skip: !windows}, async () => {
+  const f=fixture({destroyedGetters:true});
+  try {
+    const serving=serveOwnedExtensionUi(f.input,f.report);await turn();f.window.close();
+    assert.throws(()=>f.window.id,/Object has been destroyed/);assert.throws(()=>f.window.webContents,/Object has been destroyed/);
+    await serving;assert.equal(f.report.state,'closed-and-disposed');assert.equal(f.report.active_after_dispose,false);
+    assert.equal(f.disposed,1);assert.deepEqual(f.host.globalRuntimeProfile.globalWindowsMap,{});
+    assert.equal(f.host.globalRuntimeProfile.globalActiveWindowId,null);assert.equal(f.report.cleanup_errors,undefined);
+  }finally{f.cleanup();}
+});
+
+test('cleanup failure cannot skip host disposal or hide the original operation failure', {skip: !windows}, async () => {
+  for(const loadError of [false,true]) {
+    const f=fixture({destroyedGetters:true,cleanupError:true,loadError});
+    try {
+      const serving=serveOwnedExtensionUi(f.input,f.report);
+      const failed=assert.rejects(serving,loadError?/load failure/:/renderer listener cleanup failure/);
+      if(!loadError){await turn();f.window.close();}await failed;
+      assert.equal(f.disposed,1);assert.equal(f.report.active_after_dispose,false);assert.equal(f.report.state,'failed');
+      assert.equal(f.report.error,loadError?'load failure':'renderer listener cleanup failure');
+      assert.deepEqual(f.report.cleanup_errors,[{step:'renderer-listener',error:'renderer listener cleanup failure'}]);
+      assert.deepEqual(f.host.globalRuntimeProfile.globalWindowsMap,{});assert.equal(f.host.globalRuntimeProfile.globalActiveWindowId,null);
+      assert.equal(f.ipcMain.listenerCount('getWinId'),0);assert.equal(f.ipcMain.listenerCount('getSessionId'),0);
+      assert.equal(f.app.listenerCount('window-all-closed'),0);
+    }finally{f.cleanup();}
   }
 });
 
