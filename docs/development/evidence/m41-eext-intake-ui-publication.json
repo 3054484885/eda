@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-N1B-4E-EEXT-INTAKE-UI",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "implementation_commit": "dbb7bcf1cf9305355f3afe680333cf8532488874",
+  "observed_remote_head": "dbb7bcf1cf9305355f3afe680333cf8532488874",
+  "verification": "Successful git push, exact-branch git ls-remote equality, and identical local distribution/build SHA-256.",
+  "local_validation": {
+    "adapter": {"tests": 1061, "passed": 1061, "failed": 0, "skipped": 0, "milliseconds": 114938.7727, "exit_code": 0},
+    "python": {"tests": 814, "passed": 811, "failed": 0, "skipped": 3, "seconds": 396.196, "exit_code": 0},
+    "extension_targeted": {"passed": 66, "failed": 0},
+    "ui_targeted": {"passed": 11, "failed": 0},
+    "stage_feedback": {"reports": 326, "structural_check": "passed"}
+  },
+  "distribution": {
+    "path": "distributions/eda-source-intake/eda-source-intake.eext",
+    "version": "0.1.0", "bytes": 6141,
+    "sha256": "481e6536c753e2a8a9b02b5bb083ba6155686348b0b74dc6e622b010a6203fc2",
+    "members": ["extension.json", "dist/index.js"],
+    "compiler": "TypeScript 5.9.3", "official_sdk_build": false,
+    "upstream_commit_pin": "6dd790c92482968f6431709fad80da6cc01b0b07"
+  },
+  "real_ui_observation": {
+    "new_visible_hosts": 1, "product_version": "4.1.128", "mode": "OFFLINE",
+    "ready_receipt_present": true, "configured_os_electron_business_paths": "dedicated-D-run",
+    "extension_manager_visible": true, "file_picker_opened": true,
+    "extension_installation": "awaiting-manual-action", "external_interaction_permission": "awaiting-manual-action",
+    "source_import": "not-run", "process_exit": "not-run-window-retained",
+    "full_d_drive_isolation_proven": false, "engineering_verified": false
+  },
+  "source_preparation": {"archive_bytes": 531586, "zip_members": 5, "expanded_bytes": 4620138, "output_items": 0, "receipt_items": 0, "import_attempted": false},
+  "ci_observation": {"source": "GitHub Actions runs API filtered by implementation_commit", "total_count": 0, "state": "no-run-observed", "conclusion": null},
+  "cleanup": {
+    "staging_directory_present": false,
+    "fixed_rebuildable_files": 3, "fixed_rebuildable_bytes": 22811,
+    "fixed_rebuildable_cleanup": "not-performed-automatic-approval-rejected", "rejection_reason": "blocked by policy",
+    "previous_renderer_cache_bytes": 78289510, "previous_renderer_cache_cleanup": "still-rejected-not-retried",
+    "new_worktrees_or_runtime_copies_created": 0,
+    "active_ui_private_source_and_original_evidence": "preserved"
+  },
+  "limits": [
+    "Metadata commits may advance the branch; implementation_commit identifies the tested source and current distribution.",
+    "The visible UI ordinary startup ran before the launch-journal failure fix. The new failure branch is covered by mock tests only.",
+    "The extension has not been observed installed, authorized or successfully importing. Native file-picker automation failed; the user was asked to complete it and the official external-interaction permission manually.",
+    "A1, full M4.1, independent reopened source, pin-net/pin-pad and DRC acceptance remain incomplete.",
+    "No 99 percent code reduction, 1000-fold business speedup, model accuracy or industrial certification is established."
+  ]
+}
