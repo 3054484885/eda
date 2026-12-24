@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {spawn,execFile} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const {runOwnedE5JobChild,runOwnedE5HostChild,E5_JOB_RUNNER_SHA256,validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob}=createRequire(import.meta.url)('../build/owned-e5-job-launcher.js');
 import fs from 'node:fs/promises';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 const adapterRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const runnerPath=path.join(adapterRoot,'build','e5_job_runner.exe');
 const powershell=path.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
@@ -48,6 +48,11 @@ test('owned E5 launcher pins runner bytes and retains direct-child identity plus
  assert.equal(result.runner_sha256,E5_JOB_RUNNER_SHA256);assert.ok(result.runner_pid>0);assert.equal(result.runner_exit_code,0);
  assert.equal(result.receipt.runner_pid,result.runner_pid);assert.equal(result.receipt.active_process_count,0);
  assert.equal(result.receipt.breakaway_ok_flag_set,false);assert.equal(result.receipt.silent_breakaway_ok_flag_set,false);
+ assert.equal(result.job_exit_observation.job_name,result.receipt.job_name);
+ assert.equal(result.job_exit_observation.active_process_count,0);
+ assert.ok(result.job_exit_observation.inspector_pid>0);
+ assert.notEqual(result.job_exit_observation.inspector_pid,result.runner_pid);
+ assert.equal(validateE5JobRunnerReceipt(result.receipt,result.runner_pid,'EDA-E5-'+randomUUID()),false);
  assert.match(result.raw_stdout_utf8,/"kind":"e5-job-runner"/);
 });
 
@@ -61,6 +66,10 @@ test('owned E5 host launcher binds fake host bridge PID to Job root and hashes r
   const result=await runOwnedE5HostChild({runnerPath,executablePath:powershell,expectedExecutableSha256:executableSha256,args:['-NoLogo','-NoProfile','-Command',script],cwd:ownedRoot,env:ownedEnv,hostReceiptPath:receiptPath,expectedMode:'fixture'});
   assert.equal(result.state,'host-process-bound-candidate',result.error);assert.equal(result.engineering_verified,false);
   assert.equal(result.host_receipt.pid,result.job.receipt.root_pid);assert.match(result.host_receipt_sha256,/^[a-f0-9]{64}$/);
+  await fs.unlink(receiptPath);
+  const failed=await runOwnedE5HostChild({runnerPath,executablePath:powershell,expectedExecutableSha256:executableSha256,args:['-NoLogo','-NoProfile','-Command',script+'; exit 7'],cwd:ownedRoot,env:ownedEnv,hostReceiptPath:receiptPath,expectedMode:'fixture'});
+  assert.equal(failed.job.receipt.exit_code,7);
+  assert.equal(failed.state,'blocked');assert.match(failed.error,/exited unsuccessfully/);
  } finally {await fs.rm(receiptPath,{force:true});}
 });
 
@@ -83,17 +92,44 @@ test('owned E5 launcher rejects invalid arguments and timeout before process cre
  await assert.rejects(runOwnedE5HostChild({runnerPath,executablePath:powershell,expectedExecutableSha256:'0'.repeat(64),args:[],cwd:adapterRoot,env:ownedEnv,hostReceiptPath:path.join(adapterRoot,'build','uncreated-receipt.json'),expectedMode:'fixture'}),/executable SHA-256 mismatch/);
 });
 
-test('owned E5 launcher observes supervisor cancellation through native Job teardown', {skip:process.platform!=='win32'}, async()=>{
+test('owned E5 cancellation stops a confirmed live child', {skip:process.platform!=='win32'}, async()=>{
  const controller=new AbortController();
- const marker='E5_CANCEL_FIXTURE_'+process.pid;
- const command=`# ${marker}; Start-Sleep -Seconds 30`;
- const running=runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command',command],timeoutMs:60000,signal:controller.signal});
- setTimeout(()=>controller.abort(),250);
- const result=await running;
- assert.equal(result.state,'blocked');
- assert.match(result.error,/cancellation requested/);
- assert.ok(result.runner_pid>0);
- const check=`@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '${powershell.replaceAll('\\','\\\\')}' -and $_.CommandLine -like '*${marker}*' }).Count`;
- const {stdout}=await execFileAsync(powershell,['-NoLogo','-NoProfile','-Command',check],{windowsHide:true});
- assert.equal(Number(stdout.trim()),0);
+ const dir=await fs.mkdtemp(path.join(adapterRoot,'build','e5-cancel-'));
+ const ready=path.join(dir,'ready');
+ const nonce=randomUUID();
+ const command=`$f='${ready.replaceAll("'","''")}'; [IO.File]::WriteAllText($f+'.tmp',('${nonce} '+$PID+' '+(Get-Process -Id $PID).StartTime.ToFileTimeUtc())); [IO.File]::Move($f+'.tmp',$f); Start-Sleep -Seconds 60`;
+ const running=runOwnedE5JobChild({runnerPath,executablePath:powershell,args:['-NoLogo','-NoProfile','-Command',command],timeoutMs:30000,signal:controller.signal});
+ const delay=()=>new Promise(resolve=>setTimeout(resolve,50));
+ try {
+  let data;
+  for(let i=0;i<200&&!data;i++){
+   try {data=await fs.readFile(ready,'utf8');} catch(error){if(error.code!=='ENOENT')throw error;await delay();}
+  }
+  assert.ok(data,'fixture never became ready');
+  const [tag,pid,created]=data.split(' ');
+  assert.equal(tag,nonce);assert.match(pid,/^[1-9]\d*$/);assert.match(created,/^\d+$/);
+  const observe=async()=>{
+   const query=`$ErrorActionPreference='Stop'; try { $p=[Diagnostics.Process]::GetProcessById(${pid}); $p.StartTime.ToFileTimeUtc() } catch [ArgumentException] { 'absent' }`;
+   return (await execFileAsync(powershell,['-NoProfile','-NonInteractive','-Command',query],{timeout:5000,windowsHide:true})).stdout.trim();
+  };
+  assert.equal(await observe(),created);
+  controller.abort();
+  const result=await running;
+  assert.equal(result.state,'blocked');assert.match(result.error,/cancellation requested/);
+  assert.ok(result.runner_pid>0);
+  let state=await observe();
+  for(let i=0;i<6&&state===created;i++){await delay();state=await observe();}
+  assert.equal(state,'absent');
+ } finally {
+  controller.abort();await running;
+  await fs.rm(dir,{recursive:true,force:true});
+ }
+});
+
+test('E5 rejects pre-cancelled launches and invalid or missing Jobs',{skip:process.platform!=='win32'},async()=>{
+ await assert.rejects(runOwnedE5JobChild({runnerPath,executablePath:powershell,args:[],signal:AbortSignal.abort()}),/before spawn/);
+ const name='EDA-E5-'+randomUUID();
+ for(const args of [['--inspect-job',name],['--owned-job',name,'--'],['--owned-job','bad\\name','--',powershell,'-NoProfile','-Command','exit 0']]){
+  await assert.rejects(execFileAsync(runnerPath,args,{windowsHide:true,timeout:5000}),{code:args[0]==='--inspect-job'?23:2});
+ }
 });

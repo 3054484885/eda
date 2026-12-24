@@ -6,10 +6,10 @@ import {parseStrictJson} from './probe.js';
 import {lstat,realpath} from 'node:fs/promises';
 
 // This pin changes only with an intentionally reviewed native runner revision.
-export const E5_JOB_RUNNER_SHA256 = '3b00340b8f1cc1f1c576fd52f3811907b388c1e5e5f548a546725183ae88b894';
+export const E5_JOB_RUNNER_SHA256 = '5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f';
 const MAX_RECEIPT_BYTES = 16 * 1024;
 
-export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: number): value is Record<string, unknown> {
+export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: number, expectedJobName?: string): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const parsed = value as Record<string, unknown>;
   return Number.isSafeInteger(expectedRunnerPid) && expectedRunnerPid > 0 &&
@@ -19,7 +19,7 @@ export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: nu
     parsed.breakaway_ok_flag_set === false && parsed.silent_breakaway_ok_flag_set === false && parsed.active_process_count === 0 &&
     parsed.job_limit_flags === 0x2000 && typeof parsed.root_creation_filetime === 'string' && /^\d{1,20}$/.test(parsed.root_creation_filetime) && parsed.root_creation_filetime !== '0' &&
     typeof parsed.runner_creation_filetime === 'string' && /^\d{1,20}$/.test(parsed.runner_creation_filetime) && parsed.runner_creation_filetime !== '0' &&
-    Number.isSafeInteger(parsed.exit_code);
+    Number.isSafeInteger(parsed.exit_code) && (expectedJobName === undefined || parsed.job_name === expectedJobName);
 }
 
 export function validateE5HostReceiptAgainstJob(value: unknown, job: Record<string, unknown>, expectedMode: string): value is Record<string, unknown> {
@@ -55,6 +55,27 @@ async function independentlyReadRunnerCreationTime(runnerPath: string, targetPid
   });
 }
 
+async function independentlyReadJobActiveProcessCount(runnerPath: string, jobName: string, timeoutMs: number) {
+  return await new Promise<{pid:number; activeProcessCount:number; jobName:string}>((resolve,reject)=>{
+    const inspector=spawn(runnerPath,['--inspect-job',jobName],{shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
+    const out:Buffer[]=[];let bytes=0,failed=false;
+    const timer=setTimeout(()=>{failed=true;inspector.kill();reject(Error('Job accounting query timed out'));},timeoutMs);
+    inspector.stdout.on('data',(chunk:Buffer)=>{bytes+=chunk.length;if(bytes>MAX_RECEIPT_BYTES){failed=true;inspector.kill();reject(Error('Job accounting query output limit exceeded'));}else out.push(Buffer.from(chunk));});
+    inspector.once('error',error=>{if(!failed){failed=true;clearTimeout(timer);reject(error);}});
+    inspector.once('close',(code,signal)=>{
+      if(failed)return;clearTimeout(timer);
+      try{
+        if(code!==0||signal!==null||!inspector.pid)throw Error('Job accounting inspector did not exit successfully');
+        const value=parseStrictJson(Buffer.concat(out).toString('utf8')) as Record<string,unknown>;
+        if(value.kind!=='e5-job-object-inspection'||value.state!=='candidate'||value.engineering_verified!==false||
+           value.inspector_pid!==inspector.pid||value.job_name!==jobName||!Number.isSafeInteger(value.active_process_count)||
+           (value.active_process_count as number)<0)throw Error('Job accounting inspector receipt invalid');
+        resolve({pid:inspector.pid,activeProcessCount:value.active_process_count as number,jobName});
+      }catch(error){reject(error);}
+    });
+  });
+}
+
 export interface OwnedE5JobResult {
   state: 'candidate' | 'blocked';
   evidence_trust: 'direct-child-capture-candidate';
@@ -63,6 +84,7 @@ export interface OwnedE5JobResult {
   runner_pid: number | null;
   runner_exit_code: number | null;
   runner_signal: NodeJS.Signals | null;
+  job_exit_observation?: {inspector_pid:number; active_process_count:0; job_name:string; evidence_trust:'separate-os-job-query-candidate'};
   receipt_bytes: number;
   raw_stdout_utf8: string;
   receipt?: Record<string, unknown>;
@@ -108,11 +130,14 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
   if (!Array.isArray(options.args) || options.args.length > 64 || options.args.some(a => typeof a !== 'string' || a.includes('\0'))) throw Error('E5 child argument list invalid');
 
   return await new Promise(resolve => {
-    const child = spawn(runnerPath, [executablePath, ...(options.args ?? [])], {shell:false, windowsHide:true,
+    if (options.signal?.aborted) throw Error('E5 cancellation requested before spawn');
+    const jobName = 'EDA-E5-' + crypto.randomUUID();
+    const child = spawn(runnerPath, ['--owned-job',jobName,'--',executablePath, ...(options.args ?? [])], {shell:false, windowsHide:true,
       ...(options.cwd?{cwd:path.resolve(options.cwd)}:{}),...(options.env?{env:options.env}:{}),stdio:['pipe','pipe','pipe']});
     const stdout: Buffer[] = [], stderr: Buffer[] = [];
     let stdoutBytes = 0, stderrBytes = 0, overflow = false, settled = false, timedOut = false, identityCheckStarted = false, identityVerified = false;
     let resultIdentityError: string | undefined;
+    let jobExitObservation: OwnedE5JobResult['job_exit_observation'];
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancellationRequested = false;
     const abort = () => { cancellationRequested = true; try { child.kill(); } catch {/* wait for close and preserve unknown outcome */} };
@@ -125,20 +150,22 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
         runner_sha256:runnerSha,runner_pid:child.pid ?? null,runner_exit_code:code,runner_signal:signal,receipt_bytes:stdoutBytes,raw_stdout_utf8:raw};
       if (error) result.error = error;
       else if (resultIdentityError) result.error = resultIdentityError;
-      else if (cancellationRequested) result.error = 'Native runner cancellation requested; Job Object teardown observed at runner close';
+      else if (cancellationRequested) result.error = 'Native runner cancellation requested; runner closed, job drain unconfirmed';
       else if (timedOut) result.error = 'Native runner timeout, outcome unknown, do not replay';
       else if (overflow || stderrBytes > MAX_RECEIPT_BYTES) result.error = 'Native runner output exceeded capture limits';
       else if (code !== 0 || signal !== null || !child.pid) result.error = 'Native runner did not exit successfully';
       else if (!identityVerified) result.error = 'Native runner process identity was not independently queried';
+      else if (!jobExitObservation) result.error = 'Independent OS Job active-process query was not observed';
       else {
         try {
           const parsed = parseStrictJson(raw) as Record<string, unknown>;
-          if (!validateE5JobRunnerReceipt(parsed, child.pid)) throw Error('Native Job receipt failed strict contract');
-          result.state = 'candidate'; result.receipt = parsed;
+          if (!validateE5JobRunnerReceipt(parsed, child.pid, jobName)) throw Error('Native Job receipt failed strict contract');
+          result.state = 'candidate'; result.receipt = parsed; result.job_exit_observation = jobExitObservation;
         } catch (cause) { result.error = cause instanceof Error ? cause.message : String(cause); }
       }
       resolve(result);
     };
+    child.stdin.once('error', error => { if (!settled && !cancellationRequested && !timedOut) { resultIdentityError = error.message; child.kill(); } });
     child.stdout.on('data', (chunk: Buffer) => {
       stdoutBytes += chunk.length;
       if(stdoutBytes > MAX_RECEIPT_BYTES){overflow=true;return;}
@@ -148,13 +175,19 @@ export async function runOwnedE5JobChild(options: {runnerPath: string; executabl
       try {
         const prefix=Buffer.concat(stdout).toString('utf8').trimEnd();
         const parsed=parseStrictJson(prefix) as Record<string,unknown>;
-        if(!validateE5JobRunnerReceipt(parsed,child.pid))throw Error('Native Job receipt failed strict contract');
+        if(!validateE5JobRunnerReceipt(parsed,child.pid,jobName))throw Error('Native Job receipt failed strict contract');
         void independentlyReadRunnerCreationTime(runnerPath,child.pid,Math.min(timeoutMs,10000)).then(identity=>{
           if(identity.targetPid!==child.pid||identity.filetime!==parsed.runner_creation_filetime)throw Error('Runner PID creation identity mismatch');
+          if (settled || cancellationRequested || timedOut) throw Error('Runner inspection interrupted');
           identityVerified=true;
+          return independentlyReadJobActiveProcessCount(runnerPath,jobName,Math.min(timeoutMs,10000));
+        }).then(job=>{
+          if (settled) return;
+          if(job.activeProcessCount!==0)throw Error('Independent OS Job query found residual processes');
+          jobExitObservation={inspector_pid:job.pid,active_process_count:0,job_name:job.jobName,evidence_trust:'separate-os-job-query-candidate'};
           if(cancellationRequested||timedOut){try { child.kill(); } catch {/* wait for Job runner close */}}
           else if(child.stdin&&!child.stdin.destroyed){child.stdin.end('ACK\n');}
-        }).catch(error=>{resultIdentityError=error instanceof Error?error.message:String(error);child.kill();});
+        }).catch(error=>{if(settled || cancellationRequested || timedOut)return;resultIdentityError=error instanceof Error?error.message:String(error);child.kill();});
       } catch(error) {resultIdentityError=error instanceof Error?error.message:String(error);child.kill();}
     });
     child.stderr.on('data', (chunk: Buffer) => {stderrBytes += chunk.length;});
@@ -183,6 +216,7 @@ export async function runOwnedE5HostChild(options: {runnerPath:string; executabl
     {state:'blocked',engineering_verified:false,evidence_trust:'candidate-unverified',job};
   if(job.state!=='candidate'||!job.receipt){result.error=job.error??'Job runner did not return a candidate';return result;}
   try {
+    if (job.receipt.exit_code !== 0) throw Error('E5 host exited unsuccessfully');
     const file=receiptPath;
     if(await realpath(file)!==file)throw Error('Canonical D: host receipt required');
     const stat=await lstat(file);

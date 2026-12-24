@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-T4.8-JOB-EXIT",
+  "title": "E5 独立查询命名 Job 与取消测试勘误",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "Windows 进程生命周期与宿主退出码。日期按工作机本地时间记录，接续 6bd0187。",
+  "work_completed": [
+    "C++20 运行器创建唯一命名 Job，拒绝非法名称与重名。TypeScript 在单次 ACK 前分别查询运行器创建时间和 Job 活跃进程数。",
+    "宿主非零退出时保留运行器回执并阻断后续处理。取消前检查信号，取消后不推断整个 Job 已清空。"
+  ],
+  "problems": [
+    "先前命名空间分隔符导致 JSON 转义失败。修改启动参数后出现 TypeScript 语法错误，修正后重新构建。",
+    "勘误 T4.5 和 T4.6。旧 PowerShell 注释吞掉等待命令，路径匹配也可能失效，原零匹配不能证明取消生效。",
+    "GitHub SSH 公钥认证失败，HTTPS 查询连接重置。"
+  ],
+  "solutions": [
+    "限制名称为 EDA-E5- 加小写 UUID v4，查询进程校验名称与 PID。",
+    "夹具写入随机标识、PID 与创建时间，独立确认存活后才取消，随后有界查询确认该 PID 不存在，最终清理临时目录。"
+  ],
+  "next_goals": [
+    "接入隔离 writer 和独立标签页观测，确认持久化、关闭与进程树退出后再封存完整工程，使用新副本启动 reader。",
+    "核对独立修订来源、引脚网络、焊盘和 DRC 差异，核对远端提交。"
+  ],
+  "validation": [
+    "npm --prefix adapters/jlceda run test:e5-job-runner 通过 4 项。运行器 SHA-256 5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f。",
+    "node --test adapters/jlceda/test/owned-e5-job-launcher.test.mjs 通过 8 项。补充非零退出夹具后 npm --prefix adapters/jlceda test 通过 938 项，失败和跳过均为 0，耗时 84.393 秒。",
+    "git diff --check 通过。Python 全量回归已启动，本记录未取得最终结果。"
+  ],
+  "remaining_limits": [
+    "同一二进制的独立查询仅产生候选证据。未独立核实宿主根进程归属和全部渲染进程覆盖。",
+    "未在 LIMENGPC 上进行本节点真实工程测试。E5、A1、M4.1 未通过，未验证精简和提速倍数。"
+  ],
+  "research_basis": [
+    "进程隔离属于工程设计，需结合真实工程和电气证据验证。论文与软件测试均不替代实板验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/native/e5_job_runner.cpp",
+    "adapters/jlceda/src/owned-e5-job-launcher.ts",
+    "adapters/jlceda/test/owned-e5-job-launcher.test.mjs"
+  ]
+}
