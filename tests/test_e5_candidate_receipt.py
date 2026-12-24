@@ -5,6 +5,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_e5_candidate_receipt.py"
 
 class E5CandidateReceiptTests(unittest.TestCase):
+    def test_self_verification_rejects_tampering(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            p=Path(td)/"receipt.json"; p.write_text(json.dumps({"state":"candidate","receipt_sha256":"bad"}))
+            result=subprocess.run([sys.executable,str(SCRIPT),"--verify",str(p)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,2); self.assertIn("\"valid\": false",result.stdout)
     def test_rejects_duplicate_pid(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
             root=Path(td); writer=root/"writer"; reader=root/"reader"
