@@ -1,0 +1,179 @@
+/** Browser-only official extension entry. No Node, daemon, or source execution. */
+interface FileItem {name:string;isDirectory:boolean;fullPath:string;relativePath?:string;subFiles?:FileItem[]}
+interface IntakeApi {
+  sys_Environment:{isClient():boolean;isOfflineMode():boolean};
+  sys_FileSystem:{
+    openReadFilePathDialog(extensions:string,multiFiles:false):Promise<string|undefined>;
+    readFileFromFileSystem(uri:string):Promise<File|undefined>;
+    existsPathInFileSystem(uri:string):Promise<boolean>;
+    listFilesOfFileSystem(folderPath:string,recursive?:boolean):Promise<FileItem[]>;
+    saveFileToFileSystem(uri:string,file:File|Blob,fileName?:string):Promise<boolean>;
+  };
+  sys_FileManager:{importProjectByProjectFile(file:File,fileType:'EasyEDA Pro',props:undefined,
+    saveTo:{operation:'Offline Client Local Path';folderPath:string;fileFormat:'eprj3'}):Promise<unknown>};
+  sys_Dialog:{showInformationMessage(content:string,title?:string,buttonTitle?:string):void};
+}
+declare const eda:IntakeApi;
+interface IntakeRequest {schema_version:1;kind:'eda-source-intake-request';operation:'offline-source-intake';run_id:string;run_root:string;archive_sha256:string;archive_bytes:number}
+const REQUEST_KEYS=['schema_version','kind','operation','run_id','run_root','archive_sha256','archive_bytes'];
+let active=false;
+let outcomeUnknown=false;
+const object=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+function fail(message:string):never {throw Error(message);}
+const sameBytes=(left:Uint8Array,right:Uint8Array)=>left.length===right.length&&left.every((byte,index)=>byte===right[index]);
+const safeText=(value:unknown,maximum:number,allowEmpty=false):value is string=>typeof value==='string'&&value.length<=maximum&&
+  !/[\x00-\x1f\x7f]/u.test(value)&&(allowEmpty||value.trim().length>0);
+
+export function lexicalDPath(value:unknown):string {
+  if(typeof value!=='string'||!/^D:\\/u.test(value)||value.length<=3||value.length>250)fail('仅允许规范词法 D 盘路径');
+  const pieces=value.slice(3).split('\\');
+  if(pieces.some(part=>!part||part==='.'||part==='..'||/[<>:"/\\|?*\x00-\x1f\x7f]/u.test(part)||/[. ]$/u.test(part)||/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(part)))
+    fail('路径含不支持的分段');
+  return value;
+}
+/** Strict flat JSON request; decoded duplicate keys and nested input are rejected. */
+export function parseIntakeRequest(text:string):Readonly<IntakeRequest> {
+  if(typeof text!=='string'||new TextEncoder().encode(text).length>8192||text.charCodeAt(0)===0xfeff)fail('请求超限或包含 BOM');
+  let index=0;
+  const whitespace=()=>{while(/[ \t\r\n]/u.test(text[index]??'x'))index++;};
+  const string=():string=>{
+    if(text[index]!=='"')fail('JSON 字符串无效');const start=index++;
+    while(index<text.length){const ch=text[index++];if(ch==='\\'){index++;continue;}if(ch==='"'){
+      const result:unknown=JSON.parse(text.slice(start,index));if(typeof result!=='string')fail('JSON 字符串无效');return result;
+    }}return fail('JSON 字符串未结束');
+  };
+  const fields:Record<string,unknown>=Object.create(null),seen=new Set<string>();
+  whitespace();if(text[index++]!=='{')fail('请求必须是对象');whitespace();
+  if(text[index]==='}')fail('请求为空');
+  for(;;){
+    whitespace();const key=string();if(seen.has(key))fail('请求包含重复字段');seen.add(key);
+    whitespace();if(text[index++]!==':')fail('JSON 冒号缺失');whitespace();
+    if(text[index]==='"')fields[key]=string();
+    else{const match=/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/u.exec(text.slice(index));
+      if(!match)fail('请求仅允许字符串和数字');fields[key]=JSON.parse(match[0]);index+=match[0].length;}
+    whitespace();const separator=text[index++];if(separator==='}')break;if(separator!==',')fail('JSON 分隔符无效');
+  }
+  whitespace();if(index!==text.length)fail('JSON 尾随内容');
+  if(seen.size!==REQUEST_KEYS.length||REQUEST_KEYS.some(key=>!seen.has(key))||[...seen].some(key=>!REQUEST_KEYS.includes(key))||
+    fields.schema_version!==1||fields.kind!=='eda-source-intake-request'||fields.operation!=='offline-source-intake'||
+    typeof fields.run_id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(fields.run_id)||
+    typeof fields.archive_sha256!=='string'||!/^[a-f0-9]{64}(?![\s\S])/u.test(fields.archive_sha256)||
+    !Number.isSafeInteger(fields.archive_bytes)||(fields.archive_bytes as number)<22||(fields.archive_bytes as number)>1048576)fail('请求不符合固定白名单合同');
+  const root=lexicalDPath(fields.run_root);if(root.length>180)fail('隔离根路径过长');
+  return Object.freeze({...fields,run_root:root}) as unknown as Readonly<IntakeRequest>;
+}
+async function fileBytes(file:File|undefined,maximum:number):Promise<Uint8Array>{
+  if(!file||!Number.isSafeInteger(file.size)||file.size<1||file.size>maximum||typeof file.arrayBuffer!=='function')fail('文件缺失或大小超限');
+  const bytes=new Uint8Array(await file.arrayBuffer());if(bytes.length!==file.size)fail('文件读取长度变化');return bytes;
+}
+async function digest(bytes:Uint8Array):Promise<string>{
+  if(typeof crypto?.subtle?.digest!=='function')fail('unsupported: Web Crypto SHA-256 不可用');
+  const result=await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes).buffer);
+  return [...new Uint8Array(result)].map(value=>value.toString(16).padStart(2,'0')).join('');
+}
+function decode(bytes:Uint8Array):string {return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}
+/** The listing is an observed API result, not an OS canonical/reparse proof. */
+export function checkedListing(value:unknown,root:string):FileItem[]{
+  if(!Array.isArray(value))fail('文件清单没有返回数组');
+  const rows:FileItem[]=[],seen=new Set<string>();
+  const visit=(items:unknown[],depth:number)=>{
+    if(depth>16)fail('目录层级超限');
+    for(const item of items){
+      if(!object(item)||typeof item.name!=='string'||typeof item.isDirectory!=='boolean')fail('文件清单行不完整');
+      const full=lexicalDPath(item.fullPath);
+      if(!full.toLowerCase().startsWith(root.toLowerCase()+'\\')||seen.has(full.toLowerCase())||full.split('\\').at(-1)!==item.name||rows.length>=512)
+        fail('文件清单路径越界或重复');
+      seen.add(full.toLowerCase());rows.push(item as unknown as FileItem);
+      if(item.subFiles!==undefined){if(!item.isDirectory||!Array.isArray(item.subFiles))fail('目录子项无效');visit(item.subFiles,depth+1);}
+    }
+  };visit(value,0);return rows;
+}
+
+/** Single explicit menu action; the host supplies the official eda object. */
+export async function intakeSource():Promise<unknown>{
+  if(active)return {state:'blocked',reason:outcomeUnknown?'上次结果未知，需人工确认':'已有摄取动作正在进行',engineering_verified:false};
+  active=true;
+  let request:Readonly<IntakeRequest>|undefined,intentAttempted=false,receiptWriteAttempted=false;
+  const receipt:Record<string,unknown>={schema_version:1,kind:'eda-source-intake-receipt',extension_version:'0.1.0',state:'blocked',
+    engineering_verified:false,revision_authority:'unknown',canonical_path_verification:'unsupported',atomic_exclusive_create:false,
+    overwrite_protection:'existence-precheck-only',path_scope:'lexical-D-only',steps:[]};
+  let deadline=Number.POSITIVE_INFINITY;
+  const bounded=async<T>(label:string,operation:()=>Promise<T>,limit?:number):Promise<T>=>{
+    const remaining=Math.min(limit??Number.POSITIVE_INFINITY,Math.ceil(deadline-performance.now()));
+    if(remaining<=0){outcomeUnknown=true;fail(label+'超时，结果未知，禁止自动重试');}
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    try{return await Promise.race([Promise.resolve().then(operation),new Promise<never>((_resolve,reject)=>{
+      timer=setTimeout(()=>{outcomeUnknown=true;reject(Error(label+'超时，结果未知，禁止自动重试'));},remaining);
+    })]);}finally{if(timer!==undefined)clearTimeout(timer);}
+  };
+  const info=(message:string)=>{try{eda.sys_Dialog.showInformationMessage(message,'AI 来源摄取（候选）','知道了');}catch{/* preserve data result */}};
+  const persistFresh=async(target:string,value:unknown)=>{
+    if(await bounded('文件存在性检查',()=>eda.sys_FileSystem.existsPathInFileSystem(target),10000))fail('证据文件已存在，不覆盖');
+    const bytes=new TextEncoder().encode(JSON.stringify(value,null,2)+'\n');
+    const accepted=await bounded('官方证据写入',()=>eda.sys_FileSystem.saveFileToFileSystem(target,new Blob([bytes],{type:'application/json'})),10000);
+    if(accepted!==true)fail('官方证据写入未返回 true');
+    const readback=await bounded('证据读回',()=>eda.sys_FileSystem.readFileFromFileSystem(target),10000);
+    if(!sameBytes(await fileBytes(readback,32768),bytes))fail('证据写后读回不一致');
+  };
+  try{
+    if(eda?.sys_Environment?.isClient?.()!==true||eda.sys_Environment.isOfflineMode?.()!==true)fail('unsupported: 仅允许官方离线客户端');
+    for(const name of ['openReadFilePathDialog','readFileFromFileSystem','existsPathInFileSystem','listFilesOfFileSystem','saveFileToFileSystem'] as const)
+      if(typeof eda.sys_FileSystem?.[name]!=='function')fail('unsupported: 官方文件接口缺失 '+name);
+    if(typeof eda.sys_FileManager?.importProjectByProjectFile!=='function')fail('unsupported: 官方离线导入接口缺失');
+    // Immediate dialog preserves the originating user gesture. Cancellation performs no write.
+    const selected=await eda.sys_FileSystem.openReadFilePathDialog('.json',false);
+    if(selected===undefined)return {state:'cancelled',engineering_verified:false};
+    const requestPath=lexicalDPath(selected);deadline=performance.now()+120000;
+    const requestBytes=await fileBytes(await bounded('请求读取',()=>eda.sys_FileSystem.readFileFromFileSystem(requestPath)),8192);
+    request=parseIntakeRequest(decode(requestBytes));
+    if(requestPath!==request.run_root+'\\intake-request.json')fail('请求必须位于其独立运行根');
+    const root=request.run_root,input=root+'\\input\\source.epro2',output=root+'\\import-output',receipts=root+'\\receipts';
+    const intentPath=receipts+'\\intake-'+request.run_id+'.intent.json',receiptPath=receipts+'\\intake-'+request.run_id+'.json';
+    Object.assign(receipt,{run_id:request.run_id,run_root:root,request_sha256:await digest(requestBytes),archive_sha256:request.archive_sha256,
+      archive_bytes:request.archive_bytes,source_path:input,output_path:output,intent_path:intentPath,receipt_path:receiptPath});
+    for(const directory of [root,root+'\\input',output,receipts])if(await bounded('目录存在性检查',()=>eda.sys_FileSystem.existsPathInFileSystem(directory))!==true)fail('运行目录必须由操作者预先准备');
+    const entries=checkedListing(await bounded('证据目录检查',()=>eda.sys_FileSystem.listFilesOfFileSystem(receipts,true)),receipts);
+    if(entries.length||await bounded('intent 检查',()=>eda.sys_FileSystem.existsPathInFileSystem(intentPath)))fail('已有 intent 或回执，禁止复用或自动重试');
+    const empty=async()=>{if(checkedListing(await bounded('空目标检查',()=>eda.sys_FileSystem.listFilesOfFileSystem(output,true)),output).length)fail('目标目录不是空目录');};
+    const source=async()=>{
+      const file=await bounded('来源读取',()=>eda.sys_FileSystem.readFileFromFileSystem(input)),bytes=await fileBytes(file,1048576);
+      if(file!.name!=='source.epro2'||bytes.length!==request!.archive_bytes||await digest(bytes)!==request!.archive_sha256)fail('来源字节/摘要与请求不符');
+      return {file:file!,bytes};
+    };
+    await empty();const first=await source();
+    const intent={schema_version:1,kind:'eda-source-intake-intent',run_id:request.run_id,request_sha256:receipt.request_sha256,
+      archive_sha256:request.archive_sha256,archive_bytes:request.archive_bytes,output_path:output,state:'import-may-run-outcome-unknown',
+      engineering_verified:false,created_at:new Date().toISOString(),atomic_exclusive_create:false};
+    intentAttempted=true;await persistFresh(intentPath,intent);
+    const second=await source();if(!sameBytes(first.bytes,second.bytes))fail('两次来源字节不同');await empty();
+    (receipt.steps as unknown[]).push('intent-written-and-readback-matched','source-rechecked','empty-output-rechecked');
+    receipt.state='unknown';receipt.import_attempted=true;
+    const imported=await bounded('官方离线来源导入',()=>eda.sys_FileManager.importProjectByProjectFile(second.file,'EasyEDA Pro',undefined,
+      {operation:'Offline Client Local Path',folderPath:output,fileFormat:'eprj3'}));
+    receipt.api_result=imported??null;
+    // Versioned offline-only contract: public types 0.3.101.420b48f4, lines 49321-49324.
+    if(!object(imported)||imported.itemType!=='Project'||typeof imported.uuid!=='string'||!/^[a-f0-9]{64}(?![\s\S])/u.test(imported.uuid)||
+      !safeText(imported.friendlyName,255)||!safeText(imported.teamUuid,1024,true)||imported.folderUuid!==undefined)
+      fail('官方导入返回不完整或不是预期离线工程回执');
+    const files=checkedListing(await bounded('输出清单读取',()=>eda.sys_FileSystem.listFilesOfFileSystem(output,true)),output);
+    receipt.output_inventory=files;
+    if(files.filter(item=>!item.isDirectory&&item.name.toLowerCase().endsWith('.eprj3')).length!==1||files.filter(item=>!item.isDirectory).length<2)
+      fail('输出缺唯一 EPRJ3 或兄弟来源文件，尚不能认定完整摄取');
+    await source();
+    receipt.state='api-returned-files-observed-candidate';receipt.source_unchanged_by_readback=true;
+    (receipt.steps as unknown[]).push('official-api-returned','output-file-list-observed','source-readback-matched');
+    receiptWriteAttempted=true;await persistFresh(receiptPath,receipt);
+    info('来源导入 API 已返回，文件清单已观察；仍为候选，未验证工程正确性。回执已在指定 D 盘路径读回。');
+    return {receipt,receipt_saved:true,receipt_path:receiptPath};
+  }catch(error){
+    receipt.state=outcomeUnknown||intentAttempted||receipt.import_attempted===true?'unknown':'blocked';
+    receipt.error=(error instanceof Error?error.message:String(error)).slice(0,1024);
+    let saved=false;
+    if(request&&intentAttempted&&!receiptWriteAttempted&&!outcomeUnknown){
+      receiptWriteAttempted=true;
+      try{await persistFresh(request.run_root+'\\receipts\\intake-'+request.run_id+'.json',receipt);saved=true;}catch{/* retain intent; no write or import replay */}
+    }
+    info(String(receipt.error)+'\n不自动重试；已有 intent 保留供人工核对。');
+    return {receipt,receipt_saved:saved};
+  }finally{if(!outcomeUnknown)active=false;}
+}

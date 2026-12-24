@@ -1,0 +1,18 @@
+{
+  "name": "eda-source-intake",
+  "uuid": "d41b8f0e2c6a45c1a8b7d6e0f3249a51",
+  "displayName": "AI 来源摄取（候选）",
+  "description": "单次官方离线来源工程摄取；不授权目标迁移或工程验证。",
+  "version": "0.1.0",
+  "publisher": "EDA Project",
+  "engines": {"eda": "~3.2.0"},
+  "license": "UNLICENSED",
+  "categories": "Project",
+  "keywords": ["source-intake", "candidate"],
+  "activationEvents": {},
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "home": [{"id":"edaSourceIntake","title":"AI 来源摄取","menuItems":[{"id":"intakeSource","title":"选择请求并摄取","registerFn":"intakeSource"}]}]
+  }
+}

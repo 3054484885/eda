@@ -6,7 +6,7 @@
 
 前置条件：已有 Git、Node.js 22 或更新版本、Python，以及可用的仓库访问凭据；全套回归还需已安装的 Visual Studio C++ 工具链与 CMake。使用无 profile PowerShell，所有项目路径放 D:。无需复制旧工作树、旧构建或 node_modules，也不改全局 HOME、Git 配置及应用配置。
 
-先从[当前发布回执](evidence/m41-e5-production-lifecycle-publication.json)取得 `branch` 与 `implementation_commit`，再查看[阶段报告](../progress/2026-12-24-M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE.md)。前序 writer 边界发布保留在[历史回执](evidence/m41-e5-writer-launch-publication.json)。不要用本地 `ahead` 数字、聊天中的旧 SHA 或未推送分支代替远端确认。在不存在的目录克隆并固定到被测试的提交；分支可因后续元数据提交前进：
+先从最新阶段关联的发布回执取得 `branch` 与 `implementation_commit`：当前接续 [自有扩展/UI 节点](../progress/2026-12-24-M4.1-N1B-4E-EEXT-INTAKE-UI.md)，前序已核对的 [E5 逐记录/端点回执](evidence/m41-e5-record-endpoint-publication.json) 与 [生产生命周期回执](evidence/m41-e5-production-lifecycle-publication.json) 保留各自测试范围。不要用本地 `ahead` 数字、聊天中的旧 SHA 或未推送分支代替远端确认。在不存在的目录克隆并固定到被测试的提交；分支可因后续元数据提交前进：
 
 ```powershell
 $publishedBranch = '<阶段报告中的已发布分支>'
@@ -82,7 +82,9 @@ if ($LASTEXITCODE -ne 0) { throw '阶段反馈校验失败' }
 
 以上均在已加载项目环境的无 profile PowerShell 中运行，不启动 EDA。69 条来源脚网声明一致不能替代物理 pin-pad、完整边界身份、修订权威或 DRC。详细实际分母与未解项见 [阶段反馈](../progress/2026-12-24-M4.1-N1B-4E-E5-RECORD-ENDPOINT.md)。本轮保留唯一完整私有比较报告，删除了 8550 字节可复算中间摘要，没有创建第二份完整报告。
 
-OpenBattery 后续入口必须是官方授权的真实扩展上下文：现成社区连接器仅提供团队 New Project 导入，不能当成本地 EPRJ3 intake。旧 native 导入的退出 95 与 `mutation_state=unknown` 保留；没有公开 per-run env/config 开关可赋予调用者扩展权限。不得修改 vendor 或内部权限表、伪造 extensionUuid，也不能把另一扩展获权当成 native CLI 获权。自有 `.eext` 与可见隔离 UI 尚须构建和实际验证，外部交互由用户在官方 UI 手动授权。
+OpenBattery 后续入口必须是官方授权的真实扩展上下文：现成社区连接器仅提供团队 New Project 导入，不能当成本地 EPRJ3 intake。旧 native 导入的退出 95 与 `mutation_state=unknown` 保留；没有公开 per-run env/config 开关可赋予调用者扩展权限。不得修改 vendor 或内部权限表、伪造 extensionUuid，也不能把另一扩展获权当成 native CLI 获权。自有 [来源扩展](../../adapters/jlceda/eext-intake/README.md) 已构建；[隔离 UI](../eda/owned-extension-ui-v1.md) 已实际打开扩展管理器。只有用户在官方 UI 安装并开启外部交互后，才能观察该扩展的实际调用；当前尚无安装、授权或来源导入成功证据。
+
+克隆后的当前包在 `distributions/eda-source-intake/eda-source-intake.eext`，其摘要和源码见同目录说明；无需复制旧 `.runtime` 构建缓存。重新构建只需已有适配器 TS 依赖与 Python，在项目环境下运行 `node adapters/jlceda/eext-intake/build.mjs`。保留一个当前分发包，旧包按 Git 提交取回。真实运行还需私有固定运行时和完整来源对象，公开包不附带这些材料。
 
 | 内容 | 留存与清理规则 |
 | --- | --- |

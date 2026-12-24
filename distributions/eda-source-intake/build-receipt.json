@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "eda-source-intake-build-receipt",
+  "extension_version": "0.1.0",
+  "compiler": "Version 5.9.3",
+  "official_sdk_build": false,
+  "upstream_commit_pin": "6dd790c92482968f6431709fad80da6cc01b0b07",
+  "global_name": "edaEsbuildExportName",
+  "menu_export": "intakeSource",
+  "bundle_sha256": "0273ea723f7a4cb84d0ebf660e33d17684b4e09e7814716db188bc3ea03e49c7",
+  "package_bytes": 6141,
+  "package_sha256": "481e6536c753e2a8a9b02b5bb083ba6155686348b0b74dc6e622b010a6203fc2",
+  "members": [
+    {
+      "name": "extension.json",
+      "bytes": 678,
+      "sha256": "8123cb2a1c83dd3a95d6881515298ec38cd8df9ff41b308439649452564a40e5"
+    },
+    {
+      "name": "dist/index.js",
+      "bytes": 15813,
+      "sha256": "0273ea723f7a4cb84d0ebf660e33d17684b4e09e7814716db188bc3ea03e49c7"
+    }
+  ],
+  "engineering_verified": false
+}

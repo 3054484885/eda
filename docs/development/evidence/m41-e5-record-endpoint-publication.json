@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-N1B-4E-E5-RECORD-ENDPOINT",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "implementation_commit": "78037154d465bf97eb5f08e71945b64f7192f806",
+  "observed_remote_head": "78037154d465bf97eb5f08e71945b64f7192f806",
+  "verification": "Successful git push and exact-branch git ls-remote equality.",
+  "local_validation": {
+    "adapter": {"tests": 984, "passed": 984, "failed": 0, "skipped": 0, "milliseconds": 104894.4773, "exit_code": 0},
+    "python": {"tests": 814, "passed": 811, "failed": 0, "skipped": 3, "seconds": 392.766, "exit_code": 0},
+    "stage_feedback": {"reports": 325, "structural_check": "passed"}
+  },
+  "archive_diagnostic": {
+    "documents": 13, "field_differences": 2078, "dochead_client_differences": 13,
+    "source_only_placeholder_records": 1098, "ticket_differences": 149,
+    "placeholder_dataType_differences": 147, "placeholder_max_differences": 138,
+    "axis_direction_metadata_differences": 914, "explicit_sign_flip_candidates": 717,
+    "unsupported_tombstones": 9, "complete_unique_body_order_only_candidate_kinds": ["PANEL"],
+    "archive_receipt_binding": "not-requested", "engineering_verified": false
+  },
+  "native_endpoint_consumption": {
+    "new_eda_runs": 0, "actual_cli_exit_code": 0, "state": "candidate", "engineering_gate": "blocked",
+    "selected_primitives": 5, "logical_components": 2, "selected_pin_rows": 69,
+    "equal_source_net_declarations": 69, "internal_nets": 8, "boundary_nets": 32,
+    "external_endpoint_references": 83, "unresolved_external_endpoint_references": 1,
+    "footprint_inheritance_unverified": 5, "producer_authenticated": false,
+    "revision_authority": "unknown", "engineering_verified": false
+  },
+  "ci_observation": {"source": "GitHub Actions runs API filtered by implementation_commit", "total_count": 0, "state": "no-run-observed", "conclusion": null},
+  "cleanup": {"redundant_intermediate_summary_bytes_removed": 8550, "complete_private_reports_retained": 1, "previous_renderer_cache_cleanup": "automatic-approval-rejected", "rejection_reason": "blocked by policy"},
+  "limits": [
+    "Later metadata or work packages may advance the branch; implementation_commit identifies the tested record/endpoint implementation.",
+    "No target migration, source revision authority, physical pin-pad, full design pin-net or DRC acceptance is established.",
+    "Raw private inputs and runtime observations are not published with this receipt."
+  ]
+}
