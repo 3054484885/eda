@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-OFFICIAL-INTAKE-SUCCESS",
+  "title": "OpenBattery 真实官方摄取与完整来源快照",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "完成M4.1-A的真实来源导入及不可变完整字节快照节点；多器件闭包、独立修订见证、A1、目标迁移及完整M4.1仍未完成。",
+  "work_completed": [
+    "用户截图明确0.3.1启用且外部交互已勾选；root不再要求重复授权。先重新核对旧0.3.0终态为blocked、intent_write_attempted=false/import_attempted=false，原请求/归档摘要与空输出不变、旧owner已退出并dispose；然后通过官方菜单对同一请求显式人工恢复一次，没有删除旧job/result或换run_id。",
+    "0.3.1实际官方importProjectByProjectFile返回OpenBattery Hub 1.9.3，生成唯一EPRJ3及全部兄弟来源文件；intent先写后读回、来源二次复核、空目录复查、API返回、输出清单、第三次源回读及成功回执读回均记录，state=api-returned-files-observed-candidate。",
+    "三个实际源读取均531586字节、SHA256 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e，File.name实测保留完整Windows路径，证实0.3.1包装兼容修正覆盖真实返回形态。",
+    "完整工程5文件共3315362字节：manifest2829、intro5831、PCB1663308、SCH_PAGE1642471、ECFG923。使用唯一manifest的父目录及全部兄弟文件，既有project_intake.py调用唯一snapshot_project入D盘不可变库；快照记录c0c232ca7407e059b89fa18af5fbcab6f58e474f7300e4fc5ea5ca479c3d386a。",
+    "既有source-project-cli默认严格观察得到5文件与3个绑定文档；bind_project_observation创建绑定并对当前真实工程重新逐字节核验，verification=bytes-and-binding-verified。观察文件SHA256 a2958c3447535a8012d8cadc5e3c1436b78547f39df6ab4332bcadd1d4f90db5；binding文件SHA256 6272bcadbc475f629b4064e36f31e4b48b5e3f527ea0c1ea21a2a4ec76e45d04（后者是文件摘要，不是record_id）。",
+    "使用现有kb CLI新增pipeline-run派生链接和成功官方回执，分别关联原始source record与新snapshot；原来源、转换工程、请求、回执、旧失败结果摘要可回查。派生链接记录f0a421b7cd32e3e85941e250a7dc2ee0d165db8a6f30cdccc5c7e6cf4682cc2a，回执记录0a3ebbd055ffb08b53fe0c5542913312035ae422e490b86687cc2b9f15cdfc0e。未回写原对象/记录或凭上游commit虚构已验证修订。",
+    "实际运行原archive→新EPRJ记录比较，coveragecomplete限3个设计文档，字段差异4543；完整原报告保留，未把坐标变换或字段缺失归一化为电气等价。额外既有correspondence/devices观察保留192组件、57身份候选、64未解析组件、4库引用冲突、192库引用unknown，不推断物理pin-pad。",
+    "架构代理定向核对新board/page/PCB身份及字段差异，独立审查代理直接核真实清单、快照ZIP、回执/请求/旧结果/绑定，未发现字节关联问题；root拥有所有EDA写入与入库。后续窗口最小化并检测用户输入，root让出桌面，不触发再次摄取或争抢恢复。"
+  ],
+  "problems": [
+    "原任务旧状态保留0.3.0/result-saved不能判定新导入成功与否；本次成功证据来自独立receipts/intake-<同run>.json，不覆盖旧slot结果。",
+    "初次doctor仍持有证据库锁时root提前发起两项派生入库，CLI以writer busy拒绝，无成功记录；等原doctor终端后才顺序正常入库。锁未删除或绕过。",
+    "原始archive与转换EPRJ并非逐字段零差异：4543处字段差异包含4477处原理图payload变化候选；当前没有独立电气等价证明。",
+    "同次ENET/独立宿主回读与修订见证仍缺，A1保持blocked；已有RA6E2专用reader不能直接套OpenBattery，历史ENET不替代本次导出。"
+  ],
+  "solutions": [
+    "采用已知无intent/import前置失败的显式恢复，保留旧终态；当前成功intent存在后禁止再次导入，不以新ID/删除现场重试。",
+    "直接消费现有快照、严格来源观察、绑定、比较、入库/index/doctor工具，本节点新增业务代码0，不再发新扩展版本。",
+    "派生关系以新的pipeline-run记录保存，来源revision_authority与工程状态继续unknown/false；原始许可工程及运行材料只在私有D盘证据中。"
+  ],
+  "next_goals": [
+    "补齐受限的官方source readback/ENET/save入口；当前0.3.1只有intake，不能调用未打包的CJS模板或私有eval。原512KiB模板预算不足以无条件承诺覆盖本1.64MiB页，需按实际公开返回验证。",
+    "从实际完整来源工程取得同次官方ENET与明确页/board回读；确认保存/关闭/独立新鲜进程运行，不借旧历史导出填空。",
+    "对原候选e1599/e1651的实际器件/引脚/外部引用重新核对，完整来源闭包和独立修订见证未取得前不进入目标清单/迁移。",
+    "按M4.1原计划继续B库依赖、C多器件写入、D独立进程逐脚逐网/焊盘/DRC及后续四层入口；不将本成功节点改写为全Agent完成。"
+  ],
+  "validation": [
+    "真实0.3.1成功回执SHA256 c18699b7e981b30b0715731011b1043fcb7241ee15c5484f202fb24b58673bb0；旧slot结果仍为e355ef9b3b9a1fec13582848b5e2839fb7d53b1b3e38e586fded59d94cdf116c。本次是人工恢复一次，不宣称独立验证宿主底层总调用次数。",
+    "快照5文件精确路径/长度/哈希与source observation、实际磁盘和快照ZIP全部一致；snapshot archive_inventory_sha256=21de942d3f7baba13b388aa6f758f93b894ae34bb8d830c33835f00b8eb4e0df。",
+    "首轮index6019units与doctor627records通过；两条excluded pipeline-run入库后，最终index仍6019units，doctor实际退出0/oktrue，629条记录verify无错误、SQLite integrity ok、index/implementation新鲜、cached/complete units验证通过。",
+    "记录比较3文档：PCB3110body=3084exact+25fields-differ+1raw-only；SCH3=1exact+1fields-differ+1raw-only；SCH_PAGE2487=370exact+2117fields-differ。4543字段差异=66shell+4477payload，3个DOCHEAD原始相等、相对顺序未变，非全263归档文档等价认证。",
+    "组件e1599/e1651同record key配对保留，但Y坐标及yAxisDirection字段有变化；该报告未重新认证Designator/R1LED1功能或物理映射。",
+    "本节点未改行为代码，无新增单元测试；验证使用真实官方API、实际快照/回读/原件比较命令。既有1165TS与811Python/3skip属于前修复节点，不冒称本节点新跑。",
+    "公开范围仅说明与节点摘要，原工程、完整解析/比较、权威库、用户截图与运行回执不自动公开；原已有未归属Markdown不纳入本提交。无新增下载、多版本包或备份，保留唯一实际来源工程/快照和必需审计报告。"
+  ],
+  "remaining_limits": [
+    "新快照只证明字节及来源观察绑定，不证明工程正确性、AI准确率、独立修订权威、保存重开、pin-net/pin-pad或DRC。",
+    "实际profile board1bfbe5b1d177788a、SCH c215f5d7b2f8478fa6832a945e74fc3a、页e187997236cb4f72b65467e1c5f6316f、PCBf61d39bb179e4f0994d11938c0c3db5e。manifest顶层boards空/pcb_count0不能覆盖profile声明；API返回uuid是路径相关身份，不能当board或revision。",
+    "原始archive263文档中嵌入库不在本比较器3设计文档suffix合同内；coveragecomplete仅该既定范围，CRDT最终化与电气等价not-run。",
+    "A1与完整M4.1未完成，未生成目标工程/整板，未证明99%删码/1000倍提速；不再连接LIMENGPC。",
+    "下一源码/ENET/save公开API尚未打入当前扩展；本次没有修改或重装新版本。源窗受用户输入/最小化影响时未争抢控制，不把CLI源码观察称宿主页面回读。"
+  ],
+  "research_basis": [
+    "DocEDA启发将原归档、实际项目、结构观察和派生记录分层并回链；这些确定性完整性检查不复现论文识别模型。",
+    "Hardware Descriptions的来源声明/物理语义分离用于保留坐标轴、unknown、库冲突与未验证pin-pad；哈希一致和API成功不单独升级工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/development/governance.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-intake/README.md",
+    "adapters/jlceda/eext-intake/src/index.ts",
+    "scripts/project_intake.py",
+    "scripts/bind_project_observation.py",
+    "scripts/compare_jlceda_archive_records.py",
+    ".runtime/source-intake-success/summary.json",
+    ".runtime/source-intake-success/project-intake.json",
+    ".runtime/source-intake-success/source-observation.json",
+    ".runtime/source-intake-success/observation.binding.json",
+    ".runtime/source-intake-success/derivation-links.json",
+    ".runtime/source-intake-success/archive-record-comparison.json",
+    ".runtime/source-intake-success/correspondence.json",
+    ".runtime/source-intake-success/devices.json",
+    ".runtime/source-intake-success/index.log",
+    ".runtime/source-intake-success/doctor.log"
+  ]
+}
