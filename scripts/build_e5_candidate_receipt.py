@@ -34,6 +34,8 @@ def main() -> int:
         if not isinstance(value, int) or value <= 0: blockers.append(label + "-pid-invalid")
     for label, value in (("writer", wp.get("supervisor_run_id")), ("reader", rp.get("supervisor_run_id"))):
         if not isinstance(value, str) or not value or len(value) > 128 or any(ch not in "0123456789abcdef-" for ch in value.lower()): blockers.append(label + "-run-id-invalid")
+    for label, value in (("writer", wp.get("exe")), ("reader", rp.get("exe"))):
+        if not isinstance(value, str) or not value.lower().startswith("d:\\"): blockers.append(label + "-executable-path-invalid")
     if not (wl.get("exited") is True and wl.get("exit_code") == 0 and not wl.get("possible_residual_pids")): blockers.append("writer-exit-unconfirmed")
     if not (rl.get("exited") is True and rl.get("exit_code") == 0 and not rl.get("possible_residual_pids")): blockers.append("reader-exit-unconfirmed")
     if w.get("status") != "e5-save-close-host-candidate": blockers.append("writer-state")
