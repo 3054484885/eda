@@ -31,3 +31,13 @@ class E5CandidateReceiptTests(unittest.TestCase):
             seal=root/"seal.json"; seal.write_text(json.dumps({"kind":"e5-complete-project-snapshot","state":"byte-snapshot-sealed-candidate","snapshot_id":"s","source_run_id":"other","root_sha256":"a"*64,"inventory_sha256":"a"*64,"created_at":"2026-01-01T00:02:00Z"}))
             out=root/"out.json"; p=subprocess.run([sys.executable,str(SCRIPT),"--writer",str(writer/"supervisor-result.json"),"--reader",str(reader/"supervisor-result.json"),"--seal",str(seal),"--output",str(out)],capture_output=True,text=True)
             self.assertEqual(p.returncode,2); self.assertIn("snapshot-writer-lineage-mismatch",p.stdout)
+
+    def test_rejects_reader_inventory_mismatch(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            root=Path(td); writer=root/"writer"; reader=root/"reader"
+            for d,pid,run,inv in ((writer,42,"run-w","a"*64),(reader,43,"run-r","b"*64)):
+                d.mkdir(); (d/"launch.json").write_text(json.dumps({"supervisor_run_id":run,"pid":pid,"inventory_sha256":inv,"started_utc":"2026-01-01T00:00:00Z"})); (d/"lifecycle-observation.json").write_text(json.dumps({"exited":True,"exit_code":0,"possible_residual_pids":[],"observed_utc":"2026-01-01T00:01:00Z"}))
+            (writer/"supervisor-result.json").write_text(json.dumps({"status":"e5-save-close-host-candidate"})); (reader/"supervisor-result.json").write_text(json.dumps({"status":"e5-tab-baseline-candidate","project_bytes_unchanged":True}))
+            seal=root/"seal.json"; seal.write_text(json.dumps({"kind":"e5-complete-project-snapshot","state":"byte-snapshot-sealed-candidate","snapshot_id":"s","source_run_id":"run-w","root_sha256":"a"*64,"inventory_sha256":"a"*64,"created_at":"2026-01-01T00:02:00Z"}))
+            out=root/"out.json"; p=subprocess.run([sys.executable,str(SCRIPT),"--writer",str(writer/"supervisor-result.json"),"--reader",str(reader/"supervisor-result.json"),"--seal",str(seal),"--output",str(out)],capture_output=True,text=True)
+            self.assertEqual(p.returncode,2); self.assertIn("reader-snapshot-inventory-mismatch",p.stdout)
