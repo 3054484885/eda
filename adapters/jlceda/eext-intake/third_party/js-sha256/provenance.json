@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "js-sha256",
+  "version": "0.11.1",
+  "license": "MIT",
+  "upstream": "https://github.com/emn178/js-sha256",
+  "upstream_git_head": "7912494a5ae277660131557401b91f11f47c96d2",
+  "registry_metadata": "https://registry.npmjs.org/js-sha256/0.11.1",
+  "tarball": "https://registry.npmjs.org/js-sha256/-/js-sha256-0.11.1.tgz",
+  "tarball_integrity": "sha512-o6WSo/LUvY2uC4j7mO50a2ms7E/EAdbP0swigLV+nzHKTTaYnaLIWJ02VdXrsJX0vGedDESQnLsOekr94ryfjg==",
+  "integrity_verified_before_member_read": true,
+  "source": {"member":"package/src/sha256.js","bytes":18769,"sha256":"2db6c8e554fbee14672368a0d7551a8ddd841ee96c91526eb7987a0179cfc717","stored_as":"sha256.js","modifications":"none"},
+  "license_file": {"member":"package/LICENSE.txt","bytes":1076,"sha256":"0fea2e0cffe72ee17adc25c42e55daf5c87c6e9cd5b3362ee4213890bda0ee7c","stored_as":"LICENSE.txt"},
+  "build_adapter": "Pinned-marker removal of optional environment/Node/CommonJS/AMD wrappers only; algorithm methods retained. Full upstream MIT notice embedded in the shipped browser bundle. Build rejects changed source/license bytes and executable/Node primitives.",
+  "scope": "Functional SHA-256 implementation reuse for byte integrity; no cryptanalysis, cryptographic hardness research, security certification or upstream audit claim."
+}

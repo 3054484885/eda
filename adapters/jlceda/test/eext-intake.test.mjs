@@ -28,6 +28,7 @@ const jobPath=backgroundRoot+'\\job.json',resultPath=backgroundRoot+'\\result.js
 async function until(condition){for(let count=0;count<100;count++){if(condition())return;await tick();}assert.fail('background observation did not settle');}
 
 function harness(options={}){
+  const source=options.source??new Uint8Array(80).fill(65);
   const runRoot=options.background?backgroundRoot+'\\jobs\\'+runId:'D:\\eext-intake-isolated';
   const requestPath=runRoot+'\\intake-request.json',input=runRoot+'\\input\\source.epro2',output=runRoot+'\\import-output',receipts=runRoot+'\\receipts';
   const intentPath=receipts+'\\intake-'+runId+'.intent.json',receiptPath=receipts+'\\intake-'+runId+'.json';
@@ -35,7 +36,7 @@ function harness(options={}){
   if(options.background)directories.add(backgroundRoot);
   const calls={imports:[],saves:[],reads:[],dialogs:[],messages:[],exists:[],intervals:[],cleared:[]};
   const timers=new Map(),intervals=new Map();let timerId=0,now=0,sourceReads=0,releaseImport,releaseRead,releaseSave;
-  files.set(requestPath,new File([options.requestText??JSON.stringify({...request,run_root:runRoot,...options.request})],'intake-request.json'));
+  files.set(requestPath,new File([options.requestText??JSON.stringify({...request,run_root:runRoot,archive_sha256:hash(source),archive_bytes:source.length,...options.request})],'intake-request.json'));
   files.set(input,new File([source],'source.epro2'));
   const listing=folder=>[...files.keys()].filter(path=>path.startsWith(folder+'\\')).map(path=>({name:path.split('\\').at(-1),isDirectory:false,fullPath:path}));
   const api={
@@ -74,7 +75,8 @@ function harness(options={}){
   };
   if(options.missingMethod)delete api.sys_FileSystem[options.missingMethod];
   const context=vm.createContext({eda:api,File,Blob,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,
-    crypto:options.noCrypto?undefined:webcrypto,performance:{now:()=>now},
+    // Match the actual host sandbox: randomness is exposed, crypto.subtle is absent.
+    crypto:options.noCrypto?undefined:{randomUUID:()=>webcrypto.randomUUID(),getRandomValues:value=>webcrypto.getRandomValues(value)},performance:{now:()=>now},
     setTimeout:(callback,ms)=>{const id=++timerId;timers.set(id,{callback,ms});return id;},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(bundle,context,{filename:'dist/index.js'});
   return {api,files,calls,context,ext:context.edaEsbuildExportName,intervals,paths:{runRoot,requestPath,input,output,receipts,intentPath,receiptPath},
@@ -91,6 +93,8 @@ test('actual generated IIFE exposes the manifest menu function and no Node execu
   assert.doesNotMatch(bundle,/[A-Z]:\\(?:Users|eda agent)\\/iu);
   const manifest=JSON.parse(await readFile(new URL('../eext-intake/extension.json',import.meta.url),'utf8'));
   assert.equal(manifest.entry,'./dist/index');assert.equal(manifest.headerMenus.home[0].menuItems[0].registerFn,'intakeSource');
+  assert.equal(typeof h.ext.startBackgroundWorker,'function');
+  assert.ok(manifest.headerMenus.home[0].menuItems.some(item=>item.registerFn==='startBackgroundWorker'));
   assert.equal(manifest.engines.eda,'~3.2.0');assert.equal(manifest.categories,'Project');assert.equal(manifest.images,undefined);
   assert.match(manifest.uuid,/^[a-z0-9]{32}$/u);assert.match(manifest.name,/^[a-z0-9-]{5,30}$/u);
 });
@@ -126,12 +130,29 @@ for(const [label,text] of [
   ['unbounded archive',JSON.stringify({...request,archive_bytes:1048577})],['malformed string',JSON.stringify(request).replace('offline-source-intake','bad\nstring')],
 ])test('strict request rejects '+label,()=>assert.throws(()=>harness().ext.parseIntakeRequest(text)));
 test('valid strict request parses and is frozen',()=>{const value=harness().ext.parseIntakeRequest(JSON.stringify(request));assert.equal(value.run_root,runRoot);assert.equal(Object.isFrozen(value),true);});
-for(const options of [{client:false},{offline:false},{missingMethod:'saveFileToFileSystem'},{dialogError:true},{cancel:true},{selected:'C:\\request.json'},{selected:runRoot+'\\wrong.json'},{noCrypto:true}])
+for(const options of [{client:false},{offline:false},{missingMethod:'saveFileToFileSystem'},{dialogError:true},{cancel:true},{selected:'C:\\request.json'},{selected:runRoot+'\\wrong.json'}])
   test('environment/capability/dialog failure or cancellation fails closed '+JSON.stringify(options),async()=>{
     const h=harness(options),result=await h.ext.intakeSource();assert.notEqual(result.receipt?.state,'api-returned-files-observed-candidate');noMutation(h);
   });
 test('source hash mismatch before intent performs no write/import',async()=>{
   const h=harness({request:{archive_sha256:'0'.repeat(64)}}),result=await h.ext.intakeSource();assert.match(reason(result),/来源/);noMutation(h);
+});
+
+test('manual route hashes unchanged bytes correctly even when the sandbox exposes no crypto object',async()=>{
+  const h=harness({noCrypto:true}),result=await h.ext.intakeSource();
+  assert.equal(result.receipt.state,'api-returned-files-observed-candidate');assert.equal(result.receipt.archive_sha256,hash(source));
+  assert.equal(result.receipt.request_sha256,hash(new Uint8Array(await h.files.get(requestPath).arrayBuffer())));
+  assert.equal(hash(new Uint8Array(await h.files.get(input).arrayBuffer())),hash(source));assert.equal(h.calls.imports.length,1);
+});
+
+test('pinned browser SHA adapter matches Node oracle across binary blocks and the 1 MiB source boundary without crypto.subtle',async()=>{
+  for(const size of [22,55,56,63,64,65,127,128,129,1048576]){
+    const bytes=Uint8Array.from({length:size},(_,index)=>(index*131+index%7)%256),before=Uint8Array.from(bytes);
+    const h=harness({source:bytes}),result=await h.ext.intakeSource();
+    assert.equal(h.context.crypto.subtle,undefined);assert.equal(result.receipt.state,'api-returned-files-observed-candidate','size='+size);
+    assert.equal(result.receipt.archive_sha256,hash(bytes));assert.deepEqual(bytes,before);
+    assert.equal(hash(new Uint8Array(await h.files.get(input).arrayBuffer())),hash(bytes));
+  }
 });
 test('nonempty output performs no write/import',async()=>{
   const h=harness();h.files.set(output+'\\old.eprj3',new File(['old'],'old.eprj3'));
@@ -268,12 +289,23 @@ test('official timer registration rejection never starts a fake ready worker or 
   assert.equal(h.calls.reads.length,0);assert.equal(h.calls.cleared.length,1);
 });
 
-test('missing Web Crypto leaves the optional background worker inactive without throwing at module load',()=>{
+test('missing sandbox randomUUID leaves the optional background worker inactive without throwing at module load',()=>{
   const h=harness({background:true,noCrypto:true});h.ext.activate();assert.equal(h.intervals.size,0);noMutation(h);assert.equal(h.calls.reads.length,0);
 });
 
+test('explicit no-popup worker start can recover a pre-job permission rejection but never reset an observed job lock',async()=>{
+  const h=harness({background:true});const original=h.api.sys_FileSystem.existsPathInFileSystem;
+  h.api.sys_FileSystem.existsPathInFileSystem=async()=>{throw Error('permission denied');};h.poll();await until(()=>h.intervals.size===0);
+  h.api.sys_FileSystem.existsPathInFileSystem=original;h.ext.startBackgroundWorker();h.ext.startBackgroundWorker();
+  assert.equal(h.intervals.size,1);assert.equal(h.calls.dialogs.length,0);assert.equal(h.calls.messages.length,0);
+  h.poll();await until(()=>h.files.has(statusPath));await tick();await postJob(h);h.poll();await until(()=>h.intervals.size===0);
+  assert.equal(h.calls.imports.length,1);h.ext.startBackgroundWorker();assert.equal(h.intervals.size,0);
+});
+
 test('worker consumes exactly one job, pins original bytes and writes independently read-back result without popup',async()=>{
-  const h=harness({background:true}),job=await postJob(h),jobBytes=new Uint8Array(await h.files.get(jobPath).arrayBuffer());
+  const h=harness({background:true});assert.equal(h.context.crypto.subtle,undefined);h.poll();await until(()=>h.files.has(statusPath));await tick();
+  assert.equal(JSON.parse(await h.files.get(statusPath).text()).state,'ready');
+  const job=await postJob(h),jobBytes=new Uint8Array(await h.files.get(jobPath).arrayBuffer());
   h.poll();await until(()=>h.intervals.size===0);
   const result=JSON.parse(await h.files.get(resultPath).text());
   assert.equal(result.job_id,runId);assert.equal(result.job_sha256,hash(jobBytes));assert.equal(result.exact_request_sha256,job.exact_request_sha256);

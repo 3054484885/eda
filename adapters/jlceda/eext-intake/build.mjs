@@ -18,6 +18,31 @@ const run=(executable,args)=>{
   if(result.status!==0)throw Error(`${executable} failed (${result.status})\n${result.stdout}\n${result.stderr}`);
   return result.stdout;
 };
+// Preserve the upstream algorithm verbatim; remove only its optional Node/module adapters.
+// Each splice is pinned to the exact published source bytes and fails closed on drift.
+async function browserSha256(){
+  const vendor=await readFile(join(here,'third_party/js-sha256/sha256.js'));
+  const license=await readFile(join(here,'third_party/js-sha256/LICENSE.txt'),'utf8');
+  if(createHash('sha256').update(vendor).digest('hex')!=='2db6c8e554fbee14672368a0d7551a8ddd841ee96c91526eb7987a0179cfc717'||
+    createHash('sha256').update(license).digest('hex')!=='0fea2e0cffe72ee17adc25c42e55daf5c87c6e9cd5b3362ee4213890bda0ee7c')throw Error('Pinned SHA-256 dependency bytes changed');
+  let source=vendor.toString('utf8').replaceAll('\r\n','\n');
+  const splice=(start,end,replacement)=>{
+    const first=source.indexOf(start),last=source.indexOf(end,first+start.length);
+    if(first<0||last<0||source.indexOf(start,first+start.length)>=0)throw Error('Pinned browser adapter markers changed');
+    source=source.slice(0,first)+replacement+source.slice(last);
+  };
+  splice('  var WINDOW =', '  var ARRAY_BUFFER =', '  var root = {};\n');
+  const nodeCall='    if (NODE_JS) {\n      method = nodeWrap(method, is224);\n    }\n';
+  if(!source.includes(nodeCall))throw Error('Pinned Node adapter call changed');
+  source=source.replace(nodeCall,'');
+  splice('  var nodeWrap = function', '  var createHmacOutputMethod =', '');
+  const footer=source.indexOf('  if (COMMON_JS) {');
+  if(footer<0||source.indexOf('  if (COMMON_JS) {',footer+1)>=0||!source.endsWith('})();\n'))throw Error('Pinned module footer changed');
+  source=source.slice(0,footer)+'  return exports.sha256;\n})();\n';
+  source=source.replace('(function () {','var sourceIntakeSha256 = (function () {');
+  if(/\brequire\s*\(|\bprocess\.|node:|\bBuffer\b|\beval\s*\(|\bFunction\s*\(/u.test(source))throw Error('Browser hash adapter retained a Node/execution primitive');
+  return '/* js-sha256 0.11.1: upstream MIT license\n'+license+'\n*/\n'+source;
+}
 await mkdir(output,{recursive:true});
 await mkdir(stage); // A stale staging directory is an explicit cleanup problem, not reusable input.
 try{
@@ -30,14 +55,15 @@ try{
   if(/\brequire\s*\(|\bprocess\.|node:|\bBuffer\b|\beval\s*\(|\bFunction\s*\(/u.test(compiled))
     throw Error('Browser bundle contains an unsupported execution or Node primitive.');
   if(/[A-Z]:\\(?:Users|eda agent)\\/iu.test(compiled))throw Error('Bundle contains a private local path.');
-  const bundle='var edaEsbuildExportName = (function () {\nvar exports = {};\n'+compiled+'\nreturn exports;\n})();\n';
+  const hashProvider=await browserSha256();
+  const bundle='var edaEsbuildExportName = (function () {\n'+hashProvider+'\nvar exports = {};\n'+compiled+'\nreturn exports;\n})();\n';
   await writeFile(join(output,'host-bundle.js'),bundle,'utf8');
   const packed=JSON.parse(run('python',[join(here,'package.py'),join(here,'extension.json'),join(output,'host-bundle.js'),join(output,'eda-source-intake.eext')]));
   const manifest=JSON.parse(await readFile(join(here,'extension.json'),'utf8'));
   if(manifest.entry!=='./dist/index'||manifest.headerMenus.home[0].menuItems[0].registerFn!=='intakeSource')throw Error('Unexpected extension entry contract.');
   if(manifest.engines?.eda!=='~3.2.0'||manifest.categories!=='Project'||manifest.images!==undefined||!/^[a-z0-9]{32}$/u.test(manifest.uuid))
     throw Error('Manifest differs from the reviewed engine, category, image or UUID contract.');
-  if(manifest.version!=='0.2.0'||manifest.activationEvents?.onStartupFinished!==true||!compiled.includes('exports.activate = activate;')||!compiled.includes('exports.deactivate = deactivate;'))
+  if(manifest.version!=='0.2.1'||manifest.activationEvents?.onStartupFinished!==true||!compiled.includes('exports.activate = activate;')||!compiled.includes('exports.deactivate = deactivate;')||manifest.headerMenus.home[0].menuItems[1]?.registerFn!=='startBackgroundWorker')
     throw Error('Background activation exports/version differ from the reviewed contract.');
   const provenance=JSON.parse(await readFile(join(here,'provenance.json'),'utf8'));
   const receipt={schema_version:1,kind:'eda-source-intake-build-receipt',extension_version:manifest.version,compiler:compilerVersion,

@@ -15,11 +15,13 @@ interface IntakeApi {
   sys_Timer?:{setIntervalTimer(id:string,interval:number,callback:()=>void):boolean;clearIntervalTimer(id:string):boolean};
 }
 declare const eda:IntakeApi;
+/** Build-local adapter backed by the pinned, licensed js-sha256 browser implementation. */
+declare function sourceIntakeSha256(bytes:Uint8Array):string;
 interface IntakeRequest {schema_version:1;kind:'eda-source-intake-request';operation:'offline-source-intake';run_id:string;run_root:string;archive_sha256:string;archive_bytes:number}
 const REQUEST_KEYS=['schema_version','kind','operation','run_id','run_root','archive_sha256','archive_bytes'];
 export const BACKGROUND_ROOT='D:\\eda-agent-source-intake';
 const JOB_PATH=BACKGROUND_ROOT+'\\job.json',RESULT_PATH=BACKGROUND_ROOT+'\\result.json',STATUS_PATH=BACKGROUND_ROOT+'\\worker-status.json';
-const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.2.0';
+const TIMER_ID='eda-source-intake-single-slot-v1',VERSION='0.2.1';
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/u.test(value);
 const sha256=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}(?![\s\S])/u.test(value);
 interface BackgroundJob {schema_version:1;kind:'eda-source-intake-job';job_id:string;request_path:string;exact_request_sha256:string}
@@ -86,9 +88,10 @@ async function fileBytes(file:File|undefined,maximum:number):Promise<Uint8Array>
   const bytes=new Uint8Array(await file.arrayBuffer());if(bytes.length!==file.size)fail('文件读取长度变化');return bytes;
 }
 async function digest(bytes:Uint8Array):Promise<string>{
-  if(typeof crypto?.subtle?.digest!=='function')fail('unsupported: Web Crypto SHA-256 不可用');
-  const result=await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes).buffer);
-  return [...new Uint8Array(result)].map(value=>value.toString(16).padStart(2,'0')).join('');
+  if(typeof sourceIntakeSha256!=='function')fail('unsupported: 固定 SHA-256 浏览器适配器不可用');
+  const result=sourceIntakeSha256(bytes);
+  if(!sha256(result))fail('固定 SHA-256 适配器输出无效');
+  return result;
 }
 function decode(bytes:Uint8Array):string {return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}
 /** The listing is an observed API result, not an OS canonical/reparse proof. */
