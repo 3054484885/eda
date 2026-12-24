@@ -38,7 +38,8 @@
     "统一 TypeScript 构建成功；host-probe、supervisor、writer-launcher、capture-pin-launcher 四组定向合计 42 tests 全部通过，无跳过。包括实际 Buffer 文件差异和执行真实 PowerShell 函数的跨语言合同测试，未启动真实 EDA。",
     "最终 npm test --prefix adapters/jlceda：959 tests，959 pass，0 fail、0 skip，101804.0288 ms，退出码 0；这是适配器/启动器行为回归，不是 EDA 工程或性能倍数验收。",
     "最终 scripts/stage_feedback.py check：323 份阶段反馈结构检查通过；JSON 与生成 Markdown 一致，git diff --check 通过。AI 只读复审覆盖源码、合同、测试、恢复说明、待推历史和本报告，未发现新增阻塞或私有原件混入。",
-    "最终检查确认 adapters/jlceda/.archive-test-* 与本轮测试临时目录已由夹具退出清理；.runtime/tmp 仅保留节点开始前已有的 node-compile-cache 和 system-commandline-sentinel-files。本轮独立验证目录仅保留日志，无原始工程副本或重复备份。"
+    "最终检查确认 adapters/jlceda/.archive-test-* 与本轮测试临时目录已由夹具退出清理；.runtime/tmp 仅保留节点开始前已有的 node-compile-cache 和 system-commandline-sentinel-files。本轮独立验证目录仅保留日志，无原始工程副本或重复备份。",
+    "实现提交 aa368d4c514bae6e35e1cc6fc50b59fe5e1f4dc2 已推送 agent/m4.1-strict-identity-20261222，git ls-remote 核对一致；GitHub Actions API 对该提交返回 0 条运行，不宣称 CI 已通过。可继承发布身份与清理观测见 publication JSON。"
   ],
   "remaining_limits": [
     "本节点没有真实 EDA 运行、目标工程写入、可信进程树退出认证、保存态封存或独立冷重开；E5、A1、M4.1 均未通过。",
@@ -70,6 +71,7 @@
     "docs/eda/owned-e5-writer-mode-v1.md",
     "docs/development/m41-recovery-and-cleanup.md",
     "docs/development/run-api-gateway-v2-assessment.md",
+    "docs/development/evidence/m41-e5-writer-launch-publication.json",
     ".runtime/current-node-validation/adapter-baseline.log",
     ".runtime/current-node-validation/python-baseline.log",
     ".runtime/current-node-validation/writer-reader-targeted.log",

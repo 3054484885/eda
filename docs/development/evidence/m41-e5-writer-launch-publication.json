@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-N1B-4E-E5-WRITER-LAUNCH-BOUNDARY",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "implementation_commit": "aa368d4c514bae6e35e1cc6fc50b59fe5e1f4dc2",
+  "observed_remote_head": "aa368d4c514bae6e35e1cc6fc50b59fe5e1f4dc2",
+  "observed_at": "2026-12-24T11:50:37+08:00",
+  "verification": "Successful git push followed by git ls-remote for the exact branch; local and remote commit values were equal.",
+  "local_validation": {
+    "adapter": {"tests": 959, "passed": 959, "failed": 0, "skipped": 0, "exit_code": 0},
+    "python": {"tests": 777, "passed": 774, "failed": 0, "skipped": 3, "exit_code": 0},
+    "targeted": {"tests": 42, "passed": 42, "failed": 0, "skipped": 0},
+    "stage_feedback": {"reports": 323, "structural_check": "passed"}
+  },
+  "ci_observation": {
+    "source": "GitHub Actions runs API filtered by implementation_commit",
+    "total_count": 0,
+    "state": "no-run-observed",
+    "conclusion": null
+  },
+  "cleanup": {
+    "synthetic_test_directories": "removed by test finally/t.after cleanup",
+    "retained_private_validation_log_files": 6,
+    "retained_private_validation_log_bytes": 310544,
+    "new_project_copies": 0,
+    "new_backup_copies": 0,
+    "unrelated_worktrees_and_private_evidence": "preserved"
+  },
+  "limits": [
+    "This records a remote observation of the implementation commit, not an authenticated EDA or engineering receipt.",
+    "Publication metadata may advance the branch after this observed commit; use implementation_commit to reproduce the tested implementation.",
+    "No real EDA run, limengpc deployment, revision authority, fresh-process engineering readback, pin-net/pin-pad or DRC acceptance was performed in this node.",
+    "E5, A1 and M4.1 remain incomplete."
+  ]
+}
