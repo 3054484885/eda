@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-TAB-CENSUS",
+  "title": "E5 关页前后查询目标标签页",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "隔离宿主原理图关闭候选观测",
+  "work_completed": [
+    "核对 4.1.128 的 getSplitScreenTree 声明，保存关闭流程在关闭前后直接调用该接口。"
+  ],
+  "problems": [
+    "审查发现初版信任调用方构造的空分屏树。已有超时边界无法取消已发出的 SDK 操作。"
+  ],
+  "solutions": [
+    "移除调用方回调及其自报观察者身份。校验分屏树结构，要求目标标签页关闭前出现、关闭后消失。保留候选结果并阻止进入下一宿主。"
+  ],
+  "next_goals": [
+    "在受控宿主接入绑定运行身份的独立观察通道，复测真实工程保存、退出、封存和回读。"
+  ],
+  "validation": [
+    "最终 TypeScript 构建与 8 项定向测试通过。修正前适配器回归 940 项通过，Python 回归 773 项中 770 项通过、3 项跳过。"
+  ],
+  "remaining_limits": [
+    "真实宿主、独立观测来源和工程电气结果仍待验证。API 超时后操作终态未知。"
+  ],
+  "research_basis": [
+    "宿主生命周期核验依据 E5 工程合同和嘉立创公开 API 声明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-e5-two-process-lineage.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-save-close.cts",
+    "adapters/jlceda/test/owned-e5-save-close.test.mjs"
+  ]
+}

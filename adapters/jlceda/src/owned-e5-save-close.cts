@@ -1,10 +1,49 @@
 /** E5-T1 save-close primitive. Process-tree teardown and snapshot sealing belong
  * to the external supervisor. This function never claims either observation.
  */
-export async function runOwnedE5SaveClose(api: any, identity: {projectId: string; pageUuid: string; tabId: string}, observeTabAbsent: ((tabId: string) => Promise<any>) | undefined, timeoutMs = 10000) {
+import crypto = require('node:crypto');
+
+/** Classify a supplied split-screen tree without asserting its provenance. */
+export function observeE5TabAbsence(tree: unknown, tabId: string) {
+  if (typeof tabId !== 'string' || !tabId)
+    throw Error('E5 tab observation identity invalid');
+  const tabIds: string[] = [];
+  const splitIds = new Set<string>();
+  const visited = new Set<object>();
+  const walk = (value: unknown, depth: number): void => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || visited.has(value) || depth > 32)
+      throw Error('E5 split-screen tree is invalid or cyclic');
+    visited.add(value);
+    const node = value as Record<string, unknown>;
+    if (typeof node.id !== 'string' || !node.id) throw Error('E5 split-screen node identity missing');
+    if (splitIds.has(node.id)) throw Error('E5 split-screen tree has duplicate node identities');
+    splitIds.add(node.id);
+    if (Array.isArray(node.tabs)) {
+      if (node.children !== undefined) throw Error('E5 split-screen node has tabs and children');
+      for (const entry of node.tabs) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+          throw Error('E5 split-screen tab identity missing');
+        const entryTabId = (entry as Record<string, unknown>).tabId;
+        if (typeof entryTabId !== 'string' || !entryTabId) throw Error('E5 split-screen tab identity missing');
+        tabIds.push(entryTabId);
+      }
+      return;
+    }
+    if (!Array.isArray(node.children) || node.children.length === 0)
+      throw Error('E5 split-screen tree has incomplete coverage');
+    for (const child of node.children) walk(child, depth + 1);
+  };
+  walk(tree, 0);
+  if (new Set(tabIds).size !== tabIds.length) throw Error('E5 split-screen tree has duplicate tab identities');
+  const serialized = JSON.stringify({tab_id: tabId, tree});
+  return {evidence_trust: 'host-sample-candidate', state: tabIds.includes(tabId) ? 'present' : 'absent', tab_id: tabId,
+    observed_at: new Date().toISOString(), evidence_id: crypto.createHash('sha256').update(serialized).digest('hex')};
+}
+
+export async function runOwnedE5SaveClose(api: any, identity: {projectId: string; pageUuid: string; tabId: string}, timeoutMs = 10000) {
   const result: any = {schema_version: 1, kind: 'owned-e5-save-close', state: 'blocked', mutation_state: 'unknown', engineering_verified: false,
     fresh_process_verified: false, process_tree_exit: 'not-observed', snapshot_seal: 'not-run', steps: []};
-  const deadline = performance.now() + timeoutMs;
+  let deadline = Number.POSITIVE_INFINITY;
   const bounded = async (label: string, operation: () => Promise<any>) => {
     const remaining = Math.ceil(deadline - performance.now());
     if (remaining <= 0) throw Error(label + ' deadline exhausted before invocation');
@@ -25,10 +64,12 @@ export async function runOwnedE5SaveClose(api: any, identity: {projectId: string
   };
   try {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180000 || !identity || typeof identity.projectId !== 'string' || !identity.projectId || typeof identity.pageUuid !== 'string' || !identity.pageUuid ||
-        typeof identity.tabId !== 'string' || !identity.tabId || typeof observeTabAbsent !== 'function' ||
+        typeof identity.tabId !== 'string' || !identity.tabId ||
         typeof api?.sch_Document?.save !== 'function' || typeof api?.sch_SourceDocument?.waitForPersistReady !== 'function' ||
-        typeof api?.dmt_EditorControl?.closeDocument !== 'function' || typeof api?.dmt_SelectControl?.getCurrentDocumentInfo !== 'function')
+        typeof api?.dmt_EditorControl?.closeDocument !== 'function' || typeof api?.dmt_SelectControl?.getCurrentDocumentInfo !== 'function' ||
+        typeof api?.dmt_EditorControl?.getSplitScreenTree !== 'function')
       throw Error('E5 save-close required capability unsupported');
+    deadline = performance.now() + timeoutMs;
     await context();
     result.save = await bounded('save', () => api.sch_Document.save());
     if (result.save !== true) throw Error('E5 save did not return true');
@@ -37,16 +78,17 @@ export async function runOwnedE5SaveClose(api: any, identity: {projectId: string
     if (result.persist?.ok !== true || !Array.isArray(result.persist.value?.pendingDocs) || result.persist.value.pendingDocs.length !== 0 || result.persist.value.notApplicable === true)
       throw Error('E5 persistence barrier not drained');
     await context();
+    const census = (label: string) => bounded(label, async () =>
+      observeE5TabAbsence(await api.dmt_EditorControl.getSplitScreenTree(), identity.tabId));
+    result.tab_before_close = await census('tab-before-close');
+    if (result.tab_before_close.state !== 'present') throw Error('E5 target tab missing before close');
+    await context();
     result.close = await bounded('close', () => api.dmt_EditorControl.closeDocument(identity.tabId));
     if (result.close !== true) throw Error('E5 document close did not return true');
-    result.tab_absence = await bounded('tab-absence', () => observeTabAbsent(identity.tabId));
-    if (result.tab_absence?.authority !== 'independent-observer' || result.tab_absence?.state !== 'absent' || result.tab_absence?.tab_id !== identity.tabId ||
-        typeof result.tab_absence?.evidence_id !== 'string' || !result.tab_absence.evidence_id.trim() ||
-        typeof result.tab_absence?.observer_id !== 'string' || !result.tab_absence.observer_id.trim() ||
-        typeof result.tab_absence?.observed_at !== 'string' || !Number.isFinite(Date.parse(result.tab_absence.observed_at)))
-      throw Error('E5 independent tab absence not observed');
-    result.state = 'tab-closed-process-exit-pending';
-    result.mutation_state = 'save-close-observed';
+    result.tab_after_close = await census('tab-after-close');
+    if (result.tab_after_close.state !== 'absent') throw Error('E5 target tab still present after close');
+    result.mutation_state = 'save-close-host-candidate';
+    result.error = 'E5 independent tab observation not bound to this host run';
   } catch (error) {
     result.error = error instanceof Error ? error.message : String(error);
   }
