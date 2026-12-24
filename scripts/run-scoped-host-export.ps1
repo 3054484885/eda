@@ -234,7 +234,7 @@ if($exeSha -cne $ExecutableSha256 -or
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
 # The editor imports pin, multiunit and library helpers even for archive-only runs.
 $buildFiles=@(
- 'owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','owned-e5-save-close.cjs',
+ 'owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','owned-e5-save-close.cjs','e5-writer-final-inventory.js',
  'owned-project-import.cjs','owned-project-export.cjs','owned-library-export.cjs',
  'scoped-pin-selection.cjs','scoped-multiunit-match.cjs','scoped-multiunit-source.js',
  'probe.js','source-preflight.js','scoped-page-preflight.js','project-inventory.js',
@@ -456,9 +456,16 @@ try {
       $after.census.tab_id -cne $census.tab_id -or $after.census.state -cne 'absent'){
     throw 'E5 save-close result lacks a separate matched tab query'
    }
+   # Recompute the post-exit saved tree through the same producer used by the
+   # native coordinator. Launch inventory A remains distinct from saved B.
+   $finalProducer=Join-EvidencePath $buildRoot 'e5-writer-final-inventory.js'
+   $finalResult=& node --input-type=module -e 'import {pathToFileURL} from "node:url";const m=await import(pathToFileURL(process.argv[1]).href);const r=await m.writeE5WriterFinalInventory(process.argv[2]);console.log(JSON.stringify({inventory_sha256:r.receipt.inventory_sha256,receipt_path:r.receipt_path}));' $finalProducer $run
+   if($LASTEXITCODE -ne 0){throw 'Post-exit writer final inventory observation failed; do not replay'}
+   $finalObserved=$finalResult | ConvertFrom-Json -AsHashtable
    Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{
     status='e5-save-close-host-candidate';pid=$p.Id;supervisor_run_id=$runId;project_bytes_unchanged=$externalChanges.unchanged
     file_changes=$externalChanges;writer_request_sha256=$env:EDA_OWNED_E5_WRITER_REQUEST_SHA256
+    writer_final_inventory='final-project-inventory.json';writer_final_inventory_root_sha256=$finalObserved.inventory_sha256
     process_tree_exit='external-observation-required';snapshot_seal='not-run';fresh_process_verified=$false
     before_evidence_id=$census.evidence_id;after_evidence_id=$after.census.evidence_id;engineering_verified=$false
    })

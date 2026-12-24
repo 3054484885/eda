@@ -65,6 +65,8 @@ if ($LASTEXITCODE -ne 0) { throw '阶段反馈校验失败' }
 
 ## 私有证据恢复与历史回放
 
+- 新的实际生产链入口见 [E5 协调器合同](../eda/owned-e5-coordinator-v1.md)，保存态消费见 [v2 合同](../eda/e5-candidate-lifecycle-v2.md)。完成上方构建及 SHA 检查后，在同一 D: 环境运行 `node adapters/jlceda/build/owned-e5-coordinator-cli.js D:/eda-private/request.json`。请求必须按合同固定实际 source/runtime/runner 路径与摘要，输出目录必须全新；私有运行时不随 GitHub 提供，不从公开示例编造有效请求。该命令即使退出 0，也只意味着 `candidate-chain-observed`，工程门禁仍为 blocked。
+- 对协调器实际产物，以全新输出文件重新消费：`python scripts/build_e5_candidate_receipt.py --writer D:/eda-private/run/writer/supervisor-result.json --writer-final-inventory D:/eda-private/run/writer/final-project-inventory.json --seal D:/eda-private/run/saved-snapshot/snapshot-seal.json --reader D:/eda-private/run/reader/supervisor-result.json --output D:/eda-private/new-lifecycle-v2.json`。路径换成实际 D: 记录；它重新读取工程字节，不能用仅检查 checksum 的 `--verify` 替代。
 - `knowledge/objects`、`knowledge/records` 是权威字节和版本关系，不能手改、去重删除或靠公开摘要重造。已有 `evidence_base.py backup/restore` 是唯一恢复入口；不另建一套存储。
 - 如已有经核对的 D: 私有备份，先读知识手册，然后运行 `python scripts/evidence_base.py restore D:/eda-private/backup.zip D:/eda-private/restored`，目标必须为全新目录；随后以 `--root D:/eda-private/restored` 运行 `index`、`doctor`。示例路径需换为实际文件。索引是缓存，可以重建。
 - 完整 EPRJ3 必须保留 manifest 的兄弟源目录并通过 `snapshot-project` 导入；只从 GitHub 获取清单或阶段 JSON 无法恢复电路。

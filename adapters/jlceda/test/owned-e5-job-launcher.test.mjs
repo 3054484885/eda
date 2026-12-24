@@ -5,7 +5,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-const {runOwnedE5JobChild,runOwnedE5HostChild,E5_JOB_RUNNER_SHA256,validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob}=createRequire(import.meta.url)('../build/owned-e5-job-launcher.js');
+const {runOwnedE5JobChild,runOwnedE5HostChild,E5_JOB_RUNNER_SHA256,MAX_E5_HOST_RECEIPT_BYTES,validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob}=createRequire(import.meta.url)('../build/owned-e5-job-launcher.js');
 import fs from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
 const adapterRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -78,6 +78,29 @@ test('owned E5 launcher rejects an unpinned runner before process creation', {sk
  const bytes=await fs.readFile(runnerPath);bytes[0]^=0xff;await fs.writeFile(badRunner,bytes,{flag:'wx'});
  try {await assert.rejects(runOwnedE5JobChild({runnerPath:badRunner,executablePath:powershell,args:[]}),/Pinned E5 native runner identity mismatch/);}
  finally {await fs.rm(badRunner,{force:true});}
+});
+
+test('large project-export host receipts use a separate bounded budget from native stdout',{skip:process.platform!=='win32'},async()=>{
+ assert.equal(MAX_E5_HOST_RECEIPT_BYTES,16*1024*1024);
+ const root=await fs.mkdtemp(path.join(process.env.TEMP,'e5-large-host-receipt-'));
+ const receiptPath=path.join(root,'probe-result.json');
+ const executableSha256=createHash('sha256').update(await fs.readFile(powershell)).digest('hex');
+ const ownedEnv={...process.env,HOME:root,USERPROFILE:root,APPDATA:root,LOCALAPPDATA:root,TEMP:root,TMP:root,TMPDIR:root};
+ try{
+  const run=async padding=>{
+   const script=`$r='${receiptPath.replaceAll("'","''")}'; $x=@{schema_version=1;kind='owned-host-startup-probe';status='probe-operations-returned';pid=$PID;mode='project-export';host_started=$true;engine_sha256='${'a'.repeat(64)}';host_observation=@{active_after_dispose=$false};fixture_padding=('x'*${padding})}; [IO.File]::WriteAllText($r,($x|ConvertTo-Json -Compress -Depth 5),[Text.UTF8Encoding]::new($false)); Start-Sleep -Milliseconds 150`;
+   return runOwnedE5HostChild({runnerPath,executablePath:powershell,expectedExecutableSha256:executableSha256,
+    args:['-NoLogo','-NoProfile','-Command',script],cwd:root,env:ownedEnv,hostReceiptPath:receiptPath,expectedMode:'project-export'});
+  };
+  const accepted=await run(3*1024*1024);
+  assert.equal(accepted.state,'host-process-bound-candidate',accepted.error);assert.equal(accepted.engineering_verified,false);
+  assert.ok((await fs.stat(receiptPath)).size>2*1024*1024);
+  assert.ok(accepted.job.receipt_bytes<16*1024,'native stdout remains a small Job receipt');
+  await fs.unlink(receiptPath);
+  const rejected=await run(MAX_E5_HOST_RECEIPT_BYTES);
+  assert.equal(rejected.state,'blocked');assert.match(rejected.error,/Host receipt file boundary invalid/);
+  assert.equal(rejected.host_receipt,undefined);
+ }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 
 test('owned E5 launcher rejects invalid arguments and timeout before process creation', {skip:process.platform!=='win32'}, async()=>{

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-PRODUCTION-LIFECYCLE",
+  "title": "E5 真实保存、封存与独立进程候选回读",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "继续完整 M4.1 目标，将 E5 writer、Windows Job、保存后完整库存、封存与独立 reader 接入实际生产执行链，并运行真实隔离实验。此记录不关闭 E5、A1 或 M4.1，也不允许跳过 A1 进入目标工程迁移。",
+  "work_completed": [
+    "根代理、宿主/架构代理、证据工程代理和只读审查代理按互斥文件职责协作，复用 D 盘已有项目技能；没有新增下载、模型、重复工作树或修改全局应用配置。",
+    "新增固定 JSON 生产协调器和 CLI，直接消费现有 native Job launcher、完整 snapshot seal/copy 与实际宿主探针；没有用注入 callback 或自报 verified 模拟生产成功。",
+    "共享保存态生产者在 writer 退出观察后重新读取真实文件，分别保留输入 A 与保存态 B，核对 host before/after、运行身份、时间与侧车稳定性；PowerShell 正式入口和新协调器调用同一实现。",
+    "新增候选生命周期 v2 合同、Schema 和 Python 消费者，实际重算 writer、seal、reader 三棵完整项目树，验证 B 到封存及新副本的关系。保留 v1 历史读取，自校验明确只检查 checksum。",
+    "真实 project-export 配对响应超过旧 2 MiB 上限；将宿主响应上限明确调整为 16 MiB 并增加真实 native 夹具正反例，native stdout 限额保持 16 KiB。",
+    "实际运行一次专用 PowerShell writer，再运行一次 native coordinator 的 writer→保存后封存→独立 reader；原始私有工程、回执、EPRO2、ENET 和失败诊断保留在 D 盘，公开仅提交代码、合同、合成测试与摘要。"
+  ],
+  "problems": [
+    "旧组装器把 writer 启动前库存 A 强制当作保存后 seal B，拒绝正常改变字节的保存。",
+    "新生产链集成时发现 launch 缺少实际 executable 字段，以及合法的大型宿主配对回执被 2 MiB 限额拒绝；均已修复并补测试。",
+    "Python 3.14 Windows 的 lstat/fstat ctime 含义不同，第一轮定向测试误报文件变化；原失败日志保留，没有改写为成功。",
+    "真实实验仍只有限定原理图上下文和两件导出工件，不能由完整文件复制推出所有页面语义或 ENET 范围；独立修订权威、pin-net/pin-pad 与 DRC 继续缺失。",
+    "本轮已确认 LIMENGPC 可以解析地址，但现有 SSH 身份认证失败；没有在远端部署、删除或声称完成验收。",
+    "自动审批审查两次拒绝本轮新宿主渲染缓存清理，返回理由为 blocked by policy；约 78 MB 可重建缓存尚未删除。"
+  ],
+  "solutions": [
+    "用版本化 final inventory 将 A、B、seal(B) 和 reader(B) 分开绑定；真实原件必须重算，不接受只提交 after_sha 或删除门禁的替代。",
+    "协调器只产生 candidate-chain-observed 或 blocked，始终 engineering_gate=blocked、engineering_verified=false、revision_authority=unknown；OS Job 直接采集和独立查询保持候选来源，不冒充修订权威或电气验证。",
+    "文件稳定性检查各 API 与自身前后比较，并在 lstat/fstat 间比较 inode、大小、mtime；消费末尾重新读取所有侧车与工程字节，拒绝中途替换。",
+    "保存超时、退出不明、库存不符或 reader 变化均停止后续步骤，不盲重试；每次实际实验使用新运行目录，保留原失败与未知状态。",
+    "清理只针对本轮新建 run 的 sessionData 缓存，已核对精确路径、176 个文件、78,289,510 字节与零 reparse 项并保存计划；删除被策略拒绝后停止，没有换工具绕过。测试临时夹具按 finally/t.after 清理，工程原件和回执不作为垃圾删除。"
+  ],
+  "next_goals": [
+    "继续 E5 全工件覆盖和比较：本轮 13 份支持正文中有 5 份有序载荷不同（PANEL 1、PCB 3、SCH_PAGE 1），逐项解释排序、坐标与 ELE_PLACEHOLDER 差异，不直接归一化为通过；分开统计 manifest 准入范围、字节诊断及实际宿主语义回读。",
+    "取得并实际核验工程或宿主产生的不可变修订到准确工件绑定；在此之前保留 A1 blocker，不把本轮零候选 blocker 当作工程准入。",
+    "补齐 pin-net、pin-pad 与 DRC 的原始结果、范围、分母和变化解释，再审查 A1；通过后才进入 M4.1-B/C/D 目标库和多器件迁移。",
+    "继续维护可按 GitHub 精确提交继承的入口；LIMENGPC 需要可用的既有认证才能执行远端验证和清理，不能猜账号或关闭主机身份校验。",
+    "在允许删除缓存的执行条件下按已核对清单清理；不删除唯一私有来源或用 GitHub 公开摘要冒充私有证据备份。"
+  ],
+  "validation": [
+    "无 profile PowerShell 同进程加载 scripts/project-env.ps1，TypeScript 构建成功；共同保存态生产者及 PowerShell/capture launcher 定向 15 项通过。",
+    "生产协调器及 native launcher 定向 14 项通过，包含 3 MiB 合法宿主回执与 16 MiB 超限拒绝。Python 生命周期 v2 定向 23 项通过，40.331 秒；涵盖实际 A→B 文件、错运行、前库存冒充、保存后再变、seal/reader 变更、侧车中途修改、严格 JSON/路径/数值及不覆盖输出。",
+    "真实专用 PowerShell writer：进程退出码 0，save=true、持久化队列排空、close=true、另次标签查询 absent；生成 21 文件的 final inventory，源工程保持不变。",
+    "真实 native coordinator：一次 writer 和一次独立 reader 均为 host-process-bound-candidate，协调器退出码 0、candidate-chain-observed；两侧 Job root PID 与 host/launch/lifecycle 一致，运行 ID、PID 与进程创建时刻不同，独立 Job 查询均为 0 active、禁止 breakaway、宿主退出码 0。",
+    "独立 AI 只读复核实际原件、intake、writer、saved、reader 五棵树：每棵 21 文件、11,818,164 字节，逐文件长度和 SHA 一致；保存退出→final inventory→seal→reader 启动→reader 退出的实际顺序成立。",
+    "实际 EPRO2 为 746,541 字节，ENET 为 128,243 字节、35 个组件；原文件与宿主摘要/base64 逐字节一致。ENET 页面范围和修订权威仍 unknown，atomic_snapshot=false。",
+    "新 v2 消费者对同次真实链路重新读取全部输入后返回 candidate、blockers=[]、退出码 0；engineering_verified=false、producer_authenticated=false、process_exit_authority=unverified。真实保存为 A=B；A→B 只有文件夹具测试证据，不混称实测发生字节变化。",
+    "对本次 reader 归档及保存态目录运行现有正文诊断：13/13 份支持设计文档按类型/UUID 配对，8/13 的有序 body payload 与 shell+payload 相同。manifest 另计 7/7 配对，准入范围明确排除另外 6 项（仿真 4、未分配 PCB 2），不等于归档缺失 6 项或其正文完全未比对。该次诊断未传 receipt，archive_receipt_binding=not-requested，不据此认证原件来源。",
+    "最终 npm test --prefix adapters/jlceda：972 tests，972 pass、0 fail、0 skip，109969.6688 ms，退出码 0。python -m unittest discover -s tests -v：796 tests，793 通过、3 跳过、0 失败，348.808 秒，退出码 0；跳过项仍为两项无权限创建符号链接及真实 ngspice47 不可用。",
+    "stage_feedback.py check：324 份结构检查通过，git diff --check 通过；最终测试结束后 .runtime/tmp 仅保留此前已有的 node-compile-cache 与 system-commandline-sentinel-files。实际宿主缓存因策略拒绝保留，不与已清理的测试夹具混报。"
+  ],
+  "remaining_limits": [
+    "完整 M4.1 目标仍未完成；没有目标多器件迁移、目标库闭包或工程通过声明。",
+    "完整字节树与限定宿主页面/导出是不同分母；尚无全部页面语义回读、独立来源修订权威、逐脚逐网、pin-pad 或 DRC 验收。",
+    "AI 团队复核是辅助代码与工件检查，不是独立人工签核、检索盲测或工业认证；没有本轮模型推理、准确率或论文效果复现。",
+    "没有证据证明删减 99% 代码或业务提速 1000 倍；本轮减少重复生产者逻辑，但不把测试时长或候选成功当作性能倍数。",
+    "LIMENGPC 认证不可用，本地缓存清理被自动审批策略拒绝；两项残留均保留，不假报远端或清理成功。原始私有运行数据、工程和唯一证据不进入公开 Git。",
+    "旧未提交 CLI 静态审计 Markdown、其它工作树及前轮私有材料保持独立，不纳入本次发布或删除。"
+  ],
+  "research_basis": [
+    "DocEDA 为分层对象、拓扑和来源回链提供启发，Hardware Descriptions 为厂商适配与公共身份/修订分离提供启发；本节点实现实际宿主生命周期与字节证据，不复现自动电路抽取模型。",
+    "MuaLLM、BEIR、Lost in the Middle 的检索、盲标和上下文位置实验未在本节点执行；生产协调、进程所有权、快照与清理政策是项目工程决定，论文不能证明这些接口或电气功能已正确。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/architecture/language-stack.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-coordinator.ts",
+    "adapters/jlceda/src/owned-e5-coordinator-cli.ts",
+    "adapters/jlceda/src/e5-writer-final-inventory.ts",
+    "adapters/jlceda/src/owned-e5-job-launcher.ts",
+    "adapters/jlceda/test/owned-e5-coordinator.test.mjs",
+    "adapters/jlceda/test/e5-writer-final-inventory.test.mjs",
+    "adapters/jlceda/test/owned-e5-job-launcher.test.mjs",
+    "scripts/build_e5_candidate_receipt.py",
+    "scripts/run-scoped-host-export.ps1",
+    "tests/test_e5_candidate_receipt.py",
+    "knowledge/schemas/m41-e5-candidate-lifecycle-v2.schema.json",
+    "docs/eda/e5-candidate-lifecycle-v2.md",
+    "docs/eda/owned-e5-coordinator-v1.md",
+    ".runtime/current-node-validation/live-coordinator.log",
+    ".runtime/current-node-validation/cache-cleanup-plan.json",
+    ".runtime/current-node-validation/live-archive-body-audit.json",
+    ".runtime/current-node-validation/coordinator-adapter-full.log",
+    ".runtime/current-node-validation/coordinator-python-full.log",
+    ".runtime/current-node-validation/coordinator-feedback.log",
+    ".runtime/e5-saved-inventory-validation/targeted.log",
+    ".runtime/e5-saved-inventory-validation/targeted-final.log",
+    ".runtime/e5-saved-inventory-validation/live-coordinator-lifecycle-v2.json",
+    ".runtime/e5-saved-inventory-validation/live-coordinator-summary.log"
+  ]
+}

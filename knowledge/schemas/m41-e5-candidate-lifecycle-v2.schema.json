@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eda:m41:e5:candidate-lifecycle:v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "state", "engineering_verified", "producer_authenticated", "revision_authority", "process_exit_authority", "writer_run_id", "reader_run_id", "writer_pid", "reader_pid", "writer_input_inventory_sha256", "writer_saved_inventory_sha256", "snapshot_id", "root_sha256", "writer_exit_observed_at", "writer_final_inventory_observed_at", "snapshot_sealed_at", "reader_started_at", "reader_exit_observed_at", "blockers", "receipt_sha256"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "kind": {"const": "m41-e5-candidate-lifecycle-receipt"},
+    "state": {"enum": ["candidate", "blocked"]},
+    "engineering_verified": {"const": false},
+    "producer_authenticated": {"const": false},
+    "revision_authority": {"const": "unknown"},
+    "process_exit_authority": {"const": "unverified"},
+    "writer_run_id": {"type": ["string", "null"]},
+    "reader_run_id": {"type": ["string", "null"]},
+    "writer_pid": {"type": ["integer", "null"]},
+    "reader_pid": {"type": ["integer", "null"]},
+    "writer_input_inventory_sha256": {"type": ["string", "null"]},
+    "writer_saved_inventory_sha256": {"type": ["string", "null"]},
+    "snapshot_id": {"type": ["string", "null"]},
+    "root_sha256": {"type": ["string", "null"]},
+    "writer_exit_observed_at": {"type": ["string", "null"]},
+    "writer_final_inventory_observed_at": {"type": ["string", "null"]},
+    "snapshot_sealed_at": {"type": ["string", "null"]},
+    "reader_started_at": {"type": ["string", "null"]},
+    "reader_exit_observed_at": {"type": ["string", "null"]},
+    "blockers": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "receipt_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "inventoryRow": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "bytes", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "bytes": {"type": "integer", "minimum": 0, "maximum": 16777216},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "writerFinalInventory": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "kind", "state", "run_id", "pid", "project_root", "input_inventory_sha256", "inventory", "inventory_sha256", "writer_exit_observed_at", "observed_at"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "kind": {"const": "e5-writer-final-inventory"},
+        "state": {"const": "post-exit-byte-observation-candidate"},
+        "run_id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"},
+        "pid": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "project_root": {"const": "input/project"},
+        "input_inventory_sha256": {"$ref": "#/$defs/sha256"},
+        "inventory": {"type": "array", "minItems": 1, "maxItems": 512, "items": {"$ref": "#/$defs/inventoryRow"}},
+        "inventory_sha256": {"$ref": "#/$defs/sha256"},
+        "writer_exit_observed_at": {"type": "string", "format": "date-time"},
+        "observed_at": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}

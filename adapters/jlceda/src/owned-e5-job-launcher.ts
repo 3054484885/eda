@@ -8,6 +8,10 @@ import {lstat,realpath} from 'node:fs/promises';
 // This pin changes only with an intentionally reviewed native runner revision.
 export const E5_JOB_RUNNER_SHA256 = '5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f';
 const MAX_RECEIPT_BYTES = 16 * 1024;
+// Real paired project export receipts contain repeated base64 payloads and can
+// exceed 2 MiB (the observed RA6E2 receipt was about 2.43 MiB). Keep this
+// independent from the native runner's much smaller stdout receipt budget.
+export const MAX_E5_HOST_RECEIPT_BYTES = 16 * 1024 * 1024;
 
 export function validateE5JobRunnerReceipt(value: unknown, expectedRunnerPid: number, expectedJobName?: string): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -220,7 +224,7 @@ export async function runOwnedE5HostChild(options: {runnerPath:string; executabl
     const file=receiptPath;
     if(await realpath(file)!==file)throw Error('Canonical D: host receipt required');
     const stat=await lstat(file);
-    if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<2||stat.size>2*1024*1024)throw Error('Host receipt file boundary invalid');
+    if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<2||stat.size>MAX_E5_HOST_RECEIPT_BYTES)throw Error('Host receipt file boundary invalid');
     const bytes=await fs.readFile(file);
     const host=parseStrictJson(bytes.toString('utf8').replace(/^\uFEFF/,'')) as Record<string,unknown>;
     if(!validateE5HostReceiptAgainstJob(host,job.receipt,options.expectedMode))throw Error('Host bridge PID or receipt status does not match Job root');
