@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-WRITER-RENDERER-CODE",
+  "title": "E5 保存关闭操作可在宿主渲染进程执行",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "固定的原理图保存关闭操作与 JavaScript 运行时验证",
+  "work_completed": [
+    "将分屏树判断与主进程摘要计算拆开，复用保存关闭过程，生成绑定工程、图页、标签页和时间预算的固定操作。"
+  ],
+  "problems": [
+    "原过程依赖 Node 摘要计算，无法直接在渲染环境执行。"
+  ],
+  "solutions": [
+    "仅序列化固定过程和必要身份字段。无 Node 全局对象的测试环境覆盖保存、等待持久化、关页和两次分屏查询。"
+  ],
+  "next_goals": [
+    "接入带调用身份的宿主写入通道，并在独立调用中观察关闭状态。"
+  ],
+  "validation": [
+    "TypeScript 构建和 49 项定向测试通过。"
+  ],
+  "remaining_limits": [
+    "本节点没有在真实 EDA 派发写入，未绑定独立关页观察和工程回读。"
+  ],
+  "research_basis": [
+    "依据 E5 生命周期合同。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-e5-two-process-lineage.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-save-close.cts",
+    "adapters/jlceda/test/owned-e5-save-close.test.mjs"
+  ]
+}

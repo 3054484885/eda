@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-const {runOwnedE5SaveClose,observeE5TabAbsence}=createRequire(import.meta.url)('../build/owned-e5-save-close.cjs');
+const {runOwnedE5SaveClose,observeE5TabAbsence,buildOwnedE5SaveCloseCode}=createRequire(import.meta.url)('../build/owned-e5-save-close.cjs');
 
 function fixture(){
  const calls=[],identity={projectId:'project',pageUuid:'page',tabId:'tab'};
@@ -93,4 +93,22 @@ test('the save and persistence calls share the writer deadline', async () => {
  assert.match(result.error, /timed out|deadline exhausted/);
  assert.equal(f.calls.includes('close'), false);
  assert.equal(f.calls.includes('tab-absence'), false);
+});
+
+test('fixed renderer writer executes in a JavaScript context without Node globals', async () => {
+ const {runInNewContext}=await import('node:vm');
+ const f=fixture();
+ const identity={projectId:'a'.repeat(64),pageUuid:'b'.repeat(32),tabId:'tab'};
+ f.api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({
+  uuid:identity.pageUuid,parentProjectUuid:identity.projectId,tabId:identity.tabId,documentType:1
+ });
+ const code=buildOwnedE5SaveCloseCode(identity,1000);
+ const output=await runInNewContext('(async()=>{'+code+'})()',{
+  eda:f.api,performance,setTimeout,clearTimeout
+ });
+ assert.equal(output.state,'blocked');
+ assert.equal(output.mutation_state,'save-close-host-candidate',output.error);
+ assert.equal(output.tab_after_close.state,'absent');
+ assert.deepEqual(f.calls,['save','persist','census','close','census']);
+ assert.throws(()=>buildOwnedE5SaveCloseCode({...identity,tabId:'tab\n'},1000),/scope/);
 });

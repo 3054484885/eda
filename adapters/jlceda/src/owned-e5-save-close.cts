@@ -4,7 +4,7 @@
 import crypto = require('node:crypto');
 
 /** Classify a supplied split-screen tree without asserting its provenance. */
-export function observeE5TabAbsence(tree: unknown, tabId: string) {
+function classifyE5TabTree(tree: unknown, tabId: string) {
   if (typeof tabId !== 'string' || !tabId)
     throw Error('E5 tab observation identity invalid');
   const tabIds: string[] = [];
@@ -35,8 +35,13 @@ export function observeE5TabAbsence(tree: unknown, tabId: string) {
   };
   walk(tree, 0);
   if (new Set(tabIds).size !== tabIds.length) throw Error('E5 split-screen tree has duplicate tab identities');
+  return tabIds.includes(tabId) ? 'present' : 'absent';
+}
+
+export function observeE5TabAbsence(tree: unknown, tabId: string) {
+  const state = classifyE5TabTree(tree, tabId);
   const serialized = JSON.stringify({tab_id: tabId, tree});
-  return {evidence_trust: 'host-sample-candidate', state: tabIds.includes(tabId) ? 'present' : 'absent', tab_id: tabId,
+  return {evidence_trust: 'host-sample-candidate', state, tab_id: tabId,
     observed_at: new Date().toISOString(), evidence_id: crypto.createHash('sha256').update(serialized).digest('hex')};
 }
 
@@ -78,8 +83,11 @@ export async function runOwnedE5SaveClose(api: any, identity: {projectId: string
     if (result.persist?.ok !== true || !Array.isArray(result.persist.value?.pendingDocs) || result.persist.value.pendingDocs.length !== 0 || result.persist.value.notApplicable === true)
       throw Error('E5 persistence barrier not drained');
     await context();
-    const census = (label: string) => bounded(label, async () =>
-      observeE5TabAbsence(await api.dmt_EditorControl.getSplitScreenTree(), identity.tabId));
+    const census = (label: string) => bounded(label, async () => ({
+      state: classifyE5TabTree(await api.dmt_EditorControl.getSplitScreenTree(), identity.tabId),
+      tab_id: identity.tabId,
+      evidence_trust: 'host-sample-candidate',
+    }));
     result.tab_before_close = await census('tab-before-close');
     if (result.tab_before_close.state !== 'present') throw Error('E5 target tab missing before close');
     await context();
@@ -93,4 +101,16 @@ export async function runOwnedE5SaveClose(api: any, identity: {projectId: string
     result.error = error instanceof Error ? error.message : String(error);
   }
   return result;
+}
+
+/** Build the fixed renderer operation for a tab already observed by the host. */
+export function buildOwnedE5SaveCloseCode(identity: {projectId: string; pageUuid: string; tabId: string}, timeoutMs: number): string {
+  if (![identity?.projectId, identity?.pageUuid].every(id => typeof id === 'string' && /^[a-f0-9]{16,64}$/u.test(id)) ||
+      typeof identity.tabId !== 'string' || !identity.tabId || identity.tabId.length > 256 ||
+      /[\u0000-\u001f\u007f]/u.test(identity.tabId) ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000)
+    throw Error('Invalid owned E5 renderer scope');
+  const {projectId, pageUuid, tabId} = identity;
+  return 'const classifyE5TabTree=' + classifyE5TabTree.toString() + ';return await (' +
+    runOwnedE5SaveClose.toString() + ')(eda,' + JSON.stringify({projectId, pageUuid, tabId}) + ',' + timeoutMs + ');';
 }
