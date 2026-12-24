@@ -41,6 +41,21 @@ node adapters/jlceda/build/source-intake-background-cli.js submit --project-root
 
 同权限本地进程可投递或替换整个槽，摘要不认证提交者。浏览器文件 API 没有原子消费锁，两个 worker 可能竞争；单实例内存锁和状态文件不能证明唯一消费者。故此入口是固定来源摄取候选，不是可信授权队列、通用 RPC、任意 JS 入口或目标迁移许可。原始 intent、请求、归档及结果属于私有证据，不能随扩展包公开。
 
+## 导入后的现有证据消费链
+
+以下是给接续 agent 的未执行模板，不表示当前已有工程或 A1 已通过。先从扩展 `output_inventory` 确认唯一 `.eprj3`，以其父目录作为 `<P>`，包含全部兄弟来源目录；`import-output` 若只是外层容器，不能直接当完整工程根。`<K>` 必须指向现有 D 盘权威 knowledge，`<R>` 是位于工程和 knowledge 之外的新 D 盘报告目录。
+
+```powershell
+. ./scripts/project-env.ps1
+python scripts/project_intake.py '<P>' --knowledge-root '<K>' --uri '<派生来源URI>' --license '<已核对许可或unknown>' --retrieval local-copy --output '<R>\project-intake.json'
+python scripts/bind_project_observation.py --knowledge-root '<K>' --intake '<R>\project-intake.json' --observation '<严格来源观察报告>' --output '<R>\observation.binding.json'
+python scripts/bind_project_observation.py --knowledge-root '<K>' --intake '<R>\project-intake.json' --binding '<R>\observation.binding.json' --project '<P>'
+```
+
+`project_intake.py` 已调用唯一权威 `snapshot_project`，不另造第二套存储。其 `jlceda-project-intake` 才是绑定入口的 intake；扩展的 `eda-source-intake-receipt` 不能替代。来源观察报告必须由既有严格来源观察入口产生。入库后仍按证据基座文档重建索引并运行 doctor。
+
+最后一条仅核对当前工程字节、快照和观察绑定，不证明 EDA 新进程保存重开。宿主转换产物须保留请求、原归档摘要和扩展回执的派生关系，不能仅凭上游 commit 名称填写已验证修订。独立 revision→字节绑定、fresh EDA 进程、ENET、pin-pad 与 DRC 仍须分别取得真实证据，A1 未通过前不进入目标迁移。
+
 ## 请求和实际动作
 
 菜单 `AI 来源摄取 → 手动摄取（仅 intake-request.json）` 对应无参数导出 `intakeSource()`。用户先在隔离客户端手动安装扩展，并按官方设置授权外部交互。菜单立即通过官方 `openReadFilePathDialog('.json',false)` 选择请求路径；仅接受规范词法 D 盘路径。请求必须是 `<run_root>\intake-request.json`，严格 UTF-8、无 BOM/重复成员，最多 8192 字节，只允许以下字段：
