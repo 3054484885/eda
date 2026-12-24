@@ -86,6 +86,8 @@ OpenBattery 后续入口必须是官方授权的真实扩展上下文：现成�
 
 克隆后的当前包在 `distributions/eda-source-intake/eda-source-intake.eext`，其摘要和源码见同目录说明；无需复制旧 `.runtime` 构建缓存。重新构建只需已有适配器 TS 依赖与 Python，在项目环境下运行 `node adapters/jlceda/eext-intake/build.mjs`。保留一个当前分发包，旧包按 Git 提交取回。真实运行还需私有固定运行时和完整来源对象，公开包不附带这些材料。
 
+本轮 [真实来源候选消费说明](../eda/real-module-candidate-replay-v1.md)提供无需新业务代码的已有 `enet_module_store.py import/resolve/query` 入口。原始 OpenBattery 双器件候选与 native ENET 子图已在本机私有知识库验证；新代理须从私有导入回执取得准确候选记录 ID，根目录为实际 `knowledge` 目录，不能把工作区父目录当成库根。两次已完成恢复只覆盖各自三个 ENET 消费记录，不是完整 EPRJ3 或 LIMENGPC 验收。安装确认未收到时不得自行安装 `.eext`，也不靠反复重发确认问题代替研发进展。
+
 | 内容 | 留存与清理规则 |
 | --- | --- |
 | 已发布源码、合同、合成测试、阶段 JSON/Markdown | 留在 GitHub；本机仅保留一个当前开发克隆，历史版本按提交查询，避免复制多份目录。确认远端 SHA 后才可评估移除无改动旧 worktree。 |
