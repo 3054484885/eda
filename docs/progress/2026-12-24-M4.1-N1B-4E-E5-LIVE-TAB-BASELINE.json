@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1B-4E-E5-LIVE-TAB-BASELINE",
+  "title": "E5 嘉立创隔离宿主实测标签页基线",
+  "date": "2026-12-24",
+  "status": "in_progress",
+  "scope": "4.1.128 本机隔离 RA6E2 副本，只读图页身份与分屏树",
+  "work_completed": [
+    "为隔离启动脚本增加 E5TabBaseline。关联两次宿主调用的会话、图页和标签页，退出后对账原工程及副本。"
+  ],
+  "problems": [
+    "完整图页回读前置在主图页遇到多单元器件共享身份，在对照页遇到空器件集合，两次均未调用分屏树。"
+  ],
+  "solutions": [
+    "标签页基线复用现有仅查图页上下文路径。维持完整电气读取原有要求。"
+  ],
+  "next_goals": [
+    "接入 writer 后的独立关页观察和跨进程完整回读。"
+  ],
+  "validation": [
+    "TypeScript 构建和 48 项适配器定向测试通过。真实运行 21fa5b58-c828-42d3-9658-4dcceb786d38 返回 e5-tab-baseline-candidate，工程字节一致，观测摘要 50d9923f53cbec4ab62b7493451fe4ec3d909d13180ff1b83d2f9df79d2149c4。"
+  ],
+  "remaining_limits": [
+    "只记录关闭前目标存在，不证明关闭、工程迁移或电气正确。此次未在 LIMENGPC 执行。"
+  ],
+  "research_basis": [
+    "依据 E5 生命周期合同和官方 SDK 分屏树查询能力。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-e5-two-process-lineage.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "scripts/run-scoped-host-export.ps1"
+  ]
+}

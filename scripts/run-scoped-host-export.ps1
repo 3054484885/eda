@@ -12,6 +12,7 @@ param(
  [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$BoardUuid,
  [Parameter(Mandatory,ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$PageUuid,
  [Parameter(ParameterSetName='Page')][switch]$Multiunit,
+ [Parameter(ParameterSetName='Page')][switch]$E5TabBaseline,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlBoardUuid,
  [Parameter(ParameterSetName='Page')][ValidatePattern('\A[0-9a-f]{16,64}\z')][string]$ScopeControlPageUuid,
  [Parameter(ParameterSetName='Page')][switch]$DiagnosticLargePcb,
@@ -35,6 +36,7 @@ if($scopeControl -ne $PSBoundParameters.ContainsKey('ScopeControlBoardUuid') -or
  throw 'ENET scope control requires two distinct pages and both secondary scope IDs, without Multiunit or Pin mode'
 }
 
+if($E5TabBaseline -and ($ArchiveOnly -or $scopeControl -or $Multiunit)){throw 'E5 tab baseline requires a dedicated scoped page run'}
 if($ArchiveOnly -and ($scopeControl -or $Multiunit)){throw 'Archive-only mode cannot combine with ENET context or Multiunit'}
 
 if(($CapturePageSource -or $CaptureEnet) -and !$ArchiveOnly){throw 'Page source and ENET capture require ArchiveOnly'}
@@ -177,7 +179,7 @@ if($exeSha -cne $ExecutableSha256 -or
 $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
 # The editor imports pin, multiunit and library helpers even for archive-only runs.
 $buildFiles=@(
- 'owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs',
+ 'owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','owned-e5-save-close.cjs',
  'owned-project-import.cjs','owned-project-export.cjs','owned-library-export.cjs',
  'scoped-pin-selection.cjs','scoped-multiunit-match.cjs','scoped-multiunit-source.js',
  'probe.js','source-preflight.js','scoped-page-preflight.js','project-inventory.js',
@@ -255,7 +257,7 @@ try {
  $manifest=Join-EvidencePath $inputRoot $ManifestName
  $board=$BoardUuid; $page=$PageUuid
  $env:EDA_OWNED_PROBE_ROOT=$run
- $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}else{'page-readonly'}
+ $env:EDA_OWNED_PROBE_MODE=if($pinMode){'pcb-pin-selection'}elseif($ArchiveOnly){'project-export'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}
  $env:EDA_OWNED_SCOPED_READ_CONTRACT=if($Multiunit){'scoped-multiunit-page-read-v1'}else{$null}
  $env:EDA_OWNED_PROJECT_MANIFEST=$manifest
  $env:EDA_OWNED_PROJECT_UUID=$inputProjectUuid
@@ -342,7 +344,7 @@ try {
  }
  $preflight=$probe.scoped_page_preflight; $hostReport=$probe.host_observation; $editor=$hostReport.editor
  $handshake=$editor.handshake; $payload=$handshake.payload
- if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
+ if($probe.pid -ne $p.Id -or $probe.mode -cne $(if($ArchiveOnly){'project-export'}elseif($E5TabBaseline){'e5-tab-readonly'}else{'page-readonly'}) -or $probe.engine_sha256 -cne $engineSha -or
   $probe.status -cne 'probe-operations-returned' -or $probe.host_started -ne $true -or $probe.design_write -cne 'not-run' -or $probe.project_bytes_unchanged -ne $true -or
   $hostReport.active_before -ne $true -or $hostReport.reused -ne $false -or $hostReport.active_after_dispose -ne $false -or $editor.window_destroyed -ne $true -or
   $preflight.kind -cne $preflightKind -or $preflight.inventory_sha256 -cne $env:EDA_OWNED_SOURCE_INVENTORY_SHA256 -or $preflight.selected.board_uuid -cne $board -or
@@ -351,6 +353,25 @@ try {
  Compare-Pinned @($preflight.inventory) @($audit.files)
  Compare-Pinned @($probe.project_files.before) @($audit.files)
  Compare-Pinned @($probe.project_files.after) @($audit.files)
+ if($E5TabBaseline){
+  $baseline=$editor.e5_tab_baseline
+  $invocation=$baseline.invocation
+  $census=$baseline.census
+  if($payload.scope -cne 'archive-context-only' -or $payload.after.uuid -cne $page -or $payload.after.parentProjectUuid -cne $inputProjectUuid -or $probe.mode -cne 'e5-tab-readonly' -or $probe.supervisor_run_id -cne $runId -or
+     $baseline.window_id -ne $editor.window_id -or $baseline.renderer_id -ne $editor.renderer_id -or
+     $invocation.frame.sessionId -cne $editor.session_id -or $invocation.frame.invocationId -ceq $handshake.frame.invocationId -or
+     !$invocation.frame.invocationId -or $invocation.ack.invocationId -cne $invocation.frame.invocationId -or
+     $invocation.ack.accepted -ne $true -or $invocation.design_write -cne 'not-run' -or
+     $census.tab_id -cne $payload.after.tabId -or $census.state -cne 'present' -or
+     $census.evidence_trust -cne 'host-sample-candidate' -or $census.evidence_id -cnotmatch '\A[0-9a-f]{64}\z'){
+   throw 'E5 tab baseline is missing or does not match the scoped page run'
+  }
+  Write-Json (Join-Path $run 'supervisor-result.json') ([ordered]@{
+   status='e5-tab-baseline-candidate';pid=$p.Id;supervisor_run_id=$runId;project_bytes_unchanged=$true;
+   evidence_id=$census.evidence_id;engineering_verified=$false
+  })
+  return
+ }
  if($ArchiveOnly){
   $archive=$payload.project_export; $file=$archive.file
   if($probe.supervisor_run_id -cne $runId -or $probe.owned_host_session_id -isnot [string] -or !$probe.owned_host_session_id -or

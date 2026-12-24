@@ -266,6 +266,7 @@ export async function invokeReadOnlyHandshake(
   recordPinStage?: (stage: typeof PIN_STAGES[number], channel: "webcontents" | "cdp") => void,
   markerDebugger?: Debugger,
   scopeControlPages?: readonly OwnedPageRequest[],
+  e5ContextOnly = false,
 ): Promise<Record<string, unknown>> {
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
   if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
@@ -348,7 +349,7 @@ export async function invokeReadOnlyHandshake(
       : archiveRequest ? 'const page=await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + JSON.stringify(archiveRequest.archiveOnly === true ? {archiveContextOnly:true, captureEnet:archiveRequest.captureEnet} : {}) + ');' +
       'page.project_export=await (' + exportOwnedProjectArchive.toString() + ')(eda,' + JSON.stringify(archiveRequest) + ',(' + parseUniqueJson.toString() + '),(' + ScopedEnetParseError.toString() + '));return page;'
       : page?.source_identity ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,{},(' + verifyScopedMultiunitSample.toString() + '));'
-      : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args);' : READ_ONLY_CODE;
+      : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + (e5ContextOnly ? '{archiveContextOnly:true}' : '{}') + ');' : READ_ONLY_CODE;
     const expression = build({code, args: scopeControlPages ?? pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
       contents.executeJavaScript(expression),
@@ -378,13 +379,13 @@ export async function invokeReadOnlyHandshake(
       if (!object(result) || !object(result.project) || result.project.uuid !== page.project_uuid ||
           !object(result.after) || result.after.uuid !== page.page_uuid || result.after.parentProjectUuid !== page.project_uuid ||
           result.board_uuid !== page.board_uuid || result.design_write !== 'not-run' || result.engineering_verified !== false ||
-          (archiveRequest?.archiveOnly === true
+          (archiveRequest?.archiveOnly === true || e5ContextOnly
             ? result.scope !== 'archive-context-only' || result.netlist_scope !== 'not-run' || 'netlist' in result || 'samples' in result
             : result.stability !== 'two-consecutive-samples-equal' || !Array.isArray(result.samples) || result.samples.length !== 2))
         throw new Error('Page read result identity or stability missing');
       if (page.board_uuid !== undefined &&
           ((result.board_identity !== 'host-board-uuid' && result.board_identity !== 'manifest-bound-host-board-uuid-unavailable') ||
-          (archiveRequest?.archiveOnly !== true && (!Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
+          (archiveRequest?.archiveOnly !== true && !e5ContextOnly && (!Array.isArray(result.samples) || result.samples.some(sample => !object(sample) ||
             sample.board_uuid !== page.board_uuid || sample.board_identity !== result.board_identity)))))
         throw new Error('Scoped page board identity evidence missing or inconsistent');
       if (page.source_identity) {
@@ -871,7 +872,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       const handshakeBudget = Math.min(scopeControlPages !== undefined || captureEnet ? 30000 : 10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
       report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
-        (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger, scopeControlPages);
+        (stage, channel) => record('pcb-pin-renderer-stage-entered', {stage, channel}), markerDebugger, scopeControlPages, e5TabReadOnly);
     } else {
       const {invokeOwnedAssembly} = require('./owned-assembly-invoke.cjs') as typeof import('./owned-assembly-invoke.cjs');
       const budget = Math.min(45000, deadline - Date.now());

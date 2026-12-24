@@ -246,10 +246,10 @@ export async function runOwnedHostProbe(): Promise<void> {
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
-      ((mode!=='page-readonly'&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+      ((mode!=='page-readonly'&&mode!=='e5-tab-readonly'&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
     throw new Error('Scoped inventory and board are permitted together only in page-readonly, project-export or pcb-pin-selection');
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
-  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'e5-tab-readonly' && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
   const pinSupervisorRunId = validatePinSupervisorRunId(isPinSelection, process.env.EDA_OWNED_PIN_SUPERVISOR_RUN_ID);
   const ownedHostSessionId = supervisorRunId === undefined ? undefined : crypto.randomUUID();
@@ -497,7 +497,11 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.project_bytes_unchanged = beforeFiles.size === after.size && [...beforeFiles].every(([name, bytes]) => after.get(name)?.equals(bytes));
       if (mode !== 'module-assembly' && report.project_bytes_unchanged !== true) throw new Error('Owned project bytes changed; see before/after inventory');
     }
-    if (scopeControl || (mode === 'project-export' && supervisorRunId !== undefined)) {
+    if (mode === 'e5-tab-readonly' && supervisorRunId !== undefined) {
+      if (!ownedHostSessionId || report.project_bytes_unchanged !== true) throw Error('E5 tab baseline requires unchanged full project inventory');
+      report.supervisor_run_id = supervisorRunId;
+      report.owned_host_session_id = ownedHostSessionId;
+    } else if (scopeControl || (mode === 'project-export' && supervisorRunId !== undefined)) {
       if ((!scopeControlPages && !projectExportRequest) || !ownedHostSessionId || report.project_bytes_unchanged !== true)
         throw Error('Scoped diagnostic requires unchanged full project inventory');
       report.supervisor_run_id = supervisorRunId;
