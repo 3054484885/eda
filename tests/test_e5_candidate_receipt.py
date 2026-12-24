@@ -1,0 +1,20 @@
+import json, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "build_e5_candidate_receipt.py"
+
+class E5CandidateReceiptTests(unittest.TestCase):
+    def test_rejects_duplicate_pid(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as td:
+            root=Path(td); writer=root/"writer"; reader=root/"reader"
+            for d in (writer, reader): d.mkdir()
+            launch={"supervisor_run_id":"run-1","pid":42,"inventory_sha256":"a"*64,"started_utc":"2026-01-01T00:00:00Z"}
+            (writer/"launch.json").write_text(json.dumps(launch)); (reader/"launch.json").write_text(json.dumps(launch))
+            life={"exited":True,"exit_code":0,"possible_residual_pids":[],"observed_utc":"2026-01-01T00:01:00Z"}
+            for d in (writer,reader): (d/"lifecycle-observation.json").write_text(json.dumps(life))
+            (writer/"supervisor-result.json").write_text(json.dumps({"status":"e5-save-close-host-candidate"}))
+            (reader/"supervisor-result.json").write_text(json.dumps({"status":"e5-tab-baseline-candidate","project_bytes_unchanged":True}))
+            seal=root/"seal.json"; seal.write_text(json.dumps({"kind":"e5-complete-project-snapshot","state":"byte-snapshot-sealed-candidate","snapshot_id":"s","source_run_id":"run-1","root_sha256":"a"*64,"inventory_sha256":"a"*64,"created_at":"2026-01-01T00:02:00Z"}))
+            out=root/"out.json"; p=subprocess.run([sys.executable,str(SCRIPT),"--writer",str(writer/"supervisor-result.json"),"--reader",str(reader/"supervisor-result.json"),"--seal",str(seal),"--output",str(out)],capture_output=True,text=True)
+            self.assertEqual(p.returncode,2); self.assertIn("process-identities-not-distinct",p.stdout)
