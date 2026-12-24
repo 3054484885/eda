@@ -11,7 +11,8 @@
     "本次官方网表含R1/e1599与LED1/e1651：R1 pin1 +3V3、pin2 $1N106；LED1 pin1 $1N106、pin2 LED1_NETWORK。现有CLI带observed-v2执行一次退出0、0.745秒，2组件/4引脚/3网络/2边界候选；原始与宿主补出的attrs差异、unknown revision/freshness保留。",
     "save-close操作唯一一次save=true、persist屏障排空、folder state排空、close=true并导出三工件；首次关闭后split tree仍见目标tab，receipt严格保留state=unknown，未重试save/close。随后界面观察只剩开始页，不能倒改原unknown。",
     "旧隔离owner经身份核验后使用Process.CloseMainWindow正常关闭，未激活/强杀；PID35076 exit0/signalnull、closed-and-disposed、active_after_dispose=false、remaining_pids[]均有后台观测。",
-    "0.4.2修复close后只读分屏树有界settle轮询，保持唯一close、最多26采样/5秒/200ms等待，malformed/deactivate/late回调停止后续动作。target69与全npm1234均通过，Python814项811pass/3skip。"
+    "0.4.2修复close后只读分屏树有界settle轮询，保持唯一close、最多26采样/5秒/200ms等待，malformed/deactivate/late回调停止后续动作。target69与全npm1234均通过，Python814项811pass/3skip。",
+    "doctor通过后，独立核对当前ENET模块报告不可变对象与record，再删除4533546字节runtime重复JSON；可从record48caee893ec911cc41726eb5979865dfc92abf02b2d9cfa5769f18764ab9987c取回，原宿主capture/raw/unknown证据不删。"
   ],
   "problems": [
     "原save-close API返回close=true后立即树采样仍present，结果必须unknown；宿主随后自动回到开始页不证明当时关闭屏障。",
@@ -32,7 +33,7 @@
     "真实capture receipt及save-close unknown均已在D盘回执存在；6个receipt/artifact对象分别入不可变knowledge并通过doctor检查。",
     "live-capture-analysis与source-module-current-enet来自同次capture的证据；save-close ENET差异来源明确，不能表述为保存版本确认。",
     "0.4.2 target readback suite 69/69 pass；完整npm test 1234/1234 pass；Python全量814，811 pass、3 skip。",
-    "证据库doctor显式--root D:/eda agent/knowledge通过：631 records checked、errors[]、6019 units、SQLite integrity ok、index/implementation fresh、cached/complete units verified。",
+    "证据库doctor显式--root D:/eda agent/knowledge通过：645 records checked、errors[]、6019 units、SQLite integrity ok、index/implementation fresh、cached/complete units verified。",
     "旧owner退出观察：PID35076正常关闭请求接受、exit0、signalnull、closed-and-disposed、inactive、剩余进程0。"
   ],
   "remaining_limits": [
@@ -57,11 +58,11 @@
     ".runtime/source-readback-validation/capture-archive-44794d74.json",
     ".runtime/source-readback-validation/save-close-archive-8ece2bdb.json",
     ".runtime/source-readback-validation/live-capture-analysis.json",
-    ".runtime/source-readback-validation/source-module-current-enet.json",
     ".runtime/source-readback-validation/capture-vs-save-diff.json",
     ".runtime/source-readback-validation/old-owner-normal-close-request.json",
     ".runtime/source-readback-validation/typescript-tests-042-final.log",
     ".runtime/source-readback-validation/python-tests-042.log",
-    ".runtime/source-readback-validation/doctor-live-042.log"
+    ".runtime/source-readback-validation/doctor-live-042.log",
+    ".runtime/source-readback-validation/live-cleanup.json"
   ]
 }

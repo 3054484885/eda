@@ -4,7 +4,9 @@
 
 这是自有 `.eext` 源码，仅执行一次来源 EPRO2 → 空隔离目录的官方离线 EPRJ3 导入。它不迁移模块、不执行输入代码、不启动 daemon、不修改宿主权限或 UUID、不连接现有私有桥接。未完成真实扩展安装/API 动作验证前不能称已接通。
 
-## 0.4.1 固定来源回读与保存关闭
+## 0.4.2 固定来源回读与保存关闭
+
+已安装0.4.1完成真实capture。0.4.2离线候选补充close返回后的只读完整分屏树settle：从close返回后最多5秒、26次取样、200ms等待；仍仅调用一次close，不自动重试save/close/open。畸形树、超时或停用停止后续动作，持续present保留unknown和采样次数。真实0.4.1的8ece2bdb保存关闭记录继续unknown，不由新版覆盖。
 
 0.4.1 修正入口：在原理图页的“AI 来源回读”菜单中提供“来源回读与保存（固定请求）”菜单，复用现有项目根槽，消费 `<slot>\readback-request.json`。它不重新摄取工程。请求的唯一权威类型见 `src/source-readback.ts` 的 `SourceReadbackRequest`；仅允许 `capture` 或 `save-close`。调用方准备新的空 `<slot>\readbacks\<readback_id>`，绑定原成功摄取 `run_id`、清单中的唯一 EPRJ3 路径、返回的工程 UUID、目标页 UUID 和当前 manifest SHA-256。原摄取回执不改写；0.3.1 目录嵌套与平铺重复表示只在全部对应元数据一致时兼容，真正重复/缺项/冲突仍拒绝。
 
