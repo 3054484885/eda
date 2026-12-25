@@ -80,7 +80,8 @@
     "在 ef348e9 上执行完整适配器 npm test（含 TypeScript 构建）：1316 项通过、0 失败、0 跳过，约 121 秒。该结果验证软件回归范围，不代表 EDA 宿主迁移、回读或 DRC 验收。",
     "官方 API 文档核对：SYS_FileManager.getDeviceFileByDeviceUuid 支持按 device UUID 或数组导出 elibz2，但需要“团队库 > 下载库”权限；无权限会抛错，失败时返回 undefined。LIB_Device.getByLcscIds 可按 C 编号查询摘要，离线客户端若无系统库需显式 libraryUuid。当前工程的库命名空间解析保持 candidate/unresolved，不把权限失败、空结果或名称命中升级为目标库闭包。",
     "TypeScript 构建及 31 项库命名空间、源依赖适配测试通过；新增权限拒绝和详情传输失败用例。",
-    "提交 219ad00 的完整适配器 npm test（含 TypeScript 构建）正常退出，1317 项通过、0 失败。新增库查询异常回归通过；结果不覆盖宿主真实库导出、迁移或 DRC。"
+    "提交 219ad00 的完整适配器 npm test（含 TypeScript 构建）正常退出，1317 项通过、0 失败。新增库查询异常回归通过；结果不覆盖宿主真实库导出、迁移或 DRC。",
+    "3D 模型来源核查：复核固定 ENET、EPRU 的 SHA-256 后，检查 R1、LED1 的 ENET 属性以及各自绑定的 DEVICE、SYMBOL、FOOTPRINT 文档。没有观察到名称含 3D、model、step 或 wrl 的字段或 ATTR 键。同一 EPRU 的其他文档确实命中 3D Model、3D Model Title 和 3DModel 等字段；归档内仅有一份 JSON 与一份 EPRU，未见独立模型文件。"
   ],
   "remaining_limits": [
     "独立在线探针已构建；真实在线编辑器安装、工程身份观测、导出字节、保存同步和独立回读未执行。",
@@ -104,7 +105,8 @@
     "R1 符号的 Pin Type 字段存在差异，旧格式与当前格式的枚举对照尚未验证。脚号、几何字段和 PAD 数量一致不证明 pin-pad、内容等价或目标宿主闭包，不能用于自动替换。",
     "R1 焊盘对照仅比较原始声明字段；未确认跨格式单位、其他封装图元、实际宿主 pin-pad 关系或目标库身份。符号 Pin Type 差异与 LED1 目标库缺口仍在。",
     "LED1 的同名封装仅是候选记录。C131223 的器件与符号关联、目标库修订、跨格式物理映射及宿主回读仍缺少证据。",
-    "官方导出 API 的权限与当前 EDA 会话状态尚未取得真实成功回执；C131223 仍未获得目标 Device UUID、Symbol/Footprint 关联和 elibz2 内容。"
+    "官方导出 API 的权限与当前 EDA 会话状态尚未取得真实成功回执；C131223 仍未获得目标 Device UUID、Symbol/Footprint 关联和 elibz2 内容。",
+    "上述查询只覆盖固定样本和显式字段名称；R1、LED1 的 3D 模型依赖仍是 unknown，未排除继承、外链或其他编码，也未验证目标模型二进制。"
   ],
   "research_basis": [
     "论文到工程的分层方法只用于区分在线会话、工程身份、库依赖和回读证据，未复现论文模型或宣称识别准确率。",
