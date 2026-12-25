@@ -49,8 +49,9 @@ export async function invokeOriginalReadonlyArtifact(ipc:Ipc,contents:Pick<Conte
  });void frame.catch(()=>{});
  try{
   const reader=stage==='dependencies'?(await import('./library-observation.js')).readLibraryHost:undefined;
+  const resolver=stage==='dependencies'?(await import('./library-namespace-resolution.js')).resolveMissingCanvasLibrary:undefined;
   if(finished)throw Error('Original artifact invocation expired before dispatch; no replay');
-  const code='return await ('+captureOriginalReadonlyArtifact.toString()+')(eda,__CLI__.args.request,__CLI__.args.stage,__CLI__.args.expectedContext'+(reader?',('+reader.toString()+')':'')+');';
+  const code='return await ('+captureOriginalReadonlyArtifact.toString()+')(eda,__CLI__.args.request,__CLI__.args.stage,__CLI__.args.expectedContext'+(reader?',('+reader.toString()+')':'')+(resolver?',('+resolver.toString()+')':'')+');';
   const ack=await Promise.race([contents.executeJavaScript(build({code,args:{request,stage,...(expectedContext===undefined?{}:{expectedContext})},sessionId,renderId:contents.id,invocationId,asyncResults:true,maxResultBytes:limit})),deadline,frame.then(()=>new Promise<never>(()=>{}))]);
   if(!object(ack)||ack.ok!==true||ack.accepted!==true||ack.invocationId!==invocationId)throw Error('Original renderer acknowledgement mismatch');
   const v=await Promise.race([frame,deadline]);

@@ -16,15 +16,15 @@ type Api={
   get?:(deviceUuid:string,libraryUuid:string)=>Promise<unknown>;
  };
 };
-const object=(v:unknown):v is Obj=>!!v&&typeof v==='object'&&!Array.isArray(v);
+export async function resolveMissingCanvasLibrary(
+ props:Obj|undefined, expected:{device_uuid:string;symbol_uuid:string;footprint_uuid:string}, api:Api,
+):Promise<LibraryResolution>{
+ const object=(v:unknown):v is Obj=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const identity=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(v);
 const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolution=>({
  state:'unresolved',query,resolved_library_uuid:null,device_uuid:null,
  source:'enet-exact-lcsc-lookup',reason,
 });
-export async function resolveMissingCanvasLibrary(
- props:Obj|undefined, expected:{device_uuid:string;symbol_uuid:string;footprint_uuid:string}, api:Api,
-):Promise<LibraryResolution>{
  const supplier=props?.Supplier, supplierId=props?.['Supplier Part'], manufacturerId=props?.['Manufacturer Part'];
  if(supplier!=='LCSC'||typeof supplierId!=='string'||!/^C[1-9][0-9]{0,15}(?![\s\S])/u.test(supplierId)||
     typeof manufacturerId!=='string'||!manufacturerId||manufacturerId!==manufacturerId.trim()||
@@ -43,13 +43,14 @@ export async function resolveMissingCanvasLibrary(
   const key=JSON.stringify([row.uuid,row.libraryUuid]);
   if(seen.has(key))return unresolved(query,'library-query-duplicate');
   seen.add(key);
+  if(row.uuid!==expected.device_uuid)continue;
   const full=await device.get(row.uuid,row.libraryUuid);
   if(!object(full)||full.uuid!==row.uuid||full.libraryUuid!==row.libraryUuid||full.libraryType!=='3'||
      !object(full.property)||full.property.supplier!=='LCSC'||full.property.supplierId!==supplierId||
      full.property.manufacturerId!==manufacturerId||
      !object(full.association)||!object(full.association.symbol)||!object(full.association.footprint)||
      full.association.symbol.uuid!==expected.symbol_uuid||full.association.footprint.uuid!==expected.footprint_uuid)
-   continue;
+   return unresolved(query,'no-exact-library-candidate');
   candidates.push({device_uuid:row.uuid,library_uuid:row.libraryUuid});
  }
  if(candidates.length!==1)return candidates.length?{

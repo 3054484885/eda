@@ -1,5 +1,6 @@
 /** Independent hidden original-path capture. No copy/rebind/save/close/import. */
 import fs from 'node:fs';
+import {isDeepStrictEqual} from 'node:util';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {spawn,spawnSync,type ChildProcess} from 'node:child_process';
@@ -10,6 +11,15 @@ import {ENGINE_SHA256,PATH_NAMES} from './owned-host-probe.cjs';
 import {canonicalOriginalD,parseOriginalReadonlyRequest,parseUniqueJson,validateOriginalReadonlySnapshot,originalReadonlyStages,validateOriginalDependencyObservation,type OriginalReadonlyRequest} from './owned-project-export.cjs';
 import {validateLibraryObservation} from './library-observation.js';
 
+/** Bind resolved rows to the separately captured, byte-checked ENET stage. */
+export function verifyDependencyEnet(dep:any, net:any){
+ for(const row of dep.components){
+  if(!row.library_resolution)continue;
+  const id=row.selected.unique_id;
+  if(net?.projectId!==dep.project_uuid||!net.components||!Object.hasOwn(net.components,id)||
+    !isDeepStrictEqual(net.components[id],row.netlist))throw Error('External dependency ENET instance mismatch');
+ }
+}
 const hash=(v:Buffer|string)=>crypto.createHash('sha256').update(v).digest('hex');
 const within=(root:string,target:string)=>{const rel=path.relative(root,target);return rel===''||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel));};
 const overlap=(a:string,b:string)=>within(a,b)||within(b,a);
@@ -114,17 +124,19 @@ export async function runOriginalReadonlyCli(options:ReturnType<typeof parseOrig
     host?.engine_sha256!==ENGINE_SHA256||host?.original_source_request?.sha256!==options.requestSha256||JSON.stringify(host?.original_source_request?.request)!==JSON.stringify(request)||
     JSON.stringify(host?.host_observation?.editor)!==JSON.stringify(editor)||hash(readBounded(requestPath,262144))!==options.requestSha256||hash(readBounded(path.join(root,'request.json'),262144))!==options.requestSha256)throw Error('Host/external original inventory or request mismatch');
   const stages=originalReadonlyStages(request),artifacts=editor?.original_source?.artifacts;if(!Array.isArray(artifacts)||artifacts.length!==stages.length||editor.original_source.contract!==`original-source-readonly-v${request.schema_version}`)throw Error('Original artifact metadata missing');
+  let capturedEnet:unknown;
   for(let i=0;i<stages.length;i++){
    const stage=stages[i],name=['source-page.esch2','source.enet','project.epro2','dependencies.json'][i]!,item=artifacts[i],raw=readBounded(path.join(root,name),(i===0?8:4)*1048576);
    if(item?.stage!==stage||item?.path!==name||item?.bytes!==raw.length||item?.sha256!==hash(raw))throw Error('Original artifact external readback mismatch');
    const context=item.before;if(context?.project_uuid!==request.project_uuid||context?.page_uuid!==request.page_uuid||context?.document_type!==1||typeof context?.tab_id!=='string'||!context.tab_id||JSON.stringify(context)!==JSON.stringify(item.after)||
      i>0&&JSON.stringify(context)!==JSON.stringify(artifacts[0].before))throw Error('Original external artifact context mismatch');
    if(i<2){const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);if(!Buffer.from(text).equals(raw))throw Error('Original external text UTF-8 mismatch');
-    if(i===1){const net=parseUniqueJson(text);if(!net||net.projectId!==request.project_uuid||!net.components||typeof net.components!=='object'||Array.isArray(net.components))throw Error('Original external ENET identity mismatch');}}
+    if(i===1){const net=parseUniqueJson(text);if(!net||net.projectId!==request.project_uuid||!net.components||typeof net.components!=='object'||Array.isArray(net.components))throw Error('Original external ENET identity mismatch');capturedEnet=net;}}
    if(stage==='dependencies'){
     const dep=validateOriginalDependencyObservation(parseUniqueJson(new TextDecoder('utf-8',{fatal:true}).decode(raw)),request);
+    verifyDependencyEnet(dep,capturedEnet);
     report.dependency_inventories=dep.inventories.map((value:any,index:number)=>{
-     const c=dep.components[index],expected=request.components![index]!;if(JSON.stringify(c.selected)!==JSON.stringify(expected)||value.request?.deviceUuid!==expected.device_uuid||value.request?.libraryUuid!==c.canvas?.component?.libraryUuid)throw Error('External dependency request mismatch');
+     const c=dep.components[index],expected=request.components![index]!;if(JSON.stringify(c.selected)!==JSON.stringify(expected)||value.request?.deviceUuid!==expected.device_uuid||value.request?.libraryUuid!==(c.library_resolution?.resolved_library_uuid??c.canvas?.component?.libraryUuid))throw Error('External dependency request mismatch');
      return validateLibraryObservation(value,value.request);
     });
    }

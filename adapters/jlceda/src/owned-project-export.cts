@@ -2,6 +2,7 @@
 import fs = require('node:fs');
 import path = require('node:path');
 import crypto = require('node:crypto');
+import type {resolveMissingCanvasLibrary} from './library-namespace-resolution.js';
 
 export interface OriginalReadonlyRequest {
  schema_version:1|2;kind:'owned-original-source-readonly-request';operation:'capture-original-source'|'capture-source-dependencies';run_id:string;
@@ -13,17 +14,31 @@ export type OriginalReadonlyStage='source'|'enet'|'epro2'|'dependencies';
 export function originalReadonlyStages(request:Readonly<OriginalReadonlyRequest>):OriginalReadonlyStage[]{return request.schema_version===2?['source','enet','epro2','dependencies']:['source','enet','epro2'];}
 /** Reconcile the serialized dependency projection; downstream revalidates raw library samples. */
 export function validateOriginalDependencyObservation(v:any,request:Readonly<OriginalReadonlyRequest>){
- if(request.schema_version!==2||!originalObject(v)||Object.keys(v).sort().join(',')!=='components,engineering_verified,inventories,kind,page_uuid,project_library_uuid,project_uuid,schema_version'||v.schema_version!==1||v.kind!=='owned-source-dependency-observation'||v.project_uuid!==request.project_uuid||v.page_uuid!==request.page_uuid||v.engineering_verified!==false||
+ if(request.schema_version!==2||!originalObject(v)||Object.keys(v).sort().join(',')!=='components,engineering_verified,inventories,kind,page_uuid,project_library_uuid,project_uuid,schema_version'||![1,2].includes(v.schema_version)||v.kind!=='owned-source-dependency-observation'||v.project_uuid!==request.project_uuid||v.page_uuid!==request.page_uuid||v.engineering_verified!==false||
   typeof v.project_library_uuid!=='string'||!(v.project_library_uuid==='project'||/^[a-f0-9]{16,64}$/u.test(v.project_library_uuid))||!Array.isArray(v.components)||v.components.length!==request.components?.length||!Array.isArray(v.inventories)||v.inventories.length!==v.components.length)throw Error('Dependency artifact identity/envelope mismatch');
  for(let i=0;i<v.components.length;i++){
   const row=v.components[i],selected=request.components![i]!,c=row?.canvas,s=row?.source,n=row?.netlist,inv=v.inventories[i],d=inv?.before?.device?.value;
-  if(!originalObject(row)||Object.keys(row).sort().join(',')!=='canvas,netlist,selected,source'||JSON.stringify(row.selected)!==JSON.stringify(selected)||
+  const resolution=row?.library_resolution;
+  const namespace=resolution===null||v.schema_version===1?c?.component?.libraryUuid:resolution?.resolved_library_uuid;
+  const versionedKeys=v.schema_version===1?'canvas,netlist,selected,source':'canvas,library_resolution,netlist,selected,source';
+  if(v.schema_version===2&&resolution!==null){
+   const q=resolution?.query;
+   if(c?.component?.libraryUuid!==''||!originalObject(resolution)||Object.keys(resolution).sort().join(',')!=='device_uuid,query,reason,resolved_library_uuid,source,state'||
+      resolution.state!=='resolved-candidate'||resolution.source!=='enet-exact-lcsc-lookup'||resolution.reason!==null||resolution.device_uuid!==selected.device_uuid||
+      !originalObject(q)||Object.keys(q).sort().join(',')!=='manufacturerId,supplierId'||typeof q.supplierId!=='string'||!/^C[1-9][0-9]{0,15}(?![\s\S])/u.test(q.supplierId)||
+      typeof q.manufacturerId!=='string'||!q.manufacturerId||q.manufacturerId.length>256||q.manufacturerId.trim()!==q.manufacturerId||/[\x00-\x1f]/u.test(q.manufacturerId)||
+      n?.props?.Supplier!=='LCSC'||n.props['Supplier Part']!==q.supplierId||n.props['Manufacturer Part']!==q.manufacturerId||
+      s?.properties?.Supplier!=='LCSC'||s.properties['Supplier Part']!==q.supplierId||s.properties['Manufacturer Part']!==q.manufacturerId||
+      [d,inv?.after?.device?.value].some(value=>value?.property?.supplier!=='LCSC'||value.property.supplierId!==q.supplierId||value.property.manufacturerId!==q.manufacturerId))
+    throw Error('Dependency serialized library resolution mismatch');
+  }
+  if(!originalObject(row)||Object.keys(row).sort().join(',')!==versionedKeys||JSON.stringify(row.selected)!==JSON.stringify(selected)||
    c?.primitiveId!==selected.primitive_id||c?.uniqueId!==selected.unique_id||c?.designator!==selected.designator||c?.component?.uuid!==selected.device_uuid||c?.symbol?.uuid!==selected.symbol_uuid||c?.footprint?.uuid!==selected.footprint_uuid||
    s?.primitiveId!==c.primitiveId||s?.designator!==c.designator||s?.properties?.['Unique ID']!==selected.unique_id||s?.properties?.Device!==selected.device_uuid||s?.properties?.Symbol!==selected.symbol_uuid||s?.properties?.Footprint!==selected.footprint_uuid||
    ['x','y','rotation','mirror','subPartName'].some(k=>s[k]!==c[k])||n?.props?.Device!==selected.device_uuid||n?.props?.Designator!==selected.designator||n?.props?.['Unique ID']!==selected.unique_id||
    !Array.isArray(s?.pins)||!s.pins.length||!originalObject(n?.pinInfoMap)||Object.keys(n.pinInfoMap).length!==s.pins.length||new Set(s.pins.map((p:any)=>p?.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>typeof p?.pinNumber!=='string'||typeof p?.pinName!=='string'||n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName||typeof n.pinInfoMap[p.pinNumber]?.net!=='string')||
-   typeof c.component.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(c.component.libraryUuid)||
-   inv?.request?.deviceUuid!==selected.device_uuid||inv?.request?.libraryUuid!==c.component.libraryUuid||inv?.before?.device?.state!=='value'||d?.uuid!==selected.device_uuid||d?.libraryUuid!==c.component.libraryUuid||d?.association?.symbol?.uuid!==selected.symbol_uuid||d?.association?.footprint?.uuid!==selected.footprint_uuid)throw Error('Dependency serialized instance/library mismatch');
+   typeof namespace!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(namespace)||
+   inv?.request?.deviceUuid!==selected.device_uuid||inv?.request?.libraryUuid!==namespace||inv?.before?.device?.state!=='value'||d?.uuid!==selected.device_uuid||d?.libraryUuid!==namespace||d?.association?.symbol?.uuid!==selected.symbol_uuid||d?.association?.footprint?.uuid!==selected.footprint_uuid)throw Error('Dependency serialized instance/library mismatch');
  }
  return v;
 }
@@ -81,7 +96,7 @@ export async function validateOriginalReadonlySnapshot(request:Readonly<Original
 }
 
 /** Self-contained fixed renderer action; stringified into the reviewed framework. */
-export async function captureOriginalReadonlyArtifact(api:any,request:Pick<OriginalReadonlyRequest,'project_uuid'|'page_uuid'>&{board_uuid?:string;schematic_uuid?:string;board_title?:string;schema_version?:number;components?:OriginalReadonlyRequest['components']},stage:OriginalReadonlyStage,expectedContext?:unknown,readLibrary?:Function){
+export async function captureOriginalReadonlyArtifact(api:any,request:Pick<OriginalReadonlyRequest,'project_uuid'|'page_uuid'>&{board_uuid?:string;schematic_uuid?:string;board_title?:string;schema_version?:number;components?:OriginalReadonlyRequest['components']},stage:OriginalReadonlyStage,expectedContext?:unknown,readLibrary?:Function,resolveLibrary?:typeof resolveMissingCanvasLibrary){
  let stopped=false;const deadline=Date.now()+45000;
  const call=async<T,>(label:string,fn:()=>Promise<T>,timeoutMs=8000):Promise<T>=>{
   if(stopped||Date.now()>=deadline)throw Error('Original capture stopped; no replay');let timer:ReturnType<typeof setTimeout>|undefined;
@@ -125,6 +140,9 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
   const clone=(value:any)=>JSON.parse(JSON.stringify(value));
   const projectLibrary=await call('project-library',()=>api.lib_LibrariesList.getProjectLibraryUuid());
   if(typeof projectLibrary!=='string'||!(projectLibrary==='project'||/^[a-f0-9]{16,64}$/u.test(projectLibrary)))throw Error('Project library identity unavailable');
+  const lookupApi={lib_Device:{
+   ...(typeof api.lib_Device?.getByLcscIds==='function'?{getByLcscIds:(ids:string[],library:undefined,multi:boolean)=>call('dependency-lcsc',()=>api.lib_Device.getByLcscIds(ids,library,multi))}:{}),
+   ...(typeof api.lib_Device?.get==='function'?{get:(uuid:string,library:string)=>call('dependency-lcsc-device',()=>api.lib_Device.get(uuid,library))}:{})}};
   const sample=async()=>{
    const canvas:any=await call('component-inventory',()=>api.sch_PrimitiveComponent.getAll('part',false));
    const net:any=JSON.parse(await call<string>('dependency-enet',()=>api.sch_Netlist.getNetlist('JLCEDA')));
@@ -144,24 +162,43 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
     if(['x','y','rotation','mirror','subPartName'].some(k=>s?.[k]!==c[k]))mismatches.push('source-placement');
     if(n?.props?.Device!==selected.device_uuid)mismatches.push('enet-device');if(n?.props?.Designator!==selected.designator)mismatches.push('enet-designator');if(n?.props?.['Unique ID']!==selected.unique_id)mismatches.push('enet-unique');
     if(!Array.isArray(s?.pins)||!s.pins.length)mismatches.push('source-pins');if(!n?.pinInfoMap||Object.keys(n.pinInfoMap).length!==s?.pins?.length||!Array.isArray(s?.pins)||new Set(s.pins.map((p:any)=>p.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName))mismatches.push('enet-pin-coverage');
-    if(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(c.component.libraryUuid))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}:project-library:${String(projectLibrary)}`);
+    let resolution=null;
+    if(!mismatches.length&&c.component?.libraryUuid===''&&resolveLibrary&&['Supplier','Supplier Part','Manufacturer Part'].every(key=>s?.properties?.[key]===n?.props?.[key])){
+     const candidate=await resolveLibrary(n?.props,selected,lookupApi);
+     if(candidate.state==='resolved-candidate'&&candidate.device_uuid===selected.device_uuid)resolution=candidate;
+     else mismatches.push('library-resolution:'+candidate.reason);
+    }
+    if(!resolution&&(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(c.component.libraryUuid)))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}:project-library:${String(projectLibrary)}`);
     if(mismatches.length)throw Error(`Dependency instance identity mismatch (${mismatches.join(',')})`);
-    items.push({selected:clone(selected),canvas:clone(c),source:clone(s),netlist:clone(n)});
+    items.push({selected:clone(selected),canvas:clone(c),source:clone(s),netlist:clone(n),library_resolution:resolution});
    }return items;
   };
   const first=await sample(),inventories=[];
   for(const item of first){
-   const device:any=await call('dependency-device',()=>api.lib_Device.get(item.selected.device_uuid,item.canvas.component.libraryUuid));
+   const libraryUuid=item.library_resolution?.resolved_library_uuid??item.canvas.component.libraryUuid;
+   const device:any=await call('dependency-device',()=>api.lib_Device.get(item.selected.device_uuid,libraryUuid));
    const subParts=device?.subPartNames;
-   if(!device||device.uuid!==item.selected.device_uuid||device.libraryUuid!==item.canvas.component.libraryUuid||device.association?.symbol?.uuid!==item.selected.symbol_uuid||device.association?.footprint?.uuid!==item.selected.footprint_uuid||!Array.isArray(subParts)||subParts.length>32||new Set(subParts).size!==subParts.length||subParts.some((p:any)=>typeof p!=='string'||!p))throw Error('Dependency device identity/subparts unavailable');
+   if(!device||device.uuid!==item.selected.device_uuid||device.libraryUuid!==libraryUuid||device.association?.symbol?.uuid!==item.selected.symbol_uuid||device.association?.footprint?.uuid!==item.selected.footprint_uuid||!Array.isArray(subParts)||subParts.length>32||new Set(subParts).size!==subParts.length||subParts.some((p:any)=>typeof p!=='string'||!p))throw Error('Dependency device identity/subparts unavailable');
    const guarded:any={};for(const cls of ['lib_Device','lib_Symbol','lib_Footprint']){
     guarded[cls]={};for(const method of cls==='lib_Device'?['get']:['getGeometry','getDocumentSource'])if(typeof api[cls]?.[method]==='function')guarded[cls][method]=(...args:any[])=>call(cls+'.'+method,()=>api[cls][method](...args));
    }
    const inventory=await readLibrary!({deviceUuid:device.uuid,libraryUuid:device.libraryUuid,subParts},guarded);
-   if(stopped)throw Error('Dependency capture stopped after API error');inventories.push(inventory);
+   if(stopped)throw Error('Dependency capture stopped after API error');if(item.library_resolution){
+    const q=item.library_resolution.query!;
+    for(const read of [inventory.before,inventory.after]){
+     const value=read?.device?.value;
+     if(read?.device?.state!=='value'||value?.uuid!==item.selected.device_uuid||value?.libraryUuid!==libraryUuid||
+        value?.association?.symbol?.uuid!==item.selected.symbol_uuid||value?.association?.footprint?.uuid!==item.selected.footprint_uuid||
+        value?.property?.supplier!=='LCSC'||value.property.supplierId!==q.supplierId||value.property.manufacturerId!==q.manufacturerId)
+      throw Error('Dependency resolved device changed during read');
+    }
+   }
+   inventories.push(inventory);
   }
   const last=await sample();if(JSON.stringify(first)!==JSON.stringify(last)||await call('project-library-after',()=>api.lib_LibrariesList.getProjectLibraryUuid())!==projectLibrary)throw Error('Dependency instance/library changed during capture');
-  raw=new TextEncoder().encode(JSON.stringify({schema_version:1,kind:'owned-source-dependency-observation',project_uuid:request.project_uuid,page_uuid:request.page_uuid,project_library_uuid:projectLibrary,components:first,inventories,engineering_verified:false}));
+  const resolved=first.some(item=>item.library_resolution!==null);
+  const components=resolved?first:first.map(({library_resolution:_,...row})=>row);
+  raw=new TextEncoder().encode(JSON.stringify({schema_version:resolved?2:1,kind:'owned-source-dependency-observation',project_uuid:request.project_uuid,page_uuid:request.page_uuid,project_library_uuid:projectLibrary,components,inventories,engineering_verified:false}));
   if(raw.length>4*1048576)throw Error('Dependency artifact exceeds byte budget');
  }else if(stage==='epro2'){
   const file:any=await call('project-export',()=>api.sys_FileManager.getProjectFileByProjectUuid(request.project_uuid,'original-source-readonly',undefined,'epro2'));

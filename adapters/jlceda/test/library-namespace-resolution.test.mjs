@@ -16,6 +16,10 @@ test('resolves unique exact library candidate without mutating source props',asy
  assert.deepEqual(result,{state:'resolved-candidate',query:{supplierId:'C123',manufacturerId:'ABC-1'},resolved_library_uuid:'library-1',device_uuid:'device-1',source:'enet-exact-lcsc-lookup',reason:null});
  assert.equal(props.libraryUuid,undefined);
 });
+test('catalog association cannot substitute a different device UUID',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,{...expected,device_uuid:'different'},api());
+ assert.equal(result.state,'unresolved');
+});
 test('missing query remains unresolved and does not call API',async()=>{
  let calls=0; const result=await resolveMissingCanvasLibrary({},expected,{lib_Device:{getByLcscIds:async()=>{calls++;return[]},get:async()=>{calls++;return undefined}}});
  assert.equal(result.state,'unresolved'); assert.equal(result.reason,'missing-or-invalid-exact-lcsc-query'); assert.equal(calls,0);

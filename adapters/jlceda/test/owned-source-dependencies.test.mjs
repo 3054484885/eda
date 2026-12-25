@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import {resolveMissingCanvasLibrary} from '../build/library-namespace-resolution.js';
 import {readLibraryHost,validateLibraryObservation} from '../build/library-observation.js';
-import {evaluateOriginalReadonlyLifecycle} from '../build/owned-original-source-readonly-cli.js';
+import {evaluateOriginalReadonlyLifecycle,verifyDependencyEnet} from '../build/owned-original-source-readonly-cli.js';
 const require=createRequire(import.meta.url);
 const {parseOriginalReadonlyRequest,originalReadonlyStages,captureOriginalReadonlyArtifact,validateOriginalReadonlyArtifact,validateOriginalDependencyObservation}=require('../build/owned-project-export.cjs');
 const {captureOriginalReadonlyStages}=require('../build/owned-editor-probe.cjs');
@@ -44,6 +45,39 @@ test('opaque device library namespace remains exact while symbol and footprint U
  const f=fixture(),r=request();f.canvas.component.libraryUuid='UserLibrary_2026';f.device.libraryUuid='UserLibrary_2026';f.device.association.symbol.libraryUuid=lib;f.device.association.footprint.libraryUuid=lib;
  const value=await captureOriginalReadonlyArtifact(f.api,r,'dependencies',undefined,readLibraryHost),dep=validateOriginalDependencyObservation(JSON.parse(Buffer.from(value.file.base64,'base64')),r);
  assert.equal(dep.components[0].canvas.component.libraryUuid,'UserLibrary_2026');assert.equal(dep.inventories[0].request.libraryUuid,'UserLibrary_2026');assert.equal(dep.inventories[0].before.device.value.association.symbol.libraryUuid,lib);
+});
+test('serialized dependency renderer retains a blank canvas namespace and binds a separately observed exact candidate',async()=>{
+ const f=fixture(),r=request();
+ f.canvas.component.libraryUuid='';
+ const props={Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'ABC-1'};
+ Object.assign(f.net.components.gge1.props,props);
+ Object.assign(f.source.properties,props);
+ f.device.property={supplier:'LCSC',supplierId:'C123',manufacturerId:'ABC-1'};
+ let queries=0;
+ f.api.lib_Device.getByLcscIds=async(...args)=>{assert.deepEqual(JSON.parse(JSON.stringify(args)),[['C123'],null,true]);queries++;return [{uuid:deviceId,libraryUuid:lib}];};
+ const fn=vm.runInNewContext('('+captureOriginalReadonlyArtifact.toString()+')',{setTimeout,clearTimeout,TextEncoder,TextDecoder,btoa});
+ const reader=vm.runInNewContext('('+readLibraryHost.toString()+')',{});
+ const resolver=vm.runInNewContext('('+resolveMissingCanvasLibrary.toString()+')',{});
+ const capture=()=>fn(f.api,r,'dependencies',undefined,reader,resolver);
+ const result=await capture(),dep=JSON.parse(validateOriginalReadonlyArtifact(result,r,'dependencies'));
+ assert.equal(queries,2);
+ assert.equal(dep.schema_version,2);
+ assert.equal(dep.components[0].canvas.component.libraryUuid,'');
+ assert.equal(dep.components[0].library_resolution.resolved_library_uuid,lib);
+ assert.equal(dep.engineering_verified,false);
+ verifyDependencyEnet(dep,f.net);
+ const independentlyChanged=clone(f.net);
+ independentlyChanged.components.gge1.props['Manufacturer Part']='OTHER';
+ assert.throws(()=>verifyDependencyEnet(dep,independentlyChanged),/External dependency ENET instance mismatch/);
+ for(const change of [
+  v=>v.components[0].library_resolution.query.manufacturerId='other',
+  v=>v.components[0].canvas.component.libraryUuid=lib,
+  v=>v.inventories[0].after.device.value.property.supplierId='C456',
+ ]) {
+  const bad=clone(dep);change(bad);assert.throws(()=>validateOriginalDependencyObservation(bad,r),/library resolution mismatch/);
+ }
+ f.api.lib_Device.getByLcscIds=async()=>++queries===3?[{uuid:deviceId,libraryUuid:lib}]:[];
+ await assert.rejects(capture,/no-exact-library-candidate/);
 });
 test('stringified v2 capture and existing library reader execute without Node globals',async()=>{
  const f=fixture(),r=request();const fn=vm.runInNewContext('('+captureOriginalReadonlyArtifact.toString()+')',{setTimeout,clearTimeout,TextEncoder,TextDecoder,btoa});
