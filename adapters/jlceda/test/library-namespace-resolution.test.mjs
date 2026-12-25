@@ -26,7 +26,11 @@ test('missing query remains unresolved and does not call API',async()=>{
 });
 test('association mismatch is unresolved',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'}],()=>full('library-1','other','footprint-1')));
- assert.equal(result.state,'unresolved'); assert.equal(result.reason,'no-exact-library-candidate');
+ assert.equal(result.state,'unresolved'); assert.equal(result.reason,'candidate-association-mismatch');
+});
+test('wrong device uuid is diagnosed without becoming a candidate',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'other-device',libraryUuid:'library-1'}]));
+ assert.equal(result.state,'unresolved'); assert.equal(result.reason,'candidate-device-mismatch');
 });
 test('two exact candidates are ambiguous',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'},{uuid:'device-1',libraryUuid:'library-2'}]));

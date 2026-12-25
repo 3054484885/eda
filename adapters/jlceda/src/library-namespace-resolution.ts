@@ -38,25 +38,24 @@ const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolu
  if(!Array.isArray(rows)||rows.length>32)return unresolved(query,'library-query-result-invalid');
  const candidates:{device_uuid:string;library_uuid:string}[]=[];
  const seen=new Set<string>();
+ let deviceMismatch=false, detailUnavailable=false, propertyMismatch=false, associationMismatch=false;
  for(const row of rows){
   if(!object(row)||!identity(row.uuid)||!identity(row.libraryUuid))return unresolved(query,'library-query-identity-invalid');
   const key=JSON.stringify([row.uuid,row.libraryUuid]);
   if(seen.has(key))return unresolved(query,'library-query-duplicate');
   seen.add(key);
-  if(row.uuid!==expected.device_uuid)continue;
+  if(row.uuid!==expected.device_uuid){deviceMismatch=true;continue;}
   const full=await device.get(row.uuid,row.libraryUuid);
-  if(!object(full)||full.uuid!==row.uuid||full.libraryUuid!==row.libraryUuid||full.libraryType!=='3'||
-     !object(full.property)||full.property.supplier!=='LCSC'||full.property.supplierId!==supplierId||
-     full.property.manufacturerId!==manufacturerId||
-     !object(full.association)||!object(full.association.symbol)||!object(full.association.footprint)||
-     full.association.symbol.uuid!==expected.symbol_uuid||full.association.footprint.uuid!==expected.footprint_uuid)
-   return unresolved(query,'no-exact-library-candidate');
+  if(!object(full)||full.uuid!==row.uuid||full.libraryUuid!==row.libraryUuid||full.libraryType!=='3'){detailUnavailable=true;continue;}
+  if(!object(full.property)||full.property.supplier!=='LCSC'||full.property.supplierId!==supplierId||full.property.manufacturerId!==manufacturerId){propertyMismatch=true;continue;}
+  if(!object(full.association)||!object(full.association.symbol)||!object(full.association.footprint)||
+     full.association.symbol.uuid!==expected.symbol_uuid||full.association.footprint.uuid!==expected.footprint_uuid){associationMismatch=true;continue;}
   candidates.push({device_uuid:row.uuid,library_uuid:row.libraryUuid});
  }
  if(candidates.length!==1)return candidates.length?{
   state:'ambiguous',query,resolved_library_uuid:null,device_uuid:null,
   source:'enet-exact-lcsc-lookup',reason:'multiple-exact-library-candidates',
- }:unresolved(query,'no-exact-library-candidate');
+ }:unresolved(query,deviceMismatch?'candidate-device-mismatch':detailUnavailable?'candidate-detail-unavailable':propertyMismatch?'candidate-property-mismatch':associationMismatch?'candidate-association-mismatch':'no-exact-library-candidate');
  return {state:'resolved-candidate',query,resolved_library_uuid:candidates[0]!.library_uuid,
   device_uuid:candidates[0]!.device_uuid,source:'enet-exact-lcsc-lookup',reason:null};
 }
