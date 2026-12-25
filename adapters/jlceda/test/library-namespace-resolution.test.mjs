@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {resolveMissingCanvasLibrary} from '../build/library-namespace-resolution.js';
+const expected={device_uuid:'device-1',symbol_uuid:'symbol-1',footprint_uuid:'footprint-1'};
+const full=(libraryUuid='library-1',symbol='symbol-1',footprint='footprint-1')=>({
+ uuid:'device-1',libraryUuid,libraryType:'3',
+ property:{supplier:'LCSC',supplierId:'C123',manufacturerId:'ABC-1'},
+ association:{symbol:{uuid:symbol},footprint:{uuid:footprint}},
+});
+const api=(rows=[{uuid:'device-1',libraryUuid:'library-1'}],get=full)=>({
+ lib_Device:{getByLcscIds:async()=>rows,get:async(_d,l)=>get(l)},
+});
+const props={Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'ABC-1'};
+test('resolves unique exact library candidate without mutating source props',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api());
+ assert.deepEqual(result,{state:'resolved-candidate',query:{supplierId:'C123',manufacturerId:'ABC-1'},resolved_library_uuid:'library-1',device_uuid:'device-1',source:'enet-exact-lcsc-lookup',reason:null});
+ assert.equal(props.libraryUuid,undefined);
+});
+test('missing query remains unresolved and does not call API',async()=>{
+ let calls=0; const result=await resolveMissingCanvasLibrary({},expected,{lib_Device:{getByLcscIds:async()=>{calls++;return[]},get:async()=>{calls++;return undefined}}});
+ assert.equal(result.state,'unresolved'); assert.equal(result.reason,'missing-or-invalid-exact-lcsc-query'); assert.equal(calls,0);
+});
+test('association mismatch is unresolved',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'}],()=>full('library-1','other','footprint-1')));
+ assert.equal(result.state,'unresolved'); assert.equal(result.reason,'no-exact-library-candidate');
+});
+test('two exact candidates are ambiguous',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'},{uuid:'device-1',libraryUuid:'library-2'}]));
+ assert.equal(result.state,'ambiguous'); assert.equal(result.resolved_library_uuid,null);
+});
+test('invalid result identity is unresolved',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:''}]));
+ assert.equal(result.state,'unresolved'); assert.equal(result.reason,'library-query-identity-invalid');
+});

@@ -1,0 +1,61 @@
+/** Resolve a missing canvas library namespace from exact ENET supplier identity.
+ * The result is a candidate only; it never mutates the observed canvas object. */
+export type LibraryResolutionQuery = {supplierId:string; manufacturerId:string};
+export type LibraryResolution = {
+ state:'resolved-candidate'|'unresolved'|'ambiguous';
+ query:LibraryResolutionQuery|null;
+ resolved_library_uuid:string|null;
+ device_uuid:string|null;
+ source:'enet-exact-lcsc-lookup';
+ reason:string|null;
+};
+type Obj=Record<string,unknown>;
+type Api={
+ lib_Device?: {
+  getByLcscIds?:(ids:string[],library:undefined,multi:boolean)=>Promise<unknown>;
+  get?:(deviceUuid:string,libraryUuid:string)=>Promise<unknown>;
+ };
+};
+const object=(v:unknown):v is Obj=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const identity=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(v);
+const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolution=>({
+ state:'unresolved',query,resolved_library_uuid:null,device_uuid:null,
+ source:'enet-exact-lcsc-lookup',reason,
+});
+export async function resolveMissingCanvasLibrary(
+ props:Obj|undefined, expected:{device_uuid:string;symbol_uuid:string;footprint_uuid:string}, api:Api,
+):Promise<LibraryResolution>{
+ const supplier=props?.Supplier, supplierId=props?.['Supplier Part'], manufacturerId=props?.['Manufacturer Part'];
+ if(supplier!=='LCSC'||typeof supplierId!=='string'||!/^C[1-9][0-9]{0,15}(?![\s\S])/u.test(supplierId)||
+    typeof manufacturerId!=='string'||!manufacturerId||manufacturerId!==manufacturerId.trim()||
+    manufacturerId.length>256||/[\u0000-\u001f]/u.test(manufacturerId))
+  return unresolved(null,'missing-or-invalid-exact-lcsc-query');
+ const query={supplierId,manufacturerId};
+ const device=api.lib_Device;
+ if(typeof device?.getByLcscIds!=='function'||typeof device.get!=='function')
+  return unresolved(query,'library-query-api-unavailable');
+ const rows=await device.getByLcscIds([supplierId],undefined,true);
+ if(!Array.isArray(rows)||rows.length>32)return unresolved(query,'library-query-result-invalid');
+ const candidates:{device_uuid:string;library_uuid:string}[]=[];
+ const seen=new Set<string>();
+ for(const row of rows){
+  if(!object(row)||!identity(row.uuid)||!identity(row.libraryUuid))return unresolved(query,'library-query-identity-invalid');
+  const key=JSON.stringify([row.uuid,row.libraryUuid]);
+  if(seen.has(key))return unresolved(query,'library-query-duplicate');
+  seen.add(key);
+  const full=await device.get(row.uuid,row.libraryUuid);
+  if(!object(full)||full.uuid!==row.uuid||full.libraryUuid!==row.libraryUuid||full.libraryType!=='3'||
+     !object(full.property)||full.property.supplier!=='LCSC'||full.property.supplierId!==supplierId||
+     full.property.manufacturerId!==manufacturerId||
+     !object(full.association)||!object(full.association.symbol)||!object(full.association.footprint)||
+     full.association.symbol.uuid!==expected.symbol_uuid||full.association.footprint.uuid!==expected.footprint_uuid)
+   continue;
+  candidates.push({device_uuid:row.uuid,library_uuid:row.libraryUuid});
+ }
+ if(candidates.length!==1)return candidates.length?{
+  state:'ambiguous',query,resolved_library_uuid:null,device_uuid:null,
+  source:'enet-exact-lcsc-lookup',reason:'multiple-exact-library-candidates',
+ }:unresolved(query,'no-exact-library-candidate');
+ return {state:'resolved-candidate',query,resolved_library_uuid:candidates[0]!.library_uuid,
+  device_uuid:candidates[0]!.device_uuid,source:'enet-exact-lcsc-lookup',reason:null};
+}
