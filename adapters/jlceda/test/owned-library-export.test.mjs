@@ -103,3 +103,29 @@ test('main process rejects stripped or contradictory page-source witnesses',asyn
   const bad=clone(r);change(bad);bad.after=clone(bad.before);assert.throws(()=>validateLibraryExportResult(bad,f.request));
  }
 });
+
+test('page export accepts agreeing instances and stops before SDK export on either association conflict',async()=>{
+ for(const conflict of [null,'symbol','footprint']){
+  const f=pageFixture();
+  const c={...clone(f.c),primitiveId:'4'.repeat(16),uniqueId:'gge2',designator:'R2'};
+  if(conflict)c[conflict].uuid='5'.repeat(16);
+  const s={...clone(f.s),primitiveId:c.primitiveId,designator:c.designator,
+    properties:{...f.s.properties,'Unique ID':c.uniqueId,Symbol:c.symbol.uuid,Footprint:c.footprint.uuid}};
+  const n={...clone(f.n),props:{...f.n.props,Designator:c.designator,'Unique ID':c.uniqueId}};
+  f.api.sch_PrimitiveComponent.getAll=async()=>[clone(f.c),clone(c)];
+  f.api.sch_SourcePrimitiveComponent.get=async({designator})=>({ok:true,value:clone(designator===c.designator?s:f.s)});
+  f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:f.page.project_uuid,components:{[f.c.uniqueId]:f.n,[c.uniqueId]:n}});
+  const r=await exportOwnedDeviceLibrary(f.api,f.request);
+  if(conflict){
+   assert.equal(r.status,'incomplete');
+   assert.match(r.error,/instances disagree/);
+   assert.deepEqual(f.calls,[]);
+   assert.equal(r.file,undefined);
+  }else{
+   assert.equal(r.status,'device-library-exported-unverified',r.error);
+   assert.deepEqual(f.calls.map(([op])=>op),['export']);
+   assert.equal(r.before[0].witnesses.length,2);
+   assert.equal(validateLibraryExportResult(r,f.request).length,4);
+  }
+ }
+});
