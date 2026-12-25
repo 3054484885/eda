@@ -4,11 +4,28 @@ import path = require('node:path');
 import crypto = require('node:crypto');
 
 export interface OriginalReadonlyRequest {
- schema_version:1;kind:'owned-original-source-readonly-request';operation:'capture-original-source';run_id:string;
+ schema_version:1|2;kind:'owned-original-source-readonly-request';operation:'capture-original-source'|'capture-source-dependencies';run_id:string;
  project_path:string;project_uuid:string;board_uuid:string;page_uuid:string;manifest_sha256:string;inventory_sha256:string;
  inventory:{path:string;bytes:number;sha256:string}[];reconciles_readback_id:string;reconciles_receipt_sha256:string;
+ components?:{primitive_id:string;unique_id:string;designator:string;device_uuid:string;symbol_uuid:string;footprint_uuid:string}[];
 }
-export type OriginalReadonlyStage='source'|'enet'|'epro2';
+export type OriginalReadonlyStage='source'|'enet'|'epro2'|'dependencies';
+export function originalReadonlyStages(request:Readonly<OriginalReadonlyRequest>):OriginalReadonlyStage[]{return request.schema_version===2?['source','enet','epro2','dependencies']:['source','enet','epro2'];}
+/** Reconcile the serialized dependency projection; downstream revalidates raw library samples. */
+export function validateOriginalDependencyObservation(v:any,request:Readonly<OriginalReadonlyRequest>){
+ if(request.schema_version!==2||!originalObject(v)||Object.keys(v).sort().join(',')!=='components,engineering_verified,inventories,kind,page_uuid,project_library_uuid,project_uuid,schema_version'||v.schema_version!==1||v.kind!=='owned-source-dependency-observation'||v.project_uuid!==request.project_uuid||v.page_uuid!==request.page_uuid||v.engineering_verified!==false||
+  typeof v.project_library_uuid!=='string'||!(v.project_library_uuid==='project'||/^[a-f0-9]{16,64}$/u.test(v.project_library_uuid))||!Array.isArray(v.components)||v.components.length!==request.components?.length||!Array.isArray(v.inventories)||v.inventories.length!==v.components.length)throw Error('Dependency artifact identity/envelope mismatch');
+ for(let i=0;i<v.components.length;i++){
+  const row=v.components[i],selected=request.components![i]!,c=row?.canvas,s=row?.source,n=row?.netlist,inv=v.inventories[i],d=inv?.before?.device?.value;
+  if(!originalObject(row)||Object.keys(row).sort().join(',')!=='canvas,netlist,selected,source'||JSON.stringify(row.selected)!==JSON.stringify(selected)||
+   c?.primitiveId!==selected.primitive_id||c?.uniqueId!==selected.unique_id||c?.designator!==selected.designator||c?.component?.uuid!==selected.device_uuid||c?.symbol?.uuid!==selected.symbol_uuid||c?.footprint?.uuid!==selected.footprint_uuid||
+   s?.primitiveId!==c.primitiveId||s?.designator!==c.designator||s?.properties?.['Unique ID']!==selected.unique_id||s?.properties?.Device!==selected.device_uuid||s?.properties?.Symbol!==selected.symbol_uuid||s?.properties?.Footprint!==selected.footprint_uuid||
+   ['x','y','rotation','mirror','subPartName'].some(k=>s[k]!==c[k])||n?.props?.Device!==selected.device_uuid||n?.props?.Designator!==selected.designator||n?.props?.['Unique ID']!==selected.unique_id||
+   !Array.isArray(s?.pins)||!s.pins.length||!originalObject(n?.pinInfoMap)||Object.keys(n.pinInfoMap).length!==s.pins.length||new Set(s.pins.map((p:any)=>p?.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>typeof p?.pinNumber!=='string'||typeof p?.pinName!=='string'||n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName||typeof n.pinInfoMap[p.pinNumber]?.net!=='string')||
+   inv?.request?.deviceUuid!==selected.device_uuid||inv?.request?.libraryUuid!==c.component.libraryUuid||inv?.before?.device?.state!=='value'||d?.uuid!==selected.device_uuid||d?.libraryUuid!==c.component.libraryUuid||d?.association?.symbol?.uuid!==selected.symbol_uuid||d?.association?.footprint?.uuid!==selected.footprint_uuid)throw Error('Dependency serialized instance/library mismatch');
+ }
+ return v;
+}
 const originalKeys=['schema_version','kind','operation','run_id','project_path','project_uuid','board_uuid','page_uuid','manifest_sha256','inventory_sha256','inventory','reconciles_readback_id','reconciles_receipt_sha256'];
 const originalObject=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const originalSha=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}(?![\s\S])/u.test(v);
@@ -28,7 +45,8 @@ function originalRows(value:unknown){
 export function parseOriginalReadonlyRequest(text:string):Readonly<OriginalReadonlyRequest>{
  if(typeof text!=='string'||Buffer.byteLength(text,'utf8')>262144)throw Error('Original read-only request exceeds budget');
  const v=parseUniqueJson(text);
- if(!originalObject(v)||Object.keys(v).length!==13||originalKeys.some(k=>!Object.hasOwn(v,k))||v.schema_version!==1||v.kind!=='owned-original-source-readonly-request'||v.operation!=='capture-original-source'||
+ const version2=v?.schema_version===2;
+ if(!originalObject(v)||Object.keys(v).length!==(version2?14:13)||originalKeys.some(k=>!Object.hasOwn(v,k))||(!version2&&v.schema_version!==1)||v.kind!=='owned-original-source-readonly-request'||v.operation!==(version2?'capture-source-dependencies':'capture-original-source')||
    !originalUuid(v.run_id)||!originalUuid(v.reconciles_readback_id)||v.run_id===v.reconciles_readback_id||
    typeof v.project_path!=='string'||!/^D:\\/u.test(v.project_path)||path.win32.normalize(v.project_path)!==v.project_path||
    !v.project_path.endsWith('.eprj3')||/[\x00-\x1f\x7f]/u.test(v.project_path)||v.project_path.slice(3).split('\\').some((s:string)=>!s||s==='.'||s==='..'||/[<>:"/|?*]/u.test(s)||/[. ]$/u.test(s))||
@@ -37,7 +55,13 @@ export function parseOriginalReadonlyRequest(text:string):Readonly<OriginalReado
  const rows=originalRows(v.inventory);
  if(originalHash(JSON.stringify(rows))!==v.inventory_sha256||originalHash(path.win32.dirname(v.project_path))!==v.project_uuid)throw Error('Original inventory or directory project digest mismatch');
  if(rows.filter(row=>row.path.toLowerCase().endsWith('.eprj3')).length!==1||rows.find(row=>row.path===path.win32.basename(v.project_path))?.sha256!==v.manifest_sha256)throw Error('Original manifest inventory mismatch');
- return Object.freeze({...v,inventory:Object.freeze(rows.map(row=>Object.freeze(row)))}) as unknown as Readonly<OriginalReadonlyRequest>;
+ if(version2){
+  if(!Array.isArray(v.components)||v.components.length<1||v.components.length>8||v.components.some((c:any)=>!originalObject(c)||Object.keys(c).sort().join(',')!=='designator,device_uuid,footprint_uuid,primitive_id,symbol_uuid,unique_id'||
+   typeof c.primitive_id!=='string'||typeof c.unique_id!=='string'||typeof c.designator!=='string'||!/^[A-Za-z0-9_-]{1,128}$/u.test(c.primitive_id)||!/^[A-Za-z0-9_-]{1,128}$/u.test(c.unique_id)||!/^[A-Za-z]+[1-9][0-9]{0,8}$/u.test(c.designator)||
+   ['device_uuid','symbol_uuid','footprint_uuid'].some(k=>typeof c[k]!=='string'||!/^[a-f0-9]{32}$/u.test(c[k])))||
+   ['primitive_id','unique_id','designator'].some(k=>new Set(v.components.map((c:any)=>c[k])).size!==v.components.length))throw Error('Explicit bounded distinct dependency component identities required');
+ }
+ return Object.freeze({...v,inventory:Object.freeze(rows.map(row=>Object.freeze(row))),...(version2?{components:Object.freeze(v.components.map((c:any)=>Object.freeze({...c})))}:{})}) as unknown as Readonly<OriginalReadonlyRequest>;
 }
 /** Reject reparse ancestors and case aliases, including outside the input tree. */
 export function canonicalOriginalD(value:string,kind:'file'|'directory'){
@@ -56,11 +80,11 @@ export async function validateOriginalReadonlySnapshot(request:Readonly<Original
 }
 
 /** Self-contained fixed renderer action; stringified into the reviewed framework. */
-export async function captureOriginalReadonlyArtifact(api:any,request:Pick<OriginalReadonlyRequest,'project_uuid'|'page_uuid'>&{board_uuid?:string;schematic_uuid?:string;board_title?:string},stage:OriginalReadonlyStage,expectedContext?:unknown){
- let stopped=false;const deadline=Date.now()+25000;
- const call=async<T,>(label:string,fn:()=>Promise<T>):Promise<T>=>{
+export async function captureOriginalReadonlyArtifact(api:any,request:Pick<OriginalReadonlyRequest,'project_uuid'|'page_uuid'>&{board_uuid?:string;schematic_uuid?:string;board_title?:string;schema_version?:number;components?:OriginalReadonlyRequest['components']},stage:OriginalReadonlyStage,expectedContext?:unknown,readLibrary?:Function){
+ let stopped=false;const deadline=Date.now()+45000;
+ const call=async<T,>(label:string,fn:()=>Promise<T>,timeoutMs=8000):Promise<T>=>{
   if(stopped||Date.now()>=deadline)throw Error('Original capture stopped; no replay');let timer:ReturnType<typeof setTimeout>|undefined;
-  try{const result=await Promise.race([Promise.resolve().then(()=>{if(stopped)throw Error('Original capture stopped');return fn();}),new Promise<never>((_,reject)=>{timer=setTimeout(()=>{stopped=true;reject(Error(label+' timed out; no replay'));},Math.min(8000,deadline-Date.now()));})]);
+  try{const result=await Promise.race([Promise.resolve().then(()=>{if(stopped)throw Error('Original capture stopped');return fn();}),new Promise<never>((_,reject)=>{timer=setTimeout(()=>{stopped=true;reject(Error(label+' timed out; no replay'));},Math.min(timeoutMs,deadline-Date.now()));})]);
    if(stopped||Date.now()>=deadline){stopped=true;throw Error('Original capture deadline exceeded');}return result;
   }catch(error){stopped=true;throw error;}finally{if(timer!==undefined)clearTimeout(timer);}
  };
@@ -80,7 +104,7 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
   if(p?.uuid!==request.project_uuid||d?.uuid!==request.page_uuid||d?.parentProjectUuid!==request.project_uuid||d?.documentType!==1||typeof d.tabId!=='string'||!d.tabId||d.tabId.length>256||/[\x00-\x1f\x7f]/u.test(d.tabId))throw Error('Original project/page/tab context mismatch');
   return {project_uuid:p.uuid,page_uuid:d.uuid,tab_id:d.tabId,document_type:1};
  };
- if(!['source','enet','epro2'].includes(stage))throw Error('Unknown original capture stage');
+ if(!['source','enet','epro2','dependencies'].includes(stage)||stage==='dependencies'&&(request.schema_version!==2||!Array.isArray(request.components)||!readLibrary))throw Error('Unknown or unversioned original capture stage');
  if(stage==='source'&&expectedContext===undefined&&request.schematic_uuid!==undefined){
   let project:any=await call('initial-project',()=>api.dmt_Project.getCurrentProjectInfo());
   if(project?.uuid!==request.project_uuid)throw Error('Original initial project identity mismatch');
@@ -96,14 +120,60 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
  }
  const before=await context();if(expectedContext!==undefined&&JSON.stringify(expectedContext)!==JSON.stringify(before))throw Error('Original context changed between stages');
  let raw:Uint8Array;
- if(stage==='epro2'){
+ if(stage==='dependencies'){
+  const clone=(value:any)=>JSON.parse(JSON.stringify(value));
+  const projectLibrary=await call('project-library',()=>api.lib_LibrariesList.getProjectLibraryUuid());
+  if(typeof projectLibrary!=='string'||!(projectLibrary==='project'||/^[a-f0-9]{16,64}$/u.test(projectLibrary)))throw Error('Project library identity unavailable');
+  const sample=async()=>{
+   const canvas:any=await call('component-inventory',()=>api.sch_PrimitiveComponent.getAll('part',false));
+   const net:any=JSON.parse(await call<string>('dependency-enet',()=>api.sch_Netlist.getNetlist('JLCEDA')));
+   const project:any=await call('dependency-project',()=>api.dmt_Project.getCurrentProjectInfo());membership(project);
+   const pages=(project.data??[]).flatMap((b:any)=>Array.isArray(b.schematic?.page)?b.schematic.page.filter((p:any)=>p.uuid===request.page_uuid).map((p:any)=>({schematicName:b.schematic.name,pageName:p.name})):[]);
+   if(!Array.isArray(canvas)||canvas.length>4096||net.projectId!==request.project_uuid||pages.length!==1||typeof pages[0].schematicName!=='string'||typeof pages[0].pageName!=='string')throw Error('Dependency page inventory unavailable');
+   const items=[];
+   for(const selected of request.components!){
+    const matches=canvas.filter((c:any)=>c.primitiveId===selected.primitive_id||c.uniqueId===selected.unique_id||c.designator===selected.designator);
+    if(matches.length!==1)throw Error('Selected dependency instance missing or ambiguous');const c=matches[0],n=net.components?.[selected.unique_id];
+    const reply:any=await call('source-component',()=>api.sch_SourcePrimitiveComponent.get({projectId:request.project_uuid,...pages[0],designator:selected.designator}));const s=reply?.value;
+    const mismatches:string[]=[];
+    if(c.primitiveId!==selected.primitive_id)mismatches.push('canvas-primitive');if(c.uniqueId!==selected.unique_id)mismatches.push('canvas-unique');if(c.designator!==selected.designator)mismatches.push('canvas-designator');
+    if(c.component?.uuid!==selected.device_uuid)mismatches.push('canvas-device');if(c.symbol?.uuid!==selected.symbol_uuid)mismatches.push('canvas-symbol');if(c.footprint?.uuid!==selected.footprint_uuid)mismatches.push('canvas-footprint');
+    if(reply?.ok!==true)mismatches.push('source-read');if(s?.primitiveId!==c.primitiveId)mismatches.push('source-primitive');if(s?.designator!==c.designator)mismatches.push('source-designator');
+    if(s?.properties?.['Unique ID']!==c.uniqueId)mismatches.push('source-unique');if(s?.properties?.Device!==selected.device_uuid)mismatches.push('source-device');if(s?.properties?.Symbol!==selected.symbol_uuid)mismatches.push('source-symbol');if(s?.properties?.Footprint!==selected.footprint_uuid)mismatches.push('source-footprint');
+    if(['x','y','rotation','mirror','subPartName'].some(k=>s?.[k]!==c[k]))mismatches.push('source-placement');
+    if(n?.props?.Device!==selected.device_uuid)mismatches.push('enet-device');if(n?.props?.Designator!==selected.designator)mismatches.push('enet-designator');if(n?.props?.['Unique ID']!==selected.unique_id)mismatches.push('enet-unique');
+    if(!Array.isArray(s?.pins)||!s.pins.length)mismatches.push('source-pins');if(!n?.pinInfoMap||Object.keys(n.pinInfoMap).length!==s?.pins?.length||!Array.isArray(s?.pins)||new Set(s.pins.map((p:any)=>p.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName))mismatches.push('enet-pin-coverage');
+    if(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/u.test(c.component.libraryUuid))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}`);
+    if(mismatches.length)throw Error(`Dependency instance identity mismatch (${mismatches.join(',')})`);
+    items.push({selected:clone(selected),canvas:clone(c),source:clone(s),netlist:clone(n)});
+   }return items;
+  };
+  const first=await sample(),inventories=[];
+  for(const item of first){
+   const device:any=await call('dependency-device',()=>api.lib_Device.get(item.selected.device_uuid,item.canvas.component.libraryUuid));
+   const subParts=device?.subPartNames;
+   if(!device||device.uuid!==item.selected.device_uuid||device.libraryUuid!==item.canvas.component.libraryUuid||device.association?.symbol?.uuid!==item.selected.symbol_uuid||device.association?.footprint?.uuid!==item.selected.footprint_uuid||!Array.isArray(subParts)||subParts.length>32||new Set(subParts).size!==subParts.length||subParts.some((p:any)=>typeof p!=='string'||!p))throw Error('Dependency device identity/subparts unavailable');
+   const guarded:any={};for(const cls of ['lib_Device','lib_Symbol','lib_Footprint']){
+    guarded[cls]={};for(const method of cls==='lib_Device'?['get']:['getGeometry','getDocumentSource'])if(typeof api[cls]?.[method]==='function')guarded[cls][method]=(...args:any[])=>call(cls+'.'+method,()=>api[cls][method](...args));
+   }
+   const inventory=await readLibrary!({deviceUuid:device.uuid,libraryUuid:device.libraryUuid,subParts},guarded);
+   if(stopped)throw Error('Dependency capture stopped after API error');inventories.push(inventory);
+  }
+  const last=await sample();if(JSON.stringify(first)!==JSON.stringify(last)||await call('project-library-after',()=>api.lib_LibrariesList.getProjectLibraryUuid())!==projectLibrary)throw Error('Dependency instance/library changed during capture');
+  raw=new TextEncoder().encode(JSON.stringify({schema_version:1,kind:'owned-source-dependency-observation',project_uuid:request.project_uuid,page_uuid:request.page_uuid,project_library_uuid:projectLibrary,components:first,inventories,engineering_verified:false}));
+  if(raw.length>4*1048576)throw Error('Dependency artifact exceeds byte budget');
+ }else if(stage==='epro2'){
   const file:any=await call('project-export',()=>api.sys_FileManager.getProjectFileByProjectUuid(request.project_uuid,'original-source-readonly',undefined,'epro2'));
   if(!file||!Number.isSafeInteger(file.size)||file.size<1||file.size>4*1048576||typeof file.arrayBuffer!=='function')throw Error('Original EPRO2 file missing or over budget');
   raw=new Uint8Array(await call<ArrayBuffer>('project-export-bytes',()=>file.arrayBuffer()));if(raw.length!==file.size)throw Error('Original EPRO2 byte size mismatch');
  }else{
   if(stage==='enet'){
-   const barrier:any=await call('canvas-barrier',()=>api.sch_Document.waitForAllDocsConsistent({timeoutMs:5000}));
-   if(barrier?.ok!==true||barrier.timeout!==false)throw Error('Original canvas consistency unknown');
+   const barrier:any=await call('canvas-barrier',()=>api.sch_Document.waitForAllDocsConsistent({timeoutMs:15000}),18000);
+   if(barrier?.ok!==true||barrier.timeout!==false){
+    const shape=barrier===null?'null':Array.isArray(barrier)?'array':typeof barrier;
+    const keys=barrier!==null&&typeof barrier==='object'&&!Array.isArray(barrier)?Object.keys(barrier).sort().slice(0,16):[];
+    throw Error(`Original canvas consistency unknown (${shape}; keys=${keys.join(',')}; ok=${String(barrier?.ok)}; timeout=${String(barrier?.timeout)})`);
+   }
   }
   const value:unknown=stage==='source'?await call('page-source',()=>api.sys_FileManager.getDocumentSource()):await call('enet',()=>api.sch_Netlist.getNetlist('JLCEDA'));
   const limit=(stage==='source'?8:4)*1048576;
@@ -115,7 +185,7 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
  return {schema_version:1,kind:'owned-original-source-readonly-artifact',stage,before,after,file:{size:raw.length,base64:btoa(encoded)}};
 }
 export function validateOriginalReadonlyArtifact(result:unknown,request:Readonly<OriginalReadonlyRequest>,stage:OriginalReadonlyStage):Buffer{
- if(!['source','enet','epro2'].includes(stage)||!originalObject(result)||Object.keys(result).sort().join(',')!=='after,before,file,kind,schema_version,stage'||result.schema_version!==1||result.kind!=='owned-original-source-readonly-artifact'||result.stage!==stage)throw Error('Original artifact envelope mismatch');
+ if(!originalReadonlyStages(request).includes(stage)||!originalObject(result)||Object.keys(result).sort().join(',')!=='after,before,file,kind,schema_version,stage'||result.schema_version!==1||result.kind!=='owned-original-source-readonly-artifact'||result.stage!==stage)throw Error('Original artifact envelope mismatch');
  const valid=(v:any)=>originalObject(v)&&Object.keys(v).sort().join(',')==='document_type,page_uuid,project_uuid,tab_id'&&v.project_uuid===request.project_uuid&&v.page_uuid===request.page_uuid&&v.document_type===1&&typeof v.tab_id==='string'&&!!v.tab_id&&v.tab_id.length<=256&&!/[\x00-\x1f\x7f]/u.test(v.tab_id);
  if(!valid(result.before)||!valid(result.after)||JSON.stringify(result.before)!==JSON.stringify(result.after))throw Error('Original artifact context mismatch');
  const limit=(stage==='source'?8:4)*1048576,file=result.file;
@@ -125,6 +195,9 @@ export function validateOriginalReadonlyArtifact(result:unknown,request:Readonly
   const decoded=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);if(!Buffer.from(decoded,'utf8').equals(raw))throw Error('Original artifact UTF-8 mismatch');
   if(stage==='enet'){const v=parseUniqueJson(decoded),allowed=['components','designRule','differentialPair','differentialPairGroups','equalLengthNetGroup','netClass','projectId','version'];
    if(!originalObject(v)||v.projectId!==request.project_uuid||!originalObject(v.components)||Object.keys(v).some(k=>!allowed.includes(k)))throw Error('Original ENET project/envelope mismatch');}
+  if(stage==='dependencies'){
+   validateOriginalDependencyObservation(parseUniqueJson(decoded),request);
+  }
  }
  return raw;
 }

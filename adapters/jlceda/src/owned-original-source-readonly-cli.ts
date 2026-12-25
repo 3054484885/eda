@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {inventory} from './project-inventory.js';
 import {createOwnedChildEnvironment} from './owned-child-environment.js';
 import {ENGINE_SHA256,PATH_NAMES} from './owned-host-probe.cjs';
-import {canonicalOriginalD,parseOriginalReadonlyRequest,parseUniqueJson,validateOriginalReadonlySnapshot,type OriginalReadonlyRequest} from './owned-project-export.cjs';
+import {canonicalOriginalD,parseOriginalReadonlyRequest,parseUniqueJson,validateOriginalReadonlySnapshot,originalReadonlyStages,validateOriginalDependencyObservation,type OriginalReadonlyRequest} from './owned-project-export.cjs';
+import {validateLibraryObservation} from './library-observation.js';
 
 const hash=(v:Buffer|string)=>crypto.createHash('sha256').update(v).digest('hex');
 const within=(root:string,target:string)=>{const rel=path.relative(root,target);return rel===''||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel));};
@@ -44,8 +45,8 @@ export function evaluateOriginalReadonlyLifecycle(host:any,editor:any,exit:{code
  if(!exit||exit.code!==0||exit.signal!==null||!Array.isArray(census)||census.length||!Number.isSafeInteger(pid)||pid<1||host?.pid!==pid||
    host?.mode!=='original-source-readonly-v1'||host?.status!=='probe-operations-returned'||host?.design_write!=='not-run'||host?.project_bytes_unchanged!==true||
    host?.host_observation?.active_before!==true||host?.host_observation?.reused!==false||host?.host_observation?.active_after_dispose!==false||
-   editor?.window_destroyed!==true||editor?.design_write!=='not-run'||editor?.original_source?.contract!=='original-source-readonly-v1'||
-   !Array.isArray(editor?.original_source?.artifacts)||editor.original_source.artifacts.length!==3)throw Error('Original process exit/dispose/census incomplete; outcome unknown');
+   editor?.window_destroyed!==true||editor?.design_write!=='not-run'||!['original-source-readonly-v1','original-source-readonly-v2'].includes(editor?.original_source?.contract)||
+   !Array.isArray(editor?.original_source?.artifacts)||editor.original_source.artifacts.length!==(editor.original_source.contract==='original-source-readonly-v2'?4:3))throw Error('Original process exit/dispose/census incomplete; outcome unknown');
  return {state:'original-source-readback-candidate',engineering_verified:false,fresh_process_verified:false,revision_authority:'unknown',enet_page_scope:'unknown'} as const;
 }
 /** Separate OS read. An unreadable EDA process is an uncertainty, never an empty census. */
@@ -112,14 +113,21 @@ export async function runOriginalReadonlyCli(options:ReturnType<typeof parseOrig
   if(JSON.stringify(before.inventory)!==JSON.stringify(sorted(host?.project_files?.before))||JSON.stringify(before.inventory)!==JSON.stringify(sorted(host?.project_files?.after))||
     host?.engine_sha256!==ENGINE_SHA256||host?.original_source_request?.sha256!==options.requestSha256||JSON.stringify(host?.original_source_request?.request)!==JSON.stringify(request)||
     JSON.stringify(host?.host_observation?.editor)!==JSON.stringify(editor)||hash(readBounded(requestPath,262144))!==options.requestSha256||hash(readBounded(path.join(root,'request.json'),262144))!==options.requestSha256)throw Error('Host/external original inventory or request mismatch');
-  const artifacts=editor?.original_source?.artifacts;if(!Array.isArray(artifacts)||artifacts.length!==3)throw Error('Original artifact metadata missing');
-  for(let i=0;i<3;i++){
-   const stage=['source','enet','epro2'][i],name=['source-page.esch2','source.enet','project.epro2'][i]!,item=artifacts[i],raw=readBounded(path.join(root,name),(i===0?8:4)*1048576);
+  const stages=originalReadonlyStages(request),artifacts=editor?.original_source?.artifacts;if(!Array.isArray(artifacts)||artifacts.length!==stages.length||editor.original_source.contract!==`original-source-readonly-v${request.schema_version}`)throw Error('Original artifact metadata missing');
+  for(let i=0;i<stages.length;i++){
+   const stage=stages[i],name=['source-page.esch2','source.enet','project.epro2','dependencies.json'][i]!,item=artifacts[i],raw=readBounded(path.join(root,name),(i===0?8:4)*1048576);
    if(item?.stage!==stage||item?.path!==name||item?.bytes!==raw.length||item?.sha256!==hash(raw))throw Error('Original artifact external readback mismatch');
    const context=item.before;if(context?.project_uuid!==request.project_uuid||context?.page_uuid!==request.page_uuid||context?.document_type!==1||typeof context?.tab_id!=='string'||!context.tab_id||JSON.stringify(context)!==JSON.stringify(item.after)||
      i>0&&JSON.stringify(context)!==JSON.stringify(artifacts[0].before))throw Error('Original external artifact context mismatch');
    if(i<2){const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);if(!Buffer.from(text).equals(raw))throw Error('Original external text UTF-8 mismatch');
     if(i===1){const net=parseUniqueJson(text);if(!net||net.projectId!==request.project_uuid||!net.components||typeof net.components!=='object'||Array.isArray(net.components))throw Error('Original external ENET identity mismatch');}}
+   if(stage==='dependencies'){
+    const dep=validateOriginalDependencyObservation(parseUniqueJson(new TextDecoder('utf-8',{fatal:true}).decode(raw)),request);
+    report.dependency_inventories=dep.inventories.map((value:any,index:number)=>{
+     const c=dep.components[index],expected=request.components![index]!;if(JSON.stringify(c.selected)!==JSON.stringify(expected)||value.request?.deviceUuid!==expected.device_uuid||value.request?.libraryUuid!==c.canvas?.component?.libraryUuid)throw Error('External dependency request mismatch');
+     return validateLibraryObservation(value,value.request);
+    });
+   }
   }
   Object.assign(report,evaluateOriginalReadonlyLifecycle(host,editor,lifecycle.exit,remaining,child.pid!));report.artifacts=artifacts;
  }catch(error){report.state='unknown';report.error=error instanceof Error?error.message:String(error);}

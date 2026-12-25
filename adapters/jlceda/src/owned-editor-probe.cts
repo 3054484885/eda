@@ -9,7 +9,7 @@ import {observeOwnedEnetContextSequence, readOwnedPage, type OwnedPageRequest} f
 import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
 import {exportOwnedDeviceLibrary, validateLibraryExportRequest, validateLibraryExportResult} from './owned-library-export.cjs';
 import {exportOwnedProjectArchive, parseUniqueJson, ScopedEnetParseError, validateProjectExportRequest, validateProjectExportResult} from './owned-project-export.cjs';
-import {captureOriginalReadonlyArtifact,validateOriginalReadonlyArtifact,type OriginalReadonlyRequest,type OriginalReadonlyStage} from './owned-project-export.cjs';
+import {captureOriginalReadonlyArtifact,validateOriginalReadonlyArtifact,originalReadonlyStages,type OriginalReadonlyRequest,type OriginalReadonlyStage} from './owned-project-export.cjs';
 
 import {assertOwnedProjectImportReady, invokeOwnedProjectImport, type PreparedProjectImport} from './owned-project-import.cjs';
 
@@ -34,7 +34,7 @@ const object = (value: unknown): value is Record<string, unknown> => value !== n
 /** Dedicated independent frames: never changes legacy handshake frame budgets. */
 export async function invokeOriginalReadonlyArtifact(ipc:Ipc,contents:Pick<Contents,'id'|'executeJavaScript'>,build:(input:Record<string,unknown>)=>string,sessionId:string,
  request:Readonly<OriginalReadonlyRequest>,stage:OriginalReadonlyStage,timeoutMs:number,expectedContext?:unknown){
- if(!['source','enet','epro2'].includes(stage)||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw Error('Invalid original artifact invocation');
+ if(!originalReadonlyStages(request).includes(stage)||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw Error('Invalid original artifact invocation');
  const limit=(stage==='source'?12:6)*1048576,invocationId=crypto.randomUUID();let timer:ReturnType<typeof setTimeout>|undefined;
  let listener:Listener=()=>{};let finished=false;
  const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{finished=true;reject(Error('Original artifact handshake timed out; no replay'));},timeoutMs);});
@@ -48,7 +48,9 @@ export async function invokeOriginalReadonlyArtifact(ipc:Ipc,contents:Pick<Conte
   };ipc.on('cliResult',listener);
  });void frame.catch(()=>{});
  try{
-  const code='return await ('+captureOriginalReadonlyArtifact.toString()+')(eda,__CLI__.args.request,__CLI__.args.stage,__CLI__.args.expectedContext);';
+  const reader=stage==='dependencies'?(await import('./library-observation.js')).readLibraryHost:undefined;
+  if(finished)throw Error('Original artifact invocation expired before dispatch; no replay');
+  const code='return await ('+captureOriginalReadonlyArtifact.toString()+')(eda,__CLI__.args.request,__CLI__.args.stage,__CLI__.args.expectedContext'+(reader?',('+reader.toString()+')':'')+');';
   const ack=await Promise.race([contents.executeJavaScript(build({code,args:{request,stage,...(expectedContext===undefined?{}:{expectedContext})},sessionId,renderId:contents.id,invocationId,asyncResults:true,maxResultBytes:limit})),deadline,frame.then(()=>new Promise<never>(()=>{}))]);
   if(!object(ack)||ack.ok!==true||ack.accepted!==true||ack.invocationId!==invocationId)throw Error('Original renderer acknowledgement mismatch');
   const v=await Promise.race([frame,deadline]);
@@ -66,17 +68,17 @@ export async function invokeOriginalReadonlyArtifact(ipc:Ipc,contents:Pick<Conte
 export async function captureOriginalReadonlyStages(root:string,invoke:(stage:OriginalReadonlyStage,expectedContext?:unknown)=>Promise<{payload:any;bytes:Buffer;invocation_id:string}>,request:Readonly<OriginalReadonlyRequest>){
  const artifacts:unknown[]=[];let expected:unknown;
  const journal=path.join(root,'original-source-readonly-artifacts.jsonl');
- for(const stage of ['source','enet','epro2'] as const){
+ for(const stage of originalReadonlyStages(request)){
   const result=await invoke(stage,expected),raw=validateOriginalReadonlyArtifact(result.payload,request,stage);
   if(!raw.equals(result.bytes))throw Error('Original transport bytes mismatch');
   if(expected!==undefined&&JSON.stringify(expected)!==JSON.stringify(result.payload.before))throw Error('Original stage context changed');expected=result.payload.after;
-  const name=stage==='source'?'source-page.esch2':stage==='enet'?'source.enet':'project.epro2',destination=path.join(root,name);
+  const name=stage==='source'?'source-page.esch2':stage==='enet'?'source.enet':stage==='epro2'?'project.epro2':'dependencies.json',destination=path.join(root,name);
   fs.writeFileSync(destination,raw,{flag:'wx'});const observed=fs.readFileSync(destination);
   if(!observed.equals(raw))throw Error('Original artifact raw-byte readback mismatch');
   const metadata={stage,path:name,bytes:observed.length,sha256:crypto.createHash('sha256').update(observed).digest('hex'),before:result.payload.before,after:result.payload.after,invocation_id:result.invocation_id};
   fs.appendFileSync(journal,JSON.stringify(metadata)+'\n',{flag:'a'});artifacts.push(metadata);
  }
- return {contract:'original-source-readonly-v1',artifacts};
+ return {contract:request.schema_version===2?'original-source-readonly-v2':'original-source-readonly-v1',artifacts};
 }
 
 const PIN_STAGE_PREFIX = '[owned-pcb-pin-stage] ';
