@@ -37,7 +37,9 @@ const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolu
  const device=api.lib_Device;
  if(typeof device?.getByLcscIds!=='function'||typeof device.get!=='function')
   return unresolved(query,'library-query-api-unavailable');
- const rows=await device.getByLcscIds([supplierId],undefined,true);
+ let rows: unknown;
+ try { rows=await device.getByLcscIds([supplierId],undefined,true); }
+ catch { return unresolved(query,'library-query-failed'); }
  if(!Array.isArray(rows)||rows.length>32)return unresolved(query,'library-query-result-invalid');
  const candidates:{device_uuid:string;library_uuid:string}[]=[];
  const seen=new Set<string>();
@@ -49,7 +51,9 @@ const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolu
   seen.add(key);
   if(row.uuid!==expected.device_uuid)continue;
   deviceMatches++;
-  const full=await device.get(row.uuid,row.libraryUuid);
+  let full: unknown;
+  try { full=await device.get(row.uuid,row.libraryUuid); }
+  catch { detailUnavailable=true; continue; }
   if(!object(full)||full.uuid!==row.uuid||full.libraryUuid!==row.libraryUuid||full.libraryType!=='3'){detailUnavailable=true;continue;}
   if(!object(full.property)||full.property.supplier!=='LCSC'||full.property.supplierId!==supplierId||full.property.manufacturerId!==manufacturerId){propertyMismatch=true;continue;}
   if(!object(full.association)||!object(full.association.symbol)||!object(full.association.footprint)||

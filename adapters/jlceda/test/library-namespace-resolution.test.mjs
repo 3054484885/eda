@@ -51,3 +51,15 @@ test('invalid result identity is unresolved',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:''}]));
  assert.equal(result.state,'unresolved'); assert.equal(result.reason,'library-query-identity-invalid');
 });
+
+test('permission and transport failures remain unresolved candidates',async()=>{
+ const props={Supplier:'LCSC','Supplier Part':'C12345','Manufacturer Part':'M'};
+ for(const api of [
+  {lib_Device:{getByLcscIds:async()=>{throw Error('download library permission denied')},get:async()=>undefined}},
+  {lib_Device:{getByLcscIds:async()=>[{uuid:'device-1',libraryUuid:'library-1'}],get:async()=>{throw Error('transport') }}}
+ ]){
+  const result=await resolveMissingCanvasLibrary(props,expected,api);
+  assert.equal(result.state,'unresolved');
+  assert.ok(['library-query-failed','candidate-detail-unavailable'].includes(result.reason));
+ }
+});
