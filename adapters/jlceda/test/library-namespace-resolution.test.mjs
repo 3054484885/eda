@@ -13,7 +13,8 @@ const api=(rows=[{uuid:'device-1',libraryUuid:'library-1'}],get=full)=>({
 const props={Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'ABC-1'};
 test('resolves unique exact library candidate without mutating source props',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api());
- assert.deepEqual(result,{state:'resolved-candidate',query:{supplierId:'C123',manufacturerId:'ABC-1'},resolved_library_uuid:'library-1',device_uuid:'device-1',source:'enet-exact-lcsc-lookup',reason:null});
+ assert.deepEqual(result,{state:'resolved-candidate',query:{supplierId:'C123',manufacturerId:'ABC-1'},resolved_library_uuid:'library-1',device_uuid:'device-1',source:'enet-exact-lcsc-lookup',reason:null,examined_count:1,device_match_count:1,library_match_count:1});
+ assert.equal(result.examined_count,1);
  assert.equal(props.libraryUuid,undefined);
 });
 test('catalog association cannot substitute a different device UUID',async()=>{
@@ -40,3 +41,4 @@ test('invalid result identity is unresolved',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:''}]));
  assert.equal(result.state,'unresolved'); assert.equal(result.reason,'library-query-identity-invalid');
 });
+

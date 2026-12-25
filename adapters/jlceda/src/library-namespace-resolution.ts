@@ -8,6 +8,9 @@ export type LibraryResolution = {
  device_uuid:string|null;
  source:'enet-exact-lcsc-lookup';
  reason:string|null;
+ examined_count:number;
+ device_match_count:number;
+ library_match_count:number;
 };
 type Obj=Record<string,unknown>;
 type Api={
@@ -23,7 +26,7 @@ export async function resolveMissingCanvasLibrary(
 const identity=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(v);
 const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolution=>({
  state:'unresolved',query,resolved_library_uuid:null,device_uuid:null,
- source:'enet-exact-lcsc-lookup',reason,
+ source:'enet-exact-lcsc-lookup',reason,examined_count:0,device_match_count:0,library_match_count:0,
 });
  const supplier=props?.Supplier, supplierId=props?.['Supplier Part'], manufacturerId=props?.['Manufacturer Part'];
  if(supplier!=='LCSC'||typeof supplierId!=='string'||!/^C[1-9][0-9]{0,15}(?![\s\S])/u.test(supplierId)||
@@ -55,7 +58,9 @@ const unresolved=(query:LibraryResolutionQuery|null,reason:string):LibraryResolu
  if(candidates.length!==1)return candidates.length?{
   state:'ambiguous',query,resolved_library_uuid:null,device_uuid:null,
   source:'enet-exact-lcsc-lookup',reason:'multiple-exact-library-candidates',
- }:unresolved(query,deviceMismatch?'candidate-device-mismatch':detailUnavailable?'candidate-detail-unavailable':propertyMismatch?'candidate-property-mismatch':associationMismatch?'candidate-association-mismatch':'no-exact-library-candidate');
+  examined_count:rows.length,device_match_count:1,library_match_count:candidates.length,
+ }:Object.assign(unresolved(query,deviceMismatch?'candidate-device-mismatch':detailUnavailable?'candidate-detail-unavailable':propertyMismatch?'candidate-property-mismatch':associationMismatch?'candidate-association-mismatch':'no-exact-library-candidate'),{examined_count:rows.length,device_match_count:deviceMismatch?0:1,library_match_count:0});
  return {state:'resolved-candidate',query,resolved_library_uuid:candidates[0]!.library_uuid,
-  device_uuid:candidates[0]!.device_uuid,source:'enet-exact-lcsc-lookup',reason:null};
+  device_uuid:candidates[0]!.device_uuid,source:'enet-exact-lcsc-lookup',reason:null,
+  examined_count:rows.length,device_match_count:1,library_match_count:candidates.length};
 }
