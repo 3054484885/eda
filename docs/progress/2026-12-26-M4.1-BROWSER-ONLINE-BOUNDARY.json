@@ -57,7 +57,8 @@
     "第三次隔离采样未生成任何阶段产物日志，不能证明到达库查询；保留该次独立运行回执，不以先前的查询结果代替。",
     "在隔离桌面宿主用 getProjectLibraryUuid 返回的 project 作为 getByLcscIds 库参数，首个器件查询得到 0 条候选。代码 95 退出、无残留进程；源清单前后一致，三项源产物逐项通过摘要核对，未生成依赖回执。撤回这项实验性代码，保留可复核的失败证据。",
     "同次 EPRO2 与 ENET 再核对：六条目标文档头唯一，器件的符号及封装引用一致。记录数：R1：符号 PIN 2、封装 PAD 2、ENET 引脚 2；LED1：符号 PIN 2、封装 PAD 2、ENET 引脚 2。记录计数不证明引脚到焊盘的映射。",
-    "EPRO2 符号脚号、脚名与独立 ENET 逐脚一致；按同号找到唯一封装 PAD（引脚/焊盘原子和 EPRU 行号如下）。R1: 1(1) / +3V3 / PIN e7:1972 / PAD e13:753, 2(2) / $1N106 / PIN e3:1967 / PAD e12:752；LED1: 1(A) / $1N106 / PIN e13:2253 / PAD e15:596, 2(K) / LED1_NETWORK / PIN e9:2248 / PAD e16:597。"
+    "EPRO2 符号脚号、脚名与独立 ENET 逐脚一致；按同号找到唯一封装 PAD（引脚/焊盘原子和 EPRU 行号如下）。R1: 1(1) / +3V3 / PIN e7:1972 / PAD e13:753, 2(2) / $1N106 / PIN e3:1967 / PAD e12:752；LED1: 1(A) / $1N106 / PIN e13:2253 / PAD e15:596, 2(K) / LED1_NETWORK / PIN e9:2248 / PAD e16:597。",
+    "EPRO2 PCB 页核对：R1 与 LED1 的 Designator 唯一绑定到 PCB 组件父节点，父节点 Device/Footprint UUID 与原理图器件一致；PCB 文档未包含 PAD 原子，实际板级 pin-pad 仍未知。"
   ],
   "remaining_limits": [
     "独立在线探针已构建；真实在线编辑器安装、工程身份观测、导出字节、保存同步和独立回读未执行。",
@@ -69,7 +70,8 @@
     "当前画布器件 UUID 与 LCSC 查询返回 UUID 不一致，不能把查询结果绑定到工程实例。",
     "目录返回器件 UUID 与画布实例对应器件不同。下一步以工程归档中 DEVICE 的来源引用和内容为线索核对独立可导入库，不能仅靠供应商料号绑定。",
     "项目库内按料号查询和目录查询均未为这些实例提供库归属证据。下一步应核对工程内嵌库的原始声明及 pin-pad 映射，并与隔离目标导入后的独立回读比对。",
-    "四条同号记录建立源归档候选关系。封装模板的 PAD 不等于 PCB 实例焊盘；尚未核对实际 PCB 焊盘网络、显式映射或目标导入回读，不能标记 pin_pad_verified。"
+    "四条同号记录建立源归档候选关系。封装模板的 PAD 不等于 PCB 实例焊盘；尚未核对实际 PCB 焊盘网络、显式映射或目标导入回读，不能标记 pin_pad_verified。",
+    "PCB 页提供了组件绑定和板级网络/过孔记录，但没有目标实例 PAD 原子或 pin-pad 映射；模板 PAD 记录不能替代实际板级回读。"
   ],
   "research_basis": [
     "论文到工程的分层方法只用于区分在线会话、工程身份、库依赖和回读证据，未复现论文模型或宣称识别准确率。",
@@ -103,6 +105,7 @@
     ".runtime/original-source-readonly-db54a80b-71e7-4aca-b707-f13fd80610d0/original-source-readonly-artifacts.jsonl",
     ".runtime/original-source-readonly-fa81cbc6-f2c8-4cbf-b104-9267e4e29df2/original-source-readonly-result.json",
     ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/original-source-readonly-result.json",
-    ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/original-source-readonly-artifacts.jsonl"
+    ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/original-source-readonly-artifacts.jsonl",
+    ".runtime/original-source-readonly-0a049e8d-b0db-43a1-a246-ad1ed1de48d0/project.epro2"
   ]
 }
