@@ -215,6 +215,9 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
   const seen = new Set<string>();
   const observationIds = new Set((input.component_observations ?? []).map(item => text(item.component_id)).filter((id): id is string => Boolean(id)));
   const packageIdSet = new Set(packageIds);
+  if (!packageIds.length || packageIds.length !== packageComponents.length || packageIdSet.size !== packageIds.length) {
+    add('invalid-module-package', null, null, '/module_package/module/components', 'The module package requires nonempty, distinct component identities.');
+  }
   if (packageIdSet.size !== observationIds.size || [...packageIdSet].some(id => !observationIds.has(id))) {
     add('missing-component-observation', null, null, '/component_observations', 'Per-component observations must exactly cover the M4.1-A package component set.');
   }
@@ -238,10 +241,12 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
     }
   }
   for (const item of input.component_observations ?? []) {
-    const firstObservation = object(array(item.observations)[0]);
-    const observedSnapshot = object(firstObservation?.source_snapshot);
-    if (!observedSnapshot || !packageSnapshot || stableJson(observedSnapshot) !== stableJson(packageSnapshot)) {
-      add('source-target-identity-conflict', text(item.component_id), null, '/source_snapshot', 'Component observation must carry a source_snapshot exactly matching the module package.');
+    const observations = array(item.observations);
+    if (!packageSnapshot || !observations.length || observations.some(value => {
+      const snapshot = object(object(value)?.source_snapshot);
+      return !snapshot || stableJson(snapshot) !== stableJson(packageSnapshot);
+    })) {
+      add('source-target-identity-conflict', text(item.component_id), null, '/source_snapshot', 'Every component observation must carry a source_snapshot exactly matching the module package.');
     }
   }
   const components = (input.component_observations ?? []).map((inputComponent) => {
@@ -363,7 +368,7 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
   // Even a clean candidate needs the bound source-package verifier and host readback.
   add('content-equivalence-unverified', null, null, '/closure', 'Candidate closure remains unverified until existing authenticated witnesses and host readback are recomputed.');
   const uniqueBlockers = [...new Map(blockers.map(b => [`${b.code}:${b.component_id}:${b.kind}:${b.path}`, b])).values()];
-  const state: LibraryClosureState = uniqueBlockers.some(b => b.code.includes('conflict') || b.code.includes('missing') || b.code.includes('unresolved')) ? 'blocked' : 'unknown';
+  const state: LibraryClosureState = uniqueBlockers.some(b => b.code === 'invalid-module-package' || b.code.includes('conflict') || b.code.includes('missing') || b.code.includes('unresolved')) ? 'blocked' : 'unknown';
   return {
     schema_version: 1, kind: 'jlceda-module-library-closure', state, review_state: 'candidate-unreviewed', module_package: clone(input.module_package), components,
     closure: {required_kinds: requiredKinds, observed_kinds: observedKinds, missing_kinds: missingKinds, dependency_state: state === 'blocked' ? 'blocked' : 'not-verified', pin_pad_state: state === 'blocked' ? 'blocked' : 'not-verified', uuid_remap_state: state === 'blocked' ? 'blocked' : 'not-verified', content_equivalence_state: state === 'blocked' ? 'blocked' : 'not-verified'},

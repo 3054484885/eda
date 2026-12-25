@@ -6,7 +6,7 @@ const sha = (value) => value.repeat(64);
 const packageSource = {path:'source.eprj3', sha256:sha('a'), document_uuid:'page-1', document_type:'SCH_PAGE', line:10, atom_id:'atom-1'};
 const modulePackage = (overrides = {}) => ({
   schema_version:1, kind:'jlceda-module-evidence-package', state:'candidate', review_state:'candidate-unreviewed',
-  source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('r'),revision:'commit:source-1'},
+  source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('c'),revision:'commit:source-1'},
   source_page:{page_uuid:'page-1',source_paths:['source.eprj3'],source_sha256:[sha('a')]},
   module:{candidate_id:'candidate-1',component_ids:['R1','U1'],components:[
     {component_id:'R1',source:packageSource}, {component_id:'U1',source:{...packageSource,atom_id:'atom-2'}}
@@ -16,14 +16,14 @@ const modulePackage = (overrides = {}) => ({
 function identity(kind, suffix) {
   return {source_uuid:`id-${kind}-${suffix}`,target_uuid:`id-${kind}-${suffix}`,
     source_name:`source-${kind}-${suffix}`,target_name:`target-${kind}-${suffix}`,
-    source_revision:'source-rev-1',target_revision:'target-rev-1',source_sha256:sha('a'),target_sha256:sha('a'),source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('r'),revision:'commit:source-1'}};
+    source_revision:'source-rev-1',target_revision:'target-rev-1',source_sha256:sha('a'),target_sha256:sha('a'),source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('c'),revision:'commit:source-1'}};
 }
 function component(component_id, suffix) {
-  return {component_id, observations:[{source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('r'),revision:'commit:source-1'}}],
+  return {component_id, observations:[{source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('c'),revision:'commit:source-1'}}],
     device:identity('device',suffix), symbol:identity('symbol',suffix), footprint:identity('footprint',suffix),
     model3d:identity('model3d',suffix), pins:[identity('pin',suffix)], pads:[identity('pad',suffix)],
     pin_pad:[{...identity('pin-pad',suffix),pin:'1',pad:'1',state:'verified'}],
-    revision:{source:'source-rev-1',target:'target-rev-1'}, uuid_remap:{state:'verified',mapping:[]},source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('r'),revision:'commit:source-1'}};
+    revision:{source:'source-rev-1',target:'target-rev-1'}, uuid_remap:{state:'verified',mapping:[]},source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('c'),revision:'commit:source-1'}};
 }
 const complete = () => [component('R1','r1'),component('U1','u1')];
 const run = (component_observations, pkg=modulePackage(), witness_context) => compileModuleLibraryClosure({module_package:pkg,component_observations,...(witness_context ? {witness_context} : {})});
@@ -99,6 +99,26 @@ test('source snapshot mismatch is a blocker',()=>{
  assert.ok(has(result,'source-target-identity-conflict'));
 });
 
+test('mixed-revision evidence cannot hide behind a matching first observation',()=>{
+ const rows=complete(), pkg=modulePackage();
+ rows[0].observations.push({source_snapshot:{...pkg.source_snapshot,revision:'stale'}});
+ const result=run(rows,pkg);
+ assert.equal(result.state,'blocked');
+ assert.ok(result.blockers.some(row=>row.component_id==='R1' && row.path==='/source_snapshot'));
+ rows[0].observations[1].source_snapshot=pkg.source_snapshot;
+ assert.equal(run(rows,pkg).state,'unknown');
+});
+
+test('duplicate or malformed package component rows cannot collapse into a valid set',()=>{
+ for(const extra of [{component_id:'R1'},{}]){
+  const pkg=modulePackage();
+  pkg.module.components.push(extra);
+  const result=run(complete(),pkg);
+  assert.equal(result.state,'blocked');
+  assert.ok(result.blockers.some(row=>row.code==='invalid-module-package' && row.path==='/module_package/module/components'));
+ }
+});
+
 test('component observation set must exactly match module package component set',()=>{
  const result=run(complete().slice(0,1));
  assert.equal(result.state,'blocked');
@@ -143,7 +163,7 @@ test('module package conflicts cannot be dropped by dependency compilation',()=>
 
 test('caller-supplied verified witness claims cannot bypass bound verification',()=>{
  const rows=complete();
- rows[0].observations=[{source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('r'),revision:'commit:source-1'},source_package_witness:{state:'verified',signature:'forged'},pin_pad_witness:{state:'verified',signature:'forged'}}];
+ rows[0].observations=[{source_snapshot:{snapshot_id:'snap-1',root_sha256:sha('c'),revision:'commit:source-1'},source_package_witness:{state:'verified',signature:'forged'},pin_pad_witness:{state:'verified',signature:'forged'}}];
  rows[0].pin_pad=[{pin:'1',pad:'1',state:'verified',witness:{state:'verified',signature:'forged'}}];
  const result=run(rows);
  assert.equal(result.state,'unknown');

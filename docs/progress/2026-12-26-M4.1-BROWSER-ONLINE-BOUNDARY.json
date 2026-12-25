@@ -18,7 +18,8 @@
     "EPRO2 与 ENET 交叉核对通过：两只器件的六条 DEVICE、SYMBOL、FOOTPRINT 文档头唯一匹配且带文档版本；四条器件到符号和封装引用与 ENET 一致。",
     "新增独立 LCSC 精确库命名空间解析合同：从 ENET 供应商编号与厂商料号查询唯一器件候选，保留原始画布字段，不写工程。",
     "桌面只读依赖采样已接入精确 LCSC 库查询；只在画布库标识为空且源码和网表供应商、料号一致时尝试，单独记录候选库标识，保留画布原值及旧回执兼容。",
-    "修复候选计数和回执兼容性。同一器件出现在多个库时，任何一条详情缺失或冲突都禁止返回唯一候选；计数只写入失败诊断，不改变成功回执格式。"
+    "修复候选计数和回执兼容性。同一器件出现在多个库时，任何一条详情缺失或冲突都禁止返回唯一候选；计数只写入失败诊断，不改变成功回执格式。",
+    "修复 M4.1-B 闭包输入核对：同一器件的每条依赖观察都必须引用同一源快照；模块包若含重复或缺少标识的组件，返回 blocked。"
   ],
   "problems": [
     "当前真实依赖采样在器件库命名空间校验处停止；组件 libraryUuid 为空字符串，项目库 API 返回独立标识，未将二者合并，未读取库文件，状态保持 unknown。",
@@ -65,7 +66,8 @@
     "源 PCB 端点关系补充了可回查的位置：R1 pad2 和 LED1 pad1 分别匹配同层 $1N106 线段 e2036 的起点和终点（EPRU 第 7468 行）；R1 pad1 匹配同层 +3V3 的 e2043/e3414（第 7473/7819 行）；LED1 pad2 匹配同层 LED1_NETWORK 的 e1967（第 7447 行）。源产物摘要复核通过。",
     "源库依赖适配器实际读取 R1/LED1 的四条 Symbol/Footprint 源声明；四条 observation 均为 unknown，因为没有目标库 namespace、snapshot、revision、root digest 或完整 inventory。相关构建与依赖、网表、PCB 模块回归通过。",
     "核对离线标准库包 .runtime/limengpc-preflight-45e7f71/library.tar.gz：归档 SHA-256 168c97be597247ce8b2a9e8d0b13bc1b8f868a6c34afe8307864fe661723a2e8，唯一成员 lceda-std.elib 353034240 字节；完整流式扫描 R1/LED1 的六个 Device/Symbol/Footprint UUID，命中均为 0。该包不是目标器件库闭包。",
-    "已更正压缩包原始字节搜索的结论：该搜索不能判断名称是否在库中。只读打开解压后的 SQLite 库成员（SHA-256 12a94a35726f76f39c40f1a321664fb08f98504362efe5e3925155f10f3d3076），逐个查询源 ENET 的六个 Device/Symbol/Footprint UUID，均无精确记录。两个封装名 R0402、LED0402-R-RD 各命中一条同名记录，但 UUID 不同且无版本字段值。按源 ENET 的 Supplier Part 查询：R1 的 C25867 有一条器件记录，但其 Device、Symbol、Footprint 均与源 UUID 不同；LED1 的 C131223 无相应记录。临时 SQLite 副本已清理。"
+    "已更正压缩包原始字节搜索的结论：该搜索不能判断名称是否在库中。只读打开解压后的 SQLite 库成员（SHA-256 12a94a35726f76f39c40f1a321664fb08f98504362efe5e3925155f10f3d3076），逐个查询源 ENET 的六个 Device/Symbol/Footprint UUID，均无精确记录。两个封装名 R0402、LED0402-R-RD 各命中一条同名记录，但 UUID 不同且无版本字段值。按源 ENET 的 Supplier Part 查询：R1 的 C25867 有一条器件记录，但其 Device、Symbol、Footprint 均与源 UUID 不同；LED1 的 C131223 无相应记录。临时 SQLite 副本已清理。",
+    "TypeScript 构建和 52 项针对性测试通过。新增反例覆盖有效首条观察夹带旧修订，以及集合去重掩盖的重复或缺标识组件。"
   ],
   "remaining_limits": [
     "独立在线探针已构建；真实在线编辑器安装、工程身份观测、导出字节、保存同步和独立回读未执行。",
@@ -83,7 +85,8 @@
     "模块观察器保留 24 条外部网络声明和 2743 个未分配板级原子；模块边界、目标库映射、宿主写入、保存重开和 DRC 仍未完成。",
     "源记录可定位内部线段两端和两个共享网络的端点；共享网络的其余线段及外部焊盘不属于可复制模块，尚缺经验证的裁剪边界、目标库映射和隔离宿主重开证据。",
     "源库声明只能证明来源文档内部引用；目标库闭包和官方导入包仍缺失，不能生成安全的 owned-library-file-placement-request 或执行 EDA 写入。",
-    "离线标准库仅提供封装同名和 R1 同料号线索；未建立与项目内嵌原件的内容等价、目标工程库身份或可验证 UUID 映射。LED1 的无匹配结论仅适用于所查标准库，不外推至在线库或项目库。"
+    "离线标准库仅提供封装同名和 R1 同料号线索；未建立与项目内嵌原件的内容等价、目标工程库身份或可验证 UUID 映射。LED1 的无匹配结论仅适用于所查标准库，不外推至在线库或项目库。",
+    "官方逐器件导出 v2 仍要求有效的实例来源库 UUID；当前真实样本缺失该标识，未调用导出，也未降低身份约束。闭包输入校验不证明目标内容、迁移或回读。"
   ],
   "research_basis": [
     "论文到工程的分层方法只用于区分在线会话、工程身份、库依赖和回读证据，未复现论文模型或宣称识别准确率。",
@@ -119,6 +122,8 @@
     ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/original-source-readonly-result.json",
     ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/original-source-readonly-artifacts.jsonl",
     ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/project.epro2",
-    ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/source.enet"
+    ".runtime/original-source-readonly-0a049e8d-b0db-43a1-b71c-cc5079cfb2c6/source.enet",
+    "adapters/jlceda/src/module-library-closure.ts",
+    "adapters/jlceda/test/module-library-closure.test.mjs"
   ]
 }
