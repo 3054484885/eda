@@ -13,13 +13,13 @@ const api=(rows=[{uuid:'device-1',libraryUuid:'library-1'}],get=full)=>({
 const props={Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'ABC-1'};
 test('resolves unique exact library candidate without mutating source props',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api());
- assert.deepEqual(result,{state:'resolved-candidate',query:{supplierId:'C123',manufacturerId:'ABC-1'},resolved_library_uuid:'library-1',device_uuid:'device-1',source:'enet-exact-lcsc-lookup',reason:null,examined_count:1,device_match_count:1,library_match_count:1});
+ assert.deepEqual(result,{state:'resolved-candidate',query:{supplierId:'C123',manufacturerId:'ABC-1'},resolved_library_uuid:'library-1',source_device_uuid:'device-1',device_uuid:'device-1',symbol_uuid:'symbol-1',footprint_uuid:'footprint-1',source:'enet-exact-lcsc-lookup',reason:null,examined_count:1,device_match_count:1,library_match_count:1});
  assert.equal(result.examined_count,1);
  assert.equal(props.libraryUuid,undefined);
 });
-test('catalog association cannot substitute a different device UUID',async()=>{
- const result=await resolveMissingCanvasLibrary(props,{...expected,device_uuid:'different'},api());
- assert.equal(result.state,'unresolved');
+test('a source UUID match cannot hide an association mismatch',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'}],()=>full('library-1','other','footprint-1')));
+ assert.equal(result.state,'unresolved');assert.equal(result.reason,'candidate-association-mismatch');
 });
 test('missing query remains unresolved and does not call API',async()=>{
  let calls=0; const result=await resolveMissingCanvasLibrary({},expected,{lib_Device:{getByLcscIds:async()=>{calls++;return[]},get:async()=>{calls++;return undefined}}});
@@ -29,9 +29,10 @@ test('association mismatch is unresolved',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'}],()=>full('library-1','other','footprint-1')));
  assert.equal(result.state,'unresolved'); assert.equal(result.reason,'candidate-association-mismatch');
 });
-test('wrong device uuid is diagnosed without becoming a candidate',async()=>{
- const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'other-device',libraryUuid:'library-1'}]));
- assert.equal(result.state,'unresolved'); assert.equal(result.reason,'candidate-device-mismatch');
+test('different catalog UUID maps only after exact part properties and explicit target associations',async()=>{
+ const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'other-device',libraryUuid:'library-1'}],()=>({...full(),uuid:'other-device'})));
+ assert.equal(result.state,'resolved-candidate');assert.equal(result.source_device_uuid,expected.device_uuid);
+ assert.equal(result.device_uuid,'other-device');assert.equal(result.symbol_uuid,'symbol-1');assert.equal(result.footprint_uuid,'footprint-1');
 });
 test('an unreadable or conflicting second namespace prevents a unique result',async()=>{
  const rows=[{uuid:'device-1',libraryUuid:'library-1'},{uuid:'device-1',libraryUuid:'library-2'}];

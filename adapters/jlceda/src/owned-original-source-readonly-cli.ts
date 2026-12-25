@@ -136,7 +136,7 @@ export async function runOriginalReadonlyCli(options:ReturnType<typeof parseOrig
     const dep=validateOriginalDependencyObservation(parseUniqueJson(new TextDecoder('utf-8',{fatal:true}).decode(raw)),request);
     verifyDependencyEnet(dep,capturedEnet);
     report.dependency_inventories=dep.inventories.map((value:any,index:number)=>{
-     const c=dep.components[index],expected=request.components![index]!;if(JSON.stringify(c.selected)!==JSON.stringify(expected)||value.request?.deviceUuid!==expected.device_uuid||value.request?.libraryUuid!==(c.library_resolution?.resolved_library_uuid??c.canvas?.component?.libraryUuid))throw Error('External dependency request mismatch');
+     const c=dep.components[index],expected=request.components![index]!;if(JSON.stringify(c.selected)!==JSON.stringify(expected)||value.request?.deviceUuid!==(c.library_resolution?.device_uuid??expected.device_uuid)||value.request?.libraryUuid!==(c.library_resolution?.resolved_library_uuid??c.canvas?.component?.libraryUuid))throw Error('External dependency request mismatch');
      return validateLibraryObservation(value,value.request);
     });
    }

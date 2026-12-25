@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-A-ORIGINAL-SOURCE-DEPENDENCY-READBACK",
+  "title": "原工程只读回读与库 UUID 映射候选",
+  "date": "2026-12-26",
+  "status": "in_progress",
+  "scope": "在不操作前台 EDA 的条件下，为完整 EPRJ3 原工程建立独立隐藏进程的只读源码、ENET、EPRO2 回读，并补充来源 UUID 与目标目录 UUID 不同情况下的精确库依赖映射候选合同。",
+  "work_completed": [
+    "新增隔离的原路径只读回读 CLI，固定请求、完整工程清单、项目/板/页身份、每阶段上下文、工件字节读回和子进程退出证据；不调用保存、关闭、导入或设计写入。",
+    "扩展缺失库命名空间解析结果，分别记录来源器件 UUID 与精确目录候选的器件、符号和封装 UUID，并要求来源/目标关联符号及封装身份吻合。",
+    "增加来源 UUID 与目标器件 UUID 不同的端到端依赖测试，验证库几何读取仍保持候选状态且不声称 pin-pad 映射已验证。",
+    "使用当前构建在后台完成一次真实来源只读回读，得到 source、ENET、EPRO2 三份工件，并确认完整来源清单前后摘要相同、EDA 子进程退出码为 0 且进程清单为空。",
+    "保留先前 renderer 失败运行的 unknown 状态；它读回源码后未完成 ENET 阶段，未把失败升级为成功。"
+  ],
+  "problems": [
+    "首次新路由运行在真实宿主 renderer 阶段失败，运行目录只保留通用 renderer 错误，无法从既有回执恢复具体 API 失败原因。",
+    "目标 EDA 工程多器件写入、保存后独立重新打开、逐脚逐网和 pin-pad 核验、DRC 对照尚未完成。",
+    "来源版次权威、原理图页范围和真实器件 revision 仍未知；来源侧回读候选不能证明目标工程迁移正确。"
+  ],
+  "solutions": [
+    "保留第一次失败运行的原始 unknown 记录，不重试或改写其状态；在代码和构建完成回归后以全新 run_id 单独执行后台只读回读。",
+    "增加分离来源/目标 UUID 的闭合合同和实际不同 UUID 端到端用例，阻止仅按供应商料号推断物理 pin-pad 对应。",
+    "当前真实候选的三份工件均经过落盘后字节回读，且源码原工程目录清单前后摘要一致。"
+  ],
+  "next_goals": [
+    "在隔离目标工程中落实多器件候选迁移前置条件，逐项核验唯一器件、符号、封装、库修订、引脚、焊盘和 pin-pad 依赖；缺少证据时拒绝写入。",
+    "实现并验证 M4.1-C 的多器件放置、网络/边界计划与碰撞拒绝，再执行保存、关闭和独立新进程回读。",
+    "建立与真实目标运行绑定的 pin-net、pin-pad、DRC 基线/变化和独立退出证据；在所有 M4.1 退出条件齐备前维持阶段 in_progress。"
+  ],
+  "validation": [
+    "node --test adapters/jlceda/test/library-namespace-resolution.test.mjs adapters/jlceda/test/owned-source-dependencies.test.mjs adapters/jlceda/test/owned-original-source-readonly.test.mjs：67/67 通过。",
+    "npm --prefix adapters/jlceda test：1320/1320 通过，耗时约 119.8 秒。",
+    "python -m unittest discover -s tests -v：814 项，811 通过、3 跳过，耗时 323.246 秒。",
+    "真实后台运行 2f6ec8b0-3db6-4afc-8b97-89aab4be4d3b：source 701007 字节 SHA-256 7fc9feb635c181ae878ab306eed7cba0c4dcf88458dea6d0365d2a49c5f02254；ENET 183034 字节 SHA-256 e27b337a3e039ef83ed84af924c771b4245ddccc695affd47f606fe29c641330；EPRO2 238748 字节 SHA-256 e91743b903fcfb0254d3e795a75b35947c4ac8033fd5795d2e8368731be37565。",
+    "真实运行状态为 original-source-readback-candidate，engineering_verified=false、fresh_process_verified=false、revision_authority=unknown；完整原工程清单摘要前后均为 b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496，子进程退出码为 0、退出信号为空、剩余进程为空。",
+    "来源 UUID 与目录器件 UUID 不同的测试明确保留 device-pin-to-pad-map-not-verified blocker；离线测试和真实来源候选均不能代替目标 EDA 工程验收。"
+  ],
+  "remaining_limits": [
+    "M4.1 仍未满足目标工程多器件迁移、保存/关闭/独立新进程重开、逐脚逐网与 pin-pad 核验、DRC 变化解释和真实目标依赖闭包等退出条件。",
+    "当前主机 EDA 版本记录为 V4.1.128；没有对用户前台窗口执行操作。",
+    "真实运行目录和许可工程原始工件为本地私有数据，未加入公开 Git 提交；报告只公开必要摘要与哈希。",
+    "CI 状态未查询；本地测试结果不代表 CI 通过、EDA 工业认证或 AI 准确率。"
+  ],
+  "research_basis": [
+    "按 M4.1 规划采用 DocEDA 启发的分层源码/网表/工程归档工件与来源定位，及 MuaLLM/BEIR 所要求的候选召回和结构过滤边界；本节点未复现论文模型或评测结果。",
+    "论文和工程治理只指导证据分层与验证设计，真实宿主回读候选不构成电气正确性或工业认证证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-original-source-readonly-cli.ts",
+    "adapters/jlceda/src/owned-project-export.cts",
+    "adapters/jlceda/src/library-namespace-resolution.ts",
+    "adapters/jlceda/test/owned-original-source-readonly.test.mjs",
+    "adapters/jlceda/test/owned-source-dependencies.test.mjs",
+    ".runtime/original-source-readonly-2f6ec8b0-3db6-4afc-8b97-89aab4be4d3b/original-source-readonly-result.json",
+    ".runtime/original-source-readonly-f73ffa8c-2aaa-45dc-8af8-828fe406e997/original-source-readonly-result.json"
+  ]
+}

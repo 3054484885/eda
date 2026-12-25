@@ -23,8 +23,11 @@ export function validateOriginalDependencyObservation(v:any,request:Readonly<Ori
   const versionedKeys=v.schema_version===1?'canvas,netlist,selected,source':'canvas,library_resolution,netlist,selected,source';
   if(v.schema_version===2&&resolution!==null){
    const q=resolution?.query;
-   if(c?.component?.libraryUuid!==''||!originalObject(resolution)||Object.keys(resolution).sort().join(',')!=='device_uuid,query,reason,resolved_library_uuid,source,state'||
-      resolution.state!=='resolved-candidate'||resolution.source!=='enet-exact-lcsc-lookup'||resolution.reason!==null||resolution.device_uuid!==selected.device_uuid||
+   if(c?.component?.libraryUuid!==''||!originalObject(resolution)||Object.keys(resolution).sort().join(',')!=='device_uuid,footprint_uuid,query,reason,resolved_library_uuid,source,source_device_uuid,state,symbol_uuid'||
+      resolution.state!=='resolved-candidate'||resolution.source!=='enet-exact-lcsc-lookup'||resolution.reason!==null||resolution.source_device_uuid!==selected.device_uuid||
+      typeof resolution.device_uuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(resolution.device_uuid)||
+      typeof resolution.symbol_uuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(resolution.symbol_uuid)||
+      typeof resolution.footprint_uuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(resolution.footprint_uuid)||
       !originalObject(q)||Object.keys(q).sort().join(',')!=='manufacturerId,supplierId'||typeof q.supplierId!=='string'||!/^C[1-9][0-9]{0,15}(?![\s\S])/u.test(q.supplierId)||
       typeof q.manufacturerId!=='string'||!q.manufacturerId||q.manufacturerId.length>256||q.manufacturerId.trim()!==q.manufacturerId||/[\x00-\x1f]/u.test(q.manufacturerId)||
       n?.props?.Supplier!=='LCSC'||n.props['Supplier Part']!==q.supplierId||n.props['Manufacturer Part']!==q.manufacturerId||
@@ -38,7 +41,9 @@ export function validateOriginalDependencyObservation(v:any,request:Readonly<Ori
    ['x','y','rotation','mirror','subPartName'].some(k=>s[k]!==c[k])||n?.props?.Device!==selected.device_uuid||n?.props?.Designator!==selected.designator||n?.props?.['Unique ID']!==selected.unique_id||
    !Array.isArray(s?.pins)||!s.pins.length||!originalObject(n?.pinInfoMap)||Object.keys(n.pinInfoMap).length!==s.pins.length||new Set(s.pins.map((p:any)=>p?.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>typeof p?.pinNumber!=='string'||typeof p?.pinName!=='string'||n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName||typeof n.pinInfoMap[p.pinNumber]?.net!=='string')||
    typeof namespace!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(namespace)||
-   inv?.request?.deviceUuid!==selected.device_uuid||inv?.request?.libraryUuid!==namespace||inv?.before?.device?.state!=='value'||d?.uuid!==selected.device_uuid||d?.libraryUuid!==namespace||d?.association?.symbol?.uuid!==selected.symbol_uuid||d?.association?.footprint?.uuid!==selected.footprint_uuid)throw Error('Dependency serialized instance/library mismatch');
+   inv?.request?.deviceUuid!==(resolution?.device_uuid??selected.device_uuid)||inv?.request?.libraryUuid!==namespace||inv?.before?.device?.state!=='value'||
+   d?.uuid!==(resolution?.device_uuid??selected.device_uuid)||d?.libraryUuid!==namespace||
+   d?.association?.symbol?.uuid!==(resolution?.symbol_uuid??selected.symbol_uuid)||d?.association?.footprint?.uuid!==(resolution?.footprint_uuid??selected.footprint_uuid))throw Error('Dependency serialized instance/library mismatch');
  }
  return v;
 }
@@ -165,7 +170,7 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
     let resolution=null;
     if(!mismatches.length&&c.component?.libraryUuid===''&&resolveLibrary&&['Supplier','Supplier Part','Manufacturer Part'].every(key=>s?.properties?.[key]===n?.props?.[key])){
      const candidate=await resolveLibrary(n?.props,selected,lookupApi);
-     if(candidate.state==='resolved-candidate'&&candidate.device_uuid===selected.device_uuid){
+     if(candidate.state==='resolved-candidate'&&candidate.source_device_uuid===selected.device_uuid){
       const {examined_count:_,device_match_count:__,library_match_count:___,...receipt}=candidate;
       resolution=receipt;
      }
@@ -179,9 +184,12 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
   const first=await sample(),inventories=[];
   for(const item of first){
    const libraryUuid=item.library_resolution?.resolved_library_uuid??item.canvas.component.libraryUuid;
-   const device:any=await call('dependency-device',()=>api.lib_Device.get(item.selected.device_uuid,libraryUuid));
+   const targetDeviceUuid=item.library_resolution?.device_uuid??item.selected.device_uuid;
+   const targetSymbolUuid=item.library_resolution?.symbol_uuid??item.selected.symbol_uuid;
+   const targetFootprintUuid=item.library_resolution?.footprint_uuid??item.selected.footprint_uuid;
+   const device:any=await call('dependency-device',()=>api.lib_Device.get(targetDeviceUuid,libraryUuid));
    const subParts=device?.subPartNames;
-   if(!device||device.uuid!==item.selected.device_uuid||device.libraryUuid!==libraryUuid||device.association?.symbol?.uuid!==item.selected.symbol_uuid||device.association?.footprint?.uuid!==item.selected.footprint_uuid||!Array.isArray(subParts)||subParts.length>32||new Set(subParts).size!==subParts.length||subParts.some((p:any)=>typeof p!=='string'||!p))throw Error('Dependency device identity/subparts unavailable');
+   if(!device||device.uuid!==targetDeviceUuid||device.libraryUuid!==libraryUuid||device.association?.symbol?.uuid!==targetSymbolUuid||device.association?.footprint?.uuid!==targetFootprintUuid||!Array.isArray(subParts)||subParts.length>32||new Set(subParts).size!==subParts.length||subParts.some((p:any)=>typeof p!=='string'||!p))throw Error('Dependency device identity/subparts unavailable');
    const guarded:any={};for(const cls of ['lib_Device','lib_Symbol','lib_Footprint']){
     guarded[cls]={};for(const method of cls==='lib_Device'?['get']:['getGeometry','getDocumentSource'])if(typeof api[cls]?.[method]==='function')guarded[cls][method]=(...args:any[])=>call(cls+'.'+method,()=>api[cls][method](...args));
    }
@@ -190,8 +198,8 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
     const q=item.library_resolution.query!;
     for(const read of [inventory.before,inventory.after]){
      const value=read?.device?.value;
-     if(read?.device?.state!=='value'||value?.uuid!==item.selected.device_uuid||value?.libraryUuid!==libraryUuid||
-        value?.association?.symbol?.uuid!==item.selected.symbol_uuid||value?.association?.footprint?.uuid!==item.selected.footprint_uuid||
+      if(read?.device?.state!=='value'||value?.uuid!==targetDeviceUuid||value?.libraryUuid!==libraryUuid||
+         value?.association?.symbol?.uuid!==targetSymbolUuid||value?.association?.footprint?.uuid!==targetFootprintUuid||
         value?.property?.supplier!=='LCSC'||value.property.supplierId!==q.supplierId||value.property.manufacturerId!==q.manufacturerId)
       throw Error('Dependency resolved device changed during read');
     }

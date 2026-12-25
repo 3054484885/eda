@@ -64,6 +64,8 @@ test('serialized dependency renderer retains a blank canvas namespace and binds 
  assert.equal(dep.schema_version,2);
  assert.equal(dep.components[0].canvas.component.libraryUuid,'');
  assert.equal(dep.components[0].library_resolution.resolved_library_uuid,lib);
+ assert.equal(dep.components[0].library_resolution.source_device_uuid,deviceId);
+ assert.equal(dep.components[0].library_resolution.device_uuid,deviceId);
  assert.equal(dep.engineering_verified,false);
  verifyDependencyEnet(dep,f.net);
  const independentlyChanged=clone(f.net);
@@ -78,6 +80,32 @@ test('serialized dependency renderer retains a blank canvas namespace and binds 
  }
  f.api.lib_Device.getByLcscIds=async()=>++queries===3?[{uuid:deviceId,libraryUuid:lib}]:[];
  await assert.rejects(capture,/no-exact-library-candidate/);
+});
+test('resolved catalog device UUID maps the source identity to independently observed target geometry',async()=>{
+ const f=fixture(),r=request(),sourceDevice=deviceId,targetDevice='9'.repeat(32),targetSymbol=f.device.association.symbol.uuid,targetFootprint=f.device.association.footprint.uuid;
+ f.canvas.component.libraryUuid='';
+ const props={Supplier:'LCSC','Supplier Part':'C123','Manufacturer Part':'ABC-1'};
+ Object.assign(f.net.components.gge1.props,props);Object.assign(f.source.properties,props);
+ f.device.property={supplier:'LCSC',supplierId:'C123',manufacturerId:'ABC-1'};
+ let lookups=0;
+ f.api.lib_Device.getByLcscIds=async()=>{lookups++;return [{uuid:targetDevice,libraryUuid:lib}];};
+ f.api.lib_Device.get=async(uuid,library)=>{f.calls.push('device:'+uuid+':'+library);return {...clone(f.device),uuid,libraryUuid:library,
+   association:{symbol:{type:2,uuid:targetSymbol,libraryUuid:library},footprint:{uuid:targetFootprint,libraryUuid:library}}};};
+ f.api.lib_Symbol.getGeometry=async(uuid)=>({uuid,bodyBBox:{minX:0,minY:0,maxX:1,maxY:1},fullBBox:{minX:0,minY:0,maxX:1,maxY:1},textAnchors:[],pins:['1','2'].map((number,i)=>({pinId:'target-pin-'+i,pinNumber:number,pinName:number,x:i,y:0,rotation:0,length:1,side:'left',direction:'Passive'}))});
+ f.api.lib_Footprint.getGeometry=async(uuid)=>({uuid,bodyBBox:{minX:0,minY:0,maxX:1,maxY:1},fullBBox:{minX:0,minY:0,maxX:1,maxY:1},pads:['1','2'].map((number,i)=>({padId:'target-pad-'+i,padNumber:number,x:i,y:0,rotation:0,width:1,height:1,plated:false,shape:'RECT',type:'NORMAL',layerIds:[1],bbox:{minX:0,minY:0,maxX:1,maxY:1}}))});
+ const fn=vm.runInNewContext('('+captureOriginalReadonlyArtifact.toString()+')',{setTimeout,clearTimeout,TextEncoder,TextDecoder,btoa});
+ const reader=vm.runInNewContext('('+readLibraryHost.toString()+')',{}),resolver=vm.runInNewContext('('+resolveMissingCanvasLibrary.toString()+')',{});
+ const raw=await fn(f.api,r,'dependencies',undefined,reader,resolver),dep=validateOriginalDependencyObservation(JSON.parse(validateOriginalReadonlyArtifact(raw,r,'dependencies')),r);
+ const row=dep.components[0],inventory=validateLibraryObservation(dep.inventories[0],dep.inventories[0].request);
+ assert.equal(lookups,2);assert.equal(row.selected.device_uuid,sourceDevice);
+ assert.equal(row.canvas.component.uuid,sourceDevice);assert.equal(row.library_resolution.source_device_uuid,sourceDevice);
+ assert.equal(row.library_resolution.device_uuid,targetDevice);assert.equal(row.library_resolution.symbol_uuid,targetSymbol);
+ assert.equal(row.library_resolution.footprint_uuid,targetFootprint);
+ assert.equal(inventory.request.deviceUuid,targetDevice);assert.equal(inventory.request.libraryUuid,lib);
+ assert.deepEqual(inventory.pins.map(pin=>pin.number),['1','2']);assert.deepEqual(inventory.pads.map(pad=>pad.number),['1','2']);
+ assert.ok(inventory.blockers.includes('device-pin-to-pad-map-not-verified'));
+ const forged=clone(dep);forged.components[0].library_resolution.source_device_uuid='6'.repeat(32);
+ assert.throws(()=>validateOriginalDependencyObservation(forged,r),/library resolution mismatch/);
 });
 test('stringified v2 capture and existing library reader execute without Node globals',async()=>{
  const f=fixture(),r=request();const fn=vm.runInNewContext('('+captureOriginalReadonlyArtifact.toString()+')',{setTimeout,clearTimeout,TextEncoder,TextDecoder,btoa});
