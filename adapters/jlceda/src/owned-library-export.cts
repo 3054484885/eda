@@ -75,6 +75,8 @@ export async function exportOwnedDeviceLibrary(api: any, request: any) {
             s.pins.some((p: any) => typeof p.pinNumber !== 'string' || typeof p.pinName !== 'string' ||
               n.pinInfoMap[p.pinNumber]?.number !== p.pinNumber || n.pinInfoMap[p.pinNumber].name !== p.pinName || typeof n.pinInfoMap[p.pinNumber].net !== 'string'))
           throw Error('Export page/Source/netlist device identity or complete pins mismatch');
+        if (c.symbol.uuid !== matches[0].symbol.uuid || c.footprint.uuid !== matches[0].footprint.uuid)
+          throw Error('Export page instances disagree about the device library association');
         witnesses.push({canvas: clone(c), source: clone(s), netlist: clone(n)});
       }
       witnesses.sort((a, b) => a.canvas.uniqueId.localeCompare(b.canvas.uniqueId));
@@ -160,6 +162,7 @@ export function validateLibraryExportResult(value: any, request: any) {
             s.primitiveId !== c.primitiveId || s.designator !== c.designator || s.properties?.['Unique ID'] !== c.uniqueId ||
             s.properties?.Device !== expected.uuid || !c.symbol?.uuid || s.properties?.Symbol !== c.symbol.uuid ||
             !c.footprint?.uuid || s.properties?.Footprint !== c.footprint.uuid ||
+            d.association?.symbol?.uuid !== c.symbol.uuid || d.association?.footprint?.uuid !== c.footprint.uuid ||
             n.props?.['Unique ID'] !== c.uniqueId || n.props?.Designator !== c.designator || n.props?.Device !== expected.uuid ||
             s.x !== c.x || s.y !== c.y || s.rotation !== c.rotation || s.mirror !== c.mirror || s.subPartName !== c.subPartName ||
             !Array.isArray(s.pins) || !s.pins.length || !n.pinInfoMap || typeof n.pinInfoMap !== 'object' || Array.isArray(n.pinInfoMap) ||

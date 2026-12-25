@@ -97,6 +97,7 @@ test('page-source post-export instance change cannot retain archive as a stable 
 test('main process rejects stripped or contradictory page-source witnesses',async()=>{
  const f=pageFixture(),r=await exportOwnedDeviceLibrary(f.api,f.request);
  for(const change of [v=>v.before=clone(f.request.devices),v=>v.before[0].witnesses=[],v=>v.before[0].identity_source='library',
+  v=>v.before[0].association.symbol.uuid='WRONG',v=>delete v.before[0].association,
   v=>v.before[0].witnesses[0].netlist.props['Unique ID']='WRONG',v=>v.before[0].witnesses[0].source.pins.pop(),
   v=>v.before[0].witnesses.push(clone(v.before[0].witnesses[0]))]){
   const bad=clone(r);change(bad);bad.after=clone(bad.before);assert.throws(()=>validateLibraryExportResult(bad,f.request));
