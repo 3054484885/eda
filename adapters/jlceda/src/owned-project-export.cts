@@ -22,6 +22,7 @@ export function validateOriginalDependencyObservation(v:any,request:Readonly<Ori
    s?.primitiveId!==c.primitiveId||s?.designator!==c.designator||s?.properties?.['Unique ID']!==selected.unique_id||s?.properties?.Device!==selected.device_uuid||s?.properties?.Symbol!==selected.symbol_uuid||s?.properties?.Footprint!==selected.footprint_uuid||
    ['x','y','rotation','mirror','subPartName'].some(k=>s[k]!==c[k])||n?.props?.Device!==selected.device_uuid||n?.props?.Designator!==selected.designator||n?.props?.['Unique ID']!==selected.unique_id||
    !Array.isArray(s?.pins)||!s.pins.length||!originalObject(n?.pinInfoMap)||Object.keys(n.pinInfoMap).length!==s.pins.length||new Set(s.pins.map((p:any)=>p?.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>typeof p?.pinNumber!=='string'||typeof p?.pinName!=='string'||n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName||typeof n.pinInfoMap[p.pinNumber]?.net!=='string')||
+   typeof c.component.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(c.component.libraryUuid)||
    inv?.request?.deviceUuid!==selected.device_uuid||inv?.request?.libraryUuid!==c.component.libraryUuid||inv?.before?.device?.state!=='value'||d?.uuid!==selected.device_uuid||d?.libraryUuid!==c.component.libraryUuid||d?.association?.symbol?.uuid!==selected.symbol_uuid||d?.association?.footprint?.uuid!==selected.footprint_uuid)throw Error('Dependency serialized instance/library mismatch');
  }
  return v;
@@ -143,7 +144,7 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
     if(['x','y','rotation','mirror','subPartName'].some(k=>s?.[k]!==c[k]))mismatches.push('source-placement');
     if(n?.props?.Device!==selected.device_uuid)mismatches.push('enet-device');if(n?.props?.Designator!==selected.designator)mismatches.push('enet-designator');if(n?.props?.['Unique ID']!==selected.unique_id)mismatches.push('enet-unique');
     if(!Array.isArray(s?.pins)||!s.pins.length)mismatches.push('source-pins');if(!n?.pinInfoMap||Object.keys(n.pinInfoMap).length!==s?.pins?.length||!Array.isArray(s?.pins)||new Set(s.pins.map((p:any)=>p.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName))mismatches.push('enet-pin-coverage');
-    if(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/u.test(c.component.libraryUuid))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}:project-library:${String(projectLibrary)}`);
+    if(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(c.component.libraryUuid))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}:project-library:${String(projectLibrary)}`);
     if(mismatches.length)throw Error(`Dependency instance identity mismatch (${mismatches.join(',')})`);
     items.push({selected:clone(selected),canvas:clone(c),source:clone(s),netlist:clone(n)});
    }return items;

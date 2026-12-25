@@ -67,6 +67,26 @@ test('post-sample context or source drift cannot produce stable dependency outpu
   const f=fixture(),old=f.api.lib_Footprint.getDocumentSource;let n=0;f.api.lib_Footprint.getDocumentSource=async()=>{const v=await old();if(++n===2)change(f);return v;};await assert.rejects(()=>captureOriginalReadonlyArtifact(f.api,request(),'dependencies',undefined,readLibraryHost));
  }
 });
+test('an empty or malformed canvas namespace cannot borrow the project library',async()=>{
+ for(const namespace of ['', 'project\n', undefined]) {
+  const f=fixture();
+  f.api.lib_LibrariesList.getProjectLibraryUuid=async()=>'project';
+  f.canvas.component.libraryUuid=namespace;
+  await assert.rejects(()=>captureOriginalReadonlyArtifact(f.api,request(),'dependencies',undefined,readLibraryHost),/device-library-namespace/);
+  assert.equal(f.calls.includes('device'),false);
+ }
+});
+test('coordinated serialized namespace substitution cannot create library evidence',async()=>{
+ const f=fixture(),r=request(),value=await captureOriginalReadonlyArtifact(f.api,r,'dependencies',undefined,readLibraryHost);
+ const dep=JSON.parse(Buffer.from(value.file.base64,'base64'));
+ for(const namespace of ['', 'project\n', 'x'.repeat(129)]) {
+  const bad=clone(dep);
+  bad.components[0].canvas.component.libraryUuid=namespace;
+  bad.inventories[0].request.libraryUuid=namespace;
+  bad.inventories[0].before.device.value.libraryUuid=namespace;
+  assert.throws(()=>validateOriginalDependencyObservation(bad,r),/serialized instance\/library mismatch/);
+ }
+});
 test('serialized dependency substitutions cannot pass the external validator',async()=>{
  const f=fixture(),r=request(),value=await captureOriginalReadonlyArtifact(f.api,r,'dependencies',undefined,readLibraryHost),dep=JSON.parse(Buffer.from(value.file.base64,'base64'));
  for(const alter of [v=>v.engineering_verified=true,v=>v.components[0].canvas.primitiveId='wrong',v=>v.components[0].source.properties.Symbol='wrong',v=>v.components[0].source.pins[0].pinNumber='2',v=>v.inventories[0].request.libraryUuid='other',v=>v.inventories[0].before.device.value.association.footprint.uuid='f'.repeat(32),v=>v.components.pop()]){const bad=clone(dep);alter(bad);assert.throws(()=>validateOriginalDependencyObservation(bad,r));}
