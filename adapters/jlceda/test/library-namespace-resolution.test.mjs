@@ -33,6 +33,16 @@ test('wrong device uuid is diagnosed without becoming a candidate',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'other-device',libraryUuid:'library-1'}]));
  assert.equal(result.state,'unresolved'); assert.equal(result.reason,'candidate-device-mismatch');
 });
+test('an unreadable or conflicting second namespace prevents a unique result',async()=>{
+ const rows=[{uuid:'device-1',libraryUuid:'library-1'},{uuid:'device-1',libraryUuid:'library-2'}];
+ for(const [detail,reason] of [[undefined,'candidate-detail-unavailable'],[full('library-2','other'),'candidate-association-mismatch']]){
+  const result=await resolveMissingCanvasLibrary(props,expected,api(rows,lib=>lib==='library-1'?full():detail));
+  assert.equal(result.state,'unresolved');
+  assert.equal(result.reason,reason);
+  assert.equal(result.device_match_count,2);
+  assert.equal(result.library_match_count,1);
+ }
+});
 test('two exact candidates are ambiguous',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:'library-1'},{uuid:'device-1',libraryUuid:'library-2'}]));
  assert.equal(result.state,'ambiguous'); assert.equal(result.resolved_library_uuid,null);
@@ -41,4 +51,3 @@ test('invalid result identity is unresolved',async()=>{
  const result=await resolveMissingCanvasLibrary(props,expected,api([{uuid:'device-1',libraryUuid:''}]));
  assert.equal(result.state,'unresolved'); assert.equal(result.reason,'library-query-identity-invalid');
 });
-

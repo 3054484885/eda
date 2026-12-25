@@ -165,8 +165,11 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
     let resolution=null;
     if(!mismatches.length&&c.component?.libraryUuid===''&&resolveLibrary&&['Supplier','Supplier Part','Manufacturer Part'].every(key=>s?.properties?.[key]===n?.props?.[key])){
      const candidate=await resolveLibrary(n?.props,selected,lookupApi);
-     if(candidate.state==='resolved-candidate'&&candidate.device_uuid===selected.device_uuid)resolution=candidate;
-     else mismatches.push('library-resolution:'+candidate.reason);
+     if(candidate.state==='resolved-candidate'&&candidate.device_uuid===selected.device_uuid){
+      const {examined_count:_,device_match_count:__,library_match_count:___,...receipt}=candidate;
+      resolution=receipt;
+     }
+     else mismatches.push('library-resolution:'+candidate.reason+':rows='+candidate.examined_count+':device='+candidate.device_match_count+':exact='+candidate.library_match_count);
     }
     if(!resolution&&(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}(?![\s\S])/u.test(c.component.libraryUuid)))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}:project-library:${String(projectLibrary)}`);
     if(mismatches.length)throw Error(`Dependency instance identity mismatch (${mismatches.join(',')})`);
