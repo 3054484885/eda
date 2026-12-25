@@ -33,7 +33,11 @@ test('rejects identity, library, atom, order and record changes',()=>{
 });
 test('rejects malformed, unterminated and oversized source',()=>{
  assert.throws(()=>compareEpruSemantic('{}','{}'),/missing terminator|missing separator|invalid shell/);
- assert.throws(()=>compareEpruSemantic('{"type":"DOCHEAD"}||{}','{"type":"DOCHEAD"}||{}'),/missing terminator/);
+ assert.equal(compareEpruSemantic('{"type":"DOCHEAD"}||{}','{"type":"DOCHEAD"}||{}').state,'unchanged');
+ assert.equal(compareEpruSemantic(fixture('1','10'),fixture('1','10').trimEnd()).state,'unchanged');
+ const brokenMiddle=fixture('1','10').replace('||','').split('\n');
+ brokenMiddle[0]=brokenMiddle[0].replace(/\|$/,'');
+ assert.throws(()=>compareEpruSemantic(brokenMiddle.join('\n'),fixture('1','10')),/missing terminator|missing separator/);
  assert.throws(()=>compareEpruSemantic('x'.repeat(8*1024*1024+1),'x'),/bounded comparison size/);
 });
 test('retains archive identity beside semantic comparison',()=>{
