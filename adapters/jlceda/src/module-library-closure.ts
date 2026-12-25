@@ -9,7 +9,7 @@
 
 type JsonObject = Record<string, unknown>;
 
-import type {BoundProject, SourceBinding} from './source-context.js';
+import {sourceBindings, type BoundProject, type SourceBinding} from './source-context.js';
 import type {PackageWitnessInput} from './source-package-witness.js';
 import {observeModulePackages} from './source-module-package.js';
 
@@ -233,8 +233,24 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
       add('source-target-identity-conflict', null, null, '/witness_context', 'Bound source project, page, path and digest must match every module package component locator.');
     } else {
       try {
-        const observed = observeModulePackages(context.project, context.binding, context.page_uuid, packageIds, context.package_witnesses);
-        recomputedPackages = new Map(observed.components.map(component => [component.component_source.atom_id, component]));
+        const bindings = sourceBindings(context.project).filter(binding => binding.uuid === context.page_uuid &&
+          binding.doc_type === context.binding.doc_type && binding.path === context.binding.path &&
+          binding.observation.source.sha256 === context.binding.observation.source.sha256);
+        if (bindings.length !== 1) throw Error('Witness page binding does not belong to the observed project');
+        const observed = observeModulePackages(context.project, bindings[0]!, context.page_uuid, packageIds, context.package_witnesses);
+        const byId = new Map(observed.components.map(component => [component.component_source.atom_id, component]));
+        for (const row of packageComponents) {
+          const id = text(object(row)?.component_id);
+          const locator = object(object(row)?.source);
+          const actual = id ? byId.get(id)?.component_source : undefined;
+          if (!locator || !actual || (['path', 'sha256', 'document_uuid', 'document_type', 'line', 'atom_id'] as const)
+            .some(key => locator[key] !== actual[key])) {
+            add('source-target-identity-conflict', id, null, '/module_package/module/components/source',
+              'Component locator does not match the recomputed source atom.');
+            if (id) byId.delete(id);
+          }
+        }
+        recomputedPackages = byId;
       } catch (error) {
         add('source-target-identity-conflict', null, null, '/witness_context/package_witnesses', `Existing package witness recomputation rejected this context: ${error instanceof Error ? error.message : 'unknown error'}`);
       }

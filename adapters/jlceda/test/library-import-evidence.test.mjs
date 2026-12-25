@@ -289,6 +289,23 @@ test('M4.1-B rejects caller component claims that differ from recomputed source 
   const context={project,binding,page_uuid:f.request.page.page_uuid,package_witnesses:inputs};
   return {modulePackage,claim,context};
  };
+ for(const key of ['line','document_uuid','document_type','atom_id']){
+  const {modulePackage,claim,context}=buildInput();
+  const row=modulePackage.module.components[0];
+  row.source={...row.source,[key]:key==='line'?row.source.line+1:'forged'};
+  const result=compileModuleLibraryClosure({module_package:modulePackage,component_observations:[claim],witness_context:context});
+  assert.equal(result.state,'blocked');
+  assert.equal(result.components[0].recomputed_package_observation,null);
+  assert.ok(result.blockers.some(row=>row.path==='/module_package/module/components/source'));
+ }
+ {
+  const {modulePackage,claim,context}=buildInput();
+  const actual=compileModuleLibraryClosure({module_package:modulePackage,component_observations:[claim],witness_context:context});
+  const detached={...context,binding:{...context.binding,observation:{...context.binding.observation,documents:[]}}};
+  const recomputed=compileModuleLibraryClosure({module_package:modulePackage,component_observations:[claim],witness_context:detached});
+  assert.ok(actual.components[0].recomputed_package_observation);
+  assert.deepEqual(recomputed,actual,'the supplied binding cannot replace the project-owned documents');
+ }
  const cases=[
   ['device',claim=>{claim.device.source_uuid='forged-device';},'/device/source_uuid'],
   ['symbol',claim=>{claim.symbol.source_uuid='forged-symbol';},'/symbol/source_uuid'],
