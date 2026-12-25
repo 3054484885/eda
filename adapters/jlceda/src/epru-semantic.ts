@@ -21,7 +21,9 @@ const equal=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify
 function parseRow(raw:string,line:number,allowFinalUnterminated=false){
  const text=raw.endsWith('\r')?raw.slice(0,-1):raw;
  if(!text) return null;
- const row=text.endsWith('|')?text.slice(0,-1):allowFinalUnterminated?text:(()=>{throw Error(`EPRU row ${line} missing terminator`);})();
+ const terminated=text.endsWith('|');
+ if(!terminated&&(!allowFinalUnterminated||!text.endsWith('}'))) throw Error(`EPRU row ${line} missing terminator`);
+ const row=terminated?text.slice(0,-1):text;
  const sep=row.indexOf('||');
  if(sep<0) throw Error(`EPRU row ${line} missing separator`);
  let shell:unknown,data:unknown;
@@ -59,7 +61,7 @@ export function compareEpruSemantic(beforeText:string,afterText:string):EpruSema
  if(beforeLines.length!==afterLines.length) differences.push({path:'$',reason:'record-count-changed',before:beforeLines.length,after:afterLines.length});
  const n=Math.max(beforeLines.length,afterLines.length);
  for(let i=0;i<n;i++){
-  const left=parseRow(beforeLines[i]??'',i+1,i===beforeLines.length-1),right=parseRow(afterLines[i]??'',i+1,i===afterLines.length-1);
+  const left=parseRow(beforeLines[i]??'',i+1),right=parseRow(afterLines[i]??'',i+1);
   if(!left||!right){differences.push({path:`$[${i}]`,reason:'record-missing',before:left,after:right});continue;}
   if(left.shell.type==='DOCHEAD'&&right.shell.type==='DOCHEAD'){
    const lb=object(left.data)?left.data:{};const rb=object(right.data)?right.data:{};
@@ -99,7 +101,9 @@ export function compareEpruCrossProcessSemantic(beforeText:string,afterText:stri
  if(beforeLines.length!==afterLines.length) differences.push({path:'$',reason:'record-count-changed',before:beforeLines.length,after:afterLines.length});
  const n=Math.max(beforeLines.length,afterLines.length);
  for(let i=0;i<n;i++){
-  const left=parseRow(beforeLines[i]??'',i+1,i===beforeLines.length-1),right=parseRow(afterLines[i]??'',i+1,i===afterLines.length-1);
+  // Official read-only exports may end immediately after the final JSON object.
+  const left=parseRow(beforeLines[i]??'',i+1,i===beforeLines.length-1&&beforeText.endsWith('}'));
+  const right=parseRow(afterLines[i]??'',i+1,i===afterLines.length-1&&afterText.endsWith('}'));
   if(!left||!right){differences.push({path:`$[${i}]`,reason:'record-missing',before:left,after:right});continue;}
   if(left.shell.type==='DOCHEAD'&&right.shell.type==='DOCHEAD'){
    const lb=object(left.data)?left.data:{};const rb=object(right.data)?right.data:{};

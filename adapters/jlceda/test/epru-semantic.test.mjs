@@ -33,7 +33,7 @@ test('rejects identity, library, atom, order and record changes',()=>{
 });
 test('rejects malformed, unterminated and oversized source',()=>{
  assert.throws(()=>compareEpruSemantic('{}','{}'),/missing terminator|missing separator|invalid shell/);
- assert.equal(compareEpruSemantic('{"type":"DOCHEAD"}||{}','{"type":"DOCHEAD"}||{}').state,'unchanged');
+ assert.throws(()=>compareEpruSemantic('{"type":"DOCHEAD"}||{}','{"type":"DOCHEAD"}||{}'),/missing terminator/);
  assert.equal(compareEpruSemantic(fixture('1','10'),fixture('1','10').trimEnd()).state,'unchanged');
  const brokenMiddle=fixture('1','10').replace('||','').split('\n');
  brokenMiddle[0]=brokenMiddle[0].replace(/\|$/,'');
@@ -58,4 +58,15 @@ test('cross-process comparison rejects non-DOCHEAD and non-whitelisted changes',
  const after=fixture('1','10').replace('client":"local','client":"host-b').replace('"key":"Value","value":"10k"','"key":"Value","value":"11k"');
  const r=compareEpruCrossProcessSemantic(before,after);assert.equal(r.state,'changed');
  assert.ok(r.differences.some(d=>d.path.includes('payload.value')));
+});
+
+test('only cross-process comparison accepts a complete object at an unterminated EOF',()=>{
+ const before=fixture('1','10');
+ const after=before.slice(0,-2);
+ assert.equal(compareEpruCrossProcessSemantic(before,after).state,'unchanged');
+ assert.equal(compareEpruCrossProcessSemantic(before,after.replace('10k','11k')).state,'changed');
+ assert.throws(()=>compareEpruSemantic(before,after),/missing terminator/);
+ assert.throws(()=>compareEpruCrossProcessSemantic(before,after+'\n'),/missing terminator/);
+ assert.throws(()=>compareEpruCrossProcessSemantic(before,after.slice(0,-1)),/missing terminator/);
+ assert.throws(()=>compareEpruCrossProcessSemantic(before,before.replace('|\n','\n')),/missing terminator/);
 });
