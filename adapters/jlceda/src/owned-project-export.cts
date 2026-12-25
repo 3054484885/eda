@@ -143,7 +143,7 @@ export async function captureOriginalReadonlyArtifact(api:any,request:Pick<Origi
     if(['x','y','rotation','mirror','subPartName'].some(k=>s?.[k]!==c[k]))mismatches.push('source-placement');
     if(n?.props?.Device!==selected.device_uuid)mismatches.push('enet-device');if(n?.props?.Designator!==selected.designator)mismatches.push('enet-designator');if(n?.props?.['Unique ID']!==selected.unique_id)mismatches.push('enet-unique');
     if(!Array.isArray(s?.pins)||!s.pins.length)mismatches.push('source-pins');if(!n?.pinInfoMap||Object.keys(n.pinInfoMap).length!==s?.pins?.length||!Array.isArray(s?.pins)||new Set(s.pins.map((p:any)=>p.pinNumber)).size!==s.pins.length||s.pins.some((p:any)=>n.pinInfoMap[p.pinNumber]?.number!==p.pinNumber||n.pinInfoMap[p.pinNumber]?.name!==p.pinName))mismatches.push('enet-pin-coverage');
-    if(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/u.test(c.component.libraryUuid))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}`);
+    if(typeof c.component?.libraryUuid!=='string'||!/^[A-Za-z0-9_-]{1,128}$/u.test(c.component.libraryUuid))mismatches.push(`device-library-namespace:${typeof c.component?.libraryUuid}:${typeof c.component?.libraryUuid==='string'?c.component.libraryUuid.length:0}:project-library:${String(projectLibrary)}`);
     if(mismatches.length)throw Error(`Dependency instance identity mismatch (${mismatches.join(',')})`);
     items.push({selected:clone(selected),canvas:clone(c),source:clone(s),netlist:clone(n)});
    }return items;
