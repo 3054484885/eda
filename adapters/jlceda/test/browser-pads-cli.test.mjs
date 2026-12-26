@@ -16,10 +16,10 @@ const part={props:{'Unique ID':'unique',Designator:'U5',Footprint:'FP'},
     .map(([number,net])=>[number,{number,net,name:'private'}]))};
 const enet=JSON.stringify({version:'2.0.0',components:{unique:part},
   designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
-function run(value,source){
+function run(value,source,mode='--compare-enet'){
   const paired=source!==undefined;
   const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
-  const result=spawnSync(process.execPath,[cli,...(paired?['--compare-enet']:[])],
+  const result=spawnSync(process.execPath,[cli,...(paired?[mode]:[])],
     {input:JSON.stringify(paired?{receipt:value,enet:source}:value),encoding:'utf8',windowsHide:true,timeout:5000});
   assert.doesNotMatch(result.stdout+result.stderr,/Secret|unique|private|U5/);
   return result;
@@ -68,7 +68,7 @@ const item={component:receipt.component,bindings:receipt.bindings};
 const second={...item,component:{primitive_id:'second',unique_id:'two',designator:'U6',
   pads:pads.map(p=>({...p,parent_id:'second'}))}};
 const board={...header(),state:'board-candidate',reason:null,context:receipt.context,project_modified_at:null,
-  items:[item,second],physical_mapping:'not-run'};
+  items:[item,second],pcb_netlist:null,physical_mapping:'not-run'};
 function sourceWith(id,label){
   const data=JSON.parse(enet);
   data.components[id]={...part,props:{...part.props,Designator:label,'Unique ID':id}};
@@ -119,5 +119,40 @@ test('offline board limits are inclusive and never drop overflow',()=>{
     const result=run({...board,items:make(n,m)});
     assert.equal(result.status,status,result.stderr);
     if(!status)assert.equal(JSON.parse(result.stdout).pad_instances,4096);
+  }
+});
+
+const strict='--require-pcb-enet';
+const original=JSON.stringify({...JSON.parse(sourceWith('two','U6')),projectId:'project'});
+function stamped(text,patch={}){
+  return {...board,pcb_netlist:{api:'pcb_Net.getNetlist',format:'JLCEDA',bytes:Buffer.byteLength(text),
+    sha256:createHash('sha256').update(text).digest('hex'),samples:2,...patch}};
+}
+test('strict PCB requires a bound board and preserves old unbound reads without a downgrade',()=>{
+  const {pcb_netlist,...old}=board;
+  const legacy={...old,extension_version:'0.6.0'};
+  for(const value of [legacy,board]){
+    assert.equal(JSON.parse(run(value,original).stdout).comparison.pcb_netlist_match,null);
+    assert.equal(run(value,original,strict).status,1);
+  }
+  assert.equal(run(receipt,original,strict).status,1);
+  assert.equal(run(old).status,1);
+  assert.equal(run({...stamped(original),extension_version:'0.6.0'}).status,1);
+  assert.equal(run({...receipt,extension_version:'0.6.0'}).status,0);
+  assert.equal(run(stamped(original)).status,0);
+  for(const mode of [strict,'--compare-enet']){
+    const out=JSON.parse(run(stamped(original),original,mode).stdout);
+    assert.equal(out.comparison.pcb_netlist_match,true);
+    for(const text of [original+' ',original.replace('Secret','secret')])
+      assert.equal(run(stamped(original),text,mode).status,1);
+    for(const text of [enet,original.replace('project"','PROJECT"')])
+      assert.equal(run(stamped(text),text,mode).status,1);
+    assert.equal(run(stamped(original,{bytes:1}),original,mode).status,1);
+  }
+});
+test('digest metadata rejects wrong source, bad digest, size and sample count',()=>{
+  for(const patch of [{api:'sch_Netlist.getNetlist'},{format:'EasyEDA'},{samples:1},{extra:1},
+    {sha256:'a'.repeat(64)+'\n'},{sha256:'F'.repeat(64)},{bytes:0},{bytes:1048577},{bytes:1.5}]){
+    assert.equal(run(stamped(original,patch)).status,1);
   }
 });

@@ -18,4 +18,6 @@ metadata:
 
 6. 获准核对当前 PCB 全部器件时，可以直接点「批量核对器件焊盘与网名（只读）」。对 `board-candidate`，先列出 comparison 中 missing_in_enet 和 missing_in_board 两个计数。按 comparison.items 的 index 回到原回执，逐项对非空 comparison 执行第 3、5 步。空项表示网表缺器件。缺件、未报告的修改时间和宿主返回范围均需保留，不能用位号代替 UID 或用修改时间认证修订。
 
+7. 涉及跨副本误配时，选「批量核对焊盘并绑定 PCB 网表摘要（只读）」。有对应 PCB 接口的原文才执行 `--require-pcb-enet`。核对退出码和 `comparison.pcb_netlist_match=true` 后再报告差异。无原文时标为未比对。严格对照失败时不要换成普通模式、删除摘要、改版本号或补写 projectId。旧版及普通批量对照只供独立排查。
+
 交接时给出回执规范摘要、可用的网表文本摘要、位号及差异。相同 UUID 只代表这两个字段文本相同。标明宿主认证、共同修订、物理脚焊盘关系的证据缺口。即使全相符也不批准写入、替换封装或通过 M4.1-A1。

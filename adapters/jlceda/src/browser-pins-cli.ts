@@ -17,6 +17,9 @@ function compare(receipt:Receipt, enet:unknown) {
     if(!source) throw Error();
     return compareOne(receipt,source,report.source_sha256);
   }
+  const stamp='pcb_netlist' in receipt ? receipt.pcb_netlist : null;
+  if(stamp && (stamp.sha256!==report.source_sha256 || stamp.bytes!==Buffer.byteLength(enet,'utf8') ||
+    document.projectId!==receipt.context.project_id || !components.length)) throw Error();
   const labels=new Set<string>();
   for(const c of components){
     const label=field(c.props.Designator);
@@ -34,7 +37,7 @@ function compare(receipt:Receipt, enet:unknown) {
     return {index:i,comparison:compareOne(padsCandidate(receipt.context,component,bindings),source,report.source_sha256)};
   });
   return {scope:'board-uid-designator-candidate',source_sha256:report.source_sha256,items,
-    missing_in_enet:missing,missing_in_board:components.length-items.length+missing,
+    pcb_netlist_match:stamp?true:null,missing_in_enet:missing,missing_in_board:components.length-items.length+missing,
     common_revision:'unknown',same_project:'unknown',physical_mapping:'not-run'};
 }
 function compareOne(receipt:Exclude<Receipt,{state:'board-candidate'}>,source:EnetV2Component,source_sha256:string) {
@@ -80,7 +83,8 @@ function compareOne(receipt:Exclude<Receipt,{state:'board-candidate'}>,source:En
     matching_names:same,different_names:different,marked_with_named_net:markedWithNamedNet};
 }
 async function main(){
-  const paired=process.argv[2]==='--compare-enet';
+  const strict=process.argv[2]==='--require-pcb-enet';
+  const paired=strict || process.argv[2]==='--compare-enet';
   if(process.argv.length!==(paired?3:2)) throw Error();
   const chunks:Buffer[]=[];
   let size=0;
@@ -94,7 +98,7 @@ async function main(){
   if(paired && !isDeepStrictEqual(Object.keys(envelope).sort(),['enet','receipt'])) throw Error();
   const raw=paired?envelope.receipt:input;
   const receipt=projectReceipt(raw);
-  if(!isDeepStrictEqual(raw,receipt)) throw Error();
+  if(!isDeepStrictEqual(raw,receipt) || (strict && !('pcb_netlist' in receipt && receipt.pcb_netlist))) throw Error();
   const parts=receipt.state==='board-candidate'?receipt.items.map(x=>x.component):[receipt.component];
   const pads=parts.flatMap(c=>'pads' in c?c.pads:[]);
   const pins=parts.flatMap(c=>'pins' in c?c.pins:[]);

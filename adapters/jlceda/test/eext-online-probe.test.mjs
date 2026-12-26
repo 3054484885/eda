@@ -31,7 +31,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.6.0');
+  assert.equal(manifest.version,'0.7.0');
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -563,4 +563,53 @@ test('batch PCB refuses duplicate identities, invalid counts, failed reads and o
   }
   const max=await boardFixture(()=>parts(256,16)).api.probeOnlineBoard();
   assert.equal(max.items.length,256);
+});
+
+const pcbText='\uFEFF'+JSON.stringify({version:'2.0.0',projectId:'cloud-1',components:{
+  'uid-1':{props:{'Unique ID':'uid-1',Designator:'U1'},pinInfoMap:{'01':{number:'01',net:'X<&>',name:'私有'}}}},
+  designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+test('paired PCB menu brackets both enumerations and sends only the original UTF-8 digest to the CLI',async()=>{
+  const calls=[];
+  const fx=boardFixture(()=>{calls.push('parts');return [boardPart(1)];});
+  fx.host.pcb_Net={getNetlist:async format=>{calls.push(format);return pcbText;}};
+  const entry=manifest.headerMenus.pcb[0].menuItems[2].registerFn;
+  assert.equal(entry,'probeOnlinePairedBoard');
+  const receipt=await fx.api[entry]();
+  assert.equal(receipt.state,'board-candidate');
+  assert.deepEqual(calls,['JLCEDA','parts','parts','JLCEDA']);
+  assert.equal(fx.boards(),5);
+  assert.doesNotMatch(fx.messages[0],/私有|pinInfoMap/);
+  assert.deepEqual(JSON.parse(fx.messages[0]).pcb_netlist,{api:'pcb_Net.getNetlist',format:'JLCEDA',bytes:Buffer.byteLength(pcbText),
+    sha256:createHash('sha256').update(pcbText).digest('hex'),samples:2});
+  const check=enet=>checkReceipt(JSON.stringify({receipt,enet}),'--require-pcb-enet');
+  const result=check(pcbText);
+  assert.equal(result.status,0,result.stderr);
+  const data=JSON.parse(result.stdout);
+  assert.equal(data.comparison.pcb_netlist_match,true);
+  assert.equal(data.host_authenticated,false);
+  assert.equal(data.comparison.common_revision,'unknown');
+  assert.equal(check(pcbText+' ').status,1);
+  assert.equal(check(pcbText.slice(1)).status,1);
+  assert.equal((await fx.api.probeOnlineBoard()).pcb_netlist,null);
+  assert.equal(calls.filter(x=>x==='JLCEDA').length,2);
+});
+test('paired reads discard changed text, context drift, invalid UTF-8 input and missing capabilities',async()=>{
+  for(const bad of [null,undefined,' ','{',pcbText.replace('cloud-1','other'),pcbText+'\ud800',
+    pcbText+'界'.repeat(350000),'changed','moved','absent','error']){
+    const fx=boardFixture();
+    let n=0;
+    if(bad!=='absent')fx.host.pcb_Net={getNetlist:async()=>{
+      if(bad==='error')throw Error('private detail');
+      if(bad==='changed')return ++n===1?pcbText:pcbText+' ';
+      if(bad==='moved'){
+        if(++n===2)fx.host.dmt_Pcb.getCurrentPcbInfo=()=>null;
+        return pcbText;
+      }
+      return bad;
+    }};
+    const result=await fx.api.probeOnlinePairedBoard();
+    assert.equal(result.state,'incomplete');
+    assert.equal(result.context,null);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),/cloud-1|uid-1|private detail|pcb_netlist|pinInfoMap/);
+  }
 });
