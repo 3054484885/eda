@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-ALTIUM",
+  "title": "从 Altium 发布包回查双侧网表，定位 U6 第 3 脚与换脚差异",
+  "scope": "M4.1 A1 来源核对。OpenBattery Hub 1.9.3 一个已知工程，复核同一上游目录中的三份导出物与两份已有的 4.1.128 桌面回执。新增宿主运行、保存重开、目标写入、DRC 和模型调用均为 0。",
+  "work_completed": [
+    "新增只读 Python CLI，复用 Git 树校验与 ENET 规范化。固定 https://github.com/swingstate/openbattery-hub/tree/318d573ba75edd138b06d12b327720457bddc678/hardware/source 中的 Altium ZIP 与两份 ENET，逐一核对 blob、长度和 SHA-256。只在内存中读取两个文档，输出可按 UID 和原始编号查询的 JSON。",
+    "原理图 61 个元件、248 个脚、61 个当前模型与同侧网表对应。57 个元件另有 Origin Footprint，全部与其当前模型名称不同。板侧 67 个元件、269 个逻辑编号、279 条焊盘，268 条有网络，11 条缺 NET。两侧共同 UID 为 57 个，当前模型同名 57 个，位号相同 54 个。另三组为 VEDCON1 → CON2、VEDCON2 → CON3、VEDCON3 → CON1。原理图独有 4 个 UID，板侧独有 10 个。",
+    "U6 为 HC-RJ45-055-4、C3000211、gge124c013cfc851acc。SchDoc 第 1239–1241、1281–1282 行区分来源封装后缀 _2 与当前 RJ45-SMD_HC-RJ45-055-4_5。PcbDoc 第 129 行 PATTERN 与当前模型同名。第 4139–4142 行的 9、10 号焊盘各自有同坐标不同层的两条记录。"
+  ],
+  "problems": [
+    "原理图网表的 U6/1 与 U4/7 B/Z 同属 $1N79，U6/2 与 U4/6 A/Y 同属 $1N78。SchDoc 脚见 1278、1277、1315、1314 行。PcbDoc 第 4131、4132、3733、3734 行将 U6/1 与 U4/6 列在 NET 36，U6/2 与 U4/7 列在 NET 35。仍缺设计者认可的映射。",
+    "U6/3 在 SchDoc 第 1276 行，原理图网表为 GND，PcbDoc 第 4133 行缺 NET。两份桌面回执各自对照 11 条缺 NET 的焊盘，10 条对应原理图实例的 no_connected=true，只有 U6/3 为 false。不能将它补成未连接或直接改为接地。",
+    "U6/4、U7/7 与 R7/1 在原理图网表同属 $1N8684。PcbDoc 第 4134、4212、3317 行是 U6/4、U7/7、SW4/1 的 NET 34，3318、3107 行是 SW4/2、R7/1 的 NET 40。SW4 仅在板侧，开关状态未知。"
+  ],
+  "solutions": [
+    "按 CRLF 从 1 起计数，允许 PCB 首行用单独 CR 分隔 Board 设置，拒绝混入焊盘。脚号和脚名回查 SchDoc，原理图网名取自 ENET。PcbDoc 追溯元件、网络行和焊盘图层及位置，网络 ID 0 有效，缺字段记 null，分别保留板侧 ENET 空串。",
+    "查阅上游目录的 GitHub 提交历史。两份 ENET 最早见 555aba8ac7d14561a1f49e8431ef970bb9190cc0，EPRO2 加入于 6e5bc0a133e179d1fdc6a38b18d7635fa47c7217，当前内容见 f00029a4ea981dd638b1b706022439bd7d639e71，Altium 包加入于 e4e6271533827631f016d250c266b0e4f7e49f24。目录相同无法证明同次保存或导出。",
+    "复查嘉立创公开接口。IDMT_BoardItem 列名称、所属工程及下属原理图和 PCB，未列板 UUID。getAllBoardsInfo、getAllSchematicPagesInfo、getAllPcbsInfo 能用于交叉核对工程清单。IDMT_ProjectItem 的可选 lastModifiedAt 仅表示修改时间。原理图与 PCB 的 getNetlistFile 签名只约定文件或 undefined，不能从返回类型推出导出页集或共同修订。文档核对不代表 4.1.128 实测。"
+  ],
+  "validation": [
+    "上游目录 5 项与原清单相符。ZIP blob 为 4664b27cc239ea5f2acb4657d109b02cf33b10d8。SchDoc、PcbDoc 的 SHA-256 分别为 9348b3057c69d9dd01beba93047d120336f7f3ca1434192f80a5069356bda447、6c84564087a7a6b4cfedc0e019a7a4adb347e13b45e5ac84cf0efd0e270e1d26。CLI 去尾换行后 81316 字节，PowerShell 与 Python 重算 SHA-256 均为 67478c044e76b669e4ee6816ba39776f00b0d213a40a4b59dbc448e7937f9a08。错仓返回 1，标准输出为空。",
+    "另一次性复核两份私有回执，SHA-256 分别为 8197c26d20f7b8ed9d1d5f82c55a8998c30c7a88c351c519466fdd513d1225fc 和 554cc8e79157038dd73449ae903791fe441b94088e3dc6339f6f20219d8f24fc。两次逐侧核对 UID、位号、模型、编号、网名均相符。248 条实例引脚按 UID、位号、编号、脚名核对，279 条板侧焊盘按位号、编号、网名保留重复计数，均相符。EDA 与来源证据代理分侧复核，QA 代理参与反例编写，未作人工验证。",
+    "新增 10 项合成回归全部通过。python -m unittest discover -s tests -v 首轮 846 项，842 通过、3 跳过、1 失败。test_verifier_ignores_hostile_git_dir_and_alternate_object_environment 在测试仓库松散对象存在性断言处失败，未到验证逻辑。未改代码重跑 846 项，843 通过，因符号链接权限跳过 2 项、缺 ngspice47 跳过 1 项。该用例另单独运行 5 次均通过，初次失败原因未确定。未改 TypeScript，本节点未重跑适配器。",
+    "PWAY 复用上节点保留的上游对象，未新增 ZIP、解压文档或完整输出副本。核对 .runtime 顶层、tmp 及本日运行目录，本轮只新增一份合并两轮结果的本地日志，无新增临时副本待清理。LIMENGPC 主机名仍无法解析，未远程操作。"
+  ],
+  "remaining_limits": [
+    "A1 blocked。仅覆盖上述固定导出，未自动求解 SchDoc 导线，未验证焊盘逐条几何映射及物理导通。仍缺独立共同修订、同次导出的完整页及层次范围、换脚与装配依据。未验证浏览器扩展、全功能保持、删码 99% 或整体提速 1000 倍。"
+  ],
+  "research_basis": [
+    "参考 DocEDA 分别定位文档、字段、引脚和网络。按 Hardware Descriptions 区分来源封装、当前模型与板侧声明。按 BEIR 的评测范围原则单列同一工程与重复回读次数。未复现论文模型或进行盲测。"
+  ],
+  "next_goals": [
+    "下一次在同一隔离工程的导出前后，比对工程树和三个枚举接口返回的板、图页、PCB 集合。板名、PCB UUID 和工程文件中的板标识分别保存，不能互填。相关定义见 https://prodocs.lceda.cn/cn/api/reference/pro-api.idmt_boarditem.html 、https://prodocs.lceda.cn/cn/api/reference/pro-api.idmt_projectitem.html 、https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html 和 https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getnetlistfile.html 。",
+    "追查同次宿主导出的权威修订和实际页、层次块及板清单，取得对应版本的明确换脚映射与装配依据后再评 A1。通过前不进入 M4.1-B，不写目标工程。"
+  ],
+  "evidence_refs": [
+    "scripts/altium_export_audit.py",
+    "tests/test_altium_export_audit.py",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/development/evidence/m41-openbattery-source-revision.json",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E6-SOURCE-REVISION.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E6-U6-SOURCE.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-INSTANCE-PINS.json",
+    ".runtime/m41-a1-20261226/altium-python.log",
+    ".runtime/m41-a1-20261226/openbattery-instance/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-instance-check/pcb-reader/probe-result.json"
+  ]
+}

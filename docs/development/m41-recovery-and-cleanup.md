@@ -4,6 +4,25 @@
 
 ## 最小继承入口
 
+OpenBattery 1.9.3 的 [Altium 与历史网表核对](../progress/2026-12-26-M4.1-N1B-4E-E6-ALTIUM.md)可直接复用[固定目录清单](evidence/m41-openbattery-source-revision.json)。在 D 盘开发树根目录使用无 profile PowerShell 7。没有本地上游对象时，可只查看节点报告或运行最后一行合成测试。真实重算时将 `$repo` 指向已有的 [OpenBattery 上游 Git 仓库](https://github.com/swingstate/openbattery-hub/tree/318d573ba75edd138b06d12b327720457bddc678/hardware/source)，需包含该提交、目录树、Altium ZIP 和两份 ENET 对象。程序不联网、不检出、不解压到磁盘。
+
+```powershell
+. ./scripts/project-env.ps1
+$repo = '.runtime/m41-a1-20261226/upstream-tree.git'
+$raw = python -B scripts/altium_export_audit.py $repo
+if ($LASTEXITCODE -ne 0) { throw '缺少固定提交、对象或匹配的导出记录' }
+$a = $raw | ConvertFrom-Json -AsHashtable
+$a.summary
+$a.components['gge124c013cfc851acc'].pins['3'] | ConvertTo-Json -Depth 5
+$a.components.Values | Where-Object {
+    $_.schematic -and $_.pcb -and $_.schematic.designator -cne $_.pcb.designator
+} | ForEach-Object { "$($_.schematic.designator) -> $($_.pcb.designator)" }
+[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($raw)))
+python -B -m unittest discover -s tests -p test_altium_export_audit.py -v
+```
+
+只消费该固定版本的 UTF-8 文本导出。行号按 CRLF 从 1 计数，PCB 首行的单独 CR 分隔 Board 设置，原理图 OWNERINDEX 以头部之后的首条记录为 0。原理图核对器件、位号、当前模型、可见的 Origin Footprint、脚号与脚名。原理图网名来自 ENET，未从 SchDoc 自动求解导线。PCB 按实例、编号、图层和坐标保留各焊盘，网络 ID 0 有效，缺 NET 的 `null` 与 ENET 空串分别保留。退出 0 表示同侧所列字段完成核对，跨侧差异按 UID 和编号留在 JSON，`a1` 仍为 `blocked`。
+
 双网表回放见[节点记录](../progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-REPLAY.md)。异机拉取对应提交后，在 D 盘开发树用无 profile PowerShell 查询[公开统计](evidence/m41-native-e5-paired-replay.json)。无需复制四套宿主目录。只有原机持有完整私有证据时才运行[双网表命令](../eda/native-e5-endpoint-readback-v1.md#双网表回放)。
 
 ```powershell
