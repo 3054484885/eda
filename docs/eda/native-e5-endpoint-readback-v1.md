@@ -23,6 +23,31 @@ stored_fields 标识原回执保存的范围。digests-only 仅有两份摘要�
 
 membership_changes 按非空网名分组，endpoint_changes 按 UID 和原脚号各记一次，仅包含网名不同且至少一侧非空的端点。null 表示该侧缺少键，空串表示显式空名。same-members 和 different-members 比较该端点两侧所在网的全部成员，无法确定设计意图。重复实体焊盘单列数量。两侧同名但位号冲突的 12 个脚保留在 differences 的 identity_conflict 中，不计入 48 个端点。即使全部文件一致，仍无法推定共同修订、生产者身份、物理映射或连通性。
 
+## 回放桌面实例引脚
+
+复用上面的环境和 `$base`、`$nativeRun`。下面两次来自同一封存件，使用独立目录和新进程。命令只回放本机私有证据，完整输出不能公开。缺少原件时可运行合成测试，不能据此复现真实宿主结果。
+
+```powershell
+foreach ($name in 'openbattery-instance','openbattery-instance-check') {
+  $raw = node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --paired-run (Join-Path $base $name)
+  if ($LASTEXITCODE -ne 0) { throw "实例回放失败 $name" }
+  $raw | node -e "const x=JSON.parse(require('fs').readFileSync(0,'utf8')).netlists.instance_pins;console.log(x.summary,require('crypto').createHash('sha256').update(JSON.stringify(x)).digest('hex'));for(const c of x.parts)if(c.designator==='U6')console.table(c.pins.map(p=>[p.number,p.no_connected,p.schematic_net,p.pcb_net,p.physical_pad_count]))"
+  if ($LASTEXITCODE -ne 0) { throw "缺少实例信息 $name" }
+}
+```
+
+两份 `instance_pins` 的紧凑 UTF-8 JSON 摘要均为 `946eadb387e86314934b4a9d663819fee389bb880d35f4c681a9b1ddb8a307a9`。每个元件保留原理图定位信息，脚按图元 ID 排序。查询时按工程、板、页、UID 与图元 ID 复核身份，位号仅供显示。模板使用该实例绑定的符号子部件，核对完整的元件图元 ID、短横线、局部引脚 ID 拼接值和原脚号。这个规则只在本次 4.1.128 样本观察到。不同图元的同号脚各自留存，共用同一逻辑网表声明。实例名与导出名分别记录。
+
+若另做实测，遵守下文的桌面封存和独立副本要求，指定全新的输出目录。模式参数必填，禁止省略后直接传请求文件，那会进入保存流程。
+
+```powershell
+. ./scripts/project-env.ps1
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-instance-pins $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE -ne 0) { throw '保留失败帧与进程证据，停止本次实验' }
+```
+
+顺序读取 PCB 及原理图普通元件。每次调用 getAllPins 后复查上下文，最后等待画布稳定再读原理图 ENET。单页最多 512 个普通元件，每件 256 脚，总量 2048 脚，仍受 5 MiB 帧限制。仅接纳元件 UID 唯一、子部件明确、原理图实例与 ENET 可全量核对的样本。多单元共用 UID、脚号漂移、超限或字段缺失则阻断。非连接标记读到 undefined 时记 null，不能当作 false，字段被删除则拒绝回放。true 也不证明设计意图。两次宿主均未提供板 UUID，保留清单绑定方式。不可据此推断完整导出范围、共同修订、换脚依据、实体连通或 DRC。
+
 ## 核对同次导出的 EPRO2
 
 在原工作树中使用无 profile PowerShell，先构建适配器。将下节的两个原始运行目录分别解析成 `$run`。此选项复用工程树检查、两次生命周期核对以及前后文件清单校验，不访问 EDA 或生成解压副本。

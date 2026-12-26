@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E5-INSTANCE-PINS",
+  "title": "两次独立读回 248 个实例引脚，核对非连接标记与双侧网表",
+  "scope": "M4.1 A1 的 E5、E6 来源审计。基线 731fe80ab56356ce0986e41819c0dd52aa59de7b。一个 OpenBattery Hub 1.9.3 封存样本，桌面专业版 4.1.128，两次独立进程、两个新副本。未进入 B，目标写入 0。",
+  "work_completed": [
+    "新增 --sealed-instance-pins，逐个读取普通元件的实际引脚与非连接标记。复用浏览器探针的字段检查，桌面另核对清单、原理图源行、子部件、图元、UID、位号、Device 与编号。支持 --paired-run 离线重算。",
+    "两次各读到 61 个元件、248 个引脚。标记 true 10 个，false 238 个，未知 0 个。实例名与原理图 ENET 名称差异 0。10 个标记脚恰好覆盖本样本全部原理图空网名，PCB 对应网名也为空。没有把空网名当作标记来源。",
+    "U6 的 7、8 脚标记为 true。3 脚为 false，原理图 GND，PCB 是空名。其余 1、2 脚网络交叉和 4 脚分网仍待查证。9、10 脚各对应两个同号实体焊盘。两份原始响应均保留在本机。"
+  ],
+  "problems": [
+    "早期回执只有页元件计数，标签等图元不能按数量当作普通元件。网表的 Pin Number 属性也不能表示非连接标记。仅比较编号集合会漏掉两个图元互换编号。",
+    "初次合并回放选入曾经失败的 openbattery-file，缺启动文件，CLI 拒绝。两次新观测都缺宿主板 UUID，不能用运行 ID 或时间代替权威修订。"
+  ],
+  "solutions": [
+    "逐次检查上下文，按样本中观察到的元件 ID 加短横线加模板脚 ID 整体比对，再核对原编号。保留重号和三态，拒绝不完整的新回执。第一份原始帧采集后增加模板图元与子部件检查，使用最终代码对两份原件重算。",
+    "核对协调回执状态，分开归档历史失败与两份有效文件观测。板身份保留 manifest-bound-host-board-uuid-unavailable。保留跨运行、顺序采样和意图未知的限制。"
+  ],
+  "validation": [
+    "新增真实进程 2/2 成功，失败 0。退出码均为 0，残留进程均为 0，副本工程字节不变。manifest、inventory、SCH、PCB、双侧 ENET、独立读回及脚网声明比较各 2/2。每份 PCB 为 67 元件、269 逻辑编号、279 焊盘。复用原保存链，本次新增保存及保存后关闭重开周期各 0。权威修订 0/2，未知 2/2，宿主板 UUID 缺失 2/2，物理脚位验证与 DRC 各 0/2。",
+    "清理后两份新回执和四份有效历史回执逐份回放通过，六份双网表比较共有字段相同，48 个变化端点未变。新回执与 RA6E2 错配 2/2 拒绝且标准输出为空。独立按原帧逐脚复算，两份 instance_pins 完全一致，SHA-256 为 946eadb387e86314934b4a9d663819fee389bb880d35f4c681a9b1ddb8a307a9。",
+    "EDA 代理只读审查回执和失败帧。QA 代理增加四项采集测试，主代理增加三项比较和回放测试。TypeScript 编译和 1425/1425 项测试通过。python -m unittest discover -s tests -v 共 836 项，833 通过，2 项符号链接及 1 项 ngspice47 因环境跳过。",
+    "PWAY 两份新运行目录移除 547 份缓存和 10 个内容成对相同的预装示例副本，合计 271754540 字节。另移除 .runtime/eext-intake 和 .runtime/eext-online-probe 的 4 个重复构建文件及 1 个浏览器 CLI 编译件，共 104694 字节。保留离线回放依赖、专用输入、回执和日志。LIMENGPC 主机名解析失败，未远程操作。"
+  ],
+  "remaining_limits": [
+    "A1 未通过。当前规则仅覆盖本次单页样本，未证明多页、共用 UID 多单元、层次、仿真语义、独立共同修订、完整导出范围或设计意图。没有本轮浏览器实装、模型调用、人工工程验收、删减 99% 或千倍性能证据。"
+  ],
+  "research_basis": [
+    "依 4E 计划采用 DocEDA 的分层思路，分开记录源行、实例、网络及图元。参考 Hardware Descriptions 区分宿主字段和工程语义。按 BEIR 的评测范围原则区分项目、独立进程、负例和合成测试。未复现论文模型或指标。"
+  ],
+  "next_goals": [
+    "按 E6 继续查证可独立核验的共同修订、宿主导出页清单和 U6 的引脚映射与换脚依据。缺口消除前保持 A1 阻断，不写目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/owned-e5-coordinator-cli.ts",
+    "adapters/jlceda/src/owned-e5-coordinator.ts",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/owned-page-read.cts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    "adapters/jlceda/src/pcb-pad-nets.cts",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "adapters/jlceda/test/paired-netlists.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-REPLAY.md",
+    ".runtime/m41-a1-20261226/instance-pins-typescript.log",
+    ".runtime/m41-a1-20261226/instance-pins-python.log",
+    ".runtime/m41-a1-20261226/openbattery-instance/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-instance/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-instance-check/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-instance-check/pcb-reader/probe-result.json"
+  ]
+}

@@ -381,6 +381,88 @@ function scopeControlFixture(){
  return {...f,a,b};
 }
 
+const instanceOptions={scopeControl:true,instancePins:true};
+function instanceFixture(){
+ const f=scopeControlFixture(),reads=[];
+ const pin=(id,number,name,nc)=>({getState_PrimitiveId:()=>id,getState_PinNumber:()=>number,
+  getState_PinName:()=>name,getState_NoConnected:()=>nc,extra:'private'});
+ const rows=[[pin('p2','01','时钟',false),pin('p1','2','',undefined)],[pin('p3','1','NC',true)]];
+ const parts=rows.map((pins,i)=>({getState_ComponentType:()=>'part',getState_PrimitiveId:()=>'e'+i,
+  getState_UniqueId:()=>'uid'+i,getState_Designator:()=>'U'+(i+1),getState_SubPartName:()=>i?'B':undefined,
+  getAllPins:async()=>{reads.push(i);return pins;},extra:'private'}));
+ f.api.sch_PrimitiveComponent.getAll=async(...args)=>{assert.deepEqual(args,['part',false]);return parts;};
+ f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:f.a.project_uuid,components:{uid0:{},uid1:{}}});
+ return {...f,parts,rows,reads};
+}
+
+test('serialized page read preserves instance order, exact labels and all three NC states',async()=>{
+ const {api,a,reads,calls}=instanceFixture();
+ const portable=Function('return ('+readOwnedPage.toString()+')')();
+ const result=await portable(api,a,instanceOptions);
+ assert.deepEqual(calls,[a.page_uuid]);
+ assert.deepEqual(reads,[0,1]);
+ assert.deepEqual(result.instance_pins,[
+  {primitive_id:'e0',unique_id:'uid0',designator:'U1',subpart_name:null,pins:[
+   {primitive_id:'p2',number:'01',name:'时钟',no_connected:false},
+   {primitive_id:'p1',number:'2',name:'',no_connected:null}]},
+  {primitive_id:'e1',unique_id:'uid1',designator:'U2',subpart_name:'B',pins:[
+   {primitive_id:'p3',number:'1',name:'NC',no_connected:true}]},
+ ]);
+ assert.equal(result.page_component_count,2);
+ assert.equal(result.netlist_file,undefined);
+ assert.equal(result.engineering_verified,false);
+ assert.equal(result.enet_page_scope,'unknown');
+ assert.equal(result.revision_authority,'unknown');
+});
+
+test('instance reads reject empty, malformed or missing component and pin values',async()=>{
+ for(const breakInput of [
+  f=>{f.parts.length=0;}, f=>{f.parts[0].getState_ComponentType=()=>'netflag';},
+  f=>{delete f.parts[0].getAllPins;},f=>{f.parts[0].getState_UniqueId=()=>undefined;},
+  f=>{f.parts[0].getState_Designator=()=>'';},f=>{f.parts[0].getAllPins=async()=>undefined;},
+  f=>{f.rows[0].length=0;},f=>{delete f.rows[0][0].getState_NoConnected;},
+  f=>{f.rows[0][0].getState_PrimitiveId=()=>'';},f=>{f.rows[0][0].getState_PinName=()=>undefined;},
+  f=>{f.rows[0][0].getState_PinNumber=()=>1;},f=>{f.rows[0][0].getState_NoConnected=()=>null;},
+  f=>{f.rows[0][0].getState_NoConnected=()=>'false';},
+  f=>{f.rows[0][0].getState_PinName=()=>'a'.repeat(129);},
+  f=>{f.rows[0][0].getState_PinName=()=>'A\n';},
+  f=>{f.parts.push(...Array(511).fill(f.parts[1]));},
+  f=>{f.rows[0].push(...Array(255).fill(f.rows[0][0]));},
+  f=>{f.rows[0].push(...Array(254).fill(f.rows[0][0]));f.parts.unshift(...Array(7).fill(f.parts[0]));},
+ ]){
+  const f=instanceFixture();breakInput(f);
+  await assert.rejects(readOwnedPage(f.api,f.a,instanceOptions),breakInput.toString());
+ }
+});
+
+test('a rejected pin read or changed tab stops the next component without retry',async()=>{
+ for(const fails of [true,false]){
+  const {api,a,parts,rows,reads}=instanceFixture();
+  parts[0].getAllPins=async()=>{
+   reads.push(0);
+   if(fails)throw Error('host rejected');
+   const current=api.dmt_SelectControl.getCurrentDocumentInfo;
+   api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({...await current(),tabId:'another'});
+   return rows[0];
+  };
+  await assert.rejects(readOwnedPage(api,a,instanceOptions));
+  assert.deepEqual(reads,[0]);
+ }
+});
+
+test('instance option is explicit and exclusive, legacy control never reads pins',async()=>{
+ for(const options of [{instancePins:true},{scopeControl:true,instancePins:false},
+   {...instanceOptions,netlistFile:true},{...instanceOptions,archiveContextOnly:true},
+   {...instanceOptions,allowEmpty:true},{...instanceOptions,captureEnet:true}]){
+  const {api,a,calls}=instanceFixture();
+  await assert.rejects(readOwnedPage(api,a,options));
+  assert.deepEqual(calls,[]);
+ }
+ const {api,a,reads}=instanceFixture();
+ assert.equal((await readOwnedPage(api,a,{scopeControl:true})).instance_pins,undefined);
+ assert.deepEqual(reads,[]);
+});
+
 test('file observation brackets one fixed export with barriers and preserves the original bytes',async()=>{
  const {api,a,calls}=scopeControlFixture(),options={scopeControl:true,netlistFile:true};
  const sequence=[],bytes=Buffer.from('\ufeff{"示例":1}\r\n');

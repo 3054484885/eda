@@ -75,7 +75,8 @@ export async function capturePcbPadNets(eda:any, expected:PadScope, validate=val
 
 /** Fixed renderer sequence, serialized without module bindings. The two reads are sequential. */
 export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./owned-page-read.cjs').OwnedPageRequest,
-    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false) {
+    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false) {
+  if(instancePins&&netlistFile)throw Error('Separate instance and file observations required');
   if(page.project_uuid!==pads.project_uuid || !page.board_uuid || !page.schematic_uuid || !page.page_uuid ||
       !page.board_title || page.source_identity) throw Error('Paired netlists require manifest-bound context');
   const check=async()=>{
@@ -90,7 +91,7 @@ export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./own
   await check();
   if(typeof pcb_raw!=='string'||!pcb_raw.trim()||pcb_raw.length>1048576||
       new TextEncoder().encode(pcb_raw).byteLength>1048576) throw Error('PCB netlist missing or over budget');
-  const schematic=await read(eda,page,netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
+  const schematic=await read(eda,page,instancePins?{scopeControl:true,instancePins:true}:netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
   return {pcb_raw,schematic};
 }
 

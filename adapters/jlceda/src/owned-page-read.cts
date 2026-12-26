@@ -12,12 +12,14 @@ type Api = {
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
 type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
-export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; netlistFile?: true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
-  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','netlistFile','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; netlistFile?: true; instancePins?: true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','netlistFile','instancePins','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
   if (Object.hasOwn(options,'netlistFile') && (options.netlistFile!==true || options.scopeControl!==true))
     throw Error('File comparison requires scope control');
-  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== (options.netlistFile?2:1)))
+  if (Object.hasOwn(options,'instancePins') && (options.instancePins!==true || options.scopeControl!==true))
+    throw Error('Instance observation requires scope control');
+  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== (options.netlistFile||options.instancePins?2:1)))
     throw new Error('Scope control cannot be combined with page acceptance options');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
@@ -243,6 +245,34 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     if (!Array.isArray(parts)) throw new Error('Scope control component inventory unavailable');
     const pageCount = parts.length;
     await check();
+    const instance_pins=[];
+    if(options.instancePins){
+      if(!pageCount||pageCount>512)throw Error('Invalid instance component count');
+      const field=(value:unknown,empty=false)=>{
+        if(typeof value!=='string'||value.length>128||(!empty&&!value.trim())||/[\p{Cc}\p{Cs}]/u.test(value))
+          throw Error('Invalid instance field');
+        return value;
+      };
+      let count=0;
+      for(const part of parts){
+        if(part?.getState_ComponentType()!=='part')throw Error('Invalid instance type');
+        const primitive_id=field(part.getState_PrimitiveId()),unique_id=field(part.getState_UniqueId()),
+          designator=field(part.getState_Designator()),sub=part.getState_SubPartName();
+        const pins=await readStage('instance-pins',()=>part.getAllPins());
+        await check();
+        if(!Array.isArray(pins)||!pins.length||pins.length>256||(count+=pins.length)>2048)
+          throw Error('Invalid instance pin count');
+        instance_pins.push({primitive_id,unique_id,designator,subpart_name:sub===undefined?null:field(sub,true),
+          pins:Array.from(pins,p=>{
+            const nc=p.getState_NoConnected();
+            if(nc!==undefined&&typeof nc!=='boolean')throw Error('Invalid instance flag');
+            return {primitive_id:field(p.getState_PrimitiveId()),number:field(p.getState_PinNumber()),
+              name:field(p.getState_PinName(),true),no_connected:nc===undefined?null:nc};
+          })});
+      }
+      await settle();
+      await check();
+    }
     const raw = await readStage('enet-read', () => api.sch_Netlist.getNetlist('JLCEDA'));
     const after = await check();
     if (typeof raw !== 'string' || raw.length > 350000 || new TextEncoder().encode(raw).byteLength > 1048576) throw new Error('Scope control ENET missing or over budget');
@@ -272,7 +302,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
       await settle();
       await check();
     }
-    return {...(netlist_file?{netlist_file}:{}),scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
+    return {...(options.instancePins?{instance_pins}:{}),...(netlist_file?{netlist_file}:{}),scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
       project_uuid: request.project_uuid, schematic_uuid: schematicUuid, page_uuid: request.page_uuid, tab_id: after.tabId,
       ...scopeFields(), page_component_count: pageCount, enet_component_count: Object.keys(envelope.components).length,
       canvas_consistency: 'settled', enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw,

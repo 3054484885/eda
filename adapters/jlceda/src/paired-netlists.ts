@@ -1,6 +1,7 @@
 /** Sequential same-host declarations. No assumption about atomicity, page coverage or physical mapping. */
 import {parseEnetV2Document,type EnetV2PinRef} from './enet-v2.js';
 import {isDeepStrictEqual} from 'node:util';
+import {component as readPart} from './browser-pins.js';
 import type {PadRead} from './pcb-pad-nets.cjs';
 import type {observeCorrespondence} from './source-correspondence.js';
 
@@ -68,8 +69,62 @@ function compareFile(file:any,project:string,sch:ReturnType<typeof inventory>,ra
     nets:other.graph.nets.length,atomic_snapshot:false,revision_authority:'unknown',page_scope:'unknown'};
 }
 
+// Strict single-page profile. Compare complete IDs using the observed 4.1.128
+// convention, never split an ID. Repeated numbers retain each primitive.
+function compareInstances(page:any,components:readonly Source[],sch:Inventory,pcb:Inventory,
+    physical:Map<string,Map<string,number>>){
+  const rows=page.instance_pins;
+  if(!Array.isArray(rows)||rows.length>512||rows.length!==page.page_component_count||rows.length!==sch.parts.size)
+    throw Error('Instance component count mismatch');
+  const sources=new Map<string,Source>(),ids=new Set<string>();
+  for(const row of components){
+    const uid=row.identifiers.unique_id.value;
+    if(row.source.document_type!=='SCH_PAGE'||row.source.document_uuid!==page.page_uuid||!uid||!sch.parts.has(uid))continue;
+    if(sources.has(uid)||row.board!==page.board_uuid)throw Error('Ambiguous instance source');
+    sources.set(uid,row);
+  }
+  const summary={components:rows.length,pins:0,marked:0,unmarked:0,unknown:0,marked_with_named_net:0,
+    name_differences:0,repeated_numbers:0};
+  const parts=rows.map(raw=>{
+    const part=readPart(raw),uid=part.unique_id,row=sources.get(uid),left=sch.parts.get(uid),right=pcb.parts.get(uid);
+    const ordered=[...raw.pins].sort((a,b)=>a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
+    if(!isDeepStrictEqual({...raw,pins:ordered},part)||!row||!left||ids.has(part.primitive_id)||
+       part.primitive_id!==row.source.atom_id||row.pins.state!=='observed-part'||!valid(part.subpart_name)||
+       row.pins.part_id!==part.subpart_name||
+       [row.identifiers.unique_id,row.identifiers.designator,row.identifiers.device].some(f=>f.state!=='explicit')||
+       part.designator!==row.identifiers.designator.value||part.designator!==left.props.Designator||
+       left.props.Device!==row.identifiers.device.value)throw Error('Instance, source and ENET disagree');
+    ids.add(part.primitive_id);sources.delete(uid);
+    const templates=new Map<string,string>();
+    for(const pin of row.pins.pins){
+      const id=part.primitive_id+'-'+pin.source.atom_id,num=pin.number.value;
+      if(pin.number.state!=='explicit'||!num||!valid(pin.source.atom_id)||templates.has(id))
+        throw Error('Unresolved template pin');
+      templates.set(id,num);
+    }
+    const seen=new Set<string>();
+    const pins=part.pins.map(p=>{
+      const n=p.number,a=left.pins.get(n),b=right?.pins.get(n);
+      if(!a||templates.get(p.primitive_id)!==n||++summary.pins>2048)throw Error('Unexpected instance pin');
+      templates.delete(p.primitive_id);
+      if(seen.has(n))summary.repeated_numbers++;
+      seen.add(n);
+      summary[p.no_connected===null?'unknown':p.no_connected?'marked':'unmarked']++;
+      if(p.no_connected&&a.net)summary.marked_with_named_net++;
+      if(p.name!==a.name)summary.name_differences++;
+      return {...p,schematic:a.source_pointer,schematic_name:a.name,schematic_net:a.net,
+        pcb:b?.source_pointer??null,pcb_net:b?.net??null,physical_pad_count:physical.get(uid)?.get(n)??null,
+        intentional_nc:'unknown'};
+    });
+    if(seen.size!==left.pins.size||templates.size)throw Error('Missing instance pins');
+    return {...part,source:row.source,device:left.props.Device,
+      identity_conflicts:right?identityFields.filter(k=>left.props[k]!==right.props[k]):null,pins};
+  });
+  return {summary,parts,engineering_verified:false,revision_authority:'unknown'};
+}
+
 export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:string;schematic_uuid:string;page_uuid:string},
-    components:readonly Source[],requireFile=false){
+    components:readonly Source[],requireFile=false,requireInstances=false){
   const page=pair?.schematic;
   if(page?.scope!=='enet-context-control-only'||page.project_uuid!==pads.project_uuid||page.board_uuid!==scope.board_uuid||
      page.schematic_uuid!==scope.schematic_uuid||page.page_uuid!==scope.page_uuid||
@@ -80,6 +135,8 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
   const pcb=inventory(pair.pcb_raw,pads.project_uuid),sch=inventory(page.raw_enet,pads.project_uuid);
   if(sch.parts.size!==page.enet_component_count) throw Error('Schematic count mismatch');
   if(Object.hasOwn(page,'netlist_file')!==requireFile)throw Error('Unexpected or missing ENET file');
+  if(Object.hasOwn(page,'instance_pins')!==requireInstances||(requireInstances&&requireFile))
+    throw Error('Unexpected or missing instance observation');
   const file=requireFile?compareFile(page.netlist_file,pads.project_uuid,sch,page.raw_enet):undefined;
   const owners=new Map(pads.components.map(c=>[c.id,c])),remaining=new Set(pcb.parts.keys());
   const physical=new Map<string,Map<string,number>>();
@@ -143,7 +200,8 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
         schematic:pin.source_pointer,pcb:peer?.source_pointer??null,schematic_net:pin.net,pcb_net:peer?.net??null});
     }
   }
-  return {...(file?{netlist_file:file}:{}),pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
+  return {...(requireInstances?{instance_pins:compareInstances(page,components,sch,pcb,physical)}:{}),
+    ...(file?{netlist_file:file}:{}),pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
     pcb_only_pins,same_name_different_endpoints,membership_changes,endpoint_changes,
     pcb_only_uids:[...pcb.parts.keys()].filter(k=>!sch.parts.has(k)),atomic_snapshot:false,revision_authority:'unknown',
     page_scope:'unknown',pin_to_pad_mapping:'unverified',engineering_verified:false};

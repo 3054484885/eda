@@ -117,7 +117,7 @@ export function verifyNativeE5JobSidecars(role:'writer'|'reader'|'pcb-reader',la
     job.job?.runner_sha256===E5_JOB_RUNNER_SHA256&&typeof rawJob==='string'&&
     Number.isSafeInteger(job.job.receipt_bytes)&&job.job.receipt_bytes===Buffer.byteLength(rawJob,'utf8')&&job.job.receipt_bytes<=16*1024&&
     isDeepStrictEqual(parseStrictJson(rawJob),receipt)&&validateE5JobRunnerReceipt(receipt,job.job.runner_pid,receipt?.job_name)&&
-    (role!=='pcb-reader'||['netlist-file-readonly','paired-netlists-readonly'].includes(launch.mode))&&
+    (role!=='pcb-reader'||['instance-pins-readonly','netlist-file-readonly','paired-netlists-readonly'].includes(launch.mode))&&
     validateE5HostReceiptAgainstJob(probe,receipt,role==='writer'?'e5-writer':role==='reader'?'project-export':launch.mode)&&
     receipt.exit_code===0&&job.job.runner_exit_code===0&&job.job.runner_signal===null&&life.exit_code===receipt.exit_code&&life.exited===true&&
     life.pid===launch.pid&&life.supervisor_run_id===launch.supervisor_run_id&&
@@ -275,6 +275,7 @@ export function verifyStoredPair(stored:unknown,current:ReturnType<typeof compar
   const {membership_changes,...reverse}=membership;
   const {pcb_only_pins,same_name_different_endpoints,...basic}=reverse;
   if(isDeepStrictEqual(stored,current))return 'endpoint-changes';
+  if(current.instance_pins)throw Error('Stored instance pin report differs from replay');
   if(isDeepStrictEqual(stored,membership))return 'membership-changes';
   if(isDeepStrictEqual(stored,reverse))return 'reverse-pins';
   if(!current.netlist_file){
@@ -317,12 +318,12 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string)
   const {run,captured,data}=await readSidecars(requestedPair,['coordinator-result.json',...names.map(n=>role+'/'+n+'.json')]);
   const get=(name:string)=>data.get(role+'/'+name+'.json')!;
   const co=data.get('coordinator-result.json')!,launch=get('launch'),probe=get('probe-result'),life=get('lifecycle-observation');
-  const fileMode=launch.mode==='netlist-file-readonly',root=path.join(run,role);
+  const pinMode=launch.mode==='instance-pins-readonly',fileMode=launch.mode==='netlist-file-readonly',root=path.join(run,role);
   verifyNativeE5JobSidecars(role,launch,probe,get('job-result'),life,co[role],captured.get(role+'/probe-result.json')!.bytes);
   const request=validateOwnedE5CoordinatorRequest(co.request);
   const {pid,process_creation_filetime,...started}=launch;
-  requireThat(co.schema_version===1&&co.kind===(fileMode?'sealed-netlist-file-result':'sealed-netlists-result')&&
-    co.state===(fileMode?'netlist-file-candidate':'paired-netlists-candidate')&&co.engineering_gate==='blocked'&&
+  requireThat(co.schema_version===1&&co.kind===(pinMode?'sealed-instance-pins-result':fileMode?'sealed-netlist-file-result':'sealed-netlists-result')&&
+    co.state===(pinMode?'instance-pins-candidate':fileMode?'netlist-file-candidate':'paired-netlists-candidate')&&co.engineering_gate==='blocked'&&
     co.engineering_verified===false&&co.revision_authority==='unknown'&&co[role].run_root===root&&co[role].error===null&&co.error==null&&
     co.evidence_trust==='direct-launch-byte-consistency-candidate'&&probe.process_exit==='external-observation-required'&&
     typeof probe.owned_host_session_id==='string'&&probe.owned_host_session_id.trim()&&
@@ -348,7 +349,7 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string)
       inventory_sha256:digest,readback_sha256:hash(JSON.stringify(pads)),coverage:'host-returned-only',atomic_snapshot:false,engineering_verified:false};
     const declarations=comparePcbPadNets(pads,view!);
     requireThat(isDeepStrictEqual(co.pcb_observation,padSummary)&&isDeepStrictEqual(co.declaration_comparison,declarations),'paired pad report mismatch');
-    const netlists=compareNetlistPair(pair,pads,scope.selected,observeCorrespondence(project,'scoped-readonly').components,fileMode);
+    const netlists=compareNetlistPair(pair,pads,scope.selected,observeCorrespondence(project,'scoped-readonly').components,fileMode,pinMode);
     const native=parseStrictJson(new TextDecoder('utf-8',{fatal:true}).decode(enet)) as Json;
     requireThat(native.projectId===projectId&&isDeepStrictEqual({...native,projectId:launch.project_uuid},parseStrictJson(pair.schematic.raw_enet)),
       'native and paired schematic ENET differ beyond projectId');

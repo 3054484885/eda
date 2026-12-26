@@ -41,14 +41,67 @@ function netlist(nets){
     components:{id:{props:{'Unique ID':'id',Designator:'U1',Device:'device',Footprint:'foot'},
       pinInfoMap:Object.fromEntries(Object.entries(nets).map(([number,net])=>[number,{number,net,name:''}]))}}};
 }
-function compare(change=()=>{},requireFile){
+function compare(change=()=>{},requireFile,requireInstances){
   const sample=structuredClone({pads,source,board:netlist({'01':'A',2:'',3:'B'}),sch:netlist({'01':'X',2:'GND',3:'B'}),
     observation:{...page,scope:'enet-context-control-only',board_identity:'host-board-uuid',tab_id:'sch-tab',canvas_consistency:'settled',
       design_write:'not-run',engineering_verified:false,revision_authority:'unknown',enet_page_scope:'unknown',enet_component_count:1}});
   change(sample);
   return compareNetlistPair({pcb_raw:sample.raw??JSON.stringify(sample.board),
-    schematic:{...sample.observation,raw_enet:JSON.stringify(sample.sch)}},sample.pads,page,sample.source,requireFile);
+    schematic:{...sample.observation,raw_enet:JSON.stringify(sample.sch)}},sample.pads,page,sample.source,requireFile,requireInstances);
 }
+function instances(x){
+  const pins=['3','2','01'].map((number,i)=>({primitive_id:'s-p'+i,number,name:i?'':'alias',no_connected:[false,true,null][i]}));
+  x.observation.page_component_count=1;
+  x.observation.instance_pins=[{primitive_id:'s',unique_id:'id',designator:'U1',subpart_name:'dev.1',pins}];
+  x.source.push({board:page.board_uuid,source:{document_type:'SCH_PAGE',document_uuid:page.page_uuid,atom_id:'s',line:50},
+    identifiers:structuredClone(x.source[0].identifiers),pins:{state:'observed-part',part_id:'dev.1',
+      pins:pins.map((p,i)=>({source:{atom_id:'p'+i},number:field(p.number)}))}});
+}
+test('instance flags stay distinct from intent, aliases and pad counts survive offline comparison',()=>{
+  const a=compare(x=>{
+    instances(x);x.observation.instance_pins[0].pins.reverse();
+    x.pads.components[0].pads.push({id:'e1p4',number:'01',net:'A'});
+  },false,true);
+  const {summary,parts:[c]}=a.instance_pins;
+  assert.deepEqual(summary,{components:1,pins:3,marked:1,unmarked:1,unknown:1,marked_with_named_net:1,
+    name_differences:1,repeated_numbers:0});
+  assert.equal(c.source.line,50);assert.equal(c.pins[2].physical_pad_count,2);
+  assert.deepEqual(c.pins.map(p=>[p.number,p.no_connected,p.pcb_net,p.intentional_nc]),
+    [['3',false,'B','unknown'],['2',true,'','unknown'],['01',null,'A','unknown']]);
+  assert.equal(verifyStoredPair(structuredClone(a),a),'endpoint-changes');
+  const stale=structuredClone(a);stale.instance_pins.parts[0].pins[0].no_connected=true;
+  assert.throws(()=>verifyStoredPair(stale,a));
+  const {endpoint_changes,...partial}=a;
+  assert.throws(()=>verifyStoredPair(partial,a));
+  assert.throws(()=>verifyStoredPair({pcb_sha256:a.pcb.sha256,schematic_sha256:a.schematic.sha256,atomic_snapshot:false},a));
+});
+test('same-number instance primitives are kept only with distinct template evidence',()=>{
+  const a=compare(x=>{
+    instances(x);const c=x.observation.instance_pins[0];
+    c.pins.push({...c.pins[0],primitive_id:'s-extra',no_connected:null});
+    x.source[1].pins.pins.push({source:{atom_id:'extra'},number:field('3')});
+  },false,true);
+  assert.equal(a.instance_pins.summary.repeated_numbers,1);
+  assert.equal(a.instance_pins.summary.pins,4);
+  assert.equal(a.schematic.pins,3);
+});
+test('instance mode rejects scope downgrade, ambiguous ownership, swapped numbers and lost flags',()=>{
+  assert.throws(()=>compare(instances));
+  assert.throws(()=>compare(undefined,false,true));
+  assert.throws(()=>compare(x=>{instances(x);x.observation.netlist_file={};},true,true),/instance observation/);
+  for(const mutate of [
+    (r,c,x)=>x.source.push(r),(r,c,x)=>{x.observation.page_component_count=0;},
+    (r,c,x)=>{x.sch.components.id.pinInfoMap['4']={number:'4',net:'',name:''};},
+    r=>{r.board='other';},r=>{r.source.document_uuid='other';},r=>{r.identifiers.device.value='other';},
+    r=>{r.identifiers.unique_id.state='ambiguous';},r=>{r.pins.pins[0].number.state='missing';},
+    r=>{r.pins.pins[0].source.atom_id='p1';},r=>{r.pins.pins.pop();},
+    (r,c)=>{c.designator='U2';},(r,c)=>{c.unique_id='another';},(r,c)=>{c.subpart_name=null;},
+    (r,c)=>{c.primitive_id='t';},(r,c)=>{c.pins.pop();},(r,c)=>{c.pins[0].extra=true;},
+    (r,c)=>{delete c.pins[0].no_connected;},(r,c)=>{c.pins[0].no_connected=0;},
+    (r,c)=>{c.pins[2].number='1';},(r,c)=>{c.pins[0].primitive_id='s-p1';},
+    (r,c)=>{c.pins[0].number='2';c.pins[1].number='3';},
+  ])assert.throws(()=>compare(x=>{instances(x);mutate(x.source[1],x.observation.instance_pins[0],x);},false,true),mutate.toString());
+});
 test('endpoint sets are separate from net spelling, explicit blank and physical repeats',()=>{
   const a=compare();assert.equal(a.counts.same_name,1);assert.equal(a.counts.different_name_same_endpoints,1);
   assert.equal(a.counts.blank,1);assert.equal(a.engineering_verified,false);assert.equal(a.atomic_snapshot,false);
