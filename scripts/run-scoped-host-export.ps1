@@ -236,7 +236,7 @@ $buildRoot=Join-EvidencePath $work 'adapters/jlceda/build'
 $buildFiles=@(
  'owned-host-probe.cjs','owned-editor-probe.cjs','owned-page-read.cjs','owned-e5-save-close.cjs','e5-writer-final-inventory.js',
  'owned-project-import.cjs','owned-project-export.cjs','owned-library-export.cjs',
- 'scoped-pin-selection.cjs','scoped-multiunit-match.cjs','scoped-multiunit-source.js',
+ 'scoped-pin-selection.cjs','pcb-pad-nets.cjs','scoped-multiunit-match.cjs','scoped-multiunit-source.js',
  'probe.js','source-preflight.js','scoped-page-preflight.js','project-inventory.js',
  'source-project.js','source-snapshot.js','source-revision-witness.js',
  'scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js'

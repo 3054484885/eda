@@ -71,3 +71,21 @@ $view.instances | ForEach-Object {
 单 PCB 下，`instances` 按 PCB 文档 UUID 与实例 ID 回查同一批板网上尚未配对的声明，并保留命中实例的**全部未配对声明**。其中 `touched_nets` 只列直接命中的网名。`pad_nets` 是该实例的声明总数，可能大于未配对数。`uid_group` 只描述已观察 UID 的分组，不能证明另一侧没有对应实体。不同位号、同位号或共享网名都不授权合并身份。
 
 `summary` 与 `blockers` 沿用全量统计。空列表仅表示该筛选条件未命中，不消除空网名、重号、身份冲突、页面范围或修订疑问。此视图不做改名、换脚、开关状态、装配选项或物理连通性判定。
+
+## 在独立桌面进程中核对封存 PCB
+
+仅用于 D 盘已有的完整 E5 保存快照和通过身份校验的离线 4.1.128 环境。先按[异机继承说明](../development/m41-recovery-and-cleanup.md)构建适配器和 Job 包装器。关闭其他 EDA 进程，串行运行。单独准备一份私有 `owned-e5-coordinator-request` v1，`source_root` 指向已有 `saved-snapshot/project`，同级上层须有 `snapshot-seal.json`。`output_root` 为独立且尚不存在的 D 盘目录。沿用快照对应的 manifest 文件名、清单板 UUID、原理图页 UUID 及已审核的运行时路径和摘要。请求文件不得带 BOM。
+
+从已确认的保存回执取清单 SHA-256，从工程绑定取 PCB 文档 UUID。**保留 --sealed-pcb 参数**。原有单参数入口会启动保存关闭流程。
+
+```powershell
+. ./scripts/project-env.ps1
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-pcb $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE -ne 0) { throw '停止并复核本次回执，禁止自动重发' }
+```
+
+该入口只启动 `pcb-reader`。清单板、原理图页、PCB 文档和板名分别校验。渲染器参数 `board_uuid` 沿用 PCB 接口约定，值为 PCB 文档 UUID。先等待工程树并核对归属，再打开一次文档，确认活动标签、工程和 PCB。逐器件调用 `getAllPinsByPrimitiveId`，核对父 ID，保留焊盘图元 ID、编号及 `getState_Net()` 原值。无网络字段或读取失败则停止。空字符串原样计数。最多 4096 个器件、每器件 4096 个焊盘、合计 65536 个焊盘，回传帧上限 1 MiB，受总时间限制。
+
+私有 `pcb-reader/probe-result.json` 的 `host_observation.editor.handshake.payload.pads` 保存明细。进程退出后复核完整文件，按器件 ID、唯一位号声明与封存 PCB 的活动记录核对。逐个检验观测到的 ID 组合规律，即宿主焊盘 ID 等于器件 ID 拼接局部焊盘 ID，并同时核对编号和原始网名。任一遗漏、多出、重用或冲突都会停止。组合规律只用于此次逐项比较，不作为通用厂商保证。每次运行的 `coordinator-result.json` 单独记录结果和工程门禁。
+
+`pcb-readback-candidate` 只表示当前 PCB 范围内全部已解析声明与宿主返回值一一对应。读取不保存、不修改选区、不重新导出 ENET。先前 ENET 与本次回读分属不同运行，清单相同不能证明来自同一原子修订。

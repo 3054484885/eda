@@ -10,6 +10,8 @@ import {sealCompleteE5Snapshot,verifyE5Snapshot,copyVerifiedE5Snapshot,type Snap
 import {writeE5WriterFinalInventory} from './e5-writer-final-inventory.js';
 import {runOwnedE5HostChild} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256,PATH_NAMES,validateOwnedE5WriterRequest,observeOwnedProjectFiles} from './owned-host-probe.cjs';
+import {validatePcbPadNets,comparePcbPadNets} from './pcb-pad-nets.cjs';
+import {observeProjectReadOnly} from './source-project.js';
 
 export interface OwnedE5CoordinatorRequest {
   schema_version: 1; kind: 'owned-e5-coordinator-request'; source_root: string; output_root: string;
@@ -70,13 +72,24 @@ export function verifyE5CoordinatorProjectFiles(host:unknown,before:Map<string,B
 }
 
 export async function runOwnedE5Coordinator(rawRequest:unknown) {
+  return coordinate(rawRequest);
+}
+
+/** Separate entry point. Never fall back to writer if the seal or scope is missing. */
+export async function runSealedPcbReader(rawRequest:unknown,pcbUuid:string,inventorySha:string) {
+  if(typeof pcbUuid!=='string'||!/^[a-f0-9]{16,64}$/u.test(pcbUuid)||!fullHex(inventorySha))
+    throw Error('Explicit PCB and saved inventory required');
+  return coordinate(rawRequest,{pcbUuid,inventorySha});
+}
+
+async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:string}) {
   const request=validateOwnedE5CoordinatorRequest(rawRequest);
   await canonicalD(request.source_root,'directory');await canonicalD(request.runtime_root,'directory');await canonicalD(request.runner_path,'file');
   await canonicalD(path.dirname(request.output_root),'directory');
   // A fresh root prevents accidental replay or overwriting previous evidence.
   await fs.mkdir(request.output_root,{recursive:false});
   const deadline=Date.now()+request.timeout_ms;
-  const report:Record<string,any>={schema_version:1,kind:'owned-e5-coordinator-result',state:'blocked',engineering_gate:'blocked',
+  const report:Record<string,any>={schema_version:1,kind:pad?'sealed-pcb-reader-result':'owned-e5-coordinator-result',state:'blocked',engineering_gate:'blocked',
     engineering_verified:false,revision_authority:'unknown',evidence_trust:'direct-launch-byte-consistency-candidate',
     request,steps:[],blockers:['revision-authority-unavailable','complete-semantic-coverage-unverified','pin-net-pin-pad-drc-unverified']};
   const check=()=>{if(Date.now()>=deadline)throw Error('E5 coordinator deadline exhausted; outcome unknown; no replay');};
@@ -99,17 +112,15 @@ export async function runOwnedE5Coordinator(rawRequest:unknown) {
     const original=await inventory(request.source_root);
     if(!original.has(request.manifest_name)||[...original.keys()].filter(name=>name.toLowerCase().endsWith('.eprj3')).length!==1)throw Error('Exactly one requested manifest required');
     const sourceRows=rows(original);
+    if(pad && rowDigest(sourceRows)!==pad.inventorySha) throw Error('Initial PCB inventory mismatch');
     observeScopedPagePreflight(request.manifest_name,original,{board_uuid:request.board_uuid,page_uuid:request.page_uuid,inventory_sha256:rowDigest(sourceRows)});
-    const intakeRun=crypto.randomUUID();
-    const intake=await sealCompleteE5Snapshot({sourceProjectRoot:request.source_root,outputRoot:path.join(request.output_root,'intake-snapshot'),sourceRunId:intakeRun});
-    report.intake_snapshot=intake;step('intake-snapshot-sealed-candidate');
-
-    const launch=async(role:'writer'|'reader',sourceSeal:typeof intake)=>{
+    const launch=async(role:'writer'|'reader'|'pcb-reader',sourceSeal:Awaited<ReturnType<typeof sealCompleteE5Snapshot>>)=>{
       const runId=crypto.randomUUID(),runRoot=path.join(request.output_root,role);
       await fs.mkdir(runRoot);
       const copied=await copyVerifiedE5Snapshot({seal:sourceSeal,outputRoot:path.join(runRoot,'input')});
       const projectRoot=copied.project_root,before=await inventory(projectRoot),inputRows=rows(before),inputSha=rowDigest(inputRows);
-      const projectId=sha(projectRoot),mode=role==='writer'?'e5-writer':'project-export';
+      if(inputSha!==sourceSeal.inventory_sha256) throw Error('Launch input differs from sealed snapshot');
+      const projectId=sha(projectRoot),mode=role==='writer'?'e5-writer':role==='pcb-reader'?'pcb-pad-nets-readonly':'project-export';
       observeScopedPagePreflight(request.manifest_name,before,{board_uuid:request.board_uuid,page_uuid:request.page_uuid,inventory_sha256:inputSha});
       const env:NodeJS.ProcessEnv={};
       for(const key of ['SystemRoot','WINDIR','PATH','PATHEXT','COMSPEC','SystemDrive','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','OS'])
@@ -128,6 +139,8 @@ export async function runOwnedE5Coordinator(rawRequest:unknown) {
         env.EDA_OWNED_E5_WRITER_REQUEST=path.join(runRoot,'e5-writer-request.json');
         await writeJson(env.EDA_OWNED_E5_WRITER_REQUEST,writerInput);
         env.EDA_OWNED_E5_WRITER_REQUEST_SHA256=sha(await fs.readFile(env.EDA_OWNED_E5_WRITER_REQUEST));
+      }else if(role==='pcb-reader'){
+        env.EDA_OWNED_PAD_PCB_UUID=pad!.pcbUuid;
       }else{
         env.EDA_OWNED_PROJECT_REQUEST=path.join(runRoot,'archive-request.json');
         await writeJson(env.EDA_OWNED_PROJECT_REQUEST,{schema_version:1,kind:'owned-project-export-request',archiveOnly:true,captureEnet:true,
@@ -138,6 +151,7 @@ export async function runOwnedE5Coordinator(rawRequest:unknown) {
         exe,
         project_uuid:projectId,board_uuid:request.board_uuid,page_uuid:request.page_uuid,inventory_sha256:inputSha,
         source_snapshot_id:sourceSeal.snapshot_id,source_root_sha256:sourceSeal.root_sha256,mode,executable_sha256:request.executable_sha256,
+        ...(pad?{pcb_uuid:pad.pcbUuid}:{}),
         ...(writerInput?{e5_writer_request:{relative_path:'e5-writer-request.json',request:writerInput,sha256:env.EDA_OWNED_E5_WRITER_REQUEST_SHA256,
           bytes:(await fs.stat(env.EDA_OWNED_E5_WRITER_REQUEST!)).size}}:{})};
       await writeJson(path.join(runRoot,'launch-request.json'),launchRequest);step(role+'-launch-request-written');
@@ -181,6 +195,16 @@ export async function runOwnedE5Coordinator(rawRequest:unknown) {
           project_bytes_unchanged:external.project_bytes_unchanged,before_evidence_id:editor.e5_tab_baseline?.census?.evidence_id,
           after_evidence_id:tab.evidence_id,engineering_verified:false,process_tree_exit:'external-observation-required',snapshot_seal:'not-run',
           fresh_process_verified:false,writer_final_inventory:'final-project-inventory.json'});
+      }else if(role==='pcb-reader'){
+        const editor=host.host_observation?.editor;
+        if(host.design_write!=='not-run'||host.project_bytes_unchanged!==true||host.pad_pcb_preflight?.pcb_uuid!==pad!.pcbUuid||
+          editor?.ui_scope!==mode||editor.window_destroyed!==true||editor.design_write!=='not-run'||inputSha!==pad!.inventorySha)
+          throw Error('PCB reader scope mismatch');
+        const pads=validatePcbPadNets(editor.handshake?.payload?.pads,{project_uuid:projectId,board_uuid:pad!.pcbUuid,
+          board_title:host.scoped_page_preflight.selected.board_title});
+        report.pcb_observation={pcb_uuid:pad!.pcbUuid,components:pads.components.length,
+          pads:pads.components.reduce((n,c)=>n+c.pads.length,0),inventory_sha256:inputSha,readback_sha256:sha(json(pads)),
+          coverage:'host-returned-only',atomic_snapshot:false,engineering_verified:false};
       }else{
         if(host.design_write!=='not-run'||host.project_bytes_unchanged!==true)throw Error('Reader must remain read-only');
         const exported=host.host_observation?.editor?.handshake?.payload?.project_export;
@@ -206,6 +230,27 @@ export async function runOwnedE5Coordinator(rawRequest:unknown) {
       step(role+'-exited-and-bytes-compared-candidate');
       return {runId,projectRoot,host,result,after,inputSha};
     };
+    if(pad){
+      const seal_path=path.join(path.dirname(request.source_root),'snapshot-seal.json');
+      const raw=await readJson(seal_path);
+      if(!object(raw)||raw.project_root!=='project'||path.basename(request.source_root)!=='project'||
+        raw.inventory_sha256!==pad.inventorySha||raw.project_manifest!==request.manifest_name)
+        throw Error('Saved snapshot identity mismatch');
+      const seal={...raw,project_root:request.source_root,seal_path} as Awaited<ReturnType<typeof sealCompleteE5Snapshot>>;
+      await verifyE5Snapshot(seal);
+      const matches=observeProjectReadOnly(request.manifest_name,original).bindings.filter(b=>b.doc_type==='PCB'&&b.uuid===pad.pcbUuid);
+      if(matches.length!==1||matches[0]!.board!==request.board_uuid)throw Error('Saved PCB board mismatch');
+      const views=matches[0]!.observation.views.filter(v=>v.uuid===pad.pcbUuid&&v.doc_type==='PCB');
+      if(views.length!==1) throw Error('Saved PCB source view missing or ambiguous');
+      const result=await launch('pcb-reader',seal);
+      report.declaration_comparison=comparePcbPadNets(result.host.host_observation.editor.handshake.payload.pads,views[0]!);
+      await verifyE5Snapshot(seal);
+      if(json(await readJson(seal_path))!==json(raw))throw Error('Saved seal changed');
+      step('sealed-pcb-reader-observed');report.state='pcb-readback-candidate';
+      return report;
+    }
+    const intake=await sealCompleteE5Snapshot({sourceProjectRoot:request.source_root,outputRoot:path.join(request.output_root,'intake-snapshot'),sourceRunId:crypto.randomUUID()});
+    report.intake_snapshot=intake;step('intake-snapshot-sealed-candidate');
     const writer=await launch('writer',intake);
     if(json(rows(await inventory(request.source_root)))!==json(sourceRows))throw Error('Original project changed during writer');
     check();const saved=await sealCompleteE5Snapshot({sourceProjectRoot:writer.projectRoot,outputRoot:path.join(request.output_root,'saved-snapshot'),sourceRunId:writer.runId});

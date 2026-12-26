@@ -4,6 +4,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import type {Host} from './owned-host-probe.cjs';
 import {buildOwnedE5SaveCloseCode, observeE5TabAbsence} from './owned-e5-save-close.cjs';
+import {capturePcbPadNets,validatePcbPadNets,type PadScope} from './pcb-pad-nets.cjs';
 import {captureScopedPinSelection} from './scoped-pin-selection.cjs';
 import {observeOwnedEnetContextSequence, readOwnedPage, type OwnedPageRequest} from './owned-page-read.cjs';
 import {verifyScopedMultiunitSample} from './scoped-multiunit-match.cjs';
@@ -320,7 +321,10 @@ export async function invokeReadOnlyHandshake(
   scopeControlPages?: readonly OwnedPageRequest[],
   e5ContextOnly = false,
   e5Writer?: {projectId: string; pageUuid: string; tabId: string},
+  padScope?: PadScope,
 ): Promise<Record<string, unknown>> {
+  if(padScope && (page || libraryRequest!==undefined || projectExportRequest!==undefined || pinSelection || scopeControlPages || e5ContextOnly || e5Writer))
+    throw Error('PCB pad readback requires a dedicated handshake');
   if (libraryRequest !== undefined && !page) throw Error('Library export requires explicit page');
   if (projectExportRequest !== undefined && !page) throw Error('Project export requires explicit page');
   if (libraryRequest !== undefined && projectExportRequest !== undefined) throw Error('Library and project export are mutually exclusive');
@@ -334,8 +338,8 @@ export async function invokeReadOnlyHandshake(
   }
   const exportRequest = libraryRequest === undefined ? undefined : validateLibraryExportRequest(libraryRequest, page!);
   const archiveRequest = projectExportRequest === undefined ? undefined : validateProjectExportRequest(projectExportRequest, page!);
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (scopeControlPages !== undefined || archiveRequest?.captureEnet === true ? 30000 : 10000)) throw new Error('Invalid handshake timeout');
-  const frameLimit = pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0) + (archiveRequest.captureEnet === true ? 1048576 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (padScope || scopeControlPages !== undefined || archiveRequest?.captureEnet === true ? 30000 : 10000)) throw new Error('Invalid handshake timeout');
+  const frameLimit = padScope ? 1048576 : pinSelection ? 512 * 1024 : exportRequest ? 8 * 1048576 : archiveRequest ? Math.max(1048576, (archiveRequest.maxBytes + (archiveRequest.capturePageSource === true ? 524288 : 0) + (archiveRequest.captureEnet === true ? 1048576 : 0)) * 2) : page?.board_uuid ? 8 * 1048576 : page ? 1048576 : 65536;
   if (e5Writer && (page || libraryRequest || projectExportRequest || pinSelection || scopeControlPages || e5ContextOnly || timeoutMs < 1000))
     throw Error('E5 writer requires a dedicated invocation and sufficient budget');
   const invocationId = crypto.randomUUID();
@@ -406,8 +410,9 @@ export async function invokeReadOnlyHandshake(
       : page?.source_identity ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,{},(' + verifyScopedMultiunitSample.toString() + '));'
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + (e5ContextOnly ? '{archiveContextOnly:true}' : '{}') + ');' : e5Writer
         ? 'const writer=await(async()=>{'+buildOwnedE5SaveCloseCode(e5Writer, timeoutMs-250)+'})();return {...(()=>{'+READ_ONLY_CODE+'})(),writer};'
+        : padScope ? 'const pads=await ('+capturePcbPadNets.toString()+')(eda,__CLI__.args,('+validatePcbPadNets.toString()+'));return {...(()=>{'+READ_ONLY_CODE+'})(),pads};'
         : READ_ONLY_CODE;
-    const expression = build({code, args: scopeControlPages ?? pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
+    const expression = build({code, args: padScope ?? scopeControlPages ?? pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
     const ack = await Promise.race([
       contents.executeJavaScript(expression),
       deadline,
@@ -505,6 +510,7 @@ export async function invokeReadOnlyHandshake(
         });
       }
     } else payload = validateReadOnlyFrame(value, sessionId, invocationId);
+    if(padScope) validatePcbPadNets(payload.pads,padScope);
     return {ack, frame: value, payload, scope: e5Writer ? 'e5-writer-invocation' : 'read-only-handshake', design_write: e5Writer ? 'unknown' : 'not-run',
       ...(pinSelection ? {renderer_diagnostics: rendererDiagnostics} : {})};
   } finally {
@@ -573,7 +579,7 @@ export async function observeOwnedPcbTransport(
 
 export async function observeOwnedPcbProjectApis(
   ipc: Ipc, contents: Pick<Contents, 'id' | 'executeJavaScript'>, build: (input: Record<string, unknown>) => string,
-  sessionId: string, request: OwnedPinSelectionRequest, deadline: number,
+  sessionId: string, request: Omit<OwnedPinSelectionRequest,'cases'>, deadline: number,
   record: (step: string, detail: unknown) => void,
 ): Promise<void> {
   const project = JSON.stringify(request.project_uuid), pcb = JSON.stringify(request.board_uuid), title = JSON.stringify(request.board_title);
@@ -762,7 +768,11 @@ export async function observeOwnedPcbDocumentApis(
 
 export async function probeOwnedEditor(root: string, genericHost: Host, runtime?: EditorRuntime,
   page?: OwnedPageRequest & {manifest:string}, assemblyRequest?: unknown, libraryRequest?: unknown, projectExportRequest?: unknown, projectImport?: {request: PreparedProjectImport; onResult: (invocation: Awaited<ReturnType<typeof invokeOwnedProjectImport>>) => void}, pinSelection?: OwnedPinSelectionRequest & {manifest:string},
-  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false, e5SaveClose = false, originalRequest?:Readonly<OriginalReadonlyRequest>): Promise<Record<string, unknown>> {
+  scopeControlPages?: readonly OwnedPageRequest[], projectTreeControl?: ProjectTreeControl, e5TabReadOnly = false, e5SaveClose = false, originalRequest?:Readonly<OriginalReadonlyRequest>, padPcbUuid?:string): Promise<Record<string, unknown>> {
+  if(padPcbUuid!==undefined && (!/^[a-f0-9]{16,64}$/u.test(padPcbUuid) || !page?.board_uuid || !pinText(page.board_title,512) ||
+      originalRequest || assemblyRequest!==undefined || libraryRequest!==undefined || projectExportRequest!==undefined || projectImport ||
+      pinSelection || scopeControlPages || projectTreeControl || e5TabReadOnly || e5SaveClose || page.source_identity))
+    throw Error('PCB pad readback requires a dedicated scoped session');
   if(originalRequest&&(!page||assemblyRequest||libraryRequest||projectExportRequest||projectImport||pinSelection||scopeControlPages||projectTreeControl||e5TabReadOnly||e5SaveClose))throw Error('Original source requires a dedicated read-only route');
   if (e5TabReadOnly && (!page || assemblyRequest !== undefined || libraryRequest !== undefined || projectExportRequest !== undefined || projectImport || pinSelection || scopeControlPages || projectTreeControl))
     throw Error('E5 tab census requires a dedicated owned schematic page');
@@ -933,7 +943,13 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     }
     if (projectTreeControl !== undefined)
       await observeOwnedEnetProjectApis(ipcMain, wc, input => host.buildRunExpression(input), sessionId, scopeControlPages!, deadline, record, projectTreeControl);
-    if (assemblyRequest === undefined) {
+    if (padPcbUuid!==undefined) {
+      const scope={project_uuid:page!.project_uuid,board_uuid:padPcbUuid,board_title:page!.board_title!};
+      await observeOwnedPcbProjectApis(ipcMain,wc,input=>host.buildRunExpression(input),sessionId,scope,deadline,record);
+      record('pcb-pad-nets-dispatching');
+      report.handshake=await invokeReadOnlyHandshake(ipcMain,wc,input=>host.buildRunExpression(input),sessionId,
+        Math.min(30000,deadline-Date.now()),undefined,undefined,undefined,undefined,undefined,undefined,undefined,false,undefined,scope);
+    } else if (assemblyRequest === undefined) {
       const handshakeBudget = Math.min(scopeControlPages !== undefined || captureEnet ? 30000 : 10000, deadline - Date.now());
       if (handshakeBudget < 1) throw new Error('Owned editor total budget exhausted before handshake');
       report.handshake = await invokeReadOnlyHandshake(ipcMain, wc, input => host.buildRunExpression(input), sessionId, handshakeBudget, page, libraryRequest, projectExportRequest, pinSelection ? {board_uuid:pinSelection.board_uuid,project_uuid:pinSelection.project_uuid,cases:pinSelection.cases,board_title:pinSelection.board_title!} : undefined,
@@ -1011,7 +1027,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
     if (new URL(wc.getURL()).origin !== parsed.origin) throw new Error('Editor navigated outside owned origin');
     fs.writeFileSync(path.join(root, 'editor.png'), (await bounded(wc.capturePage(), 'Editor screenshot')).toPNG(), {flag: 'wx'});
     record('start-page-observed');
-    report.ui_scope = page ? 'existing-schematic-page' : 'start-page-only';
+    report.ui_scope = padPcbUuid ? 'pcb-pad-nets-readonly' : page ? 'existing-schematic-page' : 'start-page-only';
     return report;
   } catch (error) {
     report.error = error instanceof Error ? {name: error.name, message: error.message} : {message: String(error)};

@@ -317,7 +317,16 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  if (!['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline','original-source-readonly-v1'].includes(mode)) throw new Error('Unsupported probe mode');
+  const padRead=mode==='pcb-pad-nets-readonly';
+  if (!padRead && !['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline','original-source-readonly-v1'].includes(mode)) throw new Error('Unsupported probe mode');
+  const padPcbUuid=process.env.EDA_OWNED_PAD_PCB_UUID;
+  if(padRead){
+    const allowed=new Set(['EDA_OWNED_PROBE_ROOT','EDA_OWNED_PROBE_MODE','EDA_OWNED_ENGINE','EDA_OWNED_PROBE_MODULE',
+      'EDA_OWNED_PROJECT_MANIFEST','EDA_OWNED_PROJECT_UUID','EDA_OWNED_BOARD_UUID','EDA_OWNED_PAGE_UUID',
+      'EDA_OWNED_PAD_PCB_UUID','EDA_OWNED_SUPERVISOR_RUN_ID','EDA_OWNED_SOURCE_INVENTORY_SHA256']);
+    if(!padPcbUuid || !/^[a-f0-9]{16,64}$/u.test(padPcbUuid) || !process.env.EDA_OWNED_SUPERVISOR_RUN_ID ||
+        Object.keys(process.env).some(k=>/^EDA_OWNED_/i.test(k)&&!allowed.has(k))) throw Error('Dedicated scoped PCB read required');
+  }else if(padPcbUuid!==undefined) throw Error('PCB readback only permitted in dedicated mode');
   let originalRequest:Readonly<OriginalReadonlyRequest>|undefined;
   if(mode==='original-source-readonly-v1'){
     const allowed=new Set(['EDA_OWNED_PROBE_ROOT','EDA_OWNED_PROBE_MODE','EDA_OWNED_ENGINE','EDA_OWNED_PROBE_MODULE','EDA_OWNED_ORIGINAL_REQUEST','EDA_OWNED_ORIGINAL_REQUEST_SHA256']);
@@ -336,10 +345,10 @@ export async function runOwnedHostProbe(): Promise<void> {
   const isProjectImport = mode === 'project-import-offline';
   const board_uuid=process.env.EDA_OWNED_BOARD_UUID, inventory_sha256=process.env.EDA_OWNED_SOURCE_INVENTORY_SHA256;
   if ((board_uuid!==undefined||inventory_sha256!==undefined) &&
-      ((mode!=='page-readonly'&&mode!=='e5-tab-readonly'&&!isE5Writer&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
+      ((!padRead&&mode!=='page-readonly'&&mode!=='e5-tab-readonly'&&!isE5Writer&&mode!=='project-export'&&!isPinSelection)||!board_uuid||!inventory_sha256||! /^[a-f0-9]{16,64}$/.test(board_uuid)||! /^[a-f0-9]{64}$/.test(inventory_sha256)))
     throw new Error('Scoped inventory and board are permitted together only in page-readonly, project-export or pcb-pin-selection');
   const supervisorRunId = process.env.EDA_OWNED_SUPERVISOR_RUN_ID;
-  if (supervisorRunId !== undefined && ((mode !== 'page-readonly' && mode !== 'e5-tab-readonly' && !isE5Writer && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
+  if (supervisorRunId !== undefined && ((!padRead && mode !== 'page-readonly' && mode !== 'e5-tab-readonly' && !isE5Writer && mode !== 'project-export') || !board_uuid || !inventory_sha256 || !/^[a-z0-9-]{1,128}$/.test(supervisorRunId)))
     throw Error('Supervisor identity requires a bounded, pinned scoped page read');
   const saveClose = process.env.EDA_OWNED_E5_SAVE_CLOSE;
   if (saveClose !== undefined && (saveClose !== '1' || mode !== 'e5-tab-readonly' || !supervisorRunId))
@@ -388,7 +397,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   let beforeFiles: Map<string, Buffer> | undefined;
   let projectInventory: typeof import('./project-inventory.js') | undefined;
   if(originalRequest)page={manifest:originalRequest.project_path,project_uuid:originalRequest.project_uuid,page_uuid:originalRequest.page_uuid,board_uuid:originalRequest.board_uuid};
-  if (mode === 'e5-tab-readonly' || isE5Writer || mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
+  if (padRead || mode === 'e5-tab-readonly' || isE5Writer || mode === 'page-readonly' || mode === 'module-assembly' || mode === 'library-export' || mode === 'project-export') {
     const manifest = assertContained(root, process.env.EDA_OWNED_PROJECT_MANIFEST);
     const inputRoot = assertContained(root, path.join(root, 'input'));
     assertContained(inputRoot, manifest);
@@ -521,6 +530,12 @@ export async function runOwnedHostProbe(): Promise<void> {
         page.board_title=preflight.selected.board_title;
         page.schematic_uuid=preflight.selected.schematic_uuid;
         progress('scoped-page-source-preflight-returned');
+        if(padRead){
+          const {observeProjectReadOnly}=await import('./source-project.js');
+          const matches=observeProjectReadOnly(path.basename(page.manifest),beforeFiles).bindings.filter(b=>b.doc_type==='PCB'&&b.uuid===padPcbUuid);
+          if(matches.length!==1 || matches[0]!.board!==board_uuid) throw Error('PCB readback board mismatch');
+          report.pad_pcb_preflight={pcb_uuid:padPcbUuid,path:matches[0]!.path,sha256:matches[0]!.observation.source.sha256};
+        }
         if (scopeControl) {
           const second = diagnostic?.second??observeScopedPagePreflight(path.basename(page.manifest), beforeFiles,
             {board_uuid:secondBoard!, page_uuid:secondPage!, inventory_sha256});
@@ -580,7 +595,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose,originalRequest)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose,originalRequest,padPcbUuid)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;
@@ -624,7 +639,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.owned_host_session_id = ownedHostSessionId;
       report.e5_writer_lifecycle = {state: 'tab-closed-process-exit-pending', engineering_verified: false,
         fresh_process_verified: false, process_tree_exit: 'external-observation-required', snapshot_seal: 'not-run'};
-    } else if (mode === 'e5-tab-readonly' && supervisorRunId !== undefined) {
+    } else if ((padRead || mode === 'e5-tab-readonly') && supervisorRunId !== undefined) {
       if (!ownedHostSessionId || report.project_bytes_unchanged !== true) throw Error('E5 tab baseline requires unchanged full project inventory');
       report.supervisor_run_id = supervisorRunId;
       report.owned_host_session_id = ownedHostSessionId;
