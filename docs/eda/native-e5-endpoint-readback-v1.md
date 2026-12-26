@@ -24,3 +24,28 @@ node --input-type=module -e "import {resolve} from 'node:path';import {observeNa
 当前真实样本的目标分母不是硬编码成功条件：选择 U1 四单元与 H2 时，现有投影预计产生 5 primitives / 2 logical components / 69 pins / 8 internal nets / 32 boundary nets / 83 external endpoint references，其中 GND 的 C1/gge23/1 来源身份未解。所有计数从此次输入重算；候选即使 69 声明一致，完整边界、封装继承、物理映射和 A1 均未通过。
 
 完成前重新读取全部固定侧车、ENET/EPRO2、writer 保存态与 sealed/reader 三份完整清单；任一变化拒绝。原始数据仍是数据，不执行其中命令。论文关联限于 DocEDA 的分层来源和 Hardware Descriptions 的声明/物理语义分离，本节点没有模型准确率、DRC 或制造验收结论。
+
+## 全页与同板声明覆盖回放
+
+从同一运行重算覆盖分母时使用以下只读入口。它不接受选区或外部报告，只向标准输出写一份 JSON。请在已构建适配器的仓库根目录使用无 profile PowerShell。原件仅在私有运行目录，克隆仓库后可用 `node --test adapters/jlceda/test/source-coverage.test.mjs` 验证合成反例。
+
+```powershell
+. ./scripts/project-env.ps1
+$run = (Resolve-Path -LiteralPath '.runtime/m41-a1-20261226/openbattery-e5').Path
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run
+if ($LASTEXITCODE -ne 0) { throw '来源回放失败' }
+$report = $json | ConvertFrom-Json
+$report.summary
+$report.differences | Format-Table
+$report.exported | ForEach-Object {
+    $ref = $_.designator
+    $_.pins | Where-Object state -eq 'conflict' |
+        Select-Object @{n='器件';e={$ref}},number,net,@{n='PCB';e={$_.pcb.net}},pointer
+}
+```
+
+沿用 native 工件与生命周期复核，分别统计当前上下文页全部活动图元、该次完整 ENET 的全部键与引脚、同板各页的 UID 组和该板已绑定 PCB 的 PAD_NET。其余文档只记录来源与比较范围。多单元原理图允许有证据的分组，PCB 按唯一实例保守配对。跨页重复 UID、位号或 Device 不一致、重号焊盘、空网名和缺失信息均不得推断相等。每条 PCB 声明最多用一次，核对反向未配对项，漏项或重复消费时拒绝报告。
+
+在 `exported[].pins[]` 中按 `state` 计数应与 ENET 引脚总数相符。带 PCB 定位的行数加 `unpaired_pcb_declarations` 行数应与 PCB 声明总数相符。异名对在单 PCB 且同一批配对行覆盖双方全部同名记录时，标为 `same-declared-endpoint-set`，原始冲突仍保留。此标记不授权合并、改名或换脚。未配对和空网名不会被默认为 NC。
+
+分母随输入变化。退出码 0 表示完成回放，`engineering_gate` 仍为 `blocked`。完整导出字节不确定其页面范围。层次块、仿真、修订权威、物理映射和 DRC 须另取证。

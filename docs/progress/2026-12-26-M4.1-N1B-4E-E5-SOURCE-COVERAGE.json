@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E5-SOURCE-COVERAGE",
+  "title": "上下文页、整份网表与同板 PCB 双向覆盖复核",
+  "scope": "A1 的 E2/E5 补证与 E6 复核。离线消费已有 OpenBattery 1.9.3、RA6E2 两份 native 记录，新增宿主运行 0，目标写入 0。以下先统计 OpenBattery，两份样本分列。",
+  "work_completed": [
+    "新增只读 CLI，共用原有生命周期、原始帧和全清单复核。不接受选区，单次 ENET 解析保留所有导出键、空网名和反向未配对声明。结果仅写标准输出，原始侧车不变。",
+    "OpenBattery 1 张上下文页共 125 个活动图元、312 条符号脚记录。57 个图元与导出身份和脚集对应，4 个符号身份冲突，64 个无明确身份。ENET 有 61 个键、64 条非空名称网络、248 个脚，其中空网名 10 个，4 个脚无法关联到确定的页身份。",
+    "同板 1 张 PCB、67 个器件、279 条 PAD_NET，其中 11 条空网名。仅 PCB 侧 10 个 UID 组，仅原理图侧 4 个，另有 3 组位号不同、3 个编号涉及多焊盘。"
+  ],
+  "problems": [
+    "原来 3 条网络的 28 个端点不能代表整份导出。248 个脚中，同名 200、异名 18、至少一侧空白 11、板级身份未决 12、编号未决 3、页身份未决 4。消费 229 条 PCB 声明，余 50 条未配对。",
+    "18 个异名脚构成 11 对名称，其中 6 对共 12 脚的已声明端点集合一致。另 5 对共 6 脚涉及 F1、U6、U7、R7，端点不同或证据不足。U6 的 1、2 号脚两侧名称对调，原因未证实。",
+    "OpenBattery 以 SCH_PAGE / PCB 实例行号回查 F1 4151/5953、U6 4096/6215、U7 3985/6231、R7 4050/6056。在实例 data、attrs、独立 ATTR、可见首条设备 META 及其 attributes、网表器件与脚 props 的键名中未见 pinMap 或 pinSwap（含子串，不区分大小写）。不推断未换脚。"
+  ],
+  "solutions": [
+    "只有唯一同板实例、位号和设备一致、同号唯一焊盘及模板定位一致时才比较声明。对异名网络核对双方端点总数和一一配对数，保留冲突，不推断重命名、引脚交换或铜箔连通。",
+    "测试首次将来源身份只放入内嵌属性，既有严格解析器拒绝。改用独立属性行修正合成输入，保留原门禁。未配对、空名和无身份图元均保留。"
+  ],
+  "validation": [
+    "TypeScript 编译后全套 1333/1333 通过，含新增 5 项。覆盖导出独有键、反向多余焊盘、重号、空网名、符号冲突、位号差异、错板、ENET 字节变化、孤立声明与缺少原始运行。Python 全套 814 项中 811 通过，2 项因符号链接不可用、1 项因缺少 ngspice47 跳过。",
+    "两份私有运行各执行新 CLI 两次，同样本两次输出逐字节一致，脚与焊盘分母分别闭合。旧接口两份 JSON 分别与历史记录深比较一致。OpenBattery 输出 458364 字节，SHA-256 ce9a4c5c4066e19b3a5c0940f7576a8225ceb7e29374f036a7632c531ede1de0。",
+    "RA6E2 对照输出 281131 字节，SHA-256 8292ea78ff250c14eb9961672faca54e7d095491dfa880db3fef59c362bb1509。173 脚中同名 76、空白 2、板级多实例等未决 49、封装未决 28、编号未决 16、页身份未决 2。175 条 PCB 声明余 97 条未配对。",
+    "QA 子代理只读复核 OpenBattery 分母与测试日志。清理 .runtime/eext-intake 与 .runtime/eext-online-probe 本轮重建的 4 个文件共 99935 字节，两包均与 distributions 同摘要。保留两份测试日志、当前构建及唯一私有运行，OpenBattery 仍有 134 个文件。"
+  ],
+  "research_basis": [
+    "DocEDA 对应页、符号、焊盘和导出指针分层回链。Hardware Descriptions 对应区分身份、声明和实物。按 BEIR 评测范围原则单列两份已知样本，未做模型或盲测实验。"
+  ],
+  "remaining_limits": [
+    "A1 仍 blocked。两份记录均无独立修订权威，导出对应页面范围、层次块和仿真范围未知，物理 pin-pad、DRC 和全工程正确性未验证。RA6E2 多单元板级保守未配对不推翻原专用定位器的局部结果。此节点未测试整机加速，未在浏览器或 LIMENGPC 上执行。"
+  ],
+  "next_goals": [
+    "优先取得 F1、U6、U7、R7 同一修订下的官方映射。补独立修订权威及导出范围后再评 A1。通过前不进入 B 或写入目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/scoped-multiunit-endpoints.ts",
+    "adapters/jlceda/src/source-coverage.ts",
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/test/source-coverage.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E6-OPENBATTERY.json",
+    ".runtime/m41-a1-20261226/coverage-typescript.log",
+    ".runtime/m41-a1-20261226/coverage-python.log",
+    ".runtime/m41-a1-20261226/openbattery-e5/reader/supervisor-result.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/reader/supervisor-result.json"
+  ]
+}

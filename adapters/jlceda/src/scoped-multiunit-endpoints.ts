@@ -18,6 +18,12 @@ const add = <T>(map: Map<string, T[]>, key: string, row: T) => {
 /** Project evidence already linked externally to a scoped host capture. This function cannot authenticate that link. */
 export function projectScopedMultiunitEndpoints(binding: ProjectDocumentBinding, rawEnet: Buffer,
   expectedProjectUuid: string, selectedPrimitiveIds?: readonly string[]) {
+  return projectWithExportGraph(binding,rawEnet,expectedProjectUuid,selectedPrimitiveIds).projection;
+}
+
+/** Keep reverse-only components and empty-net pins from the same parse for coverage consumers. */
+export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet: Buffer,
+  expectedProjectUuid: string, selectedPrimitiveIds?: readonly string[]) {
   if (!uuid(expectedProjectUuid) || !Buffer.isBuffer(rawEnet)) throw new Error('Expected host project identity and ENET bytes required');
   const text = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(rawEnet);
   if (text.startsWith('\uFEFF')) throw new Error('Raw host ENET must have no BOM');
@@ -166,7 +172,7 @@ export function projectScopedMultiunitEndpoints(binding: ProjectDocumentBinding,
       endpoints.some(p=>p.membership!=='selected') ? 'external-endpoints' : 'internal-interconnect';
     return {raw_name:n.name,state,endpoints,scope:'one-emitted-enet-export'};
   });
-  return {schema_version:1,kind:'jlceda-scoped-source-endpoint-projection',
+  const projection = {schema_version:1,kind:'jlceda-scoped-source-endpoint-projection',
     scope:selectedPrimitiveIds===undefined?'page-census':'explicit-selection',
     source:{page_uuid:binding.uuid,board_uuid:binding.board,schematic_uuid:binding.parent,path:binding.path,sha256:binding.observation.source.sha256},
     export_source:{project_uuid:expectedProjectUuid,sha256:enet.source_sha256,bytes:rawEnet.length,scope:'project-export',design_wide_coverage:'unverified',profile:enet.profile_id},
@@ -174,4 +180,5 @@ export function projectScopedMultiunitEndpoints(binding: ProjectDocumentBinding,
       matched_selected_logical_count:selectedLogical.size,project_export_component_count:graph.components.length,
       selected_unresolved_primitive_count:selectedComponents.filter(c=>c.identity_state!=='matched-identity'||c.pin_coverage!=='exact').length},
     components,nets,engineering_verified:false,source_host_authentication:'external-precondition'} as const;
+  return {projection,graph};
 }

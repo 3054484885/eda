@@ -12,6 +12,7 @@ import {observeProjectReadOnly} from './source-project.js';
 import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
 import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
 import {observeCorrespondence} from './source-correspondence.js';
+import {observeSourceCoverage} from './source-coverage.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
 
@@ -199,8 +200,10 @@ export function compareNativeE5PinDeclarations(projection:Projection,locators:Re
     physical_mapping:'not-verified',engineering_verified:false};
 }
 
-export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown) {
-  const ids=validateNativeE5PrimitiveIds(requestedIds),run=await canonicalDirectory(requestedRun);
+type Project=ReturnType<typeof observeProjectReadOnly>;
+type Capture={project:Project;binding:Project['bindings'][number];enet:Buffer;projectId:string;digest:string;files:Map<string,Buffer>};
+async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture)=>T) {
+  const run=await canonicalDirectory(requestedRun);
   const captured=new Map<string,Awaited<ReturnType<typeof readSourceInput>>>(),data=new Map<string,Json>();
   const capture=async(relative:string)=>{
     const requested=path.join(run,...relative.split('/')),stat=await fs.lstat(requested);
@@ -226,25 +229,33 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
   const artifact=verifyNativeE5ReaderFrame(data.get('reader/probe-result.json'),reader,data.get('reader/archive-request.json'),archive,enet);
   const files=await inventory(savedRoot),readerFiles=await inventory(readerRoot),actualRows=sourceRows(files);
   requireThat(equalFiles(files,readerFiles)&&isDeepStrictEqual(actualRows,seal.inventory)&&hash(JSON.stringify(actualRows))===seal.root_sha256,'saved/reader complete inventory mismatch');
-  const project=observeProjectReadOnly(seal.project_manifest,files),bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
+  const project=observeProjectReadOnly(seal.project_manifest,files,{project_uuid:reader.project_uuid,enet:{path:'reader/project-netlist.enet',bytes:enet}});
+  const bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
   requireThat(bindings.length===1,'unique reader source page binding missing');
-  const projection=projectScopedMultiunitEndpoints(bindings[0]!,enet,reader.project_uuid,ids);
-  const isBattery=seal.root_sha256===battery.digest;
-  if(isBattery)requireThat(reader.board_uuid===battery.board&&reader.page_uuid===battery.page&&ids.length===2&&
-    ids.includes('e1599')&&ids.includes('e1651'),'unexpected OpenBattery scope');
-  const observed=isBattery?compareBatteryEndpoints(projection,observeCorrespondence(project,'scoped-readonly')):null;
-  const declarations=compareNativeE5PinDeclarations(projection,observed??observeRa6e2PinLocatorCandidates(files));
-  const doc=bindings[0]!.observation.documents.find(document=>document.uuid===reader.page_uuid)!;
-  const controls=projection.components.filter(component=>component.selected).map(component=>{
-    const atom=doc.atoms.find(atom=>!atom.deleted&&atom.type==='COMPONENT'&&atom.id===component.primitive_id)!;
-    return {primitive_id:component.primitive_id,source:component.source,fields:['pinMap','pinSwap','pinSwapInfo'].map(key=>({key,
-      state:Object.hasOwn(atom.data??{},key)?'reported-uninterpreted':'not-present',value:atom.data?.[key]??null,meaning:'unknown'}))};
-  });
+  const observation=observe({project,binding:bindings[0]!,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files});
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
   const [savedAfter,readerAfter]=await Promise.all([inventory(savedRoot),inventory(readerRoot)]);
   requireThat(equalFiles(files,savedAfter)&&equalFiles(readerFiles,readerAfter),'source snapshot changed during endpoint observation');
   requireThat(isDeepStrictEqual(lifecycleCandidate(run),lifecycle),'lifecycle evidence changed during observation');
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
+  const provenance={run_root:run,reader_run_id:reader.supervisor_run_id,reader_project_uuid:reader.project_uuid,saved_snapshot_id:seal.snapshot_id,
+    saved_inventory_sha256:seal.inventory_sha256};
+  const verification={lifecycle_verification_scope:'existing-v2-candidate-consistency',
+    file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))};
+  return {observation,provenance,verification,lifecycle,artifact};
+}
+
+export async function observeNativeE5Coverage(requestedRun:string) {
+  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    ({project,binding,enet,projectId})=>observeSourceCoverage(project,binding.board,binding.uuid,enet,projectId));
+  return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
+}
+
+export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown) {
+  const ids=validateNativeE5PrimitiveIds(requestedIds);
+  const {observation:{projection,observed,declarations,controls,isBattery},provenance:origin,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    capture=>selectedReadback(capture,ids));
+  const provenance={...origin,selected_primitive_ids:ids,...verification};
   const blockers=['source-export-revision-unverified','design-wide-coverage-unverified','physical-pin-pad-not-verified','pin-controls-meaning-unknown','drc-not-run'];
   if(declarations.summary.unresolved_external_endpoint_references)blockers.push('unresolved-external-source-endpoints');
   if(observed&&observed.comparison.state!=='equal-source-declarations')blockers.push('touched-net-declaration-conflict-or-unknown');
@@ -253,12 +264,26 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
     blockers.push('selected-pin-declaration-conflict-or-unknown');
   return {schema_version:1,kind:'native-e5-source-endpoint-readback',state:'candidate',engineering_gate:'blocked',engineering_verified:false,
     producer_authenticated:false,revision_authority:'unknown',scope:'one-emitted-enet-export',design_wide_coverage:'unverified',
-    provenance:{run_root:run,reader_run_id:reader.supervisor_run_id,reader_project_uuid:reader.project_uuid,saved_snapshot_id:seal.snapshot_id,
-      saved_inventory_sha256:seal.inventory_sha256,selected_primitive_ids:ids,lifecycle_verification_scope:'existing-v2-candidate-consistency',
-      file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))},
+    provenance,
     lifecycle,artifact,projection,pin_pad_net_candidates:declarations,pin_controls:controls,blockers,
     ...(observed?{touched_net_comparison:observed.comparison}:{}),
     limitations:['Exact source numbers and equal net declarations do not prove native pin mapping, copper continuity, design-wide coverage, or engineering correctness.',
       (isBattery?'OpenBattery':'RA6E2')+' source adapter is frozen-fixture-specific; no target library or target EDA operation is authorized.',
       'Raw/normalized frames and local Job sidecars are consistency evidence, not independent producer authentication.']};
+}
+
+function selectedReadback({binding,project,enet,projectId,digest,files}:Capture,ids:readonly string[]) {
+  const projection=projectScopedMultiunitEndpoints(binding,enet,projectId,ids);
+  const isBattery=digest===battery.digest;
+  if(isBattery)requireThat(binding.board===battery.board&&binding.uuid===battery.page&&ids.length===2&&
+    ids.includes('e1599')&&ids.includes('e1651'),'unexpected OpenBattery scope');
+  const observed=isBattery?compareBatteryEndpoints(projection,observeCorrespondence(project,'scoped-readonly')):null;
+  const declarations=compareNativeE5PinDeclarations(projection,observed??observeRa6e2PinLocatorCandidates(files));
+  const doc=binding.observation.documents.find(document=>document.uuid===binding.uuid)!;
+  const controls=projection.components.filter(component=>component.selected).map(component=>{
+    const atom=doc.atoms.find(atom=>!atom.deleted&&atom.type==='COMPONENT'&&atom.id===component.primitive_id)!;
+    return {primitive_id:component.primitive_id,source:component.source,fields:['pinMap','pinSwap','pinSwapInfo'].map(key=>({key,
+      state:Object.hasOwn(atom.data??{},key)?'reported-uninterpreted':'not-present',value:atom.data?.[key]??null,meaning:'unknown'}))};
+  });
+  return {projection,observed,declarations,controls,isBattery};
 }
