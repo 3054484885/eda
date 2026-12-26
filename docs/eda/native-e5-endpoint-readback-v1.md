@@ -23,6 +23,23 @@ if ($LASTEXITCODE) { throw '边界统计失败' }
 
 固定 RA6E2 选区的摘要和分母见[节点记录](../progress/2026-12-27-M4.1-N1-BOUNDARY-CLAIMS.md)。异机仅有 Git 仓库时可用 `node --test adapters/jlceda/test/source-coverage.test.mjs` 跑构建后的合成测试，无法据此重放私有工程。
 
+## 核对选中单元的焊盘声明
+
+在持有完整 E5 记录的 D 盘开发树中使用无配置 PowerShell 7.3 以上版本。按上文构建，保留完整的多单元器件。以下命令仅显示分母、差异、单元及 rows 摘要。
+
+```powershell
+. ./scripts/project-env.ps1
+$run=(Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$ids='["e1135","e1173","e1286","e1348","e7442"]'
+$raw=node adapters/jlceda/build/native-e5-coverage-cli.js $run --selected-claims $ids
+if ($LASTEXITCODE) {throw 'Selected claims failed'}
+$raw | node -e "const r=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(r.summary);for(const c of r.rows)console.log(c.uid,c.footprint_state,c.issues,c.primitives.map(p=>[p.part_id,p.pins.length]));console.log(require('crypto').createHash('sha256').update(JSON.stringify(r.rows)).digest('hex'))"
+```
+
+按 `rows[].primitives[].pins[]` 查原始脚号、名称、ENET 指针、模板焊盘和 PAD_NET。位号、UID、Device、板清单或 PCB 与导出封装不一致时，查看 `issues` 和 `designator_owners`，不要采用候选配对。原理图跨页归属不唯一或单元缺失时停止。声明比较限定在选中的导出脚，未统计模板额外焊盘。
+
+`equal` 只计唯一同号模板焊盘及对应声明的非空网名完全一致。保留不同、空白、缺失、冲突、歧义和布局未解析状态。另查 `footprint_state` 与每个单元的直接属性。不能用相同网名、器件模板或 ENET 给缺失字段赋值，也不能由空网名推断 NC。旧端点回执已含逐脚候选，可按 ENET 指针交叉核对。本命令另查同板位号占用及局部焊盘 ID 反向冲突，不会更新原回执。
+
 ## 双网表回放
 
 在原机的 D 盘工作树使用无 profile PowerShell，按本页说明构建适配器。下面逐份回放 OpenBattery 的四次历史观测。只读原生保存回执及另一次顺序读取的网表，标准输出包含私有来源，请勿上传。

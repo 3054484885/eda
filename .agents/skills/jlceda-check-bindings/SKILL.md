@@ -52,4 +52,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 核对 source_record_id、source_sha256、来源角色和原文定位。厂商订购页、商城 SKU、历史工程分别记录，不能用同脚名手册抵消系列冲突。H2 的厂商与型号在历史网表中缺失。商城列出的品牌和型号只供候选搜索。对照 DEVICE META、原理图实例、PCB 实例和 ENET 的 Add into BOM，保留模板与实例差异。不能自动加入 BOM、推断采购意图或认定物理针序。
 
+## 桌面历史选区
+
+有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。
+
 交接时给出回执规范摘要、可用的网表文本摘要、位号及差异。相同 UUID 只代表这两个字段文本相同。标明宿主认证、共同修订、物理脚焊盘关系的证据缺口。即使全相符也不批准写入、替换封装或通过 M4.1-A1。

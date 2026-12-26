@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeSourceCoverage,focusSourceConflicts} from '../build/source-coverage.js';
-import {observeBoundaryClaims,observeFootprintClaims} from '../build/source-footprint-claims.js';
+import {observeBoundaryClaims,observeFootprintClaims,observeSelectedClaims} from '../build/source-footprint-claims.js';
 import {observeNativeE5Coverage,observeNativeE5WireTrace} from '../build/native-e5-endpoint-readback.js';
 import {prepareScopedPageContacts,prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {observeSourceContacts} from '../build/source-contacts.js';
@@ -17,26 +17,34 @@ const bytes=rows=>Buffer.from(rows.map(([a,b])=>JSON.stringify(a)+'||'+JSON.stri
 function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=false,other='',designator='R1',orphan=false,
   otherNets=[],secondBoard=false,peer=false,noSymbol=false,schMeta=footprint,pcbMeta,enetFootprint=footprint,
   pcbFootprint=footprint,padNumber='01',duplicateUid=false,noDeclaration=false,noSchFootprint=false,
-  alternateId='pad',alternatePad={num:'01'},conflictingPad=false}={}) {
+  multi=false,localPad='pad',pcbDevice=device,alternateId='pad',alternatePad={num:'01'},conflictingPad=false}={}) {
   const profile={boards:{[board]:{uuid:board}},schematics:{[sch]:{uuid:sch,name:'S',board}},
     sheets:{[page]:{uuid:page,schematic_uuid:sch,title:'P'}},pcbs:{[pcb]:{uuid:pcb,title:'Board',board,parent_uuid:''}},panels:{}};
   const props={'Unique ID':'link',Device:device,Symbol:symbol,Footprint:footprint,Designator:'R1'};
   const pin={number:'01',name:'P',net};
   const components={link:{props:{...props,Footprint:enetFootprint},pinInfoMap:{'01':pin}}};
+  if(multi)components.link.pinInfoMap['02']={number:'02',name:'Q',net:'second'};
   const peerProps={...props,'Unique ID':'peer',Designator:'R3'};
   if(peer)components.peer={props:peerProps,pinInfoMap:{'01':{...pin,net:pcbNet}}};
   if(other)components[other]={props:{'Unique ID':other,Designator:'R2'},pinInfoMap:{'01':pin}};
   const enet=Buffer.from(JSON.stringify({version:'2.0.0',projectId,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{},components}));
-  const instance=(id,uid)=>[row('COMPONENT',id,{attrs:uid==='peer'?peerProps:{...props,'Unique ID':uid,Designator:designator,Footprint:pcbFootprint}}),
-    ...(noDeclaration?[]:[row('PAD_NET',JSON.stringify(['PAD_NET',id,padNumber,'pad']),{padNet:pcbNet})])];
+  const instance=(id,uid)=>[row('COMPONENT',id,{attrs:uid==='peer'?peerProps:{...props,'Unique ID':uid,Designator:designator,Footprint:pcbFootprint,Device:pcbDevice}}),
+    ...(noDeclaration?[]:[row('PAD_NET',JSON.stringify(['PAD_NET',id,padNumber,localPad]),{padNet:pcbNet})]),
+    ...(multi?[row('PAD_NET',JSON.stringify(['PAD_NET',id,'02','other']),{padNet:'second'})]:[])];
   const title=row('META','META',{title:'R0603'});
   const second='9'.repeat(32);
   if(secondBoard)profile.pcbs[second]={uuid:second,title:'Other',board,parent_uuid:''};
   const files=new Map([['f.eprj3',Buffer.from(JSON.stringify({format:'folder',profile}))],
     ['sch/S/S.ecfg',bytes([head('SCH',sch),row('META','META',{board})])],
     ['sch/S/P.esch2',bytes([head('DEVICE',device),row('META','META',{attributes:{Symbol:wrongSymbol?device:symbol,Footprint:schMeta}}),
-      head('SYMBOL',symbol),row('PART','R',{}),row('PIN','pin',{partId:'R'}),attr('pin','Pin Number','01'),attr('pin','Pin Name','P'),
-      head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),...Object.entries(props)
+      head('SYMBOL',symbol),row('PART','R',{}),row('PIN','pin',{partId:'R'}),row('ATTR','pinPin Number',{partId:'R',parentId:'pin',key:'Pin Number',value:'01'}),
+      row('ATTR','pinPin Name',{partId:'R',parentId:'pin',key:'Pin Name',value:'P'}),
+      ...(multi?[row('PART','S',{}),row('PIN','q',{partId:'S'}),
+        row('ATTR','qn',{partId:'S',parentId:'q',key:'Pin Number',value:'02'}),
+        row('ATTR','qv',{partId:'S',parentId:'q',key:'Pin Name',value:'Q'})]:[]),
+      head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),
+      ...(multi?[row('COMPONENT','u',{partId:'S'}),...Object.entries(props)
+        .filter(([k])=>k!=='Symbol'&&k!=='Footprint').map(([key,v])=>attr('u',key,v))]:[]),...Object.entries(props)
         .filter(([k])=>(!noSymbol||k!=='Symbol')&&(!noSchFootprint||k!=='Footprint')).map(([key,v])=>attr('r',key,v)),
       ...(peer?[row('COMPONENT','s',{partId:'R'}),...Object.entries(peerProps).map(([key,v])=>attr('s',key,v))]:[]),
       row('COMPONENT','unknown',{partId:'label'})])],
@@ -44,7 +52,7 @@ function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=
       ...(pcbMeta===undefined?[]:[head('DEVICE',device),
         ...(pcbMeta===null?[]:[row('META','META',{attributes:{Symbol:symbol,Footprint:pcbMeta}})]),
         head('FOOTPRINT',alternate),title,...(alternatePad?[row('PAD',alternateId,alternatePad)]:[])]),
-      head('FOOTPRINT',footprint),...(pcbMeta===undefined?[]:[title]),row('PAD','pad',{num:padNumber}),
+      head('FOOTPRINT',footprint),...(pcbMeta===undefined?[]:[title]),...(multi?[row('PAD','other',{num:'02'})]:[]),row('PAD','pad',{num:padNumber}),
       ...(duplicate?[row('PAD','pad2',{num:'01'})]:[]),head('PCB',pcb),...instance('r','link'),
       ...(duplicateUid?instance('r4','link'):[]),
       ...(conflictingPad?[row('PAD_NET',JSON.stringify(['PAD_NET','r','02','pad']),{padNet:'other'})]:[]),
@@ -312,4 +320,45 @@ test('boundary rejects ambiguous or unlocated selection and changed ENET bytes',
   const args=fixture({peer:true});
   args[3]=Buffer.concat([args[3],Buffer.from(' ')]);
   assert.throws(()=>observeBoundaryClaims(...args,['s']),/witness mismatch/);
+});
+
+const selected=(options={},ids=['r'])=>observeSelectedClaims(...fixture({pcbMeta:footprint,...options}),ids);
+test('selected claims follow all units and reversed PAD order without inheriting direct fields',()=>{
+  const opts={multi:true,noSymbol:true,noSchFootprint:true};
+  const result=selected(opts,['u','r']);
+  assert.deepEqual(result.summary,{components:1,primitives:2,pins:2,by_state:{equal:2},
+    missing_direct_footprints:2,missing_direct_symbols:2});
+  assert.deepEqual([result.engineering_gate,result.engineering_verified,result.physical_mapping,result.inheritance],
+    ['blocked',false,'unverified','not-applied']);
+  const [r]=result.rows;
+  assert.equal(r.footprint_state,'unresolved');
+  assert.deepEqual(r.primitives.map(c=>[c.primitive_id,c.part_id,c.footprint.state,c.device_footprint.value,
+    c.pins[0].source.atom_id,c.pins[0].enet_pin.number,c.pins[0].pads[0].atom_id,c.pins[0].declarations[0].net]),
+    [['r','R','missing',footprint,'pin','01','pad','rail'],['u','S','missing',footprint,'q','02','other','second']]);
+  assert.throws(()=>selected(opts),/Partial multiunit/);
+});
+test('selected claims retain layout conflicts even for an exact export pointer and matching net',()=>{
+  for(const opts of [{extra:true},{duplicateUid:true},{secondBoard:true},{designator:'R2'},
+    {pcbDevice:alternate},{pcbFootprint:alternate},{enetFootprint:alternate}]){
+    const [row]=selected(opts).rows;
+    assert.ok(row.issues.length);
+    assert.equal(row.primitives[0].pins[0].state,'unresolved-layout',JSON.stringify(opts));
+    if(opts.extra)assert.equal(row.designator_owners.length,2);
+  }
+});
+test('selected claims distinguish device disagreement, absent, ambiguous and conflicting local pads, blanks and raw names',()=>{
+  for(const [opts,state] of [[conflict,'equal'],[{noDeclaration:true},'missing'],[{padNumber:'1'},'missing'],
+    [{localPad:'other'},'conflict'],[{duplicate:true},'ambiguous'],[{conflictingPad:true},'ambiguous'],
+    [{net:''},'blank'],[{pcbNet:' '},'blank'],[{pcbNet:'Rail'},'different']]){
+    const [row]=selected(opts).rows,[pin]=row.primitives[0].pins;
+    assert.deepEqual([pin.state,pin.intentional_nc],[state,'unknown'],JSON.stringify(opts));
+    if(opts===conflict)assert.equal(row.footprint_state,'conflict');
+    if(opts.conflictingPad)assert.equal(pin.declarations.length,2);
+  }
+});
+test('selected claims reject unbound, duplicate, missing or unidentified primitives and changed bytes',()=>{
+  for(const ids of [[],['r','r'],['absent'],['unknown']])assert.throws(()=>selected({},ids));
+  const args=fixture();
+  args[3]=Buffer.concat([args[3],Buffer.from(' ')]);
+  assert.throws(()=>observeSelectedClaims(...args,['r']),/witness mismatch/);
 });

@@ -48,7 +48,7 @@ export function observeFootprintClaims(project:ScopedBoundProject,board:string|n
   return footprintClaims(project,board,page,observeEnetPages(project,enet,projectId,page));
 }
 
-function footprintClaims(project:ScopedBoundProject,board:string|null,page:string,census:ReturnType<typeof observeEnetPages>) {
+function boardIndex(project:ScopedBoundProject,board:string|null,census:ReturnType<typeof observeEnetPages>) {
   if(!board||census.active_board!==board)throw Error('Expected active board and page');
   const pcbs=project.bindings.filter(b=>b.doc_type==='PCB'&&b.board===board);
   const profile=project.manifest.profile as {pcbs:Record<string,Record<string,unknown>>};
@@ -62,7 +62,29 @@ function footprintClaims(project:ScopedBoundProject,board:string|null,page:strin
   const {components}=observeCorrespondence(project,'scoped-readonly');
   const byUid=(type:string)=>index(components.filter(c=>c.board===board&&c.source.document_type===type),
     c=>c.identifiers.unique_id.claims.map(x=>x.value));
-  const sch=byUid('SCH_PAGE'),pcb=byUid('PCB'),pins=index(census.pins,p=>[p.uid]);
+  const sch=byUid('SCH_PAGE'),pcb=byUid('PCB');
+  return {pcbs,components,sch,pcb};
+}
+
+function padLookup(p:Component|undefined) {
+  const pads=index(p?.pads.pads??[],a=>[a.number.value]);
+  const nets=index(p?.pad_net_declarations??[],a=>[a.pad_number]);
+  const byPad=index(p?.pad_net_declarations??[],a=>[a.local_pad_id]);
+  return (number:string)=>{
+    const candidates=pads.get(number)??[],claims=nets.get(number)??[];
+    const pad=candidates.length===1?candidates[0]:null,d=claims.length===1?claims[0]:null;
+    const related=new Set([...claims,...candidates.flatMap(a=>byPad.get(a.atom.id)??[])]);
+    const exact=number.trim()&&pad&&d&&d.state==='exact-template-reference'&&
+      d.component_id===p?.source.atom_id&&d.local_pad_id===pad.atom.id&&byPad.get(pad.atom.id)?.length===1&&
+      isDeepStrictEqual(d.template_pad,pad.source)?d:null;
+    return {exact,pads:candidates.map(a=>a.source),
+      declarations:[...related].map(a=>({source:a.source,pad:a.template_pad,number:a.pad_number,local_pad_id:a.local_pad_id,net:a.net_name,state:a.state}))};
+  };
+}
+
+function footprintClaims(project:ScopedBoundProject,board:string|null,page:string,census:ReturnType<typeof observeEnetPages>) {
+  const {pcbs,sch,pcb}=boardIndex(project,board,census);
+  const pins=index(census.pins,p=>[p.uid]);
   const bindings=new Map(project.bindings.map(b=>[b.uuid,b]));
   const templates=new Map<string,ReturnType<typeof template>>();
   function lookup(binding:string,id:string) {
@@ -104,19 +126,11 @@ function footprintClaims(project:ScopedBoundProject,board:string|null,page:strin
         instance_pads_across_files:compare(pi.ordered_pad_sha256,lookup(page,export_footprint).ordered_pad_sha256),
         device_pads_across_files:compare(pm.ordered_pad_sha256,lookup(page,sd).ordered_pad_sha256)};
     }
-    const pads=index(p?.pads.pads??[],a=>[a.number.value]);
-    const nets=index(p?.pad_net_declarations??[],a=>[a.pad_number]);
-    const byPad=index(p?.pad_net_declarations??[],a=>[a.local_pad_id]);
+    const comparePad=padLookup(p);
     const observed=(pins.get(uid)??[]).map(({number,name,net,pointer,source})=>{
-      const candidates=pads.get(number)??[],claims=nets.get(number)??[];
-      const pad=candidates.length===1?candidates[0]:null,d=claims.length===1?claims[0]:null;
-      const related=new Set([...claims,...candidates.flatMap(a=>byPad.get(a.atom.id)??[])]);
-      const exact=state!=='unresolved'&&source&&number.trim()&&pad&&d&&d.state==='exact-template-reference'&&
-        d.component_id===p?.source.atom_id&&d.local_pad_id===pad.atom.id&&byPad.get(pad.atom.id)?.length===1&&
-        isDeepStrictEqual(d.template_pad,pad.source);
-      return {number,name,net,pointer,source,pads:candidates.map(a=>a.source),
-        declarations:[...related].map(a=>({source:a.source,pad:a.template_pad,number:a.pad_number,local_pad_id:a.local_pad_id,net:a.net_name,state:a.state})),
-        state:!exact?'unresolved':!net.trim()||!d.net_name.trim()?'blank':compare(net,d.net_name),intentional_nc:'unknown'};
+      const {exact,pads,declarations}=comparePad(number);
+      return {number,name,net,pointer,source,pads,declarations,
+        state:state==='unresolved'||!source||!exact?'unresolved':!net.trim()||!exact.net_name.trim()?'blank':compare(net,exact.net_name),intentional_nc:'unknown'};
     });
     return {uid,pointer,state,issues,export_footprint,schematic,layout,comparison,pins:observed,
       page_candidates:entry.candidates,name_conflicts:entry.name_conflicts};
@@ -194,4 +208,79 @@ export function observeBoundaryClaims(project:ScopedBoundProject,board:string|nu
       conflict_components:new Set(conflicts.map(p=>p.uid)).size,conflict_pins:conflicts.length,
       conflict_nets:nets.filter(n=>n.external.some(p=>p.footprint_state==='instance-vs-device')).length,
       absent_device_pad_ids:conflicts.filter(p=>p.device_pad_id==='absent').length}};
+}
+
+/** Compare declarations for a complete selection, without inferring an instance footprint or pin map. */
+export function observeSelectedClaims(project:ScopedBoundProject,board:string|null,page:string,enet:Buffer,projectId:string,
+  ids:readonly string[]) {
+  if(!Array.isArray(ids)||!ids.length)throw Error('Explicit selection required');
+  const {census,projection}=observePageSelection(project,enet,projectId,page,ids);
+  const {pcbs,pcb,components}=boardIndex(project,board,census);
+  const selected=projection.components.filter(c=>c.selected);
+  if(projection.coverage.selected_unresolved_primitive_count||selected.length!==ids.length)
+    throw Error('Incomplete selected page identity or pins');
+  const units=index(selected,c=>[c.unique_id.value]);
+  const owners=(type:string)=>index(components.filter(c=>c.board===board&&c.source.document_type===type),
+    c=>c.identifiers.designator.claims.map(x=>x.value));
+  const schematicOwners=owners('SCH_PAGE'),layoutOwners=owners('PCB');
+  const pins=index(census.pins,p=>[p.uid]);
+  const rows=census.components.filter(e=>units.has(e.uid)).map(entry=>{
+    const {uid,pointer,export_footprint}=entry;
+    const group=units.get(uid)!,first=group[0]!;
+    const name=first.designator.value!;
+    const sources=schematicOwners.get(name)??[],targets=layoutOwners.get(name)??[];
+    if(entry.page!==page||entry.state!=='active-page'||entry.candidates.length!==group.length||
+       sources.length!==group.length||!group.every(c=>sources.some(s=>isDeepStrictEqual(c.source,s.source))))
+      throw Error('Ambiguous selected page ownership');
+    const right=pcb.get(uid)??[],p=right.length===1?right[0]:undefined;
+    const issues:string[]=[];
+    if(pcbs.length!==1)issues.push('not-one-board-layout');
+    if(!right.length)issues.push('missing-layout-uid');
+    else if(!p||p.identifiers.unique_id.value!==uid)issues.push('ambiguous-layout-uid');
+    if(targets.length!==1||targets[0]!==p||p?.identifiers.designator.value!==name)
+      issues.push('unknown-or-conflicting-layout-designator');
+    if(p&&p.identifiers.device.value!==first.device.value)issues.push('unknown-or-different-layout-device');
+    if(!uuid(export_footprint)||export_footprint!==p?.identifiers.footprint.value||p?.footprint.state!=='observed')
+      issues.push('unknown-or-different-layout-export-footprints');
+    const layout=right.map(describe);
+    const references=[export_footprint,...group.flatMap(c=>[c.footprint.value,c.device_footprint?.value]),
+      ...layout.flatMap(c=>[c.identifiers.footprint.value,c.device_footprint])];
+    const footprint_state=group.some(c=>c.footprint_state==='conflict')||new Set(references.filter(uuid)).size>1?'conflict':
+      references.every(uuid)&&!issues.length?'all-explicit-agree':'unresolved';
+    const byPointer=new Map((pins.get(uid)??[]).map(pin=>[pin.pointer,pin]));
+    const comparePad=padLookup(p);
+    const primitives=group.map(c=>({
+      primitive_id:c.primitive_id,part_id:c.part_id,source:c.source,source_part:c.source_part,
+      unique_id:c.unique_id,designator:c.designator,device:c.device,symbol:c.symbol,device_symbol:c.device_symbol,
+      footprint:c.footprint,device_footprint:c.device_footprint,
+      pins:c.pins.map(pin=>{
+        const exp=pin.enet_pin!,link=byPointer.get(exp.pointer);
+        if(!link?.source||!isDeepStrictEqual(link.source.component,c.source)||!isDeepStrictEqual(link.source.pin,pin.source)||
+           exp.number!==link.number||exp.net!==link.net||exp.sha256!==census.export_source.sha256)
+          throw Error('Inconsistent selected pin');
+        byPointer.delete(exp.pointer);
+        const {pads,declarations,exact}=comparePad(exp.number);
+        const state=issues.length?'unresolved-layout':pads.length>1||declarations.length>1?'ambiguous':
+          !pads.length||!declarations.length?'missing':!exact?'conflict':
+          !exp.net.trim()||!exact.net_name.trim()?'blank':compare(exp.net,exact.net_name);
+        return {source:pin.source,number:pin.number,name:pin.name,enet_pin:exp,pads,declarations,state,intentional_nc:'unknown'};
+      })
+    }));
+    if(byPointer.size)throw Error('Incomplete selected pin census');
+    return {uid,pointer,export_footprint,footprint_state,layout,designator_owners:targets.map(t=>t.source),issues,primitives};
+  });
+  if(rows.length!==units.size||rows.length!==projection.coverage.matched_selected_logical_count)
+    throw Error('Incomplete selected component census');
+  const observed=rows.flatMap(r=>r.primitives.flatMap(c=>c.pins));
+  const counts:Record<string,number>={};
+  for(const pin of observed)counts[pin.state]=(counts[pin.state]??0)+1;
+  return {schema_version:1,kind:'source-selected-claims',state:'candidate',scope:'selected-page-units-against-board-and-export',
+    board,page,selected_page:projection.source,selected_primitive_ids:ids,export_source:census.export_source,
+    manifest_sha256:census.manifest_sha256,inventory:census.inventory,excluded_design_files:census.excluded_design_files,rows,
+    summary:{components:rows.length,primitives:selected.length,pins:observed.length,by_state:counts,
+      missing_direct_footprints:selected.filter(c=>c.footprint.state==='missing').length,
+      missing_direct_symbols:selected.filter(c=>c.symbol.state==='missing').length},
+    inheritance:'not-applied',physical_mapping:'unverified',connectivity:'not-inferred',engineering_gate:'blocked',
+    engineering_verified:false,revision_authority:'unknown',enet_page_scope:'unknown',producer_authenticated:false,
+    design_wide_coverage:'unverified',electrical_verification:'not-run',atomic_snapshot:false};
 }

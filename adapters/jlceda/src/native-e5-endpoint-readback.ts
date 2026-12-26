@@ -21,7 +21,7 @@ import {observeSourceCoverage} from './source-coverage.js';
 import {bindSourceTree} from './source-tree-bindings.js';
 import {compileObservedPageClosure} from './source-closure-input.js';
 import {observeEnetPages} from './enet-page-census.js';
-import {observeFootprintClaims,observeBoundaryClaims} from './source-footprint-claims.js';
+import {observeFootprintClaims,observeBoundaryClaims,observeSelectedClaims} from './source-footprint-claims.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
 import {validateOwnedE5CoordinatorRequest,verifyE5CoordinatorProjectFiles} from './owned-e5-coordinator.js';
@@ -474,11 +474,14 @@ export async function observeNativeE5PageCensus(requestedRun:string) {
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
-export async function observeNativeE5FootprintClaims(requestedRun:string,selection?:unknown) {
+export async function observeNativeE5FootprintClaims(requestedRun:string,selection?:unknown,mode:'boundary'|'selected'='boundary') {
+  if(mode==='selected'&&selection===undefined)throw Error('Explicit selection required');
   const ids=selection===undefined?null:validateNativeE5PrimitiveIds(selection);
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project,binding,enet,projectId},tree,context)=>{
       const source_tree=bindSourceTree(project,tree,context);
+      if(ids&&mode==='selected')return {...observeSelectedClaims(project,binding.board,binding.uuid,enet,projectId,ids),
+        kind:'native-e5-selected-claims',source_tree};
       if(ids)return {...observeBoundaryClaims(project,binding.board,binding.uuid,enet,projectId,ids),
         kind:'native-e5-boundary-claims',source_tree};
       const report=observeFootprintClaims(project,binding.board,binding.uuid,enet,projectId);
