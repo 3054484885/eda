@@ -2,16 +2,18 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './probe.js';
-import {projectReceipt} from './browser-pins.js';
+import {projectReceipt,id} from './browser-pins.js';
 import {parseEnetV2Document} from './enet-v2.js';
 
-function compare(part:ReturnType<typeof projectReceipt>['component'], enet:unknown) {
+function compare(receipt:ReturnType<typeof projectReceipt>, enet:unknown) {
+  const part=receipt.component;
   if(typeof enet!=='string') throw Error();
   const {report,document}=parseEnetV2Document(enet);
   const source=report.graph?.components.find(c=>c.id===part.unique_id);
   if(!source || !document || source.props['Unique ID']!==part.unique_id ||
     source.props.Designator!==part.designator || !source.pins.length ||
-    source.pins.some(p=>!p.number.trim() || (p.net!=='' && !p.net.trim()) ||
+    source.pins.some(p=>(p.props && Object.hasOwn(p.props,'Pin Name') && p.props['Pin Name']!==p.name) ||
+      !p.number.trim() || (p.net!=='' && !p.net.trim()) ||
       /\p{Cc}/u.test(p.net) || /\p{Cc}/u.test(p.number))) throw Error();
   const byNumber=new Map(source.pins.map(p=>[p.number,p]));
   const numbers=new Set(part.pins.map(p=>p.number));
@@ -22,7 +24,13 @@ function compare(part:ReturnType<typeof projectReceipt>['component'], enet:unkno
     if(peer.name===p.name) same++; else different++;
     if(p.no_connected===true && peer.net!=='') markedWithNamedNet++;
   }
-  return {scope:'uid-designator-candidate',source_sha256:report.source_sha256,
+  // ENET properties don't establish the library namespace or effective revision.
+  const relation=(ref:{uuid:string}|null, raw:unknown)=>
+    !ref || !id(raw) ? 'unknown' : ref.uuid===raw ? 'equal-uuid' : 'different-uuid';
+  const refs='bindings' in receipt ? receipt.bindings : undefined;
+  return {...(refs ? {bindings:{device:relation(refs.device,source.props.Device),
+    symbol:relation(refs.symbol,source.props.Symbol),footprint:relation(refs.footprint,source.props.Footprint)}} : {}),
+    scope:'uid-designator-candidate',source_sha256:report.source_sha256,
     enet_numbers:byNumber.size,instances_missing_in_enet:missing,
     enet_numbers_missing_in_selection:source.pins.filter(p=>!numbers.has(p.number)).length,
     matching_names:same,different_names:different,marked_with_named_net:markedWithNamedNet,
@@ -45,7 +53,7 @@ async function main(){
   const receipt=projectReceipt(raw);
   if(!isDeepStrictEqual(raw,receipt)) throw Error();
   const {pins}=receipt.component;
-  const comparison=paired?compare(receipt.component,envelope.enet):null;
+  const comparison=paired?compare(receipt,envelope.enet):null;
   console.log(JSON.stringify({schema_version:1,state:'candidate-checked',host_authenticated:false,
     canonical_sha256:createHash('sha256').update(JSON.stringify(receipt)).digest('hex'),
     pin_instances:pins.length,distinct_numbers:new Set(pins.map(p=>p.number)).size,

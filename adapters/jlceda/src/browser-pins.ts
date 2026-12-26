@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.3.0';
+export const version = '0.4.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -31,17 +31,36 @@ export function component(raw:unknown) {
   return {primitive_id:field(c.primitive_id),unique_id:field(c.unique_id),designator:field(c.designator),
     subpart_name:c.subpart_name===null?null:field(c.subpart_name,true),pins};
 }
+// Only names and IDs from the source instance, never the full library objects.
+export function reference(library:unknown, uuid:unknown, name:unknown) {
+  const library_uuid=id(library), objectId=id(uuid);
+  if(!library_uuid || !objectId) throw Error('Invalid library reference');
+  return {library_uuid,uuid:objectId,name:name===null?null:field(name,true)};
+}
+function binding(raw:unknown) {
+  if(raw===null) return null;
+  const r=object(raw);
+  return reference(r.library_uuid,r.uuid,r.name);
+}
+export type Bindings = Record<'device'|'symbol'|'footprint',ReturnType<typeof binding>>;
 export function header() {
   return {schema_version:1,kind:'eda-browser-online-context',extension_version:version,
     origin_authority:'unknown',revision_authority:'unknown',fresh_readback:'not-run',
     design_write:'not-run',project_export:'not-checked',engineering_verified:false} as const;
 }
-export function candidate(scope:NonNullable<ReturnType<typeof context>>, part:ReturnType<typeof component>) {
-  return {...header(),state:'pins-candidate',reason:null,context:scope,component:part} as const;
+export function candidate(scope:NonNullable<ReturnType<typeof context>>, part:ReturnType<typeof component>, bindings?:Bindings) {
+  const result={...header(),state:'pins-candidate',reason:null,context:scope,component:part} as const;
+  return bindings ? {...result,state:'bindings-candidate',bindings} as const : result;
 }
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context);
   const view=context(scope.project_id,scope.page_id,scope.tab_id);
   if(!view) throw Error('Invalid context');
-  return candidate(view,component(value.component));
+  const part=component(value.component);
+  if(value.state==='bindings-candidate'){
+    const b=object(value.bindings);
+    return candidate(view,part,{device:binding(b.device),symbol:binding(b.symbol),footprint:binding(b.footprint)});
+  }
+  const pins=candidate(view,part);
+  return value.extension_version==='0.3.0' ? {...pins,extension_version:'0.3.0'} as const : pins;
 }

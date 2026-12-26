@@ -11,7 +11,7 @@ interface Host {
 declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
 declare const shared: typeof import('../../src/browser-pins.js');
-type Mode = 'context'|'digest'|'pins';
+type Mode = 'context'|'digest'|'pins'|'bindings';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed') =>
@@ -24,13 +24,22 @@ function state(item:unknown, name:string) {
   if(typeof getter!=='function') throw Error('Missing getter');
   return getter.call(item) as unknown;
 }
-async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bounded:Bounded) {
+function sourceRef(part:unknown, key:'Component'|'Symbol'|'Footprint') {
+  const value=state(part,key);
+  if(value===undefined) return null;
+  const ref=record(value);
+  if(!ref || ref.name===null) throw Error('Invalid source binding');
+  return shared.reference(ref.libraryUuid,ref.uuid,ref.name??null);
+}
+async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bounded:Bounded, withBindings:boolean) {
   const selected=await bounded(()=>selection.getAllSelectedPrimitives!());
   if(!Array.isArray(selected) || selected.length!==1) return null;
   const part=selected[0];
   if(state(part,'ComponentType')!=='part' || typeof part.getAllPins!=='function') return null;
   const primitive_id=state(part,'PrimitiveId'), unique_id=state(part,'UniqueId'),
     designator=state(part,'Designator'), subpart=state(part,'SubPartName');
+  const bindings=withBindings ? {device:sourceRef(part,'Component'),symbol:sourceRef(part,'Symbol'),
+    footprint:sourceRef(part,'Footprint')} : undefined;
   const pins=await bounded(()=>part.getAllPins());
   if(!Array.isArray(pins) || !pins.length || pins.length>shared.maxPins || subpart===null) return null;
   const rows=Array.from(pins,p=>{
@@ -39,7 +48,8 @@ async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bo
     return {primitive_id:state(p,'PrimitiveId'),number:state(p,'PinNumber'),name:state(p,'PinName'),
       no_connected:nc===undefined?null:nc};
   });
-  return shared.component({primitive_id,unique_id,designator,subpart_name:subpart===undefined?null:subpart,pins:rows});
+  const component=shared.component({primitive_id,unique_id,designator,subpart_name:subpart===undefined?null:subpart,pins:rows});
+  return {component,bindings};
 }
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
   const digest=mode==='digest';
@@ -74,19 +84,19 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
-    if(mode==='pins'){
+    if(mode==='pins'||mode==='bindings'){
       const sch=host.sch_SelectControl;
       if(typeof sch?.getAllSelectedPrimitives!=='function') return stop('api-unavailable');
       const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
       if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
-      const a=await selectedPart(sch,bounded);
+      const a=await selectedPart(sch,bounded,mode==='bindings');
       if(!a) return stop('invalid-selection');
       if(!await stable()) return stop('identity-changed');
-      const b=await selectedPart(sch,bounded);
+      const b=await selectedPart(sch,bounded,mode==='bindings');
       if(!await stable()) return stop('identity-changed');
       if(JSON.stringify(a)!==JSON.stringify(b)) return stop('selection-changed');
       if(performance.now()>=deadline) return stop('timeout');
-      return shared.candidate(first,a);
+      return shared.candidate(first,a.component,a.bindings);
     }
     const manager=host.sys_FileManager;
     const capabilities={read_project:typeof manager?.getProjectFile==='function',
@@ -121,6 +131,7 @@ export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe
 export const probeOnlineContext=()=>menu('context');
 export const probeOnlineDigest=()=>menu('digest');
 export const probeOnlinePins=()=>menu('pins');
+export const probeOnlineBindings=()=>menu('bindings');
 async function menu(mode:Mode) {
   if (active) return stop('busy');
   active = true;

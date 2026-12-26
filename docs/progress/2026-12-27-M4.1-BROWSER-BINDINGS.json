@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "in_progress",
+  "phase_id": "M4.1-BROWSER-BINDINGS",
+  "title": "在线扩展 0.4.0 只读核对器件、符号、封装和引脚",
+  "scope": "M4.1 来源侧的浏览器适配。基于 40ad09eb5f6adff57448f622b34f31b2251c9abb 的 C1 观察，增加选中实例关联字段和网表对照。没有读目标库，没有修改原工程。在线实装和桌面 A1 均未通过验收。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "work_completed": [
+    "第四个原理图菜单两次读取同一普通元件的关联库器件、符号、封装及所有实例引脚，三次核对工程、图页和标签。复用 5 秒截止时间和单任务限制。保留原三个菜单，旧版 0.3.0 引脚回执仍可复核。",
+    "扩展和本地 CLI 共享字段校验。对照单份 ENET v2 时，先匹配 UID 与位号，再分别给出三项 UUID 相同、不同或未知的结果。输出不包含原始库对象。",
+    "加入随 Git 拉取的项目 Skill jlceda-check-bindings。只有这份项目自有说明被加入技能目录的发布例外。未安装网关或第三方运行时。"
+  ],
+  "problems": [
+    "C1 的直接 Device 为空。实例封装与器件声明不同，单靠引脚名称一致无法区分。官方类的器件关联读取方法为 getState_Component，返回的关联可能为 undefined。",
+    "独立 AI 审查发现旧核对路径对选中器件的 ENET 引脚 name 和属性 Pin Name 自相矛盾时可能报匹配。",
+    "LIMENGPC 主机名仍无法解析，未在异机执行部署、验证或清理。"
+  ],
+  "solutions": [
+    "分别保留所属库 UUID、对象 UUID 和可选名称。接口未报告关联时保持 null，接口缺失、字段异常或前后值改变时丢弃局部数据。按原始大小写比较对象 UUID，无可比信息时保持 unknown。",
+    "两种菜单的回执对照都拒绝矛盾的脚名声明，增加一致、不同及非字符串三组测试。QA 子代理负责打包测试，独立审查者只读核对，Root 整合和发布。"
+  ],
+  "validation": [
+    "两次按 LF 清单重建的分发包字节相同。4600 字节，SHA-256 bffd3953a376b417ef7b764867494b801c032a2de45da17842403a502327005b。仅含 extension.json、dist/index.js。Skill 格式校验通过，第三方技能、来源清单和本地缓存仍被忽略。",
+    "PWAY 实际打包脚本和模拟浏览器专项 26 项通过。npm test 1471 项通过，123.148 秒，日志 SHA-256 8f4e363ae773ebc037472a92b7a4cc536913146dc8c33a298591a183aa6d8d37。",
+    "python -m unittest discover -s tests -v 共 846 项，843 通过，345.569 秒。两项符号链接权限受限，一项缺 ngspice 47。日志 SHA-256 bba856f1fe8517cffe716626044b13f7a48eb1e9e6117023e206ecf1367e370b。",
+    "原始 Schematic1/P1 摘要 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05，原始 ENET 摘要 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。模拟宿主取第 2905、2917、3186 行 C1、C3、C15 的原始标识、属性与符号模板脚。工程、页、图元和库身份模拟，C1 空 Device 按未提供关联模拟，NC 未提供。",
+    "对三者分别输入直接 Footprint 和第 2607 行器件 META 的 Footprint，实际包与 CLI 运行 6 次。实例组封装 UUID 全相同，META 组三次均不同。C1 器件两次均未知。六次每次两脚名称相符、两脚 NC 未知。只检验对照分支，不代表浏览器实际返回。",
+    "核对源文件、分发包摘要、成功日志和占用情况后，清理 161 个编译文件、4 个中间产物和 2 个 npm 日志，共 167 件 1692570 字节，复查清单残留 0。保留现用分发包、两份回归日志和私有来源。"
+  ],
+  "remaining_limits": [
+    "未验证真实在线编辑器安装、授权、对话框复制完整性、云端修订或新会话。库名空间、同一工程修订、物理脚焊盘、DRC 和封装适用性仍未确认。回执无签名。",
+    "没有进行模型准确率或整体性能测量，未证明 99% 删减、千倍提速和全功能等价。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 的分层表示，区分来源实例、器件声明和网表导出。三种 UUID 结果是工程对照规则，未复现论文模型或验证工程适用性。"
+  ],
+  "next_goals": [
+    "在获准使用的在线测试工程中取得完整实际回执，记录宿主、工程、页和版本证据，并在新会话复查。保留桌面 A1 的同修订、来源封装、全设计覆盖和物理引脚映射要求。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/eext-online-probe/extension.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-27-M4.1-N1-C1-FOOTPRINT.json",
+    ".runtime/m41-bindings-python.log",
+    ".runtime/m41-bindings-npm.log"
+  ]
+}

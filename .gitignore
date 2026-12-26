@@ -17,7 +17,10 @@ knowledge/derived/
 research/experiments/evidence-base-v1/
 .runtime/
 .venv/
-.agents/skills/
+.agents/skills/*
+!.agents/skills/jlceda-check-bindings/
+.agents/skills/jlceda-check-bindings/*
+!.agents/skills/jlceda-check-bindings/SKILL.md
 
 # Local builds and language tooling
 node_modules/

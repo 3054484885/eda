@@ -155,7 +155,7 @@ test('third menu samples one instance twice, keeps distinct primitives and three
   const {api,host,messages,reads,selections}=selected(i=>[part(i===1?[...pins].reverse():pins)]);
   let exports=0;
   host.sys_FileManager.getProjectFile=host.sys_FileSystem.saveFile=()=>exports++;
-  assert.equal(manifest.version,'0.3.0');
+  assert.equal(manifest.version,'0.4.0');
   const entry=manifest.headerMenus.schematic[0].menuItems[2].registerFn;
   assert.equal(entry,'probeOnlinePins');
   assert.equal(selections(),0);
@@ -226,6 +226,7 @@ test('pins share the menu lock and never read a desktop selection',async()=>{
   assert.equal(desktop.selections(),0);
   const {api,selections}=selected(()=>[part()]);
   const pending=api.probeOnlinePins();
+  assert.equal((await api.probeOnlineBindings()).reason,'busy');
   assert.equal((await api.probeOnlineDigest()).reason,'busy');
   assert.equal((await api.probeOnlineContext()).reason,'busy');
   assert.equal((await pending).state,'pins-candidate');
@@ -236,9 +237,77 @@ function checkReceipt(input,...args) {
   return spawnSync(process.execPath,[fileURLToPath(new URL('../build/browser-pins-cli.js',dir)),...args],
     {input,encoding:'utf8',windowsHide:true,timeout:5000});
 }
+function linkedPart(){
+  return {...part(),getState_Component:()=>({libraryUuid:'lib-1',uuid:'dev-1',name:'D<&>',extra:'private detail'}),
+    getState_Symbol:()=>undefined,getState_Footprint:()=>({libraryUuid:'lib-2',uuid:'fp-1'})};
+}
+test('fourth menu reports scoped library references and exact UUID differences without raw objects',async()=>{
+  const entry=manifest.headerMenus.schematic[0].menuItems[3].registerFn;
+  assert.equal(entry,'probeOnlineBindings');
+  const fx=selected(()=>[linkedPart()]);
+  let writes=0;
+  fx.host.sys_FileManager.getProjectFile=fx.host.sys_FileSystem.saveFile=()=>writes++;
+  const receipt=await fx.api[entry]();
+  assert.equal(writes,0);
+  assert.equal(fx.selections(),2);
+  assert.equal(fx.reads(),3);
+  assert.equal(receipt.state,'bindings-candidate');
+  assert.equal(receipt.extension_version,manifest.version);
+  assert.equal(receipt.engineering_verified,false);
+  assert.doesNotMatch(fx.messages[0],/private detail|account|[<>&]/);
+  assert.deepEqual(JSON.parse(fx.messages[0]).bindings,{
+    device:{library_uuid:'lib-1',uuid:'dev-1',name:'D<&>'},symbol:null,
+    footprint:{library_uuid:'lib-2',uuid:'fp-1',name:null}});
+  const enet=JSON.stringify({version:'2.0.0',components:{'uid-1':{props:{
+    'Unique ID':'uid-1',Designator:'U6',Device:'dev-1',Symbol:'sym-1',Footprint:'FP-1'},
+    pinInfoMap:{'01':{name:'时钟',number:'01',net:''}}}},
+    designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+  const result=checkReceipt(JSON.stringify({receipt,enet}),'--compare-enet');
+  assert.equal(result.status,0,result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).comparison.bindings,
+    {device:'equal-uuid',symbol:'unknown',footprint:'different-uuid'});
+  assert.doesNotMatch(result.stdout,/lib-1|dev-1|fp-1|uid-1|时钟/);
+  assert.equal(checkReceipt(fx.messages[0]).status,0);
+  for(const bad of [{extension_version:'0.3.0'},{bindings:undefined},{state:'pins-candidate'},
+    {bindings:{...receipt.bindings,extra:true}},{bindings:{...receipt.bindings,device:{uuid:'dev-1'}}}]){
+    assert.equal(checkReceipt(JSON.stringify({...receipt,...bad})).status,1);
+  }
+});
+test('contradictory ENET pin name declarations cannot count as an exact match',async()=>{
+  const fx=selected(()=>[{...linkedPart(),getAllPins:async()=>[pin('a','01','CLK')]}]);
+  for(const receipt of [await fx.api.probeOnlinePins(),await fx.api.probeOnlineBindings()]){
+    for(const name of ['CLK','other',null]){
+      const enet=JSON.stringify({version:'2.0.0',components:{'uid-1':{props:{'Unique ID':'uid-1',Designator:'U6'},
+        pinInfoMap:{'01':{name:'CLK',number:'01',net:'',props:{'Pin Name':name}}}}},
+        designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+      const result=checkReceipt(JSON.stringify({receipt,enet}),'--compare-enet');
+      assert.equal(result.status,name==='CLK'?0:1);
+      if(name!=='CLK') assert.equal(result.stdout,'');
+    }
+  }
+});
+test('missing APIs, invalid references and second-sample changes discard all binding and pin data',async()=>{
+  const invalid=[{getState_Component:undefined},{getState_Footprint:()=>null},
+    {getState_Symbol:()=>({uuid:'sym-1'})},{getState_Component:()=>{throw Error('private detail')}}];
+  for(const change of [...invalid,
+    {getState_Component:()=>({...linkedPart().getState_Component(),libraryUuid:'lib-3'})},
+    {getState_Footprint:()=>({libraryUuid:'lib-2',uuid:'fp-2'})},
+    {getState_Symbol:()=>({libraryUuid:'lib-1',uuid:'sym-1'})},{getState_UniqueId:()=>'uid-2'}]){
+    const fx=selected(i=>[i===1 && !invalid.includes(change)?linkedPart():{...linkedPart(),...change}]);
+    const result=await fx.api.probeOnlineBindings();
+    assert.equal(result.state,'incomplete');
+    assert.equal(result.bindings,undefined);
+    assert.equal(result.component,undefined);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),/private detail|lib-1|fp-1|uid-1|cloud-1|时钟/);
+  }
+});
 test('package dialog roundtrips exact pin text through the offline checker without leaking values',async()=>{
   const fx=selected(()=>[part([pin('a','01','<&>时钟'),pin('b','01','',false),pin('c','1','NC',true)])]);
   const receipt=await fx.api.probeOnlinePins();
+  const legacy={...receipt,extension_version:'0.3.0'};
+  const old=checkReceipt(JSON.stringify(legacy));
+  assert.equal(old.status,0,old.stderr);
+  assert.equal(JSON.parse(old.stdout).canonical_sha256,createHash('sha256').update(JSON.stringify(legacy)).digest('hex'));
   assert.doesNotMatch(fx.messages[0],/[<>&]/);
   const run=checkReceipt(fx.messages[0]);
   assert.equal(run.status,0,run.stderr);

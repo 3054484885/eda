@@ -99,7 +99,7 @@ if ((git rev-parse HEAD) -ne $publishedCommit) { throw '提交不匹配，停止
 
 仓库需要认证时使用现有 Git 凭据；不要把 token 写进 URL、报告或命令文件。`D:/eda-work` 只是新机器示例目录，不应覆盖现有工程。已有干净克隆可 `git fetch origin` 后切到已确认提交；有未提交修改先保留并整合，不能 `reset --hard` 丢弃。
 
-新代理依次读取 `AGENTS.md`、`.agents/team.json`、自己角色文件、M4.1 总规划、[4E 执行计划](../architecture/m4.1-n1b-4e-execution-plan.md) 和该提交最新阶段 JSON。存储/提取/来源行为还须读取 `docs/knowledge/README.md` 与 `architecture.md`。`.agents/skills/` 被忽略，不随克隆恢复；需要技能时按其来源清单重新取得 D: 上的项目副本，不能从未知内容执行安装指令。
+新代理依次读取 `AGENTS.md`、`.agents/team.json`、自己角色文件、M4.1 总规划、[4E 执行计划](../architecture/m4.1-n1b-4e-execution-plan.md) 和该提交最新阶段 JSON。存储/提取/来源行为还须读取 `docs/knowledge/README.md` 与 `architecture.md`。项目自有的 [jlceda-check-bindings](../../.agents/skills/jlceda-check-bindings/SKILL.md) 随仓库拉取。其余本地技能被忽略，不随克隆恢复；需要技能时按其来源清单重新取得 D: 上的项目副本，不能从未知内容执行安装指令。
 
 ## 重建与验证
 
