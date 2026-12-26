@@ -5,6 +5,9 @@ import {component as readPart} from './browser-pins.js';
 import type {PadRead} from './pcb-pad-nets.cjs';
 import type {observeCorrespondence} from './source-correspondence.js';
 
+import {compareCensus} from './pair-census.js';
+import type {ScopedBoundProject} from './source-context.js';
+
 type Source=ReturnType<typeof observeCorrespondence>['components'][number];
 const valid=(v:unknown):v is string=>typeof v==='string' && !!v.trim() && !/[\x00-\x1f\x7f]/u.test(v);
 function inventory(raw:unknown,project:string){
@@ -124,7 +127,7 @@ function compareInstances(page:any,components:readonly Source[],sch:Inventory,pc
 }
 
 export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:string;schematic_uuid:string;page_uuid:string},
-    components:readonly Source[],requireFile=false,requireInstances=false){
+    components:readonly Source[],requireFile=false,requireInstances=false,censusProject?:ScopedBoundProject){
   const page=pair?.schematic;
   if(page?.scope!=='enet-context-control-only'||page.project_uuid!==pads.project_uuid||page.board_uuid!==scope.board_uuid||
      page.schematic_uuid!==scope.schematic_uuid||page.page_uuid!==scope.page_uuid||
@@ -137,6 +140,10 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
   if(Object.hasOwn(page,'netlist_file')!==requireFile)throw Error('Unexpected or missing ENET file');
   if(Object.hasOwn(page,'instance_pins')!==requireInstances||(requireInstances&&requireFile))
     throw Error('Unexpected or missing instance observation');
+  if(Object.hasOwn(pair,'census')!==!!censusProject||(censusProject&&(requireFile||requireInstances)))
+    throw Error('Unexpected or missing census');
+  const census=censusProject?compareCensus(censusProject,pair.census,{...scope,project_uuid:pads.project_uuid,
+    pcb_uuid:pads.board_uuid,board_identity:page.board_identity}):undefined;
   const file=requireFile?compareFile(page.netlist_file,pads.project_uuid,sch,page.raw_enet):undefined;
   const owners=new Map(pads.components.map(c=>[c.id,c])),remaining=new Set(pcb.parts.keys());
   const physical=new Map<string,Map<string,number>>();
@@ -200,7 +207,7 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
         schematic:pin.source_pointer,pcb:peer?.source_pointer??null,schematic_net:pin.net,pcb_net:peer?.net??null});
     }
   }
-  return {...(requireInstances?{instance_pins:compareInstances(page,components,sch,pcb,physical)}:{}),
+  return {...(census?{census}:{}),...(requireInstances?{instance_pins:compareInstances(page,components,sch,pcb,physical)}:{}),
     ...(file?{netlist_file:file}:{}),pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
     pcb_only_pins,same_name_different_endpoints,membership_changes,endpoint_changes,
     pcb_only_uids:[...pcb.parts.keys()].filter(k=>!sch.parts.has(k)),atomic_snapshot:false,revision_authority:'unknown',

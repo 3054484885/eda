@@ -1,3 +1,4 @@
+import {pairSpec,type PairMode} from './pair-modes.cjs';
 /** Serial production candidate chain; never translates Job candidates into authority. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -79,21 +80,21 @@ export async function runOwnedE5Coordinator(rawRequest:unknown) {
 }
 
 /** Separate entry point. Never fall back to writer if the seal or scope is missing. */
-export async function runSealedPcbReader(rawRequest:unknown,pcbUuid:string,inventorySha:string,paired:boolean|'file'|'pins'=false) {
+export async function runSealedPcbReader(rawRequest:unknown,pcbUuid:string,inventorySha:string,paired:PairMode=false) {
   if(typeof pcbUuid!=='string'||!/^[a-f0-9]{16,64}$/u.test(pcbUuid)||!fullHex(inventorySha))
     throw Error('Explicit PCB and saved inventory required');
-  if(typeof paired!=='boolean'&&paired!=='file'&&paired!=='pins') throw Error('Invalid paired netlist mode');
+  if(paired!==false&&!pairSpec(paired)) throw Error('Invalid paired netlist mode');
   return coordinate(rawRequest,{pcbUuid,inventorySha,paired});
 }
 
-async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:string;paired:boolean|'file'|'pins'}) {
+async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:string;paired:PairMode}) {
   const request=validateOwnedE5CoordinatorRequest(rawRequest);
   await canonicalD(request.source_root,'directory');await canonicalD(request.runtime_root,'directory');await canonicalD(request.runner_path,'file');
   await canonicalD(path.dirname(request.output_root),'directory');
   // A fresh root prevents accidental replay or overwriting previous evidence.
   await fs.mkdir(request.output_root,{recursive:false});
   const deadline=Date.now()+request.timeout_ms;
-  const report:Record<string,any>={schema_version:1,kind:pad?.paired==='pins'?'sealed-instance-pins-result':pad?.paired==='file'?'sealed-netlist-file-result':pad?.paired?'sealed-netlists-result':pad?'sealed-pcb-reader-result':'owned-e5-coordinator-result',state:'blocked',engineering_gate:'blocked',
+  const report:Record<string,any>={schema_version:1,kind:pairSpec(pad?.paired)?.kind??(pad?'sealed-pcb-reader-result':'owned-e5-coordinator-result'),state:'blocked',engineering_gate:'blocked',
     engineering_verified:false,revision_authority:'unknown',evidence_trust:'direct-launch-byte-consistency-candidate',
     request,steps:[],blockers:['revision-authority-unavailable','complete-semantic-coverage-unverified','pin-net-pin-pad-drc-unverified']};
   const check=()=>{if(Date.now()>=deadline)throw Error('E5 coordinator deadline exhausted; outcome unknown; no replay');};
@@ -124,7 +125,7 @@ async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:s
       const copied=await copyVerifiedE5Snapshot({seal:sourceSeal,outputRoot:path.join(runRoot,'input')});
       const projectRoot=copied.project_root,before=await inventory(projectRoot),inputRows=rows(before),inputSha=rowDigest(inputRows);
       if(inputSha!==sourceSeal.inventory_sha256) throw Error('Launch input differs from sealed snapshot');
-      const projectId=sha(projectRoot),mode=role==='writer'?'e5-writer':role==='pcb-reader'?(pad?.paired==='pins'?'instance-pins-readonly':pad?.paired==='file'?'netlist-file-readonly':pad?.paired?'paired-netlists-readonly':'pcb-pad-nets-readonly'):'project-export';
+      const projectId=sha(projectRoot),mode=role==='writer'?'e5-writer':role==='pcb-reader'?(pairSpec(pad?.paired)?.mode??'pcb-pad-nets-readonly'):'project-export';
       observeScopedPagePreflight(request.manifest_name,before,{board_uuid:request.board_uuid,page_uuid:request.page_uuid,inventory_sha256:inputSha});
       const env:NodeJS.ProcessEnv={};
       for(const key of ['SystemRoot','WINDIR','PATH','PATHEXT','COMSPEC','SystemDrive','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','OS'])
@@ -268,11 +269,12 @@ async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:s
         const input=pad.paired==='file'?{...pair,schematic:{...pair.schematic,
           netlist_file:{...pair.schematic.netlist_file,sha256:report.file_sha256}}}:pair;
         report.netlists=compareNetlistPair(input,hand.payload.pads,preflight.selected,
-          observeCorrespondence(project,'scoped-readonly').components,pad.paired==='file',pad.paired==='pins');
+          observeCorrespondence(project,'scoped-readonly').components,pad.paired==='file',pad.paired==='pins',
+          pad.paired==='census'?observeProjectReadOnly(request.manifest_name,result.after,{project_uuid:sha(result.projectRoot)}):undefined);
       }
       await verifyE5Snapshot(seal);
       if(json(await readJson(seal_path))!==json(raw))throw Error('Saved seal changed');
-      step('sealed-pcb-reader-observed');report.state=pad.paired==='pins'?'instance-pins-candidate':pad.paired==='file'?'netlist-file-candidate':pad.paired?'paired-netlists-candidate':'pcb-readback-candidate';
+      step('sealed-pcb-reader-observed');report.state=pairSpec(pad.paired)?.state??'pcb-readback-candidate';
       return report;
     }
     const intake=await sealCompleteE5Snapshot({sourceProjectRoot:request.source_root,outputRoot:path.join(request.output_root,'intake-snapshot'),sourceRunId:crypto.randomUUID()});

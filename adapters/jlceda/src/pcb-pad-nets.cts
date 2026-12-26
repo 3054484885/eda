@@ -75,7 +75,8 @@ export async function capturePcbPadNets(eda:any, expected:PadScope, validate=val
 
 /** Fixed renderer sequence, serialized without module bindings. The two reads are sequential. */
 export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./owned-page-read.cjs').OwnedPageRequest,
-    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false) {
+    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false) {
+  if(census&&(netlistFile||instancePins))throw Error('Separate census required');
   if(instancePins&&netlistFile)throw Error('Separate instance and file observations required');
   if(page.project_uuid!==pads.project_uuid || !page.board_uuid || !page.schematic_uuid || !page.page_uuid ||
       !page.board_title || page.source_identity) throw Error('Paired netlists require manifest-bound context');
@@ -86,13 +87,32 @@ export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./own
        doc?.documentType!==3||doc.uuid!==pads.board_uuid||doc.parentProjectUuid!==pads.project_uuid||
        doc.tabId!==pads.tab_id) throw Error('PCB netlist context changed');
   };
+  const sample=async()=>{
+    let remaining=524288;
+    const copy=(value:unknown,list=true)=>{
+      if(list?!Array.isArray(value):!value||typeof value!=='object')throw Error('Census API observation missing');
+      const json=JSON.stringify(value);
+      if((remaining-=new TextEncoder().encode(json).byteLength)<0)throw Error('Census over budget');
+      return JSON.parse(json);
+    };
+    return {project:copy(await eda.dmt_Project.getCurrentProjectInfo(),false),
+      boards:copy(await eda.dmt_Board.getAllBoardsInfo()),
+      pages:copy(await eda.dmt_Schematic.getAllSchematicPagesInfo()),
+      pcbs:copy(await eda.dmt_Pcb.getAllPcbsInfo())};
+  };
   await check();
+  const before=census?await sample():undefined;
+  if(census)await check();
   const pcb_raw=await eda.pcb_Net.getNetlist('JLCEDA');
   await check();
   if(typeof pcb_raw!=='string'||!pcb_raw.trim()||pcb_raw.length>1048576||
       new TextEncoder().encode(pcb_raw).byteLength>1048576) throw Error('PCB netlist missing or over budget');
-  const schematic=await read(eda,page,instancePins?{scopeControl:true,instancePins:true}:netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
-  return {pcb_raw,schematic};
+  const schematic=await read(eda,page,census?{scopeControl:true,census:true}:instancePins?{scopeControl:true,instancePins:true}:netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
+  if(!census)return {pcb_raw,schematic};
+  const after=await sample(),doc=await eda.dmt_SelectControl.getCurrentDocumentInfo();
+  if(doc?.documentType!==1||doc.uuid!==page.page_uuid||doc.parentProjectUuid!==page.project_uuid||
+     !('tab_id' in schematic)||!schematic.tab_id||doc.tabId!==schematic.tab_id)throw Error('Census schematic context changed');
+  return {pcb_raw,schematic,census:{before,after}};
 }
 
 /** Test an observed host ID convention against every active declaration in one PCB.

@@ -12,14 +12,16 @@ type Api = {
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
 type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
-export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; netlistFile?: true; instancePins?: true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
-  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','netlistFile','instancePins','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; netlistFile?: true; instancePins?: true; census?:true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','netlistFile','instancePins','census','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
   if (Object.hasOwn(options,'netlistFile') && (options.netlistFile!==true || options.scopeControl!==true))
     throw Error('File comparison requires scope control');
   if (Object.hasOwn(options,'instancePins') && (options.instancePins!==true || options.scopeControl!==true))
     throw Error('Instance observation requires scope control');
-  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== (options.netlistFile||options.instancePins?2:1)))
+  if (Object.hasOwn(options,'census') && (options.census!==true || options.scopeControl!==true))
+    throw Error('Census requires scope control');
+  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== (options.netlistFile||options.instancePins||options.census?2:1)))
     throw new Error('Scope control cannot be combined with page acceptance options');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
@@ -235,7 +237,7 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     await check();
     if (typeof api.sch_Document?.waitForAllDocsConsistent !== 'function') throw new Error('Scope control canvas consistency unavailable');
     const settle = async () => {
-      const barrier: any = await readStage('canvas-consistency', () => api.sch_Document!.waitForAllDocsConsistent({timeoutMs:5000}));
+      const barrier: any = await readStage('canvas-consistency', () => api.sch_Document!.waitForAllDocsConsistent({timeoutMs:options.census?10000:5000}));
       if (barrier?.ok === false && barrier.timeout === true) throw new Error('Scope control canvas consistency timed out');
       if (barrier?.ok !== true || barrier.timeout !== false) throw new Error('Scope control canvas consistency not established');
     };

@@ -33,6 +33,33 @@ test('context drift and bad PCB responses stop before SCH, never retry',async()=
   }
 });
 
+test('serialized census brackets both netlists and snapshots shared references immediately',async()=>{
+  const read=Function('return ('+captureNetlistPair.toString()+')')();
+  const run=async(failure)=>{
+    const calls=[],shared={name:'initial'};
+    let current=doc;
+    const eda={
+      dmt_SelectControl:{getCurrentDocumentInfo:()=>current},
+      dmt_Project:{getCurrentProjectInfo(){calls.push('tree');return shared;}},
+      dmt_Board:{getAllBoardsInfo(){calls.push('board');shared.name='changed';return [];}},
+      dmt_Schematic:{getAllSchematicPagesInfo(){calls.push('pages');return failure==='size'?['x'.repeat(524288)]:[];}},
+      dmt_Pcb:{getCurrentPcbInfo:()=>info,getAllPcbsInfo(){calls.push('pcbs');return [];}},
+      pcb_Net:{getNetlist(){calls.push('PCB');return '{}';}},
+    };
+    if(failure==='missing')delete eda.dmt_Board.getAllBoardsInfo;
+    const result=await read(eda,pads,page,async()=>{
+      calls.push('SCH');
+      current={...doc,documentType:1,uuid:page.page_uuid,tabId:failure==='drift'?'other':'sch'};
+      return {tab_id:'sch'};
+    },failure==='file',failure==='pins',true);
+    assert.deepEqual(calls,['tree','board','pages','pcbs','PCB','SCH','tree','board','pages','pcbs']);
+    assert.equal(result.census.before.project.name,'initial');
+    assert.equal(result.census.after.project.name,'changed');
+  };
+  await run();
+  for(const f of ['size','missing','drift','file','pins'])await assert.rejects(run(f),e=>e.code!=='ERR_ASSERTION');
+});
+
 const field=value=>({state:'explicit',value});
 const source=[{source:{document_type:'PCB',document_uuid:pcb,atom_id:'e1'},identifiers:{
   unique_id:field('id'),designator:field('U1'),device:field('device'),footprint:field('foot')}}];
@@ -41,14 +68,22 @@ function netlist(nets){
     components:{id:{props:{'Unique ID':'id',Designator:'U1',Device:'device',Footprint:'foot'},
       pinInfoMap:Object.fromEntries(Object.entries(nets).map(([number,net])=>[number,{number,net,name:''}]))}}};
 }
-function compare(change=()=>{},requireFile,requireInstances){
+function compare(change=()=>{},requireFile,requireInstances,censusProject){
   const sample=structuredClone({pads,source,board:netlist({'01':'A',2:'',3:'B'}),sch:netlist({'01':'X',2:'GND',3:'B'}),
     observation:{...page,scope:'enet-context-control-only',board_identity:'host-board-uuid',tab_id:'sch-tab',canvas_consistency:'settled',
       design_write:'not-run',engineering_verified:false,revision_authority:'unknown',enet_page_scope:'unknown',enet_component_count:1}});
   change(sample);
-  return compareNetlistPair({pcb_raw:sample.raw??JSON.stringify(sample.board),
-    schematic:{...sample.observation,raw_enet:JSON.stringify(sample.sch)}},sample.pads,page,sample.source,requireFile,requireInstances);
+  return compareNetlistPair({...(sample.census?{census:sample.census}:{}),pcb_raw:sample.raw??JSON.stringify(sample.board),
+    schematic:{...sample.observation,raw_enet:JSON.stringify(sample.sch)}},sample.pads,page,sample.source,requireFile,requireInstances,censusProject);
 }
+test('census cannot be smuggled into old modes, omitted or downgraded on replay',()=>{
+  assert.throws(()=>compare(x=>x.census={}),/missing census/);
+  assert.throws(()=>compare(undefined,false,false,{}),/missing census/);
+  const full={...compare(),census:{summary:{pages:1}}};
+  const {endpoint_changes,...partial}=full;
+  assert.throws(()=>verifyStoredPair(partial,full),/census/);
+  assert.throws(()=>verifyStoredPair(compare(),full),/census/);
+});
 function instances(x){
   const pins=['3','2','01'].map((number,i)=>({primitive_id:'s-p'+i,number,name:i?'':'alias',no_connected:[false,true,null][i]}));
   x.observation.page_component_count=1;

@@ -23,6 +23,30 @@ stored_fields 标识原回执保存的范围。digests-only 仅有两份摘要�
 
 membership_changes 按非空网名分组，endpoint_changes 按 UID 和原脚号各记一次，仅包含网名不同且至少一侧非空的端点。null 表示该侧缺少键，空串表示显式空名。same-members 和 different-members 比较该端点两侧所在网的全部成员，无法确定设计意图。重复实体焊盘单列数量。两侧同名但位号冲突的 12 个脚保留在 differences 的 identity_conflict 中，不计入 48 个端点。即使全部文件一致，仍无法推定共同修订、生产者身份、物理映射或连通性。
 
+## 核对双网表导出前后的工程清单
+
+在上面的环境中复用 `$base` 和 `$nativeRun`。以下两次均读取 OpenBattery 封存件的独立副本。仅在持有原件的机器执行。
+
+```powershell
+foreach ($name in 'openbattery-census-stable','openbattery-census-repeat') {
+  $raw = node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --paired-run (Join-Path $base $name)
+  if ($LASTEXITCODE -ne 0) { throw "清单回放失败 $name" }
+  $raw | node -e "const x=JSON.parse(require('fs').readFileSync(0,'utf8')).netlists.census; console.log(x.summary,x.board_ids,require('crypto').createHash('sha256').update(JSON.stringify(x)).digest('hex'))"
+  if ($LASTEXITCODE -ne 0) { throw '清单摘要失败' }
+}
+```
+
+两次 census 的紧凑 JSON 摘要均为 `cdeae6542087705330b45b6013c3ef76d6209e086c4b06d06deee115cf9b4200`。原始数据位于各次 pcb-reader/probe-result.json 的 `/host_observation/editor/handshake/payload/pair/census`，前后帧分别为 before、after。全新实验依照下节独立副本约束，使用新输出目录并指定以下模式。
+
+```powershell
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-census $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE -ne 0) { throw '保留原始失败记录，停止本次实验' }
+```
+
+在 PCB ENET 前、原理图 ENET 后，分别读工程树、[板](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_board.getallboardsinfo.html)、[图页](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_schematic.getallschematicpagesinfo.html)和 [PCB](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_pcb.getallpcbsinfo.html)。每组上限 512 KiB，总帧上限 5 MiB，画布一致性等待上限 10 秒，整次握手上限 30 秒。板按名称与清单唯一绑定，板列表单独返回的 uuid 与 zIndex 必须逐项核对，未返回时记 null。工程树的 board_identity 保留原值。图页按 UUID 比对，包括父级与标题栏字段。仅容许清单项目重排。
+
+RA6E2 在板列表和工程树返回不同标题栏字段，未分配 PCB 的父板字段也有缺失。该回执不合格。OpenBattery 两次清单一致，但 pcb_count 提示仍与 profile 不符。DMT 清单描述工程内容，不能证明导出器读取了哪些页、共同修订、物理脚位对应或 DRC。
+
 ## 回放桌面实例引脚
 
 复用上面的环境和 `$base`、`$nativeRun`。下面两次来自同一封存件，使用独立目录和新进程。命令只回放本机私有证据，完整输出不能公开。缺少原件时可运行合成测试，不能据此复现真实宿主结果。

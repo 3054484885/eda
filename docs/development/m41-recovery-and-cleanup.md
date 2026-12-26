@@ -4,6 +4,16 @@
 
 ## 最小继承入口
 
+接续 [E5 双网表清单核对](../eda/native-e5-endpoint-readback-v1.md#核对双网表导出前后的工程清单)时，LIMENGPC 或其他代理可先用 GitHub 版本运行合成测试。使用 D 盘工作树、无 profile PowerShell 和已安装的适配器依赖。查询阶段记录可运行 `git log -1 -- docs/progress/*-M4.1-N1B-4E-E5-PAIR-CENSUS.json`。无需复制桌面运行目录或缓存。
+
+```powershell
+. ./scripts/project-env.ps1
+Set-Location adapters/jlceda
+npm run build
+if ($LASTEXITCODE -ne 0) { throw '适配器编译失败' }
+node --test test/pair-census.test.mjs test/paired-netlists.test.mjs test/owned-page-read.test.mjs test/scoped-capture-pin-launcher.test.mjs
+```
+
 OpenBattery 1.9.3 的 [Altium 与历史网表核对](../progress/2026-12-26-M4.1-N1B-4E-E6-ALTIUM.md)可直接复用[固定目录清单](evidence/m41-openbattery-source-revision.json)。在 D 盘开发树根目录使用无 profile PowerShell 7。没有本地上游对象时，可只查看节点报告或运行最后一行合成测试。真实重算时将 `$repo` 指向已有的 [OpenBattery 上游 Git 仓库](https://github.com/swingstate/openbattery-hub/tree/318d573ba75edd138b06d12b327720457bddc678/hardware/source)，需包含该提交、目录树、Altium ZIP 和两份 ENET 对象。程序不联网、不检出、不解压到磁盘。
 
 ```powershell

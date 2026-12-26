@@ -1,3 +1,4 @@
+import {pairModes} from './pair-modes.cjs';
 /** Experimental startup probe for a separately composed Electron application.
  * No vendor code is patched. Dedicated E5 writer mode only saves/closes a pinned
  * isolated schematic; it does not authorize migration or engineering approval.
@@ -317,7 +318,7 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  const paired=mode==='instance-pins-readonly'?'pins':mode==='netlist-file-readonly'?'file':mode==='paired-netlists-readonly';
+  const paired=pairModes.find(m=>m.mode===mode)?.key??false;
   const padRead=!!paired||mode==='pcb-pad-nets-readonly';
   if (!padRead && !['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline','original-source-readonly-v1'].includes(mode)) throw new Error('Unsupported probe mode');
   const padPcbUuid=process.env.EDA_OWNED_PAD_PCB_UUID;

@@ -381,6 +381,19 @@ function scopeControlFixture(){
  return {...f,a,b};
 }
 
+test('only census grants the longer consistency wait and still stops on timeout',async()=>{
+ const {api,a}=scopeControlFixture();
+ const options={scopeControl:true,census:true};
+ let waits=0;
+ api.sch_Document.waitForAllDocsConsistent=async arg=>{
+   assert.deepEqual(arg,{timeoutMs:10000});waits++;return {ok:false,timeout:true};
+ };
+ for(const bad of [{census:true},{...options,census:false},{...options,netlistFile:true},{...options,instancePins:true}])
+   await assert.rejects(readOwnedPage(api,a,bad));
+ await assert.rejects(readOwnedPage(api,a,options),/consistency timed out/);
+ assert.equal(waits,1);
+});
+
 const instanceOptions={scopeControl:true,instancePins:true};
 function instanceFixture(){
  const f=scopeControlFixture(),reads=[];

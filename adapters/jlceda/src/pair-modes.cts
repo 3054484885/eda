@@ -1,0 +1,9 @@
+/** One mapping shared by CLI, coordinator, reader and offline replay. */
+export const pairModes=[
+  {key:true,flag:'--sealed-netlists',mode:'paired-netlists-readonly',kind:'sealed-netlists-result',state:'paired-netlists-candidate'},
+  {key:'file',flag:'--sealed-netlist-file',mode:'netlist-file-readonly',kind:'sealed-netlist-file-result',state:'netlist-file-candidate'},
+  {key:'pins',flag:'--sealed-instance-pins',mode:'instance-pins-readonly',kind:'sealed-instance-pins-result',state:'instance-pins-candidate'},
+  {key:'census',flag:'--sealed-census',mode:'census-readonly',kind:'sealed-census-result',state:'census-candidate'},
+] as const;
+export type PairMode=false|typeof pairModes[number]['key'];
+export const pairSpec=(key?:PairMode)=>pairModes.find(m=>m.key===key);

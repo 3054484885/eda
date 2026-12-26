@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E5-PAIR-CENSUS",
+  "title": "在双网表导出前后核对板 UUID、图页和 PCB，定位多板清单冲突",
+  "scope": "M4.1 A1 来源闭包 E5、E6。基线 11f6343a55a8b44262c25fa7154315d8b8ed85ed。桌面专业版 4.1.128，两个封存样本，五个独立新副本。无新增保存周期，未进入 B，目标写入 0。",
+  "work_completed": [
+    "新增 --sealed-census 与 --paired-run 离线复核。顺序读取 PCB 和原理图 ENET 前后各采一次工程树、板、图页和 PCB 清单。核对清单、文件 META、父级与选中项。统一 CLI、协调器、宿主和离线回放的模式映射。拒绝旧回执降级和混用模式。",
+    "OpenBattery Hub 1.9.3 两次有效回执各有 1 板、1 原理图、1 页、1 PCB。板列表单独给出的 UUID 和 zIndex 与清单一致，树节点仍缺板 UUID。两次均保留顶层 pcb_count 与 profile 的差异。该 UUID 只说明本次板身份，无法认证共同修订。",
+    "EDA 代理审查真实样本与采集边界，QA 代理提供双板四页合成反例，主代理完成采集、回放、隔离打包、真实宿主实验和继承说明。"
+  ],
+  "problems": [
+    "OpenBattery 首次按整对象比较时，板列表多出 UUID 和 zIndex，比较失败。第二次画布一致性等待 5 秒超时，宿主退出 95。两次均保留原始失败记录。",
+    "RA6E2 前后清单均返回 2 板、2 图页、4 PCB。板列表两页的标题栏数据为空，工程树与独立图页各有 32 项，第一页显示开关也冲突。两份未分配 PCB 在独立列表缺少父板字段。单独离线核对双网表时另见 PCB 来源、网表与焊盘归属不一致，具体原因未定。",
+    "首次适配器全测发现独立打包清单遗漏 pair-modes.cjs。PWAY 批量清理与限于缓存的清理均遭自动审批策略拒绝，未给出更具体原因。LIMENGPC 名称解析失败。"
+  ],
+  "solutions": [
+    "仅对板列表额外给出的 UUID 和 zIndex 逐一比对封存清单，未返回时保留 null，前后变化拒绝。保留 RA6E2 失败，不忽略标题栏和父板差异。核对超时失败帧与进程退出后，仅新模式等待上限改为 10 秒，继续要求明确成功。保持握手上限 30 秒，单组 512 KiB，总帧 5 MiB。",
+    "补齐隔离启动依赖并重跑全套。删除四个经哈希和时间确认的可再生测试构建文件，共 101205 字节。未清理的 1128 个缓存文件占 315894139 字节，25 个预装示例副本占 358748160 字节，均留在本轮五个私有运行目录。未改远端电脑。"
+  ],
+  "validation": [
+    "真实运行 5 次，协调器候选 2 次，阻断 3 次。OpenBattery 2/4，RA6E2 0/1。五个进程组退出后活动数均为 0。两次有效回执的副本字节不变，各核对 67 个 PCB 元件、279 个焊盘声明。RA6E2 核对了 35 个 PCB 元件与 175 个焊盘声明，不能据此确认整次比对成功。",
+    "两份新回执各回放两次，一致。census 紧凑 JSON 的 SHA-256 均为 cdeae6542087705330b45b6013c3ef76d6209e086c4b06d06deee115cf9b4200。六份有效历史回执均通过，八次共有比较字段一致，各含 48 个变化端点。两份新回执与 RA6E2 交叉配对均拒绝，标准输出为空。",
+    "TypeScript 编译与最终 npm test 1434/1434 通过。python -m unittest discover -s tests -v 共 846 项，843 通过，两项符号链接与一项 ngspice47 因环境跳过。Python 运行与开发部分重叠。本次无 Python 行为变更。"
+  ],
+  "remaining_limits": [
+    "A1 仍阻断。两次有效观测均无独立共同修订与导出器实际消费页清单。多板冲突、层次与仿真范围、U6 脚位映射和设计意图未解决。未验证物理连通、DRC、浏览器实装、模型效果、删码 99%、全局千倍加速或所有功能无回归。"
+  ],
+  "research_basis": [
+    "按 4E 规划，DocEDA 的分层方法用于区分树、图页、图元和网表证据，Hardware Descriptions 用于区分宿主声明和工程语义。参考 BEIR，分别报告样本、进程、失败、重复回放和合成测试。未复现论文模型及指标。"
+  ],
+  "next_goals": [
+    "按 E6 继续定位 RA6E2 的板列表与图页差异及 PCB 来源冲突，寻求可核验的宿主导出页清单、共同修订和 U6 换脚依据。未满足 A1 前不进入 B。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/owned-e5-coordinator-cli.ts",
+    "adapters/jlceda/src/owned-e5-coordinator.ts",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/owned-page-read.cts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    "adapters/jlceda/src/pcb-pad-nets.cts",
+    "adapters/jlceda/src/pair-census.ts",
+    "adapters/jlceda/src/pair-modes.cts",
+    "adapters/jlceda/test/owned-page-read.test.mjs",
+    "adapters/jlceda/test/paired-netlists.test.mjs",
+    "adapters/jlceda/test/pair-census.test.mjs",
+    "scripts/run-scoped-host-export.ps1",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    ".runtime/m41-a1-20261226/census-python.log",
+    ".runtime/m41-a1-20261226/census-typescript.log",
+    ".runtime/m41-a1-20261226/census-final-typescript.log",
+    ".runtime/m41-a1-20261226/openbattery-census/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-census-check/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-census-stable/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-census-repeat/coordinator-result.json",
+    ".runtime/m41-a1-20261226/ra6e2-census/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-census-check/pcb-reader/editor-observation.json",
+    ".runtime/m41-a1-20261226/ra6e2-census/pcb-reader/probe-result.json"
+  ]
+}
