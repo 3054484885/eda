@@ -1,6 +1,6 @@
 /** Explicit browser observations. No persistence, design writes or network dispatch. */
 interface Host {
-  pcb_PrimitiveComponent?: {get?(id:string): Promise<unknown>};
+  pcb_PrimitiveComponent?: {get?(id:string): Promise<unknown>;getAll?():Promise<unknown>};
   pcb_SelectControl?: Host['sch_SelectControl'];
   dmt_Pcb?: {getCurrentPcbInfo?(): Promise<unknown>};
   sch_SelectControl?: {getAllSelectedPrimitives?(): Promise<unknown>};
@@ -14,7 +14,7 @@ interface Host {
 declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
 declare const shared: typeof import('../../src/browser-pins.js');
-type Mode = 'context'|'digest'|'pins'|'bindings'|'pads';
+type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed') =>
@@ -34,6 +34,37 @@ function sourceRef(part:unknown, key:'Component'|'Symbol'|'Footprint') {
   if(!ref || ref.name===null) throw Error('Invalid source binding');
   return shared.reference(ref.libraryUuid,ref.uuid,ref.name??null);
 }
+async function readPcbItem(full:Record<string,unknown>|undefined,expected:unknown,bounded:Bounded) {
+  if(!full || state(full,'PrimitiveType')!=='Component' || state(full,'PrimitiveId')!==expected) return null;
+  const primitive_id=shared.field(expected);
+  const unique_id=state(full,'UniqueId'), designator=state(full,'Designator');
+  const bindings={device:sourceRef(full,'Component'),footprint:sourceRef(full,'Footprint')};
+  const getPads=full.getAllPins;
+  if(typeof getPads!=='function') return null;
+  const pads=await bounded(()=>getPads.call(full));
+  if(!Array.isArray(pads) || !pads.length || pads.length>shared.maxPins) return null;
+  const rows=Array.from(pads,p=>{
+    if(state(p,'PrimitiveType')!=='ComponentPad') throw Error('Invalid pad type');
+    const net=state(p,'Net');
+    if(net===null) throw Error('Invalid net');
+    return {primitive_id:state(p,'PrimitiveId'),parent_id:state(p,'ParentComponentPrimitiveId'),
+      number:state(p,'PadNumber'),net:net===undefined?null:net};
+  });
+  return {component:shared.pcbComponent({primitive_id,unique_id,designator,pads:rows}),bindings};
+}
+async function readBoard(components:NonNullable<Host['pcb_PrimitiveComponent']>,bounded:Bounded,
+  scope:NonNullable<ReturnType<typeof shared.pcbContext>>,modified:string|null) {
+  const parts=await bounded(()=>components.getAll!());
+  if(!Array.isArray(parts)||!parts.length||parts.length>shared.maxComponents) return null;
+  const items=[];
+  let count=0;
+  for(const part of Array.from(parts)){
+    const item=await readPcbItem(record(part),state(part,'PrimitiveId'),bounded);
+    if(!item || (count+=item.component.pads.length)>shared.maxBoardPads) return null;
+    items.push(item);
+  }
+  return shared.boardCandidate(scope,modified,items);
+}
 async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bounded:Bounded, mode:Mode, components:Host['pcb_PrimitiveComponent']) {
   const selected=await bounded(()=>selection.getAllSelectedPrimitives!());
   if(!Array.isArray(selected) || selected.length!==1) return null;
@@ -42,21 +73,8 @@ async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bo
     if(state(part,'PrimitiveType')!=='Component') return null;
     const primitive_id=shared.field(state(part,'PrimitiveId'));
     const full=record(await bounded(()=>components!.get!(primitive_id)));
-    if(!full || state(full,'PrimitiveType')!=='Component' || state(full,'PrimitiveId')!==primitive_id) return null;
-    const unique_id=state(full,'UniqueId'), designator=state(full,'Designator');
-    const bindings={device:sourceRef(full,'Component'),footprint:sourceRef(full,'Footprint')};
-    const getPads=full.getAllPins;
-    if(typeof getPads!=='function') return null;
-    const pads=await bounded(()=>getPads.call(full));
-    if(!Array.isArray(pads) || !pads.length || pads.length>shared.maxPins) return null;
-    const rows=Array.from(pads,p=>{
-      if(state(p,'PrimitiveType')!=='ComponentPad') throw Error('Invalid pad type');
-      const net=state(p,'Net');
-      if(net===null) throw Error('Invalid net');
-      return {primitive_id:state(p,'PrimitiveId'),parent_id:state(p,'ParentComponentPrimitiveId'),
-        number:state(p,'PadNumber'),net:net===undefined?null:net};
-    });
-    return {pcb:true as const,component:shared.pcbComponent({primitive_id,unique_id,designator,pads:rows}),bindings};
+    const item=await readPcbItem(full,primitive_id,bounded);
+    return item && {pcb:true as const,...item};
   }
   if(state(part,'ComponentType')!=='part' || typeof part.getAllPins!=='function') return null;
   const primitive_id=state(part,'PrimitiveId'), unique_id=state(part,'UniqueId'),
@@ -74,9 +92,10 @@ async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bo
   const component=shared.component({primitive_id,unique_id,designator,subpart_name:subpart===undefined?null:subpart,pins:rows});
   return {pcb:false as const,component,bindings};
 }
+const timeoutFor=(mode:Mode)=>mode==='digest'||mode==='board'?30000:5000;
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
   const digest=mode==='digest';
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (digest?30000:5000)) throw Error('Invalid probe deadline');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
   try {
     if (typeof host?.sys_Environment?.isClient !== 'function') return stop('api-unavailable');
     if (host.sys_Environment.isClient() !== false) return stop('browser-required');
@@ -98,15 +117,25 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
         if (timer !== undefined) clearTimeout(timer);
       }
     };
-    const pcb=mode==='pads'?host.dmt_Pcb:undefined;
-    const components=mode==='pads'?host.pcb_PrimitiveComponent:undefined;
-    if(mode==='pads' && (typeof pcb?.getCurrentPcbInfo!=='function' || typeof components?.get!=='function')) return stop('api-unavailable');
+    if(mode==='board' && typeof Blob!=='function') return stop('api-unavailable');
+    const isPcb=mode==='pads'||mode==='board';
+    const pcb=isPcb?host.dmt_Pcb:undefined, components=isPcb?host.pcb_PrimitiveComponent:undefined;
+    if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
+      typeof components?.[mode==='pads'?'get':'getAll']!=='function')) return stop('api-unavailable');
+    let modified:string|null|undefined;
     const sample = async () => {
-      const projectId = shared.id(record(await bounded(() => project.getCurrentProjectInfo!()))?.uuid);
+      const info=record(await bounded(()=>project.getCurrentProjectInfo!()));
+      const projectId=shared.id(info?.uuid);
+      if(mode==='board'){
+        const stamp=info?.lastModifiedAt;
+        const value=stamp===undefined?null:shared.field(stamp);
+        if(modified!==undefined && value!==modified) return null;
+        modified=value;
+      }
       if (projectId === null) return null;
       const doc = record(await bounded(() => selection.getCurrentDocumentInfo!()));
       if (doc?.parentProjectUuid !== projectId) return null;
-      if(mode==='pads'){
+      if(isPcb){
         if(doc.documentType!==3) return null;
         const scope=shared.pcbContext(projectId,doc.uuid,doc.tabId);
         if(!scope) return null;
@@ -119,11 +148,20 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
-    if(mode==='pins'||mode==='bindings'||mode==='pads'){
-      const control=first.document_type===3 ? host.pcb_SelectControl : host.sch_SelectControl;
-      if(typeof control?.getAllSelectedPrimitives!=='function') return stop('api-unavailable');
+    if(mode==='pins'||mode==='bindings'||isPcb){
       const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
       if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
+      if(mode==='board' && first.document_type===3){
+        const a=await readBoard(components!,bounded,first,modified!);
+        if(!a) return stop('invalid-selection');
+        if(!await stable()) return stop('identity-changed');
+        const b=await readBoard(components!,bounded,first,modified!);
+        if(!await stable()) return stop('identity-changed');
+        if(JSON.stringify(a)!==JSON.stringify(b)) return stop('selection-changed');
+        return performance.now()>=deadline?stop('timeout'):a;
+      }
+      const control=first.document_type===3 ? host.pcb_SelectControl : host.sch_SelectControl;
+      if(typeof control?.getAllSelectedPrimitives!=='function') return stop('api-unavailable');
       const a=await selectedPart(control,bounded,mode,components);
       if(!a) return stop('invalid-selection');
       if(!await stable()) return stop('identity-changed');
@@ -167,6 +205,7 @@ let active = false;
 export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe(host,timeoutMs,'context');
 export const probeOnlineContext=()=>menu('context');
 export const probeOnlineDigest=()=>menu('digest');
+export const probeOnlineBoard=()=>menu('board');
 export const probeOnlinePads=()=>menu('pads');
 export const probeOnlinePins=()=>menu('pins');
 export const probeOnlineBindings=()=>menu('bindings');
@@ -175,9 +214,15 @@ async function menu(mode:Mode) {
   active = true;
   try {
     const host = typeof eda === 'undefined' ? undefined : eda;
-    const result = await observe(host,mode==='digest'?30000:5000,mode);
+    let result = await observe(host,timeoutFor(mode),mode);
     // Local handoff. The receipt never contains raw host objects or exception text.
-    const message=JSON.stringify(result, null, 2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
+    let message=JSON.stringify(result, null, mode==='board'?0:2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
+    if(result.state==='board-candidate'){
+      try {
+        if(new Blob([message]).size>1024*1024) result=stop('invalid-export');
+      } catch { result=stop('host-error'); }
+      if(result.state==='incomplete') message=JSON.stringify(result);
+    }
     try { host?.sys_Dialog?.showInformationMessage?.(message, 'AI 在线上下文'); }
     catch { /* The returned receipt remains available if the dialog fails. */ }
     return result;

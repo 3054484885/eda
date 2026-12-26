@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.5.0';
+export const version = '0.6.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -72,12 +72,40 @@ export function padsCandidate(scope:NonNullable<ReturnType<typeof pcbContext>>, 
   bindings:Pick<Bindings,'device'|'footprint'>) {
   return {...header(),state:'pads-candidate',reason:null,context:scope,component:part,bindings,physical_mapping:'not-run'} as const;
 }
+export const maxComponents=256, maxBoardPads=4096;
+type Item=Pick<ReturnType<typeof padsCandidate>,'component'|'bindings'>;
+export function boardCandidate(scope:NonNullable<ReturnType<typeof pcbContext>>, modified:unknown, items:Item[]) {
+  if(!items.length || items.length>maxComponents) throw Error('Invalid component count');
+  let total=0;
+  const ids=new Set<string>(), uids=new Set<string>(), labels=new Set<string>();
+  for(const {component:c} of items){
+    total+=c.pads.length;
+    if(total>maxBoardPads || ids.has(c.primitive_id) || uids.has(c.unique_id) || labels.has(c.designator))
+      throw Error('Invalid board identity or count');
+    ids.add(c.primitive_id);
+    uids.add(c.unique_id);
+    labels.add(c.designator);
+  }
+  items.sort((a,b)=>a.component.primitive_id<b.component.primitive_id?-1:1);
+  return {...header(),state:'board-candidate',reason:null,context:scope,
+    project_modified_at:modified===null?null:field(modified),items,physical_mapping:'not-run'} as const;
+}
+function pcbItem(raw:unknown) {
+  const item=object(raw), b=object(item.bindings);
+  return {component:pcbComponent(item.component),bindings:{device:binding(b.device),footprint:binding(b.footprint)}};
+}
 export function projectReceipt(raw:unknown) {
-  const value=object(raw), scope=object(value.context);
-  if(value.state==='pads-candidate'){
-    const pcb=pcbContext(scope.project_id,scope.pcb_id,scope.tab_id), b=object(value.bindings);
+  const value=object(raw), scope=object(value.context), v=value.extension_version;
+  if(value.state==='pads-candidate'||value.state==='board-candidate'){
+    const pcb=pcbContext(scope.project_id,scope.pcb_id,scope.tab_id);
     if(!pcb) throw Error('Invalid PCB context');
-    return padsCandidate(pcb,pcbComponent(value.component),{device:binding(b.device),footprint:binding(b.footprint)});
+    if(value.state==='board-candidate'){
+      if(!Array.isArray(value.items)||value.items.length>maxComponents) throw Error('Invalid items');
+      return boardCandidate(pcb,value.project_modified_at,Array.from(value.items,pcbItem));
+    }
+    const item=pcbItem(value);
+    const result=padsCandidate(pcb,item.component,item.bindings);
+    return v==='0.5.0'?{...result,extension_version:v} as const:result;
   }
   const view=context(scope.project_id,scope.page_id,scope.tab_id);
   if(!view) throw Error('Invalid context');
@@ -85,9 +113,8 @@ export function projectReceipt(raw:unknown) {
   if(value.state==='bindings-candidate'){
     const b=object(value.bindings);
     const result=candidate(view,part,{device:binding(b.device),symbol:binding(b.symbol),footprint:binding(b.footprint)});
-    return value.extension_version==='0.4.0' ? {...result,extension_version:'0.4.0'} as const : result;
+    return v==='0.4.0'||v==='0.5.0'?{...result,extension_version:v} as const:result;
   }
   const pins=candidate(view,part);
-  if(value.extension_version==='0.4.0') return {...pins,extension_version:'0.4.0'} as const;
-  return value.extension_version==='0.3.0' ? {...pins,extension_version:'0.3.0'} as const : pins;
+  return v==='0.3.0'||v==='0.4.0'||v==='0.5.0'?{...pins,extension_version:v} as const:pins;
 }

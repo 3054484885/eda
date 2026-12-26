@@ -16,7 +16,7 @@ before(() => {
     "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.namelist()==['extension.json','dist/index.js']; print(json.dumps(dict(manifest=json.loads(z.read('extension.json')),code=z.read('dist/index.js').decode())))",
     fileURLToPath(pkg)], {cwd:root,encoding:'utf8',windowsHide:true})));
 });
-function fixture({client=false, moved=false, wrongParent=false, projectError=false, projectDelay=false, absent=false,clock=performance}={}) {
+function fixture({client=false, moved=false, wrongParent=false, projectError=false, projectDelay=false, absent=false,blob=Blob,clock=performance}={}) {
   let reads=0, samples=0;
   const messages=[];
   const host={sys_Environment:{isClient:()=>client},
@@ -25,13 +25,13 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
     sys_FileManager:{getProjectFile:async()=>({name:'candidate.epro2'})},
     sys_FileSystem:{saveFile:async()=>{}},
     sys_Dialog:{showInformationMessage:message=>messages.push(message)}};
-  const globals={eda:host,setTimeout,clearTimeout,performance:clock,crypto:webcrypto,Blob,ArrayBuffer};
+  const globals={eda:host,setTimeout,clearTimeout,performance:clock,crypto:webcrypto,Blob:blob,ArrayBuffer};
   runInNewContext(code,globals);
   return {api:globals.edaEsbuildExportName,host,messages,reads:()=>reads};
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.5.0');
+  assert.equal(manifest.version,'0.6.0');
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -485,4 +485,82 @@ test('schematic commands do not touch unavailable PCB namespaces',async()=>{
     Object.defineProperty(fx.host,key,{get(){throw Error('PCB unavailable');}});
   assert.equal((await fx.api.probeOnlineBindings()).state,'bindings-candidate');
   assert.equal((await fx.api.probeOnlineContext()).state,'context-candidate');
+});
+
+function boardPart(i,n=1,net='X<&>'){
+  const id='part-'+i;
+  return {...pcbPart(),getState_PrimitiveId:()=>id,getState_UniqueId:()=>'uid-'+i,getState_Designator:()=>'U'+i,
+    getAllPins:async()=>Array.from({length:n},(_,j)=>({...pad('pad-'+j,'01',net),getState_ParentComponentPrimitiveId:()=>id}))};
+}
+function boardFixture(rows=()=>[boardPart(1)],options){
+  const fx=pcbSelected(undefined,options);
+  let calls=0;
+  fx.host.pcb_PrimitiveComponent={getAll:()=>rows(++calls)};
+  for(const k of ['pcb_SelectControl','sys_FileManager','sys_FileSystem'])
+    Object.defineProperty(fx.host,k,{get(){throw Error('unnecessary host access')}});
+  return {...fx,calls:()=>calls};
+}
+async function rejectBoard(fx){
+  const result=await fx.api.probeOnlineBoard();
+  assert.equal(result.state,'incomplete');
+  assert.equal(result.context,null);
+  assert.equal(result.items,undefined);
+  assert.doesNotMatch(JSON.stringify([result,fx.messages]),/private detail|cloud-1|uid-1|pad-1|lib-1|fp-1/);
+  return result.reason;
+}
+test('batch PCB reads are serial, accept order changes and require no selection or file access',async()=>{
+  let active=0,reads=0;
+  const parts=[2,1].map(i=>{
+    const part=boardPart(i,2);
+    return {...part,getAllPins:async()=>{
+      assert.equal(++active,1); reads++;
+      const rows=await part.getAllPins();
+      --active;return rows;
+    }};
+  });
+  const fx=boardFixture(i=>i===1?parts:[...parts].reverse());
+  const entry=manifest.headerMenus.pcb[0].menuItems[1].registerFn;
+  assert.equal(entry,'probeOnlineBoard');
+  const result=await fx.api[entry]();
+  assert.equal(result.state,'board-candidate');
+  assert.equal(result.project_modified_at,null);
+  assert.equal(result.physical_mapping,'not-run');
+  assert.deepEqual([fx.calls(),fx.reads(),fx.boards(),reads],[2,3,3,4]);
+  assert.doesNotMatch(fx.messages[0],/private detail|account|[<>&]/);
+  const parsed=JSON.parse(fx.messages[0]);
+  assert.deepEqual(parsed,JSON.parse(JSON.stringify(result)));
+  assert.deepEqual(parsed.items.map(x=>x.component.primitive_id),['part-1','part-2']);
+  assert.equal(checkReceipt(fx.messages[0]).status,0);
+});
+test('batch PCB drops changed project stamps, context, items and expired or unsupported reads',async()=>{
+  for(const stamp of ['later',null,' ',undefined,'now']){
+    const fx=boardFixture();
+    fx.host.dmt_Project.getCurrentProjectInfo=()=>({uuid:'cloud-1',lastModifiedAt:fx.calls()===2?stamp:'now'});
+    if(stamp==='now')assert.equal((await fx.api.probeOnlineBoard()).project_modified_at,stamp);
+    else await rejectBoard(fx);
+  }
+  await rejectBoard(boardFixture(undefined,{moved:true}));
+  await rejectBoard(boardFixture(i=>[boardPart(1,1,String(i))]));
+  await rejectBoard(boardFixture(i=>i===1?[boardPart(1)]:[]));
+  await rejectBoard(boardFixture(undefined,{blob:null}));
+  await rejectBoard(boardFixture(undefined,{blob:class {constructor(){throw Error('private detail');}}}));
+  let now=0;
+  const late=boardFixture(i=>{now=i*15001;return [boardPart(1)]},{clock:{now:()=>now}});
+  assert.equal(await rejectBoard(late),'timeout');
+  const missing=boardFixture();
+  delete missing.host.pcb_PrimitiveComponent.getAll;
+  assert.equal(await rejectBoard(missing),'api-unavailable');
+});
+test('batch PCB refuses duplicate identities, invalid counts, failed reads and oversized escaped messages',async()=>{
+  const parts=(n,m,net)=>Array.from({length:n},(_,i)=>boardPart(i,m,net));
+  for(const key of ['PrimitiveId','UniqueId','Designator']){
+    const a=boardPart(1);
+    await rejectBoard(boardFixture(()=>[a,{...boardPart(2),['getState_'+key]:a['getState_'+key]}]));
+  }
+  for(const rows of [[],parts(257,1),parts(17,256),parts(1,257),parts(1,0),parts(16,256,'&'.repeat(128)),
+    [boardPart(1),{...boardPart(2),getAllPins:async()=>{throw Error('private detail');}}]]){
+    await rejectBoard(boardFixture(()=>rows));
+  }
+  const max=await boardFixture(()=>parts(256,16)).api.probeOnlineBoard();
+  assert.equal(max.items.length,256);
 });

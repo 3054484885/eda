@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
 import {header} from '../build/browser-pins.js';
 
 const pads=[['01','Secret'],['01','secret'],['1',null],['2',''],['3','A'],['4',''],['X','B']]
@@ -60,5 +61,63 @@ test('PCB comparison requires exact UID, designator and valid numbered declarati
   for(const source of [enet.replace('unique','other'),enet.replace('U5','u5'),
     enet.replace('"number":"1"','"number":"01"'),enet.replace('Secret',' ')]){
     assert.equal(run(receipt,source).status,1);
+  }
+});
+
+const item={component:receipt.component,bindings:receipt.bindings};
+const second={...item,component:{primitive_id:'second',unique_id:'two',designator:'U6',
+  pads:pads.map(p=>({...p,parent_id:'second'}))}};
+const board={...header(),state:'board-candidate',reason:null,context:receipt.context,project_modified_at:null,
+  items:[item,second],physical_mapping:'not-run'};
+function sourceWith(id,label){
+  const data=JSON.parse(enet);
+  data.components[id]={...part,props:{...part.props,Designator:label,'Unique ID':id}};
+  return JSON.stringify(data);
+}
+test('board indices retain single comparisons, parent-scoped numbers and both missing directions',()=>{
+  const source=sourceWith('two','U6');
+  const out=JSON.parse(run(board,source).stdout);
+  assert.equal(out.component_count,2);
+  assert.equal(out.distinct_numbers,12);
+  assert.equal(out.pad_instances,14);
+  assert.deepEqual(out.nets,{named:8,empty:4,unreported:2});
+  assert.equal(out.comparison.missing_in_enet,0);
+  assert.equal(out.comparison.missing_in_board,0);
+  assert.deepEqual(out.comparison.items,board.items.map((x,index)=>({index,
+    comparison:JSON.parse(run({...receipt,...x},source).stdout).comparison})));
+  const partial=JSON.parse(run(board,sourceWith('third','U7')).stdout).comparison;
+  assert.equal(partial.missing_in_enet,1);
+  assert.equal(partial.missing_in_board,1);
+  assert.deepEqual(partial.items[1],{index:1,comparison:null});
+  assert.equal(partial.physical_mapping,'not-run');
+  assert.equal(partial.common_revision,'unknown');
+  const legacy={...receipt,extension_version:'0.5.0'};
+  assert.equal(JSON.parse(run(legacy,enet).stdout).canonical_sha256,
+    createHash('sha256').update(JSON.stringify(legacy)).digest('hex'));
+});
+test('board rejects ambiguous ENET identities, malformed receipts and version impersonation',()=>{
+  for(const source of [sourceWith('two','U7'),sourceWith('third','U6'),sourceWith('third','U5'),sourceWith(' ','U7'),
+    enet.replace('"Unique ID"','"UID"'),enet.replace('U5','u5')]){
+    const result=run(board,source);
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+  }
+  for(const patch of [{extension_version:'0.5.0'},{project_modified_at:' '},{project_modified_at:undefined},
+    {items:[]},{items:[second,item]},{items:[{...item,extra:1}]},{items:[item],physical_mapping:'ok'},
+    ...['primitive_id','unique_id','designator'].map(key=>({items:[item,{...second,component:{...second.component,
+      [key]:item.component[key],...(key==='primitive_id'?{pads}:{})}}]}))]){
+    assert.equal(run({...board,...patch}).status,1);
+  }
+});
+test('offline board limits are inclusive and never drop overflow',()=>{
+  const make=(n,m)=>Array.from({length:n},(_,i)=>{
+    const id='p'+String(i).padStart(3,'0');
+    return {bindings:item.bindings,component:{primitive_id:id,designator:id,unique_id:id,
+      pads:Array.from({length:m},(_,j)=>({...pads[0],parent_id:id,primitive_id:String(j).padStart(3,'0')}))}};
+  });
+  for(const [n,m,status] of [[256,16,0],[257,1,1],[17,256,1],[1,257,1]]){
+    const result=run({...board,items:make(n,m)});
+    assert.equal(result.status,status,result.stderr);
+    if(!status)assert.equal(JSON.parse(result.stdout).pad_instances,4096);
   }
 });

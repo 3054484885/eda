@@ -2,15 +2,44 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './probe.js';
-import {projectReceipt,id} from './browser-pins.js';
-import {parseEnetV2Document} from './enet-v2.js';
+import {projectReceipt,id,padsCandidate,field} from './browser-pins.js';
+import {parseEnetV2Document,type EnetV2Component} from './enet-v2.js';
 
-function compare(receipt:ReturnType<typeof projectReceipt>, enet:unknown) {
-  const part=receipt.component;
+type Receipt=ReturnType<typeof projectReceipt>;
+function compare(receipt:Receipt, enet:unknown) {
   if(typeof enet!=='string') throw Error();
   const {report,document}=parseEnetV2Document(enet);
-  const source=report.graph?.components.find(c=>c.id===part.unique_id);
-  if(!source || !document || source.props['Unique ID']!==part.unique_id ||
+  if(!document || !report.graph) throw Error();
+  const components=report.graph.components;
+  const index=new Map(components.map(c=>[c.id,c]));
+  if(receipt.state!=='board-candidate'){
+    const source=index.get(receipt.component.unique_id);
+    if(!source) throw Error();
+    return compareOne(receipt,source,report.source_sha256);
+  }
+  const labels=new Set<string>();
+  for(const c of components){
+    const label=field(c.props.Designator);
+    if(labels.has(label)||c.props['Unique ID']!==field(c.id)) throw Error();
+    labels.add(label);
+  }
+  let missing=0;
+  const items=receipt.items.map(({component,bindings},i)=>{
+    const source=index.get(component.unique_id);
+    if(!source){
+      if(labels.has(component.designator)) throw Error();
+      missing++;
+      return {index:i,comparison:null};
+    }
+    return {index:i,comparison:compareOne(padsCandidate(receipt.context,component,bindings),source,report.source_sha256)};
+  });
+  return {scope:'board-uid-designator-candidate',source_sha256:report.source_sha256,items,
+    missing_in_enet:missing,missing_in_board:components.length-items.length+missing,
+    common_revision:'unknown',same_project:'unknown',physical_mapping:'not-run'};
+}
+function compareOne(receipt:Exclude<Receipt,{state:'board-candidate'}>,source:EnetV2Component,source_sha256:string) {
+  const part=receipt.component;
+  if(source.props['Unique ID']!==part.unique_id ||
     source.props.Designator!==part.designator || !source.pins.length ||
     source.pins.some(p=>(p.props && Object.hasOwn(p.props,'Pin Name') && p.props['Pin Name']!==p.name) ||
       !p.number.trim() || (p.net!=='' && !p.net.trim()) ||
@@ -22,7 +51,7 @@ function compare(receipt:ReturnType<typeof projectReceipt>, enet:unknown) {
   const rows='pads' in part ? part.pads : part.pins;
   const numbers=new Set(rows.map(p=>p.number));
   const base={
-    scope:'uid-designator-candidate',source_sha256:report.source_sha256,
+    scope:'uid-designator-candidate',source_sha256,
     enet_numbers:byNumber.size,instances_missing_in_enet:rows.filter(p=>!byNumber.has(p.number)).length,
     enet_numbers_missing_in_selection:source.pins.filter(p=>!numbers.has(p.number)).length,
     common_revision:'unknown',same_project:'unknown',physical_mapping:'not-run'};
@@ -66,18 +95,21 @@ async function main(){
   const raw=paired?envelope.receipt:input;
   const receipt=projectReceipt(raw);
   if(!isDeepStrictEqual(raw,receipt)) throw Error();
-  const part=receipt.component;
-  const rows='pads' in part ? part.pads : part.pins;
-  const summary='pads' in part ? {pad_instances:rows.length,
-    nets:{named:part.pads.filter(p=>p.net!==null && p.net!=='').length,
-      empty:part.pads.filter(p=>p.net==='').length,unreported:part.pads.filter(p=>p.net===null).length},
-    physical_mapping:'not-run'} : {pin_instances:rows.length,
-    no_connected:{marked:part.pins.filter(p=>p.no_connected===true).length,
-      unmarked:part.pins.filter(p=>p.no_connected===false).length,unknown:part.pins.filter(p=>p.no_connected===null).length}};
+  const parts=receipt.state==='board-candidate'?receipt.items.map(x=>x.component):[receipt.component];
+  const pads=parts.flatMap(c=>'pads' in c?c.pads:[]);
+  const pins=parts.flatMap(c=>'pins' in c?c.pins:[]);
+  const summary=pads.length ? {pad_instances:pads.length,
+    ...(receipt.state==='board-candidate'?{component_count:parts.length}:{}),
+    nets:{named:pads.filter(p=>p.net!==null && p.net!=='').length,
+      empty:pads.filter(p=>p.net==='').length,unreported:pads.filter(p=>p.net===null).length},
+    physical_mapping:'not-run'} : {pin_instances:pins.length,
+    no_connected:{marked:pins.filter(p=>p.no_connected===true).length,
+      unmarked:pins.filter(p=>p.no_connected===false).length,unknown:pins.filter(p=>p.no_connected===null).length}};
+  const distinct_numbers=parts.reduce((n,c)=>n+new Set(('pads' in c?c.pads:c.pins).map(p=>p.number)).size,0);
   const comparison=paired?compare(receipt,envelope.enet):null;
   console.log(JSON.stringify({schema_version:1,state:'candidate-checked',host_authenticated:false,
     canonical_sha256:createHash('sha256').update(JSON.stringify(receipt)).digest('hex'),
-    ...summary,distinct_numbers:new Set(rows.map(p=>p.number)).size,
+    ...summary,distinct_numbers,
     comparison,revision_authority:'unknown',engineering_verified:false}));
 }
 main().catch(()=>{console.error('{"state":"rejected","engineering_verified":false}');process.exitCode=1;});
