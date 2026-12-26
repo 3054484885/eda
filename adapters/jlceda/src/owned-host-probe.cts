@@ -317,7 +317,8 @@ export async function runOwnedHostProbe(): Promise<void> {
   if (!same(fs.realpathSync(engine), engine) || crypto.createHash('sha256').update(fs.readFileSync(engine)).digest('hex') !== ENGINE_SHA256)
     throw new Error('Engine identity mismatch');
   const mode = process.env.EDA_OWNED_PROBE_MODE ?? 'init-only';
-  const padRead=mode==='pcb-pad-nets-readonly';
+  const paired=mode==='paired-netlists-readonly';
+  const padRead=paired||mode==='pcb-pad-nets-readonly';
   if (!padRead && !['paths-only', 'init-only', 'host-offline', 'editor-readonly', 'e5-tab-readonly', 'e5-writer', 'page-readonly', 'pcb-pin-selection', 'module-assembly', 'library-export', 'project-export', 'project-import-offline','original-source-readonly-v1'].includes(mode)) throw new Error('Unsupported probe mode');
   const padPcbUuid=process.env.EDA_OWNED_PAD_PCB_UUID;
   if(padRead){
@@ -595,7 +596,7 @@ export async function runOwnedHostProbe(): Promise<void> {
       report.host_started = true;
       const projectImport = preparedImport ? {request: preparedImport, onResult: (value: typeof importInvocation) => {importInvocation = value;}} : undefined;
       const extra = mode === 'editor-readonly' || page || pinSelection || projectImport
-        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose,originalRequest,padPcbUuid)
+        ? () => (require('./owned-editor-probe.cjs') as typeof import('./owned-editor-probe.cjs')).probeOwnedEditor(root, host, undefined, page, assemblyRequest, libraryRequest, projectExportRequest, projectImport, pinSelection, scopeControlPages, diagnosticPcb !== undefined ? 'same-board' : pairedTreeControl === '1' ? 'paired' : undefined, mode === 'e5-tab-readonly' || isE5Writer, executeSaveClose,originalRequest,padPcbUuid,paired)
         : undefined;
       const observation: Record<string, unknown> = {};
       report.host_observation = observation;

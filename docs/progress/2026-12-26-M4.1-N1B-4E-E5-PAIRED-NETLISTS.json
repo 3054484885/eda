@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E5-PAIRED-NETLISTS",
+  "title": "同一进程顺序回读 PCB 和原理图网表并双向核对端点",
+  "scope": "M4.1 A1 来源审计，OpenBattery Hub 1.9.3 同一封存快照。桌面离线 4.1.128 串行两次。仅访问副本，无目标写入。",
+  "work_completed": [
+    "新增 --sealed-netlists，沿用独立 Job、清单、快照和退出核验。每次在同一次宿主调用中顺序读取 PCB 焊盘、PCB 网表和原理图网表，保留原有入口。",
+    "两侧实测均返回 ENET 2.0.0 pinInfoMap。PCB 67 个器件、269 个编号、279 个实体焊盘。原理图网表 61 个器件、248 个引脚。两次原理图 components 均与前次独立导出的内容一致。",
+    "按 248 个原理图网表引脚分组。同名 200，异名且 UID 和编号端点集相同 12，异名且成员不同 6，空网名 11，位号冲突 12，重号 3，PCB 缺少对应 UID 4。反向有 10 个 PCB 独有 UID 共 25 个编号。每个编号的全部焊盘均核对。",
+    "逐网复核 13 条同名网络。+5V 和八条收发网络的新增成员来自 PCB 独有的 D5、D6。GND 在原理图侧多出 U6/3 和四个 SCREW 引脚，PCB 侧多出 D5/3、D6/3、H1 至 H4 的 1 脚与 U11/1。VBUS 分别包含 F1/1 和 H8/1。$1N78 与 $1N79 中的 U6/1、2 对调。"
+  ],
+  "problems": [
+    "同名不能证明网络一致。初版遗漏同名网络成员变化及共有 UID 下板侧独有编号。",
+    "F1/1、U6/1、U6/2、U6/4、U7/7、R7/1 的六处异名冲突在同一进程仍存在。U6/3 在原理图为 GND，在 PCB 为空。两次都未取得可解释换脚意图的权威映射。"
+  ],
+  "solutions": [
+    "采纳 AI 代码审查意见，双向比较两份完整网表的 UID 与原样编号，严格复核调用帧。新增反例防止遗漏单侧编号。用最终比较器离线复算两套私有回执，不覆盖历史记录。",
+    "200 个同名项中有 79 个涉及 13 条成员不同的网络。该计数为同名项的子集，不能叠加，也不能推断接线错误数。空网名保留原值。"
+  ],
+  "validation": [
+    "真实宿主 2/2，PID 17240、33312，各自退出码 0，Job 活动数 0。清单 SHA-256 b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496，5 个文件及两套副本字节复核通过。两次 PCB 279/279 焊盘对应封存声明。新增保存、关闭后再保存、DRC、跨样本错配实测均为 0。",
+    "两次 components 按原序序列化的 PCB 摘要均为 96c2df76808d96efb3a5e3dc42da1830678738b6a86bc27f6e32ddc45e5631b4，原理图均为 cea938744672fccde6e79c95fc2571a23214da4390872b89d587de986957a071。副本工程 ID 不同，原始网表摘要分别记录。",
+    "最终 TypeScript 编译及全套测试 1364/1364 通过，含本节点新增 6 项。Python 全套 814 项，811 通过，符号链接 2 项和 ngspice47 1 项因环境跳过。Python 套件在节点开发期间运行。最终差异分析与调用帧校验在两份实测回执上离线复算，未据此增加实测次数。",
+    "本次清理 429 个运行缓存、10 个示例工程副本、两轮合计 8 个重复构建文件，共 269686113 逻辑字节。两个运行目录保留 116 个私有文件。清理后复核封存快照、宿主响应及副本。"
+  ],
+  "remaining_limits": [
+    "两份网表按顺序读取，缺少同一原子修订和完整页范围见证。工程树未提供板 UUID，沿用清单绑定。原理图图元覆盖、层次块、仿真、实际导通与 pin-to-pad 意图尚未验证。A1 继续阻断，禁止 M4.1-B 及目标工程写入。",
+    "未进行浏览器和 LIMENGPC 实测。LIMENGPC 名称解析失败。未证明代码减少 99%、整体加速 1000 倍或全部功能零回归。"
+  ],
+  "research_basis": [
+    "按 4E 计划引用的 DocEDA 分层回链方法保存原始网表指针与图元证据，按 Hardware Descriptions 保留两侧字段差异与冲突。本节点未测模型效果，AI 审查不构成人审。"
+  ],
+  "next_goals": [
+    "根据两侧证据核对 U6 封装与符号的原始编号和引脚映射来源。继续查找官方修订及范围证据，按 E6 复核。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/owned-e5-coordinator-cli.ts",
+    "adapters/jlceda/src/owned-e5-coordinator.ts",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/owned-host-probe.cts",
+    "adapters/jlceda/src/pcb-pad-nets.cts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    "adapters/jlceda/test/paired-netlists.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-SEALED-PCB.json",
+    ".runtime/m41-a1-20261226/paired-netlists-python.log",
+    ".runtime/m41-a1-20261226/paired-netlists-typescript.log",
+    ".runtime/m41-a1-20261226/paired-final-typescript.log",
+    ".runtime/m41-a1-20261226/paired-recheck.json",
+    ".runtime/m41-a1-20261226/openbattery-paired/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-paired/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-paired-check/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-paired-check/pcb-reader/probe-result.json"
+  ]
+}

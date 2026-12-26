@@ -1,0 +1,88 @@
+/** Sequential same-host declarations. No assumption about atomicity, page coverage or physical mapping. */
+import {normalizeEnetV2,type EnetV2Graph} from './enet-v2.js';
+import {parseStrictJson} from './probe.js';
+import type {PadRead} from './pcb-pad-nets.cjs';
+import type {observeCorrespondence} from './source-correspondence.js';
+
+type Source=ReturnType<typeof observeCorrespondence>['components'][number];
+const valid=(v:unknown):v is string=>typeof v==='string' && !!v.trim() && !/[\x00-\x1f\x7f]/u.test(v);
+function inventory(raw:unknown,project:string){
+  if(typeof raw!=='string'||Buffer.byteLength(raw)>1048576) throw Error('Netlist size invalid');
+  const {graph,source_sha256}=normalizeEnetV2(raw);
+  if(!graph?.components.length || (parseStrictJson(raw) as {projectId?:unknown}).projectId!==project)
+    throw Error('Invalid ENET v2 profile or project');
+  const parts=new Map(graph.components.map(c=>{
+    if(!valid(c.id)||c.props['Unique ID']!==c.id||!['Designator','Footprint','Device'].every(k=>valid(c.props[k]))||
+       !c.pins.length||c.pins.some(p=>!valid(p.number)||(p.net!==''&&!valid(p.net))))
+      throw Error('Incomplete ENET component or pin');
+    return [c.id,{props:c.props,pins:new Map(c.pins.map(p=>[p.number,p]))}] as const;
+  }));
+  return {parts,graph,receipt:{sha256:source_sha256,components:parts.size,pins:graph.summary.pin_count,
+    blank:graph.unconnected_pins.length,with_pin_props:graph.summary.pin_props_reported_count}};
+}
+
+function endpoints(graph:EnetV2Graph){
+  return new Map(graph.nets.map(n=>[n.name,JSON.stringify(n.pins.map(p=>[p.component_id,p.pin_id]))]));
+}
+
+export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:string;schematic_uuid:string;page_uuid:string},
+    components:readonly Source[]){
+  const page=pair?.schematic;
+  if(page?.scope!=='enet-context-control-only'||page.project_uuid!==pads.project_uuid||page.board_uuid!==scope.board_uuid||
+     page.schematic_uuid!==scope.schematic_uuid||page.page_uuid!==scope.page_uuid||
+     !valid(page.tab_id)||page.tab_id===pads.tab_id||page.canvas_consistency!=='settled'||page.design_write!=='not-run'||
+     page.engineering_verified!==false||page.revision_authority!=='unknown'||page.enet_page_scope!=='unknown'||
+     !['host-board-uuid','manifest-bound-host-board-uuid-unavailable'].includes(page.board_identity))
+    throw Error('Paired schematic scope mismatch');
+  const pcb=inventory(pair.pcb_raw,pads.project_uuid),sch=inventory(page.raw_enet,pads.project_uuid);
+  if(sch.parts.size!==page.enet_component_count) throw Error('Schematic count mismatch');
+  const owners=new Map(pads.components.map(c=>[c.id,c])),remaining=new Set(pcb.parts.keys());
+  const physical=new Map<string,Map<string,number>>();
+  for(const {source,identifiers:a} of components){
+    if(source.document_type!=='PCB'||source.document_uuid!==pads.board_uuid)continue;
+    const uid=a.unique_id.value,owner=owners.get(source.atom_id),part=uid && pcb.parts.get(uid);
+    if(!uid||!part||!remaining.delete(uid)||!owner||!owners.delete(source.atom_id)||
+       [a.unique_id,a.designator,a.device,a.footprint].some(f=>f.state!=='explicit')||
+       part.props.Designator!==a.designator.value||owner.designator!==a.designator.value||
+       part.props.Footprint!==a.footprint.value||part.props.Device!==a.device.value)
+      throw Error('PCB source, netlist and pad owner disagree');
+    const counts=new Map<string,number>();
+    for(const pad of owner.pads){
+      const pin=part.pins.get(pad.number);
+      if(!pin||pin.net!==pad.net)throw Error('PCB netlist and physical pad declarations disagree');
+      counts.set(pad.number,(counts.get(pad.number)??0)+1);
+    }
+    if(counts.size!==part.pins.size)throw Error('PCB netlist has extra numbers');
+    physical.set(uid,counts);
+  }
+  if(owners.size||remaining.size)throw Error('Incomplete PCB inventory');
+
+  const counts={missing_uid:0,identity_conflict:0,missing_number:0,repeated_pad:0,blank:0,same_name:0,
+    different_name_same_endpoints:0,different_endpoints:0};
+  const left=endpoints(sch.graph),right=endpoints(pcb.graph);
+  const differences=[],pcb_only_pins=[],same_name_different_endpoints=[];
+  for(const [uid,c] of pcb.parts){
+    const peer=sch.parts.get(uid);
+    for(const [number,pin] of c.pins)if(!peer?.pins.has(number))
+      pcb_only_pins.push({uid,number,pcb:pin.source_pointer,pcb_net:pin.net,reason:peer?'missing_number':'missing_uid'});
+  }
+  for(const [uid,c] of sch.parts){
+    const b=pcb.parts.get(uid);
+    for(const [number,pin] of c.pins){
+      const peer=b?.pins.get(number);
+      const reason=!b?'missing_uid':['Designator','Device','Footprint','Manufacturer Part'].some(k=>b.props[k]!==c.props[k])?
+        'identity_conflict':!peer?'missing_number':physical.get(uid)!.get(number)!>1?'repeated_pad':
+        !pin.net||!peer.net?'blank':pin.net===peer.net?'same_name':
+        left.get(pin.net)===right.get(peer.net)?'different_name_same_endpoints':'different_endpoints';
+      counts[reason]++;
+      if(reason==='same_name'&&left.get(pin.net)!==right.get(pin.net))
+        same_name_different_endpoints.push({uid,number,net:pin.net,schematic:pin.source_pointer,pcb:peer!.source_pointer});
+      if(reason!=='same_name')differences.push({reason,uid,number,designator:c.props.Designator,
+        schematic:pin.source_pointer,pcb:peer?.source_pointer??null,schematic_net:pin.net,pcb_net:peer?.net??null});
+    }
+  }
+  return {pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
+    pcb_only_pins,same_name_different_endpoints,
+    pcb_only_uids:[...pcb.parts.keys()].filter(k=>!sch.parts.has(k)),atomic_snapshot:false,revision_authority:'unknown',
+    page_scope:'unknown',pin_to_pad_mapping:'unverified',engineering_verified:false};
+}

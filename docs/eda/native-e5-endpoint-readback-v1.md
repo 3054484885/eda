@@ -89,3 +89,25 @@ if ($LASTEXITCODE -ne 0) { throw '停止并复核本次回执，禁止自动重�
 私有 `pcb-reader/probe-result.json` 的 `host_observation.editor.handshake.payload.pads` 保存明细。进程退出后复核完整文件，按器件 ID、唯一位号声明与封存 PCB 的活动记录核对。逐个检验观测到的 ID 组合规律，即宿主焊盘 ID 等于器件 ID 拼接局部焊盘 ID，并同时核对编号和原始网名。任一遗漏、多出、重用或冲突都会停止。组合规律只用于此次逐项比较，不作为通用厂商保证。每次运行的 `coordinator-result.json` 单独记录结果和工程门禁。
 
 `pcb-readback-candidate` 只表示当前 PCB 范围内全部已解析声明与宿主返回值一一对应。读取不保存、不修改选区、不重新导出 ENET。先前 ENET 与本次回读分属不同运行，清单相同不能证明来自同一原子修订。
+
+## 同一进程顺序读取两份网表
+
+沿用上一节封存、进程和请求要求。每次新建输出目录，显式使用下列选项。旧的 `--sealed-pcb` 仍然只读焊盘。
+
+```powershell
+. ./scripts/project-env.ps1
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-netlists $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE -ne 0) { throw '停止并核对原始回执，不自动重发' }
+```
+
+在同一进程的同一次调用里读取焊盘，核对活动 PCB 的项目、文档和标签，调用一次 `eda.pcb_Net.getNetlist('JLCEDA')`，复查上下文。随后打开清单指定原理图页，等待画布一致，再核对页面并调用一次 `eda.sch_Netlist.getNetlist('JLCEDA')`。结果保留在私有回执的 `host_observation.editor.handshake.payload.pair`，字段为 `pcb_raw` 和 `schematic.raw_enet`。每份上限 1 MiB，原理图还受 350000 个 UTF-16 代码单元限制，整个返回帧上限 5 MiB。
+
+进程退出后复核封存件、输入、调用帧和两个 projectId。仅接受已支持的 ENET 2.0.0 结构。用封存 PCB 的图元 ID、唯一 ID、位号、器件和封装核对实体焊盘与 PCB 网表。所有焊盘的编号和网名都须对应，重号焊盘逐个核查。工程判定始终保持 blocked。
+
+在 `coordinator-result.json` 中查询 `netlists.counts`，它按原理图网表引脚互斥计数。按器件 UID 和原样编号查找，另查位号、器件、封装与厂商料号差异。网名为空时保留原值，未提供的网名拒绝解析。每个非空网的成员为该份网表内所有 UID 和编号组成的有序集合，包含单侧器件。以下明细均按网表原始 JSON 指针回查，不能相加作错误总数。
+
+- `differences` 记录非同名项，包括身份冲突、缺失、重号和空网名。
+- `same_name_different_endpoints` 记录同名项中成员集合不同的引脚。
+- `pcb_only_pins` 反查 PCB 独有编号，含 `pcb_only_uids` 所列独有器件。
+
+`paired-netlists-candidate` 表示顺序观察成功。未知项包括原子修订、导出页范围、器件内部换脚、导通、DRC 和设计意图。旧运行的原始回执保持不变，离线复算结果另存。

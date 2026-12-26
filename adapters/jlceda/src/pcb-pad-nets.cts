@@ -73,6 +73,27 @@ export async function capturePcbPadNets(eda:any, expected:PadScope, validate=val
   return validate({project_uuid,board_uuid,tab_id,components},expected);
 }
 
+/** Fixed renderer sequence, serialized without module bindings. The two reads are sequential. */
+export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./owned-page-read.cjs').OwnedPageRequest,
+    read:typeof import('./owned-page-read.cjs').readOwnedPage) {
+  if(page.project_uuid!==pads.project_uuid || !page.board_uuid || !page.schematic_uuid || !page.page_uuid ||
+      !page.board_title || page.source_identity) throw Error('Paired netlists require manifest-bound context');
+  const check=async()=>{
+    const pcb=await eda.dmt_Pcb.getCurrentPcbInfo();
+    const doc=await eda.dmt_SelectControl.getCurrentDocumentInfo();
+    if(pcb?.itemType!=='PCB'||pcb.uuid!==pads.board_uuid||pcb.parentProjectUuid!==pads.project_uuid||
+       doc?.documentType!==3||doc.uuid!==pads.board_uuid||doc.parentProjectUuid!==pads.project_uuid||
+       doc.tabId!==pads.tab_id) throw Error('PCB netlist context changed');
+  };
+  await check();
+  const pcb_raw=await eda.pcb_Net.getNetlist('JLCEDA');
+  await check();
+  if(typeof pcb_raw!=='string'||!pcb_raw.trim()||pcb_raw.length>1048576||
+      new TextEncoder().encode(pcb_raw).byteLength>1048576) throw Error('PCB netlist missing or over budget');
+  const schematic=await read(eda,page,{scopeControl:true});
+  return {pcb_raw,schematic};
+}
+
 /** Test an observed host ID convention against every active declaration in one PCB.
  * Never split IDs or match by designator/number alone. */
 export function comparePcbPadNets(read:PadRead, source:{
