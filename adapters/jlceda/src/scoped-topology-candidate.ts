@@ -43,7 +43,10 @@ function unique(values: readonly string[], label: string): string[] {
   if (new Set(out).size !== out.length) fail(`${label} contains duplicates`);
   return out;
 }
-function requireIdentity(input: ScopedTopologyCandidateInput): void {
+type ObservationInput = Omit<ScopedTopologyCandidateInput, 'binding'> & {
+  binding: Omit<ScopedTopologyCandidateInput['binding'], 'source_revision'> & {source_revision:string|null};
+};
+function requireIdentity(input: ObservationInput): void {
   const p = input.projection;
   if (!object(p) || p.engineering_verified !== false) fail('projection must remain observation-only');
   if (p.scope !== 'explicit-selection') fail('only explicit complete selection can become a candidate');
@@ -54,7 +57,6 @@ function requireIdentity(input: ScopedTopologyCandidateInput): void {
   if (input.topology.project_uuid !== input.binding.project_uuid || input.topology.enet_sha256 !== input.binding.enet_sha256 || !sha(input.topology.digest)) fail('topology identity mismatch');
   const topologyPayload = {project_uuid:input.topology.project_uuid,enet_sha256:input.topology.enet_sha256,internal_nets:input.topology.internal_nets,boundary_nets:input.topology.boundary_nets};
   if (input.topology.digest !== digest(topologyPayload)) fail('topology digest does not bind the declared nets');
-  if (!text(input.binding.source_revision)) fail('source revision is required');
   if (input.binding.enet_scope !== 'one-emitted-enet-export') fail('unsupported ENET scope');
 }
 
@@ -63,7 +65,22 @@ function requireIdentity(input: ScopedTopologyCandidateInput): void {
  * it never upgrades engineering verification and never writes an EDA project.
  */
 export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInput) {
+  if (!text(input.binding.source_revision)) fail('source revision is required');
+  const result = assess(input, false);
+  return {...result, identity:{...result.identity,source_revision:input.binding.source_revision},
+    provenance:{...result.provenance,source_revision:input.binding.source_revision}};
+}
+
+/** A projection can be inspected even when revision authority is unavailable.
+ * Never return a candidate or a gate from the observation path. */
+export function observeBlockedTopology(input: ObservationInput) {
+  const {components,nets,coverage,assessment,unknown,conflicts} = assess(input, true);
+  return {components,nets,coverage,assessment,unknown,conflicts,engineering_verified:false as const};
+}
+
+function assess(input: ObservationInput, observationOnly:boolean) {
   requireIdentity(input);
+  const unknown: Json[] = [];
   const primitiveIds = unique(input.primitive_ids, 'primitive_ids');
   const logicalIds = unique(input.logical_ids, 'logical_ids');
   const p = input.projection;
@@ -92,13 +109,13 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     if(new Set(keys).size!==keys.length) fail('topology contains a duplicate endpoint');
     return JSON.stringify(keys.sort());
   };
-  const projectedFor = (declared:{raw_name:string;endpoints:Array<{component_id:string;pin_id:string}>}) => {
-    if (!text(declared.raw_name)) fail('topology net name is empty or invalid');
-    const expected=endpointSet(declared.endpoints);
-    const matches=nets.filter(n=>endpointSet(n.endpoints)===expected);
-    if(matches.length!==1) fail('topology endpoint set is absent, partial, ambiguous, or inconsistent');
-    return matches[0]!;
-  };
+  // Index once per projection. A repeated endpoint set remains ambiguous.
+  const byEndpoints = new Map<string,typeof nets[number] | null>();
+  for (const n of nets) {
+    const key = endpointSet(n.endpoints);
+    byEndpoints.set(key, byEndpoints.has(key) ? null : n);
+  }
+  const boundaries = new Set(boundary);
   const classificationByPin=new Map<string,{classification:'boundary-candidate'|'internal-interconnect';raw_name:string}>();
   const endpointProjectionNets = new Map<string, typeof nets>();
   for(const projected of nets) for(const endpoint of projected.endpoints){
@@ -113,31 +130,35 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     const declaredEndpointSet=endpointSet(net.endpoints);
     if(topologyEndpointSets.has(declaredEndpointSet)) fail('topology contains duplicate net endpoint set');
     topologyEndpointSets.add(declaredEndpointSet);
-    if(internal.includes(net) && net.endpoints.some(endpoint=>!selectedLogical.has(endpoint.component_id))) fail('internal topology contains non-selected endpoint');
-    if(boundary.includes(net) && !net.endpoints.some(endpoint=>!selectedLogical.has(endpoint.component_id))) fail('boundary topology lacks external endpoint');
+    if(!boundaries.has(net) && net.endpoints.some(endpoint=>!selectedLogical.has(endpoint.component_id))) fail('internal topology contains non-selected endpoint');
+    if(boundaries.has(net) && !net.endpoints.some(endpoint=>!selectedLogical.has(endpoint.component_id))) fail('boundary topology lacks external endpoint');
     for (const endpoint of net.endpoints) {
       const key = tupleKey(endpoint.component_id,endpoint.pin_id);
       if (selectedLogical.has(endpoint.component_id) && !selectedPins.has(key)) fail('topology endpoint mismatch');
     }
-    const projected=projectedFor(net);
-    topologyByProjection.set(projected,{classification:boundary.includes(net)?'boundary-candidate':'internal-interconnect',raw_name:net.raw_name});
+    if (!text(net.raw_name)) fail('topology net name is empty or invalid');
+    const projected=byEndpoints.get(declaredEndpointSet);
+    if(!projected) fail('topology endpoint set is absent, partial, ambiguous, or inconsistent');
+    topologyByProjection.set(projected,{classification:boundaries.has(net)?'boundary-candidate':'internal-interconnect',raw_name:net.raw_name});
     if(projected.endpoints.some(e=>selectedLogical.has(e.component_id)?e.membership!=='selected':e.membership==='selected')) fail('topology endpoint membership conflicts with selected scope');
     if(projected.raw_name!==net.raw_name) fail('topology net label conflicts with exact endpoint set');
-    if(internal.includes(net) && projected.state!=='internal-interconnect') fail('internal topology classification conflicts with source projection');
-    if(boundary.includes(net) && projected.state!=='external-endpoints') fail('boundary topology classification conflicts with source projection');
-    if(boundary.includes(net) && projected.endpoints.some(e=>e.membership!=='selected' &&
+    if(!boundaries.has(net) && projected.state!=='internal-interconnect') fail('internal topology classification conflicts with source projection');
+    if(boundaries.has(net) && projected.state!=='external-endpoints') fail('boundary topology classification conflicts with source projection');
+    if(boundaries.has(net)) for(const e of projected.endpoints) if(e.membership!=='selected' &&
       (e.membership!=='external-mapped-page-pin' || !object(e.source_mapping) || !object(e.source_mapping.component_source) || !object(e.source_mapping.pin_source) ||
        !text((e.source_mapping.component_source as Json).path) || !sha((e.source_mapping.component_source as Json).sha256) || !text((e.source_mapping.component_source as Json).document_type) || !text((e.source_mapping.component_source as Json).document_uuid) || !text((e.source_mapping.component_source as Json).atom_id) ||
-       !text((e.source_mapping.pin_source as Json).path) || !sha((e.source_mapping.pin_source as Json).sha256) || !text((e.source_mapping.pin_source as Json).document_type) || !text((e.source_mapping.pin_source as Json).atom_id) || !text((e.source_mapping.pin_source as Json).document_uuid))))
-      fail('boundary endpoint lacks a source locator');
+       !text((e.source_mapping.pin_source as Json).path) || !sha((e.source_mapping.pin_source as Json).sha256) || !text((e.source_mapping.pin_source as Json).document_type) || !text((e.source_mapping.pin_source as Json).atom_id) || !text((e.source_mapping.pin_source as Json).document_uuid))) {
+      if(!observationOnly) fail('boundary endpoint lacks a source locator');
+      unknown.push({kind:'boundary-locator',raw_name:net.raw_name,component_id:e.component_id,pin_id:e.pin_id});
+    }
   }
   const conflicts: Json[] = [];
-  const unknown: Json[] = [];
   for (const c of selected) for (const pin of c.pins) {
+    if ((pin as Json).intentional_nc === 'confirmed' && !pin.enet_pin?.net) fail('empty net cannot be marked NC');
     if (pin.state !== 'matched-pin' || pin.enet_pin === null) unknown.push({kind:'pin',primitive_id:c.primitive_id,pin:pin.number.value,state:pin.state});
     if (pin.network_state === 'unknown') unknown.push({kind:'network',primitive_id:c.primitive_id,pin:pin.number.value});
   }
-  if (unknown.length) fail('selected pin or network evidence is unresolved');
+  if (unknown.some(row=>row.kind!=='boundary-locator')) fail('selected pin or network evidence is unresolved');
   for(const [endpoint,rows] of endpointProjectionNets){
     const matched=rows.map(row=>topologyByProjection.get(row)).filter((row):row is NonNullable<typeof row>=>row!==undefined);
     if(rows.length>1){
@@ -248,7 +269,7 @@ export function deriveScopedTopologyCandidate(input: ScopedTopologyCandidateInpu
     } else pinClassifications.set(key,{topology_state:'unknown',intentional_nc:'unknown'});
   }
   const gateState = locatorGate && pinLocatorGate && footprintGate && coverageGate && conflicts.length === 0 ? 'ready-for-independent-review' as const : 'blocked' as const;
-  const hasUnresolvedTopology = [...pinClassifications.values()].some(value => value.topology_state === 'unknown' || value.topology_state === 'nc-claim-unverified') || nets.some(net => net.state === 'unknown-membership');
+  const hasUnresolvedTopology = unknown.length > 0 || [...pinClassifications.values()].some(value => value.topology_state === 'unknown' || value.topology_state === 'nc-claim-unverified') || nets.some(net => net.state === 'unknown-membership');
   const topologyAssessment = conflicts.length > 0 ? 'conflict' as const : hasUnresolvedTopology ? 'unresolved' as const : 'consistent-with-emitted-enet' as const;
   return {
     schema_version: 1 as const,
