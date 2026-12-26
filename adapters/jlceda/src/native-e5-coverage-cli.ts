@@ -1,11 +1,15 @@
-import {observeNativeE5Coverage,observeNativeE5WireTrace} from './native-e5-endpoint-readback.js';
+import {observeNativeE5Coverage,observeNativeE5ProjectTree,observeNativeE5WireTrace} from './native-e5-endpoint-readback.js';
 import {focusSourceConflicts} from './source-coverage.js';
 
 // Stdout only. The native run stays immutable, including on repeated replays.
 async function main() {
   const [run,...extra]=process.argv.slice(2);
-  if(!run||extra.length>1||(extra.length===1&&extra[0]!=='--conflicts'&&extra[0]!=='--wire-trace'))
-    throw Error('Expected one canonical native D: run root and optional --conflicts or --wire-trace');
+  if(!run||extra.length>1||(extra.length===1&&!['--conflicts','--wire-trace','--project-tree'].includes(extra[0]!)))
+    throw Error('Expected one canonical native D: run root and optional --conflicts or --wire-trace or --project-tree');
+  if(extra[0]==='--project-tree'){
+    console.log(JSON.stringify(await observeNativeE5ProjectTree(run)));
+    return;
+  }
   if(extra[0]==='--wire-trace'){
     console.log(JSON.stringify(await observeNativeE5WireTrace(run)));
     return;

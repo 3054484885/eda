@@ -16,6 +16,7 @@ import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
 import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
 import {observeCorrespondence} from './source-correspondence.js';
 import {observeSourceCoverage} from './source-coverage.js';
+import {bindSourceTree} from './source-tree-bindings.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
 
@@ -205,7 +206,7 @@ export function compareNativeE5PinDeclarations(projection:Projection,locators:Re
 
 type Project=ReturnType<typeof observeProjectReadOnly>;
 type Capture={project:Project;binding:Project['bindings'][number];enet:Buffer;projectId:string;digest:string;files:Map<string,Buffer>};
-async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture)=>T) {
+async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>T) {
   const run=await canonicalDirectory(requestedRun);
   const captured=new Map<string,Awaited<ReturnType<typeof readSourceInput>>>(),data=new Map<string,Json>();
   const capture=async(relative:string)=>{
@@ -229,13 +230,15 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
   }
   const readerRoot=await canonicalDirectory(path.join(run,'reader','input','project')),savedRoot=await canonicalDirectory(path.join(run,'saved-snapshot','project'));
   requireThat(reader.project_uuid===hash(readerRoot),'reader path/project identity mismatch');
-  const artifact=verifyNativeE5ReaderFrame(data.get('reader/probe-result.json'),reader,data.get('reader/archive-request.json'),archive,enet);
+  const probe=data.get('reader/probe-result.json')!;
+  const artifact=verifyNativeE5ReaderFrame(probe,reader,data.get('reader/archive-request.json'),archive,enet);
   const files=await inventory(savedRoot),readerFiles=await inventory(readerRoot),actualRows=sourceRows(files);
   requireThat(equalFiles(files,readerFiles)&&isDeepStrictEqual(actualRows,seal.inventory)&&hash(JSON.stringify(actualRows))===seal.root_sha256,'saved/reader complete inventory mismatch');
   const project=observeProjectReadOnly(seal.project_manifest,files,{project_uuid:reader.project_uuid,enet:{path:'reader/project-netlist.enet',bytes:enet}});
   const bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
   requireThat(bindings.length===1,'unique reader source page binding missing');
-  const observation=observe({project,binding:bindings[0]!,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files});
+  const observation=observe({project,binding:bindings[0]!,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files},
+    probe.host_observation.editor.handshake.payload.project,artifact);
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
   const [savedAfter,readerAfter]=await Promise.all([inventory(savedRoot),inventory(readerRoot)]);
   requireThat(equalFiles(files,savedAfter)&&equalFiles(readerFiles,readerAfter),'source snapshot changed during endpoint observation');
@@ -246,6 +249,12 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
   const verification={lifecycle_verification_scope:'existing-v2-candidate-consistency',
     file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))};
   return {observation,provenance,verification,lifecycle,artifact};
+}
+
+export async function observeNativeE5ProjectTree(requestedRun:string) {
+  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    ({project},tree,context)=>bindSourceTree(project,tree,context));
+  return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
 export async function observeNativeE5Coverage(requestedRun:string) {

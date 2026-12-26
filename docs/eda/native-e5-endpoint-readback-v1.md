@@ -1,5 +1,28 @@
 # Native E5 来源端点回读合同 v1
 
+## 单独核对宿主工程树
+
+在已构建适配器的原工作树，用无 profile PowerShell 只读重算。入口只接收现有运行根目录，向标准输出写一份本地报告，原始报告包含路径与文档身份，不要公开。
+
+```powershell
+. ./scripts/project-env.ps1
+foreach ($dir in '.runtime/e5-owned-lineage-d2368d65fb6c','.runtime/m41-a1-20261226/openbattery-e5') {
+  $run = (Resolve-Path -LiteralPath $dir -ErrorAction Stop).Path
+  $result = node adapters/jlceda/build/native-e5-coverage-cli.js $run --project-tree | ConvertFrom-Json -Depth 100
+  if ($LASTEXITCODE -ne 0) { throw '工程树校验失败' }
+  $result.summary
+  $result.manifest_hint_discrepancies
+  $result.documents | Select-Object doc_type,uuid,board,parent,path,head_line,meta_line,host_pointer
+  $result.outside_tree | Select-Object doc_type,uuid,path,reason
+}
+```
+
+入口复用下述完整回执、原始帧和封存目录复核。只支持本次两份样本所用的文件夹格式和宿主树形态。以清单名称核对宿主工程名称及显示名。对每个板名只允许一个清单 UUID，再逐个消费 SCH、页、PCB 和拼板的唯一 UUID，检查名称、所属板、父级及源文件 DOCHEAD 与 META。宿主未提供板 UUID 时保留清单关联依据。未分板 PCB 只核对身份，仿真文件单列。缺漏、额外文档、身份矛盾或不支持的树节点和 profile 类别均拒绝。顶层 pcb_count 和 default_sheet 与 profile 的差异原样保留为提示，两者的业务含义尚未证实。
+
+host_pointer 相对 reader/probe-result.json 中解析后的 host_observation.editor.handshake.frame.reply.json，行号从 1 开始。公开[统计与摘要](../development/evidence/m41-native-e5-tree.json)不含完整行。用同提交的 Node.js 返回值 r，按原顺序取 JSON.stringify([r.boards,r.documents]) 及 JSON.stringify(r.outside_tree) 的 UTF-8 SHA-256，分别对照 matched_rows_sha256 和 outside_tree_sha256。不要经过 PowerShell 重排再计算。工程树成员关系无法证明 ENET 导出覆盖、仿真与层次范围或共同修订。
+
+## 选中端点回读
+
 状态：来源声明候选。工程门禁始终 blocked，不授权目标写入、不替代 A1 修订权威。仅消费已经完成的 native E5 运行，不启动 EDA。
 
 固定输入为规范 D 盘 native run root 与显式 primitive ID 数组（1–512 个唯一非空 ID，单个最多 128 字符）。不接受 caller verified、外部拓扑、边界裁剪、伪造生命周期或任意 Python/JS。库函数只读；CLI 把一份结果以 CreateNew 写入该 run root 的 `native-endpoint-readback.json`，拒绝覆盖。

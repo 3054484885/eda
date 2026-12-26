@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "m41-native-e5-tree-summary",
+  "state": "candidate",
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "producer_authenticated": false,
+  "revision_authority": "unknown",
+  "enet_page_scope": "unknown",
+  "hierarchy_coverage": "unknown",
+  "simulation_coverage": "unknown",
+  "board_identity": "manifest-bound-host-board-uuid-unavailable",
+  "runs": [
+    {
+      "sample": "RA6E2",
+      "reader_probe_sha256": "ec4b278923f93f25820aeab05a7492f51796e1f5644ab693b0d4561e21fe2d9b",
+      "manifest_sha256": "a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a",
+      "saved_inventory_sha256": "247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e",
+      "archive_sha256": "1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa",
+      "enet_sha256": "985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03",
+      "summary": {
+        "boards": 2,
+        "schematics": 2,
+        "pages": 2,
+        "assigned_pcbs": 2,
+        "unassigned_pcbs": 2,
+        "panels": 1,
+        "simulation_files_outside_tree": 4
+      },
+      "matched_documents": 9,
+      "auxiliary_files": 7,
+      "manifest_hint_discrepancies": [
+        "pcb_count-differs-from-profile",
+        "default_sheet-not-in-profile"
+      ],
+      "matched_rows_sha256": "14dbee8d65d35ffbbe817ba8b5f6830d31075a8e01285fadc33aaebf4913e281",
+      "outside_tree_sha256": "6c6aee093c004b5831707d03bc71bd8f02add0812a6fbbaca8a379f6d83bb944"
+    },
+    {
+      "sample": "OpenBattery Hub 1.9.3",
+      "reader_probe_sha256": "81af0c75d1ebe82facdaacfdc66102d65904daf2a3892e6d7af593f39b5eb010",
+      "manifest_sha256": "c8d02e2a50ee25cbf47997d127b30e81e066980014856fbe0dbd0b990abcd7d7",
+      "saved_inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+      "archive_sha256": "f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37",
+      "enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+      "summary": {
+        "boards": 1,
+        "schematics": 1,
+        "pages": 1,
+        "assigned_pcbs": 1,
+        "unassigned_pcbs": 0,
+        "panels": 0,
+        "simulation_files_outside_tree": 0
+      },
+      "matched_documents": 3,
+      "auxiliary_files": 1,
+      "manifest_hint_discrepancies": [
+        "pcb_count-differs-from-profile"
+      ],
+      "matched_rows_sha256": "869aff6b14505622ab7ef9fc059f206e4ca2e3f045c0287caf43aa2f5f021ad2",
+      "outside_tree_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  ]
+}
