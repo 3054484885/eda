@@ -79,6 +79,67 @@ test('reject ambiguous JSON, unbound owner, pin errors and authority drift',()=>
   ]) assert.throws(()=>compare(change),change.toString());
 });
 
+const endpoint=(number,peer_net)=>({uid:'id',number,designator:'U1',source_pointer:'/components/id/pinInfoMap/'+number,peer_net});
+test('membership changes include disjoint same-name nets even without any same-name endpoint',()=>{
+  const result=compare(x=>{x.sch=netlist({'01':'B',2:'',3:'A'});});
+  assert.deepEqual(result.same_name_different_endpoints,[]);
+  assert.deepEqual(result.membership_changes,[
+    {net:'A',schematic_count:1,pcb_count:1,schematic_only:[endpoint('3','B')],pcb_only:[endpoint('01','B')]},
+    {net:'B',schematic_count:1,pcb_count:1,schematic_only:[endpoint('01','A')],pcb_only:[endpoint('3','A')]},
+  ]);
+});
+test('one-sided nets retain explicit blanks and distinguish missing original pin numbers',()=>{
+  const result=compare(x=>{x.sch=netlist({1:'X',2:'GND',3:'B'});});
+  assert.deepEqual(result.membership_changes,[
+    {net:'A',schematic_count:0,pcb_count:1,schematic_only:[],pcb_only:[endpoint('01',null)]},
+    {net:'GND',schematic_count:1,pcb_count:0,schematic_only:[endpoint('2','')],pcb_only:[]},
+    {net:'X',schematic_count:1,pcb_count:0,schematic_only:[endpoint('1',null)],pcb_only:[]},
+  ]);
+});
+test('partial overlap counts the entire net and traces only the additional UID with escaped pointer tokens',()=>{
+  const result=compare(x=>{
+    x.sch=structuredClone(x.board);
+    const extra=netlist({'3':'B','pin/~':'Z'}).components.id;
+    Object.assign(extra.props,{'Unique ID':'alt~/id',Designator:'U2'});
+    x.sch.components['alt~/id']=extra;
+    x.observation.enet_component_count++;
+  });
+  const member=(number,token)=>({uid:'alt~/id',number,designator:'U2',source_pointer:'/components/alt~0~1id/pinInfoMap/'+token,peer_net:null});
+  assert.deepEqual(result.membership_changes,[
+    {net:'B',schematic_count:2,pcb_count:1,schematic_only:[member('3','3')],pcb_only:[]},
+    {net:'Z',schematic_count:1,pcb_count:0,schematic_only:[member('pin/~','pin~1~0')],pcb_only:[]},
+  ]);
+});
+test('equal memberships omit blank nets and repeated physical pads do not multiply logical members',()=>{
+  const result=compare(x=>{
+    x.sch=structuredClone(x.board);
+    x.pads.components[0].pads.push({id:'e1p4',number:'01',net:'A'});
+  });
+  assert.equal(result.counts.repeated_pad,1);
+  assert.deepEqual(result.membership_changes,[]);
+});
+
+test('renames require exact membership across all three-pin assignments, including splits and merges',()=>{
+  const numbers=['01','2','3'],names=['','A','B'];
+  const patterns=names.flatMap(a=>names.flatMap(b=>names.map(c=>[a,b,c])));
+  const members=(pins,net)=>numbers.filter((_,i)=>pins[i]===net);
+  for(const left of patterns)for(const right of patterns){
+    const result=compare(x=>{
+      numbers.forEach((n,i)=>{
+        x.sch.components.id.pinInfoMap[n].net=left[i];
+        x.board.components.id.pinInfoMap[n].net=right[i];
+        x.pads.components[0].pads[i].net=right[i];
+      });
+    });
+    const equal=(a,b)=>JSON.stringify(members(left,a))===JSON.stringify(members(right,b));
+    assert.deepEqual(result.membership_changes.map(c=>c.net),['A','B'].filter(n=>!equal(n,n)));
+    const renamed=numbers.filter((_,i)=>left[i]&&right[i]&&left[i]!==right[i]&&equal(left[i],right[i]));
+    assert.deepEqual(result.differences.filter(d=>d.reason==='different_name_same_endpoints').map(d=>d.number),renamed);
+    const changed=numbers.filter((_,i)=>left[i]&&left[i]===right[i]&&!equal(left[i],right[i]));
+    assert.deepEqual(result.same_name_different_endpoints.map(d=>d.number),changed);
+  }
+});
+
 function envelope(raw){
   const bytes=Buffer.from(raw);
   return {base64:bytes.toString('base64'),size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};

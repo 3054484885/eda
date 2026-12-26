@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-NET-MEMBERSHIP",
+  "title": "双网表逐网差集与 F1、H8 的 VBUS 来源复核",
+  "scope": "M4.1 A1。基线 5cc5a2385f2c40c7b7e94951bb93f5d3c909780a。复用同一 OpenBattery Hub 1.9.3 样本的四次读回及原始归档，未启动新宿主。工程准入仍阻断。",
+  "work_completed": [
+    "将 membership_changes 加入两种顺序网表比较。输出逐网双侧总数、各自独有成员、原始 JSON 指针和对侧网名。对侧同 UID 和编号没有键时返回 null，显式空串原样保留。网表成员、器件身份冲突、重号实体焊盘分列。",
+    "75 个非空网名中 44 个成员相同，13 个同名但成员不同，7 个网名只见于原理图，11 个只见于 PCB。31 行差集有 23 个原理图侧成员、43 个 PCB 侧成员。改名可出现在两行，31 不等于错误数。原始 248 脚分类保留，含 12 个身份冲突和 3 个重号。",
+    "VBUS 两侧各 7 个端点，共同 6 个为 C4/2、D1/2 和 USBC1 的 A4、A9、B4、B9。原理图另有 F1/1，PCB 另有 H8/1。PCB 的 $1N148 声明 F1/1 和 H8/2，EXT_5V 声明 H8/3 和 D10/1。F1/2 两侧为 +5V，该网 PCB 另有 D5/6 和 D6/6。四个网在 PCB 共 16 条 PAD_NET，逐一核对两套文件接口回执的实体焊盘。",
+    "按封存原理图页和 PCB 的 1 起算行号定位。F1 UID gge09f31a4987c8a883，位于 e1480 行 4151、e29 行 5953。C355572，Manufacturer Part 原值 Resettable Fuse，Origin Footprint 原值 F1206，导出 FootprintName 为 F1206_3。符号 e4 的 PIN/编号在 1079/1081，接触 e104，NET 属性 e271 在 4777。对应模板 e3 行 1598、PAD_NET 行 5954。第二脚 e8 在 1084/1086，接触 e149，模板 e4 行 1599、PAD_NET 行 5955。",
+    "H8 UID gge9a526f3d2c73ae52，C49257，2.54-1*3P针，PCB e36 行 5995。依次为 1 脚 e13 行 1812/5998、2 脚 e12 行 1811/5997、3 脚 e11 行 1810/5996。原始与封存的指定原理图页各 125 个组件图元，均未命中 H8 位号或该 UID。PCB 内有符号模板，未据此补出原理图实例。"
+  ],
+  "problems": [
+    "旧同名明细以两侧共用引脚为入口，不能直接列出完全不相交或单侧网名。只查计数也会漏掉 VBUS 等量替换。原始 EPRU 与封存 PCB 的 201 条 ATTR 中有一条原始行不同。",
+    "同一 ENET 先经规范化再整份解析核对工程和规则，重复处理原文。LIMENGPC 本轮主机名仍无法解析。"
+  ],
+  "solutions": [
+    "按两侧非空网名并集逐个查精确 UID 与原样编号。只有全部成员移至同一网且对侧没有额外成员才判为异名同集合。复用已严格校验的文档，保留独立文件、文本及 PCB 各自的解析，保持持久化规范化报告结构不变。",
+    "复查 ATTR e66-e0，原始 14893 行与封存 6311 行仅差末尾 |。201 条属性去掉末端分隔符后逐条相同。未改写原件。核对摘要后清除本轮 4 个重复构建件与 1 张协作便条，合计 101070 字节。保留两份私有测试日志。"
+  ],
+  "validation": [
+    "原始 EPRO2 SHA-256 d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e，内含 EPRU 61040cd73c1a71fa995a3484d93a552f55ca6c09c73cd48fa03bdc2e52b407ab。封存五文件清单 b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496。原始原理图 F1 的 UID 行 10537，VBUS 属性行 11160。原始 PCB 中 F1/1 行 14536、H8/1 至 3 行 14580 至 14578。差异在导入前的归档中已有来源。",
+    "按 PCB f61d39bb179e4f0994d11938c0c3db5e 分段，对原始和封存数据分别提取未改写的指定类型行，以 JS 默认排序、LF 连接、无末尾 LF。67 条 COMPONENT 和 279 条 PAD_NET 分别逐行相同，后者 SHA-256 dd6aee6b6adb15efac8eb555d3ba0dc95c4aace69306f7ec26bdaed966b3a338。历史 ENET 4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5 与本次原理图 ENET 的 248 组 UID、编号、网名完全相同，未证明历史导出与归档同步。",
+    "F1 两侧 SYMBOL 7b09d5777ded41d98cb4550e7c2f1134 版本 c66e4d71aa154b870f91ac5bcc8a42a9，FOOTPRINT cd2c8f1a40654d3bb2e8ecbc79522115 版本 1784743357432，DEVICE d97b530ccc3d4231aa006d7749778436 版本 a9f5c87b19714df4ecdb1b27aa388bf9。三段各自两侧摘要相同。H8 的 PCB DEVICE 49976f6ecebd4e209d4db2fbb63664a4 版本 ee138cb776a5f429c0536717f10d11ad，FOOTPRINT f4c73d096e714df293d5ecf36182ffaf 版本 1784743357432，META 引用 SYMBOL b039c735a5c44d2bbcda450f82332a72 版本 b52c6c3a3287f1153304036154bb294c。",
+    "两次旧双网表、两次文件回读离线复算后 JSON.stringify(membership_changes) 的 UTF-8 SHA-256 均为 2993b8bf32b5cf2dd2c059ce41f5229357bf02ec577a22da47d1dc30116cf907。文件回执中原有比较字段完整深比较一致，额外以原始集合差核对所有新增行。AI 审查角色另复算两次文件回执的 75/31 和 VBUS。无人工签核。",
+    "QA 新增四个反例在基线均失败，集成后通过。另对三引脚在空、A、B 上的双侧分配穷举 729 组，验证重命名、分拆与合并。TypeScript 编译后串行执行 1382 项通过。python -m unittest discover -s tests -v 共 814 项，811 通过，符号链接 2 项及 ngspice47 1 项跳过。",
+    "Node v24.18.0 单机对 openbattery-file-check 预先构造参数，compareNetlistPair 文件模式预热 5 次，再逐次用 performance.now 计时 31 次，先旧后新。中位数 26.401 → 18.391 ms，排序第 30 项 29.581 → 20.458 ms。含新增差集，不含磁盘、来源构造、宿主及输出序列化。未作整机加速外推。"
+  ],
+  "remaining_limits": [
+    "A1 blocked。共同修订、完整导出页与层级、仿真范围、引脚映射、跳帽状态与导通均未获权威验证。无 DRC、迁移、网页实装或异机验收。无 99% 删减、整体千倍提速或所有功能正常的证明。"
+  ],
+  "research_basis": [
+    "按 4E 的 DocEDA 分层回链记录图元、页、网络指针。按 Hardware Descriptions 区分声明、身份与设计意图。按 BEIR 的范围原则分别统计回执、样本和测试。未调用新模型或复现论文指标。"
+  ],
+  "next_goals": [
+    "优先核查源发布修订能独立证明的归档和历史网表边界，补齐宿主对同一不可变修订及实际导出页集合的权威绑定。按最小接口清单重新判断 A1。禁止进入 M4.1-B 或自动改线。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/enet-v2.ts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    "adapters/jlceda/test/enet-v2.test.mjs",
+    "adapters/jlceda/test/paired-netlists.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E6-U6-SOURCE.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-NETLIST-FILE.json",
+    ".runtime/m41-a1-20261226/membership-python.log",
+    ".runtime/m41-a1-20261226/membership-typescript.log",
+    ".runtime/m41-a1-20261226/openbattery-e5/saved-snapshot/snapshot-seal.json",
+    ".runtime/m41-a1-20261226/openbattery-paired/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-paired-check/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-file-diag/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-file-check/pcb-reader/probe-result.json"
+  ]
+}

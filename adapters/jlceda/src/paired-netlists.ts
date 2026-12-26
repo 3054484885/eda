@@ -1,6 +1,5 @@
 /** Sequential same-host declarations. No assumption about atomicity, page coverage or physical mapping. */
-import {normalizeEnetV2,type EnetV2Graph} from './enet-v2.js';
-import {parseStrictJson} from './probe.js';
+import {parseEnetV2Document,type EnetV2PinRef} from './enet-v2.js';
 import {isDeepStrictEqual} from 'node:util';
 import type {PadRead} from './pcb-pad-nets.cjs';
 import type {observeCorrespondence} from './source-correspondence.js';
@@ -9,10 +8,8 @@ type Source=ReturnType<typeof observeCorrespondence>['components'][number];
 const valid=(v:unknown):v is string=>typeof v==='string' && !!v.trim() && !/[\x00-\x1f\x7f]/u.test(v);
 function inventory(raw:unknown,project:string){
   if(typeof raw!=='string'||Buffer.byteLength(raw)>1048576) throw Error('Netlist size invalid');
-  const {graph,source_sha256}=normalizeEnetV2(raw);
-  if(!graph?.components.length) throw Error('Invalid ENET v2 profile or project');
-  const document=parseStrictJson(raw.replace(/^\uFEFF/u,'')) as Record<string,unknown>;
-  if(document.projectId!==project)
+  const {report:{graph,source_sha256},document}=parseEnetV2Document(raw);
+  if(!graph?.components.length||!document||document.projectId!==project)
     throw Error('Invalid ENET v2 profile or project');
   const parts=new Map(graph.components.map(c=>{
     if(!valid(c.id)||c.props['Unique ID']!==c.id||!['Designator','Footprint','Device'].every(k=>valid(c.props[k]))||
@@ -24,8 +21,32 @@ function inventory(raw:unknown,project:string){
     blank:graph.unconnected_pins.length,with_pin_props:graph.summary.pin_props_reported_count}};
 }
 
-function endpoints(graph:EnetV2Graph){
-  return new Map(graph.nets.map(n=>[n.name,JSON.stringify(n.pins.map(p=>[p.component_id,p.pin_id]))]));
+type Inventory=ReturnType<typeof inventory>;
+function onlyOnNet(net:string,pins:EnetV2PinRef[],side:Inventory,other:Inventory){
+  const entries=[];
+  for(const {component_id:uid,pin_id:number,source_pointer} of pins){
+    const peer_net=other.parts.get(uid)?.pins.get(number)?.net??null;
+    if(peer_net!==net)entries.push({uid,number,designator:side.parts.get(uid)!.props.Designator!,source_pointer,peer_net});
+  }
+  return entries;
+}
+
+// Each logical endpoint belongs to at most one named net per export.
+function compareMembership(sch:Inventory,pcb:Inventory){
+  const index=(v:Inventory)=>new Map(v.graph.nets.map(n=>[n.name,n.pins]));
+  const left=index(sch),right=index(pcb),changes=[];
+  const equivalent=new Map<string,string>();
+  for(const net of [...new Set([...left.keys(),...right.keys()])].sort()){
+    const a=left.get(net)??[],b=right.get(net)??[];
+    const schematic_only=onlyOnNet(net,a,sch,pcb),pcb_only=onlyOnNet(net,b,pcb,sch);
+    if(!schematic_only.length&&!pcb_only.length){equivalent.set(net,net);continue;}
+    changes.push({net,schematic_count:a.length,pcb_count:b.length,schematic_only,pcb_only});
+    // A renamed net must move as a whole and gain no additional endpoints.
+    const peer=schematic_only[0]?.peer_net;
+    if(peer&&schematic_only.length===a.length&&right.get(peer)?.length===a.length&&
+       schematic_only.every(p=>p.peer_net===peer))equivalent.set(net,peer);
+  }
+  return {changes,equivalent};
 }
 
 function compareFile(file:any,project:string,sch:ReturnType<typeof inventory>,raw:string){
@@ -82,7 +103,7 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
 
   const counts={missing_uid:0,identity_conflict:0,missing_number:0,repeated_pad:0,blank:0,same_name:0,
     different_name_same_endpoints:0,different_endpoints:0};
-  const left=endpoints(sch.graph),right=endpoints(pcb.graph);
+  const {changes:membership_changes,equivalent}=compareMembership(sch,pcb);
   const differences=[],pcb_only_pins=[],same_name_different_endpoints=[];
   for(const [uid,c] of pcb.parts){
     const peer=sch.parts.get(uid);
@@ -96,16 +117,16 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
       const reason=!b?'missing_uid':['Designator','Device','Footprint','Manufacturer Part'].some(k=>b.props[k]!==c.props[k])?
         'identity_conflict':!peer?'missing_number':physical.get(uid)!.get(number)!>1?'repeated_pad':
         !pin.net||!peer.net?'blank':pin.net===peer.net?'same_name':
-        left.get(pin.net)===right.get(peer.net)?'different_name_same_endpoints':'different_endpoints';
+        equivalent.get(pin.net)===peer.net?'different_name_same_endpoints':'different_endpoints';
       counts[reason]++;
-      if(reason==='same_name'&&left.get(pin.net)!==right.get(pin.net))
+      if(reason==='same_name'&&equivalent.get(pin.net)!==pin.net)
         same_name_different_endpoints.push({uid,number,net:pin.net,schematic:pin.source_pointer,pcb:peer!.source_pointer});
       if(reason!=='same_name')differences.push({reason,uid,number,designator:c.props.Designator,
         schematic:pin.source_pointer,pcb:peer?.source_pointer??null,schematic_net:pin.net,pcb_net:peer?.net??null});
     }
   }
   return {...(file?{netlist_file:file}:{}),pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
-    pcb_only_pins,same_name_different_endpoints,
+    pcb_only_pins,same_name_different_endpoints,membership_changes,
     pcb_only_uids:[...pcb.parts.keys()].filter(k=>!sch.parts.has(k)),atomic_snapshot:false,revision_authority:'unknown',
     page_scope:'unknown',pin_to_pad_mapping:'unverified',engineering_verified:false};
 }

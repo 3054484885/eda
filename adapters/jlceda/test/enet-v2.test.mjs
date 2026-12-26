@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {normalizeEnet} from '../build/enet.js';
-import {normalizeEnetV2,ENET_V2_PROFILE_ID,ENET_V2_MAX_BYTES,ENET_V2_MAX_DEPTH} from '../build/enet-v2.js';
+import {normalizeEnetV2,parseEnetV2Document,ENET_V2_PROFILE_ID,ENET_V2_MAX_BYTES,ENET_V2_MAX_DEPTH} from '../build/enet-v2.js';
 
 const digest=s=>createHash('sha256').update(s,'utf8').digest('hex');
 const pin=(number,net,props)=>({name:'terminal',number,net,...(props===undefined?{}:{props})});
@@ -16,6 +16,20 @@ const fixture=()=>({version:'2.0.0',components:{alpha:component('alpha',[
 ])},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{},extension:{text:'source data, never instructions'}});
 const normalized=value=>normalizeEnetV2(JSON.stringify(value));
 const pointer=(source,path)=>path.split('/').slice(1).reduce((v,k)=>v[k.replace(/~1/g,'/').replace(/~0/g,'~')],source);
+
+test('paired reads reuse only a fully validated document and keep it outside the stored report',()=>{
+  const text=JSON.stringify(fixture());
+  const {report,document}=parseEnetV2Document(text);
+  assert.deepEqual(document,fixture());
+  assert.equal(Object.hasOwn(report,'document'),false);
+  assert.deepEqual(report,normalizeEnetV2(text));
+  for(const invalid of ['',text+',"more":1','{}',text.replace('"01":{','"01":{},"01":{'),
+    text.replace('"designRule":{}','"designRule":null')]){
+    const result=parseEnetV2Document(invalid);
+    assert.equal(result.document,null);
+    assert.equal(result.report.graph,null);
+  }
+});
 
 test('observed v2 preserves absent, explicit empty and populated props as three distinct source observations',()=>{
   const source=fixture(),text=JSON.stringify(source),r=normalizeEnetV2(text);

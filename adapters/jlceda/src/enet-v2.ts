@@ -1,7 +1,7 @@
 /** Observed ENET export compatibility. Absence is evidence, never an invented empty property map. */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { parseEnvelope } from './probe.js';
+import { parseStrictJson } from './probe.js';
 
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 export const ENET_V2_PROFILE_ID = 'easyeda-enet-2.0.0-observed-v2';
@@ -100,21 +100,25 @@ function graphFromSource(value:Record<string,unknown>):EnetV2Graph {
 
 /** No host calls, property inference, cross-export merging or v1 migration. */
 export function normalizeEnetV2(sourceText:string):EnetV2Report {
+  return parseEnetV2Document(sourceText).report;
+}
+
+/** Keep the validated document available for project and rule comparisons, outside the persisted report. */
+export function parseEnetV2Document(sourceText:string):{report:EnetV2Report;document:Record<string,unknown>|null} {
   if(typeof sourceText!=='string')throw new Error('ENET v2 source must be text');
   unicode(sourceText);
   const report:EnetV2Report={schema_version:2,kind:'jlceda-enet-normalization',profile_id:ENET_V2_PROFILE_ID,source_text:sourceText,
     source_sha256:createHash('sha256').update(sourceText,'utf8').digest('hex'),state:'unavailable',graph:null,error:'empty-source',limits:[...limits]};
-  if(sourceText==='')return report;
-  if(Buffer.byteLength(sourceText,'utf8')>ENET_V2_MAX_BYTES){report.state='invalid';report.error='source-limit';return report;}
+  if(sourceText==='')return {report,document:null};
+  if(Buffer.byteLength(sourceText,'utf8')>ENET_V2_MAX_BYTES){report.state='invalid';report.error='source-limit';return {report,document:null};}
   let value:unknown;
   try {
     const text=sourceText.replace(/^\uFEFF/,'');
     boundedDepth(text);
-    JSON.parse(text);
-    value=parseEnvelope('{"ok":true,"value":'+text+'}');
-  }catch{report.state='invalid';report.error='invalid-json';return report;}
-  if(!object(value)||value.version!=='2.0.0'){report.state='unsupported';report.error='unsupported-profile';return report;}
+    value=parseStrictJson(text);
+  }catch{report.state='invalid';report.error='invalid-json';return {report,document:null};}
+  if(!object(value)||value.version!=='2.0.0'){report.state='unsupported';report.error='unsupported-profile';return {report,document:null};}
   try{report.graph=graphFromSource(value);report.state='normalized';report.error=null;}
   catch{report.state='invalid';report.error='invalid-profile-data';}
-  return report;
+  return {report,document:report.graph?value:null};
 }

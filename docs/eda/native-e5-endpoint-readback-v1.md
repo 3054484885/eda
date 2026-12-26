@@ -109,6 +109,20 @@ if ($LASTEXITCODE -ne 0) { throw '停止并核对原始回执，不自动重发'
 - `differences` 记录非同名项，包括身份冲突、缺失、重号和空网名。
 - `same_name_different_endpoints` 记录同名项中成员集合不同的引脚。
 - `pcb_only_pins` 反查 PCB 独有编号，含 `pcb_only_uids` 所列独有器件。
+- `membership_changes` 按非空网名排序，每个成员不同的网名列一次。它包括只在一侧出现的网和没有共同端点的同名网。每个成员以原始 UID 和编号定位。位号仅供显示，身份冲突另查 `differences`。同号多焊盘只计一个网表成员。
+
+`schematic_count` 和 `pcb_count` 是该网名在两份导出中的成员总数。`schematic_only` 和 `pcb_only` 只列各自多出的成员。`source_pointer` 指向该侧原始 ENET 引脚，`peer_net` 记录对侧同 UID 同编号的网名，空串表示对侧显式空值，null 表示在对侧网表没有对应键。改名可能同时出现在两行，不能按行数推算设计错误数。以下命令只查已有回执，PowerShell 7.5 及以上可用。
+
+```powershell
+$result = Get-Content -LiteralPath $coordinatorResultFile -Raw -Encoding utf8 |
+  ConvertFrom-Json -AsHashtable -DateKind String
+if (!$result.netlists.Contains('membership_changes')) { throw '该回执未记录逐网差异，不能推断一致' }
+$result.netlists.membership_changes |
+  Where-Object { $_.net -cin @('VBUS', '$1N148', 'EXT_5V', '+5V') } |
+  ConvertTo-Json -Depth 8
+```
+
+`$coordinatorResultFile` 是包含这个字段的私有协调回执路径。历史回执保持原样。异机只有公开检出时，构建后用 `node --test adapters/jlceda/test/paired-netlists.test.mjs adapters/jlceda/test/enet-v2.test.mjs` 检查合成样本和三引脚的 729 种分配组合。
 
 `paired-netlists-candidate` 表示顺序观察成功。未知项包括原子修订、导出页范围、器件内部换脚、导通、DRC 和设计意图。旧运行的原始回执保持不变，离线复算结果另存。
 
