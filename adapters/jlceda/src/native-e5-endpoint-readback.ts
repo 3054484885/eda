@@ -258,8 +258,32 @@ export async function observeNativeE5ProjectTree(requestedRun:string) {
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
+export function checkDesignCensus(documents:Json[],audit:unknown){
+  const count=(n:unknown)=>Number.isSafeInteger(n)&&(n as number)>=0;
+  requireThat(Array.isArray(audit)&&audit.length===documents.length&&documents.every((d,i)=>{
+    const entry=audit[i];
+    if(!object(entry)||entry.uuid!==d.uuid||entry.doc_type!==d.doc_type||entry.head?.revision_authority!=='unknown'||
+      !count(d.source_records)||!count(d.archive_records))return false;
+    if(d.doc_type==='SCH_PAGE'){
+      const pages=entry.page_and_symbols;
+      if(!Array.isArray(pages)||!pages.every(p=>object(p)&&[p.body_rows,p.unchanged_rows,p.marked_rows,p.tombstones].every(count)&&
+        p.body_rows===p.unchanged_rows+p.marked_rows+p.tombstones))return false;
+      const main=pages.filter(p=>p.doc_type!=='SYMBOL');
+      return main.length===1&&main[0].uuid===d.uuid&&main[0].doc_type===d.doc_type&&
+        main[0].body_rows+1===d.source_records&&d.source_records===d.archive_records;
+    }
+    const p=entry.placeholders,n=entry.non_placeholder_rows;
+    if(!object(p)||p.meaning!=='unknown'||![n,entry.tombstones,p.unchanged,p.changed,p.source_only,p.archive_only].every(count)||
+      entry.tombstones>n||!Array.isArray(p.changes)||p.changes.length!==p.changed+p.source_only+p.archive_only)return false;
+    const shared=1+n+p.unchanged+p.changed;
+    return shared+p.source_only===d.source_records&&shared+p.archive_only===d.archive_records;
+  }),'archive design census mismatch');
+}
+
 /** Send only the verified in-memory capture. Python never reopens a run path. */
-export async function observeNativeE5ArchiveTree(requestedRun:string,geometry=false) {
+export async function observeNativeE5ArchiveTree(requestedRun:string,mode:boolean|'design'=false) {
+  const geometry=mode===true,design=mode==='design';
+  requireThat(geometry||design||mode===false,'unknown archive mode');
   const kernel=geometry?await endpointKernel():null;
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project,files,archive,binding},tree,context)=>{
@@ -267,7 +291,7 @@ export async function observeNativeE5ArchiveTree(requestedRun:string,geometry=fa
       const documents=[...bound.documents,...bound.outside_tree.map(d=>({...d,name:d.manifest_title,host_pointer:null}))];
       const header=Buffer.from(JSON.stringify({schema_version:1,kind:'native-e5-archive-request',
         archive_bytes:archive.length,title:project.manifest.name,...(geometry?{geometry_page:binding.uuid}:{}),
-        default_sheet:project.manifest.default_sheet,boards:bound.boards,documents})+'\n');
+        ...(design?{design_audit:true}:{}),default_sheet:project.manifest.default_sheet,boards:bound.boards,documents})+'\n');
       requireThat(header.length<=1024*1024&&archive.length+documents.reduce((n,d)=>n+d.bytes,0)<=32*1024*1024,
         'archive comparison budget exceeded');
       const input=Buffer.concat([header,archive,...documents.map(d=>files.get(d.path)!)]);
@@ -288,6 +312,11 @@ export async function observeNativeE5ArchiveTree(requestedRun:string,geometry=fa
         })&&joined.ordered_body_matches===joined.documents.filter((d:Json)=>d.ordered_body_payloads_equal===true).length,
         'archive comparison mismatch');
       const {boards,documents:sourceDocs,outside_tree,...rest}=bound;
+      if(design){
+        checkDesignCensus(joined.documents,joined.design_audit);
+        return {...rest,kind:'native-e5-archive-design',scope:'reader-tree-folder-and-archive-design-records',
+          archive_comparison:joined,atomic_snapshot:false,tombstone_replay:'unsupported'};
+      }
       if(kernel){
         const page=joined.page_comparison;
         requireThat(object(page)&&page.page_uuid===binding.uuid&&Array.isArray(page.documents)&&

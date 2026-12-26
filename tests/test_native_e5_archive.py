@@ -30,7 +30,7 @@ class NativeArchiveTest(unittest.TestCase):
                                    sha256=hashlib.sha256(raw).hexdigest(), board=meta.get('board'),
                                    parent=meta.get('simSchematic'), manifest_doc_type=meta.get('docType')))
 
-    def compare(self, body=None, *, title='Demo', default='', config=None, extra=b''):
+    def compare(self, body=None, *, title='Demo', default='', config=None, extra=b'', **options):
         if body is None:
             body = self.board + b''.join(self.files.values())
         archive = io.BytesIO()
@@ -38,7 +38,38 @@ class NativeArchiveTest(unittest.TestCase):
             z.writestr('project2.json', json.dumps({'title': title}))
             z.writestr('Demo.epru', body + extra + doc('CONFIG', 'CONFIG', defaultSheet=default if config is None else config))
         return compare_archive(archive.getvalue(), 'Demo', default, [{'uuid': 'b', 'name': 'Main'}],
-                               self.documents, self.files)
+                               self.documents, self.files, **options)
+
+    def test_design_audit_is_explicit_and_never_certifies_versions(self):
+        self.add('SCH_PAGE', 'p', 'P.esch2', 'P', schematic='s')
+        self.documents[-1]['parent'] = 's'
+        basic = self.compare()
+        self.assertNotIn('design_audit', basic)
+        audit = self.compare(design_audit=True)
+        a, b = audit.pop('design_audit')
+        self.assertEqual(audit, basic)
+        self.assertIsNone(a['head']['source']['version_is_update_time_text'])
+        self.assertEqual(a['head']['revision_authority'], 'unknown')
+        self.assertEqual(b['page_and_symbols'][0]['body_rows'], 1)
+        self.assertNotIn('rows', b['page_and_symbols'][0])
+        for args in ({'design_audit': None}, {'design_audit': 1}, {'design_audit': True, 'geometry_page': 'p'}):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.compare(**args)
+
+    def test_design_audit_includes_simulation_and_rejects_version_drift(self):
+        self.add('SIMULATION_SCH', 'g', 'Group.ecfg', 'Group')
+        self.add('SIMULATION', 'p', 'Sim.esch2', 'Sim', simSchematic='g', docType=8)
+        raw = self.files['Sim.esch2'].replace(b'"client":', b'"version": "1", "updateTime": 1, "client":')
+        self.files['Sim.esch2'] = raw + row('LINE', {'x': None}, ticket=3, id='e1')
+        self.documents[-1]['sha256'] = hashlib.sha256(self.files['Sim.esch2']).hexdigest()
+        body = self.board + b''.join(self.files.values())
+        detail = self.compare(body.replace(b'"test"', b'"reader"'), design_audit=True)['design_audit'][-1]
+        self.assertTrue(detail['head']['client_changed'])
+        self.assertTrue(detail['head']['archive']['version_is_update_time_text'])
+        self.assertEqual(detail['non_placeholder_rows'], 2)
+        for bad in (body.replace(b'null', b'false'), body.replace(b'"version": "1"', b'"version": "2"')):
+            with self.assertRaises(ValueError):
+                self.compare(bad, design_audit=True)
 
     def test_identity_and_body_equality_are_distinct(self):
         report = self.compare()

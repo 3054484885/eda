@@ -229,3 +229,27 @@ $report.archive_comparison.page_comparison.documents |
 两次 C++20 计算共享源侧可解析的实例和符号选择。第二次按定位器读取归档的坐标、方向、旋转与线组。分别核验响应，检查 differing_pin_ids 和 wire_geometry_equal。退出码 0 只表示观察结束。引脚分母需连同同次 `--wire-trace` 的缺口一起读，模板 PIN 数、实例引脚数和接触次数各自独立。结果不能判定换脚、网络成员、物理导通、导出页范围或共同修订。
 
 [公开摘要](../development/evidence/m41-native-e5-archive-geometry.json)里的 page_comparison_sha256 对原始 CLI JSON 经 Node 解析后对 `archive_comparison.page_comparison` 执行 `JSON.stringify`，再计算 UTF-8 字节摘要，不加换行。内核请求与响应各自取传输字节摘要。
+
+## 核对清单内全部设计文档
+
+在同一已加载项目环境的终端中使用上文的私有 E5 运行根目录。输出含原始 ID 和行号，仅供本地回查。
+
+```powershell
+$raw = node adapters/jlceda/build/native-e5-coverage-cli.js $run --archive-design
+if ($LASTEXITCODE -ne 0) { throw '设计文档配对或计数核验失败' }
+$audit = ($raw | ConvertFrom-Json -AsHashtable -DateKind String).archive_comparison.design_audit
+$audit | ForEach-Object {
+  [pscustomobject]@{ Kind=$_.doc_type; Rows=$_.non_placeholder_rows; Changed=$_.placeholders.changed
+    SourceOnly=$_.placeholders.source_only; ArchiveOnly=$_.placeholders.archive_only
+    Revision=$_.head.revision_authority }
+}
+$audit | Where-Object { $_.doc_type -eq 'PCB' } | ForEach-Object { $_.placeholders.groups }
+```
+
+按原顺序对照 `archive_comparison.documents`。每项核对 DOCHEAD 除 client 以外的字段。检查 version 是否等于 updateTime 的十进制文本，缺值或类型不适用时返回 null。仅记录 revision 键存在性。时间、客户端差异和内容摘要均不授予修订权威。
+
+原理图页查看 `page_and_symbols` 的主页面和内嵌符号计数，沿用纵坐标核验。符号按所在文件计次，跨页不去重。本模式不构造几何请求。其余设计文档的 `non_placeholder_rows` 含 META 与双侧删除标志，按 ID 配对核对类型、票据、载荷与数字原文。顺序变化单列。`raw_pair_differences` 含所有同 ID、原始行不同的记录，依次列出 ID、源行号、归档行号和分类。仅补末尾竖线记作 added-terminator，其他记作 other。变化计数有交集，不相加。
+
+PCB 的 `placeholders.changes` 按 ID 列明票据、dataType、max 和行号。单侧出现只表示观察到的集合差，不推断删除历史。每侧正文行数等于非占位行数加 unchanged、changed 与该侧独有的占位行数。按 dataType 分组，记录 max 合计、同类型存活的规范 e 数字 ID 数及最大后缀。无此类 ID 时跨度关系为 null。合计相等不能抵消单行差异，编号规律不外推为格式保证。
+
+[公开摘要](../development/evidence/m41-native-e5-archive-design.json)的 design_audit_sha256 取 Node 解析后 `JSON.stringify(archive_comparison.design_audit)` 的 UTF-8 字节，不加换行。归档内其他辅助库、层次闭包、ENET 实际导出页集与同修订仍需独立证据。

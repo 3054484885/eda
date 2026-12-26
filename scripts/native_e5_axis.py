@@ -1,8 +1,8 @@
 """Bound page + its embedded symbols only. No changes to either document."""
 from collections import Counter
 
-from .compare_jlceda_archive_records import Number, TOMBSTONE, exact_record, record_key, same, unsupported
-from .native_e5_archive import _identity, _require
+from .compare_jlceda_archive_records import Number, TOMBSTONE, same
+from .native_e5_archive import _records, _require
 
 Y = {
     'COMPONENT': ('y',), 'PIN': ('y',), 'TEXT': ('y',), 'ATTR': ('y',),
@@ -12,18 +12,6 @@ Y = {
 }
 GEOMETRY = {'COMPONENT': ('x', 'y', 'rotation', 'isMirror'), 'PIN': ('x', 'y'),
             'LINE': ('startX', 'startY', 'endX', 'endY', 'lineGroup')}
-
-
-def _records(rows, locations):
-    _identity(rows, locations)
-    body = {}
-    for row in rows[1:]:
-        record = exact_record(row, locations[id(row)], {})
-        key, error = record_key(record)
-        _require(not error and key not in body and unsupported(record) in (None, 'tombstone-replay-not-supported'),
-                 'ambiguous or unsupported page record')
-        body[key] = record
-    return exact_record(rows[0], locations[id(rows[0])], {}), body
 
 
 def _axis_change(kind, left, right, counts):
@@ -88,7 +76,7 @@ def _projection(payload, fields):
     return result
 
 
-def compare_page(source_docs, source_locations, index, locations, page_uuid):
+def compare_page(source_docs, source_locations, index, locations, page_uuid, *, summary=False):
     documents, geometry = [], []
     _require(('SCH_PAGE', page_uuid) in source_docs, 'page not present')
     for (kind, uid), blocks in source_docs.items():
@@ -96,8 +84,8 @@ def compare_page(source_docs, source_locations, index, locations, page_uuid):
             continue
         _require((kind == 'SYMBOL' or uid == page_uuid) and len(blocks) == 1
                  and uid in index and index[uid][0] == kind, 'page or symbol mismatch')
-        head, before = _records(blocks[0], source_locations)
-        other, after = _records(index[uid][1], locations)
+        head, before = _records(blocks[0], source_locations, design=summary)
+        other, after = _records(index[uid][1], locations, design=summary)
         _require(same(head['shell'], other['shell']) and
                  same({**head['payload'], 'client': other['payload']['client']}, other['payload'])
                  and before.keys() == after.keys(), 'document identity or row set mismatch')
@@ -120,14 +108,18 @@ def compare_page(source_docs, source_locations, index, locations, page_uuid):
                 counts['unchanged_rows'] += 1
             else:
                 _axis_change(primitive, left, right, counts)
+            if primitive == 'PIN' and left is not TOMBSTONE:
+                counts['pin_rows'] += 1
+            if summary:
+                continue
             rows.append([shell['id'], primitive, a['line_number'], b['line_number'], left is TOMBSTONE])
             if primitive in GEOMETRY and left is not TOMBSTONE:
                 _require(isinstance(right, dict), 'invalid geometry payload')
-                counts['pin_rows'] += int(primitive == 'PIN')
                 geometry.append({'uuid': uid, 'id': shell['id'], 'type': primitive,
                                  'source_line': a['line_number'], 'archive_line': b['line_number'],
                                  'data': _projection(right, GEOMETRY[primitive])})
         documents.append({'doc_type': kind, 'uuid': uid, 'body_rows': len(before), **counts,
                           'client_changed': head['payload']['client'] != other['payload']['client'],
-                          'source_head': head['locator'], 'archive_head': other['locator'], 'rows': rows})
+                          'source_head': head['locator'], 'archive_head': other['locator'],
+                          **({} if summary else {'rows': rows})})
     return {'page_uuid': page_uuid, 'documents': documents, 'geometry': geometry}

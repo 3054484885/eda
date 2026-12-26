@@ -7,7 +7,7 @@ import {validateNativeE5PrimitiveIds,verifyNativeE5ReaderFrame,verifyNativeE5Job
 import {ENGINE_SHA256} from '../build/owned-host-probe.cjs';
 import {projectScopedMultiunitEndpoints} from '../build/scoped-multiunit-endpoints.js';
 import {E5_JOB_RUNNER_SHA256} from '../build/owned-e5-job-launcher.js';
-import {compareBatteryEndpoints} from '../build/native-e5-endpoint-readback.js';
+import {compareBatteryEndpoints,checkDesignCensus} from '../build/native-e5-endpoint-readback.js';
 
 function batteryFixture(){
   const board='1bfbe5b1d177788a',page='e187997236cb4f72b65467e1c5f6316f',pcb='f61d39bb179e4f0994d11938c0c3db5e';
@@ -220,8 +220,8 @@ test('CLI accepts only run root and selection; it does not run arbitrary options
 
 test('archive replay requires exactly one native run and refuses partial or combined inputs',()=>{
   const cli=fileURLToPath(new URL('../build/native-e5-coverage-cli.js',import.meta.url));
-  for(const extra of [[],['--project-tree']]){
-    const result=spawnSync(process.execPath,[cli,'D:\\missing-native-fixture','--archive-tree',...extra],
+  for(const mode of ['--archive-tree','--archive-design'])for(const extra of [[],['--project-tree'],['--archive-geometry']]){
+    const result=spawnSync(process.execPath,[cli,'D:\\missing-native-fixture',mode,...extra],
       {encoding:'utf8',windowsHide:true,timeout:10000});
     assert.equal(result.status,1);
     assert.equal(result.stdout,'');
@@ -229,5 +229,20 @@ test('archive replay requires exactly one native run and refuses partial or comb
     assert.equal(error.state,'blocked');
     assert.equal(error.engineering_verified,false);
     assert.equal(error.error.startsWith('Expected one canonical'),extra.length>0);
+  }
+});
+
+test('design audit binds both record counts, document identity and revision limits',()=>{
+  const pcb={uuid:'p',doc_type:'PCB'},page={uuid:'s',doc_type:'SCH_PAGE'},head={revision_authority:'unknown'};
+  const docs=[{...pcb,source_records:5,archive_records:4},{...page,source_records:4,archive_records:4}];
+  const check=[{...pcb,head,non_placeholder_rows:2,tombstones:1,placeholders:{unchanged:0,changed:1,source_only:1,
+    archive_only:0,changes:[{state:'changed'},{state:'source_only'}],meaning:'unknown'}},
+    {...page,head,page_and_symbols:[{...page,body_rows:3,unchanged_rows:1,marked_rows:2,tombstones:0}]}];
+  checkDesignCensus(docs,check);
+  for(const mutate of [a=>a.pop(),a=>a.reverse(),a=>a[0].uuid='other',a=>a[0].head.revision_authority='verified',
+    a=>a[0].placeholders.source_only=false,a=>a[0].placeholders.changes.pop(),a=>a[0].non_placeholder_rows--,
+    a=>a[1].page_and_symbols[0].marked_rows++,a=>a[1].page_and_symbols[0].uuid='foreign']){
+    const a=structuredClone(check);mutate(a);
+    assert.throws(()=>checkDesignCensus(docs,a),/census mismatch/);
   }
 });

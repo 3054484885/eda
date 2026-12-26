@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "kind": "m41-native-e5-archive-design-summary",
+  "state": "candidate",
+  "scope": "reader-tree-folder-and-archive-design-records",
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "producer_authenticated": false,
+  "revision_authority": "unknown",
+  "enet_page_scope": "unknown",
+  "tombstone_replay": "unsupported",
+  "placeholder_meaning": "unknown",
+  "runs": [
+    {
+      "sample": "RA6E2",
+      "reader_probe_sha256": "ec4b278923f93f25820aeab05a7492f51796e1f5644ab693b0d4561e21fe2d9b",
+      "manifest_sha256": "a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a",
+      "saved_inventory_sha256": "247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e",
+      "archive_sha256": "1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa",
+      "member_sha256": "7bb099da2769cd9a726abe7682af683b9677296fc4af285cf99c5bd59163817b",
+      "enet_sha256": "985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03",
+      "design_audit_sha256": "01bb5ed17a77ac9ec9a8d925ab47f20ab2505aeb02b957949078f82fbee28f2e",
+      "design_documents": 13,
+      "changed_clients": 13,
+      "both_versions_match_update_time_text": 13,
+      "either_revision_present": 0,
+      "pages": [
+        {
+          "body_rows": 1333,
+          "unchanged_rows": 411,
+          "marked_rows": 914,
+          "tombstones": 8,
+          "embedded_symbols": 27
+        },
+        {
+          "body_rows": 35,
+          "unchanged_rows": 35,
+          "marked_rows": 0,
+          "tombstones": 0,
+          "embedded_symbols": 1
+        }
+      ],
+      "grouped": {
+        "SCH": {
+          "documents": 2,
+          "non_placeholder_rows": 4,
+          "tombstones": 0,
+          "non_placeholder_order_changed_documents": 0,
+          "added_terminators": 2,
+          "other_raw_pair_differences": 0
+        },
+        "PCB": {
+          "documents": 4,
+          "non_placeholder_rows": 4361,
+          "tombstones": 1,
+          "non_placeholder_order_changed_documents": 3,
+          "added_terminators": 4,
+          "other_raw_pair_differences": 149
+        },
+        "PANEL": {
+          "documents": 1,
+          "non_placeholder_rows": 3,
+          "tombstones": 0,
+          "non_placeholder_order_changed_documents": 1,
+          "added_terminators": 1,
+          "other_raw_pair_differences": 0
+        },
+        "SIMULATION_SCH": {
+          "documents": 2,
+          "non_placeholder_rows": 2,
+          "tombstones": 0,
+          "non_placeholder_order_changed_documents": 0,
+          "added_terminators": 2,
+          "other_raw_pair_differences": 0
+        },
+        "SIMULATION": {
+          "documents": 2,
+          "non_placeholder_rows": 113,
+          "tombstones": 0,
+          "non_placeholder_order_changed_documents": 0,
+          "added_terminators": 2,
+          "other_raw_pair_differences": 0
+        }
+      },
+      "pcbs_with_placeholders": [
+        {
+          "source_records": 2504,
+          "archive_records": 1922,
+          "board_assigned": false,
+          "unchanged": 68,
+          "changed": 74,
+          "source_only": 582,
+          "archive_only": 0,
+          "ticket_changed": 74,
+          "type_changed": 73,
+          "max_changed": 67,
+          "groups": 11,
+          "equal_sums": 11,
+          "source": {
+            "placeholder_rows": 724,
+            "sum_max": 36215,
+            "observed_span_matches": 11,
+            "other_ids": 0
+          },
+          "archive": {
+            "placeholder_rows": 142,
+            "sum_max": 36215,
+            "observed_span_matches": 11,
+            "other_ids": 0
+          }
+        },
+        {
+          "source_records": 2221,
+          "archive_records": 1705,
+          "board_assigned": false,
+          "unchanged": 68,
+          "changed": 75,
+          "source_only": 516,
+          "archive_only": 0,
+          "ticket_changed": 75,
+          "type_changed": 74,
+          "max_changed": 71,
+          "groups": 11,
+          "equal_sums": 11,
+          "source": {
+            "placeholder_rows": 659,
+            "sum_max": 36331,
+            "observed_span_matches": 11,
+            "other_ids": 1
+          },
+          "archive": {
+            "placeholder_rows": 143,
+            "sum_max": 36331,
+            "observed_span_matches": 11,
+            "other_ids": 1
+          }
+        }
+      ]
+    },
+    {
+      "sample": "OpenBattery Hub 1.9.3",
+      "reader_probe_sha256": "81af0c75d1ebe82facdaacfdc66102d65904daf2a3892e6d7af593f39b5eb010",
+      "manifest_sha256": "c8d02e2a50ee25cbf47997d127b30e81e066980014856fbe0dbd0b990abcd7d7",
+      "saved_inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+      "archive_sha256": "f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37",
+      "member_sha256": "1e170b43a94afed40858a1818a1be1a219111fd3960b3cb062f2512be056f256",
+      "enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+      "design_audit_sha256": "30a5eaf6dbf522e855f686c8c911c9d0a170f3da33520db67bd105fb39a75c3c",
+      "design_documents": 3,
+      "changed_clients": 3,
+      "both_versions_match_update_time_text": 3,
+      "either_revision_present": 0,
+      "pages": [
+        {
+          "body_rows": 2487,
+          "unchanged_rows": 370,
+          "marked_rows": 2117,
+          "tombstones": 0,
+          "embedded_symbols": 42
+        }
+      ],
+      "grouped": {
+        "SCH": {
+          "documents": 1,
+          "non_placeholder_rows": 3,
+          "tombstones": 0,
+          "non_placeholder_order_changed_documents": 0,
+          "added_terminators": 1,
+          "other_raw_pair_differences": 0
+        },
+        "PCB": {
+          "documents": 1,
+          "non_placeholder_rows": 2519,
+          "tombstones": 0,
+          "non_placeholder_order_changed_documents": 1,
+          "added_terminators": 1,
+          "other_raw_pair_differences": 0
+        }
+      },
+      "pcbs_with_placeholders": [
+        {
+          "source_records": 3111,
+          "archive_records": 3111,
+          "board_assigned": true,
+          "unchanged": 591,
+          "changed": 0,
+          "source_only": 0,
+          "archive_only": 0,
+          "ticket_changed": 0,
+          "type_changed": 0,
+          "max_changed": 0,
+          "groups": 11,
+          "equal_sums": 11,
+          "source": {
+            "placeholder_rows": 591,
+            "sum_max": 25400,
+            "observed_span_matches": 11,
+            "other_ids": 0
+          },
+          "archive": {
+            "placeholder_rows": 591,
+            "sum_max": 25400,
+            "observed_span_matches": 11,
+            "other_ids": 0
+          }
+        }
+      ]
+    }
+  ]
+}

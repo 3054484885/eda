@@ -53,7 +53,26 @@ def _identity(rows, locations):
                      'meta_sha256': _digest(meta[0]), 'update_only_lines': modified}
 
 
-def compare_archive(archive_bytes, title, default_sheet, boards, documents, files, *, geometry_page=None):
+def _records(rows, locations, *, design=False):
+    from .compare_jlceda_archive_records import TOMBSTONE, exact_record, record_key, unsupported
+    _identity(rows, locations)
+    body = {}
+    for row in rows[1:]:
+        if design:
+            _, shell, payload = row
+            _require(shell['type'].strip() and 'ticket' in shell and
+                     (isinstance(payload, dict) or payload is TOMBSTONE), 'unsupported design record')
+        record = exact_record(row, locations[id(row)], {})
+        key, error = record_key(record)
+        _require(not error and key not in body and unsupported(record) in (None, 'tombstone-replay-not-supported'),
+                 'ambiguous or unsupported design record')
+        body[key] = record
+    return exact_record(rows[0], locations[id(rows[0])], {}), body
+
+
+def compare_archive(archive_bytes, title, default_sheet, boards, documents, files, *, geometry_page=None,
+                    design_audit=False):
+    _require(type(design_audit) is bool and not (design_audit and geometry_page is not None), 'invalid audit mode')
     _require(len(archive_bytes) <= LIMIT, 'archive budget')
     with zipfile.ZipFile(BytesIO(archive_bytes)) as z:
         names = z.namelist()
@@ -96,7 +115,7 @@ def compare_archive(archive_bytes, title, default_sheet, boards, documents, file
         board_rows.append({**board, 'archive': where})
 
     results = []
-    extension = {}
+    extension = {'design_audit': []} if design_audit else {}
     _require(len(files) == len(documents) and set(files) == {d['path'] for d in documents},
              'source file set mismatch')
     for doc in documents:
@@ -131,6 +150,16 @@ def compare_archive(archive_bytes, title, default_sheet, boards, documents, file
             if key in doc:
                 _require(doc[key] == source_location[key], 'source location mismatch')
         left, right = _Body(before), _Body(after)
+        if design_audit:
+            from .native_e5_design import compare_design, head_observation
+            if kind == 'SCH_PAGE':
+                from .native_e5_axis import compare_page
+                pages = compare_page(source_docs, source_locations, index, locations, uid, summary=True)['documents']
+                detail = {'page_and_symbols': pages}
+            else:
+                detail = compare_design(before, after, source_locations, locations)
+            extension['design_audit'].append({'doc_type': kind, 'uuid': uid, **detail,
+                                              'head': head_observation(before[0], after[0])})
         if kind == 'SCH_PAGE' and geometry_page == uid:
             from .native_e5_axis import compare_page
             extension['page_comparison'] = compare_page(source_docs, source_locations, index, locations, uid)
@@ -168,7 +197,7 @@ def main():
     _require(not stream.read(1) and all(len(files[d['path']]) == d['bytes'] for d in docs),
              'capture length mismatch')
     result = compare_archive(archive, header['title'], header['default_sheet'], header['boards'], docs, files,
-                             geometry_page=header.get('geometry_page'))
+                             geometry_page=header.get('geometry_page'), design_audit=header.get('design_audit', False))
     print(json.dumps(result, ensure_ascii=True, allow_nan=False, separators=(',', ':')))
 
 
