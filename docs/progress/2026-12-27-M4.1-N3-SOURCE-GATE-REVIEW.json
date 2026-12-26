@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N3-SOURCE-GATE-REVIEW",
+  "title": "来源模块六项准入独立 AI 复核",
+  "scope": "M4.1 N3 / A1.6。独立 AI review 由 next_gate_review 执行，复核版本为 d22f4b2848978b9481f23076190d71dac3a8a271，输入为修正后的 N1、E5 已保存捕获和 ENET 独立解析。结论只适用于这组输入。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "work_completed": [
+    "条件 1 未满足。快照与清单可回查，root_sha256 记录的是清单摘要。导出和源修订均为空，快照 ID 与 E5 封存标识也不能互相替代。",
+    "条件 2 在本次导出范围有证据。U1 四个单元与 H2 一个单元共 69 个选中脚。三份记录的 152 个网络端点一致，包含 69 个选中脚和 83 个外部端点，8 条内部网、32 条边界网。",
+    "条件 3 未满足。5 个单元缺直接来源 Footprint 定位。N1 的 U1 四个单元缺直接引脚，H2 有 20 脚。GND 仍有 1 个外部端点只有导出记录。",
+    "条件 4 在本样本中保留未知。回放无空网，无新增引脚网冲突。保留 U1 身份歧义，1 个边界未知，空网误标 NC 的拒绝行为来自合成反例。",
+    "条件 5 在本次派生路径得到支持。只读输入，新增私有 JSON，保留原始定位和输入摘要，不覆盖工程或知识库。未取得的定位无法由派生步骤生成。",
+    "条件 6 未满足。测试通过的范围内仍有 17 条来源阻断记录，适配器另加一条说明。独立审查维持 blocked、candidate=null、engineering_verified=false。"
+  ],
+  "problems": [
+    "缺少可独立验证的跨原理图、PCB 和 ENET 同修订关系，页和隐藏网络覆盖不全，来源 pin-pad 权威映射未取得。",
+    "PWAY 本轮无法解析 LIMENGPC 主机名。当前微信文章页面要求环境验证，正文未核实。"
+  ],
+  "solutions": [
+    "冻结实现版本与输入摘要，避免把其他版本的审查结果用于本轮准入。只读复核逐项检查引脚、端点、缺失定位和失败行为。",
+    "为其他代理和 LIMENGPC 保留 GitHub 继承路径。可在 D 盘当前分支的同一工作树中查询 N1 至 N3 报告，用锁文件恢复依赖并重建适配器。私有运行数据不随仓库分发。",
+    "清理前核对路径、源文件、修改时间和占用。删除 adapters/jlceda/build 本轮生成的 161 个 JS/CJS、.runtime/cache/npm/_logs 中 9 个成功调试日志，以及 .runtime/m41-n2-actual-closure-adapter.json 这份缺少上下文的试算摘要，共 171 个文件、1583657 字节，复查剩余 0。保留原始运行、测试与失败记录、独立运行器和原有目录。"
+  ],
+  "validation": [
+    "复核者独立重算来源闭包、投影、拓扑和派生摘要，与 N2 相符。closure_id 为 sha256:a598d58d7e3086df35c8858d9e8082eb7a78576ff00bb7656899ee459b582e01，N1 文件 SHA-256 为 834fac0f6b4cde17277109de93fbd1223acd34e6590b4beee0ab036b9279ae4d。",
+    "ENET SHA-256 为 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。独立解析文件摘要 f0a5959dcbcf2ca1a7f02ed1d39c68945f4d50cda4e66fb3613890392e608c19，原始回读文件摘要 8f1d2641ed11ce07b6c451864fa715de197fd88cb426b279cc3bed9b1c63d2e8。",
+    "投影摘要 54f2bd801c0360b79724329747f6283614b53bb7baf1913c7b94ca0d15b25c15。拓扑摘要 feca08492948644edb35f021395afa6e58aef91148e07efb287161a52cf5907f。派生文件 SHA-256 为 b7ab91e5baa1a4b9a40b24f528d1de903ee1cbd673faefbf5bab5aa49e33b645。",
+    "派生记录正文规范化摘要 0ef493ed4321e339abac9920e7821632c32bc1659fd9a57277ef036d6b79ce7d，正文不含 record_sha256 字段。N2 实现提交已推送并核对远端 SHA。GitHub Actions 按该 SHA 查询无运行记录。",
+    "复核者读取全量测试日志，没有自行重新执行全套测试。集成运行结果为适配器 1457/1457，Python 843 通过、3 跳过。测试与测量方法见 N2。",
+    "接续时在 D 盘仓库根目录用无配置 PowerShell 加载 . ./scripts/project-env.ps1，进入 adapters/jlceda 执行 npm run build，再执行 node --test test/source-closure-topology-adapter.test.mjs test/scoped-topology-candidate.test.mjs。真实回放另需 N2 列出的三份私有输入及 E5 原始捕获。"
+  ],
+  "remaining_limits": [
+    "本次为 AI review，未取得人工工程签核。A1 不放行，未访问 B 目标库，未执行迁移、保存回读、DRC 或 DFM。",
+    "浏览器在线版和客户端 CLI 分属不同运行环境。已核对仓库在线探针包的摘要，未在官方在线版安装或证明集成可用。LIMENGPC 未执行本轮同步、测试或清理。",
+    "局部计算对照和回归测试无法证明整体提速 1000 倍、精简 99% 代码或所有功能正常。"
+  ],
+  "research_basis": [
+    "E06 按 DocEDA 的分层表示思路核对固定输入的来源和端点。独立 AI 复核属于工程审计，未进行盲测、模型复现或功能适配评估。"
+  ],
+  "next_goals": [
+    "向来源侧补取同修订导出回执和可核验的跨文件绑定，核清遗漏页、层次块、外部端点和未解析器件。",
+    "补齐全部单元的原始封装与引脚定位、独立 pin-pad 证据。以新版本重新执行 N1 至 N3，不覆盖本次记录。",
+    "六项条件均满足后再进入 B，未满足时继续禁止目标库采集和写入。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N2-TOPOLOGY-CLOSURE-ADAPTER.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/src/scoped-topology-candidate.ts",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "docs/progress/2026-12-27-M4.1-N1-SOURCE-CLOSURE-COMPILER.json",
+    ".runtime/m41-source-closure-n1-20261227-corrected/source-closure-input.json",
+    ".runtime/m41-n2-replay.json",
+    ".runtime/m41-n2-final-npm.log",
+    ".runtime/m41-n2-final-python.log",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/native-endpoint-readback.json",
+    ".runtime/real-enet-candidate-persistence/resolve.json"
+  ]
+}
