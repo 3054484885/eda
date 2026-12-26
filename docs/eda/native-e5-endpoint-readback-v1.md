@@ -253,3 +253,35 @@ $audit | Where-Object { $_.doc_type -eq 'PCB' } | ForEach-Object { $_.placeholde
 PCB 的 `placeholders.changes` 按 ID 列明票据、dataType、max 和行号。单侧出现只表示观察到的集合差，不推断删除历史。每侧正文行数等于非占位行数加 unchanged、changed 与该侧独有的占位行数。按 dataType 分组，记录 max 合计、同类型存活的规范 e 数字 ID 数及最大后缀。无此类 ID 时跨度关系为 null。合计相等不能抵消单行差异，编号规律不外推为格式保证。
 
 [公开摘要](../development/evidence/m41-native-e5-archive-design.json)的 design_audit_sha256 取 Node 解析后 `JSON.stringify(archive_comparison.design_audit)` 的 UTF-8 字节，不加换行。归档内其他辅助库、层次闭包、ENET 实际导出页集与同修订仍需独立证据。
+
+## 逐脚核对 ENET 与原理图页
+
+沿用上文的私有运行根目录和已构建的适配器。在本地查询未定位的脚、封装声明冲突和源行。输出含工程身份及网络名，请勿公开上传。
+
+```powershell
+$raw = node adapters/jlceda/build/native-e5-coverage-cli.js $run --page-census
+if ($LASTEXITCODE -ne 0) { throw '未取得完整的逐页对照' }
+$r = $raw | ConvertFrom-Json -AsHashtable -DateKind String
+$r.summary
+$r.pages | ForEach-Object { $_ }
+$r.pins | Where-Object { !$_.page -or $_.footprint_conflict } |
+  ForEach-Object { @($_.uid, $_.number, $_.state, $_.pointer, $_.source.pin.line) -join ' ' }
+```
+
+按原始 UID 查所有普通原理图页。同页多单元须分割完整脚集，每个导出指针只对应一个源脚。位号、Device、Symbol、脚号字符串与脚名必须一致。脚号保留前导零，空网络保留原值，NC 意图未知。组件冲突会使该组全部脚保留为 unresolved。跨页重复为 multiple-pages，无键匹配为 no-source-key。三者均不给页定位。格式或绑定不支持时命令直接失败。
+
+可定位脚分为活动页 active-page、同板其他页 same-board、其他板 other-board。页上的 without_key 和 without_export 分别计无 UID 的图元和有键但本次未导出的图元。它们不能证明该页被排除。沿 components 的 candidates 查组件及封装声明，沿 pins 的 source 查组件和符号引脚行。footprint_conflict 单列，false 也可能是缺少声明。exact_pins 仅统计逻辑脚定位，不能证明封装、换脚意图、网络连通或导出器实际读取范围。
+
+另可复查[两板三页标记实验](../progress/2026-12-23-M4.1-N1B-4E-E2-REAL-BOARD-SCOPE.md)。使用 v3 清单的 D 盘规范绝对路径。清单同级须有完整 project 目录及三份独立回执目录，每项 receiptFile 为一层目录加 `/supervisor-result.json`，目录名限字母、数字、下划线、连字符。旧版默认输出仍可单独使用。
+
+```powershell
+$raw = node adapters/jlceda/enet-scope-experiment.mjs $coldManifest --page-census
+if ($LASTEXITCODE -ne 0) { throw '标记或工程字节未通过核对' }
+$census = ($raw | ConvertFrom-Json -AsHashtable -DateKind String).page_census
+$census.pairs
+$census.reports | ForEach-Object { $_.summary }
+```
+
+观察值 active-board 仅指三组标记。pairs 的左右下标从 0 开始，比较 UID、脚号、脚名、原始网名四元组。两次同板导出均有 179 个相同四元组，原始 ENET 摘要不同。另一板 6 个四元组与前两次均无交集。[脱敏摘要](../development/evidence/m41-enet-page-census.json)的 rows_sha256 对单次报告的 `JSON.stringify([r.pages,r.components,r.pins])` 计算 UTF-8 摘要，不加换行。每次单独计数，不能合并成一次全工程回读。
+
+性能复核使用第一页标记导出。在同一 Node 进程中预读工程和 ENET，比较三页逐页调用 projectWithExportGraph 与一次 projectPagesWithExportGraph。按页还原图和投影，先深比较相等，再预热 5 对，交替先后顺序测量 32 对。计时不含文件读取、宿主操作或归属统计。

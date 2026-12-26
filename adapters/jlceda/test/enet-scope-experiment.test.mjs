@@ -122,6 +122,12 @@ test('receipt input rejects cross-page, cross-run, cross-inventory and changed c
     write(input,JSON.stringify(isolated));
     const scoped = run(); assert.equal(scoped.status,0,scoped.stderr);
     assert.equal(JSON.parse(scoped.stdout).observation,'active-board');
+    // Ordinary marker replay accepts pinned absolute paths. The source census accepts sibling folders only.
+    const census=()=>spawnSync(process.execPath,[fileURLToPath(new URL('../enet-scope-experiment.mjs',import.meta.url)),input,'--page-census'],{encoding:'utf8',windowsHide:true});
+    const invalid=census();
+    assert.equal(invalid.status,2);
+    assert.equal(invalid.stdout,'');
+    assert.match(invalid.stderr,/v3 sibling receipt folders|canonical D:|absolute D:/);
     const changed = captures => write(input,JSON.stringify({...isolated,captures}));
     const [first, second, third] = isolated.captures;
     changed([{...first,expectedProjectUuid:second.expectedProjectUuid},second,third]);

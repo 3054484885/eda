@@ -24,6 +24,18 @@ export function projectScopedMultiunitEndpoints(binding: ProjectDocumentBinding,
 /** Keep reverse-only components and empty-net pins from the same parse for coverage consumers. */
 export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet: Buffer,
   expectedProjectUuid: string, selectedPrimitiveIds?: readonly string[]) {
+  const context=prepareExport(rawEnet,expectedProjectUuid);
+  return {graph:context.graph,projection:projectPage(binding,context,selectedPrimitiveIds)};
+}
+
+/** Reuse one validated export and its indexes within this call only. */
+export function projectPagesWithExportGraph(bindings: readonly ProjectDocumentBinding[],rawEnet:Buffer,
+  expectedProjectUuid:string) {
+  const context=prepareExport(rawEnet,expectedProjectUuid);
+  return {graph:context.graph,sha256:context.sha256,projections:bindings.map(binding=>projectPage(binding,context))};
+}
+
+function prepareExport(rawEnet:Buffer,expectedProjectUuid:string) {
   if (!uuid(expectedProjectUuid) || !Buffer.isBuffer(rawEnet)) throw new Error('Expected host project identity and ENET bytes required');
   const text = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(rawEnet);
   if (text.startsWith('\uFEFF')) throw new Error('Raw host ENET must have no BOM');
@@ -31,6 +43,14 @@ export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet:
   if (!enet.graph) throw new Error(`Invalid host ENET: ${enet.error}`);
   if ((JSON.parse(text) as Json).projectId !== expectedProjectUuid) throw new Error('Host ENET project identity mismatch');
   const graph = enet.graph;
+  const exportById = new Map(graph.components.map(c => [c.id,c]));
+  const exportDesignators = new Map<string, string[]>();
+  for (const c of graph.components) if (id(c.props.Designator)) add(exportDesignators,c.props.Designator,c.id);
+  return {graph,exportById,exportDesignators,expectedProjectUuid,sha256:enet.source_sha256,bytes:rawEnet.length,profile:enet.profile_id} as const;
+}
+
+function projectPage(binding:ProjectDocumentBinding,context:ReturnType<typeof prepareExport>,selectedPrimitiveIds?:readonly string[]) {
+  const {graph,exportById,exportDesignators,expectedProjectUuid,sha256,bytes,profile}=context;
   const witnesses = deriveScopedMultiunitSource(binding);
   const witnessByUid = new Map(witnesses.map(w => [w.unique_id,w]));
   const docs = new Map(binding.observation.documents.map(d => [d.uuid,d]));
@@ -93,9 +113,6 @@ export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet:
       set.add(c.unique_id.value); designatorOwners.set(c.designator.value,set);
     }
   }
-  const exportById = new Map(graph.components.map(c => [c.id,c]));
-  const exportDesignators = new Map<string, string[]>();
-  for (const c of graph.components) if (id(c.props.Designator)) add(exportDesignators,c.props.Designator,c.id);
   const samePin = (uid:string,number:string) => JSON.stringify([uid,number]);
   const components = identities.map(c => {
     const uid = c.unique_id.value;
@@ -145,12 +162,12 @@ export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet:
       const exp = id(p.number.value) ? exportPins.get(p.number.value) : undefined;
       const state = identity_state!=='matched-identity' ? 'unmapped-identity' : !exactNumbers || !exp ? 'unmapped-pin-set' :
         p.name.value===null ? 'source-pin-name-unknown' : p.name.value!==exp.name ? 'pin-name-conflict' : 'matched-pin';
-      const enet_pin = exp ? {sha256:enet.source_sha256,pointer:exp.source_pointer,number:exp.number,name:exp.name,net:exp.net} : null;
+      const enet_pin = exp ? {sha256,pointer:exp.source_pointer,number:exp.number,name:exp.name,net:exp.net} : null;
       return {...p,state,enet_pin,network_state:state!=='matched-pin' || !exp?'unknown':exp.net!==''?'reported-network':
         p.pin_type.value==='NC'?'source-nc-claim-and-unconnected-export':'unconnected-reported',intentional_nc:'not-verified'};
     });
     return {...c,identity_state,identity_issues,footprint_state,source_part:part.length===1&&symbolDoc?locator(symbolDoc,part[0]!):null,
-      enet_component:entry?{sha256:enet.source_sha256,pointer:entry.source_pointer,identity:entry.props}:null,
+      enet_component:entry?{sha256,pointer:entry.source_pointer,identity:entry.props}:null,
       pins,pin_coverage: exactNumbers && pins.every(p=>p.state==='matched-pin') ? 'exact' : 'unknown-or-conflicting'};
   });
   const selectedComponents = components.filter(c=>c.selected);
@@ -163,7 +180,7 @@ export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet:
   const nets = graph.nets.filter(n=>n.pins.some(p=>selectedLogical.has(p.component_id))).map(n=>{
     const endpoints = n.pins.map(p=>{
       const mapping=joined.get(samePin(p.component_id,p.pin_id))??null;
-      return {...p,sha256:enet.source_sha256,source_mapping:mapping,
+      return {...p,sha256,source_mapping:mapping,
         membership:selectedLogical.has(p.component_id) ? mapping?.selected ? 'selected' : 'unknown-selected-pin' :
           mapping?.selected===false ? 'external-mapped-page-pin' : 'outside-selected-ids-export-only'};
     });
@@ -175,10 +192,10 @@ export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet:
   const projection = {schema_version:1,kind:'jlceda-scoped-source-endpoint-projection',
     scope:selectedPrimitiveIds===undefined?'page-census':'explicit-selection',
     source:{page_uuid:binding.uuid,board_uuid:binding.board,schematic_uuid:binding.parent,path:binding.path,sha256:binding.observation.source.sha256},
-    export_source:{project_uuid:expectedProjectUuid,sha256:enet.source_sha256,bytes:rawEnet.length,scope:'project-export',design_wide_coverage:'unverified',profile:enet.profile_id},
+    export_source:{project_uuid:expectedProjectUuid,sha256,bytes,scope:'project-export',design_wide_coverage:'unverified',profile},
     coverage:{page_primitive_count:components.length,selected_primitive_count:selectedComponents.length,
       matched_selected_logical_count:selectedLogical.size,project_export_component_count:graph.components.length,
       selected_unresolved_primitive_count:selectedComponents.filter(c=>c.identity_state!=='matched-identity'||c.pin_coverage!=='exact').length},
     components,nets,engineering_verified:false,source_host_authentication:'external-precondition'} as const;
-  return {projection,graph};
+  return projection;
 }

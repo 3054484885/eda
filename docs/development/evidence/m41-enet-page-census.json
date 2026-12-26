@@ -1,0 +1,412 @@
+{
+  "schema_version": 1,
+  "kind": "m41-enet-page-census-public-summary",
+  "new_host_runs": 0,
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "revision_authority": "unknown",
+  "enet_page_scope": "unknown",
+  "control": {
+    "version": "4.1.128",
+    "marker_observation": "active-board",
+    "scope": "three successful isolated captures from a five-launch experiment",
+    "tuple": [
+      "uid",
+      "number",
+      "name",
+      "net"
+    ],
+    "pairs": [
+      {
+        "left": 0,
+        "right": 1,
+        "same_board": true,
+        "shared": 179,
+        "left_only": 0,
+        "right_only": 0
+      },
+      {
+        "left": 0,
+        "right": 2,
+        "same_board": false,
+        "shared": 0,
+        "left_only": 179,
+        "right_only": 6
+      },
+      {
+        "left": 1,
+        "right": 2,
+        "same_board": false,
+        "shared": 0,
+        "left_only": 179,
+        "right_only": 6
+      }
+    ],
+    "reports": [
+      {
+        "sample": "A1",
+        "receipt_sha256": "55ace4d776098d955f85edb9fb9740239d26217c813eedc3e46cd5c56da0ec21",
+        "archive_sha256": "9962204f0e38b2924e75daa04a999fc85b851e0888da512c8ff839f3ed61eead",
+        "manifest_sha256": "87419cc4d850274430c339eaa0fbbeb91fde0942033eeb0accbf512fb7149e65",
+        "inventory_sha256": "8b1186767cb4fe534730c51d99a20e56506c7c4e3cce201b87167be94e38abe5",
+        "enet_sha256": "e80c5bea6b7a88deb63fe40b7800b61f9ed1cfe59cd3020df7f19428202f5e51",
+        "enet_bytes": 136610,
+        "rows_sha256": "1898b0286b12d10a7e30639f1ead4f28c3bf03f9272812c92d822702d6cb792c",
+        "source_pages": [
+          {
+            "active": true,
+            "primitives": 72,
+            "without_key": 34,
+            "without_export": 0,
+            "exact_pins": 171
+          },
+          {
+            "active": false,
+            "primitives": 4,
+            "without_key": 1,
+            "without_export": 0,
+            "exact_pins": 6
+          },
+          {
+            "active": false,
+            "primitives": 4,
+            "without_key": 1,
+            "without_export": 3,
+            "exact_pins": 0
+          }
+        ],
+        "export_components": 38,
+        "export_pins": 179,
+        "exact_pins": 177,
+        "footprint_conflict_components": 14,
+        "footprint_conflict_pins": 28,
+        "located_with_footprint_conflict": 28,
+        "empty_net_pins": 9,
+        "by_state": {
+          "active-page": 171,
+          "same-board": 6,
+          "other-board": 0,
+          "multiple-pages": 0,
+          "no-source-key": 0,
+          "unresolved": 2
+        },
+        "unlocated_component_reasons": [
+          {
+            "pins": 2,
+            "issues": [
+              "unknown-source-device",
+              "enet-device-mismatch"
+            ]
+          }
+        ],
+        "instance_export_equal_device_different": 14
+      },
+      {
+        "sample": "A2",
+        "receipt_sha256": "ae212a4a2406360e7e6b571920e040d2096f6168de6949872da45bf947856dc0",
+        "archive_sha256": "ef93f847050471cd7b9a3bc2913432e7b5e0ece8dbd67133fc3a0d90032a3cef",
+        "manifest_sha256": "87419cc4d850274430c339eaa0fbbeb91fde0942033eeb0accbf512fb7149e65",
+        "inventory_sha256": "8b1186767cb4fe534730c51d99a20e56506c7c4e3cce201b87167be94e38abe5",
+        "enet_sha256": "efbb7c24a21ac54569708f20a3568914e7dda7d0db5b584538585a12cfa6cf5d",
+        "enet_bytes": 136610,
+        "rows_sha256": "6a38e58fca0fa7e812f1fee3e3b378aa9e4f58956964362afe6ea8f5c578720b",
+        "source_pages": [
+          {
+            "active": false,
+            "primitives": 72,
+            "without_key": 34,
+            "without_export": 0,
+            "exact_pins": 171
+          },
+          {
+            "active": true,
+            "primitives": 4,
+            "without_key": 1,
+            "without_export": 0,
+            "exact_pins": 6
+          },
+          {
+            "active": false,
+            "primitives": 4,
+            "without_key": 1,
+            "without_export": 3,
+            "exact_pins": 0
+          }
+        ],
+        "export_components": 38,
+        "export_pins": 179,
+        "exact_pins": 177,
+        "footprint_conflict_components": 14,
+        "footprint_conflict_pins": 28,
+        "located_with_footprint_conflict": 28,
+        "empty_net_pins": 9,
+        "by_state": {
+          "active-page": 6,
+          "same-board": 171,
+          "other-board": 0,
+          "multiple-pages": 0,
+          "no-source-key": 0,
+          "unresolved": 2
+        },
+        "unlocated_component_reasons": [
+          {
+            "pins": 2,
+            "issues": [
+              "unknown-source-device",
+              "enet-device-mismatch"
+            ]
+          }
+        ],
+        "instance_export_equal_device_different": 14
+      },
+      {
+        "sample": "B1",
+        "receipt_sha256": "ef05b0ba2c59e25fbc854bc0f04ef34496027db5fbb2e749cf28100a41c276c3",
+        "archive_sha256": "2ed27ecc33b0a24e3dedeba577d747ccf37316f21116fc04ed24b4f1aaac1d36",
+        "manifest_sha256": "87419cc4d850274430c339eaa0fbbeb91fde0942033eeb0accbf512fb7149e65",
+        "inventory_sha256": "8b1186767cb4fe534730c51d99a20e56506c7c4e3cce201b87167be94e38abe5",
+        "enet_sha256": "d5c472b109ce0f86af416f7552d1739233739e48cbaaedbab989099f553f83ca",
+        "enet_bytes": 9274,
+        "rows_sha256": "3a6f24182062605e1474b8d89a8b36361e6c826179fd1550e086bd126d935472",
+        "source_pages": [
+          {
+            "active": false,
+            "primitives": 72,
+            "without_key": 34,
+            "without_export": 38,
+            "exact_pins": 0
+          },
+          {
+            "active": false,
+            "primitives": 4,
+            "without_key": 1,
+            "without_export": 3,
+            "exact_pins": 0
+          },
+          {
+            "active": true,
+            "primitives": 4,
+            "without_key": 1,
+            "without_export": 0,
+            "exact_pins": 6
+          }
+        ],
+        "export_components": 3,
+        "export_pins": 6,
+        "exact_pins": 6,
+        "footprint_conflict_components": 0,
+        "footprint_conflict_pins": 0,
+        "located_with_footprint_conflict": 0,
+        "empty_net_pins": 4,
+        "by_state": {
+          "active-page": 6,
+          "same-board": 0,
+          "other-board": 0,
+          "multiple-pages": 0,
+          "no-source-key": 0,
+          "unresolved": 0
+        },
+        "unlocated_component_reasons": [],
+        "instance_export_equal_device_different": 0
+      }
+    ]
+  },
+  "native": [
+    {
+      "sample": "RA6E2",
+      "reader_probe_sha256": "ec4b278923f93f25820aeab05a7492f51796e1f5644ab693b0d4561e21fe2d9b",
+      "archive_sha256": "1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa",
+      "manifest_sha256": "a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a",
+      "inventory_sha256": "247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e",
+      "enet_sha256": "985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03",
+      "enet_bytes": 128243,
+      "rows_sha256": "1798d7aa335fa2a3f40106ae7ff7bca37b7daa4dc5d0b4b84e29b422e24536b9",
+      "source_pages": [
+        {
+          "active": true,
+          "primitives": 72,
+          "without_key": 34,
+          "without_export": 0,
+          "exact_pins": 171
+        },
+        {
+          "active": false,
+          "primitives": 1,
+          "without_key": 1,
+          "without_export": 0,
+          "exact_pins": 0
+        }
+      ],
+      "export_components": 35,
+      "export_pins": 173,
+      "exact_pins": 171,
+      "footprint_conflict_components": 14,
+      "footprint_conflict_pins": 28,
+      "located_with_footprint_conflict": 28,
+      "empty_net_pins": 3,
+      "by_state": {
+        "active-page": 171,
+        "same-board": 0,
+        "other-board": 0,
+        "multiple-pages": 0,
+        "no-source-key": 0,
+        "unresolved": 2
+      },
+      "unlocated_component_reasons": [
+        {
+          "pins": 2,
+          "issues": [
+            "unknown-source-device",
+            "enet-device-mismatch"
+          ]
+        }
+      ],
+      "instance_export_equal_device_different": 14
+    },
+    {
+      "sample": "OpenBattery Hub 1.9.3",
+      "reader_probe_sha256": "81af0c75d1ebe82facdaacfdc66102d65904daf2a3892e6d7af593f39b5eb010",
+      "archive_sha256": "f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37",
+      "manifest_sha256": "c8d02e2a50ee25cbf47997d127b30e81e066980014856fbe0dbd0b990abcd7d7",
+      "inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+      "enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+      "enet_bytes": 183034,
+      "rows_sha256": "36379fee14cfe3d7bd18758352711dee8255c0d51035216ebbacf03cf2a4efb8",
+      "source_pages": [
+        {
+          "active": true,
+          "primitives": 125,
+          "without_key": 64,
+          "without_export": 0,
+          "exact_pins": 244
+        }
+      ],
+      "export_components": 61,
+      "export_pins": 248,
+      "exact_pins": 244,
+      "footprint_conflict_components": 0,
+      "footprint_conflict_pins": 0,
+      "located_with_footprint_conflict": 0,
+      "empty_net_pins": 10,
+      "by_state": {
+        "active-page": 244,
+        "same-board": 0,
+        "other-board": 0,
+        "multiple-pages": 0,
+        "no-source-key": 0,
+        "unresolved": 4
+      },
+      "unlocated_component_reasons": [
+        {
+          "pins": 1,
+          "issues": [
+            "unknown-or-conflicting-source-symbol"
+          ]
+        },
+        {
+          "pins": 1,
+          "issues": [
+            "unknown-or-conflicting-source-symbol"
+          ]
+        },
+        {
+          "pins": 1,
+          "issues": [
+            "unknown-or-conflicting-source-symbol"
+          ]
+        },
+        {
+          "pins": 1,
+          "issues": [
+            "unknown-or-conflicting-source-symbol"
+          ]
+        }
+      ],
+      "instance_export_equal_device_different": 0
+    }
+  ],
+  "limits": [
+    "Logical pin correspondence only. Page inclusion, physical mapping, hierarchy and shared revision remain unverified.",
+    "The marker fixture and the two native runs have distinct inventories. Do not combine denominators."
+  ],
+  "performance": {
+    "node": "v24.18.0",
+    "scope": "A1 marker export projected against 3 already parsed source pages, excluding I/O, page attribution and host time",
+    "warmup_pairs": 5,
+    "alternating_pairs": 32,
+    "equal_outputs": true,
+    "per_page_ms": [
+      20.678,
+      20.246,
+      20.567,
+      22.407,
+      21.458,
+      21.121,
+      20.352,
+      20.925,
+      20.09,
+      21.811,
+      24.084,
+      19.31,
+      20.197,
+      18.567,
+      17.288,
+      17.22,
+      17.186,
+      20.468,
+      17.495,
+      17.797,
+      18.29,
+      18.166,
+      18.283,
+      18.546,
+      19.425,
+      17.711,
+      17.407,
+      17.359,
+      17.747,
+      18.634,
+      18.466,
+      18.561
+    ],
+    "shared_parse_ms": [
+      7.186,
+      7.81,
+      7.136,
+      7.107,
+      7.443,
+      7.563,
+      7.782,
+      7.308,
+      8.667,
+      8.094,
+      8.742,
+      7.25,
+      6.647,
+      6.539,
+      6.505,
+      6.726,
+      6.482,
+      6.765,
+      7.204,
+      7.082,
+      7,
+      6.708,
+      8.001,
+      6.867,
+      7.244,
+      10.702,
+      6.708,
+      6.609,
+      7.55,
+      6.996,
+      7.684,
+      7.658
+    ],
+    "median_ms": [
+      18.6005,
+      7.195
+    ],
+    "ratio": 2.585
+  }
+}

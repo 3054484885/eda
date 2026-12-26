@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E2-ENET-PAGE-CENSUS",
+  "title": "逐脚核对 ENET 与原理图页，分开记录页归属和封装冲突",
+  "scope": "M4.1 来源准入 E2、E3、E4。在本地复查专业版 4.1.128 标记实验的三份有效回执和两份独立的原生 E5 回执。新增宿主运行 0，目标工程写入 0。",
+  "work_completed": [
+    "给标记实验和原生 E5 命令增加 --page-census。保留每个导出组件与引脚、源文件摘要、页和组件定位、空网、跨页重复、未定位原因和封装声明。按导出分别计数。",
+    "两板三页实验中，激活 A1 或 A2 得到的 UID、脚号、脚名和网络名四元组完全相同，各 179 个。其中 171 个能定位至 A1，6 个至 A2，另 2 个器件身份不明。激活 B1 的 6 个均定位至 B1，与前两次均无四元组交集。三份回执的 10 次可见标记端点均可定位到指定页。",
+    "原生 RA6E2 有 171/173 脚可定位到主图，副页仅有 1 个无 UID 图元。OpenBattery Hub 1.9.3 有 244/248 脚可定位，4 个单脚元件的源符号身份不明或冲突。"
+  ],
+  "problems": [
+    "RA6E2 和两次同板实验各有 14 个元件的实例封装与 ENET 一致，但器件元数据不同，涉及 28 个可定位的脚。已定位的逻辑脚仍有封装风险。",
+    "审查复现了缺页或附加脚名冲突仍能给出归属的问题。初次测试的页序断言只对实际值排序，导致一次失败。逐页重复解析相同网表也增加耗时。"
+  ],
+  "solutions": [
+    "同时核对清单页集、父原理图、板、源路径和字节见证。拒绝缺页，附加脚名冲突时整组保留为未定位。同页多单元必须覆盖全部引脚且不能重复使用同一导出指针。跨页重复 UID 不择优，封装冲突独立计数。测试期望与实际使用同一种排序。",
+    "同一次三页投影共享 ENET 解析结果和组件索引，不跨运行缓存。标记实验另核对完整 22 文件清单、回执、归档、ENET、可见标记的页归属与读取前后字节。"
+  ],
+  "validation": [
+    "宿主接口代理只读核对，测试代理补充反例，审查代理核对归属和封装冲突。两份原生回执的 CLI 与库函数输出深比较一致。与历史归档树摘要对照 manifest、保存清单、ENET、归档和探针回执。",
+    "TypeScript 编译及适配器 1399/1399 通过。python -m unittest discover -s tests -v 共 836 项，833 通过，符号链接权限两项与 ngspice47 一项跳过。",
+    "PWAY 的 Node v24.18.0 在 A1 标记导出上对三页投影深比较相等。预热 5 对后交替测量 32 对，中位数从 18.6005 ms 降至 7.195 ms，局部约 2.59 倍。未计文件读取、归属统计和宿主操作，原始计时在公开摘要。",
+    "PWAY 核对摘要后移除 4 个可重建副本共 99935 字节，保留运行证据和测试日志。LIMENGPC 主机名仍无法解析，未远程操作。"
+  ],
+  "remaining_limits": [
+    "A1 blocked。历史标记实验 5 次启动有 2 次失败，3 次有效回执中 2 次严格进程树未通过，沿用原报告限制。不能凭标记和定位证明实际导出页集、独立共同修订、层次覆盖、生产者身份或物理连通。",
+    "未解决 OpenBattery 的 31 行网络成员差异和 U6 换脚意图。未做新宿主运行、在线安装、人工验证、模型评测、仿真或 DRC。未证实全功能等价、99% 代码缩减或 1000 倍加速。"
+  ],
+  "research_basis": [
+    "参照 DocEDA 分离源页定位和拓扑声明，按 Hardware Descriptions 区分工程身份、器件元数据冲突与修订。以同板换页、跨板换页检验只查活动页的假设，任一同板页均遗漏另一页的可定位脚。未复现论文算法。"
+  ],
+  "next_goals": [
+    "依最小宿主证据接口继续查证同次导出页集、层次成员与独立修订，跟进封装冲突及现有引脚差异。A1 通过前不进入 M4.1-B，不写目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/enet-scope-experiment.mjs",
+    "adapters/jlceda/src/enet-page-census.ts",
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/scoped-multiunit-endpoints.ts",
+    "adapters/jlceda/test/enet-page-census.test.mjs",
+    "adapters/jlceda/test/enet-scope-experiment.test.mjs",
+    "adapters/jlceda/test/native-e5-endpoint-readback.test.mjs",
+    "adapters/jlceda/test/scoped-multiunit-endpoints.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/development/evidence/m41-enet-page-census.json",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-E2-REAL-BOARD-SCOPE.json",
+    "docs/development/evidence/m41-native-e5-archive-tree.json",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    ".runtime/m41-a1-20261226/page-census-typescript.log",
+    ".runtime/m41-a1-20261226/page-census-python.log"
+  ]
+}

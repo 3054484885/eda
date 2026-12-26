@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {projectScopedMultiunitEndpoints} from '../build/scoped-multiunit-endpoints.js';
+import {observeEnetPages} from '../build/enet-page-census.js';
 
 const [board,schematic,page,project,device,symbol,singleDev,singleSym,footprint]=['a','b','c','d','e','f','1','2','3'].map(s=>s.repeat(16));
 const head=(docType,uuid)=>[{type:'DOCHEAD'},{docType,uuid,client:'test'}];
@@ -11,7 +12,7 @@ const pin=(pinId,partId,number,name,type)=>[atom('PIN',pinId,{partId}),attr(pinI
 const component=(primitive,partId,uid,designator,dev,foot)=>[atom('COMPONENT',primitive,{partId}),attr(primitive,'Unique ID',uid),
   attr(primitive,'Designator',designator),attr(primitive,'Device',dev),...(foot?[attr(primitive,'Footprint',foot)]:[])];
 const bytes=rows=>Buffer.from(rows.map(([h,b])=>`${JSON.stringify(h)}||${JSON.stringify(b)}|\n`).join(''));
-function binding(edit=()=>{}) {
+function binding(edit=()=>{},raw) {
   const rows=[head('DEVICE',device),atom('META','META',{attributes:{Symbol:symbol,Footprint:footprint}}),
     head('SYMBOL',symbol),atom('PART','A',{}),atom('PART','B',{}),...pin('p-a','A','01','INPUT'),...pin('p-b','B','1','NC','NC'),
     head('DEVICE',singleDev),atom('META','META',{attributes:{Symbol:singleSym}}),head('SYMBOL',singleSym),atom('PART','single',{}),
@@ -22,6 +23,7 @@ function binding(edit=()=>{}) {
   const manifest='fixture.eprj3';
   const files=new Map([[manifest,Buffer.from(JSON.stringify({format:'folder',profile:{boards:{[board]:{uuid:board,title:'Board'}},schematics:{[schematic]:{uuid:schematic,name:'S',board}},sheets:{[page]:{uuid:page,schematic_uuid:schematic,title:'P'}},pcbs:{},panels:{}}}))],
     ['sch/S/S.ecfg',bytes([head('SCH',schematic),atom('META','META',{board})])],['sch/S/P.esch2',bytes(rows)]]);
+  if(raw)return observeProjectReadOnly(manifest,files,{project_uuid:project,enet:{bytes:raw}});
   return observeProjectReadOnly(manifest,files).bindings.find(b=>b.uuid===page);
 }
 const enetPin=(number,name,net)=>({number,name,net});
@@ -31,6 +33,21 @@ function exportObject(){return {version:'2.0.0',projectId:project,designRule:{},
     '1':enetPin('1','P','rail'),'2':enetPin('2','Q',' OUT '),'3':enetPin('3','R','lonely'),'4':enetPin('4','T','')}},
   external:{props:{'Unique ID':'external',Designator:'U2',Device:device},pinInfoMap:{'42':enetPin('42','EXTERNAL',' OUT ')}}}};}
 const selected=['a1','a2','b1'];
+test('same-page units partition the logical component and a conflict blocks the entire group',()=>{
+  for(const conflict of [false,true]){
+    const input=exportObject();
+    if(conflict)input.components.multi.pinInfoMap['1'].name='other';
+    const raw=Buffer.from(JSON.stringify(input));
+    const census=observeEnetPages(binding(undefined,raw),raw,project,page);
+    assert.equal(census.pages[0].without_key,1);
+    assert.equal(census.summary.exact_pins,conflict?4:6);
+    const multi=census.pins.filter(p=>p.uid==='multi');
+    assert.equal(multi.length,2);
+    if(conflict)assert.ok(multi.every(p=>p.page===null&&p.source===null&&p.state==='unresolved'));
+    else assert.deepEqual(multi.map(p=>[p.number,p.source.component.atom_id,p.source.pin.atom_id]).sort(),
+      [['01','a1','p-a'],['1','a2','p-b']]);
+  }
+});
 const run=(exportValue=exportObject(),ids=selected,b=binding())=>projectScopedMultiunitEndpoints(b,Buffer.from(JSON.stringify(exportValue)),project,ids);
 
 test('retains source and export locators with exact bytes, nets and endpoint membership',()=>{
