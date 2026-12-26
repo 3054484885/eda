@@ -205,7 +205,7 @@ export function compareNativeE5PinDeclarations(projection:Projection,locators:Re
 }
 
 type Project=ReturnType<typeof observeProjectReadOnly>;
-type Capture={project:Project;binding:Project['bindings'][number];enet:Buffer;projectId:string;digest:string;files:Map<string,Buffer>};
+type Capture={project:Project;binding:Project['bindings'][number];archive:Buffer;enet:Buffer;projectId:string;digest:string;files:Map<string,Buffer>};
 async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>T) {
   const run=await canonicalDirectory(requestedRun);
   const captured=new Map<string,Awaited<ReturnType<typeof readSourceInput>>>(),data=new Map<string,Json>();
@@ -237,7 +237,7 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
   const project=observeProjectReadOnly(seal.project_manifest,files,{project_uuid:reader.project_uuid,enet:{path:'reader/project-netlist.enet',bytes:enet}});
   const bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
   requireThat(bindings.length===1,'unique reader source page binding missing');
-  const observation=observe({project,binding:bindings[0]!,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files},
+  const observation=observe({project,binding:bindings[0]!,archive,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files},
     probe.host_observation.editor.handshake.payload.project,artifact);
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
   const [savedAfter,readerAfter]=await Promise.all([inventory(savedRoot),inventory(readerRoot)]);
@@ -254,6 +254,41 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
 export async function observeNativeE5ProjectTree(requestedRun:string) {
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project},tree,context)=>bindSourceTree(project,tree,context));
+  return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
+}
+
+/** Send only the verified in-memory capture. Python never reopens a run path. */
+export async function observeNativeE5ArchiveTree(requestedRun:string) {
+  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    ({project,files,archive},tree,context)=>{
+      const bound=bindSourceTree(project,tree,context);
+      const documents=[...bound.documents,...bound.outside_tree.map(d=>({...d,name:d.manifest_title,host_pointer:null}))];
+      const header=Buffer.from(JSON.stringify({schema_version:1,kind:'native-e5-archive-request',
+        archive_bytes:archive.length,title:project.manifest.name,
+        default_sheet:project.manifest.default_sheet,boards:bound.boards,documents})+'\n');
+      requireThat(header.length<=1024*1024&&archive.length+documents.reduce((n,d)=>n+d.bytes,0)<=32*1024*1024,
+        'archive comparison budget exceeded');
+      const input=Buffer.concat([header,archive,...documents.map(d=>files.get(d.path)!)]);
+      const cwd=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
+      const call=spawnSync('python',['-B','-m','scripts.native_e5_archive'],{cwd,input,encoding:'utf8',
+        timeout:30000,maxBuffer:2*1024*1024,windowsHide:true});
+      requireThat(!call.error&&call.status===0&&!call.stderr,'archive comparison failed: '+
+        (call.error?.message??call.stderr??'').slice(-512));
+      const joined=parseStrictJson(call.stdout) as Json;
+      requireThat(object(joined)&&joined.schema_version===1&&joined.kind==='native-e5-archive-comparison'&&
+        joined.engineering_verified===false&&joined.revision_authority==='unknown'&&
+        joined.archive_sha256===context.archive_sha256&&hex(joined.member_sha256)&&hex(joined.project2_sha256)&&
+        Array.isArray(joined.documents)&&joined.documents.length===documents.length&&
+        Array.isArray(joined.boards)&&joined.boards.length===bound.boards.length&&
+        [...documents,...bound.boards].every((entry,i)=>{
+          const row=i<documents.length?joined.documents[i]:joined.boards[i-documents.length];
+          return object(row)&&hex(row.archive?.meta_sha256)&&Object.entries(entry).every(([k,v])=>v===row[k]);
+        })&&joined.ordered_body_matches===joined.documents.filter((d:Json)=>d.ordered_body_payloads_equal===true).length,
+        'archive comparison mismatch');
+      const {boards,documents:sourceDocs,outside_tree,...rest}=bound;
+      return {...rest,kind:'native-e5-archive-tree',scope:'reader-tree-folder-and-archive',
+        archive_comparison:joined,atomic_snapshot:false};
+    });
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 

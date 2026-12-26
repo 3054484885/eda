@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "kind": "m41-native-e5-archive-tree-summary",
+  "state": "candidate",
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "producer_authenticated": false,
+  "revision_authority": "unknown",
+  "enet_page_scope": "unknown",
+  "hierarchy_coverage": "unknown",
+  "simulation_coverage": "unknown",
+  "board_identity": "manifest-bound-host-board-uuid-unavailable",
+  "runs": [
+    {
+      "sample": "RA6E2",
+      "reader_probe_sha256": "ec4b278923f93f25820aeab05a7492f51796e1f5644ab693b0d4561e21fe2d9b",
+      "manifest_sha256": "a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a",
+      "saved_inventory_sha256": "247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e",
+      "archive_sha256": "1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa",
+      "member_sha256": "7bb099da2769cd9a726abe7682af683b9677296fc4af285cf99c5bd59163817b",
+      "member_bytes": 4031157,
+      "project2_sha256": "eca4a0c05d55b29830732159c2bd553dea4a9ed1950c9776cce135e99bd7b6ac",
+      "enet_sha256": "985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03",
+      "summary": {
+        "boards": 2,
+        "schematics": 2,
+        "pages": 2,
+        "assigned_pcbs": 2,
+        "unassigned_pcbs": 2,
+        "panels": 1,
+        "simulation_files_outside_tree": 4
+      },
+      "matched_documents": 13,
+      "ordered_body_matches": 8,
+      "ordered_shell_and_body_matches": 8,
+      "matched_rows_sha256": "a200df85474775558fee843c0d212ed6134ec22837c229b7a8a12a0f194f281a",
+      "auxiliary_counts": {
+        "BLOB": 1,
+        "DEVICE": 29,
+        "FONT": 1,
+        "FOOTPRINT": 21,
+        "SYMBOL": 29
+      },
+      "default_sheet": {
+        "empty": false,
+        "matched_kind": "DEVICE",
+        "meaning": "unknown"
+      },
+      "differences": [
+        {
+          "doc_type": "SCH_PAGE",
+          "unassigned": false,
+          "source_records": 1334,
+          "archive_records": 1334,
+          "unmatched_source_payloads": {
+            "ATTR": 625,
+            "CANVAS": 1,
+            "COMPONENT": 72,
+            "LINE": 196,
+            "POLY": 7,
+            "RECT": 1,
+            "TEXT": 12
+          },
+          "unmatched_archive_payloads": {
+            "ATTR": 625,
+            "CANVAS": 1,
+            "COMPONENT": 72,
+            "LINE": 196,
+            "POLY": 7,
+            "RECT": 1,
+            "TEXT": 12
+          },
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 1325,
+            "sign_flip": 699,
+            "other_numeric_delta": 0
+          }
+        },
+        {
+          "doc_type": "PCB",
+          "unassigned": false,
+          "source_records": 509,
+          "archive_records": 509,
+          "unmatched_source_payloads": {},
+          "unmatched_archive_payloads": {},
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 507,
+            "sign_flip": 0,
+            "other_numeric_delta": 0
+          }
+        },
+        {
+          "doc_type": "PANEL",
+          "unassigned": false,
+          "source_records": 4,
+          "archive_records": 4,
+          "unmatched_source_payloads": {},
+          "unmatched_archive_payloads": {},
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 3,
+            "sign_flip": 0,
+            "other_numeric_delta": 0
+          }
+        },
+        {
+          "doc_type": "PCB",
+          "unassigned": true,
+          "source_records": 2504,
+          "archive_records": 1922,
+          "unmatched_source_payloads": {
+            "ELE_PLACEHOLDER": 589
+          },
+          "unmatched_archive_payloads": {
+            "ELE_PLACEHOLDER": 7
+          },
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 1921,
+            "sign_flip": 0,
+            "other_numeric_delta": 0
+          }
+        },
+        {
+          "doc_type": "PCB",
+          "unassigned": true,
+          "source_records": 2221,
+          "archive_records": 1705,
+          "unmatched_source_payloads": {
+            "ELE_PLACEHOLDER": 518
+          },
+          "unmatched_archive_payloads": {
+            "ELE_PLACEHOLDER": 2
+          },
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 1704,
+            "sign_flip": 0,
+            "other_numeric_delta": 0
+          }
+        }
+      ]
+    },
+    {
+      "sample": "OpenBattery Hub 1.9.3",
+      "reader_probe_sha256": "81af0c75d1ebe82facdaacfdc66102d65904daf2a3892e6d7af593f39b5eb010",
+      "manifest_sha256": "c8d02e2a50ee25cbf47997d127b30e81e066980014856fbe0dbd0b990abcd7d7",
+      "saved_inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+      "archive_sha256": "f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37",
+      "member_sha256": "1e170b43a94afed40858a1818a1be1a219111fd3960b3cb062f2512be056f256",
+      "member_bytes": 2485564,
+      "project2_sha256": "d8ece3a660e4d84189e59bbf2aa308609288209780fb42b77fd8e2b55860bdfa",
+      "enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+      "summary": {
+        "boards": 1,
+        "schematics": 1,
+        "pages": 1,
+        "assigned_pcbs": 1,
+        "unassigned_pcbs": 0,
+        "panels": 0,
+        "simulation_files_outside_tree": 0
+      },
+      "matched_documents": 3,
+      "ordered_body_matches": 1,
+      "ordered_shell_and_body_matches": 1,
+      "matched_rows_sha256": "294f50eb625c2f60c55454eaf682a4d74258afc9fd66f3d1bbf62344d8c02634",
+      "auxiliary_counts": {
+        "DEVICE": 47,
+        "FOOTPRINT": 28,
+        "SYMBOL": 48
+      },
+      "default_sheet": {
+        "empty": true,
+        "matched_kind": null,
+        "meaning": "unknown"
+      },
+      "differences": [
+        {
+          "doc_type": "SCH_PAGE",
+          "unassigned": false,
+          "source_records": 2488,
+          "archive_records": 2488,
+          "unmatched_source_payloads": {
+            "ATTR": 1582,
+            "CANVAS": 1,
+            "COMPONENT": 125,
+            "LINE": 312,
+            "POLY": 31,
+            "RECT": 12,
+            "TEXT": 54
+          },
+          "unmatched_archive_payloads": {
+            "ATTR": 1582,
+            "CANVAS": 1,
+            "COMPONENT": 125,
+            "LINE": 312,
+            "POLY": 31,
+            "RECT": 12,
+            "TEXT": 54
+          },
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 2487,
+            "sign_flip": 2298,
+            "other_numeric_delta": 0
+          }
+        },
+        {
+          "doc_type": "PCB",
+          "unassigned": false,
+          "source_records": 3111,
+          "archive_records": 3111,
+          "unmatched_source_payloads": {},
+          "unmatched_archive_payloads": {},
+          "axis_field_diagnostic": {
+            "unique_body_id_pairs": 3110,
+            "sign_flip": 0,
+            "other_numeric_delta": 0
+          }
+        }
+      ]
+    }
+  ]
+}

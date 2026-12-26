@@ -217,3 +217,17 @@ test('CLI accepts only run root and selection; it does not run arbitrary options
   const result=spawnSync(process.execPath,[cli,'--command','[]','extra'],{encoding:'utf8',windowsHide:true,timeout:10000});
   assert.equal(result.status,1);assert.match(result.stderr,/Expected native D:/);assert.equal(result.stdout,'');
 });
+
+test('archive replay requires exactly one native run and refuses partial or combined inputs',()=>{
+  const cli=fileURLToPath(new URL('../build/native-e5-coverage-cli.js',import.meta.url));
+  for(const extra of [[],['--project-tree']]){
+    const result=spawnSync(process.execPath,[cli,'D:\\missing-native-fixture','--archive-tree',...extra],
+      {encoding:'utf8',windowsHide:true,timeout:10000});
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+    const error=JSON.parse(result.stderr);
+    assert.equal(error.state,'blocked');
+    assert.equal(error.engineering_verified,false);
+    assert.equal(error.error.startsWith('Expected one canonical'),extra.length>0);
+  }
+});

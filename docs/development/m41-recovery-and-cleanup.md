@@ -4,6 +4,16 @@
 
 ## 最小继承入口
 
+最新归档核对见[阶段记录](../progress/2026-12-26-M4.1-N1B-4E-E6-ARCHIVE-TREE.md)和[回放说明](../eda/native-e5-endpoint-readback-v1.md)。在 D 盘仓库根用无 profile PowerShell 查询。LIMENGPC 和后续代理只需拉取该提交即可查看公开统计并运行内存合成测试，私有桌面回放仍依赖原始证据。
+
+```powershell
+. ./scripts/project-env.ps1
+$archive = Get-Content -Raw docs/development/evidence/m41-native-e5-archive-tree.json | ConvertFrom-Json
+$archive.runs | Select-Object sample,matched_documents,ordered_body_matches,matched_rows_sha256
+$archive.runs.differences | Select-Object doc_type,source_records,archive_records,axis_field_diagnostic
+python -m unittest discover -s tests -p test_native_e5_archive.py -v
+```
+
 宿主树与封存目录的逐项核对见[阶段记录](../progress/2026-12-26-M4.1-N1B-4E-E6-PROJECT-TREE.md)、[两份回执摘要](evidence/m41-native-e5-tree.json)及[只读回放](../eda/native-e5-endpoint-readback-v1.md)。在同一次提交的仓库根执行下列查询。无私有工程的机器可以查询分母和提示，构建后可执行合成测试。
 
 ```powershell

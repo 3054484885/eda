@@ -1,5 +1,28 @@
 # Native E5 来源端点回读合同 v1
 
+## 核对同次导出的 EPRO2
+
+在原工作树中使用无 profile PowerShell，先构建适配器。将下节的两个原始运行目录分别解析成 `$run`。此选项复用工程树检查、两次生命周期核对以及前后文件清单校验，不访问 EDA 或生成解压副本。
+
+```powershell
+. ./scripts/project-env.ps1
+$raw = node adapters/jlceda/build/native-e5-coverage-cli.js $run --archive-tree
+if ($LASTEXITCODE -ne 0) { throw '归档或运行证据不可绑定' }
+$report = $raw | ConvertFrom-Json -Depth 100
+$a = $report.archive_comparison
+$a.documents | Select-Object doc_type,host_pointer,head_line,meta_line,archive,ordered_body_payloads_equal
+$a.default_sheet
+$raw | node -e "const a=JSON.parse(require('fs').readFileSync(0,'utf8')).archive_comparison; console.log(require('crypto').createHash('sha256').update(JSON.stringify([a.boards,a.documents])).digest('hex'))"
+```
+
+最后一行应匹配[公开统计](../development/evidence/m41-native-e5-archive-tree.json)的 `matched_rows_sha256`。摘要覆盖原顺序板和文档数组的紧凑 UTF-8 JSON。不要上传原始输出。仿真文件的 host_pointer 为 null，按封存清单和归档匹配。BOARD 的 UUID 是归档中的实际记录，宿主树关联方式仍以 board_identity 为准。CONFIG.defaultSheet 只与清单 default_sheet 比对，另记录同 UUID 的文档类型。下节提示 default_sheet-not-in-profile 只表示未命中 profile.sheets。RA6E2 命中 DEVICE，OpenBattery 值为空，两者业务含义均保留 unknown。
+
+内部传输使用 v1 `native-e5-archive-request` 单行 JSON，包含工程名、默认值、板、文档及长度。其后按顺序传递原始归档和各文档文件的字节。头部上限 1 MiB，单份设计文件及解压后的 EPRU 各限 8 MiB，二进制输入合计上限 32 MiB，归档仍受原始 reader 786432 字节上限约束。只支持根目录单个 EPRU、project2.json 和可选 IMAGE/ 目录项。Python 返回 v1 `native-e5-archive-comparison`。TS 核对身份、摘要和数量，失败时 CLI 返回非零与 blocked。子进程所用入口固定，不从文档读取命令或打开路径。
+
+设计文件的 DOCHEAD 与 META 行号从 1 开始，archive 中为解压后成员行号。校验双方 META 并拒绝改名、改父级等修改记录。仅含整数 updateTime 的单条 META_MODIFY 单列，不充当修订。嵌入库仅统计类别并检查控制行，另对默认值所指 DEVICE 检查身份，不验证库正文。RA6E2 的一个嵌入 SYMBOL 有 ticket 为 null 的 PART，不能据此放宽设计文档的票据检查。
+
+记录总数含 DOCHEAD。有序正文比较排除 DOCHEAD，分别按类型和解析后的 payload、完整 shell 和 payload 比较。unmatched 两项给出按类型和内容计数后各侧的余量，不判定图元增删。axis_field_diagnostic 仅检查唯一同类型同 ID 行的 y、startY、endY、dotY1、dotY2 顶层数值，反号按字段计数。精确数字词法、行 ID、历史与指针另见[逐记录工具](archive-record-comparison-v1.md)。不进行坐标变换、日志重放或工程等价判定。返回候选仍须看 engineering_gate、revision_authority 与 enet_page_scope。
+
 ## 单独核对宿主工程树
 
 在已构建适配器的原工作树，用无 profile PowerShell 只读重算。入口只接收现有运行根目录，向标准输出写一份本地报告，原始报告包含路径与文档身份，不要公开。

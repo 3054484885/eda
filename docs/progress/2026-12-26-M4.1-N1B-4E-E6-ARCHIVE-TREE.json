@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-ARCHIVE-TREE",
+  "title": "核对宿主树、封存设计文件与同次导出的 EPRO2",
+  "scope": "M4.1 来源准入 E2、E4、E6。复用两份桌面 E5 运行的原始回执，新增宿主启动、写入和工程验收均为 0。",
+  "work_completed": [
+    "新增只读 --archive-tree。在同一回放中校验宿主树、源目录、归档与网表字节。归档和源文件在内存传递，逐件保留来源行、宿主指针、META 摘要、归属与正文差异。",
+    "RA6E2 两块板、13 份设计文件及 OpenBattery Hub 1.9.3 一块板、3 份设计文件的身份与 META 对上。RA6E2 的 4 份仿真文件只在封存目录和归档中核对，未列在宿主树中。3 个板 UUID 均有归档 BOARD 记录，宿主树仍按清单与子项关联。",
+    "按类型和解析后的正文顺序，RA6E2 有 8/13 一致，OpenBattery 有 1/3 一致。发布可查询统计与恢复步骤，不发布工程、原始回执、网表或测试日志。"
+  ],
+  "problems": [
+    "7 份有序正文不同。2 份已分板 PCB 与 1 份拼板在忽略排列后类型和内容计数相同。2 份未分板 PCB 的计数差异集中在 ELE_PLACEHOLDER，源侧余量分别 589、518，归档侧分别 7、2。两份原理图页在选定 Y 字段分别观察到 699、2298 次反号，尚不能解释所有变化。",
+    "先前 default_sheet-not-in-profile 仅指未命中 profile.sheets。RA6E2 的值与 CONFIG.defaultSheet 相同且命中名为 Drawing-Symbol_A4 的 DEVICE，不能据此判缺页。OpenBattery 两处均为空字符串，含义未知。",
+    "RA6E2 嵌入符号库有一条 PART 的 ticket 为 null。完整源解析器拒绝该输入。OpenBattery 的 BOARD 另有只含 updateTime 的 META_MODIFY，不能用于确认修订。"
+  ],
+  "solutions": [
+    "复用已有归档解析和正文诊断，限制归档布局、数据大小与已支持的文档类型。对双方设计文档严格校验身份和修改记录。库正文不做设计票据验证，单列类别和数量，保留控制记录检查。没有改宽原有源解析器。",
+    "AI 证据审计独立核算 16 份设计文件，补充合成反例。AI 代码审查复现源侧修改标题、库内删除指令漏报，两项均已修正并加回归。未进行人工验收。"
+  ],
+  "validation": [
+    "两份私有运行分别从 CLI 与库函数复算，逐项核对上节点的五类输入摘要和本次板、文档结果摘要。缺板、改名、重复、错父级、仿真类型变化、未知分类、身份历史和摘要不符均被拒绝。",
+    "TypeScript 构建通过，node --test --test-concurrency=1 test/*.test.mjs 共 1387 项全通过。python -m unittest discover -s tests -v 共 821 项，818 通过，符号链接创建不可用跳过 2 项，缺 ngspice47 跳过 1 项。全套已加载测试后补入审查修正与新反例，最终按 *archive*.py 复跑 39 项全通过，其中本节点 8 项。",
+    "核对摘要后清除 .runtime/eext-intake 下的 3 个再生件与 .runtime/eext-online-probe 下的 1 个重复包，共 99935 字节。保留回归日志和私有实证。其余工作树有独立提交、未提交文件或私有目录，不整体清除。LIMENGPC 名称无法解析，未在该机执行。"
+  ],
+  "remaining_limits": [
+    "A1 blocked。工程归档中出现文档不能证明 ENET 的实际导出页、层次块、仿真范围或不可变共同修订。未核实生产者、物理引脚对应、坐标等价或占位符变更原因。未运行在线扩展、模型、DRC 或仿真。无全功能验收、代码删减率或整机加速结论。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的分层定位思路，把容器摘要、文档身份、行位置及正文差异分别保留。参考 Hardware Descriptions 的结构化描述，分别核对板、页、仿真父级。对两次既有导出和合成错配做工程验证，未复现论文模型。"
+  ],
+  "next_goals": [
+    "依据宿主证据接口取得可独立核验的修订与实际导出页、层次块范围。按原始记录检查 Y 反号、占位变化与网表不一致，未证实前不自动改坐标或删占位。保留 A1 阻断，不进入 M4.1-B 或写目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/test/native-e5-endpoint-readback.test.mjs",
+    "scripts/audit_jlceda_archive_body.py",
+    "scripts/native_e5_archive.py",
+    "tests/test_native_e5_archive.py",
+    "docs/development/evidence/m41-native-e5-archive-tree.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/eda/archive-record-comparison-v1.md",
+    ".runtime/m41-a1-20261226/arch-tree-typescript.log",
+    ".runtime/m41-a1-20261226/arch-tree-python.log",
+    ".runtime/m41-a1-20261226/arch-tree-focused.log"
+  ]
+}

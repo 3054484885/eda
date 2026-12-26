@@ -138,11 +138,14 @@ def _archive_member(archive):
         raise ValueError('archive exceeds byte budget')
     archive_bytes = archive.read_bytes()
     with zipfile.ZipFile(BytesIO(archive_bytes)) as z:
-        members = [m for m in z.infolist() if not m.is_dir() and m.filename.endswith('.epru')]
-        if len(members) != 1 or members[0].file_size > LIMIT:
-            raise ValueError('exactly one bounded EPRU member required')
-        member = z.read(members[0])
-    return archive_bytes, member
+        return archive_bytes, _read_epru(z)
+
+
+def _read_epru(z):
+    members = [m for m in z.infolist() if not m.is_dir() and m.filename.endswith('.epru')]
+    if len(members) != 1 or members[0].file_size > LIMIT:
+        raise ValueError('exactly one bounded EPRU member required')
+    return z.read(members[0])
 
 
 def _manifest_coverage(inventory, sources, archived):
