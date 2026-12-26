@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N3-PAGE-REVIEW",
+  "title": "全页证据独立复核与六项来源准入结论",
+  "scope": "A1.6。只读 AI review 由 census_review 执行，Root 汇总。实现提交 ad5e3f00ab6ab9ed6965aac684d331db2cccb2da，包含 458a2acce6320e7f00059d2c11ab4f4f0ef1fa0d。仅覆盖 RA6E2 固定来源与本次 ENET，未进行人工签核。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "work_completed": [
+    "条件 1 未满足。21 项清单、读取副本、宿主树和 ENET 可复核。缺少独立的修订见证，以及把 ENET、原理图和 PCB 绑定到同一修订的导出记录。",
+    "条件 2 在导出范围内达到数量要求。U1 四个单元、H2 一个单元，共两个器件。49 条模板脚与 20 条直接脚的网声明相符。8 条内部网、32 条边界网、83 个外部端点引用。边界完整性仍受条件 3 限制。",
+    "条件 3 未满足。4 个单元缺直接 Symbol 定位，5 个缺直接 Footprint 定位，缺独立引脚焊盘映射。35 个导出器件共 173 脚，171 脚可定位到第一页，其中 28 脚涉及 14 个器件的封装冲突。两脚未定位，外部端点中有一处受影响。未证明层次块、隐藏网和全页电气覆盖。",
+    "条件 4 在本次数据上保持分类。内部、边界、未知和冲突分开记录。gge1:3、gge1:9、gge2:4 的网值为空，是否有意不接仍未知。没有根据同名、几何或 PCB 复用的 UID 补线。",
+    "条件 5 在本次派生路径满足。冻结文件记录输入、版本、摘要与来源定位，原始对象和知识记录未被替换。回放从原始捕获重算。17 条来源阻断和 1 条适配器总说明保留，candidate=null，engineering_verified=false。",
+    "条件 6 未满足。独立 AI review 重放 N1、N2 一致，独立统计确认 35 个器件、173 脚和 3 个空网值，7 项异常均被拦截。审查指出修订、设计覆盖、封装继承和边界定位仍缺证据。A1 维持 blocked。"
+  ],
+  "problems": [
+    "Root 对照原始普查发现未定位的两脚均归 C1。gge23:1 为 GND，gge23:2 为 +5V。仅前者是所选边界中未定位的外部端点。",
+    "清单 pcb_count 为 0，profile 有 4 份 PCB。default_sheet 不在两页 UUID 集合内，其值与 Schematic2/P1.esch2 第 66 行 Drawing-Symbol_A4 的 DeviceName.uuid 相同。相等原因未知，不据此判断活动页。"
+  ],
+  "solutions": [
+    "按宿主树、页头和原件定位核对页归属。保留空值和冲突，禁止以声明层相符代替工程验证。",
+    "公开实现、测试、摘要和复算步骤由 GitHub 继承。私有证据只引用路径和摘要。LIMENGPC 名称解析失败，未在该机执行操作。"
+  ],
+  "validation": [
+    "文件 SHA-256 d2029ff31a991592f408353d516bf9b69ed022351b01bafb165c4a10b130f64e。闭包 ID sha256:880d821aa034e7daea54aab4c796a3570958d8ad1a34525037375b9e828468b1。全页普查规范摘要 061b8111d782c301114284cf91f2f6c13e09ff6d8e012c4df0330498ef61085b。",
+    "ENET SHA-256 为 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。独立解析文件摘要 f0a5959dcbcf2ca1a7f02ed1d39c68945f4d50cda4e66fb3613890392e608c19，原始回读文件摘要 8f1d2641ed11ce07b6c451864fa715de197fd88cb426b279cc3bed9b1c63d2e8。",
+    "工程清单摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。投影摘要 54f2bd801c0360b79724329747f6283614b53bb7baf1913c7b94ca0d15b25c15。拓扑摘要 feca08492948644edb35f021395afa6e58aef91148e07efb287161a52cf5907f。",
+    "宿主工程树规范摘要 46ed622eafa204cbbd3b047e97cc20ce1be65edf3b2869b485abdec366bb824a。N2 正文规范摘要 c45112510bd7508055acc0d7a2b46ebb7f1e3dfad516e9b5a3a46d3402fb964c。保存文件去除标准输出末尾换行，SHA-256 为 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230。",
+    "纳入 ENET 后的快照 ID 75ff513d887199a877e91cb91d0e76d0540aef7a18cc65d5446dbdbbec7d3574。清单摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。ENET 摘要 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。",
+    "25 次改写覆盖删页、父级、PCB、仿真、拼板、版本、统计、范围等，全部拒绝。69 脚各做 8 次改写，483 次在新闭包比对被拒，69 次误标 NC 在结构校验被拒。总计 577 次均无观察、拓扑或候选输出。",
+    "PWAY 全量 npm test 1468 项通过，用时 132.018 秒。日志 SHA-256 b2c9c4ba5474ad98f6c462370111f7949349f45c7e25c86d262551a2891bff46。",
+    "python -m unittest discover -s tests -v 共 846 项，843 通过，3 跳过，用时 357.774 秒。账号不能创建符号链接两项，缺少真实 ngspice 47 一项。日志 SHA-256 78f0bd0505bb1be35cab7d8df14ba0f2ba7bc424b270b6aaf3564e00fc034d0f。",
+    "N1、N2 分别推送后核对远端分支提交一致。按提交查询时两者均未返回 GitHub Actions 运行记录。测试报告来自本机。",
+    "逐项核验目录、生成来源、分发摘要或成功日志后，清理本轮 161 个编译文件、5 份 npm 调试日志及 4 个打包中间文件，共 170 件、1693593 字节，复查清单残留 0。保留分发包、原件、运行记录、测试日志和已有原生程序。"
+  ],
+  "remaining_limits": [
+    "A1 未通过。未读取目标库、未写入或迁移工程、未完成独立重开与 DRC。未安装或实测在线扩展。",
+    "本次没有全软件 1000 倍加速或 99% 源码删减证据。N1 的约 1.61 倍仅限单个函数。异机真实回放还需要完整私有来源。"
+  ],
+  "research_basis": [
+    "DocEDA 分层表示映射到 E06 的页面、原始定位、引脚和导出层。固定工程核对不测模型准确率。"
+  ],
+  "next_goals": [
+    "优先核对 C1 两脚的原始实例、来源封装和边界端点。获取同修订导出见证、原始实例继承依据、独立引脚焊盘对应及全设计电气范围，按新输入另建派生和独立复核。全部条件满足前不启动目标库读取。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N1-PAGE-CENSUS.json",
+    "docs/progress/2026-12-27-M4.1-N2-PAGE-REPLAY.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    "docs/eda/m41-source-closure-input-v1.md",
+    ".runtime/m41-pages-n1.json",
+    ".runtime/m41-pages-n2.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/native-endpoint-readback.json",
+    ".runtime/real-enet-candidate-persistence/resolve.json",
+    ".runtime/m41-pages-npm.log",
+    ".runtime/m41-pages-python.log"
+  ]
+}
