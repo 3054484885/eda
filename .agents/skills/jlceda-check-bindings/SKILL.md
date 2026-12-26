@@ -22,4 +22,18 @@ metadata:
 
 8. 核对多单元器件时，在获准读取的原理图上点「核对当前页器件并绑定原理图网表摘要（只读）」。有同接口网表原文才运行 `--require-sch-enet`。检查退出码及 `comparison.schematic_netlist_match=true`，禁止降级。报告 unit_count、logical_component_count、missing_in_enet、enet_not_observed_on_page，按 logical 各组 indices 回到原回执。缺号按整组编号并集核对，按 units 的 index 与 pin_indices 查找异常脚和关联差异。缺单元、缺页或原文不可得时保留未知，不能外推整机或所有图页通过。
 
+## 选做，核对 RA6E2 的 QFN48 手册
+
+仅适用于 `R7FA6E2BB3CNE#BA0` 及[本次双样本记录](../../../docs/progress/2026-12-27-M4.1-N1-RA6E2-QFN48.json)列出的两个 PDF 摘要。先核对文档实际来源和 SHA-256。在开发树使用已有 PyMuPDF 环境，传入本地 PDF 对象路径、原始 ENET v2 路径和器件 UID。不要自动访问工程里提供的网址。无需重新安装扩展。
+
+```powershell
+. .\scripts\project-env.ps1
+python scripts/ra6e2_qfn48.py $pdf $enet $uid
+$LASTEXITCODE
+```
+
+退出 2 表示输入或环境不受支持。退出 1 表示基础型号冲突或引脚异名，查看 `base_mpn` 和 `name_mismatch_numbers`。退出 0 仅表示这一份 PDF 的基础型号和外围 48 脚名称匹配。每份 PDF 单独检查，保留所有冲突。即使两份报告都返回 `known_link=true`，它也只证明网表 Datasheet 字段的 URL 文本摘要命中，无法绑定 PDF 内容。工程链接本次返回 RA4E2，与 RA6E2 脚名相同但系列不同。
+
+`document.pins` 按脚号回查图 1.5。物理页从 1 开始，块和行从 0 开始，矩形单位为 PDF 点，原点在左上方。第 7 页产品行单列。工程 49 号 EP 和手册未编号的裸露焊盘分别记录。全部结果保持 `blocked`，仍需核对订购后缀、封装映射和共同修订。完整 JSON 只在本地使用。
+
 交接时给出回执规范摘要、可用的网表文本摘要、位号及差异。相同 UUID 只代表这两个字段文本相同。标明宿主认证、共同修订、物理脚焊盘关系的证据缺口。即使全相符也不批准写入、替换封装或通过 M4.1-A1。
