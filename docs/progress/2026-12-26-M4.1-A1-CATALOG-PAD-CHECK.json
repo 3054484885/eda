@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "in_progress",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-A1-CATALOG-PAD-CHECK",
+  "title": "来源引脚、网络和离线目录焊盘交叉核对",
+  "scope": "仅消费来源 EPRU、ENET 和输入的离线候选，不进入目标工程。",
+  "work_completed": [
+    "新增 compareCatalogModulePads，逐行返回来源脚、网表指针、PCB 声明、模板焊盘及候选焊盘。保留来源 UUID 和目录 UUID 两组独立身份。"
+  ],
+  "problems": [
+    "同名封装与同料号都不能判定库身份。LED1 缺少同料号候选，R1 的器件身份不同。"
+  ],
+  "solutions": [
+    "逐项比对供应商、供应商料号、厂商料号和器件关联。没有唯一候选、存在重复属性、字节摘要错误、网络冲突时拒绝。未解释字段保持未知。"
+  ],
+  "validation": [
+    "工程适配子代理在本机离线目录回放中观察到 R1 的两项焊盘声明一致，LED1 无同料号候选而停止。目录来源范围见前序在线边界记录。",
+    "主代理重建后，目录比对、native E5 与来源对应三组测试共 33 项通过。含候选缺失、重复、错误器件关联、字节篡改及不完整几何。适配器集成回归 1328 项通过。"
+  ],
+  "remaining_limits": [
+    "本节点未建立符号语义、修订、物理单位或目标库内容等价。R1 的引脚类型差异和 LED1 的精确候选缺口仍在。没有迁移或工程验证。"
+  ],
+  "research_basis": [
+    "Hardware Descriptions 提醒区分设计声明与物理实现。此处仅比较原始字段，不以相似度或模型判断替代料号和修订见证。"
+  ],
+  "next_goals": [
+    "取得可核验的原始器件库和符号版本，单独验证引脚类型差异与 LED1 的 C131223 关联。继续受 A1 约束。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/catalog-pad-comparison.ts",
+    "adapters/jlceda/test/catalog-pad-comparison.test.mjs",
+    "docs/progress/2026-12-26-M4.1-BROWSER-ONLINE-BOUNDARY.json",
+    ".runtime/m41-a1-20261226/typescript.log"
+  ]
+}
