@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-WIRE-REVIEW",
+  "title": "五个来源审计子节点的远端核验和 A1 再判定",
+  "scope": "自 8c2b688 后的五个 E5 子节点及公开 API 文档核对。A1 继续阻断，未进入 M4.1-B。",
+  "work_completed": [
+    "发布索引列出每个子节点的实现提交、报告路径与远端文件标识。更新异机恢复入口。",
+    "新增的四次真实桌面回读均针对同一个 OpenBattery 封存快照。两次只读 PCB 焊盘，另两次顺序读取 PCB 和原理图网表。线段回放复用原 E5 运行，不增加宿主分母。"
+  ],
+  "problems": [
+    "所查七页官方文档没有给出工程归档、原理图及 PCB 网表共享的不可变修订和逐页导出范围证明。工程 UUID 与最后修改时间不足以作证。",
+    "SCH_Netlist.getNetlist 已标记弃用。推荐的 SCH_ManufactureData.getNetlistFile 尚处于 BETA，依赖画布重建，返回文件或 undefined。文档所述 pins 与本机 4.1.128 实测 pinInfoMap 也有差异。"
+  ],
+  "solutions": [
+    "保留历史实测合同，单列版本与格式差异。新接口未经实测，不能自动替换或回退。保留真实冲突和排除清单，继续阻止目标写入。"
+  ],
+  "validation": [
+    "git ls-remote 与 b983a7b56ba511ded66f9e487488f5d8a2757e13 一致。GitHub Contents API 在该提交核对报告 5/5。Actions 查询为 0 次运行。最后一次适配器本地测试 1368/1368，Python 811 通过、3 跳过。",
+    "四次新增进程各核对 279 个焊盘，工程样本仍为一份。两份成对网表各有 6 个异名且成员不同的引脚。回放表明 U6/3 有 GND 几何和网表声明，板侧为空。无新增保存、重开后再保存或 DRC。",
+    "按发布索引逐页读取七份官方 API 说明，未将接口签名视作运行证据。"
+  ],
+  "remaining_limits": [
+    "四次回读均无独立认证的共享修订。全页范围、层次、仿真覆盖、物理导通、换脚意图和 DRC 未验证。网页、LIMENGPC 未实测。私有运行不能通过 GitHub 还原。"
+  ],
+  "research_basis": [
+    "按 4E 计划采用 Hardware Descriptions 的来源区分，按 BEIR 的分母原则区分同一快照的重复读、不同工程和离线回放。接口兼容策略属于工程决策。"
+  ],
+  "next_goals": [
+    "在隔离副本对照新版网表文件接口与旧文本接口，核查返回结构、工程身份和覆盖。只有能够独立验证的同修订及范围凭据才可解除相应阻断。"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/m41-e5-wire-publication.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-SOURCE-COVERAGE.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-CONFLICT-CONTEXT.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-SEALED-PCB.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-NETLISTS.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-WIRE-TRACE.json"
+  ]
+}

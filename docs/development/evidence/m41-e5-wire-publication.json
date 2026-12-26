@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-N1B-4E-E6-WIRE-REVIEW",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "implementation_commit": "b983a7b56ba511ded66f9e487488f5d8a2757e13",
+  "observed_remote_head": "b983a7b56ba511ded66f9e487488f5d8a2757e13",
+  "verification": "git ls-remote matched HEAD. GitHub Contents API at implementation_commit matched all five original report blobs.",
+  "nodes": [
+    {
+      "report": "docs/progress/2026-12-26-M4.1-N1B-4E-E5-SOURCE-COVERAGE.json",
+      "commit": "73cc950b0ace4f8d1f437ab83a23477d45789612",
+      "report_blob": "9487a295c521c8be121cf6cf84482bc97be5684f"
+    },
+    {
+      "report": "docs/progress/2026-12-26-M4.1-N1B-4E-E5-CONFLICT-CONTEXT.json",
+      "commit": "34bc8b640d3d60a28e7ff6cc12067f3c385d1d1d",
+      "report_blob": "44bb7b844fc269854b1f35468f00b012693154f9"
+    },
+    {
+      "report": "docs/progress/2026-12-26-M4.1-N1B-4E-E5-SEALED-PCB.json",
+      "commit": "7b5c37c3c5366536c5e8fa224cd2c6d8b7483474",
+      "report_blob": "1e3c404f8d40a5cdebd299328263e08c767d197c"
+    },
+    {
+      "report": "docs/progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-NETLISTS.json",
+      "commit": "a3b8120475ee1beafc34ffbb45ece89c34ff1733",
+      "report_blob": "ee25ac072e55a6b11431907d6bdedecc5dfa1a0b"
+    },
+    {
+      "report": "docs/progress/2026-12-26-M4.1-N1B-4E-E5-WIRE-TRACE.json",
+      "commit": "b983a7b56ba511ded66f9e487488f5d8a2757e13",
+      "report_blob": "b2cd409c5e522772dec64a8bc7ae55112cd8b43b"
+    }
+  ],
+  "ci_observation": {
+    "total_count": 0,
+    "state": "no-run-observed",
+    "conclusion": null
+  },
+  "public_api_review": {
+    "date": "2026-12-26",
+    "urls": [
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_project.getcurrentprojectinfo.html",
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.idmt_projectitem.html",
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.idmt_briefprojectitem.html",
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html",
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_netlist.getnetlist.html",
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html",
+      "https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_net.getnetlist.html"
+    ],
+    "shared_immutable_revision": "not-documented-in-reviewed-signatures",
+    "explicit_enet_page_set": "not-documented-in-reviewed-signatures",
+    "sch_netlist_getnetlist": "deprecated",
+    "sch_manufacturedata_getnetlistfile": "beta-not-tested"
+  },
+  "a1": "blocked",
+  "engineering_verified": false,
+  "target_write": "not-run",
+  "limengpc": "hostname-unresolved-no-change"
+}

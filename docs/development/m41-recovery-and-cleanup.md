@@ -4,11 +4,13 @@
 
 ## 最小继承入口
 
-2026-12-26 的 [OpenBattery 与网页探针交接回执](evidence/m41-openbattery-e5-publication.json) 记录本轮已核对的分支、实现提交、三个子节点及公开包摘要。优先用这份回执固定本轮实现。按 [E6 判定](../progress/2026-12-26-M4.1-N1B-4E-E6-OPENBATTERY.md) 区分实测与未知。LIMENGPC 尚未连接。下文旧版回执仅用于追溯各自历史节点。
+截至 2026-12-26，来源审计从[五个 E5 子节点索引](evidence/m41-e5-wire-publication.json)取得 `branch` 和 `implementation_commit`，按下文命令固定版本。逐项核对 `git rev-parse "HEAD:<report 路径>"` 与 `report_blob`。阅读[线段复核结论](../progress/2026-12-26-M4.1-N1B-4E-E6-WIRE-REVIEW.md)及[回放说明](../eda/native-e5-endpoint-readback-v1.md)。本机私有 E5 运行无法从 GitHub 恢复。以下旧回执用于追溯扩展包和早期运行。
+
+[OpenBattery 与网页探针交接回执](evidence/m41-openbattery-e5-publication.json) 记录首次运行和公开包摘要。按[首次 E6 判定](../progress/2026-12-26-M4.1-N1B-4E-E6-OPENBATTERY.md)区分实测与未知。LIMENGPC 尚未连接。
 
 前置条件：已有 Git、Node.js 22 或更新版本、Python，以及可用的仓库访问凭据；全套回归还需已安装的 Visual Studio C++ 工具链与 CMake。使用无 profile PowerShell，所有项目路径放 D:。无需复制旧工作树、旧构建或 node_modules，也不改全局 HOME、Git 配置及应用配置。
 
-先从[当前扩展/UI 发布回执](evidence/m41-eext-intake-ui-publication.json)取得 `branch` 与 `implementation_commit`，再读 [当前节点](../progress/2026-12-24-M4.1-N1B-4E-EEXT-INTAKE-UI.md)。前序已核对的 [E5 逐记录/端点回执](evidence/m41-e5-record-endpoint-publication.json) 与 [生产生命周期回执](evidence/m41-e5-production-lifecycle-publication.json) 保留各自测试范围。不要用本地 `ahead` 数字、聊天中的旧 SHA 或未推送分支代替远端确认。在不存在的目录克隆并固定到被测试的提交；分支可因后续元数据提交前进：
+历史节点见[扩展界面发布回执](evidence/m41-eext-intake-ui-publication.json)、[界面报告](../progress/2026-12-24-M4.1-N1B-4E-EEXT-INTAKE-UI.md)、[E5 逐记录与端点回执](evidence/m41-e5-record-endpoint-publication.json)与[生产生命周期回执](evidence/m41-e5-production-lifecycle-publication.json)。在不存在的目录克隆并固定到被测试的提交。分支可因后续元数据提交前进。
 
 ```powershell
 $publishedBranch = '<阶段报告中的已发布分支>'
