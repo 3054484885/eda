@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-U6-SOURCE",
+  "title": "复核 U6 的符号编号、封装焊盘与两侧网名",
+  "scope": "M4.1 A1 来源审计。只读复核同一 OpenBattery Hub 1.9.3 封存件与两套已存在的宿主回执。未新增真实宿主运行，未写入工程。",
+  "work_completed": [
+    "上游 9069bf192cd3714db56525ba0e16a45ad909b1f0 已核对 GitHub 远端分支和报告对象 00d258507c99b8220f626c34c61d93d02a20a5e6，查询时 Actions 运行数 0。",
+    "U6 为 HC-RJ45-055-4，供应编号 C3000211。原理图 e1427 第 4096 行，PCB e59 第 6215 行，共用实例 UID gge124c013cfc851acc。两份网表按 /components/gge124c013cfc851acc/pinInfoMap/<编号> 回查。原理图第 4098 行 Origin Footprint 后缀 _2，导出 FootprintName 后缀 _5，两字段分别保留。未把实例未显式提供的 Footprint 认定为默认继承。",
+    "以下行号从 1 起，依次为原理图 PIN、编号属性、PCB 内封装 PAD 和 PCB 实例 PAD_NET。1 脚 e39 对照 e33，902/904/2186/6216，$1N79 对 $1N78。2 脚 e35 对照 e34，897/899/2187/6217，$1N78 对 $1N79。",
+    "3 脚 e31 对照 e35，892/894/2188/6218，GND 对空。4 脚 e27 对照 e36，887/889/2189/6219，$1N8684 对 $1N99。5 脚 882/884/2190/6220 两侧 $1N13，6 脚 877/879/2191/6221 两侧 GND。7 脚 872/874/2192/6222 和 8 脚 867/869/2193/6223 均为双侧空网名。",
+    "9 脚 857/859，对应 e42 和 e58，2195/6225、2198/6227。10 脚 862/864，对应 e41 和 e57，2194/6224、2197/6226。两侧网表均声明 GND，四个焊盘各自保留。"
+  ],
+  "problems": [
+    "第 1、2 脚的同号模板焊盘和 PCB 网表、PAD_NET、宿主焊盘声明吻合，但与原理图同号引脚的网名交叉。第 3 脚的空值无法证明 NC。第 4 脚的自动网名无法证明同一组端点。",
+    "两个源文件中按不区分大小写的 pinMap、pinSwap 字面查找均无命中。此检索不能排除其他编码或外部映射。版本字段不证明共同不可变修订。"
+  ],
+  "solutions": [
+    "按 UID、器件和符号引用定位原始文档，以 PIN 父子属性和 PAD 本地 ID 分别核对编号。同号对照仅作候选。对重号逐个复核，避免把不同文档中的相同图元 ID 当作同一对象。"
+  ],
+  "validation": [
+    "清单 SHA-256 b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496。Schematic.esch2 的 SHA-256 为 3c0dd7165544de967bb3cc8cdd5d0c850b8140ad61847fbc54d9822f2f139297，PCB 1.9.3.epcb2 为 c478401dc2ac847f6e1a1c34d7aa7077fc17918ba3a7407ec77725e3b13fa329。按 LF 切行，拼回指定闭区间，不加末尾 LF。以下各段两侧 SHA-256 一致。",
+    "SYMBOL 58d6550e0a3d4846a2ce59798519d67d，version 9bfbf955f966ba3fef741df18de02052，851–910 与 776–835，f84130804ee0f0d43443db94dcd6fced741acffe7e863bf9195bd40f9a2b41fd。",
+    "FOOTPRINT f56f11f9f37449a383b01e8517d948ba，version 1784743357432，1855–1948 与 2109–2202，9043a9b1869f9cdd7c6d754da95ac1af52d4e09e34983e96235a18bc47a2a238。",
+    "DEVICE f111108565bc4542957172fc6432ce0f，version 8beb7d98647157a1fe168a3cf10a6db1，2884–2885 与 3167–3168，bfed36c221b281a401ba11f2ab71296d59e82e21cf815722341dc31236eb8759。",
+    "两套成功回执分别离线核对 10 个引脚编号、12 个模板焊盘、12 个 PAD_NET 和 12 个宿主实体焊盘。两次结果相同，样本量仍为一个器件实例。只更新反馈，无代码行为变更或新增临时文件。"
+  ],
+  "remaining_limits": [
+    "A1 仍阻断。共同修订、完整导出范围、引脚到焊盘的设计意图及导通未验证。无新增 DRC、保存、迁移、网页或异机实测。不进入 M4.1-B。"
+  ],
+  "research_basis": [
+    "依照 4E 的 DocEDA 分层回链原则保留定位器，参照 Hardware Descriptions 的语义分离原则区分声明与设计意图。未作模型推理或人工工程批准。"
+  ],
+  "next_goals": [
+    "需取得绑定本次工程快照、网表和完整导出页集合的不可变修订凭据，及明确 U6 换脚与第 3 脚意图的权威映射或设计记录。并行核查 F1 和 H8 的 VBUS 端点来源，保留不确定项。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-NETLIST-FILE.json",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    "adapters/jlceda/src/source-correspondence.ts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    ".runtime/m41-a1-20261226/openbattery-e5/saved-snapshot/snapshot-seal.json",
+    ".runtime/m41-a1-20261226/openbattery-file-diag/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-file-check/pcb-reader/probe-result.json"
+  ]
+}
