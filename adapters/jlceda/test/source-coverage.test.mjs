@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
-import {observeSourceCoverage} from '../build/source-coverage.js';
+import {observeSourceCoverage,focusSourceConflicts} from '../build/source-coverage.js';
 import {observeNativeE5Coverage} from '../build/native-e5-endpoint-readback.js';
 
 const [board,page,pcb,sch,device,symbol,footprint,projectId]='12345678'.split('').map(s=>s.repeat(32));
@@ -9,29 +9,84 @@ const head=(docType,uuid)=>[{type:'DOCHEAD'},{docType,uuid,client:'test'}];
 const row=(type,id,data)=>[{type,id,ticket:1},data];
 const attr=(id,key,value)=>row('ATTR',id+key,{parentId:id,key,value});
 const bytes=rows=>Buffer.from(rows.map(([a,b])=>JSON.stringify(a)+'||'+JSON.stringify(b)+'|\n').join(''));
-function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=false,other='',designator='R1',orphan=false}={}) {
+function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=false,other='',designator='R1',orphan=false,
+  otherNets=[],secondBoard=false,peer=false}={}) {
   const profile={boards:{[board]:{uuid:board}},schematics:{[sch]:{uuid:sch,name:'S',board}},
     sheets:{[page]:{uuid:page,schematic_uuid:sch,title:'P'}},pcbs:{[pcb]:{uuid:pcb,title:'Board',board,parent_uuid:''}},panels:{}};
   const props={'Unique ID':'link',Device:device,Symbol:symbol,Footprint:footprint,Designator:'R1'};
   const pin={number:'01',name:'P',net};
   const components={link:{props,pinInfoMap:{'01':pin}}};
+  const peerProps={...props,'Unique ID':'peer',Designator:'R3'};
+  if(peer)components.peer={props:peerProps,pinInfoMap:{'01':{...pin,net:pcbNet}}};
   if(other)components[other]={props:{'Unique ID':other,Designator:'R2'},pinInfoMap:{'01':pin}};
   const enet=Buffer.from(JSON.stringify({version:'2.0.0',projectId,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{},components}));
-  const instance=(id,uid)=>[row('COMPONENT',id,{attrs:{...props,'Unique ID':uid,Designator:designator}}),
+  const instance=(id,uid)=>[row('COMPONENT',id,{attrs:uid==='peer'?peerProps:{...props,'Unique ID':uid,Designator:designator}}),
     row('PAD_NET',JSON.stringify(['PAD_NET',id,'01','pad']),{padNet:pcbNet})];
+  const second='9'.repeat(32);
+  if(secondBoard)profile.pcbs[second]={uuid:second,title:'Other',board,parent_uuid:''};
   const files=new Map([['f.eprj3',Buffer.from(JSON.stringify({format:'folder',profile}))],
     ['sch/S/S.ecfg',bytes([head('SCH',sch),row('META','META',{board})])],
     ['sch/S/P.esch2',bytes([head('DEVICE',device),row('META','META',{attributes:{Symbol:wrongSymbol?device:symbol,Footprint:footprint}}),
       head('SYMBOL',symbol),row('PART','R',{}),row('PIN','pin',{partId:'R'}),attr('pin','Pin Number','01'),attr('pin','Pin Name','P'),
       head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),...Object.entries(props).map(([key,v])=>attr('r',key,v)),
+      ...(peer?[row('COMPONENT','s',{partId:'R'}),...Object.entries(peerProps).map(([key,v])=>attr('s',key,v))]:[]),
       row('COMPONENT','unknown',{partId:'label'})])],
     ['pcb/Board.epcb2',bytes([head('FOOTPRINT',footprint),row('PAD','pad',{num:'01'}),
       ...(duplicate?[row('PAD','pad2',{num:'01'})]:[]),head('PCB',pcb),...instance('r','link'),
-      ...(extra?instance('r2','pcb-only'):[]),...(orphan?instance('r3','orphan').slice(1):[])])]]);
+      ...(extra?instance('r2','pcb-only'):[]),
+      ...(peer?instance('s','peer'):[]),
+      ...otherNets.map((padNet,i)=>row('PAD_NET',JSON.stringify(['PAD_NET','r2',String(i+2),'missing'+i]),{padNet})),
+      ...(orphan?instance('r3','orphan').slice(1):[])])]]);
+  if(secondBoard)files.set('pcb/Other.epcb2',bytes([head('PCB',second),...instance('r2','other')]));
   const project=observeProjectReadOnly('f.eprj3',files,{project_uuid:projectId,enet:{path:'reader/project-netlist.enet',bytes:enet}});
   return [project,board,page,enet,projectId];
 }
 const run=options=>observeSourceCoverage(...fixture(options));
+
+test('conflict focus keeps reverse declarations on the actual instance, including unknown pads and blank nets',()=>{
+  const r=run({pcbNet:'different',extra:true,otherNets:['third',''],other:'extra/~'});
+  const before=structuredClone(r),f=focusSourceConflicts(r);
+  assert.deepEqual(r,before);
+  assert.equal(f.pins.length,2);
+  assert.equal(f.pins.find(p=>p.id==='extra/~').state,'unresolved-page-pin');
+  assert.equal(f.instances.length,1);
+  const owner=f.instances[0];
+  assert.equal(owner.source.atom_id,'r2'); // Both owners have the same designator.
+  assert.equal(owner.uid_group,'pcb-only');
+  assert.deepEqual(owner.touched_nets,['different']);
+  assert.deepEqual(owner.unpaired_declarations.map(d=>d.net),['different','third','']);
+  assert.equal(owner.unpaired_declarations[1].state,'local-pad-not-found');
+  assert.equal(f.connectivity,'not-inferred');
+  assert.equal(f.engineering_gate,'blocked');
+  assert.deepEqual(f.blockers,r.blockers);
+});
+test('focus excludes same-set differences, blanks and unresolved identities without clearing blockers',()=>{
+  for(const opts of [{pcbNet:'renamed'},{net:' ',pcbNet:'x'},{extra:true,wrongSymbol:true}]){
+    const f=focusSourceConflicts(run(opts));
+    assert.deepEqual([f.pins,f.differences,f.instances],[[],[],[]]);
+    assert.equal(f.engineering_verified,false);
+    assert.ok(f.blockers.includes('revision-authority-unknown'));
+  }
+});
+test('focus includes the already paired side of a PCB net with a different ENET name',()=>{
+  const f=focusSourceConflicts(run({peer:true,pcbNet:'other'}));
+  assert.equal(f.differences.length,1);
+  assert.equal(f.differences[0].pcb_total,2);
+  assert.deepEqual(f.pins.map(p=>[p.instance.atom_id,p.state]),[['r','conflict'],['s','equal']]);
+});
+test('multiple PCB documents never share reverse context by net name',()=>{
+  const f=focusSourceConflicts(run({pcbNet:'different',secondBoard:true}));
+  assert.equal(f.summary.board_pcb_documents,2);
+  assert.equal(f.reverse_scope,'requires-single-pcb');
+  assert.equal(f.instances,null);
+});
+test('reverse owner cannot be borrowed by atom id from another PCB or a malformed declaration',()=>{
+  for(const field of [{document_uuid:sch},{atom_id:'["PAD_NET","r2","02","pad"]'},{atom_id:'["PAD_NET","r2","01","bad"]'}]){
+    const r=run({pcbNet:'different',extra:true});
+    Object.assign(r.unpaired_pcb_declarations[0].source,field);
+    assert.throws(()=>focusSourceConflicts(r),/reverse PAD_NET/);
+  }
+});
 
 test('full census retains unidentified primitives, exact locators and unknown revision',()=>{
   const r=run();

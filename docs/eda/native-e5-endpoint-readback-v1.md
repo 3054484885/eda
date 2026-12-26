@@ -49,3 +49,25 @@ $report.exported | ForEach-Object {
 在 `exported[].pins[]` 中按 `state` 计数应与 ENET 引脚总数相符。带 PCB 定位的行数加 `unpaired_pcb_declarations` 行数应与 PCB 声明总数相符。异名对在单 PCB 且同一批配对行覆盖双方全部同名记录时，标为 `same-declared-endpoint-set`，原始冲突仍保留。此标记不授权合并、改名或换脚。未配对和空网名不会被默认为 NC。
 
 分母随输入变化。退出码 0 表示完成回放，`engineering_gate` 仍为 `blocked`。完整导出字节不确定其页面范围。层次块、仿真、修订权威、物理映射和 DRC 须另取证。
+
+### 按冲突回查同网引脚
+
+沿用上面的环境和 `$run`。加上 `--conflicts` 后，CLI 仍先复核完整输入，只缩小输出范围。不要把结果或含私有路径的原始回执上传到公开仓库。
+
+```powershell
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run --conflicts
+if ($LASTEXITCODE -ne 0) { throw '冲突回放失败' }
+$view = $json | ConvertFrom-Json
+$view.differences | Format-Table
+$view.pins | Select-Object designator,number,net,@{n='PCB';e={$_.pcb.net}},state,pointer
+$view.instances | ForEach-Object {
+    $ref = $_.designator
+    $_.unpaired_declarations | Select-Object @{n='位号';e={$ref}},number,net,state,@{n='行';e={$_.source.line}}
+}
+```
+
+`source-net-conflict-context` v1 只从 `different-or-incomplete` 异名对出发，保留对应 ENET 名下所有脚，包括未配对脚。单 PCB 时再保留这些脚所指非空板网上的其余已配对脚。只扩展一次，不沿器件推断导通。原理图实例、符号引脚、封装焊盘、板网声明和导出指针分别定位。多张或没有 PCB 时 `reverse_scope=requires-single-pcb`，`instances=null`。
+
+单 PCB 下，`instances` 按 PCB 文档 UUID 与实例 ID 回查同一批板网上尚未配对的声明，并保留命中实例的**全部未配对声明**。其中 `touched_nets` 只列直接命中的网名。`pad_nets` 是该实例的声明总数，可能大于未配对数。`uid_group` 只描述已观察 UID 的分组，不能证明另一侧没有对应实体。不同位号、同位号或共享网名都不授权合并身份。
+
+`summary` 与 `blockers` 沿用全量统计。空列表仅表示该筛选条件未命中，不消除空网名、重号、身份冲突、页面范围或修订疑问。此视图不做改名、换脚、开关状态、装配选项或物理连通性判定。

@@ -1,4 +1,5 @@
 import {isDeepStrictEqual} from 'node:util';
+import {parseStrictJson} from './probe.js';
 import type {ScopedBoundProject} from './source-context.js';
 import {observeCorrespondence} from './source-correspondence.js';
 import {projectWithExportGraph} from './scoped-multiunit-endpoints.js';
@@ -7,6 +8,46 @@ function counts(names:string[]) {
   const result=new Map<string,number>();
   for(const name of names)result.set(name,(result.get(name)??0)+1);
   return result;
+}
+
+/** Compact view of an in-process census. Never accept a serialized report as CLI input. */
+export function focusSourceConflicts(report:ReturnType<typeof observeSourceCoverage>) {
+  const {scope,summary,blockers,engineering_gate,engineering_verified,revision_authority}=report;
+  const differences=report.differences.filter(d=>d.state==='different-or-incomplete');
+  const names=new Set(differences.map(d=>d.enet_name));
+  const nets=new Set<string>();
+  if(summary.board_pcb_documents===1)for(const c of report.exported)for(const p of c.pins)
+    if(names.has(p.net)&&p.pcb?.net.trim())nets.add(p.pcb.net);
+  const page=new Map(report.page_rows.map(c=>[c.source.atom_id,c.source]));
+  const pins=report.exported.flatMap(c=>c.pins.filter(p=>names.has(p.net)||(p.pcb&&nets.has(p.pcb.net)))
+    .map(p=>({id:c.id,designator:c.designator,instance:p.primitive_id?page.get(p.primitive_id)??null:null,...p})));
+  const base={schema_version:1,kind:'source-net-conflict-context',state:'candidate',scope,summary,blockers,
+    engineering_gate,engineering_verified,revision_authority,producer_authenticated:false,design_wide_coverage:'unverified',
+    connectivity:'not-inferred',differences,pins};
+  // A net name is local to a PCB document. Do not merge names across layouts.
+  if(summary.board_pcb_documents!==1)return {...base,reverse_scope:'requires-single-pcb',instances:null};
+  const key=(doc:string,id:string)=>JSON.stringify([doc,id]);
+  const groups=new Map(report.board_groups.map(g=>[g.uid,g]));
+  const owners=new Map(report.pcb_rows.map(c=>[key(c.source.document_uuid,c.source.atom_id),c]));
+  const declarations=new Map<string,typeof report.unpaired_pcb_declarations>();
+  for(const d of report.unpaired_pcb_declarations) {
+    const id=parseStrictJson(d.source.atom_id);
+    if(!Array.isArray(id)||id.length!==4||id[0]!=='PAD_NET'||typeof id[1]!=='string'||id[2]!==d.number||
+      typeof id[3]!=='string'||(d.pad&&id[3]!==d.pad.atom_id))
+      throw Error('Invalid reverse PAD_NET locator');
+    const k=key(d.source.document_uuid,id[1]);
+    if(!owners.has(k))throw Error('Missing reverse PAD_NET owner');
+    const list=declarations.get(k)??[];
+    list.push(d);declarations.set(k,list);
+  }
+  const instances=[...declarations].flatMap(([k,rows])=>{
+    const touched=[...new Set(rows.filter(d=>nets.has(d.net)).map(d=>d.net))];
+    if(!touched.length)return [];
+    const owner=owners.get(k)!,group=owner.uid===null?undefined:groups.get(owner.uid);
+    return [{...owner,uid_group:group?.state??'unknown',uid_pcb_instances:group?.pcb.length??null,
+      touched_nets:touched,unpaired_declarations:rows}];
+  });
+  return {...base,reverse_scope:'unpaired-declarations-on-touched-pcb-nets',instances};
 }
 
 /** Input is an in-process scoped observation. No host, revision or physical authority. */

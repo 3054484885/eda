@@ -1,10 +1,14 @@
 import {observeNativeE5Coverage} from './native-e5-endpoint-readback.js';
+import {focusSourceConflicts} from './source-coverage.js';
 
 // Stdout only. The native run stays immutable, including on repeated replays.
 async function main() {
   const [run,...extra]=process.argv.slice(2);
-  if(!run||extra.length)throw Error('Expected one canonical native D: run root');
-  console.log(JSON.stringify(await observeNativeE5Coverage(run)));
+  if(!run||extra.length>1||(extra.length===1&&extra[0]!=='--conflicts'))
+    throw Error('Expected one canonical native D: run root and optional --conflicts');
+  const report=await observeNativeE5Coverage(run);
+  const {artifact,provenance,lifecycle}=report;
+  console.log(JSON.stringify(extra.length?{...focusSourceConflicts(report),artifact,provenance,lifecycle}:report));
 }
 main().catch((error:unknown)=>{
   console.error(JSON.stringify({state:'blocked',engineering_verified:false,error:error instanceof Error?error.message:String(error)}));
