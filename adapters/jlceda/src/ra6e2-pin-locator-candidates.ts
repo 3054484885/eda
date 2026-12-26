@@ -15,7 +15,12 @@ function exactlyOne<T>(rows: T[], context: string): T {
 
 /** Frozen source bytes only; equal declarations never establish a host pin-pad mapping. */
 export function observeRa6e2PinLocatorCandidates(files: ReadonlyMap<string, Buffer>) {
-  const project = observeProjectReadOnly('RA6E2.eprj3', files);
+  return deriveRa6e2PinLocators(observeProjectReadOnly('RA6E2.eprj3', files));
+}
+
+/** Internal derivation from the current in-process observation. Never deserialize a supplied project here. */
+export function deriveRa6e2PinLocators(project: ReturnType<typeof observeProjectReadOnly>) {
+  if (project.manifest_path !== 'RA6E2.eprj3') throw Error('Expected RA6E2 source manifest');
   const inventory_sha256 = createHash('sha256').update(JSON.stringify(project.inventory)).digest('hex');
   if (inventory_sha256 !== RA6E2_INVENTORY_SHA) throw Error('Locator candidates require the frozen RA6E2 source inventory');
   const page = exactlyOne(project.bindings.filter(b => b.uuid === pageUuid && b.board === board && b.doc_type === 'SCH_PAGE'), 'source page');

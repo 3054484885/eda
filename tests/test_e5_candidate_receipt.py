@@ -278,10 +278,42 @@ class E5CandidateLifecycleV2Tests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn('unsafe-evidence-path', result.stdout)
 
-    def test_sidecar_change_after_initial_read_is_detected_at_verification_end(self):
+    @staticmethod
+    def receipt_module():
         specification = importlib.util.spec_from_file_location('e5_candidate_receipt_under_test', SCRIPT)
         module = importlib.util.module_from_spec(specification)
         specification.loader.exec_module(module)
+        return module
+
+    def test_read_bytes_requests_observed_size_plus_one_and_rejects_size_changes(self):
+        module = self.receipt_module()
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime') as temporary:
+            path = Path(temporary) / 'evidence.bin'
+            path.write_bytes(b'abc')
+            with self.assertRaisesRegex(ValueError, 'invalid-evidence-file-boundary'):
+                module.read_bytes(path, 2)
+            for initial, replacement in ((b'', None), (b'abc', None), (b'abc', b'abcdef'), (b'abc', b'a')):
+                with self.subTest(initial=initial, replacement=replacement):
+                    path.write_bytes(initial)
+                    with path.open('rb') as handle, patch.object(Path, 'open', return_value=handle):
+                        read = handle.read
+
+                        def read_during_change(size):
+                            if replacement is not None:
+                                with open(path, 'wb') as other:
+                                    other.write(replacement)
+                            return read(size)
+
+                        with patch.object(handle, 'read', side_effect=read_during_change) as request:
+                            if replacement is None:
+                                self.assertEqual(module.read_bytes(path, 16 * 1024 * 1024), initial)
+                            else:
+                                with self.assertRaisesRegex(ValueError, 'evidence-file-changed-during-read'):
+                                    module.read_bytes(path, 16 * 1024 * 1024)
+                            request.assert_called_once_with(len(initial) + 1)
+
+    def test_sidecar_change_after_initial_read_is_detected_at_verification_end(self):
+        module = self.receipt_module()
         with self.fixture() as f:
             original = module.actual_inventory
             calls = []

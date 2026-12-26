@@ -43,7 +43,7 @@ def read_bytes(path: Path, limit):
             'invalid-evidence-file-boundary')
     with path.open('rb') as handle:
         opened = os.fstat(handle.fileno())
-        raw = handle.read(limit + 1)
+        raw = handle.read(before.st_size + 1)  # Detect growth without reserving the full file limit.
         after = os.fstat(handle.fileno())
     identity = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
     # Python on Windows exposes different ctime meanings through lstat/fstat.

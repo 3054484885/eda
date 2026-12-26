@@ -15,7 +15,7 @@ import {archiveRequest,compareGeometry} from './archive-geometry.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {joinWireTrace} from './source-wire-trace.js';
 import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
-import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
+import {deriveRa6e2PinLocators} from './ra6e2-pin-locator-candidates.js';
 import {observeCorrespondence} from './source-correspondence.js';
 import {observeSourceCoverage} from './source-coverage.js';
 import {bindSourceTree} from './source-tree-bindings.js';
@@ -183,7 +183,7 @@ export function compareBatteryEndpoints(projection:Projection,source:Pick<Corres
 }
 
 /** Every selected source pin is retained, including unmatched/ambiguous declarations. */
-export function compareNativeE5PinDeclarations(projection:Projection,locators:ReturnType<typeof observeRa6e2PinLocatorCandidates>|ReturnType<typeof compareBatteryEndpoints>) {
+export function compareNativeE5PinDeclarations(projection:Projection,locators:ReturnType<typeof deriveRa6e2PinLocators>|ReturnType<typeof compareBatteryEndpoints>) {
   const selected=projection.components.filter(component=>component.selected);
   const rows=selected.flatMap(component=>component.pins.map(pin=>{
     const candidates=locators.components.filter(item=>item.designator===component.designator.value)
@@ -562,13 +562,13 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
       'Raw/normalized frames and local Job sidecars are consistency evidence, not independent producer authentication.']};
 }
 
-function selectedReadback({binding,project,enet,projectId,digest,files}:Capture,ids:readonly string[]) {
+function selectedReadback({binding,project,enet,projectId,digest}:Capture,ids:readonly string[]) {
   const projection=projectScopedMultiunitEndpoints(binding,enet,projectId,ids);
   const isBattery=digest===battery.digest;
   if(isBattery)requireThat(binding.board===battery.board&&binding.uuid===battery.page&&ids.length===2&&
     ids.includes('e1599')&&ids.includes('e1651'),'unexpected OpenBattery scope');
   const observed=isBattery?compareBatteryEndpoints(projection,observeCorrespondence(project,'scoped-readonly')):null;
-  const declarations=compareNativeE5PinDeclarations(projection,observed??observeRa6e2PinLocatorCandidates(files));
+  const declarations=compareNativeE5PinDeclarations(projection,observed??deriveRa6e2PinLocators(project));
   const doc=binding.observation.documents.find(document=>document.uuid===binding.uuid)!;
   const controls=projection.components.filter(component=>component.selected).map(component=>{
     const atom=doc.atoms.find(atom=>!atom.deleted&&atom.type==='COMPONENT'&&atom.id===component.primitive_id)!;

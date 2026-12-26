@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "in_progress",
+  "phase_id": "M4.1-N2-REPLAY-PERF",
+  "title": "RA6E2 完整回放减少重复解析和小文件读取开销",
+  "scope": "基线 6c65ca90555363a715ed6514255c70c0eea9fcff。只涉及 E06 固定样本 N2 离线回放和 E5 证据读取，A1 维持 blocked。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "work_completed": [
+    "对照冻结 N2 正文计时，保留完整启动与读盘成本。只读审查员定位重复解析，QA 子代理补充读量和变更反例，主代理负责实现、实测和发布。",
+    "调整 Python 读取长度。原始文件入口与同次回放的工程观察共用 RA6E2 定位逻辑。附无额外输出文件的复测命令。"
+  ],
+  "problems": [
+    "基线采样中，2,423 个采样计数中约 1,761 个落在等待子进程处。Python 每次生命周期检查调用文件读取函数 147 次，即使文件很小也请求上限加一。",
+    "原生端点读取已解析整套工程，随后定位又用同一份文件重建了一次工程。"
+  ],
+  "solutions": [
+    "继续在上限内按初始大小加一请求字节，保留前后路径、句柄、长度及文件属性核验。保留两次独立 Python 生命周期核验、每次对三套目录的前后重读、清单和旁证核对。",
+    "只在此次进程内复用已核对的工程，检查固定清单摘要、清单文件名和板页身份，不持久化解析缓存。原有按原始文件调用方式保留。"
+  ],
+  "validation": [
+    "文件 SHA-256 d2029ff31a991592f408353d516bf9b69ed022351b01bafb165c4a10b130f64e。闭包 ID sha256:880d821aa034e7daea54aab4c796a3570958d8ad1a34525037375b9e828468b1。全页普查规范摘要 061b8111d782c301114284cf91f2f6c13e09ff6d8e012c4df0330498ef61085b。",
+    "ENET SHA-256 为 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。独立解析文件摘要 f0a5959dcbcf2ca1a7f02ed1d39c68945f4d50cda4e66fb3613890392e608c19，原始回读文件摘要 8f1d2641ed11ce07b6c451864fa715de197fd88cb426b279cc3bed9b1c63d2e8。",
+    "工程清单摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。投影摘要 54f2bd801c0360b79724329747f6283614b53bb7baf1913c7b94ca0d15b25c15。拓扑摘要 feca08492948644edb35f021395afa6e58aef91148e07efb287161a52cf5907f。",
+    "宿主工程树规范摘要 46ed622eafa204cbbd3b047e97cc20ce1be65edf3b2869b485abdec366bb824a。N2 正文规范摘要 c45112510bd7508055acc0d7a2b46ebb7f1e3dfad516e9b5a3a46d3402fb964c。保存文件去除标准输出末尾换行，SHA-256 为 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230。",
+    "PWAY，Node v24.18.0、Python 3.14.6。两组各预热 2 次、另计时 11 次，每次全新 Node 子进程，UTF-8 标准输出去末尾换行后与冻结正文逐字比较。基线毫秒数为 3324.96、3363.54、3378.53、3568.25、3368.56、3266.94、3343.89、3245.27、3714.19、3548.83、3289.54。中位数 3363.54 ms。",
+    "优化后毫秒数为 2582.69、2741.11、2628.16、2578.77、2505.05、2412.39、2437.59、2447.51、2455.53、2592.46、2480.45。中位数 2505.05 ms，减少 858.49 ms，耗时下降 25.52%，约 1.34 倍。两组共 26 次均与冻结正文一致。",
+    "旧路径与本次单次解析路径的 49+20 条定位及完整定位 JSON 一致。与历史 native 回读相比，仅 provenance 多出 506d5e7 已加入的 writer_run_id。两套脚网声明仍有 69 条相等，8 条内部网、32 条边界网、83 个外部端点引用、1 个未定位，5 个封装继承未证实。",
+    "读量反例覆盖空文件、小文件、超限、增长与截断。替代工程、错误清单名和缺兄弟文件均拒绝。npm test 1471 项全通过，127.658 秒，日志 SHA-256 27f0473adeb4e588ed5bb04061d61de9171bfd66a2eaaca4973589d7fb7bb824。",
+    "python -m unittest discover -s tests -v 共 847 项，844 通过，344.927 秒。两项符号链接因权限跳过，一项缺少 ngspice 47。日志 SHA-256 fc79743496762650dc7231417858430ea4eb898610d67e81c25ef4bf28b636ba。生成物待本轮 N3 复核使用后清理。"
+  ],
+  "remaining_limits": [
+    "只计时固定工程的离线回放，未测真实编辑器、模型推理或全软件。没有达到整体千倍提速、99% 源码删减或全部功能等价的证据。",
+    "LIMENGPC 名称未解析，未在该机验证或清理。其他四个工作树存在分叉、未跟踪文件或未提交修改，不能按本分支可恢复副本处理。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 分开核对工程对象、实例、脚与网。读取优化是工程实验，未复现论文模型或评估准确率。"
+  ],
+  "next_goals": [
+    "对新实现做独立 AI 回放复核。来源仍缺同修订证据、原始符号和封装定位、独立脚焊盘关系与全设计覆盖。维持 A1 阻断，不读取目标库或进行迁移。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/ra6e2-pin-locator-candidates.ts",
+    "adapters/jlceda/test/ra6e2-pin-locator-candidates.test.mjs",
+    "scripts/build_e5_candidate_receipt.py",
+    "tests/test_e5_candidate_receipt.py",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "docs/progress/2026-12-27-M4.1-N2-PAGE-REPLAY.json",
+    ".runtime/m41-pages-n1.json",
+    ".runtime/m41-pages-n2.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/native-endpoint-readback.json",
+    ".runtime/real-enet-candidate-persistence/resolve.json",
+    ".runtime/m41-replay-perf-python.log",
+    ".runtime/m41-replay-perf-npm.log"
+  ]
+}

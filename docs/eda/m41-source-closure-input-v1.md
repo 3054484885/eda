@@ -154,3 +154,27 @@ $record.result.status
 - `scope` 保留板、父原理图、文件及头部定位，排除项保留原因。`coverage.page_census` 记录所有绑定页、活动页、选中器件归属、冲突数与完整普查的规范 JSON 摘要。唯一定位允许同时有封装冲突。空网不推断 NC。未定位、层次结构、隐藏网络和导出范围各自保留未知状态。
 - 新回放从同一次只读捕获核对宿主工程树，重新生成 N1，并按规范化闭包 ID 比对。适配器要求调用方传入重新计算的 ID。独立性依赖这个读取过程，单独传递字符串没有来源认证作用。仅两份已登记文件摘要完全匹配的历史输入走原有受阻回放。新输入删除普查字段后无法按旧记录回放。
 - 本次预期 `blocked`。CLI 退出成功只表示完成核对。原件、完整 JSON 和运行日志留在 D 盘。换机按 GitHub 中的阶段编号和文件摘要查询，无须复制构建目录。
+
+### 复测一次完整回放
+
+在 D 盘开发树根目录按上节加载环境、编译并确认原件可用。以下命令只输出耗时，需持有同一组私有文件。在 PWAY 上前后使用同一版本的 Node 和 Python，停止并行测试。每次启动一个新进程，计时覆盖启动、来源读盘、两次生命周期核对、候选判定和标准输出收集。计时后核对冻结正文，任一差异均中止。两次预热仅排除系统首次读入的影响，不能视为硬件冷启动结果。
+
+```powershell
+@'
+const fs = require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
+const args=['adapters/jlceda/bench/replay-source-closure.mjs','.runtime/e5-owned-lineage-d2368d65fb6c','.runtime/m41-pages-n1.json','.runtime/real-enet-candidate-persistence/resolve.json'];
+const expected=fs.readFileSync('.runtime/m41-pages-n2.json','utf8').replace(/\r?\n$/,'');
+const results=[];
+for(let i=-2;i<11;i++){
+ const t=performance.now();
+ const got=cp.execFileSync(process.execPath,args,{maxBuffer:16*1024*1024,encoding:'utf8'});
+ const ms=performance.now()-t;
+ assert.ok(got.replace(/\r?\n$/,'')===expected);
+ if(i>=0)results.push(+ms.toFixed(2));
+}
+console.log(process.version,results,results.toSorted((a,b)=>a-b)[5]);
+'@ | node -
+if ($LASTEXITCODE) { throw '回放失败或与冻结记录不同' }
+```
+
+本次只在同一次调用内复用已解析的工程对象。输入仍由清单和原始文件构建，禁止将外部提供的解析对象作为证据。文件大小仍有上限，读取时多取一个字节检测增长。实际计时与限制见[完整回放记录](../progress/2026-12-27-M4.1-N2-REPLAY-PERF.md)。

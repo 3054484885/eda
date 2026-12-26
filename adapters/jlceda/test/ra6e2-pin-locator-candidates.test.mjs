@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {observeRa6e2PinLocatorCandidates} from '../build/ra6e2-pin-locator-candidates.js';
+import {deriveRa6e2PinLocators, observeRa6e2PinLocatorCandidates} from '../build/ra6e2-pin-locator-candidates.js';
 import {observeProjectReadOnly} from '../build/source-project.js';
 
 const board = '0d6fdceced7bb345';
@@ -36,6 +36,8 @@ test('rejects a parseable substitute with the expected board and document UUIDs'
   const project = observeProjectReadOnly('RA6E2.eprj3', files);
   assert.equal(project.bindings.find(b => b.path === pagePath)?.uuid, page);
   assert.equal(project.bindings.find(b => b.path === pcbPath)?.uuid, pcb);
+  assert.throws(() => deriveRa6e2PinLocators(project), /require the frozen RA6E2 source inventory/);
+  assert.throws(() => deriveRa6e2PinLocators({...project, manifest_path:'other.eprj3'}), /Expected RA6E2 source manifest/);
   assert.throws(() => observeRa6e2PinLocatorCandidates(files), /require the frozen RA6E2 source inventory/);
 });
 
