@@ -4,6 +4,19 @@
 
 ## 最小继承入口
 
+OpenBattery 1.9.3 的最新来源核对见[修订判定](../progress/2026-12-26-M4.1-N1B-4E-E6-SOURCE-REVISION.md)和[可查询清单](evidence/m41-openbattery-source-revision.json)。从清单的 `repository` 和 `source.commit` 取回固定的[上游目录](https://github.com/swingstate/openbattery-hub/tree/318d573ba75edd138b06d12b327720457bddc678/hardware/source)。`files` 中有 5 项属于该子目录，另 3 项是独立参考。对比时保留文件原名、大小写和换行。清单中的 `implementation_commit` 固定校验代码，阶段记录随本次文档提交发布。
+
+在已加载项目环境的无 profile PowerShell 中查询。最后一条仅在本机已有上游 Git 对象和单独的五文件快照时执行。`$repo` 指向上游本地仓库，`$snapshot` 直接指向五文件目录。两个路径都必须在 D 盘。仅重新下载的内容只能用于复现目录摘要。
+
+```powershell
+$audit = Get-Content -Raw docs/development/evidence/m41-openbattery-source-revision.json | ConvertFrom-Json
+$audit.files | Select-Object path, compared, sha256
+$audit.comparisons | ForEach-Object { $_.schematic, $_.pcb } | Select-Object historical_git_blob, shared_pins, pin_differences, component_property_differences
+python scripts/verify_git_snapshot.py --repository $repo --commit $audit.source.commit --subdirectory hardware/source --snapshot $snapshot
+```
+
+私有回执先核对 `receipt_sha256`，再对 `host_observation.editor.handshake.payload.pair` 的 `schematic.raw_enet` 与 `pcb_raw` 分别按原样 UTF-8 计算 `host_sha256`，按 `historical_git_blob` 找对应历史文件。对每侧使用 `verify_jlceda_enet_v2.normalize_source` 后交给 `compare_jlceda_enet_v2.compare_reports`。原始字节、成员、属性和宿主修订分别判定。缺私有回执时不能重放桌面结果。
+
 截至 2026-12-26，来源审计从[五个 E5 子节点索引](evidence/m41-e5-wire-publication.json)取得 `branch` 和 `implementation_commit`，按下文命令固定版本。逐项核对 `git rev-parse "HEAD:<report 路径>"` 与 `report_blob`。阅读[线段复核结论](../progress/2026-12-26-M4.1-N1B-4E-E6-WIRE-REVIEW.md)及[回放说明](../eda/native-e5-endpoint-readback-v1.md)。本机私有 E5 运行无法从 GitHub 恢复。以下旧回执用于追溯扩展包和早期运行。
 
 [OpenBattery 与网页探针交接回执](evidence/m41-openbattery-e5-publication.json) 记录首次运行和公开包摘要。按[首次 E6 判定](../progress/2026-12-26-M4.1-N1B-4E-E6-OPENBATTERY.md)区分实测与未知。LIMENGPC 尚未连接。

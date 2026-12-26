@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "kind": "source-revision-observation",
+  "phase_id": "M4.1-N1B-4E-E6-SOURCE-REVISION",
+  "implementation_commit": "7400c147e02f8ddff00e65aef710bc2499062c31",
+  "repository": "https://github.com/swingstate/openbattery-hub",
+  "source": {
+    "commit": "318d573ba75edd138b06d12b327720457bddc678",
+    "root_tree": "8da034ea28d06381dd709ca42d86993b76e791fd",
+    "selected_tree": "8c3f291c938f2970b79eb3e8bf7d866ca907bed9",
+    "object_format": "sha1",
+    "project_subdirectory": "hardware/source"
+  },
+  "comparison": {
+    "git_file_count": 5,
+    "snapshot_file_count": 5,
+    "compared_file_count": 5,
+    "missing_from_snapshot": [],
+    "extra_in_snapshot": [],
+    "mismatched_files": [],
+    "git_inventory_sha256": "0ee1d9045f516962325862c45338866b109880b52fc7a8fd7f2e33a195b42cf1",
+    "snapshot_inventory_sha256": "0ee1d9045f516962325862c45338866b109880b52fc7a8fd7f2e33a195b42cf1"
+  },
+  "claims": {
+    "candidate_git_revision_verified": true,
+    "oshwhub_source_identity": "unknown",
+    "enet_same_revision": "unknown",
+    "authorization_to_write_or_advance": false
+  },
+  "files": [
+    {
+      "path": "docs/Openbattery Hub - Datasheet & Manual.pdf",
+      "git_blob": "f07691e23d1fd675faa3d0afee220f598443f0ac",
+      "bytes": 369465,
+      "sha256": "bfe2132caa4cde14adbbcc64c356c4752c552e6f89d8c4f52fa298e51cba4006",
+      "compared": "git-only"
+    },
+    {
+      "path": "hardware/bom/BOM_Hub_PCB 1.9.3_2026-07-22.xlsx",
+      "git_blob": "68f3206302e428b64a456323695f6452d8decf80",
+      "bytes": 9807,
+      "sha256": "02d1300e7655d0c58aa6d47e3bcf45537d596f35ce4cf71e3d71ca72be8ce509",
+      "compared": "git-only"
+    },
+    {
+      "path": "hardware/gerber/Gerber_PCB_1.9.3_2026-07-22/FlyingProbeTesting.json",
+      "git_blob": "1163f4601b78ed5305068fb321ceece6a918cfe1",
+      "bytes": 80582,
+      "sha256": "74032736e29d730ac48228db807a718272fb5120d06a9c8f2932149735c2aa3e",
+      "compared": "git-only"
+    },
+    {
+      "path": "hardware/source/Altium_OpenBattery Hub 1.9.3_2026-07-22.zip",
+      "git_blob": "4664b27cc239ea5f2acb4657d109b02cf33b10d8",
+      "bytes": 271187,
+      "sha256": "8f3906a77139460833d7ccf44c50ad6b2b3a29084b24930dd843d4093c20e522",
+      "compared": "git-only"
+    },
+    {
+      "path": "hardware/source/Netlist_PCB_1.9.3_2026-07-22.enet",
+      "git_blob": "a68679a753dfedca4d515fd1f28f0ab125ad3e4a",
+      "bytes": 107569,
+      "sha256": "22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7",
+      "compared": "git-and-existing-object"
+    },
+    {
+      "path": "hardware/source/Netlist_Schematics_1.9.3_2026-07-22.enet",
+      "git_blob": "43dc859bfcdc297bfe608d0e154f404ab215b504",
+      "bytes": 152307,
+      "sha256": "4bc39a18123159f16dfa1cf3c6ffbc26fd80db7d040e5944e3c3ce1d40071ad5",
+      "compared": "git-and-existing-object"
+    },
+    {
+      "path": "hardware/source/ProPrj_OpenBattery Hub 1.9.3_2026-07-22.epro2",
+      "git_blob": "e75127411fbe07d330a6865caa57e909e342c797",
+      "bytes": 531586,
+      "sha256": "d3dc836fdb585a963efe07d1c1a6900b576c991f1b80ee1d70c4eb7685c7771e",
+      "compared": "git-and-existing-object"
+    },
+    {
+      "path": "hardware/source/README.md",
+      "git_blob": "2fd04321ab51a0921f2dc62f549785c5b76b123c",
+      "bytes": 907,
+      "sha256": "4670e7f15776954348e43b15d975764426f088e7fe8ea0a648efdbbc453e517f",
+      "compared": "git-and-existing-object"
+    }
+  ],
+  "comparisons": [
+    {
+      "private_receipt": ".runtime/m41-a1-20261226/openbattery-paired/pcb-reader/probe-result.json",
+      "receipt_sha256": "14259746ee95f401e9315d6ee0b443f26112af0f4a3d82655fe94bf3844661a3",
+      "schematic": {
+        "historical_git_blob": "43dc859bfcdc297bfe608d0e154f404ab215b504",
+        "host_sha256": "3417deb7aa742ef6591427ec12410d8aa55aa248b5d202fd9bc26fefc8ad322c",
+        "export_membership": "equal",
+        "shared_components": 61,
+        "shared_pins": 248,
+        "pin_differences": 0,
+        "component_property_differences": 61,
+        "raw_bytes_equal": false
+      },
+      "pcb": {
+        "historical_git_blob": "a68679a753dfedca4d515fd1f28f0ab125ad3e4a",
+        "host_sha256": "91070775151892d083d11ee0cb8c869bf55bee95baadb226044463e9d12cb153",
+        "export_membership": "equal",
+        "shared_components": 67,
+        "shared_pins": 269,
+        "pin_differences": 0,
+        "component_property_differences": 0,
+        "raw_bytes_equal": false
+      }
+    },
+    {
+      "private_receipt": ".runtime/m41-a1-20261226/openbattery-paired-check/pcb-reader/probe-result.json",
+      "receipt_sha256": "8eeae4232892c992c5f34240d0a206d8ab626d3e2ee562d0595563f8107e4ab8",
+      "schematic": {
+        "historical_git_blob": "43dc859bfcdc297bfe608d0e154f404ab215b504",
+        "host_sha256": "df0c553eb0d8bc2f88c16912de4fcdca15f37b16b7b4ea4f4a6f6702ebf0a268",
+        "export_membership": "equal",
+        "shared_components": 61,
+        "shared_pins": 248,
+        "pin_differences": 0,
+        "component_property_differences": 61,
+        "raw_bytes_equal": false
+      },
+      "pcb": {
+        "historical_git_blob": "a68679a753dfedca4d515fd1f28f0ab125ad3e4a",
+        "host_sha256": "51b41fafc9f0b084c97cfcb8895b80a844d780e9d510e90a97ec34df8bab1b65",
+        "export_membership": "equal",
+        "shared_components": 67,
+        "shared_pins": 269,
+        "pin_differences": 0,
+        "component_property_differences": 0,
+        "raw_bytes_equal": false
+      }
+    },
+    {
+      "private_receipt": ".runtime/m41-a1-20261226/openbattery-file-diag/pcb-reader/probe-result.json",
+      "receipt_sha256": "47335fba04a82df9c2ef61a40073591263942d4293945267e33705b65f659bea",
+      "schematic": {
+        "historical_git_blob": "43dc859bfcdc297bfe608d0e154f404ab215b504",
+        "host_sha256": "4a9f88bee13b5065186dfd23ece10863fc06cd265640ee5b5f026ba888069ea6",
+        "export_membership": "equal",
+        "shared_components": 61,
+        "shared_pins": 248,
+        "pin_differences": 0,
+        "component_property_differences": 61,
+        "raw_bytes_equal": false
+      },
+      "pcb": {
+        "historical_git_blob": "a68679a753dfedca4d515fd1f28f0ab125ad3e4a",
+        "host_sha256": "c0d61db679ab08476b25cee16e71465cae6b3a511f9b2cd75944c53119cb78bd",
+        "export_membership": "equal",
+        "shared_components": 67,
+        "shared_pins": 269,
+        "pin_differences": 0,
+        "component_property_differences": 0,
+        "raw_bytes_equal": false
+      }
+    },
+    {
+      "private_receipt": ".runtime/m41-a1-20261226/openbattery-file-check/pcb-reader/probe-result.json",
+      "receipt_sha256": "92ff23c6b21e1f7f30bb3584e14c08427be76377ac328a87f5149be336be2770",
+      "schematic": {
+        "historical_git_blob": "43dc859bfcdc297bfe608d0e154f404ab215b504",
+        "host_sha256": "d8ccc843cd7d515c67d2db747d91a8a09676bdebaed31060c581cdb080f0f5e2",
+        "export_membership": "equal",
+        "shared_components": 61,
+        "shared_pins": 248,
+        "pin_differences": 0,
+        "component_property_differences": 61,
+        "raw_bytes_equal": false
+      },
+      "pcb": {
+        "historical_git_blob": "a68679a753dfedca4d515fd1f28f0ab125ad3e4a",
+        "host_sha256": "6df3e9a7f6bc38c51897154ea92cc3e4586c28fbde97aa7140895a50ddc4f808",
+        "export_membership": "equal",
+        "shared_components": 67,
+        "shared_pins": 269,
+        "pin_differences": 0,
+        "component_property_differences": 0,
+        "raw_bytes_equal": false
+      }
+    }
+  ],
+  "a1": "blocked",
+  "scope": {
+    "key": [
+      "component_id",
+      "pin_id"
+    ],
+    "comparison": "scripts/compare_jlceda_enet_v2.py",
+    "outside_membership_comparison": [
+      "projectId",
+      "differentialPairGroups",
+      "altLibs",
+      "footprintAttrKeys",
+      "pinClass",
+      "pinDifferentialPairClass"
+    ],
+    "manual_hardware_revision": "1.9.2",
+    "source_label": "1.9.3",
+    "host_revision_authority": "unknown",
+    "page_scope": "unknown",
+    "physical_verification": "not-run",
+    "engineering_equivalence": "not-proven"
+  }
+}
