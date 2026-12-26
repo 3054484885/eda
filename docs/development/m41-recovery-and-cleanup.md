@@ -4,12 +4,12 @@
 
 ## LIMENGPC 只试用浏览器版时
 
-联合核对使用同一个 0.8.0 包。两份带摘要回执交给[联合核对 CLI](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。
+联合核对使用同一个 0.9.0 包。先看[图页与板的归属检查](../progress/2026-12-27-M4.1-N1-BROWSER-BOARD-LINK.md)。两侧归属缺失或不一致时停止联合检查。两份带摘要回执交给[联合核对 CLI](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。
 
-用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `bb829db818d5c4329dda36383ccb34d4595de22b`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。扩展和操作说明固定在 `0039fa2cb38feafff021911abf082bcfa4ca3b6a`。历史 0.8.0 包可从[旧提交](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)按需取回，仅复核旧数据。当前为只读候选版，真实在线安装与新会话核验尚未完成。
 
-- 将[在线扩展 0.8.0](https://raw.githubusercontent.com/3054484885/eda/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 7613 字节。按[说明](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
-- 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
+- 将[在线扩展 0.9.0](https://raw.githubusercontent.com/3054484885/eda/0039fa2cb38feafff021911abf082bcfa4ca3b6a/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 8570 字节。按[说明](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
+- 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
 - 可直接查询[原理图当前页核对](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-SCH-PAGE.json)、[PCB 原文核对与已知限制](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
 
 原理图上点「AI 在线上下文 → 核对当前页器件并绑定原理图网表摘要（只读）」。只枚举当前页普通元件。多单元按 UID 分组，每个图元的脚和来源引用单列。拿到对应原始文本后，用 `--require-sch-enet` 检查。看到未观测器件或缺号时，请保留原回执。仅凭页面结果不能判定遗漏来自其他页还是来源冲突。
@@ -20,7 +20,7 @@
 
 ```powershell
 $file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
-if ($file.Length -ne 7613 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'a9dc7886a3ba067cbb67935dff780251523fa52e5cd3512db55f0d741277c39a') {
+if ($file.Length -ne 8570 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne '92f132acd5e8a83f5520163e713cc127c1bf80daeec2ae4ba1878b21dd2bf600') {
     throw '与指定提交的扩展不同，停止导入'
 }
 ```
