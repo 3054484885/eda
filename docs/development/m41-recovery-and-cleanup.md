@@ -2,6 +2,23 @@
 
 本说明适用于本机与 limengpc。公开源码、合同、合成测试和阶段摘要以 GitHub 中**已经核对远端提交**的版本继承；原始许可文档、完整 EDA 工程、私有宿主运行记录及不可变证据库不在公开仓库。克隆成功不能恢复这些私有证据，也不能证明真实宿主验收通过。
 
+## LIMENGPC 只试用浏览器版时
+
+用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `38cd4ee8508d6bb6e850d011f64a68bea3a48ec9`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+
+- 将[在线扩展 0.4.0](https://raw.githubusercontent.com/3054484885/eda/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 4600 字节。按[说明](https://github.com/3054484885/eda/blob/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
+- 只做人工查看无需安装 Skill。代理可按需查阅[器件关联核对步骤](https://github.com/3054484885/eda/blob/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
+- 可直接查询[回放性能及输入摘要](https://github.com/3054484885/eda/blob/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
+
+安装前在无配置 PowerShell 中核对 D 盘实际文件，示例使用 D 盘根目录。
+
+```powershell
+$file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
+if ($file.Length -ne 4600 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'bffd3953a376b417ef7b764867494b801c032a2de45da17842403a502327005b') {
+    throw '与指定提交的扩展不同，停止导入'
+}
+```
+
 ## 最小继承入口
 
 接续 [E5 双网表清单核对](../eda/native-e5-endpoint-readback-v1.md#核对双网表导出前后的工程清单)时，LIMENGPC 或其他代理可先用 GitHub 版本运行合成测试。使用 D 盘工作树、无 profile PowerShell 和已安装的适配器依赖。查询阶段记录可运行 `git log -1 -- docs/progress/*-M4.1-N1B-4E-E5-PAIR-CENSUS.json`。无需复制桌面运行目录或缓存。
