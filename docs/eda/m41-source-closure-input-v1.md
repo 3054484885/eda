@@ -74,6 +74,8 @@ A1.2 独立修订校验器对单页见证至少要求四类工件：`manifest`�
 
 逻辑分组成立只允许该组为 `candidate`。实例缺少直接 Symbol 时，`identity.symbol` 仍为 `missing`，单元仍为 `unresolved`。模板不证明实际几何位置、封装继承、PCB 对应关系或同修订。N2 对新分组逐项核对投影和 device-symbol 关系，旧版冲突记录仍可只读回放。边界端点若只有一条身份未决记录，`boundary-locator.unresolved_identity` 可保留该原理图记录及其冲突原因，不能替代端点映射。
 
+N2 对直接脚和模板脚采用同一项检查。每个实例的 Device、Unique ID、位号和 Symbol 状态须与独立投影相符。按 PIN 原子 ID 一一核对定位、脚号、脚名及各属性出处，来源脚保持 `net=null` 和 `intentional_nc=unknown`，网名由导出证据单独提供。即使输入已标为 `blocked`，删脚、重复脚、改写定位或伪造 NC 也会停止观察。旧版缺脚记录仅在多单元冲突、实例缺 Symbol 且同时记录该实例的缺脚阻断和该组的身份歧义时保留只读兼容。
+
 ### `logical_components`
 
 逻辑器件必须显式列出完整 primitive 集合和选择依据。不能只列 U1 的一个单元来代表四单元器件。`primitive_ids` 不完整、重复或与 source candidate 不一致时，状态为 `conflict`，候选派生拒绝。

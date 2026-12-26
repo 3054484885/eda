@@ -20,6 +20,20 @@ const redigest = value => { value.closure_id = closureDigest(value); return valu
 const pin = (number, net) => ({number: {value: number}, name: {value: `P${number}`}, source: {path: 'sch/P1.esch2', sha256: sourceSha, document_uuid: page, document_type: 'SCH_PAGE', atom_id: `pin-${number}`, line: Number(number)}, state: 'matched-pin', enet_pin: {number, name: `P${number}`, net}, network_state: 'reported-network'});
 const component = (logical, primitive, pins) => ({unique_id: {value: logical}, designator: {value: logical.toUpperCase()}, primitive_id: primitive, selected: true, identity_state: 'matched-identity', pin_coverage: 'exact', part_id:primitive, source: {path:'sch/P1.esch2',sha256:sourceSha,document_uuid:page,document_type:'SCH_PAGE',line:primitive==='a1'?1:2,atom_id:primitive}, source_part: {atom_id: `part-${primitive}`}, enet_component: {pointer: `/components/${logical}`}, pins: pins.map(([number, net]) => pin(number, net))});
 
+function directUnit(unit) {
+  const bind=(value,atom_id,source=unit.source)=>({state:'explicit',value,claims:[{value,source:{...source,atom_id,field:'/value'}}]});
+  unit.device=bind('dev','device');
+  unit.symbol=bind('sym','symbol');
+  unit.unique_id=bind(unit.unique_id.value,'uid');
+  unit.designator=bind(unit.designator.value,'designator');
+  for(const p of unit.pins){
+    Object.assign(p.source,{document_type:'SYMBOL',document_uuid:'sym'});
+    p.number=bind(p.number.value,p.source.atom_id+'-n',p.source);
+    p.name=bind(p.name.value,p.source.atom_id+'-s',p.source);
+  }
+  return unit;
+}
+
 function topology() {
   const value = {
     project_uuid: project,
@@ -38,6 +52,14 @@ function closure(overrides = {}) {
     identity: {unique_id: {state: 'observed', value: index ? 'h2' : 'u1'}, footprint: {state: 'observed', value: `fp-${primitive}`}},
     pins: [{net: null, intentional_nc: 'unknown'}],
   }));
+  const ref=claim=>({state:'observed',value:claim.value,locators:structuredClone(claim.claims)});
+  for(const [i,unit] of projection().components.entries()){
+    const p=primitives[i];
+    p.designator=ref(unit.designator);
+    Object.assign(p.identity,{unique_id:ref(unit.unique_id),device:ref(unit.device),symbol:ref(unit.symbol)});
+    p.pins=unit.pins.map(pin=>({state:'observed',net:null,intentional_nc:'unknown',pin_id:pin.source.atom_id,
+      source_locator:pin.source,number:ref(pin.number),name:ref(pin.name)}));
+  }
   const value = {
     schema_version: 1,
     kind: 'm41-source-closure-input',
@@ -67,7 +89,7 @@ function projection() {
     kind: 'jlceda-scoped-source-endpoint-projection', scope: 'explicit-selection', engineering_verified: false,
     source: {page_uuid: page, board_uuid:'board-1', path: 'sch/P1.esch2', sha256: sourceSha}, export_source: {project_uuid: project, sha256: enetSha, bytes: 100},
     coverage: {selected_unresolved_primitive_count: 0},
-    components: [component('u1', 'a1', [['1', 'SIG'], ['3', 'GND']]), component('h2', 'b1', [['2', 'SIG']])],
+    components: [component('u1', 'a1', [['1', 'SIG'], ['3', 'GND']]), component('h2', 'b1', [['2', 'SIG']])].map(directUnit),
     nets: [
       {raw_name: 'SIG', state: 'internal-interconnect', endpoints: [{component_id: 'u1', pin_id: '1', membership: 'selected'}, {component_id: 'h2', pin_id: '2', membership: 'selected'}]},
       {raw_name: 'GND', state: 'external-endpoints', endpoints: [
@@ -281,13 +303,19 @@ test('blocked inputs must still bind every declared source and export identity',
 
 test('direct pin evidence is checked even when the closure is blocked', () => {
   const n = closure({status:'blocked'}), c = context();
-  const pin = c.projection.components[0].pins[0];
-  const claim = {pin_id:pin.source.atom_id, state:'observed', source_locator:pin.source, number:pin.number, net:'SIG'};
-  n.primitives[0].pins = [claim];
-  assert.ok(compileScopedTopologyCandidateFromClosure(redigest(n), c).observation);
-  for (const rows of [[claim, claim], [{...claim, net:'other'}], [{...claim, source_locator:{...pin.source,line:9}}]]) {
-    n.primitives[0].pins = rows;
-    assert.equal(compileScopedTopologyCandidateFromClosure(redigest(n), c).reason_code, 'source-pin-mismatch');
+  assert.ok(compileScopedTopologyCandidateFromClosure(n, c).observation);
+  for (const mutate of [
+    p=>p.pins.pop(),p=>p.pins=[],p=>p.pins[0].state='unknown',p=>p.pins[0].net='other',
+    p=>p.pins[0].source_locator.line++,p=>p.pins[1]=p.pins[0],p=>p.pins[0].name.locators=[],
+    p=>p.pins[0].number.locators[0].source.line++,p=>p.pins[0].intentional_nc='confirmed',
+    p=>delete p.identity.symbol,p=>p.identity.device.value='other',p=>p.designator.locators=[],
+  ]) {
+    const input=structuredClone(n);
+    mutate(input.primitives[0]);
+    const result=compileScopedTopologyCandidateFromClosure(redigest(input),c);
+    assert.equal(result.observation,null,String(mutate));
+    assert.equal(result.candidate,null);
+    assert.equal(result.topology,null);
   }
 });
 
@@ -367,7 +395,7 @@ test('rehashed template claim must retain the device, part and every pin attribu
     const result=compileScopedTopologyCandidateFromClosure(redigest(input),c);
     assert.equal(result.observation,null,String(mutate));
     assert.equal(result.candidate,null);
-    assert.match(result.reason_code,/^(logical-primitive|source-pin)-mismatch$/);
+    assert.match(result.reason_code,/^((logical-primitive|source-pin)-mismatch|source-closure-validation-failed)$/);
   }
 });
 

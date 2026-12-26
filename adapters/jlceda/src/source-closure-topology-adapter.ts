@@ -155,19 +155,17 @@ function invalidIdentity(closure: Json, projection: ScopedTopologyCandidateInput
           parts.has(primitive.part_id) || !text(primitive.designator?.value) ||
           primitive.designator.value !== unit.designator?.value || !Array.isArray(unit.pins) || !unit.pins.length) return mismatch;
       parts.add(primitive.part_id);
-      // Old blocked conflicts have no template evidence. A resolved group must
-      // independently match the projected META, PART and all attribute locators.
+      const symbol = primitive.identity.symbol;
       const template = row.primitive_ids.length > 1 && row.state === 'candidate';
+      const matches = (claim: Json, observed: Json) => claim?.state === 'observed' && observed?.state === 'explicit' &&
+        text(claim.value) && claim.value === observed.value && claim.locators?.length === 1 &&
+        !!sourceLocator(claim.locators[0]?.source) && same(claim.locators, observed.claims);
+      const missingSymbol = symbol?.state === 'missing' && symbol.value === null &&
+        symbol.locators?.length === 0 && unit.symbol?.state === 'missing' && primitive.state === 'unresolved';
+      if (!matches(primitive.identity.device, unit.device) || !matches(primitive.identity.unique_id, unit.unique_id) ||
+          !matches(primitive.designator, unit.designator) || !(matches(symbol, unit.symbol) || missingSymbol)) return mismatch;
       if (template || 'pin_basis' in primitive || 'device_symbol' in primitive || 'source_part' in primitive) {
-        const matches = (claim: Json, observed: Json) => claim?.state === 'observed' && observed?.state === 'explicit' &&
-          text(claim.value) && claim.value === observed.value && claim.locators?.length === 1 &&
-          !!sourceLocator(claim.locators[0]?.source) && same(claim.locators, observed.claims);
-        const symbol = primitive.identity.symbol;
         if (!template || primitive.pin_basis !== 'device-symbol-part' ||
-            !matches(primitive.identity.device, unit.device) || !matches(primitive.identity.unique_id, unit.unique_id) ||
-            !matches(primitive.designator, unit.designator) ||
-            !(matches(symbol, unit.symbol) || (symbol?.state === 'missing' && symbol.value === null &&
-              symbol.locators?.length === 0 && unit.symbol?.state === 'missing' && primitive.state === 'unresolved')) ||
             !sourceLocator(primitive.device_symbol?.source) || !same(primitive.device_symbol, unit.device_symbol) ||
             primitive.device_symbol.source.document_uuid !== primitive.identity.device.value ||
             !sourceLocator(primitive.source_part) || !same(primitive.source_part, unit.source_part) ||
@@ -175,25 +173,28 @@ function invalidIdentity(closure: Json, projection: ScopedTopologyCandidateInput
             !links.some((r:Json)=>r.from_id===unit.device.value && r.to_id===unit.device_symbol?.value &&
               r.state==='observed' && same(r.source_locator,unit.device_symbol?.source)))
           return mismatch;
-        const pinsById = new Map(unit.pins.map(pin => [pin.source.atom_id, pin]));
-        if (pinsById.size !== unit.pins.length || primitive.pins.length !== unit.pins.length ||
-            primitive.pins.some((claim: Json) => {
-              const pin = pinsById.get(claim.pin_id);
-              return !pin || claim.state !== 'observed' || claim.net !== null || claim.intentional_nc !== 'unknown' ||
-                !same(claim.source_locator, pin.source) || !matches(claim.number, pin.number) || !matches(claim.name, pin.name);
-            })) return {code:'source-pin-mismatch',message:'Incomplete or conflicting template pin evidence'};
       }
-      // A projection cannot fill missing N1 pins.
-      const pins = new Map(unit.pins.map(pin => [pin.number?.value, pin]));
-      for (const claim of primitive.pins) {
-        if (claim.state !== 'observed') continue;
-        const pin = pins.get(claim.number?.value);
-        const location = sourceLocator(claim.source_locator);
-        if (!pin?.source || !location || claim.pin_id !== location.atom_id ||
-            Object.entries(location).some(([k,v]) => (pin.source as Json)[k] !== v) ||
-            (claim.name?.state === 'observed' && claim.name.value !== pin.name?.value) ||
-            (claim.net != null && claim.net !== pin.enet_pin?.net) || !pins.delete(claim.number.value))
-          return {code:'source-pin-mismatch',message:'Observed source pin and projection disagree'};
+      // Only archived, explicitly blocked multi-unit conflicts lacked template pins.
+      const legacy = missingSymbol && row.state === 'conflict' && row.primitive_ids.length > 1 &&
+        !primitive.pins.length && closure.blockers.some((b:Json)=>b.code==='primitive-pin-locator-missing' && b.primitive_id===id) &&
+        closure.blockers.some((b:Json)=>b.code==='multiunit-identity-ambiguous' && b.logical_component_id===row.logical_component_id);
+      if (!legacy) {
+        const invalid = {code:'source-pin-mismatch',message:'Incomplete or conflicting source pin evidence'};
+        const pins = new Map<string,typeof unit.pins[number]>();
+        for (const pin of unit.pins) {
+          const key = pin.source.atom_id;
+          // Identical repeated projection rows stay visible as topology conflicts.
+          if (pins.has(key) && !same(pins.get(key),pin)) return invalid;
+          pins.set(key,pin);
+        }
+        for (const claim of primitive.pins) {
+          const pin = pins.get(claim.pin_id);
+          if (!pin || claim.state !== 'observed' || claim.net !== null || claim.intentional_nc !== 'unknown' ||
+              !sourceLocator(claim.source_locator) || !same(claim.source_locator,pin.source) ||
+              !matches(claim.number,pin.number) || !matches(claim.name,pin.name)) return invalid;
+          pins.delete(claim.pin_id);
+        }
+        if (pins.size) return invalid;
       }
       remaining.delete(id);
     }

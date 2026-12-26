@@ -242,7 +242,7 @@ export function validateSourceClosureInput(input:unknown){
     if(p.identity?.footprint?.locators?.some((l:any)=>l.source?.document_type==='PCB')||
        input.dependencies?.some((d:any)=>d.kind==='footprint'&&d.locator?.some((l:any)=>l.source?.document_type==='PCB')))
       throw Error('PCB footprint cannot authenticate source footprint');
-    if(p.pins.some((pin:any)=>pin.intentional_nc==='confirmed'&&pin.net===''))throw Error('Empty net cannot be marked NC');
+    if(p.pins.some((pin:any)=>pin.intentional_nc==='confirmed'&&(pin.net==null||pin.net==='')))throw Error('Empty net cannot be marked NC');
   }
   for(const l of input.logical_components)if(!Array.isArray(l.primitive_ids)||new Set(l.primitive_ids).size!==l.primitive_ids.length)throw Error('Duplicate logical primitive');
   const copy={...input};delete copy.closure_id;

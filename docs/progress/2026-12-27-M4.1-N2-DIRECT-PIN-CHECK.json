@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N2-DIRECT-PIN-CHECK",
+  "title": "修复单单元器件直接脚的只读校验遗漏",
+  "scope": "M4.1 A1.5。跟进 next_gate_review 对 529a31aaf58e8d7eff2b316355f818f838b78b8a 的独立 AI 审查，使用同一份 N1、E5 和独立 ENET 解析。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "work_completed": [
+    "将 H2 的直接脚和 U1 的模板脚纳入同一套逐脚检查。核对实例身份、原子 ID、脚号和脚名定位，拒绝缺失、重复、替换和虚假 NC。",
+    "回放保留旧版多单元冲突记录的兼容条件。只读结果仍不能迁移。"
+  ],
+  "problems": [
+    "此前删除 H2 的直接脚、改写属性定位或将空网标为确认 NC 后重算闭包摘要，可能仍产生只读观察。旧路径不会据此生成迁移候选，原始样本也未发现该错误。"
+  ],
+  "solutions": [
+    "先以删脚用例复现，再逐一消费独立投影中的脚记录，检查是否剩余。来源脚和导出网络分开。旧版无脚兼容要求存在相应的缺脚与多单元身份阻断。"
+  ],
+  "validation": [
+    "修正前定向测试 19 项中 1 项失败，修正后三个定向测试文件合计 32 项通过。npm test 全量 1463 项通过，0 跳过。",
+    "真实输入副本逐脚分别删除、修改脚名定位、修改脚号定位、误标 NC 和改成 unresolved，每次都重新计算摘要。69 × 5 共 345 次全部拒绝，276 次 source-pin-mismatch，69 次 source-closure-validation-failed。观察、拓扑和候选均为空。",
+    "旧版和本轮输入均能回放。本轮派生与修正前逐字节相同，SHA-256 为 4393e2f4eb90bb570f16ca3e6907ea0f4dfca8c1179a8ed92dcb0dd6ad239042。",
+    "Python 全量测试正在运行，结果纳入本轮 N3 记录。"
+  ],
+  "remaining_limits": [
+    "回放仅覆盖一次导出的网表。仍保留 17 条来源阻断和 1 条适配器说明。candidate=null，engineering_verified=false。没有读取目标库或执行迁移。"
+  ],
+  "next_goals": [
+    "N3 绑定实际提交与摘要独立复核。补取来源同修订、直接封装及权威引脚到焊盘证据。"
+  ],
+  "research_basis": [
+    "E06 采用 DocEDA 分层保留器件、脚和原始位置的思路，以固定重建及失败反例检验工程合同。未复现论文模型或评测生成效果。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N2-UNIT-REPLAY.json",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "adapters/jlceda/src/source-closure-input.ts",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    ".runtime/m41-unit-compare.json",
+    ".runtime/m41-unit-replay.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/native-endpoint-readback.json",
+    ".runtime/real-enet-candidate-persistence/resolve.json",
+    ".runtime/m41-direct-red.log",
+    ".runtime/m41-direct-npm.log"
+  ]
+}
