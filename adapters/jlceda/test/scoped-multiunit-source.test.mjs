@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
+import {observeCorrespondence} from '../build/source-correspondence.js';
+import {compileSourceClosureInput} from '../build/source-closure-input.js';
 import {deriveScopedMultiunitSource} from '../build/scoped-multiunit-source.js';
 
 const [board,page,schematic,device,symbol]=['a','b','c','d','e'].map(c=>c.repeat(16));
@@ -21,7 +23,7 @@ const component=(id,partId,uid='group-1',designator='U1')=>[
 const bytes=rows=>Buffer.from(rows.map(([h,b])=>`${JSON.stringify(h)}||${b===null?'':JSON.stringify(b)}|\n`).join(''));
 const remove=(rows,id)=>rows.splice(rows.findIndex(([h])=>h.id===id),1);
 const data=(rows,id)=>rows.find(([h])=>h.id===id)[1];
-function binding(edit=()=>{}) {
+function sourceProject(edit=()=>{}) {
   const libraries=[head('SYMBOL',symbol),atom('PART','A',{}),atom('PART','B',{}),
     ...pin('pb','B','02','Pin B'), ...pin('pa','A','1','Pin A'),
     head('DEVICE',device),atom('META','META',{attributes:{Symbol:symbol}})];
@@ -34,8 +36,12 @@ function binding(edit=()=>{}) {
     ['sch/S/S.ecfg',bytes([head('SCH',schematic),atom('META','META',{board})])],
     [pagePath,bytes([...libraries,head('SCH_PAGE',page),...components])],
   ]);
-  return observeProjectReadOnly(manifest,files).bindings.find(b=>b.uuid===page);
+  return observeProjectReadOnly(manifest,files);
 }
+const binding=edit=>sourceProject(edit).bindings.find(b=>b.uuid===page);
+const closure=project=>compileSourceClosureInput(project,observeCorrespondence(project,'scoped-readonly'),{
+  selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:['group-1'],
+});
 const expected={unique_id:'group-1',designator:'U1',device,symbol,units:[
   {primitive_id:'p1',part_id:'A',pins:[{source_pin_id:'pa',number:'1',name:'Pin A'}]},
   {primitive_id:'p2',part_id:'B',pins:[{source_pin_id:'pb',number:'02',name:'Pin B'}]},
@@ -94,4 +100,70 @@ test('reject ambiguous library links, incomplete partitions, and duplicate or un
     [rows=>remove(rows,'pa'),/complete pin evidence/],
   ];
   for(const [edit,reason] of cases) assert.throws(()=>deriveScopedMultiunitSource(binding(edit)),reason);
+});
+
+test('source closure traces multi-unit pins to SYMBOL without filling missing instance identities',()=>{
+  const project=sourceProject(),out=closure(project);
+  const observation=project.bindings.find(b=>b.uuid===page).observation;
+  const atoms=observation.documents.find(d=>d.uuid===symbol).atoms;
+  assert.equal(out.status,'blocked');
+  assert.equal(out.logical_components.length,1);
+  assert.equal(out.logical_components[0].state,'candidate');
+  assert.equal(out.primitives.length,2);
+  assert.ok(!out.blockers.some(b=>['multiunit-identity-ambiguous','primitive-pin-locator-missing'].includes(b.code)));
+  for(const {primitive_id,part_id,pins} of expected.units) {
+    const p=out.primitives.find(row=>row.primitive_id===primitive_id);
+    assert.equal(p.part_id,part_id);
+    assert.equal(p.pin_basis,'device-symbol-part');
+    assert.equal(p.state,'unresolved');
+    for(const field of ['symbol','footprint']) {
+      assert.equal(p.identity[field].state,'missing');
+      assert.ok(out.blockers.some(b=>b.primitive_id===primitive_id&&b.code===`primitive-${field}-locator-missing`));
+    }
+    assert.deepEqual(p.pins.map(pin=>({source_pin_id:pin.pin_id,number:pin.number.value,name:pin.name.value})),pins);
+    for(const pin of p.pins) {
+      const atom=atoms.find(a=>a.type==='PIN'&&a.id===pin.pin_id);
+      assert.deepEqual(pin.source_locator,{path:pagePath,sha256:observation.source.sha256,
+        document_uuid:symbol,document_type:'SYMBOL',line:atom.line,atom_id:atom.id});
+      assert.equal(pin.net,null);
+      assert.equal(pin.intentional_nc,'unknown');
+    }
+  }
+});
+
+test('source closure keeps ambiguous multi-unit identities blocked without partial pin recovery',()=>{
+  const cases=[
+    ['repeated unit',(_,rows)=>data(rows,'p2').partId='A'],
+    ['uncovered part',libs=>libs.splice(3,0,atom('PART','C',{}),...pin('pc','C','3','Pin C'))],
+    ['ambiguous device',libs=>libs.push(atom('META','extra-meta',{attributes:{Symbol:symbol}}))],
+    ['duplicate number',libs=>data(libs,'pb-number').value='1'],
+    ['cross-part name',libs=>data(libs,'pa-name').partId='B'],
+  ];
+  for(const [label,edit] of cases) {
+    const out=closure(sourceProject(edit));
+    assert.equal(out.status,'blocked',label);
+    assert.equal(out.logical_components[0].state,'conflict',label);
+    assert.ok(out.blockers.some(b=>b.code==='multiunit-identity-ambiguous'),label);
+    assert.deepEqual(out.primitives.map(p=>p.pins),[[],[]],label);
+  }
+});
+
+test('selected scope cannot hide a dropped unit, a stale locator or an absent UID',()=>{
+  const project=sourceProject();
+  for(const mutate of [
+    rows=>rows.splice(0,1),
+    rows=>rows[0].source.line++,
+    rows=>rows[0].source.sha256='0'.repeat(64),
+    rows=>rows[0].source.path='sch/elsewhere.esch2',
+  ]){
+    const observed=observeCorrespondence(project,'scoped-readonly');
+    mutate(observed.components);
+    const out=compileSourceClosureInput(project,observed,{
+      selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:['group-1','absent']});
+    assert.equal(out.logical_components[0].state,'conflict');
+    assert.ok(out.primitives.every(p=>!p.pins.length));
+    assert.ok(out.blockers.some(b=>b.code==='selected-unique-id-missing'&&b.unique_id==='absent'));
+  }
+  const partial=closure(sourceProject((_,rows)=>rows.splice(0,4)));
+  assert.equal(partial.logical_components[0].state,'conflict');
 });

@@ -76,3 +76,16 @@ test('validator rejects a revision witness object in the source-project field',(
   delete malformed.closure_id;malformed.closure_id='sha256:'+createHash('sha256').update(stable(malformed)).digest('hex');
   assert.throws(()=>validateSourceClosureInput(malformed),/source-project revision/);
 });
+
+test('empty pin sets cannot be observed even with a bound page and source revision',()=>{
+  const source=project(), c=component('U1');
+  source.bindings[0].board=board;
+  source.bindings[0].observation.documents=[{uuid:page,doc_type:'SCH_PAGE',atoms:[]}];
+  source.revision_witness.state='observed';
+  source.revision_witness.revision={values:['rev-1']};
+  const read=()=>compileSourceClosureInput(source,correspondence([c]),{selected_board_uuid:board,selected_page_uuid:page});
+  assert.equal(read().primitives[0].state,'observed');
+  c.pins.pins=[];
+  assert.equal(read().primitives[0].state,'unresolved');
+  assert.ok(read().blockers.some(b=>b.code==='primitive-pin-locator-missing'));
+});

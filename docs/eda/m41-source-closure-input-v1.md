@@ -70,6 +70,10 @@ A1.2 独立修订校验器对单页见证至少要求四类工件：`manifest`�
 
 缺少 Footprint locator、缺少脚、同一逻辑多单元半选、无法绑定 page/revision 或只有 ENET 属性而没有 source locator 时，该 primitive 不能为 `observed` 闭合，必须产生 blocker。
 
+同一板卡和图页上的多单元器件可额外记录 `pin_basis=device-symbol-part`。此时 `device_symbol` 指向 DEVICE META 的 `/attributes/Symbol`，`source_part` 指向该 SYMBOL 内的 PART。每条 PIN、脚号与脚名都保存自己的原子定位。程序按完整单元集合核对同页 Unique ID、Designator、Device、PART 和物理脚号。缺单元、重复编号、跨 PART 属性或歧义声明均不能补出模板脚。模板脚的 `net=null`，`intentional_nc=unknown`。
+
+逻辑分组成立只允许该组为 `candidate`。实例缺少直接 Symbol 时，`identity.symbol` 仍为 `missing`，单元仍为 `unresolved`。模板不证明实际几何位置、封装继承、PCB 对应关系或同修订。N2 对新分组逐项核对投影和 device-symbol 关系，旧版冲突记录仍可只读回放。边界端点若只有一条身份未决记录，`boundary-locator.unresolved_identity` 可保留该原理图记录及其冲突原因，不能替代端点映射。
+
 ### `logical_components`
 
 逻辑器件必须显式列出完整 primitive 集合和选择依据。不能只列 U1 的一个单元来代表四单元器件。`primitive_ids` 不完整、重复或与 source candidate 不一致时，状态为 `conflict`，候选派生拒绝。

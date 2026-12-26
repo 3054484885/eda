@@ -37,7 +37,7 @@ function resolveLibrary(binding:Binding,reference:ClaimResult,expected:string) {
   const state=reference.state!=='explicit'?reference.state:!doc?'not-found':doc.doc_type!==expected?'wrong-type':'observed';
   return {state,reference,document:state==='observed'?doc!:null};
 }
-function symbolPins(binding:Binding,component:Component,library:ReturnType<typeof resolveLibrary>) {
+export function symbolPins(binding:Binding,component:Component,library:Pick<ReturnType<typeof resolveLibrary>,'document'|'state'>) {
   const doc=library.document,partId=component.data?.partId;
   if(!doc) return {state:library.state,part_id:partId??null,part:null,pins:[],other_part_pins:[],orphan_pins:[]};
   const parts=active(doc,'PART'),part=parts.find(a=>a.id===partId),all=active(doc,'PIN');
