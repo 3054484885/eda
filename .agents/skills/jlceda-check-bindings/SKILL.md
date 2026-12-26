@@ -40,4 +40,16 @@ $LASTEXITCODE
 
 `document.pins` 按脚号回查图 1.5。物理页从 1 开始，块和行从 0 开始，矩形单位为 PDF 点，原点在左上方。第 7 页产品行单列。工程 49 号 EP 和手册未编号的裸露焊盘分别记录。全部结果保持 `blocked`，仍需核对订购后缀、封装映射和共同修订。完整 JSON 只在本地使用。
 
+## 订购型号与实例选择
+
+对照[本轮订购记录](../../../docs/progress/2026-12-27-M4.1-N1-ORDER-IDENTITY.json)。在开发树加载项目环境，使用已含该批私有记录且 doctor 通过的 D 盘资料库。只查公开结论时无需同步原件。
+
+```powershell
+$store = 'D:\eda agent\knowledge'
+python scripts/evidence_base.py --root $store search 'R7FA6E2BB3CNE#BA0' --filter 'mpn=R7FA6E2BB3CNE#BA0' --limit 2
+python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1*20P' --limit 1
+```
+
+核对 source_record_id、source_sha256、来源角色和原文定位。厂商订购页、商城 SKU、历史工程分别记录，不能用同脚名手册抵消系列冲突。H2 的厂商与型号在历史网表中缺失。商城列出的品牌和型号只供候选搜索。对照 DEVICE META、原理图实例、PCB 实例和 ENET 的 Add into BOM，保留模板与实例差异。不能自动加入 BOM、推断采购意图或认定物理针序。
+
 交接时给出回执规范摘要、可用的网表文本摘要、位号及差异。相同 UUID 只代表这两个字段文本相同。标明宿主认证、共同修订、物理脚焊盘关系的证据缺口。即使全相符也不批准写入、替换封装或通过 M4.1-A1。

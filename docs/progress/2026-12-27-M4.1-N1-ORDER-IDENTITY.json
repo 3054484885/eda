@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "phase_id": "M4.1-N1-ORDER-IDENTITY",
+  "status": "blocked",
+  "title": "U1 完整订购型号与 H2 实例 BOM 差异",
+  "scope": "N1 来源复核。基线 70072ffaea665028f4b9146f96a9f7fd17ab7af1。厂商订购页、分销商目录与历史工程分开记录。未修改工程或运行时实现。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "work_completed": [
+    "补查厂商与商城 3 个产品页。通过现有 CLI 保存 3 个原件、3 个派生摘录，每份摘录指向对应来源。全部 unverified。公开记录仅含来源链接、定位、摘要和结果。",
+    "按既有 ENET、原理图及 PCB2 追溯 H2 的模板、实例、20 个焊盘和网名。更新核对 Skill 及 LIMENGPC 按需取回入口，不增加扩展版本。"
+  ],
+  "problems": [
+    "上次订购页访问受限，手册产品表仅支持基础型号。工程旧链接返回 RA4E2，外围 48 脚同名仍会误导。",
+    "H2 网表仅有供应商料号，缺厂商和厂商型号。器件模板与实际实例的 BOM 选择不一致。两件商城资料的 PDF 链接及备用下载地址本轮返回 HTTP 403。"
+  ],
+  "solutions": [
+    "分别核对 JSON-LD Product 的 sku、mpn、brand.name 和封装字段。原始 HTML 按字节保留，以下位置是 UTF-8 解码后从 0 开始的脚本正文字符偏移。只索引选定字段，保留厂商和商城两种来源身份。",
+    "原理图实例、PCB 实例、ENET 与 DEVICE META 各记各值。保留冲突和缺失，禁止自动换料、补入 BOM 或据位置推断针序。"
+  ],
+  "validation": [
+    "[瑞萨订购页](https://www.renesas.com/en/products/ra6e2/part-details/r7fa6e2bb3cne-ba0) 偏移 82716，@graph.mpn 与历史 U1 均为 R7FA6E2BB3CNE#BA0。表列 RA6E2、HWQFN、pkg_20008、48 引脚、7 × 7 × 0.8 mm、0.5 mm 间距。HTML SHA-256 2f0269f0f7bb288728873303b6a7b8176bc0c5eb6ba83da788a54869f04e78c9，来源记录 f26df385743753b87e082516fe1f17966ea859ad2120ac9400469274dfbe63fb。",
+    "从该页[手册链接](https://www.renesas.com/en/document/dst/ra6e2-group-datasheet?r=25411266)读取 2042178 字节，SHA-256 5a3b92199b10d4efa32bb81aad78495a702bb99f59a62cd6bf3a96fb70f2829d，与已存 RA6E2 Rev.1.50 一致。未重复存储。工程原链接的异系列冲突保留。",
+    "[商城 U1](https://www.lcsc.com/product-detail/C20353637.html) 偏移 1583，C20353637、R7FA6E2BB3CNE#BA0、HWQFN-48(7x7)。HTML SHA-256 256fc9c46aef306501e347b1fdaa7dabbff0f79510343209ff54a30418d93a94，来源记录 578c614e321430ff923f2c7d3a6ae0db48f625dba86fc3dd0b76881e9e969b8a。",
+    "[商城 H2](https://www.lcsc.com/product-detail/C50981.html) 偏移 1544，C50981、BOOMELE(Boom Precision Elec)、2.54-1*20P，单排直插、20 位、间距 2.54 mm。HTML SHA-256 439918086abd61fc30a33d62a9a07f76372fc01483024c00fdc038f108c9cc8d，来源记录 2f1b940e7af006fbfc1a79f53fdf20faca0c798159b40afadc0f53afcb6b4832。",
+    "ENET SHA-256 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。Schematic1/P1.esch2 SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05。第 2618–2619 行 DEVICE 声明 C50981 及 Add into BOM=yes。3164–3173 行定位 H2，实例、PCB 与 ENET 均为 no。",
+    "PCB2.epcb2 SHA-256 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3。第 1237 行封装，1366–1385 行焊盘，2814–2835、3030 行实例、网名及属性。20 个焊盘按图元 ID 和编号核对均与 ENET 具名网相符。模板局部 X 轴间距 100 mil，1 号矩形，2–20 号椭圆形定义。实例角度 180°。",
+    "kb index 共 4869 块。evidence_base 1.8.0 index 和 doctor 通过，696 条记录、10764 个检索单元。corpus_id c3d27550c64e4296d2b13d1ae329c14b212ac6610ed096c46f908852bffc9ae9，units_id 4f6a3ccfa93c095f19416509f5d2a013d6bb8c3acd616219931af81975b07ce3。按 Skill 精确筛选，U1 返回厂家和商城，H2 返回商城。无向量模型。",
+    "比对入库字节、元数据和最终回归日志后，移除 9 个临时文件与上节点两份成功中间回归日志，共 1358141 字节，复查剩余 0。上节点保留最终两份全量日志及回放汇总。"
+  ],
+  "remaining_limits": [
+    "商城候选无法恢复历史工程的真实采购信息、生产批次或权威针序。网页动态变化，来源摘要仅对应本次留存。尚未证实同修订、直接来源闭合、权威 pin-pad 和设计全覆盖。A1 仍受阻。",
+    "仅本地证据与文档更新，无新增代码行为、真实在线宿主运行、目标库操作、DRC 或人工签核。PWAY 无法解析 LIMENGPC，未异机清理。"
+  ],
+  "research_basis": [
+    "E01 借鉴 PDF Hardware Descriptions 的来源专用字段对照。E06 借鉴 DocEDA 的分层关联，独立区分商品身份、实例选项与网表声明。固定样本不构成模型评测。"
+  ],
+  "next_goals": [
+    "寻找带厂商图号、方向与脚位的 H2 资料和可追溯采购记录，补充 U1 裸焊盘关联依据。继续核对同修订图页与 PCB 归属，取得直接来源引用后再做准入审查。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-27-M4.1-N1-RA6E2-QFN48.json",
+    "docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json",
+    "scripts/kb.py",
+    "scripts/evidence_base.py",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/reader/project-netlist.enet",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/saved-snapshot/project/sch/Schematic1/P1.esch2",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/saved-snapshot/project/pcb/PCB2.epcb2"
+  ]
+}

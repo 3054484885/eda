@@ -4,6 +4,8 @@
 
 ## LIMENGPC 只试用浏览器版时
 
+联合核对使用同一个 0.8.0 包。两份带摘要回执交给[联合核对 CLI](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。
+
 用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `bb829db818d5c4329dda36383ccb34d4595de22b`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
 
 - 将[在线扩展 0.8.0](https://raw.githubusercontent.com/3054484885/eda/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 7613 字节。按[说明](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
@@ -26,6 +28,8 @@ if ($file.Length -ne 7613 -or (Get-FileHash -LiteralPath $file.FullName -Algorit
 浏览器批量对照的[五轮计时和验证范围](../progress/2026-12-27-M4.1-BROWSER-BOARD-PERF.md)与上面的完整回放分开统计。只试用菜单时，在本机保留一个确认过摘要的包即可，旧版本按对应提交取回。
 
 ## 只复核手册与资料库时
+
+可先查[订购型号与 BOM 差异](../progress/2026-12-27-M4.1-N1-ORDER-IDENTITY.md)。私有库的本次增量为三份来源网页与三份关联摘录。固定输入的查询命令见[核对步骤](../../.agents/skills/jlceda-check-bindings/SKILL.md)。网页会变化，重新访问取得的不同字节应作为新观察保留。
 
 在 LIMENGPC 上只看结论可直接打开[手册错配记录](../progress/2026-12-27-M4.1-N1-RA6E2-QFN48.md)和[资料库检查计时](../progress/2026-12-27-M4.1-N1-VISIBILITY-PERF.md)。无需同步整个知识库。需要开发验证时，在本次提交的 D 盘开发树根目录用无配置 PowerShell 和已有依赖运行合成测试。
 
