@@ -31,7 +31,9 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.7.0');
+  assert.equal(manifest.version,'0.8.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,5);
+  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,3);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -612,4 +614,122 @@ test('paired reads discard changed text, context drift, invalid UTF-8 input and 
     assert.equal(result.context,null);
     assert.doesNotMatch(JSON.stringify([result,fx.messages]),/cloud-1|uid-1|private detail|pcb_netlist|pinInfoMap/);
   }
+});
+
+function pageUnit(i,n=1,name='pin'){
+  return {...linkedPart(),getState_PrimitiveId:()=>'part-'+i,getState_UniqueId:()=>'uid-'+i,
+    getState_Designator:()=>'U'+i,getState_SubPartName:()=>'unit-'+i,
+    getAllPins:async()=>Array.from({length:n},(_,j)=>pin('pin-'+j,String(j+1),name))};
+}
+function pageFixture(rows=()=>[pageUnit(1)],options){
+  const fx=fixture(options);
+  const calls=[];
+  fx.host.sch_PrimitiveComponent={getAll:(...args)=>{calls.push(args);return rows(calls.length);}};
+  fx.host.sch_Netlist={getNetlist:()=>pcbText};
+  return {...fx,calls};
+}
+async function rejectPage(fx){
+  const result=await fx.api.probeOnlinePairedPage();
+  assert.equal(result.state,'incomplete');
+  assert.equal(result.context,null);
+  assert.equal(result.items,undefined);
+  assert.equal(fx.messages.length,1);
+  assert.deepEqual(JSON.parse(fx.messages[0]),JSON.parse(JSON.stringify(result)));
+  assert.doesNotMatch(fx.messages[0],/private detail|cloud-1|uid-1|pin-0|fp-1|lib-1|schematic_netlist|pinInfoMap/);
+  return result.reason;
+}
+test('paired page samples require stable context, full API support and unchanged raw input',async()=>{
+  const entry=manifest.headerMenus.schematic[0].menuItems[4].registerFn;
+  assert.equal(entry,'probeOnlinePairedPage');
+  for(const key of ['sch_PrimitiveComponent','sch_Netlist']){
+    const fx=pageFixture();
+    delete fx.host[key];
+    assert.equal(await rejectPage(fx),'api-unavailable');
+  }
+  for(const text of [' ',pcbText.replace('cloud-1','other'),pcbText+'\ud800',' '.repeat(1024*1024)+pcbText]){
+    const fx=pageFixture();
+    fx.host.sch_Netlist.getNetlist=()=>text;
+    await rejectPage(fx);
+  }
+  const changed=pageFixture();
+  const formats=[];
+  changed.host.sch_Netlist.getNetlist=format=>{formats.push(format);return formats.length===1?pcbText:pcbText+' ';};
+  await rejectPage(changed);
+  assert.deepEqual(changed.calls,[['part',false],['part',false]]);
+  assert.deepEqual(formats,['JLCEDA','JLCEDA']);
+  await rejectPage(pageFixture(undefined,{moved:true}));
+  const moved=pageFixture();
+  moved.host.dmt_Project.getCurrentProjectInfo=()=>({uuid:'cloud-1',lastModifiedAt:moved.calls.length===2?'after':'before'});
+  await rejectPage(moved);
+  await rejectPage(pageFixture(i=>[pageUnit(1,1,String(i))]));
+  await rejectPage(pageFixture(i=>i===1?[pageUnit(1)]:[]));
+});
+test('paired page rejects duplicate primitives, conflicting logical IDs, duplicate units and shared numbers',async()=>{
+  const a=pageUnit(1), b={...pageUnit(2),getAllPins:async()=>[pin('pin-1','02')]};
+  const unit={...b,getState_UniqueId:a.getState_UniqueId,getState_Designator:a.getState_Designator};
+  const same={...unit,getAllPins:async()=>[pin('pin-1','1')]};
+  for(const other of [{...b,getState_PrimitiveId:a.getState_PrimitiveId},{...b,getState_Designator:a.getState_Designator},
+    {...b,getState_UniqueId:a.getState_UniqueId},{...unit,getState_SubPartName:a.getState_SubPartName},
+    {...unit,getState_SubPartName:()=>undefined},{...unit,getState_SubPartName:()=>' '},same]){
+    await rejectPage(pageFixture(()=>[a,other]));
+  }
+});
+test('paired page drops partial batches, empty results and oversized counts or escaped payloads',async()=>{
+  const parts=(n,m,name)=>Array.from({length:n},(_,i)=>pageUnit(i,m,name));
+  for(const rows of [[],parts(257,1),parts(17,256),parts(1,257),parts(1,0),parts(16,256,'&'.repeat(128)),
+    [pageUnit(1),{...pageUnit(2),getAllPins:async()=>{throw Error('private detail');}}]]){
+    await rejectPage(pageFixture(()=>rows));
+  }
+  const max=await pageFixture(()=>parts(256,16)).api.probeOnlinePairedPage();
+  assert.equal(max.items.length,256);
+});
+
+test('page digest pairs logical components once, keeping each unit and unresolved ENET differences',async()=>{
+  const doc=JSON.parse(pcbText.slice(1)), item=doc.components['uid-1'];
+  Object.assign(item.props,{Device:'dev-1',Footprint:'other'});
+  item.pinInfoMap['1']={number:'1',net:'',name:'pin'};
+  item.pinInfoMap['2']={number:'2',net:'',name:'extra'};
+  doc.components.other={props:{'Unique ID':'other',Designator:'R3'},pinInfoMap:item.pinInfoMap};
+  const enet='\uFEFF'+JSON.stringify(doc);
+  const a=pageUnit(1), b={...pageUnit(2),getState_UniqueId:a.getState_UniqueId,getState_Designator:a.getState_Designator,
+    getState_Footprint:()=>undefined,getAllPins:()=>[pin('a','01','different',true),pin('b','3','missing')]};
+  const fx=pageFixture(n=>n===1?[pageUnit(3),b,a]:[a,b,pageUnit(3)]);
+  fx.host.sch_Netlist.getNetlist=()=>enet;
+  const receipt=await fx.api.probeOnlinePairedPage();
+  assert.equal(receipt.state,'page-candidate');
+  assert.equal(fx.reads(),5);
+  assert.doesNotMatch(fx.messages[0],/pinInfoMap|private detail/);
+  const check=(r=receipt,source=enet,mode='--require-sch-enet')=>checkReceipt(JSON.stringify({receipt:r,enet:source}),mode);
+  const good=check();
+  assert.equal(good.status,0,good.stderr);
+  assert.doesNotMatch(good.stdout,/uid-1|cloud-1|dev-1|X<&>|pinInfoMap/);
+  const data=JSON.parse(good.stdout), c=data.comparison;
+  assert.deepEqual([data.unit_count,data.logical_component_count,data.pin_instances],[3,2,4]);
+  assert.equal(data.unit_coverage,'unverified');
+  assert.equal(data.design_wide_coverage,'unverified');
+  assert.equal(c.schematic_netlist_match,true);
+  assert.deepEqual([c.missing_in_enet,c.enet_not_observed_on_page],[1,1]);
+  assert.deepEqual(c.logical[1],{indices:[2],comparison:null});
+  const group=c.logical[0].comparison;
+  assert.equal(group.enet_numbers_missing_on_page,1);
+  assert.deepEqual(group.units[0].bindings,{device:'equal-uuid',symbol:'unknown',footprint:'different-uuid'});
+  assert.equal(group.units[1].bindings.footprint,'unknown');
+  assert.deepEqual(group.units[1].pin_indices,{missing:[1],different_names:[0],marked_with_named_net:[0]});
+  assert.equal(JSON.parse(checkReceipt(fx.messages[0]).stdout).canonical_sha256,data.canonical_sha256);
+  const stamp=receipt.schematic_netlist;
+  for(const patch of [{extension_version:'0.7.0'},{unit_coverage:'verified'},{items:[...receipt.items].reverse()},
+    {schematic_netlist:null},{schematic_netlist:{...stamp,api:'pcb_Net.getNetlist'}},
+    {schematic_netlist:{...stamp,bytes:stamp.bytes+1}},{context:{...receipt.context,project_id:'other'}}]){
+    assert.equal(check({...receipt,...patch}).status,1);
+  }
+  for(const mode of ['--compare-enet','--require-sch-enet']){
+    assert.equal(check(receipt,enet.slice(1),mode).status,1);
+    assert.equal(check(receipt,enet+' ',mode).status,1);
+  }
+  assert.equal(check(receipt,enet,'--require-pcb-enet').status,1);
+  const board=boardFixture();
+  board.host.pcb_Net={getNetlist:()=>pcbText};
+  const legacy={...await board.api.probeOnlinePairedBoard(),extension_version:'0.7.0'};
+  assert.equal(check(legacy,pcbText).status,1);
+  assert.equal(check(legacy,pcbText,'--require-pcb-enet').status,0);
 });

@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.7.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 6903 字节，SHA-256 为 `61af8ac0debadd28684fe9a9058603625050a2705d2c7ae2a1578743f3956775`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.8.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 7613 字节，SHA-256 为 `a9dc7886a3ba067cbb67935dff780251523fa52e5cd3512db55f0d741277c39a`。
 
 1. 「核对当前工程与图页」只读取两组身份并分别报告读取工程、保存文件两个接口的可见性。兼容字段 project_export 仍表示两个接口同时可见。
 2. 「读取工程摘要（仅内存）」调用一次 getProjectFile 请求 EPRO2，可能需要下载工程权限。仅对 1 字节至 16 MiB 的 Blob 计算 SHA-256。无需 saveFile，不下载、不转发工程、不修改设计。原理图、项目、标签或浏览器身份变化时丢弃结果。30 秒截止只限制等待，不能取消已发出的宿主请求。对话框中的 digest-candidate 仅表示返回字节的摘要，没有解析文件内容。
@@ -10,6 +10,8 @@
 3. 「核对选中器件引脚（只读）」只读一个普通元件。5 秒内依次读取上下文、选择和引脚、上下文、选择和引脚、上下文。保持选中同一器件并等待对话框。切页、换选、属性变化、缺接口、图元 ID 重复或脚数不在 1 至 256 范围时丢弃候选。不会读工程文件、更新图元或改选择。成功状态为 `pins-candidate`。原脚号和脚名不做数值转换或修剪，字段最长 128 个 UTF-16 码元。相同编号按图元 ID 独立保留。空脚名可见，未报告的子部件和非连接标志记为 null。false 仅表示未标记，不能推断导通。
 
 4. 「核对器件、符号、封装与引脚（只读）」在两次选中器件采样中同时核对三种来源关联。返回 `bindings-candidate` 时，顶层 `bindings` 包含 device、symbol、footprint。各项只保留 library_uuid、uuid 和可选显示名 name。标识限 1 到 128 个英文字母、数字、下划线或短横线。显示名未返回时为 null，空字符串保留。关联接口返回 undefined 时整项为 null，表示未取得该关联。接口缺失、异常、字段格式不符或两次值不同均不交付局部数据。此操作不查询目标器件库。
+
+5. 「核对当前页器件并绑定原理图网表摘要（只读）」按[当前图页普通元件](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_primitivecomponent.getall.html)调用 `getAll('part',false)` 两轮，在前后各读取一次 [JLCEDA 原理图网表](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_netlist.getnetlist.html)，共核对五次上下文。两次原文相同且 projectId 匹配时，`page-candidate` 保留原文 UTF-8 长度、SHA-256 和分单元的关联与引脚。限 30 秒，1 至 256 个图元，每个 1 至 256 脚，合计最多 4096 脚。原文、转义后的回执各限 1 MiB。图元重复、UID 与位号冲突、同器件单元名重复或不明、同器件内出现重复脚号时整批停止。单图元允许未知单元名。只报告接口返回的范围，不能证明未加载页、层次块、隐藏网络或单元集合完整。
 
 在普通 PCB 页单选一个器件，点「核对选中器件焊盘与网名（只读）」。扩展分别在两次单选前后共核对三次工程、文档、标签和当前 PCB。每次按所选图元 ID 重新读取器件并核对类型及 ID，再取库器件、封装和 1 至 256 个所属焊盘。总时限 5 秒。身份缺失、焊盘号为空、归属不符、重复图元 ID、前后变化均返回 incomplete。只读编辑器内存，接口处于 Beta 阶段，仅供测试。参见官方[菜单配置](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)、[当前 PCB](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_pcb.getcurrentpcbinfo.html)、[单选查询](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_selectcontrol.getallselectedprimitives.html)、[按 ID 读取器件](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_primitivecomponent.get.html)及[器件焊盘](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponent.getallpins.html)。
 
@@ -21,7 +23,7 @@
 
 需要核对 PCB 网表原文时，选择「批量核对焊盘并绑定 PCB 网表摘要（只读）」。在两轮器件读取前后各调用一次 [PCB_Net.getNetlist](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_net.getnetlist.html)，格式为 JLCEDA，合计五次上下文检查。要求两次文本相同，projectId 等于当前工程，UTF-8 不超过 1 MiB。仅在解析时去掉一个开头的 BOM。回执 pcb_netlist 中保留接口、格式、样本次数、字节数与原文 SHA-256。扩展不导出网表原文。普通批量菜单不调用网表接口，pcb_netlist 为 null。
 
-七个菜单共用并发保护。摘要模式缺 Blob 或 Web Crypto、权限拒绝、超时、空文件和超限均返回 incomplete。扩展只接受 isClient() 严格返回 false。请勿在公开反馈中粘贴私有工程标识或完整回执。
+八个菜单共用并发保护。摘要模式缺 Blob 或 Web Crypto、权限拒绝、超时、空文件和超限均返回 incomplete。扩展只接受 isClient() 严格返回 false。请勿在公开反馈中粘贴私有工程标识或完整回执。
 
 ## 离线复核引脚、焊盘与关联库对象
 
@@ -40,13 +42,15 @@ $enet = [Text.UTF8Encoding]::new($false,$true).GetString([IO.File]::ReadAllBytes
   node adapters/jlceda/build/browser-pins-cli.js --compare-enet
 ```
 
-**严格核对**时，将最后的 `--compare-enet` 换成 `--require-pcb-enet`，并检查退出码。需要独立持有同一 PCB 接口返回的 JLCEDA 原始 UTF-8 文本。另行导出的原理图 ENET、同工程副本、换行或 BOM 变化都可能导致拒绝。没有原文时只能核对回执结构。严格命令拒绝无摘要回执。普通对照也会验证已有摘要。只有非空 ENET v2 通过解析，工程标识、文本摘要与字节数相符时，批量对照才报告 `pcb_netlist_match=true`。无摘要的普通批量对照报告 null。仍需查看缺件和网名差异。不能将摘要相等当作回执防伪或同修订证明。
+**原理图当前页**使用 `--require-sch-enet` 替换上例最后的参数，传入同一接口原文。扩展不保存原文。仅当退出码为 0 且 `comparison.schematic_netlist_match=true` 时，才可核对与原文的差异。宿主导出不符合已支持的 ENET v2 时停止对照。按 `comparison.logical[].indices` 回到回执 items，每个逻辑器件只统计一次网表中有而当前页未见的编号。每个单元的 `pin_indices` 按回执引脚零起始下标标明缺号、异名和非连接标记与具名网络冲突。网表缺器件时该组 comparison 为 null。网表中未在本页观测到的器件数不代表其他页面的器件数。
+
+**PCB 严格核对**时，将最后的 `--compare-enet` 换成 `--require-pcb-enet`，并检查退出码。需要独立持有同一 PCB 接口返回的 JLCEDA 原始 UTF-8 文本。另行导出的原理图 ENET、同工程副本、换行或 BOM 变化都可能导致拒绝。没有原文时只能核对回执结构。严格命令拒绝无摘要回执。普通对照也会验证已有摘要。只有非空 ENET v2 通过解析，工程标识、文本摘要与字节数相符时，批量对照才报告 `pcb_netlist_match=true`。无摘要的普通批量对照报告 null。仍需查看缺件和网名差异。不能将摘要相等当作回执防伪或同修订证明。
 
 PCB 回执同样使用这两条命令。按器件 UID、位号和原编号对照。`comparison.pad_indices` 给出从 0 开始的回执焊盘下标，回到 `component.pads` 查原值。先分出网表缺该号的 missing，再分出焊盘网名未报告的 unreported。其余按双方空串 both_empty、仅焊盘空串 empty_pad、仅网表空串 empty_enet、两边具名相同 same_named 或不同 different_named 分类。反向缺号看 enet_numbers_missing_in_selection。器件和封装各自核对 UUID。即便所有具名网都相同，物理脚焊盘映射仍未验证。
 
 批量对照只解析一次 ENET。先看 `comparison.missing_in_enet` 和 `missing_in_board`，分别表示仅 PCB 接口返回、仅网表列出的器件数。`comparison.items[i].index` 是回执 items 的零起始下标。该项的 comparison 为 null 表示网表没有对应器件，否则按单件规则查 pad_indices 和 bindings。distinct_numbers 是各器件不同编号数之和。网表所有器件必须有匹配键的明确 UID 和唯一位号。两侧 UID 与位号相互矛盾时拒绝对照。双向缺件数为零只说明本次两个清单匹配。
 
-示例中的 pins.json 可换为任一引脚或焊盘菜单的完整回执。兼容 0.6.0 的全部引脚、关联与 PCB 回执，以及 0.3.0 的引脚、0.4.0 的引脚与关联、0.5.0 的引脚、关联和单件 PCB 回执。第四菜单对照结果另有 `comparison.bindings`，按 Device、Symbol、Footprint 三个属性区分 `equal-uuid`、`different-uuid` 和 `unknown`。任一侧没有可比较的标识时返回 unknown。大小写敏感。网表没有证明库命名空间或修订，不能据此确认继承、批准换封装或证明物理连接。网表选中器件的引脚 name 与属性 Pin Name 同时出现但不一致时，CLI 拒绝对照。项目代理可以使用 [jlceda-check-bindings](../../../.agents/skills/jlceda-check-bindings/SKILL.md) 复核。
+示例中的 pins.json 可换为任一引脚或焊盘菜单的完整回执。兼容 0.7.0、0.6.0 的全部引脚、关联与 PCB 回执，以及 0.3.0 的引脚、0.4.0 的引脚与关联、0.5.0 的引脚、关联和单件 PCB 回执。第四菜单对照结果另有 `comparison.bindings`，按 Device、Symbol、Footprint 三个属性区分 `equal-uuid`、`different-uuid` 和 `unknown`。任一侧没有可比较的标识时返回 unknown。大小写敏感。网表没有证明库命名空间或修订，不能据此确认继承、批准换封装或证明物理连接。网表选中器件的引脚 name 与属性 Pin Name 同时出现但不一致时，CLI 拒绝对照。项目代理可以使用 [jlceda-check-bindings](../../../.agents/skills/jlceda-check-bindings/SKILL.md) 复核。
 
 单回执输入上限 1 MiB。对照模式只收 receipt 对象与 enet 原文字符串两个字段，外层上限 10 MiB，ENET 文本上限 4 MiB。输入只走标准输入。失败退出码 1，不回显私有值。成功输出规范化回执摘要、图元数、不同编号数及引脚标记或焊盘网名计数。对照时要求 ENET 组件键、Unique ID 和位号与回执相符。按原脚号比较，匹配、异名和找不到对侧按引脚实例计数，ENET 单侧项按编号计数。marked_with_named_net 仅标出有非连接标记同时对侧有网名的实例。source_sha256 针对传入的 UTF-8 文本，示例按原字节解码并保留 BOM。CLI 不保存原件，不认证签名、同工程或共同修订。回执被改为仍然合法的内容时，只有独立保存的摘要可供比对。
 

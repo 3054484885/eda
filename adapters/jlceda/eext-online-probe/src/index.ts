@@ -1,5 +1,7 @@
 /** Explicit browser observations. No persistence, design writes or network dispatch. */
 interface Host {
+  sch_Netlist?: Host['pcb_Net'];
+  sch_PrimitiveComponent?: {getAll?(type:'part',allPages:false):Promise<unknown>};
   pcb_Net?: {getNetlist?(format:'JLCEDA'):Promise<unknown>};
   pcb_PrimitiveComponent?: {get?(id:string): Promise<unknown>;getAll?():Promise<unknown>};
   pcb_SelectControl?: Host['sch_SelectControl'];
@@ -15,7 +17,7 @@ interface Host {
 declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
 declare const shared: typeof import('../../src/browser-pins.js');
-type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired';
+type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed') =>
@@ -77,12 +79,16 @@ async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bo
     const item=await readPcbItem(full,primitive_id,bounded);
     return item && {pcb:true as const,...item};
   }
-  if(state(part,'ComponentType')!=='part' || typeof part.getAllPins!=='function') return null;
+  return readSchematicItem(part,bounded,mode==='bindings');
+}
+async function readSchematicItem(part:unknown,bounded:Bounded,withBindings:boolean){
+  const getPins=record(part)?.getAllPins;
+  if(state(part,'ComponentType')!=='part' || typeof getPins!=='function') return null;
   const primitive_id=state(part,'PrimitiveId'), unique_id=state(part,'UniqueId'),
     designator=state(part,'Designator'), subpart=state(part,'SubPartName');
-  const bindings=mode==='bindings' ? {device:sourceRef(part,'Component'),symbol:sourceRef(part,'Symbol'),
+  const bindings=withBindings ? {device:sourceRef(part,'Component'),symbol:sourceRef(part,'Symbol'),
     footprint:sourceRef(part,'Footprint')} : undefined;
-  const pins=await bounded(()=>part.getAllPins());
+  const pins=await bounded(()=>getPins.call(part));
   if(!Array.isArray(pins) || !pins.length || pins.length>shared.maxPins || subpart===null) return null;
   const rows=Array.from(pins,p=>{
     const nc=state(p,'NoConnected');
@@ -93,7 +99,19 @@ async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bo
   const component=shared.component({primitive_id,unique_id,designator,subpart_name:subpart===undefined?null:subpart,pins:rows});
   return {pcb:false as const,component,bindings};
 }
-const batch=(mode:Mode)=>mode==='board'||mode==='paired';
+async function readPage(components:NonNullable<Host['sch_PrimitiveComponent']>,bounded:Bounded){
+  const parts=await bounded(()=>components.getAll!('part',false));
+  if(!Array.isArray(parts)||!parts.length||parts.length>shared.maxComponents) return null;
+  const items=[];
+  let count=0;
+  for(const part of Array.from(parts)){
+    const item=await readSchematicItem(part,bounded,true);
+    if(!item?.bindings || (count+=item.component.pins.length)>shared.maxPagePins) return null;
+    items.push({component:item.component,bindings:item.bindings});
+  }
+  return {state:'page' as const,items:shared.pageItems(items)};
+}
+const batch=(mode:Mode)=>mode==='board'||mode==='paired'||mode==='page';
 const timeoutFor=(mode:Mode)=>mode==='digest'||batch(mode)?30000:5000;
 async function digestHex(bytes:ArrayBuffer,bounded:Bounded){
   const hash=await bounded(()=>globalThis.crypto.subtle.digest('SHA-256',bytes));
@@ -125,9 +143,11 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
       }
     };
     if(batch(mode) && typeof Blob!=='function') return stop('api-unavailable');
-    const isPcb=mode==='pads'||batch(mode);
-    const net=mode==='paired'?host.pcb_Net:undefined;
-    if(mode==='paired' && (typeof net?.getNetlist!=='function'||typeof globalThis.crypto?.subtle?.digest!=='function'))
+    const isPcb=mode==='pads'||mode==='board'||mode==='paired';
+    const page=mode==='page'?host.sch_PrimitiveComponent:undefined;
+    if(mode==='page' && typeof page?.getAll!=='function')return stop('api-unavailable');
+    const net=mode==='paired'?host.pcb_Net:mode==='page'?host.sch_Netlist:undefined;
+    if((mode==='paired'||mode==='page') && (typeof net?.getNetlist!=='function'||typeof globalThis.crypto?.subtle?.digest!=='function'))
       return stop('api-unavailable');
     const pcb=isPcb?host.dmt_Pcb:undefined, components=isPcb?host.pcb_PrimitiveComponent:undefined;
     if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
@@ -158,27 +178,28 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
-    if(mode==='pins'||mode==='bindings'||isPcb){
+    if(mode==='pins'||mode==='bindings'||isPcb||mode==='page'){
       const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
       if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
-      if(batch(mode) && first.document_type===3){
-        // Bracket both component observations with two independent reads of the raw PCB text.
+      if(batch(mode)){
+        const readItems=()=>first.document_type===3 ? readBoard(components!,bounded,first,modified!) : readPage(page!,bounded);
+        // Bracket both component observations with independent reads of the original netlist.
         const readNet=()=>bounded(()=>net!.getNetlist!('JLCEDA'));
         let raw:string|undefined;
-        if(mode==='paired'){
+        if(mode!=='board'){
           const text=await readNet();
-          if(typeof text!=='string'||text.length>shared.maxPcbNetlistBytes||!text.trim()||/\p{Cs}/u.test(text)||
-            new Blob([text]).size>shared.maxPcbNetlistBytes)return stop('invalid-export');
+          if(typeof text!=='string'||text.length>shared.maxNetlistBytes||!text.trim()||/\p{Cs}/u.test(text)||
+            new Blob([text]).size>shared.maxNetlistBytes)return stop('invalid-export');
           raw=text;
           if(!await stable())return stop('identity-changed');
         }
-        const a=await readBoard(components!,bounded,first,modified!);
+        const a=await readItems();
         if(!a) return stop('invalid-selection');
         if(!await stable()) return stop('identity-changed');
-        const b=await readBoard(components!,bounded,first,modified!);
+        const b=await readItems();
         if(!await stable()) return stop('identity-changed');
         if(JSON.stringify(a)!==JSON.stringify(b)) return stop('selection-changed');
-        let pcb_netlist=null;
+
         if(raw!==undefined){
           if(await readNet()!==raw)return stop('invalid-export');
           const data=record(JSON.parse(raw.replace(/^\uFEFF/u,'')));
@@ -188,9 +209,14 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
           const hash=await digestHex(bytes,bounded);
           if(!hash)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
-          pcb_netlist=shared.pcbNetlist(bytes.byteLength,hash);
+          if(performance.now()>=deadline)return stop('timeout');
+          if(a.state==='page' && first.document_type===1)
+            return shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash);
+          if(a.state==='board-candidate')
+            return {...a,pcb_netlist:shared.netlist('pcb_Net.getNetlist',bytes.byteLength,hash)};
         }
-        return performance.now()>=deadline?stop('timeout'):{...a,pcb_netlist};
+        if(a.state!=='board-candidate')return stop('invalid-export');
+        return performance.now()>=deadline?stop('timeout'):a;
       }
       const control=first.document_type===3 ? host.pcb_SelectControl : host.sch_SelectControl;
       if(typeof control?.getAllSelectedPrimitives!=='function') return stop('api-unavailable');
@@ -236,6 +262,7 @@ let active = false;
 export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe(host,timeoutMs,'context');
 export const probeOnlineContext=()=>menu('context');
 export const probeOnlineDigest=()=>menu('digest');
+export const probeOnlinePairedPage=()=>menu('page');
 export const probeOnlinePairedBoard=()=>menu('paired');
 export const probeOnlineBoard=()=>menu('board');
 export const probeOnlinePads=()=>menu('pads');
@@ -249,7 +276,7 @@ async function menu(mode:Mode) {
     let result = await observe(host,timeoutFor(mode),mode);
     // Local handoff. The receipt never contains raw host objects or exception text.
     let message=JSON.stringify(result, null, batch(mode)?0:2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
-    if(result.state==='board-candidate'){
+    if(result.state==='board-candidate'||result.state==='page-candidate'){
       try {
         if(new Blob([message]).size>1024*1024) result=stop('invalid-export');
       } catch { result=stop('host-error'); }
