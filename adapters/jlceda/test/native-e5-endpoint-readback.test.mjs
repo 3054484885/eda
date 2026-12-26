@@ -7,6 +7,63 @@ import {validateNativeE5PrimitiveIds,verifyNativeE5ReaderFrame,verifyNativeE5Job
 import {ENGINE_SHA256} from '../build/owned-host-probe.cjs';
 import {projectScopedMultiunitEndpoints} from '../build/scoped-multiunit-endpoints.js';
 import {E5_JOB_RUNNER_SHA256} from '../build/owned-e5-job-launcher.js';
+import {compareBatteryEndpoints} from '../build/native-e5-endpoint-readback.js';
+
+function batteryFixture(){
+  const board='1bfbe5b1d177788a',page='e187997236cb4f72b65467e1c5f6316f',pcb='f61d39bb179e4f0994d11938c0c3db5e';
+  const net={raw_name:'bus',endpoints:[]},projection={components:[],nets:[net]},source={components:[],correspondences:[]};
+  for(const [i,id] of ['e1599','e1651','outside'].entries()){
+    const selected=i<2,sch={document_uuid:page,atom_id:id},part={document_uuid:pcb,atom_id:'pcb'+i};
+    const pins=[],number_candidates=[],pad_net_declarations=[];
+    projection.components.push({selected,source:sch,primitive_id:id,unique_id:{value:id},designator:{value:id},
+      identity_state:'matched-identity',pin_coverage:'exact',footprint_state:'unknown',pins,
+      device_footprint:{value:'fp'},enet_component:{identity:{Footprint:'fp'}}});
+    source.components.push({board,source:part,pad_net_declarations});
+    source.correspondences.push({board,unique_id:id,state:'identity-candidate',schematic:[sch],pcb:[part],number_candidates,
+      comparisons:{device:'equal-source-claims',designator:'equal-source-claims',footprint:'unknown'}});
+    for(const number of ['1','2']){
+      const pin={atom_id:'pin'+number},pad={document_uuid:'fp',atom_id:'pad'+number},pointer='/'+id+'/'+number;
+      pins.push({source:pin,state:'matched-pin',number:{value:number},enet_pin:{net:'bus',pointer}});
+      net.endpoints.push({component_id:id,pin_id:number,source_pointer:pointer,membership:selected?'selected':'external-mapped-page-pin',
+        source_mapping:{component_source:sch,pin_source:pin,selected}});
+      const d={source:{document_uuid:pcb,atom_id:pointer},component_id:part.atom_id,local_pad_id:pad.atom_id,
+        pad_number:number,net_name:'bus',template_pad:pad,state:'exact-template-reference'};
+      pad_net_declarations.push(d);
+      number_candidates.push({number,state:'number-equality-candidate',pins:[pin],pads:[pad],net_declarations:[d]});
+    }
+  }
+  return {projection,source};
+}
+test('OpenBattery compares external as well as selected rows and requires the frozen selection',()=>{
+  const {projection,source}=batteryFixture();
+  const {comparison,components}=compareBatteryEndpoints(projection,source);
+  assert.equal(comparison.state,'equal-source-declarations');
+  assert.equal(comparison.endpoints.length,6);
+  assert.equal(components.flatMap(c=>c.rows).length,4);
+  assert.equal(comparison.physical_mapping,'not-verified');
+  projection.components[0].selected=false;
+  assert.throws(()=>compareBatteryEndpoints(projection,source),/selection/);
+});
+test('OpenBattery rejects missing, conflicting, ambiguous and reverse-only declarations',()=>{
+  for(const mutate of [
+    (p,s,g,row)=>row.pads.push(row.pads[0]),
+    (p,s,g,row)=>row.net_declarations[0].net_name='other',
+    (p,s,g,row)=>row.net_declarations[0].template_pad={atom_id:'wrong'},
+    (p,s,g,row)=>row.net_declarations[0].net_name='',
+    (p,s,g)=>s.correspondences.push(g),
+    (p,s,g)=>g.comparisons.device='unknown',
+    (p,s,g)=>g.board='other',
+    p=>p.components[2].device_footprint=null,
+    p=>p.nets[0].endpoints.pop(),
+    p=>p.nets[0].endpoints[4].source_mapping=null,
+    p=>p.nets[0].endpoints[4].source_pointer='wrong',
+    (p,s)=>s.components[2].pad_net_declarations.push({net_name:'bus',source:{atom_id:'extra'}}),
+  ]){
+    const {projection:p,source:s}=batteryFixture(),g=s.correspondences[2];
+    mutate(p,s,g,g.number_candidates[0]);
+    assert.equal(compareBatteryEndpoints(p,s).comparison.state,'incomplete-or-conflicting',String(mutate));
+  }
+});
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
 function frameFixture(){

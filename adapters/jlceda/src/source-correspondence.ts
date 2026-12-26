@@ -10,7 +10,7 @@ const object=(v:unknown):v is ObjectValue=>typeof v==='object'&&v!==null&&!Array
 const text=(v:unknown):v is string=>typeof v==='string'&&v.length>0;
 const active=(d:SourceDocument,type:string)=>d.atoms.filter(a=>!a.deleted&&a.type===type);
 
-function locator(binding:Binding,doc:SourceDocument,atom:SourceAtom,field?:string) {
+function locator(binding:Binding,doc:SourceDocument,atom:Pick<SourceAtom,'id'|'line'>,field?:string) {
   return {path:binding.path,sha256:binding.observation.source.sha256,document_uuid:doc.uuid,
     document_type:doc.doc_type,line:atom.line,atom_id:atom.id,...(field?{field}:{})};
 }
@@ -28,8 +28,7 @@ type ClaimResult=ReturnType<typeof claim>;
 function componentClaim(binding:Binding,doc:SourceDocument,component:Component,name:string) {
   const claims=atomClaim(binding,doc,component.attributes,name).claims;
   if(object(component.data?.attrs)&&Object.hasOwn(component.data.attrs,name)) {
-    const atom=doc.atoms.find(a=>a.id===component.id)!;
-    claims.push({value:component.data.attrs[name],source:locator(binding,doc,atom,'/attrs/'+name.replace(/~/g,'~0').replace(/\//g,'~1'))});
+    claims.push({value:component.data.attrs[name],source:locator(binding,doc,component,'/attrs/'+name.replace(/~/g,'~0').replace(/\//g,'~1'))});
   }
   return claim(claims); // No undocumented priority between ATTR and embedded attrs.
 }
@@ -83,10 +82,10 @@ function describeComponent(binding:Binding,doc:SourceDocument,component:Componen
     const pad=pads.pads.find(p=>p.atom.id===n.local_pad_id);
     const state=footprint.state!=='observed'?'unknown-footprint':!pad?'local-pad-not-found':
       pad.number.state!=='explicit'?'unknown-pad-number':pad.number.value!==n.pad_number?'pad-number-conflict':'exact-template-reference';
-    return {...n,source:locator(binding,doc,doc.atoms.find(a=>a.id===n.id)!,'/padNet'),template_pad:pad?.source??null,
+    return {...n,source:locator(binding,doc,n,'/padNet'),template_pad:pad?.source??null,
       state,assignment:n.net_name===''?'empty-declaration':'named-declaration'};
   });
-  return {source:locator(binding,doc,doc.atoms.find(a=>a.id===component.id)!),board:binding.board,
+  return {source:locator(binding,doc,component),board:binding.board,
     component,identifiers,symbol:{state:symbol.state,reference:symbol.reference},
     footprint:{state:footprint.state,reference:footprint.reference},
     device:{state:device.state,reference:device.reference,metadata:device.document?active(device.document,'META').map(a=>({source:locator(binding,device.document!,a),atom:a})):[]},

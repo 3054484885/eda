@@ -8,7 +8,16 @@
 
 另外核对 native Job raw stdout 与 parsed receipt、host receipt 摘要、run/PID/process creation、snapshot/root、reader project ID 与路径、engine、session/renderer/invocation 关联。将原始 renderer `frame.reply.json` 严格解析后，只允许 main process 对两件工件补入实际 SHA-256，再与 normalized payload 完整比较；分别复算文件/base64/bytes/digest。替换 ENET、跨 run 混配、漏改/伪改 frame 都拒绝。自洽伪造仍不构成认证，输出保留 `producer_authenticated=false`。
 
-从同一 sealed project 的实际字节调用现有 `observeProjectReadOnly`、`projectScopedMultiunitEndpoints`；不改旧 page-readonly loader。通过现有 `observeRa6e2PinLocatorCandidates` 对固定 RA6E2 语料做 source PIN/PAD/PAD_NET 声明候选，并逐 selected pin 比较 ENET net。该适配器仍要求其既有冻结 inventory；其它语料明确 unsupported，不假装通用 pin-map 解析器。
+从同一 sealed project 的实际字节调用 `observeProjectReadOnly`、`projectScopedMultiunitEndpoints`。RA6E2 保留原有冻结清单与多单元定位器。OpenBattery 1.9.3 仅接受冻结清单 SHA-256 `b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496` 与指定板、原理图、PCB 和 R1/LED1 两个实例。其他样本不支持。
+
+OpenBattery 的 `touched_net_comparison` 以板及唯一实例 ID 关联 SCH 和 PCB。沿每个 ENET 端点核对实例、引脚来源、同号唯一模板焊盘与 PAD_NET，反查触及网络上多出的 PCB 声明。外部端点只作参照，不归入模块。相等仍为来源声明候选。实例 Footprint 缺失时保留 unknown，单独对照设备 META 与网表声明，不推断继承。
+
+在仓库根加载项目环境、构建适配器后，可在原机只读重算本轮私有运行。该入口不会再次启动 EDA 或覆盖首次结果。
+
+```powershell
+. ./scripts/project-env.ps1
+node --input-type=module -e "import {resolve} from 'node:path';import {observeNativeE5EndpointReadback as read} from './adapters/jlceda/build/native-e5-endpoint-readback.js';const r=await read(resolve('.runtime/m41-a1-20261226/openbattery-e5'),['e1599','e1651']);console.log(r.pin_pad_net_candidates.summary,r.touched_net_comparison.state,r.blockers)"
+```
 
 输出保留全部选中脚、全部触及网络及所有外部端点，不接受调用方提供或删减边界。逐条记录 source PIN、footprint PAD、PCB PAD_NET、ENET locator、号码/名称/网络与比较状态；没有数据不能算相等、NC 或 0。另列所有 unresolved external endpoints、实例 Footprint/META 继承候选、未出现或未解释的 pinMap/pinSwap/pinSwapInfo，以及 immutable revision、设计全覆盖、物理 pin-pad 和 DRC blocker。
 

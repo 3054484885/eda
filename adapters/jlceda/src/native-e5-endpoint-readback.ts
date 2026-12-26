@@ -11,6 +11,7 @@ import {inventory} from './project-inventory.js';
 import {observeProjectReadOnly} from './source-project.js';
 import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
 import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
+import {observeCorrespondence} from './source-correspondence.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
 
@@ -113,8 +114,56 @@ export function verifyNativeE5JobSidecars(role:'writer'|'reader',launch:Json,pro
   return {state:'candidate-consistent',producer_authenticated:false,engineering_verified:false};
 }
 
+type Projection=ReturnType<typeof projectScopedMultiunitEndpoints>;
+type Correspondence=ReturnType<typeof observeCorrespondence>;
+const battery={digest:'b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496',
+  board:'1bfbe5b1d177788a',page:'e187997236cb4f72b65467e1c5f6316f',pcb:'f61d39bb179e4f0994d11938c0c3db5e'};
+const only=<T>(items:T[])=>items.length===1?items[0]:undefined;
+
+/** In-process observations only. Check both directions on the selected nets, including external endpoints. */
+export function compareBatteryEndpoints(projection:Projection,source:Pick<Correspondence,'components'|'correspondences'>) {
+  const selected=projection.components.filter(c=>c.selected);
+  requireThat(isDeepStrictEqual(selected.map(c=>c.primitive_id).sort(),['e1599','e1651'])&&
+    selected.every(c=>c.source.document_uuid===battery.page&&c.pins.length===2),'expected frozen OpenBattery selection');
+  const groups=source.correspondences.filter(g=>g.board===battery.board);
+  const used=new Set<string>();
+  const endpoints=projection.nets.flatMap(net=>net.endpoints.map(ep=>{
+    const c=only(projection.components.filter(c=>c.unique_id.value===ep.component_id));
+    const pin=c&&only(c.pins.filter(p=>p.number.value===ep.pin_id));
+    const g=only(groups.filter(g=>g.unique_id===ep.component_id)),pair=g&&only(g.number_candidates.filter(p=>p.number===ep.pin_id));
+    const pad=pair&&only(pair.pads),d=pair&&only(pair.net_declarations);
+    const linked=c&&pin&&g&&pad&&d&&pair&&ep.source_mapping&&net.raw_name.trim().length>0&&
+      c.identity_state==='matched-identity'&&c.pin_coverage==='exact'&&c.footprint_state!=='conflict'&&
+      c.source.document_uuid===battery.page&&c.selected===ep.source_mapping.selected&&
+      ep.membership===(c.selected?'selected':'external-mapped-page-pin')&&
+      isDeepStrictEqual(c.source,ep.source_mapping.component_source)&&isDeepStrictEqual(pin.source,ep.source_mapping.pin_source)&&
+      pin.state==='matched-pin'&&pin.enet_pin?.net===net.raw_name&&pin.enet_pin.pointer===ep.source_pointer&&
+      g.state==='identity-candidate'&&isDeepStrictEqual(only(g.schematic),c.source)&&only(g.pcb)?.document_uuid===battery.pcb&&
+      g.comparisons?.device==='equal-source-claims'&&g.comparisons.designator==='equal-source-claims'&&
+      g.comparisons.footprint!=='different-source-claims'&&pair.state==='number-equality-candidate'&&
+      isDeepStrictEqual(only(pair.pins),pin.source)&&c.device_footprint?.value===pad.document_uuid&&
+      c.enet_component?.identity.Footprint===pad.document_uuid&&isDeepStrictEqual(d.template_pad,pad)&&
+      d.state==='exact-template-reference'&&d.source.document_uuid===battery.pcb&&d.component_id===g.pcb[0]!.atom_id&&
+      d.local_pad_id===pad.atom_id&&d.pad_number===ep.pin_id&&d.net_name.trim().length>0;
+    if(linked)used.add(d.source.atom_id);
+    const row=linked?{number:ep.pin_id,schematic_instance:c.source,symbol_binding:{basis:'instance-symbol',instance_symbol_claim:c.symbol},
+      footprint_pad:pad,pcb_pad_net:{source:d.source,net_name:d.net_name}}:null;
+    return {net:net.raw_name,endpoint:ep,row,state:!row?'unresolved':row.pcb_pad_net.net_name===net.raw_name?'equal':'conflict'};
+  }));
+  const names=new Set(projection.nets.map(n=>n.raw_name));
+  const unmatched=source.components.filter(c=>c.board===battery.board&&c.source.document_uuid===battery.pcb)
+    .flatMap(c=>c.pad_net_declarations.filter(d=>names.has(d.net_name)&&!used.has(d.source.atom_id)).map(d=>d.source));
+  const components=selected.map(c=>({designator:c.designator.value,rows:endpoints.flatMap(e=>
+    e.row?.schematic_instance.atom_id===c.primitive_id?[e.row]:[])}));
+  const consistent=used.size===endpoints.length&&unmatched.length===0&&endpoints.every(e=>e.state==='equal')&&
+    selected.every(c=>c.pins.every(p=>only(endpoints.filter(e=>e.endpoint.membership==='selected'&&
+      e.endpoint.component_id===c.unique_id.value&&e.endpoint.pin_id===p.number.value))));
+  return {components,comparison:{endpoints,unmatched_pcb_declarations:unmatched,
+    state:consistent?'equal-source-declarations':'incomplete-or-conflicting',physical_mapping:'not-verified'}};
+}
+
 /** Every selected source pin is retained, including unmatched/ambiguous declarations. */
-export function compareNativeE5PinDeclarations(projection:ReturnType<typeof projectScopedMultiunitEndpoints>,locators:ReturnType<typeof observeRa6e2PinLocatorCandidates>) {
+export function compareNativeE5PinDeclarations(projection:Projection,locators:ReturnType<typeof observeRa6e2PinLocatorCandidates>|ReturnType<typeof compareBatteryEndpoints>) {
   const selected=projection.components.filter(component=>component.selected);
   const rows=selected.flatMap(component=>component.pins.map(pin=>{
     const candidates=locators.components.filter(item=>item.designator===component.designator.value)
@@ -180,7 +229,11 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
   const project=observeProjectReadOnly(seal.project_manifest,files),bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
   requireThat(bindings.length===1,'unique reader source page binding missing');
   const projection=projectScopedMultiunitEndpoints(bindings[0]!,enet,reader.project_uuid,ids);
-  const pinLocators=observeRa6e2PinLocatorCandidates(files),declarations=compareNativeE5PinDeclarations(projection,pinLocators);
+  const isBattery=seal.root_sha256===battery.digest;
+  if(isBattery)requireThat(reader.board_uuid===battery.board&&reader.page_uuid===battery.page&&ids.length===2&&
+    ids.includes('e1599')&&ids.includes('e1651'),'unexpected OpenBattery scope');
+  const observed=isBattery?compareBatteryEndpoints(projection,observeCorrespondence(project,'scoped-readonly')):null;
+  const declarations=compareNativeE5PinDeclarations(projection,observed??observeRa6e2PinLocatorCandidates(files));
   const doc=bindings[0]!.observation.documents.find(document=>document.uuid===reader.page_uuid)!;
   const controls=projection.components.filter(component=>component.selected).map(component=>{
     const atom=doc.atoms.find(atom=>!atom.deleted&&atom.type==='COMPONENT'&&atom.id===component.primitive_id)!;
@@ -194,6 +247,7 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
   const blockers=['source-export-revision-unverified','design-wide-coverage-unverified','physical-pin-pad-not-verified','pin-controls-meaning-unknown','drc-not-run'];
   if(declarations.summary.unresolved_external_endpoint_references)blockers.push('unresolved-external-source-endpoints');
+  if(observed&&observed.comparison.state!=='equal-source-declarations')blockers.push('touched-net-declaration-conflict-or-unknown');
   if(declarations.summary.footprint_inheritance_unverified)blockers.push('footprint-inheritance-not-verified');
   if(projection.coverage.selected_unresolved_primitive_count||declarations.summary.unmapped_selected_pin_rows||declarations.summary.conflicting_source_net_declarations)
     blockers.push('selected-pin-declaration-conflict-or-unknown');
@@ -203,7 +257,8 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
       saved_inventory_sha256:seal.inventory_sha256,selected_primitive_ids:ids,lifecycle_verification_scope:'existing-v2-candidate-consistency',
       file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))},
     lifecycle,artifact,projection,pin_pad_net_candidates:declarations,pin_controls:controls,blockers,
+    ...(observed?{touched_net_comparison:observed.comparison}:{}),
     limitations:['Exact source numbers and equal net declarations do not prove native pin mapping, copper continuity, design-wide coverage, or engineering correctness.',
-      'RA6E2 source adapter is frozen-fixture-specific; no target library or target EDA operation is authorized.',
+      (isBattery?'OpenBattery':'RA6E2')+' source adapter is frozen-fixture-specific; no target library or target EDA operation is authorized.',
       'Raw/normalized frames and local Job sidecars are consistency evidence, not independent producer authentication.']};
 }

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E5-OPENBATTERY",
+  "title": "OpenBattery 隔离保存、独立重开与边界网逐项回读",
+  "scope": "4.1.128 桌面副本的来源候选。A1 未通过，未进入 B。",
+  "work_completed": [
+    "在基线 b1c6f6a 使用已有 owned-e5-coordinator-cli。先前 T4.7 所述生产入口缺失不适用于此基线。写入进程仅保存隔离副本、等待持久化并关闭标签，退出后封存，再由另一进程重开读取。",
+    "为冻结清单接入 e1599 与 e1651。按板、Unique ID、图页、实例、符号脚、封装焊盘和 PCB 声明定位，双向比较触及网络，保留外部端点。",
+    "从本次 writer 和 reader 的 documents/LCEDA-Pro/example-projects 清除 10 份自动生成示例，逐个与历史 E5 样本比对 SHA-256。另清除两份 sessionData 下的 Cache、Code Cache、DawnGraphiteCache、DawnWebGPUCache、GPUCache 及 Service Worker 的 CacheStorage、ScriptCache。合计 258 文件 210968582 字节。保留私有运行 134 文件 23636715 字节及独立测试日志。"
+  ],
+  "problems": [
+    "ENET 工程标识随隔离路径切换。实例 Footprint 字段缺失。独立进程本身不能证明不可变修订。",
+    "LIMENGPC 主机名解析失败，未访问远端文件。"
+  ],
+  "solutions": [
+    "新旧 ENET 解析后双向对照顶层键，仅 projectId 有差异。分别核对 reader 路径与项目、页面和工件，不改动原始网表。保留 Footprint 继承未知。",
+    "使用现有视图记录的 id 和 line 构造来源定位，移除三处重复全表扫描。清理后重新执行只读观察，与清理前 JSON 深比较一致。"
+  ],
+  "validation": [
+    "写入 PID 9328 与读取 PID 30232 退出码均为 0，候选残留列表均为空。原工程 5 文件 3315362 字节，清单前后及封存摘要 b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496。",
+    "EPRO2 238750 字节 SHA-256 f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37。ENET 183034 字节 SHA-256 5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77。",
+    "页内 125 个组件图元，工程网表 61 个组件。R1 与 LED1 共 4 脚。内部 $1N106 有 2 个选中端点，+3V3 有 1 个选中及 23 个外部端点，LED1_NETWORK 有 1 个选中及 1 个外部端点。28 条同号网络声明一致，反查无多余 PCB 声明。RA6E2 回放仍为 69 条选中一致、83 个外部端点中 1 个未解。",
+    "Node 24.18，同一封存输入与 scoped-readonly，预热 5 次，11 组每组 10 次，单次组均值的中位数从 9.40339 ms 降至 2.05191 ms，约 4.58 倍。完整输出 JSON 摘要均为 3b00d2cdde03ae1436df8bf0f1c93c49dbd482c0e8d10976f47dff2c3fbe60d5。仅单机函数观测。",
+    "适配器集成回归 1328 通过，0 失败。Python 814 项中 811 通过、3 跳过。测试日志仅私有留存。"
+  ],
+  "remaining_limits": [
+    "生产者认证、修订权威、网表页范围、设计全覆盖、pinMap 与 pinSwap 语义、物理 pin-pad、目标库和 DRC 均未解决。没有目标写入、四层电源工程或异机验收。没有证明整体千倍加速、删除 99% 或全功能正常。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层来源用于保存文档与原子定位。Hardware Descriptions 用于区分声明和物理映射。依据 BEIR 的评测范围意识单列外部端点与未解项。本轮未调用模型或复现论文实验。"
+  ],
+  "next_goals": [
+    "从原机按 native-e5-endpoint-readback-v1 只读重算。优先补可独立核验的 host revision 与 ENET 覆盖见证，按 A1 重新判定。",
+    "恢复经验证的 LIMENGPC 主机别名后，仅拉取已发布提交并独立核对其运行和清理范围。"
+  ],
+  "evidence_refs": [
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/source-correspondence.ts",
+    "adapters/jlceda/test/native-e5-endpoint-readback.test.mjs",
+    ".runtime/m41-a1-20261226/openbattery-e5/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-e5/native-endpoint-readback.json",
+    ".runtime/m41-a1-20261226/python.log",
+    ".runtime/m41-a1-20261226/typescript.log"
+  ]
+}
