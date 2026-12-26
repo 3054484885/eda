@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "phase_id": "M4.1-N1-H2-DRAWING",
+  "status": "in_progress",
+  "title": "H2 关联系列图与 20 个模板孔的比例差异",
+  "scope": "M4.1 N1 来源核对，基线 085204f9406a6b2240a6f2c576a92b3fe74eed27。历史 E5 输入与 JLCPCB 公开目录附件。未修改软件行为或 PCB，A1 保持 blocked。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "work_completed": [
+    "从 [JLCPCB C50981](https://jlcpcb.com/partdetail/BOOMELE_Boom_PrecisionElec-2_54_120P/C50981) 的 Datasheet 入口获取浙江博穆精密电子有限公司一页系列图，标题栏为 2.54-1xNA-H2.5 和 -L11.2。只在 D 盘私有库保存一份原件与解析记录。",
+    "逐个检查 PCB2 的 H2 模板圆孔、相邻中心间距及首尾编号。图纸孔径与间距之比约 0.39370，工程原值之比 0.47244，保留为尺寸复核项。"
+  ],
+  "problems": [
+    "商城 PDF 直链和不完整附件地址返回 403。商品页英文型号为 2.54-1*20PStraight pin，先前商城为 2.54-1*20P。未确认它们与具体采购件及工程修订的对应关系。",
+    "图纸用 n 表示位数，未观察到引脚 1 方向、逐脚编号、明确的图号值和修订号。尺寸标注无法仅从抽取文本复核。"
+  ],
+  "solutions": [
+    "使用商品页提供的完整下载入口，两次取得相同 PDF 字节。仅记录稳定商品页、文件摘要、页及区域。原件标记 unverified，未将商品名称写入权威 MPN。",
+    "按整页渲染检查左下 P.C.B Layout。比较无量纲比例，避免擅自认定原始坐标单位。等间距假设下 47.244 ÷ 100 × 2.54 ≈ 1.20 mm，图上为直径 1.0 mm。保留差异，不自动改孔。"
+  ],
+  "validation": [
+    "PDF 226007 字节，SHA-256 2ca0710c19e7b1a11c0062278895f29943cd72797456b1710cee49589bd29c0a，原件记录 0ef4e7a6a790cb7d5f35960207c224d254c5839f20883a368f6671b4845c110f，结构记录 808845ad96ca283b55fe7ffe652dce434c49eda3ffe3ac2e1e33bb22bd271e00。",
+    "物理页 1，原旋转 270 度，未旋转 PDF 点坐标。文本块从 0 起，块 7 标题栏、块 10 注释“n为产品PIN位数”、块 1 布局标题。布局图约在 [71,99,183,400]，目视标注 2.54、(n−1)×2.54±0.1、直径 1.0，单位 mm。图中省略部分针位，不按画出的孔数计数。",
+    "历史 ENET SHA-256 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03，沿 gge7 的 Footprint 查 PCB2.epcb2，SHA-256 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3。第 1366–1385 行 20/20 个 PAD 依次为 20 到 1，中心 X 从 950 每次减 100 至 −950，Y 均为 0。hole 为 ROUND，宽高均 47.244。1 号 e25 的 defaultPad 为 RECT，其余为 ELLIPSE。",
+    "kb index 4869 块，evidence_base 1.8.0 index 10766 个单元，doctor 核对 700 条记录无错误，缓存及全量校验通过。corpus_id 743cf4ceae305db5c3cae28dbc34232fe768a453e5f9774c22e48bcd1b50fc17，日志 SHA-256 7a461f6a273bf918681de341b212d0dfa9ccb7099bd2a5a7167850c1402119a8。无向量模型。",
+    "在已有私有库运行 python scripts/evidence_base.py --root \"D:\\eda agent\\knowledge\" search \"2.54-1xNA-H2.5\" --filter document_type=mechanical-drawing --limit 1 命中第 1 页 p1-table0。定位后仍需回看整页。核对存储对象后删除临时原件、检查图及导入元数据共 319893 字节，余 0。"
+  ],
+  "remaining_limits": [
+    "系列图与商品关联不能证明工程实际装配、具体料号、针序、模板方向、成品孔或钻孔工艺要求。工程 1 号方焊盘仅为模板声明。不能据此判定装配失败或 DFM 通过。",
+    "只做公开资料和本机历史数据核对。未在 LIMENGPC 执行，未做新宿主运行、人工签核或工程写入。未发布原件、临时附件链接、私有工程和原始日志。"
+  ],
+  "research_basis": [
+    "E01 参照 PDF Hardware Descriptions 分开处理文本和图形。E06 参照 DocEDA 将图纸、商品、工程实例与模板按出处分层。尺寸目视核对和固定数据断言不代表通用识别能力或模型准确率。"
+  ],
+  "next_goals": [
+    "核对与实际订购后缀绑定的图纸修订、1 脚定义和孔径工艺要求。在来源和同修订证据补齐前保留 A1 阻断。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N1-SELECTED-CLAIMS.json",
+    "docs/progress/2026-12-27-M4.1-N1-ORDER-IDENTITY.json",
+    "scripts/kb.py",
+    "scripts/evidence_base.py",
+    ".runtime/m41-h2-index.log",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/reader/input/project/pcb/PCB2.epcb2"
+  ]
+}
