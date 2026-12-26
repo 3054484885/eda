@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.4.0';
+export const version = '0.5.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -9,7 +9,7 @@ export function context(project: unknown, page: unknown, tab: unknown) {
   return {project_id,page_id,tab_id:tab as string,document_type:1 as const};
 }
 
-function field(value:unknown, empty=false) {
+export function field(value:unknown, empty=false) {
   if(typeof value!=='string' || value.length>128 || (!empty && !value.trim()) ||
     /[\p{Cc}\p{Cs}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(value)) throw Error('Invalid text');
   return value;
@@ -52,15 +52,42 @@ export function candidate(scope:NonNullable<ReturnType<typeof context>>, part:Re
   const result={...header(),state:'pins-candidate',reason:null,context:scope,component:part} as const;
   return bindings ? {...result,state:'bindings-candidate',bindings} as const : result;
 }
+export function pcbContext(project:unknown, pcb:unknown, tab:unknown) {
+  const view=context(project,pcb,tab);
+  return view && {project_id:view.project_id,pcb_id:view.page_id,tab_id:view.tab_id,document_type:3 as const};
+}
+export function pcbComponent(raw:unknown) {
+  const c=object(raw), rows=c.pads, parent_id=field(c.primitive_id);
+  if(!Array.isArray(rows) || !rows.length || rows.length>maxPins) throw Error('Invalid pad count');
+  const seen=new Set([parent_id]);
+  const pads=Array.from(rows,row=>{
+    const p=object(row), primitive_id=field(p.primitive_id);
+    if(seen.has(primitive_id) || p.parent_id!==parent_id) throw Error('Invalid pad identity');
+    seen.add(primitive_id);
+    return {primitive_id,parent_id,number:field(p.number),net:p.net===null?null:field(p.net,p.net==='')};
+  }).sort((a,b)=>a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
+  return {primitive_id:parent_id,unique_id:field(c.unique_id),designator:field(c.designator),pads};
+}
+export function padsCandidate(scope:NonNullable<ReturnType<typeof pcbContext>>, part:ReturnType<typeof pcbComponent>,
+  bindings:Pick<Bindings,'device'|'footprint'>) {
+  return {...header(),state:'pads-candidate',reason:null,context:scope,component:part,bindings,physical_mapping:'not-run'} as const;
+}
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context);
+  if(value.state==='pads-candidate'){
+    const pcb=pcbContext(scope.project_id,scope.pcb_id,scope.tab_id), b=object(value.bindings);
+    if(!pcb) throw Error('Invalid PCB context');
+    return padsCandidate(pcb,pcbComponent(value.component),{device:binding(b.device),footprint:binding(b.footprint)});
+  }
   const view=context(scope.project_id,scope.page_id,scope.tab_id);
   if(!view) throw Error('Invalid context');
   const part=component(value.component);
   if(value.state==='bindings-candidate'){
     const b=object(value.bindings);
-    return candidate(view,part,{device:binding(b.device),symbol:binding(b.symbol),footprint:binding(b.footprint)});
+    const result=candidate(view,part,{device:binding(b.device),symbol:binding(b.symbol),footprint:binding(b.footprint)});
+    return value.extension_version==='0.4.0' ? {...result,extension_version:'0.4.0'} as const : result;
   }
   const pins=candidate(view,part);
+  if(value.extension_version==='0.4.0') return {...pins,extension_version:'0.4.0'} as const;
   return value.extension_version==='0.3.0' ? {...pins,extension_version:'0.3.0'} as const : pins;
 }

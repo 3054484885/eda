@@ -30,7 +30,8 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
   return {api:globals.edaEsbuildExportName,host,messages,reads:()=>reads};
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
-  assert.deepEqual(Object.keys(manifest.headerMenus),['schematic']);
+  assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
+  assert.equal(manifest.version,'0.5.0');
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -155,7 +156,6 @@ test('third menu samples one instance twice, keeps distinct primitives and three
   const {api,host,messages,reads,selections}=selected(i=>[part(i===1?[...pins].reverse():pins)]);
   let exports=0;
   host.sys_FileManager.getProjectFile=host.sys_FileSystem.saveFile=()=>exports++;
-  assert.equal(manifest.version,'0.4.0');
   const entry=manifest.headerMenus.schematic[0].menuItems[2].registerFn;
   assert.equal(entry,'probeOnlinePins');
   assert.equal(selections(),0);
@@ -226,6 +226,7 @@ test('pins share the menu lock and never read a desktop selection',async()=>{
   assert.equal(desktop.selections(),0);
   const {api,selections}=selected(()=>[part()]);
   const pending=api.probeOnlinePins();
+  assert.equal((await api.probeOnlinePads()).reason,'busy');
   assert.equal((await api.probeOnlineBindings()).reason,'busy');
   assert.equal((await api.probeOnlineDigest()).reason,'busy');
   assert.equal((await api.probeOnlineContext()).reason,'busy');
@@ -268,6 +269,7 @@ test('fourth menu reports scoped library references and exact UUID differences w
     {device:'equal-uuid',symbol:'unknown',footprint:'different-uuid'});
   assert.doesNotMatch(result.stdout,/lib-1|dev-1|fp-1|uid-1|时钟/);
   assert.equal(checkReceipt(fx.messages[0]).status,0);
+  assert.equal(checkReceipt(JSON.stringify({...receipt,extension_version:'0.4.0'})).status,0);
   for(const bad of [{extension_version:'0.3.0'},{bindings:undefined},{state:'pins-candidate'},
     {bindings:{...receipt.bindings,extra:true}},{bindings:{...receipt.bindings,device:{uuid:'dev-1'}}}]){
     assert.equal(checkReceipt(JSON.stringify({...receipt,...bad})).status,1);
@@ -304,10 +306,12 @@ test('missing APIs, invalid references and second-sample changes discard all bin
 test('package dialog roundtrips exact pin text through the offline checker without leaking values',async()=>{
   const fx=selected(()=>[part([pin('a','01','<&>时钟'),pin('b','01','',false),pin('c','1','NC',true)])]);
   const receipt=await fx.api.probeOnlinePins();
-  const legacy={...receipt,extension_version:'0.3.0'};
-  const old=checkReceipt(JSON.stringify(legacy));
-  assert.equal(old.status,0,old.stderr);
-  assert.equal(JSON.parse(old.stdout).canonical_sha256,createHash('sha256').update(JSON.stringify(legacy)).digest('hex'));
+  for(const extension_version of ['0.3.0','0.4.0']){
+    const legacy=JSON.stringify({...receipt,extension_version});
+    const old=checkReceipt(legacy);
+    assert.equal(old.status,0,old.stderr);
+    assert.equal(JSON.parse(old.stdout).canonical_sha256,createHash('sha256').update(legacy).digest('hex'));
+  }
   assert.doesNotMatch(fx.messages[0],/[<>&]/);
   const run=checkReceipt(fx.messages[0]);
   assert.equal(run.status,0,run.stderr);
@@ -354,4 +358,131 @@ test('offline checker accepts the largest escaped dialog',async()=>{
   await fx.api.probeOnlinePins();
   assert.ok(Buffer.byteLength(fx.messages[0])>512*1024);
   assert.equal(checkReceipt(fx.messages[0]).status,0);
+});
+
+function pad(id='pad-1',number='01',net=undefined){
+  return {getState_PrimitiveType:()=>'ComponentPad',getState_ParentComponentPrimitiveId:()=>'part-1',
+    getState_PrimitiveId:()=>id,getState_PadNumber:()=>number,getState_Net:()=>net,extra:'private detail'};
+}
+function pcbPart(pads=[pad()]){
+  const {getState_PrimitiveId,getState_UniqueId,getState_Designator,getState_Component,getState_Footprint}=linkedPart();
+  return {getState_PrimitiveId,getState_UniqueId,getState_Designator,getState_Component,getState_Footprint,
+    getState_PrimitiveType:()=>'Component',getAllPins:async()=>pads,extra:'private detail'};
+}
+function pcbSelected(sample=()=>[pcbPart()],options){
+  const fx=fixture(options), doc=fx.host.dmt_SelectControl.getCurrentDocumentInfo;
+  let selections=0,boards=0;
+  fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>({...doc(),documentType:3});
+  fx.host.dmt_Pcb={getCurrentPcbInfo:async()=>{boards++;return {uuid:'page-1',itemType:'PCB',parentProjectUuid:'cloud-1'};}};
+  let current;
+  fx.host.pcb_SelectControl={getAllSelectedPrimitives:async()=>{
+    const selected=sample(++selections);
+    current=selected[0];
+    return selected.map(({getState_PrimitiveType,getState_PrimitiveId})=>({getState_PrimitiveType,getState_PrimitiveId}));
+  }};
+  fx.host.pcb_PrimitiveComponent={get:async id=>id===current.getState_PrimitiveId()?current:undefined};
+  return {...fx,selections:()=>selections,boards:()=>boards};
+}
+async function rejectPads({api,messages}){
+  const result=await api.probeOnlinePads();
+  assert.equal(result.state,'incomplete');
+  assert.equal(result.context,null);
+  assert.equal(result.component,undefined);
+  assert.equal(result.bindings,undefined);
+  assert.doesNotMatch(JSON.stringify([result,messages]),/private detail|cloud-1|uid-1|pad-1|lib-1|fp-1/);
+}
+test('PCB menu checks the board three times and preserves pad identity, repeated numbers and exact net states',async()=>{
+  const entry=manifest.headerMenus.pcb[0].menuItems[0].registerFn;
+  assert.equal(entry,'probeOnlinePads');
+  const pads=[pad(),pad('pad-2','01',''),pad('pad-3','1','时钟<&>')];
+  const fx=pcbSelected(i=>[pcbPart(i===1?[...pads].reverse():pads)]);
+  let writes=0;
+  fx.host.sys_FileManager.getProjectFile=fx.host.sys_FileSystem.saveFile=()=>writes++;
+  assert.equal(fx.selections(),0);
+  const result=await fx.api[entry]();
+  assert.equal(writes,0);
+  assert.equal(fx.reads(),3);
+  assert.equal(fx.boards(),3);
+  assert.equal(fx.selections(),2);
+  assert.equal(result.state,'pads-candidate');
+  assert.equal(result.extension_version,manifest.version);
+  assert.equal(result.context.pcb_id,'page-1');
+  assert.equal(result.context.document_type,3);
+  assert.equal(result.design_write,'not-run');
+  assert.equal(result.project_export,'not-checked');
+  assert.equal(result.engineering_verified,false);
+  assert.equal(result.revision_authority,'unknown');
+  assert.equal(fx.messages.length,1);
+  assert.doesNotMatch(fx.messages[0],/private detail|account|[<>&]/);
+  const receipt=JSON.parse(fx.messages[0]);
+  assert.deepEqual(receipt,JSON.parse(JSON.stringify(result)));
+  assert.deepEqual(receipt.bindings,{device:{library_uuid:'lib-1',uuid:'dev-1',name:'D<&>'},
+    footprint:{library_uuid:'lib-2',uuid:'fp-1',name:null}});
+  assert.deepEqual(receipt.component,{primitive_id:'part-1',unique_id:'uid-1',designator:'U6',pads:[
+    {primitive_id:'pad-1',parent_id:'part-1',number:'01',net:null},
+    {primitive_id:'pad-2',parent_id:'part-1',number:'01',net:''},
+    {primitive_id:'pad-3',parent_id:'part-1',number:'1',net:'时钟<&>'}]});
+});
+test('PCB menu rejects invalid pad count, owner, primitive type, ID and fields without partial data',async()=>{
+  const rows=Array.from({length:256},(_,i)=>pad('p'+i));
+  assert.equal((await pcbSelected(()=>[pcbPart(rows)]).api.probeOnlinePads()).component.pads.length,256);
+  for(const pads of [[],[...rows,pad()],[pad(),pad('pad-1','02')],[pad('p','')],[pad('p','1',false)],
+    [{...pad(),getState_ParentComponentPrimitiveId:()=>'part-2'}],[{...pad(),getState_PrimitiveType:()=>'Pad'}]]){
+    await rejectPads(pcbSelected(()=>[pcbPart(pads)]));
+  }
+});
+test('PCB menu requires one component and stops on unavailable, failed or expired host reads',async()=>{
+  for(const row of [[],[pcbPart(),pcbPart()],[{...pcbPart(),getState_PrimitiveType:()=>'Pad'}],
+    [{...pcbPart(),getAllPins:async()=>{throw Error('private detail')}}]]){
+    await rejectPads(pcbSelected(()=>row));
+  }
+  for(const key of ['dmt_Pcb','pcb_SelectControl','pcb_PrimitiveComponent']){
+    const fx=pcbSelected();
+    delete fx.host[key];
+    await rejectPads(fx);
+    assert.equal(fx.selections(),0);
+  }
+  let now=0;
+  const late=pcbSelected(()=>[{...pcbPart(),getAllPins:async()=>{now=5001;return [pad()];}}],{clock:{now:()=>now}});
+  await rejectPads(late);
+  assert.equal(JSON.parse(late.messages[0]).reason,'timeout');
+  assert.equal(late.selections(),1);
+});
+test('PCB menu discards changed selections, pad numbers, net states and footprint references',async()=>{
+  for(const row of [[],[pcbPart([pad('pad-1','01','')])],[pcbPart([pad('pad-1','1')])],
+    [{...pcbPart(),getState_Footprint:()=>({libraryUuid:'lib-2',uuid:'fp-2'})}]]){
+    await rejectPads(pcbSelected(i=>i===1?[pcbPart()]:row));
+  }
+});
+test('PCB selection requires a matching project and board through the final sample',async()=>{
+  for(const change of [{uuid:'page-2'},{parentProjectUuid:'other'},{itemType:'SCH'}]){
+    const fx=pcbSelected(), info=fx.host.dmt_Pcb.getCurrentPcbInfo;
+    fx.host.dmt_Pcb.getCurrentPcbInfo=async()=>({...await info(),...change});
+    await rejectPads(fx);
+    assert.equal(fx.selections(),0);
+  }
+  const mid=pcbSelected(undefined,{moved:true});
+  await rejectPads(mid);
+  assert.equal(mid.selections(),1);
+  const end=pcbSelected(), doc=end.host.dmt_SelectControl.getCurrentDocumentInfo;
+  end.host.dmt_SelectControl.getCurrentDocumentInfo=()=>({...doc(),tabId:end.selections()===2?'tab-2':'tab-1'});
+  await rejectPads(end);
+  assert.equal(end.selections(),2);
+});
+
+test('PCB component lookup requires the exact selected primitive and type on both reads',async()=>{
+  for(const result of [undefined,{...pcbPart(),getState_PrimitiveId:()=>'wrong'},
+    {...pcbPart(),getState_PrimitiveType:()=>'Pad'}]){
+    const fx=pcbSelected();
+    fx.host.pcb_PrimitiveComponent.get=async()=>fx.selections()===1?pcbPart():result;
+    await rejectPads(fx);
+    assert.equal(fx.selections(),2);
+  }
+});
+test('schematic commands do not touch unavailable PCB namespaces',async()=>{
+  const fx=selected(()=>[linkedPart()]);
+  for(const key of ['dmt_Pcb','pcb_SelectControl','pcb_PrimitiveComponent'])
+    Object.defineProperty(fx.host,key,{get(){throw Error('PCB unavailable');}});
+  assert.equal((await fx.api.probeOnlineBindings()).state,'bindings-candidate');
+  assert.equal((await fx.api.probeOnlineContext()).state,'context-candidate');
 });

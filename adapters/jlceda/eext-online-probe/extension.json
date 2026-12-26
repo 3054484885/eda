@@ -2,8 +2,8 @@
   "name": "eda-online-context-probe",
   "uuid": "8a932706f1e74ba38d94bbdb8f67ac05",
   "displayName": "AI 在线上下文核对",
-  "description": "只读核对当前浏览器原理图与工程身份。",
-  "version": "0.4.0",
+  "description": "只读核对浏览器中的工程、原理图引脚和 PCB 焊盘。",
+  "version": "0.5.0",
   "publisher": "EDA Project",
   "engines": {
     "eda": "~3.2.0"
@@ -38,6 +38,19 @@
             "id": "edaProbeOnlineBindings",
             "title": "核对器件、符号、封装与引脚（只读）",
             "registerFn": "probeOnlineBindings"
+          }
+        ]
+      }
+    ],
+    "pcb": [
+      {
+        "id": "edaOnlinePcbContext",
+        "title": "AI 在线上下文",
+        "menuItems": [
+          {
+            "id": "edaProbeOnlinePads",
+            "title": "核对选中器件焊盘与网名（只读）",
+            "registerFn": "probeOnlinePads"
           }
         ]
       }
