@@ -31,7 +31,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.8.0');
+  assert.equal(manifest.version,'0.9.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,5);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,3);
   assert.deepEqual(manifest.activationEvents,{});
@@ -729,7 +729,97 @@ test('page digest pairs logical components once, keeping each unit and unresolve
   assert.equal(check(receipt,enet,'--require-pcb-enet').status,1);
   const board=boardFixture();
   board.host.pcb_Net={getNetlist:()=>pcbText};
-  const legacy={...await board.api.probeOnlinePairedBoard(),extension_version:'0.7.0'};
+  const {board_link,...prior}=await board.api.probeOnlinePairedBoard();
+  const legacy={...prior,extension_version:'0.7.0'};
   assert.equal(check(legacy,pcbText).status,1);
   assert.equal(check(legacy,pcbText,'--require-pcb-enet').status,0);
+});
+
+function boardTree(){
+  const parentProjectUuid='cloud-1';
+  function board(name,uuid,ids,pcb){
+    return {itemType:'Board',name,parentProjectUuid,
+      schematic:{itemType:'Schematic',uuid,parentProjectUuid,parentBoardName:name,
+        page:ids.map(id=>({itemType:'Schematic Page',uuid:id,parentSchematicUuid:uuid,titleBlockData:'private detail'}))},
+      pcb:{itemType:'PCB',uuid:pcb,parentProjectUuid,parentBoardName:name}};
+  }
+  return {itemType:'Project',uuid:parentProjectUuid,data:[
+    board('BoardMain','sch',['page-2','page-1'],'pcb'),
+    {...board('BoardOther','other',['extra'],'other-pcb'),uuid:'board-id'},
+    {itemType:'Panel',uuid:'panel',parentProjectUuid},
+    {itemType:'PCB',uuid:'loose',parentProjectUuid,parentBoardName:''}]};
+}
+function withTree(pcb,read){
+  const fx=pcb?boardFixture():pageFixture();
+  let count=0;
+  fx.host.dmt_Project.getCurrentProjectInfo=()=>read(++count);
+  if(pcb){
+    fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>({parentProjectUuid:'cloud-1',documentType:3,uuid:pcb,tabId:'tab'});
+    fx.host.dmt_Pcb.getCurrentPcbInfo=()=>({itemType:'PCB',parentProjectUuid:'cloud-1',uuid:pcb});
+    fx.host.pcb_Net={getNetlist:()=>pcbText};
+  }
+  return {...fx,run:pcb?fx.api.probeOnlinePairedBoard:fx.api.probeOnlinePairedPage,count:()=>count};
+}
+test('paired menus sample only the active board link and produce a strict CLI pair',async()=>{
+  const data={};
+  for(const pcb of [null,'pcb']){
+    const fx=withTree(pcb,i=>{
+      const tree=boardTree();
+      if(i%2){tree.data[0].schematic.page.reverse();tree.data.reverse();}
+      return tree;
+    });
+    const result=await fx.run();
+    assert.equal(fx.count(),5);
+    const receipt=JSON.parse(fx.messages[0]);
+    assert.deepEqual(receipt.board_link,{board_name:'BoardMain',board_id:null,schematic_id:'sch',
+      pcb_id:'pcb',page_ids:['page-1','page-2']});
+    assert.doesNotMatch(fx.messages[0],/BoardOther|loose|private detail|titleBlockData|other-pcb/);
+    assert.equal(result.extension_version,'0.9.0');
+    data[pcb?'board':'page']=receipt;
+  }
+  const run=board=>checkReceipt(JSON.stringify({...data,board,schematic_enet:pcbText,pcb_enet:pcbText}),'--require-page-board-enets');
+  const ok=run(data.board);
+  assert.equal(ok.status,0,ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).board_link,'matching-observations');
+  assert.doesNotMatch(ok.stdout,/BoardMain|page-2|cloud-1/);
+  for(const value of [undefined,null]){
+    const tree=boardTree();
+    tree.data[1].pcb=value;
+    assert.equal((await withTree(null,()=>tree).run()).board_link.pcb_id,'pcb');
+    tree.data[0].pcb=value;
+    assert.equal((await withTree(null,()=>tree).run()).board_link,null);
+  }
+  const other=await withTree('other-pcb',boardTree).run();
+  assert.equal(other.board_link.board_id,'board-id');
+  assert.equal(run(other).status,1);
+  const loose=await withTree('loose',boardTree).run();
+  assert.equal(loose.board_link,null);
+  assert.equal(checkReceipt(JSON.stringify(loose)).status,0);
+  assert.equal(run(loose).status,1);
+});
+test('paired menus reject duplicate, invalid or changing tree observations without releasing a partial batch',async()=>{
+  for(const pcb of [null,'pcb']){
+    for(const mutate of [
+      ([a,b])=>{b.name=a.name;b.schematic.parentBoardName=b.pcb.parentBoardName=a.name;},
+      ([a,b])=>{b.pcb.uuid=a.pcb.uuid;},([a,b])=>{b.schematic.page[0].uuid='page-1';},
+      ([a,b])=>{a.uuid=b.uuid;},([a])=>{a.parentProjectUuid='other';},
+      ([a])=>{delete a.schematic.page[0].parentSchematicUuid;},([a])=>{a.pcb.parentBoardName='';},
+      ([a])=>{a.schematic.parentBoardName='other';},([a])=>{a.schematic.page=[];},
+      ([a])=>{a.schematic.page.length=4097;},([a])=>{a.uuid='added';},
+      ([a])=>{a.schematic.page[0].uuid='changed';},rows=>{rows.length=0;}
+    ]){
+      const tree=boardTree();
+      const fx=withTree(pcb,i=>{if(i===5)mutate(tree.data);return tree;});
+      assert.equal((await fx.run()).state,'incomplete');
+      assert.doesNotMatch(fx.messages[0],/BoardMain|page-1|cloud-1|board_link|items/);
+    }
+    for(const at of [1,2,3,4,5]){
+      const fx=withTree(pcb,i=>i===at?{uuid:'cloud-1'}:boardTree());
+      assert.equal((await fx.run()).state,'incomplete');
+    }
+  }
+  const fx=withTree('pcb',boardTree);
+  const get=fx.host.dmt_Pcb.getCurrentPcbInfo;
+  fx.host.dmt_Pcb.getCurrentPcbInfo=()=>({...get(),parentBoardName:'BoardOther'});
+  assert.equal((await fx.run()).state,'incomplete');
 });

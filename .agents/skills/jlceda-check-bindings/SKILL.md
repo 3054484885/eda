@@ -24,7 +24,7 @@ metadata:
 
 ## 跨图页与 PCB
 
-使用 0.8.0 的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。回执缺少图页与 PCB 唯一归属证据，同板和共同修订都保留未知。
+使用同版 0.9.0 的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。核对 board_link 为 matching-observations。任一侧为空时只做单侧诊断，回到工程树检查图页和 PCB 的父级。旧 0.8.0 仅复算历史候选，缺少归属核对。树观察相符也不能认证同板或共同修订。
 
 ## 选做，核对 RA6E2 的 QFN48 手册
 

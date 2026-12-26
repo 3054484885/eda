@@ -3,7 +3,7 @@
   "uuid": "8a932706f1e74ba38d94bbdb8f67ac05",
   "displayName": "AI 在线上下文核对",
   "description": "只读核对浏览器中的工程、原理图引脚和 PCB 焊盘。",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "EDA Project",
   "engines": {
     "eda": "~3.2.0"

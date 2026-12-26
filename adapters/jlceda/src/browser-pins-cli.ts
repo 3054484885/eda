@@ -185,6 +185,9 @@ function comparePageBoard(input:Record<string,unknown>,strict:boolean){
   const page=checkedReceipt(input.page),board=checkedReceipt(input.board);
   if(page.state!=='page-candidate'||board.state!=='board-candidate'||page.extension_version!==board.extension_version||
     !('pcb_netlist' in board && board.pcb_netlist)||page.context.project_id!==board.context.project_id)throw Error();
+  const linked='board_link' in page;
+  if(linked && (!page.board_link || !('board_link' in board) || !isDeepStrictEqual(page.board_link,board.board_link)))
+    throw Error();
   const timesKnown=page.project_modified_at!==null && board.project_modified_at!==null;
   if(timesKnown && page.project_modified_at!==board.project_modified_at)throw Error();
 
@@ -259,6 +262,7 @@ function comparePageBoard(input:Record<string,unknown>,strict:boolean){
     matched.push({board_index,units,extra_pad_indices:pads.flatMap((p,i)=>byNumber.has(p.number)?[i]:[])});
   }
   return {schema_version:1,state:'candidate-checked',scope:'current-page-to-pcb-number-candidates',
+    ...(linked?{board_link:'matching-observations'}:{}),
     page_sha256:canonical(page),board_sha256:canonical(board),modified_at:timesKnown?'equal':'unknown',
     enets_checked:strict,membership:projected,page_comparison,board_comparison,page_only,board_only,matched,
     host_authenticated:false,same_project:'unknown',same_board:'unknown',common_revision:'unknown',

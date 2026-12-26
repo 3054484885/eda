@@ -125,7 +125,7 @@ test('offline board limits are inclusive and never drop overflow',()=>{
 const strict='--require-pcb-enet';
 const original=JSON.stringify({...JSON.parse(sourceWith('two','U6')),projectId:'project'});
 function stamped(text,patch={}){
-  return {...board,pcb_netlist:{api:'pcb_Net.getNetlist',format:'JLCEDA',bytes:Buffer.byteLength(text),
+  return {...board,board_link:null,pcb_netlist:{api:'pcb_Net.getNetlist',format:'JLCEDA',bytes:Buffer.byteLength(text),
     sha256:createHash('sha256').update(text).digest('hex'),samples:2,...patch}};
 }
 test('strict PCB requires a bound board and preserves old unbound reads without a downgrade',()=>{

@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.8.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 7613 字节，SHA-256 为 `a9dc7886a3ba067cbb67935dff780251523fa52e5cd3512db55f0d741277c39a`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.9.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 8570 字节，SHA-256 为 `92f132acd5e8a83f5520163e713cc127c1bf80daeec2ae4ba1878b21dd2bf600`。
 
 1. 「核对当前工程与图页」只读取两组身份并分别报告读取工程、保存文件两个接口的可见性。兼容字段 project_export 仍表示两个接口同时可见。
 2. 「读取工程摘要（仅内存）」调用一次 getProjectFile 请求 EPRO2，可能需要下载工程权限。仅对 1 字节至 16 MiB 的 Blob 计算 SHA-256。无需 saveFile，不下载、不转发工程、不修改设计。原理图、项目、标签或浏览器身份变化时丢弃结果。30 秒截止只限制等待，不能取消已发出的宿主请求。对话框中的 digest-candidate 仅表示返回字节的摘要，没有解析文件内容。
@@ -54,7 +54,11 @@ PCB 回执同样使用这两条命令。按器件 UID、位号和原编号对照
 
 ## 联合核对当前页与 PCB
 
-用现有 0.8.0 的两个网表摘要菜单，分别保留原理图和 PCB 的完整 JSON。无需更新扩展。在上面的 PowerShell 7 环境中运行，先将路径改为本地私有文件。不要把 JSON 先转成对象再写回，以免吞掉重复键。
+使用同一版 0.9.0 的两个网表摘要菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
+
+每次读取当前工程时，扩展核对工程树中的父子关系和唯一性。五次采样的当前板归属必须稳定，允许枚举顺序不同。仅保留当前板名、可选板 ID、原理图 ID、PCB ID 和排序后的图页 ID 列表。宿主未给出板 ID 时保留 null。板名重复、标识重复、父级错误、无法识别的树结构或超限时返回 incomplete。工程树顶层最多 4096 条，全树最多 4096 个工程下属 ID。未返回 data、未找到归属或板未建 PCB 时，单侧可核对，board_link 为 null，禁止联合。
+
+在上面的 PowerShell 7 环境中运行，先将路径改为本地私有文件。不要把 JSON 先转成对象再写回，以免吞掉重复键。
 
 ```powershell
 $page = Get-Content -Raw -Encoding utf8 -LiteralPath 'D:\private\page.json'
@@ -74,7 +78,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。工程可以有多块板，0.8.0 无法证明页和 PCB 归属同一板，`same_board` 和 `common_revision` 始终为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。两种版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 

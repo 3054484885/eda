@@ -118,6 +118,47 @@ async function digestHex(bytes:ArrayBuffer,bounded:Bounded){
   if(!(hash instanceof ArrayBuffer)||hash.byteLength!==32)return null;
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
+// Snapshot only tree identities before the next await. Host objects may be reused in place.
+function snapshotLinks(info:Record<string,unknown>,project:string) {
+  const data=info.data, links=new Map<string,NonNullable<ReturnType<typeof shared.boardLink>>>();
+  if(data===undefined) return links;
+  if(info.itemType!=='Project'||!Array.isArray(data)||data.length>shared.maxTreeEntries) throw Error('Invalid project');
+  const names=new Set<string>(), ids=new Set([project]);
+  function unique(value:unknown){
+    const key=shared.treeId(value);
+    if(ids.has(key)||ids.size>shared.maxTreeEntries) throw Error('Ambiguous tree');
+    ids.add(key);
+    return key;
+  }
+  for(const row of data){
+    const b=record(row);
+    if(!b||b.parentProjectUuid!==project) throw Error('Invalid project parent');
+    if(b.itemType==='Panel'||(b.itemType==='PCB'&&b.parentBoardName==='')){
+      unique(b.uuid);
+      continue;
+    }
+    const board_name=shared.field(b.name);
+    if(b.itemType!=='Board'||names.has(board_name)) throw Error('Invalid board');
+    names.add(board_name);
+    const board_id=b.uuid===undefined?null:unique(b.uuid);
+    const sch=record(b.schematic),pcb=record(b.pcb);
+    if(sch?.itemType!=='Schematic'||sch.parentProjectUuid!==project||sch.parentBoardName!==board_name||
+       !Array.isArray(sch.page)||!sch.page.length||sch.page.length>shared.maxTreeEntries) throw Error('Invalid schematic');
+    const schematic_id=unique(sch.uuid);
+    const page_ids=Array.from(sch.page,raw=>{
+      const page=record(raw);
+      if(page?.itemType!=='Schematic Page'||page.parentSchematicUuid!==schematic_id) throw Error('Invalid page');
+      return unique(page.uuid);
+    });
+    if(b.pcb==null) continue;
+    if(pcb?.itemType!=='PCB'||pcb.parentProjectUuid!==project||pcb.parentBoardName!==board_name) throw Error('Invalid PCB');
+    const pcb_id=unique(pcb.uuid);
+    const link={board_name,board_id,schematic_id,pcb_id,page_ids};
+    for(const key of page_ids) links.set(key,link);
+    links.set(pcb_id,link);
+  }
+  return links;
+}
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
   const digest=mode==='digest';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
@@ -153,6 +194,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
     if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
       typeof components?.[mode==='pads'?'get':'getAll']!=='function')) return stop('api-unavailable');
     let modified:string|null|undefined;
+    let observed:ReturnType<typeof shared.boardLink>|undefined;
     const sample = async () => {
       const info=record(await bounded(()=>project.getCurrentProjectInfo!()));
       const projectId=shared.id(info?.uuid);
@@ -163,18 +205,24 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
         modified=value;
       }
       if (projectId === null) return null;
+      const links=mode==='paired'||mode==='page'?snapshotLinks(info!,projectId):undefined;
       const doc = record(await bounded(() => selection.getCurrentDocumentInfo!()));
       if (doc?.parentProjectUuid !== projectId) return null;
-      if(isPcb){
-        if(doc.documentType!==3) return null;
-        const scope=shared.pcbContext(projectId,doc.uuid,doc.tabId);
-        if(!scope) return null;
+      if(doc.documentType!==(isPcb?3:1)) return null;
+      const scope=isPcb?shared.pcbContext(projectId,doc.uuid,doc.tabId):shared.context(projectId,doc.uuid,doc.tabId);
+      if(!scope) return null;
+      if(links){
+        const key=scope.document_type===3?scope.pcb_id:scope.page_id;
+        const link=shared.boardLink(links.get(key)??null,scope);
+        if(observed!==undefined && JSON.stringify(observed)!==JSON.stringify(link)) return null;
+        observed=link;
+      }
+      if(scope.document_type===3){
         const board=record(await bounded(()=>pcb!.getCurrentPcbInfo!()));
         if(board?.itemType!=='PCB' || board.parentProjectUuid!==projectId || board.uuid!==scope.pcb_id) return null;
-        return scope;
+        if(observed && board.parentBoardName!==undefined && board.parentBoardName!==observed.board_name) return null;
       }
-      if(doc.documentType!==1) return null;
-      return shared.context(projectId,doc.uuid,doc.tabId);
+      return scope;
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
@@ -211,9 +259,9 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
           if(!await stable())return stop('identity-changed');
           if(performance.now()>=deadline)return stop('timeout');
           if(a.state==='page' && first.document_type===1)
-            return shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash);
+            return {...shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash),board_link:observed};
           if(a.state==='board-candidate')
-            return {...a,pcb_netlist:shared.netlist('pcb_Net.getNetlist',bytes.byteLength,hash)};
+            return {...a,pcb_netlist:shared.netlist('pcb_Net.getNetlist',bytes.byteLength,hash),board_link:observed};
         }
         if(a.state!=='board-candidate')return stop('invalid-export');
         return performance.now()>=deadline?stop('timeout'):a;

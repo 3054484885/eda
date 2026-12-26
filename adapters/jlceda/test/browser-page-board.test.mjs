@@ -25,7 +25,7 @@ function part(primitive_id,unique_id,designator,rows){
   return {bindings,component:{primitive_id,unique_id,designator,pads:rows.map(([number,net],i)=>
     ({primitive_id:'pad'+i,parent_id:primitive_id,number,net}))}};
 }
-const batch={...header(),reason:null,project_modified_at:'t1',physical_mapping:'not-run'};
+const batch={...header(),extension_version:'0.8.0',reason:null,project_modified_at:'t1',physical_mapping:'not-run'};
 const page={...batch,state:'page-candidate',scope:'current-page-parts',unit_coverage:'unverified',
   design_wide_coverage:'unverified',context:{project_id,page_id:'sch',tab_id:'s',document_type:1},
   schematic_netlist:stamp('sch_Netlist.getNetlist',schematic_enet),items:[
@@ -170,4 +170,30 @@ test('projected membership counts endpoints, includes one-sided numbers and surv
   const err=check(data,strict,1);
   assert.equal(err.membership.named.same_name_changed_set,1);
   assert.equal(err.matched,undefined);
+});
+
+test('board links are mandatory for new pairs, with no upgrade of trust or retroactive change to legacy pairs',()=>{
+  const link={board_name:'PrivateBoard',board_id:null,schematic_id:'PrivateSch',pcb_id:'pcb',page_ids:['sch','z']};
+  const current=(receipt,board_link)=>({...receipt,extension_version:'0.9.0',board_link});
+  for(const mode of [plain,strict]){
+    const base=mode===plain?pair:full;
+    assert.equal(check(base,mode).board_link,undefined);
+    const joined=(a,b)=>({...base,page:current(page,a),board:current(board,b)});
+    for(const board_id of [null,'PrivateId']){
+      const value={...link,board_id};
+      assert.equal(check(joined(value,value),mode).board_link,'matching-observations');
+    }
+    for(const value of [null,undefined,{...link,board_name:'PrivateAlt'},{...link,board_id:'PrivateId'},
+      {...link,schematic_id:'PrivateAlt'},{...link,page_ids:['sch']}]){
+      check(joined(value,link),mode,1);
+      check(joined(link,value),mode,1);
+    }
+    check({...base,board:current(board,link)},mode,1);
+    check({...base,page:{...page,board_link:link}},mode,1);
+    for(const patch of [{board_id:undefined},{board_id:''},{board_name:' '},{pcb_id:'other'},{page_ids:['z']},
+      {page_ids:['z','sch']},{page_ids:['sch','sch']},{page_ids:['pcb','sch']},{extra:1},{board_id:'PrivateSch'}]){
+      const bad={...link,...patch};
+      check(joined(bad,bad),mode,1);
+    }
+  }
 });

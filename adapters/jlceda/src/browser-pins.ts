@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.8.0';
+export const version = '0.9.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -136,6 +136,26 @@ function pcbItem(raw:unknown) {
   const item=object(raw), b=object(item.bindings);
   return {component:pcbComponent(item.component),bindings:{device:binding(b.device),footprint:binding(b.footprint)}};
 }
+export const maxTreeEntries=4096;
+export function treeId(raw:unknown){
+  const value=id(raw);
+  if(!value) throw Error('Invalid tree ID');
+  return value;
+}
+type Scope=NonNullable<ReturnType<typeof context>|ReturnType<typeof pcbContext>>;
+export function boardLink(raw:unknown,scope:Scope){
+  if(raw===null) return null;
+  const link=object(raw), rows=link.page_ids;
+  if(!Array.isArray(rows)||!rows.length||rows.length>maxTreeEntries) throw Error('Invalid page list');
+  const board_id=link.board_id===null?null:treeId(link.board_id);
+  const schematic_id=treeId(link.schematic_id),pcb_id=treeId(link.pcb_id);
+  const page_ids=Array.from(rows,treeId).sort();
+  const ids=[scope.project_id,board_id,schematic_id,pcb_id,...page_ids];
+  if(page_ids.length+2+Number(board_id!==null)>maxTreeEntries || new Set(ids).size!==ids.length ||
+     (scope.document_type===1?!page_ids.includes(scope.page_id):scope.pcb_id!==pcb_id))
+    throw Error('Invalid board membership');
+  return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
+}
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context), v=value.extension_version;
   if(value.state==='pads-candidate'||value.state==='board-candidate'){
@@ -150,24 +170,27 @@ export function projectReceipt(raw:unknown) {
       }
       const n=value.pcb_netlist===null?null:object(value.pcb_netlist);
       const result=boardCandidate(pcb,value.project_modified_at,rows,n && netlist('pcb_Net.getNetlist',n.bytes,n.sha256));
-      return v==='0.7.0'?{...result,extension_version:v} as const:result;
+      if(v==='0.7.0'||v==='0.8.0')return {...result,extension_version:v} as const;
+      return n?{...result,board_link:boardLink(value.board_link,pcb)} as const:result;
     }
     const item=pcbItem(value);
     const result=padsCandidate(pcb,item.component,item.bindings);
-    return v==='0.7.0'||v==='0.6.0'||v==='0.5.0'?{...result,extension_version:v} as const:result;
+    return v==='0.8.0'||v==='0.7.0'||v==='0.6.0'||v==='0.5.0'?{...result,extension_version:v} as const:result;
   }
   const view=context(scope.project_id,scope.page_id,scope.tab_id);
   if(!view) throw Error('Invalid context');
   if(value.state==='page-candidate'){
     if(!Array.isArray(value.items)||value.items.length>maxComponents) throw Error('Invalid items');
     const rows=pageItems(Array.from(value.items,schematicItem)), n=object(value.schematic_netlist);
-    return pageCandidate(view,value.project_modified_at,rows,n.bytes,n.sha256);
+    const result=pageCandidate(view,value.project_modified_at,rows,n.bytes,n.sha256);
+    return v==='0.8.0'?{...result,extension_version:v} as const:
+      {...result,board_link:boardLink(value.board_link,view)} as const;
   }
   if(value.state==='bindings-candidate'){
     const {component:part,bindings}=schematicItem(value);
     const result=candidate(view,part,bindings);
-    return v==='0.4.0'||v==='0.5.0'||v==='0.6.0'||v==='0.7.0'?{...result,extension_version:v} as const:result;
+    return v==='0.8.0'||v==='0.4.0'||v==='0.5.0'||v==='0.6.0'||v==='0.7.0'?{...result,extension_version:v} as const:result;
   }
   const pins=candidate(view,component(value.component));
-  return v==='0.3.0'||v==='0.4.0'||v==='0.5.0'||v==='0.6.0'||v==='0.7.0'?{...pins,extension_version:v} as const:pins;
+  return v==='0.8.0'||v==='0.3.0'||v==='0.4.0'||v==='0.5.0'||v==='0.6.0'||v==='0.7.0'?{...pins,extension_version:v} as const:pins;
 }
