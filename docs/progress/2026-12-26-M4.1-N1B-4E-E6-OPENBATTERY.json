@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-OPENBATTERY",
+  "title": "A1 来源准入复核与发布交接",
+  "scope": "仅统计本次 OpenBattery 来源副本。桌面运行、跨工程离线错配和网页包模拟测试分别计数。",
+  "work_completed": [
+    "三项实现已推至 GitHub，远端分支与 71d7db81af0cf054645642f9b1dfb0fb212854da 一致。逐节点提交、报告和分母见发布回执。",
+    "本轮 1 次协调运行产生 1 条候选，执行失败 0，缺权威字段 1，工程验收 0。2 个进程各退出一次，保存、关闭标签、重开、独立导出各观察 1 次。"
+  ],
+  "problems": [
+    "同一字节清单及独立进程候选无法认证宿主修订。网表范围、层次块、仿真文件覆盖仍为 unknown。"
+  ],
+  "solutions": [
+    "A1 保持 blocked。沿用最小接口清单，禁止目标写入。仅归档公开统计和代码，完整运行证据留在本机。"
+  ],
+  "validation": [
+    "本轮 manifest、inventory、原理图页、PCB 页、工程归档和 ENET 各观察 1 份。可信 host-readback、project-revision、source-commit 见证分别为 0、0、0，未知 1。",
+    "在内存重放实际 reader，正确组合 1 次接受。分别从历史 RA6E2 替入 probe-result、launch、archive-request、EPRO2、ENET，每次只替换一项，5 次全部拒绝。未修改私有工件。",
+    "GitHub Contents API 取回指定提交的扩展包，SHA-256 与本地一致。Actions API 按该提交查询为 0 条运行，未宣称 CI 成功。"
+  ],
+  "remaining_limits": [
+    "声明比对覆盖 4 个选中脚和 24 个外部端点。工程级 pin-net、物理 pin-pad 未验证，DRC 未运行。未验证所有交叉错配场景。LIMENGPC 未连接，在线版未实机安装。"
+  ],
+  "research_basis": [
+    "按 BEIR 的评测范围原则将宿主运行、离线重放和测试单独计数。按 Hardware Descriptions 分开声明、来源与物理解释。没有新模型实验。"
+  ],
+  "next_goals": [
+    "取得可独立认证的宿主进程及修订见证，将完整 EPRJ3、SCH、PCB、ENET 绑定同一修订，补页范围、层级及仿真范围。按原计划重新评估 A1，未通过前不进入 B。"
+  ],
+  "evidence_refs": [
+    "docs/development/evidence/m41-openbattery-e5-publication.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-OPENBATTERY.json",
+    "docs/progress/2026-12-26-M4.1-A1-CATALOG-PAD-CHECK.json",
+    "docs/progress/2026-12-26-M4.1-BROWSER-ONLINE-DIGEST.json",
+    ".runtime/m41-a1-20261226/openbattery-e5/reader/supervisor-result.json"
+  ]
+}

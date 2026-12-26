@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "kind": "stage-publication-observation",
+  "phase_id": "M4.1-N1B-4E-E6-OPENBATTERY",
+  "repository": "https://github.com/3054484885/eda",
+  "branch": "agent/m4.1-strict-identity-20261222",
+  "implementation_commit": "71d7db81af0cf054645642f9b1dfb0fb212854da",
+  "observed_remote_head": "71d7db81af0cf054645642f9b1dfb0fb212854da",
+  "verification": "git ls-remote matched HEAD. GitHub Contents API bytes matched the local package SHA-256.",
+  "nodes": [
+    {
+      "commit": "3271acaafe46ce0ce975d7ba31d2dba41a8c46ca",
+      "report": "docs/progress/2026-12-26-M4.1-N1B-4E-E5-OPENBATTERY.json"
+    },
+    {
+      "commit": "c96d2b3a57eec7c3643f455c67f08d9af3048c5a",
+      "report": "docs/progress/2026-12-26-M4.1-A1-CATALOG-PAD-CHECK.json"
+    },
+    {
+      "commit": "71d7db81af0cf054645642f9b1dfb0fb212854da",
+      "report": "docs/progress/2026-12-26-M4.1-BROWSER-ONLINE-DIGEST.json"
+    }
+  ],
+  "local_validation": {
+    "adapter": {
+      "tests": 1328,
+      "passed": 1328,
+      "failed": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 814,
+      "passed": 811,
+      "failed": 0,
+      "skipped": 3
+    },
+    "stage_feedback_reports_at_implementation": 349
+  },
+  "distribution": {
+    "path": "distributions/eda-online-context-probe.eext",
+    "version": "0.2.0",
+    "bytes": 2839,
+    "sha256": "1fbd96ca8e2d5d8798bbdc5b518f41dd2b72b5f4b5200595149d0c0fed7d1553",
+    "browser_installation": "not-run"
+  },
+  "ci_observation": {
+    "source": "GitHub Actions runs API filtered by implementation_commit",
+    "total_count": 0,
+    "state": "no-run-observed",
+    "conclusion": null
+  },
+  "coverage": {
+    "scope": "one OpenBattery E5 coordinator invocation, desktop 4.1.128, source only",
+    "chains": {
+      "attempted": 1,
+      "candidate": 1,
+      "execution_failed": 0,
+      "missing_authoritative_fields": 1,
+      "engineering_accepted": 0
+    },
+    "processes": {
+      "launched": 2,
+      "zero_exit": 2,
+      "residual_pid_candidates": 0,
+      "authenticated_exit": 0
+    },
+    "save_observed": 1,
+    "tab_close_observed": 1,
+    "reopen_observed": 1,
+    "reader_export_observed": 1,
+    "artifacts": {
+      "manifest": 1,
+      "inventory": 1,
+      "inventory_files": 5,
+      "schematic_page": 1,
+      "pcb_page": 1,
+      "archive": 1,
+      "enet": 1,
+      "enet_page_scope": "unknown",
+      "hierarchy_block": "unknown",
+      "simulation_file": "unknown"
+    },
+    "revision_witness_counts": {
+      "host-readback": 0,
+      "project-revision": 0,
+      "source-commit": 0,
+      "unknown": 1
+    },
+    "reader_frame_replay": {
+      "correct_pair_accepted": 1,
+      "cross_project_rejected": 5,
+      "cross_project_accepted": 0,
+      "substituted_one_at_a_time": [
+        "probe-result",
+        "launch",
+        "archive-request",
+        "project-archive",
+        "project-netlist"
+      ]
+    },
+    "source_declarations": {
+      "selected_equal": 4,
+      "external_equal": 24,
+      "pcb_only_on_touched_nets": 0
+    },
+    "engineering_checks": {
+      "pin_net": "not-verified",
+      "physical_pin_pad": "not-verified",
+      "drc": "not-run"
+    }
+  },
+  "cleanup": {
+    "files": 258,
+    "logical_bytes": 210968582,
+    "after_cleanup_replay_equal": true,
+    "limengpc": "hostname-unresolved-no-change"
+  },
+  "a1": "blocked",
+  "target_write": "not-run",
+  "engineering_verified": false
+}
