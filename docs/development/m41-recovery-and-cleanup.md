@@ -4,17 +4,19 @@
 
 ## LIMENGPC 只试用浏览器版时
 
-用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `38cd4ee8508d6bb6e850d011f64a68bea3a48ec9`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `5783d44e60676bc5d489467c4988a432259b770d`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
 
-- 将[在线扩展 0.4.0](https://raw.githubusercontent.com/3054484885/eda/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 4600 字节。按[说明](https://github.com/3054484885/eda/blob/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
-- 只做人工查看无需安装 Skill。代理可按需查阅[器件关联核对步骤](https://github.com/3054484885/eda/blob/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
-- 可直接查询[回放性能及输入摘要](https://github.com/3054484885/eda/blob/38cd4ee8508d6bb6e850d011f64a68bea3a48ec9/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
+- 将[在线扩展 0.5.0](https://raw.githubusercontent.com/3054484885/eda/5783d44e60676bc5d489467c4988a432259b770d/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 5417 字节。按[说明](https://github.com/3054484885/eda/blob/5783d44e60676bc5d489467c4988a432259b770d/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
+- 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](https://github.com/3054484885/eda/blob/5783d44e60676bc5d489467c4988a432259b770d/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
+- 可直接查询[PCB 回放与已知限制](https://github.com/3054484885/eda/blob/5783d44e60676bc5d489467c4988a432259b770d/docs/progress/2026-12-27-M4.1-BROWSER-PADS.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/5783d44e60676bc5d489467c4988a432259b770d/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
+
+在普通 PCB 页选择一个来源器件后，使用「AI 在线上下文 → 核对选中器件焊盘与网名（只读）」。该入口只供测试。原理图菜单和 PCB 菜单分别显示，未取得回执不能把模拟结果当成在线实测。
 
 安装前在无配置 PowerShell 中核对 D 盘实际文件，示例使用 D 盘根目录。
 
 ```powershell
 $file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
-if ($file.Length -ne 4600 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'bffd3953a376b417ef7b764867494b801c032a2de45da17842403a502327005b') {
+if ($file.Length -ne 5417 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'c243fb813b94f213975c102a7a665f7e7d68eb4e11c85fcdfab2b7314a343333') {
     throw '与指定提交的扩展不同，停止导入'
 }
 ```
