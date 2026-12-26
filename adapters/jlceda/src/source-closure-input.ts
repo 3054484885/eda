@@ -1,7 +1,9 @@
+import {observeEnetPages} from './enet-page-census.js';
+import {stableJson} from './project-tree.js';
 import {createHash} from 'node:crypto';
 import type {ScopedBoundProject} from './source-context.js';
 import {deriveScopedMultiunitSource} from './scoped-multiunit-source.js';
-import {symbolPins, type observeCorrespondence} from './source-correspondence.js';
+import {symbolPins, observeCorrespondence} from './source-correspondence.js';
 
 type Correspondence=ReturnType<typeof observeCorrespondence>;
 type Description=Correspondence['components'][number];
@@ -9,12 +11,7 @@ type Json=Record<string,any>;
 const object=(v:unknown):v is Json=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==='string'&&v.length>0;
 const digest=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{64}$/i.test(v);
-const stable=(v:any):string=>{
-  if(Array.isArray(v))return '['+v.map(stable).join(',')+']';
-  if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';
-  return JSON.stringify(v);
-};
-const sha=(v:any)=>createHash('sha256').update(stable(v)).digest('hex');
+const sha=(v:any)=>createHash('sha256').update(stableJson(v)).digest('hex');
 const ref=(claim:any)=>claim?.state==='explicit'&&text(claim.value)?{state:'observed',value:claim.value,locators:claim.claims??[]}:
   {state:claim?.state??'unknown',value:null,locators:claim?.claims??[]};
 
@@ -121,9 +118,43 @@ function primitive(c:Description,logical:string,bound:boolean,template?:UnitEvid
     ...(template?{pin_basis:'device-symbol-part',device_symbol:template.device_symbol,source_part:template.source_part}:{}),pins,state};
 }
 
+const closureId=({closure_id,...body}:Json)=>'sha256:'+sha(body);
+
+/** One observed v2 export, compared with every bound page. No implied host scope. */
+export function compileObservedPageClosure(project:ScopedBoundProject,raw:Buffer,board:string,page:string,
+    ids:readonly string[]){
+  const {project_uuid,source_snapshot_id,enet_binding}=project.revision_witness;
+  if(!project_uuid||!enet_binding||!board)throw Error('Missing project, board or ENET witness');
+  const census=observeEnetPages(project,raw,project_uuid,page);
+  if(census.active_board!==board)throw Error('Selected page belongs to another board');
+  const {active_page,active_board,export_source,inventory,manifest_sha256,pages,summary,enet_page_scope}=census;
+  const out=sourceClosureBody(project,observeCorrespondence(project,'scoped-readonly'),{
+    selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:ids,
+    evidence_refs:[project.manifest_path,enet_binding.path],
+    enet:{project_uuid,page_uuid:page,snapshot_id:source_snapshot_id,sha256:export_source.sha256,bytes:raw.length}
+  });
+  const states=new Map(census.components.map(c=>[c.uid,c.state]));
+  const selected=out.logical_components.map(({unique_id}:Json)=>({uid:unique_id,state:states.get(unique_id)??'not-exported'}));
+  for(const row of selected)if(row.state!=='active-page'){
+    out.blockers.push({code:row.state==='multiple-pages'?'selected-page-ambiguous':'selected-page-unresolved',
+      unique_id:row.uid,message:'Selected export identity lacks a unique exact active-page match',evidence_refs:[export_source.sha256]});
+  }
+  out.coverage.page_census={active_page,active_board,export_source,inventory,manifest_sha256,pages,summary,selected,
+    enet_page_scope,sha256:sha(census),hierarchical_blocks:'unknown',hidden_nets:'unknown',atomic_snapshot:false};
+  out.status='blocked';
+  out.closure_id=closureId(out);
+  return out;
+}
+
 /** Compile already observed bytes into the v1 source-closure input contract. */
 export function compileSourceClosureInput(project:ScopedBoundProject, correspondence:Correspondence,
     options:SourceClosureOptions={}){
+  const out=sourceClosureBody(project,correspondence,options);
+  out.closure_id=closureId(out);
+  return out;
+}
+
+function sourceClosureBody(project:ScopedBoundProject,correspondence:Correspondence,options:SourceClosureOptions){
   if(!project||project.kind!=='jlceda-source-project-scoped-observation')throw Error('Scoped source project required');
   if(!correspondence||!Array.isArray(correspondence.components))throw Error('Source correspondence required');
   const selectedBoard=options.selected_board_uuid;
@@ -138,14 +169,15 @@ export function compileSourceClosureInput(project:ScopedBoundProject, correspond
   const witnessRevision=Array.isArray(witness?.revision?.values)&&witness.revision.values.length===1&&text(witness.revision.values[0])
     ? witness.revision.values[0] : null;
   const sourceSnapshotId=text(witness?.source_snapshot_id)?witness.source_snapshot_id:null;
-  const effectiveSnapshotId=text(options.snapshot_id)?options.snapshot_id:sourceSnapshotId;
+  if(options.snapshot_id!==undefined&&options.snapshot_id!==sourceSnapshotId)throw Error('Source snapshot mismatch');
   const sourceProjectUuid=text(witness?.project_uuid)?witness.project_uuid:null;
   const sourceRevision=witness?.state==='observed'&&witnessRevision ? witnessRevision : null;
+  if(options.revision!==undefined&&options.revision!==sourceRevision)throw Error('Source revision mismatch');
   if(!sourceRevision)
     blockers.push({code:'revision-unbound',message:'Source revision witness is not independently observed',evidence_refs:[]});
   if(!options.enet?.sha256||!digest(options.enet.sha256))
     blockers.push({code:'revision-export-unbound',message:'ENET export digest is not bound to this source snapshot',evidence_refs:[]});
-  else if(!effectiveSnapshotId||!text(options.enet.snapshot_id)||options.enet.snapshot_id!==effectiveSnapshotId||
+  else if(!sourceSnapshotId||!text(options.enet.snapshot_id)||options.enet.snapshot_id!==sourceSnapshotId||
       !sourceRevision||!text(options.enet.revision)||options.enet.revision!==sourceRevision||
       !sourceProjectUuid||!text(options.enet.project_uuid)||options.enet.project_uuid!==sourceProjectUuid)
     blockers.push({code:'revision-export-unbound',message:'ENET export digest lacks same snapshot, project and revision binding',evidence_refs:[options.enet.sha256]});
@@ -200,20 +232,29 @@ export function compileSourceClosureInput(project:ScopedBoundProject, correspond
       relations.push({from_id:logical,to_id:uid,kind:'schematic-pcb',state:pcb?.state==='identity-candidate'?'observed':'unknown',evidence_refs:[]});
     }
   }
-  const pages=project.bindings.filter(b=>b.doc_type==='SCH_PAGE').map(b=>({uuid:b.uuid,locator:b.path,state:'observed',source_hash:b.observation.source.sha256,evidence_refs:[b.observation.source.sha256]}));
-  const pcbs=project.bindings.filter(b=>b.doc_type==='PCB').map(b=>({uuid:b.uuid,locator:b.path,state:'observed',source_hash:b.observation.source.sha256,evidence_refs:[b.observation.source.sha256]}));
-  const excludedPcbs=project.excluded_design_files.filter(e=>e.doc_type==='PCB').map(e=>({uuid:e.uuid,locator:e.path,state:'excluded',source_hash:e.sha256,evidence_refs:[e.sha256]}));
+  const documents=project.bindings.map(({uuid,board,parent,path,doc_type,observation})=>{
+    const doc=observation.documents?.find(d=>d.uuid===uuid&&d.doc_type===doc_type);
+    const meta=doc?.atoms.filter(a=>!a.deleted&&a.type==='META')??[];
+    return {uuid,board:board??null,parent:parent??null,doc_type,locator:path,state:'observed',
+      head_line:doc?.start_line??null,meta_line:meta.length===1?meta[0]!.line:null,
+      source_hash:observation.source.sha256,evidence_refs:[observation.source.sha256]};
+  });
+  const byType=(type:string)=>documents.filter(d=>d.doc_type===type);
+  const pages=byType('SCH_PAGE'),pcbs=byType('PCB');
+  const excluded=project.excluded_design_files.map(({path,sha256,...identity})=>({
+    ...identity,locator:path,state:'excluded',source_hash:sha256,evidence_refs:[sha256]}));
+  const excludedPcbs=excluded.filter(e=>e.doc_type==='PCB');
   if(excludedPcbs.length) blockers.push({code:'unassigned-pcb-not-analyzed',message:'Unassigned PCB files are excluded from electrical closure',evidence_refs:excludedPcbs.flatMap(p=>p.evidence_refs)});
-  const simulations=project.excluded_design_files.filter(e=>e.reason==='simulation-not-analyzed').map(e=>({uuid:e.uuid??null,locator:e.path,state:'excluded',source_hash:e.sha256,evidence_refs:[e.sha256]}));
+  const simulations=excluded.filter(e=>e.reason==='simulation-not-analyzed');
   if(simulations.length)blockers.push({code:'simulation-files-unmapped',message:'Simulation files are excluded from electrical closure',evidence_refs:simulations.flatMap(s=>s.evidence_refs)});
-  if(!selectedPage||pages.length!==1)blockers.push({code:'pages-not-fully-mapped',message:'The emitted export does not prove complete page coverage',evidence_refs:pages.map(p=>p.source_hash)});
+  if(!selectedPage||!selectedBoard||pages.length!==1||pages[0]?.uuid!==selectedPage||pages[0].board!==selectedBoard)blockers.push({code:'pages-not-fully-mapped',message:'The emitted export does not prove complete page coverage',evidence_refs:pages.map(p=>p.source_hash)});
   blockers.push({code:'pin-pad-mapping-unverified',message:'Pin to pad mapping has not been independently verified',evidence_refs:[]});
   const electrical_state=options.enet?'emitted-only':'unknown';
   if(electrical_state==='emitted-only')blockers.push({code:'electrical-scope-emitted-only',message:'Emitted ENET scope cannot claim design-wide coverage',evidence_refs:[options.enet?.sha256]});
   const inventory_state=project.revision_witness?.inventory?.coverage==='complete'&&project.inventory.length===project.summary.files?'complete':'partial';
-  const source_project={snapshot_id:effectiveSnapshotId,root_sha256:witness?.inventory?.sha256??null,
+  const source_project={snapshot_id:sourceSnapshotId,root_sha256:witness?.inventory?.sha256??null,
     revision:sourceRevision,project_uuid:sourceProjectUuid,manifest_locator:project.manifest_path};
-  const scope={inventory_state,electrical_state,pages,boards:Object.entries((project.manifest.profile as any).boards??{}).map(([uuid,b]:any)=>({uuid,state:'observed',source_hash:project.revision_witness.manifest.sha256,evidence_refs:[project.revision_witness.manifest.sha256],name:b.title})),
+  const scope={inventory_state,electrical_state,pages,schematics:byType('SCH'),panels:byType('PANEL'),boards:Object.entries((project.manifest.profile as any).boards??{}).map(([uuid,b]:any)=>({uuid,state:'observed',source_hash:project.revision_witness.manifest.sha256,evidence_refs:[project.revision_witness.manifest.sha256],name:b.title})),
     pcbs:[...pcbs,...excludedPcbs],simulations,exports:options.enet?[{page_uuid:options.enet.page_uuid??selectedPage??null,scope:options.enet.scope??'one-emitted-enet-export',export_hash:options.enet.sha256,bytes:options.enet.bytes??null,
       project_uuid:options.enet.project_uuid??null,snapshot_id:options.enet.snapshot_id??null,revision:options.enet.revision??null,state:'observed',evidence_refs:[options.enet.sha256]}]:[]};
   const out:any={schema_version:1,kind:'m41-source-closure-input',closure_id:'',source_project,scope,primitives,logical_components,dependencies,relations,
@@ -221,7 +262,6 @@ export function compileSourceClosureInput(project:ScopedBoundProject, correspond
       identity_candidates:correspondence.summary.identity_candidates,ambiguous_identities:correspondence.summary.ambiguous_identities,design_wide_coverage:'unverified'},
     blockers,unknowns,evidence_refs:[...(options.evidence_refs??[]),...project.inventory.slice(0,1).map(i=>i.sha256)],
     status:blockers.length?'blocked':'candidate'};
-  const copy={...out};delete copy.closure_id;out.closure_id='sha256:'+sha(copy);
   return out;
 }
 
@@ -245,7 +285,6 @@ export function validateSourceClosureInput(input:unknown){
     if(p.pins.some((pin:any)=>pin.intentional_nc==='confirmed'&&(pin.net==null||pin.net==='')))throw Error('Empty net cannot be marked NC');
   }
   for(const l of input.logical_components)if(!Array.isArray(l.primitive_ids)||new Set(l.primitive_ids).size!==l.primitive_ids.length)throw Error('Duplicate logical primitive');
-  const copy={...input};delete copy.closure_id;
-  if(input.closure_id!=='sha256:'+sha(copy))throw Error('Closure digest mismatch');
+  if(input.closure_id!==closureId(input))throw Error('Closure digest mismatch');
   return {valid:true,status:input.status,blockers:input.blockers.length};
 }

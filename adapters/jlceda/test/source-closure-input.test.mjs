@@ -89,3 +89,10 @@ test('empty pin sets cannot be observed even with a bound page and source revisi
   assert.equal(read().primitives[0].state,'unresolved');
   assert.ok(read().blockers.some(b=>b.code==='primitive-pin-locator-missing'));
 });
+
+test('explicit snapshot and revision assertions cannot replace the observed witness',()=>{
+  const compile=options=>compileSourceClosureInput(project(),correspondence([component('U1')]),options);
+  assert.throws(()=>compile({snapshot_id:'different'}),/snapshot mismatch/);
+  assert.throws(()=>compile({revision:'rev-1'}),/revision mismatch/);
+  assert.equal(compile({snapshot_id:'snap',revision:null}).source_project.revision,null);
+});

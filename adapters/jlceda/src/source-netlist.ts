@@ -152,16 +152,15 @@ export function observeScopedNetlistBinding(project:ScopedBoundProject,bytes:Buf
   if(project.kind!=='jlceda-source-project-scoped-observation') throw new Error('Scoped read-only folder observation required');
   if(typeof board!=='string'||!board||!sourceBoardIds(project,'scoped-readonly').includes(board)) throw new Error('Explicit known board required');
   if(typeof sourceDocumentUuid!=='string'||!sourceDocumentUuid) throw new Error('Explicit source document UUID required');
-  const correspondence=observeCorrespondence(project,'scoped-readonly');
+  const netlist=observeNetlistBindingInScope(project,bytes,board,profile,'scoped-readonly');
+  const {correspondence}=netlist;
   const selected=correspondence.components.filter(c=>c.board===board&&c.source.document_uuid===sourceDocumentUuid&&c.source.document_type==='SCH_PAGE');
   if(selected.length===0) throw new Error('Selected source page not found on board');
   const selectedIds=new Set(selected.map(c=>c.identifiers.unique_id).filter(id=>id.state==='explicit').map(id=>id.value!));
   const collisions=new Set(correspondence.components.filter(c=>c.board===board&&c.source.document_type==='SCH_PAGE'&&c.source.document_uuid!==sourceDocumentUuid&&c.identifiers.unique_id.state==='explicit'&&selectedIds.has(c.identifiers.unique_id.value!)).map(c=>c.identifiers.unique_id.value!));
-  const ambiguous=new Set([...collisions]);
-  const netlist=observeNetlistBindingInScope(project,bytes,board,profile,'scoped-readonly');
-  const bindings=netlist.bindings.filter(b=>!ambiguous.has(b.unique_id)&&selectedIds.has(b.unique_id));
-  const scopedComponents=correspondence.components.filter(c=>c.board===board&&((c.source.document_type==='SCH_PAGE'&&c.source.document_uuid===sourceDocumentUuid)||(c.source.document_type==='PCB'&&selectedIds.has(c.identifiers.unique_id.value??'')&&!ambiguous.has(c.identifiers.unique_id.value??''))));
-  const scopedCorrespondence={...netlist.correspondence,components:scopedComponents,correspondences:netlist.correspondence.correspondences.filter(c=>selectedIds.has(c.unique_id)&&!ambiguous.has(c.unique_id)),unresolved_components:netlist.correspondence.unresolved_components.filter(source=>source.document_uuid===sourceDocumentUuid)};  const unresolved=netlist.unresolved_source_components.filter(c=>c.source.document_uuid===sourceDocumentUuid);
+  const bindings=netlist.bindings.filter(b=>!collisions.has(b.unique_id)&&selectedIds.has(b.unique_id));
+  const scopedComponents=correspondence.components.filter(c=>c.board===board&&((c.source.document_type==='SCH_PAGE'&&c.source.document_uuid===sourceDocumentUuid)||(c.source.document_type==='PCB'&&selectedIds.has(c.identifiers.unique_id.value??'')&&!collisions.has(c.identifiers.unique_id.value??''))));
+  const scopedCorrespondence={...netlist.correspondence,components:scopedComponents,correspondences:netlist.correspondence.correspondences.filter(c=>selectedIds.has(c.unique_id)&&!collisions.has(c.unique_id)),unresolved_components:netlist.correspondence.unresolved_components.filter(source=>source.document_uuid===sourceDocumentUuid)};  const unresolved=netlist.unresolved_source_components.filter(c=>c.source.document_uuid===sourceDocumentUuid);
   const allPads=bindings.flatMap(b=>b.pad_candidates),allPins=bindings.flatMap(b=>b.pin_candidates);
   const {excluded_other_board_components:_excludedOtherBoardComponents,...baseSummary}=netlist.summary;
   return {...netlist,correspondence:scopedCorrespondence,bindings,unresolved_source_components:unresolved,net_partition:null,selected_source_scope:{board,document_uuid:sourceDocumentUuid,document_type:'SCH_PAGE',source_documents:selected.map(c=>c.source),selected_unique_ids:[...selectedIds].sort(order),cross_page_identity_collisions:[...collisions].sort(order)},

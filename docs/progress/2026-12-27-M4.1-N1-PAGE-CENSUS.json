@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N1-PAGE-CENSUS",
+  "title": "把全页网表归属核对接入来源闭包",
+  "scope": "A1.4。沿用 a79b0b1765080aea974a40bd219050ea49d878fc 的 U1、H2 选择，核对 RA6E2 固定 E5 读取副本、21 项文件清单及一次原始 ENET。仅做静态来源核对。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "work_completed": [
+    "复用全页普查器。显式指定 --enet-profile observed-v2 时解析一份导出，对照所有原理图页。默认保留 strict-v1。记录板、父原理图、文件、头部行、元数据行和排除原因。",
+    "源目录含 2 张原理图页、2 份原理图配置、2 份分配到板的 PCB、2 份未分配 PCB、1 份拼板和 4 份仿真相关文件。第二页仅有一个无匹配键的图元，无法证明该板的电气覆盖。",
+    "35 个导出器件共 173 脚。171 脚可唯一定位第一页，2 脚未解析。14 个器件的 28 脚同时存在封装冲突。3 个空网值保留原义。选中 gge42 和 gge7 都定位到活动页。"
+  ],
+  "problems": [
+    "旧来源输入仅列页和文件摘要，未记录父级和完整网表归属。快照参数可覆盖读取结果。",
+    "不同 PCB 复用 UID。局部匹配和第二页无精确引脚均无法证明导出范围。",
+    "原按页网表核对在同一次调用中重复构造整套器件对应关系。"
+  ],
+  "solutions": [
+    "把 ENET 的定位、字节数及摘要纳入快照见证，CLI 再读工程目录和 ENET 核对字节。快照和修订参数改为一致性断言。",
+    "完整普查结果只保存规范摘要、页面统计及选中归属。保留隐藏网络、层次块及宿主导出页范围未知。",
+    "在 observeScopedNetlistBinding 内复用本次已构造的对应关系及碰撞集合。没有跨工程持久缓存。"
+  ],
+  "validation": [
+    "文件 SHA-256 d2029ff31a991592f408353d516bf9b69ed022351b01bafb165c4a10b130f64e。闭包 ID sha256:880d821aa034e7daea54aab4c796a3570958d8ad1a34525037375b9e828468b1。全页普查规范摘要 061b8111d782c301114284cf91f2f6c13e09ff6d8e012c4df0330498ef61085b。",
+    "纳入 ENET 后的快照 ID 75ff513d887199a877e91cb91d0e76d0540aef7a18cc65d5446dbdbbec7d3574。清单摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。ENET 摘要 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。",
+    "真实 CLI 拒绝覆盖已有文件、虚构修订、错误快照、重复板和重复解析选项，原输出摘要不变。QA 新增三页两板、同板及跨板 UID 重复、等长 ENET 替换等合成测试。",
+    "PWAY，Node v24.18.0，同一工程与 observed-v2 原始字节。仅测 observeScopedNetlistBinding，先取输出摘要再预热 5 次，各取 41 次。前后中位数 8.9905 和 5.5935 毫秒，约 1.61 倍。前后 JSON 摘要均为 4420bd521b56a2a4aecf61fe0079f23e2b4f0957810adbdf38d123f6a3ec99fb。未覆盖 I/O、完整 N1 流程或交互延迟。",
+    "N1 和 N2 联合工作树的 npm test 1468 项通过。全量 Python 结果在后续复核记录中汇总。"
+  ],
+  "remaining_limits": [
+    "17 条来源阻断仍在。导出范围、跨文件修订、引脚到焊盘权威和封装定位均未闭合。未进入 B、未写 EDA。",
+    "微基准无法证明 1000 倍整体提速。未执行 99% 删除或全功能认证。"
+  ],
+  "research_basis": [
+    "DocEDA 分层表示映射到 E06 的页面、原始定位、引脚和导出层。固定工程核对不测模型准确率。"
+  ],
+  "next_goals": [
+    "N2 从原始捕获和宿主目录重算闭包，验证替换、删页和降级反例。N3 绑定当前提交逐项复核。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N3-UNIT-REVIEW.json",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "adapters/jlceda/src/enet-page-census.ts",
+    "adapters/jlceda/src/source-closure-input.ts",
+    "adapters/jlceda/src/source-closure-input-cli.ts",
+    "adapters/jlceda/src/source-netlist.ts",
+    "adapters/jlceda/test/enet-page-census.test.mjs",
+    "adapters/jlceda/test/source-closure-input.test.mjs",
+    ".runtime/m41-pages-n1.json",
+    ".runtime/m41-pages-npm.log"
+  ]
+}

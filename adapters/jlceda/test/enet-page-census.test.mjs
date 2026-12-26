@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {stableJson} from '../build/project-tree.js';
+import {compileObservedPageClosure,validateSourceClosureInput} from '../build/source-closure-input.js';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeEnetPages} from '../build/enet-page-census.js';
 
@@ -39,6 +42,48 @@ function fixture(edit=()=>{}) {
   return {project,raw};
 }
 const run=({project,raw},active=pageA)=>observeEnetPages(project,raw,projectId,active);
+
+test('N1 binds all pages to their parent and board while keeping the selected export scope unverified',()=>{
+  const {project,raw}=fixture();
+  const out=compileObservedPageClosure(project,raw,boardA,pageA,['a']);
+  assert.equal(validateSourceClosureInput(JSON.parse(JSON.stringify(out))).valid,true);
+  assert.equal(out.status,'blocked');
+  assert.equal(out.scope.electrical_state,'emitted-only');
+  assert.equal(out.coverage.design_wide_coverage,'unverified');
+  assert.equal(out.source_project.snapshot_id,project.revision_witness.source_snapshot_id);
+  assert.deepEqual(out.scope.pages.map(p=>[p.uuid,p.board,p.parent]).sort(),
+    [[pageA,boardA,schA],[pageB,boardA,schA],[pageC,boardB,schB]].sort());
+  assert.deepEqual(out.scope.schematics.map(s=>[s.uuid,s.board]).sort(),[[schA,boardA],[schB,boardB]].sort());
+  const census=out.coverage.page_census,expected=run({project,raw});
+  assert.equal(census.active_board,boardA);
+  assert.equal(census.active_page,pageA);
+  assert.equal(census.enet_page_scope,'unknown');
+  assert.equal(census.hidden_nets,'unknown');
+  assert.equal(census.hierarchical_blocks,'unknown');
+  assert.deepEqual(census.pages,expected.pages);
+  assert.deepEqual(census.summary,expected.summary);
+  assert.deepEqual(census.selected,[{uid:'a',state:'active-page'}]);
+  assert.equal(census.sha256,createHash('sha256').update(stableJson(expected)).digest('hex'));
+});
+
+test('N1 reports repeated selected IDs on sibling pages and on different boards',()=>{
+  for(const [file,uuid] of [['sch/A/Q.esch2',pageB],['sch/B/P.esch2',pageC]]){
+    const {project,raw}=fixture((_,files)=>files.set(file,page(uuid,'a','U9')));
+    const out=compileObservedPageClosure(project,raw,boardA,pageA,['a']);
+    assert.equal(out.status,'blocked');
+    assert.ok(out.blockers.some(b=>b.code==='selected-page-ambiguous'&&b.unique_id==='a'));
+    assert.deepEqual(out.coverage.page_census.selected,[{uid:'a',state:'multiple-pages'}]);
+  }
+});
+
+test('N1 rejects mismatched board, non-page identity and same-size ENET substitution',()=>{
+  const {project,raw}=fixture();
+  const changed=Buffer.from(raw.toString().replace(' GND ',' VCC '));
+  assert.equal(changed.length,raw.length);
+  assert.throws(()=>compileObservedPageClosure(project,raw,boardB,pageA,['a']),/board/);
+  assert.throws(()=>compileObservedPageClosure(project,raw,boardA,schA,['a']),/page/);
+  assert.throws(()=>compileObservedPageClosure(project,changed,boardA,pageA,['a']),/ENET witness mismatch/);
+});
 
 test('accounts for every export pin without asserting host scope, revision authority or engineering approval',()=>{
   const out=run(fixture());

@@ -7,14 +7,15 @@ import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {observeProjectReadOnly} from './source-project.js';
 import {observeCorrespondence} from './source-correspondence.js';
 import {observeScopedNetlistBinding} from './source-netlist.js';
-import {compileSourceClosureInput,validateSourceClosureInput} from './source-closure-input.js';
+import {compileObservedPageClosure,compileSourceClosureInput,validateSourceClosureInput} from './source-closure-input.js';
 
 async function main(){
   const args=process.argv.slice(2),multi=new Map<string,string[]>();
   for(let i=0;i<args.length;i+=2){
     const k=args[i],v=args[i+1];
-    if(!k||!v||!['--manifest','--output','--project-uuid','--board','--page','--enet','--unique-id','--snapshot-id','--revision'].includes(k))
+    if(!k||!v||!['--manifest','--output','--project-uuid','--board','--page','--enet','--unique-id','--snapshot-id','--revision','--enet-profile'].includes(k))
       throw Error('Invalid source-closure option');
+    if(k!=='--unique-id'&&multi.has(k))throw Error('Duplicate option: '+k);
     const values=multi.get(k)??[];values.push(v);multi.set(k,values);
   }
   const one=(k:string)=>multi.get(k)?.[0];
@@ -23,27 +24,29 @@ async function main(){
   if(!manifestArg||!outputArg||!projectUuid||!board||!page)throw Error('manifest, output, project UUID, board and page are required');
   requireDPath(await realpath(process.cwd()));
   const manifest=requireDPath(await realpath(manifestArg));
-  if((await lstat(manifest)).isSymbolicLink()||!manifest.toLowerCase().endsWith('.eprj3'))throw Error('Manifest symlink or type unsupported');
+  if((await lstat(manifestArg)).isSymbolicLink()||!manifest.toLowerCase().endsWith('.eprj3'))throw Error('Manifest symlink or type unsupported');
   const root=requireDPath(dirname(manifest)),output=requireDPath(resolve(requireDPath(await realpath(dirname(outputArg))),basename(outputArg)));
   if(within(root,output))throw Error('Output must be outside project root');
+  const profile=one('--enet-profile')??'strict-v1',enetPath=one('--enet');
+  if(!['strict-v1','observed-v2'].includes(profile)||profile==='observed-v2'&&!enetPath)
+    throw Error('Use strict-v1 or observed-v2 with an ENET file');
+  const input=enetPath?await readSourceInput(enetPath,4*1024*1024):undefined;
   const files=await inventory(root);
-  const project=observeProjectReadOnly(basename(manifest),files,{project_uuid:projectUuid});
-  const correspondence=observeCorrespondence(project,'scoped-readonly');
-  const enetPath=one('--enet');
-  let enet:any;
-  if(enetPath){
-    const input=await readSourceInput(enetPath,4*1024*1024);
-    const report=observeScopedNetlistBinding(project,input.bytes,board,page);
-    await recheckSourceInput(input);
-    enet={path:input.path,sha256:report.enet.source_sha256,bytes:input.bytes.length,project_uuid:projectUuid,page_uuid:page,scope:'one-emitted-enet-export',
-      snapshot_id:project.revision_witness.source_snapshot_id,revision:one('--revision')??null};
-  }
-  const closureOptions:any={selected_board_uuid:board,selected_page_uuid:page,
-    selected_unique_ids:multi.get('--unique-id')??[],evidence_refs:[manifest]};
-  if(one('--snapshot-id'))closureOptions.snapshot_id=one('--snapshot-id');
-  if(one('--revision'))closureOptions.revision=one('--revision');
-  if(enet)closureOptions.enet=enet;
-  const result=compileSourceClosureInput(project,correspondence,closureOptions);
+  const project=observeProjectReadOnly(basename(manifest),files,{project_uuid:projectUuid,
+    ...(input?{enet:{path:basename(dirname(input.path))+'/'+basename(input.path),bytes:input.bytes}}:{})});
+  const ids=multi.get('--unique-id')??[];
+  const result=profile==='observed-v2'?compileObservedPageClosure(project,input!.bytes,board,page,ids):
+    compileSourceClosureInput(project,observeCorrespondence(project,'scoped-readonly'),{
+      selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:ids,evidence_refs:[manifest],
+      ...(input?{enet:{sha256:observeScopedNetlistBinding(project,input.bytes,board,page).enet.source_sha256,
+        bytes:input.bytes.length,project_uuid:projectUuid,page_uuid:page,snapshot_id:project.revision_witness.source_snapshot_id}}:{})
+    });
+  if(one('--snapshot-id')&&one('--snapshot-id')!==result.source_project.snapshot_id)throw Error('Source snapshot mismatch');
+  if(one('--revision')&&one('--revision')!==result.source_project.revision)throw Error('Source revision mismatch');
+  if(input)await recheckSourceInput(input);
+  const after=await inventory(root);
+  if(after.size!==files.size||[...files].some(([name,data])=>!after.get(name)?.equals(data)))
+    throw Error('Source project changed during observation');
   validateSourceClosureInput(result);
   const handle=await open(output,'wx');
   try {
