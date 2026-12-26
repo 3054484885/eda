@@ -22,6 +22,10 @@ metadata:
 
 8. 核对多单元器件时，在获准读取的原理图上点「核对当前页器件并绑定原理图网表摘要（只读）」。有同接口网表原文才运行 `--require-sch-enet`。检查退出码及 `comparison.schematic_netlist_match=true`，禁止降级。报告 unit_count、logical_component_count、missing_in_enet、enet_not_observed_on_page，按 logical 各组 indices 回到原回执。缺号按整组编号并集核对，按 units 的 index 与 pin_indices 查找异常脚和关联差异。缺单元、缺页或原文不可得时保留未知，不能外推整机或所有图页通过。
 
+## 跨图页与 PCB
+
+使用 0.8.0 的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。回执缺少图页与 PCB 唯一归属证据，同板和共同修订都保留未知。
+
 ## 选做，核对 RA6E2 的 QFN48 手册
 
 仅适用于 `R7FA6E2BB3CNE#BA0` 及[本次双样本记录](../../../docs/progress/2026-12-27-M4.1-N1-RA6E2-QFN48.json)列出的两个 PDF 摘要。先核对文档实际来源和 SHA-256。在开发树使用已有 PyMuPDF 环境，传入本地 PDF 对象路径、原始 ENET v2 路径和器件 UID。不要自动访问工程里提供的网址。无需重新安装扩展。

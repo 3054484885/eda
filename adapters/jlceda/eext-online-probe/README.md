@@ -52,6 +52,38 @@ PCB 回执同样使用这两条命令。按器件 UID、位号和原编号对照
 
 示例中的 pins.json 可换为任一引脚或焊盘菜单的完整回执。兼容 0.7.0、0.6.0 的全部引脚、关联与 PCB 回执，以及 0.3.0 的引脚、0.4.0 的引脚与关联、0.5.0 的引脚、关联和单件 PCB 回执。第四菜单对照结果另有 `comparison.bindings`，按 Device、Symbol、Footprint 三个属性区分 `equal-uuid`、`different-uuid` 和 `unknown`。任一侧没有可比较的标识时返回 unknown。大小写敏感。网表没有证明库命名空间或修订，不能据此确认继承、批准换封装或证明物理连接。网表选中器件的引脚 name 与属性 Pin Name 同时出现但不一致时，CLI 拒绝对照。项目代理可以使用 [jlceda-check-bindings](../../../.agents/skills/jlceda-check-bindings/SKILL.md) 复核。
 
+## 联合核对当前页与 PCB
+
+用现有 0.8.0 的两个网表摘要菜单，分别保留原理图和 PCB 的完整 JSON。无需更新扩展。在上面的 PowerShell 7 环境中运行，先将路径改为本地私有文件。不要把 JSON 先转成对象再写回，以免吞掉重复键。
+
+```powershell
+$page = Get-Content -Raw -Encoding utf8 -LiteralPath 'D:\private\page.json'
+$board = Get-Content -Raw -Encoding utf8 -LiteralPath 'D:\private\board.json'
+$pair = '{"page":' + $page + ',"board":' + $board
+$cli = 'adapters/jlceda/build/browser-pins-cli.js'
+($pair + '}') | node $cli --compare-page-board
+if ($LASTEXITCODE) { throw '回执配对被拒绝' }
+
+# 仅在分别持有这两个接口的原始文本时执行以下部分
+$utf8 = [Text.UTF8Encoding]::new($false,$true)
+$sch = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\schematic.enet'))
+$pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
+($pair + ',"schematic_enet":' + (ConvertTo-Json -InputObject $sch -Compress) +
+  ',"pcb_enet":' + (ConvertTo-Json -InputObject $pcb -Compress) + '}') |
+  node $cli --require-page-board-enets
+if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
+```
+
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。工程可以有多块板，0.8.0 无法证明页和 PCB 归属同一板，`same_board` 和 `common_revision` 始终为 unknown。
+
+退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
+
+退出 0 仅表示完成候选对照。page_only 按逻辑器件列出单元下标组，board_only 列出 PCB 单侧器件下标。matched 的 board_index 对应各 units 的 page_index。device 和 footprint 分为 equal、different-library、different-uuid、unknown，先比较库再比较对象。每个 pins 元素对应原单元同下标引脚，pad_indices 保留同号所有焊盘，空数组表示缺号。extra_pad_indices 列出这一组单元未见的焊盘编号所对应的所有实例。marked_with_named_pad 为 true 时需检查非连接标记和具名焊盘，未知标记或无法判断是否具名时为 null。
+
+严格模式再看 page_comparison、board_comparison 各自的缺项与冲突。引脚 enet_nets 先分缺号 missing-schematic、missing-pcb、missing-both，再分空值 empty-schematic、empty-pcb、empty-both，最后分具名 same-named 或 different-named。普通模式为 not-run。不能用相同编号、名称、共同工程或时间认定物理映射、设计覆盖或同一修订。
+
+严格模式的 membership 只统计两份 ENET 中 UID 和位号都相同的器件，包含回执未观察到的同身份器件。以 UID 和脚号为端点，在此交集内重算各具名网的端点集合，按端点计数。named 区分同名同集合、同名异集合、异名同集合和异名异集合。schematic_only、pcb_only 统计单侧编号，其具名端点仍计入各自集合。empty_schematic、empty_pcb 和 empty_both 只统计两边都有编号时的空网。集合相同仅限交集，单端点网也可能相同，不能认定整网等价或改名成立。identity-conflict 拒绝时可保留该统计供排查，无配对结果。若单侧校验已失败，可能仅有通用错误。
+
 单回执输入上限 1 MiB。对照模式只收 receipt 对象与 enet 原文字符串两个字段，外层上限 10 MiB，ENET 文本上限 4 MiB。输入只走标准输入。失败退出码 1，不回显私有值。成功输出规范化回执摘要、图元数、不同编号数及引脚标记或焊盘网名计数。对照时要求 ENET 组件键、Unique ID 和位号与回执相符。按原脚号比较，匹配、异名和找不到对侧按引脚实例计数，ENET 单侧项按编号计数。marked_with_named_net 仅标出有非连接标记同时对侧有网名的实例。source_sha256 针对传入的 UTF-8 文本，示例按原字节解码并保留 BOM。CLI 不保存原件，不认证签名、同工程或共同修订。回执被改为仍然合法的内容时，只有独立保存的摘要可供比对。
 
 `context-candidate` 只代表两次 API 样本匹配。无法排除中途切回；不认证站点、云项目修订、持久化、扩展权限或新会话。当前只有实际包加浏览器式 VM 的测试；官方在线编辑器安装、运行、证据导出与 CLI 归档尚待核验。桌面 M4.1 退出条件仍见原阶段规划。

@@ -1,0 +1,173 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {header} from '../build/browser-pins.js';
+
+const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
+const plain='--compare-page-board', strict='--require-page-board-enets';
+const project_id='PrivateProject', uid='PrivatePart', name='PrivateSignal';
+const ref=(uuid,library_uuid='PrivateLibrary')=>({library_uuid,uuid,name:null});
+const bindings={device:ref('dev'),footprint:ref('fp')};
+const netlist=net=>JSON.stringify({version:'2.0.0',projectId:project_id,
+  components:{[uid]:{props:{'Unique ID':uid,Designator:'U99'},
+    pinInfoMap:{'01':{number:'01',net,name},1:{number:'1',net:'',name}}}},
+  designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+const schematic_enet=netlist('PrivateNetA'), pcb_enet=netlist('PrivateNetB');
+const stamp=(api,raw)=>({api,format:'JLCEDA',samples:2,bytes:Buffer.byteLength(raw),
+  sha256:createHash('sha256').update(raw).digest('hex')});
+function unit(primitive_id,unique_id,designator,subpart_name,numbers,refs=bindings){
+  return {bindings:{...refs,symbol:null},component:{primitive_id,unique_id,designator,subpart_name,
+    pins:numbers.map((number,i)=>({primitive_id:'pin'+i,number,name,no_connected:number==='01'}))}};
+}
+function part(primitive_id,unique_id,designator,rows){
+  return {bindings,component:{primitive_id,unique_id,designator,pads:rows.map(([number,net],i)=>
+    ({primitive_id:'pad'+i,parent_id:primitive_id,number,net}))}};
+}
+const batch={...header(),reason:null,project_modified_at:'t1',physical_mapping:'not-run'};
+const page={...batch,state:'page-candidate',scope:'current-page-parts',unit_coverage:'unverified',
+  design_wide_coverage:'unverified',context:{project_id,page_id:'sch',tab_id:'s',document_type:1},
+  schematic_netlist:stamp('sch_Netlist.getNetlist',schematic_enet),items:[
+    unit('a',uid,'U99','A',['01','2'],{device:ref('dev','elsewhere'),footprint:null}),
+    unit('b','onlyPage','U2','A',['1']),
+    unit('c',uid,'U99','B',['1'],{device:ref('other'),footprint:ref('fp')}),
+    unit('d','onlyPage','U2','B',['2'])]};
+const board={...batch,state:'board-candidate',context:{project_id,pcb_id:'pcb',tab_id:'p',document_type:3},
+  pcb_netlist:stamp('pcb_Net.getNetlist',pcb_enet),items:[part('e','onlyBoard','H1',[['2','PrivateNetA']]),
+    part('f',uid,'U99',[['01','PrivateNetB'],['1',''],['01',null],['3','PrivateNetC']])]};
+const pair={page,board}, full={...pair,schematic_enet,pcb_enet};
+
+function check(data,mode=plain,status=0){
+  const input=typeof data==='string'?data:JSON.stringify(data);
+  const r=spawnSync(process.execPath,[cli,mode],{input,encoding:'utf8',timeout:5000,windowsHide:true});
+  assert.doesNotMatch(r.stdout+r.stderr,/Private|U99|onlyPage|onlyBoard/);
+  assert.equal(r.status,status,r.stderr);
+  if(status){assert.equal(r.stdout,'');return JSON.parse(r.stderr);}
+  const out=JSON.parse(r.stdout);
+  assert.equal(out.state,'candidate-checked');
+  assert.equal(out.same_board,'unknown');
+  assert.equal(out.common_revision,'unknown');
+  assert.equal(out.physical_mapping,'not-run');
+  assert.equal(out.engineering_verified,false);
+  assert.equal(out.host_authenticated,false);
+  assert.equal(out.enets_checked,mode===strict);
+  return out;
+}
+
+test('page and PCB join keeps nonadjacent units, exact numbers, repeated pads and library differences',()=>{
+  const out=check(pair);
+  assert.deepEqual(out.page_only,[[1,3]]);
+  assert.deepEqual(out.board_only,[0]);
+  assert.equal(out.matched.length,1);
+  const [m]=out.matched;
+  assert.equal(m.board_index,1);
+  assert.deepEqual(m.extra_pad_indices,[3]);
+  assert.deepEqual(m.units.map(u=>[u.page_index,u.device,u.footprint,u.pins.map(p=>p.pad_indices)]),
+    [[0,'different-library','unknown',[[0,2],[]]],[2,'different-uuid','equal',[[1]]]]);
+  assert.equal(out.page_comparison,null);
+  assert.equal(out.board_comparison,null);
+  assert.equal(out.modified_at,'equal');
+  assert.equal(m.units[0].pins[0].marked_with_named_pad,true);
+  assert.equal(m.units[0].pins[0].enet_nets,'not-run');
+  assert.equal(check({page,board:{...board,project_modified_at:null}}).modified_at,'unknown');
+});
+
+test('joint check rejects project or timestamp drift, identity collisions and malformed evidence',()=>{
+  for(const mutate of [
+    x=>x.board.context.project_id='other', x=>x.page.project_modified_at='t2',
+    x=>x.board.items[1].component.designator='U3', x=>x.board.items[1].component.unique_id='other',
+    x=>x.board.extension_version='0.7.0', x=>x.board.pcb_netlist=null, x=>x.page.schematic_netlist.api='pcb_Net.getNetlist',
+    x=>x.page.engineering_verified=true, x=>x.page.items.reverse(), x=>x.board.extra=true,
+    x=>x.board.items[1].component.pads[0].parent_id='e', x=>x.page.items[2].component.pins[0].number='01'
+  ]){
+    const x=structuredClone(pair);
+    mutate(x);
+    check(x,plain,1);
+  }
+  check('{"page":null,'+JSON.stringify(pair).slice(1),plain,1);
+  check(full,plain,1);
+});
+
+test('strict join checks each original ENET against its own digest and project without fallback',()=>{
+  const out=check(full,strict);
+  assert.equal(out.page_comparison.schematic_netlist_match,true);
+  assert.equal(out.board_comparison.pcb_netlist_match,true);
+  assert.deepEqual(out.matched[0].units.flatMap(u=>u.pins.map(p=>p.enet_nets)),['different-named','missing-both','empty-both']);
+  const same=netlist('PrivateNetA')+' ';
+  const withPcb=raw=>({...full,pcb_enet:raw,board:{...board,pcb_netlist:stamp('pcb_Net.getNetlist',raw)}});
+  assert.equal(check(withPcb(same),strict).matched[0].units[0].pins[0].enet_nets,'same-named');
+  const other=schematic_enet.replace(project_id,'OtherProject');
+  for(const x of [pair,{...full,pcb_enet:undefined},{...full,schematic_enet:pcb_enet},
+    {...full,pcb_enet:schematic_enet},{...full,pcb_enet:pcb_enet+' '},
+    {...full,schematic_enet:other,page:{...page,schematic_netlist:stamp('sch_Netlist.getNetlist',other)}}])
+    check(x,strict,1);
+});
+
+test('unmatched exports still cannot claim conflicting component identities',()=>{
+  function extend(raw,id){
+    const data=JSON.parse(raw);
+    data.components[id]={...data.components[uid],props:{'Unique ID':id,Designator:'C1'}};
+    return JSON.stringify(data);
+  }
+  const a=extend(schematic_enet,'extraA'), b=extend(pcb_enet,'extraB');
+  const err=check({page:{...page,schematic_netlist:stamp('sch_Netlist.getNetlist',a)},
+    board:{...board,pcb_netlist:stamp('pcb_Net.getNetlist',b)},schematic_enet:a,pcb_enet:b},strict,1);
+  assert.equal(err.reason,'identity-conflict');
+  assert.deepEqual(err.positions,[{field:'unique_id',first:{list:'schematic_enet',index:1},other:{list:'pcb_enet',index:1}}]);
+  const swapped=structuredClone(pair);
+  swapped.board.items[1].component.designator='Other';
+  assert.deepEqual(check(swapped,plain,1).positions,[{field:'designator',first:{list:'page',index:0},other:{list:'board',index:1}}]);
+});
+
+test('empty and missing export sides remain distinct and unknown flags never become a negative observation',()=>{
+  const changed=JSON.parse(schematic_enet);
+  const pins=changed.components[uid].pinInfoMap;
+  pins['01'].net='';
+  delete pins['1'];
+  const raw=JSON.stringify(changed);
+  for(const flip of [true,false]){
+    const a=flip?schematic_enet:raw,b=flip?raw:pcb_enet;
+    const input=structuredClone(full);
+    for(const item of input.page.items)for(const pin of item.component.pins)pin.no_connected=null;
+    input.schematic_enet=a;
+    input.pcb_enet=b;
+    input.page.schematic_netlist=stamp('sch_Netlist.getNetlist',a);
+    input.board.pcb_netlist=stamp('pcb_Net.getNetlist',b);
+    const side=flip?'pcb':'schematic';
+    const result=()=>check(input,strict).matched[0].units.flatMap(u=>u.pins);
+    assert.deepEqual(result().map(p=>p.enet_nets),['empty-'+side,'missing-both','missing-'+side]);
+    assert.deepEqual(result().map(p=>p.marked_with_named_pad),[null,null,null]);
+    for(const item of input.page.items)for(const pin of item.component.pins)pin.no_connected=true;
+    assert.deepEqual(result().map(p=>p.marked_with_named_pad),[true,null,false]);
+    input.board.items[1].component.pads[0].net=null;
+    assert.equal(result()[0].marked_with_named_pad,null);
+  }
+});
+
+test('projected membership counts endpoints, includes one-sided numbers and survives rejection as diagnostics only',()=>{
+  const data=structuredClone(full);
+  const set=(key,net,number)=>{
+    const doc=JSON.parse(data[key]);
+    doc.components[uid].pinInfoMap[number]={number,net,name};
+    const raw=data[key]=JSON.stringify(doc);
+    if(key==='pcb_enet')data.board.pcb_netlist=stamp('pcb_Net.getNetlist',raw);
+    else data.page.schematic_netlist=stamp('sch_Netlist.getNetlist',raw);
+  };
+  assert.equal(check(data,strict).membership.named.different_name_same_set,1);
+  set('pcb_enet','PrivateNetA','01');
+  set('schematic_enet','PrivateNetA','02');
+  const m=check(data,strict).membership;
+  assert.equal(m.components,1);
+  assert.equal(m.schematic_only,1);
+  assert.equal(m.empty_both,1);
+  assert.equal(m.named.same_name_changed_set,1);
+  set('pcb_enet','PrivateNetA','02');
+  assert.equal(check(data,strict).membership.named.same_name_same_set,2);
+  set('pcb_enet','PrivateNetB','02');
+  assert.equal(check(data,strict).membership.named.different_name_changed_set,1);
+  data.board.items[0].component.designator='U2';
+  const err=check(data,strict,1);
+  assert.equal(err.membership.named.same_name_changed_set,1);
+  assert.equal(err.matched,undefined);
+});
