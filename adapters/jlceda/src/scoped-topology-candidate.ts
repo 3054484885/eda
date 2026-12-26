@@ -152,6 +152,22 @@ function assess(input: ObservationInput, observationOnly:boolean) {
       unknown.push({kind:'boundary-locator',raw_name:net.raw_name,component_id:e.component_id,pin_id:e.pin_id});
     }
   }
+  // Diagnostic only. A matching export key never authenticates a source mapping.
+  if (unknown.length) {
+    const unresolved = new Map<string, typeof p.components>();
+    for (const c of p.components) if (!c.selected && text(c.unique_id.value) && c.identity_issues?.length) {
+      const rows = unresolved.get(c.unique_id.value) ?? [];
+      rows.push(c);
+      unresolved.set(c.unique_id.value, rows);
+    }
+    for (const row of unknown) {
+      const rows = unresolved.get(String(row.component_id));
+      if (rows?.length === 1) {
+        const unit = rows[0]!;
+        row.unresolved_identity = {source:unit.source, device:unit.device, issues:unit.identity_issues};
+      }
+    }
+  }
   const conflicts: Json[] = [];
   for (const c of selected) for (const pin of c.pins) {
     if ((pin as Json).intentional_nc === 'confirmed' && !pin.enet_pin?.net) fail('empty net cannot be marked NC');

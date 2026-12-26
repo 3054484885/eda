@@ -1,3 +1,4 @@
+import {isDeepStrictEqual as same} from 'node:util';
 import {observeBlockedTopology, deriveScopedTopologyCandidate, type ScopedTopologyCandidateInput} from './scoped-topology-candidate.js';
 import {validateSourceClosureInput, type SourceClosureOptions} from './source-closure-input.js';
 
@@ -133,6 +134,7 @@ function invalidIdentity(closure: Json, projection: ScopedTopologyCandidateInput
   const mismatch = {code: 'logical-primitive-mismatch', message: 'Logical component primitive membership is unresolved or inconsistent'};
   const remaining = new Map<string, Json>(closure.primitives.map((p: Json) => [p.primitive_id, p]));
   const selected = new Map(projection.components.filter(c => c.selected).map(c => [c.primitive_id, c]));
+  const links = (Array.isArray(closure.relations) ? closure.relations : []).filter((r:Json)=>r?.kind==='device-symbol');
   const seen = new Set<string>();
   for (const row of logical) {
     if (!text(row.logical_component_id) || seen.has(row.logical_component_id) || (row.state !== 'candidate' && !(closure.status==='blocked' && row.state==='conflict')) ||
@@ -153,7 +155,35 @@ function invalidIdentity(closure: Json, projection: ScopedTopologyCandidateInput
           parts.has(primitive.part_id) || !text(primitive.designator?.value) ||
           primitive.designator.value !== unit.designator?.value || !Array.isArray(unit.pins) || !unit.pins.length) return mismatch;
       parts.add(primitive.part_id);
-      // Compare only direct source observations. A projection cannot fill missing N1 pins.
+      // Old blocked conflicts have no template evidence. A resolved group must
+      // independently match the projected META, PART and all attribute locators.
+      const template = row.primitive_ids.length > 1 && row.state === 'candidate';
+      if (template || 'pin_basis' in primitive || 'device_symbol' in primitive || 'source_part' in primitive) {
+        const matches = (claim: Json, observed: Json) => claim?.state === 'observed' && observed?.state === 'explicit' &&
+          text(claim.value) && claim.value === observed.value && claim.locators?.length === 1 &&
+          !!sourceLocator(claim.locators[0]?.source) && same(claim.locators, observed.claims);
+        const symbol = primitive.identity.symbol;
+        if (!template || primitive.pin_basis !== 'device-symbol-part' ||
+            !matches(primitive.identity.device, unit.device) || !matches(primitive.identity.unique_id, unit.unique_id) ||
+            !matches(primitive.designator, unit.designator) ||
+            !(matches(symbol, unit.symbol) || (symbol?.state === 'missing' && symbol.value === null &&
+              symbol.locators?.length === 0 && unit.symbol?.state === 'missing' && primitive.state === 'unresolved')) ||
+            !sourceLocator(primitive.device_symbol?.source) || !same(primitive.device_symbol, unit.device_symbol) ||
+            primitive.device_symbol.source.document_uuid !== primitive.identity.device.value ||
+            !sourceLocator(primitive.source_part) || !same(primitive.source_part, unit.source_part) ||
+            primitive.source_part.atom_id !== primitive.part_id || primitive.source_part.document_uuid !== primitive.device_symbol.value ||
+            !links.some((r:Json)=>r.from_id===unit.device.value && r.to_id===unit.device_symbol?.value &&
+              r.state==='observed' && same(r.source_locator,unit.device_symbol?.source)))
+          return mismatch;
+        const pinsById = new Map(unit.pins.map(pin => [pin.source.atom_id, pin]));
+        if (pinsById.size !== unit.pins.length || primitive.pins.length !== unit.pins.length ||
+            primitive.pins.some((claim: Json) => {
+              const pin = pinsById.get(claim.pin_id);
+              return !pin || claim.state !== 'observed' || claim.net !== null || claim.intentional_nc !== 'unknown' ||
+                !same(claim.source_locator, pin.source) || !matches(claim.number, pin.number) || !matches(claim.name, pin.name);
+            })) return {code:'source-pin-mismatch',message:'Incomplete or conflicting template pin evidence'};
+      }
+      // A projection cannot fill missing N1 pins.
       const pins = new Map(unit.pins.map(pin => [pin.number?.value, pin]));
       for (const claim of primitive.pins) {
         if (claim.state !== 'observed') continue;

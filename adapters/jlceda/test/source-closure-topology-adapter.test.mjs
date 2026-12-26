@@ -313,3 +313,73 @@ test('blocked observations preserve duplicate pin and wrong net conflicts', () =
   assert.equal(result.observation.assessment.topology, 'conflict');
   assert.deepEqual(result.conflicts.map(row=>row.kind).sort(), ['duplicate-logical-pin-number','pin-net-topology-conflict']);
 });
+
+function templateContext() {
+  const n=closure({status:'blocked'}), c=context();
+  const component=c.projection.components[0];
+  const second=structuredClone(component);
+  second.primitive_id=second.part_id=second.source.atom_id='a2';
+  second.source.line=3;
+  second.pins=[component.pins.pop()];
+  c.projection.components.push(second);
+  const logical=n.logical_components[0];
+  logical.primitive_ids.push('a2');
+  logical.expected_primitive_count=2;
+  const primitive=structuredClone(n.primitives[0]);
+  n.primitives=n.primitives.slice(1);
+  for (const unit of [component,second]) {
+    const loc=(atom_id,document_type='SYMBOL',document_uuid='sym')=>({...unit.source,atom_id,document_type,document_uuid});
+    const bind=(value,source)=>({state:'explicit',value,claims:[{value,source}]});
+    const ref=claim=>({state:'observed',value:claim.value,locators:structuredClone(claim.claims)});
+    unit.source_part=loc(unit.part_id);
+    unit.device_symbol={value:'sym',source:{...loc('META','DEVICE','dev'),line:99,field:'/attributes/Symbol'}};
+    n.relations=[{kind:'device-symbol',from_id:'dev',to_id:'sym',state:'observed',source_locator:unit.device_symbol.source}];
+    unit.device=bind('dev',unit.source);
+    unit.symbol={state:'missing',value:null,claims:[]};
+    unit.unique_id=bind('u1',unit.source);
+    unit.designator=bind('U1',unit.source);
+    const pin=unit.pins[0];
+    pin.source=loc(pin.source.atom_id);
+    pin.number=bind(pin.number.value,loc('number'));
+    pin.name=bind(pin.name.value,loc('name'));
+    n.primitives.push(structuredClone({...primitive,primitive_id:unit.primitive_id,part_id:unit.part_id,
+      source_locator:unit.source,designator:ref(unit.designator),state:'unresolved',
+      identity:{...primitive.identity,unique_id:ref(unit.unique_id),device:ref(unit.device),symbol:{state:'missing',value:null,locators:[]}},
+      pin_basis:'device-symbol-part',device_symbol:unit.device_symbol,source_part:unit.source_part,
+      pins:[{state:'observed',net:null,intentional_nc:'unknown',pin_id:pin.source.atom_id,
+        source_locator:pin.source,number:ref(pin.number),name:ref(pin.name)}]}));
+  }
+  return {n,c};
+}
+
+test('rehashed template claim must retain the device, part and every pin attribute',()=>{
+  const {n,c}=templateContext();
+  assert.ok(compileScopedTopologyCandidateFromClosure(redigest(n),c).observation);
+  for(const mutate of [
+    (_,input)=>input.relations.pop(),p=>delete p.pin_basis, p=>p.device_symbol.source.line++, p=>p.device_symbol.value='other',
+    p=>p.source_part.atom_id='a2', p=>p.identity.device.locators[0].source.line++,
+    p=>p.identity.symbol.value='sym', p=>p.pins.pop(), p=>p.pins.push(p.pins[0]),
+    p=>p.pins[0].name.locators[0].source.line++, p=>p.pins[0].number.locators=[],
+    p=>p.pins[0].state='unknown',p=>p.pins[0].intentional_nc='confirmed',
+  ]){
+    const input=structuredClone(n);
+    mutate(input.primitives[1],input);
+    const result=compileScopedTopologyCandidateFromClosure(redigest(input),c);
+    assert.equal(result.observation,null,String(mutate));
+    assert.equal(result.candidate,null);
+    assert.match(result.reason_code,/^(logical-primitive|source-pin)-mismatch$/);
+  }
+});
+
+test('boundary diagnosis preserves empty device evidence without claiming an endpoint match',()=>{
+  const c=context(), n=closure({status:'blocked'}), end=c.projection.nets[1].endpoints[1];
+  end.source_mapping=null;
+  const external={selected:false,unique_id:{value:'external'},identity_issues:['unknown-source-device'],
+    device:{state:'empty-reported',value:''},source:{atom_id:'unmapped'}};
+  c.projection.components.push(external);
+  const read=()=>compileScopedTopologyCandidateFromClosure(n,c).observation.unknown[0];
+  assert.equal(read().unresolved_identity.device.value,'');
+  assert.equal(end.source_mapping,null);
+  c.projection.components.push({...external,source:{atom_id:'another'}});
+  assert.equal(read().unresolved_identity,undefined);
+});

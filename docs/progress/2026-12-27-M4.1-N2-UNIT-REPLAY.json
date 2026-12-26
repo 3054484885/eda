@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N2-UNIT-REPLAY",
+  "title": "多单元模板脚与边界身份回放",
+  "scope": "M4.1 A1.5。基于 N1 提交 8ad60186e15f3c61c41232f642074226981494b9 的固定输入，严格对照保存的 E5 原始回读和独立 ENET 解析。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "work_completed": [
+    "核对新多单元分组的 Device、Symbol 元数据、关系、PART、脚号、脚名及原子位置。旧版阻断记录保留只读观察能力。",
+    "5 个单元、2 个逻辑器件、69 个选中引脚。8 条内部网、32 条边界网、83 个外部端点中 1 个仍未定位。",
+    "C1 的第 1 脚在 GND 网。原理图实例行 2905，Device 行 2911 是空值，投影记录 unknown-source-device 和 enet-device-mismatch。未补写映射。"
+  ],
+  "problems": [
+    "模板脚被删减或改写后仍可重算文件摘要。原边界未知记录只给出了网和端点，无法据此确定身份未决的原因。"
+  ],
+  "solutions": [
+    "逐字段对照独立投影，缺失或不一致时停止派生。边界身份仅在一条未决记录可定位时附带诊断。多条未决记录不任选其一。"
+  ],
+  "validation": [
+    "N1 与 N2 集成运行 npm test 共 1463 项通过。python -m unittest discover -s tests -v 共 846 项，843 通过，2 项符号链接和 1 项真实 ngspice47 跳过。Python 测试与适配器开发并行，未改 Python。",
+    "合成反例覆盖删除关系、替换元数据或 PART、移除脚、改脚号和脚名定位、重复脚及虚假 NC。三个定向测试文件合计 32 项通过。",
+    "旧 N1 与新 N1 在相同 E5 输入上均成功回放。新回放重复输出逐字节一致。文件 SHA-256 为 4393e2f4eb90bb570f16ca3e6907ea0f4dfca8c1179a8ed92dcb0dd6ad239042，规范正文摘要为 5c44a47c005cf31c9f99e5eadc35778dfb0496b683886e71b79df215105c4d5b。",
+    "工程清单摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。投影摘要 54f2bd801c0360b79724329747f6283614b53bb7baf1913c7b94ca0d15b25c15。拓扑摘要 feca08492948644edb35f021395afa6e58aef91148e07efb287161a52cf5907f。"
+  ],
+  "remaining_limits": [
+    "回放仅覆盖一次导出的网表。仍保留 17 条来源阻断和 1 条适配器说明。candidate=null，engineering_verified=false。没有读取目标库或执行迁移。"
+  ],
+  "next_goals": [
+    "N3 绑定实际提交与摘要独立复核。补取来源同修订、直接封装及权威引脚到焊盘证据。"
+  ],
+  "research_basis": [
+    "E06 采用 DocEDA 分层保留器件、脚和原始位置的思路，以固定重建及失败反例检验工程合同。未复现论文模型或评测生成效果。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N1-UNIT-LOCATORS.json",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/src/scoped-topology-candidate.ts",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    ".runtime/m41-unit-compare.json",
+    ".runtime/m41-unit-replay.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/native-endpoint-readback.json",
+    ".runtime/real-enet-candidate-persistence/resolve.json",
+    ".runtime/m41-unit-npm.log",
+    ".runtime/m41-unit-python.log"
+  ]
+}
