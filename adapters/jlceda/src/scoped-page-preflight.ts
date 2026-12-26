@@ -7,7 +7,7 @@ import type {DiagnosticPcbFile} from './project-inventory.js';
 type PageRequest={board_uuid:string; page_uuid:string; inventory_sha256:string; multiunit?:true};
 type ProjectReport=Pick<ReturnType<typeof observeProjectReadOnly>,'inventory'|'bindings'|'manifest'|'excluded_design_files'>;
 
-function selectPage(report:ProjectReport, request:PageRequest) {
+export function selectPage(report:ProjectReport, request:PageRequest) {
   if(!/^[a-f0-9]{16,64}$/.test(request.board_uuid)||! /^[a-f0-9]{16,64}$/.test(request.page_uuid)||
     !/^[a-f0-9]{64}$/.test(request.inventory_sha256)) throw new Error('Explicit scoped board/page and source inventory digest required');
 

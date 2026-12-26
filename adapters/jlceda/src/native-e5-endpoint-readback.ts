@@ -22,6 +22,11 @@ import {observeEnetPages} from './enet-page-census.js';
 import {observeFootprintClaims} from './source-footprint-claims.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
+import {validateOwnedE5CoordinatorRequest,verifyE5CoordinatorProjectFiles} from './owned-e5-coordinator.js';
+import {selectPage} from './scoped-page-preflight.js';
+import {validateReadOnlyFrame} from './owned-editor-probe.cjs';
+import {validatePcbPadNets,comparePcbPadNets} from './pcb-pad-nets.cjs';
+import {compareNetlistPair} from './paired-netlists.js';
 
 type Json=Record<string,any>;
 const object=(value:unknown):value is Json=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -100,15 +105,20 @@ export function verifyNativeE5ReaderFrame(probe:unknown,launch:unknown,request:u
 }
 
 /** Sidecar consistency only. This never authenticates a historical Job collector. */
-export function verifyNativeE5JobSidecars(role:'writer'|'reader',launch:Json,probe:Json,job:Json,life:Json,coordinatorRole:Json,probeBytes:Buffer) {
+export function verifyNativeE5JobSidecars(role:'writer'|'reader'|'pcb-reader',launch:Json,probe:Json,job:Json,life:Json,coordinatorRole:Json,probeBytes:Buffer) {
   const receipt=job.job?.receipt,rawJob=job.job?.raw_stdout_utf8,inspector=job.job?.job_exit_observation;
   const positive=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0;
   requireThat(object(launch)&&object(probe)&&object(job)&&object(life)&&object(coordinatorRole),'native role sidecars missing');
   requireThat(job.state==='host-process-bound-candidate'&&job.engineering_verified===false&&job.job?.state==='candidate'&&
+    job.job.engineering_verified===false&&life.engineering_verified===false&&
+    [job,job.job,life,coordinatorRole,probe,launch,receipt,inspector].every(v=>object(v)&&v.error==null&&
+      (!Object.hasOwn(v,'engineering_verified')||v.engineering_verified===false))&&
+    typeof receipt.job_name==='string'&&receipt.job_name.trim().length>0&&
     job.job?.runner_sha256===E5_JOB_RUNNER_SHA256&&typeof rawJob==='string'&&
     Number.isSafeInteger(job.job.receipt_bytes)&&job.job.receipt_bytes===Buffer.byteLength(rawJob,'utf8')&&job.job.receipt_bytes<=16*1024&&
     isDeepStrictEqual(parseStrictJson(rawJob),receipt)&&validateE5JobRunnerReceipt(receipt,job.job.runner_pid,receipt?.job_name)&&
-    validateE5HostReceiptAgainstJob(probe,receipt,role==='writer'?'e5-writer':'project-export')&&
+    (role!=='pcb-reader'||['netlist-file-readonly','paired-netlists-readonly'].includes(launch.mode))&&
+    validateE5HostReceiptAgainstJob(probe,receipt,role==='writer'?'e5-writer':role==='reader'?'project-export':launch.mode)&&
     receipt.exit_code===0&&job.job.runner_exit_code===0&&job.job.runner_signal===null&&life.exit_code===receipt.exit_code&&life.exited===true&&
     life.pid===launch.pid&&life.supervisor_run_id===launch.supervisor_run_id&&
     receipt.root_pid===launch.pid&&receipt.root_creation_filetime===launch.process_creation_filetime&&probe.engine_sha256===ENGINE_SHA256&&
@@ -209,7 +219,7 @@ export function compareNativeE5PinDeclarations(projection:Projection,locators:Re
 
 type Project=ReturnType<typeof observeProjectReadOnly>;
 type Capture={project:Project;binding:Project['bindings'][number];archive:Buffer;enet:Buffer;projectId:string;digest:string;files:Map<string,Buffer>};
-async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>T) {
+async function readSidecars(requestedRun:string,names:readonly string[]){
   const run=await canonicalDirectory(requestedRun);
   const captured=new Map<string,Awaited<ReturnType<typeof readSourceInput>>>(),data=new Map<string,Json>();
   const capture=async(relative:string)=>{
@@ -217,8 +227,12 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
     requireThat(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1,'unlinked single-file evidence required: '+relative);
     const file=await readSourceInput(requested,16*1024*1024);requireThat(file.path===requested,'canonical evidence file required');captured.set(relative,file);return file.bytes;
   };
-  for(const name of SIDECARS){const raw=await capture(name),text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
+  for(const name of names){const raw=await capture(name),text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
     requireThat(text.charCodeAt(0)!==0xfeff,'BOM unsupported');const value=parseStrictJson(text);requireThat(object(value),'sidecar object required');data.set(name,value as Json);}
+  return {run,captured,data,capture};
+}
+async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>T) {
+  const {run,captured,data,capture}=await readSidecars(requestedRun,SIDECARS);
   const archive=await capture('reader/project-archive.epro2'),enet=await capture('reader/project-netlist.enet');
   const coordinator=data.get('coordinator-result.json')!,seal=data.get('saved-snapshot/snapshot-seal.json')!,reader=data.get('reader/launch.json')!;
   requireThat(coordinator.schema_version===1&&coordinator.kind==='owned-e5-coordinator-result'&&coordinator.state==='candidate-chain-observed'&&coordinator.engineering_gate==='blocked'&&coordinator.engineering_verified===false&&
@@ -247,11 +261,112 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
   requireThat(equalFiles(files,savedAfter)&&equalFiles(readerFiles,readerAfter),'source snapshot changed during endpoint observation');
   requireThat(isDeepStrictEqual(lifecycleCandidate(run),lifecycle),'lifecycle evidence changed during observation');
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
-  const provenance={run_root:run,reader_run_id:reader.supervisor_run_id,reader_project_uuid:reader.project_uuid,saved_snapshot_id:seal.snapshot_id,
+  const provenance={run_root:run,writer_run_id:data.get('writer/launch.json')!.supervisor_run_id,
+    reader_run_id:reader.supervisor_run_id,reader_project_uuid:reader.project_uuid,saved_snapshot_id:seal.snapshot_id,
     saved_inventory_sha256:seal.inventory_sha256};
   const verification={lifecycle_verification_scope:'existing-v2-candidate-consistency',
     file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))};
   return {observation,provenance,verification,lifecycle,artifact};
+}
+
+/** Accept whole historical shapes only. A digest-only receipt never witnesses later derived fields. */
+export function verifyStoredPair(stored:unknown,current:ReturnType<typeof compareNetlistPair>){
+  const {endpoint_changes,...membership}=current;
+  const {membership_changes,...reverse}=membership;
+  const {pcb_only_pins,same_name_different_endpoints,...basic}=reverse;
+  if(isDeepStrictEqual(stored,current))return 'endpoint-changes';
+  if(isDeepStrictEqual(stored,membership))return 'membership-changes';
+  if(isDeepStrictEqual(stored,reverse))return 'reverse-pins';
+  if(!current.netlist_file){
+    if(isDeepStrictEqual(stored,basic))return 'counts-and-differences';
+    if(isDeepStrictEqual(stored,{pcb_sha256:current.pcb.sha256,schematic_sha256:current.schematic.sha256,atomic_snapshot:false}))return 'digests-only';
+  }
+  throw Error('Stored paired netlist report differs from replay');
+}
+
+function readPairFrame(probe:Json,launch:Json,co:Json,fileMode:boolean){
+  const host=probe.host_observation,editor=host?.editor,hand=editor?.handshake,invocation=hand?.ack?.invocationId;
+  requireThat(host?.active_before===true&&host.reused===false&&host.active_after_dispose===false&&editor?.window_destroyed===true&&
+    Number.isSafeInteger(editor.renderer_id)&&editor.renderer_id>0&&editor.ui_scope===launch.mode&&
+    probe.design_write==='not-run'&&editor.design_write==='not-run'&&hand?.design_write==='not-run'&&hand.scope==='read-only-handshake'&&
+    hand.ack?.accepted===true&&hand.ack.ok===true&&typeof invocation==='string'&&invocation.trim()&&
+    typeof editor.session_id==='string'&&editor.session_id.trim(),'paired host scope or handshake mismatch');
+  requireThat(isDeepStrictEqual(validateReadOnlyFrame(hand.frame,editor.session_id,invocation),hand.payload)&&
+    isDeepStrictEqual(parseStrictJson(hand.frame.reply.json),hand.payload),'paired frame differs from payload');
+  const {pair,pads}=hand.payload;
+  requireThat(Object.hasOwn(co,'file_sha256')===fileMode,'unexpected file digest scope');
+  if(!fileMode)return {pair,pads};
+  const file=pair?.schematic?.netlist_file;
+  requireThat(object(file)&&Object.keys(file).sort().join(',')==='base64,size'&&typeof file.base64==='string'&&file.base64.length<=1398104&&
+    hash(Buffer.from(file.base64,'base64'))===co.file_sha256,'paired ENET file digest mismatch');
+  return {pair:{...pair,schematic:{...pair.schematic,netlist_file:{...file,sha256:co.file_sha256}}},pads};
+}
+
+// Pre-endpoint coordinator reports have no schema discriminator. Do not accept
+// a newly truncated report simply because it resembles an older shape.
+const legacyPairs=new Map([
+  ['7e683c73034c00d2596f2fbe6fa2ae6f6398dcd2dc1e5bcafcc1ba3b6bd896eb','digests-only'],
+  ['d99e5012d6e4c01626672b1480f7144dfce197a6dfe81d75ff70f8d8ee8a52f7','counts-and-differences'],
+  ['cc7aefed64cd7f16f1b30c9849f6aabab449911f76b0f2df8cbf32c799a24716','reverse-pins'],
+  ['ce88d0ead6e720d33f0c739905487ef416dea3d9bf09e1ee495ef9c865a43575','reverse-pins'],
+]);
+
+/** Cross-run replay. No executable or file location is taken from a historical receipt. */
+export async function observeNativeE5Pair(nativeRun:string,requestedPair:string){
+  const role='pcb-reader',names=['launch-request','launch','lifecycle-observation','job-result','probe-result','external-project-comparison'];
+  const {run,captured,data}=await readSidecars(requestedPair,['coordinator-result.json',...names.map(n=>role+'/'+n+'.json')]);
+  const get=(name:string)=>data.get(role+'/'+name+'.json')!;
+  const co=data.get('coordinator-result.json')!,launch=get('launch'),probe=get('probe-result'),life=get('lifecycle-observation');
+  const fileMode=launch.mode==='netlist-file-readonly',root=path.join(run,role);
+  verifyNativeE5JobSidecars(role,launch,probe,get('job-result'),life,co[role],captured.get(role+'/probe-result.json')!.bytes);
+  const request=validateOwnedE5CoordinatorRequest(co.request);
+  const {pid,process_creation_filetime,...started}=launch;
+  requireThat(co.schema_version===1&&co.kind===(fileMode?'sealed-netlist-file-result':'sealed-netlists-result')&&
+    co.state===(fileMode?'netlist-file-candidate':'paired-netlists-candidate')&&co.engineering_gate==='blocked'&&
+    co.engineering_verified===false&&co.revision_authority==='unknown'&&co[role].run_root===root&&co[role].error===null&&co.error==null&&
+    co.evidence_trust==='direct-launch-byte-consistency-candidate'&&probe.process_exit==='external-observation-required'&&
+    typeof probe.owned_host_session_id==='string'&&probe.owned_host_session_id.trim()&&
+    request.output_root===run&&request.source_root===path.join(nativeRun,'saved-snapshot','project')&&
+    request.executable_sha256===launch.executable_sha256&&launch.exe===path.join(request.runtime_root,'lceda-pro.exe')&&
+    isDeepStrictEqual(started,get('launch-request'))&&life.engineering_verified===false&&life.census_error===null&&
+    isDeepStrictEqual(life.possible_residual_pids,[]),'paired coordinator or launch mismatch');
+  const input=await canonicalDirectory(path.join(root,'input','project')),copies=await inventory(input);
+  const {pair,pads:rawPads}=readPairFrame(probe,launch,co,fileMode);
+  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(nativeRun,({project,binding,files,digest,enet,projectId})=>{
+    requireThat(request.manifest_name===project.manifest_path&&request.board_uuid===binding.board&&request.page_uuid===binding.uuid&&
+      launch.board_uuid===binding.board&&launch.page_uuid===binding.uuid&&launch.inventory_sha256===digest&&launch.source_root_sha256===digest&&
+      launch.project_uuid===hash(input)&&equalFiles(files,copies),'paired copy or native scope mismatch');
+    const external=verifyE5CoordinatorProjectFiles(probe,files,copies,false);
+    requireThat(isDeepStrictEqual(external,get('external-project-comparison')),'paired external inventory mismatch');
+    const scope=selectPage(project,{board_uuid:request.board_uuid,page_uuid:request.page_uuid,inventory_sha256:digest});
+    const pcb=only(project.bindings.filter(b=>b.doc_type==='PCB'&&b.uuid===launch.pcb_uuid&&b.board===binding.board));
+    const view=pcb&&only(pcb.observation.views.filter(v=>v.uuid===pcb.uuid&&v.doc_type==='PCB'));
+    requireThat(view&&pcb&&isDeepStrictEqual(probe.scoped_page_preflight,scope)&&isDeepStrictEqual(probe.pad_pcb_preflight,
+      {pcb_uuid:pcb.uuid,path:pcb.path,sha256:pcb.observation.source.sha256}),'paired page or PCB preflight mismatch');
+    const pads=validatePcbPadNets(rawPads,{project_uuid:launch.project_uuid,board_uuid:launch.pcb_uuid,board_title:scope.selected.board_title});
+    const padSummary={pcb_uuid:launch.pcb_uuid,components:pads.components.length,pads:pads.components.reduce((n,c)=>n+c.pads.length,0),
+      inventory_sha256:digest,readback_sha256:hash(JSON.stringify(pads)),coverage:'host-returned-only',atomic_snapshot:false,engineering_verified:false};
+    const declarations=comparePcbPadNets(pads,view!);
+    requireThat(isDeepStrictEqual(co.pcb_observation,padSummary)&&isDeepStrictEqual(co.declaration_comparison,declarations),'paired pad report mismatch');
+    const netlists=compareNetlistPair(pair,pads,scope.selected,observeCorrespondence(project,'scoped-readonly').components,fileMode);
+    const native=parseStrictJson(new TextDecoder('utf-8',{fatal:true}).decode(enet)) as Json;
+    requireThat(native.projectId===projectId&&isDeepStrictEqual({...native,projectId:launch.project_uuid},parseStrictJson(pair.schematic.raw_enet)),
+      'native and paired schematic ENET differ beyond projectId');
+    const stored_fields=verifyStoredPair(co.netlists,netlists);
+    requireThat(stored_fields==='endpoint-changes'||legacyPairs.get(hash(captured.get('coordinator-result.json')!.bytes))===stored_fields,
+      'unknown historical coordinator format or bytes');
+    return {stored_fields,pcb_observation:padSummary,declaration_comparison:declarations,netlists};
+  });
+  requireThat(provenance.saved_snapshot_id===launch.source_snapshot_id&&provenance.saved_inventory_sha256===launch.inventory_sha256&&
+    typeof launch.supervisor_run_id==='string'&&launch.supervisor_run_id.trim()&&launch.supervisor_run_id!==provenance.reader_run_id&&
+    launch.supervisor_run_id!==provenance.writer_run_id&&launch.project_uuid!==provenance.reader_project_uuid,'paired snapshot lineage mismatch');
+  requireThat(equalFiles(copies,await inventory(input)),'paired input changed during replay');
+  await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
+  return {schema_version:1,kind:'native-e5-paired-replay',scope:'cross-run-sequential-declarations',...observation,
+    native:{provenance,verification,lifecycle,artifact},paired:{mode:launch.mode,run_id:launch.supervisor_run_id,project_uuid:launch.project_uuid,
+      file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))},
+    schematic_equal_except_project_id:true,engineering_gate:'blocked',engineering_verified:false,revision_authority:'unknown',
+    producer_authenticated:false,atomic_snapshot:false};
 }
 
 export async function observeNativeE5ProjectTree(requestedRun:string) {

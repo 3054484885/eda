@@ -1,12 +1,17 @@
 import {observeNativeE5ArchiveTree,observeNativeE5Coverage,observeNativeE5FootprintClaims,observeNativeE5PageCensus,observeNativeE5ProjectTree,observeNativeE5WireTrace} from './native-e5-endpoint-readback.js';
 import {focusSourceConflicts} from './source-coverage.js';
+import {observeNativeE5Pair} from './native-e5-endpoint-readback.js';
 
 // Stdout only. The native run stays immutable, including on repeated replays.
 async function main() {
   const [run,...extra]=process.argv.slice(2);
+  if(run&&extra[0]==='--paired-run'&&extra.length===2&&extra[1]){
+    console.log(JSON.stringify(await observeNativeE5Pair(run,extra[1])));
+    return;
+  }
   const options=['--conflicts','--wire-trace','--project-tree','--archive-tree','--archive-geometry','--archive-design','--page-census','--footprint-claims'];
   if(!run||extra.length>1||(extra.length===1&&!options.includes(extra[0]!)))
-    throw Error('Expected one canonical native D: run root and optional '+options.join(' or '));
+    throw Error('Expected one canonical native D: run root and optional '+options.join(' or ')+' or --paired-run <D: paired root>');
   if(extra[0]?.startsWith('--archive-')){
     console.log(JSON.stringify(await observeNativeE5ArchiveTree(run,extra[0]==='--archive-design'?'design':extra[0]==='--archive-geometry')));
     return;

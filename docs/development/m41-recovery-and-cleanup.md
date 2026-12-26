@@ -4,6 +4,16 @@
 
 ## 最小继承入口
 
+双网表回放见[节点记录](../progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-REPLAY.md)。异机拉取对应提交后，在 D 盘开发树用无 profile PowerShell 查询[公开统计](evidence/m41-native-e5-paired-replay.json)。无需复制四套宿主目录。只有原机持有完整私有证据时才运行[双网表命令](../eda/native-e5-endpoint-readback-v1.md#双网表回放)。
+
+```powershell
+. ./scripts/project-env.ps1
+$audit = Get-Content -Raw docs/development/evidence/m41-native-e5-paired-replay.json | ConvertFrom-Json
+$audit.runs | Select-Object mode,stored_fields,coordinator_sha256
+$audit.validation
+$audit.summary.by_relation
+```
+
 最新归档核对见[阶段记录](../progress/2026-12-26-M4.1-N1B-4E-E6-ARCHIVE-TREE.md)和[回放说明](../eda/native-e5-endpoint-readback-v1.md)。在 D 盘仓库根用无 profile PowerShell 查询。LIMENGPC 和后续代理只需拉取该提交即可查看公开统计并运行内存合成测试，私有桌面回放仍依赖原始证据。
 
 ```powershell

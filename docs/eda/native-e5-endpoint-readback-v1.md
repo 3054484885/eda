@@ -1,5 +1,28 @@
 # Native E5 来源端点回读合同 v1
 
+## 双网表回放
+
+在原机的 D 盘工作树使用无 profile PowerShell，按本页说明构建适配器。下面逐份回放 OpenBattery 的四次历史观测。只读原生保存回执及另一次顺序读取的网表，标准输出包含私有来源，请勿上传。
+
+```powershell
+. ./scripts/project-env.ps1
+$base = (Resolve-Path .runtime/m41-a1-20261226).Path
+$nativeRun = Join-Path $base openbattery-e5
+foreach ($name in 'openbattery-paired','openbattery-paired-check','openbattery-file-diag','openbattery-file-check') {
+  $pairedRun = Join-Path $base $name
+  $raw = node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --paired-run $pairedRun
+  if ($LASTEXITCODE -ne 0) { throw "回放失败 $name" }
+  $raw | node -e "const r=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(r.stored_fields,r.engineering_gate);for(const k of ['membership_changes','endpoint_changes'])console.log(k,r.netlists[k].length,require('crypto').createHash('sha256').update(JSON.stringify(r.netlists[k])).digest('hex'))"
+  if ($LASTEXITCODE -ne 0) { throw "摘要计算失败 $name" }
+}
+```
+
+将输出与[脱敏统计](../development/evidence/m41-native-e5-paired-replay.json)核对。另用 RA6E2 的原生目录替换第一参数时，四次均应返回非零且标准输出为空。回放核验原始路径、保存清单与副本、进程和窗口记录、原始响应、页与 PCB 归属及焊盘声明。各次 projectId 单独核对后，仅排除这个字段比较原理图 ENET 全文的解析结果。输出 engineering_gate 保持 blocked。命令成功只表示回放一致。
+
+stored_fields 标识原回执保存的范围。digests-only 仅有两份摘要与非原子标志。counts-and-differences 增加正向计数和差异等字段。reverse-pins 另含反向缺脚和同名差异明细。旧格式仅接纳公开表中四个已知协调回执的原始字节摘要，并逐字段复算。新回执要求完整 endpoint-changes 结构。两项差集均为本次重新计算，原件未改写。摘要按原数组次序的紧凑 UTF-8 JSON 计算，不加换行。
+
+membership_changes 按非空网名分组，endpoint_changes 按 UID 和原脚号各记一次，仅包含网名不同且至少一侧非空的端点。null 表示该侧缺少键，空串表示显式空名。same-members 和 different-members 比较该端点两侧所在网的全部成员，无法确定设计意图。重复实体焊盘单列数量。两侧同名但位号冲突的 12 个脚保留在 differences 的 identity_conflict 中，不计入 48 个端点。即使全部文件一致，仍无法推定共同修订、生产者身份、物理映射或连通性。
+
 ## 核对同次导出的 EPRO2
 
 在原工作树中使用无 profile PowerShell，先构建适配器。将下节的两个原始运行目录分别解析成 `$run`。此选项复用工程树检查、两次生命周期核对以及前后文件清单校验，不访问 EDA 或生成解压副本。

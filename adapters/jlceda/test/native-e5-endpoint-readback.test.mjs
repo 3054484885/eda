@@ -123,18 +123,35 @@ function jobFixture(){
     root_pid:launch.pid,root_creation_filetime:'20',assignment_complete:true,query_complete:true,breakaway_ok_flag_set:false,
     silent_breakaway_ok_flag_set:false,active_process_count:0,job_limit_flags:0x2000,exit_code:0,job_name:'job-test'};
   const probeBytes=Buffer.from(JSON.stringify(probe));
-  const job={state:'host-process-bound-candidate',engineering_verified:false,host_receipt_sha256:sha(probeBytes),job:{state:'candidate',
+  const job={state:'host-process-bound-candidate',engineering_verified:false,host_receipt_sha256:sha(probeBytes),job:{state:'candidate',engineering_verified:false,
     runner_sha256:E5_JOB_RUNNER_SHA256,runner_pid:500,runner_exit_code:0,runner_signal:null,receipt,raw_stdout_utf8:JSON.stringify(receipt)+'\n',
     job_exit_observation:{active_process_count:0,job_name:'job-test',inspector_pid:501}}};
   job.job.receipt_bytes=Buffer.byteLength(job.job.raw_stdout_utf8);
-  const life={pid:launch.pid,supervisor_run_id:launch.supervisor_run_id,exit_code:0,exited:true};
+  const life={pid:launch.pid,supervisor_run_id:launch.supervisor_run_id,exit_code:0,exited:true,engineering_verified:false};
   const coordinatorRole={run_id:launch.supervisor_run_id,root_pid:launch.pid,state:job.state,job_state:job.job.state,host_receipt_sha256:job.host_receipt_sha256};
   return {launch,probe,job,life,coordinatorRole,probeBytes};
 }
 const verifyJob=v=>verifyNativeE5JobSidecars('reader',v.launch,v.probe,v.job,v.life,v.coordinatorRole,v.probeBytes);
+test('paired replay binds PCB reader job to its specific read-only mode',()=>{
+  for(const mode of ['paired-netlists-readonly','netlist-file-readonly','project-export','e5-writer']){
+    const {launch,probe,job,life,coordinatorRole}=jobFixture();
+    Object.assign(launch,{role:'pcb-reader',mode});probe.mode=mode;
+    const raw=Buffer.from(JSON.stringify(probe));
+    coordinatorRole.host_receipt_sha256=job.host_receipt_sha256=sha(raw);
+    const check=()=>verifyNativeE5JobSidecars('pcb-reader',launch,probe,job,life,coordinatorRole,raw);
+    if(mode.endsWith('-readonly'))assert.equal(check().engineering_verified,false);
+    else assert.throws(check);
+    launch.mode=mode==='netlist-file-readonly'?'paired-netlists-readonly':'netlist-file-readonly';
+    assert.throws(check);
+  }
+});
 test('native Job sidecars require real zero exits, exact captured byte length and a distinct inspector',()=>{
   assert.equal(verifyJob(jobFixture()).state,'candidate-consistent');
   for(const mutate of [
+    v=>{v.job.error='host failed';},v=>{v.job.job.error='runner failed';},v=>{v.coordinatorRole.error='incomplete';},
+    v=>{v.job.job.engineering_verified=true;},v=>{v.life.engineering_verified=true;},v=>{delete v.job.job.engineering_verified;},
+    v=>{const j=v.job.job;delete j.receipt.job_name;delete j.job_exit_observation.job_name;
+      j.raw_stdout_utf8=JSON.stringify(j.receipt);j.receipt_bytes=Buffer.byteLength(j.raw_stdout_utf8);},
     v=>{v.job.job.receipt.exit_code=1;v.job.job.raw_stdout_utf8=JSON.stringify(v.job.job.receipt);v.job.job.receipt_bytes=Buffer.byteLength(v.job.job.raw_stdout_utf8);},
     v=>{v.job.job.runner_exit_code=1;},v=>{v.job.job.runner_signal='SIGTERM';},v=>{v.life.exit_code=1;},
     v=>{v.job.job.receipt_bytes++;},v=>{v.job.job.job_exit_observation.inspector_pid=0;},v=>{v.job.job.job_exit_observation.inspector_pid=500;},
@@ -220,6 +237,10 @@ test('CLI accepts only run root and selection; it does not run arbitrary options
 
 test('archive and page replay require exactly one native run and refuse partial or combined inputs',()=>{
   const cli=fileURLToPath(new URL('../build/native-e5-coverage-cli.js',import.meta.url));
+  for(const args of [[],[''],['C:\\wrong'],['D:\\absent','--project-tree']]){
+    const r=spawnSync(process.execPath,[cli,'D:\\absent','--paired-run',...args],{encoding:'utf8',windowsHide:true,timeout:10000});
+    assert.equal(r.status,1);assert.equal(r.stdout,'');assert.equal(JSON.parse(r.stderr).state,'blocked');
+  }
   for(const mode of ['--archive-tree','--archive-design','--page-census','--footprint-claims'])for(const extra of [[],['--project-tree'],['--archive-geometry']]){
     const result=spawnSync(process.execPath,[cli,'D:\\missing-native-fixture',mode,...extra],
       {encoding:'utf8',windowsHide:true,timeout:10000});

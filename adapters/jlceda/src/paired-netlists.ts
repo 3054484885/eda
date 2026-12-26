@@ -22,6 +22,7 @@ function inventory(raw:unknown,project:string){
 }
 
 type Inventory=ReturnType<typeof inventory>;
+const identityFields=['Designator','Device','Footprint','Manufacturer Part'];
 function onlyOnNet(net:string,pins:EnetV2PinRef[],side:Inventory,other:Inventory){
   const entries=[];
   for(const {component_id:uid,pin_id:number,source_pointer} of pins){
@@ -104,17 +105,34 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
   const counts={missing_uid:0,identity_conflict:0,missing_number:0,repeated_pad:0,blank:0,same_name:0,
     different_name_same_endpoints:0,different_endpoints:0};
   const {changes:membership_changes,equivalent}=compareMembership(sch,pcb);
-  const differences=[],pcb_only_pins=[],same_name_different_endpoints=[];
+  // Each changed UID/number appears once, even when named on both sides.
+  // A membership relation says nothing about device identity or physical continuity.
+  function change(uid:string,number:string){
+    const a=sch.parts.get(uid),b=pcb.parts.get(uid);
+    const left=a?.pins.get(number),right=b?.pins.get(number);
+    const relation=!left?'pcb-only':!right?'schematic-only':!left.net?'schematic-blank':!right.net?'pcb-blank':
+      equivalent.get(left.net)===right.net?'same-members':'different-members';
+    return {uid,number,relation,schematic_net:left?.net??null,pcb_net:right?.net??null,
+      schematic:left?.source_pointer??null,pcb:right?.source_pointer??null,
+      schematic_designator:a?.props.Designator??null,pcb_designator:b?.props.Designator??null,
+      identity_conflicts:a&&b?identityFields.filter(k=>a.props[k]!==b.props[k]):null,
+      physical_pad_count:physical.get(uid)?.get(number)??null,intentional_nc:'unknown'};
+  }
+  const differences=[],pcb_only_pins=[],same_name_different_endpoints=[],endpoint_changes=[];
   for(const [uid,c] of pcb.parts){
     const peer=sch.parts.get(uid);
-    for(const [number,pin] of c.pins)if(!peer?.pins.has(number))
+    for(const [number,pin] of c.pins)if(!peer?.pins.has(number)){
       pcb_only_pins.push({uid,number,pcb:pin.source_pointer,pcb_net:pin.net,reason:peer?'missing_number':'missing_uid'});
+      if(pin.net)endpoint_changes.push(change(uid,number));
+    }
   }
   for(const [uid,c] of sch.parts){
     const b=pcb.parts.get(uid);
+    const conflict=b&&identityFields.some(k=>b.props[k]!==c.props[k]);
     for(const [number,pin] of c.pins){
       const peer=b?.pins.get(number);
-      const reason=!b?'missing_uid':['Designator','Device','Footprint','Manufacturer Part'].some(k=>b.props[k]!==c.props[k])?
+      if(pin.net!==peer?.net&&(pin.net||peer?.net))endpoint_changes.push(change(uid,number));
+      const reason=!b?'missing_uid':conflict?
         'identity_conflict':!peer?'missing_number':physical.get(uid)!.get(number)!>1?'repeated_pad':
         !pin.net||!peer.net?'blank':pin.net===peer.net?'same_name':
         equivalent.get(pin.net)===peer.net?'different_name_same_endpoints':'different_endpoints';
@@ -126,7 +144,7 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
     }
   }
   return {...(file?{netlist_file:file}:{}),pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
-    pcb_only_pins,same_name_different_endpoints,membership_changes,
+    pcb_only_pins,same_name_different_endpoints,membership_changes,endpoint_changes,
     pcb_only_uids:[...pcb.parts.keys()].filter(k=>!sch.parts.has(k)),atomic_snapshot:false,revision_authority:'unknown',
     page_scope:'unknown',pin_to_pad_mapping:'unverified',engineering_verified:false};
 }

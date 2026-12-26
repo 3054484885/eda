@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "kind": "native-e5-paired-replay-audit",
+  "sample": "OpenBattery Hub 1.9.3",
+  "projects": 1,
+  "new_host_runs": 0,
+  "scope": "cross-run-sequential-declarations",
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "producer_authenticated": false,
+  "atomic_snapshot": false,
+  "revision_authority": "unknown",
+  "page_scope": "unknown",
+  "pin_to_pad_mapping": "unverified",
+  "intentional_nc": "unknown",
+  "runs": [
+    {
+      "mode": "paired-netlists-readonly",
+      "stored_fields": "digests-only",
+      "coordinator_sha256": "7e683c73034c00d2596f2fbe6fa2ae6f6398dcd2dc1e5bcafcc1ba3b6bd896eb",
+      "probe_sha256": "14259746ee95f401e9315d6ee0b443f26112af0f4a3d82655fe94bf3844661a3",
+      "schematic_sha256": "3417deb7aa742ef6591427ec12410d8aa55aa248b5d202fd9bc26fefc8ad322c",
+      "pcb_sha256": "91070775151892d083d11ee0cb8c869bf55bee95baadb226044463e9d12cb153"
+    },
+    {
+      "mode": "paired-netlists-readonly",
+      "stored_fields": "counts-and-differences",
+      "coordinator_sha256": "d99e5012d6e4c01626672b1480f7144dfce197a6dfe81d75ff70f8d8ee8a52f7",
+      "probe_sha256": "8eeae4232892c992c5f34240d0a206d8ab626d3e2ee562d0595563f8107e4ab8",
+      "schematic_sha256": "df0c553eb0d8bc2f88c16912de4fcdca15f37b16b7b4ea4f4a6f6702ebf0a268",
+      "pcb_sha256": "51b41fafc9f0b084c97cfcb8895b80a844d780e9d510e90a97ec34df8bab1b65"
+    },
+    {
+      "mode": "netlist-file-readonly",
+      "stored_fields": "reverse-pins",
+      "coordinator_sha256": "cc7aefed64cd7f16f1b30c9849f6aabab449911f76b0f2df8cbf32c799a24716",
+      "probe_sha256": "47335fba04a82df9c2ef61a40073591263942d4293945267e33705b65f659bea",
+      "schematic_sha256": "4a9f88bee13b5065186dfd23ece10863fc06cd265640ee5b5f026ba888069ea6",
+      "pcb_sha256": "c0d61db679ab08476b25cee16e71465cae6b3a511f9b2cd75944c53119cb78bd",
+      "file_sha256": "4a9f88bee13b5065186dfd23ece10863fc06cd265640ee5b5f026ba888069ea6"
+    },
+    {
+      "mode": "netlist-file-readonly",
+      "stored_fields": "reverse-pins",
+      "coordinator_sha256": "ce88d0ead6e720d33f0c739905487ef416dea3d9bf09e1ee495ef9c865a43575",
+      "probe_sha256": "92ff23c6b21e1f7f30bb3584e14c08427be76377ac328a87f5149be336be2770",
+      "schematic_sha256": "d8ccc843cd7d515c67d2db747d91a8a09676bdebaed31060c581cdb080f0f5e2",
+      "pcb_sha256": "6df3e9a7f6bc38c51897154ea92cc3e4586c28fbde97aa7140895a50ddc4f808",
+      "file_sha256": "d8ccc843cd7d515c67d2db747d91a8a09676bdebaed31060c581cdb080f0f5e2"
+    }
+  ],
+  "validation": {
+    "historical_paired_runs": 4,
+    "paired_replays_accepted": 4,
+    "paired_replays_rejected": 0,
+    "wrong_project_replays": 4,
+    "wrong_project_rejected": 4,
+    "runs_with_manifest_inventory_sch_pcb_enet_bound": 4,
+    "authoritative_revision_runs": 0,
+    "new_save_close_reopen_runs": 0,
+    "new_fresh_process_readbacks": 0,
+    "verified_physical_pin_pad_runs": 0,
+    "verified_electrical_continuity_runs": 0,
+    "drc_runs": 0
+  },
+  "summary": {
+    "saved_inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+    "native_enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+    "schematic_equal_except_project_id": true,
+    "schematic_components": 61,
+    "pcb_components": 67,
+    "schematic_pins": 248,
+    "pcb_numbers": 269,
+    "physical_pads": 279,
+    "logical_union": 273,
+    "logical_intersection": 244,
+    "named_nets": 75,
+    "net_differences": 31,
+    "schematic_only_members": 23,
+    "pcb_only_members": 43,
+    "changed_endpoints": 48,
+    "by_relation": {
+      "same-members": 12,
+      "different-members": 6,
+      "schematic-blank": 0,
+      "pcb-blank": 1,
+      "schematic-only": 4,
+      "pcb-only": 25
+    },
+    "same_named_pins_designator_conflict": 12,
+    "conflicting_designator_uids": 3,
+    "membership_changes_sha256": "2993b8bf32b5cf2dd2c059ce41f5229357bf02ec577a22da47d1dc30116cf907",
+    "endpoint_changes_sha256": "30c1877c64066afd00ebed0d29544f068cbe92c2ab2e85ec27f264c9080abc15"
+  }
+}

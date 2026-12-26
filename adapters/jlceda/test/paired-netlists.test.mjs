@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {captureNetlistPair} from '../build/pcb-pad-nets.cjs';
 import {compareNetlistPair} from '../build/paired-netlists.js';
+import {verifyStoredPair} from '../build/native-e5-endpoint-readback.js';
 
 const project_uuid='a'.repeat(64),pcb='b'.repeat(32),tab_id='pcb-tab';
 const page={project_uuid,board_title:'Hub',board_uuid:'c'.repeat(16),page_uuid:'d'.repeat(32),schematic_uuid:'e'.repeat(32)};
@@ -90,6 +91,8 @@ test('membership changes include disjoint same-name nets even without any same-n
 });
 test('one-sided nets retain explicit blanks and distinguish missing original pin numbers',()=>{
   const result=compare(x=>{x.sch=netlist({1:'X',2:'GND',3:'B'});});
+  assert.deepEqual(result.endpoint_changes.map(p=>[p.number,p.relation,p.schematic_net,p.pcb_net,p.physical_pad_count]),
+    [['01','pcb-only',null,'A',1],['1','schematic-only','X',null,null],['2','pcb-blank','GND','',1]]);
   assert.deepEqual(result.membership_changes,[
     {net:'A',schematic_count:0,pcb_count:1,schematic_only:[],pcb_only:[endpoint('01',null)]},
     {net:'GND',schematic_count:1,pcb_count:0,schematic_only:[endpoint('2','')],pcb_only:[]},
@@ -105,6 +108,10 @@ test('partial overlap counts the entire net and traces only the additional UID w
     x.observation.enet_component_count++;
   });
   const member=(number,token)=>({uid:'alt~/id',number,designator:'U2',source_pointer:'/components/alt~0~1id/pinInfoMap/'+token,peer_net:null});
+  const missing=result.endpoint_changes.find(p=>p.number==='pin/~');
+  assert.equal(missing.schematic,member('pin/~','pin~1~0').source_pointer);
+  assert.equal(missing.identity_conflicts,null);
+  assert.equal(missing.pcb,null);
   assert.deepEqual(result.membership_changes,[
     {net:'B',schematic_count:2,pcb_count:1,schematic_only:[member('3','3')],pcb_only:[]},
     {net:'Z',schematic_count:1,pcb_count:0,schematic_only:[member('pin/~','pin~1~0')],pcb_only:[]},
@@ -132,6 +139,10 @@ test('renames require exact membership across all three-pin assignments, includi
       });
     });
     const equal=(a,b)=>JSON.stringify(members(left,a))===JSON.stringify(members(right,b));
+    const expected=numbers.flatMap((n,i)=>left[i]===right[i]?[]:[[n,left[i],right[i],
+      !left[i]?'schematic-blank':!right[i]?'pcb-blank':equal(left[i],right[i])?'same-members':'different-members']]);
+    assert.deepEqual(result.endpoint_changes.map(p=>[p.number,p.schematic_net,p.pcb_net,p.relation])
+      .sort((a,b)=>a[0].localeCompare(b[0])),expected);
     assert.deepEqual(result.membership_changes.map(c=>c.net),['A','B'].filter(n=>!equal(n,n)));
     const renamed=numbers.filter((_,i)=>left[i]&&right[i]&&left[i]!==right[i]&&equal(left[i],right[i]));
     assert.deepEqual(result.differences.filter(d=>d.reason==='different_name_same_endpoints').map(d=>d.number),renamed);
@@ -147,6 +158,37 @@ function envelope(raw){
 function compareFile(make,required=true){
   return compare(({observation,sch})=>{observation.netlist_file=make(structuredClone(sch),JSON.stringify(sch));},required);
 }
+test('a conflicting identity or repeated pad does not hide or multiply a changed logical number',()=>{
+  const result=compare(x=>{
+    x.sch.components.id.props.Designator='U8';
+    x.pads.components[0].pads.push({id:'e1p4',number:'01',net:'A'});
+  });
+  assert.equal(result.counts.identity_conflict,3);
+  assert.equal(result.endpoint_changes.length,2);
+  const row=result.endpoint_changes.find(p=>p.number==='01');
+  assert.deepEqual(row.identity_conflicts,['Designator']);
+  assert.deepEqual([row.schematic_designator,row.pcb_designator,row.physical_pad_count,row.relation,row.intentional_nc],
+    ['U8','U1',2,'same-members','unknown']);
+});
+test('replay recognizes only complete historical field sets and compares every retained value',()=>{
+  const current=compare();
+  const {endpoint_changes,...membership}=current;
+  const {membership_changes,...reverse}=membership;
+  const {pcb_only_pins,same_name_different_endpoints,...basic}=reverse;
+  const hashes={pcb_sha256:current.pcb.sha256,schematic_sha256:current.schematic.sha256,atomic_snapshot:false};
+  for(const [stored,kind] of [[current,'endpoint-changes'],[membership,'membership-changes'],[reverse,'reverse-pins'],
+    [basic,'counts-and-differences'],[hashes,'digests-only']]){
+    assert.equal(verifyStoredPair(structuredClone(stored),current),kind);
+    for(const wrong of [{...stored,atomic_snapshot:true},{...stored,extra:false}])
+      assert.throws(()=>verifyStoredPair(wrong,current),/differs/);
+  }
+  for(const wrong of [{...basic,pcb_only_pins},{...hashes,pcb_sha256:hashes.schematic_sha256},
+    {...current,endpoint_changes:[]},{...membership,membership_changes:[]},{...basic,counts:{}}])
+    assert.throws(()=>verifyStoredPair(wrong,current),/differs/);
+  const file=compareFile((_,raw)=>envelope(raw));
+  assert.throws(()=>verifyStoredPair(hashes,file),/differs/);
+  assert.throws(()=>verifyStoredPair(basic,file),/differs/);
+});
 test('file comparison distinguishes byte identity from reordered ENET without upgrading scope',()=>{
   for(const reorder of [false,true]){
     let input;
