@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "in_progress",
+  "phase_id": "M4.1-BROWSER-V2-BOUNDARY",
+  "title": "浏览器专业版与 Run API Gateway V2 接入核对",
+  "scope": "核对用户提供的立创开源硬件平台文章、官方文档与自有只读探针。独立于桌面 A1 验收。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "work_completed": [
+    "核实在线入口 https://pro.lceda.cn/editor 和扩展管理器导入路径。补记 V2 与旧版的协议、Skill、浏览器文件导出和权限差异。",
+    "重新打包仓库在线探针 0.3.0，与已分发版本核对摘要。未另发版本。"
+  ],
+  "problems": [
+    "文章所述网关支持在线版，但官方 CLI 的本地会话仍限桌面客户端。大结果可能写入本地目录，Windows 默认示例可能落在 D 盘之外。"
+  ],
+  "solutions": [
+    "分开记录服务、编辑器和本项目探针的观察范围。保留只读路线。未启动外部服务，未安装网关或改写全局配置。"
+  ],
+  "validation": [
+    "入口、快速入门、官方 CLI 说明和扩展使用说明本次均返回 HTTP 200，已读到微信正文，链接见 ADR。",
+    "在加载项目环境的 D 盘仓库运行 node --test adapters/jlceda/test/eext-online-probe.test.mjs。23 项通过，含无保存接口时的内存摘要、切页、超时、重复观察与离线回执检查。",
+    "分发包与本次重建包均为 4109 字节，SHA-256 为 14b3570e11852e64937bfa82369c8f6f7ea644521562fb8edc1226533b270b5a。"
+  ],
+  "remaining_limits": [
+    "探针在模拟环境测试。在线编辑器未实际安装该扩展，未验证云端修订或新会话回读。网关行为来自文章，未做实机验证。"
+  ],
+  "next_goals": [
+    "在隔离在线测试工程记录实际宿主、标签页、已授予权限和两次独立会话的回执。需要网关时先验证可控写入目录和只读边界。"
+  ],
+  "research_basis": [
+    "本节点为产品接入核对。E06 的证据分层用于区分不同来源，文档和包级测试均不能证明真实工程电气结果。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/progress/2026-12-27-M4.1-N2-DIRECT-PIN-CHECK.json"
+  ]
+}
