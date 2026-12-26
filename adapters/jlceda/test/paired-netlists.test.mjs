@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {captureNetlistPair} from '../build/pcb-pad-nets.cjs';
 import {compareNetlistPair} from '../build/paired-netlists.js';
@@ -39,13 +40,13 @@ function netlist(nets){
     components:{id:{props:{'Unique ID':'id',Designator:'U1',Device:'device',Footprint:'foot'},
       pinInfoMap:Object.fromEntries(Object.entries(nets).map(([number,net])=>[number,{number,net,name:''}]))}}};
 }
-function compare(change=()=>{}){
+function compare(change=()=>{},requireFile){
   const sample=structuredClone({pads,source,board:netlist({'01':'A',2:'',3:'B'}),sch:netlist({'01':'X',2:'GND',3:'B'}),
     observation:{...page,scope:'enet-context-control-only',board_identity:'host-board-uuid',tab_id:'sch-tab',canvas_consistency:'settled',
       design_write:'not-run',engineering_verified:false,revision_authority:'unknown',enet_page_scope:'unknown',enet_component_count:1}});
   change(sample);
   return compareNetlistPair({pcb_raw:sample.raw??JSON.stringify(sample.board),
-    schematic:{...sample.observation,raw_enet:JSON.stringify(sample.sch)}},sample.pads,page,sample.source);
+    schematic:{...sample.observation,raw_enet:JSON.stringify(sample.sch)}},sample.pads,page,sample.source,requireFile);
 }
 test('endpoint sets are separate from net spelling, explicit blank and physical repeats',()=>{
   const a=compare();assert.equal(a.counts.same_name,1);assert.equal(a.counts.different_name_same_endpoints,1);
@@ -76,4 +77,44 @@ test('reject ambiguous JSON, unbound owner, pin errors and authority drift',()=>
     x=>{x.board.components.id.pinInfoMap['01'].number='1';},x=>{x.pads.components[0].pads.pop();},
     x=>{x.pads.components[0].pads[1].net='GND';},x=>{x.pads.components[0].pads[0].number='1';},
   ]) assert.throws(()=>compare(change),change.toString());
+});
+
+function envelope(raw){
+  const bytes=Buffer.from(raw);
+  return {base64:bytes.toString('base64'),size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
+}
+function compareFile(make,required=true){
+  return compare(({observation,sch})=>{observation.netlist_file=make(structuredClone(sch),JSON.stringify(sch));},required);
+}
+test('file comparison distinguishes byte identity from reordered ENET without upgrading scope',()=>{
+  for(const reorder of [false,true]){
+    let input;
+    const result=compareFile((sch,raw)=>input=envelope(reorder?JSON.stringify(Object.fromEntries(Object.entries(sch).reverse())):raw));
+    const file=result.netlist_file;
+    assert.equal(file.size,input.size);assert.equal(file.sha256,input.sha256);
+    assert.equal(file.byte_equal,!reorder);assert.equal(file.components_equal,true);assert.equal(file.document_equal,true);
+    assert.equal(file.atomic_snapshot,false);assert.equal(file.page_scope,'unknown');assert.equal(file.revision_authority,'unknown');
+    assert.deepEqual(result.counts,compare().counts);
+  }
+});
+test('file mode cannot silently downgrade and old mode rejects unrequested evidence',()=>{
+  assert.throws(()=>compare(undefined,true),/missing ENET file/);
+  assert.throws(()=>compareFile((_,raw)=>envelope(raw),false),/Unexpected/);
+  assert.equal(Object.hasOwn(compare(),'netlist_file'),false);
+});
+test('file envelope must bind bounded canonical base64, byte count and digest',()=>{
+  for(const change of [
+    f=>{f.name='other.enet';},f=>{delete f.size;},f=>{f.size=0;},f=>{f.size=1048577;},f=>{f.size++;},
+    f=>{f.sha256='0'.repeat(64);},f=>{f.base64='!'+f.base64.slice(1);},f=>{f.base64+='\n';}
+  ])assert.throws(()=>compareFile((_,raw)=>{const f=envelope(raw);change(f);return f;}),change.toString());
+  assert.throws(()=>compareFile(()=>null));
+  assert.throws(()=>compareFile((_,raw)=>envelope(Buffer.concat([Buffer.from(raw),Buffer.from([0xff])]))),/utf-8/i);
+});
+test('fresh digest cannot hide duplicate keys, project, component, pin or rule drift',()=>{
+  assert.throws(()=>compareFile((_,raw)=>envelope(raw.replace('"id":{','"id":{},"id":{'))));
+  for(const change of [
+    s=>{s.projectId='f'.repeat(64);},s=>{s.components.id.props.Device='other';},
+    s=>{s.components.id.pinInfoMap['01'].net='B';},s=>{s.components.id.pinInfoMap['2'].name='changed';},
+    s=>{s.designRule.clearance=1;}
+  ])assert.throws(()=>compareFile(s=>{change(s);return envelope(JSON.stringify(s));}),change.toString());
 });

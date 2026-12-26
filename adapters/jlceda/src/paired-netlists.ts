@@ -1,6 +1,7 @@
 /** Sequential same-host declarations. No assumption about atomicity, page coverage or physical mapping. */
 import {normalizeEnetV2,type EnetV2Graph} from './enet-v2.js';
 import {parseStrictJson} from './probe.js';
+import {isDeepStrictEqual} from 'node:util';
 import type {PadRead} from './pcb-pad-nets.cjs';
 import type {observeCorrespondence} from './source-correspondence.js';
 
@@ -9,7 +10,9 @@ const valid=(v:unknown):v is string=>typeof v==='string' && !!v.trim() && !/[\x0
 function inventory(raw:unknown,project:string){
   if(typeof raw!=='string'||Buffer.byteLength(raw)>1048576) throw Error('Netlist size invalid');
   const {graph,source_sha256}=normalizeEnetV2(raw);
-  if(!graph?.components.length || (parseStrictJson(raw) as {projectId?:unknown}).projectId!==project)
+  if(!graph?.components.length) throw Error('Invalid ENET v2 profile or project');
+  const document=parseStrictJson(raw.replace(/^\uFEFF/u,'')) as Record<string,unknown>;
+  if(document.projectId!==project)
     throw Error('Invalid ENET v2 profile or project');
   const parts=new Map(graph.components.map(c=>{
     if(!valid(c.id)||c.props['Unique ID']!==c.id||!['Designator','Footprint','Device'].every(k=>valid(c.props[k]))||
@@ -17,7 +20,7 @@ function inventory(raw:unknown,project:string){
       throw Error('Incomplete ENET component or pin');
     return [c.id,{props:c.props,pins:new Map(c.pins.map(p=>[p.number,p]))}] as const;
   }));
-  return {parts,graph,receipt:{sha256:source_sha256,components:parts.size,pins:graph.summary.pin_count,
+  return {parts,graph,document,receipt:{sha256:source_sha256,components:parts.size,pins:graph.summary.pin_count,
     blank:graph.unconnected_pins.length,with_pin_props:graph.summary.pin_props_reported_count}};
 }
 
@@ -25,8 +28,26 @@ function endpoints(graph:EnetV2Graph){
   return new Map(graph.nets.map(n=>[n.name,JSON.stringify(n.pins.map(p=>[p.component_id,p.pin_id]))]));
 }
 
+function compareFile(file:any,project:string,sch:ReturnType<typeof inventory>,raw:string){
+  if(!file||typeof file!=='object'||Object.keys(file).sort().join(',')!=='base64,sha256,size'||
+     !Number.isSafeInteger(file.size)||file.size<1||file.size>1048576||
+     typeof file.base64!=='string'||file.base64.length!==4*Math.ceil(file.size/3))
+    throw Error('Invalid ENET file envelope');
+  const bytes=Buffer.from(file.base64,'base64');
+  if(bytes.length!==file.size||bytes.toString('base64')!==file.base64)throw Error('Invalid ENET file bytes');
+  const decoded=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  const other=inventory(decoded,project);
+  if(other.receipt.sha256!==file.sha256)throw Error('ENET file digest mismatch');
+  const components_equal=isDeepStrictEqual(sch.document.components,other.document.components);
+  if(!components_equal)throw Error('ENET file components differ');
+  const document_equal=isDeepStrictEqual(sch.document,other.document);
+  if(!document_equal)throw Error('ENET file metadata or rules differ');
+  return {...other.receipt,size:bytes.length,byte_equal:decoded===raw,components_equal,document_equal,
+    nets:other.graph.nets.length,atomic_snapshot:false,revision_authority:'unknown',page_scope:'unknown'};
+}
+
 export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:string;schematic_uuid:string;page_uuid:string},
-    components:readonly Source[]){
+    components:readonly Source[],requireFile=false){
   const page=pair?.schematic;
   if(page?.scope!=='enet-context-control-only'||page.project_uuid!==pads.project_uuid||page.board_uuid!==scope.board_uuid||
      page.schematic_uuid!==scope.schematic_uuid||page.page_uuid!==scope.page_uuid||
@@ -36,6 +57,8 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
     throw Error('Paired schematic scope mismatch');
   const pcb=inventory(pair.pcb_raw,pads.project_uuid),sch=inventory(page.raw_enet,pads.project_uuid);
   if(sch.parts.size!==page.enet_component_count) throw Error('Schematic count mismatch');
+  if(Object.hasOwn(page,'netlist_file')!==requireFile)throw Error('Unexpected or missing ENET file');
+  const file=requireFile?compareFile(page.netlist_file,pads.project_uuid,sch,page.raw_enet):undefined;
   const owners=new Map(pads.components.map(c=>[c.id,c])),remaining=new Set(pcb.parts.keys());
   const physical=new Map<string,Map<string,number>>();
   for(const {source,identifiers:a} of components){
@@ -81,7 +104,7 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
         schematic:pin.source_pointer,pcb:peer?.source_pointer??null,schematic_net:pin.net,pcb_net:peer?.net??null});
     }
   }
-  return {pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
+  return {...(file?{netlist_file:file}:{}),pcb:pcb.receipt,schematic:sch.receipt,board_identity:page.board_identity,counts,differences,
     pcb_only_pins,same_name_different_endpoints,
     pcb_only_uids:[...pcb.parts.keys()].filter(k=>!sch.parts.has(k)),atomic_snapshot:false,revision_authority:'unknown',
     page_scope:'unknown',pin_to_pad_mapping:'unverified',engineering_verified:false};

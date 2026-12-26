@@ -48,6 +48,22 @@ function setup(action, timeout=100) {
 const good=input=>({sessionId:input.sessionId,invocationId:input.invocationId,reply:{ok:true,json:JSON.stringify({probe:1,sessionId:input.sessionId,edaType:'object',editorControl:'object'})}});
 const ack=input=>({ok:true,accepted:true,invocationId:input.invocationId});
 
+test('netlist file mode preserves matching failed invocation instead of losing the renderer diagnostic',async()=>{
+ const ipc=new EventEmitter();
+ let input;
+ const contents={id:17,executeJavaScript:async()=>{
+   const frame={...good(input),reply:{ok:false,message:'ENET file not returned'}};
+   ipc.emit('cliResult',{sender:{id:17}},JSON.stringify(frame));
+   return ack(input);
+ }};
+ const padScope={netlistFile:true,pairedPage:{}};
+ await assert.rejects(invokeReadOnlyHandshake(ipc,contents,v=>{input=v;return 'file';},'session',1000,
+   undefined,undefined,undefined,undefined,undefined,undefined,undefined,false,undefined,padScope),
+   e=>e.observation?.kind==='netlist-file-frame-failure'&&e.observation.frame.reply.message==='ENET file not returned'
+      &&e.observation.ack.invocationId===input.invocationId);
+ assert.equal(ipc.listenerCount('cliResult'),0);
+});
+
 test('editor operations have a bounded wait and preserve failures without retry',async()=>{
  assert.equal(await boundedEditorCall(Promise.resolve(7),20,'test'),7);
  await assert.rejects(boundedEditorCall(Promise.reject(new Error('load failed')),20,'test'),/load failed/);

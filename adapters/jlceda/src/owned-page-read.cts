@@ -5,16 +5,19 @@ type Api = {
   dmt_EditorControl: {openDocument(uuid: string): Promise<unknown>; waitForDocumentReady(uuid: string, timeout: number): Promise<unknown>};
   dmt_SelectControl: {getCurrentDocumentInfo(): Promise<any>};
   sch_PrimitiveComponent: {getAll(type: string, allPages: boolean): Promise<unknown>};
+  sch_ManufactureData?: {getNetlistFile(name:undefined,type:'JLCEDA'):Promise<File|undefined>};
   sch_Netlist: {getNetlist(type: string): Promise<unknown>};
   sch_Document?: {waitForAllDocsConsistent(params: {timeoutMs:number}): Promise<unknown>};
 };
 export type OwnedPageRequest = {project_uuid: string; page_uuid: string; board_uuid?: string; board_title?: string; schematic_uuid?: string;
   source_identity?: {contract:'scoped-multiunit-page-read-v1'; source_identity_sha256:string; board_uuid:string; schematic_uuid:string; page_uuid:string; groups:unknown}};
 type VerifyMultiunit = (groups:unknown, components:unknown, observedPins:unknown, enetComponents:unknown)=>void;
-export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
-  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
+export async function readOwnedPage(api: Api, request: OwnedPageRequest, options: {allowEmpty?: boolean; archiveContextOnly?: boolean; scopeControl?: true; netlistFile?: true; captureEnet?: true} = {}, verifyMultiunit?:VerifyMultiunit) {
+  if(Object.keys(options).some(k=>!['allowEmpty','archiveContextOnly','scopeControl','netlistFile','captureEnet'].includes(k)) || (options.allowEmpty!==undefined&&typeof options.allowEmpty!=='boolean') || (options.archiveContextOnly!==undefined&&typeof options.archiveContextOnly!=='boolean') || (options.archiveContextOnly&&options.allowEmpty!==undefined))
     throw new Error('Invalid empty page read option');
-  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== 1))
+  if (Object.hasOwn(options,'netlistFile') && (options.netlistFile!==true || options.scopeControl!==true))
+    throw Error('File comparison requires scope control');
+  if (Object.hasOwn(options, 'scopeControl') && (options.scopeControl !== true || Object.keys(options).length !== (options.netlistFile?2:1)))
     throw new Error('Scope control cannot be combined with page acceptance options');
   const copy = (v: any): any => {
     if (v === undefined) throw new Error('Missing API result');
@@ -229,9 +232,12 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
   if (options.scopeControl) {
     await check();
     if (typeof api.sch_Document?.waitForAllDocsConsistent !== 'function') throw new Error('Scope control canvas consistency unavailable');
-    const barrier: any = await readStage('canvas-consistency', () => api.sch_Document!.waitForAllDocsConsistent({timeoutMs:5000}));
-    if (barrier?.ok === false && barrier.timeout === true) throw new Error('Scope control canvas consistency timed out');
-    if (barrier?.ok !== true || barrier.timeout !== false) throw new Error('Scope control canvas consistency not established');
+    const settle = async () => {
+      const barrier: any = await readStage('canvas-consistency', () => api.sch_Document!.waitForAllDocsConsistent({timeoutMs:5000}));
+      if (barrier?.ok === false && barrier.timeout === true) throw new Error('Scope control canvas consistency timed out');
+      if (barrier?.ok !== true || barrier.timeout !== false) throw new Error('Scope control canvas consistency not established');
+    };
+    await settle();
     await check();
     const parts = await readStage('page-component-read', () => api.sch_PrimitiveComponent.getAll('part', false));
     if (!Array.isArray(parts)) throw new Error('Scope control component inventory unavailable');
@@ -244,7 +250,29 @@ export async function readOwnedPage(api: Api, request: OwnedPageRequest, options
     if (envelope?.projectId !== request.project_uuid || !envelope.components ||
         typeof envelope.components !== 'object' || Array.isArray(envelope.components))
       throw new Error('Scope control ENET project identity or inventory missing');
-    return {scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
+    let netlist_file;
+    if(options.netlistFile){
+      if(typeof api.sch_ManufactureData?.getNetlistFile!=='function')throw Error('Netlist file API unavailable');
+      await settle();
+      await check();
+      const file=await readStage('enet-file',()=>api.sch_ManufactureData!.getNetlistFile(undefined,'JLCEDA'));
+      await check();
+      const size=file?.size;
+      if(!file)throw Error('ENET file not returned');
+      if(typeof file.arrayBuffer!=='function')throw Error('Invalid ENET file shape');
+      if(typeof size!=='number'||!Number.isSafeInteger(size)||size<1||size>1048576)throw Error('Invalid ENET file size');
+      const buffer=await readStage('enet-file-bytes',()=>file.arrayBuffer());
+      // A host File may belong to a different renderer realm.
+      if(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'byteLength')!.get!.call(buffer)!==size||file.size!==size)
+        throw Error('ENET file bytes changed');
+      const bytes=new Uint8Array(buffer);
+      let binary='';
+      for(let i=0;i<size;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      netlist_file={size,base64:btoa(binary)};
+      await settle();
+      await check();
+    }
+    return {...(netlist_file?{netlist_file}:{}),scope: 'enet-context-control-only', design_write: 'not-run', engineering_verified: false,
       project_uuid: request.project_uuid, schematic_uuid: schematicUuid, page_uuid: request.page_uuid, tab_id: after.tabId,
       ...scopeFields(), page_component_count: pageCount, enet_component_count: Object.keys(envelope.components).length,
       canvas_consistency: 'settled', enet_page_scope: 'unknown', revision_authority: 'unknown', raw_enet: raw,

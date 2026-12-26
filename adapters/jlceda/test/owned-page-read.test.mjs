@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {runInNewContext} from 'node:vm';
 const {readOwnedPage}=createRequire(import.meta.url)('../build/owned-page-read.cjs');
 const request={project_uuid:'a'.repeat(64),page_uuid:'b'.repeat(16)};
 function fixture(){
@@ -379,6 +380,61 @@ function scopeControlFixture(){
  f.api.sch_Netlist.getNetlist=async()=>JSON.stringify({projectId:a.project_uuid,components:active===a.page_uuid ? {c:{}} : {}});
  return {...f,a,b};
 }
+
+test('file observation brackets one fixed export with barriers and preserves the original bytes',async()=>{
+ const {api,a,calls}=scopeControlFixture(),options={scopeControl:true,netlistFile:true};
+ const sequence=[],bytes=Buffer.from('\ufeff{"示例":1}\r\n');
+ api.sch_Document.waitForAllDocsConsistent=async()=>{sequence.push('settle');return {ok:true,timeout:false};};
+ const text=api.sch_Netlist.getNetlist;
+ api.sch_Netlist.getNetlist=async()=>{sequence.push('text');return text();};
+ api.sch_ManufactureData={getNetlistFile:async(...args)=>{
+   sequence.push(args);return new File([bytes],'../ignored.enet');
+ }};
+ const read=Function('return ('+readOwnedPage.toString()+')')();
+ const result=await read(api,a,options);
+ assert.deepEqual(sequence,['settle','text','settle',[undefined,'JLCEDA'],'settle']);
+ assert.deepEqual(calls,[a.page_uuid]);
+ assert.deepEqual(result.netlist_file,{base64:bytes.toString('base64'),size:bytes.length});
+ assert.equal(result.enet_page_scope,'unknown');
+});
+
+test('file array buffers from a different renderer realm retain their byte identity',async()=>{
+ const {api,a}=scopeControlFixture();
+ const buffer=runInNewContext('new Uint8Array([0,128,255]).buffer');
+ assert.equal(buffer instanceof ArrayBuffer,false);
+ api.sch_ManufactureData={getNetlistFile:async()=>({size:3,arrayBuffer:async()=>buffer})};
+ const result=await readOwnedPage(api,a,{scopeControl:true,netlistFile:true});
+ assert.deepEqual(result.netlist_file,{size:3,base64:'AID/'});
+});
+
+test('file observation fails closed without retry, including late drift and barrier failure',async()=>{
+ for(const cause of ['unavailable','missing','reject','size','oversize','bytes','shape','drift','late','before','after']){
+  const {api,a,calls}=scopeControlFixture();
+  let attempts=0,waits=0;
+  api.sch_Document.waitForAllDocsConsistent=async()=>{
+   waits++;
+   return (cause==='before'&&waits===2)||(cause==='after'&&waits===3)?{ok:false,timeout:true}:{ok:true,timeout:false};
+  };
+  const drift=()=>{api.dmt_SelectControl.getCurrentDocumentInfo=async()=>({uuid:'wrong'});};
+  if(cause!=='unavailable')api.sch_ManufactureData={getNetlistFile:async()=>{
+    attempts++;
+    if(cause==='missing')return;
+    if(cause==='reject')throw Error('rejected');
+    if(cause==='drift')drift();
+    return {size:cause==='size'?0:cause==='oversize'?1048577:2,arrayBuffer:async()=>{
+      if(cause==='late')drift();
+      return cause==='shape'?[1,2]:new ArrayBuffer(cause==='bytes'?1:2);
+    }};
+  }};
+  await assert.rejects(readOwnedPage(api,a,{scopeControl:true,netlistFile:true}),cause);
+  assert.equal(attempts,['unavailable','before'].includes(cause)?0:1,cause);
+  assert.deepEqual(calls,[a.page_uuid]);
+ }
+ const {api,a,calls}=scopeControlFixture();
+ for(const options of [{netlistFile:true},{netlistFile:false,scopeControl:true},{netlistFile:true,scopeControl:true,allowEmpty:true}])
+   await assert.rejects(readOwnedPage(api,a,options));
+ assert.deepEqual(calls,[]);
+});
 
 test('scope sequence samples A, B, A serially in one project without certifying ENET scope',async()=>{
  const {api,calls,a,b}=scopeControlFixture();

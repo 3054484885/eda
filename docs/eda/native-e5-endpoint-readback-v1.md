@@ -112,6 +112,22 @@ if ($LASTEXITCODE -ne 0) { throw '停止并核对原始回执，不自动重发'
 
 `paired-netlists-candidate` 表示顺序观察成功。未知项包括原子修订、导出页范围、器件内部换脚、导通、DRC 和设计意图。旧运行的原始回执保持不变，离线复算结果另存。
 
+## 对照原理图文本与文件接口
+
+只在新的隔离副本上使用，沿用上文的请求、封存和进程要求。务必保留模式参数，单独传请求文件会进入保存流程。此命令仅用于桌面来源实验。浏览器探针不执行此流程。
+
+```powershell
+. ./scripts/project-env.ps1
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-netlist-file $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE -ne 0) { throw '保留失败现场，检查 Job、进程和回执，不自动重发' }
+```
+
+完成上述双网表顺序读取后，再次等待画布一致、校验项目树与活动标签，同页调用一次 [getNetlistFile](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html)（参数为 `undefined, 'JLCEDA'`）。读取后复核画布及上下文。文件上限 1 MiB，整帧仍限 5 MiB。只保存原始字节的 Base64 和长度，不使用返回的文件名。无文件、超限、超时、身份漂移均停止，不退回文本模式。
+
+私有 `pcb-reader/probe-result.json` 的 `host_observation.editor.handshake.payload.pair.schematic` 含 `raw_enet` 与 `netlist_file`。失败时查看 `pcb-reader/editor-observation.json` 的 `failed_invocation`（如有）。宿主退出后核对原始帧，协调器在独立副本中计算 SHA-256。校验规范 Base64、字节数、严格 UTF-8、唯一 JSON 键、ENET 版本及工程身份。用解析后的完整对象比较器件、引脚、网络、规则与其他字段。允许键顺序、空白和文件开头的 UTF-8 BOM 差异，按 JavaScript JSON 数值语义比较。内容变化则阻断，原始帧留在本机。
+
+查询 `coordinator-result.json` 的 `netlists.netlist_file`。分别看 `byte_equal`、`components_equal` 和 `document_equal`。仅后两项通过且原有焊盘及生命周期检查通过才产生 `netlist-file-candidate`。比较同次响应时不得替换 projectId。跨副本的 projectId 由各自路径确定，先分别核对，再单独说明其余字段的对照结果。两个接口可能依赖同一画布，结果一致无法证明独立修订、完整页范围、引脚对应意图或 DRC。
+
 ## 封存原理图线段回查
 
 在 D 盘仓库根目录使用无 profile PowerShell。按[异机恢复说明](../development/m41-recovery-and-cleanup.md)构建适配器和 `core/endpoint/build.ps1` 默认路径下的本地 C++ 内核。`$run` 指向同机原始 E5 运行根目录的规范绝对路径，须包含 writer、reader、saved-snapshot 和协调回执。此入口只读原始封存和 reader 导出的原理图 ENET，PCB 一侧来自封存的 PAD_NET，不会调用 EDA。
