@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { OPERATIONS, interpret, parseEnvelope, probe, requireDPath, runProcess, summarize } from '../build/probe.js';
+import { OPERATIONS, interpret, parseEnvelope, parseStrictJson, probe, requireDPath, runProcess, summarize } from '../build/probe.js';
 
 const raw = (value, extra = {}) => ({ transport: 'completed', exit_code: 0,
   stdout: JSON.stringify({ ok: true, value }), stderr: '', error: null, duration_ms: 0, ...extra });
@@ -57,6 +57,25 @@ test('JSON scanning skips escaped values but still checks nested keys after prim
   assert.deepEqual(parseEnvelope(prefix+'{"κ":"\u0061"}]}'),
     [null, false, -0.0125, 'escaped" , ] \\ string', { κ: 'a' }]);
   assert.throws(() => parseEnvelope(prefix+'{"κ":1,"\\u03ba":2}]}'), /Duplicate JSON key/);
+});
+
+test('strict numeric checks include standalone, nested and exponent forms', () => {
+  for (const n of ['9007199254740992','-9007199254740993','9.007199254740992e15','-1e999','1E+309']) {
+    for (const raw of [n,'[null,true,false,'+n+' ]','{"a":[{"k":\r\n'+n+'\t}]}'])
+      assert.throws(()=>parseStrictJson(raw), /Non-finite or unsafe integer/);
+  }
+  for (const n of ['-0','-1e-999','5e-324','9007199254740991','-9007199254740991','1.25E+2','0.0001']) {
+    assert.ok(Object.is(parseStrictJson(' '+n+'\n'),JSON.parse(n)));
+    assert.deepEqual(parseStrictJson('['+n+']'),[JSON.parse(n)]);
+  }
+});
+
+test('numeric-looking strings and escaped keys remain data across nested containers', () => {
+  const depth=64,wrap=s=>'['.repeat(depth)+s+']'.repeat(depth);
+  const raw=wrap('{"1e999":"-9007199254740993","__proto__":[null,true,{"a":"\\"},\\""}]}');
+  assert.deepEqual(parseStrictJson(raw),JSON.parse(raw));
+  assert.throws(()=>parseStrictJson(wrap('{"1":-0,"\\u0031":true}')),/Duplicate JSON key/);
+  assert.throws(()=>parseStrictJson(wrap('{"__proto__":1e999}')),/Non-finite/);
 });
 
 test('unknown or malformed doctor/session data is not empty/ready', () => {

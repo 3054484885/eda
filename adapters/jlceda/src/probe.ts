@@ -89,12 +89,7 @@ function object(value: unknown): value is Record<string, unknown> {
 
 /** Parse one standalone JSON value. Transport framing is the caller's responsibility. */
 export function parseStrictJson(text: string): unknown {
-  const parsed: unknown = JSON.parse(text, (_key, value: unknown) => {
-    if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
-      throw new Error('Non-finite or unsafe integer in CLI JSON; original output retained');
-    }
-    return value;
-  });
+  const parsed: unknown = JSON.parse(text);
   // JSON.parse silently keeps the last duplicate key. Reject ambiguity in valid JSON,
   // including escaped aliases such as "ok" and "\u006fk". This walker never evaluates text.
   let offset = 0;
@@ -137,10 +132,18 @@ export function parseStrictJson(text: string): unknown {
       offset++;
     } else if (ch === '"') { string(false); }
     else {
+      const start = offset;
       while (offset < text.length) {
         const token = text[offset];
         if (token === ',' || token === ']' || token === '}' || isWhitespace(token)) break;
         offset++;
+      }
+      // Syntax is already valid. Check numbers during the duplicate-key walk
+      // instead of calling a JSON reviver on every property and array element.
+      if (ch !== 'n' && ch !== 'f' && ch !== 't') {
+        const value = Number(text.slice(start, offset));
+        if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))
+          throw new Error('Non-finite or unsafe integer in CLI JSON; original output retained');
       }
     }
   };
