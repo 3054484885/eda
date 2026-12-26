@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E5-WIRE-TRACE",
+  "title": "从封存原理图线段回查引脚、网表和 PCB 声明",
+  "scope": "M4.1 A1 来源审计。两套既有 E5 运行，各回放一个原理图页。未启动 EDA、未改原件、未写目标工程。",
+  "work_completed": [
+    "新增 native-e5-coverage-cli.js --wire-trace。重验原始 E5 生命周期、封存文件、reader 副本和导出帧，用本地 C++20 内核检查几何接触。输出原始图元行、文档与文件摘要、ENET 指针、封装焊盘及 PAD_NET 定位器。保留独立选择门禁。",
+    "OpenBattery 312 个页面引脚、176 组 WIRE。302 个引脚有几何接触，10 个无接触且观察到 NO_CONNECT 声明。248 个网表引脚中 244 个精确映射，SCREW1 至 SCREW4 的 4 个引脚未解析。68 个页面引脚未对应到导出项。",
+    "U6 的 PIN e39、e35、e31、e27 在原理图第 902、897、892、887 行，声明 1、2、3、4 脚。PCB 模板 e33 至 e36 同号，实例 e59 的 PAD_NET 位于第 6216 至 6219 行。1 脚和 U4/7 接触 e79，2 脚和 U4/6 接触 e78。两组均缺 NET 属性。原理图导出依次为 $1N79、$1N78，板侧 U6 依次为 $1N78、$1N79。未找到可证明换脚意图的映射。",
+    "U6/3 与 U6/6 接触 e97，NET 明示 GND，PCB 上 3 脚为空、6 脚为 GND。U6/4、U7/7、R7/1 接触 e8684，NET 为空，原理图导出 $1N8684，板侧分别为 $1N99、$1N99、$1N159。F1/1 接触 e104，NET 明示 VBUS，板侧为 $1N148。这五组各自只有一个几何连通分量。"
+  ],
+  "problems": [
+    "RA6E2 包含两份未分配 PCB 和四份仿真文件。严格工程入口拒绝未分配板。改用限定范围只读入口后发现 8 个实例缺直接 Symbol 声明，少了 63 行几何引脚。",
+    "原几何观察为每个线组扫描全部线段，为每个引脚查找整表。"
+  ],
+  "solutions": [
+    "沿用只读工程排除清单，保留原严格入口。缺实例符号的 63 行单列 geometry_gaps。分开记录几何不可用、身份未解析、无接触及空网名。其余定位器、编号、计数或唯一性不一致拒绝回放。",
+    "按线组、几何分区及引脚建索引，保留顺序和原始声明。协作审查代理核对前序双网表回归 6/6。新测试分工未送达，集成方补齐合成反例。"
+  ],
+  "validation": [
+    "两套封存回放通过内部一致性检查。OpenBattery 10 个重点引脚逐项核对线组、原理图导出名、板侧声明和焊盘 ID。RA6E2 页面 206 行中 143 行进入几何计算，63 行未支持。173 个导出引脚中 108 个对应，63 个缺几何，2 个身份未解析。新增宿主运行、保存、关闭重开、真实交叉错配与 DRC 均为 0。",
+    "内核 SHA-256 da9750f7168f39dd74a52687ffa4bea3e9ab03e3e09c36985572b4f581c028c4。OpenBattery 几何输出 SHA-256 a3a43c0df753e6d32ed6e13b44b69b63ad257d85c642ff334661682505883c5b。RA6E2 几何输出 SHA-256 05e263966a6766fa98da2e3c426f939216518e949667ea5509dc56438d79b681。",
+    "TypeScript 编译及全量测试 1368/1368，通过新增 4 项。Python 全套在开发期间运行 814 项，811 通过，2 项符号链接与 1 项 ngspice47 因环境跳过。PowerShell 回查示例得到 U6 全部 10 行。",
+    "Node 24.18.0，OpenBattery 单独测 observeSourceContacts，前后分轮，各预热 30 次，11 组每组 30 次，单次中位数 1.2610 ms 到 0.7722 ms，约 1.63 倍。两轮结果序列化摘要一致。单样本计时有噪声，不含解析、C++ 进程、宿主和存储。",
+    "清理本节点临时分工文件及四个重复构建文件，共 100659 逻辑字节。保留两份私有测试日志和一份复算摘要。LIMENGPC 再次未能解析。"
+  ],
+  "remaining_limits": [
+    "几何接触不能证明导通、换脚或设计意图。9、10 脚的重号焊盘仍不作一对一映射。未取得权威原子修订、网表范围、层次和仿真完整性、物理映射或 DRC 证据。A1 阻断，不进入 M4.1-B。",
+    "未做网页或 LIMENGPC 实测，未证明整体 1000 倍加速、99% 代码缩减或全部功能无回归。"
+  ],
+  "research_basis": [
+    "按 4E 计划中的 DocEDA 方法分层回链图元、几何与网表。按 Hardware Descriptions 记录来源差异和缺失。未复现论文模型，未做 AI 准确率或人工验收。"
+  ],
+  "next_goals": [
+    "按 E3 和 E6 梳理可独立验证的宿主修订和导出页范围证据。保留 U6 原始冲突，等待有依据的映射或源工程修订。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/source-contacts.ts",
+    "adapters/jlceda/src/source-endpoints.ts",
+    "adapters/jlceda/src/source-wire-trace.ts",
+    "adapters/jlceda/test/source-coverage.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-NETLISTS.json",
+    ".runtime/m41-a1-20261226/wire-trace-python.log",
+    ".runtime/m41-a1-20261226/wire-trace-typescript.log",
+    ".runtime/m41-a1-20261226/wire-trace-audit.json"
+  ]
+}

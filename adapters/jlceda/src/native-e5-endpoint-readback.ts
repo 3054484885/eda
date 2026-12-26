@@ -9,6 +9,9 @@ import {parseStrictJson,requireDPath} from './probe.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {inventory} from './project-inventory.js';
 import {observeProjectReadOnly} from './source-project.js';
+import {prepareScopedPageContacts} from './source-endpoints.js';
+import {observeSourceContacts} from './source-contacts.js';
+import {joinWireTrace} from './source-wire-trace.js';
 import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
 import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.js';
 import {observeCorrespondence} from './source-correspondence.js';
@@ -248,6 +251,32 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
 export async function observeNativeE5Coverage(requestedRun:string) {
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project,binding,enet,projectId})=>observeSourceCoverage(project,binding.board,binding.uuid,enet,projectId));
+  return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
+}
+
+export async function observeNativeE5WireTrace(requestedRun:string) {
+  // Only the local endpoint build is executable. No executable path comes from a capture.
+  const expected=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe');
+  const kernel=await readSourceInput(expected,16*1024*1024);
+  requireThat(kernel.path===expected,'canonical local endpoint kernel required');
+  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    ({project,binding,enet,projectId})=>{
+      const coverage=observeSourceCoverage(project,binding.board,binding.uuid,enet,projectId);
+      const {preparation:prep,missing}=prepareScopedPageContacts(project,binding.uuid),input=JSON.stringify(prep.request);
+      const call=spawnSync(kernel.path,[],{input,encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,
+        windowsHide:true,cwd:path.dirname(kernel.path)});
+      requireThat(!call.error&&call.status===0&&!call.stderr,'endpoint kernel failed');
+      const contacts=observeSourceContacts(prep,parseStrictJson(call.stdout));
+      const trace=joinWireTrace(coverage,contacts,missing);
+      requireThat(trace.pins.length+trace.trace_summary.unsupported_page_pin_rows===coverage.summary.page_pin_rows&&
+        trace.trace_summary.export_pins===coverage.summary.export.pin_count,'wire trace census mismatch');
+      return {...contacts,...trace,kind:'native-e5-wire-trace',state:'candidate',scope:coverage.scope,
+        coverage_summary:coverage.summary,excluded:coverage.excluded,documents:coverage.documents,
+        blockers:[...coverage.blockers,...(trace.geometry_gaps.length?['wire-trace-incomplete']:[])],revision_authority:coverage.revision_authority,
+        producer_authenticated:false,design_wide_coverage:'unverified',pin_origin_interpretation:'candidate-unverified',
+        kernel:{sha256:hash(kernel.bytes),request_sha256:hash(input),response_sha256:hash(call.stdout)}};
+    });
+  await recheckSourceInput(kernel);
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 

@@ -33,15 +33,24 @@ export function observeSourceContacts(preparation:Preparation,result:unknown){
    nc_contact_observation:contacts.length&&nc.length?'declaration-and-contact-coexist':nc.length?'declaration-without-observed-contact':'no-declaration',
    electrical_connectivity:'not-verified'};
  }));
+ const byPin=new Map(pins.map(p=>[p.id,p]));
+ const partitions=new Map(geometry?.groups.map(g=>[g.group,g.components]));
+ const byWire=new Map<string,Preparation['lines']>();
+ for(const line of preparation.lines){
+  const group=line.atom.data?.lineGroup;
+  if(typeof group!=='string')continue;
+  const bucket=byWire.get(group)??[];
+  bucket.push(line);byWire.set(group,bucket);
+ }
  const groups=preparation.groups.map(g=>{
   const claims=g.net_claims,strings=claims.filter(c=>typeof c.value==='string'),names=strings.map(c=>c.value as string);
   const distinct=[...new Set(names)];
   const state=claims.length===0?'missing':strings.length!==claims.length?'invalid-claim':distinct.length>1?'conflicting-claims':claims.length>1?'repeated-equal-claims':names[0]===''?'empty':'single-nonempty-claim';
-  const members=preparation.lines.filter(l=>l.atom.data?.lineGroup===g.id);
+  const members=byWire.get(g.id)??[];
   return {id:g.id,source:g.source,net:{state,value:state==='single-nonempty-claim'?names[0]:null,claims},
    geometry_members:members.map(l=>({source:l.source,geometry_kind:l.geometry_kind,issues:l.issues})),
    coverage:members.length===0?'no-members':members.some(l=>l.issues.length)?'partial':'all-members-supported',
-   pins:incidences.get(g.id)??[],geometric_components:geometry?.groups.find(x=>x.group===g.id)?.components??null,
+   pins:incidences.get(g.id)??[],geometric_components:partitions.get(g.id)??null,
    continuity:'not-verified',electrical_connectivity:'not-verified'};
  });
  // Index equal source names for review only: never merge their WIRE identities.
@@ -51,7 +60,7 @@ export function observeSourceContacts(preparation:Preparation,result:unknown){
  }
  return {schema_version:1,kind:'jlceda-source-wire-contact-candidates',selection:preparation.selection,pins,groups,
   label_components:preparation.components.map(c=>({component_source:c.source,claims:c.labels,
-   pin_contacts:c.pins.map(p=>({pin_id:p.id,groups:pins.find(x=>x.id===p.id)!.contacts.map(g=>g.group)})),
+   pin_contacts:c.pins.map(p=>({pin_id:p.id,groups:byPin.get(p.id)!.contacts.map(g=>g.group)})),
    application:'not-applied'})),
   cross_group_intersections:geometry?.cross_group_intersections.map(x=>({...x,a_source:lines.get(x.a_id)!.source,b_source:lines.get(x.b_id)!.source,
    electrical_junction:'not-inferred'}))??null,

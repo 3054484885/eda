@@ -1,6 +1,6 @@
 /** Source-backed geometry requests. Geometric hits are not electrical connectivity. */
 import {observeCorrespondence} from './source-correspondence.js';
-import {sourceBindings,type BoundProject} from './source-context.js';
+import {sourceBindings,type BoundProject,type ScopedBoundProject} from './source-context.js';
 import type {SourceAtom} from './source-snapshot.js';
 
 const coordinate=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&Math.abs(v)<=10000000;
@@ -11,20 +11,31 @@ function axis(data:Record<string,unknown>|null):{value:'up'|'down'|null;basis:st
 }
 
 export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
-  const bindings=sourceBindings(project).filter(b=>b.uuid===pageUuid&&b.observation.documents.some(d=>d.uuid===pageUuid&&d.doc_type==='SCH_PAGE'));
+  return preparePage(project,pageUuid,'strict');
+}
+
+export function prepareScopedPageContacts(project:ScopedBoundProject,pageUuid:string) {
+  const missing=new Set<string>();
+  const preparation=preparePage(project,pageUuid,'scoped-readonly',missing);
+  return {preparation,missing};
+}
+
+function preparePage(project:BoundProject|ScopedBoundProject,pageUuid:string,scope:'strict'|'scoped-readonly',missing?:Set<string>) {
+  const bindings=sourceBindings(project,scope).filter(b=>b.uuid===pageUuid&&b.observation.documents.some(d=>d.uuid===pageUuid&&d.doc_type==='SCH_PAGE'));
   if(bindings.length!==1)throw new Error('Exactly one bound schematic page required');
   const binding=bindings[0]!,doc=binding.observation.documents.find(d=>d.uuid===pageUuid)!;
   const view=binding.observation.views.find(v=>v.uuid===pageUuid)!;
   const locate=(atom:SourceAtom)=>({path:binding.path,sha256:binding.observation.source.sha256,document_uuid:doc.uuid,
     document_type:doc.doc_type,line:atom.line,atom_id:atom.id});
-  const correspondence=observeCorrespondence(project);
+  const correspondence=observeCorrespondence(project,scope);
   const components=correspondence.components.filter(c=>c.source.document_uuid===pageUuid&&c.source.path===binding.path);
   const groups=view.wires.map(w=>({source:locate(w),id:w.id,net_claims:w.attributes.filter(a=>a.data?.key==='NET').map(a=>({value:a.data?.value,source:locate(a)}))}));
   const segments:Array<{id:string;group:string;start:number[];end:number[];axis:'up'|'down'}>=[];
   const points:Array<{id:string;group:string;point:number[];axis:'up'|'down'}>=[];
+  const groupIds=new Set(groups.map(g=>g.id));
   const lines=view.lines.map(a=>{
     const p=a.data!,direction=axis(p),issues:string[]=[];
-    if(typeof p.lineGroup!=='string'||!groups.some(g=>g.id===p.lineGroup))issues.push('not-live-wire-member');
+    if(typeof p.lineGroup!=='string'||!groupIds.has(p.lineGroup))issues.push('not-live-wire-member');
     if(!direction.value)issues.push('invalid-axis');
     if(![p.startX,p.startY,p.endX,p.endY].every(coordinate))issues.push('unsupported-coordinate');
     const zero=p.startX===p.endX&&p.startY===p.endY;
@@ -34,6 +45,7 @@ export function prepareSourceEndpoints(project:BoundProject,pageUuid:string) {
   });
   const pins:Array<{id:string;origin:number[];local:number[];origin_axis:'up'|'down';local_axis:'up'|'down';rotation:number}>=[];
   const componentObservations=components.map(c=>{
+    if(c.identifiers.symbol.state==='missing')missing?.add(c.source.atom_id);
     const p=c.component.data!,direction=axis(p),issues:string[]=[];
     if(c.pins.state!=='observed-part')issues.push('unresolved-symbol-part');
     if(!coordinate(p.x)||!coordinate(p.y))issues.push('unsupported-origin');

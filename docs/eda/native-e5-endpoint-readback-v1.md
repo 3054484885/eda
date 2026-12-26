@@ -111,3 +111,21 @@ if ($LASTEXITCODE -ne 0) { throw '停止并核对原始回执，不自动重发'
 - `pcb_only_pins` 反查 PCB 独有编号，含 `pcb_only_uids` 所列独有器件。
 
 `paired-netlists-candidate` 表示顺序观察成功。未知项包括原子修订、导出页范围、器件内部换脚、导通、DRC 和设计意图。旧运行的原始回执保持不变，离线复算结果另存。
+
+## 封存原理图线段回查
+
+在 D 盘仓库根目录使用无 profile PowerShell。按[异机恢复说明](../development/m41-recovery-and-cleanup.md)构建适配器和 `core/endpoint/build.ps1` 默认路径下的本地 C++ 内核。`$run` 指向同机原始 E5 运行根目录的规范绝对路径，须包含 writer、reader、saved-snapshot 和协调回执。此入口只读原始封存和 reader 导出的原理图 ENET，PCB 一侧来自封存的 PAD_NET，不会调用 EDA。
+
+```powershell
+. ./scripts/project-env.ps1
+$raw = node adapters/jlceda/build/native-e5-coverage-cli.js $run --wire-trace
+if ($LASTEXITCODE -ne 0) { throw '无法核验原始运行或线段，停止回查' }
+$trace = $raw | ConvertFrom-Json -AsHashtable -DateKind String
+$trace.trace_summary
+$trace.pins | Where-Object { $_.exported.designator -eq 'U6' } |
+  Select-Object point, contacts, pin_source, exported
+```
+
+示例使用 PowerShell 7.5 或更新版本。回执含私有路径和图元内容，仅保存到私有证据目录。用 `pins[].contacts[].group` 查找 `groups[].id`，再按 `geometric_components` 核对是否处在同一几何片段。分组 ID、原始 NET 声明和导出网名独立记录。不能通过编号后缀生成网名，也不能把交叉、同名或接触当成导通。
+
+按原始实例和符号图元的复合键、完整来源定位器及原样引脚号关联。导出分母为 `mapped_pins`、`unsupported_export_pins`、`unresolved_export_pins` 三项之和。映射只表示身份匹配，几何是否支持看引脚的 state。页面分母为 `summary.pins` 加 `trace_summary.unsupported_page_pin_rows`。缺少实例 Symbol 且只能由器件元数据定位时保留 `geometry_gaps`，不补写实例。空网名、未观察到几何接触和 NO_CONNECT 分别查看。工程门禁保持 blocked。

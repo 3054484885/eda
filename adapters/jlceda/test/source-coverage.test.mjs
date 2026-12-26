@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeSourceCoverage,focusSourceConflicts} from '../build/source-coverage.js';
-import {observeNativeE5Coverage} from '../build/native-e5-endpoint-readback.js';
+import {observeNativeE5Coverage,observeNativeE5WireTrace} from '../build/native-e5-endpoint-readback.js';
+import {prepareScopedPageContacts,prepareSourceEndpoints} from '../build/source-endpoints.js';
+import {observeSourceContacts} from '../build/source-contacts.js';
+import {joinWireTrace} from '../build/source-wire-trace.js';
 
 const [board,page,pcb,sch,device,symbol,footprint,projectId]='12345678'.split('').map(s=>s.repeat(32));
 const head=(docType,uuid)=>[{type:'DOCHEAD'},{docType,uuid,client:'test'}];
@@ -10,7 +13,7 @@ const row=(type,id,data)=>[{type,id,ticket:1},data];
 const attr=(id,key,value)=>row('ATTR',id+key,{parentId:id,key,value});
 const bytes=rows=>Buffer.from(rows.map(([a,b])=>JSON.stringify(a)+'||'+JSON.stringify(b)+'|\n').join(''));
 function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=false,other='',designator='R1',orphan=false,
-  otherNets=[],secondBoard=false,peer=false}={}) {
+  otherNets=[],secondBoard=false,peer=false,noSymbol=false}={}) {
   const profile={boards:{[board]:{uuid:board}},schematics:{[sch]:{uuid:sch,name:'S',board}},
     sheets:{[page]:{uuid:page,schematic_uuid:sch,title:'P'}},pcbs:{[pcb]:{uuid:pcb,title:'Board',board,parent_uuid:''}},panels:{}};
   const props={'Unique ID':'link',Device:device,Symbol:symbol,Footprint:footprint,Designator:'R1'};
@@ -28,7 +31,7 @@ function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=
     ['sch/S/S.ecfg',bytes([head('SCH',sch),row('META','META',{board})])],
     ['sch/S/P.esch2',bytes([head('DEVICE',device),row('META','META',{attributes:{Symbol:wrongSymbol?device:symbol,Footprint:footprint}}),
       head('SYMBOL',symbol),row('PART','R',{}),row('PIN','pin',{partId:'R'}),attr('pin','Pin Number','01'),attr('pin','Pin Name','P'),
-      head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),...Object.entries(props).map(([key,v])=>attr('r',key,v)),
+      head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),...Object.entries(props).filter(([k])=>!noSymbol||k!=='Symbol').map(([key,v])=>attr('r',key,v)),
       ...(peer?[row('COMPONENT','s',{partId:'R'}),...Object.entries(peerProps).map(([key,v])=>attr('s',key,v))]:[]),
       row('COMPONENT','unknown',{partId:'label'})])],
     ['pcb/Board.epcb2',bytes([head('FOOTPRINT',footprint),row('PAD','pad',{num:'01'}),
@@ -42,6 +45,48 @@ function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=
   return [project,board,page,enet,projectId];
 }
 const run=options=>observeSourceCoverage(...fixture(options));
+
+function wire(options) {
+  const args=fixture(options);
+  assert.throws(()=>prepareSourceEndpoints(args[0],page),/Strict folder/);
+  const {preparation,missing}=prepareScopedPageContacts(args[0],page);
+  const contacts=observeSourceContacts(preparation,{schema_version:4,kind:'exact-wire-endpoints',unit:'sch-raw-0.01inch',
+    axis:'up',rows:[],electrical_connectivity:'not-verified',wire_geometry:{groups:[],cross_group_intersections:[],electrical_connectivity:'not-verified'}});
+  return [observeSourceCoverage(...args),contacts,missing];
+}
+test('wire trace preserves blank names and unsupported coordinates without inventing NC or connectivity',()=>{
+  const t=joinWireTrace(...wire({net:''}));
+  assert.equal(t.pins[0].exported.net,'');
+  assert.equal(t.pins[0].exported.pcb.net,'');
+  assert.equal(t.pins[0].exported.intentional_nc,'unknown');
+  assert.equal(t.pins[0].state,'unsupported-geometry');
+  assert.equal(t.trace_summary.mapped_without_contact,0);
+  assert.equal(t.engineering_gate,'blocked');
+  assert.equal(t.connectivity,'not-inferred');
+});
+test('wire trace separates absent instance symbols from unresolved ENET pins and missing observations',()=>{
+  const args=wire({noSymbol:true,other:'unresolved'});
+  const t=joinWireTrace(...args);
+  assert.deepEqual(t.unsupported_export_pins.map(p=>p.id),['link']);
+  assert.deepEqual(t.unresolved_export_pins.map(p=>p.id),['unresolved']);
+  assert.equal(t.trace_summary.unsupported_page_pin_rows,1);
+  assert.equal(t.geometry_gaps[0].source.atom_id,'r');
+  assert.equal(t.trace_summary.mapped_pins,0);
+  args[2].clear();
+  assert.throws(()=>joinWireTrace(...args),/census/);
+});
+test('wire trace rejects wrong scope, changed source, duplicate mapping and coercion of 01 to 1',()=>{
+  for(const change of [(c,t)=>t.selection.board='other',(c,t)=>t.selection.page_uuid='other',
+    (c,t)=>t.pins[0].component_source.line++,(c,t)=>t.pins[0].pin_source.sha256='changed',
+    (c,t)=>t.pins.push(t.pins[0]),c=>c.exported.push(c.exported[0]),c=>c.exported[0].pins[0].number='1',
+    c=>c.exported[0].pins[0].source_pin=null]){
+    const args=wire();change(...args);
+    assert.throws(()=>joinWireTrace(...args),/wire trace/i);
+  }
+});
+test('wire trace requires original native evidence',async()=>{
+  await assert.rejects(observeNativeE5WireTrace('D:\\absent-e5-wire-run'));
+});
 
 test('conflict focus keeps reverse declarations on the actual instance, including unknown pads and blank nets',()=>{
   const r=run({pcbNet:'different',extra:true,otherNets:['third',''],other:'extra/~'});
