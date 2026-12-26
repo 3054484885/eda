@@ -6,6 +6,10 @@ type Component=ReturnType<typeof projectPagesWithExportGraph>['projections'][num
 
 /** Reverse lookup against all observed folder pages. A unique location is not proof of exporter scope. */
 export function observeEnetPages(project:Project,raw:Buffer,projectId:string,activePage:string) {
+  return observePageSelection(project,raw,projectId,activePage).census;
+}
+
+export function observePageSelection(project:Project,raw:Buffer,projectId:string,activePage:string,ids?:readonly string[]) {
   const witness=project.revision_witness;
   const bindings=project.bindings.filter(b=>b.doc_type==='SCH_PAGE');
   const active=bindings.find(b=>b.uuid===activePage);
@@ -19,7 +23,7 @@ export function observeEnetPages(project:Project,raw:Buffer,projectId:string,act
       b.path!=='sch/'+parent.name+'/'+sheet.title+'.esch2'||!source||
       source.sha256!==b.observation.source.sha256||source.bytes!==b.observation.source.bytes;
   }))throw Error('Incomplete or inconsistent source pages');
-  const {graph,projections,sha256}=projectPagesWithExportGraph(bindings,raw,projectId);
+  const {graph,projections,sha256}=projectPagesWithExportGraph(bindings,raw,projectId,ids?{page:activePage,ids}:undefined);
   if(sha256!==witness.enet_binding.sha256)throw Error('ENET witness mismatch');
 
   const owners=new Map<string,Map<string,Component[]>>();
@@ -74,7 +78,7 @@ export function observeEnetPages(project:Project,raw:Buffer,projectId:string,act
   const exactPins=pages.reduce((sum,p)=>sum+p.exact_pins,0);
   if(pins.length!==graph.summary.pin_count||Object.values(counts).reduce((a,b)=>a+b,0)!==pins.length||
      exactPins!==counts['active-page']+counts['same-board']+counts['other-board'])throw Error('Page pin census mismatch');
-  return {schema_version:1,kind:'jlceda-enet-page-census',state:'candidate',scope:'one-export-against-folder-pages',
+  const census={schema_version:1,kind:'jlceda-enet-page-census',state:'candidate',scope:'one-export-against-folder-pages',
     active_page:activePage,active_board:active.board,export_source:projections[0]!.export_source,
     inventory:witness.inventory,manifest_sha256:witness.manifest.sha256,excluded_design_files:project.excluded_design_files,
     pages,components:components.map(({rows,...c})=>({...c,pin_count:rows.length})),pins,
@@ -85,4 +89,5 @@ export function observeEnetPages(project:Project,raw:Buffer,projectId:string,act
       empty_net_pins:graph.summary.unconnected_pin_count,by_state:counts},
     engineering_gate:'blocked',engineering_verified:false,producer_authenticated:false,revision_authority:'unknown',
     enet_page_scope:'unknown',design_wide_coverage:'unverified',electrical_verification:'not-run',atomic_snapshot:false};
+  return {census,projection:projections.find(p=>p.source.page_uuid===activePage)!};
 }

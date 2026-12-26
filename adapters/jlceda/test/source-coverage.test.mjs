@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeSourceCoverage,focusSourceConflicts} from '../build/source-coverage.js';
-import {observeFootprintClaims} from '../build/source-footprint-claims.js';
+import {observeBoundaryClaims,observeFootprintClaims} from '../build/source-footprint-claims.js';
 import {observeNativeE5Coverage,observeNativeE5WireTrace} from '../build/native-e5-endpoint-readback.js';
 import {prepareScopedPageContacts,prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {observeSourceContacts} from '../build/source-contacts.js';
@@ -17,7 +17,7 @@ const bytes=rows=>Buffer.from(rows.map(([a,b])=>JSON.stringify(a)+'||'+JSON.stri
 function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=false,other='',designator='R1',orphan=false,
   otherNets=[],secondBoard=false,peer=false,noSymbol=false,schMeta=footprint,pcbMeta,enetFootprint=footprint,
   pcbFootprint=footprint,padNumber='01',duplicateUid=false,noDeclaration=false,noSchFootprint=false,
-  alternatePad={num:'01'},conflictingPad=false}={}) {
+  alternateId='pad',alternatePad={num:'01'},conflictingPad=false}={}) {
   const profile={boards:{[board]:{uuid:board}},schematics:{[sch]:{uuid:sch,name:'S',board}},
     sheets:{[page]:{uuid:page,schematic_uuid:sch,title:'P'}},pcbs:{[pcb]:{uuid:pcb,title:'Board',board,parent_uuid:''}},panels:{}};
   const props={'Unique ID':'link',Device:device,Symbol:symbol,Footprint:footprint,Designator:'R1'};
@@ -43,7 +43,7 @@ function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=
     ['pcb/Board.epcb2',bytes([
       ...(pcbMeta===undefined?[]:[head('DEVICE',device),
         ...(pcbMeta===null?[]:[row('META','META',{attributes:{Symbol:symbol,Footprint:pcbMeta}})]),
-        head('FOOTPRINT',alternate),title,...(alternatePad?[row('PAD','pad',alternatePad)]:[])]),
+        head('FOOTPRINT',alternate),title,...(alternatePad?[row('PAD',alternateId,alternatePad)]:[])]),
       head('FOOTPRINT',footprint),...(pcbMeta===undefined?[]:[title]),row('PAD','pad',{num:padNumber}),
       ...(duplicate?[row('PAD','pad2',{num:'01'})]:[]),head('PCB',pcb),...instance('r','link'),
       ...(duplicateUid?instance('r4','link'):[]),
@@ -252,4 +252,64 @@ test('mismatched board, changed ENET bytes, orphan PAD_NET and missing native ev
   assert.throws(()=>observeSourceCoverage(...args),/digest/);
   assert.throws(()=>run({orphan:true}),/PAD_NET|declaration inventory/);
   await assert.rejects(observeNativeE5Coverage('D:\\absent-e5-source-coverage-run'));
+});
+
+const boundary=(options={},ids=['s'])=>observeBoundaryClaims(...fixture({peer:true,pcbMeta:footprint,...options}),ids);
+const conflict={schMeta:alternate,pcbMeta:alternate};
+test('boundary reverses with the selection and preserves exact raw numbers and page owners',()=>{
+  for(const [selected,uid,owner] of [['s','link','r'],['r','peer','s']]){
+    const report=boundary({},[selected]);
+    assert.equal(report.engineering_gate,'blocked');
+    assert.equal(report.engineering_verified,false);
+    assert.equal(report.summary.boundary_nets,1);
+    assert.equal(report.summary.external_pins,1);
+    const [net]=report.nets,[e]=net.external;
+    assert.equal(net.raw_name,'rail');
+    assert.deepEqual([e.uid,e.number,e.pin.source.component.atom_id,e.page_link],[uid,'01',owner,'exact']);
+    assert.equal(net.selected[0].source_mapping.component_source.atom_id,selected);
+    assert.equal(report.components[0].uid,uid);
+    assert.equal(e.footprint_state,'all-explicit-agree');
+  }
+});
+test('boundary keeps footprint conflict or missing field separate from page linkage',()=>{
+  const report=boundary(conflict),e=report.nets[0].external[0];
+  assert.deepEqual([e.footprint_state,e.pin.state,e.page_link],['instance-vs-device','equal','exact']);
+  assert.deepEqual([report.summary.conflict_nets,report.summary.conflict_components,report.summary.conflict_pins],[1,1,1]);
+  const missing=boundary({noSchFootprint:true}).nets[0].external[0];
+  assert.deepEqual(missing.issues,['missing-schematic-footprint']);
+  assert.equal(missing.page_link,'exact');
+  assert.equal(missing.footprint_state,'unresolved');
+});
+test('boundary inspects local pad ID before number and leaves an empty template unknown',()=>{
+  for(const [opts,state] of [[{},'same-number'],[{alternatePad:{num:'1'}},'number-differs-or-unknown'],
+      [{alternateId:'other'},'absent'],[{alternatePad:null},'unknown']]){
+    const report=boundary({...conflict,...opts});
+    assert.equal(report.nets[0].external[0].device_pad_id,state);
+    assert.equal(report.summary.absent_device_pad_ids,Number(state==='absent'));
+  }
+});
+test('boundary retains duplicate and missing PAD and PAD_NET evidence',()=>{
+  for(const [opts,pads,declarations] of [[{duplicate:true},2,1],[{conflictingPad:true},1,2],
+      [{padNumber:'1'},0,0],[{noDeclaration:true},1,0]]){
+    const e=boundary({...conflict,...opts}).nets[0].external[0];
+    assert.deepEqual([e.pin.state,e.pin.pads.length,e.pin.declarations.length,e.device_pad_id],
+      ['unresolved',pads,declarations,'unknown']);
+  }
+});
+test('boundary counts unlocated exports without inventing a page link or NC',()=>{
+  const report=boundary({other:'x/~'}),e=report.nets[0].external.find(p=>p.uid==='x/~');
+  assert.equal(report.summary.external_pins,2);
+  assert.equal(report.summary.unresolved_page_pins,1);
+  assert.deepEqual([e.pointer,e.pin.source,e.page_link,e.pin.intentional_nc],
+    ['/components/x~1~0/pinInfoMap/01',null,'unresolved','unknown']);
+});
+test('boundary excludes internal, empty and distinct raw names and rejects whitespace-only boundary nets',()=>{
+  for(const r of [boundary({},['r','s']),boundary({net:''}),boundary({pcbNet:'Rail'})])assert.deepEqual(r.nets,[]);
+  assert.throws(()=>boundary({net:' '}),/Blank boundary net/);
+});
+test('boundary rejects ambiguous or unlocated selection and changed ENET bytes',()=>{
+  for(const ids of [[],['s','s'],['missing'],['r','unknown']])assert.throws(()=>boundary({},ids));
+  const args=fixture({peer:true});
+  args[3]=Buffer.concat([args[3],Buffer.from(' ')]);
+  assert.throws(()=>observeBoundaryClaims(...args,['s']),/witness mismatch/);
 });

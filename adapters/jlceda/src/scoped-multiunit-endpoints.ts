@@ -30,9 +30,10 @@ export function projectWithExportGraph(binding: ProjectDocumentBinding, rawEnet:
 
 /** Reuse one validated export and its indexes within this call only. */
 export function projectPagesWithExportGraph(bindings: readonly ProjectDocumentBinding[],rawEnet:Buffer,
-  expectedProjectUuid:string) {
+  expectedProjectUuid:string,selection?:{page:string;ids:readonly string[]}) {
   const context=prepareExport(rawEnet,expectedProjectUuid);
-  return {graph:context.graph,sha256:context.sha256,projections:bindings.map(binding=>projectPage(binding,context))};
+  return {graph:context.graph,sha256:context.sha256,projections:bindings.map(binding=>
+    projectPage(binding,context,selection?.page===binding.uuid?selection.ids:undefined))};
 }
 
 function prepareExport(rawEnet:Buffer,expectedProjectUuid:string) {

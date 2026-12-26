@@ -1,5 +1,28 @@
 # Native E5 来源端点回读合同 v1
 
+## 按选区追溯边界脚的封装声明
+
+在持有完整 E5 捕获的 D 盘工作树运行。使用无配置文件的 PowerShell 7.3 或更高版本，按下文构建适配器。原始输出含私有工程信息，仅在内存中筛选。
+
+```powershell
+. ./scripts/project-env.ps1
+$run=(Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$ids='["e1135","e1173","e1286","e1348","e7442"]'
+$cli='adapters/jlceda/build/native-e5-coverage-cli.js'
+$raw=node $cli $run --boundary-claims $ids
+if ($LASTEXITCODE) {throw '边界查询失败'}
+$raw | node -e "const r=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(r.summary); for(const n of r.nets){const c=n.external.filter(p=>p.footprint_state==='instance-vs-device'); if(c.length)console.log(n.raw_name,c.length,n.external.length)} for(const k of ['nets','components','templates'])console.log(k,require('crypto').createHash('sha256').update(JSON.stringify(r[k])).digest('hex'))"
+if ($LASTEXITCODE) { throw '边界统计失败' }
+```
+
+输入为活动页实例 ID 的完整选区。单个多单元器件必须选全。选择为空、重复、身份或脚覆盖不完整、跨页无法唯一定位时拒绝输出。按原始网名取同时含选中脚和外部脚的网。空串不建网，纯空白边界网名拒绝，未推断 NC。内部网、单端网、未连接脚和未触及网不在本视图内。
+
+- `nets[].selected` 保留选中一侧的端点，`external` 逐脚关联 UID、原编号、导出指针、来源定位、焊盘和 PAD_NET。以 UID 查询 `components` 中的原理图、PCB 和器件属性出处。封装按文件绑定及 UUID 查 `templates`。
+- `page_link` 仅表示外部脚全页定位结果，`footprint_state` 表示封装声明关系，`pin.state` 表示实例焊盘与导出网名的核对结果。三个维度单独读取。缺少来源定位的端点仍计入外部脚分母。
+- `device_pad_id` 只在声明冲突、来源脚明确、实例焊盘和引用唯一且另一模板有可读焊盘时比较局部 ID。absent 表示在该 PCB 文件器件声明的模板中未见该 ID。same-number 只表示该 ID 及编号相同。其余情况保留歧义、编号差异或未知。未执行替换，未模拟宿主重映射。所有结果均保持 blocked。
+
+固定 RA6E2 选区的摘要和分母见[节点记录](../progress/2026-12-27-M4.1-N1-BOUNDARY-CLAIMS.md)。异机仅有 Git 仓库时可用 `node --test adapters/jlceda/test/source-coverage.test.mjs` 跑构建后的合成测试，无法据此重放私有工程。
+
 ## 双网表回放
 
 在原机的 D 盘工作树使用无 profile PowerShell，按本页说明构建适配器。下面逐份回放 OpenBattery 的四次历史观测。只读原生保存回执及另一次顺序读取的网表，标准输出包含私有来源，请勿上传。

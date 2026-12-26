@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {observeEnetPages} from './enet-page-census.js';
+import {observeEnetPages,observePageSelection} from './enet-page-census.js';
 import {observeCorrespondence} from './source-correspondence.js';
 import type {ScopedBoundProject,SourceBinding} from './source-context.js';
 
@@ -45,7 +45,10 @@ function template(binding:SourceBinding,id:string) {
 
 /** One local declaration comparison per exported UID. No inheritance or layout arbitration. */
 export function observeFootprintClaims(project:ScopedBoundProject,board:string|null,page:string,enet:Buffer,projectId:string) {
-  const census=observeEnetPages(project,enet,projectId,page);
+  return footprintClaims(project,board,page,observeEnetPages(project,enet,projectId,page));
+}
+
+function footprintClaims(project:ScopedBoundProject,board:string|null,page:string,census:ReturnType<typeof observeEnetPages>) {
   if(!board||census.active_board!==board)throw Error('Expected active board and page');
   const pcbs=project.bindings.filter(b=>b.doc_type==='PCB'&&b.board===board);
   const profile=project.manifest.profile as {pcbs:Record<string,Record<string,unknown>>};
@@ -132,4 +135,63 @@ export function observeFootprintClaims(project:ScopedBoundProject,board:string|n
     inheritance:'not-applied',physical_mapping:'unverified',connectivity:'not-inferred',engineering_gate:'blocked',
     engineering_verified:false,revision_authority:'unknown',enet_page_scope:'unknown',producer_authenticated:false,
     electrical_verification:'not-run',atomic_snapshot:false};
+}
+
+/** Project the selection and the full census from one validated export. */
+export function observeBoundaryClaims(project:ScopedBoundProject,board:string|null,page:string,enet:Buffer,projectId:string,
+  ids:readonly string[]) {
+  if(!Array.isArray(ids)||!ids.length)throw Error('Explicit selection required');
+  const {census,projection}=observePageSelection(project,enet,projectId,page,ids);
+  const report=footprintClaims(project,board,page,census);
+  const {rows,templates,summary:whole,...context}=report;
+  const byPointer=new Map(rows.flatMap(row=>row.pins.map(pin=>[pin.pointer,{row,pin}] as const)));
+  if(byPointer.size!==whole.pins)throw Error('Duplicate boundary source pointer');
+  const selected=projection.components.filter(c=>c.selected);
+  if(projection.coverage.selected_unresolved_primitive_count||selected.length!==ids.length||
+    selected.some(c=>!c.unique_id.value||!c.pins.every(p=>{
+      const link=byPointer.get(p.enet_pin!.pointer)?.pin.source;
+      return link&&isDeepStrictEqual(link.component,c.source)&&isDeepStrictEqual(link.pin,p.source);
+    })))throw Error('Incomplete selected page identity or pins');
+  const key=(binding:string,uuid:string)=>JSON.stringify([binding,uuid]);
+  const devicePads=new Map(templates.filter(t=>t.binding!==page&&t.line!==null&&t.pads.length)
+    .map(t=>[key(t.binding,t.uuid),index(t.pads,p=>[p.id])]));
+  const touched=new Set<string>();
+  const nets=projection.nets.filter(n=>n.state==='external-endpoints').map(n=>{
+    if(!n.raw_name.trim())throw Error('Blank boundary net');
+    const external=n.endpoints.filter(ep=>ep.membership!=='selected').map(ep=>{
+      const {component_id:uid,pin_id:number,source_pointer:pointer}=ep;
+      const found=byPointer.get(pointer);
+      if(!found||found.row.uid!==uid||found.pin.number!==number||found.pin.net!==n.raw_name||
+        ep.sha256!==report.export_source.sha256)throw Error('Inconsistent boundary pin');
+      const {pin,row}=found;
+      const exact=ep.membership==='external-mapped-page-pin'&&ep.source_mapping?.selected===false&&pin.source&&
+        isDeepStrictEqual(ep.source_mapping.component_source,pin.source.component)&&
+        isDeepStrictEqual(ep.source_mapping.pin_source,pin.source.pin);
+      touched.add(uid);
+      const device=row.state==='instance-vs-device'&&row.comparison?
+        devicePads.get(key(row.comparison.pcb_binding,row.comparison.device)):null;
+      const pad=pin.pads[0];
+      let device_pad_id='unknown';
+      if(exact&&device&&pad&&pin.pads.length===1&&pin.declarations.length===1&&
+         ['equal','different','blank'].includes(pin.state)){
+        const matches=device.get(pad.atom_id)??[];
+        device_pad_id=!matches.length?'absent':matches.length!==1?'ambiguous':
+          matches[0]!.num===number?'same-number':'number-differs-or-unknown';
+      }
+      return {uid,number,pointer,footprint_state:row.state,issues:row.issues,page_link:exact?'exact':'unresolved',pin,device_pad_id};
+    });
+    return {raw_name:n.raw_name,selected:n.endpoints.filter(ep=>ep.membership==='selected'),external};
+  });
+  const pins=nets.flatMap(n=>n.external);
+  const conflicts=pins.filter(p=>p.footprint_state==='instance-vs-device');
+  const components=rows.filter(r=>touched.has(r.uid)).map(({pins,...owner})=>owner);
+  const used=new Set(components.flatMap(c=>c.comparison?[c.comparison.device,c.comparison.instance]:[]));
+  return {...context,kind:'source-boundary-claims',design_wide_coverage:'unverified',selected_primitive_ids:ids,
+    selected_page:projection.source,components,nets,templates:templates.filter(t=>used.has(t.uuid)),
+    summary:{boundary_nets:nets.length,external_pins:pins.length,external_components:components.length,
+      unresolved_page_pins:pins.filter(p=>p.page_link!=='exact').length,
+      unresolved_footprint_pins:pins.filter(p=>p.footprint_state==='unresolved').length,
+      conflict_components:new Set(conflicts.map(p=>p.uid)).size,conflict_pins:conflicts.length,
+      conflict_nets:nets.filter(n=>n.external.some(p=>p.footprint_state==='instance-vs-device')).length,
+      absent_device_pad_ids:conflicts.filter(p=>p.device_pad_id==='absent').length}};
 }
