@@ -1,4 +1,4 @@
-/** Fixed browser host observation. No file access, design writes or network dispatch. */
+/** Explicit browser observations. No persistence, design writes or network dispatch. */
 interface Host {
   sys_Environment?: {isClient?(): unknown};
   dmt_Project?: {getCurrentProjectInfo?(): Promise<unknown>};
@@ -9,7 +9,7 @@ interface Host {
 }
 declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
-const version = '0.1.0';
+const version = '0.2.0';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const id = (value: unknown): string | null =>
@@ -19,11 +19,11 @@ function receipt() {
     origin_authority: 'unknown', revision_authority: 'unknown', fresh_readback: 'not-run',
     design_write: 'not-run', project_export: 'not-checked', engineering_verified: false} as const;
 }
-const stop = (reason: Reason) => ({...receipt(), state: 'incomplete' as const, reason, context: null});
+const stop = (reason: Reason|'invalid-export') => ({...receipt(), state: 'incomplete' as const, reason, context: null});
 const expired = Symbol('deadline');
 
-export async function observeBrowserContext(host: Host | undefined, timeoutMs = 5000) {
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 5000) throw Error('Invalid probe deadline');
+async function observe(host: Host | undefined, timeoutMs: number, digest: boolean) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (digest?30000:5000)) throw Error('Invalid probe deadline');
   try {
     if (typeof host?.sys_Environment?.isClient !== 'function') return stop('api-unavailable');
     if (host.sys_Environment.isClient() !== false) return stop('browser-required');
@@ -49,31 +49,51 @@ export async function observeBrowserContext(host: Host | undefined, timeoutMs = 
       const projectId = id(record(await bounded(() => project.getCurrentProjectInfo!()))?.uuid);
       if (projectId === null) return null;
       const doc = record(await bounded(() => selection.getCurrentDocumentInfo!()));
-      const pageId = id(doc?.uuid), tabId = id(doc?.tabId);
+      const pageId = id(doc?.uuid), tabId = id(doc?.tabId) ??
+        (pageId && doc?.tabId===pageId+'@'+projectId ? pageId+'@'+projectId : null);
       if (pageId === null || tabId === null || doc?.parentProjectUuid !== projectId || doc?.documentType !== 1) return null;
       return {project_id: projectId, page_id: pageId, tab_id: tabId, document_type: 1 as const};
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
+    const manager=host.sys_FileManager;
+    const capabilities={read_project:typeof manager?.getProjectFile==='function',
+      save_file:typeof host.sys_FileSystem?.saveFile==='function'};
+    let artifact=null;
+    if(digest){
+      if(!capabilities.read_project || typeof Blob==='undefined' || typeof globalThis.crypto?.subtle?.digest!=='function')
+        return stop('api-unavailable');
+      if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
+      const file=await bounded(()=>manager!.getProjectFile!(undefined,undefined,'epro2'));
+      if(!(file instanceof Blob) || !Number.isSafeInteger(file.size) || file.size<1 || file.size>16*1024*1024)
+        return stop('invalid-export');
+      const bytes=await bounded(()=>file.arrayBuffer());
+      if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)return stop('invalid-export');
+      const hash=await bounded(()=>globalThis.crypto.subtle.digest('SHA-256',bytes));
+      if(!(hash instanceof ArrayBuffer)||hash.byteLength!==32)return stop('invalid-export');
+      artifact={requested_type:'epro2',bytes:bytes.byteLength,sha256:Array.from(new Uint8Array(hash),
+        b=>b.toString(16).padStart(2,'0')).join(''),content_validation:'not-run',persisted:false};
+    }
     const second = await sample();
     if (!second || first.project_id !== second.project_id || first.page_id !== second.page_id ||
         first.tab_id !== second.tab_id || host.sys_Environment.isClient() !== false) return stop('identity-changed');
-    const exportAvailable = typeof host.sys_FileManager?.getProjectFile === 'function' &&
-      typeof host.sys_FileSystem?.saveFile === 'function';
-    return {...receipt(), state: 'context-candidate' as const, reason: null,
-      project_export: exportAvailable ? 'candidate' as const : 'unsupported' as const, context: second};
+    return {...receipt(), state: artifact?'digest-candidate':'context-candidate', reason: null,capabilities,artifact,
+      project_export: artifact?'digest-only':capabilities.read_project&&capabilities.save_file?'candidate':'unsupported', context: second};
   } catch (error) {
     return stop(error === expired ? 'timeout' : 'host-error');
   }
 }
 
 let active = false;
-export async function probeOnlineContext() {
+export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe(host,timeoutMs,false);
+export const probeOnlineContext=()=>menu(false);
+export const probeOnlineDigest=()=>menu(true);
+async function menu(digest:boolean) {
   if (active) return stop('busy');
   active = true;
   try {
     const host = typeof eda === 'undefined' ? undefined : eda;
-    const result = await observeBrowserContext(host);
+    const result = await observe(host,digest?30000:5000,digest);
     // Local handoff. The receipt never contains raw host objects or exception text.
     try { host?.sys_Dialog?.showInformationMessage?.(JSON.stringify(result, null, 2), 'AI 在线上下文'); }
     catch { /* The returned receipt remains available if the dialog fails. */ }

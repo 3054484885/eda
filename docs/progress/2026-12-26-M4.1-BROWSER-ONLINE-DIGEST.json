@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "in_progress",
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-BROWSER-ONLINE-DIGEST",
+  "title": "专业版浏览器只读工程摘要探针 0.2.0",
+  "scope": "网页扩展的独立打包和模拟宿主测试，不改变桌面 M4.1 退出条件。",
+  "work_completed": [
+    "保留原上下文命令，新增手动摘要命令。区分读取工程与保存文件两个接口，显示受限身份、字节数及 SHA-256，保留 revision unknown。",
+    "对照用户提供的立创开源硬件平台文章、专业版快速入门和官方 CLI 文档。网页端可使用编辑器，Run API Gateway 插件的浏览器通道不等同于桌面 CLI 本地桥接。来源链接见 ADR。"
+  ],
+  "problems": [
+    "只检查两个接口同时存在会掩盖浏览器可读取工程但无法保存的情形。真实云端身份与权限尚无观察。"
+  ],
+  "solutions": [
+    "单独调用 getProjectFile 请求 EPRO2，限制 Blob 为 1 字节至 16 MiB，工程、图页、标签与宿主身份漂移则丢弃结果。无需 saveFile，无工程字节出站或落盘。固定 manifest 换行，发布一个候选包。"
+  ],
+  "validation": [
+    "包级 13 项全部通过，包含无保存接口、权限异常、空值、超限、切页与并发。实际打包后在模拟环境执行。集成回归 1328 项通过。",
+    "两次打包均为 2839 字节，SHA-256 1fbd96ca8e2d5d8798bbdc5b518f41dd2b72b5f4b5200595149d0c0fed7d1553。ZIP 只含 extension.json 和 dist/index.js。构建临时目录自动清理，单份产物移入 distributions。"
+  ],
+  "remaining_limits": [
+    "未在真实浏览器安装或读取云工程，未接入第三方网关。宿主 API、Web Crypto、权限、云端修订、保存与同步、独立重开均待实测。摘要不证明内容格式、归属或工程正确性。"
+  ],
+  "research_basis": [
+    "借鉴 DocEDA 的来源分层区分会话、字节摘要与修订。浏览器能力以官方资料和实际宿主证据为准，不视为论文实验。"
+  ],
+  "next_goals": [
+    "在获准的在线测试工程验证两个菜单，复核权限、身份、摘要和独立会话。桌面路线继续核对 A1。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    ".runtime/m41-a1-20261226/typescript.log"
+  ]
+}

@@ -3,7 +3,7 @@
   "uuid": "8a932706f1e74ba38d94bbdb8f67ac05",
   "displayName": "AI 在线上下文核对",
   "description": "只读核对当前浏览器原理图与工程身份。",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "EDA Project",
   "engines": {
     "eda": "~3.2.0"
@@ -23,6 +23,11 @@
             "id": "edaProbeOnlineContext",
             "title": "核对当前工程与图页",
             "registerFn": "probeOnlineContext"
+          },
+          {
+            "id": "edaProbeOnlineDigest",
+            "title": "读取工程摘要（仅内存）",
+            "registerFn": "probeOnlineDigest"
           }
         ]
       }

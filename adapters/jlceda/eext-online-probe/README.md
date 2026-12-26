@@ -2,7 +2,12 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-扩展为独立 UUID，只注册原理图菜单「AI 在线上下文 → 核对当前工程与图页」。用户在官方浏览器编辑器已有原理图打开时主动调用。探针只接受官方 `isClient()` 返回严格的 false，再从项目和当前文档接口取两组身份样本。回执仅包含受限标识和固定状态字段，显示在本地对话框中；没有网络、文件写入、后台轮询或工程改动。若浏览器同时暴露 `getProjectFile` 与 `saveFile`，回执只记录 `project_export: candidate`，不调用下载、不声称权限或字节落盘成功。API 失败、超时或身份变化均返回无上下文的 incomplete 回执，超时后不发后续采样。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.2.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图。在「AI 在线上下文」中按需选择命令。
+
+1. 「核对当前工程与图页」只读取两组身份并分别报告读取工程、保存文件两个接口的可见性。兼容字段 project_export 仍表示两个接口同时可见。
+2. 「读取工程摘要（仅内存）」调用一次 getProjectFile 请求 EPRO2，可能需要下载工程权限。仅对 1 字节至 16 MiB 的 Blob 计算 SHA-256。无需 saveFile，不下载、不转发工程、不修改设计。原理图、项目、标签或浏览器身份变化时丢弃结果。30 秒截止只限制等待，不能取消已发出的宿主请求。对话框中的 digest-candidate 仅表示返回字节的摘要，没有解析文件内容。
+
+两个菜单共用并发保护。浏览器不支持 Blob 或 Web Crypto、权限拒绝、超时、空文件和超限均返回 incomplete。扩展只接受 isClient() 严格返回 false。请勿在公开反馈中粘贴私有工程标识或完整回执。
 
 `context-candidate` 只代表两次 API 样本匹配。无法排除中途切回；不认证站点、云项目修订、持久化、扩展权限或新会话。当前只有实际包加浏览器式 VM 的测试；官方在线编辑器安装、运行、证据导出与 CLI 归档尚待核验。桌面 M4.1 退出条件仍见原阶段规划。
 
