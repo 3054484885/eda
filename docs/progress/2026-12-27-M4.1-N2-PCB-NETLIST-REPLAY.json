@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "in_progress",
+  "phase_id": "M4.1-N2-PCB-NETLIST-REPLAY",
+  "title": "固定 OpenBattery 两套回放输入与异机按需取回入口",
+  "scope": "绑定实现提交 1272c0273c8edbc03d3b3f85a70e81187045b7a0。同一轮离线回放的输入、反例和 GitHub 交接，不增加任何真实宿主实测次数。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "work_completed": [
+    "按提交固定扩展、用法、代理核对步骤和反馈链接。LIMENGPC 只试菜单可以按需下载一个包。",
+    "同一次历史采样中取出 pads.components 的图元 ID、位号、焊盘 ID、编号与网名。按器件图元 ID 对接保存快照的 Unique ID、Device 和 Footprint 声明，检查位号及焊盘数量。库命名空间、PCB 页、标签均为模拟值。工程标识取自历史 pads.project_uuid。模拟两次返回 pair.pcb_raw。"
+  ],
+  "problems": [
+    "两份副本的器件投影一致，旧的核对不能证明手中的原文来自同一批采样。公开仓库无法恢复私有样本。"
+  ],
+  "solutions": [
+    "同一回执对照正确原文、另一副本、同一宿主原理图原文以及原文末尾加 ASCII 空格。按 CLI 退出码和标准输出分别判断，只有正确原文的严格对照返回匹配。"
+  ],
+  "validation": [
+    "远端分支指向 1272c0273c8edbc03d3b3f85a70e81187045b7a0，从 GitHub 固定地址在内存复核扩展、README、项目 Skill、阶段 JSON 和 Markdown 全部匹配。包 SHA-256 61af8ac0debadd28684fe9a9058603625050a2705d2c7ae2a1578743f3956775。查询该提交 Actions 返回 0 条运行。",
+    "PCB 保存快照 SHA-256 c478401dc2ac847f6e1a1c34d7aa7077fc17918ba3a7407ec77725e3b13fa329。两份历史 probe-result.json 依次为 14259746ee95f401e9315d6ee0b443f26112af0f4a3d82655fe94bf3844661a3、8eeae4232892c992c5f34240d0a206d8ab626d3e2ee562d0595563f8107e4ab8。",
+    "两份 PCB 原文均为 132743 字节，依次为 91070775151892d083d11ee0cb8c869bf55bee95baadb226044463e9d12cb153、51b41fafc9f0b084c97cfcb8895b80a844d780e9d510e90a97ec34df8bab1b65。两份模拟对话框各 40098 字节，规范回执摘要依次为 724b4e92db9c6b10e7a5dbe705b349f9b38434784c26fda7b0b65c80883ee679、337a532aeb1f0e86cebc0ecabb01674116973f78a9fd945c04f75f1ae4c9071f。",
+    "正确配对 2/2，每份 67 件、279 个焊盘，268 具名相同、11 双空。两个副本各三种错配，严格和普通对照共 12/12 拒绝。回放汇总 SHA-256 d3eb8f17165a19083742d5038786a78047f211eac6fda2e593015e39c1a579ee。交接仅更新文档与反馈，无新增下载副本。"
+  ],
+  "remaining_limits": [
+    "A1 仍阻断。网表和快照的实测来源属于桌面路径。未取得浏览器宿主与 LIMENGPC 验收。模拟重复读不验证真实修改、完整页范围、同修订和物理映射。未进行 N3 人工签核。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 的分层回链，区分器件、焊盘、网表与来源。摘要规则属于工程合同，不构成论文复现或模型准确率。"
+  ],
+  "next_goals": [
+    "继续从来源材料核对 M4.1-A1 物理映射、页覆盖和修订。浏览器需实际权限和原文后再核验，避免重复计入回放。"
+  ],
+  "evidence_refs": [
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json",
+    ".runtime/m41-netstamp-replay.json",
+    ".runtime/m41-a1-20261226/openbattery-paired/pcb-reader/probe-result.json",
+    ".runtime/m41-a1-20261226/openbattery-paired-check/pcb-reader/probe-result.json"
+  ]
+}
