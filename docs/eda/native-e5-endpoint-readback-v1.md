@@ -285,3 +285,21 @@ $census.reports | ForEach-Object { $_.summary }
 观察值 active-board 仅指三组标记。pairs 的左右下标从 0 开始，比较 UID、脚号、脚名、原始网名四元组。两次同板导出均有 179 个相同四元组，原始 ENET 摘要不同。另一板 6 个四元组与前两次均无交集。[脱敏摘要](../development/evidence/m41-enet-page-census.json)的 rows_sha256 对单次报告的 `JSON.stringify([r.pages,r.components,r.pins])` 计算 UTF-8 摘要，不加换行。每次单独计数，不能合并成一次全工程回读。
 
 性能复核使用第一页标记导出。在同一 Node 进程中预读工程和 ENET，比较三页逐页调用 projectWithExportGraph 与一次 projectPagesWithExportGraph。按页还原图和投影，先深比较相等，再预热 5 对，交替先后顺序测量 32 对。计时不含文件读取、宿主操作或归属统计。
+
+## 复核五处封装声明
+
+沿用上述原生 E5 运行目录和构建步骤。每次只读一份回执。完整报告包含工程信息，只在本机查看。
+
+```powershell
+$raw = node adapters/jlceda/build/native-e5-coverage-cli.js $run --footprint-claims
+if ($LASTEXITCODE -ne 0) { throw '运行证据或源文件绑定失败' }
+$raw | node -e "const r=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(r.summary);for(const k of ['rows','templates'])console.log(k,require('crypto').createHash('sha256').update(JSON.stringify(r[k])).digest('hex'))"
+```
+
+将两项摘要与[公开统计](../development/evidence/m41-native-e5-footprint-claims.json)的 rows_sha256、templates_sha256 核对。每个 ENET 组件一行，pointer 指向该组件，export_footprint 取自其 props.Footprint。schematic 与 layout 保留实例标识声明和各自 DEVICE/META 的 attributes.Footprint。page_candidates 列出跨页候选。行内文件路径、摘要、文档、行号与字段可回查原文。
+
+仅在活动页精确匹配、同板唯一 PCB、两侧各一实例且 UID、位号、Device 均对应时分类。两实例与导出一致且 PCB 实例模板存在，再核对两处器件元数据。五处显式值全同记 all-explicit-agree，两处元数据同为另一个值记 instance-vs-device，其余 unresolved。only_missing_schematic 仅统计其余四处一致且只缺原理图实例声明的组件，仍属 unresolved。仅对已分类行的同号唯一焊盘和唯一精确 PAD_NET 比较非空原始网名。空白记 blank，未知保留 unresolved。声明相等无权证明连通、换脚意图或物理映射。
+
+按 comparison 的 schematic_binding 或 pcb_binding 和 instance 或 device 对应 templates 的 binding 与 uuid。每份文件内每个模板只记录一次。ordered_pad_sha256 计算存活 PAD 在文件顺序下 `JSON.stringify(pads.map(a=>[a.id,a.data]))` 的 UTF-8 SHA-256。它受记录顺序、字段顺序与非几何字段影响。缺模板或无存活 PAD 时摘要为 null，比较为 unknown。尺寸与方向沿用文件字段，未换算物理单位。没有选择优先级或修改工程。
+
+RA6E2 的 14 个冲突中有 10 个实例标题为 R0402，4 个为 C0402，器件引用均为 C0402。即使同名，后 4 个的矩形宽高字段也分别为 25.5906 × 23.622 与 31.106 × 21.26。两份回执分别有 18 和 54 个组件仅缺原理图实例声明。OpenBattery 的 61 个组件均未满足五处比对条件。继续依照[宿主证据接口](../architecture/m4.1-n1b-4e-host-evidence-interface.md)核对独立修订、选用依据与范围。

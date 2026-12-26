@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E2-FOOTPRINT-CLAIMS",
+  "title": "追溯 14 个封装冲突，核对五处声明与同名焊盘差异",
+  "scope": "M4.1 来源准入 E2、E3、E4。只读回放 4.1.128 的两次原生 E5 回执，每份单列活动页与同板 PCB。新增宿主运行 0，目标工程写入 0。",
+  "work_completed": [
+    "为原生回读增加独立的 --footprint-claims 选项，保留 ENET 组件与全部脚，按源文件和 UUID 去重封装模板。记录原理图和 PCB 的实例、各自内嵌 DEVICE/META、网表五处声明及其定位。沿用原有覆盖与准入规则。",
+    "RA6E2 的 35 个组件、173 脚中，14 个 C 位号的两个实例与 ENET 一致，两侧器件元数据另指同一封装。10 个实例标题为 R0402，4 个为 C0402，器件引用均为 C0402。3 个不同模板在两个文件各有一份，同一 UUID 的有序 PAD 记录跨文件相等。28 个引脚与实例焊盘的非空网名逐字一致。",
+    "RA6E2 另有 21 个未决，18 个仅缺原理图实例封装。OpenBattery Hub 1.9.3 的 61 个组件、248 脚全部未决，其中 54 个仅缺原理图实例封装，3 个另有位号不符，4 个无同 UID 的 PCB 实例。"
+  ],
+  "problems": [
+    "4 个同名 C0402 的矩形焊盘宽高字段为 25.5906 × 23.622 与 31.106 × 21.26，标题不足以确定替换关系。",
+    "审查发现原理图实例缺值可掩盖其余四处两两冲突，纯空白 UID 可导致导出脚丢失并中止报告，异号 PAD_NET 未完整展示。"
+  ],
+  "solutions": [
+    "按显式 UID、活动页唯一来源、同板唯一 PCB、位号和 Device 核对。保留实例与器件引用及有序 PAD 摘要。无存活 PAD 不比较，不推断物理单位、默认继承或覆盖优先级。",
+    "单列四处冲突，空白标识保留未决，以脚号与模板焊盘 ID 双向查找网络声明，歧义时列出相关来源并拒绝网名配对。"
+  ],
+  "validation": [
+    "宿主工程代理独立复核两份回执，测试代理增加反例，审查代理报告三项边界问题。主代理修复后 20 项针对性测试通过。两份 CLI 输出与库函数深比较一致，核对归档、清单、保存清单、ENET 与探针回执历史摘要。",
+    "TypeScript 编译及适配器 1405/1405 通过。python -m unittest discover -s tests -v 共 836 项，833 通过，符号链接权限两项和 ngspice47 一项跳过。",
+    "PWAY 核对摘要后清理本节点 4 个可重建构建文件共 99935 字节。保留原始私有回执与测试日志。LIMENGPC 主机名解析失败，未远程操作。"
+  ],
+  "remaining_limits": [
+    "A1 blocked。来源声明与网名相等不能证明覆盖优先级、器件可替换、实际连通、换脚意图或独立共同修订。尚缺导出页集与层次权威，未解决 OpenBattery 31 行网络成员差异。",
+    "本次无在线安装、仿真、DRC、模型推理或人工验证。未证明全功能等价、99% 代码缩减或 1000 倍提速。"
+  ],
+  "research_basis": [
+    "参考 DocEDA 的来源定位与拓扑分离、Hardware Descriptions 的工程实体与器件属性区分，在源侧检验同名封装能否代表同一份 PAD 声明。4 个同名反例否定该简化规则。未复现论文算法或验证制造适用性。"
+  ],
+  "next_goals": [
+    "依最小宿主证据接口核验库引用与实例选用依据、独立修订和导出范围，跟进未决网络差异。A1 通过前不进入 M4.1-B，不写目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-footprint-claims.ts",
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/test/native-e5-endpoint-readback.test.mjs",
+    "adapters/jlceda/test/source-coverage.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/development/evidence/m41-native-e5-footprint-claims.json",
+    "docs/development/evidence/m41-enet-page-census.json",
+    "docs/development/evidence/m41-native-e5-archive-tree.json",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    ".runtime/m41-a1-20261226/footprint-typescript.log",
+    ".runtime/m41-a1-20261226/footprint-python.log"
+  ]
+}

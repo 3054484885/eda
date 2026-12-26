@@ -2,40 +2,52 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeSourceCoverage,focusSourceConflicts} from '../build/source-coverage.js';
+import {observeFootprintClaims} from '../build/source-footprint-claims.js';
 import {observeNativeE5Coverage,observeNativeE5WireTrace} from '../build/native-e5-endpoint-readback.js';
 import {prepareScopedPageContacts,prepareSourceEndpoints} from '../build/source-endpoints.js';
 import {observeSourceContacts} from '../build/source-contacts.js';
 import {joinWireTrace} from '../build/source-wire-trace.js';
 
 const [board,page,pcb,sch,device,symbol,footprint,projectId]='12345678'.split('').map(s=>s.repeat(32));
+const alternate='a'.repeat(32);
 const head=(docType,uuid)=>[{type:'DOCHEAD'},{docType,uuid,client:'test'}];
 const row=(type,id,data)=>[{type,id,ticket:1},data];
 const attr=(id,key,value)=>row('ATTR',id+key,{parentId:id,key,value});
 const bytes=rows=>Buffer.from(rows.map(([a,b])=>JSON.stringify(a)+'||'+JSON.stringify(b)+'|\n').join(''));
 function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=false,other='',designator='R1',orphan=false,
-  otherNets=[],secondBoard=false,peer=false,noSymbol=false}={}) {
+  otherNets=[],secondBoard=false,peer=false,noSymbol=false,schMeta=footprint,pcbMeta,enetFootprint=footprint,
+  pcbFootprint=footprint,padNumber='01',duplicateUid=false,noDeclaration=false,noSchFootprint=false,
+  alternatePad={num:'01'},conflictingPad=false}={}) {
   const profile={boards:{[board]:{uuid:board}},schematics:{[sch]:{uuid:sch,name:'S',board}},
     sheets:{[page]:{uuid:page,schematic_uuid:sch,title:'P'}},pcbs:{[pcb]:{uuid:pcb,title:'Board',board,parent_uuid:''}},panels:{}};
   const props={'Unique ID':'link',Device:device,Symbol:symbol,Footprint:footprint,Designator:'R1'};
   const pin={number:'01',name:'P',net};
-  const components={link:{props,pinInfoMap:{'01':pin}}};
+  const components={link:{props:{...props,Footprint:enetFootprint},pinInfoMap:{'01':pin}}};
   const peerProps={...props,'Unique ID':'peer',Designator:'R3'};
   if(peer)components.peer={props:peerProps,pinInfoMap:{'01':{...pin,net:pcbNet}}};
   if(other)components[other]={props:{'Unique ID':other,Designator:'R2'},pinInfoMap:{'01':pin}};
   const enet=Buffer.from(JSON.stringify({version:'2.0.0',projectId,designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{},components}));
-  const instance=(id,uid)=>[row('COMPONENT',id,{attrs:uid==='peer'?peerProps:{...props,'Unique ID':uid,Designator:designator}}),
-    row('PAD_NET',JSON.stringify(['PAD_NET',id,'01','pad']),{padNet:pcbNet})];
+  const instance=(id,uid)=>[row('COMPONENT',id,{attrs:uid==='peer'?peerProps:{...props,'Unique ID':uid,Designator:designator,Footprint:pcbFootprint}}),
+    ...(noDeclaration?[]:[row('PAD_NET',JSON.stringify(['PAD_NET',id,padNumber,'pad']),{padNet:pcbNet})])];
+  const title=row('META','META',{title:'R0603'});
   const second='9'.repeat(32);
   if(secondBoard)profile.pcbs[second]={uuid:second,title:'Other',board,parent_uuid:''};
   const files=new Map([['f.eprj3',Buffer.from(JSON.stringify({format:'folder',profile}))],
     ['sch/S/S.ecfg',bytes([head('SCH',sch),row('META','META',{board})])],
-    ['sch/S/P.esch2',bytes([head('DEVICE',device),row('META','META',{attributes:{Symbol:wrongSymbol?device:symbol,Footprint:footprint}}),
+    ['sch/S/P.esch2',bytes([head('DEVICE',device),row('META','META',{attributes:{Symbol:wrongSymbol?device:symbol,Footprint:schMeta}}),
       head('SYMBOL',symbol),row('PART','R',{}),row('PIN','pin',{partId:'R'}),attr('pin','Pin Number','01'),attr('pin','Pin Name','P'),
-      head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),...Object.entries(props).filter(([k])=>!noSymbol||k!=='Symbol').map(([key,v])=>attr('r',key,v)),
+      head('SCH_PAGE',page),row('COMPONENT','r',{partId:'R'}),...Object.entries(props)
+        .filter(([k])=>(!noSymbol||k!=='Symbol')&&(!noSchFootprint||k!=='Footprint')).map(([key,v])=>attr('r',key,v)),
       ...(peer?[row('COMPONENT','s',{partId:'R'}),...Object.entries(peerProps).map(([key,v])=>attr('s',key,v))]:[]),
       row('COMPONENT','unknown',{partId:'label'})])],
-    ['pcb/Board.epcb2',bytes([head('FOOTPRINT',footprint),row('PAD','pad',{num:'01'}),
+    ['pcb/Board.epcb2',bytes([
+      ...(pcbMeta===undefined?[]:[head('DEVICE',device),
+        ...(pcbMeta===null?[]:[row('META','META',{attributes:{Symbol:symbol,Footprint:pcbMeta}})]),
+        head('FOOTPRINT',alternate),title,...(alternatePad?[row('PAD','pad',alternatePad)]:[])]),
+      head('FOOTPRINT',footprint),...(pcbMeta===undefined?[]:[title]),row('PAD','pad',{num:padNumber}),
       ...(duplicate?[row('PAD','pad2',{num:'01'})]:[]),head('PCB',pcb),...instance('r','link'),
+      ...(duplicateUid?instance('r4','link'):[]),
+      ...(conflictingPad?[row('PAD_NET',JSON.stringify(['PAD_NET','r','02','pad']),{padNet:'other'})]:[]),
       ...(extra?instance('r2','pcb-only'):[]),
       ...(peer?instance('s','peer'):[]),
       ...otherNets.map((padNet,i)=>row('PAD_NET',JSON.stringify(['PAD_NET','r2',String(i+2),'missing'+i]),{padNet})),
@@ -45,6 +57,66 @@ function fixture({net='rail',pcbNet=net,extra=false,duplicate=false,wrongSymbol=
   return [project,board,page,enet,projectId];
 }
 const run=options=>observeSourceCoverage(...fixture(options));
+
+function claims(options) {
+  const report=observeFootprintClaims(...fixture(options));
+  assert.equal(report.engineering_gate,'blocked');
+  assert.equal(report.engineering_verified,false);
+  assert.equal(report.revision_authority,'unknown');
+  return report.rows.map(r=>[r.uid,r.state,r.pins.map(p=>[p.number,p.state])]);
+}
+test('footprint claims preserve distinct same-title UUIDs and every ENET component',()=>{
+  assert.deepEqual(claims({schMeta:alternate,pcbMeta:alternate,other:'export-only'}).sort(),[
+    ['export-only','unresolved',[['01','unresolved']]],
+    ['link','instance-vs-device',[['01','equal']]]
+  ]);
+  assert.deepEqual(claims({pcbMeta:footprint}),[['link','all-explicit-agree',[['01','equal']]]]);
+});
+test('footprint claims require both device declarations, all instance UUIDs and a unique board identity',()=>{
+  for(const opts of [{pcbMeta:undefined},{pcbMeta:null},{schMeta:alternate},{pcbMeta:alternate},{enetFootprint:alternate},
+    {pcbFootprint:alternate},{designator:'R2'},{duplicateUid:true}])
+    assert.deepEqual(claims({pcbMeta:footprint,...opts}),[['link','unresolved',[['01','unresolved']]]],JSON.stringify(opts));
+});
+test('footprint pin comparison preserves blanks and requires an exact unique pad and declaration',()=>{
+  for(const [opts,state] of [[{net:'',pcbNet:'rail'},'blank'],[{pcbNet:' '},'blank'],[{pcbNet:'Rail'},'different'],
+    [{duplicate:true},'unresolved'],[{padNumber:'1'},'unresolved'],[{noDeclaration:true},'unresolved']])
+    assert.deepEqual(claims({schMeta:alternate,pcbMeta:alternate,...opts}),[['link','instance-vs-device',[['01',state]]]],JSON.stringify(opts));
+});
+
+test('footprint template digests distinguish same-title records, absent templates and empty PAD lists',()=>{
+  for(const [alternatePad,expected] of [[{num:'01',defaultPad:{width:12}},'different'],[null,'unknown'],[{num:'01'},'equal']]){
+    const report=observeFootprintClaims(...fixture({pcbMeta:alternate,schMeta:alternate,alternatePad}));
+    const {comparison}=report.rows[0];
+    assert.equal(comparison.pcb_titles,'equal');
+    assert.equal(comparison.pcb_ordered_pads,expected);
+    assert.equal(comparison.device_pads_across_files,'unknown');
+    assert.equal(report.templates.length,4);
+    assert.equal(report.templates.find(t=>t.binding===page&&t.uuid===alternate).line,null);
+    assert.equal(report.templates.find(t=>t.binding===pcb&&t.uuid===alternate).pads[0]?.defaultPad?.width,alternatePad?.defaultPad?.width);
+  }
+});
+test('missing schematic claim cannot mask a four-way split or confer inheritance',()=>{
+  for(const [meta,n] of [[footprint,1],[alternate,0]]){
+    const report=observeFootprintClaims(...fixture({noSchFootprint:true,pcbMeta:meta,schMeta:meta}));
+    assert.equal(report.summary.only_missing_schematic,n);
+    assert.equal(report.rows[0].state,'unresolved');
+    assert.equal(report.rows[0].issues.includes('device-export-footprint-conflict'),n===0);
+  }
+});
+test('unknown UID and conflicting PAD_NET for one pad preserve all source records',()=>{
+  const args=fixture({pcbMeta:footprint,other:' ',conflictingPad:true});
+  const {rows}=observeFootprintClaims(...args);
+  assert.equal(rows.find(c=>c.uid===' ').pins[0].state,'unresolved');
+  const pin=rows.find(c=>c.uid==='link').pins[0];
+  assert.equal(pin.state,'unresolved');
+  assert.deepEqual(pin.declarations.map(d=>d.number),['01','02']);
+  assert.notEqual(pin.declarations[0].source.line,pin.declarations[1].source.line);
+  const changed=structuredClone(args[0]);
+  changed.bindings.find(b=>b.uuid===pcb).path='pcb/Other.epcb2';
+  assert.throws(()=>observeFootprintClaims(changed,...args.slice(1)),/layouts/);
+  assert.throws(()=>observeFootprintClaims(args[0],sch,page,args[3],projectId),/board/);
+  assert.throws(()=>observeFootprintClaims(args[0],board,page,Buffer.concat([args[3],Buffer.from(' ')]),projectId),/witness/);
+});
 
 function wire(options) {
   const args=fixture(options);

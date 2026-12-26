@@ -220,7 +220,7 @@ test('CLI accepts only run root and selection; it does not run arbitrary options
 
 test('archive and page replay require exactly one native run and refuse partial or combined inputs',()=>{
   const cli=fileURLToPath(new URL('../build/native-e5-coverage-cli.js',import.meta.url));
-  for(const mode of ['--archive-tree','--archive-design','--page-census'])for(const extra of [[],['--project-tree'],['--archive-geometry']]){
+  for(const mode of ['--archive-tree','--archive-design','--page-census','--footprint-claims'])for(const extra of [[],['--project-tree'],['--archive-geometry']]){
     const result=spawnSync(process.execPath,[cli,'D:\\missing-native-fixture',mode,...extra],
       {encoding:'utf8',windowsHide:true,timeout:10000});
     assert.equal(result.status,1);

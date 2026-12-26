@@ -19,6 +19,7 @@ import {observeCorrespondence} from './source-correspondence.js';
 import {observeSourceCoverage} from './source-coverage.js';
 import {bindSourceTree} from './source-tree-bindings.js';
 import {observeEnetPages} from './enet-page-census.js';
+import {observeFootprintClaims} from './source-footprint-claims.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
 
@@ -347,6 +348,16 @@ export async function observeNativeE5PageCensus(requestedRun:string) {
       const report=observeEnetPages(project,enet,projectId,binding.uuid);
       requireThat(source_tree.summary.pages===report.pages.length,'source page census mismatch');
       return {...report,kind:'native-e5-enet-page-census',source_tree};
+    });
+  return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
+}
+
+export async function observeNativeE5FootprintClaims(requestedRun:string) {
+  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    ({project,binding,enet,projectId},tree,context)=>{
+      const source_tree=bindSourceTree(project,tree,context);
+      const report=observeFootprintClaims(project,binding.board,binding.uuid,enet,projectId);
+      return {...report,kind:'native-e5-footprint-claims',source_tree};
     });
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }

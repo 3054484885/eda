@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "kind": "m41-native-e5-footprint-claims-public-summary",
+  "host_version": "4.1.128",
+  "new_host_runs": 0,
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "revision_authority": "unknown",
+  "enet_page_scope": "unknown",
+  "pad_digest": "sha256-utf8-json-stringify-ordered-live-pad-id-data-pairs",
+  "geometry_units": "raw-uninterpreted",
+  "native": [
+    {
+      "sample": "RA6E2",
+      "reader_probe_sha256": "ec4b278923f93f25820aeab05a7492f51796e1f5644ab693b0d4561e21fe2d9b",
+      "archive_sha256": "1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa",
+      "manifest_sha256": "a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a",
+      "inventory_sha256": "247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e",
+      "enet_sha256": "985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03",
+      "enet_bytes": 128243,
+      "rows_sha256": "21564fccf59ca2ce28704c9d4884d832ddb8dde9c8754eafa7c73335dc603d52",
+      "templates_sha256": "a9c0ce9dd5d6b4147ec5a7d998bc5a0d195d1a7eb5ef3f9ef07518944066d1cd",
+      "components": 35,
+      "pins": 173,
+      "instance_vs_device": 14,
+      "all_explicit_agree": 0,
+      "unresolved": 21,
+      "only_missing_schematic": 18,
+      "conflict_pins": 28,
+      "unresolved_groups": [
+        {
+          "issues": [
+            "missing-schematic-footprint"
+          ],
+          "count": 18
+        },
+        {
+          "issues": [
+            "not-one-exact-active-page-instance",
+            "unknown-or-different-device",
+            "unknown-or-different-device-footprints"
+          ],
+          "count": 1
+        },
+        {
+          "issues": [
+            "not-one-exact-active-page-instance",
+            "nonunique-or-missing-uid",
+            "unknown-or-different-schematic-footprint"
+          ],
+          "count": 1
+        },
+        {
+          "issues": [
+            "unknown-or-different-layout-export-footprints",
+            "missing-schematic-footprint"
+          ],
+          "count": 1
+        }
+      ],
+      "template_count": 6,
+      "conflict_pairs": [
+        {
+          "count": 10,
+          "c_designators": 10,
+          "pin_states": {
+            "equal": 20
+          },
+          "pcb_titles": "different",
+          "pcb_ordered_pads": "different",
+          "instance_pads_across_files": "equal",
+          "device_pads_across_files": "equal",
+          "instance": {
+            "title": "R0402",
+            "ordered_pad_sha256": "2048255db152632a4e08a7e6c388a6a5325e144779e0e55321457eedf2a2d728",
+            "pads": [
+              {
+                "num": "2",
+                "centerX": 17.04,
+                "centerY": 0,
+                "padAngle": 0,
+                "padType": "RECT",
+                "width": 22.27,
+                "height": 21.26
+              },
+              {
+                "num": "1",
+                "centerX": -17.04,
+                "centerY": 0,
+                "padAngle": 0,
+                "padType": "RECT",
+                "width": 22.27,
+                "height": 21.26
+              }
+            ]
+          },
+          "device": {
+            "title": "C0402",
+            "ordered_pad_sha256": "04b737254798b2210bd91cdb79c5b4825c66152c6d823ae921dd5888bab51bcf",
+            "pads": [
+              {
+                "num": "2",
+                "centerX": 21.46,
+                "centerY": 0,
+                "padAngle": 0,
+                "padType": "RECT",
+                "width": 31.106,
+                "height": 21.26
+              },
+              {
+                "num": "1",
+                "centerX": -21.46,
+                "centerY": 0,
+                "padAngle": 0,
+                "padType": "RECT",
+                "width": 31.106,
+                "height": 21.26
+              }
+            ]
+          }
+        },
+        {
+          "count": 4,
+          "c_designators": 4,
+          "pin_states": {
+            "equal": 8
+          },
+          "pcb_titles": "equal",
+          "pcb_ordered_pads": "different",
+          "instance_pads_across_files": "equal",
+          "device_pads_across_files": "equal",
+          "instance": {
+            "title": "C0402",
+            "ordered_pad_sha256": "6525821a9f5c5b708f4e706944d4ac244250ddfb39ffa90a0975a02b44f0e8d2",
+            "pads": [
+              {
+                "num": "1",
+                "centerX": 0,
+                "centerY": 0,
+                "padAngle": -90,
+                "padType": "RECT",
+                "width": 25.5906,
+                "height": 23.622
+              },
+              {
+                "num": "2",
+                "centerX": 33.4646,
+                "centerY": 0,
+                "padAngle": -90,
+                "padType": "RECT",
+                "width": 25.5906,
+                "height": 23.622
+              }
+            ]
+          },
+          "device": {
+            "title": "C0402",
+            "ordered_pad_sha256": "04b737254798b2210bd91cdb79c5b4825c66152c6d823ae921dd5888bab51bcf",
+            "pads": [
+              {
+                "num": "2",
+                "centerX": 21.46,
+                "centerY": 0,
+                "padAngle": 0,
+                "padType": "RECT",
+                "width": 31.106,
+                "height": 21.26
+              },
+              {
+                "num": "1",
+                "centerX": -21.46,
+                "centerY": 0,
+                "padAngle": 0,
+                "padType": "RECT",
+                "width": 31.106,
+                "height": 21.26
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "sample": "OpenBattery Hub 1.9.3",
+      "reader_probe_sha256": "81af0c75d1ebe82facdaacfdc66102d65904daf2a3892e6d7af593f39b5eb010",
+      "archive_sha256": "f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37",
+      "manifest_sha256": "c8d02e2a50ee25cbf47997d127b30e81e066980014856fbe0dbd0b990abcd7d7",
+      "inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+      "enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+      "enet_bytes": 183034,
+      "rows_sha256": "23726cba5f4441c2f73e5d94b045aa1b4c52333599e52b1b8b6ac17aea3e7e18",
+      "templates_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "components": 61,
+      "pins": 248,
+      "instance_vs_device": 0,
+      "all_explicit_agree": 0,
+      "unresolved": 61,
+      "only_missing_schematic": 54,
+      "conflict_pins": 0,
+      "unresolved_groups": [
+        {
+          "issues": [
+            "missing-schematic-footprint"
+          ],
+          "count": 54
+        },
+        {
+          "issues": [
+            "not-one-exact-active-page-instance",
+            "nonunique-or-missing-uid",
+            "unknown-or-different-device-footprints",
+            "unknown-or-different-layout-export-footprints",
+            "missing-schematic-footprint"
+          ],
+          "count": 4
+        },
+        {
+          "issues": [
+            "unknown-or-different-designator",
+            "missing-schematic-footprint"
+          ],
+          "count": 3
+        }
+      ],
+      "template_count": 0,
+      "conflict_pairs": []
+    }
+  ],
+  "limits": [
+    "No inference of inheritance, override priority, package equivalence, manufacturing suitability, pin mapping or connectivity.",
+    "One active page per native run. Separate inventories, no common revision authority."
+  ]
+}
