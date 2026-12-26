@@ -300,7 +300,8 @@ def evaluation_record_ids(records):
 
 def latest_text_records(records):
     """Index one current text copy per source and content, honoring explicit aliases."""
-    records = [r for r in records if r["record_id"] not in evaluation_record_ids(records)]
+    excluded = evaluation_record_ids(records)
+    records = [r for r in records if r["record_id"] not in excluded]
     latest = {}
     superseded_ids = {old_id for record in records for old_id in record.get("supersedes", [])}
     for record in records:

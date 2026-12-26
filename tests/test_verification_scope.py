@@ -45,6 +45,36 @@ class VerificationScopeTests(unittest.TestCase):
             eb.fields(self.root)
             self.assertEqual(sum(c.args[0] == path for c in read.call_args_list), 1)
 
+    def test_evaluation_descendants_excluded_in_one_pass_per_filter(self):
+        path = self.base / "label.txt"
+        path.write_text("hidden", encoding="utf-8")
+        label = kb.add(self.root, path, "test://label", kind="retrieval-qrels")
+        child = kb.add(self.root, path, "test://child", derived_from=label)
+        descendant = kb.add(self.root, path, "test://descendant", derived_from=child)
+        path.write_text("visible", encoding="utf-8")
+        ordinary = kb.add(self.root, path, "test://ordinary")
+        records = eb.verified_records(self.root)
+        for select in (eb.active_records, kb.latest_text_records):
+            with self.subTest(select=select.__name__), patch.object(
+                    kb, "evaluation_record_ids", wraps=kb.evaluation_record_ids) as exclude:
+                ids = {r["record_id"] for r in select(records)}
+                self.assertIn(ordinary, ids)
+                self.assertTrue(ids.isdisjoint({label, child, descendant}))
+                exclude.assert_called_once()
+
+    def test_visibility_reused_only_until_next_revision(self):
+        with eb.verification_scope(self.root):
+            units = list(eb.authoritative_units(self.root)[0].values())
+            self.assertGreater(len(units), 1)
+            with patch.object(eb, "active_records", wraps=eb.active_records) as select:
+                for unit in units:
+                    eb.checked_cached_unit(self.root, unit)
+                self.assertLessEqual(select.call_count, 1)
+        old = next(u for u in units if u["record_id"] == self.structure)
+        kb.add(self.root, self.base / "semantic-table.pdf", "test://new", supersedes=[self.source])
+        with eb.verification_scope(self.root), self.assertRaisesRegex(ValueError, "excluded or inactive"):
+            eb.checked_cached_unit(self.root, old)
+
     def test_exception_clears_scope_and_a_b_a_restores_ancestors(self):
         other = self.base / "other"
         kb.initialize(other)

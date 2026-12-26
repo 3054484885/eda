@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "phase_id": "M4.1-N1-VISIBILITY-PERF",
+  "status": "in_progress",
+  "title": "来源证据库完整检查提速与双手册回查",
+  "scope": "M4.1-N1 的证据核验性能。PWAY 本地 690 条私有记录、9 份结构化文档、10761 单元。无 EDA 写入，A1 阻断状态不变。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/architecture.md",
+    "docs/knowledge/verification-scope-v1.md"
+  ],
+  "work_completed": [
+    "两个入口各自筛选时只计算一次评测数据及后代排除集合。同库同次持锁读内复用已验证的可见记录 ID 集合，退出即丢弃。未缓存跨请求授权，逐单元仍检查身份、源记录、权威内容和完整集合。",
+    "新增标签两级后代隔离、重复计算上限和新修订淘汰旧缓存的测试。补充异机按需取回、无私有输入测试和原库重建指引。"
+  ],
+  "problems": [
+    "每次核对缓存行都会遍历全库计算可见记录，过滤内又对每条记录重复求评测后代集合。真实入库后首次完整核验占用 626.015625 秒进程 CPU 时间。原进程退出时间采样无效，未计算优化前墙钟比。",
+    "旧词法入口与主入口对普通旧修订后代的既有策略不同。本次保持两条路径各自的选择语义。"
+  ],
+  "solutions": [
+    "去掉列表内重复计算，在现有 verification_scope 内用 frozenset 复用成员关系。名单来自已核验的记录，下一操作重新计算。修改脚本摘要令旧索引过期，使用开发树入口重建两套索引。",
+    "先前提交 a7ab07b3fc537f1b1b6cd9f17ba010a142bb75b8 已核对 GitHub 分支，5 个文件均与固定提交字节一致，查询 Actions 为 0 次。清理仅涉及该子节点的下载副本。性能测试未生成库副本或重复分发包，保留本地回归日志。"
+  ],
+  "validation": [
+    "对相同 690 条记录，比对 f7b537128f536f654cc4327245e03f067840fb3c 与新实现的有序 ID。主入口均为 431 项，摘要 34afec4133757447d4d980dd82531fef6850d66365378f09d338a818685f2acb。词法入口均为 166 项，摘要 02351d73f58a9f8017c55897d2c3db1f31d019977edfc533199233399c0b2343。",
+    "同一库开发树 1.8.0 的 index 与 doctor。前后 corpus_id 同为 c5c42fc8e7f4700b665690867d1dd411b0d5fb610cbe4843c2e416ac26fe8800，units_id 同为 8b5894a01f6daa3028e287ddcc365f065df3e41ad96a89a3a953924560823a4c，units_content_id 同为 ec72d61e26fa7b74157cb0d927003f05bfff05e68659a83dcfc7669f96256204。词法分块均为 4866。完整检查均通过。",
+    "Windows Python 3.14.6，旧代码已加载并冻结配置后启动优化编辑，旧进程测得一次 CPU 时间。新实现用三个独立进程运行 doctor，墙钟 20.184、21.305、21.743 秒，CPU 19.968750、20.734375、21.421875 秒。旧进程 CPU 除以新进程中位数约 30.19 倍。部分时段全量测试并行，未控制系统缓存，未计重建。",
+    "对两份手册各按来源记录过滤，用基础型号执行 hybrid 词法和字符检索，前 12 项中均命中第 7 页表格。resolve 成功回查型号。RA6E2 单元 94940df966f9f8c31ceede3406bb5f2a97237a2f2555ff40d548c15fd5a14a4d，RA4E2 单元 b447f40c4da58ab03ab92a6aff8aa7e88ae52cc1a9dc38e6a04f05af20287e83。未运行向量模型。",
+    "AI 测试协作者执行作用域测试 14 项全部通过。独立 AI 静态复核 Git 对象 c02379bb2433df5f3ab6ac268446d5bee1393785、54c7346fbf21d44c9119d716af6c7e2b95608c0f、24478e29c6c9e00338e438b36efdc835d6e6bcb4，未见新增阻塞项。计时由集成方完成。",
+    "python -m unittest discover -s tests -v 用时 337.514 秒，857 项中 854 通过，3 项因环境跳过（符号链接权限两项、ngspice47 一项）。日志 SHA-256 81a4e9c646aa52cdaaab4ff8f97db2afbcd5c38c3ad75c87e990d7405842383b。"
+  ],
+  "remaining_limits": [
+    "时间只对应本次资料库完整核验。未证明全局加速 1000 倍、删减 99% 代码后功能等价、整库检索准确率或真实宿主效果。未获人工签核，LIMENGPC 未连通。",
+    "升级后原索引需重建。评测或向量快照如绑定旧配置需重新验证，不应静默更新历史记录。私有数据无法单靠 GitHub 恢复。"
+  ],
+  "research_basis": [
+    "沿用 P1/P5 文档证据和 E01/E06 分层核对，评测记录与后代仍隔离。持锁复用是工程性能改动，两次定向回查不能代表检索基准。"
+  ],
+  "next_goals": [
+    "继续查证 U1 订购后缀及 H2 型号，补齐同修订原始资料与脚焊盘来源。性能工作后续分开测量索引读取、宿主往返及回读。"
+  ],
+  "evidence_refs": [
+    "scripts/evidence_base.py",
+    "scripts/kb.py",
+    "tests/test_verification_scope.py",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-27-M4.1-N1-RA6E2-QFN48.json",
+    ".runtime/m41-visibility-python.log"
+  ]
+}

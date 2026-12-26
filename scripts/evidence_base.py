@@ -167,7 +167,8 @@ def save_artifact(root, value, uri, kind, parent, filename="artifact.json", meta
 
 def active_records(records):
     """Suppress all descendants of old revisions, including old parser outputs."""
-    records = [r for r in records if r["record_id"] not in kb.evaluation_record_ids(records)]
+    excluded = kb.evaluation_record_ids(records)
+    records = [r for r in records if r["record_id"] not in excluded]
     by_id = {r["record_id"]: r for r in records}
     hidden = {i for r in records for i in r.get("supersedes", [])}
     groups = {}
@@ -421,13 +422,18 @@ def make_field_unit_v1(root, record, field):
                                "category": field["category"], "assessment": field["assessment"], "semantic_state": semantic["state"]})
 
 
+@memoized_verification
+def _active_record_ids(root):
+    """Reuse membership only within the locked verification of this store."""
+    return frozenset(r["record_id"] for r in active_records(verified_records(root)))
+
+
 def checked_cached_unit(root, unit):
     core = {key: unit[key] for key in ["record_id", "source_record_id", "kind", "text", "locator"]}
     if identity(core) != unit["chunk_id"]:
         raise ValueError("Cached unit identity mismatch; rebuild index")
     record, _ = load_record(root, unit["record_id"])
-    records = verified_records(root)
-    if record["record_id"] not in {r["record_id"] for r in active_records(records)}:
+    if record["record_id"] not in _active_record_ids(root):
         raise ValueError("Cached unit record is excluded or inactive; rebuild index")
     expected = authoritative_units(root)[0].get(unit["chunk_id"])
     if expected is None or encode(expected) != encode(unit):

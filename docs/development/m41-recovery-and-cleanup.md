@@ -25,6 +25,32 @@ if ($file.Length -ne 7613 -or (Get-FileHash -LiteralPath $file.FullName -Algorit
 
 浏览器批量对照的[五轮计时和验证范围](../progress/2026-12-27-M4.1-BROWSER-BOARD-PERF.md)与上面的完整回放分开统计。只试用菜单时，在本机保留一个确认过摘要的包即可，旧版本按对应提交取回。
 
+## 只复核手册与资料库时
+
+在 LIMENGPC 上只看结论可直接打开[手册错配记录](../progress/2026-12-27-M4.1-N1-RA6E2-QFN48.md)和[资料库检查计时](../progress/2026-12-27-M4.1-N1-VISIBILITY-PERF.md)。无需同步整个知识库。需要开发验证时，在本次提交的 D 盘开发树根目录用无配置 PowerShell 和已有依赖运行合成测试。
+
+```powershell
+. ./scripts/project-env.ps1
+python -m unittest discover -s tests -p test_ra6e2_qfn48.py -v
+python -m unittest discover -s tests -p test_verification_scope.py -v
+```
+
+真实对照另需原始 ENET 和经核对的两份本地 PDF，按[核对步骤](../../.agents/skills/jlceda-check-bindings/SKILL.md)分别运行。若只运行手册对照，无需建库。已有私有库的开发机升级后需要重建可丢弃的索引，不能用空目录冒充原库。在同一终端把 `$store` 指向实际 D 盘知识库目录，确认当前工作树的脚本版本，执行以下命令。请勿混用外层旧版入口。
+
+```powershell
+if (!$store -or !(Test-Path -LiteralPath "$store/records" -PathType Container) -or
+    (Resolve-Path -LiteralPath $store).Drive.Name -ne 'D' -or
+    !(Get-ChildItem -LiteralPath "$store/records" -File -Filter '*.json' | Select-Object -First 1)) {
+    throw '需要已有记录的 D 盘私有库'
+}
+python scripts/kb.py --root $store index
+if ($LASTEXITCODE) { throw '词法索引重建失败' }
+python scripts/evidence_base.py --root $store index
+if ($LASTEXITCODE) { throw '证据索引重建失败' }
+python scripts/evidence_base.py --root $store doctor
+if ($LASTEXITCODE) { throw '资料库检查失败' }
+```
+
 ## 最小继承入口
 
 接续 [E5 双网表清单核对](../eda/native-e5-endpoint-readback-v1.md#核对双网表导出前后的工程清单)时，LIMENGPC 或其他代理可先用 GitHub 版本运行合成测试。使用 D 盘工作树、无 profile PowerShell 和已安装的适配器依赖。查询阶段记录可运行 `git log -1 -- docs/progress/*-M4.1-N1B-4E-E5-PAIR-CENSUS.json`。无需复制桌面运行目录或缓存。
