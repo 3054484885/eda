@@ -101,3 +101,10 @@ test('wrong parents, nested drift and cross-board active selections fail closed'
     assert.throws(s.read,String(change));
   }
 });
+
+test('census failures retain a stable diagnostic path for the blocked receipt',()=>{
+  const s=sample();
+  s.before.boards[0].schematic.page[0].titleBlockData={changed:true};
+  assert.throws(s.read,e=>e.code==='census-mismatch'&&
+    e.path==='/boards/a/nested'&&/nested/.test(e.message));
+});

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/knowledge/architecture.md"
+  ],
+  "phase_id": "M4.1-N1-SOURCE-CLOSURE-COMPILER",
+  "title": "来源闭包输入编译器与 RA6E2 覆盖阻塞审计",
+  "scope": "严格执行 M4.1 N1/N2 来源闭包输入合同。只读消费完整 EPRJ3 sibling 快照、source correspondence 与一份 emitted ENET，未写入目标工程。",
+  "work_completed": [
+    "新增 source-closure-input.ts，将源项目观察、组件对应关系、依赖、关系、范围、覆盖和 typed blockers 编译为 m41-source-closure-input v1。",
+    "新增 source-closure-input-cli.ts，固定 D 盘路径、完整工程目录和 create-new 输出，使用 scoped-readonly 观察并重新校验 ENET 字节。",
+    "census mismatch 错误增加稳定路径，能定位 /boards/<board>/nested 等工程树冲突。",
+    "Footprint、pin locator、重复逻辑 UID、空网 NC、PCB 派生 Footprint、仿真文件、未分板 PCB、页面覆盖和 ENET 同快照同修订绑定均保留为显式状态或 blocker。",
+    "重新生成 RA6E2 私有闭包输入，保持 blocked 和 emitted-only，未触发 EDA 写入。"
+  ],
+  "problems": [
+    "RA6E2 的 revision witness 仍不是 independently observed，ENET 只有字节摘要，缺同快照、同项目、同修订绑定。",
+    "选定页只覆盖一个 emitted ENET，无法证明全页、层次、隐藏网络、仿真和设计范围。",
+    "U1 多单元逻辑 UID 仍 ambiguous，5 个选定 primitive 中有 Footprint 或 pin locator 缺口，35 个组件仍 unresolved。",
+    "pin-pad mapping、DRC/ERC、宿主保存关闭重开和工程人工验收均未执行。"
+  ],
+  "solutions": [
+    "把 ENET digest 与 project_uuid、snapshot_id、revision 作为联合绑定条件，缺任一项就产生 revision-export-unbound。",
+    "source_project.revision 只在 observed witness 存在单一修订值时输出字符串，否则保持 null，避免把 revision witness 对象误写入合同。",
+    "PCB Footprint locator 一旦出现在源 Footprint 位置就产生冲突并在 validator 中拒绝，PCB 只能作为跨源佐证。",
+    "未分板 PCB 显式进入 scope.pcbs 的 excluded 状态并产生 blocker，避免空数组掩盖覆盖缺口。"
+  ],
+  "validation": [
+    "adapters/jlceda npm test：1440/1440 通过，包含 source-closure-input.test.mjs、pair-census.test.mjs 及 TypeScript build。",
+    "python -m unittest discover -s tests -v：846 项通过，3 项因符号链接或 ngspice47 环境能力跳过。",
+    "RA6E2 私有输出为 status=blocked、electrical_state=emitted-only、5 primitives、35 unresolved components、17 blockers，closure_id=sha256:a598d58d7e3086df35c8858d9e8082eb7a78576ff00bb7656899ee459b582e01。",
+    "错误的旧 source closure 输出已清理，仅保留当前阶段引用的私有 corrected 输出。"
+  ],
+  "remaining_limits": [
+    "A1 仍 blocked，不能进入 M4.1-B，不能迁移或写入目标工程。",
+    "本节点没有证明论文模型准确率、AI 工程判断、工业认证、DRC/ERC、制造可行性、全工程电气连通或 1000 倍速度提升。",
+    "私有 EPRJ3、ENET、宿主回执和运行缓存未发布到 GitHub，clean checkout 不能重建本地 RA6E2 事实。",
+    "LIMENGPC 主机名仍未解析，因此没有声称完成异机清理或验证。"
+  ],
+  "research_basis": [
+    "DocEDA 的分层定位原则用于把页、primitive、pin、net、locator 和原始字节分开保存。",
+    "Hardware Descriptions 的来源与结构分离原则用于阻止 PCB 派生 Footprint 冒充原理图源 Footprint。",
+    "BEIR、Lost in the Middle 和 MuaLLM 只作为证据分层与后续检索评估边界，未在本节点声称复现论文或取得 AI 效果。"
+  ],
+  "next_goals": [
+    "取得可独立核验的共同 revision authority 和 ENET 同修订回执，再重跑 source closure。",
+    "补齐每一页、每一 PCB、仿真、层次和 pin-pad 的范围证据，仍保持未知与阻塞状态分离。",
+    "A1 通过前禁止 M4.1-B、候选迁移、目标工程写入和任何工程验证宣称。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-closure-input.ts",
+    "adapters/jlceda/src/source-closure-input-cli.ts",
+    "adapters/jlceda/src/pair-census.ts",
+    "adapters/jlceda/test/source-closure-input.test.mjs",
+    "adapters/jlceda/test/pair-census.test.mjs",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    ".runtime/m41-source-closure-n1-20261227-corrected/source-closure-input.json"
+  ]
+}
