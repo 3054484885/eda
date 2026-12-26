@@ -411,3 +411,31 @@ test('boundary diagnosis preserves empty device evidence without claiming an end
   c.projection.components.push({...external,source:{atom_id:'another'}});
   assert.equal(read().unresolved_identity,undefined);
 });
+
+test('N2 requires an independent full source comparison even after a page census is removed or rehashed',()=>{
+  const input=closure({status:'blocked',blockers:[{code:'revision-unbound',message:'missing'}]});
+  input.scope.electrical_state='emitted-only';
+  input.scope.pages.push({uuid:'second',source_hash:'7'.repeat(64)});
+  input.coverage={design_wide_coverage:'unverified',page_census:{
+    active_page:page,active_board:'board-1',enet_page_scope:'unknown',summary:{exact_pins:3},
+    selected:[{uid:'u1',state:'active-page'},{uid:'h2',state:'active-page'}]}};
+  const ctx=context({observed_closure_id:closureDigest(input)});
+  assert.ok(compileScopedTopologyCandidateFromClosure(redigest(input),ctx).observation);
+  const rejects=(row,source)=>{
+    const result=compileScopedTopologyCandidateFromClosure(redigest(row),source);
+    assert.equal(result.reason_code,'page-census-mismatch');
+    for(const key of ['candidate','observation','topology'])assert.equal(result[key],null);
+  };
+  rejects(input,context());
+  for(const change of [
+    c=>delete c.coverage.page_census,c=>c.scope.pages.pop(),
+    c=>c.coverage.page_census.summary.exact_pins++,c=>c.blockers.pop(),
+    c=>c.scope.exports[0].snapshot_id='substituted',
+  ]){
+    const copy=structuredClone(input);
+    change(copy);
+    rejects(copy,ctx);
+  }
+  input.coverage.page_census.selected[0].state='multiple-pages';
+  rejects(input,context({observed_closure_id:closureDigest(input)}));
+});

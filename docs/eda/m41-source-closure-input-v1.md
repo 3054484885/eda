@@ -113,3 +113,44 @@ N2 对直接脚和模板脚采用同一项检查。每个实例的 Device、Uniq
 ## N1/N2 当前落点
 
 RA6E2 当前已经有完整 sibling inventory、U1/H2 的部分 source locator 和 PCB 跨源观察，但 ENET 只覆盖 Schematic1/P1 emitted 范围，Footprint/pin-pad 闭包与全工程覆盖仍未证明。因此可构造的输入必须是 `status=blocked`、`scope.electrical_state=emitted-only`，并保留这些 blocker；不能由现有报告摘要直接生成 `candidate` 或 `validated` 输入。
+
+## 全页核对与继承
+
+在 D 盘的无配置 PowerShell 中从仓库根目录执行。LIMENGPC 和其他代理可先用公开的三页、两板合成工程验证归属与歧义处理。已安装锁定依赖时跳过 `npm ci`。
+
+```powershell
+. ./scripts/project-env.ps1
+Push-Location adapters/jlceda
+try {
+    if (!(Test-Path node_modules/.bin/tsc.cmd)) { npm ci --ignore-scripts }
+    npm run build
+    if ($LASTEXITCODE) { throw '编译失败' }
+    node --test test/enet-page-census.test.mjs test/source-closure-input.test.mjs test/source-netlist.test.mjs test/source-closure-topology-adapter.test.mjs
+} finally { Pop-Location }
+```
+
+只有持有本次私有 E5 完整捕获和独立 ENET 解析记录的机器才能重算 RA6E2。首次生成时输出路径须不存在。已有保存结果时直接执行回放，保留旧证据。
+
+```powershell
+$run = (Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$reader = Join-Path $run reader
+$hostInfo = Get-Content -Raw -Encoding UTF8 "$reader/launch.json" | ConvertFrom-Json
+$n1 = "$pwd/.runtime/m41-pages-n1.json"
+if (!(Test-Path -LiteralPath $n1)) {
+    node adapters/jlceda/build/source-closure-input-cli.js --manifest "$reader/input/project/RA6E2.eprj3" `
+        --project-uuid $hostInfo.project_uuid --board $hostInfo.board_uuid --page $hostInfo.page_uuid `
+        --enet "$reader/project-netlist.enet" --enet-profile observed-v2 --unique-id gge42 --unique-id gge7 --output $n1
+    if ($LASTEXITCODE) { throw '来源核对失败' }
+}
+$raw = node adapters/jlceda/bench/replay-source-closure.mjs $run $n1 .runtime/real-enet-candidate-persistence/resolve.json
+if ($LASTEXITCODE) { throw '回放不一致' }
+$record = $raw | ConvertFrom-Json
+$record.page_check.census.summary
+$record.page_check.tree_summary
+$record.result.status
+```
+
+- CLI 默认保留 `strict-v1`。显式 `observed-v2` 需要原始 ENET。快照 ID 纳入网表的父目录名、文件名、长度和字节摘要。`--snapshot-id`、`--revision` 仅核对已有证据。快照 ID、文件清单摘要及 E5 保存标识各有用途，均不能证明同修订。
+- `scope` 保留板、父原理图、文件及头部定位，排除项保留原因。`coverage.page_census` 记录所有绑定页、活动页、选中器件归属、冲突数与完整普查的规范 JSON 摘要。唯一定位允许同时有封装冲突。空网不推断 NC。未定位、层次结构、隐藏网络和导出范围各自保留未知状态。
+- 新回放从同一次只读捕获核对宿主工程树，重新生成 N1，并按规范化闭包 ID 比对。适配器要求调用方传入重新计算的 ID。独立性依赖这个读取过程，单独传递字符串没有来源认证作用。仅两份已登记文件摘要完全匹配的历史输入走原有受阻回放。新输入删除普查字段后无法按旧记录回放。
+- 本次预期 `blocked`。CLI 退出成功只表示完成核对。原件、完整 JSON 和运行日志留在 D 盘。换机按 GitHub 中的阶段编号和文件摘要查询，无须复制构建目录。

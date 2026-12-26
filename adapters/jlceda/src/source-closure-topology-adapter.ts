@@ -14,6 +14,8 @@ export interface SourceClosureTopologyAdapterContext {
   selected_page_uuid?: string;
   selected_board_uuid?: string;
   enet?: SourceClosureOptions['enet'];
+  /** Independently regenerated from the captured project, host tree and ENET. */
+  observed_closure_id?: string;
 }
 
 export interface SourceClosureTopologyAdapterBlocked {
@@ -214,6 +216,16 @@ export function compileScopedTopologyCandidateFromClosure(closure: unknown, cont
     validateSourceClosureInput(input);
   } catch (error) {
     return blocked(null, 'source-closure-validation-failed', error instanceof Error ? error.message : String(error));
+  }
+  if (context.observed_closure_id !== undefined || object(input.coverage) && 'page_census' in input.coverage) {
+    const census = input.coverage?.page_census;
+    if (!object(census) || context.observed_closure_id !== input.closure_id ||
+        input.status !== 'blocked' || input.scope.electrical_state !== 'emitted-only' ||
+        input.coverage.design_wide_coverage !== 'unverified' || census.enet_page_scope !== 'unknown' ||
+        census.active_page !== context.projection?.source?.page_uuid || census.active_board !== context.projection?.source?.board_uuid ||
+        !Array.isArray(census.selected) || !census.selected.length ||
+        census.selected.some((row:Json)=>row?.state !== 'active-page'))
+      return block('page-census-mismatch', 'Selected identities require a matching source replay across all pages');
   }
   const observationOnly = input.status === 'blocked' || input.blockers.length > 0;
   if (!context.projection || !context.topology || !Array.isArray(context.projection.components) || context.projection.components.some(c=>!object(c)))

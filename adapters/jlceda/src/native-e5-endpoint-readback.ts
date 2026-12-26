@@ -19,6 +19,7 @@ import {observeRa6e2PinLocatorCandidates} from './ra6e2-pin-locator-candidates.j
 import {observeCorrespondence} from './source-correspondence.js';
 import {observeSourceCoverage} from './source-coverage.js';
 import {bindSourceTree} from './source-tree-bindings.js';
+import {compileObservedPageClosure} from './source-closure-input.js';
 import {observeEnetPages} from './enet-page-census.js';
 import {observeFootprintClaims} from './source-footprint-claims.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
@@ -526,10 +527,24 @@ export async function observeNativeE5WireTrace(requestedRun:string) {
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
-export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown) {
+export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown,checkPages=false) {
   const ids=validateNativeE5PrimitiveIds(requestedIds);
-  const {observation:{projection,observed,declarations,controls,isBattery},provenance:origin,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
-    capture=>selectedReadback(capture,ids));
+  const {observation:{projection,observed,declarations,controls,isBattery,page_check},provenance:origin,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
+    (capture,tree,context)=>{
+      const readback=selectedReadback(capture,ids);
+      if(!checkPages)return {...readback,page_check:undefined};
+      const {project,enet,binding}=capture;
+      const bound=bindSourceTree(project,tree,context);
+      const uids=new Set<string>();
+      for(const c of readback.projection.components)if(c.selected){
+        if(!c.unique_id.value)throw Error('Unbound selected page identity');
+        uids.add(c.unique_id.value);
+      }
+      if(!binding.board||!uids.size)throw Error('Missing selected board or identities');
+      const closure=compileObservedPageClosure(project,enet,binding.board,binding.uuid,[...uids]);
+      requireThat(bound.summary.pages===closure.coverage.page_census.pages.length,'source page census mismatch');
+      return {...readback,page_check:{closure_id:String(closure.closure_id),tree:bound}};
+    });
   const provenance={...origin,selected_primitive_ids:ids,...verification};
   const blockers=['source-export-revision-unverified','design-wide-coverage-unverified','physical-pin-pad-not-verified','pin-controls-meaning-unknown','drc-not-run'];
   if(declarations.summary.unresolved_external_endpoint_references)blockers.push('unresolved-external-source-endpoints');
@@ -540,7 +555,7 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
   return {schema_version:1,kind:'native-e5-source-endpoint-readback',state:'candidate',engineering_gate:'blocked',engineering_verified:false,
     producer_authenticated:false,revision_authority:'unknown',scope:'one-emitted-enet-export',design_wide_coverage:'unverified',
     provenance,
-    lifecycle,artifact,projection,pin_pad_net_candidates:declarations,pin_controls:controls,blockers,
+    ...(page_check?{page_check}:{}),lifecycle,artifact,projection,pin_pad_net_candidates:declarations,pin_controls:controls,blockers,
     ...(observed?{touched_net_comparison:observed.comparison}:{}),
     limitations:['Exact source numbers and equal net declarations do not prove native pin mapping, copper continuity, design-wide coverage, or engineering correctness.',
       (isBattery?'OpenBattery':'RA6E2')+' source adapter is frozen-fixture-specific; no target library or target EDA operation is authorized.',
