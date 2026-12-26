@@ -53,7 +53,7 @@ def _identity(rows, locations):
                      'meta_sha256': _digest(meta[0]), 'update_only_lines': modified}
 
 
-def compare_archive(archive_bytes, title, default_sheet, boards, documents, files):
+def compare_archive(archive_bytes, title, default_sheet, boards, documents, files, *, geometry_page=None):
     _require(len(archive_bytes) <= LIMIT, 'archive budget')
     with zipfile.ZipFile(BytesIO(archive_bytes)) as z:
         names = z.namelist()
@@ -96,6 +96,7 @@ def compare_archive(archive_bytes, title, default_sheet, boards, documents, file
         board_rows.append({**board, 'archive': where})
 
     results = []
+    extension = {}
     _require(len(files) == len(documents) and set(files) == {d['path'] for d in documents},
              'source file set mismatch')
     for doc in documents:
@@ -130,6 +131,9 @@ def compare_archive(archive_bytes, title, default_sheet, boards, documents, file
             if key in doc:
                 _require(doc[key] == source_location[key], 'source location mismatch')
         left, right = _Body(before), _Body(after)
+        if kind == 'SCH_PAGE' and geometry_page == uid:
+            from .native_e5_axis import compare_page
+            extension['page_comparison'] = compare_page(source_docs, source_locations, index, locations, uid)
         results.append({**doc, 'archive': where, 'source_meta_sha256': source_location['meta_sha256'],
                         'source_update_only_lines': source_location['update_only_lines'],
                         'source_records': len(before), 'archive_records': len(after),
@@ -140,12 +144,13 @@ def compare_archive(archive_bytes, title, default_sheet, boards, documents, file
                         'ordered_body_shell_and_payloads_equal': left.shells == right.shells})
     counts = Counter(kind for kind, _ in remaining.values())
     _require(not counts.keys() - AUX, 'unexpected archive documents')
+    _require(geometry_page is None or extension, 'requested geometry page not bound')
     return {'schema_version': 1, 'kind': 'native-e5-archive-comparison', 'engineering_verified': False,
             'revision_authority': 'unknown', 'archive_sha256': _digest(archive_bytes), 'member_sha256': _digest(member),
             'member_bytes': len(member), 'project2_sha256': _digest(project),
             'boards': board_rows, 'documents': results, 'auxiliary_counts': dict(sorted(counts.items())),
             'config': config_location, 'default_sheet': reference,
-            'ordered_body_matches': sum(r['ordered_body_payloads_equal'] for r in results)}
+            'ordered_body_matches': sum(r['ordered_body_payloads_equal'] for r in results), **extension}
 
 
 def main():
@@ -162,7 +167,8 @@ def main():
     files = {d['path']: stream.read(d['bytes']) for d in docs}
     _require(not stream.read(1) and all(len(files[d['path']]) == d['bytes'] for d in docs),
              'capture length mismatch')
-    result = compare_archive(archive, header['title'], header['default_sheet'], header['boards'], docs, files)
+    result = compare_archive(archive, header['title'], header['default_sheet'], header['boards'], docs, files,
+                             geometry_page=header.get('geometry_page'))
     print(json.dumps(result, ensure_ascii=True, allow_nan=False, separators=(',', ':')))
 
 

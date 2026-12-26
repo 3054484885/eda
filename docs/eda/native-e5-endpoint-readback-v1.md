@@ -205,3 +205,27 @@ $trace.pins | Where-Object { $_.exported.designator -eq 'U6' } |
 示例使用 PowerShell 7.5 或更新版本。回执含私有路径和图元内容，仅保存到私有证据目录。用 `pins[].contacts[].group` 查找 `groups[].id`，再按 `geometric_components` 核对是否处在同一几何片段。分组 ID、原始 NET 声明和导出网名独立记录。不能通过编号后缀生成网名，也不能把交叉、同名或接触当成导通。
 
 按原始实例和符号图元的复合键、完整来源定位器及原样引脚号关联。导出分母为 `mapped_pins`、`unsupported_export_pins`、`unresolved_export_pins` 三项之和。映射只表示身份匹配，几何是否支持看引脚的 state。页面分母为 `summary.pins` 加 `trace_summary.unsupported_page_pin_rows`。缺少实例 Symbol 且只能由器件元数据定位时保留 `geometry_gaps`，不补写实例。空网名、未观察到几何接触和 NO_CONNECT 分别查看。工程门禁保持 blocked。
+
+## 核对归档前后的引脚与导线
+
+复用上面的内核、运行目录和 PowerShell 环境。命令只读取原有证据。标准输出含私有标识和定位信息，禁止公开。
+
+```powershell
+$raw = node adapters/jlceda/build/native-e5-coverage-cli.js $run --archive-geometry
+if ($LASTEXITCODE -ne 0) { throw '归档或几何输入不支持，停止比较' }
+$report = $raw | ConvertFrom-Json -AsHashtable -DateKind String
+$report.geometry_comparison
+$report.source_geometry
+$report.unresolved_symbol_components.Count
+$report.archive_comparison.page_comparison.documents |
+  ForEach-Object { [pscustomobject]$_ } |
+  Select-Object doc_type, body_rows, marked_rows, flips, nested_flips, tombstones
+```
+
+该入口在 `--archive-tree` 核验之后，只检查 reader 绑定页与同一源文件内嵌的 SYMBOL。按文档类型、UUID 和行 ID 配对，核对原始壳、票据及正文。DOCHEAD 只允许 client 值不同。正文计数含 META，按未变、移除 up 标志、双侧删除记录三类拆分。另计顺序变化。每个文档的 rows 元组依次为原 ID、类型、源文件行号、EPRU 行号、是否为删除记录。行号从 1 开始。旧记录的修改顺序和删除历史不作推演。
+
+只有行内明确写有 `yAxisDirection=up` 且归档缺少该键时，才检查该图元指定的每个纵坐标是否精确反号。POLY 按数组下标逐点检查。零值保留原数字文本，ATTR 的 null 必须仍为 null。其他字段按解析值和数字原文比较。非整数或越界字段保留原文和不支持原因。行缺失、重复、改组、旋转变化或不认识的转换均拒绝回放。
+
+两次 C++20 计算共享源侧可解析的实例和符号选择。第二次按定位器读取归档的坐标、方向、旋转与线组。分别核验响应，检查 differing_pin_ids 和 wire_geometry_equal。退出码 0 只表示观察结束。引脚分母需连同同次 `--wire-trace` 的缺口一起读，模板 PIN 数、实例引脚数和接触次数各自独立。结果不能判定换脚、网络成员、物理导通、导出页范围或共同修订。
+
+[公开摘要](../development/evidence/m41-native-e5-archive-geometry.json)里的 page_comparison_sha256 对原始 CLI JSON 经 Node 解析后对 `archive_comparison.page_comparison` 执行 `JSON.stringify`，再计算 UTF-8 字节摘要，不加换行。内核请求与响应各自取传输字节摘要。

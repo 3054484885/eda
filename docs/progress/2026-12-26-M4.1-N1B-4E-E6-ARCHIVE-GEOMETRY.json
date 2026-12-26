@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/m4.1-cross-project-module-readback.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-N1B-4E-E6-ARCHIVE-GEOMETRY",
+  "title": "核对原理图归档前后的纵坐标、实例引脚与导线接触",
+  "scope": "M4.1 来源准入 E2、E4、E6。复用两份桌面 E5 原始运行，各检查 reader 绑定的一个原理图页及其内嵌符号。新增宿主运行和 EDA 写入均为 0。",
+  "work_completed": [
+    "新增只读 --archive-geometry。沿用归档和封存目录绑定，按原始文档、图元及行号核对正文，再分别取两侧的坐标和轴方向运行同一本地 C++20 内核。发布汇总与回放说明。原件、账号、网表、图元明细及测试日志保持私有。",
+    "RA6E2 主图 1333 行中，411 行未变，8 条删除记录双侧保留，914 行移除 up 标志，其中 405 行只移除标志。纵坐标反号 717 处，含 18 处折线点。OpenBattery Hub 1.9.3 主图 2487 行中，370 行未变，2117 行移除标志，其中 112 行只移除标志。反号 2360 处，含 62 处折线点。各有 2、3 行位置变化。",
+    "分别对上 27、42 份内嵌符号。RA6E2 可计算 143/206 个实例引脚，150 次接触、127 个线组。OpenBattery 可计算 312/312 个实例引脚，306 次接触、176 个线组、30 处跨组相交。两侧实例位置、接触记录及导线几何分组未见差异。"
+  ],
+  "problems": [
+    "按字段名统计会遗漏 POLY 嵌套点。零值与空值可在移除标志后保持原样。RA6E2 有 13 行模板引脚坐标超出整数内核支持范围，另有 8 个组件缺直接符号引用，导致 63 行实例引脚缺几何。两种分母不能混算。",
+    "此前发现的 OpenBattery 原理图导出与 PCB 声明冲突仍在。现有几何回放没有给出 U6 换脚依据。"
+  ],
+  "solutions": [
+    "仅对明确标记 up 且归档移除标记的行，按图元和数组下标逐一比较十进制反号。严格核对其余字段、票据、行 ID、组件关联和线组。分别记录 DOCHEAD.client、顺序变化和删除记录。",
+    "QA 代理独立复算并编写合成反例。AI 审查发现不支持的坐标会与 null 混淆，以及零值文本变化可能漏报。已保留不支持的数字原文，拒绝零值文本改变并加测。未进行人工工程复核。"
+  ],
+  "validation": [
+    "两份运行的 CLI 与库函数结果核对了页比较摘要和内核请求、响应摘要。每份运行两侧的请求摘要不同、响应摘要相同。分别重跑旧 --archive-tree 和 --wire-trace，归档文档结果与上节点一致，源侧请求和响应与本次对应项一致。",
+    "TypeScript 编译通过，串行全套 1390/1390 通过。Python 开发期间运行 python -m unittest discover -s tests -v 共 822 项，819 通过，2 项符号链接权限与 1 项 ngspice47 不可用跳过。新测试及审查修正随后以 test_native_e5_*.py 复跑 14/14 通过，含新增 6 项。",
+    "核验路径和摘要后移除 .runtime/eext-intake 与 .runtime/eext-online-probe 的 4 个测试再生件，共 99935 字节。保留唯一实证和日志。LIMENGPC 主机名解析失败，未在该机执行。"
+  ],
+  "remaining_limits": [
+    "A1 blocked。双侧共享实例与符号选择及同一几何内核，不能独立证明引脚原点解释、层次范围、ENET 实际页集、共同修订、物理连接或生产者身份。删除历史未回放。未启动浏览器扩展、模型、仿真或 DRC。未验证全功能、删减比例或整机加速。"
+  ],
+  "research_basis": [
+    "沿用 DocEDA 的分层证据定位思路，分开保留原始记录、几何请求和拓扑观察。参照 Hardware Descriptions 的结构化表示，将符号定义、实例引用和导线组分开核对。此处是工程对照实验，未复现论文模型或测量 AI 准确率。"
+  ],
+  "next_goals": [
+    "优先核验同次宿主导出的修订来源与实际页集。沿已排除坐标差异的实例继续核对网表与 PCB 引脚声明，检查未分板 PCB 的占位记录差异。A1 通过前不进入 M4.1-B，不写目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/archive-geometry.ts",
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/test/archive-geometry.test.mjs",
+    "scripts/native_e5_archive.py",
+    "scripts/native_e5_axis.py",
+    "tests/test_native_e5_axis.py",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/development/evidence/m41-native-e5-archive-geometry.json",
+    "docs/development/evidence/m41-native-e5-archive-tree.json",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-WIRE-TRACE.json",
+    "docs/architecture/m4.1-n1b-4e-host-evidence-interface.md",
+    ".runtime/m41-a1-20261226/axis-python.log",
+    ".runtime/m41-a1-20261226/axis-typescript.log",
+    ".runtime/m41-a1-20261226/axis-focused.log"
+  ]
+}

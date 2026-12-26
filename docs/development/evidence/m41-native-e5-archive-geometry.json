@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "kind": "m41-native-e5-archive-geometry-summary",
+  "state": "candidate",
+  "scope": "reader-page-and-embedded-symbols",
+  "engineering_gate": "blocked",
+  "engineering_verified": false,
+  "producer_authenticated": false,
+  "revision_authority": "unknown",
+  "enet_page_scope": "unknown",
+  "tombstone_replay": "unsupported",
+  "pin_origin_interpretation": "candidate-unverified",
+  "runs": [
+    {
+      "sample": "RA6E2",
+      "reader_probe_sha256": "ec4b278923f93f25820aeab05a7492f51796e1f5644ab693b0d4561e21fe2d9b",
+      "manifest_sha256": "a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a",
+      "saved_inventory_sha256": "247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e",
+      "archive_sha256": "1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa",
+      "member_sha256": "7bb099da2769cd9a726abe7682af683b9677296fc4af285cf99c5bd59163817b",
+      "enet_sha256": "985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03",
+      "page_comparison_sha256": "5037d4019ca7f032ae7846198c13c22be7ffb77e67018f9bff4b64092e3a1ad0",
+      "page": {
+        "documents": 1,
+        "changed_clients": 1,
+        "body_rows": 1333,
+        "marked_rows": 914,
+        "flips": 717,
+        "nested_flips": 18,
+        "tombstones": 8,
+        "reordered_rows": 2,
+        "unchanged_rows": 411,
+        "marker_only_rows": 405,
+        "null_ordinates": 403,
+        "zero_ordinates": 2,
+        "pin_rows": 0,
+        "pin_flips": 0
+      },
+      "embedded_symbols": {
+        "documents": 27,
+        "changed_clients": 27,
+        "body_rows": 1037,
+        "marked_rows": 766,
+        "flips": 590,
+        "nested_flips": 94,
+        "tombstones": 0,
+        "reordered_rows": 10,
+        "unchanged_rows": 271,
+        "marker_only_rows": 247,
+        "null_ordinates": 138,
+        "zero_ordinates": 129,
+        "pin_rows": 133,
+        "pin_flips": 94
+      },
+      "embedded_pin_rows_outside_integer_domain": 13,
+      "source_geometry": {
+        "components": 72,
+        "pins": 143,
+        "supported_pins": 143,
+        "lines": 196,
+        "supported_segments": 193,
+        "point_carriers": 3,
+        "wire_groups": 127,
+        "host_verification": "not-run",
+        "electrical_connectivity": "not-verified"
+      },
+      "missing_symbol_reference_components": 8,
+      "wire_trace_page_pin_rows": 206,
+      "wire_trace_unsupported_page_pin_rows": 63,
+      "comparison": {
+        "compared_pins": 143,
+        "source_hits": 150,
+        "archive_hits": 150,
+        "wire_groups": 127,
+        "cross_group_intersections": 0,
+        "wire_geometry_equal": true,
+        "electrical_connectivity": "not-verified",
+        "differing_pins": 0
+      },
+      "kernel": {
+        "sha256": "da9750f7168f39dd74a52687ffa4bea3e9ab03e3e09c36985572b4f581c028c4",
+        "source": {
+          "request_sha256": "728d93d3e9b568dc5adc97efe2bcbdc704e8ab7454d6e72648bd602290db2ec2",
+          "response_sha256": "05e263966a6766fa98da2e3c426f939216518e949667ea5509dc56438d79b681"
+        },
+        "archive": {
+          "request_sha256": "4b0b792e8e8839b14f3013150aee4f1402da5bcb88fd313b92afcfda4df89e8f",
+          "response_sha256": "05e263966a6766fa98da2e3c426f939216518e949667ea5509dc56438d79b681"
+        }
+      }
+    },
+    {
+      "sample": "OpenBattery Hub 1.9.3",
+      "reader_probe_sha256": "81af0c75d1ebe82facdaacfdc66102d65904daf2a3892e6d7af593f39b5eb010",
+      "manifest_sha256": "c8d02e2a50ee25cbf47997d127b30e81e066980014856fbe0dbd0b990abcd7d7",
+      "saved_inventory_sha256": "b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496",
+      "archive_sha256": "f5f9811ff2b0b6e83fc1b0f3e6440abe1c3ad27157666121152b271028456b37",
+      "member_sha256": "1e170b43a94afed40858a1818a1be1a219111fd3960b3cb062f2512be056f256",
+      "enet_sha256": "5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77",
+      "page_comparison_sha256": "88387fcc6351d4943058e3f0f4644e00336bf9766d8804535ced55d0f0ca7353",
+      "page": {
+        "documents": 1,
+        "changed_clients": 1,
+        "body_rows": 2487,
+        "marked_rows": 2117,
+        "flips": 2360,
+        "nested_flips": 62,
+        "tombstones": 0,
+        "reordered_rows": 3,
+        "unchanged_rows": 370,
+        "marker_only_rows": 112,
+        "null_ordinates": 111,
+        "zero_ordinates": 1,
+        "pin_rows": 0,
+        "pin_flips": 0
+      },
+      "embedded_symbols": {
+        "documents": 42,
+        "changed_clients": 42,
+        "body_rows": 1317,
+        "marked_rows": 988,
+        "flips": 1048,
+        "nested_flips": 336,
+        "tombstones": 0,
+        "reordered_rows": 7,
+        "unchanged_rows": 329,
+        "marker_only_rows": 255,
+        "null_ordinates": 80,
+        "zero_ordinates": 238,
+        "pin_rows": 188,
+        "pin_flips": 136
+      },
+      "embedded_pin_rows_outside_integer_domain": 0,
+      "source_geometry": {
+        "components": 125,
+        "pins": 312,
+        "supported_pins": 312,
+        "lines": 312,
+        "supported_segments": 295,
+        "point_carriers": 17,
+        "wire_groups": 176,
+        "host_verification": "not-run",
+        "electrical_connectivity": "not-verified"
+      },
+      "missing_symbol_reference_components": 0,
+      "wire_trace_page_pin_rows": 312,
+      "wire_trace_unsupported_page_pin_rows": 0,
+      "comparison": {
+        "compared_pins": 312,
+        "source_hits": 306,
+        "archive_hits": 306,
+        "wire_groups": 176,
+        "cross_group_intersections": 30,
+        "wire_geometry_equal": true,
+        "electrical_connectivity": "not-verified",
+        "differing_pins": 0
+      },
+      "kernel": {
+        "sha256": "da9750f7168f39dd74a52687ffa4bea3e9ab03e3e09c36985572b4f581c028c4",
+        "source": {
+          "request_sha256": "3215da57819814f9429ddd3ac11a0a904d5a8ea2f4b7d3e2c9859bcf397e13d9",
+          "response_sha256": "a3a43c0df753e6d32ed6e13b44b69b63ad257d85c642ff334661682505883c5b"
+        },
+        "archive": {
+          "request_sha256": "03abc14bdf231ec35449f2167a3ca8f4d9f074b038bbeb1c46620249d635f4ca",
+          "response_sha256": "a3a43c0df753e6d32ed6e13b44b69b63ad257d85c642ff334661682505883c5b"
+        }
+      }
+    }
+  ]
+}

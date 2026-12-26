@@ -10,6 +10,7 @@ import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {inventory} from './project-inventory.js';
 import {observeProjectReadOnly} from './source-project.js';
 import {prepareScopedPageContacts} from './source-endpoints.js';
+import {archiveRequest,compareGeometry} from './archive-geometry.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {joinWireTrace} from './source-wire-trace.js';
 import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
@@ -258,13 +259,14 @@ export async function observeNativeE5ProjectTree(requestedRun:string) {
 }
 
 /** Send only the verified in-memory capture. Python never reopens a run path. */
-export async function observeNativeE5ArchiveTree(requestedRun:string) {
+export async function observeNativeE5ArchiveTree(requestedRun:string,geometry=false) {
+  const kernel=geometry?await endpointKernel():null;
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
-    ({project,files,archive},tree,context)=>{
+    ({project,files,archive,binding},tree,context)=>{
       const bound=bindSourceTree(project,tree,context);
       const documents=[...bound.documents,...bound.outside_tree.map(d=>({...d,name:d.manifest_title,host_pointer:null}))];
       const header=Buffer.from(JSON.stringify({schema_version:1,kind:'native-e5-archive-request',
-        archive_bytes:archive.length,title:project.manifest.name,
+        archive_bytes:archive.length,title:project.manifest.name,...(geometry?{geometry_page:binding.uuid}:{}),
         default_sheet:project.manifest.default_sheet,boards:bound.boards,documents})+'\n');
       requireThat(header.length<=1024*1024&&archive.length+documents.reduce((n,d)=>n+d.bytes,0)<=32*1024*1024,
         'archive comparison budget exceeded');
@@ -286,9 +288,25 @@ export async function observeNativeE5ArchiveTree(requestedRun:string) {
         })&&joined.ordered_body_matches===joined.documents.filter((d:Json)=>d.ordered_body_payloads_equal===true).length,
         'archive comparison mismatch');
       const {boards,documents:sourceDocs,outside_tree,...rest}=bound;
+      if(kernel){
+        const page=joined.page_comparison;
+        requireThat(object(page)&&page.page_uuid===binding.uuid&&Array.isArray(page.documents)&&
+          page.documents.filter((d:Json)=>d.doc_type==='SCH_PAGE'&&d.uuid===binding.uuid).length===1&&
+          Array.isArray(page.geometry),'missing archive page comparison');
+        const {preparation:prep,missing}=prepareScopedPageContacts(project,binding.uuid);
+        const request=archiveRequest(prep,page.geometry);
+        const a=runEndpoints(kernel.path,prep.request),b=runEndpoints(kernel.path,request);
+        const comparison=compareGeometry(prep.request,request,a.result,b.result);
+        return {...rest,kind:'native-e5-archive-geometry',scope:'reader-page-and-embedded-symbols',
+          archive_comparison:joined,atomic_snapshot:false,source_geometry:prep.summary,
+          unresolved_symbol_components:[...missing],geometry_comparison:comparison,
+          kernel:{sha256:hash(kernel.bytes),source:a.digests,archive:b.digests},
+          pin_origin_interpretation:'candidate-unverified',tombstone_replay:'unsupported'};
+      }
       return {...rest,kind:'native-e5-archive-tree',scope:'reader-tree-folder-and-archive',
         archive_comparison:joined,atomic_snapshot:false};
     });
+  if(kernel)await recheckSourceInput(kernel);
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
@@ -298,19 +316,30 @@ export async function observeNativeE5Coverage(requestedRun:string) {
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
-export async function observeNativeE5WireTrace(requestedRun:string) {
+async function endpointKernel(){
   // Only the local endpoint build is executable. No executable path comes from a capture.
   const expected=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../.runtime/endpoint-k1-kernel/build/eda_endpoint_cli.exe');
   const kernel=await readSourceInput(expected,16*1024*1024);
   requireThat(kernel.path===expected,'canonical local endpoint kernel required');
+  return kernel;
+}
+
+function runEndpoints(executable:string,request:unknown){
+  const input=JSON.stringify(request);
+  const call=spawnSync(executable,[],{input,encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,
+    windowsHide:true,cwd:path.dirname(executable)});
+  requireThat(!call.error&&call.status===0&&!call.stderr,'endpoint kernel failed');
+  return {result:parseStrictJson(call.stdout),digests:{request_sha256:hash(input),response_sha256:hash(call.stdout)}};
+}
+
+export async function observeNativeE5WireTrace(requestedRun:string) {
+  const kernel=await endpointKernel();
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project,binding,enet,projectId})=>{
       const coverage=observeSourceCoverage(project,binding.board,binding.uuid,enet,projectId);
-      const {preparation:prep,missing}=prepareScopedPageContacts(project,binding.uuid),input=JSON.stringify(prep.request);
-      const call=spawnSync(kernel.path,[],{input,encoding:'utf8',timeout:15000,maxBuffer:16*1024*1024,
-        windowsHide:true,cwd:path.dirname(kernel.path)});
-      requireThat(!call.error&&call.status===0&&!call.stderr,'endpoint kernel failed');
-      const contacts=observeSourceContacts(prep,parseStrictJson(call.stdout));
+      const {preparation:prep,missing}=prepareScopedPageContacts(project,binding.uuid);
+      const {result,digests}=runEndpoints(kernel.path,prep.request);
+      const contacts=observeSourceContacts(prep,result);
       const trace=joinWireTrace(coverage,contacts,missing);
       requireThat(trace.pins.length+trace.trace_summary.unsupported_page_pin_rows===coverage.summary.page_pin_rows&&
         trace.trace_summary.export_pins===coverage.summary.export.pin_count,'wire trace census mismatch');
@@ -318,7 +347,7 @@ export async function observeNativeE5WireTrace(requestedRun:string) {
         coverage_summary:coverage.summary,excluded:coverage.excluded,documents:coverage.documents,
         blockers:[...coverage.blockers,...(trace.geometry_gaps.length?['wire-trace-incomplete']:[])],revision_authority:coverage.revision_authority,
         producer_authenticated:false,design_wide_coverage:'unverified',pin_origin_interpretation:'candidate-unverified',
-        kernel:{sha256:hash(kernel.bytes),request_sha256:hash(input),response_sha256:hash(call.stdout)}};
+        kernel:{sha256:hash(kernel.bytes),...digests}};
     });
   await recheckSourceInput(kernel);
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
