@@ -4,11 +4,13 @@
 
 ## LIMENGPC 只试用浏览器版时
 
-用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `1272c0273c8edbc03d3b3f85a70e81187045b7a0`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。以下链接固定在 `bb829db818d5c4329dda36383ccb34d4595de22b`，可以按需取回。当前为只读候选版，真实在线安装与新会话核验尚未完成。
 
-- 将[在线扩展 0.7.0](https://raw.githubusercontent.com/3054484885/eda/1272c0273c8edbc03d3b3f85a70e81187045b7a0/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 6903 字节。按[说明](https://github.com/3054484885/eda/blob/1272c0273c8edbc03d3b3f85a70e81187045b7a0/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
-- 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](https://github.com/3054484885/eda/blob/1272c0273c8edbc03d3b3f85a70e81187045b7a0/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
-- 可直接查询[PCB 原文核对与已知限制](https://github.com/3054484885/eda/blob/1272c0273c8edbc03d3b3f85a70e81187045b7a0/docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/1272c0273c8edbc03d3b3f85a70e81187045b7a0/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
+- 将[在线扩展 0.8.0](https://raw.githubusercontent.com/3054484885/eda/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 7613 字节。按[说明](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
+- 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/.agents/skills/jlceda-check-bindings/SKILL.md)。离线 CLI 对照还需开发树、适配器依赖和真实输入。
+- 可直接查询[原理图当前页核对](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-SCH-PAGE.json)、[PCB 原文核对与已知限制](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
+
+原理图上点「AI 在线上下文 → 核对当前页器件并绑定原理图网表摘要（只读）」。只枚举当前页普通元件。多单元按 UID 分组，每个图元的脚和来源引用单列。拿到对应原始文本后，用 `--require-sch-enet` 检查。看到未观测器件或缺号时，请保留原回执。仅凭页面结果不能判定遗漏来自其他页还是来源冲突。
 
 在普通 PCB 页选择一个来源器件后，使用「AI 在线上下文 → 核对选中器件焊盘与网名（只读）」。也可以不选器件，点「批量核对器件焊盘与网名（只读）」。批量菜单核对的是当前 PCB 接口返回的器件，最多 256 件、4096 个焊盘。复制不到完整 JSON 时不做批量结论。如需排除跨副本错配，点「批量核对焊盘并绑定 PCB 网表摘要（只读）」。仅当另有同一接口的原始文本时，按说明用 --require-pcb-enet 严格对照。该菜单本身不保存网表。三个 PCB 入口都只供测试。原理图菜单和 PCB 菜单分别显示，未取得回执不能把模拟结果当成在线实测。
 
@@ -16,7 +18,7 @@
 
 ```powershell
 $file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
-if ($file.Length -ne 6903 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne '61af8ac0debadd28684fe9a9058603625050a2705d2c7ae2a1578743f3956775') {
+if ($file.Length -ne 7613 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'a9dc7886a3ba067cbb67935dff780251523fa52e5cd3512db55f0d741277c39a') {
     throw '与指定提交的扩展不同，停止导入'
 }
 ```
