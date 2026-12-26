@@ -1,5 +1,6 @@
 /** Explicit browser observations. No persistence, design writes or network dispatch. */
 interface Host {
+  sch_SelectControl?: {getAllSelectedPrimitives?(): Promise<unknown>};
   sys_Environment?: {isClient?(): unknown};
   dmt_Project?: {getCurrentProjectInfo?(): Promise<unknown>};
   dmt_SelectControl?: {getCurrentDocumentInfo?(): Promise<unknown>};
@@ -9,20 +10,39 @@ interface Host {
 }
 declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
-const version = '0.2.0';
+declare const shared: typeof import('../../src/browser-pins.js');
+type Mode = 'context'|'digest'|'pins';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-const id = (value: unknown): string | null =>
-  typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
-function receipt() {
-  return {schema_version: 1, kind: 'eda-browser-online-context', extension_version: version,
-    origin_authority: 'unknown', revision_authority: 'unknown', fresh_readback: 'not-run',
-    design_write: 'not-run', project_export: 'not-checked', engineering_verified: false} as const;
-}
-const stop = (reason: Reason|'invalid-export') => ({...receipt(), state: 'incomplete' as const, reason, context: null});
+const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed') =>
+  ({...shared.header(), state: 'incomplete' as const, reason, context: null});
 const expired = Symbol('deadline');
 
-async function observe(host: Host | undefined, timeoutMs: number, digest: boolean) {
+type Bounded = (read:()=>Promise<unknown>)=>Promise<unknown>;
+function state(item:unknown, name:string) {
+  const getter=record(item)?.['getState_'+name];
+  if(typeof getter!=='function') throw Error('Missing getter');
+  return getter.call(item) as unknown;
+}
+async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bounded:Bounded) {
+  const selected=await bounded(()=>selection.getAllSelectedPrimitives!());
+  if(!Array.isArray(selected) || selected.length!==1) return null;
+  const part=selected[0];
+  if(state(part,'ComponentType')!=='part' || typeof part.getAllPins!=='function') return null;
+  const primitive_id=state(part,'PrimitiveId'), unique_id=state(part,'UniqueId'),
+    designator=state(part,'Designator'), subpart=state(part,'SubPartName');
+  const pins=await bounded(()=>part.getAllPins());
+  if(!Array.isArray(pins) || !pins.length || pins.length>shared.maxPins || subpart===null) return null;
+  const rows=Array.from(pins,p=>{
+    const nc=state(p,'NoConnected');
+    if(nc===null) throw Error('Invalid flag');
+    return {primitive_id:state(p,'PrimitiveId'),number:state(p,'PinNumber'),name:state(p,'PinName'),
+      no_connected:nc===undefined?null:nc};
+  });
+  return shared.component({primitive_id,unique_id,designator,subpart_name:subpart===undefined?null:subpart,pins:rows});
+}
+async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
+  const digest=mode==='digest';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > (digest?30000:5000)) throw Error('Invalid probe deadline');
   try {
     if (typeof host?.sys_Environment?.isClient !== 'function') return stop('api-unavailable');
@@ -46,16 +66,28 @@ async function observe(host: Host | undefined, timeoutMs: number, digest: boolea
       }
     };
     const sample = async () => {
-      const projectId = id(record(await bounded(() => project.getCurrentProjectInfo!()))?.uuid);
+      const projectId = shared.id(record(await bounded(() => project.getCurrentProjectInfo!()))?.uuid);
       if (projectId === null) return null;
       const doc = record(await bounded(() => selection.getCurrentDocumentInfo!()));
-      const pageId = id(doc?.uuid), tabId = id(doc?.tabId) ??
-        (pageId && doc?.tabId===pageId+'@'+projectId ? pageId+'@'+projectId : null);
-      if (pageId === null || tabId === null || doc?.parentProjectUuid !== projectId || doc?.documentType !== 1) return null;
-      return {project_id: projectId, page_id: pageId, tab_id: tabId, document_type: 1 as const};
+      if (doc?.parentProjectUuid !== projectId || doc.documentType !== 1) return null;
+      return shared.context(projectId,doc.uuid,doc.tabId);
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
+    if(mode==='pins'){
+      const sch=host.sch_SelectControl;
+      if(typeof sch?.getAllSelectedPrimitives!=='function') return stop('api-unavailable');
+      const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
+      if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
+      const a=await selectedPart(sch,bounded);
+      if(!a) return stop('invalid-selection');
+      if(!await stable()) return stop('identity-changed');
+      const b=await selectedPart(sch,bounded);
+      if(!await stable()) return stop('identity-changed');
+      if(JSON.stringify(a)!==JSON.stringify(b)) return stop('selection-changed');
+      if(performance.now()>=deadline) return stop('timeout');
+      return shared.candidate(first,a);
+    }
     const manager=host.sys_FileManager;
     const capabilities={read_project:typeof manager?.getProjectFile==='function',
       save_file:typeof host.sys_FileSystem?.saveFile==='function'};
@@ -77,7 +109,7 @@ async function observe(host: Host | undefined, timeoutMs: number, digest: boolea
     const second = await sample();
     if (!second || first.project_id !== second.project_id || first.page_id !== second.page_id ||
         first.tab_id !== second.tab_id || host.sys_Environment.isClient() !== false) return stop('identity-changed');
-    return {...receipt(), state: artifact?'digest-candidate':'context-candidate', reason: null,capabilities,artifact,
+    return {...shared.header(), state: artifact?'digest-candidate':'context-candidate', reason: null,capabilities,artifact,
       project_export: artifact?'digest-only':capabilities.read_project&&capabilities.save_file?'candidate':'unsupported', context: second};
   } catch (error) {
     return stop(error === expired ? 'timeout' : 'host-error');
@@ -85,17 +117,19 @@ async function observe(host: Host | undefined, timeoutMs: number, digest: boolea
 }
 
 let active = false;
-export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe(host,timeoutMs,false);
-export const probeOnlineContext=()=>menu(false);
-export const probeOnlineDigest=()=>menu(true);
-async function menu(digest:boolean) {
+export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe(host,timeoutMs,'context');
+export const probeOnlineContext=()=>menu('context');
+export const probeOnlineDigest=()=>menu('digest');
+export const probeOnlinePins=()=>menu('pins');
+async function menu(mode:Mode) {
   if (active) return stop('busy');
   active = true;
   try {
     const host = typeof eda === 'undefined' ? undefined : eda;
-    const result = await observe(host,digest?30000:5000,digest);
+    const result = await observe(host,mode==='digest'?30000:5000,mode);
     // Local handoff. The receipt never contains raw host objects or exception text.
-    try { host?.sys_Dialog?.showInformationMessage?.(JSON.stringify(result, null, 2), 'AI 在线上下文'); }
+    const message=JSON.stringify(result, null, 2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
+    try { host?.sys_Dialog?.showInformationMessage?.(message, 'AI 在线上下文'); }
     catch { /* The returned receipt remains available if the dialog fails. */ }
     return result;
   } finally { active = false; }

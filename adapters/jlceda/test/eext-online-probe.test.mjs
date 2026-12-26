@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
@@ -16,7 +16,7 @@ before(() => {
     "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.namelist()==['extension.json','dist/index.js']; print(json.dumps(dict(manifest=json.loads(z.read('extension.json')),code=z.read('dist/index.js').decode())))",
     fileURLToPath(pkg)], {cwd:root,encoding:'utf8',windowsHide:true})));
 });
-function fixture({client=false, moved=false, wrongParent=false, projectError=false, projectDelay=false, absent=false}={}) {
+function fixture({client=false, moved=false, wrongParent=false, projectError=false, projectDelay=false, absent=false,clock=performance}={}) {
   let reads=0, samples=0;
   const messages=[];
   const host={sys_Environment:{isClient:()=>client},
@@ -25,7 +25,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
     sys_FileManager:{getProjectFile:async()=>({name:'candidate.epro2'})},
     sys_FileSystem:{saveFile:async()=>{}},
     sys_Dialog:{showInformationMessage:message=>messages.push(message)}};
-  const globals={eda:host,setTimeout,clearTimeout,performance,crypto:webcrypto,Blob,ArrayBuffer};
+  const globals={eda:host,setTimeout,clearTimeout,performance:clock,crypto:webcrypto,Blob,ArrayBuffer};
   runInNewContext(code,globals);
   return {api:globals.edaEsbuildExportName,host,messages,reads:()=>reads};
 }
@@ -127,4 +127,162 @@ test('changed page discards digest and both commands share the busy guard',async
   assert.equal(result.reason,'identity-changed');
   assert.equal(result.artifact,undefined);
   assert.equal(result.context,null);
+});
+
+function pin(id='pin-1',number='01',name='时钟',nc=undefined){
+  return {getState_PrimitiveId:()=>id,getState_PinNumber:()=>number,getState_PinName:()=>name,
+    getState_NoConnected:()=>nc,extra:'private detail'};
+}
+function part(pins=[pin()]){
+  return {getState_ComponentType:()=>'part',getState_PrimitiveId:()=>'part-1',getState_UniqueId:()=>'uid-1',
+    getState_Designator:()=>'U6',getState_SubPartName:()=>undefined,getAllPins:async()=>pins,extra:'private detail'};
+}
+function selected(sample,options){
+  const fx=fixture(options);
+  let selections=0;
+  fx.host.sch_SelectControl={getAllSelectedPrimitives:async()=>sample(++selections)};
+  return {...fx,selections:()=>selections};
+}
+async function rejectPins({api,messages}){
+  const result=await api.probeOnlinePins();
+  assert.equal(result.state,'incomplete');
+  assert.equal(result.context,null);
+  assert.equal(result.component,undefined);
+  assert.doesNotMatch(JSON.stringify([result,messages]),/private detail|cloud-1|uid-1|pin-1|时钟/);
+}
+test('third menu samples one instance twice, keeps distinct primitives and three NC states',async()=>{
+  const pins=[pin(),pin('pin-2','01','',false),pin('pin-3','1','<NC>&',true)];
+  const {api,host,messages,reads,selections}=selected(i=>[part(i===1?[...pins].reverse():pins)]);
+  let exports=0;
+  host.sys_FileManager.getProjectFile=host.sys_FileSystem.saveFile=()=>exports++;
+  assert.equal(manifest.version,'0.3.0');
+  const entry=manifest.headerMenus.schematic[0].menuItems[2].registerFn;
+  assert.equal(entry,'probeOnlinePins');
+  assert.equal(selections(),0);
+  const result=await api[entry]();
+  assert.equal(result.state,'pins-candidate');
+  assert.equal(result.extension_version,manifest.version);
+  assert.equal(result.context.page_id,'page-1');
+  assert.equal(result.project_export,'not-checked');
+  assert.equal(result.design_write,'not-run');
+  assert.equal(result.engineering_verified,false);
+  assert.equal(result.revision_authority,'unknown');
+  assert.equal(exports,0);
+  assert.equal(reads(),3);
+  assert.equal(selections(),2);
+  assert.equal(messages.length,1);
+  assert.doesNotMatch(messages[0],/private detail|account|[<>&]/);
+  assert.deepEqual(JSON.parse(messages[0]),JSON.parse(JSON.stringify(result)));
+  assert.deepEqual(JSON.parse(messages[0]).component,{
+    primitive_id:'part-1',unique_id:'uid-1',designator:'U6',subpart_name:null,pins:[
+      {primitive_id:'pin-1',number:'01',name:'时钟',no_connected:null},
+      {primitive_id:'pin-2',number:'01',name:'',no_connected:false},
+      {primitive_id:'pin-3',number:'1',name:'<NC>&',no_connected:true}]});
+});
+test('expired first pin read discards the response without requesting a second sample',async()=>{
+  let now=0;
+  const fx=selected(()=>[{...part(),getAllPins:async()=>{now=5001;return [pin()];}}],{clock:{now:()=>now}});
+  await rejectPins(fx);
+  assert.equal(JSON.parse(fx.messages[0]).reason,'timeout');
+  assert.equal(fx.selections(),1);
+  assert.equal(fx.reads(),1);
+});
+test('missing APIs, unsupported selections and host errors leave no partial pins',async()=>{
+  await rejectPins(fixture());
+  for(const row of [[],[part(),part()],[null],[{...part(),getState_ComponentType:()=>'netflag'}],
+    [{...part(),getState_UniqueId:()=>''}],[{...part(),getAllPins:async()=>undefined}],
+    [{...part(),getAllPins:async()=>{throw Error('private detail')}}]]){
+    await rejectPins(selected(()=>row));
+  }
+});
+test('pin count is bounded and malformed input is never silently omitted',async()=>{
+  const rows=Array.from({length:256},(_,i)=>pin('p'+i,String(i)));
+  const result=await selected(()=>[part(rows)]).api.probeOnlinePins();
+  assert.equal(result.component.pins.length,256);
+  for(const invalid of [[],[...rows,pin()],[pin(),pin('pin-1','02')],[pin('p',1)],[pin('p','')],
+    [pin('p','1','x\n')],[pin('p','1','NC',null)],[pin('p','1','NC','false')],Array(2)]){
+    await rejectPins(selected(()=>[part(invalid)]));
+  }
+});
+test('changing selection, subpart, pin number, name or NC discards both samples',async()=>{
+  for(const changed of [[],[{...part(),getState_PrimitiveId:()=>'part-2'}],[{...part(),getState_SubPartName:()=>'B'}],
+    [part([pin('pin-1','1')])],[part([pin('pin-1','01','CLK')])],[part([pin('pin-1','01','时钟',false)])]]){
+    await rejectPins(selected(i=>i===1?[part()]:changed));
+  }
+});
+test('page change between samples stops pin reads and final page change discards the result',async()=>{
+  const mid=selected(()=>[part()],{moved:true});
+  await rejectPins(mid);
+  assert.equal(mid.selections(),1);
+  const end=selected(()=>[part()]);
+  const doc=end.host.dmt_SelectControl.getCurrentDocumentInfo;
+  end.host.dmt_SelectControl.getCurrentDocumentInfo=()=>({...doc(),tabId:end.selections()===2?'tab-2':'tab-1'});
+  await rejectPins(end);
+  assert.equal(end.selections(),2);
+});
+test('pins share the menu lock and never read a desktop selection',async()=>{
+  const desktop=selected(()=>[part()],{client:true});
+  await rejectPins(desktop);
+  assert.equal(desktop.selections(),0);
+  const {api,selections}=selected(()=>[part()]);
+  const pending=api.probeOnlinePins();
+  assert.equal((await api.probeOnlineDigest()).reason,'busy');
+  assert.equal((await api.probeOnlineContext()).reason,'busy');
+  assert.equal((await pending).state,'pins-candidate');
+  assert.equal(selections(),2);
+});
+
+function checkReceipt(input,...args) {
+  return spawnSync(process.execPath,[fileURLToPath(new URL('../build/browser-pins-cli.js',dir)),...args],
+    {input,encoding:'utf8',windowsHide:true,timeout:5000});
+}
+test('package dialog roundtrips exact pin text through the offline checker without leaking values',async()=>{
+  const fx=selected(()=>[part([pin('a','01','<&>时钟'),pin('b','01','',false),pin('c','1','NC',true)])]);
+  const receipt=await fx.api.probeOnlinePins();
+  assert.doesNotMatch(fx.messages[0],/[<>&]/);
+  const run=checkReceipt(fx.messages[0]);
+  assert.equal(run.status,0,run.stderr);
+  const summary=JSON.parse(run.stdout);
+  assert.equal(summary.canonical_sha256,createHash('sha256').update(JSON.stringify(receipt)).digest('hex'));
+  assert.equal(summary.host_authenticated,false);
+  assert.equal(summary.engineering_verified,false);
+  assert.equal(summary.pin_instances,3);
+  assert.equal(summary.distinct_numbers,2);
+  assert.deepEqual(summary.no_connected,{marked:1,unmarked:1,unknown:1});
+  assert.doesNotMatch(run.stdout,/cloud-1|uid-1|时钟|U6/);
+  const enet=JSON.stringify({version:'2.0.0',components:{'uid-1':{props:{'Unique ID':'uid-1',Designator:'U6'},
+    pinInfoMap:{'1':{name:'NC',number:'1',net:'private detail'},'01':{name:'',number:'01',net:''},
+      '2':{name:'',number:'2',net:''}}}},designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+  const paired=checkReceipt(JSON.stringify({receipt,enet}),'--compare-enet');
+  assert.equal(paired.status,0,paired.stderr);
+  assert.doesNotMatch(paired.stdout,/private detail|uid-1|U6/);
+  assert.deepEqual(JSON.parse(paired.stdout).comparison,{scope:'uid-designator-candidate',
+    source_sha256:createHash('sha256').update(enet).digest('hex'),enet_numbers:3,
+    instances_missing_in_enet:0,enet_numbers_missing_in_selection:1,matching_names:2,different_names:1,
+    marked_with_named_net:1,common_revision:'unknown',same_project:'unknown',physical_mapping:'not-run'});
+  for(const bad of [enet.replace('U6','U7'),enet.replaceAll('uid-1','uid-2'),enet.replace('2.0.0','1.0.0'),
+    enet.replace('private detail','   '),enet.replace('private detail','\\n')]){
+    assert.equal(checkReceipt(JSON.stringify({receipt,enet:bad}),'--compare-enet').status,1);
+  }
+});
+test('offline checker rejects ambiguous, oversized, reordered and upgraded receipts',async()=>{
+  const receipt=await selected(()=>[part([pin('a'),pin('b')])]).api.probeOnlinePins();
+  const text=JSON.stringify(receipt);
+  for(const input of [text.replace('"state":','"\\u0073tate":"private detail","state":'),
+    text.replace('"no_connected":null','"no_connected":"false"'),text.replace('"no_connected":null','"extra":null'),
+    text.replace('"b"','"a"'),text.replace('"a"','"c"'),text.replace('"tab-1"','"bad@tab"'),
+    JSON.stringify({...receipt,engineering_verified:true}),JSON.stringify({...receipt,extra:'private detail'}),
+    text+' '.repeat(1024*1024),Buffer.from([0xff])]){
+    const run=checkReceipt(input);
+    assert.equal(run.status,1);
+    assert.equal(run.stdout,'');
+    assert.deepEqual(JSON.parse(run.stderr),{state:'rejected',engineering_verified:false});
+  }
+});
+test('offline checker accepts the largest escaped dialog',async()=>{
+  const rows=Array.from({length:256},(_,i)=>pin(String(i).padStart(128,'<'),'&'.repeat(128),'>'.repeat(128)));
+  const fx=selected(()=>[part(rows)]);
+  await fx.api.probeOnlinePins();
+  assert.ok(Buffer.byteLength(fx.messages[0])>512*1024);
+  assert.equal(checkReceipt(fx.messages[0]).status,0);
 });

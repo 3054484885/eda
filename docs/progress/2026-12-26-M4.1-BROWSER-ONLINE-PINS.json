@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "status": "in_progress",
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-n1b-4e-execution-plan.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "phase_id": "M4.1-BROWSER-ONLINE-PINS",
+  "title": "浏览器单选器件引脚观察与离线 ENET 核对",
+  "scope": "基线 506d5e7648cc57d1cbf2d4a6d4ac687d0c8cfecb。单独验证在线扩展的来源观察能力，补充 E2/E6 的引脚证据。真实在线会话 0，新增桌面宿主运行 0，目标工程写入 0。M4.1 A1 仍阻断。",
+  "work_completed": [
+    "分发一个 0.3.0 候选包，保留工程上下文与工程摘要菜单。新增只读单选菜单，核对三次上下文、两次器件与实例引脚。保留图元 ID、前导零、同号引脚、子部件和未报告标记。",
+    "本地 CLI 与扩展共用字段规则。可选 --compare-enet 通过原始 UID、位号和编号对照单份 ENET v2，分开统计引脚实例和不同编号。只输出摘要与计数。"
+  ],
+  "problems": [
+    "宿主工程代理核查了 4.1.128 公开声明。未发现可直接证明 U6 换脚意图或共同修订的接口。原理图实例编号和非连接标志可改动，9、10 脚各有两个板侧焊盘。",
+    "审查代理指出长文本转义后可能超过初始 512 KiB 上限，纯空格网名也可能误计。"
+  ],
+  "solutions": [
+    "将标记分为已标记、未标记和未报告。切换、无效输入和超时丢弃候选。明确禁止由脚名相同或空网名推断物理映射。",
+    "单回执上限改为 1 MiB，拒绝目标器件的纯空白网名和控制字符。加入最大转义文本、重复键、越界、字段篡改、身份错配和版本反例。"
+  ],
+  "validation": [
+    "测试代理补充 7 项打包扩展测试，主代理补充 3 项菜单到 CLI 的测试。TypeScript 编译与串行回归 1418/1418。python -m unittest discover -s tests -v 共 836 项，833 通过，因符号链接权限两项和 ngspice47 缺失一项跳过。",
+    "从既有一个 OpenBattery 工程的四组封存双网表取 U6 的 SCH 原编号、脚名、UID、位号构造模拟宿主，图元 ID 和页面身份为合成值。逐组执行实际包与 CLI，共 8 次对照。每组 10 个 NC 状态均未知，与输入同源 SCH 的 10 个脚名相同，PCB 的 10 个脚名均为空、全部异名。这是数据传递检查，不能独立证实在线样本或源工程正确。",
+    "重复构建 ZIP 字节一致，仅含 extension.json 和 dist/index.js。4109 字节，SHA-256 为 14b3570e11852e64937bfa82369c8f6f7ea644521562fb8edc1226533b270b5a。PWAY 清除 .runtime/eext-intake 与 .runtime/eext-online-probe 下 4 个再生文件和 adapters/jlceda/build 内 browser-pins 及其 CLI 的两个 JS，共 107347 字节。两处扩展构建目录均空。保留唯一当前分发包、两份回归日志及私有来源。"
+  ],
+  "remaining_limits": [
+    "浏览器实装、账号权限、对话框复制完整性、云端修订、保存和新会话均未实测。回执无签名。没有证明共同修订、物理映射、导通或 DRC。未运行模型或人工验收。",
+    "LIMENGPC 名称解析失败，远端清理未执行。没有实现或证明缩减 99% 代码、整体千倍提速或全部功能等价。"
+  ],
+  "research_basis": [
+    "按 4E 的 DocEDA 分层思想，保留图元级定位与原始字段。结合 Hardware Descriptions 的实体区分，把实例引脚、ENET 编号与实体焊盘分开。固定排序和输入上限是工程选择。未复现论文实验或准确率。"
+  ],
+  "next_goals": [
+    "在获准使用的真实浏览器工程验证菜单、核对原始 JSON 与新会话。桌面 E6 另行取得 U6 实例标记和共同修订依据，A1 通过前不进入 B、不写目标工程。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/eext-online-probe/build.mjs",
+    "adapters/jlceda/eext-online-probe/extension.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-PAIRED-REPLAY.json",
+    ".runtime/m41-a1-20261226/browser-pins-typescript.log",
+    ".runtime/m41-a1-20261226/browser-pins-python.log"
+  ]
+}

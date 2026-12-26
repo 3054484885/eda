@@ -18,10 +18,12 @@ try {
   if (run(process.execPath, [compiler, '--version']).trim() !== 'Version 5.9.3') throw Error('Unexpected TypeScript version');
   run(process.execPath, [compiler, '--target', 'ES2022', '--module', 'commonjs', '--strict', '--noEmitOnError',
     '--skipLibCheck', '--outDir', stage, join(here, 'src/index.ts')]);
-  const compiled = await readFile(join(stage, 'index.js'), 'utf8');
-  if (/\brequire\s*\(|\bprocess\.|node:|\bBuffer\b|\beval\s*\(|\bFunction\s*\(/u.test(compiled))
+  const compiled = await readFile(join(stage, 'eext-online-probe/src/index.js'), 'utf8');
+  const contract = await readFile(join(stage, 'src/browser-pins.js'), 'utf8');
+  if (/\brequire\s*\(|\bprocess\.|node:|\bBuffer\b|\beval\s*\(|\bFunction\s*\(/u.test(compiled+'\n'+contract))
     throw Error('Browser bundle requires an unsupported primitive');
-  const bundle = 'var edaEsbuildExportName = (function () {\nvar exports = {};\n' + compiled + '\nreturn exports;\n})();\n';
+  const wrap = body => '(function () {\nvar exports = {};\n'+body+'\nreturn exports;\n})();\n';
+  const bundle = 'var edaEsbuildExportName = '+wrap('const shared = '+wrap(contract)+compiled);
   const source = join(stage, 'bundle.js');
   await writeFile(source, bundle, {flag: 'wx'});
   const pack = join(stage, 'probe.eext');
@@ -29,8 +31,10 @@ try {
   await writeFile(join(output, 'eda-online-context-probe.eext'), await readFile(pack));
   console.log(printed.trim());
 } finally {
-  for (const name of ['index.js', 'bundle.js', 'probe.eext']) {
+  for (const name of ['eext-online-probe/src/index.js', 'src/browser-pins.js', 'bundle.js', 'probe.eext']) {
     try { await unlink(join(stage, name)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
-  await rmdir(stage);
+  for (const name of ['eext-online-probe/src','eext-online-probe','src','']) {
+    try { await rmdir(join(stage,name)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
 }
