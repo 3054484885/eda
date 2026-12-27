@@ -1,5 +1,6 @@
 """Offline M4.1 comparison for two pinned Renesas Figure 1.5 layouts only."""
 import argparse
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -66,9 +67,11 @@ def pair_pins(rows):
     return pins
 
 
-def inspect_pdf(raw):
+def inspect_pdf(raw, *, with_drawing=False):
     digest = sha256(raw).hexdigest()
     revision, base, page = PROFILES[digest]
+    if with_drawing and base != MPN.split("#")[0]:
+        raise ValueError("wrong family")
     import pymupdf
 
     with pymupdf.open(stream=raw, filetype="pdf") as doc:
@@ -84,13 +87,17 @@ def inspect_pdf(raw):
                    and r["bbox"][1] < 315]
         if page == 15 and len(exposed) != 2:
             raise ValueError("missing exposed pad evidence")
-    return dict(sha256=digest, revision=revision, product_row=product, base=base,
+        extra = {"drawing": package_drawing(list(lines(doc[83])))} if with_drawing else {}
+    return dict(sha256=digest, revision=revision, product_row=product, base=base, **extra,
                 figure="1.5", page=page, pins=pins, exposed_pad=exposed,
                 exposed_pad_number=None, parser=pymupdf.VersionBind)
 
 
 def compare(document, raw, uid):
-    data = strict_metadata_json(raw)
+    return _compare(document, strict_metadata_json(raw), uid, sha256(raw).hexdigest())
+
+
+def _compare(document, data, uid, digest):
     item = data["components"][uid]
     props, pins = item["props"], item["pinInfoMap"]
     identities = [c["props"] for c in data["components"].values()]
@@ -115,7 +122,7 @@ def compare(document, raw, uid):
         raise ValueError("missing link")
     link_hash = sha256(props["Datasheet"].encode()).hexdigest()
     return dict(schema_version=1, kind="ra6e2-qfn48-comparison", status="blocked",
-                document=document, enet_sha256=sha256(raw).hexdigest(), uid=uid,
+                document=document, enet_sha256=digest, uid=uid,
                 mpn=MPN, enet_url_sha256=link_hash, known_link=link_hash == LINK_SHA,
                 base_mpn="conflict" if conflict else "matches",
                 name_mismatch_numbers=mismatches, compared=48, project_ep="49",
@@ -123,15 +130,160 @@ def compare(document, raw, uid):
                 common_revision="unknown")
 
 
+def check_pad_order(rows):
+    """Fixed top-layer pose, Y up. Radial offset and rounding window are sample data."""
+    points = {}
+    if not isinstance(rows, list) or len(rows) != 49:
+        raise ValueError("expected 49 pads")
+    for row in rows:
+        if (not isinstance(row, dict) or type(row.get("layer")) is not int or row["layer"] != 1
+                or not isinstance(row.get("number"), str)
+                or any(type(row.get(k)) not in (int, float) or not abs(row[k]) <= 10**7
+                       for k in ("x", "y"))):
+            raise ValueError("invalid pad")
+        points[row["number"]] = tuple(Decimal(str(row[k])) for k in ("x", "y"))
+    if set(points) != {str(i) for i in range(1, 50)}:
+        raise ValueError("ambiguous numbering")
+    x, y = points["49"]
+    radial = tangent = Decimal(0)
+    for i in range(48):
+        a, b = points[str(i + 1)]
+        u, v = a - x, b - y
+        # Undo each quarter turn, starting on the left edge at pad 1.
+        for _ in range(i // 12):
+            u, v = v, -u
+        radial = max(radial, abs(u + 133))
+        tangent = max(tangent, abs(v - (11 - 2 * (i % 12)) * Decimal("0.25") / Decimal("0.0254")))
+    if max(radial, tangent) > Decimal("0.05"):
+        raise ValueError("unexpected pad position")
+    return dict(max_radial_mil=str(radial), max_tangential_mil=str(tangent))
+
+
+def package_drawing(rows):
+    evidence = []
+    for block, labels in ((18, ["EXPOSED", " DIE PAD"]), (43, ["e", "0.50 BSC"]),
+                          (46, ["D2", "5.25", "5.30", "5.35"]),
+                          (47, ["E2", "5.25", "5.30", "5.35"]),
+                          (55, ["P-HWQFN048-7x7-0.50", PACKAGE, "0.13 g"]),
+                          (56, ["Figure A2.2", "QFN 48-pin"])):
+        group = [r for r in rows if r["block"] == block]
+        if [r["quote"] for r in group] != labels:
+            raise ValueError("unexpected drawing")
+        evidence.extend(group)
+    # PDF Y grows down. Lower view reverses the vertical order of the upper view.
+    for blocks, cy, sign in ((range(28, 33), 258, 1), (range(19, 26), 552, -1)):
+        corners = [r for r in rows if r["block"] in blocks and r["quote"].isdigit()]
+        if len(corners) != 8:
+            raise ValueError("incomplete corners")
+        for row in corners:
+            x, y, right, bottom = row["bbox"]
+            u, v = (x + right) / 2 - 226, sign * ((y + bottom) / 2 - cy)
+            edge, offset = divmod(int(row["quote"]) - 1, 12)
+            if edge not in range(4) or offset not in (0, 11):
+                raise ValueError("unexpected corner")
+            for _ in range(edge):
+                u, v = -v, u
+            if abs(u - (57 if offset else -57)) > 4 or abs(v - 76) > 4:
+                raise ValueError("unexpected view")
+        if len({r["quote"] for r in corners}) != 8:
+            raise ValueError("duplicate corner")
+        evidence.extend(corners)
+    return evidence
+
+
+PROBE = "2cf6c02b927f8a9e4600be4c3792145878f2d792a18b7b53a430c45e97cf012d"
+BOARD = "b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3"
+
+
+def sealed_bytes(path, digest):
+    data = limited_bytes(path, 1024 * 1024)
+    if sha256(data).hexdigest() != digest:
+        raise ValueError("unrecognized capture")
+    return data
+
+
+def replay(pdf, root):
+    """Independent replay from the two frozen originals, without coordinator output."""
+    document = inspect_pdf(pdf, with_drawing=True)
+    drawing = document.pop("drawing")
+    reader = root / "pcb-reader"
+    probe = strict_metadata_json(sealed_bytes(reader / "probe-result.json", PROBE))
+    payload = probe["host_observation"]["editor"]["handshake"]["payload"]
+    pair = payload["pair"]
+    source = sealed_bytes(reader / "input/project/pcb/PCB2.epcb2", BOARD).splitlines()
+
+    def atom(line, kind):
+        header, body = map(strict_metadata_json, source[line - 1].removesuffix(b"|").split(b"||", 1))
+        if header["type"] != kind:
+            raise ValueError("unexpected source line")
+        return header.get("id"), body
+
+    cid, component = atom(2939, "COMPONENT")
+    uid = component["attrs"]["Unique ID"]
+    footprint = atom(1972, "DOCHEAD")[1]["uuid"]
+    for line, key, value in ((2989, "Footprint", footprint), (2990, "Designator", "U1")):
+        attr = atom(line, "ATTR")[1]
+        if (attr["parentId"], attr["key"], attr["value"]) != (cid, key, value):
+            raise ValueError("unbound attribute")
+    host, = [a for a in pair["bindings"]["pcb"] if a["designator"] == "U1"]
+    pose = host["placement"]
+    if (host["primitive_id"] != cid or host["unique_id"] != uid or host["footprint"]["uuid"] != footprint
+            or atom(2538, "DOCHEAD")[1]["uuid"] != payload["pads"]["board_uuid"]
+            or (component["layerId"], component["angle"], pose["layer"], pose["angle"]) != (1, 0, 1, 0)):
+        raise ValueError("wrong board or pose")
+    sch, pcb = pair["schematic"]["raw_enet"].encode(), pair["pcb_raw"].encode()
+    schematic = strict_metadata_json(sch)
+    report = _compare(document, schematic, uid, sha256(sch).hexdigest())
+    pinsets = []
+    for data in (schematic, strict_metadata_json(pcb)):
+        item = data["components"][uid]
+        props = item["props"]
+        if (data["version"] != "2.0.0" or data["projectId"] != payload["pads"]["project_uuid"]
+                or data["projectId"] != pair["schematic"]["project_uuid"]
+                or (props["Unique ID"], props["Designator"], props["Footprint"], props["Manufacturer Part"])
+                != (uid, "U1", footprint, MPN) or len(item["pinInfoMap"]) != 49):
+            raise ValueError("inconsistent project")
+        pinsets.append(item["pinInfoMap"])
+    host_order = check_pad_order(pose["pads"])
+    templates, links = [], {}
+    for pad in pose["pads"]:
+        n = pad["number"]
+        t, d = 2113 + int(n), 2939 + int(n)
+        tid, template = atom(t, "PAD")
+        declaration, net = atom(d, "PAD_NET")
+        if (strict_metadata_json(declaration.encode()) != ["PAD_NET", cid, n, tid]
+                or template["num"] != n or pad["id"] != cid + tid
+                or not pad["net"] or pad["net"] != net["padNet"]
+                or any((pins[n]["number"], pins[n]["net"]) != (n, pad["net"]) for pins in pinsets)):
+            raise ValueError("broken pad link")
+        templates.append(dict(number=n, x=template["centerX"], y=template["centerY"], layer=template["layerId"]))
+        links[n] = dict(template_line=t, declaration_line=d, host=pad, template=templates[-1])
+        if n == "49":
+            links[n]["shape_mil"] = template["defaultPad"]
+    report.update(kind="ra6e2-qfn48-sealed-order", engineering_verified=False, drawing=drawing,
+                  probe_sha256=PROBE, board_sha256=BOARD, pcb_enet_sha256=sha256(pcb).hexdigest(),
+                  host_order=host_order, template_order=check_pad_order(templates), pads=links,
+                  source_anchor=[component["x"], component["y"]], host_anchor=[pose["x"], pose["y"]],
+                  board_identity=pair["schematic"]["board_identity"], geometry_equivalence="unverified")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
-    parser.add_argument("enet", type=Path)
-    parser.add_argument("uid")
+    parser.add_argument("enet", type=Path, nargs="?")
+    parser.add_argument("uid", nargs="?")
+    parser.add_argument("--sealed-run", type=Path)
     args = parser.parse_args()
     try:
-        doc = inspect_pdf(limited_bytes(args.pdf, 3 * 1024 * 1024))
-        report = compare(doc, limited_bytes(args.enet, 8 * 1024 * 1024), args.uid)
+        sealed = args.sealed_run is not None
+        if (args.enet is None) != sealed or (args.uid is None) != sealed:
+            raise ValueError("inconsistent arguments")
+        pdf = limited_bytes(args.pdf, 3 * 1024 * 1024)
+        if sealed:
+            report = replay(pdf, args.sealed_run)
+        else:
+            report = compare(inspect_pdf(pdf), limited_bytes(args.enet, 8 * 1024 * 1024), args.uid)
     except (OSError, ImportError, RuntimeError, ValueError, OverflowError, KeyError, TypeError, AttributeError):
         print('{"status":"blocked","error":"unsupported-or-invalid-input"}')
         return 2

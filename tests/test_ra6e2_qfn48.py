@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ra6e2_qfn48 as audit
@@ -98,3 +99,93 @@ class FigureTests(unittest.TestCase):
             audit.inspect_pdf(b"%PDF-1.7")
         with self.assertRaises(ValueError):
             audit.compare(self.doc, b'{"components":{}, "components":{}}', "x")
+
+
+class PadOrderTests(unittest.TestCase):
+    def test_opposite_views_and_incomplete_drawing(self):
+        rows = [dict(block=block, quote=quote) for block, labels in (
+            (18, ["EXPOSED", " DIE PAD"]), (43, ["e", "0.50 BSC"]),
+            (46, ["D2", "5.25", "5.30", "5.35"]), (47, ["E2", "5.25", "5.30", "5.35"]),
+            (55, ["P-HWQFN048-7x7-0.50", audit.PACKAGE, "0.13 g"]), (56, ["Figure A2.2", "QFN 48-pin"])
+        ) for quote in labels]
+        for n, x, y in [(1, 169, 334), (12, 283, 334), (13, 302, 315), (24, 302, 201),
+                        (25, 283, 182), (36, 169, 182), (37, 150, 201), (48, 150, 315)]:
+            for block, v in [(28, y), (19, 810 - y)]:
+                rows.append(dict(block=block, quote=str(n), bbox=(x-1, v-1, x+1, v+1)))
+        self.assertEqual(len(audit.package_drawing(rows)), 33)
+        for invalid in (rows[:-1], rows[1:], rows[:-1] + [dict(rows[-1], bbox=rows[-2]["bbox"])]):
+            with self.assertRaises(ValueError):
+                audit.package_drawing(invalid)
+
+    @staticmethod
+    def pads(pitch=19.685):
+        rows = []
+        for i in range(12):
+            along = round((5.5 - i) * pitch, 1)
+            for number, x, y in ((1+i, -133, along), (13+i, -along, -133),
+                                 (25+i, 133, -along), (37+i, along, 133)):
+                rows.append(dict(number=str(number), x=x, y=y, layer=1))
+        rows.append(dict(number="49", x=0, y=0, layer=1))
+        return rows
+
+    def test_arbitrary_order_and_global_translation(self):
+        rows = self.pads()
+        audit.check_pad_order(rows[::-1])
+        audit.check_pad_order([dict(p, x=p["x"] + 3260.4, y=p["y"] - 780.3) for p in rows])
+
+    def test_swapped_vss_numbers(self):
+        rows = self.pads()
+        for p in rows:
+            p["number"] = {"6": "31", "31": "6"}.get(p["number"], p["number"])
+        with self.assertRaises(ValueError):
+            audit.check_pad_order(rows)
+
+    def test_mirror_wrong_pitch_and_missing_pad(self):
+        rows = self.pads()
+        for case, invalid in (("mirror", [dict(p, x=-p["x"]) for p in rows]),
+                              ("pitch", self.pads(pitch=15)), ("missing", rows[1:])):
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                audit.check_pad_order(invalid)
+
+    def test_invalid_pad_fields(self):
+        for number, field, value in (
+            ("1", "number", "2"), ("1", "number", "01"), ("1", "number", 1),
+            ("1", "layer", 2), ("1", "layer", True),
+            ("1", "x", -110), ("49", "y", 10), ("49", "x", False),
+            ("1", "x", float("nan")), ("49", "y", float("inf")),
+        ):
+            with self.subTest(number=number, field=field, value=value), self.assertRaises(ValueError):
+                rows = self.pads()
+                next(p for p in rows if p["number"] == number)[field] = value
+                audit.check_pad_order(rows)
+
+    @patch("builtins.print")
+    @patch.object(audit, "limited_bytes", return_value=b"pdf")
+    @patch.object(audit, "replay", side_effect=FileNotFoundError)
+    def test_sealed_run_missing_or_mixed_with_legacy_inputs(self, replay, read, output):
+        for extra in (["dummy.enet", "uid"], ["dummy.enet"], []):
+            with self.subTest(extra=extra), patch.object(
+                    sys, "argv", ["audit", "dummy.pdf", *extra, "--sealed-run", "missing"]):
+                self.assertEqual(audit.main(), 2)
+                if extra:
+                    read.assert_not_called()
+                    replay.assert_not_called()
+        replay.assert_called_once_with(b"pdf", Path("missing"))
+        self.assertEqual(output.call_count, 3)
+
+    def test_reject_changed_or_crossed_capture_and_wrong_family(self):
+        with patch.object(audit, "limited_bytes", return_value=b"untrusted"):
+            for digest in (audit.PROBE, audit.BOARD):
+                with self.assertRaises(ValueError):
+                    audit.sealed_bytes(Path("capture"), digest)
+        with patch.dict(audit.PROFILES, {audit.sha256(b"wrong").hexdigest(): ("rev", "RA4", 13)}):
+            with self.assertRaisesRegex(ValueError, "wrong family"):
+                audit.replay(b"wrong", Path("missing"))
+
+    def test_rounding_window_boundary(self):
+        rows = self.pads()
+        rows[0]["x"] = -133.05
+        audit.check_pad_order(rows)
+        rows[0]["x"] = -133.05001
+        with self.assertRaises(ValueError):
+            audit.check_pad_order(rows)

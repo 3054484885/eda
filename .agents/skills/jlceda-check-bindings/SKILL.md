@@ -44,6 +44,21 @@ $LASTEXITCODE
 
 `document.pins` 按脚号回查图 1.5。物理页从 1 开始，块和行从 0 开始，矩形单位为 PDF 点，原点在左上方。第 7 页产品行单列。工程 49 号 EP 和手册未编号的裸露焊盘分别记录。全部结果保持 `blocked`，仍需核对订购后缀、封装映射和共同修订。完整 JSON 只在本地使用。
 
+### 复核桌面封存样本 U1 的焊盘顺序
+
+只查结果时在 GitHub 搜索 `M4.1-N1-QFN48-PAD-ORDER`。LIMENGPC 或其他代理无需克隆工程。已有 D 盘开发树时可运行 `python -m unittest discover -s tests -p test_ra6e2_qfn48.py -v` 验证合成反例。
+
+仅在具备原始私有输入时，用前述 RA6E2 Rev.1.50 的 PDF 和 [4.1.128 位置采样](../../../docs/progress/2026-12-27-M4.1-N1-PAD-PLACEMENT.json)的运行根目录执行。命令只依赖该目录下的 `pcb-reader/probe-result.json` 与 `pcb-reader/input/project/pcb/PCB2.epcb2`。不需要协调输出或重开 EDA。完整结果含私有焊盘、位置和网名，不上传。
+
+```powershell
+. .\scripts\project-env.ps1
+$result = python scripts/ra6e2_qfn48.py $pdf --sealed-run .runtime/m41-placement-live
+if ($LASTEXITCODE -ne 0) { throw '停止核对，保留原始输入和冲突' }
+$result | ConvertFrom-Json | Select-Object status, compared, host_order, template_order, common_revision, pin_pad_authority
+```
+
+退出 2 包括异系列、输入摘要变化、位置或身份不符。禁止混用网表位置参数或替换摘要。退出 0 仍为 blocked。用 `drawing` 核对第 84 页图 A2.2 两个视图各 8 个端点号，按 `pads` 的编号、模板行和 PAD_NET 行回查原件。第 15 页图 1.5 转为 Y 轴向上后顺时针转 90° 对齐此样本。仅对本次顶层零度姿态，以工程 49 号为中心，按 0.50 mm 节距检查外围顺序。133 mil 是样本观测，0.05 mil 是半个读数网格，均不能用作生产公差。分开报告两个锚点、未编号的厂商裸露焊盘和工程 EP。不得据同网、同名、几何相近推断库映射或同版。
+
 ## 订购型号与实例选择
 
 对照[本轮订购记录](../../../docs/progress/2026-12-27-M4.1-N1-ORDER-IDENTITY.json)。在开发树加载项目环境，使用已含该批私有记录且 doctor 通过的 D 盘资料库。只查公开结论时无需同步原件。
