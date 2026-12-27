@@ -18,7 +18,50 @@ const keys={device:'Device',symbol:'Symbol',footprint:'Footprint'} as const;
 const identity=new Set(['Designator','Unique ID',...Object.values(keys)]);
 const templates=new Set(['DEVICE','SYMBOL','FOOTPRINT','BLOB']);
 const pageTypes=new Set(['META','COMPONENT','ATTR','CANVAS','ELE_PLACEHOLDER','LINE','WIRE','TEXT','POLY','RECT']);
-type Attribute={value:string;line:number};
+type Attribute={value:string|null;line:number};
+function attributeRow(raw:unknown){
+  const a=object(raw), value=a.value;
+  if(value!==null&&(typeof value!=='string'||value.length>131072||/\p{Cs}/u.test(value)))throw Error();
+  return {id:treeId(a.id),parentId:treeId(a.parentId),key:field(a.key),value};
+}
+type Row=ReturnType<typeof attributeRow>;
+export function attributeSample(raw:unknown){
+  if(!Array.isArray(raw)||!raw.length||raw.length>32768)throw Error();
+  const ids=new Set<string>(), rows:Row[]=[];
+  let size=0;
+  for(const item of raw){
+    const row=attributeRow(item);
+    size+=row.id.length+row.parentId.length+row.key.length+(row.value?.length??0);
+    if(size>maxSourceBytes||ids.has(row.id))throw Error();
+    ids.add(row.id);
+    rows.push(row);
+  }
+  return rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+}
+export function attributeBinding(receipt:ReturnType<typeof projectReceipt>,source_sha256:string,rows:Row[]){
+  if(receipt.state!=='page-candidate'||receipt.extension_version!=='0.17.0')throw Error();
+  const raw=JSON.stringify(rows);
+  if(new Blob([raw]).size>maxSourceBytes)throw Error();
+  return JSON.stringify(receipt)+'\n'+source_sha256+'\n'+raw;
+}
+function compareAttributes(source:(Row&{line:number})[],host:Row[]){
+  const remaining=new Map(host.map(row=>[row.id,row]));
+  const result={source_count:source.length,host_count:host.length,match:0,mismatch:0,source_only:0,host_only:0,
+    sample:[] as object[],truncated:false};
+  const state=(row?:Row)=>!row?'absent':row.value===null?'null_value':row.value===''?'empty':'text';
+  function compare(a?:Row&{line:number},b?:Row){
+    const same=!!a&&!!b;
+    if(same&&a.parentId===b.parentId&&a.key===b.key&&a.value===b.value){result.match++;return;}
+    result[!a?'host_only':!b?'source_only':'mismatch']++;
+    if(result.sample.length===12){result.truncated=true;return;}
+    result.sample.push({source_line:a?.line??null,source_value:state(a),host_value:state(b),
+      same_parent:same?a.parentId===b.parentId:null,same_key:same?a.key===b.key:null,
+      same_value:same?a.value===b.value:null});
+  }
+  for(const a of source){compare(a,remaining.get(a.id));remaining.delete(a.id);}
+  for(const b of remaining.values())compare(undefined,b);
+  return result;
+}
 type Template={type:string;line:number;parts:Map<string,number>;meta?:number;symbolType?:unknown;refs?:Record<string,unknown>};
 const globalName='Global Net Name';
 type Label={value:unknown;line:number};
@@ -41,7 +84,7 @@ function findTemplate(docs:Map<string,Template>,uuid:unknown,type:string){
   if(doc&&doc.type!==type)throw Error();
   return doc;
 }
-function readPage(text:string,pageId:string,schematicId:string|undefined,inventory:boolean){
+function readPage(text:string,pageId:string,schematicId:string|undefined,inventory:boolean,all?: (Row&{line:number})[]){
   const components=new Map<string,{part:string;line:number}>(), attrs=new Map<string,Map<string,Attribute>>();
   const labels=new Map<string,Labels>();
   const docs=new Map<string,Template>();
@@ -63,8 +106,10 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
       // Only geometry can have an empty body. Its ID still occupies the page namespace.
       if(type==='LINE'&&(body===''||body==='|'))continue;
     }
-    if(!body.endsWith('|'))throw Error();
-    const b=object(parseStrictJson(body.slice(0,-1)));
+    // The single-page host export can end immediately after the last complete ATTR object.
+    const finalAttr=all&&page===1&&type==='ATTR'&&line===lines.length&&body.endsWith('}');
+    if(!body.endsWith('|')&&!finalAttr)throw Error();
+    const b=object(parseStrictJson(finalAttr?body:body.slice(0,-1)));
     if(type==='DOCHEAD'){
       if(page)throw Error();
       const uuid=treeId(b.uuid);
@@ -97,6 +142,7 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
       components.set(key,{part:field(b.partId),line});
     }else if(type==='ATTR'){
       const name=field(b.key);
+      if(all)all.push({...attributeRow({id:key,parentId:b.parentId,key:name,value:b.value}),line});
       if(inventory&&(name===globalName||name==='Name')&&typeof b.parentId==='string'){
         const pair=labels.get(b.parentId)??{}, k=name==='Name'?'name':'global';
         if(pair[k])pair.ambiguous=true;
@@ -106,8 +152,8 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
       if(!identity.has(name))continue;
       const parent=treeId(b.parentId), map=attrs.get(parent)??new Map<string,Attribute>();
       if(map.has(name))throw Error();
-      const value=field(b.value,true);
-      if(name!=='Unique ID'&&name!=='Designator'&&value!==''&&!id(value))throw Error();
+      const value=all&&b.value===null?null:field(b.value,true);
+      if(name!=='Unique ID'&&name!=='Designator'&&value!==null&&value!==''&&!id(value))throw Error();
       map.set(name,{value,line});
       attrs.set(parent,map);
     }
@@ -131,7 +177,7 @@ function unobservedSymbols({components,attrs,docs,labels}:ReturnType<typeof read
   for(const [key,c] of components){
     if(observed.has(key))continue;
     const direct=attrs.get(key),ref=direct?.get('Symbol');
-    const symbol=findTemplate(docs,ref?.value,'SYMBOL');
+    const symbol=findTemplate(docs,ref?.value??undefined,'SYMBOL');
     const kind=symbol?.parts.has(c.part)?symbol.symbolType:undefined;
     if(kind===20){out.sheet_symbols++;continue;}
     if(kind!==18){
@@ -142,7 +188,7 @@ function unobservedSymbols({components,attrs,docs,labels}:ReturnType<typeof read
     out.net_flags++;
     const {global,name,ambiguous}=labels.get(key)??{};
     if(ambiguous)throw Error();
-    const attr=direct?.get('Device'),device=findTemplate(docs,attr?.value,'DEVICE');
+    const attr=direct?.get('Device'),device=findTemplate(docs,attr?.value??undefined,'DEVICE');
     const g=text(global?.value),n=text(name?.value);
     const declared=device?.refs?.Symbol===ref!.value?text(device?.refs?.[globalName]):undefined;
     out.global_name[!global?'absent':global.value===null?'null_value':typeof global.value!=='string'?'invalid':g?'text':'empty']++;
@@ -166,11 +212,13 @@ const counts=()=>({match:0,mismatch:0,absent:0,empty:0,host_unknown:0});
 const declarationCounts=()=>({declared_match:0,declared_mismatch:0,unresolved:0,host_unknown:0,
   direct_conflict:0,missing_direct_match:0});
 export function compareSource(text:string,pageId:string,items:ReturnType<typeof pageItems>,schematicId?:string,trace=false,
-    inventory=true,nets?:Set<string>){
+    inventory=true,nets?:Set<string>,sample?:Row[]){
   const source_bytes=sourceBlob(text).size;
-  const parsed=readPage(text,pageId,schematicId,inventory);
+  const all=sample?[] as (Row&{line:number})[]:undefined;
+  const parsed=readPage(text,pageId,schematicId,inventory,all);
   const {components,attrs,docs,page}=parsed;
-  const fields={device:counts(),symbol:counts(),footprint:counts()};
+  const measure=()=>({...counts(),...(sample?{null_value:0}:{})});
+  const fields={device:measure(),symbol:measure(),footprint:measure()};
   const declarations={symbol:declarationCounts(),footprint:declarationCounts()};
   const locators:{unit_index:number;component_line:number;designator_line:number;unique_id_line:number;
     device:object;footprint:object;symbol:{state:string;document_line:number|null;
@@ -181,17 +229,17 @@ export function compareSource(text:string,pageId:string,items:ReturnType<typeof 
     const part=components.get(c.primitive_id), direct=attrs.get(c.primitive_id);
     if(!part||part.part!==c.subpart_name||!direct||direct.get('Designator')?.value!==c.designator||
        direct.get('Unique ID')?.value!==c.unique_id)throw Error();
-    const device=findTemplate(docs,direct.get('Device')?.value,'DEVICE');
+    const device=findTemplate(docs,direct.get('Device')?.value??undefined,'DEVICE');
     const inspect=(key:keyof typeof keys)=>{
       const attr=direct.get(keys[key]), ref=bindings[key];
-      const state=!attr?'absent':attr.value===''?'empty':!ref?'host_unknown':ref.uuid===attr.value?'match':'mismatch';
-      fields[key][state]++;
+      const state=!attr?'absent':attr.value===null?'null_value':attr.value===''?'empty':!ref?'host_unknown':ref.uuid===attr.value?'match':'mismatch';
+      fields[key][state]=(fields[key][state]??0)+1;
       if(state!=='match'){
         issue_count++;
         if(issues.length<12)issues.push({unit_index:i+1,component_line:part.line,attr_line:attr?.line??null,field:key,state});
       }
       const type=keys[key].toUpperCase();
-      const original=key==='device'?device:findTemplate(docs,attr?.value,type);
+      const original=key==='device'?device:findTemplate(docs,attr?.value??undefined,type);
       const position={attr_line:attr?.line??null,state,document_line:original?.line??null};
       if(key==='device')return {...position,meta_line:device?.meta??null};
       // Follow only the device explicitly named by this unit, never a host or ENET fallback.
@@ -212,19 +260,20 @@ export function compareSource(text:string,pageId:string,items:ReturnType<typeof 
       unique_id_line:direct.get('Unique ID')!.line,device:deviceRow,symbol,footprint});
   }
   return {source_bytes,observed_units:items.length,source_components:components.size,
+    ...(all&&sample?{attributes:compareAttributes(all,sample)}:{}),
     unobserved_components:components.size-items.length,fields,issue_count,issues,truncated:issues.length<issue_count,
     ...(inventory?{unobserved:unobservedSymbols(parsed,items,nets)}:{}),
     declarations,inheritance:'unknown',...(trace?{page_line:page,locators}:{})};
 }
 export function sourceReport(receipt:ReturnType<typeof projectReceipt>,enet:ReturnType<typeof indexEnet>,
-    text:string,source_sha256:string,trace=false){
+    text:string,source_sha256:string,trace=false,sample?:Row[]){
   if(receipt.state!=='page-candidate')throw Error();
   const comparison=compare(receipt,enet);
   const summary=summarizeSide(comparison);
-  const inventory=receipt.extension_version==='0.16.0';
+  const inventory=receipt.extension_version==='0.16.0'||receipt.extension_version==='0.17.0';
   const result=compareSource(text,receipt.context.page_id,receipt.items,
     'board_link' in receipt?receipt.board_link?.schematic_id:undefined,trace,inventory,
-    inventory?new Set(enet.report.graph!.nets.map(n=>n.name)):undefined);
+    inventory?new Set(enet.report.graph!.nets.map(n=>n.name)):undefined,sample);
   if(trace){
     if(!('logical' in comparison)||!comparison.logical||!result.locators)throw Error();
     const byUnit=new Map(comparison.logical.flatMap(c=>c.comparison?.units.map(u=>[u.index,u.bindings] as const)??[]));

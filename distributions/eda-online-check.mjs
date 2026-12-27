@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.16.0';
+exports.version = '0.17.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -280,7 +280,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', exports.version];
 const nestedVersions = new Set(releases.slice(releases.indexOf('0.10.0')));
 const supportsNestedDevice = (v) => nestedVersions.has(v);
 exports.supportsNestedDevice = supportsNestedDevice;
@@ -874,6 +874,8 @@ const exports={};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.maxSourceBytes = void 0;
 exports.sourceBlob = sourceBlob;
+exports.attributeSample = attributeSample;
+exports.attributeBinding = attributeBinding;
 exports.compareSource = compareSource;
 exports.sourceReport = sourceReport;
 const browser_pins_js_1 = lookup("./browser-pins.js");
@@ -897,6 +899,63 @@ const keys = { device: 'Device', symbol: 'Symbol', footprint: 'Footprint' };
 const identity = new Set(['Designator', 'Unique ID', ...Object.values(keys)]);
 const templates = new Set(['DEVICE', 'SYMBOL', 'FOOTPRINT', 'BLOB']);
 const pageTypes = new Set(['META', 'COMPONENT', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'LINE', 'WIRE', 'TEXT', 'POLY', 'RECT']);
+function attributeRow(raw) {
+    const a = object(raw), value = a.value;
+    if (value !== null && (typeof value !== 'string' || value.length > 131072 || /\p{Cs}/u.test(value)))
+        throw Error();
+    return { id: (0, browser_pins_js_1.treeId)(a.id), parentId: (0, browser_pins_js_1.treeId)(a.parentId), key: (0, browser_pins_js_1.field)(a.key), value };
+}
+function attributeSample(raw) {
+    if (!Array.isArray(raw) || !raw.length || raw.length > 32768)
+        throw Error();
+    const ids = new Set(), rows = [];
+    let size = 0;
+    for (const item of raw) {
+        const row = attributeRow(item);
+        size += row.id.length + row.parentId.length + row.key.length + (row.value?.length ?? 0);
+        if (size > exports.maxSourceBytes || ids.has(row.id))
+            throw Error();
+        ids.add(row.id);
+        rows.push(row);
+    }
+    return rows.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+function attributeBinding(receipt, source_sha256, rows) {
+    if (receipt.state !== 'page-candidate' || receipt.extension_version !== '0.17.0')
+        throw Error();
+    const raw = JSON.stringify(rows);
+    if (new Blob([raw]).size > exports.maxSourceBytes)
+        throw Error();
+    return JSON.stringify(receipt) + '\n' + source_sha256 + '\n' + raw;
+}
+function compareAttributes(source, host) {
+    const remaining = new Map(host.map(row => [row.id, row]));
+    const result = { source_count: source.length, host_count: host.length, match: 0, mismatch: 0, source_only: 0, host_only: 0,
+        sample: [], truncated: false };
+    const state = (row) => !row ? 'absent' : row.value === null ? 'null_value' : row.value === '' ? 'empty' : 'text';
+    function compare(a, b) {
+        const same = !!a && !!b;
+        if (same && a.parentId === b.parentId && a.key === b.key && a.value === b.value) {
+            result.match++;
+            return;
+        }
+        result[!a ? 'host_only' : !b ? 'source_only' : 'mismatch']++;
+        if (result.sample.length === 12) {
+            result.truncated = true;
+            return;
+        }
+        result.sample.push({ source_line: a?.line ?? null, source_value: state(a), host_value: state(b),
+            same_parent: same ? a.parentId === b.parentId : null, same_key: same ? a.key === b.key : null,
+            same_value: same ? a.value === b.value : null });
+    }
+    for (const a of source) {
+        compare(a, remaining.get(a.id));
+        remaining.delete(a.id);
+    }
+    for (const b of remaining.values())
+        compare(undefined, b);
+    return result;
+}
 const globalName = 'Global Net Name';
 function templateRecord(doc, type, rawId, b, line) {
     if (type === 'META') {
@@ -925,7 +984,7 @@ function findTemplate(docs, uuid, type) {
         throw Error();
     return doc;
 }
-function readPage(text, pageId, schematicId, inventory) {
+function readPage(text, pageId, schematicId, inventory, all) {
     const components = new Map(), attrs = new Map();
     const labels = new Map();
     const docs = new Map();
@@ -951,9 +1010,10 @@ function readPage(text, pageId, schematicId, inventory) {
             if (type === 'LINE' && (body === '' || body === '|'))
                 continue;
         }
-        if (!body.endsWith('|'))
+        const finalAttr = all && page === 1 && type === 'ATTR' && line === lines.length && body.endsWith('}');
+        if (!body.endsWith('|') && !finalAttr)
             throw Error();
-        const b = object((0, strict_json_js_1.parseStrictJson)(body.slice(0, -1)));
+        const b = object((0, strict_json_js_1.parseStrictJson)(finalAttr ? body : body.slice(0, -1)));
         if (type === 'DOCHEAD') {
             if (page)
                 throw Error();
@@ -997,6 +1057,8 @@ function readPage(text, pageId, schematicId, inventory) {
         }
         else if (type === 'ATTR') {
             const name = (0, browser_pins_js_1.field)(b.key);
+            if (all)
+                all.push({ ...attributeRow({ id: key, parentId: b.parentId, key: name, value: b.value }), line });
             if (inventory && (name === globalName || name === 'Name') && typeof b.parentId === 'string') {
                 const pair = labels.get(b.parentId) ?? {}, k = name === 'Name' ? 'name' : 'global';
                 if (pair[k])
@@ -1009,8 +1071,8 @@ function readPage(text, pageId, schematicId, inventory) {
             const parent = (0, browser_pins_js_1.treeId)(b.parentId), map = attrs.get(parent) ?? new Map();
             if (map.has(name))
                 throw Error();
-            const value = (0, browser_pins_js_1.field)(b.value, true);
-            if (name !== 'Unique ID' && name !== 'Designator' && value !== '' && !(0, browser_pins_js_1.id)(value))
+            const value = all && b.value === null ? null : (0, browser_pins_js_1.field)(b.value, true);
+            if (name !== 'Unique ID' && name !== 'Designator' && value !== null && value !== '' && !(0, browser_pins_js_1.id)(value))
                 throw Error();
             map.set(name, { value, line });
             attrs.set(parent, map);
@@ -1037,7 +1099,7 @@ function unobservedSymbols({ components, attrs, docs, labels }, items, nets) {
         if (observed.has(key))
             continue;
         const direct = attrs.get(key), ref = direct?.get('Symbol');
-        const symbol = findTemplate(docs, ref?.value, 'SYMBOL');
+        const symbol = findTemplate(docs, ref?.value ?? undefined, 'SYMBOL');
         const kind = symbol?.parts.has(c.part) ? symbol.symbolType : undefined;
         if (kind === 20) {
             out.sheet_symbols++;
@@ -1054,7 +1116,7 @@ function unobservedSymbols({ components, attrs, docs, labels }, items, nets) {
         const { global, name, ambiguous } = labels.get(key) ?? {};
         if (ambiguous)
             throw Error();
-        const attr = direct?.get('Device'), device = findTemplate(docs, attr?.value, 'DEVICE');
+        const attr = direct?.get('Device'), device = findTemplate(docs, attr?.value ?? undefined, 'DEVICE');
         const g = text(global?.value), n = text(name?.value);
         const declared = device?.refs?.Symbol === ref.value ? text(device?.refs?.[globalName]) : undefined;
         out.global_name[!global ? 'absent' : global.value === null ? 'null_value' : typeof global.value !== 'string' ? 'invalid' : g ? 'text' : 'empty']++;
@@ -1078,11 +1140,13 @@ function unobservedSymbols({ components, attrs, docs, labels }, items, nets) {
 const counts = () => ({ match: 0, mismatch: 0, absent: 0, empty: 0, host_unknown: 0 });
 const declarationCounts = () => ({ declared_match: 0, declared_mismatch: 0, unresolved: 0, host_unknown: 0,
     direct_conflict: 0, missing_direct_match: 0 });
-function compareSource(text, pageId, items, schematicId, trace = false, inventory = true, nets) {
+function compareSource(text, pageId, items, schematicId, trace = false, inventory = true, nets, sample) {
     const source_bytes = sourceBlob(text).size;
-    const parsed = readPage(text, pageId, schematicId, inventory);
+    const all = sample ? [] : undefined;
+    const parsed = readPage(text, pageId, schematicId, inventory, all);
     const { components, attrs, docs, page } = parsed;
-    const fields = { device: counts(), symbol: counts(), footprint: counts() };
+    const measure = () => ({ ...counts(), ...(sample ? { null_value: 0 } : {}) });
+    const fields = { device: measure(), symbol: measure(), footprint: measure() };
     const declarations = { symbol: declarationCounts(), footprint: declarationCounts() };
     const locators = [];
     const issues = [];
@@ -1092,18 +1156,18 @@ function compareSource(text, pageId, items, schematicId, trace = false, inventor
         if (!part || part.part !== c.subpart_name || !direct || direct.get('Designator')?.value !== c.designator ||
             direct.get('Unique ID')?.value !== c.unique_id)
             throw Error();
-        const device = findTemplate(docs, direct.get('Device')?.value, 'DEVICE');
+        const device = findTemplate(docs, direct.get('Device')?.value ?? undefined, 'DEVICE');
         const inspect = (key) => {
             const attr = direct.get(keys[key]), ref = bindings[key];
-            const state = !attr ? 'absent' : attr.value === '' ? 'empty' : !ref ? 'host_unknown' : ref.uuid === attr.value ? 'match' : 'mismatch';
-            fields[key][state]++;
+            const state = !attr ? 'absent' : attr.value === null ? 'null_value' : attr.value === '' ? 'empty' : !ref ? 'host_unknown' : ref.uuid === attr.value ? 'match' : 'mismatch';
+            fields[key][state] = (fields[key][state] ?? 0) + 1;
             if (state !== 'match') {
                 issue_count++;
                 if (issues.length < 12)
                     issues.push({ unit_index: i + 1, component_line: part.line, attr_line: attr?.line ?? null, field: key, state });
             }
             const type = keys[key].toUpperCase();
-            const original = key === 'device' ? device : findTemplate(docs, attr?.value, type);
+            const original = key === 'device' ? device : findTemplate(docs, attr?.value ?? undefined, type);
             const position = { attr_line: attr?.line ?? null, state, document_line: original?.line ?? null };
             if (key === 'device')
                 return { ...position, meta_line: device?.meta ?? null };
@@ -1127,17 +1191,18 @@ function compareSource(text, pageId, items, schematicId, trace = false, inventor
                 unique_id_line: direct.get('Unique ID').line, device: deviceRow, symbol, footprint });
     }
     return { source_bytes, observed_units: items.length, source_components: components.size,
+        ...(all && sample ? { attributes: compareAttributes(all, sample) } : {}),
         unobserved_components: components.size - items.length, fields, issue_count, issues, truncated: issues.length < issue_count,
         ...(inventory ? { unobserved: unobservedSymbols(parsed, items, nets) } : {}),
         declarations, inheritance: 'unknown', ...(trace ? { page_line: page, locators } : {}) };
 }
-function sourceReport(receipt, enet, text, source_sha256, trace = false) {
+function sourceReport(receipt, enet, text, source_sha256, trace = false, sample) {
     if (receipt.state !== 'page-candidate')
         throw Error();
     const comparison = (0, browser_compare_js_1.compare)(receipt, enet);
     const summary = (0, browser_compare_js_1.summarizeSide)(comparison);
-    const inventory = receipt.extension_version === '0.16.0';
-    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined, trace, inventory, inventory ? new Set(enet.report.graph.nets.map(n => n.name)) : undefined);
+    const inventory = receipt.extension_version === '0.16.0' || receipt.extension_version === '0.17.0';
+    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined, trace, inventory, inventory ? new Set(enet.report.graph.nets.map(n => n.name)) : undefined, sample);
     if (trace) {
         if (!('logical' in comparison) || !comparison.logical || !result.locators)
             throw Error();
@@ -1509,6 +1574,7 @@ function tracePins(text, items, locators) {
 }
 async function main() {
     const source = process.argv[2] === '--require-page-source';
+    const attributes = source && process.argv[4] === '--attributes';
     const pinsRequested = source && process.argv[4] === '--trace-pins';
     const trace = pinsRequested || source && process.argv[4] === '--trace';
     if (source && !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]))
@@ -1526,13 +1592,13 @@ async function main() {
     const strict = process.argv[2] === '--require-pcb-enet';
     const schematic = process.argv[2] === '--require-sch-enet';
     const paired = strict || schematic || process.argv[2] === '--compare-enet';
-    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (trace || manifest ? 5 : summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
+    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (attributes ? 6 : trace || manifest ? 5 : summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
         throw Error();
     const chunks = [];
     let size = 0;
     for await (const chunk of process.stdin) {
         size += chunk.length;
-        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 : lines ? (lineCount + Number(manifest)) * 1024 * 1024 + 3 + 2 * lineCount : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
+        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 + (attributes ? browser_source_js_1.maxSourceBytes + 2 : 0) : lines ? (lineCount + Number(manifest)) * 1024 * 1024 + 3 + 2 * lineCount : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
             throw Error();
         chunks.push(chunk);
     }
@@ -1541,14 +1607,31 @@ async function main() {
         const split = text.indexOf('\n'), line = text.slice(0, split).replace(/\r$/u, '');
         if (split < 1 || line.includes('\r') || Buffer.byteLength(line) > 1024 * 1024)
             throw Error();
-        const raw = text.slice(split + 1), digest = (0, node_crypto_1.createHash)('sha256').update(raw).digest('hex');
+        const end = attributes ? text.indexOf('\n', split + 1) : split;
+        if (end < 0)
+            throw Error();
+        const raw = text.slice(end + 1), digest = (0, node_crypto_1.createHash)('sha256').update(raw).digest('hex');
         if (digest !== process.argv[3])
             throw Error();
         const { receipt, enet } = envelopeOf((0, strict_json_js_1.parseStrictJson)(line));
         const page = checkedReceipt(receipt);
-        const report = (0, browser_source_js_1.sourceReport)(page, readEnet(enet), raw, digest, trace);
         if (page.state !== 'page-candidate')
             throw Error();
+        if (attributes) {
+            const data = text.slice(split + 1, end).replace(/\r$/u, '');
+            if (data.includes('\r') || Buffer.byteLength(data) > browser_source_js_1.maxSourceBytes)
+                throw Error();
+            const rows = (0, strict_json_js_1.parseStrictJson)(data), sample = (0, browser_source_js_1.attributeSample)(rows);
+            if (!Array.isArray(rows) || rows.some(row => Object.keys(row).length !== 4))
+                throw Error();
+            const attribute_binding_sha256 = (0, node_crypto_1.createHash)('sha256').update((0, browser_source_js_1.attributeBinding)(page, digest, sample)).digest('hex');
+            if (attribute_binding_sha256 !== process.argv[5])
+                throw Error();
+            const report = (0, browser_source_js_1.sourceReport)(page, readEnet(enet), raw, digest, false, sample);
+            console.log(JSON.stringify({ ...report, attribute_binding_sha256 }));
+            return;
+        }
+        const report = (0, browser_source_js_1.sourceReport)(page, readEnet(enet), raw, digest, trace);
         console.log(JSON.stringify(trace ? { ...report, canonical_receipt_sha256: canonical(page),
             ...(pinsRequested ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report));
         return;

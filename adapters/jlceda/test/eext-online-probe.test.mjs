@@ -28,12 +28,12 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
   const globals={eda:host,setTimeout:clock.setTimeout??setTimeout,clearTimeout:clock.clearTimeout??clearTimeout,
     performance:clock,crypto:webcrypto,Blob:blob,ArrayBuffer};
   runInNewContext(code,globals);
-  return {api:globals.edaEsbuildExportName,host,messages,reads:()=>reads};
+  return {api:globals.edaEsbuildExportName,host,messages,globals,reads:()=>reads};
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.16.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,9);
+  assert.equal(manifest.version,'0.17.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,10);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
@@ -836,6 +836,10 @@ test('page source is opt-in, brackets both netlists and reproduces on both offli
     const check=(row,raw,sha=digest(raw),...args)=>execFileSync(process.execPath,[cli,'--require-page-source',sha,...args],
       {cwd:root,input:row+'\r\n'+raw,encoding:'utf8',windowsHide:true,stdio:'pipe'});
     assert.equal(check(line,pageSource),fx.messages[0]+'\n');
+    const legacy=JSON.parse(line);
+    legacy.receipt.extension_version='0.16.0';
+    assert.deepEqual(JSON.parse(check(JSON.stringify(legacy),pageSource)),
+      {...JSON.parse(fx.messages[0]),extension_version:'0.16.0'});
     assert.equal(result.locators,undefined);
     const raw=pageSource.replace('{"Footprint":"fp-1"}','{"attributes":{"Footprint":"fp-1"}}')
       .replace('{"type":"DOCHEAD"}||{"docType":"SCH_PAGE"','{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp-1"}|\r\n{"type":"DOCHEAD"}||{"docType":"SCH_PAGE"');
@@ -926,6 +930,164 @@ test('missing, unstable, malformed and oversized source reads never fall back to
   };
   assert.equal((await fx.api.probeOnlineSource()).reason,'identity-changed');
   assert.doesNotMatch(fx.messages[0],privateFields);
+});
+function attribute(id,key,value,parent='part-1'){
+  return {getState_PrimitiveId:()=>id,getState_ParentPrimitiveId:()=>parent,
+    getState_Key:()=>key,getState_Value:()=>value};
+}
+function attributeFixture(){
+  const fx=withTree(null,boardTree), calls=[];
+  const rows=[attribute('attr0','Designator','U1'),attribute('attr1','Unique ID','uid-1'),
+    attribute('attr2','Device','dev-1'),attribute('attr3','Symbol','Secret')];
+  fx.host.sys_FileManager.getDocumentSource=()=>{calls.push('source');return pageSource;};
+  fx.host.sch_Netlist.getNetlist=()=>{calls.push('net');return pcbText;};
+  fx.host.sch_PrimitiveComponent.getAll=()=>{calls.push('parts');return [pageUnit(1)];};
+  fx.host.sch_PrimitiveAttribute={getAll:async(...args)=>{
+    assert.deepEqual(args,[]);
+    calls.push('attrs');
+    return calls.filter(k=>k==='attrs').length===1?rows:[...rows].reverse();
+  }};
+  return {...fx,rows,calls};
+}
+async function attributeCheck(fx,expected='candidate-checked'){
+  const report=await fx.api.probeOnlineAttributes();
+  assert.equal(report.state,expected);
+  assert.equal(report.engineering_verified,false);
+  assert.deepEqual(fx.messages,[JSON.stringify(report)]);
+  assert.doesNotMatch(fx.messages[0],privateFields);
+  assert.doesNotMatch(fx.messages[0],/attr\d|DOCHEAD|Designator|Unique ID/);
+  if(expected==='incomplete'){
+    assert.equal(report.attributes,undefined);
+    assert.equal(report.summary,undefined);
+    return;
+  }
+  assert.equal(report.kind,'page-source-summary');
+  assert.equal(report.engineering_gate,'blocked');
+  assert.equal(report.common_revision,'unknown');
+  return JSON.parse(fx.messages[0]).attributes;
+}
+test('only the new menu reads page attributes, twice around the parts, ignoring array order',async()=>{
+  assert.equal(manifest.headerMenus.schematic[0].menuItems[9].registerFn,'probeOnlineAttributes');
+  const fx=attributeFixture();
+  for(const {registerFn} of manifest.headerMenus.schematic[0].menuItems.slice(0,9))
+    await fx.api[registerFn]();
+  assert.ok(!fx.calls.includes('attrs'));
+  fx.calls.length=fx.messages.length=0;
+  const pending=attributeCheck(fx);
+  assert.equal((await fx.api.probeOnlineSource()).reason,'busy');
+  const a=await pending;
+  assert.deepEqual(fx.calls,['source','net','attrs','parts','parts','attrs','net','source']);
+  assert.equal(JSON.parse(fx.messages[0]).fields.footprint.absent,1);
+  assert.deepEqual([a.source_count,a.host_count,a.match,a.mismatch,a.source_only,a.host_only,a.sample],[4,4,4,0,0,0,[]]);
+});
+test('attribute comparison binds ID, parent, key and value without disclosing either side',async()=>{
+  const fx=attributeFixture();
+  fx.rows.splice(0,4,attribute('attr0','Designator','U1','part-2'),attribute('attr1','SecretKey','uid-1'),
+    attribute('attr2','Device','SecretChanged'),attribute('attr4','Symbol','Secret'));
+  const a=await attributeCheck(fx);
+  assert.deepEqual([a.source_count,a.host_count,a.match,a.mismatch,a.source_only,a.host_only],[4,4,0,3,1,1]);
+  assert.equal(a.sample.length,5);
+  assert.deepEqual(a.sample.filter(r=>r.source_line).map(r=>r.source_line).sort(),[6,7,8,9]);
+  assert.deepEqual(a.sample.map(r=>[r.same_parent,r.same_key,r.same_value]),
+    [[false,true,true],[true,false,true],[true,true,false],[null,null,null],[null,null,null]]);
+  assert.equal(a.sample.find(r=>r.source_line===9).host_value,'absent');
+  assert.equal(a.sample.find(r=>r.source_value==='absent').host_value,'text');
+});
+test('attribute samples preserve empty string versus null and cap details without clipping totals',async()=>{
+  const fx=attributeFixture();
+  let text=pageSource;
+  for(let i=0;i<14;i++){
+    const id='attr'+(i+4), key=i===1?'Footprint':'SecretKey'+i;
+    text+=JSON.stringify({type:'ATTR',id})+'||'+JSON.stringify({parentId:'part-1',key,value:i%2?null:''})+'|\r\n';
+    fx.rows.push(attribute(id,key,i%2?'':null));
+  }
+  fx.host.sys_FileManager.getDocumentSource=()=>text;
+  const a=await attributeCheck(fx);
+  assert.deepEqual([a.source_count,a.host_count,a.match,a.mismatch,a.sample.length],[18,18,4,14,12]);
+  const field=JSON.parse(fx.messages[0]).fields.footprint;
+  assert.deepEqual([field.absent,field.empty,field.null_value],[0,0,1]);
+  assert.equal(a.truncated,true);
+  assert.equal(new Set(a.sample.map(r=>r.source_line)).size,12);
+  for(const r of a.sample)assert.deepEqual([r.source_value,r.host_value],
+    r.source_line%2?['null_value','empty']:['empty','null_value']);
+});
+test('a complete single page ending in ATTR replays only with the bound sample and original receipt',async()=>{
+  const fx=attributeFixture();
+  const source=pageSource.slice(pageSource.indexOf('{"type":"DOCHEAD"}||{"docType":"SCH_PAGE"'),-3);
+  fx.host.sys_FileManager.getDocumentSource=()=>source;
+  await fx.api.probeOnlinePrivatePage();
+  const line=fx.messages.pop();
+  await attributeCheck(fx);
+  const {source_sha256,attribute_binding_sha256}=JSON.parse(fx.messages[0]);
+  const data=JSON.stringify(fx.rows.map(a=>({id:a.getState_PrimitiveId(),parentId:a.getState_ParentPrimitiveId(),
+    key:a.getState_Key(),value:a.getState_Value()})).reverse());
+  for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+    const check=(receipt=line,sample=data,hash=attribute_binding_sha256,doc=source)=>spawnSync(process.execPath,
+      [cli,'--require-page-source',source_sha256,'--attributes',hash],
+      {cwd:root,input:receipt+'\n'+sample+'\n'+doc,encoding:'utf8',windowsHide:true});
+    const ok=check();
+    assert.deepEqual([ok.status,ok.stdout,ok.stderr],[0,fx.messages[0]+'\n','']);
+    const changed=JSON.parse(line);
+    changed.receipt.context.tab_id='changed';
+    for(const bad of [check(JSON.stringify(changed)),check(line,data.replace('Secret','other')),check(line,data,'0'.repeat(64)),
+      check(line,data.replace('"key":','"extra":0,"key":')),check(line,data.replace('"key":','"key":"dup","key":')),
+      check(line,data,attribute_binding_sha256,source+' '),check(line.replace('0.17.0','0.16.0'))]){
+      assert.deepEqual([bad.status,bad.stdout,JSON.parse(bad.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+    }
+  }
+  for(const raw of [source.slice(0,-1),source.replace('|\r\n','\r\n'),pageSource.slice(0,-3)]){
+    const bad=attributeFixture();
+    bad.host.sys_FileManager.getDocumentSource=()=>raw;
+    await attributeCheck(bad,'incomplete');
+  }
+});
+test('missing, unstable or invalid attribute batches never return a partial comparison',async()=>{
+  for(const change of [
+    f=>delete f.host.sch_PrimitiveAttribute,
+    f=>f.host.sch_PrimitiveAttribute.getAll=()=>[],
+    f=>f.host.sch_PrimitiveAttribute.getAll=()=>{throw Error('private detail');},
+    f=>f.rows.push(attribute('attr1','SecretKey','Secret')),
+    f=>delete f.rows[0].getState_Key,
+    f=>f.rows[0].getState_Value=()=>undefined,
+    f=>f.rows[0].getState_Value=()=>'x'.repeat(131073),
+    f=>f.rows[0].getState_Value=()=>{throw Error('private detail');},
+    f=>{let n=0;f.rows[0].getState_Value=()=>++n===1?'U1':'SecretChanged';},
+    f=>{let n=0;f.host.sch_PrimitiveAttribute.getAll=()=>++n===1?f.rows:f.rows.slice(1);},
+    f=>{f.host.sch_PrimitiveAttribute.getAll=()=>{
+      f.host.dmt_SelectControl.getCurrentDocumentInfo=()=>undefined;
+      return f.rows;
+    };}
+  ]){
+    const fx=attributeFixture();
+    change(fx);
+    await attributeCheck(fx,'incomplete');
+  }
+});
+test('changing pages during the final attribute digest suppresses the old result',async()=>{
+  const fx=attributeFixture();
+  let calls=0;
+  fx.globals.crypto={subtle:{digest:async(...args)=>{
+    if(++calls===3)fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>undefined;
+    return webcrypto.subtle.digest(...args);
+  }}};
+  await attributeCheck(fx,'incomplete');
+  assert.equal(calls,3);
+  assert.equal(JSON.parse(fx.messages[0]).reason,'identity-changed');
+});
+test('attribute count and deadline guards stop before another host read',async()=>{
+  let getters=0;
+  const large=attributeFixture();
+  large.host.sch_PrimitiveAttribute.getAll=()=>Array(32769).fill({getState_PrimitiveId:()=>++getters});
+  await attributeCheck(large,'incomplete');
+  assert.equal(getters,0);
+  let now=0,reads=0;
+  const late=pageFixture(undefined,{clock:{now:()=>now}});
+  late.host.sys_FileManager.getDocumentSource=()=>pageSource;
+  late.host.sch_PrimitiveAttribute={getAll:()=>{reads++;now=30001;return [attribute('attr0','Designator','U1')];}};
+  await attributeCheck(late,'incomplete');
+  assert.equal(JSON.parse(late.messages[0]).reason,'timeout');
+  assert.equal(reads,1);
+  assert.equal(late.calls.length,0);
 });
 async function localCheck(fx,pcb,expected='candidate-checked'){
   const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems[pcb?3:5];
