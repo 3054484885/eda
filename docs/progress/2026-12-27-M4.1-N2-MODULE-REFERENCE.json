@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-MODULE-REFERENCE",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "用来源记录识别多单元器件引脚错位",
+  "scope": "M4.1-N2 来源核对工具子节点，代码 79a307e0dfcf388150c12c0f9ce93cffdcf146b3。PWAY 只读回放 RA6E2 历史材料，模拟在线扩展。来源电气闭包和迁移继续阻断。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "work_completed": [
+    "单文件 eda-online-check.mjs 增加 --require-page-board-lines --module-reference SHA256 U1 H2。按既有核对流程先校验页面、PCB、两份 ENET 和模块边界，再逐单元与第三行来源记录比较。同步项目 Skill 和使用说明。",
+    "证据代理只读核对来源，QA 代理新增 5 组测试。主代理实现、审查、运行测试与封存样本回放。只生成私有标准输出和本地摘要，未改知识对象或记录。"
+  ],
+  "problems": [
+    "交换 U1 两个各有 4 脚的单元的整组引脚后，脚号并集、每单元脚数、网表和模块摘要都不变。按并集核对无法发现错配。",
+    "来源工程与采样副本使用不同工程标识及网表摘要。把首次捕获的标识当成副本标识会混淆两次观察。"
+  ],
+  "solutions": [
+    "从既有 N3 复核过的联合回放重新计算选区。按保存的图元和 PART、PIN 定位形成单元与脚，未连接标记取实际宿主观测，PCB 焊盘取逐端点关联。使用副本项目与对应的两份网表摘要，保留原有来源身份和定位。",
+    "逐层按图元 ID 对齐，精确比较全部字段。三行输入要求单独给出第三行原始字节的 SHA-256，排除行尾换行。更改字节或错配均拒绝。匹配只记 matching-observations，不能认证提供者。"
+  ],
+  "validation": [
+    "replay-source-closure.mjs --unit-pair 再次生成 272481 字节，含 LF 的 SHA-256 为 da9f41dba12905384ae7808632b508d46a7d112250acdf6e8436533031da7b08。规范正文 fcc7dc59dfba4a81753cdea59383c858a66ee14067d5996cd16f8098ef4eae02。--module-reference 生成 13199 字节基准，去末尾 LF 后为 ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a。",
+    "node adapters/jlceda/bench/replay-online-unit-pins.mjs --reference。扩展 0.12.0 和探针与前一节点相同。单文件 59286 字节，SHA-256 329c22d87db388b8d7b4f02f2170e009373cfef2f543dba8b4f11fa319ba54a7。开发版与单文件核对结果相同，含 LF 的输出摘要 0a4ccc970e39daa239fd2342fb6bb537ca3bbabf659858d20c9fe8ba6a376c4e。错换单元及行尾多一个空格均拒绝。",
+    "U1、H2 共 5 单元 69 脚，8 条内部网、32 条边界网、83 个外部端点。原两行模块输出 7f0d1757417aa0c8584f26432d78436ac372ead3a05cc80785203243605231b7，原明细和摘要字节也未变。回放日志 85fd4efb912062789bd20b0e0252cf36cddafe22bedbffc43b5799787e3af798。未单独计时三行模式。",
+    "npm --prefix adapters/jlceda test 1602/1602 通过，含 27 个新增合成拒绝输入，日志 d4b89cba4107326209e88b85affb36fb32c117b5e7272a2ffe8d64cb21716487。开发期间 python -m unittest discover -s tests -v 共 865 项，862 通过，符号链接 2 项及 ngspice47 一项跳过，日志 1fd20bcf1ee28638232683753466483cc839e40a5fd036cd8e5f0742ad0639d9。未改 Python。",
+    "清理并核实 167 个编译文件、4 个打包副产物及 2 个 npm 调试日志，共 1807240 字节。第三行只在内存传递。保留私有原始证据及测试记录。"
+  ],
+  "remaining_limits": [
+    "基准生成器仅适用冻结样本，未读取待测在线回执，但共用桌面采样。未独立认证完整单元集、云端修订、原始实例封装、设计覆盖或物理映射。未做在线实机、目标库读取、EDA 写入、DRC 或新的 N3 验收。来源仍 blocked，candidate=null。",
+    "PWAY 无法解析 LIMENGPC，未操作该机。没有删码 99%、整体提速 1000 倍或全功能通过的依据。"
+  ],
+  "research_basis": [
+    "E06 参考 DocEDA 对器件、图元、端点与拓扑分层表示。固定输入回放和失败测试是工程证据，未运行模型、评估 AI 准确率或取得人工签核。"
+  ],
+  "next_goals": [
+    "按 N1 查证来源共同修订、直接符号与封装及 C1 端点。按 N2 保留来源 locator 与阻断项，独立单元清单及来源门槛满足后再考虑生成可准入候选。",
+    "在线路径需获准的真实浏览器工程回执、云端版本证据与新会话读取。材料不足时按 GitHub 节点查询，不复制整套历史运行目录。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/browser-module.test.mjs",
+    "distributions/eda-online-check.mjs",
+    "docs/progress/2026-12-27-M4.1-N2-BROWSER-MODULE.json",
+    "docs/progress/2026-12-27-M4.1-N3-UNIT-CROSSCHECK.json",
+    ".runtime/m41-reference-verified.json",
+    ".runtime/m41-reference-npm.log",
+    ".runtime/m41-reference-python.log"
+  ]
+}
