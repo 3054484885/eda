@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "phase_id": "M4.1-N1-NATIVE-PAGES",
+  "title": "在原始双板工程的隔离副本上分别读取两张 P1",
+  "scope": "M4.1 N1 来源覆盖调查。桌面实测基线 49d5bf74b834b827641c914ee7591c729a87dde5，运行时 4.1.128。未操作用户工程。两次观测均不满足 A1.4 迁移准入。",
+  "work_completed": [
+    "按源清单复查 21 文件共 11818164 字节。两个不同板各有一份 P1。两次串行启动独立进程，各使用新副本和预先固定的副本 ID。先取 Schematic2/P1，再以有普通器件的 Schematic1/P1 对照。两次退出码均为 0，未见残留进程，原件及副本均与采集清单一致。",
+    "Schematic2/P1 的宿主 ENET 为 1098 字节，components 为空。磁盘页仅有一个图纸符号、31 个属性和两个矩形。归档和磁盘均有 36 行记录，按顺序核对正文相同，原始行不完全相同。活动页也有 36 条，但与磁盘正文存在差异。",
+    "Schematic1/P1 的 ENET 为 128243 字节、35 件。与此前桌面探针的原理图 ENET 解析对比，顶层差异只有 projectId，按 UID 和 pinInfoMap 键比对的 173 个端点相同，46 个非空网名、3 个空值。磁盘和归档各 1334 条记录，活动页 1042 条。磁盘对归档的轴字段诊断记录 699 次符号翻转。",
+    "两次归档都含 2 张普通页、2 张仿真页、4 份 PCB 和 1 份面板。两个归档的 documents 和 coverage 审计结果一致。纳入清单比较的 7 份主文档均有独立路径与归档匹配。仿真和未分板 PCB 保留在排除项中。",
+    "证据子代理独立核对 4 页共 80 个 COMPONENT，43 个普通单元中 5 个在仿真页，另有 33 个网络标识和 4 个图纸符号。宿主子代理复核了在线回执范围。主代理实际采集并复算，均为 AI 工作记录。"
+  ],
+  "problems": [
+    "两次单独进程中的项目 ID 和活动页都不同。每板只有一张普通页，不能区分按板或按页导出。图纸符号、隐藏连接和空网均未获得完整工程语义。",
+    "两个警告日志均有相同的 9 个 device not found 标识、一次组件路径错误和目录监听降级。对照 .esch2 与 .epcb2 的 META.source 首段，6 项出现在 Schematic1/P1 第 2607、2611、2635、2641、2643、2645 行，其中第 2635 行涉及 MCU。另 1 项出现在 Simulide1 第 121 行。其余 2 项在该检索范围未定位。未归因为器件丢失或宿主缺陷。"
+  ],
+  "solutions": [
+    "使用既有只读启动器和同版本固定引擎，在原始采集目录之外核对副本。用归档、现场页源码、ENET、清单与进程回执分层验证，按证据类型记录差异。保留警告和原始数据，未修补来源。"
+  ],
+  "validation": [
+    "D 盘无配置 PowerShell 加载 scripts/project-env.ps1，编译适配器。采集版本 6afb7258e8e46bd636240e8113a48a883f9488f8，inventory SHA-256 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e，引擎 65b073139c6deddaf531a0d755f756dc3fe205df4abde7a069fa15ec99aaaa57。",
+    "scripts/run-scoped-host-export.ps1 采用 -ArchiveOnly -CapturePageSource -CaptureEnet。两次 -PreflightOnly 均无并发宿主，以各自预检的 -ExpectedCaptureProjectUuid 执行。scripts/audit_jlceda_archive_body.py 对两份归档分别运行 --receipt --enet --manifest 与 --receipt --live-page --disk-page。",
+    "Schematic2/P1 监督回执 SHA-256 0f495b878c2114e1a038aa74fcb323420c8889a7241ff220c78b5a2a9cfcc136，归档 7db81e9004f31ece0366333096d00054dc7d07067315f8e5b048c872c3e2b17a，ENET f30547a5b4df6c14203378274cf85dc1bebb84046438be044809c285c7814be2，归档审计 08b3b222ae444471fa4b79f4ec39179e8bbeb161a6325ce71eab022c6dedead4。",
+    "Schematic1/P1 监督回执 SHA-256 50725c1dd56987eedc3eca9da9d7af821baa329eaa1bffa125eb75a4ff078b11，归档 dc3f39716aea8a9c904e21c24072c31f5efdcb5858a5a14debb359894a6c360c，ENET 640897d091bc549fc7f4f699d49cb438bfb172c7e3af0205d15d5ab59442d2db，归档审计 fd7891a17839046ab36149e3325588e99ef558b7e54d893f7c323de867b41293。",
+    "逐件核验两份 21 文件副本与原件及采集清单相符后，清理本次两个私有目录中的输入副本、宿主示例、临时配置与会话缓存等 383 文件共 240507606 字节。保留 40 个私有取证文件共 12851155 字节。未上传原件、现场数据和日志。"
+  ],
+  "remaining_limits": [
+    "仅证明在两个固定活动上下文取得不同的 ENET。enet_page_scope=unknown，atomic_snapshot=false，revision_authority=unknown，engineering_verified=false。不能据此签核分板连接、仿真、物理映射或 DRC。"
+  ],
+  "research_basis": [
+    "E06 参照 DocEDA 的分层表示，将文件、页、导出及器件端点分开比较。现场实验仅检验固定输入的一致性，未复现论文模型。"
+  ],
+  "next_goals": [
+    "以独立清单核对两份在线回执的共同漏页。跟踪设备来源路径告警和日志中仍未定位的标识。继续查找 U1/H2 直接封装、独立脚焊盘映射及跨文件修订见证。"
+  ],
+  "evidence_refs": [
+    "scripts/run-scoped-host-export.ps1",
+    "scripts/audit_jlceda_archive_body.py",
+    "docs/development/scoped-host-export-replay.md",
+    "docs/progress/2026-12-27-M4.1-N1-NETFLAG.json",
+    ".runtime/m41-unit-pins-live/pcb-reader/probe-result.json",
+    ".runtime/scoped-host-m41-native-p1-20261227/supervisor-result.json",
+    ".runtime/scoped-host-m41-native-p1-20261227/archive-audit.json",
+    ".runtime/scoped-host-m41-native-p1-20261227/page-audit.json",
+    ".runtime/scoped-host-m41-native-p1-20261227/documents/LCEDA-Pro/logs/warn/20261227.log",
+    ".runtime/scoped-host-m41-native-p2-20261227/supervisor-result.json",
+    ".runtime/scoped-host-m41-native-p2-20261227/archive-audit.json",
+    ".runtime/scoped-host-m41-native-p2-20261227/page-audit.json",
+    ".runtime/scoped-host-m41-native-p2-20261227/documents/LCEDA-Pro/logs/warn/20261227.log"
+  ]
+}
