@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "status": "blocked",
+  "phase_id": "M4.1-N3-PATH-OBSERVABILITY",
+  "title": "补齐严格库绑定摘要中的 uuid_path 可观测性",
+  "scope": "M4.1-N3 后续修正。基于已发布复核 SHA 9ac81e68198cf5adb4d125dfa64ce26f026974b5，修正严格 bindingEvidence 摘要，使嵌套 PCB Device 路径在结果中显式可回读。仅改离线 CLI、回归测试和分发单文件，不访问真实在线工程、不写入 EDA。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/development/governance.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "work_completed": [
+    "严格 bindingEvidence 在任一侧存在 uuid_path 时输出 schematic_uuid_path 和 pcb_uuid_path，缺失一侧明确为 null。无路径的历史输出保持兼容。",
+    "保留 checkReference 的完整深比较，因此路径删除、替换、漂移和错误哈希仍然失败关闭。该摘要改动只提高可读性，不改变准入结论。",
+    "更新 browser-module 测试，明确检查嵌套 PCB Device 的 uuid.uuid 路径，并重新生成 distributions/eda-online-check.mjs。独立代码复核认为改动范围小且无安全、数据损坏或性能阻塞。"
+  ],
+  "problems": [
+    "N3 复核发现摘要以前只隐式校验 uuid_path，未单独报告两侧路径，后续读取者难以从结果直接发现缺失或替换。",
+    "真实在线宿主、目标库权威、全设计覆盖、物理 pin-to-pad、迁移、写入、DRC/DFM 和人工工程签核仍未执行。"
+  ],
+  "solutions": [
+    "增加条件性路径字段，避免给无路径旧结果引入无意义字段，同时显式暴露嵌套路径和缺失侧。",
+    "以开发版和分发版双路径测试验证相同结果，继续保持 library_authority=unknown、engineering_gate=blocked 和 engineering_verified=false。"
+  ],
+  "validation": [
+    "browser-module.test.mjs 共 24 项通过，0 失败、0 跳过。",
+    "browser-page-board.test.mjs 共 14 项通过，0 失败、0 跳过，包含 portable release reproducibility 和 nested PCB path provenance。",
+    "分发 CLI SHA-256 479cf2c73601c120e2d399d7e9a617e077b46f1fff3100911399b2c99a5330b，98,110 字节。",
+    "AI code review 只作为辅助审查，确认严格深比较和失败关闭未改变，不能替代人工工程签核。",
+    "npm --prefix adapters/jlceda test 共 1702 项通过，0 失败、0 跳过，duration_ms=176770.3604；完整输出保存在本地私有证据 .runtime/m41-path-observability-npm.log，SHA-256 de7e2fadf23236298dce72bf72e2ca744feee53b4fcb65c30bb49f34a3cd83f2。"
+  ],
+  "remaining_limits": [
+    "本修正只改善摘要可观测性，没有新增真实 EDA 宿主证据，也没有关闭 M4.1 A1 blocker。",
+    "内置浏览器自动化接口仍返回 Local browser access is unavailable for this chat，Edge 窗口当前无法被接管。",
+    "LIMENGPC DNS 无法解析。library_authority=unknown、design_wide_coverage=unverified、physical_mapping=not-run、engineering_verified=false 继续有效。",
+    "不能据此宣称所有功能正常、删除 99% 代码、软件速度提高 1000 倍或 M4.1 完成。"
+  ],
+  "research_basis": [
+    "本节点属于证据合同可观测性修正，延续 E06 固定重建和来源回链边界。它不构成论文模型精度、EDA 正确性或工业可靠性结论。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/browser-module.test.mjs",
+    "adapters/jlceda/test/browser-page-board.test.mjs",
+    "distributions/eda-online-check.mjs",
+    "docs/progress/2026-12-28-M4.1-N3-INDEPENDENT-REVIEW.json"
+  ],
+  "next_goals": [
+    "恢复可用的内置浏览器连接后，使用同一分发 CLI 和 .eext 在真实在线工程中采集宿主 JSON 回执。",
+    "取得独立来源修订、目标库权威、完整页覆盖及物理 pin-to-pad 证据，之后再讨论 A1 放行。",
+    "继续为每个代码节点生成 JSON/Markdown 反馈，推送 GitHub，核对远端 SHA，并清理可重建临时文件。"
+  ]
+}

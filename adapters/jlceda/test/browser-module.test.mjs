@@ -152,7 +152,8 @@ test('object equality never hides a different library or a project-local PCB ref
   assert.equal(reference.unit_bindings.length,3);
   assert.deepEqual(reference.unit_bindings.find(row=>row.page_index===1),{
     page_index:1,board_index:0,
-    device:{same_library:false,same_object_uuid:true,schematic_library_equals_project:false,pcb_library_equals_project:true},
+    device:{same_library:false,same_object_uuid:true,schematic_library_equals_project:false,pcb_library_equals_project:true,
+      schematic_uuid_path:null,pcb_uuid_path:'uuid.uuid'},
     footprint:{same_library:true,same_object_uuid:false,schematic_library_equals_project:false,pcb_library_equals_project:false}});
 });
 

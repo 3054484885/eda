@@ -1528,8 +1528,12 @@ function bindingEvidence({ page, board }, report) {
     const compare = (a, b) => {
         if (!a || !b)
             throw Error();
-        return { same_library: a.library_uuid === b.library_uuid, same_object_uuid: a.uuid === b.uuid,
+        const result = { same_library: a.library_uuid === b.library_uuid, same_object_uuid: a.uuid === b.uuid,
             schematic_library_equals_project: a.library_uuid === project, pcb_library_equals_project: b.library_uuid === project };
+        if (a.uuid_path !== undefined || b.uuid_path !== undefined) {
+            return { ...result, schematic_uuid_path: a.uuid_path ?? null, pcb_uuid_path: b.uuid_path ?? null };
+        }
+        return result;
     };
     return { bindings_checked: true, library_authority: 'unknown', unit_bindings: report.components.flatMap(({ board_index, units }) => {
             const pcb = board.items[board_index].bindings;
