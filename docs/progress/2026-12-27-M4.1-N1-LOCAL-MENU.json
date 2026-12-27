@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LOCAL-MENU",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "在线扩展加入原理图与 PCB 单侧核对，来源准入仍待证据",
+  "scope": "M4.1-A1.4 来源观察。实现 8b39281c776ee96474c1ecefc6848b21365ea79d。PWAY 上将封存桌面读数送入模拟浏览器，验证扩展包和单文件核对器。未登录在线编辑器。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "work_completed": [
+    "只需 distributions/eda-online-context-probe.eext 0.12.0。导入后在「AI 在线上下文」选择「就地核对当前页与网表（仅显示摘要）」或「就地核对 PCB 与网表（仅显示摘要）」。保留原有十项入口。两项新入口不需要网关、Node 或复制私有输入。",
+    "显示单侧计数、来源网表摘要与最多 12 项本次实例和端子位置。缺件、缺脚、脚名差异、未连接标记带网、焊盘网名为空或未报告分别处理。关联 UUID 不能确认库身份。没有可对应实例的网表独有项单列统计。",
+    "测试代理负责菜单对照及拒绝案例，回放代理负责冻结输入、历史对照和分项计时。主代理提取共享解析与比较代码，集成中文提示、限量位置、打包及测试，更新核对 Skill 和异机说明。"
+  ],
+  "problems": [
+    "旧流程做单侧核对也要取得对应网表原文才能送入 CLI。长消息在真实在线版能否完整复制未确认。",
+    "宿主不能直接使用 Node 的哈希及配置读取逻辑。提取共享逻辑时编译器发现分支类型与可选关联字段不一致。"
+  ],
+  "solutions": [
+    "使用同一套严格 ENET 解析和单侧比较，原文留在本次菜单内存中。网页由 Web Crypto 计算摘要，离线由 Node 计算。扩展与单文件版嵌入同一配置，开发版沿用本地配置。收窄类型并通过编译。",
+    "保持双次器件与网表读取、五次上下文采样。拒绝无弹窗、身份漂移、输入歧义和前后内容不同的情况。跨侧仍使用原始两行和 --require-page-board-lines，禁止拼接两个摘要。"
+  ],
+  "validation": [
+    "扩展 16514 字节，SHA-256 d8d8fc391c7a2873ef91db67434d8b113f1150e7b013c0a84d2a7fb30884775e。核对器 51988 字节，50981d9dc5be29bbae4fc7171bbb5028c49af58e1ef626fce67d6d6125a67c87。测试解包核对清单及脚本与重建内容一致。",
+    "加载项目环境后编译适配器，运行 node adapters/jlceda/bench/replay-online-unit-pins.mjs。私有输入 SHA-256 6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07。以模拟工程树和 API 回放，单侧 summary 与严格 CLI 对应字段完全相符。旧版合成回执复算完整结果 886389f1eb90fef72dfb771c9775c2f0d34d4a242b873d8413f446dc0ef750ee。反序、截断及改写原文均拒绝。",
+    "35 件、38 单元、173 脚、175 焊盘。173 个脚名相符，172 个焊盘与本侧网表具名相符，3 个两侧为空。跨侧有 2 个脚号分别对应两焊盘，170 个端点网名及成员相符。38 个单元的器件和封装库标识仍有跨侧差异。",
+    "模拟原理图与 PCB 私有消息各 174290、130892 字节，就地消息各 1141、1445 字节。合计减少 99.15%，仅比较这组消息的 UTF-8 字节。就地消息不含原始回执和网表，无法替代跨侧输入。",
+    "Node v24.18.0，预热后轮换顺序各 11 轮。模拟原理图与 PCB 就地核对中位耗时 7.393、5.970 ms，只生成私有输入各 4.502、3.505 ms。就地核对增加比较耗时。另起进程的双侧开发版完整、单文件完整和单文件摘要各 131.009、130.901、125.892 ms。排除真实宿主、用户复制和网络耗时。回放记录 c47a017f4384e8c28a85f0f67dcc770b51f7de047f0e99722a9b60b6b1c67a8a。",
+    "npm --prefix adapters/jlceda test 1576/1576，日志 b8b0290cd2860e53f82a4999e51a2668431f550913236de645bdff64c998c5bd。开发期间运行 python -m unittest discover -s tests -v，862 通过、符号链接 2 项和真实 ngspice47 1 项跳过，日志 bea6ce2696203d89a98c831255bb3c101f056976ef11d1b81274030acbf5b378。本次未改 Python。",
+    "清除并核实本节点生成的 166 个 JS 编译文件、4 个扩展构建文件和 2 个 npm 调试日志，共 172 个、1783686 字节。保留测试和回放记录。"
+  ],
+  "remaining_limits": [
+    "A1.4 未通过。U1/H2 直接来源定位、C1 身份、设计全覆盖、权威脚焊盘映射及共同修订仍需独立证据。未读目标库、写工程或执行仿真、DRC。",
+    "尚未验证真实浏览器的安装、授权、接口、弹窗或新会话回读。PWAY 无法解析 LIMENGPC，未在该机部署、清理或测试。未实现删码 99% 或全软件加速 1000 倍，未证明所有功能无回归。"
+  ],
+  "research_basis": [
+    "E06 DocEDA 启发按图页、器件、脚与网络分层核对。菜单、共享代码、位置上限与计时均为工程决策或实验。本次未复现论文模型、测 AI 准确率或执行人工签核。"
+  ],
+  "next_goals": [
+    "在获准使用的在线测试工程验证两侧菜单、授权与新会话回读。核对相同来源的原始图元、工程文件范围和隐藏网络，保持未观测项为未知。",
+    "继续追查原始 locator、厂商脚焊盘关系和共同修订，按 A1 准入条件逐项复核。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "adapters/jlceda/build-online-check.mjs",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/eext-online-probe/build.mjs",
+    "adapters/jlceda/eext-online-probe/extension.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/src/enet-v2.ts",
+    "adapters/jlceda/src/browser-compare.ts",
+    "adapters/jlceda/src/enet-core.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-check.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-27-M4.1-N1-PORTABLE-CHECK.json",
+    ".runtime/m41-unit-pins-live/pcb-reader/probe-result.json",
+    ".runtime/m41-local-menu.json",
+    ".runtime/m41-local-menu-npm.log",
+    ".runtime/m41-local-menu-python.log"
+  ]
+}
