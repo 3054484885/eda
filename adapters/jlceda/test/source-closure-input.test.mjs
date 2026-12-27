@@ -77,14 +77,24 @@ test('validator rejects a revision witness object in the source-project field',(
   assert.throws(()=>validateSourceClosureInput(malformed),/source-project revision/);
 });
 
-test('empty pin sets cannot be observed even with a bound page and source revision',()=>{
+test('legacy observed revisions never authenticate primitives or exported bytes',()=>{
   const source=project(), c=component('U1');
   source.bindings[0].board=board;
   source.bindings[0].observation.documents=[{uuid:page,doc_type:'SCH_PAGE',atoms:[]}];
   source.revision_witness.state='observed';
-  source.revision_witness.revision={values:['rev-1']};
-  const read=()=>compileSourceClosureInput(source,correspondence([c]),{selected_board_uuid:board,selected_page_uuid:page});
-  assert.equal(read().primitives[0].state,'observed');
+  source.revision_witness.revision={values:['rev-1'],verification:'not-run'};
+  source.revision_witness.enet_binding={sha256:sha};
+  const read=()=>compileSourceClosureInput(source,correspondence([c]),{selected_board_uuid:board,selected_page_uuid:page,
+    enet:{revision:'rev-1',project_uuid:'project',snapshot_id:'snap',page_uuid:page,sha256:sha,bytes:7}});
+  for(const verification of ['not-run','verified']){
+    source.revision_witness.revision.verification=verification;
+    const out=read();
+    assert.equal(out.primitives[0].state,'unresolved');
+    assert.equal(out.source_project.revision,null);
+    assert.equal(out.scope.exports[0].revision,null);
+    assert.ok(out.blockers.some(b=>b.code==='revision-unbound'));
+    assert.ok(out.blockers.some(b=>b.code==='revision-export-unbound'));
+  }
   c.pins.pins=[];
   assert.equal(read().primitives[0].state,'unresolved');
   assert.ok(read().blockers.some(b=>b.code==='primitive-pin-locator-missing'));

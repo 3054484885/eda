@@ -8,6 +8,24 @@
 
 现有 `M4.1-A1.4-FOOTPRINT-AUDIT` 与 `M4.1-A1.4-COVERAGE-AUDIT` 只能作为 `evidence_refs` 指向的审查记录。它们没有被拼接或复制成闭包事实；闭包输入必须由原始快照和导出证据重新构造。
 
+## 核对修订覆盖的文件
+
+`compileWitnessedPageClosure` 仅供可信集成程序调用。传入清单路径、完整文件集合、另存的 ENET 路径和字节、板、页、器件 ID、运行上下文、修订来源及独立核验接口。入口从原件重算清单、快照、绑定及导出。原件版本冲突时先停止，禁止修改旧快照以凑齐条件。
+
+`AuthorityVerifier.verify` 必须按证据 ID 从独立来源取得同一次运行的修订和文件信息。成功回执包含 `inventory_sha256` 和覆盖该 ID 的完整 `artifacts`。顺序可以不同，类型、路径、字节数、摘要及所有绑定字段须逐项相等。测试替身、转述输入或自填 `verified` 都不能作真实核验。普通 CLI 尚无可信接口，保留两项修订阻断。
+
+成功时查看 `coverage.revision_receipt` 中的运行、来源、ENET 路径、数量和声明摘要。此回执仅供追溯。N2 需要从原件独立重算 `observed_closure_id`，不能复制待核对的 ID。修订成立也不能改变 `emitted-only` 或解除其他阻断。
+
+没有私有原件时可在已安装依赖的 D 盘开发树中运行合成回归。真实样本差异见 GitHub 的 `M4.1-N1-REVISION-FILES`。
+
+```powershell
+. .\scripts\project-env.ps1
+npm --prefix adapters/jlceda run build
+if ($LASTEXITCODE) { throw '编译失败' }
+node --test adapters/jlceda/test/independent-revision-witness*.test.mjs adapters/jlceda/test/source-closure*.test.mjs adapters/jlceda/test/scoped-multiunit-source.test.mjs
+if ($LASTEXITCODE) { throw '修订或来源回归失败' }
+```
+
 ## 核对仿真页同位号
 
 仅在 D 盘开发树中对完整封存副本运行。输出放在工程目录外，已有文件会拒绝覆盖。只查结论时在 GitHub 搜索 `M4.1-N1-SIM-SCOPE`。

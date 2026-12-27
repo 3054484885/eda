@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 export type IndependentStatus = 'verified' | 'unknown' | 'conflict' | 'unsupported' | 'failed';
 export type IndependentGateState = 'verified' | 'blocked';
@@ -55,8 +56,13 @@ export interface IndependentRevisionWitnessInput {
   expected_revision?: string;
 }
 
+export type AuthorityVerification =
+  | { status: Exclude<IndependentStatus, 'verified'>; reason: string }
+  | { status: 'verified'; reason: string; inventory_sha256: string; artifacts: readonly RevisionArtifactObservation[] };
+
 export interface AuthorityVerifier {
-  verify(observation: RevisionAuthorityObservation, context: RevisionRunContext): { status: IndependentStatus; reason: string };
+  /** Independently retrieve the inventory digest and all artifacts covered by this evidence ID. */
+  verify(observation: RevisionAuthorityObservation, context: RevisionRunContext): AuthorityVerification;
 }
 
 export interface IndependentRevisionWitnessResult {
@@ -84,6 +90,38 @@ const validSha = (value: unknown): value is string => typeof value === 'string' 
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 const ordinal = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
 const revisionAuthorities = new Set<unknown>(['source-commit', 'project-revision', 'host-readback']);
+
+function verifyCoverage(verifier: AuthorityVerifier, authority: RevisionAuthorityObservation, run: RevisionRunContext,
+  inventoryDigest: string, claimed: ReadonlyMap<string, RevisionArtifactObservation>) {
+  let receipt: AuthorityVerification;
+  try {
+    receipt = verifier.verify({...authority}, {...run});
+  } catch {
+    return { status: 'failed', reason: 'authority verifier failed' } as const;
+  }
+  if (!receipt || !nonempty(receipt.status)) return { status: 'failed', reason: 'invalid verifier result' } as const;
+  if (receipt.status !== 'verified') return receipt;
+  if (!validSha(receipt.inventory_sha256) || !Array.isArray(receipt.artifacts)) {
+    return { status: 'unknown', reason: 'verifier did not supply inventory and artifact observations' } as const;
+  }
+  if (receipt.inventory_sha256 !== inventoryDigest) {
+    return { status: 'conflict', reason: 'verifier inventory digest mismatch' } as const;
+  }
+  // Delete each match so a repeated observation cannot replace a missing one.
+  const remaining = new Map(claimed);
+  for (const observed of receipt.artifacts) {
+    if (!nonempty(observed?.kind) || !nonempty(observed.locator)) {
+      return { status: 'failed', reason: 'invalid verifier artifact' } as const;
+    }
+    const key = `${observed.kind}:${observed.locator}`;
+    if (!remaining.has(key) || !isDeepStrictEqual(remaining.get(key), observed)) {
+      return { status: 'conflict', reason: `verifier artifact mismatch or duplicate: ${key}` } as const;
+    }
+    remaining.delete(key);
+  }
+  if (remaining.size) return { status: 'conflict', reason: 'verifier artifact set incomplete' } as const;
+  return receipt;
+}
 
 /**
  * Independent A1.2 verifier port. It recomputes structural bindings and calls
@@ -173,7 +211,7 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   }
 
   const revisions = new Set<string>();
-  const referencedAuthorityIds = new Set<string>();
+  const byAuthority = new Map<string, Map<string, RevisionArtifactObservation>>();
   let selectedAuthority: string | null = null;
   const artifactKeys = new Set<string>();
   const observedKinds = new Set<RevisionArtifactObservation["kind"]>();
@@ -190,10 +228,12 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     artifactKeys.add(key);
     observedKinds.add(artifact.kind);
     const authority = authorityById.get(artifact.authority_evidence_id);
-    referencedAuthorityIds.add(artifact.authority_evidence_id);
+    const group = byAuthority.get(artifact.authority_evidence_id) ?? new Map<string, RevisionArtifactObservation>();
+    group.set(key, artifact);
+    byAuthority.set(artifact.authority_evidence_id, group);
     if (!authority) { blockers.push(`missing authority for ${key}`); statuses[key] = 'unknown'; unknowns.push(key); continue; }
     if (!nonempty(artifact.locator) || artifact.coverage !== 'complete') { unknowns.push(`${key}:incomplete-coverage`); statuses[key] = 'unknown'; continue; }
-    if (!validSha(artifact.sha256) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0 || !nonempty(artifact.revision)) { blockers.push(`invalid artifact ${key}`); statuses[key] = 'failed'; continue; }
+    if (!validSha(artifact.sha256) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < (artifact.kind === 'enet' ? 1 : 0) || !nonempty(artifact.revision)) { blockers.push(`invalid artifact ${key}`); statuses[key] = 'failed'; continue; }
     if (!nonempty(artifact.run_id) || !nonempty(artifact.snapshot_id) || !nonempty(artifact.project_uuid) || !validSha(artifact.root_sha256)) { blockers.push(`invalid artifact binding identity for ${key}`); statuses[key] = 'failed'; continue; }
     if (!run || artifact.run_id !== run.run_id || artifact.snapshot_id !== snap.snapshot_id || artifact.project_uuid !== snap.project_uuid || !validSha(snap.root_sha256) || !validSha(artifact.root_sha256) || artifact.root_sha256.toLowerCase() !== snap.root_sha256.toLowerCase()) { blockers.push(`artifact binding identity mismatch for ${key}`); statuses[key] = 'conflict'; continue; }
     if (artifact.kind === 'manifest' || artifact.kind === 'schematic-page' || artifact.kind === 'pcb-page') {
@@ -209,13 +249,14 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   else if (input.expected_revision !== undefined && input.expected_revision !== [...revisions][0]) { blockers.push('expected revision does not match observed artifacts'); statuses.revision = 'conflict'; }
   else { statuses.revision = 'verified'; checks.revision = true; }
 
-  if (!verifier || !run || referencedAuthorityIds.size === 0) {
+  if (!verifier || !run || byAuthority.size === 0) {
     unknowns.push('trusted authority verifier unavailable'); statuses.authority = 'unknown';
   } else {
     const outcomes = new Map<string, { status: IndependentStatus; reason: string }>();
-    for (const evidenceId of referencedAuthorityIds) {
+    for (const [evidenceId, claimed] of byAuthority) {
       const authority = authorityById.get(evidenceId);
-      const outcome = authority ? verifier.verify(authority, run) : rejectedAuthority.get(evidenceId) ?? { status: 'unknown' as const, reason: 'authority observation unavailable' };
+      const outcome = authority ? verifyCoverage(verifier, authority, run, snap.inventory_sha256, claimed)
+        : rejectedAuthority.get(evidenceId) ?? { status: 'unknown' as const, reason: 'authority observation unavailable' };
       outcomes.set(evidenceId, outcome);
       statuses[`authority:${evidenceId}`] = outcome.status;
       if (outcome.status !== 'verified') {

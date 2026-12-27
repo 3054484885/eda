@@ -488,6 +488,14 @@ test('N2 requires an independent full source comparison even after a page census
   rejects(input,context({observed_closure_id:closureDigest(input)}));
 });
 
+test('a detached revision receipt cannot fall back to legacy replay after removing the page census',()=>{
+  const n=closure({status:'blocked'});
+  n.coverage={design_wide_coverage:'unverified',revision_receipt:{revision:n.source_project.revision}};
+  const out=compileScopedTopologyCandidateFromClosure(redigest(n),context());
+  assert.equal(out.reason_code,'page-census-mismatch');
+  for(const key of ['candidate','observation','topology'])assert.equal(out[key],null);
+});
+
 test('a PCB candidate cannot discard the independently regenerated page census or change a pad link',()=>{
   const n=closure({status:'blocked'});
   n.scope.electrical_state='emitted-only';

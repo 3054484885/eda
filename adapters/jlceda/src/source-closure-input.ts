@@ -3,6 +3,9 @@ import {pcbIdentityIndex} from './pcb-identity.js';
 import {stableJson} from './project-tree.js';
 import {createHash} from 'node:crypto';
 import type {ScopedBoundProject} from './source-context.js';
+import {observeProjectReadOnly,safeSegment} from './source-project.js';
+import {verifyIndependentRevisionWitness, type AuthorityVerifier, type RevisionArtifactObservation,
+  type RevisionAuthorityObservation, type RevisionRunContext} from './independent-revision-witness-verifier.js';
 import {deriveScopedMultiunitSource} from './scoped-multiunit-source.js';
 import {symbolPins, observeCorrespondence} from './source-correspondence.js';
 
@@ -121,9 +124,55 @@ function primitive(c:Description,logical:string,bound:boolean,template?:UnitEvid
 
 const closureId=({closure_id,...body}:Json)=>'sha256:'+sha(body);
 
+type RevisionReceipt={revision:string;run_id:string;authority_evidence_id:string;locator:string;
+  enet_path:string;artifact_count:number;artifacts_sha256:string};
+
+/** Library-only port. Build every claim from the bytes being compiled. A serialized
+ * verification result, legacy witness or caller-supplied digest cannot stand in for the verifier. */
+export function compileWitnessedPageClosure(manifest:string,files:ReadonlyMap<string,Buffer>,
+    enet:{path:string;bytes:Buffer},board:string,page:string,ids:readonly string[],
+    run:RevisionRunContext,authority:RevisionAuthorityObservation,verifier:AuthorityVerifier){
+  enet.path.split('/').forEach(safeSegment);
+  if(!Buffer.isBuffer(enet.bytes)||!enet.bytes.length||
+    [...files.keys()].some(path=>path.toLowerCase()===enet.path.toLowerCase()))throw Error('Separate ENET input required');
+  const project=observeProjectReadOnly(manifest,files,{project_uuid:run.project_uuid,enet});
+  const w=project.revision_witness;
+  if(!w.inventory.sha256||!w.enet_binding?.sha256||w.issues.length||
+    w.blockers.some(b=>b.code!=='revision-witness-missing')||
+    !project.bindings.some(b=>b.board===board&&b.doc_type==='PCB')||
+    !project.bindings.some(b=>b.board===board&&b.uuid===page&&b.doc_type==='SCH_PAGE'))
+    throw Error('Source revision preconditions failed');
+  const identity={project_uuid:run.project_uuid,snapshot_id:w.source_snapshot_id,root_sha256:w.inventory.sha256};
+  const common={...identity,revision:authority.observed_value,run_id:run.run_id,
+    authority_evidence_id:authority.evidence_id,coverage:'complete' as const};
+  const kinds=new Map(project.bindings.map(d=>[d.path,d.doc_type]));
+  for(const d of project.excluded_design_files)kinds.set(d.path,'excluded');
+  const artifacts:RevisionArtifactObservation[]=project.inventory.map(({path:locator,bytes,sha256})=>{
+    const doc=kinds.get(locator);
+    const kind=locator===manifest?'manifest':doc==='SCH_PAGE'?'schematic-page':doc==='PCB'?'pcb-page':
+      doc?'binding':'inventory';
+    return {...common,kind,locator,bytes,sha256};
+  });
+  artifacts.push({...common,kind:'enet',locator:enet.path,bytes:enet.bytes.length,sha256:w.enet_binding.sha256});
+  const result=verifyIndependentRevisionWitness({
+    snapshot:{...identity,inventory_sha256:w.inventory.sha256,inventory:project.inventory},
+    authority:[authority],runs:[run],artifacts,expected_run_id:run.run_id
+  },verifier);
+  if(result.state!=='verified'||!result.revision||!result.authority_evidence_id)
+    throw Error('Independent revision evidence incomplete or inconsistent');
+  return pageClosure(project,enet.bytes,board,page,ids,'pcb-identity',{
+    revision:result.revision,run_id:run.run_id,authority_evidence_id:result.authority_evidence_id,
+    locator:authority.locator,enet_path:enet.path,artifact_count:artifacts.length,artifacts_sha256:sha(artifacts)});
+}
+
 /** One observed v2 export, compared with every bound page. No implied host scope. */
 export function compileObservedPageClosure(project:ScopedBoundProject,raw:Buffer,board:string,page:string,
     ids:readonly string[],mode:'pages'|'pcb-identity'='pages'){
+  return pageClosure(project,raw,board,page,ids,mode);
+}
+
+function pageClosure(project:ScopedBoundProject,raw:Buffer,board:string,page:string,
+    ids:readonly string[],mode:'pages'|'pcb-identity',receipt?:RevisionReceipt){
   const {project_uuid,source_snapshot_id,enet_binding}=project.revision_witness;
   if(!project_uuid||!enet_binding||!board)throw Error('Missing project, board or ENET witness');
   if(mode!=='pages'&&mode!=='pcb-identity')throw Error('Unknown source closure mode');
@@ -135,8 +184,10 @@ export function compileObservedPageClosure(project:ScopedBoundProject,raw:Buffer
   const out=sourceClosureBody(project,correspondence,{
     selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:ids,
     evidence_refs:[project.manifest_path,enet_binding.path],
-    enet:{project_uuid,page_uuid:page,snapshot_id:source_snapshot_id,sha256:export_source.sha256,bytes:raw.length}
-  },mode==='pcb-identity'?pcbIdentityIndex(project,correspondence.components,selection):undefined);
+    enet:{project_uuid,page_uuid:page,snapshot_id:source_snapshot_id,sha256:export_source.sha256,bytes:raw.length,
+      revision:receipt?.revision??null}
+  },mode==='pcb-identity'?pcbIdentityIndex(project,correspondence.components,selection):undefined,receipt);
+  if(receipt)out.coverage.revision_receipt=receipt;
   if(mode==='pcb-identity')out.coverage.pcb_identity='same-board-declarations-v1';
   const states=new Map(census.components.map(c=>[c.uid,c.state]));
   const selected=out.logical_components.map(({unique_id}:Json)=>({uid:unique_id,state:states.get(unique_id)??'not-exported'}));
@@ -160,7 +211,7 @@ export function compileSourceClosureInput(project:ScopedBoundProject, correspond
 }
 
 function sourceClosureBody(project:ScopedBoundProject,correspondence:Correspondence,options:SourceClosureOptions,
-    identity?:ReturnType<typeof pcbIdentityIndex>){
+    identity?:ReturnType<typeof pcbIdentityIndex>,receipt?:RevisionReceipt){
   if(!project||project.kind!=='jlceda-source-project-scoped-observation')throw Error('Scoped source project required');
   if(!correspondence||!Array.isArray(correspondence.components))throw Error('Source correspondence required');
   const selectedBoard=options.selected_board_uuid;
@@ -172,19 +223,18 @@ function sourceClosureBody(project:ScopedBoundProject,correspondence:Corresponde
   const blockers:any[]=[];
   const unknowns:any[]=[];
   const witness=project.revision_witness;
-  const witnessRevision=Array.isArray(witness?.revision?.values)&&witness.revision.values.length===1&&text(witness.revision.values[0])
-    ? witness.revision.values[0] : null;
   const sourceSnapshotId=text(witness?.source_snapshot_id)?witness.source_snapshot_id:null;
   if(options.snapshot_id!==undefined&&options.snapshot_id!==sourceSnapshotId)throw Error('Source snapshot mismatch');
   const sourceProjectUuid=text(witness?.project_uuid)?witness.project_uuid:null;
-  const sourceRevision=witness?.state==='observed'&&witnessRevision ? witnessRevision : null;
+  // Legacy observed claims explicitly have verification='not-run'.
+  const sourceRevision=receipt?.revision??null;
   if(options.revision!==undefined&&options.revision!==sourceRevision)throw Error('Source revision mismatch');
   if(!sourceRevision)
     blockers.push({code:'revision-unbound',message:'Source revision witness is not independently observed',evidence_refs:[]});
   if(!options.enet?.sha256||!digest(options.enet.sha256))
     blockers.push({code:'revision-export-unbound',message:'ENET export digest is not bound to this source snapshot',evidence_refs:[]});
   else if(!sourceSnapshotId||!text(options.enet.snapshot_id)||options.enet.snapshot_id!==sourceSnapshotId||
-      !sourceRevision||!text(options.enet.revision)||options.enet.revision!==sourceRevision||
+      !sourceRevision||options.enet.revision!==sourceRevision||options.enet.sha256!==witness.enet_binding?.sha256||
       !sourceProjectUuid||!text(options.enet.project_uuid)||options.enet.project_uuid!==sourceProjectUuid)
     blockers.push({code:'revision-export-unbound',message:'ENET export digest lacks same snapshot, project and revision binding',evidence_refs:[options.enet.sha256]});
   if(selectedPage&&options.enet?.page_uuid&&options.enet.page_uuid!==selectedPage)
@@ -269,7 +319,7 @@ function sourceClosureBody(project:ScopedBoundProject,correspondence:Corresponde
     revision:sourceRevision,project_uuid:sourceProjectUuid,manifest_locator:project.manifest_path};
   const scope={inventory_state,electrical_state,pages,schematics:byType('SCH'),panels:byType('PANEL'),boards:Object.entries((project.manifest.profile as any).boards??{}).map(([uuid,b]:any)=>({uuid,state:'observed',source_hash:project.revision_witness.manifest.sha256,evidence_refs:[project.revision_witness.manifest.sha256],name:b.title})),
     pcbs:[...pcbs,...excludedPcbs],simulations,exports:options.enet?[{page_uuid:options.enet.page_uuid??selectedPage??null,scope:options.enet.scope??'one-emitted-enet-export',export_hash:options.enet.sha256,bytes:options.enet.bytes??null,
-      project_uuid:options.enet.project_uuid??null,snapshot_id:options.enet.snapshot_id??null,revision:options.enet.revision??null,state:'observed',evidence_refs:[options.enet.sha256]}]:[]};
+      project_uuid:options.enet.project_uuid??null,snapshot_id:options.enet.snapshot_id??null,revision:sourceRevision,state:'observed',evidence_refs:[options.enet.sha256]}]:[]};
   const out:any={schema_version:1,kind:'m41-source-closure-input',closure_id:'',source_project,scope,primitives,logical_components,dependencies,relations,
     coverage:{component_count:correspondence.summary.components,selected_component_count:components.length,unresolved_components:correspondence.summary.unresolved_components,
       identity_candidates:correspondence.summary.identity_candidates,ambiguous_identities:correspondence.summary.ambiguous_identities,design_wide_coverage:'unverified'},

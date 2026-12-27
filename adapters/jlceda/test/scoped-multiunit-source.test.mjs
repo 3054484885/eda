@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeCorrespondence} from '../build/source-correspondence.js';
-import {compileObservedPageClosure,compileSourceClosureInput} from '../build/source-closure-input.js';
+import {compileObservedPageClosure,compileSourceClosureInput,compileWitnessedPageClosure} from '../build/source-closure-input.js';
 import {deriveScopedMultiunitSource} from '../build/scoped-multiunit-source.js';
 
 const [board,page,schematic,device,symbol]=['a','b','c','d','e'].map(c=>c.repeat(16));
@@ -171,7 +171,7 @@ test('selected scope cannot hide a dropped unit, a stale locator or an absent UI
 
 const [projectId,pcb,footprint,other]=[...'0123'].map(c=>c.repeat(16));
 const padNet=(number,id,padNet)=>atom('PAD_NET',JSON.stringify(['PAD_NET','u',number,id]),{padNet});
-function pcbFixture(edit=()=>{}) {
+function pcbFixture(edit=()=>{},capture) {
   const props={'Unique ID':'group-1',Designator:'U1',Device:device,Symbol:symbol,Footprint:footprint};
   const pinInfoMap={'1':{number:'1',name:'Pin A',net:'VCC'},'02':{number:'02',name:'Pin B',net:'GND'}};
   const library=[head('DEVICE',device),atom('META','META',{attributes:{Symbol:symbol,Footprint:footprint}})];
@@ -192,11 +192,55 @@ function pcbFixture(edit=()=>{}) {
   files.set(manifest,Buffer.from(JSON.stringify(folder)));
   const raw=Buffer.from(JSON.stringify({version:'2.0.0',projectId,designRule:{},differentialPair:{},
     netClass:{},equalLengthNetGroup:{},components:{'group-1':{props,pinInfoMap}}}));
+  capture?.(files);
   const project=observeProjectReadOnly(manifest,files,{project_uuid:projectId,enet:{path:'reader/project-netlist.enet',bytes:raw}});
   return [project,raw,board,page,['group-1']];
 }
 const pcbState=out=>out.relations.find(r=>r.kind==='schematic-pcb')?.state;
 const unresolved=out=>out.blockers.some(b=>b.code==='pcb-lineage-unresolved');
+
+test('revision port requires the entire raw project and one exact ENET while retaining electrical blockers',()=>{
+  const files=new Map();
+  const [project,raw]=pcbFixture(undefined,source=>{for(const [k,v] of source)files.set(k,v);});
+  const w=project.revision_witness;
+  const run={project_uuid:projectId,snapshot_id:w.source_snapshot_id,root_sha256:w.inventory.sha256,run_id:'run'};
+  const authority={...run,evidence_id:'id',authority:'host-readback',observed_value:'r1',
+    locator:'source/revision',verification_state:'observed'};
+  const enet={bytes:raw,path:'reader/project-netlist.enet'};
+  const roles={[manifest]:'manifest',[pagePath]:'schematic-page','sch/S/S.ecfg':'binding','pcb/Board.epcb2':'pcb-page'};
+  const artifacts=[...project.inventory,{path:enet.path,bytes:raw.length,sha256:w.enet_binding.sha256}].map(
+    ({path:locator,bytes,sha256})=>({...run,locator,bytes,sha256,kind:roles[locator]??'enet',
+      authority_evidence_id:'id',revision:'r1',coverage:'complete'}));
+  const receipt={status:'verified',reason:'test only',inventory_sha256:run.root_sha256,artifacts};
+  const read=(input=enet,port={verify:()=>structuredClone(receipt)})=>
+    compileWitnessedPageClosure(manifest,files,input,board,page,['group-1'],run,authority,port);
+  const out=read();
+  assert.equal(out.status,'blocked');
+  assert.equal(out.source_project.revision,'r1');
+  assert.equal(out.scope.exports[0].revision,'r1');
+  assert.equal(out.coverage.revision_receipt.artifact_count,5);
+  assert.equal(out.blockers.some(b=>b.code.startsWith('revision-')),false);
+  for(const code of ['primitive-footprint-locator-missing','primitive-symbol-locator-missing',
+    'pin-pad-mapping-unverified','electrical-scope-emitted-only'])assert.ok(out.blockers.some(b=>b.code===code));
+  assert.throws(()=>read(enet,null),/Independent revision/);
+  assert.throws(()=>read({...enet,path:'../other.enet'}));
+  assert.throws(()=>read({...enet,path:pagePath}),/Separate ENET/);
+  assert.throws(()=>read({...enet,path:'other.enet'}),/Independent revision/);
+  assert.throws(()=>read({...enet,bytes:Buffer.concat([raw,Buffer.from(' ')])}),/Independent revision/);
+  for(const item of artifacts){
+    const altered=artifacts.filter(a=>a!==item);
+    assert.throws(()=>read(enet,{verify:()=>({...receipt,artifacts:altered})}),/Independent revision/);
+  }
+  files.set('more.txt',Buffer.from('ancillary'));
+  assert.throws(()=>read(),/Independent revision/);
+  files.delete('more.txt');
+  const folder=JSON.parse(files.get(manifest));
+  folder.profile.schematics[schematic].version='stale';
+  files.set(manifest,Buffer.from(JSON.stringify(folder)));
+  let calls=0;
+  assert.throws(()=>read(enet,{verify(){calls++;return receipt;}}),/preconditions/);
+  assert.equal(calls,0);
+});
 
 test('PCB corroboration is opt-in and never supplies missing schematic instance claims',()=>{
   const args=pcbFixture(),legacy=compileObservedPageClosure(...args);

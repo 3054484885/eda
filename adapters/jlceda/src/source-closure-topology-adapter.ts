@@ -235,7 +235,8 @@ export function compileScopedTopologyCandidateFromClosure(closure: unknown, cont
   const pcbClaim=Array.isArray(input.relations)&&input.relations.some((r:Json)=>
     r?.kind==='schematic-pcb'&&r.state==='identity-candidate');
   if (context.observed_closure_id !== undefined || pcbClaim ||
-      object(input.coverage) && ('page_census' in input.coverage || 'pcb_identity' in input.coverage)) {
+      object(input.coverage) && ('page_census' in input.coverage || 'pcb_identity' in input.coverage ||
+        'revision_receipt' in input.coverage)) {
     const census = input.coverage?.page_census;
     if (!object(census) || context.observed_closure_id !== input.closure_id ||
         (pcbClaim||'pcb_identity' in input.coverage)&&input.coverage.pcb_identity!=='same-board-declarations-v1' ||
