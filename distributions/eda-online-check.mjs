@@ -863,12 +863,94 @@ function comparePageBoard(input, strict) {
         });
         matched.push({ board_index, units, extra_pad_indices: pads.flatMap((p, i) => byNumber.has(p.number) ? [i] : []) });
     }
-    return { schema_version: 1, state: 'candidate-checked', scope: 'current-page-to-pcb-number-candidates',
+    const result = { schema_version: 1, state: 'candidate-checked', scope: 'current-page-to-pcb-number-candidates',
         ...(linked ? { board_link: 'matching-observations' } : {}), ...(0, browser_compare_js_1.pcbObservations)(board),
         page_sha256: canonical(page), board_sha256: canonical(board), modified_at: timesKnown ? 'equal' : 'unknown',
         enets_checked: strict, membership: projected, page_comparison, board_comparison, page_only, board_only, matched,
         host_authenticated: false, same_project: 'unknown', same_board: 'unknown', common_revision: 'unknown',
         design_wide_coverage: 'unverified', unit_coverage: 'unverified', physical_mapping: 'not-run', engineering_verified: false };
+    return { result, page, board, sch, pcb };
+}
+function moduleSide(data, selected, names) {
+    const positions = new Map();
+    data.components.forEach((c, i) => {
+        (0, browser_compare_js_1.pinIndex)(c, { unique_id: c.id, designator: c.props.Designator });
+        positions.set(c.id, new Map(c.pins.map((p, j) => [p.number, [i, j]])));
+    });
+    return new Map(data.report.graph.nets.flatMap(({ name, pins }, net_index) => {
+        if (!names.has(name))
+            return [];
+        const inside = [], outside = [];
+        for (const p of pins)
+            (selected.has(p.component_id) ? inside : outside).push(positions.get(p.component_id).get(p.pin_id));
+        return [[name, { pins, locations: { net_index, inside, outside } }]];
+    }));
+}
+function moduleReport({ result, page, board, sch, pcb }, labels) {
+    const requested = new Set(labels.map(s => (0, browser_pins_js_1.field)(s)));
+    if (!sch || !pcb || !result.board_link || requested.size !== labels.length || labels.some(s => s.startsWith('-')))
+        throw Error();
+    const pageCheck = result.page_comparison, boardCheck = result.board_comparison;
+    if (!pageCheck || !('logical' in pageCheck) || !pageCheck.logical || !boardCheck || !('items' in boardCheck) || !boardCheck.items)
+        throw Error();
+    const boardItems = boardCheck.items;
+    const checkedUnits = new Map(pageCheck.logical.flatMap(c => c.comparison?.units.map(u => [u.index, u]) ?? []));
+    const selected = new Set(), names = new Set();
+    const parts = result.matched.filter(m => requested.has(board.items[m.board_index].component.designator));
+    if (parts.length !== requested.size)
+        throw Error();
+    const components = parts.map(m => {
+        const { unique_id: uid } = board.items[m.board_index].component;
+        selected.add(uid);
+        const numbers = new Set(m.units.flatMap(u => page.items[u.page_index].component.pins.map(p => p.number)));
+        for (const side of [sch, pcb]) {
+            const c = side.index.get(uid);
+            if (!c || numbers.size !== c.pins.length)
+                throw Error();
+            for (const p of c.pins) {
+                if (!numbers.has(p.number))
+                    throw Error();
+                if (p.net)
+                    names.add(p.net);
+            }
+        }
+        const pads = boardItems[m.board_index]?.comparison;
+        if (!pads || !('pad_indices' in pads))
+            throw Error();
+        const units = m.units.map(u => {
+            const check = checkedUnits.get(u.page_index);
+            if (!check)
+                throw Error();
+            const observed = page.items[u.page_index].component.pins;
+            const marked_with_named_pcb_net = u.pins.flatMap((p, i) => observed[i].no_connected === true &&
+                ['same-named', 'different-named', 'empty-schematic'].includes(p.enet_nets) ? [i] : []);
+            return { ...u, pin_indices: { ...check.pin_indices, marked_with_named_pcb_net }, schematic_bindings: check.bindings };
+        });
+        return { ...m, units, pad_indices: pads.pad_indices, pcb_bindings: pads.bindings };
+    });
+    const left = moduleSide(sch, selected, names), right = moduleSide(pcb, selected, names);
+    const nets = Array.from(names, name => {
+        const a = left.get(name), b = right.get(name);
+        const kind = !a || !b || !(0, node_util_1.isDeepStrictEqual)(a.pins, b.pins) ? 'conflict' :
+            a.locations.outside.length ? 'boundary' : a.pins.length > 1 ? 'internal' : 'singleton';
+        return { kind, schematic: a?.locations ?? null, pcb: b?.locations ?? null };
+    });
+    const units = components.flatMap(m => m.units), pins = units.flatMap(u => u.pins);
+    const boundary = nets.filter(n => n.kind === 'boundary');
+    const summary = { components: parts.length, units: units.length, pins: pins.length,
+        internal_nets: nets.filter(n => n.kind === 'internal').length, boundary_nets: boundary.length,
+        boundary_pins: (0, browser_compare_js_1.sum)(boundary.map(n => n.schematic.inside.length)),
+        external_endpoints: (0, browser_compare_js_1.sum)(boundary.map(n => n.schematic.outside.length)),
+        singleton_nets: nets.filter(n => n.kind === 'singleton').length, conflict_nets: nets.filter(n => n.kind === 'conflict').length,
+        empty_pins: pins.filter(p => p.enet_nets === 'empty-both').length,
+        marked_with_named_schematic_net: (0, browser_compare_js_1.sum)(units.map(u => u.pin_indices.marked_with_named_net.length)),
+        marked_with_named_pcb_net: (0, browser_compare_js_1.sum)(units.map(u => u.pin_indices.marked_with_named_pcb_net.length)),
+        without_pad: pins.filter(p => !p.pad_indices.length).length, multiple_pads: pins.filter(p => p.pad_indices.length > 1).length,
+        extra_pads: (0, browser_compare_js_1.sum)(parts.map(m => m.extra_pad_indices.length)) };
+    const { page_comparison, board_comparison, matched, page_only, board_only, membership, pcb_binding_observations, ...scope } = result;
+    return { ...scope, kind: 'page-board-module', scope: 'emitted-only', extension_version: page.extension_version,
+        schematic_enet_sha256: sch.report.source_sha256, pcb_enet_sha256: pcb.report.source_sha256,
+        engineering_gate: 'blocked', intentional_nc: 'unknown', summary, components, nets };
 }
 function summarize(result) {
     const { matched, page_only, board_only, page_comparison: sch, board_comparison: pcb, ...scope } = result;
@@ -902,12 +984,13 @@ function twoLines(text) {
 async function main() {
     const lines = process.argv[2] === '--require-page-board-lines';
     const summaryOnly = lines && process.argv[3] === '--summary';
+    const moduleOnly = lines && process.argv[3] === '--module';
     const both = lines || process.argv[2] === '--require-page-board-enets';
     const joint = both || process.argv[2] === '--compare-page-board';
     const strict = process.argv[2] === '--require-pcb-enet';
     const schematic = process.argv[2] === '--require-sch-enet';
     const paired = strict || schematic || process.argv[2] === '--compare-enet';
-    if (process.argv.length !== (summaryOnly ? 4 : (paired || joint) ? 3 : 2))
+    if (moduleOnly ? (process.argv.length < 6 || process.argv.length > 260) : process.argv.length !== (summaryOnly ? 4 : (paired || joint) ? 3 : 2))
         throw Error();
     const chunks = [];
     let size = 0;
@@ -920,9 +1003,10 @@ async function main() {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
     const input = lines ? twoLines(text) : (0, strict_json_js_1.parseStrictJson)(text);
     if (joint) {
-        const result = comparePageBoard(input, both);
-        if (result)
-            console.log(JSON.stringify(summaryOnly ? summarize(result) : result));
+        const pair = comparePageBoard(input, both);
+        if (pair)
+            console.log(JSON.stringify(moduleOnly ? moduleReport(pair, process.argv.slice(4)) :
+                summaryOnly ? summarize(pair.result) : pair.result));
         return;
     }
     const envelope = paired ? envelopeOf(input) : null;

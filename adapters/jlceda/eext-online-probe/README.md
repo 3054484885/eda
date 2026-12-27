@@ -66,7 +66,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '50981d9dc5be29bbae4fc7171bbb5028c49af58e1ef626fce67d6d6125a67c87') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'fa7b0838df3d71e137da4435dcf9bad6c1410d2df02e960732fe2b3788c33560') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -74,6 +74,23 @@ if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 摘要要求两行原文和双方板页归属观察一致。先查 page_only_components 和 board_only_components，再分别查 schematic 和 pcb 中相对各自网表的缺件。matched_units、matched_pins、without_pad、multiple_pads 和 extra_pads 只统计两侧已匹配器件。membership 独立统计两份网表的 UID 与位号交集。动态分类只列实际出现的类别。unknown、未运行与空串分别保留。退出 0 仍可能有差异。需要逐项位置时去掉 `--summary`，其他命令也可将开发版脚本路径替换成单文件。不要通过删除摘要选项绕过输入失败。
 
 开发者可在加载项目环境后用 `npm --prefix adapters/jlceda test` 核验编译与发行字节。仅在发行路径不存在时运行 `node adapters/jlceda/build-online-check.mjs` 生成单文件，已有文件会拒绝覆盖。更新后同步核对 SHA-256。
+
+### 按位号核对模块边界
+
+沿用上面的单文件校验和同一份私有输入。一次给出 2 至 256 个不同位号，区分大小写。位号会进入本机命令历史，结果也请保存在私有环境。LIMENGPC 仅查看既有结论时，在 GitHub 搜索 `M4.1-N2-BROWSER-MODULE` 即可。
+
+```powershell
+cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --module U1 H2 < D:\private\pair.jsonl"
+if ($LASTEXITCODE) { throw '未取得模块结果，核对位号、板页关系和单元脚号集合' }
+```
+
+每个位号须在当前页、PCB 与两份网表中对应同一 UID。当前页所有已观测单元的脚号并集须与两份网表各自完全相符。两份导出都遗漏的单元仍无法发现。仅比较触及选区的具名网络，比较时保留所有导出成员，包括只见于网表的邻居。
+
+- `summary` 中，双侧同名且成员相同的网络才可计入内部网、边界网或单端网。内部网至少有两个选中端点且没有外部端点。边界网上的选中脚记入 `boundary_pins`，外部脚记入 `external_endpoints`。两侧网名不同会按各自网名计入冲突，冲突数按网名计数。双空脚单列，不能推断 NC。
+- `components` 的 board_index 和各单元 page_index 指向对应回执的 items。pins 与原单元引脚同序，pad_indices 指向该 PCB 器件的焊盘。单元 pin_indices 分别列出脚名差异及未连接标记与原理图、PCB 网表具名网之间的矛盾。焊盘未报告与焊盘空网分开。网表相符仍须查看这些差异。
+- `nets` 保留两侧位置，缺侧为 null。net_index 对应该侧全部非空网名按 JavaScript 默认字符串排序后的下标。inside 和 outside 每项依次给出该侧 components 键和该器件 pinInfoMap 键各自排序后的下标。均从 0 开始，保留前导零。只在对应摘要的原始输入中查找，不跨侧比较位置编号。
+
+返回 0 只表示生成了候选观察。结果限定在已导出的端点，保留 `engineering_gate=blocked`。不能据此推断完整单元集、共同修订、物理脚焊盘关系、宿主真实性或允许迁移。
 
 ## 离线复核引脚、焊盘与关联库对象
 

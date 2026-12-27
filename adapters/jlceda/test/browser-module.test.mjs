@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {header} from '../build/browser-pins.js';
+
+const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
+const project_id='PrivateProject',internal='PrivateInternal',boundary='PrivateBoundary',name='PrivatePin';
+const bindings={device:null,footprint:null};
+const id=label=>'Private'+label;
+const unit=(primitive_id,designator,subpart_name,...numbers)=>({bindings:{...bindings,symbol:null},
+  component:{primitive_id,designator,unique_id:id(designator),subpart_name,
+    pins:numbers.map((number,i)=>({primitive_id:'pin'+i,name,number,no_connected:null}))}});
+const part=(primitive_id,designator,...rows)=>({bindings,component:{primitive_id,designator,unique_id:id(designator),
+  pads:rows.map(([number,net],i)=>({primitive_id:'pad'+i,parent_id:primitive_id,number,net}))}});
+const enetPart=(label,rows)=>({props:{'Unique ID':id(label),Designator:label},
+  pinInfoMap:Object.fromEntries(Object.entries(rows).map(([number,net])=>[number,{name,number,net}]))});
+
+function fixture(){
+  const batch={...header(),reason:null,project_modified_at:null,physical_mapping:'not-run',
+    board_link:{board_name:'PrivateBoard',board_id:null,schematic_id:'sch',pcb_id:'pcb',page_ids:['pg']}};
+  const page={...batch,state:'page-candidate',scope:'current-page-parts',unit_coverage:'unverified',
+    design_wide_coverage:'unverified',context:{project_id,page_id:'pg',tab_id:'s',document_type:1},
+    items:[unit('a','U1','A','1'),unit('b','H2',null,'1','2'),unit('c','U1','B','01')]};
+  const board={...batch,state:'board-candidate',context:{project_id,pcb_id:'pcb',tab_id:'p',document_type:3},
+    items:[part('d','H2',['1',internal],['2','']),part('e','U1',['1',internal],['01',boundary],['01',null])]};
+  const sch={PrivateU1:enetPart('U1',{1:internal,'01':boundary}),PrivateH2:enetPart('H2',{1:internal,2:''}),
+    PrivateX3:enetPart('X3',{1:boundary})};
+  return {page,board,sch,pcb:structuredClone(sch)};
+}
+
+function run({page,board,sch,pcb}=fixture(),args=['U1','H2'],status=0){
+  function line(receipt,key,api,components){
+    const enet=JSON.stringify({version:'2.0.0',projectId:project_id,components,
+      designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
+    const stamp={api,format:'JLCEDA',samples:2,bytes:Buffer.byteLength(enet),
+      sha256:createHash('sha256').update(enet).digest('hex')};
+    return JSON.stringify({receipt:{...receipt,[key]:stamp},enet});
+  }
+  const input=line(page,'schematic_netlist','sch_Netlist.getNetlist',sch)+'\n'+line(board,'pcb_netlist','pcb_Net.getNetlist',pcb);
+  const r=spawnSync(process.execPath,[cli,'--require-page-board-lines','--module',...args],
+    {input,encoding:'utf8',windowsHide:true,timeout:5000});
+  assert.equal(r.status,status,r.stderr);
+  assert.doesNotMatch(r.stdout+r.stderr,/Private|U1|H2|X3/);
+  if(status){
+    assert.equal(r.stdout,'');
+    assert.equal(JSON.parse(r.stderr).state,'rejected');
+    return;
+  }
+  assert.equal(r.stderr,'');
+  const out=JSON.parse(r.stdout);
+  assert.deepEqual([out.kind,out.state,out.engineering_gate,out.engineering_verified,out.host_authenticated],
+    ['page-board-module','candidate-checked','blocked',false,false]);
+  assert.deepEqual([out.scope,out.design_wide_coverage,out.unit_coverage,out.common_revision,out.physical_mapping,out.intentional_nc],
+    ['emitted-only','unverified','unverified','unknown','not-run','unknown']);
+  return out;
+}
+
+test('module keeps all units, exact numbers, blank pins and repeated pad instances independent of selection order',()=>{
+  const r=run(),s=r.summary;
+  assert.deepEqual(run(fixture(),['H2','U1']),r);
+  assert.deepEqual([s.components,s.units,s.pins,s.internal_nets,s.boundary_nets,s.boundary_pins,s.external_endpoints,
+    s.empty_pins,s.multiple_pads,s.conflict_nets],[2,3,4,1,1,1,1,1,1,0]);
+  assert.deepEqual(r.components[0].units.map(u=>u.page_index),[0,2]);
+  assert.deepEqual(r.components[0].units[1].pins[0].pad_indices,[1,2]);
+  assert.deepEqual(r.components[0].pad_indices.unreported,[2]);
+  const net=r.nets.find(n=>n.kind==='boundary');
+  assert.deepEqual(net.schematic,net.pcb);
+  assert.deepEqual(net.schematic.outside,[[2,0]]);
+});
+
+test('module refuses missing, repeated, single and inexact designators',()=>{
+  for(const args of [[],['U1'],['U1','U1'],['U1','H2','H2'],['U1','X3'],['u1','H2'],['U1','']])run(fixture(),args,1);
+});
+
+test('module refuses partial unit coverage, duplicate pins, mismatched pin sets and missing components',()=>{
+  for(const change of [x=>x.page.items.pop(),x=>x.board.items.pop(),x=>delete x.pcb.PrivateU1,
+    x=>x.page.items[2].component.pins[0].number='1',x=>x.sch.PrivateU1=enetPart('U1',{1:internal,2:boundary}),
+    x=>x.pcb.PrivateH2=enetPart('H2',{1:internal,2:'',3:''})]){
+    const x=fixture();
+    change(x);
+    run(x,undefined,1);
+  }
+});
+
+test('module refuses legacy receipts without board linkage',()=>{
+  const x=fixture();
+  for(const r of [x.page,x.board]){
+    r.extension_version='0.8.0';
+    delete r.board_link;
+  }
+  run(x,undefined,1);
+});
+
+test('module checks ENET-only outside endpoints even when equal counts hide substitutions',()=>{
+  for(const replace of [false,true]){
+    const x=fixture();
+    delete x.pcb.PrivateX3;
+    if(replace)x.pcb.PrivateX4=enetPart('X4',{1:boundary});
+    const r=run(x),s=r.summary;
+    assert.deepEqual([s.internal_nets,s.boundary_nets,s.conflict_nets,s.external_endpoints],[1,0,1,0]);
+    const net=r.nets.find(n=>n.kind==='conflict');
+    assert.deepEqual([net.schematic.outside.length,net.pcb.outside.length],[1,Number(replace)]);
+  }
+});
+
+test('module separates a singleton from an internal net and retains one-sided named conflicts',()=>{
+  const x=fixture();
+  delete x.sch.PrivateX3;
+  delete x.pcb.PrivateX3;
+  x.pcb.PrivateH2.pinInfoMap[2].net='PrivateAdded';
+  const r=run(x),s=r.summary;
+  assert.deepEqual([s.singleton_nets,s.internal_nets,s.conflict_nets,s.empty_pins],[1,1,1,0]);
+  assert.equal(r.nets.find(n=>n.kind==='conflict').schematic,null);
+});
+
+test('module keeps each ENET versus no-connect conflict even if a pad net was never reported',()=>{
+  const x=fixture();
+  x.page.items[0].component.pins[0].no_connected=true;
+  x.board.items[1].component.pads[0].net=null;
+  for(const side of ['both','sch','pcb']){
+    for(const key of ['sch','pcb'])x[key].PrivateU1.pinInfoMap[1].net=side==='both'||key===side?internal:'';
+    const r=run(x),u=r.components[0].units[0];
+    assert.equal(u.pins[0].marked_with_named_pad,null);
+    assert.deepEqual(u.pin_indices.marked_with_named_net,side==='pcb'?[]:[0]);
+    assert.deepEqual(u.pin_indices.marked_with_named_pcb_net,side==='sch'?[]:[0]);
+    assert.deepEqual([r.summary.marked_with_named_schematic_net,r.summary.marked_with_named_pcb_net],
+      [Number(side!=='pcb'),Number(side!=='sch')]);
+  }
+});
+
+test('module flags pad changes and missing numbers independently of ENET agreement',()=>{
+  const x=fixture();
+  x.board.items[1].component.pads[0].net='PrivateDifferent';
+  x.board.items[0].component.pads[1].number='3';
+  const r=run(x);
+  assert.deepEqual([r.summary.without_pad,r.summary.extra_pads,r.summary.conflict_nets],[1,1,0]);
+  assert.deepEqual(r.components[0].pad_indices.different_named,[0]);
+  assert.deepEqual(r.components[1].extra_pad_indices,[1]);
+});

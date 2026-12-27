@@ -75,6 +75,10 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 核对 source_record_id、source_sha256、来源角色和原文定位。厂商订购页、商城 SKU、历史工程分别记录，不能用同脚名手册抵消系列冲突。H2 的厂商与型号在历史网表中缺失。商城列出的品牌和型号只供候选搜索。对照 DEVICE META、原理图实例、PCB 实例和 ENET 的 Add into BOM，保留模板与实例差异。不能自动加入 BOM、推断采购意图或认定物理针序。
 
+## 在线回执的候选模块边界
+
+对至少两个明确位号，按[模块核对步骤](../../../adapters/jlceda/eext-online-probe/README.md#按位号核对模块边界)使用同版两行私有原文和单文件核对器。先查四个摘要及板页观察，再按逻辑器件、观测单元、脚号、内部网、边界两侧端点和冲突分别报告。核查单端网、空脚、未连接标记、同号多焊盘和库差异。对照各侧排序位置，禁止把同名网直接当作同一组端点。缺少原件时仅可引用 GitHub 上 M4.1-N2-BROWSER-MODULE 的冻结回放。保留工程阻断，禁止补写来源。
+
 ## 桌面只读回放
 
 有封存回执时，按[桌面来源实例核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对桌面来源实例的器件与封装标识)回放 `--paired-run`。仅在 `stored_fields=source-bindings` 时使用 bindings 统计。分别报告宿主未报告、直接属性未解、网表未解及两类差异。PCB 器件编号可能在嵌套的 uuid 中。不要把副本工程标识当作跨次稳定的库身份。无私有材料时在 GitHub 按 `M4.1-N1-HOST-BINDINGS` 查询，保留工程阻断状态。

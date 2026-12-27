@@ -126,7 +126,7 @@ for(const [a,b] of [[right,left],[left,right.slice(0,-1)],[left,JSON.stringify({
   assert.equal(failure.status,1);
   assert.equal(failure.stdout,'');
   assert.equal(JSON.parse(failure.stderr).state,'rejected');
-  for(const args of [[],['--summary']]){
+  for(const args of [[],['--summary'],['--module','U1','H2']]){
     const rejected=check(a,b,portable,...args);
     assert.deepEqual([rejected.status,rejected.stdout,rejected.stderr],[1,'',failure.stderr]);
   }
@@ -149,6 +149,22 @@ const brief=JSON.parse(compact.stdout);
 assert.deepEqual([brief.matched_components,brief.matched_units,brief.matched_pins,brief.multiple_pads,
   brief.schematic.matching_names,brief.pcb.pads.same_named,brief.pcb.pads.both_empty],[35,38,173,2,173,172,3]);
 assert.deepEqual(brief.membership,r.membership);
+const selected=check(left,right,standard,'--module','U1','H2');
+const reversed=check(left,right,portable,'--module','H2','U1');
+assert.deepEqual([selected.status,reversed.status,selected.stderr,reversed.stderr],[0,0,'','']);
+assert.equal(selected.stdout,reversed.stdout);
+const report=JSON.parse(selected.stdout),s=report.summary;
+assert.deepEqual([report.kind,report.scope,report.engineering_gate,report.engineering_verified,
+  report.design_wide_coverage,report.physical_mapping,report.common_revision,report.host_authenticated],
+  ['page-board-module','emitted-only','blocked',false,'unverified','not-run','unknown',false]);
+assert.deepEqual([report.page_sha256,report.board_sha256,report.schematic_enet_sha256,report.pcb_enet_sha256],
+  [r.page_sha256,r.board_sha256,brief.schematic.sha256,brief.pcb.sha256]);
+assert.deepEqual([s.components,s.units,s.pins,s.internal_nets,s.boundary_nets,s.boundary_pins,
+  s.external_endpoints,s.empty_pins,s.conflict_nets,s.singleton_nets],[2,5,69,8,32,53,83,0,0,0]);
+assert.deepEqual(report.components.map(c=>c.units.length).sort(),[1,4]);
+assert.equal(report.nets.length,40);
+for(const n of report.nets)assert.deepEqual(n.schematic,n.pcb);
+const module_check={summary:s,sha256:digest(selected.stdout),bytes:Buffer.byteLength(selected.stdout)};
 // One warm-up + eleven rounds per menu. Reuse the tabs, rotate order, exclude test assertions.
 const menus=[
   ['private_page',pageTab,null,left],['private_pcb',pcbTab,null,right],
@@ -170,23 +186,23 @@ for(let i=0;i<12;i++){
   }
 }
 for(const row of Object.values(menu_ms))row.median=row.samples.toSorted((a,b)=>a-b)[5];
-const times=[[],[],[]];
+const times=[[],[],[],[]];
 for(let i=0;i<12;i++){
-  for(let j=0;j<3;j++){
-    const k=(i+j)%3;
+  for(let j=0;j<times.length;j++){
+    const k=(i+j)%times.length;
     const start=performance.now();
-    const actual=check(left,right,k?portable:standard,...(k===2?['--summary']:[]));
+    const actual=check(left,right,k?portable:standard,...(k===2?['--summary']:k===3?['--module','U1','H2']:[]));
     const elapsed=performance.now()-start;
     assert.equal(actual.status,0);
-    assert.ok(actual.stdout===(k===2?compact:result).stdout && actual.stderr==='');
+    assert.ok(actual.stdout===(k===2?compact:k===3?selected:result).stdout && actual.stderr==='');
     if(i)times[k].push(elapsed);
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
-  menu_ms,legacy_fixture_sha256,
+  menu_ms,legacy_fixture_sha256,module_check,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
-  process_ms:{order:['standard','portable','portable-summary'],node:process.version,samples:times},
+  process_ms:{order:['standard','portable','portable-summary','portable-module'],node:process.version,samples:times},
   simulated_tree:true,online_host_tested:false,engineering_verified:false,physical_mapping:r.physical_mapping,
   common_revision:r.common_revision,line_bytes:[Buffer.byteLength(left),Buffer.byteLength(right)],
   cli_sha256:createHash('sha256').update(result.stdout).digest('hex'),matched:r.matched.length,units:matched.length,
