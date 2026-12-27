@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-CANVAS",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "对照符号原点与封存导线，核查在线扩展脚本",
+  "scope": "M4.1-A1.4 来源调查，代码 75e2e6a45063a7668972e34071982099ea62f57e。PWAY 只读回放两份 E5 封存，并在两个离线浏览器会话内运行发行包脚本。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "work_completed": [
+    "新增 native-e5-coverage-cli.js --canvas-comparison。保留 --wire-trace 的直接声明统计，单列缺少实例 Symbol 时通过 Device、META、SYMBOL 和 PART 追到的模板引脚。原始局部坐标和减符号 CANVAS 原点后的坐标各自回放。输出两组定位、接触类型、请求与响应摘要，不自动选取解释。",
+    "来源调查代理定位 U1 原点，在线适配代理检查清单中 12 个命令与导出，QA 代理编写五项合成测试。集成方接入 C++20 内核，复核实际封存与浏览器脚本，补充 PowerShell 回查步骤。"
+  ],
+  "problems": [
+    "RA6E2 的 8 个实例缺直接 Symbol，涉及 63 个引脚。把 U1 模板坐标直接用于计算时，36 个整数坐标引脚都没有几何接触。其余 13 个坐标含小数。",
+    "官方快速入门确认有浏览器版。用户提供的文章介绍 Run API Gateway V2 的 MCP/HTTP 通道和旧版不兼容问题。隔离浏览器访问在线编辑器时收到 HTTP 418，页面提示访问被拦截。"
+  ],
+  "solutions": [
+    "将模板坐标作为独立假设，保留原始引用和行号。引脚与原点须同轴，越界、缺失、重复、非整数均保留原因。两组共用线段和点，仅在引脚请求序列化完全相同时复用内核结果。",
+    "停止在线尝试。在离线 Chromium 151.0.7922.34 中解包运行 0.12.0 的 dist/index.js，使用封存读数和模拟宿主接口，无网关、网络、登录或工程写入。"
+  ],
+  "validation": [
+    "RA6E2 页面 SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05。实例行 2683、2694、2705、2716 共用第 601 行原点 (-50,-20)。减原点后 U1 的 36 个整数坐标引脚各命中一个端点。另 13 脚均保留 unsupported。其余四个实例原点均为 (0,0)。",
+    "63 脚中 48 脚命中普通端点，其中 LDO1 两脚各命中同组两个端点。H4 的 2 脚仅碰到零长点。LDO1 的 4 脚无接触，观察到 NO_CONNECT 声明及空网名。原始与相对坐标两组内核响应分别为 6e6dcb02430a21b121501705cd3ed60d6dcd6ca2049b9eb0a729406dd4f52322 和 b0403434d5b40fc1fc985724d009fffd08c4b476cfb261dab430f9197a1300d5。文档示例实测返回 U1 两组各 49 行。",
+    "对照 a0cbe5797e05b690de2b1696dd5af3a62b9ff4ea 的旧源码，在内存编译并重跑同一封存。原 --wire-trace JSON 加换行两份均逐字节一致。RA6E2 的 173 脚仍为 108 对应、63 缺几何、2 身份未解。OpenBattery 248 脚中 244 对应、4 身份未解，无缺失 Symbol 对照项。内核 da9750f7168f39dd74a52687ffa4bea3e9ab03e3e09c36985572b4f581c028c4。复算记录 152f5dc8392dd9361e988e41bb86f08e8472ae3c24364ac6c9f88d654dcadc28。",
+    "发行包 d8d8fc391c7a2873ef91db67434d8b113f1150e7b013c0a84d2a7fb30884775e。模拟原理图和 PCB 的就地摘要及私有输入，每个会话四项输出均与上一节点冻结字节摘要相符。四次去掉网表接口都得到 incomplete。离线浏览器摘要 a0b8539283f2585b89376ddd56943a5c44c3a21a6eff9c62589fa145999f0ae4。",
+    "npm --prefix adapters/jlceda test 1581/1581 通过，日志 80999bced7b945099efd2e6a04c1efa23add897ac83e071d29a0db98c985b289。开发期间运行 python -m unittest discover -s tests -v，865 项中 862 通过，符号链接 2 项和 ngspice47 1 项跳过，日志 643eea0a9644956b639e761b69ce5333e7059492ab3ea0cce0598829f695dfce。本轮未改 Python。",
+    "已清理并复核本轮 166 个编译产物、4 个重复打包文件及 2 个 npm 调试日志，共 1790166 字节。保留测试日志与两份摘要。"
+  ],
+  "remaining_limits": [
+    "A1.4 保持 blocked。几何候选无法确认电气连接或符号原点约定，未替代 U1、H2 的直接来源声明。C1 身份、共同修订、隐藏网络、全工程覆盖和厂商脚焊盘映射仍待独立证据。未读取目标库、写工程、仿真或运行 DRC。",
+    "真实在线安装、权限和重开回读未验证。PWAY 无法解析 LIMENGPC，未在该机清理或运行。尚无删码 99%、整体提速 1000 倍或所有功能正常的证据。"
+  ],
+  "research_basis": [
+    "E06 参考 DocEDA 对图页、器件、引脚、几何和网络分层追溯。原点减法是待验证的工程假设。未复现论文模型、衡量 AI 准确率或获得人工签核。"
+  ],
+  "next_goals": [
+    "用独立来源复核模板坐标语义及小数精度，核对未归属 PCB 的来源关系。继续追踪 U1/H2 直接声明、跨文件修订及厂商映射。",
+    "在线使用获准工程验证实际扩展菜单与新会话。保留桌面和在线两套验收边界。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/source-endpoints.ts",
+    "adapters/jlceda/test/source-canvas.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-WIRE-TRACE.json",
+    "docs/progress/2026-12-27-M4.1-N1-LOCAL-MENU.json",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "distributions/eda-online-context-probe.eext",
+    ".runtime/m41-canvas-audit.json",
+    ".runtime/m41-chromium-local.json",
+    ".runtime/m41-canvas-npm.log",
+    ".runtime/m41-canvas-python.log"
+  ]
+}
