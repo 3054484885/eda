@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N1-SWEEP-LINK",
+  "title": "核对历史交叉选择、原始焊盘与逐单元网表回读",
+  "scope": "A1.4 选区补证。实现 8eda849a949d921cc4dce9d45609205db99a1f4b，基线 08be70c6026cd58127d789150fb0d5c7b1b5d3f1。固定 RA6E2 私有桌面记录，不启动 EDA。",
+  "work_completed": [
+    "核对七份工程目录。E5 接收、写入输入、保存快照、重开输入，以及单元读取、五组对照、全量选脚的输入各含 21 文件、11818164 字节。来源提交 6afb7258e8e46bd636240e8113a48a883f9488f8，samples/RA6E2-eprj3 树 598582b85c3876dd72c16e1281f8236ce5f3eaf7。",
+    "五组对照中 U1 的 1、6、13 脚各选中一个焊盘，不存在的 999999 脚触发后选区为空，再选 1 脚结果一致。全量 69 脚中 U1 有 49 脚，H2 有 20 脚。逐脚核对选中 ID、PCB 实例和局部 PAD、PAD_NET、原理图单元、符号脚、ENET 与单元回读，69 条均一致。",
+    "在既有开发说明和核对指引中增加回放及 GitHub 查询入口，不增加扩展分发包。"
+  ],
+  "problems": [
+    "文件夹名 controls-v2 对应全量采样。只看触发返回值会误判空选区。只对网名会漏掉同网异脚互换，如 U1 的 6 脚与 13 脚均接 GND。",
+    "相同文件集合的两种清单使用不同字段与顺序。两次导出网表的原始字节不同，不能直接宣称同修订。"
+  ],
+  "solutions": [
+    "独立检查两份原始帧与生命周期，按固定摘要回放，再以器件、脚号和图元精确关联。选择探针没有网名，网名取自其他声明。仅在内存中生成反例。",
+    "先用原 Git 验证器逐份比对作为对照。优化后用一份快照将封存清单绑定到 Git 树，再对七份副本逐一检查完整文件集合、路径、大小与内容摘要。Git 清单使用 path、sha256、size，E5 使用 path、bytes、sha256。"
+  ],
+  "validation": [
+    "Git 清单 SHA-256 5298db26dd69b9103a82c2016b64673e9f7ffc1793b65d633b6dfe249f9bfb55，E5 清单 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。五组和全量 probe-result 分别为 be64e47614979780f93acaf37d820f5245d347c5e5b03bc01af4696caa512ef4、c53cdbd678ff61046c8c4f985b9e80c2a05be181bfc91053cb6a76d0753f6395。",
+    "单元回放 da9f41dba12905384ae7808632b508d46a7d112250acdf6e8436533031da7b08。69 条关联 ce80e792ef8c69ff15587a2d9868908df1995e5b97724247487635ea318e90ec。输出 UTF-8 含 LF 共 1092 字节，摘要 7651bac570416e019144705398bda00d64d65546448078407157122c055b211f。",
+    "E5 与单元原理图 ENET 各 128243 字节，摘要分别为 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03 和 4052502dc5a7c0116240ca34500b3088ddcabbf6ede3713bbc2ba6f6a99cc5f0。61 个不同字节全在 projectId 的 [44,108) 内。额外内存对照用 64 个 ASCII 0 替换该区间，两者同为 6b4219df63ad61f308c176e1cab8642a95081c52a31114fbd02f3ff64373958f，原件和判定均保留真实 ID。",
+    "拒绝 72 次同网互换，其中同器件 29 次。拒绝 69 次缺脚、一次无效脚误选、一次符号脚替换、一次 PAD_NET 替换。错误的运行父目录返回 1，标准输出为空。",
+    "同机 Node v24.18.0、Python 3.14.6 下用 Stopwatch 测量整条命令及输出核对。优化前三次 22060.65、22341.65、22126.34 ms，优化后 9513.72、8679.53、8718.72 ms。中位数比 2.54，六次均与同一封存输出文本相同。未隔离文件系统缓存。"
+  ],
+  "remaining_limits": [
+    "只支持固定私有封存。目录字节匹配不能认证历史宿主、排除期间变动或证明共同修订。交叉选择不能证明物理脚位与铜连接。选区之外的工程覆盖未验证，禁止据此进入迁移。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 分开表示原始定位、器件、引脚与网络。对同网互换检验身份区分能力。未复现论文模型，未评估需求变更或模型准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/bench/replay-pin-sweep.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "scripts/verify_git_snapshot.py",
+    "docs/development/scoped-pcb-pin-selection.md",
+    ".runtime/m41-sweep-link.json"
+  ],
+  "next_goals": [
+    "按实现提交独立复算原始选择、同网互换对数和两份网表差异。依据六项准入条件复查身份与修订证据。"
+  ]
+}
