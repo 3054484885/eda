@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "phase_id": "M4.1-N3-ENDPOINT-REVIEW",
+  "title": "外部端点等量替换复核与 A1 准入判断",
+  "scope": "A1.6。review_joint_733275b 对已发布 249e61065126c08dbb054279f2f69dc2f9227f3d 审计后，独立复核改动 d59cd5211bea454efd1d3195ba52f39e3394c835。仅为 AI review。",
+  "work_completed": [
+    "条件 1 未通过。已核验封存输入，缺工程快照、原理图、PCB 和 ENET 生成上下文的独立共同修订见证。",
+    "条件 2 仅在导出范围内有证据。U1 和 H2 有 5 个单元、69 脚、8 条内部网和 32 条边界网。83 个外部端点中 82 个能定位，1 个仅见于导出。",
+    "条件 3 未通过。缺 4 个直接符号和 5 个直接封装定位。C1 第 1 脚在 GND 上有导出声明，原理图实例 Device 为空，器件与实例封装声明不同。未证明独立脚焊盘关系、隐藏网、层次块和全设计电气覆盖。",
+    "条件 4 在样本中保持分类。3 个空网值不判断为有意不接，21 脚在所选拓扑外。单元核对未将未定位的外部端点提升为已映射。",
+    "条件 5 在本次派生路径有支持。输入按摘要绑定，改写仅作用于内存。复核前后输入未变。",
+    "条件 6 未通过。正反例通过，仍有 17 项来源阻断和 1 项适配器说明。candidate=null，engineering_verified=false。"
+  ],
+  "problems": [
+    "总体数量相同仍可能存在漏脚或错网。仅凭 83 这个数量无法核查每条边界。"
+  ],
+  "solutions": [
+    "用其他网络真实端点和同网已有选中端点分别替换每个外部端点。对调数据顺序检验正常回放不依赖输入顺序。",
+    "核验本次打包摘要和测试日志来源后，清理 169 个编译文件、4 个打包副本及中间文件、2 份 npm 临时日志，共 175 件、1848725 字节。复查本次清理项无残留，保留原始证据和必要的回放统计及测试日志。仅查结论可直接阅读 GitHub 报告。"
+  ],
+  "validation": [
+    "复核者独立核验原始端点、N2 与协调回执三项 SHA-256，与同批 N2 记录一致。回执输入绑定到原始端点 8f1d2641ed11ce07b6c451864fa715de197fd88cb426b279cc3bed9b1c63d2e8，N2 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230，协调回执 1f518eb344e16e16c058a2d851af29dd691738d2207cfdab0f80af2e15d2ff12。",
+    "逐外部端点遗漏、跨网等量替换和同网重复各 83 次，逐网整行删除和同时翻转分类与状态各 40 次，329 次全部拒绝。反转投影器件、单元、脚、网络和端点顺序，摘要字段与排序后链接相同。另跑定向测试 30 项通过，与 N2 不合并计数。"
+  ],
+  "remaining_limits": [
+    "没有人工签核，未运行新宿主采集。未访问目标库或写工程，未执行迁移、独立重开和 DRC。内置浏览器未接入，LIMENGPC 名称解析失败。未验证全软件 1000 倍提速或 99% 删码。"
+  ],
+  "research_basis": [
+    "E06 对固定端点执行缺失与替换对照。借鉴 DocEDA 的分层表示，未复现论文模型或测量工程成功率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N2-ENDPOINT-SET.json",
+    "docs/progress/2026-12-27-M4.1-N1-C1-FOOTPRINT.json",
+    "docs/progress/2026-12-27-M4.1-N2-MANIFEST-REFERENCE.json",
+    "adapters/jlceda/src/topology-unit-pins.ts",
+    ".runtime/m41-pages-n2.json",
+    ".runtime/m41-unit-pins-live/coordinator-result.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/native-endpoint-readback.json"
+  ],
+  "next_goals": [
+    "取得可独立复算的同修订来源、C1 生效器件及封装覆盖依据、逐脚映射和全工程覆盖后再派生。A1 满足前不启动目标库读取。"
+  ]
+}
