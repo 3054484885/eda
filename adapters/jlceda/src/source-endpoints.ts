@@ -141,3 +141,28 @@ export function prepareCanvasComparison(project:BoundProject|ScopedBoundProject,
   const relative={...raw,components,request:{...raw.request,pins},summary:{...raw.summary,supported_pins:pins.length}};
   return {raw,relative,sources:[...sources.values()],unresolved};
 }
+
+/** Separate sensitivity check, never a substitute for the strict coordinate requests. */
+export function canvasGridControl({relative,sources}:ReturnType<typeof prepareCanvasComparison>){
+  const byId=new Map(sources.map(s=>[s.instance.atom_id,s.canvases]));
+  const pins:typeof relative.request.pins=[];
+  function near(v:unknown):v is number {
+    return typeof v==='number'&&Math.abs(v)<=10000000&&
+      Math.abs(v-Math.round(v))<=Math.min(1e-12,4*Number.EPSILON*Math.abs(v));
+  }
+  for(const c of relative.components){
+    const origin=c.atom.data!,canvases=byId.get(c.source.atom_id);
+    const canvas=canvases?.length===1?canvases[0]!.data:null;
+    if(!canvas||!coordinate(canvas.originX)||!coordinate(canvas.originY)||!c.axis.value)continue;
+    for(const p of c.pins){
+      if(p.issues.length!==1||p.issues[0]!=='unsupported-local-coordinate'||!p.axis.value)continue;
+      const {x,y}=p.atom.data!;
+      if(!near(x)||!near(y))continue;
+      const local=[Math.round(x)-canvas.originX,Math.round(y)-canvas.originY];
+      if(local.every(coordinate))pins.push({id:p.id,origin:[origin.x as number,origin.y as number],local,
+        origin_axis:c.axis.value,local_axis:p.axis.value,rotation:origin.rotation as number});
+    }
+  }
+  if(pins.length>4096)throw Error('Grid control pin budget exceeded');
+  return {...relative,request:{...relative.request,pins},summary:{...relative.summary,supported_pins:pins.length}};
+}

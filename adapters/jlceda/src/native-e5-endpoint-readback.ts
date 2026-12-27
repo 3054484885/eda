@@ -10,7 +10,7 @@ import {parseStrictJson,requireDPath} from './probe.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {inventory} from './project-inventory.js';
 import {observeProjectReadOnly} from './source-project.js';
-import {prepareCanvasComparison,prepareScopedPageContacts} from './source-endpoints.js';
+import {canvasGridControl,prepareCanvasComparison,prepareScopedPageContacts} from './source-endpoints.js';
 import {archiveRequest,compareGeometry} from './archive-geometry.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {joinWireTrace} from './source-wire-trace.js';
@@ -22,6 +22,7 @@ import {observeLayouts,observeLayoutChannels} from './source-layouts.js';
 import {bindSourceTree} from './source-tree-bindings.js';
 import {compileObservedPageClosure} from './source-closure-input.js';
 import {observeEnetPages} from './enet-page-census.js';
+import {observePageWireClaims,compareUnnamedWires} from './page-wire-claims.js';
 import {observeFootprintClaims,observeBoundaryClaims,observeSelectedClaims} from './source-footprint-claims.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
@@ -534,10 +535,11 @@ function runEndpoints(executable:string,request:unknown){
   return {result:parseStrictJson(call.stdout),digests:{request_sha256:hash(input),response_sha256:hash(call.stdout)}};
 }
 
-export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas=false) {
+export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas:boolean|'claims'=false) {
+  requireThat(typeof compareCanvas==='boolean'||compareCanvas==='claims','Unknown wire mode');
   const kernel=await endpointKernel();
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
-    ({project,binding,enet,projectId})=>{
+    ({project,binding,enet,projectId},tree,context)=>{
       const coverage=observeSourceCoverage(project,binding.board,binding.uuid,enet,projectId);
       const {preparation:prep,missing}=prepareScopedPageContacts(project,binding.uuid);
       const {result,digests}=runEndpoints(kernel.path,prep.request);
@@ -546,7 +548,8 @@ export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas
       requireThat(trace.pins.length+trace.trace_summary.unsupported_page_pin_rows===coverage.summary.page_pin_rows&&
         trace.trace_summary.export_pins===coverage.summary.export.pin_count,'wire trace census mismatch');
       if(compareCanvas){
-        const {raw,relative,sources,unresolved}=prepareCanvasComparison(project,binding.uuid);
+        const canvas=prepareCanvasComparison(project,binding.uuid);
+        const {raw,relative,sources,unresolved}=canvas;
         const gaps=new Map(trace.geometry_gaps.map(g=>[g.source.atom_id,g]));
         const byPin=new Map(trace.unsupported_export_pins.map(p=>[JSON.stringify([p.primitive_id,p.source_pin?.atom_id]),p]));
         for(const c of raw.components){
@@ -566,6 +569,31 @@ export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas
         };
         const ids=new Set(raw.components.flatMap(c=>c.pins.map(p=>p.id)));
         requireThat(ids.size===raw.summary.pins&&[...byPin.keys()].every(id=>ids.has(id)),'canvas export census mismatch');
+        if(compareCanvas==='claims'){
+          const source_tree=bindSourceTree(project,tree,context);
+          const report=observePageWireClaims(project,enet,projectId,binding.uuid);
+          const adjusted=runEndpoints(kernel.path,relative.request);
+          const relativePins=compare(relative,adjusted);
+          const unnamed=compareUnnamedWires(report,trace.pins,relativePins.pins);
+          const grid=canvasGridControl(canvas);
+          const requests=new Map(grid.request.pins.map(p=>[p.id,p]));
+          const trial=requests.size?compare(grid,runEndpoints(kernel.path,grid.request)):null;
+          const labels=new Map(report.pages.find(p=>p.uuid===binding.uuid)!.wires.map(w=>[w.id,w.name]));
+          const grid_control=trial?{
+            request_sha256:trial.request_sha256,response_sha256:trial.response_sha256,
+            applied_to_main_trace:false,absolute_cap:1e-12,relative_cap:4*Number.EPSILON,
+            pins:trial.pins.filter(p=>requests.has(p.id)).map(p=>{
+              const label=p.contacts.length===1?labels.get(p.contacts[0]!.group):null;
+              const net=p.exported?.net;
+              return {...p,relative_local:requests.get(p.id)!.local,wire_label:label,
+                comparison:!net?.trim()||!label?'unknown':net===label?'equal':'different'};
+            })}:null;
+          return {...report,kind:'native-e5-page-wire-claims',source_tree,unnamed,
+            scope:'all-folder-page-labels-active-page-geometry',producer_authenticated:false,atomic_snapshot:false,
+            direct:trace.trace_summary,relative:relativePins.summary,unresolved,sources,grid_control,
+            kernel:{sha256:hash(kernel.bytes),direct:digests,relative:adjusted.digests},
+            pin_origin_interpretation:'candidate-unverified',selected_interpretation:null};
+        }
         const control=runEndpoints(kernel.path,raw.request);
         // Same lines and points by construction. Reuse only byte-identical pin inputs.
         const reused=JSON.stringify(raw.request.pins)===JSON.stringify(relative.request.pins);

@@ -505,6 +505,26 @@ foreach ($side in @($comparison.raw, $comparison.relative)) {
 
 用 `contacts[].hits` 区分端点、线段内部和零长点。同一引脚可能接触同一组的多个端点。`selected_interpretation` 始终为空。命中更多只能为复核提供线索，不能据此补写实例、推断导通或放行迁移。
 
+## 区分隐藏文字与无网名导线
+
+按上文准备 D 盘环境、适配器、端点内核和原始 E5 运行根目录。以下命令只读封存记录。详细 JSON 含私有路径和图元，按需查看，不随 GitHub 发布。
+
+```powershell
+. .\scripts\project-env.ps1
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run --wire-claims
+if ($LASTEXITCODE -ne 0) { throw '导线与来源回放失败' }
+$r = $json | ConvertFrom-Json -Depth 90
+$r.summary
+$r.unnamed | Select-Object id,line,source_state,candidate,state
+$r.grid_control.pins | Select-Object id,template_coordinates,relative_local,wire_label,comparison
+```
+
+按 `pages[].uuid`、路径和摘要查每页的 WIRE、成员 LINE 与原始 NET 属性行。只计有效载荷，未归组的线和未找到 WIRE 父级的 NET 分列。只在单个非空文本声明上逐字查 ENET。可见性来自 `valueVisible`，只表示属性值文字是否显示。重复、空白、无效声明都不参与命名。跨页同名不合并线组，`declared_pages` 仅列出现同名声明的页。
+
+`unnamed` 仅核对活动页缺 NET 和显式空串两类，分别保留 null 与空串。用直接符号和减 CANVAS 原点的候选坐标分别查几何接触。至少两个端点、逐脚唯一命中该组、导出名称相同且所有导出指针集合完全相符时才显示候选。零长度线的共点脚仍各自计数。没有用编号后缀补名，也没有证明同组线段连通、所有引脚已观察、隐藏网络或层次块已完整导出。
+
+`grid_control` 单独检查仅因模板局部坐标非整数而被排除的脚。每轴与最近整数的距离须同时不超过 1e-12 和 4 × Number.EPSILON × 坐标绝对值。先对局部坐标取最近整数，再减原点。实例、画布原点和导线保持原值。保留原始小数、严格拒绝原因和试验结果，无可试验脚时为 null。这是敏感性对照，结果不进入 `unnamed` 或准入依据。没有制造公差或工程签核含义。
+
 ## 核对归档前后的引脚与导线
 
 复用上面的内核、运行目录和 PowerShell 环境。命令只读取原有证据。标准输出含私有标识和定位信息，禁止公开。
