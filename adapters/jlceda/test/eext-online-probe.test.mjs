@@ -25,7 +25,8 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
     sys_FileManager:{getProjectFile:async()=>({name:'candidate.epro2'})},
     sys_FileSystem:{saveFile:async()=>{}},
     sys_Dialog:{showInformationMessage:message=>messages.push(message)}};
-  const globals={eda:host,setTimeout,clearTimeout,performance:clock,crypto:webcrypto,Blob:blob,ArrayBuffer};
+  const globals={eda:host,setTimeout:clock.setTimeout??setTimeout,clearTimeout:clock.clearTimeout??clearTimeout,
+    performance:clock,crypto:webcrypto,Blob:blob,ArrayBuffer};
   runInNewContext(code,globals);
   return {api:globals.edaEsbuildExportName,host,messages,reads:()=>reads};
 }
@@ -1154,7 +1155,21 @@ test('paired menus reject duplicate, invalid or changing tree observations witho
 // Switch documents on a single host without replacing the extension's VM.
 function stagedFixture(){
   let now=0,reads=0;
-  const fx=pageFixture(()=>[{...pageUnit(1),getAllPins:()=>[pin()]}],{clock:{now:()=>now}});
+  // The last millisecond of a staged read must not depend on real digest latency.
+  const pending=new Set();
+  const clock={now:()=>now,setTimeout(callback,ms){
+    const timer={at:now+ms,callback};
+    pending.add(timer);
+    return timer;
+  },clearTimeout:timer=>pending.delete(timer)};
+  function advance(ms){
+    now+=ms;
+    for(const timer of pending)if(timer.at<=now){
+      pending.delete(timer);
+      timer.callback();
+    }
+  }
+  const fx=pageFixture(()=>[{...pageUnit(1),getAllPins:()=>[pin()]}],{clock});
   const {host}=fx,tree={...boardTree(),lastModifiedAt:'SecretTime'};
   host.dmt_Project.getCurrentProjectInfo=()=>tree;
   function board(project='cloud-1'){
@@ -1165,7 +1180,7 @@ function stagedFixture(){
     host.pcb_PrimitiveComponent={getAll:()=>[boardPart(1,2)]};
     host.pcb_Net={getNetlist:()=>{reads++;return pcbText.replace('cloud-1',project).replace('X<&>','SecretNet');}};
   }
-  return {...fx,tree,board,advance:ms=>{now+=ms;},netReads:()=>reads};
+  return {...fx,tree,board,advance,netReads:()=>reads};
 }
 test('page staging and board comparison yield only the strict CLI summary and consume the page once',async()=>{
   const stage=manifest.headerMenus.schematic[0].menuItems[7].registerFn;
@@ -1220,6 +1235,16 @@ test('staged page cannot cross an extension instance, expiry, an intervening men
     assert.equal(current.netReads(),0,reason);
     if(reason==='fresh')await fx.api.probeOnlineContext();
   }
+});
+test('the staged timer also interrupts a pending read that never resolves', {timeout:5000},async()=>{
+  const fx=stagedFixture();
+  assert.equal((await fx.api.probeOnlineStagePage()).state,'page-staged');
+  fx.advance(119999);
+  fx.board();
+  fx.host.pcb_Net.getNetlist=()=>new Promise(()=>queueMicrotask(()=>fx.advance(1)));
+  assert.equal((await fx.api.probeOnlineCompareBoard()).reason,'timeout');
+  assert.equal((await fx.api.probeOnlineCompareBoard()).reason,'page-unavailable');
+  assert.doesNotMatch(JSON.stringify(fx.messages),privateFields);
 });
 test('expiry during a PCB read consumes the page and suppresses the summary',async()=>{
   const fx=stagedFixture();
