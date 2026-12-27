@@ -7,6 +7,8 @@ import {runInNewContext} from 'node:vm';
 import {fileURLToPath} from 'node:url';
 
 const root=new URL('../../../',import.meta.url);
+const withReference=process.argv[2]==='--reference';
+assert.equal(process.argv.length,withReference?3:2);
 function frozen(file,sha256){
   const data=readFileSync(new URL(file,root));
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
@@ -165,6 +167,35 @@ assert.deepEqual(report.components.map(c=>c.units.length).sort(),[1,4]);
 assert.equal(report.nets.length,40);
 for(const n of report.nets)assert.deepEqual(n.schematic,n.pcb);
 const module_check={summary:s,sha256:digest(selected.stdout),bytes:Buffer.byteLength(selected.stdout)};
+let reference_check;
+if(withReference){
+  const raw=execFileSync(process.execPath,['adapters/jlceda/bench/replay-source-closure.mjs',
+    '.runtime/e5-owned-lineage-d2368d65fb6c','.runtime/m41-pages-n1.json',
+    '.runtime/real-enet-candidate-persistence/resolve.json','--module-reference','.runtime/m41-unit-pins-live'],
+    {cwd:root,encoding:'utf8',windowsHide:true});
+  const line=raw.slice(0,-1),sha256=digest(line);
+  assert.equal(raw.at(-1),'\n');
+  assert.equal(sha256,'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a');
+  const run=(a,b,cli=portable)=>check(a,right+'\n'+b,cli,'--module-reference',sha256,'U1','H2');
+  const verified=run(left,line);
+  assert.equal(verified.status,0);
+  assert.ok(verified.stdout===run(left,line,standard).stdout);
+  assert.deepEqual(JSON.parse(verified.stdout),{...report,
+    reference:{sha256,state:'matching-observations',producer_authenticated:false}});
+  // The union of pin numbers, both netlists, totals and per-unit sizes are unchanged.
+  const wrong=JSON.parse(left);
+  const [a,b]=wrong.receipt.items.map(i=>i.component).filter(c=>c.designator==='U1' && c.pins.length===4);
+  [a.pins,b.pins]=[b.pins,a.pins];
+  const swapped=JSON.stringify(wrong);
+  const baseline=check(swapped,right,portable,'--module','U1','H2');
+  assert.equal(baseline.status,0);
+  assert.deepEqual(JSON.parse(baseline.stdout).summary,s);
+  for(const failure of [run(swapped,line),run(left,line+' ')]){
+    assert.deepEqual([failure.status,failure.stdout,JSON.parse(failure.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+  }
+  reference_check={sha256,bytes:Buffer.byteLength(line),stdout_sha256:digest(verified.stdout),
+    swapped_units_rejected:true,changed_bytes_rejected:true,independent_capture:false};
+}
 // One warm-up + eleven rounds per menu. Reuse the tabs, rotate order, exclude test assertions.
 const menus=[
   ['private_page',pageTab,null,left],['private_pcb',pcbTab,null,right],
@@ -199,7 +230,7 @@ for(let i=0;i<12;i++){
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
-  menu_ms,legacy_fixture_sha256,module_check,
+  menu_ms,legacy_fixture_sha256,module_check,reference_check,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
   process_ms:{order:['standard','portable','portable-summary','portable-module'],node:process.version,samples:times},

@@ -30,16 +30,24 @@ function fixture(){
   return {page,board,sch,pcb:structuredClone(sch)};
 }
 
-function run({page,board,sch,pcb}=fixture(),args=['U1','H2'],status=0){
+const digest=line=>createHash('sha256').update(line).digest('hex');
+function pairLines({page,board,sch,pcb}){
   function line(receipt,key,api,components){
     const enet=JSON.stringify({version:'2.0.0',projectId:project_id,components,
       designRule:{},differentialPair:{},netClass:{},equalLengthNetGroup:{}});
     const stamp={api,format:'JLCEDA',samples:2,bytes:Buffer.byteLength(enet),
-      sha256:createHash('sha256').update(enet).digest('hex')};
+      sha256:digest(enet)};
     return JSON.stringify({receipt:{...receipt,[key]:stamp},enet});
   }
-  const input=line(page,'schematic_netlist','sch_Netlist.getNetlist',sch)+'\n'+line(board,'pcb_netlist','pcb_Net.getNetlist',pcb);
-  const r=spawnSync(process.execPath,[cli,'--require-page-board-lines','--module',...args],
+  return [line(page,'schematic_netlist','sch_Netlist.getNetlist',sch),line(board,'pcb_netlist','pcb_Net.getNetlist',pcb)];
+}
+
+function run(data=fixture(),args=['U1','H2'],status=0){
+  return invoke(pairLines(data).join('\n'),['--module',...args],status);
+}
+
+function invoke(input,args,status){
+  const r=spawnSync(process.execPath,[cli,'--require-page-board-lines',...args],
     {input,encoding:'utf8',windowsHide:true,timeout:5000});
   assert.equal(r.status,status,r.stderr);
   assert.doesNotMatch(r.stdout+r.stderr,/Private|U1|H2|X3/);
@@ -56,6 +64,65 @@ function run({page,board,sch,pcb}=fixture(),args=['U1','H2'],status=0){
     ['emitted-only','unverified','unverified','unknown','not-run','unknown']);
   return out;
 }
+
+function referenceCase(){
+  const data=fixture();
+  // Different bytes for the same graph make a swapped pair of source digests observable.
+  data.pcb=Object.fromEntries(Object.entries(data.pcb).reverse());
+  const lines=pairLines(data);
+  const ref={schema_version:1,kind:'module-reference',engineering_verified:false,
+    project_id,page_id:data.page.context.page_id,pcb_id:data.board.context.pcb_id,
+    schematic_enet_sha256:digest(JSON.parse(lines[0]).enet),pcb_enet_sha256:digest(JSON.parse(lines[1]).enet),
+    units:data.page.items.map(x=>x.component),boards:data.board.items.map(x=>x.component)};
+  return {lines,ref};
+}
+const referenceArgs=sha=>['--module-reference',sha,'U1','H2'];
+
+test('module reference matches reordered units, pins, boards and pads without promoting the candidate',()=>{
+  const {lines,ref}=referenceCase();
+  ref.units.reverse().forEach(u=>u.pins.reverse());
+  ref.boards.reverse().forEach(b=>b.pads.reverse());
+  const line=JSON.stringify(ref),sha256=digest(line);
+  const result=invoke([...lines,line,''].join('\r\n'),referenceArgs(sha256),0);
+  const baseline=invoke(lines.join('\n'),['--module','U1','H2'],0);
+  assert.deepEqual(result,{...baseline,reference:{sha256,state:'matching-observations',producer_authenticated:false}});
+});
+
+test('module reference requires exactly three lines, strict JSON and the digest of the original bytes',()=>{
+  const {lines,ref}=referenceCase(),line=JSON.stringify(ref),args=referenceArgs(digest(line));
+  for(const rows of [lines,[...lines,line+' '],[...lines,line,line]])invoke(rows.join('\n'),args,1);
+  invoke([...lines,line].join('\n'),referenceArgs('0'.repeat(64)),1);
+  const duplicate=line.replace('"kind":','"k\\u0069nd":"module-reference","kind":');
+  invoke([...lines,duplicate].join('\n'),referenceArgs(digest(duplicate)),1);
+});
+
+function rejectChanges(changes){
+  for(const change of changes){
+    const {lines,ref}=referenceCase();
+    change(ref);
+    const line=JSON.stringify(ref);
+    invoke([...lines,line].join('\n'),referenceArgs(digest(line)),1);
+  }
+}
+
+test('module reference binds context, both ENET sources and exact candidate schema even when rehashed',()=>{
+  rejectChanges([r=>r.project_id='PrivateOther',r=>r.page_id='other',r=>r.pcb_id='other',
+    r=>r.schematic_enet_sha256=r.pcb_enet_sha256,r=>r.pcb_enet_sha256=r.schematic_enet_sha256,
+    r=>r.engineering_verified=true,r=>r.extra=null,r=>r.units[0].pins[0].extra=null]);
+});
+
+test('module reference rejects partial coverage, substituted identities and pins moved between units',()=>{
+  rejectChanges([r=>r.units.pop(),r=>r.boards.pop(),r=>r.units[0].unique_id=id('H2'),
+    r=>r.boards[0].designator='U1',r=>r.units[0].subpart_name='B',
+    r=>{const [a,,b]=r.units; [a.pins,b.pins]=[b.pins,a.pins];},
+    r=>r.units[0].pins[0].name='PrivateOther',r=>r.units[0].pins[0].no_connected=false]);
+});
+
+test('module reference binds individual repeated pads, their parents and unknown versus blank nets',()=>{
+  rejectChanges([r=>r.boards[1].pads.pop(),r=>r.boards[1].pads[2].primitive_id='pad1',
+    r=>r.boards[1].pads[2].parent_id='d',r=>r.boards[1].pads[2].number='1',
+    r=>r.boards[1].pads[2].net='',r=>r.boards[1].pads[1].net=internal]);
+});
 
 test('module keeps all units, exact numbers, blank pins and repeated pad instances independent of selection order',()=>{
   const r=run(),s=r.summary;

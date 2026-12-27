@@ -249,37 +249,63 @@ function envelopeOf(input:unknown){
   return input as {receipt:unknown;enet:unknown};
 }
 
-function twoLines(text:string){
-  const rows=text.split(/\r?\n/u,4);
-  if(rows.length===3 && rows[2]==='')rows.pop();
-  if(rows.length!==2 || rows.some(row=>row.includes('\r')||Buffer.byteLength(row)>1024*1024))throw Error();
+function receiptLines(text:string,expected:number){
+  const rows=text.split(/\r?\n/u,expected+2);
+  if(rows.length===expected+1 && rows[expected]==='')rows.pop();
+  if(rows.length!==expected || rows.some(row=>row.includes('\r')||Buffer.byteLength(row)>1024*1024))throw Error();
   const sch=envelopeOf(parseStrictJson(rows[0]!)),pcb=envelopeOf(parseStrictJson(rows[1]!));
-  return {page:sch.receipt,board:pcb.receipt,schematic_enet:sch.enet,pcb_enet:pcb.enet};
+  return {pair:{page:sch.receipt,board:pcb.receipt,schematic_enet:sch.enet,pcb_enet:pcb.enet},reference:rows[2]};
+}
+
+// Only the line digest is supplied out of band. It does not authenticate the reference producer.
+function checkReference({page,board}:Joint,report:ReturnType<typeof moduleReport>,line:string,sha256:string){
+  if(createHash('sha256').update(line).digest('hex')!==sha256)throw Error();
+  const raw=parseStrictJson(line);
+  function sorted<T extends {primitive_id:string}>(items:T[]){
+    return items.sort((a,b)=>a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
+  }
+  const expected={schema_version:1,kind:'module-reference',engineering_verified:false,
+    project_id:page.context.project_id,page_id:page.context.page_id,pcb_id:board.context.pcb_id,
+    schematic_enet_sha256:report.schematic_enet_sha256,pcb_enet_sha256:report.pcb_enet_sha256,
+    units:sorted(report.components.flatMap(c=>c.units.map(u=>page.items[u.page_index]!.component))),
+    boards:sorted(report.components.map(c=>board.items[c.board_index]!.component))};
+  if(!raw||typeof raw!=='object')throw Error();
+  const ref=raw as typeof expected;
+  sorted(ref.units).forEach(u=>sorted(u.pins));
+  sorted(ref.boards).forEach(b=>sorted(b.pads));
+  if(!isDeepStrictEqual(ref,expected))throw Error();
+  return {...report,reference:{sha256,state:'matching-observations',producer_authenticated:false}};
 }
 
 async function main(){
   const lines=process.argv[2]==='--require-page-board-lines';
   const summaryOnly=lines && process.argv[3]==='--summary';
-  const moduleOnly=lines && process.argv[3]==='--module';
+  const reference=lines && process.argv[3]==='--module-reference';
+  const moduleOnly=reference || (lines && process.argv[3]==='--module');
+  const labels=process.argv.slice(reference?5:4);
   const both=lines||process.argv[2]==='--require-page-board-enets';
   const joint=both || process.argv[2]==='--compare-page-board';
   const strict=process.argv[2]==='--require-pcb-enet';
   const schematic=process.argv[2]==='--require-sch-enet';
   const paired=strict || schematic || process.argv[2]==='--compare-enet';
-  if(moduleOnly?(process.argv.length<6||process.argv.length>260):process.argv.length!==(summaryOnly?4:(paired||joint)?3:2)) throw Error();
+  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(summaryOnly?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
   let size=0;
   for await(const chunk of process.stdin){
     size+=chunk.length;
-    if(size>(lines?2*1024*1024+7:(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
+    if(size>(lines?(reference?3*1024*1024+9:2*1024*1024+7):(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
     chunks.push(chunk);
   }
   const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
-  const input=lines?twoLines(text):parseStrictJson(text);
+  const rows=lines?receiptLines(text,reference?3:2):null;
+  const input=rows?rows.pair:parseStrictJson(text);
   if(joint){
     const pair=comparePageBoard(input as Record<string,unknown>,both);
-    if(pair)console.log(JSON.stringify(moduleOnly?moduleReport(pair,process.argv.slice(4)):
-      summaryOnly?summarize(pair.result):pair.result));
+    if(!pair)return;
+    if(moduleOnly){
+      const report=moduleReport(pair,labels);
+      console.log(JSON.stringify(reference?checkReference(pair,report,rows!.reference!,process.argv[4]!):report));
+    }else console.log(JSON.stringify(summaryOnly?summarize(pair.result):pair.result));
     return;
   }
   const envelope=paired?envelopeOf(input):null;

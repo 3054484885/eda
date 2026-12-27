@@ -89,6 +89,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 多单元器件按[单元引脚回放步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#多单元原理图引脚回放)读取 bindings.unit_pins。按单元图元 ID 保留重复位号，再按 UID 核对脚号并集。分别报告直接符号来源、同文件候选模板、实例未连接标记、网名和同号多焊盘。空网不推断意图。LIMENGPC 只查本次采样时在 GitHub 搜索 `M4.1-N1-UNIT-PINS`。
 
+若已有独立保存的摘要与可定位来源，按[逐单元核对来源记录](../../../adapters/jlceda/eext-online-probe/README.md#逐单元核对来源记录)使用 `--module-reference`。分别报告来源摘要、单元引脚、焊盘和库差异。拒绝时停止对该基准下结论，禁止退回脚号并集宣称通过。注明采样是否同源，缺材料时查 M4.1-N2-MODULE-REFERENCE。保持 unit_coverage 未验证。
+
 ## 桌面历史选区
 
 有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。

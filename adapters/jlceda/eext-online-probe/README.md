@@ -66,7 +66,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'fa7b0838df3d71e137da4435dcf9bad6c1410d2df02e960732fe2b3788c33560') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '329c22d87db388b8d7b4f02f2170e009373cfef2f543dba8b4f11fa319ba54a7') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -91,6 +91,23 @@ if ($LASTEXITCODE) { throw '未取得模块结果，核对位号、板页关系�
 - `nets` 保留两侧位置，缺侧为 null。net_index 对应该侧全部非空网名按 JavaScript 默认字符串排序后的下标。inside 和 outside 每项依次给出该侧 components 键和该器件 pinInfoMap 键各自排序后的下标。均从 0 开始，保留前导零。只在对应摘要的原始输入中查找，不跨侧比较位置编号。
 
 返回 0 只表示生成了候选观察。结果限定在已导出的端点，保留 `engineering_gate=blocked`。不能据此推断完整单元集、共同修订、物理脚焊盘关系、宿主真实性或允许迁移。
+
+### 逐单元核对来源记录
+
+脚号并集相同也可能分错单元。有可追溯的来源记录及事先单独保存的摘要时，在两行私有输入后追加第三行来源 JSON。每行 UTF-8 至多 1 MiB，使用 LF 或 CRLF 分行。参数取第三行原始字节的 SHA-256 小写十六进制，排除行尾换行，保留行内空白。禁止从待测回执反推基准或在失败后重算摘要使结果通过。
+
+```powershell
+# 此摘要仅用于下述 RA6E2 封存样本
+$sha = 'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a'
+cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --module-reference $sha U1 H2 < D:\private\three-lines.jsonl"
+if ($LASTEXITCODE) { throw '来源与观察不符或输入无效，停止核对' }
+```
+
+第三行固定为 `schema_version=1`、`kind=module-reference`、`engineering_verified=false`，另含 project_id、page_id、pcb_id、schematic_enet_sha256、pcb_enet_sha256、units 和 boards。仅纳入所选位号，分别使用原理图单元和 PCB 器件的 component 结构，不含 bindings。每项保留 primitive_id、unique_id、designator。单元另含 subpart_name 和 pins（primitive_id、number、name、no_connected），PCB 器件另含 pads（primitive_id、parent_id、number、net）。数组按各层图元 ID 对齐，字段不得增删。库关联差异另看模块输出。
+
+拥有完整私有材料的开发者可在 D 盘仓库根加载项目环境并构建后，运行 `node adapters/jlceda/bench/replay-online-unit-pins.mjs --reference`。它调用 [来源回放](../bench/replay-source-closure.mjs) 的 `--module-reference` 分支，从冻结的来源定位与桌面观测生成第三行，仅在内存中传递。单独调用该分支会向标准输出写私有内容。它仅支持已复核的 RA6E2 输入，模拟浏览器也使用这次桌面采样。
+
+`reference.state=matching-observations` 只表示上述字段相符。摘要不能认证提供者，仍须独立证明期望单元集、物理映射和修订。无私有输入时只查 GitHub 上的 M4.1-N2-MODULE-REFERENCE 记录。
 
 ## 离线复核引脚、焊盘与关联库对象
 

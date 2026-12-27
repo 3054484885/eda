@@ -12,8 +12,8 @@ import {compileScopedTopologyCandidateFromClosure} from '../build/source-closure
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = value => hash(stableJson(value));
 const [run, closureFile, resolvedFile, option, pairRoot] = process.argv.slice(2);
-assert.ok(process.argv.length===5 || (process.argv.length===7 && option==='--unit-pair' && pairRoot),
-  'Expected E5 run, N1 closure and ENET resolution paths [--unit-pair run]');
+assert.ok(process.argv.length===5 || (process.argv.length===7 && ['--unit-pair','--module-reference'].includes(option) && pairRoot),
+  'Expected E5 run, N1 closure and ENET resolution paths [--unit-pair run | --module-reference run]');
 const root = path.resolve(run);
 const sources = await Promise.all([closureFile, resolvedFile, path.join(root, 'native-endpoint-readback.json')]
   .map(file => readSourceInput(path.resolve(file), 16 * 1024 * 1024)));
@@ -55,6 +55,7 @@ const record = {schema_version:1, kind:'m41-n2-blocked-replay',
   ...(check ? {page_check:{closure_id:check.closure_id, census:closure.coverage.page_census,
     tree_sha256:digest(check.tree), tree_summary:check.tree.summary, manifest_hints:check.tree.manifest_hint_discrepancies}} : {}),
   summary:current.pin_pad_net_candidates.summary, result};
+let reference;
 if(pairRoot) {
   // Pin the reference experiment independently of self-declared digests in its inputs.
   assert.equal(digest(record),'c45112510bd7508055acc0d7a2b46ebb7f1e3dfad516e9b5a3a46d3402fb964c','Expected full-page N2 replay');
@@ -72,6 +73,33 @@ if(pairRoot) {
   record.unit_pair={base_record_sha256:digest(record),paired:pair.paired,schematic_enet,pcb_enet,
     scope:pair.scope,revision_authority:pair.revision_authority,atomic_snapshot:pair.atomic_snapshot,
     producer_authenticated:pair.producer_authenticated,...checked};
+  if(option==='--module-reference'){
+    // Reuse the independently reviewed N3 replay. No browser receipt is an input.
+    assert.equal(digest(record),'fcc7dc59dfba4a81753cdea59383c858a66ee14067d5996cd16f8098ef4eae02');
+    const markers=new Map(unit_pins.parts.flatMap(u=>u.pins.map(p=>[p.primitive_id,p.no_connected])));
+    assert.equal(markers.size,checked.summary.pins);
+    const units=[],boards=[];
+    const pcb_id=checked.links[0].pcb_source.document_uuid;
+    for(const {logical_id:unique_id,designator,units:parts,pins} of result.observation.components){
+      const links=checked.links.filter(e=>e.component_id===unique_id && e.membership==='selected');
+      const parent_id=links[0].pcb_source.atom_id;
+      assert.ok(links.every(e=>e.pcb_source.document_uuid===pcb_id && e.pcb_source.atom_id===parent_id));
+      boards.push({primitive_id:parent_id,unique_id,designator,pads:links.flatMap(e=>e.pad_ids.map(primitive_id=>
+        ({primitive_id,parent_id,number:e.pin_id,net:e.raw_name})))});
+      for(const u of parts){
+        const rows=pins.filter(p=>p.primitive_id===u.primitive_id);
+        units.push({primitive_id:u.primitive_id,unique_id,designator,subpart_name:u.source_part.atom_id,
+          pins:rows.map(p=>{
+            const primitive_id=u.primitive_id+'-'+p.source.atom_id;
+            assert.ok(markers.has(primitive_id));
+            return {primitive_id,number:p.number,name:p.name,no_connected:markers.get(primitive_id)};
+          })});
+      }
+    }
+    reference={schema_version:1,kind:'module-reference',engineering_verified:false,
+      project_id:pair.paired.project_uuid,page_id:result.selection.selected_page_uuid,pcb_id,
+      schematic_enet_sha256:schematic_enet.sha256,pcb_enet_sha256:pcb_enet.sha256,units,boards};
+  }
 }
 await Promise.all(sources.map(recheckSourceInput));
-process.stdout.write(JSON.stringify({...record, record_sha256:digest(record)}) + '\n');
+process.stdout.write(JSON.stringify(reference??{...record, record_sha256:digest(record)}) + '\n');
