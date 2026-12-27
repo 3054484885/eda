@@ -392,6 +392,7 @@ export const probeOnlinePairedBoard=()=>menu('paired');
 export const probeOnlineCheckPage=()=>menu('page','local');
 export const probeOnlineSource=()=>menu('page','source');
 export const probeOnlineAttributes=()=>menu('page','attributes');
+export const probeOnlinePrivateAttributes=()=>menu('page','private-attributes');
 export const probeOnlineCheckBoard=()=>menu('paired','local');
 export const probeOnlineStagePage=()=>menu('page','stage');
 export const probeOnlineCompareBoard=()=>menu('paired','join');
@@ -520,7 +521,7 @@ async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
     try{return fail(stop(error===expired?'timeout':'invalid-export'));}catch{return stop('host-error');}
   }
 }
-async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'source'|'attributes'=false) {
+async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'source'|'attributes'|'private-attributes'=false) {
   if (active) return stop('busy');
   active = true;
   try {
@@ -530,13 +531,15 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'sourc
     if(includeEnet==='stage'||includeEnet==='join')
       return await pairMenu(host!,includeEnet,includeEnet==='join'?previous:undefined);
     let enet:string|undefined;
-    const collectAttributes=includeEnet==='attributes';
+    const privateAttributes=includeEnet==='private-attributes';
+    const collectAttributes=includeEnet==='attributes'||privateAttributes;
     const sourceMode=includeEnet==='source'||collectAttributes;
     const deadline=includeEnet==='local'||sourceMode?performance.now()+timeoutFor(mode):0;
     let document:{text:string;hash:string;attributes:AttributeSample|undefined;binding:string|undefined}|undefined;
     let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined,
       undefined,sourceMode?(text,hash,attributes,binding)=>{document={text,hash,attributes,binding};}:undefined,collectAttributes);
     if(includeEnet==='local'||sourceMode){
+      let capture:string|undefined;
       const report=(()=>{
         if(result.state==='incomplete')return result;
         if(enet===undefined)return stop('invalid-export');
@@ -545,6 +548,12 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'sourc
             if(!document||(collectAttributes&&(!document.attributes||!document.binding))) return stop('invalid-export');
             const {receipt,source}=localInput(result,enet);
             const report=sources.sourceReport(receipt,source,document.text,document.hash,false,document.attributes);
+            if(privateAttributes){
+              if(!report.attributes||report.state!=='candidate-checked'||report.engineering_gate!=='blocked')
+                return stop('invalid-export');
+              if(performance.now()>=deadline)return stop('timeout');
+              capture=sources.captureJson(receipt,enet,document.text,document.attributes!,document.binding!);
+            }
             if(performance.now()>=deadline)return stop('timeout');
             return document.binding?{...report,attribute_binding_sha256:document.binding}:report;
           }
@@ -554,6 +563,17 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'sourc
       })();
       try{
         if(typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
+        if(privateAttributes&&'attribute_binding_sha256' in report){
+          if(!capture)return stop('invalid-export');
+          const title='含私有源码、属性与网表 · 仅供本地核对 · 未放行 · '+report.attribute_binding_sha256;
+          if(performance.now()>=deadline){
+            const failure=stop('timeout');
+            host.sys_Dialog.showInformationMessage(JSON.stringify(failure),'核对未完成');
+            return failure;
+          }
+          host.sys_Dialog.showInformationMessage(capture,title);
+          return report;
+        }
         const attr='fields' in report?report.attributes:undefined;
         const title=attr?'属性图元 · 一致 '+attr.match+' · 不一致 '+attr.mismatch+
           ' · 仅源码 '+attr.source_only+' · 仅宿主 '+attr.host_only+' · 未放行':
@@ -568,8 +588,7 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'sourc
     // Only the explicit local dialog gets the original. Never return it to the caller.
     const payload=enet!==undefined && (result.state==='page-candidate'||result.state==='board-candidate')
       ? {receipt:result,enet} : result;
-    let message=JSON.stringify(payload, null, batch(mode)?0:2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')
-      .replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
+    let message=sources.dialogJson(payload,batch(mode)?0:2);
     if(result.state==='board-candidate'||result.state==='page-candidate'){
       try {
         if(new Blob([message]).size>1024*1024) result=stop('invalid-export');

@@ -1,9 +1,21 @@
 /** Narrow SCH_PAGE snapshot profile. No log reconstruction or template inheritance. */
-import {field,id,pageItems,projectReceipt,treeId} from './browser-pins.js';
+import {field,id,pageItems,projectReceipt,supportsAttributes,supportsPageInventory,treeId} from './browser-pins.js';
 import {compare,indexEnet,summarizeSide} from './browser-compare.js';
 import {parseStrictJson} from './strict-json.js';
 
 export const maxSourceBytes=2*1024*1024;
+export const maxCaptureBytes=4*1024*1024;
+export function dialogJson(payload:object,indent=0){
+  return JSON.stringify(payload,null,indent).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')
+    .replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
+}
+export function captureJson(receipt:ReturnType<typeof projectReceipt>,enet:string,source:string,
+    attributes:Row[],attribute_binding_sha256:string){
+  const message=dialogJson({schema_version:1,kind:'page-attribute-capture',receipt,enet,
+    source,attributes,attribute_binding_sha256});
+  if(new Blob([message]).size>maxCaptureBytes)throw Error();
+  return message;
+}
 export function sourceBlob(text:unknown){
   if(typeof text!=='string'||!text.length||text.length>maxSourceBytes||/\p{Cs}/u.test(text))throw Error();
   const blob=new Blob([text]);
@@ -39,7 +51,7 @@ export function attributeSample(raw:unknown){
   return rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 }
 export function attributeBinding(receipt:ReturnType<typeof projectReceipt>,source_sha256:string,rows:Row[]){
-  if(receipt.state!=='page-candidate'||receipt.extension_version!=='0.17.0')throw Error();
+  if(receipt.state!=='page-candidate'||!supportsAttributes(receipt.extension_version))throw Error();
   const raw=JSON.stringify(rows);
   if(new Blob([raw]).size>maxSourceBytes)throw Error();
   return JSON.stringify(receipt)+'\n'+source_sha256+'\n'+raw;
@@ -270,7 +282,7 @@ export function sourceReport(receipt:ReturnType<typeof projectReceipt>,enet:Retu
   if(receipt.state!=='page-candidate')throw Error();
   const comparison=compare(receipt,enet);
   const summary=summarizeSide(comparison);
-  const inventory=receipt.extension_version==='0.16.0'||receipt.extension_version==='0.17.0';
+  const inventory=supportsPageInventory(receipt.extension_version);
   const result=compareSource(text,receipt.context.page_id,receipt.items,
     'board_link' in receipt?receipt.board_link?.schematic_id:undefined,trace,inventory,
     inventory?new Set(enet.report.graph!.nets.map(n=>n.name)):undefined,sample);

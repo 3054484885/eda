@@ -32,8 +32,8 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.17.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,10);
+  assert.equal(manifest.version,'0.18.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,11);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
@@ -966,7 +966,7 @@ async function attributeCheck(fx,expected='candidate-checked'){
   assert.equal(report.common_revision,'unknown');
   return JSON.parse(fx.messages[0]).attributes;
 }
-test('only the new menu reads page attributes, twice around the parts, ignoring array order',async()=>{
+test('attribute summary reads twice around the parts, ignoring array order, without changing older menus',async()=>{
   assert.equal(manifest.headerMenus.schematic[0].menuItems[9].registerFn,'probeOnlineAttributes');
   const fx=attributeFixture();
   for(const {registerFn} of manifest.headerMenus.schematic[0].menuItems.slice(0,9))
@@ -1031,7 +1031,7 @@ test('a complete single page ending in ATTR replays only with the bound sample a
     changed.receipt.context.tab_id='changed';
     for(const bad of [check(JSON.stringify(changed)),check(line,data.replace('Secret','other')),check(line,data,'0'.repeat(64)),
       check(line,data.replace('"key":','"extra":0,"key":')),check(line,data.replace('"key":','"key":"dup","key":')),
-      check(line,data,attribute_binding_sha256,source+' '),check(line.replace('0.17.0','0.16.0'))]){
+      check(line,data,attribute_binding_sha256,source+' '),check(line.replace(manifest.version,'0.16.0'))]){
       assert.deepEqual([bad.status,bad.stdout,JSON.parse(bad.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
     }
   }
@@ -1040,6 +1040,109 @@ test('a complete single page ending in ATTR replays only with the bound sample a
     bad.host.sys_FileManager.getDocumentSource=()=>raw;
     await attributeCheck(bad,'incomplete');
   }
+});
+test('only the private menu displays the bound capture, and both CLIs reproduce the summary and traces',async()=>{
+  const entry=manifest.headerMenus.schematic[0].menuItems[10].registerFn;
+  assert.equal(entry,'probeOnlinePrivateAttributes');
+  const fx=attributeFixture(),titles=[];
+  let saves=0;
+  fx.host.sys_FileSystem.saveFile=()=>saves++;
+  fx.host.sys_Dialog.showInformationMessage=(message,title)=>{fx.messages.push(message);titles.push(title);};
+  const special='Secret<&>\u2028\u2029';
+  fx.rows.push(attribute('attr4','SecretKey',special));
+  await attributeCheck(fx);
+  const summary=fx.messages.pop(),order=fx.calls.splice(0);
+  const report=await fx.api[entry]();
+  assert.equal(JSON.stringify(report),summary);
+  assert.deepEqual(fx.calls,order);
+  assert.equal(saves,0);
+  assert.equal(fx.messages.length,1);
+  const raw=fx.messages[0], capture=JSON.parse(raw), hash=report.attribute_binding_sha256;
+  assert.doesNotMatch(raw,/[<>&\r\n\u2028\u2029]/u);
+  assert.match(hash,/^[0-9a-f]{64}$/);
+  assert.ok(titles.at(-1).includes(hash));
+  assert.deepEqual(Object.keys(capture).sort(),
+    ['attribute_binding_sha256','attributes','enet','kind','receipt','schema_version','source']);
+  assert.deepEqual([capture.schema_version,capture.kind,capture.receipt.extension_version,capture.enet,
+    capture.source,capture.attributes.at(-1).value,capture.attribute_binding_sha256],
+    [1,'page-attribute-capture',manifest.version,pcbText,pageSource,special,hash]);
+  const legacy={...capture.receipt,extension_version:'0.17.0'}, rows=JSON.stringify(capture.attributes);
+  const oldHash=createHash('sha256').update([JSON.stringify(legacy),report.source_sha256,rows].join('\n')).digest('hex');
+  for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+    const run=(input,...args)=>spawnSync(process.execPath,[cli,...args],{cwd:root,input,encoding:'utf8',windowsHide:true});
+    const mode='--require-attribute-capture';
+    const ok=run(raw,mode,hash);
+    assert.deepEqual([ok.status,ok.stdout,ok.stderr],[0,summary+'\n','']);
+    assert.equal(run(raw+'\r\n',mode,hash).stdout,ok.stdout);
+    for(const [flag,kind] of [['--trace','page-source-trace'],['--trace-pins','page-source-pin-trace']]){
+      const out=run(raw,mode,hash,flag);
+      assert.equal(out.status,0,out.stderr);
+      assert.doesNotMatch(out.stdout,privateFields);
+      const trace=JSON.parse(out.stdout);
+      assert.deepEqual([trace.kind,trace.engineering_gate,trace.attributes.host_only],[kind,'blocked',1]);
+      assert.equal((flag==='--trace'?trace.locators:trace.pin_trace).length,1);
+    }
+    const old=run([JSON.stringify({receipt:legacy,enet:pcbText}),rows,pageSource].join('\n'),
+      '--require-page-source',report.source_sha256,'--attributes',oldHash);
+    assert.equal(old.status,0,old.stderr);
+    assert.deepEqual(JSON.parse(old.stdout),{...JSON.parse(summary),extension_version:'0.17.0',attribute_binding_sha256:oldHash});
+    for(const bad of [run(raw,mode),run(raw,mode,'0'.repeat(64)),run(raw.replace('{','{"kind":"page-attribute-capture",'),mode,hash),
+      run(JSON.stringify({...capture,receipt:legacy,attribute_binding_sha256:oldHash}),mode,oldHash),
+      run(raw,mode,hash,'--bad'),run(raw+'\n'+raw,mode,hash),run(raw.slice(0,-1),mode,hash),
+      run(JSON.stringify({...capture,engineering_verified:true}),mode,hash),
+      run(JSON.stringify({...capture,attributes:[...capture.attributes,capture.attributes[0]]}),mode,hash),
+      run(JSON.stringify({...capture,attribute_binding_sha256:'0'.repeat(64)}),mode,hash),
+      run(JSON.stringify({...capture,enet:pcbText+' '}),mode,hash),
+      run(JSON.stringify({...capture,source:pageSource.replace('Secret','Other')}),mode,hash),
+      run(raw.replace('"value":"Secret"','"value":"Other"'),mode,hash,'--trace-pins')])
+      assert.deepEqual([bad.status,bad.stdout,JSON.parse(bad.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+  }
+});
+test('failed reads and over-budget escaped private captures never expose source or attributes',async()=>{
+  for(const fault of ['read','escaped']){
+    const fx=attributeFixture();
+    if(fault==='read')fx.host.sch_PrimitiveAttribute.getAll=()=>{throw Error('private detail');};
+    else{
+      // The raw rows fit the attribute budget. Escaping '<' multiplies the payload by six.
+      for(let i=0;i<7;i++)fx.rows.push(attribute('extra'+i,'Secret'+i,'<'.repeat(100000)));
+      await attributeCheck(fx);
+      const {attribute_binding_sha256}=JSON.parse(fx.messages.pop());
+      await fx.api.probeOnlinePrivatePage();
+      const attributes=fx.rows.map(a=>({id:a.getState_PrimitiveId(),key:a.getState_Key(),
+        parentId:a.getState_ParentPrimitiveId(),value:a.getState_Value()}));
+      const compact=JSON.stringify({...JSON.parse(fx.messages.pop()),schema_version:1,kind:'page-attribute-capture',
+        attributes,source:pageSource,attribute_binding_sha256});
+      assert.ok(Buffer.byteLength(compact)<4*1024*1024);
+      for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+        const bad=spawnSync(process.execPath,[cli,'--require-attribute-capture',attribute_binding_sha256],
+          {cwd:root,input:compact,encoding:'utf8',windowsHide:true});
+        assert.deepEqual([bad.status,bad.stdout,JSON.parse(bad.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+      }
+    }
+    const failure=await fx.api.probeOnlinePrivateAttributes();
+    assert.equal(failure.state,'incomplete');
+    assert.deepEqual(fx.messages,[JSON.stringify(failure)]);
+    assert.doesNotMatch(fx.messages[0],privateFields);
+  }
+});
+test('a changed tab during the private binding or a failed dialog cannot return a capture',async()=>{
+  const fx=attributeFixture();
+  let count=0;
+  fx.globals.crypto={subtle:{digest:async(...args)=>{
+    if(++count===3)fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>undefined;
+    return webcrypto.subtle.digest(...args);
+  }}};
+  const stopped=await fx.api.probeOnlinePrivateAttributes();
+  assert.equal(stopped.reason,'identity-changed');
+  assert.deepEqual(fx.messages,[JSON.stringify(stopped)]);
+  assert.doesNotMatch(fx.messages[0],privateFields);
+  const denied=attributeFixture();
+  let attempts=0;
+  denied.host.sys_Dialog.showInformationMessage=()=>{attempts++;throw Error('private detail');};
+  const result=await denied.api.probeOnlinePrivateAttributes();
+  assert.equal(attempts,1);
+  assert.equal(result.reason,'host-error');
+  assert.doesNotMatch(JSON.stringify(result),privateFields);
 });
 test('missing, unstable or invalid attribute batches never return a partial comparison',async()=>{
   for(const change of [

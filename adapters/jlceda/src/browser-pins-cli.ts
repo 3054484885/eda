@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
 import {parseFolderManifest} from './folder-manifest.js';
-import {projectReceipt,field,treeId} from './browser-pins.js';
-import {attributeBinding,attributeSample,sourceReport,maxSourceBytes} from './browser-source.js';
+import {projectReceipt,field,treeId,supportsCapture} from './browser-pins.js';
+import {attributeBinding,attributeSample,captureJson,sourceReport,maxSourceBytes,maxCaptureBytes} from './browser-source.js';
 import {indexEnet,compare,pinIndex,pcbObservations,sum,pairSide,joinSides,summarize,type Joint} from './browser-compare.js';
 
 type Receipt=ReturnType<typeof projectReceipt>;
@@ -225,9 +225,36 @@ function tracePins(text:string,items:Extract<Receipt,{state:'page-candidate'}>['
   });
 }
 
+function readCapture(text:string,expected:string){
+  const line=text.replace(/\r?\n$/u,'');
+  if(/[\r\n]/u.test(line)||Buffer.byteLength(line)>maxCaptureBytes)throw Error();
+  const data=parseStrictJson(line) as Record<string,unknown>;
+  if(!data||!isDeepStrictEqual(Object.keys(data).sort(),
+    ['attribute_binding_sha256','attributes','enet','kind','receipt','schema_version','source'])||
+    data.kind!=='page-attribute-capture'||data.schema_version!==1||data.attribute_binding_sha256!==expected||
+    typeof data.source!=='string'||!Array.isArray(data.attributes))throw Error();
+  const page=checkedReceipt(data.receipt);
+  if(!supportsCapture(page.extension_version))throw Error();
+  return {page,enet:data.enet,raw:data.source,rows:data.attributes};
+}
+
+function readSourceLines(text:string,attributes:boolean){
+  const split=text.indexOf('\n'), line=text.slice(0,split).replace(/\r$/u,'');
+  if(split<1||line.includes('\r')||Buffer.byteLength(line)>1024*1024)throw Error();
+  const {receipt,enet}=envelopeOf(parseStrictJson(line));
+  const page=checkedReceipt(receipt);
+  if(!attributes)return {page,enet,raw:text.slice(split+1),rows:undefined};
+  const end=text.indexOf('\n',split+1);
+  if(end<0)throw Error();
+  const data=text.slice(split+1,end).replace(/\r$/u,'');
+  if(data.includes('\r')||Buffer.byteLength(data)>maxSourceBytes)throw Error();
+  return {page,enet,raw:text.slice(end+1),rows:parseStrictJson(data)};
+}
+
 async function main(){
-  const source=process.argv[2]==='--require-page-source';
-  const attributes=source&&process.argv[4]==='--attributes';
+  const capture=process.argv[2]==='--require-attribute-capture';
+  const source=capture||process.argv[2]==='--require-page-source';
+  const attributes=source&&!capture&&process.argv[4]==='--attributes';
   const pinsRequested=source&&process.argv[4]==='--trace-pins';
   const trace=pinsRequested||source&&process.argv[4]==='--trace';
   if(source&&!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!))throw Error();
@@ -246,35 +273,30 @@ async function main(){
   const paired=strict || schematic || process.argv[2]==='--compare-enet';
   if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(attributes?6:trace||manifest?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
+  const limit=capture?maxCaptureBytes+2:source?maxSourceBytes+1024*1024+5+(attributes?maxSourceBytes+2:0):
+    lines?(lineCount+Number(manifest))*1024*1024+3+2*lineCount:(joint?(both?20:2):paired?10:1)*1024*1024;
   let size=0;
   for await(const chunk of process.stdin){
     size+=chunk.length;
-    if(size>(source?maxSourceBytes+1024*1024+5+(attributes?maxSourceBytes+2:0):lines?(lineCount+Number(manifest))*1024*1024+3+2*lineCount:(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
+    if(size>limit)throw Error();
     chunks.push(chunk);
   }
   const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
   if(source){
-    const split=text.indexOf('\n'), line=text.slice(0,split).replace(/\r$/u,'');
-    if(split<1||line.includes('\r')||Buffer.byteLength(line)>1024*1024)throw Error();
-    const end=attributes?text.indexOf('\n',split+1):split;
-    if(end<0)throw Error();
-    const raw=text.slice(end+1), digest=createHash('sha256').update(raw).digest('hex');
-    if(digest!==process.argv[3])throw Error();
-    const {receipt,enet}=envelopeOf(parseStrictJson(line));
-    const page=checkedReceipt(receipt);
-    if(page.state!=='page-candidate')throw Error();
-    if(attributes){
-      const data=text.slice(split+1,end).replace(/\r$/u,'');
-      if(data.includes('\r')||Buffer.byteLength(data)>maxSourceBytes)throw Error();
-      const rows=parseStrictJson(data),sample=attributeSample(rows);
+    const {page,enet,raw,rows}=capture?readCapture(text,process.argv[3]!):readSourceLines(text,attributes);
+    const digest=createHash('sha256').update(raw).digest('hex');
+    if((!capture&&digest!==process.argv[3])||page.state!=='page-candidate')throw Error();
+    let sample:ReturnType<typeof attributeSample>|undefined;
+    let binding:string|undefined;
+    if(capture||attributes){
+      sample=attributeSample(rows);
       if(!Array.isArray(rows)||rows.some(row=>Object.keys(row).length!==4))throw Error();
-      const attribute_binding_sha256=createHash('sha256').update(attributeBinding(page,digest,sample)).digest('hex');
-      if(attribute_binding_sha256!==process.argv[5])throw Error();
-      const report=sourceReport(page,readEnet(enet),raw,digest,false,sample);
-      console.log(JSON.stringify({...report,attribute_binding_sha256}));
-      return;
+      binding=createHash('sha256').update(attributeBinding(page,digest,sample)).digest('hex');
+      if(binding!==process.argv[capture?3:5]||typeof enet!=='string')throw Error();
+      // A compact reserialization must still fit the actual escaped dialog.
+      if(capture)captureJson(page,enet,raw,sample,binding);
     }
-    const report=sourceReport(page,readEnet(enet),raw,digest,trace);
+    const report={...sourceReport(page,readEnet(enet),raw,digest,trace,sample),attribute_binding_sha256:binding};
     console.log(JSON.stringify(trace?{...report,canonical_receipt_sha256:canonical(page),
       ...(pinsRequested?{kind:'page-source-pin-trace',pin_trace:tracePins(raw,page.items,report.locators!)}:{})}:report));
     return;

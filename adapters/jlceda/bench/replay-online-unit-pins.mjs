@@ -16,8 +16,8 @@ function frozen(file,sha256){
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
-const extension_sha256='4c7be7bcafb6a7f3b86881991f6bec4a4f99247a9c7d1cebc40f5335c5fb716f';
-const portable_sha256='8901555abde96a90228ed6de879a7452ca7d2e072c14d411a868ba8ad1852eac';
+const extension_sha256='d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a';
+const portable_sha256='89b360e327c0d8cf388398f34319498ebdbf0b319bad22d5b4d04fb663251ba9';
 const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
 const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
@@ -98,15 +98,16 @@ function simulatedTab(board,joint=false,project=tree,current=pcb,fixture){
   const localMenu=board?api.probeOnlineCheckBoard:api.probeOnlineCheckPage;
   return async local=>{
     const start=performance.now();
-    const result=await (local==='attributes'?api.probeOnlineAttributes:local==='source'?api.probeOnlineSource:local?localMenu:privateMenu)();
+    const result=await (local==='capture'?api.probeOnlinePrivateAttributes:
+      local==='source'?api.probeOnlineSource:local?localMenu:privateMenu)();
     const elapsed=performance.now()-start;
-    assert.equal(result.extension_version,'0.17.0');
+    assert.equal(result.extension_version,'0.18.0');
     assert.equal(lines.length,1);
-    const line=lines.pop();
-    const data=JSON.parse(line);
+    const message=lines.pop(),capture=local==='capture'?message:undefined;
+    const line=capture?JSON.stringify(result):message, data=JSON.parse(line);
     if(local){
       assert.equal(result.state,'candidate-checked',result.reason);
-      if(local==='source'||local==='attributes')assert.equal(result.kind,'page-source-summary');
+      if(local==='source'||capture)assert.equal(result.kind,'page-source-summary');
       else assert.equal(result.side,board?'pcb':'page');
       assert.equal(result.engineering_verified,false);
       assert.equal(result.common_revision,'unknown');
@@ -119,7 +120,7 @@ function simulatedTab(board,joint=false,project=tree,current=pcb,fixture){
       assert.equal(result.state,board?'board-candidate':'page-candidate',result.reason);
       assert.ok(data.enet===(board?pair.pcb_raw:sch.raw_enet));
     }
-    return {line,elapsed};
+    return {line,elapsed,capture};
   };
 }
 const portable=fileURLToPath(new URL('distributions/eda-online-check.mjs',root));
@@ -205,21 +206,39 @@ async function replayAttributes(){
   for(const text of [pageSource,active]){
     let calls=0;
     const tab=simulatedTab(false,false,tree,pcb,{text,api:{getAll:()=>++calls%2?getters:getters.toReversed()}});
-    const envelope=(await tab(false)).line;
-    const {line}=await tab('attributes');
+    const {line,capture}=await tab('capture');
     assert.equal(calls,2);
+    const packet=JSON.parse(capture);
+    assert.ok(packet.source===text&&packet.enet===sch.raw_enet&&packet.attributes.length===625);
+    const envelope=JSON.stringify({receipt:packet.receipt,enet:packet.enet});
     const {attributes:a,attribute_binding_sha256:binding,source_sha256:sha,engineering_gate}=JSON.parse(line);
     const disk=text===pageSource;
     assert.deepEqual([sha,engineering_gate,a.match,a.mismatch,a.source_only,a.host_only],
       [disk?source_sha256:active_sha256,'blocked',disk?624:625,disk?1:0,0,0]);
     assert.deepEqual(a.sample,disk?[{source_line:2679,source_value:'empty',host_value:'null_value',
       same_parent:true,same_key:true,same_value:false}]:[]);
+    let traceBytes;
     for(const cli of [standard,portable]){
       const out=spawnSync(process.execPath,[cli,'--require-page-source',sha,'--attributes',binding],
         {input:envelope+'\n'+JSON.stringify(rows)+'\n'+text,encoding:'utf8',windowsHide:true});
       assert.deepEqual([out.status,out.stdout,out.stderr],[0,line+'\n','']);
+      const run=(...args)=>execFileSync(process.execPath,[cli,'--require-attribute-capture',binding,...args],
+        {input:capture,encoding:'utf8',windowsHide:true});
+      assert.ok(run()===out.stdout);
+      const traced=run('--trace-pins');
+      traceBytes??=traced;
+      assert.ok(traced===traceBytes);
+      const {pin_trace:pins,locators,attributes,engineering_gate}=JSON.parse(traced);
+      assert.deepEqual(attributes,a);
+      assert.equal(engineering_gate,'blocked');
+      assert.deepEqual([locators.length,pins.flatMap(g=>g.pins).length],[38,173]);
+      const selected=locators.filter((_,i)=>['U1','H2'].includes(packet.receipt.items[i].component.designator));
+      assert.deepEqual([selected.length,selected.filter(r=>r.footprint.attr_line===null).length,
+        selected.filter(r=>r.symbol.attr_line===null).length],[5,5,4]);
+      if(!disk)assert.ok(pins.every(row=>row.source==='unresolved'));
     }
-    cases.push({sha,binding,attributes:a});
+    cases.push({sha,binding,attributes:a,capture_bytes:Buffer.byteLength(capture),
+      trace_sha256:createHash('sha256').update(traceBytes).digest('hex')});
   }
   console.log(JSON.stringify({kind:'m41-attribute-replay',extension_sha256,portable_sha256,probe_sha256,
     simulated_getters:true,online_host_tested:false,engineering_verified:false,cases}));
@@ -287,7 +306,7 @@ assert.equal(previous_fixture_sha256,'27280262b007d6fe9c207ea655a84a51844eb394b4
 const compact=check(left,right,portable,'--summary');
 assert.equal(compact.status,0);
 const brief=JSON.parse(compact.stdout);
-for(const version of ['0.13.0','0.14.0','0.15.0','0.16.0']){
+for(const version of ['0.13.0','0.14.0','0.15.0','0.16.0','0.17.0']){
   const last=check(legacy(left,version),legacy(right,version),portable);
   assert.equal(last.status,0);
   assert.deepEqual({...JSON.parse(last.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
