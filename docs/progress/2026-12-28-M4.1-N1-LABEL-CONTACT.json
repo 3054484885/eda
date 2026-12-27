@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "status": "blocked",
+  "phase_id": "M4.1-N1-LABEL-CONTACT",
+  "title": "按原理图符号类型和实际触点区分网络标识与隐藏文字",
+  "scope": "A1.4。实现 4e54ed099b6d08827387ddb26bfa9da466884821，基线 2c2942f6c345d30c953c73214849d9673ee764ff。仅限两次既有桌面 E5 捕获中的三个绑定原理图页，几何只查各自活动页。",
+  "work_completed": [
+    "增加 --label-contacts。按文件、页、实例、唯一符号元数据、PART 和 PIN 定位。每页分别统计网络标识、端口、复用块和未知类型。仅在实例缺少 Symbol 属性时保留 Device 引用候选。",
+    "复用 C++20 端点与线段观察，按同页 WIRE 汇合标识与普通器件脚，核对实例 Global Net Name、Name、同符号器件字段、线组声明和 ENET 指针。保留各自原文、来源和未匹配项，不采用取整试验。",
+    "hidden_eda 直接核对三页符号与活动页接触。hidden_scope_qa 编写四项隔离和分类测试。Root 集成代码、补充跨组反例、更新查询指引和交接记录。"
+  ],
+  "problems": [
+    "RA6E2 标识 e2889 的器件全局名在第 2631 行为 +5V。实例第 3026、3028 行为 3V3，第 3373 行线段属于 e2979，网名在第 3727 行为 3V3。另有六个 VCC 与 3V3 差异。",
+    "OpenBattery 64 个标识的实例 Name 和全局名均显式为 null。器件缺全局名。e574 的两个实例字段见第 3284、3285 行，器件 Name 第 2833 行与 e101 第 4774 行同为 +3V3。"
+  ],
+  "solutions": [
+    "不以模板覆盖实例空值。多组接触的脚保留各组几何，比较记 unknown。同一组两个标识分别留痕，按普通脚 ID 去重统计。",
+    "直接和器件画布两种来源共用页面、组、线段和重复端点检查。按实例和库脚的行号及文档 UUID 再核对。超过 2048 个组件、200000 个展开原子或 200000 对比较时报错。"
+  ],
+  "validation": [
+    "RA6E2 页面 SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05、a0c0f029a0d715c8d7082b00fc71b49842cc8b2e27e7ae2a007eacb8809298f9，ENET 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。第一页 38 个普通实例、33 个标识、一张图纸，第二页仅图纸。206 个实例脚 display 为真，包含 8 个普通实例的 63 个器件候选脚。",
+    "RA6E2 标识触及 32 个隐藏文字组，GND 21、3V3 7、+5V 4。e1662 触及第 3299、3300 行，e1685 触及第 3303 行，共属 e2273。实例全局名 7 相同、13 显式 null、13 缺失。器件全局名 26 相同、7 不同。",
+    "OpenBattery 页面 3c0dd7165544de967bb3cc8cdd5d0c850b8140ad61847fbc54d9822f2f139297，ENET 5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77。61 个普通实例、64 个标识，共 312 个实例脚 display 为真。64 个隐藏文字组中 GND 42、+3V3 17、VBUS 3、+5V 2。器件 Name 与组名 64 项相同。",
+    "内核 da9750f7168f39dd74a52687ffa4bea3e9ab03e3e09c36985572b4f581c028c4。两次回放 stdout 含 LF 逐字节相同。RA6E2 644178 字节 16fa7e668f8cfd8646e030860e1a5ed86dca3a9d078000f6eb05950e9bf364f7。OpenBattery 1076941 字节 b48b44de3b1b89f3398144fb30781188b7fc89a5dc0b6adcd92c59b1f74ba3fe。"
+  ],
+  "remaining_limits": [
+    "两页标识命中组恰好与隐藏文字组重合。只说明此样本的文字和位置。三页均未观察到类型 17 或 19，层次和隐藏网络仍未知。无电气导通、共同修订或全设计覆盖结论。"
+  ],
+  "research_basis": [
+    "E06 依照 DocEDA 将文本、图元、脚、几何和拓扑分层核对。符号类型与显示字段依据 D 盘 easyeda-format 中文格式说明 SYMBOL/meta.md 和 pin.md。未评估模型准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md"
+  ],
+  "evidence_refs": [
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "adapters/jlceda/src/source-labels.ts",
+    "adapters/jlceda/src/page-wire-claims.ts",
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/test/source-labels.test.mjs",
+    "docs/progress/2026-12-27-M4.1-N1-WIRE-CLAIMS.json",
+    ".runtime/m41-label-contacts-final.json"
+  ],
+  "next_goals": [
+    "独立复核同组端点的原始指针、去重与未定位数量，重跑 A1 判定并保留阻断。"
+  ]
+}
