@@ -39,7 +39,7 @@
     "E06 借鉴 DocEDA 的分层表示。以独立清单声明对照两份回执，合成相同缺页和跨板多页反例检验误判。无模型运行或论文准确率主张。"
   ],
   "next_goals": [
-    "核实两张页源码的 SCH_PAGE.META.schematic 与清单父项，继续追踪宿主设备来源查找失败。在线宿主可访问后，在授权测试工程核对导入和跨页回读。仅查结论的异机在 GitHub 按阶段 ID 检索。"
+    "页归属补核见同日 N1-NATIVE-PAGES。继续追踪宿主设备来源查找失败。在线宿主可访问后，在授权测试工程核对导入和跨页回读。仅查结论的异机在 GitHub 按阶段 ID 检索。"
   ],
   "evidence_refs": [
     ".agents/skills/jlceda-check-bindings/SKILL.md",

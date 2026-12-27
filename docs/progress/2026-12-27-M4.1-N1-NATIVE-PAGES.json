@@ -30,7 +30,9 @@
     "scripts/run-scoped-host-export.ps1 采用 -ArchiveOnly -CapturePageSource -CaptureEnet。两次 -PreflightOnly 均无并发宿主，以各自预检的 -ExpectedCaptureProjectUuid 执行。scripts/audit_jlceda_archive_body.py 对两份归档分别运行 --receipt --enet --manifest 与 --receipt --live-page --disk-page。",
     "Schematic2/P1 监督回执 SHA-256 0f495b878c2114e1a038aa74fcb323420c8889a7241ff220c78b5a2a9cfcc136，归档 7db81e9004f31ece0366333096d00054dc7d07067315f8e5b048c872c3e2b17a，ENET f30547a5b4df6c14203378274cf85dc1bebb84046438be044809c285c7814be2，归档审计 08b3b222ae444471fa4b79f4ec39179e8bbeb161a6325ce71eab022c6dedead4。",
     "Schematic1/P1 监督回执 SHA-256 50725c1dd56987eedc3eca9da9d7af821baa329eaa1bffa125eb75a4ff078b11，归档 dc3f39716aea8a9c904e21c24072c31f5efdcb5858a5a14debb359894a6c360c，ENET 640897d091bc549fc7f4f699d49cb438bfb172c7e3af0205d15d5ab59442d2db，归档审计 fd7891a17839046ab36149e3325588e99ef558b7e54d893f7c323de867b41293。",
-    "逐件核验两份 21 文件副本与原件及采集清单相符后，清理本次两个私有目录中的输入副本、宿主示例、临时配置与会话缓存等 383 文件共 240507606 字节。保留 40 个私有取证文件共 12851155 字节。未上传原件、现场数据和日志。"
+    "逐件核验两份 21 文件副本与原件及采集清单相符后，清理本次两个私有目录中的输入副本、宿主示例、临时配置与会话缓存等 383 文件共 240507606 字节。保留 40 个私有取证文件共 12851155 字节。未上传原件、现场数据和日志。",
+    "补核页归属。按 DOCHEAD 分段，以 SCH_PAGE.uuid 对照 profile.sheets 的键，再逐一比对唯一 META 的 title 和 schematic 与清单 title 和 schematic_uuid。Schematic1 的磁盘头与 META 在第 2648、2737 行，Schematic2 在第 33、34 行。两次归档的 EPRU 中分别为第 4439、4529 行和第 5773、5774 行，均匹配。两次活动页第 1 行页 ID 匹配，但该段均无 META，无法从活动页正文独立确认父项。",
+    "对两次日志中相同的 9 个标识做区分大小写的原始字节查找。21 个源文件中，6 项在普通页和四份 PCB 中均出现，1 项仅见于仿真页，其余 2 项未命中。两份归档的 EPRU 均命中同样的 7 项，各出现一次。两份 project2.json 和两份 ENET 均未直接命中这 9 项。标识文本出现次数不能证明器件实际装配或解释宿主查找失败。"
   ],
   "remaining_limits": [
     "仅证明在两个固定活动上下文取得不同的 ENET。enet_page_scope=unknown，atomic_snapshot=false，revision_authority=unknown，engineering_verified=false。不能据此签核分板连接、仿真、物理映射或 DRC。"
@@ -39,7 +41,7 @@
     "E06 参照 DocEDA 的分层表示，将文件、页、导出及器件端点分开比较。现场实验仅检验固定输入的一致性，未复现论文模型。"
   ],
   "next_goals": [
-    "以独立清单核对两份在线回执的共同漏页。跟踪设备来源路径告警和日志中仍未定位的标识。继续查找 U1/H2 直接封装、独立脚焊盘映射及跨文件修订见证。"
+    "追查尚未定位的两项标识及组件路径告警，继续查找 U1/H2 直接封装、独立脚焊盘映射及跨文件修订见证。"
   ],
   "evidence_refs": [
     "scripts/run-scoped-host-export.ps1",
