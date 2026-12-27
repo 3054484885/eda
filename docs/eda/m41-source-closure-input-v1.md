@@ -155,6 +155,30 @@ $record.result.status
 - 新回放从同一次只读捕获核对宿主工程树，重新生成 N1，并按规范化闭包 ID 比对。适配器要求调用方传入重新计算的 ID。独立性依赖这个读取过程，单独传递字符串没有来源认证作用。仅两份已登记文件摘要完全匹配的历史输入走原有受阻回放。新输入删除普查字段后无法按旧记录回放。
 - 本次预期 `blocked`。CLI 退出成功只表示完成核对。原件、完整 JSON 和运行日志留在 D 盘。换机按 GitHub 中的阶段编号和文件摘要查询，无须复制构建目录。
 
+### 核对同板多单元与 PCB 身份
+
+在上面的捕获与构建环境中，用 `observed-v2-pcb` 生成独立的来源记录。它按原始属性检查所选的每个逻辑器件，保留旧 `observed-v2` 供历史复算。不要将旧记录、当前记录和模块参考实验的参数混用。
+
+```powershell
+$pcbInput = "$pwd/.runtime/m41-pcb-identity-n1.json"
+if (!(Test-Path -LiteralPath $pcbInput)) {
+    node adapters/jlceda/build/source-closure-input-cli.js --manifest "$reader/input/project/RA6E2.eprj3" `
+        --project-uuid $hostInfo.project_uuid --board $hostInfo.board_uuid --page $hostInfo.page_uuid `
+        --enet "$reader/project-netlist.enet" --enet-profile observed-v2-pcb --unique-id gge42 --unique-id gge7 --output $pcbInput
+    if ($LASTEXITCODE) { throw '同板身份核对失败' }
+}
+$raw = node adapters/jlceda/bench/replay-source-closure.mjs $run $pcbInput .runtime/real-enet-candidate-persistence/resolve.json
+if ($LASTEXITCODE) { throw '同板身份回放不一致' }
+$record = $raw | ConvertFrom-Json
+$record.pcb_identity.groups
+$record.result.blockers | Group-Object code | Select-Object Count, Name
+```
+
+1. 先核对活动页和完整分件集合。在同板全部已绑定页面和唯一 PCB 上，原始 UID 与位号声明指向的实例集合必须完全一致，重复声明和冲突都保留。核对 PCB 的 META 板号、标题、父级与清单。其他板、仿真和未分板文件不能提供佐证。
+2. 直接 Device、两份文件内各自唯一的 DEVICE/META、导出身份和 PCB 封装必须一致。显式 Symbol 和 Footprint 参与核对，缺失的原理图直接属性仍缺失。PCB 与 ENET 任一报告通道时要求两者文字一致。通道不能单独确定单元集合。
+3. 逐个逻辑器件核对全部引脚、唯一编号焊盘、PAD_NET 局部引用和非空原始网名。每个成功的 `schematic-pcb` 关系只到 `identity-candidate`，保留两侧行号、摘要、ENET 指针和 matches。该证据没有独立验证物理脚位或工程修订。原有 correspondence 普查仍按单实例统计。
+4. N2 从 E5 重算同一版本闭包并核对 ID，再按导出指针在原生回读中逐条注销已匹配的记录。该固定样本须恰有 69 个不同指针，U1 四单元 49 脚，H2 一个单元 20 脚。实际网表、焊盘和定位都参与比较。N1 剩余 16 项阻断，N2 另有一条阻断说明，候选为空。N2 文件摘要按 UTF-8 正文去末尾换行计算，私有文件不随交接上传。
+
 ### 复测一次完整回放
 
 在 D 盘开发树根目录按上节加载环境、编译并确认原件可用。以下命令只输出耗时，需持有同一组私有文件。在 PWAY 上前后使用同一版本的 Node 和 Python，停止并行测试。每次启动一个新进程，计时覆盖启动、来源读盘、两次生命周期核对、候选判定和标准输出收集。计时后核对冻结正文，任一差异均中止。两次预热仅排除系统首次读入的影响，不能视为硬件冷启动结果。

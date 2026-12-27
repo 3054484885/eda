@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "phase_id": "M4.1-N2-PCB-REPLAY",
+  "title": "按原生选区回读重算同板声明与模块边界",
+  "scope": "A1.5。实现 16f650502394a4da25445b4d613c9aaa95cf406a。固定 RA6E2 回放，使用同批 N1 闭包、E5 历史捕获和独立 ENET 解析记录。",
+  "work_completed": [
+    "新模式以 same-board-declarations-v1 标识，按宿主树、来源文件、活动板页和 ENET 重建 N1。重算 ID 必须与输入相同。仅处理 blocked、emitted-only 状态。",
+    "N2 按每个导出指针逐项核对原生选区的逻辑件、单元、脚号、网名、符号脚、焊盘和 PAD_NET 定位。重复、漏项、错误指针或不同定位均不接受。保存两组关系的规范摘要。"
+  ],
+  "problems": [
+    "新增关系会改变闭包 ID。若误用原有配置重算，将因版本不符而失败。相同总数无法排除导出指针被复用。"
+  ],
+  "solutions": [
+    "保留历史配置及已登记回放。新版从未修改的来源重新生成，按完整闭包 ID 检查。删除页面普查或修改焊盘证据并重算自身摘要均不能通过独立重放。按每次命中删除内存表对应键，最终要求没有多余指针。"
+  ],
+  "validation": [
+    "N1 文件 a178d9bd90ccfb81e71b6f7fa72d23396d243d3a25d8f1004f19c73b664d200c。独立解析 f0a5959dcbcf2ca1a7f02ed1d39c68945f4d50cda4e66fb3613890392e608c19，原生回读 8f1d2641ed11ce07b6c451864fa715de197fd88cb426b279cc3bed9b1c63d2e8。",
+    "工程清单摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。投影摘要 54f2bd801c0360b79724329747f6283614b53bb7baf1913c7b94ca0d15b25c15，拓扑摘要 feca08492948644edb35f021395afa6e58aef91148e07efb287161a52cf5907f。",
+    "两条 schematic-pcb 关系摘要 1410e0812640265ae939555d84c7a670867c54b4edac3e3c004d579c201873cb。N2 正文规范摘要 02b3519ba9c374230c555eb1f6009b51793b925435a798488507c4c55833d184。连续两次 UTF-8 正文去尾换行相同，194315 字节，SHA-256 6b2bb0fa1d37d5e27a3d325315b194b88004ebae1643413f6313e2431881224d。",
+    "旧 N2 再次运行与封存文件相同，SHA-256 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230。新旧 observation、topology、summary 深比较一致。5 个单元、69 个选中脚、8 条内部网、32 条边界网、83 个外部端点。未定位项仍为 gge23 的 1 脚。",
+    "新文件均以独占创建方式写入独立私有路径，保留旧文件。未写知识库对象或记录。"
+  ],
+  "remaining_limits": [
+    "结果 candidate=null，16 项来源阻断和一条适配器说明。69 项声明相同来自同一历史快照，不能证明独立物理映射。未把新版本输入传给只接受已登记旧摘要的联合回放或私有存储工具。"
+  ],
+  "research_basis": [
+    "E06 固定样本的逐脚逐网回放。沿用 DocEDA 分层关联思路。未测量需求变化泛化、AI 准确率或速度提升。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-28-M4.1-N1-PCB-IDENTITY.json",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    ".runtime/m41-pcb-identity-n1.json",
+    ".runtime/m41-pcb-identity-n2.json",
+    ".runtime/m41-pages-n2.json"
+  ],
+  "next_goals": [
+    "独立逐字段复核新版闭包和原生回读，确认来源、选区、阻断、未定位和反例。"
+  ]
+}
