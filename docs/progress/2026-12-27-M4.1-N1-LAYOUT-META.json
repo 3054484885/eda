@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LAYOUT-META",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "追溯四份 PCB 中缺少直接封装声明的 28 条焊盘记录",
+  "scope": "基于 68a5ba4027210261c27402e1f451fd4423a4d730 复核 RA6E2，限定于 N1 来源与跨文件声明，保留 A1.4 阻断。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md"
+  ],
+  "work_completed": [
+    "对每个 PCB 实例分别查内嵌属性和同父 ATTR。对两处都无 Footprint 的实例，逐个追溯同文件 Device、唯一 DEVICE META、封装文档、焊盘和 PAD_NET。核对文件摘要及全部 10 个缺项。",
+    "按 N1 退出要求回看六项准入。条件 1 缺共同修订。条件 2 仅有此前 69 个选中脚、8 条内部网和 32 条边界网的导出证据。条件 3 缺 U1/H2 直接定位、C1 身份、物理映射和全工程覆盖。条件 4 保留空值及未知。条件 5 本次只读原件并排他新建私有摘要。条件 6 尚有未处理的阻断。历史复核范围见 N3-UNIT-CROSSCHECK。"
+  ],
+  "problems": [
+    "布局对照中 PCB2、PCB3 各 3 项，PCB1、PCB1_1 各 11 项缺少模板直连证据。需要区分实例未声明、同文件里无模板和焊盘编号冲突。"
+  ],
+  "solutions": [
+    "10 个实例均缺直接声明，均能从同文件器件元数据找到候选模板。逐个对照编号原文与局部 ID 的多重集合，28 条均相符且各有具名声明。按位号对照四份板的 UID、Device、元数据封装 UUID、焊盘数据摘要与声明网名均相同。按文件分别计数，共享模板的 LED1 和 LED2 各自计入实例。",
+    "保持 --layouts 的严格列为 unknown。间接定位只解释缺口来源，未确认宿主继承规则，未改写实例或板归属。"
+  ],
+  "validation": [
+    "核验四份文件的 SHA-256 与 LAYOUTS 私有清单相符。下列行号从 1 计。H4 在 PCB2、PCB3、PCB1、PCB1_1 的实例行依次为 2860、3037、5703、5417，后续三行分别为 PAD_NET。前两份 DEVICE META 为 2517，后两份为 3351。四份封装头均为 1411，模板焊盘 1540–1542。",
+    "PCB1、PCB1_1 的 H1 实例在 5648、5362，随后四行是 PAD_NET。两份 META 为 3353，封装头为 1552，模板焊盘 1682–1685。LED1 两份实例为 5719、5433，LED2 为 5724、5438，实例后各两行为 PAD_NET。两位号 META 分别在 3357 和 3355，共用封装头 1749 和焊盘 1911–1912。",
+    "主代理在内存独立解析原始文件，复查记录摘要 d76fcbd1ec359deb68b5a9f7de75a1dd0652bf414c8a897f40a802e8ecd9658a。仅保留这一份私有定位摘要，未生成工程副本、编译文件或安装缓存。本节点无行为变更，未重复运行全套测试。前一节点已由 GitHub API 核对远端分支与全部 8 个文件，查询时无 Actions 运行。",
+    "EDA 代理的四板独立只读核查确认每份 175 条原始声明相符，指出两份未归属板 H2、H3、X1、X2 的模板字段差异仍需保留。28 条间接关联的计数与断言由主代理复算。AI 核查不代表人工签核。"
+  ],
+  "remaining_limits": [
+    "同文件候选模板不能消除实例直接声明缺失。不同板可能复用同一来源，不能作为独立厂商证据。未运行新宿主、在线安装、目标迁移、仿真或 DRC。"
+  ],
+  "research_basis": [
+    "E06 延续 DocEDA 的分层表示思路，分开保存实例、元数据、焊盘模板和网名来源，不涉及模型复现或准确率评估。"
+  ],
+  "next_goals": [
+    "优先补取来源工程跨页、跨板与 ENET 的同修订见证、实际生效的实例封装及独立厂商脚焊盘依据。保留 C1 身份和全工程覆盖疑点，取得新增证据后复算 N1 至 N3。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N1-LAYOUTS.json",
+    "docs/progress/2026-12-27-M4.1-N1-H4-FOOTPRINT.json",
+    "docs/progress/2026-12-27-M4.1-N3-UNIT-CROSSCHECK.json",
+    "adapters/jlceda/src/source-layouts.ts",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    ".runtime/m41-layouts-audit.json",
+    ".runtime/m41-layout-missing-audit.json"
+  ]
+}
