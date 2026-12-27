@@ -199,4 +199,49 @@ if ($LASTEXITCODE) { throw '扩展模拟回放失败' }
 
 `--unit-pair` 限定本次 RA6E2 样本。核对既有全页派生正文摘要、保存清单、捕获身份及宿主原始回执摘要后，按单元图元 ID、UID 和脚号逐项消费。同号焊盘全部保留。152 个网络端点对应 154 条同号焊盘关联，另有 21 脚在所选拓扑之外。C1 的 1 脚保留仅导出状态，原始 Device 为空。旧入口与原阻断不变。CLI 成功只说明回放一致。
 
-最后一项读取已发布的 0.11.0 包，用桌面观测值模拟网页宿主、工程树和板页环境。它检查两条回执及其拒绝路径。真实网页安装、长文本复制、账号权限、同修订和物理映射仍须另外取证。
+最后一项读取已发布的 0.12.0 包，用桌面观测值模拟网页宿主、工程树和板页环境。它检查两条回执及其拒绝路径。真实网页安装、长文本复制、账号权限、同修订和物理映射仍须另外取证。
+
+## 按记录回读封存模块
+
+LIMENGPC 或其他代理只需结论时，在 GitHub 的 `docs/progress` 查询 `M4.1-N2-REPLAY-STORE`。无需下载工程、运行时和知识库。公开仓库可单独运行拒绝测试。下面的第二条 Python 命令需要已有的 D 盘私有库，在无配置 PowerShell 中从开发树根目录执行。
+
+```powershell
+. .\scripts\project-env.ps1
+python -m unittest discover -s tests -p test_module_replay_store.py -v
+if ($LASTEXITCODE) { throw '拒绝测试失败' }
+$store = 'D:/eda agent/knowledge'
+$id = '9c4141167d4083ad4e70a5b36069d94eface9adae9aafeb988ffca554d811cc3'
+if (!(Test-Path -LiteralPath "$store/records/$id.json" -PathType Leaf)) { throw '缺少私有记录' }
+python scripts/module_replay_store.py --root $store resolve --record $id
+if ($LASTEXITCODE) { throw '不能确认记录与当前来源一致' }
+```
+
+默认只打印摘要。该记录对应 U1 与 H2 的 5 个单元、69 脚和 152 个网络端点。核对 `state=blocked`、`candidate=null`、`scope=emitted-only` 与 18 条阻断提示。原网表候选仍在上游，工程修订未知，物理映射未验证。新记录沿 E5 回读、原候选、规范化报告追溯至原始 ENET。记录类型为 `pipeline-run`，不进入检索。
+
+只有需要原文时才添加 `--emit replay` 或 `--emit reference`。两者各返回一行带 LF 的私有字节，后者可作为[逐单元核对](../../adapters/jlceda/eext-online-probe/README.md#逐单元核对来源记录)的第三行。第一行摘要计入 LF，基准摘要去掉最后一个 LF。不要经 PowerShell 文本管道转换或将原文写入公开日志。
+
+**仅封存同一份历史样本。** 已有记录时优先直接回读。要复核生成过程，先按上节构建适配器并准备已核对的原件与私有父记录。下面用子进程按字节传递基准，重复封存应返回相同记录 ID。脚本拒绝其他样本、字节差异和已被取代的来源。
+
+```powershell
+@'
+import json, subprocess, sys
+args = ['node', 'adapters/jlceda/bench/replay-source-closure.mjs',
+        '.runtime/e5-owned-lineage-d2368d65fb6c', '.runtime/m41-pages-n1.json',
+        '.runtime/real-enet-candidate-persistence/resolve.json', '--module-reference',
+        '.runtime/m41-unit-pins-live']
+ref = subprocess.run(args, capture_output=True, check=True).stdout
+cli = [sys.executable, 'scripts/module_replay_store.py', '--root', sys.argv[1]]
+result = subprocess.run(cli + ['freeze', '--replay', '.runtime/m41-n2-crosscheck.json'],
+                        input=ref, capture_output=True, check=True)
+if json.loads(result.stdout)['record_id'] != sys.argv[2]:
+    raise SystemExit('unexpected record')
+raw = subprocess.run(cli + ['resolve', '--record', sys.argv[2], '--emit', 'reference'],
+                     capture_output=True, check=True).stdout
+if raw != ref:
+    raise SystemExit('reference mismatch')
+print('same bytes, blocked')
+'@ | python - $store $id
+if ($LASTEXITCODE) { throw '封存或回读核对失败' }
+```
+
+恢复私有备份后按[恢复说明](../development/m41-recovery-and-cleanup.md)重建索引并检查资料库，再按 ID 读取。只恢复这五条记录可以回读派生结果。重新计算仍需完整来源目录与宿主回执。基准和扩展模拟共用桌面采样，不能据此认定真实在线工程也已通过。

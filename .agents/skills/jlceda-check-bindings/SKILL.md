@@ -91,6 +91,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 若已有独立保存的摘要与可定位来源，按[逐单元核对来源记录](../../../adapters/jlceda/eext-online-probe/README.md#逐单元核对来源记录)使用 `--module-reference`。分别报告来源摘要、单元引脚、焊盘和库差异。拒绝时停止对该基准下结论，禁止退回脚号并集宣称通过。注明采样是否同源，缺材料时查 M4.1-N2-MODULE-REFERENCE。保持 unit_coverage 未验证。
 
+已有私有封存记录时，先[按记录回读封存模块](../../../docs/eda/m41-source-closure-input-v1.md#按记录回读封存模块)。默认只查摘要，核对上游候选、E5 回读与阻断项。来源被取代或字节不符时停止。只查看结论时在 GitHub 查询 M4.1-N2-REPLAY-STORE，无需同步原件。
+
 ## 桌面历史选区
 
 有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。
