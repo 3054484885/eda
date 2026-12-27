@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
 import {projectReceipt,field} from './browser-pins.js';
+import {sourceReport,maxSourceBytes} from './browser-source.js';
 import {indexEnet,compare,pinIndex,pcbObservations,sum,pairSide,joinSides,summarize,type Joint} from './browser-compare.js';
 
 type Receipt=ReturnType<typeof projectReceipt>;
@@ -135,6 +136,8 @@ function checkReference({page,board}:Joint,report:ReturnType<typeof moduleReport
 }
 
 async function main(){
+  const source=process.argv[2]==='--require-page-source';
+  if(source&&(process.argv.length!==4||!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!)))throw Error();
   const lines=process.argv[2]==='--require-page-board-lines';
   const summaryOnly=lines && process.argv[3]==='--summary';
   const reference=lines && process.argv[3]==='--module-reference';
@@ -145,15 +148,24 @@ async function main(){
   const strict=process.argv[2]==='--require-pcb-enet';
   const schematic=process.argv[2]==='--require-sch-enet';
   const paired=strict || schematic || process.argv[2]==='--compare-enet';
-  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(summaryOnly?4:(paired||joint)?3:2)) throw Error();
+  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
   let size=0;
   for await(const chunk of process.stdin){
     size+=chunk.length;
-    if(size>(lines?(reference?3*1024*1024+9:2*1024*1024+7):(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
+    if(size>(source?maxSourceBytes+1024*1024+5:lines?(reference?3*1024*1024+9:2*1024*1024+7):(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
     chunks.push(chunk);
   }
   const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
+  if(source){
+    const split=text.indexOf('\n'), line=text.slice(0,split).replace(/\r$/u,'');
+    if(split<1||line.includes('\r')||Buffer.byteLength(line)>1024*1024)throw Error();
+    const raw=text.slice(split+1), digest=createHash('sha256').update(raw).digest('hex');
+    if(digest!==process.argv[3])throw Error();
+    const {receipt,enet}=envelopeOf(parseStrictJson(line));
+    console.log(JSON.stringify(sourceReport(checkedReceipt(receipt),readEnet(enet),raw,digest)));
+    return;
+  }
   const rows=lines?receiptLines(text,reference?3:2):null;
   const input=rows?rows.pair:parseStrictJson(text);
   if(joint){

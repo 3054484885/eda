@@ -21,7 +21,7 @@ try {
     '--strict','--noEmit','--skipLibCheck','--typeRoots',join(here,'../node_modules/@types'),entry]);
   const compiled=ts.transpileModule(await readFile(entry,'utf8'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,newLine:ts.NewLineKind.LineFeed}}).outputText;
-  const contract=sharedChecks()+"const shared=lookup('./browser-pins.js'), checks=lookup('./browser-compare.js');\n";
+  const contract=sharedChecks()+"const shared=lookup('./browser-pins.js'), checks=lookup('./browser-compare.js'), sources=lookup('./browser-source.js');\n";
   if (/\brequire\s*\(|\bprocess\.|node:|\bBuffer\b|\beval\s*\(|\bFunction\s*\(/u.test(compiled+'\n'+contract))
     throw Error('Browser bundle requires an unsupported primitive');
   const wrap = body => '(function () {\nvar exports = {};\n'+body+'\nreturn exports;\n})();\n';

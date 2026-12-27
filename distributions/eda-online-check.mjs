@@ -3,7 +3,7 @@ import * as crypto from 'node:crypto';
 import * as util from 'node:util';
 const modules=new Map([['./enet-profile.js',{profile:JSON.parse("{\"schema_version\":2,\"profile_id\":\"easyeda-enet-2.0.0-observed-v2\",\"native_version\":\"2.0.0\",\"compatibility_basis\":\"Pinned schematic export documentation plus an explicitly observed PCB export; not an official claim of optional PCB properties.\",\"documented_source\":{\"repository\":\"easyeda/easyeda-netlist-format\",\"commit\":\"4e3997215e3241ba75d7287fbd4743231e32f7a6\",\"path\":\"easyeda-pro-netlist-format-en.md\",\"sha256\":\"05ee33119ec72efd424def538f3ddec557e41cb5e3084c128ec3932ce65d99f5\"},\"observed_source\":{\"repository\":\"swingstate/openbattery-hub\",\"commit\":\"318d573ba75edd138b06d12b327720457bddc678\",\"path\":\"hardware/source/Netlist_PCB_1.9.3_2026-07-22.enet\",\"sha256\":\"22c6ff44c979cf5a7038270360a58646403b6f355206524e229e934cbf837cb7\"},\"required_sections\":[\"components\",\"designRule\",\"differentialPair\",\"netClass\",\"equalLengthNetGroup\"],\"max_source_bytes\":4194304,\"max_container_depth\":48,\"depth_definition\":\"Count object/array containers in the source JSON; its outermost container has depth 1. Strings and the internal parsing envelope do not add depth.\",\"pin_props_absence\":\"A missing own props key becomes props_state=absent-in-source with props=null and props_source_pointer=null; explicit null or non-object props is invalid.\",\"limits\":[\"This explicit observed-export profile interprets EasyEDA .enet version 2.0.0 object maps; it does not infer a schematic or PCB source kind.\",\"Pinned official documentation describes schematic export pin props as an object; absence support is based on an observed PCB export, not a documented universal optional-field rule.\",\"Missing pin props remains absent-in-source with unknown metadata; it is never converted to an empty object, NC, zero or engineering verification.\",\"Net names are scoped to this source export; matching repositories, revisions or names do not establish synchronized exports or physical-pad connectivity.\",\"An empty reported net is unconnected-reported; intentional NC and electrical isolation remain unknown.\",\"Rules and extension fields remain in source_text; no ERC, DRC, simulation, physical pin or persistence acceptance.\",\"The source is bounded to 4 MiB and 48 object/array container levels; the parser does not modify original source bytes or migrate v1 records.\"]}")}]]);
 function lookup(id){if(!modules.has(id))throw Error('Unsupported dependency');return modules.get(id);}
-{
+(()=>{
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -87,8 +87,8 @@ function parseStrictJson(text) {
     return parsed;
 }
 modules.set('./strict-json.js',exports);
-}
-{
+})();
+(()=>{
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.13.0';
+exports.version = '0.14.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -280,7 +280,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', exports.version];
 const nestedVersions = new Set(releases.slice(releases.indexOf('0.10.0')));
 const supportsNestedDevice = (v) => nestedVersions.has(v);
 exports.supportsNestedDevice = supportsNestedDevice;
@@ -331,8 +331,8 @@ function projectReceipt(raw) {
     return { ...candidate(view, component(value.component)), extension_version };
 }
 modules.set('./browser-pins.js',exports);
-}
-{
+})();
+(()=>{
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -487,8 +487,8 @@ function decodeEnetV2(sourceText, bytes, sha256) {
     return { report, document: report.graph ? value : null };
 }
 modules.set('./enet-core.js',exports);
-}
-{
+})();
+(()=>{
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -867,10 +867,152 @@ function summarize(result) {
         schematic: summarizeSide(sch), pcb: summarizeSide(pcb) };
 }
 modules.set('./browser-compare.js',exports);
+})();
+(()=>{
+const exports={};
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.maxSourceBytes = void 0;
+exports.sourceBlob = sourceBlob;
+exports.compareSource = compareSource;
+exports.sourceReport = sourceReport;
+const browser_pins_js_1 = lookup("./browser-pins.js");
+const browser_compare_js_1 = lookup("./browser-compare.js");
+const strict_json_js_1 = lookup("./strict-json.js");
+exports.maxSourceBytes = 2 * 1024 * 1024;
+function sourceBlob(text) {
+    if (typeof text !== 'string' || !text.length || text.length > exports.maxSourceBytes || /\p{Cs}/u.test(text))
+        throw Error();
+    const blob = new Blob([text]);
+    if (blob.size > exports.maxSourceBytes)
+        throw Error();
+    return blob;
 }
+function object(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+        throw Error();
+    return value;
+}
+const keys = { device: 'Device', symbol: 'Symbol', footprint: 'Footprint' };
+const identity = new Set(['Designator', 'Unique ID', ...Object.values(keys)]);
+const templates = new Set(['DEVICE', 'SYMBOL', 'FOOTPRINT', 'BLOB']);
+const pageTypes = new Set(['META', 'COMPONENT', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'LINE', 'WIRE', 'TEXT', 'POLY', 'RECT']);
+function readPage(text, pageId, schematicId) {
+    const components = new Map(), attrs = new Map();
+    const ids = new Set();
+    const lines = text.replace(/^\uFEFF/u, '').split(/\r?\n/u, 32770);
+    if (lines.at(-1) === '')
+        lines.pop();
+    if (lines.length > 32768 || !(0, browser_pins_js_1.id)(pageId))
+        throw Error();
+    let page = false, started = false, meta = false;
+    for (const [i, row] of lines.entries()) {
+        const line = i + 1, split = row.indexOf('||');
+        if (split < 1 || row.length > 131072 || row.includes('\r'))
+            throw Error();
+        const h = object((0, strict_json_js_1.parseStrictJson)(row.slice(0, split))), type = (0, browser_pins_js_1.field)(h.type);
+        const body = row.slice(split + 2);
+        if (!started && type !== 'DOCHEAD')
+            throw Error();
+        if (page) {
+            const key = (0, browser_pins_js_1.treeId)(h.id);
+            if (!pageTypes.has(type) || ids.has(key))
+                throw Error();
+            ids.add(key);
+            if (type === 'LINE' && (body === '' || body === '|'))
+                continue;
+        }
+        if (!body.endsWith('|'))
+            throw Error();
+        const b = object((0, strict_json_js_1.parseStrictJson)(body.slice(0, -1)));
+        if (type === 'DOCHEAD') {
+            if (page)
+                throw Error();
+            started = true;
+            if (b.docType === 'SCH_PAGE') {
+                if (b.uuid !== pageId)
+                    throw Error();
+                page = true;
+            }
+            else if (!templates.has((0, browser_pins_js_1.field)(b.docType)))
+                throw Error();
+            continue;
+        }
+        if (!page)
+            continue;
+        const key = (0, browser_pins_js_1.treeId)(h.id);
+        if (type === 'META') {
+            if (meta || ('schematic' in b && schematicId !== undefined && b.schematic !== schematicId))
+                throw Error();
+            meta = true;
+        }
+        else if (type === 'COMPONENT') {
+            if ('attrs' in b && Object.keys(object(b.attrs)).some(k => identity.has(k)))
+                throw Error();
+            components.set(key, { part: (0, browser_pins_js_1.field)(b.partId), line });
+        }
+        else if (type === 'ATTR') {
+            const name = (0, browser_pins_js_1.field)(b.key);
+            if (!identity.has(name))
+                continue;
+            const parent = (0, browser_pins_js_1.treeId)(b.parentId), map = attrs.get(parent) ?? new Map();
+            if (map.has(name))
+                throw Error();
+            const value = (0, browser_pins_js_1.field)(b.value, true);
+            if (name !== 'Unique ID' && name !== 'Designator' && value !== '' && !(0, browser_pins_js_1.id)(value))
+                throw Error();
+            map.set(name, { value, line });
+            attrs.set(parent, map);
+        }
+    }
+    if (!page)
+        throw Error();
+    for (const parent of attrs.keys())
+        if (!components.has(parent))
+            throw Error();
+    return { components, attrs };
+}
+const counts = () => ({ match: 0, mismatch: 0, absent: 0, empty: 0, host_unknown: 0 });
+function compareSource(text, pageId, items, schematicId) {
+    const source_bytes = sourceBlob(text).size;
+    const { components, attrs } = readPage(text, pageId, schematicId);
+    const fields = { device: counts(), symbol: counts(), footprint: counts() };
+    const issues = [];
+    let issue_count = 0;
+    for (const [i, { component: c, bindings }] of (0, browser_pins_js_1.pageItems)([...items]).entries()) {
+        const part = components.get(c.primitive_id), direct = attrs.get(c.primitive_id);
+        if (!part || part.part !== c.subpart_name || !direct || direct.get('Designator')?.value !== c.designator ||
+            direct.get('Unique ID')?.value !== c.unique_id)
+            throw Error();
+        for (const key of Object.keys(keys)) {
+            const attr = direct.get(keys[key]), ref = bindings[key];
+            const state = !attr ? 'absent' : attr.value === '' ? 'empty' : !ref ? 'host_unknown' : ref.uuid === attr.value ? 'match' : 'mismatch';
+            fields[key][state]++;
+            if (state === 'match')
+                continue;
+            issue_count++;
+            if (issues.length < 12)
+                issues.push({ unit_index: i + 1, component_line: part.line, attr_line: attr?.line ?? null, field: key, state });
+        }
+    }
+    return { source_bytes, observed_units: items.length, source_components: components.size,
+        unobserved_components: components.size - items.length, fields, issue_count, issues, truncated: issues.length < issue_count };
+}
+function sourceReport(receipt, enet, text, source_sha256) {
+    if (receipt.state !== 'page-candidate')
+        throw Error();
+    const summary = (0, browser_compare_js_1.summarizeSide)((0, browser_compare_js_1.compare)(receipt, enet));
+    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined);
+    return { schema_version: 1, kind: 'page-source-summary', state: 'candidate-checked', extension_version: receipt.extension_version,
+        source_sha256, enet_sha256: summary.sha256, ...result, summary, engineering_gate: 'blocked', engineering_verified: false,
+        host_authenticated: false, common_revision: 'unknown', design_wide_coverage: 'unverified', unit_coverage: 'unverified',
+        design_write: 'not-run', physical_mapping: 'not-run' };
+}
+modules.set('./browser-source.js',exports);
+})();
 modules.set('node:crypto',crypto);
 modules.set('node:util',util);
-{
+(()=>{
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -878,6 +1020,7 @@ const node_crypto_1 = lookup("node:crypto");
 const node_util_1 = lookup("node:util");
 const strict_json_js_1 = lookup("./strict-json.js");
 const browser_pins_js_1 = lookup("./browser-pins.js");
+const browser_source_js_1 = lookup("./browser-source.js");
 const browser_compare_js_1 = lookup("./browser-compare.js");
 function readEnet(enet) {
     if (typeof enet !== 'string')
@@ -1015,6 +1158,9 @@ function checkReference({ page, board }, report, line, sha256) {
     return { ...report, reference: { sha256, state: 'matching-observations', producer_authenticated: false } };
 }
 async function main() {
+    const source = process.argv[2] === '--require-page-source';
+    if (source && (process.argv.length !== 4 || !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3])))
+        throw Error();
     const lines = process.argv[2] === '--require-page-board-lines';
     const summaryOnly = lines && process.argv[3] === '--summary';
     const reference = lines && process.argv[3] === '--module-reference';
@@ -1025,17 +1171,28 @@ async function main() {
     const strict = process.argv[2] === '--require-pcb-enet';
     const schematic = process.argv[2] === '--require-sch-enet';
     const paired = strict || schematic || process.argv[2] === '--compare-enet';
-    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (summaryOnly ? 4 : (paired || joint) ? 3 : 2))
+    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
         throw Error();
     const chunks = [];
     let size = 0;
     for await (const chunk of process.stdin) {
         size += chunk.length;
-        if (size > (lines ? (reference ? 3 * 1024 * 1024 + 9 : 2 * 1024 * 1024 + 7) : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
+        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 : lines ? (reference ? 3 * 1024 * 1024 + 9 : 2 * 1024 * 1024 + 7) : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
             throw Error();
         chunks.push(chunk);
     }
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    if (source) {
+        const split = text.indexOf('\n'), line = text.slice(0, split).replace(/\r$/u, '');
+        if (split < 1 || line.includes('\r') || Buffer.byteLength(line) > 1024 * 1024)
+            throw Error();
+        const raw = text.slice(split + 1), digest = (0, node_crypto_1.createHash)('sha256').update(raw).digest('hex');
+        if (digest !== process.argv[3])
+            throw Error();
+        const { receipt, enet } = envelopeOf((0, strict_json_js_1.parseStrictJson)(line));
+        console.log(JSON.stringify((0, browser_source_js_1.sourceReport)(checkedReceipt(receipt), readEnet(enet), raw, digest)));
+        return;
+    }
     const rows = lines ? receiptLines(text, reference ? 3 : 2) : null;
     const input = rows ? rows.pair : (0, strict_json_js_1.parseStrictJson)(text);
     if (joint) {
@@ -1079,4 +1236,4 @@ async function main() {
 }
 main().catch(() => { console.error('{"state":"rejected","engineering_verified":false}'); process.exitCode = 1; });
 modules.set('./browser-pins-cli.js',exports);
-}
+})();

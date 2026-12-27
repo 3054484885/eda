@@ -31,8 +31,8 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.13.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,8);
+  assert.equal(manifest.version,'0.14.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,9);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
@@ -797,8 +797,75 @@ function withTree(pcb,read){
   return {...fx,run:pcb?fx.api.probeOnlinePairedBoard:fx.api.probeOnlinePairedPage,count:()=>count};
 }
 const privateFields=/私有|private detail|cloud-1|page-1|BoardMain|uid-\d|part-\d|pad-\d|lib-1|dev-1|fp-1|U1|X<&>|pinInfoMap|Secret|"receipt"|"enet"/;
+const pageSource='\uFEFF'+[
+  ['DOCHEAD',undefined,{docType:'DEVICE',uuid:'dev-1'}],
+  ['META','META',{Footprint:'fp-1'}],
+  ['DOCHEAD',undefined,{docType:'SCH_PAGE',uuid:'page-1'}],
+  ['META','META',{schematic:'sch'}],
+  ['COMPONENT','part-1',{partId:'unit-1',attrs:{FootprintName:'fp-1'}}],
+  ...['Designator','Unique ID','Device','Symbol'].map((key,i)=>
+    ['ATTR','attr'+i,{parentId:'part-1',key,value:['U1','uid-1','dev-1','Secret'][i]}])
+].map(([type,id,b])=>JSON.stringify({type,id})+'||'+JSON.stringify(b)+'|').join('\r\n')+'\r\n';
+test('page source is opt-in, brackets both netlists and reproduces on both offline CLIs',async()=>{
+  const fx=withTree(null,boardTree), calls=[];
+  fx.host.sys_FileManager.getDocumentSource=()=>{calls.push('source');return pageSource;};
+  fx.host.sch_Netlist.getNetlist=()=>{calls.push('net');return pcbText;};
+  await fx.api.probeOnlinePrivatePage();
+  const line=fx.messages.pop();
+  assert.deepEqual(calls.splice(0),['net','net']);
+  const entry=manifest.headerMenus.schematic[0].menuItems[8].registerFn;
+  assert.equal(entry,'probeOnlineSource');
+  const pending=fx.api[entry]();
+  assert.equal((await fx.api[entry]()).reason,'busy');
+  const result=await pending;
+  assert.deepEqual(calls,['source','net','net','source']);
+  assert.equal(result.kind,'page-source-summary');
+  assert.equal(result.engineering_gate,'blocked');
+  assert.equal(result.host_authenticated,false);
+  assert.equal(result.source_bytes,Buffer.byteLength(pageSource));
+  const digest=s=>createHash('sha256').update(s).digest('hex');
+  assert.equal(result.source_sha256,digest(pageSource));
+  assert.equal(result.enet_sha256,digest(pcbText));
+  assert.equal(result.fields.footprint.absent,1);
+  assert.equal(result.fields.symbol.host_unknown,1);
+  assert.equal(result.issues[0].component_line,5);
+  assert.deepEqual(fx.messages,[JSON.stringify(result)]);
+  assert.doesNotMatch(fx.messages[0],privateFields);
+  for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+    const check=(row,raw,sha=digest(raw))=>execFileSync(process.execPath,[cli,'--require-page-source',sha],
+      {cwd:root,input:row+'\r\n'+raw,encoding:'utf8',windowsHide:true,stdio:'pipe'});
+    assert.equal(check(line,pageSource),fx.messages[0]+'\n');
+    for(const args of [[line,pageSource+' ',digest(pageSource)],[line,pageSource.replace('page-1','other')],
+      [line,pageSource.replace('"sch"','"other"')],[line.replace('X<&>','other').replace('私有','other'),pageSource],
+      [line+'\n'+line,pageSource],[line,pageSource,'0'.repeat(64)+'\n']]){
+      assert.throws(()=>check(...args),e=>e.status===1&&e.stdout===''&&
+        e.stderr==='{"state":"rejected","engineering_verified":false}\n');
+    }
+  }
+});
+test('missing, unstable, malformed and oversized source reads never fall back to a private receipt',async()=>{
+  let changes=0;
+  for(const read of [undefined,()=>undefined,()=>{throw Error('private detail');},()=>pageSource+'\ud800',
+    ()=>pageSource+'界'.repeat(700000),()=>pageSource.replace('part-1','part-2'),
+    ()=>pageSource.replace('"sch"','"other"'),()=>pageSource+(changes++?'\n':'')]){
+    const fx=withTree(null,boardTree);
+    fx.host.sys_FileManager.getDocumentSource=read;
+    const r=await fx.api.probeOnlineSource();
+    assert.equal(r.state,'incomplete');
+    assert.deepEqual(fx.messages,[JSON.stringify(r)]);
+    assert.doesNotMatch(fx.messages[0],privateFields);
+  }
+  const fx=pageFixture();
+  let reads=0;
+  fx.host.sys_FileManager.getDocumentSource=()=>{
+    if(++reads===2)fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>undefined;
+    return pageSource;
+  };
+  assert.equal((await fx.api.probeOnlineSource()).reason,'identity-changed');
+  assert.doesNotMatch(fx.messages[0],privateFields);
+});
 async function localCheck(fx,pcb,expected='candidate-checked'){
-  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-3);
+  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems[pcb?3:5];
   assert.equal(entry.registerFn,pcb?'probeOnlineCheckBoard':'probeOnlineCheckPage');
   const result=await fx.api[entry.registerFn]();
   assert.equal(result.state,expected);
@@ -934,7 +1001,7 @@ for(const [pcb,fn,net,mode] of [
     }
   });
   test(fn+' shows one direct strict CLI input, keeps the return and subsequent summary free of raw text',async()=>{
-    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-2);
+    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems[pcb?4:6];
     assert.equal(entry.registerFn,fn);
     assert.match(entry.title,/私有网表/);
     const fx=withTree(pcb,boardTree);
@@ -1039,7 +1106,7 @@ function stagedFixture(){
   return {...fx,tree,board,advance:ms=>{now+=ms;},netReads:()=>reads};
 }
 test('page staging and board comparison yield only the strict CLI summary and consume the page once',async()=>{
-  const stage=manifest.headerMenus.schematic[0].menuItems.at(-1).registerFn;
+  const stage=manifest.headerMenus.schematic[0].menuItems[7].registerFn;
   const compare=manifest.headerMenus.pcb[0].menuItems.at(-1).registerFn;
   assert.equal(stage,'probeOnlineStagePage');
   assert.equal(compare,'probeOnlineCompareBoard');

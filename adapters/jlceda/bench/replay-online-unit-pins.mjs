@@ -14,7 +14,9 @@ function frozen(file,sha256){
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
-const extension_sha256='68ce8d5f5a7a142f985ecf6b83683461863d9c85a71b4c895a53258556b3849c';
+const extension_sha256='fb621f7eab3a8336c226d7c47a6a26e1680128553e510ea58e0b6567bcb4d996';
+const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
+const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
 const input=frozen('distributions/eda-online-context-probe.eext',extension_sha256);
 const code=execFileSync('python',['-c',
@@ -56,6 +58,7 @@ function simulatedTab(board,joint=false){
     dmt_SelectControl:{getCurrentDocumentInfo:()=>({parentProjectUuid,documentType:board?3:1,
       uuid:board?pcb.uuid:page,tabId:board?pads.tab_id:sch.tab_id})},
     dmt_Pcb:{getCurrentPcbInfo:()=>pcb},sys_Dialog:{showInformationMessage:s=>lines.push(s)},
+    sys_FileManager:{getDocumentSource:()=>pageSource},
     sch_PrimitiveComponent:{getAll:()=>units},pcb_PrimitiveComponent:{getAll:()=>items},
     sch_Netlist:{getNetlist:()=>sch.raw_enet},pcb_Net:{getNetlist:()=>pair.pcb_raw}};
   const globals={eda,crypto:webcrypto,setTimeout,clearTimeout,performance,Blob,ArrayBuffer};
@@ -82,15 +85,16 @@ function simulatedTab(board,joint=false){
   const localMenu=board?api.probeOnlineCheckBoard:api.probeOnlineCheckPage;
   return async local=>{
     const start=performance.now();
-    const result=await (local?localMenu:privateMenu)();
+    const result=await (local==='source'?api.probeOnlineSource:local?localMenu:privateMenu)();
     const elapsed=performance.now()-start;
-    assert.equal(result.extension_version,'0.13.0');
+    assert.equal(result.extension_version,'0.14.0');
     assert.equal(lines.length,1);
     const line=lines.pop();
     const data=JSON.parse(line);
     if(local){
       assert.equal(result.state,'candidate-checked',result.reason);
-      assert.equal(result.side,board?'pcb':'page');
+      if(local==='source')assert.equal(result.kind,'page-source-summary');
+      else assert.equal(result.side,board?'pcb':'page');
       assert.equal(result.engineering_verified,false);
       assert.equal(result.common_revision,'unknown');
       assert.equal(result.physical_mapping,'not-run');
@@ -169,6 +173,28 @@ assert.equal(previous_fixture_sha256,'27280262b007d6fe9c207ea655a84a51844eb394b4
 const compact=check(left,right,portable,'--summary');
 assert.equal(compact.status,0);
 const brief=JSON.parse(compact.stdout);
+const last=check(legacy(left,'0.13.0'),legacy(right,'0.13.0'),portable);
+assert.equal(last.status,0);
+assert.deepEqual({...JSON.parse(last.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
+const sourceLine=(await pageTab('source')).line;
+const source_check=JSON.parse(sourceLine);
+assert.deepEqual(source_check.summary,brief.schematic);
+assert.deepEqual([source_check.source_sha256,source_check.engineering_gate,source_check.source_bytes,
+  source_check.source_components,source_check.observed_units,source_check.unobserved_components,
+  source_check.issue_count,source_check.issues.length,source_check.truncated],
+  [source_sha256,'blocked',Buffer.byteLength(pageSource),72,38,34,32,12,true]);
+const counts={match:0,mismatch:0,absent:0,empty:0,host_unknown:0};
+assert.deepEqual(source_check.fields,{device:{...counts,match:37,empty:1},symbol:{...counts,match:30,absent:8},
+  footprint:{...counts,match:15,absent:23}});
+for(const cli of [standard,portable]){
+  const verify=(raw,hash)=>spawnSync(process.execPath,[cli,'--require-page-source',hash],
+    {input:left+'\n'+raw,encoding:'utf8',windowsHide:true});
+  const ok=verify(pageSource,source_sha256);
+  assert.deepEqual([ok.status,ok.stdout,ok.stderr],[0,sourceLine+'\n','']);
+  const other=pageSource.replaceAll(page,'wrong-page');
+  for(const error of [verify(pageSource+' ',source_sha256),verify(other,digest(other))])
+    assert.deepEqual([error.status,error.stdout,JSON.parse(error.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+}
 assert.deepEqual([brief.matched_components,brief.matched_units,brief.matched_pins,brief.multiple_pads,
   brief.schematic.matching_names,brief.pcb.pads.same_named,brief.pcb.pads.both_empty],[35,38,173,2,173,172,3]);
 assert.deepEqual(brief.membership,r.membership);
@@ -219,14 +245,14 @@ if(withReference){
 }
 // One warm-up + eleven rounds per menu. Reuse the tabs, rotate order, exclude test assertions.
 const menus=[
-  ['private_page',pageTab,null,left],['private_pcb',pcbTab,null,right],
+  ['private_page',pageTab,null,left],['private_pcb',pcbTab,null,right],['source',pageTab,null,sourceLine],
   ['local_page',pageTab,brief.schematic],['local_pcb',pcbTab,brief.pcb],['joint',simulatedTab(false,true)]
 ];
 const menu_ms={};
 for(let i=0;i<12;i++){
   for(let j=0;j<menus.length;j++){
     const [key,tab,expected,raw]=menus[(i+j)%menus.length];
-    const {line,elapsed}=await tab(!!expected);
+    const {line,elapsed}=await tab(key==='source'?'source':!!expected);
     if(expected){
       const data=JSON.parse(line);
       assert.equal(data.source_sha256,expected.sha256);
@@ -251,7 +277,7 @@ for(let i=0;i<12;i++){
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
-  menu_ms,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
+  menu_ms,source_check,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
   process_ms:{order:['standard','portable','portable-summary','portable-module'],node:process.version,samples:times},

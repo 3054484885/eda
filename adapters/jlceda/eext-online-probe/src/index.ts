@@ -10,7 +10,8 @@ interface Host {
   sys_Environment?: {isClient?(): unknown};
   dmt_Project?: {getCurrentProjectInfo?(): Promise<unknown>};
   dmt_SelectControl?: {getCurrentDocumentInfo?(): Promise<unknown>};
-  sys_FileManager?: {getProjectFile?(fileName?: string, password?: string, fileType?: 'epro'|'epro2'): Promise<unknown>};
+  sys_FileManager?: {getDocumentSource?():Promise<unknown>;
+    getProjectFile?(fileName?: string, password?: string, fileType?: 'epro'|'epro2'): Promise<unknown>};
   sys_FileSystem?: {saveFile?(fileData: unknown, fileName?: string): Promise<void>};
   sys_Dialog?: {showInformationMessage?(message: string, title: string): void};
 }
@@ -18,6 +19,7 @@ declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
 declare const shared: typeof import('../../src/browser-pins.js');
 declare const checks: typeof import('../../src/browser-compare.js');
+declare const sources: typeof import('../../src/browser-source.js');
 type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -180,7 +182,7 @@ function until(deadline:number):Bounded {
   };
 }
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void,
-    expected?:Staged['side']['receipt']) {
+    expected?:Staged['side']['receipt'], captureSource?:(text:string,hash:string)=>void) {
   const digest=mode==='digest';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
   try {
@@ -195,6 +197,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     const isPcb=mode==='pads'||mode==='board'||mode==='paired';
     const page=mode==='page'?host.sch_PrimitiveComponent:undefined;
     if(mode==='page' && typeof page?.getAll!=='function')return stop('api-unavailable');
+    if(captureSource&&(mode!=='page'||typeof host.sys_FileManager?.getDocumentSource!=='function'))
+      return stop('api-unavailable');
     const net=mode==='paired'?host.pcb_Net:mode==='page'?host.sch_Netlist:undefined;
     if((mode==='paired'||mode==='page') && (typeof net?.getNetlist!=='function'||typeof globalThis.crypto?.subtle?.digest!=='function'))
       return stop('api-unavailable');
@@ -246,6 +250,15 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
         const readItems=()=>first.document_type===3 ? readBoard(components!,bounded,first,modified!) : readPage(page!,bounded);
         // Bracket both component observations with independent reads of the original netlist.
         const readNet=()=>bounded(()=>net!.getNetlist!('JLCEDA'));
+        const readSource=()=>bounded(()=>host.sys_FileManager!.getDocumentSource!());
+        let document:string|undefined;
+        if(captureSource){
+          const text=await readSource();
+          if(typeof text!=='string')return stop('invalid-export');
+          try{sources.sourceBlob(text);}catch{return stop('invalid-export');}
+          document=text;
+          if(!await stable())return stop('identity-changed');
+        }
         let raw:string|undefined;
         if(mode!=='board'){
           const text=await readNet();
@@ -270,6 +283,15 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
           const hash=await digestHex(bytes,bounded);
           if(!hash)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
+          if(captureSource&&document!==undefined){
+            if(await readSource()!==document)return stop('invalid-export');
+            const sourceBytes=await bounded(()=>new Blob([document!]).arrayBuffer());
+            if(!(sourceBytes instanceof ArrayBuffer))return stop('invalid-export');
+            const sha=await digestHex(sourceBytes,bounded);
+            if(!sha)return stop('invalid-export');
+            if(!await stable())return stop('identity-changed');
+            captureSource(document,sha);
+          }
           if(performance.now()>=deadline)return stop('timeout');
           capture?.(raw);
           if(a.state==='page' && first.document_type===1)
@@ -327,6 +349,7 @@ export const probeOnlineDigest=()=>menu('digest');
 export const probeOnlinePairedPage=()=>menu('page');
 export const probeOnlinePairedBoard=()=>menu('paired');
 export const probeOnlineCheckPage=()=>menu('page','local');
+export const probeOnlineSource=()=>menu('page','source');
 export const probeOnlineCheckBoard=()=>menu('paired','local');
 export const probeOnlineStagePage=()=>menu('page','stage');
 export const probeOnlineCompareBoard=()=>menu('paired','join');
@@ -455,7 +478,7 @@ async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
     try{return fail(stop(error===expired?'timeout':'invalid-export'));}catch{return stop('host-error');}
   }
 }
-async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'=false) {
+async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'source'=false) {
   if (active) return stop('busy');
   active = true;
   try {
@@ -465,20 +488,31 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'=false)
     if(includeEnet==='stage'||includeEnet==='join')
       return await pairMenu(host!,includeEnet,includeEnet==='join'?previous:undefined);
     let enet:string|undefined;
-    const deadline=includeEnet==='local'?performance.now()+timeoutFor(mode):0;
-    let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined);
-    if(includeEnet==='local'){
+    const sourceMode=includeEnet==='source';
+    const deadline=includeEnet==='local'||sourceMode?performance.now()+timeoutFor(mode):0;
+    let document:{text:string;hash:string}|undefined;
+    let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined,
+      undefined,sourceMode?(text,hash)=>{document={text,hash};}:undefined);
+    if(includeEnet==='local'||sourceMode){
       const report=(()=>{
         if(result.state==='incomplete')return result;
         if(enet===undefined)return stop('invalid-export');
         try{
+          if(sourceMode){
+            if(!document) return stop('invalid-export');
+            const {receipt,source}=localInput(result,enet);
+            const report=sources.sourceReport(receipt,source,document.text,document.hash);
+            return performance.now()>=deadline?stop('timeout'):report;
+          }
           const summary=localSummary(result,enet);
           return performance.now()>=deadline?stop('timeout'):summary;
         }catch{return stop('invalid-export');}
       })();
       try{
         if(typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
-        const title=!('side' in report)?'核对未完成':(report.side==='page'?'当前页':'PCB')+
+        const title='fields' in report?'源码直接属性 · '+report.observed_units+' 单元 · 封装缺失 '+
+          report.fields.footprint.absent+' · 待查 '+report.issue_count+' 项 · 未放行':
+          !('side' in report)?'核对未完成':(report.side==='page'?'当前页':'PCB')+
           ' · '+report.components+' 件 · '+report.terminals+(report.side==='page'?' 脚':' 焊盘')+' · 仅核对本侧网表';
         host.sys_Dialog.showInformationMessage(JSON.stringify(report),title);
       }catch{return stop('host-error');}
