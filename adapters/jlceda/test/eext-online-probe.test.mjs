@@ -854,6 +854,48 @@ test('page source is opt-in, brackets both netlists and reproduces on both offli
     assert.equal(row.host_vs_enet.footprint,'unknown');
     assert.equal(row.footprint.state,'absent');
     assert.equal(row.footprint.declaration,'declared_match');
+    const host=JSON.parse(line);
+    host.receipt.items[0].component.pins[0].primitive_id='part-1-e7';
+    const pinInput=JSON.stringify(host);
+    const record=(type,id,data)=>JSON.stringify({type,id})+'||'+JSON.stringify(data)+'|\r\n';
+    const symbol=uuid=>record('DOCHEAD',undefined,{docType:'SYMBOL',uuid})+record('PART','unit-1',{});
+    const pinRow=record('PIN','e7',{partId:'unit-1'});
+    const number=(id='n',partId='unit-1',value='1')=>record('ATTR',id,{parentId:'e7',partId,key:'Pin Number',value});
+    const name=record('ATTR','label',{parentId:'e7',partId:'unit-1',key:'Pin Name',value:'pin'});
+    const withPins=body=>'\uFEFF'+symbol('Secret')+body+raw.slice(1);
+    const inspect=(body,source=withPins(body),input=pinInput,...extra)=>{
+      const text=check(input,source,digest(source),'--trace-pins',...extra);
+      assert.doesNotMatch(text,privateFields);
+      return JSON.parse(text);
+    };
+    const observed=inspect(pinRow+name+number());
+    assert.deepEqual([observed.kind,observed.engineering_gate,observed.physical_mapping,observed.engineering_verified],
+      ['page-source-pin-trace','blocked','not-run',false]);
+    assert.equal(observed.canonical_receipt_sha256,digest(JSON.stringify(host.receipt)));
+    assert.deepEqual(observed.pin_trace,[{unit_index:1,source:'direct',part_line:2,extra_pins:0,
+      pins:[{pin_index:1,pin_line:3,name_line:4,number_line:5,name:'match',number:'match'}]}]);
+    // The same PIN ID in another symbol cannot satisfy a missing number or hide an exact-text difference.
+    const foreign=symbol('Other')+pinRow+name+number();
+    const missing=inspect(pinRow+name+foreign).pin_trace[0].pins[0];
+    assert.deepEqual([missing.name,missing.number,missing.number_line],['match','unknown',null]);
+    assert.equal(inspect(pinRow+name+number('n','unit-1','01')+foreign).pin_trace[0].pins[0].number,'mismatch');
+    const empty=inspect(pinRow+number('n','unit-1','')).pin_trace[0].pins[0];
+    assert.deepEqual([empty.number_line,empty.number,empty.name_line,empty.name],[4,'unknown',null,'unknown']);
+    const source=withPins(pinRow+name+number()).replace('"attributes":{','"attributes":{"Symbol":"Secret",');
+    const absent=source.slice(0,source.lastIndexOf('{"type":"ATTR"'));
+    assert.equal(inspect('',absent).pin_trace[0].source,'declared');
+    for(const [variant,state] of [[source.replace('"value":"Secret"','"value":""'),'unresolved'],
+      [source.replace('"Symbol":"Secret"','"Symbol":"Other"'),'conflict']]){
+      const unit=inspect('',variant).pin_trace[0];
+      assert.deepEqual([unit.source,unit.part_line,unit.pins[0].pin_line,unit.extra_pins],[state,null,null,null]);
+    }
+    const wrong=inspect('',source,line).pin_trace[0];
+    assert.deepEqual([wrong.pins[0].number,wrong.pins[0].pin_line,wrong.extra_pins],['unknown',null,1]);
+    assert.throws(()=>inspect('',source,pinInput.replace('part-1-e7','part-1')),e=>e.status===1);
+    assert.throws(()=>inspect('',source,pinInput,'--trace'),e=>e.status===1);
+    for(const bad of [pinRow+name+number()+number('other'),pinRow+name+number('n','unit-2'),pinRow+name+number()+pinRow])
+      assert.throws(()=>inspect(bad),e=>e.status===1&&e.stdout===''&&
+        e.stderr==='{"state":"rejected","engineering_verified":false}\n');
     for(const args of [[line,pageSource+' ',digest(pageSource)],[line,pageSource.replace('page-1','other')],
       [line,pageSource.replace('"sch"','"other"')],[line.replace('X<&>','other').replace('私有','other'),pageSource],
       [line+'\n'+line,pageSource],[line,pageSource,'0'.repeat(64)+'\n'],

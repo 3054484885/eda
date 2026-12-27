@@ -1228,9 +1228,75 @@ function checkReference({ page, board }, report, line, sha256) {
         throw Error();
     return { ...report, reference: { sha256, state: 'matching-observations', producer_authenticated: false } };
 }
+function symbolParts(rows, start) {
+    const parts = new Map(), ids = new Set();
+    const attrs = [];
+    const records = new Set(['META', 'PART', 'PIN', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'POLY', 'RECT',
+        'CIRCLE', 'ELLIPSE', 'TEXT', 'TABLE', 'OBJ', 'LINE', 'ARC']);
+    for (let i = start; i < rows.length; i++) {
+        const row = rows[i], split = row.indexOf('||'), line = i + 1;
+        const { type, id } = JSON.parse(row.slice(0, split));
+        if (type === 'DOCHEAD')
+            break;
+        const key = (0, browser_pins_js_1.field)(id);
+        if (!records.has(type) || ids.has(key))
+            throw Error();
+        ids.add(key);
+        if (type === 'PART')
+            parts.set(key, { line, pins: new Map() });
+        if (type !== 'PIN' && type !== 'ATTR')
+            continue;
+        const b = JSON.parse(row.slice(split + 2, -1));
+        if (type === 'PIN') {
+            const part = parts.get((0, browser_pins_js_1.field)(b.partId));
+            if (!part || 'attrs' in b)
+                throw Error();
+            part.pins.set((0, browser_pins_js_1.treeId)(key), { line });
+        }
+        else if (b.key === 'Pin Number' || b.key === 'Pin Name') {
+            attrs.push({ part: (0, browser_pins_js_1.field)(b.partId), parent: (0, browser_pins_js_1.treeId)(b.parentId), key: b.key === 'Pin Name' ? 'name' : 'number',
+                value: (0, browser_pins_js_1.field)(b.value, true), line });
+        }
+    }
+    for (const { part, parent, key, line, value } of attrs) {
+        const pin = parts.get(part)?.pins.get(parent);
+        if (!pin || pin[key])
+            throw Error();
+        pin[key] = { line, value };
+    }
+    return parts;
+}
+function tracePins(text, items, locators) {
+    const rows = text.split(/\r?\n/u), cache = new Map();
+    const ids = new Set(items.map(item => item.component.primitive_id));
+    const compareField = (a, value) => !a?.value.trim() || !value.trim() ? 'unknown' : a.value === value ? 'match' : 'mismatch';
+    return locators.map(({ unit_index, symbol }) => {
+        const c = items[unit_index - 1].component;
+        const direct = symbol.state !== 'absent';
+        const start = symbol.direct_conflict ? null : direct ? symbol.document_line : symbol.declared_document_line;
+        if (start && !cache.has(start))
+            cache.set(start, symbolParts(rows, start));
+        const part = start ? cache.get(start).get(c.subpart_name) : undefined;
+        const source = symbol.direct_conflict ? 'conflict' : !part ? 'unresolved' : direct ? 'direct' : 'declared';
+        const prefix = c.primitive_id + '-';
+        let matched = 0;
+        const pins = c.pins.map((p, i) => {
+            if (ids.has(p.primitive_id))
+                throw Error();
+            ids.add(p.primitive_id);
+            const pin = p.primitive_id.startsWith(prefix) ? part?.pins.get(p.primitive_id.slice(prefix.length)) : undefined;
+            if (pin)
+                matched++;
+            return { pin_index: i + 1, pin_line: pin?.line ?? null, number_line: pin?.number?.line ?? null,
+                name_line: pin?.name?.line ?? null, number: compareField(pin?.number, p.number), name: compareField(pin?.name, p.name) };
+        });
+        return { unit_index, source, part_line: part?.line ?? null, extra_pins: part ? part.pins.size - matched : null, pins };
+    });
+}
 async function main() {
     const source = process.argv[2] === '--require-page-source';
-    const trace = source && process.argv[4] === '--trace';
+    const pinsRequested = source && process.argv[4] === '--trace-pins';
+    const trace = pinsRequested || source && process.argv[4] === '--trace';
     if (source && !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]))
         throw Error();
     const lines = process.argv[2] === '--require-page-board-lines';
@@ -1264,7 +1330,10 @@ async function main() {
         const { receipt, enet } = envelopeOf((0, strict_json_js_1.parseStrictJson)(line));
         const page = checkedReceipt(receipt);
         const report = (0, browser_source_js_1.sourceReport)(page, readEnet(enet), raw, digest, trace);
-        console.log(JSON.stringify(trace ? { ...report, canonical_receipt_sha256: canonical(page) } : report));
+        if (page.state !== 'page-candidate')
+            throw Error();
+        console.log(JSON.stringify(trace ? { ...report, canonical_receipt_sha256: canonical(page),
+            ...(pinsRequested ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report));
         return;
     }
     const rows = lines ? receiptLines(text, reference ? 3 : 2) : null;

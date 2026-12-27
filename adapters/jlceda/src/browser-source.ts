@@ -110,7 +110,9 @@ export function compareSource(text:string,pageId:string,items:ReturnType<typeof 
   const {components,attrs,docs,page}=readPage(text,pageId,schematicId);
   const fields={device:counts(),symbol:counts(),footprint:counts()};
   const declarations={symbol:declarationCounts(),footprint:declarationCounts()};
-  const locators:object[]=[];
+  const locators:{unit_index:number;component_line:number;designator_line:number;unique_id_line:number;
+    device:object;footprint:object;symbol:{state:string;document_line:number|null;
+      declared_document_line?:number|null;direct_conflict?:boolean|null}}[]=[];
   const issues:{unit_index:number;component_line:number;attr_line:number|null;field:keyof typeof keys;state:string}[]=[];
   let issue_count=0;
   for(const [i,{component:c,bindings}] of pageItems([...items]).entries()){

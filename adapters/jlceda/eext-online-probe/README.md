@@ -37,6 +37,16 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 2. 对照 `attr_line` 和 `document_line` 查直接属性及其文档。由 `device.meta_line` 另查声明及 `declared_document_line`，用 `symbol.part_line` 验证该声明所属的具体子件。没有行号时查看相应状态，禁止回填。
 3. `direct_conflict` 为 null 表示两端没有足够编号可比较。`host_vs_enet` 为 null 表示网表无该器件，字段为 unknown 表示该编号无法比较。两者都需要继续查证。定位结果保持 blocked。
 
+### 逐脚定位
+
+沿用逐单元定位的输入，把 `--trace` 换成 `--trace-pins`，即 `node D:/eda-online-check.mjs --require-page-source <源码SHA256> --trace-pins`。两个开关互斥。只有离线 CLI 增加这一模式，0.15.0 的菜单不变。
+
+1. 在 `page-source-pin-trace` 中按 `unit_index` 联读 `pin_trace` 与 `locators`。先查符号来源。直接 Symbol 指向的子件记为 direct。仅当该属性不存在时，才可沿本单元直接 Device 的 META 声明定位，记为 declared。空值、缺文档或缺子件记为 unresolved。直接编号与声明冲突时记为 conflict。后两种情况不给出配对。
+2. `pin_index` 从 1 起，按单元内回执引脚图元 ID 排序。仅在同一符号文档、同一 PART 内按“单元图元 ID + 连字符 + PIN 图元 ID”精确定位。当前格式要求 PART 在 PIN 前。重复的已观察图元 ID、重复属性和错挂子件的引脚属性会导致拒绝。
+3. 按 `part_line`、`pin_line`、`number_line`、`name_line` 回查原文。行号从 1 起，缺行是 null。脚号和脚名分别按原文比较，空白或缺值为 unknown，01 与 1 不同。`extra_pins` 统计该子件未匹配的模板引脚数，未定位子件时为 null。
+
+即使两项均为 match，仍须单独检查宿主符号 UUID、声明和网表。文本相同不能证明继承规则、独立脚与焊盘映射、NC、共同修订或完整覆盖。
+
 ## 两步核对原理图与 PCB
 
 0.13.0 新增两个只读菜单。请在同一个在线编辑器窗口、同一测试工程操作，无需 Node、网关或复制网表。两次操作之间不要编辑工程。
@@ -111,7 +121,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'f1ac6ba7dd5af418747605956e66c5c932ce6d947613e180c73b1d15613d5aff') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '3537dbde7fc542cd46da8abcbf946e5099d458602c2444bd0febfe8207302e0d') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```

@@ -126,7 +126,7 @@ async function replayScope(){
   // Hold all PCB2 content constant, including both ENETs. Only the observed tree and tab vary.
   const manifest_sha256='a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a';
   const {profile}=JSON.parse(frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256));
-  const portable_sha256='f1ac6ba7dd5af418747605956e66c5c932ce6d947613e180c73b1d15613d5aff';
+  const portable_sha256='3537dbde7fc542cd46da8abcbf946e5099d458602c2444bd0febfe8207302e0d';
   frozen('distributions/eda-online-check.mjs',portable_sha256);
   const pcbs=Object.values(profile.pcbs).map(p=>({...pcb,uuid:p.uuid,title:p.title,
     parentBoardName:p.board?profile.boards[p.board].title:''}));
@@ -247,7 +247,7 @@ assert.deepEqual(source_check.declarations,{symbol:totals,footprint:{...totals,d
 const rows=pageSource.split(/\r?\n/u);
 const header=n=>JSON.parse(rows[n-1].split('||')[0].replace(/^\uFEFF/u,''));
 const body=n=>JSON.parse(rows[n-1].slice(rows[n-1].indexOf('||')+2,-1));
-let source_trace;
+let source_trace,pin_trace;
 for(const cli of [standard,portable]){
   const verify=(raw,hash,...args)=>spawnSync(process.execPath,[cli,'--require-page-source',hash,...args],
     {input:left+'\n'+raw,encoding:'utf8',windowsHide:true});
@@ -285,6 +285,32 @@ for(const cli of [standard,portable]){
   const evidence={sha256:digest(traced.stdout),bytes:Buffer.byteLength(traced.stdout),selected,units:trace.locators.length};
   source_trace??=evidence;
   assert.deepEqual(evidence,source_trace);
+  const detail=verify(pageSource,source_sha256,'--trace-pins');
+  assert.deepEqual([detail.status,detail.stderr],[0,'']);
+  const {pin_trace:groups,kind,...base}=JSON.parse(detail.stdout);
+  assert.deepEqual({...base,kind:trace.kind},trace);
+  assert.deepEqual([kind,groups.length],['page-source-pin-trace',38]);
+  let selectedPins=0;
+  for(const [i,g] of groups.entries()){
+    const c=observed[i],ref=trace.locators[i].symbol;
+    assert.deepEqual([g.unit_index,g.source,g.extra_pins,header(g.part_line).id,g.pins.length],
+      [i+1,ref.attr_line?'direct':'declared',0,c.subpart_name,c.pins.length]);
+    if(['U1','H2'].includes(c.designator))selectedPins+=g.pins.length;
+    for(const [j,p] of g.pins.entries()){
+      const host=c.pins[j],id=header(p.pin_line).id;
+      assert.deepEqual([p.pin_index,p.number,p.name,header(p.pin_line).type,body(p.pin_line).partId,c.primitive_id+'-'+id],
+        [j+1,'match','match','PIN',c.subpart_name,host.primitive_id]);
+      for(const [n,key,value] of [[p.name_line,'Pin Name',host.name],[p.number_line,'Pin Number',host.number]]){
+        const attr=body(n);
+        assert.deepEqual([header(n).type,attr.parentId,attr.partId,attr.key,attr.value],['ATTR',id,c.subpart_name,key,value]);
+      }
+    }
+  }
+  const stats={sha256:digest(detail.stdout),bytes:Buffer.byteLength(detail.stdout),selectedPins,
+    pins:groups.flatMap(g=>g.pins).length,direct_units:groups.filter(g=>g.source==='direct').length};
+  assert.deepEqual([stats.selectedPins,stats.pins,stats.direct_units],[69,173,30]);
+  pin_trace??=stats;
+  assert.deepEqual(stats,pin_trace);
   const other=pageSource.replaceAll(page,'wrong-page');
   for(const error of [verify(pageSource+' ',source_sha256),verify(other,digest(other))])
     assert.deepEqual([error.status,error.stdout,JSON.parse(error.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
@@ -371,7 +397,7 @@ for(let i=0;i<12;i++){
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
-  menu_ms,source_check,source_trace,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
+  menu_ms,source_check,source_trace,pin_trace,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
   process_ms:{order:['standard','portable','portable-summary','portable-module'],node:process.version,samples:times},

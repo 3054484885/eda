@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
-import {projectReceipt,field} from './browser-pins.js';
+import {projectReceipt,field,treeId} from './browser-pins.js';
 import {sourceReport,maxSourceBytes} from './browser-source.js';
 import {indexEnet,compare,pinIndex,pcbObservations,sum,pairSide,joinSides,summarize,type Joint} from './browser-compare.js';
 
@@ -135,9 +135,75 @@ function checkReference({page,board}:Joint,report:ReturnType<typeof moduleReport
   return {...report,reference:{sha256,state:'matching-observations',producer_authenticated:false}};
 }
 
+type PinAttribute={line:number;value:string};
+type SymbolPart={line:number;pins:Map<string,{line:number;name?:PinAttribute;number?:PinAttribute}>};
+
+// Only called after sourceReport checks framing, duplicate JSON keys, limits and document identities.
+function symbolParts(rows:string[],start:number){
+  const parts=new Map<string,SymbolPart>(),ids=new Set<string>();
+  const attrs:{parent:string;part:string;key:'name'|'number';value:string;line:number}[]=[];
+  const records=new Set(['META','PART','PIN','ATTR','CANVAS','ELE_PLACEHOLDER','POLY','RECT',
+    'CIRCLE','ELLIPSE','TEXT','TABLE','OBJ','LINE','ARC']);
+  for(let i=start;i<rows.length;i++){
+    const row=rows[i]!, split=row.indexOf('||'),line=i+1;
+    const {type,id}=JSON.parse(row.slice(0,split));
+    if(type==='DOCHEAD')break;
+    const key=field(id);
+    if(!records.has(type)||ids.has(key))throw Error();
+    ids.add(key);
+    if(type==='PART')parts.set(key,{line,pins:new Map()});
+    if(type!=='PIN'&&type!=='ATTR')continue;
+    const b=JSON.parse(row.slice(split+2,-1));
+    if(type==='PIN'){
+      const part=parts.get(field(b.partId));
+      if(!part||'attrs' in b)throw Error();
+      part.pins.set(treeId(key),{line});
+    }else if(b.key==='Pin Number'||b.key==='Pin Name'){
+      attrs.push({part:field(b.partId),parent:treeId(b.parentId),key:b.key==='Pin Name'?'name':'number',
+        value:field(b.value,true),line});
+    }
+  }
+  for(const {part,parent,key,line,value} of attrs){
+    const pin=parts.get(part)?.pins.get(parent);
+    if(!pin||pin[key])throw Error();
+    pin[key]={line,value};
+  }
+  return parts;
+}
+
+function tracePins(text:string,items:Extract<Receipt,{state:'page-candidate'}>['items'],
+    locators:NonNullable<ReturnType<typeof sourceReport>['locators']>){
+  const rows=text.split(/\r?\n/u),cache=new Map<number,ReturnType<typeof symbolParts>>();
+  // Joining two IDs with '-' does not guarantee a unique observed primitive.
+  const ids=new Set(items.map(item=>item.component.primitive_id));
+  const compareField=(a:PinAttribute|undefined,value:string)=>
+    !a?.value.trim()||!value.trim()?'unknown':a.value===value?'match':'mismatch';
+  return locators.map(({unit_index,symbol})=>{
+    const c=items[unit_index-1]!.component;
+    // A present but unresolvable direct value must not fall back to the device declaration.
+    const direct=symbol.state!=='absent';
+    const start=symbol.direct_conflict?null:direct?symbol.document_line:symbol.declared_document_line;
+    if(start&&!cache.has(start))cache.set(start,symbolParts(rows,start));
+    const part=start?cache.get(start)!.get(c.subpart_name!):undefined;
+    const source=symbol.direct_conflict?'conflict':!part?'unresolved':direct?'direct':'declared';
+    const prefix=c.primitive_id+'-';
+    let matched=0;
+    const pins=c.pins.map((p,i)=>{
+      if(ids.has(p.primitive_id))throw Error();
+      ids.add(p.primitive_id);
+      const pin=p.primitive_id.startsWith(prefix)?part?.pins.get(p.primitive_id.slice(prefix.length)):undefined;
+      if(pin)matched++;
+      return {pin_index:i+1,pin_line:pin?.line??null,number_line:pin?.number?.line??null,
+        name_line:pin?.name?.line??null,number:compareField(pin?.number,p.number),name:compareField(pin?.name,p.name)};
+    });
+    return {unit_index,source,part_line:part?.line??null,extra_pins:part?part.pins.size-matched:null,pins};
+  });
+}
+
 async function main(){
   const source=process.argv[2]==='--require-page-source';
-  const trace=source&&process.argv[4]==='--trace';
+  const pinsRequested=source&&process.argv[4]==='--trace-pins';
+  const trace=pinsRequested||source&&process.argv[4]==='--trace';
   if(source&&!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!))throw Error();
   const lines=process.argv[2]==='--require-page-board-lines';
   const summaryOnly=lines && process.argv[3]==='--summary';
@@ -166,7 +232,9 @@ async function main(){
     const {receipt,enet}=envelopeOf(parseStrictJson(line));
     const page=checkedReceipt(receipt);
     const report=sourceReport(page,readEnet(enet),raw,digest,trace);
-    console.log(JSON.stringify(trace?{...report,canonical_receipt_sha256:canonical(page)}:report));
+    if(page.state!=='page-candidate')throw Error();
+    console.log(JSON.stringify(trace?{...report,canonical_receipt_sha256:canonical(page),
+      ...(pinsRequested?{kind:'page-source-pin-trace',pin_trace:tracePins(raw,page.items,report.locators!)}:{})}:report));
     return;
   }
   const rows=lines?receiptLines(text,reference?3:2):null;

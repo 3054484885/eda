@@ -7,6 +7,8 @@ metadata:
 
 # 原理图与 PCB 来源核对
 
+有同次私有回执、源码和独立预期摘要时，按[逐脚定位](../../../adapters/jlceda/eext-online-probe/README.md#逐脚定位)用 `--trace-pins` 查 PART、PIN 与脚号、脚名原文行。分列直接符号、器件声明、未定位、冲突和多余模板脚。文本匹配不能代替 UUID 或脚焊盘验证。无本地输入时仅引用 GitHub 的 [M4.1-N1-PIN-TRACE](../../../docs/progress/2026-12-27-M4.1-N1-PIN-TRACE.md) 封存回放范围。
+
 在 0.15.0 中分开报告直接属性、declarations 和网表。若有独立保存的源码、摘要和同次私有单行回执，按[逐单元定位](../../../adapters/jlceda/eext-online-probe/README.md#逐单元定位)加 --trace。核对三份摘要及每个单元的原始行、器件声明、符号子件与封装。direct_conflict 为 null 时保持未知。缺直接属性但声明和宿主一致时保留两项事实，不推断继承。拒绝时停止，不自动换版本重试。
 
 遇到实例直接属性与宿主来源不明时，按[对照当前页源码](../../../adapters/jlceda/eext-online-probe/README.md#对照当前页源码)读取 0.15.0 的 page-source-summary。按字段报告 fields 的五类计数和未观测图元数，另列 summary 的网表对照。issues 为至多 12 条的样本，序号及行号从 1 起。缺直接属性时不要从 META、模板或网表回填。即使全匹配也保持 blocked。缺真实在线输入时只引用 M4.1-N1-SOURCE-TRACE 的封存模拟范围。
