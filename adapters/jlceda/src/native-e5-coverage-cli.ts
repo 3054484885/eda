@@ -1,7 +1,7 @@
 import {observeNativeE5ArchiveTree,observeNativeE5Coverage,observeNativeE5FootprintClaims,observeNativeE5PageCensus,observeNativeE5ProjectTree,observeNativeE5WireTrace} from './native-e5-endpoint-readback.js';
 import {focusSourceConflicts} from './source-coverage.js';
 import {parseStrictJson} from './probe.js';
-import {observeNativeE5Pair} from './native-e5-endpoint-readback.js';
+import {observeNativeE5Layouts,observeNativeE5Pair} from './native-e5-endpoint-readback.js';
 
 // Stdout only. The native run stays immutable, including on repeated replays.
 async function main() {
@@ -14,7 +14,7 @@ async function main() {
     console.log(JSON.stringify(await observeNativeE5FootprintClaims(run,parseStrictJson(extra[1]),extra[0]==='--selected-claims'?'selected':'boundary')));
     return;
   }
-  const options=['--conflicts','--wire-trace','--canvas-comparison','--project-tree','--archive-tree','--archive-geometry','--archive-design','--page-census','--footprint-claims'];
+  const options=['--conflicts','--wire-trace','--canvas-comparison','--layouts','--project-tree','--archive-tree','--archive-geometry','--archive-design','--page-census','--footprint-claims'];
   if(!run||extra.length>1||(extra.length===1&&!options.includes(extra[0]!)))
     throw Error('Expected one canonical native D: run root and optional '+options.join(' or ')+' or --paired-run|--binding-declarations <D: paired root> or --boundary-claims|--selected-claims <JSON primitive IDs>');
   if(extra[0]?.startsWith('--archive-')){
@@ -27,6 +27,10 @@ async function main() {
   }
   if(extra[0]==='--page-census'){
     console.log(JSON.stringify(await observeNativeE5PageCensus(run)));
+    return;
+  }
+  if(extra[0]==='--layouts'){
+    console.log(JSON.stringify(await observeNativeE5Layouts(run)));
     return;
   }
   if(extra[0]==='--project-tree'){

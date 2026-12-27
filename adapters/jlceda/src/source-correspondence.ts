@@ -110,9 +110,8 @@ function numberCandidates(sch:Description,pcb:Description) {
     mapping_verification:'not-run' as const}));
 }
 
-/** Only consume the in-process observeProject result; do not trust serialized reports as inputs. */
-export function observeCorrespondence(project:Project,scope:'strict'|'scoped-readonly'='strict') {
-  const bindings=sourceBindings(project,scope);
+/** File-local observations only. Does not form board or schematic pairs. */
+export function describeBindings(bindings:readonly Binding[]) {
   // Library atoms may be reused by many instances; reject excessive expansion
   // before allocating per-instance pin/attribute structures. No silent truncation.
   let count=0,expanded=0;
@@ -136,6 +135,12 @@ export function observeCorrespondence(project:Project,scope:'strict'|'scoped-rea
         records:active(doc,'PRIMITIVE').map(a=>({source:locator(binding,doc,a),atom:a})),application:'not-applied'});
     }
   }
+  return {components,primitiveRecords};
+}
+
+/** Only consume the in-process observeProject result; do not trust serialized reports as inputs. */
+export function observeCorrespondence(project:Project,scope:'strict'|'scoped-readonly'='strict') {
+  const {components,primitiveRecords}=describeBindings(sourceBindings(project,scope));
   const groups=new Map<string,{board:string;unique_id:string;schematic:Description[];pcb:Description[]}>();
   const unresolved:Description[]=[];
   for(const c of components) {

@@ -426,6 +426,28 @@ $trace.pins | Where-Object { $_.exported.designator -eq 'U6' } |
 
 按原始实例和符号图元的复合键、完整来源定位器及原样引脚号关联。导出分母为 `mapped_pins`、`unsupported_export_pins`、`unresolved_export_pins` 三项之和。映射只表示身份匹配，几何是否支持看引脚的 state。页面分母为 `summary.pins` 加 `trace_summary.unsupported_page_pin_rows`。缺少实例 Symbol 且只能由器件元数据定位时保留 `geometry_gaps`，不补写实例。空网名、未观察到几何接触和 NO_CONNECT 分别查看。工程门禁保持 blocked。
 
+## 对照封存中的多份 PCB
+
+沿用上面的只读环境和 `$run`，以下示例用 PowerShell 7.5 或更新版本查看 RA6E2 的 H2。完整 JSON 含私有图元与路径。命令会校验封存、清单、板文件和宿主树，以回读页所属板的唯一 PCB 为参照，连同自身逐份比较。另一板和未归属 PCB 仅供对照，后者保留 `board=null`，不会加入原理图配对。
+
+```powershell
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run --layouts
+if ($LASTEXITCODE -ne 0) { throw '布局来源核对失败' }
+$report = $json | ConvertFrom-Json -AsHashtable -DateKind String
+foreach ($layout in $report.layouts) {
+  $layout.path
+  $h2 = $layout.components | Where-Object { $_.identifiers.designator.value -eq 'H2' }
+  $h2.pads | Group-Object -Property { $_.net } | Select-Object Name, Count
+  $h2.pads | Where-Object { $_.fields -contains 'defaultPad' } |
+    ForEach-Object { $_.delta | ConvertTo-Json -Depth 10 }
+}
+```
+
+- 先查 `reference`、`source_tree.summary` 和各布局的 `unmatched_reference`。双侧 Unique ID 唯一且位号与 Device 都精确相同才列为身份候选。仅有一份 PCB 时只有自比。
+- `relation` 单列实例封装与 DEVICE 声明的关系。两边都能定位封装且 DEVICE 都声明参照封装时，同一封装 ID 记为 `direct`。不同 ID 还需唯一 META 的 source 严格符合参照 ID、竖线和非空上下文，才记为 `derived`。这两个状态都不保证焊盘字段一致。
+- 按局部焊盘 ID 查看 `pads`。双方各有一条 PAD_NET 且原样编号一致时，`declaration_net` 比较原始网名。另看 `net`，它还要求双方声明各自精确指向对应模板焊盘。双侧显式空串为 `blank`，单侧空串为 `one-blank`，缺声明或身份未解保留 `unknown`。空值不代表 NC。
+- `fields` 列出 PAD 数据有差别的顶层字段，空数组表示数据一致，null 表示无法比较。`delta` 只保留有变化的字段，分别查看 `reference` 和 `observed`，缺失的键不会填默认值。用两侧来源文件、摘要、文档 UUID 和行号回查。这里不推断导通、厂商映射或共同修订。
+
 ## 对照缺少直接 Symbol 声明的引脚坐标
 
 沿用上面的只读环境与 `$run`。输出包含私有图元和路径。先看 `direct` 及 `geometry_gaps` 核对原有分母，再查同页 DEVICE 元数据能否定位唯一的符号和对应 PART。只有实例缺少直接 Symbol 时才会进入这项对照。显式空值和重复声明都不触发替代。无法解析的实例另列在 `unresolved`，导出定位或计数矛盾会使命令失败。
