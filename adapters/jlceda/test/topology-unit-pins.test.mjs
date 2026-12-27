@@ -4,7 +4,7 @@ import {checkTopologyUnitPins as check} from '../build/topology-unit-pins.js';
 
 function fixture() {
   const projection={engineering_verified:false,export_source:{sha256:'a'.repeat(64)},components:[]};
-  const net={raw_name:'GND',endpoints:[]};
+  const net={raw_name:'GND',state:'external-endpoints',classification:'boundary-candidate',endpoints:[]};
   const observation={engineering_verified:false,nets:[net]};
   const units={engineering_verified:false,pin_to_pad_mapping:'unverified',missing:[],unmatched_nc:[],parts:[]};
   for(const [i,uid,n] of [[0,'u','1'],[1,'u','2'],[2,'v','1'],[3,'v','2']]) {
@@ -41,6 +41,32 @@ test('join by exact unit, UID and pin preserves unresolved identity and multiple
   assert.deepEqual(args,before);
 });
 
+function internalCase(){
+  const args=fixture(), [p,o,u]=args, net=o.nets[0], outside=net.endpoints.pop();
+  const pin=u.parts[2].pins[0];
+  p.components[2].pins[0].enet_pin.net=pin.schematic_net=pin.pcb_net=pin.pads[0].net='VCC';
+  net.state=net.classification='internal-interconnect';
+  return {args,outside};
+}
+
+test('internal net leaves unrelated named and blank pins outside topology',()=>{
+  const {args}=internalCase(), {summary,links}=check(...args);
+  assert.deepEqual(links.map(l=>l.raw_name),['GND','GND']);
+  assert.equal(summary.outside_topology,2);
+});
+
+test('reject extra named net without a selected endpoint',()=>{
+  const {args,outside}=internalCase();
+  args[1].nets.push({raw_name:'VCC',state:'external-endpoints',classification:'boundary-candidate',endpoints:[outside]});
+  assert.throws(()=>check(...args),/Unit replay mismatch/);
+});
+
+test('reject internal net marked as boundary',()=>{
+  const {args}=internalCase();
+  Object.assign(args[1].nets[0],{state:'external-endpoints',classification:'boundary-candidate'});
+  assert.throws(()=>check(...args),/Unit replay mismatch/);
+});
+
 for(const [label,mutate] of Object.entries({
   'missing outside unit':u=>u.parts.pop(),
   'duplicated unit':u=>u.parts.push(u.parts[0]),
@@ -58,12 +84,28 @@ for(const [label,mutate] of Object.entries({
   'verified claim':u=>u.engineering_verified=true,
   'scope change':(u,n,p)=>p.export_source.sha256='b'.repeat(64),
   'missing selected endpoint':(u,n)=>n.endpoints.shift(),
+  'missing external endpoint despite internal label':(u,n)=>{
+    n.endpoints.pop();
+    n.state=n.classification='internal-interconnect';
+  },
+  'split net with selected endpoints on both sides':(u,n,p,nets)=>{
+    nets.push({...n,endpoints:n.endpoints.splice(1)});
+    n.state=n.classification='internal-interconnect';
+  },
+  'missing selected net':(u,n,p,nets)=>nets.pop(),
+  'boundary marked internal':(u,n)=>n.classification='internal-interconnect',
+  'wrong boundary state':(u,n)=>n.state='internal-interconnect',
+  'blank pin as connection':(u,n,p,nets)=>{
+    const {source,pins}=p.components[3];
+    nets.push({...n,raw_name:'',endpoints:[{component_id:'v',pin_id:'2',source_pointer:pins[0].enet_pin.pointer,
+      membership:'external-mapped-page-pin',source_mapping:{component_source:source,pin_source:pins[0].source,selected:false}}]});
+  },
   'duplicate endpoint':(u,n)=>n.endpoints.push(n.endpoints[1]),
   'wrong network':(u,n)=>n.raw_name='gnd',
   'promoted boundary':(u,n)=>n.endpoints[2].membership='external-mapped-page-pin',
   'altered locator':(u,n)=>n.endpoints[0].source_mapping.pin_source={atom_id:'q'},
 })) test('reject '+label,()=>{
   const args=fixture();
-  mutate(args[2],args[1].nets[0],args[0]);
+  mutate(args[2],args[1].nets[0],args[0],args[1].nets);
   assert.throws(()=>check(...args),/Unit replay mismatch/);
 });
