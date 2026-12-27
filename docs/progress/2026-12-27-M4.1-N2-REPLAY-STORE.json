@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-REPLAY-STORE",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "封存 RA6E2 模块回放并按来源链回读",
+  "scope": "M4.1-A1 的 N2 派生记录子节点。实现 1edc124a16becbdaa0a7974717af699327a62587。仅在 PWAY 处理已核对的桌面样本。未放行 A1 或启动迁移。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "work_completed": [
+    "新增私有 pipeline-run 记录 9c4141167d4083ad4e70a5b36069d94eface9adae9aafeb988ffca554d811cc3。对象共 285681 字节，SHA-256 为 4f42321d47077fb921d084eaa59c2d2101f7a419fabb34a5d1967c8438644ddd。保存两行带 LF 的原文和转换器提交。默认按记录 ID 只打印摘要。",
+    "数据代理核查上游来源，测试代理编写拒绝用例，代码审查代理检查参数脱敏和重复验证。主代理实现、补测、导入、恢复、计时和检查公开范围。更新项目 Skill 和回读步骤。"
+  ],
+  "problems": [
+    "原来必须保留历史回放文件及本机目录才能重新生成引脚基准。仅靠文件名或自带摘要无法确认其对应的工程和原网表。",
+    "初版命令行对错误参数会回显输入。首批反例没有分别覆盖两行的摘要变化和正文自校验。"
+  ],
+  "solutions": [
+    "沿 E5 回读 d0c32d281e28bac3edea3e0e0b093fe2d93bd0379335136b1b7d9a1baaeef138 追溯候选 10e849f0c1d4af722a7f50966b0840a9a0368babe333f6f5e0c525b4e3864d9f、规范化报告及原始 ENET。核对保存清单、来源投影、候选解析字节、选区与 152 个端点的网名、脚、归属和定位。保留原工程和采样副本各自的标识。",
+    "只接受已登记的两行，复用现有证据库锁和只读验证。再次封存时回读现有记录，旧来源失效时拒绝。错误参数只返回拒绝状态，新增分行摘要和错误正文测试。"
+  ],
+  "validation": [
+    "联合回放由 a15e194a91af648b31324a7dade07be528d731a3 生成，含 LF 为 272481 字节，SHA-256 da9f41dba12905384ae7808632b508d46a7d112250acdf6e8436533031da7b08。引脚基准由 79a307e0dfcf388150c12c0f9ce93cffdcf146b3 版本生成，去末尾 LF 为 13199 字节，SHA-256 ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a。新进程分别输出两行，与输入逐字节相同。",
+    "主库原有 1216 个对象和记录文件逐一核对未变。新增一个对象和一条记录，再次导入零新增。doctor 核验 701 条记录及 10766 个索引单元，语料 ID 仍为 743cf4ceae305db5c3cae28dbc34232fe768a453e5f9774c22e48bcd1b50fc17。私有检查摘要 6f93040a50455d3065766d26baaa212381fbc6db93a874b4fe0107764d0f16f6。",
+    "隔离库内先对基准去换行、加换行、加空格及修改布尔值，四次拒绝均未增加对象或记录。封存后对五条记录及对象执行备份、恢复、双索引重建和 doctor，检索排除与回读检查通过。用新记录取代 E5 父记录后，读取和再次导入均拒绝。隔离目录已移除。",
+    "python -m unittest discover -s tests -v 共 870 项，867 通过，符号链接两项及 ngspice47 一项跳过，含本次 5 组拒绝测试。日志 SHA-256 e69217b37e4c2d0db25dd383fe1454220ebdb7a4f45c5f8942def7b81bafadc0。按说明复跑真实样本及重复封存，回读基准与重算相同。未改动 TS 或重跑适配器全套。",
+    "AI review 对 1edc124 的静态复查确认前述三项反馈已处理，未另跑测试。本次审查只覆盖封存代码，不计为 N3 的新工程准入复核。",
+    "PWAY 同一基准预热一次后交替顺序运行五轮，每次新进程。Node 从私有工程重算用时 4700.2、4628.8、4620.0、4749.2、4680.5 毫秒。Python -O 从主库 resolve --emit reference 为 1491.8、1473.8、1488.7、1474.2、1478.6 毫秒。十次输出一致。中位数 4680.5 和 1478.6 毫秒，重算耗时约为回读的 3.17 倍。两者验证范围不同。",
+    "确认构建时间、路径、Git 忽略范围和总大小后清理 adapters/jlceda/build 下本次 167 个 JS 编译产物，共 1691483 字节，复查无残留。旧工作树含未发布修改或私有回执，未删除。未上传私有文件。"
+  ],
+  "remaining_limits": [
+    "5 个单元共 69 脚，8 条内部网、32 条边界网，限已导出范围。4 个直接符号及 5 个直接封装来源缺失，C1 第 1 脚身份未决。仍有 17 条来源阻断和 1 条适配器说明。工程修订未知，物理映射未验证，candidate=null。",
+    "仅支持本次冻结输入，许可未知。归档回读不重新验证完整工程目录。没有独立在线采样、目标库读取、EDA 写入、DRC 或人工签核。没有证据证明删码 99%、整机提速 1000 倍或全功能正常。PWAY 无法解析 LIMENGPC，未操作该机。"
+  ],
+  "research_basis": [
+    "E06 采用 DocEDA 对来源、图元、引脚和拓扑分层关联的思路。以固定样本、端点核对和反例检查关联是否保留。存储和计时为工程实验，未运行模型或测量 AI 准确率。"
+  ],
+  "next_goals": [
+    "N1 仍需同修订来源工程与导出证明、直接符号和封装定位、C1 身份及完整覆盖证据。取得新证据后另行派生和独立复核，保留本记录。",
+    "其他代理只需历史结论时按 M4.1-N2-REPLAY-STORE 查询。有原始私有库时按 ID 读取。浏览器另需真实测试工程的同次回执及新会话核验。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "scripts/module_replay_store.py",
+    "tests/test_module_replay_store.py",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "docs/progress/2026-12-27-M4.1-N2-MODULE-REFERENCE.json",
+    "docs/progress/2026-12-27-M4.1-N3-UNIT-CROSSCHECK.json",
+    ".runtime/m41-replay-store-check.json",
+    ".runtime/m41-replay-store-final-python.log"
+  ]
+}
