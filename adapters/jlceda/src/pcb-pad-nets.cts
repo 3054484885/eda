@@ -75,7 +75,8 @@ export async function capturePcbPadNets(eda:any, expected:PadScope, validate=val
 
 /** Fixed renderer sequence, serialized without module bindings. The two reads are sequential. */
 export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./owned-page-read.cjs').OwnedPageRequest,
-    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false,bindings=false) {
+    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false,bindings=false,placement=false) {
+  if(placement&&!bindings)throw Error('Placement requires bindings');
   if(bindings&&(census||netlistFile||instancePins))throw Error('Separate bindings required');
   if(census&&(netlistFile||instancePins))throw Error('Separate census required');
   if(instancePins&&netlistFile)throw Error('Separate instance and file observations required');
@@ -119,14 +120,43 @@ export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./own
       if(nested&&(!pcbDevice||!Object.hasOwn(uuid,'uuid')))throw Error('Invalid nested binding');
       return {library_uuid:field(libraryUuid),uuid:nested?{uuid:field(uuid.uuid)}:field(uuid)};
     };
-    return Array.from(parts,c=>{
+    const position=(p:any)=>{
+      const x=p.getState_X(),y=p.getState_Y(),angle=p.getState_Rotation(),layer=p.getState_Layer();
+      if(![x,y,angle].every(Number.isFinite)||!Number.isSafeInteger(layer)||layer<1)
+        throw Error('Invalid placement getter');
+      return {x,y,angle,layer};
+    };
+    const owners=placement&&!sch?new Map(pads.components.map(c=>[c.id,c])):undefined;
+    const rows=[];
+    let total=0;
+    for(const c of parts){
       const primitive_id=field(c.getState_PrimitiveId());
       if(seen.has(primitive_id)||(sch?c.getState_ComponentType()!=='part':c.getState_PrimitiveType()!=='Component'))
         throw Error('Invalid or duplicate binding primitive');
       seen.add(primitive_id);
-      return {primitive_id,unique_id:field(c.getState_UniqueId()),designator:field(c.getState_Designator()),
+      const row={primitive_id,unique_id:field(c.getState_UniqueId()),designator:field(c.getState_Designator()),
         device:ref(c.getState_Component(),!sch),footprint:ref(c.getState_Footprint()),...(sch?{symbol:ref(c.getState_Symbol())}:{})};
-    }).sort((a,b)=>a.primitive_id<b.primitive_id?-1:1);
+      if(!owners){rows.push(row);continue;}
+      const owner=owners.get(primitive_id);
+      if(!owner||owner.designator!==row.designator)throw Error('Placement owner changed');
+      owners.delete(primitive_id);
+      const anchor=position(c);
+      await check();
+      const pins=await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(primitive_id);
+      if(!Array.isArray(pins)||pins.length!==owner.pads.length||pins.length>4096||(total+=pins.length)>4096)
+        throw Error('Invalid placement pad count');
+      const expected=new Map(owner.pads.map(p=>[p.id,p]));
+      const placed=Array.from(pins,p=>{
+        const id=p.getState_PrimitiveId(),number=p.getState_PadNumber(),net=p.getState_Net(),pad=expected.get(id);
+        if(p.getState_ParentComponentPrimitiveId()!==primitive_id||!pad||pad.number!==number||pad.net!==net)
+          throw Error('Placement pad identity changed');
+        expected.delete(id);
+        return {id,number,net,...position(p)};
+      }).sort((a,b)=>a.id<b.id?-1:1);
+      rows.push({...row,placement:{...anchor,pads:placed}});
+    }
+    if(owners?.size)throw Error('Missing placement owner');
+    return rows.sort((a,b)=>a.primitive_id<b.primitive_id?-1:1);
   };
   await check();
   const pcb=bindings?await readRefs(false):undefined;

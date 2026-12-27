@@ -142,13 +142,50 @@ function pairInventories(pair:any,pads:PadRead,scope:PairScope){
 }
 
 // Diagnostic only. Never use an observed getter to fill a missing source claim.
-export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,components:readonly Source[]){
+export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,components:readonly Source[],requirePlacement=false){
   const {pcb,sch,page}=pairInventories(pair,pads,scope);
   const exact=(v:any,keys:string)=>v&&typeof v==='object'&&!Array.isArray(v)&&
     isDeepStrictEqual(Object.keys(v).sort(),keys.split(','));
   if(!exact(pair,'bindings,pcb_raw,schematic')||!exact(pair.bindings,'pcb,schematic')||
       Object.hasOwn(page,'netlist_file')||Object.hasOwn(page,'instance_pins'))throw Error('Separate binding inventory required');
-  const owners=new Map(pads.components.map(c=>[c.id,c.designator]));
+  const owners=new Map(pads.components.map(c=>[c.id,c]));
+  const placement_summary={components:0,pads:0,exact_templates:0,anchors_equal:0,anchors_different:0,anchors_unknown:0,
+    geometry_equivalence:'unverified'};
+  function placement(c:Source,value:any){
+    const owner=owners.get(c.source.atom_id)!;
+    const validPosition=(p:any)=>[p.x,p.y,p.angle].every(Number.isFinite)&&Number.isSafeInteger(p.layer)&&p.layer>0;
+    if(!exact(value,'angle,layer,pads,x,y')||!validPosition(value)||!Array.isArray(value.pads)||
+       value.pads.length!==owner.pads.length||value.pads.length!==c.pad_net_declarations.length||
+       (placement_summary.pads+=value.pads.length)>4096)throw Error('Invalid placement inventory');
+    placement_summary.components++;
+    const {pads:rows,...host}=value,data=c.component.data;
+    const number=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)?n:null;
+    const source={x:number(data?.x),y:number(data?.y),angle:number(data?.angle),layer:number(data?.layerId)};
+    const relation=!validPosition(source)?'unknown':isDeepStrictEqual(host,source)?'equal':'different';
+    placement_summary[`anchors_${relation}`]++;
+    const observed=new Map(owner.pads.map(p=>[p.id,p]));
+    const claims=new Map(c.pad_net_declarations.map(d=>[d.component_id+d.local_pad_id,d]));
+    const templates=new Map(c.pads.pads.map(t=>[t.atom.id,t]));
+    if(templates.size!==c.pads.pads.length)throw Error('Duplicate placement template');
+    const placed=Array.from(rows,(p:any)=>{
+      if(!exact(p,'angle,id,layer,net,number,x,y')||!validPosition(p))throw Error('Invalid pad position');
+      const ref=observed.get(p.id),d=claims.get(p.id);
+      if(!ref||!d||d.component_id!==owner.id||!d.local_pad_id||ref.number!==p.number||ref.net!==p.net||
+         d.pad_number!==p.number||d.net_name!==p.net)throw Error('Placement pad declaration mismatch');
+      observed.delete(p.id);claims.delete(p.id);
+      const t=templates.get(d.local_pad_id),a=t?.atom.data;
+      if(d.state==='exact-template-reference'){
+        if(!t||t.number.state!=='explicit'||t.number.value!==p.number||!isDeepStrictEqual(t.source,d.template_pad))
+          throw Error('Placement template mismatch');
+        placement_summary.exact_templates++;
+      }
+      // Keep template coordinates in their original frame. No origin, rotation or mirroring inference.
+      const template=t?{source:t.source,number:t.number.value,centerX:number(a?.centerX),centerY:number(a?.centerY),
+        padAngle:number(a?.padAngle),layerId:number(a?.layerId),padOffsetX:number(a?.padOffsetX),padOffsetY:number(a?.padOffsetY)}:null;
+      return {host:p,declaration:d.source,state:d.state,template};
+    });
+    return {source,host,relation,pads:placed};
+  }
   const summary={page_units:0,pcb_components:0,unreported:0,direct_unresolved:0,enet_unresolved:0,
     direct_different:0,enet_different:0};
   function side(schematic:boolean,rows:any,enet:Inventory){
@@ -166,14 +203,14 @@ export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,comp
         rows.length!==(schematic?page.page_component_count:owners.size))throw Error('Binding count mismatch');
     const remaining=new Set(enet.parts.keys()),designators=new Map<string,string>();
     const items=rows.map(row=>{
-      if(!exact(row,'designator,device,footprint,primitive_id,'+(schematic?'symbol,':'')+'unique_id'))
+      if(!exact(row,'designator,device,footprint,'+(!schematic&&requirePlacement?'placement,':'')+'primitive_id,'+(schematic?'symbol,':'')+'unique_id'))
         throw Error('Invalid binding row');
       const primitive_id=field(row.primitive_id),uid=field(row.unique_id),designator=field(row.designator);
       const c=expected.get(primitive_id),part=enet.parts.get(uid);
       if(!c||!part||c.identifiers.unique_id.state!=='explicit'||c.identifiers.unique_id.value!==uid||
          c.identifiers.designator.state!=='explicit'||c.identifiers.designator.value!==designator||
          part.props.Designator!==designator||(designators.has(designator)&&designators.get(designator)!==uid)||
-         (!schematic&&(!remaining.has(uid)||owners.get(primitive_id)!==designator)))throw Error('Binding ownership mismatch');
+         (!schematic&&(!remaining.has(uid)||owners.get(primitive_id)?.designator!==designator)))throw Error('Binding ownership mismatch');
       expected.delete(primitive_id);remaining.delete(uid);designators.set(designator,uid);
       function compare(key:'device'|'symbol'|'footprint',prop:string){
         const raw=row[key],claim=c!.identifiers[key],exported=part!.props[prop];
@@ -194,7 +231,8 @@ export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,comp
         return {host,direct,exported:exported??null,source_relation,enet_relation};
       }
       return {source:c.source,uid,designator,device:compare('device','Device'),footprint:compare('footprint','Footprint'),
-        ...(schematic?{symbol:compare('symbol','Symbol')}:{})};
+        ...(schematic?{symbol:compare('symbol','Symbol')}:{}),
+        ...(!schematic&&requirePlacement?{placement:placement(c,row.placement)}:{})};
     });
     if(remaining.size||expected.size)throw Error('Incomplete binding inventory');
     return items;
@@ -202,6 +240,7 @@ export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,comp
   const schematic=side(true,pair.bindings.schematic,sch),board=side(false,pair.bindings.pcb,pcb);
   summary.page_units=schematic.length;summary.pcb_components=board.length;
   return {scope:'source-instance-getters-only',summary,schematic,pcb:board,schematic_enet:sch.receipt,pcb_enet:pcb.receipt,
+    ...(requirePlacement?{placement_summary}:{}),
     engineering_gate:'blocked',engineering_verified:false,revision_authority:'unknown',atomic_snapshot:false,
     library_authority:'unknown',page_scope:'unknown',pin_to_pad_mapping:'unverified'};
 }

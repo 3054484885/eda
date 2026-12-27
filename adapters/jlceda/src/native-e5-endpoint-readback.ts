@@ -359,8 +359,8 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string,
     requireThat(native.projectId===projectId&&isDeepStrictEqual({...native,projectId:launch.project_uuid},parseStrictJson(pair.schematic.raw_enet)),
       'native and paired schematic ENET differ beyond projectId');
     const components=observeCorrespondence(project,'scoped-readonly').components;
-    if(spec.key==='bindings'){
-      const bindings=compareSourceBindings(pair,pads,scope.selected,components);
+    if(spec.key==='bindings'||spec.key==='placement'){
+      const bindings=compareSourceBindings(pair,pads,scope.selected,components,spec.key==='placement');
       requireThat(!Object.hasOwn(co,'netlists')&&isDeepStrictEqual(co.bindings,bindings),'stored bindings differ from replay');
       return {stored_fields:'source-bindings',pcb_observation:padSummary,declaration_comparison:declarations,bindings,
         ...(declarationsRequested?{binding_declarations:compareBindingDeclarations(project,bindings)}:{})};

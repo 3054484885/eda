@@ -60,7 +60,10 @@ test('serialized census brackets both netlists and snapshots shared references i
   for(const f of ['size','missing','drift','file','pins'])await assert.rejects(run(f),e=>e.code!=='ERR_ASSERTION');
 });
 
-function bindingCapture(change=()=>{},modes=[false,false,false]){
+function position(x){
+  return {getState_X:()=>x,getState_Y:()=>-2.5,getState_Rotation:()=>90,getState_Layer:()=>1};
+}
+function bindingCapture(change=()=>{},modes=[false,false,false],placement=false){
   const read=Function('return ('+captureNetlistPair.toString()+')')();
   const calls=[],device={libraryUuid:'lib',uuid:'dev',name:'ignored'};
   let current={...doc},pcbReads=0,pageReads=0;
@@ -70,9 +73,15 @@ function bindingCapture(change=()=>{},modes=[false,false,false]){
     dmt_SelectControl:{getCurrentDocumentInfo:()=>current},dmt_Pcb:{getCurrentPcbInfo:()=>info},
     pcb_PrimitiveComponent:{getAll(){
       calls.push('pcb');
-      const rows=[{...item('e1'),getState_PrimitiveType:()=>'Component'}];
+      const rows=[{...item('e1'),...position(10),getState_PrimitiveType:()=>'Component'}];
       change('pcb',++pcbReads,rows,current);
       return rows;
+    },getAllPinsByPrimitiveId(id){
+      assert.equal(id,'e1');calls.push('pads');
+      const rows=pads.components[0].pads.map((p,i)=>({...position(i),getState_ParentComponentPrimitiveId:()=>id,
+        getState_PrimitiveId:()=>p.id,getState_PadNumber:()=>p.number,getState_Net:()=>p.net}));
+      change('pads',pcbReads,rows,current);
+      return pcbReads===1?rows.reverse():rows;
     }},
     pcb_Net:{getNetlist(type){calls.push(type);return 'pcb raw';}},
     sch_PrimitiveComponent:{getAll(...args){
@@ -88,7 +97,7 @@ function bindingCapture(change=()=>{},modes=[false,false,false]){
     assert.equal(api,eda);assert.equal(scope,page);assert.deepEqual(opts,{scopeControl:true});
     calls.push('SCH');current={...doc,documentType:1,uuid:page.page_uuid,tabId:'sch'};
     return {tab_id:'sch',page_component_count:2};
-  },...modes,true);
+  },...modes,true,placement);
   return {result,calls};
 }
 test('serialized bindings retain separate units, exact library IDs and unreported references',async()=>{
@@ -144,6 +153,76 @@ async function bindingSample(){
       footprint:{state:'missing',value:null,claims:[]}}}));
   return [pair,structuredClone(pads),page,[part,...units]];
 }
+const placedCapture=change=>bindingCapture(change,undefined,true);
+test('serialized placement brackets the PCB export and orders pads by full ID',async()=>{
+  const {result,calls}=placedCapture();
+  const {bindings}=await result;
+  assert.deepEqual(calls,['pcb','pads','JLCEDA','pcb','pads','SCH','page','page']);
+  assert.deepEqual(bindings.pcb[0].placement,{x:10,y:-2.5,angle:90,layer:1,
+    pads:pads.components[0].pads.map((p,x)=>({...p,x,y:-2.5,angle:90,layer:1}))});
+  assert.ok(bindings.schematic.every(r=>!Object.hasOwn(r,'placement')));
+});
+test('serialized placement stops before SCH on drift, malformed coordinates or inconsistent pads',async()=>{
+  for(const [side,alter] of [
+    ['pcb',(r,n)=>r[0].getState_X=()=>n],['pads',(r,n)=>r[0].getState_Y=()=>n],
+    ['pads',r=>r[0].getState_X=()=>Infinity],['pcb',r=>r[0].getState_Layer=()=>1.5],
+    ['pads',r=>r[0].getState_ParentComponentPrimitiveId=()=>'other'],
+    ['pads',r=>r[0].getState_Net=()=>'other'],['pads',r=>r[0].getState_PadNumber=()=>'1'],
+    ['pads',r=>r[0]=r[1]],['pads',r=>r.pop()],['pads',(r,n,ctx)=>ctx.tabId='other'],
+  ]){
+    const {result,calls}=placedCapture((which,n,rows,ctx)=>{if(side===which)alter(rows,n,ctx);});
+    await assert.rejects(result,e=>e.code!=='ERR_ASSERTION');
+    assert.equal(calls.includes('SCH'),false);
+  }
+  await assert.rejects(captureNetlistPair({},pads,page,null,false,false,false,false,true),/placement|binding/i);
+});
+async function placementSample(){
+  const [pair,read,scope,parts]=await bindingSample(),part=parts[0];
+  pair.bindings=(await placedCapture().result).bindings;
+  const host=pair.bindings.pcb[0].placement.pads;
+  const extra={...host[0],id:'e1p4',x:3};
+  host.push(extra);
+  read.components[0].pads.push({id:extra.id,number:extra.number,net:extra.net});
+  part.component={id:'e1',data:{x:10,y:-2.5,angle:90,layerId:1}};
+  part.pads={state:'observed',pads:host.map(({number},i)=>{
+    const id='p'+(i+1);
+    return {source:{atom_id:id,line:i+20},atom:{id,data:{num:number,centerX:i,centerY:0,layerId:1,
+      padAngle:0,padOffsetX:0,padOffsetY:0}},number:field(number)};
+  })};
+  part.pad_net_declarations=part.pads.pads.map(({source},i)=>({component_id:'e1',local_pad_id:source.atom_id,
+    pad_number:host[i].number,net_name:host[i].net,source:{line:i+30},template_pad:source,state:'exact-template-reference'}));
+  return [pair,read,scope,parts];
+}
+test('placement replay retains repeated numbers and unresolved templates without certifying geometry',async()=>{
+  const args=await placementSample(),part=args[3][0];
+  const view=compareSourceBindings(...args,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  assert.equal(view.engineering_gate,'blocked');
+  assert.equal(view.pin_to_pad_mapping,'unverified');
+  const {components,pads,exact_templates}=view.placement_summary;
+  assert.deepEqual([components,pads,exact_templates],[1,4,4]);
+  assert.deepEqual(view.pcb[0].placement.pads.map(p=>p.host),args[0].bindings.pcb[0].placement.pads);
+  part.pads.pads.pop();
+  Object.assign(part.pad_net_declarations.at(-1),{template_pad:null,state:'local-pad-not-found'});
+  const unresolved=compareSourceBindings(...args,true);
+  assert.equal(unresolved.placement_summary.exact_templates,3);
+  assert.equal(unresolved.pcb[0].placement.pads.at(-1).template,null);
+});
+test('placement replay rejects mode mixing, malformed fields, missing and reassigned pad identities',async()=>{
+  const ordinary=await bindingSample(),placed=await placementSample();
+  assert.throws(()=>compareSourceBindings(...ordinary,true));
+  assert.throws(()=>compareSourceBindings(...placed));
+  for(const alter of [
+    p=>p.angle=NaN,p=>p.pads[0].x=null,p=>p.pads[0].layer=-1,p=>p.extra=1,p=>p.pads.pop(),
+    p=>p.pads[0]=p.pads[1],p=>p.pads[0].net='other',p=>p.pads[0].number='1',
+    (_,read)=>read.components[0].pads.pop(),(_,read,c)=>c.pad_net_declarations[0].net_name='other',
+    (_,read,c)=>c.pad_net_declarations[0].component_id='other',
+  ]){
+    const args=structuredClone(placed);
+    alter(args[0].bindings.pcb[0].placement,args[1],args[3][0]);
+    assert.throws(()=>compareSourceBindings(...args,true));
+  }
+});
 async function declarationSample(){
   const bindings=compareSourceBindings(...await bindingSample());
   const files=[bindings.schematic,bindings.pcb].map((rows,i)=>{
