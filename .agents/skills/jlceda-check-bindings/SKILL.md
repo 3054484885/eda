@@ -7,6 +7,8 @@ metadata:
 
 # 原理图与 PCB 来源核对
 
+仿真页与原理图位号重复时，按[核对仿真页同位号](../../../docs/eda/m41-source-closure-input-v1.md#核对仿真页同位号)运行 `--analysis simulation-scope`。按 index 查原理图命中，逐行核对 Device 和 Unique ID。禁止由同位号合并。LIMENGPC 无封存原件时仅查 GitHub 的 `M4.1-N1-SIM-SCOPE`。
+
 同一 UID 对应多个原理图单元时，持有完整的桌面 E5 证据才能按[核对同板多单元与 PCB 身份](../../../docs/eda/m41-source-closure-input-v1.md#核对同板多单元与-pcb-身份)执行 `observed-v2-pcb` 与 N2 重放。查 `schematic-pcb` 的 matches 和剩余阻断，禁止由 PCB 补写原理图。LIMENGPC 无原件时从 GitHub 按 `M4.1-N1-PCB-IDENTITY`、`M4.1-N2-PCB-REPLAY` 和 `M4.1-N3-PCB-REVIEW` 查询。
 
 使用 0.16.0 时按[未进入普通器件回执的图元](../../../adapters/jlceda/eext-online-probe/README.md#核对未进入普通器件回执的图元)核对 `unobserved`。先验四类总数，再分别报实例全局网名、Name 与器件声明的文本差异。按 sample 行号核对原件。网名出现不证明端点归属，禁止由模板名称回填空值。无本地输入时只查 GitHub 的 M4.1-N1-NETFLAG。

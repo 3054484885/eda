@@ -8,6 +8,25 @@
 
 现有 `M4.1-A1.4-FOOTPRINT-AUDIT` 与 `M4.1-A1.4-COVERAGE-AUDIT` 只能作为 `evidence_refs` 指向的审查记录。它们没有被拼接或复制成闭包事实；闭包输入必须由原始快照和导出证据重新构造。
 
+## 核对仿真页同位号
+
+仅在 D 盘开发树中对完整封存副本运行。输出放在工程目录外，已有文件会拒绝覆盖。只查结论时在 GitHub 搜索 `M4.1-N1-SIM-SCOPE`。
+
+```powershell
+. .\scripts\project-env.ps1
+npm --prefix adapters/jlceda run build
+if ($LASTEXITCODE) { throw '编译失败' }
+$manifest = Resolve-Path '.runtime/e5-owned-lineage-d2368d65fb6c/intake-snapshot/project/RA6E2.eprj3'
+$out = Join-Path $PWD '.runtime/m41-simulation-scope.json'
+node adapters/jlceda/build/source-project-cli.js --manifest "$manifest" --analysis simulation-scope --output "$out"
+if ($LASTEXITCODE) { throw '审计失败或文件已存在' }
+Get-FileHash -LiteralPath $out
+```
+
+`jlceda-simulation-scope-audit` v1 是单独的审计结果。先核对 inventory 中的路径、字节数和 SHA-256，再查 documents 中的父组、文档头和 META 原始行。manifest_version 和 header_version 分开保留。unparsed_rows 列出主文档外未解释的非空行，unparsed_atoms 记录主文档内未解释的图元、孤立属性及删除行。wire_lines 只统计活动 WIRE。行号从 1 起。
+
+components 包含全部活动 COMPONENT，含无位号的图框。按属性行区分缺失、空白、非法、重复和已观察。每个 same_designator 数字对应 page_matches 中的 index 字段，不能直接用作该数组下标。由 page_uuid 在 pages 查文件，再按原始行复核各项 Device 和 Unique ID。重复位号声明可产生多个文本命中，最多比较 100000 对，超限拒绝。没有命中或没有 WIRE 均不能证明断开。此命令不运行仿真，不合并器件，不将结果送入网表或候选包，保留 simulation-files-unmapped。
+
 ## 顶层合同
 
 ```json
