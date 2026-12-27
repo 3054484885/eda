@@ -9,7 +9,8 @@ import {fileURLToPath} from 'node:url';
 
 const root=new URL('../../../',import.meta.url);
 const withReference=process.argv[2]==='--reference',scopeOnly=process.argv[2]==='--board-scope';
-const attributesOnly=process.argv[2]==='--attributes',captureModule=process.argv[2]==='--capture-module';
+const bound=process.argv[2]==='--binding-reference';
+const attributesOnly=process.argv[2]==='--attributes',captureModule=bound||process.argv[2]==='--capture-module';
 assert.equal(process.argv.length,withReference||scopeOnly||attributesOnly||captureModule?3:2);
 const digest=text=>createHash('sha256').update(text).digest('hex');
 function frozen(file,sha256){
@@ -18,7 +19,7 @@ function frozen(file,sha256){
   return data;
 }
 const extension_sha256='d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a';
-const portable_sha256='7d7c8d52c9e3a295ae66d3687f492eaf4e3f62dc991e1ba10d70f25337320c93';
+const portable_sha256='df7c0912efa92c36477cad606e373b356bf5414c9ddab067217eb9aedc257b24';
 const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
 const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
@@ -190,14 +191,49 @@ async function replayScope(){
     online_host_tested:false,engineering_verified:false}));
 }
 function readReference(){
+  const option=bound?'--binding-reference':'--module-reference';
   const raw=execFileSync(process.execPath,['adapters/jlceda/bench/replay-source-closure.mjs',
     '.runtime/e5-owned-lineage-d2368d65fb6c','.runtime/m41-pages-n1.json',
-    '.runtime/real-enet-candidate-persistence/resolve.json','--module-reference','.runtime/m41-unit-pins-live'],
+    '.runtime/real-enet-candidate-persistence/resolve.json',option,'.runtime/m41-unit-pins-live'],
     {cwd:root,encoding:'utf8',windowsHide:true});
   const line=raw.slice(0,-1),sha256=digest(line);
   assert.equal(raw.at(-1),'\n');
-  assert.equal(sha256,'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a');
-  return {line,sha256};
+  assert.equal(sha256,bound?'cda03135627ce72b0fdebe20df1f1f87c5ba85ac6a4477c25c5b6156c77f7f14':
+    'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a');
+  return {line,sha256,option};
+}
+
+// Check the copy-dependent fields without normalizing any observation passed to the CLI.
+function compareCopies(){
+  const copies=[
+    ['nested','24e8c8937919ed205bb2b7aa1ce2d0b903b20d2a1655ad56d718c1e88142a0d9'],
+    ['final','328983fc5423d1bfff2f78c7d32bccab11e342b8c7ba9a84f8be96a93d75165e']
+  ];
+  const projects=new Set([parentProjectUuid]);
+  const byId=rows=>new Map(rows.map(row=>[row.primitive_id,row]));
+  const base=byId(bindings.pcb);
+  assert.deepEqual([base.size,bindings.pcb.length,bindings.schematic.length],[35,35,38]);
+  for(const [suffix,sha] of copies){
+    const sample=JSON.parse(frozen('.runtime/m41-livebind-'+suffix+'/pcb-reader/probe-result.json',sha));
+    const other=sample.host_observation.editor.handshake.payload.pair;
+    const project=other.schematic.project_uuid;
+    assert.ok(project&&!projects.has(project));
+    projects.add(project);
+    assert.equal(byId(bindings.schematic).size,38);
+    assert.ok(isDeepStrictEqual(byId(other.bindings.schematic),byId(bindings.schematic)));
+    const rows=byId(other.bindings.pcb);
+    assert.deepEqual([other.bindings.schematic.length,rows.size,other.bindings.pcb.length],[38,35,35]);
+    for(const [id,a] of base){
+      const b=rows.get(id);
+      assert.ok(b&&a.designator===b.designator&&a.unique_id===b.unique_id);
+      for(const key of ['device','footprint']){
+        assert.ok(a[key].library_uuid===parentProjectUuid&&b[key].library_uuid===project);
+        assert.ok(isDeepStrictEqual(a[key].uuid,b[key].uuid));
+      }
+    }
+  }
+  return {additional_probes:copies.map(([,sha])=>sha),projects:projects.size,stable_schematic_units:38,
+    stable_pcb_components:base.size,project_relative_library_fields_per_copy:base.size*2};
 }
 function compareProcesses(separate,together,expected,rounds){
   const process_ms={separate:[],together:[]};
@@ -212,7 +248,7 @@ function compareProcesses(separate,together,expected,rounds){
 }
 function checkCapturedModule({board,reference,manifest},packet,capture,envelope,binding,disk){
   const tail=[board,reference.line,manifest].join('\n');
-  const args=['--manifest',manifest_sha256,'--module-reference',reference.sha256,'U1','H2'];
+  const args=['--manifest',manifest_sha256,reference.option,reference.sha256,'U1','H2'];
   const separate=()=>[spawnSync(process.execPath,[portable,'--require-attribute-capture',binding,'--trace-pins'],
     {input:capture,encoding:'utf8',windowsHide:true}),check(envelope,tail,portable,...args)];
   const together=(cli=portable)=>[check(capture,tail,cli,'--attribute-capture',binding,...args)];
@@ -255,8 +291,24 @@ function checkCapturedModule({board,reference,manifest},packet,capture,envelope,
   assert.deepEqual([new Set(selected).size,selected.filter(i=>t.locators[i].symbol.state==='absent').length,
     sources.direct+sources.declared+sources.unresolved],[5,4,69]);
   const units=module.components.flatMap(c=>c.units);
+  if(bound){
+    const r=module.reference;
+    assert.deepEqual([r.sha256,r.bindings_checked,r.library_authority,r.producer_authenticated,r.unit_bindings.length],
+      [reference.sha256,true,'unknown',false,5]);
+    assert.deepEqual(r.unit_bindings.map(x=>[x.board_index,x.page_index]),
+      module.components.flatMap(c=>c.units.map(u=>[c.board_index,u.page_index])));
+    for(const row of r.unit_bindings)for(const key of ['device','footprint'])
+      assert.deepEqual(row[key],{same_library:false,same_object_uuid:true,
+        schematic_library_equals_project:false,pcb_library_equals_project:true});
+    const other=JSON.parse(board);
+    other.receipt.items[r.unit_bindings[0].board_index].bindings.footprint.library_uuid='other';
+    const failure=check(capture,[JSON.stringify(other),reference.line,manifest].join('\n'),portable,
+      '--attribute-capture',binding,...args);
+    assert.deepEqual([failure.status,failure.stdout,JSON.parse(failure.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+  }
   const counts=values=>Object.fromEntries(Object.entries(Object.groupBy(values,v=>v)).map(([k,v])=>[k,v.length]));
   return {summary:s,selected_pin_sources:sources,missing_direct_footprints:selected.length,
+    ...(bound?{reference:module.reference,changed_pcb_library_rejected:true}:{}),
     selected_unit_bindings:{device:counts(units.map(u=>u.device)),footprint:counts(units.map(u=>u.footprint)),
       footprint_declaration:counts(selected.map(i=>t.locators[i].footprint.declaration))},
     page_sha256:module.page_sha256,board_sha256:module.board_sha256,
@@ -322,7 +374,8 @@ async function replayAttributes(){
       trace_sha256:createHash('sha256').update(traceBytes).digest('hex')});
   }
   console.log(JSON.stringify({...(joint?{schema_version:1,kind:'m41-capture-module-replay',node:process.version,
-    manifest_sha256,reference_sha256:joint.reference.sha256,independent_capture:false}:{kind:'m41-attribute-replay'}),
+    manifest_sha256,reference_sha256:joint.reference.sha256,independent_capture:false,
+    ...(bound?{copy_comparison:compareCopies()}:{})}:{kind:'m41-attribute-replay'}),
     extension_sha256,portable_sha256,probe_sha256,
     simulated_getters:true,online_host_tested:false,engineering_verified:false,cases}));
 }

@@ -12,8 +12,9 @@ import {compileScopedTopologyCandidateFromClosure} from '../build/source-closure
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = value => hash(stableJson(value));
 const [run, closureFile, resolvedFile, option, pairRoot] = process.argv.slice(2);
-assert.ok(process.argv.length===5 || (process.argv.length===7 && ['--unit-pair','--module-reference'].includes(option) && pairRoot),
-  'Expected E5 run, N1 closure and ENET resolution paths [--unit-pair run | --module-reference run]');
+const bindingReference=option==='--binding-reference';
+assert.ok(process.argv.length===5 || (process.argv.length===7 && (bindingReference||['--unit-pair','--module-reference'].includes(option)) && pairRoot),
+  'Expected E5 run, N1 closure and ENET resolution paths [--unit-pair run | --module-reference run | --binding-reference run]');
 const root = path.resolve(run);
 const sources = await Promise.all([closureFile, resolvedFile, path.join(root, 'native-endpoint-readback.json')]
   .map(file => readSourceInput(path.resolve(file), 16 * 1024 * 1024)));
@@ -77,6 +78,37 @@ if(pcbIdentity){
     groups:rel.map(r=>({uid:r.to_id,units:r.units.length,pins:r.matches.length})),
     pin_pad_mapping:'unverified',revision_authority:'unknown'};
 }
+// Only the native pair's replayed getter observations supply the library identities.
+// A missing field cannot be recovered from a template, an ENET or the browser under test.
+function attachBindings(selected,observations,document_uuid,schematic){
+  const expected=schematic?'SCH_PAGE':'PCB';
+  const sha=schematic?'ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05':
+    'b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3';
+  const pending=new Map();
+  for(const row of observations){
+    const source=row.source;
+    assert.ok(source.document_type===expected && source.document_uuid===document_uuid &&
+      source.sha256===sha && !pending.has(source.atom_id),'Unexpected binding source');
+    pending.set(source.atom_id,row);
+  }
+  const selectedIds=new Set(selected.map(c=>c.unique_id));
+  assert.equal(selectedIds.size,2);
+  for(const c of selected){
+    const row=pending.get(c.primitive_id);
+    assert.ok(row && pending.delete(c.primitive_id) && row.uid===c.unique_id && row.designator===c.designator,
+      'Selected component has no unique binding owner');
+    c.bindings={};
+    for(const key of schematic?['device','symbol','footprint']:['device','footprint']){
+      const host=row[key]?.host;
+      const nested=!schematic && key==='device' && typeof host?.uuid==='object';
+      const uuid=nested?host.uuid?.uuid:host?.uuid;
+      assert.ok([host?.library_uuid,uuid].every(s=>typeof s==='string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(s)),
+        'Missing or invalid native library identity');
+      c.bindings[key]={library_uuid:host.library_uuid,uuid,...(nested?{uuid_path:'uuid.uuid'}:{})};
+    }
+  }
+  assert.ok([...pending.values()].every(row=>!selectedIds.has(row.uid)),'Omitted selected unit');
+}
 let reference;
 if(pairRoot) {
   // Pin the reference experiment independently of self-declared digests in its inputs.
@@ -95,7 +127,7 @@ if(pairRoot) {
   record.unit_pair={base_record_sha256:digest(record),paired:pair.paired,schematic_enet,pcb_enet,
     scope:pair.scope,revision_authority:pair.revision_authority,atomic_snapshot:pair.atomic_snapshot,
     producer_authenticated:pair.producer_authenticated,...checked};
-  if(option==='--module-reference'){
+  if(option==='--module-reference'||bindingReference){
     // Reuse the independently reviewed N3 replay. No browser receipt is an input.
     assert.equal(digest(record),'fcc7dc59dfba4a81753cdea59383c858a66ee14067d5996cd16f8098ef4eae02');
     const markers=new Map(unit_pins.parts.flatMap(u=>u.pins.map(p=>[p.primitive_id,p.no_connected])));
@@ -118,7 +150,13 @@ if(pairRoot) {
           })});
       }
     }
-    reference={schema_version:1,kind:'module-reference',engineering_verified:false,
+    if(bindingReference){
+      assert.ok(pair.bindings.scope==='source-instance-getters-only' && pair.bindings.library_authority==='unknown' &&
+        pair.bindings.engineering_gate==='blocked' && units.length===5 && boards.length===2);
+      attachBindings(units,pair.bindings.schematic,result.selection.selected_page_uuid,true);
+      attachBindings(boards,pair.bindings.pcb,pcb_id,false);
+    }
+    reference={schema_version:bindingReference?2:1,kind:'module-reference',engineering_verified:false,
       project_id:pair.paired.project_uuid,page_id:result.selection.selected_page_uuid,pcb_id,
       schematic_enet_sha256:schematic_enet.sha256,pcb_enet_sha256:pcb_enet.sha256,units,boards};
   }

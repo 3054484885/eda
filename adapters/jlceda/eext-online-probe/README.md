@@ -167,7 +167,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '7d7c8d52c9e3a295ae66d3687f492eaf4e3f62dc991e1ba10d70f25337320c93') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'df7c0912efa92c36477cad606e373b356bf5414c9ddab067217eb9aedc257b24') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -214,7 +214,7 @@ if ($LASTEXITCODE) { throw '未取得模块结果，核对位号、板页关系�
 ```powershell
 # 此摘要仅用于下述 RA6E2 封存样本
 $sha = 'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a'
-cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --module-reference $sha U1 H2 < D:\private\three-lines.jsonl"
+cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --binding-reference $sha U1 H2 < D:\private\three-lines.jsonl"
 if ($LASTEXITCODE) { throw '来源与观察不符或输入无效，停止核对' }
 ```
 
@@ -226,13 +226,17 @@ if ($LASTEXITCODE) { throw '来源与观察不符或输入无效，停止核对'
 
 ### 同时核对清单和单元
 
+需要把来源库与对象编号也钉住时，使用 schema_version=2 的严格基准和 --binding-reference。原理图单元的 bindings 必须含 device、symbol、footprint，PCB 器件必须含 device、footprint。每项只含 library_uuid、uuid，PCB 嵌套 Device 还保留 uuid_path=uuid.uuid。关联字段不得为空，也不能从模板、网表或第二份回执补齐。结果附 reference.bindings_checked=true、library_authority=unknown 和每个单元的库相等性、对象相等性及工程库比较。严格模式仍保持 engineering_gate=blocked。
+
+schema_version=1 的旧 component-only 基准继续使用 --module-reference。旧基准不能隐藏库关联变化。严格基准示例摘要为 cda03135627ce72b0fdebe20df1f1f87c5ba85ac6a4477c25c5b6156c77f7f14。完整私有材料的开发者可在 D 盘仓库根运行 node adapters/jlceda/bench/replay-online-unit-pins.mjs --binding-reference 生成它。该命令只支持已复核的 RA6E2 输入，标准输出含私有字段，请留在本机。
+
 两份基准都齐全时优先用此模式。先按上文核验单文件，再在无配置 PowerShell 7.4 以上运行。输入依次为原理图回执、PCB 回执、单元基准各一行，随后是原始清单。第三行摘要不含换行，清单摘要包含其自身全部字节。每段各限 1 MiB。示例摘要仅适用于 RA6E2 封存样本。
 
 ```powershell
 $expected = 'a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a'
 $sha = 'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a'
 node -e "const fs=require('node:fs'),p=fs.readFileSync(process.argv[1]);process.stdout.write(p);if(p.at(-1)!==10)process.stdout.write('\n');process.stdout.write(fs.readFileSync(process.argv[2]))" 'D:\private\three-lines.jsonl' 'D:\private\source.eprj3' |
-  node $file --require-page-board-lines --manifest $expected --module-reference $sha U1 H2
+  node $file --require-page-board-lines --manifest $expected --binding-reference $sha U1 H2
 if ($LASTEXITCODE) { throw '联合核对失败，保留输入并停止' }
 ```
 
@@ -259,7 +263,7 @@ $binding = Read-Host '私有采样窗口标题末尾的摘要'
 $expected = Read-Host '工程清单 SHA-256'
 $sha = Read-Host '逐单元基准 SHA-256'
 node -e "const read=require('node:fs').readFileSync; const files=process.argv.slice(1).map(p=>read(p)); files.forEach((b,i)=>{process.stdout.write(b);if(i<3&&b.at(-1)!==10)process.stdout.write('\n')})" 'D:\private\capture.json' 'D:\private\pcb.json' 'D:\private\reference.json' 'D:\private\source.eprj3' |
-  node $file --require-page-board-lines --attribute-capture $binding --manifest $expected --module-reference $sha U1 H2
+  node $file --require-page-board-lines --attribute-capture $binding --manifest $expected --binding-reference $sha U1 H2
 if ($LASTEXITCODE) { throw '采样与模块联合核对失败，保留原件并停止' }
 ```
 

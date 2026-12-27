@@ -1512,18 +1512,46 @@ function checkManifest({ page }, raw, sha256) {
         unassigned_pcbs: exclusions.filter(d => d.doc_type === 'PCB').length,
         board_id_observed: link.board_id !== null, source_files_checked: false, producer_authenticated: false };
 }
-function checkReference({ page, board }, report, line, sha256) {
+function referenceItem(item, bound) {
+    if (!bound)
+        return item.component;
+    const bindings = Object.fromEntries(Object.entries(item.bindings).map(([key, value]) => {
+        if (!value)
+            throw Error();
+        const { name, ...identity } = value;
+        return [key, identity];
+    }));
+    return { ...item.component, bindings };
+}
+function bindingEvidence({ page, board }, report) {
+    const project = page.context.project_id;
+    const compare = (a, b) => {
+        if (!a || !b)
+            throw Error();
+        return { same_library: a.library_uuid === b.library_uuid, same_object_uuid: a.uuid === b.uuid,
+            schematic_library_equals_project: a.library_uuid === project, pcb_library_equals_project: b.library_uuid === project };
+    };
+    return { bindings_checked: true, library_authority: 'unknown', unit_bindings: report.components.flatMap(({ board_index, units }) => {
+            const pcb = board.items[board_index].bindings;
+            return units.map(({ page_index }) => {
+                const sch = page.items[page_index].bindings;
+                return { page_index, board_index, device: compare(sch.device, pcb.device), footprint: compare(sch.footprint, pcb.footprint) };
+            });
+        }) };
+}
+function checkReference(pair, report, line, sha256, bound) {
+    const { page, board } = pair;
     if ((0, node_crypto_1.createHash)('sha256').update(line).digest('hex') !== sha256)
         throw Error();
     const raw = (0, strict_json_js_1.parseStrictJson)(line);
     function sorted(items) {
         return items.sort((a, b) => a.primitive_id < b.primitive_id ? -1 : a.primitive_id > b.primitive_id ? 1 : 0);
     }
-    const expected = { schema_version: 1, kind: 'module-reference', engineering_verified: false,
+    const expected = { schema_version: bound ? 2 : 1, kind: 'module-reference', engineering_verified: false,
         project_id: page.context.project_id, page_id: page.context.page_id, pcb_id: board.context.pcb_id,
         schematic_enet_sha256: report.schematic_enet_sha256, pcb_enet_sha256: report.pcb_enet_sha256,
-        units: sorted(report.components.flatMap(c => c.units.map(u => page.items[u.page_index].component))),
-        boards: sorted(report.components.map(c => board.items[c.board_index].component)) };
+        units: sorted(report.components.flatMap(c => c.units.map(u => referenceItem(page.items[u.page_index], bound)))),
+        boards: sorted(report.components.map(c => referenceItem(board.items[c.board_index], bound))) };
     if (!raw || typeof raw !== 'object')
         throw Error();
     const ref = raw;
@@ -1531,7 +1559,8 @@ function checkReference({ page, board }, report, line, sha256) {
     sorted(ref.boards).forEach(b => sorted(b.pads));
     if (!(0, node_util_1.isDeepStrictEqual)(ref, expected))
         throw Error();
-    return { ...report, reference: { sha256, state: 'matching-observations', producer_authenticated: false } };
+    return { ...report, reference: { sha256, state: 'matching-observations', producer_authenticated: false,
+            ...(bound ? bindingEvidence(pair, report) : {}) } };
 }
 function symbolParts(rows, start) {
     const parts = new Map(), ids = new Set();
@@ -1665,7 +1694,8 @@ async function main() {
     const manifestIndex = capturedModule ? 5 : 3;
     const manifest = lines && process.argv[manifestIndex] === '--manifest';
     const refIndex = manifest ? manifestIndex + 2 : 3;
-    const reference = lines && process.argv[refIndex] === '--module-reference';
+    const bound = lines && process.argv[refIndex] === '--binding-reference';
+    const reference = bound || lines && process.argv[refIndex] === '--module-reference';
     if (capturedModule && (!manifest || !reference))
         throw Error();
     const hashes = [...(source ? [3] : []), ...(capturedModule ? [4] : []), ...(manifest ? [manifestIndex + 1] : []), ...(reference ? [refIndex + 1] : [])];
@@ -1717,7 +1747,7 @@ async function main() {
         const evidence = manifest ? { manifest: checkManifest(pair, text.slice(end), process.argv[manifestIndex + 1]) } : {};
         if (moduleOnly) {
             const report = moduleReport(pair, labels);
-            const result = reference ? checkReference(pair, report, rows.reference, process.argv[refIndex + 1]) : report;
+            const result = reference ? checkReference(pair, report, rows.reference, process.argv[refIndex + 1], bound) : report;
             console.log(JSON.stringify({ ...result, ...evidence, source_trace: rows.source_trace }));
         }
         else

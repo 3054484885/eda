@@ -91,8 +91,7 @@ function jointCase(data){
   return {lines,ref,profile,manifest,raw,line,input,args};
 }
 
-function captureCase(){
-  const data=fixture();
+function captureCase(data=fixture()){
   data.page.items[1].component.subpart_name='H';
   for(const {component:c} of data.page.items)for(const pin of c.pins)
     pin.primitive_id=c.primitive_id+'-'+pin.primitive_id;
@@ -115,6 +114,106 @@ function captureCase(){
   const args=(r,m)=>['--attribute-capture',binding,...joint.args(r,m)];
   return {joint,capture,binding,input,args};
 }
+
+function bindingCase(){
+  const data=fixture();
+  for(const side of ['page','board'])for(const item of data[side].items){
+    const key=item.component.primitive_id;
+    item.bindings=Object.fromEntries(Object.keys(item.bindings).map(kind=>[kind,{
+      library_uuid:id(side+kind),uuid:id(key+kind),name:id('Display'+key),
+      ...(kind==='device'&&key==='d'?{uuid_path:'uuid.uuid'}:{})}]));
+  }
+  const sample=captureCase(data);
+  const ref=structuredClone(sample.joint.ref);
+  ref.schema_version=2;
+  for(const [rows,items] of [[ref.units,data.page.items],[ref.boards,data.board.items]]){
+    rows.forEach((row,i)=>{
+      row.bindings=structuredClone(items[i].bindings);
+      for(const value of Object.values(row.bindings))delete value.name;
+    });
+  }
+  return {...sample,ref};
+}
+
+const bindingArgs=line=>['--binding-reference',digest(line),'U1','H2'];
+test('object equality never hides a different library or a project-local PCB reference',()=>{
+  const {joint,ref}=bindingCase();
+  const board=JSON.parse(joint.lines[1]);
+  const original=JSON.stringify(ref);
+  const input=line=>[joint.lines[0],JSON.stringify(board),line].join('\n');
+  for(const row of [board.receipt.items[0],ref.boards[0]]){
+    row.bindings.device.library_uuid=project_id;
+    row.bindings.device.uuid=ref.units[1].bindings.device.uuid;
+    row.bindings.footprint.library_uuid=ref.units[1].bindings.footprint.library_uuid;
+  }
+  invoke(input(original),bindingArgs(original),1);
+  const line=JSON.stringify(ref);
+  const {reference}=invoke(input(line),bindingArgs(line),0,release);
+  assert.equal(reference.unit_bindings.length,3);
+  assert.deepEqual(reference.unit_bindings.find(row=>row.page_index===1),{
+    page_index:1,board_index:0,
+    device:{same_library:false,same_object_uuid:true,schematic_library_equals_project:false,pcb_library_equals_project:true},
+    footprint:{same_library:true,same_object_uuid:false,schematic_library_equals_project:false,pcb_library_equals_project:false}});
+});
+
+test('strict reference binds both libraries per primitive while tolerating reordered observations',()=>{
+  const {joint,ref,capture,binding,input}=bindingCase();
+  ref.units.reverse().forEach(u=>u.pins.reverse());
+  ref.boards.reverse().forEach(b=>b.pads.reverse());
+  const line=JSON.stringify(ref),args=bindingArgs(line);
+  const plain=invoke([...joint.lines,line].join('\n'),args,0);
+  const {reference}=plain;
+  assert.deepEqual([reference.sha256,reference.state,reference.bindings_checked,reference.library_authority,
+    reference.producer_authenticated],[digest(line),'matching-observations',true,'unknown',false]);
+  const withManifest=['--manifest',digest(joint.raw),...args];
+  const paired=invoke(joint.input(line),withManifest,0);
+  assert.equal(paired.manifest.sha256,digest(joint.raw));
+  assert.deepEqual(paired,{...plain,manifest:paired.manifest});
+  const flags=['--attribute-capture',binding,...withManifest];
+  const {source_trace,...rest}=invoke(input(capture,line),flags,0,release);
+  assert.deepEqual(rest,paired);
+  assert.equal(source_trace.attribute_binding_sha256,binding);
+  ref.units[0].bindings.symbol.library_uuid=id('Different');
+  const altered=JSON.stringify(ref);
+  invoke(input(capture,altered),[...flags.slice(0,4),...bindingArgs(altered)],1,release);
+});
+
+test('binding references and component-only references cannot substitute for one another',()=>{
+  const {joint,ref}=bindingCase(),v2=JSON.stringify(ref);
+  const input=line=>[...joint.lines,line].join('\n');
+  invoke(input(v2),referenceArgs(digest(v2)),1);
+  invoke(input(joint.line),bindingArgs(joint.line),1,release);
+  invoke(input(v2),bindingArgs(joint.line),1);
+  const old=invoke(input(joint.line),referenceArgs(digest(joint.line)),0);
+  assert.equal(Object.hasOwn(old.reference,'bindings_checked'),false);
+});
+
+test('strict reference rejects rehashed binding edits, missing observations and matching nulls',()=>{
+  const {joint,ref}=bindingCase();
+  for(const change of [
+    r=>r.units[0].bindings.device.library_uuid=id('Other'),
+    r=>r.units[1].bindings.symbol.uuid=id('Other'),
+    r=>delete r.units[2].bindings.footprint,
+    r=>r.boards[0].bindings.footprint.library_uuid=id('Other'),
+    r=>r.boards[1].bindings.device.uuid=id('Other'),
+    r=>delete r.boards[0].bindings.device.uuid_path,
+    r=>r.boards[1].bindings.device.uuid_path='uuid.uuid',
+    r=>r.units[0].bindings.device.name=id('Displaya'),
+    r=>r.schema_version=1
+  ]){
+    const copy=structuredClone(ref);
+    change(copy);
+    const line=JSON.stringify(copy);
+    invoke([...joint.lines,line].join('\n'),bindingArgs(line),1);
+  }
+  for(const [index,rows,key] of [[0,'units','symbol'],[1,'boards','footprint']]){
+    const copy=structuredClone(ref),lines=[...joint.lines],packet=JSON.parse(lines[index]);
+    packet.receipt.items[0].bindings[key]=copy[rows][0].bindings[key]=null;
+    lines[index]=JSON.stringify(packet);
+    const line=JSON.stringify(copy);
+    invoke([...lines,line].join('\n'),bindingArgs(line),1,release);
+  }
+});
 
 test('one capture gives the standalone source trace and the same manifest-bound module',()=>{
   const {joint,capture,binding,input,args}=captureCase();

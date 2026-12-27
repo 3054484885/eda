@@ -148,24 +148,55 @@ function checkManifest({page}:Joint,raw:string,sha256:string){
     board_id_observed:link.board_id!==null,source_files_checked:false,producer_authenticated:false};
 }
 
+// Names can change independently of the library/object pair. Preserve nested PCB identity paths.
+type Binding=Joint['page']['items'][number]['bindings']['device'];
+function referenceItem<T>(item:{component:T;bindings:Record<string,Binding>},bound:boolean){
+  if(!bound)return item.component;
+  const bindings=Object.fromEntries(Object.entries(item.bindings).map(([key,value])=>{
+    if(!value)throw Error();
+    const {name,...identity}=value;
+    return [key,identity];
+  }));
+  return {...item.component,bindings};
+}
+
+// Compare the two observations separately from checking each against its own reference.
+function bindingEvidence({page,board}:Joint,report:ReturnType<typeof moduleReport>){
+  const project=page.context.project_id;
+  const compare=(a:Binding,b:Binding)=>{
+    if(!a||!b)throw Error();
+    return {same_library:a.library_uuid===b.library_uuid,same_object_uuid:a.uuid===b.uuid,
+      schematic_library_equals_project:a.library_uuid===project,pcb_library_equals_project:b.library_uuid===project};
+  };
+  return {bindings_checked:true,library_authority:'unknown',unit_bindings:report.components.flatMap(({board_index,units})=>{
+    const pcb=board.items[board_index]!.bindings;
+    return units.map(({page_index})=>{
+      const sch=page.items[page_index]!.bindings;
+      return {page_index,board_index,device:compare(sch.device,pcb.device),footprint:compare(sch.footprint,pcb.footprint)};
+    });
+  })};
+}
+
 // Only the line digest is supplied out of band. It does not authenticate the reference producer.
-function checkReference({page,board}:Joint,report:ReturnType<typeof moduleReport>,line:string,sha256:string){
+function checkReference(pair:Joint,report:ReturnType<typeof moduleReport>,line:string,sha256:string,bound:boolean){
+  const {page,board}=pair;
   if(createHash('sha256').update(line).digest('hex')!==sha256)throw Error();
   const raw=parseStrictJson(line);
   function sorted<T extends {primitive_id:string}>(items:T[]){
     return items.sort((a,b)=>a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
   }
-  const expected={schema_version:1,kind:'module-reference',engineering_verified:false,
+  const expected={schema_version:bound?2:1,kind:'module-reference',engineering_verified:false,
     project_id:page.context.project_id,page_id:page.context.page_id,pcb_id:board.context.pcb_id,
     schematic_enet_sha256:report.schematic_enet_sha256,pcb_enet_sha256:report.pcb_enet_sha256,
-    units:sorted(report.components.flatMap(c=>c.units.map(u=>page.items[u.page_index]!.component))),
-    boards:sorted(report.components.map(c=>board.items[c.board_index]!.component))};
+    units:sorted(report.components.flatMap(c=>c.units.map(u=>referenceItem(page.items[u.page_index]!,bound)))),
+    boards:sorted(report.components.map(c=>referenceItem(board.items[c.board_index]!,bound)))};
   if(!raw||typeof raw!=='object')throw Error();
   const ref=raw as typeof expected;
   sorted(ref.units).forEach(u=>sorted(u.pins));
   sorted(ref.boards).forEach(b=>sorted(b.pads));
   if(!isDeepStrictEqual(ref,expected))throw Error();
-  return {...report,reference:{sha256,state:'matching-observations',producer_authenticated:false}};
+  return {...report,reference:{sha256,state:'matching-observations',producer_authenticated:false,
+    ...(bound?bindingEvidence(pair,report):{})}};
 }
 
 type PinAttribute={line:number;value:string};
@@ -294,7 +325,8 @@ async function main(){
   const manifestIndex=capturedModule?5:3;
   const manifest=lines && process.argv[manifestIndex]==='--manifest';
   const refIndex=manifest?manifestIndex+2:3;
-  const reference=lines && process.argv[refIndex]==='--module-reference';
+  const bound=lines&&process.argv[refIndex]==='--binding-reference';
+  const reference=bound||lines&&process.argv[refIndex]==='--module-reference';
   if(capturedModule&&(!manifest||!reference))throw Error();
   const hashes=[...(source?[3]:[]),...(capturedModule?[4]:[]),...(manifest?[manifestIndex+1]:[]),...(reference?[refIndex+1]:[])];
   if(hashes.some(i=>!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[i]!)))throw Error();
@@ -341,7 +373,7 @@ async function main(){
     const evidence=manifest?{manifest:checkManifest(pair,text.slice(end),process.argv[manifestIndex+1]!)}:{};
     if(moduleOnly){
       const report=moduleReport(pair,labels);
-      const result=reference?checkReference(pair,report,rows!.reference!,process.argv[refIndex+1]!):report;
+      const result=reference?checkReference(pair,report,rows!.reference!,process.argv[refIndex+1]!,bound):report;
       console.log(JSON.stringify({...result,...evidence,source_trace:rows!.source_trace}));
     }else console.log(JSON.stringify(summaryOnly||manifest?{...summarize(pair.result),...evidence}:pair.result));
     return;
