@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "phase_id": "M4.1-N1-HOST-BINDINGS",
+  "status": "blocked",
+  "title": "桌面实例与来源属性核对，隔离副本的 PCB 库标识随工程变化",
+  "scope": "M4.1 N1 来源调查，基线 9705f481e37df71af500743fc0588f82f3b4f32e，实现 90e2617dbb5b3759982dbb1173fa9be4a72b6a7c。只读运行 RA6E2 的隔离副本，逐侧对照原始属性及各自的 ENET。A1.4 仍阻断。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "work_completed": [
+    "新增 --sealed-bindings。PCB 在导出网表前后读取，原理图在导出后连续读两次。按图元、位号和 UID 核对实例，多单元分别计数。--paired-run 从原始帧和封存材料重算，Skill 增加交接说明。",
+    "两次成功运行均有 38 个原理图单元和 35 个 PCB 器件。38×3 + 35×2 共 184 项对象编号均与各自网表一致。151 项直接属性明确且相符。原理图缺 23 项封装与 8 项符号，C1 的 Device 是空字符串，PCB 上 H4 缺直接封装，共 33 项未解。",
+    "U1 四个单元及 H2 共五个单元仍缺直接 Footprint，U1 四个单元仍缺直接 Symbol。175 项 PCB 焊盘声明核对相符，两个网表各 173 个逻辑端点、各 3 个空网名，不判 NC。"
+  ],
+  "problems": [
+    "三次试读分别停在字段校验、对象类型和嵌套结构诊断。35 个 PCB Device 返回嵌套的对象编号。AI 审查另发现来源属性没有 value 时 JSON 保存会丢字段。",
+    "两个隔离副本之间，原理图关联行相同，PCB 关联行只有 70 项 library_uuid 不同。每次均等于该次副本的 project_uuid。不能将其作为跨次稳定的库身份。"
+  ],
+  "solutions": [
+    "仅 PCB Device 允许额外一层 uuid，保留该路径，拒绝无效编号和重复图元。用 value_missing 区分缺失值与显式 null。分别报告来源、宿主、网表和未解项。保持普通双网表比较原有门槛。",
+    "使用新的隔离目录串行试读，不修改失败证据。回放核对封存输入和原始帧，并检查历史原理图网表除 projectId 外内容一致。"
+  ],
+  "validation": [
+    "封存输入清单 SHA-256 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。历史原理图 ENET 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03，P1 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05，PCB2 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3。",
+    "m41-livebind-ra6e2、check、shape 退出码均为 95，nested 与收紧类型后的 final 均为 0。五次隔离输入均逐文件比对 21 项一致，各次 Job 退出后活动进程均为 0。final 的 coordinator-result.json SHA-256 b91fc1ad74d185d0649a42b5f40822bcc9312e5e1d74839337882bf9cfa4a458，probe-result.json 328983fc5423d1bfff2f78c7d32bccab11e342b8c7ba9a84f8be96a93d75165e。",
+    "每个成功目录两次回放标准输出一致，清理后再次核对相同。final SHA-256 5f5c8ca76edd93a6e1eb2bf76268727733e67d196fee287a6247329c865a9431，nested 4c576375249fb29456c90542a3def32a7fcfbe4831b6f2032b09514cfe0d6b2e，旧 OpenBattery 对照 7679277672684aa43262c0695eb8e9fcd86cf798596377a2c1ec32850d82b2b5。AI QA 独立复核两次关联统计，未独立运行 EDA。",
+    "适配器 npm test 1521 项通过，141.509 秒，含串行采集、身份变化、模式隔离、嵌套编号和缺值回放反例。日志 SHA-256 1847f05d142428ee1e0148cb5b4e484281d883494f17757b80868a5013ad649f。",
+    "python -m unittest discover -s tests -v 共 857 项，854 通过，符号链接两项和缺少 ngspice47 一项跳过，333.841 秒。日志 SHA-256 47d1d46c862adb4e833ca5aa0b62ce42f4560163b26d3bb9de88b8b6914df4c0。Python 未改，与适配器开发并行。",
+    "自动审批按策略拒绝包含整个临时会话和 home 文件的清理。改为仅清理 421 个明确缓存、20 个逐文件比对相同的预装示例和 167 个编译打包产物及调试日志，合计 554496106 字节，所选文件复查余 0。保留带数据库附属文件的示例组、会话数据、私有输入及成功和失败证据。"
+  ],
+  "remaining_limits": [
+    "独立的两侧观察仅覆盖关联到网表的宿主返回单元。无原子快照、全工程覆盖、独立同修订或权威物理针脚映射证明。未进行目标库访问、设计写入、在线安装、DRC 或人工签核。",
+    "PWAY 无法解析 LIMENGPC，未做异机操作。未验证删减 99% 代码、1000 倍提速或全功能无回归。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 的来源分层关联，分开核对实例原始属性、编辑器解析值与网表。两次副本对照检验标识稳定性。没有模型推理、论文复现、盲测或准确率结论。"
+  ],
+  "next_goals": [
+    "继续核对原始实例出处、工程修订和物理 pin-pad 权威证据。对照在线版的真实只读回执时单独检查返回类型与库标识，不能直接套用桌面规则。保持 A1 阻断。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/owned-e5-coordinator-cli.ts",
+    "adapters/jlceda/src/owned-e5-coordinator.ts",
+    "adapters/jlceda/src/owned-editor-probe.cts",
+    "adapters/jlceda/src/pair-modes.cts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    "adapters/jlceda/src/pcb-pad-nets.cts",
+    "adapters/jlceda/test/paired-netlists.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    ".runtime/m41-livebind-ra6e2/pcb-reader/editor-observation.json",
+    ".runtime/m41-livebind-check/pcb-reader/editor-observation.json",
+    ".runtime/m41-livebind-shape/pcb-reader/editor-observation.json",
+    ".runtime/m41-livebind-nested/coordinator-result.json",
+    ".runtime/m41-livebind-final/coordinator-result.json",
+    ".runtime/m41-livebind-final/pcb-reader/probe-result.json",
+    ".runtime/m41-livebind-python.log",
+    ".runtime/m41-livebind-npm.log"
+  ]
+}
