@@ -137,7 +137,8 @@ function checkReference({page,board}:Joint,report:ReturnType<typeof moduleReport
 
 async function main(){
   const source=process.argv[2]==='--require-page-source';
-  if(source&&(process.argv.length!==4||!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!)))throw Error();
+  const trace=source&&process.argv[4]==='--trace';
+  if(source&&!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!))throw Error();
   const lines=process.argv[2]==='--require-page-board-lines';
   const summaryOnly=lines && process.argv[3]==='--summary';
   const reference=lines && process.argv[3]==='--module-reference';
@@ -148,7 +149,7 @@ async function main(){
   const strict=process.argv[2]==='--require-pcb-enet';
   const schematic=process.argv[2]==='--require-sch-enet';
   const paired=strict || schematic || process.argv[2]==='--compare-enet';
-  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
+  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(trace?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
   let size=0;
   for await(const chunk of process.stdin){
@@ -163,7 +164,9 @@ async function main(){
     const raw=text.slice(split+1), digest=createHash('sha256').update(raw).digest('hex');
     if(digest!==process.argv[3])throw Error();
     const {receipt,enet}=envelopeOf(parseStrictJson(line));
-    console.log(JSON.stringify(sourceReport(checkedReceipt(receipt),readEnet(enet),raw,digest)));
+    const page=checkedReceipt(receipt);
+    const report=sourceReport(page,readEnet(enet),raw,digest,trace);
+    console.log(JSON.stringify(trace?{...report,canonical_receipt_sha256:canonical(page)}:report));
     return;
   }
   const rows=lines?receiptLines(text,reference?3:2):null;

@@ -16,6 +16,8 @@ export function sharedChecks(){
 function compile(name){
   const {outputText}=ts.transpileModule(read('src/'+name+'.ts'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,newLine:ts.NewLineKind.LineFeed,removeComments:true}});
+  // A local declaration must never shadow the generated import resolver.
+  if (/\blookup\b/u.test(outputText)) throw Error('Reserved loader name in '+name);
   const body=outputText.replace(/\brequire\(("[.\/\w:-]+")\)/gu,'lookup($1)');
   if(/\brequire\s*\(/u.test(body))throw Error('Unexpected dependency');
   // Keep module-local declarations private even inside a non-strict editor wrapper.

@@ -31,7 +31,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.14.0');
+  assert.equal(manifest.version,'0.15.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,9);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
@@ -832,12 +832,32 @@ test('page source is opt-in, brackets both netlists and reproduces on both offli
   assert.deepEqual(fx.messages,[JSON.stringify(result)]);
   assert.doesNotMatch(fx.messages[0],privateFields);
   for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
-    const check=(row,raw,sha=digest(raw))=>execFileSync(process.execPath,[cli,'--require-page-source',sha],
+    const check=(row,raw,sha=digest(raw),...args)=>execFileSync(process.execPath,[cli,'--require-page-source',sha,...args],
       {cwd:root,input:row+'\r\n'+raw,encoding:'utf8',windowsHide:true,stdio:'pipe'});
     assert.equal(check(line,pageSource),fx.messages[0]+'\n');
+    assert.equal(result.locators,undefined);
+    const raw=pageSource.replace('{"Footprint":"fp-1"}','{"attributes":{"Footprint":"fp-1"}}')
+      .replace('{"type":"DOCHEAD"}||{"docType":"SCH_PAGE"','{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp-1"}|\r\n{"type":"DOCHEAD"}||{"docType":"SCH_PAGE"');
+    const output=check(line,raw,digest(raw),'--trace');
+    assert.doesNotMatch(output,privateFields);
+    const trace=JSON.parse(output);
+    assert.equal(trace.kind,'page-source-trace');
+    assert.equal(trace.inheritance,'unknown');
+    assert.equal(trace.engineering_gate,'blocked');
+    assert.equal(trace.canonical_receipt_sha256,digest(JSON.stringify(JSON.parse(line).receipt)));
+    assert.equal(trace.declarations.footprint.missing_direct_match,1);
+    assert.equal(trace.page_line,4);
+    const [row]=trace.locators;
+    assert.deepEqual([row.component_line,row.designator_line,row.unique_id_line,row.device.attr_line,
+      row.device.document_line,row.device.meta_line,row.footprint.attr_line,row.footprint.declared_document_line],
+      [6,7,8,9,1,2,null,3]);
+    assert.equal(row.host_vs_enet.footprint,'unknown');
+    assert.equal(row.footprint.state,'absent');
+    assert.equal(row.footprint.declaration,'declared_match');
     for(const args of [[line,pageSource+' ',digest(pageSource)],[line,pageSource.replace('page-1','other')],
       [line,pageSource.replace('"sch"','"other"')],[line.replace('X<&>','other').replace('私有','other'),pageSource],
-      [line+'\n'+line,pageSource],[line,pageSource,'0'.repeat(64)+'\n']]){
+      [line+'\n'+line,pageSource],[line,pageSource,'0'.repeat(64)+'\n'],
+      [line,raw,digest(pageSource),'--trace'],[line,raw,digest(raw),'--trace','--trace'],[line,raw,digest(raw),'--bad']]){
       assert.throws(()=>check(...args),e=>e.status===1&&e.stdout===''&&
         e.stderr==='{"state":"rejected","engineering_verified":false}\n');
     }

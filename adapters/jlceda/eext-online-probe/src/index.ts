@@ -511,7 +511,7 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'sourc
       try{
         if(typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
         const title='fields' in report?'源码直接属性 · '+report.observed_units+' 单元 · 封装缺失 '+
-          report.fields.footprint.absent+' · 待查 '+report.issue_count+' 项 · 未放行':
+          report.fields.footprint.absent+' · 直接封装与声明冲突 '+report.declarations.footprint.direct_conflict+' · 未放行':
           !('side' in report)?'核对未完成':(report.side==='page'?'当前页':'PCB')+
           ' · '+report.components+' 件 · '+report.terminals+(report.side==='page'?' 脚':' 焊盘')+' · 仅核对本侧网表';
         host.sys_Dialog.showInformationMessage(JSON.stringify(report),title);

@@ -88,3 +88,59 @@ test('reject escaped duplicate keys, malformed framing and empty identity record
     complete[4].split('||')[0]+'|||',complete[4].split('||')[0]+'||'])
     assert.throws(()=>check([...complete.slice(0,4),line,...complete.slice(5)]));
 });
+
+const doc=(docType,uuid)=>row('DOCHEAD',undefined,{docType,uuid});
+const meta=(Footprint=fp,Symbol=sym)=>row('META','META',{attributes:{Symbol,Footprint}});
+const part=n=>row('PART','PrivateUnit'+n,{});
+const declared={declared_match:0,declared_mismatch:0,unresolved:0,host_unknown:0,
+  direct_conflict:0,missing_direct_match:0};
+
+test('a shared template can conflict with fourteen direct footprints that all match the host',()=>{
+  const items=Array.from({length:14},(_,i)=>unit(i+1));
+  const other='PrivateTemplate';
+  const result=check([doc('SYMBOL',sym),...items.map((_,i)=>part(i+1)),doc('FOOTPRINT',other),
+    doc('DEVICE',dev),meta(other),head,...items.flatMap((_,i)=>[
+      ...identity(i+1),attr(i+1,'Device',dev),attr(i+1,'Footprint',fp)])],items);
+  assert.deepEqual(result.fields.footprint,{...counts,match:14});
+  assert.deepEqual(result.fields.symbol,{...counts,absent:14});
+  assert.deepEqual(result.declarations.footprint,{...declared,declared_mismatch:14,direct_conflict:14});
+  assert.deepEqual(result.declarations.symbol,{...declared,declared_match:14,missing_direct_match:14});
+  assert.doesNotMatch(JSON.stringify(result),/Private|U99/);
+});
+
+test('preserve empty direct values, absent values and unreported host bindings separately',()=>{
+  const second=unit(2);
+  second.bindings.symbol=null;
+  const result=check([doc('DEVICE',dev),meta(),doc('FOOTPRINT',fp),doc('SYMBOL',sym),part(1),part(2),
+    head,...identity(1),attr(1,'Device',dev),attr(1,'Footprint',''),
+    ...identity(2),attr(2,'Device',dev),...identity(3),attr(3,'Device','')],[unit(1),second,unit(3)]);
+  assert.deepEqual(result.fields.footprint,{...counts,empty:1,absent:2});
+  assert.deepEqual(result.declarations.footprint,{...declared,declared_match:2,missing_direct_match:1,unresolved:1});
+  assert.deepEqual(result.declarations.symbol,{...declared,declared_match:1,missing_direct_match:1,
+    host_unknown:1,unresolved:1});
+});
+
+test('do not borrow a PART or META from an unrelated document or resolve an absent template',()=>{
+  const lines=[doc('DEVICE',dev),meta(),doc('SYMBOL',sym),part(2),doc('SYMBOL','PrivateOther'),part(1)];
+  const result=check([...lines,...complete]);
+  for(const key of ['symbol','footprint'])assert.deepEqual(result.declarations[key],{...declared,unresolved:1});
+  const foreign=check([doc('DEVICE','PrivateOther'),meta(),doc('DEVICE',dev),meta('',''),
+    doc('SYMBOL',sym),part(1),doc('FOOTPRINT',fp),...complete]);
+  for(const key of ['symbol','footprint'])assert.equal(foreign.declarations[key].unresolved,1);
+});
+
+test('different IDs conflict even when the declared target is missing, unknown is not agreement',()=>{
+  const lines=[doc('DEVICE',dev),meta('OtherFootprint',''),...complete];
+  const result=compareSource(lines.join('\n'),page,[unit(1)],undefined,true);
+  assert.deepEqual(result.declarations.footprint,{...declared,unresolved:1,direct_conflict:1});
+  assert.equal(result.locators[0].footprint.direct_conflict,true);
+  assert.equal(result.locators[0].symbol.direct_conflict,null);
+});
+
+test('reject ambiguous document, device META and symbol PART identities and wrong target types',()=>{
+  const device=doc('DEVICE',dev),symbol=doc('SYMBOL',sym),footprint=doc('FOOTPRINT',fp);
+  for(const prefix of [[device,meta(),symbol,part(1),footprint,footprint],
+    [device,meta(),meta(),symbol,part(1),footprint],[device,meta(),symbol,part(1),part(1),footprint],
+    [device,meta(sym),symbol,part(1),footprint],[device,meta(fp,fp),symbol,part(1),footprint]])
+    assert.throws(()=>check([...prefix,...complete]));
+});

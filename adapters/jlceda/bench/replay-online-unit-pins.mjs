@@ -14,7 +14,7 @@ function frozen(file,sha256){
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
-const extension_sha256='fb621f7eab3a8336c226d7c47a6a26e1680128553e510ea58e0b6567bcb4d996';
+const extension_sha256='400277d8df2a6e5135fd1b325b1e6d44a09872ccb6ea26598f5b525186337081';
 const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
 const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
@@ -87,7 +87,7 @@ function simulatedTab(board,joint=false){
     const start=performance.now();
     const result=await (local==='source'?api.probeOnlineSource:local?localMenu:privateMenu)();
     const elapsed=performance.now()-start;
-    assert.equal(result.extension_version,'0.14.0');
+    assert.equal(result.extension_version,'0.15.0');
     assert.equal(lines.length,1);
     const line=lines.pop();
     const data=JSON.parse(line);
@@ -173,9 +173,11 @@ assert.equal(previous_fixture_sha256,'27280262b007d6fe9c207ea655a84a51844eb394b4
 const compact=check(left,right,portable,'--summary');
 assert.equal(compact.status,0);
 const brief=JSON.parse(compact.stdout);
-const last=check(legacy(left,'0.13.0'),legacy(right,'0.13.0'),portable);
-assert.equal(last.status,0);
-assert.deepEqual({...JSON.parse(last.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
+for(const version of ['0.13.0','0.14.0']){
+  const last=check(legacy(left,version),legacy(right,version),portable);
+  assert.equal(last.status,0);
+  assert.deepEqual({...JSON.parse(last.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
+}
 const sourceLine=(await pageTab('source')).line;
 const source_check=JSON.parse(sourceLine);
 assert.deepEqual(source_check.summary,brief.schematic);
@@ -186,11 +188,50 @@ assert.deepEqual([source_check.source_sha256,source_check.engineering_gate,sourc
 const counts={match:0,mismatch:0,absent:0,empty:0,host_unknown:0};
 assert.deepEqual(source_check.fields,{device:{...counts,match:37,empty:1},symbol:{...counts,match:30,absent:8},
   footprint:{...counts,match:15,absent:23}});
+const totals={declared_match:37,declared_mismatch:0,unresolved:1,host_unknown:0,direct_conflict:0,missing_direct_match:8};
+assert.deepEqual(source_check.declarations,{symbol:totals,footprint:{...totals,declared_match:23,
+  declared_mismatch:14,direct_conflict:14,missing_direct_match:23}});
+const rows=pageSource.split(/\r?\n/u);
+const header=n=>JSON.parse(rows[n-1].split('||')[0].replace(/^\uFEFF/u,''));
+const body=n=>JSON.parse(rows[n-1].slice(rows[n-1].indexOf('||')+2,-1));
+let source_trace;
 for(const cli of [standard,portable]){
-  const verify=(raw,hash)=>spawnSync(process.execPath,[cli,'--require-page-source',hash],
+  const verify=(raw,hash,...args)=>spawnSync(process.execPath,[cli,'--require-page-source',hash,...args],
     {input:left+'\n'+raw,encoding:'utf8',windowsHide:true});
   const ok=verify(pageSource,source_sha256);
   assert.deepEqual([ok.status,ok.stdout,ok.stderr],[0,sourceLine+'\n','']);
+  const traced=verify(pageSource,source_sha256,'--trace');
+  assert.deepEqual([traced.status,traced.stderr],[0,'']);
+  const trace=JSON.parse(traced.stdout);
+  assert.deepEqual([trace.kind,trace.canonical_receipt_sha256,trace.inheritance,trace.page_line,trace.locators.length],
+    ['page-source-trace',r.page_sha256,'unknown',2648,38]);
+  assert.deepEqual(trace.declarations,source_check.declarations);
+  assert.equal(body(trace.page_line).uuid,page);
+  for(const [i,t] of trace.locators.entries()){
+    const c=observed[i];
+    assert.deepEqual([t.unit_index,header(t.component_line).id,body(t.component_line).partId,
+      body(t.designator_line).value,body(t.unique_id_line).value],[i+1,c.primitive_id,c.subpart_name,c.designator,c.unique_id]);
+    assert.deepEqual(Object.values(t.host_vs_enet),Array(3).fill('equal-uuid'));
+    for(const field of ['device','symbol','footprint']){
+      const ref=t[field],key=field[0].toUpperCase()+field.slice(1);
+      if(ref.attr_line){
+        const attr=body(ref.attr_line);
+        assert.deepEqual([attr.parentId,attr.key],[c.primitive_id,key]);
+        if(ref.document_line)assert.equal(body(ref.document_line).uuid,attr.value);
+      }
+      if(ref.declared_document_line){
+        assert.equal(body(ref.declared_document_line).uuid,body(t.device.meta_line).attributes[key]);
+        if(field==='symbol')assert.equal(header(ref.part_line).id,c.subpart_name);
+      }
+    }
+  }
+  const selected=trace.locators.filter((_,i)=>['U1','H2'].includes(observed[i].designator))
+    .map(t=>[t.component_line,t.symbol.part_line,t.footprint.declared_document_line,t.footprint.attr_line])
+    .sort(([a],[b])=>a-b);
+  assert.deepEqual(selected,[[2683,602,2070,null],[2694,603,2070,null],[2705,604,2070,null],[2716,605,2070,null],[3164,320,1335,null]]);
+  const evidence={sha256:digest(traced.stdout),bytes:Buffer.byteLength(traced.stdout),selected,units:trace.locators.length};
+  source_trace??=evidence;
+  assert.deepEqual(evidence,source_trace);
   const other=pageSource.replaceAll(page,'wrong-page');
   for(const error of [verify(pageSource+' ',source_sha256),verify(other,digest(other))])
     assert.deepEqual([error.status,error.stdout,JSON.parse(error.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
@@ -277,7 +318,7 @@ for(let i=0;i<12;i++){
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
-  menu_ms,source_check,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
+  menu_ms,source_check,source_trace,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
   process_ms:{order:['standard','portable','portable-summary','portable-module'],node:process.version,samples:times},

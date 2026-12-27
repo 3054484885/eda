@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.14.0';
+exports.version = '0.15.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -280,7 +280,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', exports.version];
 const nestedVersions = new Set(releases.slice(releases.indexOf('0.10.0')));
 const supportsNestedDevice = (v) => nestedVersions.has(v);
 exports.supportsNestedDevice = supportsNestedDevice;
@@ -897,23 +897,48 @@ const keys = { device: 'Device', symbol: 'Symbol', footprint: 'Footprint' };
 const identity = new Set(['Designator', 'Unique ID', ...Object.values(keys)]);
 const templates = new Set(['DEVICE', 'SYMBOL', 'FOOTPRINT', 'BLOB']);
 const pageTypes = new Set(['META', 'COMPONENT', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'LINE', 'WIRE', 'TEXT', 'POLY', 'RECT']);
+function templateRecord(doc, type, rawId, b, line) {
+    if (type === 'META') {
+        if (doc.meta)
+            throw Error();
+        doc.meta = line;
+        if (doc.type === 'DEVICE' && 'attributes' in b)
+            doc.refs = object(b.attributes);
+    }
+    else if (type === 'PART') {
+        const name = (0, browser_pins_js_1.field)(rawId);
+        if (doc.type !== 'SYMBOL' || doc.parts.has(name))
+            throw Error();
+        doc.parts.set(name, line);
+    }
+    else if (doc.type === 'DEVICE')
+        throw Error();
+}
+function findTemplate(docs, uuid, type) {
+    if (uuid === undefined || uuid === '')
+        return;
+    const doc = docs.get((0, browser_pins_js_1.treeId)(uuid));
+    if (doc && doc.type !== type)
+        throw Error();
+    return doc;
+}
 function readPage(text, pageId, schematicId) {
     const components = new Map(), attrs = new Map();
+    const docs = new Map();
+    let current;
     const ids = new Set();
     const lines = text.replace(/^\uFEFF/u, '').split(/\r?\n/u, 32770);
     if (lines.at(-1) === '')
         lines.pop();
     if (lines.length > 32768 || !(0, browser_pins_js_1.id)(pageId))
         throw Error();
-    let page = false, started = false, meta = false;
+    let page = 0, meta = false;
     for (const [i, row] of lines.entries()) {
         const line = i + 1, split = row.indexOf('||');
         if (split < 1 || row.length > 131072 || row.includes('\r'))
             throw Error();
         const h = object((0, strict_json_js_1.parseStrictJson)(row.slice(0, split))), type = (0, browser_pins_js_1.field)(h.type);
         const body = row.slice(split + 2);
-        if (!started && type !== 'DOCHEAD')
-            throw Error();
         if (page) {
             const key = (0, browser_pins_js_1.treeId)(h.id);
             if (!pageTypes.has(type) || ids.has(key))
@@ -928,18 +953,29 @@ function readPage(text, pageId, schematicId) {
         if (type === 'DOCHEAD') {
             if (page)
                 throw Error();
-            started = true;
-            if (b.docType === 'SCH_PAGE') {
-                if (b.uuid !== pageId)
-                    throw Error();
-                page = true;
-            }
-            else if (!templates.has((0, browser_pins_js_1.field)(b.docType)))
+            const uuid = (0, browser_pins_js_1.treeId)(b.uuid);
+            if (docs.has(uuid))
                 throw Error();
+            if (b.docType === 'SCH_PAGE') {
+                if (uuid !== pageId)
+                    throw Error();
+                page = line;
+            }
+            else {
+                const kind = (0, browser_pins_js_1.field)(b.docType);
+                if (!templates.has(kind))
+                    throw Error();
+                current = { type: kind, line, parts: new Map() };
+                docs.set(uuid, current);
+            }
             continue;
         }
-        if (!page)
+        if (!page) {
+            if (!current)
+                throw Error();
+            templateRecord(current, type, h.id, b, line);
             continue;
+        }
         const key = (0, browser_pins_js_1.treeId)(h.id);
         if (type === 'META') {
             if (meta || ('schematic' in b && schematicId !== undefined && b.schematic !== schematicId))
@@ -970,13 +1006,17 @@ function readPage(text, pageId, schematicId) {
     for (const parent of attrs.keys())
         if (!components.has(parent))
             throw Error();
-    return { components, attrs };
+    return { components, attrs, docs, page };
 }
 const counts = () => ({ match: 0, mismatch: 0, absent: 0, empty: 0, host_unknown: 0 });
-function compareSource(text, pageId, items, schematicId) {
+const declarationCounts = () => ({ declared_match: 0, declared_mismatch: 0, unresolved: 0, host_unknown: 0,
+    direct_conflict: 0, missing_direct_match: 0 });
+function compareSource(text, pageId, items, schematicId, trace = false) {
     const source_bytes = sourceBlob(text).size;
-    const { components, attrs } = readPage(text, pageId, schematicId);
+    const { components, attrs, docs, page } = readPage(text, pageId, schematicId);
     const fields = { device: counts(), symbol: counts(), footprint: counts() };
+    const declarations = { symbol: declarationCounts(), footprint: declarationCounts() };
+    const locators = [];
     const issues = [];
     let issue_count = 0;
     for (const [i, { component: c, bindings }] of (0, browser_pins_js_1.pageItems)([...items]).entries()) {
@@ -984,26 +1024,57 @@ function compareSource(text, pageId, items, schematicId) {
         if (!part || part.part !== c.subpart_name || !direct || direct.get('Designator')?.value !== c.designator ||
             direct.get('Unique ID')?.value !== c.unique_id)
             throw Error();
-        for (const key of Object.keys(keys)) {
+        const device = findTemplate(docs, direct.get('Device')?.value, 'DEVICE');
+        const inspect = (key) => {
             const attr = direct.get(keys[key]), ref = bindings[key];
             const state = !attr ? 'absent' : attr.value === '' ? 'empty' : !ref ? 'host_unknown' : ref.uuid === attr.value ? 'match' : 'mismatch';
             fields[key][state]++;
-            if (state === 'match')
-                continue;
-            issue_count++;
-            if (issues.length < 12)
-                issues.push({ unit_index: i + 1, component_line: part.line, attr_line: attr?.line ?? null, field: key, state });
-        }
+            if (state !== 'match') {
+                issue_count++;
+                if (issues.length < 12)
+                    issues.push({ unit_index: i + 1, component_line: part.line, attr_line: attr?.line ?? null, field: key, state });
+            }
+            const type = keys[key].toUpperCase();
+            const original = key === 'device' ? device : findTemplate(docs, attr?.value, type);
+            const position = { attr_line: attr?.line ?? null, state, document_line: original?.line ?? null };
+            if (key === 'device')
+                return { ...position, meta_line: device?.meta ?? null };
+            const uuid = device?.refs?.[keys[key]], doc = findTemplate(docs, uuid, type);
+            const partLine = key === 'symbol' ? doc?.parts.get(part.part) : undefined;
+            const complete = !!doc && (key !== 'symbol' || !!partLine);
+            const declaration = !complete ? 'unresolved' : !ref ? 'host_unknown' : uuid === ref.uuid ? 'declared_match' : 'declared_mismatch';
+            const conflict = attr?.value && uuid ? attr.value !== uuid : null;
+            const totals = declarations[key];
+            totals[declaration]++;
+            if (conflict)
+                totals.direct_conflict++;
+            if (!attr && declaration === 'declared_match')
+                totals.missing_direct_match++;
+            return { ...position, declaration, declared_document_line: doc?.line ?? null,
+                ...(key === 'symbol' ? { part_line: partLine ?? null } : {}), direct_conflict: conflict };
+        };
+        const deviceRow = inspect('device'), symbol = inspect('symbol'), footprint = inspect('footprint');
+        if (trace)
+            locators.push({ unit_index: i + 1, component_line: part.line, designator_line: direct.get('Designator').line,
+                unique_id_line: direct.get('Unique ID').line, device: deviceRow, symbol, footprint });
     }
     return { source_bytes, observed_units: items.length, source_components: components.size,
-        unobserved_components: components.size - items.length, fields, issue_count, issues, truncated: issues.length < issue_count };
+        unobserved_components: components.size - items.length, fields, issue_count, issues, truncated: issues.length < issue_count,
+        declarations, inheritance: 'unknown', ...(trace ? { page_line: page, locators } : {}) };
 }
-function sourceReport(receipt, enet, text, source_sha256) {
+function sourceReport(receipt, enet, text, source_sha256, trace = false) {
     if (receipt.state !== 'page-candidate')
         throw Error();
-    const summary = (0, browser_compare_js_1.summarizeSide)((0, browser_compare_js_1.compare)(receipt, enet));
-    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined);
-    return { schema_version: 1, kind: 'page-source-summary', state: 'candidate-checked', extension_version: receipt.extension_version,
+    const comparison = (0, browser_compare_js_1.compare)(receipt, enet);
+    const summary = (0, browser_compare_js_1.summarizeSide)(comparison);
+    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined, trace);
+    if (trace) {
+        if (!('logical' in comparison) || !comparison.logical || !result.locators)
+            throw Error();
+        const byUnit = new Map(comparison.logical.flatMap(c => c.comparison?.units.map(u => [u.index, u.bindings]) ?? []));
+        result.locators = result.locators.map((row, i) => ({ ...row, host_vs_enet: byUnit.get(i) ?? null }));
+    }
+    return { schema_version: 1, kind: trace ? 'page-source-trace' : 'page-source-summary', state: 'candidate-checked', extension_version: receipt.extension_version,
         source_sha256, enet_sha256: summary.sha256, ...result, summary, engineering_gate: 'blocked', engineering_verified: false,
         host_authenticated: false, common_revision: 'unknown', design_wide_coverage: 'unverified', unit_coverage: 'unverified',
         design_write: 'not-run', physical_mapping: 'not-run' };
@@ -1159,7 +1230,8 @@ function checkReference({ page, board }, report, line, sha256) {
 }
 async function main() {
     const source = process.argv[2] === '--require-page-source';
-    if (source && (process.argv.length !== 4 || !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3])))
+    const trace = source && process.argv[4] === '--trace';
+    if (source && !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]))
         throw Error();
     const lines = process.argv[2] === '--require-page-board-lines';
     const summaryOnly = lines && process.argv[3] === '--summary';
@@ -1171,7 +1243,7 @@ async function main() {
     const strict = process.argv[2] === '--require-pcb-enet';
     const schematic = process.argv[2] === '--require-sch-enet';
     const paired = strict || schematic || process.argv[2] === '--compare-enet';
-    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
+    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (trace ? 5 : summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
         throw Error();
     const chunks = [];
     let size = 0;
@@ -1190,7 +1262,9 @@ async function main() {
         if (digest !== process.argv[3])
             throw Error();
         const { receipt, enet } = envelopeOf((0, strict_json_js_1.parseStrictJson)(line));
-        console.log(JSON.stringify((0, browser_source_js_1.sourceReport)(checkedReceipt(receipt), readEnet(enet), raw, digest)));
+        const page = checkedReceipt(receipt);
+        const report = (0, browser_source_js_1.sourceReport)(page, readEnet(enet), raw, digest, trace);
+        console.log(JSON.stringify(trace ? { ...report, canonical_receipt_sha256: canonical(page) } : report));
         return;
     }
     const rows = lines ? receiptLines(text, reference ? 3 : 2) : null;

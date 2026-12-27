@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.14.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 22055 字节，SHA-256 为 `fb621f7eab3a8336c226d7c47a6a26e1680128553e510ea58e0b6567bcb4d996`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.15.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 22944 字节，SHA-256 为 `400277d8df2a6e5135fd1b325b1e6d44a09872ccb6ea26598f5b525186337081`。
 
 ## 对照当前页源码
 
@@ -11,6 +11,8 @@
 看到 `page-source-summary` 后先看 `fields.footprint`。例如封存回放的 38 个单元中，15 个直接封装编号相同，23 个缺直接属性。即使 `summary.footprint` 中宿主与网表全部相同，仍须追查这 23 项。
 
 - `fields` 按单元统计直接 ATTR 与宿主关联的对象 UUID。分别列出相同、不同、属性缺失、值为空、宿主未报告。仅比较对象编号，不能确认库或修订。未观察到的其他 COMPONENT 图元单列，不能据此认定缺件。
+- `declarations` 从直接 Device 出发，查同文件 DEVICE META 的 attributes 和对应类型的文档。符号还须匹配子件 PART。按单元分别统计声明与宿主相同、不同、未解析、宿主未报告。`missing_direct_match` 是缺直接属性且声明与宿主一致的子集。`direct_conflict` 只数直接编号与声明编号明确不同的项，即使找不到文档也保留冲突。两项不可与主计数相加。
+- 本次封存样本中，23 个缺直接封装的单元均能找到与宿主编号相同的声明。另有 14 个单元的直接封装和宿主一致，却与声明冲突。C1 的直接 Device 为空，无法循此路径确定声明。`inheritance=unknown`，不由编号一致推断继承。
 - `issues` 展示前 12 项。单元按图元 ID 排序，序号和源码行号均从 1 起，缺属性时只有器件行。总数看 `issue_count`。另查 `summary` 中宿主与网表的差异。均为候选观察。
 - 支持末段为唯一 SCH_PAGE 的有限逐行格式，前段可为 DEVICE、SYMBOL、FOOTPRINT、BLOB。UTF-8 最多 2 MiB、32768 行、每行最多 131072 个 UTF-16 码元。工程树与 META 同时提供原理图 ID 时必须相符。身份不明、页内出现未支持记录、原文变化或缺接口时停止。真实在线返回格式待验证。
 
@@ -24,6 +26,14 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 ```
 
 退出码 0 只表示完成核对。检查 `source_sha256`、`enet_sha256` 和统计是否与本次观察一致。摘要无法独立证明采集时间、宿主身份和共同修订。禁止把源码或私有网表放入公开报告。
+
+### 逐单元定位
+
+把上例中的 `process.env.PAGE_SOURCE_SHA256]` 换成 `process.env.PAGE_SOURCE_SHA256,'--trace']`。此时返回 `page-source-trace`。先核对上述两份摘要和规范化回执的 `canonical_receipt_sha256`。同一份输入中，`locators` 包含全部已观察单元，按图元 ID 排序，序号和行号从 1 起。行号仅对给定摘要的源码有效。输出留在本机。
+
+1. 从 `page_line` 查页面，按 `component_line`、`designator_line`、`unique_id_line` 查单元身份。重复位号还须核对子件。
+2. 对照 `attr_line` 和 `document_line` 查直接属性及其文档。由 `device.meta_line` 另查声明及 `declared_document_line`，用 `symbol.part_line` 验证该声明所属的具体子件。没有行号时查看相应状态，禁止回填。
+3. `direct_conflict` 为 null 表示两端没有足够编号可比较。`host_vs_enet` 为 null 表示网表无该器件，字段为 unknown 表示该编号无法比较。两者都需要继续查证。定位结果保持 blocked。
 
 ## 两步核对原理图与 PCB
 
@@ -60,7 +70,7 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 从 0.10.0 起，PCB 单选、批量与带摘要批量均可读取 Device 的两种编号格式。字符串沿用原结构。若 `getState_Component()` 返回的 uuid 是描述对象，仅取其自身的 uuid 字符串，并在 `bindings.device` 增加 `uuid_path="uuid.uuid"`。只保留外层显示名。原理图和 PCB 封装不接受嵌套编号。两次采样的路径不同也会拒绝。此兼容处理源于[桌面隔离副本观察](../../../docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.md)，真实在线版返回类型待核实。
 
-0.10.0、0.11.0、0.12.0、0.13.0 和 0.14.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
+0.10.0、0.11.0、0.12.0、0.13.0、0.14.0 和 0.15.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
 
 成功返回 `pads-candidate`，含 `context.pcb_id`、`bindings.device`、`bindings.footprint` 与 `component.pads`。焊盘按图元 ID 排序，保留父器件 ID、原始编号和网名。同号焊盘分别保留。网名未报告记 null，空串原样保留。两者都不能解释为 NC。
 
@@ -99,7 +109,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '713538452a4321521754ae05c071f4d8858091266f3e193943ae17eb1c3699dd') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'f1ac6ba7dd5af418747605956e66c5c932ce6d947613e180c73b1d15613d5aff') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -171,7 +181,7 @@ PCB 回执同样使用这两条命令。按器件 UID、位号和原编号对照
 
 ## 联合核对当前页与 PCB
 
-使用同一版 0.14.0 的两个「绑定…网表摘要」菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
+使用同一版 0.15.0 的两个「绑定…网表摘要」菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
 
 每次读取当前工程时，扩展核对工程树中的父子关系和唯一性。五次采样的当前板归属必须稳定，允许枚举顺序不同。仅保留当前板名、可选板 ID、原理图 ID、PCB ID 和排序后的图页 ID 列表。宿主未给出板 ID 时保留 null。板名重复、标识重复、父级错误、无法识别的树结构或超限时返回 incomplete。工程树顶层最多 4096 条，全树最多 4096 个工程下属 ID。未返回 data、未找到归属或板未建 PCB 时，单侧可核对，board_link 为 null，禁止联合。
 
@@ -195,7 +205,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0、0.10.0、0.11.0、0.12.0、0.13.0 和 0.14.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0、0.10.0、0.11.0、0.12.0、0.13.0、0.14.0 和 0.15.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 
