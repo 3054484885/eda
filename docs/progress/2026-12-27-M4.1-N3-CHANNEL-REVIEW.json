@@ -1,0 +1,55 @@
+{
+  "phase_id": "M4.1-N3-CHANNEL-REVIEW",
+  "title": "复核通道归属、直接封装与冻结端点",
+  "scope": "A1.6。独立 AI 审查绑定 74ec7d4731debddcdafec98f768555f0a709336e 及其父提交 bbf9530adfb391059e02ac20a3563238d77d08e0。对本次变更和冻结样本复核，未进行人工工程签核。",
+  "work_completed": [
+    "条件 1 未通过。原件、文件摘要和工程 ID 可定位，未取得跨文件共同修订。",
+    "条件 2 仅就导出范围核对。U1 四单元 49 脚、H2 单单元 20 脚。8 条内部网和 32 条边界网，共 69 个选中端点和 83 个外部端点。",
+    "条件 3 仍缺四个直接符号和五个直接封装，以及独立脚焊盘映射与设计全覆盖。",
+    "条件 4 仍有 C1 器件身份未确认和三个空网值。未将空网判为 NC。",
+    "条件 5 已核对两份派生回读与原记录一致，用提交及 SHA-256 追溯。未重写原件和记录。",
+    "条件 6 未通过。真实回放保持 blocked，有观察，candidate=null，engineering_verified=false，17 条来源阻断及 1 条适配器说明。"
+  ],
+  "problems": [
+    "另一块板和未分板 PCB 存在同通道同 UID。即使与历史样本端点完全相同，也不能由此确认共同修订。"
+  ],
+  "solutions": [
+    "按板区分命中，逐单元检查直接声明。单列审查者实际复算与主代理全量测试。保留空值、冲突及缺失。"
+  ],
+  "validation": [
+    "独立 AI 审查用 Python 标准库重读两套 saved-snapshot/project 的清单、普通页和 PCB 的 COMPONENT、ATTR。RA6E2 73 图元和 140 件，OpenBattery 125 图元和 67 件，与 N1 私有汇总全部相符。",
+    "独立审查以 Node 回放冻结投影与拓扑。逐一用 DEVICE 声明替换直接封装，同时删除对应阻断并更新对照摘要，五项均返回 source-footprint-mismatch，无观察及候选。",
+    "QA 另以 Python 对照新 P1 网表 640897d091bc549fc7f4f699d49cb438bfb172c7e3af0205d15d5ab59442d2db 和旧 E5 网表 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。两者的端点多重集与冻结 observation.nets、unit_pair.links 中 152 项一致。两份 projectId 不同。P2 器件集合为空。",
+    "主代理核实 N2 固定输入与回放摘要，详见同日 N2-FOOTPRINT-CHECK。基准回放 SHA-256 da9f41dba12905384ae7808632b508d46a7d112250acdf6e8436533031da7b08。",
+    "清理 169 个编译输出、4 个本次打包产物和 2 个 npm 调试日志，共 1847442 字节，复查保留原有 AppData、原生运行器和历史日志。",
+    "主代理在无配置 PowerShell 加载 scripts/project-env.ps1。npm --prefix adapters/jlceda test 1639 项全部通过，166356.1069 毫秒，日志 SHA-256 e54c75c05a377ff65e7dd7ce4bb29bab4a501a5d22dac7d1f2786f75ef9c3eda。python -m unittest discover -s tests -v 876 项，873 通过，符号链接两项与真实 ngspice47 一项跳过，319.730 秒，日志 dc49537103ba1ea5f2b2fbb9c2521394ebf5ab852b105d360754ffb06993b73d。Python 与开发并行，未改 Python。"
+  ],
+  "remaining_limits": [
+    "未重跑真实桌面或在线宿主，未读取目标库、执行迁移、DRC 或仿真。PWAY 仍无法解析 LIMENGPC，未执行异机操作。未证明精简 99%、提速 1000 倍或全功能零回归。"
+  ],
+  "next_goals": [
+    "来源准入保持阻断。继续核实原始缺项、共同修订及隐藏网络。在线宿主可访问后再验证真实回执和导入。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-27-M4.1-N1-CHANNELS.json",
+    "docs/progress/2026-12-27-M4.1-N2-FOOTPRINT-CHECK.json",
+    "docs/progress/2026-12-27-M4.1-N1-NATIVE-PAGES.json",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/src/source-layouts.ts",
+    ".runtime/m41-n2-crosscheck.json",
+    ".runtime/m41-channel-replay.json",
+    ".runtime/m41-channel-python.log",
+    ".runtime/m41-channel-npm.log"
+  ],
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "research_basis": [
+    "E06 参照 DocEDA 分层记录图页、器件、拓扑和字段位置。样本对照检验来源关联与拒绝行为，未运行模型或复现论文准确率。"
+  ]
+}
