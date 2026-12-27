@@ -93,6 +93,8 @@ $d.shared_documents | Group-Object { $_.schematic.document_type } | Select-Objec
 
 shared_documents 只比较两文件共有编号的嵌入库文档。核对 same_type、version_relation 和 same_id_order 后，按 differences 的双侧行号查原件。按原始 ID 比对类型、删除状态与解析后的数据，fields 列出变化的顶层键，单侧缺记录用 null 行号。没有比较外壳、票据或原始字节。不要自动翻转纵坐标、认定几何等价或据此接受共同修订。
 
+版本仅比较安全整数或不超过 256 个 UTF-16 代码单元且非空白、无 ASCII 控制字符的字符串。其他显式值标记为 version_state=unsupported，缺失和不支持均不判相等。原件按定位回查。
+
 如需在已批准的隔离环境重新采样，沿用下节封存清单、请求和全新输出目录约束，单独执行以下只读命令。保留模式参数，单参数入口会启动另一条写入流程。
 
 ```powershell

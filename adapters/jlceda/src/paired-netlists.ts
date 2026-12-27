@@ -216,20 +216,24 @@ function bindingFile(project:ScopedBoundProject,rows:BindingRows,type:'SCH_PAGE'
   const docs=new Map(file.observation.documents.map(d=>[d.uuid,d]));
   if(docs.size!==file.observation.documents.length||docs.get(file.uuid)?.doc_type!==type)
     throw Error('Ambiguous binding document');
-  const locate=(d:SourceDocument)=>({path:file.path,sha256:file.observation.source.sha256,
-    document_type:d.doc_type,document_uuid:d.uuid,line:d.start_line,version:d.header.version??null});
+  const locate=(d:SourceDocument)=>{
+    const v=d.header.version;
+    const supported=(valid(v)&&v.length<=256)||Number.isSafeInteger(v);
+    return {path:file.path,sha256:file.observation.source.sha256,document_type:d.doc_type,
+      document_uuid:d.uuid,line:d.start_line,version:supported?v:null,
+      ...(!supported&&Object.hasOwn(d.header,'version')?{version_state:'unsupported'}:{})};
+  };
   return {docs,locate};
 }
 
 // Compare only parsed atom content. Order, versions and file locators are independent observations.
 function sharedDocuments(left:ReturnType<typeof bindingFile>,right:ReturnType<typeof bindingFile>){
   const shared=[];
-  const version=(v:unknown)=>valid(v)||Number.isSafeInteger(v);
   for(const [uuid,a] of left.docs){
     const b=right.docs.get(uuid);
     if(!b||!['DEVICE','FOOTPRINT','SYMBOL'].includes(a.doc_type))continue;
     const schematic=left.locate(a),pcb=right.locate(b);
-    const version_relation=!version(schematic.version)||!version(pcb.version)?'unknown':
+    const version_relation=schematic.version===null||pcb.version===null?'unknown':
       schematic.version===pcb.version?'equal':'different';
     const peers=new Map(b.atoms.map(atom=>[atom.id,atom]));
     const differences=[];

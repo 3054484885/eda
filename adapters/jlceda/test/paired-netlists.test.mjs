@@ -227,6 +227,13 @@ test('shared symbols compare atom IDs, presence, deletion and ordering independe
   b.atoms=[...a.atoms].reverse();
   assert.equal(read().version_relation,'unknown');
   assert.deepEqual(read().differences,[]);
+  assert.equal(Object.hasOwn(read().pcb,'version_state'),false);
+  for(const invalid of [{version:1},[1],null,'x'.repeat(257),false]){
+    b.header.version=invalid;
+    assert.equal(read().version_relation,'unknown');
+    assert.equal(read().pcb.version,null);
+    assert.equal(read().pcb.version_state,'unsupported');
+  }
 });
 test('file lookup rejects duplicate documents and wrong device types never authorize a declaration',async()=>{
   const [project,bindings]=await declarationSample();
