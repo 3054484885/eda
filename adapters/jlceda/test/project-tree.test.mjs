@@ -8,6 +8,7 @@ import { OPERATIONS } from '../build/probe.js';
 import { checkRequest, PROJECT_TREE_SOURCE, observeProjectTree, stableJson, validateTree } from '../build/project-tree.js';
 
 const clone = (v) => structuredClone(v);
+const repoRoot = resolve(import.meta.dirname, '../../..');
 function tree() {
   return { itemType: 'Project', uuid: 'project-1', friendlyName: 'Synthetic circuit', name: 'synthetic', data: [
     { itemType: 'Board', name: 'B1', parentProjectUuid: 'project-1',
@@ -21,7 +22,7 @@ const raw = (value) => ({ transport: 'completed', exit_code: 0, stdout: JSON.str
 const request = { session: '17', project_uuid: 'project-1', cli_version: '4.1.117.3627a1cf' };
 
 test('compiled template exactly matches versioned verifier contract', async () => {
-  const contract = JSON.parse(await readFile('../../knowledge/config/jlceda-project-tree-template-v1.json','utf8'));
+  const contract = JSON.parse(await readFile(join(repoRoot, 'knowledge/config/jlceda-project-tree-template-v1.json'),'utf8'));
   assert.equal(PROJECT_TREE_SOURCE, contract.source);
 });
 
