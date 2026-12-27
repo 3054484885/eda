@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-NETFLAG",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "回查当前页未进入普通器件回执的 34 个图元与网名差异",
+  "scope": "M4.1 N1、A1.4 来源调查。实现 abfedfb910497378101afc8888b005a7cef86d27。在线只读扩展 0.16.0 及两套 CLI 完成离线核对。全工程覆盖和迁移准入仍阻断。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "work_completed": [
+    "封存的 RA6E2 Schematic1/P1 有 72 个 COMPONENT。普通器件回执覆盖 35 件的 38 个单元、173 脚。另 34 个图元按直接符号和子件查到 33 个网络标识和 1 个图纸符号。该页其他类型和未解析类型均为 0。",
+    "第 2650 行图纸符号由第 2651 行指向含第 223 行 META 的符号文档。31 个实例属性包括第 2657 行 Page Size、第 2668 行 Border 和第 2677 行 Title Block。该符号文档含一个 PART、一个 TABLE，未见 PIN 记录。未由图框属性推断层次关系。",
+    "33 个标识中，22 个 Ground-GND 有 13 个实例的 Global Net Name 明确为 null，9 个缺该属性。另 4 个 Power-5V 缺该属性但 Name 是 +5V。余下 7 个实例全局名均为 3V3，与各自 Name 相同，均与器件声明不同。",
+    "按相同、不同、未知的顺序，实例全局名与器件声明分别有 0、7、26 个，实例全局名与 Name 有 7、0、26 个，Name 与器件声明有 4、7、22 个。保留原文行号，按实例计差异。",
+    "来源子代理复查图元和网表，测试子代理补反例，审查子代理静态复核。主代理实现、补测旧回执与缺全局名的情形、独立重算端点并打包。AI 审查不构成人工签核。"
+  ],
+  "problems": [
+    "第 2795、2836、2855、2949、3064、3112 行使用的器件在第 2633 行声明 VCC。第 3024 行与第 2752 行共用模板，模板第 2631 行声明 +5V，但第 3026、3028 行均为 3V3。两个名字都在导出网表中，照模板替换可能改变设计含义。",
+    "缺属性、显式 null、空文本和未知连接含义不同。图元已分类也无法证明图纸符号下的层次内容与隐藏网络全被导出。"
+  ],
+  "solutions": [
+    "复用当前页源码解析，在 unobserved 里仅凭直接 Symbol、同文档 PART 和数值型 META.docType 分类。分别计数缺失、null、空白、文本和无效值。仅同符号的直接 Device 声明参与比较。重复或内嵌竞争网名拒绝，旧回执保留原有输出。",
+    "只在文本明确时逐对精确比较。摘要最多展示 12 个差异样本的行号与网名是否见于导出网络集合，不显示网名。未推断标识连接到哪一脚，未自动改名或改线。"
+  ],
+  "validation": [
+    "在 D 盘无配置 PowerShell 先加载 scripts/project-env.ps1。python -m unittest discover -s tests -v 共 876 项，330.745 秒，873 通过，跳过两项符号链接和一项真实 ngspice 47。日志 SHA-256 6ed6d7122e5b6f7003dd40c0e676e2d4a6a188ceca148a94d73fb2a6d8c56f44。Python 套件与开发并行，未改 Python 源码。",
+    "npm --prefix adapters/jlceda test 编译通过，1632 项全过，0 跳过，165943.9147 毫秒。日志 SHA-256 1d66df2929e7c341500c27eac552856d3eab61af995aeeae83ab470bbccc7ff0。",
+    "node adapters/jlceda/bench/replay-online-unit-pins.mjs 默认、--reference、--board-scope 分别回放。P1 SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05，桌面探针记录 6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07。逐行核实 7 个差异实例。U1/H2 共 69 脚。交换单元和篡改字节均拒绝，参考输入非独立采样。",
+    "原理图和 PCB 的原始 ENET SHA-256 依次为 4052502dc5a7c0116240ca34500b3088ddcabbf6ede3713bbc2ba6f6a99cc5f0、d398fe10b84dbafa2dca373783abdfa66cbf90c3d8fe566cb4348a1cfec1a2f9。对两侧各按器件 UID 和 pinInfoMap 键取端点集合，四项逐一相等。GND 40 个，3V3 20 个，+5V 8 个，VCC 0 个。仅限已导出范围。",
+    "模拟菜单和两套 CLI 的源码摘要均为 5116 字节，SHA-256 3992eae05332f97df479d57a7a41234ae983041ebe3a76a1ce47d4645748595b。--trace-pins 46613 字节，a6432cf5fa640768f7df692736d613b2fe1fcc349a847381651d1a724e9493bb。两套 CLI 复算合成 0.15.0 输入保持旧摘要 ad857110c4d1085f07fdc2368af30a1eab79f5230e3ff349fe6976a734bac979。私有回放日志 b56a6080d133470b3a2f4a67bb62d741b9b5998b85505772f7b06be2e503d69a。",
+    "仅 PCB2 通过同板模拟，另三种选择在联合读取 PCB 元件和网表前被拒绝。单行含 LF 的 SHA-256 473b4ee69d6186d4b9c4dd9eac1741b577a1482b7f937978060f2108d8595285。并行测试期间预热 1 次、采样 11 次，模拟源码菜单中位 82.02 毫秒，联合菜单 18.06 毫秒，未用于计算加速比。",
+    "扩展 23932 字节，SHA-256 eb94051ba2b25a63d408b8f435b77320805bd754983ab2f68fe6de6300ce5475。单文件 CLI 79113 字节，6e831684497f5993e67da53899d520fd88f19efb43e8be9018e380c60353e2a9。按编译器清单、时间、忽略状态和发行件摘要核对后，清理 168 个编译输出、4 个打包副本和 2 个 npm 调试日志，共 174 个文件、1838651 字节。保留私有验证记录与既有运行器。"
+  ],
+  "remaining_limits": [
+    "PWAY 当前对话无法连接已登录的内置浏览器，未安装扩展，未在在线宿主验证。无法解析 LIMENGPC，未在异机执行清理。未证明删码 99%、整机提速 1000 倍或全功能无回归。",
+    "仅有封存页和导出网表的回放。仍缺 U1/H2 五个单元的直接封装、独立脚与焊盘映射、全设计覆盖及共同修订。未读目标库、写入 EDA 或执行 DRC。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 分层表示，分开核实实例属性、模板声明、导出网表和来源位置。用共享模板但不同实例名检验推断边界。符号类别参照 EasyEDA 格式说明 primitives/SYMBOL/meta.md 中的 18 与 20。未复现模型或测量 AI 准确率。"
+  ],
+  "next_goals": [
+    "封存目录有 4 份 .esch2。按文件角色、清单与宿主观察继续核实各页及层次覆盖。保留 C1 空 Device 和 14 处封装冲突，继续查找独立映射和修订见证。",
+    "在线测试工程可用后核实扩展导入、同次源码和回执、新会话回读。LIMENGPC 只查结论时按 M4.1-N1-NETFLAG 查询 GitHub。现场仅需同版扩展，已有获准私有输入才另取单文件 CLI。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/test/browser-source.test.mjs",
+    "adapters/jlceda/src/browser-source.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "distributions/eda-online-check.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/progress/2026-12-27-M4.1-N1-PIN-TRACE.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    ".runtime/m41-unit-pins-live/pcb-reader/probe-result.json",
+    ".runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2",
+    ".runtime/m41-netflag-verified.json",
+    ".runtime/m41-netflag-python.log",
+    ".runtime/m41-netflag-npm.log"
+  ]
+}
