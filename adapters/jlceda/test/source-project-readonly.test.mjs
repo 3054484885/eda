@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { archiveManifestInventory, observeProject, observeProjectReadOnly } from '../build/source-project.js';
 import { sourceBindings,sourceBoardIds } from '../build/source-context.js';
+import { auditSimulationScope } from '../build/simulation-scope.js';
 
 const manifestPath = 'design.eprj3';
 const simulatorPath = 'sch/Simulation/Simulation.ecfg';
@@ -38,6 +39,72 @@ function fixture(edit = () => {}) {
 }
 
 const observe = edit => observeProjectReadOnly(manifestPath, fixture(edit));
+
+const append = (files, path, rows) => files.set(path, Buffer.concat([files.get(path), Buffer.from(rows)]));
+const component = id => row('COMPONENT', {}, {id, ticket: 2});
+const attr = (id, parentId, key, value) => row('ATTR', {parentId, key, value}, {id, ticket: 3});
+
+test('simulation audit retains source lines and separates same-designator hits from identity', () => {
+  const files = fixture((_profile, f) => {
+    append(f, 'sch/Main/Page.esch2', component('u') + attr('ref', 'u', 'Designator', 'U1') +
+      attr('dev', 'u', 'Device', 'physical'));
+    append(f, simulationPath, '\n' + component('u') + attr('ref', 'u', 'Designator', 'U1') +
+      attr('dev', 'u', 'Device', 'model') + attr('uid', 'u', 'Unique ID', '') +
+      row('WIRE', {}, {id: 'w', ticket: 4}) + head('DEVICE', 'tail') + component('library-only'));
+  });
+  const {summary, documents, page_matches} = auditSimulationScope(manifestPath, files);
+  assert.equal(summary.simulation_files, 2);
+  assert.equal(summary.components, 1);
+  assert.equal(summary.electrical_coverage, 'unknown');
+  assert.deepEqual(documents.map(d => d.path).sort(), [simulatorPath, simulationPath]);
+  const page = documents.find(d => d.path === simulationPath);
+  assert.equal(page.parent, 'g');
+  assert.equal(page.sha256, hash(files.get(simulationPath)));
+  assert.deepEqual(page.unparsed_rows, [1, 2, 11, 12]); // Includes PART with null ticket in embedded library.
+  assert.deepEqual(page.wire_lines, [10]);
+  const [u] = page.components;
+  assert.equal(u.line, 6);
+  assert.equal(u.id, 'u');
+  assert.deepEqual(u.designator, {state: 'observed', values: [{line: 7, value: 'U1'}]});
+  assert.deepEqual(u.device, {state: 'observed', values: [{line: 8, value: 'model'}]});
+  assert.deepEqual(u.unique_id, {state: 'blank', values: [{line: 9, value: ''}]});
+  assert.equal(u.same_designator.length, 1);
+  assert.equal(page_matches[0].index, u.same_designator[0]);
+  assert.equal(page_matches[0].device.values[0].value, 'physical');
+  assert.equal(page_matches[0].page_uuid, 'p');
+  assert.equal(u.identity, 'unverified');
+});
+
+test('simulation audit preserves unhandled rows, absent values and null values separately', () => {
+  const files = fixture((_profile, f) => append(f, simulationPath, component('x') +
+    attr('a', 'x', 'Device', undefined) + attr('b', 'x', 'Unique ID', null) +
+    attr('c', 'orphan', 'Designator', 'C1') + row('NG_SETTING', {}, {id:'ng',ticket:4})));
+  const page = auditSimulationScope(manifestPath, files).documents.find(d => d.uuid === 't');
+  const [x] = JSON.parse(JSON.stringify(page.components));
+  assert.deepEqual(x.device, {state:'invalid', values:[{line:6}]});
+  assert.deepEqual(x.unique_id, {state:'invalid', values:[{line:7,value:null}]});
+  assert.deepEqual(page.unparsed_atoms, [8,9]);
+});
+
+test('simulation audit does not choose between duplicate claims or invent missing identifiers', () => {
+  const files = fixture((_profile, f) => append(f, simulationPath, component('x') +
+    attr('a', 'x', 'Device', 'first') + attr('b', 'x', 'Device', 'second') + attr('c', 'x', 'Unique ID', 0)));
+  const page = auditSimulationScope(manifestPath, files).documents.find(d => d.uuid === 't');
+  const [x] = page.components;
+  assert.deepEqual(x.designator, {state: 'missing', values: []});
+  assert.deepEqual(x.device, {state: 'ambiguous', values: [{line: 6, value: 'first'}, {line: 7, value: 'second'}]});
+  assert.equal(x.unique_id.state, 'invalid');
+  assert.deepEqual(x.same_designator, []);
+  assert.equal(x.identity, 'unverified');
+});
+
+test('the simulation body still requires valid tickets and unique atom IDs', () => {
+  for (const rows of [row('COMPONENT', {}, {id: 'x', ticket: null}), component('x') + component('x')]) {
+    const files = fixture((_profile, f) => append(f, simulationPath, rows));
+    assert.doesNotThrow(() => observeProjectReadOnly(manifestPath, files));
+    assert.throws(() => auditSimulationScope(manifestPath, files));
+  }
+});
 
 test('scoped observation inventories whole project and binds only supported design documents', () => {
   const files = fixture();
