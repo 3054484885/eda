@@ -78,6 +78,21 @@ if ($r.stored_fields -ne 'source-bindings') {throw '回执类型不匹配'}
 $r.bindings.summary
 ```
 
+沿用上面的两个目录，进一步核对同一文件内的器件库声明。只接受已封存的来源实例回执。缺件、模式不符或摘要不符时停止。无需重新打开 EDA。
+
+```powershell
+$raw=node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --binding-declarations $paired
+if ($LASTEXITCODE) {throw '库声明回放失败'}
+$d=($raw | ConvertFrom-Json).binding_declarations
+if ($d.inheritance -ne 'not-applied' -or $d.engineering_gate -ne 'blocked') {throw '状态不符'}
+$d.summary
+$d.shared_documents | Group-Object { $_.schematic.document_type } | Select-Object Name,Count
+```
+
+按 schematic 或 pcb 原顺序和 source 定位实例。仅凭直接且明确的 Device 查同一文件内唯一有效的 DEVICE META。symbol 和 footprint 的 source 指向待查字段，只有 explicit 才有可用编号。target 为该编号对应的同文件文档，wrong-type 和 not-found 单列。host_relation、direct_relation 和 enet_relation 分别比较库声明与宿主、实例直接属性和导出值的编号文本。同号仍需检查 target 和版本。direct_unresolved_host_equal 仅统计缺少明确直接值且库声明与宿主同号的项，不计入已解决项。
+
+shared_documents 只比较两文件共有编号的嵌入库文档。核对 same_type、version_relation 和 same_id_order 后，按 differences 的双侧行号查原件。按原始 ID 比对类型、删除状态与解析后的数据，fields 列出变化的顶层键，单侧缺记录用 null 行号。没有比较外壳、票据或原始字节。不要自动翻转纵坐标、认定几何等价或据此接受共同修订。
+
 如需在已批准的隔离环境重新采样，沿用下节封存清单、请求和全新输出目录约束，单独执行以下只读命令。保留模式参数，单参数入口会启动另一条写入流程。
 
 ```powershell

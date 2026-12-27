@@ -2,6 +2,8 @@
 
 本说明适用于本机与 limengpc。公开源码、合同、合成测试和阶段摘要以 GitHub 中**已经核对远端提交**的版本继承；原始许可文档、完整 EDA 工程、私有宿主运行记录及不可变证据库不在公开仓库。克隆成功不能恢复这些私有证据，也不能证明真实宿主验收通过。
 
+LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的 docs/progress 查 `2026-12-27-M4.1-N1-BINDING-DECLARATIONS.json` 即可。无需下载工程或部署第二套适配器。具备原始路径和封存输入的机器才执行[桌面只读回放](../eda/native-e5-endpoint-readback-v1.md#核对桌面来源实例的器件与封装标识)。
+
 ## LIMENGPC 只试用浏览器版时
 
 联合核对使用同一个 0.10.0 包。先看[图页与板的归属检查](../progress/2026-12-27-M4.1-N1-BROWSER-BOARD-LINK.md)。两侧归属缺失或不一致时停止联合检查。两份带摘要回执交给[联合核对 CLI](https://github.com/3054484885/eda/blob/771a8f0c898a368e2a7fbc6799677fc6c8c0894e/adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。

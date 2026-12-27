@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {captureNetlistPair} from '../build/pcb-pad-nets.cjs';
-import {compareNetlistPair,compareSourceBindings} from '../build/paired-netlists.js';
+import {compareBindingDeclarations,compareNetlistPair,compareSourceBindings} from '../build/paired-netlists.js';
 import {verifyStoredPair} from '../build/native-e5-endpoint-readback.js';
 
 const project_uuid='a'.repeat(64),pcb='b'.repeat(32),tab_id='pcb-tab';
@@ -144,6 +144,98 @@ async function bindingSample(){
       footprint:{state:'missing',value:null,claims:[]}}}));
   return [pair,structuredClone(pads),page,[part,...units]];
 }
+async function declarationSample(){
+  const bindings=compareSourceBindings(...await bindingSample());
+  const files=[bindings.schematic,bindings.pcb].map((rows,i)=>{
+    const {document_type:doc_type,document_uuid:uuid}=rows[0].source;
+    const path=i?'pcb/Hub.epcb2':'sch/Hub/Page.esch2',sha256=String(i).repeat(64);
+    for(const row of rows)Object.assign(row.source,{path,sha256});
+    const meta={type:'META',id:'META',line:3,deleted:false,data:{attributes:{Symbol:'symbol',Footprint:'foot'}}};
+    const head=(doc_type,uuid,start_line,atoms=[])=>({doc_type,uuid,start_line,atoms,header:{version:1}});
+    return {path,doc_type,uuid,observation:{source:{sha256},documents:[head(doc_type,uuid,1),
+      head('DEVICE','device',2,[meta]),head('SYMBOL','symbol',4),head('FOOTPRINT','foot',5)]}};
+  });
+  return [{bindings:files},bindings];
+}
+test('same-file DEVICE declarations preserve units, field provenance and unreported getters without inheritance',async()=>{
+  const args=await declarationSample(),before=structuredClone(args);
+  const view=compareBindingDeclarations(...args);
+  assert.deepEqual(args,before);
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  assert.equal(view.inheritance,'not-applied');
+  assert.equal(view.engineering_verified,false);
+  assert.equal(view.schematic.length,2);
+  for(const {symbol,footprint} of view.schematic){
+    assert.deepEqual([symbol.state,symbol.target.state,symbol.host_relation,symbol.direct_relation,symbol.enet_relation],
+      ['explicit','observed','equal-uuid','unknown','unknown']);
+    assert.equal(symbol.source.field,'/attributes/Symbol');
+    assert.deepEqual([footprint.host_relation,footprint.direct_relation,footprint.enet_relation],['unknown','unknown','equal-uuid']);
+  }
+  const [board]=view.pcb;
+  assert.equal(Object.hasOwn(board,'symbol'),false);
+  assert.equal(board.footprint.direct_relation,'equal-uuid');
+  assert.deepEqual(board.footprint.source,{path:'pcb/Hub.epcb2',sha256:'1'.repeat(64),
+    document_type:'DEVICE',document_uuid:'device',atom_id:'META',line:3,field:'/attributes/Footprint'});
+});
+test('absent, malformed, deleted and competing META declarations never supply a UUID',async()=>{
+  for(const [state,change] of [
+    ['missing',([m])=>delete m.data.attributes.Footprint],
+    ['missing',([m])=>Object.assign(m,{deleted:true,data:null})],
+    ['invalid',([m])=>m.data.attributes.Footprint=null],
+    ['ambiguous',a=>a.push({...a[0],id:'second',line:4})],
+  ]){
+    const [project,bindings]=await declarationSample();
+    change(project.bindings[0].observation.documents[1].atoms);
+    const {footprint:f}=compareBindingDeclarations(project,bindings).schematic[0];
+    assert.deepEqual([f.state,f.target.state,f.enet_relation],[state,'unknown','unknown']);
+  }
+});
+test('declarations reject stale file identity and never borrow host, ENET or sibling-file evidence',async()=>{
+  const [project,bindings]=await declarationSample();
+  const docs=project.bindings[0].observation.documents;
+  docs.pop();
+  docs[1].atoms[0].data.attributes.Symbol='device';
+  const row=compareBindingDeclarations(project,bindings).schematic[0];
+  assert.equal(row.footprint.target.state,'not-found');
+  assert.deepEqual([row.symbol.target.state,row.symbol.host_relation],['wrong-type','different-uuid']);
+  const first=bindings.schematic[0];
+  first.device.direct={state:'missing',value:null,claims:[]};
+  first.device.host.uuid='device';
+  const {symbol}=compareBindingDeclarations(project,bindings).schematic[0];
+  assert.deepEqual([symbol.state,symbol.source,symbol.host_relation],['device-unresolved',null,'unknown']);
+  first.source.sha256='1'.repeat(64);
+  assert.throws(()=>compareBindingDeclarations(project,bindings));
+});
+test('shared symbols compare atom IDs, presence, deletion and ordering independently of version',async()=>{
+  const [project,bindings]=await declarationSample();
+  const [a,b]=project.bindings.map(f=>f.observation.documents[2]);
+  const pin=(id,line,data)=>({type:'PIN',id,line,data,deleted:data===null});
+  a.atoms=[pin('a',6,{y:8,yAxisDirection:'up'}),pin('b',7,{name:null}),pin('c',8,{})];
+  b.atoms=[pin('c',9,{}),pin('a',10,{y:-8}),pin('b',11,{})];
+  const read=()=>compareBindingDeclarations(project,bindings).shared_documents.find(d=>d.schematic.document_type==='SYMBOL');
+  const row=read();
+  assert.equal(row.version_relation,'equal');
+  assert.equal(row.same_id_order,false);
+  assert.deepEqual(row.differences.map(d=>[d.id,d.schematic_line,d.pcb_line,d.fields]),
+    [['a',6,10,['y','yAxisDirection']],['b',7,11,['name']]]);
+  b.header.version='1';
+  b.atoms=[pin('a',10,null),pin('b',11,{name:null}),pin('z',12,{})];
+  assert.equal(read().version_relation,'different');
+  assert.equal(read().differences[0].deletion_changed,true);
+  assert.deepEqual(read().differences.slice(1),[{id:'c',schematic_line:8,pcb_line:null},{id:'z',schematic_line:null,pcb_line:12}]);
+  delete b.header.version;
+  b.atoms=[...a.atoms].reverse();
+  assert.equal(read().version_relation,'unknown');
+  assert.deepEqual(read().differences,[]);
+});
+test('file lookup rejects duplicate documents and wrong device types never authorize a declaration',async()=>{
+  const [project,bindings]=await declarationSample();
+  const docs=project.bindings[0].observation.documents;
+  docs[1].doc_type='FOOTPRINT';
+  assert.equal(compareBindingDeclarations(project,bindings).schematic[0].symbol.state,'device-unresolved');
+  docs.push({...docs[1]});
+  assert.throws(()=>compareBindingDeclarations(project,bindings),/Ambiguous/);
+});
 test('offline binding observations retain disagreements and survive JSON without inventing missing attributes',async()=>{
   const args=await bindingSample();
   const view=compareSourceBindings(...args);

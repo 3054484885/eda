@@ -28,7 +28,7 @@ import {validateOwnedE5CoordinatorRequest,verifyE5CoordinatorProjectFiles} from 
 import {selectPage} from './scoped-page-preflight.js';
 import {validateReadOnlyFrame} from './owned-editor-probe.cjs';
 import {validatePcbPadNets,comparePcbPadNets} from './pcb-pad-nets.cjs';
-import {compareNetlistPair,compareSourceBindings} from './paired-netlists.js';
+import {compareBindingDeclarations,compareNetlistPair,compareSourceBindings} from './paired-netlists.js';
 
 type Json=Record<string,any>;
 const object=(value:unknown):value is Json=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -316,13 +316,14 @@ const legacyPairs=new Map([
 ]);
 
 /** Cross-run replay. No executable or file location is taken from a historical receipt. */
-export async function observeNativeE5Pair(nativeRun:string,requestedPair:string){
+export async function observeNativeE5Pair(nativeRun:string,requestedPair:string,declarationsRequested=false){
   const role='pcb-reader',names=['launch-request','launch','lifecycle-observation','job-result','probe-result','external-project-comparison'];
   const {run,captured,data}=await readSidecars(requestedPair,['coordinator-result.json',...names.map(n=>role+'/'+n+'.json')]);
   const get=(name:string)=>data.get(role+'/'+name+'.json')!;
   const co=data.get('coordinator-result.json')!,launch=get('launch'),probe=get('probe-result'),life=get('lifecycle-observation');
   const spec=pairModes.find(m=>m.mode===launch.mode),root=path.join(run,role);
   if(!spec)throw Error('Unsupported pair mode');
+  if(declarationsRequested&&spec.key!=='bindings')throw Error('Source bindings required for declaration replay');
   const fileMode=spec.key==='file';
   verifyNativeE5JobSidecars(role,launch,probe,get('job-result'),life,co[role],captured.get(role+'/probe-result.json')!.bytes);
   const request=validateOwnedE5CoordinatorRequest(co.request);
@@ -361,7 +362,8 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string)
     if(spec.key==='bindings'){
       const bindings=compareSourceBindings(pair,pads,scope.selected,components);
       requireThat(!Object.hasOwn(co,'netlists')&&isDeepStrictEqual(co.bindings,bindings),'stored bindings differ from replay');
-      return {stored_fields:'source-bindings',pcb_observation:padSummary,declaration_comparison:declarations,bindings};
+      return {stored_fields:'source-bindings',pcb_observation:padSummary,declaration_comparison:declarations,bindings,
+        ...(declarationsRequested?{binding_declarations:compareBindingDeclarations(project,bindings)}:{})};
     }
     requireThat(!Object.hasOwn(co,'bindings'),'unexpected stored bindings');
     const netlists=compareNetlistPair(pair,pads,scope.selected,components,fileMode,spec.key==='pins',
