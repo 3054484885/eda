@@ -81,3 +81,17 @@ node adapters/jlceda/build/scoped-pin-controls-replay-cli.js $runDir $referenceR
 ```
 
 `sweep-consistent` 表示全部请求均选中了对应组件清单内单一编号匹配的宿主焊盘。其他组件的同号焊盘、本组件重复编号、空选择和多选均不能满足该条件。此入口核对一个完整运行。若实际采集需要分批，须另行核对批次并集与重复项。宿主图元与源定位的绑定和同修订权威仍需单独核验。
+
+## 联合回放历史选脚
+
+限持有原位置封存件的 D 盘开发树。使用无配置 PowerShell、Node 22 或以上及已有适配器依赖。`$repo` 指向含提交 `6afb7258` 的本地来源 Git 仓库，`$runs` 是两次桌面运行的共同父目录，`$acquisition` 含 `source` 和 `scoped-project-observation.json`。五组对照在 `scoped-host-m41-ra6e2-pin-doc-cold-20261218`，全量在 `scoped-host-m41-ra6e2-pin-controls-v2`。工作树的 `.runtime` 还须保留同批 E5、单元回读、页面核对和 ENET 解析记录，具体相对路径见[回放入口](../../adapters/jlceda/bench/replay-pin-sweep.mjs)。
+
+```powershell
+. .\scripts\project-env.ps1
+& .\adapters\jlceda\node_modules\.bin\tsc.cmd -p adapters/jlceda/tsconfig.json
+node adapters/jlceda/bench/replay-pin-sweep.mjs $repo $runs $acquisition
+```
+
+只读核对来源 Git 树与封存清单，再逐文件核对七份副本。按位号与脚号匹配选择结果，另查 PCB 父图元、局部 PAD、PAD_NET、原理图单元、符号脚和后续回读。仅输出单行摘要。退出非零时停止，不得改写预期摘要绕过差异。分开检查上文两个回放和单元回读以定位失败。
+
+同器件互换属于同网互换的子集。反例只改内存。网表比较保留两份原始摘要，单列工程 ID 区间的差异。成功仅确认这批已导出选区的一致性，不能推断同修订、实际铜连接或物理脚位。无私有输入时在 GitHub 查 `M4.1-N1-SWEEP-LINK` 和 `M4.1-N3-SWEEP-REVIEW`。

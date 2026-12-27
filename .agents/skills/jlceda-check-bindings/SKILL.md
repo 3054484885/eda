@@ -115,6 +115,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 ## 桌面历史选区
 
+核对 U1/H2 逐脚交叉选择时，有封存原件可[联合回放历史选脚](../../../docs/development/scoped-pcb-pin-selection.md#联合回放历史选脚)。报告控制、缺脚、同网互换和工程 ID 差异。网名来自其他声明，选择动作只返回图元。LIMENGPC 仅查结果时在 GitHub 搜索 `M4.1-N1-SWEEP-LINK`，无需下载私有工程。
+
 核对 RA6E2 排针时，LIMENGPC 和其他代理只查结果可直接在 GitHub 搜索 `M4.1-N1-HEADER-ORDER`。具备两份原始封存时，在 D 盘开发树的无配置 PowerShell 运行以下命令。输出包含工程标识、网名和图元信息，仅限本地查看。
 
 ```powershell
