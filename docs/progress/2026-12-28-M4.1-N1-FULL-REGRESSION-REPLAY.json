@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-FULL-REGRESSION-REPLAY",
+  "title": "M4.1 适配器完整回归复跑",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "对修复后的 M4.1 嘉立创 EDA TypeScript 适配器执行完整 npm build 与 Node test 回归，验证测试路径修复没有改变运行时合同或引入回归。",
+  "work_completed": [
+    "在 D 盘隔离 worktree 中执行 npm run build 与 node --test --test-concurrency=1 test/*.test.mjs。",
+    "复跑包括 project-tree 版本化模板合同、在线页面/PCB 观察、EPRJ3 快照、严格身份、失败关闭和路径可观测性测试。",
+    "保留结果为阶段证据，不将测试通过解释为真实 EDA 工程验收或 AI 准确率。"
+  ],
+  "problems": [
+    "完整回归只能覆盖仓库合同和模拟宿主行为，不能替代真实在线宿主、独立修订权威、DRC/DFM 或人工工程签核。",
+    "浏览器连接工具不能接管用户已登录的 Edge 会话，Playwright 新会话停留在在线编辑器加载屏。"
+  ],
+  "solutions": [
+    "先用独立 project-tree 10 项回归确认路径修复，再执行完整套件，避免把旧的假失败带入总结果。",
+    "把测试计数、构建范围和未覆盖能力写入本阶段记录，保留 blocked 边界。"
+  ],
+  "next_goals": [
+    "获取可接管的真实嘉立创在线宿主会话后，按 N1/N2/N3 合同采集 .eext、宿主回执和同次工程范围。",
+    "继续追踪 revision authority、design-wide coverage、physical pin-to-pad mapping 与 host verification，未闭合前保持 A1 blocked。"
+  ],
+  "validation": [
+    "npm run build --prefix adapters/jlceda 成功。",
+    "npm test --prefix adapters/jlceda：1702 项通过、0 失败、0 跳过，Node duration_ms=182735.1795。",
+    "project-tree.test.mjs 单独回归：10 项通过、0 失败、0 跳过。",
+    "stage_feedback check 在本节点提交前通过。"
+  ],
+  "remaining_limits": [
+    "M4.1-A1 仍为 blocked，测试绿色不等于真实 EDA 工程可迁移。",
+    "没有在线 .eext 安装回执、真实宿主回读、同修订独立权威、完整电气覆盖或物理 pin-to-pad 证据。",
+    "没有证明删除 99% 代码或提速 1000 倍；现有性能基准明确不支持这类结论。"
+  ],
+  "research_basis": [
+    "本节点验证工程合同的可复现性和失败关闭行为，不复现论文模型，也不提供论文精度或工业认证结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/package.json",
+    "adapters/jlceda/test/project-tree.test.mjs",
+    "docs/progress/2026-12-28-M4.1-N1-TEMPLATE-PATH-FIX.json",
+    "docs/progress/2026-12-23-M4.1-N1B-4E-OFFLINE-PREFLIGHT-BENCHMARK.json"
+  ]
+}
