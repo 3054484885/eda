@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-JOINT-MENU",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "在线扩展增加原理图与 PCB 两步联合核对，待真实宿主验证",
+  "scope": "M4.1-A1.4 来源观察。实现 fb573908d19585bc384c9fab91ac2fd8c9bd96b4。PWAY 上以封存桌面读数模拟浏览器切页，未改 N2 冻结记录或 A1 准入要求。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "work_completed": [
+    "在获准的测试工程中只需导入 0.13.0 的 eda-online-context-probe.eext。在「AI 在线上下文」先选①暂存当前原理图页，再切换到同板 PCB 选②核对。保留原有十二项命令。无需复制网表、启动网关或安装本地 Node。",
+    "主代理提取 CLI 联合比较与摘要逻辑供扩展复用，负责集成、回放和发布。宿主代理核对官方菜单与运行说明，测试代理补充跨页和拒绝用例，审查代理做 AI 静态审查。主代理补充提前拒绝及读到一半超时的断言，更新项目 Skill 和异机取用说明。"
+  ],
+  "problems": [
+    "原先联合核对需要转交两行私有输入。在线弹窗能否完整复制长文本尚未验证。官方文档未保证不同文档复用同一扩展实例。",
+    "审查发现跨工程、板归属变化或修改时间冲突时可以更早拒绝。扩展的内存观察含私有属性，输入限制也与两行 CLI 有区别。"
+  ],
+  "solutions": [
+    "同一实例只暂存一次原理图回执、已解析图和比较结果，不保留原始网表字符串。120 秒内须完成核对。重载、其他菜单、超时或已取用后不可复用。若无暂存，返回 page-unavailable。不自动落盘或传输。",
+    "PCB 侧先核对工程、板页关系和双方都有的修改时间。错配立即停止，测试确认未取网表。两侧各双读网表和器件，五次核对上下文。完整数据再校验身份、成员、同号端子及库引用。弹窗仅显示提示和摘要。就地每侧原文及回执分别限 1 MiB，私有两行每侧合并转义后限 1 MiB。"
+  ],
+  "validation": [
+    "候选扩展 19989 字节，SHA-256 68ce8d5f5a7a142f985ecf6b83683461863d9c85a71b4c895a53258556b3849c。单文件 CLI 59854 字节，SHA-256 189629f4d3db6f06f2cba7536220dfb34ada8a8203781cda402642fb1bb4c14f。发行字节与重建测试一致。",
+    "加载项目环境并编译后执行 node adapters/jlceda/bench/replay-online-unit-pins.mjs --reference。私有输入 6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07。RA6E2 桌面读数、模拟工程树及同一 JS 实例。去掉中文提示后与严格 CLI 摘要逐项相等。35 件、38 单元、173 脚、175 焊盘。170 个端点网名与成员相同，3 个双方为空，2 个脚号分别对应双焊盘。38 单元的器件与封装库标识均存在跨侧差异。",
+    "U1/H2 参考核对复现 69 脚、8 条内部网及 32 条边界网。相同来源派生参考 SHA-256 ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a。调换两单元引脚和更改参考字节均拒绝。反序、截断及篡改输入拒绝。0.11.0 与 0.12.0 合成输入复算完整输出分别为 886389f1eb90fef72dfb771c9775c2f0d34d4a242b873d8413f446dc0ef750ee 和 27280262b007d6fe9c207ea655a84a51844eb394b4404ebaa42ad16399af6e40。",
+    "Node v24.18.0。预热后轮换顺序各 11 轮。两步菜单中位 14.229 ms。分段基线为两个私有输入菜单各 4.750、3.402 ms，加新进程单文件摘要 128.516 ms，中位数之和 136.668 ms，约为就地路径的 9.61 倍。收益含省去进程启动。未计手工切页、复制、网络或真实宿主耗时。两条消息按 UTF-8 以一个 LF 分隔，从 305183 字节降至 2587，减少 99.15%。摘要不能替代回放输入。回放日志 7b87df7c0717b8d3edac1c665bb363b446723cc53cfa96cb05f3896bdedb75bf。",
+    "npm --prefix adapters/jlceda test 共 1613 项全部通过，日志 7f33e61362e9a76697ff102d0c2f4dbd1c2b2f7ed40ca4d57b784d3cef617135。开发期间运行 python -m unittest discover -s tests -v 共 870 项，867 通过，符号链接 2 项和真实 ngspice47 1 项跳过，日志 a60d9fb813a26525e7e5db472aac7cfd0fc0ac2d157d4dde986de5fdb9a4cc29。无 Python 变更。",
+    "核验路径、创建时间、Git 忽略范围和大小后清理本次 167 个 JS 构建文件、4 个临时打包文件及 2 个 npm 调试日志，共 1815714 字节，复查无残留。保留必要私有输入与测试回放证据。"
+  ],
+  "remaining_limits": [
+    "未在真实在线宿主验证导入、权限、弹窗、切页复用或新会话回读。LIMENGPC 名称解析失败，未远端清理或部署。没有证明删码 99%、全软件提速 1000 倍或全部功能无回归。",
+    "A1.4 准入仍受阻。U1/H2 直接来源定位、C1 生效封装、同修订绑定、完整覆盖和独立脚焊盘映射均需补证。未写 EDA、查询目标库、运行 DRC 或人工签核。"
+  ],
+  "research_basis": [
+    "E06 DocEDA 启发按图页、器件、脚和网络分层核对。暂存期限、跨页流程和计时方案属于工程决策。未运行论文模型、测量 AI 准确率或把 AI 审查当作人工复核。"
+  ],
+  "next_goals": [
+    "其他代理可按 M4.1-N1-JOINT-MENU 查询，LIMENGPC 仅取需要的一份分发包。在授权在线测试工程实测切页、重载失效和新会话回读。",
+    "优先取得同修订来源与网表、U1/H2 和 C1 直接身份定位、物理映射的独立证据。未满足前不进入目标工程写入。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/eext-online-probe/extension.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-compare.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-check.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/progress/2026-12-27-M4.1-N1-LOCAL-MENU.json",
+    "docs/progress/2026-12-27-M4.1-N1-BINDING-NAMES.json",
+    ".runtime/m41-joint-menu-python.log",
+    ".runtime/m41-joint-menu-npm.log",
+    ".runtime/m41-joint-menu-replay.json"
+  ]
+}
