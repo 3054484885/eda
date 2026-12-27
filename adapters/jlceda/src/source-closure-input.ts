@@ -1,4 +1,5 @@
-import {observeEnetPages} from './enet-page-census.js';
+import {observePageSelection} from './enet-page-census.js';
+import {pcbIdentityIndex} from './pcb-identity.js';
 import {stableJson} from './project-tree.js';
 import {createHash} from 'node:crypto';
 import type {ScopedBoundProject} from './source-context.js';
@@ -122,17 +123,21 @@ const closureId=({closure_id,...body}:Json)=>'sha256:'+sha(body);
 
 /** One observed v2 export, compared with every bound page. No implied host scope. */
 export function compileObservedPageClosure(project:ScopedBoundProject,raw:Buffer,board:string,page:string,
-    ids:readonly string[]){
+    ids:readonly string[],mode:'pages'|'pcb-identity'='pages'){
   const {project_uuid,source_snapshot_id,enet_binding}=project.revision_witness;
   if(!project_uuid||!enet_binding||!board)throw Error('Missing project, board or ENET witness');
-  const census=observeEnetPages(project,raw,project_uuid,page);
+  if(mode!=='pages'&&mode!=='pcb-identity')throw Error('Unknown source closure mode');
+  const selection=observePageSelection(project,raw,project_uuid,page);
+  const {census}=selection;
   if(census.active_board!==board)throw Error('Selected page belongs to another board');
   const {active_page,active_board,export_source,inventory,manifest_sha256,pages,summary,enet_page_scope}=census;
-  const out=sourceClosureBody(project,observeCorrespondence(project,'scoped-readonly'),{
+  const correspondence=observeCorrespondence(project,'scoped-readonly');
+  const out=sourceClosureBody(project,correspondence,{
     selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:ids,
     evidence_refs:[project.manifest_path,enet_binding.path],
     enet:{project_uuid,page_uuid:page,snapshot_id:source_snapshot_id,sha256:export_source.sha256,bytes:raw.length}
-  });
+  },mode==='pcb-identity'?pcbIdentityIndex(project,correspondence.components,selection):undefined);
+  if(mode==='pcb-identity')out.coverage.pcb_identity='same-board-declarations-v1';
   const states=new Map(census.components.map(c=>[c.uid,c.state]));
   const selected=out.logical_components.map(({unique_id}:Json)=>({uid:unique_id,state:states.get(unique_id)??'not-exported'}));
   for(const row of selected)if(row.state!=='active-page'){
@@ -154,7 +159,8 @@ export function compileSourceClosureInput(project:ScopedBoundProject, correspond
   return out;
 }
 
-function sourceClosureBody(project:ScopedBoundProject,correspondence:Correspondence,options:SourceClosureOptions){
+function sourceClosureBody(project:ScopedBoundProject,correspondence:Correspondence,options:SourceClosureOptions,
+    identity?:ReturnType<typeof pcbIdentityIndex>){
   if(!project||project.kind!=='jlceda-source-project-scoped-observation')throw Error('Scoped source project required');
   if(!correspondence||!Array.isArray(correspondence.components))throw Error('Source correspondence required');
   const selectedBoard=options.selected_board_uuid;
@@ -227,6 +233,13 @@ function sourceClosureBody(project:ScopedBoundProject,correspondence:Corresponde
       relations.push({from_id:p.primitive_id,to_id:p.identity.footprint.value??null,kind:'device-footprint',state:p.identity.footprint.state,evidence_refs:[c.source.sha256]});
     }
     if(complete&&first.source.document_type==='SCH_PAGE') {
+      if(identity){
+        const match=identity(rows);
+        const evidence_refs=rows.map(c=>c.source.sha256);
+        if(!match)blockers.push({code:'pcb-lineage-unresolved',message:'Incomplete or conflicting board identity or pad declarations',logical_component_id:logical,evidence_refs});
+        relations.push({from_id:logical,to_id:uid,kind:'schematic-pcb',...(match??{state:'unknown',evidence_refs})});
+        continue;
+      }
       const pcb=multi?undefined:correspondence.correspondences.find(x=>x.board===first.board&&x.unique_id===uid);
       if(!pcb||pcb.state!=='identity-candidate')blockers.push({code:'pcb-lineage-unresolved',message:'PCB corroboration is not an unambiguous identity candidate',logical_component_id:logical,evidence_refs:[]});
       relations.push({from_id:logical,to_id:uid,kind:'schematic-pcb',state:pcb?.state==='identity-candidate'?'observed':'unknown',evidence_refs:[]});

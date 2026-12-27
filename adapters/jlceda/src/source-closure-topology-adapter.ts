@@ -232,9 +232,13 @@ export function compileScopedTopologyCandidateFromClosure(closure: unknown, cont
   } catch (error) {
     return blocked(null, 'source-closure-validation-failed', error instanceof Error ? error.message : String(error));
   }
-  if (context.observed_closure_id !== undefined || object(input.coverage) && 'page_census' in input.coverage) {
+  const pcbClaim=Array.isArray(input.relations)&&input.relations.some((r:Json)=>
+    r?.kind==='schematic-pcb'&&r.state==='identity-candidate');
+  if (context.observed_closure_id !== undefined || pcbClaim ||
+      object(input.coverage) && ('page_census' in input.coverage || 'pcb_identity' in input.coverage)) {
     const census = input.coverage?.page_census;
     if (!object(census) || context.observed_closure_id !== input.closure_id ||
+        (pcbClaim||'pcb_identity' in input.coverage)&&input.coverage.pcb_identity!=='same-board-declarations-v1' ||
         input.status !== 'blocked' || input.scope.electrical_state !== 'emitted-only' ||
         input.coverage.design_wide_coverage !== 'unverified' || census.enet_page_scope !== 'unknown' ||
         census.active_page !== context.projection?.source?.page_uuid || census.active_board !== context.projection?.source?.board_uuid ||

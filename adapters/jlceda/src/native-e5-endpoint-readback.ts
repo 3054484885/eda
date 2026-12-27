@@ -624,7 +624,7 @@ export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
-export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown,checkPages=false) {
+export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown,checkPages:boolean|'pcb-identity'=false) {
   const ids=validateNativeE5PrimitiveIds(requestedIds);
   const {observation:{projection,observed,declarations,controls,isBattery,page_check},provenance:origin,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     (capture,tree,context)=>{
@@ -638,7 +638,8 @@ export async function observeNativeE5EndpointReadback(requestedRun:string,reques
         uids.add(c.unique_id.value);
       }
       if(!binding.board||!uids.size)throw Error('Missing selected board or identities');
-      const closure=compileObservedPageClosure(project,enet,binding.board,binding.uuid,[...uids]);
+      const closure=compileObservedPageClosure(project,enet,binding.board,binding.uuid,[...uids],
+        checkPages==='pcb-identity'?'pcb-identity':'pages');
       requireThat(bound.summary.pages===closure.coverage.page_census.pages.length,'source page census mismatch');
       return {...readback,page_check:{closure_id:String(closure.closure_id),tree:bound}};
     });

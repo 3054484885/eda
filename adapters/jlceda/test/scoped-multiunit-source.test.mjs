@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {observeProjectReadOnly} from '../build/source-project.js';
 import {observeCorrespondence} from '../build/source-correspondence.js';
-import {compileSourceClosureInput} from '../build/source-closure-input.js';
+import {compileObservedPageClosure,compileSourceClosureInput} from '../build/source-closure-input.js';
 import {deriveScopedMultiunitSource} from '../build/scoped-multiunit-source.js';
 
 const [board,page,schematic,device,symbol]=['a','b','c','d','e'].map(c=>c.repeat(16));
@@ -23,7 +23,7 @@ const component=(id,partId,uid='group-1',designator='U1')=>[
 const bytes=rows=>Buffer.from(rows.map(([h,b])=>`${JSON.stringify(h)}||${b===null?'':JSON.stringify(b)}|\n`).join(''));
 const remove=(rows,id)=>rows.splice(rows.findIndex(([h])=>h.id===id),1);
 const data=(rows,id)=>rows.find(([h])=>h.id===id)[1];
-function sourceProject(edit=()=>{}) {
+function sourceFiles(edit=()=>{}) {
   const libraries=[head('SYMBOL',symbol),atom('PART','A',{}),atom('PART','B',{}),
     ...pin('pb','B','02','Pin B'), ...pin('pa','A','1','Pin A'),
     head('DEVICE',device),atom('META','META',{attributes:{Symbol:symbol}})];
@@ -36,8 +36,9 @@ function sourceProject(edit=()=>{}) {
     ['sch/S/S.ecfg',bytes([head('SCH',schematic),atom('META','META',{board})])],
     [pagePath,bytes([...libraries,head('SCH_PAGE',page),...components])],
   ]);
-  return observeProjectReadOnly(manifest,files);
+  return files;
 }
+const sourceProject=edit=>observeProjectReadOnly(manifest,sourceFiles(edit));
 const binding=edit=>sourceProject(edit).bindings.find(b=>b.uuid===page);
 const closure=project=>compileSourceClosureInput(project,observeCorrespondence(project,'scoped-readonly'),{
   selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:['group-1'],
@@ -166,4 +167,85 @@ test('selected scope cannot hide a dropped unit, a stale locator or an absent UI
   }
   const partial=closure(sourceProject((_,rows)=>rows.splice(0,4)));
   assert.equal(partial.logical_components[0].state,'conflict');
+});
+
+const [projectId,pcb,footprint,other]=[...'0123'].map(c=>c.repeat(16));
+const padNet=(number,id,padNet)=>atom('PAD_NET',JSON.stringify(['PAD_NET','u',number,id]),{padNet});
+function pcbFixture(edit=()=>{}) {
+  const props={'Unique ID':'group-1',Designator:'U1',Device:device,Symbol:symbol,Footprint:footprint};
+  const pinInfoMap={'1':{number:'1',name:'Pin A',net:'VCC'},'02':{number:'02',name:'Pin B',net:'GND'}};
+  const library=[head('DEVICE',device),atom('META','META',{attributes:{Symbol:symbol,Footprint:footprint}})];
+  const pads=[atom('PAD','x',{num:'1'}),atom('PAD','y',{num:'02'})];
+  const parts=[...component('u',''),inline('u','Footprint',footprint)];
+  const nets=[padNet('1','x','VCC'),padNet('02','y','GND')];
+  const layouts=[[pcb,'Board']];
+  const files=sourceFiles(sch=>{
+    data(sch,'META').attributes.Footprint=footprint;
+    edit({sch,library,pads,parts,nets,props,pinInfoMap,layouts});
+  });
+  const folder=JSON.parse(files.get(manifest));
+  for(const [uuid,title] of layouts){
+    folder.profile.pcbs[uuid]={uuid,title,board,parent_uuid:''};
+    files.set('pcb/'+title+'.epcb2',bytes([...library,head('FOOTPRINT',footprint),...pads,
+      head('PCB',uuid),atom('META','META',{board,title,parent:''}),...parts,...nets]));
+  }
+  files.set(manifest,Buffer.from(JSON.stringify(folder)));
+  const raw=Buffer.from(JSON.stringify({version:'2.0.0',projectId,designRule:{},differentialPair:{},
+    netClass:{},equalLengthNetGroup:{},components:{'group-1':{props,pinInfoMap}}}));
+  const project=observeProjectReadOnly(manifest,files,{project_uuid:projectId,enet:{path:'reader/project-netlist.enet',bytes:raw}});
+  return [project,raw,board,page,['group-1']];
+}
+const pcbState=out=>out.relations.find(r=>r.kind==='schematic-pcb')?.state;
+const unresolved=out=>out.blockers.some(b=>b.code==='pcb-lineage-unresolved');
+
+test('PCB corroboration is opt-in and never supplies missing schematic instance claims',()=>{
+  const args=pcbFixture(),legacy=compileObservedPageClosure(...args);
+  assert.equal(legacy.status,'blocked');
+  assert.ok(unresolved(legacy));
+  assert.equal(pcbState(legacy),'unknown');
+  const out=compileObservedPageClosure(...args,'pcb-identity');
+  assert.equal(pcbState(out),'identity-candidate');
+  assert.equal(unresolved(out),false);
+  assert.equal(out.status,'blocked');
+  assert.ok(out.blockers.some(b=>b.code==='pin-pad-mapping-unverified'));
+  assert.equal(out.primitives.length,2);
+  for(const p of out.primitives){
+    assert.equal(p.identity.symbol.state,'missing');
+    assert.equal(p.identity.footprint.state,'missing');
+  }
+});
+
+test('PCB identity requires unique local links and complete, literal PAD_NET evidence',()=>{
+  for(const [label,edit] of [
+    ['second PCB on same board',({layouts})=>layouts.push([other,'Second'])],
+    ['same UID but other name',({parts})=>parts.push(...component('v','','group-1','U2'))],
+    ['same name but other UID',({parts})=>parts.push(...component('v','','group-2','U1'))],
+    ['two channel claims differ',({parts,props})=>{parts.push(inline('u','Channel ID','a'));props['Channel ID']='b';}],
+    ['inline UID collision',({parts})=>data(parts,'u').attrs['Unique ID']='group-1'],
+    ['duplicate PCB instance',({parts})=>parts.push(...component('v',''),inline('v','Footprint',footprint))],
+    ['other UID',({parts})=>data(parts,'u-Unique ID').value='group-2'],
+    ['other designator',({parts})=>data(parts,'u-Designator').value='U2'],
+    ['other device',({parts})=>data(parts,'u-Device').value=other],
+    ['other footprint',({parts})=>data(parts,'u-Footprint').value=other],
+    ['missing PCB device metadata',({library})=>library.pop()],
+    ['ambiguous PCB device metadata',({library})=>library.push(atom('META','another',data(library,'META')))],
+    ['other PCB device symbol',({library})=>data(library,'META').attributes.Symbol=other],
+    ['other PCB device footprint',({library})=>data(library,'META').attributes.Footprint=other],
+    ['other SCH device footprint',({sch})=>data(sch,'META').attributes.Footprint=other],
+    ['other export footprint',({props})=>props.Footprint=other],
+    ['duplicate pad number',({pads})=>pads.push(atom('PAD','z',{num:'02'}))],
+    ['missing pad',({pads})=>pads.pop()],
+    ['missing declaration',({nets})=>nets.pop()],
+    ['extra declaration',({nets})=>nets.push(padNet('02','x','GND'))],
+    ['wrong local pad',({nets})=>nets[1]=padNet('02','x','GND')],
+    ['lost leading zero',({nets})=>nets[1]=padNet('2','y','GND')],
+    ['net whitespace',({nets})=>nets[1]=padNet('02','y','GND ')],
+    ['matching empty net',({nets,pinInfoMap})=>{pinInfoMap['02'].net='';nets[1]=padNet('02','y','');}],
+  ]){
+    const args=pcbFixture(edit);
+    const out=compileObservedPageClosure(...args,'pcb-identity');
+    assert.equal(out.status,'blocked',label);
+    assert.notEqual(pcbState(out),'identity-candidate',label);
+    assert.ok(unresolved(out),label);
+  }
 });

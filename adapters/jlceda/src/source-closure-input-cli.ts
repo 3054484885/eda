@@ -28,14 +28,15 @@ async function main(){
   const root=requireDPath(dirname(manifest)),output=requireDPath(resolve(requireDPath(await realpath(dirname(outputArg))),basename(outputArg)));
   if(within(root,output))throw Error('Output must be outside project root');
   const profile=one('--enet-profile')??'strict-v1',enetPath=one('--enet');
-  if(!['strict-v1','observed-v2'].includes(profile)||profile==='observed-v2'&&!enetPath)
-    throw Error('Use strict-v1 or observed-v2 with an ENET file');
+  if(!['strict-v1','observed-v2','observed-v2-pcb'].includes(profile)||profile!=='strict-v1'&&!enetPath)
+    throw Error('Use strict-v1, observed-v2 or observed-v2-pcb with an ENET file');
   const input=enetPath?await readSourceInput(enetPath,4*1024*1024):undefined;
   const files=await inventory(root);
   const project=observeProjectReadOnly(basename(manifest),files,{project_uuid:projectUuid,
     ...(input?{enet:{path:basename(dirname(input.path))+'/'+basename(input.path),bytes:input.bytes}}:{})});
   const ids=multi.get('--unique-id')??[];
-  const result=profile==='observed-v2'?compileObservedPageClosure(project,input!.bytes,board,page,ids):
+  const result=profile!=='strict-v1'?compileObservedPageClosure(project,input!.bytes,board,page,ids,
+    profile==='observed-v2-pcb'?'pcb-identity':'pages'):
     compileSourceClosureInput(project,observeCorrespondence(project,'scoped-readonly'),{
       selected_board_uuid:board,selected_page_uuid:page,selected_unique_ids:ids,evidence_refs:[manifest],
       ...(input?{enet:{sha256:observeScopedNetlistBinding(project,input.bytes,board,page).enet.source_sha256,

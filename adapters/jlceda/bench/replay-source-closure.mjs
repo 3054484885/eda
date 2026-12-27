@@ -23,7 +23,8 @@ const archived = new Set([
   '834fac0f6b4cde17277109de93fbd1223acd34e6590b4beee0ab036b9279ae4d',
   'a6f0f4441e52e136fad90d45395a28096d5983f42e66afb2dc3ad0706524900a',
 ]).has(hash(sources[0].bytes));
-const current = await observeNativeE5EndpointReadback(root, prior.provenance.selected_primitive_ids, !archived);
+const pcbIdentity=closure.coverage?.pcb_identity==='same-board-declarations-v1';
+const current = await observeNativeE5EndpointReadback(root, prior.provenance.selected_primitive_ids, pcbIdentity?'pcb-identity':!archived);
 const check = current.page_check;
 if (!archived) assert.equal(check.closure_id, closure.closure_id, 'N1 differs from captured source and export');
 assert.deepEqual(current.projection, prior.projection);
@@ -55,6 +56,27 @@ const record = {schema_version:1, kind:'m41-n2-blocked-replay',
   ...(check ? {page_check:{closure_id:check.closure_id, census:closure.coverage.page_census,
     tree_sha256:digest(check.tree), tree_summary:check.tree.summary, manifest_hints:check.tree.manifest_hint_discrepancies}} : {}),
   summary:current.pin_pad_net_candidates.summary, result};
+if(pcbIdentity){
+  // Compare the regenerated N1 claims against the separate native selection readback.
+  const rel=closure.relations.filter(r=>r.kind==='schematic-pcb');
+  const remaining=new Map(current.pin_pad_net_candidates.rows.map(r=>[r.enet_pin.pointer,r]));
+  assert.equal(remaining.size,69);
+  assert.equal(rel.length,2);
+  for(const r of rel){
+    assert.equal(r.state,'identity-candidate');
+    for(const m of r.matches){
+      const row=remaining.get(m.export_pointer);
+      assert.ok(row&&remaining.delete(m.export_pointer));
+      assert.deepEqual([r.to_id,m.number,m.net,m.net,m.pin.component.atom_id,m.pin.pin,m.pad,m.declaration],
+        [row.logical_id,row.number,row.enet_pin.net,row.pcb_pad_net.net_name,row.primitive_id,
+          row.source_pin,row.footprint_pad,row.pcb_pad_net.source]);
+    }
+  }
+  assert.equal(remaining.size,0);
+  record.pcb_identity={profile:closure.coverage.pcb_identity,relations_sha256:digest(rel),
+    groups:rel.map(r=>({uid:r.to_id,units:r.units.length,pins:r.matches.length})),
+    pin_pad_mapping:'unverified',revision_authority:'unknown'};
+}
 let reference;
 if(pairRoot) {
   // Pin the reference experiment independently of self-declared digests in its inputs.

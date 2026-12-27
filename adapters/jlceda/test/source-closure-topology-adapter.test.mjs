@@ -487,3 +487,22 @@ test('N2 requires an independent full source comparison even after a page census
   input.coverage.page_census.selected[0].state='multiple-pages';
   rejects(input,context({observed_closure_id:closureDigest(input)}));
 });
+
+test('a PCB candidate cannot discard the independently regenerated page census or change a pad link',()=>{
+  const n=closure({status:'blocked'});
+  n.scope.electrical_state='emitted-only';
+  n.coverage={design_wide_coverage:'unverified',pcb_identity:'same-board-declarations-v1',page_census:{
+    active_page:page,active_board:'board-1',enet_page_scope:'unknown',selected:[{uid:'u1',state:'active-page'}]}};
+  n.relations=[{kind:'schematic-pcb',state:'identity-candidate',matches:[{number:'01'}]}];
+  const ctx=context({observed_closure_id:closureDigest(n)});
+  for(const change of [r=>r.relations[0].matches[0].number='1',r=>delete r.coverage.pcb_identity,
+    r=>delete r.coverage.page_census,r=>delete r.coverage]){
+    const copy=structuredClone(n);change(copy);
+    for(const source of [ctx,context()]){
+      const out=compileScopedTopologyCandidateFromClosure(redigest(copy),source);
+      assert.equal(out.reason_code,'page-census-mismatch');
+      assert.equal(out.candidate,null);
+      assert.equal(out.observation,null);
+    }
+  }
+});
