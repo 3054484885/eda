@@ -30,18 +30,21 @@ function state(item:unknown, name:string) {
   if(typeof getter!=='function') throw Error('Missing getter');
   return getter.call(item) as unknown;
 }
-function sourceRef(part:unknown, key:'Component'|'Symbol'|'Footprint') {
+function sourceRef(part:unknown, key:'Component'|'Symbol'|'Footprint', pcbDevice=false) {
   const value=state(part,key);
   if(value===undefined) return null;
   const ref=record(value);
   if(!ref || ref.name===null) throw Error('Invalid source binding');
-  return shared.reference(ref.libraryUuid,ref.uuid,ref.name??null);
+  const uuid=ref.uuid, descriptor=pcbDevice && key==='Component' && record(uuid);
+  if(descriptor && Object.hasOwn(descriptor,'uuid'))
+    return shared.reference(ref.libraryUuid,descriptor.uuid,ref.name??null,true);
+  return shared.reference(ref.libraryUuid,uuid,ref.name??null);
 }
 async function readPcbItem(full:Record<string,unknown>|undefined,expected:unknown,bounded:Bounded) {
   if(!full || state(full,'PrimitiveType')!=='Component' || state(full,'PrimitiveId')!==expected) return null;
   const primitive_id=shared.field(expected);
   const unique_id=state(full,'UniqueId'), designator=state(full,'Designator');
-  const bindings={device:sourceRef(full,'Component'),footprint:sourceRef(full,'Footprint')};
+  const bindings={device:sourceRef(full,'Component',true),footprint:sourceRef(full,'Footprint')};
   const getPads=full.getAllPins;
   if(typeof getPads!=='function') return null;
   const pads=await bounded(()=>getPads.call(full));

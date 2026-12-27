@@ -22,9 +22,11 @@ metadata:
 
 8. 核对多单元器件时，在获准读取的原理图上点「核对当前页器件并绑定原理图网表摘要（只读）」。有同接口网表原文才运行 `--require-sch-enet`。检查退出码及 `comparison.schematic_netlist_match=true`，禁止降级。报告 unit_count、logical_component_count、missing_in_enet、enet_not_observed_on_page，按 logical 各组 indices 回到原回执。缺号按整组编号并集核对，按 units 的 index 与 pin_indices 查找异常脚和关联差异。缺单元、缺页或原文不可得时保留未知，不能外推整机或所有图页通过。
 
+9. 使用 0.10.0 时先看 `pcb_binding_observations`。按 `nested_device_uuid` 回查原回执的 `bindings.device.uuid_path`。分别报告 `device_unreported` 和 `footprint_unreported`。若 `device_library_equals_project` 或 `footprint_library_equals_project` 非零，标出库标识与当前工程相同的次数。无论是否相同，均须独立核实库身份，不能据此认定跨副本库相同。历史 0.9.0 没有这些计数，不补零。
+
 ## 跨图页与 PCB
 
-使用同版 0.9.0 的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。核对 board_link 为 matching-observations。任一侧为空时只做单侧诊断，回到工程树检查图页和 PCB 的父级。旧 0.8.0 仅复算历史候选，缺少归属核对。树观察相符也不能认证同板或共同修订。
+使用同版 0.10.0 的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。核对 board_link 为 matching-observations。任一侧为空时只做单侧诊断，回到工程树检查图页和 PCB 的父级。旧 0.8.0 仅复算历史候选，缺少归属核对。树观察相符也不能认证同板或共同修订。
 
 ## 选做，核对 RA6E2 的 QFN48 手册
 

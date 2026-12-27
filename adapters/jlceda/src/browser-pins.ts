@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.9.0';
+export const version = '0.10.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -32,15 +32,17 @@ export function component(raw:unknown) {
     subpart_name:c.subpart_name===null?null:field(c.subpart_name,true),pins};
 }
 // Only names and IDs from the source instance, never the full library objects.
-export function reference(library:unknown, uuid:unknown, name:unknown) {
+export function reference(library:unknown, uuid:unknown, name:unknown, nested=false) {
   const library_uuid=id(library), objectId=id(uuid);
   if(!library_uuid || !objectId) throw Error('Invalid library reference');
-  return {library_uuid,uuid:objectId,name:name===null?null:field(name,true)};
+  return {library_uuid,uuid:objectId,name:name===null?null:field(name,true),
+    ...(nested?{uuid_path:'uuid.uuid' as const}:{})};
 }
-function binding(raw:unknown) {
+function binding(raw:unknown, allowNested=false) {
   if(raw===null) return null;
   const r=object(raw);
-  return reference(r.library_uuid,r.uuid,r.name);
+  if('uuid_path' in r && (!allowNested || r.uuid_path!=='uuid.uuid')) throw Error('Invalid reference path');
+  return reference(r.library_uuid,r.uuid,r.name,r.uuid_path==='uuid.uuid');
 }
 export type Bindings = Record<'device'|'symbol'|'footprint',ReturnType<typeof binding>>;
 export function header() {
@@ -132,9 +134,9 @@ export function pageCandidate(scope:NonNullable<ReturnType<typeof context>>,modi
     schematic_netlist:netlist('sch_Netlist.getNetlist',bytes,sha256),
     scope:'current-page-parts',unit_coverage:'unverified',design_wide_coverage:'unverified',physical_mapping:'not-run'} as const;
 }
-function pcbItem(raw:unknown) {
+function pcbItem(raw:unknown,allowNested:boolean) {
   const item=object(raw), b=object(item.bindings);
-  return {component:pcbComponent(item.component),bindings:{device:binding(b.device),footprint:binding(b.footprint)}};
+  return {component:pcbComponent(item.component),bindings:{device:binding(b.device,allowNested),footprint:binding(b.footprint)}};
 }
 export const maxTreeEntries=4096;
 export function treeId(raw:unknown){
@@ -156,41 +158,45 @@ export function boardLink(raw:unknown,scope:Scope){
     throw Error('Invalid board membership');
   return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
 }
+// Ordered by the first release supporting each receipt shape. Never parse versions as floats.
+const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0',version] as const;
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context), v=value.extension_version;
+  const release=releases.findIndex(x=>x===v);
+  const first={'pins-candidate':'0.3.0','bindings-candidate':'0.4.0','pads-candidate':'0.5.0',
+    'board-candidate':'0.6.0','page-candidate':'0.8.0'} as const;
+  if(typeof value.state!=='string'||!Object.hasOwn(first,value.state)||
+    release<releases.indexOf(first[value.state as keyof typeof first])) throw Error('Unsupported receipt');
+  const extension_version=releases[release]!;
   if(value.state==='pads-candidate'||value.state==='board-candidate'){
     const pcb=pcbContext(scope.project_id,scope.pcb_id,scope.tab_id);
     if(!pcb) throw Error('Invalid PCB context');
     if(value.state==='board-candidate'){
       if(!Array.isArray(value.items)||value.items.length>maxComponents) throw Error('Invalid items');
-      const rows=Array.from(value.items,pcbItem);
+      const rows=Array.from(value.items,row=>pcbItem(row,v===version));
       if(v==='0.6.0'){
         const {pcb_netlist,...legacy}=boardCandidate(pcb,value.project_modified_at,rows);
         return {...legacy,extension_version:v} as const;
       }
       const n=value.pcb_netlist===null?null:object(value.pcb_netlist);
-      const result=boardCandidate(pcb,value.project_modified_at,rows,n && netlist('pcb_Net.getNetlist',n.bytes,n.sha256));
-      if(v==='0.7.0'||v==='0.8.0')return {...result,extension_version:v} as const;
+      const result={...boardCandidate(pcb,value.project_modified_at,rows,n && netlist('pcb_Net.getNetlist',n.bytes,n.sha256)),extension_version};
+      if(v==='0.7.0'||v==='0.8.0')return result;
       return n?{...result,board_link:boardLink(value.board_link,pcb)} as const:result;
     }
-    const item=pcbItem(value);
-    const result=padsCandidate(pcb,item.component,item.bindings);
-    return v==='0.8.0'||v==='0.7.0'||v==='0.6.0'||v==='0.5.0'?{...result,extension_version:v} as const:result;
+    const item=pcbItem(value,v===version);
+    return {...padsCandidate(pcb,item.component,item.bindings),extension_version} as const;
   }
   const view=context(scope.project_id,scope.page_id,scope.tab_id);
   if(!view) throw Error('Invalid context');
   if(value.state==='page-candidate'){
     if(!Array.isArray(value.items)||value.items.length>maxComponents) throw Error('Invalid items');
     const rows=pageItems(Array.from(value.items,schematicItem)), n=object(value.schematic_netlist);
-    const result=pageCandidate(view,value.project_modified_at,rows,n.bytes,n.sha256);
-    return v==='0.8.0'?{...result,extension_version:v} as const:
-      {...result,board_link:boardLink(value.board_link,view)} as const;
+    const result={...pageCandidate(view,value.project_modified_at,rows,n.bytes,n.sha256),extension_version};
+    return v==='0.8.0'?result:{...result,board_link:boardLink(value.board_link,view)} as const;
   }
   if(value.state==='bindings-candidate'){
     const {component:part,bindings}=schematicItem(value);
-    const result=candidate(view,part,bindings);
-    return v==='0.8.0'||v==='0.4.0'||v==='0.5.0'||v==='0.6.0'||v==='0.7.0'?{...result,extension_version:v} as const:result;
+    return {...candidate(view,part,bindings),extension_version} as const;
   }
-  const pins=candidate(view,component(value.component));
-  return v==='0.8.0'||v==='0.3.0'||v==='0.4.0'||v==='0.5.0'||v==='0.6.0'||v==='0.7.0'?{...pins,extension_version:v} as const:pins;
+  return {...candidate(view,component(value.component)),extension_version} as const;
 }

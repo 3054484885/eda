@@ -172,6 +172,32 @@ test('projected membership counts endpoints, includes one-sided numbers and surv
   assert.equal(err.matched,undefined);
 });
 
+test('nested PCB devices retain library comparisons, path provenance and version boundaries',()=>{
+  const board_link={board_name:'PrivateBoard',board_id:null,schematic_id:'PrivateSch',pcb_id:'pcb',page_ids:['sch']};
+  const current=receipt=>({...receipt,extension_version:'0.10.0',board_link});
+  const rows=structuredClone(board.items);
+  rows[0].bindings={device:null,footprint:ref('fp',project_id)};
+  rows[1].bindings={device:{...ref('dev',project_id),uuid_path:'uuid.uuid'},footprint:null};
+  for(const mode of [plain,strict]){
+    const data={...(mode===plain?pair:full),page:current(page),board:{...current(board),items:rows}};
+    const result=check(data,mode);
+    assert.deepEqual(result.pcb_binding_observations,{nested_device_uuid:1,device_library_equals_project:1,
+      footprint_library_equals_project:1,device_unreported:1,footprint_unreported:1,library_authority:'unknown'});
+    assert.equal(result.matched[0].units[0].device,'different-library');
+    const legacy={...data,page:{...data.page,extension_version:'0.9.0'},board:{...current(board),extension_version:'0.9.0'}};
+    assert.equal(check(legacy,mode).pcb_binding_observations,undefined);
+    check({...data,page:legacy.page},mode,1);
+    check({...legacy,board:{...legacy.board,items:rows}},mode,1);
+    check({...data,board:{...data.board,board_link:null}},mode,1);
+    const bad=structuredClone(data);
+    bad.page.items[0].bindings.device.uuid_path='uuid.uuid';
+    check(bad,mode,1);
+    const flat=structuredClone(data);
+    delete flat.board.items[1].bindings.device.uuid_path;
+    assert.notEqual(check(flat,mode).board_sha256,result.board_sha256);
+  }
+});
+
 test('board links are mandatory for new pairs, with no upgrade of trust or retroactive change to legacy pairs',()=>{
   const link={board_name:'PrivateBoard',board_id:null,schematic_id:'PrivateSch',pcb_id:'pcb',page_ids:['sch','z']};
   const current=(receipt,board_link)=>({...receipt,extension_version:'0.9.0',board_link});

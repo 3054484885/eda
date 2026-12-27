@@ -31,7 +31,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.9.0');
+  assert.equal(manifest.version,'0.10.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,5);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,3);
   assert.deepEqual(manifest.activationEvents,{});
@@ -425,6 +425,39 @@ test('PCB menu checks the board three times and preserves pad identity, repeated
     {primitive_id:'pad-2',parent_id:'part-1',number:'01',net:''},
     {primitive_id:'pad-3',parent_id:'part-1',number:'1',net:'时钟<&>'}]});
 });
+const nestedDevice=()=>({libraryUuid:'lib-1',uuid:{uuid:'dev-1',name:'private detail'},name:'outer'});
+test('only PCB device receipts retain nested UUID provenance across selection, board and CLI',async()=>{
+  const fx=pcbSelected(()=>[{...pcbPart(),getState_Component:nestedDevice}]);
+  assert.equal((await fx.api.probeOnlinePads()).state,'pads-candidate');
+  const receipt=JSON.parse(fx.messages[0]);
+  assert.deepEqual(receipt.bindings.device,{library_uuid:'lib-1',uuid:'dev-1',name:'outer',uuid_path:'uuid.uuid'});
+  assert.doesNotMatch(fx.messages[0],/private detail/);
+  const check=r=>checkReceipt(JSON.stringify(r)).status;
+  assert.equal(check(receipt),0);
+  const observed=JSON.parse(checkReceipt(JSON.stringify(receipt)).stdout).pcb_binding_observations;
+  assert.equal(observed.nested_device_uuid,1);
+  assert.equal(observed.device_unreported,0);
+  assert.equal(check({...receipt,extension_version:'0.9.0'}),1);
+  const flat=await pcbSelected().api.probeOnlinePads();
+  assert.equal(check({...flat,extension_version:'0.9.0'}),0);
+  for(const bindings of [{...receipt.bindings,device:{...receipt.bindings.device,uuid_path:'other'}},
+    {...receipt.bindings,footprint:{...receipt.bindings.footprint,uuid_path:'uuid.uuid'}}])
+    assert.equal(check({...receipt,bindings}),1);
+  const batch=boardFixture(()=>[{...boardPart(1),getState_Component:nestedDevice}]);
+  const board=await batch.api.probeOnlineBoard();
+  assert.equal(board.items[0].bindings.device.uuid_path,'uuid.uuid');
+  assert.equal(check(board),0);
+  assert.equal(check({...board,extension_version:'0.9.0'}),1);
+});
+test('PCB UUID path drift, malformed nesting and non-device paths discard the observation',async()=>{
+  await rejectPads(pcbSelected(i=>[{...pcbPart(),getState_Component:()=>({...nestedDevice(),
+    uuid:i===1?'dev-1':nestedDevice().uuid})}]));
+  for(const uuid of [{},Object.create({uuid:'dev-1'}),{uuid:''},{uuid:' dev-1'},{uuid:{uuid:'dev-1'}},[{uuid:'dev-1'}]])
+    await rejectPads(pcbSelected(()=>[{...pcbPart(),getState_Component:()=>({...nestedDevice(),uuid})}]));
+  await rejectPads(pcbSelected(()=>[{...pcbPart(),getState_Footprint:nestedDevice}]));
+  const sch=selected(()=>[{...linkedPart(),getState_Component:nestedDevice}]);
+  assert.equal((await sch.api.probeOnlineBindings()).state,'incomplete');
+});
 test('PCB menu rejects invalid pad count, owner, primitive type, ID and fields without partial data',async()=>{
   const rows=Array.from({length:256},(_,i)=>pad('p'+i));
   assert.equal((await pcbSelected(()=>[pcbPart(rows)]).api.probeOnlinePads()).component.pads.length,256);
@@ -774,7 +807,7 @@ test('paired menus sample only the active board link and produce a strict CLI pa
     assert.deepEqual(receipt.board_link,{board_name:'BoardMain',board_id:null,schematic_id:'sch',
       pcb_id:'pcb',page_ids:['page-1','page-2']});
     assert.doesNotMatch(fx.messages[0],/BoardOther|loose|private detail|titleBlockData|other-pcb/);
-    assert.equal(result.extension_version,'0.9.0');
+    assert.equal(result.extension_version,'0.10.0');
     data[pcb?'board':'page']=receipt;
   }
   const run=board=>checkReceipt(JSON.stringify({...data,board,schematic_enet:pcbText,pcb_enet:pcbText}),'--require-page-board-enets');

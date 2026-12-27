@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './probe.js';
-import {projectReceipt,id,padsCandidate,field} from './browser-pins.js';
+import {projectReceipt,id,padsCandidate,field,version} from './browser-pins.js';
 import {parseEnetV2Document,type EnetV2Component} from './enet-v2.js';
 
 type Receipt=ReturnType<typeof projectReceipt>;
@@ -138,6 +138,21 @@ function checkedReceipt(raw:unknown){
 }
 const canonical=(receipt:Receipt)=>createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
 
+function pcbObservations(receipt:Receipt){
+  if(receipt.extension_version!==version || (receipt.state!=='board-candidate' && receipt.state!=='pads-candidate'))return {};
+  const rows=receipt.state==='board-candidate'?receipt.items:[receipt];
+  const counts={nested_device_uuid:0,device_library_equals_project:0,footprint_library_equals_project:0,
+    device_unreported:0,footprint_unreported:0,library_authority:'unknown'};
+  for(const {bindings:{device,footprint}} of rows){
+    if(!device)counts.device_unreported++;
+    if(!footprint)counts.footprint_unreported++;
+    if(device?.uuid_path==='uuid.uuid')counts.nested_device_uuid++;
+    if(device?.library_uuid===receipt.context.project_id)counts.device_library_equals_project++;
+    if(footprint?.library_uuid===receipt.context.project_id)counts.footprint_library_equals_project++;
+  }
+  return {pcb_binding_observations:counts};
+}
+
 type Ref=Page['items'][number]['bindings']['device'];
 const references=(a:Ref,b:Ref)=>!a||!b?'unknown':a.library_uuid!==b.library_uuid?'different-library':
   a.uuid!==b.uuid?'different-uuid':'equal';
@@ -262,7 +277,7 @@ function comparePageBoard(input:Record<string,unknown>,strict:boolean){
     matched.push({board_index,units,extra_pad_indices:pads.flatMap((p,i)=>byNumber.has(p.number)?[i]:[])});
   }
   return {schema_version:1,state:'candidate-checked',scope:'current-page-to-pcb-number-candidates',
-    ...(linked?{board_link:'matching-observations'}:{}),
+    ...(linked?{board_link:'matching-observations'}:{}),...pcbObservations(board),
     page_sha256:canonical(page),board_sha256:canonical(board),modified_at:timesKnown?'equal':'unknown',
     enets_checked:strict,membership:projected,page_comparison,board_comparison,page_only,board_only,matched,
     host_authenticated:false,same_project:'unknown',same_board:'unknown',common_revision:'unknown',
@@ -308,7 +323,7 @@ async function main(){
   const comparison=paired?compare(receipt,readEnet(envelope.enet)):null;
   console.log(JSON.stringify({schema_version:1,state:'candidate-checked',host_authenticated:false,
     canonical_sha256:canonical(receipt),
-    ...summary,distinct_numbers,
+    ...summary,...pcbObservations(receipt),distinct_numbers,
     ...(receipt.state==='page-candidate'?{scope:receipt.scope,unit_count:parts.length,
       logical_component_count:new Set(parts.map(c=>c.unique_id)).size,unit_coverage:receipt.unit_coverage,
       design_wide_coverage:receipt.design_wide_coverage,physical_mapping:receipt.physical_mapping}:{}),
