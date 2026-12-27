@@ -4,6 +4,8 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {header} from '../build/browser-pins.js';
+import {readFileSync} from 'node:fs';
+import {bundle} from '../build-online-check.mjs';
 
 const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
 const plain='--compare-page-board', strict='--require-page-board-enets';
@@ -117,6 +119,70 @@ function privateLines(data){
   return [JSON.stringify({receipt:data.page,enet:data.schematic_enet}).replaceAll('<','\\u003c')
     .replaceAll('>','\\u003e').replaceAll('&','\\u0026'), JSON.stringify({receipt:data.board,enet:data.pcb_enet})];
 }
+
+const release=fileURLToPath(new URL('../../../distributions/eda-online-check.mjs',import.meta.url));
+test('portable release is reproducible from the checked sources and pinned profile',()=>{
+  assert.ok(readFileSync(release).equals(Buffer.from(bundle())));
+});
+
+test('portable summary distinguishes coverage, missing numbers, unknowns and multiple pads',()=>{
+  const input=privateLines(privatePair()).join('\n');
+  const run=(text,...args)=>spawnSync(process.execPath,[release,...args],{input:text,encoding:'utf8',windowsHide:true});
+  const result=run(input,lines,'--summary');
+  assert.equal(result.status,0,result.stderr);
+  assert.doesNotMatch(result.stdout,/Private|电源|U99|onlyPage|onlyBoard|indices/);
+  const r=JSON.parse(result.stdout);
+  assert.equal(r.kind,'page-board-summary');
+  assert.deepEqual([r.enets_checked,r.host_authenticated,r.common_revision,r.physical_mapping,r.engineering_verified],
+    [true,false,'unknown','not-run',false]);
+  assert.deepEqual([r.page_only_components,r.board_only_components,r.matched_components,r.matched_units,r.matched_pins],
+    [1,1,1,2,3]);
+  assert.deepEqual([r.without_pad,r.multiple_pads,r.extra_pads],[1,1,1]);
+  assert.deepEqual(r.enet_nets,{'different-named':1,'missing-both':1,'empty-both':1});
+  assert.deepEqual(r.marked_with_named_pad,{true:1,unknown:1,false:1});
+  assert.deepEqual(r.matched_unit_bindings.device,{'different-library':1,'different-uuid':1});
+  assert.deepEqual(r.pcb.pads,{same_named:1,both_empty:1,missing:1,unreported:1});
+  assert.deepEqual([r.schematic.missing_in_enet,r.pcb.missing_in_enet,r.schematic.pins_missing_in_enet,
+    r.schematic.matching_names,r.schematic.marked_with_named_net],[1,1,1,2,1]);
+  assert.equal(r.matched,undefined);
+  for(const fail of [run(input,plain,'--summary'),run(input,lines,'--summary','extra'),
+    run(input.slice(0,-1),lines,'--summary'),run(privateLines(full).join('\n'),lines,'--summary')]){
+    assert.equal(fail.status,1);
+    assert.equal(fail.stdout,'');
+    assert.equal(JSON.parse(fail.stderr).state,'rejected');
+  }
+});
+
+test('single-file checker matches CLI bytes with read access limited to the release file',()=>{
+  const permissions=process.allowedNodeEnvironmentFlags.has('--permission')?['--permission']:
+    ['--experimental-permission','--disable-warning=ExperimentalWarning'];
+  const [a,b]=privateLines(privatePair());
+  const conflict=privatePair();
+  conflict.board.items[0].component.designator='U2';
+  for(const [mode,input,expected] of [
+    [strict,JSON.stringify(full),0],
+    [lines,privateLines(privatePair('0.10.0')).join('\n'),0],
+    [lines,a+'\r\n'+b+'\r\n',0],
+    [lines,privateLines(conflict).join('\n'),1],
+    [lines,'{"\\u0065net":null,'+a.slice(1)+'\n'+b,1],
+    [lines,a+'\n'+JSON.stringify({...JSON.parse(b),enet:pcb_enet+' '}),1],
+    [lines,a+'\n'+privateLines(privatePair('0.10.0'))[1],1],
+    ['--invalid-mode',a+'\n'+b,1]
+  ]){
+    const run=args=>{
+      const {status,stdout,stderr,error}=spawnSync(process.execPath,[...args,mode],{input,timeout:5000,windowsHide:true});
+      assert.ifError(error);
+      assert.equal(status,expected,stderr.toString());
+      assert.doesNotMatch(stdout.toString()+stderr.toString(),/Private|电源|U99|onlyPage|onlyBoard/);
+      assert.equal((status?stdout:stderr).length,0);
+      const result=JSON.parse((status?stderr:stdout).toString());
+      assert.equal(result.state,status?'rejected':'candidate-checked');
+      assert.equal(result.engineering_verified,false);
+      return {status,stdout,stderr};
+    };
+    assert.deepEqual(run([...permissions,'--allow-fs-read='+release,release]),run([cli]));
+  }
+});
 
 test('two private lines preserve original ENET bytes and strict results for matching releases',()=>{
   for(const version of ['0.10.0','0.11.0']){

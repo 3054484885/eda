@@ -26,6 +26,8 @@ metadata:
 
 ## 跨图页与 PCB
 
+异机已有两行原始输入时优先按[单文件核对](../../../adapters/jlceda/eext-online-probe/README.md#单文件核对)校验发行文件，运行 `--require-page-board-lines --summary`。核对 kind 为 page-board-summary 及下面的准入字段。先报单侧缺件和未知，再报已匹配范围、重复焊盘和网表差异。需要定位时对同一输入执行完整严格核对。摘要不含下标，不能据此认定对应实例或直接来源已闭合。没有私有输入时可查 M4.1-N1-PORTABLE-CHECK。
+
 0.11.0 在获准查看私有网表并能完整本地复制时，可按[同次读取的私有输入](../../../adapters/jlceda/eext-online-probe/README.md#同次读取的私有输入)运行 `--require-page-board-lines`。原理图一行在前，PCB 一行在后。仅在退出码 0、enets_checked 为真、board_link 为 matching-observations 后检查下列差异。不可将私有内容交给外部模型。无真实输入时在 GitHub 查询 `M4.1-N1-BROWSER-HANDOFF`，只复核已发布范围。
 
 使用同版的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。核对 board_link 为 matching-observations。任一侧为空时只做单侧诊断，回到工程树检查图页和 PCB 的父级。旧 0.8.0 仅复算历史候选，缺少归属核对。树观察相符也不能认证同板或共同修订。

@@ -1,13 +1,12 @@
 /** Observed ENET export compatibility. Absence is evidence, never an invented empty property map. */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { parseStrictJson } from './probe.js';
+import { profile } from './enet-profile.js';
+import { parseStrictJson } from './strict-json.js';
 
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 export const ENET_V2_PROFILE_ID = 'easyeda-enet-2.0.0-observed-v2';
 export const ENET_V2_MAX_BYTES = 4 * 1024 * 1024;
 export const ENET_V2_MAX_DEPTH = 48;
-const profile: unknown = JSON.parse(readFileSync(new URL('../../../knowledge/config/jlceda-enet-profile-v2.json',import.meta.url),'utf8'));
 if (!object(profile) || profile.schema_version !== 2 || profile.profile_id !== ENET_V2_PROFILE_ID || profile.native_version !== '2.0.0' ||
     profile.max_source_bytes !== ENET_V2_MAX_BYTES || profile.max_container_depth !== ENET_V2_MAX_DEPTH ||
     JSON.stringify(profile.required_sections) !== JSON.stringify(['components','designRule','differentialPair','netClass','equalLengthNetGroup']) ||

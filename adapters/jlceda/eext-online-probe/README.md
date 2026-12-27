@@ -35,7 +35,7 @@
 
 1. 在原理图点「显示原理图严格核对输入（含私有网表原文）」。在对应 PCB 点「显示 PCB 严格核对输入（含私有网表原文）」。两次操作之间不要编辑或切换工程。
 2. 每个[消息窗口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_dialog.showinformationmessage.html)应有一行 JSON，包含 `receipt` 与同次读取的 `enet` 字符串。两份按原理图在前、PCB 在后原样复制到 D 盘私有目录下同一个 UTF-8 文件，共两行。勿手工去转义、整理格式或重复导出。扩展不调用剪贴板、下载或网络接口。若无法完整复制，停止核对。
-3. 从开发树根目录用无配置 PowerShell 7.4 或以上版本执行。示例使用原生程序间的字节管道，依赖须已在 D 盘就绪。
+3. 可直接用下方单文件版。已有开发树时也可用无配置 PowerShell 7.4 或以上版本在根目录执行下列命令。示例使用原生程序间的字节管道，依赖须已在 D 盘就绪。
 
 ```powershell
 . .\scripts\project-env.ps1
@@ -49,6 +49,21 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 两行分别限 1 MiB，含转义和回执，换行使用 LF 或 CRLF，末行可带一次换行。仅核一侧时，将单行文件送入 `--require-sch-enet` 或 `--require-pcb-enet`。两个新菜单沿用摘要菜单的双采样和身份检查，函数返回值不含原文。显示超限时整份拒绝。窗口可见与复制能力待实测。
 
 联合核对沿用下文的严格检查。须见退出码 0、`enets_checked=true` 和 `board_link=matching-observations`，再检查差异和缺件。旧版单独持有的同版回执和原文仍可按下文复核。不要跨版本拼接。
+
+### 单文件核对
+
+只下载同一提交的 [eda-online-check.mjs](../../../distributions/eda-online-check.mjs) 到 D 盘，已有 Node.js 22 以上版本即可用。这个本地工具只处理标准输入，不接管编辑器。仅查看摘要或复核已有输入无需安装扩展。以下用无配置 PowerShell 校验文件，再由 Node 直接读入原始字节，避免文本管道改变编码。
+
+```powershell
+$file = 'D:\eda-online-check.mjs'
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '2bf6aea16900b6c9b23b8d3fb4d437a1d5249c995f17c95a3135563b4b8a12a1') { throw '核对器与本版不符' }
+cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
+if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
+```
+
+摘要要求两行原文和双方板页归属观察一致。先查 page_only_components 和 board_only_components，再分别查 schematic 和 pcb 中相对各自网表的缺件。matched_units、matched_pins、without_pad、multiple_pads 和 extra_pads 只统计两侧已匹配器件。membership 独立统计两份网表的 UID 与位号交集。动态分类只列实际出现的类别。unknown、未运行与空串分别保留。退出 0 仍可能有差异。需要逐项位置时去掉 `--summary`，其他命令也可将开发版脚本路径替换成单文件。不要通过删除摘要选项绕过输入失败。
+
+开发者可在加载项目环境后用 `npm --prefix adapters/jlceda test` 核验编译与发行字节。仅在发行路径不存在时运行 `node adapters/jlceda/build-online-check.mjs` 生成单文件，已有文件会拒绝覆盖。更新后同步核对 SHA-256。
 
 ## 离线复核引脚、焊盘与关联库对象
 

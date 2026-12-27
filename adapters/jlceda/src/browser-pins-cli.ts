@@ -1,7 +1,7 @@
 /** Offline validation only. A pasted payload has no trusted host identity. */
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {parseStrictJson} from './probe.js';
+import {parseStrictJson} from './strict-json.js';
 import {projectReceipt,id,padsCandidate,field,supportsNestedDevice} from './browser-pins.js';
 import {parseEnetV2Document,type EnetV2Component} from './enet-v2.js';
 
@@ -284,6 +284,45 @@ function comparePageBoard(input:Record<string,unknown>,strict:boolean){
     design_wide_coverage:'unverified',unit_coverage:'unverified',physical_mapping:'not-run',engineering_verified:false};
 }
 
+// Count observations only. Never derive approval from zero differences.
+function summarize(result:NonNullable<ReturnType<typeof comparePageBoard>>){
+  const {matched,page_only,board_only,page_comparison:sch,board_comparison:pcb,...scope}=result;
+  if(!sch || !('logical' in sch) || !pcb || !('items' in pcb) || !scope.board_link)throw Error();
+  const units=matched.flatMap(m=>m.units),pins=units.flatMap(u=>u.pins);
+  const groups=sch.logical.flatMap(c=>c.comparison?[c.comparison]:[]);
+  const page=groups.flatMap(c=>c.units);
+  const board=pcb.items.flatMap(({comparison})=>{
+    if(!comparison)return [];
+    if(!('pad_indices' in comparison))throw Error();
+    return [comparison];
+  });
+  const count=(values:string[])=>{
+    const counts:Record<string,number>={};
+    for(const key of values)counts[key]=(counts[key]??0)+1;
+    return counts;
+  };
+  const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
+  return {...scope,kind:'page-board-summary',matched_components:matched.length,
+    page_only_components:page_only.length,board_only_components:board_only.length,
+    matched_units:units.length,matched_unit_bindings:{device:count(units.map(u=>u.device)),
+      footprint:count(units.map(u=>u.footprint))},
+    matched_pins:pins.length,enet_nets:count(pins.map(p=>p.enet_nets)),
+    without_pad:pins.filter(p=>!p.pad_indices.length).length,multiple_pads:pins.filter(p=>p.pad_indices.length>1).length,
+    extra_pads:sum(matched.map(m=>m.extra_pad_indices.length)),
+    marked_with_named_pad:count(pins.map(p=>p.marked_with_named_pad===null?'unknown':String(p.marked_with_named_pad))),
+    schematic:{sha256:sch.source_sha256,missing_in_enet:sch.missing_in_enet,enet_only:sch.enet_not_observed_on_page,
+      enet_numbers_missing_on_page:sum(groups.map(g=>g.enet_numbers_missing_on_page)),
+      pins_missing_in_enet:sum(page.map(u=>u.pin_indices.missing.length)),
+      matching_names:sum(page.map(u=>u.matching_names)),different_names:sum(page.map(u=>u.different_names)),
+      marked_with_named_net:sum(page.map(u=>u.marked_with_named_net)),
+      device:count(page.map(u=>u.bindings.device)),symbol:count(page.map(u=>u.bindings.symbol)),
+      footprint:count(page.map(u=>u.bindings.footprint))},
+    pcb:{sha256:pcb.source_sha256,missing_in_enet:pcb.missing_in_enet,enet_only:pcb.missing_in_board,
+      enet_numbers_missing_on_board:sum(board.map(c=>c.enet_numbers_missing_in_selection)),
+      device:count(board.map(c=>c.bindings.device)),footprint:count(board.map(c=>c.bindings.footprint)),
+      pads:count(board.flatMap(c=>Object.entries(c.pad_indices).flatMap(([key,indices])=>indices.map(()=>key))))}};
+}
+
 function envelopeOf(input:unknown){
   if(!input||typeof input!=='object'||!isDeepStrictEqual(Object.keys(input).sort(),['enet','receipt']))throw Error();
   return input as {receipt:unknown;enet:unknown};
@@ -299,12 +338,13 @@ function twoLines(text:string){
 
 async function main(){
   const lines=process.argv[2]==='--require-page-board-lines';
+  const summaryOnly=lines && process.argv[3]==='--summary';
   const both=lines||process.argv[2]==='--require-page-board-enets';
   const joint=both || process.argv[2]==='--compare-page-board';
   const strict=process.argv[2]==='--require-pcb-enet';
   const schematic=process.argv[2]==='--require-sch-enet';
   const paired=strict || schematic || process.argv[2]==='--compare-enet';
-  if(process.argv.length!==((paired||joint)?3:2)) throw Error();
+  if(process.argv.length!==(summaryOnly?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
   let size=0;
   for await(const chunk of process.stdin){
@@ -316,7 +356,7 @@ async function main(){
   const input=lines?twoLines(text):parseStrictJson(text);
   if(joint){
     const result=comparePageBoard(input as Record<string,unknown>,both);
-    if(result)console.log(JSON.stringify(result));
+    if(result)console.log(JSON.stringify(summaryOnly?summarize(result):result));
     return;
   }
   const envelope=paired?envelopeOf(input):null;

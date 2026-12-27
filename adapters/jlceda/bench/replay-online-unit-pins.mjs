@@ -70,8 +70,10 @@ const left=await dialog(false),right=await dialog(true);
 const observed=JSON.parse(left).receipt.items.map(item=>item.component);
 assert.deepEqual(observed.filter(c=>c.designator==='U1').map(c=>c.pins.length).sort((a,b)=>a-b),[4,4,12,29]);
 assert.equal(observed.flatMap(c=>c.pins).filter(p=>p.no_connected===true).length,3);
-const check=(a,b)=>spawnSync(process.execPath,[fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url)),
-  '--require-page-board-lines'],{input:a+'\n'+b,encoding:'utf8',windowsHide:true});
+const portable=fileURLToPath(new URL('distributions/eda-online-check.mjs',root));
+const standard=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
+const check=(a,b,cli=standard,...args)=>spawnSync(process.execPath,[cli,'--require-page-board-lines',...args],
+  {input:a+'\n'+b,encoding:'utf8',windowsHide:true});
 const result=check(left,right);
 assert.equal(result.status,0);
 const r=JSON.parse(result.stdout);
@@ -103,8 +105,35 @@ for(const [a,b] of [[right,left],[left,right.slice(0,-1)],[left,JSON.stringify({
   assert.equal(failure.status,1);
   assert.equal(failure.stdout,'');
   assert.equal(JSON.parse(failure.stderr).state,'rejected');
+  for(const args of [[],['--summary']]){
+    const rejected=check(a,b,portable,...args);
+    assert.deepEqual([rejected.status,rejected.stdout,rejected.stderr],[1,'',failure.stderr]);
+  }
+}
+const digest=text=>createHash('sha256').update(text).digest('hex');
+assert.equal(digest(result.stdout),'886389f1eb90fef72dfb771c9775c2f0d34d4a242b873d8413f446dc0ef750ee');
+const compact=check(left,right,portable,'--summary');
+assert.equal(compact.status,0);
+const brief=JSON.parse(compact.stdout);
+assert.deepEqual([brief.matched_components,brief.matched_units,brief.matched_pins,brief.multiple_pads,
+  brief.schematic.matching_names,brief.pcb.pads.same_named,brief.pcb.pads.both_empty],[35,38,173,2,173,172,3]);
+assert.deepEqual(brief.membership,r.membership);
+const times=[[],[],[]];
+for(let i=0;i<12;i++){
+  for(let j=0;j<3;j++){
+    const k=(i+j)%3;
+    const start=performance.now();
+    const actual=check(left,right,k?portable:standard,...(k===2?['--summary']:[]));
+    const elapsed=performance.now()-start;
+    assert.equal(actual.status,0);
+    assert.ok(actual.stdout===(k===2?compact:result).stdout && actual.stderr==='');
+    if(i)times[k].push(elapsed);
+  }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
+  portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
+  bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
+  process_ms:{order:['standard','portable','portable-summary'],node:process.version,samples:times},
   simulated_tree:true,online_host_tested:false,engineering_verified:false,physical_mapping:r.physical_mapping,
   common_revision:r.common_revision,line_bytes:[Buffer.byteLength(left),Buffer.byteLength(right)],
   cli_sha256:createHash('sha256').update(result.stdout).digest('hex'),matched:r.matched.length,units:matched.length,
