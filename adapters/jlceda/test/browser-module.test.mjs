@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {header} from '../build/browser-pins.js';
 
 const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
+const release=fileURLToPath(new URL('../../../distributions/eda-online-check.mjs',import.meta.url));
 const project_id='PrivateProject',internal='PrivateInternal',boundary='PrivateBoundary',name='PrivatePin';
 const bindings={device:null,footprint:null};
 const id=label=>'Private'+label;
@@ -46,8 +47,8 @@ function run(data=fixture(),args=['U1','H2'],status=0){
   return invoke(pairLines(data).join('\n'),['--module',...args],status);
 }
 
-function invoke(input,args,status){
-  const r=spawnSync(process.execPath,[cli,'--require-page-board-lines',...args],
+function invoke(input,args,status,entry=cli){
+  const r=spawnSync(process.execPath,[entry,'--require-page-board-lines',...args],
     {input,encoding:'utf8',windowsHide:true,timeout:5000});
   assert.equal(r.status,status,r.stderr);
   assert.doesNotMatch(r.stdout+r.stderr,/Private|U1|H2|X3/);
@@ -77,6 +78,55 @@ function referenceCase(){
   return {lines,ref};
 }
 const referenceArgs=sha=>['--module-reference',sha,'U1','H2'];
+
+function jointCase(){
+  const {lines,ref}=referenceCase();
+  const profile={boards:{b:{uuid:'b',title:'PrivateBoard'}},schematics:{sch:{uuid:'sch',name:'A',board:'b'}},
+    sheets:{pg:{uuid:'pg',title:'P1',schematic_uuid:'sch'}},pcbs:{pcb:{uuid:'pcb',title:'Layout',board:'b'}},
+    panels:{},blockSymbols:{}};
+  const manifest=()=>'\uFEFF'+JSON.stringify({format:'folder',profile},null,2).replaceAll('\n','\r\n')+'\r\n';
+  const raw=manifest(),line=JSON.stringify(ref);
+  const input=(r=line,m=raw)=>[...lines,r,m].join('\r\n');
+  const args=(r=line,m=raw)=>['--manifest',digest(m),...referenceArgs(digest(r))];
+  return {lines,ref,profile,manifest,raw,line,input,args};
+}
+
+test('joint check preserves the module report and independently pins the multiline manifest in both CLIs',()=>{
+  const {lines,line,raw,input,args}=jointCase();
+  const baseline=invoke([...lines,line].join('\n'),referenceArgs(digest(line)),0);
+  const expected={...baseline,manifest:{sha256:digest(raw),state:'matching-declarations',board_pages:1,other_pages:0,
+    simulations:0,unassigned_pcbs:0,board_id_observed:false,source_files_checked:false,producer_authenticated:false}};
+  assert.deepEqual(invoke(input(),args(),0),expected);
+  assert.deepEqual(invoke([...lines,line,raw].join('\n'),args(),0,release),expected);
+});
+
+test('joint check rejects shared page omissions and substituted module observations even when rehashed',()=>{
+  const {ref,profile,manifest,input,args}=jointCase();
+  profile.sheets.pg2={uuid:'pg2',title:'P2',schematic_uuid:'sch'};
+  const extra=manifest();
+  invoke(input(undefined,extra),args(undefined,extra),1,release);
+  ref.units[0].pins[0].name='PrivateOther';
+  const other=JSON.stringify(ref);
+  invoke(input(other),args(other),1);
+});
+
+test('joint check rejects either stale digest, missing sections and duplicated flags without fallback',()=>{
+  const {lines,line,raw,input,args}=jointCase();
+  invoke(input(),args(line+'\r\n'),1);
+  invoke(input(),args(line,raw.trimEnd()),1,release);
+  invoke([...lines,raw].join('\n'),args(),1);
+  invoke([...lines,line].join('\n'),args(),1);
+  for(const option of [args().slice(0,2),args().slice(2,4)])invoke(input(),[...args().slice(0,2),...option,...args().slice(2)],1);
+});
+
+test('joint check enforces each 1 MiB byte limit independently of total input size',()=>{
+  const {lines,line,raw,input,args}=jointCase();
+  const fill=s=>s+' '.repeat(1024*1024-Buffer.byteLength(s));
+  const full=fill(line),manifest=fill(raw);
+  invoke([...lines.map(fill),full,manifest].join('\r\n'),args(full,manifest),0);
+  invoke(input(full+' '),args(full+' '),1);
+  invoke(input(line,manifest+' '),args(line,manifest+' '),1);
+});
 
 test('module reference matches reordered units, pins, boards and pads without promoting the candidate',()=>{
   const {lines,ref}=referenceCase();

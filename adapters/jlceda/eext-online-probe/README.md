@@ -131,7 +131,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'e974955148dc2c4903cd1a627230aa2368dd574ba2197d9cadaae4d4b237cb91') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '8755f13840e8127bb8e7de1a2945c2ae276390a55b86a95b892ad4e51e07c2ed') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -187,6 +187,20 @@ if ($LASTEXITCODE) { throw '来源与观察不符或输入无效，停止核对'
 拥有完整私有材料的开发者可在 D 盘仓库根加载项目环境并构建后，运行 `node adapters/jlceda/bench/replay-online-unit-pins.mjs --reference`。它调用 [来源回放](../bench/replay-source-closure.mjs) 的 `--module-reference` 分支，从冻结的来源定位与桌面观测生成第三行，仅在内存中传递。单独调用该分支会向标准输出写私有内容。它仅支持已复核的 RA6E2 输入，模拟浏览器也使用这次桌面采样。
 
 `reference.state=matching-observations` 只表示上述字段相符。摘要不能认证提供者，仍须独立证明期望单元集、物理映射和修订。无私有输入时只查 GitHub 上的 M4.1-N2-MODULE-REFERENCE 记录。
+
+### 同时核对清单和单元
+
+两份基准都齐全时优先用此模式。先按上文核验单文件，再在无配置 PowerShell 7.4 以上运行。输入依次为原理图回执、PCB 回执、单元基准各一行，随后是原始清单。第三行摘要不含换行，清单摘要包含其自身全部字节。每段各限 1 MiB。示例摘要仅适用于 RA6E2 封存样本。
+
+```powershell
+$expected = 'a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a'
+$sha = 'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a'
+node -e "const fs=require('node:fs'),p=fs.readFileSync(process.argv[1]);process.stdout.write(p);if(p.at(-1)!==10)process.stdout.write('\n');process.stdout.write(fs.readFileSync(process.argv[2]))" 'D:\private\three-lines.jsonl' 'D:\private\source.eprj3' |
+  node $file --require-page-board-lines --manifest $expected --module-reference $sha U1 H2
+if ($LASTEXITCODE) { throw '联合核对失败，保留输入并停止' }
+```
+
+同一对回执仅解析一次。结果保留逐单元报告并附加 `manifest`，同时查看 `matching-declarations` 和 `matching-observations`。如需整页统计可另取摘要。失败时不要拆成单项宣称通过。两项相符仍不证明来源独立、共同修订或物理脚焊盘映射。仅查记录时在 GitHub 搜索 `M4.1-N2-MANIFEST-REFERENCE`。
 
 ## 离线复核引脚、焊盘与关联库对象
 

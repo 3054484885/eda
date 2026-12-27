@@ -1516,9 +1516,11 @@ async function main() {
     const lines = process.argv[2] === '--require-page-board-lines';
     const summaryOnly = lines && process.argv[3] === '--summary';
     const manifest = lines && process.argv[3] === '--manifest';
-    const reference = lines && process.argv[3] === '--module-reference';
+    const refIndex = manifest ? 5 : 3;
+    const reference = lines && process.argv[refIndex] === '--module-reference';
+    const lineCount = reference ? 3 : 2;
     const moduleOnly = reference || (lines && process.argv[3] === '--module');
-    const labels = process.argv.slice(reference ? 5 : 4);
+    const labels = process.argv.slice(reference ? refIndex + 2 : 4);
     const both = lines || process.argv[2] === '--require-page-board-enets';
     const joint = both || process.argv[2] === '--compare-page-board';
     const strict = process.argv[2] === '--require-pcb-enet';
@@ -1530,7 +1532,7 @@ async function main() {
     let size = 0;
     for await (const chunk of process.stdin) {
         size += chunk.length;
-        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 : lines ? (reference || manifest ? 3 * 1024 * 1024 + 9 : 2 * 1024 * 1024 + 7) : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
+        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 : lines ? (lineCount + Number(manifest)) * 1024 * 1024 + 3 + 2 * lineCount : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
             throw Error();
         chunks.push(chunk);
     }
@@ -1551,8 +1553,16 @@ async function main() {
             ...(pinsRequested ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report));
         return;
     }
-    const end = manifest ? text.indexOf('\n', text.indexOf('\n') + 1) + 1 : text.length;
-    const rows = lines ? receiptLines(text.slice(0, end), reference ? 3 : 2) : null;
+    let end = text.length;
+    if (manifest) {
+        end = 0;
+        for (let i = 0; i < lineCount; i++) {
+            end = text.indexOf('\n', end) + 1;
+            if (!end)
+                throw Error();
+        }
+    }
+    const rows = lines ? receiptLines(text.slice(0, end), lineCount) : null;
     const input = rows ? rows.pair : (0, strict_json_js_1.parseStrictJson)(text);
     if (joint) {
         const pair = comparePageBoard(input, both);
@@ -1561,15 +1571,14 @@ async function main() {
             console.error(JSON.stringify(pair.rejected));
             return;
         }
-        if (manifest) {
-            console.log(JSON.stringify({ ...(0, browser_compare_js_1.summarize)(pair.result), manifest: checkManifest(pair, text.slice(end), process.argv[4]) }));
-        }
-        else if (moduleOnly) {
+        const evidence = manifest ? { manifest: checkManifest(pair, text.slice(end), process.argv[4]) } : {};
+        if (moduleOnly) {
             const report = moduleReport(pair, labels);
-            console.log(JSON.stringify(reference ? checkReference(pair, report, rows.reference, process.argv[4]) : report));
+            const result = reference ? checkReference(pair, report, rows.reference, process.argv[refIndex + 1]) : report;
+            console.log(JSON.stringify({ ...result, ...evidence }));
         }
         else
-            console.log(JSON.stringify(summaryOnly ? (0, browser_compare_js_1.summarize)(pair.result) : pair.result));
+            console.log(JSON.stringify(summaryOnly || manifest ? { ...(0, browser_compare_js_1.summarize)(pair.result), ...evidence } : pair.result));
         return;
     }
     const envelope = paired ? envelopeOf(input) : null;

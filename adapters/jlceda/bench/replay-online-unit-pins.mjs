@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+import {isDeepStrictEqual} from 'node:util';
 import {runInNewContext} from 'node:vm';
 import {fileURLToPath} from 'node:url';
 
@@ -122,12 +123,18 @@ const portable=fileURLToPath(new URL('distributions/eda-online-check.mjs',root))
 const standard=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
 const check=(a,b,cli=standard,...args)=>spawnSync(process.execPath,[cli,'--require-page-board-lines',...args],
   {input:a+'\n'+b,encoding:'utf8',windowsHide:true});
+const manifest_sha256='a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a';
+const readManifest=()=>frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256);
+function addOtherPage(line,profile){
+  const envelope=JSON.parse(line);
+  envelope.receipt.board_link.page_ids=Object.keys(profile.sheets).sort();
+  return JSON.stringify(envelope);
+}
 async function replayScope(){
   // Hold all PCB2 content constant, including both ENETs. Only the observed tree and tab vary.
-  const manifest_sha256='a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a';
-  const raw=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256);
+  const raw=readManifest();
   const {profile}=JSON.parse(raw);
-  const portable_sha256='e974955148dc2c4903cd1a627230aa2368dd574ba2197d9cadaae4d4b237cb91';
+  const portable_sha256='8755f13840e8127bb8e7de1a2945c2ae276390a55b86a95b892ad4e51e07c2ed';
   frozen('distributions/eda-online-check.mjs',portable_sha256);
   const pcbs=Object.values(profile.pcbs).map(p=>({...pcb,uuid:p.uuid,title:p.title,
     parentBoardName:p.board?profile.boards[p.board].title:''}));
@@ -163,11 +170,7 @@ async function replayScope(){
       assert.deepEqual([manifest.sha256,manifest.board_pages,manifest.other_pages,manifest.simulations,
         manifest.unassigned_pcbs,manifest.board_id_observed],[manifest_sha256,1,1,2,2,true]);
       // Both receipts see the same wrong extra page. The pair alone cannot detect the mistake.
-      const wrong=line=>{
-        const envelope=JSON.parse(line);
-        envelope.receipt.board_link.page_ids=Object.keys(profile.sheets).sort();
-        return JSON.stringify(envelope);
-      };
+      const wrong=line=>addOtherPage(line,profile);
       assert.equal(check(wrong(a),wrong(b),portable,'--summary').status,0);
       const rejected=check(wrong(a),wrong(b)+'\n'+raw,portable,'--manifest',manifest_sha256);
       assert.deepEqual([rejected.status,rejected.stdout,JSON.parse(rejected.stderr).state],[1,'','rejected']);
@@ -384,8 +387,8 @@ if(withReference){
   const verified=run(left,line);
   assert.equal(verified.status,0);
   assert.ok(verified.stdout===run(left,line,standard).stdout);
-  assert.deepEqual(JSON.parse(verified.stdout),{...report,
-    reference:{sha256,state:'matching-observations',producer_authenticated:false}});
+  assert.ok(isDeepStrictEqual(JSON.parse(verified.stdout),{...report,
+    reference:{sha256,state:'matching-observations',producer_authenticated:false}}));
   // The union of pin numbers, both netlists, totals and per-unit sizes are unchanged.
   const wrong=JSON.parse(left);
   const [a,b]=wrong.receipt.items.map(i=>i.component).filter(c=>c.designator==='U1' && c.pins.length===4);
@@ -394,10 +397,38 @@ if(withReference){
   const baseline=check(swapped,right,portable,'--module','U1','H2');
   assert.equal(baseline.status,0);
   assert.deepEqual(JSON.parse(baseline.stdout).summary,s);
-  for(const failure of [run(swapped,line),run(left,line+' ')]){
-    assert.deepEqual([failure.status,failure.stdout,JSON.parse(failure.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+  const manifestBytes=readManifest(),{profile}=JSON.parse(manifestBytes);
+  const extraPage=addOtherPage(left,profile),extraBoard=addOtherPage(right,profile);
+  // The module reference omits page membership. Only the pinned manifest rejects this pair.
+  assert.equal(check(extraPage,extraBoard+'\n'+line,portable,'--module-reference',sha256,'U1','H2').status,0);
+  const joint=(pageLine,boardLine,cli)=>check(pageLine,boardLine+'\n'+line+'\n'+manifestBytes,cli,
+    '--manifest',manifest_sha256,'--module-reference',sha256,'U1','H2');
+  const combined=joint(left,right,portable),dev=joint(left,right,standard);
+  assert.ok([combined,dev].every(out=>out.status===0 && out.stderr==='') && combined.stdout===dev.stdout);
+  const {manifest,...module}=JSON.parse(combined.stdout);
+  assert.ok(isDeepStrictEqual(module,JSON.parse(verified.stdout)));
+  assert.ok(isDeepStrictEqual(manifest,{sha256:manifest_sha256,state:'matching-declarations',board_pages:1,
+    other_pages:1,simulations:2,unassigned_pcbs:2,board_id_observed:false,source_files_checked:false,producer_authenticated:false}));
+  for(const failure of [run(swapped,line),run(left,line+' '),
+    ...[standard,portable].flatMap(cli=>[joint(extraPage,extraBoard,cli),joint(swapped,right,cli)])]){
+    assert.ok(failure.status===1 && failure.stdout==='' &&
+      isDeepStrictEqual(JSON.parse(failure.stderr),{state:'rejected',engineering_verified:false}));
+  }
+  // Compare process costs for the two checks. Separate mode also emits a page/board summary.
+  const separate=()=>[check(left,right+'\n'+manifestBytes,portable,'--manifest',manifest_sha256),run(left,line)];
+  const together=()=>[joint(left,right,portable)];
+  const expected=[separate(),[combined]],process_ms={separate:[],together:[]};
+  assert.ok(isDeepStrictEqual(JSON.parse(expected[0][0].stdout).manifest,manifest));
+  for(let i=0;i<12;i++){
+    for(const k of [i%2,1-i%2]){
+      const start=performance.now(),results=k?together():separate(),elapsed=performance.now()-start;
+      assert.ok(results.every((out,j)=>out.status===0 && out.stderr==='' && out.stdout===expected[k][j].stdout));
+      if(i)(k?process_ms.together:process_ms.separate).push(elapsed);
+    }
   }
   reference_check={sha256,bytes:Buffer.byteLength(line),stdout_sha256:digest(verified.stdout),
+    joint:{manifest_sha256,stdout_sha256:digest(combined.stdout),bytes:Buffer.byteLength(combined.stdout),
+      extra_page_rejected:true,swapped_units_rejected:true,process_ms},
     swapped_units_rejected:true,changed_bytes_rejected:true,independent_capture:false};
 }
 // One warm-up + eleven rounds per menu. Reuse the tabs, rotate order, exclude test assertions.
