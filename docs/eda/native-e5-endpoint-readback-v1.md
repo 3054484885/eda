@@ -605,6 +605,24 @@ $census.reports | ForEach-Object { $_.summary }
 
 性能复核使用第一页标记导出。在同一 Node 进程中预读工程和 ENET，比较三页逐页调用 projectWithExportGraph 与一次 projectPagesWithExportGraph。按页还原图和投影，先深比较相等，再预热 5 对，交替先后顺序测量 32 对。计时不含文件读取、宿主操作或归属统计。
 
+## 按网络标识查脚与线段
+
+沿用原生 E5 的 D 盘目录和构建步骤。只在本机读取完整报告。
+
+```powershell
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run --label-contacts
+if ($LASTEXITCODE -ne 0) { throw '网络标识或来源核对失败' }
+$r = $json | ConvertFrom-Json
+$r.label_summary
+$r.label_wires | Where-Object { $_.labels.Count -gt 1 }
+```
+
+`symbol_pages` 按文件、页 UUID 和板分开。按实例的 Symbol、同文件唯一 SYMBOL/META 数字 docType 和匹配 PART 识别普通元件 2、复用块 17、网络标识 18、网络端口 19、图纸 20、无电气符号 21、短接 22。只有实例未声明 Symbol 才允许采用同文件唯一 DEVICE/META 的 Symbol 候选。保留实例原始 claims。仅当器件指向同一符号时单列器件名和全局名。PIN.display 与 NET 属性的 valueVisible 独立。
+
+活动页按 `label_wires[].id` 查同页 `pages[].wires`。用 labels 和 endpoints 的 id 精确查 `pins[].pin.id`，回读 component_source、pin_source、contacts 的 hits、exported 的 pointer 和 net。一个标识触及同组两段只比较一次。两个标识共享一组时分别列出，统计普通脚需按脚 id 去重。多组命中、未知值或未匹配导出保留 unknown。无接触的脚仍在 pins，未定位的导出另见 unresolved_export_pins。没有按文字或位号跨组补端点。
+
+仅对活动页回放严格坐标与器件画布候选。未套用取整对照，未推断模板继承、层次路径、导通和物理映射。找不到 17 或 19 不能排除层次网络。完整 JSON 含私有定位，跨机交接只查 GitHub 脱敏统计。
+
 ## 复核五处封装声明
 
 沿用上述原生 E5 运行目录和构建步骤。每次只读一份回执。完整报告包含工程信息，只在本机查看。

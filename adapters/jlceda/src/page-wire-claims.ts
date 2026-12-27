@@ -74,16 +74,13 @@ export function observePageWireClaims(...args:Parameters<typeof observeEnetPages
     design_wide_coverage:'unverified',revision_authority:'unknown',connectivity:'not-inferred'};
 }
 
-type TracePin=ReturnType<typeof joinWireTrace>['pins'][number];
+export type TracePin=ReturnType<typeof joinWireTrace>['pins'][number];
 // Only in-process observations from the same native capture. Never infer a name from the wire ID.
-export function compareUnnamedWires(report:ReturnType<typeof observePageWireClaims>,direct:TracePin[],relative:TracePin[]){
+export function validatedWirePins(report:ReturnType<typeof observePageWireClaims>,direct:TracePin[],relative:TracePin[]){
   const page=report.pages.find(p=>p.uuid===report.active_page)!;
   const wires=new Map(page.wires.map(w=>[w.id,w]));
-  const unnamed=page.wires.filter(w=>w.state==='missing'||w.state==='empty');
-  const ids=new Set(unnamed.map(w=>w.id));
   const members=new Map(page.wires.flatMap(w=>w.lines.map(l=>[l.id,{group:w.id,line:l.line}] as const)));
-  const nets=new Map(report.nets.map(n=>[n.name,n]));
-  const contacts=new Map<string,Array<{pin:TracePin;basis:string}>>();
+  const result:Array<{pin:TracePin;basis:string}>=[];
   const seen=new Set<string>(),pointers=new Set<string>();
   for(const [basis,pins] of [['direct',direct],['device-canvas-relative',relative]] as const){
     for(const pin of pins){
@@ -101,12 +98,20 @@ export function compareUnnamedWires(report:ReturnType<typeof observePageWireClai
             line.document_uuid!==page.uuid||line.path!==page.path||line.sha256!==page.sha256)
             throw Error('Wire line source mismatch');
         }
-        if(!ids.has(group))continue;
-        const rows=contacts.get(group)??[];
-        rows.push({pin,basis});
-        contacts.set(group,rows);
       }
+      result.push({pin,basis});
     }
+  }
+  return result;
+}
+
+export function compareUnnamedWires(report:ReturnType<typeof observePageWireClaims>,direct:TracePin[],relative:TracePin[]){
+  const page=report.pages.find(p=>p.uuid===report.active_page)!;
+  const unnamed=page.wires.filter(w=>w.state==='missing'||w.state==='empty');
+  const nets=new Map(report.nets.map(n=>[n.name,n]));
+  const contacts=new Map(unnamed.map(w=>[w.id,[] as ReturnType<typeof validatedWirePins>]));
+  for(const row of validatedWirePins(report,direct,relative)){
+    for(const {group} of row.pin.contacts)contacts.get(group)?.push(row);
   }
   return unnamed.map(w=>{
     const hits=contacts.get(w.id)??[],name=hits[0]?.pin.exported?.net;

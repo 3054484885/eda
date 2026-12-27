@@ -117,6 +117,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 遇到隐藏网名、无标注导线或空 NET，按[区分隐藏文字与无网名导线](../../../docs/eda/native-e5-endpoint-readback-v1.md#区分隐藏文字与无网名导线)运行 `--wire-claims`。分开记录每页文字、活动页端点候选、严格未支持坐标和取整对照，禁止按图元编号补网名。LIMENGPC 无原件时在 GitHub 查询 `M4.1-N1-WIRE-CLAIMS`。
 
+核对网络标识时按[按网络标识查脚与线段](../../../docs/eda/native-e5-endpoint-readback-v1.md#按网络标识查脚与线段)运行 `--label-contacts`。从活动页脚和同组线段定位，分列实例、Device 和导出网名。同名不能补脚，模板值不能补实例。GitHub 查询 `M4.1-N1-LABEL-CONTACT` 和 `M4.1-N3-LABEL-REVIEW`。
+
 核对 U1/H2 逐脚交叉选择时，有封存原件可[联合回放历史选脚](../../../docs/development/scoped-pcb-pin-selection.md#联合回放历史选脚)。报告控制、缺脚、同网互换和工程 ID 差异。网名来自其他声明，选择动作只返回图元。LIMENGPC 仅查结果时在 GitHub 搜索 `M4.1-N1-SWEEP-LINK`，无需下载私有工程。
 
 核对 RA6E2 排针时，LIMENGPC 和其他代理只查结果可直接在 GitHub 搜索 `M4.1-N1-HEADER-ORDER`。具备两份原始封存时，在 D 盘开发树的无配置 PowerShell 运行以下命令。输出包含工程标识、网名和图元信息，仅限本地查看。

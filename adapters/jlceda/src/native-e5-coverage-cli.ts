@@ -14,7 +14,7 @@ async function main() {
     console.log(JSON.stringify(await observeNativeE5FootprintClaims(run,parseStrictJson(extra[1]),extra[0]==='--selected-claims'?'selected':'boundary')));
     return;
   }
-  const options=['--conflicts','--wire-trace','--wire-claims','--canvas-comparison','--layouts','--layout-channels','--project-tree','--archive-tree','--archive-geometry','--archive-design','--page-census','--footprint-claims'];
+  const options=['--conflicts','--wire-trace','--wire-claims','--label-contacts','--canvas-comparison','--layouts','--layout-channels','--project-tree','--archive-tree','--archive-geometry','--archive-design','--page-census','--footprint-claims'];
   if(!run||extra.length>1||(extra.length===1&&!options.includes(extra[0]!)))
     throw Error('Expected one canonical native D: run root and optional '+options.join(' or ')+' or --paired-run|--binding-declarations|--binding-names <D: paired root> or --boundary-claims|--selected-claims <JSON primitive IDs>');
   if(extra[0]?.startsWith('--archive-')){
@@ -37,8 +37,9 @@ async function main() {
     console.log(JSON.stringify(await observeNativeE5ProjectTree(run)));
     return;
   }
-  if(extra[0]==='--wire-trace'||extra[0]==='--canvas-comparison'||extra[0]==='--wire-claims'){
-    console.log(JSON.stringify(await observeNativeE5WireTrace(run,extra[0]==='--wire-claims'?'claims':extra[0]==='--canvas-comparison')));
+  if(extra[0]&&['--wire-trace','--canvas-comparison','--wire-claims','--label-contacts'].includes(extra[0])){
+    const mode=extra[0]==='--label-contacts'?'labels':extra[0]==='--wire-claims'?'claims':extra[0]==='--canvas-comparison';
+    console.log(JSON.stringify(await observeNativeE5WireTrace(run,mode)));
     return;
   }
   const report=await observeNativeE5Coverage(run);
