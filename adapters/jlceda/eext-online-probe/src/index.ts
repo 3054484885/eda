@@ -162,7 +162,7 @@ function snapshotLinks(info:Record<string,unknown>,project:string) {
   }
   return links;
 }
-async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
+async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void) {
   const digest=mode==='digest';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
   try {
@@ -261,6 +261,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode) {
           if(!hash)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
           if(performance.now()>=deadline)return stop('timeout');
+          capture?.(raw);
           if(a.state==='page' && first.document_type===1)
             return {...shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash),board_link:observed};
           if(a.state==='board-candidate')
@@ -315,26 +316,36 @@ export const probeOnlineContext=()=>menu('context');
 export const probeOnlineDigest=()=>menu('digest');
 export const probeOnlinePairedPage=()=>menu('page');
 export const probeOnlinePairedBoard=()=>menu('paired');
+export const probeOnlinePrivatePage=()=>menu('page',true);
+export const probeOnlinePrivateBoard=()=>menu('paired',true);
 export const probeOnlineBoard=()=>menu('board');
 export const probeOnlinePads=()=>menu('pads');
 export const probeOnlinePins=()=>menu('pins');
 export const probeOnlineBindings=()=>menu('bindings');
-async function menu(mode:Mode) {
+async function menu(mode:Mode, includeEnet=false) {
   if (active) return stop('busy');
   active = true;
   try {
     const host = typeof eda === 'undefined' ? undefined : eda;
-    let result = await observe(host,timeoutFor(mode),mode);
-    // Local handoff. The receipt never contains raw host objects or exception text.
-    let message=JSON.stringify(result, null, batch(mode)?0:2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
+    if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
+    let enet:string|undefined;
+    let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined);
+    // Only the explicit local dialog gets the original. Never return it to the caller.
+    const payload=enet!==undefined && (result.state==='page-candidate'||result.state==='board-candidate')
+      ? {receipt:result,enet} : result;
+    let message=JSON.stringify(payload, null, batch(mode)?0:2).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')
+      .replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
     if(result.state==='board-candidate'||result.state==='page-candidate'){
       try {
         if(new Blob([message]).size>1024*1024) result=stop('invalid-export');
       } catch { result=stop('host-error'); }
       if(result.state==='incomplete') message=JSON.stringify(result);
     }
-    try { host?.sys_Dialog?.showInformationMessage?.(message, 'AI 在线上下文'); }
-    catch { /* The returned receipt remains available if the dialog fails. */ }
+    try {
+      if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function' && result.state!=='incomplete')
+        return stop('api-unavailable');
+      host?.sys_Dialog?.showInformationMessage?.(message, includeEnet?'含私有网表 · 仅供本地核对':'AI 在线上下文');
+    } catch { if(includeEnet)return stop('host-error'); }
     return result;
   } finally { active = false; }
 }

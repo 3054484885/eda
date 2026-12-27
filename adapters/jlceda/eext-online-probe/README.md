@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.10.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 8906 字节，SHA-256 为 `61296d86e3ba58f166e13dfdbee9893efb2e130b46a6c1de31a7dde70d6b8ce4`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.11.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 9217 字节，SHA-256 为 `e714a8376567e945f84a80fac1b27f8c4551b693c35c76c382fe113adb2d00c2`。
 
 1. 「核对当前工程与图页」只读取两组身份并分别报告读取工程、保存文件两个接口的可见性。兼容字段 project_export 仍表示两个接口同时可见。
 2. 「读取工程摘要（仅内存）」调用一次 getProjectFile 请求 EPRO2，可能需要下载工程权限。仅对 1 字节至 16 MiB 的 Blob 计算 SHA-256。无需 saveFile，不下载、不转发工程、不修改设计。原理图、项目、标签或浏览器身份变化时丢弃结果。30 秒截止只限制等待，不能取消已发出的宿主请求。对话框中的 digest-candidate 仅表示返回字节的摘要，没有解析文件内容。
@@ -17,7 +17,7 @@
 
 从 0.10.0 起，PCB 单选、批量与带摘要批量均可读取 Device 的两种编号格式。字符串沿用原结构。若 `getState_Component()` 返回的 uuid 是描述对象，仅取其自身的 uuid 字符串，并在 `bindings.device` 增加 `uuid_path="uuid.uuid"`。只保留外层显示名。原理图和 PCB 封装不接受嵌套编号。两次采样的路径不同也会拒绝。此兼容处理源于[桌面隔离副本观察](../../../docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.md)，真实在线版返回类型待核实。
 
-0.10.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
+0.10.0 和 0.11.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
 
 成功返回 `pads-candidate`，含 `context.pcb_id`、`bindings.device`、`bindings.footprint` 与 `component.pads`。焊盘按图元 ID 排序，保留父器件 ID、原始编号和网名。同号焊盘分别保留。网名未报告记 null，空串原样保留。两者都不能解释为 NC。
 
@@ -25,9 +25,30 @@
 
 批量模式限 30 秒、1 至 256 个器件，每件 1 至 256 个焊盘，合计最多 4096 个。转义后的紧凑 JSON 最多 1 MiB，需要 Blob。器件图元 ID、UID 或位号重复，读取异常、超限或两轮数据不一致时丢弃整批。实际对话框的显示和复制上限尚未验证，复制不完整时请只核对单个器件。
 
-需要核对 PCB 网表原文时，选择「批量核对焊盘并绑定 PCB 网表摘要（只读）」。在两轮器件读取前后各调用一次 [PCB_Net.getNetlist](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_net.getnetlist.html)，格式为 JLCEDA，合计五次上下文检查。要求两次文本相同，projectId 等于当前工程，UTF-8 不超过 1 MiB。仅在解析时去掉一个开头的 BOM。回执 pcb_netlist 中保留接口、格式、样本次数、字节数与原文 SHA-256。扩展不导出网表原文。普通批量菜单不调用网表接口，pcb_netlist 为 null。
+需要核对 PCB 网表原文时，选择「批量核对焊盘并绑定 PCB 网表摘要（只读）」。在两轮器件读取前后各调用一次 [PCB_Net.getNetlist](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_net.getnetlist.html)，格式为 JLCEDA，合计五次上下文检查。要求两次文本相同，projectId 等于当前工程，UTF-8 不超过 1 MiB。仅在解析时去掉一个开头的 BOM。回执 pcb_netlist 中保留接口、格式、样本次数、字节数与原文 SHA-256。此菜单不显示网表原文。普通批量菜单不调用网表接口，pcb_netlist 为 null。
 
-八个菜单共用并发保护。摘要模式缺 Blob 或 Web Crypto、权限拒绝、超时、空文件和超限均返回 incomplete。扩展只接受 isClient() 严格返回 false。请勿在公开反馈中粘贴私有工程标识或完整回执。
+十个菜单共用并发保护。摘要模式缺 Blob 或 Web Crypto、权限拒绝、超时、空文件和超限均返回 incomplete。扩展只接受 isClient() 严格返回 false。请勿在公开反馈中粘贴私有工程标识或完整回执。
+
+## 同次读取的私有输入
+
+默认用原八个菜单，无需显示网表原文。仅在获准查看完整网表且剪贴板不向其他设备同步的环境中使用以下两个入口。不要把原文贴到终端命令、聊天、外部服务或 GitHub。
+
+1. 在原理图点「显示原理图严格核对输入（含私有网表原文）」。在对应 PCB 点「显示 PCB 严格核对输入（含私有网表原文）」。两次操作之间不要编辑或切换工程。
+2. 每个[消息窗口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_dialog.showinformationmessage.html)应有一行 JSON，包含 `receipt` 与同次读取的 `enet` 字符串。两份按原理图在前、PCB 在后原样复制到 D 盘私有目录下同一个 UTF-8 文件，共两行。勿手工去转义、整理格式或重复导出。扩展不调用剪贴板、下载或网络接口。若无法完整复制，停止核对。
+3. 从开发树根目录用无配置 PowerShell 7.4 或以上版本执行。示例使用原生程序间的字节管道，依赖须已在 D 盘就绪。
+
+```powershell
+. .\scripts\project-env.ps1
+node adapters/jlceda/node_modules/typescript/bin/tsc -p adapters/jlceda/tsconfig.json
+if ($LASTEXITCODE) { throw '编译失败' }
+node -e "require('node:fs').createReadStream(process.argv[1]).pipe(process.stdout)" 'D:\private\pair.jsonl' |
+  node adapters/jlceda/build/browser-pins-cli.js --require-page-board-lines
+if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
+```
+
+两行分别限 1 MiB，含转义和回执，换行使用 LF 或 CRLF，末行可带一次换行。仅核一侧时，将单行文件送入 `--require-sch-enet` 或 `--require-pcb-enet`。两个新菜单沿用摘要菜单的双采样和身份检查，函数返回值不含原文。显示超限时整份拒绝。窗口可见与复制能力待实测。
+
+联合核对沿用下文的严格检查。须见退出码 0、`enets_checked=true` 和 `board_link=matching-observations`，再检查差异和缺件。旧版单独持有的同版回执和原文仍可按下文复核。不要跨版本拼接。
 
 ## 离线复核引脚、焊盘与关联库对象
 
@@ -58,7 +79,7 @@ PCB 回执同样使用这两条命令。按器件 UID、位号和原编号对照
 
 ## 联合核对当前页与 PCB
 
-使用同一版 0.10.0 的两个网表摘要菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
+使用同一版 0.11.0 的两个网表摘要菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
 
 每次读取当前工程时，扩展核对工程树中的父子关系和唯一性。五次采样的当前板归属必须稳定，允许枚举顺序不同。仅保留当前板名、可选板 ID、原理图 ID、PCB ID 和排序后的图页 ID 列表。宿主未给出板 ID 时保留 null。板名重复、标识重复、父级错误、无法识别的树结构或超限时返回 incomplete。工程树顶层最多 4096 条，全树最多 4096 个工程下属 ID。未返回 data、未找到归属或板未建 PCB 时，单侧可核对，board_link 为 null，禁止联合。
 
@@ -82,7 +103,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 与 0.10.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0、0.10.0 和 0.11.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 

@@ -7,6 +7,7 @@ import {header} from '../build/browser-pins.js';
 
 const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
 const plain='--compare-page-board', strict='--require-page-board-enets';
+const lines='--require-page-board-lines';
 const project_id='PrivateProject', uid='PrivatePart', name='PrivateSignal';
 const ref=(uuid,library_uuid='PrivateLibrary')=>({library_uuid,uuid,name:null});
 const bindings={device:ref('dev'),footprint:ref('fp')};
@@ -51,7 +52,7 @@ function check(data,mode=plain,status=0){
   assert.equal(out.physical_mapping,'not-run');
   assert.equal(out.engineering_verified,false);
   assert.equal(out.host_authenticated,false);
-  assert.equal(out.enets_checked,mode===strict);
+  assert.equal(out.enets_checked,mode===strict||mode===lines);
   return out;
 }
 
@@ -102,6 +103,49 @@ test('strict join checks each original ENET against its own digest and project w
     {...full,pcb_enet:schematic_enet},{...full,pcb_enet:pcb_enet+' '},
     {...full,schematic_enet:other,page:{...page,schematic_netlist:stamp('sch_Netlist.getNetlist',other)}}])
     check(x,strict,1);
+});
+
+function privatePair(extension_version='0.11.0'){
+  const board_link={board_name:'PrivateBoard',board_id:null,schematic_id:'PrivateSch',pcb_id:'pcb',page_ids:['sch']};
+  const raw='\uFEFF'+netlist('Private电源<&>').replace('{','{\r\n')+'\n';
+  const sch={...page,extension_version,board_link,schematic_netlist:stamp('sch_Netlist.getNetlist',raw)};
+  const pcb=structuredClone({...board,extension_version,board_link});
+  pcb.items[1].bindings={...bindings,device:{...ref('dev'),uuid_path:'uuid.uuid'}};
+  return {page:sch,board:pcb,schematic_enet:raw,pcb_enet};
+}
+function privateLines(data){
+  return [JSON.stringify({receipt:data.page,enet:data.schematic_enet}).replaceAll('<','\\u003c')
+    .replaceAll('>','\\u003e').replaceAll('&','\\u0026'), JSON.stringify({receipt:data.board,enet:data.pcb_enet})];
+}
+
+test('two private lines preserve original ENET bytes and strict results for matching releases',()=>{
+  for(const version of ['0.10.0','0.11.0']){
+    const data=privatePair(version), rows=privateLines(data);
+    const expected=check(data,strict);
+    assert.equal(expected.pcb_binding_observations.nested_device_uuid,1);
+    assert.equal(expected.page_comparison.source_sha256,data.page.schematic_netlist.sha256);
+    assert.deepEqual(check(rows.join('\n'),lines),expected);
+    assert.deepEqual(check(rows.join('\r\n')+'\r\n',lines),expected);
+  }
+  const conflict=privatePair();
+  conflict.board.items[0].component.designator='U2';
+  const rejected=check(privateLines(conflict).join('\n')+'\n',lines,1);
+  assert.equal(rejected.reason,'identity-conflict');
+  assert.deepEqual(rejected,check(conflict,strict,1));
+});
+
+test('two private lines reject malformed framing, duplicate keys and mismatched evidence without echoing data',()=>{
+  const data=privatePair(), [a,b]=privateLines(data);
+  for(const input of [
+    a, b+'\n'+a, a+'\n\n'+b, a+'\n'+b+'\n\n', a+'\n'+b+'\n'+b, JSON.stringify(data),
+    a.padEnd(1024*1024+1)+'\n'+b, a+'\n'+b+'\r',
+    '{"\\u0065net":null,'+a.slice(1)+'\n'+b, a+'\n{"receipt":null,'+b.slice(1),
+    '{"extra":1,'+a.slice(1)+'\n'+b, a+'\n{"extra":1,'+b.slice(1),
+    a+'\n'+JSON.stringify({receipt:data.board}), a+'\n'+privateLines(privatePair('0.10.0'))[1],
+    privateLines({...data,schematic_enet:data.schematic_enet.replace('\r\n','\n')}).join('\n'),
+    privateLines({...data,pcb_enet:data.pcb_enet.replace('PrivateNetB','PrivateNetC')}).join('\n'),
+    a+'\n'+b.replace('PrivateBoard','PrivateOtherBoard')
+  ]) assert.equal(check(input,lines,1).state,'rejected');
 });
 
 test('unmatched exports still cannot claim conflicting component identities',()=>{

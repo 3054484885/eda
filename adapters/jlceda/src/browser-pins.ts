@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.10.0';
+export const version = '0.11.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -159,7 +159,8 @@ export function boardLink(raw:unknown,scope:Scope){
   return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
 }
 // Ordered by the first release supporting each receipt shape. Never parse versions as floats.
-const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0',version] as const;
+const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0',version] as const;
+export const supportsNestedDevice=(v:unknown)=>v==='0.10.0'||v===version;
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context), v=value.extension_version;
   const release=releases.findIndex(x=>x===v);
@@ -173,7 +174,7 @@ export function projectReceipt(raw:unknown) {
     if(!pcb) throw Error('Invalid PCB context');
     if(value.state==='board-candidate'){
       if(!Array.isArray(value.items)||value.items.length>maxComponents) throw Error('Invalid items');
-      const rows=Array.from(value.items,row=>pcbItem(row,v===version));
+      const rows=Array.from(value.items,row=>pcbItem(row,supportsNestedDevice(v)));
       if(v==='0.6.0'){
         const {pcb_netlist,...legacy}=boardCandidate(pcb,value.project_modified_at,rows);
         return {...legacy,extension_version:v} as const;
@@ -183,7 +184,7 @@ export function projectReceipt(raw:unknown) {
       if(v==='0.7.0'||v==='0.8.0')return result;
       return n?{...result,board_link:boardLink(value.board_link,pcb)} as const:result;
     }
-    const item=pcbItem(value,v===version);
+    const item=pcbItem(value,supportsNestedDevice(v));
     return {...padsCandidate(pcb,item.component,item.bindings),extension_version} as const;
   }
   const view=context(scope.project_id,scope.page_id,scope.tab_id);

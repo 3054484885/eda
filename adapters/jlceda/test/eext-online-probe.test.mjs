@@ -31,9 +31,9 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.10.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,5);
-  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,3);
+  assert.equal(manifest.version,'0.11.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,6);
+  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,4);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -437,6 +437,8 @@ test('only PCB device receipts retain nested UUID provenance across selection, b
   const observed=JSON.parse(checkReceipt(JSON.stringify(receipt)).stdout).pcb_binding_observations;
   assert.equal(observed.nested_device_uuid,1);
   assert.equal(observed.device_unreported,0);
+  const legacy=checkReceipt(JSON.stringify({...receipt,extension_version:'0.10.0'}));
+  assert.deepEqual(JSON.parse(legacy.stdout).pcb_binding_observations,observed);
   assert.equal(check({...receipt,extension_version:'0.9.0'}),1);
   const flat=await pcbSelected().api.probeOnlinePads();
   assert.equal(check({...flat,extension_version:'0.9.0'}),0);
@@ -447,6 +449,7 @@ test('only PCB device receipts retain nested UUID provenance across selection, b
   const board=await batch.api.probeOnlineBoard();
   assert.equal(board.items[0].bindings.device.uuid_path,'uuid.uuid');
   assert.equal(check(board),0);
+  assert.equal(check({...board,extension_version:'0.10.0'}),0);
   assert.equal(check({...board,extension_version:'0.9.0'}),1);
 });
 test('PCB UUID path drift, malformed nesting and non-device paths discard the observation',async()=>{
@@ -793,6 +796,61 @@ function withTree(pcb,read){
   }
   return {...fx,run:pcb?fx.api.probeOnlinePairedBoard:fx.api.probeOnlinePairedPage,count:()=>count};
 }
+for(const [pcb,fn,net,mode] of [
+  [null,'probeOnlinePrivatePage','sch_Netlist','--require-sch-enet'],
+  ['pcb','probeOnlinePrivateBoard','pcb_Net','--require-pcb-enet']
+]){
+  test(fn+' releases no private text on netlist drift, final identity drift or oversized escaped output',async()=>{
+    for(const fail of ['netlist','identity','escape','utf8']){
+      const fx=withTree(pcb,i=>i===5&&fail==='identity'?{uuid:'other'}:boardTree());
+      const extra=fail==='escape'?'<'.repeat(180000):fail==='utf8'?'界'.repeat(349400):'';
+      const text=pcbText.replace('私有','私有'+extra);
+      assert.ok(Buffer.byteLength(text)<1024*1024);
+      let reads=0;
+      fx.host[net].getNetlist=()=>++reads===2&&fail==='netlist'?text+' ':text;
+      const result=await fx.api[fn]();
+      assert.equal(reads,2);
+      assert.equal(result.state,'incomplete',fail);
+      assert.equal(fx.messages.length,1);
+      assert.deepEqual(JSON.parse(fx.messages[0]),JSON.parse(JSON.stringify(result)));
+      assert.doesNotMatch(fx.messages[0],/私有|pinInfoMap|cloud-1|uid-1|BoardMain|"enet"|"receipt"/);
+    }
+  });
+  test(fn+' fails closed if the private dialog is missing or throws',async()=>{
+    for(const dialog of [undefined,{showInformationMessage:message=>{throw Error(message);}}]){
+      const fx=withTree(pcb,boardTree);
+      fx.host.sys_Dialog=dialog;
+      const result=await fx.api[fn]();
+      if(!dialog)assert.equal(fx.count(),0);
+      assert.equal(result.state,'incomplete');
+      assert.doesNotMatch(JSON.stringify(result),/私有|pinInfoMap|cloud-1|uid-1|BoardMain/);
+    }
+  });
+  test(fn+' shows one direct strict CLI input, keeps the return and subsequent summary free of raw text',async()=>{
+    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-1);
+    assert.equal(entry.registerFn,fn);
+    assert.match(entry.title,/私有网表/);
+    const fx=withTree(pcb,boardTree);
+    const enet=pcbText.replace('{','{\r\n\t').replace('私有','私有\u2028行\u2029尾')+'\n';
+    const formats=[];
+    fx.host[net].getNetlist=format=>{formats.push(format);return enet;};
+    const result=await fx.api[entry.registerFn]();
+    assert.deepEqual(formats,['JLCEDA','JLCEDA']);
+    assert.equal(fx.count(),5);
+    assert.equal(fx.messages.length,1);
+    const message=fx.messages[0];
+    assert.doesNotMatch(message,/[<>&\r\n\u2028\u2029]|private detail|BoardOther/);
+    assert.deepEqual(JSON.parse(message),{receipt:JSON.parse(JSON.stringify(result)),enet});
+    assert.doesNotMatch(JSON.stringify(result),/私有|pinInfoMap|"enet"/);
+    const checked=checkReceipt(message,mode);
+    assert.equal(checked.status,0,checked.stderr);
+    assert.equal(JSON.parse(checked.stdout).engineering_verified,false);
+    assert.doesNotMatch(checked.stdout,/私有|pinInfoMap|cloud-1|uid-1|BoardMain/);
+    await fx.run();
+    assert.equal(fx.messages.length,2);
+    assert.deepEqual(JSON.parse(fx.messages[1]),JSON.parse(message).receipt);
+  });
+}
 test('paired menus sample only the active board link and produce a strict CLI pair',async()=>{
   const data={};
   for(const pcb of [null,'pcb']){
@@ -807,7 +865,7 @@ test('paired menus sample only the active board link and produce a strict CLI pa
     assert.deepEqual(receipt.board_link,{board_name:'BoardMain',board_id:null,schematic_id:'sch',
       pcb_id:'pcb',page_ids:['page-1','page-2']});
     assert.doesNotMatch(fx.messages[0],/BoardOther|loose|private detail|titleBlockData|other-pcb/);
-    assert.equal(result.extension_version,'0.10.0');
+    assert.equal(result.extension_version,manifest.version);
     data[pcb?'board':'page']=receipt;
   }
   const run=board=>checkReceipt(JSON.stringify({...data,board,schematic_enet:pcbText,pcb_enet:pcbText}),'--require-page-board-enets');

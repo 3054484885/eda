@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './probe.js';
-import {projectReceipt,id,padsCandidate,field,version} from './browser-pins.js';
+import {projectReceipt,id,padsCandidate,field,supportsNestedDevice} from './browser-pins.js';
 import {parseEnetV2Document,type EnetV2Component} from './enet-v2.js';
 
 type Receipt=ReturnType<typeof projectReceipt>;
@@ -139,7 +139,7 @@ function checkedReceipt(raw:unknown){
 const canonical=(receipt:Receipt)=>createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
 
 function pcbObservations(receipt:Receipt){
-  if(receipt.extension_version!==version || (receipt.state!=='board-candidate' && receipt.state!=='pads-candidate'))return {};
+  if(!supportsNestedDevice(receipt.extension_version) || (receipt.state!=='board-candidate' && receipt.state!=='pads-candidate'))return {};
   const rows=receipt.state==='board-candidate'?receipt.items:[receipt];
   const counts={nested_device_uuid:0,device_library_equals_project:0,footprint_library_equals_project:0,
     device_unreported:0,footprint_unreported:0,library_authority:'unknown'};
@@ -284,8 +284,22 @@ function comparePageBoard(input:Record<string,unknown>,strict:boolean){
     design_wide_coverage:'unverified',unit_coverage:'unverified',physical_mapping:'not-run',engineering_verified:false};
 }
 
+function envelopeOf(input:unknown){
+  if(!input||typeof input!=='object'||!isDeepStrictEqual(Object.keys(input).sort(),['enet','receipt']))throw Error();
+  return input as {receipt:unknown;enet:unknown};
+}
+
+function twoLines(text:string){
+  const rows=text.split(/\r?\n/u,4);
+  if(rows.length===3 && rows[2]==='')rows.pop();
+  if(rows.length!==2 || rows.some(row=>row.includes('\r')||Buffer.byteLength(row)>1024*1024))throw Error();
+  const sch=envelopeOf(parseStrictJson(rows[0]!)),pcb=envelopeOf(parseStrictJson(rows[1]!));
+  return {page:sch.receipt,board:pcb.receipt,schematic_enet:sch.enet,pcb_enet:pcb.enet};
+}
+
 async function main(){
-  const both=process.argv[2]==='--require-page-board-enets';
+  const lines=process.argv[2]==='--require-page-board-lines';
+  const both=lines||process.argv[2]==='--require-page-board-enets';
   const joint=both || process.argv[2]==='--compare-page-board';
   const strict=process.argv[2]==='--require-pcb-enet';
   const schematic=process.argv[2]==='--require-sch-enet';
@@ -295,19 +309,18 @@ async function main(){
   let size=0;
   for await(const chunk of process.stdin){
     size+=chunk.length;
-    if(size>(joint?(both?20:2):paired?10:1)*1024*1024) throw Error();
+    if(size>(lines?2*1024*1024+7:(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
     chunks.push(chunk);
   }
-  const input=parseStrictJson(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
+  const input=lines?twoLines(text):parseStrictJson(text);
   if(joint){
     const result=comparePageBoard(input as Record<string,unknown>,both);
     if(result)console.log(JSON.stringify(result));
     return;
   }
-  const envelope=input as {receipt:unknown;enet:string};
-  if(paired && !isDeepStrictEqual(Object.keys(envelope).sort(),['enet','receipt'])) throw Error();
-  const raw=paired?envelope.receipt:input;
-  const receipt=checkedReceipt(raw);
+  const envelope=paired?envelopeOf(input):null;
+  const receipt=checkedReceipt(envelope?envelope.receipt:input);
   if((schematic && receipt.state!=='page-candidate') || (strict && !('pcb_netlist' in receipt && receipt.pcb_netlist))) throw Error();
   const parts='items' in receipt?receipt.items.map(x=>x.component):[receipt.component];
   const pads=parts.flatMap(c=>'pads' in c?c.pads:[]);
@@ -320,7 +333,7 @@ async function main(){
     no_connected:{marked:pins.filter(p=>p.no_connected===true).length,
       unmarked:pins.filter(p=>p.no_connected===false).length,unknown:pins.filter(p=>p.no_connected===null).length}};
   const distinct_numbers=parts.reduce((n,c)=>n+new Set(('pads' in c?c.pads:c.pins).map(p=>p.number)).size,0);
-  const comparison=paired?compare(receipt,readEnet(envelope.enet)):null;
+  const comparison=envelope?compare(receipt,readEnet(envelope.enet)):null;
   console.log(JSON.stringify({schema_version:1,state:'candidate-checked',host_authenticated:false,
     canonical_sha256:canonical(receipt),
     ...summary,...pcbObservations(receipt),distinct_numbers,
