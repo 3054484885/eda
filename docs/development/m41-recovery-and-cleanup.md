@@ -6,19 +6,21 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
-只复核两行已有输入时，取 [单文件核对器](../../distributions/eda-online-check.mjs) 和[本版摘要与使用说明](../../adapters/jlceda/eext-online-probe/README.md#单文件核对)即可。机器需有 Node.js 22 或更高版本。要采集新输入才另取 0.11.0 扩展。无需克隆、安装 npm 依赖或同步私有资料库。旧包按提交取回，保留正在用的一份。仅查看结论时直接查 GitHub 的 M4.1-N1-PORTABLE-CHECK。
+只做单侧核对，按[就地核对说明](../../adapters/jlceda/eext-online-probe/README.md#在浏览器就地核对)取本提交的一份 0.12.0 扩展即可。无需 Node、仓库或私有数据副本。只查结果时在 GitHub 搜索 M4.1-N1-LOCAL-MENU。尚未在 LIMENGPC 验证。
 
-联合核对使用同一个 0.11.0 包。在允许本地处理完整私有网表时，按[同次读取的私有输入](../../adapters/jlceda/eext-online-probe/README.md#同次读取的私有输入)操作。先原理图后 PCB，每侧保留一行，使用 `--require-page-board-lines`。未获完整文本时停止严格核对。先看[图页与板的归属检查](../progress/2026-12-27-M4.1-N1-BROWSER-BOARD-LINK.md)。两侧归属缺失或不一致时停止联合检查。两份带摘要回执交给[联合核对 CLI](https://github.com/3054484885/eda/blob/8bb0159c734a629fef4d49fc61e3ed942feb26a2/adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。
+只复核两行已有输入时，取 [单文件核对器](../../distributions/eda-online-check.mjs) 和[本版摘要与使用说明](../../adapters/jlceda/eext-online-probe/README.md#单文件核对)即可。机器需有 Node.js 22 或更高版本。要采集新输入才另取 0.12.0 扩展。无需克隆、安装 npm 依赖或同步私有资料库。旧包按提交取回，保留正在用的一份。仅查看结论时直接查 GitHub 的 M4.1-N1-PORTABLE-CHECK。
 
-用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。扩展和操作说明固定在 `8bb0159c734a629fef4d49fc61e3ed942feb26a2`。复核历史数据时可按需取回 [0.10.0](https://github.com/3054484885/eda/blob/771a8f0c898a368e2a7fbc6799677fc6c8c0894e/distributions/eda-online-context-probe.eext)、[0.9.0](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/distributions/eda-online-context-probe.eext) 或 [0.8.0](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)，不要混用两种版本的回执。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+联合核对使用同一个 0.12.0 包。在允许本地处理完整私有网表时，按[同次读取的私有输入](../../adapters/jlceda/eext-online-probe/README.md#同次读取的私有输入)操作。先原理图后 PCB，每侧保留一行，使用 `--require-page-board-lines`。未获完整文本时停止严格核对。先看[图页与板的归属检查](../progress/2026-12-27-M4.1-N1-BROWSER-BOARD-LINK.md)。两侧归属缺失或不一致时停止联合检查。两份带摘要回执交给[联合核对 CLI](../../adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。
 
-- 将[在线扩展 0.11.0](https://raw.githubusercontent.com/3054484885/eda/8bb0159c734a629fef4d49fc61e3ed942feb26a2/distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 9217 字节。按[说明](https://github.com/3054484885/eda/blob/8bb0159c734a629fef4d49fc61e3ed942feb26a2/adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
+用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。复核历史数据时可按需取回 [0.11.0](https://github.com/3054484885/eda/blob/d7dd22c26e799b58d60f3af5e7707f9a1cf94654/distributions/eda-online-context-probe.eext)、 [0.10.0](https://github.com/3054484885/eda/blob/771a8f0c898a368e2a7fbc6799677fc6c8c0894e/distributions/eda-online-context-probe.eext)、[0.9.0](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/distributions/eda-online-context-probe.eext) 或 [0.8.0](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)，不要混用两种版本的回执。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+
+- 将[在线扩展 0.12.0](../../distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 16514 字节。按[说明](../../adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，原件与回执留在私有目录。
 - 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](../../.agents/skills/jlceda-check-bindings/SKILL.md)。本地 CLI 对照需要真实输入。
 - 可直接查询[原理图当前页核对](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-SCH-PAGE.json)、[PCB 原文核对与已知限制](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
 
 原理图上点「AI 在线上下文 → 核对当前页器件并绑定原理图网表摘要（只读）」。只枚举当前页普通元件。多单元按 UID 分组，每个图元的脚和来源引用单列。拿到对应原始文本后，用 `--require-sch-enet` 检查。看到未观测器件或缺号时，请保留原回执。仅凭页面结果不能判定遗漏来自其他页还是来源冲突。
 
-在普通 PCB 页选择一个来源器件后，使用「AI 在线上下文 → 核对选中器件焊盘与网名（只读）」。也可以不选器件，点「批量核对器件焊盘与网名（只读）」。批量菜单核对的是当前 PCB 接口返回的器件，最多 256 件、4096 个焊盘。复制不到完整 JSON 时不做批量结论。如需排除跨副本错配，点「批量核对焊盘并绑定 PCB 网表摘要（只读）」。仅当另有同一接口的原始文本时，按说明用 --require-pcb-enet 严格对照。该菜单本身不保存网表。含私有网表的第四个入口会在消息窗口显示原文，不触发下载。所有 PCB 入口只供测试。原理图菜单和 PCB 菜单分别显示，未取得回执不能把模拟结果当成在线实测。
+在普通 PCB 页选择一个来源器件后，使用「AI 在线上下文 → 核对选中器件焊盘与网名（只读）」。也可以不选器件，点「批量核对器件焊盘与网名（只读）」。批量菜单核对的是当前 PCB 接口返回的器件，最多 256 件、4096 个焊盘。复制不到完整 JSON 时不做批量结论。如需排除跨副本错配，点「批量核对焊盘并绑定 PCB 网表摘要（只读）」。仅当另有同一接口的原始文本时，按说明用 --require-pcb-enet 严格对照。该菜单本身不保存网表。含私有网表的最后一个入口会在消息窗口显示原文，不触发下载。所有 PCB 入口只供测试。原理图菜单和 PCB 菜单分别显示，未取得回执不能把模拟结果当成在线实测。
 
 在 [0.10.0 对照记录](../progress/2026-12-27-M4.1-N1-BROWSER-BINDINGS.md)中可查阅嵌套编号的回放范围。核对 PCB 时，先看未报告的两类关联数，再看库标识与工程标识相等的次数。相等也不证明库身份稳定。
 
@@ -26,7 +28,7 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ```powershell
 $file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
-if ($file.Length -ne 9217 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'e714a8376567e945f84a80fac1b27f8c4551b693c35c76c382fe113adb2d00c2') {
+if ($file.Length -ne 16514 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'd8d8fc391c7a2873ef91db67434d8b113f1150e7b013c0a84d2a7fb30884775e') {
     throw '与指定提交的扩展不同，停止导入'
 }
 ```

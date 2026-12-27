@@ -13,8 +13,8 @@ let manifest, code;
 before(() => {
   execFileSync(process.execPath, [fileURLToPath(new URL('build.mjs', dir))], {cwd: root, windowsHide:true});
   ({manifest, code} = JSON.parse(execFileSync('python', ['-c',
-    "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.namelist()==['extension.json','dist/index.js']; print(json.dumps(dict(manifest=json.loads(z.read('extension.json')),code=z.read('dist/index.js').decode())))",
-    fileURLToPath(pkg)], {cwd:root,encoding:'utf8',windowsHide:true})));
+    "import json,sys,zipfile; z,p=map(zipfile.ZipFile,sys.argv[1:]); assert z.namelist()==p.namelist()==['extension.json','dist/index.js'] and all(z.read(n)==p.read(n) for n in z.namelist()); print(json.dumps(dict(manifest=json.loads(z.read('extension.json')),code=z.read('dist/index.js').decode())))",
+    fileURLToPath(pkg), 'distributions/eda-online-context-probe.eext'], {cwd:root,encoding:'utf8',windowsHide:true})));
 });
 function fixture({client=false, moved=false, wrongParent=false, projectError=false, projectDelay=false, absent=false,blob=Blob,clock=performance}={}) {
   let reads=0, samples=0;
@@ -31,9 +31,9 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.11.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,6);
-  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,4);
+  assert.equal(manifest.version,'0.12.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,7);
+  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,5);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -795,6 +795,113 @@ function withTree(pcb,read){
     fx.host.pcb_Net={getNetlist:()=>pcbText};
   }
   return {...fx,run:pcb?fx.api.probeOnlinePairedBoard:fx.api.probeOnlinePairedPage,count:()=>count};
+}
+const privateFields=/私有|private detail|cloud-1|page-1|BoardMain|uid-\d|part-\d|pad-\d|lib-1|dev-1|fp-1|U1|X<&>|pinInfoMap|Secret|"receipt"|"enet"/;
+async function localCheck(fx,pcb,expected='candidate-checked'){
+  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-2);
+  assert.equal(entry.registerFn,pcb?'probeOnlineCheckBoard':'probeOnlineCheckPage');
+  const result=await fx.api[entry.registerFn]();
+  assert.equal(result.state,expected);
+  assert.equal(result.engineering_verified,false);
+  assert.equal(fx.messages.length,1);
+  assert.deepEqual(JSON.parse(fx.messages[0]),JSON.parse(JSON.stringify(result)));
+  assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields);
+  if(expected==='incomplete'){
+    assert.equal(result.summary,undefined);
+    return;
+  }
+  assert.equal(result.side,pcb?'pcb':'page');
+  assert.equal(result.common_revision,'unknown');
+  assert.equal(result.design_wide_coverage,'unverified');
+  assert.equal(result.physical_mapping,'not-run');
+  assert.equal(result.source_sha256,result.summary.sha256);
+  return JSON.parse(fx.messages[0]).summary;
+}
+test('local menus disclose only scoped counts and agree with strict two-line CLI on the same host observations',async()=>{
+  const lines=[],summaries=[];
+  for(const pcb of [null,'pcb']){
+    const fx=withTree(pcb,boardTree);
+    const summary=await localCheck(fx,pcb);
+    assert.equal(summary.sha256,createHash('sha256').update(pcbText).digest('hex'));
+    assert.equal(fx.count(),5);
+    summaries.push(summary);
+    const copy=withTree(pcb,boardTree);
+    await (pcb?copy.api.probeOnlinePrivateBoard():copy.api.probeOnlinePrivatePage());
+    lines.push(copy.messages[0]);
+  }
+  const run=checkReceipt(lines.join('\n'),'--require-page-board-lines','--summary');
+  assert.equal(run.status,0,run.stderr);
+  const out=JSON.parse(run.stdout);
+  for(const [index,expected] of [out.schematic,out.pcb].entries())
+    for(const [key,value] of Object.entries(expected))assert.deepEqual(summaries[index][key],value,key);
+});
+test('local page summary distinguishes missing components, multi-unit numbers, pin names and marked connections',async()=>{
+  const doc=JSON.parse(pcbText.slice(1)), item=doc.components['uid-1'];
+  Object.assign(item.props,{Device:'dev-1',Footprint:'other'});
+  item.pinInfoMap['1']={number:'1',net:'',name:'SecretPin'};
+  item.pinInfoMap['2']={number:'2',net:'',name:'SecretExtra'};
+  doc.components.other={props:{'Unique ID':'other',Designator:'R3'},pinInfoMap:item.pinInfoMap};
+  const a=pageUnit(1,1,'SecretPin');
+  const b={...pageUnit(2),getState_UniqueId:a.getState_UniqueId,getState_Designator:a.getState_Designator,
+    getState_Footprint:()=>undefined,getAllPins:()=>[pin('a','01','SecretDifferent',true),pin('b','3','SecretMissing')]};
+  const fx=pageFixture(()=>[a,b,pageUnit(3)]);
+  fx.host.sch_Netlist.getNetlist=()=>JSON.stringify(doc);
+  const c=await localCheck(fx,false);
+  assert.deepEqual([c.missing_in_enet,c.enet_only,c.enet_numbers_missing_on_page,c.pins_missing_in_enet,
+    c.matching_names,c.different_names,c.marked_with_named_net],[1,1,1,1,1,1,1]);
+  assert.deepEqual(c.device,{'equal-uuid':2});
+  assert.deepEqual(c.footprint,{'different-uuid':1,unknown:1});
+  assert.deepEqual(c.symbol,{unknown:2});
+  const {positions,提示}=JSON.parse(fx.messages[0]);
+  assert.match(提示,/脚名不同 1/);
+  assert.deepEqual(positions.sample[0],{instance:1,terminal:1,reason:'网表缺脚'});
+  assert.equal(positions.truncated,false);
+});
+test('local PCB summary distinguishes repeated same-number pads, empty sides, unreported and missing',async()=>{
+  const doc=JSON.parse(pcbText.slice(1));
+  doc.components['uid-1'].pinInfoMap['1']={number:'1',net:'',name:'SecretPin'};
+  const fx=boardFixture(()=>[{...boardPart(1),getAllPins:()=>[pad('a','01','X<&>'),pad('b','01','SecretNet'),
+    pad('c','01',''),pad('d','01'),pad('e','1','SecretOther'),pad('f','1',''),pad('g','2','')]},boardPart(2)]);
+  fx.host.pcb_Net={getNetlist:()=>JSON.stringify(doc)};
+  const c=await localCheck(fx,true);
+  assert.deepEqual([c.missing_in_enet,c.enet_only,c.enet_numbers_missing_on_board],[1,0,0]);
+  assert.deepEqual(c.pads,{same_named:1,different_named:1,empty_pad:1,unreported:1,empty_enet:1,both_empty:1,missing:1});
+  const {positions,提示}=JSON.parse(fx.messages[0]);
+  assert.match(提示,/焊盘异网 1，网名未报告 1/);
+  assert.deepEqual(positions.sample[0],{instance:0,terminal:1,reason:'网名不同'});
+});
+test('local check bounds the position sample without clipping counts and requires a dialog',async()=>{
+  const fx=boardFixture(()=>[{...boardPart(1),getAllPins:()=>Array.from({length:15},(_,i)=>pad('x'+i,'01','Secret'))}]);
+  fx.host.pcb_Net={getNetlist:()=>pcbText};
+  assert.equal((await localCheck(fx,true)).pads.different_named,15);
+  const {positions}=JSON.parse(fx.messages[0]);
+  assert.equal(positions.total,17);
+  assert.equal(positions.truncated,true);
+  assert.equal(positions.sample.length,12);
+  for(const pcb of [null,'pcb'])for(const dialog of [undefined,{showInformationMessage:()=>{throw Error('Secret');}}]){
+    const input=withTree(pcb,boardTree);
+    input.host.sys_Dialog=dialog;
+    const result=await (pcb?input.api.probeOnlineCheckBoard():input.api.probeOnlineCheckPage());
+    if(!dialog)assert.equal(input.count(),0);
+    assert.equal(result.state,'incomplete');
+    assert.doesNotMatch(JSON.stringify(result),privateFields);
+  }
+});
+for(const [pcb,net] of [[null,'sch_Netlist'],['pcb','pcb_Net']]){
+  test(net+' local check rejects ambiguous, malformed or stale inputs without disclosing host data',async()=>{
+    for(const text of [pcbText.replace('{','{"\\u0076ersion":"2.0.0",'),pcbText.replace('2.0.0','1.0.0'),
+      pcbText.replace('cloud-1','other'),pcbText.replace('uid-1','SecretWrong'),pcbText.replace('U1','SecretU'),
+      pcbText.replace('私有','\\ud800'),pcbText.slice(0,-1),pcbText.replace('{','{"unsafe":9007199254740993,'),
+      pcbText.replace('{','{"deep":'+'['.repeat(49)+']'.repeat(49)+','),'identity','changed']){
+      const fx=withTree(pcb,i=>text==='identity'&&i===5?{uuid:'other'}:boardTree());
+      let n=0;
+      fx.host[net].getNetlist=()=>text==='changed'?(++n===1?pcbText:pcbText+' '):text==='identity'?pcbText:text;
+      await localCheck(fx,pcb,'incomplete');
+    }
+    const drift=pcb?boardFixture(i=>[boardPart(1,1,'Secret'+i)]):pageFixture(i=>[pageUnit(1,1,'Secret'+i)]);
+    drift.host[net]={getNetlist:()=>pcbText};
+    await localCheck(drift,pcb,'incomplete');
+  });
 }
 for(const [pcb,fn,net,mode] of [
   [null,'probeOnlinePrivatePage','sch_Netlist','--require-sch-enet'],

@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.11.0';
+export const version = '0.12.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -159,8 +159,8 @@ export function boardLink(raw:unknown,scope:Scope){
   return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
 }
 // Ordered by the first release supporting each receipt shape. Never parse versions as floats.
-const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0',version] as const;
-export const supportsNestedDevice=(v:unknown)=>v==='0.10.0'||v===version;
+const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0',version] as const;
+export const supportsNestedDevice=(v:unknown)=>v==='0.10.0'||v==='0.11.0'||v===version;
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context), v=value.extension_version;
   const release=releases.findIndex(x=>x===v);

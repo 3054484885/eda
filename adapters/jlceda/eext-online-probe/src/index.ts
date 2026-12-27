@@ -17,6 +17,7 @@ interface Host {
 declare const eda: Host | undefined;
 type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 'identity-changed' | 'timeout' | 'host-error' | 'busy';
 declare const shared: typeof import('../../src/browser-pins.js');
+declare const checks: typeof import('../../src/browser-compare.js');
 type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -316,20 +317,94 @@ export const probeOnlineContext=()=>menu('context');
 export const probeOnlineDigest=()=>menu('digest');
 export const probeOnlinePairedPage=()=>menu('page');
 export const probeOnlinePairedBoard=()=>menu('paired');
+export const probeOnlineCheckPage=()=>menu('page','local');
+export const probeOnlineCheckBoard=()=>menu('paired','local');
 export const probeOnlinePrivatePage=()=>menu('page',true);
 export const probeOnlinePrivateBoard=()=>menu('paired',true);
 export const probeOnlineBoard=()=>menu('board');
 export const probeOnlinePads=()=>menu('pads');
 export const probeOnlinePins=()=>menu('pins');
 export const probeOnlineBindings=()=>menu('bindings');
-async function menu(mode:Mode, includeEnet=false) {
+function reviewPositions(result:ReturnType<typeof checks.compare>){
+  const sample:{instance:number;reason:string;terminal?:number}[]=[];
+  let total=0;
+  const add=(instance:number,reason:string,terminal?:number)=>{
+    if(++total<=12)sample.push({instance,reason,terminal});
+  };
+  const refs=(i:number,bindings:Record<string,string|undefined>)=>{
+    for(const [key,value] of Object.entries(bindings))if(value && value!=='equal-uuid')add(i,key+'-'+value);
+  };
+  if('logical' in result && result.logical){
+    for(const {indices,comparison:c} of result.logical){
+      if(!c){for(const i of indices)add(i,'网表缺件');continue;}
+      for(const u of c.units){
+        for(const j of u.pin_indices.missing)add(u.index,'网表缺脚',j);
+        for(const j of u.pin_indices.different_names)add(u.index,'脚名不同',j);
+        for(const j of u.pin_indices.marked_with_named_net)add(u.index,'未连接标记与具名网络并存',j);
+      }
+    }
+    for(const g of result.logical)for(const u of g.comparison?.units??[])refs(u.index,u.bindings);
+  }else if('items' in result && result.items){
+    const labels={different_named:'网名不同',missing:'网表缺号',unreported:'焊盘网名未报告',
+      empty_pad:'焊盘网名为空',empty_enet:'网表网名为空',both_empty:'两侧网名均为空'};
+    for(const {index,comparison:c} of result.items){
+      if(!c){add(index,'网表缺件');continue;}
+      if(!('pad_indices' in c))throw Error();
+      for(const key of Object.keys(labels) as (keyof typeof labels)[])
+        for(const j of c.pad_indices[key])add(index,labels[key],j);
+    }
+    for(const {index,comparison:c} of result.items)if(c && 'pad_indices' in c)refs(index,c.bindings);
+  }else throw Error();
+  return {total,sample,truncated:total>sample.length};
+}
+function localSummary(raw:unknown,enet:string){
+  const receipt=shared.projectReceipt(raw);
+  if(receipt.state!=='page-candidate' && receipt.state!=='board-candidate')throw Error();
+  const stamp=receipt.state==='page-candidate'?receipt.schematic_netlist:'pcb_netlist' in receipt?receipt.pcb_netlist:null;
+  if(!stamp)throw Error();
+  const source=checks.indexEnet(enet,stamp.bytes,stamp.sha256);
+  const comparison=checks.compare(receipt,source);
+  const summary=checks.summarizeSide(comparison);
+  const page=receipt.state==='page-candidate';
+  const rows=receipt.items;
+  return {提示:'网表缺件 '+summary.missing_in_enet+'，仅网表可见 '+summary.enet_only+
+      ('different_names' in summary?'，脚名不同 '+summary.different_names+'，未连接标记带网 '+summary.marked_with_named_net:
+        '，焊盘异网 '+(summary.pads.different_named??0)+'，网名未报告 '+(summary.pads.unreported??0))+
+      '。空网不能认定为 NC。位置从 0 起，仅限本次采样。',positions:reviewPositions(comparison),
+    ...shared.header(),kind:'single-side-summary',state:'candidate-checked',side:page?'page':'pcb',
+    source_sha256:stamp.sha256,summary,...checks.pcbObservations(receipt),
+    components:new Set(rows.map(x=>x.component.unique_id)).size,instances:rows.length,
+    terminals:checks.sum(rows.map(({component:c})=>'pins' in c?c.pins.length:c.pads.length)),
+    board_link_observed:'board_link' in receipt && !!receipt.board_link,
+    host_authenticated:false,common_revision:'unknown',design_wide_coverage:'unverified',
+    unit_coverage:'unverified',physical_mapping:'not-run'} as const;
+}
+async function menu(mode:Mode, includeEnet:boolean|'local'=false) {
   if (active) return stop('busy');
   active = true;
   try {
     const host = typeof eda === 'undefined' ? undefined : eda;
     if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
     let enet:string|undefined;
+    const deadline=includeEnet==='local'?performance.now()+timeoutFor(mode):0;
     let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined);
+    if(includeEnet==='local'){
+      const report=(()=>{
+        if(result.state==='incomplete')return result;
+        if(enet===undefined)return stop('invalid-export');
+        try{
+          const summary=localSummary(result,enet);
+          return performance.now()>=deadline?stop('timeout'):summary;
+        }catch{return stop('invalid-export');}
+      })();
+      try{
+        if(typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
+        const title=!('side' in report)?'核对未完成':(report.side==='page'?'当前页':'PCB')+
+          ' · '+report.components+' 件 · '+report.terminals+(report.side==='page'?' 脚':' 焊盘')+' · 仅核对本侧网表';
+        host.sys_Dialog.showInformationMessage(JSON.stringify(report),title);
+      }catch{return stop('host-error');}
+      return report;
+    }
     // Only the explicit local dialog gets the original. Never return it to the caller.
     const payload=enet!==undefined && (result.state==='page-candidate'||result.state==='board-candidate')
       ? {receipt:result,enet} : result;

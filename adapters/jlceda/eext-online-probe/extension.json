@@ -3,7 +3,7 @@
   "uuid": "8a932706f1e74ba38d94bbdb8f67ac05",
   "displayName": "AI 在线上下文核对",
   "description": "只读核对浏览器中的工程、原理图引脚和 PCB 焊盘。",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "publisher": "EDA Project",
   "engines": {
     "eda": "~3.2.0"
@@ -45,6 +45,11 @@
             "registerFn": "probeOnlinePairedPage"
           },
           {
+            "id": "edaProbeOnlineCheckPage",
+            "title": "就地核对当前页与网表（仅显示摘要）",
+            "registerFn": "probeOnlineCheckPage"
+          },
+          {
             "id": "edaProbeOnlinePrivatePage",
             "title": "显示原理图严格核对输入（含私有网表原文）",
             "registerFn": "probeOnlinePrivatePage"
@@ -71,6 +76,11 @@
             "id": "edaProbeOnlinePairedBoard",
             "title": "批量核对焊盘并绑定 PCB 网表摘要（只读）",
             "registerFn": "probeOnlinePairedBoard"
+          },
+          {
+            "id": "edaProbeOnlineCheckBoard",
+            "title": "就地核对 PCB 与网表（仅显示摘要）",
+            "registerFn": "probeOnlineCheckBoard"
           },
           {
             "id": "edaProbeOnlinePrivateBoard",

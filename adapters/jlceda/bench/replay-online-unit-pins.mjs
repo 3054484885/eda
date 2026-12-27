@@ -12,7 +12,7 @@ function frozen(file,sha256){
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
-const extension_sha256='e714a8376567e945f84a80fac1b27f8c4551b693c35c76c382fe113adb2d00c2';
+const extension_sha256='d8d8fc391c7a2873ef91db67434d8b113f1150e7b013c0a84d2a7fb30884775e';
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
 const input=frozen('distributions/eda-online-context-probe.eext',extension_sha256);
 const code=execFileSync('python',['-c',
@@ -48,7 +48,7 @@ const items=pads.components.map(u=>{
     getState_PrimitiveType:()=>'ComponentPad',getState_ParentComponentPrimitiveId:()=>u.id,
     getState_PrimitiveId:()=>p.id,getState_PadNumber:()=>p.number,getState_Net:()=>p.net}))};
 });
-async function dialog(board){
+function simulatedTab(board){
   const lines=[];
   const eda={sys_Environment:{isClient:()=>false},dmt_Project:{getCurrentProjectInfo:()=>tree},
     dmt_SelectControl:{getCurrentDocumentInfo:()=>({parentProjectUuid,documentType:board?3:1,
@@ -59,14 +59,35 @@ async function dialog(board){
   const globals={eda,crypto:webcrypto,setTimeout,clearTimeout,performance,Blob,ArrayBuffer};
   runInNewContext(code,globals);
   const api=globals.edaEsbuildExportName;
-  const result=await (board?api.probeOnlinePrivateBoard():api.probeOnlinePrivatePage());
-  assert.equal(result.state,board?'board-candidate':'page-candidate',result.reason);
-  assert.equal(result.extension_version,'0.11.0');
-  assert.equal(lines.length,1);
-  assert.ok(JSON.parse(lines[0]).enet===(board?pair.pcb_raw:sch.raw_enet));
-  return lines[0];
+  const privateMenu=board?api.probeOnlinePrivateBoard:api.probeOnlinePrivatePage;
+  const localMenu=board?api.probeOnlineCheckBoard:api.probeOnlineCheckPage;
+  return async local=>{
+    const start=performance.now();
+    const result=await (local?localMenu:privateMenu)();
+    const elapsed=performance.now()-start;
+    assert.equal(result.extension_version,'0.12.0');
+    assert.equal(lines.length,1);
+    const line=lines.pop();
+    const data=JSON.parse(line);
+    if(local){
+      assert.equal(result.state,'candidate-checked',result.reason);
+      assert.equal(result.side,board?'pcb':'page');
+      assert.equal(result.engineering_verified,false);
+      assert.equal(result.common_revision,'unknown');
+      assert.equal(result.physical_mapping,'not-run');
+      assert.equal(result.design_wide_coverage,'unverified');
+      assert.ok(JSON.stringify(data)===JSON.stringify(result));
+      assert.ok(![parentProjectUuid,uuid,page,pcb.uuid].some(id=>line.includes(id)));
+      assert.ok(!/"(?:enet|receipt|items|pins|unique_id|designator|primitive_id|project_id|library_uuid|net)"\s*:/u.test(line));
+    }else{
+      assert.equal(result.state,board?'board-candidate':'page-candidate',result.reason);
+      assert.ok(data.enet===(board?pair.pcb_raw:sch.raw_enet));
+    }
+    return {line,elapsed};
+  };
 }
-const left=await dialog(false),right=await dialog(true);
+const pageTab=simulatedTab(false),pcbTab=simulatedTab(true);
+const left=(await pageTab(false)).line,right=(await pcbTab(false)).line;
 const observed=JSON.parse(left).receipt.items.map(item=>item.component);
 assert.deepEqual(observed.filter(c=>c.designator==='U1').map(c=>c.pins.length).sort((a,b)=>a-b),[4,4,12,29]);
 assert.equal(observed.flatMap(c=>c.pins).filter(p=>p.no_connected===true).length,3);
@@ -111,13 +132,44 @@ for(const [a,b] of [[right,left],[left,right.slice(0,-1)],[left,JSON.stringify({
   }
 }
 const digest=text=>createHash('sha256').update(text).digest('hex');
-assert.equal(digest(result.stdout),'886389f1eb90fef72dfb771c9775c2f0d34d4a242b873d8413f446dc0ef750ee');
+// Synthetic compatibility input only. A release change affects both canonical receipt hashes.
+function legacy(line){
+  const row=JSON.parse(line);
+  row.receipt.extension_version='0.11.0';
+  return JSON.stringify(row);
+}
+const historical=check(legacy(left),legacy(right));
+assert.equal(historical.status,0);
+const legacy_fixture_sha256=digest(historical.stdout);
+assert.equal(legacy_fixture_sha256,'886389f1eb90fef72dfb771c9775c2f0d34d4a242b873d8413f446dc0ef750ee');
+assert.deepEqual({...JSON.parse(historical.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
 const compact=check(left,right,portable,'--summary');
 assert.equal(compact.status,0);
 const brief=JSON.parse(compact.stdout);
 assert.deepEqual([brief.matched_components,brief.matched_units,brief.matched_pins,brief.multiple_pads,
   brief.schematic.matching_names,brief.pcb.pads.same_named,brief.pcb.pads.both_empty],[35,38,173,2,173,172,3]);
 assert.deepEqual(brief.membership,r.membership);
+// One warm-up + eleven rounds per menu. Reuse the tabs, rotate order, exclude test assertions.
+const menus=[
+  ['private_page',pageTab,null,left],['private_pcb',pcbTab,null,right],
+  ['local_page',pageTab,brief.schematic],['local_pcb',pcbTab,brief.pcb]
+];
+const menu_ms={};
+for(let i=0;i<12;i++){
+  for(let j=0;j<menus.length;j++){
+    const [key,tab,expected,raw]=menus[(i+j)%menus.length];
+    const {line,elapsed}=await tab(!!expected);
+    if(expected){
+      const data=JSON.parse(line);
+      assert.equal(data.source_sha256,expected.sha256);
+      assert.deepEqual(data.summary,expected);
+    }else assert.ok(line===raw);
+    const row=menu_ms[key]??={bytes:Buffer.byteLength(line),sha256:digest(line),samples:[]};
+    assert.equal(digest(line),row.sha256);
+    if(i)row.samples.push(elapsed);
+  }
+}
+for(const row of Object.values(menu_ms))row.median=row.samples.toSorted((a,b)=>a-b)[5];
 const times=[[],[],[]];
 for(let i=0;i<12;i++){
   for(let j=0;j<3;j++){
@@ -131,6 +183,7 @@ for(let i=0;i<12;i++){
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
+  menu_ms,legacy_fixture_sha256,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
   process_ms:{order:['standard','portable','portable-summary'],node:process.version,samples:times},
