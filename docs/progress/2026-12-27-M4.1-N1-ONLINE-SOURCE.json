@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-ONLINE-SOURCE",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "在线原理图直接属性、宿主绑定与网表分开核对",
+  "scope": "M4.1-A1.2、A1.3 只读诊断。实现 3cf8412290f7d4fb26096c338302c999acabaaab。仅用 PWAY 同一份桌面封存模拟浏览器，未调整 N2、目标库、原件或工程放行条件。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md"
+  ],
+  "work_completed": [
+    "在线候选包 0.14.0 增加第 9 个原理图菜单，PCB 仍有 6 个菜单。只有新增菜单调用 getDocumentSource。源码与 ENET 前后各读一次，两轮普通器件、七次上下文观察，30 秒截止。仅显示摘要和前 12 个异常的单元序号、器件行及属性行。",
+    "标准与单文件 CLI 新增 --require-page-source，核对外部提供的源码 SHA-256、单行私有回执和 ENET。复用同一 TypeScript 检查器。更新项目 Skill、浏览器说明与异机恢复文档。接口代理核对 Beta 能力，证据代理复核样本边界，测试代理编写反例，主代理集成及回放。AI 审查未作为人工签核。"
+  ],
+  "problems": [
+    "38 个普通单元的宿主对象编号与网表中器件、符号、封装三项均相等。仅靠这两处无法判断哪些原始 ATTR 真正存在。",
+    "初次集成时非严格宿主包装下两个 readPage 函数互相覆盖，原有菜单读取失败。审查还发现空 LINE 可能绕过 ID 查重、未知记录可能掩盖直接属性。"
+  ],
+  "solutions": [
+    "限定当前页唯一 SCH_PAGE 末段。按图元、子件、位号和 UID 对照直接 ATTR，缺失、空值、不同、相同与宿主未报告分列。拒绝歧义与未知页内记录，八个空 LINE 也检查 ID。仅比较对象编号，不用模板或 ENET 补齐。",
+    "给打包的每个模块独立作用域。保留旧菜单及历史回执兼容测试，新增重复键、错页、截断、内联冲突、身份变化、重入、隐私及字节变化回归。"
+  ],
+  "validation": [
+    "扩展 fb621f7eab3a8336c226d7c47a6a26e1680128553e510ea58e0b6567bcb4d996，22055 字节。单文件核对器 713538452a4321521754ae05c071f4d8858091266f3e193943ae17eb1c3699dd，67669 字节。Node v24.18.0。标准、单文件与模拟菜单的源码摘要逐字节相同。",
+    "node adapters/jlceda/bench/replay-online-unit-pins.mjs --reference。单元回执 6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07。P1 1238050 字节，ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05。原理图 ENET 4052502dc5a7c0116240ca34500b3088ddcabbf6ede3713bbc2ba6f6a99cc5f0。",
+    "源码 72 个 COMPONENT 图元，当前页普通单元 38 个、35 件、173 个脚名一致。另 34 个图元不在本次普通单元样本中。直接 Device 37 个编号相同、1 个空值。Symbol 相同 30、缺失 8。Footprint 相同 15、缺失 23。共 32 项待查。独立 Python 逐行计数相同。U1 第 2683、2694、2705、2716 行缺直接符号及封装。H2 第 3164 行缺封装。C1 第 2905 行直接器件属性为空。行号指 COMPONENT，从 1 起。",
+    "模拟菜单预热一次、交错 11 轮，中位 78.86 ms。摘要 2309 字节，SHA-256 db8c2792124891ef9e8beb2d8ce452444e674e95228886994234340d4680fde0。两种 CLI 均拒绝源码换页及字节变化。保留 0.11、0.12、0.13 兼容回放及原 U1/H2 单元互换反例。私有回放记录 008f88782aeaf136db771ea3110e5ef8da502c2ffb83e2ec2002ae81705781b3。",
+    "npm --prefix adapters/jlceda test 共 1622 项全通过，用时 156.85 秒。日志 53006d1456fd6832d87fbfae2d9489df4a37c5fa75127de9f76f12bc897f9dba。python -m unittest discover -s tests -v 共 876 项，用时 327.062 秒，873 项通过，跳过两项符号链接和一项真实 ngspice47。日志 9979fea9e8a1c266651d8be1cc8255bf49046c022973b33a8729207507bb2817。",
+    "PWAY 按时间、路径、Git 忽略状态清除本节点 168 个编译文件、4 个重复打包产物和 2 个 npm 调试日志，共 1825035 字节。保留两份私有测试日志和一份回放证据，未删历史原件。"
+  ],
+  "remaining_limits": [
+    "无已核验授权在线测试工程。未实测安装、真实响应结构、切页或新会话。仅支持受限逐行格式，不能还原任意增量日志。双采样与摘要不能认证来源、共同修订、完整设计或独立物理映射。U1/H2 直接声明、C1 争议、针序和孔径依据仍待核。未写 EDA、读取目标库或进行 DRC、DFM、人工签核。",
+    "PWAY 无法解析 LIMENGPC，未远程部署或清理。包新增功能使大小增加。未实现或证明删码 99%、全软件提速 1000 倍或所有功能无回归。"
+  ],
+  "research_basis": [
+    "E06 DocEDA 启发分层核对实例声明、宿主观察和导出网表。双采样、行定位、阈值及保守拒绝为工程决策。未运行模型或测量 AI 准确率。官方 Beta 接口 https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getdocumentsource.html 不提供本项目的证据验收保证。"
+  ],
+  "next_goals": [
+    "在获准的在线测试工程核对实际源码格式、界面可读性、换页拒绝和新会话重读。保留各自原始来源和修订依据，未获独立证据前保持 A1 阻断。",
+    "异机只查结论在 GitHub 搜索 M4.1-N1-ONLINE-SOURCE。试用取单个扩展。已有私有输入仅取同提交单文件 CLI。旧版按提交恢复，避免多份并存。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/development/m41-recovery-and-cleanup.md",
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "adapters/jlceda/build-online-check.mjs",
+    "adapters/jlceda/eext-online-probe/build.mjs",
+    "adapters/jlceda/eext-online-probe/extension.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/src/browser-source.ts",
+    "adapters/jlceda/test/browser-source.test.mjs",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-check.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/progress/2026-12-27-M4.1-N1-HEADER-ORDER.json",
+    ".runtime/m41-unit-pins-live/pcb-reader/probe-result.json",
+    ".runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2",
+    ".runtime/m41-online-source-replay.json",
+    ".runtime/m41-online-source-python.log",
+    ".runtime/m41-online-source-npm.log"
+  ]
+}
