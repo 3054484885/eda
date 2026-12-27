@@ -79,6 +79,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 需要核对来源 PCB 的位置时，按[位置回放步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#只读核对来源-pcb-的器件与焊盘位置)检查 paired.mode 和 placement_summary。分开统计宿主焊盘、可追溯模板、未知项与器件锚点差异。保留同号不同 ID 和原坐标系。位置接近不能证明物理针序。仅查结果时在 GitHub 查询 `M4.1-N1-PAD-PLACEMENT`，无需下载历史运行目录。
 
+多单元器件按[单元引脚回放步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#多单元原理图引脚回放)读取 bindings.unit_pins。按单元图元 ID 保留重复位号，再按 UID 核对脚号并集。分别报告直接符号来源、同文件候选模板、实例未连接标记、网名和同号多焊盘。空网不推断意图。LIMENGPC 只查本次采样时在 GitHub 搜索 `M4.1-N1-UNIT-PINS`。
+
 ## 桌面历史选区
 
 有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。

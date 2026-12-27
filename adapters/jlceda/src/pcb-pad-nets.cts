@@ -75,8 +75,8 @@ export async function capturePcbPadNets(eda:any, expected:PadScope, validate=val
 
 /** Fixed renderer sequence, serialized without module bindings. The two reads are sequential. */
 export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./owned-page-read.cjs').OwnedPageRequest,
-    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false,bindings=false,placement=false) {
-  if(placement&&!bindings)throw Error('Placement requires bindings');
+    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false,bindings:boolean|'units'=false,placement=false) {
+  if(placement&&bindings!==true)throw Error('Placement requires bindings');
   if(bindings&&(census||netlistFile||instancePins))throw Error('Separate bindings required');
   if(census&&(netlistFile||instancePins))throw Error('Separate census required');
   if(instancePins&&netlistFile)throw Error('Separate instance and file observations required');
@@ -171,7 +171,7 @@ export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./own
     if(JSON.stringify(pcb)!==JSON.stringify(await readRefs(false)))throw Error('PCB bindings changed');
     await check();
   }
-  const schematic=await read(eda,page,census?{scopeControl:true,census:true}:instancePins?{scopeControl:true,instancePins:true}:netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
+  const schematic=await read(eda,page,census?{scopeControl:true,census:true}:instancePins||bindings==='units'?{scopeControl:true,instancePins:true}:netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
   if(pcb){
     const checkPage=async()=>{
       const doc=await eda.dmt_SelectControl.getCurrentDocumentInfo();

@@ -63,6 +63,37 @@ stored_fields 标识原回执保存的范围。digests-only 仅有两份摘要�
 
 membership_changes 按非空网名分组，endpoint_changes 按 UID 和原脚号各记一次，仅包含网名不同且至少一侧非空的端点。null 表示该侧缺少键，空串表示显式空名。same-members 和 different-members 比较该端点两侧所在网的全部成员，无法确定设计意图。重复实体焊盘单列数量。两侧同名但位号冲突的 12 个脚保留在 differences 的 identity_conflict 中，不计入 48 个端点。即使全部文件一致，仍无法推定共同修订、生产者身份、物理映射或连通性。
 
+## 多单元原理图引脚回放
+
+在已有封存回执的 D 盘开发树，用无配置 PowerShell 运行以下命令。只查结果时在 GitHub 搜索 `M4.1-N1-UNIT-PINS`，无需下载工程或构建目录。
+
+```powershell
+. ./scripts/project-env.ps1
+npm --prefix adapters/jlceda run build
+if ($LASTEXITCODE) {throw '适配器构建失败'}
+$nativeRun=(Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$paired=(Resolve-Path .runtime/m41-unit-pins-live).Path
+$raw=node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --paired-run $paired
+if ($LASTEXITCODE) {throw '回放失败'}
+$r=$raw | ConvertFrom-Json
+$units=$r.bindings.unit_pins
+if ($r.paired.mode -ne 'source-unit-pins-readonly' -or !$units.summary) {throw '缺少单元读数'}
+$units.summary
+$units.parts | Where-Object designator -in 'U1','H2' | Select-Object designator,subpart_name,direct_symbol_relation,@{n='pins';e={$_.pins.Count}}
+$units.parts.pins | Where-Object { $_.no_connected -or $_.instance_nc.Count -or $_.pads.Count -ne 1 } |
+  Select-Object primitive_id,number,name,no_connected,schematic_net,pcb_net,instance_nc,pads
+```
+
+需要重新采样时沿用下文封存副本、隔离运行时和全新输出目录。只用四参数只读入口，单参数会启动写入流程。
+
+```powershell
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-unit-pins $requestFile $pcbDocumentUuid $savedInventorySha256
+```
+
+每侧最多 512 个单元或器件，每单元最多 256 脚，合计最多 2048 脚和 4096 条同号焊盘关联。完整图元 ID 识别单元，UID 下的脚号并集核对原理图 ENET。分别查看 missing、unmatched_nc、unmatched_templates 及 identity_conflicts。missing_from_host 只计原理图 ENET 有、宿主未返回的唯一编号。missing_from_schematic、missing_from_pcb 和 without_pad 按宿主引脚实例计，不能反推整板范围。网名空串和缺记录的 null 分开。
+
+宿主 Symbol UUID 只用于在同一页文件选择候选模板。按来源 partId 选 PART，保留宿主单元名差异。按完整实例脚 ID 查 NO_CONNECT，并与宿主标记和两侧网名分别核对。name_differences 只比较宿主与原理图 ENET，另查模板脚名和 PCB 的空名。不得补写直接 Symbol、认定物理映射或推断工程 NC。宿主依次采样，回放复核同次回执，不能证明同一修订或独立人工复核。
+
 ## 只读核对来源 PCB 的器件与焊盘位置
 
 在有完整私有回执的 D 盘开发树中，使用无配置 PowerShell，按下节构建适配器后离线复算。无原件时可查[公开汇总](../progress/2026-12-27-M4.1-N1-PAD-PLACEMENT.json)，或运行下节的合成测试。

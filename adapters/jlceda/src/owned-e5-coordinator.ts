@@ -269,8 +269,9 @@ async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:s
         const input=pad.paired==='file'?{...pair,schematic:{...pair.schematic,
           netlist_file:{...pair.schematic.netlist_file,sha256:report.file_sha256}}}:pair;
         const components=observeCorrespondence(project,'scoped-readonly').components;
-        if(pad.paired==='bindings'||pad.paired==='placement')
-          report.bindings=compareSourceBindings(input,hand.payload.pads,preflight.selected,components,pad.paired==='placement');
+        if(pad.paired==='bindings'||pad.paired==='placement'||pad.paired==='units')
+          report.bindings=compareSourceBindings(input,hand.payload.pads,preflight.selected,components,
+            pad.paired==='placement',pad.paired==='units'?project:undefined);
         else report.netlists=compareNetlistPair(input,hand.payload.pads,preflight.selected,components,pad.paired==='file',pad.paired==='pins',
           pad.paired==='census'?observeProjectReadOnly(request.manifest_name,result.after,{project_uuid:sha(result.projectRoot)}):undefined);
       }

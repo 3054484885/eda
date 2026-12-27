@@ -3,7 +3,7 @@ import {parseEnetV2Document,type EnetV2PinRef} from './enet-v2.js';
 import {isDeepStrictEqual} from 'node:util';
 import {component as readPart,field} from './browser-pins.js';
 import type {PadRead} from './pcb-pad-nets.cjs';
-import type {observeCorrespondence} from './source-correspondence.js';
+import {symbolPins,type observeCorrespondence} from './source-correspondence.js';
 
 import {compareCensus} from './pair-census.js';
 import type {ScopedBoundProject} from './source-context.js';
@@ -73,6 +73,13 @@ function compareFile(file:any,project:string,sch:ReturnType<typeof inventory>,ra
     nets:other.graph.nets.length,atomic_snapshot:false,revision_authority:'unknown',page_scope:'unknown'};
 }
 
+function checkedInstance(raw:any){
+  const part=readPart(raw);
+  const pins=[...raw.pins].sort((a,b)=>a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
+  if(!isDeepStrictEqual({...raw,pins},part))throw Error('Invalid instance fields');
+  return part;
+}
+
 // Strict single-page profile. Compare complete IDs using the observed 4.1.128
 // convention, never split an ID. Repeated numbers retain each primitive.
 function compareInstances(page:any,components:readonly Source[],sch:Inventory,pcb:Inventory,
@@ -90,9 +97,8 @@ function compareInstances(page:any,components:readonly Source[],sch:Inventory,pc
   const summary={components:rows.length,pins:0,marked:0,unmarked:0,unknown:0,marked_with_named_net:0,
     name_differences:0,repeated_numbers:0};
   const parts=rows.map(raw=>{
-    const part=readPart(raw),uid=part.unique_id,row=sources.get(uid),left=sch.parts.get(uid),right=pcb.parts.get(uid);
-    const ordered=[...raw.pins].sort((a,b)=>a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
-    if(!isDeepStrictEqual({...raw,pins:ordered},part)||!row||!left||ids.has(part.primitive_id)||
+    const part=checkedInstance(raw),uid=part.unique_id,row=sources.get(uid),left=sch.parts.get(uid),right=pcb.parts.get(uid);
+    if(!row||!left||ids.has(part.primitive_id)||
        part.primitive_id!==row.source.atom_id||row.pins.state!=='observed-part'||!valid(part.subpart_name)||
        row.pins.part_id!==part.subpart_name||
        [row.identifiers.unique_id,row.identifiers.designator,row.identifiers.device].some(f=>f.state!=='explicit')||
@@ -141,13 +147,20 @@ function pairInventories(pair:any,pads:PadRead,scope:PairScope){
   return {pcb,sch,page};
 }
 
+// Explicit JSON null and an ATTR without a value are different observations.
+function storedClaim(claim:Source['identifiers']['symbol']){
+  return {...claim,claims:claim.claims.map(({value,source})=>
+    value===undefined?{source,value_missing:true}:{source,value})};
+}
+
 // Diagnostic only. Never use an observed getter to fill a missing source claim.
-export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,components:readonly Source[],requirePlacement=false){
+export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,components:readonly Source[],
+    requirePlacement=false,unitProject?:ScopedBoundProject){
   const {pcb,sch,page}=pairInventories(pair,pads,scope);
   const exact=(v:any,keys:string)=>v&&typeof v==='object'&&!Array.isArray(v)&&
     isDeepStrictEqual(Object.keys(v).sort(),keys.split(','));
   if(!exact(pair,'bindings,pcb_raw,schematic')||!exact(pair.bindings,'pcb,schematic')||
-      Object.hasOwn(page,'netlist_file')||Object.hasOwn(page,'instance_pins'))throw Error('Separate binding inventory required');
+      Object.hasOwn(page,'netlist_file')||Object.hasOwn(page,'instance_pins')!==!!unitProject||(unitProject&&requirePlacement))throw Error('Separate binding inventory required');
   const owners=new Map(pads.components.map(c=>[c.id,c]));
   const placement_summary={components:0,pads:0,exact_templates:0,anchors_equal:0,anchors_different:0,anchors_unknown:0,
     geometry_equivalence:'unverified'};
@@ -215,9 +228,7 @@ export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,comp
       expected.delete(primitive_id);remaining.delete(uid);designators.set(designator,uid);
       function compare(key:'device'|'symbol'|'footprint',prop:string){
         const raw=row[key],claim=c!.identifiers[key],exported=part!.props[prop];
-        // Explicit JSON null and an ATTR without a value are different observations.
-        const direct={...claim,claims:claim.claims.map(({value,source})=>
-          value===undefined?{source,value_missing:true}:{source,value})};
+        const direct=storedClaim(claim);
         if(raw!==null&&!exact(raw,'library_uuid,uuid'))throw Error('Malformed binding');
         const host=raw===null?null:{library_uuid:field(raw.library_uuid),
           uuid:!schematic&&key==='device'&&exact(raw.uuid,'uuid')?{uuid:field(raw.uuid.uuid)}:field(raw.uuid)};
@@ -242,12 +253,102 @@ export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,comp
   summary.page_units=schematic.length;summary.pcb_components=board.length;
   return {scope:'source-instance-getters-only',summary,schematic,pcb:board,schematic_enet:sch.receipt,pcb_enet:pcb.receipt,
     ...(requirePlacement?{placement_summary}:{}),
+    ...(unitProject?{unit_pins:compareUnitPins(page.instance_pins,unitProject,components,schematic,board,owners,sch,pcb)}:{}),
     engineering_gate:'blocked',engineering_verified:false,revision_authority:'unknown',atomic_snapshot:false,
     library_authority:'unknown',page_scope:'unknown',pin_to_pad_mapping:'unverified'};
 }
 
+type UnitBinding={source:Source['source'];uid:string;designator:string;symbol?:{host:{uuid:unknown}|null;source_relation:string}};
+type BoardOwner=PadRead['components'][number];
+
+// Compare only within the same sealed file. A host UUID selects a candidate template,
+// it cannot supply a missing direct Symbol or prove a physical pin-to-pad relation.
+function compareUnitPins(rows:unknown,project:ScopedBoundProject,components:readonly Source[],units:UnitBinding[],
+    board:UnitBinding[],owners:Map<string,BoardOwner>,sch:Inventory,pcb:Inventory){
+  if(!Array.isArray(rows)||rows.length!==units.length)throw Error('Unit count mismatch');
+  const {file,docs}=bindingFile(project,units,'SCH_PAGE');
+  const pending=new Map(units.map(u=>[u.source.atom_id,u]));
+  const sources=new Map(components.filter(c=>c.source.document_type==='SCH_PAGE'&&c.source.document_uuid===file.uuid)
+    .map(c=>[c.source.atom_id,c]));
+  const declarations=new Map<string,SourceDocument['atoms']>();
+  for(const atom of docs.get(file.uuid)!.atoms){
+    const parent=atom.data?.parentId;
+    if(atom.deleted||atom.type!=='ATTR'||atom.data?.key!=='NO_CONNECT'||!valid(parent))continue;
+    const list=declarations.get(parent)??[];
+    list.push(atom);declarations.set(parent,list);
+  }
+  const physical=new Map(board.map(b=>{
+    const index=new Map<string,BoardOwner['pads']>();
+    for(const pad of owners.get(b.source.atom_id)!.pads){
+      const list=index.get(pad.number)??[];
+      list.push(pad);index.set(pad.number,list);
+    }
+    return [b.uid,{source:b.source,index}] as const;
+  }));
+  const numbers=new Map<string,Set<string>>(),ids=new Set<string>();
+  const summary={units:units.length,pins:0,marked:0,unmarked:0,unknown:0,marked_with_named_net:0,
+    repeated_numbers:0,missing_from_host:0,missing_from_schematic:0,missing_from_pcb:0,without_pad:0,
+    template_unknown:0,template_number_differences:0,unmatched_templates:0,subpart_differences:0,
+    name_differences:0,net_differences:0,pad_net_differences:0,instance_nc_claims:0};
+  let padLinks=0;
+  const parts=Array.from(rows,raw=>{
+    const part=checkedInstance(raw),id=part.primitive_id,uid=part.unique_id,u=pending.get(id),c=sources.get(id);
+    if(!u||!c||uid!==u.uid||part.designator!==u.designator||!isDeepStrictEqual(u.source,c.source))
+      throw Error('Unit ownership mismatch');
+    pending.delete(id);
+    const uuid=u.symbol?.host?.uuid,doc=valid(uuid)?docs.get(uuid):undefined;
+    const candidate=doc?.doc_type==='SYMBOL'?doc:null;
+    const template=symbolPins(file,c.component,{document:candidate,
+      state:candidate?'observed':doc?'wrong-type':valid(uuid)?'not-found':'unreported'});
+    const byId=new Map(template.pins.map(p=>[id+'-'+p.source.atom_id,p]));
+    const subpart_relation=!valid(part.subpart_name)||!valid(template.part_id)?'unknown':
+      part.subpart_name===template.part_id?'equal':'different';
+    if(subpart_relation==='different')summary.subpart_differences++;
+    const seen=numbers.get(uid)??new Set<string>(),owner=physical.get(uid);
+    numbers.set(uid,seen);
+    const pins=part.pins.map(p=>{
+      if(ids.has(p.primitive_id)||++summary.pins>2048)throw Error('Duplicate or excessive unit pins');
+      ids.add(p.primitive_id);
+      const n=p.number,a=sch.parts.get(uid)!.pins.get(n),b=pcb.parts.get(uid)?.pins.get(n);
+      if(seen.has(n))summary.repeated_numbers++;
+      seen.add(n);
+      const pads=owner?.index.get(n)??[];
+      if((padLinks+=pads.length)>4096)throw Error('Unit pad association budget exceeded');
+      if(!pads.length)summary.without_pad++;
+      if(!a)summary.missing_from_schematic++;
+      if(!b)summary.missing_from_pcb++;
+      if(a&&a.name!==p.name)summary.name_differences++;
+      if(a&&b&&a.net!==b.net)summary.net_differences++;
+      if(b&&pads.some(pad=>pad.net!==b.net))summary.pad_net_differences++;
+      summary[p.no_connected===null?'unknown':p.no_connected?'marked':'unmarked']++;
+      if(p.no_connected&&(a?.net||b?.net||pads.some(pad=>pad.net)))summary.marked_with_named_net++;
+      const t=byId.get(p.primitive_id);
+      byId.delete(p.primitive_id);
+      if(!t||t.number.state!=='explicit')summary.template_unknown++;
+      else if(t.number.value!==n)summary.template_number_differences++;
+      const nc=(declarations.get(p.primitive_id)??[]).map(a=>({
+        source:{...u.source,atom_id:a.id,line:a.line,field:'/value'},
+        ...(a.data?.value===undefined?{value_missing:true}:{value:a.data.value})}));
+      declarations.delete(p.primitive_id);summary.instance_nc_claims+=nc.length;
+      return {...p,template:t?{source:t.source,number:storedClaim(t.number),name:storedClaim(t.name)}:null,instance_nc:nc,
+        schematic:a?.source_pointer??null,schematic_name:a?.name??null,schematic_net:a?.net??null,
+        pcb:b?.source_pointer??null,pcb_name:b?.name??null,pcb_net:b?.net??null,pads,intentional_nc:'unknown'};
+    });
+    summary.unmatched_templates+=byId.size;
+    return {...part,source:u.source,source_part_id:template.part_id,subpart_relation,template_state:template.state,
+      direct_symbol_relation:u.symbol?.source_relation,template_part:template.part?.source??null,
+      unmatched_templates:[...byId.values()].map(t=>t.source),pcb_source:owner?.source??null,
+      identity_conflicts:pcb.parts.has(uid)?identityFields.filter(k=>sch.parts.get(uid)!.props[k]!==pcb.parts.get(uid)!.props[k]):null,pins};
+  });
+  const missing=sch.graph.components.flatMap(c=>c.pins.filter(p=>!numbers.get(c.id)?.has(p.number))
+    .map(p=>({uid:c.id,number:p.number,schematic:p.source_pointer})));
+  summary.missing_from_host=missing.length;
+  return {summary,parts,missing,unmatched_nc:[...declarations.values()].flat().map(a=>({atom_id:a.id,line:a.line,parent:a.data?.parentId})),
+    template_selection:'host-symbol-in-page-file',engineering_verified:false,pin_to_pad_mapping:'unverified'};
+}
+
 type BindingRows=ReturnType<typeof compareSourceBindings>['schematic'];
-function bindingFile(project:ScopedBoundProject,rows:BindingRows,type:'SCH_PAGE'|'PCB'){
+function bindingFile(project:ScopedBoundProject,rows:readonly {source:Source['source']}[],type:'SCH_PAGE'|'PCB'){
   const uuid=rows[0]?.source.document_uuid;
   const files=project.bindings.filter(b=>b.doc_type===type&&b.uuid===uuid),file=files[0];
   if(!file||files.length!==1||rows.some(({source:s})=>s.document_type!==type||s.document_uuid!==uuid||
@@ -263,7 +364,7 @@ function bindingFile(project:ScopedBoundProject,rows:BindingRows,type:'SCH_PAGE'
       document_uuid:d.uuid,line:d.start_line,version:supported?v:null,
       ...(!supported&&Object.hasOwn(d.header,'version')?{version_state:'unsupported'}:{})};
   };
-  return {docs,locate};
+  return {docs,locate,file};
 }
 
 // Compare only parsed atom content. Order, versions and file locators are independent observations.

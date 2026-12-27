@@ -63,7 +63,7 @@ test('serialized census brackets both netlists and snapshots shared references i
 function position(x){
   return {getState_X:()=>x,getState_Y:()=>-2.5,getState_Rotation:()=>90,getState_Layer:()=>1};
 }
-function bindingCapture(change=()=>{},modes=[false,false,false],placement=false){
+function bindingCapture(change=()=>{},modes=[false,false,false],placement=false,bindings=true){
   const read=Function('return ('+captureNetlistPair.toString()+')')();
   const calls=[],device={libraryUuid:'lib',uuid:'dev',name:'ignored'};
   let current={...doc},pcbReads=0,pageReads=0;
@@ -94,10 +94,11 @@ function bindingCapture(change=()=>{},modes=[false,false,false],placement=false)
     }},
   };
   const result=read(eda,pads,page,async(api,scope,opts)=>{
-    assert.equal(api,eda);assert.equal(scope,page);assert.deepEqual(opts,{scopeControl:true});
+    assert.equal(api,eda);assert.equal(scope,page);
+    assert.deepEqual(opts,bindings==='units'?{scopeControl:true,instancePins:true}:{scopeControl:true});
     calls.push('SCH');current={...doc,documentType:1,uuid:page.page_uuid,tabId:'sch'};
     return {tab_id:'sch',page_component_count:2};
-  },...modes,true,placement);
+  },...modes,bindings,placement);
   return {result,calls};
 }
 test('serialized bindings retain separate units, exact library IDs and unreported references',async()=>{
@@ -125,10 +126,18 @@ test('serialized bindings reject changed identities, shared references and stale
   }
 });
 test('binding capture cannot combine file, pin or census modes, even before the first host read',async()=>{
-  for(const modes of [[true,false,false],[false,true,false],[false,false,true]]){
-    const {result,calls}=bindingCapture(undefined,modes);
+  for(const bindings of [true,'units'])for(const modes of [[true,false,false],[false,true,false],[false,false,true]]){
+    const {result,calls}=bindingCapture(undefined,modes,false,bindings);
     await assert.rejects(result,/binding/i);assert.deepEqual(calls,[]);
   }
+});
+test('serialized unit mode requests instance pins with both binding inventories and excludes placement',async()=>{
+  const run=placement=>bindingCapture(undefined,undefined,placement,'units');
+  const {result,calls}=run(false);
+  assert.equal((await result).bindings.schematic.length,2);
+  assert.deepEqual(calls,['pcb','JLCEDA','pcb','SCH','page','page']);
+  const mixed=run(true);
+  await assert.rejects(mixed.result);assert.deepEqual(mixed.calls,[]);
 });
 
 const field=value=>({state:'explicit',value});
@@ -153,6 +162,74 @@ async function bindingSample(){
       footprint:{state:'missing',value:null,claims:[]}}}));
   return [pair,structuredClone(pads),page,[part,...units]];
 }
+async function unitSample(){
+  const args=await bindingSample(),[pair,,,parts]=args;
+  const path='sch/Hub/Page.esch2',sha256='0'.repeat(64),doc_type='SCH_PAGE',uuid=page.page_uuid;
+  const project={bindings:[{path,doc_type,uuid,observation:{source:{sha256},
+    documents:[{doc_type,uuid,start_line:1,header:{version:1},atoms:[]}]}}]};
+  pair.schematic.instance_pins=parts.slice(1).map((row,i)=>{
+    const primitive_id=row.source.atom_id,subpart_name='dev.'+(i+1);
+    Object.assign(row.source,{path,sha256,line:i+2});
+    row.component={id:primitive_id,data:{partId:subpart_name}};
+    const numbers=i?['3','01']:['01','2'];
+    return {primitive_id,subpart_name,unique_id:'id',designator:'U1',pins:numbers.map((number,j)=>({
+      primitive_id:primitive_id+'-p'+j,number,name:'',no_connected:[null,true,false,null][2*i+j]}))};
+  });
+  return [...args,false,project];
+}
+test('unit pin union preserves repeated numbers, NC flags, blank nets and unresolved symbols',async()=>{
+  const args=await unitSample();
+  args[1].components[0].pads.push({id:'e1p4',number:'01',net:'A'});
+  const view=compareSourceBindings(...args),{summary:s,parts}=view.unit_pins;
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  assert.deepEqual([view.engineering_gate,view.pin_to_pad_mapping],['blocked','unverified']);
+  assert.deepEqual([s.units,s.pins,s.marked,s.unmarked,s.unknown,s.repeated_numbers],[2,4,1,1,2,1]);
+  assert.deepEqual([s.missing_from_host,s.missing_from_schematic],[0,0]);
+  assert.ok(s.template_unknown>0);
+  assert.deepEqual(parts.flatMap(c=>c.pins.map(p=>[c.primitive_id,p.number,p.schematic_net,p.pcb_net,p.intentional_nc])),
+    [['s1','01','A','A','unknown'],['s1','2','','','unknown'],['s2','3','B','B','unknown'],['s2','01','A','A','unknown']]);
+  assert.deepEqual(parts[0].pins[0].pads,[args[1].components[0].pads[0],args[1].components[0].pads[3]]);
+  args[0].schematic.instance_pins[1].pins[0].number='1';
+  const mismatch=compareSourceBindings(...args).unit_pins;
+  assert.deepEqual([mismatch.summary.missing_from_host,mismatch.summary.missing_from_schematic],[1,1]);
+  assert.equal(mismatch.parts[1].pins[0].schematic_net,null);
+});
+test('unit templates use full IDs, preserve incomplete claims and never supply missing direct identities',async()=>{
+  const args=await unitSample(),docs=args[5].bindings[0].observation.documents;
+  const atom=(id,type,line,data)=>({id,type,line,data,deleted:false});
+  docs.push({doc_type:'SYMBOL',uuid:'symbol',atoms:[
+    atom('dev.1','PART',10,{}),atom('p0','PIN',11,{partId:'dev.1'}),
+    atom('n','ATTR',12,{parentId:'p0',key:'Pin Number',value:'1'}),
+    atom('a','ATTR',13,{parentId:'p0',key:'Pin Name'}),
+    atom('p','PIN',14,{partId:'dev.1'})]});
+  docs[0].atoms.push(atom('nc','ATTR',15,{key:'NO_CONNECT',value:'yes',parentId:'s1-p1'}),
+    atom('other','ATTR',16,{key:'NO_CONNECT',parentId:'s1-p10'}));
+  const view=compareSourceBindings(...args),{summary,parts,unmatched_nc}=view.unit_pins;
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  assert.equal(view.schematic[0].symbol.direct.state,'unknown');
+  assert.equal(parts[0].pins[0].template.name.claims[0].value_missing,true);
+  assert.equal(parts[0].pins[1].instance_nc[0].source.line,15);
+  assert.equal(parts[1].pins[0].template,null);
+  assert.deepEqual([summary.template_number_differences,summary.template_unknown,summary.unmatched_templates],[1,3,1]);
+  assert.equal(unmatched_nc[0].line,16);
+  args[1].components[0].pads=Array.from({length:2049},(_,i)=>({id:'x'+i,number:'01',net:'A'}));
+  assert.throws(()=>compareSourceBindings(...args),/budget/);
+});
+test('unit replay rejects mixed modes, missing units, forged owners, reused pin IDs and lossy fields',async()=>{
+  const original=await unitSample();
+  assert.throws(()=>compareSourceBindings(...original.slice(0,4)));
+  for(const alter of [
+    (r,args)=>args[4]=true,(r,args)=>delete args[0].schematic.instance_pins,
+    (r,args)=>args[3][1].source.sha256='1'.repeat(64),r=>r.pop(),r=>r[1]=r[0],
+    r=>r[0].unique_id='other',r=>r[0].designator='U2',r=>r[0].extra=true,
+    r=>r[1].pins[0].primitive_id=r[0].pins[0].primitive_id,r=>r[0].pins[0].extra=true,
+    r=>r[0].pins[0].no_connected=0,r=>delete r[0].pins[0].no_connected,
+  ]){
+    const args=structuredClone(original);
+    alter(args[0].schematic.instance_pins,args);
+    assert.throws(()=>compareSourceBindings(...args),alter.toString());
+  }
+});
 const placedCapture=change=>bindingCapture(change,undefined,true);
 test('serialized placement brackets the PCB export and orders pads by full ID',async()=>{
   const {result,calls}=placedCapture();

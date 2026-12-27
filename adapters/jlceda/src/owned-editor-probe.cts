@@ -322,7 +322,7 @@ export async function invokeReadOnlyHandshake(
   scopeControlPages?: readonly OwnedPageRequest[],
   e5ContextOnly = false,
   e5Writer?: {projectId: string; pageUuid: string; tabId: string},
-  padScope?: PadScope & {pairedPage?:OwnedPageRequest; netlistFile?:boolean; instancePins?:boolean; census?:boolean; bindings?:boolean; placement?:boolean},
+  padScope?: PadScope & {pairedPage?:OwnedPageRequest; netlistFile?:boolean; instancePins?:boolean; census?:boolean; bindings?:boolean|'units'; placement?:boolean},
 ): Promise<Record<string, unknown>> {
   if(padScope && (page || libraryRequest!==undefined || projectExportRequest!==undefined || pinSelection || scopeControlPages || e5ContextOnly || e5Writer))
     throw Error('PCB pad readback requires a dedicated handshake');
@@ -957,7 +957,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       const scope={project_uuid:page!.project_uuid,board_uuid:padPcbUuid,board_title:page!.board_title!,
         ...(paired==='file'?{netlistFile:true}:{}),
         ...(paired==='census'?{census:true}:{}),
-        ...(paired==='bindings'||paired==='placement'?{bindings:true}:{}),
+        ...(paired==='units'?{bindings:'units' as const}:paired==='bindings'||paired==='placement'?{bindings:true}:{}),
         ...(paired==='placement'?{placement:true}:{}),
         ...(paired==='pins'?{instancePins:true}:{}),
         ...(paired?{pairedPage:{project_uuid:page!.project_uuid,board_uuid:page!.board_uuid!,board_title:page!.board_title!,
