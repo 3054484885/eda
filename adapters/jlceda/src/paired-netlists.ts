@@ -1,5 +1,6 @@
 /** Sequential same-host declarations. No assumption about atomicity, page coverage or physical mapping. */
 import {parseEnetV2Document,type EnetV2PinRef} from './enet-v2.js';
+import {parseStrictJson} from './strict-json.js';
 import {isDeepStrictEqual} from 'node:util';
 import {component as readPart,field} from './browser-pins.js';
 import type {PadRead} from './pcb-pad-nets.cjs';
@@ -396,16 +397,16 @@ function sharedDocuments(left:ReturnType<typeof bindingFile>,right:ReturnType<ty
   return shared;
 }
 
-/** A local DEVICE declaration is never evidence that an instance inherited it. */
-export function compareBindingDeclarations(project:ScopedBoundProject,bindings:ReturnType<typeof compareSourceBindings>){
-  const left=bindingFile(project,bindings.schematic,'SCH_PAGE'),right=bindingFile(project,bindings.pcb,'PCB');
+function declarationReader(){
   const summary={fields:0,explicit:0,observed_targets:0,host_equal:0,host_different:0,host_unknown:0,
     direct_unresolved_host_equal:0};
-  function side(rows:BindingRows,{docs,locate}:typeof left){
+  function side(rows:BindingRows,{docs,locate}:ReturnType<typeof bindingFile>,
+      select:(row:BindingRows[number])=>string|null=row=>row.device.direct.state==='explicit'?row.device.direct.value:null){
     const metas=new Map([...docs.values()].filter(d=>d.doc_type==='DEVICE')
       .map(d=>[d.uuid,d.atoms.filter(a=>a.type==='META'&&!a.deleted)]));
-    return rows.map(({source,uid,designator,device,symbol,footprint})=>{
-      const id=device.direct.state==='explicit'?device.direct.value:null;
+    return rows.map(row=>{
+      const {source,uid,designator,symbol,footprint}=row;
+      const id=select(row);
       const doc=valid(id)?docs.get(id):undefined;
       const atoms=doc&&metas.get(doc.uuid),meta=atoms?.length===1?atoms[0]:undefined;
       const attrs=meta?.data?.attributes;
@@ -436,8 +437,69 @@ export function compareBindingDeclarations(project:ScopedBoundProject,bindings:R
         ...(symbol?{symbol:compare('Symbol',symbol)}:{})};
     });
   }
+  return {side,summary};
+}
+
+/** A local DEVICE declaration is never evidence that an instance inherited it. */
+export function compareBindingDeclarations(project:ScopedBoundProject,bindings:ReturnType<typeof compareSourceBindings>){
+  const left=bindingFile(project,bindings.schematic,'SCH_PAGE'),right=bindingFile(project,bindings.pcb,'PCB');
+  const {side,summary}=declarationReader();
   return {schematic:side(bindings.schematic,left),pcb:side(bindings.pcb,right),summary,
     shared_documents:sharedDocuments(left,right),inheritance:'not-applied',engineering_gate:'blocked',engineering_verified:false};
+}
+
+// Encoded display attributes are independent observations, never fallback IDs.
+const nameId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);
+function nameUuid(raw:unknown){
+  if(typeof raw==='string'&&Buffer.byteLength(raw)<=4096){
+    try{
+      const obj=parseStrictJson(raw);
+      if(obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.hasOwn(obj,'uuid')){
+        const {uuid}=obj as Record<string,unknown>;
+        if(uuid==='')return {state:'empty',value:null} as const;
+        if(nameId(uuid))return {state:'explicit',value:uuid} as const;
+      }
+    }catch{/* Keep malformed or ambiguous nested JSON separate from absence. */}
+  }
+  return {state:'invalid',value:null} as const;
+}
+
+export function compareBindingNames(project:ScopedBoundProject,bindings:ReturnType<typeof compareSourceBindings>){
+  const file=bindingFile(project,bindings.schematic,'SCH_PAGE');
+  const page=file.docs.get(file.file.uuid)!;
+  const atoms=new Map(page.atoms.map(a=>[a.id,a]));
+  if(atoms.size!==page.atoms.length)throw Error('Ambiguous page atom');
+  const summary={fields:0,missing:0,invalid:0,empty:0,explicit:0,host_equal:0,host_different:0,direct_unresolved_host_equal:0};
+  const ids=new Map<string,string>();
+  const rows=bindings.schematic.map(({source,uid,designator,device,symbol,footprint})=>{
+    const atom=atoms.get(source.atom_id);
+    if(!atom||atom.deleted||atom.type!=='COMPONENT'||!atom.data||!symbol||
+        !Number.isSafeInteger(source.line)||source.line<1||source.line!==atom.line)throw Error('Component locator mismatch');
+    atoms.delete(source.atom_id);
+    const attrs=atom.data.attrs;
+    function read(key:string,item:typeof device){
+      const parsed=attrs===undefined?{state:'missing',value:null} as const:
+        !attrs||typeof attrs!=='object'||Array.isArray(attrs)?{state:'invalid',value:null} as const:
+        Object.hasOwn(attrs,key)?nameUuid((attrs as Record<string,unknown>)[key]):{state:'missing',value:null} as const;
+      summary.fields++;
+      summary[parsed.state]++;
+      const relation=(v:unknown)=>!parsed.value||!nameId(v)?'unknown':v===parsed.value?'equal-uuid':'different-uuid';
+      const host_relation=relation(item.host?.uuid);
+      const direct_relation=relation(item.direct.state==='explicit'?item.direct.value:null);
+      if(host_relation==='equal-uuid'){
+        summary.host_equal++;
+        if(direct_relation==='unknown')summary.direct_unresolved_host_equal++;
+      }else if(host_relation==='different-uuid')summary.host_different++;
+      return {...parsed,source:{...source,field:'/attrs/'+key},nested_pointer:'/uuid',
+        host_relation,direct_relation,enet_relation:relation(item.exported)};
+    }
+    const named=read('DeviceName',device);
+    if(named.value)ids.set(source.atom_id,named.value);
+    return {uid,designator,source,device:named,symbol:read('SymbolName',symbol),footprint:read('FootprintName',footprint)};
+  });
+  const candidates=bindings.schematic.filter(r=>ids.has(r.source.atom_id));
+  return {rows,summary,device_name_declarations:declarationReader().side(candidates,file,r=>ids.get(r.source.atom_id)!),
+    inheritance:'not-applied',engineering_gate:'blocked',engineering_verified:false};
 }
 
 export function compareNetlistPair(pair:any,pads:PadRead,scope:PairScope,

@@ -94,6 +94,25 @@ node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-unit-pins $reque
 
 宿主 Symbol UUID 只用于在同一页文件选择候选模板。按来源 partId 选 PART，保留宿主单元名差异。按完整实例脚 ID 查 NO_CONNECT，并与宿主标记和两侧网名分别核对。name_differences 只比较宿主与原理图 ENET，另查模板脚名和 PCB 的空名。不得补写直接 Symbol、认定物理映射或推断工程 NC。宿主依次采样，回放复核同次回执，不能证明同一修订或独立人工复核。
 
+## 核对原理图名称字段
+
+沿用上一节的构建和两份封存回执。仅接受多单元引脚模式。以下命令重新核对已有绑定，不启动 EDA。
+
+```powershell
+$nativeRun=(Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$paired=(Resolve-Path .runtime/m41-unit-pins-live).Path
+$raw=node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --binding-names $paired
+if ($LASTEXITCODE) {throw '名称回放失败'}
+$n=($raw | ConvertFrom-Json).binding_names
+if (!$n.summary) {throw '缺少名称读数'}
+$n.summary
+$n.device_name_declarations | Select-Object designator,@{n='line';e={$_.source.line}},@{n='footprint';e={$_.footprint.host_relation}}
+```
+
+按 `rows` 的工程文件、文档、图元和行定位 COMPONENT。分别检查 attrs 内的 DeviceName、SymbolName、FootprintName。每个字段只解析一次嵌套 JSON 字符串，最多 4096 个 UTF-8 字节。字段缺失为 missing，内层 uuid 为空串为 empty。重复键、格式错误、缺 uuid 和超限均为 invalid。当前仅把 32 位小写十六进制 uuid 记为 explicit。对照编号缺失或格式不符时，关系为 unknown。
+
+分别查看 host_relation、direct_relation 和 enet_relation。仅按 DeviceName 的编号在同一文件查 DEVICE，结果单列在 device_name_declarations。其封装与宿主的差异不计入名称字段的 host_different。名称吻合不能填补直接声明，也不能证明器件继承、修订或物理映射。
+
 ## 只读核对来源 PCB 的器件与焊盘位置
 
 在有完整私有回执的 D 盘开发树中，使用无配置 PowerShell，按下节构建适配器后离线复算。无原件时可查[公开汇总](../progress/2026-12-27-M4.1-N1-PAD-PLACEMENT.json)，或运行下节的合成测试。

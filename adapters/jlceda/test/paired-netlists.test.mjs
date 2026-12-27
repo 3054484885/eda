@@ -695,3 +695,105 @@ test('fresh digest cannot hide duplicate keys, project, component, pin or rule d
     s=>{s.designRule.clearance=1;}
   ])assert.throws(()=>compareFile(s=>{change(s);return envelope(JSON.stringify(s));}),change.toString());
 });
+
+const nameId='a'.repeat(32),otherId='b'.repeat(32);
+const encodedName=(uuid,name='part')=>JSON.stringify({name,uuid,source:''});
+async function nameSample(){
+  const {compareBindingNames}=await import('../build/paired-netlists.js');
+  const args=await declarationSample(),[project,bindings]=args;
+  const [sheet,device]=project.bindings[0].observation.documents;
+  device.uuid=nameId;
+  for(const [i,row] of bindings.schematic.entries()){
+    const line=row.source.line=10+i;
+    sheet.atoms.push({type:'COMPONENT',id:row.source.atom_id,line,deleted:false,data:{attrs:{}}});
+    Object.assign(row.device,{direct:{state:'empty-reported',value:'',claims:[]},
+      host:{uuid:nameId,library_uuid:'lib'},exported:otherId});
+  }
+  return {args,sheet,read:()=>compareBindingNames(...args)};
+}
+test('encoded names retain exact unit provenance and local declarations without filling empty bindings',async()=>{
+  const {args,sheet,read}=await nameSample();
+  Object.assign(sheet.atoms[0].data.attrs,{DeviceName:encodedName(nameId),SymbolName:encodedName('')});
+  sheet.atoms.reverse();
+  const before=structuredClone(args),view=read(),[first,second]=view.rows;
+  assert.deepEqual(args,before);
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  assert.deepEqual([view.inheritance,view.engineering_gate,view.engineering_verified],['not-applied','blocked',false]);
+  assert.deepEqual(first.device.source,{...args[1].schematic[0].source,field:'/attrs/DeviceName'});
+  assert.equal(first.device.nested_pointer,'/uuid');
+  assert.deepEqual([first.device.value,first.device.host_relation,first.device.direct_relation,first.device.enet_relation],
+    [nameId,'equal-uuid','unknown','different-uuid']);
+  assert.deepEqual([first.symbol.state,first.symbol.value,second.device.state,second.device.value],['empty',null,'missing',null]);
+  assert.deepEqual(view.summary,{fields:6,missing:4,empty:1,invalid:0,explicit:1,host_equal:1,host_different:0,direct_unresolved_host_equal:1});
+  assert.equal(view.device_name_declarations.length,1);
+  const [local]=view.device_name_declarations;
+  assert.deepEqual([local.source.atom_id,local.device_document.document_uuid,local.symbol.target.state],['s1',nameId,'observed']);
+});
+test('name candidates keep ambiguous META and wrong document types unresolved',async()=>{
+  const {args,sheet,read}=await nameSample(),device=args[0].bindings[0].observation.documents[1];
+  sheet.atoms[0].data.attrs.DeviceName=encodedName(nameId);
+  args[1].schematic[0].device.host.uuid='unresolved';
+  device.atoms.push({...device.atoms[0],id:'second',line:4});
+  let view=read();
+  assert.equal(view.rows[0].device.host_relation,'unknown');
+  assert.equal(view.device_name_declarations[0].footprint.state,'ambiguous');
+  device.doc_type='SYMBOL';
+  view=read();
+  assert.equal(view.device_name_declarations[0].footprint.state,'device-unresolved');
+  assert.equal(view.device_name_declarations[0].symbol.target.state,'unknown');
+});
+test('paired replay rejects invalid JS options before touching either run',async()=>{
+  const {observeNativeE5Pair}=await import('../build/native-e5-endpoint-readback.js');
+  for(const option of [null,'declarations',1,{},'']){
+    await assert.rejects(observeNativeE5Pair('','',option),/Unsupported binding replay option/);
+  }
+});
+test('symbol and footprint names compare each reported identity independently',async()=>{
+  const {args,sheet,read}=await nameSample(),unit=args[1].schematic[1];
+  Object.assign(sheet.atoms[1].data.attrs,{SymbolName:encodedName(otherId),FootprintName:encodedName(nameId)});
+  Object.assign(unit.symbol,{host:{uuid:nameId,library_uuid:'lib'},direct:{state:'explicit',value:otherId,claims:[]},exported:null});
+  Object.assign(unit.footprint,{host:null,direct:{state:'explicit',value:otherId,claims:[]},exported:nameId});
+  const {rows,summary}=read(),{symbol,footprint}=rows[1];
+  assert.deepEqual([symbol.source.field,symbol.host_relation,symbol.direct_relation,symbol.enet_relation],
+    ['/attrs/SymbolName','different-uuid','equal-uuid','unknown']);
+  assert.deepEqual([footprint.source.field,footprint.host_relation,footprint.direct_relation,footprint.enet_relation],
+    ['/attrs/FootprintName','unknown','different-uuid','equal-uuid']);
+  assert.equal(summary.host_different,1);
+});
+test('invalid or ambiguous encoded attributes cannot supply a device candidate',async()=>{
+  const {sheet,read}=await nameSample(),data=sheet.atoms[0].data;
+  for(const value of [null,{},[],false,42,'','{','null','[]','{}',encodedName(42),encodedName(null),
+    encodedName(nameId.toUpperCase()),encodedName(nameId.slice(1)),encodedName(nameId+'0'),encodedName('z'.repeat(32)),
+    '{"uuid":"","uuid":"'+nameId+'"}','{"u\\u0075id":"","uuid":"'+nameId+'"}']){
+    data.attrs.DeviceName=value;
+    const {rows,device_name_declarations}=read(),field=rows[0].device;
+    assert.deepEqual([field.state,field.value,field.host_relation,device_name_declarations.length],
+      ['invalid',null,'unknown',0],JSON.stringify(value));
+  }
+  for(const attrs of [null,[],true,'{}']){
+    data.attrs=attrs;
+    assert.equal(read().summary.invalid,3);
+  }
+  delete data.attrs;
+  assert.equal(read().summary.missing,6);
+});
+test('encoded name size limit counts UTF-8 bytes including nested JSON',async()=>{
+  const {sheet,read}=await nameSample(),attrs=sheet.atoms[0].data.attrs;
+  const raw=encodedName(nameId,'元件'.repeat(600));
+  attrs.DeviceName=raw+' '.repeat(4096-Buffer.byteLength(raw));
+  assert.equal(read().rows[0].device.state,'explicit');
+  attrs.DeviceName+=' ';
+  assert.equal(read().rows[0].device.state,'invalid');
+});
+test('encoded names reject stale, deleted, duplicate or unrelated component locators',async()=>{
+  for(const change of [
+    (a)=>a.id='foreign',a=>a.line++,a=>a.deleted=true,a=>a.type='ATTR',
+    (a,sheet)=>sheet.atoms.push(structuredClone(a)),(_,sheet)=>sheet.atoms.pop(),
+    (_,sheet,bindings)=>bindings.schematic[1].source=bindings.schematic[0].source,
+    (_,sheet,bindings)=>bindings.schematic[1].source.sha256='f'.repeat(64)
+  ]){
+    const {args,sheet,read}=await nameSample();
+    change(sheet.atoms[0],sheet,args[1]);
+    assert.throws(read,/locator mismatch|Ambiguous page atom|identity mismatch/,change.toString());
+  }
+});

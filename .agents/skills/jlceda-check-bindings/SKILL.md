@@ -93,6 +93,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 已有私有封存记录时，先[按记录回读封存模块](../../../docs/eda/m41-source-closure-input-v1.md#按记录回读封存模块)。默认只查摘要，核对上游候选、E5 回读与阻断项。来源被取代或字节不符时停止。只查看结论时在 GitHub 查询 M4.1-N2-REPLAY-STORE，无需同步原件。
 
+多单元回执若出现空 Device，按[核对原理图名称字段](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对原理图名称字段)运行 `--binding-names`。按图元和行分别查看名称内的编号与同文件 DEVICE 声明。即使名称与宿主一致，也要单列封装差异，保留直接字段原值。只查结果时在 GitHub 搜索 `M4.1-N1-BINDING-NAMES`。
+
 ## 桌面历史选区
 
 有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。
