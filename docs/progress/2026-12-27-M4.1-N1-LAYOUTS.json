@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LAYOUTS",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "核对四份 PCB 的封装差异与焊盘网络声明",
+  "scope": "M4.1-A1.4 来源调查，代码 41f0071fbe2c3fd727a31eb307b69b58eee39eba。在 PWAY 只读回放两份 E5 封存，对照回读页所在板的 PCB。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md"
+  ],
+  "work_completed": [
+    "新增 native-e5-coverage-cli.js --layouts 和 PowerShell 查询示例。复用器件声明解析与展开限额，校验清单、文件摘要、板身份、声明数和宿主树。输出参照、候选、未匹配项、逐焊盘字段差异及双侧定位。",
+    "来源调查代理独立读取四份 PCB，QA 代理提供六项合成测试。集成方补充两项测试，区分声明与模板，完成封存交叉核对和旧命令回归。"
+  ],
+  "problems": [
+    "RA6E2 有两块板、两张原理图页、两份已归属 PCB、两份未归属 PCB、一个拼板及树外四个仿真文件。重复的器件身份和网名不足以判定未归属 PCB 的版本或归属。",
+    "相同网名可能缺少可解析的焊盘模板。H2 的派生封装还包含原模板未声明的字段。"
+  ],
+  "solutions": [
+    "以 PCB2 为参照，PCB2 自比，PCB3 保留另一板身份。PCB1 和 PCB1_1 从封存重新核验，保持 board=null。双侧唯一的 Unique ID 加相同位号及 Device 才产生身份候选。DEVICE 封装声明、实例封装和模板 META.source 另列比较。",
+    "同局部 ID 的两条唯一 PAD_NET 必须编号原文一致才比较网名。严格列另外要求两边声明精确定位各自模板。双空、单侧空串、缺失与冲突分开。保留差异字段的两侧原值。"
+  ],
+  "validation": [
+    "RA6E2 封存清单 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e，布局输出 c42f8321e26398621b0ba979098a647fb19cbb9c57f3df976fa6756570a626e4。四份各有 35 个身份候选、175 条声明，172 同名、3 双空。PCB2 和 PCB3 各有 19 个直接封装关系、16 个未知。严格列各 169 同名、3 双空，H4 有 3 项未知。",
+    "PCB1 和 PCB1_1 各有 12 个直接关系，H2、H3、X1、X2 有派生声明，其余 19 个未知。严格列各 161 同名、3 双空，H1、H4、LED1、LED2 共 11 项未知。各 118 个焊盘字段相同、46 个有差异、11 个无法比较。四份 U1 各 49 个焊盘字段一致且同名，H2 各 20 个同名。文档命令实测两份派生 H2 的 20 个焊盘均多出空数组 unusedInnerLayers，1 号焊盘还显式声明 defaultPad.radius 为 0。",
+    "OpenBattery 清单 b9abe8c76295043fb144d541829c020a641b37d10ccc54644ccf0f811133b496，布局输出 558d4c50b932f0a6a09ed708f8af8fb2289ccf0ee44cca8221b6402d08ca0f4c。仅一份 PCB，67 个器件自比，268 同名、11 双空。两份 --wire-trace 输出与上一节点字节摘要一致。私有复核摘要 c7b63b6cabb9bcb9ad271dee87079d260994a7ed8140f4983b38ca8585297f13。",
+    "npm --prefix adapters/jlceda test 1589/1589 通过，日志 f81b04575feb11518e238150ea7ff6d562e00d64ca7419b597c86973e23fd6ef。开发期间 python -m unittest discover -s tests -v 共 865 项，862 通过，符号链接两项和 ngspice47 一项跳过，日志 7d6bbe6f29c3f89d71c3bf62e1e2cfa43e7a1eaf68ca2f093640cc88c16a88e4。未改 Python。",
+    "已清理并复查本轮 167 个编译文件、4 个重复打包产物和 2 个 npm 调试日志，共 1799896 字节。保留私有复核摘要与测试日志。"
+  ],
+  "remaining_limits": [
+    "A1.4 仍为 blocked。自比不能提供独立证据，声明一致不能证明连接或厂商引脚映射。未补齐 U1/H2 原理图实例直接定位、共同修订、隐藏网络与设计全覆盖。未变更文件归属、读取目标库、操作在线宿主、写工程或执行 DRC。",
+    "PWAY 本轮仍无法解析 LIMENGPC，未操作该机。无删码 99%、整体提速 1000 倍或全功能回归通过的结论。"
+  ],
+  "research_basis": [
+    "E06 参考 DocEDA 分层表示器件、图元、网络与来源。声明和模板的逐项核对属于工程验证方法，未复现模型、评估 AI 准确率或获得人工签核。"
+  ],
+  "next_goals": [
+    "追查 H4 模板缺口和未归属板 H1、LED1、LED2 无法定位的来源。继续从原始实例和独立修订证据复核 U1/H2，保留缺失与冲突。",
+    "按 N1 退出条件核对六项准入与来源闭包合同，在证据满足前保持迁移阻断。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/source-correspondence.ts",
+    "adapters/jlceda/src/source-layouts.ts",
+    "adapters/jlceda/test/source-layouts.test.mjs",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/progress/2026-12-15-M4.1-N1-SOURCE-FOOTPRINT-MAP.json",
+    "docs/progress/2026-12-27-M4.1-N1-CANVAS.json",
+    ".runtime/m41-layouts-audit.json",
+    ".runtime/m41-layouts-npm.log",
+    ".runtime/m41-layouts-python.log"
+  ]
+}
