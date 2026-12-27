@@ -5,13 +5,15 @@ import {createHash} from 'node:crypto';
 import {readSourceInput, recheckSourceInput} from '../build/source-input.js';
 import {parseStrictJson} from '../build/probe.js';
 import {stableJson} from '../build/project-tree.js';
-import {observeNativeE5EndpointReadback} from '../build/native-e5-endpoint-readback.js';
+import {observeNativeE5EndpointReadback,observeNativeE5Pair} from '../build/native-e5-endpoint-readback.js';
+import {checkTopologyUnitPins} from '../build/topology-unit-pins.js';
 import {compileScopedTopologyCandidateFromClosure} from '../build/source-closure-topology-adapter.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = value => hash(stableJson(value));
-const [run, closureFile, resolvedFile] = process.argv.slice(2);
-assert.equal(process.argv.length, 5, 'Expected E5 run, N1 closure and ENET resolution paths');
+const [run, closureFile, resolvedFile, option, pairRoot] = process.argv.slice(2);
+assert.ok(process.argv.length===5 || (process.argv.length===7 && option==='--unit-pair' && pairRoot),
+  'Expected E5 run, N1 closure and ENET resolution paths [--unit-pair run]');
 const root = path.resolve(run);
 const sources = await Promise.all([closureFile, resolvedFile, path.join(root, 'native-endpoint-readback.json')]
   .map(file => readSourceInput(path.resolve(file), 16 * 1024 * 1024)));
@@ -46,7 +48,6 @@ assert.deepEqual(result.blockers.slice(1), closure.blockers);
 assert.equal(result.observation.components.reduce((sum,c) => sum + c.pins.length, 0), 69);
 assert.deepEqual(result.observation.conflicts, []);
 assert.deepEqual(result.observation.unknown.map(x => x.kind), ['boundary-locator']);
-await Promise.all(sources.map(recheckSourceInput));
 const [closure_sha256, resolution_sha256, readback_sha256] = sources.map(s => hash(s.bytes));
 const record = {schema_version:1, kind:'m41-n2-blocked-replay',
   inputs:{closure_sha256, resolution_sha256, readback_sha256, projection_sha256:digest(current.projection),
@@ -54,4 +55,23 @@ const record = {schema_version:1, kind:'m41-n2-blocked-replay',
   ...(check ? {page_check:{closure_id:check.closure_id, census:closure.coverage.page_census,
     tree_sha256:digest(check.tree), tree_summary:check.tree.summary, manifest_hints:check.tree.manifest_hint_discrepancies}} : {}),
   summary:current.pin_pad_net_candidates.summary, result};
+if(pairRoot) {
+  // Pin the reference experiment independently of self-declared digests in its inputs.
+  assert.equal(digest(record),'c45112510bd7508055acc0d7a2b46ebb7f1e3dfad516e9b5a3a46d3402fb964c','Expected full-page N2 replay');
+  const pair=await observeNativeE5Pair(root,path.resolve(pairRoot));
+  assert.deepEqual(pair.native.artifact,current.artifact);
+  assert.equal(pair.native.provenance.saved_snapshot_id,current.provenance.saved_snapshot_id);
+  assert.equal(pair.native.provenance.saved_inventory_sha256,record.inputs.inventory_sha256);
+  const files=pair.paired.file_digests;
+  assert.equal(files['coordinator-result.json'].sha256,'1f518eb344e16e16c058a2d851af29dd691738d2207cfdab0f80af2e15d2ff12');
+  assert.equal(files['pcb-reader/probe-result.json'].sha256,'6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07');
+  const {unit_pins,schematic_enet,pcb_enet}=pair.bindings;
+  const checked=checkTopologyUnitPins(current.projection,result.observation,unit_pins);
+  assert.deepEqual(checked.summary,{units:38,pins:173,blank:3,pads:175,endpoints:152,selected:69,
+    external_mapped:82,export_only:1,pad_links:154,outside_topology:21});
+  record.unit_pair={base_record_sha256:digest(record),paired:pair.paired,schematic_enet,pcb_enet,
+    scope:pair.scope,revision_authority:pair.revision_authority,atomic_snapshot:pair.atomic_snapshot,
+    producer_authenticated:pair.producer_authenticated,...checked};
+}
+await Promise.all(sources.map(recheckSourceInput));
 process.stdout.write(JSON.stringify({...record, record_sha256:digest(record)}) + '\n');

@@ -1,0 +1,111 @@
+// Frozen desktop getters in a simulated browser. No editor, clipboard or network.
+import assert from 'node:assert/strict';
+import {createHash,webcrypto} from 'node:crypto';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {fileURLToPath} from 'node:url';
+
+const root=new URL('../../../',import.meta.url);
+function frozen(file,sha256){
+  const data=readFileSync(new URL(file,root));
+  assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
+  return data;
+}
+const extension_sha256='e714a8376567e945f84a80fac1b27f8c4551b693c35c76c382fe113adb2d00c2';
+const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
+const input=frozen('distributions/eda-online-context-probe.eext',extension_sha256);
+const code=execFileSync('python',['-c',
+  "import io,sys,zipfile; sys.stdout.buffer.write(zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).read('dist/index.js'))"],
+  {input,encoding:'utf8',windowsHide:true});
+const probe=JSON.parse(frozen('.runtime/m41-unit-pins-live/pcb-reader/probe-result.json',probe_sha256));
+const {pads,pair}=probe.host_observation.editor.handshake.payload;
+const {schematic:sch,bindings}=pair;
+const {project_uuid:parentProjectUuid,schematic_uuid:uuid,page_uuid:page}=sch;
+const name=probe.scoped_page_preflight.selected.board_title;
+const pcb={itemType:'PCB',uuid:pads.board_uuid,parentProjectUuid,parentBoardName:name};
+const schematic={itemType:'Schematic',uuid,parentProjectUuid,parentBoardName:name,
+  page:[{itemType:'Schematic Page',uuid:page,parentSchematicUuid:uuid}]};
+// Project tree and API object shapes are fixtures. No inferred board UUID or modification time.
+const tree={itemType:'Project',uuid:parentProjectUuid,data:[{itemType:'Board',name,parentProjectUuid,schematic,pcb}]};
+const ref=({library_uuid,uuid})=>({libraryUuid:library_uuid,uuid});
+function component(c){
+  return {getState_PrimitiveId:()=>c.primitive_id,getState_UniqueId:()=>c.unique_id,
+    getState_Designator:()=>c.designator,getState_Component:()=>ref(c.device),getState_Footprint:()=>ref(c.footprint)};
+}
+const units=sch.instance_pins.map(u=>{
+  const c=bindings.schematic.find(v=>v.primitive_id===u.primitive_id);
+  assert.ok(c.unique_id===u.unique_id && c.designator===u.designator);
+  return {...component(c),getState_ComponentType:()=>'part',getState_Symbol:()=>ref(c.symbol),
+    getState_SubPartName:()=>u.subpart_name,getAllPins:()=>u.pins.map(p=>({
+      getState_PrimitiveId:()=>p.primitive_id,getState_PinNumber:()=>p.number,
+      getState_PinName:()=>p.name,getState_NoConnected:()=>p.no_connected}))};
+});
+const items=pads.components.map(u=>{
+  const c=bindings.pcb.find(v=>v.primitive_id===u.id);
+  assert.ok(c.designator===u.designator);
+  return {...component(c),getState_PrimitiveType:()=>'Component',getAllPins:()=>u.pads.map(p=>({
+    getState_PrimitiveType:()=>'ComponentPad',getState_ParentComponentPrimitiveId:()=>u.id,
+    getState_PrimitiveId:()=>p.id,getState_PadNumber:()=>p.number,getState_Net:()=>p.net}))};
+});
+async function dialog(board){
+  const lines=[];
+  const eda={sys_Environment:{isClient:()=>false},dmt_Project:{getCurrentProjectInfo:()=>tree},
+    dmt_SelectControl:{getCurrentDocumentInfo:()=>({parentProjectUuid,documentType:board?3:1,
+      uuid:board?pcb.uuid:page,tabId:board?pads.tab_id:sch.tab_id})},
+    dmt_Pcb:{getCurrentPcbInfo:()=>pcb},sys_Dialog:{showInformationMessage:s=>lines.push(s)},
+    sch_PrimitiveComponent:{getAll:()=>units},pcb_PrimitiveComponent:{getAll:()=>items},
+    sch_Netlist:{getNetlist:()=>sch.raw_enet},pcb_Net:{getNetlist:()=>pair.pcb_raw}};
+  const globals={eda,crypto:webcrypto,setTimeout,clearTimeout,performance,Blob,ArrayBuffer};
+  runInNewContext(code,globals);
+  const api=globals.edaEsbuildExportName;
+  const result=await (board?api.probeOnlinePrivateBoard():api.probeOnlinePrivatePage());
+  assert.equal(result.state,board?'board-candidate':'page-candidate',result.reason);
+  assert.equal(result.extension_version,'0.11.0');
+  assert.equal(lines.length,1);
+  assert.ok(JSON.parse(lines[0]).enet===(board?pair.pcb_raw:sch.raw_enet));
+  return lines[0];
+}
+const left=await dialog(false),right=await dialog(true);
+const observed=JSON.parse(left).receipt.items.map(item=>item.component);
+assert.deepEqual(observed.filter(c=>c.designator==='U1').map(c=>c.pins.length).sort((a,b)=>a-b),[4,4,12,29]);
+assert.equal(observed.flatMap(c=>c.pins).filter(p=>p.no_connected===true).length,3);
+const check=(a,b)=>spawnSync(process.execPath,[fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url)),
+  '--require-page-board-lines'],{input:a+'\n'+b,encoding:'utf8',windowsHide:true});
+const result=check(left,right);
+assert.equal(result.status,0);
+const r=JSON.parse(result.stdout);
+assert.equal(r.state,'candidate-checked');
+assert.equal(r.board_link,'matching-observations');
+assert.equal(r.engineering_verified,false);
+assert.equal(r.physical_mapping,'not-run');
+assert.equal(r.common_revision,'unknown');
+assert.equal(r.host_authenticated,false);
+assert.equal(r.pcb_binding_observations.nested_device_uuid,35);
+assert.deepEqual([r.matched.length,r.page_only.length,r.board_only.length],[35,0,0]);
+const matched=r.matched.flatMap(c=>c.units),pins=matched.flatMap(u=>u.pins);
+assert.equal(matched.length,38);
+assert.equal(pins.length,173);
+assert.equal(pins.filter(p=>p.enet_nets==='same-named').length,170);
+assert.equal(pins.filter(p=>p.enet_nets==='empty-both').length,3);
+assert.equal(r.membership.named.same_name_same_set,170);
+assert.equal(r.membership.empty_both,3);
+assert.ok(pins.every(p=>[1,2].includes(p.pad_indices.length)&&p.marked_with_named_pad===false));
+assert.equal(pins.filter(p=>p.pad_indices.length===2).length,2);
+assert.ok(r.matched.every(c=>!c.extra_pad_indices.length));
+const names=r.page_comparison.logical.flatMap(c=>c.comparison.units).reduce((n,c)=>n+c.matching_names,0);
+const indices=r.board_comparison.items.map(c=>c.comparison.pad_indices);
+assert.equal(names,173);
+assert.equal(indices.flatMap(p=>p.same_named).length,172);
+assert.equal(indices.flatMap(p=>p.both_empty).length,3);
+for(const [a,b] of [[right,left],[left,right.slice(0,-1)],[left,JSON.stringify({...JSON.parse(right),enet:pair.pcb_raw+' '})]]){
+  const failure=check(a,b);
+  assert.equal(failure.status,1);
+  assert.equal(failure.stdout,'');
+  assert.equal(JSON.parse(failure.stderr).state,'rejected');
+}
+console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
+  simulated_tree:true,online_host_tested:false,engineering_verified:false,physical_mapping:r.physical_mapping,
+  common_revision:r.common_revision,line_bytes:[Buffer.byteLength(left),Buffer.byteLength(right)],
+  cli_sha256:createHash('sha256').update(result.stdout).digest('hex'),matched:r.matched.length,units:matched.length,
+  matching_pin_names:names,marked:3,double_pad_numbers:2,pads:pins.flatMap(p=>p.pad_indices).length,membership:r.membership,rejected_cases:3}));

@@ -178,3 +178,25 @@ if ($LASTEXITCODE) { throw '回放失败或与冻结记录不同' }
 ```
 
 本次只在同一次调用内复用已解析的工程对象。输入仍由清单和原始文件构建，禁止将外部提供的解析对象作为证据。文件大小仍有上限，读取时多取一个字节检测增长。实际计时与限制见[完整回放记录](../progress/2026-12-27-M4.1-N2-REPLAY-PERF.md)。
+
+### N2 联合核对单元引脚与网络边界
+
+在持有原始捕获的 D 盘开发树中用无配置 PowerShell 运行。仅从 GitHub 取回源码时可执行前三行合成测试。后续两项需要私有原件及原始路径绑定，缺失时停止，不改写历史回执。不要将标准输出中的工程数据上传。
+
+```powershell
+. .\scripts\project-env.ps1
+npm --prefix adapters/jlceda run build
+node --test adapters/jlceda/test/topology-unit-pins.test.mjs
+if ($LASTEXITCODE) { throw '反例验证失败' }
+$raw = node adapters/jlceda/bench/replay-source-closure.mjs .runtime/e5-owned-lineage-d2368d65fb6c `
+  .runtime/m41-pages-n1.json .runtime/real-enet-candidate-persistence/resolve.json `
+  --unit-pair .runtime/m41-unit-pins-live
+if ($LASTEXITCODE) { throw '联合回放失败' }
+($raw | ConvertFrom-Json).unit_pair.summary
+node adapters/jlceda/bench/replay-online-unit-pins.mjs
+if ($LASTEXITCODE) { throw '扩展模拟回放失败' }
+```
+
+`--unit-pair` 限定本次 RA6E2 样本。核对既有全页派生正文摘要、保存清单、捕获身份及宿主原始回执摘要后，按单元图元 ID、UID 和脚号逐项消费。同号焊盘全部保留。152 个网络端点对应 154 条同号焊盘关联，另有 21 脚在所选拓扑之外。C1 的 1 脚保留仅导出状态，原始 Device 为空。旧入口与原阻断不变。CLI 成功只说明回放一致。
+
+最后一项读取已发布的 0.11.0 包，用桌面观测值模拟网页宿主、工程树和板页环境。它检查两条回执及其拒绝路径。真实网页安装、长文本复制、账号权限、同修订和物理映射仍须另外取证。
