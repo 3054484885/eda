@@ -60,6 +60,8 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 需要区分实例与器件库声明时，按同节运行 `--binding-declarations`。在 binding_declarations 中按来源行分别报告明确、缺失、歧义、无效和器件未解。先查 target，再分别查三种编号差异。比较 shared_documents 的版本、记录顺序和差异行，保留原坐标系。不得用库声明补写缺失的实例属性。只查汇总时在 GitHub 搜索 `M4.1-N1-BINDING-DECLARATIONS`。
 
+需要核对来源 PCB 的位置时，按[位置回放步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#只读核对来源-pcb-的器件与焊盘位置)检查 paired.mode 和 placement_summary。分开统计宿主焊盘、可追溯模板、未知项与器件锚点差异。保留同号不同 ID 和原坐标系。位置接近不能证明物理针序。仅查结果时在 GitHub 查询 `M4.1-N1-PAD-PLACEMENT`，无需下载历史运行目录。
+
 ## 桌面历史选区
 
 有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。

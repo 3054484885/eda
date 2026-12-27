@@ -208,6 +208,20 @@ test('placement replay retains repeated numbers and unresolved templates without
   assert.equal(unresolved.placement_summary.exact_templates,3);
   assert.equal(unresolved.pcb[0].placement.pads.at(-1).template,null);
 });
+test('placement JSON preserves unknown source values and canonicalizes negative zero',async()=>{
+  const args=await placementSample(),part=args[3][0];
+  part.component.data.x=-0;
+  args[0].bindings.pcb[0].placement.x=0;
+  const t=part.pads.pads[0].atom.data;
+  t.centerY=-0;
+  delete t.padOffsetY;
+  const view=compareSourceBindings(...args,true);
+  assert.equal(view.placement_summary.anchors_equal,1);
+  assert.equal(view.pcb[0].placement.pads[0].template.padOffsetY,null);
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  delete part.component.data.angle;
+  assert.equal(compareSourceBindings(...args,true).placement_summary.anchors_unknown,1);
+});
 test('placement replay rejects mode mixing, malformed fields, missing and reassigned pad identities',async()=>{
   const ordinary=await bindingSample(),placed=await placementSample();
   assert.throws(()=>compareSourceBindings(...ordinary,true));

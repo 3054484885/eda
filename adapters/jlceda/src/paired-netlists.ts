@@ -159,7 +159,8 @@ export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,comp
        (placement_summary.pads+=value.pads.length)>4096)throw Error('Invalid placement inventory');
     placement_summary.components++;
     const {pads:rows,...host}=value,data=c.component.data;
-    const number=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)?n:null;
+    // Source atoms may carry -0. JSON frames and persisted reports serialize it as 0.
+    const number=(n:unknown)=>n===0?0:typeof n==='number'&&Number.isFinite(n)?n:null;
     const source={x:number(data?.x),y:number(data?.y),angle:number(data?.angle),layer:number(data?.layerId)};
     const relation=!validPosition(source)?'unknown':isDeepStrictEqual(host,source)?'equal':'different';
     placement_summary[`anchors_${relation}`]++;

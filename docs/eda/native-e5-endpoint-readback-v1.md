@@ -63,6 +63,38 @@ stored_fields 标识原回执保存的范围。digests-only 仅有两份摘要�
 
 membership_changes 按非空网名分组，endpoint_changes 按 UID 和原脚号各记一次，仅包含网名不同且至少一侧非空的端点。null 表示该侧缺少键，空串表示显式空名。same-members 和 different-members 比较该端点两侧所在网的全部成员，无法确定设计意图。重复实体焊盘单列数量。两侧同名但位号冲突的 12 个脚保留在 differences 的 identity_conflict 中，不计入 48 个端点。即使全部文件一致，仍无法推定共同修订、生产者身份、物理映射或连通性。
 
+## 只读核对来源 PCB 的器件与焊盘位置
+
+在有完整私有回执的 D 盘开发树中，使用无配置 PowerShell，按下节构建适配器后离线复算。无原件时可查[公开汇总](../progress/2026-12-27-M4.1-N1-PAD-PLACEMENT.json)，或运行下节的合成测试。
+
+```powershell
+. ./scripts/project-env.ps1
+$nativeRun=(Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$paired=(Resolve-Path .runtime/m41-placement-live).Path
+$raw=node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --paired-run $paired
+if ($LASTEXITCODE) {throw '回放失败'}
+$r=$raw | ConvertFrom-Json
+if ($r.paired.mode -ne 'source-placement-readonly' -or !$r.bindings.placement_summary) {throw '缺少位置读数'}
+$r.bindings.placement_summary
+$r.bindings.pcb | Where-Object designator -in 'U1','H2','H4' | ForEach-Object {
+  $_.designator
+  $_.placement.pads | Group-Object state | Select-Object Name,Count
+}
+```
+
+需要重新采样时，只能沿用下文封存副本、隔离运行时和全新输出目录的约束。保留只读参数，单参数命令会进入写入流程。
+
+```powershell
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-placement $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE) {throw '保留失败记录并停止'}
+```
+
+本模式在 PCB 网表导出前后两次读取器件锚点、角度、层和[关联焊盘](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_primitivecomponent.getallpinsbyprimitiveid.html)。只接受两次相同的投影。按完整 ID 关联首轮所属器件、编号、网名和 PAD_NET，保留同号不同 ID。每侧最多 512 个实例，PCB 最多 4096 个关联焊盘，另受原帧预算约束。来源缺封装时模板保持 null。只用 `--paired-run` 回放位置模式，`--binding-declarations` 保持限定在 `--sealed-bindings`。
+
+逐行查 `bindings.pcb[].placement`。source 是来源器件位置，host 是宿主读数，relation 严格比较四个数，JSON 负零按零处理。pads 中 declaration 保留 PAD_NET 定位，template 存原始模板中心、角度、层、偏移及定位。数值缺失或不支持时输出 null。exact_templates 的分母是读到的关联焊盘，不能证明模板中没有其他焊盘。不得用网名或编号单独恢复位置。
+
+本次样本的离线复算方法如下。按模板定位核对文件摘要，在同一 FOOTPRINT 文档取唯一 CANVAS 原点。仅对有直接模板、顶层放置、整直角的样本，计算 `器件来源锚点 + R(器件来源角度) × (模板中心 − 原点)`，其中正 90° 将 (x,y) 变为 (−y,x)。按十进制比较两轴最大绝对差。另测忽略原点以及旋转前加、减模板偏移的对照组。0.05 mil 只用于描述这批读数在 0.1 mil 网格上的差值分布。未验证吸附规则、底层镜像、任意角度、铜形、物理针序或共同修订，不把这种计算当作工程准入条件。
+
 ## 核对桌面来源实例的器件与封装标识
 
 在持有封存工程和原始运行证据的 D 盘工作树中用无配置 PowerShell，按下文构建适配器。优先离线复核。仅输出统计，完整回执含私有库标识。
