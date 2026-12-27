@@ -153,6 +153,57 @@ test('portable summary distinguishes coverage, missing numbers, unknowns and mul
   }
 });
 
+test('pinned folder manifest catches common omissions and wrong board links in two otherwise valid receipts',()=>{
+  const profile={
+    boards:{b1:{uuid:'b1',title:'PrivateBoard'},b2:{uuid:'b2',title:'PrivateOther'}},
+    schematics:{PrivateSch:{uuid:'PrivateSch',name:'A',board:'b1'},s2:{uuid:'s2',name:'B',board:'b2'}},
+    sheets:{z:{uuid:'z',title:'P2',schematic_uuid:'PrivateSch'},sch:{uuid:'sch',title:'P1',schematic_uuid:'PrivateSch'},
+      other:{uuid:'other',title:'P1',schematic_uuid:'s2'}},
+    pcbs:{pcb:{uuid:'pcb',title:'Layout',board:'b1',parent_uuid:''},p2:{uuid:'p2',title:'Layout2',board:'b2',parent_uuid:''},
+      spare:{uuid:'spare',title:'PrivateSpare',board:'',parent_uuid:''}},
+    simSchematics:{sim:{uuid:'sim',title:'Simulation'}},
+    simulations:{run:{uuid:'run',title:'P1',simSchematic:'sim',docType:8}},panels:{},blockSymbols:{}
+  };
+  const raw='\uFEFF'+JSON.stringify({format:'folder',profile},null,2)+'\r\n';
+  const digest=text=>createHash('sha256').update(text).digest('hex');
+  const data=privatePair();
+  function linked(patch){
+    const d=structuredClone(data);
+    d.page.board_link=d.board.board_link={...d.page.board_link,page_ids:['sch','z'],...patch};
+    return d;
+  }
+  function run(d,text=raw,hash=digest(text),status=1){
+    const input=[...privateLines(d),text].join('\r\n');
+    const r=spawnSync(process.execPath,[release,lines,'--manifest',hash],{input,encoding:'utf8',timeout:5000,windowsHide:true});
+    assert.doesNotMatch(r.stdout+r.stderr,/Private|电源|U99|onlyPage|onlyBoard/);
+    assert.equal(r.status,status,r.stderr);
+    assert.equal(status?r.stdout:r.stderr,'');
+    const out=JSON.parse(status?r.stderr:r.stdout);
+    assert.equal(out.state,status?'rejected':'candidate-checked');
+    assert.equal(out.engineering_verified,false);
+    return out;
+  }
+  for(const board_id of [null,'b1']){
+    const out=run(linked({board_id}),raw,digest(raw),0);
+    assert.deepEqual([out.kind,out.enets_checked,out.common_revision,out.design_wide_coverage],
+      ['page-board-summary',true,'unknown','unverified']);
+    const {sha256,board_pages,other_pages,simulations,unassigned_pcbs}=out.manifest;
+    assert.deepEqual([sha256,board_pages,other_pages,simulations,unassigned_pcbs],[digest(raw),2,1,1,1]);
+  }
+  for(const patch of [{page_ids:['sch']},{page_ids:['other','sch']},{board_id:'b2'},{board_name:'PrivateOther'}]){
+    const d=linked(patch);
+    assert.equal(check(privateLines(d).join('\n'),lines).board_link,'matching-observations');
+    run(d);
+  }
+  const valid=linked({});
+  run({...valid,pcb_enet:pcb_enet+' '});
+  run(valid,raw.slice(1),digest(raw));
+  run(valid,raw.trimEnd(),digest(raw));
+  run(valid,raw.replace('{','{"format":"folder",'));
+  run(valid,raw.replace('"blockSymbols": {}','"blockSymbols": {"unknown":{}}'));
+  run(valid,raw.replace('"simSchematic": "sim"','"simSchematic": "missing"'));
+});
+
 test('single-file checker matches CLI bytes with read access limited to the release file',()=>{
   const permissions=process.allowedNodeEnvironmentFlags.has('--permission')?['--permission']:
     ['--experimental-permission','--disable-warning=ExperimentalWarning'];

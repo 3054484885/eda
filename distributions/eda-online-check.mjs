@@ -1157,9 +1157,125 @@ modules.set('node:util',util);
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.safeSegment = safeSegment;
+exports.parseFolderManifest = parseFolderManifest;
+const strict_json_js_1 = lookup("./strict-json.js");
+const object = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v) => typeof v === 'string' && v.length > 0;
+function safeSegment(value) {
+    if (!text(value) || value === '.' || value === '..' || /[<>:"/\\|?*\x00-\x1f]/.test(value) || /[. ]$/.test(value) ||
+        /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(value))
+        throw new Error('Unsafe project path segment');
+    return value;
+}
+function parseFolderManifest(manifestBytes, scoped) {
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes);
+    const manifest = (0, strict_json_js_1.parseStrictJson)(decoded);
+    if (!object(manifest) || manifest.format !== 'folder' || !object(manifest.profile))
+        throw new Error('Unsupported manifest format/profile');
+    const profile = manifest.profile;
+    const map = (name) => {
+        const result = profile[name];
+        if (!object(result))
+            throw new Error('Missing profile map ' + name);
+        return result;
+    };
+    if (Object.hasOwn(profile, 'blockSymbols') && (!object(profile.blockSymbols) || Object.keys(profile.blockSymbols).length > 0))
+        throw new Error('Unsupported profile section blockSymbols');
+    const boards = map('boards'), schematics = map('schematics'), sheets = map('sheets'), pcbs = map('pcbs'), panels = map('panels');
+    const groups = Object.hasOwn(profile, 'simSchematics') ? map('simSchematics') : {};
+    const pages = Object.hasOwn(profile, 'simulations') ? map('simulations') : {};
+    const validateEntry = (id, value) => {
+        if (!text(id) || !object(value) || value.uuid !== id)
+            throw new Error('Profile key/UUID mismatch');
+        return value;
+    };
+    const identities = new Set();
+    const remember = (id) => { if (identities.has(id))
+        throw new Error('Duplicate primary project UUID'); identities.add(id); };
+    for (const [id, value] of Object.entries(boards)) {
+        validateEntry(id, value);
+        remember(id);
+    }
+    const expected = [], exclusions = [], expectedPaths = new Set();
+    const reserve = (entry) => {
+        remember(entry.uuid);
+        const folded = entry.path.toLowerCase();
+        if (expectedPaths.has(folded))
+            throw new Error('Duplicate mapped project path');
+        expectedPaths.add(folded);
+    };
+    const add = (entry) => { reserve(entry); expected.push(entry); };
+    const exclude = (entry) => { reserve(entry); exclusions.push(entry); };
+    for (const [uuid, value] of Object.entries(groups)) {
+        const entry = validateEntry(uuid, value), title = safeSegment(entry.title);
+        if (Object.hasOwn(entry, 'board'))
+            throw new Error('Simulation group board unsupported');
+        exclude({ path: `sch/${title}/${title}.ecfg`, doc_type: 'SIMULATION_SCH', uuid, board: null, parent: null, title, reason: 'simulation-not-analyzed' });
+    }
+    for (const [uuid, value] of Object.entries(pages)) {
+        const entry = validateEntry(uuid, value), title = safeSegment(entry.title), parent = entry.simSchematic;
+        if (!text(parent) || !Object.hasOwn(groups, parent))
+            throw new Error('Unknown simulation parent');
+        if ((entry.docType !== 8 && entry.docType !== 9) || Object.hasOwn(entry, 'board'))
+            throw new Error('Unsupported simulation page profile');
+        const group = safeSegment(groups[parent].title);
+        exclude({ path: `sch/${group}/${title}.esch2`, doc_type: 'SIMULATION', uuid, board: null, parent, title, simType: entry.docType, reason: 'simulation-not-analyzed' });
+    }
+    const boardOf = (entry) => {
+        if (!text(entry.board) || !Object.hasOwn(boards, entry.board))
+            throw new Error('Unknown board reference');
+        return entry.board;
+    };
+    const revisionFields = (entry) => {
+        const fields = {};
+        for (const key of ['version', 'updateTime', 'editVersion']) {
+            if (typeof entry[key] === 'string' || typeof entry[key] === 'number')
+                fields[key] = entry[key];
+        }
+        return Object.keys(fields).length ? fields : undefined;
+    };
+    for (const [uuid, value] of Object.entries(schematics)) {
+        const entry = validateEntry(uuid, value), name = safeSegment(entry.name);
+        add({ path: `sch/${name}/${name}.ecfg`, doc_type: 'SCH', uuid, board: boardOf(entry), parent: null, ...(revisionFields(entry) === undefined ? {} : { revision_fields: revisionFields(entry) }) });
+    }
+    for (const [uuid, value] of Object.entries(sheets)) {
+        const entry = validateEntry(uuid, value), title = safeSegment(entry.title);
+        const parent = entry.schematic_uuid;
+        if (!text(parent) || !Object.hasOwn(schematics, parent))
+            throw new Error('Unknown schematic parent');
+        const sch = schematics[parent];
+        if (!object(sch))
+            throw new Error('Invalid schematic parent');
+        add({ path: `sch/${safeSegment(sch.name)}/${title}.esch2`, doc_type: 'SCH_PAGE', uuid, board: boardOf(sch), parent, ...(revisionFields(entry) === undefined ? {} : { revision_fields: revisionFields(entry) }) });
+    }
+    for (const [uuid, value] of Object.entries(pcbs)) {
+        const entry = validateEntry(uuid, value);
+        if (Object.hasOwn(entry, 'parent_uuid') && entry.parent_uuid !== '')
+            throw new Error('Nested PCB parent unsupported');
+        if (scoped && entry.board === '' && entry.parent_uuid === '') {
+            const title = safeSegment(entry.title);
+            exclude({ path: `pcb/${title}.epcb2`, doc_type: 'PCB', uuid, board: null, parent: null, title, reason: 'unassigned-pcb-not-analyzed', ...(revisionFields(entry) === undefined ? {} : { revision_fields: revisionFields(entry) }) });
+            continue;
+        }
+        add({ path: `pcb/${safeSegment(entry.title)}.epcb2`, doc_type: 'PCB', uuid, board: boardOf(entry), parent: null, ...(revisionFields(entry) === undefined ? {} : { revision_fields: revisionFields(entry) }) });
+    }
+    for (const [uuid, value] of Object.entries(panels)) {
+        const entry = validateEntry(uuid, value);
+        add({ path: `panel/${safeSegment(entry.title)}.epan2`, doc_type: 'PANEL', uuid, board: null, parent: null, ...(revisionFields(entry) === undefined ? {} : { revision_fields: revisionFields(entry) }) });
+    }
+    return { manifest, profile, boards, pcbs, expected, exclusions, expectedPaths };
+}
+modules.set('./folder-manifest.js',exports);
+})();
+(()=>{
+const exports={};
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 const node_crypto_1 = lookup("node:crypto");
 const node_util_1 = lookup("node:util");
 const strict_json_js_1 = lookup("./strict-json.js");
+const folder_manifest_js_1 = lookup("./folder-manifest.js");
 const browser_pins_js_1 = lookup("./browser-pins.js");
 const browser_source_js_1 = lookup("./browser-source.js");
 const browser_compare_js_1 = lookup("./browser-compare.js");
@@ -1277,6 +1393,34 @@ function receiptLines(text, expected) {
     const sch = envelopeOf((0, strict_json_js_1.parseStrictJson)(rows[0])), pcb = envelopeOf((0, strict_json_js_1.parseStrictJson)(rows[1]));
     return { pair: { page: sch.receipt, board: pcb.receipt, schematic_enet: sch.enet, pcb_enet: pcb.enet }, reference: rows[2] };
 }
+function checkManifest({ page }, raw, sha256) {
+    if (!('board_link' in page) || !page.board_link)
+        throw Error();
+    const bytes = Buffer.from(raw);
+    if (bytes.length > 1024 * 1024 || (0, node_crypto_1.createHash)('sha256').update(bytes).digest('hex') !== sha256)
+        throw Error();
+    const { boards, profile, expected, exclusions } = (0, folder_manifest_js_1.parseFolderManifest)(bytes, true);
+    if (!Object.hasOwn(profile, 'blockSymbols'))
+        throw Error();
+    const link = page.board_link;
+    const sch = expected.find(d => d.doc_type === 'SCH' && d.uuid === link.schematic_id);
+    if (!sch?.board || link.board_id !== null && link.board_id !== sch.board)
+        throw Error();
+    const board = boards[sch.board];
+    const local = expected.filter(d => d.board === sch.board);
+    const pcbs = local.filter(d => d.doc_type === 'PCB');
+    if (board.title !== link.board_name || local.filter(d => d.doc_type === 'SCH').length !== 1 ||
+        pcbs.length !== 1 || pcbs[0].uuid !== link.pcb_id)
+        throw Error();
+    const pages = expected.filter(d => d.doc_type === 'SCH_PAGE');
+    const ids = pages.filter(d => d.parent === sch.uuid).map(d => d.uuid).sort();
+    if (!(0, node_util_1.isDeepStrictEqual)(ids, link.page_ids))
+        throw Error();
+    return { sha256, state: 'matching-declarations', board_pages: ids.length, other_pages: pages.length - ids.length,
+        simulations: exclusions.filter(d => d.doc_type === 'SIMULATION').length,
+        unassigned_pcbs: exclusions.filter(d => d.doc_type === 'PCB').length,
+        board_id_observed: link.board_id !== null, source_files_checked: false, producer_authenticated: false };
+}
 function checkReference({ page, board }, report, line, sha256) {
     if ((0, node_crypto_1.createHash)('sha256').update(line).digest('hex') !== sha256)
         throw Error();
@@ -1371,6 +1515,7 @@ async function main() {
         throw Error();
     const lines = process.argv[2] === '--require-page-board-lines';
     const summaryOnly = lines && process.argv[3] === '--summary';
+    const manifest = lines && process.argv[3] === '--manifest';
     const reference = lines && process.argv[3] === '--module-reference';
     const moduleOnly = reference || (lines && process.argv[3] === '--module');
     const labels = process.argv.slice(reference ? 5 : 4);
@@ -1379,13 +1524,13 @@ async function main() {
     const strict = process.argv[2] === '--require-pcb-enet';
     const schematic = process.argv[2] === '--require-sch-enet';
     const paired = strict || schematic || process.argv[2] === '--compare-enet';
-    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (trace ? 5 : summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
+    if (moduleOnly ? (labels.length < 2 || labels.length > 256) : process.argv.length !== (trace || manifest ? 5 : summaryOnly || source ? 4 : (paired || joint) ? 3 : 2))
         throw Error();
     const chunks = [];
     let size = 0;
     for await (const chunk of process.stdin) {
         size += chunk.length;
-        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 : lines ? (reference ? 3 * 1024 * 1024 + 9 : 2 * 1024 * 1024 + 7) : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
+        if (size > (source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 : lines ? (reference || manifest ? 3 * 1024 * 1024 + 9 : 2 * 1024 * 1024 + 7) : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024))
             throw Error();
         chunks.push(chunk);
     }
@@ -1406,7 +1551,8 @@ async function main() {
             ...(pinsRequested ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report));
         return;
     }
-    const rows = lines ? receiptLines(text, reference ? 3 : 2) : null;
+    const end = manifest ? text.indexOf('\n', text.indexOf('\n') + 1) + 1 : text.length;
+    const rows = lines ? receiptLines(text.slice(0, end), reference ? 3 : 2) : null;
     const input = rows ? rows.pair : (0, strict_json_js_1.parseStrictJson)(text);
     if (joint) {
         const pair = comparePageBoard(input, both);
@@ -1415,7 +1561,10 @@ async function main() {
             console.error(JSON.stringify(pair.rejected));
             return;
         }
-        if (moduleOnly) {
+        if (manifest) {
+            console.log(JSON.stringify({ ...(0, browser_compare_js_1.summarize)(pair.result), manifest: checkManifest(pair, text.slice(end), process.argv[4]) }));
+        }
+        else if (moduleOnly) {
             const report = moduleReport(pair, labels);
             console.log(JSON.stringify(reference ? checkReference(pair, report, rows.reference, process.argv[4]) : report));
         }

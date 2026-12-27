@@ -6,6 +6,8 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
+只查两板实测和共同漏页反例时，在 GitHub 搜索 M4.1-N1-MANIFEST。已有两份私有原文及独立清单摘要时，只取同提交的单文件 CLI，按[清单核对](../../adapters/jlceda/eext-online-probe/README.md#用工程清单核对图页)复算。无需另装扩展、复制桌面运行时或保留中间拼接文件。
+
 核查未进入普通器件回执的网络标识时，使用 0.16.0 的[源码核对摘要](../../adapters/jlceda/eext-online-probe/README.md#核对未进入普通器件回执的图元)。只查结果请看 GitHub 的 M4.1-N1-NETFLAG。需要复现旧版时从[0.15.0 固定提交](https://github.com/3054484885/eda/blob/e36c60a6637d53235bc5b638140ef05b53cf88b6/distributions/eda-online-context-probe.eext)取回。
 
 只查源码对照结果时在 GitHub 搜索 `M4.1-N1-SOURCE-TRACE`。现场试用只需下方的一个扩展，按[源码核对说明](../../adapters/jlceda/eext-online-probe/README.md#对照当前页源码)查看直接属性与宿主的差异。无需下载封存工程。另有获准的本地输入才使用单文件 CLI。

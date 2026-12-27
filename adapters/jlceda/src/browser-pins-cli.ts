@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
+import {parseFolderManifest} from './folder-manifest.js';
 import {projectReceipt,field,treeId} from './browser-pins.js';
 import {sourceReport,maxSourceBytes} from './browser-source.js';
 import {indexEnet,compare,pinIndex,pcbObservations,sum,pairSide,joinSides,summarize,type Joint} from './browser-compare.js';
@@ -115,6 +116,30 @@ function receiptLines(text:string,expected:number){
   return {pair:{page:sch.receipt,board:pcb.receipt,schematic_enet:sch.enet,pcb_enet:pcb.enet},reference:rows[2]};
 }
 
+// The manifest is independent of the two receipt lines. Preserve its BOM and line endings for hashing.
+function checkManifest({page}:Joint,raw:string,sha256:string){
+  if(!('board_link' in page)||!page.board_link)throw Error();
+  const bytes=Buffer.from(raw);
+  if(bytes.length>1024*1024||createHash('sha256').update(bytes).digest('hex')!==sha256)throw Error();
+  const {boards,profile,expected,exclusions}=parseFolderManifest(bytes,true);
+  if(!Object.hasOwn(profile,'blockSymbols'))throw Error();
+  const link=page.board_link;
+  const sch=expected.find(d=>d.doc_type==='SCH'&&d.uuid===link.schematic_id);
+  if(!sch?.board||link.board_id!==null&&link.board_id!==sch.board)throw Error();
+  const board=boards[sch.board] as Record<string,unknown>;
+  const local=expected.filter(d=>d.board===sch.board);
+  const pcbs=local.filter(d=>d.doc_type==='PCB');
+  if(board.title!==link.board_name||local.filter(d=>d.doc_type==='SCH').length!==1||
+     pcbs.length!==1||pcbs[0]!.uuid!==link.pcb_id)throw Error();
+  const pages=expected.filter(d=>d.doc_type==='SCH_PAGE');
+  const ids=pages.filter(d=>d.parent===sch.uuid).map(d=>d.uuid).sort();
+  if(!isDeepStrictEqual(ids,link.page_ids))throw Error();
+  return {sha256,state:'matching-declarations',board_pages:ids.length,other_pages:pages.length-ids.length,
+    simulations:exclusions.filter(d=>d.doc_type==='SIMULATION').length,
+    unassigned_pcbs:exclusions.filter(d=>d.doc_type==='PCB').length,
+    board_id_observed:link.board_id!==null,source_files_checked:false,producer_authenticated:false};
+}
+
 // Only the line digest is supplied out of band. It does not authenticate the reference producer.
 function checkReference({page,board}:Joint,report:ReturnType<typeof moduleReport>,line:string,sha256:string){
   if(createHash('sha256').update(line).digest('hex')!==sha256)throw Error();
@@ -207,6 +232,7 @@ async function main(){
   if(source&&!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!))throw Error();
   const lines=process.argv[2]==='--require-page-board-lines';
   const summaryOnly=lines && process.argv[3]==='--summary';
+  const manifest=lines && process.argv[3]==='--manifest';
   const reference=lines && process.argv[3]==='--module-reference';
   const moduleOnly=reference || (lines && process.argv[3]==='--module');
   const labels=process.argv.slice(reference?5:4);
@@ -215,12 +241,12 @@ async function main(){
   const strict=process.argv[2]==='--require-pcb-enet';
   const schematic=process.argv[2]==='--require-sch-enet';
   const paired=strict || schematic || process.argv[2]==='--compare-enet';
-  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(trace?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
+  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(trace||manifest?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
   let size=0;
   for await(const chunk of process.stdin){
     size+=chunk.length;
-    if(size>(source?maxSourceBytes+1024*1024+5:lines?(reference?3*1024*1024+9:2*1024*1024+7):(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
+    if(size>(source?maxSourceBytes+1024*1024+5:lines?(reference||manifest?3*1024*1024+9:2*1024*1024+7):(joint?(both?20:2):paired?10:1)*1024*1024)) throw Error();
     chunks.push(chunk);
   }
   const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
@@ -237,7 +263,8 @@ async function main(){
       ...(pinsRequested?{kind:'page-source-pin-trace',pin_trace:tracePins(raw,page.items,report.locators!)}:{})}:report));
     return;
   }
-  const rows=lines?receiptLines(text,reference?3:2):null;
+  const end=manifest?text.indexOf('\n',text.indexOf('\n')+1)+1:text.length;
+  const rows=lines?receiptLines(text.slice(0,end),reference?3:2):null;
   const input=rows?rows.pair:parseStrictJson(text);
   if(joint){
     const pair=comparePageBoard(input as Record<string,unknown>,both);
@@ -246,7 +273,9 @@ async function main(){
       console.error(JSON.stringify(pair.rejected));
       return;
     }
-    if(moduleOnly){
+    if(manifest){
+      console.log(JSON.stringify({...summarize(pair.result),manifest:checkManifest(pair,text.slice(end),process.argv[4]!)}));
+    }else if(moduleOnly){
       const report=moduleReport(pair,labels);
       console.log(JSON.stringify(reference?checkReference(pair,report,rows!.reference!,process.argv[4]!):report));
     }else console.log(JSON.stringify(summaryOnly?summarize(pair.result):pair.result));

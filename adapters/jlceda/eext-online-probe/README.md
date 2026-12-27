@@ -131,7 +131,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '6e831684497f5993e67da53899d520fd88f19efb43e8be9018e380c60353e2a9') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'e974955148dc2c4903cd1a627230aa2368dd574ba2197d9cadaae4d4b237cb91') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -139,6 +139,20 @@ if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 摘要要求两行原文和双方板页归属观察一致。先查 page_only_components 和 board_only_components，再分别查 schematic 和 pcb 中相对各自网表的缺件。matched_units、matched_pins、without_pad、multiple_pads 和 extra_pads 只统计两侧已匹配器件。membership 独立统计两份网表的 UID 与位号交集。动态分类只列实际出现的类别。unknown、未运行与空串分别保留。退出 0 仍可能有差异。需要逐项位置时去掉 `--summary`，其他命令也可将开发版脚本路径替换成单文件。不要通过删除摘要选项绕过输入失败。
 
 开发者可在加载项目环境后用 `npm --prefix adapters/jlceda test` 核验编译与发行字节。仅在发行路径不存在时运行 `node adapters/jlceda/build-online-check.mjs` 生成单文件，已有文件会拒绝覆盖。更新后同步核对 SHA-256。
+
+### 用工程清单核对图页
+
+两份回执可能同时漏页。若另有同一来源的文件夹格式 `.eprj3` 与预先固定的 SHA-256，沿用上面的单文件校验。用 `--manifest` 代替 `--summary`，输入为两行私有数据各带一个换行，再接清单原始字节。清单最多 1 MiB，保留 BOM、缩进及末尾换行。下例在无配置 PowerShell 7.4 以上运行，只在内存中拼接，先将摘要和路径换成已核对的输入。
+
+```powershell
+$expected = '替换为独立记录中的64位小写摘要'
+if ($expected -cnotmatch '\A[0-9a-f]{64}\z') { throw '缺少预期摘要' }
+node -e "const fs=require('node:fs'),p=fs.readFileSync(process.argv[1]);process.stdout.write(p);if(p.at(-1)!==10)process.stdout.write('\n');process.stdout.write(fs.readFileSync(process.argv[2]))" 'D:\private\pair.jsonl' 'D:\private\source.eprj3' |
+  node $file --require-page-board-lines --manifest $expected
+if ($LASTEXITCODE) { throw '清单核对失败，请保留原始输入' }
+```
+
+核对 `manifest.state=matching-declarations`、`sha256` 和 `board_pages`。仅支持显式空的 blockSymbols、当前板唯一原理图及唯一 PCB。按原理图 UUID 查图页集合，同名页分板处理。板名必须一致，回执有板 UUID 时也必须一致。另报其他原理图页、仿真页和未分板 PCB 数量。清单仅证明声明相符，未读取兄弟文件，未认证清单来源、宿主、共同修订或全设计电气覆盖。清单失败时不得降级为两行核对通过。没有普通器件的页仍不生成在线器件回执。
 
 ### 按位号核对模块边界
 

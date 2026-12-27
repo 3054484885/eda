@@ -125,8 +125,9 @@ const check=(a,b,cli=standard,...args)=>spawnSync(process.execPath,[cli,'--requi
 async function replayScope(){
   // Hold all PCB2 content constant, including both ENETs. Only the observed tree and tab vary.
   const manifest_sha256='a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a';
-  const {profile}=JSON.parse(frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256));
-  const portable_sha256='6e831684497f5993e67da53899d520fd88f19efb43e8be9018e380c60353e2a9';
+  const raw=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256);
+  const {profile}=JSON.parse(raw);
+  const portable_sha256='e974955148dc2c4903cd1a627230aa2368dd574ba2197d9cadaae4d4b237cb91';
   frozen('distributions/eda-online-check.mjs',portable_sha256);
   const pcbs=Object.values(profile.pcbs).map(p=>({...pcb,uuid:p.uuid,title:p.title,
     parentBoardName:p.board?profile.boards[p.board].title:''}));
@@ -150,15 +151,32 @@ async function replayScope(){
     const ok=current.title==='PCB2';
     assert.equal(current.uuid===pcb.uuid,ok);
     const out=check(a,b,portable,'--summary');
+    const pinned=cli=>check(a,b+'\n'+raw,cli,'--manifest',manifest_sha256);
+    const verified=pinned(portable),dev=pinned(standard);
+    assert.deepEqual([verified.status,verified.stdout,verified.stderr],[out.status,dev.stdout,out.stderr]);
+    assert.equal(dev.status,out.status);
     if(ok){
       assert.equal(out.status,0);
       const report=JSON.parse(out.stdout);
+      const {manifest,...summary}=JSON.parse(verified.stdout);
+      assert.deepEqual(summary,report);
+      assert.deepEqual([manifest.sha256,manifest.board_pages,manifest.other_pages,manifest.simulations,
+        manifest.unassigned_pcbs,manifest.board_id_observed],[manifest_sha256,1,1,2,2,true]);
+      // Both receipts see the same wrong extra page. The pair alone cannot detect the mistake.
+      const wrong=line=>{
+        const envelope=JSON.parse(line);
+        envelope.receipt.board_link.page_ids=Object.keys(profile.sheets).sort();
+        return JSON.stringify(envelope);
+      };
+      assert.equal(check(wrong(a),wrong(b),portable,'--summary').status,0);
+      const rejected=check(wrong(a),wrong(b)+'\n'+raw,portable,'--manifest',manifest_sha256);
+      assert.deepEqual([rejected.status,rejected.stdout,JSON.parse(rejected.stderr).state],[1,'','rejected']);
       assert.deepEqual([report.state,report.matched_components,report.matched_pins,report.engineering_verified],
         ['candidate-checked',35,173,false]);
     }else assert.deepEqual([out.status,out.stdout,JSON.parse(out.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
     const {partsRead,netsRead}=await simulatedTab(false,true,project,current)(ok?JSON.parse(out.stdout):null);
     cases.push({pcb:current.title,scope:ok?'same-board':current.parentBoardName?'other-board':'unassigned',
-      cli_exit:out.status,joint_pcb_component_reads:partsRead,joint_pcb_netlist_reads:netsRead});
+      cli_exit:out.status,manifest_exit:verified.status,joint_pcb_component_reads:partsRead,joint_pcb_netlist_reads:netsRead});
   }
   console.log(JSON.stringify({kind:'m41-board-scope-replay',schema_version:1,manifest_sha256,source_sha256,probe_sha256,
     extension_sha256,portable_sha256,cases,simulated_tree:true,fixed_pcb_content:'PCB2',

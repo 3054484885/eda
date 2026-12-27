@@ -238,7 +238,7 @@ $buildFiles=@(
  'owned-project-import.cjs','owned-project-export.cjs','owned-library-export.cjs',
  'scoped-pin-selection.cjs','pcb-pad-nets.cjs','pair-modes.cjs','scoped-multiunit-match.cjs','scoped-multiunit-source.js',
  'probe.js','strict-json.js','source-preflight.js','scoped-page-preflight.js','project-inventory.js',
- 'source-project.js','source-snapshot.js','source-revision-witness.js',
+ 'source-project.js','folder-manifest.js','source-snapshot.js','source-revision-witness.js',
  'scoped-host-export-observation.js','scoped-export-supervisor.js','scoped-export-supervisor-cli.js'
 )
 if($Multiunit){$buildFiles+=@('historical-page-capture.js','scoped-multiunit-replay-cli.js')}
