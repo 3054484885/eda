@@ -445,6 +445,24 @@ $trace.pins | Where-Object { $_.exported.designator -eq 'U6' } |
 
 按原始实例和符号图元的复合键、完整来源定位器及原样引脚号关联。导出分母为 `mapped_pins`、`unsupported_export_pins`、`unresolved_export_pins` 三项之和。映射只表示身份匹配，几何是否支持看引脚的 state。页面分母为 `summary.pins` 加 `trace_summary.unsupported_page_pin_rows`。缺少实例 Symbol 且只能由器件元数据定位时保留 `geometry_gaps`，不补写实例。空网名、未观察到几何接触和 NO_CONNECT 分别查看。工程门禁保持 blocked。
 
+## 按板核对 PCB 通道与原理图单元
+
+沿用下节的只读环境与封存目录绝对路径。只在私有机器上查看完整 JSON。
+
+```powershell
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run --layout-channels
+if ($LASTEXITCODE) { throw '通道核对失败' }
+$report = $json | ConvertFrom-Json -AsHashtable -DateKind String
+foreach ($layout in $report.layouts) {
+  $layout.path
+  $layout.components | Group-Object -Property { $_.state } | Select-Object Name, Count
+}
+```
+
+此检查检验两个样本中观察到的一种写法。将 PCB 的 Channel ID 原文与字符串 `$1` 加原理图 COMPONENT 的完整图元 ID 比较。其他前缀和层次路径的语义未知。用 matches 中的文件、页、行和图元 ID 回查 units，分别看 UID、位号和 Device 三个比较值。null 表示无法比较。同板同 UID 的图元数由 same_board_uid_units 给出，只有显式唯一声明参与计数。一个通道只命中 U1 的一个单元时，仍需回到完整的多单元记录。
+
+无有效通道或重复声明为 unknown。未分板为 unassigned。同一 PCB 多件声称同一通道或同板多页同时命中为 ambiguous。没有字面命中为 unmatched，命中仅在其他板为 other-board-only。同板唯一命中时，三项中有明确差异为 conflict，缺证为 incomplete，全部相等为 same-board。跨板命中仍列在 matches 中。全部状态只用于定位，不会更改分板、补足直接封装、推断物理映射或证明共同修订。
+
 ## 对照封存中的多份 PCB
 
 沿用上面的只读环境和 `$run`，以下示例用 PowerShell 7.5 或更新版本查看 RA6E2 的 H2。完整 JSON 含私有图元与路径。命令会校验封存、清单、板文件和宿主树，以回读页所属板的唯一 PCB 为参照，连同自身逐份比较。另一板和未归属 PCB 仅供对照，后者保留 `board=null`，不会加入原理图配对。

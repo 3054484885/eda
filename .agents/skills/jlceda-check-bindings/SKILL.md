@@ -36,6 +36,8 @@ metadata:
 
 ## 跨图页与 PCB
 
+有 E5 私有封存时，按[通道核对](../../../docs/eda/native-e5-endpoint-readback-v1.md#按板核对-pcb-通道与原理图单元)使用 `--layout-channels`。先看板归属，再按原始行分别报告通道字面命中、UID、位号、Device 和单元数。异板或未分板结果只能作为差异线索。多单元器件需逐一检查直接封装和引脚，不从单一通道补全其他单元。仅查结论可在 GitHub 检索 M4.1-N1-CHANNELS。
+
 如有独立固定摘要和原始文件夹清单，按[用工程清单核对图页](../../../adapters/jlceda/eext-online-probe/README.md#用工程清单核对图页)运行 `--require-page-board-lines --manifest`。核查页集合及分板，报告其他页、仿真页、未分板 PCB 和板 ID 可见性。清单冲突时停止，不以两份回执一致代替独立检查。空器件页与未采集页分开记录。仅查询证据时在 GitHub 搜索 M4.1-N1-MANIFEST。
 
 先按工程树核对原理图页和 PCB 的父板。位号、通道、封装及焊盘网络全相同也可能跨板。封装声明有差异时，只查看「工具 → 封装管理器 → 当前封装」，不要点更新。具备封存输入和同版发行文件时，在 D 盘加载项目环境后运行 `node adapters/jlceda/bench/replay-online-unit-pins.mjs --board-scope`。该命令固定 PCB2 内容模拟切板。缺少封存输入时在 GitHub 查询 `M4.1-N1-BOARD-SCOPE`。

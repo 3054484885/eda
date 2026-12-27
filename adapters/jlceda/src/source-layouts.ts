@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {describeBindings} from './source-correspondence.js';
+import {componentClaim,describeBindings} from './source-correspondence.js';
 import {observeSource} from './source-snapshot.js';
 import type {ScopedBoundProject,SourceBinding} from './source-context.js';
 
@@ -70,8 +70,7 @@ function comparePads(c:Component,baseline?:Component){
   });
 }
 
-/** Compare documents in one sealed inventory. No assignment or inheritance into the board graph. */
-export function observeLayouts(project:ScopedBoundProject,files:ReadonlyMap<string,Buffer>,board:string|null){
+function layoutBindings(project:ScopedBoundProject,files:ReadonlyMap<string,Buffer>,board:string|null){
   const profile=project.manifest.profile as {pcbs:Record<string,Fields>};
   const manifest=files.get(project.manifest_path);
   if(!manifest||hash(manifest)!==project.revision_witness.manifest.sha256)throw Error('Layout manifest mismatch');
@@ -93,6 +92,73 @@ export function observeLayouts(project:ScopedBoundProject,files:ReadonlyMap<stri
   }
   const active=bindings.filter(b=>b.board===board),base=active[0];
   if(!board||!base||active.length!==1)throw Error('One active reference PCB required');
+  return {base,bindings};
+}
+
+/** Literal "$1" + schematic atom ID is a sample hypothesis, never a channel decoder. */
+export function observeLayoutChannels(project:ScopedBoundProject,files:ReadonlyMap<string,Buffer>,board:string|null){
+  const {base,bindings}=layoutBindings(project,files,board);
+  const {sheets,schematics}=project.manifest.profile as Record<string,Record<string,Fields>>;
+  const pages=project.bindings.filter(b=>b.doc_type==='SCH_PAGE');
+  if(pages.length!==Object.keys(sheets!).length||new Set(pages.map(p=>p.uuid)).size!==pages.length)
+    throw Error('Incomplete channel page inventory');
+  let budget=200000;
+  function instances(b:SourceBinding){
+    const doc=b.observation.documents.find(d=>d.uuid===b.uuid&&d.doc_type===b.doc_type);
+    const view=b.observation.views.find(v=>v.uuid===b.uuid);
+    if(!doc||!view)throw Error('Missing channel document');
+    if(b.doc_type==='SCH_PAGE'){
+      const sheet=sheets![b.uuid],parent=b.parent&&schematics![b.parent],bytes=files.get(b.path);
+      const meta=doc.atoms.filter(a=>a.type==='META'&&!a.deleted);
+      if(!sheet||sheet.uuid!==b.uuid||!parent||!b.board||parent.board!==b.board||sheet.schematic_uuid!==b.parent||
+         b.path!=='sch/'+parent.name+'/'+sheet.title+'.esch2'||!bytes||hash(bytes)!==b.observation.source.sha256||
+         meta.length!==1||meta[0]?.id!=='META'||meta[0].data?.title!==sheet.title||meta[0].data?.schematic!==b.parent)
+        throw Error('Channel page identity mismatch');
+    }
+    if((budget-=view.components.length)<0)throw Error('Channel observation limit exceeded');
+    return view.components.map(c=>{
+      const get=(key:string)=>componentClaim(b,doc,c,key);
+      return {board:b.board,source:{path:b.path,sha256:b.observation.source.sha256,document_uuid:b.uuid,
+        document_type:b.doc_type,atom_id:c.id,line:c.line},uid:get('Unique ID'),designator:get('Designator'),
+        device:get('Device'),channel:get('Channel ID')};
+    });
+  }
+  type Row=ReturnType<typeof instances>[number];
+  const units=pages.flatMap(instances),byChannel=new Map<string,Row[]>(),counts=new Map<string,number>();
+  const uidKey=(c:Row)=>JSON.stringify([c.board,c.uid.value]);
+  for(const c of units){
+    const key='$1'+c.source.atom_id,rows=byChannel.get(key)??[];
+    rows.push(c);byChannel.set(key,rows);
+    if(valid(c.uid.value))counts.set(uidKey(c),(counts.get(uidKey(c))??0)+1);
+  }
+  const equal=(a:Row['uid'],b:Row['uid'])=>valid(a.value)&&valid(b.value)?a.value===b.value:null;
+  const layouts=bindings.map(b=>{
+    const pcb=instances(b),owners=new Map<string,number>();
+    for(const c of pcb)for(const value of new Set(c.channel.claims.map(x=>x.value)))
+      if(valid(value))owners.set(value,(owners.get(value)??0)+1);
+    const components=pcb.map(c=>{
+      const key=c.channel.value,hits=valid(key)?byChannel.get(key)??[]:[];
+      if((budget-=hits.length)<0)throw Error('Channel observation limit exceeded');
+      const matches=hits.map(s=>({board:s.board,source:s.source,uid_equal:equal(c.uid,s.uid),
+        designator_equal:equal(c.designator,s.designator),device_equal:equal(c.device,s.device)}));
+      const local=matches.filter(m=>m.board===b.board),hit=local[0];
+      const checks=hit?[hit.uid_equal,hit.designator_equal,hit.device_equal]:[];
+      const state=!valid(key)?'unknown':!b.board?'unassigned':owners.get(key)!==1?'ambiguous':
+        !matches.length?'unmatched':!hit?'other-board-only':local.length!==1?'ambiguous':
+        checks.includes(false)?'conflict':checks.includes(null)?'incomplete':'same-board';
+      return {...c,state,matches,same_board_uid_units:b.board&&valid(c.uid.value)?counts.get(uidKey(c))??0:null};
+    });
+    return {uuid:b.uuid,board:b.board,path:b.path,sha256:b.observation.source.sha256,components};
+  });
+  return {schema_version:1,kind:'source-layout-channels',state:'candidate',reference:base.uuid,
+    literal_prefix:'$1',units:units.map(({channel,...unit})=>unit),layouts,
+    engineering_gate:'blocked',engineering_verified:false,revision_authority:'unknown',physical_mapping:'not-run',
+    design_wide_coverage:'unverified',connectivity:'not-inferred',assignment:'not-applied'};
+}
+
+/** Compare documents in one sealed inventory. No assignment or inheritance into the board graph. */
+export function observeLayouts(project:ScopedBoundProject,files:ReadonlyMap<string,Buffer>,board:string|null){
+  const {base,bindings}=layoutBindings(project,files,board);
   const {components}=describeBindings(bindings);
   const rows=(b:SourceBinding)=>components.filter(c=>c.source.document_uuid===b.uuid);
   const reference=rows(base),owners=byUid(reference);

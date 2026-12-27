@@ -25,7 +25,7 @@ function atomClaim(binding:Binding,doc:SourceDocument,attributes:SourceAtom[],na
     source:locator(binding,doc,a,'/value')})));
 }
 type ClaimResult=ReturnType<typeof claim>;
-function componentClaim(binding:Binding,doc:SourceDocument,component:Component,name:string) {
+export function componentClaim(binding:Binding,doc:SourceDocument,component:Component,name:string) {
   const claims=atomClaim(binding,doc,component.attributes,name).claims;
   if(object(component.data?.attrs)&&Object.hasOwn(component.data.attrs,name)) {
     claims.push({value:component.data.attrs[name],source:locator(binding,doc,component,'/attrs/'+name.replace(/~/g,'~0').replace(/\//g,'~1'))});

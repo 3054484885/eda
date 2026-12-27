@@ -18,7 +18,7 @@ import {projectScopedMultiunitEndpoints} from './scoped-multiunit-endpoints.js';
 import {deriveRa6e2PinLocators} from './ra6e2-pin-locator-candidates.js';
 import {observeCorrespondence} from './source-correspondence.js';
 import {observeSourceCoverage} from './source-coverage.js';
-import {observeLayouts} from './source-layouts.js';
+import {observeLayouts,observeLayoutChannels} from './source-layouts.js';
 import {bindSourceTree} from './source-tree-bindings.js';
 import {compileObservedPageClosure} from './source-closure-input.js';
 import {observeEnetPages} from './enet-page-census.js';
@@ -504,10 +504,10 @@ export async function observeNativeE5FootprintClaims(requestedRun:string,selecti
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
 
-export async function observeNativeE5Layouts(requestedRun:string) {
+export async function observeNativeE5Layouts(requestedRun:string,channels=false) {
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project,binding,files},tree,context)=>({
-      source_tree:bindSourceTree(project,tree,context),...observeLayouts(project,files,binding.board)
+      source_tree:bindSourceTree(project,tree,context),...(channels?observeLayoutChannels:observeLayouts)(project,files,binding.board)
     }));
   return {...observation,provenance:{...provenance,...verification},lifecycle,artifact};
 }
