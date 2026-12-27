@@ -21,7 +21,7 @@ declare const checks: typeof import('../../src/browser-compare.js');
 type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed') =>
+const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict') =>
   ({...shared.header(), state: 'incomplete' as const, reason, context: null});
 const expired = Symbol('deadline');
 
@@ -163,7 +163,24 @@ function snapshotLinks(info:Record<string,unknown>,project:string) {
   }
   return links;
 }
-async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void) {
+function until(deadline:number):Bounded {
+  return async read=> {
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining <= 0) throw expired;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const value = await Promise.race([new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(expired), remaining);
+      }), Promise.resolve().then(read)]);
+      if (performance.now() >= deadline) throw expired;
+      return value;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  };
+}
+async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void,
+    expected?:Staged['side']['receipt']) {
   const digest=mode==='digest';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
   try {
@@ -173,20 +190,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     if (typeof project?.getCurrentProjectInfo !== 'function' || typeof selection?.getCurrentDocumentInfo !== 'function')
       return stop('api-unavailable');
     const deadline = performance.now() + timeoutMs;
-    const bounded = async (read: () => Promise<unknown>) => {
-      const remaining = Math.ceil(deadline - performance.now());
-      if (remaining <= 0) throw expired;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const value = await Promise.race([new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(expired), remaining);
-        }), Promise.resolve().then(read)]);
-        if (performance.now() >= deadline) throw expired;
-        return value;
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-      }
-    };
+    const bounded=until(deadline);
     if(batch(mode) && typeof Blob!=='function') return stop('api-unavailable');
     const isPcb=mode==='pads'||mode==='board'||mode==='paired';
     const page=mode==='page'?host.sch_PrimitiveComponent:undefined;
@@ -230,6 +234,11 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     };
     const first = await sample();
     if (!first) return stop('identity-unavailable');
+    // Reject unrelated tabs before requesting PCB netlists or components.
+    if(expected && (expected.state!=='page-candidate'||expected.context.project_id!==first.project_id||
+      !observed||!('board_link' in expected)||JSON.stringify(observed)!==JSON.stringify(expected.board_link)||
+      (modified!=null && expected.project_modified_at!==null && modified!==expected.project_modified_at)))
+      return stop('identity-conflict');
     if(mode==='pins'||mode==='bindings'||isPcb||mode==='page'){
       const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
       if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
@@ -305,7 +314,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     if (!second || first.document_type!==1 || second.document_type!==1 || first.project_id !== second.project_id || first.page_id !== second.page_id ||
         first.tab_id !== second.tab_id || host.sys_Environment.isClient() !== false) return stop('identity-changed');
     return {...shared.header(), state: artifact?'digest-candidate':'context-candidate', reason: null,capabilities,artifact,
-      project_export: artifact?'digest-only':capabilities.read_project&&capabilities.save_file?'candidate':'unsupported', context: second};
+      project_export: artifact?'digest-only':capabilities.read_project&&capabilities.save_file?'candidate':'unsupported', context: second} as const;
   } catch (error) {
     return stop(error === expired ? 'timeout' : 'host-error');
   }
@@ -319,6 +328,8 @@ export const probeOnlinePairedPage=()=>menu('page');
 export const probeOnlinePairedBoard=()=>menu('paired');
 export const probeOnlineCheckPage=()=>menu('page','local');
 export const probeOnlineCheckBoard=()=>menu('paired','local');
+export const probeOnlineStagePage=()=>menu('page','stage');
+export const probeOnlineCompareBoard=()=>menu('paired','join');
 export const probeOnlinePrivatePage=()=>menu('page',true);
 export const probeOnlinePrivateBoard=()=>menu('paired',true);
 export const probeOnlineBoard=()=>menu('board');
@@ -357,12 +368,16 @@ function reviewPositions(result:ReturnType<typeof checks.compare>){
   }else throw Error();
   return {total,sample,truncated:total>sample.length};
 }
-function localSummary(raw:unknown,enet:string){
+function localInput(raw:unknown,enet:string){
   const receipt=shared.projectReceipt(raw);
   if(receipt.state!=='page-candidate' && receipt.state!=='board-candidate')throw Error();
   const stamp=receipt.state==='page-candidate'?receipt.schematic_netlist:'pcb_netlist' in receipt?receipt.pcb_netlist:null;
   if(!stamp)throw Error();
   const source=checks.indexEnet(enet,stamp.bytes,stamp.sha256);
+  return {receipt,source,stamp};
+}
+function localSummary(raw:unknown,enet:string){
+  const {receipt,source,stamp}=localInput(raw,enet);
   const comparison=checks.compare(receipt,source);
   const summary=checks.summarizeSide(comparison);
   const page=receipt.state==='page-candidate';
@@ -379,12 +394,76 @@ function localSummary(raw:unknown,enet:string){
     host_authenticated:false,common_revision:'unknown',design_wide_coverage:'unverified',
     unit_coverage:'unverified',physical_mapping:'not-run'} as const;
 }
-async function menu(mode:Mode, includeEnet:boolean|'local'=false) {
+const lifetime=120000;
+type Staged={side:ReturnType<typeof checks.pairSide>;expires:number;timer:ReturnType<typeof setTimeout>};
+let staged:Staged|undefined;
+function takePage(){
+  const previous=staged;
+  staged=undefined;
+  if(previous)clearTimeout(previous.timer);
+  return previous;
+}
+function rememberPage(side:Staged['side']){
+  const expires=performance.now()+lifetime;
+  const timer=setTimeout(()=>{if(staged?.timer===timer)staged=undefined;},lifetime);
+  staged={side,expires,timer};
+}
+async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
+  const dialog=host.sys_Dialog!;
+  const show=(report:object,title:string)=>dialog.showInformationMessage!(JSON.stringify(report),title);
+  const fail=(result:ReturnType<typeof stop>)=>{
+    show(result,'未完成 · 请从原理图重新暂存，再切到对应 PCB');
+    return result;
+  };
+  try{
+    const page=step==='stage';
+    if(!page && (!previous||performance.now()>=previous.expires))return fail(stop('page-unavailable'));
+    const mode=page?'page':'paired';
+    const deadline=Math.min(performance.now()+timeoutFor(mode),previous?.expires??Infinity);
+    const remaining=Math.floor(deadline-performance.now());
+    if(remaining<1)return fail(stop('timeout'));
+    let enet:string|undefined;
+    const result=await observe(host,remaining,mode,text=>{enet=text;},previous?.side.receipt);
+    if(result.state==='incomplete')return fail(result);
+    if(!enet||!('board_link' in result)||!result.board_link)return fail(stop('identity-unavailable'));
+    const {receipt,source}=localInput(result,enet);
+    const bounded=until(deadline);
+    const bytes=await bounded(()=>new Blob([JSON.stringify(receipt)]).arrayBuffer());
+    if(!(bytes instanceof ArrayBuffer)||bytes.byteLength>shared.maxNetlistBytes)return fail(stop('invalid-export'));
+    const hash=await digestHex(bytes,bounded);
+    if(!hash)return fail(stop('invalid-export'));
+    const side=checks.pairSide(receipt,hash,source);
+    if(page){
+      const report={...shared.header(),state:'page-staged',expires_in_seconds:lifetime/1000,
+        提示:'请在 120 秒内切到同板 PCB 并完成第②步。其他菜单或重载将清除暂存。'};
+      if(performance.now()>=deadline)return fail(stop('timeout'));
+      rememberPage(side);
+      show(report,'当前页已暂存 · 仅供本次核对');
+      return report;
+    }
+    const pair=checks.joinSides(previous!.side,side);
+    if(pair.rejected)return fail(stop('identity-conflict'));
+    const summary=checks.summarize(pair.result);
+    if(performance.now()>=deadline)return fail(stop('timeout'));
+    const report={提示:'仅原理图 '+summary.page_only_components+' 件，仅 PCB '+summary.board_only_components+
+      ' 件。匹配范围中缺同号焊盘 '+summary.without_pad+' 脚，同号多焊盘 '+summary.multiple_pads+
+      ' 脚。编号相同不能证明物理映射。空网不能认定为 NC。',...summary};
+    show(report,'原理图与 PCB · 匹配 '+summary.matched_components+' 件 · '+summary.matched_pins+' 脚');
+    return report;
+  }catch(error){
+    takePage();
+    try{return fail(stop(error===expired?'timeout':'invalid-export'));}catch{return stop('host-error');}
+  }
+}
+async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'=false) {
   if (active) return stop('busy');
   active = true;
   try {
+    const previous=takePage();
     const host = typeof eda === 'undefined' ? undefined : eda;
     if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
+    if(includeEnet==='stage'||includeEnet==='join')
+      return await pairMenu(host!,includeEnet,includeEnet==='join'?previous:undefined);
     let enet:string|undefined;
     const deadline=includeEnet==='local'?performance.now()+timeoutFor(mode):0;
     let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined);

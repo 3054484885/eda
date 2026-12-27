@@ -14,7 +14,7 @@ function frozen(file,sha256){
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
-const extension_sha256='d8d8fc391c7a2873ef91db67434d8b113f1150e7b013c0a84d2a7fb30884775e';
+const extension_sha256='68ce8d5f5a7a142f985ecf6b83683461863d9c85a71b4c895a53258556b3849c';
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
 const input=frozen('distributions/eda-online-context-probe.eext',extension_sha256);
 const code=execFileSync('python',['-c',
@@ -50,7 +50,7 @@ const items=pads.components.map(u=>{
     getState_PrimitiveType:()=>'ComponentPad',getState_ParentComponentPrimitiveId:()=>u.id,
     getState_PrimitiveId:()=>p.id,getState_PadNumber:()=>p.number,getState_Net:()=>p.net}))};
 });
-function simulatedTab(board){
+function simulatedTab(board,joint=false){
   const lines=[];
   const eda={sys_Environment:{isClient:()=>false},dmt_Project:{getCurrentProjectInfo:()=>tree},
     dmt_SelectControl:{getCurrentDocumentInfo:()=>({parentProjectUuid,documentType:board?3:1,
@@ -61,13 +61,30 @@ function simulatedTab(board){
   const globals={eda,crypto:webcrypto,setTimeout,clearTimeout,performance,Blob,ArrayBuffer};
   runInNewContext(code,globals);
   const api=globals.edaEsbuildExportName;
+  if(joint)return async()=>{
+    board=false;
+    const start=performance.now();
+    const staged=await api.probeOnlineStagePage();
+    board=true;
+    const result=await api.probeOnlineCompareBoard();
+    const elapsed=performance.now()-start;
+    assert.equal(staged.state,'page-staged');
+    assert.equal(result.state,'candidate-checked',result.reason);
+    assert.equal(lines.length,2);
+    const {提示,...summary}=JSON.parse(lines[1]);
+    assert.deepEqual(summary,brief);
+    const line=lines.splice(0).join('\n');
+    assert.ok(![parentProjectUuid,uuid,page,pcb.uuid].some(id=>line.includes(id)));
+    assert.ok(!/"(?:enet|receipt|items|pins|unique_id|designator|primitive_id|project_id|library_uuid|net)"\s*:/u.test(line));
+    return {line,elapsed};
+  };
   const privateMenu=board?api.probeOnlinePrivateBoard:api.probeOnlinePrivatePage;
   const localMenu=board?api.probeOnlineCheckBoard:api.probeOnlineCheckPage;
   return async local=>{
     const start=performance.now();
     const result=await (local?localMenu:privateMenu)();
     const elapsed=performance.now()-start;
-    assert.equal(result.extension_version,'0.12.0');
+    assert.equal(result.extension_version,'0.13.0');
     assert.equal(lines.length,1);
     const line=lines.pop();
     const data=JSON.parse(line);
@@ -135,9 +152,9 @@ for(const [a,b] of [[right,left],[left,right.slice(0,-1)],[left,JSON.stringify({
 }
 const digest=text=>createHash('sha256').update(text).digest('hex');
 // Synthetic compatibility input only. A release change affects both canonical receipt hashes.
-function legacy(line){
+function legacy(line,version='0.11.0'){
   const row=JSON.parse(line);
-  row.receipt.extension_version='0.11.0';
+  row.receipt.extension_version=version;
   return JSON.stringify(row);
 }
 const historical=check(legacy(left),legacy(right));
@@ -145,6 +162,10 @@ assert.equal(historical.status,0);
 const legacy_fixture_sha256=digest(historical.stdout);
 assert.equal(legacy_fixture_sha256,'886389f1eb90fef72dfb771c9775c2f0d34d4a242b873d8413f446dc0ef750ee');
 assert.deepEqual({...JSON.parse(historical.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
+const previous=check(legacy(left,'0.12.0'),legacy(right,'0.12.0'),portable);
+assert.equal(previous.status,0);
+const previous_fixture_sha256=digest(previous.stdout);
+assert.equal(previous_fixture_sha256,'27280262b007d6fe9c207ea655a84a51844eb394b4404ebaa42ad16399af6e40');
 const compact=check(left,right,portable,'--summary');
 assert.equal(compact.status,0);
 const brief=JSON.parse(compact.stdout);
@@ -199,7 +220,7 @@ if(withReference){
 // One warm-up + eleven rounds per menu. Reuse the tabs, rotate order, exclude test assertions.
 const menus=[
   ['private_page',pageTab,null,left],['private_pcb',pcbTab,null,right],
-  ['local_page',pageTab,brief.schematic],['local_pcb',pcbTab,brief.pcb]
+  ['local_page',pageTab,brief.schematic],['local_pcb',pcbTab,brief.pcb],['joint',simulatedTab(false,true)]
 ];
 const menu_ms={};
 for(let i=0;i<12;i++){
@@ -210,7 +231,7 @@ for(let i=0;i<12;i++){
       const data=JSON.parse(line);
       assert.equal(data.source_sha256,expected.sha256);
       assert.deepEqual(data.summary,expected);
-    }else assert.ok(line===raw);
+    }else if(key!=='joint')assert.ok(line===raw);
     const row=menu_ms[key]??={bytes:Buffer.byteLength(line),sha256:digest(line),samples:[]};
     assert.equal(digest(line),row.sha256);
     if(i)row.samples.push(elapsed);
@@ -230,7 +251,7 @@ for(let i=0;i<12;i++){
   }
 }
 console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulation',extension_sha256,probe_sha256,
-  menu_ms,legacy_fixture_sha256,module_check,reference_check,
+  menu_ms,legacy_fixture_sha256,previous_fixture_sha256,module_check,reference_check,
   portable_sha256:digest(readFileSync(portable)),summary_sha256:digest(compact.stdout),
   bytes:[Buffer.byteLength(result.stdout),Buffer.byteLength(compact.stdout)],summary:brief,
   process_ms:{order:['standard','portable','portable-summary','portable-module'],node:process.version,samples:times},

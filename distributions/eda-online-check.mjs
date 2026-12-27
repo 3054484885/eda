@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.12.0';
+exports.version = '0.13.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -280,8 +280,9 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', exports.version];
-const supportsNestedDevice = (v) => v === '0.10.0' || v === '0.11.0' || v === exports.version;
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', exports.version];
+const nestedVersions = new Set(releases.slice(releases.indexOf('0.10.0')));
+const supportsNestedDevice = (v) => nestedVersions.has(v);
 exports.supportsNestedDevice = supportsNestedDevice;
 function projectReceipt(raw) {
     const value = object(raw), scope = object(value.context), v = value.extension_version;
@@ -498,6 +499,9 @@ exports.pinIndex = pinIndex;
 exports.pageGroups = pageGroups;
 exports.pcbObservations = pcbObservations;
 exports.summarizeSide = summarizeSide;
+exports.pairSide = pairSide;
+exports.joinSides = joinSides;
+exports.summarize = summarize;
 const browser_pins_js_1 = lookup("./browser-pins.js");
 const enet_core_js_1 = lookup("./enet-core.js");
 function indexEnet(enet, bytes, sha256) {
@@ -694,31 +698,6 @@ function summarizeSide(result) {
         device: (0, exports.count)(board.map(c => c.bindings.device)), footprint: (0, exports.count)(board.map(c => c.bindings.footprint)),
         pads: (0, exports.count)(board.flatMap(c => Object.entries(c.pad_indices).flatMap(([key, indices]) => indices.map(() => key)))) };
 }
-modules.set('./browser-compare.js',exports);
-}
-modules.set('node:crypto',crypto);
-modules.set('node:util',util);
-{
-const exports={};
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-const node_crypto_1 = lookup("node:crypto");
-const node_util_1 = lookup("node:util");
-const strict_json_js_1 = lookup("./strict-json.js");
-const browser_pins_js_1 = lookup("./browser-pins.js");
-const browser_compare_js_1 = lookup("./browser-compare.js");
-function readEnet(enet) {
-    if (typeof enet !== 'string')
-        throw Error();
-    return (0, browser_compare_js_1.indexEnet)(enet, Buffer.byteLength(enet, 'utf8'), (0, node_crypto_1.createHash)('sha256').update(enet, 'utf8').digest('hex'));
-}
-function checkedReceipt(raw) {
-    const receipt = (0, browser_pins_js_1.projectReceipt)(raw);
-    if (!(0, node_util_1.isDeepStrictEqual)(raw, receipt))
-        throw Error();
-    return receipt;
-}
-const canonical = (receipt) => (0, node_crypto_1.createHash)('sha256').update(JSON.stringify(receipt)).digest('hex');
 const references = (a, b) => !a || !b ? 'unknown' : a.library_uuid !== b.library_uuid ? 'different-library' :
     a.uuid !== b.uuid ? 'different-uuid' : 'equal';
 function membership(sch, pcb) {
@@ -730,8 +709,8 @@ function membership(sch, pcb) {
         const peer = pcb.index.get(c.id);
         if (!peer || peer.props.Designator !== c.props.Designator)
             continue;
-        const left = (0, browser_compare_js_1.pinIndex)(c, { unique_id: c.id, designator: c.props.Designator });
-        const right = (0, browser_compare_js_1.pinIndex)(peer, { unique_id: c.id, designator: c.props.Designator });
+        const left = pinIndex(c, { unique_id: c.id, designator: c.props.Designator });
+        const right = pinIndex(peer, { unique_id: c.id, designator: c.props.Designator });
         components++;
         for (const number of new Set([...left.keys(), ...right.keys()])) {
             const a = left.get(number)?.net, b = right.get(number)?.net;
@@ -775,24 +754,27 @@ function membership(sch, pcb) {
         }
     return { scope: 'enet-common-uid-designator-only', components, schematic_only, pcb_only, empty_schematic, empty_pcb, empty_both, named };
 }
-function comparePageBoard(input, strict) {
-    const keys = strict ? ['board', 'page', 'pcb_enet', 'schematic_enet'] : ['board', 'page'];
-    if (!(0, node_util_1.isDeepStrictEqual)(Object.keys(input).sort(), keys))
+function pairSide(receipt, sha256, source) {
+    const comparison = source && compare(receipt, source);
+    const graph = source && { components: source.components, index: source.index,
+        report: { graph: source.report.graph, source_sha256: source.report.source_sha256 } };
+    return { receipt, sha256, graph, comparison };
+}
+function joinSides(left, right) {
+    const { receipt: page, graph: sch, comparison: page_comparison } = left;
+    const { receipt: board, graph: pcb, comparison: board_comparison } = right;
+    if (!!sch !== !!pcb)
         throw Error();
-    const page = checkedReceipt(input.page), board = checkedReceipt(input.board);
+    const strict = !!sch;
     if (page.state !== 'page-candidate' || board.state !== 'board-candidate' || page.extension_version !== board.extension_version ||
         !('pcb_netlist' in board && board.pcb_netlist) || page.context.project_id !== board.context.project_id)
         throw Error();
     const linked = 'board_link' in page;
-    if (linked && (!page.board_link || !('board_link' in board) || !(0, node_util_1.isDeepStrictEqual)(page.board_link, board.board_link)))
+    if (linked && (!page.board_link || !('board_link' in board) || JSON.stringify(page.board_link) !== JSON.stringify(board.board_link)))
         throw Error();
     const timesKnown = page.project_modified_at !== null && board.project_modified_at !== null;
     if (timesKnown && page.project_modified_at !== board.project_modified_at)
         throw Error();
-    const sch = strict ? readEnet(input.schematic_enet) : null;
-    const pcb = strict ? readEnet(input.pcb_enet) : null;
-    const page_comparison = sch && (0, browser_compare_js_1.compare)(page, sch);
-    const board_comparison = pcb && (0, browser_compare_js_1.compare)(board, pcb);
     const names = new Map(), uids = new Map();
     const conflicts = [];
     function register(uid, label, at) {
@@ -816,12 +798,10 @@ function comparePageBoard(input, strict) {
     }
     const projected = sch && pcb ? membership(sch, pcb) : null;
     if (conflicts.length) {
-        process.exitCode = 1;
-        console.error(JSON.stringify({ state: 'rejected', reason: 'identity-conflict', engineering_verified: false,
-            membership: projected, conflict_observations: conflicts.length, positions: conflicts.slice(0, 16) }));
-        return;
+        return { rejected: { state: 'rejected', reason: 'identity-conflict', engineering_verified: false,
+                membership: projected, conflict_observations: conflicts.length, positions: conflicts.slice(0, 16) } };
     }
-    const groups = (0, browser_compare_js_1.pageGroups)(page);
+    const groups = pageGroups(page);
     const boards = new Map(board.items.map(({ component: c }, i) => [c.unique_id, i]));
     const page_only = [], board_only = [];
     board.items.forEach(({ component: c }, i) => { if (!groups.has(c.unique_id))
@@ -864,12 +844,59 @@ function comparePageBoard(input, strict) {
         matched.push({ board_index, units, extra_pad_indices: pads.flatMap((p, i) => byNumber.has(p.number) ? [i] : []) });
     }
     const result = { schema_version: 1, state: 'candidate-checked', scope: 'current-page-to-pcb-number-candidates',
-        ...(linked ? { board_link: 'matching-observations' } : {}), ...(0, browser_compare_js_1.pcbObservations)(board),
-        page_sha256: canonical(page), board_sha256: canonical(board), modified_at: timesKnown ? 'equal' : 'unknown',
+        ...(linked ? { board_link: 'matching-observations' } : {}), ...pcbObservations(board),
+        page_sha256: left.sha256, board_sha256: right.sha256, modified_at: timesKnown ? 'equal' : 'unknown',
         enets_checked: strict, membership: projected, page_comparison, board_comparison, page_only, board_only, matched,
         host_authenticated: false, same_project: 'unknown', same_board: 'unknown', common_revision: 'unknown',
         design_wide_coverage: 'unverified', unit_coverage: 'unverified', physical_mapping: 'not-run', engineering_verified: false };
     return { result, page, board, sch, pcb };
+}
+function summarize(result) {
+    const { matched, page_only, board_only, page_comparison: sch, board_comparison: pcb, ...scope } = result;
+    if (!sch || !('logical' in sch) || !pcb || !('items' in pcb) || !scope.board_link)
+        throw Error();
+    const units = matched.flatMap(m => m.units), pins = units.flatMap(u => u.pins);
+    return { ...scope, kind: 'page-board-summary', matched_components: matched.length,
+        page_only_components: page_only.length, board_only_components: board_only.length,
+        matched_units: units.length, matched_unit_bindings: { device: (0, exports.count)(units.map(u => u.device)),
+            footprint: (0, exports.count)(units.map(u => u.footprint)) },
+        matched_pins: pins.length, enet_nets: (0, exports.count)(pins.map(p => p.enet_nets)),
+        without_pad: pins.filter(p => !p.pad_indices.length).length, multiple_pads: pins.filter(p => p.pad_indices.length > 1).length,
+        extra_pads: (0, exports.sum)(matched.map(m => m.extra_pad_indices.length)),
+        marked_with_named_pad: (0, exports.count)(pins.map(p => p.marked_with_named_pad === null ? 'unknown' : String(p.marked_with_named_pad))),
+        schematic: summarizeSide(sch), pcb: summarizeSide(pcb) };
+}
+modules.set('./browser-compare.js',exports);
+}
+modules.set('node:crypto',crypto);
+modules.set('node:util',util);
+{
+const exports={};
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const node_crypto_1 = lookup("node:crypto");
+const node_util_1 = lookup("node:util");
+const strict_json_js_1 = lookup("./strict-json.js");
+const browser_pins_js_1 = lookup("./browser-pins.js");
+const browser_compare_js_1 = lookup("./browser-compare.js");
+function readEnet(enet) {
+    if (typeof enet !== 'string')
+        throw Error();
+    return (0, browser_compare_js_1.indexEnet)(enet, Buffer.byteLength(enet, 'utf8'), (0, node_crypto_1.createHash)('sha256').update(enet, 'utf8').digest('hex'));
+}
+function checkedReceipt(raw) {
+    const receipt = (0, browser_pins_js_1.projectReceipt)(raw);
+    if (!(0, node_util_1.isDeepStrictEqual)(raw, receipt))
+        throw Error();
+    return receipt;
+}
+const canonical = (receipt) => (0, node_crypto_1.createHash)('sha256').update(JSON.stringify(receipt)).digest('hex');
+function comparePageBoard(input, strict) {
+    const keys = strict ? ['board', 'page', 'pcb_enet', 'schematic_enet'] : ['board', 'page'];
+    if (!(0, node_util_1.isDeepStrictEqual)(Object.keys(input).sort(), keys))
+        throw Error();
+    const page = checkedReceipt(input.page), board = checkedReceipt(input.board);
+    return (0, browser_compare_js_1.joinSides)((0, browser_compare_js_1.pairSide)(page, canonical(page), strict ? readEnet(input.schematic_enet) : null), (0, browser_compare_js_1.pairSide)(board, canonical(board), strict ? readEnet(input.pcb_enet) : null));
 }
 function moduleSide(data, selected, names) {
     const positions = new Map();
@@ -952,21 +979,6 @@ function moduleReport({ result, page, board, sch, pcb }, labels) {
         schematic_enet_sha256: sch.report.source_sha256, pcb_enet_sha256: pcb.report.source_sha256,
         engineering_gate: 'blocked', intentional_nc: 'unknown', summary, components, nets };
 }
-function summarize(result) {
-    const { matched, page_only, board_only, page_comparison: sch, board_comparison: pcb, ...scope } = result;
-    if (!sch || !('logical' in sch) || !pcb || !('items' in pcb) || !scope.board_link)
-        throw Error();
-    const units = matched.flatMap(m => m.units), pins = units.flatMap(u => u.pins);
-    return { ...scope, kind: 'page-board-summary', matched_components: matched.length,
-        page_only_components: page_only.length, board_only_components: board_only.length,
-        matched_units: units.length, matched_unit_bindings: { device: (0, browser_compare_js_1.count)(units.map(u => u.device)),
-            footprint: (0, browser_compare_js_1.count)(units.map(u => u.footprint)) },
-        matched_pins: pins.length, enet_nets: (0, browser_compare_js_1.count)(pins.map(p => p.enet_nets)),
-        without_pad: pins.filter(p => !p.pad_indices.length).length, multiple_pads: pins.filter(p => p.pad_indices.length > 1).length,
-        extra_pads: (0, browser_compare_js_1.sum)(matched.map(m => m.extra_pad_indices.length)),
-        marked_with_named_pad: (0, browser_compare_js_1.count)(pins.map(p => p.marked_with_named_pad === null ? 'unknown' : String(p.marked_with_named_pad))),
-        schematic: (0, browser_compare_js_1.summarizeSide)(sch), pcb: (0, browser_compare_js_1.summarizeSide)(pcb) };
-}
 function envelopeOf(input) {
     if (!input || typeof input !== 'object' || !(0, node_util_1.isDeepStrictEqual)(Object.keys(input).sort(), ['enet', 'receipt']))
         throw Error();
@@ -1028,14 +1040,17 @@ async function main() {
     const input = rows ? rows.pair : (0, strict_json_js_1.parseStrictJson)(text);
     if (joint) {
         const pair = comparePageBoard(input, both);
-        if (!pair)
+        if (pair.rejected) {
+            process.exitCode = 1;
+            console.error(JSON.stringify(pair.rejected));
             return;
+        }
         if (moduleOnly) {
             const report = moduleReport(pair, labels);
             console.log(JSON.stringify(reference ? checkReference(pair, report, rows.reference, process.argv[4]) : report));
         }
         else
-            console.log(JSON.stringify(summaryOnly ? summarize(pair.result) : pair.result));
+            console.log(JSON.stringify(summaryOnly ? (0, browser_compare_js_1.summarize)(pair.result) : pair.result));
         return;
     }
     const envelope = paired ? envelopeOf(input) : null;

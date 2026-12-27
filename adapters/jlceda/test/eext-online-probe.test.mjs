@@ -31,9 +31,9 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.12.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,7);
-  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,5);
+  assert.equal(manifest.version,'0.13.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,8);
+  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -798,7 +798,7 @@ function withTree(pcb,read){
 }
 const privateFields=/私有|private detail|cloud-1|page-1|BoardMain|uid-\d|part-\d|pad-\d|lib-1|dev-1|fp-1|U1|X<&>|pinInfoMap|Secret|"receipt"|"enet"/;
 async function localCheck(fx,pcb,expected='candidate-checked'){
-  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-2);
+  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-3);
   assert.equal(entry.registerFn,pcb?'probeOnlineCheckBoard':'probeOnlineCheckPage');
   const result=await fx.api[entry.registerFn]();
   assert.equal(result.state,expected);
@@ -934,7 +934,7 @@ for(const [pcb,fn,net,mode] of [
     }
   });
   test(fn+' shows one direct strict CLI input, keeps the return and subsequent summary free of raw text',async()=>{
-    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-1);
+    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.at(-2);
     assert.equal(entry.registerFn,fn);
     assert.match(entry.title,/私有网表/);
     const fx=withTree(pcb,boardTree);
@@ -1020,4 +1020,111 @@ test('paired menus reject duplicate, invalid or changing tree observations witho
   const get=fx.host.dmt_Pcb.getCurrentPcbInfo;
   fx.host.dmt_Pcb.getCurrentPcbInfo=()=>({...get(),parentBoardName:'BoardOther'});
   assert.equal((await fx.run()).state,'incomplete');
+});
+
+// Switch documents on a single host without replacing the extension's VM.
+function stagedFixture(){
+  let now=0,reads=0;
+  const fx=pageFixture(()=>[{...pageUnit(1),getAllPins:()=>[pin()]}],{clock:{now:()=>now}});
+  const {host}=fx,tree={...boardTree(),lastModifiedAt:'SecretTime'};
+  host.dmt_Project.getCurrentProjectInfo=()=>tree;
+  function board(project='cloud-1'){
+    const parentProjectUuid=project;
+    host.dmt_Project.getCurrentProjectInfo=()=>JSON.parse(JSON.stringify(tree).replaceAll('cloud-1',project));
+    host.dmt_SelectControl.getCurrentDocumentInfo=()=>({parentProjectUuid,documentType:3,uuid:'pcb',tabId:'tab'});
+    host.dmt_Pcb={getCurrentPcbInfo:()=>({parentProjectUuid,itemType:'PCB',uuid:'pcb'})};
+    host.pcb_PrimitiveComponent={getAll:()=>[boardPart(1,2)]};
+    host.pcb_Net={getNetlist:()=>{reads++;return pcbText.replace('cloud-1',project).replace('X<&>','SecretNet');}};
+  }
+  return {...fx,tree,board,advance:ms=>{now+=ms;},netReads:()=>reads};
+}
+test('page staging and board comparison yield only the strict CLI summary and consume the page once',async()=>{
+  const stage=manifest.headerMenus.schematic[0].menuItems.at(-1).registerFn;
+  const compare=manifest.headerMenus.pcb[0].menuItems.at(-1).registerFn;
+  assert.equal(stage,'probeOnlineStagePage');
+  assert.equal(compare,'probeOnlineCompareBoard');
+  const copy=stagedFixture();
+  await copy.api.probeOnlinePrivatePage();
+  copy.board();
+  await copy.api.probeOnlinePrivateBoard();
+  const cli=checkReceipt(copy.messages.join('\n'),'--require-page-board-lines','--summary');
+  assert.equal(cli.status,0,cli.stderr);
+  const fx=stagedFixture(),ready=await fx.api[stage]();
+  assert.equal(ready.state,'page-staged');
+  fx.advance(119999);
+  fx.board();
+  const result=await fx.api[compare]();
+  assert.equal(result.state,'candidate-checked');
+  assert.equal(result.kind,'page-board-summary');
+  assert.equal(result.multiple_pads,1);
+  assert.equal(result.enet_nets['different-named'],1);
+  assert.equal(result.engineering_verified,false);
+  assert.equal(fx.messages.length,2);
+  assert.deepEqual(JSON.parse(fx.messages[1]),JSON.parse(JSON.stringify(result)));
+  assert.doesNotMatch(JSON.stringify([ready,result,fx.messages]),privateFields);
+  const {提示,...summary}=JSON.parse(fx.messages[1]);
+  assert.match(提示,/[\u4e00-\u9fff]/u);
+  assert.deepEqual(summary,JSON.parse(cli.stdout));
+  assert.equal((await fx.api[compare]()).state,'incomplete');
+  assert.equal(fx.netReads(),2);
+});
+test('staged page cannot cross an extension instance, expiry, an intervening menu or a failed restage',async()=>{
+  for(const reason of ['fresh','expired','intervening','missing-link','bad-enet','dialog']){
+    const fx=stagedFixture();
+    assert.equal((await fx.api.probeOnlineStagePage()).state,'page-staged');
+    if(reason==='expired')fx.advance(120000);
+    if(reason==='intervening')await fx.api.probeOnlineContext();
+    if(['missing-link','bad-enet','dialog'].includes(reason)){
+      const dialog=fx.host.sys_Dialog;
+      if(reason==='missing-link')delete fx.tree.data[0].pcb;
+      if(reason==='bad-enet')fx.host.sch_Netlist.getNetlist=()=>pcbText.replace('2.0.0','1.0.0');
+      if(reason==='dialog')fx.host.sys_Dialog={showInformationMessage(){throw Error('Secret');}};
+      const failed=await fx.api.probeOnlineStagePage();
+      assert.equal(failed.state,'incomplete',reason);
+      assert.doesNotMatch(JSON.stringify([failed,fx.messages]),privateFields);
+      fx.host.sys_Dialog=dialog;
+      fx.tree.data[0].pcb=boardTree().data[0].pcb;
+    }
+    const current=reason==='fresh'?stagedFixture():fx;
+    current.board();
+    assert.equal((await current.api.probeOnlineCompareBoard()).state,'incomplete',reason);
+    assert.equal(current.netReads(),0,reason);
+    if(reason==='fresh')await fx.api.probeOnlineContext();
+  }
+});
+test('expiry during a PCB read consumes the page and suppresses the summary',async()=>{
+  const fx=stagedFixture();
+  assert.equal((await fx.api.probeOnlineStagePage()).state,'page-staged');
+  fx.advance(119999);
+  fx.board();
+  const read=fx.host.pcb_Net.getNetlist;
+  fx.host.pcb_Net.getNetlist=()=>{fx.advance(1);return read();};
+  assert.equal((await fx.api.probeOnlineCompareBoard()).reason,'timeout');
+  assert.equal((await fx.api.probeOnlineCompareBoard()).reason,'page-unavailable');
+  assert.equal(fx.netReads(),1);
+  assert.doesNotMatch(JSON.stringify(fx.messages),privateFields);
+});
+test('cross-project, changed tree, changed timestamp, conflicting identity and failed PCB reads consume the page',async()=>{
+  for(const reason of ['project','tree','modified','conflict','host']){
+    const fx=stagedFixture();
+    assert.equal((await fx.api.probeOnlineStagePage()).state,'page-staged');
+    fx.board(reason==='project'?'SecretOther':'cloud-1');
+    if(reason==='tree')fx.tree.data[0].schematic.page.pop();
+    if(reason==='modified')fx.tree.lastModifiedAt='SecretLater';
+    if(reason==='conflict'){
+      // Each side agrees with its own ENET, but one UID has two designators.
+      fx.host.pcb_PrimitiveComponent.getAll=()=>[{...boardPart(1),getState_Designator:()=>'SecretU'}];
+      fx.host.pcb_Net.getNetlist=()=>pcbText.replace('U1','SecretU');
+    }
+    if(reason==='host')fx.host.pcb_Net.getNetlist=()=>{throw Error('Secret');};
+    const result=await fx.api.probeOnlineCompareBoard();
+    assert.equal(result.state,'incomplete',reason);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields);
+    Object.assign(fx.tree,boardTree(),{lastModifiedAt:'SecretTime'});
+    fx.board();
+    const before=fx.netReads();
+    if(['project','tree','modified'].includes(reason))assert.equal(before,0,reason);
+    assert.equal((await fx.api.probeOnlineCompareBoard()).state,'incomplete',reason);
+    assert.equal(fx.netReads(),before,reason);
+  }
 });
