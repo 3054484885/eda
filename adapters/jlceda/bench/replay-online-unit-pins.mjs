@@ -14,7 +14,7 @@ function frozen(file,sha256){
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
-const extension_sha256='400277d8df2a6e5135fd1b325b1e6d44a09872ccb6ea26598f5b525186337081';
+const extension_sha256='eb94051ba2b25a63d408b8f435b77320805bd754983ab2f68fe6de6300ce5475';
 const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
 const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
@@ -96,7 +96,7 @@ function simulatedTab(board,joint=false,project=tree,current=pcb){
     const start=performance.now();
     const result=await (local==='source'?api.probeOnlineSource:local?localMenu:privateMenu)();
     const elapsed=performance.now()-start;
-    assert.equal(result.extension_version,'0.15.0');
+    assert.equal(result.extension_version,'0.16.0');
     assert.equal(lines.length,1);
     const line=lines.pop();
     const data=JSON.parse(line);
@@ -126,7 +126,7 @@ async function replayScope(){
   // Hold all PCB2 content constant, including both ENETs. Only the observed tree and tab vary.
   const manifest_sha256='a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a';
   const {profile}=JSON.parse(frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256));
-  const portable_sha256='3537dbde7fc542cd46da8abcbf946e5099d458602c2444bd0febfe8207302e0d';
+  const portable_sha256='6e831684497f5993e67da53899d520fd88f19efb43e8be9018e380c60353e2a9';
   frozen('distributions/eda-online-check.mjs',portable_sha256);
   const pcbs=Object.values(profile.pcbs).map(p=>({...pcb,uuid:p.uuid,title:p.title,
     parentBoardName:p.board?profile.boards[p.board].title:''}));
@@ -226,7 +226,7 @@ assert.equal(previous_fixture_sha256,'27280262b007d6fe9c207ea655a84a51844eb394b4
 const compact=check(left,right,portable,'--summary');
 assert.equal(compact.status,0);
 const brief=JSON.parse(compact.stdout);
-for(const version of ['0.13.0','0.14.0']){
+for(const version of ['0.13.0','0.14.0','0.15.0']){
   const last=check(legacy(left,version),legacy(right,version),portable);
   assert.equal(last.status,0);
   assert.deepEqual({...JSON.parse(last.stdout),page_sha256:r.page_sha256,board_sha256:r.board_sha256},r);
@@ -247,12 +247,31 @@ assert.deepEqual(source_check.declarations,{symbol:totals,footprint:{...totals,d
 const rows=pageSource.split(/\r?\n/u);
 const header=n=>JSON.parse(rows[n-1].split('||')[0].replace(/^\uFEFF/u,''));
 const body=n=>JSON.parse(rows[n-1].slice(rows[n-1].indexOf('||')+2,-1));
+const {sample,...inventory}=source_check.unobserved;
+assert.deepEqual(inventory,{net_flags:33,sheet_symbols:1,other_symbols:0,unresolved:0,
+  global_name:{absent:13,null_value:13,empty:0,text:7,invalid:0},
+  direct_vs_device:{match:0,mismatch:7,unknown:26},direct_vs_name:{match:7,mismatch:0,unknown:26},
+  name_vs_device:{match:4,mismatch:7,unknown:22},conflicts:7,truncated:false});
+assert.equal(sample.length,7);
+for(const f of sample){
+  const component=header(f.component_line).id,decl=body(f.device_meta_line).attributes;
+  const net=f.component_line===3024?'+5V':'VCC';
+  assert.deepEqual([decl.Symbol,decl['Global Net Name'],body(f.symbol_meta_line).docType,header(f.part_line).id],
+    [body(f.symbol_line).value,net,18,body(f.component_line).partId]);
+  for(const [n,key] of [[f.global_line,'Global Net Name'],[f.name_line,'Name']])
+    assert.deepEqual([body(n).parentId,body(n).key,body(n).value],[component,key,'3V3']);
+  assert.deepEqual(f.in_emitted_nets,{global:true,name:true,device:net==='+5V'});
+}
+assert.equal(sample.filter(f=>f.component_line===3024).length,1);
 let source_trace,pin_trace;
 for(const cli of [standard,portable]){
   const verify=(raw,hash,...args)=>spawnSync(process.execPath,[cli,'--require-page-source',hash,...args],
     {input:left+'\n'+raw,encoding:'utf8',windowsHide:true});
   const ok=verify(pageSource,source_sha256);
   assert.deepEqual([ok.status,ok.stdout,ok.stderr],[0,sourceLine+'\n','']);
+  const old=spawnSync(process.execPath,[cli,'--require-page-source',source_sha256,'--trace-pins'],
+    {input:legacy(left,'0.15.0')+'\n'+pageSource,encoding:'utf8',windowsHide:true});
+  assert.deepEqual([old.status,digest(old.stdout)],[0,'ad857110c4d1085f07fdc2368af30a1eab79f5230e3ff349fe6976a734bac979']);
   const traced=verify(pageSource,source_sha256,'--trace');
   assert.deepEqual([traced.status,traced.stderr],[0,'']);
   const trace=JSON.parse(traced.stdout);

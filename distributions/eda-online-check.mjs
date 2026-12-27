@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.15.0';
+exports.version = '0.16.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -280,7 +280,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', exports.version];
 const nestedVersions = new Set(releases.slice(releases.indexOf('0.10.0')));
 const supportsNestedDevice = (v) => nestedVersions.has(v);
 exports.supportsNestedDevice = supportsNestedDevice;
@@ -897,11 +897,14 @@ const keys = { device: 'Device', symbol: 'Symbol', footprint: 'Footprint' };
 const identity = new Set(['Designator', 'Unique ID', ...Object.values(keys)]);
 const templates = new Set(['DEVICE', 'SYMBOL', 'FOOTPRINT', 'BLOB']);
 const pageTypes = new Set(['META', 'COMPONENT', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'LINE', 'WIRE', 'TEXT', 'POLY', 'RECT']);
+const globalName = 'Global Net Name';
 function templateRecord(doc, type, rawId, b, line) {
     if (type === 'META') {
         if (doc.meta)
             throw Error();
         doc.meta = line;
+        if (doc.type === 'SYMBOL')
+            doc.symbolType = b.docType;
         if (doc.type === 'DEVICE' && 'attributes' in b)
             doc.refs = object(b.attributes);
     }
@@ -922,8 +925,9 @@ function findTemplate(docs, uuid, type) {
         throw Error();
     return doc;
 }
-function readPage(text, pageId, schematicId) {
+function readPage(text, pageId, schematicId, inventory) {
     const components = new Map(), attrs = new Map();
+    const labels = new Map();
     const docs = new Map();
     let current;
     const ids = new Set();
@@ -939,8 +943,8 @@ function readPage(text, pageId, schematicId) {
             throw Error();
         const h = object((0, strict_json_js_1.parseStrictJson)(row.slice(0, split))), type = (0, browser_pins_js_1.field)(h.type);
         const body = row.slice(split + 2);
+        const key = page ? (0, browser_pins_js_1.treeId)(h.id) : '';
         if (page) {
-            const key = (0, browser_pins_js_1.treeId)(h.id);
             if (!pageTypes.has(type) || ids.has(key))
                 throw Error();
             ids.add(key);
@@ -976,19 +980,30 @@ function readPage(text, pageId, schematicId) {
             templateRecord(current, type, h.id, b, line);
             continue;
         }
-        const key = (0, browser_pins_js_1.treeId)(h.id);
         if (type === 'META') {
             if (meta || ('schematic' in b && schematicId !== undefined && b.schematic !== schematicId))
                 throw Error();
             meta = true;
         }
         else if (type === 'COMPONENT') {
-            if ('attrs' in b && Object.keys(object(b.attrs)).some(k => identity.has(k)))
-                throw Error();
+            if ('attrs' in b) {
+                const embedded = object(b.attrs);
+                if (Object.keys(embedded).some(k => identity.has(k)))
+                    throw Error();
+                if (inventory && ('Name' in embedded || globalName in embedded))
+                    labels.set(key, { ambiguous: true });
+            }
             components.set(key, { part: (0, browser_pins_js_1.field)(b.partId), line });
         }
         else if (type === 'ATTR') {
             const name = (0, browser_pins_js_1.field)(b.key);
+            if (inventory && (name === globalName || name === 'Name') && typeof b.parentId === 'string') {
+                const pair = labels.get(b.parentId) ?? {}, k = name === 'Name' ? 'name' : 'global';
+                if (pair[k])
+                    pair.ambiguous = true;
+                pair[k] = { value: b.value, line };
+                labels.set(b.parentId, pair);
+            }
             if (!identity.has(name))
                 continue;
             const parent = (0, browser_pins_js_1.treeId)(b.parentId), map = attrs.get(parent) ?? new Map();
@@ -1006,14 +1021,67 @@ function readPage(text, pageId, schematicId) {
     for (const parent of attrs.keys())
         if (!components.has(parent))
             throw Error();
-    return { components, attrs, docs, page };
+    return { components, attrs, docs, page, labels };
+}
+function unobservedSymbols({ components, attrs, docs, labels }, items, nets) {
+    const observed = new Set(items.map(i => i.component.primitive_id));
+    const counts = () => ({ match: 0, mismatch: 0, unknown: 0 });
+    const out = { net_flags: 0, sheet_symbols: 0, other_symbols: 0, unresolved: 0,
+        global_name: { absent: 0, null_value: 0, empty: 0, text: 0, invalid: 0 },
+        direct_vs_device: counts(), direct_vs_name: counts(), name_vs_device: counts(),
+        conflicts: 0, sample: [], truncated: false };
+    const text = (v) => typeof v === 'string' && v.trim() ? v : undefined;
+    const relation = (a, b) => !a || !b ? 'unknown' : a === b ? 'match' : 'mismatch';
+    const listed = (v) => v && nets ? nets.has(v) : null;
+    for (const [key, c] of components) {
+        if (observed.has(key))
+            continue;
+        const direct = attrs.get(key), ref = direct?.get('Symbol');
+        const symbol = findTemplate(docs, ref?.value, 'SYMBOL');
+        const kind = symbol?.parts.has(c.part) ? symbol.symbolType : undefined;
+        if (kind === 20) {
+            out.sheet_symbols++;
+            continue;
+        }
+        if (kind !== 18) {
+            if (kind === 2 || kind === 17 || kind === 19 || kind === 21 || kind === 22)
+                out.other_symbols++;
+            else
+                out.unresolved++;
+            continue;
+        }
+        out.net_flags++;
+        const { global, name, ambiguous } = labels.get(key) ?? {};
+        if (ambiguous)
+            throw Error();
+        const attr = direct?.get('Device'), device = findTemplate(docs, attr?.value, 'DEVICE');
+        const g = text(global?.value), n = text(name?.value);
+        const declared = device?.refs?.Symbol === ref.value ? text(device?.refs?.[globalName]) : undefined;
+        out.global_name[!global ? 'absent' : global.value === null ? 'null_value' : typeof global.value !== 'string' ? 'invalid' : g ? 'text' : 'empty']++;
+        const gd = relation(g, declared), gn = relation(g, n), nd = relation(n, declared);
+        out.direct_vs_device[gd]++;
+        out.direct_vs_name[gn]++;
+        out.name_vs_device[nd]++;
+        if (gd === 'mismatch' || gn === 'mismatch' || nd === 'mismatch') {
+            out.conflicts++;
+            if (out.sample.length < 12)
+                out.sample.push({ component_line: c.line, symbol_line: ref.line,
+                    symbol_meta_line: symbol.meta, part_line: symbol.parts.get(c.part), device_line: attr?.line ?? null,
+                    device_meta_line: device?.meta ?? null, global_line: global?.line ?? null, name_line: name?.line ?? null,
+                    direct_vs_device: gd, direct_vs_name: gn, name_vs_device: nd,
+                    in_emitted_nets: { global: listed(g), name: listed(n), device: listed(declared) } });
+        }
+    }
+    out.truncated = out.conflicts > out.sample.length;
+    return out;
 }
 const counts = () => ({ match: 0, mismatch: 0, absent: 0, empty: 0, host_unknown: 0 });
 const declarationCounts = () => ({ declared_match: 0, declared_mismatch: 0, unresolved: 0, host_unknown: 0,
     direct_conflict: 0, missing_direct_match: 0 });
-function compareSource(text, pageId, items, schematicId, trace = false) {
+function compareSource(text, pageId, items, schematicId, trace = false, inventory = true, nets) {
     const source_bytes = sourceBlob(text).size;
-    const { components, attrs, docs, page } = readPage(text, pageId, schematicId);
+    const parsed = readPage(text, pageId, schematicId, inventory);
+    const { components, attrs, docs, page } = parsed;
     const fields = { device: counts(), symbol: counts(), footprint: counts() };
     const declarations = { symbol: declarationCounts(), footprint: declarationCounts() };
     const locators = [];
@@ -1060,6 +1128,7 @@ function compareSource(text, pageId, items, schematicId, trace = false) {
     }
     return { source_bytes, observed_units: items.length, source_components: components.size,
         unobserved_components: components.size - items.length, fields, issue_count, issues, truncated: issues.length < issue_count,
+        ...(inventory ? { unobserved: unobservedSymbols(parsed, items, nets) } : {}),
         declarations, inheritance: 'unknown', ...(trace ? { page_line: page, locators } : {}) };
 }
 function sourceReport(receipt, enet, text, source_sha256, trace = false) {
@@ -1067,7 +1136,8 @@ function sourceReport(receipt, enet, text, source_sha256, trace = false) {
         throw Error();
     const comparison = (0, browser_compare_js_1.compare)(receipt, enet);
     const summary = (0, browser_compare_js_1.summarizeSide)(comparison);
-    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined, trace);
+    const inventory = receipt.extension_version === '0.16.0';
+    const result = compareSource(text, receipt.context.page_id, receipt.items, 'board_link' in receipt ? receipt.board_link?.schematic_id : undefined, trace, inventory, inventory ? new Set(enet.report.graph.nets.map(n => n.name)) : undefined);
     if (trace) {
         if (!('logical' in comparison) || !comparison.logical || !result.locators)
             throw Error();

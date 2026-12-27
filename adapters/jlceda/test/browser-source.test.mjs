@@ -92,6 +92,72 @@ test('reject escaped duplicate keys, malformed framing and empty identity record
 const doc=(docType,uuid)=>row('DOCHEAD',undefined,{docType,uuid});
 const meta=(Footprint=fp,Symbol=sym)=>row('META','META',{attributes:{Symbol,Footprint}});
 const part=n=>row('PART','PrivateUnit'+n,{});
+const globalKey='Global Net Name';
+const flagSymbol=(uuid,docType)=>[doc('SYMBOL',uuid),part(2),row('META','META',{docType})];
+const extra=(n,attrs={})=>row('COMPONENT','PrivatePart'+n,{partId:'PrivateUnit2',attrs});
+const globalAttr=(n,value)=>attr(n,globalKey,value,'Global'+n);
+
+test('classify only unobserved components with an explicit symbol and its own PART and numeric type',()=>{
+  const types=[18,20,2,17,19,21,22,'18',99,undefined];
+  const rows=types.flatMap((t,i)=>flagSymbol(sym+i,t));
+  const result=check([...rows,doc('SYMBOL',sym),part(1),row('META','META',{docType:18}),
+    doc('DEVICE',dev),meta(fp,sym+'0'),...complete,
+    ...types.flatMap((_,i)=>[extra(i+2),attr(i+2,'Symbol',sym+i),globalAttr(i+2,'PrivateNet')]),
+    extra(12),attr(12,'Symbol',sym),extra(13),attr(13,'Device',dev)]);
+  const {net_flags,sheet_symbols,other_symbols,unresolved,global_name}=result.unobserved;
+  assert.deepEqual([result.unobserved_components,net_flags,sheet_symbols,other_symbols,unresolved],[12,1,1,5,5]);
+  assert.equal(global_name.text,1);
+  assert.doesNotMatch(JSON.stringify(result),/Private|U99/);
+});
+
+test('explicit net flag text is compared independently with Name and a symbol-bound device declaration',()=>{
+  const net='PrivateNet',other='PrivateOther';
+  const device=(uuid,Symbol)=>[doc('DEVICE',uuid),row('META','META',{attributes:{Symbol,[globalKey]:net}})];
+  const values=[undefined,null,'',42,net,net.toLowerCase(),net];
+  const result=check([...flagSymbol(sym,18),...device(dev,sym),...device(other,'PrivateForeign'),...complete,
+    ...values.flatMap((v,i)=>{
+      const n=i+2;
+      return [extra(n),attr(n,'Symbol',sym),attr(n,'Device',i===6?other:dev),attr(n,'Name',i===4?other:net),
+        ...(v===undefined?[]:[globalAttr(n,v)])];
+    })]);
+  assert.deepEqual(result.unobserved.global_name,{absent:1,null_value:1,empty:1,text:3,invalid:1});
+  assert.deepEqual(result.unobserved.direct_vs_device,{match:1,mismatch:1,unknown:5});
+  assert.deepEqual(result.unobserved.direct_vs_name,{match:1,mismatch:2,unknown:4});
+  assert.doesNotMatch(JSON.stringify(result),/Private|U99/i);
+});
+
+test('bound net flag examples, preserve exact emitted names and keep all conflict counts',()=>{
+  const lines=[...flagSymbol(sym,18),doc('DEVICE',dev),
+    row('META','META',{attributes:{Symbol:sym,[globalKey]:'PrivateVCC'}}),...complete,
+    ...Array.from({length:14},(_,i)=>[extra(i+2),attr(i+2,'Symbol',sym),attr(i+2,'Device',dev),
+      attr(i+2,'Name','Private3V3'),globalAttr(i+2,'Private3V3')]).flat()];
+  const r=compareSource(lines.join('\n'),page,[unit(1)],undefined,false,true,new Set(['Private3V3','privatevcc']));
+  const {sample,conflicts,truncated}=r.unobserved;
+  assert.deepEqual([sample.length,conflicts,truncated],[12,14,true]);
+  assert.deepEqual(sample[0].in_emitted_nets,{global:true,name:true,device:false});
+  assert.deepEqual(sample.map(f=>f.component_line),Array.from({length:12},(_,i)=>13+5*i));
+  assert.doesNotMatch(JSON.stringify(r),/private|U99/i);
+});
+
+test('missing global name stays absent when Name disagrees with device',()=>{
+  const lines=[...flagSymbol(sym,18),doc('DEVICE',dev),
+    row('META','META',{attributes:{Symbol:sym,[globalKey]:'PrivateVCC'}}),...complete,
+    extra(2),attr(2,'Symbol',sym),attr(2,'Device',dev),attr(2,'Name','Private3V3')];
+  const r=check(lines).unobserved;
+  assert.deepEqual([r.conflicts,r.global_name.absent,r.name_vs_device.mismatch,r.direct_vs_device.unknown],[1,1,1,1]);
+  assert.deepEqual([r.sample[0].global_line,r.sample[0].in_emitted_nets.global],[null,null]);
+  assert.doesNotMatch(JSON.stringify(r),/private/i);
+});
+
+test('duplicate or competing inline net flag attributes cannot select a winner',()=>{
+  for(const key of [globalKey,'Name']){
+    const base=[...flagSymbol(sym,18),...complete,attr(2,'Symbol',sym),attr(2,key,'PrivateNet','First')];
+    assert.equal(check([...base,extra(2)]).unobserved.net_flags,1);
+    assert.throws(()=>check([...base,extra(2),attr(2,key,'PrivateNet','Second')]));
+    assert.throws(()=>check([...base,extra(2,{[key]:'PrivateOther'})]));
+  }
+});
+
 const declared={declared_match:0,declared_mismatch:0,unresolved:0,host_unknown:0,
   direct_conflict:0,missing_direct_match:0};
 
