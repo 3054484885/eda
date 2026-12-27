@@ -6,6 +6,8 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
+同时核对选区和来源行时，保留现有 0.18.0 扩展，只需更新[单文件核对器](../../distributions/eda-online-check.mjs)。按[采样和模块联合核对](../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)从本机四份原件直接读取，不生成拼接副本。没有原件时在 GitHub 搜索 `M4.1-N2-CAPTURE-MODULE`。
+
 只查结果可在 GitHub 搜索 `M4.1-N1-ATTRIBUTE-CAPTURE`。如需从同一轮观察离线核对属性与引脚，按[同次私有属性采样](../../adapters/jlceda/eext-online-probe/README.md#同次私有属性采样)取本版扩展和单文件核对器。不要复制工程或私有采样到另一台机器。仅复现旧行为时从 [0.17.0 提交](https://github.com/3054484885/eda/tree/4619f05e3ae03f2d76023f4ccc81c63650cb6691/distributions)按需取回。
 
 只核对当前页属性时，取下方一份扩展，按[属性图元核对](../../adapters/jlceda/eext-online-probe/README.md#核对当前页属性图元)查看摘要。复查桌面模拟时搜索 M4.1-N1-ATTRIBUTES。历史 [0.16.0 包](https://github.com/3054484885/eda/blob/d20d792bfcbefd82442b4aa692f7fa6874b61011/distributions/eda-online-context-probe.eext)按需从 GitHub 取回，无需另存旧版。

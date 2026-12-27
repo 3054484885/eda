@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {header} from '../build/browser-pins.js';
+import {header,projectReceipt} from '../build/browser-pins.js';
+import {attributeBinding,captureJson} from '../build/browser-source.js';
 
 const cli=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
 const release=fileURLToPath(new URL('../../../distributions/eda-online-check.mjs',import.meta.url));
@@ -66,8 +67,7 @@ function invoke(input,args,status,entry=cli){
   return out;
 }
 
-function referenceCase(){
-  const data=fixture();
+function referenceCase(data=fixture()){
   // Different bytes for the same graph make a swapped pair of source digests observable.
   data.pcb=Object.fromEntries(Object.entries(data.pcb).reverse());
   const lines=pairLines(data);
@@ -79,8 +79,8 @@ function referenceCase(){
 }
 const referenceArgs=sha=>['--module-reference',sha,'U1','H2'];
 
-function jointCase(){
-  const {lines,ref}=referenceCase();
+function jointCase(data){
+  const {lines,ref}=referenceCase(data);
   const profile={boards:{b:{uuid:'b',title:'PrivateBoard'}},schematics:{sch:{uuid:'sch',name:'A',board:'b'}},
     sheets:{pg:{uuid:'pg',title:'P1',schematic_uuid:'sch'}},pcbs:{pcb:{uuid:'pcb',title:'Layout',board:'b'}},
     panels:{},blockSymbols:{}};
@@ -90,6 +90,80 @@ function jointCase(){
   const args=(r=line,m=raw)=>['--manifest',digest(m),...referenceArgs(digest(r))];
   return {lines,ref,profile,manifest,raw,line,input,args};
 }
+
+function captureCase(){
+  const data=fixture();
+  data.page.items[1].component.subpart_name='H';
+  for(const {component:c} of data.page.items)for(const pin of c.pins)
+    pin.primitive_id=c.primitive_id+'-'+pin.primitive_id;
+  const joint=jointCase(data);
+  const {receipt,enet}=JSON.parse(joint.lines[0]),page=projectReceipt(receipt);
+  const record=(type,id,body)=>JSON.stringify({type,id})+'||'+JSON.stringify(body)+'|';
+  const rows=[record('DOCHEAD','p',{docType:'SCH_PAGE',uuid:'pg'})],attributes=[];
+  for(const {component:c} of page.items){
+    const parentId=c.primitive_id;
+    rows.push(record('COMPONENT',parentId,{partId:c.subpart_name}));
+    for(const [key,value] of [['Designator',c.designator],['Unique ID',c.unique_id]]){
+      const id='attr'+attributes.length;
+      rows.push(record('ATTR',id,{parentId,key,value}));
+      attributes.push({id,parentId,key,value});
+    }
+  }
+  const source=rows.join('\n'),binding=digest(attributeBinding(page,digest(source),attributes));
+  const capture=captureJson(page,enet,source,attributes,binding);
+  const input=(first=capture,r=joint.line,m=joint.raw)=>[first,joint.lines[1],r,m].join('\r\n');
+  const args=(r,m)=>['--attribute-capture',binding,...joint.args(r,m)];
+  return {joint,capture,binding,input,args};
+}
+
+test('one capture gives the standalone source trace and the same manifest-bound module',()=>{
+  const {joint,capture,binding,input,args}=captureCase();
+  const baseline=invoke(joint.input(),joint.args(),0);
+  const single=spawnSync(process.execPath,[cli,'--require-attribute-capture',binding,'--trace-pins'],
+    {input:capture,encoding:'utf8',windowsHide:true,timeout:5000});
+  assert.deepEqual([single.status,single.stderr],[0,'']);
+  const trace=JSON.parse(single.stdout);
+  assert.equal(trace.canonical_receipt_sha256,baseline.page_sha256);
+  assert.equal(trace.enet_sha256,baseline.schematic_enet_sha256);
+  assert.equal(trace.attributes.match,6);
+  assert.deepEqual(trace.locators.map(u=>u.component_line),[2,5,8]);
+  assert.deepEqual(trace.pin_trace.map(u=>[u.source,u.pins.length]),[['unresolved',1],['unresolved',2],['unresolved',1]]);
+  for(const entry of [cli,release])
+    assert.deepEqual(invoke(input(),args(),0,entry),{...baseline,source_trace:trace});
+});
+
+test('capture-bound module refuses stale captures, rehashed substitutions and incomplete options',()=>{
+  const {joint,capture,input,args}=captureCase();
+  const packet=JSON.parse(capture);
+  packet.attributes[0].value='PrivateChanged';
+  invoke(input(JSON.stringify(packet)),args(),1);
+  invoke(input(),['--attribute-capture',digest('wrong'),...joint.args()],1,release);
+  joint.profile.sheets.pg2={uuid:'pg2',title:'P2',schematic_uuid:'sch'};
+  const extra=joint.manifest();
+  invoke(input(capture,joint.line,extra),args(joint.line,extra),1);
+  joint.ref.units[0].pins[0].number='02';
+  const other=JSON.stringify(joint.ref);
+  invoke(input(capture,other),args(other),1,release);
+  invoke(input(),[...args().slice(0,2),...args().slice(4)],1);
+  invoke(input(),args().slice(0,4),1);
+});
+
+test('only the capture gets the larger budget and its board must belong to the same observation scope',()=>{
+  const {joint,capture,input,args}=captureCase();
+  const full=(line,mib)=>line+' '.repeat(mib*1024*1024-Buffer.byteLength(line));
+  const first=full(capture,4);
+  joint.lines[1]=full(joint.lines[1],1);
+  invoke(input(first),args(),0,release);
+  invoke(input(first+' '),args(),1);
+  joint.lines[1]+=' ';
+  invoke(input(),args(),1,release);
+  joint.lines[1]=joint.lines[1].trimEnd();
+  invoke(input().replace('\r\n','\r\n'+joint.lines[0]+'\r\n'),args(),1);
+  const board=JSON.parse(joint.lines[1]);
+  board.receipt.board_link.schematic_id='OtherSchematic';
+  joint.lines[1]=JSON.stringify(board);
+  invoke(input(),args(),1);
+});
 
 test('joint check preserves the module report and independently pins the multiline manifest in both CLIs',()=>{
   const {lines,line,raw,input,args}=jointCase();

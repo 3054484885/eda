@@ -108,12 +108,20 @@ function envelopeOf(input:unknown){
   return input as {receipt:unknown;enet:unknown};
 }
 
-function receiptLines(text:string,expected:number){
+function receiptLines(text:string,expected:number,captureHash?:string){
   const rows=text.split(/\r?\n/u,expected+2);
   if(rows.length===expected+1 && rows[expected]==='')rows.pop();
-  if(rows.length!==expected || rows.some(row=>row.includes('\r')||Buffer.byteLength(row)>1024*1024))throw Error();
-  const sch=envelopeOf(parseStrictJson(rows[0]!)),pcb=envelopeOf(parseStrictJson(rows[1]!));
-  return {pair:{page:sch.receipt,board:pcb.receipt,schematic_enet:sch.enet,pcb_enet:pcb.enet},reference:rows[2]};
+  if(rows.length!==expected || rows.some((row,i)=>row.includes('\r')||
+      Buffer.byteLength(row)>(i===0&&captureHash?maxCaptureBytes:1024*1024)))throw Error();
+  const side=(line:string)=>{
+    const {receipt,enet}=envelopeOf(parseStrictJson(line));
+    const checked=checkedReceipt(receipt);
+    return pairSide(checked,canonical(checked),readEnet(enet));
+  };
+  // One page observation feeds both the source locators and the module. No second page input.
+  const captured=captureHash?checkSource(rows[0]!,captureHash,true,'--trace-pins'):null;
+  const left=captured?pairSide(captured.page,canonical(captured.page),captured.graph):side(rows[0]!);
+  return {pair:joinSides(left,side(rows[1]!)),reference:rows[2],source_trace:captured?.output};
 }
 
 // The manifest is independent of the two receipt lines. Preserve its BOM and line endings for hashing.
@@ -251,18 +259,45 @@ function readSourceLines(text:string,attributes:boolean){
   return {page,enet,raw:text.slice(end+1),rows:parseStrictJson(data)};
 }
 
+function checkSource(text:string,expected:string,capture:boolean,mode?:string,expectedBinding?:string){
+  const attributes=!capture&&mode==='--attributes';
+  const pins=mode==='--trace-pins', trace=pins||mode==='--trace';
+  const {page,enet,raw,rows}=capture?readCapture(text,expected):readSourceLines(text,attributes);
+  const digest=createHash('sha256').update(raw).digest('hex');
+  if((!capture&&digest!==expected)||page.state!=='page-candidate')throw Error();
+  let sample:ReturnType<typeof attributeSample>|undefined;
+  let binding:string|undefined;
+  if(capture||attributes){
+    sample=attributeSample(rows);
+    if(!Array.isArray(rows)||rows.some(row=>Object.keys(row).length!==4))throw Error();
+    binding=createHash('sha256').update(attributeBinding(page,digest,sample)).digest('hex');
+    if(binding!==(capture?expected:expectedBinding)||typeof enet!=='string')throw Error();
+    // A compact reserialization must still fit the actual escaped dialog.
+    if(capture)captureJson(page,enet,raw,sample,binding);
+  }
+  const graph=readEnet(enet);
+  const report={...sourceReport(page,graph,raw,digest,trace,sample),attribute_binding_sha256:binding};
+  const output=trace?{...report,canonical_receipt_sha256:canonical(page),
+    ...(pins?{kind:'page-source-pin-trace',pin_trace:tracePins(raw,page.items,report.locators!)}:{})}:report;
+  return {page,graph,output};
+}
+
 async function main(){
   const capture=process.argv[2]==='--require-attribute-capture';
   const source=capture||process.argv[2]==='--require-page-source';
   const attributes=source&&!capture&&process.argv[4]==='--attributes';
   const pinsRequested=source&&process.argv[4]==='--trace-pins';
   const trace=pinsRequested||source&&process.argv[4]==='--trace';
-  if(source&&!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]!))throw Error();
   const lines=process.argv[2]==='--require-page-board-lines';
   const summaryOnly=lines && process.argv[3]==='--summary';
-  const manifest=lines && process.argv[3]==='--manifest';
-  const refIndex=manifest?5:3;
+  const capturedModule=lines&&process.argv[3]==='--attribute-capture';
+  const manifestIndex=capturedModule?5:3;
+  const manifest=lines && process.argv[manifestIndex]==='--manifest';
+  const refIndex=manifest?manifestIndex+2:3;
   const reference=lines && process.argv[refIndex]==='--module-reference';
+  if(capturedModule&&(!manifest||!reference))throw Error();
+  const hashes=[...(source?[3]:[]),...(capturedModule?[4]:[]),...(manifest?[manifestIndex+1]:[]),...(reference?[refIndex+1]:[])];
+  if(hashes.some(i=>!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[i]!)))throw Error();
   const lineCount=reference?3:2;
   const moduleOnly=reference || (lines && process.argv[3]==='--module');
   const labels=process.argv.slice(reference?refIndex+2:4);
@@ -274,7 +309,8 @@ async function main(){
   if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(attributes?6:trace||manifest?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
   const chunks:Buffer[]=[];
   const limit=capture?maxCaptureBytes+2:source?maxSourceBytes+1024*1024+5+(attributes?maxSourceBytes+2:0):
-    lines?(lineCount+Number(manifest))*1024*1024+3+2*lineCount:(joint?(both?20:2):paired?10:1)*1024*1024;
+    lines?(capturedModule?maxCaptureBytes:1024*1024)+(lineCount-1+Number(manifest))*1024*1024+3+2*lineCount:
+    (joint?(both?20:2):paired?10:1)*1024*1024;
   let size=0;
   for await(const chunk of process.stdin){
     size+=chunk.length;
@@ -283,22 +319,7 @@ async function main(){
   }
   const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
   if(source){
-    const {page,enet,raw,rows}=capture?readCapture(text,process.argv[3]!):readSourceLines(text,attributes);
-    const digest=createHash('sha256').update(raw).digest('hex');
-    if((!capture&&digest!==process.argv[3])||page.state!=='page-candidate')throw Error();
-    let sample:ReturnType<typeof attributeSample>|undefined;
-    let binding:string|undefined;
-    if(capture||attributes){
-      sample=attributeSample(rows);
-      if(!Array.isArray(rows)||rows.some(row=>Object.keys(row).length!==4))throw Error();
-      binding=createHash('sha256').update(attributeBinding(page,digest,sample)).digest('hex');
-      if(binding!==process.argv[capture?3:5]||typeof enet!=='string')throw Error();
-      // A compact reserialization must still fit the actual escaped dialog.
-      if(capture)captureJson(page,enet,raw,sample,binding);
-    }
-    const report={...sourceReport(page,readEnet(enet),raw,digest,trace,sample),attribute_binding_sha256:binding};
-    console.log(JSON.stringify(trace?{...report,canonical_receipt_sha256:canonical(page),
-      ...(pinsRequested?{kind:'page-source-pin-trace',pin_trace:tracePins(raw,page.items,report.locators!)}:{})}:report));
+    console.log(JSON.stringify(checkSource(text,process.argv[3]!,capture,process.argv[4],process.argv[5]).output));
     return;
   }
   let end=text.length;
@@ -309,23 +330,23 @@ async function main(){
       if(!end)throw Error();
     }
   }
-  const rows=lines?receiptLines(text.slice(0,end),lineCount):null;
-  const input=rows?rows.pair:parseStrictJson(text);
   if(joint){
-    const pair=comparePageBoard(input as Record<string,unknown>,both);
+    const rows=lines?receiptLines(text.slice(0,end),lineCount,capturedModule?process.argv[4]:undefined):null;
+    const pair=rows?rows.pair:comparePageBoard(parseStrictJson(text) as Record<string,unknown>,both);
     if(pair.rejected){
       process.exitCode=1;
       console.error(JSON.stringify(pair.rejected));
       return;
     }
-    const evidence=manifest?{manifest:checkManifest(pair,text.slice(end),process.argv[4]!)}:{};
+    const evidence=manifest?{manifest:checkManifest(pair,text.slice(end),process.argv[manifestIndex+1]!)}:{};
     if(moduleOnly){
       const report=moduleReport(pair,labels);
       const result=reference?checkReference(pair,report,rows!.reference!,process.argv[refIndex+1]!):report;
-      console.log(JSON.stringify({...result,...evidence}));
+      console.log(JSON.stringify({...result,...evidence,source_trace:rows!.source_trace}));
     }else console.log(JSON.stringify(summaryOnly||manifest?{...summarize(pair.result),...evidence}:pair.result));
     return;
   }
+  const input=parseStrictJson(text);
   const envelope=paired?envelopeOf(input):null;
   const receipt=checkedReceipt(envelope?envelope.receipt:input);
   if((schematic && receipt.state!=='page-candidate') || (strict && !('pcb_netlist' in receipt && receipt.pcb_netlist))) throw Error();

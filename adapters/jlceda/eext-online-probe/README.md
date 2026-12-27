@@ -167,7 +167,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '89b360e327c0d8cf388398f34319498ebdbf0b319bad22d5b4d04fb663251ba9') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '7d7c8d52c9e3a295ae66d3687f492eaf4e3f62dc991e1ba10d70f25337320c93') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -237,6 +237,38 @@ if ($LASTEXITCODE) { throw '联合核对失败，保留输入并停止' }
 ```
 
 同一对回执仅解析一次。结果保留逐单元报告并附加 `manifest`，同时查看 `matching-declarations` 和 `matching-observations`。如需整页统计可另取摘要。失败时不要拆成单项宣称通过。两项相符仍不证明来源独立、共同修订或物理脚焊盘映射。仅查记录时在 GitHub 搜索 `M4.1-N2-MANIFEST-REFERENCE`。
+
+### 用同一份属性采样追踪模块引脚
+
+需要把选中的引脚和焊盘追溯到源码时，使用 0.18.0 扩展和本提交的[单文件核对器](#单文件核对)。先取得[同次私有属性采样](#同次私有属性采样)和对应板的私有 PCB 回执，再准备上述模块基准和工程清单。缺少任何一项就停止本项核对。禁止将私有输入上传 GitHub 或发给外部模型。
+
+输入顺序如下。前三项为 UTF-8 单行 JSON，以 LF 或 CRLF 分隔。清单保留原始字节。**第一行已包含原理图回执和网表，不再传第二份原理图。**
+
+| 文件示例 | 内容 | 大小上限 |
+| --- | --- | --- |
+| capture.json | 私有采样窗口正文 | 4 MiB，含窗口转义 |
+| pcb.json | PCB 回执与原始网表 | 1 MiB |
+| reference.json | 逐单元基准，计算摘要时排除行尾换行 | 1 MiB |
+| source.eprj3 | 原始工程清单，包含其自身换行及可能的 BOM | 1 MiB |
+
+示例使用无配置 PowerShell 7.4 以上。在 D 盘准备四份原件即可，命令通过管道传递字节，无需另存拼接文件。清单和单元基准的预期摘要须从事先核实的记录获得。
+
+```powershell
+$file = 'D:\eda-online-check.mjs'
+$binding = Read-Host '私有采样窗口标题末尾的摘要'
+$expected = Read-Host '工程清单 SHA-256'
+$sha = Read-Host '逐单元基准 SHA-256'
+node -e "const read=require('node:fs').readFileSync; const files=process.argv.slice(1).map(p=>read(p)); files.forEach((b,i)=>{process.stdout.write(b);if(i<3&&b.at(-1)!==10)process.stdout.write('\n')})" 'D:\private\capture.json' 'D:\private\pcb.json' 'D:\private\reference.json' 'D:\private\source.eprj3' |
+  node $file --require-page-board-lines --attribute-capture $binding --manifest $expected --module-reference $sha U1 H2
+if ($LASTEXITCODE) { throw '采样与模块联合核对失败，保留原件并停止' }
+```
+
+1. 同时检查 `manifest`、`reference` 及 `source_trace.attribute_binding_sha256`。核对 `source_trace.canonical_receipt_sha256` 与 `page_sha256` 相同，`source_trace.enet_sha256` 与 `schematic_enet_sha256` 相同。
+2. 模块内每个单元的 `page_index` 从 0 开始，直接在 `source_trace.locators` 和 `source_trace.pin_trace` 查同一下标。数组中 `unit_index` 从 1 开始。按原单元引脚顺序查看 `pins`，从 `pad_indices` 查 PCB 焊盘。源码行号仅对本次 `source_sha256` 有效。
+3. `source_trace` 包括整页，模块 `summary` 只计选区。分别报告符号直接来源、器件声明、冲突和未解析。封装直接属性缺失时保留缺失。两侧网表一致也不能证明模板来源、版本或物理连通。
+4. 单元基准只比较 `component`。PCB 封装库关联变化会改变 `board_sha256`，此时 `reference` 仍可能匹配。另查选区每个单元的 `device` 和 `footprint`，将库不同、编号不同和未知分别列出。
+
+有完整私有封存的开发者可以加载项目环境并编译后运行 `node adapters/jlceda/bench/replay-online-unit-pins.mjs --capture-module`。仅复查结论请在 GitHub 搜索 `M4.1-N2-CAPTURE-MODULE`。固定样本共用了桌面观察，未验证在线宿主。
 
 ## 离线复核引脚、焊盘与关联库对象
 

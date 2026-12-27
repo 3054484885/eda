@@ -7,6 +7,8 @@ metadata:
 
 # 原理图与 PCB 来源核对
 
+同时具备 0.18.0 属性采样、对应板私有回执、逐单元基准和工程清单时，按[同一份采样追踪模块引脚](../../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)运行联合核对。不要追加第二份原理图。先核原理图回执与网表两对摘要，再按 `page_index` 逐单元关联源码行、脚号和焊盘。分列整页与选区计数。缺少模板保持未解析，失败时不回退拼接。只查结果搜索 `M4.1-N2-CAPTURE-MODULE`。
+
 需逐个核对活动页 ATTR 时，在 0.18.0 使用[属性图元菜单](../../../adapters/jlceda/eext-online-probe/README.md#核对当前页属性图元)。先核两侧总数，再分列不一致、仅源码和仅宿主。按源码行检查父图元、键和值，区分缺记录、null 和空串。
 
 仅在获准本地处理原文时按[同次私有属性采样](../../../adapters/jlceda/eext-online-probe/README.md#同次私有属性采样)操作。用标题摘要运行 `--require-attribute-capture`，需逐脚定位时加 `--trace-pins`。标题或正文截断、摘要不符时停止，不上传私有输入。旧版三段原件用 `--attributes`。无原件只查 GitHub 的 `M4.1-N1-ATTRIBUTE-CAPTURE`，注明模拟范围。

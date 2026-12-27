@@ -1468,14 +1468,21 @@ function envelopeOf(input) {
         throw Error();
     return input;
 }
-function receiptLines(text, expected) {
+function receiptLines(text, expected, captureHash) {
     const rows = text.split(/\r?\n/u, expected + 2);
     if (rows.length === expected + 1 && rows[expected] === '')
         rows.pop();
-    if (rows.length !== expected || rows.some(row => row.includes('\r') || Buffer.byteLength(row) > 1024 * 1024))
+    if (rows.length !== expected || rows.some((row, i) => row.includes('\r') ||
+        Buffer.byteLength(row) > (i === 0 && captureHash ? browser_source_js_1.maxCaptureBytes : 1024 * 1024)))
         throw Error();
-    const sch = envelopeOf((0, strict_json_js_1.parseStrictJson)(rows[0])), pcb = envelopeOf((0, strict_json_js_1.parseStrictJson)(rows[1]));
-    return { pair: { page: sch.receipt, board: pcb.receipt, schematic_enet: sch.enet, pcb_enet: pcb.enet }, reference: rows[2] };
+    const side = (line) => {
+        const { receipt, enet } = envelopeOf((0, strict_json_js_1.parseStrictJson)(line));
+        const checked = checkedReceipt(receipt);
+        return (0, browser_compare_js_1.pairSide)(checked, canonical(checked), readEnet(enet));
+    };
+    const captured = captureHash ? checkSource(rows[0], captureHash, true, '--trace-pins') : null;
+    const left = captured ? (0, browser_compare_js_1.pairSide)(captured.page, canonical(captured.page), captured.graph) : side(rows[0]);
+    return { pair: (0, browser_compare_js_1.joinSides)(left, side(rows[1])), reference: rows[2], source_trace: captured?.output };
 }
 function checkManifest({ page }, raw, sha256) {
     if (!('board_link' in page) || !page.board_link)
@@ -1621,19 +1628,49 @@ function readSourceLines(text, attributes) {
         throw Error();
     return { page, enet, raw: text.slice(end + 1), rows: (0, strict_json_js_1.parseStrictJson)(data) };
 }
+function checkSource(text, expected, capture, mode, expectedBinding) {
+    const attributes = !capture && mode === '--attributes';
+    const pins = mode === '--trace-pins', trace = pins || mode === '--trace';
+    const { page, enet, raw, rows } = capture ? readCapture(text, expected) : readSourceLines(text, attributes);
+    const digest = (0, node_crypto_1.createHash)('sha256').update(raw).digest('hex');
+    if ((!capture && digest !== expected) || page.state !== 'page-candidate')
+        throw Error();
+    let sample;
+    let binding;
+    if (capture || attributes) {
+        sample = (0, browser_source_js_1.attributeSample)(rows);
+        if (!Array.isArray(rows) || rows.some(row => Object.keys(row).length !== 4))
+            throw Error();
+        binding = (0, node_crypto_1.createHash)('sha256').update((0, browser_source_js_1.attributeBinding)(page, digest, sample)).digest('hex');
+        if (binding !== (capture ? expected : expectedBinding) || typeof enet !== 'string')
+            throw Error();
+        if (capture)
+            (0, browser_source_js_1.captureJson)(page, enet, raw, sample, binding);
+    }
+    const graph = readEnet(enet);
+    const report = { ...(0, browser_source_js_1.sourceReport)(page, graph, raw, digest, trace, sample), attribute_binding_sha256: binding };
+    const output = trace ? { ...report, canonical_receipt_sha256: canonical(page),
+        ...(pins ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report;
+    return { page, graph, output };
+}
 async function main() {
     const capture = process.argv[2] === '--require-attribute-capture';
     const source = capture || process.argv[2] === '--require-page-source';
     const attributes = source && !capture && process.argv[4] === '--attributes';
     const pinsRequested = source && process.argv[4] === '--trace-pins';
     const trace = pinsRequested || source && process.argv[4] === '--trace';
-    if (source && !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[3]))
-        throw Error();
     const lines = process.argv[2] === '--require-page-board-lines';
     const summaryOnly = lines && process.argv[3] === '--summary';
-    const manifest = lines && process.argv[3] === '--manifest';
-    const refIndex = manifest ? 5 : 3;
+    const capturedModule = lines && process.argv[3] === '--attribute-capture';
+    const manifestIndex = capturedModule ? 5 : 3;
+    const manifest = lines && process.argv[manifestIndex] === '--manifest';
+    const refIndex = manifest ? manifestIndex + 2 : 3;
     const reference = lines && process.argv[refIndex] === '--module-reference';
+    if (capturedModule && (!manifest || !reference))
+        throw Error();
+    const hashes = [...(source ? [3] : []), ...(capturedModule ? [4] : []), ...(manifest ? [manifestIndex + 1] : []), ...(reference ? [refIndex + 1] : [])];
+    if (hashes.some(i => !/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[i])))
+        throw Error();
     const lineCount = reference ? 3 : 2;
     const moduleOnly = reference || (lines && process.argv[3] === '--module');
     const labels = process.argv.slice(reference ? refIndex + 2 : 4);
@@ -1646,7 +1683,8 @@ async function main() {
         throw Error();
     const chunks = [];
     const limit = capture ? browser_source_js_1.maxCaptureBytes + 2 : source ? browser_source_js_1.maxSourceBytes + 1024 * 1024 + 5 + (attributes ? browser_source_js_1.maxSourceBytes + 2 : 0) :
-        lines ? (lineCount + Number(manifest)) * 1024 * 1024 + 3 + 2 * lineCount : (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024;
+        lines ? (capturedModule ? browser_source_js_1.maxCaptureBytes : 1024 * 1024) + (lineCount - 1 + Number(manifest)) * 1024 * 1024 + 3 + 2 * lineCount :
+            (joint ? (both ? 20 : 2) : paired ? 10 : 1) * 1024 * 1024;
     let size = 0;
     for await (const chunk of process.stdin) {
         size += chunk.length;
@@ -1656,25 +1694,7 @@ async function main() {
     }
     const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
     if (source) {
-        const { page, enet, raw, rows } = capture ? readCapture(text, process.argv[3]) : readSourceLines(text, attributes);
-        const digest = (0, node_crypto_1.createHash)('sha256').update(raw).digest('hex');
-        if ((!capture && digest !== process.argv[3]) || page.state !== 'page-candidate')
-            throw Error();
-        let sample;
-        let binding;
-        if (capture || attributes) {
-            sample = (0, browser_source_js_1.attributeSample)(rows);
-            if (!Array.isArray(rows) || rows.some(row => Object.keys(row).length !== 4))
-                throw Error();
-            binding = (0, node_crypto_1.createHash)('sha256').update((0, browser_source_js_1.attributeBinding)(page, digest, sample)).digest('hex');
-            if (binding !== process.argv[capture ? 3 : 5] || typeof enet !== 'string')
-                throw Error();
-            if (capture)
-                (0, browser_source_js_1.captureJson)(page, enet, raw, sample, binding);
-        }
-        const report = { ...(0, browser_source_js_1.sourceReport)(page, readEnet(enet), raw, digest, trace, sample), attribute_binding_sha256: binding };
-        console.log(JSON.stringify(trace ? { ...report, canonical_receipt_sha256: canonical(page),
-            ...(pinsRequested ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report));
+        console.log(JSON.stringify(checkSource(text, process.argv[3], capture, process.argv[4], process.argv[5]).output));
         return;
     }
     let end = text.length;
@@ -1686,25 +1706,25 @@ async function main() {
                 throw Error();
         }
     }
-    const rows = lines ? receiptLines(text.slice(0, end), lineCount) : null;
-    const input = rows ? rows.pair : (0, strict_json_js_1.parseStrictJson)(text);
     if (joint) {
-        const pair = comparePageBoard(input, both);
+        const rows = lines ? receiptLines(text.slice(0, end), lineCount, capturedModule ? process.argv[4] : undefined) : null;
+        const pair = rows ? rows.pair : comparePageBoard((0, strict_json_js_1.parseStrictJson)(text), both);
         if (pair.rejected) {
             process.exitCode = 1;
             console.error(JSON.stringify(pair.rejected));
             return;
         }
-        const evidence = manifest ? { manifest: checkManifest(pair, text.slice(end), process.argv[4]) } : {};
+        const evidence = manifest ? { manifest: checkManifest(pair, text.slice(end), process.argv[manifestIndex + 1]) } : {};
         if (moduleOnly) {
             const report = moduleReport(pair, labels);
             const result = reference ? checkReference(pair, report, rows.reference, process.argv[refIndex + 1]) : report;
-            console.log(JSON.stringify({ ...result, ...evidence }));
+            console.log(JSON.stringify({ ...result, ...evidence, source_trace: rows.source_trace }));
         }
         else
             console.log(JSON.stringify(summaryOnly || manifest ? { ...(0, browser_compare_js_1.summarize)(pair.result), ...evidence } : pair.result));
         return;
     }
+    const input = (0, strict_json_js_1.parseStrictJson)(text);
     const envelope = paired ? envelopeOf(input) : null;
     const receipt = checkedReceipt(envelope ? envelope.receipt : input);
     if ((schematic && receipt.state !== 'page-candidate') || (strict && !('pcb_netlist' in receipt && receipt.pcb_netlist)))

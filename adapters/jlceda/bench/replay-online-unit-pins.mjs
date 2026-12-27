@@ -9,15 +9,16 @@ import {fileURLToPath} from 'node:url';
 
 const root=new URL('../../../',import.meta.url);
 const withReference=process.argv[2]==='--reference',scopeOnly=process.argv[2]==='--board-scope';
-const attributesOnly=process.argv[2]==='--attributes';
-assert.equal(process.argv.length,withReference||scopeOnly||attributesOnly?3:2);
+const attributesOnly=process.argv[2]==='--attributes',captureModule=process.argv[2]==='--capture-module';
+assert.equal(process.argv.length,withReference||scopeOnly||attributesOnly||captureModule?3:2);
+const digest=text=>createHash('sha256').update(text).digest('hex');
 function frozen(file,sha256){
   const data=readFileSync(new URL(file,root));
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
   return data;
 }
 const extension_sha256='d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a';
-const portable_sha256='89b360e327c0d8cf388398f34319498ebdbf0b319bad22d5b4d04fb663251ba9';
+const portable_sha256='7d7c8d52c9e3a295ae66d3687f492eaf4e3f62dc991e1ba10d70f25337320c93';
 const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
 const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';
@@ -188,6 +189,81 @@ async function replayScope(){
     extension_sha256,portable_sha256,cases,simulated_tree:true,fixed_pcb_content:'PCB2',
     online_host_tested:false,engineering_verified:false}));
 }
+function readReference(){
+  const raw=execFileSync(process.execPath,['adapters/jlceda/bench/replay-source-closure.mjs',
+    '.runtime/e5-owned-lineage-d2368d65fb6c','.runtime/m41-pages-n1.json',
+    '.runtime/real-enet-candidate-persistence/resolve.json','--module-reference','.runtime/m41-unit-pins-live'],
+    {cwd:root,encoding:'utf8',windowsHide:true});
+  const line=raw.slice(0,-1),sha256=digest(line);
+  assert.equal(raw.at(-1),'\n');
+  assert.equal(sha256,'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a');
+  return {line,sha256};
+}
+function compareProcesses(separate,together,expected,rounds){
+  const process_ms={separate:[],together:[]};
+  for(let i=0;i<=rounds;i++){
+    for(const k of [i%2,1-i%2]){
+      const start=performance.now(),results=k?together():separate(),elapsed=performance.now()-start;
+      assert.ok(results.every((out,j)=>out.status===0 && out.stderr==='' && out.stdout===expected[k][j].stdout));
+      if(i)(k?process_ms.together:process_ms.separate).push(elapsed);
+    }
+  }
+  return process_ms;
+}
+function checkCapturedModule({board,reference,manifest},packet,capture,envelope,binding,disk){
+  const tail=[board,reference.line,manifest].join('\n');
+  const args=['--manifest',manifest_sha256,'--module-reference',reference.sha256,'U1','H2'];
+  const separate=()=>[spawnSync(process.execPath,[portable,'--require-attribute-capture',binding,'--trace-pins'],
+    {input:capture,encoding:'utf8',windowsHide:true}),check(envelope,tail,portable,...args)];
+  const together=(cli=portable)=>[check(capture,tail,cli,'--attribute-capture',binding,...args)];
+  const [trace,baseline]=separate(),[combined]=together(),[dev]=together(standard);
+  assert.ok([trace,baseline,combined,dev].every(out=>out.status===0&&out.stderr===''));
+  assert.ok(dev.stdout===combined.stdout);
+  const {source_trace:t,...module}=JSON.parse(combined.stdout);
+  assert.ok(isDeepStrictEqual(t,JSON.parse(trace.stdout))&&isDeepStrictEqual(module,JSON.parse(baseline.stdout)));
+  assert.deepEqual([t.canonical_receipt_sha256,t.enet_sha256,t.attribute_binding_sha256,t.source_sha256],
+    [module.page_sha256,module.schematic_enet_sha256,binding,digest(packet.source)]);
+  const s=module.summary;
+  assert.deepEqual([s.components,s.units,s.pins,s.internal_nets,s.boundary_nets,s.boundary_pins,
+    s.external_endpoints,s.conflict_nets,module.scope,module.engineering_gate,module.common_revision,
+    module.physical_mapping,module.engineering_verified],[2,5,69,8,32,53,83,0,'emitted-only','blocked','unknown','not-run',false]);
+  const boards=JSON.parse(board).receipt.items,lines=packet.source.split(/\r?\n/u);
+  const id=n=>JSON.parse(lines[n-1].split('||')[0]).id;
+  const body=n=>JSON.parse(lines[n-1].slice(lines[n-1].indexOf('||')+2).replace(/\|$/u,''));
+  const selected=[],sources={direct:0,declared:0,unresolved:0};
+  for(const {board_index,units} of module.components){
+    const pcb=boards[board_index].component;
+    for(const {page_index:i,pins} of units){
+      const c=packet.receipt.items[i].component,loc=t.locators[i],group=t.pin_trace[i];
+      selected.push(i);
+      assert.deepEqual([c.designator,c.unique_id,loc.unit_index,group.unit_index,id(loc.component_line),
+        body(loc.unique_id_line).value,body(loc.designator_line).value,loc.footprint.state,group.pins.length,pins.length],
+        [pcb.designator,pcb.unique_id,i+1,i+1,c.primitive_id,c.unique_id,c.designator,'absent',c.pins.length,c.pins.length]);
+      assert.equal(group.source,disk?(loc.symbol.attr_line?'direct':'declared'):'unresolved');
+      sources[group.source]+=pins.length;
+      for(const [j,p] of pins.entries()){
+        const pin=c.pins[j],row=group.pins[j];
+        assert.deepEqual([row.pin_index,p.enet_nets],[j+1,'same-named']);
+        assert.ok(p.pad_indices.length&&p.pad_indices.every(k=>pcb.pads[k].number===pin.number));
+        if(disk){
+          assert.deepEqual([c.primitive_id+'-'+id(row.pin_line),body(row.number_line).value,body(row.name_line).value],
+            [pin.primitive_id,pin.number,pin.name]);
+        }else assert.deepEqual([row.pin_line,row.number_line,row.name_line,row.number,row.name],[null,null,null,'unknown','unknown']);
+      }
+    }
+  }
+  assert.deepEqual([new Set(selected).size,selected.filter(i=>t.locators[i].symbol.state==='absent').length,
+    sources.direct+sources.declared+sources.unresolved],[5,4,69]);
+  const units=module.components.flatMap(c=>c.units);
+  const counts=values=>Object.fromEntries(Object.entries(Object.groupBy(values,v=>v)).map(([k,v])=>[k,v.length]));
+  return {summary:s,selected_pin_sources:sources,missing_direct_footprints:selected.length,
+    selected_unit_bindings:{device:counts(units.map(u=>u.device)),footprint:counts(units.map(u=>u.footprint)),
+      footprint_declaration:counts(selected.map(i=>t.locators[i].footprint.declaration))},
+    page_sha256:module.page_sha256,board_sha256:module.board_sha256,
+    page_footprint_declarations:t.declarations.footprint,stdout_sha256:digest(combined.stdout),
+    trace_sha256:digest(trace.stdout),module_sha256:digest(baseline.stdout),
+    ...(disk?{process_ms:compareProcesses(separate,together,[[trace,baseline],[combined]],7)}:{})};
+}
 async function replayAttributes(){
   frozen('distributions/eda-online-check.mjs',portable_sha256);
   const active_sha256='5d58592210e4fb39d51f721063eea24742424cfef32deedc4297cfe43a3f71be';
@@ -202,6 +278,7 @@ async function replayAttributes(){
   assert.equal(rows.length,625);
   const getters=rows.map(a=>({getState_PrimitiveId:()=>a.id,getState_ParentPrimitiveId:()=>a.parentId,
     getState_Key:()=>a.key,getState_Value:()=>a.value}));
+  const joint=captureModule?{board:(await simulatedTab(true)(false)).line,reference:readReference(),manifest:readManifest()}:null;
   const cases=[];
   for(const text of [pageSource,active]){
     let calls=0;
@@ -217,6 +294,10 @@ async function replayAttributes(){
       [disk?source_sha256:active_sha256,'blocked',disk?624:625,disk?1:0,0,0]);
     assert.deepEqual(a.sample,disk?[{source_line:2679,source_value:'empty',host_value:'null_value',
       same_parent:true,same_key:true,same_value:false}]:[]);
+    if(joint){
+      cases.push({sha,binding,attributes:a,...checkCapturedModule(joint,packet,capture,envelope,binding,disk)});
+      continue;
+    }
     let traceBytes;
     for(const cli of [standard,portable]){
       const out=spawnSync(process.execPath,[cli,'--require-page-source',sha,'--attributes',binding],
@@ -240,10 +321,12 @@ async function replayAttributes(){
     cases.push({sha,binding,attributes:a,capture_bytes:Buffer.byteLength(capture),
       trace_sha256:createHash('sha256').update(traceBytes).digest('hex')});
   }
-  console.log(JSON.stringify({kind:'m41-attribute-replay',extension_sha256,portable_sha256,probe_sha256,
+  console.log(JSON.stringify({...(joint?{schema_version:1,kind:'m41-capture-module-replay',node:process.version,
+    manifest_sha256,reference_sha256:joint.reference.sha256,independent_capture:false}:{kind:'m41-attribute-replay'}),
+    extension_sha256,portable_sha256,probe_sha256,
     simulated_getters:true,online_host_tested:false,engineering_verified:false,cases}));
 }
-if(attributesOnly)await replayAttributes();
+if(attributesOnly||captureModule)await replayAttributes();
 else if(scopeOnly)await replayScope();
 else{
 const pageTab=simulatedTab(false),pcbTab=simulatedTab(true);
@@ -287,7 +370,6 @@ for(const [a,b] of [[right,left],[left,right.slice(0,-1)],[left,JSON.stringify({
     assert.deepEqual([rejected.status,rejected.stdout,rejected.stderr],[1,'',failure.stderr]);
   }
 }
-const digest=text=>createHash('sha256').update(text).digest('hex');
 // Synthetic compatibility input only. A release change affects both canonical receipt hashes.
 function legacy(line,version='0.11.0'){
   const row=JSON.parse(line);
@@ -435,13 +517,7 @@ for(const n of report.nets)assert.deepEqual(n.schematic,n.pcb);
 const module_check={summary:s,sha256:digest(selected.stdout),bytes:Buffer.byteLength(selected.stdout)};
 let reference_check;
 if(withReference){
-  const raw=execFileSync(process.execPath,['adapters/jlceda/bench/replay-source-closure.mjs',
-    '.runtime/e5-owned-lineage-d2368d65fb6c','.runtime/m41-pages-n1.json',
-    '.runtime/real-enet-candidate-persistence/resolve.json','--module-reference','.runtime/m41-unit-pins-live'],
-    {cwd:root,encoding:'utf8',windowsHide:true});
-  const line=raw.slice(0,-1),sha256=digest(line);
-  assert.equal(raw.at(-1),'\n');
-  assert.equal(sha256,'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a');
+  const {line,sha256}=readReference();
   const run=(a,b,cli=portable)=>check(a,right+'\n'+b,cli,'--module-reference',sha256,'U1','H2');
   const verified=run(left,line);
   assert.equal(verified.status,0);
@@ -476,15 +552,9 @@ if(withReference){
   // Compare process costs for the two checks. Separate mode also emits a page/board summary.
   const separate=()=>[check(left,right+'\n'+manifestBytes,portable,'--manifest',manifest_sha256),run(left,line)];
   const together=()=>[joint(left,right,portable)];
-  const expected=[separate(),[combined]],process_ms={separate:[],together:[]};
+  const expected=[separate(),[combined]];
   assert.ok(isDeepStrictEqual(JSON.parse(expected[0][0].stdout).manifest,manifest));
-  for(let i=0;i<12;i++){
-    for(const k of [i%2,1-i%2]){
-      const start=performance.now(),results=k?together():separate(),elapsed=performance.now()-start;
-      assert.ok(results.every((out,j)=>out.status===0 && out.stderr==='' && out.stdout===expected[k][j].stdout));
-      if(i)(k?process_ms.together:process_ms.separate).push(elapsed);
-    }
-  }
+  const process_ms=compareProcesses(separate,together,expected,11);
   reference_check={sha256,bytes:Buffer.byteLength(line),stdout_sha256:digest(verified.stdout),
     joint:{manifest_sha256,stdout_sha256:digest(combined.stdout),bytes:Buffer.byteLength(combined.stdout),
       extra_page_rejected:true,swapped_units_rejected:true,process_ms},
