@@ -426,6 +426,26 @@ $trace.pins | Where-Object { $_.exported.designator -eq 'U6' } |
 
 按原始实例和符号图元的复合键、完整来源定位器及原样引脚号关联。导出分母为 `mapped_pins`、`unsupported_export_pins`、`unresolved_export_pins` 三项之和。映射只表示身份匹配，几何是否支持看引脚的 state。页面分母为 `summary.pins` 加 `trace_summary.unsupported_page_pin_rows`。缺少实例 Symbol 且只能由器件元数据定位时保留 `geometry_gaps`，不补写实例。空网名、未观察到几何接触和 NO_CONNECT 分别查看。工程门禁保持 blocked。
 
+## 对照缺少直接 Symbol 声明的引脚坐标
+
+沿用上面的只读环境与 `$run`。输出包含私有图元和路径。先看 `direct` 及 `geometry_gaps` 核对原有分母，再查同页 DEVICE 元数据能否定位唯一的符号和对应 PART。只有实例缺少直接 Symbol 时才会进入这项对照。显式空值和重复声明都不触发替代。无法解析的实例另列在 `unresolved`，导出定位或计数矛盾会使命令失败。
+
+```powershell
+$json = node adapters/jlceda/build/native-e5-coverage-cli.js $run --canvas-comparison
+if ($LASTEXITCODE -ne 0) { throw '原始证据或定位核对失败' }
+$comparison = $json | ConvertFrom-Json -AsHashtable -DateKind String
+$comparison.direct
+foreach ($side in @($comparison.raw, $comparison.relative)) {
+  $side.summary
+  $side.pins | Where-Object { $_.exported.designator -eq 'U1' } |
+    Group-Object -Property { $_.state } | Select-Object Name, Count
+}
+```
+
+`sources` 保留实例、Device 声明、META 字段、符号、PART 与 CANVAS 行。按实例与 PIN 的复合键 `id` 比较两组结果。`raw` 直接使用模板的局部坐标。`relative` 先逐轴减去符号 CANVAS 原点，两组再由同一 C++ 内核按方向和旋转变换。原点缺失、重复、与引脚轴不一致或差值越界时，保留原因，不计算该相对坐标。两组均不取整。完全相同的请求只计算一次，`reused_control` 标明是否复用。每组的请求、响应摘要单列，顶层 `kernel` 记录直接声明基线。
+
+用 `contacts[].hits` 区分端点、线段内部和零长点。同一引脚可能接触同一组的多个端点。`selected_interpretation` 始终为空。命中更多只能为复核提供线索，不能据此补写实例、推断导通或放行迁移。
+
 ## 核对归档前后的引脚与导线
 
 复用上面的内核、运行目录和 PowerShell 环境。命令只读取原有证据。标准输出含私有标识和定位信息，禁止公开。

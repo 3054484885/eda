@@ -1,6 +1,6 @@
 /** Source-backed geometry requests. Geometric hits are not electrical connectivity. */
-import {observeCorrespondence} from './source-correspondence.js';
-import {sourceBindings,type BoundProject,type ScopedBoundProject} from './source-context.js';
+import {observeCorrespondence,symbolPins} from './source-correspondence.js';
+import {sourceBindings,type BoundProject,type ScopedBoundProject,type SourceBinding} from './source-context.js';
 import type {SourceAtom} from './source-snapshot.js';
 
 const coordinate=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&Math.abs(v)<=10000000;
@@ -20,7 +20,9 @@ export function prepareScopedPageContacts(project:ScopedBoundProject,pageUuid:st
   return {preparation,missing};
 }
 
-function preparePage(project:BoundProject|ScopedBoundProject,pageUuid:string,scope:'strict'|'scoped-readonly',missing?:Set<string>) {
+type Component=ReturnType<typeof observeCorrespondence>['components'][number];
+type Select=(components:Component[],binding:SourceBinding)=>Component[];
+function preparePage(project:BoundProject|ScopedBoundProject,pageUuid:string,scope:'strict'|'scoped-readonly',missing?:Set<string>,select?:Select) {
   const bindings=sourceBindings(project,scope).filter(b=>b.uuid===pageUuid&&b.observation.documents.some(d=>d.uuid===pageUuid&&d.doc_type==='SCH_PAGE'));
   if(bindings.length!==1)throw new Error('Exactly one bound schematic page required');
   const binding=bindings[0]!,doc=binding.observation.documents.find(d=>d.uuid===pageUuid)!;
@@ -28,7 +30,8 @@ function preparePage(project:BoundProject|ScopedBoundProject,pageUuid:string,sco
   const locate=(atom:SourceAtom)=>({path:binding.path,sha256:binding.observation.source.sha256,document_uuid:doc.uuid,
     document_type:doc.doc_type,line:atom.line,atom_id:atom.id});
   const correspondence=observeCorrespondence(project,scope);
-  const components=correspondence.components.filter(c=>c.source.document_uuid===pageUuid&&c.source.path===binding.path);
+  const page=correspondence.components.filter(c=>c.source.document_uuid===pageUuid&&c.source.path===binding.path);
+  const components=select?select(page,binding):page;
   const groups=view.wires.map(w=>({source:locate(w),id:w.id,net_claims:w.attributes.filter(a=>a.data?.key==='NET').map(a=>({value:a.data?.value,source:locate(a)}))}));
   const segments:Array<{id:string;group:string;start:number[];end:number[];axis:'up'|'down'}>=[];
   const points:Array<{id:string;group:string;point:number[];axis:'up'|'down'}>=[];
@@ -86,4 +89,55 @@ function preparePage(project:BoundProject|ScopedBoundProject,pageUuid:string,sco
       'Cardinal rotation, explicit nonmirror and bounded integer coordinates only. Pin origin interpretation remains candidate-unverified.',
       'Geometry does not prove same-WIRE continuity, junction rules, electrical net membership, PCB copper connectivity or module suitability.',
       'All component kinds are observed. Exact derived instance pin attributes remain source claims; NO_CONNECT never removes geometry or proves engineering NC. Other pin overrides block that pin; unresolved targets block the component.']};
+}
+
+/** Separate experiment. Neither set of coordinates is fed into the direct-symbol trace. */
+export function prepareCanvasComparison(project:BoundProject|ScopedBoundProject,pageUuid:string) {
+  const scope=project.kind==='jlceda-source-project-scoped-observation'?'scoped-readonly':'strict';
+  const sources=new Map<string,{instance:Component['source'];device:Component['identifiers']['device'];
+    meta:Component['device']['metadata'][number]['source'];symbol:string;part:Component['pins']['part'];
+    canvases:{line:number;id:string;data:SourceAtom['data']}[]}>();
+  const unresolved:Component['source'][]=[];
+  const raw=preparePage(project,pageUuid,scope,undefined,(page,binding)=>{
+    const docs=new Map(binding.observation.documents.map(d=>[d.uuid,d]));
+    let expanded=0;
+    const selected:Component[]=[];
+    for(const c of page){
+      if(c.identifiers.symbol.state!=='missing')continue;
+      const meta=c.device.metadata.length===1?c.device.metadata[0]:undefined;
+      const attrs=meta?.atom.data?.attributes;
+      const symbol=attrs&&typeof attrs==='object'&&!Array.isArray(attrs)?(attrs as Record<string,unknown>).Symbol:null;
+      const doc=typeof symbol==='string'?docs.get(symbol):undefined;
+      if(!meta||!doc||doc.doc_type!=='SYMBOL'){unresolved.push(c.source);continue;}
+      expanded+=doc.atoms.length;
+      if(expanded>200000)throw Error('Canvas library expansion limit exceeded');
+      const pins=symbolPins(binding,c.component,{state:'observed',document:doc});
+      if(pins.state!=='observed-part'||!pins.pins.length){unresolved.push(c.source);continue;}
+      const canvases=doc.atoms.filter(a=>!a.deleted&&a.type==='CANVAS').map(({line,id,data})=>({line,id,data}));
+      sources.set(c.source.atom_id,{instance:c.source,device:c.identifiers.device,
+        meta:{...meta.source,field:'/attributes/Symbol'},symbol:doc.uuid,part:pins.part,canvases});
+      selected.push({...c,pins});
+    }
+    return selected;
+  });
+  const requests=new Map(raw.request.pins.map(p=>[p.id,p]));
+  const pins:typeof raw.request.pins=[];
+  const components=raw.components.map(c=>{
+    const {canvases}=sources.get(c.source.atom_id)!;
+    const data=canvases.length===1?canvases[0]!.data:null;
+    return {...c,pins:c.pins.map(pin=>{
+      const issues=[...pin.issues],request=requests.get(pin.id);
+      if(!data)issues.push(canvases.length?'ambiguous-canvas':'missing-canvas');
+      else if(!coordinate(data.originX)||!coordinate(data.originY))issues.push('unsupported-canvas-origin');
+      else if(!pin.axis.value||axis(data).value!==pin.axis.value)issues.push('canvas-axis-mismatch');
+      else if(request){
+        const local=[request.local[0]!-data.originX,request.local[1]!-data.originY];
+        if(local.every(coordinate))pins.push({...request,local});
+        else issues.push('unsupported-relative-coordinate');
+      }
+      return {...pin,issues};
+    })};
+  });
+  const relative={...raw,components,request:{...raw.request,pins},summary:{...raw.summary,supported_pins:pins.length}};
+  return {raw,relative,sources:[...sources.values()],unresolved};
 }

@@ -10,7 +10,7 @@ import {parseStrictJson,requireDPath} from './probe.js';
 import {readSourceInput,recheckSourceInput} from './source-input.js';
 import {inventory} from './project-inventory.js';
 import {observeProjectReadOnly} from './source-project.js';
-import {prepareScopedPageContacts} from './source-endpoints.js';
+import {prepareCanvasComparison,prepareScopedPageContacts} from './source-endpoints.js';
 import {archiveRequest,compareGeometry} from './archive-geometry.js';
 import {observeSourceContacts} from './source-contacts.js';
 import {joinWireTrace} from './source-wire-trace.js';
@@ -522,7 +522,7 @@ function runEndpoints(executable:string,request:unknown){
   return {result:parseStrictJson(call.stdout),digests:{request_sha256:hash(input),response_sha256:hash(call.stdout)}};
 }
 
-export async function observeNativeE5WireTrace(requestedRun:string) {
+export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas=false) {
   const kernel=await endpointKernel();
   const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
     ({project,binding,enet,projectId})=>{
@@ -533,6 +533,39 @@ export async function observeNativeE5WireTrace(requestedRun:string) {
       const trace=joinWireTrace(coverage,contacts,missing);
       requireThat(trace.pins.length+trace.trace_summary.unsupported_page_pin_rows===coverage.summary.page_pin_rows&&
         trace.trace_summary.export_pins===coverage.summary.export.pin_count,'wire trace census mismatch');
+      if(compareCanvas){
+        const {raw,relative,sources,unresolved}=prepareCanvasComparison(project,binding.uuid);
+        const gaps=new Map(trace.geometry_gaps.map(g=>[g.source.atom_id,g]));
+        const byPin=new Map(trace.unsupported_export_pins.map(p=>[JSON.stringify([p.primitive_id,p.source_pin?.atom_id]),p]));
+        for(const c of raw.components){
+          const gap=gaps.get(c.source.atom_id);
+          requireThat(gap&&isDeepStrictEqual(gap.source,c.source)&&gap.pin_rows===c.pins.length,'canvas gap mismatch');
+        }
+        const compare=(preparation:typeof raw,run:ReturnType<typeof runEndpoints>)=>{
+          const observed=observeSourceContacts(preparation,run.result);
+          const local=new Map(preparation.components.flatMap(c=>c.pins.map(p=>[p.id,p.atom.data!] as const)));
+          const pins=observed.pins.map(p=>{
+            const exported=byPin.get(p.id),data=local.get(p.id)!;
+            if(exported)requireThat(isDeepStrictEqual(exported.source_pin,p.pin_source)&&
+              p.number.state==='explicit'&&exported.number===p.number.value,'canvas export mismatch');
+            return {...p,template_coordinates:{x:data.x,y:data.y,yAxisDirection:data.yAxisDirection},exported:exported??null};
+          });
+          return {...run.digests,summary:observed.summary,pins};
+        };
+        const ids=new Set(raw.components.flatMap(c=>c.pins.map(p=>p.id)));
+        requireThat(ids.size===raw.summary.pins&&[...byPin.keys()].every(id=>ids.has(id)),'canvas export census mismatch');
+        const control=runEndpoints(kernel.path,raw.request);
+        // Same lines and points by construction. Reuse only byte-identical pin inputs.
+        const reused=JSON.stringify(raw.request.pins)===JSON.stringify(relative.request.pins);
+        const adjusted=reused?control:runEndpoints(kernel.path,relative.request);
+        return {schema_version:1,kind:'native-e5-canvas-comparison',state:'candidate',scope:coverage.scope,
+          engineering_gate:'blocked',engineering_verified:false,connectivity:'not-inferred',selected_interpretation:null,
+          revision_authority:coverage.revision_authority,design_wide_coverage:'unverified',producer_authenticated:false,
+          blockers:[...coverage.blockers,'direct-symbol-coverage-unverified'],direct:trace.trace_summary,
+          geometry_gaps:trace.geometry_gaps,sources,unresolved,reused_control:reused,
+          raw:compare(raw,control),relative:compare(relative,adjusted),
+          kernel:{sha256:hash(kernel.bytes),...digests}};
+      }
       return {...contacts,...trace,kind:'native-e5-wire-trace',state:'candidate',scope:coverage.scope,
         coverage_summary:coverage.summary,excluded:coverage.excluded,documents:coverage.documents,
         blockers:[...coverage.blockers,...(trace.geometry_gaps.length?['wire-trace-incomplete']:[])],revision_authority:coverage.revision_authority,
