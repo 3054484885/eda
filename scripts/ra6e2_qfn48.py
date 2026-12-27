@@ -195,11 +195,23 @@ PROBE = "2cf6c02b927f8a9e4600be4c3792145878f2d792a18b7b53a430c45e97cf012d"
 BOARD = "b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3"
 
 
-def sealed_bytes(path, digest):
-    data = limited_bytes(path, 1024 * 1024)
+def sealed_bytes(path, digest, *, limit=1024 * 1024):
+    data = limited_bytes(path, limit)
     if sha256(data).hexdigest() != digest:
         raise ValueError("unrecognized capture")
     return data
+
+
+def source_reader(data):
+    source = data.splitlines()
+
+    def atom(line, kind):
+        header, body = map(strict_metadata_json, source[line - 1].removesuffix(b"|").split(b"||", 1))
+        if header["type"] != kind:
+            raise ValueError("unexpected source line")
+        return header.get("id"), body
+
+    return atom
 
 
 def replay(pdf, root):
@@ -210,13 +222,7 @@ def replay(pdf, root):
     probe = strict_metadata_json(sealed_bytes(reader / "probe-result.json", PROBE))
     payload = probe["host_observation"]["editor"]["handshake"]["payload"]
     pair = payload["pair"]
-    source = sealed_bytes(reader / "input/project/pcb/PCB2.epcb2", BOARD).splitlines()
-
-    def atom(line, kind):
-        header, body = map(strict_metadata_json, source[line - 1].removesuffix(b"|").split(b"||", 1))
-        if header["type"] != kind:
-            raise ValueError("unexpected source line")
-        return header.get("id"), body
+    atom = source_reader(sealed_bytes(reader / "input/project/pcb/PCB2.epcb2", BOARD))
 
     cid, component = atom(2939, "COMPONENT")
     uid = component["attrs"]["Unique ID"]
