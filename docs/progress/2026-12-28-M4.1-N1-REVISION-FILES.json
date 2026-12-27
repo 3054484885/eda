@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "status": "blocked",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "phase_id": "M4.1-N1-REVISION-FILES",
+  "title": "逐文件核对工程修订和网表导出，拒绝脱离原件的回执",
+  "scope": "A1.2 / A1.4，含 N2 回放和独立 AI 复核。基线 6d6b64ceaf8e5b29cfa1e7ef718f927e45c01787，实现 c4505103a535aba7cdf73ee0e0a58ee4043fc693。历史 RA6E2 样本仅限已导出的 ENET。",
+  "work_completed": [
+    "证据代理复现单凭修订号误收替换网表的问题并修改核验接口。宿主代理比较活动页与磁盘 625 条属性，624 条相同，图框 e30 的 Footprint 分别为 null 和空串，未补足 U1、H2 的直接属性。",
+    "集成端从原件重建修订声明，补充 N2 回放及失败反例。复核代理独立检查已提交版本、文件摘要、端点和拒绝行为。以下为 AI review，无人工作业签核。",
+    "PWAY 清除 173 份编译输出、4 份与分发文件或构建回执核对一致的临时产物及 2 份 npm 调试日志，共 1885114 字节。保留失败、重跑及 Python 日志，未发布原件。LIMENGPC 主机名无法解析，未作远端清理。"
+  ],
+  "problems": [
+    "旧核验接口仅凭修订确认就能接受不一致的导出文件。旧观察的 verification 为 not-run，不能独立证明修订。",
+    "两份父原理图配置 sch/Schematic1/Schematic1.ecfg、sch/Schematic2/Schematic2.ecfg 的 version 与 updateTime 均与清单不同。",
+    "第一次 npm test 漏载项目环境，临时目录落在 C 盘，1299 通过、156 失败、3 跳过。保留失败日志，未将这次运行作为有效的回归结果。"
+  ],
+  "solutions": [
+    "按证据 ID 精确比对独立清单摘要及全部文件声明，允许顺序不同，拒绝重复、缺失、额外文件及字段差异。仅库入口 compileWitnessedPageClosure 可在原件和独立核验都通过时附加修订回执。N2 对有回执的输入强制要求独立重建闭包与页普查。",
+    "保留冲突快照。新入口在核验前停止，旧回放仍能展示差异。重新加载 scripts/project-env.ps1，确认临时目录在 D 盘后重跑完整测试。"
+  ],
+  "validation": [
+    "历史快照 75ff513d887199a877e91cb91d0e76d0540aef7a18cc65d5446dbdbbec7d3574，21 文件，根摘要 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。ENET 128243 字节，SHA-256 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。无接口和仅报成功的接口均得到 Source revision preconditions failed。",
+    "内存对照只测底层核验接口。真实清单加合成修订和固定测试回执，共 22 行。未变对照通过，分别替换 ENET 摘要、路径和字节数均拒绝。真实修订仍未知。",
+    "node 运行 replay-source-closure.mjs 两次重算同板模式、一次重算旧模式，均逐字节匹配。N1 SHA-256 a178d9bd90ccfb81e71b6f7fa72d23396d243d3a25d8f1004f19c73b664d200c，N2 无尾 LF 为 6b2bb0fa1d37d5e27a3d325315b194b88004ebae1643413f6313e2431881224d。旧模式去尾换行为 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230。",
+    "独立复核用 node --input-type=module - 读取两份封存结果，5 单元、2 器件、69 个引脚指针和网名一致，8 内部网、32 边界网。边界有 53 个选中端点、82 个已定位外部端点及 1 个仅导出端点。移除页普查、PCB 标记和关联再重算摘要，4 种回执值与 3 种上下文共 12 例均拒绝。",
+    "定向 86/86。npm --prefix adapters/jlceda test 1685/1685，168.915 秒，日志 SHA-256 ad1857c2ab66d9b0cb2d4e9e42cc26867ab8ec69457f8c6477d5a0f0bd6cfca5。python -m unittest discover -s tests -v 共 876，873 通过，跳过 2 项符号链接和 1 项 ngspice47，日志 SHA-256 db5db0ccc7e3c4a2d8948b61d8d534d2a449b8fad27dbe3d9a937d11ed4dd892。"
+  ],
+  "remaining_limits": [
+    "真实可信修订核验接口尚未接入。N1 16 项、N2 17 项阻断，revision 与 candidate 为空。不能证明全设计覆盖、物理脚位映射或工程通过。未访问目标库、未写工程，在线扩展未实测。无全局性能或删码比例结论。"
+  ],
+  "research_basis": [
+    "E06 固定重建样本。借鉴 DocEDA 分层区分原始图元、属性与拓扑。修订准入和文件比对为工程约束，不涉及模型精度实验。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "adapters/jlceda/src/source-closure-input.ts",
+    "adapters/jlceda/src/source-closure-topology-adapter.ts",
+    "adapters/jlceda/test/independent-revision-witness-verifier.test.mjs",
+    "adapters/jlceda/test/scoped-multiunit-source.test.mjs",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    ".runtime/m41-pcb-identity-n1.json",
+    ".runtime/m41-pcb-identity-n2.json",
+    ".runtime/m41-revision-files-npm.log",
+    ".runtime/m41-revision-files-d-npm.log",
+    ".runtime/m41-revision-files-python.log"
+  ],
+  "next_goals": [
+    "取得独立修订来源和同次完整导出。对在线活动页的图元属性与源码逐条比较，区分未报告、空串和 null。缺少私有原件时按合同运行合成测试，不替代实机。"
+  ]
+}
