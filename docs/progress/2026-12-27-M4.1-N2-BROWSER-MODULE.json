@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-BROWSER-MODULE",
+  "date": "2026-12-27",
+  "status": "blocked",
+  "title": "按位号核对在线回执中的模块边界与两侧端点",
+  "scope": "M4.1-N2 候选工具子节点，代码 84166895824b194f5b39769b21ff2bec3301b436。PWAY 使用封存的桌面观测在模拟运行时重放 .eext，离线核对当前页、PCB 和两份 ENET。A1.4 与迁移继续阻断。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "work_completed": [
+    "为单文件 eda-online-check.mjs 新增 --require-page-board-lines --module U1 H2，复用严格回执校验，按位号选择逻辑器件，保留所有观测单元、引脚和同号焊盘位置。同步使用说明与项目内核对 Skill。已有两行私有输入和 Node.js 22 以上环境可只取这一个文件。",
+    "QA 代理编写七项合成测试。代码复核代理发现焊盘未知时单元标记与具名网络的矛盾可能漏报，集成方修正并补充第八项回归。此次 AI review 仅用于发现实现问题，未执行 N3 独立验收。"
+  ],
+  "problems": [
+    "全页摘要仅比较共同身份交集，仅出现在一侧的外部邻居可能改变边界。相同网名、端点数量和脚号不能排除成员替换。",
+    "PCB 焊盘网名未报告时，不能从焊盘比较推断原理图实例的未连接标记与两侧网表是否相符。"
+  ],
+  "solutions": [
+    "选中器件需在四份输入中身份一致，已见单元脚号并集必须与两份导出分别精确相符。按网名比较全部导出成员，单侧出现或成员变化单列冲突。输出两侧排序位置和输入摘要，不输出原始标识或网名。",
+    "原理图未连接标记独立核对原理图 ENET、PCB ENET 与焊盘。保留脚名、库、焊盘缺失与多焊盘差异。双空意图保持 unknown，单端网不计内部网。"
+  ],
+  "validation": [
+    "node adapters/jlceda/bench/replay-online-unit-pins.mjs 使用探针输入 6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07，扩展 0.12.0 d8d8fc391c7a2873ef91db67434d8b113f1150e7b013c0a84d2a7fb30884775e。单文件 57513 字节，SHA-256 fa7b0838df3d71e137da4435dcf9bad6c1410d2df02e960732fe2b3788c33560。开发版与单文件反序选择输出逐字节相同，模块输出 7f0d1757417aa0c8584f26432d78436ac372ead3a05cc80785203243605231b7。",
+    "RA6E2 两侧导出单独计数与回放一致。U1 四单元与 H2 一单元共 69 脚。8 条内部网，32 条边界网，边界内 53 脚、外 83 脚。选区双空、冲突网、单端网、缺焊盘、多焊盘均为 0。全页 35 个逻辑器件共 173 脚，双空 3 脚。原明细和摘要输出 SHA-256 与 N1-LOCAL-MENU 一致。错序、截断及改动网表均拒绝。",
+    "Node v24.18.0 同输入轮换，预热一轮，11 轮含进程启动的中位时间分别为开发版明细 131.71 ms、单文件明细 125.78 ms、摘要 127.53 ms、模块 127.64 ms。模块 15415 字节，全页明细 50052 字节。输出范围不同，未观测到模块模式提速。回放日志 37d4f52fddd479fd5522e48517d0f46dcab2d36fb5e8dec146be9a1d7c2b76f2。",
+    "npm --prefix adapters/jlceda test 1597/1597 通过，日志 7c1a62ff5b66786b1a10c49585fad6a985f747a6ea6845029636959d51ffc29c。开发期间 python -m unittest discover -s tests -v 共 865 项，862 通过，符号链接两项及 ngspice47 一项跳过，日志 7f535429178918269e07ee0e9fe48c76588d7e58f5af8709f33267e0b5e651f7。未改 Python。",
+    "清理并核实 167 个编译文件、4 个打包副产物、2 个 npm 调试日志及 1 个开发中间回放摘要，共 1811011 字节。保留最终回放与测试日志，私有输入未发布。"
+  ],
+  "remaining_limits": [
+    "当前仅有 emitted-only 观察。未建立独立期望单元集、原始实例 Footprint 定位、隐藏网络覆盖、物理脚焊盘映射及共同修订权威。未生成新的不可变候选记录，不关闭 N2 或 N1。未读取目标库、写入 EDA、验证在线真机或执行 DRC。",
+    "PWAY 无法解析 LIMENGPC，未操作该机。没有删码 99%、整体提速 1000 倍或全功能通过的依据。"
+  ],
+  "research_basis": [
+    "E06 参考 DocEDA 对器件、图元、端点与拓扑分层表示。固定输入回放和失败测试是工程证据，未运行模型、评估 AI 准确率或取得人工签核。"
+  ],
+  "next_goals": [
+    "按 N1 来源合同继续查证原始实例封装与修订，按 N2 核对独立期望单元集及不可变派生。缺少证据继续阻断。",
+    "取得可信在线来源回执后再验证真实宿主、云端修订及新会话回读。保留两条宿主路径各自证据。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/browser-module.test.mjs",
+    "distributions/eda-online-check.mjs",
+    "docs/progress/2026-12-27-M4.1-N1-LOCAL-MENU.json",
+    "docs/progress/2026-12-27-M4.1-N1-LAYOUT-META.json",
+    ".runtime/m41-module-verified.json",
+    ".runtime/m41-module-npm.log",
+    ".runtime/m41-module-python.log"
+  ]
+}
