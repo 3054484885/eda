@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "phase_id": "M4.1-N1-BINDING-DECLARATIONS",
+  "status": "blocked",
+  "title": "回放桌面实例的器件库声明，定位 29 项封装差异和 22 个符号的坐标差异",
+  "scope": "M4.1 N1 / A1.4。基线 1f949a00384b541cf75686f905a101953e05cd43，实现 e73f9efa4293a4fdc804f4beafc56d5717231bc8，审查后修订 46ce831c3399e132d33dae32405325ae0df81454。只读复算 RA6E2 两次封存的桌面回执，范围限于选定原理图页和 PCB 关联到网表的单元及两文件内的嵌入库文档。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "work_completed": [
+    "增加 --binding-declarations。先重算来源实例、宿主读数与 ENET 并逐项核对历史记录，再关联同文件 DEVICE META。按文档、行号、字段和文件摘要追溯声明。原始回执和 --paired-run 保持不变。",
+    "38 个原理图单元各查 Symbol、Footprint，35 个 PCB 器件各查 Footprint，共 111 项。109 项可定位同文件声明和模板，其中 80 项与宿主同号，29 项不同。原理图 C1 直接 Device 为空，另 2 项保留未知。",
+    "前一节点 184 项实例关联中有 33 项直接属性未解。其中原理图 23 项封装、8 项符号和 PCB 1 项封装在库中与宿主同号。U1 四个单元和 H2 共缺 5 项直接封装，U1 还缺 4 项直接符号。9 项均有同号库声明，直接来源仍未闭合。",
+    "两文件共用编号的 22 个 DEVICE、13 个 FOOTPRINT 和 22 个 SYMBOL 文档类型、版本值和记录 ID 顺序分别相同。器件与封装解析记录未见差异，全部 22 个符号有数据差异。"
+  ],
+  "problems": [
+    "14 项原理图封装、15 项 PCB 封装中，直接实例、宿主和 ENET 相符，但都不同于 DEVICE META。29 是分侧属性计数，不能按 29 个独立器件解释。",
+    "707 条符号记录均在原理图侧有 yAxisDirection=up，PCB 侧缺该键。直接按同编号同版本判定内容一致会遗漏差异。",
+    "AI 静态审查发现 e73f9ef 对对象、数组形式的异常版本会在实例定位中重复输出原值。"
+  ],
+  "solutions": [
+    "依赖实例直接 Device，分侧按文件索引，不跨文件借值。分别报告声明状态、目标模板状态及三类编号比较。不应用继承、不覆盖直接字段。模式不符时拒绝输出。",
+    "按记录 ID 独立比较类型、删除状态、数据和键是否存在，保留次序和双侧行号。另用原始数据逐项对照，变化的 y 412 项、dotY1 和 dotY2 各 18 项、centerY 11 项、originY 1 项均为相反数。29 个变化的 points 数组共 78 个点，逐点仅将 y 取反即可匹配。仅记样本观察，不自动转换几何。",
+    "在 46ce831 中将版本比较限制为安全整数和最长 256 个 UTF-16 代码单元的有效文本。显式不支持的值输出 null 并标注 unsupported，比较保留 unknown。"
+  ],
+  "validation": [
+    "封存清单 SHA-256 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。历史 ENET 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。输入和原回执范围见 HOST-BINDINGS。",
+    "新命令两份回执各回放两次，同目录标准输出逐字节相同。final SHA-256 2952df7382f849fda26969c1d2520b613557aa8a493ab81a7eea2e1b4fb3a47b，nested 71d293804e847e77f0bb52210c98dd9507fe5956fb9dbab50710a3e2f74acc6c。两份 binding_declarations 全文相同。私有聚合文件 SHA-256 1b7e64a7ecf82ea2ff577fb753ed410bca2fd50a00b228dac60283515f93b4e5。",
+    "移除新字段后与旧命令结果逐项相同。旧命令 final SHA-256 5f5c8ca76edd93a6e1eb2bf76268727733e67d196fee287a6247329c865a9431，nested 4c576375249fb29456c90542a3def32a7fcfbe4831b6f2032b09514cfe0d6b2e，均与历史记录一致。异模式 OpenBattery 回执退出 1，标准输出为空。实跑中文说明中的 PowerShell 汇总步骤。",
+    "适配器 npm test 1529 项通过，151.771 秒，日志 SHA-256 5992624ac6d0fe32119dc863c87f49da3e8947347ee3ea249ffb6c03ec21cdae。单独运行 paired-netlists.test.mjs 33 项通过，覆盖重复、删除、错类型、跨文件、摘要错配、版本缺失、重排和输入不变性。 修订后重跑 npm test 1529 项通过，149.658 秒，日志 SHA-256 ac21326b85672e1b4109e76694c51c3e03ebb62560647fb455bf8ee61750464e，单独重测 33 项通过。",
+    "python -m unittest discover -s tests -v 共 857 项，854 通过、符号链接 2 项及缺少 ngspice47 1 项跳过，323.953 秒。日志 SHA-256 f4df142ab211e41faed06da3a64fde57857dc9b54d50e0dd541f81cc0b6dd297。Python 未改，与适配器开发并行。",
+    "AI 数据审计独立检查原始样本与 707 条符号差异，QA 编写故障用例，代码审查针对 e73f9ef，未操作 EDA。主代理修订后两份新命令各回放两次、旧命令各一次并重测拒绝对照，结果与修订前一致。",
+    "清理前逐项核对路径、文件类型、时间、跟踪状态、扩展副本摘要和调试日志来源。两轮各删除 161 个生成的 JS/CJS、4 个临时打包产物及 2 个 npm 调试日志，分别为 1752209 和 1752392 字节，共清理 334 个文件、3504601 字节，所选文件复查剩余 0。保留私有原件和验证证据。"
+  ],
+  "remaining_limits": [
+    "没有覆盖整个工程、外壳和票据一致性、共同修订、权威脚焊盘映射、库身份、实例继承或几何等价证明。A1 继续阻断。未访问目标库或写入设计，未运行 DRC 或取得人工签核。",
+    "PWAY 仍无法解析 LIMENGPC 主机名。本轮未在浏览器和 LIMENGPC 运行。只查结果可从 GitHub 读取本报告，完整回放仍需私有封存输入。未证明删减 99% 代码、整体提速 1000 倍或全功能无回归。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 将来源位置与器件关联分层表示。用两次封存回放和异模式反例检验声明来源，未运行设计模型、复现论文或测量 AI 准确率。"
+  ],
+  "next_goals": [
+    "核对 U1 与 H2 的实例继承规则及独立修订、全页覆盖、物理引脚映射证据。真实在线回执另行核对，保留桌面和浏览器各自来源。更新 N2/N3 时重新绑定实现与输入，未达到准入条件前不进入目标库。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/src/native-e5-coverage-cli.ts",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/paired-netlists.ts",
+    "adapters/jlceda/test/paired-netlists.test.mjs",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.json",
+    ".runtime/m41-livebind-final/coordinator-result.json",
+    ".runtime/m41-livebind-nested/coordinator-result.json",
+    ".runtime/m41-meta-replay.json",
+    ".runtime/m41-meta-python.log",
+    ".runtime/m41-meta-npm.log",
+    ".runtime/m41-meta-reviewed-npm.log"
+  ]
+}
