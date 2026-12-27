@@ -136,6 +136,8 @@ function invalidIdentity(closure: Json, projection: ScopedTopologyCandidateInput
   const mismatch = {code: 'logical-primitive-mismatch', message: 'Logical component primitive membership is unresolved or inconsistent'};
   const remaining = new Map<string, Json>(closure.primitives.map((p: Json) => [p.primitive_id, p]));
   const selected = new Map(projection.components.filter(c => c.selected).map(c => [c.primitive_id, c]));
+  const missingFootprints = new Set(closure.blockers.filter((b:Json)=>b?.code==='primitive-footprint-locator-missing')
+    .map((b:Json)=>b.primitive_id));
   const links = (Array.isArray(closure.relations) ? closure.relations : []).filter((r:Json)=>r?.kind==='device-symbol');
   const seen = new Set<string>();
   for (const row of logical) {
@@ -166,6 +168,19 @@ function invalidIdentity(closure: Json, projection: ScopedTopologyCandidateInput
         symbol.locators?.length === 0 && unit.symbol?.state === 'missing' && primitive.state === 'unresolved';
       if (!matches(primitive.identity.device, unit.device) || !matches(primitive.identity.unique_id, unit.unique_id) ||
           !matches(primitive.designator, unit.designator) || !(matches(symbol, unit.symbol) || missingSymbol)) return mismatch;
+      // A DEVICE declaration cannot replace a direct page ATTR or inline instance attribute.
+      const fp = primitive.identity.footprint, direct = unit.footprint;
+      const attr = fp?.locators?.[0]?.source;
+      const missing = closure.status === 'blocked' && missingFootprints.has(id) && primitive.state === 'unresolved' &&
+        fp?.state === 'missing' && fp.value === null && same(fp.locators, []) &&
+        direct?.state === 'missing' && direct.value === null && same(direct.claims, []);
+      const observed = !missingFootprints.has(id) && matches(fp, direct) && Array.isArray(fp.locators) &&
+        fp.locators[0].value === fp.value && attr.document_type === 'SCH_PAGE' &&
+        attr.document_uuid === locator.document_uuid && attr.sha256 === locator.sha256 && attr.path === locator.path &&
+        ((attr.field === '/value' && attr.atom_id !== id) ||
+         (attr.field === '/attrs/Footprint' && attr.atom_id === id && attr.line === locator.line));
+      if (!missing && !observed)
+        return {code:'source-footprint-mismatch',message:'Direct footprint claim or missing-instance evidence differs from the source projection'};
       if (template || 'pin_basis' in primitive || 'device_symbol' in primitive || 'source_part' in primitive) {
         if (!template || primitive.pin_basis !== 'device-symbol-part' ||
             !sourceLocator(primitive.device_symbol?.source) || !same(primitive.device_symbol, unit.device_symbol) ||

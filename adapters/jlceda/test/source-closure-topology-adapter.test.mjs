@@ -24,6 +24,8 @@ function directUnit(unit) {
   const bind=(value,atom_id,source=unit.source)=>({state:'explicit',value,claims:[{value,source:{...source,atom_id,field:'/value'}}]});
   unit.device=bind('dev','device');
   unit.symbol=bind('sym','symbol');
+  unit.footprint=bind('fp-'+unit.primitive_id,'footprint-'+unit.primitive_id);
+  unit.footprint_state='matching-declaration-only';
   unit.unique_id=bind(unit.unique_id.value,'uid');
   unit.designator=bind(unit.designator.value,'designator');
   for(const p of unit.pins){
@@ -49,14 +51,14 @@ function closure(overrides = {}) {
     primitive_id: primitive, part_id:primitive, designator:{value:index?'H2':'U1'},
     logical_component_id: `logical:${index ? 'h2' : 'u1'}`,
     source_locator: {path: 'sch/P1.esch2', sha256: sourceSha, document_uuid: page, document_type: 'SCH_PAGE', atom_id: primitive, line: index + 1},
-    identity: {unique_id: {state: 'observed', value: index ? 'h2' : 'u1'}, footprint: {state: 'observed', value: `fp-${primitive}`}},
+    identity: {},
     pins: [{net: null, intentional_nc: 'unknown'}],
   }));
   const ref=claim=>({state:'observed',value:claim.value,locators:structuredClone(claim.claims)});
   for(const [i,unit] of projection().components.entries()){
     const p=primitives[i];
     p.designator=ref(unit.designator);
-    Object.assign(p.identity,{unique_id:ref(unit.unique_id),device:ref(unit.device),symbol:ref(unit.symbol)});
+    Object.assign(p.identity,{unique_id:ref(unit.unique_id),device:ref(unit.device),symbol:ref(unit.symbol),footprint:ref(unit.footprint)});
     p.pins=unit.pins.map(pin=>({state:'observed',net:null,intentional_nc:'unknown',pin_id:pin.source.atom_id,
       source_locator:pin.source,number:ref(pin.number),name:ref(pin.name)}));
   }
@@ -209,6 +211,30 @@ test('PCB footprint locator is not mapped as a source footprint locator', () => 
   assert.equal(result.state, 'blocked');
   assert.equal(result.reason_code, 'source-closure-validation-failed');
   assert.match(result.blockers[0].message, /PCB footprint/);
+});
+
+test('direct footprints require the projected page attribute even after a new closure digest', () => {
+  for (const mutate of [
+    f=>f.value='other', f=>f.locators=[], f=>f.locators[0].source.line++,
+    f=>f.locators[0].source.atom_id='another', f=>f.locators.push(f.locators[0]),
+    (f,u)=>{u.footprint.claims[0].value=f.locators[0].value='another';},
+    (f,u)=>{u.footprint.claims[0].source=f.locators[0].source={...u.source,document_type:'DEVICE',atom_id:'META',field:'/attributes/Footprint'};},
+    (f,u)=>{u.footprint.claims[0].source.document_uuid=f.locators[0].source.document_uuid='foreign';},
+    (f,u)=>{u.footprint.claims[0].source.field=f.locators[0].source.field='/attrs/Footprint';},
+    (_,u)=>delete u.footprint,
+  ]) {
+    const n=closure(), c=context();
+    mutate(n.primitives[0].identity.footprint,c.projection.components[0]);
+    const result=compileScopedTopologyCandidateFromClosure(redigest(n),c);
+    assert.equal(result.reason_code,'source-footprint-mismatch',String(mutate));
+    assert.equal(result.candidate,null);
+    assert.equal(result.topology,null);
+    assert.equal(result.observation,null);
+  }
+  const n=closure(), c=context(), u=c.projection.components[0];
+  u.footprint.claims[0].source={...u.source,field:'/attrs/Footprint'};
+  n.primitives[0].identity.footprint.locators=structuredClone(u.footprint.claims);
+  assert.equal(compileScopedTopologyCandidateFromClosure(redigest(n),c).reason_code,'candidate-gate-blocked');
 });
 
 test('duplicate primitive and unresolved logical identities are blocked before derive', () => {
@@ -364,6 +390,9 @@ function templateContext() {
     n.relations=[{kind:'device-symbol',from_id:'dev',to_id:'sym',state:'observed',source_locator:unit.device_symbol.source}];
     unit.device=bind('dev',unit.source);
     unit.symbol={state:'missing',value:null,claims:[]};
+    unit.footprint={state:'missing',value:null,claims:[]};
+    unit.footprint_state='unknown';
+    n.blockers.push({code:'primitive-footprint-locator-missing',primitive_id:unit.primitive_id});
     unit.unique_id=bind('u1',unit.source);
     unit.designator=bind('U1',unit.source);
     const pin=unit.pins[0];
@@ -372,7 +401,8 @@ function templateContext() {
     pin.name=bind(pin.name.value,loc('name'));
     n.primitives.push(structuredClone({...primitive,primitive_id:unit.primitive_id,part_id:unit.part_id,
       source_locator:unit.source,designator:ref(unit.designator),state:'unresolved',
-      identity:{...primitive.identity,unique_id:ref(unit.unique_id),device:ref(unit.device),symbol:{state:'missing',value:null,locators:[]}},
+      identity:{...primitive.identity,unique_id:ref(unit.unique_id),device:ref(unit.device),symbol:{state:'missing',value:null,locators:[]},
+        footprint:{state:'missing',value:null,locators:[]}},
       pin_basis:'device-symbol-part',device_symbol:unit.device_symbol,source_part:unit.source_part,
       pins:[{state:'observed',net:null,intentional_nc:'unknown',pin_id:pin.source.atom_id,
         source_locator:pin.source,number:ref(pin.number),name:ref(pin.name)}]}));
@@ -380,11 +410,29 @@ function templateContext() {
   return {n,c};
 }
 
+test('a missing direct footprint is only replayable as a per-unit blocked observation',()=>{
+  const {n,c}=templateContext();
+  assert.ok(compileScopedTopologyCandidateFromClosure(redigest(n),c).observation);
+  for (const mutate of [
+    p=>p.identity.footprint.value='device-fp', p=>p.identity.footprint.locators=[{source:p.source_locator}],
+    (p,input)=>input.blockers=input.blockers.filter(b=>b.primitive_id!==p.primitive_id),
+    (p,input)=>p.identity.footprint=input.primitives[0].identity.footprint,
+    (_,input)=>input.status='candidate',
+  ]) {
+    const input=structuredClone(n);
+    mutate(input.primitives[2],input);
+    const result=compileScopedTopologyCandidateFromClosure(redigest(input),c);
+    assert.equal(result.reason_code,'source-footprint-mismatch',String(mutate));
+    assert.equal(result.observation,null);
+    assert.equal(result.candidate,null);
+  }
+});
+
 test('rehashed template claim must retain the device, part and every pin attribute',()=>{
   const {n,c}=templateContext();
   assert.ok(compileScopedTopologyCandidateFromClosure(redigest(n),c).observation);
   for(const mutate of [
-    (_,input)=>input.relations.pop(),p=>delete p.pin_basis, p=>p.device_symbol.source.line++, p=>p.device_symbol.value='other',
+    p=>p.state='observed',(_,input)=>input.relations.pop(),p=>delete p.pin_basis, p=>p.device_symbol.source.line++, p=>p.device_symbol.value='other',
     p=>p.source_part.atom_id='a2', p=>p.identity.device.locators[0].source.line++,
     p=>p.identity.symbol.value='sym', p=>p.pins.pop(), p=>p.pins.push(p.pins[0]),
     p=>p.pins[0].name.locators[0].source.line++, p=>p.pins[0].number.locators=[],

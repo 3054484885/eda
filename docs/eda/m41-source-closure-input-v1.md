@@ -181,6 +181,8 @@ if ($LASTEXITCODE) { throw '回放失败或与冻结记录不同' }
 
 ### N2 联合核对单元引脚与网络边界
 
+N2 逐单元对照原理图投影的直接 Footprint。声明值、来源路径、页、文件摘要和定位必须一致。独立 ATTR 使用 `/value`，内嵌属性使用同一图元同一行的 `/attrs/Footprint`。双方都明确缺失时，仅允许带有该单元缺失阻断且实例未解决的 blocked 观察。若出现 `source-footprint-mismatch`，停止派生并回查原件。禁止从 DEVICE 声明、PCB、通道标识或导出属性补写。
+
 在持有原始捕获的 D 盘开发树中用无配置 PowerShell 运行。仅从 GitHub 取回源码时可执行前三行合成测试。后续两项需要私有原件及原始路径绑定，缺失时停止，不改写历史回执。不要将标准输出中的工程数据上传。
 
 ```powershell
