@@ -7,8 +7,8 @@ import {runInNewContext} from 'node:vm';
 import {fileURLToPath} from 'node:url';
 
 const root=new URL('../../../',import.meta.url);
-const withReference=process.argv[2]==='--reference';
-assert.equal(process.argv.length,withReference?3:2);
+const withReference=process.argv[2]==='--reference',scopeOnly=process.argv[2]==='--board-scope';
+assert.equal(process.argv.length,withReference||scopeOnly?3:2);
 function frozen(file,sha256){
   const data=readFileSync(new URL(file,root));
   assert.equal(createHash('sha256').update(data).digest('hex'),sha256);
@@ -52,34 +52,43 @@ const items=pads.components.map(u=>{
     getState_PrimitiveType:()=>'ComponentPad',getState_ParentComponentPrimitiveId:()=>u.id,
     getState_PrimitiveId:()=>p.id,getState_PadNumber:()=>p.number,getState_Net:()=>p.net}))};
 });
-function simulatedTab(board,joint=false){
+function simulatedTab(board,joint=false,project=tree,current=pcb){
   const lines=[];
-  const eda={sys_Environment:{isClient:()=>false},dmt_Project:{getCurrentProjectInfo:()=>tree},
+  let partsRead=0,netsRead=0;
+  const eda={sys_Environment:{isClient:()=>false},dmt_Project:{getCurrentProjectInfo:()=>project},
     dmt_SelectControl:{getCurrentDocumentInfo:()=>({parentProjectUuid,documentType:board?3:1,
-      uuid:board?pcb.uuid:page,tabId:board?pads.tab_id:sch.tab_id})},
-    dmt_Pcb:{getCurrentPcbInfo:()=>pcb},sys_Dialog:{showInformationMessage:s=>lines.push(s)},
+      uuid:board?current.uuid:page,tabId:board?(current===pcb?pads.tab_id:current.uuid):sch.tab_id})},
+    dmt_Pcb:{getCurrentPcbInfo:()=>current},sys_Dialog:{showInformationMessage:s=>lines.push(s)},
     sys_FileManager:{getDocumentSource:()=>pageSource},
-    sch_PrimitiveComponent:{getAll:()=>units},pcb_PrimitiveComponent:{getAll:()=>items},
-    sch_Netlist:{getNetlist:()=>sch.raw_enet},pcb_Net:{getNetlist:()=>pair.pcb_raw}};
+    sch_PrimitiveComponent:{getAll:()=>units},pcb_PrimitiveComponent:{getAll:()=>{partsRead++;return items;}},
+    sch_Netlist:{getNetlist:()=>sch.raw_enet},pcb_Net:{getNetlist:()=>{netsRead++;return pair.pcb_raw;}}};
   const globals={eda,crypto:webcrypto,setTimeout,clearTimeout,performance,Blob,ArrayBuffer};
   runInNewContext(code,globals);
   const api=globals.edaEsbuildExportName;
-  if(joint)return async()=>{
+  if(joint)return async(expected)=>{
     board=false;
+    partsRead=netsRead=0;
     const start=performance.now();
     const staged=await api.probeOnlineStagePage();
     board=true;
     const result=await api.probeOnlineCompareBoard();
     const elapsed=performance.now()-start;
     assert.equal(staged.state,'page-staged');
-    assert.equal(result.state,'candidate-checked',result.reason);
     assert.equal(lines.length,2);
     const {提示,...summary}=JSON.parse(lines[1]);
-    assert.deepEqual(summary,brief);
+    if(expected===null){
+      assert.deepEqual([result.state,result.reason,summary.state,summary.reason],
+        ['incomplete','identity-conflict','incomplete','identity-conflict']);
+      assert.deepEqual([partsRead,netsRead],[0,0]);
+    }else{
+      assert.equal(result.state,'candidate-checked',result.reason);
+      assert.deepEqual([partsRead,netsRead],[2,2]);
+      assert.deepEqual(summary,expected);
+    }
     const line=lines.splice(0).join('\n');
-    assert.ok(![parentProjectUuid,uuid,page,pcb.uuid].some(id=>line.includes(id)));
+    assert.ok(![parentProjectUuid,uuid,page,current.uuid].some(id=>line.includes(id)));
     assert.ok(!/"(?:enet|receipt|items|pins|unique_id|designator|primitive_id|project_id|library_uuid|net)"\s*:/u.test(line));
-    return {line,elapsed};
+    return {line,elapsed,partsRead,netsRead};
   };
   const privateMenu=board?api.probeOnlinePrivateBoard:api.probeOnlinePrivatePage;
   const localMenu=board?api.probeOnlineCheckBoard:api.probeOnlineCheckPage;
@@ -109,15 +118,59 @@ function simulatedTab(board,joint=false){
     return {line,elapsed};
   };
 }
+const portable=fileURLToPath(new URL('distributions/eda-online-check.mjs',root));
+const standard=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
+const check=(a,b,cli=standard,...args)=>spawnSync(process.execPath,[cli,'--require-page-board-lines',...args],
+  {input:a+'\n'+b,encoding:'utf8',windowsHide:true});
+async function replayScope(){
+  // Hold all PCB2 content constant, including both ENETs. Only the observed tree and tab vary.
+  const manifest_sha256='a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a';
+  const {profile}=JSON.parse(frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/RA6E2.eprj3',manifest_sha256));
+  const portable_sha256='f1ac6ba7dd5af418747605956e66c5c932ce6d947613e180c73b1d15613d5aff';
+  frozen('distributions/eda-online-check.mjs',portable_sha256);
+  const pcbs=Object.values(profile.pcbs).map(p=>({...pcb,uuid:p.uuid,title:p.title,
+    parentBoardName:p.board?profile.boards[p.board].title:''}));
+  assert.deepEqual(pcbs.filter(p=>!p.parentBoardName).map(p=>p.title).sort(),['PCB1','PCB1_1']);
+  assert.deepEqual(pcbs.filter(p=>p.parentBoardName).map(p=>p.title).sort(),['PCB2','PCB3']);
+  const data=Object.values(profile.boards).map(b=>{
+    const schs=Object.values(profile.schematics).filter(s=>s.board===b.uuid);
+    const boards=pcbs.filter(p=>p.parentBoardName===b.title);
+    assert.deepEqual([schs.length,boards.length],[1,1]);
+    const id=schs[0].uuid;
+    const pages=Object.values(profile.sheets).filter(t=>t.schematic_uuid===id)
+      .map(t=>({itemType:'Schematic Page',uuid:t.uuid,parentSchematicUuid:id}));
+    return {itemType:'Board',name:b.title,parentProjectUuid,uuid:b.uuid,pcb:boards[0],
+      schematic:{...schematic,uuid:id,parentBoardName:b.title,page:pages}};
+  });
+  const project={...tree,data:[...data,...pcbs.filter(p=>!p.parentBoardName)]};
+  const a=(await simulatedTab(false,false,project)(false)).line;
+  const cases=[];
+  for(const current of pcbs){
+    const b=(await simulatedTab(true,false,project,current)(false)).line;
+    const ok=current.title==='PCB2';
+    assert.equal(current.uuid===pcb.uuid,ok);
+    const out=check(a,b,portable,'--summary');
+    if(ok){
+      assert.equal(out.status,0);
+      const report=JSON.parse(out.stdout);
+      assert.deepEqual([report.state,report.matched_components,report.matched_pins,report.engineering_verified],
+        ['candidate-checked',35,173,false]);
+    }else assert.deepEqual([out.status,out.stdout,JSON.parse(out.stderr)],[1,'',{state:'rejected',engineering_verified:false}]);
+    const {partsRead,netsRead}=await simulatedTab(false,true,project,current)(ok?JSON.parse(out.stdout):null);
+    cases.push({pcb:current.title,scope:ok?'same-board':current.parentBoardName?'other-board':'unassigned',
+      cli_exit:out.status,joint_pcb_component_reads:partsRead,joint_pcb_netlist_reads:netsRead});
+  }
+  console.log(JSON.stringify({kind:'m41-board-scope-replay',schema_version:1,manifest_sha256,source_sha256,probe_sha256,
+    extension_sha256,portable_sha256,cases,simulated_tree:true,fixed_pcb_content:'PCB2',
+    online_host_tested:false,engineering_verified:false}));
+}
+if(scopeOnly)await replayScope();
+else{
 const pageTab=simulatedTab(false),pcbTab=simulatedTab(true);
 const left=(await pageTab(false)).line,right=(await pcbTab(false)).line;
 const observed=JSON.parse(left).receipt.items.map(item=>item.component);
 assert.deepEqual(observed.filter(c=>c.designator==='U1').map(c=>c.pins.length).sort((a,b)=>a-b),[4,4,12,29]);
 assert.equal(observed.flatMap(c=>c.pins).filter(p=>p.no_connected===true).length,3);
-const portable=fileURLToPath(new URL('distributions/eda-online-check.mjs',root));
-const standard=fileURLToPath(new URL('../build/browser-pins-cli.js',import.meta.url));
-const check=(a,b,cli=standard,...args)=>spawnSync(process.execPath,[cli,'--require-page-board-lines',...args],
-  {input:a+'\n'+b,encoding:'utf8',windowsHide:true});
 const result=check(left,right);
 assert.equal(result.status,0);
 const r=JSON.parse(result.stdout);
@@ -293,7 +346,7 @@ const menu_ms={};
 for(let i=0;i<12;i++){
   for(let j=0;j<menus.length;j++){
     const [key,tab,expected,raw]=menus[(i+j)%menus.length];
-    const {line,elapsed}=await tab(key==='source'?'source':!!expected);
+    const {line,elapsed}=await tab(key==='joint'?brief:key==='source'?'source':!!expected);
     if(expected){
       const data=JSON.parse(line);
       assert.equal(data.source_sha256,expected.sha256);
@@ -326,3 +379,4 @@ console.log(JSON.stringify({schema_version:1,kind:'m41-offline-browser-simulatio
   common_revision:r.common_revision,line_bytes:[Buffer.byteLength(left),Buffer.byteLength(right)],
   cli_sha256:createHash('sha256').update(result.stdout).digest('hex'),matched:r.matched.length,units:matched.length,
   matching_pin_names:names,marked:3,double_pad_numbers:2,pads:pins.flatMap(p=>p.pad_indices).length,membership:r.membership,rejected_cases:3}));
+}

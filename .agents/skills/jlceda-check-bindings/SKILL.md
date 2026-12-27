@@ -32,6 +32,8 @@ metadata:
 
 ## 跨图页与 PCB
 
+先按工程树核对原理图页和 PCB 的父板。位号、通道、封装及焊盘网络全相同也可能跨板。封装声明有差异时，只查看「工具 → 封装管理器 → 当前封装」，不要点更新。具备封存输入和同版发行文件时，在 D 盘加载项目环境后运行 `node adapters/jlceda/bench/replay-online-unit-pins.mjs --board-scope`。该命令固定 PCB2 内容模拟切板。缺少封存输入时在 GitHub 查询 `M4.1-N1-BOARD-SCOPE`。
+
 在已获准的在线测试工程使用 0.15.0 时，可按[两步核对](../../../adapters/jlceda/eext-online-probe/README.md#两步核对原理图与-pcb)先暂存原理图，再在同一扩展实例内切到对应 PCB，120 秒内完成。只处理 `candidate-checked` 且 `kind=page-board-summary`、`enets_checked=true`、`board_link=matching-observations` 的摘要。失败时停止，不拼接单侧结果，不自动显示原文。缺少实测时查询 M4.1-N1-JOINT-MENU，仅引用模拟范围。
 
 异机已有两行原始输入时优先按[单文件核对](../../../adapters/jlceda/eext-online-probe/README.md#单文件核对)校验发行文件，运行 `--require-page-board-lines --summary`。核对 kind 为 page-board-summary 及下面的准入字段。先报单侧缺件和未知，再报已匹配范围、重复焊盘和网表差异。需要定位时对同一输入执行完整严格核对。摘要不含下标，不能据此认定对应实例或直接来源已闭合。没有私有输入时可查 M4.1-N1-PORTABLE-CHECK。
