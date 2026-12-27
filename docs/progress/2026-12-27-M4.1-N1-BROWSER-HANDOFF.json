@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-27",
+  "phase_id": "M4.1-N1-BROWSER-HANDOFF",
+  "status": "blocked",
+  "title": "在线只读扩展 0.11.0 将同次网表原文与回执交给本地严格核对",
+  "scope": "M4.1 N1 / A1.4 浏览器独立适配，基线 2de5b9b3951e2e2f2bc79c6f036cb0250930ace6，实现 8bb0159c734a629fef4d49fc61e3ed942feb26a2。本轮验证范围为分发包、模拟宿主、桌面样本投影及本地 CLI。A1.4 继续阻断。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "work_completed": [
+    "新增原理图和 PCB 两个明确显示私有原文的菜单。原八个菜单不显示 ENET 全文。单份在线包 9217 字节，SHA-256 e714a8376567e945f84a80fac1b27f8c4551b693c35c76c382fe113adb2d00c2。更新项目 Skill 和 LIMENGPC 固定提交取用步骤。",
+    "CLI 增加 --require-page-board-lines，按原理图、PCB 顺序接收两行输入，复用同版、项目、图页归属、原始字节与摘要验证和联合差异报告。保留 0.10.0 的嵌套 Device 读法。"
+  ],
+  "problems": [
+    "摘要菜单未提供同一次网表读取的原文，另行导出可能改变字节。手工拼接和格式化会破坏原文与摘要的对应关系。",
+    "官方消息接口没有承诺长文本复制完整性。浏览器下载位置不可由扩展保证为 D 盘。本会话无法连接本机浏览器，PWAY 无法解析 LIMENGPC。"
+  ],
+  "solutions": [
+    "仅显式选择时，在原有双采样和上下文检查后用对话框显示单行 receipt 与 enet。无显示接口时提前停止。转义后超过 1 MiB 整份拒绝。扩展不主动写盘、联网或访问剪贴板，CLI 不输出私有原文。",
+    "保留 BOM、换行与转义字符。严格 JSON 检查拒绝重复键、错序、截断、额外字段和混版。只有获准处理网表且能完整复制时才使用此入口，不能用手工修订或降级掩盖失败。"
+  ],
+  "validation": [
+    "团队分工覆盖宿主 API 只读审查、扩展失败路径和联合输入反例。初次两组定向测试 62 项通过。增加显示能力预检和单行长度、孤立回车反例后，npm test 1542 项全部通过，140.919 秒，日志 SHA-256 5593a6801d823c2780a41ad7d37bd0775f483239d37ed192a7410f6dce9aa366。",
+    "python -m unittest discover -s tests -v 与开发并行运行，857 项中跳过 3 项，两项符号链接权限和一项缺真实 ngspice47，零失败，309.080 秒。日志 SHA-256 5d72ae7b2e9fd82b0ef318a1f9b1292b8f18b575aea69d6ce87ef9e7a89f72aa。未修改 Python 实现。",
+    "桌面 4.1.128 封存输入 SHA-256 2cf6c02b927f8a9e4600be4c3792145878f2d792a18b7b53a430c45e97cf012d。原理图 ENET d9df98c291e9b9bad524817a29e525e793bf1c6a45a3bbb57b71281b9bd32370，PCB ENET 91cfaed555ef1688d1242e788aa7ba7618fd6547ae221cc789fa3a914b543c0b。在 Node VM 运行分发包，用封存器件关联及 35 件 175 焊盘模拟 PCB，用 34 个单单元器件及按 ENET 构造的 124 脚模拟图页。树为模拟数据，未模拟 U1 四个单元。首次模拟缺少 getter 被拒，补齐模拟接口并保留未知值后用原包重跑。",
+    "两侧显示串分别为 167388 和 130885 字节。新旧严格入口结果深比较相同，34 件匹配，1 件仅 PCB 侧，脚数据不构成独立证据。截断、反序、原文加空格均拒绝。回放摘要 SHA-256 11309e7069090cc05c0b03520563225b20d10e4bf922415b110784702b54882d。",
+    "Node v24.18.0 本机命令各预热一次，交替 11 对独立子进程，输出逐次一致。原联合输入 298281 字节，中位 134.765 ms。两行输入 298277 字节，中位 134.556 ms。差异约 0.16%，无显著提速结论，未测人工交接或在线耗时。计时摘要 SHA-256 99294ac64c9729f4c6e62e35a35b9e7e2c6e9d1b643dc73e7c0fb069431db9e4。",
+    "清理本轮 161 个 JS/CJS、4 个打包副本及 2 个 npm 调试日志，共 167 个文件 1759452 字节，逐项复查剩余 0。保留运行器、原始证据与测试日志。"
+  ],
+  "remaining_limits": [
+    "真实在线安装、权限、复制完整性、云端修订和新会话复查未验证。LIMENGPC 未部署。未验证 99% 删码、1000 倍加速或所有功能无回归。",
+    "N1 的来源定位、设计范围覆盖、厂商物理针序及共同修订仍有缺口。未访问目标库、写入设计、运行 DRC 或获得人工工程签核。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的分层思路，分开实例观察、网表原文与复核结果。交接格式属于工程决定，未使用推理模型或复现论文结果。"
+  ],
+  "next_goals": [
+    "在获准的真实在线工程验证两侧接口、消息完整性和独立新会话。桌面继续核对 U1、H2 的来源映射、实例属性与跨文件修订，不以在线候选替代 N1 至 N3。"
+  ],
+  "evidence_refs": [
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/eext-online-probe/extension.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/src/browser-pins.ts",
+    "adapters/jlceda/test/browser-page-board.test.mjs",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-27-M4.1-N1-PAD-PLACEMENT.json",
+    ".runtime/m41-placement-live/pcb-reader/probe-result.json",
+    ".runtime/m41-web11-focus.log",
+    ".runtime/m41-web11-npm.log",
+    ".runtime/m41-web11-python.log",
+    ".runtime/m41-web11-replay.json",
+    ".runtime/m41-web11-timing.json"
+  ]
+}
