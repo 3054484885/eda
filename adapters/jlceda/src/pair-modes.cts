@@ -4,6 +4,7 @@ export const pairModes=[
   {key:'file',flag:'--sealed-netlist-file',mode:'netlist-file-readonly',kind:'sealed-netlist-file-result',state:'netlist-file-candidate'},
   {key:'pins',flag:'--sealed-instance-pins',mode:'instance-pins-readonly',kind:'sealed-instance-pins-result',state:'instance-pins-candidate'},
   {key:'census',flag:'--sealed-census',mode:'census-readonly',kind:'sealed-census-result',state:'census-candidate'},
+  {key:'bindings',flag:'--sealed-bindings',mode:'source-bindings-readonly',kind:'sealed-bindings-result',state:'source-bindings-observed'},
 ] as const;
 export type PairMode=false|typeof pairModes[number]['key'];
 export const pairSpec=(key?:PairMode)=>pairModes.find(m=>m.key===key);

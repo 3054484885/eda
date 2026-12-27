@@ -75,7 +75,8 @@ export async function capturePcbPadNets(eda:any, expected:PadScope, validate=val
 
 /** Fixed renderer sequence, serialized without module bindings. The two reads are sequential. */
 export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./owned-page-read.cjs').OwnedPageRequest,
-    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false) {
+    read:typeof import('./owned-page-read.cjs').readOwnedPage,netlistFile=false,instancePins=false,census=false,bindings=false) {
+  if(bindings&&(census||netlistFile||instancePins))throw Error('Separate bindings required');
   if(census&&(netlistFile||instancePins))throw Error('Separate census required');
   if(instancePins&&netlistFile)throw Error('Separate instance and file observations required');
   if(page.project_uuid!==pads.project_uuid || !page.board_uuid || !page.schematic_uuid || !page.page_uuid ||
@@ -100,14 +101,60 @@ export async function captureNetlistPair(eda:any,pads:PadRead,page:import('./own
       pages:copy(await eda.dmt_Schematic.getAllSchematicPagesInfo()),
       pcbs:copy(await eda.dmt_Pcb.getAllPcbsInfo())};
   };
+  const readRefs=async(sch:boolean)=>{
+    const parts=sch?await eda.sch_PrimitiveComponent.getAll('part',false):await eda.pcb_PrimitiveComponent.getAll();
+    if(!Array.isArray(parts)||!parts.length||parts.length>512)throw Error('Invalid binding inventory');
+    const seen=new Set<string>();
+    const field=(v:unknown)=>{
+      if(typeof v!=='string'||!v.trim()||v.length>128||/[\p{Cc}\p{Cs}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(v))
+        throw Error('Invalid binding field: '+(typeof v==='string'?'length '+v.length:typeof v));
+      return v;
+    };
+    const ref=(v:any,pcbDevice=false)=>{
+      if(v===undefined)return null;
+      if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid binding reference');
+      const {libraryUuid,uuid}=v;
+      // Desktop can return a descriptor inside uuid. Keep that path distinct from a string ID.
+      const nested=uuid&&typeof uuid==='object'&&!Array.isArray(uuid);
+      if(nested&&(!pcbDevice||!Object.hasOwn(uuid,'uuid')))throw Error('Invalid nested binding');
+      return {library_uuid:field(libraryUuid),uuid:nested?{uuid:field(uuid.uuid)}:field(uuid)};
+    };
+    return Array.from(parts,c=>{
+      const primitive_id=field(c.getState_PrimitiveId());
+      if(seen.has(primitive_id)||(sch?c.getState_ComponentType()!=='part':c.getState_PrimitiveType()!=='Component'))
+        throw Error('Invalid or duplicate binding primitive');
+      seen.add(primitive_id);
+      return {primitive_id,unique_id:field(c.getState_UniqueId()),designator:field(c.getState_Designator()),
+        device:ref(c.getState_Component(),!sch),footprint:ref(c.getState_Footprint()),...(sch?{symbol:ref(c.getState_Symbol())}:{})};
+    }).sort((a,b)=>a.primitive_id<b.primitive_id?-1:1);
+  };
   await check();
+  const pcb=bindings?await readRefs(false):undefined;
+  if(pcb)await check();
   const before=census?await sample():undefined;
   if(census)await check();
   const pcb_raw=await eda.pcb_Net.getNetlist('JLCEDA');
   await check();
   if(typeof pcb_raw!=='string'||!pcb_raw.trim()||pcb_raw.length>1048576||
       new TextEncoder().encode(pcb_raw).byteLength>1048576) throw Error('PCB netlist missing or over budget');
+  if(pcb){
+    if(JSON.stringify(pcb)!==JSON.stringify(await readRefs(false)))throw Error('PCB bindings changed');
+    await check();
+  }
   const schematic=await read(eda,page,census?{scopeControl:true,census:true}:instancePins?{scopeControl:true,instancePins:true}:netlistFile?{scopeControl:true,netlistFile:true}:{scopeControl:true});
+  if(pcb){
+    const checkPage=async()=>{
+      const doc=await eda.dmt_SelectControl.getCurrentDocumentInfo();
+      if(doc?.documentType!==1||doc.uuid!==page.page_uuid||doc.parentProjectUuid!==page.project_uuid||
+         !('tab_id' in schematic)||!schematic.tab_id||doc.tabId!==schematic.tab_id)throw Error('Binding page changed');
+    };
+    await checkPage();
+    const rows=await readRefs(true);
+    await checkPage();
+    if(JSON.stringify(rows)!==JSON.stringify(await readRefs(true)))throw Error('Schematic bindings changed');
+    await checkPage();
+    return {pcb_raw,schematic,bindings:{pcb,schematic:rows}};
+  }
   if(!census)return {pcb_raw,schematic};
   const after=await sample(),doc=await eda.dmt_SelectControl.getCurrentDocumentInfo();
   if(doc?.documentType!==1||doc.uuid!==page.page_uuid||doc.parentProjectUuid!==page.project_uuid||

@@ -28,7 +28,7 @@ import {validateOwnedE5CoordinatorRequest,verifyE5CoordinatorProjectFiles} from 
 import {selectPage} from './scoped-page-preflight.js';
 import {validateReadOnlyFrame} from './owned-editor-probe.cjs';
 import {validatePcbPadNets,comparePcbPadNets} from './pcb-pad-nets.cjs';
-import {compareNetlistPair} from './paired-netlists.js';
+import {compareNetlistPair,compareSourceBindings} from './paired-netlists.js';
 
 type Json=Record<string,any>;
 const object=(value:unknown):value is Json=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -354,11 +354,18 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string)
       inventory_sha256:digest,readback_sha256:hash(JSON.stringify(pads)),coverage:'host-returned-only',atomic_snapshot:false,engineering_verified:false};
     const declarations=comparePcbPadNets(pads,view!);
     requireThat(isDeepStrictEqual(co.pcb_observation,padSummary)&&isDeepStrictEqual(co.declaration_comparison,declarations),'paired pad report mismatch');
-    const netlists=compareNetlistPair(pair,pads,scope.selected,observeCorrespondence(project,'scoped-readonly').components,fileMode,spec.key==='pins',
-      spec.key==='census'?observeProjectReadOnly(request.manifest_name,copies,{project_uuid:launch.project_uuid}):undefined);
     const native=parseStrictJson(new TextDecoder('utf-8',{fatal:true}).decode(enet)) as Json;
     requireThat(native.projectId===projectId&&isDeepStrictEqual({...native,projectId:launch.project_uuid},parseStrictJson(pair.schematic.raw_enet)),
       'native and paired schematic ENET differ beyond projectId');
+    const components=observeCorrespondence(project,'scoped-readonly').components;
+    if(spec.key==='bindings'){
+      const bindings=compareSourceBindings(pair,pads,scope.selected,components);
+      requireThat(!Object.hasOwn(co,'netlists')&&isDeepStrictEqual(co.bindings,bindings),'stored bindings differ from replay');
+      return {stored_fields:'source-bindings',pcb_observation:padSummary,declaration_comparison:declarations,bindings};
+    }
+    requireThat(!Object.hasOwn(co,'bindings'),'unexpected stored bindings');
+    const netlists=compareNetlistPair(pair,pads,scope.selected,components,fileMode,spec.key==='pins',
+      spec.key==='census'?observeProjectReadOnly(request.manifest_name,copies,{project_uuid:launch.project_uuid}):undefined);
     const stored_fields=verifyStoredPair(co.netlists,netlists);
     requireThat(stored_fields==='endpoint-changes'||legacyPairs.get(hash(captured.get('coordinator-result.json')!.bytes))===stored_fields,
       'unknown historical coordinator format or bytes');

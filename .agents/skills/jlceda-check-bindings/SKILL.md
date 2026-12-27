@@ -52,6 +52,10 @@ python scripts/evidence_base.py --root $store search C50981 --filter 'mpn=2.54-1
 
 核对 source_record_id、source_sha256、来源角色和原文定位。厂商订购页、商城 SKU、历史工程分别记录，不能用同脚名手册抵消系列冲突。H2 的厂商与型号在历史网表中缺失。商城列出的品牌和型号只供候选搜索。对照 DEVICE META、原理图实例、PCB 实例和 ENET 的 Add into BOM，保留模板与实例差异。不能自动加入 BOM、推断采购意图或认定物理针序。
 
+## 桌面只读回放
+
+有封存回执时，按[桌面来源实例核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对桌面来源实例的器件与封装标识)回放 `--paired-run`。仅在 `stored_fields=source-bindings` 时使用 bindings 统计。分别报告宿主未报告、直接属性未解、网表未解及两类差异。PCB 器件编号可能在嵌套的 uuid 中。不要把副本工程标识当作跨次稳定的库身份。无私有材料时在 GitHub 按 `M4.1-N1-HOST-BINDINGS` 查询，保留工程阻断状态。
+
 ## 桌面历史选区
 
 有完整 E5 捕获时，按[选中单元核对步骤](../../../docs/eda/native-e5-endpoint-readback-v1.md#核对选中单元的焊盘声明)使用 `--selected-claims` 检查选区内的脚。用 `--boundary-claims` 单独检查边界外的脚。不得把两种分母相加当作完整设计。LIMENGPC 或其他代理仅查看结果时，直接在 GitHub 查询 `M4.1-N1-SELECTED-CLAIMS`。无原件时，只在已有依赖的 D 盘开发树加载环境并构建适配器后运行 `node --test adapters/jlceda/test/source-coverage.test.mjs`。这些测试使用内存样例。

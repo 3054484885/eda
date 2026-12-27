@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {captureNetlistPair} from '../build/pcb-pad-nets.cjs';
-import {compareNetlistPair} from '../build/paired-netlists.js';
+import {compareNetlistPair,compareSourceBindings} from '../build/paired-netlists.js';
 import {verifyStoredPair} from '../build/native-e5-endpoint-readback.js';
 
 const project_uuid='a'.repeat(64),pcb='b'.repeat(32),tab_id='pcb-tab';
@@ -60,6 +60,68 @@ test('serialized census brackets both netlists and snapshots shared references i
   for(const f of ['size','missing','drift','file','pins'])await assert.rejects(run(f),e=>e.code!=='ERR_ASSERTION');
 });
 
+function bindingCapture(change=()=>{},modes=[false,false,false]){
+  const read=Function('return ('+captureNetlistPair.toString()+')')();
+  const calls=[],device={libraryUuid:'lib',uuid:'dev',name:'ignored'};
+  let current={...doc},pcbReads=0,pageReads=0;
+  const item=id=>({getState_PrimitiveId:()=>id,getState_UniqueId:()=>'id',getState_Designator:()=>'U1',
+    getState_Component:()=>device,getState_Footprint:()=>undefined});
+  const eda={
+    dmt_SelectControl:{getCurrentDocumentInfo:()=>current},dmt_Pcb:{getCurrentPcbInfo:()=>info},
+    pcb_PrimitiveComponent:{getAll(){
+      calls.push('pcb');
+      const rows=[{...item('e1'),getState_PrimitiveType:()=>'Component'}];
+      change('pcb',++pcbReads,rows,current);
+      return rows;
+    }},
+    pcb_Net:{getNetlist(type){calls.push(type);return 'pcb raw';}},
+    sch_PrimitiveComponent:{getAll(...args){
+      assert.deepEqual(args,['part',false]);calls.push('page');
+      const rows=['s2','s1'].map(id=>({...item(id),getState_ComponentType:()=>'part',
+        getState_Symbol:()=>({libraryUuid:'lib',uuid:'symbol'})}));
+      if(++pageReads===2)rows.reverse();
+      change('page',pageReads,rows,current);
+      return rows;
+    }},
+  };
+  const result=read(eda,pads,page,async(api,scope,opts)=>{
+    assert.equal(api,eda);assert.equal(scope,page);assert.deepEqual(opts,{scopeControl:true});
+    calls.push('SCH');current={...doc,documentType:1,uuid:page.page_uuid,tabId:'sch'};
+    return {tab_id:'sch',page_component_count:2};
+  },...modes,true);
+  return {result,calls};
+}
+test('serialized bindings retain separate units, exact library IDs and unreported references',async()=>{
+  const {result,calls}=bindingCapture();
+  const pair=await result;
+  assert.deepEqual(calls,['pcb','JLCEDA','pcb','SCH','page','page']);
+  const part={unique_id:'id',designator:'U1',device:{library_uuid:'lib',uuid:'dev'},footprint:null};
+  assert.deepEqual(pair.bindings,{pcb:[{...part,primitive_id:'e1'}],
+    schematic:['s1','s2'].map(primitive_id=>({...part,primitive_id,symbol:{library_uuid:'lib',uuid:'symbol'}}))});
+});
+test('serialized bindings reject changed identities, shared references and stale tabs on either side',async()=>{
+  for(const side of ['pcb','page']){
+    for(const alter of [
+      rows=>{rows[0].getState_UniqueId=()=>'other';},
+      rows=>{rows[0].getState_Component().libraryUuid='other';},
+      rows=>{rows[0].getState_Footprint=()=>({libraryUuid:'lib',uuid:'foot'});},
+      (_,ctx)=>{ctx.tabId='other';},
+    ]){
+      const {result,calls}=bindingCapture((which,n,rows,ctx)=>{if(which===side&&n===2)alter(rows,ctx);});
+      await assert.rejects(result,/changed/i);
+      if(side==='pcb')assert.equal(calls.includes('SCH'),false);
+    }
+    for(const alter of [rows=>rows.push(rows[0]),rows=>{rows[0].getState_Component=()=>({uuid:'dev'});}])
+      await assert.rejects(bindingCapture((which,n,rows)=>{if(which===side)alter(rows);}).result,/binding/i);
+  }
+});
+test('binding capture cannot combine file, pin or census modes, even before the first host read',async()=>{
+  for(const modes of [[true,false,false],[false,true,false],[false,false,true]]){
+    const {result,calls}=bindingCapture(undefined,modes);
+    await assert.rejects(result,/binding/i);assert.deepEqual(calls,[]);
+  }
+});
+
 const field=value=>({state:'explicit',value});
 const source=[{source:{document_type:'PCB',document_uuid:pcb,atom_id:'e1'},identifiers:{
   unique_id:field('id'),designator:field('U1'),device:field('device'),footprint:field('foot')}}];
@@ -68,6 +130,61 @@ function netlist(nets){
     components:{id:{props:{'Unique ID':'id',Designator:'U1',Device:'device',Footprint:'foot'},
       pinInfoMap:Object.fromEntries(Object.entries(nets).map(([number,net])=>[number,{number,net,name:''}]))}}};
 }
+async function bindingSample(){
+  const {bindings}=await bindingCapture().result;
+  const raw=JSON.stringify(netlist({'01':'A',2:'',3:'B'}));
+  const pair={pcb_raw:raw,bindings,schematic:{...page,raw_enet:raw,scope:'enet-context-control-only',
+    board_identity:'host-board-uuid',tab_id:'sch',canvas_consistency:'settled',design_write:'not-run',
+    engineering_verified:false,revision_authority:'unknown',enet_page_scope:'unknown',enet_component_count:1,page_component_count:2}};
+  const part=structuredClone(source[0]);
+  part.board=page.board_uuid;
+  for(const f of Object.values(part.identifiers))f.claims=[];
+  const units=['s1','s2'].map(atom_id=>({...part,source:{document_type:'SCH_PAGE',document_uuid:page.page_uuid,atom_id},
+    identifiers:{...part.identifiers,symbol:{state:'unknown',value:null,claims:[{source:{line:42},value:undefined}]},
+      footprint:{state:'missing',value:null,claims:[]}}}));
+  return [pair,structuredClone(pads),page,[part,...units]];
+}
+test('offline binding observations retain disagreements and survive JSON without inventing missing attributes',async()=>{
+  const args=await bindingSample();
+  const view=compareSourceBindings(...args);
+  assert.deepEqual(JSON.parse(JSON.stringify(view)),view);
+  assert.equal(view.engineering_gate,'blocked');
+  assert.deepEqual(view.summary,{page_units:2,pcb_components:1,unreported:3,direct_unresolved:4,enet_unresolved:2,
+    direct_different:3,enet_different:3});
+  assert.deepEqual(view.schematic[0].symbol.direct.claims,[{source:{line:42},value_missing:true}]);
+  assert.equal(view.schematic[0].footprint.source_relation,'unknown');
+  assert.equal(view.pcb[0].device.enet_relation,'different-uuid');
+  assert.throws(()=>compareNetlistPair(...args),/binding/i);
+});
+test('desktop PCB device descriptor keeps its nested path and never substitutes its name',async()=>{
+  const nested=uuid=>({libraryUuid:'lib',uuid:{uuid,name:'other'}});
+  const capture=resolve=>bindingCapture((side,n,rows)=>{
+    if(side==='pcb')rows[0].getState_Component=()=>nested(resolve(n));
+  }).result;
+  const [pair,...rest]=await bindingSample();
+  pair.bindings=(await capture(()=>'device')).bindings;
+  const report=compareSourceBindings(pair,...rest);
+  assert.deepEqual(report.pcb[0].device.host,{library_uuid:'lib',uuid:{uuid:'device'}});
+  assert.equal(report.pcb[0].device.source_relation,'equal-uuid');
+  assert.equal(report.pcb[0].device.enet_relation,'equal-uuid');
+  await assert.rejects(capture(n=>String(n)),/changed/);
+  for(const value of [null,'',{},undefined])await assert.rejects(capture(()=>value),/binding/i);
+  pair.bindings.schematic[0].symbol=pair.bindings.pcb[0].device;
+  assert.throws(()=>compareSourceBindings(pair,...rest),/text/i);
+});
+test('offline bindings reject omitted units, repeated owners, mixed modes and conflicting identities',async()=>{
+  for(const change of [
+    p=>p.bindings.schematic.pop(),p=>p.bindings.schematic.fill(p.bindings.schematic[0]),
+    p=>p.bindings.pcb[0].designator='U2',p=>p.bindings.pcb[0].device.uuid={uuid:'dev',extra:1},
+    p=>p.schematic.instance_pins=[],p=>p.census={},(p,d)=>d.components[0].id='other',
+    (p,d,s,parts)=>parts[1].board='other',(p,d,s,parts)=>parts[2].identifiers.unique_id=field('other'),
+  ]){
+    const args=await bindingSample();
+    change(...args);
+    assert.throws(()=>compareSourceBindings(...args),/binding|text/i);
+  }
+});
+
 function compare(change=()=>{},requireFile,requireInstances,censusProject){
   const sample=structuredClone({pads,source,board:netlist({'01':'A',2:'',3:'B'}),sch:netlist({'01':'X',2:'GND',3:'B'}),
     observation:{...page,scope:'enet-context-control-only',board_identity:'host-board-uuid',tab_id:'sch-tab',canvas_consistency:'settled',

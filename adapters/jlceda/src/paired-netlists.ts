@@ -1,7 +1,7 @@
 /** Sequential same-host declarations. No assumption about atomicity, page coverage or physical mapping. */
 import {parseEnetV2Document,type EnetV2PinRef} from './enet-v2.js';
 import {isDeepStrictEqual} from 'node:util';
-import {component as readPart} from './browser-pins.js';
+import {component as readPart,field} from './browser-pins.js';
 import type {PadRead} from './pcb-pad-nets.cjs';
 import type {observeCorrespondence} from './source-correspondence.js';
 
@@ -126,8 +126,8 @@ function compareInstances(page:any,components:readonly Source[],sch:Inventory,pc
   return {summary,parts,engineering_verified:false,revision_authority:'unknown'};
 }
 
-export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:string;schematic_uuid:string;page_uuid:string},
-    components:readonly Source[],requireFile=false,requireInstances=false,censusProject?:ScopedBoundProject){
+type PairScope={board_uuid:string;schematic_uuid:string;page_uuid:string};
+function pairInventories(pair:any,pads:PadRead,scope:PairScope){
   const page=pair?.schematic;
   if(page?.scope!=='enet-context-control-only'||page.project_uuid!==pads.project_uuid||page.board_uuid!==scope.board_uuid||
      page.schematic_uuid!==scope.schematic_uuid||page.page_uuid!==scope.page_uuid||
@@ -137,6 +137,78 @@ export function compareNetlistPair(pair:any,pads:PadRead,scope:{board_uuid:strin
     throw Error('Paired schematic scope mismatch');
   const pcb=inventory(pair.pcb_raw,pads.project_uuid),sch=inventory(page.raw_enet,pads.project_uuid);
   if(sch.parts.size!==page.enet_component_count) throw Error('Schematic count mismatch');
+  return {pcb,sch,page};
+}
+
+// Diagnostic only. Never use an observed getter to fill a missing source claim.
+export function compareSourceBindings(pair:any,pads:PadRead,scope:PairScope,components:readonly Source[]){
+  const {pcb,sch,page}=pairInventories(pair,pads,scope);
+  const exact=(v:any,keys:string)=>v&&typeof v==='object'&&!Array.isArray(v)&&
+    isDeepStrictEqual(Object.keys(v).sort(),keys.split(','));
+  if(!exact(pair,'bindings,pcb_raw,schematic')||!exact(pair.bindings,'pcb,schematic')||
+      Object.hasOwn(page,'netlist_file')||Object.hasOwn(page,'instance_pins'))throw Error('Separate binding inventory required');
+  const owners=new Map(pads.components.map(c=>[c.id,c.designator]));
+  const summary={page_units:0,pcb_components:0,unreported:0,direct_unresolved:0,enet_unresolved:0,
+    direct_different:0,enet_different:0};
+  function side(schematic:boolean,rows:any,enet:Inventory){
+    const uuid=schematic?scope.page_uuid:pads.board_uuid;
+    const expected=new Map<string,Source>();
+    for(const c of components){
+      if(c.source.document_uuid!==uuid||c.source.document_type!==(schematic?'SCH_PAGE':'PCB'))continue;
+      const uid=c.identifiers.unique_id;
+      // Non-BOM page primitives are outside this ENET-linked observation.
+      if(schematic&&!enet.parts.has(uid.value??''))continue;
+      if(c.board!==scope.board_uuid||expected.has(c.source.atom_id))throw Error('Ambiguous binding source');
+      expected.set(c.source.atom_id,c);
+    }
+    if(!Array.isArray(rows)||!rows.length||rows.length>512||rows.length!==expected.size||
+        rows.length!==(schematic?page.page_component_count:owners.size))throw Error('Binding count mismatch');
+    const remaining=new Set(enet.parts.keys()),designators=new Map<string,string>();
+    const items=rows.map(row=>{
+      if(!exact(row,'designator,device,footprint,primitive_id,'+(schematic?'symbol,':'')+'unique_id'))
+        throw Error('Invalid binding row');
+      const primitive_id=field(row.primitive_id),uid=field(row.unique_id),designator=field(row.designator);
+      const c=expected.get(primitive_id),part=enet.parts.get(uid);
+      if(!c||!part||c.identifiers.unique_id.state!=='explicit'||c.identifiers.unique_id.value!==uid||
+         c.identifiers.designator.state!=='explicit'||c.identifiers.designator.value!==designator||
+         part.props.Designator!==designator||(designators.has(designator)&&designators.get(designator)!==uid)||
+         (!schematic&&(!remaining.has(uid)||owners.get(primitive_id)!==designator)))throw Error('Binding ownership mismatch');
+      expected.delete(primitive_id);remaining.delete(uid);designators.set(designator,uid);
+      function compare(key:'device'|'symbol'|'footprint',prop:string){
+        const raw=row[key],claim=c!.identifiers[key],exported=part!.props[prop];
+        // Explicit JSON null and an ATTR without a value are different observations.
+        const direct={...claim,claims:claim.claims.map(({value,source})=>
+          value===undefined?{source,value_missing:true}:{source,value})};
+        if(raw!==null&&!exact(raw,'library_uuid,uuid'))throw Error('Malformed binding');
+        const host=raw===null?null:{library_uuid:field(raw.library_uuid),
+          uuid:!schematic&&key==='device'&&exact(raw.uuid,'uuid')?{uuid:field(raw.uuid.uuid)}:field(raw.uuid)};
+        const id=typeof host?.uuid==='object'?host.uuid.uuid:host?.uuid;
+        const relation=(v:unknown)=>!id||!valid(v)?'unknown':v===id?'equal-uuid':'different-uuid';
+        const source_relation=relation(direct.state==='explicit'?direct.value:null),enet_relation=relation(exported);
+        if(!host)summary.unreported++;
+        if(direct.state!=='explicit'||!valid(direct.value))summary.direct_unresolved++;
+        if(!valid(exported))summary.enet_unresolved++;
+        if(source_relation==='different-uuid')summary.direct_different++;
+        if(enet_relation==='different-uuid')summary.enet_different++;
+        return {host,direct,exported:exported??null,source_relation,enet_relation};
+      }
+      return {source:c.source,uid,designator,device:compare('device','Device'),footprint:compare('footprint','Footprint'),
+        ...(schematic?{symbol:compare('symbol','Symbol')}:{})};
+    });
+    if(remaining.size||expected.size)throw Error('Incomplete binding inventory');
+    return items;
+  }
+  const schematic=side(true,pair.bindings.schematic,sch),board=side(false,pair.bindings.pcb,pcb);
+  summary.page_units=schematic.length;summary.pcb_components=board.length;
+  return {scope:'source-instance-getters-only',summary,schematic,pcb:board,schematic_enet:sch.receipt,pcb_enet:pcb.receipt,
+    engineering_gate:'blocked',engineering_verified:false,revision_authority:'unknown',atomic_snapshot:false,
+    library_authority:'unknown',page_scope:'unknown',pin_to_pad_mapping:'unverified'};
+}
+
+export function compareNetlistPair(pair:any,pads:PadRead,scope:PairScope,
+    components:readonly Source[],requireFile=false,requireInstances=false,censusProject?:ScopedBoundProject){
+  if(Object.hasOwn(pair??{},'bindings'))throw Error('Unexpected binding observation');
+  const {page,pcb,sch}=pairInventories(pair,pads,scope);
   if(Object.hasOwn(page,'netlist_file')!==requireFile)throw Error('Unexpected or missing ENET file');
   if(Object.hasOwn(page,'instance_pins')!==requireInstances||(requireInstances&&requireFile))
     throw Error('Unexpected or missing instance observation');

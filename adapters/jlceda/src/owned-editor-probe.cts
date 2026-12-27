@@ -322,7 +322,7 @@ export async function invokeReadOnlyHandshake(
   scopeControlPages?: readonly OwnedPageRequest[],
   e5ContextOnly = false,
   e5Writer?: {projectId: string; pageUuid: string; tabId: string},
-  padScope?: PadScope & {pairedPage?:OwnedPageRequest; netlistFile?:boolean; instancePins?:boolean; census?:boolean},
+  padScope?: PadScope & {pairedPage?:OwnedPageRequest; netlistFile?:boolean; instancePins?:boolean; census?:boolean; bindings?:boolean},
 ): Promise<Record<string, unknown>> {
   if(padScope && (page || libraryRequest!==undefined || projectExportRequest!==undefined || pinSelection || scopeControlPages || e5ContextOnly || e5Writer))
     throw Error('PCB pad readback requires a dedicated handshake');
@@ -412,7 +412,7 @@ export async function invokeReadOnlyHandshake(
       : page ? 'return await (' + readOwnedPage.toString() + ')(eda,__CLI__.args,' + (e5ContextOnly ? '{archiveContextOnly:true}' : '{}') + ');' : e5Writer
         ? 'const writer=await(async()=>{'+buildOwnedE5SaveCloseCode(e5Writer, timeoutMs-250)+'})();return {...(()=>{'+READ_ONLY_CODE+'})(),writer};'
         : padScope ? 'const pads=await ('+capturePcbPadNets.toString()+')(eda,__CLI__.args,('+validatePcbPadNets.toString()+'));'+
-          (padScope.pairedPage ? 'const pair=await ('+captureNetlistPair.toString()+')(eda,pads,__CLI__.args.pairedPage,('+readOwnedPage.toString()+'),__CLI__.args.netlistFile,__CLI__.args.instancePins,__CLI__.args.census);' : '')+
+          (padScope.pairedPage ? 'const pair=await ('+captureNetlistPair.toString()+')(eda,pads,__CLI__.args.pairedPage,('+readOwnedPage.toString()+'),__CLI__.args.netlistFile,__CLI__.args.instancePins,__CLI__.args.census,__CLI__.args.bindings);' : '')+
           'return {...(()=>{'+READ_ONLY_CODE+'})(),pads'+(padScope.pairedPage?',pair':'')+'};'
         : READ_ONLY_CODE;
     const expression = build({code, args: padScope ?? scopeControlPages ?? pinSelection ?? page ?? {}, sessionId, renderId: contents.id, invocationId, asyncResults: true, maxResultBytes: frameLimit});
@@ -512,11 +512,11 @@ export async function invokeReadOnlyHandshake(
           observation: {kind:'pcb-pin-result-validation-failed', ack, frame:value, diagnostics:rendererDiagnostics},
         });
       }
-    } else if (padScope?.census || padScope?.netlistFile || padScope?.instancePins) {
+    } else if (padScope?.bindings || padScope?.census || padScope?.netlistFile || padScope?.instancePins) {
       try {payload=validateReadOnlyFrame(value,sessionId,invocationId);}
       catch(error){
         throw Object.assign(error instanceof Error?error:Error('File comparison failed'),
-          {observation:{kind:padScope.census?'census-frame-failure':padScope.instancePins?'instance-pins-frame-failure':'netlist-file-frame-failure',ack,frame:value}});
+          {observation:{kind:padScope.bindings?'bindings-frame-failure':padScope.census?'census-frame-failure':padScope.instancePins?'instance-pins-frame-failure':'netlist-file-frame-failure',ack,frame:value}});
       }
     } else payload = validateReadOnlyFrame(value, sessionId, invocationId);
     if(padScope) validatePcbPadNets(payload.pads,padScope);
@@ -957,6 +957,7 @@ export async function probeOwnedEditor(root: string, genericHost: Host, runtime?
       const scope={project_uuid:page!.project_uuid,board_uuid:padPcbUuid,board_title:page!.board_title!,
         ...(paired==='file'?{netlistFile:true}:{}),
         ...(paired==='census'?{census:true}:{}),
+        ...(paired==='bindings'?{bindings:true}:{}),
         ...(paired==='pins'?{instancePins:true}:{}),
         ...(paired?{pairedPage:{project_uuid:page!.project_uuid,board_uuid:page!.board_uuid!,board_title:page!.board_title!,
           schematic_uuid:page!.schematic_uuid!,page_uuid:page!.page_uuid}}:{})};

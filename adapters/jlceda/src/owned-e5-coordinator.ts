@@ -14,7 +14,7 @@ import {ENGINE_SHA256,PATH_NAMES,validateOwnedE5WriterRequest,observeOwnedProjec
 import {validatePcbPadNets,comparePcbPadNets} from './pcb-pad-nets.cjs';
 import {observeProjectReadOnly} from './source-project.js';
 import {observeCorrespondence} from './source-correspondence.js';
-import {compareNetlistPair} from './paired-netlists.js';
+import {compareNetlistPair,compareSourceBindings} from './paired-netlists.js';
 import {validateReadOnlyFrame} from './owned-editor-probe.cjs';
 
 export interface OwnedE5CoordinatorRequest {
@@ -268,8 +268,9 @@ async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:s
         }
         const input=pad.paired==='file'?{...pair,schematic:{...pair.schematic,
           netlist_file:{...pair.schematic.netlist_file,sha256:report.file_sha256}}}:pair;
-        report.netlists=compareNetlistPair(input,hand.payload.pads,preflight.selected,
-          observeCorrespondence(project,'scoped-readonly').components,pad.paired==='file',pad.paired==='pins',
+        const components=observeCorrespondence(project,'scoped-readonly').components;
+        if(pad.paired==='bindings')report.bindings=compareSourceBindings(input,hand.payload.pads,preflight.selected,components);
+        else report.netlists=compareNetlistPair(input,hand.payload.pads,preflight.selected,components,pad.paired==='file',pad.paired==='pins',
           pad.paired==='census'?observeProjectReadOnly(request.manifest_name,result.after,{project_uuid:sha(result.projectRoot)}):undefined);
       }
       await verifyE5Snapshot(seal);

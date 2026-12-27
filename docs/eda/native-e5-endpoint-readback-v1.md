@@ -63,6 +63,34 @@ stored_fields 标识原回执保存的范围。digests-only 仅有两份摘要�
 
 membership_changes 按非空网名分组，endpoint_changes 按 UID 和原脚号各记一次，仅包含网名不同且至少一侧非空的端点。null 表示该侧缺少键，空串表示显式空名。same-members 和 different-members 比较该端点两侧所在网的全部成员，无法确定设计意图。重复实体焊盘单列数量。两侧同名但位号冲突的 12 个脚保留在 differences 的 identity_conflict 中，不计入 48 个端点。即使全部文件一致，仍无法推定共同修订、生产者身份、物理映射或连通性。
 
+## 核对桌面来源实例的器件与封装标识
+
+在持有封存工程和原始运行证据的 D 盘工作树中用无配置 PowerShell，按下文构建适配器。优先离线复核。仅输出统计，完整回执含私有库标识。
+
+```powershell
+. ./scripts/project-env.ps1
+$nativeRun=(Resolve-Path .runtime/e5-owned-lineage-d2368d65fb6c).Path
+$paired=(Resolve-Path .runtime/m41-livebind-final).Path
+$raw=node adapters/jlceda/build/native-e5-coverage-cli.js $nativeRun --paired-run $paired
+if ($LASTEXITCODE) {throw '回放失败'}
+$r=$raw | ConvertFrom-Json
+if ($r.stored_fields -ne 'source-bindings') {throw '回执类型不匹配'}
+$r.bindings.summary
+```
+
+如需在已批准的隔离环境重新采样，沿用下节封存清单、请求和全新输出目录约束，单独执行以下只读命令。保留模式参数，单参数入口会启动另一条写入流程。
+
+```powershell
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-bindings $requestFile $pcbDocumentUuid $savedInventorySha256
+if ($LASTEXITCODE) {throw '保留失败记录并停止'}
+```
+
+PCB 在获取网表前后各读一次器件。原理图在导出网表后连续读取两次 part。每侧检查文档、标签、图元、UID、位号和关联值，仅覆盖返回并关联到该侧网表的实例。两侧独立统计，不能证明跨板配对、原子快照或全部层次页覆盖。一般双网表模式仍按原有规则拒绝来源缺项。
+
+- 每个原理图单元比较 Device、Symbol、Footprint，每个 PCB 器件比较 Device、Footprint。按图元区分多单元。每项分别保留 host、direct、exported。宿主未返回引用时记 null，直接属性缺值与显式 null 分开。PCB Device 支持嵌套的 `host.uuid.uuid`，只取对象编号，不按名称推断。
+- `equal-uuid` 只表示编号文本相同。库标识另存，不参与这个相等判断。本例两次独立运行的 PCB 库标识等于各自副本的工程标识，不能作跨工程稳定键。直接属性未解的数量独立统计，宿主与网表一致也不回填来源。输出保持 `engineering_gate=blocked`。
+- 回放重新核对原始帧、输入、同次副本的标识以及历史原理图 ENET 除 projectId 以外的内容。无私有材料时，在已构建的 D 盘开发树执行 `node --test adapters/jlceda/test/paired-netlists.test.mjs` 复核合成样例。
+
 ## 核对双网表导出前后的工程清单
 
 在上面的环境中复用 `$base` 和 `$nativeRun`。以下两次均读取 OpenBattery 封存件的独立副本。仅在持有原件的机器执行。
