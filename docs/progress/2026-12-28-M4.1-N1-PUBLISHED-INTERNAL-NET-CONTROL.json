@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PUBLISHED-INTERNAL-NET-CONTROL",
+  "title": "公开小板发布的内部网络对照",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.3 和 A1.4 的来源样本对照，基线 e2aa588996fd292b8906fe16d4094189f731c90a。只读查找可复核的 EPRJ3、公开网表和候选内部网，不替换 RA6E2 固定回放。",
+  "work_completed": [
+    "EDA 子代理核对 PCB Doctor USB-C Power Demo 的 GitHub 正式发布 v0.7.1，固定提交 4ded87cacd308a93658d7ead6e52d5ad7bc78530。作者说明 basis.json 内含 EasyEDA Pro 4.1.105 导出的 ENET 2.0.0。",
+    "用工作树的 observeSource 和 componentClaim 解析公开原理图。将 basis.json.netlist 与 PCB 原始 PAD_NET 按 UID、脚或焊盘号和非空网名对比，找到两组只有选中器件的内部网。",
+    "核对 EasyEDA 官方 Prompt Badge rev3-4layer 的五份源工件以及 PCB Doctor 的同板网表结构快照。确认正式发布的 XIAO 附件只有 KiCad 工程原件。"
+  ],
+  "problems": [
+    "Demo 的 ENET 对象内嵌在发布 JSON，缺独立原始网表字节、板侧宿主导出和共同保存修订见证。13 个有位号和 UID 的实例均缺非空直接 Footprint。",
+    "官方 Prompt Badge 源树有完整 EPRJ3，未发布原生 ENET。PCB Doctor 的对应网表结构由原理图和 PCB 离线重建。"
+  ],
+  "solutions": [
+    "保留 Demo 为内部网正对照。将原理图直接属性、包内网表和 PCB PAD_NET 作为三个各自可追溯的工件。PCB 声明与网表相符时保留原始空属性与未知的保存修订。",
+    "固定公开提交和 Git blob，材料仅读入内存。其他 Agent 可直接从发布记录获取，未新增本地完整工程或发布副本。"
+  ],
+  "next_goals": [
+    "从已有明确保存节点取得完整 EPRJ3、独立同次网表与物理引脚映射。当前 RA6E2、H610、OpenBattery 和公开 Demo 分别保留各自证据范围。"
+  ],
+  "validation": [
+    "正式发布 https://github.com/lsaac1208/pcb-doctor/releases/tag/v0.7.1 。样本目录 https://github.com/lsaac1208/pcb-doctor/tree/4ded87cacd308a93658d7ead6e52d5ad7bc78530/examples/demo-board 。发布标签与固定提交相符，工程目录同时包含 manifest、ECFG、原理图、PCB、面板与 EVar。",
+    "basis.json 为 38579 字节，Git blob 61110240a07b4ca62459e1585975cc303152b629，SHA-256 0b11bc38a6e81b890584678a69294b7bb48f84abb9d93fff4e05f2c166f55189。SCH 和 PCB blob 分别为 76b14a50a991dfddfc9120c7386395d381055217、74c85b36e56ec84b0ecb3d55a01d609409e77326。",
+    "Demo 39/39 个唯一非空拼接端点两侧一致，7 条空值 PAD_NET 单列。LED_5V_A 仅 R3.2 和 LED1.2，PCB 原件行 1063/1039，边界 VBUS_5V 7 外部端点、GND 15 外部端点。LED_3V3_A 仅 R4.2 和 LED2.2，原件行 1069/1045，边界 3V3 4 外部端点、GND 15 外部端点。四件原理图的直接 Footprint 均为 null。",
+    "r2-dnp.json 的内嵌网表与 basis.json 保持 39 个非空端点相同，但 projectId 不同。官方 Badge 固定源树 https://github.com/easyeda/using-easyeda-cli-to-design-pcb-with-ai/tree/84560a02a06ae3804fc7fb548f816f890463e947/board/rev3-4layer ，294 个有位号和 UID 的原理图记录均缺非空直接 Footprint。"
+  ],
+  "remaining_limits": [
+    "A1 保持 blocked。公开标签与 Git 文件身份未取得同次保存和网表见证。现有 PCB 声明也未独立验证物理引脚映射。",
+    "未访问用户工程、未运行 DRC 或新宿主导出，没有新增在线或 LIMENGPC 验收。"
+  ],
+  "research_basis": [
+    "E06 用真实来源文件核对拓扑候选及边界，按 DocEDA 的来源分层保留原图、网表和独立观察。未运行论文模型。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-next-stage-execution-plan.md", "docs/eda/m41-source-closure-input-v1.md"],
+  "evidence_refs": ["adapters/jlceda/src/source-snapshot.ts", "adapters/jlceda/src/source-correspondence.ts", "docs/progress/2026-12-28-M4.1-N1-H610-DIRECT-LOCATORS.json"]
+}
