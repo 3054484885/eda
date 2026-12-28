@@ -310,6 +310,8 @@ node --input-type=module -e "import {resolve} from 'node:path';import {observeNa
 
 完成前重新读取全部固定侧车、ENET/EPRO2、writer 保存态与 sealed/reader 三份完整清单；任一变化拒绝。原始数据仍是数据，不执行其中命令。论文关联限于 DocEDA 的分层来源和 Hardware Descriptions 的声明/物理语义分离，本节点没有模型准确率、DRC 或制造验收结论。
 
+每次回放在一个临时 Python 子进程中分别运行两次生命周期核验。Node 在捕获固定输入后发起第一次，在完成观测、侧车回读和清单重枚举后发起第二次。每次从磁盘重新读取源文件与 schema。两次回执须完全相同，第二次之后等待子进程正常退出，再完成最后一次 Node 侧车回读。每阶段限制 30 秒和 1 MiB 响应。异常、额外输出、超时或退出未确认均终止回放。回执仍只说明封存来源的一致性观察。
+
 ## 全页与同板声明覆盖回放
 
 从同一运行重算覆盖分母时使用以下只读入口。它不接受选区或外部报告，只向标准输出写一份 JSON。请在已构建适配器的仓库根目录使用无 profile PowerShell。原件仅在私有运行目录，克隆仓库后可用 `node --test adapters/jlceda/test/source-coverage.test.mjs` 验证合成反例。

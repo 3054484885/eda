@@ -32,6 +32,7 @@ import {selectPage} from './scoped-page-preflight.js';
 import {validateReadOnlyFrame} from './owned-editor-probe.cjs';
 import {validatePcbPadNets,comparePcbPadNets} from './pcb-pad-nets.cjs';
 import {compareBindingDeclarations,compareBindingNames,compareNetlistPair,compareSourceBindings} from './paired-netlists.js';
+import {verifyNativeE5Lifecycle} from './native-e5-lifecycle.js';
 
 type Json=Record<string,any>;
 const object=(value:unknown):value is Json=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -44,7 +45,6 @@ const SIDECARS=['coordinator-result.json','saved-snapshot/snapshot-seal.json','w
   'writer/probe-result.json','writer/job-result.json','writer/supervisor-result.json','writer/final-project-inventory.json',
   'reader/launch.json','reader/lifecycle-observation.json','reader/probe-result.json','reader/job-result.json',
   'reader/supervisor-result.json','reader/archive-request.json'] as const;
-const PYTHON_LIFECYCLE_CHECK="import sys,json; from pathlib import Path; from build_e5_candidate_receipt import build_v2; r=Path(sys.argv[1]); v=build_v2(r/'writer'/'supervisor-result.json',r/'reader'/'supervisor-result.json',r/'saved-snapshot'/'snapshot-seal.json',r/'writer'/'final-project-inventory.json'); print(json.dumps(v,ensure_ascii=True,separators=(',',':')))";
 
 export function validateNativeE5PrimitiveIds(value:unknown):readonly string[] {
   requireThat(Array.isArray(value)&&value.length>0&&value.length<=512&&value.every(id=>typeof id==='string'&&id.length>0&&id.length<=128&&!/[\x00-\x1f\x7f]/u.test(id))&&new Set(value).size===value.length,'explicit distinct primitive ID selection required');
@@ -55,19 +55,6 @@ async function canonicalDirectory(requested:string) {
   requireThat(path.resolve(root)===root&&actual===root&&stat.isDirectory()&&!stat.isSymbolicLink(),'canonical unlinked D: run directory required');
   return root;
 }
-function lifecycleCandidate(run:string) {
-  requireThat(process.env.PYTHONDONTWRITEBYTECODE==='1','load project environment before Python subprocess');
-  for(const name of ['TEMP','TMP','TMPDIR'])requireDPath(process.env[name]??'');
-  const scripts=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../scripts');
-  const call=spawnSync('python',['-B','-c',PYTHON_LIFECYCLE_CHECK,run],{cwd:scripts,env:process.env,encoding:'utf8',timeout:30000,maxBuffer:1024*1024,windowsHide:true});
-  requireThat(!call.error&&call.status===0&&!call.stderr,'existing lifecycle verifier failed: '+(call.error?.message??call.stderr??'').slice(0,1024));
-  const result=parseStrictJson(call.stdout);
-  requireThat(object(result)&&result.schema_version===2&&result.kind==='m41-e5-candidate-lifecycle-receipt'&&result.state==='candidate'&&
-    result.engineering_verified===false&&result.producer_authenticated===false&&result.process_exit_authority==='unverified'&&
-    result.revision_authority==='unknown'&&Array.isArray(result.blockers)&&result.blockers.length===0,'existing lifecycle input is blocked');
-  return result as Json;
-}
-
 /** Validate exact raw and normalized renderer payloads, without authenticating their producer. */
 export function verifyNativeE5ReaderFrame(probe:unknown,launch:unknown,request:unknown,archive:Buffer,enet:Buffer) {
   requireThat(object(probe)&&object(launch)&&object(request),'reader frame inputs must be objects');
@@ -244,27 +231,28 @@ async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture
     coordinator.revision_authority==='unknown'&&coordinator.request?.output_root===run,'coordinator native run boundary mismatch');
   requireThat(reader.schema_version===1&&reader.kind==='e5-coordinator-host-launch'&&reader.role==='reader'&&reader.mode==='project-export'&&
     reader.source_snapshot_id===seal.snapshot_id&&reader.source_root_sha256===seal.root_sha256,'reader saved snapshot lineage mismatch');
-  const lifecycle=lifecycleCandidate(run);
-  for(const role of ['writer','reader'] as const){
-    const launch=data.get(role+'/launch.json')!,probe=data.get(role+'/probe-result.json')!,job=data.get(role+'/job-result.json')!;
-    verifyNativeE5JobSidecars(role,launch,probe,job,data.get(role+'/lifecycle-observation.json')!,coordinator[role],captured.get(role+'/probe-result.json')!.bytes);
-    requireThat(coordinator[role]?.run_root===path.join(run,role),'coordinator role run path mismatch');
-  }
-  const readerRoot=await canonicalDirectory(path.join(run,'reader','input','project')),savedRoot=await canonicalDirectory(path.join(run,'saved-snapshot','project'));
-  requireThat(reader.project_uuid===hash(readerRoot),'reader path/project identity mismatch');
-  const probe=data.get('reader/probe-result.json')!;
-  const artifact=verifyNativeE5ReaderFrame(probe,reader,data.get('reader/archive-request.json'),archive,enet);
-  const files=await inventory(savedRoot),readerFiles=await inventory(readerRoot),actualRows=sourceRows(files);
-  requireThat(equalFiles(files,readerFiles)&&isDeepStrictEqual(actualRows,seal.inventory)&&hash(JSON.stringify(actualRows))===seal.root_sha256,'saved/reader complete inventory mismatch');
-  const project=observeProjectReadOnly(seal.project_manifest,files,{project_uuid:reader.project_uuid,enet:{path:'reader/project-netlist.enet',bytes:enet}});
-  const bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
-  requireThat(bindings.length===1,'unique reader source page binding missing');
-  const observation=observe({project,binding:bindings[0]!,archive,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files},
-    probe.host_observation.editor.handshake.payload.project,artifact);
-  await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
-  const [savedAfter,readerAfter]=await Promise.all([inventory(savedRoot),inventory(readerRoot)]);
-  requireThat(equalFiles(files,savedAfter)&&equalFiles(readerFiles,readerAfter),'source snapshot changed during endpoint observation');
-  requireThat(isDeepStrictEqual(lifecycleCandidate(run),lifecycle),'lifecycle evidence changed during observation');
+  const {observation:{observation,artifact},lifecycle}=await verifyNativeE5Lifecycle(run,async()=>{
+    for(const role of ['writer','reader'] as const){
+      const launch=data.get(role+'/launch.json')!,probe=data.get(role+'/probe-result.json')!,job=data.get(role+'/job-result.json')!;
+      verifyNativeE5JobSidecars(role,launch,probe,job,data.get(role+'/lifecycle-observation.json')!,coordinator[role],captured.get(role+'/probe-result.json')!.bytes);
+      requireThat(coordinator[role]?.run_root===path.join(run,role),'coordinator role run path mismatch');
+    }
+    const readerRoot=await canonicalDirectory(path.join(run,'reader','input','project')),savedRoot=await canonicalDirectory(path.join(run,'saved-snapshot','project'));
+    requireThat(reader.project_uuid===hash(readerRoot),'reader path/project identity mismatch');
+    const probe=data.get('reader/probe-result.json')!;
+    const artifact=verifyNativeE5ReaderFrame(probe,reader,data.get('reader/archive-request.json'),archive,enet);
+    const files=await inventory(savedRoot),readerFiles=await inventory(readerRoot),actualRows=sourceRows(files);
+    requireThat(equalFiles(files,readerFiles)&&isDeepStrictEqual(actualRows,seal.inventory)&&hash(JSON.stringify(actualRows))===seal.root_sha256,'saved/reader complete inventory mismatch');
+    const project=observeProjectReadOnly(seal.project_manifest,files,{project_uuid:reader.project_uuid,enet:{path:'reader/project-netlist.enet',bytes:enet}});
+    const bindings=project.bindings.filter(row=>row.doc_type==='SCH_PAGE'&&row.uuid===reader.page_uuid&&row.board===reader.board_uuid);
+    requireThat(bindings.length===1,'unique reader source page binding missing');
+    const observation=observe({project,binding:bindings[0]!,archive,enet,projectId:reader.project_uuid,digest:seal.root_sha256,files},
+      probe.host_observation.editor.handshake.payload.project,artifact);
+    await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
+    const [savedAfter,readerAfter]=await Promise.all([inventory(savedRoot),inventory(readerRoot)]);
+    requireThat(equalFiles(files,savedAfter)&&equalFiles(readerFiles,readerAfter),'source snapshot changed during endpoint observation');
+    return {observation,artifact};
+  });
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
   const provenance={run_root:run,writer_run_id:data.get('writer/launch.json')!.supervisor_run_id,
     reader_run_id:reader.supervisor_run_id,reader_project_uuid:reader.project_uuid,saved_snapshot_id:seal.snapshot_id,

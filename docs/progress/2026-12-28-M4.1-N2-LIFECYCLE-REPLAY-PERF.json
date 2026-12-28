@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-LIFECYCLE-REPLAY-PERF",
+  "title": "M4.1 N2 缩短封存工程拓扑回放耗时",
+  "date": "2026-12-28",
+  "status": "in_progress",
+  "scope": "M4.1 A1.5 / N2。优化 E5 离线来源回放的进程开销。基线 e138c5ce149b4a3a96be6a28572bb51cc0f8a6d2。复用解释器仅限单次回放，两个完整取证时点及原有准入门保持。",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md"
+  ],
+  "work_completed": [
+    "把同一次 native E5 回放的两次 Python 核验放入一个短生命周期子进程。首次原始侧车捕获后发送 before，观测和完整清单重读后发送 after，两次都重新运行原有 build_v2，从磁盘重读工程、schema 和侧证。",
+    "第二次回执要与第一次完整深比较，且须等正常关闭和流结束，再做最终 Node 侧车核对。每阶段 30 秒和 1 MiB，失败时终止并确认退出。退出未确认时中止输出并报告。",
+    "独立 QA 增加进程时序、分块帧、错误与超限、异常退出、两次回执不一致、回收失败的反例。性能子代理使用同一工作树和固定原件进行交替对照。"
+  ],
+  "problems": [
+    "原有冻结 RA6E2 完整回放的性能剖析中，两次 Python 生命周期核验约占总耗时 76%，其中包含重复的解释器启动和依赖导入。单独优化拓扑计算无法覆盖这部分耗时。",
+    "若缓存首次回执或在两个时点之间丢失磁盘重读，会漏报文件变化。若在 Python 正常退出前返回，后置错误会丢失。"
+  ],
+  "solutions": [
+    "只复用解释器及导入。每次请求调用同一个原有只读验证器的完整入口，严格核对响应阶段及 JSON，拒绝额外输出、超时、阶段间变化和退出状态异常。",
+    "仍检查原始 Job、写入和重开流程侧证、原始渲染器回执、ENET/项目存档、源工程清单和最终侧车。两次核验与 Node 读取的相对顺序保持。"
+  ],
+  "validation": [
+    "Node v24.18.0，从工作树根加载项目环境后运行 replay-source-closure.mjs，传入 .runtime/e5-owned-lineage-d2368d65fb6c、.runtime/m41-pages-n1.json、.runtime/real-enet-candidate-persistence/resolve.json 的绝对路径。两臂用相同的 Node registerHooks，在原 URL 加载经哈希核对的基线或改后 native-e5-endpoint-readback.js，其他入口及依赖正常加载。",
+    "新启 Node，每臂预热两轮、交替测量七轮，包含 Node 启动、完整回放和 stdout 回传。基线耗时 2364.18、2440.76、2330.07、2323.18、2327.25、2352.71、2350.92 ms。改后 1645.21、1691.90、1628.28、1640.77、1750.06、1631.34、1637.73 ms。中位 2350.92→1640.77 ms，减少 30.21%，约 1.43 倍。",
+    "18 次均退出 0 且 stderr 为空，完整 stdout 逐字节一致。去末尾换行的 194192 字节正文 SHA-256 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230。基线编译文件 SHA-256 03ecfdf86cd3603ed16457e0becd7e91d440871be5cdf925389a646fdec384de，改后 b17db3c681c692412cbde9c64e8a2757368aacf654f23dfc68d0d3cebefb7e18，协议模块 f85e262655ba50decd542f7ffd92150b38dfae298201cee53db3eb8369f67c2e。",
+    "定向模拟子进程测试 17 项全通过。基于现有 Python 合成夹具另启真实 Node/Python：原件稳定通过，观测阶段对 writer 文件做等长改写被第二次核验拒绝，观测阶段修改合法的 reader 启动时刻得到两份不等回执并被拒绝。三个样本均由原夹具自动清理。",
+    "原生覆盖 CLI 的 OpenBattery、RA6E2 完整输出保持 458419、281186 字节，SHA-256 仍为 2f2ca144c3274511b8227c695735098721fa22128a1ab453b398df589a1ad331、0aaffb702d00aa0ee7c403c657f7960cc389a5e9f6cbff189d5b382b72fe5e97。RA6E2 --archive-tree 两版逐字节一致，18585 字节，SHA-256 1adb751211ebd6c6f8da951b3f497c699409f1669b47f0280a3ba3009800396e。",
+    "npm test 共 1722 项通过，0 失败、0 跳过，192356.4798 ms，日志 SHA-256 3df02c2c7d3e1ff483d0740e91265d0f4590a06106e3fa944608139b9555f07d。Python unittest 共 876 项，873 通过、3 跳过，348.723 秒，日志 SHA-256 20cf05cdec25ddb26f6e7ef3516a884ed8dac7f1c34c659f4dcacbf5018af168。两项跳过需要符号链接权限，一项需要 ngspice47。",
+    "基线 JS 临时副本已按摘要核对并删除。保留两份实际回归日志，未新增扩展包或私有原件副本。"
+  ],
+  "remaining_limits": [
+    "本次提速适用于固定 RA6E2 离线回放，项目全局速度提高 1000 倍、减少 99% 代码及所有现场行为仍待验证。",
+    "A1 仍缺独立同修订权威、全设计电气覆盖及物理脚到焊盘证据。真实网页 .eext 导入和 LIMENGPC 验收仍待完成。"
+  ],
+  "research_basis": [
+    "E06 固定重建。DocEDA 分层来源用于维持图元、网表和定位的独立来源。本节点是工程运行时优化及字节等价检查，未对论文模型精度或工业验收作推断。"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/src/native-e5-lifecycle.ts",
+    "adapters/jlceda/test/native-e5-lifecycle.test.mjs",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "scripts/build_e5_candidate_receipt.py",
+    "docs/progress/2026-12-28-M4.1-N1-LOCAL-PAD-DECLARATION.json",
+    ".runtime/m41-e5-lifecycle-adapter.log",
+    ".runtime/m41-e5-lifecycle-python.log"
+  ],
+  "next_goals": [
+    "继续核实真实嘉立创 EDA 专业版网页中的扩展导入、启用和工程回读。",
+    "按 N1 至 N3 顺序取得来源独立权威和完整覆盖，使 N4 依赖闭包有可核验的输入。"
+  ]
+}
