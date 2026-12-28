@@ -57,6 +57,8 @@ python scripts/audit_jlceda_archive_body.py $archive $frozenProject --receipt $s
 
 在 D 盘私有目录放一份 JSON 清单；`pages` 每项形如 `{"page":"A1","board":"A","net":"SCOPE_A1","terminals":[{"uid":"实际ID_1","pin":"1"},{"uid":"实际ID_2","pin":"2"}]}`。`page` 和 `board` 应填实际页、板身份；`captures` 每项形如 `{"activePage":"A1","enetFile":"A1.enet"}`，文件路径相对清单目录。根对象需有 `schema_version: 1`、三项 `pages` 和三项 `captures`。
 
+使用真实网页版测试工程时，将事先从编辑器记录的工程 UUID 写为根字段 `project_uuid`。三份 ENET 的 `projectId` 都必须与它相同。若根字段省略，三份声明须完全相同，或均未声明工程 ID。身份冲突、部分缺失或类型无效时输出 `unknown`。共同的自报 ID 只支持本次标记矩阵对照，运行来源和保存节点仍须单独验证。
+
 ```powershell
 . .\scripts\project-env.ps1
 npm --prefix adapters/jlceda run build

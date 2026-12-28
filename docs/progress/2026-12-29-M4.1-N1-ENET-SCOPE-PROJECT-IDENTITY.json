@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-ENET-SCOPE-PROJECT-IDENTITY",
+  "title": "两板三页网表对照核验工程身份",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 在线和手工 ENET 样本的页范围诊断。对照实现 beb9353b46d20da68443e54d0189c03b4641267e，不改宿主和保存修订合同。",
+  "work_completed": [
+    "复核子代理在内存用真实分类器复现：更换单份 ENET 的 projectId，或将其改为缺失或数字，仍可得到 active-page。对照组保留所有六个唯一器件 UID、脚号和网络标签。",
+    "手工导出清单的 schema v1 可在根字段 project_uuid 写入独立取得的工程 ID，三个导出均从同一次严格 JSON 解析核对。无独立 ID 时要求三份声明一致或全部未声明。部分缺失、不同 ID 或无效类型均输出 unknown。",
+    "保留 v2 的共用项目身份及 v3 的逐捕获预先固定副本 ID。分类器拒绝部分捕获固定 ID 的输入。更新两板三页采集说明。"
+  ],
+  "problems": [
+    "此前 v1 分类器仅使用拓扑和活动页标记，不看 ENET 工程身份，多个工程中相同的标记可以产生错误范围结论。",
+    "第一次隔离测试目录未重建原有配置的相对路径。按仓库结构补公开 ENET 配置后通过。历史 v3 清单仍在，但三个原始回执在清单所指路径均缺失，无法做本轮真实封存回放。"
+  ],
+  "solutions": [
+    "使用现有 ENET 严格解析器的 document 和拓扑结果，不重复解析文本。工程身份核对通过后才发布矩阵分类结果。不提升现有 v1 caller-input 或 v2/v3 receipt-byte-match 权威。",
+    "以当前 CLI 和独立分类器的失败用例验证错误工程、缺项目字段、部分预先固定和无效期望 ID。对等的跨副本与原未声明 ID 样本保留可读。"
+  ],
+  "validation": [
+    "Node v24.18.0、锁定 TypeScript 5.9.3 在 D 盘临时目录完整编译。enet-scope-experiment 与 enet-page-census 共 19 项通过，零失败和跳过。包括合成 v2 共用工程、v3 独立副本、重复键、页范围和回执错配。",
+    "将测试中的新工程身份断言分别与旧分类器及旧 CLI 比较，两组新增回归在基线上失败，在当前实现上通过。v1 明确期望项目的正例仍为 caller-input 且 revision_authority=unknown。",
+    "独立 AI 复核确认 v2/v3 原有回执校验保留，并指出直接调用者部分固定 ID 的情况，已加入失败关闭和专项回归。编译产物、配置及测试临时副本随隔离目录清除。Python 全量回归 907 项，904 通过、3 跳过、零失败。"
+  ],
+  "remaining_limits": [
+    "三份都缺项目身份的历史 v1 输入仍可执行拓扑示例。三份来自同一个外部工程时，必须通过独立固定的 project_uuid 识别错工程。项目文本相符不能认证宿主、保存节点或设计全覆盖。",
+    "本轮没有真实浏览器或 LIMENGPC 捕获，也没有重跑缺原件的 v3 历史范围实验。A1 缺真实保存修订、覆盖及物理映射证据。未验证减码、整体提速或全部功能正常。"
+  ],
+  "research_basis": [
+    "E06 将源工程身份、图页与电气端点分层，沿用固定受控标记实验。此为输入绑定修补，无论文模型准确率或工程验收主张。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/enet-scope-experiment.mjs",
+    "adapters/jlceda/src/enet-scope-experiment.ts",
+    "adapters/jlceda/test/enet-scope-experiment.test.mjs",
+    "docs/development/scoped-host-export-replay.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E2-ENET-PAGE-CENSUS.json"
+  ],
+  "next_goals": [
+    "用获准网页版试验工程的实际工程 ID 和两板三页原件执行范围核对。按两个保存节点分别记录并在新会话回读，再由独立输入核对完整工件清单。"
+  ]
+}

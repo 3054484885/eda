@@ -70,7 +70,7 @@ function receiptCaptures(manifest, base, read=readBounded) {
         Array.isArray(parsed.components) || Object.keys(parsed.components).length !== r.enet_component_count)
       throw new Error('ENET project identity or component count mismatch');
     return {activePage:c.activePage, enet, receipt_sha256:digest(receiptBytes), archive_sha256:r.archive_sha256,
-      project:r.project_uuid, schematic:r.schematic_uuid};
+      project:r.project_uuid, expectedProject, schematic:r.schematic_uuid};
   });
 }
 
@@ -128,11 +128,13 @@ try {
   if (![1,2,3].includes(manifest?.schema_version) || !Array.isArray(manifest.captures) || manifest.captures.length !== 3)
     throw new Error('Expected schema_version 1, 2 or 3 and exactly three captures');
   const bound = manifest.schema_version !== 1;
+  if (!bound && Object.hasOwn(manifest, 'project_uuid') && !text(manifest.project_uuid))
+    throw new Error('Invalid pinned project identity');
   if (detailed && (manifest.schema_version!==3 || manifest.captures.some(c=>typeof c.receiptFile!=='string'||
       !/^[a-zA-Z0-9_-]{1,64}\/supervisor-result\.json(?![\s\S])/.test(c.receiptFile))))
     throw Error('Page census requires v3 sibling receipt folders');
   const captures = bound ? receiptCaptures(manifest, dirname(path),detailed?read:readBounded) : manifest.captures.map(c => ({activePage:c.activePage,
-    enet:utf8.decode(readBounded(resolve(dirname(path), c.enetFile), ENET_V2_MAX_BYTES))}));
+    enet:utf8.decode(readBounded(resolve(dirname(path), c.enetFile), ENET_V2_MAX_BYTES)), expectedProject:manifest.project_uuid}));
   const result = classifyEnetScope(manifest.pages, captures);
   const page_census=detailed?await census(dirname(path),manifest,captures,result):undefined;
   for (const [file,{bytes,max}] of inputs) if (!readBounded(canonical(file),max).equals(bytes)) throw Error('Input changed');

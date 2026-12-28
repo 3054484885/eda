@@ -1,4 +1,4 @@
-import { normalizeEnetV2 } from './enet-v2.js';
+import { parseEnetV2Document } from './enet-v2.js';
 
 export interface ScopePage {
   page: string;
@@ -6,7 +6,7 @@ export interface ScopePage {
   net: string;
   terminals: readonly [{ uid: string; pin: string }, { uid: string; pin: string }];
 }
-export interface ScopeCapture { activePage: string; enet: string }
+export interface ScopeCapture { activePage: string; enet: string; expectedProject?: string }
 const array = (value: unknown): boolean => Array.isArray(value);
 const text = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0;
 
@@ -21,11 +21,22 @@ export function classifyEnetScope(pages: readonly ScopePage[], captures: readonl
       new Set(pages.flatMap(p => p.terminals.map(t => t.uid))).size !== 6) return fail('invalid-marker-design');
   if (!array(captures) || captures.length !== 3 || !captures.every(c => c && ids.has(c.activePage) && text(c.enet)) ||
       new Set(captures.map(c => c.activePage)).size !== 3) return fail('incomplete-capture-matrix');
+  const pinned = captures.some(c => c.expectedProject !== undefined);
+  if (pinned && !captures.every(c => text(c.expectedProject))) return fail('invalid-project-identity');
 
   const observations: { capture: ScopeCapture; visible: Set<string>; sha256: string }[] = [];
+  const unpinnedProjects = new Set<string | undefined>();
   for (const capture of captures) {
-    const report = normalizeEnetV2(capture.enet);
-    if (!report.graph) return fail('invalid-enet');
+    const {report, document} = parseEnetV2Document(capture.enet);
+    if (!report.graph || !document) return fail('invalid-enet');
+    const project = Object.hasOwn(document, 'projectId') ? document.projectId : undefined;
+    if (project !== undefined && !text(project)) return fail('invalid-project-identity');
+    if (capture.expectedProject !== undefined) {
+      if (project !== capture.expectedProject) return fail('project-identity-mismatch');
+    } else {
+      unpinnedProjects.add(project);
+      if (unpinnedProjects.size > 1) return fail('project-identity-mismatch');
+    }
     const components = new Map(report.graph.components.map(c => [c.id, c]));
     const nets = new Map(report.graph.nets.map(n => [n.name, n.pins]));
     const visible = new Set<string>();

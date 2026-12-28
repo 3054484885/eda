@@ -37,6 +37,14 @@ test('requires distinct marker UIDs and an observed ENET profile', () => {
   assert.equal(classifyEnetScope(pages,matrix).reason,'invalid-enet');
 });
 
+test('does not classify a partly pinned project matrix', () => {
+  const matrix = captures([[0],[1],[2]]);
+  for (const [i,capture] of matrix.entries())
+    capture.enet = JSON.stringify({...JSON.parse(capture.enet),projectId:i === 0 ? 'expected' : 'other'});
+  matrix[0].expectedProject = 'expected';
+  assert.equal(classifyEnetScope(pages,matrix).reason,'invalid-project-identity');
+});
+
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,6 +65,28 @@ test('CLI reads relative capture paths, fingerprints the exact bytes and rejects
     const success = run();
     assert.equal(success.status,0,success.stderr);
     assert.equal(JSON.parse(success.stdout).captures[0].source_sha256,createHash('sha256').update('\uFEFF'+source[0].enet).digest('hex'));
+    const setProject = (i, projectId) => write(`${i}.enet`, JSON.stringify({...JSON.parse(source[i].enet), projectId}));
+    for (const i of [0,1,2]) setProject(i,'fixture-project');
+    assert.equal(run().status,0);
+    for (const [projectId, reason] of [['foreign','project-identity-mismatch'], [undefined,'project-identity-mismatch'],
+      [null,'invalid-project-identity'], [41,'invalid-project-identity']]) {
+      setProject(1,projectId);
+      const rejected = run();
+      assert.equal(rejected.status,1,rejected.stderr);
+      assert.equal(JSON.parse(rejected.stdout).reason,reason);
+    }
+    setProject(1,'fixture-project');
+    write('manifest.json',JSON.stringify({...manifest,project_uuid:'expected-other'}));
+    assert.equal(JSON.parse(run().stdout).reason,'project-identity-mismatch');
+    write('manifest.json',JSON.stringify({...manifest,project_uuid:'fixture-project'}));
+    const pinned = run();
+    assert.equal(pinned.status,0,pinned.stderr);
+    const pinnedReport = JSON.parse(pinned.stdout);
+    assert.equal(pinnedReport.input_binding,'caller-input');
+    assert.equal(pinnedReport.revision_authority,'unknown');
+    write('manifest.json',JSON.stringify({...manifest,project_uuid:null}));
+    assert.equal(run().status,2);
+    write('manifest.json',JSON.stringify(manifest));
     write('1.enet',source[0].enet);
     assert.equal(run().status,1);
     write('manifest.json','{"schema_version":1,"schema_version":1}');
