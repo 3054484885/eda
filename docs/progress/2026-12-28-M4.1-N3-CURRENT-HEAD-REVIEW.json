@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N3-CURRENT-HEAD-REVIEW",
+  "title": "M4.1 N3 当前 HEAD 复核回放",
+  "date": "2026-12-28",
+  "status": "blocked",
+  "scope": "补充 N3 独立复核的当前 HEAD 证据。历史 N3 基线为 3606479ccd88598ba9c66defddf831448baf5710，当前复核 HEAD 为 512bb0958146cfc34e8cce020bb8afbc4f3db1db。复核覆盖基线之后的 uuid_path 可观测性、分发 CLI 同步、worktree 测试路径修复、阶段记录和 .eext 回归。",
+  "work_completed": [
+    "逐项列出历史 N3 基线到当前 HEAD 的变更，确认其中包含 browser-pins-cli.ts、browser-module.test.mjs、project-tree.test.mjs 和 distributions/eda-online-check.mjs 的代码或测试变更。",
+    "在当前 HEAD 上核对完整适配器回归 1702 项、Python unittest 876 项和扩展相关回归 258 项的结果记录。",
+    "核对当前分支远端 SHA、阶段反馈结构门、工作树清洁和可重建构建目录清理。"
+  ],
+  "problems": [
+    "当前 HEAD 的离线回归通过，真实在线登录会话、.eext 安装、宿主 API 回执和工程回读仍缺失。",
+    "独立 revision authority、design-wide coverage、physical pin-to-pad、target library authority、写后保存重载、DRC/DFM 和人工工程签核仍未闭合。",
+    "QA 复核发现原 N3 报告固定 SHA 不能单独覆盖后续代码变更，本节点只修正证据绑定，不把后续离线回归升级为在线验收。"
+  ],
+  "solutions": [
+    "显式保留历史复核基线 SHA 和当前 HEAD SHA，列出中间代码变化，避免把旧审查误读为当前全量签核。",
+    "把当前 HEAD 回归、包哈希、阶段反馈和远端校验写入可继承的 JSON/Markdown 节点。"
+  ],
+  "next_goals": [
+    "恢复浏览器 URL 许可和登录会话后，重新执行真实 .eext 安装、菜单采样和 JSON 回读。",
+    "取得独立修订权威、完整工程覆盖和物理 pin-to-pad 证据，再重新评估 A1 放行。"
+  ],
+  "validation": [
+    "当前 HEAD=512bb0958146cfc34e8cce020bb8afbc4f3db1db，origin/agent/m4.1-strict-identity-20261222 同 SHA。",
+    "当前 HEAD 的 stage_feedback.py check 通过 459 份报告，git diff --check 通过，工作树干净。",
+    "当前 HEAD 适配器完整回归 1702 项通过，Python unittest 876 项其中 873 通过、3 跳过，扩展相关回归 258 项通过。",
+    "当前 HEAD 的 .eext 离线包回放已记录为 package-replay 节点，包成员固定且分发包与重建包字节一致。",
+    "针对当前 HEAD 后续代码变更的 browser-module、browser-page-board 和 project-tree 定向回归：48 项通过、0 失败、0 跳过。"
+  ],
+  "remaining_limits": [
+    "该节点是当前 HEAD 的证据绑定和离线回归复核，不是人工工程签核或在线 EDA 验收。",
+    "M4.1-A1 继续 blocked，不能据此启动目标库迁移、写入、保存回读或 DRC/DFM。"
+  ],
+  "research_basis": [
+    "本节点遵循 M4.1 规划中的独立复核、源码提交绑定和实际运行证据要求。论文不替代真实宿主或工程权威。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-28-M4.1-N3-INDEPENDENT-REVIEW.json",
+    "docs/progress/2026-12-28-M4.1-N3-PATH-OBSERVABILITY.json",
+    "docs/progress/2026-12-28-M4.1-N1-FULL-REGRESSION-REPLAY.json",
+    "docs/progress/2026-12-28-M4.1-EEXT-PACKAGE-REPLAY.json",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/browser-module.test.mjs",
+    "adapters/jlceda/test/project-tree.test.mjs",
+    "distributions/eda-online-check.mjs"
+  ]
+}
