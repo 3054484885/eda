@@ -1,4 +1,5 @@
 """Archive byte provenance, rejection and output ownership; no EDA correctness claims."""
+import base64
 import hashlib
 import io
 import json
@@ -24,6 +25,31 @@ def archive(entries=None, *, metadata=b'{"title":"Example"}', source=b'opaque so
         for name, data in entries:
             z.writestr(name, data)
     return stream.getvalue()
+
+
+PAGE = b'{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"page-1"}|\n'
+
+
+def browser_capture(before, after, *, project='project-1'):
+    def stamp(value):
+        return dict(bytes=len(value), sha256=hashlib.sha256(value).hexdigest())
+    enet = '\ufeff' + json.dumps(dict(projectId=project, components={'private-part': {}}))
+    return {
+        'kind': 'eda-browser-archive-netlist-capture', 'schema_version': 1, 'enet': enet,
+        'archive_before': base64.b64encode(before).decode(), 'archive_after': base64.b64encode(after).decode(),
+        'receipt': {
+            'schema_version': 1, 'kind': 'eda-browser-online-context', 'extension_version': '0.20.0',
+            'origin_authority': 'unknown', 'revision_authority': 'unknown', 'fresh_readback': 'not-run',
+            'design_write': 'not-run', 'project_export': 'paired-digests', 'engineering_verified': False,
+            'state': 'archive-netlist-candidate', 'reason': None, 'design_wide_coverage': 'unverified',
+            'context': dict(project_id='project-1', page_id='page-1', tab_id='page-1@project-1', document_type=1),
+            'project_modified_at': None,
+            'archive_before': stamp(before), 'archive_after': stamp(after),
+            'archive_byte_state': 'same-bytes' if before == after else 'different-bytes',
+            'schematic_netlist': dict(api='sch_ManufactureData.getNetlistFile', format='JLCEDA', samples=2,
+                                      **stamp(enet.encode('utf-8'))),
+        },
+    }
 
 
 class Epro2SourceTests(unittest.TestCase):
@@ -158,6 +184,53 @@ class Epro2SourceTests(unittest.TestCase):
             if sys.platform == 'win32':
                 bad = subprocess.run([sys.executable, str(ROOT/'scripts/epro2_source.py'), '--input', str(path), '--output-directory', 'C:/must-not-create-eda-project'], capture_output=True, text=True, timeout=15)
                 self.assertEqual(bad.returncode, 1)
+
+    def test_browser_capture_distinguishes_container_bytes_from_member_changes(self):
+        entries = [('project2.json', b'{"title":"Example"}'), ('design.epru', PAGE)]
+        one, two = archive(entries), archive(list(reversed(entries)))
+        report = tool.inspect_browser_capture(json.dumps(browser_capture(one, two)).encode())
+        self.assertEqual(report['archive_byte_state'], 'different-bytes')
+        self.assertEqual(report['archive_member_deltas'], dict(missing_after=0, added_after=0, changed=0))
+        self.assertEqual(report['active_page_occurrences'], [1, 1])
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['common_revision'], 'unknown')
+        self.assertNotIn('private-part', json.dumps(report))
+        changed = browser_capture(one, archive(source=PAGE, metadata=b'{"title":"Changed"}'))
+        report = tool.inspect_browser_capture(json.dumps(changed).encode())
+        self.assertEqual(report['state'], 'blocked')
+        self.assertEqual(report['archive_member_deltas'], dict(missing_after=0, added_after=2, changed=1))
+
+    def test_browser_capture_rejects_mutation_and_caller_authority(self):
+        raw = archive(source=PAGE)
+        cases = [
+            lambda x: x['receipt'].update(revision_authority='verified'),
+            lambda x: x['receipt'].update(archive_byte_state='different-bytes'),
+            lambda x: x['receipt']['archive_before'].update(sha256='0'*64),
+            lambda x: x['receipt']['schematic_netlist'].update(samples=True),
+            lambda x: x.update(archive_after=x['archive_after']+'\n'),
+            lambda x: x.update(enet=x['enet'].lstrip('\ufeff')),
+        ]
+        for change in cases:
+            value = browser_capture(raw, raw)
+            change(value)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                tool.inspect_browser_capture(json.dumps(value).encode())
+        with self.assertRaisesRegex(ValueError, 'ENET project identity'):
+            tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, project='other')).encode())
+
+    def test_browser_capture_cli_blocks_ambiguous_page_without_emitting_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            capture = root/'capture.json'
+            duplicated = archive(source=PAGE+PAGE)
+            payload = json.dumps(browser_capture(duplicated, duplicated)).encode()
+            capture.write_bytes(payload)
+            run = subprocess.run([sys.executable, str(ROOT/'scripts/epro2_source.py'),
+                                  '--browser-capture', str(capture)], capture_output=True, text=True, timeout=15)
+            self.assertEqual(run.returncode, 3, run.stderr)
+            self.assertEqual(json.loads(run.stdout)['active_page_occurrences'], [2, 2])
+            self.assertEqual(list(root.iterdir()), [capture])
+            self.assertEqual(capture.read_bytes(), payload)
 
 
 if __name__ == '__main__':

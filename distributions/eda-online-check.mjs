@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.19.0';
+exports.version = '0.20.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -280,7 +280,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', exports.version];
 const feature = (first) => {
     const supported = new Set(releases.slice(releases.indexOf(first)));
     return (v) => supported.has(v);

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-ARCHIVE-NETLIST",
+  "title": "联合采集浏览器工程归档与原理图网表",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1 / A1.2–A1.4 在线来源只读观察。基线 d4000854968694c4e5c961d31e1052c467d6c7a8。验证合成包和已有 OpenBattery 桌面封存数据的模拟宿主。未迁移、保存或写入 EDA 工程。",
+  "work_completed": [
+    "0.20.0 增加归档与网表摘要、私有正文两个原理图菜单。按归档 A、网表 A、网表 B、归档 B 采样，多次核对同工程、图页、标签和可观测修改时间。ENET 两次原始 UTF-8 表示须相同，工程身份须匹配。",
+    "新增只读 Python CLI 选项 --browser-capture，复用现有 EPRO2 严格解析器，独立复核两份归档和网表的字节摘要、ZIP 成员、原理图页定位及 ENET 工程身份。输出只有摘要、计数和状态。",
+    "EDA 子代理实现采样与边界保护，QA 子代理运行真实打包菜单与 Python 协议测试，证据子代理核对既有桌面存档及其原始回执。"
+  ],
+  "problems": [
+    "旧网页版可分别读取工程和 ENET 摘要，缺少同一段采样中的归档成员复核入口。",
+    "两份实际桌面归档的 ZIP 时间戳可能不同。直接比较外层摘要无法区分容器差异和成员变化。",
+    "首轮全量 TypeScript 发现 12 项既有菜单回归。归档接口提前探测触发了旧菜单本不访问的宿主文件管理接口。"
+  ],
+  "solutions": [
+    "使用既有官方网表路由和无密码 EPRO2 读接口。摘要每份归档限 16 MiB。私有显示每份归档限 512 KiB、对话框限 4 MiB。菜单不下发设计写入，也不保存文件。",
+    "在本地分列归档字节差异、成员增删或变化、活动页 ID 对应的页头数量。成员变化或图页不唯一时返回 blocked。相同成员仍只得到 candidate-checked。",
+    "将新文件接口探测限制在归档菜单，保留旧菜单访问范围，并用最终分发包重跑。",
+    "发布 0.20.0 .eext 27537 字节，SHA-256 4cfe3a635423c8d96e0c36108add8faeaca049ec36e7cc689b65cda9961af0a7。配套 Node 单文件核对器 98419 字节，SHA-256 e915bd415b38b569718b7c06dec88a706620e31189084ed4f7092f09d69e4430。旧回执可按原有版本分支读取。",
+    "PWAY 清理本轮 175 个已编译的 JS/CJS、4 个打包副本、5 个 npm 日志和 96 个临时缓存，共 280 个文件、3578111 字节，移除 6 个空目录。保留原始封存、首轮失败记录和两套最终日志。"
+  ],
+  "validation": [
+    "合成测试对真实打包的扩展运行两个 ENET 接口、原始 BOM、顺序及身份漂移、权限形状、错误载荷和私有上限反例。私有对话框 JSON 经 stdin 交给 Python 复核，过程中没有写入原文。",
+    "两份原始桌面 EPRO2 各 238742 字节，容器 12 字节不同，三份成员全部一致，目标原理图页各一份。相同 ENET 183034 字节。用新发布包模拟网页宿主回放后 Python 返回 candidate-checked，common_revision=unknown。回放私有正文摘要 fabce9bbfba907e13d7efffa35b32a5c68a10a9d13bad8983f1baaf2cc6dca25。",
+    "模拟读入另一工程的存档 ENET 时返回 identity-changed，没有调用第二次归档接口，也没有交付私有正文。",
+    "最终 TypeScript 1775 项均通过。Python 全量 885 项，882 通过、0 失败，两项缺符号链接权限、一项缺 ngspice47。最终两份日志 SHA-256 分别为 3dbd6c4aa6cc8bdca5e7c23dc542937a8c6d76536e3d763a951278c27cae58d4、0136b8740ceb13c4c01131458c54e17b4b8f2aebc83be19c2f73d0f15a65fc88。",
+    "用新版单文件核对器复算 0.18.0 RA6E2 属性和板归属样本。两页匹配及差异数为 624/1、625/0。四种 PCB 归属入口的退出码是 1、1、0、1。"
+  ],
+  "remaining_limits": [
+    "真实网页版的安装、下载权限、消息窗长度与新会话复查尚未执行。LIMENGPC 未执行现场试用或清理。",
+    "归档和网表不是独立的保存修订证据。未证明原始 EPRJ3 完整同次保存、全设计电气覆盖、物理映射、迁移准入或 DRC。M4.1 A1 仍受阻。",
+    "未测量整套软件的减码、提速或完整功能等价性。"
+  ],
+  "research_basis": [
+    "E06 固定输入与失败反例。借鉴 DocEDA 的原文件、结构与电气观察分层。本次为证据采集和复核工程，未复现论文模型或评测识别准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "adapters/jlceda/eext-online-probe/README.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "scripts/epro2_source.py",
+    "tests/test_epro2_source.py",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs",
+    "distributions/eda-online-context-probe.eext",
+    ".runtime/m41-browser-archive-ts.log",
+    ".runtime/m41-browser-archive-ts-final.log",
+    ".runtime/m41-browser-archive-python.log"
+  ],
+  "next_goals": [
+    "在已登录的专业版网页隔离测试工程导入一份 0.20.0，复核实际 API、摘要、私有输入复制完整性及新会话状态。仅记录脱敏统计。",
+    "继续取得独立同次保存见证、范围内页归属及物理映射后，再按 M4.1 门槛进入目标库与迁移。"
+  ]
+}

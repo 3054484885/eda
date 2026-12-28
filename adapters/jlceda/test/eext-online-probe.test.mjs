@@ -26,14 +26,14 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
     sys_FileSystem:{saveFile:async()=>{}},
     sys_Dialog:{showInformationMessage:message=>messages.push(message)}};
   const globals={eda:host,setTimeout:clock.setTimeout??setTimeout,clearTimeout:clock.clearTimeout??clearTimeout,
-    performance:clock,crypto:webcrypto,Blob:blob,File,ArrayBuffer,TextDecoder,TextEncoder};
+    performance:clock,crypto:webcrypto,Blob:blob,File,ArrayBuffer,TextDecoder,TextEncoder,btoa};
   runInNewContext(code,globals);
   return {api:globals.edaEsbuildExportName,host,messages,globals,reads:()=>reads};
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.19.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,11);
+  assert.equal(manifest.version,'0.20.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,13);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
@@ -742,7 +742,170 @@ test('netlist file API receipts require 0.19.0 while 0.18.0 still accepts the le
   const check=receipt=>checkReceipt(JSON.stringify({receipt,enet:pcbText}),'--require-sch-enet');
   const accepted=check({...legacy,extension_version:'0.18.0'});
   assert.equal(accepted.status,0,accepted.stderr);
+  const historicalFile=check({...current,extension_version:'0.19.0'});
+  assert.equal(historicalFile.status,0,historicalFile.stderr);
   assert.equal(check({...current,extension_version:'0.18.0'}).status,1);
+});
+
+function archiveBytes(marker) {
+  const comment=Buffer.concat([Buffer.from('SecretArchive-'+marker),Buffer.from([0,255])]);
+  const archive=Buffer.alloc(22+comment.length);
+  archive.writeUInt32LE(0x06054b50);
+  archive.writeUInt16LE(comment.length,20);
+  comment.copy(archive,22);
+  return archive;
+}
+const archiveBefore=archiveBytes('before');
+const archiveDigest=bytes=>({bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
+const archiveSecrets=/SecretArchive|private detail|pinInfoMap|私有|downloaded-file/;
+function archiveFixture({file=false,withNetlist=()=>pcbText,onRead=()=>{},archives}={}) {
+  const fx=fixture(),trace=[],writes=[];
+  const getDocument=fx.host.dmt_SelectControl.getCurrentDocumentInfo;
+  fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>{
+    trace.push('context');
+    return getDocument();
+  };
+  fx.host.dmt_Project.getCurrentProjectInfo=()=>({uuid:'cloud-1',lastModifiedAt:'initial',unneeded:'private detail'});
+  const manager=fx.host.sys_FileManager;
+  let archiveReads=0,netlistReads=0;
+  function read(kind,sample) {
+    trace.push(kind+'-'+sample);
+    onRead(fx,kind,sample);
+  }
+  manager.getProjectFile=async function(...args){
+    assert.equal(this,manager);
+    assert.deepEqual(args,[undefined,undefined,'epro2']);
+    const sample=++archiveReads;
+    read('archive',sample);
+    return archives?archives(sample):new File([archiveBefore],'downloaded-file.epro2');
+  };
+  const readNetlist=()=>{
+    const sample=++netlistReads;
+    read('enet',sample);
+    return withNetlist(sample);
+  };
+  if(file) manufactureNetlist(fx,()=>new File([readNetlist()],'downloaded-file.enet'));
+  else {
+    const netlist={async getNetlist(...args){
+      assert.equal(this,netlist);
+      assert.deepEqual(args,['JLCEDA']);
+      return readNetlist();
+    }};
+    fx.host.sch_Netlist=netlist;
+  }
+  fx.host.sys_FileSystem={saveFile:()=>writes.push('saveFile'),saveFileToFileSystem:()=>writes.push('saveFileToFileSystem')};
+  fx.host.sch_Document={save:()=>writes.push('save')};
+  return {...fx,trace,writes};
+}
+function assertArchiveSampling(trace) {
+  const reads=trace.filter(step=>step!=='context');
+  assert.deepEqual(reads,['archive-1','enet-1','enet-2','archive-2']);
+  const positions=[-1,...reads.map(step=>trace.indexOf(step)),trace.length];
+  for(let i=1;i<positions.length;i++)assert.ok(trace.slice(positions[i-1]+1,positions[i]).includes('context'));
+}
+for (const file of [false,true]) {
+  test(`packaged archive menu hashes stable original bytes with the ${file?'file':'legacy'} ENET API`,async()=>{
+    assert.equal(manifest.headerMenus.schematic[0].menuItems[11].registerFn,'probeOnlineArchiveNetlist');
+    const fx=archiveFixture({file});
+    if(!file)manufactureNetlist(fx,()=>{assert.fail('Legacy netlist read unexpectedly fell back');});
+    const result=await fx.api.probeOnlineArchiveNetlist();
+    assert.equal(result.state,'archive-netlist-candidate');
+    assert.equal(result.extension_version,manifest.version);
+    assert.equal(result.context.page_id,'page-1');
+    assert.equal(result.revision_authority,'unknown');
+    assert.equal(result.design_wide_coverage,'unverified');
+    assert.equal(result.engineering_verified,false);
+    assert.equal(result.archive_byte_state,'same-bytes');
+    assert.deepEqual({...result.archive_before},archiveDigest(archiveBefore));
+    assert.deepEqual({...result.archive_after},archiveDigest(archiveBefore));
+    assert.deepEqual({...result.schematic_netlist},{
+      api:file?'sch_ManufactureData.getNetlistFile':'sch_Netlist.getNetlist',
+      format:'JLCEDA',samples:2,...archiveDigest(Buffer.from(pcbText)),
+    });
+    assertArchiveSampling(fx.trace);
+    assert.deepEqual(fx.writes,[]);
+    assert.doesNotMatch(JSON.stringify(result),archiveSecrets);
+    assert.equal(fx.messages.length,1);
+    assert.doesNotMatch(fx.messages[0],archiveSecrets);
+    assert.ok(!fx.messages[0].includes(archiveBefore.toString('base64')));
+  });
+}
+test('changed archive bytes remain an observation and raw captures are available only in the private dialog',async()=>{
+  assert.equal(manifest.headerMenus.schematic[0].menuItems[12].registerFn,'probeOnlinePrivateArchiveNetlist');
+  const archivePair=JSON.parse(execFileSync('python',['-c',[
+    'import base64,io,json,zipfile',
+    'def archive(comment):',
+    '    stream = io.BytesIO()',
+    '    with zipfile.ZipFile(stream, "w") as z:',
+    '        z.writestr(zipfile.ZipInfo("project2.json"), b\'{"title":"SecretArchive"}\')',
+    '        z.writestr(zipfile.ZipInfo("design.epru"), b\'{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"page-1"}|\\n\')',
+    '        z.comment = comment',
+    '    return base64.b64encode(stream.getvalue()).decode()',
+    'print(json.dumps([archive(b"before"), archive(b"after")]))',
+  ].join('\n')],{cwd:root,encoding:'utf8',windowsHide:true})).map(text=>Buffer.from(text,'base64'));
+  const [before,after]=archivePair;
+  const fx=archiveFixture({file:true,archives:i=>new File([archivePair[(i-1)%2]],'downloaded-file.epro2')});
+  const summary=await fx.api.probeOnlineArchiveNetlist();
+  const privateSummary=await fx.api.probeOnlinePrivateArchiveNetlist();
+  assert.equal(summary.state,'archive-netlist-candidate');
+  assert.equal(summary.archive_byte_state,'different-bytes');
+  assert.equal(summary.revision_authority,'unknown');
+  assert.deepEqual({...summary.archive_after},archiveDigest(after));
+  assert.deepEqual(JSON.parse(JSON.stringify(privateSummary)),JSON.parse(JSON.stringify(summary)));
+  assert.equal(fx.messages.length,2);
+  const payload=JSON.parse(fx.messages[1]);
+  assert.deepEqual(Object.keys(payload).sort(),['archive_after','archive_before','enet','kind','receipt','schema_version']);
+  assert.equal(payload.kind,'eda-browser-archive-netlist-capture');
+  assert.equal(payload.schema_version,1);
+  assert.equal(payload.enet,pcbText);
+  assert.deepEqual(payload.receipt,JSON.parse(JSON.stringify(privateSummary)));
+  for(const [key,expected] of [['archive_before',before],['archive_after',after]]){
+    assert.equal(payload[key],expected.toString('base64'));
+    assert.ok(!JSON.stringify([summary,privateSummary,fx.messages[0]]).includes(payload[key]));
+  }
+  assert.doesNotMatch(JSON.stringify([summary,privateSummary,fx.messages[0]]),archiveSecrets);
+  assert.deepEqual(fx.writes,[]);
+  const checked=execFileSync('python',['-c',[
+    'import json,sys',
+    'sys.path.insert(0, "scripts")',
+    'from epro2_source import inspect_browser_capture',
+    'print(json.dumps(inspect_browser_capture(sys.stdin.buffer.read())))',
+  ].join('\n')],{cwd:root,input:fx.messages[1],encoding:'utf8',windowsHide:true});
+  const verification=JSON.parse(checked);
+  assert.deepEqual(verification.archive_member_deltas,{missing_after:0,added_after:0,changed:0});
+  assert.deepEqual(verification.active_page_occurrences,[1,1]);
+  assert.equal(verification.archive_byte_state,'different-bytes');
+  assert.equal(verification.capture_sha256,archiveDigest(Buffer.from(fx.messages[1])).sha256);
+  assert.equal(verification.state,'candidate-checked');
+  assert.equal(verification.common_revision,'unknown');
+  assert.equal(verification.design_wide_coverage,'unverified');
+  assert.doesNotMatch(checked,archiveSecrets);
+});
+test('archive capture rejects changed ENET bytes, moving page or timestamp and an oversized private archive',async()=>{
+  const oversized=new Blob(['does not fit']);
+  Object.defineProperty(oversized,'size',{value:512*1024+1});
+  let oversizedReads=0;
+  oversized.arrayBuffer=()=>{oversizedReads++;return new ArrayBuffer(1);};
+  for (const [options,reason] of [
+    [{file:true,withNetlist:i=>i===1?pcbText:pcbText.slice(1)},'invalid-export'],
+    [{withNetlist:()=>JSON.stringify({projectId:'cloud-1',components:[]})},'invalid-export'],
+    [{onRead:(fx,kind)=>{if(kind==='enet')fx.host.dmt_SelectControl.getCurrentDocumentInfo=()=>
+      ({uuid:'page-2',tabId:'tab-1',parentProjectUuid:'cloud-1',documentType:1});}},'identity-changed'],
+    [{onRead:(fx,kind)=>{if(kind==='archive')fx.host.dmt_Project.getCurrentProjectInfo=()=>
+      ({uuid:'cloud-1',lastModifiedAt:'changed'});}},'identity-changed'],
+    [{archives:()=>oversized},'invalid-export'],
+  ]) {
+    const fx=archiveFixture(options);
+    const result=await fx.api.probeOnlinePrivateArchiveNetlist();
+    assert.deepEqual([result.state,result.reason,result.context],['incomplete',reason,null]);
+    assert.equal(result.archive_before,undefined);
+    assert.equal(result.schematic_netlist,undefined);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),archiveSecrets);
+    assert.ok(!JSON.stringify(fx.messages).includes(archiveBefore.toString('base64')));
+    assert.deepEqual(fx.writes,[]);
+    assert.ok(!fx.trace.includes('archive-2'));
+  }
+  assert.equal(oversizedReads,0);
 });
 
 test('paired page rejects a file whose BOM changes between reads',async()=>{

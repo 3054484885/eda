@@ -22,7 +22,7 @@ type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 
 declare const shared: typeof import('../../src/browser-pins.js');
 declare const checks: typeof import('../../src/browser-compare.js');
 declare const sources: typeof import('../../src/browser-source.js');
-type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page';
+type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page'|'archive-netlist';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict') =>
@@ -119,12 +119,45 @@ async function readPage(components:NonNullable<Host['sch_PrimitiveComponent']>,b
   }
   return {state:'page' as const,items:shared.pageItems(items)};
 }
-const batch=(mode:Mode)=>mode==='board'||mode==='paired'||mode==='page';
+const batch=(mode:Mode)=>mode==='board'||mode==='paired'||mode==='page'||mode==='archive-netlist';
 const timeoutFor=(mode:Mode)=>mode==='digest'||batch(mode)?30000:5000;
+const maxArchiveBytes=16*1024*1024, maxPrivateArchiveBytes=512*1024;
 async function digestHex(bytes:ArrayBuffer,bounded:Bounded){
   const hash=await bounded(()=>globalThis.crypto.subtle.digest('SHA-256',bytes));
   if(!(hash instanceof ArrayBuffer)||hash.byteLength!==32)return null;
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function blobBytes(value:unknown,maximum:number,bounded:Bounded){
+  if(!(value instanceof Blob))return null;
+  const size=value.size;
+  if(!Number.isSafeInteger(size)||size<1||size>maximum)return null;
+  const bytes=await bounded(()=>value.arrayBuffer());
+  return bytes instanceof ArrayBuffer&&bytes.byteLength===size?bytes:null;
+}
+function schematicNetlistReader(host:Host,bounded:Bounded){
+  const net=host.sch_Netlist, legacy=net?.getNetlist;
+  if(typeof legacy==='function')return {api:'sch_Netlist.getNetlist' as const,read:()=>bounded(()=>legacy.call(net,'JLCEDA'))};
+  const manufacture=host.sch_ManufactureData, file=manufacture?.getNetlistFile;
+  if(typeof file!=='function')return null;
+  return {api:'sch_ManufactureData.getNetlistFile' as const,read:async()=>{
+    const bytes=await blobBytes(await bounded(()=>file.call(manufacture,undefined,'JLCEDA')),shared.maxNetlistBytes,bounded);
+    if(!bytes)return null;
+    try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{return null;}
+  }};
+}
+function netlistInput(text:unknown){
+  if(typeof text!=='string'||text.length>shared.maxNetlistBytes||!text.trim()||/\p{Cs}/u.test(text))return null;
+  const blob=new Blob([text]);
+  return blob.size<=shared.maxNetlistBytes?{text,blob}:null;
+}
+function equalArchiveBytes(before:ArrayBuffer,after:ArrayBuffer,deadline:number){
+  if(before.byteLength!==after.byteLength)return false;
+  const a=new Uint8Array(before), b=new Uint8Array(after);
+  for(let i=0;i<a.length;i++){
+    if((i&0xffff)===0&&performance.now()>=deadline)throw expired;
+    if(a[i]!==b[i])return false;
+  }
+  return true;
 }
 // Snapshot only tree identities before the next await. Host objects may be reused in place.
 function snapshotLinks(info:Record<string,unknown>,project:string) {
@@ -184,6 +217,8 @@ function until(deadline:number):Bounded {
   };
 }
 type AttributeSample=ReturnType<typeof sources.attributeSample>;
+type ArchiveNetlistOriginals={enet:string;before:ArrayBuffer;after:ArrayBuffer};
+type ArchiveNetlistOptions={deadline:number;capture:((value:ArchiveNetlistOriginals)=>void)|undefined};
 async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bounded:Bounded,deadline:number) {
   const items=await bounded(()=>api.getAll!());
   if(!Array.isArray(items))throw Error('Invalid attribute batch');
@@ -203,8 +238,8 @@ async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bo
 }
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void,
     expected?:Staged['side']['receipt'], captureSource?:(text:string,hash:string,attributes?:AttributeSample,binding?:string)=>void,
-    collectAttributes=false) {
-  const digest=mode==='digest';
+    collectAttributes=false,archiveOptions?:ArchiveNetlistOptions) {
+  const digest=mode==='digest', archiveNetlist=mode==='archive-netlist';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
   try {
     if (typeof host?.sys_Environment?.isClient !== 'function') return stop('api-unavailable');
@@ -212,7 +247,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     const project = host.dmt_Project, selection = host.dmt_SelectControl;
     if (typeof project?.getCurrentProjectInfo !== 'function' || typeof selection?.getCurrentDocumentInfo !== 'function')
       return stop('api-unavailable');
-    const deadline = performance.now() + timeoutMs;
+    const deadline = archiveOptions?.deadline??performance.now()+timeoutMs;
     const bounded=until(deadline);
     if(batch(mode) && typeof Blob!=='function') return stop('api-unavailable');
     const isPcb=mode==='pads'||mode==='board'||mode==='paired';
@@ -222,11 +257,12 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       return stop('api-unavailable');
     const attributes=collectAttributes?host.sch_PrimitiveAttribute:undefined;
     if(collectAttributes&&(!captureSource||typeof attributes?.getAll!=='function'))return stop('api-unavailable');
-    const net=mode==='paired'?host.pcb_Net:mode==='page'?host.sch_Netlist:undefined;
-    const legacyReader=net?.getNetlist;
-    const manufacture=mode==='page'?host.sch_ManufactureData:undefined;
-    const fileReader=typeof legacyReader==='function'?undefined:manufacture?.getNetlistFile;
-    if((mode==='paired'||mode==='page') && ((typeof legacyReader!=='function'&&typeof fileReader!=='function')||typeof globalThis.crypto?.subtle?.digest!=='function'))
+    const schematic=mode==='page'||archiveNetlist?schematicNetlistReader(host,bounded):null;
+    const pcbNet=mode==='paired'?host.pcb_Net:undefined, pcbReader=pcbNet?.getNetlist;
+    const archiveManager=archiveNetlist?host.sys_FileManager:undefined, archiveReader=archiveManager?.getProjectFile;
+    if(((mode==='page'||archiveNetlist)&&!schematic)||(mode==='paired'&&typeof pcbReader!=='function')||
+      ((mode==='paired'||mode==='page'||archiveNetlist)&&typeof globalThis.crypto?.subtle?.digest!=='function')||
+      (archiveNetlist&&typeof archiveReader!=='function'))
       return stop('api-unavailable');
     const pcb=isPcb?host.dmt_Pcb:undefined, components=isPcb?host.pcb_PrimitiveComponent:undefined;
     if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
@@ -269,21 +305,50 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       !observed||!('board_link' in expected)||JSON.stringify(observed)!==JSON.stringify(expected.board_link)||
       (modified!=null && expected.project_modified_at!==null && modified!==expected.project_modified_at)))
       return stop('identity-conflict');
+    const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
+    if(archiveNetlist){
+      if(first.document_type!==1||!schematic||!archiveReader)return stop('identity-unavailable');
+      if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
+      const maximum=archiveOptions?.capture?maxPrivateArchiveBytes:maxArchiveBytes;
+      const readArchive=async()=>{
+        const file=await bounded(()=>archiveReader.call(archiveManager,undefined,undefined,'epro2'));
+        const bytes=await blobBytes(file,maximum,bounded);
+        if(!bytes)return null;
+        const sha256=await digestHex(bytes,bounded);
+        return sha256?{raw:bytes,stamp:{bytes:bytes.byteLength,sha256}}:null;
+      };
+      const before=await readArchive();
+      if(!before)return stop('invalid-export');
+      if(!await stable())return stop('identity-changed');
+      const enet=netlistInput(await schematic.read());
+      if(!enet)return stop('invalid-export');
+      if(!await stable())return stop('identity-changed');
+      if(await schematic.read()!==enet.text)return stop('invalid-export');
+      if(!await stable())return stop('identity-changed');
+      let data:ReturnType<typeof record>;
+      try{data=record(JSON.parse(enet.text.replace(/^\uFEFF/u,'')));}catch{return stop('invalid-export');}
+      if(!data||!record(data.components))return stop('invalid-export');
+      if(data.projectId!==first.project_id)return stop('identity-changed');
+      const after=await readArchive();
+      if(!after)return stop('invalid-export');
+      const bytes=await blobBytes(enet.blob,shared.maxNetlistBytes,bounded);
+      if(!bytes)return stop('invalid-export');
+      const sha256=await digestHex(bytes,bounded);
+      if(!sha256)return stop('invalid-export');
+      const same=before.stamp.sha256===after.stamp.sha256&&equalArchiveBytes(before.raw,after.raw,deadline);
+      if(!await stable())return stop('identity-changed');
+      archiveOptions?.capture?.({enet:enet.text,before:before.raw,after:after.raw});
+      return {...shared.header(),state:'archive-netlist-candidate',reason:null,context:first,
+        project_modified_at:modified??null,project_export:'paired-digests',archive_before:before.stamp,archive_after:after.stamp,
+        archive_byte_state:same?'same-bytes':'different-bytes',schematic_netlist:shared.netlist(schematic.api,bytes.byteLength,sha256),
+        design_wide_coverage:'unverified'} as const;
+    }
     if(mode==='pins'||mode==='bindings'||isPcb||mode==='page'){
-      const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
       if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
       if(batch(mode)){
         const readItems=()=>first.document_type===3 ? readBoard(components!,bounded,first,modified!) : readPage(page!,bounded);
         // Bracket both component observations with independent reads of the original netlist.
-        const readNet=async()=>{
-          if(typeof legacyReader==='function')return bounded(()=>legacyReader.call(net,'JLCEDA'));
-          const file=await bounded(()=>fileReader!.call(manufacture,undefined,'JLCEDA'));
-          if(!(file instanceof Blob) || !Number.isSafeInteger(file.size) || file.size<1 || file.size>shared.maxNetlistBytes)
-            return null;
-          const bytes=await bounded(()=>file.arrayBuffer());
-          if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)return null;
-          try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{return null;}
-        };
+        const readNet=()=>schematic?schematic.read():bounded(()=>pcbReader!.call(pcbNet,'JLCEDA'));
         const readSource=()=>bounded(()=>host.sys_FileManager!.getDocumentSource!());
         let document:string|undefined;
         if(captureSource){
@@ -293,12 +358,10 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
           document=text;
           if(!await stable())return stop('identity-changed');
         }
-        let raw:string|undefined;
+        let netlist:ReturnType<typeof netlistInput>=null;
         if(mode!=='board'){
-          const text=await readNet();
-          if(typeof text!=='string'||text.length>shared.maxNetlistBytes||!text.trim()||/\p{Cs}/u.test(text)||
-            new Blob([text]).size>shared.maxNetlistBytes)return stop('invalid-export');
-          raw=text;
+          netlist=netlistInput(await readNet());
+          if(!netlist)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
         }
         let before:AttributeSample|undefined;
@@ -318,18 +381,19 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
           if(JSON.stringify(before)!==JSON.stringify(after))return stop('selection-changed');
         }
 
-        if(raw!==undefined){
+        if(netlist){
+          const {text:raw,blob}=netlist;
           if(await readNet()!==raw)return stop('invalid-export');
           const data=record(JSON.parse(raw.replace(/^\uFEFF/u,'')));
           if(!data || data.projectId!==first.project_id)return stop('identity-changed');
-          const bytes=await bounded(()=>new Blob([raw]).arrayBuffer());
+          const bytes=await bounded(()=>blob.arrayBuffer());
           if(!(bytes instanceof ArrayBuffer))return stop('invalid-export');
           const hash=await digestHex(bytes,bounded);
           if(!hash)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
           const candidate=a.state==='page'&&first.document_type===1
             ? {...shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash,
-                typeof legacyReader==='function'?'sch_Netlist.getNetlist':'sch_ManufactureData.getNetlistFile'),board_link:observed}:undefined;
+                schematic!.api),board_link:observed}:undefined;
           if(captureSource&&document!==undefined){
             if(await readSource()!==document)return stop('invalid-export');
             const sourceBytes=await bounded(()=>new Blob([document!]).arrayBuffer());
@@ -378,10 +442,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
         return stop('api-unavailable');
       if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
       const file=await bounded(()=>manager!.getProjectFile!(undefined,undefined,'epro2'));
-      if(!(file instanceof Blob) || !Number.isSafeInteger(file.size) || file.size<1 || file.size>16*1024*1024)
-        return stop('invalid-export');
-      const bytes=await bounded(()=>file.arrayBuffer());
-      if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)return stop('invalid-export');
+      const bytes=await blobBytes(file,maxArchiveBytes,bounded);
+      if(!bytes)return stop('invalid-export');
       const sha256=await digestHex(bytes,bounded);
       if(!sha256)return stop('invalid-export');
       artifact={requested_type:'epro2',bytes:bytes.byteLength,sha256,content_validation:'not-run',persisted:false};
@@ -406,6 +468,8 @@ export const probeOnlineCheckPage=()=>menu('page','local');
 export const probeOnlineSource=()=>menu('page','source');
 export const probeOnlineAttributes=()=>menu('page','attributes');
 export const probeOnlinePrivateAttributes=()=>menu('page','private-attributes');
+export const probeOnlineArchiveNetlist=()=>menu('archive-netlist');
+export const probeOnlinePrivateArchiveNetlist=()=>menu('archive-netlist',true);
 export const probeOnlineCheckBoard=()=>menu('paired','local');
 export const probeOnlineStagePage=()=>menu('page','stage');
 export const probeOnlineCompareBoard=()=>menu('paired','join');
@@ -534,12 +598,48 @@ async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
     try{return fail(stop(error===expired?'timeout':'invalid-export'));}catch{return stop('host-error');}
   }
 }
+function base64(bytes:ArrayBuffer,deadline:number){
+  const input=new Uint8Array(bytes);
+  let binary='';
+  for(let offset=0;offset<input.length;offset+=32768){
+    if(performance.now()>=deadline)throw expired;
+    binary+=String.fromCharCode(...input.subarray(offset,offset+32768));
+  }
+  return btoa(binary);
+}
+async function archiveNetlistMenu(host:Host|undefined,showPrivate:boolean){
+  const dialog=host?.sys_Dialog;
+  if(typeof dialog?.showInformationMessage!=='function'||(showPrivate&&typeof btoa!=='function'))return stop('api-unavailable');
+  const timeoutMs=timeoutFor('archive-netlist'), deadline=performance.now()+timeoutMs;
+  let receipt:Awaited<ReturnType<typeof observe>>;
+  let capture:string|undefined;
+  try{
+    let originals:ArchiveNetlistOriginals|undefined;
+    receipt=await observe(host,timeoutMs,'archive-netlist',undefined,undefined,undefined,false,{
+      deadline,capture:showPrivate?value=>{originals=value;}:undefined,
+    });
+    if(receipt.state==='archive-netlist-candidate'&&showPrivate){
+      if(!originals)throw Error('Missing archive samples');
+      capture=sources.dialogJson({kind:'eda-browser-archive-netlist-capture',schema_version:1,receipt,enet:originals.enet,
+        archive_before:base64(originals.before,deadline),archive_after:base64(originals.after,deadline)});
+      if(new Blob([capture]).size>sources.maxCaptureBytes)receipt=stop('invalid-export');
+    }
+    if(performance.now()>=deadline)receipt=stop('timeout');
+  }catch(error){receipt=stop(error===expired?'timeout':'invalid-export');}
+  const privateCapture=receipt.state==='archive-netlist-candidate'?capture:undefined;
+  try{
+    dialog.showInformationMessage(privateCapture??sources.dialogJson(receipt),privateCapture===undefined
+      ? '工程归档与原理图网表 · 仅核对本次采样' : '含私有工程归档与网表 · 仅供本地核对 · 未放行');
+    return receipt;
+  }catch{return stop('host-error');}
+}
 async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'source'|'attributes'|'private-attributes'=false) {
   if (active) return stop('busy');
   active = true;
   try {
     const previous=takePage();
     const host = typeof eda === 'undefined' ? undefined : eda;
+    if(mode==='archive-netlist')return await archiveNetlistMenu(host,includeEnet===true);
     if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
     if(includeEnet==='stage'||includeEnet==='join')
       return await pairMenu(host!,includeEnet,includeEnet==='join'?previous:undefined);

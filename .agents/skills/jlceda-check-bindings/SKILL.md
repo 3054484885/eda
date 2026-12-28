@@ -7,7 +7,9 @@ metadata:
 
 # 原理图与 PCB 来源核对
 
-0.19.0 原理图回执同时支持旧文本接口与官方网表文件接口。查 `schematic_netlist.api`、字节数和 SHA-256，按[在线说明](../../../adapters/jlceda/eext-online-probe/README.md#其余只读菜单)核对当前宿主。文件回执只接受 0.19.0；两侧回执仍须同一版。
+0.19.0 起的原理图回执支持旧文本接口与官方网表文件接口。查 `schematic_netlist.api`、字节数和 SHA-256，按[在线说明](../../../adapters/jlceda/eext-online-probe/README.md#其余只读菜单)核对当前宿主。联合比较两侧回执时使用同一版本。
+
+0.20.0 按[归档与网表说明](../../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)区分浏览器 ZIP 字节变化和成员变化。私有正文只供 D 盘本地 CLI，成功仍保留保存修订与电气覆盖未知。无完整正文时只记录菜单摘要及状态。
 
 需要锁定来源库与对象身份时，使用 schema_version=2 的 --binding-reference。逐单元查看 reference.unit_bindings，分开记录库号相等、对象 UUID 相等、PCB 库号是否仅等于本工程 ID。library_authority=unknown 不能写成已确认库。schema_version=1 只适合历史 component-only 回放。
 

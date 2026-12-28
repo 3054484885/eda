@@ -1,6 +1,8 @@
 """Bounded EPRO2 source extraction. Original bytes and archive inventory are data."""
 from __future__ import annotations
 import argparse
+import base64
+import binascii
 from decimal import Decimal, InvalidOperation
 import hashlib
 import io
@@ -16,6 +18,8 @@ from bounded_io import limited_bytes, READ_BLOCK_BYTES
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_MEMBER = 16 * 1024 * 1024
 MAX_TOTAL = 128 * 1024 * 1024
+MAX_BROWSER_CAPTURE = 4 * 1024 * 1024
+MAX_BROWSER_ARCHIVE = 512 * 1024
 
 
 def d_path(value):
@@ -191,13 +195,127 @@ def extract_source(input_path, output_directory):
                 entries=len(report['entries']),semantic_validation='not-run')
 
 
+def _require_shape(value, keys):
+    if not isinstance(value, dict) or value.keys() != keys:
+        raise ValueError('Unexpected browser capture fields')
+
+
+def _artifact_digest(raw, stamp, limit):
+    return (type(stamp['bytes']) is int and stamp['bytes'] == len(raw)
+            and 0 < len(raw) <= limit and stamp['sha256'] == hashlib.sha256(raw).hexdigest())
+
+
+def inspect_browser_capture(raw):
+    """Check the supplied bytes and archive members without asserting their origin."""
+    from audit_jlceda_archive_body import _documents
+
+    if not 1 <= len(raw) <= MAX_BROWSER_CAPTURE:
+        raise ValueError('Browser capture exceeds byte budget')
+    capture = strict_metadata_json(raw)
+    _require_shape(capture, {'kind', 'schema_version', 'receipt', 'enet', 'archive_before', 'archive_after'})
+    if capture['kind'] != 'eda-browser-archive-netlist-capture' or type(capture['schema_version']) is not int or capture['schema_version'] != 1:
+        raise ValueError('Unsupported browser capture')
+    receipt = capture['receipt']
+    fixed = {
+        'schema_version': 1, 'kind': 'eda-browser-online-context', 'extension_version': '0.20.0',
+        'origin_authority': 'unknown', 'revision_authority': 'unknown', 'fresh_readback': 'not-run',
+        'design_write': 'not-run', 'project_export': 'paired-digests', 'engineering_verified': False,
+        'state': 'archive-netlist-candidate', 'reason': None, 'design_wide_coverage': 'unverified',
+    }
+    _require_shape(receipt, fixed.keys() | {'context', 'project_modified_at', 'archive_before',
+                                          'archive_after', 'archive_byte_state', 'schematic_netlist'})
+    if any(type(receipt[k]) is not type(v) or receipt[k] != v for k, v in fixed.items()):
+        raise ValueError('Unsupported browser receipt state')
+    scope = receipt['context']
+    _require_shape(scope, {'project_id', 'page_id', 'tab_id', 'document_type'})
+    project, page, tab = (scope[k] for k in ('project_id', 'page_id', 'tab_id'))
+    def identifier(value):
+        return isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', value) is not None
+    if (type(scope['document_type']) is not int or scope['document_type'] != 1 or not identifier(project)
+            or not identifier(page) or not (identifier(tab) or tab == page + '@' + project)):
+        raise ValueError('Invalid browser page identity')
+    modified_at = receipt['project_modified_at']
+    if modified_at is not None and (not isinstance(modified_at, str) or len(modified_at) > 128 or not modified_at.strip()):
+        raise ValueError('Invalid browser modification timestamp')
+    net_stamp = receipt['schematic_netlist']
+    _require_shape(net_stamp, {'api', 'bytes', 'format', 'samples', 'sha256'})
+    if (net_stamp['api'] not in ('sch_Netlist.getNetlist', 'sch_ManufactureData.getNetlistFile')
+            or net_stamp['format'] != 'JLCEDA' or type(net_stamp['samples']) is not int or net_stamp['samples'] != 2
+            or not isinstance(capture['enet'], str)):
+        raise ValueError('Unsupported ENET observation')
+    enet_bytes = capture['enet'].encode('utf-8')
+    if not _artifact_digest(enet_bytes, net_stamp, 1024 * 1024):
+        raise ValueError('ENET byte digest mismatch')
+    enet = strict_metadata_json(enet_bytes)
+    if not isinstance(enet, dict) or enet.get('projectId') != project or not isinstance(enet.get('components'), dict):
+        raise ValueError('ENET project identity or components missing')
+
+    archives = []
+    for side in ('archive_before', 'archive_after'):
+        stamp, encoded = receipt[side], capture[side]
+        _require_shape(stamp, {'bytes', 'sha256'})
+        if not isinstance(encoded, str) or not 1 <= len(encoded) <= ((MAX_BROWSER_ARCHIVE + 2) // 3) * 4:
+            raise ValueError('Invalid encoded browser archive size')
+        try:
+            data = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError('Invalid browser archive encoding') from exc
+        if base64.b64encode(data).decode('ascii') != encoded or not _artifact_digest(data, stamp, MAX_BROWSER_ARCHIVE):
+            raise ValueError('Browser archive byte digest mismatch')
+        archives.append(data)
+    byte_state = 'same-bytes' if archives[0] == archives[1] else 'different-bytes'
+    if receipt['archive_byte_state'] != byte_state:
+        raise ValueError('Archive byte state mismatch')
+    before, before_source = inspect_bytes(archives[0])
+    prior = _documents(before_source)
+    if byte_state == 'same-bytes':
+        after, later = before, prior
+    else:
+        after, after_source = inspect_bytes(archives[1])
+        later = prior if after_source == before_source else _documents(after_source)
+    one, two = ({v['path']: v for v in report['entries']} for report in (before, after))
+    deltas = {'missing_after': len(one.keys() - two.keys()), 'added_after': len(two.keys() - one.keys()),
+              'changed': sum(one[key] != two[key] for key in one.keys() & two.keys())}
+    occurrences = [len(docs.get(('SCH_PAGE', page), ())) for docs in (prior, later)]
+    state = 'candidate-checked' if not any(deltas.values()) and occurrences == [1, 1] else 'blocked'
+    return {
+        'schema_version': 1, 'kind': 'jlceda-browser-archive-netlist-check', 'state': state,
+        'capture_sha256': hashlib.sha256(raw).hexdigest(),
+        'archive_byte_state': byte_state,
+        'archive_member_deltas': deltas,
+        'archive_member_counts': [len(one), len(two)],
+        'active_page_occurrences': occurrences,
+        'schematic_netlist': dict(net_stamp, components=len(enet['components'])),
+        'archive_before': receipt['archive_before'], 'archive_after': receipt['archive_after'],
+        'host_authenticated': False, 'common_revision': 'unknown', 'design_wide_coverage': 'unverified',
+        'engineering_verified': False,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', required=True)
-    parser.add_argument('--output-directory', required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--input')
+    mode.add_argument('--browser-capture')
+    parser.add_argument('--output-directory')
     args = parser.parse_args()
+    if (args.input is None) != (args.output_directory is None):
+        parser.error('--output-directory is required only with --input')
     try:
         d_path(Path.cwd())
+        if args.browser_capture is not None:
+            requested = Path(args.browser_capture)
+            if requested.is_symlink():
+                raise ValueError('Input symlink unsupported')
+            path = d_path(requested)
+            if not path.is_file():
+                raise ValueError('Explicit browser capture file required')
+            raw = limited_bytes(path, MAX_BROWSER_CAPTURE)
+            checked = inspect_browser_capture(raw)
+            if limited_bytes(path, MAX_BROWSER_CAPTURE) != raw:
+                raise ValueError('Browser capture changed during inspection')
+            print(json.dumps(checked, ensure_ascii=False))
+            return 0 if checked['state'] == 'candidate-checked' else 3
         result = extract_source(args.input, args.output_directory)
         print(json.dumps(result, ensure_ascii=False))
         return 0
