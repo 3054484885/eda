@@ -5,7 +5,7 @@
 在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.18.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 25853 字节，SHA-256 为 `d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a`。
 
 1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.140 已观察到在线编辑器窗口，管理器和导入结果仍待实测。
-2. 选择上面的候选包，在「已安装」中启用「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。如果 V4 报兼容错误，保留版本和完整提示。探针可在编辑器内独立运行，无需启用外部交互或安装网关。
+2. 选择上面的候选包，在「已安装」中启用「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。[官方 SDK 模板](https://github.com/easyeda/pro-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json)同样使用 3.2 系列 API 版本（`^3.2.0`）。V4.1.140 是否接受此包，需查看导入和启用结果。遇到兼容错误时记下版本和完整提示。探针可在编辑器内独立运行，无需启用外部交互或安装网关。
 3. 未显示顶部菜单时从「高级」进入。打开测试原理图，先运行「核对当前工程与图页」。记录编辑器版本、导入结果、扩展启用状态，以及该菜单是否返回正确工程和图页的摘要，然后再核对属性。
 
 ## 核对当前页属性图元

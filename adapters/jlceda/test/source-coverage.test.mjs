@@ -253,6 +253,24 @@ test('conflicting symbol, different designator or duplicate number never consume
     assert.equal(r.summary.unpaired_pcb_declarations,1);
   }
 });
+test('a second number on the same local pad prevents both equality and same-set comparisons',()=>{
+  for(const pcbNet of ['rail','different']){
+    const r=run({conflictingPad:true,pcbNet});
+    assert.deepEqual(r.summary.comparison,{'unresolved-pad-declaration':1});
+    assert.equal(r.exported[0].pins[0].pcb,null);
+    assert.deepEqual(r.unpaired_pcb_declarations.map(d=>[d.number,d.net,d.state]),[
+      ['01',pcbNet,'exact-template-reference'],['02','other','pad-number-conflict']]);
+    assert.deepEqual(r.differences,[]);
+    assert.ok(r.blockers.includes('board-comparison-incomplete-or-conflicting'));
+  }
+});
+test('separate instances may use the same template pad ID without sharing declarations',()=>{
+  const r=run({peer:true});
+  assert.deepEqual(r.summary.comparison,{equal:2});
+  assert.deepEqual(r.unpaired_pcb_declarations,[]);
+  assert.deepEqual(r.exported.map(c=>JSON.parse(c.pins[0].pcb.source.atom_id)),[
+    ['PAD_NET','r','01','pad'],['PAD_NET','s','01','pad']]);
+});
 test('mismatched board, changed ENET bytes, orphan PAD_NET and missing native evidence fail closed',async()=>{
   const args=fixture();
   assert.throws(()=>observeSourceCoverage(args[0],sch,...args.slice(2)),/board and page/);

@@ -69,6 +69,9 @@ export function observeSourceCoverage(project:ScopedBoundProject,board:string|nu
   const boundPads=new Set(pads.map(d=>padKey(d.source)));
   if(boundPads.size!==pads.length||new Set(rawPads).size!==rawPads.length||
     rawPads.length!==pads.length||rawPads.some(k=>!boundPads.has(k)))throw Error('Incomplete or duplicate PCB declaration inventory');
+  // Different declared numbers can still refer to the same local pad.
+  const localPadKey=(d:typeof pads[number])=>JSON.stringify([d.source.document_uuid,d.component_id,d.local_pad_id]);
+  const declarationsByLocalPad=counts(pads.map(localPadKey));
 
   const source=projection.components;
   const byId=new Map<string,typeof source>();
@@ -109,7 +112,8 @@ export function observeSourceCoverage(project:ScopedBoundProject,board:string|nu
         return unresolved('footprint-conflict-or-unknown');
       if(!d||pair.net_declarations.length!==1||d.state!=='exact-template-reference'||
         !isDeepStrictEqual(d.template_pad,pad)||d.source.document_uuid!==group.pcb[0]?.document_uuid||
-        d.component_id!==group.pcb[0]?.atom_id||d.local_pad_id!==pad.atom_id)return unresolved('unresolved-pad-declaration');
+        d.component_id!==group.pcb[0]?.atom_id||d.local_pad_id!==pad.atom_id||
+        declarationsByLocalPad.get(localPadKey(d))!==1)return unresolved('unresolved-pad-declaration');
       const key=padKey(d.source);
       if(usedPads.has(key))throw Error('PCB declaration reused');
       usedPads.add(key);

@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LOCAL-PAD-DECLARATION",
+  "title": "M4.1 N1 同一焊盘多重声明检查",
+  "date": "2026-12-28",
+  "status": "in_progress",
+  "scope": "M4.1 A1.4 与 A1.6。离线核对同板 PCB 声明的唯一性。基线 13ebe00ce44f1fc53861f1ec896eaac75f34eabc，输入为合成反例及本机冻结 OpenBattery/RA6E2 原件。",
+  "work_completed": [
+    "QA 子代理用现有合成夹具复现同一器件实例内，一个本地焊盘同时收到不同脚号的两条声明。旧产物将其中一条计为已匹配，并可能误报异名网络端点集相同。",
+    "按 PCB 文档 UUID、器件实例 ID、本地焊盘 ID 建立计数。恰好一条声明且通过原有编号与模板定位检查时才配对。重复声明全部保留为未配对。不同 PCB 实例继续允许复用模板焊盘 ID。",
+    "性能子代理对固定 RA6E2 回放做独立采样。两次完整 Python 生命周期核验是该样本的主要耗时，记录调用边界供后续优化。另核对官方 SDK 模板使用 3.2 系列 API 版本，更新现有探针导入说明。"
+  ],
+  "problems": [
+    "之前按脚号寻找唯一声明，另一条使用不同脚号的记录可指向同一个本地焊盘。仅核对选中脚号会漏掉这种冲突。",
+    "固定真实样本只覆盖已封存 ENET 和 PCB 声明，仍缺独立同修订权威、全设计电气覆盖和物理脚到焊盘映射。"
+  ],
+  "solutions": [
+    "在配对前检查同一文档和实例里的本地焊盘声明总数。受影响引脚保留 unresolved-pad-declaration。相冲突的原始编号、网名和定位继续可回查。",
+    "合成测试分别覆盖同网误报相等、异名误报同端点集以及不同实例复用模板的正例。对两份真实封存值核对完整 CLI 输出摘要及正反向声明总数，回放只在内存比较。",
+    "若后续复用 Python 解释器，两次完整核验仍要在原有时点重新打开侧证和工程目录，各自限时并比较回执。当前未修改生命周期执行协议。"
+  ],
+  "validation": [
+    "新增两项测试。旧构建定向运行时，冲突用例实际为 comparison.equal=1，新增回归失败。跨实例正控通过。改后正式构建的 source-coverage.test.mjs 共 33 项全部通过。AI QA 用旧构建与内存加载改后源码独立复核。",
+    "OpenBattery 原生覆盖 CLI 两版完整 stdout 均 458419 字节，SHA-256 2f2ca144c3274511b8227c695735098721fa22128a1ab453b398df589a1ad331。248 个 ENET 引脚，229 条 PCB 声明配对、50 条未配对，合计 279。RA6E2 两版均 281186 字节，SHA-256 0aaffb702d00aa0ee7c403c657f7960cc389a5e9f6cbff189d5b382b72fe5e97。173 个 ENET 引脚，78 条配对、97 条未配对，合计 175。两份原件均未出现目标三元组重复，engineering_gate 保持 blocked。",
+    "Node v24.18.0，从工作树根执行 node adapters/jlceda/bench/replay-source-closure.mjs .runtime/e5-owned-lineage-d2368d65fb6c .runtime/m41-pages-n1.json .runtime/real-enet-candidate-persistence/resolve.json。预热 2 次、测量 7 次，中位 2464.21 ms，包含 Node 启动和 stdout 回传。去末尾换行后每次正文 194192 字节，与冻结摘要 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230 一致。一次 2377.59 ms 的内存剖析中，两次 Python 核验合计约 1806.10 ms，约占 76%。这是定位耗时，未计算本次修复的提速。",
+    "核对官方 pro-api-sdk 的模板提交 6dd790c92482968f6431709fad80da6cc01b0b07，其中 engines.eda 为 ^3.2.0。探针自身声明仍为 ~3.2.0。",
+    "npm test 共 1705 项通过，0 失败、0 跳过，195338.6873 ms，日志 SHA-256 6e39bfd7cd1638ee0691a8ebc6028dcc88c91c4463b25b4540364e161aebfff4。python -m unittest discover -s tests -v 共 876 项，873 通过、3 跳过，349.220 秒，日志 SHA-256 ed14cc0001ad109730915e5b5feeb5dae345fabd4c7865a6b0585ed39ef3557f。两项跳过需要符号链接权限，一项需要 ngspice47。",
+    "复用现有本地构建目录，无新增扩展包或原件副本。保留两份真实回归日志，仅将代码、测试、文档及阶段报告列入发布。"
+  ],
+  "remaining_limits": [
+    "仍需独立修订权威、全设计电气覆盖和物理脚与焊盘对应关系。目标库、写入、重开和 DRC/DFM 尚未达到执行门槛。",
+    "浏览器真实 .eext 安装和 LIMENGPC 回读未验收。性能剖析仅针对当前机器和固定回放，减码 99% 和全软件提速 1000 倍未验证。"
+  ],
+  "research_basis": [
+    "E06 固定输入复核。沿用 DocEDA 的分层关联方法，将 PCB 实例、模板焊盘和网表端点的原始定位分别保留。声明唯一性是工程约束，实验没有验证论文模型准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-coverage.ts",
+    "adapters/jlceda/test/source-coverage.test.mjs",
+    "adapters/jlceda/src/native-e5-endpoint-readback.ts",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-26-M4.1-N1B-4E-E5-SOURCE-COVERAGE.json",
+    "docs/progress/2026-12-28-M4.1-N2-TOPOLOGY-SELECTION-PERF.json",
+    ".runtime/m41-pad-declaration-adapter.log",
+    ".runtime/m41-pad-declaration-python.log"
+  ],
+  "next_goals": [
+    "在保持两次完整取证时点的前提下，对比现有双进程核验与单次回放内的解释器复用，验证相同完整输出、超时、阶段间变化和失败关闭。",
+    "仍按 N1 到 N3 的来源准入顺序，取得真实浏览器安装和只读回执、独立同修订权威和完整电气覆盖。"
+  ]
+}
