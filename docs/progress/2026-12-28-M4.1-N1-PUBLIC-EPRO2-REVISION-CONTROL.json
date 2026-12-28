@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PUBLIC-EPRO2-REVISION-CONTROL",
+  "date": "2026-12-28",
+  "status": "completed",
+  "title": "公开 EPRO2 旁支与 EPRJ3 保存字段差异复核",
+  "scope": "M4.1 N1/A1.2 来源历史诊断。只读内存下载固定上游样例并与 D 盘 EPRJ3 封存文件按文档类型和 UUID 复核。不能提供嘉立创保存节点权威或 ENET 同次绑定。",
+  "work_completed": [
+    "读取 easyeda/easyeda-viewer 固定提交 6afb7258 的 samples/RA6E2-epro2/RA6E2.epro2，保留原始摘要并核查压缩包成员及项目元数据。",
+    "按 13 个设计成员的 DOCHEAD 类型和 UUID 对照 D 盘固定 EPRJ3 文件。比较 version、updateTime 和 editVersion 字段，不比较不可比的压缩容器或推断未声明字段。"
+  ],
+  "problems": [
+    "EPRO2 旁支只有一个 EPRU、project2.json 与图像资源，没有 ENET 文件。它的主原理图页早于 EPRJ3 固定文件的后续上游提交。",
+    "公开文件的字段一致不能证明嘉立创保存节点身份、同次 ENET、完整工程范围或页面导出权限。"
+  ],
+  "solutions": [
+    "保留旁支作为异修订反例，不把 12 个字段相同升级为同修订。主 P1 的 version 与 updateTime 差异单列。",
+    "结合官方文档的节点只读查看和归档 API，继续要求在线窗口 UI 见证节点身份，不能以 lastModifiedAt 或工程 UUID 代替。"
+  ],
+  "validation": [
+    "固定来源 URL 为 https://github.com/easyeda/easyeda-viewer/blob/6afb7258e8e46bd636240e8113a48a883f9488f8/samples/RA6E2-epro2/RA6E2.epro2。原始字节 1,370,446，SHA-256 `39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5`，Git blob `c45adef3616fc475c2a284d71dec58212dfff487`。",
+    "按 UUID 和文档类型匹配 13 个设计成员。12 个成员的选定字段保持相同。`sch/Schematic1/P1.esch2` 的 version 从 `1756711878000` 到 `1796297661088`，updateTime 从 `1756711878000` 到 `1796297661088`。其余成员没有选定字段差异。旁支中没有 ENET。",
+    "工程文档官方入口说明版本节点可在新窗口只读查看。[版本控制](https://prodocs.lceda.cn/cn/project/file-version-control/) · [工程归档 API](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html) · [工程属性接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.idmt_projectitem.html)"
+  ],
+  "remaining_limits": [
+    "没有真实在线编辑器节点身份、用户工程 UUID、完整来源归档和同次网表回执。A1 的 revision_authority、design_wide_coverage 和 physical_mapping 仍未知。",
+    "本节点没有启动 EDA、访问目标库、修改工程或上传原始来源。"
+  ],
+  "research_basis": [
+    "按 DocEDA 的来源文档、图页与修订字段分层追溯。此为固定样本工程核对，不复现论文模型或给出电气正确性结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-28-M4.1-N1-RA6E2-HISTORICAL-LOCATORS.json",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "next_goals": [
+    "在获准在线编辑器中以两个只读版本节点和同一测试工程取得页面、归档、网表及新会话回读，再复核修订和范围。"
+  ]
+}
