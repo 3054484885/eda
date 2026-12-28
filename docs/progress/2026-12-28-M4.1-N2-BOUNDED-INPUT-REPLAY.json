@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-BOUNDED-INPUT-REPLAY",
+  "date": "2026-12-28",
+  "status": "completed",
+  "title": "封存回放的定长输入读取与单次 ENET 解析",
+  "scope": "M4.1 N2 候选回放工程维护。比较基线 e9ed38fa1ae2777a093310c5ed4d83d456f964a2 和本节点实现。保留原有证据门禁、输入约束、生命周期及输出字节。只关闭本次输入优化子节点。",
+  "work_completed": [
+    "定长源文件预先按已检查的文件大小分配一次输出缓冲区，循环接受短读，不再为每段分配和拼接。另读一个字节检查文件增长，保留前后 stat、路径、大小预算和内容复核。",
+    "已验证的 ENET 文档直接用于 projectId 核对，复用严格解析得到的 document。原有图生成、身份检查和拒绝路径继续按同一输入运行。",
+    "验证子代理独立核查短读与缓冲区可见长度，并复跑三个带参考的真实封存入口。主代理测局部与完整回放、运行全量测试并审查发布范围。"
+  ],
+  "problems": [
+    "原读取按 64 KiB 分段，每段分配后再做 Buffer.concat。原端点入口在严格解析之后再次解析同一 ENET 字符串。",
+    "首版优化的额外容量位于返回视图之外，调用者读取 backing ArrayBuffer 时仍可访问。新增回归在旧编译版执行时报告一项大小差异。"
+  ],
+  "solutions": [
+    "最终实现的输出缓冲区与读取的文件大小相同，并初始化全部容量。EOF 检查使用独立的小缓冲区，验证成功后返回精确内容。以最终实现重新构建并跑完整测试。",
+    "两臂固定已封存源、Node、工作树和回放入口，仅用 Node registerHooks 切换两份编译模块。在完整进程输出上做逐字节断言，并把读取微基准与完整回放分列。"
+  ],
+  "validation": [
+    "Node v24.18.0。固定 RA6E2 的 PCB1 工件 2,232,428 字节、SHA-256 `6b115e6b10ff2d6b0508b108bd6fa189b7a0143444cbf2a65760c7d41002a84f`。两臂各取 7 组，每组 12 次，记录读取与逐字节比较的每次平均值。组中位数从 4.228 ms 到 1.441 ms，约 2.93 倍。",
+    "完整回放用同一封存运行目录、`m41-pages-n1.json` 和 `resolve.json`。包含新 Node 启动、完整读取、验证及输出。每臂预热一轮再交替五轮。基线 1679.11、1923.90、1721.89、2030.88、1708.29 ms，修改后 1808.47、1684.18、1676.48、1762.52、1727.23 ms，中位 1721.89 → 1727.23 ms，本轮无可辨认加速。12 次完整 stdout 均 194193 字节，SHA-256 `96aa9420b93d5ea1b6172e3d553a04fcbcf2f756842d6b649b5c52bd38ae6539`。",
+    "固定编译模块摘要。source-input.js 基线 `3c8d5a24b40eacc841f238d06ad02bf58fc1d66fb903a1a4e50ad24996056801`，修改后 `c3850389dff6b01adad087d11bd4b8e2491d1da121934ffc7d8e77ca7f4cfe29`。scoped-multiunit-endpoints.js 基线 `2a350da6fc27c01c3469e71edb0a1096dd7401432b6719d0643729972549f133`，修改后 `49cdb0dfe462582693d436b00cb1715269c336d541aaee34e5ab565e25f5e888`。",
+    "独立 QA 用短读、提前 EOF、额外字节及 mtime 变化核对读取器。三个 RA6E2 参考模式均退出 0。含末尾 LF 的 SHA-256 分别为 unit-pair `da9f41dba12905384ae7808632b508d46a7d112250acdf6e8436533031da7b08`、module-reference `17a66f31977b74ee1fc1b8f01b0b08180a98aaf6f78ab6019819d80b6540e0b9`、binding-reference `f26e30d46953ef8031d33376aef49c8cfe712c1199a35ec7ca3686bf8082ab70`，与历史输出等价。独立局部 ENET 严格解析和身份核验中位从 2.647 ms 到 2.386 ms。",
+    "最终 npm 回归 1,778 通过，失败和跳过均 0，日志 SHA-256 `4a207c00e1a2f5061aeffb68ad3a40872c96e3c9b097258528558a219b8835df`。Python 全量 901 项，898 通过、3 跳过、0 失败，日志 SHA-256 `e04cc4f271cbdc85a166bf64b20de9d010742d06c1f5e9589b0f9f4db3a8803d`。",
+    "清理本轮 187 个可复建文件和 5 个空目录，共 1,935,841 字节。保留私有计时、成功及失败日志。随提交公布实现、测试及回放摘要。"
+  ],
+  "remaining_limits": [
+    "只覆盖所测回放、局部输入与自动回归。浏览器和 LIMENGPC 真实宿主未测，修订权威、完整设计覆盖和物理映射门禁仍开放。",
+    "两个生产实现文件代码行数合计持平，减少的是重复解析和数据复制。整机代码 99% 减量、1,000 倍提速、全部真实业务等价均未验证。"
+  ],
+  "research_basis": [
+    "按 E06 固定重建对照将来源、网表和结论分开保存。本节点调整读入和解析开销，未改变论文方法、覆盖定义或工程验收状态。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "adapters/jlceda/src/source-input.ts",
+    "adapters/jlceda/src/scoped-multiunit-endpoints.ts",
+    "adapters/jlceda/test/source-bundle.test.mjs",
+    ".runtime/m41-source-input-perf-final.json",
+    ".runtime/m41-source-input-ts-final.log",
+    ".runtime/m41-source-input-ts.log",
+    ".runtime/m41-source-input-python.log"
+  ],
+  "next_goals": [
+    "在确认两个观察共用完整生命周期围栏及独立后置校验的条件下，评估带配对参考的回放是否能合并重复的 Native E5 读取。保留所有原输入、失败关闭和输出对照。",
+    "继续完成真实在线范围、保存与新会话采样，并从独立来源验证 N1/A1 准入。"
+  ]
+}

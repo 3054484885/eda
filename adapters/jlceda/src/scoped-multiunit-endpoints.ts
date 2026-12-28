@@ -1,4 +1,4 @@
-import {normalizeEnetV2} from './enet-v2.js';
+import {parseEnetV2Document} from './enet-v2.js';
 import {deriveScopedMultiunitSource} from './scoped-multiunit-source.js';
 import type {observeProjectReadOnly} from './source-project.js';
 import type {SourceAtom, SourceDocument} from './source-snapshot.js';
@@ -40,9 +40,9 @@ function prepareExport(rawEnet:Buffer,expectedProjectUuid:string) {
   if (!uuid(expectedProjectUuid) || !Buffer.isBuffer(rawEnet)) throw new Error('Expected host project identity and ENET bytes required');
   const text = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(rawEnet);
   if (text.startsWith('\uFEFF')) throw new Error('Raw host ENET must have no BOM');
-  const enet = normalizeEnetV2(text);
+  const {report:enet,document} = parseEnetV2Document(text);
   if (!enet.graph) throw new Error(`Invalid host ENET: ${enet.error}`);
-  if ((JSON.parse(text) as Json).projectId !== expectedProjectUuid) throw new Error('Host ENET project identity mismatch');
+  if (document?.projectId !== expectedProjectUuid) throw new Error('Host ENET project identity mismatch');
   const graph = enet.graph;
   const exportById = new Map(graph.components.map(c => [c.id,c]));
   const exportDesignators = new Map<string, string[]>();

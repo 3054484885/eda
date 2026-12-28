@@ -103,6 +103,16 @@ test('D-only stable input detects changed bytes and validates budget before open
   await writeFile(path,'other');await assert.rejects(recheckSourceInput(original),/changed during observation/);
   for(const maximum of [0,-1,0.5,16*1024*1024+1]) await assert.rejects(readSourceInput(path,maximum),/byte limit/);
   await assert.rejects(readSourceInput('C:/must-not-read',64));
+  const large=Buffer.alloc(2*65536+1);
+  for(let i=0;i<large.length;i++) large[i]=i%251;
+  await writeFile(path,large);
+  const stable=await readSourceInput(path,large.length);
+  assert.deepEqual(stable.bytes,large);
+  assert.equal(stable.bytes.buffer.byteLength,large.length);
+  await recheckSourceInput(stable);
+  await assert.rejects(readSourceInput(path,large.length-1),/outside byte limit/);
+  await writeFile(path,Buffer.alloc(0));
+  await assert.rejects(readSourceInput(path,large.length),/outside byte limit/);
 });
 
 test('actual bundle CLI preserves input, enforces scope and refuses overwrite or unsupported source',async t=>{

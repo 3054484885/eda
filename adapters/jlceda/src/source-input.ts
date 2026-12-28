@@ -10,16 +10,16 @@ export async function readSourceInput(requested:string,maximum:number) {
   try {
     const before=await handle.stat();
     if(!before.isFile()||before.size<1||before.size>maximum) throw new Error('Source outside byte limit');
-    const chunks:Buffer[]=[];let length=0;
-    while(length<=before.size) {
-      const chunk=Buffer.alloc(Math.min(65536,before.size+1-length));
-      const {bytesRead}=await handle.read(chunk,0,chunk.length,null);
+    const bytes=Buffer.alloc(before.size);let length=0;
+    while(length<bytes.length) {
+      const {bytesRead}=await handle.read(bytes,length,bytes.length-length,length);
       if(!bytesRead) break;
-      chunks.push(chunk.subarray(0,bytesRead));length+=bytesRead;
+      length+=bytesRead;
     }
+    const trailing=length===bytes.length && (await handle.read(Buffer.alloc(1),0,1,length)).bytesRead!==0;
     const after=await handle.stat();
-    if(length!==before.size||after.size!==before.size||before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs) throw new Error('Source changed during read');
-    return {requested,path,maximum,bytes:Buffer.concat(chunks,length)};
+    if(trailing||length!==before.size||after.size!==before.size||before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs) throw new Error('Source changed during read');
+    return {requested,path,maximum,bytes};
   } finally {await handle.close();}
 }
 export async function recheckSourceInput(previous:Awaited<ReturnType<typeof readSourceInput>>) {
