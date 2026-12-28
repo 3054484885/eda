@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RAW-LOCATOR-INDEPENDENT-RECHECK",
+  "title": "RA6E2 U1/H2 原始 locator 独立复核",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1 来源 locator 的只读独立 AI 复核，限当前已封存 RA6E2 图页和仓库已有报告。该复核不关闭 N1/A1 门禁。",
+  "work_completed": [
+    "按项目 EDA 角色要求检查已封存图页 locator 报告与相邻阶段记录，并由独立只读 EDA 角色子代理复核直接 Symbol、Footprint 证据。",
+    "子代理确认 U1 四个 primitive 都没有直接 Symbol 或 Footprint 属性，H2 有直接 Symbol 属性，五个 primitive 全部缺直接 Footprint 属性。现有仓库证据没有推翻上述观察。",
+    "将复核类型和结论限定为 AI review。没有把子代理复核描述成具名人工审查、宿主回读或工程签核。"
+  ],
+  "problems": [
+    "封存图页没有五个器件 primitive 的直接 Footprint ATTR，U1 也没有直接 Symbol ATTR。设备元数据和 ENET 声明不能替代原始 primitive locator。",
+    "复核范围仅覆盖当前封存来源，不能排除其他修订或宿主独立回执提供新权威证据。"
+  ],
+  "solutions": [
+    "保留 U1 四单元和 H2 单元的原始 locator 行及输入页摘要引用，沿用封存图页 SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05。",
+    "维持 N1/A1 blocked、revision_authority=unknown、design_wide_coverage=unverified 与 engineering_verified=false。"
+  ],
+  "validation": [
+    "独立 AI 子代理只读复核返回 U1 缺直接 Symbol/Footprint、H2 缺直接 Footprint，且仓库没有可推翻结论的来源证据。",
+    "与 docs/progress/2026-12-28-M4.1-N1-RAW-LOCATOR-RECHECK.json 的五个 primitive 逐项原始属性结论一致。该报告定位当前封存源码行 2683、2694、2705、2716 和 3164，图页 SHA-256 为 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05。",
+    "只读复核没有访问在线宿主、目标库或工程写入入口，没有执行额外电气、revision 或 design-wide 验证。"
+  ],
+  "remaining_limits": [
+    "没有同修订独立权威、完整设计电气覆盖或物理 pin-to-pad 证据，来源准入仍失败。",
+    "没有真实在线 .eext 安装、启用或新会话回读证据。",
+    "AI review 不是人工工程复核或签核，不能证明设计正确性，也不升级 candidate 状态。",
+    "本节点不验证删除 99% 代码、提速 1000 倍或所有功能保持正常。"
+  ],
+  "research_basis": [
+    "本节点按 DocEDA 来源层分离的工程治理原则核对 primitive 属性 locator。它不复现论文模型或给出电气正确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-28-M4.1-N1-RAW-LOCATOR-RECHECK.json",
+    "docs/progress/2026-12-27-M4.1-N1-UNIT-LOCATORS.json",
+    "docs/eda/source-project-observation-v1.md"
+  ],
+  "next_goals": [
+    "取得可绑定到同一完整工程修订的权威原始属性和独立宿主/正式导出回执，再复核直接 Symbol、Footprint locator。",
+    "取得覆盖全部 SCH、PCB、PANEL、仿真文件和 ENET 的同次证据，逐项处理 N1/A1 blocker。",
+    "可控制已登录网页后再采集 .eext 导入、启用和新会话只读回执。"
+  ]
+}
