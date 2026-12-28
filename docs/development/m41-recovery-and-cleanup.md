@@ -258,6 +258,8 @@ OpenBattery 后续入口必须是官方授权的真实扩展上下文：现成�
 | 原始 PDF/EDA、不可变 objects/records、唯一宿主原始回执、失败日志、私有备份 | 不因已上传阶段摘要而删除。只有现有备份完成实际恢复及 doctor、逐项核对后才评估冗余副本；保留至少一份可恢复的私有证据及其必要关联。 |
 | 其他分支/worktree、既有未提交修改 | 根代理先核对 `git worktree list`、`git status`、相对远端的提交与公开范围；本子节点不越权删除或回滚。 |
 
+E5 包装器由 Visual Studio 生成，`build/e5_job_runner.exe` 与 `build/e5_job_runner.obj` 均定位在适配器的构建目录。复跑现有验证时保留核对过 SHA-256 的 EXE，OBJ 只供编译。打开网页探针或直接运行分发核对器时，按本页从固定 GitHub 提交取所需文件即可，开发依赖按锁定清单恢复。
+
 禁止 `git clean -fdx` 或对项目根、`knowledge`、`.runtime`、`backups` 批量递归删除：被忽略不代表可删除。Windows 清理必须先解析并检查绝对路径确实位于明确的 D: 任务目录，使用原生 PowerShell `-LiteralPath`，不跨 shell 拼接删除。结束记录写清实际删除路径/数量、保留原因和验证结果；未执行清理不能写成已清理。
 
 阶段发布由根代理逐文件及待推提交历史检查，使用明确路径暂存，提交/推送后核对 GitHub 远端 SHA；配置了 CI 不代表 CI 已通过。不能 `git add .` 把意外构建、私有工程或原始运行数据混入公开提交。GitHub 查询入口是版本化阶段 JSON 及生成的 Markdown，不需要每个子节点复制整个项目。

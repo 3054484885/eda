@@ -8,6 +8,7 @@ $adapterRoot = Join-Path $ProjectRoot 'adapters\jlceda'
 $source = Join-Path $adapterRoot 'native\e5_job_runner.cpp'
 $outputDirectory = Join-Path $adapterRoot 'build'
 $output = Join-Path $outputDirectory 'e5_job_runner.exe'
+$object = Join-Path $outputDirectory 'e5_job_runner.obj'
 $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
 if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { throw 'Preinstalled Visual Studio locator is unavailable' }
 $vsRoot = (& $vswhere -latest -products * -property installationPath | Select-Object -First 1)
@@ -19,7 +20,7 @@ $env:TEMP = Join-Path $ProjectRoot '.runtime\tmp'
 $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
 $env:VSCMD_SKIP_SENDTELEMETRY = '1'
-$command = '"{0}" -no_logo -arch=x64 -host_arch=x64 && cl.exe /nologo /std:c++20 /EHsc /W4 /WX /Brepro /Fe:"{1}" "{2}"' -f $devCmd,$output,$source
+$command = '"{0}" -no_logo -arch=x64 -host_arch=x64 && cl.exe /nologo /std:c++20 /EHsc /W4 /WX /Brepro /Fe:"{1}" /Fo:"{2}" "{3}"' -f $devCmd,$output,$object,$source
 & $env:ComSpec /d /s /c $command
 if ($LASTEXITCODE -ne 0) { throw "Native build failed with exit code $LASTEXITCODE" }
 $item = Get-Item -LiteralPath $output

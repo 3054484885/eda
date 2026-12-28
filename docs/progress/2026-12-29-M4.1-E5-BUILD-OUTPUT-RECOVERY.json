@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-E5-BUILD-OUTPUT-RECOVERY",
+  "title": "E5 构建产物定位与本机、异机清理复核",
+  "date": "2026-12-29",
+  "status": "blocked",
+  "scope": "在 PWAY 的 D 盘开发树检查 M4.1 发行文件可复取性和构建残留，同步核对 LIMENGPC 既有连接。基线 a6d547c5a77f98fe1b7cc924842f1675a5d992ce。E5 包装器构建定位修补已验证，两台机器既有文件清理尚未完成。",
+  "work_completed": [
+    "复核子代理清点可复建目录、原生测试依赖和唯一日志路径。主代理核对当前分支、GitHub 文件和本地原始分发文件一致，未额外保存发行副本。",
+    "将 MSVC 的 E5 中间 OBJ 显式输出到适配器 build，与 EXE 一起定位。更新现有异机继承说明，按需要分别取得分发文件或开发依赖。",
+    "在 D 盘独立临时目录测试旧版和新版构建入口，保留固定身份及现有运行行为，测试完成后移除这一轮临时目录。"
+  ],
+  "problems": [
+    "旧 E5 构建命令未指定 OBJ 路径，从不同目录调用会在调用目录留下各自的 OBJ。",
+    "拟清理的本机旧缓存、空目录及编译中间件的批次操作被自动审批拦截，理由为 blocked by policy。命令未运行。已有工作树中还存在未推提交或未提交内容。",
+    "LIMENGPC 此轮 SSH 未解析主机名，无法核对或操作远端临时目录。历史只读状态仍适用当时观测。"
+  ],
+  "solutions": [
+    "使用 MSVC 的显式 /Fo 选项固定中间文件为 adapters/jlceda/build/e5_job_runner.obj。保持同一链接器选项、EXE 输出路径和固定运行身份。",
+    "本机保存一份现有分发包和单文件核对器，需要复查历史版本时按 GitHub 提交取得。使用 npm 锁定清单并核实三个原包的完整性字段。保留开发树的现用依赖、已核对的 E5 EXE、原生内核及日志。",
+    "沿已授权的 SSH 用户和既有主机信任方式重试，未解析时停止，保留 LIMENGPC 清理待办。"
+  ],
+  "validation": [
+    "从 GitHub 固定提交核对 .eext 28,392 字节、SHA-256 b1de03bcfff7f82f6daef32e0a07993aa6a2f2f9475e0aef35f265d8c22fccdd；核对器 98,439 字节、SHA-256 0f2a949c24687a5048a4bb715133a766fcac304ebdb17d527315a2f7af4f0fca。两个文件均与本地分发文件相同。",
+    "在内存取得 npm 锁定的 @types/node 24.10.1、TypeScript 5.9.3 和 undici-types 7.16.0 的包字节，三者 SHA-512 都与 lockfile 一致。未为此次复核另装一套依赖。",
+    "旧构建在临时调用目录产生 OBJ；新构建只在 build 产生 OBJ。两个 EXE 字节完全一致，SHA-256 均为 5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f，与当前 launcher 固定值相同。",
+    "使用新构建的 EXE 实跑 4 个 Windows 包装器自测。短子进程成功与失败、父进程先退出和缺少可执行文件的拒绝均通过。未启动 EDA；新建的隔离构建目录已清理。",
+    "Python 全量回归 907 项，904 通过、3 跳过、零失败。独立 AI 代码复核未发现构建路径变更的发布阻断。",
+    "清理命令被拦截后只读确认两个原有 OBJ、npm _cacache 和 Node 编译缓存仍在原路径，记录的旧文件实际删除数为 0。"
+  ],
+  "remaining_limits": [
+    "PWAY 的既有缓存及构建副本清理仍待执行。其他 worktree、真实运行或失败证据、原始工程和知识库不在本轮删除范围。",
+    "LIMENGPC 尚未验证本轮清理、网页扩展启用或新会话回读。A1 的独立保存修订、全工程覆盖和物理脚焊盘证据仍待取证。",
+    "本次变更影响生成物位置，未测量应用速度或全功能等价，未验证 99% 减码或整体 1000 倍提速。"
+  ],
+  "research_basis": [
+    "本节点是构建与证据留存治理。继承 E5 的输入、运行器身份和结果分层，未重复论文实验或升级电气证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-e5-two-process-lineage.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/native/build-e5-job-runner.ps1",
+    "adapters/jlceda/native/test-e5-job-runner.ps1",
+    "adapters/jlceda/src/owned-e5-job-launcher.ts",
+    "adapters/jlceda/package-lock.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "docs/progress/2026-12-29-M4.1-LIMENGPC-EEXT-READONLY-STATE.json"
+  ],
+  "next_goals": [
+    "在 LIMENGPC 已连接的测试会话从同一 GitHub 提交按需复取，核对正在使用的扩展，独立完成网页采样和新会话复读。",
+    "在可执行的清理路径明确后逐项核对本机旧中间文件和远端临时目录的实际状态，只记录已执行并复核的清理结果。"
+  ]
+}
