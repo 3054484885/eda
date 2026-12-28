@@ -1,6 +1,6 @@
 """Assemble candidate lifecycle evidence; checksums never authenticate EDA."""
 from __future__ import annotations
-import argparse, hashlib, json, os, re, stat
+import hashlib, json, os, re, stat
 from datetime import datetime
 from pathlib import Path
 
@@ -241,6 +241,8 @@ def build_v2(writer: Path, reader: Path, seal_path: Path, final_path: Path):
             'reader_exit_observed_at': rl.get('observed_utc'), 'blockers': sorted(set(blockers))}
 
 def main() -> int:
+    import argparse
+
     ap=argparse.ArgumentParser()
     ap.add_argument("--writer", type=Path)
     ap.add_argument("--reader", type=Path)
