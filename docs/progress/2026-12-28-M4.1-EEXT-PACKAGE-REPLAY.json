@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-EEXT-PACKAGE-REPLAY",
+  "title": "嘉立创 EDA 扩展包离线构建与合同回归",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "在 D 盘隔离 worktree 中重建在线上下文探针与源件导入两个 .eext 包，核对固定 ZIP 成员、哈希和扩展测试。该节点不执行真实在线安装。",
+  "work_completed": [
+    "重建 distributions/eda-online-context-probe.eext，包大小 25853 字节，SHA-256 d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a。",
+    "重建 distributions/eda-source-intake/eda-source-intake.eext，包大小 20087 字节，SHA-256 06b168c90e8316deb5b5cb55f22ca1e5fd4c5aa2d16203f39b7a4700ad1a89e0。",
+    "两个包都只包含 extension.json 与 dist/index.js，运行时构建包与已发布分发包字节一致。",
+    "扩展相关测试共 258 项通过，包含源件导入、在线上下文、浏览器边界、后台作业和包成员合同。"
+  ],
+  "problems": [
+    "受控 Playwright 页面可加载 V4.1.140 在线编辑器，但没有登录态。登录中心显示扫码登录页，无法取得用户 Edge 会话的身份回执。",
+    "真实 .eext 导入、宿主菜单执行、工程采样和在线 JSON 回读尚未运行。"
+  ],
+  "solutions": [
+    "使用仓库固定构建脚本和标准 zipfile 打包器重建，未下载 SDK、未写入用户工程。",
+    "用包成员白名单、字节哈希、分发包对比和 258 项测试验证离线合同。",
+    "构建中间文件保留在 D 盘 .runtime，完成后清理 adapters/jlceda/build。"
+  ],
+  "next_goals": [
+    "在可接管且已登录的在线编辑器会话中导入候选 .eext，采集安装、菜单执行和宿主回执。",
+    "使用真实测试工程完成只读原理图/PCB 采样，绑定项目、页、板、ENET 和扩展实例身份。",
+    "在线证据闭合后继续 M4.1-N1/N2/N3 的修订、覆盖和物理 pin-to-pad 门禁。"
+  ],
+  "validation": [
+    "node adapters/jlceda/eext-online-probe/build.mjs 成功，package_bytes=25853，package_sha256=d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a。",
+    "node adapters/jlceda/eext-intake/build.mjs 成功，package_bytes=20087，package_sha256=06b168c90e8316deb5b5cb55f22ca1e5fd4c5aa2d16203f39b7a4700ad1a89e0。",
+    "node --test --test-concurrency=1 adapters/jlceda/test/eext-intake.test.mjs adapters/jlceda/test/eext-source-readback.test.mjs adapters/jlceda/test/eext-online-probe.test.mjs：258 项通过、0 失败、0 跳过。",
+    "分发包与 .runtime 重建包逐字节一致。"
+  ],
+  "remaining_limits": [
+    "engineering_verified=false，未取得真实在线安装、宿主 API 执行、工程保存重载或现场回读证据。",
+    "M4.1-A1 继续保持 blocked，revision authority、design-wide coverage、physical mapping 和 host verification 未闭合。",
+    "包构建与合同测试不等于 EDA 工程正确性、DRC/DFM 通过或 AI 设计准确率。"
+  ],
+  "research_basis": [
+    "本节点验证可复用扩展包的固定合同和证据边界，不复现论文模型，也不把离线测试当作在线 EDA 验收。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/build.mjs",
+    "adapters/jlceda/eext-intake/build.mjs",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "adapters/jlceda/test/eext-intake.test.mjs",
+    "adapters/jlceda/test/eext-source-readback.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-source-intake/eda-source-intake.eext",
+    ".runtime/eext-intake/build-receipt.json",
+    ".runtime/eext-intake/eda-source-intake.eext",
+    ".runtime/eext-online-probe/eda-online-context-probe.eext"
+  ]
+}
