@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-H610-DIRECT-LOCATORS",
+  "title": "H610 官方样例的原理图实例定位正对照",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 来源定位正对照。只读使用 D 盘已有 H610 快照与 easyeda/easyeda-viewer 官方提交 6afb7258e8e46bd636240e8113a48a883f9488f8。",
+  "work_completed": [
+    "EDA 子代理逐项核对 38 个本地文件的 Git blob 与字节数，全部匹配上游提交的 H610 样例树。",
+    "用现有 observeSource、observeProjectDiagnosticPcb、describeBindings 和 componentClaim 检查真实图页的直接属性。34 张普通原理图页中共 9 个实例同时具有位号、UID、Device、Symbol、Footprint 五项直接定位。",
+    "针对两件 P13 实例复核主文件行和 PCB 同 UID 声明，并普查 9 个实例全选时的 PCB PAD_NET 边界。"
+  ],
+  "problems": [
+    "完整 PCB 超过普通观察 16 MiB 单文件上限。正式跨侧关联拒绝诊断对象。历史宿主在导出前退出 95，公开快照树和现有本地原件中未见独立 H610 ENET。",
+    "两件 P13 实例的非空网仍接外部。全选九个具备直接定位的实例时，原始 PCB 声明中也未出现选区独占的非空多器件网。"
+  ],
+  "solutions": [
+    "以 H610 校验直接 ATTR 的正例，以封存 RA6E2 继续核查缺少直接 Footprint/Symbol 的原样本。两个样本各用自己的页面和属性原件。",
+    "将 H610 的 PCB 原始声明与正式网表回执分开。当前证据用于定位检查，完整模块准入仍依原计划。"
+  ],
+  "next_goals": [
+    "选用含明确直接属性和真实非空内部网的授权工程现有版本节点，获取同节点原始源码和独立 ENET 回执。"
+  ],
+  "validation": [
+    "公开源树 https://github.com/easyeda/easyeda-viewer/tree/6afb7258e8e46bd636240e8113a48a883f9488f8/samples/H610-eprj3 。诊断路径读取 38 文件、95441194 字节、35 个 SCH 类文档。普通图页索引覆盖 34 页。",
+    "sch/SCH_5/P13 PCHPWR.esch2 为 2736668 字节，Git blob 7b7851ca837e5d2caf0f712b7960dd4df2d0c022，SHA-256 dcdd4555ac6e0218f87d7529aafc9d46172e68d44a6bd86512febf33ca7587b7。observeSource 读取 29 文档、8562 条记录、0 tombstones。",
+    "YC13 e3008 在原页 7633 行，Footprint e16408 在 7634 行，Symbol e16417 在 7636 行。YC42 e3026 在 7647 行，Footprint e16442 在 7648 行，Symbol e16451 在 7650 行。两个实例均有脚 1、2，五项 locator 均为 explicit。",
+    "PCB 的同 UID 图元为 e8879 和 e8881。被选两实例触及的 +3V3_DUAL、GND 分别有 76、1987 条外侧 PAD_NET 记录。扩大到全部九实例仍无选区独占的多器件非空网。"
+  ],
+  "remaining_limits": [
+    "H610 大 PCB 内容分帧、独立 ENET、保存修订和完整电气范围未闭合。PCB 同 UID、同号焊盘和 PAD_NET 声明不提供独立物理映射。",
+    "RA6E2 候选及 A1 状态未改变。本节点不涉及 LIMENGPC 网页扩展或目标写入。"
+  ],
+  "research_basis": [
+    "E06 借鉴 DocEDA 的来源分层，用真实项目将直接属性、器件模板和 PCB 声明分开核对。正对照未运行论文模型或完整电路验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/source-project-observation-v1.md",
+    "docs/eda/source-correspondence-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project.ts",
+    "adapters/jlceda/src/source-correspondence.ts",
+    "docs/progress/2026-12-28-M4.1-N1-RAW-LOCATOR-RECHECK.json"
+  ]
+}
