@@ -4,7 +4,9 @@ import { sourceBindings, type BoundProject, type ScopedBoundProject, type Source
 
 type Project=BoundProject|ScopedBoundProject;
 type Binding=SourceBinding;
-type Component=Binding['observation']['views'][number]['components'][number];
+type View=Binding['observation']['views'][number];
+type Component=View['components'][number];
+type PadNet=View['pad_nets'][number];
 type ObjectValue=Record<string,unknown>;
 const object=(v:unknown):v is ObjectValue=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==='string'&&v.length>0;
@@ -59,7 +61,7 @@ function footprintPads(binding:Binding,library:ReturnType<typeof resolveLibrary>
   return {state:library.state,pads:doc?active(doc,'PAD').map(a=>({source:locator(binding,doc,a),atom:a,
     number:claim(Object.hasOwn(a.data??{},'num')?[{value:a.data!.num,source:locator(binding,doc,a,'/num')}]:[])})):[]};
 }
-function describeComponent(binding:Binding,doc:SourceDocument,component:Component) {
+function describeComponent(binding:Binding,doc:SourceDocument,component:Component,padNets:readonly PadNet[]) {
   const get=(name:string)=>componentClaim(binding,doc,component,name);
   const identifiers={unique_id:get('Unique ID'),designator:get('Designator'),device:get('Device'),symbol:get('Symbol'),footprint:get('Footprint')};
   const symbol=resolveLibrary(binding,identifiers.symbol,'SYMBOL');
@@ -77,9 +79,13 @@ function describeComponent(binding:Binding,doc:SourceDocument,component:Componen
   }):[];
   const labels={instance:labelKeys.map(key=>({key,...get(key)})),template_claims:templateLabels,
     inheritance:'not-applied',effective_name:'not-resolved',scope:'not-verified'};
-  const view=binding.observation.views.find(v=>v.uuid===doc.uuid)!;
-  const declarations=view.pad_nets.filter(n=>n.component_id===component.id).map(n=>{
-    const pad=pads.pads.find(p=>p.atom.id===n.local_pad_id);
+  // Small footprints are cheaper to scan; index IDs for repeated lookups on larger footprints.
+  const padsById=padNets.length>=8&&pads.pads.length>=8?new Map<string,(typeof pads.pads)[number]>():undefined;
+  if(padsById) for(const pad of pads.pads) {
+    if(!padsById.has(pad.atom.id)) padsById.set(pad.atom.id,pad);
+  }
+  const declarations=padNets.map(n=>{
+    const pad=padsById?padsById.get(n.local_pad_id):pads.pads.find(p=>p.atom.id===n.local_pad_id);
     const state=footprint.state!=='observed'?'unknown-footprint':!pad?'local-pad-not-found':
       pad.number.state!=='explicit'?'unknown-pad-number':pad.number.value!==n.pad_number?'pad-number-conflict':'exact-template-reference';
     return {...n,source:locator(binding,doc,n,'/padNet'),template_pad:pad?.source??null,
@@ -130,7 +136,15 @@ export function describeBindings(bindings:readonly Binding[]) {
   for(const binding of bindings) {
     for(const view of binding.observation.views.filter(v=>v.uuid===binding.uuid)) {
       const doc=binding.observation.documents.find(d=>d.uuid===view.uuid)!;
-      for(const component of view.components) components.push(describeComponent(binding,doc,component));
+      const netsByComponent=new Map<string,PadNet[]>();
+      for(const net of view.pad_nets) {
+        const owned=netsByComponent.get(net.component_id);
+        if(owned) owned.push(net);
+        else netsByComponent.set(net.component_id,[net]);
+      }
+      for(const component of view.components) {
+        components.push(describeComponent(binding,doc,component,netsByComponent.get(component.id)??[]));
+      }
       if(doc.doc_type==='PCB') primitiveRecords.push({path:binding.path,document_uuid:doc.uuid,
         records:active(doc,'PRIMITIVE').map(a=>({source:locator(binding,doc,a),atom:a})),application:'not-applied'});
     }

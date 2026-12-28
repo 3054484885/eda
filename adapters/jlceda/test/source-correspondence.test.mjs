@@ -70,6 +70,39 @@ test('PAD_NET checks exact local ID plus number and preserves explicit names',()
   assert.equal(run({netNumber:'1'}).components[1].pad_net_declarations[0].state,'pad-number-conflict');
   const n=run({net:'GND'}).components[1].pad_net_declarations[0];assert.equal(n.net_name,'GND');assert.equal(n.assignment,'named-declaration');
 });
+test('interleaved PAD_NET rows retain source order and resolve local IDs within each footprint',()=>{
+  const padNet=(owner,number,pad,name)=>row('PAD_NET',JSON.stringify(['PAD_NET',owner,number,pad]),{padNet:name});
+  const supplemental=Array.from({length:6},(_,index)=>({id:`extra-${index}`,num:String(index+10)}));
+  const extraPads=supplemental.map(({id,num})=>row('PAD',id,{num})).join('');
+  const extraNets=owner=>supplemental.map(({id,num})=>padNet(owner,num,id,num)).join('');
+  const pcbLibrary=row('PAD','secondary',{num:'02'})+extraPads+head('FOOTPRINT','other-footprint')+
+    row('PAD','pad',{num:'07'})+row('PAD','other-only',{num:'01'})+extraPads;
+  const extraPcb=row('COMPONENT','other-pcb',{attrs:{'Unique ID':'other'}})+
+    attr('other-footprint-ref','other-pcb','Footprint','other-footprint')+
+    padNet('other-pcb','07','pad','OTHER_SHARED')+
+    padNet('pcb','02','secondary','SECOND')+
+    padNet('other-pcb','01','other-only','OTHER_ONLY')+
+    padNet('pcb','01','other-only','FOREIGN')+extraNets('pcb')+extraNets('other-pcb');
+  const report=run({net:'FIRST',pcbLibrary,extraPcb});
+  const primary=report.components.find(c=>c.source.atom_id==='pcb').pad_net_declarations;
+  const other=report.components.find(c=>c.source.atom_id==='other-pcb').pad_net_declarations;
+  const evidence=declarations=>declarations.map(d=>[d.net_name,d.state,d.template_pad?.document_uuid??null]);
+  assert.deepEqual(evidence(primary.slice(0,3)),[
+    ['FIRST','exact-template-reference','footprint'],
+    ['SECOND','exact-template-reference','footprint'],
+    ['FOREIGN','local-pad-not-found',null],
+  ]);
+  assert.deepEqual(evidence(other.slice(0,2)),[
+    ['OTHER_SHARED','exact-template-reference','other-footprint'],
+    ['OTHER_ONLY','exact-template-reference','other-footprint'],
+  ]);
+  assert.deepEqual(evidence(primary.slice(3)),supplemental.map(({num})=>[num,'exact-template-reference','footprint']));
+  assert.deepEqual(evidence(other.slice(2)),supplemental.map(({num})=>[num,'exact-template-reference','other-footprint']));
+  assert.ok(primary[0].source.line<other[0].source.line&&other[0].source.line<primary[1].source.line);
+  assert.ok(primary[1].source.line<other[1].source.line&&other[1].source.line<primary[2].source.line);
+  const candidate=report.correspondences[0].number_candidates.find(c=>c.number==='01');
+  assert.deepEqual(candidate.net_declarations.map(d=>d.net_name),['FIRST','FOREIGN']);
+});
 test('board membership prevents matching identical unique IDs across boards',()=>{
   const files=fixture();const manifest=JSON.parse(files.get('design.eprj3'));manifest.profile.boards.b2={uuid:'b2'};manifest.profile.pcbs.c.board='b2';
   files.set('design.eprj3',Buffer.from(JSON.stringify(manifest)));const r=observeCorrespondence(observeProject('design.eprj3',files));
