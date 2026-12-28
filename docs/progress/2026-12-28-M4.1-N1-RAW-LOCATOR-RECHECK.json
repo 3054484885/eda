@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RAW-LOCATOR-RECHECK",
+  "title": "RA6E2 原始图页 U1/H2 来源定位复核",
+  "date": "2026-12-28",
+  "status": "blocked",
+  "scope": "按 M4.1-N1 规划，只读解析已封存 RA6E2 EPRJ3 的 Schematic1/P1.esch2，逐 primitive 回读 U1/H2 原始 ATTR。未访问在线宿主或目标库，未写工程。",
+  "work_completed": [
+    "使用当前 HEAD 已构建的 source-project 只读解析器重新读取 D 盘完整封存副本，核对输出仍为 21 文件、11,818,164 字节、7 个绑定文档和 6 个排除设计文件。",
+    "从原始 SCH_PAGE ATTR 逐一定位 4 个 U1 primitive 与 1 个 H2 primitive 的 COMPONENT 行、Designator、Device、Symbol 和 Footprint 状态。",
+    "U1 primitive e1135/e1173/e1286/e1348 位于第 2683/2694/2705/2716 行。每个都有直接 Designator 与 Device ATTR，没有直接 Symbol 或 Footprint ATTR。",
+    "H2 primitive e7442 位于第 3164 行，直接 Symbol、Designator 与 Device ATTR 分别位于第 3166/3167/3168 行，没有直接 Footprint ATTR。"
+  ],
+  "problems": [
+    "五个候选 primitive 均缺原始 Footprint ATTR。Device META 中的封装声明不能替代 primitive-level source locator，N1 来源封装条件未满足。",
+    "封存副本状态为 byte-snapshot-sealed-candidate。revision witness 仍 blocked，revision 为 unknown，缺少覆盖所有输入的独立非 updateTime 权威，并保留 4 项 manifest/DOCHEAD version 与 updateTime mismatch。",
+    "完整文件 inventory 不覆盖完整工程电气语义。解析结果仍标记 electrical_verification=not-run、connectivity=not-inferred，六个排除设计文件仍未纳入电气覆盖。"
+  ],
+  "solutions": [
+    "复用 source-project 只读解析器与既有 D 盘封存副本，没有复制或修改 EPRJ3 工程。",
+    "将全量派生输出压缩成约 20 KB 的 D 盘私有 locator 回执，保留输入页哈希、primitive 行号、属性行号、缺项和 revision blocker。临时全量派生文件已删除。",
+    "保持候选身份、revision unknown、design-wide coverage unverified 和 engineering_verified=false 的现有语义，不从 DEVICE、ENET 或缓存记录补写缺失字段。"
+  ],
+  "next_goals": [
+    "取得来自同一完整工程修订的独立宿主或正式发布方回执，绑定全部 SCH/PCB/PANEL/仿真成员与 ENET。",
+    "对 U1/H2 缺失的直接 Footprint 和 U1 直接 Symbol 获取原始 source locator。没有权威 locator 时保持 N1 blocker，不进入 N4 目标库准入或迁移。",
+    "浏览器会话可控制后，在获准测试工程执行 .eext 导入、启用与新会话只读回读。"
+  ],
+  "validation": [
+    "当前 HEAD 7cff53a645d8fb7465eadb3e2a9f6606e5c250ce 的 source-project CLI 对封存 RA6E2.eprj3 退出 0，summary 为 files=21、bytes=11818164、bound_documents=7、excluded_design_files=6；host_verification=not-run，electrical_verification=not-run，connectivity=not-inferred。",
+    "Schematic1/P1.esch2 为 1,238,050 字节，SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05，与封存 snapshot inventory 一致。",
+    "D 盘私有最小回执 .runtime/m41-n1-source-locator-recheck-evidence.json，SHA-256 56482025827982e3c3fe3137d21d52a29f11b5d84195a41d31a6359111e5cf00。",
+    "本节点只读审计，不将解析器退出 0 解释为来源闭包或工程正确性通过。"
+  ],
+  "remaining_limits": [
+    "没有独立同修订权威，完整 EPRJ3 byte snapshot 不等于原子保存版本或在线宿主真实性。",
+    "原始页面直接 Footprint 仍缺，U1 直接 Symbol 仍缺。physical_mapping、design_wide_coverage 与 host_verification 未闭合。",
+    "没有目标库访问、工程写入、保存重开、DRC/DFM、人工工程签核或真实在线扩展回执。"
+  ],
+  "research_basis": [
+    "依照 M4.1 N1 将器件、primitive、属性 locator、来源修订和工程范围分层回链。本节点是固定工件的来源观察，不复现 DocEDA 模型，不测量连接正确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/source-project-observation-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project.ts",
+    "adapters/jlceda/src/source-project-cli.ts",
+    "docs/progress/2026-12-28-M4.1-N1-SOURCE-COVERAGE-REPLAY.json",
+    ".runtime/m41-n1-source-locator-recheck-evidence.json"
+  ]
+}
