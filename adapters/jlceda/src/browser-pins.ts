@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.20.0';
+export const version = '0.21.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -160,7 +160,7 @@ export function boardLink(raw:unknown,scope:Scope){
   return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
 }
 // Ordered by the first release supporting each receipt shape. Never parse versions as floats.
-const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0','0.19.0',version] as const;
+const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0','0.19.0','0.20.0',version] as const;
 const feature=(first:typeof releases[number])=>{
   const supported=new Set<unknown>(releases.slice(releases.indexOf(first)));
   return (v:unknown)=>supported.has(v);

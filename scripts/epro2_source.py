@@ -205,6 +205,19 @@ def _artifact_digest(raw, stamp, limit):
             and 0 < len(raw) <= limit and stamp['sha256'] == hashlib.sha256(raw).hexdigest())
 
 
+def decode_browser_artifact(encoded, stamp, limit):
+    _require_shape(stamp, {'bytes', 'sha256'})
+    if not isinstance(encoded, str) or not 1 <= len(encoded) <= ((limit + 2) // 3) * 4:
+        raise ValueError('Invalid encoded browser artifact size')
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError('Invalid browser artifact encoding') from exc
+    if base64.b64encode(data).decode('ascii') != encoded or not _artifact_digest(data, stamp, limit):
+        raise ValueError('Browser artifact byte digest mismatch')
+    return data
+
+
 def inspect_browser_capture(raw):
     """Check the supplied bytes and archive members without asserting their origin."""
     from audit_jlceda_archive_body import _documents
@@ -217,14 +230,16 @@ def inspect_browser_capture(raw):
         raise ValueError('Unsupported browser capture')
     receipt = capture['receipt']
     fixed = {
-        'schema_version': 1, 'kind': 'eda-browser-online-context', 'extension_version': '0.20.0',
+        'schema_version': 1, 'kind': 'eda-browser-online-context',
         'origin_authority': 'unknown', 'revision_authority': 'unknown', 'fresh_readback': 'not-run',
         'design_write': 'not-run', 'project_export': 'paired-digests', 'engineering_verified': False,
         'state': 'archive-netlist-candidate', 'reason': None, 'design_wide_coverage': 'unverified',
     }
-    _require_shape(receipt, fixed.keys() | {'context', 'project_modified_at', 'archive_before',
+    _require_shape(receipt, fixed.keys() | {'extension_version', 'context', 'project_modified_at', 'archive_before',
                                           'archive_after', 'archive_byte_state', 'schematic_netlist'})
-    if any(type(receipt[k]) is not type(v) or receipt[k] != v for k, v in fixed.items()):
+    if receipt['extension_version'] not in ('0.20.0', '0.21.0') or any(
+        type(receipt[k]) is not type(v) or receipt[k] != v for k, v in fixed.items()
+    ):
         raise ValueError('Unsupported browser receipt state')
     scope = receipt['context']
     _require_shape(scope, {'project_id', 'page_id', 'tab_id', 'document_type'})
@@ -250,19 +265,8 @@ def inspect_browser_capture(raw):
     if not isinstance(enet, dict) or enet.get('projectId') != project or not isinstance(enet.get('components'), dict):
         raise ValueError('ENET project identity or components missing')
 
-    archives = []
-    for side in ('archive_before', 'archive_after'):
-        stamp, encoded = receipt[side], capture[side]
-        _require_shape(stamp, {'bytes', 'sha256'})
-        if not isinstance(encoded, str) or not 1 <= len(encoded) <= ((MAX_BROWSER_ARCHIVE + 2) // 3) * 4:
-            raise ValueError('Invalid encoded browser archive size')
-        try:
-            data = base64.b64decode(encoded, validate=True)
-        except (binascii.Error, ValueError) as exc:
-            raise ValueError('Invalid browser archive encoding') from exc
-        if base64.b64encode(data).decode('ascii') != encoded or not _artifact_digest(data, stamp, MAX_BROWSER_ARCHIVE):
-            raise ValueError('Browser archive byte digest mismatch')
-        archives.append(data)
+    archives = [decode_browser_artifact(capture[side], receipt[side], MAX_BROWSER_ARCHIVE)
+                for side in ('archive_before', 'archive_after')]
     byte_state = 'same-bytes' if archives[0] == archives[1] else 'different-bytes'
     if receipt['archive_byte_state'] != byte_state:
         raise ValueError('Archive byte state mismatch')

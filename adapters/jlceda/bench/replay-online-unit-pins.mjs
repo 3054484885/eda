@@ -19,7 +19,7 @@ function frozen(file,sha256){
   return data;
 }
 const extension_sha256='d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a';
-const portable_sha256='e915bd415b38b569718b7c06dec88a706620e31189084ed4f7092f09d69e4430';
+const portable_sha256='a3c1703732859a74260e117adfa56951bd927fc8e7e2cdfaa4ae7356e07373b3';
 const source_sha256='ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05';
 const pageSource=frozen('.runtime/m41-unit-pins-live/pcb-reader/input/project/sch/Schematic1/P1.esch2',source_sha256).toString('utf8');
 const probe_sha256='6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07';

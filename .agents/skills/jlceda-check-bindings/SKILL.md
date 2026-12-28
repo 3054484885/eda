@@ -11,6 +11,8 @@ metadata:
 
 0.20.0 按[归档与网表说明](../../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)区分浏览器 ZIP 字节变化和成员变化。私有正文只供 D 盘本地 CLI，成功仍保留保存修订与电气覆盖未知。无完整正文时只记录菜单摘要及状态。
 
+0.21.0 按[IPC 与 PCB 焊盘说明](../../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)核对同轮两份 IPC 和一组稳定焊盘。先读 `blockers`，再分列精确配对、单边键和重复键、具名网差异及未解析网。定位时使用焊盘序号和 IPC 行号。相对坐标拟合仅是候选，不补写位号别名、NC 或封装针序。无私有原文时在 GitHub 查询 `M4.1-N1-BROWSER-IPC-PADS`。
+
 需要锁定来源库与对象身份时，使用 schema_version=2 的 --binding-reference。逐单元查看 reference.unit_bindings，分开记录库号相等、对象 UUID 相等、PCB 库号是否仅等于本工程 ID。library_authority=unknown 不能写成已确认库。schema_version=1 只适合历史 component-only 回放。
 
 同时具备 0.18.0 属性采样、对应板私有回执、逐单元基准和工程清单时，按[同一份采样追踪模块引脚](../../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)运行联合核对。不要追加第二份原理图。先核原理图回执与网表两对摘要，再按 `page_index` 逐单元关联源码行、脚号和焊盘。分列整页与选区计数。缺少模板保持未解析，失败时不回退拼接。只查结果搜索 `M4.1-N2-CAPTURE-MODULE`。

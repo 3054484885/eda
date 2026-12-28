@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.20.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 27537 字节，SHA-256 为 `4cfe3a635423c8d96e0c36108add8faeaca049ec36e7cc689b65cda9961af0a7`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.21.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 28386 字节，SHA-256 为 `b68fa7311379f4b15edd1533c119ab3f0e752e5db0bac9d87fa3ac24510c6905`。
 
 1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.140 已观察到在线编辑器窗口，管理器和导入结果仍待实测。
 2. 选择上面的候选包，在「已安装」中启用「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。[官方 SDK 模板](https://github.com/easyeda/pro-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json)同样使用 3.2 系列 API 版本（`^3.2.0`）。V4.1.140 是否接受此包，需查看导入和启用结果。遇到兼容错误时记下版本和完整提示。探针可在编辑器内独立运行，无需启用外部交互或安装网关。
@@ -22,6 +22,22 @@ python scripts/epro2_source.py --browser-capture D:/private/archive-capture.json
 ```
 
 CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP 成员字节，并查看两份 EPRU 是否各有唯一的原理图页头与当前页 ID 匹配。退出码 0 表示候选核对完成。成员增删或变化、图页缺失或歧义返回 3。输入损坏或与回执不符返回 1。输出只含计数、状态和摘要。修改时间、双采样及成员一致都不能确认保存修订或 ENET 全页覆盖。
+
+## 核对 IPC-D-356A 与 PCB 焊盘
+
+在获准本地处理原文的 PCB 页选择「AI 在线上下文 → 显示私有 IPC-D-356A 与焊盘坐标（仅供本地核对）」。保持当前 PCB 不动。菜单在 30 秒内按 IPC 文件、焊盘两轮、IPC 文件的顺序读取，并在各轮检查浏览器、工程、当前 PCB、标签和可用修改时间。两轮焊盘记录必须相同。每份 IPC 限 512 KiB，最多 256 个器件及 4096 个焊盘，转义后的弹窗限 4 MiB。导出接口处于 Beta 预览，本菜单供测试工程使用。[官方 IPC 导出接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getipcd356afile.html) · [官方焊盘属性](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponentpad.html)
+
+将完整弹窗 JSON 以 UTF-8 保存到 D 盘私有目录。内容有原始 IPC 字节的 Base64 和带摘要的 `pads_json` 字符串。复制截断时停止。菜单不会触发下载。请勿将原文提交到 GitHub 或发送给外部模型。在 D 盘仓库根使用无配置 PowerShell 运行以下命令。
+
+```powershell
+. ./scripts/project-env.ps1
+python scripts/ipc_pad_capture.py --input D:/private/ipc-pad-capture.json
+```
+
+- 退出 0 的 `candidate-checked` 表示本次诊断通过。退出 3 查看 `blockers`。退出 1 表示输入或支持范围校验失败。输出包括输入摘要、计数及冲突定位，网名冲突样本给出焊盘序号和 IPC 行号。
+- IPC 文本按固定列读取 CUST 0/1 的 317/327/367 坐标记录。比较两次非注释记录，换行或注释变化仍单列字节差异。拼板或多图像记录阻断单板推断，其他未解析的记录单列在 `ipc_coverage`。
+- 按大小写敏感的「位号、焊盘号」逐对核对。仅单边存在、重复编号、具名网冲突分别报告；未知、空值与 IPC `N/C` 保留未解析。过孔及不带完整位号和焊盘号的记录不参加器件配对。位号别名需要另有来源证据。
+- 坐标使用画布 mil 值，在至少三个不共线的唯一配对上检查四种轴符号和统一平移，每轴容许一个 IPC 量化单位。只有唯一拟合才给相对坐标候选。报告保留 `physical_mapping=not-verified`、`common_revision=unknown`、`design_wide_coverage=unverified`。正式物理脚焊盘确认仍需独立封装和保存修订证据。
 
 ## 核对当前页属性图元
 
@@ -147,7 +163,7 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 从 0.10.0 起，PCB 单选、批量与带摘要批量均可读取 Device 的两种编号格式。字符串沿用原结构。若 `getState_Component()` 返回的 uuid 是描述对象，仅取其自身的 uuid 字符串，并在 `bindings.device` 增加 `uuid_path="uuid.uuid"`。只保留外层显示名。原理图和 PCB 封装不接受嵌套编号。两次采样的路径不同也会拒绝。此兼容处理源于[桌面隔离副本观察](../../../docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.md)，真实在线版返回类型待核实。
 
-0.10.0 至 0.20.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
+0.10.0 至 0.21.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
 
 成功返回 `pads-candidate`，含 `context.pcb_id`、`bindings.device`、`bindings.footprint` 与 `component.pads`。焊盘按图元 ID 排序，保留父器件 ID、原始编号和网名。同号焊盘分别保留。网名未报告记 null，空串原样保留。两者都不能解释为 NC。
 
@@ -186,7 +202,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'fd000c5871b384af178fc131ecc4b96ced95886a5ac6cbd3563f7346dc1d0599') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'a3c1703732859a74260e117adfa56951bd927fc8e7e2cdfaa4ae7356e07373b3') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -346,7 +362,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 至 0.20.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 至 0.21.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 

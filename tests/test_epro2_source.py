@@ -195,6 +195,9 @@ class Epro2SourceTests(unittest.TestCase):
         self.assertEqual(report['state'], 'candidate-checked')
         self.assertEqual(report['common_revision'], 'unknown')
         self.assertNotIn('private-part', json.dumps(report))
+        newer = browser_capture(one, two)
+        newer['receipt']['extension_version'] = '0.21.0'
+        self.assertEqual(tool.inspect_browser_capture(json.dumps(newer).encode())['state'], 'candidate-checked')
         changed = browser_capture(one, archive(source=PAGE, metadata=b'{"title":"Changed"}'))
         report = tool.inspect_browser_capture(json.dumps(changed).encode())
         self.assertEqual(report['state'], 'blocked')

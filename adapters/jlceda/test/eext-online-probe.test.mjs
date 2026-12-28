@@ -32,9 +32,9 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.20.0');
+  assert.equal(manifest.version,'0.21.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,13);
-  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
+  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,7);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -653,6 +653,126 @@ test('paired reads discard changed text, context drift, invalid UTF-8 input and 
   }
 });
 
+function ipcArtifact(comment){
+  const location='317'+'Net_01'.padEnd(14)+'   '+'U1'.padEnd(6)+'-'+'01'.padEnd(4)+
+    ' '.repeat(7)+'A01X+000100Y-000200';
+  return Buffer.from(['C  '+comment,'P  UNITS CUST 0',location,'999',''].join('\r\n'));
+}
+const ipcBefore=ipcArtifact('PrivateIpc-First');
+const ipcAfter=ipcArtifact('PrivateIpc-Second');
+const positions=[
+  {component_id:'part-1',primitive_id:'pad-1',designator:'U1',number:'01',net:'Net_01',x:10,y:-20},
+  {component_id:'part-1',primitive_id:'pad-2',designator:'U1',number:'01',net:'',x:1.125,y:-9.375},
+  {component_id:'part-2',primitive_id:'pad-1',designator:'U2',number:'02',net:null,x:-7,y:5},
+];
+function positionedPart(i,rows,reverse){
+  return {...boardPart(i),getAllPins:async()=>{
+    const pads=rows.map(row=>({...pad(row.primitive_id,row.number,row.net),
+      getState_ParentComponentPrimitiveId:()=>row.component_id,getState_X:()=>row.x,getState_Y:()=>row.y}));
+    return reverse?pads.reverse():pads;
+  }};
+}
+function ipcFixture({rows=()=>positions,files=i=>new File([i===1?ipcBefore:ipcAfter],'PrivateIpc.356')}={}){
+  const trace=[];
+  const fx=boardFixture(sample=>{
+    trace.push('pad-'+sample);
+    const observed=rows(sample);
+    const parts=[1,2].map(i=>positionedPart(i,observed.filter(row=>row.component_id==='part-'+i),sample===1));
+    return sample===1?parts.reverse():parts;
+  });
+  const {host}=fx;
+  for(const [api,method,label] of [
+    [host.dmt_Project,'getCurrentProjectInfo','project'],[host.dmt_SelectControl,'getCurrentDocumentInfo','document'],
+    [host.dmt_Pcb,'getCurrentPcbInfo','pcb'],[host.sys_Environment,'isClient','browser'],
+  ]){
+    const read=api[method];
+    api[method]=function(){trace.push(label);return read.call(this);};
+  }
+  let ipcReads=0;
+  const manufacture={async getIpcD356AFile(...args){
+    assert.equal(this,manufacture);
+    assert.deepEqual(args,[]);
+    trace.push('ipc-'+(++ipcReads));
+    return files(ipcReads,fx);
+  }};
+  host.pcb_ManufactureData=manufacture;
+  host.pcb_Document={save:()=>assert.fail('IPC unexpectedly saved the document')};
+  return {...fx,trace};
+}
+test('packaged IPC menu brackets both PCB pad observations and exposes original bytes only in the private dialog',async()=>{
+  const entry=manifest.headerMenus.pcb[0].menuItems[6].registerFn;
+  assert.equal(entry,'probeOnlinePrivateIpcPads');
+  const fx=ipcFixture();
+  const pending=fx.api[entry]();
+  assert.equal((await fx.api.probeOnlineBoard()).reason,'busy');
+  const receipt=await pending;
+  const samples=['ipc-1','pad-1','pad-2','ipc-2'];
+  assert.deepEqual(fx.trace.filter(step=>samples.includes(step)),samples);
+  const boundaries=[-1,...samples.map(step=>fx.trace.indexOf(step)),fx.trace.length];
+  for(let i=1;i<boundaries.length;i++){
+    const checks=fx.trace.slice(boundaries[i-1]+1,boundaries[i]);
+    for(const key of ['project','document','pcb','browser'])assert.ok(checks.includes(key),key+' missing between observations');
+  }
+  const raw=JSON.stringify(positions);
+  assert.equal(receipt.extension_version,'0.21.0');
+  assert.equal(receipt.state,'ipc-pad-candidate');
+  assert.deepEqual({...receipt.context},{project_id:'cloud-1',pcb_id:'page-1',tab_id:'tab-1',document_type:3});
+  assert.equal(receipt.project_modified_at,null);
+  assert.equal(receipt.ipc_api,'PCB_ManufactureData.getIpcD356AFile');
+  assert.equal(receipt.ipc_byte_state,'different-bytes');
+  assert.deepEqual({...receipt.ipc_before},archiveDigest(ipcBefore));
+  assert.deepEqual({...receipt.ipc_after},archiveDigest(ipcAfter));
+  assert.deepEqual({...receipt.pad_observation},{...archiveDigest(Buffer.from(raw)),count:3,position_unit:'mil'});
+  assert.equal(receipt.physical_mapping,'not-run');
+  assert.equal(receipt.design_wide_coverage,'unverified');
+  assert.equal(receipt.revision_authority,'unknown');
+  assert.equal(receipt.engineering_verified,false);
+  assert.doesNotMatch(JSON.stringify(receipt),/PrivateIpc|Net_01|pad-1|X\+000100|pads_json/);
+  assert.equal(fx.messages.length,1);
+  const capture=JSON.parse(fx.messages[0]);
+  assert.deepEqual(capture,{kind:'eda-browser-ipc-pad-capture',schema_version:1,
+    receipt:JSON.parse(JSON.stringify(receipt)),ipc_before:ipcBefore.toString('base64'),ipc_after:ipcAfter.toString('base64'),pads_json:raw});
+  for(const encoded of [capture.ipc_before,capture.ipc_after])assert.ok(!JSON.stringify(receipt).includes(encoded));
+});
+test('IPC capture rejects coordinate drift, PCB switching, invalid coordinates and an oversized sample',async()=>{
+  const oversized=new Blob(['too large']);
+  Object.defineProperty(oversized,'size',{value:512*1024+1});
+  oversized.arrayBuffer=()=>assert.fail('oversized IPC was read');
+  const switched=(_sample,fx)=>{
+    fx.host.dmt_Pcb.getCurrentPcbInfo=()=>({uuid:'other-pcb',itemType:'PCB',parentProjectUuid:'cloud-1'});
+    return new Blob([ipcBefore]);
+  };
+  for(const [options,reason] of [
+    [{rows:i=>positions.map((r,j)=>i===2&&j===0?{...r,x:r.x+0.125}:r)},'selection-changed'],
+    [{files:switched},'identity-changed'],
+    [{rows:()=>positions.map((r,j)=>j===0?{...r,y:Infinity}:r)},'host-error'],
+    [{files:()=>oversized},'invalid-export'],
+  ]){
+    const fx=ipcFixture(options);
+    const result=await fx.api.probeOnlinePrivateIpcPads();
+    assert.deepEqual([result.state,result.reason,result.context],['incomplete',reason,null]);
+    assert.equal(result.ipc_before,undefined);
+    assert.equal(result.pad_observation,undefined);
+    assert.ok(!fx.trace.includes('ipc-2'));
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),/PrivateIpc|Net_01|pad-1|pads_json|cloud-1/);
+    assert.ok(!JSON.stringify(fx.messages).includes(ipcBefore.toString('base64')));
+  }
+});
+test('existing PCB observations never access IPC manufacture data or pad positions',async()=>{
+  const rows=[{...pad('pad-0','01','X<&>'),
+    getState_X:()=>assert.fail('old menu read pad X'),getState_Y:()=>assert.fail('old menu read pad Y')}];
+  const part=pcbPart(rows);
+  const fx=boardFixture(()=>[part]);
+  const selected=pcbSelected(()=>[part]);
+  for(const target of [fx,selected]){
+    Object.defineProperty(target.host,'pcb_ManufactureData',{get(){assert.fail('old menu accessed IPC API');}});
+  }
+  fx.host.pcb_Net={getNetlist:async()=>pcbText};
+  assert.equal((await fx.api.probeOnlineBoard()).state,'board-candidate');
+  assert.equal((await fx.api.probeOnlinePairedBoard()).state,'board-candidate');
+  assert.equal((await selected.api.probeOnlinePads()).state,'pads-candidate');
+});
+
 function pageUnit(i,n=1,name='pin'){
   return {...linkedPart(),getState_PrimitiveId:()=>'part-'+i,getState_UniqueId:()=>'uid-'+i,
     getState_Designator:()=>'U'+i,getState_SubPartName:()=>'unit-'+i,
@@ -865,12 +985,13 @@ test('changed archive bytes remain an observation and raw captures are available
   }
   assert.doesNotMatch(JSON.stringify([summary,privateSummary,fx.messages[0]]),archiveSecrets);
   assert.deepEqual(fx.writes,[]);
-  const checked=execFileSync('python',['-c',[
+  const inspectCapture=input=>execFileSync('python',['-c',[
     'import json,sys',
     'sys.path.insert(0, "scripts")',
     'from epro2_source import inspect_browser_capture',
     'print(json.dumps(inspect_browser_capture(sys.stdin.buffer.read())))',
-  ].join('\n')],{cwd:root,input:fx.messages[1],encoding:'utf8',windowsHide:true});
+  ].join('\n')],{cwd:root,input,encoding:'utf8',windowsHide:true});
+  const checked=inspectCapture(fx.messages[1]);
   const verification=JSON.parse(checked);
   assert.deepEqual(verification.archive_member_deltas,{missing_after:0,added_after:0,changed:0});
   assert.deepEqual(verification.active_page_occurrences,[1,1]);
@@ -880,6 +1001,9 @@ test('changed archive bytes remain an observation and raw captures are available
   assert.equal(verification.common_revision,'unknown');
   assert.equal(verification.design_wide_coverage,'unverified');
   assert.doesNotMatch(checked,archiveSecrets);
+  const historical=JSON.stringify({...payload,receipt:{...payload.receipt,extension_version:'0.20.0'}});
+  assert.deepEqual(JSON.parse(inspectCapture(historical)),{...verification,
+    capture_sha256:archiveDigest(Buffer.from(historical)).sha256});
 });
 test('archive capture rejects changed ENET bytes, moving page or timestamp and an oversized private archive',async()=>{
   const oversized=new Blob(['does not fit']);
@@ -1706,7 +1830,7 @@ function stagedFixture(){
 }
 test('page staging and board comparison yield only the strict CLI summary and consume the page once',async()=>{
   const stage=manifest.headerMenus.schematic[0].menuItems[7].registerFn;
-  const compare=manifest.headerMenus.pcb[0].menuItems.at(-1).registerFn;
+  const compare=manifest.headerMenus.pcb[0].menuItems.find(item=>item.id==='edaProbeOnlineCompareBoard')?.registerFn;
   assert.equal(stage,'probeOnlineStagePage');
   assert.equal(compare,'probeOnlineCompareBoard');
   const copy=stagedFixture();

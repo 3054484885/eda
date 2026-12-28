@@ -5,6 +5,7 @@ interface Host {
   sch_PrimitiveComponent?: {getAll?(type:'part',allPages:false):Promise<unknown>};
   sch_PrimitiveAttribute?: {getAll?():Promise<unknown>};
   pcb_Net?: {getNetlist?(format:'JLCEDA'):Promise<unknown>};
+  pcb_ManufactureData?: {getIpcD356AFile?():Promise<unknown>};
   pcb_PrimitiveComponent?: {get?(id:string): Promise<unknown>;getAll?():Promise<unknown>};
   pcb_SelectControl?: Host['sch_SelectControl'];
   dmt_Pcb?: {getCurrentPcbInfo?(): Promise<unknown>};
@@ -22,7 +23,7 @@ type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 
 declare const shared: typeof import('../../src/browser-pins.js');
 declare const checks: typeof import('../../src/browser-compare.js');
 declare const sources: typeof import('../../src/browser-source.js');
-type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page'|'archive-netlist';
+type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page'|'archive-netlist'|'ipc-pads';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict') =>
@@ -45,7 +46,8 @@ function sourceRef(part:unknown, key:'Component'|'Symbol'|'Footprint', pcbDevice
     return shared.reference(ref.libraryUuid,descriptor.uuid,ref.name??null,true);
   return shared.reference(ref.libraryUuid,uuid,ref.name??null);
 }
-async function readPcbItem(full:Record<string,unknown>|undefined,expected:unknown,bounded:Bounded) {
+type PositionedPad={component_id:string;primitive_id:string;designator:string;number:string;net:string|null;x:number;y:number};
+async function readPcbItem(full:Record<string,unknown>|undefined,expected:unknown,bounded:Bounded,positioned?:PositionedPad[]) {
   if(!full || state(full,'PrimitiveType')!=='Component' || state(full,'PrimitiveId')!==expected) return null;
   const primitive_id=shared.field(expected);
   const unique_id=state(full,'UniqueId'), designator=state(full,'Designator');
@@ -54,23 +56,39 @@ async function readPcbItem(full:Record<string,unknown>|undefined,expected:unknow
   if(typeof getPads!=='function') return null;
   const pads=await bounded(()=>getPads.call(full));
   if(!Array.isArray(pads) || !pads.length || pads.length>shared.maxPins) return null;
+  const positions=positioned?new Map<unknown,{x:number;y:number}>():undefined;
   const rows=Array.from(pads,p=>{
     if(state(p,'PrimitiveType')!=='ComponentPad') throw Error('Invalid pad type');
     const net=state(p,'Net');
-    if(net===null) throw Error('Invalid net');
-    return {primitive_id:state(p,'PrimitiveId'),parent_id:state(p,'ParentComponentPrimitiveId'),
+    if(net===null&&!positions) throw Error('Invalid net');
+    const id=state(p,'PrimitiveId');
+    if(positions){
+      const x=state(p,'X'),y=state(p,'Y');
+      if(typeof x!=='number'||typeof y!=='number'||!Number.isFinite(x)||!Number.isFinite(y)) throw Error('Invalid pad position');
+      positions.set(id,{x,y});
+    }
+    return {primitive_id:id,parent_id:state(p,'ParentComponentPrimitiveId'),
       number:state(p,'PadNumber'),net:net===undefined?null:net};
   });
-  return {component:shared.pcbComponent({primitive_id,unique_id,designator,pads:rows}),bindings};
+  const component=shared.pcbComponent({primitive_id,unique_id,designator,pads:rows});
+  if(positioned&&positions){
+    for(const pad of component.pads){
+      const position=positions.get(pad.primitive_id);
+      if(!position)throw Error('Missing pad position');
+      positioned.push({component_id:component.primitive_id,primitive_id:pad.primitive_id,designator:component.designator,
+        number:pad.number,net:pad.net,x:position.x,y:position.y});
+    }
+  }
+  return {component,bindings};
 }
 async function readBoard(components:NonNullable<Host['pcb_PrimitiveComponent']>,bounded:Bounded,
-  scope:NonNullable<ReturnType<typeof shared.pcbContext>>,modified:string|null) {
+  scope:NonNullable<ReturnType<typeof shared.pcbContext>>,modified:string|null,positioned?:PositionedPad[]) {
   const parts=await bounded(()=>components.getAll!());
   if(!Array.isArray(parts)||!parts.length||parts.length>shared.maxComponents) return null;
   const items=[];
   let count=0;
   for(const part of Array.from(parts)){
-    const item=await readPcbItem(record(part),state(part,'PrimitiveId'),bounded);
+    const item=await readPcbItem(record(part),state(part,'PrimitiveId'),bounded,positioned);
     if(!item || (count+=item.component.pads.length)>shared.maxBoardPads) return null;
     items.push(item);
   }
@@ -119,9 +137,9 @@ async function readPage(components:NonNullable<Host['sch_PrimitiveComponent']>,b
   }
   return {state:'page' as const,items:shared.pageItems(items)};
 }
-const batch=(mode:Mode)=>mode==='board'||mode==='paired'||mode==='page'||mode==='archive-netlist';
+const batch=(mode:Mode)=>mode==='board'||mode==='paired'||mode==='page'||mode==='archive-netlist'||mode==='ipc-pads';
 const timeoutFor=(mode:Mode)=>mode==='digest'||batch(mode)?30000:5000;
-const maxArchiveBytes=16*1024*1024, maxPrivateArchiveBytes=512*1024;
+const maxArchiveBytes=16*1024*1024, maxPrivateFileBytes=512*1024;
 async function digestHex(bytes:ArrayBuffer,bounded:Bounded){
   const hash=await bounded(()=>globalThis.crypto.subtle.digest('SHA-256',bytes));
   if(!(hash instanceof ArrayBuffer)||hash.byteLength!==32)return null;
@@ -133,6 +151,12 @@ async function blobBytes(value:unknown,maximum:number,bounded:Bounded){
   if(!Number.isSafeInteger(size)||size<1||size>maximum)return null;
   const bytes=await bounded(()=>value.arrayBuffer());
   return bytes instanceof ArrayBuffer&&bytes.byteLength===size?bytes:null;
+}
+async function readStampedBlob(read:()=>Promise<unknown>,maximum:number,bounded:Bounded){
+  const raw=await blobBytes(await bounded(read),maximum,bounded);
+  if(!raw)return null;
+  const sha256=await digestHex(raw,bounded);
+  return sha256?{raw,stamp:{bytes:raw.byteLength,sha256}}:null;
 }
 function schematicNetlistReader(host:Host,bounded:Bounded){
   const net=host.sch_Netlist, legacy=net?.getNetlist;
@@ -150,7 +174,7 @@ function netlistInput(text:unknown){
   const blob=new Blob([text]);
   return blob.size<=shared.maxNetlistBytes?{text,blob}:null;
 }
-function equalArchiveBytes(before:ArrayBuffer,after:ArrayBuffer,deadline:number){
+function equalBytes(before:ArrayBuffer,after:ArrayBuffer,deadline:number){
   if(before.byteLength!==after.byteLength)return false;
   const a=new Uint8Array(before), b=new Uint8Array(after);
   for(let i=0;i<a.length;i++){
@@ -217,8 +241,8 @@ function until(deadline:number):Bounded {
   };
 }
 type AttributeSample=ReturnType<typeof sources.attributeSample>;
-type ArchiveNetlistOriginals={enet:string;before:ArrayBuffer;after:ArrayBuffer};
-type ArchiveNetlistOptions={deadline:number;capture:((value:ArchiveNetlistOriginals)=>void)|undefined};
+type PairedOriginals={text:string;before:ArrayBuffer;after:ArrayBuffer};
+type PairedReadOptions={deadline:number;capture:((value:PairedOriginals)=>void)|undefined};
 async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bounded:Bounded,deadline:number) {
   const items=await bounded(()=>api.getAll!());
   if(!Array.isArray(items))throw Error('Invalid attribute batch');
@@ -238,8 +262,8 @@ async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bo
 }
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void,
     expected?:Staged['side']['receipt'], captureSource?:(text:string,hash:string,attributes?:AttributeSample,binding?:string)=>void,
-    collectAttributes=false,archiveOptions?:ArchiveNetlistOptions) {
-  const digest=mode==='digest', archiveNetlist=mode==='archive-netlist';
+    collectAttributes=false,pairedOptions?:PairedReadOptions) {
+  const digest=mode==='digest', archiveNetlist=mode==='archive-netlist', ipcPads=mode==='ipc-pads';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
   try {
     if (typeof host?.sys_Environment?.isClient !== 'function') return stop('api-unavailable');
@@ -247,10 +271,10 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     const project = host.dmt_Project, selection = host.dmt_SelectControl;
     if (typeof project?.getCurrentProjectInfo !== 'function' || typeof selection?.getCurrentDocumentInfo !== 'function')
       return stop('api-unavailable');
-    const deadline = archiveOptions?.deadline??performance.now()+timeoutMs;
+    const deadline = pairedOptions?.deadline??performance.now()+timeoutMs;
     const bounded=until(deadline);
     if(batch(mode) && typeof Blob!=='function') return stop('api-unavailable');
-    const isPcb=mode==='pads'||mode==='board'||mode==='paired';
+    const isPcb=mode==='pads'||mode==='board'||mode==='paired'||ipcPads;
     const page=mode==='page'?host.sch_PrimitiveComponent:undefined;
     if(mode==='page' && typeof page?.getAll!=='function')return stop('api-unavailable');
     if(captureSource&&(mode!=='page'||typeof host.sys_FileManager?.getDocumentSource!=='function'))
@@ -260,9 +284,10 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     const schematic=mode==='page'||archiveNetlist?schematicNetlistReader(host,bounded):null;
     const pcbNet=mode==='paired'?host.pcb_Net:undefined, pcbReader=pcbNet?.getNetlist;
     const archiveManager=archiveNetlist?host.sys_FileManager:undefined, archiveReader=archiveManager?.getProjectFile;
+    const ipcManager=ipcPads?host.pcb_ManufactureData:undefined, ipcReader=ipcManager?.getIpcD356AFile;
     if(((mode==='page'||archiveNetlist)&&!schematic)||(mode==='paired'&&typeof pcbReader!=='function')||
-      ((mode==='paired'||mode==='page'||archiveNetlist)&&typeof globalThis.crypto?.subtle?.digest!=='function')||
-      (archiveNetlist&&typeof archiveReader!=='function'))
+      ((mode==='paired'||mode==='page'||archiveNetlist||ipcPads)&&typeof globalThis.crypto?.subtle?.digest!=='function')||
+      (archiveNetlist&&typeof archiveReader!=='function')||(ipcPads&&typeof ipcReader!=='function'))
       return stop('api-unavailable');
     const pcb=isPcb?host.dmt_Pcb:undefined, components=isPcb?host.pcb_PrimitiveComponent:undefined;
     if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
@@ -309,14 +334,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     if(archiveNetlist){
       if(first.document_type!==1||!schematic||!archiveReader)return stop('identity-unavailable');
       if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
-      const maximum=archiveOptions?.capture?maxPrivateArchiveBytes:maxArchiveBytes;
-      const readArchive=async()=>{
-        const file=await bounded(()=>archiveReader.call(archiveManager,undefined,undefined,'epro2'));
-        const bytes=await blobBytes(file,maximum,bounded);
-        if(!bytes)return null;
-        const sha256=await digestHex(bytes,bounded);
-        return sha256?{raw:bytes,stamp:{bytes:bytes.byteLength,sha256}}:null;
-      };
+      const maximum=pairedOptions?.capture?maxPrivateFileBytes:maxArchiveBytes;
+      const readArchive=()=>readStampedBlob(()=>archiveReader.call(archiveManager,undefined,undefined,'epro2'),maximum,bounded);
       const before=await readArchive();
       if(!before)return stop('invalid-export');
       if(!await stable())return stop('identity-changed');
@@ -335,13 +354,48 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       if(!bytes)return stop('invalid-export');
       const sha256=await digestHex(bytes,bounded);
       if(!sha256)return stop('invalid-export');
-      const same=before.stamp.sha256===after.stamp.sha256&&equalArchiveBytes(before.raw,after.raw,deadline);
+      const same=before.stamp.sha256===after.stamp.sha256&&equalBytes(before.raw,after.raw,deadline);
       if(!await stable())return stop('identity-changed');
-      archiveOptions?.capture?.({enet:enet.text,before:before.raw,after:after.raw});
+      pairedOptions?.capture?.({text:enet.text,before:before.raw,after:after.raw});
       return {...shared.header(),state:'archive-netlist-candidate',reason:null,context:first,
         project_modified_at:modified??null,project_export:'paired-digests',archive_before:before.stamp,archive_after:after.stamp,
         archive_byte_state:same?'same-bytes':'different-bytes',schematic_netlist:shared.netlist(schematic.api,bytes.byteLength,sha256),
         design_wide_coverage:'unverified'} as const;
+    }
+    if(ipcPads){
+      if(first.document_type!==3||!components||!ipcReader)return stop('identity-unavailable');
+      if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
+      const readIpc=()=>readStampedBlob(()=>ipcReader.call(ipcManager),maxPrivateFileBytes,bounded);
+      const readPads=async()=>{
+        const rows:PositionedPad[]=[];
+        const board=await readBoard(components,bounded,first,modified??null,rows);
+        if(!board)return null;
+        rows.sort((a,b)=>a.component_id!==b.component_id?(a.component_id<b.component_id?-1:1):
+          a.primitive_id<b.primitive_id?-1:a.primitive_id>b.primitive_id?1:0);
+        return {text:JSON.stringify(rows),count:rows.length};
+      };
+      const before=await readIpc();
+      if(!before)return stop('invalid-export');
+      if(!await stable())return stop('identity-changed');
+      const pads=await readPads();
+      if(!pads)return stop('invalid-selection');
+      if(!await stable())return stop('identity-changed');
+      const other=await readPads();
+      if(!await stable())return stop('identity-changed');
+      if(!other||other.text!==pads.text)return stop('selection-changed');
+      const after=await readIpc();
+      if(!after)return stop('invalid-export');
+      const bytes=await blobBytes(new Blob([pads.text]),sources.maxCaptureBytes,bounded);
+      if(!bytes)return stop('invalid-export');
+      const sha256=await digestHex(bytes,bounded);
+      if(!sha256)return stop('invalid-export');
+      const same=before.stamp.sha256===after.stamp.sha256&&equalBytes(before.raw,after.raw,deadline);
+      if(!await stable())return stop('identity-changed');
+      pairedOptions?.capture?.({text:pads.text,before:before.raw,after:after.raw});
+      return {...shared.header(),state:'ipc-pad-candidate',reason:null,context:first,project_modified_at:modified??null,
+        ipc_api:'PCB_ManufactureData.getIpcD356AFile',ipc_before:before.stamp,ipc_after:after.stamp,
+        ipc_byte_state:same?'same-bytes':'different-bytes',pad_observation:{bytes:bytes.byteLength,sha256,count:pads.count,position_unit:'mil'},
+        physical_mapping:'not-run',design_wide_coverage:'unverified'} as const;
     }
     if(mode==='pins'||mode==='bindings'||isPcb||mode==='page'){
       if(host.sys_Environment.isClient()!==false) return stop('identity-changed');
@@ -470,6 +524,7 @@ export const probeOnlineAttributes=()=>menu('page','attributes');
 export const probeOnlinePrivateAttributes=()=>menu('page','private-attributes');
 export const probeOnlineArchiveNetlist=()=>menu('archive-netlist');
 export const probeOnlinePrivateArchiveNetlist=()=>menu('archive-netlist',true);
+export const probeOnlinePrivateIpcPads=()=>menu('ipc-pads',true);
 export const probeOnlineCheckBoard=()=>menu('paired','local');
 export const probeOnlineStagePage=()=>menu('page','stage');
 export const probeOnlineCompareBoard=()=>menu('paired','join');
@@ -607,29 +662,33 @@ function base64(bytes:ArrayBuffer,deadline:number){
   }
   return btoa(binary);
 }
-async function archiveNetlistMenu(host:Host|undefined,showPrivate:boolean){
+async function pairedArtifactMenu(host:Host|undefined,mode:'archive-netlist'|'ipc-pads',showPrivate:boolean){
   const dialog=host?.sys_Dialog;
   if(typeof dialog?.showInformationMessage!=='function'||(showPrivate&&typeof btoa!=='function'))return stop('api-unavailable');
-  const timeoutMs=timeoutFor('archive-netlist'), deadline=performance.now()+timeoutMs;
+  const timeoutMs=timeoutFor(mode), deadline=performance.now()+timeoutMs;
   let receipt:Awaited<ReturnType<typeof observe>>;
   let capture:string|undefined;
   try{
-    let originals:ArchiveNetlistOriginals|undefined;
-    receipt=await observe(host,timeoutMs,'archive-netlist',undefined,undefined,undefined,false,{
+    let originals:PairedOriginals|undefined;
+    receipt=await observe(host,timeoutMs,mode,undefined,undefined,undefined,false,{
       deadline,capture:showPrivate?value=>{originals=value;}:undefined,
     });
-    if(receipt.state==='archive-netlist-candidate'&&showPrivate){
-      if(!originals)throw Error('Missing archive samples');
-      capture=sources.dialogJson({kind:'eda-browser-archive-netlist-capture',schema_version:1,receipt,enet:originals.enet,
-        archive_before:base64(originals.before,deadline),archive_after:base64(originals.after,deadline)});
+    if(showPrivate&&(receipt.state==='archive-netlist-candidate'||receipt.state==='ipc-pad-candidate')){
+      if(!originals)throw Error('Missing paired samples');
+      const before=base64(originals.before,deadline), after=base64(originals.after,deadline);
+      capture=sources.dialogJson(receipt.state==='ipc-pad-candidate'
+        ? {kind:'eda-browser-ipc-pad-capture',schema_version:1,receipt,ipc_before:before,ipc_after:after,pads_json:originals.text}
+        : {kind:'eda-browser-archive-netlist-capture',schema_version:1,receipt,enet:originals.text,archive_before:before,archive_after:after});
       if(new Blob([capture]).size>sources.maxCaptureBytes)receipt=stop('invalid-export');
     }
     if(performance.now()>=deadline)receipt=stop('timeout');
   }catch(error){receipt=stop(error===expired?'timeout':'invalid-export');}
-  const privateCapture=receipt.state==='archive-netlist-candidate'?capture:undefined;
+  const privateCapture=receipt.state==='archive-netlist-candidate'||receipt.state==='ipc-pad-candidate'?capture:undefined;
   try{
-    dialog.showInformationMessage(privateCapture??sources.dialogJson(receipt),privateCapture===undefined
-      ? '工程归档与原理图网表 · 仅核对本次采样' : '含私有工程归档与网表 · 仅供本地核对 · 未放行');
+    const title=mode==='ipc-pads'
+      ? (privateCapture===undefined?'IPC-D-356A 与焊盘 · 核对未完成':'含私有 IPC-D-356A 与焊盘坐标 · 仅供本地核对 · 未放行')
+      : (privateCapture===undefined?'工程归档与原理图网表 · 仅核对本次采样':'含私有工程归档与网表 · 仅供本地核对 · 未放行');
+    dialog.showInformationMessage(privateCapture??sources.dialogJson(receipt),title);
     return receipt;
   }catch{return stop('host-error');}
 }
@@ -639,7 +698,7 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'sourc
   try {
     const previous=takePage();
     const host = typeof eda === 'undefined' ? undefined : eda;
-    if(mode==='archive-netlist')return await archiveNetlistMenu(host,includeEnet===true);
+    if(mode==='archive-netlist'||mode==='ipc-pads')return await pairedArtifactMenu(host,mode,mode==='ipc-pads'||includeEnet===true);
     if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
     if(includeEnet==='stage'||includeEnet==='join')
       return await pairMenu(host!,includeEnet,includeEnet==='join'?previous:undefined);
