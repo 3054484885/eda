@@ -41,10 +41,21 @@ def _documents(data, *, locations=None):
         raise ValueError('native input missing or exceeds byte budget')
     if locations is not None and not isinstance(locations, dict):
         raise ValueError('native row location sink must be a dictionary')
+    # Reuse the strict decoder within this scan. Each shell and payload is
+    # still a complete, independently validated JSON value.
+    decode = json.JSONDecoder(object_pairs_hook=_object, parse_constant=_invalid_constant).decode
+
+    def parse(text):
+        if text.startswith('\ufeff'):
+            return _parse_json(text)
+        return decode(text)
+
     documents = defaultdict(list)
     active = None
     offset = 0
-    lines = data.removesuffix(b'\n').split(b'\n')
+    lines = data.split(b'\n')
+    if not lines[-1]:
+        lines.pop()
     for index, line in enumerate(lines):
         line_offset = offset
         offset += len(line) + 1
@@ -54,12 +65,12 @@ def _documents(data, *, locations=None):
         left, sep, right = clean.decode('utf-8').partition('||')
         if not sep:
             raise ValueError('missing native row separator')
-        shell = _parse_json(left)
+        shell = parse(left)
         has_trailer = right.endswith('|')
         if not has_trailer and index != len(lines) - 1:
             raise ValueError('missing native row terminator')
         payload_text = right[:-1] if has_trailer else right
-        payload = _parse_json(payload_text) if payload_text else TOMBSTONE
+        payload = parse(payload_text) if payload_text else TOMBSTONE
         if not isinstance(shell, dict) or not isinstance(shell.get('type'), str):
             raise ValueError('invalid native row shell')
         if shell['type'] == 'DOCHEAD':

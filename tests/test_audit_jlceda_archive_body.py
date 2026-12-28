@@ -123,6 +123,25 @@ class ArchiveBodyAuditTest(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 _documents(raw)
 
+    def test_later_archive_values_preserve_strict_decoding_and_original_locations(self):
+        invalid = (
+            (b'{"type":"WIRE","ty\\u0070e":"ATTR"}||{}|\n', 'duplicate JSON key'),
+            (b'{"type":"WIRE"}||{"value":NaN}|\n', 'nonfinite JSON constant'),
+            (b'{"type":"WIRE"}||{} {}|\n', 'Extra data'),
+            (b'{"type":"WIRE"}||\xef\xbb\xbf{}|\n', 'Unexpected UTF-8 BOM'),
+        )
+        prefix = self.head + b'\r\n' + self.first
+        for tail, message in invalid:
+            with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, message):
+                _documents(prefix + tail)
+        last = b'{"type":"WIRE"}||{"x":2}|\r'
+        locations = {}
+        records = _documents(prefix + last, locations=locations)['SCH_PAGE', 'synthetic-page'][0]
+        self.assertEqual(records[-1], (last, {'type': 'WIRE'}, {'x': 2}))
+        self.assertEqual(locations[id(records[-1])], {
+            'line_number': 4, 'byte_offset': len(prefix), 'record_index': 2, 'document_occurrence': 0,
+        })
+
     def test_axis_observation_never_normalizes_or_matches_duplicate_record_ids(self):
         (self.root / 's.esch2').write_bytes(self.head + row('COMPONENT', {'y': -7}, id='exact'))
         self.save(self.head + row('COMPONENT', {'y': 7}, id='exact'))

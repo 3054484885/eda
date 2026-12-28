@@ -84,6 +84,8 @@ def strict_metadata_json(raw):
         elif isinstance(item, list):
             stack.extend((v, depth + 1) for v in item)
         elif isinstance(item, str):
+            if item.isascii():
+                continue
             try:
                 item.encode('utf-8', errors='strict')
             except UnicodeError as exc:
@@ -218,6 +220,20 @@ def decode_browser_artifact(encoded, stamp, limit):
     if base64.b64encode(data).decode('ascii') != encoded or not _artifact_digest(data, stamp, limit):
         raise ValueError('Browser artifact byte digest mismatch')
     return data
+
+
+def decode_browser_artifact_pair(capture, receipt, before, after, limit):
+    first_stamp, second_stamp = receipt[before], receipt[after]
+    first = decode_browser_artifact(capture[before], first_stamp, limit)
+    if capture[after] != capture[before]:
+        return first, decode_browser_artifact(capture[after], second_stamp, limit)
+    # Identical canonical text has the same bytes. The second stamp is still
+    # checked independently against the verified length and digest.
+    _require_shape(second_stamp, {'bytes', 'sha256'})
+    if (type(second_stamp['bytes']) is not int or second_stamp['bytes'] != len(first)
+            or second_stamp['sha256'] != first_stamp['sha256']):
+        raise ValueError('Browser artifact byte digest mismatch')
+    return first, first
 
 
 def _page_uid_observation(docs, enet, active_page):
@@ -355,8 +371,7 @@ def inspect_browser_capture(raw):
         raise ValueError('ENET project identity or components missing')
 
     archive_limit = MAX_BROWSER_ARCHIVE if receipt['extension_version'] == '0.22.0' else LEGACY_BROWSER_ARCHIVE
-    archives = [decode_browser_artifact(capture[side], receipt[side], archive_limit)
-                for side in ('archive_before', 'archive_after')]
+    archives = decode_browser_artifact_pair(capture, receipt, 'archive_before', 'archive_after', archive_limit)
     byte_state = 'same-bytes' if archives[0] == archives[1] else 'different-bytes'
     if receipt['archive_byte_state'] != byte_state:
         raise ValueError('Archive byte state mismatch')

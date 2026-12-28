@@ -12,7 +12,7 @@ from pathlib import Path
 from bounded_io import limited_bytes
 from epro2_source import (
     MAX_BROWSER_CAPTURE, _artifact_digest, _require_shape,
-    d_path, decode_browser_artifact, strict_metadata_json, valid_browser_field as _field, valid_browser_id as _id,
+    d_path, decode_browser_artifact_pair, strict_metadata_json, valid_browser_field as _field, valid_browser_id as _id,
 )
 from ipc356_source import parse_ipc356
 
@@ -158,8 +158,7 @@ def inspect_ipc_pad_capture(raw):
     pads = strict_metadata_json(pads_bytes)
     if not isinstance(pads, list) or type(stamp['count']) is not int or stamp['count'] != len(pads):
         raise ValueError('Pad observation count mismatch')
-    a, b = (decode_browser_artifact(packet[side], receipt[side], MAX_IPC_BYTES)
-            for side in ('ipc_before', 'ipc_after'))
+    a, b = decode_browser_artifact_pair(packet, receipt, 'ipc_before', 'ipc_after', MAX_IPC_BYTES)
     byte_state = 'same-bytes' if a == b else 'different-bytes'
     if receipt['ipc_byte_state'] != byte_state:
         raise ValueError('IPC byte state mismatch')

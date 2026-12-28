@@ -271,6 +271,26 @@ class Epro2SourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ENET project identity'):
             tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, project='other')).encode())
 
+    def test_identical_artifacts_still_require_independent_stamps(self):
+        stamp = {'bytes': 1, 'sha256': hashlib.sha256(b'f').hexdigest()}
+        receipt = {'before': stamp, 'after': dict(stamp)}
+        capture = {'before': 'Zg==', 'after': 'Zg=='}
+        verify = lambda: tool.decode_browser_artifact_pair(capture, receipt, 'before', 'after', 1)
+        with patch.object(tool.base64, 'b64decode', wraps=base64.b64decode) as decode:
+            self.assertEqual(verify(), (b'f', b'f'))
+            self.assertEqual(decode.call_count, 1)
+        for invalid in ({**stamp, 'bytes': True}, {**stamp, 'bytes': 1.0}, {**stamp, 'sha256': '0'*64}):
+            receipt['after'] = invalid
+            with self.assertRaisesRegex(ValueError, 'byte digest mismatch'):
+                verify()
+        receipt['after'] = {'bytes': 1}
+        with self.assertRaisesRegex(ValueError, 'Unexpected browser capture fields'):
+            verify()
+        receipt['after'] = stamp
+        capture['after'] = 'Zh=='  # Decodes to the same byte with nonzero padding bits.
+        with self.assertRaisesRegex(ValueError, 'byte digest mismatch'):
+            verify()
+
     def test_browser_uid_census_refuses_ambiguous_native_record_identity(self):
         def row(kind, atom, payload):
             shell = json.dumps(dict(type=kind, id=atom))
