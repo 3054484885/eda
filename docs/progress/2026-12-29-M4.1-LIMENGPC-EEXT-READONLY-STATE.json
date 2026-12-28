@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-LIMENGPC-EEXT-READONLY-STATE",
+  "title": "LIMENGPC 在线与桌面 EDA 状态只读探查",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "通过已授权 SSH 对 LIMENGPC 进行只读环境探查，并核对用户提供的 .eext 文件与仓库公开分发包。没有安装、启用扩展或修改 EDA 工程。",
+  "work_completed": [
+    "在 LIMENGPC 上以 colorful 账号建立 SSH 只读会话，确认主机身份为 LIMENGPC\\colorful。",
+    "观察到嘉立创 EDA 专业版桌面端进程从 D:\\Program Files\\lceda-pro 运行，窗口版本为 4.1.128。",
+    "观察到 Edge 进程正在运行，并从 LIMENGPC 的 D:\\eda-online-context-probe.eext 读取 SHA-256。",
+    "将 LIMENGPC 上的 SHA-256 d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a 与仓库 distributions/eda-online-context-probe.eext 的公开摘要进行核对，摘要相同。"
+  ],
+  "problems": [
+    "只读 SSH 进程与文件信息不能确定 Edge 当前标签页、在线账号、工程身份或云端修订。",
+    "没有通过受支持的浏览器控制接口读取在线编辑器，因此无法确认 .eext 是否已经导入、启用或在新会话中回读。"
+  ],
+  "solutions": [
+    "把桌面客户端状态、Edge 进程状态和扩展包文件完整性分别记录，避免将文件存在或摘要一致推断成在线安装成功。",
+    "扩展包使用仓库内单一公开分发文件作为来源；本节点没有在 LIMENGPC 写入项目文件、缓存、临时文件或备份。"
+  ],
+  "validation": [
+    "SSH 只读命令返回 whoami 为 limengpc\\colorful；运行中的 lceda-pro.exe 路径为 D:\\Program Files\\lceda-pro\\lceda-pro.exe。",
+    "桌面窗口标题报告嘉立创 EDA 专业版 V4.1.128；该结果仅证明桌面宿主运行状态。",
+    "LIMENGPC 的 D:\\eda-online-context-probe.eext SHA-256 与 distributions/eda-online-context-probe.eext 的已发布摘要 d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a 一致。",
+    "没有执行扩展安装或启用，没有调用在线工程写入，没有进行在线保存、新会话重开或来源工程验证。"
+  ],
+  "remaining_limits": [
+    "在线浏览器 URL 未能通过当前计算机控制接口的允许性检查，在线编辑器标签内容不可观察。",
+    "包摘要一致不能证明嘉立创在线编辑器接受该包、权限正确、扩展已启用或 API 调用成功。",
+    "该节点不闭合 M4.1 N1 的来源 locator、revision authority、design-wide coverage 或 physical pin-to-pad blocker。",
+    "该节点不验证删减 99% 代码、整体提速 1000 倍或所有功能保持正常。"
+  ],
+  "research_basis": [
+    "遵循 M4.1 BrowserOnlineAdapter 与 DesktopOfflineAdapter 分开的证据边界。主机进程观察和包哈希只支持各自有限的环境结论，不构成在线工程或论文方法的验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "distributions/eda-online-context-probe.eext",
+    "docs/progress/2026-12-28-M4.1-N1-RAW-LOCATOR-INDEPENDENT-RECHECK.json"
+  ],
+  "next_goals": [
+    "通过允许的在线编辑器控制路径取得导入、启用、实际 API 回执和新会话重复观察证据。",
+    "继续按 M4.1 N1 计划寻找可绑定同一完整工程修订的权威来源 locator 与完整设计覆盖证据；未闭合时保持 A1 blocked。"
+  ]
+}
