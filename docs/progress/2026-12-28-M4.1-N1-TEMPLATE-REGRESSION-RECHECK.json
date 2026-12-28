@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-TEMPLATE-REGRESSION-RECHECK",
+  "title": "N1 项目树模板历史失败回归复核",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "复核 N1 coverage replay 中项目树版本化模板缺失导致的历史测试失败，在当前 M4.1 分支运行项目树合同和完整嘉立创适配器回归。未修改实现代码、未访问或写入 EDA 工程。",
+  "work_completed": [
+    "确认当前 HEAD 9562f52cc85c9a92cf641aa6bbfa56ec4d38064 已跟踪 knowledge/config/jlceda-project-tree-template-v1.json；该文件首次加入记录为 080076627b3deb0e0e2f29351f51849b8d6ad1a8。",
+    "重新运行项目树合同测试，10 项通过，0 失败。",
+    "重新运行完整 adapters/jlceda npm test，TypeScript 构建成功，1722 项通过、0 失败、0 跳过。"
+  ],
+  "problems": [
+    "N1 coverage replay 记录的 30 项中 1 项模板缺失失败不再能在当前 HEAD 复现；该历史结果保留为当时运行证据，不覆盖或改写。",
+    "N1 仍有真实来源闭包 blocker，包括 U1/H2 primitive 直接 Footprint locator 缺失、U1 直接 Symbol locator 缺失、独立 revision authority 缺失及 design-wide electrical coverage 未验证。",
+    "当前测试只证明适配器合同与构建回归，不证明真实在线 EDA、设计电气正确性、M4.1-A1 放行或 1000 倍端到端性能提升。"
+  ],
+  "solutions": [
+    "以当前 Git 跟踪文件和历史引入提交为准复核模板，不生成替代模板或修改合同。",
+    "将当前可复现测试结果和旧失败记录分开保存，完整运行日志留在 D 盘 .runtime 私有目录。",
+    "保持 M4.1-N1 与 M4.1-A1 blocked，继续等待权威来源定位、同修订回执及完整设计覆盖证据。"
+  ],
+  "next_goals": [
+    "取得 U1/H2 全部 primitive 的直接原始 Footprint locator 及 U1 Symbol locator。",
+    "取得同一完整工程修订的独立 authority 回执，将所有 SCH/PCB/PANEL/仿真成员与 ENET 纳入同次捕获，完成设计范围与电气覆盖验证。",
+    "浏览器控制恢复后，在用户已登录的嘉立创 EDA 专业版网页版完成固定 .eext 安装、启用、测试工程只读回读和新会话复读。"
+  ],
+  "validation": [
+    "项目树测试命令 node --test adapters/jlceda/test/project-tree.test.mjs：10 项通过，0 失败，0 跳过。",
+    "完整适配器命令 npm test：TypeScript build 成功，1722 项通过，0 失败，0 跳过，持续 178910.7866 ms。",
+    "完整适配器原始输出保存在 D 盘私有日志 .runtime/m41-n1-template-replay-adapter-test.log，SHA-256 BC22692A0BAB8EC40458ABD9F635450C6DA42E2F51C3102E67891F07310AEB5C。",
+    "当前模板文件 SHA-256 为 6AA01F319D933DC051CD2E6529A90DD72955F187FAFDF95ECDBB6B19D3D7FDC7。"
+  ],
+  "remaining_limits": [
+    "这次回归没有重跑 Python 测试，也没有真实宿主安装、页面身份回读、新会话复读、保存重开、DRC/DFM 或人工工程签核。",
+    "历史 N1 30 项组合运行的 29/30 结果仍按原报告保留；本次完整 1722 项适配器回归是当前 HEAD 上的新结果。",
+    "不能据本次回归宣称所有软件功能正常、删除 99% 代码或整体速度提高 1000 倍。"
+  ],
+  "research_basis": [
+    "本节点属于 M4.1 N1 工程回归与阶段证据治理，不复现论文方法，不形成论文准确率或电路正确率结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/knowledge/README.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "knowledge/config/jlceda-project-tree-template-v1.json",
+    "adapters/jlceda/test/project-tree.test.mjs",
+    "docs/progress/2026-12-28-M4.1-N1-SOURCE-COVERAGE-REPLAY.json",
+    ".runtime/m41-n1-template-replay-adapter-test.log"
+  ]
+}
