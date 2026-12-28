@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-EXCLUDED-REVISION-GATE",
+  "title": "M4.1 N1 修订预检覆盖仿真文件和未分板 PCB",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 严格来源修订预检的子节点，基线 e74836f0d31aca06b8de73b8a939617cc4f01929。复核公开合同、合成输入和 D 盘封存的 RA6E2，只读，不运行 EDA 写入。",
+  "work_completed": [
+    "QA 子代理复现严格修订入口遗漏仿真父组、仿真图页和未分配 PCB 的主 DOCHEAD 字段。基线可调用独立核验器并填入修订，闭包仍受电气门禁阻断。",
+    "在严格入口补齐三类文件的 version、updateTime 和 editVersion 比较，复用普通绑定的字段规则。缺失或不符时返回文件和字段，在调用独立核验器前停止。",
+    "EDA 子代理核对版本节点只读打开、归档和 ENET API，以及图页一致性屏障的官方边界。将能区分两个保存节点和同板两页的现场对照写入现有浏览器 ADR。"
+  ],
+  "problems": [
+    "普通绑定检验清单和 DOCHEAD 修订。被排除出电气分析的文档此前只进入字节和身份清单，严格入口遗漏其修订字段。",
+    "初次实现修改了在线单文件核对器共用的清单解析模块，完整 TypeScript 回归发现分发包与生成字节不一致。",
+    "封存 RA6E2 有两份普通 SCH 和两份仿真父组分别存在 version 及 updateTime 差异。旧入口已因普通 SCH 拒绝，合成反例单独验证排除文件引发的漏检。",
+    "LIMENGPC 此前确认桌面端 V4.1.128 和扩展包摘要。已登录网页中的扩展导入、启用、实际接口回执和新会话未被本轮验证。"
+  ],
+  "solutions": [
+    "普通只读观察继续列出被排除的文件用于排查。包含这些文件的匹配对照覆盖完整 artifact 清单，仍保留电气范围阻断。",
+    "将版本比较放回桌面严格入口已有的清单和 DOCHEAD 读取链。在线单文件核对器继续复用发布的同一份包，避免无行为变更的分发更新。",
+    "保留封存原件。从正式的版本节点读取路径核查新证据，继续区分工程 UUID、保存修订、完整文件清单和同次 ENET。",
+    "本次验证后清理 174 个可重建 JS/CJS、4 个与公开包一致的打包产物及 5 个 npm 调试日志，共 183 个文件、1906291 字节。复查所删路径均已清空，保留原始样本与实际三份回归日志。"
+  ],
+  "next_goals": [
+    "用获准的已登录网页测试工程取得在线安装与新会话回执，实际核对两个现有保存节点的归档与网表是否指向各自节点。",
+    "按现有 M4.1 N1 计划补齐直接 Symbol 和 Footprint locator、独立同修订权威、完整设计范围和物理引脚映射。完成前保持 A1 blocked。"
+  ],
+  "validation": [
+    "Node v24.18.0 和 TypeScript 5.9.3。相同定向测试在基线内存模块上 11 项通过、18 项失败，全部为预期异常未发生。新构建 29 项通过、0 失败。新增 1 项匹配对照，18 项反例覆盖三种文件乘以三个字段、每字段分别测试缺失与不匹配。",
+    "标准 Node 入口重放同一份私有封存数据得到 194193 字节，SHA-256 96aa9420b93d5ea1b6172e3d553a04fcbcf2f756842d6b649b5c52bd38ae6539，与冻结输出逐字节一致。候选为空，reason_code 为 source-closure-blocked。",
+    "初次 npm --prefix adapters/jlceda test 为 1740 通过、1 失败。最终同命令 1741 通过、0 失败、0 跳过，含单文件分发复现检查。最终日志 SHA-256 3192b29e8bf7db9cd470775052b0a082e0ec7201c3fea31277d9e5c7a14443f0。",
+    "分发 .eext 和单文件 CLI 未改动。在线 .eext SHA-256 为 d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a，单文件 CLI SHA-256 为 479cf2c73601c120e2d399d7e9a617e077b46f1fff3100911399b2c99a5330b1。"
+  ],
+  "remaining_limits": [
+    "本节点关闭预检缺陷。真实样本的 N1/A1 保持 blocked，revision_authority=unknown，design_wide_coverage=unverified，engineering_verified=false。",
+    "未采集任何在线工程、写入、保存、持久化或 DRC/DFM 回执。子代理复核属于 AI review。"
+  ],
+  "research_basis": [
+    "采用 DocEDA 的来源层区分组织 E06 证据。仿真文件可纳入文件修订核验，仍独立于电气覆盖范围。没有运行论文模型或测量设计正确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project.ts",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/src/source-closure-input.ts",
+    "adapters/jlceda/test/scoped-multiunit-source.test.mjs",
+    "docs/progress/2026-12-29-M4.1-N1-UPSTREAM-SNAPSHOT-TREE-RECHECK.json",
+    "docs/progress/2026-12-29-M4.1-LIMENGPC-EEXT-READONLY-STATE.json",
+    ".runtime/m41-excluded-revision-typescript-full.log",
+    ".runtime/m41-excluded-revision-typescript-initial.log"
+  ]
+}

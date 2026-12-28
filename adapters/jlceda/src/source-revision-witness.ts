@@ -82,6 +82,22 @@ function readBytes(value: unknown): Uint8Array | null {
   return value instanceof Uint8Array ? value : null;
 }
 
+export function manifestRevisionIssues(locator: string, fields: Readonly<Record<string, unknown>>,
+                                       observed: Readonly<Record<string, unknown>>): Issue[] {
+  const issues: Issue[] = [];
+  for (const field of ['version', 'updateTime', 'editVersion'] as const) {
+    const declared = fields[field];
+    if (typeof declared !== 'string' && typeof declared !== 'number') continue;
+    const observedValue = observed[field];
+    if (observedValue === undefined) {
+      issues.push({ code: 'revision-field-missing', message: `Source DOCHEAD lacks manifest ${field}`, locator: `${locator}#${field}` });
+    } else if (String(declared) !== String(observedValue)) {
+      issues.push({ code: 'revision-field-mismatch', message: `Manifest ${field} differs from source DOCHEAD`, locator: `${locator}#${field}` });
+    }
+  }
+  return issues;
+}
+
 /** Build a conservative revision witness from already observed immutable inputs. */
 export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Revision witness input object required');
@@ -138,12 +154,7 @@ export function buildSourceRevisionWitness(input: RevisionWitnessInput) {
     const docs = binding.observation?.documents;
     const observedDoc = docs?.find(d => d.uuid === binding.uuid && d.doc_type === binding.doc_type);
     if (binding.revision_fields && observedDoc) {
-      for (const field of ['version', 'updateTime', 'editVersion'] as const) {
-        const declared = binding.revision_fields[field];
-        const observedValue = observedDoc[field];
-        if (declared !== undefined && observedValue !== undefined && String(declared) !== String(observedValue)) issues.push({ code: 'revision-field-mismatch', message: `Manifest ${field} differs from source DOCHEAD`, locator: `${locator}#${field}` });
-        if (declared !== undefined && observedValue === undefined) issues.push({ code: 'revision-field-missing', message: `Source DOCHEAD lacks manifest ${field}`, locator: `${locator}#${field}` });
-      }
+      issues.push(...manifestRevisionIssues(locator, binding.revision_fields, observedDoc));
     }
     if (docs) {
       const uuids = docs.map(d => d.uuid).filter(nonempty);

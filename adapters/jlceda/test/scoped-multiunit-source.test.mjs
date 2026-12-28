@@ -242,6 +242,82 @@ test('revision port requires the entire raw project and one exact ENET while ret
   assert.equal(calls,0);
 });
 
+const simulationGroup='4'.repeat(16),simulationPage='5'.repeat(16),detachedPcb='6'.repeat(16);
+const excludedRevisionDocuments=[
+  {section:'simSchematics',uuid:simulationGroup,path:'sch/Sim/Sim.ecfg',kind:'SIMULATION_SCH',
+    declaration:{title:'Sim'},meta:{title:'Sim'}},
+  {section:'simulations',uuid:simulationPage,path:'sch/Sim/SimPage.esch2',kind:'SIMULATION',
+    declaration:{title:'SimPage',simSchematic:simulationGroup,docType:8},
+    meta:{title:'SimPage',simSchematic:simulationGroup,docType:8}},
+  {section:'pcbs',uuid:detachedPcb,path:'pcb/Detached.epcb2',kind:'PCB',
+    declaration:{title:'Detached',board:'',parent_uuid:''},meta:{title:'Detached',board:'',parent:''}},
+];
+
+function excludedRevisionFixture(editHeader=()=>{}) {
+  const files=new Map();
+  const [,raw]=pcbFixture(undefined,source=>{for(const [key,value] of source)files.set(key,value);});
+  const folder=JSON.parse(files.get(manifest));
+  const revisionFields={version:3,updateTime:123,editVersion:4};
+  for(const {section,uuid,path,kind,declaration,meta} of excludedRevisionDocuments){
+    folder.profile[section]??={};
+    folder.profile[section][uuid]={uuid,...declaration,...revisionFields};
+    const primary=head(kind,uuid);
+    Object.assign(primary[1],revisionFields);
+    editHeader(path,primary[1]);
+    files.set(path,bytes([primary,atom('META','META',meta)]));
+  }
+  files.set(manifest,Buffer.from(JSON.stringify(folder)));
+  const enet={path:'reader/project-netlist.enet',bytes:raw};
+  const project=observeProjectReadOnly(manifest,files,{project_uuid:projectId,enet});
+  const witness=project.revision_witness;
+  const run={project_uuid:projectId,snapshot_id:witness.source_snapshot_id,root_sha256:witness.inventory.sha256,run_id:'run'};
+  const authority={...run,evidence_id:'id',authority:'host-readback',observed_value:'r1',
+    locator:'source/revision',verification_state:'observed'};
+  const roles={[manifest]:'manifest',[pagePath]:'schematic-page','sch/S/S.ecfg':'binding',
+    'pcb/Board.epcb2':'pcb-page',[enet.path]:'enet'};
+  for(const {path} of excludedRevisionDocuments)roles[path]='binding';
+  const artifacts=[...project.inventory,{path:enet.path,bytes:raw.length,sha256:witness.enet_binding.sha256}].map(
+    ({path:locator,bytes,sha256})=>({...run,locator,bytes,sha256,kind:roles[locator],
+      authority_evidence_id:'id',revision:'r1',coverage:'complete'}));
+  const receipt={status:'verified',reason:'test only',inventory_sha256:run.root_sha256,artifacts};
+  let calls=0;
+  const verifier={verify(){calls++;return structuredClone(receipt);}};
+  return {project,read:()=>compileWitnessedPageClosure(manifest,files,enet,board,page,['group-1'],run,authority,verifier),
+    verifierCalls:()=>calls};
+}
+
+test('the revision port counts matching simulation and unassigned PCB bytes while preserving electrical blockers',()=>{
+  const fixture=excludedRevisionFixture();
+  assert.equal(fixture.project.excluded_design_files.length,excludedRevisionDocuments.length);
+  const output=fixture.read();
+  assert.equal(fixture.verifierCalls(),1);
+  assert.equal(output.source_project.revision,'r1');
+  assert.equal(output.coverage.revision_receipt.artifact_count,fixture.project.inventory.length+1);
+  assert.equal(output.status,'blocked');
+  assert.equal(output.scope.electrical_state,'emitted-only');
+  assert.equal(output.blockers.some(blocker=>blocker.code.startsWith('revision-')),false);
+  for(const code of ['simulation-files-unmapped','unassigned-pcb-not-analyzed','pin-pad-mapping-unverified'])
+    assert.ok(output.blockers.some(blocker=>blocker.code===code),code);
+});
+
+for(const {kind,path} of excludedRevisionDocuments){
+  for(const field of ['version','updateTime','editVersion']){
+    for(const failure of ['conflicting','missing']){
+      test(`the revision port rejects ${kind} with ${failure} DOCHEAD ${field} before calling authority`,()=>{
+        const fixture=excludedRevisionFixture((locator,header)=>{
+          if(locator!==path)return;
+          if(failure==='missing')delete header[field];
+          else header[field]++;
+        });
+        assert.equal(fixture.project.kind,'jlceda-source-project-scoped-observation');
+        assert.ok(fixture.project.excluded_design_files.some(entry=>entry.path===path));
+        assert.throws(fixture.read,/Source revision preconditions failed/);
+        assert.equal(fixture.verifierCalls(),0);
+      });
+    }
+  }
+}
+
 test('PCB corroboration is opt-in and never supplies missing schematic instance claims',()=>{
   const args=pcbFixture(),legacy=compileObservedPageClosure(...args);
   assert.equal(legacy.status,'blocked');

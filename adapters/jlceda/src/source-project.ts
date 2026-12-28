@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { parseEnvelope } from './probe.js';
 import { DIAGNOSTIC_PCB_MAX_BYTES, observeDiagnosticPcbIdentity, observeSource } from './source-snapshot.js';
 import type { DiagnosticPcbFile } from './project-inventory.js';
-import { buildSourceRevisionWitness } from './source-revision-witness.js';
+import { buildSourceRevisionWitness, manifestRevisionIssues } from './source-revision-witness.js';
 
 import {safeSegment,parseFolderManifest,type Excluded} from './folder-manifest.js';
 export {safeSegment};
@@ -19,6 +19,7 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
   if(rows.length>100001) throw new Error('Simulation identity scan exceeds record limit');
   const identities=new Set<string>();
   let current=false, headLine=0, metaLine=0;
+  let header:ObjectValue|undefined;
   const parse=(value:string):ObjectValue=>{
     JSON.parse(value);
     const payload=parseEnvelope('{"ok":true,"value":'+value+'}');
@@ -48,6 +49,7 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
       if(current) {
         if(headLine||payload.docType!==entry.doc_type||payload.uuid!==entry.uuid) throw new Error('Simulation DOCHEAD mismatch');
         headLine=index+1;
+        header=payload;
       }
     } else {
       if(metaLine||shell.type!=='META'||shell.id!=='META'||!validTicket(shell.ticket)||payload.title!==entry.title||
@@ -55,11 +57,11 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
       metaLine=index+1;
     }
   }
-  if(!headLine||!metaLine) throw new Error('Missing simulation DOCHEAD or META');
-  return {head_line:headLine,meta_line:metaLine};
+  if(!header||!metaLine) throw new Error('Missing simulation DOCHEAD or META');
+  return {head_line:headLine,meta_line:metaLine,header};
 }
 
-type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array}};
+type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array};check_excluded_revisions?:boolean};
 
 /** Project document declarations from the manifest alone. Source bodies are not inspected. */
 export function archiveManifestInventory(manifestPath:string, manifestBytes:Buffer) {
@@ -87,7 +89,7 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
   }
   const manifestBytes=files.get(manifestPath);
   if(!manifestBytes||manifestBytes.length===0) throw new Error('Missing manifest bytes');
-  const {manifest,pcbs,expected,exclusions,expectedPaths}=parseFolderManifest(manifestBytes,scoped);
+  const {manifest,profile,pcbs,expected,exclusions,expectedPaths}=parseFolderManifest(manifestBytes,scoped);
   let diagnosticPcb:({path:string;uuid:string;board:string;title:string} & ReturnType<typeof observeDiagnosticPcbIdentity>)|undefined;
   if(diagnostic) {
     const pcb=expected.find(entry=>entry.doc_type==='PCB'&&entry.path===diagnostic.path);
@@ -111,20 +113,28 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     return {...entry,observation};
   });
   const excluded=exclusions.map(({title,simType,...entry})=>{
+    let observed:{head_line:number;meta_line:number;header:ObjectValue};
+    const bytes=files.get(entry.path);
     try {
-      const bytes=files.get(entry.path);
       if(!bytes?.length) throw new Error('Missing excluded source');
-      let identity:{head_line:number;meta_line:number};
       if(entry.reason==='unassigned-pcb-not-analyzed') {
         const primary=observeSource(bytes).documents.filter(d=>!['SYMBOL','FOOTPRINT','DEVICE','FONT'].includes(d.doc_type));
         const doc=primary[0];
         if(primary.length!==1||!doc||doc.doc_type!=='PCB'||doc.uuid!==entry.uuid) throw new Error('Unassigned PCB DOCHEAD mismatch');
         const meta=doc.atoms.filter(a=>a.type==='META'&&!a.deleted),row=meta[0];
         if(meta.length!==1||!row||row.id!=='META'||row.data?.title!==title||row.data?.board!==''||row.data?.parent!=='') throw new Error('Unassigned PCB META mismatch');
-        identity={head_line:doc.start_line,meta_line:row.line};
-      } else identity=observeSimulationIdentity(bytes,{...entry,title,...(simType===undefined?{}:{simType})});
-      return {...entry,manifest_title:title,...(simType===undefined?{}:{manifest_doc_type:simType}),...identity,bytes:bytes.length,sha256:sha(bytes)};
+        observed={head_line:doc.start_line,meta_line:row.line,header:doc.header};
+      } else observed=observeSimulationIdentity(bytes,{...entry,title,...(simType===undefined?{}:{simType})});
     } catch(error) { throw new Error('Excluded design identity failed: '+entry.path+': '+(error instanceof Error?error.message:String(error))); }
+    const {header,...identity}=observed;
+    if(witnessOptions.check_excluded_revisions) {
+      const section=entry.doc_type==='PCB'?pcbs:profile[entry.doc_type==='SIMULATION_SCH'?'simSchematics':'simulations'];
+      const declared=object(section)?section[entry.uuid]:undefined;
+      if(!object(declared)) throw new Error('Source revision preconditions failed: missing manifest entry');
+      const [issue]=manifestRevisionIssues(entry.path,declared,header);
+      if(issue) throw new Error(`Source revision preconditions failed: ${issue.locator}: ${issue.message}`);
+    }
+    return {...entry,manifest_title:title,...(simType===undefined?{}:{manifest_doc_type:simType}),...identity,bytes:bytes.length,sha256:sha(bytes)};
   });
   // Unmapped source files cannot disappear from reported coverage. Ancillary files
   // remain inventoried, but unknown design extensions prevent a supported report.

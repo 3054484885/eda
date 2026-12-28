@@ -135,7 +135,7 @@ export function compileWitnessedPageClosure(manifest:string,files:ReadonlyMap<st
   enet.path.split('/').forEach(safeSegment);
   if(!Buffer.isBuffer(enet.bytes)||!enet.bytes.length||
     [...files.keys()].some(path=>path.toLowerCase()===enet.path.toLowerCase()))throw Error('Separate ENET input required');
-  const project=observeProjectReadOnly(manifest,files,{project_uuid:run.project_uuid,enet});
+  const project=observeProjectReadOnly(manifest,files,{project_uuid:run.project_uuid,enet,check_excluded_revisions:true});
   const w=project.revision_witness;
   if(!w.inventory.sha256||!w.enet_binding?.sha256||w.issues.length||
     w.blockers.some(b=>b.code!=='revision-witness-missing')||
