@@ -30,15 +30,15 @@ def archive(entries=None, *, metadata=b'{"title":"Example"}', source=b'opaque so
 PAGE = b'{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"page-1"}|\n'
 
 
-def browser_capture(before, after, *, project='project-1'):
+def browser_capture(before, after, *, project='project-1', version='0.20.0', enet_data=None):
     def stamp(value):
         return dict(bytes=len(value), sha256=hashlib.sha256(value).hexdigest())
-    enet = '\ufeff' + json.dumps(dict(projectId=project, components={'private-part': {}}))
+    enet = '\ufeff' + json.dumps(enet_data if enet_data is not None else dict(projectId=project, components={'private-part': {}}))
     return {
         'kind': 'eda-browser-archive-netlist-capture', 'schema_version': 1, 'enet': enet,
         'archive_before': base64.b64encode(before).decode(), 'archive_after': base64.b64encode(after).decode(),
         'receipt': {
-            'schema_version': 1, 'kind': 'eda-browser-online-context', 'extension_version': '0.20.0',
+            'schema_version': 1, 'kind': 'eda-browser-online-context', 'extension_version': version,
             'origin_authority': 'unknown', 'revision_authority': 'unknown', 'fresh_readback': 'not-run',
             'design_write': 'not-run', 'project_export': 'paired-digests', 'engineering_verified': False,
             'state': 'archive-netlist-candidate', 'reason': None, 'design_wide_coverage': 'unverified',
@@ -202,6 +202,56 @@ class Epro2SourceTests(unittest.TestCase):
         report = tool.inspect_browser_capture(json.dumps(changed).encode())
         self.assertEqual(report['state'], 'blocked')
         self.assertEqual(report['archive_member_deltas'], dict(missing_after=0, added_after=2, changed=1))
+
+    def test_new_private_archive_budget_keeps_legacy_limits(self):
+        entries = [('project2.json', b'{"title":"Example"}'), ('design.epru', PAGE)]
+        large = archive(entries + [('IMAGE/opaque.bin', b'Z' * (512 * 1024))])
+        for version in ('0.20.0', '0.21.0'):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, '(size|digest)'):
+                tool.inspect_browser_capture(json.dumps(browser_capture(large, large, version=version)).encode())
+        valid = tool.inspect_browser_capture(json.dumps(browser_capture(large, large, version='0.22.0')).encode())
+        self.assertEqual(valid['state'], 'candidate-checked')
+        too_large = archive(entries + [('IMAGE/opaque.bin', b'Z' * (768 * 1024))])
+        with self.assertRaisesRegex(ValueError, '(size|digest)'):
+            tool.inspect_browser_capture(json.dumps(browser_capture(too_large, too_large, version='0.22.0')).encode())
+
+    def test_browser_uid_census_keeps_absence_and_cross_page_ambiguity(self):
+        def row(atom_type, atom_id, **data):
+            return (json.dumps(dict(type=atom_type, id=atom_id)) + '||' + json.dumps(data) + '|\n').encode()
+
+        uid = lambda parent, value: row('ATTR', parent + value, key='Unique ID', parentId=parent, value=value)
+        other_page = PAGE.replace(b'page-1', b'page-2')
+        source = (PAGE + row('COMPONENT', 'a') + row('COMPONENT', 'b') + row('COMPONENT', 'c')
+                  + row('COMPONENT', 'd') + row('COMPONENT', 'e') + row('COMPONENT', 'f')
+                  + uid('a', 'same-page') + uid('b', 'same-page') + uid('c', 'both-pages')
+                  + uid('d', 'contested') + uid('d', 'conflicting') + uid('f', 'not-exported')
+                  + other_page + row('COMPONENT', 'a') + row('COMPONENT', 'b')
+                  + uid('a', 'both-pages') + uid('b', 'other'))
+        enet = dict(version='2.0.0', projectId='project-1', components={
+            name: {'props': {'Unique ID': name}} for name in ('same-page', 'both-pages', 'contested', 'other', 'not-located')
+        })
+        raw = archive(source=source)
+        check = tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, enet_data=enet)).encode())
+        self.assertEqual(check['page_uid_observation'], {
+            'state': 'exact-uid-key-census',
+            'pages': [
+                {'active': True, 'components': 6, 'without_direct_uid': 1, 'with_ambiguous_uid': 1,
+                 'direct_uid_keys': 3, 'keys_missing_in_export': 1},
+                {'active': False, 'components': 2, 'without_direct_uid': 0, 'with_ambiguous_uid': 0,
+                 'direct_uid_keys': 2, 'keys_missing_in_export': 0},
+            ],
+            'export_keys': {'active_page': 1, 'other_page': 1, 'ambiguous': 2, 'not_located': 1},
+        })
+        self.assertNotIn('same-page', json.dumps(check))
+        self.assertEqual(check['design_wide_coverage'], 'unverified')
+        mixed = archive(source=source + other_page)
+        check = tool.inspect_browser_capture(json.dumps(browser_capture(raw, mixed, enet_data=enet)).encode())
+        self.assertEqual(check['page_uid_observation']['state'], 'unstable-archive-or-active-page')
+        check = tool.inspect_browser_capture(json.dumps(browser_capture(mixed, mixed, enet_data=enet)).encode())
+        self.assertEqual(check['page_uid_observation']['state'], 'ambiguous-archive-page')
+        enet['components']['contested']['props']['Unique ID'] = 'another'
+        check = tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, enet_data=enet)).encode())
+        self.assertEqual(check['page_uid_observation']['state'], 'invalid-enet-identity')
 
     def test_browser_capture_rejects_mutation_and_caller_authority(self):
         raw = archive(source=PAGE)

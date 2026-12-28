@@ -139,7 +139,7 @@ async function readPage(components:NonNullable<Host['sch_PrimitiveComponent']>,b
 }
 const batch=(mode:Mode)=>mode==='board'||mode==='paired'||mode==='page'||mode==='archive-netlist'||mode==='ipc-pads';
 const timeoutFor=(mode:Mode)=>mode==='digest'||batch(mode)?30000:5000;
-const maxArchiveBytes=16*1024*1024, maxPrivateFileBytes=512*1024;
+const maxArchiveBytes=16*1024*1024, maxPrivateArchiveBytes=768*1024, maxIpcBytes=512*1024;
 async function digestHex(bytes:ArrayBuffer,bounded:Bounded){
   const hash=await bounded(()=>globalThis.crypto.subtle.digest('SHA-256',bytes));
   if(!(hash instanceof ArrayBuffer)||hash.byteLength!==32)return null;
@@ -334,7 +334,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     if(archiveNetlist){
       if(first.document_type!==1||!schematic||!archiveReader)return stop('identity-unavailable');
       if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
-      const maximum=pairedOptions?.capture?maxPrivateFileBytes:maxArchiveBytes;
+      const maximum=pairedOptions?.capture?maxPrivateArchiveBytes:maxArchiveBytes;
       const readArchive=()=>readStampedBlob(()=>archiveReader.call(archiveManager,undefined,undefined,'epro2'),maximum,bounded);
       const before=await readArchive();
       if(!before)return stop('invalid-export');
@@ -365,7 +365,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     if(ipcPads){
       if(first.document_type!==3||!components||!ipcReader)return stop('identity-unavailable');
       if(host.sys_Environment.isClient()!==false)return stop('identity-changed');
-      const readIpc=()=>readStampedBlob(()=>ipcReader.call(ipcManager),maxPrivateFileBytes,bounded);
+      const readIpc=()=>readStampedBlob(()=>ipcReader.call(ipcManager),maxIpcBytes,bounded);
       const readPads=async()=>{
         const rows:PositionedPad[]=[];
         const board=await readBoard(components,bounded,first,modified??null,rows);

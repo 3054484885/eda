@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 import hashlib
 import io
@@ -19,7 +20,8 @@ MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_MEMBER = 16 * 1024 * 1024
 MAX_TOTAL = 128 * 1024 * 1024
 MAX_BROWSER_CAPTURE = 4 * 1024 * 1024
-MAX_BROWSER_ARCHIVE = 512 * 1024
+MAX_BROWSER_ARCHIVE = 768 * 1024
+LEGACY_BROWSER_ARCHIVE = 512 * 1024
 
 
 def d_path(value):
@@ -218,6 +220,67 @@ def decode_browser_artifact(encoded, stamp, limit):
     return data
 
 
+def _page_uid_observation(docs, enet, active_page):
+    """Count exact direct UID key declarations. Do not deduce a pin or page scope."""
+    if enet.get('version') != '2.0.0':
+        return {'state': 'unsupported-enet-version'}
+    keys = enet['components']
+    for uid, component in keys.items():
+        props = component.get('props') if isinstance(component, dict) else None
+        if not uid.strip() or not isinstance(props, dict) or props.get('Unique ID', uid) != uid:
+            return {'state': 'invalid-enet-identity'}
+
+    uid_pages, ambiguous = defaultdict(set), set()
+    pages = []
+    for (kind, page), occurrences in docs.items():
+        if kind != 'SCH_PAGE':
+            continue
+        if len(occurrences) != 1:
+            return {'state': 'ambiguous-archive-page'}
+        components, claims = set(), defaultdict(list)
+        rows = occurrences[0]
+        for _, head, body in rows:
+            if head['type'] == 'COMPONENT' and isinstance(body, dict):
+                atom = head.get('id')
+                if not isinstance(atom, str) or not atom or atom in components:
+                    return {'state': 'ambiguous-archive-component'}
+                components.add(atom)
+            elif head['type'] == 'ATTR' and isinstance(body, dict) and body.get('key') == 'Unique ID':
+                parent = body.get('parentId')
+                if isinstance(parent, str):
+                    claims[parent].append(body.get('value'))
+        declared = set()
+        unbound = conflicts = 0
+        for atom in components:
+            values = claims.get(atom, ())
+            valid = {value for value in values if isinstance(value, str) and value.strip()}
+            if not valid:
+                unbound += 1
+            elif len(values) != 1:
+                conflicts += 1
+                ambiguous.update(valid)
+            else:
+                declared.update(valid)
+        for uid in declared:
+            uid_pages[uid].add(page)
+        pages.append({'active': page == active_page, 'components': len(components),
+                      'without_direct_uid': unbound, 'with_ambiguous_uid': conflicts,
+                      'direct_uid_keys': len(declared), 'keys_missing_in_export': len(declared - keys.keys())})
+
+    matches = dict(active_page=0, other_page=0, ambiguous=0, not_located=0)
+    for uid in keys:
+        locations = uid_pages.get(uid, ())
+        if uid in ambiguous or len(locations) > 1:
+            matches['ambiguous'] += 1
+        elif not locations:
+            matches['not_located'] += 1
+        elif active_page in locations:
+            matches['active_page'] += 1
+        else:
+            matches['other_page'] += 1
+    return {'state': 'exact-uid-key-census', 'pages': pages, 'export_keys': matches}
+
+
 def inspect_browser_capture(raw):
     """Check the supplied bytes and archive members without asserting their origin."""
     from audit_jlceda_archive_body import _documents
@@ -237,7 +300,7 @@ def inspect_browser_capture(raw):
     }
     _require_shape(receipt, fixed.keys() | {'extension_version', 'context', 'project_modified_at', 'archive_before',
                                           'archive_after', 'archive_byte_state', 'schematic_netlist'})
-    if receipt['extension_version'] not in ('0.20.0', '0.21.0') or any(
+    if receipt['extension_version'] not in ('0.20.0', '0.21.0', '0.22.0') or any(
         type(receipt[k]) is not type(v) or receipt[k] != v for k, v in fixed.items()
     ):
         raise ValueError('Unsupported browser receipt state')
@@ -265,7 +328,8 @@ def inspect_browser_capture(raw):
     if not isinstance(enet, dict) or enet.get('projectId') != project or not isinstance(enet.get('components'), dict):
         raise ValueError('ENET project identity or components missing')
 
-    archives = [decode_browser_artifact(capture[side], receipt[side], MAX_BROWSER_ARCHIVE)
+    archive_limit = MAX_BROWSER_ARCHIVE if receipt['extension_version'] == '0.22.0' else LEGACY_BROWSER_ARCHIVE
+    archives = [decode_browser_artifact(capture[side], receipt[side], archive_limit)
                 for side in ('archive_before', 'archive_after')]
     byte_state = 'same-bytes' if archives[0] == archives[1] else 'different-bytes'
     if receipt['archive_byte_state'] != byte_state:
@@ -289,6 +353,8 @@ def inspect_browser_capture(raw):
         'archive_member_deltas': deltas,
         'archive_member_counts': [len(one), len(two)],
         'active_page_occurrences': occurrences,
+        'page_uid_observation': (_page_uid_observation(prior, enet, page) if state == 'candidate-checked'
+                                 else {'state': 'unstable-archive-or-active-page'}),
         'schematic_netlist': dict(net_stamp, components=len(enet['components'])),
         'archive_before': receipt['archive_before'], 'archive_after': receipt['archive_after'],
         'host_authenticated': False, 'common_revision': 'unknown', 'design_wide_coverage': 'unverified',

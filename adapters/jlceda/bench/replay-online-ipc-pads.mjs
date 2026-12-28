@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash, webcrypto} from 'node:crypto';
-import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const root = new URL('../../../', import.meta.url);
@@ -27,7 +26,8 @@ function python(script, input, timeout = 10000) {
 }
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const packageBytes = readFileSync(new URL('distributions/eda-online-context-probe.eext', root));
+const packageBytes = execFileSync('git', ['show', release + ':distributions/eda-online-context-probe.eext'],
+  {cwd: root, windowsHide: true});
 assert.equal(sha(packageBytes), extensionSha, 'Need the fixed release .eext');
 const bundle = python('import io,sys,zipfile; sys.stdout.buffer.write(' +
   "zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).read('dist/index.js'))", packageBytes);

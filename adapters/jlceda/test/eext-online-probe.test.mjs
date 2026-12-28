@@ -32,7 +32,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.21.0');
+  assert.equal(manifest.version,'0.22.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,13);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,7);
   assert.deepEqual(manifest.activationEvents,{});
@@ -714,7 +714,7 @@ test('packaged IPC menu brackets both PCB pad observations and exposes original 
     for(const key of ['project','document','pcb','browser'])assert.ok(checks.includes(key),key+' missing between observations');
   }
   const raw=JSON.stringify(positions);
-  assert.equal(receipt.extension_version,'0.21.0');
+  assert.equal(receipt.extension_version,'0.22.0');
   assert.equal(receipt.state,'ipc-pad-candidate');
   assert.deepEqual({...receipt.context},{project_id:'cloud-1',pcb_id:'page-1',tab_id:'tab-1',document_type:3});
   assert.equal(receipt.project_modified_at,null);
@@ -1001,13 +1001,34 @@ test('changed archive bytes remain an observation and raw captures are available
   assert.equal(verification.common_revision,'unknown');
   assert.equal(verification.design_wide_coverage,'unverified');
   assert.doesNotMatch(checked,archiveSecrets);
-  const historical=JSON.stringify({...payload,receipt:{...payload.receipt,extension_version:'0.20.0'}});
-  assert.deepEqual(JSON.parse(inspectCapture(historical)),{...verification,
-    capture_sha256:archiveDigest(Buffer.from(historical)).sha256});
+  for(const version of ['0.20.0','0.21.0']){
+    const historical=JSON.stringify({...payload,receipt:{...payload.receipt,extension_version:version}});
+    assert.deepEqual(JSON.parse(inspectCapture(historical)),{...verification,
+      capture_sha256:archiveDigest(Buffer.from(historical)).sha256});
+  }
+});
+test('private archive capture accepts files above 512 KiB through 768 KiB',async()=>{
+  const before=Buffer.alloc(512*1024+1,0x80);
+  const after=Buffer.alloc(768*1024,0xfe);
+  const fx=archiveFixture({file:true,archives:i=>new File([i===1?before:after],'downloaded-file.epro2')});
+  const receipt=await fx.api.probeOnlinePrivateArchiveNetlist();
+  assert.equal(receipt.state,'archive-netlist-candidate');
+  assert.equal(receipt.archive_byte_state,'different-bytes');
+  assert.deepEqual({...receipt.archive_before},archiveDigest(before));
+  assert.deepEqual({...receipt.archive_after},archiveDigest(after));
+  assertArchiveSampling(fx.trace);
+  assert.deepEqual(fx.writes,[]);
+  assert.equal(fx.messages.length,1);
+  const payload=JSON.parse(fx.messages[0]);
+  assert.equal(payload.archive_before,before.toString('base64'));
+  assert.equal(payload.archive_after,after.toString('base64'));
+  assert.equal(payload.enet,pcbText);
+  assert.ok(!JSON.stringify(receipt).includes(payload.archive_before));
+  assert.ok(!JSON.stringify(receipt).includes(payload.archive_after));
 });
 test('archive capture rejects changed ENET bytes, moving page or timestamp and an oversized private archive',async()=>{
   const oversized=new Blob(['does not fit']);
-  Object.defineProperty(oversized,'size',{value:512*1024+1});
+  Object.defineProperty(oversized,'size',{value:768*1024+1});
   let oversizedReads=0;
   oversized.arrayBuffer=()=>{oversizedReads++;return new ArrayBuffer(1);};
   for (const [options,reason] of [

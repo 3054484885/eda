@@ -63,6 +63,14 @@ class IpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['comparison']['relative_positions']['matching_orientations'], [{'x_sign': 1, 'y_sign': -1}])
         self.assertNotIn('SIG', json.dumps(report))
 
+    def test_new_extension_context_uses_the_same_ipc_contract(self):
+        packet = _capture()
+        packet['receipt']['extension_version'] = '0.22.0'
+        self.assertEqual(_inspect(packet)['state'], 'candidate-checked')
+        packet['receipt']['extension_version'] = '0.20.0'
+        with self.assertRaisesRegex(ValueError, 'receipt state'):
+            _inspect(packet)
+
     def test_same_keys_and_nets_cannot_hide_moved_test_point(self):
         changed = _ipc(third_x=140)
         report = _inspect(_capture(changed, changed))

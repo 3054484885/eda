@@ -139,15 +139,16 @@ def inspect_ipc_pad_capture(raw):
         raise ValueError('Unsupported browser IPC capture')
     receipt = packet['receipt']
     fixed = {
-        'schema_version': 1, 'kind': 'eda-browser-online-context', 'extension_version': '0.21.0',
+        'schema_version': 1, 'kind': 'eda-browser-online-context',
         'origin_authority': 'unknown', 'revision_authority': 'unknown', 'fresh_readback': 'not-run',
         'design_write': 'not-run', 'project_export': 'not-checked', 'engineering_verified': False,
         'state': 'ipc-pad-candidate', 'reason': None, 'design_wide_coverage': 'unverified',
         'physical_mapping': 'not-run', 'ipc_api': 'PCB_ManufactureData.getIpcD356AFile',
     }
-    _require_shape(receipt, fixed.keys() | {'context', 'project_modified_at', 'ipc_before',
+    _require_shape(receipt, fixed.keys() | {'extension_version', 'context', 'project_modified_at', 'ipc_before',
                                           'ipc_after', 'ipc_byte_state', 'pad_observation'})
-    if any(type(receipt[key]) is not type(value) or receipt[key] != value for key, value in fixed.items()):
+    if receipt['extension_version'] not in ('0.21.0', '0.22.0') or any(
+            type(receipt[key]) is not type(value) or receipt[key] != value for key, value in fixed.items()):
         raise ValueError('Unsupported browser IPC receipt state')
     context = receipt['context']
     _require_shape(context, {'project_id', 'pcb_id', 'tab_id', 'document_type'})

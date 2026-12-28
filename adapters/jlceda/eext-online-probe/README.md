@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.21.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 28386 字节，SHA-256 为 `b68fa7311379f4b15edd1533c119ab3f0e752e5db0bac9d87fa3ac24510c6905`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.22.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 28392 字节，SHA-256 为 `b1de03bcfff7f82f6daef32e0a07993aa6a2f2f9475e0aef35f265d8c22fccdd`。
 
 1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.140 已观察到在线编辑器窗口，管理器和导入结果仍待实测。
 2. 选择上面的候选包，在「已安装」中启用「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。[官方 SDK 模板](https://github.com/easyeda/pro-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json)同样使用 3.2 系列 API 版本（`^3.2.0`）。V4.1.140 是否接受此包，需查看导入和启用结果。遇到兼容错误时记下版本和完整提示。探针可在编辑器内独立运行，无需启用外部交互或安装网关。
@@ -12,7 +12,7 @@
 
 在获准测试的原理图页选择「AI 在线上下文 → 核对工程归档与原理图网表（仅显示摘要）」。30 秒内顺序读取第一份 EPRO2、两次原理图 ENET、第二份 EPRO2。核对全过程的工程、图页、标签及可用的修改时间。ENET 原始字节须两次完全相同且工程标识相符。需要宿主授予工程下载权限，每份归档上限 16 MiB，网表上限 1 MiB。[官方工程归档接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html)
 
-`archive_byte_state` 同时报告两份归档字节是否相同。ZIP 容器时间戳也会改变归档摘要。要区分容器与内容变化，在获准本地处理原文的环境中选择「显示私有工程归档与原理图网表（仅供本地核对）」。每份归档上限 512 KiB，弹窗全文上限 4 MiB。菜单不调用保存文件接口。只把完整正文保存到 D 盘私有文件，使用 UTF-8，切勿把正文上传或贴入 GitHub。复制被截断时保留摘要并停止复算。
+`archive_byte_state` 同时报告两份归档字节是否相同。ZIP 容器时间戳也会改变归档摘要。要区分容器与内容变化，在获准本地处理原文的环境中选择「显示私有工程归档与原理图网表（仅供本地核对）」。0.22.0 每份归档上限 768 KiB，弹窗全文上限 4 MiB。0.20.0 和 0.21.0 的私有回执仍按各自原有 512 KiB 上限复算。菜单不调用保存文件接口。只把完整正文保存到 D 盘私有文件，使用 UTF-8，切勿把正文上传或贴入 GitHub。复制被截断时保留摘要并停止复算。
 
 在 D 盘仓库根目录打开无配置 PowerShell，运行：
 
@@ -21,7 +21,9 @@
 python scripts/epro2_source.py --browser-capture D:/private/archive-capture.json
 ```
 
-CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP 成员字节，并查看两份 EPRU 是否各有唯一的原理图页头与当前页 ID 匹配。退出码 0 表示候选核对完成。成员增删或变化、图页缺失或歧义返回 3。输入损坏或与回执不符返回 1。输出只含计数、状态和摘要。修改时间、双采样及成员一致都不能确认保存修订或 ENET 全页覆盖。
+CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP 成员字节，并查看两份 EPRU 是否各有唯一的原理图页头与当前页 ID 匹配。退出码 0 表示候选核对完成。成员增删或变化、图页缺失或歧义返回 3。输入损坏或与回执不符返回 1。输出只含计数、状态和摘要。修改时间、双采样及成员一致都只能记录本次观察。保存修订和 ENET 全页覆盖保留未验证。
+
+若两份归档成员相符且当前页唯一，`page_uid_observation` 对 ENET 2.0.0 的器件键做直接 UID 普查。归档按 SCH_PAGE 顺序列出页面，`active` 标活动页。对于每页，分列组件总数、未见直接 UID、直接 UID 冲突及仅归档有的键。一个 UID 多单元同页时按一个键计；跨页重复或一个组件上多条可疑 UID 时归入 `ambiguous`。只在另一页命中归入 `other_page`，没在普通页找到归入 `not_located`。该普查仅检查 UID 键，保留仿真、层次、隐藏网和导出端点范围未知。只有 `state=exact-uid-key-census` 才有这些统计。遇到不支持的 ENET 版本、异常的键声明或重复页头时查看 `page_uid_observation.state`，归档字节核对的退出码仍按上一段判读。
 
 ## 核对 IPC-D-356A 与 PCB 焊盘
 
@@ -49,7 +51,7 @@ python scripts/ipc_pad_capture.py --input D:/private/ipc-pad-capture.json
 - [epro2_source.py](../../../scripts/epro2_source.py)
 - [bounded_io.py](../../../scripts/bounded_io.py)
 
-开发者可在 D 盘工作树复跑 [固定 0.21.0 公开样板](../bench/replay-online-ipc-pads.mjs)。需要 Node.js 22+、Python、GitHub 原始文件网络及 0.21.0 发行包的固定字节。脚本在内存运行已发布的扩展代码和四条公开对照。结果覆盖同板配对、跨导出差异及双侧缺项定位。
+开发者可在 D 盘工作树复跑 [固定 0.21.0 公开样板](../bench/replay-online-ipc-pads.mjs)。需要 Node.js 22+、Python 和 GitHub 原始文件网络。脚本从本地 Git 固定提交读取 0.21.0 发行包的原始字节。脚本在内存运行已发布的扩展代码和四条公开对照。结果覆盖同板配对、跨导出差异及双侧缺项定位。
 
 ```powershell
 . ./scripts/project-env.ps1
@@ -180,7 +182,7 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 从 0.10.0 起，PCB 单选、批量与带摘要批量均可读取 Device 的两种编号格式。字符串沿用原结构。若 `getState_Component()` 返回的 uuid 是描述对象，仅取其自身的 uuid 字符串，并在 `bindings.device` 增加 `uuid_path="uuid.uuid"`。只保留外层显示名。原理图和 PCB 封装不接受嵌套编号。两次采样的路径不同也会拒绝。此兼容处理源于[桌面隔离副本观察](../../../docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.md)，真实在线版返回类型待核实。
 
-0.10.0 至 0.21.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
+0.10.0 至 0.22.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
 
 成功返回 `pads-candidate`，含 `context.pcb_id`、`bindings.device`、`bindings.footprint` 与 `component.pads`。焊盘按图元 ID 排序，保留父器件 ID、原始编号和网名。同号焊盘分别保留。网名未报告记 null，空串原样保留。两者都不能解释为 NC。
 
@@ -219,7 +221,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'a3c1703732859a74260e117adfa56951bd927fc8e7e2cdfaa4ae7356e07373b3') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '0f2a949c24687a5048a4bb715133a766fcac304ebdb17d527315a2f7af4f0fca') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -379,7 +381,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 至 0.21.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 至 0.22.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 
