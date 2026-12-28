@@ -8,7 +8,7 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
-核对 IPC 导出与当前 PCB 焊盘时，只需当前候选包和获准的测试 PCB。查看公开样板回放直接在 GitHub 搜索 `M4.1-N1-BROWSER-IPC-PADS`。如需复算本机的私有采样，按[焊盘核对说明](../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)从同一提交取 Python 入口及其本地依赖。采样与复算均在 D 盘，用完可以从 GitHub 取回代码，无需同步输入或留存旧包。
+核对 IPC 导出与当前 PCB 焊盘时，只需当前候选包和获准的测试 PCB。只查公开结果可打开[焊盘定位回放](../progress/2026-12-28-M4.1-N1-IPC-LOCATOR-REPLAY.md)。复算已有私有采样时，按[最小文件清单](../../adapters/jlceda/eext-online-probe/README.md#按需复取与公开样板回放)从同一提交在 D 盘取 5 份脚本。完成后可移除这 5 份临时副本及它们产生的空缓存目录。保留当前使用的一份扩展及需审计的原始回执，旧包按提交取回。
 
 同时核对选区和来源行时，使用当前扩展和[单文件核对器](../../distributions/eda-online-check.mjs)。按[采样和模块联合核对](../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)从本机四份原件直接读取，不生成拼接副本。没有原件时在 GitHub 搜索 `M4.1-N2-CAPTURE-MODULE`。
 

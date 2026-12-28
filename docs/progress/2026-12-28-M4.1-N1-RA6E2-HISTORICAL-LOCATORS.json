@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "status": "completed",
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/development/governance.md"
+  ],
+  "phase_id": "M4.1-N1-RA6E2-HISTORICAL-LOCATORS",
+  "title": "RA6E2 四个公开历史版本的直接属性定位",
+  "scope": "M4.1 N1 来源端。审计上游主图页的四个固定公开版本与本地快照。记录能否通过回退找回缺失的实例属性。N1/A1 保持阻断。",
+  "work_completed": [
+    "证据子代理按固定路径读取 GitHub 的四份 P1.esch2 原件，并与本地封存同名文件比较。每份核对五条 COMPONENT 和其 parentId 对应的 45 条直接 ATTR，同时检查 COMPONENT 内嵌 attrs。此复核属于 AI review。",
+    "沿已有修订字段审计向前追溯。首版中两个普通原理图父组的 version/updateTime 与自身 .ecfg 相符，直接 locator 缺项当时已存在。主 P1 对应的子页 profile 和 DOCHEAD 在四版均匹配。",
+    "在开发板厂商文档定位另一个正式发布入口。公开工程页面本次 HTTP 返回 418，工程 UUID、原件和修订关系保持未知。[厂商文档](https://wiki.lckfb.com/zh-hans/a6e2/) · [公开工程入口](https://oshwhub.com/li-chuang-kai-fa-ban/di-qi-xing-ra6e20-kai-fa-ban)"
+  ],
+  "problems": [
+    "后续版本包含父组四处修订字段差异。切回首次收录可让该字段对照相等，无法恢复 U1 及 H2 缺失的原始属性。首版工程 profile 也未声明已有四个仿真工件。",
+    "公开样例树无同次 ENET，现有历史网表不能关联到任一正式保存节点。公开导出 API 参数未提供修订绑定。"
+  ],
+  "solutions": [
+    "固定从最早到最晚的四个 Git commit、同一路径与 SHA-256。在唯一 SCH_PAGE 中按原始文档 UUID 和图元身份核对，保留直接属性的缺失。来源数据仅读取到内存，未生成下载副本。",
+    "将完整工程成员、编辑器保存节点、原始属性和 ENET 导出视作各有证据的字段。后续用获准工程的两个现有保存节点对照源码、完整归档和网表；正式修订仍需独立见证。[官方版本控制](https://prodocs.lceda.cn/cn/project/file-version-control/) · [按工程 UUID 导出签名](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfilebyprojectuuid.html)"
+  ],
+  "validation": [
+    "固定路径为 `samples/RA6E2-eprj3/sch/Schematic1/P1.esch2`。[公开历史](https://github.com/easyeda/easyeda-viewer/commits/7c4c675d1ed5cb8763d73bcd36e873266aa2a6e0/samples/RA6E2-eprj3/sch/Schematic1/P1.esch2)",
+    "首次收录 `1a277f0f9fb99707c89d46c6a29dbcc72ca380f2`，P1 SHA-256 `d4df8ca26d76e287f5cdcdb23191a12d0f660114ca0cefe1e9988106af1407eb`，主 DOCHEAD version `1756711878000`。",
+    "第二版 `c07fb226aeb0c99dd983db3eea2d355d84a3b5e5`，P1 SHA-256 `9aac5093bc7f1ba777bc1256fd9e63e20b36c99635f43ec43afc977125311299`，主 DOCHEAD version `1796297379768`。",
+    "第三版 `8003c779b415ad966fee22c92cfe10070daae0c4`，P1 SHA-256 `d3b4f1946493d64028152f3f966dfa0d389455aa518a5c98ef3af3aab69c1665`，主 DOCHEAD version `1796297444036`。",
+    "第四版 `7c4c675d1ed5cb8763d73bcd36e873266aa2a6e0`，P1 SHA-256 `ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05`，主 DOCHEAD version `1796297661088`，与固定全树 `6afb7258e8e46bd636240e8113a48a883f9488f8` 的本机同名工件字节相同。",
+    "四份主 DOCHEAD 均在第 2648 行，UUID `e6a2528e624140759706b28dea1a71e6`。U1 四条 COMPONENT 在 2683/2694/2705/2716 行，Designator 在 2684/2695/2706/2717 行，Device 在 2686/2697/2708/2719 行，Unique ID 在 2692/2703/2714/2725 行，直接 Symbol 和 Footprint 均缺。H2 的 COMPONENT/直接 Symbol/Designator/Device/Unique ID 分别在 3164/3166/3167/3168/3173 行，直接 Footprint 缺。",
+    "选中 50 行按原序以 LF 连接，首次版本摘要 `a9a42a3fc36003fbc29edd6777d6106907575639b02a8c7737a2ba29e06963cb`，后三个版本及本地均为 `d3fcab78cfc634bc2513786fe165cdc7d9c11d398fe5c8299b0f948f5cc5cf72`。按 type 与 id 比较，首版到后三版增加 50 个 yAxisDirection 且 17 个 y 数值改变。直接身份属性未变。"
+  ],
+  "remaining_limits": [
+    "公开 Git 历史、文件坐标和值不提供嘉立创正式保存修订、原子 ENET 导出、层次与隐藏网络范围或物理映射证明。未访问真实编辑器或目标库。"
+  ],
+  "research_basis": [
+    "按 DocEDA 的来源、图元、属性和位置分层，追溯五个实例的直接属性。此为 N1/E06 固定输入复核，未运行论文模型或宣称电气正确。"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-28-M4.1-N1-UPSTREAM-REVISION-HISTORY.json",
+    "docs/progress/2026-12-28-M4.1-N1-RAW-LOCATOR-INDEPENDENT-RECHECK.json",
+    "docs/progress/2026-12-29-M4.1-N1-UPSTREAM-SNAPSHOT-TREE-RECHECK.json",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "adapters/jlceda/src/source-closure-input.ts"
+  ],
+  "next_goals": [
+    "确认公开开发板工程的身份及是否有明确保存节点。如其身份与固定样例不符，建立独立来源，保留原样例和独立 ENET 绑定未证状态。取得适用来源修订见证后继续补全逐页/层次覆盖与物理针序。"
+  ]
+}

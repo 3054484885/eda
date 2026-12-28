@@ -86,6 +86,46 @@ class IpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['comparison']['unique_pairs'], 1)
         self.assertEqual(report['comparison']['ipc_only_keys'], 1)
         self.assertEqual(report['state'], 'blocked')
+        self.assertEqual(report['comparison']['address_samples'], {
+            'pcb_only_keys': [], 'ipc_only_keys': [{'ipc_lines': [4], 'occurrences': 1}],
+            'duplicate_pcb_keys': [{'pad_rows': [1, 2], 'occurrences': 2}], 'duplicate_ipc_keys': [],
+        })
+
+    def test_one_sided_and_repeat_locations_keep_raw_ordinals(self):
+        original = _ipc()
+        rows = original.splitlines()
+        rows.insert(4, rows[2])
+        repeated = b'\n'.join(rows) + b'\n'
+        pads = json.loads(_capture()['pads_json'])
+        pads[1]['number'] = '22'
+        report = _inspect(_capture(repeated, repeated, pads=pads))
+        self.assertEqual(report['comparison']['address_samples'], {
+            'pcb_only_keys': [{'pad_rows': [2], 'occurrences': 1}],
+            'ipc_only_keys': [{'ipc_lines': [4], 'occurrences': 1}],
+            'duplicate_pcb_keys': [], 'duplicate_ipc_keys': [{'ipc_lines': [3, 5], 'occurrences': 2}],
+        })
+        self.assertNotIn('U1', json.dumps(report))
+
+    def test_address_locator_lists_have_a_fixed_limit(self):
+        pad = json.loads(_capture()['pads_json'])[0]
+        pads = [dict(pad, primitive_id=f'p{i:03d}', number=str(20 + i // 15))
+                for i in range(15 * 15)]
+        report = _inspect(_capture(pads=pads))
+        comparison = report['comparison']
+        self.assertEqual(comparison['pcb_only_keys'], 15)
+        self.assertEqual(comparison['duplicate_pcb_keys'], 15)
+        for field in ('pcb_only_keys', 'duplicate_pcb_keys'):
+            locations = comparison['address_samples'][field]
+            self.assertEqual(len(locations), 12)
+            self.assertEqual(locations[0], {'pad_rows': list(range(1, 13)), 'occurrences': 15})
+
+    def test_alias_table_availability_is_visible_without_renaming_nets(self):
+        aliased = _ipc().replace(b'P  UNITS CUST 0\n', b'P  UNITS CUST 0\nP  NNAME1 GND\n')
+        report = _inspect(_capture(aliased, aliased))
+        self.assertTrue(report['ipc_net_aliases_declared'])
+        self.assertEqual(report['comparison']['unresolved_nets'], 3)
+        self.assertEqual(report['comparison']['equal_named_nets'], 0)
+        self.assertNotIn('GND', json.dumps(report))
 
     def test_multiple_primary_images_are_not_a_single_board(self):
         data = _ipc().replace(b'P  UNITS CUST 0\n', b'P  UNITS CUST 0\nP  IMAGE PRIMARY\nP  IMAGE PRIMARY\n')

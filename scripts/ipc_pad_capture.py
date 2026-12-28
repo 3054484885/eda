@@ -19,6 +19,7 @@ from ipc356_source import parse_ipc356
 
 MAX_IPC_BYTES = 512 * 1024
 MAX_PAD_ROWS = 4096
+MAX_REPORTED_LOCATORS = 12
 
 
 def _id(value):
@@ -89,12 +90,25 @@ def compare_ipc_pads(pads, ipc):
             ignored += 1
             continue
         exported[(row['reference'], row['pin'])].append(row)
-    counts = dict(pcb_only_keys=len(observed.keys() - exported.keys()),
-                  ipc_only_keys=len(exported.keys() - observed.keys()),
-                  duplicate_pcb_keys=sum(len(rows) > 1 for rows in observed.values()),
-                  duplicate_ipc_keys=sum(len(rows) > 1 for rows in exported.values()),
-                  unique_pairs=0, equal_named_nets=0, conflicting_named_nets=0, unresolved_nets=0,
+    counts = dict(unique_pairs=0, equal_named_nets=0, conflicting_named_nets=0, unresolved_nets=0,
                   outside_component_scope=ignored)
+    address_samples = {}
+    for side, entries, other, locator, position in (
+        ('pcb', observed, exported, 'pad_rows', lambda item: item[0]),
+        ('ipc', exported, observed, 'ipc_lines', lambda item: item['line']),
+    ):
+        side_only, duplicate = f'{side}_only_keys', f'duplicate_{side}_keys'
+        counts.update({side_only: 0, duplicate: 0})
+        address_samples.update({side_only: [], duplicate: []})
+        for address, rows in entries.items():
+            for field, applies in ((side_only, address not in other), (duplicate, len(rows) > 1)):
+                if applies:
+                    counts[field] += 1
+                    if len(address_samples[field]) < MAX_REPORTED_LOCATORS:
+                        address_samples[field].append({
+                            'occurrences': len(rows),
+                            locator: [position(row) for row in rows[:MAX_REPORTED_LOCATORS]],
+                        })
     pairs, samples = [], []
     for address, observed_rows in observed.items():
         ipc_rows = exported.get(address, [])
@@ -110,9 +124,10 @@ def compare_ipc_pads(pads, ipc):
             counts['equal_named_nets'] += 1
         else:
             counts['conflicting_named_nets'] += 1
-            if len(samples) < 12:
+            if len(samples) < MAX_REPORTED_LOCATORS:
                 samples.append({'pad_row': index, 'ipc_line': ipc_row['line']})
-    return {**counts, 'net_conflict_samples': samples, 'relative_positions': _relative_positions(pairs, ipc['units'])}
+    return {**counts, 'address_samples': address_samples, 'net_conflict_samples': samples,
+            'relative_positions': _relative_positions(pairs, ipc['units'])}
 
 
 def inspect_ipc_pad_capture(raw):
@@ -178,6 +193,7 @@ def inspect_ipc_pad_capture(raw):
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
         'capture_sha256': sha256(raw).hexdigest(), 'ipc_byte_state': byte_state,
         'ipc_noncomment_body': 'same' if same_body else 'different', 'ipc_coverage': before['coverage'],
+        'ipc_net_aliases_declared': before['has_net_aliases'],
         'ipc_before': receipt['ipc_before'], 'ipc_after': receipt['ipc_after'],
         'pad_observation': stamp, 'comparison': comparison,
         'host_authenticated': False, 'common_revision': 'unknown', 'design_wide_coverage': 'unverified',

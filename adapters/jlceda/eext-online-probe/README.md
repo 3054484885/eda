@@ -34,10 +34,27 @@ CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP
 python scripts/ipc_pad_capture.py --input D:/private/ipc-pad-capture.json
 ```
 
-- 退出 0 的 `candidate-checked` 表示本次诊断通过。退出 3 查看 `blockers`。退出 1 表示输入或支持范围校验失败。输出包括输入摘要、计数及冲突定位，网名冲突样本给出焊盘序号和 IPC 行号。
+- 退出 0 的 `candidate-checked` 表示本次诊断通过。退出 3 查看 `blockers`。退出 1 表示输入或支持范围校验失败。输出包括输入摘要和计数。`comparison.address_samples` 分列两侧缺项和重复键，各取最先遇到的 12 个键，每键最多 12 个定位。`occurrences` 是该键的总记录数。`pad_rows` 为 `pads_json` 数组序号，`ipc_lines` 为第一份 IPC 的原文行号，两者均从 1 开始。具名冲突样本则同时给出两侧位置。输出只包含位置和计数，定位原值仍需本机原文。
 - IPC 文本按固定列读取 CUST 0/1 的 317/327/367 坐标记录。比较两次非注释记录，换行或注释变化仍单列字节差异。拼板或多图像记录阻断单板推断，其他未解析的记录单列在 `ipc_coverage`。
-- 按大小写敏感的「位号、焊盘号」逐对核对。仅单边存在、重复编号、具名网冲突分别报告；未知、空值与 IPC `N/C` 保留未解析。过孔及不带完整位号和焊盘号的记录不参加器件配对。位号别名需要另有来源证据。
+- 按大小写敏感的「位号、焊盘号」逐对核对。仅单边存在、重复编号、具名网冲突分别报告；未知、空值与 IPC `N/C` 保留未解析。过孔及不带完整位号和焊盘号的记录不参加器件配对。位号别名需要另有来源证据。`ipc_net_aliases_declared=true` 表示第一份 IPC 有网名别名声明，本轮所有配对网名保留未解析。
 - 坐标使用画布 mil 值，在至少三个不共线的唯一配对上检查四种轴符号和统一平移，每轴容许一个 IPC 量化单位。只有唯一拟合才给相对坐标候选。报告保留 `physical_mapping=not-verified`、`common_revision=unknown`、`design_wide_coverage=unverified`。正式物理脚焊盘确认仍需独立封装和保存修订证据。
+
+### 按需复取与公开样板回放
+
+只采样时，从 GitHub 取一个已核对的 `.eext` 即可。仅复算已有私有回执时，从同一提交取以下标准库脚本，保留 `scripts/` 层级，按上例加载环境。分发的 `eda-online-check.mjs` 用于 ENET 等其他菜单。
+
+- [project-env.ps1](../../../scripts/project-env.ps1)
+- [ipc_pad_capture.py](../../../scripts/ipc_pad_capture.py)
+- [ipc356_source.py](../../../scripts/ipc356_source.py)
+- [epro2_source.py](../../../scripts/epro2_source.py)
+- [bounded_io.py](../../../scripts/bounded_io.py)
+
+开发者可在 D 盘工作树复跑 [固定 0.21.0 公开样板](../bench/replay-online-ipc-pads.mjs)。需要 Node.js 22+、Python、GitHub 原始文件网络及 0.21.0 发行包的固定字节。脚本在内存运行已发布的扩展代码和四条公开对照。结果覆盖同板配对、跨导出差异及双侧缺项定位。
+
+```powershell
+. ./scripts/project-env.ps1
+node adapters/jlceda/bench/replay-online-ipc-pads.mjs
+```
 
 ## 核对当前页属性图元
 
