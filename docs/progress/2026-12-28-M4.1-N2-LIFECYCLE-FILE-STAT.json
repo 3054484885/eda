@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-LIFECYCLE-FILE-STAT",
+  "title": "复用逐级路径核验已取得的文件状态",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 A1.5 / N2。固定 RA6E2 封存工程的完整离线回放。基线 f167f8795a912592ae9cbcae3bc98be60ffae072。衡量单次运行的端到端耗时、完整输出及异常文件拒绝。",
+  "work_completed": [
+    "证据代理在现有 Python 核验器中复用逐级路径检查取得的叶节点状态。库存扫描用该状态识别目录和文件，文件打开后仍比较句柄、路径、实际字节数及时间字段。",
+    "独立 AI QA 复核了链接、重解析点、硬链接、D 盘路径、读前后文件身份及全部重读时点。定向反例使用等长的另一文件句柄，核验拒绝返回库存。",
+    "根代理使用冻结工程做两轮端到端 A/B，40 次均正常退出且完整 stdout 逐字节一致。第二轮中位耗时 1834.52→1757.38 ms。"
+  ],
+  "problems": [
+    "库存每个文件原先在分类和读取时重复检查父路径和文件状态。封存输入和输出确认需要保留多轮完整读取。",
+    "两轮计时都有单次运行波动。端到端提速随运行条件变化，需要保留每次原始毫秒和固定输出摘要。"
+  ],
+  "solutions": [
+    "将逐级 lstat 取得的文件类型和身份直接交给同一次读取。两次完整生命周期核验仍分别重新枚举三棵工程目录，重新读取全部文件及侧证并核对后置状态。",
+    "同进程原型测量中每次 build_v2 的 lstat 数为 3663→2172。该调用数是定位资料，端到端结果采用独立进程交替测试。",
+    "A/B 通过内存加载固定 Python 源码及比较器。公开目录保留实现、反例和阶段统计。"
+  ],
+  "next_goals": [
+    "在已登录测试工程中核验 .eext 导入、扩展启用、当前页读取和新会话回读。",
+    "取得独立的同修订导出与全设计覆盖证据后，重新核验来源侧门禁。"
+  ],
+  "validation": [
+    "Node v24.18.0，加载 scripts/project-env.ps1 后以新 Node 进程运行 adapters/jlceda/bench/replay-source-closure.mjs。输入分别为 .runtime/e5-owned-lineage-d2368d65fb6c、.runtime/m41-pages-n1.json 和 .runtime/real-enet-candidate-persistence/resolve.json 的绝对路径。",
+    "两臂采用相同 Node registerHooks 加载器，在 native-e5-lifecycle.js 的 Python 启动代码中以同一方式从进程变量加载受控的验证器源码。基线取 Git 提交 f167f87，源码 SHA-256 56b9291786d183bb50903406d755b671d440cde6a85b9d441d0da8ddd1464d05。变更版文件 SHA-256 68b4b09d3c247eec2c8d04914c31113db046222a589bfcb0502333e788e5cf18。",
+    "第一轮每臂预热两次、交替测量七次。基线 2052.14、2039.94、1796.30、2015.04、1992.85、1692.03、1693.29 ms，改后 1725.15、1780.03、1923.63、2256.98、1642.53、1639.92、2025.08 ms。中位耗时 1992.85→1780.03 ms，减少 10.68%。",
+    "第二轮每臂预热两次、交替测量九次。基线 1983.89、1860.41、1797.61、1838.47、1834.52、1759.68、1739.11、1736.19、2002.14 ms，改后 1759.69、1778.61、1780.88、1757.38、1748.51、1706.41、1662.91、1636.08、2116.10 ms。中位耗时 1834.52→1757.38 ms，减少 4.20%。配对耗时差的中位数为 81.09 ms。",
+    "40 次包含全部预热，退出码均为 0、stderr 为空，stdout 完整字节一致。去末尾换行后正文 194192 字节，SHA-256 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230。",
+    "python -m unittest discover -s tests -p test_e5_candidate_receipt.py -v：25 项全部通过，36.218 秒。",
+    "npm --prefix adapters/jlceda test：1722 项通过，0 失败、0 跳过，205141.0895 ms。私有日志 SHA-256 e60c32e38ff869cd93584bddd3dd6395a6f32c5d16064b947e6e5f62f02aa4ca。",
+    "python -m unittest discover -s tests -v：877 项，874 通过、0 失败、3 跳过，366.899 秒。两项需符号链接权限，一项需 ngspice47。私有日志 SHA-256 7b61be5f6413e680d8a25fe98fdc69d4968f21e84f85794f783b354b36785fbf。"
+  ],
+  "remaining_limits": [
+    "性能计时覆盖当前电脑和固定 RA6E2 离线输入。项目范围的 1000 倍提速和 99% 减码仍待验证。",
+    "在线安装和 LIMENGPC 现场验收待执行。来源独立修订、全设计电气覆盖及物理脚到焊盘映射依然是准入缺项。"
+  ],
+  "research_basis": [
+    "E06 固定输入重建。DocEDA 的证据分层用于保持工程工件、页图元和网表的独立回链。重复元数据调用优化属于实现层，实验未评估论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/build_e5_candidate_receipt.py",
+    "tests/test_e5_candidate_receipt.py",
+    "adapters/jlceda/src/native-e5-lifecycle.ts",
+    "adapters/jlceda/bench/replay-source-closure.mjs",
+    "docs/progress/2026-12-28-M4.1-N2-LIFECYCLE-REPLAY-PERF.json",
+    "docs/progress/2026-12-28-M4.1-N1-UPSTREAM-REVISION-HISTORY.json",
+    ".runtime/m41-e5-file-stat-adapter.log",
+    ".runtime/m41-e5-file-stat-python.log"
+  ]
+}

@@ -17,7 +17,7 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def secure_path(path: Path, *, exists=True):
+def _checked_path_stat(path: Path, *, exists=True):
     path = Path(path)
     require('..' not in path.parts, 'nontraversing-path-required')
     path = path.absolute()
@@ -30,15 +30,23 @@ def secure_path(path: Path, *, exists=True):
             info = parent.lstat()
         except FileNotFoundError:
             require(not exists, 'missing-evidence-path')
+            info = None
             continue
         require(not stat.S_ISLNK(info.st_mode) and not getattr(info, 'st_file_attributes', 0) & 0x400,
                 'linked-evidence-path')
-    return path
+    return path, info
+
+
+def secure_path(path: Path, *, exists=True):
+    return _checked_path_stat(path, exists=exists)[0]
 
 
 def read_bytes(path: Path, limit):
-    path = secure_path(path)
-    before = path.lstat()
+    path, before = _checked_path_stat(path)
+    return _read_checked_file(path, before, limit)
+
+
+def _read_checked_file(path, before, limit):
     require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and 0 <= before.st_size <= limit,
             'invalid-evidence-file-boundary')
     with path.open('rb') as handle:
@@ -123,11 +131,11 @@ def actual_inventory(root: Path):
         for child in directory.iterdir():
             entries += 1
             require(entries <= 1024, 'project-entry-budget-exceeded')
-            secure_path(child)
-            if child.is_dir():
+            checked, before = _checked_path_stat(child)
+            if stat.S_ISDIR(before.st_mode):
                 pending.append(child)
                 continue
-            raw = read_bytes(child, 16 * 1024 * 1024)
+            raw = _read_checked_file(checked, before, 16 * 1024 * 1024)
             rows.append({'path': child.relative_to(root).as_posix(), 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()})
     return inventory_rows(rows)
 

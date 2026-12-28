@@ -312,6 +312,18 @@ class E5CandidateLifecycleV2Tests(unittest.TestCase):
                                     module.read_bytes(path, 16 * 1024 * 1024)
                             request.assert_called_once_with(len(initial) + 1)
 
+    def test_inventory_rejects_a_handle_for_a_different_file(self):
+        module = self.receipt_module()
+        with tempfile.TemporaryDirectory(dir=ROOT / '.runtime') as temporary:
+            root = Path(temporary) / 'project'
+            root.mkdir()
+            (root / 'evidence.bin').write_bytes(b'abc')
+            replacement = root.parent / 'replacement.bin'
+            replacement.write_bytes(b'def')
+            with replacement.open('rb') as handle, patch.object(Path, 'open', return_value=handle):
+                with self.assertRaisesRegex(ValueError, 'evidence-file-changed-during-read'):
+                    module.actual_inventory(root)
+
     def test_sidecar_change_after_initial_read_is_detected_at_verification_end(self):
         module = self.receipt_module()
         with self.fixture() as f:
