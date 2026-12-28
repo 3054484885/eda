@@ -223,7 +223,8 @@ async function readSidecars(requestedRun:string,names:readonly string[]){
     requireThat(text.charCodeAt(0)!==0xfeff,'BOM unsupported');const value=parseStrictJson(text);requireThat(object(value),'sidecar object required');data.set(name,value as Json);}
   return {run,captured,data,capture};
 }
-async function withNativeCapture<T>(requestedRun:string,observe:(capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>T) {
+type CaptureObserver<T>=(capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>T;
+async function withNativeCapture<T>(requestedRun:string,observe:CaptureObserver<T>) {
   const {run,captured,data,capture}=await readSidecars(requestedRun,SIDECARS);
   const archive=await capture('reader/project-archive.epro2'),enet=await capture('reader/project-netlist.enet');
   const coordinator=data.get('coordinator-result.json')!,seal=data.get('saved-snapshot/snapshot-seal.json')!,reader=data.get('reader/launch.json')!;
@@ -308,6 +309,10 @@ const legacyPairs=new Map([
 
 /** Cross-run replay. No executable or file location is taken from a historical receipt. */
 export async function observeNativeE5Pair(nativeRun:string,requestedPair:string,declarationsRequested:boolean|'names'=false){
+  return (await withPairedCapture(nativeRun,requestedPair,declarationsRequested,()=>null)).pair;
+}
+
+async function withPairedCapture<T>(nativeRun:string,requestedPair:string,declarationsRequested:boolean|'names',observe:CaptureObserver<T>){
   if(typeof declarationsRequested!=='boolean'&&declarationsRequested!=='names')throw Error('Unsupported binding replay option');
   const role='pcb-reader',names=['launch-request','launch','lifecycle-observation','job-result','probe-result','external-project-comparison'];
   const {run,captured,data}=await readSidecars(requestedPair,['coordinator-result.json',...names.map(n=>role+'/'+n+'.json')]);
@@ -332,7 +337,7 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string,
     isDeepStrictEqual(life.possible_residual_pids,[]),'paired coordinator or launch mismatch');
   const input=await canonicalDirectory(path.join(root,'input','project')),copies=await inventory(input);
   const {pair,pads:rawPads}=readPairFrame(probe,launch,co,fileMode);
-  const {observation,provenance,verification,lifecycle,artifact}=await withNativeCapture(nativeRun,({project,binding,files,digest,enet,projectId})=>{
+  const replayPair=({project,binding,files,digest,enet,projectId}:Capture)=>{
     requireThat(request.manifest_name===project.manifest_path&&request.board_uuid===binding.board&&request.page_uuid===binding.uuid&&
       launch.board_uuid===binding.board&&launch.page_uuid===binding.uuid&&launch.inventory_sha256===digest&&launch.source_root_sha256===digest&&
       launch.project_uuid===hash(input)&&equalFiles(files,copies),'paired copy or native scope mismatch');
@@ -367,17 +372,22 @@ export async function observeNativeE5Pair(nativeRun:string,requestedPair:string,
     requireThat(stored_fields==='endpoint-changes'||legacyPairs.get(hash(captured.get('coordinator-result.json')!.bytes))===stored_fields,
       'unknown historical coordinator format or bytes');
     return {stored_fields,pcb_observation:padSummary,declaration_comparison:declarations,netlists};
-  });
+  };
+  const {observation:{selected,paired},...native}=await withNativeCapture(nativeRun,(...args)=>({
+    selected:observe(...args),paired:replayPair(args[0]),
+  }));
+  const {provenance}=native;
   requireThat(provenance.saved_snapshot_id===launch.source_snapshot_id&&provenance.saved_inventory_sha256===launch.inventory_sha256&&
     typeof launch.supervisor_run_id==='string'&&launch.supervisor_run_id.trim()&&launch.supervisor_run_id!==provenance.reader_run_id&&
     launch.supervisor_run_id!==provenance.writer_run_id&&launch.project_uuid!==provenance.reader_project_uuid,'paired snapshot lineage mismatch');
   requireThat(equalFiles(copies,await inventory(input)),'paired input changed during replay');
   await Promise.all([...captured.values()].map(file=>recheckSourceInput(file)));
-  return {schema_version:1,kind:'native-e5-paired-replay',scope:'cross-run-sequential-declarations',...observation,
-    native:{provenance,verification,lifecycle,artifact},paired:{mode:launch.mode,run_id:launch.supervisor_run_id,project_uuid:launch.project_uuid,
+  const report={schema_version:1,kind:'native-e5-paired-replay',scope:'cross-run-sequential-declarations',...paired,
+    native,paired:{mode:launch.mode,run_id:launch.supervisor_run_id,project_uuid:launch.project_uuid,
       file_digests:Object.fromEntries([...captured].map(([name,file])=>[name,{bytes:file.bytes.length,sha256:hash(file.bytes)}]))},
     schematic_equal_except_project_id:true,engineering_gate:'blocked',engineering_verified:false,revision_authority:'unknown',
     producer_authenticated:false,atomic_snapshot:false};
+  return {selected:{...native,observation:selected},pair:report};
 }
 
 export async function observeNativeE5ProjectTree(requestedRun:string) {
@@ -614,23 +624,39 @@ export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas
 
 export async function observeNativeE5EndpointReadback(requestedRun:string,requestedIds:unknown,checkPages:boolean|'pcb-identity'=false) {
   const ids=validateNativeE5PrimitiveIds(requestedIds);
-  const {observation:{projection,observed,declarations,controls,isBattery,page_check},provenance:origin,verification,lifecycle,artifact}=await withNativeCapture(requestedRun,
-    (capture,tree,context)=>{
-      const readback=selectedReadback(capture,ids);
-      if(!checkPages)return {...readback,page_check:undefined};
-      const {project,enet,binding}=capture;
-      const bound=bindSourceTree(project,tree,context);
-      const uids=new Set<string>();
-      for(const c of readback.projection.components)if(c.selected){
-        if(!c.unique_id.value)throw Error('Unbound selected page identity');
-        uids.add(c.unique_id.value);
-      }
-      if(!binding.board||!uids.size)throw Error('Missing selected board or identities');
-      const closure=compileObservedPageClosure(project,enet,binding.board,binding.uuid,[...uids],
-        checkPages==='pcb-identity'?'pcb-identity':'pages');
-      requireThat(bound.summary.pages===closure.coverage.page_census.pages.length,'source page census mismatch');
-      return {...readback,page_check:{closure_id:String(closure.closure_id),tree:bound}};
-    });
+  return endpointReport(ids,await withNativeCapture(requestedRun,observeEndpoints(ids,checkPages)));
+}
+
+/** Derive both reports from one verified native capture. The paired run is independently rechecked before return. */
+export async function observeNativeE5EndpointAndPairReadback(requestedRun:string,requestedIds:unknown,
+    checkPages:boolean|'pcb-identity',requestedPair:string) {
+  const ids=validateNativeE5PrimitiveIds(requestedIds);
+  const {selected,pair}=await withPairedCapture(requestedRun,requestedPair,false,observeEndpoints(ids,checkPages));
+  return {current:endpointReport(ids,selected),pair};
+}
+
+function observeEndpoints(ids:readonly string[],checkPages:boolean|'pcb-identity') {
+  return (capture:Capture,tree:unknown,context:ReturnType<typeof verifyNativeE5ReaderFrame>)=>{
+    const readback=selectedReadback(capture,ids);
+    if(!checkPages)return {...readback,page_check:undefined};
+    const {project,enet,binding}=capture;
+    const bound=bindSourceTree(project,tree,context);
+    const uids=new Set<string>();
+    for(const c of readback.projection.components)if(c.selected){
+      if(!c.unique_id.value)throw Error('Unbound selected page identity');
+      uids.add(c.unique_id.value);
+    }
+    if(!binding.board||!uids.size)throw Error('Missing selected board or identities');
+    const closure=compileObservedPageClosure(project,enet,binding.board,binding.uuid,[...uids],
+      checkPages==='pcb-identity'?'pcb-identity':'pages');
+    requireThat(bound.summary.pages===closure.coverage.page_census.pages.length,'source page census mismatch');
+    return {...readback,page_check:{closure_id:String(closure.closure_id),tree:bound}};
+  };
+}
+
+type EndpointObservation=ReturnType<ReturnType<typeof observeEndpoints>>;
+function endpointReport(ids:readonly string[],capture:Awaited<ReturnType<typeof withNativeCapture<EndpointObservation>>>) {
+  const {observation:{projection,observed,declarations,controls,isBattery,page_check},provenance:origin,verification,lifecycle,artifact}=capture;
   const provenance={...origin,selected_primitive_ids:ids,...verification};
   const blockers=['source-export-revision-unverified','design-wide-coverage-unverified','physical-pin-pad-not-verified','pin-controls-meaning-unknown','drc-not-run'];
   if(declarations.summary.unresolved_external_endpoint_references)blockers.push('unresolved-external-source-endpoints');

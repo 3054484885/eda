@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {validateNativeE5PrimitiveIds,verifyNativeE5ReaderFrame,verifyNativeE5JobSidecars,compareNativeE5PinDeclarations,observeNativeE5EndpointReadback} from '../build/native-e5-endpoint-readback.js';
+import {mkdtemp,realpath,rmdir,unlink,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {validateNativeE5PrimitiveIds,verifyNativeE5ReaderFrame,verifyNativeE5JobSidecars,compareNativeE5PinDeclarations,observeNativeE5EndpointReadback,observeNativeE5EndpointAndPairReadback} from '../build/native-e5-endpoint-readback.js';
 import {ENGINE_SHA256} from '../build/owned-host-probe.cjs';
 import {projectScopedMultiunitEndpoints} from '../build/scoped-multiunit-endpoints.js';
 import {E5_JOB_RUNNER_SHA256} from '../build/owned-e5-job-launcher.js';
@@ -218,6 +221,18 @@ test('missing pad data and unequal networks remain explicit rows rather than fal
 test('unknown selection and missing native run refuse before producing a candidate',async()=>{
   await assert.rejects(observeNativeE5EndpointReadback('D:\\missing-native-fixture',['e1','e1']),/distinct/);
   await assert.rejects(observeNativeE5EndpointReadback('D:\\missing-native-fixture',['absent']));
+});
+
+test('combined replay refuses invalid selection and an incomplete paired capture',async t=>{
+  await assert.rejects(observeNativeE5EndpointAndPairReadback('C:\\invalid',['e1','e1'],true,'C:\\invalid'),/distinct/);
+  await assert.rejects(observeNativeE5EndpointAndPairReadback('C:\\invalid',['e1'],true,'C:\\invalid'),/absolute D:/);
+  if(process.platform!=='win32') return t.skip('Windows D-only evidence paths');
+  const root=await mkdtemp(join(await realpath(tmpdir()),'m41-pair-incomplete-'));
+  const coordinator=join(root,'coordinator-result.json');
+  t.after(async()=>{await unlink(coordinator);await rmdir(root);});
+  await writeFile(coordinator,'{"kind":"unverified-test-input"}');
+  await assert.rejects(observeNativeE5EndpointAndPairReadback('C:\\invalid',['e1'],true,root),
+    error=>error.code==='ENOENT'&&error.path.endsWith('pcb-reader\\launch-request.json'));
 });
 
 test('existing endpoint projection rejects selected IDs absent from the exact source page',()=>{

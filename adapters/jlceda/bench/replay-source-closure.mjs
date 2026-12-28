@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {readSourceInput, recheckSourceInput} from '../build/source-input.js';
 import {parseStrictJson} from '../build/probe.js';
 import {stableJson} from '../build/project-tree.js';
-import {observeNativeE5EndpointReadback,observeNativeE5Pair} from '../build/native-e5-endpoint-readback.js';
+import {observeNativeE5EndpointReadback,observeNativeE5EndpointAndPairReadback} from '../build/native-e5-endpoint-readback.js';
 import {checkTopologyUnitPins} from '../build/topology-unit-pins.js';
 import {compileScopedTopologyCandidateFromClosure} from '../build/source-closure-topology-adapter.js';
 
@@ -25,7 +25,11 @@ const archived = new Set([
   'a6f0f4441e52e136fad90d45395a28096d5983f42e66afb2dc3ad0706524900a',
 ]).has(hash(sources[0].bytes));
 const pcbIdentity=closure.coverage?.pcb_identity==='same-board-declarations-v1';
-const current = await observeNativeE5EndpointReadback(root, prior.provenance.selected_primitive_ids, pcbIdentity?'pcb-identity':!archived);
+const ids = prior.provenance.selected_primitive_ids;
+const pageCheck = pcbIdentity?'pcb-identity':!archived;
+const {current,pair} = pairRoot
+  ? await observeNativeE5EndpointAndPairReadback(root,ids,pageCheck,path.resolve(pairRoot))
+  : {current:await observeNativeE5EndpointReadback(root,ids,pageCheck),pair:undefined};
 const check = current.page_check;
 if (!archived) assert.equal(check.closure_id, closure.closure_id, 'N1 differs from captured source and export');
 assert.deepEqual(current.projection, prior.projection);
@@ -110,13 +114,9 @@ function attachBindings(selected,observations,document_uuid,schematic){
   assert.ok([...pending.values()].every(row=>!selectedIds.has(row.uid)),'Omitted selected unit');
 }
 let reference;
-if(pairRoot) {
+if(pair) {
   // Pin the reference experiment independently of self-declared digests in its inputs.
   assert.equal(digest(record),'c45112510bd7508055acc0d7a2b46ebb7f1e3dfad516e9b5a3a46d3402fb964c','Expected full-page N2 replay');
-  const pair=await observeNativeE5Pair(root,path.resolve(pairRoot));
-  assert.deepEqual(pair.native.artifact,current.artifact);
-  assert.equal(pair.native.provenance.saved_snapshot_id,current.provenance.saved_snapshot_id);
-  assert.equal(pair.native.provenance.saved_inventory_sha256,record.inputs.inventory_sha256);
   const files=pair.paired.file_digests;
   assert.equal(files['coordinator-result.json'].sha256,'1f518eb344e16e16c058a2d851af29dd691738d2207cfdab0f80af2e15d2ff12');
   assert.equal(files['pcb-reader/probe-result.json'].sha256,'6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07');
