@@ -73,5 +73,6 @@ node adapters/jlceda/enet-scope-experiment.mjs 'D:\验收目录\marker-manifest.
 
 旧的三页结构副本只验证了同板和跨板的页切换准备条件，缺少电气阳性对照。新[电气对照副本](../progress/2026-12-23-M4.1-N1B-4E-E2-OFFLINE-ELECTRICAL-CONTROLS.md)已离线核对三条独立的两端点测试网；在可核实写盘边界的宿主中，需再确认宿主能读取这些端点，并按固定活动页分三次采集。历史 SQLite 异常发生于初始化和项目树读取之后，失败的具体数据库路径未知。
 
+复跑已封存的桌面三页采集时，选用与 `cold-0`、`cold-1`、`cold-2` 和 `project` 同目录的 `cold.json`，核对[公开摘要](evidence/m41-enet-page-census.json)中的九份工件摘要，再向上述命令追加 `--page-census`。这组原件和既有清单已按当前 CLI 复跑。早期 `v3.json` 指向其他运行目录。[封存回放记录](../progress/2026-12-29-M4.1-N1-ENET-SCOPE-SEALED-REPLAY.md)
 
 当宿主公开接口以错误返回时，页范围实验会在对应样本记录失败的步骤：工程就绪、打开文档、文档就绪、活动工程/文档回读、画布一致性、器件读取或 ENET 读取。如错误提供 `SQLITE_CANTOPEN`，同时保留该错误码，不记录原始数据库路径。运行到失败步骤即停止；记录不能确定内部数据库或故障根因，也不能覆盖宿主崩溃或未返回错误的超时。正式归档中的网表读取另有导出步骤记录。
