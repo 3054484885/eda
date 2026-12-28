@@ -477,7 +477,7 @@ function withDeviceVariants(){
   if(a.type==='ATTR'&&a.id==='b-device')data.value='device-b';
   return data;
  });
- bytes+=head('DEVICE','device-b')+row('META','meta-b',{attributes:{Symbol:'sym-b',Footprint:'foot-b'}})+
+ bytes+=head('DEVICE','device-b')+row('META','meta-b',{attributes:{Symbol:'sym-b',Footprint:'foot-b','3D Model':'model-b'}})+
   head('SYMBOL','sym-b')+row('PART','part-b',{})+head('FOOTPRINT','foot-b')+row('PAD','pad-b',{num:'1'});
  return observeBundle('device-variants.epru',Buffer.from(bytes));
 }
@@ -498,6 +498,11 @@ test('source module adapts only selected DEVICE roots and keeps target resolutio
  const selectedB=extractSourceModule(project,'p',result,['b']);
  assert.deepEqual(selectedB.library_dependencies.roots,['device-b']);
  assert.deepEqual([...new Set(selectedB.library_dependency_projection.inputs.map(x=>x.owner.id))],['device-b']);
+ assert.equal(selectedB.library_dependencies.edges.length,2);
+ const model=selectedB.library_dependency_projection.observations.find(row=>row.dependency_kind==='MODEL3D');
+ assert.equal(model?.raw_reference,'model-b');
+ assert.equal(model?.source_locator.atom_id,'meta-b');
+ assert.equal(model?.resolution.state,'unsupported');
  assert.ok(!selectedB.library_dependencies.documents.some(x=>x.document.uuid==='device'));
  const both=extractSourceModule(project,'p',result,['a','b']);
  assert.deepEqual(both.library_dependencies.roots,['device','device-b']);

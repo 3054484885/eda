@@ -8,6 +8,8 @@
 
 这一遍历只覆盖已知的两个 DEVICE META 字段。`closure=not-verified`、`inheritance=not-applied`、`pin_mapping=not-verified` 是现有明确状态。当前代码和证据没有建立 model3d/model 二进制依赖、完整库目录、继承规则、目标库新鲜度或修订权威、native pin-to-pad 映射、真实宿主保存与新进程回读。因此，“已枚举观察到的边”不能写成“依赖闭包完整”。
 
+模块提取结果的 `library_dependency_projection` 还保留入选 DEVICE 的活动 META 中准确命名为 `3D Model` 的字段。每条声明附原值和 `/attributes/3D Model` 原始定位。空串、JSON null 和缺字段分别处理，多条活动声明逐条保留。新增行的 `resolution.state` 为 `unsupported`，不建立目标身份或缺失结论。单次最多保留 8,192 条模型声明，超过上限停止并报告错误。`library_dependencies` 继续表示 Symbol/Footprint 遍历。该来源声明可按 GitHub 的 `M4.1-B-SOURCE-MODEL-DECLARATIONS` 查询固定样本及复核范围。
+
 ## 后续依赖观察的最小合同
 
 每条依赖观察应能回答“谁引用了什么、在哪个不可变来源中看到、解析到了哪个对象、覆盖到哪里、结论由什么证据支持”。字段至少包括：

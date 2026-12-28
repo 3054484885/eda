@@ -79,3 +79,48 @@ test('preserves source target defects without converting them into absence',()=>
   assert.equal(symbol?.resolution.state,'unknown');
   assert.equal(symbol?.coverage.absent_authorized,false);
 });
+
+test('keeps exact 3D model declarations from selected active device metadata unresolved',()=>{
+  const source=binding({Symbol:'sym-1',Footprint:'fp-1','3D Model':'model-1',
+    '3D Model Title':'display title','3D Model Transform':'transform'});
+  const [device,symbol]=source.observation.documents;
+  const meta=device.atoms[0];
+  device.atoms.push(
+    {...meta,id:'meta-empty',line:10,data:{attributes:{'3D Model':''}}},
+    {...meta,id:'meta-null',line:11,data:{attributes:{'3D Model':null}}},
+    {...meta,id:'meta-deleted',line:12,deleted:true,data:null},
+    {...meta,id:'meta-title',line:13,data:{attributes:{'3D Model Title':'only a title','3DModel':'other field'}}},
+  );
+  symbol.atoms.push({...meta,id:'sym-meta',line:14});
+  source.observation.documents.push({...device,uuid:'unselected-device'});
+  const result=adaptSourceLibraryDependencies(source,['dev-1']);
+  assert.deepEqual(result.source_observation.edges.map(row=>row.key),['Symbol','Footprint']);
+  assert.ok(result.source_observation.issues.some(row=>row.state==='ambiguous-device-metadata'));
+  assert.deepEqual(result.observations.map(row=>row.dependency_kind),['SYMBOL','FOOTPRINT','MODEL3D','MODEL3D','MODEL3D']);
+  const models=result.observations.slice(2);
+  assert.deepEqual(models.map(row=>row.raw_reference),['model-1','',null]);
+  assert.deepEqual(models.map(row=>row.observation_state),['observed','empty-reference','invalid-reference']);
+  assert.deepEqual(models.map(row=>[row.source_locator.atom_id,row.source_locator.line]),
+    [['meta-1',7],['meta-empty',10],['meta-null',11]]);
+  assert.equal(new Set(models.map(row=>row.observation_id)).size,3);
+  for(const row of models) {
+    assert.equal(row.relation,'3D Model');
+    assert.equal(row.owner.id,'dev-1');
+    assert.equal(row.source_locator.document_type,'DEVICE');
+    assert.equal(row.source_locator.source_path,'library/device.jsonl');
+    assert.equal(row.source_locator.source_sha256,digest);
+    assert.equal(row.source_locator.field_path,'/attributes/3D Model');
+    assert.equal(row.resolution.state,'unsupported');
+    assert.equal(row.resolution.target,null);
+    assert.equal(row.coverage.absent_authorized,false);
+    assert.equal(row.verification.engineering_verified,false);
+  }
+});
+
+test('rejects excess 3D model declarations instead of returning complete-looking coverage',()=>{
+  const source=binding({'3D Model':'model-1'});
+  const device=source.observation.documents[0];
+  const meta=device.atoms[0];
+  device.atoms=Array.from({length:8193},(_,index)=>({...meta,id:`meta-${index}`,line:index+2}));
+  assert.throws(()=>adaptSourceLibraryDependencies(source,['dev-1']),/3D model declaration limit exceeded/);
+});
