@@ -133,6 +133,26 @@ class PadOrderTests(unittest.TestCase):
         audit.check_pad_order(rows[::-1])
         audit.check_pad_order([dict(p, x=p["x"] + 3260.4, y=p["y"] - 780.3) for p in rows])
 
+    def test_order_preserving_translation_against_source_placement(self):
+        local = self.pads()
+        world = [dict(p, x=p["x"] + 100, y=p["y"] - 200) for p in local]
+        links = {p["number"]: {"template": p, "host": q} for p, q in zip(local, world, strict=True)}
+        result = audit.check_pad_placement([0, 0], [100, -200], [100, -200.00000000000003], links)
+        self.assertEqual(audit.Decimal(result["y"]["anchor_delta_mil"]), audit.Decimal("3e-14"))
+        for row in world:
+            row["x"] += 100
+        audit.check_pad_order(world)
+        with self.assertRaisesRegex(ValueError, "source anchor"):
+            audit.check_pad_placement([0, 0], [100, -200], [100, -200], links)
+
+    def test_placement_uses_template_origin_and_limits_anchor_drift(self):
+        links = {"49": {"template": {"x": 4, "y": 6}, "host": {"x": 200.05, "y": 300}}}
+        result = audit.check_pad_placement([4, 6], [200, 300], [200, 300], links)
+        self.assertEqual(result["x"]["max_pad_delta_mil"], "0.05")
+        for origin, host_anchor in (([0, 0], [200, 300]), ([4, 6], [200, 300.05001]), ([4, 6], [True, 300])):
+            with self.subTest(origin=origin, host_anchor=host_anchor), self.assertRaises(ValueError):
+                audit.check_pad_placement(origin, [200, 300], host_anchor, links)
+
     def test_swapped_vss_numbers(self):
         rows = self.pads()
         for p in rows:

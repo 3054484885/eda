@@ -159,6 +159,26 @@ def check_pad_order(rows):
     return dict(max_radial_mil=str(radial), max_tangential_mil=str(tangent))
 
 
+def check_pad_placement(origin, source_anchor, host_anchor, links):
+    """Compare the already bound top-layer zero-degree sample in board coordinates."""
+    def axis(value):
+        if type(value) not in (int, float) or not abs(value) <= 10**7:
+            raise ValueError("invalid placement coordinate")
+        return Decimal(str(value))
+
+    maxima = {}
+    for key, origin_value, source, host in zip(("x", "y"), origin, source_anchor, host_anchor, strict=True):
+        anchor = axis(source)
+        template_origin = axis(origin_value)
+        delta = abs(axis(host) - anchor)
+        pad_delta = max(abs(axis(link["host"][key]) - (anchor + axis(link["template"][key]) - template_origin))
+                        for link in links.values())
+        if max(delta, pad_delta) > Decimal("0.05"):
+            raise ValueError("placement differs from the source anchor")
+        maxima[key] = {"anchor_delta_mil": str(delta), "max_pad_delta_mil": str(pad_delta)}
+    return maxima
+
+
 def package_drawing(rows):
     evidence = []
     for block, labels in ((18, ["EXPOSED", " DIE PAD"]), (43, ["e", "0.50 BSC"]),
@@ -266,10 +286,16 @@ def replay(pdf, root):
         links[n] = dict(template_line=t, declaration_line=d, host=pad, template=templates[-1])
         if n == "49":
             links[n]["shape_mil"] = template["defaultPad"]
+    canvas = atom(1994, "CANVAS")[1]
+    origin = [canvas["originX"], canvas["originY"]]
+    source_anchor = [component["x"], component["y"]]
+    host_anchor = [pose["x"], pose["y"]]
+    placement = check_pad_placement(origin, source_anchor, host_anchor, links)
     report.update(kind="ra6e2-qfn48-sealed-order", engineering_verified=False, drawing=drawing,
                   probe_sha256=PROBE, board_sha256=BOARD, pcb_enet_sha256=sha256(pcb).hexdigest(),
                   host_order=host_order, template_order=check_pad_order(templates), pads=links,
-                  source_anchor=[component["x"], component["y"]], host_anchor=[pose["x"], pose["y"]],
+                  source_anchor=source_anchor, host_anchor=host_anchor,
+                  placement=dict(canvas_line=1994, template_origin=origin, compared=len(links), **placement),
                   board_identity=pair["schematic"]["board_identity"], geometry_equivalence="unverified")
     return report
 

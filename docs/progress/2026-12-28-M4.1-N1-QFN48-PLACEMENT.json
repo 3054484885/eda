@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-QFN48-PLACEMENT",
+  "title": "RA6E2 U1 焊盘绑定绝对位置与 H2 资料来源复核",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1 / A1.4。基线 731305cddecb480cc23c70145e5dc2681c558b7a。核对 RA6E2 固定桌面封存中 U1 绝对位置，旁证审查 H2 目录和原厂评估板手册。",
+  "work_completed": [
+    "QA 复现了 49 个宿主焊盘整体移动 100 mil、器件锚点不动时，原相对顺序依然成立。根代理在原 sealed-run 入口加绝对位置检查，沿用已有图元、焊盘、模板和网表绑定。",
+    "对按模板 ID 和编号定位的 49 个焊盘，使用模板坐标减 CANVAS 原点再加来源器件锚点，对比宿主绝对中心；保留原相对顺序及封装图检查。",
+    "EDA 代理从中英文立创商城 C50981 条目取得 PDF。两份均与既有 JLCPCB 系列图逐字节一致。查看英文目录的三张照片，在可见面和两端未识别到针 1 标记、编号或键位。[中文立创商城](https://item.szlcsc.com/51993.html) [英文 LCSC](https://www.lcsc.com/product-detail/C50981.html) [JLCPCB](https://jlcpcb.com/partdetail/BOOMELE_Boom_PrecisionElec-2_54_120P/C50981)"
+  ],
+  "problems": [
+    "相对顺序和节距只描述焊盘之间的关系。全部焊盘一致偏移时，旧检查不会暴露与器件锚点的差异。真实宿主读数中的小数尾差不能直接视为偏移。",
+    "三处 H2 目录使用同一系列图。产品名在语言和目录之间有后缀差异，图纸缺独立针 1 和确切历史采购映射。原理图及 PCB 标记 Add into BOM=no。",
+    "公开 FPB-RA6E2 用户手册第 8 物理页指定 R7FA6E2BB3CFM。该评估板参考设计与此项目的 U1 R7FA6E2BB3CNE#BA0 不同，不能用来补本封装的裸露焊盘编号。其设计包端点本次返回 HTTP 401。[瑞萨评估板手册](https://www.renesas.com/en/document/mat/fpb-ra6e2-v1-users-manual?r=25433341)"
+  ],
+  "solutions": [
+    "固定样本为 PCB2 上 U1 顶层零度。绝对坐标使用十进制运算和原样本半网格 0.05 mil 限幅。sealed-run 新增 placement 明示每轴锚点差和最大焊盘差，既有字段及旧 PDF+ENET 模式保留。",
+    "H2 目录照片与系列图仅追加公开来源观测。工程 1 号矩形焊盘、模板孔与图纸孔径差异继续分开追溯，等待可绑定到实际采购型号、安装方向和工艺的材料。"
+  ],
+  "next_goals": [
+    "取得独立同修订宿主回执，保留全设计覆盖、物理映射和原厂装配证据各自的状态。",
+    "在已登录网页版导入现有探针，以测试工程核对扩展启用、当次主机回读及新会话回读。"
+  ],
+  "validation": [
+    "固定 PCB2 原件 SHA-256 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3；原始位置回执 2cf6c02b927f8a9e4600be4c3792145878f2d792a18b7b53a430c45e97cf012d。模板 DOCHEAD 第 1972 行，CANVAS 第 1994 行，原点 (0,0)。实例锚点第 2939 行，模板焊盘第 2114–2162 行，实例网名第 2940–2988 行。",
+    "同输入的 sealed-run 两次退出 0，正文 37164 字节、SHA-256 8d237127bd39e8616975488df62353bd581bceec50b60342b5d0371f08a14cea（不含尾部换行），除 placement 外与基线全部字段深比较一致。49 个焊盘最大单轴差 X=0.04、Y=0.0408 mil，锚点尾差 X=0、Y=5e-14 mil。",
+    "内存反例先核验原件，再用复制的宿主字段替换全部 49 个 X 坐标。基线回放接受相对顺序，当前走原入口拒绝绝对位置差异。未改动原件。旧 PDF+ENET 模式对 RA6E2 和 RA4E2 两份固定输入的退出 0/1 和完整输出均与基线相同。",
+    "H2 中英文目录 PDF 均 226007 字节、SHA-256 2ca0710c19e7b1a11c0062278895f29943cd72797456b1710cee49589bd29c0a，与历史留存对象一致。瑞萨评估板用户手册 1778156 字节、SHA-256 a7b07341e759468643ef54fca5c5f355c07949424d4b2b09512cf5127cd2c0a4。检索仅读内存，不增加下载件。",
+    "AI QA 独立复核 PCB2 第 1972–2165 行封装范围及第 1994 行唯一 CANVAS。沿 X 或 Y 轴整体移动全部焊盘均保留相对顺序并被绝对位置检查拒绝。",
+    "python -m unittest discover -s tests -p test_ra6e2_qfn48.py -v 共 18 项全部通过，含整体平移、锚点漂移、模板原点、半网格边界。全量 Python 共 879 项，876 通过、0 失败、3 跳过，309.279 秒。两项需符号链接权限，一项需 ngspice47。日志 SHA-256 3f1c3e743606fd49e874b1947c3ce954118dd6386c05696ac451872012ccce6e。",
+    "LIMENGPC 的 D 盘探针仍为 25853 字节，SHA-256 d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a，前一节点专属临时目录计数为 0。内置浏览器当前不可读取已登录标签。"
+  ],
+  "remaining_limits": [
+    "只证明定位已封存的一个顶层零度实例的中心点并核对实际坐标。几何等价保持 unverified，独立物理映射和同修订保持 unknown。0.05 mil 为此样本读数窗口。",
+    "工程中心焊盘编号 49、H2 针 1、采购指向和制造判定尚无独立支撑。A1、真实在线回读及迁移验收继续受阻。"
+  ],
+  "research_basis": [
+    "E06 固定工件重建，区分 DocEDA 式来源图元、拓扑和坐标证据。E01 使用厂商文档的特定版式核对物理身份。未复现论文模型或电气性能。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/research-and-validation.md"
+  ],
+  "evidence_refs": [
+    "scripts/ra6e2_qfn48.py",
+    "tests/test_ra6e2_qfn48.py",
+    ".agents/skills/jlceda-check-bindings/SKILL.md",
+    "docs/progress/2026-12-27-M4.1-N1-QFN48-PAD-ORDER.json",
+    "docs/progress/2026-12-27-M4.1-N1-H2-DRAWING.json",
+    ".runtime/m41-placement-live/pcb-reader/probe-result.json",
+    ".runtime/m41-qfn-placement-python.log"
+  ]
+}

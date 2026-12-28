@@ -88,10 +88,12 @@ $LASTEXITCODE
 . .\scripts\project-env.ps1
 $result = python scripts/ra6e2_qfn48.py $pdf --sealed-run .runtime/m41-placement-live
 if ($LASTEXITCODE -ne 0) { throw '停止核对，保留原始输入和冲突' }
-$result | ConvertFrom-Json | Select-Object status, compared, host_order, template_order, common_revision, pin_pad_authority
+$result | ConvertFrom-Json | Select-Object status, compared, host_order, template_order, placement, common_revision, pin_pad_authority
 ```
 
 退出 2 包括异系列、输入摘要变化、位置或身份不符。禁止混用网表位置参数或替换摘要。退出 0 仍为 blocked。用 `drawing` 核对第 84 页图 A2.2 两个视图各 8 个端点号，按 `pads` 的编号、模板行和 PAD_NET 行回查原件。第 15 页图 1.5 转为 Y 轴向上后顺时针转 90° 对齐此样本。仅对本次顶层零度姿态，以工程 49 号为中心，按 0.50 mm 节距检查外围顺序。133 mil 是样本观测，0.05 mil 是半个读数网格，均不能用作生产公差。分开报告两个锚点、未编号的厂商裸露焊盘和工程 EP。不得据同网、同名、几何相近推断库映射或同版。
+
+`placement` 单独核对绝对中心位置。以 PCB2 第 1994 行的 U1 封装原点为参考，用模板焊盘坐标减原点再加来源器件锚点，逐项比较宿主 49 个焊盘。两轴分别显示锚点差和最大焊盘差。所有焊盘整体平移可保持相对顺序，但与来源锚点不符时会被拒绝。当前检查仅覆盖固定顶层零度封存。
 
 ## 订购型号与实例选择
 
