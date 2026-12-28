@@ -85,15 +85,22 @@ function assess(input: ObservationInput, observationOnly:boolean) {
   const logicalIds = unique(input.logical_ids, 'logical_ids');
   const p = input.projection;
   const selected = p.components.filter(c => c.selected);
-  const selectedIds = selected.map(c => c.primitive_id);
-  if (new Set(selectedIds).size !== selectedIds.length || selectedIds.length !== primitiveIds.length || selectedIds.some(id => !primitiveIds.includes(id)) || primitiveIds.some(id => !selectedIds.includes(id))) fail('selected primitive set differs from binding');
+  const selectedPrimitiveSet = new Set(primitiveIds);
+  const selectedIds = new Set(selected.map(c => c.primitive_id));
+  if (selectedIds.size !== selected.length || selectedIds.size !== selectedPrimitiveSet.size || selected.some(c => !selectedPrimitiveSet.has(c.primitive_id))) fail('selected primitive set differs from binding');
   if (p.coverage.selected_unresolved_primitive_count !== 0) fail('selected primitive has unresolved identity or pin coverage');
   const logical = selected.filter(c => c.identity_state === 'matched-identity' && c.pin_coverage === 'exact');
-  const observedLogical = logical.map(c => c.unique_id.value).filter((v): v is string => text(v));
-  const observedLogicalSet = new Set(observedLogical);
-  if (observedLogical.length !== logical.length || observedLogical.some(id => !logicalIds.includes(id)) || observedLogicalSet.size !== logicalIds.length || logicalIds.some(id => !observedLogicalSet.has(id))) fail('logical component set differs from binding');
-  if (selected.some(c => c.identity_state !== 'matched-identity' || c.pin_coverage !== 'exact')) fail('selected component is not exact');
   const selectedLogical = new Set(logicalIds);
+  const unitsByLogical = new Map<string, typeof logical>();
+  for (const unit of logical) {
+    const id = unit.unique_id.value;
+    if (!text(id) || !selectedLogical.has(id)) fail('logical component set differs from binding');
+    const units = unitsByLogical.get(id) ?? [];
+    units.push(unit);
+    unitsByLogical.set(id, units);
+  }
+  if (unitsByLogical.size !== selectedLogical.size) fail('logical component set differs from binding');
+  if (selected.some(c => c.identity_state !== 'matched-identity' || c.pin_coverage !== 'exact')) fail('selected component is not exact');
   if (p.components.some(c => !c.selected && text(c.unique_id.value) && selectedLogical.has(c.unique_id.value))) fail('partial logical component unit selection');
   const nets = p.nets.filter(n => n.endpoints.some(e => selectedLogical.has(e.component_id)));
   const internal = input.topology.internal_nets;
@@ -185,7 +192,6 @@ function assess(input: ObservationInput, observationOnly:boolean) {
   }
   for(const net of nets) for(const endpoint of net.endpoints) if(selectedLogical.has(endpoint.component_id) && !topologyByProjection.has(net) &&
     net.state!=='single-endpoint' && net.state!=='unknown-membership') fail('selected connected endpoint is omitted from topology classification');
-  const selectedPrimitiveSet = new Set(primitiveIds);
   const checkRows = (rows: ReadonlyArray<{primitive_id:string; revision?:string}>, label: string) => {
     const ids = rows.map(row => row.primitive_id);
     if (new Set(ids).size !== ids.length) fail(`${label} contains duplicate primitive rows`);
@@ -219,7 +225,7 @@ function assess(input: ObservationInput, observationOnly:boolean) {
   // Do not claim pin-to-locator identity verification from caller-provided fields alone.
   const pinLocatorGate = false;
   const footprintGate = footprintRows.every(row => row.state === 'verified-source' && row.revision === input.binding.source_revision &&
-    row.revision === input.source_locators.find(locator => locator.primitive_id === row.primitive_id)?.revision && text(row.footprint_id) && validFootprintLocator(row));
+    row.revision === locatorByPrimitive.get(row.primitive_id)?.revision && text(row.footprint_id) && validFootprintLocator(row));
   // Caller-provided inventory and its digest establish only internal consistency, not trusted project-wide completeness.
   // This contract has no independent trusted coverage-verifier receipt, so design-wide coverage stays blocked.
   const coverageGate = false;
@@ -302,8 +308,7 @@ function assess(input: ObservationInput, observationOnly:boolean) {
       coverage_state: coverageGate ? input.coverage_state : 'emitted-only' as const,
     },
     components: logicalIds.map(logicalId => {
-      const group = logical.filter(c => c.unique_id.value === logicalId);
-      if (!group.length) fail('logical component group is empty');
+      const group = unitsByLogical.get(logicalId)!;
       const c = group[0]!;
       return {
         logical_id: c.unique_id.value!, designator: c.designator.value, primitive_ids: group.map(x => x.primitive_id),

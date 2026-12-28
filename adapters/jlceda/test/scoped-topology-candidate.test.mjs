@@ -29,7 +29,71 @@ test('rejects projected selected endpoint classified as external',()=>{const x=b
 test('caller coverage flags alone cannot assert design-wide scope',()=>{const x=base();x.coverage_state='design-wide-verified';x.binding.design_wide_coverage='verified';const out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.coverage,'blocked');assert.equal(out.coverage.design_wide_coverage,'unverified');assert.equal(out.assessment.scope,'emitted-only');});
 test('coverage evidence digest and whole-project inventory are required',()=>{const x=base();x.coverage_state='design-wide-verified';x.binding.design_wide_coverage='verified';x.coverage_evidence={kind:'complete-project-inventory',project_uuid:project,source_revision:'rev-1',root_sha256:'1'.repeat(64),inventory_sha256:'2'.repeat(64),page_count:1,pages:[{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE'}],hierarchy_complete:true,netlist_scope:'all-project-documents',digest:'0'.repeat(64)};const out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.coverage,'blocked');assert.equal(out.assessment.scope,'emitted-only');});
 test('valid inventory coverage digest is necessary but selected scope remains review-gated',()=>{const x=base();x.coverage_state='design-wide-verified';x.binding.design_wide_coverage='verified';x.coverage_evidence={kind:'complete-project-inventory',project_uuid:project,source_revision:'rev-1',root_sha256:'1'.repeat(64),inventory_sha256:'2'.repeat(64),page_count:1,pages:[{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE'}],hierarchy_complete:true,netlist_scope:'all-project-documents'};const payload={...x.coverage_evidence};x.coverage_evidence.digest=createHash('sha256').update(canonical(payload)).digest('hex');const out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.coverage,'blocked');assert.equal(out.gate.state,'blocked');assert.equal(out.assessment.scope,'emitted-only');assert.equal(out.coverage.design_wide_coverage,'unverified');});
-test('verified footprint must bind exact source META claim namespace, object and revision',()=>{const x=base();for(const c of x.projection.components){c.footprint={value:'fp-'+c.primitive_id};c.device_footprint={value:'fp-'+c.primitive_id,source:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'device-'+c.primitive_id,document_type:'DEVICE',atom_id:'META',line:1,field:'/attributes/Footprint'}};}for(const row of x.footprint_mapping){row.state='verified-source';row.revision='rev-1';row.footprint_id='fp-'+row.primitive_id;row.namespace_id='device-'+row.primitive_id;row.source_object_id=row.footprint_id;row.source_locator={path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'device-'+row.primitive_id,document_type:'DEVICE',atom_id:'META',line:1,field:'/attributes/Footprint'};}let out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.footprint_mapping,'passed');x.footprint_mapping[0].namespace_id='wrong-namespace';out=deriveScopedTopologyCandidate(x);assert.equal(out.gate.footprint_mapping,'blocked');});
+test('verified footprint must bind exact source META claim namespace, object and revision',()=>{
+  const x=base();
+  for (const c of x.projection.components) {
+    const id=c.primitive_id;
+    c.footprint={value:'fp-'+id};
+    c.device_footprint={value:'fp-'+id,source:{path:'sch/P1.esch2',sha256:sourceSha,
+      document_uuid:'device-'+id,document_type:'DEVICE',atom_id:'META',line:1,field:'/attributes/Footprint'}};
+  }
+  for (const row of x.footprint_mapping) {
+    row.state='verified-source';
+    row.revision='rev-1';
+    row.footprint_id='fp-'+row.primitive_id;
+    row.namespace_id='device-'+row.primitive_id;
+    row.source_object_id=row.footprint_id;
+    row.source_locator={path:'sch/P1.esch2',sha256:sourceSha,document_uuid:row.namespace_id,
+      document_type:'DEVICE',atom_id:'META',line:1,field:'/attributes/Footprint'};
+  }
+  x.source_locators.reverse();
+  assert.equal(deriveScopedTopologyCandidate(x).gate.footprint_mapping,'passed');
+  for (const mutate of [
+    input=>input.footprint_mapping[0].namespace_id='wrong-namespace',
+    input=>delete input.footprint_mapping[0].source_locator,
+    input=>input.source_locators[1].revision='old-rev',
+  ]) {
+    const input=structuredClone(x);
+    mutate(input);
+    assert.equal(deriveScopedTopologyCandidate(input).gate.footprint_mapping,'blocked');
+  }
+  const missing=structuredClone(x);
+  missing.source_locators.pop();
+  const out=deriveScopedTopologyCandidate(missing);
+  assert.deepEqual(out.source_locators[0],{primitive_id:'a1',coverage:'unknown'});
+  assert.equal(out.gate.source_locator,'blocked');
+  assert.equal(out.gate.footprint_mapping,'blocked');
+  x.footprint_mapping.shift();
+  const withoutFootprint=deriveScopedTopologyCandidate(x);
+  assert.deepEqual(withoutFootprint.footprint_mapping[0],{primitive_id:'a1',state:'missing'});
+  assert.equal(withoutFootprint.gate.footprint_mapping,'blocked');
+});
+
+test('selection failures precede locator failures and keep the original rejection order',()=>{
+  const x=base();
+  const rejects=message=>assert.throws(()=>deriveScopedTopologyCandidate(x),
+    {message:'Topology candidate rejected: '+message});
+  const extra={primitive_id:'outside'};
+  x.source_locators.push(extra,extra);
+  x.footprint_mapping.push(x.footprint_mapping[0]);
+  x.projection.components.push({...component('u1','a2',[]),pin_coverage:'partial'});
+  x.logical_ids.push('outside');
+  x.projection.coverage.selected_unresolved_primitive_count=1;
+  rejects('selected primitive set differs from binding');
+  x.primitive_ids.push('a2');
+  rejects('selected primitive has unresolved identity or pin coverage');
+  x.projection.coverage.selected_unresolved_primitive_count=0;
+  rejects('logical component set differs from binding');
+  x.logical_ids.pop();
+  rejects('selected component is not exact');
+  x.projection.components.pop();
+  x.primitive_ids.pop();
+  rejects('source_locators contains duplicate primitive rows');
+  x.source_locators.pop();
+  rejects('source_locators contains extra primitive row');
+  x.source_locators.pop();
+  rejects('footprint_mapping contains duplicate primitive rows');
+});
 
 test('groups multiple selected primitives under one logical component',()=>{
   const x=base();
@@ -39,11 +103,21 @@ test('groups multiple selected primitives under one logical component',()=>{
     x.source_locators.push({primitive_id:primitive,revision:'rev-1',coverage:'exact',locator:{path:'sch/P1.esch2',sha256:sourceSha,document_uuid:'page',document_type:'SCH_PAGE',atom_id:primitive,line}});
     x.footprint_mapping.push({primitive_id:primitive,revision:'rev-1',state:'matching-declaration-only',footprint_id:'fp-'+primitive});
   }
+  x.logical_ids.reverse();
+  x.primitive_ids.reverse();
   const out=deriveScopedTopologyCandidate(x);
   assert.equal(out.state,'candidate');
   assert.equal(out.coverage.selected_primitive_count,5);
   assert.equal(out.coverage.selected_logical_count,2);
-  assert.deepEqual(out.components.find(c=>c.logical_id==='u1').primitive_ids,['a1','a2','a3','a4']);
+  assert.deepEqual(out.components.map(c=>[c.logical_id,c.primitive_ids]),[
+    ['h2',['b1']], ['u1',['a1','a2','a3','a4']],
+  ]);
+  assert.deepEqual(out.source_locators.map(row=>row.primitive_id),x.primitive_ids);
+  assert.deepEqual(out.footprint_mapping.map(row=>row.primitive_id),x.primitive_ids);
+  const u=out.components[1];
+  assert.deepEqual(u.units.map(unit=>unit.primitive_id),u.primitive_ids);
+  assert.deepEqual(u.pins.map(pin=>pin.primitive_id),u.primitive_ids.flatMap(id=>[id,id]));
+  assert.equal(u.source.atom_id,'a1');
 });
 
 test('rejects a selected primitive whose logical identity is outside the binding',()=>{
