@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-H610-PAD-DIAGNOSTIC",
+  "title": "让 H610 大板可重复回读原始焊盘声明",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1 / A1.3 与 A1.4，只读 PCB 来源分析。实现基线 b14b9312e5a329fe6299be02706eb8e6c15c975d。样本为已固定的官方 H610 工程副本，工件 digest 及上游来源见源审计。无宿主调用、目标工程读取或设计写入。",
+  "work_completed": [
+    "新增 source-project-cli 的 pcb-pad-declarations 入口，要求显式提供唯一归板 PCB 的工程相对路径和已知 SHA-256。两次读取全目录，拒绝源字节变化、项目根内输出和覆盖旧结果。",
+    "明确指定的 PCB 可按同一严格记录解析器读取至 40 MiB、250000 条非空记录。按偏移读行，避免按全部换行先扩展字符串数组。原 16 MiB、100000 条常规限制继续适用。",
+    "复用归板和来源对应关系的现有实现，输出每条声明、实例、直接 Footprint 和模板 PAD 定位，区分确切、缺直接封装、缺局部 PAD、未知编号和编号冲突。报告类型独立于项目绑定。",
+    "EDA 子代理实现有界解析范围和身份反例。QA 子代理核对真实 CLI 入口的成功、拒绝、不可覆盖与原件不变。"
+  ],
+  "problems": [
+    "既有 H610 原件 36054770 字节、116682 条非空记录，普通工程解析拒绝。既有大板诊断只核对 PCB 身份及完整来源范围，手工审计不可从标准工程 CLI 重算逐条焊盘定位。"
+  ],
+  "solutions": [
+    "把大 PCB 作为显式且有摘要的只读入口。主板归属、PCB 类型、UUID、META 和资源上限都参与检查，超限或冲突不生成报告。",
+    "复用原匹配语义和展开上限，每个精确模板引用都可回查原始记录。保持已命名和空网的原文，缺直接 Footprint 不回填。",
+    "PWAY 清理 175 个 JS/CJS 编译文件、4 个分发副本、5 个 npm 调试日志、2 份 H610 复算报告和 96 个临时缓存，共 282 个文件、7 个空目录、19107992 字节。保留两份测试日志、固定原件与历史证据。"
+  ],
+  "validation": [
+    "真实 H610 38 文件，PCB SHA-256 176aa4d6f7b84aac623b2735dcd61404f0028f4986656bde767536b030eb47c8。CLI 观察 1060 个实例、6529 条 PAD_NET，其中 5709 具名、820 空值。5052 条精确模板引用，1477 条未知封装，其他三类均为零。",
+    "逐条从原始源行核对 6529 条 PAD_NET 的记录类型、图元 ID、所有者和原始网值，精确组另核对局部 PAD ID、编号和声明封装。两个报告完全相同，7765640 字节，SHA-256 f915e094c6939a79a28215fdc7ddc87c6b6e9de81807ead3a2b47d34205aad84。",
+    "RA6E2 固定 N2 回放仍为 194193 字节、SHA-256 96aa9420b93d5ea1b6172e3d553a04fcbcf2f756842d6b649b5c52bd38ae6539，candidate=null。",
+    "TypeScript 全量 1771 项通过，0 失败、0 跳过。日志 SHA-256 f0aeb432e781363fd04b33b0b41c84e2eea505af6bfd85617b012d809ce28e7a。",
+    "Python 全量 882 项，879 项通过、0 失败、3 跳过。两项缺符号链接权限，一项缺 ngspice47。日志 SHA-256 610e9a7598247cff8acfadcf138279628b884e40104b678e4fccbc8bec33100a。"
+  ],
+  "remaining_limits": [
+    "模板是文件内来源声明。全设计电气覆盖、真实同次保存 ENET、实际实例几何、物理 pin-to-pad、DRC 和迁移均未验证。诊断不升级 A1。",
+    "未启动 EDA。当前会话无法打开浏览器运行本项目扩展，LIMENGPC 未实测或清理。整套软件 99% 减码和 1000 倍提速未测得。"
+  ],
+  "research_basis": [
+    "E06 用固定原件和逐行回读核对来源与声明。借鉴 DocEDA 的多层证据表示。新增 CLI 为工程实现，未复现论文模型或电气准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/source-correspondence-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project-cli.ts",
+    "adapters/jlceda/src/source-pcb-pad-diagnostic.ts",
+    "adapters/jlceda/test/source-project.test.mjs",
+    "adapters/jlceda/test/source-snapshot.test.mjs",
+    "docs/progress/2026-12-28-M4.1-N1-H610-PAD-SOURCE-AUDIT.json",
+    ".runtime/m41-pcb-pad-ts.log",
+    ".runtime/m41-pcb-pad-python.log"
+  ],
+  "next_goals": [
+    "继续取得原生工程的独立同次保存回执和逐页覆盖清单。对适用的单板测试项目，另从宿主读取 PCB 与 IPC-D-356A 并核对覆盖范围。",
+    "利用专业版在线 getProjectFile 的候选归档接口核对同窗口成员与 ENET。保留未获证实的保存修订和浏览器实测状态。"
+  ]
+}

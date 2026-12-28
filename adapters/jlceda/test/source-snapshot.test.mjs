@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { observeSource } from '../build/source-snapshot.js';
+import { DIAGNOSTIC_PCB_MAX_BYTES, observeDiagnosticPcbSource, observeSource } from '../build/source-snapshot.js';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -104,6 +105,52 @@ test('keeps BOM handling at file start and rejects ambiguous standalone payloads
 test('rejects orphan and malformed PAD_NET source claims',()=>{
   for(const id of [JSON.stringify(['PAD_NET','missing','1','']),JSON.stringify(['PAD_NET','c',1,'']),'bad'])
     assert.throws(()=>observe(head()+row('COMPONENT','c',{})+row('PAD_NET',id,{padNet:'VDD'})));
+});
+
+const diagnosticMeta={title:'PCB',board:'Pinned board',parent:''};
+const diagnosticBoard=head()+row('META','META',diagnosticMeta);
+const pinDiagnostic=(bytes,overrides={})=>observeDiagnosticPcbSource(bytes,{
+  ...diagnosticMeta,uuid:'board',sha256:createHash('sha256').update(bytes).digest('hex'),...overrides,
+});
+
+test('diagnostic PCB requires exact identity and preserves the strict observation shape',()=>{
+  const source=Buffer.from(head('SYMBOL','sym')+head('FOOTPRINT','fp')+head('DEVICE','device')+
+    head('FONT','font')+diagnosticBoard+row('COMPONENT','c',{})+
+    row('PAD_NET',JSON.stringify(['PAD_NET','c','01','ep']),{padNet:'',padLen:null}));
+  assert.deepEqual(pinDiagnostic(source),observeSource(source));
+  for(const mismatch of [{uuid:'other'},{title:'pcb'},{board:'pinned board'},{parent:'wrong'}]) {
+    assert.throws(()=>pinDiagnostic(source,mismatch),/Diagnostic PCB (DOCHEAD|META) mismatch/);
+  }
+  for(const invalid of [head('FONT','font'),diagnosticBoard+head('PCB','other'),head()]) {
+    assert.throws(()=>pinDiagnostic(Buffer.from(invalid)),/Diagnostic PCB (DOCHEAD|META) mismatch/);
+  }
+  assert.throws(()=>pinDiagnostic(Buffer.from(head('SCH_PAGE','page')+diagnosticBoard)),/Unexpected document/);
+  assert.throws(()=>pinDiagnostic(Buffer.from(diagnosticBoard+row('META','second-meta',diagnosticMeta))),/META mismatch/);
+  assert.throws(()=>pinDiagnostic(Buffer.from(head()+row('META','META',undefined))),/META mismatch/);
+});
+
+test('diagnostic PCB rejects a missing or stale digest before strict row parsing',()=>{
+  const invalid=Buffer.from([0xff]);
+  assert.throws(()=>pinDiagnostic(invalid,{sha256:undefined}),/requires a SHA-256 digest/);
+  assert.throws(()=>pinDiagnostic(invalid,{sha256:'0'.repeat(64)}),/digest mismatch/);
+  assert.throws(()=>pinDiagnostic(invalid),/encoded data/);
+  for(const [tail,error] of [
+    [row('LINE','dup',{})+row('LINE','dup',{}),/Repeated atom ID/],
+    [row('DELETE_DOC','control',{}),/Unsupported history/],
+    [row('PAD_NET',JSON.stringify(['PAD_NET','missing','1','ep']),{padNet:'VDD'}),/Invalid\/orphan PAD_NET/],
+  ]) {
+    assert.throws(()=>pinDiagnostic(Buffer.from(diagnosticBoard+tail)),error);
+  }
+});
+
+test('diagnostic PCB has a separate bounded size profile',()=>{
+  const bytes=Buffer.alloc(16*1024*1024+1,0x20);
+  bytes.write(diagnosticBoard);
+  assert.throws(()=>observeSource(bytes),/1\.\.16 MiB/);
+  assert.equal(pinDiagnostic(bytes).source.bytes,bytes.length);
+  assert.throws(()=>observeDiagnosticPcbSource(Buffer.alloc(DIAGNOSTIC_PCB_MAX_BYTES+1),{
+    ...diagnosticMeta,uuid:'board',sha256:'0'.repeat(64),
+  }),/1\.\.40 MiB/);
 });
 
 test('actual CLI reads bounded file, rejects overwrite, C paths and source-folder outputs',async t=>{

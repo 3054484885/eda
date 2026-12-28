@@ -20,24 +20,31 @@ function key(id: string): string {
 
 export function observeSource(bytes: Buffer) {
   if (bytes.length === 0 || bytes.length > 16*1024*1024) throw new Error('Source must be 1..16 MiB');
+  return parseSource(bytes,100000);
+}
+
+function parseSource(bytes:Buffer,maxRecords:number,digest?:string) {
   const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes).replace(/^\uFEFF/,'');
   const documents: SourceDocument[] = [], identities = new Set<string>();
   let current: SourceDocument | undefined, ids = new Set<string>(), records = 0;
-  const rows=text.split('\n');
-  for (const [index, raw] of rows.entries()) {
-    const line = raw.endsWith('\r') ? raw.slice(0,-1) : raw;
+  let offset=0, lineNumber=0;
+  while(offset<text.length) {
+    const start=offset, lf=text.indexOf('\n',start), end=lf<0?text.length:lf;
+    offset=lf<0?end:end+1;
+    lineNumber++;
+    const line=text.slice(start,end-(text[end-1]==='\r'?1:0));
     if (line.trim() === '') continue;
-    if (++records > 100000) throw new Error('Source exceeds 100000 records');
+    if (++records > maxRecords) throw new Error(`Source exceeds ${maxRecords} records`);
     const separator=line.indexOf('||');
-    if (separator < 0) throw new Error('Missing shell separator at line '+(index+1));
+    if (separator < 0) throw new Error('Missing shell separator at line '+lineNumber);
     // The separator's second pipe is not the row trailer. A final tombstone
     // may end at that separator, but interior records still need a trailer.
     const hasTrailer=line.length>separator+2 && line.endsWith('|');
-    if (!hasTrailer && index!==rows.length-1) throw new Error('Missing row terminator at line '+(index+1));
+    if (!hasTrailer && lf!==-1) throw new Error('Missing row terminator at line '+lineNumber);
     const shell=parseStrictJson(line.slice(0,separator)), payload=line.slice(separator+2,hasTrailer?-1:undefined);
     if (!object(shell) || !nonempty(shell.type)) throw new Error('Invalid row shell');
     if (Object.keys(shell).some(k => !['type','id','ticket','client','firstTicket'].includes(k))) {
-      throw new Error('Unsupported shell state (including pend/revoke) at line '+(index+1));
+      throw new Error('Unsupported shell state (including pend/revoke) at line '+lineNumber);
     }
     if (Object.hasOwn(shell,'client') && !nonempty(shell.client)) throw new Error('Invalid shell client');
     if (Object.hasOwn(shell,'ticket') && (!Number.isSafeInteger(shell.ticket) || (shell.ticket as number)<0)) throw new Error('Invalid ticket');
@@ -50,18 +57,18 @@ export function observeSource(bytes: Buffer) {
       // UUID repetition is ambiguous even across different document types.
       if (identities.has(header.uuid)) throw new Error('Repeated document UUID; log replay unsupported');
       identities.add(header.uuid);
-      current={doc_type:header.docType,uuid:header.uuid,header,shell,start_line:index+1,atoms:[]};
+      current={doc_type:header.docType,uuid:header.uuid,header,shell,start_line:lineNumber,atoms:[]};
       documents.push(current); ids=new Set<string>();
       continue;
     }
     if (!current || !nonempty(shell.id) || !Number.isSafeInteger(shell.ticket)) throw new Error('Atom requires document, ID and ticket');
     const normalized=key(shell.id);
-    if (ids.has(normalized)) throw new Error('Repeated atom ID; log replay unsupported at line '+(index+1));
+    if (ids.has(normalized)) throw new Error('Repeated atom ID; log replay unsupported at line '+lineNumber);
     ids.add(normalized);
     const data=payload==='' ? null : parseStrictJson(payload);
     if (data!==null && !object(data)) throw new Error('Atom payload must be object or empty tombstone');
     if (payload!=='' && data===null) throw new Error('JSON null is not an empty tombstone');
-    current.atoms.push({line:index+1,type:shell.type,id:shell.id,ticket:shell.ticket as number,shell,deleted:payload==='',data});
+    current.atoms.push({line:lineNumber,type:shell.type,id:shell.id,ticket:shell.ticket as number,shell,deleted:payload==='',data});
   }
   if (documents.length===0) throw new Error('No documents');
   const librariesByUuid=new Map(documents.map(d=>[d.uuid,d]));
@@ -106,7 +113,7 @@ export function observeSource(bytes: Buffer) {
       nets:active.filter(a=>a.type==='NET'),polygons:active.filter(a=>a.type==='POLY')};
   });
   return {schema_version:1,kind:'jlceda-source-snapshot-observation',
-    source:{bytes:bytes.length,sha256:sha(bytes)},documents,views,
+    source:{bytes:bytes.length,sha256:digest??sha(bytes)},documents,views,
     summary:{state:'observed-supported-subset',documents:documents.length,records,
       tombstones:documents.reduce((n,d)=>n+d.atoms.filter(a=>a.deleted).length,0),
       host_verification:'not-run',electrical_verification:'not-run',connectivity:'not-inferred'},
@@ -120,6 +127,8 @@ export function observeSource(bytes: Buffer) {
 
 /** Byte cap used only by the explicitly separate same-board diagnostic. */
 export const DIAGNOSTIC_PCB_MAX_BYTES=40*1024*1024;
+const DIAGNOSTIC_PCB_MAX_RECORDS=250000;
+const diagnosticEmbeddedTypes=new Set(['SYMBOL','FOOTPRINT','DEVICE','FONT']);
 
 export interface DiagnosticPcbBinding {
   uuid:string;
@@ -129,17 +138,43 @@ export interface DiagnosticPcbBinding {
   sha256?:string;
 }
 
-/** Bind the sole PCB identity to caller-selected manifest fields. Opaque PCB
- * atoms are not interpreted, and this result is not a source observation. */
-export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPcbBinding) {
+function diagnosticPcbDigest(bytes:Buffer,expected:DiagnosticPcbBinding):string {
   if(bytes.length===0||bytes.length>DIAGNOSTIC_PCB_MAX_BYTES) throw new Error('Diagnostic PCB must be 1..40 MiB');
   if(!nonempty(expected.uuid)||!nonempty(expected.title)||!nonempty(expected.board)||typeof expected.parent!=='string') {
     throw new Error('Invalid diagnostic PCB manifest identity');
   }
   const digest=sha(bytes);
   if(expected.sha256!==undefined&&digest!==expected.sha256) throw new Error('Diagnostic PCB digest mismatch');
+  return digest;
+}
+
+/** Observe strict source rows only for a pinned, manifest-bound diagnostic PCB. */
+export function observeDiagnosticPcbSource(bytes:Buffer,expected:DiagnosticPcbBinding&{sha256:string}):ReturnType<typeof observeSource> {
+  if(typeof expected.sha256!=='string'||!/^[a-f0-9]{64}$/.test(expected.sha256)) throw new Error('Diagnostic PCB requires a SHA-256 digest');
+  const digest=diagnosticPcbDigest(bytes,expected);
+  const observation=parseSource(bytes,DIAGNOSTIC_PCB_MAX_RECORDS,digest);
+  const boards=observation.documents.filter(document=>document.doc_type==='PCB');
+  const board=boards[0];
+  if(boards.length!==1||!board||board.uuid!==expected.uuid) throw new Error('Diagnostic PCB DOCHEAD mismatch');
+  for(const document of observation.documents) {
+    if(document.doc_type!=='PCB'&&!diagnosticEmbeddedTypes.has(document.doc_type)) {
+      throw new Error('Unexpected document in diagnostic PCB: '+document.doc_type);
+    }
+  }
+  const meta=board.atoms.filter(atom=>atom.type==='META'||atom.id==='META');
+  const declaration=meta[0];
+  if(meta.length!==1||declaration?.type!=='META'||declaration.id!=='META'||!declaration.data||
+    declaration.data.title!==expected.title||declaration.data.board!==expected.board||declaration.data.parent!==expected.parent) {
+    throw new Error('Diagnostic PCB META mismatch');
+  }
+  return observation;
+}
+
+/** Bind the sole PCB identity to caller-selected manifest fields. Opaque PCB
+ * atoms are not interpreted, and this result is not a source observation. */
+export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPcbBinding) {
+  const digest=diagnosticPcbDigest(bytes,expected);
   const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'');
-  const embedded=new Set(['SYMBOL','FOOTPRINT','DEVICE','FONT']);
   const seen=new Set<string>();
   const allowedShell=['type','id','ticket','client','firstTicket'];
   const unsupportedShell=['EDIT_HEAD','DELETE_DOC','X_NET_GROUP','XNET_GROUP'];
@@ -151,7 +186,7 @@ export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPc
     ++line;
     const row=text.slice(start,end-(text[end-1]==='\r'?1:0));
     if(row.trim()==='') continue;
-    if(++records>250000) throw new Error('Diagnostic PCB exceeds 250000 records');
+    if(++records>DIAGNOSTIC_PCB_MAX_RECORDS) throw new Error('Diagnostic PCB exceeds 250000 records');
     const separator=row.indexOf('||');
     if(separator<1||separator>4096) throw new Error('Invalid diagnostic PCB row envelope at line '+line);
     const trailer=row.length>separator+2&&row.endsWith('|');
@@ -180,7 +215,7 @@ export function observeDiagnosticPcbIdentity(bytes:Buffer, expected:DiagnosticPc
       if(pcb) {
         if(headLine||body.uuid!==expected.uuid) throw new Error('Diagnostic PCB DOCHEAD mismatch');
         headLine=line;
-      } else if(!embedded.has(body.docType)) throw new Error('Unexpected document in diagnostic PCB: '+body.docType);
+      } else if(!diagnosticEmbeddedTypes.has(body.docType)) throw new Error('Unexpected document in diagnostic PCB: '+body.docType);
       continue;
     }
     if(metaLine||shell.type!=='META'||shell.id!=='META'||body.title!==expected.title||

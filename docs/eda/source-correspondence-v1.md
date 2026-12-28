@@ -16,6 +16,20 @@ node adapters/jlceda/build/source-project-cli.js --manifest D:/project/design.ep
 
 沿用工程CLI完整库存、两次字节对比、D盘边界、符号链接拒绝及输出独占创建。报告只接受进程内observeProject结果，不把任意外部报告当可信观测输入。报告包含原工程观察，可包含私有设计信息，默认仅保留本地。
 
+## 单板焊盘声明诊断
+
+持有清单明确归板的唯一 PCB、完整工程目录及该 PCB 的已知 SHA-256 时，可单独读取 PCB 的模板焊盘与 `PAD_NET`。先按上节加载环境和构建。输出目录须已存在且位于工程外，输出文件须不存在。
+
+```powershell
+node adapters/jlceda/build/source-project-cli.js --manifest D:/project/design.eprj3 `
+  --output D:/reports/pcb-pads.json --analysis pcb-pad-declarations `
+  --pcb-path pcb/Board.epcb2 --pcb-sha256 <已知小写SHA256>
+```
+
+将示例中的路径与摘要替换为实际值。该入口只为明确指定的一个 PCB 支持 40 MiB 和 250,000 条非空记录。普通解析仍使用 16 MiB 和 100,000 条记录。两次读取发现文件或成员变化时停止。
+
+查看 `summary.states`，再沿实例、原始声明与模板 `line` 回查。精确引用只说明原始封装的局部焊盘 ID 与字符串编号相符。缺少直接封装时保持 `unknown-footprint`。报告保留空网声明，物理映射和同次保存的网表仍须独立核对。完整输出可能包含网名，仅留在获准的机器。只查 H610 结果时，在 GitHub 搜索 `M4.1-N1-H610-PAD-DIAGNOSTIC`，无需保留或下载完整报告。
+
 ## 数据规则
 
 - 实例身份提取ATTR及内嵌attrs两个来源；没有证据支持优先级，重复主张即歧义，即使字符串相同也不自动归并。missing/null/空串/非字符串保留原值，不能充当身份。

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { observeProject,safeSegment } from '../build/source-project.js';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir,mkdtemp,readFile,writeFile,realpath,rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,dirname,basename } from 'node:path';
@@ -89,7 +90,7 @@ test('actual project CLI checks full folder, refuses overwrite and project-local
   for(const [p,b] of fixture().files) {const target=join(project,p);await mkdir(dirname(target),{recursive:true});await writeFile(target,b);}
   const manifest=join(project,'design.eprj3'),output=join(reports,'result.json');
   const cli=fileURLToPath(new URL('../build/source-project-cli.js',import.meta.url));
-  const run=(a,b)=>spawnSync(process.execPath,[cli,'--manifest',a,'--output',b],{encoding:'utf8',windowsHide:true});
+  const run=(a,b,...options)=>spawnSync(process.execPath,[cli,'--manifest',a,'--output',b,...options],{encoding:'utf8',windowsHide:true});
   assert.equal(run(manifest,output).status,0);
   const frozen=await readFile(output,'utf8');assert.equal(JSON.parse(frozen).summary.bound_documents,4);
   const analysis=join(reports,'correspondence.json');
@@ -98,6 +99,60 @@ test('actual project CLI checks full folder, refuses overwrite and project-local
   assert.equal(run(manifest,output).status,1);assert.equal(await readFile(output,'utf8'),frozen);
   assert.equal(run(manifest,join(project,'bad.json')).status,1);
   assert.equal(run('C:/not-read',join(reports,'bad.json')).status,1);
+  await t.test('PCB pad diagnostics retain explicit source locations and reject unpinned requests',async()=>{
+    const pcbPath='pcb/Board.epcb2';
+    const boardFile=join(project,pcbPath);
+    const board=Buffer.concat([
+      source('FOOTPRINT','footprint',row('PAD','template-pad',{num:'01'})),
+      source('PCB','c',[
+        row('META','META',{board:'b',parent:'',title:'Board'}),
+        row('COMPONENT','known',{}),
+        row('ATTR','designator-known',{parentId:'known',key:'Designator',value:'R1'}),
+        row('ATTR','footprint-known',{parentId:'known',key:'Footprint',value:'footprint'}),
+        row('COMPONENT','unknown',{}),
+        row('ATTR','designator-unknown',{parentId:'unknown',key:'Designator',value:'R2'}),
+        row('PAD_NET',JSON.stringify(['PAD_NET','known','01','template-pad']),{padNet:'VDD'}),
+        row('PAD_NET',JSON.stringify(['PAD_NET','unknown','01','template-pad']),{padNet:''}),
+      ].join('')),
+    ]);
+    await writeFile(boardFile,board);
+    const digest=createHash('sha256').update(board).digest('hex');
+    const options=['--analysis','pcb-pad-declarations','--pcb-path',pcbPath,'--pcb-sha256',digest];
+    const output=join(reports,'pads.json'),missing=join(reports,'invalid-pads.json');
+    const result=run(manifest,output,...options);
+    assert.equal(result.status,0,result.stderr);
+    const saved=await readFile(output,'utf8');
+    const report=JSON.parse(saved);
+    assert.equal(report.kind,'jlceda-pcb-pad-declarations-diagnostic');
+    assert.deepEqual(report.pcb,{path:pcbPath,uuid:'c',board:'b',title:'Board',
+      source:{bytes:board.length,sha256:digest},head_line:3,meta_line:4});
+    assert.deepEqual(report.summary,{files:6,records:11,components:2,declarations:2,named:1,empty:1,
+      states:{'exact-template-reference':1,'unknown-footprint':1,'local-pad-not-found':0,
+        'unknown-pad-number':0,'pad-number-conflict':0},scope:'file-local-declarations'});
+    const [known,unknown]=report.instances;
+    assert.deepEqual([known.instance.line,known.designator.value,unknown.instance.line,unknown.designator.value],[5,'R1',8,'R2']);
+    const [named]=known.declarations,[empty]=unknown.declarations;
+    assert.deepEqual([named.state,named.assignment,named.pad_number,named.net_name],['exact-template-reference','named-declaration','01','VDD']);
+    assert.deepEqual(named.source,{path:pcbPath,sha256:digest,document_uuid:'c',document_type:'PCB',line:10,
+      atom_id:JSON.stringify(['PAD_NET','known','01','template-pad']),field:'/padNet'});
+    assert.deepEqual(named.template_pad,{path:pcbPath,sha256:digest,document_uuid:'footprint',document_type:'FOOTPRINT',
+      line:2,atom_id:'template-pad'});
+    assert.deepEqual([empty.state,empty.assignment,empty.pad_number,empty.net_name,empty.source.line,empty.template_pad],
+      ['unknown-footprint','empty-declaration','01','',11,null]);
+    for(const [rejected,error] of [
+      [[...options.slice(0,-1),'0'.repeat(64)],/Missing or mismatched pinned PCB bytes/],
+      [options.slice(0,-2),/PCB path and digest required/],
+      [options.slice(2),/PCB path and digest required/],
+    ]){
+      const refuse=run(manifest,missing,...rejected);
+      assert.equal(refuse.status,1,refuse.stderr);
+      assert.match(refuse.stderr,error);
+      await assert.rejects(readFile(missing),{code:'ENOENT'});
+    }
+    assert.equal(run(manifest,output,...options).status,1);
+    assert.equal(await readFile(output,'utf8'),saved);
+    assert.deepEqual(await readFile(boardFile),board);
+  });
   await writeFile(join(project,'pcb/Board.epcb2'),source('PCB','wrong'));
   assert.equal(run(manifest,join(reports,'mismatch.json')).status,1);
 });
