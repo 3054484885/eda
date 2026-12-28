@@ -6,30 +6,19 @@ from collections import defaultdict
 from decimal import Decimal
 from hashlib import sha256
 import json
-import re
 import sys
 from pathlib import Path
 
 from bounded_io import limited_bytes
 from epro2_source import (
     MAX_BROWSER_CAPTURE, _artifact_digest, _require_shape,
-    d_path, decode_browser_artifact, strict_metadata_json,
+    d_path, decode_browser_artifact, strict_metadata_json, valid_browser_field as _field, valid_browser_id as _id,
 )
 from ipc356_source import parse_ipc356
 
 MAX_IPC_BYTES = 512 * 1024
 MAX_PAD_ROWS = 4096
 MAX_REPORTED_LOCATORS = 12
-
-
-def _id(value):
-    return isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', value) is not None
-
-
-def _field(value, allow_empty=False):
-    return (isinstance(value, str) and len(value.encode('utf-16-le')) <= 256
-            and (allow_empty or bool(value.strip()))
-            and not re.search(r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]', value))
 
 
 def _pad_index(rows):

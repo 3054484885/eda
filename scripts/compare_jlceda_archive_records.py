@@ -195,9 +195,12 @@ def record_key(record):
 
 
 def unsupported(record):
-    shell = record['shell']
     if record['payload'] is TOMBSTONE:
         return 'tombstone-replay-not-supported'
+    return unsupported_shell(record['shell'])
+
+
+def unsupported_shell(shell):
     if shell['type'] in CONTROL_TYPES or any(key in shell for key in ('pend', 'revoke', 'history')):
         return 'history-control-replay-not-supported'
     if set(shell) - {'type', 'id', 'ticket', 'client', 'firstTicket'}:

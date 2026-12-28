@@ -23,7 +23,17 @@ python scripts/epro2_source.py --browser-capture D:/private/archive-capture.json
 
 CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP 成员字节，并查看两份 EPRU 是否各有唯一的原理图页头与当前页 ID 匹配。退出码 0 表示候选核对完成。成员增删或变化、图页缺失或歧义返回 3。输入损坏或与回执不符返回 1。输出只含计数、状态和摘要。修改时间、双采样及成员一致都只能记录本次观察。保存修订和 ENET 全页覆盖保留未验证。
 
-若两份归档成员相符且当前页唯一，`page_uid_observation` 对 ENET 2.0.0 的器件键做直接 UID 普查。归档按 SCH_PAGE 顺序列出页面，`active` 标活动页。对于每页，分列组件总数、未见直接 UID、直接 UID 冲突及仅归档有的键。一个 UID 多单元同页时按一个键计；跨页重复或一个组件上多条可疑 UID 时归入 `ambiguous`。只在另一页命中归入 `other_page`，没在普通页找到归入 `not_located`。该普查仅检查 UID 键，保留仿真、层次、隐藏网和导出端点范围未知。只有 `state=exact-uid-key-census` 才有这些统计。遇到不支持的 ENET 版本、异常的键声明或重复页头时查看 `page_uid_observation.state`，归档字节核对的退出码仍按上一段判读。
+若两份归档成员相符且当前页唯一，`page_uid_observation` 对 ENET 2.0.0 的器件键做直接 UID 普查。归档按 SCH_PAGE 顺序列出页面，`active` 标活动页。对于每页，分列组件总数、未见直接 UID、直接 UID 冲突及仅归档有的键。一个 UID 多单元同页时按一个键计。跨页重复、一个组件上多条可疑 UID 或 UID 属性的父图元无法定位时归入 `ambiguous`。只在另一页命中归入 `other_page`，没在普通页找到归入 `not_located`。该普查仅检查 UID 键，保留仿真、层次、隐藏网和导出端点范围未知。
+
+只有 `page_uid_observation.state=exact-uid-key-census` 才有上述统计。普通图页 UUID 被另一种文档复用、页内图元 ID 重复（含同 ID 删除记录及等价数组 ID）、不支持的控制记录、无效载荷或导出 UID 格式无效时，CLI 给出相应的普查状态。发现 COMPONENT 载荷内嵌 UID 时停止普查，保留内嵌与 ATTR 的来源区别。唯一 ID 的独立空载荷记录不计作活动图元。归档字节核对的退出码仍按上一段判读。
+
+异机仅复算归档回执时，从同一提交取以下文件，在 D 盘保留 `scripts/` 层级并执行上面的命令。Python 使用标准库。
+
+- [project-env.ps1](../../../scripts/project-env.ps1)
+- [epro2_source.py](../../../scripts/epro2_source.py)
+- [bounded_io.py](../../../scripts/bounded_io.py)
+- [audit_jlceda_archive_body.py](../../../scripts/audit_jlceda_archive_body.py)
+- [compare_jlceda_archive_records.py](../../../scripts/compare_jlceda_archive_records.py)
 
 ## 核对 IPC-D-356A 与 PCB 焊盘
 

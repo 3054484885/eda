@@ -271,6 +271,61 @@ class Epro2SourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ENET project identity'):
             tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, project='other')).encode())
 
+    def test_browser_uid_census_refuses_ambiguous_native_record_identity(self):
+        def row(kind, atom, payload):
+            shell = json.dumps(dict(type=kind, id=atom))
+            body = '' if payload is None else json.dumps(payload)
+            return f'{shell}||{body}|\n'.encode()
+
+        part = row('COMPONENT', 'a', {})
+        attr = row('ATTR', 'uid-attr', {'parentId': 'a', 'key': 'Unique ID', 'value': 'part'})
+        cases = {
+            'different type with component ID': (part + attr + row('WIRE', 'a', {}), 'ambiguous-archive-record'),
+            'component tombstone with live record': (part + attr + row('COMPONENT', 'a', None),
+                                                     'ambiguous-archive-record'),
+            'attribute tombstone with live record': (part + attr + row('ATTR', 'uid-attr', None),
+                                                     'ambiguous-archive-record'),
+            'duplicate equivalent array IDs': (part + attr + row('WIRE', '[0, true]', {})
+                                               + row('WIRE', '[0,true]', {}), 'ambiguous-archive-record'),
+            'invalid component payload': (row('COMPONENT', 'a', []) + attr, 'unsupported-archive-record'),
+            'document control row': (part + attr + row('DELETE_DOC', 'delete', None),
+                                     'unsupported-archive-record'),
+            'cross-type document UUID': (part + attr + PAGE.replace(b'SCH_PAGE', b'PCB'),
+                                         'ambiguous-archive-page'),
+            'blank secondary page UUID': (part + attr + PAGE.replace(b'page-1', b' '),
+                                          'unsupported-archive-record'),
+            'embedded UID alongside direct claim': (row('COMPONENT', 'a', {'attrs': {'Unique ID': 'other'}}) + attr,
+                                                    'unsupported-archive-record'),
+            'blank component ID': (row('COMPONENT', ' ', {}), 'unsupported-archive-record'),
+            'blank UID attribute ID': (part + row('ATTR', ' ', {'parentId': 'a', 'key': 'Unique ID', 'value': 'part'}),
+                                       'unsupported-archive-record'),
+        }
+        enet = dict(version='2.0.0', projectId='project-1', components={'part': {'props': {}}})
+        for label, (records, expected) in cases.items():
+            with self.subTest(label=label):
+                raw = archive(source=PAGE + records)
+                report = tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, enet_data=enet)).encode())
+                self.assertEqual(report['state'], 'candidate-checked')
+                self.assertEqual(report['page_uid_observation'], {'state': expected})
+
+        raw = archive(source=PAGE + part + attr + row('COMPONENT', 'deleted-component', None))
+        report = tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, enet_data=enet)).encode())
+        self.assertEqual(report['page_uid_observation']['export_keys']['active_page'], 1)
+        self.assertEqual(report['page_uid_observation']['pages'][0]['components'], 1)
+
+        orphan = row('ATTR', 'unbound', {'parentId': 7, 'key': 'Unique ID', 'value': 'part'})
+        raw = archive(source=PAGE + orphan + PAGE.replace(b'page-1', b'page-2') + part + attr)
+        report = tool.inspect_browser_capture(json.dumps(browser_capture(raw, raw, enet_data=enet)).encode())
+        self.assertEqual(report['page_uid_observation']['export_keys'],
+                         {'active_page': 0, 'other_page': 0, 'ambiguous': 1, 'not_located': 0})
+
+        for invalid_uid in ('bad\x00uid', ' \ufeff ', 'a' * 129, '\U0001f600' * 65):
+            with self.subTest(invalid_uid=invalid_uid):
+                invalid = dict(enet, components={invalid_uid: {'props': {}}})
+                report = tool.inspect_browser_capture(
+                    json.dumps(browser_capture(raw, raw, enet_data=invalid)).encode())
+                self.assertEqual(report['page_uid_observation'], {'state': 'invalid-enet-identity'})
+
     def test_browser_capture_cli_blocks_ambiguous_page_without_emitting_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

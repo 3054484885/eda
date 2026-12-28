@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 import hashlib
 import io
@@ -222,38 +222,56 @@ def decode_browser_artifact(encoded, stamp, limit):
 
 def _page_uid_observation(docs, enet, active_page):
     """Count exact direct UID key declarations. Do not deduce a pin or page scope."""
+    from audit_jlceda_archive_body import TOMBSTONE
+    from compare_jlceda_archive_records import record_key, unsupported_shell
+
     if enet.get('version') != '2.0.0':
         return {'state': 'unsupported-enet-version'}
     keys = enet['components']
     for uid, component in keys.items():
         props = component.get('props') if isinstance(component, dict) else None
-        if not uid.strip() or not isinstance(props, dict) or props.get('Unique ID', uid) != uid:
+        if not valid_browser_field(uid) or not isinstance(props, dict) or props.get('Unique ID', uid) != uid:
             return {'state': 'invalid-enet-identity'}
 
     uid_pages, ambiguous = defaultdict(set), set()
     pages = []
+    document_counts = Counter(uuid for _, uuid in docs)
     for (kind, page), occurrences in docs.items():
         if kind != 'SCH_PAGE':
             continue
-        if len(occurrences) != 1:
+        if len(occurrences) != 1 or document_counts[page] != 1:
             return {'state': 'ambiguous-archive-page'}
         components, claims = set(), defaultdict(list)
         rows = occurrences[0]
-        for _, head, body in rows:
-            if head['type'] == 'COMPONENT' and isinstance(body, dict):
-                atom = head.get('id')
-                if not isinstance(atom, str) or not atom or atom in components:
-                    return {'state': 'ambiguous-archive-component'}
-                components.add(atom)
-            elif head['type'] == 'ATTR' and isinstance(body, dict) and body.get('key') == 'Unique ID':
+        if not valid_browser_id(page) or 'id' in rows[0][1] or unsupported_shell(rows[0][1]):
+            return {'state': 'unsupported-archive-record'}
+        atom_keys = set()
+        for _, head, body in rows[1:]:
+            key, issue = record_key({'shell': head})
+            if issue or unsupported_shell(head) or (body is not TOMBSTONE and not isinstance(body, dict)):
+                return {'state': 'unsupported-archive-record'}
+            if key in atom_keys:
+                return {'state': 'ambiguous-archive-record'}
+            atom_keys.add(key)
+            if body is TOMBSTONE:
+                continue
+            if head['type'] == 'COMPONENT':
+                embedded = body.get('attrs', {})
+                if not valid_browser_field(head['id']) or not isinstance(embedded, dict) or 'Unique ID' in embedded:
+                    return {'state': 'unsupported-archive-record'}
+                components.add(head['id'])
+            elif head['type'] == 'ATTR' and body.get('key') == 'Unique ID':
+                if not valid_browser_field(head['id']):
+                    return {'state': 'unsupported-archive-record'}
                 parent = body.get('parentId')
-                if isinstance(parent, str):
-                    claims[parent].append(body.get('value'))
+                claims[parent if isinstance(parent, str) else None].append(body.get('value'))
         declared = set()
         unbound = conflicts = 0
+        for parent in claims.keys() - components:
+            ambiguous.update(value for value in claims[parent] if valid_browser_field(value))
         for atom in components:
             values = claims.get(atom, ())
-            valid = {value for value in values if isinstance(value, str) and value.strip()}
+            valid = {value for value in values if valid_browser_field(value)}
             if not valid:
                 unbound += 1
             elif len(values) != 1:
@@ -279,6 +297,16 @@ def _page_uid_observation(docs, enet, active_page):
         else:
             matches['other_page'] += 1
     return {'state': 'exact-uid-key-census', 'pages': pages, 'export_keys': matches}
+
+
+def valid_browser_id(value):
+    return isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', value) is not None
+
+
+def valid_browser_field(value, allow_empty=False):
+    return (isinstance(value, str) and (allow_empty or re.search(r'[^\s\ufeff]', value) is not None)
+            and not re.search(r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff]', value)
+            and len(value.encode('utf-16-le')) <= 256)
 
 
 def inspect_browser_capture(raw):
@@ -307,10 +335,8 @@ def inspect_browser_capture(raw):
     scope = receipt['context']
     _require_shape(scope, {'project_id', 'page_id', 'tab_id', 'document_type'})
     project, page, tab = (scope[k] for k in ('project_id', 'page_id', 'tab_id'))
-    def identifier(value):
-        return isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', value) is not None
-    if (type(scope['document_type']) is not int or scope['document_type'] != 1 or not identifier(project)
-            or not identifier(page) or not (identifier(tab) or tab == page + '@' + project)):
+    if (type(scope['document_type']) is not int or scope['document_type'] != 1 or not valid_browser_id(project)
+            or not valid_browser_id(page) or not (valid_browser_id(tab) or tab == page + '@' + project)):
         raise ValueError('Invalid browser page identity')
     modified_at = receipt['project_modified_at']
     if modified_at is not None and (not isinstance(modified_at, str) or len(modified_at) > 128 or not modified_at.strip()):
