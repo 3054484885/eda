@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Mapping
+from contextlib import contextmanager, nullcontext, suppress
 import hashlib
 import json
 import os
@@ -16,12 +17,17 @@ import re
 import stat
 import subprocess
 import sys
+from threading import Event, Thread
+from time import monotonic
 import unicodedata
 
 SCHEMA_VERSION = 1
 CHUNK_SIZE = 1024 * 1024
 GIT_TIMEOUT_SECONDS = 120
 GIT_OBJECT_ID_RE = re.compile(r"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
+_CANONICAL_GIT_OID_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_BATCH_BLOB_HEADER_RE = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) blob (0|[1-9][0-9]{0,19})\n")
+_BATCH_HEADER_LIMIT = len(b"f" * 64 + b" blob " + b"9" * 20 + b"\n")
 _RESERVED_WINDOWS_NAMES = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
@@ -117,6 +123,13 @@ def _register_path(path: str, display: str, seen: dict[str, str], collisions: li
     else:
         seen[key] = path
 
+
+def _validate_git_oid(oid: str, expected_length: int) -> str:
+    if len(oid) != expected_length or not _CANONICAL_GIT_OID_RE.fullmatch(oid):
+        raise VerificationError("Git returned a malformed object ID")
+    return oid
+
+
 def _git_oid(repo: Path, revision: str) -> tuple[str, str, str]:
     if not GIT_OBJECT_ID_RE.fullmatch(revision):
         raise VerificationError("revision must be a full 40- or 64-character Git commit object ID")
@@ -127,21 +140,23 @@ def _git_oid(repo: Path, revision: str) -> tuple[str, str, str]:
     commit = _run_git(repo, ["rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}"], check=False)
     if not commit:
         raise VerificationError("requested commit is unavailable or not a commit object")
-    resolved_commit = commit.decode("ascii", "strict").strip().lower()
+    resolved_commit = _validate_git_oid(commit.decode("ascii", "strict").removesuffix("\n"), expected_length)
     if resolved_commit != revision.lower():
         raise VerificationError("requested commit did not resolve to the exact supplied object ID")
     root_tree = _run_git(repo, ["rev-parse", "--verify", "--end-of-options", f"{resolved_commit}^{{tree}}"])
-    return resolved_commit, root_tree.decode("ascii", "strict").strip().lower(), object_format
+    root_oid = _validate_git_oid(root_tree.decode("ascii", "strict").removesuffix("\n"), expected_length)
+    return resolved_commit, root_oid, object_format
 
 
 def _scoped_tree(repo: Path, commit: str, subdirectory: str) -> str:
     if not subdirectory:
-        return _run_git(repo, ["rev-parse", "--verify", "--end-of-options", f"{commit}^{{tree}}"] ).decode("ascii", "strict").strip().lower()
+        output = _run_git(repo, ["rev-parse", "--verify", "--end-of-options", f"{commit}^{{tree}}"])
+        return _validate_git_oid(output.decode("ascii", "strict").removesuffix("\n"), len(commit))
     # --end-of-options prevents the object expression from being interpreted as an option.
     output = _run_git(repo, ["rev-parse", "--verify", "--end-of-options", f"{commit}:{subdirectory}"], check=False)
     if not output:
         raise VerificationError("project subdirectory is absent from the requested commit")
-    tree_oid = output.decode("ascii", "strict").strip().lower()
+    tree_oid = _validate_git_oid(output.decode("ascii", "strict").removesuffix("\n"), len(commit))
     kind = _run_git(repo, ["cat-file", "-t", tree_oid], check=False).decode("ascii", "strict").strip()
     if kind != "tree":
         raise VerificationError("project subdirectory does not identify a Git tree")
@@ -168,7 +183,7 @@ def _git_entries(repo: Path, tree_oid: str) -> list[dict[str, str]]:
         _register_path(path, path, seen, collisions)
         if mode not in ("100644", "100755") or object_type != "blob":
             raise VerificationError(f"unsupported Git entry kind at {path!r}: mode={mode}, type={object_type}")
-        entries.append({"path": path, "oid": oid})
+        entries.append({"path": path, "oid": _validate_git_oid(oid, len(tree_oid))})
     if collisions:
         raise VerificationError("Git tree has case or Unicode normalization path collisions")
     return sorted(entries, key=lambda item: item["path"])
@@ -212,87 +227,110 @@ def _snapshot_entries(root: Path) -> tuple[dict[str, Path], list[dict[str, str]]
     return result, collisions
 
 
-def _read_up_to(stream, size: int) -> bytes:
-    chunks = []
-    remaining = size
-    while remaining:
-        chunk = stream.read(remaining)
-        if not chunk:
-            break
-        chunks.append(chunk)
-        remaining -= len(chunk)
-    return b"".join(chunks)
-
-
-def _compare_blob(repo: Path, oid: str, snapshot_path: Path) -> tuple[bool, int, str, str]:
-    env = _git_environment()
-    command = ["git", "-c", "core.fsmonitor=false", "-C", str(repo), "cat-file", "blob", oid]
+@contextmanager
+def _git_blob_batch(repo: Path, object_format: str):
+    command = ["git", "-c", "core.fsmonitor=false", "-C", str(repo), "cat-file", "--batch"]
     try:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, env=_git_environment())
     except OSError as exc:
         raise VerificationError("git blob reader could not start") from exc
-    assert process.stdout is not None
-    equal = True
-    length = 0
+    assert process.stdin is not None and process.stdout is not None
+    finished = Event()
+    timed_out = False
+    deadline = monotonic() + GIT_TIMEOUT_SECONDS
+
+    def read(oid: str, snapshot_path: Path | None) -> tuple[int, str, int, str, bool]:
+        nonlocal deadline
+        deadline = monotonic() + GIT_TIMEOUT_SECONDS
+        return _read_blob(process, oid, object_format, snapshot_path)
+
+    def kill_if_timed_out() -> None:
+        nonlocal timed_out
+        while not finished.wait(max(0, deadline - monotonic())):
+            if monotonic() >= deadline:
+                if process.poll() is None:
+                    timed_out = True
+                    process.kill()
+                return
+
+    # A wait() timeout alone cannot interrupt a blocked pipe read on Windows.
+    # Reuse one watchdog and renew the deadline for each blob in a large tree.
+    watchdog = Thread(target=kill_if_timed_out, daemon=True)
+    try:
+        watchdog.start()
+        yield read
+        deadline = monotonic() + GIT_TIMEOUT_SECONDS
+        process.stdin.close()
+        if process.stdout.read(1) or process.wait() != 0:
+            raise VerificationError("Git blob object is missing or unreadable")
+    except OSError as exc:
+        raise VerificationError("Git blob object is missing or unreadable") from exc
+    finally:
+        finished.set()
+        if watchdog.ident is not None:
+            watchdog.join()
+        if process.poll() is None:
+            process.kill()
+        with suppress(OSError):
+            process.stdin.close()
+        process.stdout.close()
+        process.wait()
+        if timed_out:
+            raise VerificationError("Git blob reading timed out")
+
+
+def _read_blob(process: subprocess.Popen[bytes], oid: str, object_format: str,
+               snapshot_path: Path | None) -> tuple[int, str, int, str, bool]:
+    assert process.stdin is not None and process.stdout is not None
+    oid_bytes = oid.encode("ascii")
+    process.stdin.write(oid_bytes + b"\n")
+    process.stdin.flush()
+    # Protocol headers are bounded by the full OID and Git's 64-bit size field.
+    header = _BATCH_BLOB_HEADER_RE.fullmatch(process.stdout.readline(_BATCH_HEADER_LIMIT))
+    if header is None or header[1] != oid_bytes:
+        raise VerificationError("Git blob object is missing or unreadable")
+    size = int(header[2])
+    if size >= 1 << 64:
+        raise VerificationError("Git blob object is missing or unreadable")
+    remaining = size
+    object_hash = hashlib.new(object_format, b"blob " + header[2] + b"\0")
     source_hash = hashlib.sha256()
     local_hash = hashlib.sha256()
+    local_size = 0
+    equal = True
     try:
-        before = snapshot_path.stat(follow_symlinks=False)
-        with snapshot_path.open("rb") as local:
-            while True:
-                source = _read_up_to(process.stdout, CHUNK_SIZE)
-                copied = _read_up_to(local, CHUNK_SIZE)
-                if not source and not copied:
-                    break
-                length += len(source)
+        before = _snapshot_file_state(snapshot_path) if snapshot_path is not None else None
+        with (snapshot_path.open("rb") if snapshot_path is not None else nullcontext()) as local:
+            while remaining or local is not None:
+                chunk_size = min(CHUNK_SIZE, remaining)
+                source = process.stdout.read(chunk_size)
+                if len(source) != chunk_size:
+                    raise VerificationError("Git blob object is missing or unreadable")
+                remaining -= chunk_size
                 source_hash.update(source)
-                local_hash.update(copied)
-                if source != copied:
-                    equal = False
-        after = snapshot_path.stat(follow_symlinks=False)
-        if (before.st_size, before.st_mtime_ns, before.st_ino) != (after.st_size, after.st_mtime_ns, after.st_ino):
+                object_hash.update(source)
+                if local is not None:
+                    copied = local.read(CHUNK_SIZE)
+                    if not source and not copied:
+                        break
+                    local_hash.update(copied)
+                    local_size += len(copied)
+                    if source != copied:
+                        equal = False
+        if snapshot_path is not None and before != _snapshot_file_state(snapshot_path):
             raise VerificationError("snapshot file changed during verification")
-        return_code = process.wait(timeout=GIT_TIMEOUT_SECONDS)
-        if return_code != 0:
-            raise VerificationError("Git blob object is missing or unreadable")
-        return equal, length, source_hash.hexdigest(), local_hash.hexdigest()
-    except subprocess.TimeoutExpired as exc:
-        process.kill()
-        process.wait()
-        raise VerificationError("Git blob reading timed out") from exc
     except OSError as exc:
-        process.kill()
-        process.wait()
         raise VerificationError("snapshot file could not be read completely") from exc
-    finally:
-        if process.stdout:
-            process.stdout.close()
+    if process.stdout.read(1) != b"\n" or object_hash.hexdigest() != oid:
+        raise VerificationError("Git blob object is missing or unreadable")
+    return size, source_hash.hexdigest(), local_size, local_hash.hexdigest(), equal
 
 
-def _hash_git_blob(repo: Path, oid: str) -> tuple[int, str]:
-    env = _git_environment()
-    command = ["git", "-c", "core.fsmonitor=false", "-C", str(repo), "cat-file", "blob", oid]
-    try:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
-    except OSError as exc:
-        raise VerificationError("git blob reader could not start") from exc
-    assert process.stdout is not None
-    digest = hashlib.sha256()
-    size = 0
-    try:
-        while chunk := process.stdout.read(CHUNK_SIZE):
-            size += len(chunk)
-            digest.update(chunk)
-        return_code = process.wait(timeout=GIT_TIMEOUT_SECONDS)
-        if return_code != 0:
-            raise VerificationError("Git blob object is missing or unreadable")
-        return size, digest.hexdigest()
-    except subprocess.TimeoutExpired as exc:
-        process.kill()
-        process.wait()
-        raise VerificationError("Git blob reading timed out") from exc
-    finally:
-        process.stdout.close()
+def _snapshot_file_state(path: Path) -> tuple[int, int, int]:
+    info = path.stat(follow_symlinks=False)
+    return info.st_size, info.st_mtime_ns, info.st_ino
+
 
 def _inventory_digest(rows: list[dict[str, object]]) -> str:
     encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -313,7 +351,7 @@ def verify_git_snapshot(repository: str | os.PathLike[str], commit: str,
         raise VerificationError("repository and snapshot must be existing directories")
     subdir = _normalize_subdirectory(project_subdirectory)
     resolved_commit, root_tree, object_format = _git_oid(repo, commit)
-    selected_tree = _scoped_tree(repo, resolved_commit, subdir)
+    selected_tree = _scoped_tree(repo, resolved_commit, subdir) if subdir else root_tree
     git_entries = _git_entries(repo, selected_tree)
     if not git_entries:
         raise VerificationError("selected Git tree contains no regular files")
@@ -325,28 +363,26 @@ def verify_git_snapshot(repository: str | os.PathLike[str], commit: str,
     mismatched: list[str] = []
     git_rows: list[dict[str, object]] = []
     snapshot_rows: list[dict[str, object]] = []
-    path_to_oid = {row["path"]: row["oid"] for row in git_entries}
-    for path in sorted(git_paths):
-        if path in snapshot_files:
-            equal, source_size, source_sha, local_sha = _compare_blob(repo, path_to_oid[path], snapshot_files[path])
-            local_size = snapshot_files[path].stat(follow_symlinks=False).st_size
-            snapshot_rows.append({"path": path, "size": local_size, "sha256": local_sha})
-            if not equal or source_size != local_size or source_sha != local_sha:
-                mismatched.append(path)
-        else:
-            source_size, source_sha = _hash_git_blob(repo, path_to_oid[path])
-        git_rows.append({"path": path, "size": source_size, "sha256": source_sha})
+    with _git_blob_batch(repo, object_format) as read_blob:
+        for entry in git_entries:
+            path = entry["path"]
+            snapshot_path = snapshot_files.get(path)
+            source_size, source_sha, local_size, local_sha, equal = read_blob(entry["oid"], snapshot_path)
+            git_rows.append({"path": path, "size": source_size, "sha256": source_sha})
+            if snapshot_path is not None:
+                snapshot_rows.append({"path": path, "size": local_size, "sha256": local_sha})
+                if not equal or source_size != local_size or source_sha != local_sha:
+                    mismatched.append(path)
     for path in extra:
         file_path = snapshot_files[path]
-        before = file_path.stat(follow_symlinks=False)
+        before = _snapshot_file_state(file_path)
         digest = hashlib.sha256()
         size = 0
         with file_path.open("rb") as stream:
             while chunk := stream.read(CHUNK_SIZE):
                 digest.update(chunk)
                 size += len(chunk)
-        after = file_path.stat(follow_symlinks=False)
-        if (before.st_size, before.st_mtime_ns, before.st_ino) != (after.st_size, after.st_mtime_ns, after.st_ino):
+        if before != _snapshot_file_state(file_path):
             raise VerificationError("snapshot file changed during verification")
         snapshot_rows.append({"path": path, "size": size, "sha256": digest.hexdigest()})
     status = "verified" if not (missing or extra or mismatched) else "mismatch"

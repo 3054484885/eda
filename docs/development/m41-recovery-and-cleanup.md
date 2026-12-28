@@ -2,6 +2,8 @@
 
 本说明适用于本机与 limengpc。公开源码、合同、合成测试和阶段摘要以 GitHub 中**已经核对远端提交**的版本继承；原始许可文档、完整 EDA 工程、私有宿主运行记录及不可变证据库不在公开仓库。克隆成功不能恢复这些私有证据，也不能证明真实宿主验收通过。
 
+只复核 Git 样例字节时，可沿用 `scripts/verify_git_snapshot.py` 的 `--repository`、`--commit`、`--subdirectory`、`--snapshot` 参数。先在 D 盘工作树加载 `scripts/project-env.ps1`。仓库与快照已在本机时，核验通过一个 Git 对象读取进程完成，无需生成临时压缩包或第二份工程。若本地 Git 对象缺失，保持 `blocked`，并另行取得所缺上游对象后重跑。报告保留 Git 源身份与 ENET 同修订两项状态。[固定样本、结果摘要和计时](../progress/2026-12-28-M4.1-N1-GIT-SNAPSHOT-BATCH.md)
+
 LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的 docs/progress 查 `2026-12-27-M4.1-N1-BINDING-DECLARATIONS.json` 即可。无需下载工程或部署第二套适配器。具备原始路径和封存输入的机器才执行[桌面只读回放](../eda/native-e5-endpoint-readback-v1.md#核对桌面来源实例的器件与封装标识)。
 
 ## LIMENGPC 只试用浏览器版时

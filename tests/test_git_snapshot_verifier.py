@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from contextlib import redirect_stdout
 import hashlib
+import io
+import json
 import os
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -13,7 +16,16 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_git_snapshot import VerificationError, _git_environment, _normalize_subdirectory, _register_path, _validate_path, verify_git_snapshot
+from verify_git_snapshot import (
+    CHUNK_SIZE,
+    VerificationError,
+    _git_environment,
+    _normalize_subdirectory,
+    _register_path,
+    _validate_path,
+    main,
+    verify_git_snapshot,
+)
 
 
 def git(repo: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
@@ -61,6 +73,25 @@ class GitSnapshotVerifierTests(unittest.TestCase):
     def verify(self, commit: str | None = None, subdirectory: str | None = "samples/board-eprj3"):
         return verify_git_snapshot(self.repo, commit or self.commit, self.snapshot, subdirectory)
 
+    def observe_blob_processes(self):
+        real_popen = subprocess.Popen
+        processes = []
+
+        def run_and_record(command, *args, **kwargs):
+            process = real_popen(command, *args, **kwargs)
+            if "cat-file" in command and "-t" not in command:
+                processes.append(process)
+            return process
+
+        self.enterContext(patch("verify_git_snapshot.subprocess.Popen", side_effect=run_and_record))
+        return processes
+
+    def assert_blob_process_closed(self, process):
+        self.assertIsNotNone(process.poll(), "Git blob process should have terminated")
+        for stream in (process.stdin, process.stdout, process.stderr):
+            if stream is not None:
+                self.assertTrue(stream.closed, "Git blob process pipe should be closed")
+
     def test_exact_subtree_snapshot_verifies_candidate_revision_only(self):
         result = self.verify()
         self.assertEqual(result["verification_status"], "verified")
@@ -81,6 +112,87 @@ class GitSnapshotVerifierTests(unittest.TestCase):
         self.assertEqual(len(first["comparison"]["git_inventory_sha256"]), 64)
         self.assertEqual(first["comparison"]["git_inventory_sha256"],
                          first["comparison"]["snapshot_inventory_sha256"])
+
+    def test_batch_preserves_binary_empty_and_duplicate_blobs_in_one_process(self):
+        binary = bytes(range(256)) * (CHUNK_SIZE // 256 + 1) + b"\r\n"
+        files = {
+            "assets.bin": binary,
+            "duplicate.bin": binary,
+            "empty.bin": b"",
+            "project.eprj3": (self.project / "project.eprj3").read_bytes(),
+            "sources/design.json": (self.project / "sources" / "design.json").read_bytes(),
+        }
+        for path, data in files.items():
+            (self.project / path).write_bytes(data)
+            (self.snapshot / path).write_bytes(data)
+        git(self.repo, "add", "samples")
+        git(self.repo, "commit", "--quiet", "-m", "batch fixture")
+        commit = git(self.repo, "rev-parse", "HEAD").decode("ascii").strip()
+        self.assertEqual(git(self.repo, "rev-parse", f"{commit}:samples/board-eprj3/assets.bin"),
+                         git(self.repo, "rev-parse", f"{commit}:samples/board-eprj3/duplicate.bin"))
+
+        processes = self.observe_blob_processes()
+        result = self.verify(commit=commit)
+
+        rows = [{"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                for path, data in sorted(files.items())]
+        inventory = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        expected_digest = hashlib.sha256(inventory).hexdigest()
+        comparison = result["comparison"]
+        self.assertEqual(result["verification_status"], "verified")
+        self.assertEqual(comparison["compared_file_count"], len(files))
+        self.assertEqual(comparison["git_inventory_sha256"], expected_digest)
+        self.assertEqual(comparison["snapshot_inventory_sha256"], expected_digest)
+        self.assertEqual(len(processes), 1)
+        self.assert_blob_process_closed(processes[0])
+
+    def test_missing_loose_blob_blocks_cli_and_closes_batch_process(self):
+        blob_oid = git(self.repo, "rev-parse", f"{self.commit}:samples/board-eprj3/sources/design.json")
+        oid = blob_oid.decode("ascii").strip()
+        object_path = self.repo / ".git" / "objects" / oid[:2] / oid[2:]
+        moved_object = object_path.replace(self.work / "saved-blob")
+
+        processes = self.observe_blob_processes()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            exit_code = main(["--repository", str(self.repo), "--commit", self.commit,
+                              "--snapshot", str(self.snapshot), "--subdirectory", "samples/board-eprj3"])
+
+        report = json.loads(output.getvalue())
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(report["verification_status"], "blocked")
+        self.assertIn("missing or unreadable", report["error"])
+        self.assertFalse(report["claims"]["candidate_git_revision_verified"])
+        self.assertFalse(report["claims"]["authorization_to_write_or_advance"])
+        self.assertFalse(object_path.exists())
+        self.assertEqual(list((self.repo / ".git").rglob("*.lock")), [])
+        self.assertEqual(len(processes), 1)
+        self.assert_blob_process_closed(processes[0])
+
+        moved_object.replace(object_path)
+        self.assertEqual(self.verify()["verification_status"], "verified")
+
+    def test_stalled_blob_output_times_out_and_closes_pipes(self):
+        real_popen = subprocess.Popen
+        processes = []
+
+        def stall_batch(command, *args, **kwargs):
+            if "cat-file" not in command or "--batch" not in command:
+                return real_popen(command, *args, **kwargs)
+            # Leave metadata commands real. The substitute's bounded lifetime also
+            # lets the test finish if the verifier fails to enforce its timeout.
+            self.enterContext(patch("verify_git_snapshot.GIT_TIMEOUT_SECONDS", 0.5))
+            child = [sys.executable, "-B", "-I", "-c", "from threading import Event; Event().wait(4)"]
+            process = real_popen(child, *args, **kwargs)
+            processes.append(process)
+            return process
+
+        with patch("verify_git_snapshot.subprocess.Popen", side_effect=stall_batch):
+            with self.assertRaisesRegex(VerificationError, "blob reading timed out"):
+                self.verify()
+
+        self.assertEqual(len(processes), 1)
+        self.assert_blob_process_closed(processes[0])
 
     def test_extra_missing_and_modified_snapshot_files_fail_closed(self):
         (self.snapshot / "extra.txt").write_bytes(b"extra")
