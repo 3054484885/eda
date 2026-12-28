@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-NETLIST-FILE",
+  "title": "网页版扩展兼容官方网表文件接口",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1 在线只读路径。基线 e2aa588996fd292b8906fe16d4094189f731c90a。新增 0.19.0 原理图网表文件接口及本地回执兼容，验证发布包、模拟浏览器和冻结 RA6E2 数据。",
+  "work_completed": [
+    "QA 子代理核对官方文档与发布包，确认七个原理图相关菜单原先依赖已弃用的 sch_Netlist.getNetlist，且工程文件摘要需要明确的下载工程权限。",
+    "0.19.0 在旧方法缺失时调用 sch_ManufactureData.getNetlistFile(undefined, 'JLCEDA')。文件保持原始 UTF-8 和 BOM，双采样核对原文，保留原有页面范围与工程 ID 核对。",
+    "单文件 CLI 识别新版回执中的实际 API。更新 Skill、异机安装说明、发布摘要及冻结 0.18.0 回放装载。本轮可公开的产物在仓库各保留一份。"
+  ],
+  "problems": [
+    "新版宿主若仅暴露网表文件接口，旧扩展无法进行页面网表采样。旧方法存在时错误或权限拒绝仍需显式暴露。",
+    "回执和本地 CLI 必须识别接口来源，且不能让历史版本宣称使用尚未支持的接口。",
+    "当前浏览器工具无法接入本地已登录会话。无 LIMENGPC 真实安装、原理图采样和重新打开的回执。"
+  ],
+  "solutions": [
+    "一次采样固定选择一个方法。前后文件变化、空值、非法 UTF-8、超限或字节计数不一致均不能生成候选。存在旧方法但读取失败时终止该次采样。",
+    "0.19.0 可报告两个原理图 API。历史版本仍支持原声明。使用从 Git 固定提交读入内存的旧扩展重放 0.18.0，不生成额外安装包。",
+    "下载工程权限只涉及工程文件摘要，能力可见不等于权限已授予。安装说明指向获准读取的测试工程和独立新会话复核。",
+    "逐件校对分发包后清除本节点的 174 个编译输出、4 个打包副本、5 个 npm 调试日志和 1 份被最终回归覆盖的成功日志，共 184 文件、2076315 字节。最终两份回归日志保留在 D 盘。"
+  ],
+  "next_goals": [
+    "在 LIMENGPC 已登录的隔离测试工程导入同一份 0.19.0，记录菜单启用、上下文和实际网表 API，再在新会话重复。两个保存节点的同次修订证据仍按 N1 原规划采集。"
+  ],
+  "validation": [
+    "官方文件接口 https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html 。厂商开发指南的旧接口说明 https://github.com/easyeda/extension-dev-skill/blob/main/recipes/sch_netlist_operations.md 。",
+    "分发扩展 26131 字节，SHA-256 770ff815945d1c9b9f09a72ee47ee70023289d7e481ba89d27c6a188eb017ca4。单文件核对器 98409 字节，SHA-256 fd000c5871b384af178fc131ecc4b96ced95886a5ac6cbd3563f7346dc1d0599。",
+    "QA AI 定向 7/7：含纯 UTF-8、BOM、严格 UTF-8、超限读取前拒绝、两次内容差异、旧口行为与历史版本边界。最终 npm --prefix adapters/jlceda test 为 1764 项通过、0 失败、0 跳过，日志 SHA-256 ce0865950e46773517235735410c08c5d583a9d46ace04ce4040472e057f7179。",
+    "冻结 0.18.0 扩展用 0.19.0 CLI 复放两组 RA6E2 封存属性，摘要 SHA-256 bd023483772f5835ee7b279d36f2058d19f322866225d235fe18b8ba99f272b6。将同一回放用内存加载器切至新版包和模拟文件接口，两个样本的匹配/差异仍为 624/1 与 625/0。开发版与单文件 CLI 复算均通过，模拟结果摘要 SHA-256 dffda64c53bee29c155a4a4bd83222f46f67c9892c4aba981ffe0af564f9861b。",
+    "python -m unittest discover -s tests -v 共 882 项，879 通过，0 失败，3 跳过。两项缺符号链接权限，一项缺 ngspice47。日志 SHA-256 991db7435d87ff97c411ac9de676220627ac041ffee808103435f9a164dc2cc4。"
+  ],
+  "remaining_limits": [
+    "实际在线宿主 V4 系列兼容、权限和新会话仅得待验结论。未认证共同修订、完整设计范围、独立物理映射或任何工程写入。",
+    "未测整体提速或删码比例。A1 保持 blocked。"
+  ],
+  "research_basis": [
+    "E06 分别记录宿主接口、网表原文和可复算回执。这里只验证兼容性，不测论文模型或电气正确率。"
+  ],
+  "architecture_refs": ["docs/architecture/m4.1-browser-online-adapter-adr.md", "docs/architecture/m4.1-next-stage-execution-plan.md"],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md", "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "adapters/jlceda/bench/replay-online-unit-pins.mjs", "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs", "docs/development/m41-recovery-and-cleanup.md",
+    ".runtime/m41-netlist-file-node-final.log", ".runtime/m41-netlist-file-python.log"
+  ]
+}

@@ -1,6 +1,7 @@
 /** Explicit browser observations. No persistence, design writes or network dispatch. */
 interface Host {
   sch_Netlist?: Host['pcb_Net'];
+  sch_ManufactureData?: {getNetlistFile?(fileName:undefined,format:'JLCEDA'):Promise<unknown>};
   sch_PrimitiveComponent?: {getAll?(type:'part',allPages:false):Promise<unknown>};
   sch_PrimitiveAttribute?: {getAll?():Promise<unknown>};
   pcb_Net?: {getNetlist?(format:'JLCEDA'):Promise<unknown>};
@@ -222,7 +223,10 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     const attributes=collectAttributes?host.sch_PrimitiveAttribute:undefined;
     if(collectAttributes&&(!captureSource||typeof attributes?.getAll!=='function'))return stop('api-unavailable');
     const net=mode==='paired'?host.pcb_Net:mode==='page'?host.sch_Netlist:undefined;
-    if((mode==='paired'||mode==='page') && (typeof net?.getNetlist!=='function'||typeof globalThis.crypto?.subtle?.digest!=='function'))
+    const legacyReader=net?.getNetlist;
+    const manufacture=mode==='page'?host.sch_ManufactureData:undefined;
+    const fileReader=typeof legacyReader==='function'?undefined:manufacture?.getNetlistFile;
+    if((mode==='paired'||mode==='page') && ((typeof legacyReader!=='function'&&typeof fileReader!=='function')||typeof globalThis.crypto?.subtle?.digest!=='function'))
       return stop('api-unavailable');
     const pcb=isPcb?host.dmt_Pcb:undefined, components=isPcb?host.pcb_PrimitiveComponent:undefined;
     if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
@@ -271,7 +275,15 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       if(batch(mode)){
         const readItems=()=>first.document_type===3 ? readBoard(components!,bounded,first,modified!) : readPage(page!,bounded);
         // Bracket both component observations with independent reads of the original netlist.
-        const readNet=()=>bounded(()=>net!.getNetlist!('JLCEDA'));
+        const readNet=async()=>{
+          if(typeof legacyReader==='function')return bounded(()=>legacyReader.call(net,'JLCEDA'));
+          const file=await bounded(()=>fileReader!.call(manufacture,undefined,'JLCEDA'));
+          if(!(file instanceof Blob) || !Number.isSafeInteger(file.size) || file.size<1 || file.size>shared.maxNetlistBytes)
+            return null;
+          const bytes=await bounded(()=>file.arrayBuffer());
+          if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==file.size)return null;
+          try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{return null;}
+        };
         const readSource=()=>bounded(()=>host.sys_FileManager!.getDocumentSource!());
         let document:string|undefined;
         if(captureSource){
@@ -316,7 +328,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
           if(!hash)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
           const candidate=a.state==='page'&&first.document_type===1
-            ? {...shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash),board_link:observed}:undefined;
+            ? {...shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash,
+                typeof legacyReader==='function'?'sch_Netlist.getNetlist':'sch_ManufactureData.getNetlistFile'),board_link:observed}:undefined;
           if(captureSource&&document!==undefined){
             if(await readSource()!==document)return stop('invalid-export');
             const sourceBytes=await bounded(()=>new Blob([document!]).arrayBuffer());

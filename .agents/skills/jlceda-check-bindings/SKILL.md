@@ -7,6 +7,8 @@ metadata:
 
 # 原理图与 PCB 来源核对
 
+0.19.0 原理图回执同时支持旧文本接口与官方网表文件接口。查 `schematic_netlist.api`、字节数和 SHA-256，按[在线说明](../../../adapters/jlceda/eext-online-probe/README.md#其余只读菜单)核对当前宿主。文件回执只接受 0.19.0；两侧回执仍须同一版。
+
 需要锁定来源库与对象身份时，使用 schema_version=2 的 --binding-reference。逐单元查看 reference.unit_bindings，分开记录库号相等、对象 UUID 相等、PCB 库号是否仅等于本工程 ID。library_authority=unknown 不能写成已确认库。schema_version=1 只适合历史 component-only 回放。
 
 同时具备 0.18.0 属性采样、对应板私有回执、逐单元基准和工程清单时，按[同一份采样追踪模块引脚](../../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)运行联合核对。不要追加第二份原理图。先核原理图回执与网表两对摘要，再按 `page_index` 逐单元关联源码行、脚号和焊盘。分列整页与选区计数。缺少模板保持未解析，失败时不回退拼接。只查结果搜索 `M4.1-N2-CAPTURE-MODULE`。

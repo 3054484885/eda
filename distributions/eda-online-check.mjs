@@ -109,7 +109,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.18.0';
+exports.version = '0.19.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -248,10 +248,10 @@ function pageItems(items) {
     }
     return items.sort((a, b) => a.component.primitive_id < b.component.primitive_id ? -1 : 1);
 }
-function pageCandidate(scope, modified, items, bytes, sha256) {
+function pageCandidate(scope, modified, items, bytes, sha256, api = 'sch_Netlist.getNetlist') {
     return { ...header(), state: 'page-candidate', reason: null, context: scope,
         project_modified_at: modified === null ? null : field(modified), items,
-        schematic_netlist: netlist('sch_Netlist.getNetlist', bytes, sha256),
+        schematic_netlist: netlist(api, bytes, sha256),
         scope: 'current-page-parts', unit_coverage: 'unverified', design_wide_coverage: 'unverified', physical_mapping: 'not-run' };
 }
 function pcbItem(raw, allowNested) {
@@ -280,7 +280,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', exports.version];
 const feature = (first) => {
     const supported = new Set(releases.slice(releases.indexOf(first)));
     return (v) => supported.has(v);
@@ -289,6 +289,7 @@ exports.supportsPageInventory = feature('0.16.0');
 exports.supportsAttributes = feature('0.17.0');
 exports.supportsCapture = feature('0.18.0');
 exports.supportsNestedDevice = feature('0.10.0');
+const supportsSchematicNetlistFile = feature('0.19.0');
 function projectReceipt(raw) {
     const value = object(raw), scope = object(value.context), v = value.extension_version;
     const release = releases.findIndex(x => x === v);
@@ -326,7 +327,10 @@ function projectReceipt(raw) {
         if (!Array.isArray(value.items) || value.items.length > exports.maxComponents)
             throw Error('Invalid items');
         const rows = pageItems(Array.from(value.items, schematicItem)), n = object(value.schematic_netlist);
-        const result = { ...pageCandidate(view, value.project_modified_at, rows, n.bytes, n.sha256), extension_version };
+        const api = n.api;
+        if (api !== 'sch_Netlist.getNetlist' && (api !== 'sch_ManufactureData.getNetlistFile' || !supportsSchematicNetlistFile(v)))
+            throw Error('Invalid schematic netlist API');
+        const result = { ...pageCandidate(view, value.project_modified_at, rows, n.bytes, n.sha256, api), extension_version };
         return v === '0.8.0' ? result : { ...result, board_link: boardLink(value.board_link, view) };
     }
     if (value.state === 'bindings-candidate') {

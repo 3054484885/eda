@@ -26,13 +26,13 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
     sys_FileSystem:{saveFile:async()=>{}},
     sys_Dialog:{showInformationMessage:message=>messages.push(message)}};
   const globals={eda:host,setTimeout:clock.setTimeout??setTimeout,clearTimeout:clock.clearTimeout??clearTimeout,
-    performance:clock,crypto:webcrypto,Blob:blob,ArrayBuffer};
+    performance:clock,crypto:webcrypto,Blob:blob,File,ArrayBuffer,TextDecoder,TextEncoder};
   runInNewContext(code,globals);
   return {api:globals.edaEsbuildExportName,host,messages,globals,reads:()=>reads};
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.18.0');
+  assert.equal(manifest.version,'0.19.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,11);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,6);
   assert.deepEqual(manifest.activationEvents,{});
@@ -701,6 +701,100 @@ test('paired page samples require stable context, full API support and unchanged
   await rejectPage(pageFixture(i=>[pageUnit(1,1,String(i))]));
   await rejectPage(pageFixture(i=>i===1?[pageUnit(1)]:[]));
 });
+
+function manufactureNetlist(fx, readFile) {
+  const calls=[];
+  const manufacturer={async getNetlistFile(...args) {
+    assert.equal(this,manufacturer);
+    calls.push(args);
+    return readFile(calls.length);
+  }};
+  fx.host.sch_ManufactureData=manufacturer;
+  return calls;
+}
+
+for(const [encoding,enet,legacyMount] of [['plain UTF-8',pcbText.slice(1),undefined],['BOM-prefixed UTF-8',pcbText,{}]]) {
+  test(`paired page digests the original ${encoding} netlist from the file API`,async()=>{
+    const fx=pageFixture();
+    fx.host.sch_Netlist=legacyMount;
+    const calls=manufactureNetlist(fx,()=>new File([enet],'page.enet'));
+    const result=await fx.api.probeOnlinePairedPage();
+    assert.equal(result.state,'page-candidate');
+    assert.equal(result.schematic_netlist.api,'sch_ManufactureData.getNetlistFile');
+    assert.equal(result.schematic_netlist.bytes,Buffer.byteLength(enet,'utf8'));
+    assert.equal(result.schematic_netlist.sha256,createHash('sha256').update(enet).digest('hex'));
+    assert.deepEqual(calls,[[undefined,'JLCEDA'],[undefined,'JLCEDA']]);
+    assert.deepEqual(fx.calls,[['part',false],['part',false]]);
+    assert.doesNotMatch(fx.messages[0],/pinInfoMap|私有/);
+    const checked=checkReceipt(JSON.stringify({receipt:result,enet}),'--require-sch-enet');
+    assert.equal(checked.status,0,checked.stderr);
+    assert.equal(JSON.parse(checked.stdout).comparison.schematic_netlist_match,true);
+  });
+}
+
+test('netlist file API receipts require 0.19.0 while 0.18.0 still accepts the legacy API',async()=>{
+  const fx=pageFixture();
+  const legacy=await fx.api.probeOnlinePairedPage();
+  delete fx.host.sch_Netlist;
+  manufactureNetlist(fx,()=>new File([pcbText],'page.enet'));
+  const current=await fx.api.probeOnlinePairedPage();
+  assert.equal(current.schematic_netlist.api,'sch_ManufactureData.getNetlistFile');
+  const check=receipt=>checkReceipt(JSON.stringify({receipt,enet:pcbText}),'--require-sch-enet');
+  const accepted=check({...legacy,extension_version:'0.18.0'});
+  assert.equal(accepted.status,0,accepted.stderr);
+  assert.equal(check({...current,extension_version:'0.18.0'}).status,1);
+});
+
+test('paired page rejects a file whose BOM changes between reads',async()=>{
+  const fx=pageFixture();
+  delete fx.host.sch_Netlist;
+  const calls=manufactureNetlist(fx,sample=>new File([sample===1?pcbText:pcbText.slice(1)],'page.enet'));
+  await rejectPage(fx);
+  assert.equal(calls.length,2);
+});
+
+test('paired page rejects invalid UTF-8 and oversized netlist files',async()=>{
+  const [beforeName,afterName]=pcbText.split('私有');
+  const invalid=new File([beforeName,new Uint8Array([0xff]),afterName],'page.enet');
+  const oversized=new File([pcbText],'large.enet');
+  Object.defineProperty(oversized,'size',{value:1024*1024+1});
+  let oversizedReads=0;
+  oversized.arrayBuffer=async()=>{oversizedReads++;return new ArrayBuffer(0);};
+  for(const file of [invalid,oversized]) {
+    const fx=pageFixture();
+    delete fx.host.sch_Netlist;
+    const calls=manufactureNetlist(fx,()=>file);
+    await rejectPage(fx);
+    assert.equal(calls.length,1);
+  }
+  assert.equal(oversizedReads,0);
+});
+
+test('paired page uses the legacy netlist API when both APIs exist and never retries via file',async()=>{
+  const fx=pageFixture();
+  const calls=manufactureNetlist(fx,()=>new File([pcbText],'page.enet'));
+  const legacyFormats=[];
+  const legacy=fx.host.sch_Netlist;
+  legacy.getNetlist=async function(format) {
+    assert.equal(this,legacy);
+    legacyFormats.push(format);
+    return pcbText;
+  };
+  const result=await fx.api.probeOnlinePairedPage();
+  assert.equal(result.state,'page-candidate');
+  assert.equal(result.schematic_netlist.api,'sch_Netlist.getNetlist');
+  assert.deepEqual(legacyFormats,['JLCEDA','JLCEDA']);
+  assert.deepEqual(calls,[]);
+
+  for(const getNetlist of [()=>{throw Error('private detail');},()=>undefined]) {
+    const broken=pageFixture();
+    const fileCalls=manufactureNetlist(broken,()=>new File([pcbText],'page.enet'));
+    broken.host.sch_Netlist.getNetlist=getNetlist;
+    await rejectPage(broken);
+    assert.deepEqual(fileCalls,[]);
+  }
+});
+
 test('paired page rejects duplicate primitives, conflicting logical IDs, duplicate units and shared numbers',async()=>{
   const a=pageUnit(1), b={...pageUnit(2),getAllPins:async()=>[pin('pin-1','02')]};
   const unit={...b,getState_UniqueId:a.getState_UniqueId,getState_Designator:a.getState_Designator};

@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.18.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 25853 字节，SHA-256 为 `d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.19.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 26131 字节，SHA-256 为 `770ff815945d1c9b9f09a72ee47ee70023289d7e481ba89d27c6a188eb017ca4`。
 
 1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.140 已观察到在线编辑器窗口，管理器和导入结果仍待实测。
 2. 选择上面的候选包，在「已安装」中启用「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。[官方 SDK 模板](https://github.com/easyeda/pro-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json)同样使用 3.2 系列 API 版本（`^3.2.0`）。V4.1.140 是否接受此包，需查看导入和启用结果。遇到兼容错误时记下版本和完整提示。探针可在编辑器内独立运行，无需启用外部交互或安装网关。
@@ -28,7 +28,7 @@ node D:\eda-online-check.mjs --require-page-source <source_sha256> --attributes 
 
 ## 同次私有属性采样
 
-仅在获准本地处理完整源码时选择「AI 在线上下文 → 显示当前页私有源码、属性与网表（仅供本地核对）」。0.18.0 会按上节规则双采样。保持页面不动，不要共享屏幕。扩展不保存文件、不操作剪贴板。不要上传原文、发给外部模型或放进命令行。
+仅在获准本地处理完整源码时选择「AI 在线上下文 → 显示当前页私有源码、属性与网表（仅供本地核对）」。0.18.0 起按上节规则双采样。保持页面不动，不要共享屏幕。扩展不保存文件、不操作剪贴板。不要上传原文、发给外部模型或放进命令行。
 
 1. 单独记下窗口标题末尾的 64 位小写十六进制 `attribute_binding_sha256`。正文是同次回执、网表、源码和属性数组组成的 `page-attribute-capture`。将完整正文留在 D 盘私有目录，按 UTF-8 单行 JSON 保存，末尾可带一次 LF 或 CRLF。标题或正文被截断就停止。浏览器能否完整显示和复制尚待实测。
 2. 正文按窗口转义后的 UTF-8 字节计，最多 4 MiB。核对器也按此规则复算，压缩转义字符不能绕过上限。按[单文件核对](#单文件核对)验证工具后，在无配置 PowerShell 中操作。摘要来自标题，不从待检查文件提取。
@@ -118,7 +118,7 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 ## 其余只读菜单
 
 1. 「核对当前工程与图页」只读取两组身份并分别报告读取工程、保存文件两个接口的可见性。兼容字段 project_export 仍表示两个接口同时可见。
-2. 「读取工程摘要（仅内存）」调用一次 getProjectFile 请求 EPRO2，可能需要下载工程权限。仅对 1 字节至 16 MiB 的 Blob 计算 SHA-256。无需 saveFile，不下载、不转发工程、不修改设计。原理图、项目、标签或浏览器身份变化时丢弃结果。30 秒截止只限制等待，不能取消已发出的宿主请求。对话框中的 digest-candidate 仅表示返回字节的摘要，没有解析文件内容。
+2. 「读取工程摘要（仅内存）」调用一次 getProjectFile 请求 EPRO2，要求「工程管理 → 下载工程」权限。上下文菜单的 `read_project` 只检查接口是否存在，`host-error` 可由权限拒绝或其他宿主异常引起。仅对 1 字节至 16 MiB 的 Blob 计算 SHA-256。无需 saveFile。原理图、项目、标签或浏览器身份变化时丢弃结果。30 秒截止只限制等待，不能取消已发出的宿主请求。`digest-candidate` 只表示取得字节摘要。[官方工程导出权限](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html)
 
 3. 「核对选中器件引脚（只读）」只读一个普通元件。5 秒内依次读取上下文、选择和引脚、上下文、选择和引脚、上下文。保持选中同一器件并等待对话框。切页、换选、属性变化、缺接口、图元 ID 重复或脚数不在 1 至 256 范围时丢弃候选。不会读工程文件、更新图元或改选择。成功状态为 `pins-candidate`。原脚号和脚名不做数值转换或修剪，字段最长 128 个 UTF-16 码元。相同编号按图元 ID 独立保留。空脚名可见，未报告的子部件和非连接标志记为 null。false 仅表示未标记，不能推断导通。
 
@@ -126,11 +126,13 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 5. 「核对当前页器件并绑定原理图网表摘要（只读）」按[当前图页普通元件](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_primitivecomponent.getall.html)调用 `getAll('part',false)` 两轮，在前后各读取一次 [JLCEDA 原理图网表](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_netlist.getnetlist.html)，共核对五次上下文。两次原文相同且 projectId 匹配时，`page-candidate` 保留原文 UTF-8 长度、SHA-256 和分单元的关联与引脚。限 30 秒，1 至 256 个图元，每个 1 至 256 脚，合计最多 4096 脚。原文、转义后的回执各限 1 MiB。图元重复、UID 与位号冲突、同器件单元名重复或不明、同器件内出现重复脚号时整批停止。单图元允许未知单元名。只报告接口返回的范围，不能证明未加载页、层次块、隐藏网络或单元集合完整。
 
+从 0.19.0 起，缺少 `sch_Netlist.getNetlist` 时使用 `sch_ManufactureData.getNetlistFile(undefined, 'JLCEDA')`。两次读取沿用同一个接口。文件按严格 UTF-8 解码并保留开头的 BOM，回执 `schematic_netlist.api` 记录实际接口。旧接口存在但报错时仍终止本次采样。0.18.0 及更早回执只接受旧接口标识。新版文件路径已在模拟宿主验证，实际在线版本和权限需现场核对。[官方网表文件接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html)
+
 在普通 PCB 页单选一个器件，点「核对选中器件焊盘与网名（只读）」。扩展分别在两次单选前后共核对三次工程、文档、标签和当前 PCB。每次按所选图元 ID 重新读取器件并核对类型及 ID，再取库器件、封装和 1 至 256 个所属焊盘。总时限 5 秒。身份缺失、焊盘号为空、归属不符、重复图元 ID、前后变化均返回 incomplete。只读编辑器内存，接口处于 Beta 阶段，仅供测试。参见官方[菜单配置](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)、[当前 PCB](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_pcb.getcurrentpcbinfo.html)、[单选查询](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_selectcontrol.getallselectedprimitives.html)、[按 ID 读取器件](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_primitivecomponent.get.html)及[器件焊盘](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponent.getallpins.html)。
 
 从 0.10.0 起，PCB 单选、批量与带摘要批量均可读取 Device 的两种编号格式。字符串沿用原结构。若 `getState_Component()` 返回的 uuid 是描述对象，仅取其自身的 uuid 字符串，并在 `bindings.device` 增加 `uuid_path="uuid.uuid"`。只保留外层显示名。原理图和 PCB 封装不接受嵌套编号。两次采样的路径不同也会拒绝。此兼容处理源于[桌面隔离副本观察](../../../docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.md)，真实在线版返回类型待核实。
 
-0.10.0、0.11.0、0.12.0、0.13.0、0.14.0、0.15.0、0.16.0、0.17.0 和 0.18.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
+0.10.0、0.11.0、0.12.0、0.13.0、0.14.0、0.15.0、0.16.0、0.17.0、0.18.0 和 0.19.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
 
 成功返回 `pads-candidate`，含 `context.pcb_id`、`bindings.device`、`bindings.footprint` 与 `component.pads`。焊盘按图元 ID 排序，保留父器件 ID、原始编号和网名。同号焊盘分别保留。网名未报告记 null，空串原样保留。两者都不能解释为 NC。
 
@@ -169,7 +171,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'df7c0912efa92c36477cad606e373b356bf5414c9ddab067217eb9aedc257b24') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'fd000c5871b384af178fc131ecc4b96ced95886a5ac6cbd3563f7346dc1d0599') { throw '核对器与本版不符' }
 cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -246,7 +248,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，保留输入并停止' }
 
 ### 用同一份属性采样追踪模块引脚
 
-需要把选中的引脚和焊盘追溯到源码时，使用 0.18.0 扩展和本提交的[单文件核对器](#单文件核对)。先取得[同次私有属性采样](#同次私有属性采样)和对应板的私有 PCB 回执，再准备上述模块基准和工程清单。缺少任何一项就停止本项核对。禁止将私有输入上传 GitHub 或发给外部模型。
+需要把选中的引脚和焊盘追溯到源码时，使用同一提交的扩展和[单文件核对器](#单文件核对)。先取得[同次私有属性采样](#同次私有属性采样)和对应板的私有 PCB 回执，再准备上述模块基准和工程清单。缺少任何一项就停止本项核对。禁止将私有输入上传 GitHub 或发给外部模型。
 
 输入顺序如下。前三项为 UTF-8 单行 JSON，以 LF 或 CRLF 分隔。清单保留原始字节。**第一行已包含原理图回执和网表，不再传第二份原理图。**
 
@@ -305,7 +307,7 @@ PCB 回执同样使用这两条命令。按器件 UID、位号和原编号对照
 
 ## 联合核对当前页与 PCB
 
-使用同一版 0.18.0 的两个「绑定…网表摘要」菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
+使用同一版的两个「绑定…网表摘要」菜单，分别保存原理图和 PCB 的完整 JSON。回执含私有板名和 ID，请留在 D 盘私有目录。
 
 每次读取当前工程时，扩展核对工程树中的父子关系和唯一性。五次采样的当前板归属必须稳定，允许枚举顺序不同。仅保留当前板名、可选板 ID、原理图 ID、PCB ID 和排序后的图页 ID 列表。宿主未给出板 ID 时保留 null。板名重复、标识重复、父级错误、无法识别的树结构或超限时返回 incomplete。工程树顶层最多 4096 条，全树最多 4096 个工程下属 ID。未返回 data、未找到归属或板未建 PCB 时，单侧可核对，board_link 为 null，禁止联合。
 
@@ -329,7 +331,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0、0.10.0、0.11.0、0.12.0、0.13.0、0.14.0、0.15.0、0.16.0、0.17.0 和 0.18.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0、0.10.0、0.11.0、0.12.0、0.13.0、0.14.0、0.15.0、0.16.0、0.17.0、0.18.0 和 0.19.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 

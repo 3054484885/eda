@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.18.0';
+export const version = '0.19.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -77,7 +77,8 @@ export function padsCandidate(scope:NonNullable<ReturnType<typeof pcbContext>>, 
 export const maxComponents=256, maxBoardPads=4096, maxPagePins=4096;
 type Item=Pick<ReturnType<typeof padsCandidate>,'component'|'bindings'>;
 export const maxNetlistBytes=1024*1024;
-export function netlist<T extends 'pcb_Net.getNetlist'|'sch_Netlist.getNetlist'>(api:T,bytes:unknown,sha256:unknown) {
+type SchematicNetlistApi='sch_Netlist.getNetlist'|'sch_ManufactureData.getNetlistFile';
+export function netlist<T extends 'pcb_Net.getNetlist'|SchematicNetlistApi>(api:T,bytes:unknown,sha256:unknown) {
   if(typeof bytes!=='number'||!Number.isSafeInteger(bytes)||bytes<1||bytes>maxNetlistBytes||
     typeof sha256!=='string'||!/^[0-9a-f]{64}(?![\s\S])/u.test(sha256)) throw Error('Invalid netlist digest');
   return {api,format:'JLCEDA',bytes,sha256,samples:2} as const;
@@ -128,10 +129,10 @@ export function pageItems(items:ReturnType<typeof schematicItem>[]) {
   return items.sort((a,b)=>a.component.primitive_id<b.component.primitive_id?-1:1);
 }
 export function pageCandidate(scope:NonNullable<ReturnType<typeof context>>,modified:unknown,
-    items:ReturnType<typeof pageItems>,bytes:unknown,sha256:unknown){
+    items:ReturnType<typeof pageItems>,bytes:unknown,sha256:unknown,api:SchematicNetlistApi='sch_Netlist.getNetlist'){
   return {...header(),state:'page-candidate',reason:null,context:scope,
     project_modified_at:modified===null?null:field(modified),items,
-    schematic_netlist:netlist('sch_Netlist.getNetlist',bytes,sha256),
+    schematic_netlist:netlist(api,bytes,sha256),
     scope:'current-page-parts',unit_coverage:'unverified',design_wide_coverage:'unverified',physical_mapping:'not-run'} as const;
 }
 function pcbItem(raw:unknown,allowNested:boolean) {
@@ -159,7 +160,7 @@ export function boardLink(raw:unknown,scope:Scope){
   return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
 }
 // Ordered by the first release supporting each receipt shape. Never parse versions as floats.
-const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0',version] as const;
+const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0',version] as const;
 const feature=(first:typeof releases[number])=>{
   const supported=new Set<unknown>(releases.slice(releases.indexOf(first)));
   return (v:unknown)=>supported.has(v);
@@ -168,6 +169,7 @@ export const supportsPageInventory=feature('0.16.0');
 export const supportsAttributes=feature('0.17.0');
 export const supportsCapture=feature('0.18.0');
 export const supportsNestedDevice=feature('0.10.0');
+const supportsSchematicNetlistFile=feature('0.19.0');
 export function projectReceipt(raw:unknown) {
   const value=object(raw), scope=object(value.context), v=value.extension_version;
   const release=releases.findIndex(x=>x===v);
@@ -199,7 +201,10 @@ export function projectReceipt(raw:unknown) {
   if(value.state==='page-candidate'){
     if(!Array.isArray(value.items)||value.items.length>maxComponents) throw Error('Invalid items');
     const rows=pageItems(Array.from(value.items,schematicItem)), n=object(value.schematic_netlist);
-    const result={...pageCandidate(view,value.project_modified_at,rows,n.bytes,n.sha256),extension_version};
+    const api=n.api;
+    if(api!=='sch_Netlist.getNetlist'&&(api!=='sch_ManufactureData.getNetlistFile'||!supportsSchematicNetlistFile(v)))
+      throw Error('Invalid schematic netlist API');
+    const result={...pageCandidate(view,value.project_modified_at,rows,n.bytes,n.sha256,api),extension_version};
     return v==='0.8.0'?result:{...result,board_link:boardLink(value.board_link,view)} as const;
   }
   if(value.state==='bindings-candidate'){
