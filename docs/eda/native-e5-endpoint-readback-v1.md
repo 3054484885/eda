@@ -1,5 +1,33 @@
 # Native E5 来源端点回读合同 v1
 
+## 重复运行固定回放时预热 Python 依赖
+
+在同一台 Windows 机器反复运行 E5 回放时，可一次预热已有 D 盘 `.runtime/pycache`。下面命令编译已安装的 Python 依赖，使用加载时校对源码哈希的字节码格式，跳过项目源码。后续用同一 Python、同一工作树的 `project-env.ps1` 运行回放。前置及后置核验仍各自读取证据和 Schema。没有缓存也可运行，旧缓存可删除后由相同命令重建。LIMENGPC 应使用自己安装的 Python 本地生成，查询 GitHub 报告无需生成缓存。[固定 RA6E2 对照结果](../progress/2026-12-28-M4.1-N2-DEPENDENCY-BYTECODE.json)
+
+```powershell
+. ./scripts/project-env.ps1
+@'
+import hashlib, json, os, py_compile, re, stat, sys
+from datetime import datetime
+from pathlib import Path
+from jsonschema import Draft202012Validator, FormatChecker
+
+cache = Path(sys.pycache_prefix).resolve()
+project = cache.parents[1]
+count = 0
+for module in tuple(sys.modules.values()):
+    origin = getattr(getattr(module, '__spec__', None), 'origin', None)
+    if isinstance(origin, str) and origin.endswith('.py'):
+        source = Path(origin).resolve()
+        if source.is_file() and not source.is_relative_to(project):
+            py_compile.compile(str(source), doraise=True,
+                               invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+            count += 1
+print(f'Compiled {count} dependency modules.')
+'@ | python -P -B -
+if ($LASTEXITCODE) { throw 'Python 依赖预热失败' }
+```
+
 ## 按选区追溯边界脚的封装声明
 
 在持有完整 E5 捕获的 D 盘工作树运行。使用无配置文件的 PowerShell 7.3 或更高版本，按下文构建适配器。原始输出含私有工程信息，仅在内存中筛选。
