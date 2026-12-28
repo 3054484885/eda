@@ -243,6 +243,8 @@ test('revision port requires the entire raw project and one exact ENET while ret
 });
 
 const simulationGroup='4'.repeat(16),simulationPage='5'.repeat(16),detachedPcb='6'.repeat(16);
+const supportedRevisionDocument={section:'schematics',uuid:schematic,path:'sch/S/S.ecfg',kind:'SCH',
+  declaration:{name:'S',board},meta:{board}};
 const excludedRevisionDocuments=[
   {section:'simSchematics',uuid:simulationGroup,path:'sch/Sim/Sim.ecfg',kind:'SIMULATION_SCH',
     declaration:{title:'Sim'},meta:{title:'Sim'}},
@@ -253,14 +255,16 @@ const excludedRevisionDocuments=[
     declaration:{title:'Detached',board:'',parent_uuid:''},meta:{title:'Detached',board:'',parent:''}},
 ];
 
-function excludedRevisionFixture(editHeader=()=>{}) {
+function revisionDocumentsFixture(editHeader=()=>{},editManifest=()=>{}) {
   const files=new Map();
   const [,raw]=pcbFixture(undefined,source=>{for(const [key,value] of source)files.set(key,value);});
   const folder=JSON.parse(files.get(manifest));
   const revisionFields={version:3,updateTime:123,editVersion:4};
-  for(const {section,uuid,path,kind,declaration,meta} of excludedRevisionDocuments){
+  for(const {section,uuid,path,kind,declaration,meta} of [supportedRevisionDocument,...excludedRevisionDocuments]){
     folder.profile[section]??={};
-    folder.profile[section][uuid]={uuid,...declaration,...revisionFields};
+    const entry={uuid,...declaration,...revisionFields};
+    editManifest(path,entry);
+    folder.profile[section][uuid]=entry;
     const primary=head(kind,uuid);
     Object.assign(primary[1],revisionFields);
     editHeader(path,primary[1]);
@@ -287,7 +291,7 @@ function excludedRevisionFixture(editHeader=()=>{}) {
 }
 
 test('the revision port counts matching simulation and unassigned PCB bytes while preserving electrical blockers',()=>{
-  const fixture=excludedRevisionFixture();
+  const fixture=revisionDocumentsFixture();
   assert.equal(fixture.project.excluded_design_files.length,excludedRevisionDocuments.length);
   const output=fixture.read();
   assert.equal(fixture.verifierCalls(),1);
@@ -304,7 +308,7 @@ for(const {kind,path} of excludedRevisionDocuments){
   for(const field of ['version','updateTime','editVersion']){
     for(const failure of ['conflicting','missing']){
       test(`the revision port rejects ${kind} with ${failure} DOCHEAD ${field} before calling authority`,()=>{
-        const fixture=excludedRevisionFixture((locator,header)=>{
+        const fixture=revisionDocumentsFixture((locator,header)=>{
           if(locator!==path)return;
           if(failure==='missing')delete header[field];
           else header[field]++;
@@ -317,6 +321,54 @@ for(const {kind,path} of excludedRevisionDocuments){
     }
   }
 }
+
+const revisionTypeDocuments=[supportedRevisionDocument,excludedRevisionDocuments[0]];
+const invalidRevisionFields=[
+  ['manifest array','version',[3],3],
+  ['manifest object','editVersion',{},4],
+  ['manifest null without a DOCHEAD peer','updateTime',null,undefined],
+  ['manifest boolean','version',true,'true'],
+  ['DOCHEAD array','version',3,[3]],
+  ['DOCHEAD object','updateTime','[object Object]',{}],
+  ['DOCHEAD null','editVersion','null',null],
+  ['DOCHEAD boolean without a manifest peer','version',undefined,true],
+];
+for(const {kind,path} of revisionTypeDocuments){
+  for(const [failure,field,declared,observed] of invalidRevisionFields){
+    test(`the revision port rejects ${kind} ${failure} in ${field} before calling authority`,()=>{
+      const edit=(value)=>(locator,record)=>{
+        if(locator!==path)return;
+        if(value===undefined)delete record[field];
+        else record[field]=value;
+      };
+      const fixture=revisionDocumentsFixture(edit(observed),edit(declared));
+      assert.equal(fixture.project.kind,'jlceda-source-project-scoped-observation');
+      assert.throws(fixture.read,error=>error.message.includes('Source revision preconditions failed')&&
+        error.message.includes(`${path}#${field}`));
+      assert.equal(fixture.verifierCalls(),0);
+    });
+  }
+}
+
+test('the revision port accepts scalar equivalents and fields omitted on both sides',()=>{
+  const paths=new Set(revisionTypeDocuments.map(({path})=>path));
+  const omit=(locator,record)=>{
+    if(!paths.has(locator))return;
+    delete record.editVersion;
+  };
+  const fixture=revisionDocumentsFixture((locator,header)=>{
+    if(!paths.has(locator))return;
+    omit(locator,header);
+    header.version='3';
+    Object.defineProperty(header,'__proto__',{value:{editVersion:999},enumerable:true});
+  },omit);
+  const output=fixture.read();
+  assert.equal(fixture.verifierCalls(),1);
+  assert.equal(output.source_project.revision,'r1');
+  assert.equal(output.coverage.revision_receipt.artifact_count,fixture.project.inventory.length+1);
+  assert.equal(output.status,'blocked');
+  assert.equal(output.scope.electrical_state,'emitted-only');
+});
 
 test('PCB corroboration is opt-in and never supplies missing schematic instance claims',()=>{
   const args=pcbFixture(),legacy=compileObservedPageClosure(...args);

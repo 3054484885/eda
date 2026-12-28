@@ -61,7 +61,11 @@ function observeSimulationIdentity(bytes:Buffer, entry:Excluded) {
   return {head_line:headLine,meta_line:metaLine,header};
 }
 
-type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array};check_excluded_revisions?:boolean};
+type RevisionWitnessOptions={project_uuid?:string;enet?:{path?:string;bytes:Uint8Array};check_revision_fields?:boolean};
+const revisionSections:Readonly<Record<string,string>>={
+  SCH:'schematics',SCH_PAGE:'sheets',PCB:'pcbs',PANEL:'panels',
+  SIMULATION_SCH:'simSchematics',SIMULATION:'simulations',
+};
 
 /** Project document declarations from the manifest alone. Source bodies are not inspected. */
 export function archiveManifestInventory(manifestPath:string, manifestBytes:Buffer) {
@@ -90,6 +94,14 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
   const manifestBytes=files.get(manifestPath);
   if(!manifestBytes||manifestBytes.length===0) throw new Error('Missing manifest bytes');
   const {manifest,profile,pcbs,expected,exclusions,expectedPaths}=parseFolderManifest(manifestBytes,scoped);
+  const checkRevisionFields=(entry:{doc_type:string;uuid:string;path:string},header:ObjectValue)=>{
+    if(!witnessOptions.check_revision_fields) return;
+    const section=profile[revisionSections[entry.doc_type]??''];
+    const declared=object(section)&&Object.hasOwn(section,entry.uuid)?section[entry.uuid]:undefined;
+    if(!object(declared)) throw new Error('Source revision preconditions failed: missing manifest entry for '+entry.path);
+    const [issue]=manifestRevisionIssues(entry.path,declared,header);
+    if(issue) throw new Error(`Source revision preconditions failed: ${issue.locator}: ${issue.message}`);
+  };
   let diagnosticPcb:({path:string;uuid:string;board:string;title:string} & ReturnType<typeof observeDiagnosticPcbIdentity>)|undefined;
   if(diagnostic) {
     const pcb=expected.find(entry=>entry.doc_type==='PCB'&&entry.path===diagnostic.path);
@@ -105,11 +117,13 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
     const bytes=files.get(entry.path); if(!bytes) throw new Error('Missing mapped source: '+entry.path);
     const observation=observeSource(bytes);
     const primary=observation.documents.filter(d=>['SCH','SCH_PAGE','PCB','PANEL'].includes(d.doc_type));
-    if(primary.length!==1||primary[0]!.doc_type!==entry.doc_type||primary[0]!.uuid!==entry.uuid) throw new Error('Source document identity mismatch: '+entry.path);
+    const doc=primary[0];
+    if(primary.length!==1||!doc||doc.doc_type!==entry.doc_type||doc.uuid!==entry.uuid) throw new Error('Source document identity mismatch: '+entry.path);
     if(entry.doc_type==='SCH') {
-      const metadata=primary[0]!.atoms.filter(a=>!a.deleted&&a.type==='META');
+      const metadata=doc.atoms.filter(a=>!a.deleted&&a.type==='META');
       if(metadata.length!==1||metadata[0]!.data?.board!==entry.board) throw new Error('Schematic board metadata mismatch');
     }
+    checkRevisionFields(entry,doc.header);
     return {...entry,observation};
   });
   const excluded=exclusions.map(({title,simType,...entry})=>{
@@ -127,13 +141,7 @@ function observeFolder(manifestPath:string, files:ReadonlyMap<string,Buffer>, sc
       } else observed=observeSimulationIdentity(bytes,{...entry,title,...(simType===undefined?{}:{simType})});
     } catch(error) { throw new Error('Excluded design identity failed: '+entry.path+': '+(error instanceof Error?error.message:String(error))); }
     const {header,...identity}=observed;
-    if(witnessOptions.check_excluded_revisions) {
-      const section=entry.doc_type==='PCB'?pcbs:profile[entry.doc_type==='SIMULATION_SCH'?'simSchematics':'simulations'];
-      const declared=object(section)?section[entry.uuid]:undefined;
-      if(!object(declared)) throw new Error('Source revision preconditions failed: missing manifest entry');
-      const [issue]=manifestRevisionIssues(entry.path,declared,header);
-      if(issue) throw new Error(`Source revision preconditions failed: ${issue.locator}: ${issue.message}`);
-    }
+    checkRevisionFields(entry,header);
     return {...entry,manifest_title:title,...(simType===undefined?{}:{manifest_doc_type:simType}),...identity,bytes:bytes.length,sha256:sha(bytes)};
   });
   // Unmapped source files cannot disappear from reported coverage. Ancillary files

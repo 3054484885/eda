@@ -85,11 +85,17 @@ function readBytes(value: unknown): Uint8Array | null {
 export function manifestRevisionIssues(locator: string, fields: Readonly<Record<string, unknown>>,
                                        observed: Readonly<Record<string, unknown>>): Issue[] {
   const issues: Issue[] = [];
+  const invalidScalar = (value: unknown) => value !== undefined && typeof value !== 'string' && !Number.isFinite(value);
   for (const field of ['version', 'updateTime', 'editVersion'] as const) {
-    const declared = fields[field];
-    if (typeof declared !== 'string' && typeof declared !== 'number') continue;
-    const observedValue = observed[field];
-    if (observedValue === undefined) {
+    const declared = Object.hasOwn(fields, field) ? fields[field] : undefined;
+    const observedValue = Object.hasOwn(observed, field) ? observed[field] : undefined;
+    if (invalidScalar(declared)) {
+      issues.push({ code: 'revision-field-invalid', message: `Manifest ${field} must be a string or number`, locator: `${locator}#${field}` });
+    } else if (invalidScalar(observedValue)) {
+      issues.push({ code: 'revision-field-invalid', message: `Source DOCHEAD ${field} must be a string or number`, locator: `${locator}#${field}` });
+    } else if (declared === undefined) {
+      continue;
+    } else if (observedValue === undefined) {
       issues.push({ code: 'revision-field-missing', message: `Source DOCHEAD lacks manifest ${field}`, locator: `${locator}#${field}` });
     } else if (String(declared) !== String(observedValue)) {
       issues.push({ code: 'revision-field-mismatch', message: `Manifest ${field} differs from source DOCHEAD`, locator: `${locator}#${field}` });

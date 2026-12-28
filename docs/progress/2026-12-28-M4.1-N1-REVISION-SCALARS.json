@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-REVISION-SCALARS",
+  "title": "严格核对原始修订字段的类型和存在性",
+  "date": "2026-12-28",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 严格来源修订预检，基线 cb327f1b98a9974df4218de8da2e61ae3b0d9a46。覆盖原始清单和主 DOCHEAD，合成反例与固定 RA6E2 回放。",
+  "work_completed": [
+    "QA 子代理独立复现错误类型仍可到达权威核验接口的行为。旧入口可能丢弃不合法的清单值，或将 DOCHEAD 数组、布尔值等转换成字符串再比较。",
+    "绑定文档和排除文档共用严格预检，从实际清单行与主 DOCHEAD 读取字段。原件类型错误、已声明字段缺失或值不符时，在调用权威核验接口前定位文件与字段。",
+    "加入 16 项反例及 1 项兼容性对照，核对字段两侧省略、数字与对应字符串等值，以及无关键对字段存在性的影响。"
+  ],
+  "problems": [
+    "上一节点已覆盖仿真和未分板 PCB 的修订字段，但类型错误仍可能经过强制转换获得相等值。",
+    "普通绑定使用预先过滤的字段投影。缺字段和错误类型在该投影里可能看起来相同。"
+  ],
+  "solutions": [
+    "从原始 JSON 读取自有字段，先检查字符串或有限数字，再按原合同比较标量。普通只读观察仍可返回输入范围和诊断。",
+    "正例须经过同一严格入口和实际测试替身。即使修订对照通过，图页覆盖、来源脚位和其他电气门禁也继续执行。",
+    "联合验证后清理 315 个构建、打包、npm 调试和临时预热文件及 32 个实验目录，共 4846718 字节，保留两份回归日志。"
+  ],
+  "next_goals": [
+    "绑定可独立验证的现有版本节点或正式发布修订至完整工程清单和同次 ENET，再依 N1 计划检验设计范围和物理映射。"
+  ],
+  "validation": [
+    "基线对新增坏值的 16 项均未按预期拒绝。新构建的该文件独立验证 46 项通过，联合修订定向回归 64 项通过。AI 复核核对源代码与回执。",
+    "npm --prefix adapters/jlceda test 为 1758 项通过，0 失败、0 跳过，日志 SHA-256 33eb59e10e0495f7f0c480e4f634de6e675f464860a9a30ca01edb55431ef7e6。",
+    "python -m unittest discover -s tests -v 共 879 项，0 失败、3 跳过。两项缺符号链接权限，一项缺 ngspice47。日志 SHA-256 e9e2e54ff1666600f3b339f1aa7c7a9c8de104dddeea41d380c96a3f37be3ed8。",
+    "现有 RA6E2 封存通过标准 Node 回放。输出 194193 字节，SHA-256 96aa9420b93d5ea1b6172e3d553a04fcbcf2f756842d6b649b5c52bd38ae6539。候选为空，reason_code 为 source-closure-blocked。"
+  ],
+  "remaining_limits": [
+    "关闭的是修订证据预检错误。RA6E2 A1 保持 blocked，同修订、完整设计覆盖和物理 pin-to-pad 未获验证。",
+    "未在真实浏览器会话安装或运行扩展，未写目标工程，也未运行 DRC 或仿真验收。"
+  ],
+  "research_basis": [
+    "E06 采用来源字段和拓扑分层，保留类型和缺失信息。反例测量软件边界，不形成论文模型或电气精度结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-project.ts",
+    "adapters/jlceda/src/source-revision-witness.ts",
+    "adapters/jlceda/src/source-closure-input.ts",
+    "adapters/jlceda/test/scoped-multiunit-source.test.mjs",
+    ".runtime/m41-revision-scalars-node-full.log",
+    ".runtime/m41-revision-scalars-python-full.log"
+  ]
+}
