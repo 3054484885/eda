@@ -13,12 +13,14 @@
   ],
   "problems": [
     "受控 Playwright 页面可加载 V4.1.140 在线编辑器，但没有登录态。登录中心显示扫码登录页，无法取得用户 Edge 会话的身份回执。",
+    "用户报告已在浏览器登录且尚未安装。当前会话无法读取内置浏览器的标签页，能枚举到的 V4.1.140 Edge 窗口处于最小化状态，无法现场确认扩展管理界面。",
     "真实 .eext 导入、宿主菜单执行、工程采样和在线 JSON 回读尚未运行。"
   ],
   "solutions": [
     "使用仓库固定构建脚本和标准 zipfile 打包器重建，未下载 SDK、未写入用户工程。",
     "用包成员白名单、字节哈希、分发包对比和 258 项测试验证离线合同。",
-    "构建中间文件保留在 D 盘 .runtime，完成后清理 adapters/jlceda/build。"
+    "补查官方扩展指南及 Run API Gateway V2 文章，确认专业版网页支持扩展导入。先用测试工程验证本项目的只读探针。",
+    "核对分发包和构建回执的 SHA-256 后，删除 .runtime 中两个重复 .eext 和源件导入的 host-bundle.js。保留 GitHub 上的分发包及本机的原始构建回执。"
   ],
   "next_goals": [
     "在可接管且已登录的在线编辑器会话中导入候选 .eext，采集安装、菜单执行和宿主回执。",
@@ -29,7 +31,8 @@
     "node adapters/jlceda/eext-online-probe/build.mjs 成功，package_bytes=25853，package_sha256=d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a。",
     "node adapters/jlceda/eext-intake/build.mjs 成功，package_bytes=20087，package_sha256=06b168c90e8316deb5b5cb55f22ca1e5fd4c5aa2d16203f39b7a4700ad1a89e0。",
     "node --test --test-concurrency=1 adapters/jlceda/test/eext-intake.test.mjs adapters/jlceda/test/eext-source-readback.test.mjs adapters/jlceda/test/eext-online-probe.test.mjs：258 项通过、0 失败、0 跳过。",
-    "分发包与 .runtime 重建包逐字节一致。"
+    "清理前确认分发包与 .runtime 重建包逐字节一致。",
+    "官方扩展指南为 https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html 。文章 https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q 覆盖桌面与在线版，给出高级菜单下的 .eext 导入步骤。"
   ],
   "remaining_limits": [
     "engineering_verified=false，未取得真实在线安装、宿主 API 执行、工程保存重载或现场回读证据。",
@@ -52,8 +55,6 @@
     "adapters/jlceda/test/eext-source-readback.test.mjs",
     "distributions/eda-online-context-probe.eext",
     "distributions/eda-source-intake/eda-source-intake.eext",
-    ".runtime/eext-intake/build-receipt.json",
-    ".runtime/eext-intake/eda-source-intake.eext",
-    ".runtime/eext-online-probe/eda-online-context-probe.eext"
+    ".runtime/eext-intake/build-receipt.json"
   ]
 }
