@@ -8,6 +8,12 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
+首次验收只取 [0.22.0 固定提交的扩展包](https://github.com/3054484885/eda/blob/0406244fa530679426118d4c3e5d16cedb7adda7/distributions/eda-online-context-probe.eext)，保存到 D 盘并用本节的命令核对摘要。已核对的包可在同一台机器继续使用，历史包按需从 GitHub 复取。
+
+1. 打开[专业版在线编辑器](https://pro.lceda.cn/editor)，在获准使用的隔离测试工程中按[导入步骤](../../adapters/jlceda/eext-online-probe/README.md)启用扩展。记录编辑器版本、扩展版本、UUID 和启用状态；若导入失败，记录界面提示后停止。
+2. 在测试原理图运行「核对当前工程与图页」及[归档与原理图网表摘要](../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)。切到同一工程的对应 PCB，运行[IPC 与焊盘核对](../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)。原文如需用于 CLI 复算，只保留在该机器的 D 盘。公开记录只列状态、错误、计数和摘要。
+3. 完全退出原浏览器会话，在新会话打开同一工程与图页，重复采样。分别记录两次运行和各入口的结果。仅刷新标签页时记为刷新；版本控制只读节点中的观察另列，保存修订仍需独立核验。
+
 核对 IPC 导出与当前 PCB 焊盘时，只需当前候选包和获准的测试 PCB。只查公开结果可打开[焊盘定位回放](../progress/2026-12-28-M4.1-N1-IPC-LOCATOR-REPLAY.md)。复算已有私有采样时，按[最小文件清单](../../adapters/jlceda/eext-online-probe/README.md#按需复取与公开样板回放)从同一提交在 D 盘取 5 份脚本。完成后可移除这 5 份临时副本及它们产生的空缓存目录。保留当前使用的一份扩展及需审计的原始回执，旧包按提交取回。
 
 同时核对选区和来源行时，使用当前扩展和[单文件核对器](../../distributions/eda-online-check.mjs)。按[采样和模块联合核对](../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)从本机四份原件直接读取，不生成拼接副本。没有原件时在 GitHub 搜索 `M4.1-N2-CAPTURE-MODULE`。
@@ -32,7 +38,6 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。复核历史数据时可按需取回 [0.13.0](https://github.com/3054484885/eda/blob/6e07978ccf388d77b75eedce9c3df04fbec4b0f3/distributions/eda-online-context-probe.eext)、[0.12.0](https://github.com/3054484885/eda/blob/3464e734ae3ebed5da11863abea3eb464594c100/distributions/eda-online-context-probe.eext)、[0.11.0](https://github.com/3054484885/eda/blob/d7dd22c26e799b58d60f3af5e7707f9a1cf94654/distributions/eda-online-context-probe.eext)、 [0.10.0](https://github.com/3054484885/eda/blob/771a8f0c898a368e2a7fbc6799677fc6c8c0894e/distributions/eda-online-context-probe.eext)、[0.9.0](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/distributions/eda-online-context-probe.eext) 或 [0.8.0](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)，不要混用两种版本的回执。当前为只读候选版，真实在线安装与新会话核验尚未完成。
 
-- 将[在线扩展 0.22.0](../../distributions/eda-online-context-probe.eext)另存到 D 盘。文件大小 28392 字节。按[说明](../../adapters/jlceda/eext-online-probe/README.md)在获准使用的测试工程中导入，先核对工程与图页，再做[归档和网表摘要核对](../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)。记录编辑器版本、启用结果、实际网表接口及新会话结果。需要复算时使用 768 KiB 上限的私有归档菜单，核对活动页和仅归档有的器件键。只试菜单无需复制仓库。工程 ID 和私有回执留在 D 盘。
 - 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](../../.agents/skills/jlceda-check-bindings/SKILL.md)。本地 CLI 对照需要真实输入。
 - 可直接查询[原理图当前页核对](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-SCH-PAGE.json)、[PCB 原文核对与已知限制](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
 

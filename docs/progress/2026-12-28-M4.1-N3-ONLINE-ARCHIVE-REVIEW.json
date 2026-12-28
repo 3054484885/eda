@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N3-ONLINE-ARCHIVE-REVIEW",
+  "title": "0.22.0 在线归档与 A1 准入的独立 AI 复核",
+  "date": "2026-12-28",
+  "status": "blocked",
+  "scope": "复核 M4.1 N3/A1.6。固定 Git 审查基线 b90a4a1531851421be51922c21376d05b3974c6d，归档实现及发行包提交 0406244fa530679426118d4c3e5d16cedb7adda7，二者之间只新增公开修订对照报告。独立 AI 复核既有候选、模拟回放及定向反例。",
+  "work_completed": [
+    "逐项核对六项 A1 条件。固定来源身份可追至快照和摘要，保存修订待证。历史 U1/H2 选区包含 5 个单元、2 个器件、69 个脚，观测到 8 个内部网、32 个边界网，边界含 53 个选中端点和 83 个外部端点，限于既有 emitted ENET。直接 Symbol/Footprint 缺项和全设计覆盖缺口保留阻断。状态分别保留内部网、边界、未知和冲突，空网不推为 NC。新复核只写阶段文档，原候选与来源对象保持原有版本。定向反例通过，独立证据缺口仍在。",
+    "核对实际发行 ZIP 的成员、CRC、版本和 UUID，并把当前分发核对器摘要及阶段测试日志绑定到相应提交。拆分当前复跑的测试、原保存日志和最早 N3 历史审查。",
+    "读取脱敏归档回放，确认主页面 35 个导出键定位为当前页。切到另一块板所属的普通页时，ENET 记录零个键，归档仍有 35 个其他页键。对照已记录的 IPC/焊盘单边键及重复键、四份 P1 公开历史来源、独立 EPRO2 旁支和五项配对复读反例。"
+  ],
+  "problems": [
+    "本轮应用内浏览器尝试打开 https://pro.lceda.cn/editor 时返回 `Local browser access is unavailable for this chat`，尚未进入编辑器。另一次 Windows 观察仅列出 Edge 窗口标题含专业版 V4.1.140，后续窗口访问因网址许可无法核验而终止。没有可读取的浏览器标签、扩展管理器状态、实际 API 回执、新会话回读或 LIMENGPC 在线验收。",
+    "四个固定公开版本均缺 U1 四单元直接 Symbol/Footprint 和 H2 直接 Footprint。公开 EPRO2 与当前 EPRJ3 的主原理图 DOCHEAD 版本和更新时间存在差异，旁支未含 ENET。公开 Git 修订与嘉立创保存节点之间缺权威绑定。",
+    "归档 UID 普查按普通页直接 UID 键统计。样本的两个普通页分属不同板，无法判定导出范围以页、板或其他规则为准。层次、隐藏网、仿真、未分板 PCB、逐脚范围和独立物理脚焊盘关系仍待证。"
+  ],
+  "solutions": [
+    "按来源声明、候选行为、模拟宿主和实际在线证据分别查验。归档结果保留 `host_authenticated=false`、`common_revision=unknown`、`design_wide_coverage=unverified` 和 `engineering_verified=false`。",
+    "保留原 N3 两份历史报告。新报告引用既有脱敏计数和摘要，原件继续保留在 D 盘。对照工作只生成这对阶段记录，定向测试使用自动清理的临时目录。",
+    "保持 A1 和 N3 准入 `blocked`。N2 历史候选输出和性能数据适用各自产生时的冻结样本。",
+    "主代理在现有异机文档加入 0.22.0 固定下载链接、D 盘校验、原理图和对应 PCB 采样及新会话复读步骤。复核了官方扩展安装指南和 Run API Gateway V2.1.0 固定提交 05b37ad144cb18a1bd1c2e6788257010e709d829 的多窗口及落盘行为，网关未安装或运行。"
+  ],
+  "validation": [
+    "查验时 GitHub 分支 `agent/m4.1-strict-identity-20261222` 经 HTTPS `git ls-remote --heads` 返回 b90a4a1531851421be51922c21376d05b3974c6d，与本次审查基线一致。",
+    "实际 `.eext` 28,392 字节，SHA-256 `b1de03bcfff7f82f6daef32e0a07993aa6a2f2f9475e0aef35f265d8c22fccdd`，ZIP 包含 `extension.json` 与 `dist/index.js`，CRC 检查通过，清单为 0.22.0，扩展 UUID `8a932706f1e74ba38d94bbdb8f67ac05`。Node 单文件核对器 98,439 字节，SHA-256 `0f2a949c24687a5048a4bb715133a766fcac304ebdb17d527315a2f7af4f0fca`。",
+    "固定原有桌面封存输入摘要。Schematic1 的 EPRO2/ENET SHA-256 为 `dc3f39716aea8a9c904e21c24072c31f5efdcb5858a5a14debb359894a6c360c` / `640897d091bc549fc7f4f699d49cb438bfb172c7e3af0205d15d5ab59442d2db`，Schematic2 为 `7db81e9004f31ece0366333096d00054dc7d07067315f8e5b048c872c3e2b17a` / `f30547a5b4df6c14203378274cf85dc1bebb84046438be044809c285c7814be2`。",
+    "独立复读四组脱敏模拟结果，记录 SHA-256 `059fe4335bfbcdaa55c31b7ca225802ece4e89a18a6e1b4ff46fab2874d2d1af` 且 `online_host_tested=false`。正例为 `candidate-checked`。混合归档命中 1 个成员变化，状态为 `blocked`，停止 UID 普查。异工程 ENET 为 `incomplete`，原因 `identity-changed`。",
+    "独立检查配对反例日志 SHA-256 `afb92f64d1ea4729436881295941ac293795992b80830976d96ee1a8081c1dce`。修改 native 保存副本、reader 副本、paired 副本、native 归档和 paired Job 侧车复读结果的五项注入均退出 1 且 stdout 为零字节。日志标明原封存未改。",
+    "独立运行 `python -m unittest discover -s tests -p test_epro2_source.py -v` 与 `python -m unittest discover -s tests -p test_ipc_pad_capture.py -v`，分别 16 项和 11 项通过，零跳过、零失败。覆盖旧版容量、跨页歧义、回执篡改、IPC 多图、重复焊盘及单边定位。",
+    "核对 0.22.0 实现的历史全量日志。Node 1,780 项通过，日志 SHA-256 `4fdc59833e93c304b4baffd34fa4f52ac85a74f3ac67495f88bf5c16d1ed4e56`。Python 共 904 项，901 通过、3 跳过，日志 SHA-256 `8a9610defd955bf091043daf00d3aede87d7dc534b217af0fa45b5cc88a3124a`。"
+  ],
+  "remaining_limits": [
+    "复核属于 AI review。真实扩展启用、菜单调用、私有回执完整复制、独立保存修订、全工程覆盖、物理脚焊盘和人工工程签核仍待取得。",
+    "本轮未执行目标库查询、工程迁移、写入、DRC/DFM 或 LIMENGPC 在线验收。减码 99%、整机提速 1,000 倍和真实功能等价均未完成验收。"
+  ],
+  "research_basis": [
+    "E06 采用固定输入回放、反例及精确来源回链。DocEDA 对文档、页、器件、脚、网和定位的分层对应本次归档成员与导出 UID 状态的独立复核。此次复核未测论文模型、模块检索准确率或电气正确性。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-28-M4.1-N3-INDEPENDENT-REVIEW.json",
+    "docs/progress/2026-12-28-M4.1-N3-CURRENT-HEAD-REVIEW.json",
+    "docs/progress/2026-12-28-M4.1-N1-BROWSER-ARCHIVE-UID-CENSUS.json",
+    "docs/progress/2026-12-28-M4.1-N1-RA6E2-HISTORICAL-LOCATORS.json",
+    "docs/progress/2026-12-28-M4.1-N1-PUBLIC-EPRO2-REVISION-CONTROL.json",
+    "docs/progress/2026-12-28-M4.1-N2-SHARED-PAIR-REPLAY.json",
+    "docs/progress/2026-12-28-M4.1-N1-IPC-LOCATOR-REPLAY.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs",
+    ".runtime/m41-archive-uid-real-replay.json",
+    ".runtime/m41-shared-pair-failure-controls.json",
+    ".runtime/m41-archive-uid-ts.log",
+    ".runtime/m41-archive-uid-python.log"
+  ],
+  "next_goals": [
+    "在可访问的官方在线编辑器及获准测试工程，核对编辑器版本、扩展 UUID 与启用状态。采集原理图 EPRO2 和 ENET、对应 PCB IPC 与焊盘，保留 D 盘原件及可公开摘要，在新会话独立回读。LIMENGPC 从同一提交按需获取当前包和核对器，并单独记录实测。",
+    "以同板两页和异板一页对照，结合已有只读保存节点的独立标识、完整归档和网表，核实保存修订与完整覆盖。另取得原始 locator 和物理映射证据，再逐项复核 A1。"
+  ]
+}
