@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -660,6 +660,26 @@ class NativeSavedNodeControlTests(unittest.TestCase):
     def large_archive(source):
         return archive(entries=[('project2.json', b'{"title":"Example"}'), ('design.epru', source),
                                 ('IMAGE/fill.bin', b'x' * (tool.MAX_BROWSER_ARCHIVE + 1))])
+
+    def test_repacked_archives_reuse_exact_source_parsing_only_within_one_call(self):
+        import audit_jlceda_archive_body as body
+
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        repack = BrowserSavedNodeControlTests.repack
+        archives = (node_a, repack(node_a), node_b, repack(node_b))
+        self.assertEqual(len(set(archives)), 4)
+        self.write_pairs(archives)
+
+        with (patch.object(tool, 'inspect_bytes', wraps=tool.inspect_bytes) as inspect_archive,
+              patch.object(body, '_documents', wraps=body._documents) as parse_documents):
+            first = self.check_control()
+            self.assertEqual(first['state'], 'candidate-checked')
+            self.assertEqual(inspect_archive.call_args_list, [call(raw) for raw in archives])
+            self.assertEqual(parse_documents.call_args_list, [call(self.node_a), call(self.node_b)])
+
+            self.assertEqual(self.check_control(), first)
+            self.assertEqual(inspect_archive.call_args_list, [call(raw) for raw in archives] * 2)
+            self.assertEqual(parse_documents.call_args_list, [call(self.node_a), call(self.node_b)] * 2)
 
     def test_cli_compares_large_originals_with_repacked_reopens(self):
         node_a, node_b = (self.large_archive(source) for source in (self.node_a, self.node_b))

@@ -476,7 +476,7 @@ def _unique_archive_document(documents, kind, uuid, error='Expected document mus
 
 
 def _saved_document_digests(documents, expected_page, expected_pcb, *, native=False):
-    from audit_jlceda_archive_body import TOMBSTONE, _documents, _payload_rows
+    from audit_jlceda_archive_body import TOMBSTONE, _payload_rows
     from compare_jlceda_archive_records import record_key, unsupported_shell
 
     def payload_digest(rows):
@@ -605,6 +605,15 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     paths = [safe_path(path) for path in files]
     if len({str(path).casefold() for path in paths}) != len(paths):
         raise ValueError('Distinct native input files required')
+
+    @lru_cache(maxsize=1)
+    def inspect_design(source):
+        # Key on exact EPRU bytes. Each ZIP still gets its own inventory and reread.
+        documents = _documents(source)
+        board = _native_archive_board(documents, expected_page, expected_pcb)
+        digests, live = _saved_document_digests(documents, expected_page, expected_pcb, native=True)
+        return board, digests, live
+
     rows, live_payloads, reads = [], [], []
     board = None
     for archive_path, enet_path in zip(paths[::2], paths[1::2], strict=True):
@@ -613,12 +622,10 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         _check_native_enet(enet, expected_project)
         report, source = inspect_bytes(archive)
         inventory = {entry['path']: entry for entry in report['entries']}
-        documents = _documents(source)
-        archive_board = _native_archive_board(documents, expected_page, expected_pcb)
+        archive_board, digests, live = inspect_design(source)
         if board is not None and archive_board != board:
             raise ValueError('Native archive board changed between observations')
         board = archive_board
-        digests, live = _saved_document_digests(documents, expected_page, expected_pcb, native=True)
         archive_stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
         enet_stamp = {'bytes': len(enet), 'sha256': hashlib.sha256(enet).hexdigest()}
         reads.extend(((archive_path, MAX_ARCHIVE, archive_stamp), (enet_path, MAX_NATIVE_ENET, enet_stamp)))

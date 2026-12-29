@@ -61,6 +61,8 @@ python scripts/epro2_source.py --native-saved-node-control D:/private/a.epro2 D:
 
 此入口接收最大 32 MiB 的 ZIP 容器、解析最大 8 MiB 的 EPRU 正文及最大 4 MiB 的 ENET。归档内通过 SCH_PAGE → SCH → BOARD 与 PCB → BOARD 核对同板声明。两组各自检查重开前后成员清单与 ENET 原始字节，允许 ZIP 重打包。两个节点间只有非 META 的实际对象载荷出现内容差异时才通过对照。只改标题、记录重排和空载荷删除均不计入。CLI 结束前逐件复读原件，标准输出只含摘要，不解包落盘。
 
+同一次核对中 EPRU 字节完全一致时复用板链与正文摘要。ZIP 的完整成员校验、ENET 校验及八份原件的末次复读分别执行，下一次调用从磁盘重新读取。
+
 `candidate-checked` 仅表示所提交文件的内容对照成功。`archive_enet_binding=unverified`、`revision_authority=unknown` 和 `fresh_readback=not-verified` 仍待独立核验。需另保留真实节点身份、活动 PCB 的 IPC/焊盘回执及其同次绑定。旧 0.23.0 扩展和 768 KiB 私有回执仍可按上面的原方式核对。
 
 ## 核对 IPC-D-356A 与 PCB 焊盘
