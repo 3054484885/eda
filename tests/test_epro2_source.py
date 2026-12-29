@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -17,11 +18,12 @@ sys.path.insert(0, str(ROOT/'scripts'))
 import epro2_source as tool
 
 
-def archive(entries=None, *, metadata=b'{"title":"Example"}', source=b'opaque source bytes\r\n'):
+def archive(entries=None, *, metadata=b'{"title":"Example"}', source=b'opaque source bytes\r\n',
+            compression=zipfile.ZIP_STORED):
     if entries is None:
         entries = [('project2.json', metadata), ('design.epru', source), ('IMAGE/', b''), ('IMAGE/unrendered.bin', b'image-witness')]
     stream = io.BytesIO()
-    with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_STORED) as z:
+    with zipfile.ZipFile(stream, 'w', compression=compression) as z:
         for name, data in entries:
             z.writestr(name, data)
     return stream.getvalue()
@@ -215,6 +217,20 @@ class Epro2SourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '(size|digest)'):
             tool.inspect_browser_capture(json.dumps(browser_capture(too_large, too_large, version='0.22.0')).encode())
 
+    def test_browser_capture_modification_timestamp_matches_host_field(self):
+        raw = archive(source=PAGE)
+        capture = browser_capture(raw, raw, version='0.22.0')
+        for timestamp in (None, '2026-12-29T12:00:00Z', '\U0001f600' * 64):
+            with self.subTest(timestamp=timestamp):
+                capture['receipt']['project_modified_at'] = timestamp
+                report = tool.inspect_browser_capture(json.dumps(capture).encode())
+                self.assertEqual(report['state'], 'candidate-checked')
+                self.assertEqual(report['common_revision'], 'unknown')
+        for timestamp in ('x\x00y', ' \ufeff ', '\U0001f600' * 65):
+            with self.subTest(timestamp=timestamp), self.assertRaisesRegex(ValueError, 'modification timestamp'):
+                capture['receipt']['project_modified_at'] = timestamp
+                tool.inspect_browser_capture(json.dumps(capture).encode())
+
     def test_browser_uid_census_keeps_absence_and_cross_page_ambiguity(self):
         def row(atom_type, atom_id, **data):
             return (json.dumps(dict(type=atom_type, id=atom_id)) + '||' + json.dumps(data) + '|\n').encode()
@@ -359,6 +375,21 @@ class Epro2SourceTests(unittest.TestCase):
             self.assertEqual(json.loads(run.stdout)['active_page_occurrences'], [2, 2])
             self.assertEqual(list(root.iterdir()), [capture])
             self.assertEqual(capture.read_bytes(), payload)
+
+    def test_browser_capture_cli_reports_invalid_deflate_as_json(self):
+        raw = bytearray(archive(source=PAGE, compression=zipfile.ZIP_DEFLATED))
+        filename_length, extra_length = struct.unpack_from('<HH', raw, 26)
+        raw[30 + filename_length + extra_length] = 0x07  # Reserved DEFLATE block type.
+        bad_archive = bytes(raw)
+        payload = json.dumps(browser_capture(bad_archive, bad_archive, version='0.22.0')).encode()
+        with tempfile.TemporaryDirectory() as directory:
+            capture = Path(directory) / 'capture.json'
+            capture.write_bytes(payload)
+            run = subprocess.run([sys.executable, str(ROOT/'scripts/epro2_source.py'),
+                                  '--browser-capture', str(capture)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stdout, '')
+        self.assertEqual(json.loads(run.stderr), {'error': 'Invalid DEFLATE archive member'})
 
 
 if __name__ == '__main__':

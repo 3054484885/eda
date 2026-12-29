@@ -14,6 +14,7 @@ import re
 import stat
 import sys
 import zipfile
+import zlib
 from bounded_io import limited_bytes, READ_BLOCK_BYTES
 
 MAX_ARCHIVE = 32 * 1024 * 1024
@@ -142,7 +143,10 @@ def inspect_bytes(raw):
             keep = info is sources[0] or info is project[0]
             with archive.open(info) as stream:
                 while True:
-                    chunk = stream.read(min(READ_BLOCK_BYTES, info.file_size + 1 - length))
+                    try:
+                        chunk = stream.read(min(READ_BLOCK_BYTES, info.file_size + 1 - length))
+                    except zlib.error as exc:
+                        raise ValueError('Invalid DEFLATE archive member') from exc
                     if not chunk:
                         break
                     length += len(chunk)
@@ -355,7 +359,7 @@ def inspect_browser_capture(raw):
             or not valid_browser_id(page) or not (valid_browser_id(tab) or tab == page + '@' + project)):
         raise ValueError('Invalid browser page identity')
     modified_at = receipt['project_modified_at']
-    if modified_at is not None and (not isinstance(modified_at, str) or len(modified_at) > 128 or not modified_at.strip()):
+    if modified_at is not None and not valid_browser_field(modified_at):
         raise ValueError('Invalid browser modification timestamp')
     net_stamp = receipt['schematic_netlist']
     _require_shape(net_stamp, {'api', 'bytes', 'format', 'samples', 'sha256'})

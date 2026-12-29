@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-ARCHIVE-CLI-REGRESSION",
+  "title": "网页版归档核对器的错误回执与时间字段",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 的网页版只读归档回执本地复算，基线 1ae3cc715065ac7bb516c1ec681b4a84e13b97b3。本节点只修复 CLI 合同。在线采集和 A1 来源准入仍未完成。",
+  "work_completed": [
+    "EDA 子代理复核官方在线入口和 CLI 边界，实测本机第三方 CLI 的只读健康检查。QA 子代理独立复现归档损坏与时间字段问题，开发子代理修复并增加回归，主代理复查和发布。",
+    "在浏览器回执离线核对器统一区分合法、缺失和无效修改时间。为配套原件归档的压缩损坏保留可机读错误。"
+  ],
+  "problems": [
+    "旧核对器对 ZIP 成员的 DEFLATE 错误输出 Python traceback。一个中央目录完整且归档摘要匹配的回执也能触发该路径。",
+    "旧核对器用 Python 字符数衡量修改时间，且未完整排除宿主拒绝的字符。它会接受包含控制字符或超过 128 个 UTF-16 单元的值。",
+    "本轮应用内浏览器无法打开专业版网页标签。本机第三方 CLI 健康检查未找到连接器服务。LIMENGPC 的主机名已经可以解析，SSH 服务回应但当前非交互认证未通过。"
+  ],
+  "solutions": [
+    "把归档成员读取时的 zlib.error 转换为已有 CLI 能处理的 ValueError。合成反例保留有效 ZIP 中央目录并重新计算回执中的原始归档摘要。",
+    "复用 PCB 回执已有的字段校验函数，保留 null 和合规的 128 个 UTF-16 单元。没有把修改时间提升为保存修订证明。",
+    "核对官方网关 v2.1.0 固定提交中的 EASYEDA_GATEWAY_HOME。单次本地 status 实测在 D 盘隔离目录生成日志和状态文件，并报告服务未运行。核对后逐项清除该试验文件。"
+  ],
+  "validation": [
+    "修复前复现两个问题。修复后 20 项归档测试和 11 项 PCB 回执测试通过。损坏归档退出 1，stdout 为空，stderr 为可解析的单条 JSON。合法时间回执仍保持 common_revision=unknown。",
+    "在 D 盘加载项目环境后运行 python -m unittest discover -s tests -v。共 909 项，906 通过、3 跳过、0 失败，耗时 341.972 秒。完整本机日志 SHA-256 97e6ef67e5b332b376b7b5927bde685fac5e180a305757811dae8792dbedbf40。",
+    "网关源为 easyeda/eext-run-api-gateway 的公开提交 05b37ad144cb18a1bd1c2e6788257010e709d829。Node v24.18.0 执行 status 退出 2，没有启动服务。扩展发布包仍为 0.22.0，本轮未安装。"
+  ],
+  "remaining_limits": [
+    "未取得网页扩展启用、工程上下文、实际 API 或新会话回执。网关实验只覆盖本机 status 路径，未配对，未覆盖浏览器状态。LIMENGPC 本轮未进入远程桌面或在线编辑器。",
+    "A1 仍需独立保存节点权威、设计范围电气覆盖和物理脚焊盘证据。本轮未进入目标库或写入工程，未验证减码比例、整机提速或全部功能等价。"
+  ],
+  "research_basis": [
+    "本节点为证据输入合同与错误处理。沿 E06 分开记录宿主采集、原始字节、离线诊断和来源权威，没有运行论文模型或测量工程准确率。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "tests/test_epro2_source.py",
+    "distributions/eda-online-context-probe.eext",
+    ".runtime/tmp/m41-browser-archive-cli-unittest-6c2290.log"
+  ],
+  "next_goals": [
+    "在真网页版的隔离工程确认扩展启用，获取上下文、原理图归档与 ENET、PCB IPC 和焊盘回执，在新会话重新读回。用两个保存节点分别核对完整清单和独立修订权威。"
+  ]
+}
