@@ -29,7 +29,10 @@
     "同一份 RA6E2 封存输入执行 replay-source-closure.mjs，2 器件、5 单元、69 脚，仍为 source-closure-blocked。两版完整 stdout 均为 189678 字节，SHA-256 acf852ba0936c9b8a32d4db21553f269ab7f8bfaa9f24801690557576fd2e186。本轮仅比较摘要，没有新增本地原件副本。",
     "AI QA 在相同 44 项断言上比较基线和改后实现，两版均通过，0 失败、0 跳过。核对逻辑件输出次序、组内引脚和原始定位顺序、重复与缺失的拒绝优先级。",
     "带固定原生组件重新运行 npm test，1703 项通过，0 失败、0 跳过，179869.5904 ms。首次日志 SHA-256 54eb0f4106748a9361f3526a9721b3e2bd9d2e3dbe0ba80bf51e977131f75b3a。成功复跑日志 SHA-256 ac79bf100b6c6e4b282a00f4bdebc68b2da2bbc44a3777f3fe97a2a1b682ba69。",
-    "python -m unittest discover -s tests -v 运行 876 项，873 通过，3 跳过，353.130 秒。两项需要符号链接权限，一项需要真实 ngspice47。日志 SHA-256 54f558032aa7b46088a4476e67f52b0e4026d88fdc94b18c1ca3800d75db7a0c。"
+    "python -m unittest discover -s tests -v 运行 876 项，873 通过，3 跳过，353.130 秒。两项需要符号链接权限，一项需要真实 ngspice47。日志 SHA-256 54f558032aa7b46088a4476e67f52b0e4026d88fdc94b18c1ca3800d75db7a0c。",
+    "2026-12-30 在 e7ff14c16f2ee69a516ea19517bbf5a9cface5e2 复用同一公开基准。Node v24.18.0 下核对当前与基线编译字节摘要，25/200/1000 器件中位耗时为 0.108512→0.101796、0.987280→0.623592、12.121200→2.834800 ms，分别约 1.07、1.58、4.28 倍。三组输出逐字节与基线一致，SHA-256 同前。每组仍为 12 轮预热、31 轮交替测量。",
+    "2026-12-30 用锁定 TypeScript 重新构建当前提交，定向执行 scoped-topology-candidate、source-closure-topology-adapter、topology-unit-pins 测试，98 项通过、0 失败、0 跳过。按三份固定输入复跑真实封存 RA6E2 离线回放，退出 0，stderr 为空，stdout 194193 字节含行尾换行，正文 SHA-256 为 cf3a76cc31b9cf13d84f63a1648717bad95ab809daba404e23ddea080f222230，与已发布的 N2 生命周期回放正文一致。结果仍保留 source-closure-blocked。单次耗时 1857.8 ms 未参与配对提速计算。基线临时编译文件已清除。",
+    "2026-12-30 QA 子代理按 Git 跟踪的 adapters/jlceda/src TypeScript 文件重算局部代码量。历史配对 f94ae03 与 97cb698 的物理行数为 15513 与 15514，非空白行数均为 15071。当前提交同一目录为 24034 物理行、23316 非空白行。历史与当前间包含后续功能，尚缺全产品同功能的起始版本和统一源文件清单。"
   ],
   "remaining_limits": [
     "合成选区运行仅测单次离线拓扑派生。项目整体运行速度提升 1000 倍、减码 99% 及所有功能的真实宿主验收均待验证。",
@@ -54,7 +57,9 @@
     "docs/progress/2026-12-24-M4.1-LIMENGPC-PREPARATION.json",
     ".runtime/m41-current-topology-adapter.log",
     ".runtime/m41-current-topology-adapter-retry.log",
-    ".runtime/m41-current-topology-python.log"
+    ".runtime/m41-current-topology-python.log",
+    "docs/progress/2026-12-28-M4.1-N2-LIFECYCLE-REPLAY-PERF.json",
+    "docs/progress/2026-12-23-M4.1-N1B-PERF-CODE-SIZE-AUDIT.md"
   ],
   "next_goals": [
     "从已登录的 V4.1.140 编辑器核对管理器、导入提示、启用状态和真实只读工程回执。按工程权限仅共享脱敏摘要。",
