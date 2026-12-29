@@ -63,6 +63,15 @@ python scripts/epro2_source.py --native-saved-node-control D:/private/a.epro2 D:
 
 同一次核对中 EPRU 字节完全一致时复用板链与正文摘要。ZIP 的完整成员校验、ENET 校验及八份原件的末次复读分别执行，下一次调用从磁盘重新读取。
 
+可先用下面的命令检查一份直接导出原件的板链和正文。标准输出为 JSON，输入文件保持原样。
+
+```powershell
+. ./scripts/project-env.ps1
+python scripts/epro2_source.py --inspect-saved-archive D:/private/project.epro2 --expected-project project-id --expected-page schematic-page-id --expected-pcb pcb-id
+```
+
+这两个原件入口识别 V4.1.148 样本中的分段格式。登记头与带唯一 META 的声明头相邻，两者内容相同且票据连续。原理图页和 PCB 另有一个 DOCHEAD 不含 ticket 的正文段，正文头仅 `client` 与声明头不同。PCB 正文内如果同一规范 `LAYER` 键恰有两条普通记录，则按该段的较大 ticket 投影，并在 `archive_projection` 留下两行的 ticket 与 SHA-256。其他重号、平票、删除、控制记录、跨类型 UUID 复用和不支持的分段仍拒绝。单件核对和四路中的分段归档要求 `project2.json` 声明工程 UUID。四路的历史单段归档可省略该字段，已有声明仍须与预期工程匹配。此分支只处理所选原理图、PCB 和归板链。 [官方格式规则](https://prodocs.easyeda.com/en/format/index/#add-change-delete-append-only-resolved-by-eventual-consistency)
+
 每对原件的 `page_uid_observation` 按归档中的普通原理图页统计直接 UID。这里的 `active` 表示命令指定的图页。网表键按指定页、其他页、歧义、未定位分别计数，缺少直接 UID 的组件单列。同一图页重复出现的逻辑 UID 只计一个键，跨页同 UID 标记为歧义。内容一致时可复用归档的 UID 索引，每份 ENET 都独立匹配。若页记录无法解析，报告保留诊断状态。计数反映器件键声明，脚网、隐藏层次、导出范围及同修订仍需独立证据。
 
 `candidate-checked` 仅表示所提交文件的内容对照成功。`archive_enet_binding=unverified`、`revision_authority=unknown` 和 `fresh_readback=not-verified` 仍待独立核验。需另保留真实节点身份、活动 PCB 的 IPC/焊盘回执及其同次绑定。旧 0.23.0 扩展和 768 KiB 私有回执仍可按上面的原方式核对。

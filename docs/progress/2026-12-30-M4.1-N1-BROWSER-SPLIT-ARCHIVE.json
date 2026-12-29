@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-SPLIT-ARCHIVE",
+  "title": "网页版分段工程原件的归板与正文核对",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 原件读取。基线 f221a7faf402a278fdc7fb642459466efb9e3778。复用本机 V4.1.148 已封存公开 RA6E2 导出件及其 PCB1 只读回执。A1 保持 blocked。",
+  "work_completed": [
+    "在现有 epro2_source.py 增加 --inspect-saved-archive。它与原生四对 EPRO2/ENET 入口共用所选文档投影和归板核对。单件命令读取 ZIP 与 EPRU、核对 project2.json 和预期项目、页及 PCB，并在结束前复读归档。",
+    "对 V4.1.148 样本的同文档分段，核对相邻登记与声明头、唯一 META、头字段和局部票据，再识别单一正文段。通过 SCH_PAGE → SCH → BOARD 与 PCB → BOARD 核对归板。兼容路径保留原始归档和被替代与选定 LAYER 的行摘要。",
+    "EDA 子代理固定官方 Skill 与 Viewer 源码并核对其不同职责。QA 子代理独立分析 EPRU 分段、添加合成反例、对读实际 PCB1 焊盘回执。审查子代理复现新旧格式混用时的错工程漏判。主代理完成实现、真实原件回放和公开发布范围核对。"
+  ],
+  "problems": [
+    "网页 EPRU 的 200 个 DOCHEAD 含多种形态。目标 SCH 为 2 段，P1、PCB1 各 3 段。PCB1 的 META 与正文之间还有独立 FONT 段。公开 Viewer 只在前缀相邻且前段为空或仅有 META 时合并，不能用该行为证明此原件归属。 [固定 Viewer](https://github.com/easyeda/easyeda-viewer/blob/6afb7258e8e46bd636240e8113a48a883f9488f8/src/core/parse/records.ts#L80-L118)",
+    "PCB1 正文的 2592、2593 行具有同一个规范 LAYER 键，票号为 90、91。两份官方材料都允许同一键的不同票据取较大值。两份材料对平票时如何比较 client 的表述相反。 [格式 Skill](https://github.com/easyeda/easyeda-format-skill/blob/e640ab3ec6fbb00c320cee36ccdfe64d4d97be5f/skill_zh-cn/SKILL.md#L71-L81) · [旧官方 CLI 格式文档](https://github.com/easyeda/easyeda-client-cli/blob/5452c638fca802ea29e27277479a56d869feb10a/easyeda-format.md#L18-L29)"
+  ],
+  "solutions": [
+    "按照现场记录验证登记、声明、正文各段，以相同 UUID、类型、版式、时间和头字段约束选取正文。普通正文票据按段自 1 连续。仅有限处理同一 PCB 正文段的两个同键 LAYER。平票、第三条记录、跨类型键、其他重号、删除、控制记录和不支持的分段保持拒绝。",
+    "归档投影应用于两个原件核对入口。四路仅在有投影时增加 archive_projection。各归档显式声明的工程 UUID 都须与预期项目一致。单件入口和分段归档要求该字段存在，历史单段缺字段仍可作为候选读取。原扩展私有回执、全量来源解析和 4.1.128 逐行审计沿用原有行为。",
+    "复用 D 盘现有封存文件与格式 Skill。回放里的 ZIP 重打包、改线宽和合成 ENET 置于 D 盘单个临时目录，验证后全部删除。公开报告仅存摘要、计数与出处。"
+  ],
+  "validation": [
+    "真实原件 1289426 字节，SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。实际 CLI 返回 candidate-checked、matching-declarations，SCH/P1/PCB1 段数 2/3/3。保留被替代行 8beda5240c290766cc5b84515179785ed74e8e893b4b5c59647fd8a2d1bacc58 和选定行 a80facd86af2f27589085a6fea2102bca7dd83c5a87d19434d9cbd7519298be3。目录内原件前后摘要相同。",
+    "用上述网页原件和合成 ENET 实测三组四对原件。四路正文相同、B 只改低票 LAYER 均为 blocked。B 改所选 PCB 走线宽度得到 candidate-checked。每组两次观测仍检查完整归档清单，测试重开仅用可控 ZIP 变体，三个权限与修订字段始终为未验证。",
+    "QA 以私有 EPRO2 和既有现场 PCB1 typed pads 原文各自固定摘要，按器件图元、焊盘号和模板焊盘 ID 对照归档 PAD_NET。175/175 唯一定位相同，175/175 的网名字符串相同。该结果为同一次会话的串行声明对账。",
+    "主代理在本机重载公开 P1 后通过已安装连接器调用 doc source get，再切到 PCB1 重复。P1 源码 296606 字节、SHA-256 53726c26cea58a7dd8929e54009b0d48bd99a87d22d3cbca9a58615b1f67a93d；PCB1 源码 986986 字节、SHA-256 cdd74d24b340e293301a5626e97f7e80837d893daede69871bbb9a4a24f4f8e2。两份各含同一目标的一段 DOCHEAD，无重复正文键。采集结束恢复 P1 并停止本次隔离服务。",
+    "独立两种读取路径的 PCB1 正文各有 175 个唯一 PAD_NET 键，键及 padNet 175/175 相同。直接读取多 attrsMap 和 propagationDelay。89 个共有 LAYER 中包含争议键，直接读取的 layerName 与票 91 相同。P1 共有键 843 个，仅 1 个完整载荷相同。PCB1 共有键 1737 个，其中 1007 个完整载荷相同。此处未合并坐标表达与原导出机理，也未认证共同修订。",
+    "回归覆盖原件入口、原生四对重打包、历史字段兼容、票据和平票、错误工程、第二种图元或类型复用、超 JS 安全整数、FONT 夹段、非邻接声明、控制记录和墓碑。最终定向 46 项全通过。最终全量 946 项，943 通过、3 跳过、0 失败，377.529 秒，日志 SHA-256 9dcc2242a2ec5ecf12a15669b98e0c1ceee2ba36ba104e7adffdf7a8b8ab5e14。"
+  ],
+  "remaining_limits": [
+    "分段识别覆盖已观察的 4.1.148 导出形态。FOOTPRINT 和 BLOB 有其他分段或重号，未做通用文档归并、历史重放、电气或制造验证。官方查看器的渲染选择不作为编辑器规范。",
+    "此归档仅覆盖公开 PCB1。真实命名节点的首次与独立重开四路、同期 ENET、固定 PCB2 的 IPC-D-356A 及修订见证仍待取证。项目 0.23.0 探针尚待现场导入核对。",
+    "用本机已知 SSH 主机键关联到 LIMENGPC 的现有端点，TCP 22 在认证前超时。本轮没有向它复制项目。全功能等价、99% 删码与整机 1000 倍目标未验收。"
+  ],
+  "research_basis": [
+    "作为 E06 来源回放实验，按 DocEDA 的结构与来源分层保留原始归档、文档段、候选载荷和焊盘关联，分开核验。分段和票据规则来自厂商材料及原件对照，未声称复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "tests/test_epro2_source.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-LIVE-BOARD-BINDING.json",
+    ".runtime/tmp/m41-split-epru-unittest.log"
+  ],
+  "next_goals": [
+    "让同一获准工程的两个已存在命名节点走实际网页原件导出，按 A 首次、A 独立重开、B 首次、B 独立重开收齐 EPRO2、同期 ENET 与真实 PCB 回执，再核对独立修订见证。",
+    "在具有 D 盘落盘路径的活动 PCB 采集原始 IPC-D-356A，将焊盘、归档定位与 IPC 装配地址分别对照。优先核对固定 PCB2 的来源及修订资格。"
+  ]
+}

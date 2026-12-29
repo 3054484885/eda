@@ -573,13 +573,13 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
                 archive_board_link='matching-declarations')
 
 
-def _archive_board(documents, page, pcb, *, browser=False):
+def _archive_board(documents, page, pcb, *, browser=False, select=_unique_archive_document):
     from compare_jlceda_archive_records import unsupported_shell
 
     origin = 'browser' if browser else 'native'
 
     def stable_document(kind, uuid):
-        document = _unique_archive_document(documents, kind, uuid)
+        document = select(documents, kind, uuid)
         for _, shell, _ in document[1:]:
             # The browser content comparison already reports unsupported selected
             # design records. Validate the board declaration here in all cases.
@@ -606,6 +606,120 @@ def _archive_board(documents, page, pcb, *, browser=False):
     return board
 
 
+def _split_archive_document(source, kind, groups):
+    """Project one observed export shape without replaying general EPRU history."""
+    from audit_jlceda_archive_body import _canonical
+    from compare_jlceda_archive_records import record_key, unsupported_shell
+
+    error = 'Unsupported split archive document'
+    if kind not in ('SCH', 'SCH_PAGE', 'PCB') or len(groups) != (2 if kind == 'SCH' else 3):
+        raise ValueError(error)
+    registry, declaration = groups[:2]
+    if len(registry) != 1 or len(declaration) != 2:
+        raise ValueError(error)
+    prefix = b'\n'.join(row[0] for row in (*registry, *declaration))
+    # The declaration triplet is consecutive. The body can follow other
+    # documents (a FONT document intervenes in the 4.1.148 PCB1 export).
+    if not (source.startswith(prefix + b'\n') or b'\n' + prefix + b'\n' in source
+            or source == prefix or source.endswith(b'\n' + prefix)):
+        raise ValueError(error)
+    _, registry_shell, head = registry[0]
+    _, declaration_shell, declaration_head = declaration[0]
+    _, meta_shell, meta = declaration[1]
+    ticket = registry_shell.get('ticket')
+    if (type(ticket) is not int or not 1 <= ticket <= 2**53 - 3
+            or registry_shell != {'type': 'DOCHEAD', 'ticket': ticket}
+            or declaration_shell != {'type': 'DOCHEAD', 'ticket': ticket + 1}
+            or meta_shell != {'type': 'META', 'id': 'META', 'ticket': ticket + 2}
+            or type(declaration_shell.get('ticket')) is not int or type(meta_shell.get('ticket')) is not int
+            or not isinstance(meta, dict) or _canonical(head) != _canonical(declaration_head)):
+        raise ValueError(error)
+    expected = {'client', 'docType', 'editVersion', 'updateTime', 'uuid', 'version'}
+    if (set(head) - {'user'} != expected or not valid_browser_id(head['client'])
+            or not isinstance(head['editVersion'], str)
+            or not re.fullmatch(r'4\.1\.\d+(?:\.[A-Za-z0-9_-]+)?', head['editVersion'])
+            or type(head['updateTime']) is not int or not 1 <= head['updateTime'] <= 2**53 - 1
+            or not isinstance(head['version'], str) or head['version'] != str(head['updateTime'])):
+        raise ValueError(error)
+    if kind == 'SCH':
+        return declaration, []
+
+    body = groups[2]
+    _, body_shell, body_head = body[0]
+    body_identity = dict(body_head, client=head['client'])
+    if (body_shell != {'type': 'DOCHEAD'} or not valid_browser_id(body_head.get('client'))
+            or body_head['client'] == head['client'] or _canonical(body_identity) != _canonical(head)
+            or len(body) < 2 or (body[1][1].get('type'), body[1][1].get('id')) != ('CANVAS', 'CANVAS')):
+        raise ValueError(error)
+
+    records, replaced, superseded_tickets, superseded = {}, set(), set(), []
+    for position, row in enumerate(body[1:], start=1):
+        line, shell, payload = row
+        key, issue = record_key({'shell': shell})
+        if (set(shell) != {'type', 'id', 'ticket'} or type(shell['ticket']) is not int
+                or shell['ticket'] != position or unsupported_shell(shell) or issue
+                or not isinstance(payload, dict) or 'META' in (shell['type'], shell['id'])):
+            raise ValueError('Unsupported split archive body record')
+        previous = records.get(key)
+        if previous is not None:
+            layer = json.loads(key.removeprefix('array:')) if key.startswith('array:') else None
+            if (kind != 'PCB' or key in replaced or (previous[1]['type'], shell['type']) != ('LAYER', 'LAYER')
+                    or not isinstance(layer, list) or len(layer) != 2 or layer[0] != 'LAYER'
+                    or type(layer[1]) is not int or layer[1] < 0):
+                raise ValueError('Ambiguous split archive body record')
+            replaced.add(key)
+            previous_ticket = previous[1]['ticket']
+            superseded_tickets.add(previous_ticket)
+            superseded.append({'superseded_ticket': previous_ticket, 'selected_ticket': position,
+                               'superseded_row_sha256': hashlib.sha256(previous[0]).hexdigest(),
+                               'selected_row_sha256': hashlib.sha256(line).hexdigest()})
+        records[key] = row
+    active = (row for row in body[1:] if row[1]['ticket'] not in superseded_tickets)
+    return [*declaration, *active], superseded
+
+
+def _native_archive_design(source, page, pcb):
+    from audit_jlceda_archive_body import _documents
+
+    documents = _documents(source)
+    shapes, superseded = {}, []
+
+    def select(docs, kind, uuid):
+        groups = docs.get((kind, uuid), ())
+        if len(groups) <= 1 or any(other_uuid == uuid and other_kind != kind for other_kind, other_uuid in docs):
+            return _unique_archive_document(docs, kind, uuid)
+        selected, discarded = _split_archive_document(source, kind, groups)
+        docs[(kind, uuid)] = [selected]
+        shapes[kind] = len(groups)
+        superseded.extend(discarded)
+        return selected
+
+    board = _archive_board(documents, page, pcb, select=select)
+    digests, live = _saved_document_digests(documents, page, pcb, native=True)
+    projection = {'documents': shapes, 'superseded_pcb_layers': superseded} if shapes else None
+    return board, digests, live, documents, projection
+
+
+def _inspect_saved_archive(file, expected_project, expected_page, expected_pcb):
+    from compare_jlceda_archive_records import read, safe_path
+
+    path = safe_path(file)
+    report, source = inspect_bytes(read(path, MAX_ARCHIVE))
+    if report['project_metadata'].get('uuid') != expected_project:
+        raise ValueError('Unexpected archive project identity')
+    _, digests, live, _, projection = _native_archive_design(source, expected_page, expected_pcb)
+    stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
+    if not _artifact_digest(read(path, MAX_ARCHIVE), stamp, MAX_ARCHIVE):
+        raise ValueError('Native input changed during inspection')
+    return {
+        'schema_version': 1, 'kind': 'jlceda-saved-archive-inspection',
+        'state': 'blocked' if None in live else 'candidate-checked',
+        'archive': stamp, 'source_sha256': report['source_sha256'], 'archive_board_link': 'matching-declarations',
+        'archive_projection': projection, **digests,
+        'revision_authority': 'unknown', 'fresh_readback': 'not-verified', 'engineering_verified': False,
+    }
+
+
 def _check_native_enet(raw, expected_project):
     decoded = strict_metadata_json(raw)
     if (not isinstance(decoded, dict) or decoded.get('version') != '2.0.0'
@@ -629,7 +743,6 @@ def _check_native_enet(raw, expected_project):
 
 def _native_saved_node_control(files, expected_project, expected_page, expected_pcb):
     """Check supplied original bytes without assigning a producer or revision."""
-    from audit_jlceda_archive_body import _documents
     from compare_jlceda_archive_records import read, safe_path
 
     if (len(files) != 8 or not all(map(valid_browser_id, (expected_project, expected_page, expected_pcb)))
@@ -642,10 +755,8 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     @lru_cache(maxsize=1)
     def inspect_design(source):
         # Key on exact EPRU bytes. Each ZIP still gets its own inventory and reread.
-        documents = _documents(source)
-        board = _archive_board(documents, expected_page, expected_pcb)
-        digests, live = _saved_document_digests(documents, expected_page, expected_pcb, native=True)
-        return board, digests, live, _archive_page_uids(documents)
+        board, digests, live, documents, projection = _native_archive_design(source, expected_page, expected_pcb)
+        return board, digests, live, _archive_page_uids(documents), projection
 
     rows, live_payloads, reads = [], [], []
     board = None
@@ -655,7 +766,10 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         keys, uid_error = _check_native_enet(enet, expected_project)
         report, source = inspect_bytes(archive)
         inventory = {entry['path']: entry for entry in report['entries']}
-        archive_board, digests, live, uid_index = inspect_design(source)
+        archive_board, digests, live, uid_index, projection = inspect_design(source)
+        metadata = report['project_metadata']
+        if (projection or 'uuid' in metadata) and metadata.get('uuid') != expected_project:
+            raise ValueError('Unexpected archive project identity')
         if board is not None and archive_board != board:
             raise ValueError('Native archive board changed between observations')
         board = archive_board
@@ -667,6 +781,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
             'archive': archive_stamp, 'enet': enet_stamp, 'inventory': inventory,
             'archive_inventory_sha256': _archive_inventory_digest(inventory), **digests,
             'page_uid_observation': census,
+            **({'archive_projection': projection} if projection else {}),
         })
         live_payloads.append(live)
     for path, limit, stamp in reads:
@@ -721,6 +836,7 @@ def main():
     mode.add_argument('--input')
     mode.add_argument('--browser-capture')
     mode.add_argument('--browser-scope-pipe', nargs=3, help=argparse.SUPPRESS)
+    mode.add_argument('--inspect-saved-archive', metavar='EPRO2')
     mode.add_argument('--browser-saved-node-control', nargs=4, metavar=('A_FIRST', 'A_REOPEN', 'B_FIRST', 'B_REOPEN'))
     mode.add_argument('--native-saved-node-control', nargs=8, metavar=(
         'A_EPRO2', 'A_ENET', 'A_REOPEN_EPRO2', 'A_REOPEN_ENET', 'B_EPRO2', 'B_ENET', 'B_REOPEN_EPRO2', 'B_REOPEN_ENET'))
@@ -735,11 +851,11 @@ def main():
     if args.browser_saved_node_control is not None:
         if not all(map(valid_browser_id, expected)):
             parser.error('--browser-saved-node-control requires --expected-project, --expected-page and --expected-pcb')
-    elif args.native_saved_node_control is not None:
+    elif args.native_saved_node_control is not None or args.inspect_saved_archive is not None:
         if not all(map(valid_browser_id, expected)):
-            parser.error('--native-saved-node-control requires --expected-project, --expected-page and --expected-pcb')
+            parser.error('Native archive checks require --expected-project, --expected-page and --expected-pcb')
     elif any(value is not None for value in expected):
-        parser.error('Expected IDs are supported only with --browser-saved-node-control or --native-saved-node-control')
+        parser.error('Expected IDs are supported only with saved archive or saved node checks')
     try:
         d_path(Path.cwd())
         if args.browser_saved_node_control is not None:
@@ -748,6 +864,10 @@ def main():
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.native_saved_node_control is not None:
             checked = _native_saved_node_control(args.native_saved_node_control, *expected)
+            print(json.dumps(checked, ensure_ascii=False))
+            return 0 if checked['state'] == 'candidate-checked' else 3
+        if args.inspect_saved_archive is not None:
+            checked = _inspect_saved_archive(args.inspect_saved_archive, *expected)
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.browser_scope_pipe is not None:

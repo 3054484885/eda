@@ -745,7 +745,8 @@ class NativeSavedNodeControlTests(unittest.TestCase):
                 self.assertEqual(observed[kind]['sha256'], hashlib.sha256(raw).hexdigest())
             for key in ('archive_inventory_sha256', 'schematic_payload_sha256', 'pcb_payload_sha256'):
                 self.assertRegex(observed[key], r'^[0-9a-f]{64}$')
-            for key in ('archive_before', 'archive_after', 'extension_version', 'enet_api', 'active_page', 'capture_sha256'):
+            for key in ('archive_before', 'archive_after', 'extension_version', 'enet_api', 'active_page', 'capture_sha256',
+                        'archive_projection'):
                 self.assertNotIn(key, observed)
         self.assertNotIn('private-part', run.stdout)
         self.assertEqual(run.stderr, '')
@@ -919,6 +920,140 @@ class NativeSavedNodeControlTests(unittest.TestCase):
 
         with (patch.object(records, 'read', side_effect=mutate_after_read),
               self.assertRaisesRegex(ValueError, 'changed during inspection')):
+            self.check_control()
+
+    @staticmethod
+    def row(kind, payload=None, **fields):
+        shell = json.dumps(dict(type=kind, **fields), separators=(',', ':'))
+        body = '' if payload is None else json.dumps(payload, separators=(',', ':'))
+        return f'{shell}||{body}|\n'.encode()
+
+    def source(self, *, stale_name='old-layer-name', trace_layer=1):
+        row = self.row
+
+        def header(kind, uuid):
+            return dict(client='metadata-client', docType=kind, editVersion='4.1.148',
+                        updateTime=100, uuid=uuid, version='100')
+
+        def segments(kind, uuid, ticket, links, body=b'', intervening=b''):
+            head = header(kind, uuid)
+            prefix = (row('DOCHEAD', head, ticket=ticket) + row('DOCHEAD', head, ticket=ticket+1)
+                      + row('META', links, id='META', ticket=ticket+2))
+            return prefix + intervening + row('DOCHEAD', dict(head, client='content-client')) + body if body else prefix
+
+        layer_id = '["LAYER",1]'
+        return (row('DOCHEAD', header('BOARD', 'board-1'), ticket=2)
+                + row('META', {'title': 'Example', 'zIndex': 0}, id='META', ticket=1)
+                + segments('SCH', 'schematic-1', 3, {'board': 'board-1'})
+                + segments('SCH_PAGE', 'page-1', 10, {'schematic': 'schematic-1'},
+                           row('CANVAS', {}, id='CANVAS', ticket=1)
+                           + row('WIRE', {'net': 'GND'}, id='wire-1', ticket=2))
+                + segments('PCB', 'pcb-1', 13, {'board': 'board-1'},
+                           row('CANVAS', {}, id='CANVAS', ticket=1)
+                           + row('LAYER', {'layerName': stale_name}, id=layer_id, ticket=2)
+                           + row('LAYER', {'layerName': 'selected-layer-name'}, id='["LAYER", 1]', ticket=3)
+                           + row('LINE', {'layerId': trace_layer}, id='trace-1', ticket=4),
+                           intervening=row('DOCHEAD', header('FONT', 'font-1'))
+                           + row('FONT', {}, id='font-1', ticket=1)))
+
+    @staticmethod
+    def saved_archive(source, project='project-1'):
+        return archive(source=source, metadata=json.dumps({'title': 'Example', 'uuid': project}).encode())
+
+    def inspect_archive(self, raw):
+        path = self.paths[0]
+        path.write_bytes(raw)
+        command = [sys.executable, str(ROOT/'scripts/epro2_source.py'), '--inspect-saved-archive', str(path),
+                   '--expected-project', 'project-1', '--expected-page', 'page-1', '--expected-pcb', 'pcb-1']
+        result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual(path.read_bytes(), raw)
+        self.assertCountEqual(self.root.iterdir(), self.paths[:1])
+        return result
+
+    def test_segmented_archive_inspection_and_native_control_share_candidate_projection(self):
+        first = self.saved_archive(self.source())
+        result = self.inspect_archive(first)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['kind'], 'jlceda-saved-archive-inspection')
+        self.assertEqual(report['state'], 'candidate-checked')
+        projection = report['archive_projection']
+        self.assertEqual(projection['documents'], {'SCH': 2, 'SCH_PAGE': 3, 'PCB': 3})
+        old_layer = self.row('LAYER', {'layerName': 'old-layer-name'}, id='["LAYER",1]', ticket=2)
+        selected_layer = self.row('LAYER', {'layerName': 'selected-layer-name'}, id='["LAYER", 1]', ticket=3)
+        self.assertEqual(projection['superseded_pcb_layers'], [{
+            'superseded_ticket': 2, 'selected_ticket': 3,
+            'superseded_row_sha256': hashlib.sha256(old_layer.removesuffix(b'\n')).hexdigest(),
+            'selected_row_sha256': hashlib.sha256(selected_layer.removesuffix(b'\n')).hexdigest(),
+        }])
+        self.assertNotIn('old-layer-name', result.stdout)
+        self.assertNotIn('metadata-client', result.stdout)
+
+        repack = BrowserSavedNodeControlTests.repack
+        changed = self.saved_archive(self.source(trace_layer=2))
+        self.write_pairs((first, repack(first), changed, repack(changed)))
+        control = self.check_control()
+        self.assertEqual(control['state'], 'candidate-checked')
+        self.assertEqual(control['archive_enet_binding'], 'unverified')
+        self.assertEqual(control['revision_authority'], 'unknown')
+        self.assertTrue(control['node_a']['archive_member_inventory_equal'])
+        self.assertFalse(control['node_a']['archive_container_bytes_equal'])
+        self.assertTrue(control['between_nodes']['schematic_payloads_equal'])
+        self.assertFalse(control['between_nodes']['pcb_payloads_equal'])
+        for capture in control['captures'][:2]:
+            self.assertEqual(capture['archive_projection'], projection)
+
+        old_layer_only = self.saved_archive(self.source(stale_name='other-superseded-name'))
+        self.write_pairs((first, first, old_layer_only, old_layer_only))
+        control = self.check_control()
+        self.assertEqual(control['state'], 'blocked')
+        self.assertTrue(control['between_nodes']['pcb_payloads_equal'])
+
+    def test_segmented_archive_requires_exact_project_and_unambiguous_records(self):
+        source = self.source()
+        row = self.row
+        layer = row('LAYER', {'layerName': 'selected-layer-name'}, id='["LAYER", 1]', ticket=3)
+        marker = row('DOCHEAD', dict(client='metadata-client', docType='PCB', editVersion='4.1.148',
+                                    updateTime=100, uuid='pcb-1', version='100'), ticket=14)
+        intervening = row('DOCHEAD', {'docType': 'FONT', 'uuid': 'separate-font'})
+        reference = self.saved_archive(source)
+        invalid = {
+            'wrong_project': self.saved_archive(source, project='another-project'),
+            'missing_project': archive(source=source),
+            'equal_ticket': self.saved_archive(source.replace(layer, layer.replace(b'"ticket":3', b'"ticket":2'))),
+            'non_layer_duplicate': self.saved_archive(source + row('LINE', {'layerId': 2}, id='trace-1', ticket=5)),
+            'cross_type_duplicate': self.saved_archive(source + row('LAYER', {'layerName': 'extra'},
+                                                                       id='trace-1', ticket=5)),
+            'invalid_layer_id': self.saved_archive(source.replace(b'\\"LAYER\\",1]', b'\\"LAYER\\",true]')
+                                                    .replace(b'\\"LAYER\\", 1]', b'\\"LAYER\\", true]')),
+            'unsafe_layer_id': self.saved_archive(source.replace(b'\\"LAYER\\",1]', b'\\"LAYER\\",9007199254740992]')
+                                                   .replace(b'\\"LAYER\\", 1]', b'\\"LAYER\\", 9007199254740992]')),
+            'third_layer_record': self.saved_archive(source + layer.replace(b'"ticket":3', b'"ticket":5')),
+            'history_control': self.saved_archive(source + row('DELETE_DOC', {}, id='delete', ticket=5)),
+            'tombstone': self.saved_archive(source + row('LINE', id='deleted', ticket=5)),
+            'changed_head': self.saved_archive(source.replace(b'"client":"content-client","docType":"PCB","editVersion":"4.1.148","updateTime":100',
+                                                              b'"client":"content-client","docType":"PCB","editVersion":"4.1.148","updateTime":101')),
+            'writer_outside_profile': self.saved_archive(source.replace(b'"4.1.148"', b'"3.2.135"')),
+            'nonconsecutive_declaration': self.saved_archive(source.replace(marker, intervening + marker)),
+            'extra_document_segment': self.saved_archive(source + BrowserSavedNodeControlTests.PCB),
+        }
+        for label, raw in invalid.items():
+            with self.subTest(label=label):
+                self.assertNotEqual(raw, reference)
+                result = self.inspect_archive(raw)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('error', json.loads(result.stderr))
+
+    def test_native_control_checks_explicit_project_uuid_on_legacy_archive(self):
+        split = self.saved_archive(self.source())
+        legacy = self.saved_archive(self.node_b)
+        self.write_pairs((split, split, legacy, legacy))
+        self.assertEqual(self.check_control()['state'], 'candidate-checked')
+
+        wrong_project = self.saved_archive(self.node_b, project='another-project')
+        self.write_pairs((split, split, wrong_project, wrong_project))
+        with self.assertRaisesRegex(ValueError, 'Unexpected archive project identity'):
             self.check_control()
 
 
