@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-LIVE-BOARD-BINDING",
+  "title": "本机网页版只读采证与四路归板校验",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 来源取证。基线 e45636a2e67d1b521a47e8a16ac336d524cbb311。使用已登录网页版的公开 RA6E2 样板验证本机只读链路，并修复四路回放的错板输入。A1 准入保持 blocked。",
+  "work_completed": [
+    "由主代理直接操作 PWAY 的内置浏览器。在嘉立创 EDA 专业版 V4.1.148 扩展管理器确认已有 EDA Agent Connector 1.18.0。启动 D 盘 v1.18.0 CLI 的本机隔离服务并从原有扩展触发重连，握手后按工程 UUID、浏览器宿主、宿主版本和唯一窗口选择公开项目。",
+    "串行执行 project doc、board current、project export-source 和 PCB 焊盘只读查询。活动原理图是 P1，PCB 是公开 PCB1。只切换焦点并恢复 P1，没有保存或编辑设计。",
+    "EDA 子代理为四份浏览器回执复用 EPRU 的 SCH_PAGE → SCH → BOARD、PCB → BOARD 声明核对。四份均须归属同一板，成功时输出 archive_board_link=matching-declarations。主代理补反例，QA 子代理作独立复核。"
+  ],
+  "problems": [
+    "基线会接受错板、无归板声明或 A/B 板 UUID 漂移的四路回执。QA 用 0.20.0、0.21.0、0.22.0、0.23.0 四版本各四类输入复现基线行为。",
+    "实际网页原件包含同一 UUID 下多段 DOCHEAD。SCH 共有 2 段，SCH_PAGE 与 PCB 各 3 段，活动页和 PCB 均为一段空正文、一段 META、一段实际设计记录。当前 EPRU 单文档唯一性检查拒绝该原件。QA 还在 PCB1 正文第 2592 和 2593 行发现同一记录 ID 的两条 LAYER 载荷不同。两种 ENET 读取入口都因原理图身份或可写状态未通过宿主检查而在导出前停止。",
+    "公开 PCB1 的导出菜单可见 IPC-D-356A；已装 CLI 的 198 个 typed actions 无 IPC 导出项。原生菜单会触发浏览器下载，当前会话没有确认该下载位置在 D 盘。"
+  ],
+  "solutions": [
+    "四路控制对不同板或四路间板 UUID 不一致报告输入错误。缺失、重复或歧义的声明按现有输入错误退出。有效板链中的不支持设计记录仍走正文诊断，报告 unsupported-selected-design-records。单份浏览器回执、范围管道及原生入口保持各自合同。",
+    "用公开样板身份和真实 CLI 回执记录网页链路。官方 Run API Gateway V2 文章明确其支持专业版网页版、MCP/HTTP 和 base64 文件返回；本节点的现场回执来源是原有 EDA Agent Connector。 [官方文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)",
+    "原件仅存本机 D 盘忽略目录。归档含导出账号元数据，公开报告只含工件摘要和范围。已保留同轮唯一归档、焊盘回执、审计和测试日志，清理已停止的隔离服务 PID 文件，保留原验收页。"
+  ],
+  "validation": [
+    "现场返回已连接 127.0.0.1:60832。公开项目 UUID 24867d7866f84e988a2ea8d5c79413c9，P1 UUID e6a2528e624140759706b28dea1a71e6，PCB1 UUID dd88ba56c6a8406e84b9fe4562b25cde。board current 返回 linked=true。PCB 读取前后分别核验相同工程、文档和活动窗口。",
+    "EPRO2 实际收取 1289426 字节，SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。完整 ZIP 检查通过，含 5 个条目及 3414697 字节 EPRU，project2.json 与活动工程 UUID 相符。QA 独立统计 200 个 DOCHEAD 段、78 个文档键，其中 75 个键有同类型重复段，跨类型 UUID 重复为 0。归档仅有 PCB1，未见固定来源 PCB2。",
+    "PCB 回执返回 35 个器件，175 个已观测且已序列化的焊盘，175 个有几何，partial=false，incomplete=false。原回执 SHA-256 db6a902d1a00e5e1895ff8f9cbb87528c2836342582743e771785ca2f74d5fb5。原生 IPC 导出入口只观察到菜单，未触发下载。 [官方 IPC 菜单](https://prodocs.lceda.cn/cn/pcb/export-ipcd356a/)",
+    "QA 用既有 cold-0 真实封存 EPRO2 与 ENET 校验原件摘要，再在内存给 B 加合成 TEXT 形成 0.22.0 和 0.23.0 对照。两版同板均为 candidate-checked，异板均拒绝。四版本小回执正反例另覆盖多板、缺失和重复声明、板 UUID 漂移。",
+    "python -m unittest discover -s tests -v 共 943 项，940 通过、3 跳过、0 失败，365.098 秒。全量启动后调整了新增矩阵的重打包变体，使 B 重开容器字节实际不同，随后在最终测试文件重新运行 epro2_source 定向测试，43 项全部通过。全量日志 SHA-256 e88dac046f3cae1106966bd78f66be351b1078956ec9924c7dd02e51ff6107ee。"
+  ],
+  "remaining_limits": [
+    "公开样板是 PCB1 对照，固定来源 PCB2 的 IPC-D-356A 和物理引脚到焊盘映射仍缺。相同公开工程内也未取得两个真实命名节点的首次与独立重开记录、同期 ENET 或独立修订见证。",
+    "本次保留当前发布的 0.23.0 探针包，未在浏览器导入。网页 Bridge 能力、匹配的板声明和原始 ZIP 摘要各自只支持对应范围，A1、B 与迁移准入状态不变。",
+    "LIMENGPC 的本次主机名 SSH 解析失败；未登录或部署。未测量整机 1000 倍、删码 99% 或全功能等价。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的结构和来源分层，逐项核对原始归档、图页、板身份、焊盘与网表。此处是宿主集成和证据合约校验，未复现模型或进行工程签核。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "tests/test_epro2_source.py",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-SAVED-NODE-RECHECK.json",
+    "docs/progress/2026-12-29-M4.1-N1-BROWSER-SAVED-NODE-CONTROL.json",
+    ".runtime/tmp/m41-browser-board-binding-unittest.log"
+  ],
+  "next_goals": [
+    "用固定现场原件查清重复 DOCHEAD 的分段与 LAYER 的同 ID 多载荷语义。有可靠的判别依据后先写只读反例，再决定是否调整解析。",
+    "在具有导出权限的同一工程取得两个已有命名节点。按 A1 四路顺序串行采集，核对独立修订绑定并补足同期 ENET 与活动 PCB 的 IPC 和焊盘。"
+  ]
+}

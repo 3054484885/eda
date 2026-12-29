@@ -425,6 +425,10 @@ class Epro2SourceTests(unittest.TestCase):
 
 
 class BrowserSavedNodeControlTests(unittest.TestCase):
+    BOARD = b'{"type":"DOCHEAD"}||{"docType":"BOARD","uuid":"board-1"}|\n'
+    SCH = b'{"type":"DOCHEAD"}||{"docType":"SCH","uuid":"schematic-1"}|\n'
+    BOARD_META = b'{"type":"META","id":"META"}||{"board":"board-1"}|\n'
+    PAGE_META = b'{"type":"META","id":"META"}||{"schematic":"schematic-1"}|\n'
     PCB = b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"pcb-1"}|\n'
     WIRE = b'{"type":"WIRE","id":"wire-1"}||{"net":"fixture-private-net"}|\n'
     TRACE = b'{"type":"LINE","id":"trace-1"}||{"layerId":1}|\n'
@@ -432,8 +436,10 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.paths = [self.root / f'capture-{i}.json' for i in range(4)]
-        self.node_a = archive(source=PAGE + self.WIRE + self.PCB + self.TRACE)
-        self.node_b = archive(source=PAGE + self.WIRE + self.PCB + self.TRACE.replace(b'1}', b'2}'))
+        self.source = (self.BOARD + self.SCH + self.BOARD_META + PAGE + self.PAGE_META + self.WIRE
+                       + self.PCB + self.BOARD_META + self.TRACE)
+        self.node_a = archive(source=self.source)
+        self.node_b = archive(source=self.source.replace(self.TRACE, self.TRACE.replace(b'1}', b'2}')))
 
     @staticmethod
     def repack(raw):
@@ -442,8 +448,8 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
             z.comment = b'different container, same member bytes'
         return container.getvalue()
 
-    def write_captures(self, *archives):
-        captures = [browser_capture(raw, raw, version='0.23.0') for raw in archives]
+    def write_captures(self, *archives, version='0.23.0'):
+        captures = [browser_capture(raw, raw, version=version) for raw in archives]
         for path, capture in zip(self.paths, captures, strict=True):
             path.write_bytes(json.dumps(capture).encode())
         return captures
@@ -456,11 +462,12 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
         for changed in ('schematic', 'pcb'):
             with self.subTest(changed=changed):
                 node_b = self.node_b if changed == 'pcb' else archive(
-                    source=PAGE + self.WIRE.replace(b'private-net', b'alt-net') + self.PCB + self.TRACE)
+                    source=self.source.replace(b'private-net', b'alt-net'))
                 self.write_captures(self.node_a, repacked_a, node_b, node_b)
                 before = [path.read_bytes() for path in self.paths]
                 result = self.check_control()
                 self.assertEqual(result['state'], 'candidate-checked')
+                self.assertEqual(result['archive_board_link'], 'matching-declarations')
                 self.assertEqual(result['revision_authority'], 'unknown')
                 self.assertEqual(result['fresh_readback'], 'not-verified')
                 self.assertIs(result['engineering_verified'], False)
@@ -480,10 +487,8 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
     def test_zip_metadata_header_or_enet_only_delta_does_not_distinguish_design(self):
         variants = {
             'zip-comment': self.repack(self.node_a),
-            'project-metadata': archive(metadata=b'{"title":"Other"}',
-                                        source=PAGE + self.WIRE + self.PCB + self.TRACE),
-            'document-header': archive(source=PAGE.replace(b'page-1"}', b'page-1","version":2}')
-                                       + self.WIRE + self.PCB + self.TRACE),
+            'project-metadata': archive(metadata=b'{"title":"Other"}', source=self.source),
+            'document-header': archive(source=self.source.replace(b'page-1"}', b'page-1","version":2}')),
             'enet-only': self.node_a,
         }
         for change, node_b in variants.items():
@@ -522,7 +527,7 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
         self.assertIs(result['node_b']['pcb_payloads_equal'], False)
 
     def test_history_and_tombstones_do_not_establish_design_difference(self):
-        original = PAGE + self.WIRE + self.PCB + self.TRACE
+        original = self.source
         tombstone = b'{"type":"ATTR","id":"removed"}|||\n'
         for extra, blocker in (
             (b'{"type":"EDIT_HEAD","id":"history"}||{"ticket":10}|\n', 'unsupported-selected-design-records'),
@@ -551,7 +556,7 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
                 self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
                 self.check_control(**identities)
 
-        complete_source = PAGE + self.WIRE + self.PCB + self.TRACE
+        complete_source = self.source
         for source in (
             PAGE + self.WIRE,
             complete_source + self.PCB,
@@ -588,6 +593,30 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
         self.assertEqual(result['state'], 'blocked')
         self.assertIs(result['node_b']['enet_api_equal'], True)
         self.assertIs(result['between_nodes']['enet_api_equal'], False)
+
+    def test_board_chain_is_required_in_every_supported_browser_version(self):
+        wrong_pcb_board = self.source.replace(self.PCB + self.BOARD_META,
+                                              self.PCB + self.BOARD_META.replace(b'board-1', b'board-2'))
+        wrong_pcb_board += self.BOARD.replace(b'board-1', b'board-2')
+        missing_page_link = self.source.replace(self.PAGE_META, b'')
+        ambiguous_page_link = self.source.replace(self.PAGE_META, self.PAGE_META * 2)
+        changed_board = self.source.replace(b'board-1', b'board-2')
+        other_pcb = self.PCB.replace(b'pcb-1', b'unselected-pcb') + self.TRACE
+        node_b = archive(source=self.source.replace(b'private-net', b'alt-net') + other_pcb)
+        for version in tool.BROWSER_ARCHIVE_LIMITS:
+            with self.subTest(version=version):
+                self.write_captures(self.node_a, self.node_a, node_b, self.repack(node_b), version=version)
+                self.assertEqual(self.check_control()['state'], 'candidate-checked')
+                for source, error in (
+                    (wrong_pcb_board, 'belong to different boards'),
+                    (missing_page_link, 'archive board link'),
+                    (ambiguous_page_link, 'archive board link'),
+                    (changed_board, 'board changed between observations'),
+                ):
+                    with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                        invalid = archive(source=source)
+                        self.write_captures(self.node_a, self.node_a, invalid, invalid, version=version)
+                        self.check_control()
 
     def test_cli_saved_node_control_exit_states_leave_original_files_untouched(self):
         command = [

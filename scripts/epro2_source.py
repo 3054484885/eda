@@ -541,6 +541,7 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
     inspect_archive = lru_cache(maxsize=2)(inspect_bytes)
     parse_documents = lru_cache(maxsize=1)(_documents)
     rows, live_payloads = [], []
+    board = None
     for _, raw in captures:
         report, evidence, inventory, documents = _inspect_browser_capture(
             raw, inspect_archive=inspect_archive, parse_documents=parse_documents)
@@ -551,6 +552,10 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
         if rows and evidence['extension_version'] != rows[0]['extension_version']:
             raise ValueError('Browser captures must use the same extension version')
         digests, live = _saved_document_digests(documents, expected_page, expected_pcb)
+        archive_board = _archive_board(documents, expected_page, expected_pcb, browser=True)
+        if board is not None and archive_board != board:
+            raise ValueError('Browser archive board changed between observations')
+        board = archive_board
         live_payloads.append(live)
         rows.append({
             'extension_version': evidence['extension_version'],
@@ -564,16 +569,25 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
     for path, raw in captures:
         _unchanged_capture(path, raw)
 
-    return _compare_saved_node_content(rows, live_payloads, browser=True)
+    return dict(_compare_saved_node_content(rows, live_payloads, browser=True),
+                archive_board_link='matching-declarations')
 
 
-def _native_archive_board(documents, page, pcb):
+def _archive_board(documents, page, pcb, *, browser=False):
     from compare_jlceda_archive_records import unsupported_shell
+
+    origin = 'browser' if browser else 'native'
 
     def stable_document(kind, uuid):
         document = _unique_archive_document(documents, kind, uuid)
-        if any(unsupported_shell(shell) for _, shell, _ in document[1:]):
-            raise ValueError('Unsupported record in native archive board link')
+        for _, shell, _ in document[1:]:
+            # The browser content comparison already reports unsupported selected
+            # design records. Validate the board declaration here in all cases.
+            if (browser and kind in ('SCH_PAGE', 'PCB')
+                    and shell['type'] != 'META' and shell.get('id') != 'META'):
+                continue
+            if unsupported_shell(shell):
+                raise ValueError(f'Unsupported record in {origin} archive board link')
         return document
 
     def link(kind, uuid, key):
@@ -587,7 +601,7 @@ def _native_archive_board(documents, page, pcb):
 
     board = link('SCH', link('SCH_PAGE', page, 'schematic'), 'board')
     if link('PCB', pcb, 'board') != board:
-        raise ValueError('Native archive schematic and PCB belong to different boards')
+        raise ValueError(f'{origin.capitalize()} archive schematic and PCB belong to different boards')
     stable_document('BOARD', board)
     return board
 
@@ -629,7 +643,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     def inspect_design(source):
         # Key on exact EPRU bytes. Each ZIP still gets its own inventory and reread.
         documents = _documents(source)
-        board = _native_archive_board(documents, expected_page, expected_pcb)
+        board = _archive_board(documents, expected_page, expected_pcb)
         digests, live = _saved_document_digests(documents, expected_page, expected_pcb, native=True)
         return board, digests, live, _archive_page_uids(documents)
 
