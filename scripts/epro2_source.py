@@ -244,18 +244,10 @@ def decode_browser_artifact_pair(capture, receipt, before, after, limit):
     return first, first
 
 
-def _page_uid_observation(docs, enet, active_page):
-    """Count exact direct UID key declarations. Do not deduce a pin or page scope."""
+def _archive_page_uids(docs):
+    """Collect direct UID declarations without retaining parsed EPRU rows."""
     from audit_jlceda_archive_body import TOMBSTONE
     from compare_jlceda_archive_records import record_key, unsupported_shell
-
-    if enet.get('version') != '2.0.0':
-        return {'state': 'unsupported-enet-version'}
-    keys = enet['components']
-    for uid, component in keys.items():
-        props = component.get('props') if isinstance(component, dict) else None
-        if not valid_browser_field(uid) or not isinstance(props, dict) or props.get('Unique ID', uid) != uid:
-            return {'state': 'invalid-enet-identity'}
 
     uid_pages, ambiguous = defaultdict(set), set()
     pages = []
@@ -305,14 +297,34 @@ def _page_uid_observation(docs, enet, active_page):
                 declared.update(valid)
         for uid in declared:
             uid_pages[uid].add(page)
-        pages.append({'active': page == active_page, 'components': len(components),
-                      'without_direct_uid': unbound, 'with_ambiguous_uid': conflicts,
-                      'direct_uid_keys': len(declared), 'keys_missing_in_export': len(declared - keys.keys())})
+        pages.append((page, len(components), unbound, conflicts, declared))
+
+    return {'state': 'exact-uid-key-census', 'pages': pages, 'locations': uid_pages, 'ambiguous': ambiguous}
+
+
+def _enet_uid_keys(enet):
+    if enet.get('version') != '2.0.0':
+        return None, 'unsupported-enet-version'
+    keys = enet['components']
+    for uid, component in keys.items():
+        props = component.get('props') if isinstance(component, dict) else None
+        if not valid_browser_field(uid) or not isinstance(props, dict) or props.get('Unique ID', uid) != uid:
+            return None, 'invalid-enet-identity'
+    return set(keys), None
+
+
+def _match_page_uids(index, keys, active_page):
+    if index['state'] != 'exact-uid-key-census':
+        return {'state': index['state']}
+    pages = [{'active': page == active_page, 'components': components,
+              'without_direct_uid': unbound, 'with_ambiguous_uid': conflicts,
+              'direct_uid_keys': len(declared), 'keys_missing_in_export': len(declared - keys)}
+             for page, components, unbound, conflicts, declared in index['pages']]
 
     matches = dict(active_page=0, other_page=0, ambiguous=0, not_located=0)
     for uid in keys:
-        locations = uid_pages.get(uid, ())
-        if uid in ambiguous or len(locations) > 1:
+        locations = index['locations'].get(uid, ())
+        if uid in index['ambiguous'] or len(locations) > 1:
             matches['ambiguous'] += 1
         elif not locations:
             matches['not_located'] += 1
@@ -321,6 +333,12 @@ def _page_uid_observation(docs, enet, active_page):
         else:
             matches['other_page'] += 1
     return {'state': 'exact-uid-key-census', 'pages': pages, 'export_keys': matches}
+
+
+def _page_uid_observation(docs, enet, active_page):
+    """Count exact direct UID key declarations. Do not deduce a pin or page scope."""
+    keys, error = _enet_uid_keys(enet)
+    return {'state': error} if error else _match_page_uids(_archive_page_uids(docs), keys, active_page)
 
 
 def valid_browser_id(value):
@@ -592,6 +610,7 @@ def _check_native_enet(raw, expected_project):
             pins_observed = True
     if not pins_observed:
         raise ValueError('Native ENET has no observed pins')
+    return _enet_uid_keys(decoded)
 
 
 def _native_saved_node_control(files, expected_project, expected_page, expected_pcb):
@@ -612,26 +631,28 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         documents = _documents(source)
         board = _native_archive_board(documents, expected_page, expected_pcb)
         digests, live = _saved_document_digests(documents, expected_page, expected_pcb, native=True)
-        return board, digests, live
+        return board, digests, live, _archive_page_uids(documents)
 
     rows, live_payloads, reads = [], [], []
     board = None
     for archive_path, enet_path in zip(paths[::2], paths[1::2], strict=True):
         archive = read(archive_path, MAX_ARCHIVE)
         enet = read(enet_path, MAX_NATIVE_ENET)
-        _check_native_enet(enet, expected_project)
+        keys, uid_error = _check_native_enet(enet, expected_project)
         report, source = inspect_bytes(archive)
         inventory = {entry['path']: entry for entry in report['entries']}
-        archive_board, digests, live = inspect_design(source)
+        archive_board, digests, live, uid_index = inspect_design(source)
         if board is not None and archive_board != board:
             raise ValueError('Native archive board changed between observations')
         board = archive_board
         archive_stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
         enet_stamp = {'bytes': len(enet), 'sha256': hashlib.sha256(enet).hexdigest()}
         reads.extend(((archive_path, MAX_ARCHIVE, archive_stamp), (enet_path, MAX_NATIVE_ENET, enet_stamp)))
+        census = {'state': uid_error} if uid_error else _match_page_uids(uid_index, keys, expected_page)
         rows.append({
             'archive': archive_stamp, 'enet': enet_stamp, 'inventory': inventory,
             'archive_inventory_sha256': _archive_inventory_digest(inventory), **digests,
+            'page_uid_observation': census,
         })
         live_payloads.append(live)
     for path, limit, stamp in reads:

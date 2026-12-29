@@ -740,6 +740,51 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertIn('no-selected-design-payload-difference', result['blockers'])
         self.assertIs(result['between_nodes']['enet_bytes_equal'], False)
 
+    def test_reused_native_archive_matches_each_enet_uid_set_independently(self):
+        def row(kind, atom, payload):
+            shell = json.dumps(dict(type=kind, id=atom))
+            return f'{shell}||{json.dumps(payload)}|\n'.encode()
+
+        def component(atom, uid):
+            return (row('COMPONENT', atom, {})
+                    + row('ATTR', 'attr-' + atom, {'parentId': atom, 'key': 'Unique ID', 'value': uid}))
+
+        def enet_with_keys(*uids):
+            data = json.loads(self.enet)
+            exemplar = data['components']['private-part']
+            data['components'] = {uid: dict(exemplar, props={'Unique ID': uid}) for uid in uids}
+            return json.dumps(data).encode()
+
+        active = (component('a', 'multi') + component('b', 'multi') + component('c', 'cross')
+                  + row('COMPONENT', 'unbound', {}))
+        other = component('a', 'cross') + component('b', 'other')
+        pcb_head = BrowserSavedNodeControlTests.PCB
+        schematic = active + PAGE.replace(b'page-1', b'page-2') + self.PAGE_META + other
+        node_a, node_b = (archive(source=source.replace(pcb_head, schematic + pcb_head))
+                          for source in (self.node_a, self.node_b))
+        first_enet = enet_with_keys('multi', 'cross')
+        reopened_enet = enet_with_keys('other', 'missing')
+        self.write_pairs((node_a, node_a, node_b, node_b), (first_enet, reopened_enet, first_enet, first_enet))
+
+        result = self.check_control()
+        first, reopened, node_b_first, node_b_reopened = [
+            capture['page_uid_observation'] for capture in result['captures']
+        ]
+        self.assertEqual(first['state'], 'exact-uid-key-census')
+        self.assertEqual(first['export_keys'], dict(active_page=1, other_page=0, ambiguous=1, not_located=0))
+        self.assertEqual(first['pages'][0], dict(active=True, components=4, without_direct_uid=1,
+                                               with_ambiguous_uid=0, direct_uid_keys=2, keys_missing_in_export=0))
+        self.assertEqual(reopened['state'], 'exact-uid-key-census')
+        self.assertEqual(reopened['export_keys'], dict(active_page=0, other_page=1, ambiguous=0, not_located=1))
+        self.assertEqual(reopened['pages'][0], dict(first['pages'][0], keys_missing_in_export=2))
+        self.assertEqual(node_b_first, first)
+        self.assertEqual(node_b_reopened, first)
+        self.assertEqual(result['state'], 'blocked')
+        self.assertEqual(result['blockers'], ['node-a-repeat-mismatch'])
+        self.assertIs(result['node_a']['archive_member_inventory_equal'], True)
+        self.assertIs(result['node_a']['enet_bytes_equal'], False)
+        self.assertEqual(result['archive_enet_binding'], 'unverified')
+
     def test_expected_ids_paths_and_enet_shape_are_validated(self):
         node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
         self.write_pairs((node_a, node_a, node_b, node_b))

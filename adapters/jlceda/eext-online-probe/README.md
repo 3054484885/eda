@@ -63,6 +63,8 @@ python scripts/epro2_source.py --native-saved-node-control D:/private/a.epro2 D:
 
 同一次核对中 EPRU 字节完全一致时复用板链与正文摘要。ZIP 的完整成员校验、ENET 校验及八份原件的末次复读分别执行，下一次调用从磁盘重新读取。
 
+每对原件的 `page_uid_observation` 按归档中的普通原理图页统计直接 UID。这里的 `active` 表示命令指定的图页。网表键按指定页、其他页、歧义、未定位分别计数，缺少直接 UID 的组件单列。同一图页重复出现的逻辑 UID 只计一个键，跨页同 UID 标记为歧义。内容一致时可复用归档的 UID 索引，每份 ENET 都独立匹配。若页记录无法解析，报告保留诊断状态。计数反映器件键声明，脚网、隐藏层次、导出范围及同修订仍需独立证据。
+
 `candidate-checked` 仅表示所提交文件的内容对照成功。`archive_enet_binding=unverified`、`revision_authority=unknown` 和 `fresh_readback=not-verified` 仍待独立核验。需另保留真实节点身份、活动 PCB 的 IPC/焊盘回执及其同次绑定。旧 0.23.0 扩展和 768 KiB 私有回执仍可按上面的原方式核对。
 
 ## 核对 IPC-D-356A 与 PCB 焊盘
