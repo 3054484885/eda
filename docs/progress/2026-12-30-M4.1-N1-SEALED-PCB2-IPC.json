@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SEALED-PCB2-IPC",
+  "title": "固定 RA6E2 PCB2 的真实 IPC-D-356A 采集与复算",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1 来源物理焊盘证据。基线 5e0537d5f5d6cc2f26942b217510fc3ba3847443。使用固定公开 RA6E2 完整 EPRJ3 封存件和本机 4.1.128 桌面隔离宿主。A1 整体仍 blocked。",
+  "work_completed": [
+    "在现有 D 盘封存读回器增加 --sealed-ipc。经完整输入封存清单、工程板和 PCB 文档身份校验，独立进程打开固定 PCB2。使用官方 getIpcD356AFile 取两份文件，中间对初始组件集合进行两轮焊盘坐标回读。调用前后核对活动工程、PCB 和标签。 [官方 IPC API](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getipcd356afile.html)",
+    "主代理实际运行隔离采集并取得 IPC。节点监督器核对进程树退出、宿主帧、两份文件的字节摘要、坐标形状以及工程全部文件的前后字节。原始 IPC 直接保留在 D 盘宿主 JSON 中。",
+    "新增 Python --scoped-run 回放，直接核对监督结果、对应宿主原件及两份 IPC 摘要，复用已发布的 IPC 解析和焊盘比较器。EDA 子代理实现 renderer 接入，QA 子代理独立复算真实 IPC 并增加回归，审查子代理发现旧 ENET 回放需明确拒绝新 IPC 模式。"
+  ],
+  "problems": [
+    "网页版公开样板运行在 PCB1，固定来源是 PCB2。已安装 EasyEDA Agent CLI 无 typed IPC 导出接口，标准桌面会话当前存在既有用户进程和 C 盘全局路径。由独立桌面 Job 复用已验证的 D 盘运行环境。",
+    "真实 PCB2 IPC 包含 175 条坐标记录，另含 1 条 389 和 3 条 089 未进入当前解析范围。全部 175 条测试点在 IPC 里写成 N/C，未提供具名网络证据。",
+    "已装 4.1.128 的 IPC 文件名参数仅用于返回文件命名。该版本的制造导出代码从画布的连通分组决定是否写网名。固定 PCB2 主段可见 47 个 NET 和 175 个 PAD_NET 声明，未观察到主要走线、过孔和铺铜记录。两组材料解释取证范围，不能从 N/C 推断真实电气状态。 [官方 IPC 签名](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getipcd356afile.html)",
+    "PCB 与 IPC 各有 173 个装配地址，其中两组分别含两个焊盘实体。直接按位号加脚号只能形成 171 个唯一配对。"
+  ],
+  "solutions": [
+    "按原始文件尺寸和 Base64 规范复算 IPC 摘要，坐标先与同次宿主器件焊盘声明对账。新模式专用于 IPC，历史 ENET 回放保留原范围。独立归档预检回归发现静态导入会使已有最小运行包缺依赖，改为在 IPC 分支加载。采样观察与原子快照、独立修订和工程签核分别保留。",
+    "同侧重复地址继续阻断整板唯一配对。独立位置诊断仅用 171 个唯一地址确定平移区间，再试配两组 2×2 坐标点；每组恰有一个位置候选，该候选未升级正式核对状态。",
+    "移除本轮临时请求文件。自动执行策略拒绝递归清理隔离运行目录内的工程副本与缓存。四个有数据的临时目录 documents、sessionData、input、home 合计 148231171 字节。原始 IPC、过程记录及这些目录仍留在 D 盘，未纳入 Git 发布。"
+  ],
+  "validation": [
+    "真实运行的 PCB UUID 为 ea7c232c881335e0，工程树板 UUID 为 0d6fdceced7bb345，封存清单 SHA-256 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e。实际对比源与隔离副本共 21 文件、11818164 字节，无变化。Windows Job 独立查询存活进程为 0，主进程退出 0。",
+    "两份 IPC 原文均为 13752 字节，SHA-256 1faf3ed696c0bae13bb5c5f81f64193bb12656b93b5122bab752989504ab9566。监督报告 SHA-256 e971f57aaa84ea98ae367c2c29971c3c1acb2ae1ac17ced67df5702773bad03b，宿主原件 SHA-256 4ae0adf00b67d7897d2502dc2103dd2fd57343f837d12fc82377a5046b274076。原文为 CUST 0、LF，终止符在第 197 行。",
+    "回放退出 3。35 个器件、175 条焊盘，工程声明 175/175 对账。171 个唯一坐标对的唯一轴方向为 (+1,+1)，无单边地址。U1 的 1 至 49 和 H2 的 1 至 20 两侧地址完整，U1 第 49 焊盘与唯一平移候选相容。两侧重复地址各 2 组，171 个唯一配对的网名均未解析，覆盖为 partial。",
+    "Node 最终定向 6 项通过，含 renderer 序列化执行、两次文件夹住两轮坐标、上下文漂移、大小和缺失文件、旧最小运行包与图元和坐标变化。首次整仓 1802 通过、1 失败，失败为最小编译包找不到 scoped-pcb-ipc.cjs。按 IPC 分支加载后最终整仓 1803 项全部通过、0 跳过，223.403 秒，日志 SHA-256 fa4dafb933c448bffdc391f6f906b9f5e7d70f52e78662949f7ab4c07b179c0b。",
+    "Python 定向 16 项通过，整仓 951 项，948 通过、3 跳过、0 失败，413.529 秒，日志 SHA-256 5f883ea936c0394ceedfaa0987303a4b19c39e1fd1d94ae28270fdf34d6696e6。"
+  ],
+  "remaining_limits": [
+    "来源 IPC 的坐标和地址观察支持 U1/H2 焊盘位置候选。独立实物或封装修订映射、具名网络与共同修订未验证。未跨过 A1 或写入目标工程。",
+    "本轮原件来自桌面隔离宿主。专业网页版的项目 0.23.0 探针仍待导入，真实双节点四路与同期 ENET 仍缺。LIMENGPC 本轮未部署。整机提速 1000 倍、99% 删码与全功能等价未验收。"
+  ],
+  "research_basis": [
+    "E06 来源证据分层实验。按 DocEDA 的数据与来源分层核对 EPRJ3、宿主图元、制造记录与坐标，保留原文、解析覆盖、物理候选和修订边界。没有复现论文模型或执行电气认证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/scoped-pcb-ipc.cts",
+    "adapters/jlceda/test/scoped-pcb-ipc.test.mjs",
+    "scripts/ipc_pad_capture.py",
+    "tests/test_ipc_pad_capture.py",
+    ".runtime/m41-native-pcb2-ipc-20261230/coordinator-result.json",
+    ".runtime/m41-native-pcb2-ipc-20261230/pcb-reader/probe-result.json",
+    ".runtime/tmp/m41-sealed-pcb-ipc-ts-final.log",
+    ".runtime/tmp/m41-sealed-pcb-ipc-python.log"
+  ],
+  "next_goals": [
+    "沿 A1 网页规划取得已授权同一工程两个命名节点的首次和独立重开、同期 ENET 及独立修订见证。保留本轮固定 PCB2 作为来源侧独立位置候选。",
+    "核对 IPC 未解释操作与 N/C 产生条件，必要时用另一个独立制造来源回读具名网络和物理脚位。"
+  ]
+}

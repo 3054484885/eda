@@ -7,6 +7,7 @@ export const pairModes=[
   {key:'bindings',flag:'--sealed-bindings',mode:'source-bindings-readonly',kind:'sealed-bindings-result',state:'source-bindings-observed'},
   {key:'placement',flag:'--sealed-placement',mode:'source-placement-readonly',kind:'sealed-placement-result',state:'source-placement-observed'},
   {key:'units',flag:'--sealed-unit-pins',mode:'source-unit-pins-readonly',kind:'sealed-unit-pins-result',state:'source-unit-pins-observed'},
+  {key:'ipc',flag:'--sealed-ipc',mode:'pcb-ipc-readonly',kind:'sealed-pcb-ipc-result',state:'pcb-ipc-observed'},
 ] as const;
 export type PairMode=false|typeof pairModes[number]['key'];
 export const pairSpec=(key?:PairMode)=>pairModes.find(m=>m.key===key);

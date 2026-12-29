@@ -10,7 +10,8 @@ async function main(){
   console.log(JSON.stringify({state:result.state,engineering_gate:result.engineering_gate,engineering_verified:false,
     output_root:result.request.output_root,comparison:result.declaration_comparison,bindings:result.bindings?.summary,
     placement:result.bindings?.placement_summary,unit_pins:result.bindings?.unit_pins?.summary,
-    netlists:result.netlists?.counts,census:result.netlists?.census?.summary,instance_pins:result.netlists?.instance_pins?.summary,netlist_file:result.netlists?.netlist_file,error:result.error??null}));
+    netlists:result.netlists?.counts,census:result.netlists?.census?.summary,instance_pins:result.netlists?.instance_pins?.summary,netlist_file:result.netlists?.netlist_file,
+    ipc_observation:result.ipc_observation,error:result.error??null}));
   if(result.state!==(pairSpec(paired)?.state??(pad?'pcb-readback-candidate':'candidate-chain-observed')))process.exitCode=1;
 }
 main().catch((error:unknown)=>{console.error(JSON.stringify({state:'blocked',error:error instanceof Error?error.message:String(error)}));process.exitCode=1;});

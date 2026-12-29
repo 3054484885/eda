@@ -87,6 +87,43 @@ export async function runSealedPcbReader(rawRequest:unknown,pcbUuid:string,inven
   return coordinate(rawRequest,{pcbUuid,inventorySha,paired});
 }
 
+function inspectScopedIpc(value:unknown, pads:ReturnType<typeof validatePcbPadNets>) {
+  if (!object(value) || Object.keys(value).sort().join(',')!=='ipc_after,ipc_before,pads,pcb_uuid,project_uuid,tab_id' ||
+      value.project_uuid!==pads.project_uuid || value.pcb_uuid!==pads.board_uuid || value.tab_id!==pads.tab_id ||
+      !Array.isArray(value.pads) || value.pads.length<1 || value.pads.length>4096)
+    throw Error('IPC frame identity or pad inventory mismatch');
+  const expected=new Map<string, {designator:string; number:string; net:string}>();
+  for (const component of pads.components) for (const pad of component.pads)
+    expected.set(json([component.id,pad.id]),{designator:component.designator,number:pad.number,net:pad.net});
+  let previous:string[]|undefined;
+  for (const pad of value.pads) {
+    if (!object(pad) || Object.keys(pad).sort().join(',')!=='component_id,designator,net,number,primitive_id,x,y' ||
+        typeof pad.component_id!=='string' || typeof pad.primitive_id!=='string' ||
+        ![pad.x,pad.y].every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e9))
+      throw Error('IPC frame pad shape mismatch');
+    const identity=[pad.component_id,pad.primitive_id], key=json(identity), match=expected.get(key);
+    if (!match || pad.designator!==match.designator || pad.number!==match.number || pad.net!==match.net ||
+        (previous && (identity[0]!<previous[0]! || (identity[0]===previous[0] && identity[1]!<=previous[1]!))))
+      throw Error('IPC frame pad identity, sequence or net mismatch');
+    expected.delete(key);
+    previous=identity;
+  }
+  if (expected.size) throw Error('IPC frame missing previously observed pads');
+  const stamp=(file:unknown)=>{
+    if (!object(file) || Object.keys(file).sort().join(',')!=='base64,size' || typeof file.base64!=='string' ||
+        file.base64.length>699052 || !Number.isSafeInteger(file.size) || file.size<1 || file.size>524288)
+      throw Error('IPC frame artifact envelope invalid');
+    const bytes=Buffer.from(file.base64,'base64');
+    if (bytes.length!==file.size || bytes.toString('base64')!==file.base64) throw Error('IPC frame artifact bytes mismatch');
+    return {bytes:bytes.length,sha256:sha(bytes)};
+  };
+  const before=stamp(value.ipc_before),after=stamp(value.ipc_after);
+  return {project_uuid:pads.project_uuid,pcb_uuid:pads.board_uuid,ipc_before:before,ipc_after:after,
+    ipc_byte_state:before.sha256===after.sha256?'same-bytes':'different-bytes',
+    pad_observation:{count:value.pads.length,sha256:sha(json(value.pads)),position_unit:'mil'},
+    atomic_snapshot:false,common_revision:'unknown',physical_mapping:'not-verified',engineering_verified:false};
+}
+
 async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:string;paired:PairMode}) {
   const request=validateOwnedE5CoordinatorRequest(rawRequest);
   await canonicalD(request.source_root,'directory');await canonicalD(request.runtime_root,'directory');await canonicalD(request.runner_path,'file');
@@ -258,22 +295,28 @@ async function coordinate(rawRequest:unknown,pad?:{pcbUuid:string;inventorySha:s
            json(hand.payload)!==json(validateReadOnlyFrame(hand.frame,editor.session_id,invocation))||
            json(hand.payload)!==json(parseStrictJson(hand.frame.reply.json)))
           throw Error('Paired netlist frame mismatch');
-        const pair=hand.payload.pair;
-        if(pad.paired==='file'){
-          // Preserve the renderer frame verbatim. Bind the bytes in a separate comparison input.
-          const file=pair?.schematic?.netlist_file;
-          if(!object(file)||Object.keys(file).sort().join(',')!=='base64,size'||typeof file.base64!=='string'||file.base64.length>1398104)
-            throw Error('Missing or invalid renderer netlist file');
-          report.file_sha256=sha(Buffer.from(file.base64,'base64'));
+        if(pad.paired==='ipc'){
+          const pads=validatePcbPadNets(hand.payload.pads,{project_uuid:sha(result.projectRoot),board_uuid:pad.pcbUuid,
+            board_title:preflight.selected.board_title});
+          report.ipc_observation=inspectScopedIpc(hand.payload.ipc,pads);
+        }else{
+          const pair=hand.payload.pair;
+          if(pad.paired==='file'){
+            // Preserve the renderer frame verbatim. Bind the bytes in a separate comparison input.
+            const file=pair?.schematic?.netlist_file;
+            if(!object(file)||Object.keys(file).sort().join(',')!=='base64,size'||typeof file.base64!=='string'||file.base64.length>1398104)
+              throw Error('Missing or invalid renderer netlist file');
+            report.file_sha256=sha(Buffer.from(file.base64,'base64'));
+          }
+          const input=pad.paired==='file'?{...pair,schematic:{...pair.schematic,
+            netlist_file:{...pair.schematic.netlist_file,sha256:report.file_sha256}}}:pair;
+          const components=observeCorrespondence(project,'scoped-readonly').components;
+          if(pad.paired==='bindings'||pad.paired==='placement'||pad.paired==='units')
+            report.bindings=compareSourceBindings(input,hand.payload.pads,preflight.selected,components,
+              pad.paired==='placement',pad.paired==='units'?project:undefined);
+          else report.netlists=compareNetlistPair(input,hand.payload.pads,preflight.selected,components,pad.paired==='file',pad.paired==='pins',
+            pad.paired==='census'?observeProjectReadOnly(request.manifest_name,result.after,{project_uuid:sha(result.projectRoot)}):undefined);
         }
-        const input=pad.paired==='file'?{...pair,schematic:{...pair.schematic,
-          netlist_file:{...pair.schematic.netlist_file,sha256:report.file_sha256}}}:pair;
-        const components=observeCorrespondence(project,'scoped-readonly').components;
-        if(pad.paired==='bindings'||pad.paired==='placement'||pad.paired==='units')
-          report.bindings=compareSourceBindings(input,hand.payload.pads,preflight.selected,components,
-            pad.paired==='placement',pad.paired==='units'?project:undefined);
-        else report.netlists=compareNetlistPair(input,hand.payload.pads,preflight.selected,components,pad.paired==='file',pad.paired==='pins',
-          pad.paired==='census'?observeProjectReadOnly(request.manifest_name,result.after,{project_uuid:sha(result.projectRoot)}):undefined);
       }
       await verifyE5Snapshot(seal);
       if(json(await readJson(seal_path))!==json(raw))throw Error('Saved seal changed');

@@ -319,7 +319,7 @@ async function withPairedCapture<T>(nativeRun:string,requestedPair:string,declar
   const get=(name:string)=>data.get(role+'/'+name+'.json')!;
   const co=data.get('coordinator-result.json')!,launch=get('launch'),probe=get('probe-result'),life=get('lifecycle-observation');
   const spec=pairModes.find(m=>m.mode===launch.mode),root=path.join(run,role);
-  if(!spec)throw Error('Unsupported pair mode');
+  if(!spec||spec.key==='ipc')throw Error('Unsupported pair mode');
   if(declarationsRequested==='names'&&spec.key!=='units')throw Error('Unit pins required for name replay');
   if(declarationsRequested===true&&spec.key!=='bindings')throw Error('Source bindings required for declaration replay');
   const fileMode=spec.key==='file';

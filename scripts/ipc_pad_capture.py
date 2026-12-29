@@ -276,11 +276,84 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
     }
 
 
+def _inspect_scoped_ipc(run_file, expected_pcb):
+    from compare_jlceda_archive_records import read, safe_path
+
+    path = safe_path(run_file)
+    raw = read(path, MAX_BROWSER_CAPTURE)
+    report = strict_metadata_json(raw)
+    if (not isinstance(report, dict) or type(report.get('schema_version')) is not int or report['schema_version'] != 1
+            or report.get('kind') != 'sealed-pcb-ipc-result' or report.get('state') != 'pcb-ipc-observed'):
+        raise ValueError('Expected completed sealed PCB IPC observation')
+    reader, observed = report.get('pcb-reader'), report.get('ipc_observation')
+    if (not isinstance(reader, dict) or not isinstance(observed, dict) or observed.get('pcb_uuid') != expected_pcb
+            or reader.get('state') != 'host-process-bound-candidate' or reader.get('job_state') != 'candidate'):
+        raise ValueError('Scoped PCB IPC reader or PCB identity mismatch')
+    probe_path = safe_path(path.parent / 'pcb-reader' / 'probe-result.json')
+    if reader.get('run_root') != str(probe_path.parent):
+        raise ValueError('Scoped PCB IPC retained run location mismatch')
+    limit = 16 * 1024 * 1024
+    probe_raw = read(probe_path, limit)
+    probe_digest = sha256(probe_raw).hexdigest()
+    if probe_digest != reader.get('host_receipt_sha256'):
+        raise ValueError('Scoped PCB IPC host receipt digest mismatch')
+    probe = strict_metadata_json(probe_raw)
+    if (not isinstance(probe, dict) or probe.get('mode') != 'pcb-ipc-readonly'
+            or probe.get('status') != 'probe-operations-returned' or probe.get('design_write') != 'not-run'
+            or probe.get('project_bytes_unchanged') is not True or probe.get('supervisor_run_id') != reader.get('run_id')):
+        raise ValueError('Scoped PCB IPC host receipt does not describe a read-only run')
+    host = probe.get('host_observation')
+    editor = host.get('editor') if isinstance(host, dict) else None
+    if (not isinstance(editor, dict) or editor.get('ui_scope') != 'pcb-ipc-readonly'
+            or editor.get('window_destroyed') is not True):
+        raise ValueError('Scoped PCB IPC editor closure is missing')
+    handshake = editor.get('handshake')
+    payload = handshake.get('payload') if isinstance(handshake, dict) else None
+    capture = payload.get('ipc') if isinstance(payload, dict) else None
+    _require_shape(capture, {'project_uuid', 'pcb_uuid', 'tab_id', 'ipc_before', 'ipc_after', 'pads'})
+    if (capture['project_uuid'] != observed.get('project_uuid') or capture['pcb_uuid'] != expected_pcb
+            or not _id(capture['project_uuid'])):
+        raise ValueError('Scoped PCB IPC frame identity mismatch')
+    stamp = observed.get('pad_observation')
+    pads = capture['pads']
+    # The host receipt byte digest binds the rows without reserializing JS numbers.
+    if (not isinstance(stamp, dict) or stamp.get('position_unit') != 'mil' or not isinstance(pads, list)
+            or type(stamp.get('count')) is not int or len(pads) != stamp['count']):
+        raise ValueError('Scoped PCB IPC pad observation mismatch')
+    encoded = {}
+    for side in ('ipc_before', 'ipc_after'):
+        _require_shape(capture[side], {'base64', 'size'})
+        encoded[side] = capture[side]['base64']
+        if not isinstance(observed.get(side), dict) or capture[side]['size'] != observed[side].get('bytes'):
+            raise ValueError('Scoped PCB IPC file envelope mismatch')
+    before_raw, after_raw = decode_browser_artifact_pair(encoded, observed, 'ipc_before', 'ipc_after', MAX_IPC_BYTES)
+    same_bytes = before_raw == after_raw
+    if observed.get('ipc_byte_state') != ('same-bytes' if same_bytes else 'different-bytes'):
+        raise ValueError('Scoped PCB IPC byte equality mismatch')
+    before = parse_ipc356(before_raw)
+    after = before if same_bytes else parse_ipc356(after_raw)
+    same_body = before['body_sha256'] == after['body_sha256']
+    comparison = compare_ipc_pads(pads, before)
+    blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
+    if read(path, MAX_BROWSER_CAPTURE) != raw or read(probe_path, limit) != probe_raw:
+        raise ValueError('Scoped PCB IPC retained inputs changed during inspection')
+    return {
+        'schema_version': 1, 'kind': 'jlceda-scoped-pcb-ipc-check', 'state': 'blocked' if blockers else 'candidate-checked',
+        'blockers': blockers, 'coordinator_sha256': sha256(raw).hexdigest(), 'host_receipt_sha256': probe_digest,
+        'ipc_before': observed['ipc_before'], 'ipc_after': observed['ipc_after'], 'ipc_byte_state': observed['ipc_byte_state'],
+        'ipc_noncomment_body': 'same' if same_body else 'different', 'ipc_coverage': before['coverage'],
+        'ipc_net_aliases_declared': before['has_net_aliases'], 'pad_count': len(pads), 'comparison': comparison,
+        'host_authenticated': False, 'common_revision': 'unknown', 'physical_mapping': 'not-verified',
+        'design_wide_coverage': 'unverified', 'engineering_verified': False,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--input', help='Private extension capture JSON')
     mode.add_argument('--ipc', help='Original IPC-D-356A file')
+    mode.add_argument('--scoped-run', help='Retained sealed PCB IPC coordinator-result.json')
     parser.add_argument('--typed-pads', help='Original EasyEDA Agent v1 PCB pad response')
     parser.add_argument('--expected-project')
     parser.add_argument('--expected-pcb')
@@ -290,10 +363,14 @@ def main():
         parser.error('--ipc requires --typed-pads, --expected-project and --expected-pcb')
     if args.input is not None and any(value is not None for value in extras):
         parser.error('Typed pad and expected identity arguments require --ipc')
+    if args.scoped_run is not None and (not _id(args.expected_pcb) or any(value is not None for value in extras[:2])):
+        parser.error('--scoped-run requires only --expected-pcb')
     try:
         d_path(Path.cwd())
         if args.ipc is not None:
             checked = _inspect_native_ipc_pads(args.ipc, *extras)
+        elif args.scoped_run is not None:
+            checked = _inspect_scoped_ipc(args.scoped_run, args.expected_pcb)
         else:
             requested = Path(args.input)
             path = d_path(requested)

@@ -405,6 +405,18 @@ if ($LASTEXITCODE -ne 0) { throw '停止并复核本次回执，禁止自动重�
 
 `pcb-readback-candidate` 只表示当前 PCB 范围内全部已解析声明与宿主返回值一一对应。读取不保存、不修改选区、不重新导出 ENET。先前 ENET 与本次回读分属不同运行，清单相同不能证明来自同一原子修订。
 
+## 在独立桌面进程中读取封存 PCB 的 IPC-D-356A
+
+沿用上节的 D 盘封存请求，同一工程的板 UUID 和所选 PCB 文档 UUID 分别固定。隔离进程打开对应 PCB，通过官方 `getIpcD356AFile()` 在两轮坐标读取前后取得原始 IPC 字节。坐标两轮针对最先回读到的组件和焊盘，范围由宿主返回值决定。每次采样前后核对当前工程、PCB 与标签。Job 退出和工程文件前后摘要由监督器另行确认。 [官方 IPC API](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getipcd356afile.html)
+
+```powershell
+. .\scripts\project-env.ps1
+node adapters/jlceda/build/owned-e5-coordinator-cli.js --sealed-ipc $requestFile $pcbDocumentUuid $savedInventorySha256
+python scripts/ipc_pad_capture.py --scoped-run D:/private/run/coordinator-result.json --expected-pcb $pcbDocumentUuid
+```
+
+监督器在 `coordinator-result.json` 给出两份 IPC 及焊盘摘要。原始 IPC 字节以 Base64 保留在同一运行的 `pcb-reader/probe-result.json`，上述 Python 命令直接读取两份运行文件并复算，无需解码出第二套本地文件。输出 `pcb-ipc-observed` 表示采集完成。后续 `blocked` 表示对照仍有缺项、地址歧义、网络差异等阻碍，按 `blockers` 回查。网名 `N/C` 保持未解析。坐标一致支持位置候选，独立修订与物理引脚映射仍待核对。
+
 ## 同一进程顺序读取两份网表
 
 沿用上一节封存、进程和请求要求。每次新建输出目录，显式使用下列选项。旧的 `--sealed-pcb` 仍然只读焊盘。

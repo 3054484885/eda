@@ -272,5 +272,87 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
             self.assertIn('error', json.loads(result.stderr))
 
 
+class ScopedIpcReplayTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.report_path = self.root / 'coordinator-result.json'
+        self.probe_path = self.root / 'pcb-reader' / 'probe-result.json'
+        self.probe_path.parent.mkdir()
+
+    def saved_run(self, before=None, after=None):
+        before = _ipc() if before is None else before
+        after = before if after is None else after
+        pads = json.loads(_capture()['pads_json'])
+
+        def stamp(raw):
+            return {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+
+        def frame(raw):
+            return {'size': len(raw), 'base64': base64.b64encode(raw).decode()}
+
+        ipc = dict(project_uuid='cloud', pcb_uuid='board', tab_id='board@cloud', pads=pads,
+                   ipc_before=frame(before), ipc_after=frame(after))
+        editor = dict(ui_scope='pcb-ipc-readonly', window_destroyed=True, handshake={'payload': {'ipc': ipc}})
+        probe = dict(mode='pcb-ipc-readonly', status='probe-operations-returned', design_write='not-run',
+                     project_bytes_unchanged=True, supervisor_run_id='pcb-reader-1', host_observation={'editor': editor})
+        probe_raw = json.dumps(probe).encode()
+        report = {'schema_version': 1, 'kind': 'sealed-pcb-ipc-result', 'state': 'pcb-ipc-observed',
+                  'pcb-reader': dict(run_root=str(self.probe_path.parent), run_id='pcb-reader-1',
+                                     state='host-process-bound-candidate', job_state='candidate',
+                                     host_receipt_sha256=hashlib.sha256(probe_raw).hexdigest()),
+                  'ipc_observation': dict(project_uuid='cloud', pcb_uuid='board', ipc_before=stamp(before),
+                                          ipc_after=stamp(after), pad_observation=dict(count=len(pads), position_unit='mil'),
+                                          ipc_byte_state='same-bytes' if before == after else 'different-bytes')}
+        return report, probe_raw
+
+    def invoke(self, report, probe_raw, *, pcb='board'):
+        report_raw = json.dumps(report).encode()
+        self.report_path.write_bytes(report_raw)
+        self.probe_path.write_bytes(probe_raw)
+        command = [sys.executable, str(ROOT/'scripts/ipc_pad_capture.py'), '--scoped-run', str(self.report_path),
+                   '--expected-pcb', pcb]
+        run = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual(self.report_path.read_bytes(), report_raw)
+        self.assertEqual(self.probe_path.read_bytes(), probe_raw)
+        self.assertCountEqual(self.root.rglob('*'), [self.report_path, self.probe_path.parent, self.probe_path])
+        return run
+
+    def test_replays_retained_scoped_run_without_rewriting_originals(self):
+        report, probe_raw = self.saved_run(after=_ipc(comment='other comment'))
+        run = self.invoke(report, probe_raw)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        checked = json.loads(run.stdout)
+        self.assertEqual(checked['kind'], 'jlceda-scoped-pcb-ipc-check')
+        self.assertEqual(checked['state'], 'candidate-checked')
+        self.assertEqual(checked['host_receipt_sha256'], hashlib.sha256(probe_raw).hexdigest())
+        for side in ('ipc_before', 'ipc_after'):
+            self.assertEqual(checked[side], report['ipc_observation'][side])
+        self.assertEqual(checked['ipc_byte_state'], 'different-bytes')
+        self.assertEqual(checked['ipc_noncomment_body'], 'same')
+        self.assertEqual(checked['pad_count'], 3)
+        self.assertEqual(checked['comparison']['relative_positions']['matching_orientations'], [{'x_sign': 1, 'y_sign': -1}])
+        self.assertEqual(checked['common_revision'], 'unknown')
+        self.assertEqual(checked['physical_mapping'], 'not-verified')
+        self.assertIs(checked['engineering_verified'], False)
+
+    def test_retained_replay_rejects_wrong_pcb_and_each_digest_mismatch(self):
+        report, probe_raw = self.saved_run()
+        for label in ('expected_pcb', 'host_receipt', 'ipc_before', 'ipc_after'):
+            with self.subTest(label=label):
+                latest = json.loads(json.dumps(report))
+                actual_probe = probe_raw
+                pcb = 'board'
+                if label == 'expected_pcb':
+                    pcb = 'other-board'
+                elif label == 'host_receipt':
+                    actual_probe = probe_raw + b'\n'
+                else:
+                    latest['ipc_observation'][label]['sha256'] = '0' * 64
+                run = self.invoke(latest, actual_probe, pcb=pcb)
+                self.assertEqual(run.returncode, 1, run.stdout)
+                self.assertEqual(run.stdout, '')
+                self.assertIn('error', json.loads(run.stderr))
+
+
 if __name__ == '__main__':
     unittest.main()
