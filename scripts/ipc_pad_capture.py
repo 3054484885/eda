@@ -1,8 +1,8 @@
-"""Compare PCB pad observations with IPC test-point records. No electrical approval."""
+"""Compare PCB pad observations with IPC records or saved PCB declarations."""
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 from hashlib import sha256
 import json
@@ -216,12 +216,12 @@ def _typed_pad_rows(raw, project, pcb):
     if (not isinstance(components, list) or not 1 <= len(components) <= MAX_PAD_ROWS
             or type(result.get('count')) is not int or result['count'] != len(components)):
         raise ValueError('Invalid typed PCB component count')
-    rows, seen = [], set()
+    rows, designators = [], {}
     for component_index, component in enumerate(components, 1):
         if not isinstance(component, dict):
             raise ValueError('Invalid typed PCB component')
         component_id, designator, pads = (component.get(k) for k in ('primitiveId', 'designator', 'pads'))
-        if (not _field(component_id) or not _field(designator) or component_id in seen
+        if (not _field(component_id) or not _field(designator) or component_id in designators
                 or not isinstance(pads, list) or len(rows) + len(pads) > MAX_PAD_ROWS):
             raise ValueError('Invalid typed PCB component or pad identity')
         availability, failures, errors = (component.get(key, default) for key, default in (
@@ -230,7 +230,7 @@ def _typed_pad_rows(raw, project, pcb):
         if (not isinstance(availability, dict) or availability.get('pads', 'available') != 'available'
                 or failures != [] or not isinstance(errors, dict) or 'pads' in errors):
             raise ValueError('Incomplete typed PCB component pad capture')
-        seen.add(component_id)
+        designators[component_id] = designator
         fields = {'primitiveId', 'padNumber', 'net', 'x', 'y'}
         for pad_index, pad in enumerate(pads, 1):
             if not isinstance(pad, dict) or not fields <= pad.keys() or not _field(pad['primitiveId']):
@@ -246,7 +246,7 @@ def _typed_pad_rows(raw, project, pcb):
                                            for key, value in expected.items()):
         raise ValueError('Typed PCB pad coverage mismatch')
     rows.sort(key=lambda item: (item[0]['component_id'].encode('utf-16-be'), item[0]['primitive_id'].encode('utf-16-be')))
-    return rows, len(components)
+    return rows, designators
 
 
 def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
@@ -268,11 +268,95 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
         'ipc': dict(bytes=len(ipc_raw), sha256=sha256(ipc_raw).hexdigest(), body_sha256=ipc['body_sha256']),
         'typed_pads': dict(bytes=len(pads_raw), sha256=sha256(pads_raw).hexdigest(),
-                           components=components, count=len(pad_rows), position_unit='mil'),
+                           components=len(components), count=len(pad_rows), position_unit='mil'),
         'ipc_coverage': ipc['coverage'], 'ipc_net_aliases_declared': ipc['has_net_aliases'], 'comparison': comparison,
         'typed_pad_locators': [dict(pad_row=index, **pad_rows[index - 1][1]) for index in sorted(locations)],
         'ipc_document_binding': 'unverified', 'host_authenticated': False, 'common_revision': 'unknown',
         'design_wide_coverage': 'unverified', 'physical_mapping': 'not-verified', 'engineering_verified': False,
+    }
+
+
+def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
+    from compare_jlceda_archive_records import read, safe_path
+    from epro2_source import MAX_ARCHIVE, _native_archive_design, inspect_bytes
+
+    archive_file, pads_file = safe_path(archive_path), safe_path(pads_path)
+    archive_raw, pads_raw = read(archive_file, MAX_ARCHIVE), read(pads_file, MAX_BROWSER_CAPTURE)
+    summary, source = inspect_bytes(archive_raw)
+    if summary['project_metadata'].get('uuid') != project:
+        raise ValueError('Unexpected archive project identity')
+    board, _, live, documents, _ = _native_archive_design(source, page, pcb)
+    if None in live:
+        raise ValueError('Unsupported saved design records')
+    rows = documents[('PCB', pcb)][0]
+    components = set()
+    for _, shell, value in rows:
+        if shell['type'] == 'COMPONENT':
+            if not isinstance(value, dict) or not _field(shell['id']):
+                raise ValueError('Invalid archive component')
+            components.add(shell['id'])
+    refs, declared = {}, {}
+    for line, shell, value in rows:
+        if shell['type'] == 'ATTR' and isinstance(value, dict) and value.get('key') == 'Designator':
+            parent = value.get('parentId')
+            if isinstance(parent, str) and parent in components:
+                if parent in refs or not _field(value.get('value')):
+                    raise ValueError('Ambiguous archive component designator')
+                refs[parent] = value['value']
+        if shell['type'] != 'PAD_NET':
+            continue
+        key = strict_metadata_json(shell['id'].encode('utf-8')) if isinstance(shell['id'], str) else None
+        net = value.get('padNet') if isinstance(value, dict) else None
+        if (not isinstance(key, list) or len(key) != 4 or key[0] != 'PAD_NET'
+                or not all(_field(item) for item in key[1:]) or key[1] not in components
+                or not _field(net, allow_empty=True)):
+            raise ValueError('Invalid archive PAD_NET declaration')
+        _, component, number, local_pad = key
+        identity = (component, component + local_pad)
+        if identity in declared or len(declared) >= MAX_PAD_ROWS:
+            raise ValueError('Duplicate archive pad identity or pad limit exceeded')
+        declared[identity] = (number, net, shell.get('ticket'), line)
+
+    typed_rows, typed_components = _typed_pad_rows(pads_raw, project, pcb)
+    addresses = _pad_index([pad for pad, _ in typed_rows])
+    typed = {(pad['component_id'], pad['primitive_id']): (pad, locator) for pad, locator in typed_rows}
+    counts, differences = Counter(), []
+    for identity in sorted(declared.keys() | typed.keys()):
+        number, net, ticket, line = declared.get(identity, (None, None, None, b''))
+        pad, locator = typed.get(identity, ({}, {}))
+        if not line or not pad:
+            state = 'only_typed' if not line else 'only_archive'
+        elif number != pad['number'] or refs.get(identity[0]) != pad['designator']:
+            state = 'address_mismatch'
+        elif pad['net'] is None:
+            state = 'net_unavailable'
+        elif net != pad['net']:
+            state = 'net_mismatch'
+        elif net and (not _field(net) or net.strip().upper() == 'N/C'):
+            state = 'net_unresolved'
+        else:
+            counts['equal_named' if net else 'equal_empty'] += 1
+            continue
+        counts[state] += 1
+        if len(differences) < MAX_REPORTED_LOCATORS:
+            differences.append(dict(state=state, archive_ticket=ticket,
+                                    archive_row_sha256=sha256(line).hexdigest() if line else None, **locator))
+
+    blockers = sorted(set(counts) - {'equal_named', 'equal_empty'})
+    if refs != typed_components or components != typed_components.keys():
+        blockers.append('component-declarations-differ')
+    if read(archive_file, MAX_ARCHIVE) != archive_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
+        raise ValueError('Archive or typed pad input changed during inspection')
+    return {
+        'schema_version': 1, 'kind': 'jlceda-archive-pad-check', 'state': 'blocked' if blockers else 'candidate-checked',
+        'blockers': blockers, 'input_binding': 'caller-supplied-files',
+        'project_uuid': project, 'board_uuid': board, 'page_uuid': page, 'pcb_uuid': pcb,
+        'archive': dict(bytes=len(archive_raw), sha256=summary['archive_sha256'], components=len(components), pads=len(declared)),
+        'typed_pads': dict(bytes=len(pads_raw), sha256=sha256(pads_raw).hexdigest(), components=len(typed_components), pads=len(typed)),
+        'comparison': dict(counts), 'difference_samples': differences,
+        'duplicate_typed_addresses': sum(len(pads) > 1 for pads in addresses.values()),
+        'common_revision': 'unknown', 'design_wide_coverage': 'unverified',
+        'physical_mapping': 'not-verified', 'engineering_verified': False,
     }
 
 
@@ -353,14 +437,20 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--input', help='Private extension capture JSON')
     mode.add_argument('--ipc', help='Original IPC-D-356A file')
+    mode.add_argument('--archive', help='Original EPRO2 archive with PCB pad declarations')
     mode.add_argument('--scoped-run', help='Retained sealed PCB IPC coordinator-result.json')
     parser.add_argument('--typed-pads', help='Original EasyEDA Agent v1 PCB pad response')
     parser.add_argument('--expected-project')
+    parser.add_argument('--expected-page')
     parser.add_argument('--expected-pcb')
     args = parser.parse_args()
     extras = (args.typed_pads, args.expected_project, args.expected_pcb)
-    if args.ipc is not None and (not extras[0] or not all(map(_id, extras[1:]))):
-        parser.error('--ipc requires --typed-pads, --expected-project and --expected-pcb')
+    if (args.ipc is not None or args.archive is not None) and (not extras[0] or not all(map(_id, extras[1:]))):
+        parser.error('--ipc and --archive require --typed-pads, --expected-project and --expected-pcb')
+    if args.archive is not None and not _id(args.expected_page):
+        parser.error('--archive requires --expected-page')
+    if args.archive is None and args.expected_page is not None:
+        parser.error('--expected-page requires --archive')
     if args.input is not None and any(value is not None for value in extras):
         parser.error('Typed pad and expected identity arguments require --ipc')
     if args.scoped_run is not None and (not _id(args.expected_pcb) or any(value is not None for value in extras[:2])):
@@ -369,6 +459,9 @@ def main():
         d_path(Path.cwd())
         if args.ipc is not None:
             checked = _inspect_native_ipc_pads(args.ipc, *extras)
+        elif args.archive is not None:
+            checked = _inspect_archive_pads(args.archive, args.typed_pads, args.expected_project,
+                                            args.expected_page, args.expected_pcb)
         elif args.scoped_run is not None:
             checked = _inspect_scoped_ipc(args.scoped_run, args.expected_pcb)
         else:

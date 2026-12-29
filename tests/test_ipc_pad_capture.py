@@ -198,6 +198,69 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
         self.assertCountEqual(self.root.iterdir(), (ipc_path, typed_path))
         return result
 
+    def check_archive(self, archive_pads, *, project='cloud', typed=None, extra=b''):
+        from test_epro2_source import PAGE, BrowserSavedNodeControlTests as fixture, archive
+
+        def atom(kind, identifier, value):
+            shell = json.dumps(dict(type=kind, id=identifier))
+            return f'{shell}||{json.dumps(value)}|\n'.encode()
+
+        source = (fixture.BOARD + fixture.SCH + fixture.BOARD_META + PAGE + fixture.PAGE_META
+                  + fixture.PCB.replace(b'pcb-1', b'board') + fixture.BOARD_META
+                  + atom('COMPONENT', 'c1', {})
+                  + atom('ATTR', 'ref-c1', dict(parentId='c1', key='Designator', value='U1')) + extra)
+        source += b''.join(atom('PAD_NET', json.dumps(['PAD_NET', 'c1', number, local]), dict(padNet=net))
+                           for number, local, net in archive_pads)
+        archive_raw = archive(source=source, metadata=b'{"uuid":"cloud","title":"Example"}')
+        typed_raw = json.dumps(self.typed() if typed is None else typed).encode()
+        archive_path, typed_path = self.root/'project.epro2', self.root/'typed.json'
+        for path, raw in ((archive_path, archive_raw), (typed_path, typed_raw)):
+            path.write_bytes(raw)
+        command = [sys.executable, str(ROOT/'scripts/ipc_pad_capture.py'), '--archive', str(archive_path),
+                   '--typed-pads', str(typed_path), '--expected-project', project,
+                   '--expected-page', 'page-1', '--expected-pcb', 'board']
+        result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual((archive_path.read_bytes(), typed_path.read_bytes()), (archive_raw, typed_raw))
+        self.assertCountEqual(self.root.iterdir(), (archive_path, typed_path))
+        return result
+
+    def test_archive_pad_identity_preserves_distinct_repeated_addresses_and_equal_empty(self):
+        self.pads.append(dict(self.pads[0], primitiveId='c1p4'))
+        result = self.check_archive([('1', 'p1', 'SIG'), ('2', 'p2', 'GND'), ('3', 'p3', ''), ('1', 'p4', 'SIG')],
+                                    extra=b'{"type":"ATTR","id":"deleted-attr"}|||\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['comparison'], dict(equal_named=3, equal_empty=1))
+        self.assertEqual(report['duplicate_typed_addresses'], 1)
+        self.assertEqual(report['common_revision'], 'unknown')
+        self.assertFalse(report['engineering_verified'])
+
+    def test_archive_pad_mismatch_and_unavailable_net_keep_input_locators(self):
+        self.pads[1]['net'] = None
+        result = self.check_archive([('1', 'p1', 'OTHER'), ('2', 'p2', 'GND'), ('4', 'p4', 'VCC')])
+        self.assertEqual(result.returncode, 3, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['comparison'], dict(net_mismatch=1, net_unavailable=1, only_typed=1, only_archive=1))
+        mismatch = report['difference_samples'][0]
+        self.assertEqual((mismatch['component_index'], mismatch['pad_index']), (1, 1))
+        self.assertIsNone(mismatch['archive_ticket'])
+        self.assertEqual(len(mismatch['archive_row_sha256']), 64)
+        self.assertNotIn('OTHER', result.stdout)
+
+    def test_archive_pad_rejects_wrong_project_and_duplicate_primitive_identity(self):
+        result = self.check_archive([('1', 'p1', 'SIG')], project='other')
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('archive project identity', result.stderr)
+        result = self.check_archive([('1', 'p1', 'SIG'), ('2', 'p1', 'GND')])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('Duplicate archive pad identity', result.stderr)
+
+    def test_archive_pad_does_not_promote_matching_marker_to_a_named_net(self):
+        self.pads[2]['net'] = 'N/C'
+        result = self.check_archive([('1', 'p1', 'SIG'), ('2', 'p2', 'GND'), ('3', 'p3', 'N/C')])
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['comparison'], dict(equal_named=2, net_unresolved=1))
+
     def test_native_cli_preserves_two_originals_and_reports_candidate(self):
         typed_raw = json.dumps(self.typed()).encode()
         result = self.check_pair(typed_raw)

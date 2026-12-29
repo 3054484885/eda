@@ -103,15 +103,33 @@ python scripts/ipc_pad_capture.py --ipc D:/private/board.ipc --typed-pads D:/pri
 
 报告核对 typed 回执中的项目、PCB、标签、完整性和采样计数，并保留两份原件的 SHA-256。`typed_pad_locators` 将诊断中的 `pad_row` 映射回原始 `components`、`pads` 数组的 1 起始位置，`ipc_lines` 指向原始 IPC。重复装配地址会阻断唯一配对。退出码 0 为候选，3 为对照受阻，1 为输入拒绝。此入口分别读取两份原件，报告 `ipc_document_binding=unverified`、`common_revision=unknown`。 [IPC-D-356A 原生导出](https://prodocs.lceda.cn/cn/pcb/export-ipcd356a/)
 
+### 核对 EPRO2 归档与 typed 焊盘
+
+将同一个获准工程的原生 EPRO2 和所选 PCB 的原始 typed 焊盘 JSON 保存到 D 盘。事先记录工程、原理图页及 PCB 的标识。此入口沿用[原件核对](#用原生原件对照)的分段归档投影，并校验 typed 回执的 PCB 身份和采样范围。
+
+```powershell
+. ./scripts/project-env.ps1
+python scripts/ipc_pad_capture.py --archive D:/private/project.epro2 --typed-pads D:/private/pcb-pads.json --expected-project PROJECT --expected-page PAGE --expected-pcb PCB
+```
+
+核对器按 PCB 器件 ID、焊盘编号，以及由器件前缀和本地焊盘 ID 拼接的标识，将归档 `PAD_NET` 与 typed 焊盘对账。报告分列具名一致、两边均空、单边缺项、网名未取得、未解析和冲突。两边均空仍保留连接状态未知，`N/C` 按未解析处理。`difference_samples` 记录可用的归档行摘要及 typed 数组位置。不同焊盘实体可以有相同的位号和焊盘编号，`duplicate_typed_addresses` 统计这类重复地址。IPC 唯一配对仍需单独核对。
+
+退出码 0 表示来源和宿主记录的候选对照，3 表示对照受阻，1 表示输入拒绝。共同修订、物理脚焊盘映射和电气验证仍须有独立证据。这个入口读取的两份原件只留在本机 D 盘。
+
 ### 按需复取与公开样板回放
 
-只采样时，从 GitHub 取一个已核对的 `.eext` 即可。仅复算已有私有回执时，从同一提交取以下标准库脚本，保留 `scripts/` 层级，按上例加载环境。分发的 `eda-online-check.mjs` 用于 ENET 等其他菜单。
+只采样时，从 GitHub 取一个已核对的 `.eext` 即可。从扩展私有回执复算 `--input` 时，从同一提交取以下标准库脚本，保留 `scripts/` 层级，按上例加载环境。分发的 `eda-online-check.mjs` 用于 ENET 等其他菜单。
 
 - [project-env.ps1](../../../scripts/project-env.ps1)
 - [ipc_pad_capture.py](../../../scripts/ipc_pad_capture.py)
 - [ipc356_source.py](../../../scripts/ipc356_source.py)
 - [epro2_source.py](../../../scripts/epro2_source.py)
 - [bounded_io.py](../../../scripts/bounded_io.py)
+
+运行 `--ipc`、`--scoped-run` 或 `--archive` 时，从同提交再取两个脚本。
+
+- [compare_jlceda_archive_records.py](../../../scripts/compare_jlceda_archive_records.py)
+- [audit_jlceda_archive_body.py](../../../scripts/audit_jlceda_archive_body.py)
 
 开发者可在 D 盘工作树复跑 [固定 0.21.0 公开样板](../bench/replay-online-ipc-pads.mjs)。需要 Node.js 22+、Python 和 GitHub 原始文件网络。脚本从本地 Git 固定提交读取 0.21.0 发行包的原始字节。脚本在内存运行已发布的扩展代码和四条公开对照。结果覆盖同板配对、跨导出差异及双侧缺项定位。
 
