@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-REVISION-ARTIFACT-ROLES",
+  "title": "修订见证要求清单、原理图、PCB 与 ENET 各自独立",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 A1.2/N1 的独立修订见证结构校验，代码基线 1d94a926be785a25a40f860cc76601b5b1178fe6。本节点关闭工件复用缺陷，未取得生产修订验证能力。",
+  "work_completed": [
+    "QA 子代理先用内存合成见证复现：同一工程清单充任清单、原理图及 PCB，再提供独立 ENET，即可在旧实现满足工件检查。注入匹配的合成验证器时旧实现返回 verified。",
+    "开发子代理修改独立见证校验器并新增反例，主代理复核工作树、更新来源合同并执行全量回归。"
+  ],
+  "problems": [
+    "旧实现按工件类型加路径去重，单一文件可以按不同类型提交。Windows 上同一路径的不同大小写还可能被误计为不同文件。",
+    "源工程闭包入口会按实际原始文件分类并核对 ENET 独立性，但单独的见证校验器没有落实相同的路径条件。"
+  ],
+  "solutions": [
+    "复用工程文件夹的路径段校验。对四类必需工件按不区分大小写的规范相对路径检查唯一性，来源仍按原始路径、字节数和摘要匹配。ENET 路径与完整快照库存分开。",
+    "可选范围观察仍能引用现有工件。生产闭包继续独立核验文件类型、页板关系、导出范围及其他准入条件。"
+  ],
+  "validation": [
+    "基线新增四项测试中三项复现错误接受，合法范围引用通过。修复后，见证、来源闭包与多单元定向 126 项全部通过。",
+    "旧与新实现的合成独立见证输出逐字节一致，568 字节，SHA-256 4c0df481ce01911c72ef9b7752d3a3cee30fe9c66f1c316deef8a5e4740236c3。合成闭包输出亦逐字节一致，20462 字节，SHA-256 f9d060026c1a33a452cbf48a02fa6e66006eea12f0458fdfe26e4e38372616f3，闭包仍 blocked。",
+    "Node v24.18.0 下 npm --prefix adapters/jlceda test 完成编译和 1785 项测试，无失败、无跳过。日志 SHA-256 a1c1723985d372c7252b9e777e6c890736e66211608c6cbaa096fbe35c72d3a4。",
+    "D 盘项目环境下 python -m unittest discover -s tests -v 共 909 项，906 通过、3 跳过、0 失败。日志 SHA-256 01db8812496ce63976f67dbd55d587a4c1b470e175ac63acf995d03eec540d3d。"
+  ],
+  "remaining_limits": [
+    "回归使用合成工件和测试验证器，未接入云端或验明生产保存节点。A1 还需独立修订权威、完整电气覆盖、物理映射及真实网页版回读。",
+    "未写入工程、目标库或运行 DRC。未把兼容回归作为全工作流功能无回归或提速结论。"
+  ],
+  "research_basis": [
+    "E06 固定输入对照，区分原件、文件声明、运行回执与权威见证。路径一致性属于数据接口约束。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/independent-revision-witness-verifier.ts",
+    "adapters/jlceda/test/independent-revision-witness-verifier.test.mjs",
+    ".runtime/tmp/m41-witness-artifact-roles-typescript.log",
+    ".runtime/tmp/m41-witness-artifact-roles-python.log"
+  ],
+  "next_goals": [
+    "在可用的在线编辑器核对两个已存在保存节点，各自绑定实际清单、原理图、PCB、ENET 和新会话回读，并保留独立节点标识。"
+  ]
+}

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { safeSegment } from './folder-manifest.js';
 
 export type IndependentStatus = 'verified' | 'unknown' | 'conflict' | 'unsupported' | 'failed';
 export type IndependentGateState = 'verified' | 'blocked';
@@ -91,6 +92,15 @@ const nonempty = (value: unknown): value is string => typeof value === 'string' 
 const ordinal = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
 const revisionAuthorities = new Set<unknown>(['source-commit', 'project-revision', 'host-readback']);
 
+function projectPathKey(path: string): string | null {
+  try {
+    path.split('/').forEach(safeSegment);
+  } catch {
+    return null;
+  }
+  return path.toLowerCase();
+}
+
 function verifyCoverage(verifier: AuthorityVerifier, authority: RevisionAuthorityObservation, run: RevisionRunContext,
   inventoryDigest: string, claimed: ReadonlyMap<string, RevisionArtifactObservation>) {
   let receipt: AuthorityVerification;
@@ -145,8 +155,9 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
 
   const inventoryByPath = new Map<string, typeof snap.inventory[number]>();
   const invalidInventoryRow = snap.inventory.some(row => {
-    if (!row || !nonempty(row.path) || inventoryByPath.has(row.path) || !Number.isSafeInteger(row.bytes) || row.bytes < 0 || !validSha(row.sha256)) return true;
-    inventoryByPath.set(row.path, row);
+    const path = nonempty(row?.path) ? projectPathKey(row.path) : null;
+    if (path === null || inventoryByPath.has(path) || !Number.isSafeInteger(row.bytes) || row.bytes < 0 || !validSha(row.sha256)) return true;
+    inventoryByPath.set(path, row);
     return false;
   });
   if (invalidInventoryRow) {
@@ -214,6 +225,7 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
   const byAuthority = new Map<string, Map<string, RevisionArtifactObservation>>();
   let selectedAuthority: string | null = null;
   const artifactKeys = new Set<string>();
+  const requiredFiles = new Map<string, string>();
   const observedKinds = new Set<RevisionArtifactObservation["kind"]>();
   for (const [index, artifact] of input.artifacts.entries()) {
     if (!artifact || typeof artifact.kind !== 'string' || !ARTIFACT_KINDS.has(artifact.kind as RevisionArtifactObservation['kind']) || !nonempty(artifact.locator)) {
@@ -236,9 +248,22 @@ export function verifyIndependentRevisionWitness(input: IndependentRevisionWitne
     if (!validSha(artifact.sha256) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < (artifact.kind === 'enet' ? 1 : 0) || !nonempty(artifact.revision)) { blockers.push(`invalid artifact ${key}`); statuses[key] = 'failed'; continue; }
     if (!nonempty(artifact.run_id) || !nonempty(artifact.snapshot_id) || !nonempty(artifact.project_uuid) || !validSha(artifact.root_sha256)) { blockers.push(`invalid artifact binding identity for ${key}`); statuses[key] = 'failed'; continue; }
     if (!run || artifact.run_id !== run.run_id || artifact.snapshot_id !== snap.snapshot_id || artifact.project_uuid !== snap.project_uuid || !validSha(snap.root_sha256) || !validSha(artifact.root_sha256) || artifact.root_sha256.toLowerCase() !== snap.root_sha256.toLowerCase()) { blockers.push(`artifact binding identity mismatch for ${key}`); statuses[key] = 'conflict'; continue; }
-    if (artifact.kind === 'manifest' || artifact.kind === 'schematic-page' || artifact.kind === 'pcb-page') {
-      const sourceFile = inventoryByPath.get(artifact.locator);
-      if (!sourceFile || sourceFile.bytes !== artifact.bytes || sourceFile.sha256.toLowerCase() !== artifact.sha256.toLowerCase()) {
+    if (REQUIRED_ARTIFACT_KINDS.some(kind => kind === artifact.kind)) {
+      const path = projectPathKey(artifact.locator);
+      if (path === null) {
+        blockers.push(`invalid required artifact path for ${key}`); statuses[key] = 'failed'; continue;
+      }
+      const previous = requiredFiles.get(path);
+      if (previous !== undefined) {
+        blockers.push(`required artifact path shared by ${previous} and ${key}`);
+        statuses[previous] = statuses[key] = 'conflict';
+        continue;
+      }
+      requiredFiles.set(path, key);
+      const sourceFile = inventoryByPath.get(path);
+      if (artifact.kind === 'enet') {
+        if (sourceFile) { blockers.push(`ENET path overlaps the snapshot inventory for ${key}`); statuses[key] = 'conflict'; continue; }
+      } else if (!sourceFile || sourceFile.path !== artifact.locator || sourceFile.bytes !== artifact.bytes || sourceFile.sha256.toLowerCase() !== artifact.sha256.toLowerCase()) {
         blockers.push(`source artifact does not match snapshot inventory for ${key}`); statuses[key] = 'conflict'; continue;
       }
     }

@@ -48,6 +48,58 @@ test('independent authority port can verify a structurally complete witness', ()
   assert.equal(result.statuses['authority:auth-1'], 'verified');
 });
 
+test('one snapshot file cannot satisfy all three required source roles', () => {
+  const input = base();
+  const [manifest, schematic, pcb, enet] = input.artifacts;
+  input.artifacts = [manifest, {...manifest, kind: schematic.kind}, {...manifest, kind: pcb.kind}, enet];
+  input.snapshot.inventory = input.snapshot.inventory.filter(row => row.path === manifest.locator);
+  input.snapshot.inventory_sha256 = sha(JSON.stringify(input.snapshot.inventory));
+  for (const verifier of [undefined, verifying(structuredClone(input))]) {
+    const result = verifyIndependentRevisionWitness(input, verifier);
+    assert.equal(result.state, 'blocked');
+    assert.equal(result.checks.artifacts, false);
+    for (const {kind} of [manifest, schematic, pcb]) {
+      assert.equal(result.statuses[`${kind}:${manifest.locator}`], 'conflict');
+    }
+  }
+});
+
+test('case aliases or noncanonical paths cannot stand in for separate source files', () => {
+  for (const locator of ['p.EPRJ3', './P.eprj3']) {
+    const input = base();
+    const [manifest] = input.artifacts;
+    input.artifacts[1] = {...manifest, kind: 'schematic-page', locator};
+    input.snapshot.inventory = [
+      input.snapshot.inventory[0], {path: locator, bytes: manifest.bytes, sha256: manifest.sha256},
+      ...input.snapshot.inventory.slice(1)
+    ].sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+    input.snapshot.inventory_sha256 = sha(JSON.stringify(input.snapshot.inventory));
+    const result = verifyIndependentRevisionWitness(input, verifying(structuredClone(input)));
+    assert.equal(result.state, 'blocked', locator);
+    assert.equal(result.checks.artifacts, false, locator);
+  }
+});
+
+test('the ENET locator must be separate from every snapshot file', () => {
+  for (const locator of ['p.eprj3', 'Z.gbr']) {
+    const input = base();
+    // The ancillary row is not claimed by any source-role observation.
+    input.snapshot.inventory.push({path: 'z.gbr', bytes: 1, sha256: sha('x')});
+    input.snapshot.inventory_sha256 = sha(JSON.stringify(input.snapshot.inventory));
+    input.artifacts.at(-1).locator = locator;
+    const result = verifyIndependentRevisionWitness(input, verifying(structuredClone(input)));
+    assert.equal(result.state, 'blocked', locator);
+    assert.equal(result.checks.artifacts, false, locator);
+    assert.equal(result.statuses[`enet:${locator}`], 'conflict');
+  }
+});
+
+test('a scope observation can still reference an existing source-role locator', () => {
+  const input = base();
+  input.artifacts.push({...input.artifacts[0], kind: 'project-scope'});
+  assert.equal(verifyIndependentRevisionWitness(input, verifying(structuredClone(input))).state, 'verified');
+});
+
 test('an unavailable verifier fails closed without disclosing its exception or mutating the input', () => {
   const input = base();
   const result = verifyIndependentRevisionWitness(input, { verify(authority, run) {
