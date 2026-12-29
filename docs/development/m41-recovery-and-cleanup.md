@@ -8,7 +8,7 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
-首次验收只取 [0.22.0 固定提交的扩展包](https://github.com/3054484885/eda/blob/0406244fa530679426118d4c3e5d16cedb7adda7/distributions/eda-online-context-probe.eext)，保存到 D 盘并用本节的命令核对摘要。已核对的包可在同一台机器继续使用，历史包按需从 GitHub 复取。
+首次验收使用 [0.23.0 固定提交的扩展包](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-context-probe.eext)。先对照本机 D 盘现有文件的长度及摘要，匹配即可直接使用。需要 CLI 复算时按需取[同提交的单文件核对器](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-check.mjs)。[LIMENGPC 已有 0.23.0 分发校验](../progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.md)，宿主验收另行记录。[0.22.0](https://github.com/3054484885/eda/blob/0406244fa530679426118d4c3e5d16cedb7adda7/distributions/eda-online-context-probe.eext) 保留为历史回放入口。
 
 1. 打开[专业版在线编辑器](https://pro.lceda.cn/editor)，在获准使用的隔离测试工程中按[导入步骤](../../adapters/jlceda/eext-online-probe/README.md)启用扩展。记录编辑器版本、扩展版本、UUID 和启用状态；若导入失败，记录界面提示后停止。
 2. 在测试原理图运行「核对当前工程与图页」及[归档与原理图网表摘要](../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)。切到同一工程的对应 PCB，运行[IPC 与焊盘核对](../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)。原文如需用于 CLI 复算，只保留在该机器的 D 盘。公开记录只列状态、错误、计数和摘要。
@@ -24,11 +24,11 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 只查两板实测和共同漏页反例时，在 GitHub 搜索 M4.1-N1-MANIFEST。已有两份私有原文及独立清单摘要时，只取同提交的单文件 CLI，按[清单核对](../../adapters/jlceda/eext-online-probe/README.md#用工程清单核对图页)复算。无需另装扩展、复制桌面运行时或保留中间拼接文件。
 
-核查未进入普通器件回执的网络标识时，使用 0.18.0 的[源码核对摘要](../../adapters/jlceda/eext-online-probe/README.md#核对未进入普通器件回执的图元)。只查结果请看 GitHub 的 M4.1-N1-NETFLAG。需要复现旧版时从[0.15.0 固定提交](https://github.com/3054484885/eda/blob/e36c60a6637d53235bc5b638140ef05b53cf88b6/distributions/eda-online-context-probe.eext)取回。
+核查未进入普通器件回执的网络标识时，在当前扩展中使用[源码核对摘要](../../adapters/jlceda/eext-online-probe/README.md#核对未进入普通器件回执的图元)。只查结果请看 GitHub 的 M4.1-N1-NETFLAG。需要复现旧版时从[0.15.0 固定提交](https://github.com/3054484885/eda/blob/e36c60a6637d53235bc5b638140ef05b53cf88b6/distributions/eda-online-context-probe.eext)取回。
 
 只查源码对照结果时在 GitHub 搜索 `M4.1-N1-SOURCE-TRACE`。现场试用只需下方的一个扩展，按[源码核对说明](../../adapters/jlceda/eext-online-probe/README.md#对照当前页源码)查看直接属性与宿主的差异。无需下载封存工程。另有获准的本地输入才使用单文件 CLI。
 
-只做单侧核对，按[就地核对说明](../../adapters/jlceda/eext-online-probe/README.md#在浏览器就地核对)取本提交的扩展即可。无需 Node、仓库或私有数据副本。只查结果时在 GitHub 搜索 M4.1-N1-LOCAL-MENU。尚未在 LIMENGPC 验证。
+只做单侧核对，按[就地核对说明](../../adapters/jlceda/eext-online-probe/README.md#在浏览器就地核对)取本提交的扩展即可。无需 Node、仓库或私有数据副本。只查结果时在 GitHub 搜索 M4.1-N1-LOCAL-MENU。该网页菜单尚未在 LIMENGPC 现场验证。
 
 只复核两行已有输入时，取 [单文件核对器](../../distributions/eda-online-check.mjs) 和[本版摘要与使用说明](../../adapters/jlceda/eext-online-probe/README.md#单文件核对)即可。机器需有 Node.js 22 或更高版本。要采集新输入才需要本提交的扩展。无需克隆、安装 npm 依赖或同步私有资料库。旧包按提交取回，保留正在用的一份。仅查看结论时直接查 GitHub 的 M4.1-N1-PORTABLE-CHECK。
 
@@ -51,7 +51,7 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ```powershell
 $file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
-if ($file.Length -ne 28392 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne 'b1de03bcfff7f82f6daef32e0a07993aa6a2f2f9475e0aef35f265d8c22fccdd') {
+if ($file.Length -ne 28639 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne '426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51') {
     throw '与指定提交的扩展不同，停止导入'
 }
 ```
