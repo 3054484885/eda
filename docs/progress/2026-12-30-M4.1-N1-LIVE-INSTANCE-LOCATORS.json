@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-INSTANCE-LOCATORS",
+  "title": "网页 P1 的 U1/H2 直接来源定位",
+  "date": "2026-12-30",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4。基线 8c3f784e5ae4bfeac04e1ec1ce27558a96810c69。对照已打开的官方公开 RA6E2 P1 源码显示片段与冻结 EPRJ3 主图页。A1 仍待取证。",
+  "work_completed": [
+    "从浏览器会话保留的 V4.1.148「文件源码」文本按行解析公开 P1，以 Designator、ATTR.parentId 和 COMPONENT.id 关联 U1 四个子件和 H2 一个实例。对已读取文本只发布定位和摘要。QA 子代理另行复取固定上游首版与冻结版，在内存复算同一投影，属于 AI 复核。"
+  ],
+  "problems": [
+    "源码窗口显示的文本为 200035 字节。末行第 612 行载荷 JSON 不完整，最后一个记录没有终止符。显示片段只出现该 SCH_PAGE，没有可用于判定全页缺项的后续源码或任何模板文档。"
+  ],
+  "solutions": [
+    "分别按五个实例的页面出现顺序组装位号、图元 ID、直接身份键值。限定键为 Device、Footprint、Symbol、Unique ID，键按字典序，紧凑 UTF-8 JSON。仅比较该投影，保留网页版片段未显示与冻结完整原件缺失两种状态。"
+  ],
+  "validation": [
+    "网页版片段可解析 611 条非空记录。类型计数为 DOCHEAD 1、CANVAS 1、COMPONENT 72、ATTR 473、WIRE 22、LINE 42。U1 图元 e1135、e1173、e1286、e1348 的 COMPONENT 行为 35、45、55、65。四条 Device 为 38、48、58、68 行，Unique ID 为 44、54、64、74 行。H2 图元 e7442 的 COMPONENT 在第 453 行，Symbol、Device、Unique ID 为 455、457、462 行。",
+    "冻结 P1.esch2 为 1238050 字节，SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05。五个 COMPONENT 位于 2683、2694、2705、2716、3164 行。网页与冻结来源的 5 个实例及 11 个直接身份字段投影同为 461 字节、SHA-256 88b9549de5edfca50b03f04079abfd14c375d936989fa6b7cc83c2a675442e43。冻结原件的五个选中 COMPONENT 无内嵌 attrs。 [上游冻结原件](https://github.com/easyeda/easyeda-viewer/blob/6afb7258e8e46bd636240e8113a48a883f9488f8/samples/RA6E2-eprj3/sch/Schematic1/P1.esch2)",
+    "上游首版 P1.esch2 为 1200702 字节，SHA-256 d4df8ca26d76e287f5cdcdb23191a12d0f660114ca0cefe1e9988106af1407eb，与冻结原件不同。首版与冻结版的该投影完全一致，因此此投影无法区分这两个版本。 [上游首版](https://github.com/easyeda/easyeda-viewer/blob/1a277f0f9fb99707c89d46c6a29dbcc72ca380f2/samples/RA6E2-eprj3/sch/Schematic1/P1.esch2)"
+  ],
+  "remaining_limits": [
+    "该投影精确确认显示范围内的实例与直接身份字段。网页显示中未见五个实例的直接 Footprint，以及四个 U1 子件的直接 Symbol。由于显示截断，在线整页不能据此判为缺失。冻结原件中的直接定位缺口仍保留。没有独立保存节点绑定、同期网表或完整设计覆盖。",
+    "0.23.0 探针仍待导入确认，LIMENGPC 未复测。原始网页文本仅在内存处理，无新下载、构建或临时文件。"
+  ],
+  "research_basis": [
+    "E06 按 DocEDA 的来源分层分开页、图元、直接属性与库模板。字段投影复核只覆盖五个指定实例，未做模型或工程正确性实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-PUBLIC-PROJECT.json",
+    "docs/progress/2026-12-28-M4.1-N1-RA6E2-HISTORICAL-LOCATORS.json"
+  ],
+  "next_goals": [
+    "取得完整网页源材料及实际探针回执，并在有下载权限、能打开两个既有节点的测试工程中采集同期 ENET、活动 PCB IPC 与焊盘和独立修订证据。"
+  ]
+}
