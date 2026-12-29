@@ -415,11 +415,11 @@ def _inspect_browser_capture(raw, *, inspect_archive=inspect_bytes, parse_docume
         'project_uuid': project, 'active_page': page, 'extension_version': receipt['extension_version'],
         'capture_sha256': report['capture_sha256'], 'enet_sha256': net_stamp['sha256'], 'enet': capture['enet'],
     }
-    return report, evidence, one
+    return report, evidence, one, prior
 
 
 def inspect_browser_capture(raw):
-    report, _, _ = _inspect_browser_capture(raw)
+    report, _, _, _ = _inspect_browser_capture(raw)
     return report
 
 
@@ -438,6 +438,12 @@ def _unchanged_capture(path, raw):
         raise ValueError('Browser capture changed during inspection')
 
 
+def _archive_inventory_digest(inventory):
+    serialized = json.dumps([inventory[path] for path in sorted(inventory)], sort_keys=True,
+                            ensure_ascii=True, separators=(',', ':')).encode('ascii')
+    return hashlib.sha256(serialized).hexdigest()
+
+
 def _browser_scope_pipe(files):
     from audit_jlceda_archive_body import _documents
 
@@ -451,16 +457,91 @@ def _browser_scope_pipe(files):
     parse_documents = lru_cache(maxsize=1)(_documents)
     rows = []
     for _, raw in captures:
-        report, evidence, inventory = _inspect_browser_capture(raw, inspect_archive=inspect_archive,
+        report, evidence, inventory, _ = _inspect_browser_capture(raw, inspect_archive=inspect_archive,
                                                                 parse_documents=parse_documents)
         if report['state'] != 'candidate-checked':
             raise ValueError('Unstable browser archive or active page')
-        serialized = json.dumps([inventory[path] for path in sorted(inventory)], sort_keys=True,
-                                ensure_ascii=True, separators=(',', ':')).encode('ascii')
-        rows.append(dict(evidence, archive_inventory_sha256=hashlib.sha256(serialized).hexdigest()))
+        rows.append(dict(evidence, archive_inventory_sha256=_archive_inventory_digest(inventory)))
     for path, raw in captures:
         _unchanged_capture(path, raw)
     return rows
+
+
+def _browser_saved_node_control(files, expected_project, expected_page, expected_pcb):
+    """Compare four supplied observations; positions do not authenticate saved nodes."""
+    from audit_jlceda_archive_body import _documents, _payload_rows
+
+    def payload_digest(document):
+        data = json.dumps(_payload_rows(document), ensure_ascii=True, separators=(',', ':')).encode('ascii')
+        return hashlib.sha256(data).hexdigest()
+
+    if len(files) != 4 or not all(map(valid_browser_id, (expected_project, expected_page, expected_pcb))):
+        raise ValueError('Four captures and explicit expected project, schematic and PCB IDs required')
+    captures = [_read_browser_capture(file) for file in files]
+    if len({str(path).casefold() for path, _ in captures}) != 4:
+        raise ValueError('Distinct browser capture files required')
+
+    inspect_archive = lru_cache(maxsize=2)(inspect_bytes)
+    parse_documents = lru_cache(maxsize=1)(_documents)
+    rows = []
+    for _, raw in captures:
+        report, evidence, inventory, documents = _inspect_browser_capture(
+            raw, inspect_archive=inspect_archive, parse_documents=parse_documents)
+        if report['state'] != 'candidate-checked':
+            raise ValueError('Unstable browser archive or active page')
+        if (evidence['project_uuid'], evidence['active_page']) != (expected_project, expected_page):
+            raise ValueError('Browser capture does not match the expected project and active page')
+        if rows and evidence['extension_version'] != rows[0]['extension_version']:
+            raise ValueError('Browser captures must use the same extension version')
+        schematic, pcb = (documents.get(key, ()) for key in (('SCH_PAGE', expected_page), ('PCB', expected_pcb)))
+        expected_occurrences = Counter({expected_page: 0, expected_pcb: 0})
+        for (_, uuid), occurrences in documents.items():
+            if uuid in expected_occurrences:
+                expected_occurrences[uuid] += len(occurrences)
+        if len(schematic) != 1 or len(pcb) != 1 or set(expected_occurrences.values()) != {1}:
+            raise ValueError('Expected schematic and PCB must each occur once in the browser archive')
+
+        rows.append({
+            'extension_version': evidence['extension_version'],
+            'capture_sha256': report['capture_sha256'], 'archive_before': report['archive_before'],
+            'archive_after': report['archive_after'], 'inventory': inventory,
+            'archive_inventory_sha256': _archive_inventory_digest(inventory),
+            'enet_sha256': evidence['enet_sha256'], 'enet_api': report['schematic_netlist']['api'],
+            'schematic_payload_sha256': payload_digest(schematic[0]),
+            'pcb_payload_sha256': payload_digest(pcb[0]),
+        })
+
+    for path, raw in captures:
+        _unchanged_capture(path, raw)
+
+    def compare(left, right):
+        return {
+            'capture_bytes_equal': left['capture_sha256'] == right['capture_sha256'],
+            'archive_container_bytes_equal': all(left[k] == right[k] for k in ('archive_before', 'archive_after')),
+            'archive_member_inventory_equal': left['inventory'] == right['inventory'],
+            'schematic_payloads_equal': left['schematic_payload_sha256'] == right['schematic_payload_sha256'],
+            'pcb_payloads_equal': left['pcb_payload_sha256'] == right['pcb_payload_sha256'],
+            'enet_bytes_equal': left['enet_sha256'] == right['enet_sha256'],
+            'enet_api_equal': left['enet_api'] == right['enet_api'],
+        }
+
+    node_a, node_b, between = compare(rows[0], rows[1]), compare(rows[2], rows[3]), compare(rows[0], rows[2])
+    blockers = []
+    for label, repeated in (('a', node_a), ('b', node_b)):
+        if not all(repeated[key] for key in ('archive_member_inventory_equal', 'enet_bytes_equal', 'enet_api_equal')):
+            blockers.append(f'node-{label}-repeat-mismatch')
+    if not between['enet_api_equal']:
+        blockers.append('inconsistent-enet-api')
+    if between['schematic_payloads_equal'] and between['pcb_payloads_equal']:
+        blockers.append('no-selected-design-payload-difference')
+    return {
+        'schema_version': 1, 'kind': 'jlceda-browser-saved-node-control',
+        'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
+        'captures': [{key: value for key, value in row.items() if key != 'inventory'} for row in rows],
+        'node_a': node_a, 'node_b': node_b, 'between_nodes': between,
+        'revision_authority': 'unknown', 'fresh_readback': 'not-verified',
+        'host_authenticated': False, 'design_wide_coverage': 'unverified', 'engineering_verified': False,
+    }
 
 
 def main():
@@ -469,12 +550,26 @@ def main():
     mode.add_argument('--input')
     mode.add_argument('--browser-capture')
     mode.add_argument('--browser-scope-pipe', nargs=3, help=argparse.SUPPRESS)
+    mode.add_argument('--browser-saved-node-control', nargs=4, metavar=('A_FIRST', 'A_REOPEN', 'B_FIRST', 'B_REOPEN'))
+    parser.add_argument('--expected-project')
+    parser.add_argument('--expected-page')
+    parser.add_argument('--expected-pcb')
     parser.add_argument('--output-directory')
     args = parser.parse_args()
     if (args.input is None) != (args.output_directory is None):
         parser.error('--output-directory is required only with --input')
+    expected = (args.expected_project, args.expected_page, args.expected_pcb)
+    if args.browser_saved_node_control is not None:
+        if not all(map(valid_browser_id, expected)):
+            parser.error('--browser-saved-node-control requires --expected-project, --expected-page and --expected-pcb')
+    elif any(value is not None for value in expected):
+        parser.error('Expected IDs are supported only with --browser-saved-node-control')
     try:
         d_path(Path.cwd())
+        if args.browser_saved_node_control is not None:
+            checked = _browser_saved_node_control(args.browser_saved_node_control, *expected)
+            print(json.dumps(checked, ensure_ascii=False))
+            return 0 if checked['state'] == 'candidate-checked' else 3
         if args.browser_scope_pipe is not None:
             print(json.dumps(_browser_scope_pipe(args.browser_scope_pipe), ensure_ascii=False))
             return 0

@@ -11,6 +11,8 @@ metadata:
 
 0.20.0 起按[归档与网表说明](../../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)区分浏览器 ZIP 字节变化和成员变化。私有正文只供 D 盘本地 CLI，成功仍保留保存修订与电气覆盖未知。无完整正文时只记录菜单摘要及状态。0.22.0 可接收每份至多 768 KiB 的私有归档。先核对 `page_uid_observation.state`。只有 `exact-uid-key-census` 提供活动页、其他页、有歧义的 UID 和仅导出 UID 统计。另看页面的 `keys_missing_in_export`，结合手动选择的导出范围判断证据缺口。
 
+需要对照两个既有只读保存节点时，按[保存节点内容对照](../../../adapters/jlceda/eext-online-probe/README.md#核对两个只读保存节点的内容)分别采集首次打开和新会话原件。以事前独立确认的工程、原理图页和 PCB 标识遍历四份原件；成员变化、ENET 漂移与设计正文差异分开记录。结果只用于内容对照，节点身份和新会话保持待证。
+
 0.21.0 起按[IPC 与 PCB 焊盘说明](../../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)核对同轮两份 IPC 和一组稳定焊盘。先读 `blockers`，再分列精确配对、单边键和重复键、具名网差异及未解析网。从 `comparison.address_samples` 回到原文。焊盘序号和第一份 IPC 行号均从 1 开始。以总计数为准，定位样本每类最多 12 个键、每键最多 12 行。相对坐标拟合仅是候选，不补写位号别名、NC 或封装针序。无私有原文时查询 `M4.1-N1-IPC-LOCATOR-REPLAY`，或按说明复跑公开对照。
 
 需要锁定来源库与对象身份时，使用 schema_version=2 的 --binding-reference。逐单元查看 reference.unit_bindings，分开记录库号相等、对象 UUID 相等、PCB 库号是否仅等于本工程 ID。library_authority=unknown 不能写成已确认库。schema_version=1 只适合历史 component-only 回放。

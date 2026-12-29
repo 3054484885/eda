@@ -424,5 +424,178 @@ class Epro2SourceTests(unittest.TestCase):
                 tool._browser_scope_pipe(paths)
 
 
+class BrowserSavedNodeControlTests(unittest.TestCase):
+    PCB = b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"pcb-1"}|\n'
+    WIRE = b'{"type":"WIRE","id":"wire-1"}||{"net":"fixture-private-net"}|\n'
+    TRACE = b'{"type":"LINE","id":"trace-1"}||{"layerId":1}|\n'
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.paths = [self.root / f'capture-{i}.json' for i in range(4)]
+        self.node_a = archive(source=PAGE + self.WIRE + self.PCB + self.TRACE)
+        self.node_b = archive(source=PAGE + self.WIRE + self.PCB + self.TRACE.replace(b'1}', b'2}'))
+
+    @staticmethod
+    def repack(raw):
+        container = io.BytesIO(raw)
+        with zipfile.ZipFile(container, 'a') as z:
+            z.comment = b'different container, same member bytes'
+        return container.getvalue()
+
+    def write_captures(self, *archives):
+        captures = [browser_capture(raw, raw, version='0.23.0') for raw in archives]
+        for path, capture in zip(self.paths, captures, strict=True):
+            path.write_bytes(json.dumps(capture).encode())
+        return captures
+
+    def check_control(self, project='project-1', page='page-1', pcb='pcb-1'):
+        return tool._browser_saved_node_control(self.paths, project, page, pcb)
+
+    def test_stable_reopen_and_either_expected_document_can_distinguish_nodes(self):
+        repacked_a = self.repack(self.node_a)
+        for changed in ('schematic', 'pcb'):
+            with self.subTest(changed=changed):
+                node_b = self.node_b if changed == 'pcb' else archive(
+                    source=PAGE + self.WIRE.replace(b'private-net', b'alt-net') + self.PCB + self.TRACE)
+                self.write_captures(self.node_a, repacked_a, node_b, node_b)
+                before = [path.read_bytes() for path in self.paths]
+                result = self.check_control()
+                self.assertEqual(result['state'], 'candidate-checked')
+                self.assertEqual(result['revision_authority'], 'unknown')
+                self.assertEqual(result['fresh_readback'], 'not-verified')
+                self.assertIs(result['engineering_verified'], False)
+                for within in ('node_a', 'node_b'):
+                    for field in ('archive_member_inventory_equal', 'schematic_payloads_equal',
+                                  'pcb_payloads_equal', 'enet_bytes_equal'):
+                        self.assertIs(result[within][field], True)
+                between = result['between_nodes']
+                self.assertIs(between['archive_member_inventory_equal'], False)
+                self.assertIs(between['schematic_payloads_equal'], changed == 'pcb')
+                self.assertIs(between['pcb_payloads_equal'], changed == 'schematic')
+                self.assertIs(between['enet_bytes_equal'], True)
+                self.assertNotIn('fixture-private-net', json.dumps(result))
+                self.assertEqual([path.read_bytes() for path in self.paths], before)
+                self.assertCountEqual(self.root.iterdir(), self.paths)
+
+    def test_zip_metadata_header_or_enet_only_delta_does_not_distinguish_design(self):
+        variants = {
+            'zip-comment': self.repack(self.node_a),
+            'project-metadata': archive(metadata=b'{"title":"Other"}',
+                                        source=PAGE + self.WIRE + self.PCB + self.TRACE),
+            'document-header': archive(source=PAGE.replace(b'page-1"}', b'page-1","version":2}')
+                                       + self.WIRE + self.PCB + self.TRACE),
+            'enet-only': self.node_a,
+        }
+        for change, node_b in variants.items():
+            with self.subTest(change=change):
+                self.write_captures(self.node_a, self.node_a, node_b, node_b)
+                if change == 'enet-only':
+                    capture = browser_capture(node_b, node_b, version='0.23.0', enet_data={
+                        'projectId': 'project-1', 'components': {'other-uid': {}}})
+                    for path in self.paths[2:]:
+                        path.write_bytes(json.dumps(capture).encode())
+                result = self.check_control()
+                self.assertEqual(result['state'], 'blocked')
+                between = result['between_nodes']
+                self.assertIs(between['archive_member_inventory_equal'], change in ('zip-comment', 'enet-only'))
+                self.assertIs(between['schematic_payloads_equal'], True)
+                self.assertIs(between['pcb_payloads_equal'], True)
+                self.assertIs(between['enet_bytes_equal'], change != 'enet-only')
+
+    def test_reopen_drift_is_blocked_even_with_distinguishable_documents(self):
+        self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+        capture = browser_capture(self.node_a, self.node_a, version='0.23.0', enet_data={
+            'projectId': 'project-1', 'components': {'changed-on-reopen': {}}})
+        self.paths[1].write_bytes(json.dumps(capture).encode())
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIs(result['node_a']['archive_member_inventory_equal'], True)
+        self.assertIs(result['node_a']['enet_bytes_equal'], False)
+        self.assertIs(result['node_b']['enet_bytes_equal'], True)
+        self.assertIs(result['between_nodes']['pcb_payloads_equal'], False)
+
+        self.write_captures(self.node_a, self.node_a, self.node_b, self.node_a)
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIs(result['node_a']['archive_member_inventory_equal'], True)
+        self.assertIs(result['node_b']['archive_member_inventory_equal'], False)
+        self.assertIs(result['node_b']['pcb_payloads_equal'], False)
+
+    def test_all_captures_require_bound_ids_valid_stamps_and_one_pcb(self):
+        for identities in ({'project': 'wrong-project'}, {'page': 'wrong-page'}, {'pcb': 'wrong-pcb'}):
+            with self.subTest(identities=identities), self.assertRaises(ValueError):
+                self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+                self.check_control(**identities)
+
+        complete_source = PAGE + self.WIRE + self.PCB + self.TRACE
+        for source in (
+            PAGE + self.WIRE,
+            complete_source + self.PCB,
+            complete_source + self.PCB.replace(b'"PCB"', b'"SYMBOL"'),
+        ):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                invalid = archive(source=source)
+                self.write_captures(self.node_a, self.node_a, self.node_b, invalid)
+                self.check_control()
+
+        captures = self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+        captures[-1]['receipt']['archive_after']['sha256'] = '0' * 64
+        self.paths[-1].write_bytes(json.dumps(captures[-1]).encode())
+        with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+            self.check_control()
+
+        self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+        duplicate = [self.paths[0], self.paths[0], *self.paths[2:]]
+        with self.assertRaises(ValueError):
+            tool._browser_saved_node_control(duplicate, 'project-1', 'page-1', 'pcb-1')
+
+    def test_mixed_extension_versions_and_netlist_apis_are_rejected(self):
+        captures = self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+        captures[-1]['receipt']['extension_version'] = '0.22.0'
+        self.paths[-1].write_bytes(json.dumps(captures[-1]).encode())
+        with self.assertRaisesRegex(ValueError, 'extension version'):
+            self.check_control()
+
+        captures = self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+        for path, capture in zip(self.paths[2:], captures[2:], strict=True):
+            capture['receipt']['schematic_netlist']['api'] = 'sch_Netlist.getNetlist'
+            path.write_bytes(json.dumps(capture).encode())
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIs(result['node_b']['enet_api_equal'], True)
+        self.assertIs(result['between_nodes']['enet_api_equal'], False)
+
+    def test_cli_saved_node_control_exit_states_leave_original_files_untouched(self):
+        command = [
+            sys.executable, str(ROOT/'scripts/epro2_source.py'), '--browser-saved-node-control',
+            *map(str, self.paths), '--expected-project', 'project-1', '--expected-page', 'page-1',
+            '--expected-pcb', 'pcb-1',
+        ]
+        for node_b, status, state in ((self.node_b, 0, 'candidate-checked'),
+                                      (self.node_a, 3, 'blocked')):
+            with self.subTest(state=state):
+                self.write_captures(self.node_a, self.node_a, node_b, node_b)
+                before = [path.read_bytes() for path in self.paths]
+                run = subprocess.run(command, capture_output=True, text=True, timeout=15)
+                self.assertEqual(run.returncode, status, run.stderr)
+                self.assertEqual(json.loads(run.stdout)['state'], state)
+                self.assertEqual(run.stderr, '')
+                self.assertEqual([path.read_bytes() for path in self.paths], before)
+                self.assertCountEqual(self.root.iterdir(), self.paths)
+
+    def test_last_capture_reread_rejects_an_input_changed_during_inspection(self):
+        self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)
+        last_read = tool._read_browser_capture
+
+        def read_and_change(path):
+            result = last_read(path)
+            if path == self.paths[-1]:
+                self.paths[0].write_bytes(b'changed after the first read')
+            return result
+
+        with (patch.object(tool, '_read_browser_capture', side_effect=read_and_change),
+              self.assertRaisesRegex(ValueError, 'changed during inspection')):
+            self.check_control()
+
 if __name__ == '__main__':
     unittest.main()

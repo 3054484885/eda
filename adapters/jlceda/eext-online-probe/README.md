@@ -35,6 +35,21 @@ CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP
 - [audit_jlceda_archive_body.py](../../../scripts/audit_jlceda_archive_body.py)
 - [compare_jlceda_archive_records.py](../../../scripts/compare_jlceda_archive_records.py)
 
+## 核对两个只读保存节点的内容
+
+在已获准的测试工程中，选取两个已存在且在同一原理图页或同一 PCB 有已知内容差异的节点。通过「文件 → 版本控制」或「工作区 → 工程 → 版本」在新窗口只读打开。独立记录编辑器版本、已知差异、工程与页标识及界面显示的节点身份。采集前后观察版本标记，注意节点名称可修改。官方 V4.1.126 记录了节点标签回到主分支的修复，版本标记与实际导出仍各需核对。[官方版本控制](https://prodocs.lceda.cn/cn/project/file-version-control/#节点) · [官方更新记录](https://prodocs.lceda.cn/cn/faq/update-record/#v4-1-126)
+
+在同一原理图页用「显示私有工程归档与原理图网表」采样，分别将两个节点首次打开和新会话重开所得的四份完整原文留在 D 盘。按 A 首次、A 重开、B 首次、B 重开的顺序传入，工程、原理图页和 PCB 的预期标识须事前单独确认。参数示例中的路径和标识供替换。
+
+```powershell
+. ./scripts/project-env.ps1
+python scripts/epro2_source.py --browser-saved-node-control D:/private/a-first.json D:/private/a-reopen.json D:/private/b-first.json D:/private/b-reopen.json --expected-project project-id --expected-page schematic-page-id --expected-pcb pcb-id
+```
+
+报告逐份列出归档成员清单摘要、所选原理图和 PCB 有序正文载荷摘要及 ENET 原始摘要。两次同节点采样须有相同的归档成员和 ENET 字节，允许 ZIP 包装不同。两个节点间须在所选原理图或 PCB 发现正文载荷差异，工程元数据、DOCHEAD、记录外壳、ZIP 包装和 ENET 单独变化不计入此项。按 `node_a`、`node_b`、`between_nodes` 复核，再回到事先记录的差异。退出码 0 为内容对照候选，3 为对照受阻，1 为原件或身份校验失败。
+
+相同原文会标记 `capture_bytes_equal`，四个文件名也不能证明四次独立操作。PCB 这里只核对归档中指定 UUID 的正文，活动 PCB 网表、焊盘及 IPC 须分别采样。报告保持 `revision_authority=unknown` 与 `fresh_readback=not-verified`，原件只读，不会生成归档副本。保存节点与完整工件的绑定继续走[独立核验接口](../../../docs/eda/m41-source-closure-input-v1.md#核对修订覆盖的文件)。
+
 ## 核对 IPC-D-356A 与 PCB 焊盘
 
 在获准本地处理原文的 PCB 页选择「AI 在线上下文 → 显示私有 IPC-D-356A 与焊盘坐标（仅供本地核对）」。保持当前 PCB 不动。菜单在 30 秒内按 IPC 文件、焊盘两轮、IPC 文件的顺序读取，并在各轮检查浏览器、工程、当前 PCB、标签和可用修改时间。两轮焊盘记录必须相同。每份 IPC 限 512 KiB，最多 256 个器件及 4096 个焊盘，转义后的弹窗限 4 MiB。导出接口处于 Beta 预览，本菜单供测试工程使用。[官方 IPC 导出接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getipcd356afile.html) · [官方焊盘属性](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponentpad.html)
