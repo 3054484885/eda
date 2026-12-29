@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-ENET-OPTIONS",
+  "title": "核对网页专业版原生 ENET 导出选项",
+  "date": "2026-12-30",
+  "status": "completed",
+  "scope": "基线 b37b46543fc714b9b245a5e81a17bda5bef57d8a。完成公开 RA6E2 网页宿主的原生导出表单预检。A1 的全设计覆盖和独立修订仍待取证。",
+  "work_completed": [
+    "在 V4.1.148 公开工程的 P1.Schematic1 页面进入「导出 → 网表文件」，将格式切换为「嘉立创EDA(专业版)(.enet)」，分别观察 Schematic1 与 PCB1 作为可选范围。"
+  ],
+  "problems": [
+    "此工程的 ENET 范围菜单仅列「地奇星RA6E2 : Schematic1」与「地奇星RA6E2 : PCB1」。未见所有工程或单独 P1 选项。原理图分组和 PCB 名称是本次界面观察，没有端点范围证据。",
+    "当前会话未确认浏览器下载的实际落盘目录，表单仅有文件名称。工程要求原件与下载均留在 D 盘。"
+  ],
+  "solutions": [
+    "将原生 GUI 导出作为对照入口，独立保存原件后用既有范围核对流程判断实际端点。先确认保存位置和文件内容，再与探针回执对比。"
+  ],
+  "validation": [
+    "选择 Schematic1 后默认文件名 Netlist_Schematic1_2026-12-30，选择 PCB1 后更新为 Netlist_PCB1_2026-12-30。两个选项均在同一公开工程菜单中观察，核对后点击取消且观察窗口关闭。"
+  ],
+  "remaining_limits": [
+    "未执行下载，不据表单判断真正的导出权限、端点覆盖或共同修订。未改工程或构建扩展，无下载、构建或临时文件。未复测 LIMENGPC。"
+  ],
+  "research_basis": [
+    "E06 分开记录宿主界面选择、同期导出原件和逐端点对照。此节点只增加界面观察。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/development/scoped-host-export-replay.md",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-PUBLIC-PROJECT.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-INSTANCE-LOCATORS.json"
+  ],
+  "next_goals": [
+    "在获准、可下载且能打开两个已有保存节点的测试工程中，按实际可见范围将 ENET 原件保存到 D 盘。取得 0.23.0 探针导入确认后完成并行的只读回执采集。"
+  ]
+}
