@@ -29,6 +29,7 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict') =>
   ({...shared.header(), state: 'incomplete' as const, reason, context: null});
 const expired = Symbol('deadline');
+const identityChanged = Symbol('identity changed');
 
 type Bounded = (read:()=>Promise<unknown>)=>Promise<unknown>;
 function state(item:unknown, name:string) {
@@ -160,14 +161,33 @@ async function readStampedBlob(read:()=>Promise<unknown>,maximum:number,bounded:
 }
 function schematicNetlistReader(host:Host,bounded:Bounded){
   const net=host.sch_Netlist, legacy=net?.getNetlist;
-  if(typeof legacy==='function')return {api:'sch_Netlist.getNetlist' as const,read:()=>bounded(()=>legacy.call(net,'JLCEDA'))};
-  const manufacture=host.sch_ManufactureData, file=manufacture?.getNetlistFile;
-  if(typeof file!=='function')return null;
-  return {api:'sch_ManufactureData.getNetlistFile' as const,read:async()=>{
-    const bytes=await blobBytes(await bounded(()=>file.call(manufacture,undefined,'JLCEDA')),shared.maxNetlistBytes,bounded);
-    if(!bytes)return null;
-    try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{return null;}
-  }};
+  function fileReader(){
+    const manufacture=host.sch_ManufactureData, file=manufacture?.getNetlistFile;
+    if(typeof file!=='function')return null;
+    return {api:'sch_ManufactureData.getNetlistFile' as const,read:async()=>{
+      const bytes=await blobBytes(await bounded(()=>file.call(manufacture,undefined,'JLCEDA')),shared.maxNetlistBytes,bounded);
+      if(!bytes)return null;
+      try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{return null;}
+    }};
+  }
+  const first=typeof legacy==='function'
+    ? {api:'sch_Netlist.getNetlist' as const,read:()=>bounded(()=>legacy.call(net,'JLCEDA'))}
+    : fileReader();
+  if(!first)return null;
+  let selected=first;
+  return {
+    get api(){return selected.api;},
+    read:()=>selected.read(),
+    async readFirst(stable:()=>Promise<boolean>){
+      const value=await selected.read();
+      if(value!==''||selected.api!=='sch_Netlist.getNetlist')return value;
+      const fallback=fileReader();
+      if(!fallback)return value;
+      if(!await stable())throw identityChanged;
+      selected=fallback;
+      return selected.read();
+    },
+  };
 }
 function netlistInput(text:unknown){
   if(typeof text!=='string'||text.length>shared.maxNetlistBytes||!text.trim()||/\p{Cs}/u.test(text))return null;
@@ -195,19 +215,8 @@ function snapshotLinks(info:Record<string,unknown>,project:string) {
     ids.add(key);
     return key;
   }
-  for(const row of data){
-    const b=record(row);
-    if(!b||b.parentProjectUuid!==project) throw Error('Invalid project parent');
-    if(b.itemType==='Panel'||(b.itemType==='PCB'&&b.parentBoardName==='')){
-      unique(b.uuid);
-      continue;
-    }
-    const board_name=shared.field(b.name);
-    if(b.itemType!=='Board'||names.has(board_name)) throw Error('Invalid board');
-    names.add(board_name);
-    const board_id=b.uuid===undefined?null:unique(b.uuid);
-    const sch=record(b.schematic),pcb=record(b.pcb);
-    if(sch?.itemType!=='Schematic'||sch.parentProjectUuid!==project||sch.parentBoardName!==board_name||
+  function readSchematic(sch:Record<string,unknown>|undefined){
+    if(sch?.itemType!=='Schematic'||sch.parentProjectUuid!==project||
        !Array.isArray(sch.page)||!sch.page.length||sch.page.length>shared.maxTreeEntries) throw Error('Invalid schematic');
     const schematic_id=unique(sch.uuid);
     const page_ids=Array.from(sch.page,raw=>{
@@ -215,6 +224,27 @@ function snapshotLinks(info:Record<string,unknown>,project:string) {
       if(page?.itemType!=='Schematic Page'||page.parentSchematicUuid!==schematic_id) throw Error('Invalid page');
       return unique(page.uuid);
     });
+    return {schematic_id,page_ids};
+  }
+  for(const row of data){
+    const b=record(row);
+    if(!b||b.parentProjectUuid!==project) throw Error('Invalid project parent');
+    const boardless=b.parentBoardName===undefined||b.parentBoardName==='';
+    if(b.itemType==='Panel'||(b.itemType==='PCB'&&boardless)){
+      unique(b.uuid);
+      continue;
+    }
+    if(b.itemType==='Schematic'&&boardless){
+      readSchematic(b);
+      continue;
+    }
+    const board_name=shared.field(b.name);
+    if(b.itemType!=='Board'||names.has(board_name)) throw Error('Invalid board');
+    names.add(board_name);
+    const board_id=b.uuid===undefined?null:unique(b.uuid);
+    const sch=record(b.schematic),pcb=record(b.pcb);
+    if(sch?.parentBoardName!==board_name) throw Error('Invalid schematic');
+    const {schematic_id,page_ids}=readSchematic(sch);
     if(b.pcb==null) continue;
     if(pcb?.itemType!=='PCB'||pcb.parentProjectUuid!==project||pcb.parentBoardName!==board_name) throw Error('Invalid PCB');
     const pcb_id=unique(pcb.uuid);
@@ -339,7 +369,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       const before=await readArchive();
       if(!before)return stop('invalid-export');
       if(!await stable())return stop('identity-changed');
-      const enet=netlistInput(await schematic.read());
+      const enet=netlistInput(await schematic.readFirst(stable));
       if(!enet)return stop('invalid-export');
       if(!await stable())return stop('identity-changed');
       if(await schematic.read()!==enet.text)return stop('invalid-export');
@@ -402,7 +432,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       if(batch(mode)){
         const readItems=()=>first.document_type===3 ? readBoard(components!,bounded,first,modified!) : readPage(page!,bounded);
         // Bracket both component observations with independent reads of the original netlist.
-        const readNet=()=>schematic?schematic.read():bounded(()=>pcbReader!.call(pcbNet,'JLCEDA'));
+        const readPcbNet=()=>bounded(()=>pcbReader!.call(pcbNet,'JLCEDA'));
         const readSource=()=>bounded(()=>host.sys_FileManager!.getDocumentSource!());
         let document:string|undefined;
         if(captureSource){
@@ -414,7 +444,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
         }
         let netlist:ReturnType<typeof netlistInput>=null;
         if(mode!=='board'){
-          netlist=netlistInput(await readNet());
+          netlist=netlistInput(await (schematic?schematic.readFirst(stable):readPcbNet()));
           if(!netlist)return stop('invalid-export');
           if(!await stable())return stop('identity-changed');
         }
@@ -437,7 +467,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
 
         if(netlist){
           const {text:raw,blob}=netlist;
-          if(await readNet()!==raw)return stop('invalid-export');
+          if(await (schematic?schematic.read():readPcbNet())!==raw)return stop('invalid-export');
           const data=record(JSON.parse(raw.replace(/^\uFEFF/u,'')));
           if(!data || data.projectId!==first.project_id)return stop('identity-changed');
           const bytes=await bounded(()=>blob.arrayBuffer());
@@ -508,7 +538,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     return {...shared.header(), state: artifact?'digest-candidate':'context-candidate', reason: null,capabilities,artifact,
       project_export: artifact?'digest-only':capabilities.read_project&&capabilities.save_file?'candidate':'unsupported', context: second} as const;
   } catch (error) {
-    return stop(error === expired ? 'timeout' : 'host-error');
+    return stop(error===expired?'timeout':error===identityChanged?'identity-changed':'host-error');
   }
 }
 

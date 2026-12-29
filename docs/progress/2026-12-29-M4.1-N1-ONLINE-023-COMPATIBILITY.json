@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-ONLINE-023-COMPATIBILITY",
+  "title": "网页版扩展 0.23.0 网表接口与板外文档兼容",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 网页版只读采集和分发，代码基线 6300a38c5edf7fa4aee78103099e0a12b134ac3b。处理已复现的两项宿主兼容问题，不涉及工程写入。",
+  "work_completed": [
+    "EDA 子代理复现并修复原理图旧网表接口首读为空、工程树含板外文档两种取证中断。开发代理增加六项封包级回归，主代理复核、升级回执兼容版本、重新生成现有两个分发文件。",
+    "0.23.0 首次使用旧接口时保留现有成功行为。明确返回空字符串且新接口可用时，重新核对活动工程、图页和适用的板归属，再改用文件接口完成两次采样，记录实际调用接口。",
+    "板外普通 PCB、原理图和其图页按各自父级和 UUID 参与全树排重。板外图页不生成板链接。合并检查仍须有匹配的板链接。",
+    "在 LIMENGPC 上验证公开分发字节和核对器后，于 D 盘原路径替换旧版，清理专用临时文件。"
+  ],
+  "problems": [
+    "0.22.0 仅在旧方法缺失时考虑文件接口，旧方法存在且首读返回空字符串时直接失败。",
+    "合法的板外 PCB 可缺少 parentBoardName，且工程树支持板外原理图。旧探针会因这些与活动板无关的条目拒绝整棵树。",
+    "当前浏览器控制仍无法接入 Edge，模拟回归和远端分发无法提供在线启用或真实 API 回执。"
+  ],
+  "solutions": [
+    "复用现有采集流程、严格 UTF-8 解码、同页身份检查和回执契约。报错、无效非空内容、第二次读取失败或切页都会停止本次采集。",
+    "复用板内原理图及图页的父级解析。按官方可选父板字段处理普通板外文档，同时拒绝跨工程、重复 UUID、错误页父级和未支持的模块原理图。 [官方页树操作](https://prodocs.lceda.cn/cn/schematic/side-panel-left-page/)",
+    "单文件核对器和 Python 归档及 IPC 入口保留历史版本，增加 0.23.0。包仍可从 GitHub 按提交复取，旧包不另留本地副本。"
+  ],
+  "validation": [
+    "全量 TypeScript 1792 项通过、0 失败、0 跳过。包含新版扩展封包内容与构建一致性、首读空串切换、异常不切换、迟发空串拒绝及板外文档身份检查。日志 SHA-256 597ab55369d234374968314e68759e17839d3b1b24f642d6983ca7d7ab745b36。",
+    "全量 Python 909 项，906 通过、3 跳过、0 失败。日志 SHA-256 dddbb2c7d370ae3a1fb50d30621a4b50a8a488b2014bfb6c84cff691835472de。",
+    "基线与新版单文件核对器对同一 0.22.0 合成回执输出逐字节相同，332 字节，SHA-256 2e86217ee9db8080ba9310f3f2a271179d7a8ee978fc5223275643b2f6415e7b。新版回执退出 0，未知 0.24.0 回执退出 1。",
+    "LIMENGPC 上 Node v24.11.0 验证 0.23.0 和 0.22.0 合成回执均退出 0，重复键反例退出 1。更新结果为 28639 字节、SHA-256 426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51。核对器 98449 字节、SHA-256 334c85ab4183b0c08560af34d83756e0400ae2b66a8309c9457b9931cd79d663。",
+    "远端专用临时目录已清理。主机删除与 Git 分发包完全相同的本地构建副本，构建输出目录计数为 0。保留用于溯源的 D 盘本地测试日志。"
+  ],
+  "remaining_limits": [
+    "LIMENGPC 的更新是已授权分发路径文件替换。网页扩展启用、真实导出、独立保存节点、完整电气覆盖和新会话回读仍待实测。大回执的对话框完整复制仍待现场核验。",
+    "H2 安装方向、A1 放行、减码 99%、整体提速 1000 倍及全工作流功能等价尚未验证。"
+  ],
+  "research_basis": [
+    "E06 固定输入与反例复算，区分宿主采样、字节证据、来源绑定和工程准入。这里是接口兼容与分发验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs",
+    ".runtime/tmp/m41-online-023-typescript.log",
+    ".runtime/tmp/m41-online-023-python.log"
+  ],
+  "next_goals": [
+    "在获授权的网页测试工程启用 0.23.0，按三页范围 CLI 留存真实回执，核对两份独立保存节点并在新会话重复采集。"
+  ]
+}

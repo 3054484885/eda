@@ -65,8 +65,9 @@ class IpcPadCaptureTests(unittest.TestCase):
 
     def test_new_extension_context_uses_the_same_ipc_contract(self):
         packet = _capture()
-        packet['receipt']['extension_version'] = '0.22.0'
-        self.assertEqual(_inspect(packet)['state'], 'candidate-checked')
+        for version in ('0.22.0', '0.23.0'):
+            packet['receipt']['extension_version'] = version
+            self.assertEqual(_inspect(packet)['state'], 'candidate-checked')
         packet['receipt']['extension_version'] = '0.20.0'
         with self.assertRaisesRegex(ValueError, 'receipt state'):
             _inspect(packet)

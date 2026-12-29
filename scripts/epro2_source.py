@@ -23,6 +23,8 @@ MAX_TOTAL = 128 * 1024 * 1024
 MAX_BROWSER_CAPTURE = 4 * 1024 * 1024
 MAX_BROWSER_ARCHIVE = 768 * 1024
 LEGACY_BROWSER_ARCHIVE = 512 * 1024
+BROWSER_ARCHIVE_LIMITS = {'0.20.0': LEGACY_BROWSER_ARCHIVE, '0.21.0': LEGACY_BROWSER_ARCHIVE,
+                          '0.22.0': MAX_BROWSER_ARCHIVE, '0.23.0': MAX_BROWSER_ARCHIVE}
 
 
 def d_path(value):
@@ -348,7 +350,8 @@ def _inspect_browser_capture(raw):
     }
     _require_shape(receipt, fixed.keys() | {'extension_version', 'context', 'project_modified_at', 'archive_before',
                                           'archive_after', 'archive_byte_state', 'schematic_netlist'})
-    if receipt['extension_version'] not in ('0.20.0', '0.21.0', '0.22.0') or any(
+    version = receipt['extension_version']
+    if not isinstance(version, str) or version not in BROWSER_ARCHIVE_LIMITS or any(
         type(receipt[k]) is not type(v) or receipt[k] != v for k, v in fixed.items()
     ):
         raise ValueError('Unsupported browser receipt state')
@@ -374,8 +377,8 @@ def _inspect_browser_capture(raw):
     if not isinstance(enet, dict) or enet.get('projectId') != project or not isinstance(enet.get('components'), dict):
         raise ValueError('ENET project identity or components missing')
 
-    archive_limit = MAX_BROWSER_ARCHIVE if receipt['extension_version'] == '0.22.0' else LEGACY_BROWSER_ARCHIVE
-    archives = decode_browser_artifact_pair(capture, receipt, 'archive_before', 'archive_after', archive_limit)
+    archives = decode_browser_artifact_pair(capture, receipt, 'archive_before', 'archive_after',
+                                           BROWSER_ARCHIVE_LIMITS[version])
     byte_state = 'same-bytes' if archives[0] == archives[1] else 'different-bytes'
     if receipt['archive_byte_state'] != byte_state:
         raise ValueError('Archive byte state mismatch')

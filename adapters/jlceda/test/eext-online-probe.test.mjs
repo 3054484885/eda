@@ -32,7 +32,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.22.0');
+  assert.equal(manifest.version,'0.23.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,13);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,7);
   assert.deepEqual(manifest.activationEvents,{});
@@ -714,7 +714,7 @@ test('packaged IPC menu brackets both PCB pad observations and exposes original 
     for(const key of ['project','document','pcb','browser'])assert.ok(checks.includes(key),key+' missing between observations');
   }
   const raw=JSON.stringify(positions);
-  assert.equal(receipt.extension_version,'0.22.0');
+  assert.equal(receipt.extension_version,'0.23.0');
   assert.equal(receipt.state,'ipc-pad-candidate');
   assert.deepEqual({...receipt.context},{project_id:'cloud-1',pcb_id:'page-1',tab_id:'tab-1',document_type:3});
   assert.equal(receipt.project_modified_at,null);
@@ -1078,7 +1078,7 @@ test('paired page rejects invalid UTF-8 and oversized netlist files',async()=>{
   assert.equal(oversizedReads,0);
 });
 
-test('paired page uses the legacy netlist API when both APIs exist and never retries via file',async()=>{
+test('paired page keeps a working legacy netlist API and never retries exceptions or undefined via file',async()=>{
   const fx=pageFixture();
   const calls=manufactureNetlist(fx,()=>new File([pcbText],'page.enet'));
   const legacyFormats=[];
@@ -1102,6 +1102,60 @@ test('paired page uses the legacy netlist API when both APIs exist and never ret
     assert.deepEqual(fileCalls,[]);
   }
 });
+
+for(const [menu,setup,state] of [
+  ['probeOnlinePairedPage',pageFixture,'page-candidate'],
+  ['probeOnlineArchiveNetlist',archiveFixture,'archive-netlist-candidate'],
+]) {
+  test(`${menu} selects the file API only after a stable, empty first legacy return`,async()=>{
+    const fx=setup(), trace=[];
+    const doc=fx.host.dmt_SelectControl;
+    const readContext=doc.getCurrentDocumentInfo;
+    doc.getCurrentDocumentInfo=()=>{trace.push('context');return readContext();};
+    fx.host.sch_Netlist.getNetlist=()=>{trace.push('legacy');return '';};
+    const alternate=manufactureNetlist(fx,i=>{trace.push('file-'+i);return new File([pcbText],'page.enet');});
+    const receipt=await fx.api[menu]();
+    assert.equal(receipt.state,state);
+    assert.deepEqual({...receipt.schematic_netlist},{api:'sch_ManufactureData.getNetlistFile',format:'JLCEDA',
+      samples:2,...archiveDigest(Buffer.from(pcbText))});
+    assert.deepEqual(alternate,[[undefined,'JLCEDA'],[undefined,'JLCEDA']]);
+    assert.deepEqual(trace.filter(step=>step!=='context'),['legacy','file-1','file-2']);
+    for(const [a,b] of [['legacy','file-1'],['file-1','file-2']]){
+      assert.ok(trace.slice(trace.indexOf(a)+1,trace.indexOf(b)).includes('context'));
+    }
+
+    const moved=setup(), selection=moved.host.dmt_SelectControl;
+    const original=selection.getCurrentDocumentInfo;
+    moved.host.sch_Netlist.getNetlist=()=>{
+      selection.getCurrentDocumentInfo=()=>({...original(),uuid:'other-page'});
+      return '';
+    };
+    const refused=manufactureNetlist(moved,()=>new File([pcbText],'page.enet'));
+    assert.equal((await moved.api[menu]()).reason,'identity-changed');
+    assert.deepEqual(refused,[]);
+  });
+
+  test(`${menu} does not switch readers on invalid values or the second sample`,async()=>{
+    for(const read of [
+      ()=>{throw Error('private detail');}, ()=>undefined, ()=>' ', ()=>'not JSON',
+      i=>i===1?pcbText:'',
+    ]){
+      const fx=setup();
+      let reads=0;
+      fx.host.sch_Netlist.getNetlist=()=>read(++reads);
+      const alternate=manufactureNetlist(fx,()=>new File([pcbText],'page.enet'));
+      assert.equal((await fx.api[menu]()).state,'incomplete');
+      assert.deepEqual(alternate,[]);
+    }
+    const fx=setup();
+    let legacyReads=0;
+    fx.host.sch_Netlist.getNetlist=()=>++legacyReads===1?'':pcbText;
+    const alternate=manufactureNetlist(fx,i=>new File([i===1?pcbText:''],'page.enet'));
+    assert.equal((await fx.api[menu]()).reason,'invalid-export');
+    assert.equal(legacyReads,1);
+    assert.equal(alternate.length,2);
+  });
+}
 
 test('paired page rejects duplicate primitives, conflicting logical IDs, duplicate units and shared numbers',async()=>{
   const a=pageUnit(1), b={...pageUnit(2),getAllPins:async()=>[pin('pin-1','02')]};
@@ -1187,6 +1241,13 @@ function boardTree(){
     {...board('BoardOther','other',['extra'],'other-pcb'),uuid:'board-id'},
     {itemType:'Panel',uuid:'panel',parentProjectUuid},
     {itemType:'PCB',uuid:'loose',parentProjectUuid,parentBoardName:''}]};
+}
+function boardlessTree(){
+  const tree=boardTree();
+  delete tree.data[3].parentBoardName;
+  tree.data.push({itemType:'Schematic',uuid:'loose-sch',parentProjectUuid:'cloud-1',
+    page:[{itemType:'Schematic Page',uuid:'loose-page',parentSchematicUuid:'loose-sch'}]});
+  return tree;
 }
 function withTree(pcb,read){
   const fx=pcb?boardFixture():pageFixture();
@@ -1791,6 +1852,46 @@ test('paired menus sample only the active board link and produce a strict CLI pa
   assert.equal(loose.board_link,null);
   assert.equal(checkReceipt(JSON.stringify(loose)).status,0);
   assert.equal(run(loose).status,1);
+});
+test('boardless schematics and PCBs preserve the board link only for board documents',async()=>{
+  for(const pcb of [null,'pcb','loose']){
+    const fx=withTree(pcb,boardlessTree);
+    const result=await fx.run();
+    assert.equal(result.state,pcb?'board-candidate':'page-candidate');
+    assert.equal(result.board_link?.pcb_id,pcb==='loose'?undefined:'pcb');
+    assert.doesNotMatch(fx.messages[0],/loose-sch|loose-page/);
+  }
+  const loose=withTree(null,()=>{const tree=boardlessTree();tree.data[4].parentBoardName='';return tree;});
+  const doc=loose.host.dmt_SelectControl;
+  const read=doc.getCurrentDocumentInfo;
+  doc.getCurrentDocumentInfo=()=>({...read(),uuid:'loose-page'});
+  const result=await loose.run();
+  assert.equal(result.state,'page-candidate');
+  assert.equal(result.board_link,null);
+});
+test('malformed boardless documents and duplicate boardless IDs block netlist reads',async()=>{
+  for(const pcb of [null,'pcb']){
+    for(const change of [
+      (_pcb,sch)=>{sch.parentProjectUuid='foreign';},
+      (_pcb,sch)=>{sch.parentBoardName='BoardMain';},
+      (_pcb,sch)=>{sch.page=[];},
+      (_pcb,sch)=>{sch.page[0].parentSchematicUuid='sch';},
+      (_pcb,sch)=>{sch.page[0].uuid='page-1';},
+      (_pcb,sch)=>{sch.uuid='sch';},
+      pcb=>{pcb.uuid='pcb';},
+      pcb=>{pcb.parentBoardName='BoardMain';},
+    ]){
+      const fx=withTree(pcb,()=>{
+        const tree=boardlessTree();
+        change(...tree.data.slice(3));
+        return tree;
+      });
+      let netReads=0;
+      (pcb?fx.host.pcb_Net:fx.host.sch_Netlist).getNetlist=()=>{netReads++;return pcbText;};
+      assert.equal((await fx.run()).reason,'host-error');
+      assert.equal(netReads,0);
+    }
+  }
 });
 test('paired menus reject duplicate, invalid or changing tree observations without releasing a partial batch',async()=>{
   for(const pcb of [null,'pcb']){

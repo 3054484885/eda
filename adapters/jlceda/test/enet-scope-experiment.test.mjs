@@ -199,10 +199,10 @@ repacked = archive(members[::-1])
 changed = archive(members + [("other.bin", b"changed")])
 for index, (page, enet) in enumerate(zip(request["pages"], request["source"])):
     for suffix, before, after, version in (
-        ("", first, repacked, "0.22.0"),
-        ("-different", changed, changed, "0.22.0"),
-        ("-unstable", first, changed, "0.22.0"),
-        ("-older", first, repacked, "0.21.0"),
+        ("", first, repacked, "0.23.0"),
+        ("-different", changed, changed, "0.23.0"),
+        ("-unstable", first, changed, "0.23.0"),
+        ("-older", first, repacked, "0.22.0"),
     ):
         capture = browser_capture(before, after, version=version, enet_data=enet)
         capture["receipt"]["context"].update(project_id=enet["projectId"], page_id=page,
