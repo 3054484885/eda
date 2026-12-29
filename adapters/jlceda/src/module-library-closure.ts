@@ -318,7 +318,24 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
     // Serialized state is caller-controlled. Without the existing authenticated
     // source-package witness verifier, every mapping remains unverified.
     localAdd('pin-pad-mapping-unverified', 'pin-pad', '/pin_pad_mapping', 'Pin-to-pad mappings require recomputation through the bound source-package witness verifier; caller state is not trusted.');
-    if (inputComponent.revision === undefined) localAdd('missing-revision-witness', null, '/revision', 'Component revision observation is absent.');
+    const revision = object(inputComponent.revision);
+    if (!revision) {
+      localAdd('missing-revision-witness', null, '/revision', inputComponent.revision === undefined
+        ? 'Component revision observation is absent.'
+        : 'Component revision observation must carry source and target claims.');
+    } else {
+      for (const side of ['source', 'target'] as const) {
+        const declared = text(revision[side]);
+        if (!declared) {
+          localAdd('missing-revision-witness', null, `/revision/${side}`, `A nonempty top-level ${side} revision claim is required.`);
+          continue;
+        }
+        const field = side === 'source' ? 'source_revision' : 'target_revision';
+        if (identities.some(identity => identity[field] !== null && identity[field] !== declared)) {
+          localAdd('source-target-identity-conflict', null, `/revision/${side}`, `Top-level ${side} revision claim conflicts with the per-library revision claims.`);
+        }
+      }
+    }
     const uuidRemap = object(inputComponent.uuid_remap);
     const remapState = text(uuidRemap?.state);
     // uuid_remap is caller-supplied observation data. Its serialized state cannot
@@ -349,17 +366,6 @@ export function compileModuleLibraryClosure(input: ModuleLibraryClosureInput): M
           localAdd('unresolved-dependency', kind, `/${kind}/source_uuid`, 'Bound source project did not provide a comparable source library UUID; the caller claim remains unresolved.');
         } else if (claimed?.source_uuid !== expected) {
           localAdd('source-target-identity-conflict', kind, `/${kind}/source_uuid`, 'Caller source UUID does not match the bound source project observation. Target UUID and target-side identity remain unverified.');
-        }
-      }
-      const revision = object(inputComponent.revision);
-      for (const side of ['source', 'target'] as const) {
-        const declared = text(revision?.[side]);
-        const values = identities.flatMap(identity => {
-          const value = side === 'source' ? identity.source_revision : identity.target_revision;
-          return value ? [value] : [];
-        });
-        if (declared && values.some(value => value !== declared)) {
-          localAdd('source-target-identity-conflict', null, `/revision/${side}`, `Top-level ${side} revision claim conflicts with the per-library revision claims.`);
         }
       }
       for (const [field, recomputedField, kind] of [

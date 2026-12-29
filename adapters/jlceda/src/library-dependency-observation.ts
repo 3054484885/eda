@@ -202,21 +202,20 @@ export function compileLibraryDependencyObservation(
     : candidate.source_reference === input.raw_reference);
   const matchingReferences = referenceCandidates.filter(candidate =>
     candidate.namespace_id === input.target_namespace?.namespace_id);
-  const staleCandidates = matchingReferences.filter(candidate =>
+  const hasStaleCandidate = matchingReferences.some(candidate =>
     (nonEmptyString(candidate.snapshot_id) && candidate.snapshot_id !== input.target_namespace?.snapshot_id) ||
     (nonEmptyString(candidate.revision) && candidate.revision !== input.target_namespace?.revision) ||
     (nonEmptyString(candidate.root_sha256) && candidate.root_sha256 !== input.target_namespace?.root_sha256) ||
     (nonEmptyString(candidate.snapshot_id) && nonEmptyString(input.coverage.target_snapshot_id) && candidate.snapshot_id !== input.coverage.target_snapshot_id) ||
     (nonEmptyString(candidate.revision) && nonEmptyString(input.coverage.target_revision) && candidate.revision !== input.coverage.target_revision) ||
     (nonEmptyString(candidate.root_sha256) && nonEmptyString(input.coverage.target_root_sha256) && candidate.root_sha256 !== input.coverage.target_root_sha256));
-  const unboundCandidates = matchingReferences.filter(candidate =>
+  const hasUnboundCandidate = matchingReferences.some(candidate =>
     !nonEmptyString(candidate.snapshot_id) || !nonEmptyString(candidate.revision) ||
     !nonEmptyString(candidate.root_sha256) || !/^[a-f0-9]{64}$/i.test(candidate.root_sha256) ||
     !nonEmptyString(input.target_namespace?.snapshot_id) || !nonEmptyString(input.target_namespace?.revision) ||
     !nonEmptyString(input.target_namespace?.root_sha256) ||
     !nonEmptyString(input.coverage.target_snapshot_id) || !nonEmptyString(input.coverage.target_revision) ||
     !nonEmptyString(input.coverage.target_root_sha256));
-  let matches: DependencyTargetCandidate[] = [];
   let state: DependencyResolutionState;
   let reason: string;
 
@@ -229,21 +228,20 @@ export function compileLibraryDependencyObservation(
       ? 'A usable reference was not observed at the source locator.'
       : 'Target namespace is missing or does not match the declared inventory.';
   } else {
-    matches = matchingReferences.filter(candidate => !unboundCandidates.includes(candidate) && !staleCandidates.includes(candidate));
-    if (staleCandidates.length > 0) {
+    if (hasStaleCandidate) {
       state = 'conflict';
       reason = 'A matching target candidate conflicts with the target namespace or inventory coverage snapshot, revision or root digest.';
-    } else if (unboundCandidates.length > 0) {
+    } else if (hasUnboundCandidate) {
       state = 'unknown';
       reason = 'A matching target candidate or inventory coverage lacks snapshot, revision or root-digest binding.';
-    } else if (matches.some(candidate => candidate.dependency_kind !== input.dependency_kind ||
+    } else if (matchingReferences.some(candidate => candidate.dependency_kind !== input.dependency_kind ||
         candidate.target_identity.kind !== input.dependency_kind)) {
       state = 'conflict';
       reason = 'A matching target identity or candidate declares a different dependency kind.';
-    } else if (matches.length > 1) {
+    } else if (matchingReferences.length > 1) {
       state = 'ambiguous';
       reason = 'More than one target candidate matches the reference.';
-    } else if (matches.length === 1) {
+    } else if (matchingReferences.length === 1) {
       state = 'resolved';
       reason = 'One target candidate matches within the declared target namespace.';
     } else if (mode === 'target_id' && inventoryIsCompleteFor(input)) {
@@ -283,7 +281,7 @@ export function compileLibraryDependencyObservation(
     resolution: {
       state,
       reference_mode: mode,
-      target: state === 'resolved' && matches.length === 1 ? clone(matches[0]!) : null,
+      target: state === 'resolved' && matchingReferences.length === 1 ? clone(matchingReferences[0]!) : null,
       candidates: clone(referenceCandidates),
       evidence: referenceCandidates.flatMap(candidate => candidate.evidence ?? []),
       reason,

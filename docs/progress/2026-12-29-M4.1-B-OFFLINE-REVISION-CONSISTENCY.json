@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-29",
+  "status": "completed",
+  "phase_id": "M4.1-B-OFFLINE-REVISION-CONSISTENCY",
+  "title": "拒绝矛盾的离线修订声明并简化依赖候选扫描",
+  "scope": "M4.1 N4 允许的离线合同开发。基线 8d92405cabd56f2ba09f3bcbe2899b0f822dfa52。只用现有测试和合成候选；N4 现场读取、B 准入和 A1 保持未完成。",
+  "work_completed": [
+    "审查子代理复现闭包无独立见证时漏报修订问题。实现子代理完善每个器件的 source/target 修订检查，并覆盖早于最后一行的焊盘冲突。主代理复核、构建及运行回归。",
+    "在依赖观察编译器中，用短路存在性检查替代冲突集合构造与逐候选反复扫描。继续保留候选行、证据顺序、状态和原有解析失败原因。"
+  ],
+  "problems": [
+    "旧闭包在缺少 witness_context 时让 null、缺少一侧和顶层或身份行冲突均返回没有修订阻塞项的 unknown。后续使用者无法据此定位声明错误。",
+    "旧单项依赖核对在同一引用下混有过时或未绑定候选时会对每条候选反复扫描拒绝集合。成功候选输出还需完整序列化，优化范围限于本次离线核对。"
+  ],
+  "solutions": [
+    "独立于见证重算先验证顶层两侧修订是否为非空文本，再逐侧与所有此前解析的身份行对账。按 /revision 或 /revision/source、/revision/target 返回阻塞项。顶层匹配仅为自洽，没有额外的认证状态。",
+    "用一些候选是否过期、是否缺绑定决定既有状态优先级。只有两者均为否才进入类型和唯一性判断，此时已绑定列表等于原匹配列表，无需重新过滤。"
+  ],
+  "validation": [
+    "npm --prefix adapters/jlceda test 编译并运行 1796 项，全部通过，0 跳过，测试约 235.086 秒。日志 SHA-256 67726276467b4fd8c5918306b29fa3c30ac13c7b23345fa53decf289d5f522ba。",
+    "定向执行 library-dependency-observation、module-library-closure、library-import-evidence 三个 TypeScript 测试文件，55 项全部通过。新增三个修订反例和一个混合候选测试；覆盖 null、标量、数组、缺失或非法声明、两侧修订矛盾、非末行焊盘冲突、过期优先及完整证据顺序。",
+    "python -m unittest discover -s tests -v 共 910 项，907 通过、3 跳过，耗时 380.890 秒。两项需要符号链接权限，一项需要真实 ngspice47。日志 SHA-256 ebfc4fd558bfba9ad2112c814c7a13c175759197408de39dfcd757c596e1a4c6。",
+    "Node v24.18.0，以 TypeScript 5.9.3 将基线和当前同一纯函数编入内存。在单进程使用相同合成数据预热，再按 AB/BA 交替各 6 对。含候选校验、完整记录复制和 JSON 序列化，排除启动、编译、磁盘、浏览器和 EDA。另对 8 种小型状态组合逐一比对。所有对照输出字节一致。",
+    "混合输入按过时、无修订、当前候选交替，分别运行 1千、1万、4万条。基线→当前中位数依次为 3.161→2.843、42.148→30.747、314.697→146.969 ms。4万条为 2.141×，完整输出 11739378 字节、SHA-256 793f56a567900f83525010e4a028f892e355b04fcb7bfd53aeecd6e5689c72bb。全为有效绑定的 1万条，中位 36.808→33.430 ms，输出 2909310 字节、SHA-256 56a6b8168e1de9f546262c65e3168b43727377949732ffb1c60a30601dd050d5。",
+    "清除本轮两个 npm 调试日志。合成基准未落盘，两份必要测试日志留在本机私有 D 盘。LIMENGPC 本轮未接收副本；本机按默认 SSH 身份连接时认证被拒，未运行异机回归。"
+  ],
+  "remaining_limits": [
+    "性能数据只覆盖离线合成依赖输入，不能用于推定整机 1000×、删码 99% 或全部业务流程等价。未访问真实目标库、启动 EDA、更新扩展、认证修订、核对物理映射或读取实际保存节点。"
+  ],
+  "research_basis": [
+    "E06 使用固定输入、反例和输出差分核对结构化证据行为。保留原始候选与定位遵循 DocEDA 的分层思路。耗时收益和声明阻断来自本次实现与实测。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-library-closure-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/src/module-library-closure.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/module-library-closure.test.mjs",
+    "adapters/jlceda/test/library-import-evidence.test.mjs",
+    ".runtime/tmp/m41-b-revision-ts.log",
+    ".runtime/tmp/m41-b-revision-python.log"
+  ],
+  "next_goals": [
+    "继续获取网页专业版的实际采集和新会话回读，完成 A1 来源准入后才读取真实目标库。LIMENGPC 和后续代理可从 GitHub 取回当前记录及所需源码，不需要额外工作树。"
+  ]
+}

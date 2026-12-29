@@ -92,6 +92,49 @@ test('missing revision witness blocks dependency assessment',()=>{
  assert.ok(has(result,'missing-revision-witness'));
 });
 
+test('missing or malformed component revision claims block without a witness context',()=>{
+ for (const [field, value] of [
+  ['revision',null],
+  ['revision','source-rev-1'],
+  ['revision',[]],
+  ['source',undefined],
+  ['source',42],
+  ['target',undefined],
+  ['target','   '],
+ ]) {
+  const rows=complete();
+  if (field==='revision') rows[0].revision=value;
+  else if (value===undefined) delete rows[0].revision[field];
+  else rows[0].revision[field]=value;
+  const result=run(rows);
+  const path=field==='revision'?'/revision':`/revision/${field}`;
+  assert.equal(result.state,'blocked',path);
+  assert.ok(result.blockers.some(row=>row.component_id==='R1' && row.code==='missing-revision-witness' && row.path===path));
+ }
+});
+
+test('top-level source and target revision contradictions block without a witness context',()=>{
+ for (const side of ['source','target']) {
+  const rows=complete();
+  rows[0].revision[side]='stale';
+  const result=run(rows);
+  assert.equal(result.state,'blocked');
+  assert.ok(result.blockers.some(row=>row.component_id==='R1' && row.code==='source-target-identity-conflict' && row.path===`/revision/${side}`));
+ }
+});
+
+test('an earlier pad revision contradiction cannot hide behind a matching later row',()=>{
+ const rows=complete();
+ rows[0].pads=[
+  {...identity('pad','stale'),target_revision:'stale'},
+  identity('pad','current'),
+ ];
+ const result=run(rows);
+ assert.equal(result.state,'blocked');
+ assert.ok(result.blockers.some(row=>row.component_id==='R1' && row.code==='source-target-identity-conflict' && row.path==='/revision/target'));
+ assert.deepEqual(result.components[0].pads,rows[0].pads);
+});
+
 test('source snapshot mismatch is a blocker',()=>{
  const rows=complete(); rows[0].observations=[{source_snapshot:{snapshot_id:'other',root_sha256:sha('z'),revision:'commit:other'}}];
  const result=run(rows);

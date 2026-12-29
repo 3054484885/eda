@@ -4,7 +4,7 @@
 
 这条已有链的证明范围有限：单器件被记录的导入观察、DEVICE/SYMBOL/FOOTPRINT 声明及选定实例。重算时，device/symbol/footprint 来源 UUID 与来源观察比较；pin/pad 声明按 locator、原始 atom 和编号主张核对。它不认证目标端身份、宿主观测真实性、保存持久化、独立进程新鲜回读、3D/model 二进制闭包、物理 pin-pad、电气适用性或制造可用性。source-library-dependencies 目前只遍历 DEVICE META 中已知的 Symbol/Footprint 引用；未知外部资产、继承语义和其他库引用仍显式不闭合。闭包结果继续保守保持 `unknown`/`blocked`，不产生 `engineering_verified` 或 `save_authorized`。
 
-UUID remap 结果将输入的 `claim` 与 compiler 的 `verification_state: not-verified` 分开，调用方 claim 内容仍保留以供审查。revision 检查只识别 top-level 与各身份行之间的自相矛盾；不认证来源/目标 revision authority 或 freshness。依赖字段的当前观察覆盖及建议状态定义见[库依赖覆盖合同](module-dependency-coverage-v1.md)。
+UUID remap 结果将输入的 `claim` 与 compiler 的 `verification_state: not-verified` 分开，调用方 claim 内容仍保留以供审查。每个器件须给出非空的 `revision.source` 和 `revision.target`。即使缺少 `witness_context`，仍逐侧比较顶层修订和该器件所有身份行的修订声明，并在 `/revision/source` 或 `/revision/target` 报告缺项或矛盾。声明一致仅表示这些输入相符。修订的权威性与新鲜度仍须独立核验。依赖字段的当前观察覆盖及建议状态定义见[库依赖覆盖合同](module-dependency-coverage-v1.md)。
 
 每条引脚和焊盘身份观察均独立检查来源/目标身份、冲突、修订和 UUID 重映射。多条观察的身份 blocker 使用输入索引定位，例如 `/pins/0` 或 `/pads/1`；有效的后续条目不能掩盖前面条目的缺证。既有 blocker 代码与候选状态保持不变。
 

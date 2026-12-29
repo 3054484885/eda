@@ -140,6 +140,22 @@ test('keeps multiple matches ambiguous and preserves all candidates', () => {
   assert.equal(result.resolution.candidates.length, 2);
 });
 
+test('mixed stale, unbound and current candidates retain evidence and conflict priority', () => {
+  const unbound = candidate({revision: null, evidence: [{evidence_id: 'unbound'}]});
+  const current = candidate({evidence: [{evidence_id: 'current'}]});
+  const stale = candidate({revision: 'stale', evidence: [{evidence_id: 'stale'}]});
+  const candidates = [unbound, current, stale];
+  const mixed = compileLibraryDependencyObservation(base({target_candidates: candidates}));
+  assert.equal(mixed.resolution.state, 'conflict');
+  assert.equal(mixed.resolution.target, null);
+  assert.deepEqual(mixed.resolution.candidates, candidates);
+  assert.deepEqual(mixed.resolution.evidence.map(row => row.evidence_id), ['unbound', 'current', 'stale']);
+
+  const withoutStale = compileLibraryDependencyObservation(base({target_candidates: [unbound, current]}));
+  assert.equal(withoutStale.resolution.state, 'unknown');
+  assert.equal(withoutStale.resolution.target, null);
+});
+
 test('marks a matching identity with the wrong kind as a conflict', () => {
   const result = compileLibraryDependencyObservation(base({target_candidates: [
     candidate({target_identity: {id: 'sym-1', kind: 'FOOTPRINT'}}),
