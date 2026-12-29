@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ONLINE-ENTRY",
+  "title": "专业网页版入口与只读探针启用步骤",
+  "date": "2026-12-29",
+  "status": "blocked",
+  "scope": "承接 4e8a9dc4575a913e03c4b35a705c4cb6602244f8 的 M4.1-N1/A1 现场准备，核对网页版入口、官方 AI 接入边界和现有 0.23.0 分发。",
+  "work_completed": [
+    "EDA 宿主角色核对官方网页版入口、扩展导入和版本节点文档。QA 角色独立比较本机与 GitHub 固定提交的两件分发工件，并按既有计划核查验收缺项。两项均为 AI 复核。",
+    "复核官方命令行文档和 Run API Gateway V2 说明。前者的会话和本地桥接适用于桌面客户端。V2 网关支持专业网页版及桌面，并提供 MCP 或网关 CLI 接入。微信正文此次未取得，既有正文核对见 [V2 调研记录](../development/run-api-gateway-v2-assessment.md)。 [官方 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html#准备工作) · [官方网关](https://github.com/easyeda/eext-run-api-gateway)",
+    "按 SHA-256 核对后清理了一份与 Git 分发包相同的 28639 字节本地构建副本。现场只读使用直接复用现有分发文件，同一提交可按需复取。"
+  ],
+  "problems": [
+    "尝试从当前聊天打开官方在线编辑器，浏览器接口返回 Local browser access is unavailable for this chat。浏览器清单为空，尝试连接本机两个已有 Edge 窗口时均报告窗口最小化。尚无此次已登录会话的读数。",
+    "A1 仍缺真实保存节点原件及独立共同修订绑定。来源直接封装定位、全设计电气覆盖和独立的物理脚到焊盘映射仍待闭合。"
+  ],
+  "solutions": [
+    "在 [专业版在线编辑器](https://pro.lceda.cn/editor) 打开获准读取和下载的测试工程。进入「高级 → 扩展管理器 → 导入」，在已安装项启用「AI 在线上下文核对」0.23.0。旧界面入口为「设置 → 扩展 → 扩展管理器」。在原理图执行「AI 在线上下文 → 核对当前工程与图页」，记下编辑器版本、启用结果和摘要或完整错误。探针可在编辑器内独立执行。 [官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)",
+    "首项通过后，在「文件 → 版本控制」以新窗口打开两个内容已知不同的既有只读节点。分别在首次打开和独立新会话重开时采集原理图归档与 ENET，并在活动 PCB 采集 IPC 与焊盘。私有原件留在 D 盘，使用探针手册中的四回执核对命令。节点名和候选对照结果只记录为观测。 [官方版本控制](https://prodocs.lceda.cn/cn/project/file-version-control/#节点)"
+  ],
+  "validation": [
+    "QA 从 GitHub 固定提交在内存读取分发件并独立核对本机副本。探针 28639 字节，SHA-256 426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51。单文件核对器 98449 字节，SHA-256 334c85ab4183b0c08560af34d83756e0400ae2b66a8309c9457b9931cd79d663。",
+    "本机与 LIMENGPC 的证据分开。LIMENGPC 的 0.23.0 文件替换及离线测试沿用已发布记录，本轮未到该机器重测。此工作包仅涉及文档、已发布字节核查和单份可重建产物清理。"
+  ],
+  "remaining_limits": [
+    "0.23.0 的在线导入与启用、真实工程取证、全功能等价、99% 减码和 1000 倍端到端提速均未在本节点验证。"
+  ],
+  "research_basis": [
+    "E06 的固定输入、真实宿主观测与独立来源边界继续适用。官方安装和产品文档只支持接入判断，本节点没有新增算法实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-29-M4.1-ONLINE-ACCEPTANCE-HANDOFF.json",
+    "docs/progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.json",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs"
+  ],
+  "next_goals": [
+    "取得可操作的已登录、获准测试的专业网页版会话，开始验证启用和页身份。随后按 M4.1 规划继续 A1 取证与独立核验。"
+  ]
+}
