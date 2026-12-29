@@ -5,6 +5,7 @@ import base64
 import binascii
 from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 import hashlib
 import io
 import json
@@ -331,9 +332,11 @@ def valid_browser_field(value, allow_empty=False):
             and len(value.encode('utf-16-le')) <= 256)
 
 
-def _inspect_browser_capture(raw):
+def _inspect_browser_capture(raw, *, inspect_archive=inspect_bytes, parse_documents=None):
     """Check the supplied bytes and archive members without asserting their origin."""
-    from audit_jlceda_archive_body import _documents
+    if parse_documents is None:
+        from audit_jlceda_archive_body import _documents
+        parse_documents = _documents
 
     if not 1 <= len(raw) <= MAX_BROWSER_CAPTURE:
         raise ValueError('Browser capture exceeds byte budget')
@@ -382,13 +385,13 @@ def _inspect_browser_capture(raw):
     byte_state = 'same-bytes' if archives[0] == archives[1] else 'different-bytes'
     if receipt['archive_byte_state'] != byte_state:
         raise ValueError('Archive byte state mismatch')
-    before, before_source = inspect_bytes(archives[0])
-    prior = _documents(before_source)
+    before, before_source = inspect_archive(archives[0])
+    prior = parse_documents(before_source)
     if byte_state == 'same-bytes':
         after, later = before, prior
     else:
-        after, after_source = inspect_bytes(archives[1])
-        later = prior if after_source == before_source else _documents(after_source)
+        after, after_source = inspect_archive(archives[1])
+        later = prior if after_source == before_source else parse_documents(after_source)
     one, two = ({v['path']: v for v in report['entries']} for report in (before, after))
     deltas = {'missing_after': len(one.keys() - two.keys()), 'added_after': len(two.keys() - one.keys()),
               'changed': sum(one[key] != two[key] for key in one.keys() & two.keys())}
@@ -436,14 +439,20 @@ def _unchanged_capture(path, raw):
 
 
 def _browser_scope_pipe(files):
+    from audit_jlceda_archive_body import _documents
+
     # The calling CLI captures raw ENET over stdout. Verify the whole matrix
     # before emitting anything, including inputs inspected first.
     captures = [_read_browser_capture(file) for file in files]
     if len({str(path).casefold() for path, _ in captures}) != len(captures):
         raise ValueError('Distinct browser capture files required')
+    # Cache exact bytes only after each receipt's independent stamp checks.
+    inspect_archive = lru_cache(maxsize=2)(inspect_bytes)
+    parse_documents = lru_cache(maxsize=1)(_documents)
     rows = []
     for _, raw in captures:
-        report, evidence, inventory = _inspect_browser_capture(raw)
+        report, evidence, inventory = _inspect_browser_capture(raw, inspect_archive=inspect_archive,
+                                                                parse_documents=parse_documents)
         if report['state'] != 'candidate-checked':
             raise ValueError('Unstable browser archive or active page')
         serialized = json.dumps([inventory[path] for path in sorted(inventory)], sort_keys=True,

@@ -391,6 +391,38 @@ class Epro2SourceTests(unittest.TestCase):
         self.assertEqual(run.stdout, '')
         self.assertEqual(json.loads(run.stderr), {'error': 'Invalid DEFLATE archive member'})
 
+    def test_browser_scope_reuses_exact_bytes_but_checks_every_receipt_stamp(self):
+        import audit_jlceda_archive_body
+
+        archive_bytes = archive(source=PAGE)
+        repacked = io.BytesIO(archive_bytes)
+        with zipfile.ZipFile(repacked, 'a') as z:
+            z.comment = b'different container, same files'
+        capture = browser_capture(archive_bytes, repacked.getvalue(), version='0.23.0')
+        payload = json.dumps(capture).encode()
+        with tempfile.TemporaryDirectory() as directory:
+            paths = [Path(directory) / f'capture-{i}.json' for i in range(3)]
+            for path in paths:
+                path.write_bytes(payload)
+            with (patch.object(tool, 'inspect_bytes', wraps=tool.inspect_bytes) as unpack,
+                  patch.object(audit_jlceda_archive_body, '_documents',
+                               wraps=audit_jlceda_archive_body._documents) as parse):
+                rows = tool._browser_scope_pipe(paths)
+                self.assertEqual(unpack.call_count, 2)
+                self.assertEqual(parse.call_count, 1)
+                self.assertEqual(rows, [rows[0]] * 3)
+
+            capture['receipt']['archive_after']['sha256'] = '0' * 64
+            paths[-1].write_bytes(json.dumps(capture).encode())
+            with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+                tool._browser_scope_pipe(paths)
+
+            capture = json.loads(payload)
+            capture['receipt']['context'].update(page_id='missing', tab_id='missing@project-1')
+            paths[-1].write_bytes(json.dumps(capture).encode())
+            with self.assertRaisesRegex(ValueError, 'active page'):
+                tool._browser_scope_pipe(paths)
+
 
 if __name__ == '__main__':
     unittest.main()
