@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-RENESAS-EPAD-49",
+  "title": "从瑞萨精确型号的原厂 CAD 库核对 U1 裸露焊盘 49",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 单项来源复核。目标件 R7FA6E2BB3CNE#BA0，封装 PWQN0048KC-A。核对官方 Altium 模型中裸露焊盘和固定 RA6E2 PCB2 的源声明。",
+  "work_completed": [
+    "证据子代理通过瑞萨公开 MCP 按完整订购号找到官方 CAD 模型，并在内存解析 ZIP、Altium 符号脚和三种焊盘模板。",
+    "主代理独立核对历史封存中的 U1 型号、两侧 ENET 的 49 号记录及 PCB2 的模板和实例声明。将瑞萨库声明、工程模板和宿主捕获分开记录。"
+  ],
+  "problems": [
+    "上一轮固定手册的封装图给出裸露焊盘的位置和尺寸，未标编号。旧工程里的 EP、6 和 31 同网，只有网名相符无法区分焊盘。",
+    "瑞萨提供 L/M/N 三种焊盘模板。原厂库与工程符号存在脚名差异，也没有逐个实例的历史采购或保存修订回执。"
+  ],
+  "solutions": [
+    "按 [瑞萨 MCP 官方说明](https://www.renesas.com/en/design-resources/renesas-mcp-server) 在 https://api.renesas.com/mcp 查询 get_product_part(orderable_id=R7FA6E2BB3CNE#BA0) 和 get_document(dcp_id=R7FA6E2BB3CNE#BA0)。两项都指向 X0162054，文档日期 2026-05-20，类型为 ECAD Model: Altium。沿 [瑞萨固定文档入口](https://www.renesas.com/document/eca/altium-ecad-library-r7fa6e2bb3cneba0) 复取并核对 ZIP 摘要。",
+    "按成员、CFB 数据流和零起点偏移定位记录。PCB 按 Pad6 二进制布局读取，符号按 SchLib 二进制 pin 帧读取。保留原始脚名差异和不同外围径向位置。原厂 ZIP 及其成员只在内存处理，GitHub 只留摘要及 locator。"
+  ],
+  "validation": [
+    "瑞萨 X0162054 ZIP 为 3626117 字节，SHA-256 bd740b59fe399981456a798a2401bd94006483a8b23366a23468d29b85862a1d。包含同确切型号 SchLib 及 QFN50P700X700X80-49_PWQN0048KC-A_{L,M,N}.PcbLib 三个成员。",
+    "符号成员 R7FA6E2BB3CNE#BA0.SchLib 为 12288 字节、SHA-256 3d52285c6a3952fb5d9765c27781e8c8cd7499e60485d37c2b2183ab54e88fcf。CFB 流 /R7FA6E2BB3CNE#BA0/Data 为 2801 字节，SHA-256 4075fdbdad06aa8b785c62b261a07aadfc5d8069904db6d51f99dc70740c6a74。49 个唯一脚号覆盖 1–49。偏移 2299 的 pin 帧为 EPAD / 49，SHA-256 f94a49f160621aab51c6b1aab7cf3be6b1ac732bdebaac6b93762b2eb40d81f2。",
+    "三份 PcbLib 的 /QFN50P700X700X80-49_PWQN0048KC-/Data 各 45387 字节，流头内含变体。L/M/N 流 SHA-256 依次为 f65381237c29a9e84e442757c1d971f3212bc886250043b30b45afbd8ea461c2、927cf1eb2cb15eedce991ec659090f8ef90365a0d16474c1be25506f2bd35068、b0c48fd75841d010f558c9de51651fc9ee47f01548e3cf88fb173271f230a776。",
+    "三个 CFB 流均完整解析出 1–49。偏移 169 的 Pad6 都是 49 号、顶层铜、中心原始坐标 (0,1)、90 度、无孔矩形 208.6614 mil × 208.6614 mil，约 5.30 mm × 5.30 mm。L/M/N 帧 SHA-256 依次为 7d58a28cb512a6f3733e51b66d4bd231b4410196302fb99d3fe51bfc8d30128b、4503db6eebd55f61ef353efa8d8bbaccac46b842591e5ff21d6a380d63423719、e2567d9b88e001f8f97f0525e9f629b6b3098924a862e7d75c33dbecf3b396a3。",
+    "固定 PCB2 原件 SHA-256 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3。来源第 2162 行为顶层矩形 49 号，(0,0)，208.661 mil × 208.661 mil；第 2988 行实例声明 GND。固定原理图 ENET 的 49 号为 EP / GND，PCB ENET 的 49 号名称为空、网络为 GND。双方 ENET 摘要分别为 d9df98c291e9b9bad524817a29e525e793bf1c6a45a3bbb57b71281b9bd32370 和 91cfaed555ef1688d1242e788aa7ba7618fd6547ae221cc789fa3a914b543c0b。",
+    "与固定 PCB2 同坐标方向，各原厂变体的外围 48 个脚号均位于相同边且编号顺序相同，沿边最大差约 0.0027 mil，径向最大差 L/M/N 各 0.3962、4.3332、2.3647 mil。符号显示名差异为 1、7、8、14、15、17、19、20、24、25、26、37、42、43、49，共 15 项。例如 49 号 EPAD 对 EP，1 号 CACREF 对 P402，26 号 CLKOUT 对 P109。原厂库另有 PinFunctionData 流，复用功能别名仍待逐脚核对。"
+  ],
+  "remaining_limits": [
+    "原厂库独立支持 U1 裸露焊盘对应编号 49，未见建立额外脚焊盘映射的显式记录。三种模板与工程的几何等价、脚名差异的工程适用性和具体历史装配仍待验证。",
+    "H2 的针 1、安装方向及实际采购映射仍缺独立材料。保存节点权威、完整电气覆盖和网页版回读未闭合，A1 仍 blocked。未操作工程、目标库或运行 DRC。"
+  ],
+  "research_basis": [
+    "E06 分层对照独立原厂图元、来源模板、实例声明与宿主导出；E01 以确切订购型号和封装定位文档。未复现模型论文或做工程认证。",
+    "二进制字段参考 [KiCad Altium Pad6 文档](https://dev-docs.kicad.org/en/import-formats/altium/index.html#pad-binary-layout-pads6) 及 [SchLib pin 解析参考](https://wiki.adom.inc/adom/adom-altium-schlib/files/src/lib.rs)。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/ra6e2_qfn48.py",
+    "docs/progress/2026-12-27-M4.1-N1-QFN48-PAD-ORDER.json",
+    "docs/progress/2026-12-28-M4.1-N1-QFN48-PLACEMENT.json"
+  ],
+  "next_goals": [
+    "留存 U1 的原厂 EPAD 49 旁证并逐项确认封装、复用功能名和实例对应；继续找 H2 方向及物料来源，获取真实保存节点和新会话回读。"
+  ]
+}
