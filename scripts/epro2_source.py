@@ -23,6 +23,7 @@ MAX_MEMBER = 16 * 1024 * 1024
 MAX_TOTAL = 128 * 1024 * 1024
 MAX_BROWSER_CAPTURE = 4 * 1024 * 1024
 MAX_BROWSER_ARCHIVE = 768 * 1024
+MAX_NATIVE_ENET = 4 * 1024 * 1024
 LEGACY_BROWSER_ARCHIVE = 512 * 1024
 BROWSER_ARCHIVE_LIMITS = {'0.20.0': LEGACY_BROWSER_ARCHIVE, '0.21.0': LEGACY_BROWSER_ARCHIVE,
                           '0.22.0': MAX_BROWSER_ARCHIVE, '0.23.0': MAX_BROWSER_ARCHIVE}
@@ -467,8 +468,14 @@ def _browser_scope_pipe(files):
     return rows
 
 
-def _browser_saved_node_control(files, expected_project, expected_page, expected_pcb):
-    """Compare four supplied observations; positions do not authenticate saved nodes."""
+def _unique_archive_document(documents, kind, uuid, error='Expected document must occur once in the archive'):
+    matches = documents.get((kind, uuid), ())
+    if len(matches) != 1 or sum(len(rows) for (_, key), rows in documents.items() if uuid == key) != 1:
+        raise ValueError(error)
+    return matches[0]
+
+
+def _saved_document_digests(documents, expected_page, expected_pcb, *, native=False):
     from audit_jlceda_archive_body import TOMBSTONE, _documents, _payload_rows
     from compare_jlceda_archive_records import record_key, unsupported_shell
 
@@ -478,7 +485,7 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
 
     def document_payloads(document):
         body = _payload_rows(document)
-        live_body = [row for row in body if row[1] != '']
+        live_body = [row for row in body if row[1] != '' and (not native or row[0] != 'META')]
         body_digest = payload_digest(body)
         record_ids = set()
         for _, shell, payload in document[1:]:
@@ -487,8 +494,25 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
                     or (payload is not TOMBSTONE and not isinstance(payload, dict))):
                 return body_digest, None
             record_ids.add(record_id)
-        live_digest = body_digest if len(live_body) == len(body) else payload_digest(live_body)
+        if native:
+            # Preserve order in the diagnostic digest, but a reordering of
+            # existing objects alone does not distinguish native node content.
+            live_digest = payload_digest(sorted(live_body))
+        else:
+            live_digest = body_digest if len(live_body) == len(body) else payload_digest(live_body)
         return body_digest, live_digest
+
+    error = ('Expected schematic and PCB must each occur once in the native archive' if native
+             else 'Expected schematic and PCB must each occur once in the browser archive')
+    schematic_digest, schematic_live = document_payloads(_unique_archive_document(documents, 'SCH_PAGE', expected_page, error))
+    pcb_digest, pcb_live = document_payloads(_unique_archive_document(documents, 'PCB', expected_pcb, error))
+    return ({'schematic_payload_sha256': schematic_digest, 'pcb_payload_sha256': pcb_digest},
+            (schematic_live, pcb_live))
+
+
+def _browser_saved_node_control(files, expected_project, expected_page, expected_pcb):
+    """Compare four probe observations; positions do not authenticate saved nodes."""
+    from audit_jlceda_archive_body import _documents
 
     if len(files) != 4 or not all(map(valid_browser_id, (expected_project, expected_page, expected_pcb))):
         raise ValueError('Four captures and explicit expected project, schematic and PCB IDs required')
@@ -508,47 +532,128 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
             raise ValueError('Browser capture does not match the expected project and active page')
         if rows and evidence['extension_version'] != rows[0]['extension_version']:
             raise ValueError('Browser captures must use the same extension version')
-        schematic, pcb = (documents.get(key, ()) for key in (('SCH_PAGE', expected_page), ('PCB', expected_pcb)))
-        expected_occurrences = Counter({expected_page: 0, expected_pcb: 0})
-        for (_, uuid), occurrences in documents.items():
-            if uuid in expected_occurrences:
-                expected_occurrences[uuid] += len(occurrences)
-        if len(schematic) != 1 or len(pcb) != 1 or set(expected_occurrences.values()) != {1}:
-            raise ValueError('Expected schematic and PCB must each occur once in the browser archive')
-
-        schematic_digest, schematic_live = document_payloads(schematic[0])
-        pcb_digest, pcb_live = document_payloads(pcb[0])
-        live_payloads.append((schematic_live, pcb_live))
+        digests, live = _saved_document_digests(documents, expected_page, expected_pcb)
+        live_payloads.append(live)
         rows.append({
             'extension_version': evidence['extension_version'],
             'capture_sha256': report['capture_sha256'], 'archive_before': report['archive_before'],
             'archive_after': report['archive_after'], 'inventory': inventory,
             'archive_inventory_sha256': _archive_inventory_digest(inventory),
             'enet_sha256': evidence['enet_sha256'], 'enet_api': report['schematic_netlist']['api'],
-            'schematic_payload_sha256': schematic_digest,
-            'pcb_payload_sha256': pcb_digest,
+            **digests,
         })
 
     for path, raw in captures:
         _unchanged_capture(path, raw)
 
+    return _compare_saved_node_content(rows, live_payloads, browser=True)
+
+
+def _native_archive_board(documents, page, pcb):
+    from compare_jlceda_archive_records import unsupported_shell
+
+    def stable_document(kind, uuid):
+        document = _unique_archive_document(documents, kind, uuid)
+        if any(unsupported_shell(shell) for _, shell, _ in document[1:]):
+            raise ValueError('Unsupported record in native archive board link')
+        return document
+
+    def link(kind, uuid, key):
+        document = stable_document(kind, uuid)
+        meta = [(shell, data) for _, shell, data in document[1:]
+                if shell['type'] == 'META' or shell.get('id') == 'META']
+        if (len(meta) != 1 or (meta[0][0]['type'], meta[0][0].get('id')) != ('META', 'META')
+                or not isinstance(meta[0][1], dict) or not valid_browser_id(meta[0][1].get(key))):
+            raise ValueError('Missing, invalid or ambiguous archive board link')
+        return meta[0][1][key]
+
+    board = link('SCH', link('SCH_PAGE', page, 'schematic'), 'board')
+    if link('PCB', pcb, 'board') != board:
+        raise ValueError('Native archive schematic and PCB belong to different boards')
+    stable_document('BOARD', board)
+    return board
+
+
+def _check_native_enet(raw, expected_project):
+    decoded = strict_metadata_json(raw)
+    if (not isinstance(decoded, dict) or decoded.get('version') != '2.0.0'
+            or decoded.get('projectId') != expected_project or not isinstance(decoded.get('components'), dict)):
+        raise ValueError('Unexpected native ENET project, version or components')
+    pins_observed = False
+    for uid, item in decoded['components'].items():
+        if not uid or not isinstance(item, dict) or not isinstance(item.get('props'), dict) or not isinstance(item.get('pinInfoMap'), dict):
+            raise ValueError('Invalid native ENET component')
+        if item['props'].get('Unique ID', uid) != uid:
+            raise ValueError('Native ENET component ID mismatch')
+        for number, pin in item['pinInfoMap'].items():
+            if (not number or not isinstance(pin, dict) or pin.get('number') != number
+                    or not isinstance(pin.get('name'), str) or not isinstance(pin.get('net'), str)):
+                raise ValueError('Invalid native ENET pin')
+            pins_observed = True
+    if not pins_observed:
+        raise ValueError('Native ENET has no observed pins')
+
+
+def _native_saved_node_control(files, expected_project, expected_page, expected_pcb):
+    """Check supplied original bytes without assigning a producer or revision."""
+    from audit_jlceda_archive_body import _documents
+    from compare_jlceda_archive_records import read, safe_path
+
+    if (len(files) != 8 or not all(map(valid_browser_id, (expected_project, expected_page, expected_pcb)))
+            or expected_page == expected_pcb):
+        raise ValueError('Four archive/ENET pairs and explicit expected project, schematic and PCB IDs required')
+    paths = [safe_path(path) for path in files]
+    if len({str(path).casefold() for path in paths}) != len(paths):
+        raise ValueError('Distinct native input files required')
+    rows, live_payloads, reads = [], [], []
+    board = None
+    for archive_path, enet_path in zip(paths[::2], paths[1::2], strict=True):
+        archive = read(archive_path, MAX_ARCHIVE)
+        enet = read(enet_path, MAX_NATIVE_ENET)
+        _check_native_enet(enet, expected_project)
+        report, source = inspect_bytes(archive)
+        inventory = {entry['path']: entry for entry in report['entries']}
+        documents = _documents(source)
+        archive_board = _native_archive_board(documents, expected_page, expected_pcb)
+        if board is not None and archive_board != board:
+            raise ValueError('Native archive board changed between observations')
+        board = archive_board
+        digests, live = _saved_document_digests(documents, expected_page, expected_pcb, native=True)
+        archive_stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
+        enet_stamp = {'bytes': len(enet), 'sha256': hashlib.sha256(enet).hexdigest()}
+        reads.extend(((archive_path, MAX_ARCHIVE, archive_stamp), (enet_path, MAX_NATIVE_ENET, enet_stamp)))
+        rows.append({
+            'archive': archive_stamp, 'enet': enet_stamp, 'inventory': inventory,
+            'archive_inventory_sha256': _archive_inventory_digest(inventory), **digests,
+        })
+        live_payloads.append(live)
+    for path, limit, stamp in reads:
+        if not _artifact_digest(read(path, limit), stamp, limit):
+            raise ValueError('Native input changed during inspection')
+    return _compare_saved_node_content(rows, live_payloads, browser=False)
+
+
+def _compare_saved_node_content(rows, live_payloads, *, browser):
     def compare(left, right):
+        archive_keys = ('archive_before', 'archive_after') if browser else ('archive',)
+        enet_key = 'enet_sha256' if browser else 'enet'
         return {
-            'capture_bytes_equal': left['capture_sha256'] == right['capture_sha256'],
-            'archive_container_bytes_equal': all(left[k] == right[k] for k in ('archive_before', 'archive_after')),
+            **({'capture_bytes_equal': left['capture_sha256'] == right['capture_sha256']} if browser else {}),
+            'archive_container_bytes_equal': all(left[k] == right[k] for k in archive_keys),
             'archive_member_inventory_equal': left['inventory'] == right['inventory'],
             'schematic_payloads_equal': left['schematic_payload_sha256'] == right['schematic_payload_sha256'],
             'pcb_payloads_equal': left['pcb_payload_sha256'] == right['pcb_payload_sha256'],
-            'enet_bytes_equal': left['enet_sha256'] == right['enet_sha256'],
-            'enet_api_equal': left['enet_api'] == right['enet_api'],
+            'enet_bytes_equal': left[enet_key] == right[enet_key],
+            **({'enet_api_equal': left['enet_api'] == right['enet_api']} if browser else {}),
         }
 
     node_a, node_b, between = compare(rows[0], rows[1]), compare(rows[2], rows[3]), compare(rows[0], rows[2])
     blockers = []
     for label, repeated in (('a', node_a), ('b', node_b)):
-        if not all(repeated[key] for key in ('archive_member_inventory_equal', 'enet_bytes_equal', 'enet_api_equal')):
+        if not (repeated['archive_member_inventory_equal'] and repeated['enet_bytes_equal']
+                and repeated.get('enet_api_equal', True)):
             blockers.append(f'node-{label}-repeat-mismatch')
-    if not between['enet_api_equal']:
+    if browser and not between['enet_api_equal']:
         blockers.append('inconsistent-enet-api')
     if any(None in pair for pair in live_payloads):
         blockers.append('unsupported-selected-design-records')
@@ -557,7 +662,9 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
     elif live_payloads[0] == live_payloads[2] and None not in live_payloads[0]:
         blockers.append('no-selected-live-design-payload-difference')
     return {
-        'schema_version': 1, 'kind': 'jlceda-browser-saved-node-control',
+        'schema_version': 1, 'kind': 'jlceda-browser-saved-node-control' if browser else 'jlceda-native-saved-node-control',
+        **({} if browser else {'input_binding': 'caller-supplied-files', 'archive_board_link': 'matching-declarations',
+                               'archive_enet_binding': 'unverified'}),
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
         'captures': [{key: value for key, value in row.items() if key != 'inventory'} for row in rows],
         'node_a': node_a, 'node_b': node_b, 'between_nodes': between,
@@ -573,6 +680,8 @@ def main():
     mode.add_argument('--browser-capture')
     mode.add_argument('--browser-scope-pipe', nargs=3, help=argparse.SUPPRESS)
     mode.add_argument('--browser-saved-node-control', nargs=4, metavar=('A_FIRST', 'A_REOPEN', 'B_FIRST', 'B_REOPEN'))
+    mode.add_argument('--native-saved-node-control', nargs=8, metavar=(
+        'A_EPRO2', 'A_ENET', 'A_REOPEN_EPRO2', 'A_REOPEN_ENET', 'B_EPRO2', 'B_ENET', 'B_REOPEN_EPRO2', 'B_REOPEN_ENET'))
     parser.add_argument('--expected-project')
     parser.add_argument('--expected-page')
     parser.add_argument('--expected-pcb')
@@ -584,12 +693,19 @@ def main():
     if args.browser_saved_node_control is not None:
         if not all(map(valid_browser_id, expected)):
             parser.error('--browser-saved-node-control requires --expected-project, --expected-page and --expected-pcb')
+    elif args.native_saved_node_control is not None:
+        if not all(map(valid_browser_id, expected)):
+            parser.error('--native-saved-node-control requires --expected-project, --expected-page and --expected-pcb')
     elif any(value is not None for value in expected):
-        parser.error('Expected IDs are supported only with --browser-saved-node-control')
+        parser.error('Expected IDs are supported only with --browser-saved-node-control or --native-saved-node-control')
     try:
         d_path(Path.cwd())
         if args.browser_saved_node_control is not None:
             checked = _browser_saved_node_control(args.browser_saved_node_control, *expected)
+            print(json.dumps(checked, ensure_ascii=False))
+            return 0 if checked['state'] == 'candidate-checked' else 3
+        if args.native_saved_node_control is not None:
+            checked = _native_saved_node_control(args.native_saved_node_control, *expected)
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.browser_scope_pipe is not None:

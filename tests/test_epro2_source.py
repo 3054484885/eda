@@ -621,5 +621,212 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
               self.assertRaisesRegex(ValueError, 'changed during inspection')):
             self.check_control()
 
+class NativeSavedNodeControlTests(unittest.TestCase):
+    BOARD = b'{"type":"DOCHEAD"}||{"docType":"BOARD","uuid":"board-1"}|\n'
+    SCH = b'{"type":"DOCHEAD"}||{"docType":"SCH","uuid":"schematic-1"}|\n'
+    BOARD_META = b'{"type":"META","id":"META"}||{"board":"board-1"}|\n'
+    PAGE_META = b'{"type":"META","id":"META"}||{"schematic":"schematic-1","title":"Design"}|\n'
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.paths = [self.root / f'{position}.{suffix}'
+                      for position in ('a-first', 'a-reopen', 'b-first', 'b-reopen')
+                      for suffix in ('epro2', 'enet')]
+        self.node_a = (self.BOARD + self.SCH + self.BOARD_META + PAGE + self.PAGE_META
+                       + BrowserSavedNodeControlTests.WIRE + BrowserSavedNodeControlTests.PCB + self.BOARD_META)
+        trace = BrowserSavedNodeControlTests.TRACE
+        self.node_b = self.node_a + trace.replace(b'1}', b'2}')
+        self.node_a += trace
+        self.enet = json.dumps({
+            'version': '2.0.0', 'projectId': 'project-1',
+            'components': {'private-part': {
+                'props': {'Designator': 'R1', 'Unique ID': 'private-part'},
+                'pinInfoMap': {'1': {'name': '1', 'number': '1', 'net': 'GND'}},
+            }},
+        }).encode()
+
+    def write_pairs(self, archives, nets=None):
+        if nets is None:
+            nets = [self.enet] * 4
+        for archive_path, enet_path, raw_archive, raw_enet in zip(
+                self.paths[::2], self.paths[1::2], archives, nets, strict=True):
+            archive_path.write_bytes(raw_archive)
+            enet_path.write_bytes(raw_enet)
+
+    def check_control(self, paths=None, project='project-1', page='page-1', pcb='pcb-1'):
+        return tool._native_saved_node_control(self.paths if paths is None else paths, project, page, pcb)
+
+    @staticmethod
+    def large_archive(source):
+        return archive(entries=[('project2.json', b'{"title":"Example"}'), ('design.epru', source),
+                                ('IMAGE/fill.bin', b'x' * (tool.MAX_BROWSER_ARCHIVE + 1))])
+
+    def test_cli_compares_large_originals_with_repacked_reopens(self):
+        node_a, node_b = (self.large_archive(source) for source in (self.node_a, self.node_b))
+        repack = BrowserSavedNodeControlTests.repack
+        self.write_pairs((node_a, repack(node_a), node_b, repack(node_b)))
+        before = [path.read_bytes() for path in self.paths]
+        command = [sys.executable, str(ROOT/'scripts/epro2_source.py'), '--native-saved-node-control',
+                   *map(str, self.paths), '--expected-project', 'project-1', '--expected-page', 'page-1',
+                   '--expected-pcb', 'pcb-1']
+        run = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual(result['kind'], 'jlceda-native-saved-node-control')
+        self.assertEqual(result['input_binding'], 'caller-supplied-files')
+        self.assertEqual(result['archive_board_link'], 'matching-declarations')
+        self.assertEqual(result['archive_enet_binding'], 'unverified')
+        self.assertEqual(result['state'], 'candidate-checked')
+        self.assertEqual(result['revision_authority'], 'unknown')
+        self.assertEqual(result['fresh_readback'], 'not-verified')
+        self.assertIs(result['host_authenticated'], False)
+        self.assertEqual(result['design_wide_coverage'], 'unverified')
+        self.assertIs(result['engineering_verified'], False)
+        for group in ('node_a', 'node_b'):
+            self.assertIs(result[group]['archive_container_bytes_equal'], False)
+            self.assertIs(result[group]['archive_member_inventory_equal'], True)
+            self.assertIs(result[group]['enet_bytes_equal'], True)
+            self.assertNotIn('enet_api_equal', result[group])
+        self.assertIs(result['between_nodes']['schematic_payloads_equal'], True)
+        self.assertIs(result['between_nodes']['pcb_payloads_equal'], False)
+        for raw_archive, raw_enet, observed in zip(before[::2], before[1::2], result['captures'], strict=True):
+            self.assertGreater(len(raw_archive), tool.MAX_BROWSER_ARCHIVE)
+            for kind, raw in (('archive', raw_archive), ('enet', raw_enet)):
+                self.assertEqual(observed[kind]['bytes'], len(raw))
+                self.assertEqual(observed[kind]['sha256'], hashlib.sha256(raw).hexdigest())
+            for key in ('archive_inventory_sha256', 'schematic_payload_sha256', 'pcb_payload_sha256'):
+                self.assertRegex(observed[key], r'^[0-9a-f]{64}$')
+            for key in ('archive_before', 'archive_after', 'extension_version', 'enet_api', 'active_page', 'capture_sha256'):
+                self.assertNotIn(key, observed)
+        self.assertNotIn('private-part', run.stdout)
+        self.assertEqual(run.stderr, '')
+        self.assertEqual([path.read_bytes() for path in self.paths], before)
+        self.assertCountEqual(self.root.iterdir(), self.paths)
+
+    def test_reopen_enet_byte_drift_and_enet_only_difference_are_blocked(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        same_metadata_changed_bytes = self.enet + b'\n'
+        self.write_pairs((node_a, node_a, node_b, node_b),
+                         (self.enet, same_metadata_changed_bytes, self.enet, self.enet))
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIn('node-a-repeat-mismatch', result['blockers'])
+        self.assertIs(result['node_a']['archive_member_inventory_equal'], True)
+        self.assertIs(result['node_a']['enet_bytes_equal'], False)
+
+        self.write_pairs((node_a,) * 4, (self.enet,) * 2 + (same_metadata_changed_bytes,) * 2)
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIn('no-selected-design-payload-difference', result['blockers'])
+        self.assertIs(result['between_nodes']['enet_bytes_equal'], False)
+
+    def test_expected_ids_paths_and_enet_shape_are_validated(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        for expected in ({'project': 'wrong-project'}, {'page': 'wrong-page'}, {'pcb': 'wrong-pcb'}, {'page': ''}):
+            with self.subTest(expected=expected), self.assertRaises(ValueError):
+                self.check_control(**expected)
+        for replacement in ('', self.paths[1], self.root/'missing.enet'):
+            with self.subTest(replacement=replacement), self.assertRaises((ValueError, OSError)):
+                self.check_control(paths=[*self.paths[:-1], replacement])
+        for fields in ({'version': '1.0.0'}, {'projectId': None}, {'components': []}, {'components': {}}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                body = json.loads(self.enet)
+                body.update(fields)
+                self.paths[-1].write_bytes(json.dumps(body).encode())
+                self.check_control()
+
+    def test_expected_document_id_cannot_recur_under_another_type(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        for head in (PAGE, BrowserSavedNodeControlTests.PCB):
+            with self.subTest(head=head), self.assertRaises(ValueError):
+                alternate = head.replace(b'SCH_PAGE', b'SYMBOL').replace(b'"PCB"', b'"FOOTPRINT"')
+                self.write_pairs((node_a, node_a, node_b, archive(source=self.node_b + alternate)))
+                self.check_control()
+
+    def test_native_enet_rejects_unstructured_components_or_pins(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        valid = json.loads(self.enet)['components']['private-part']
+        for component in (
+            False, {}, dict(valid, props=[]), dict(valid, pinInfoMap={}),
+            dict(valid, pinInfoMap={'1': False}),
+            dict(valid, pinInfoMap={'1': {'name': 1, 'number': '1', 'net': 'GND'}}),
+            dict(valid, pinInfoMap={'1': {'name': '1', 'number': 1, 'net': 'GND'}}),
+            dict(valid, pinInfoMap={'1': {'name': '1', 'number': '2', 'net': 'GND'}}),
+            dict(valid, pinInfoMap={'1': {'name': '1', 'number': '1', 'net': None}}),
+        ):
+            with self.subTest(component=component), self.assertRaises(ValueError):
+                body = json.loads(self.enet)
+                body['components']['private-part'] = component
+                self.paths[-1].write_bytes(json.dumps(body).encode())
+                self.check_control()
+
+    def test_wrong_board_or_missing_schematic_parent_is_rejected(self):
+        node_a = archive(source=self.node_a)
+        bad_pcb_board = self.node_b.replace(BrowserSavedNodeControlTests.PCB + self.BOARD_META,
+                                            BrowserSavedNodeControlTests.PCB + self.BOARD_META.replace(b'board-1', b'board-2'))
+        for source in (self.node_b.replace(self.PAGE_META, b''),
+                       self.node_b.replace(self.PAGE_META, self.PAGE_META.replace(b'schematic-1', b'schematic-2')),
+                       bad_pcb_board, self.node_b.replace(b'board-1', b'board-2')):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                node_b = archive(source=source)
+                self.write_pairs((node_a, node_a, node_b, node_b))
+                self.check_control()
+
+    def test_history_delete_records_on_either_parent_are_rejected(self):
+        node_a = archive(source=self.node_a)
+        delete = b'{"type":"DELETE_DOC","id":"remove"}||{"isDelete":true}|\n'
+        for parent in (self.BOARD, self.SCH + self.BOARD_META):
+            with self.subTest(parent=parent), self.assertRaises(ValueError):
+                node_b = archive(source=self.node_b.replace(parent, parent + delete, 1))
+                self.write_pairs((node_a, node_a, node_b, node_b))
+                self.check_control()
+
+    def test_only_renaming_selected_document_does_not_distinguish_design(self):
+        renamed = self.node_a.replace(self.PAGE_META, self.PAGE_META.replace(b'Design', b'Renamed'), 1)
+        node_a, node_b = (archive(source=source) for source in (self.node_a, renamed))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIn('no-selected-live-design-payload-difference', result['blockers'])
+
+    def test_only_reordering_live_records_does_not_distinguish_design(self):
+        trace = BrowserSavedNodeControlTests.TRACE
+        other = trace.replace(b'trace-1', b'trace-2').replace(b'1}', b'2}')
+        node_a = self.node_a + other
+        node_b = self.node_a.removesuffix(trace) + other + trace
+        node_a, node_b = (archive(source=source) for source in (node_a, node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIn('no-selected-live-design-payload-difference', result['blockers'])
+
+    def test_only_appending_tombstone_does_not_distinguish_design(self):
+        tombstone = b'{"type":"LINE","id":"unrelated-deleted"}|||\n'
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_a + tombstone))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        result = self.check_control()
+        self.assertEqual(result['state'], 'blocked')
+        self.assertIn('no-selected-live-design-payload-difference', result['blockers'])
+
+    def test_mutating_an_original_after_its_first_read_is_rejected(self):
+        import compare_jlceda_archive_records as records
+
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        read = records.read
+
+        def mutate_after_read(path, limit):
+            raw = read(path, limit)
+            if path == self.paths[-1]:
+                self.paths[0].write_bytes(b'changed after initial read')
+            return raw
+
+        with (patch.object(records, 'read', side_effect=mutate_after_read),
+              self.assertRaisesRegex(ValueError, 'changed during inspection')):
+            self.check_control()
+
+
 if __name__ == '__main__':
     unittest.main()
