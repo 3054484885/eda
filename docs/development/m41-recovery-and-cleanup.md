@@ -70,6 +70,16 @@ python -m unittest discover -s tests -p test_ra6e2_qfn48.py -v
 python -m unittest discover -s tests -p test_verification_scope.py -v
 ```
 
+复算 U1 的 49 脚原厂旁证时，仅在持有固定封存原件的机器上使用 `--cad`。按[瑞萨原厂旁证记录](../progress/2026-12-29-M4.1-N1-RENESAS-EPAD-49.md)核对 X0162054 ZIP 摘要。在已启用的 D 盘 Python 虚拟环境内按需安装 `olefile`，现有 PDF 核对仍使用 `PyMuPDF`。参数中的 D 盘路径对应本机已有原件，封存目录包含 `pcb-reader`。
+
+```powershell
+. ./scripts/project-env.ps1
+python -m pip install --constraint requirements-evidence.constraints.txt --only-binary=:all: olefile
+python scripts/ra6e2_qfn48.py D:/private/RA6E2.pdf --sealed-run D:/private/m41-placement-live --cad D:/private/X0162054.zip
+```
+
+CLI 在标准输出的 `manufacturer_cad` 保留每个脚和焊盘在原厂流内的偏移、摘要及 L/M/N 的各轴差异。缺少可选依赖会返回 `cad-olefile-required`。完整结果含私有桌面回执数据，只供本地核对，GitHub 保留摘要。复算保持 `instance_pin_pad_authority=unknown` 与 `common_revision=unknown`。
+
 真实对照另需原始 ENET 和经核对的两份本地 PDF，按[核对步骤](../../.agents/skills/jlceda-check-bindings/SKILL.md)分别运行。若只运行手册对照，无需建库。已有私有库的开发机升级后需要重建可丢弃的索引，不能用空目录冒充原库。在同一终端把 `$store` 指向实际 D 盘知识库目录，确认当前工作树的脚本版本，执行以下命令。请勿混用外层旧版入口。
 
 ```powershell

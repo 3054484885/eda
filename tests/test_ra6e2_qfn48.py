@@ -1,12 +1,16 @@
-"""Synthetic geometry and counterexamples. No licensed PDF or private ENET needed."""
+"""Synthetic geometry and CAD counterexamples without vendor or private inputs."""
+from copy import deepcopy
 import json
 from pathlib import Path
+from struct import pack, pack_into
 import sys
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ra6e2_qfn48 as audit
+import ra6e2_qfn48_cad as cad_source
 
 
 def figure():
@@ -209,3 +213,203 @@ class PadOrderTests(unittest.TestCase):
         rows[0]["x"] = -133.05001
         with self.assertRaises(ValueError):
             audit.check_pad_order(rows)
+
+
+class CadCliTests(unittest.TestCase):
+    def test_existing_input_modes_preserve_output_and_exit_status(self):
+        for arguments, expected_reader in (
+            (["dummy.pdf", "dummy.enet", "uid"], "compare"),
+            (["dummy.pdf", "--sealed-run", "run"], "replay"),
+        ):
+            for mismatches, exit_code in (([], 0), (["1"], 1)):
+                with self.subTest(arguments=arguments, mismatches=mismatches):
+                    report = dict(base_mpn="matches", name_mismatch_numbers=mismatches,
+                                  status="blocked", pin_pad_authority="unknown")
+                    with (
+                        patch.object(sys, "argv", ["audit", *arguments]),
+                        patch.object(audit, "limited_bytes", side_effect=[b"pdf", b"enet"]),
+                        patch.object(audit, "inspect_pdf", return_value={"base": "legacy"}),
+                        patch.object(audit, "compare", return_value=report) as compare,
+                        patch.object(audit, "replay", return_value=report) as replay,
+                        patch("builtins.print") as output,
+                    ):
+                        self.assertEqual(audit.main(), exit_code)
+
+                    output.assert_called_once_with(json.dumps(report, sort_keys=True, allow_nan=False))
+                    if expected_reader == "compare":
+                        compare.assert_called_once_with({"base": "legacy"}, b"enet", "uid")
+                        replay.assert_not_called()
+                    else:
+                        replay.assert_called_once_with(b"pdf", Path("run"))
+                        compare.assert_not_called()
+
+    def test_cad_requires_sealed_mode_before_reading_input(self):
+        for arguments in (["dummy.pdf", "dummy.enet", "uid"],
+                          ["dummy.pdf", "dummy.enet", "uid", "--sealed-run", "run"]):
+            with (
+                self.subTest(arguments=arguments),
+                patch.object(sys, "argv", ["audit", *arguments, "--cad", "vendor.zip"]),
+                patch.object(audit, "limited_bytes") as read,
+                patch.object(audit, "replay") as replay,
+                patch("builtins.print") as output,
+            ):
+                self.assertEqual(audit.main(), 2)
+                read.assert_not_called()
+                replay.assert_not_called()
+                output.assert_called_once_with('{"status":"blocked","error":"unsupported-or-invalid-input"}')
+
+    def test_cad_sealed_mode_reads_original_and_passes_parsed_cad_to_replay(self):
+        archive = Path.cwd() / "vendor.zip"
+        parsed_cad = {"document_id": "X0162054"}
+        inspect = Mock(return_value=parsed_cad)
+        report = dict(base_mpn="matches", name_mismatch_numbers=[], status="blocked",
+                      manufacturer_cad=parsed_cad)
+        arguments = ["audit", "dummy.pdf", "--sealed-run", "run", "--cad", str(archive)]
+        with (
+            patch.object(sys, "argv", arguments),
+            patch.dict(sys.modules, {"ra6e2_qfn48_cad": SimpleNamespace(inspect_cad=inspect)}),
+            patch.object(audit, "limited_bytes", side_effect=[b"pdf", b"cad"]) as read,
+            patch.object(audit, "replay", return_value=report) as replay,
+            patch("builtins.print") as output,
+        ):
+            self.assertEqual(audit.main(), 0)
+
+        self.assertEqual(read.call_count, 2)
+        read.assert_any_call(archive.resolve(), 4 * 1024 * 1024)
+        inspect.assert_called_once_with(b"cad")
+        replay.assert_called_once_with(b"pdf", Path("run"), cad=parsed_cad)
+        output.assert_called_once_with(json.dumps(report, sort_keys=True, allow_nan=False))
+
+
+class CadComparisonTests(unittest.TestCase):
+    def setUp(self):
+        local_pads = {p["number"]: p for p in PadOrderTests.pads()}
+        self.report = dict(
+            status="blocked", pin_pad_authority="unknown", common_revision="unknown",
+            mpn=audit.MPN, project_ep="49",
+            pads={n: {"template": p} for n, p in local_pads.items()},
+        )
+        self.report["pads"]["49"]["shape_mil"] = dict(padType="RECT", width=208.661, height=208.661)
+        self.schematic = {n: {"name": "EP" if n == "49" else f"P{n}"} for n in local_pads}
+        self.cad = {
+            "symbol_pins": {n: dict(name="EPAD" if n == "49" else f"P{n}", offset=int(n) * 50)
+                            for n in local_pads},
+            "variants": {variant: {"pads": {
+                n: dict(x=round(p["x"] * 10000), y=round(p["y"] * 10000) + 1, offset=int(n) * 200)
+                for n, p in local_pads.items()
+            }} for variant in ("L", "M", "N")},
+        }
+        for variant in self.cad["variants"].values():
+            variant["pads"]["49"].update(layer=1, shape_code=2, hole=0, width=2086614, height=2086614)
+
+    def compare(self):
+        return audit.compare_cad(self.report, self.schematic, self.cad)
+
+    def test_all_pins_compared_without_upgrading_legacy_report(self):
+        original = deepcopy((self.report, self.schematic, self.cad))
+        result = self.compare()
+        self.assertEqual(result["compared_pins"], 49)
+        self.assertEqual(result["name_mismatch_numbers"], ["49"])
+        self.assertEqual(result["exposed_pad"],
+                         {"number": "49", "manufacturer_name": "EPAD", "project_name": "EP"})
+        self.assertEqual(result["instance_pin_pad_authority"], "unknown")
+        self.assertEqual(result["common_revision"], "unknown")
+        self.assertEqual(set(result["variant_geometry"]), {"L", "M", "N"})
+        for variant in result["variant_geometry"].values():
+            self.assertEqual(audit.Decimal(variant["max_exposed_pad_size_delta_mil"]), audit.Decimal("0.0004"))
+        self.assertEqual((self.report, self.schematic, self.cad), original)
+
+    def test_geometry_separates_radial_and_tangential_offsets_by_variant(self):
+        self.cad["variants"]["L"]["pads"]["1"]["x"] -= 7000
+        self.cad["variants"]["N"]["pads"]["13"]["y"] -= 20000
+        self.cad["variants"]["N"]["pads"]["13"]["x"] += 250
+        geometry = self.compare()["variant_geometry"]
+        for variant, radial, tangential in (("L", "0.7", "0"), ("M", "0", "0"), ("N", "2", "0.025")):
+            with self.subTest(variant=variant):
+                self.assertEqual(audit.Decimal(geometry[variant]["max_radial_mil"]), audit.Decimal(radial))
+                self.assertEqual(audit.Decimal(geometry[variant]["max_tangential_mil"]), audit.Decimal(tangential))
+
+    def test_missing_ep_or_noncanonical_number_rejected_on_each_side(self):
+        for target in ("source template", "schematic", "vendor symbol", "vendor footprint"):
+            for noncanonical in (False, True):
+                with self.subTest(target=target, noncanonical=noncanonical):
+                    report, schematic, cad = deepcopy((self.report, self.schematic, self.cad))
+                    pins = {
+                        "source template": report["pads"],
+                        "schematic": schematic,
+                        "vendor symbol": cad["symbol_pins"],
+                        "vendor footprint": cad["variants"]["M"]["pads"],
+                    }[target]
+                    missing = pins.pop("49")
+                    if noncanonical:
+                        pins["049"] = missing
+                    with self.assertRaises(ValueError):
+                        audit.compare_cad(report, schematic, cad)
+
+    def test_mirrored_or_swapped_geometry_cannot_match_another_variant(self):
+        for mismatch in ("mirror", "swap"):
+            with self.subTest(mismatch=mismatch):
+                cad = deepcopy(self.cad)
+                pads = cad["variants"]["M"]["pads"]
+                if mismatch == "mirror":
+                    for pad in pads.values():
+                        pad["x"] = -pad["x"]
+                else:
+                    pads["6"], pads["31"] = pads["31"], pads["6"]
+                with self.assertRaises(ValueError):
+                    audit.compare_cad(self.report, self.schematic, cad)
+
+    def test_exposed_pad_wrong_size_hole_layer_or_shape_rejected(self):
+        for field, value in (("width", 2000000), ("height", 2200000), ("hole", 1),
+                             ("layer", 2), ("shape_code", 1)):
+            with self.subTest(field=field):
+                cad = deepcopy(self.cad)
+                cad["variants"]["M"]["pads"]["49"][field] = value
+                with self.assertRaises(ValueError):
+                    audit.compare_cad(self.report, self.schematic, cad)
+
+        self.report["pads"]["49"]["shape_mil"]["padType"] = "ELLIPSE"
+        with self.assertRaises(ValueError):
+            self.compare()
+
+
+class CadParserTests(unittest.TestCase):
+    @staticmethod
+    def symbol_frame(number):
+        designator = str(number).encode("ascii")
+        body = b"\x02" + bytes(25) + b"\x01P" + bytes([len(designator)]) + designator + bytes(3)
+        return pack("<I", (1 << 24) | len(body)) + body
+
+    @staticmethod
+    def pad_frame(number):
+        designator = str(number).encode("ascii")
+        geometry = bytearray(110)
+        geometry[0], geometry[49] = 1, 2
+        pack_into("<2i", geometry, 21, 2086614, 2086614)
+        blocks = (bytes([len(designator)]) + designator, b"", b"", b"", geometry, b"")
+        return b"\x02" + b"".join(pack("<I", len(block)) + block for block in blocks)
+
+    def test_wrong_zip_bytes_rejected_before_loading_optional_olefile(self):
+        with patch.dict(sys.modules, {"olefile": None}):
+            with self.assertRaisesRegex(ValueError, "unrecognized Renesas"):
+                cad_source.inspect_cad(bytes(cad_source.CAD_BYTES))
+
+    def test_symbol_parser_refuses_duplicate_and_missing_number(self):
+        first_48 = b"".join(self.symbol_frame(n) for n in range(1, 49))
+        pins = cad_source._symbol_pins(first_48 + self.symbol_frame(49))
+        self.assertEqual(set(pins), set(map(str, range(1, 50))))
+        for last, error in ((b"", "incomplete pin numbers"), (self.symbol_frame(1), "duplicate number")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                cad_source._symbol_pins(first_48 + last)
+
+    def test_land_pattern_parser_refuses_duplicate_and_missing_number(self):
+        name = f"{cad_source.FOOTPRINT}_L"
+        encoded_name = bytes([len(name)]) + name.encode("ascii")
+        first_48 = pack("<I", len(encoded_name)) + encoded_name
+        first_48 += b"".join(self.pad_frame(n) for n in range(1, 49))
+        pads = cad_source._land_pattern(first_48 + self.pad_frame(49), pack("<I", 49), name)
+        self.assertEqual(pads["49"]["width"], 2086614)
+        for last, count, error in ((b"", 48, "incomplete pad numbers"),
+                                   (self.pad_frame(1), 49, "duplicate number")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                cad_source._land_pattern(first_48 + last, pack("<I", count), name)

@@ -3,3 +3,5 @@
 jsonschema==4.26.0
 referencing==0.37.0
 PyMuPDF==2.1
+# Optional CFB reader for the pinned Renesas CAD replay.
+olefile==0.47
