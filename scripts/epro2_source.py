@@ -329,7 +329,7 @@ def valid_browser_field(value, allow_empty=False):
             and len(value.encode('utf-16-le')) <= 256)
 
 
-def inspect_browser_capture(raw):
+def _inspect_browser_capture(raw):
     """Check the supplied bytes and archive members without asserting their origin."""
     from audit_jlceda_archive_body import _documents
 
@@ -391,7 +391,7 @@ def inspect_browser_capture(raw):
               'changed': sum(one[key] != two[key] for key in one.keys() & two.keys())}
     occurrences = [len(docs.get(('SCH_PAGE', page), ())) for docs in (prior, later)]
     state = 'candidate-checked' if not any(deltas.values()) and occurrences == [1, 1] else 'blocked'
-    return {
+    report = {
         'schema_version': 1, 'kind': 'jlceda-browser-archive-netlist-check', 'state': state,
         'capture_sha256': hashlib.sha256(raw).hexdigest(),
         'archive_byte_state': byte_state,
@@ -405,6 +405,50 @@ def inspect_browser_capture(raw):
         'host_authenticated': False, 'common_revision': 'unknown', 'design_wide_coverage': 'unverified',
         'engineering_verified': False,
     }
+    evidence = {
+        'project_uuid': project, 'active_page': page, 'extension_version': receipt['extension_version'],
+        'capture_sha256': report['capture_sha256'], 'enet_sha256': net_stamp['sha256'], 'enet': capture['enet'],
+    }
+    return report, evidence, one
+
+
+def inspect_browser_capture(raw):
+    report, _, _ = _inspect_browser_capture(raw)
+    return report
+
+
+def _read_browser_capture(file):
+    requested = Path(file)
+    if requested.is_symlink():
+        raise ValueError('Input symlink unsupported')
+    path = d_path(requested)
+    if not path.is_file():
+        raise ValueError('Explicit browser capture file required')
+    return path, limited_bytes(path, MAX_BROWSER_CAPTURE)
+
+
+def _unchanged_capture(path, raw):
+    if limited_bytes(path, MAX_BROWSER_CAPTURE) != raw:
+        raise ValueError('Browser capture changed during inspection')
+
+
+def _browser_scope_pipe(files):
+    # The calling CLI captures raw ENET over stdout. Verify the whole matrix
+    # before emitting anything, including inputs inspected first.
+    captures = [_read_browser_capture(file) for file in files]
+    if len({str(path).casefold() for path, _ in captures}) != len(captures):
+        raise ValueError('Distinct browser capture files required')
+    rows = []
+    for _, raw in captures:
+        report, evidence, inventory = _inspect_browser_capture(raw)
+        if report['state'] != 'candidate-checked':
+            raise ValueError('Unstable browser archive or active page')
+        serialized = json.dumps([inventory[path] for path in sorted(inventory)], sort_keys=True,
+                                ensure_ascii=True, separators=(',', ':')).encode('ascii')
+        rows.append(dict(evidence, archive_inventory_sha256=hashlib.sha256(serialized).hexdigest()))
+    for path, raw in captures:
+        _unchanged_capture(path, raw)
+    return rows
 
 
 def main():
@@ -412,23 +456,20 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--input')
     mode.add_argument('--browser-capture')
+    mode.add_argument('--browser-scope-pipe', nargs=3, help=argparse.SUPPRESS)
     parser.add_argument('--output-directory')
     args = parser.parse_args()
     if (args.input is None) != (args.output_directory is None):
         parser.error('--output-directory is required only with --input')
     try:
         d_path(Path.cwd())
+        if args.browser_scope_pipe is not None:
+            print(json.dumps(_browser_scope_pipe(args.browser_scope_pipe), ensure_ascii=False))
+            return 0
         if args.browser_capture is not None:
-            requested = Path(args.browser_capture)
-            if requested.is_symlink():
-                raise ValueError('Input symlink unsupported')
-            path = d_path(requested)
-            if not path.is_file():
-                raise ValueError('Explicit browser capture file required')
-            raw = limited_bytes(path, MAX_BROWSER_CAPTURE)
+            path, raw = _read_browser_capture(args.browser_capture)
             checked = inspect_browser_capture(raw)
-            if limited_bytes(path, MAX_BROWSER_CAPTURE) != raw:
-                raise ValueError('Browser capture changed during inspection')
+            _unchanged_capture(path, raw)
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         result = extract_source(args.input, args.output_directory)

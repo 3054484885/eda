@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-SCOPE-RECEIPTS",
+  "title": "从网页版三页原始回执复算 ENET 范围",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 N1/A1.4 的离线回执核对，基线 e6eb5ae73c19f703bb3fa5febe5c791d99894f71。关闭网页版归档回执到既有范围实验 CLI 的接口缺项。现场浏览器和 A1 准入继续待证。",
+  "work_completed": [
+    "三页范围实验 CLI 增加 schema_version 4，在一次子进程调用中通过既有 Python 归档核对器读取三份完整 .eext 回执。复用原来的控制点分类算法。",
+    "校验捕获工程、活动页、版本、独立路径、原始 ENET 长度与摘要，以及采集前后和三份回执之间的完整归档成员。保留版本 1–3 的入口。",
+    "EDA 子代理按厂商公开 API 形状复现两个扩展采集兼容问题。证据子代理复核 H2 可能关联的排针配件来源，主代理检查公开目录及范围限制。"
+  ],
+  "problems": [
+    "旧 CLI 接受手工分离的 ENET 和桌面启动器回执。网页版 .eext 的同次原件在另一份嵌套 JSON 内，手工拆分会损失原件绑定。",
+    "网页版控制仍报告 Local browser access is unavailable for this chat。现有对话框 API 只承诺显示文字，完整复制还需现场实测。",
+    "0.22.0 扩展仿真显示，旧网表接口返回空串时不会转到新版文件接口。板外原理图或省略父板字段的板外 PCB 会阻止普通板页采样。两项限制已由子代理复现，扩展修复待后续。"
+  ],
+  "solutions": [
+    "仅在三份输入都通过只读核验后，把原始 ENET 通过子进程管道交给现有分类器。最终报告保留范围、摘要和限制，不产生中间网表或归档副本。",
+    "按归档成员路径排序并计算摘要，允许容器重排，拒绝成员变化或活动页面缺失。捕获结束复读原 JSON 确认输入一致。"
+  ],
+  "validation": [
+    "合成同板两页、异板一页回执得到 active-board 和 browser-receipt-byte-match。ZIP 成员顺序不同仍通过。分别拒绝项目不符、活动页错配、重复文件、越级路径、混合扩展版本、跨回执归档差异及同次采样归档变化。",
+    "定向范围 CLI 10 项和 EPRO2 解析 20 项通过。全量 TypeScript 1786 项通过、0 失败、0 跳过。日志 SHA-256 36f7c0ce0acb4571755bf71ab7d913f4f671561190452da05a885ebacacf6df7。",
+    "全量 Python 909 项，906 通过、3 跳过、0 失败。日志 SHA-256 688fc61305772b36c83d121c1194a3e9f63598e409cc54be1da3a4873728e0ec。",
+    "把基线 CLI 从 Git 读入内存，与当前 CLI 分别回放既有三页桌面封存。普通输出 1605 字节，SHA-256 894ca82b2467440f43fc0a2df15c45c2b6284a19544d6fc5af52535f31ef1003；page-census 输出 596325 字节，SHA-256 fbe8e02d4d52ea4db794d57384d19cc92308fc98466f568dfd46231714a2943e。新旧分别逐字节相同。",
+    "D 盘本轮范围集成测试的临时目录数量为 0。原有分发包与公开发行版本复用，没有生成扩展新版本。"
+  ],
+  "remaining_limits": [
+    "本节点没有网页版实机回执。范围结论依赖事前独立记录的对照点，并限于所给三份捕获。保存节点、全设计电气覆盖、宿主身份、原子性和新会话读回均尚未验证。",
+    "[立创商城地奇星发货清单](https://item.szlcsc.com/52775303.html) 将两个 1×20P 直插排针列为配件。商品资料未标 C50981、博穆或针 1；与冻结工程的具体采购件和安装方向仍无法绑定。",
+    "A1 继续 blocked。未操作目标 EDA 工程或重新部署 LIMENGPC。未验证删码 99%、全软件提速 1000 倍或全工作流功能等价。"
+  ],
+  "research_basis": [
+    "E06 受控试验保留输入、项目身份、端点和工件等不同来源，参考 DocEDA 区分文档出处和拓扑。没有模型准确率、论文复现或工程认证结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/enet-scope-experiment.mjs",
+    "adapters/jlceda/test/enet-scope-experiment.test.mjs",
+    "scripts/epro2_source.py",
+    "docs/development/scoped-host-export-replay.md",
+    ".runtime/tmp/m41-browser-scope-v4-typescript.log",
+    ".runtime/tmp/m41-browser-scope-v4-python.log"
+  ],
+  "next_goals": [
+    "按 [官方旧网表接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_netlist.getnetlist.html) 和 [板外文档说明](https://prodocs.lceda.cn/cn/schematic/side-panel-left-page/) 修复两项扩展兼容问题。接到可用浏览器后，采集真实三页回执、保存节点证据和新会话读回。"
+  ]
+}

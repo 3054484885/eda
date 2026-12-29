@@ -45,7 +45,7 @@ test('does not classify a partly pinned project matrix', () => {
   assert.equal(classifyEnetScope(pages,matrix).reason,'invalid-project-identity');
 });
 
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -168,6 +168,91 @@ test('receipt input rejects cross-page, cross-run, cross-inventory and changed c
     assert.match(run().stderr,/missing or repeated pinned isolated project ID/);
   } finally {
     for (const path of cleanup.reverse()) path.endsWith('.json') || /\.(enet|epro2)$/.test(path) ? unlinkSync(path) : rmdirSync(path);
+    rmdirSync(dir);
+  }
+});
+
+test('browser archive receipts feed the same marker classifier without publishing originals', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'browser-scope-'));
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  const input = join(dir, 'manifest.json');
+  const project = 'fixture-project';
+  const manifest = {schema_version:4, project_uuid:project, pages,
+    captures:pages.map(({page}, i) => ({activePage:page,captureFile:`capture-${i}.json`}))};
+  const source = captures([[0,1],[0,1],[2]]).map(c => ({
+    ...JSON.parse(c.enet), projectId:project, notes:'private sentinel 私有',
+  }));
+  const fixture = String.raw`
+import json, sys
+from pathlib import Path
+sys.path.insert(0, "tests")
+from test_epro2_source import archive, browser_capture
+
+request = json.load(sys.stdin)
+def document(page):
+    return b'{"type":"DOCHEAD"}||' + json.dumps({"docType":"SCH_PAGE","uuid":page}).encode() + b'|\n'
+
+documents = b"".join(document(page) for page in request["pages"])
+members = [("project2.json", b'{"title":"fixture"}'), ("design.epru", documents)]
+first = archive(members)
+repacked = archive(members[::-1])
+changed = archive(members + [("other.bin", b"changed")])
+for index, (page, enet) in enumerate(zip(request["pages"], request["source"])):
+    for suffix, before, after, version in (
+        ("", first, repacked, "0.22.0"),
+        ("-different", changed, changed, "0.22.0"),
+        ("-unstable", first, changed, "0.22.0"),
+        ("-older", first, repacked, "0.21.0"),
+    ):
+        capture = browser_capture(before, after, version=version, enet_data=enet)
+        capture["receipt"]["context"].update(project_id=enet["projectId"], page_id=page,
+                                             tab_id=page+"@"+enet["projectId"])
+        Path(sys.argv[1], f"capture-{index}{suffix}.json").write_text(json.dumps(capture), encoding="utf-8")
+`;
+  const run = (args=[]) => spawnSync(process.execPath,
+    [fileURLToPath(new URL('../enet-scope-experiment.mjs',import.meta.url)),input,...args],
+    {encoding:'utf8',windowsHide:true});
+  const accept = value => writeFileSync(input,JSON.stringify(value));
+  try {
+    const generated = spawnSync('python',['-B','-X','utf8','-c',fixture,dir],{cwd:root,encoding:'utf8',windowsHide:true,
+      input:JSON.stringify({pages:pages.map(p => p.page),source})});
+    assert.equal(generated.status,0,generated.stderr);
+    accept(manifest);
+    const success = run();
+    assert.equal(success.status,0,success.stderr);
+    const report = JSON.parse(success.stdout);
+    assert.equal(report.observation,'active-board');
+    assert.equal(report.input_binding,'browser-receipt-byte-match');
+    assert.equal(report.revision_authority,'unknown');
+    assert.equal(report.design_wide_coverage,'unverified');
+    assert.equal(report.host_authenticated,false);
+    assert.equal(report.engineering_verified,false);
+    assert.equal(report.browser_capture_digests.length,3);
+    for (const capture of report.captures) assert.match(capture.source_sha256,/^[0-9a-f]{64}$/);
+    assert.doesNotMatch(success.stdout,/private sentinel|fixture-project|archive_before|components/);
+    assert.equal(run(['--page-census']).status,2);
+
+    for (const [file, error] of [
+      ['capture-2-different.json', /archive inventory changed/],
+      ['capture-2-unstable.json', /capture verification failed/],
+      ['capture-2-older.json', /extension or archive inventory changed/],
+      ['capture-0.json', /Distinct browser capture files/],
+      ['../capture-2.json', /sibling capture files/],
+    ]) {
+      accept({...manifest,captures:[...manifest.captures.slice(0,2),
+        {...manifest.captures[2],captureFile:file}]});
+      const rejected=run();
+      assert.equal(rejected.status,2,rejected.stderr);
+      assert.equal(rejected.stdout,'');
+      assert.match(rejected.stderr,error);
+    }
+    accept({...manifest,project_uuid:'fixture-other'});
+    assert.match(run().stderr,/project or page mismatch/);
+    accept({...manifest,captures:[manifest.captures[1],manifest.captures[0],manifest.captures[2]]
+      .map((capture,i) => ({...capture,activePage:pages[i].page}))});
+    assert.match(run().stderr,/project or page mismatch/);
+  } finally {
+    for (const name of readdirSync(dir)) unlinkSync(join(dir,name));
     rmdirSync(dir);
   }
 });

@@ -1,6 +1,8 @@
 import { openSync, closeSync, fstatSync, readSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { ENET_V2_MAX_BYTES } from './build/enet-v2.js';
 import { classifyEnetScope } from './build/enet-scope-experiment.js';
 import { requireDPath, parseStrictJson } from './build/probe.js';
@@ -79,6 +81,33 @@ function canonical(path) {
   return path;
 }
 
+function browserCaptures(manifest, base) {
+  if (!text(manifest.project_uuid) || !manifest.captures.every(c => c && text(c.activePage) &&
+      typeof c.captureFile === 'string' && /^[a-zA-Z0-9_-]{1,64}\.json(?![\s\S])/.test(c.captureFile)))
+    throw Error('Browser scope requires a pinned project and three sibling capture files');
+  const paths = manifest.captures.map(c => canonical(resolve(base, c.captureFile)));
+  if (new Set(paths.map(path => path.toLowerCase())).size !== paths.length)
+    throw Error('Distinct browser capture files required');
+  const helper = fileURLToPath(new URL('../../scripts/epro2_source.py', import.meta.url));
+  const checked = spawnSync('python', ['-B', '-X', 'utf8', helper, '--browser-scope-pipe', ...paths], {
+    encoding:'utf8', timeout:60000, maxBuffer:8*1024*1024, windowsHide:true,
+  });
+  if (checked.status !== 0) throw Error('Browser archive capture verification failed');
+  const rows = json(checked.stdout);
+  if (!Array.isArray(rows) || rows.length !== paths.length || !rows.every(row => row && text(row.enet) &&
+      text(row.extension_version) && [row.capture_sha256,row.archive_inventory_sha256,row.enet_sha256].every(sha256) &&
+      digest(row.enet) === row.enet_sha256))
+    throw Error('Invalid proof from browser archive checker');
+  if (rows.some((row, index) => row.project_uuid !== manifest.project_uuid ||
+      row.active_page !== manifest.captures[index].activePage))
+    throw Error('Browser capture project or page mismatch');
+  if (new Set(rows.map(row => row.extension_version)).size !== 1 ||
+      new Set(rows.map(row => row.archive_inventory_sha256)).size !== 1)
+    throw Error('Browser capture extension or archive inventory changed');
+  return rows.map(row => ({ activePage:row.active_page, enet:row.enet, expectedProject:row.project_uuid,
+    capture_sha256:row.capture_sha256, inventory_sha256:row.archive_inventory_sha256 }));
+}
+
 async function census(base,manifest,captures,result) {
   if (result.observation === 'unknown') throw Error('Marker controls failed');
   const root=canonical(resolve(base,'project'));
@@ -124,22 +153,30 @@ try {
     inputs.set(file,{bytes,max});
     return bytes;
   };
-  const manifest=json(utf8.decode((detailed?read:readBounded)(path,65536)));
-  if (![1,2,3].includes(manifest?.schema_version) || !Array.isArray(manifest.captures) || manifest.captures.length !== 3)
-    throw new Error('Expected schema_version 1, 2 or 3 and exactly three captures');
-  const bound = manifest.schema_version !== 1;
+  const manifestBytes=(detailed?read:readBounded)(path,65536);
+  const manifest=json(utf8.decode(manifestBytes));
+  if (![1,2,3,4].includes(manifest?.schema_version) || !Array.isArray(manifest.captures) || manifest.captures.length !== 3)
+    throw new Error('Expected schema_version 1, 2, 3 or 4 and exactly three captures');
+  const browser = manifest.schema_version === 4;
+  const bound = manifest.schema_version === 2 || manifest.schema_version === 3;
   if (!bound && Object.hasOwn(manifest, 'project_uuid') && !text(manifest.project_uuid))
     throw new Error('Invalid pinned project identity');
   if (detailed && (manifest.schema_version!==3 || manifest.captures.some(c=>typeof c.receiptFile!=='string'||
       !/^[a-zA-Z0-9_-]{1,64}\/supervisor-result\.json(?![\s\S])/.test(c.receiptFile))))
     throw Error('Page census requires v3 sibling receipt folders');
-  const captures = bound ? receiptCaptures(manifest, dirname(path),detailed?read:readBounded) : manifest.captures.map(c => ({activePage:c.activePage,
-    enet:utf8.decode(readBounded(resolve(dirname(path), c.enetFile), ENET_V2_MAX_BYTES)), expectedProject:manifest.project_uuid}));
+  if (browser) inputs.set(canonical(path),{bytes:manifestBytes,max:65536});
+  const captures = browser ? browserCaptures(manifest, dirname(path)) :
+    bound ? receiptCaptures(manifest, dirname(path),detailed?read:readBounded) :
+    manifest.captures.map(c => ({activePage:c.activePage,
+      enet:utf8.decode(readBounded(resolve(dirname(path), c.enetFile), ENET_V2_MAX_BYTES)), expectedProject:manifest.project_uuid}));
   const result = classifyEnetScope(manifest.pages, captures);
   const page_census=detailed?await census(dirname(path),manifest,captures,result):undefined;
   for (const [file,{bytes,max}] of inputs) if (!readBounded(canonical(file),max).equals(bytes)) throw Error('Input changed');
-  console.log(JSON.stringify({...result, input_binding:bound ? 'receipt-byte-match' : 'caller-input',
+  console.log(JSON.stringify({...result, input_binding:browser ? 'browser-receipt-byte-match' : bound ? 'receipt-byte-match' : 'caller-input',
     ...(detailed&&{page_census}),
+    ...(browser && {archive_inventory_sha256:captures[0].inventory_sha256,
+      browser_capture_digests:captures.map(c => ({active_page:c.activePage,capture_sha256:c.capture_sha256})),
+      host_authenticated:false, design_wide_coverage:'unverified', engineering_verified:false}),
     ...(bound && {receipt_digests:captures.map(c => ({active_page:c.activePage, receipt_sha256:c.receipt_sha256, archive_sha256:c.archive_sha256}))})}, null, 2));
   process.exitCode = result.observation === 'unknown' ? 1 : 0;
 } catch (error) {
