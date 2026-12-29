@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-H2-FOOTPRINT",
+  "title": "网页版 H2 当前封装与器件属性核对",
+  "date": "2026-12-30",
+  "status": "completed",
+  "scope": "基线 7d6f8e065d5819a9cffb1875049aa03e921e7a63。完成公开 RA6E2 网页宿主的 H2 实例显示核对。A1 来源定位门禁继续待取证。",
+  "work_completed": [
+    "在嘉立创 EDA 专业网页版 V4.1.148 的公开 RA6E2 P1.Schematic1，关闭历史视图后用「编辑 → 查找替换」在当前原理图按位号查找 H2。属性面板选中数量显示 1。",
+    "进入「工具 → 封装管理器」，按 H2 位号定位当前封装行。读值后从「取消」退出，观察原理图 H2 保持选中。"
+  ],
+  "problems": [
+    "网页版源码显示片段到第 612 行截断，五个来源实例的直接 Footprint 仍待完整原件核验。封装管理器当前行提供显示名，未看到库或封装 UUID。"
+  ],
+  "solutions": [
+    "把现场显示名、供应商属性、原始 ATTR 定位与冻结模板关系分别保留。封装管理器仅做只读核对，未点击设置为当前封装、编辑或更新。"
+  ],
+  "validation": [
+    "工程 UUID 24867d7866f84e988a2ea8d5c79413c9；活动 SCH_PAGE UUID e6a2528e624140759706b28dea1a71e6。属性面板 H2 唯一 ID 为 gge7，显示 ID 为 $1I7442；网页源的原始图元 ID 为 e7442，保持两个原值。",
+    "网页 H2 属性显示器件 HDR-M_2.54_1x20P、封装 HDR-TH_20P-P2.54-V-M-1、供应商编号 C50981、加入 BOM 为否、转到 PCB 为是。封装管理器 H2 当前封装列与属性面板一致，备注为 HDR-M_2.54_1x20P。",
+    "现场 gge7 与网页源码第 462 行一致。供应商编号和 BOM 状态与冻结样本的实例观察一致。该对照未核验库身份、PCB2 实例或采购批次。"
+  ],
+  "remaining_limits": [
+    "仍缺在线完整源、直接 Footprint 的原始 locator 及其修订、实际安装和两个保存节点的独立绑定。此轮未做 EDA 写入、文件下载、扩展安装或构建，未复测 LIMENGPC。"
+  ],
+  "research_basis": [
+    "E06 按 DocEDA 的来源分层核对原始图元、显示属性和封装模板，保留各自原始标识。本节点未开展模型或工程正确性实验。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-INSTANCE-LOCATORS.json",
+    "docs/progress/2026-12-27-M4.1-N1-ORDER-IDENTITY.json",
+    "docs/progress/2026-12-29-M4.1-N1-SAVED-NODE-DESIGN-RECORDS.json"
+  ],
+  "next_goals": [
+    "取得完整网页源和实际探针回执，核对 H2 生效封装的对象与库 UUID。随后按既定 A1 合同取得保存节点原件及独立修订见证。"
+  ]
+}
