@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-LIMENGPC-022-DELIVERY",
+  "title": "LIMENGPC 扩展 0.22.0 复取、替换与独立复核",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 在线版交付物。通过既有授权连接将 LIMENGPC 的 D 盘独立探针更新到 0.22.0，并运行同版单文件核对器。在线编辑器启用与 A1 宿主取证另行验收。",
+  "work_completed": [
+    "沿用已获准的连接身份及已记录的主机身份，恢复对 LIMENGPC 的连接。第二次新连接独立确认该机器的分发文件版本及摘要。",
+    "按固定 GitHub 提交复取当前扩展和单文件核对器，验证原文件也可从历史提交复取。远端先重算两个新文件摘要并验证核对器，再一次性替换已识别的旧版扩展。",
+    "运行后逐项清除远端临时核对器和环境文件。D 盘原分发路径仅保留一份更新后的探针。"
+  ],
+  "problems": [
+    "前次按默认身份连接时认证未通过。LIMENGPC 当时的扩展文件为曾发布的旧版，不能作为当前 0.22.0 的交付证明。",
+    "浏览器控制连接本轮仍未建立。过程只能核对公开工具文件和离线回执。"
+  ],
+  "solutions": [
+    "使用既有且已绑定该主机的连接，核对远端报告的主机名。仅当现有文件与已验证的历史发布完全相符时，才用当前包替换。",
+    "把已按 GitHub 固定提交核对的当前包和核对器通过已授权会话送到 D 盘。先在专用目录用 Node 运行合成输入，再清理工具临时目录，保留 GitHub 上可复取的历史包。"
+  ],
+  "validation": [
+    "从 GitHub 固定提交 1d94a926be785a25a40f860cc76601b5b1178fe6 读回扩展 28392 字节，SHA-256 b1de03bcfff7f82f6daef32e0a07993aa6a2f2f9475e0aef35f265d8c22fccdd；核对器 98439 字节，SHA-256 0f2a949c24687a5048a4bb715133a766fcac304ebdb17d527315a2f7af4f0fca。LIMENGPC 重算一致。",
+    "旧文件为 25853 字节，SHA-256 d4b2729266c074ad4c7ffd926230180054a148fd52c7231f7a3973b88933581a，和 GitHub 固定提交 f167f8795a912592ae9cbcae3bc98be60ffae072 复取结果一致。",
+    "在 LIMENGPC 的 Node v24.11.0 上，0.22.0 合成回执得到 candidate-checked、pin_instances=1、engineering_verified=false、退出 0。重复 JSON 键输入被拒绝，退出 1，标准输出为空。",
+    "新的连接重读 D:/eda-online-context-probe.eext 内的 extension.json，确认版本 0.22.0，整包 SHA-256 与发布一致。本轮专用临时目录数量为 0。"
+  ],
+  "remaining_limits": [
+    "本次远端部署只是分发文件替换和离线核对。未在 LIMENGPC 中导入或启用编辑器扩展，未产生真实在线 API 回执、保存节点或新会话回读。",
+    "未变更私有 EDA 工程。A1 的同修订、设计范围电气覆盖和物理映射尚未闭合，未验证减码、整体提速或全功能等价。"
+  ],
+  "research_basis": [
+    "此处验证 E06 的工具复取、固定输入和失败关闭，不将合成回执作为现场或工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs",
+    "docs/progress/2026-12-28-M4.1-LIMENGPC-PORTABLE-REPLAY.json",
+    "adapters/jlceda/eext-online-probe/README.md"
+  ],
+  "next_goals": [
+    "通过可用的浏览器连接在隔离工程中导入定版探针，核对实际启用、原理图和 PCB 回执，并在新会话重复读取。"
+  ]
+}
