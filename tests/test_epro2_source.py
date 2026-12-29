@@ -521,6 +521,30 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
         self.assertIs(result['node_b']['archive_member_inventory_equal'], False)
         self.assertIs(result['node_b']['pcb_payloads_equal'], False)
 
+    def test_history_and_tombstones_do_not_establish_design_difference(self):
+        original = PAGE + self.WIRE + self.PCB + self.TRACE
+        tombstone = b'{"type":"ATTR","id":"removed"}|||\n'
+        for extra, blocker in (
+            (b'{"type":"EDIT_HEAD","id":"history"}||{"ticket":10}|\n', 'unsupported-selected-design-records'),
+            (b'{"type":"DELETE_DOC","id":"delete"}||{"isDelete":true}|\n', 'unsupported-selected-design-records'),
+            (tombstone, 'no-selected-live-design-payload-difference'),
+            (self.TRACE.replace(b'||{"layerId":1}|', b'|||'), 'unsupported-selected-design-records'),
+            (b'{"type":"LINE","id":"new"}||null|\n', 'unsupported-selected-design-records'),
+            (b'{"type":"LINE","id":"new"}||[]|\n', 'unsupported-selected-design-records'),
+        ):
+            with self.subTest(extra=extra):
+                node_b = archive(source=original + extra)
+                self.write_captures(self.node_a, self.node_a, node_b, node_b)
+                result = self.check_control()
+                self.assertEqual(result['state'], 'blocked')
+                self.assertIn(blocker, result['blockers'])
+                self.assertIs(result['between_nodes']['pcb_payloads_equal'], False)
+
+        node_a = archive(source=original + tombstone)
+        node_b = archive(source=original.replace(self.TRACE, self.TRACE.replace(b'1}', b'2}')) + tombstone)
+        self.write_captures(node_a, node_a, node_b, node_b)
+        self.assertEqual(self.check_control()['state'], 'candidate-checked')
+
     def test_all_captures_require_bound_ids_valid_stamps_and_one_pcb(self):
         for identities in ({'project': 'wrong-project'}, {'page': 'wrong-page'}, {'pcb': 'wrong-pcb'}):
             with self.subTest(identities=identities), self.assertRaises(ValueError):

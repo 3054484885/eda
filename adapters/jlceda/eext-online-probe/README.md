@@ -46,7 +46,7 @@ CLI 在内存中校验两份归档及 ENET 的原始长度和摘要，检查 ZIP
 python scripts/epro2_source.py --browser-saved-node-control D:/private/a-first.json D:/private/a-reopen.json D:/private/b-first.json D:/private/b-reopen.json --expected-project project-id --expected-page schematic-page-id --expected-pcb pcb-id
 ```
 
-报告逐份列出归档成员清单摘要、所选原理图和 PCB 有序正文载荷摘要及 ENET 原始摘要。两次同节点采样须有相同的归档成员和 ENET 字节，允许 ZIP 包装不同。两个节点间须在所选原理图或 PCB 发现正文载荷差异，工程元数据、DOCHEAD、记录外壳、ZIP 包装和 ENET 单独变化不计入此项。按 `node_a`、`node_b`、`between_nodes` 复核，再回到事先记录的差异。退出码 0 为内容对照候选，3 为对照受阻，1 为原件或身份校验失败。
+报告逐份列出归档成员清单摘要、所选原理图和 PCB 有序正文载荷摘要及 ENET 原始摘要。两次同节点采样须有相同的归档成员和 ENET 字节，允许 ZIP 包装不同。两个节点间须在所选原理图或 PCB 发现有对象载荷的设计记录差异。工程元数据、DOCHEAD、记录外壳、ZIP 包装或 ENET 单独变化均不计入；仅空载荷删除记录有差异时报告 `no-selected-live-design-payload-difference`。所选文档有历史控制、无法解释的记录外壳、非对象的非空载荷或缺失和重复图元 ID 时报告 `unsupported-selected-design-records`。按 `node_a`、`node_b`、`between_nodes` 复核，再回到事先记录的差异。退出码 0 为内容对照候选，3 为对照受阻，1 为原件或身份校验失败。
 
 相同原文会标记 `capture_bytes_equal`，四个文件名也不能证明四次独立操作。PCB 这里只核对归档中指定 UUID 的正文，活动 PCB 网表、焊盘及 IPC 须分别采样。报告保持 `revision_authority=unknown` 与 `fresh_readback=not-verified`，原件只读，不会生成归档副本。保存节点与完整工件的绑定继续走[独立核验接口](../../../docs/eda/m41-source-closure-input-v1.md#核对修订覆盖的文件)。
 

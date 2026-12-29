@@ -469,11 +469,26 @@ def _browser_scope_pipe(files):
 
 def _browser_saved_node_control(files, expected_project, expected_page, expected_pcb):
     """Compare four supplied observations; positions do not authenticate saved nodes."""
-    from audit_jlceda_archive_body import _documents, _payload_rows
+    from audit_jlceda_archive_body import TOMBSTONE, _documents, _payload_rows
+    from compare_jlceda_archive_records import record_key, unsupported_shell
 
-    def payload_digest(document):
-        data = json.dumps(_payload_rows(document), ensure_ascii=True, separators=(',', ':')).encode('ascii')
+    def payload_digest(rows):
+        data = json.dumps(rows, ensure_ascii=True, separators=(',', ':')).encode('ascii')
         return hashlib.sha256(data).hexdigest()
+
+    def document_payloads(document):
+        body = _payload_rows(document)
+        live_body = [row for row in body if row[1] != '']
+        body_digest = payload_digest(body)
+        record_ids = set()
+        for _, shell, payload in document[1:]:
+            record_id, issue = record_key({'shell': shell})
+            if (issue or record_id in record_ids or unsupported_shell(shell)
+                    or (payload is not TOMBSTONE and not isinstance(payload, dict))):
+                return body_digest, None
+            record_ids.add(record_id)
+        live_digest = body_digest if len(live_body) == len(body) else payload_digest(live_body)
+        return body_digest, live_digest
 
     if len(files) != 4 or not all(map(valid_browser_id, (expected_project, expected_page, expected_pcb))):
         raise ValueError('Four captures and explicit expected project, schematic and PCB IDs required')
@@ -483,7 +498,7 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
 
     inspect_archive = lru_cache(maxsize=2)(inspect_bytes)
     parse_documents = lru_cache(maxsize=1)(_documents)
-    rows = []
+    rows, live_payloads = [], []
     for _, raw in captures:
         report, evidence, inventory, documents = _inspect_browser_capture(
             raw, inspect_archive=inspect_archive, parse_documents=parse_documents)
@@ -501,14 +516,17 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
         if len(schematic) != 1 or len(pcb) != 1 or set(expected_occurrences.values()) != {1}:
             raise ValueError('Expected schematic and PCB must each occur once in the browser archive')
 
+        schematic_digest, schematic_live = document_payloads(schematic[0])
+        pcb_digest, pcb_live = document_payloads(pcb[0])
+        live_payloads.append((schematic_live, pcb_live))
         rows.append({
             'extension_version': evidence['extension_version'],
             'capture_sha256': report['capture_sha256'], 'archive_before': report['archive_before'],
             'archive_after': report['archive_after'], 'inventory': inventory,
             'archive_inventory_sha256': _archive_inventory_digest(inventory),
             'enet_sha256': evidence['enet_sha256'], 'enet_api': report['schematic_netlist']['api'],
-            'schematic_payload_sha256': payload_digest(schematic[0]),
-            'pcb_payload_sha256': payload_digest(pcb[0]),
+            'schematic_payload_sha256': schematic_digest,
+            'pcb_payload_sha256': pcb_digest,
         })
 
     for path, raw in captures:
@@ -532,8 +550,12 @@ def _browser_saved_node_control(files, expected_project, expected_page, expected
             blockers.append(f'node-{label}-repeat-mismatch')
     if not between['enet_api_equal']:
         blockers.append('inconsistent-enet-api')
+    if any(None in pair for pair in live_payloads):
+        blockers.append('unsupported-selected-design-records')
     if between['schematic_payloads_equal'] and between['pcb_payloads_equal']:
         blockers.append('no-selected-design-payload-difference')
+    elif live_payloads[0] == live_payloads[2] and None not in live_payloads[0]:
+        blockers.append('no-selected-live-design-payload-difference')
     return {
         'schema_version': 1, 'kind': 'jlceda-browser-saved-node-control',
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
