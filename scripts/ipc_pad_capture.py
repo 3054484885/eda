@@ -119,6 +119,17 @@ def compare_ipc_pads(pads, ipc):
             'relative_positions': _relative_positions(pairs, ipc['units'])}
 
 
+def _comparison_blockers(comparison, *exports):
+    blockers = [label for key, label in (('has_non_primary_images', 'non-primary-ipc-image'),
+                                         ('has_multiple_images', 'multiple-ipc-images'))
+                if any(export['coverage'][key] for export in exports)]
+    blockers.extend(key for key in ('pcb_only_keys', 'ipc_only_keys', 'duplicate_pcb_keys',
+                                    'duplicate_ipc_keys', 'conflicting_named_nets') if comparison[key])
+    if comparison['relative_positions']['state'] != 'relative-position-candidate':
+        blockers.append(comparison['relative_positions']['state'])
+    return blockers
+
+
 def inspect_ipc_pad_capture(raw):
     if not 1 <= len(raw) <= MAX_BROWSER_CAPTURE:
         raise ValueError('IPC capture byte budget exceeded')
@@ -166,17 +177,7 @@ def inspect_ipc_pad_capture(raw):
     after = before if byte_state == 'same-bytes' else parse_ipc356(b)
     same_body = before['body_sha256'] == after['body_sha256']
     comparison = compare_ipc_pads(pads, before)
-    blockers = []
-    if not same_body:
-        blockers.append('ipc-noncomment-records-changed')
-    if before['coverage']['has_non_primary_images'] or after['coverage']['has_non_primary_images']:
-        blockers.append('non-primary-ipc-image')
-    if before['coverage']['has_multiple_images'] or after['coverage']['has_multiple_images']:
-        blockers.append('multiple-ipc-images')
-    blockers.extend(key for key in ('pcb_only_keys', 'ipc_only_keys', 'duplicate_pcb_keys', 'duplicate_ipc_keys',
-                                    'conflicting_named_nets') if comparison[key])
-    if comparison['relative_positions']['state'] != 'relative-position-candidate':
-        blockers.append(comparison['relative_positions']['state'])
+    blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
     return {
         'schema_version': 1, 'kind': 'jlceda-ipc-pad-capture-check',
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
@@ -190,20 +191,118 @@ def inspect_ipc_pad_capture(raw):
     }
 
 
+def _typed_pad_rows(raw, project, pcb):
+    packet = strict_metadata_json(raw)
+    if (not isinstance(packet, dict) or packet.get('type') != 'response' or packet.get('version') != 'v1'
+            or packet.get('ok') is not True or packet.get('mutationContextAvailable') is not True
+            or type(packet.get('seqAbandoned')) is not int or packet['seqAbandoned'] != 0):
+        raise ValueError('Expected a complete v1 typed PCB response')
+    tab = None
+    for name in ('context', 'mutationContext'):
+        context = packet.get(name)
+        identity = (project, pcb, 'pcb')
+        if (not isinstance(context, dict)
+                or tuple(context.get(k) for k in ('projectUuid', 'documentUuid', 'documentType')) != identity):
+            raise ValueError('Typed pad project or PCB identity mismatch')
+        observed_tab = context.get('tabId')
+        if not (_id(observed_tab) or observed_tab == pcb + '@' + project) or (tab and tab != observed_tab):
+            raise ValueError('Typed pad tab identity mismatch')
+        tab = observed_tab
+
+    result = packet.get('result')
+    if not isinstance(result, dict) or result.get('partial') is not False or result.get('incomplete') is not False:
+        raise ValueError('Incomplete typed PCB pad response')
+    components = result.get('components')
+    if (not isinstance(components, list) or not 1 <= len(components) <= MAX_PAD_ROWS
+            or type(result.get('count')) is not int or result['count'] != len(components)):
+        raise ValueError('Invalid typed PCB component count')
+    rows, seen = [], set()
+    for component_index, component in enumerate(components, 1):
+        if not isinstance(component, dict):
+            raise ValueError('Invalid typed PCB component')
+        component_id, designator, pads = (component.get(k) for k in ('primitiveId', 'designator', 'pads'))
+        if (not _field(component_id) or not _field(designator) or component_id in seen
+                or not isinstance(pads, list) or len(rows) + len(pads) > MAX_PAD_ROWS):
+            raise ValueError('Invalid typed PCB component or pad identity')
+        availability, failures, errors = (component.get(key, default) for key, default in (
+            ('availability', {}), ('padFailures', []), ('captureErrors', {}),
+        ))
+        if (not isinstance(availability, dict) or availability.get('pads', 'available') != 'available'
+                or failures != [] or not isinstance(errors, dict) or 'pads' in errors):
+            raise ValueError('Incomplete typed PCB component pad capture')
+        seen.add(component_id)
+        fields = {'primitiveId', 'padNumber', 'net', 'x', 'y'}
+        for pad_index, pad in enumerate(pads, 1):
+            if not isinstance(pad, dict) or not fields <= pad.keys() or not _field(pad['primitiveId']):
+                raise ValueError('Invalid typed PCB pad fields')
+            rows.append((dict(component_id=component_id, primitive_id=pad['primitiveId'], designator=designator,
+                              number=pad['padNumber'], net=pad['net'], x=pad['x'], y=pad['y']),
+                         dict(component_index=component_index, pad_index=pad_index)))
+    coverage = result.get('coverage')
+    counts = coverage.get('pads') if isinstance(coverage, dict) else None
+    expected = dict(available=len(components), failed=0, geometryAvailable=len(rows), geometryUnavailable=0,
+                    notRequested=0, observed=len(rows), requested=True, serialized=len(rows), unavailable=0)
+    if not isinstance(counts, dict) or any(type(counts.get(key)) is not type(value) or counts[key] != value
+                                           for key, value in expected.items()):
+        raise ValueError('Typed PCB pad coverage mismatch')
+    rows.sort(key=lambda item: (item[0]['component_id'].encode('utf-16-be'), item[0]['primitive_id'].encode('utf-16-be')))
+    return rows, len(components)
+
+
+def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
+    from compare_jlceda_archive_records import read, safe_path
+
+    ipc_file, pads_file = safe_path(ipc_path), safe_path(pads_path)
+    ipc_raw, pads_raw = read(ipc_file, MAX_IPC_BYTES), read(pads_file, MAX_BROWSER_CAPTURE)
+    ipc = parse_ipc356(ipc_raw)
+    pad_rows, components = _typed_pad_rows(pads_raw, project, pcb)
+    comparison = compare_ipc_pads([row for row, _ in pad_rows], ipc)
+    locations = {index for samples in comparison['address_samples'].values()
+                 for sample in samples for index in sample.get('pad_rows', ())}
+    locations.update(sample['pad_row'] for sample in comparison['net_conflict_samples'])
+    blockers = _comparison_blockers(comparison, ipc)
+    if read(ipc_file, MAX_IPC_BYTES) != ipc_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
+        raise ValueError('Native IPC or pad input changed during inspection')
+    return {
+        'schema_version': 1, 'kind': 'jlceda-native-ipc-pad-check', 'input_binding': 'caller-supplied-files',
+        'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
+        'ipc': dict(bytes=len(ipc_raw), sha256=sha256(ipc_raw).hexdigest(), body_sha256=ipc['body_sha256']),
+        'typed_pads': dict(bytes=len(pads_raw), sha256=sha256(pads_raw).hexdigest(),
+                           components=components, count=len(pad_rows), position_unit='mil'),
+        'ipc_coverage': ipc['coverage'], 'ipc_net_aliases_declared': ipc['has_net_aliases'], 'comparison': comparison,
+        'typed_pad_locators': [dict(pad_row=index, **pad_rows[index - 1][1]) for index in sorted(locations)],
+        'ipc_document_binding': 'unverified', 'host_authenticated': False, 'common_revision': 'unknown',
+        'design_wide_coverage': 'unverified', 'physical_mapping': 'not-verified', 'engineering_verified': False,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', required=True, help='Private JSON captured on D:')
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--input', help='Private extension capture JSON')
+    mode.add_argument('--ipc', help='Original IPC-D-356A file')
+    parser.add_argument('--typed-pads', help='Original EasyEDA Agent v1 PCB pad response')
+    parser.add_argument('--expected-project')
+    parser.add_argument('--expected-pcb')
     args = parser.parse_args()
+    extras = (args.typed_pads, args.expected_project, args.expected_pcb)
+    if args.ipc is not None and (not extras[0] or not all(map(_id, extras[1:]))):
+        parser.error('--ipc requires --typed-pads, --expected-project and --expected-pcb')
+    if args.input is not None and any(value is not None for value in extras):
+        parser.error('Typed pad and expected identity arguments require --ipc')
     try:
         d_path(Path.cwd())
-        requested = Path(args.input)
-        path = d_path(requested)
-        if requested.is_symlink() or not path.is_file():
-            raise ValueError('Explicit regular capture file required')
-        raw = limited_bytes(path, MAX_BROWSER_CAPTURE)
-        checked = inspect_ipc_pad_capture(raw)
-        if limited_bytes(path, MAX_BROWSER_CAPTURE) != raw:
-            raise ValueError('IPC capture changed during inspection')
+        if args.ipc is not None:
+            checked = _inspect_native_ipc_pads(args.ipc, *extras)
+        else:
+            requested = Path(args.input)
+            path = d_path(requested)
+            if requested.is_symlink() or not path.is_file():
+                raise ValueError('Explicit regular capture file required')
+            raw = limited_bytes(path, MAX_BROWSER_CAPTURE)
+            checked = inspect_ipc_pad_capture(raw)
+            if limited_bytes(path, MAX_BROWSER_CAPTURE) != raw:
+                raise ValueError('IPC capture changed during inspection')
         print(json.dumps(checked))
         return 0 if checked['state'] == 'candidate-checked' else 3
     except (OSError, ValueError, RuntimeError) as exc:

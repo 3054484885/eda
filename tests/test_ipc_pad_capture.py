@@ -166,5 +166,111 @@ class IpcPadCaptureTests(unittest.TestCase):
             self.assertEqual(list(path.parent.iterdir()), [path])
 
 
+class NativeIpcPadCaptureTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.ipc = _ipc().replace(b'389BOARD_EDGE\n', b'').replace(b'\n', b'\r\n')
+        self.context = dict(documentType='pcb', documentUuid='board', pageVisibility='visible',
+                            projectName='private-project-title', projectUuid='cloud', tabId='board@cloud')
+        self.pads = [dict(primitiveId=f'c1p{i}', padNumber=str(i), net=net, x=x, y=y)
+                     for i, (net, x, y) in enumerate([('SIG', 0, 0), ('GND', 10, 0), ('', 0, 10)], 1)]
+
+    def typed(self):
+        return dict(version='v1', type='response', ok=True, id='sample-1', windowId='window-1', seq=1,
+                    seqAbandoned=0, mutationContextAvailable=True, context=dict(self.context),
+                    mutationContext=dict(self.context), result=dict(count=1, partial=False, incomplete=False,
+                        coverage=dict(pads=dict(available=1, failed=0, geometryAvailable=len(self.pads),
+                                                geometryUnavailable=0, notRequested=0, observed=len(self.pads),
+                                                requested=True, serialized=len(self.pads), unavailable=0)),
+                        components=[dict(primitiveId='c1', designator='U1', padFailures=[], pads=self.pads)]))
+
+    def check_pair(self, typed_raw, ipc_raw=None):
+        ipc_path, typed_path = self.root/'native.ipc', self.root/'typed.json'
+        if ipc_raw is None:
+            ipc_raw = self.ipc
+        ipc_path.write_bytes(ipc_raw)
+        typed_path.write_bytes(typed_raw)
+        command = [sys.executable, str(ROOT/'scripts/ipc_pad_capture.py'), '--ipc', str(ipc_path),
+                   '--typed-pads', str(typed_path), '--expected-project', 'cloud', '--expected-pcb', 'board']
+        result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual(ipc_path.read_bytes(), ipc_raw)
+        self.assertEqual(typed_path.read_bytes(), typed_raw)
+        self.assertCountEqual(self.root.iterdir(), (ipc_path, typed_path))
+        return result
+
+    def test_native_cli_preserves_two_originals_and_reports_candidate(self):
+        typed_raw = json.dumps(self.typed()).encode()
+        result = self.check_pair(typed_raw)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        report = json.loads(result.stdout)
+        self.assertEqual(report['kind'], 'jlceda-native-ipc-pad-check')
+        self.assertEqual(report['input_binding'], 'caller-supplied-files')
+        self.assertEqual(report['ipc_document_binding'], 'unverified')
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['common_revision'], 'unknown')
+        self.assertEqual(report['physical_mapping'], 'not-verified')
+        self.assertIs(report['engineering_verified'], False)
+        for key, raw in (('ipc', self.ipc), ('typed_pads', typed_raw)):
+            self.assertEqual(report[key]['bytes'], len(raw))
+            self.assertEqual(report[key]['sha256'], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(report['comparison']['unique_pairs'], 3)
+        self.assertEqual(report['comparison']['equal_named_nets'], 2)
+        self.assertEqual(report['comparison']['unresolved_nets'], 1)
+        self.assertEqual(report['comparison']['relative_positions']['matching_orientations'], [{'x_sign': 1, 'y_sign': -1}])
+        for key in ('ipc_before', 'ipc_after', 'ipc_byte_state', 'capture_sha256'):
+            self.assertNotIn(key, report)
+        for raw_field in ('private-project-title', 'SIG', 'GND', 'c1p1', 'U1'):
+            self.assertNotIn(raw_field, result.stdout)
+
+    def test_native_cli_preserves_duplicate_pad_address_as_blocker(self):
+        self.pads.insert(0, dict(self.pads[0], primitiveId='c1p4', x=2))
+        result = self.check_pair(json.dumps(self.typed()).encode())
+        self.assertEqual(result.returncode, 3, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['state'], 'blocked')
+        self.assertIn('duplicate_pcb_keys', report['blockers'])
+        self.assertEqual(report['comparison']['duplicate_pcb_keys'], 1)
+        self.assertEqual(report['comparison']['unique_pairs'], 2)
+        self.assertEqual(report['comparison']['address_samples']['duplicate_pcb_keys'], [
+            {'pad_rows': [1, 4], 'occurrences': 2},
+        ])
+        self.assertEqual(report['typed_pad_locators'], [
+            {'pad_row': 1, 'component_index': 1, 'pad_index': 2},
+            {'pad_row': 4, 'component_index': 1, 'pad_index': 1},
+        ])
+
+    def test_native_cli_rejects_wrong_scope_and_incomplete_originals(self):
+        mutations = {
+            'project': lambda x: x['context'].update(projectUuid='other'),
+            'pcb': lambda x: x['mutationContext'].update(documentUuid='other'),
+            'tab': lambda x: x['mutationContext'].update(tabId='other'),
+            'doc_type': lambda x: x['context'].update(documentType='schematic'),
+            'result_count': lambda x: x['result'].update(count=2),
+            'partial_result': lambda x: x['result'].update(partial=True),
+            'incomplete_result': lambda x: x['result'].update(incomplete=True),
+            'truncated_pads': lambda x: x['result']['components'][0].update(pads=self.pads[:2]),
+            'count_type': lambda x: x['result']['coverage']['pads'].update(available=True),
+            'unavailable_component_pads': lambda x: x['result']['components'][0].update(availability={'pads': 'unavailable'}),
+            'component_pad_failure': lambda x: x['result']['components'][0].update(padFailures=[{'index': 0}]),
+            'component_capture_error': lambda x: x['result']['components'][0].update(captureErrors={'pads': 'failed'}),
+        }
+        for label, mutate in mutations.items():
+            with self.subTest(label=label):
+                typed = self.typed()
+                mutate(typed)
+                result = self.check_pair(json.dumps(typed).encode())
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('error', json.loads(result.stderr))
+
+        typed = json.dumps(self.typed()).encode()
+        for malformed, ipc in ((typed[:-1], self.ipc), (typed, self.ipc.removesuffix(b'999\r\n'))):
+            result = self.check_pair(malformed, ipc)
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertEqual(result.stdout, '')
+            self.assertIn('error', json.loads(result.stderr))
+
+
 if __name__ == '__main__':
     unittest.main()

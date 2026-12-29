@@ -92,6 +92,17 @@ python scripts/ipc_pad_capture.py --input D:/private/ipc-pad-capture.json
 - 按大小写敏感的「位号、焊盘号」逐对核对。仅单边存在、重复编号、具名网冲突分别报告；未知、空值与 IPC `N/C` 保留未解析。过孔及不带完整位号和焊盘号的记录不参加器件配对。位号别名需要另有来源证据。`ipc_net_aliases_declared=true` 表示第一份 IPC 有网名别名声明，本轮所有配对网名保留未解析。
 - 坐标使用画布 mil 值，在至少三个不共线的唯一配对上检查四种轴符号和统一平移，每轴容许一个 IPC 量化单位。只有唯一拟合才给相对坐标候选。报告保留 `physical_mapping=not-verified`、`common_revision=unknown`、`design_wide_coverage=unverified`。正式物理脚焊盘确认仍需独立封装和保存修订证据。
 
+### 核对独立导出的 IPC 和 typed 焊盘
+
+在同一获准 PCB 页面保留原生 IPC-D-356A 文件和 EasyEDA Agent `pcb list --include-pads --window <window-id>` 的原始 v1 JSON。先通过只读上下文确认工程和 PCB。两份文件保存到 D 盘，再执行：
+
+```powershell
+. ./scripts/project-env.ps1
+python scripts/ipc_pad_capture.py --ipc D:/private/board.ipc --typed-pads D:/private/board-pads.json --expected-project project-id --expected-pcb pcb-id
+```
+
+报告核对 typed 回执中的项目、PCB、标签、完整性和采样计数，并保留两份原件的 SHA-256。`typed_pad_locators` 将诊断中的 `pad_row` 映射回原始 `components`、`pads` 数组的 1 起始位置，`ipc_lines` 指向原始 IPC。重复装配地址会阻断唯一配对。退出码 0 为候选，3 为对照受阻，1 为输入拒绝。此入口分别读取两份原件，报告 `ipc_document_binding=unverified`、`common_revision=unknown`。 [IPC-D-356A 原生导出](https://prodocs.lceda.cn/cn/pcb/export-ipcd356a/)
+
 ### 按需复取与公开样板回放
 
 只采样时，从 GitHub 取一个已核对的 `.eext` 即可。仅复算已有私有回执时，从同一提交取以下标准库脚本，保留 `scripts/` 层级，按上例加载环境。分发的 `eda-online-check.mjs` 用于 ENET 等其他菜单。
