@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-B-INVENTORY-LOCATOR-GATE",
+  "title": "离线依赖核对拒绝失败清单和错文档定位",
+  "date": "2026-12-29",
+  "status": "completed",
+  "scope": "M4.1 N4/B 允许的离线合同验证。基线 e884cc1c5e6fbdc9d9be5cee59a8a1ee1c0741ec。所有新增输入均为合成候选。A1 与 B 的现场准入仍待完成。",
+  "work_completed": [
+    "为目标依赖独立核对解析、枚举和截断状态。目标候选看似唯一时，如果没有成功且未截断的清单依据，就保留候选和证据并返回 unknown。",
+    "器件、符号、封装的精确目标须有可回读的目标文档编号和文档类型。明确不符记 conflict，字段未报告或无效记 unknown。引脚等子对象仍允许定位到所属文档。",
+    "验证子代理增加三个回归用例，在旧构建复现漏判后交主代理重建。更新 M4.1-B 的依赖合同说明。"
+  ],
+  "problems": [
+    "旧编译器可将来自失败解析、失败枚举或截断清单的单条候选标记为 resolved，即使其证据不够支持解析成功。",
+    "单个文档目标的定位指向其他文档或类型时，旧编译器仍会使用候选自己的身份字段标记 resolved。后续代理据此取回原文会读到不同对象。"
+  ],
+  "solutions": [
+    "复用现有目标命名空间、快照、修订及根摘要检查，只有通过既有冲突、缺绑定和歧义判断的单个候选才进入新增检查。证据和候选排序保持，未新增输出字段。",
+    "用当前清单是否成功、是否明确未截断及枚举状态判断解析资格。成功的部分枚举可对给出的精确对象产生候选解析。关于对象不存在的结论仍须完整枚举。",
+    "只对 DEVICE、SYMBOL、FOOTPRINT 校验定位即目标文档的语义，避免将引脚编号与其所属符号文档编号混用。"
+  ],
+  "validation": [
+    "旧构建运行 18 项定向回归，16 通过、2 项按预期失败。第一项复现失败清单仍 resolved，第二项复现 DEVICE locator 指向其他文档仍 resolved。有效 PIN 保留定位到所属 SYMBOL 的语义。",
+    "新构建的依赖观察、来源库依赖适配、模块库闭包三组定向回归共 53 项，均通过。",
+    "以 Node 和现有 TypeScript 编译器在内存对照基线。8 种正常、歧义、失败关闭和未支持状态的结果全部逐字节一致，合并为 15873 字节，SHA-256 2713d40790b7c8409c32f651a4056da63339e67bba1d2ee1716d8894deec8464。另 8 条已验证漏判的输入从 resolved 改为 unknown 或 conflict，全部保留原候选和证据，target 均为 null。",
+    "TypeScript 构建及全量测试 1799 项全部通过，用时 239.133 秒，SHA-256 6d1c42acb3522dd805a7f4e803b7e38d36f0c6bed91616288d5dbf623508f460。",
+    "Python 全量 917 项，914 项通过、3 项跳过、0 失败，用时 437.443 秒，SHA-256 66eaa27700aa75a7a5acac6d777c416503a278999c2088ead75e19a44d9ddb54。删除本次 npm 的两份调试日志，保留本机 D 盘两份全量测试日志。"
+  ],
+  "remaining_limits": [
+    "此检查核对离线输入的声明是否充分和自洽，实际目标库身份、新鲜度、完全覆盖、内容等价、物理映射与 EDA 保存后回读仍待独立证据。未访问目标库、启动 EDA 或更新扩展。",
+    "LIMENGPC 未接收新副本。本节点未测量减码 99%、整机加速 1000 倍或全功能等价。"
+  ],
+  "research_basis": [
+    "E06 区分输入原件、独立定位、结构身份和验证声明，对照失败条件。DocEDA 分层用于保持精确来源和对象身份，未复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2026-12-29-M4.1-B-OFFLINE-REVISION-CONSISTENCY.json",
+    ".runtime/tmp/m41-b-inventory-locator-ts.log",
+    ".runtime/tmp/m41-b-inventory-locator-python.log"
+  ],
+  "next_goals": [
+    "按 N1 在真实网页版采集两个已存在保存节点及各自重开原件。A1 放行后再读取实际目标库，以真实清单和定位检查依赖，LIMENGPC 按需从 GitHub 取用脚本和阶段记录。"
+  ]
+}

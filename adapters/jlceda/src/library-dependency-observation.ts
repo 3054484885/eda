@@ -242,8 +242,28 @@ export function compileLibraryDependencyObservation(
       state = 'ambiguous';
       reason = 'More than one target candidate matches the reference.';
     } else if (matchingReferences.length === 1) {
-      state = 'resolved';
-      reason = 'One target candidate matches within the declared target namespace.';
+      const candidate = matchingReferences[0]!;
+      const documentKind = ['DEVICE', 'SYMBOL', 'FOOTPRINT'].includes(candidate.dependency_kind);
+      const locator = isObject(candidate.target_locator) ? candidate.target_locator : undefined;
+      const locatedId = locator?.document_id;
+      const locatedType = locator?.document_type;
+      const coverage = input.coverage;
+      if (documentKind &&
+          ((nonEmptyString(locatedId) && locatedId !== candidate.target_identity.id) ||
+           (nonEmptyString(locatedType) && locatedType !== candidate.target_identity.kind))) {
+        state = 'conflict';
+        reason = 'The target document locator conflicts with its declared identity or kind.';
+      } else if (documentKind && (!nonEmptyString(locatedId) || !nonEmptyString(locatedType))) {
+        state = 'unknown';
+        reason = 'A complete target document locator was not supplied.';
+      } else if (coverage.parser_status !== 'success' || coverage.truncated !== false ||
+          (coverage.enumeration_status !== 'complete' && coverage.enumeration_status !== 'partial')) {
+        state = 'unknown';
+        reason = 'A matching row was observed without successful, untruncated target inventory coverage.';
+      } else {
+        state = 'resolved';
+        reason = 'One target candidate matches within the declared target namespace.';
+      }
     } else if (mode === 'target_id' && inventoryIsCompleteFor(input)) {
       state = 'absent';
       reason = 'The exact target ID was not found in a complete, successful inventory covering this dependency kind.';

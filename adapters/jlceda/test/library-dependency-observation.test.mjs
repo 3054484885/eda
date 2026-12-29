@@ -50,6 +50,82 @@ test('resolves one exact target candidate and preserves source/target locators',
   assert.equal(result.verification.caller_claim.state, 'verified');
 });
 
+test('does not resolve an exact candidate from failed, unknown or truncated inventory', () => {
+  const row = candidate();
+  for (const [field, value] of [
+    ['parser_status', 'failed'],
+    ['parser_status', 'partial'],
+    ['parser_status', 'unknown'],
+    ['parser_status', undefined],
+    ['enumeration_status', 'failed'],
+    ['enumeration_status', 'unknown'],
+    ['enumeration_status', undefined],
+    ['truncated', true],
+    ['truncated', undefined],
+  ]) {
+    const coverage = {...base().coverage, [field]: value};
+    if (value === undefined) delete coverage[field];
+    const result = compileLibraryDependencyObservation(base({coverage, target_candidates: [row]}));
+    assert.equal(result.resolution.state, 'unknown', `${field}: ${value}`);
+    assert.equal(result.resolution.target, null);
+    assert.deepEqual(result.resolution.candidates, [row]);
+    assert.deepEqual(result.resolution.evidence, row.evidence);
+    assert.equal(result.coverage.absent_authorized, false);
+  }
+});
+
+test('a document candidate must locate the same document ID and type', () => {
+  for (const kind of ['DEVICE', 'SYMBOL', 'FOOTPRINT']) {
+    const documentId = `document-${kind}`;
+    const documentLocator = {document_id: documentId, document_type: kind};
+    const input = base({
+      dependency_kind: kind, raw_reference: documentId,
+      coverage: {...base().coverage, supported_dependency_kinds: [kind]},
+    });
+    const resolve = target_locator => compileLibraryDependencyObservation({
+      ...input,
+      target_candidates: [candidate({
+        dependency_kind: kind, target_identity: {id: documentId, kind}, target_locator,
+      })],
+    });
+    const resolved = resolve(documentLocator);
+    assert.equal(resolved.resolution.state, 'resolved');
+    assert.deepEqual(resolved.resolution.target.target_locator, documentLocator);
+
+    for (const [target_locator, state] of [
+      [{...documentLocator, document_id: 'another-document'}, 'conflict'],
+      [{...documentLocator, document_type: 'ANOTHER_TYPE'}, 'conflict'],
+      [{document_id: documentId}, 'unknown'],
+      [{...documentLocator, document_id: ' '}, 'unknown'],
+      [{...documentLocator, document_type: 12}, 'unknown'],
+      [null, 'unknown'],
+      [undefined, 'unknown'],
+    ]) {
+      const result = resolve(target_locator);
+      assert.equal(result.resolution.state, state, `${kind}: ${JSON.stringify(target_locator)}`);
+      assert.equal(result.resolution.target, null);
+      assert.deepEqual(result.resolution.candidates[0].target_locator, target_locator);
+      assert.deepEqual(result.resolution.evidence, candidate().evidence);
+      assert.equal(result.coverage.absent_authorized, false);
+    }
+  }
+});
+
+test('a mapped subobject may retain a locator for its enclosing document', () => {
+  const pin = candidate({
+    dependency_kind: 'PIN', source_reference: 'source-pin-1',
+    target_identity: {id: 'target-pin-1', kind: 'PIN'},
+    target_locator: {document_id: 'symbol-1', document_type: 'SYMBOL', atom_id: 'target-pin-1'},
+  });
+  const result = compileLibraryDependencyObservation(base({
+    dependency_kind: 'PIN', raw_reference: pin.source_reference, reference_mode: 'source_id_mapping',
+    coverage: {...base().coverage, supported_dependency_kinds: ['PIN']},
+    target_candidates: [pin],
+  }));
+  assert.equal(result.resolution.state, 'resolved');
+  assert.deepEqual(result.resolution.target, pin);
+});
+
 test('matching candidates require exact target snapshot, revision and root digest binding', () => {
   for (const missing of ['snapshot_id', 'revision', 'root_sha256']) {
     const row = candidate();
