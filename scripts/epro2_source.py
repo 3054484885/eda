@@ -4,6 +4,7 @@ import argparse
 import base64
 import binascii
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 import hashlib
@@ -755,6 +756,30 @@ def _check_native_enet(raw, expected_project):
     return _enet_uid_keys(decoded)
 
 
+class NativeSavedNodeInputError(ValueError):
+    def __init__(self, message, slot, artifact, phase):
+        super().__init__(message)
+        self.location = dict(capture_slot=slot, artifact=artifact, phase=phase)
+
+
+@contextmanager
+def _native_input_location(slot, artifact, phase):
+    try:
+        yield
+    except (OSError, ValueError, zipfile.BadZipFile, EOFError, RuntimeError) as exc:
+        if isinstance(exc, OSError):
+            message = 'Cannot access native input file'
+        elif isinstance(exc, (zipfile.BadZipFile, EOFError)):
+            message = 'Invalid or truncated EPRO2 archive'
+        elif isinstance(exc, UnicodeError):
+            message = 'Invalid native input text encoding'
+        elif isinstance(exc, RuntimeError):
+            message = 'Native input validation failed'
+        else:
+            message = str(exc)
+        raise NativeSavedNodeInputError(message, slot, artifact, phase) from exc
+
+
 def _native_saved_node_control(files, expected_project, expected_page, expected_pcb):
     """Check supplied original bytes without assigning a producer or revision."""
     from compare_jlceda_archive_records import read, safe_path
@@ -762,7 +787,12 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     if (len(files) != 8 or not all(map(valid_browser_id, (expected_project, expected_page, expected_pcb)))
             or expected_page == expected_pcb):
         raise ValueError('Four archive/ENET pairs and explicit expected project, schematic and PCB IDs required')
-    paths = [safe_path(path) for path in files]
+    slots = ('a-first', 'a-reopen', 'b-first', 'b-reopen')
+    locations = [(slot, artifact) for slot in slots for artifact in ('archive', 'enet')]
+    paths = []
+    for path, (slot, artifact) in zip(files, locations, strict=True):
+        with _native_input_location(slot, artifact, 'read'):
+            paths.append(safe_path(path))
     if len({str(path).casefold() for path in paths}) != len(paths):
         raise ValueError('Distinct native input files required')
 
@@ -774,18 +804,22 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
 
     rows, live_payloads, reads = [], [], []
     board = None
-    for archive_path, enet_path in zip(paths[::2], paths[1::2], strict=True):
-        archive = read(archive_path, MAX_ARCHIVE)
-        enet = read(enet_path, MAX_NATIVE_ENET)
-        keys, uid_error = _check_native_enet(enet, expected_project)
-        report, source = inspect_bytes(archive)
+    for slot, archive_path, enet_path in zip(slots, paths[::2], paths[1::2], strict=True):
+        with _native_input_location(slot, 'archive', 'read'):
+            archive = read(archive_path, MAX_ARCHIVE)
+        with _native_input_location(slot, 'enet', 'read'):
+            enet = read(enet_path, MAX_NATIVE_ENET)
+        with _native_input_location(slot, 'enet', 'validate'):
+            keys, uid_error = _check_native_enet(enet, expected_project)
+        with _native_input_location(slot, 'archive', 'validate'):
+            report, source = inspect_bytes(archive)
+            archive_board, digests, live, uid_index, projection = inspect_design(source)
+            metadata = report['project_metadata']
+            if (projection or 'uuid' in metadata) and metadata.get('uuid') != expected_project:
+                raise ValueError('Unexpected archive project identity')
+            if board is not None and archive_board != board:
+                raise ValueError('Native archive board changed between observations')
         inventory = {entry['path']: entry for entry in report['entries']}
-        archive_board, digests, live, uid_index, projection = inspect_design(source)
-        metadata = report['project_metadata']
-        if (projection or 'uuid' in metadata) and metadata.get('uuid') != expected_project:
-            raise ValueError('Unexpected archive project identity')
-        if board is not None and archive_board != board:
-            raise ValueError('Native archive board changed between observations')
         board = archive_board
         archive_stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
         enet_stamp = {'bytes': len(enet), 'sha256': hashlib.sha256(enet).hexdigest()}
@@ -798,9 +832,10 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
             **({'archive_projection': projection} if projection else {}),
         })
         live_payloads.append(live)
-    for path, limit, stamp in reads:
-        if not _artifact_digest(read(path, limit), stamp, limit):
-            raise ValueError('Native input changed during inspection')
+    for (path, limit, stamp), (slot, artifact) in zip(reads, locations, strict=True):
+        with _native_input_location(slot, artifact, 'reread'):
+            if not _artifact_digest(read(path, limit), stamp, limit):
+                raise ValueError('Native input changed during inspection')
     return _compare_saved_node_content(rows, live_payloads, browser=False)
 
 
@@ -896,6 +931,9 @@ def main():
         result = extract_source(args.input, args.output_directory)
         print(json.dumps(result, ensure_ascii=False))
         return 0
+    except NativeSavedNodeInputError as exc:
+        print(json.dumps(dict(error=str(exc), **exc.location), ensure_ascii=False), file=sys.stderr)
+        return 1
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
         print(json.dumps(dict(error=str(exc)), ensure_ascii=False), file=sys.stderr)
         return 1

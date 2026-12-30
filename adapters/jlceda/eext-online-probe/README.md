@@ -76,6 +76,8 @@ python scripts/epro2_source.py --inspect-saved-archive D:/private/project.epro2 
 
 `candidate-checked` 仅表示所提交文件的内容对照成功。`archive_enet_binding=unverified`、`revision_authority=unknown` 和 `fresh_readback=not-verified` 仍待独立核验。需另保留真实节点身份、活动 PCB 的 IPC/焊盘回执及其同次绑定。旧 0.23.0 扩展和 768 KiB 私有回执仍可按上面的原方式核对。
 
+对单份原件发生的退出 1，四路 CLI 在标准错误输出 `capture_slot`、`artifact` 和 `phase`。`a-first`、`a-reopen`、`b-first`、`b-reopen` 依次对应四次采样，`archive`、`enet` 区分工件，`read`、`validate`、`reread` 分别指向读取、原件校验及结束前复读。缺件或文件访问失败只给出固定错误消息。参数组不完整或文件路径重复等全局错误没有单一路径位置。退出 3 的内容差异继续查 `node_a`、`node_b` 和 `between_nodes`。
+
 ## 核对 IPC-D-356A 与 PCB 焊盘
 
 在获准本地处理原文的 PCB 页选择「AI 在线上下文 → 显示私有 IPC-D-356A 与焊盘坐标（仅供本地核对）」。保持当前 PCB 不动。菜单在 30 秒内按 IPC 文件、焊盘两轮、IPC 文件的顺序读取，并在各轮检查浏览器、工程、当前 PCB、标签和可用修改时间。两轮焊盘记录必须相同。每份 IPC 限 512 KiB，最多 256 个器件及 4096 个焊盘，转义后的弹窗限 4 MiB。导出接口处于 Beta 预览，本菜单供测试工程使用。[官方 IPC 导出接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.getipcd356afile.html) · [官方焊盘属性](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponentpad.html)

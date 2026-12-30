@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SAVED-NODE-INPUT-LOCATION",
+  "title": "四路保存节点回读的坏原件定位与异机接入复查",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.2，基线 32eaa554a143f38d6d92f8f3e2517c8d707d9c9d。补充 --native-saved-node-control 的输入错误定位，并复查本机到 LIMENGPC 的已授权 SSH。",
+  "work_completed": [
+    "四路原件 CLI 对单件错误在 stderr 增加 capture_slot、artifact 和 phase。四次采样为 a-first、a-reopen、b-first、b-reopen，工件为 archive 或 enet，阶段为 read、validate 或 reread。",
+    "QA 子代理以真实浏览器 IPC、ENET 和 typed 原件独立复算上一节点的端点差额，再覆盖四路 8 个原件各自的末次复读漂移。审查代理独立对比基线和当前 CLI，并复现非法 UTF-8 的异常原文可能回显单字节。",
+    "主代理复查 LIMENGPC 已记录的 SSH 端点。TCP 已接通且原 SSH 主机身份检查通过，既有账号的本次非交互认证被拒绝。"
+  ],
+  "problems": [
+    "原 CLI 对不同位置的损坏归档、工程不符的 ENET、末次复读漂移返回相同结果。区分四路需要人工重复检查，单份回放无法复现同一次四路操作中的读后变化。",
+    "底层文件访问错误可含私有路径，ZIP 库错误可含成员名称，非法 UTF-8 的异常字符串可能含原件字节。阶段标识应与这些原始字符串分开。"
+  ],
+  "solutions": [
+    "在原件路径检查、读取、内容校验及末次复读处附上固定位置。访问失败、损坏 ZIP、编码失败及底层运行时异常使用固定错误文本。重复路径和参数组错误仍是整体输入错误。",
+    "退出 1 仍保持空 stdout，退出 0 和 3 的 JSON 字节及比较策略沿用原版。末次复读仍对八份原件各自重算，位置由命令的参数顺序确定。",
+    "LIMENGPC 只尝试已记录主机和账号，遵守既有主机信任，未更改认证或远端工程。D 盘 0.23.0 扩展继续按固定提交复取。"
+  ],
+  "validation": [
+    "定向 49 项通过。新增三项包含八个末次复读位置、A 重开坏 ZIP、B 首次非法编码、B 重开错工程 ENET 和 B 首次缺件。夹具验证 stdout 为空，stderr 包含预期位置，原件与目录清单无意外变化。审查代理确认合成候选与内容阻断报告同基线逐字节一致。",
+    "QA 复算上一节点的现实差额。USB1 的 UID gge1，脚号 13 和 14 各对应两个独立实体，位于 IPC 第 171/173 与 172/174 行。两组在 ENET、typed 与 IPC 均为 GND，重复实体仍保留为整板唯一配对阻断。",
+    "本机分发扩展 28639 字节，SHA-256 426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51。本次 LIMENGPC SSH 退出 255，认证方式列出 publickey、password、keyboard-interactive，未执行远端命令。",
+    "Python 整仓运行 960 项，957 通过、3 跳过、0 失败，366.111 秒，日志 SHA-256 c6f244c38e2a7a397d5a52982793d33a430b663ef851099f47a1d64219c04751。整仓启动后加入最后的 UTF-8 错误文本处理，最终版本另行重跑全部 49 项 EPRO2 定向测试，均通过。"
+  ],
+  "remaining_limits": [
+    "本轮定位回归使用合成的四路原件。真实在线证据已覆盖公开 PCB1 IPC、P1 ENET、归档和焊盘的分次观察，仍缺同一可导出工程的两个真实命名节点、四路独立重开和共同修订权威。",
+    "LIMENGPC 目前缺可用认证会话，在线启用及现场取证未执行。本轮没有测量 99% 删码、1000 倍提速和全功能等价。",
+    "测试临时夹具已按上下文回收，整仓日志留在 D 盘忽略目录。没有原件复制或发布。"
+  ],
+  "research_basis": [
+    "E06 来源证据实验采用 DocEDA 的来源分层思想。故障定位分别指向采样、工件与读取阶段，供重采原件和复算。此轮属于工具验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "tests/test_epro2_source.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-NATIVE-IPC-ENET.json",
+    "docs/progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.json",
+    ".runtime/tmp/m41-native-node-input-location-python.log"
+  ],
+  "next_goals": [
+    "在同一授权工程取得两个已有且内容不同的保存节点。各自首次打开和独立重开时保留归档、同期 ENET 和活动 PCB IPC/焊盘，另取得独立修订绑定。",
+    "恢复 LIMENGPC 的已授权登录会话，核对现有扩展分发摘要后继续在线取证。"
+  ]
+}

@@ -1,5 +1,6 @@
 """Archive byte provenance, rejection and output ownership; no EDA correctness claims."""
 import base64
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import io
 import json
@@ -685,6 +686,28 @@ class NativeSavedNodeControlTests(unittest.TestCase):
     def check_control(self, paths=None, project='project-1', page='page-1', pcb='pcb-1'):
         return tool._native_saved_node_control(self.paths if paths is None else paths, project, page, pcb)
 
+    def run_control_cli(self):
+        command = ['epro2_source.py', '--native-saved-node-control', *map(str, self.paths),
+                   '--expected-project', 'project-1', '--expected-page', 'page-1', '--expected-pcb', 'pcb-1']
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.object(sys, 'argv', command), redirect_stdout(stdout), redirect_stderr(stderr):
+            result = tool.main()
+        return result, stdout.getvalue(), stderr.getvalue()
+
+    def assert_control_cli_error(self, result, path, phase):
+        code, stdout, stderr = result
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, '')
+        error = json.loads(stderr)
+        self.assertIsInstance(error['error'], str)
+        self.assertTrue(error['error'])
+        self.assertEqual(error['capture_slot'], path.stem)
+        self.assertEqual(error['artifact'], {'epro2': 'archive', 'enet': 'enet'}[path.suffix[1:]])
+        self.assertEqual(error['phase'], phase)
+        self.assertNotIn(str(self.root), str(error))
+        self.assertNotIn('private-part', stderr)
+        return error
+
     @staticmethod
     def large_archive(source):
         return archive(entries=[('project2.json', b'{"title":"Example"}'), ('design.epru', source),
@@ -921,6 +944,65 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         with (patch.object(records, 'read', side_effect=mutate_after_read),
               self.assertRaisesRegex(ValueError, 'changed during inspection')):
             self.check_control()
+
+    def test_cli_locates_late_read_drift_for_every_original(self):
+        import compare_jlceda_archive_records as records
+
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        originals = [path.read_bytes() for path in self.paths]
+        read = records.read
+        for target in self.paths:
+            with self.subTest(slot=target.stem, extension=target.suffix):
+                reads = 0
+
+                def read_with_drift(path, limit):
+                    nonlocal reads
+                    raw = read(path, limit)
+                    if path == target:
+                        reads += 1
+                        if reads == 2:
+                            return raw + b' '
+                    return raw
+
+                with patch.object(records, 'read', side_effect=read_with_drift):
+                    result = self.run_control_cli()
+                self.assertEqual(reads, 2)
+                self.assert_control_cli_error(result, target, 'reread')
+                self.assertEqual([path.read_bytes() for path in self.paths], originals)
+                self.assertCountEqual(self.root.iterdir(), self.paths)
+
+    def test_cli_locates_corrupt_archive_and_enet_identity_validation(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        for path, corrupt in (
+            (self.paths[2], b'not a ZIP archive'),
+            (self.paths[4], archive(source=self.node_b + b'\xff')),
+            (self.paths[7], self.enet.replace(b'"project-1"', b'"unexpected-private-project"')),
+        ):
+            with self.subTest(slot=path.stem, extension=path.suffix):
+                self.write_pairs((node_a, node_a, node_b, node_b))
+                path.write_bytes(corrupt)
+                originals = [item.read_bytes() for item in self.paths]
+                result = self.run_control_cli()
+                self.assert_control_cli_error(result, path, 'validate')
+                self.assertNotIn('unexpected-private-project', result[2])
+                if path == self.paths[4]:
+                    self.assertEqual(json.loads(result[2])['error'], 'Invalid native input text encoding')
+                self.assertEqual([item.read_bytes() for item in self.paths], originals)
+                self.assertCountEqual(self.root.iterdir(), self.paths)
+
+    def test_cli_locates_missing_original_without_leaking_path(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        missing = self.paths[5]
+        others = [path for path in self.paths if path != missing]
+        originals = [path.read_bytes() for path in others]
+        missing.unlink()
+        code, stdout, stderr = self.run_control_cli()
+        self.assert_control_cli_error((code, stdout, stderr), missing, 'read')
+        self.assertNotIn(missing.name, stderr)
+        self.assertEqual([path.read_bytes() for path in others], originals)
+        self.assertCountEqual(self.root.iterdir(), others)
 
     @staticmethod
     def row(kind, payload=None, **fields):
