@@ -4,8 +4,8 @@
 
 在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.23.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 28639 字节，SHA-256 为 `426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51`。
 
-1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.140 已观察到在线编辑器窗口，管理器和导入结果仍待实测。
-2. 选择上面的候选包，在「已安装」中启用「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。[官方 SDK 模板](https://github.com/easyeda/pro-api-sdk/blob/6dd790c92482968f6431709fad80da6cc01b0b07/extension.json)同样使用 3.2 系列 API 版本（`^3.2.0`）。V4.1.140 是否接受此包，需查看导入和启用结果。遇到兼容错误时记下版本和完整提示。探针可在编辑器内独立运行，无需启用外部交互或安装网关。
+1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.148 的专业网页版已实测识别该入口和 0.23.0 分发包。
+2. 选择上面的候选包，从「已安装」核对「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。V4.1.148 导入后可直接调用探针菜单，外部交互权限保持默认禁用。其他宿主版本按实际导入提示与命令回执判断。 [网页现场记录](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-023.md)
 3. 未显示顶部菜单时从「高级」进入。打开测试原理图，先运行「核对当前工程与图页」。记录编辑器版本、导入结果、扩展启用状态，以及该菜单是否返回正确工程和图页的摘要，然后再核对属性。
 
 ## 联合核对工程归档与原理图网表
@@ -257,7 +257,7 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 ## 在浏览器就地核对
 
-只看一侧时无需 Node、剪贴板或导出文件。在原理图选择「就地核对当前页与网表（仅显示摘要）」，在 PCB 选择「就地核对 PCB 与网表（仅显示摘要）」。每次只处理当前一侧，读取两次网表、两轮器件及五次上下文。不要在采样中切换页面。真实在线版安装及弹窗显示范围待验证。
+只看一侧时无需 Node、剪贴板或导出文件。在原理图选择「就地核对当前页与网表（仅显示摘要）」，在 PCB 选择「就地核对 PCB 与网表（仅显示摘要）」。每次只处理当前一侧，读取两次网表、两轮器件及五次上下文。不要在采样中切换页面。已在 V4.1.148 的公开 RA6E2 P1 与 PCB1 上各获得一份现场摘要，大数据量页面的显示范围仍需现场复查。
 
 - 先看中文提示和 `summary`。原理图按 UID 汇总多单元器件的脚号，PCB 按焊盘实例分别统计。仅网表可见可能涉及其他页。空网、未报告、缺号分别保留。
 - `positions.total` 统计本次可定位的待核项，包括关联未报告或 UUID 不同，同一实例可有多项。最多展示 12 项，先列缺件和脚或焊盘差异，再列关联。器件实例和所属端子分别按图元 ID 排序，从 0 编号。仅网表可见的器件或编号没有对应实例位置，另见汇总。禁止把下标套用到另一次采样。
@@ -491,7 +491,7 @@ if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 
 单回执输入上限 1 MiB。对照模式只收 receipt 对象与 enet 原文字符串两个字段，外层上限 10 MiB，ENET 文本上限 4 MiB。输入只走标准输入。失败退出码 1，不回显私有值。成功输出规范化回执摘要、图元数、不同编号数及引脚标记或焊盘网名计数。对照时要求 ENET 组件键、Unique ID 和位号与回执相符。按原脚号比较，匹配、异名和找不到对侧按引脚实例计数，ENET 单侧项按编号计数。marked_with_named_net 仅标出有非连接标记同时对侧有网名的实例。source_sha256 针对传入的 UTF-8 文本，示例按原字节解码并保留 BOM。CLI 不保存原件，不认证签名、同工程或共同修订。回执被改为仍然合法的内容时，只有独立保存的摘要可供比对。
 
-`context-candidate` 只代表两次 API 样本匹配。无法排除中途切回；不认证站点、云项目修订、持久化、扩展权限或新会话。当前只有实际包加浏览器式 VM 的测试；官方在线编辑器安装、运行、证据导出与 CLI 归档尚待核验。桌面 M4.1 退出条件仍见原阶段规划。
+`context-candidate` 表示两次 API 样本匹配。0.23.0 已在实际在线编辑器内导入并运行身份和两侧单页摘要，在同浏览器新标签可重跑身份命令。当前样本未执行命名保存节点回读或扩展原件落盘，云项目修订仍待独立验证。桌面 M4.1 退出条件仍见原阶段规划。
 
 API：[环境](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_environment.isclient.html) · [工程](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_project.getcurrentprojectinfo.html) · [文档](https://prodocs.lceda.cn/cn/api/reference/pro-api.dmt_selectcontrol.getcurrentdocumentinfo.html) · [工程导出](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html) · [浏览器保存](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filesystem.savefile.html)
 

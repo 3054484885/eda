@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-EEXT-023",
+  "title": "0.23.0 探针在嘉立创专业网页版的安装和只读回执",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1，基线 0a1711ba16e8dbf1c18367f6b97ec7d5ed0aab61。在本机浏览器的嘉立创 EDA 专业版 V4.1.148，按用户当次授权导入公开固定包 0.23.0，只在公开 RA6E2 的 P1 与 PCB1 做身份及单侧网表摘要。",
+  "work_completed": [
+    "主代理操作浏览器打开高级—扩展管理器—导入。先确认已安装列表没有探针。导入后宿主提示「扩展 AI 在线上下文核对 v0.23.0 导入成功」，已安装列表出现探针，原理图与 PCB 的高级菜单均注册「AI 在线上下文」。",
+    "在公开原理图运行「核对当前工程与图页」及「就地核对当前页与网表（仅显示摘要）」。在 PCB1 运行「就地核对 PCB 与网表（仅显示摘要）」。同浏览器另开公开 P1 页面，直接再次调用身份命令。",
+    "宿主子代理复核官方入口和菜单环境，QA 子代理从 D 盘和 GitHub 固定提交读取同一扩展，核对压缩包及入口，并独立运行分发包的模拟宿主身份命令。"
+  ],
+  "problems": [
+    "此前分发包只有离线和模拟宿主核验，不能证明 V4.1.148 能导入、识别菜单和执行只读命令。这三个条件在真实环境中逐项观察。",
+    "宿主导入后提示扩展涉及外部交互接口，默认禁用其外部交互权限。身份回执里的 save_file 仅反映接口存在，文件写入权限和实际落盘单独核验。"
+  ],
+  "solutions": [
+    "使用固定 GitHub 发布包，保持外部交互权限禁用。在每个活动图页执行各自的只读摘要，以回执和公开工程身份为判断依据。",
+    "用同一浏览器的另一标签打开相同公开工程，验证扩展菜单、版本和上下文身份仍可读取。关闭验证副标签，本轮未新增 D 盘分发副本。"
+  ],
+  "validation": [
+    "本机和 GitHub 固定提交 62b8b5a415d300c67b44c7bc2e3aac30c15b1174 的分发包逐字节一致，28639 字节，SHA-256 426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51，UUID 8a932706f1e74ba38d94bbdb8f67ac05。 [固定分发包](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-context-probe.eext)",
+    "V4.1.148 原理图身份回执为 context-candidate，reason=null，project_id=24867d7866f84e988a2ea8d5c79413c9、page_id=e6a2528e624140759706b28dea1a71e6、tab_id=图页 ID@工程 ID、document_type=1。artifact=null，read_project 和 save_file 为 true。第二浏览器标签的同一命令返回完整相同回执；扩展无需重新导入。",
+    "P1 单侧实际回执为 candidate-checked。35 个逻辑器件、38 个实例、173 个脚名相同，无已观测的脚号缺项或带具名网的未连接标记。ENET SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300，与既有网页 P1 原件摘要相等。",
+    "PCB1 单侧实际回执为 candidate-checked，35 个器件、175 个焊盘，172 项具名网一致、3 项两侧空值，0 项已观测的异网或编号缺项。该侧 ENET SHA-256 e09a2ab76d86e6b4d5333f45fc5239f4695829889d7e5111ab8ed6df73330448，区别于 P1。PCB 的器件和封装同 UUID 计数各 35，覆盖限定为该侧宿主回执。",
+    "两份网表摘要均维护 design_write=not-run、common_revision=unknown、design_wide_coverage=unverified、physical_mapping=not-run。UI 验证副标签关闭，保留原 P1 实测页。",
+    "分发包专项 95 项全部通过，约 28 秒。测试重建包内部两项与固定包字节一致，工作树既有构建缓存和分发包前后摘要相同，临时构建目录已由工具回收。"
+  ],
+  "remaining_limits": [
+    "同浏览器新标签读到相同公开 P1 属于扩展运行复测。A1 仍需同一授权工程的两个真实保存节点、独立重开、完整原件及独立修订绑定。",
+    "本轮未通过扩展取得可复算的 PCB ENET 原件。原理图与 PCB 各自的摘要不组成跨侧闭包。扩展外部交互保持禁用。",
+    "LIMENGPC 的线上安装与回读仍待分别取证。此节点无生产代码变更，未测 99% 删码、1000 倍端到端提速和全功能等价。"
+  ],
+  "research_basis": [
+    "对应 E06 的来源分层。把实际宿主安装/菜单、文档身份、各侧网表和修订验证分别记录。媒体报道和模拟测试均只作对照。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "distributions/eda-online-context-probe.eext",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "docs/progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.json",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-NATIVE-IPC-ENET.json"
+  ],
+  "next_goals": [
+    "在同一授权工程从两个不同的既有保存节点完成真实四路复测，保留各侧同期原文及完整修订见证。",
+    "在 LIMENGPC 已授权会话用同摘要包单独验证导入、菜单和只读回执。"
+  ]
+}
