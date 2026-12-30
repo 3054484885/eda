@@ -76,14 +76,16 @@ python scripts/epro2_source.py --inspect-saved-archive D:/private/project.epro2 
 
 `candidate-checked` 仅表示所提交文件的内容对照成功。`archive_enet_binding=unverified`、`revision_authority=unknown` 和 `fresh_readback=not-verified` 仍待独立核验。需另保留真实节点身份、活动 PCB 的 IPC/焊盘回执及其同次绑定。旧 0.23.0 扩展和 768 KiB 私有回执仍可按上面的原方式核对。
 
-每次采样另有原生 IPC 及完整 typed 焊盘 JSON 时，可加 `--pcb-evidence`。八个附加工件按同一槽顺序各传 IPC 和 typed JSON。所有 16 个输入路径必须各自独立。
+每次采样另有原生 IPC 及完整 typed 焊盘 JSON 时，可加 `--pcb-evidence`。八个附加工件按同一槽顺序各传 IPC 和 typed JSON。所有 16 个输入路径必须各自独立。此选项要求四份归档的 `project2.json` 明示与 `--expected-project` 一致的 UUID。
 
 ```powershell
 . ./scripts/project-env.ps1
 python scripts/epro2_source.py --native-saved-node-control D:/private/a.epro2 D:/private/a.enet D:/private/ar.epro2 D:/private/ar.enet D:/private/b.epro2 D:/private/b.enet D:/private/br.epro2 D:/private/br.enet --pcb-evidence D:/private/a.ipc D:/private/a-pads.json D:/private/ar.ipc D:/private/ar-pads.json D:/private/b.ipc D:/private/b-pads.json D:/private/br.ipc D:/private/br-pads.json --expected-project project-id --expected-page schematic-page-id --expected-pcb pcb-id
 ```
 
-`captures[].pcb_evidence` 复用独立 IPC/typed 焊盘对照报告。每个 `*-reopen` 槽须与对应首次槽匹配 IPC 非注释正文、typed 器件身份与全部排序后的焊盘记录。IPC 注释或 typed 信封变化仍单列原始字节差异。每槽 IPC/typed 阻断及重开差异均会影响四路退出状态，候选报告仍可能包含 IPC `partial` 覆盖和 `unresolved_nets`。所有原件在报告输出前复读。参数分组来自调用方。采样窗口、归档 PAD_NET 与 typed 声明的关联、同节点修订分别需要对应的回读或独立回执。
+`captures[].pcb_evidence` 复用独立 IPC/typed 焊盘对照报告。可解析的所选设计记录另有 `captures[].archive_pad_evidence`，按归档器件 ID 和 `PAD_NET` 的焊盘实体标识，核对 typed 的器件、位号、焊盘号与原始网名。两组来源的差异按槽阻断，报告只给差异计数、归档行摘要、票据与 typed 数组位置。同一调用遇到完全相同的 EPRU 正文可复用声明解析，各槽仍单独核对 typed 数据并保留原件摘要。
+
+每个 `*-reopen` 槽须与对应首次槽匹配 IPC 非注释正文、typed 器件身份与排序后的焊盘记录。IPC 注释或 typed 信封变化仍单列原始字节差异。每槽对照阻断及重开差异均会影响四路退出状态，候选报告仍可能包含 IPC `partial` 和 `unresolved_nets`。所有原件在报告输出前复读。参数分组来自调用方，采样窗口与共同保存修订仍需要独立回执。
 
 对单份原件发生的退出 1，四路 CLI 在标准错误输出 `capture_slot`、`artifact` 和 `phase`。`a-first`、`a-reopen`、`b-first`、`b-reopen` 依次对应四次采样，`archive`、`enet`、`ipc`、`typed-pads` 区分工件，`read`、`validate`、`reread` 分别指向读取、原件校验及结束前复读。缺件或文件访问失败只给出固定错误消息。参数组不完整或文件路径重复等全局错误没有单一路径位置。退出 3 的内容差异可查 `node_a`、`node_b` 和 `between_nodes`，单槽结果在 `captures`。
 

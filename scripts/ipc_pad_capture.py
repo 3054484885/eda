@@ -361,7 +361,21 @@ def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
     board, documents, _ = _native_archive_documents(source, page, pcb)
     if not all(supported for _, supported in _checked_saved_bodies(documents, page, pcb, native=True)):
         raise ValueError('Unsupported saved design records')
-    rows = documents[('PCB', pcb)][0]
+    declarations = _archive_pad_declarations(documents[('PCB', pcb)][0])
+    typed = _typed_pad_rows(pads_raw, project, pcb)
+    addresses = _pad_index([pad for pad, _ in typed[0]])
+    report = _archive_pad_report(
+        declarations, typed, (project, board, page, pcb),
+        dict(bytes=len(archive_raw), sha256=summary['archive_sha256']),
+        dict(bytes=len(pads_raw), sha256=sha256(pads_raw).hexdigest()),
+        sum(len(pads) > 1 for pads in addresses.values()),
+    )
+    if read(archive_file, MAX_ARCHIVE) != archive_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
+        raise ValueError('Archive or typed pad input changed during inspection')
+    return report
+
+
+def _archive_pad_declarations(rows):
     components = set()
     for _, shell, value in rows:
         if shell['type'] == 'COMPONENT':
@@ -389,9 +403,13 @@ def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
         if identity in declared or len(declared) >= MAX_PAD_ROWS:
             raise ValueError('Duplicate archive pad identity or pad limit exceeded')
         declared[identity] = (number, net, shell.get('ticket'), line)
+    return components, refs, declared
 
-    typed_rows, typed_components = _typed_pad_rows(pads_raw, project, pcb)
-    addresses = _pad_index([pad for pad, _ in typed_rows])
+
+def _archive_pad_report(declarations, observation, scope, archive_stamp, typed_stamp, duplicate_addresses):
+    project, board, page, pcb = scope
+    components, refs, declared = declarations
+    typed_rows, typed_components = observation
     typed = {(pad['component_id'], pad['primitive_id']): (pad, locator) for pad, locator in typed_rows}
     counts, differences = Counter(), []
     for identity in sorted(declared.keys() | typed.keys()):
@@ -418,16 +436,15 @@ def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
     blockers = sorted(set(counts) - {'equal_named', 'equal_empty'})
     if refs != typed_components or components != typed_components.keys():
         blockers.append('component-declarations-differ')
-    if read(archive_file, MAX_ARCHIVE) != archive_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
-        raise ValueError('Archive or typed pad input changed during inspection')
     return {
         'schema_version': 1, 'kind': 'jlceda-archive-pad-check', 'state': 'blocked' if blockers else 'candidate-checked',
         'blockers': blockers, 'input_binding': 'caller-supplied-files',
         'project_uuid': project, 'board_uuid': board, 'page_uuid': page, 'pcb_uuid': pcb,
-        'archive': dict(bytes=len(archive_raw), sha256=summary['archive_sha256'], components=len(components), pads=len(declared)),
-        'typed_pads': dict(bytes=len(pads_raw), sha256=sha256(pads_raw).hexdigest(), components=len(typed_components), pads=len(typed)),
+        'archive': dict(archive_stamp, components=len(components), pads=len(declared)),
+        'typed_pads': dict(bytes=typed_stamp['bytes'], sha256=typed_stamp['sha256'], components=len(typed_components),
+                           pads=len(typed)),
         'comparison': dict(counts), 'difference_samples': differences,
-        'duplicate_typed_addresses': sum(len(pads) > 1 for pads in addresses.values()),
+        'duplicate_typed_addresses': duplicate_addresses,
         'common_revision': 'unknown', 'design_wide_coverage': 'unverified',
         'physical_mapping': 'not-verified', 'engineering_verified': False,
     }

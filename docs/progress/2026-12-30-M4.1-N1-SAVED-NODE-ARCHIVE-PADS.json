@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SAVED-NODE-ARCHIVE-PADS",
+  "title": "四路保存节点的归档焊盘与 typed 实体对照",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1、A1.2/A1.4。基线 8afc59a651288a0bdaedbd835eda998d31c94bce。在 --pcb-evidence 的各槽复用归档 PAD_NET 对照，真实 P1/PCB1 原件仅作单槽差分复算。",
+  "work_completed": [
+    "四路 --pcb-evidence 复用独立归档焊盘检查。每槽从已解析的所选 PCB 提取器件和 PAD_NET 声明，与同槽 typed 原件核对器件、位号、实际焊盘实体、脚号及原始网名。",
+    "可解析的槽在 captures[].archive_pad_evidence 记录完整独立对照。有效输入之间的内容错配按槽阻断并附归档行摘要、票据和 typed 原始数组索引。",
+    "EDA 子代理复查既有在线交接与本机连接；QA 做合成错配、工程 UUID 和重复封装复核；审查子代理独立复算真实 P1/PCB1 四原件。"
+  ],
+  "problems": [
+    "同槽 IPC 和 typed 互相一致、跨重开稳定时，还可能与所给归档来自不同的设计内容。两者通过此前对照不能说明归档里的焊盘声明相符。",
+    "对每槽另启归档焊盘进程会重复读原件、解析 EPRU 与 typed JSON。ZIP 包装可在相同正文的再次导出中改变，重复解析正文不能帮助识别该变化。"
+  ],
+  "solutions": [
+    "仅在 EPRU 字节完全一致时复用当前调用中的声明投影。各槽的 ZIP 及 typed 原件摘要各自计算并复读，归档声明统一由既有严格解析器生成。",
+    "加 --pcb-evidence 的归档必须有与 --expected-project 相等的原始工程 UUID。旧八文件入口仍可处理历史单段无 UUID 输入。四路已识别的 unsupported-selected-design-records 保留原有阻断，该槽不输出归档焊盘候选。",
+    "IPC/typed、归档/typed 和重开比较分别保留结论。任何槽的归档声明和 typed 错配会产生该槽的 archive-pad-comparison-blocked。"
+  ],
+  "validation": [
+    "EPRO2 专项 56 项通过，IPC 专项 26 项通过。合成同板错配中两个 B 槽 IPC/typed 都通过且重开稳定，归档对照各记录网名不符、地址不符、仅归档和仅 typed 各 1 项。16 份原件保持不变，报告未回显器件标识、网名和原件路径。",
+    "有 PCB 证据时错 UUID 和缺 UUID 各被拒绝。独立复核确认相同 EPRU 重新封装后，成员清单相同、原始 ZIP 字节不同，各槽外层和归档焊盘内层均保留该槽独立摘要。",
+    "真实公开 PCB1 的归档/typed 有 172 项具名、3 项两边空值相等，完整 JSON 与 8afc59a 的独立归档检查相同（UTF-8 LF SHA-256 e490b94229de80bf5908daff1afae7a4ead8ce0c000b030c162bac37e665d1ab）。IPC 仍保留两个重复地址阻断，ENET 35 个直接 UID 均定位 P1。四原件前后字节相同。",
+    "以真实 PCB1 的内存声明做单网名故障注入，具名一致项从 172 变为 171，新增 1 项 net_mismatch 并报告定位。输入文件与真实观测未改变，注入结果仅作为失败反例。",
+    "16 文件合成夹具同机完成 2 轮预热和 6 组交替计时，测量包含子进程启动、原件读取和 JSON 解析。基线四路控制加四次独立归档焊盘对照的中位耗时 2199.339 ms，当前一次合并调用为 481.469 ms，约快 4.568 倍。全部分报告相等。整仓回归同时运行，夹具已回收。",
+    "Python 整仓 971 项，968 通过、3 跳过、0 失败，耗时 367.210 秒。日志 SHA-256 3a9033bee118ba857be5592cee66a6ff86f18970f9671d57e218b21d42670280。"
+  ],
+  "remaining_limits": [
+    "真实样本仍为公网 P1/PCB1 的分次原件。内容对照无法确认独立重开、同窗口与共同保存修订，也无法独立证明物理引脚映射和设计全覆盖。",
+    "没有找到新授权且可导出的双命名节点工程。本机未发现连接 LIMENGPC 的现有 SSH 或 RDP 会话，本节点未尝试新认证。",
+    "99% 删码、1000 倍端到端提速和全功能等价仍待实测。D 盘保留整仓测试日志，合成夹具已回收，原件未复制或发布。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的来源分层：器件、焊盘实体、原文网名和来源位置分开记证。此次验证的是两个来源的声明匹配与可追溯差异，没有训练或复现论文模型。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "scripts/ipc_pad_capture.py",
+    "tests/test_epro2_source.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-SAVED-NODE-PCB-EVIDENCE.json",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-NATIVE-IPC-ENET.json",
+    ".runtime/tmp/m41-saved-node-archive-pad-python.log"
+  ],
+  "next_goals": [
+    "从同一授权工程取得两个可导出且内容不同的已有保存节点，依次首次打开及独立重开，用各槽完整原件和独立权威修订见证继续验收。",
+    "恢复 LIMENGPC 已授权访问，在专业网页版以相同范围复测。"
+  ]
+}
