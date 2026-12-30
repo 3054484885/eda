@@ -8,10 +8,12 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
-首次验收使用 [0.23.0 固定提交的扩展包](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-context-probe.eext)。先对照本机 D 盘现有文件的长度及摘要，匹配即可直接使用。需要 CLI 复算时按需取[同提交的单文件核对器](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-check.mjs)。[LIMENGPC 已有 0.23.0 分发校验](../progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.md)，宿主验收另行记录。[0.22.0](https://github.com/3054484885/eda/blob/0406244fa530679426118d4c3e5d16cedb7adda7/distributions/eda-online-context-probe.eext) 保留为历史回放入口。
+按本机现场已核对的 0.25.0 复测，先检查 D 盘是否已有相同工件，按需从固定提交取回。扩展为 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。只有复算私有回执才需要 102683 字节的同版 CLI，SHA-256 为 `3ddb2f7feed21d7438b6e0b64a69dbc0f7c30d23c10b33b4a4cb15562bf5fa3c`。 [0.25.0 扩展](https://github.com/3054484885/eda/blob/5947e9e1344daa31ddb377c979902fd058268ba4/distributions/eda-online-context-probe.eext) [单文件核对器](https://github.com/3054484885/eda/blob/5947e9e1344daa31ddb377c979902fd058268ba4/distributions/eda-online-check.mjs) [本机现场结果](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
+
+LIMENGPC 已核对旧 0.23.0 分发字节及离线合成输入。0.25.0 待获准会话现场验证。旧版本按需回放。 [LIMENGPC 旧版记录](../progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.md) [0.23.0 扩展](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-context-probe.eext)
 
 1. 打开[专业版在线编辑器](https://pro.lceda.cn/editor)，在获准使用的隔离测试工程中按[导入步骤](../../adapters/jlceda/eext-online-probe/README.md)启用扩展。记录编辑器版本、扩展版本、UUID 和启用状态；若导入失败，记录界面提示后停止。
-2. 在测试原理图运行「核对当前工程与图页」及[归档与原理图网表摘要](../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)。切到同一工程的对应 PCB，运行[IPC 与焊盘核对](../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)。原文如需用于 CLI 复算，只保留在该机器的 D 盘。公开记录只列状态、错误、计数和摘要。
+2. 在测试原理图运行「核对当前工程与图页」和「一次核对当前页与同板 PCB（仅显示摘要）」，核对 `focus_restored` 及实际活动标签。复测 P1 源码与属性摘要，再在对应 PCB 运行 [IPC 与焊盘核对](../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)。复算使用该机器 D 盘保留的本机原件。公开记录列出状态、错误、计数和摘要。
 3. 完全退出原浏览器会话，在新会话打开同一工程与图页，重复采样。分别记录两次运行和各入口的结果。仅刷新标签页时记为刷新；版本控制只读节点中的观察另列，保存修订仍需独立核验。
 
 核对 IPC 导出与当前 PCB 焊盘时，只需当前候选包和获准的测试 PCB。只查公开结果可打开[焊盘定位回放](../progress/2026-12-28-M4.1-N1-IPC-LOCATOR-REPLAY.md)。复算已有私有采样时，按[最小文件清单](../../adapters/jlceda/eext-online-probe/README.md#按需复取与公开样板回放)从同一提交在 D 盘取所需脚本。`--input` 需要 5 份，`--ipc`、`--scoped-run` 和 `--archive` 各需要 7 份。完成后可移除专用临时副本及其空缓存目录。保留当前使用的一份扩展及需审计的原始回执，旧包按提交取回。
