@@ -516,6 +516,8 @@ async function main(){
   console.log(JSON.stringify({schema_version:1,state:'candidate-checked',host_authenticated:false,
     canonical_sha256:canonical(receipt),
     ...summary,...pcbObservations(receipt),distinct_numbers,
+    ...(receipt.state==='pads-candidate'&&receipt.model_3d!==undefined ? {
+      model_3d_observation:receipt.model_3d===null?'unreported':'reported'}:{}),
     ...(receipt.state==='page-candidate'?{scope:receipt.scope,unit_count:parts.length,
       logical_component_count:new Set(parts.map(c=>c.unique_id)).size,unit_coverage:receipt.unit_coverage,
       design_wide_coverage:receipt.design_wide_coverage,physical_mapping:receipt.physical_mapping}:{}),

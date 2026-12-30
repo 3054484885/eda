@@ -212,7 +212,7 @@ def inspect_ipc_pad_capture(raw):
     }
     _require_shape(receipt, fixed.keys() | {'extension_version', 'context', 'project_modified_at', 'ipc_before',
                                           'ipc_after', 'ipc_byte_state', 'pad_observation'})
-    if receipt['extension_version'] not in ('0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0') or any(
+    if receipt['extension_version'] not in ('0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0') or any(
             type(receipt[key]) is not type(value) or receipt[key] != value for key, value in fixed.items()):
         raise ValueError('Unsupported browser IPC receipt state')
     context = receipt['context']

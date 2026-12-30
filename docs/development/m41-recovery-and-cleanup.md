@@ -8,6 +8,8 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
+要验证 3D 模型关联菜单，按[0.26.0 子节点的版本与摘要](../progress/2026-12-30-M4.1-N1-MODEL-PADS-026.md)按需取一份扩展。只有在本机有完整回执并需离线复算时才取配套单文件核对器。按[新菜单说明](../../adapters/jlceda/eext-online-probe/README.md#核对选中器件的-3d-模型关联)在原件所在机器执行。下文的 0.25.0 链接固定的是已通过本机浏览器回读的版本。
+
 只在浏览器启用 0.25.0 并查看在线摘要时，只需扩展。先检查 D 盘已有文件，摘要一致即可复用。固定提交中的扩展为 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。 [0.25.0 扩展](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-context-probe.eext) [本机现场结果](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
 
 需离线复算时，按需在 D 盘取 `b75a84a` 的单文件 CLI，121325 字节，SHA-256 为 `e48853983f68b1afe1f75a4b5d3812a66d8c0ccbe5f0dcf7b0a334c7004a1f71`。运行 `--require-project-templates` 需要本机已有的 P1 私有属性回执及其标题绑定摘要、原始严格两行原理图/PCB 回执、工程库模板 JSON，以及后两份原件各自的 SHA-256。只查结果时直接读阶段记录。 [固定版单文件核对器](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-check.mjs) [模板回放步骤](../../adapters/jlceda/eext-online-probe/README.md#复算来源工程库模板) [模板回放记录](../progress/2026-12-30-M4.1-N1-PROJECT-TEMPLATE-CLI.md)

@@ -12,6 +12,7 @@ export function indexEnet(enet:unknown,bytes:number,sha256:string) {
 }
 export function compare(receipt:Receipt,{report,document,components,index,bytes}:ReturnType<typeof indexEnet>){
   if(!('items' in receipt)){
+    if(receipt.state==='pads-candidate'&&receipt.model_3d!==undefined&&document.projectId!==receipt.context.project_id)throw Error();
     const source=index.get(receipt.component.unique_id);
     if(!source) throw Error();
     return compareOne(receipt,source,report.source_sha256);
@@ -107,8 +108,15 @@ function compareOne(receipt:Exclude<Receipt,{items:unknown}>,source:EnetV2Compon
         peer.net===''?'empty_enet':p.net===peer.net?'same_named':'different_named';
       indices[key].push(i);
     });
+    const raw=source.props['3D Model'];
+    const model=receipt.model_3d;
+    const model_3d=model===undefined?undefined:{
+      enet_field:raw===undefined?'missing':raw===''?'empty':'reported',
+      comparison:!model||!raw?'unknown':model.uuid===raw?'equal-raw-id':'different-raw-id',
+      library_authority:'unknown'};
     return {...base,bindings:{device:relation(receipt.bindings.device,source.props.Device),
-      footprint:relation(receipt.bindings.footprint,source.props.Footprint)},pad_indices:indices};
+      footprint:relation(receipt.bindings.footprint,source.props.Footprint)},pad_indices:indices,
+      ...(model_3d===undefined?{}:{model_3d})};
   }
   const {matching_names,different_names,marked_with_named_net}=comparePins(receipt.component.pins,byNumber);
   const refs='bindings' in receipt ? receipt.bindings : undefined;

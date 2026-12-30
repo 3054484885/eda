@@ -99,6 +99,7 @@ exports.context = context;
 exports.field = field;
 exports.component = component;
 exports.reference = reference;
+exports.modelReference = modelReference;
 exports.header = header;
 exports.candidate = candidate;
 exports.pcbContext = pcbContext;
@@ -111,7 +112,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.25.0';
+exports.version = '0.26.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -154,6 +155,13 @@ function reference(library, uuid, name, nested = false) {
     return { library_uuid, uuid: objectId, name: name === null ? null : field(name, true),
         ...(nested ? { uuid_path: 'uuid.uuid' } : {}) };
 }
+function modelReference(library, raw, name) {
+    const library_uuid = (0, exports.id)(library), uuid = field(raw);
+    const parts = uuid.split('|');
+    if (!library_uuid || !(0, exports.id)(parts[0]) || (parts.length !== 1 && (parts.length !== 2 || parts[1] !== library_uuid)))
+        throw Error('Invalid model reference');
+    return { library_uuid, uuid, name: name === null ? null : field(name, true) };
+}
 function binding(raw, allowNested = false) {
     if (raw === null)
         return null;
@@ -189,8 +197,9 @@ function pcbComponent(raw) {
     }).sort((a, b) => a.primitive_id < b.primitive_id ? -1 : a.primitive_id > b.primitive_id ? 1 : 0);
     return { primitive_id: parent_id, unique_id: field(c.unique_id), designator: field(c.designator), pads };
 }
-function padsCandidate(scope, part, bindings) {
-    return { ...header(), state: 'pads-candidate', reason: null, context: scope, component: part, bindings, physical_mapping: 'not-run' };
+function padsCandidate(scope, part, bindings, model_3d) {
+    return { ...header(), state: 'pads-candidate', reason: null, context: scope, component: part, bindings, physical_mapping: 'not-run',
+        ...(model_3d === undefined ? {} : { model_3d }) };
 }
 exports.maxComponents = 256, exports.maxBoardPads = 4096, exports.maxPagePins = 4096;
 exports.maxNetlistBytes = 1024 * 1024;
@@ -282,7 +291,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', exports.version];
 const feature = (first) => {
     const supported = new Set(releases.slice(releases.indexOf(first)));
     return (v) => supported.has(v);
@@ -321,7 +330,12 @@ function projectReceipt(raw) {
             return n ? { ...result, board_link: boardLink(value.board_link, pcb) } : result;
         }
         const item = pcbItem(value, (0, exports.supportsNestedDevice)(v));
-        return { ...padsCandidate(pcb, item.component, item.bindings), extension_version };
+        let model;
+        if (release >= releases.indexOf('0.26.0') && Object.hasOwn(value, 'model_3d')) {
+            const raw = value.model_3d === null ? null : object(value.model_3d);
+            model = raw && modelReference(raw.library_uuid, raw.uuid, raw.name);
+        }
+        return { ...padsCandidate(pcb, item.component, item.bindings, model), extension_version };
     }
     const view = context(scope.project_id, scope.page_id, scope.tab_id);
     if (!view)
@@ -528,6 +542,8 @@ function indexEnet(enet, bytes, sha256) {
 }
 function compare(receipt, { report, document, components, index, bytes }) {
     if (!('items' in receipt)) {
+        if (receipt.state === 'pads-candidate' && receipt.model_3d !== undefined && document.projectId !== receipt.context.project_id)
+            throw Error();
         const source = index.get(receipt.component.unique_id);
         if (!source)
             throw Error();
@@ -635,8 +651,16 @@ function compareOne(receipt, source, source_sha256) {
                 peer.net === '' ? 'empty_enet' : p.net === peer.net ? 'same_named' : 'different_named';
             indices[key].push(i);
         });
+        const raw = source.props['3D Model'];
+        const model = receipt.model_3d;
+        const model_3d = model === undefined ? undefined : {
+            enet_field: raw === undefined ? 'missing' : raw === '' ? 'empty' : 'reported',
+            comparison: !model || !raw ? 'unknown' : model.uuid === raw ? 'equal-raw-id' : 'different-raw-id',
+            library_authority: 'unknown'
+        };
         return { ...base, bindings: { device: relation(receipt.bindings.device, source.props.Device),
-                footprint: relation(receipt.bindings.footprint, source.props.Footprint) }, pad_indices: indices };
+                footprint: relation(receipt.bindings.footprint, source.props.Footprint) }, pad_indices: indices,
+            ...(model_3d === undefined ? {} : { model_3d }) };
     }
     const { matching_names, different_names, marked_with_named_net } = comparePins(receipt.component.pins, byNumber);
     const refs = 'bindings' in receipt ? receipt.bindings : undefined;
@@ -2175,6 +2199,9 @@ async function main() {
     console.log(JSON.stringify({ schema_version: 1, state: 'candidate-checked', host_authenticated: false,
         canonical_sha256: canonical(receipt),
         ...summary, ...(0, browser_compare_js_1.pcbObservations)(receipt), distinct_numbers,
+        ...(receipt.state === 'pads-candidate' && receipt.model_3d !== undefined ? {
+            model_3d_observation: receipt.model_3d === null ? 'unreported' : 'reported'
+        } : {}),
         ...(receipt.state === 'page-candidate' ? { scope: receipt.scope, unit_count: parts.length,
             logical_component_count: new Set(parts.map(c => c.unique_id)).size, unit_coverage: receipt.unit_coverage,
             design_wide_coverage: receipt.design_wide_coverage, physical_mapping: receipt.physical_mapping } : {}),

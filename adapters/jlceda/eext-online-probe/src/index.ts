@@ -25,13 +25,14 @@ type Reason = 'browser-required' | 'api-unavailable' | 'identity-unavailable' | 
 declare const shared: typeof import('../../src/browser-pins.js');
 declare const checks: typeof import('../../src/browser-compare.js');
 declare const sources: typeof import('../../src/browser-source.js');
-type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page'|'archive-netlist'|'ipc-pads';
+type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'model-pads'|'board'|'paired'|'page'|'archive-netlist'|'ipc-pads';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict'|'focus-not-restored') =>
   ({...shared.header(), state: 'incomplete' as const, reason, context: null});
 const expired = Symbol('deadline');
 const identityChanged = Symbol('identity changed');
+const modelApiUnavailable = Symbol('3D model getter unavailable');
 
 type Bounded = (read:()=>Promise<unknown>)=>Promise<unknown>;
 function state(item:unknown, name:string) {
@@ -101,12 +102,21 @@ async function selectedPart(selection:NonNullable<Host['sch_SelectControl']>, bo
   const selected=await bounded(()=>selection.getAllSelectedPrimitives!());
   if(!Array.isArray(selected) || selected.length!==1) return null;
   const part=selected[0];
-  if(mode==='pads'){
+  if(mode==='pads'||mode==='model-pads'){
     if(state(part,'PrimitiveType')!=='Component') return null;
     const primitive_id=shared.field(state(part,'PrimitiveId'));
     const full=record(await bounded(()=>components!.get!(primitive_id)));
     const item=await readPcbItem(full,primitive_id,bounded);
-    return item && {pcb:true as const,...item};
+    if(!item)return null;
+    if(mode==='pads')return {pcb:true as const,...item};
+    const getter=full?.getState_Model3D;
+    if(typeof getter!=='function')throw modelApiUnavailable;
+    const value:unknown=getter.call(full);
+    if(value===undefined)return {pcb:true as const,...item,model_3d:null};
+    const ref=record(value);
+    if(!ref||ref.name===null)throw Error('Invalid 3D model binding');
+    const model_3d=shared.modelReference(ref.libraryUuid,ref.uuid,ref.name??null);
+    return {pcb:true as const,...item,model_3d};
   }
   return readSchematicItem(part,bounded,mode==='bindings');
 }
@@ -308,7 +318,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     const deadline = pairedOptions?.deadline??performance.now()+timeoutMs;
     const bounded=until(deadline);
     if(batch(mode) && typeof Blob!=='function') return stop('api-unavailable');
-    const isPcb=mode==='pads'||mode==='board'||mode==='paired'||ipcPads;
+    const selectedPcb=mode==='pads'||mode==='model-pads';
+    const isPcb=selectedPcb||mode==='board'||mode==='paired'||ipcPads;
     const page=mode==='page'?host.sch_PrimitiveComponent:undefined;
     if(mode==='page' && typeof page?.getAll!=='function')return stop('api-unavailable');
     if(captureSource&&(mode!=='page'||typeof host.sys_FileManager?.getDocumentSource!=='function'))
@@ -325,7 +336,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       return stop('api-unavailable');
     const pcb=isPcb?host.dmt_Pcb:undefined, components=isPcb?host.pcb_PrimitiveComponent:undefined;
     if(isPcb && (typeof pcb?.getCurrentPcbInfo!=='function' ||
-      typeof components?.[mode==='pads'?'get':'getAll']!=='function')) return stop('api-unavailable');
+      typeof components?.[selectedPcb?'get':'getAll']!=='function')) return stop('api-unavailable');
     let modified:string|null|undefined;
     let observed:ReturnType<typeof shared.boardLink>|undefined;
     const sample = async () => {
@@ -533,7 +544,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
       if(!await stable()) return stop('identity-changed');
       if(JSON.stringify(a)!==JSON.stringify(b)) return stop('selection-changed');
       if(performance.now()>=deadline) return stop('timeout');
-      if(a.pcb && first.document_type===3) return shared.padsCandidate(first,a.component,a.bindings);
+      if(a.pcb && first.document_type===3) return 'model_3d' in a?
+        shared.padsCandidate(first,a.component,a.bindings,a.model_3d):shared.padsCandidate(first,a.component,a.bindings);
       if(!a.pcb && first.document_type===1) return shared.candidate(first,a.component,a.bindings);
       return stop('identity-changed');
     }
@@ -558,7 +570,8 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     return {...shared.header(), state: artifact?'digest-candidate':'context-candidate', reason: null,capabilities,artifact,
       project_export: artifact?'digest-only':capabilities.read_project&&capabilities.save_file?'candidate':'unsupported', context: second} as const;
   } catch (error) {
-    return stop(error===expired?'timeout':error===identityChanged?'identity-changed':'host-error');
+    return stop(error===expired?'timeout':error===identityChanged?'identity-changed':
+      error===modelApiUnavailable?'api-unavailable':'host-error');
   }
 }
 
@@ -584,6 +597,7 @@ export const probeOnlinePrivatePage=()=>menu('page',true);
 export const probeOnlinePrivateBoard=()=>menu('paired',true);
 export const probeOnlineBoard=()=>menu('board');
 export const probeOnlinePads=()=>menu('pads');
+export const probeOnlineModelPads=()=>menu('model-pads');
 export const probeOnlinePins=()=>menu('pins');
 export const probeOnlineBindings=()=>menu('bindings');
 function reviewPositions(result:ReturnType<typeof checks.compare>){

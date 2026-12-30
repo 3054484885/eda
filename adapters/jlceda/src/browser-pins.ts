@@ -1,5 +1,5 @@
 /** Shared by the browser bundle and offline receipt checker. No host or Node dependencies. */
-export const version = '0.25.0';
+export const version = '0.26.0';
 export const maxPins = 256;
 export const id = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
@@ -38,6 +38,14 @@ export function reference(library:unknown, uuid:unknown, name:unknown, nested=fa
   return {library_uuid,uuid:objectId,name:name===null?null:field(name,true),
     ...(nested?{uuid_path:'uuid.uuid' as const}:{})};
 }
+
+export function modelReference(library:unknown, raw:unknown, name:unknown) {
+  const library_uuid=id(library), uuid=field(raw);
+  const parts=uuid.split('|');
+  if(!library_uuid || !id(parts[0]) || (parts.length!==1 && (parts.length!==2 || parts[1]!==library_uuid)))
+    throw Error('Invalid model reference');
+  return {library_uuid,uuid,name:name===null?null:field(name,true)};
+}
 function binding(raw:unknown, allowNested=false) {
   if(raw===null) return null;
   const r=object(raw);
@@ -71,8 +79,9 @@ export function pcbComponent(raw:unknown) {
   return {primitive_id:parent_id,unique_id:field(c.unique_id),designator:field(c.designator),pads};
 }
 export function padsCandidate(scope:NonNullable<ReturnType<typeof pcbContext>>, part:ReturnType<typeof pcbComponent>,
-  bindings:Pick<Bindings,'device'|'footprint'>) {
-  return {...header(),state:'pads-candidate',reason:null,context:scope,component:part,bindings,physical_mapping:'not-run'} as const;
+  bindings:Pick<Bindings,'device'|'footprint'>,model_3d?:ReturnType<typeof modelReference>|null) {
+  return {...header(),state:'pads-candidate',reason:null,context:scope,component:part,bindings,physical_mapping:'not-run',
+    ...(model_3d===undefined?{}:{model_3d})} as const;
 }
 export const maxComponents=256, maxBoardPads=4096, maxPagePins=4096;
 type Item=Pick<ReturnType<typeof padsCandidate>,'component'|'bindings'>;
@@ -160,7 +169,7 @@ export function boardLink(raw:unknown,scope:Scope){
   return {board_name:field(link.board_name),board_id,schematic_id,pcb_id,page_ids};
 }
 // Ordered by the first release supporting each receipt shape. Never parse versions as floats.
-const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0','0.19.0','0.20.0','0.21.0','0.22.0','0.23.0','0.24.0',version] as const;
+const releases=['0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0','0.19.0','0.20.0','0.21.0','0.22.0','0.23.0','0.24.0','0.25.0',version] as const;
 const feature=(first:typeof releases[number])=>{
   const supported=new Set<unknown>(releases.slice(releases.indexOf(first)));
   return (v:unknown)=>supported.has(v);
@@ -195,7 +204,12 @@ export function projectReceipt(raw:unknown) {
       return n?{...result,board_link:boardLink(value.board_link,pcb)} as const:result;
     }
     const item=pcbItem(value,supportsNestedDevice(v));
-    return {...padsCandidate(pcb,item.component,item.bindings),extension_version} as const;
+    let model:ReturnType<typeof modelReference>|null|undefined;
+    if(release>=releases.indexOf('0.26.0') && Object.hasOwn(value,'model_3d')){
+      const raw=value.model_3d===null?null:object(value.model_3d);
+      model=raw && modelReference(raw.library_uuid,raw.uuid,raw.name);
+    }
+    return {...padsCandidate(pcb,item.component,item.bindings,model),extension_version} as const;
   }
   const view=context(scope.project_id,scope.page_id,scope.tab_id);
   if(!view) throw Error('Invalid context');

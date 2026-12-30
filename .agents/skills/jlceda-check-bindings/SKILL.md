@@ -74,6 +74,8 @@ metadata:
 
 ### 核对 PCB 运行时 3D 模型
 
+0.26.0 候选包提供[单件只读菜单和 CLI 校验](../../../adapters/jlceda/eext-online-probe/README.md#核对选中器件的-3d-模型关联)。优先用该入口核对选中的器件。保存本机原始回执后，按需对照相同工程、UID 和位号的 PCB ENET，并保留未运行的修订核验。
+
 先核对活动 PCB 的工程、文档和标签 ID，再用已定位的 `primitiveId` 调用 `pcb_PrimitiveComponent.get()`。回读位号和图元 ID 后，记录 `getState_Model3D()` 与 `getState_Footprint()` 返回的 UUID、库 UUID 和名称。把原理图实例、DEVICE META、PCB 实例的 `attrs` 和两份已校验 ENET 分列，保留缺字段与明确空串。活页回读能补观察字段，不能改写归档。 [PCB 模型状态接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponent.getstate_model3d.html)
 
 对模型使用 `lib_3DModel.get(uuid, libraryUuid)`，同时检查返回的 UUID 与库 UUID。对封装用 `lib_Footprint.get(uuid, libraryUuid)` 后也核对返回库。若本样本的模型标识形如 `uuid|libraryUuid` 且尾段精确等于独立返回的库 UUID，可记录按原值查询的结果，再单独试取前段 UUID，保留两个结果和完整原值。查询命中仅支持本次库元数据，不能推断模型继承或库修订。 [模型属性接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.lib_3dmodel.get.html) [本机实测](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-MODEL3D.md)

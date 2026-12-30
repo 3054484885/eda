@@ -34,9 +34,9 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.25.0');
+  assert.equal(manifest.version,'0.26.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,14);
-  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,7);
+  assert.equal(manifest.headerMenus.pcb[0].menuItems.length,8);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
@@ -428,6 +428,143 @@ test('PCB menu checks the board three times and preserves pad identity, repeated
     {primitive_id:'pad-2',parent_id:'part-1',number:'01',net:''},
     {primitive_id:'pad-3',parent_id:'part-1',number:'1',net:'时钟<&>'}]});
 });
+
+const modelBinding={libraryUuid:'model-library',uuid:'model-object|model-library',name:'Private model title'};
+
+test('explicit PCB model menu preserves the compound reference and validates its library suffix on both CLIs',async()=>{
+  const entries=manifest.headerMenus.pcb[0].menuItems.filter(item=>item.registerFn==='probeOnlineModelPads');
+  assert.equal(entries.length,1);
+  let reads=0;
+  const part={...pcbPart(),getState_Model3D(){
+    assert.equal(this,part);
+    reads++;
+    return {...modelBinding,ignored:'private host field'};
+  }};
+  const fx=pcbSelected(()=>[part]);
+  const result=await fx.api[entries[0].registerFn]();
+  assert.deepEqual([reads,fx.selections(),fx.boards()],[2,2,3]);
+  assert.deepEqual([result.state,result.schema_version,result.extension_version,result.design_write,
+    result.physical_mapping,result.revision_authority,result.engineering_verified],
+    ['pads-candidate',1,'0.26.0','not-run','not-run','unknown',false]);
+  assert.equal(fx.messages.length,1);
+  assert.doesNotMatch(fx.messages[0],/private host field/);
+  const receipt=JSON.parse(fx.messages[0]);
+  assert.deepEqual(receipt,JSON.parse(JSON.stringify(result)));
+  assert.deepEqual(receipt.model_3d,{library_uuid:modelBinding.libraryUuid,uuid:modelBinding.uuid,name:modelBinding.name});
+  for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+    const check=value=>spawnSync(process.execPath,[cli],{cwd:root,input:JSON.stringify(value),encoding:'utf8',windowsHide:true,timeout:5000});
+    for(const model_3d of [receipt.model_3d,null]){
+      const accepted=check({...receipt,model_3d});
+      assert.ifError(accepted.error);
+      assert.equal(accepted.status,0,accepted.stderr);
+      assert.equal(accepted.stderr,'');
+      assert.equal(JSON.parse(accepted.stdout).engineering_verified,false);
+      assert.doesNotMatch(accepted.stdout,/Private model title|model-object|model-library/);
+    }
+    for(const bad of [{...receipt,extension_version:'0.25.0'},
+      {...receipt,model_3d:{...receipt.model_3d,uuid:'model-object|other-library'}},
+      {...receipt,model_3d:{...receipt.model_3d,uuid:'model-object|model-library|extra'}},
+      {...receipt,model_3d:{...receipt.model_3d,extra:'private host field'}}]){
+      const rejected=check(bad);
+      assert.ifError(rejected.error);
+      assert.deepEqual([rejected.status,rejected.stdout,JSON.parse(rejected.stderr)],
+        [1,'',{state:'rejected',engineering_verified:false}]);
+    }
+  }
+});
+
+test('PCB model comparison preserves raw ID differences and distinguishes ENET field states',async()=>{
+  const fx=pcbSelected(()=>[{...pcbPart(),getState_Model3D:()=>modelBinding}]);
+  const receipt=await fx.api.probeOnlineModelPads();
+  assert.equal(receipt.state,'pads-candidate');
+  const noModel={...receipt,model_3d:null};
+  const {model_3d,...legacy}=receipt;
+  for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+    const check=(readback,enet)=>spawnSync(process.execPath,[cli,'--compare-enet'],{cwd:root,
+      input:JSON.stringify({receipt:readback,enet:JSON.stringify(enet)}),encoding:'utf8',windowsHide:true,timeout:5000});
+    const modelEnet=(field,project=receipt.context.project_id)=>{
+      const enet=JSON.parse(pcbText.slice(1));
+      enet.projectId=project;
+      const props=enet.components[receipt.component.unique_id].props;
+      props.Designator=receipt.component.designator;
+      if(field!==undefined)props['3D Model']=field;
+      return enet;
+    };
+    for(const [value,expectedField,expectedComparison,readback=receipt] of [
+      [model_3d.uuid,'reported','equal-raw-id'],
+      ['model-object','reported','different-raw-id'],
+      ['','empty','unknown'],
+      [undefined,'missing','unknown'],
+      [model_3d.uuid,'reported','unknown',noModel],
+      [model_3d.uuid,undefined,undefined,legacy],
+    ]){
+      const checked=check(readback,modelEnet(value));
+      assert.ifError(checked.error);
+      assert.equal(checked.status,0,checked.stderr);
+      assert.doesNotMatch(checked.stdout,/Private model title|model-object|model-library/);
+      const result=JSON.parse(checked.stdout);
+      assert.equal(result.engineering_verified,false);
+      assert.deepEqual(result.comparison.model_3d,expectedField===undefined?undefined:{
+        enet_field:expectedField,comparison:expectedComparison,library_authority:'unknown'});
+    }
+    const otherProject=modelEnet(model_3d.uuid,'other-project');
+    const rejected=check(receipt,otherProject);
+    assert.ifError(rejected.error);
+    assert.deepEqual([rejected.status,rejected.stdout,JSON.parse(rejected.stderr)],
+      [1,'',{state:'rejected',engineering_verified:false}]);
+    const accepted=check(legacy,otherProject);
+    assert.ifError(accepted.error);
+    assert.equal(accepted.status,0,accepted.stderr);
+    assert.equal(JSON.parse(accepted.stdout).comparison.model_3d,undefined);
+  }
+});
+
+test('explicit PCB model menu distinguishes a missing getter from an unreported model',async()=>{
+  const unavailable=pcbSelected();
+  const blocked=await unavailable.api.probeOnlineModelPads();
+  assert.deepEqual([blocked.state,blocked.reason,blocked.context],['incomplete','api-unavailable',null]);
+  assert.equal(blocked.component,undefined);
+  assert.equal(blocked.bindings,undefined);
+  assert.equal(Object.hasOwn(blocked,'model_3d'),false);
+  assert.equal(unavailable.messages.length,1);
+  assert.deepEqual(JSON.parse(unavailable.messages[0]),JSON.parse(JSON.stringify(blocked)));
+  assert.doesNotMatch(unavailable.messages[0],/part-1|uid-1|pad-1/);
+
+  let modelReads=0;
+  const available=pcbSelected(()=>[{...pcbPart(),getState_Model3D:()=>{modelReads++;return undefined;}}]);
+  const absent=await available.api.probeOnlineModelPads();
+  assert.deepEqual([modelReads,absent.state,absent.model_3d],[2,'pads-candidate',null]);
+  assert.equal(JSON.parse(available.messages[0]).model_3d,null);
+});
+
+test('explicit PCB model menu rejects drift and malformed compound references without partial results',async()=>{
+  for(const [reason,model] of [
+    ['selection-changed',i=>i===1?modelBinding:{...modelBinding,uuid:'other-model|model-library'}],
+    ['selection-changed',i=>i===1?modelBinding:undefined],
+    ['host-error',()=>({...modelBinding,uuid:'model-object|other-library'})],
+  ]){
+    const fx=pcbSelected(i=>[{...pcbPart(),getState_Model3D:()=>model(i)}]);
+    const result=await fx.api.probeOnlineModelPads();
+    assert.deepEqual([result.state,result.reason,result.context],['incomplete',reason,null]);
+    assert.equal(result.component,undefined);
+    assert.equal(result.bindings,undefined);
+    assert.equal(Object.hasOwn(result,'model_3d'),false);
+    assert.equal(fx.messages.length,1);
+    assert.deepEqual(JSON.parse(fx.messages[0]),JSON.parse(JSON.stringify(result)));
+    assert.doesNotMatch(fx.messages[0],/Private model title|model-object|model-library|part-1|pad-1/);
+  }
+});
+
+test('original PCB pad menu never accesses the model getter or adds the model field',async()=>{
+  const part=pcbPart();
+  Object.defineProperty(part,'getState_Model3D',{get(){assert.fail('legacy pad menu accessed model getter');}});
+  const fx=pcbSelected(()=>[part]);
+  const result=await fx.api.probeOnlinePads();
+  assert.equal(result.state,'pads-candidate');
+  assert.equal(Object.hasOwn(result,'model_3d'),false);
+  assert.equal(Object.hasOwn(JSON.parse(fx.messages[0]),'model_3d'),false);
+});
+
 const nestedDevice=()=>({libraryUuid:'lib-1',uuid:{uuid:'dev-1',name:'private detail'},name:'outer'});
 test('only PCB device receipts retain nested UUID provenance across selection, board and CLI',async()=>{
   const fx=pcbSelected(()=>[{...pcbPart(),getState_Component:nestedDevice}]);
@@ -560,7 +697,7 @@ test('batch PCB reads are serial, accept order changes and require no selection 
     }};
   });
   const fx=boardFixture(i=>i===1?parts:[...parts].reverse());
-  const entry=manifest.headerMenus.pcb[0].menuItems[1].registerFn;
+  const entry=manifest.headerMenus.pcb[0].menuItems.find(item=>item.registerFn==='probeOnlineBoard')?.registerFn;
   assert.equal(entry,'probeOnlineBoard');
   const result=await fx.api[entry]();
   assert.equal(result.state,'board-candidate');
@@ -613,7 +750,7 @@ test('paired PCB menu brackets both enumerations and sends only the original UTF
   const calls=[];
   const fx=boardFixture(()=>{calls.push('parts');return [boardPart(1)];});
   fx.host.pcb_Net={getNetlist:async format=>{calls.push(format);return pcbText;}};
-  const entry=manifest.headerMenus.pcb[0].menuItems[2].registerFn;
+  const entry=manifest.headerMenus.pcb[0].menuItems.find(item=>item.registerFn==='probeOnlinePairedBoard')?.registerFn;
   assert.equal(entry,'probeOnlinePairedBoard');
   const receipt=await fx.api[entry]();
   assert.equal(receipt.state,'board-candidate');
@@ -702,7 +839,7 @@ function ipcFixture({rows=()=>positions,files=i=>new File([i===1?ipcBefore:ipcAf
   return {...fx,trace};
 }
 test('packaged IPC menu brackets both PCB pad observations and exposes original bytes only in the private dialog',async()=>{
-  const entry=manifest.headerMenus.pcb[0].menuItems[6].registerFn;
+  const entry=manifest.headerMenus.pcb[0].menuItems.find(item=>item.registerFn==='probeOnlinePrivateIpcPads')?.registerFn;
   assert.equal(entry,'probeOnlinePrivateIpcPads');
   const fx=ipcFixture();
   const pending=fx.api[entry]();
@@ -1563,6 +1700,9 @@ test('live single-page readback accepts only volatile DOCHEAD changes and binds 
   const oldReceipt={...capture.receipt,extension_version:'0.24.0'};
   const oldHash=digest([JSON.stringify(oldReceipt),digest(first),JSON.stringify(capture.attributes),
     JSON.stringify(readback)].join('\n'));
+  const v25Receipt={...capture.receipt,extension_version:'0.25.0'};
+  const v25Hash=digest([JSON.stringify(v25Receipt),digest(first),JSON.stringify(capture.attributes),
+    JSON.stringify(readback)].join('\n'));
   for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
     const check=(input,expected=hash,...args)=>spawnSync(process.execPath,[cli,'--require-attribute-capture',expected,...args],
       {cwd:root,input,encoding:'utf8',windowsHide:true,timeout:5000});
@@ -1571,6 +1711,10 @@ test('live single-page readback accepts only volatile DOCHEAD changes and binds 
     const trace=check(raw,hash,'--trace-pins');
     assert.equal(trace.status,0,trace.stderr);
     assert.deepEqual(JSON.parse(trace.stdout).source_readback,readback);
+    const v25=check(JSON.stringify({...capture,receipt:v25Receipt,attribute_binding_sha256:v25Hash}),v25Hash,'--trace-pins');
+    assert.equal(v25.status,0,v25.stderr);
+    assert.deepEqual(JSON.parse(v25.stdout),{...JSON.parse(trace.stdout),extension_version:'0.25.0',
+      attribute_binding_sha256:v25Hash,canonical_receipt_sha256:digest(JSON.stringify(v25Receipt))});
     for(const [changed,expected] of [[{...capture,source_readback:{...readback,repeat_sha256:'0'.repeat(64)}},hash],
       [{...capture,receipt:oldReceipt,attribute_binding_sha256:oldHash},oldHash]]){
       const tampered=check(JSON.stringify(changed),expected);
@@ -1767,8 +1911,9 @@ test('attribute count and deadline guards stop before another host read',async()
   assert.equal(late.calls.length,0);
 });
 async function localCheck(fx,pcb,expected='candidate-checked'){
-  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems[pcb?3:5];
-  assert.equal(entry.registerFn,pcb?'probeOnlineCheckBoard':'probeOnlineCheckPage');
+  const name=pcb?'probeOnlineCheckBoard':'probeOnlineCheckPage';
+  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.find(item=>item.registerFn===name);
+  assert.ok(entry);
   const result=await fx.api[entry.registerFn]();
   assert.equal(result.state,expected);
   assert.equal(result.engineering_verified,false);
@@ -2154,8 +2299,8 @@ for(const [pcb,fn,net,mode] of [
     }
   });
   test(fn+' shows one direct strict CLI input, keeps the return and subsequent summary free of raw text',async()=>{
-    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems[pcb?4:6];
-    assert.equal(entry.registerFn,fn);
+    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.find(item=>item.registerFn===fn);
+    assert.ok(entry);
     assert.match(entry.title,/私有网表/);
     const fx=withTree(pcb,boardTree);
     const enet=pcbText.replace('{','{\r\n\t').replace('私有','私有\u2028行\u2029尾')+'\n';
