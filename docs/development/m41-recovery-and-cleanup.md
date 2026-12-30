@@ -8,7 +8,9 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
-按本机现场已核对的 0.25.0 复测，先检查 D 盘是否已有相同工件，按需从固定提交取回。扩展为 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。只有复算私有回执才需要 102683 字节的同版 CLI，SHA-256 为 `3ddb2f7feed21d7438b6e0b64a69dbc0f7c30d23c10b33b4a4cb15562bf5fa3c`。 [0.25.0 扩展](https://github.com/3054484885/eda/blob/5947e9e1344daa31ddb377c979902fd058268ba4/distributions/eda-online-context-probe.eext) [单文件核对器](https://github.com/3054484885/eda/blob/5947e9e1344daa31ddb377c979902fd058268ba4/distributions/eda-online-check.mjs) [本机现场结果](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
+只在浏览器启用 0.25.0 并查看在线摘要时，只需扩展。先检查 D 盘已有文件，摘要一致即可复用。固定提交中的扩展为 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。 [0.25.0 扩展](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-context-probe.eext) [本机现场结果](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
+
+需离线复算时，按需在 D 盘取 `b75a84a` 的单文件 CLI，121325 字节，SHA-256 为 `e48853983f68b1afe1f75a4b5d3812a66d8c0ccbe5f0dcf7b0a334c7004a1f71`。运行 `--require-project-templates` 需要本机已有的 P1 私有属性回执及其标题绑定摘要、原始严格两行原理图/PCB 回执、工程库模板 JSON，以及后两份原件各自的 SHA-256。只查结果时直接读阶段记录。 [固定版单文件核对器](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-check.mjs) [模板回放步骤](../../adapters/jlceda/eext-online-probe/README.md#复算来源工程库模板) [模板回放记录](../progress/2026-12-30-M4.1-N1-PROJECT-TEMPLATE-CLI.md)
 
 LIMENGPC 已核对旧 0.23.0 分发字节及离线合成输入。0.25.0 待获准会话现场验证。旧版本按需回放。 [LIMENGPC 旧版记录](../progress/2026-12-29-M4.1-N1-ONLINE-023-COMPATIBILITY.md) [0.23.0 扩展](https://github.com/3054484885/eda/blob/62b8b5a415d300c67b44c7bc2e3aac30c15b1174/distributions/eda-online-context-probe.eext)
 

@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-EPRO2-MEMBER-DRIFT",
+  "title": "公开 RA6E2 重复导出的 EPRO2 成员与逐行差异",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。基线 b75a84a6b85a0b6241b3544d73cca733570fafc9。本机嘉立创 EDA 专业网页版 V4.1.148，同一登录配置及公开只读 RA6E2 的 P1。本实验直接调用官方只读导出 API，保留 0.25.0 探针的独立在线记录。",
+  "work_completed": [
+    "在新标签的同一活动页串行读取 EPRO2 → ENET → ENET → EPRO2，逐次复核工程 UUID、源页 UUID、标签 ID 和可见的修改时间字段。完成三对 ZIP 成员比较，其中两对在宿主内解压并逐行比较 EPRU。",
+    "对比 ZIP 成员顺序、压缩字节、原始长度、CRC-32、本地头和中央目录头。按 EPRU 的 DOCHEAD 划定文档分段，区分记录外壳 ID 与 JSON 载荷字段，并单列 P1 和 PCB1。",
+    "宿主子代理核对公开导出与版本管理接口，QA 子代理核对 LIMENGPC 旧验收范围并修复恢复手册。手册将当前 0.25.0 扩展与模板核对 CLI 固定到 b75a84a，浏览器试用只需扩展。"
+  ],
+  "problems": [
+    "既有四次归档仅保留摘要。对本轮首次尝试将两份归档原文一起显示的操作，原标签失去响应，刷新未获可读画布结果。该尝试未取回原文，原标签的脚本草稿恢复也未能核实。",
+    "同一只读会话的 ZIP 层和 EPRU 层均能变化。直接用全包摘要或 196 个 LINE 外壳 ID 判定修订变化会混淆不同证据层。",
+    "恢复手册原先指向缺少 --require-project-templates 的旧 CLI。LIMENGPC 只有 0.23.0 分发及离线合成输入的已验收记录，未拿到可执行 0.25.0 网页验收的登录会话。"
+  ],
+  "solutions": [
+    "在新标签使用小体积摘要。解压读取按中央目录声明长度分配缓冲区并拒绝超限，结果只回显计数、CRC、字节数与字段名；保留原 D 盘基线样本。新标签的原有脚本草稿已经逐字回读核对，随后关闭脚本窗并恢复画布。",
+    "固定在同一会话复读顺序，把 ZIP 容器头、各成员、DOCHEAD、正文记录外壳和 JSON 载荷独立记证。继续沿用严格原件核对及保存节点准入合同。",
+    "回环接收服务已退出，未收到提交，新增归档及网表落盘文件为 0。GitHub 仅发布阶段摘要、生成的 Markdown 和恢复手册。"
+  ],
+  "validation": [
+    "三对成员比较的活动源均为工程 24867d7866f84e988a2ea8d5c79413c9、P1 e6a2528e624140759706b28dea1a71e6，project_modified_at=null。每对夹读的两份 ENET 均逐字相等、每份 127089 字节。不同次之间的 ENET 字节相等性未直接比较。",
+    "三对归档长度分别为 1289392/1289419、1289413/1289420、1289461/1289466 字节，每对 ZIP 全包字节不同。每个归档有固定顺序的五个成员。目录、P1 和 PCB1 两份 WebP、project2.json 的压缩载荷逐对相等。唯一压缩载荷变化的成员为 EPRU，未压缩长度均为 3414697 字节，三对 CRC-32 分别为 392f6f52/50863f70、ca7359be/acdc8162、c3aa1673/b7ca1c6d。第二和第三对的中央目录 DOS 时间字段也变化。",
+    "两对宿主内解压各对齐 7471 行，每对 398 行不同。200 条 DOCHEAD 的 client 和 updateTime 均不同，25 条 version 不同，1 条 BOARD 文档 UUID 不同。196 条 P1 LINE 的外壳 id 不同，逐位置比较的 JSON 载荷字段值相等；另有 SCH 与 PCB 各 1 条 META 的 board 字段不同。带分段统计的一对中，P1 1326 行的非 DOCHEAD 差异为 196 条 LINE，PCB1 2496 行的非 DOCHEAD 差异为 1 条 META。",
+    "离线用 Python ZIP 目录和现有严格 EPRU 解析器核对 D 盘上一份已封存的 PCB1 导出。归档 SHA-256 为 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。五成员、EPRU 原始长度及两活动文档的行数与本轮观察相同。该旧样本 EPRU 的 CRC-32 为 69e22efc，只作独立参照。",
+    "QA 核对 b75a84a 分发文件的 Git 对象、大小、SHA-256 和新 CLI 参数。扩展 30673 字节，CLI 121325 字节。运行阶段反馈校验与差异检查。本节点仅修改文档，因此沿用既有行为回归结果。"
+  ],
+  "remaining_limits": [
+    "此实验记录当前控制样本的差异类型。旧四份只有各自摘要，无法逐包回溯其具体差异。新六份原始归档及其完整 SHA-256 未落盘，记录保留宿主内观察与 CRC 摘要，离线可复查的是独立旧样本。",
+    "A1 仍受阻。须取得同一授权工程内两个已有且设计正文确有差异的命名保存节点，逐个首次打开和独立重开，并由独立修订来源绑定各节点、完整清单以及同期 ENET 和 IPC。当前结果仅覆盖同一浏览器配置的公开样板，暂不进入目标库和写入迁移。",
+    "LIMENGPC 近期 SSH 主机身份检查后非交互认证失败，此节点未操作远端。99% 删码、1000 倍端到端提速、全功能等价及工程验收仍待验证。"
+  ],
+  "research_basis": [
+    "对应 E06 来源归档与独立修订证据。沿用项目的来源分层，分别核对归档成员、文档外壳、图元载荷和网表。ZIP 与 EPRU 的对照属于工程观察。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-IPC-ARCHIVE-REOPEN.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.json",
+    "docs/progress/2026-12-30-M4.1-N1-PROJECT-TEMPLATE-CLI.json",
+    "docs/development/m41-recovery-and-cleanup.md",
+    "scripts/audit_jlceda_archive_body.py",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2"
+  ],
+  "next_goals": [
+    "在具备导出权限的命名节点窗口使用官方另存入口取得完整 EPRO2 和同期原件，采用可直接写入 D 盘的转存路径。保留原件并复算完整摘要和独立修订绑定。 [官方工程导出](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html)",
+    "恢复 LIMENGPC 已授权会话后，按固定恢复说明核对扩展，复测网页版来源回读。"
+  ]
+}
