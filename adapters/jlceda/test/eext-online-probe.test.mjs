@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {closeSync,mkdirSync,mkdtempSync,openSync,readFileSync,rmdirSync,unlinkSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,parse,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import test, {before} from 'node:test';
@@ -1692,6 +1694,60 @@ test('local menus disclose only scoped counts and agree with strict two-line CLI
   const out=JSON.parse(run.stdout);
   for(const [index,expected] of [out.schematic,out.pcb].entries())
     for(const [key,value] of Object.entries(expected))assert.deepEqual(summaries[index][key],value,key);
+});
+test('portable CLI file input preserves strict stdin results and rejects invalid sources',async()=>{
+  const lines=[];
+  for(const pcb of [null,'pcb']){
+    const fx=withTree(pcb,boardTree);
+    await (pcb?fx.api.probeOnlinePrivateBoard():fx.api.probeOnlinePrivatePage());
+    lines.push(fx.messages[0]);
+  }
+  const envelope=JSON.parse(lines[1]);
+  envelope.enet+=' ';
+  const sample=Buffer.from(lines.join('\r\n')+'\r\n');
+  const wrongDigest=Buffer.from([lines[0],JSON.stringify(envelope)].join('\n'));
+  const invalidUtf8=Buffer.from(sample);
+  invalidUtf8[3]=255;
+  const oversized=Buffer.alloc(3*1024*1024,32);
+  const cli=fileURLToPath(new URL('../../../distributions/eda-online-check.mjs',dir));
+  const run=(stdin,args=[])=>{
+    const {status,stdout,stderr,error}=spawnSync(process.execPath,
+      [cli,...args,'--require-page-board-lines','--summary'],
+      {stdio:[stdin??'ignore','pipe','pipe'],windowsHide:true,timeout:5000});
+    assert.ifError(error);
+    return {status,stdout,stderr};
+  };
+  const parent=resolve(tmpdir());
+  if(process.platform==='win32')assert.equal(parse(parent).root.toLowerCase(),'d:\\','project-env must keep test artifacts on D:');
+  const folder=mkdtempSync(join(parent,'online check input '));
+  const file=join(folder,'board pair.jsonl');
+  const directoryInput=join(folder,'directory.jsonl');
+  try {
+    mkdirSync(directoryInput);
+    for(const [label,raw,status] of [['valid',sample,0],['digest',wrongDigest,1],['utf8',invalidUtf8,1],['limit',oversized,1]]){
+      writeFileSync(file,raw);
+      const input=openSync(file,'r');
+      let viaStdin;
+      try{viaStdin=run(input);}finally{closeSync(input);}
+      assert.equal(viaStdin.status,status,label);
+      const viaFile=run(undefined,['--input-file',file]);
+      assert.deepEqual(viaFile,viaStdin,label);
+      assert.deepEqual(readFileSync(file),raw,label);
+      assert.doesNotMatch(viaFile.stdout.toString()+viaFile.stderr.toString(),privateFields);
+    }
+    for(const bad of [directoryInput,join(folder,'missing file.jsonl')]){
+      const result=run(undefined,['--input-file',bad]);
+      assert.equal(result.status,1);
+      assert.equal(result.stdout.length,0);
+      assert.deepEqual(JSON.parse(result.stderr),{state:'rejected',engineering_verified:false});
+      assert.doesNotMatch(result.stderr.toString(),/board pair|directory\.jsonl|missing file|online check input/);
+    }
+  } finally {
+    for(const [remove,path] of [[unlinkSync,file],[rmdirSync,directoryInput]]){
+      try{remove(path);}catch(error){if(error.code!=='ENOENT')throw error;}
+    }
+    rmdirSync(folder);
+  }
 });
 test('local page summary distinguishes missing components, multi-unit numbers, pin names and marked connections',async()=>{
   const doc=JSON.parse(pcbText.slice(1)), item=doc.components['uid-1'];

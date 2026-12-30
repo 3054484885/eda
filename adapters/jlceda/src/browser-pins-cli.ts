@@ -1,5 +1,7 @@
 /** Offline validation only. A pasted payload has no trusted host identity. */
 import {createHash} from 'node:crypto';
+import {constants} from 'node:fs';
+import {open,stat} from 'node:fs/promises';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
 import {parseFolderManifest} from './folder-manifest.js';
@@ -317,45 +319,68 @@ function checkSource(text:string,expected:string,capture:boolean,mode?:string,ex
   return {page,graph,output};
 }
 
-async function main(){
-  const capture=process.argv[2]==='--require-attribute-capture';
-  const source=capture||process.argv[2]==='--require-page-source';
-  const attributes=source&&!capture&&process.argv[4]==='--attributes';
-  const pinsRequested=source&&process.argv[4]==='--trace-pins';
-  const trace=pinsRequested||source&&process.argv[4]==='--trace';
-  const lines=process.argv[2]==='--require-page-board-lines';
-  const summaryOnly=lines && process.argv[3]==='--summary';
-  const capturedModule=lines&&process.argv[3]==='--attribute-capture';
-  const manifestIndex=capturedModule?5:3;
-  const manifest=lines && process.argv[manifestIndex]==='--manifest';
-  const refIndex=manifest?manifestIndex+2:3;
-  const bound=lines&&process.argv[refIndex]==='--binding-reference';
-  const reference=bound||lines&&process.argv[refIndex]==='--module-reference';
-  if(capturedModule&&(!manifest||!reference))throw Error();
-  const hashes=[...(source?[3]:[]),...(capturedModule?[4]:[]),...(manifest?[manifestIndex+1]:[]),...(reference?[refIndex+1]:[])];
-  if(hashes.some(i=>!/^[0-9a-f]{64}(?![\s\S])/u.test(process.argv[i]!)))throw Error();
-  const lineCount=reference?3:2;
-  const moduleOnly=reference || (lines && process.argv[3]==='--module');
-  const labels=process.argv.slice(reference?refIndex+2:4);
-  const both=lines||process.argv[2]==='--require-page-board-enets';
-  const joint=both || process.argv[2]==='--compare-page-board';
-  const strict=process.argv[2]==='--require-pcb-enet';
-  const schematic=process.argv[2]==='--require-sch-enet';
-  const paired=strict || schematic || process.argv[2]==='--compare-enet';
-  if(moduleOnly?(labels.length<2||labels.length>256):process.argv.length!==(attributes?6:trace||manifest?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
+async function readText(input:AsyncIterable<Buffer>,limit:number){
   const chunks:Buffer[]=[];
-  const limit=capture?maxCaptureBytes+2:source?maxSourceBytes+1024*1024+5+(attributes?maxSourceBytes+2:0):
-    lines?(capturedModule?maxCaptureBytes:1024*1024)+(lineCount-1+Number(manifest))*1024*1024+3+2*lineCount:
-    (joint?(both?20:2):paired?10:1)*1024*1024;
   let size=0;
-  for await(const chunk of process.stdin){
+  for await(const chunk of input){
     size+=chunk.length;
     if(size>limit)throw Error();
     chunks.push(chunk);
   }
-  const text=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks));
+  return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size));
+}
+
+async function readInput(path:string|undefined,limit:number){
+  if(path===undefined)return readText(process.stdin,limit);
+  if(!(await stat(path)).isFile())throw Error();
+  const file=await open(path,constants.O_RDONLY|constants.O_NONBLOCK);
+  try {
+    const info=await file.stat();
+    if(!info.isFile()||info.size>limit)throw Error();
+    return await readText(file.createReadStream({autoClose:false}),limit);
+  } finally {
+    await file.close();
+  }
+}
+
+async function main(){
+  const argv=process.argv.slice();
+  let inputPath:string|undefined;
+  if(argv[2]==='--input-file'){
+    [,inputPath]=argv.splice(2,2);
+    if(!inputPath||inputPath.startsWith('--'))throw Error();
+  }
+  const capture=argv[2]==='--require-attribute-capture';
+  const source=capture||argv[2]==='--require-page-source';
+  const attributes=source&&!capture&&argv[4]==='--attributes';
+  const pinsRequested=source&&argv[4]==='--trace-pins';
+  const trace=pinsRequested||source&&argv[4]==='--trace';
+  const lines=argv[2]==='--require-page-board-lines';
+  const summaryOnly=lines && argv[3]==='--summary';
+  const capturedModule=lines&&argv[3]==='--attribute-capture';
+  const manifestIndex=capturedModule?5:3;
+  const manifest=lines && argv[manifestIndex]==='--manifest';
+  const refIndex=manifest?manifestIndex+2:3;
+  const bound=lines&&argv[refIndex]==='--binding-reference';
+  const reference=bound||lines&&argv[refIndex]==='--module-reference';
+  if(capturedModule&&(!manifest||!reference))throw Error();
+  const hashes=[...(source?[3]:[]),...(capturedModule?[4]:[]),...(manifest?[manifestIndex+1]:[]),...(reference?[refIndex+1]:[])];
+  if(hashes.some(i=>!/^[0-9a-f]{64}(?![\s\S])/u.test(argv[i]!)))throw Error();
+  const lineCount=reference?3:2;
+  const moduleOnly=reference || (lines && argv[3]==='--module');
+  const labels=argv.slice(reference?refIndex+2:4);
+  const both=lines||argv[2]==='--require-page-board-enets';
+  const joint=both || argv[2]==='--compare-page-board';
+  const strict=argv[2]==='--require-pcb-enet';
+  const schematic=argv[2]==='--require-sch-enet';
+  const paired=strict || schematic || argv[2]==='--compare-enet';
+  if(moduleOnly?(labels.length<2||labels.length>256):argv.length!==(attributes?6:trace||manifest?5:summaryOnly||source?4:(paired||joint)?3:2)) throw Error();
+  const limit=capture?maxCaptureBytes+2:source?maxSourceBytes+1024*1024+5+(attributes?maxSourceBytes+2:0):
+    lines?(capturedModule?maxCaptureBytes:1024*1024)+(lineCount-1+Number(manifest))*1024*1024+3+2*lineCount:
+    (joint?(both?20:2):paired?10:1)*1024*1024;
+  const text=await readInput(inputPath,limit);
   if(source){
-    console.log(JSON.stringify(checkSource(text,process.argv[3]!,capture,process.argv[4],process.argv[5]).output));
+    console.log(JSON.stringify(checkSource(text,argv[3]!,capture,argv[4],argv[5]).output));
     return;
   }
   let end=text.length;
@@ -367,17 +392,17 @@ async function main(){
     }
   }
   if(joint){
-    const rows=lines?receiptLines(text.slice(0,end),lineCount,capturedModule?process.argv[4]:undefined):null;
+    const rows=lines?receiptLines(text.slice(0,end),lineCount,capturedModule?argv[4]:undefined):null;
     const pair=rows?rows.pair:comparePageBoard(parseStrictJson(text) as Record<string,unknown>,both);
     if(pair.rejected){
       process.exitCode=1;
       console.error(JSON.stringify(pair.rejected));
       return;
     }
-    const evidence=manifest?{manifest:checkManifest(pair,text.slice(end),process.argv[manifestIndex+1]!)}:{};
+    const evidence=manifest?{manifest:checkManifest(pair,text.slice(end),argv[manifestIndex+1]!)}:{};
     if(moduleOnly){
       const report=moduleReport(pair,labels);
-      const result=reference?checkReference(pair,report,rows!.reference!,process.argv[refIndex+1]!,bound):report;
+      const result=reference?checkReference(pair,report,rows!.reference!,argv[refIndex+1]!,bound):report;
       console.log(JSON.stringify({...result,...evidence,source_trace:rows!.source_trace}));
     }else console.log(JSON.stringify(summaryOnly||manifest?{...summarize(pair.result),...evidence}:pair.result));
     return;

@@ -300,14 +300,13 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 1. 在原理图点「显示原理图严格核对输入（含私有网表原文）」。在对应 PCB 点「显示 PCB 严格核对输入（含私有网表原文）」。两次操作之间不要编辑或切换工程。
 2. 每个[消息窗口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_dialog.showinformationmessage.html)应有一行 JSON，包含 `receipt` 与同次读取的 `enet` 字符串。两份按原理图在前、PCB 在后原样复制到 D 盘私有目录下同一个 UTF-8 文件，共两行。勿手工去转义、整理格式或重复导出。扩展不调用剪贴板、下载或网络接口。若无法完整复制，停止核对。
-3. 可直接用下方单文件版。已有开发树时也可用无配置 PowerShell 7.4 或以上版本在根目录执行下列命令。示例使用原生程序间的字节管道，依赖须已在 D 盘就绪。
+3. 可直接用下方单文件版。已有开发树时也可在无配置 PowerShell 中从根目录执行下列命令，依赖须已在 D 盘就绪。
 
 ```powershell
 . .\scripts\project-env.ps1
 node adapters/jlceda/node_modules/typescript/bin/tsc -p adapters/jlceda/tsconfig.json
 if ($LASTEXITCODE) { throw '编译失败' }
-node -e "require('node:fs').createReadStream(process.argv[1]).pipe(process.stdout)" 'D:\private\pair.jsonl' |
-  node adapters/jlceda/build/browser-pins-cli.js --require-page-board-lines
+node adapters/jlceda/build/browser-pins-cli.js --input-file 'D:\private\pair.jsonl' --require-page-board-lines
 if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 ```
 
@@ -317,12 +316,12 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ### 单文件核对
 
-只下载同一提交的 [eda-online-check.mjs](../../../distributions/eda-online-check.mjs) 到 D 盘，已有 Node.js 22 以上版本即可用。这个本地工具只处理标准输入，不接管编辑器。仅查看摘要或复核已有输入无需安装扩展。以下用无配置 PowerShell 校验文件，再由 Node 直接读入原始字节，避免文本管道改变编码。
+只下载同一提交的 [eda-online-check.mjs](../../../distributions/eda-online-check.mjs) 到 D 盘，已有 Node.js 22 以上版本即可用。仅查看摘要或复核已有输入无需安装扩展。已有完整输入文件时，把 `--input-file PATH` 放在核对模式之前。CLI 以只读方式打开普通文件，并沿用标准输入的字节上限和 UTF-8 校验。未给文件参数时读取标准输入。
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '75d11b4292abb39daf96eecbd529917887a03f3a597a042db6901fc25be74e91') { throw '核对器与本版不符' }
-cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --summary < D:\private\pair.jsonl"
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'de423a0e6336e781efe7a0a165497fde3515dc786532db8a6da9cbedb210ea7c') { throw '核对器与本版不符' }
+node $file --input-file 'D:\private\pair.jsonl' --require-page-board-lines --summary
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
 
@@ -349,7 +348,7 @@ if ($LASTEXITCODE) { throw '清单核对失败，请保留原始输入' }
 沿用上面的单文件校验和同一份私有输入。一次给出 2 至 256 个不同位号，区分大小写。位号会进入本机命令历史，结果也请保存在私有环境。LIMENGPC 仅查看既有结论时，在 GitHub 搜索 `M4.1-N2-BROWSER-MODULE` 即可。
 
 ```powershell
-cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --module U1 H2 < D:\private\pair.jsonl"
+node $file --input-file 'D:\private\pair.jsonl' --require-page-board-lines --module U1 H2
 if ($LASTEXITCODE) { throw '未取得模块结果，核对位号、板页关系和单元脚号集合' }
 ```
 
@@ -368,7 +367,7 @@ if ($LASTEXITCODE) { throw '未取得模块结果，核对位号、板页关系�
 ```powershell
 # 此摘要仅用于下述 RA6E2 封存样本
 $sha = 'ccf66b0ae0411a7b4dc9e82a9522f49f3567b2f5ef0f1315d9fb379d6b83f41a'
-cmd.exe /d /c "node D:\eda-online-check.mjs --require-page-board-lines --binding-reference $sha U1 H2 < D:\private\three-lines.jsonl"
+node $file --input-file 'D:\private\three-lines.jsonl' --require-page-board-lines --binding-reference $sha U1 H2
 if ($LASTEXITCODE) { throw '来源与观察不符或输入无效，停止核对' }
 ```
 
