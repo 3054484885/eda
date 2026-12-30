@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-P1-CROSS-FORMAT-NETLIST",
+  "title": "专业网页版 P1 双格式网表和 C1 模型来源回读",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。本机公开 RA6E2，嘉立创 EDA 专业网页版 V4.1.148。基线 a370fcec821103f6e11290c21231b39729409a03。现场读取 P1，两种原生网表在内存对照。离线复算原件中的模型声明。",
+  "work_completed": [
+    "在公开工程 P1.Schematic1 打开导出菜单的网表文件对话框。逐项查看默认 Allegro 与嘉立创 ENET 的范围菜单，均仅显示该板的 Schematic1 和 PCB1 两项。取消后回到 P1。",
+    "通过高级菜单的运行脚本使用官方 getNetlistFile。固定 project、parentProjectUuid、SCH_PAGE UUID、文档类型和活动标签，按 Protel2、JLCEDA、JLCEDA、Protel2 串行读取。首次试读识别 Protel2 文件头和端点分组，再执行双格式核对。 [官方网表文件接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html)",
+    "主代理与 QA 子代理分别从 0.26.0 已封存 PCB1 回执和 EPRO2 复算 C1 模型声明的原始行。宿主子代理独立检查公开 API 版本与现有 P1 涵盖范围。"
+  ],
+  "problems": [
+    "官方指南描述单文档或整个工程导出。当前公开样板的实际 ENET 对话框没有单独的全工程范围，两个范围选项分别指向原理图与 PCB。 [官方网表导出说明](https://prodocs.lceda.cn/cn/schematic/export-netlist/index.html)",
+    "Protel2 以网络分组，ENET 以器件和脚为索引。Protel2 中缺少一个脚的具名组无法说明其连接意图。现场脚本没有可用的 Web Crypto SHA-256 接口。",
+    "C1 的 PCB COMPONENT 没有模型属性。同一模型 UUID 在 5 个 DEVICE 声明中出现。"
+  ],
+  "solutions": [
+    "Protel2 从 DESIGNATOR 段枚举器件，再从网络段读取位号和脚号。ENET 按器件 props.Designator 和 pinInfoMap 取端点。检查唯一位号、唯一端点与 ENET 脚号一致性，按精确的网名、位号、脚号做双向集合差。另列空网项。",
+    "同格式两次直接比较 File.arrayBuffer 的原始字节。输出 CRC-32 和字节数供定位，历史 ENET 的 SHA-256 来自 D 盘封存文件。脚本草稿逐字恢复后关闭对话框，全程未调用文件保存或修改工程。",
+    "以 UID gge23 配对器件，再分别用 P1 和 PCB1 的直接 Device 属性指向同一 DEVICE META。保留 PCB 默认封装声明与模型库资产的不同层级。"
+  ],
+  "validation": [
+    "现场工程为 24867d7866f84e988a2ea8d5c79413c9，P1 为 e6a2528e624140759706b28dea1a71e6。前、中、后活动上下文相同，两种格式各自两次原文逐字节相等。Protel2 为 39182 字节、CRC-32 1dbe3951。ENET 为 127089 字节、CRC-32 0704b908。",
+    "双侧各 35 个位号、46 条具名网络、170 个具名端点，两组端点相等。GND、3V3、+5V 各为 40、20、8 个端点，双方均未产生 VCC 组。ENET 共 173 脚，空网为 USB1.3、USB1.9、LDO1.4，这三脚均未出现在 Protel2 的具名网。",
+    "D 盘历史 ENET 为 127089 字节、CRC-32 0704b908、SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300。离线重算其位号、具名网络、总脚数和上述三个网名端点数均与此次现场一致。",
+    "封存 EPRO2 SHA-256 为 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。P1 C1/e2075 直接 Device 为 EPRU 第 1391 行，PCB1 C1/e0 直接 Device 为第 4681 行，两者原值均为 3deabb5cd31841a8b22f25d3785db4e6。PCB COMPONENT 第 4676 行与封装 META 第 6211 行缺模型属性。",
+    "按该 Device 唯一定位到 EPRU 第 7408 行、字节偏移 2686721，原行 SHA-256 为 3ee41ee02bcfe9b44ab2d08593972bfe4210fc6057fdce1fd880a26bd430cbc5。其 /attributes/3D Model 和 3D Model Title 与 0.26.0 C1 回执相同，值为 36a51122f27c49738f86b3bfa98863e0 和 C0402_L1.0-W0.5-H0.5。历史网页 P1/PCB 两份 ENET 中两值及 3D Model Transform 均逐字相同。",
+    "四个离线输入前后逐字节一致。网页原草稿 2351 个字符，比对恢复后退出。仅发布阶段 JSON 与生成的 Markdown。软件行为无改动，本轮未重跑全量回归。"
+  ],
+  "remaining_limits": [
+    "双格式使用同一网页宿主和活动原理图。观测只覆盖已导出的 P1 具名端点。网页原件留在内存，现场摘要无法支持离线重算 Protel2 全文或其 SHA-256。历史和现场 ENET 仅核对长度、CRC-32 与计数。",
+    "C1 模型闭合到来源声明。单件模型源载荷、库修订及映射仍待取证。全设计电气覆盖、两个真实命名保存节点和同期文件的独立修订见证均待取得。",
+    "LIMENGPC 未执行本节点现场复测。99% 删码、端到端提速 1000 倍及全功能等价仍待验证。"
+  ],
+  "research_basis": [
+    "对应 E06 的来源范围和端点核对。沿用 DocEDA 的实例、记录、拓扑及来源分层。双格式对照验证导出观测的一致性。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-026.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-MODEL3D.json",
+    "docs/progress/2026-12-30-M4.1-N1-P1-FOOTPRINT-AND-NC-LINEAGE.json",
+    "scripts/epro2_source.py",
+    "scripts/audit_jlceda_archive_body.py",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/m41-pway-live-20261230/public-p1.enet",
+    ".runtime/m41-pway-live-20261230/public-p1-pcb1-eext023.jsonl",
+    ".runtime/m41-pway-live-20261230/public-pcb1-eext026-model-pads.jsonl"
+  ],
+  "next_goals": [
+    "在同一可导出工程取得两个命名版本和四路独立重开输入，用明确的原理图范围采集同期网表，绑定实际节点修订。",
+    "恢复 LIMENGPC 的授权会话并按固定扩展与范围复测。"
+  ]
+}
