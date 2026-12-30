@@ -206,6 +206,16 @@ class Epro2SourceTests(unittest.TestCase):
         self.assertEqual(report['state'], 'blocked')
         self.assertEqual(report['archive_member_deltas'], dict(missing_after=0, added_after=2, changed=1))
 
+    def test_browser_capture_rejects_an_explicit_project_mismatch_in_either_archive(self):
+        matching = archive(source=PAGE, metadata=b'{"title":"Example","uuid":"project-1"}')
+        for value in ('another-project', '', None):
+            different = archive(source=PAGE, metadata=json.dumps({'title': 'Example', 'uuid': value}).encode())
+            for label, before, after in (('before', different, matching), ('after', matching, different),
+                                         ('both', different, different)):
+                with self.subTest(value=value, side=label), self.assertRaisesRegex(
+                        ValueError, '^Unexpected archive project identity$'):
+                    tool.inspect_browser_capture(json.dumps(browser_capture(before, after, version='0.26.0')).encode())
+
     def test_new_private_archive_budget_keeps_legacy_limits(self):
         entries = [('project2.json', b'{"title":"Example"}'), ('design.epru', PAGE)]
         large = archive(entries + [('IMAGE/opaque.bin', b'Z' * (512 * 1024))])
@@ -578,6 +588,25 @@ class BrowserSavedNodeControlTests(unittest.TestCase):
         duplicate = [self.paths[0], self.paths[0], *self.paths[2:]]
         with self.assertRaises(ValueError):
             tool._browser_saved_node_control(duplicate, 'project-1', 'page-1', 'pcb-1')
+
+    def test_saved_node_control_checks_archive_project_identity_and_keeps_legacy_absence(self):
+        metadata = b'{"title":"Example","uuid":"project-1"}'
+        source_b = self.source.replace(self.TRACE, self.TRACE.replace(b'1}', b'2}'))
+        matching_a = archive(source=self.source, metadata=metadata)
+        matching_b = archive(source=source_b, metadata=metadata)
+        legacy_b = archive(source=source_b)
+        wrong_b = archive(source=source_b, metadata=b'{"title":"Example","uuid":"another-project"}')
+        for label, b in (('matching', matching_b), ('legacy without UUID', legacy_b)):
+            with self.subTest(b=label):
+                self.write_captures(matching_a, matching_a, b, b, version='0.26.0')
+                result = self.check_control()
+                self.assertEqual(result['state'], 'candidate-checked')
+                self.assertEqual(result['blockers'], [])
+                self.assertFalse(result['between_nodes']['pcb_payloads_equal'])
+
+        self.write_captures(matching_a, matching_a, wrong_b, wrong_b, version='0.26.0')
+        with self.assertRaisesRegex(ValueError, '^Unexpected archive project identity$'):
+            self.check_control()
 
     def test_mixed_extension_versions_and_netlist_apis_are_rejected(self):
         captures = self.write_captures(self.node_a, self.node_a, self.node_b, self.node_b)

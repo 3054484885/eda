@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-ARCHIVE-PROJECT-UUID",
+  "title": "拒绝网页归档工程错配，并复核固定 PCB2 的跨运行来源",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.2 与 A1.4。固定基线 7f0b063a50a11915935d476ef94118f7d00894ed。本地核对器及公开 RA6E2 既有原件，只读复算。浏览器探针 0.26.0 沿用现有发行。",
+  "work_completed": [
+    "QA 子代理复现浏览器回执、ENET 和预期工程相同，但 project2.json 声明另一个工程时，旧四路仍可能接受。主代理令单次、三页 scope 与保存节点等共用的浏览器接收入口核对前后原件的明示 UUID，复用原生单归档及四路入口的规则。",
+    "宿主子代理把固定 PCB2 的 EPRJ3 PAD_NET、两次已封存观察、早先两侧 ENET 和第二次观察的 IPC 对应起来。先核对两份监督报告、原始宿主回执及各自前后 21 个文件的清单，再逐实体复算。",
+    "更新使用说明，区分归档里明示不符与历史缺字段。所有对照和派生负控在内存生成。"
+  ],
+  "problems": [
+    "旧 Web 入口比较 ENET projectId 与回执、核对传入归档摘要和内部板链，但没有核对 project2.json 的工程 UUID。正确摘要也可属于另一工程。原生入口已有明示 UUID 校验。",
+    "固定 PCB2 两次封存使用独立运行时项目和会话 ID，可以核对共同输入快照及图元声明。两次原件中的每份 ENET 和 IPC 仍须保留自己的运行上下文。"
+  ],
+  "solutions": [
+    "明示 UUID 值精确匹配，空串、null 或不同工程均拒绝。两份归档同字节时只检查一次。历史 ZIP 省略 UUID 时继续核对内容；原先要求显式 UUID 的原生入口继续要求它。",
+    "先按父器件 ID 和完整焊盘实体 ID 对 PAD_NET 与两次 typed 回执，再沿冻结工程的原始 UID、位号和脚号对 ENET。IPC 按位号和编号分组，保留重复地址、原字符串及位置候选。"
+  ],
+  "validation": [
+    "以 7f0b063 源码加载新增两条测试，精确复现 10 处错配未拒绝，0 个运行错误。当前 EPRO2 定向 62 项通过，覆盖两份前后各自、相同 ZIP、空值、历史省略和稳定的错工程 B 组。",
+    "实际公开 RA6E2 的 1289426 字节 EPRO2 SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。其明示 UUID 与已封存 P1 ENET 的 projectId 相同，原生单归档报告与基线一致。未重打包的桌面旧 P1 归档 746532 字节，SHA-256 dc3f39716aea8a9c904e21c24072c31f5efdcb5858a5a14debb359894a6c360c，省略 UUID；用原始同期 ENET 构造测试回执，前后结果同字节，UID 普查状态均为 exact-uid-key-census。",
+    "公开 EPRO2 超过 0.26.0 浏览器私有回执每份 768 KiB 的上限。保留实际活动页的 1323 条原始记录和 project2.json 在内存新建单页派生 ZIP。正确 UUID 的 25807 字节派生控制两实现候选一致。错 UUID 的 25791 字节派生件分别替换前、后或两份，当前实现均拒绝，基线分别只记录成员差异或在两份都错时给出候选。四份原始输入前后 SHA-256 相同。",
+    "PCB2 固定来源 SHA-256 b397d46b568a09f6f320fa3c85cfc04f8d581157b8225bfb5b79c50cb2985ba3。同一 21 文件清单 SHA-256 247245260ba4d9d9fad1f3f52a76951e932f11cd28dd5be5c69987f8e20e9b0e 与两次各自前后快照逐项相同。两次 35 个器件、175 个焊盘实体的共同字段一致。",
+    "早先宿主回执 SHA-256 6b15e7ff314832c96d0ee1c77ebe1a5de680a2078cc1fd8d59324f21dff77a07；IPC 宿主回执 SHA-256 4ae0adf00b67d7897d2502dc2103dd2fd57343f837d12fc82377a5046b274076。两份监督报告 SHA-256 分别为 1f518eb344e16e16c058a2d851af29dd691738d2207cfdab0f80af2e15d2ff12、e971f57aaa84ea98ae367c2c29971c3c1acb2ae1ac17ced67df5702773bad03b，均与对应封存工件比对。",
+    "回执 /host_observation/editor/handshake/payload 下，原理图和 PCB ENET 分别取 /pair/schematic/raw_enet、/pair/pcb_raw。原字符串 UTF-8 SHA-256 为 4052502dc5a7c0116240ca34500b3088ddcabbf6ede3713bbc2ba6f6a99cc5f0、d398fe10b84dbafa2dca373783abdfa66cbf90c3d8fe566cb4348a1cfec1a2f9。双 IPC 来自第二次回执 /ipc/ipc_before/base64、/ipc/ipc_after/base64，各 13752 字节，SHA-256 均为 1faf3ed696c0bae13bb5c5f81f64193bb12656b93b5122bab752989504ab9566。",
+    "175 条 PAD_NET 与两次 typed 及两侧 ENET 的网名声明相符，172 条有具名网、3 条为空。U1 有 49 条、H2 有 20 条具名。ENET 与 IPC 都覆盖 173 个逻辑地址，IPC 的 175 条网络原文字段全为 N/C，保留两个重复地址阻断。U1/49、H2/1、H2/20 分别从源第 2988、2834、2815 行，经 typed 第 8、87、88 项，定位 IPC 第 66、165、146 行。USB1/13 和 14 各有两个实体，可按相对位置给出配对候选，原唯一配对阻断保持。",
+    "最终 Python 全量回归 978 项，975 通过、3 跳过、0 失败，402.896 秒。D 盘日志 SHA-256 0e045d021b97b8d87ce14a48f2f1bdd6647276b2f5cc32c464fe0215a4dacebd。独立审查复核缓存命中仍按各份回执校验 UUID。"
+  ],
+  "remaining_limits": [
+    "A1 仍缺同一获准可导出工程的两个真实且正文有差异的命名节点、分别独立重开，以及覆盖完整工程和同期 ENET/IPC 的独立修订见证。项目 UUID 一致不认证档案来源或保存修订。",
+    "PCB2 对照说明共同固定输入与源声明的关系，IPC N/C 保持原始观察。物理映射、重复地址唯一配对、全设计电气覆盖和共同保存修订仍待核。两次运行 ID 未改写或拼成同一会话。",
+    "本次不改变扩展版本，LIMENGPC 在线验收仍待授权会话。生产源码净增 5 行，删码 99%、端到端提速 1000 倍及全功能等价未验收。",
+    "本轮未产生额外归档或工程副本。保留原始取证与一份项目环境下的最终回归日志。"
+  ],
+  "research_basis": [
+    "对应 E06。借鉴 DocEDA 将原文件、图元、网表声明及制造坐标分别定位；文件身份对照与研究准确率无关。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "tests/test_epro2_source.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-SEALED-PCB2-IPC.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-026.json",
+    "docs/progress/2026-12-29-M4.1-N1-BROWSER-SAVED-NODE-CONTROL.json",
+    ".runtime/m41-unit-pins-live/coordinator-result.json",
+    ".runtime/m41-unit-pins-live/pcb-reader/probe-result.json",
+    ".runtime/m41-native-pcb2-ipc-20261230/coordinator-result.json",
+    ".runtime/m41-native-pcb2-ipc-20261230/pcb-reader/probe-result.json",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/tmp/m41-n1-browser-archive-project-uuid-python.log"
+  ],
+  "next_goals": [
+    "从可导出的同一授权工程取得 A、B 真实已保存节点，分别首次打开和独立重开，并核对原件绑定。之后按计划判断 A1 准入，再进入目标库核验。",
+    "恢复 LIMENGPC 已授权在线会话，从 GitHub 复取当前扩展和需要的单文件 CLI，在本机原件路径复测。"
+  ]
+}

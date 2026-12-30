@@ -356,6 +356,12 @@ def valid_browser_field(value, allow_empty=False):
             and len(value.encode('utf-16-le')) <= 256)
 
 
+def _check_archive_project(report, expected_project, *, required=False):
+    metadata = report['project_metadata']
+    if (required or 'uuid' in metadata) and metadata.get('uuid') != expected_project:
+        raise ValueError('Unexpected archive project identity')
+
+
 def _inspect_browser_capture(raw, *, inspect_archive=inspect_bytes, parse_documents=None):
     """Check the supplied bytes and archive members without asserting their origin."""
     if parse_documents is None:
@@ -410,11 +416,13 @@ def _inspect_browser_capture(raw, *, inspect_archive=inspect_bytes, parse_docume
     if receipt['archive_byte_state'] != byte_state:
         raise ValueError('Archive byte state mismatch')
     before, before_source = inspect_archive(archives[0])
+    _check_archive_project(before, project)
     prior = parse_documents(before_source)
     if byte_state == 'same-bytes':
         after, later = before, prior
     else:
         after, after_source = inspect_archive(archives[1])
+        _check_archive_project(after, project)
         later = prior if after_source == before_source else parse_documents(after_source)
     one, two = ({v['path']: v for v in report['entries']} for report in (before, after))
     deltas = {'missing_after': len(one.keys() - two.keys()), 'added_after': len(two.keys() - one.keys()),
@@ -724,8 +732,7 @@ def _inspect_saved_archive(file, expected_project, expected_page, expected_pcb):
 
     path = safe_path(file)
     report, source = inspect_bytes(read(path, MAX_ARCHIVE))
-    if report['project_metadata'].get('uuid') != expected_project:
-        raise ValueError('Unexpected archive project identity')
+    _check_archive_project(report, expected_project, required=True)
     _, digests, live, _, projection = _native_archive_design(source, expected_page, expected_pcb)
     stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
     if not _artifact_digest(read(path, MAX_ARCHIVE), stamp, MAX_ARCHIVE):
@@ -833,9 +840,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         with _native_input_location(slot, 'archive', 'validate'):
             report, source = inspect_bytes(archive)
             archive_board, digests, live, uid_index, projection, pad_declarations = inspect_design(source)
-            metadata = report['project_metadata']
-            if (pcb_evidence is not None or projection or 'uuid' in metadata) and metadata.get('uuid') != expected_project:
-                raise ValueError('Unexpected archive project identity')
+            _check_archive_project(report, expected_project, required=pcb_evidence is not None or bool(projection))
             if board is not None and archive_board != board:
                 raise ValueError('Native archive board changed between observations')
         inventory = {entry['path']: entry for entry in report['entries']}
