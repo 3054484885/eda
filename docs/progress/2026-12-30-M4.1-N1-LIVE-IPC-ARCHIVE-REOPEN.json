@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-IPC-ARCHIVE-REOPEN",
+  "title": "网页版 PCB1 同次 IPC 与 P1 工程归档摘要重开核对",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.3–A1.4。基线 5de1fdec67dc6a2fe43dc8336dc913ee67ba6642。嘉立创 EDA 专业网页版 V4.1.148、本机同一登录配置、已获准的 0.23.0 探针、公开只读 RA6E2。",
+  "work_completed": [
+    "主代理直接操作本机 PCB1 的私有 IPC 菜单。首次取得同一调用内的两份原始 IPC-D-356A 及夹在中间的两轮焊盘观察，完整弹窗经仅监听本机回环的一次性页面转存 D 盘。",
+    "P1 在原窗口和新浏览器标签分别运行工程归档与原理图网表摘要菜单。新标签加载同一公开项目，由现有 0.23.0 探针读取。原窗口关闭只读 PCB1 标签后，新标签独立打开 PCB1 并重复同次采样。关掉两张临时浏览器标签后，在原窗口恢复 PCB1 标签及 P1 焦点。",
+    "EDA 子代理核对既有源文档、归档和制造文件来源。QA 子代理复算已封存的真实双侧 ENET、U1/H2 及归档、typed 焊盘和 IPC 的候选对账。"
+  ],
+  "problems": [
+    "此前真实 IPC 与 typed 焊盘来自分次调用，缺少同一菜单内的时间和焦点证据。",
+    "新标签切 PCB1 时，编辑器提示其他标签已打开并询问是否保存关闭。点击否，在原窗口通过关闭标签释放只读 PCB1，再回到新标签采样。",
+    "P1 原窗口的同次私有源码、属性与网表菜单返回 incomplete、reason=invalid-export。输出没有区分源文档、二次读数、摘要或打包检查中的拒绝点。",
+    "工程归档摘要菜单每次得出不同的 EPRO2 字节和摘要。现场包大于该版本私有归档原文菜单的 768 KiB 上限，四份现场归档只有摘要。"
+  ],
+  "solutions": [
+    "保留首次同次 PCB1 弹窗回执一份，使用 ipc_pad_capture.py 严格复算摘要、位置、重复地址与完整性。对重开样本逐字比较焊盘正文及 IPC 原始记录，并保留差异行号。",
+    "按原窗口与新标签分别记录 EPRO2 与 ENET 摘要。归档内容变化原因保持未知，单独保留原理图网表的精确重读结果。",
+    "关闭回环服务与转存页，不拆分已封存回执中的 IPC/焊盘，不保留只差时间行的重复采样文件。"
+  ],
+  "validation": [
+    "原窗口 IPC 菜单 state=ipc-pad-candidate。PCB1 dd88ba56c6a8406e84b9fe4562b25cde，工程 24867d7866f84e988a2ea8d5c79413c9。两份 IPC 都为 38865 字节，SHA-256 d1bd43b09fa7ce1b434386fb1bdf3eee43d9533eada83d7c0c09dbf04095d036。焊盘 175 个，正文 19872 字节，SHA-256 0117f51c2b35f431c4af478b93d01b3f6dbff04d29da64ac91a6c10b5763c2cc。",
+    "新标签 IPC 菜单相同工程和 PCB 归属，前后两份 IPC 均为 38865 字节，SHA-256 1b8db2dc6fb8fe00078b394bb8367c908e71999c6b947086e9cd58ebc97b3bc9，与原窗口相比仅第 5 行 C Time 注释不同，焊盘正文逐字相等。此前官方独立脚本 IPC 与本次首次 IPC 也只差第 5 行，非注释正文摘要均为 9ed24c676775455736c3eac5f463faa2d940372e5c9d958491e8776ce0c81130。",
+    "D 盘首次捕获为 128847 字节，SHA-256 e0381b8cc6152e4daa408fbd12195ad03c375e54bc588b9b0f1e891b709c9a9f。Python CLI 退出 3，stdout SHA-256 c13f6134935c98e23f2754c67d9983f32776cb78b9d94937da4107982cec2557。171 个唯一键中 168 个具名一致、3 个未解析、0 冲突。两组重复地址各得到唯一位置候选，仍触发 duplicate_pcb_keys 和 duplicate_ipc_keys。IPC 中另有 282 条未支持记录。仅在内存向焊盘 JSON 追加空格，复算拒绝。原件字节未变。",
+    "P1 源页 e6a2528e624140759706b28dea1a71e6，原窗口和新标签均返回 archive-netlist-candidate。网表四次读取均绑定 127089 字节、SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300。两个窗口均返回 project_modified_at=null 和 revision_authority=unknown。",
+    "原窗口归档前 1289429 字节、SHA-256 087353064c680b5e54fed9800df2979b2319b09e9d1a2c74b317b8e98bf0295b，后 1289444 字节、SHA-256 947b16bc8c2cb1e9842667f1027071e56adf424c4260a439125f9d8b7477e039。新标签归档前 1289424 字节、SHA-256 8d6546ed521e29461a405ee6efa4186f8986a7ccc969b2be4568a51c0e196b37，后 1289417 字节、SHA-256 d784ae38a189cfdb192bc0903c6e58b89c20388b8a3ac4259f37bf7e40840654。",
+    "本节点只修改阶段反馈。已运行实际网页、摘要复算和失败对照，未重跑整仓行为测试。"
+  ],
+  "remaining_limits": [
+    "新标签共享同一浏览器登录配置。本次覆盖公开 P1 与 PCB1 的只读重开，保存节点和新登录环境仍待实测。重复地址位置候选不升级为独立物理脚焊盘映射。A1 仍受阻。",
+    "现场待核对同一次完整归档成员差异、P1 联合属性菜单的拒绝点，以及两个同一工程中的真实命名节点和独立修订来源。保留既有独立导出原件作为候选参照。",
+    "0.24.0 实际回调、LIMENGPC、99% 删码、1000 倍端到端提速及全功能等价仍待验收。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的来源分层，将逻辑网表、制造 IPC、宿主焊盘及版次权威分别记录。重开对照只支持同一公开样本的可重复观察。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-NATIVE-IPC-ENET.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-PAGE-BOARD-REPLAY.json",
+    "scripts/ipc_pad_capture.py",
+    ".runtime/m41-pway-live-20261230/public-pcb1-eext023-ipc-pad-capture.json"
+  ],
+  "next_goals": [
+    "定位 P1 同次源码、属性与网表菜单的拒绝点，保留正常原件校验及反例。",
+    "使用同一获准的测试工程中两个有已知正文差异、可下载的命名节点，逐个取得首次及独立重开原件，并核对修订来源。恢复 LIMENGPC 会话后用固定包复测。"
+  ]
+}
