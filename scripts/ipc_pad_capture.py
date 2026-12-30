@@ -153,6 +153,7 @@ def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
                             locator: [position(row) for row in rows[:MAX_REPORTED_LOCATORS]],
                         })
     pairs, samples = [], []
+    unresolved_reasons, unresolved_samples = Counter(), []
     for address, observed_rows in observed.items():
         ipc_rows = exported.get(address, [])
         if len(observed_rows) != 1 or len(ipc_rows) != 1:
@@ -161,9 +162,21 @@ def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
         ipc_row = ipc_rows[0]
         counts['unique_pairs'] += 1
         pairs.append((pad, ipc_row))
-        if ipc['has_net_aliases'] or pad['net'] in (None, '', 'N/C') or ipc_row['net'] in ('', 'N/C'):
+        pcb_net, ipc_net = pad['net'], ipc_row['net']
+        if ipc['has_net_aliases'] or pcb_net in (None, '', 'N/C') or ipc_net in ('', 'N/C'):
             counts['unresolved_nets'] += 1
-        elif pad['net'] == ipc_row['net']:
+            reasons = [reason for reason, applies in (
+                ('ipc-alias-table', ipc['has_net_aliases']),
+                ('ipc-empty', ipc_net == ''),
+                ('ipc-nc-token', ipc_net == 'N/C'),
+                ('pcb-null', pcb_net is None),
+                ('pcb-empty', pcb_net == ''),
+                ('pcb-nc-token', pcb_net == 'N/C'),
+            ) if applies]
+            unresolved_reasons.update(reasons)
+            if len(unresolved_samples) < MAX_REPORTED_LOCATORS:
+                unresolved_samples.append({'pad_row': index, 'ipc_line': ipc_row['line'], 'reasons': reasons})
+        elif pcb_net == ipc_net:
             counts['equal_named_nets'] += 1
         else:
             counts['conflicting_named_nets'] += 1
@@ -172,8 +185,21 @@ def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
     # Quantized interchange coordinates are tenth-mil (CUST 0) or micrometre (CUST 1).
     scale = Decimal('10') if ipc['units'] == 0 else Decimal('25.4')
     relative, bounds = _relative_positions(pairs, scale)
+    if counts['conflicting_named_nets']:
+        named_net_state = 'named-conflict'
+    elif not counts['unique_pairs']:
+        named_net_state = 'no-unique-pairs'
+    elif not counts['equal_named_nets']:
+        named_net_state = 'no-named-pairs'
+    elif counts['unresolved_nets']:
+        named_net_state = 'partial'
+    else:
+        named_net_state = 'all-unique-pairs-agree'
     comparison = {**counts, 'address_samples': address_samples, 'net_conflict_samples': samples,
-                  'relative_positions': relative}
+                  'relative_positions': relative, 'named_net_evidence': {
+                      'state': named_net_state, 'unresolved_reasons': dict(sorted(unresolved_reasons.items())),
+                      'unresolved_samples': unresolved_samples,
+                  }}
     if counts['duplicate_pcb_keys'] or counts['duplicate_ipc_keys']:
         unavailable = None
         if not repeat_body_stable:
@@ -332,6 +358,8 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
 def _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed):
     pad_rows, components, _ = typed
     comparison = compare_ipc_pads([row for row, _ in pad_rows], ipc)
+    for sample in comparison['named_net_evidence']['unresolved_samples']:
+        sample['typed_locator'] = pad_rows[sample['pad_row'] - 1][1]
     locations = {index for samples in comparison['address_samples'].values()
                  for sample in samples for index in sample.get('pad_rows', ())}
     locations.update(sample['pad_row'] for sample in comparison['net_conflict_samples'])

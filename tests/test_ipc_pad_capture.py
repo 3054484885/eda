@@ -60,6 +60,10 @@ class IpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['common_revision'], 'unknown')
         self.assertEqual(report['comparison']['equal_named_nets'], 2)
         self.assertEqual(report['comparison']['unresolved_nets'], 1)
+        self.assertEqual(report['comparison']['named_net_evidence'], {
+            'state': 'partial', 'unresolved_reasons': {'ipc-nc-token': 1, 'pcb-empty': 1},
+            'unresolved_samples': [{'pad_row': 3, 'ipc_line': 5, 'reasons': ['ipc-nc-token', 'pcb-empty']}],
+        })
         self.assertEqual(report['comparison']['relative_positions']['matching_orientations'], [{'x_sign': 1, 'y_sign': -1}])
         self.assertNotIn('SIG', json.dumps(report))
 
@@ -84,6 +88,9 @@ class IpcPadCaptureTests(unittest.TestCase):
         report = _inspect(_capture(wrong, wrong))
         self.assertEqual(report['comparison']['net_conflict_samples'], [{'pad_row': 1, 'ipc_line': 3}])
         self.assertIn('conflicting_named_nets', report['blockers'])
+        self.assertEqual(report['comparison']['equal_named_nets'], 1)
+        self.assertEqual(report['comparison']['unresolved_nets'], 1)
+        self.assertEqual(report['comparison']['named_net_evidence']['state'], 'named-conflict')
         report = _inspect(_capture(b=wrong))
         self.assertIn('ipc-noncomment-records-changed', report['blockers'])
 
@@ -183,6 +190,9 @@ class IpcPadCaptureTests(unittest.TestCase):
             locations = comparison['address_samples'][field]
             self.assertEqual(len(locations), 12)
             self.assertEqual(locations[0], {'pad_rows': list(range(1, 13)), 'occurrences': 15})
+        self.assertEqual(comparison['named_net_evidence'], {
+            'state': 'no-unique-pairs', 'unresolved_reasons': {}, 'unresolved_samples': [],
+        })
 
     def test_alias_table_availability_is_visible_without_renaming_nets(self):
         aliased = _ipc().replace(b'P  UNITS CUST 0\n', b'P  UNITS CUST 0\nP  NNAME1 GND\n')
@@ -191,6 +201,61 @@ class IpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['comparison']['unresolved_nets'], 3)
         self.assertEqual(report['comparison']['equal_named_nets'], 0)
         self.assertNotIn('GND', json.dumps(report))
+
+    def test_named_net_evidence_counts_overlapping_reasons_without_blocking_position_candidate(self):
+        pads = json.loads(_capture()['pads_json'])
+        pads[0]['net'], pads[1]['net'] = None, 'N/C'
+        data = (_ipc().replace(b'P  UNITS CUST 0\n', b'P  UNITS CUST 0\nP  NNAME1 GND\n')
+                .replace(b'327SIG', b'327   ').replace(b'327GND', b'327N/C'))
+        report = _inspect(_capture(data, data, pads=pads))
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['blockers'], [])
+        self.assertIs(report['engineering_verified'], False)
+        comparison = report['comparison']
+        self.assertEqual(comparison['relative_positions']['state'], 'relative-position-candidate')
+        self.assertEqual((comparison['unique_pairs'], comparison['unresolved_nets'], comparison['equal_named_nets']),
+                         (3, 3, 0))
+        self.assertEqual(comparison['named_net_evidence'], {
+            'state': 'no-named-pairs',
+            'unresolved_reasons': {'ipc-alias-table': 3, 'ipc-empty': 1, 'ipc-nc-token': 2,
+                                   'pcb-null': 1, 'pcb-empty': 1, 'pcb-nc-token': 1},
+            'unresolved_samples': [
+                {'pad_row': 1, 'ipc_line': 4, 'reasons': ['ipc-alias-table', 'ipc-empty', 'pcb-null']},
+                {'pad_row': 2, 'ipc_line': 5, 'reasons': ['ipc-alias-table', 'ipc-nc-token', 'pcb-nc-token']},
+                {'pad_row': 3, 'ipc_line': 6, 'reasons': ['ipc-alias-table', 'ipc-nc-token', 'pcb-empty']},
+            ],
+        })
+
+    def test_named_net_evidence_bounds_unresolved_samples_without_clipping_reason_counts(self):
+        pads = json.loads(_capture()['pads_json'])
+        for i, pad in enumerate(pads, 1):
+            pad['primitive_id'], pad['net'] = f'p{i:02d}', 'SECRET'
+        for i in range(4, 14):
+            pads.append(dict(pads[0], primitive_id=f'p{i:02d}', number=str(i), x=i))
+        for count in (12, 13):
+            with self.subTest(count=count):
+                data = (_ipc(extra=tuple((str(i), 'N/C', 100 + 10*i, 200) for i in range(4, count + 1)))
+                        .replace(b'327SIG', b'327N/C').replace(b'327GND', b'327N/C'))
+                report = _inspect(_capture(data, data, pads=pads[:count]))
+                self.assertEqual(report['state'], 'candidate-checked')
+                self.assertEqual(report['comparison']['unresolved_nets'], count)
+                self.assertEqual(report['comparison']['named_net_evidence'], {
+                    'state': 'no-named-pairs', 'unresolved_reasons': {'ipc-nc-token': count},
+                    'unresolved_samples': [{'pad_row': i, 'ipc_line': i+2, 'reasons': ['ipc-nc-token']}
+                                           for i in range(1, 13)],
+                })
+                self.assertNotIn('SECRET', json.dumps(report))
+
+    def test_named_net_evidence_reports_full_unique_pair_agreement(self):
+        pads = json.loads(_capture()['pads_json'])
+        pads[2]['net'] = 'THIRD'
+        ipc = _ipc(net='THIRD')
+        report = _inspect(_capture(ipc, ipc, pads=pads))
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['comparison']['equal_named_nets'], 3)
+        self.assertEqual(report['comparison']['named_net_evidence'], {
+            'state': 'all-unique-pairs-agree', 'unresolved_reasons': {}, 'unresolved_samples': [],
+        })
 
     def test_multiple_primary_images_are_not_a_single_board(self):
         data = _ipc().replace(b'P  UNITS CUST 0\n', b'P  UNITS CUST 0\nP  IMAGE PRIMARY\nP  IMAGE PRIMARY\n')
@@ -358,7 +423,9 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['comparison'], dict(equal_named=2, equal_empty=1))
 
     def test_native_cli_preserves_two_originals_and_reports_candidate(self):
-        typed_raw = json.dumps(self.typed()).encode()
+        typed = self.typed()
+        typed['result']['components'][0]['pads'] = list(reversed(self.pads))
+        typed_raw = json.dumps(typed).encode()
         result = self.check_pair(typed_raw)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, '')
@@ -376,6 +443,10 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['comparison']['unique_pairs'], 3)
         self.assertEqual(report['comparison']['equal_named_nets'], 2)
         self.assertEqual(report['comparison']['unresolved_nets'], 1)
+        self.assertEqual(report['comparison']['named_net_evidence']['unresolved_samples'], [{
+            'pad_row': 3, 'ipc_line': 5, 'reasons': ['ipc-nc-token', 'pcb-empty'],
+            'typed_locator': {'component_index': 1, 'pad_index': 1},
+        }])
         self.assertEqual(report['comparison']['relative_positions']['matching_orientations'], [{'x_sign': 1, 'y_sign': -1}])
         for key in ('ipc_before', 'ipc_after', 'ipc_byte_state', 'capture_sha256'):
             self.assertNotIn(key, report)
@@ -505,6 +576,9 @@ class ScopedIpcReplayTests(unittest.TestCase):
         self.assertEqual(checked['ipc_byte_state'], 'different-bytes')
         self.assertEqual(checked['ipc_noncomment_body'], 'same')
         self.assertEqual(checked['pad_count'], 3)
+        self.assertEqual(checked['comparison']['named_net_evidence']['unresolved_samples'], [
+            {'pad_row': 3, 'ipc_line': 5, 'reasons': ['ipc-nc-token', 'pcb-empty']},
+        ])
         self.assertEqual(checked['comparison']['relative_positions']['matching_orientations'], [{'x_sign': 1, 'y_sign': -1}])
         self.assertEqual(checked['common_revision'], 'unknown')
         self.assertEqual(checked['physical_mapping'], 'not-verified')

@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-IPC-NAMED-NET-EVIDENCE",
+  "title": "区分 IPC 位置核对与具名网络证据",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4 来源覆盖。固定基线 e1f24ac1bbf43bc414ee08123743673c3835022a。使用本机公开 RA6E2 PCB1 IPC 与封存 PCB2 原件，对两块 PCB 分别核对。仅改 Python 报告诊断。",
+  "work_completed": [
+    "QA 子代理从真实 PCB2 封存回执抽取 U1/H2 的 69 个唯一地址做位置试验，并复现人为改错 typed 网名时的位置候选结果。主代理在浏览器、原生和封存三个入口共用的比较器增加独立具名网状态与缺失原因。",
+    "主代理在内存读公开 PCB1 IPC 的 378/078 导体链和 317/327 电气位置。按具名网络、层和原始整数量化坐标，复算 U1/H2 在各自可访问层上的精确顶点及相连路径。",
+    "宿主子代理查立创开发板官方 P407/P408 软件 IIC 接线说明，与 PCB2 冻结源声明核对，保留板卡系列和具体装配的范围差异。"
+  ],
+  "problems": [
+    "IPC 的 N/C、空字段和别名表均可能使网名无法比较。即使 69 个位置全部匹配，只有 IPC 与 typed 时仍无法排除 typed 某个具名网与源 PCB 的冲突。",
+    "固定 PCB2 的 IPC 没有具名导体组。公开 PCB1 另有导体段与跳层候选，其数据不能替换 PCB2 的缺项。",
+    "公开实物文档可提供 GPIO 复用功能的旁证，未定位冻结 PCB2 对应的装配修订或批次。"
+  ],
+  "solutions": [
+    "每个唯一地址按 `named_net_evidence.state` 分列无唯一地址、无可比较具名网、部分可比、具名冲突或全部唯一项具名相等。保留候选状态和退出码语义。",
+    "报告六种可重叠的不可比原因，最多取 12 个定位。原生模式给 typed 原始器件与焊盘数组索引。空值和 N/C 保留声明，不回填为工程 NC。",
+    "按公开 IPC-D-356A 格式分离 378 起始、078 延续和显示孔径，继承省略的坐标轴。同网同层同坐标连顶点，只有原文 317、VIA、镀通、A00 与两层的同网同坐标均命中才另记跨层候选。 [导体记录](https://web.pa.msu.edu/hep/atlas/l1calo/hub/hardware/components/circuit_board/ipc_356a_net_list.pdf#page=6) [测试点访问列](https://web.pa.msu.edu/hep/atlas/l1calo/hub/hardware/components/circuit_board/ipc_356a_net_list.pdf#page=5)"
+  ],
+  "validation": [
+    "固定 PCB2 的 IPC SHA-256 1faf3ed696c0bae13bb5c5f81f64193bb12656b93b5122bab752989504ab9566，175 条原始位置记录均为 N/C。正式封存报告仍因两个重复地址阻断。171 个唯一配对均给 `ipc-nc-token`，其中 3 个 typed 网名为空，`named_net_evidence.state=no-named-pairs`，标准格式 JSON SHA-256 43d5efa8af9f617cfd94aa27d44fe671ccee0b1967dcf7de0aac4befbc80e304。",
+    "从真实封存只在内存抽取 U1/H2 69 个记录，IPC 和 typed 相对位置均通过候选。将其中一个 typed 具名网改成合成冲突值，报告的位置结果、0 个具名配对与 69 个 `ipc-nc-token` 仍相同。该试验只说明给定证据无法反驳网名的变化。真实 175 个 typed 与 PCB2 PAD_NET 实体已另行逐项相符。",
+    "公开 PCB1 的 IPC SHA-256 19e19a41572c331e6c5efedf2c7d8ebd8e8cc86f3e8e82154187c2f14377fe3b。原生和浏览器模式各为 171 个唯一配对，其中 168 个具名相等，3 个 IPC N/C 与 typed 空值同时记录。原生样本成功沿 typed_locator 回到对应空字段。加入新诊断前后其他报告字段逐字节一致；新版正文 SHA-256 分别为 c8ae7cf13f305ba5c45705923c4d646c0b0f4b1897c07f0a1779007b678790ef、6578c4c940795523ff0287f34e74164cc31d1b8d0f1e807fb13a310422301850。原件前后摘要一致。",
+    "公开 PCB1 共有 148 个 378 起始及 129 个 078 延续，L01 88 组、L02 60 组，共 1152 个模态展开后的顶点和 46 个导体网名。U1 的 49 个、H2 的 20 个测试位置均命中同网和可访问层的精确顶点。复算到 12 对 U1/H2 同层路径；28 个满足条件的同网 VIA 顶点允许另连 5 对。固定 PCB2 无 378/078，未对它推断这些路径。",
+    "PCB1 同层样本中，U1/11 与 H2/13 的测试点原文行是 120/47，导体是 571–573；U1/12 与 H2/12 是 121/48，导体 440–441。GND 的 U1/31 与 U1/49 是两处位置，原文行 140/158，经 582 描述相连候选。H2/1 与 H2/2 的原文行为 59/58，L01 由 366 描述相连候选。未以 GND 同名填补没有顶点路径的其他焊盘。",
+    "立创开发板官方教程原页 276561 字节，SHA-256 2b8330625b9f22fa30bf2936466dddee1f1da641568f2477b92cc83f4f3aa37e。它把 P407/P408 分配给本例程 SCL/SDA。冻结 PCB2 第 2822、2823 行分别声明 H2/13 为 P408、H2/12 为 USB_VBUS，同板第 2950–2951 行为 U1/11 和 U1/12 的相应声明。按已有瑞萨 Table 1.16 的 P407/USB_VBUS 复用关系对照。原厂资料的范围是 GPIO 配置，未让物料装配或保存修订变为已验证。 [立创开发板例程](https://wiki.lckfb.com/zh-hans/a6e2/module/screen/0-96-iic-single-screen.html#_3、引脚选择)",
+    "审查子代理独立复算 32 组合成空值、标记、具名和别名条件，旧字段和阻断原因完全相等。定向 29 项通过，覆盖五种诊断状态、15 对重叠原因只显示 12 条明细、原生 typed 定位和旧封存候选状态。",
+    "固定 Node 公开模拟入口回放四组，位置结果、具名总数与旧阻断保持原值。两组稳定输入为候选，正文漂移和 PWM 双侧缺项均阻断。",
+    "公开 PCB1 EPRO2 原件 SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。用上节点的板框平移将归档坐标映射到 IPC 量化坐标。对同网同层的 LINE，允许端点互换和各轴 1 个 IPC 单位偏差。1002 条非零 IPC 线段中 485 条各命中唯一原始 LINE，覆盖全部 485 个源 LINE，另 517 条没有按这个直线规则命中。U1/12 到 H2/12 的四段对应归档第 3277–3280 行。",
+    "对 192 条公开 PCB1 的源 ARC，以原始两端点和有向弧角计算圆心。检索同网同层、两端各轴 1 单位内的 IPC 连续顶点切片，核对遍历角度与半径误差不超过 1.5 个 IPC 单位。192 条均找到匹配切片，未见来自多组导体的歧义。U1/11 到 H2/13 的 IPC 571 对应 ARC 行 4020–4022，IPC 582 对应 ARC 行 4117。该步骤比较的是导出分段，不认证铜形状或制板结果。",
+    "PCB1 的源 VIA 按同名网络和板框平移后的中心位置，对 IPC 317/VIA/PA00 在各轴 1 单位内匹配。113 处源 VIA 一对一命中 113 条导出，包含上述用作跨层候选的 28 处。保留源文件其他导体、铜面与制造属性的独立验证边界。",
+    "最终 Python 全量回归 985 项，982 通过、3 跳过、0 失败，410.025 秒。在 D 盘无配置 PowerShell 加载项目环境后执行 python -m unittest discover -s tests -v。最终日志 SHA-256 c5e28b4e30de32a9e0c370dc4340232f66278f537eeaece64142139b1cb24222。"
+  ],
+  "remaining_limits": [
+    "具名诊断仅对唯一地址；报全相等时仍须分别核对单侧缺项、重复实体、覆盖范围和同修订。未做全图连通、异网投影交叉、弧线或焊盘实际触铜、铜皮延伸、设计规则、实际加工或工程签核。",
+    "PCB2 的同修订制造侧具名网络、H2 实际装配、双命名保存节点及独立重开仍缺。LIMENGPC 仍待获准可用会话。未更新本机网页版扩展。",
+    "本轮保持原件不变，未生成工程副本或额外原件。代码净增 28 行，删码 99%、整机提速 1000 倍及全功能等价未验收。"
+  ],
+  "research_basis": [
+    "对应 E06 的原始位置、网名声明、图元定位与覆盖分层。借鉴 DocEDA 保留来源层，路径复算仅在明确的同网与坐标边界内进行。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/ipc_pad_capture.py",
+    "tests/test_ipc_pad_capture.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-IPC-BOARD-EDGE.json",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-ARCHIVE-PROJECT-UUID.json",
+    "docs/progress/2026-12-29-M4.1-N1-RENESAS-EPAD-49.json",
+    ".runtime/m41-native-pcb2-ipc-20261230/coordinator-result.json",
+    ".runtime/m41-native-pcb2-ipc-20261230/pcb-reader/probe-result.json",
+    ".runtime/m41-pway-live-20261230/public-pcb1.ipc",
+    ".runtime/m41-pway-live-20261230/public-pcb1-eext023-ipc-pad-capture.json",
+    "adapters/jlceda/bench/replay-online-ipc-pads.mjs",
+    ".runtime/tmp/m41-n1-ipc-named-net-evidence-python.log",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2"
+  ],
+  "next_goals": [
+    "从同一有权导出工程取得两个已有的不同正文保存版本及各自独立重开原件，续核 A1 修订。",
+    "取得 PCB2 同修订的独立制造网名或可校验铜层材料，并从获准 LIMENGPC 会话复测网页版。"
+  ]
+}
