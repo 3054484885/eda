@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-ONLINE-NAMED-NODES",
+  "title": "在线工程真实命名节点身份与独立复开取证",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.2。只在嘉立创 EDA 专业网页版中创建可回收测试工程，建立两个内容不同的命名保存节点，完成首次打开与独立复开身份观察，并尝试收集原生 EPRO2、ENET、IPC 和 typed 焊盘原件。",
+  "work_completed": [
+    "通过文件→工程另存为创建私有测试工程 M4.1-RA6E2-A1-TEST，工程 UUID 为 9543b820d6c24aa6b4a2cf02492e9b06。",
+    "在 P1.Schematic1 放置一条文本说明，并先保存 A-BASE-NOTE，再把正文改为 M4.1 A1 TEST NODE B 后保存 B-UPDATED-NOTE。",
+    "版本管理列表同时显示 A-BASE-NOTE 与 B-UPDATED-NOTE。A 版本 UUID 为 c4da1ec8f06a43d2abbaffa0ad39cffa，B 版本 UUID 为 fc05024962ba4500bc32e6919e564656。",
+    "A、B 均完成节点首次打开和再次从版本管理独立复开。两次复开均能进入只读节点上下文，原理图页 UUID 为 e6a2528e624140759706b28dea1a71e6，PCB UUID 为 dd88ba56c6a8406e84b9fe4562b25cde。",
+    "对既有公开 RA6E2 EPRO2 做一次独立命令回读，公开基线状态为 candidate-checked。"
+  ],
+  "problems": [
+    "只读节点窗口中的 0.26.0 扩展菜单没有出现 AI 在线上下文的私有归档和私有 IPC 采集项，当前可见项只有 EDA Agent 的连接控制，因此四个节点槽位的原生 EPRO2、同期 ENET、IPC 和 typed 焊盘原件尚未落盘。",
+    "没有把公开工程的已有工件复制为新工程证据。节点名称、页面 UUID 和 PCB UUID 已观察到，但共同保存修订权威仍未知。"
+  ],
+  "solutions": [
+    "保留四个节点窗口操作事实、工程/页/PCB/节点 UUID、正文差异及首次/独立复开状态到 D 盘私有 JSON，阶段报告保持 in_progress。",
+    "使用现有 epro2_source.py 对公开基线归档执行一次只读身份复算，证明工具入口仍可回读，但不把该结果升级为新工程验证。",
+    "将扩展菜单缺失作为明确阻塞项，下一步优先在可编辑工程上下文重新连接或重新启用已授权 0.26.0 后采集四个槽位原件。"
+  ],
+  "validation": [
+    "网页端版本管理可见 A-BASE-NOTE 与 B-UPDATED-NOTE，两个描述分别为 M4.1 A baseline note for independent reopen evidence 与 M4.1 B updated note for independent reopen evidence。",
+    "浏览器 URL 和 PCB 子页资源标识核对了新工程、P1.Schematic1 和 PCB1 的 UUID。",
+    "scripts/epro2_source.py --inspect-saved-archive 对公开基线返回 state=candidate-checked，archive_sha256=7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。",
+    "本记录未声称 EPRO2/ENET/IPC/typed 四槽采集完成，也未声称修订权威、工程范围覆盖、AI 准确率、删码 99% 或提速 1000 倍。"
+  ],
+  "remaining_limits": [
+    "四个真实节点槽位仍缺原生 EPRO2、同期 ENET、IPC-D-356A 和 typed 焊盘 JSON，A1 内容对照尚未通过。",
+    "版本节点与完整工程保存修订的共同权威未知，当前节点页面为只读复开观察。",
+    "没有测量删掉 99% 代码、速度提高 1000 倍或全功能等价，这些目标需要独立基准和回归证据。"
+  ],
+  "research_basis": [
+    "本工作包把论文来源分层与可复现实验边界落实为身份、工件、读取和验证状态的分离。网页节点身份观察属于工程接入证据，不是论文效果结论。",
+    "未知修订权威、未采集原件和扩展菜单缺失均保留为阻塞或未知，不用界面名称、模型置信度或单次回读替代工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "scripts/stage_feedback.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-NATIVE-IPC-ENET.json",
+    ".runtime/m41-named-node-identity-20261230/online-named-node-identity.json",
+    ".runtime/m41-named-node-identity-20261230/public-baseline-recheck.json"
+  ],
+  "next_goals": [
+    "在同一测试工程的可编辑主分支或可用扩展上下文重新显示 0.26.0 AI 在线上下文菜单，按 A 首次、A 复开、B 首次、B 复开采集四份完整归档、四份 ENET、四份 IPC 和四份 typed 焊盘原件。",
+    "运行 --native-saved-node-control 与 --pcb-evidence，若内容对照通过再形成独立修订绑定和 M4.1 A1 交付记录。",
+    "清理仅为本次重试产生的临时接收文件，保留唯一原件和私有证据指针，不把私有原文加入 GitHub。"
+  ]
+}
