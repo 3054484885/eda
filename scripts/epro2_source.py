@@ -163,10 +163,12 @@ def inspect_bytes(raw):
                         chunks.append(chunk)
             if length != info.file_size:
                 raise ValueError('Archive member size mismatch')
+            member_sha256 = digest.hexdigest()
             inventory.append(dict(path=info.filename,kind='directory' if info.is_dir() else 'file',bytes=length,
-                                  sha256=digest.hexdigest(),crc32=info.CRC))
+                                  sha256=member_sha256,crc32=info.CRC))
             if info is sources[0]:
                 source_bytes = b''.join(chunks)
+                source_sha256 = member_sha256
             elif info is project[0]:
                 metadata_bytes = b''.join(chunks)
         if not source_bytes:
@@ -174,7 +176,7 @@ def inspect_bytes(raw):
         metadata = metadata_json(metadata_bytes)
     report = dict(schema_version=1,kind='jlceda-epro2-source-inventory',archive_sha256=hashlib.sha256(raw).hexdigest(),
                   archive_bytes=len(raw),expanded_bytes=total,entries=inventory,project_metadata=metadata,
-                  source_entry=sources[0].filename,source_sha256=hashlib.sha256(source_bytes).hexdigest(),
+                  source_entry=sources[0].filename,source_sha256=source_sha256,
                   extracted_source_filename='source.epru',semantic_validation='not-run',host_verification='not-run',
                   limits=['Byte extraction only; EPRU parsing and engineering correctness are not established.',
                           'All members are hashed/CRC-read; only EPRU bytes are emitted. Images/other members remain in original archive.',

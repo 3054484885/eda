@@ -89,8 +89,7 @@ def _documents(data, *, locations=None):
     return documents
 
 
-def _canonical(value):
-    return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
+_canonical = json.JSONEncoder(sort_keys=True, ensure_ascii=True, allow_nan=False).encode
 
 
 class _Body:
@@ -99,11 +98,20 @@ class _Body:
 
     @cached_property
     def payloads(self):
-        return [(shell['type'], '' if payload is TOMBSTONE else _canonical(payload))
-                for _, shell, payload in self.rows[1:]]
+        return _payload_rows(self.rows)
 
     @cached_property
     def shells(self):
+        if 'payloads' not in self.__dict__:
+            # A shell-first comparison validates each shell before its payload.
+            pairs, payloads = [], []
+            for _, shell, payload in self.rows[1:]:
+                shell_text = _canonical(shell)
+                payload_text = '' if payload is TOMBSTONE else _canonical(payload)
+                pairs.append((shell_text, payload_text))
+                payloads.append((shell['type'], payload_text))
+            self.payloads = payloads
+            return pairs
         return [(_canonical(shell), payload)
                 for (_, shell, _), (_, payload) in zip(self.rows[1:], self.payloads)]
 
@@ -112,9 +120,8 @@ class _Body:
         return Counter(self.payloads)
 
 
-def _payload_rows(rows, keep_shell=False):
-    return [(_canonical(shell) if keep_shell else shell['type'],
-             '' if payload is TOMBSTONE else _canonical(payload))
+def _payload_rows(rows):
+    return [(shell['type'], '' if payload is TOMBSTONE else _canonical(payload))
             for _, shell, payload in rows[1:]]
 
 
@@ -350,22 +357,22 @@ def audit_live_page(archive, disk, live, receipt):
         rows = docs.get(('SCH_PAGE', uuid), [])
         if len(rows) != 1 or (label == 'live' and set(docs) != {('SCH_PAGE', uuid)}):
             raise ValueError(f'{label}: pinned page missing, ambiguous or outside scope')
-        blocks[label] = rows[0]
+        blocks[label] = _Body(rows[0])
     pairs = []
     for a, b in (('disk', 'live'), ('live', 'archive'), ('disk', 'archive')):
         left, right = blocks[a], blocks[b]
         pairs.append({'from': a, 'to': b,
-                      'raw_record_lines_equal': [r[0] for r in left] == [r[0] for r in right],
-                      'ordered_body_shell_and_payloads_equal': _payload_rows(left, True) == _payload_rows(right, True),
-                      'ordered_body_payloads_equal': _payload_rows(left) == _payload_rows(right),
-                      'axis_field_diagnostic': _axis_evidence(left, right),
-                      'unmatched_from_payloads': _diff_counts(Counter(_payload_rows(left)) - Counter(_payload_rows(right))),
-                      'unmatched_to_payloads': _diff_counts(Counter(_payload_rows(right)) - Counter(_payload_rows(left)))})
+                      'raw_record_lines_equal': [r[0] for r in left.rows] == [r[0] for r in right.rows],
+                      'ordered_body_shell_and_payloads_equal': left.shells == right.shells,
+                      'ordered_body_payloads_equal': left.payloads == right.payloads,
+                      'axis_field_diagnostic': _axis_evidence(left.rows, right.rows),
+                      'unmatched_from_payloads': _diff_counts(left.counts - right.counts),
+                      'unmatched_to_payloads': _diff_counts(right.counts - left.counts)})
     return {'schema_version': 1, 'kind': 'jlceda-scoped-page-source-comparison', 'page_uuid': uuid,
             'revision_authority': 'unknown', 'engineering_verified': False,
             'archive_sha256': _digest(archive_bytes),
             'representations': {k: {'container_sha256': _digest(v), 'container_bytes': len(v),
-                                     'page_records': len(blocks[k])} for k, v in streams.items()},
+                                     'page_records': len(blocks[k].rows)} for k, v in streams.items()},
             'pairs': pairs}
 
 

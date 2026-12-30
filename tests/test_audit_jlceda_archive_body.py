@@ -181,12 +181,22 @@ class ArchiveBodyAuditTest(unittest.TestCase):
                    'page_source_sha256': digest(active), 'page_source_bytes': active.stat().st_size}
         report = audit_live_page(self.archive, disk, active, receipt)
         self.assertEqual([p['ordered_body_payloads_equal'] for p in report['pairs']], [True, False, False])
+        self.assertEqual([p['unmatched_from_payloads'] for p in report['pairs']], [{}, {'COMPONENT': 1}, {'COMPONENT': 1}])
+        self.assertEqual([p['unmatched_to_payloads'] for p in report['pairs']], [{}, {}, {}])
         self.assertFalse(report['pairs'][0]['raw_record_lines_equal'])
         with self.assertRaisesRegex(ValueError, 'outside scope'):
             audit_live_page(self.archive, disk, active, {**receipt, 'page_uuid': 'wrong-page'})
         active.write_bytes(active.read_bytes() + b'\n')
         with self.assertRaisesRegex(ValueError, 'bytes do not match'):
             audit_live_page(self.archive, disk, active, receipt)
+        invalid = self.head + b'{"type":"COMPONENT","ticket":1e999}||{"x":-1e999}|\n'
+        active.write_bytes(invalid)
+        with self.assertRaises(ValueError) as shell_error:
+            json.dumps({'ticket': float('inf')}, sort_keys=True, allow_nan=False)
+        with self.assertRaises(ValueError) as live_error:
+            audit_live_page(self.archive, disk, active,
+                            {**receipt, 'page_source_sha256': digest(active), 'page_source_bytes': len(invalid)})
+        self.assertEqual(str(live_error.exception), str(shell_error.exception))
 
     def test_paired_enet_requires_both_exact_artifacts_and_retains_unknown_scope(self):
         self.save(self.head + self.first)

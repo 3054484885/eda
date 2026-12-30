@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SOURCE-AUDIT-REUSE",
+  "title": "归档三方回读复用正文比较与 EPRU 摘要",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。固定基线 5b0d7f126a555a295163ba238d1c68386defad35。范围为本机 Python 证据 CLI 的归档、磁盘源码、活动页正文三方回读及 EPRO2 成员提取；使用既有封存原件，不启动 EDA。",
+  "work_completed": [
+    "复用现有 _Body，在一次三方核对内为每种来源构建一次外壳和正文比较表示，并缓存载荷计数。原始行比较、坐标差异诊断及两个方向的计数继续读取各自数据。",
+    "EPRO2 直接复用解压读取源成员时已得到的 SHA-256，省去对合并后的 EPRU 再散列。各成员的读取长度、CRC、内容摘要，以及外层 ZIP 摘要和调用入口的原件复读仍执行原有校验。",
+    "审查子代理独立以固定提交和两份实际活页回执核验输出，并使用 Python ZIP 读取交叉核对真实 EPRU。QA 子代理测量单档检查的解包、二次原件读取和重复摘要成本。"
+  ],
+  "problems": [
+    "三种表示参与三对比较。旧入口在每对中分别为有外壳相等、正文相等和双向计数多次构建相同的规范化 JSON。",
+    "改用已有缓存后需要保持失败顺序。三方入口首次按行先序列化外壳，再序列化该行正文；整档审计原有正文优先路径另有调用者。",
+    "流式解压已给每个成员计算 SHA-256，归档清单为 EPRU 另算一次完全相同的输入。"
+  ],
+  "solutions": [
+    "在三方入口保持第一步外壳校验顺序，并在整个表示成功后复用已验证载荷。按正文优先调用的既有入口继续沿用原顺序。新增同一行的正负无穷值反例，并核对三对载荷双向差异。",
+    "将已校验 EPRU 在同一解压循环中的成员摘要用于顶层 source_sha256。并行角色复核真实样本与反例，主代理按固定基线交替测量。"
+  ],
+  "validation": [
+    "本机 Python 3.14.6，同一进程交替先后、每侧三次预热，含原件读取与完整核对，排除进程启动及结果序列化。Schematic1/P1 各 21 次，中位 455.767→271.149 毫秒，1.681 倍，配对耗时差中位 −188.933 毫秒。报告 3100 字节，UTF-8 末尾 LF 的 SHA-256 为 7599626787c9caa3f771ae5ffcfb7c3ce38a2fa54eb4045c20ced5bb00b097f8。",
+    "Schematic2/P1 各 21 次，同口径中位 163.692→168.190 毫秒，配对差中位 −4.571 毫秒，未测出稳定收益。报告 2310 字节，SHA-256 为 89cfb4e11e3dbeb2233c7438760f54c22249c6cca2938164168b094f0bacf43a。",
+    "对实际公开 RA6E2 PCB1 EPRO2 原始字节，在内存测量各 33 次完整解压、成员 CRC 和 SHA-256 校验，中位 14.636→12.725 毫秒，1.150 倍，配对差中位 −1.509 毫秒。归档清单 JSON 2515 字节，SHA-256 为 ce89bd7492a251e472bf2437e6935a7305d56f5922d01b0776d95e8be7a49c40。",
+    "所有计时样本的完整 JSON 与基线逐字节相同，输入原件哈希在测量前后相同。公开 RA6E2 的 EPRU 原件还通过独立 ZIP 读取与 SHA-256 核对。旧版与复用版两组现场页的规范化调用计数分别为 36942→7398、1050→210。",
+    "定向测试覆盖既有归档 CRC 拒绝、源摘要、回读漂移及两种保存节点接口。新增断言覆盖三对准入回读的双向差异与外壳错误优先级。",
+    "另用三份既有原件复算公开 RA6E2 U1/H2 的单文件 --require-project-templates 入口，退出 0。结果 24023 字节，SHA-256 e4ae4d557a926fd2ad0a1731861b58965260a1ee3cbe71a0470e9e6ee0e4d09c，与已发布结果完全一致，三份输入字节未变。",
+    "Python 全量 975 项，972 通过、3 跳过、0 失败，433.985 秒。D 盘日志 SHA-256 942f29c38b01181e8e993c087b91b9b3b271a9f649a63e7f1c2c45516b966ac6。"
+  ],
+  "remaining_limits": [
+    "本节点生产代码净增 9 行。观察到的性能提升限于较大的本地三方核对和 EPRO2 内存提取。小页测量有波动，99% 删码、1000 倍端到端提速和全功能等价仍待实证。",
+    "A1 仍待同一可导出工程的真实改动命名节点、独立重开及文件修订绑定。LIMENGPC 在线复测仍待恢复授权会话。",
+    "比较基线、对照结果均在内存处理。D 盘只保留本节点一份忽略目录的全量测试日志，未复制原件或发布私有证据。"
+  ],
+  "research_basis": [
+    "对应 E06 的源文档、宿主与归档来源分层。沿用 DocEDA 在项目中的工程取舍，以原件、记录外壳、正文和候选状态分别取证。此优化只改变本地重复计算的次数。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/audit_jlceda_archive_body.py",
+    "scripts/epro2_source.py",
+    "tests/test_audit_jlceda_archive_body.py",
+    "docs/progress/2026-12-27-M4.1-N1-NATIVE-PAGES.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EPRO2-ORIGINAL-HANDOFF.json",
+    ".runtime/scoped-host-m41-native-p1-20261227/supervisor-result.json",
+    ".runtime/scoped-host-m41-native-p2-20261227/supervisor-result.json",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/tmp/m41-n1-source-audit-reuse-python.log"
+  ],
+  "next_goals": [
+    "使用有导出权限的同一工程中的两个真实命名版本，完成原始文件落盘、独立重开及修订绑定。",
+    "目标库和迁移仍按 A1 门禁执行。取得 LIMENGPC 已授权会话后按固定发布包进行网页版在线回读。"
+  ]
+}
