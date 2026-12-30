@@ -47,6 +47,19 @@ Get-FileHash -LiteralPath $out
 
 components 包含全部活动 COMPONENT，含无位号的图框。按属性行区分缺失、空白、非法、重复和已观察。每个 same_designator 数字对应 page_matches 中的 index 字段，不能直接用作该数组下标。由 page_uuid 在 pages 查文件，再按原始行复核各项 Device 和 Unique ID。重复位号声明可产生多个文本命中，最多比较 100000 对，超限拒绝。没有命中或没有 WIRE 均不能证明断开。此命令不运行仿真，不合并器件，不将结果送入网表或候选包，保留 simulation-files-unmapped。
 
+## 复算 Protel2 与 ENET 原始网表
+
+使用已封存的原始网表和独立给定的 ENET 工程 UUID。两个输入路径指向 D 盘上的对应原件。
+
+```powershell
+. .\scripts\project-env.ps1
+python scripts/compare_jlceda_enet_v2.py --protel2 $protelPath --enet $enetPath --expected-project $projectUuid
+```
+
+当前识别嘉立创专业版样本的 `PROTEL NETLIST 2.0`。组件区读取成对字段及独立的 `*` 与 `]` 终止行，要求唯一位号和 Unique ID。网络区的网名去掉一个末尾分隔空格，端点读取首项位号和脚号，描述与电气类型不参与比较。ENET 的原始对象键提供 UID，冗余 Unique ID 和 Pin Number 如有声明须一致。原始编号保留前导零。报表记录两个字节摘要、按位号比对的 UID、按位号和脚号比对的具名端点，以及 ENET 空网端点。差异和空网样例限各 12 条，附原始行号或 JSON 指针。
+
+标准输出的 `jlceda-protel2-enet-comparison` v1 使用 `candidate-checked`（退出 0）表示已观测组件 UID 和具名端点均相符，`blocked`（退出 3）表示有差异或没有具名端点。文件不可读、漂移、工程不符或格式无效时退出 1。范围始终为 `emitted-only`，修订权威为 `unknown`，ENET 的空网保持 NC 意图未知。Protel2 原件不提供独立项目身份。这份诊断不参与闭包升级。
+
 ## 顶层合同
 
 ```json
