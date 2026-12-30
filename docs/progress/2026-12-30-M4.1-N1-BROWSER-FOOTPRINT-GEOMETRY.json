@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-BROWSER-FOOTPRINT-GEOMETRY",
+  "title": "完整网页版归档的 U1/H2 来源属性与焊盘几何复核",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4，基线 de3ef6ff8bd3617a04d83a696024f17c8d1242ec。对本机已有公开 RA6E2 P1/PCB1 的 V4.1.148 EPRO2 与 typed 原件做新增的属性定位和几何核对。固定桌面 PCB2 IPC 单独保留。",
+  "work_completed": [
+    "读完整 EPRO2，核对页到板及 PCB 到板的同板声明。回查全部五个目标原理图 COMPONENT 及所附属性。进一步追溯两个 PCB COMPONENT 的直接 Footprint ATTR、对应封装原始 PAD 和板侧 PAD_NET。",
+    "以原始局部焊盘标识和字符串脚号匹配宿主原数组。比较 69 项放置中心、层、角度、铜形状、钻孔及金属化，另外测试反向角度和单轴镜像候选。",
+    "主代理与 EDA、QA 子代理独立复算，保留物理行号、摘要及比较规则。复用现有解析器和项目内 easyeda-format Skill，全程由 D 盘读取原件，计算在内存执行。"
+  ],
+  "problems": [
+    "网页早期源码弹窗存在长度限制，完整归档可扩大属性缺项的核对范围。五实例均无直接 Footprint，四个 U1 单元无直接 Symbol，H2 设备默认封装 UUID 又与此 PCB1 实例直接引用的派生封装 UUID 不同。",
+    "本样本每个所选封装有三段 DOCHEAD，首段只登记，第二段包含 META，第三段才含 PAD 与 CANVAS。U1 画布设置显示 mm，H2 显示 mil。将 U1 存储坐标按 mm 换算会混淆显示配置和图元数据。",
+    "网页版原生下载仍未取得绑定 D 盘路径的 IPC 原件。官方绝对路径保存 API 的适用范围为客户端，网页中的文件下载路径由浏览器处理。 [官方绝对路径保存 API](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filesystem.savefiletofilesystem.html)"
+  ],
+  "solutions": [
+    "按 UUID 和唯一正文分限所选原始声明。由 PCB COMPONENT 位号和 Footprint ATTR 选模板，按 [PAD_NET, componentId, padNumber, localPadId] 回查封装，要求 typed primitiveId 等于 componentId 与 localPadId 的连写。原理图实例直连、DEVICE META 和 PCB 实例的封装关系分别记录。",
+    "本轮只比较两个零 CANVAS 原点的顶层实例。局部 PAD 中心使用原始 mil，按逆时针为正将 (u,v) 旋转 theta，再加 PCB 实例锚点得到 (x+cos(theta)*u-sin(theta)*v, y+sin(theta)*u+cos(theta)*v)。中心按每轴 0.05 mil 检查，并复核舍入至 0.1 mil 的 typed 值。铜形尺寸用 typed shape 数组，避免把旋转后包围盒宽高当作局部铜形尺寸。 [官方组件格式](https://github.com/easyeda/easyeda-format-skill/blob/e640ab3ec6fbb00c320cee36ccdfe64d4d97be5f/skill_zh-cn/primitives/PCB/component.md) [官方封装画布格式](https://github.com/easyeda/easyeda-format-skill/blob/e640ab3ec6fbb00c320cee36ccdfe64d4d97be5f/skill_zh-cn/primitives/FOOTPRINT/canvas.md)",
+    "复算时用 scripts/epro2_source.py 的 inspect_bytes 对归档解包至内存，并用 _native_archive_design 核对 P1 与 PCB1。同一 EPRU 成员用 scripts/audit_jlceda_archive_body.py 的 _documents 建立原始行位置；typed 原件沿用 scripts/ipc_pad_capture.py 的身份和完整性检查。按下面的行号回查，与两份原始文件摘要对应。"
+  ],
+  "validation": [
+    "原件归档 1289426 字节，SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5；EPRU 成员 3414697 字节，SHA-256 5441024f3e1d06fcf9ec1313edcd8c368a7b895d23d0eef9f0baa4b52e1514e3；typed 回执 183954 字节，SHA-256 db6a902d1a00e5e1895ff8f9cbb87528c2836342582743e771785ca2f74d5fb5。两原件前后字节相同。",
+    "工程 24867d7866f84e988a2ea8d5c79413c9、板 167734593fee1058、P1 e6a2528e624140759706b28dea1a71e6、PCB1 dd88ba56c6a8406e84b9fe4562b25cde。P1 投影 1324 行含 623 个 ATTR。U1 四个原始实例 e1135/e1173/e1286/e1348 在 EPRU 物理行 1164/1175/1186/1197，H2 e7442 在 1644。均缺直接或 COMPONENT.attrs 内嵌 Footprint，U1 也缺直接或内嵌 Symbol。H2 Symbol ATTR e7452 在 1646，值 f35b6b83d72f4ad6a576823ad1175ef5。",
+    "U1/e32 在 EPRU 第 4868 行，Footprint 直连第 4918 行，UUID 9585d853cf5e41308dac5cdc93dc3094。PAD_NET 第 4869–4917 行，封装正文头第 6015 行，CANVAS 第 6038 行，PAD 第 6157–6205 行。H2/e16 对应第 4740、4761、4741–4760、6546、6547、6737–6756 行，直接封装 UUID dd88ba56c6a8406e84b9fe4562b25cde_e16。typed 原数组位置从 0 起算，U1 为 components[25].pads[0..48]，H2 为 components[10].pads[0..19]。",
+    "U1 DEVICE META 第 7450 行给出 Symbol 与默认 Footprint，默认 Footprint 与 PCB1 实例相同。H2 DEVICE META 第 7426 行给出默认 Footprint dcca197cf82c4dca9e7c25ccac8cf2e3，模板 PAD 第 5398–5417 行。H2 默认和 PCB1 派生封装 20 个编号与本地 ID 全匹配，差异为派生件 20 个 unusedInnerLayers 空数组和 1 号矩形默认形状多 radius=0。两份直接 PCB1 封装的全部 PAD 载荷按本地 ID 与冻结上游 PCB1 对应封装逐字段一致。 [上游 PCB1 来源](https://github.com/easyeda/easyeda-viewer/blob/6afb7258e8e46bd636240e8113a48a883f9488f8/samples/RA6E2-eprj3/pcb/PCB1.epcb2)",
+    "U1 的 49 项层 1 焊盘在 −135° 时最大 X/Y 残差为 0.048236/0.043646 mil，最大欧氏残差 0.054454 mil。反向 +135° 仅 49 号中心满足逐轴阈值，最大单轴残差 188.096214 mil。H2 的 20 项层 12 通孔焊盘在 0° 时最大 X/Y 残差为 0.0245/0 mil。两个实例合计 69/69 每轴符合 0.05 mil，舍入至 0.1 mil 后 69/69 与 typed 坐标一致。",
+    "69 项的层、角度、金属化、铜形状类型与孔字段一致。U1 为 48 个长圆和 1 个无孔矩形，49 号模板宽高 208.661 mil，typed shape 为 208.7 mil。H2 为 1 个矩形和 19 个椭圆，20 个金属化圆孔均为 47.244 mil。铜形轴尺寸最大差 U1 为 0.039 mil、H2 为 0.034 mil。",
+    "记录只新增 JSON 和生成 Markdown。未修改业务代码，未重跑整仓行为测试。"
+  ],
+  "remaining_limits": [
+    "H2 处于零角度，且局部焊盘 Y 都为零，对反向角度或翻转局部 Y 不敏感。其他原点、底层换面、拼板和所有板级几何不在此次实测范围。",
+    "该结果仅支持网页版 PCB1 的局部中心、层和形状候选。原理图直接 Footprint 缺项、独立物理 pin-pad、共同保存修订、网页同期 ENET/IPC 和全设计电气覆盖仍未验证。A1 正式门禁及 LIMENGPC 在线验收仍待完成。",
+    "原有归档与 typed 文件留在 D 盘，未生成新运行副本。本轮 0 生产代码变更，未验证 99% 删码、1000 倍提速或全功能等价。"
+  ],
+  "research_basis": [
+    "E06 来源证据实验。借用 DocEDA 中结构、拓扑和源位置分层的方法，区分原始 ATTR、封装图元、实例变换、宿主观察和独立物理证据。未做论文模型、AI 识别精度或制造验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "scripts/audit_jlceda_archive_body.py",
+    "scripts/ipc_pad_capture.py",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-ARCHIVE-PADS.json",
+    "docs/progress/2026-12-30-M4.1-N1-SEALED-PCB2-IPC.json",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/m41-pway-live-20261230/public-pcb1-pads.json"
+  ],
+  "next_goals": [
+    "按 A1 继续取得同一获准工程两个已有保存节点、首次和独立重开四路原件、同期 ENET/IPC 及独立修订证明。保持原理图直接缺项和 PCB 几何观察分别可回读。",
+    "在具备同一获准工程与 D 盘落盘路径的浏览器会话复验原生导出，或在批准导入 0.23.0 后核对同窗只读回执。LIMENGPC 从同提交按需复取，待在线运行验证。"
+  ]
+}
