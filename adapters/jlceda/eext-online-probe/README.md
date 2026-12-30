@@ -85,6 +85,10 @@ python scripts/epro2_source.py --native-saved-node-control D:/private/a.epro2 D:
 
 `captures[].pcb_evidence` 复用独立 IPC/typed 焊盘对照报告。可解析的所选设计记录另有 `captures[].archive_pad_evidence`，按归档器件 ID 和 `PAD_NET` 的焊盘实体标识，核对 typed 的器件、位号、焊盘号与原始网名。两组来源的差异按槽阻断，报告只给差异计数、归档行摘要、票据与 typed 数组位置。同一调用遇到完全相同的 EPRU 正文可复用声明解析，各槽仍单独核对 typed 数据并保留原件摘要。
 
+`captures[].enet_pad_evidence` 按 ENET 的器件 UID、原始脚号，与 typed 的 `uniqueId`、`padNumber` 核对。`01` 和 `1` 是不同的编号。位号用于确认匹配，不用于补写缺失 UID。重复器件 UID 的实体不参与配对。同号焊盘的每个实体均须参与网名检查，保留分组和原数组位置。空网和 `N/C` 均计为未解析。ENET 自带的 `Pin Number` 声明若与原始键不一致，按冲突处理。具名冲突、器件 UID 缺失或重复均可阻断整槽。
+
+仅一侧出现的键进入 `scope_gaps`。其余检查无阻断时，子报告标为 `partial`。ENET 导出的逻辑键和活动 PCB 已观测的焊盘覆盖可能不同，归档中的图页 UID 普查仍由 `page_uid_observation` 单列。位置索引从 1 开始，报告给出最多 12 项诊断样本。相等的逻辑声明只能作为来源候选，物理映射、全设计覆盖和共同修订各按独立证据核验。
+
 每个 `*-reopen` 槽须与对应首次槽匹配 IPC 非注释正文、typed 器件身份与排序后的焊盘记录。IPC 注释或 typed 信封变化仍单列原始字节差异。每槽对照阻断及重开差异均会影响四路退出状态，候选报告仍可能包含 IPC `partial` 和 `unresolved_nets`。所有原件在报告输出前复读。参数分组来自调用方，采样窗口与共同保存修订仍需要独立回执。
 
 对单份原件发生的退出 1，四路 CLI 在标准错误输出 `capture_slot`、`artifact` 和 `phase`。`a-first`、`a-reopen`、`b-first`、`b-reopen` 依次对应四次采样，`archive`、`enet`、`ipc`、`typed-pads` 区分工件，`read`、`validate`、`reread` 分别指向读取、原件校验及结束前复读。缺件或文件访问失败只给出固定错误消息。参数组不完整或文件路径重复等全局错误没有单一路径位置。退出 3 的内容差异可查 `node_a`、`node_b` 和 `between_nodes`，单槽结果在 `captures`。

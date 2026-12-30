@@ -735,7 +735,7 @@ def _inspect_saved_archive(file, expected_project, expected_page, expected_pcb):
     }
 
 
-def _check_native_enet(raw, expected_project):
+def _native_enet_document(raw, expected_project):
     decoded = strict_metadata_json(raw)
     if (not isinstance(decoded, dict) or decoded.get('version') != '2.0.0'
             or decoded.get('projectId') != expected_project or not isinstance(decoded.get('components'), dict)):
@@ -753,7 +753,7 @@ def _check_native_enet(raw, expected_project):
             pins_observed = True
     if not pins_observed:
         raise ValueError('Native ENET has no observed pins')
-    return _enet_uid_keys(decoded)
+    return decoded
 
 
 class NativeSavedNodeInputError(ValueError):
@@ -792,7 +792,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     if pcb_evidence is not None:
         from ipc356_source import parse_ipc356
         from ipc_pad_capture import (MAX_IPC_BYTES, _archive_pad_declarations, _archive_pad_report,
-                                     _native_ipc_pad_report, _typed_pad_rows)
+                                     _enet_pad_evidence, _native_ipc_pad_report, _typed_pad_rows)
 
         if len(pcb_evidence) != 8:
             raise ValueError('Four IPC/typed pad pairs required')
@@ -824,7 +824,8 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
                 originals[artifact] = read(paths[slot, artifact], limit)
         archive, enet = (originals[k] for k in ('archive', 'enet'))
         with _native_input_location(slot, 'enet', 'validate'):
-            keys, uid_error = _check_native_enet(enet, expected_project)
+            enet_document = _native_enet_document(enet, expected_project)
+            keys, uid_error = _enet_uid_keys(enet_document)
         with _native_input_location(slot, 'archive', 'validate'):
             report, source = inspect_bytes(archive)
             archive_board, digests, live, uid_index, projection, pad_declarations = inspect_design(source)
@@ -853,7 +854,10 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
                 typed = _typed_pad_rows(pads, expected_project, expected_pcb)
                 pcb_report = _native_ipc_pad_report(ipc, pads, ipc_records, typed)
             row['pcb_evidence'] = pcb_report
-            row['typed_observation'] = ([pad for pad, _ in typed[0]], typed[1])
+            pad_rows, designators, identities = typed
+            row['typed_observation'] = ([pad for pad, _ in pad_rows], designators,
+                                        {component: uid for component, (uid, _) in identities.items()})
+            row['enet_pad_evidence'] = _enet_pad_evidence(enet_document, typed, uid_error)
             stamps.update({'ipc': pcb_report['ipc'], 'typed-pads': pcb_report['typed_pads']})
             if pad_declarations is not None:
                 scope = (expected_project, archive_board, expected_page, expected_pcb)
@@ -906,6 +910,8 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
             blockers.append(f'{slot}-ipc-pad-comparison-blocked')
         if row.get('archive_pad_evidence', {}).get('blockers'):
             blockers.append(f'{slot}-archive-pad-comparison-blocked')
+        if row.get('enet_pad_evidence', {}).get('blockers'):
+            blockers.append(f'{slot}-enet-pad-comparison-blocked')
     if browser and not between['enet_api_equal']:
         blockers.append('inconsistent-enet-api')
     if any(None in pair for pair in live_payloads):

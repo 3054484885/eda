@@ -281,7 +281,7 @@ def _typed_pad_rows(raw, project, pcb):
     if (not isinstance(components, list) or not 1 <= len(components) <= MAX_PAD_ROWS
             or type(result.get('count')) is not int or result['count'] != len(components)):
         raise ValueError('Invalid typed PCB component count')
-    rows, designators = [], {}
+    rows, designators, identities = [], {}, {}
     for component_index, component in enumerate(components, 1):
         if not isinstance(component, dict):
             raise ValueError('Invalid typed PCB component')
@@ -296,6 +296,8 @@ def _typed_pad_rows(raw, project, pcb):
                 or failures != [] or not isinstance(errors, dict) or 'pads' in errors):
             raise ValueError('Incomplete typed PCB component pad capture')
         designators[component_id] = designator
+        uid = component.get('uniqueId')
+        identities[component_id] = (uid if _field(uid) else None, component_index)
         fields = {'primitiveId', 'padNumber', 'net', 'x', 'y'}
         for pad_index, pad in enumerate(pads, 1):
             if not isinstance(pad, dict) or not fields <= pad.keys() or not _field(pad['primitiveId']):
@@ -311,7 +313,7 @@ def _typed_pad_rows(raw, project, pcb):
                                            for key, value in expected.items()):
         raise ValueError('Typed PCB pad coverage mismatch')
     rows.sort(key=lambda item: (item[0]['component_id'].encode('utf-16-be'), item[0]['primitive_id'].encode('utf-16-be')))
-    return rows, designators
+    return rows, designators, identities
 
 
 def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
@@ -328,7 +330,7 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
 
 
 def _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed):
-    pad_rows, components = typed
+    pad_rows, components, _ = typed
     comparison = compare_ipc_pads([row for row, _ in pad_rows], ipc)
     locations = {index for samples in comparison['address_samples'].values()
                  for sample in samples for index in sample.get('pad_rows', ())}
@@ -347,6 +349,88 @@ def _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed):
         'ipc_document_binding': 'unverified', 'host_authenticated': False, 'common_revision': 'unknown',
         'design_wide_coverage': 'unverified', 'physical_mapping': 'not-verified', 'engineering_verified': False,
     }
+
+
+def _enet_pad_evidence(enet, typed, enet_identity_error):
+    pad_rows, _, identities = typed
+    counts = dict(observed_enet_keys=sum(len(component['pinInfoMap']) for component in enet['components'].values()),
+                  typed_pad_entities=len(pad_rows), eligible_enet_keys=0, eligible_typed_keys=0,
+                  equal_named_keys=0, unresolved_net_keys=0,
+                  repeated_typed_pad_keys=0, enet_only_keys=0, typed_only_keys=0,
+                  conflicting_designators=0, unresolved_designators=0, conflicting_named_nets=0,
+                  conflicting_enet_pin_numbers=0, missing_typed_uids=0, duplicate_typed_uids=0)
+    samples = defaultdict(list)
+
+    def observe(state, **locators):
+        counts[state] += 1
+        if len(samples[state]) < MAX_REPORTED_LOCATORS:
+            samples[state].append(dict(state=state, **locators))
+
+    by_uid = defaultdict(list)
+    for uid, component_index in identities.values():
+        if uid is not None:
+            by_uid[uid].append(component_index)
+        else:
+            observe('missing_typed_uids', typed=[dict(component_index=component_index)])
+    ambiguous = {uid for uid, indexes in by_uid.items() if len(indexes) > 1}
+    for uid in sorted(ambiguous):
+        observe('duplicate_typed_uids', typed=[dict(component_index=index) for index in by_uid[uid][:MAX_REPORTED_LOCATORS]])
+
+    logical, observed = {}, defaultdict(list)
+    for component_index, (uid, component) in enumerate(enet['components'].items(), 1):
+        if uid in ambiguous:
+            continue
+        designator = component['props'].get('Designator')
+        for pin_index, (number, pin) in enumerate(component['pinInfoMap'].items(), 1):
+            props = pin.get('props')
+            locator = dict(component_index=component_index, pin_index=pin_index)
+            if isinstance(props, dict) and 'Pin Number' in props and props['Pin Number'] != number:
+                observe('conflicting_enet_pin_numbers', enet=locator)
+                continue
+            logical[uid, number] = (designator, pin['net'], locator)
+    for pad, locator in pad_rows:
+        uid, _ = identities[pad['component_id']]
+        if uid is not None and uid not in ambiguous:
+            observed[uid, pad['number']].append((pad, locator))
+    counts.update(eligible_enet_keys=len(logical), eligible_typed_keys=len(observed))
+
+    def known_net(net):
+        return _field(net) and net.strip().upper() != 'N/C'
+
+    for key in sorted(logical.keys() | observed.keys()):
+        pin_info, pad_infos = logical.get(key), observed.get(key, ())
+        locators = {'typed': [locator for _, locator in pad_infos[:MAX_REPORTED_LOCATORS]]}
+        if pin_info is not None:
+            locators['enet'] = pin_info[2]
+        if len(pad_infos) > 1:
+            observe('repeated_typed_pad_keys', **locators)
+        if pin_info is None or not pad_infos:
+            observe('typed_only_keys' if pin_info is None else 'enet_only_keys', **locators)
+            continue
+        designator, net, _ = pin_info
+        if not _field(designator):
+            observe('unresolved_designators', **locators)
+        elif any(pad['designator'] != designator for pad, _ in pad_infos):
+            observe('conflicting_designators', **locators)
+        elif known_net(net) and any(known_net(pad['net']) and pad['net'] != net for pad, _ in pad_infos):
+            observe('conflicting_named_nets', **locators)
+        elif not known_net(net) or any(not known_net(pad['net']) for pad, _ in pad_infos):
+            observe('unresolved_net_keys', **locators)
+        else:
+            counts['equal_named_keys'] += 1
+
+    blockers = [key for key in ('conflicting_designators', 'unresolved_designators', 'conflicting_named_nets',
+                                'conflicting_enet_pin_numbers', 'missing_typed_uids', 'duplicate_typed_uids') if counts[key]]
+    if enet_identity_error is not None:
+        blockers.append(enet_identity_error)
+    scope_gaps = [key for key in ('enet_only_keys', 'typed_only_keys') if counts[key]]
+    state = 'blocked' if blockers else 'partial' if scope_gaps else 'candidate-checked'
+    priority = blockers + scope_gaps + ['unresolved_net_keys', 'repeated_typed_pad_keys']
+    differences = [sample for label in priority for sample in samples[label]][:MAX_REPORTED_LOCATORS]
+    return dict(schema_version=1, kind='jlceda-enet-pad-check', scope='emitted-enet-vs-observed-pcb',
+                state=state, blockers=blockers, scope_gaps=scope_gaps, comparison=counts,
+                difference_samples=differences, common_revision='unknown',
+                design_wide_coverage='unverified', physical_mapping='not-verified', engineering_verified=False)
 
 
 def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
@@ -409,7 +493,7 @@ def _archive_pad_declarations(rows):
 def _archive_pad_report(declarations, observation, scope, archive_stamp, typed_stamp, duplicate_addresses):
     project, board, page, pcb = scope
     components, refs, declared = declarations
-    typed_rows, typed_components = observation
+    typed_rows, typed_components, _ = observation
     typed = {(pad['component_id'], pad['primitive_id']): (pad, locator) for pad, locator in typed_rows}
     counts, differences = Counter(), []
     for identity in sorted(declared.keys() | typed.keys()):

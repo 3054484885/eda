@@ -715,11 +715,14 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertNotIn('private-part', stderr)
         return error
 
-    def write_pcb_evidence(self):
+    def write_pcb_evidence(self, *, with_repeat=False):
         coordinates = ((0, 0), (10, 0), (0, 10))
         component = 'part-1'
+        uid = 'private-part'
         pad_exports = [(str(index), f'pad-{index}', *position)
                        for index, position in enumerate(coordinates, 1)]
+        if with_repeat:
+            pad_exports.extend([('4', 'pad-4', 10, 10), ('1', 'pad-5', 20, 0)])
         pcb_declarations = self.row('COMPONENT', {}, id=component)
         pcb_declarations += self.row('ATTR', dict(parentId=component, key='Designator', value='R1'), id='ref-r1')
         pcb_declarations += b''.join(
@@ -728,7 +731,11 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         )
         node_a, node_b = (archive(source=source + pcb_declarations, metadata=b'{"uuid":"project-1","title":"Example"}')
                           for source in (self.node_a, self.node_b))
-        self.write_pairs((node_a, node_a, node_b, node_b))
+        enet = json.loads(self.enet)
+        enet['components'][uid]['pinInfoMap'] = {
+            number: dict(name=number, number=number, net='GND') for number, _, _, _ in pad_exports
+        }
+        self.write_pairs((node_a, node_a, node_b, node_b), [json.dumps(enet).encode()] * 4)
         context = dict(documentType='pcb', documentUuid='pcb-1', projectUuid='project-1', tabId='pcb-1@project-1')
         evidence = []
         for slot, archive_path in enumerate(self.paths[::2]):
@@ -746,7 +753,7 @@ class NativeSavedNodeControlTests(unittest.TestCase):
                          seq=slot + 1, seqAbandoned=0, mutationContextAvailable=True, context=context,
                          mutationContext=context, result=dict(count=1, partial=False, incomplete=False,
                              coverage={'pads': coverage}, components=[dict(primitiveId=component, designator='R1',
-                                 padFailures=[], pads=pads[::-1] if slot % 2 else pads)]))
+                                 uniqueId=uid, padFailures=[], pads=pads[::-1] if slot % 2 else pads)]))
             typed_path.write_bytes(json.dumps(typed).encode())
             evidence.extend((ipc_path, typed_path))
         return evidence
@@ -793,6 +800,14 @@ class NativeSavedNodeControlTests(unittest.TestCase):
             self.assertEqual(archive_evidence['typed_pads']['sha256'], evidence_report['typed_pads']['sha256'])
             self.assertEqual(archive_evidence['common_revision'], 'unknown')
             self.assertIs(archive_evidence['engineering_verified'], False)
+            enet_evidence = capture['enet_pad_evidence']
+            self.assertEqual(enet_evidence['kind'], 'jlceda-enet-pad-check')
+            self.assertEqual(enet_evidence['state'], 'candidate-checked')
+            self.assertEqual(enet_evidence['blockers'], [])
+            self.assertEqual(enet_evidence['comparison']['equal_named_keys'], 3)
+            self.assertEqual(enet_evidence['difference_samples'], [])
+            self.assertEqual(enet_evidence['common_revision'], 'unknown')
+            self.assertEqual(enet_evidence['physical_mapping'], 'not-verified')
         accessed = [args[0] for args, _ in read.call_args_list]
         self.assertCountEqual(accessed, originals * 2)
         separate_process = subprocess.run([sys.executable, *self.control_cli_command(evidence)],
@@ -851,7 +866,7 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         evidence = self.write_pcb_evidence()
         foreign_net = 'PRIVATE_NET_B'
         foreign_pad = 'part-1private-other-pad'
-        for ipc_path, typed_path in zip(evidence[4::2], evidence[5::2], strict=True):
+        for enet_path, ipc_path, typed_path in zip(self.paths[5::2], evidence[4::2], evidence[5::2], strict=True):
             raw = ipc_path.read_bytes()
             changed = raw.replace(b'R1    -3', b'R1    -4', 1)
             self.assertNotEqual(changed, raw)
@@ -865,6 +880,12 @@ class NativeSavedNodeControlTests(unittest.TestCase):
             pads['2']['primitiveId'] = foreign_pad
             pads['3']['padNumber'] = '4'
             typed_path.write_bytes(json.dumps(packet).encode())
+
+            netlist = json.loads(enet_path.read_bytes())
+            pins = netlist['components']['private-part']['pinInfoMap']
+            pins['1']['net'] = foreign_net
+            pins['4'] = dict(pins.pop('3'), name='4', number='4')
+            enet_path.write_bytes(json.dumps(netlist).encode())
 
         originals = [*self.paths, *evidence]
         before = [path.read_bytes() for path in originals]
@@ -884,6 +905,7 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         for capture in report['captures'][2:]:
             self.assertEqual(capture['pcb_evidence']['state'], 'candidate-checked')
             self.assertEqual(capture['pcb_evidence']['comparison']['equal_named_nets'], 3)
+            self.assertEqual(capture['enet_pad_evidence']['state'], 'candidate-checked')
             archive_evidence = capture['archive_pad_evidence']
             self.assertEqual(archive_evidence['state'], 'blocked')
             self.assertEqual(archive_evidence['comparison'], {
@@ -896,6 +918,143 @@ class NativeSavedNodeControlTests(unittest.TestCase):
             self.assertNotIn(private_value, stdout)
         self.assertEqual([path.read_bytes() for path in originals], before)
         self.assertCountEqual(self.root.iterdir(), originals)
+
+    def test_cli_blocks_enet_net_mismatch_even_when_ipc_and_archive_agree(self):
+        evidence = self.write_pcb_evidence()
+        foreign_net = 'private-enet-net'
+        for path in self.paths[5::2]:
+            enet = json.loads(path.read_bytes())
+            enet['components']['private-part']['pinInfoMap']['2']['net'] = foreign_net
+            path.write_bytes(json.dumps(enet).encode())
+
+        originals = [*self.paths, *evidence]
+        before = [path.read_bytes() for path in originals]
+        code, stdout, stderr = self.run_control_cli(evidence)
+        self.assertEqual(code, 3, stderr)
+        self.assertEqual(stderr, '')
+        report = json.loads(stdout)
+        self.assertEqual(report['state'], 'blocked')
+        self.assertEqual(report['blockers'], ['b-first-enet-pad-comparison-blocked', 'b-reopen-enet-pad-comparison-blocked'])
+        self.assertIs(report['node_b']['enet_bytes_equal'], True)
+        for capture in report['captures'][2:]:
+            self.assertEqual(capture['pcb_evidence']['state'], 'candidate-checked')
+            self.assertEqual(capture['archive_pad_evidence']['state'], 'candidate-checked')
+            observed = capture['enet_pad_evidence']
+            self.assertEqual(observed['state'], 'blocked')
+            self.assertEqual(observed['blockers'], ['conflicting_named_nets'])
+            self.assertEqual(observed['comparison']['equal_named_keys'], 2)
+            self.assertEqual(observed['comparison']['conflicting_named_nets'], 1)
+            self.assertEqual(observed['difference_samples'], [dict(state='conflicting_named_nets',
+                enet=dict(component_index=1, pin_index=2), typed=[dict(component_index=1, pad_index=2)])])
+            self.assertEqual(observed['common_revision'], 'unknown')
+        for content in (foreign_net, 'private-part', 'GND', str(self.root)):
+            self.assertNotIn(content, stdout)
+        self.assertEqual([path.read_bytes() for path in originals], before)
+        self.assertCountEqual(self.root.iterdir(), originals)
+
+    def test_cli_blocks_missing_or_duplicate_typed_component_uids_without_pairing(self):
+        for uid_state in ('missing_typed_uids', 'duplicate_typed_uids'):
+            with self.subTest(uid_state=uid_state):
+                evidence = self.write_pcb_evidence()
+                for archive_path, typed_path in zip(self.paths[4::2], evidence[5::2], strict=True):
+                    packet = json.loads(typed_path.read_bytes())
+                    result = packet['result']
+                    if uid_state == 'missing_typed_uids':
+                        result['components'][0].pop('uniqueId')
+                    else:
+                        result['components'].append(dict(primitiveId='part-2', designator='R2', uniqueId='private-part',
+                                                         padFailures=[], pads=[]))
+                        result['count'] = result['coverage']['pads']['available'] = 2
+                        _, source = tool.inspect_bytes(archive_path.read_bytes())
+                        source += self.row('COMPONENT', {}, id='part-2')
+                        source += self.row('ATTR', dict(parentId='part-2', key='Designator', value='R2'), id='ref-r2')
+                        archive_path.write_bytes(archive(source=source, metadata=b'{"uuid":"project-1","title":"Example"}'))
+                    typed_path.write_bytes(json.dumps(packet).encode())
+
+                code, stdout, stderr = self.run_control_cli(evidence)
+                self.assertEqual(code, 3, stderr)
+                self.assertEqual(stderr, '')
+                report = json.loads(stdout)
+                self.assertEqual(report['blockers'], [
+                    'b-first-enet-pad-comparison-blocked', 'b-reopen-enet-pad-comparison-blocked',
+                ])
+                for capture in report['captures'][2:]:
+                    self.assertEqual(capture['pcb_evidence']['state'], 'candidate-checked')
+                    self.assertEqual(capture['archive_pad_evidence']['state'], 'candidate-checked')
+                    observed = capture['enet_pad_evidence']
+                    self.assertEqual(observed['state'], 'blocked')
+                    self.assertIn(uid_state, observed['blockers'])
+                    self.assertEqual(observed['comparison'][uid_state], 1)
+                    self.assertEqual(observed['comparison']['equal_named_keys'], 0)
+                    self.assertEqual(observed['comparison']['eligible_typed_keys'], 0)
+                    indexes = (1,) if uid_state == 'missing_typed_uids' else (1, 2)
+                    sample = next(sample for sample in observed['difference_samples'] if sample['state'] == uid_state)
+                    self.assertEqual(sample['typed'], [dict(component_index=index) for index in indexes])
+                    self.assertNotIn('enet', sample)
+                self.assertNotIn('private-part', stdout)
+
+    def test_cli_keeps_empty_nc_and_repeated_pad_number_as_unverified_observations(self):
+        evidence = self.write_pcb_evidence(with_repeat=True)
+        for path in self.paths[1::2]:
+            enet = json.loads(path.read_bytes())
+            pins = enet['components']['private-part']['pinInfoMap']
+            pins['2']['net'], pins['3']['net'] = '', 'N/C'
+            path.write_bytes(json.dumps(enet).encode())
+
+        code, stdout, stderr = self.run_control_cli(evidence)
+        self.assertEqual(code, 3, stderr)
+        self.assertEqual(stderr, '')
+        report = json.loads(stdout)
+        self.assertEqual(report['state'], 'blocked')
+        self.assertEqual(report['blockers'], [f'{path.stem}-ipc-pad-comparison-blocked' for path in self.paths[::2]])
+        for capture in report['captures']:
+            self.assertEqual(capture['archive_pad_evidence']['state'], 'candidate-checked')
+            observed = capture['enet_pad_evidence']
+            self.assertEqual(observed['state'], 'candidate-checked')
+            self.assertEqual(observed['blockers'], [])
+            self.assertEqual(observed['comparison']['equal_named_keys'], 2)
+            self.assertEqual(observed['comparison']['unresolved_net_keys'], 2)
+            self.assertEqual(observed['comparison']['repeated_typed_pad_keys'], 1)
+            self.assertEqual(observed['comparison']['conflicting_named_nets'], 0)
+            self.assertEqual(observed['physical_mapping'], 'not-verified')
+            self.assertIs(observed['engineering_verified'], False)
+            repeated = next(sample for sample in observed['difference_samples'] if sample['state'] == 'repeated_typed_pad_keys')
+            self.assertEqual(len(repeated['typed']), 2)
+
+    def test_cli_keeps_stable_one_sided_raw_pin_keys_as_partial_scope(self):
+        evidence = self.write_pcb_evidence()
+        for path in self.paths[5::2]:
+            enet = json.loads(path.read_bytes())
+            pins = enet['components']['private-part']['pinInfoMap']
+            pins['02'] = dict(pins.pop('2'), name='02', number='02')
+            pins['3']['net'] = ''
+            path.write_bytes(json.dumps(enet).encode())
+
+        code, stdout, stderr = self.run_control_cli(evidence)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(stderr, '')
+        report = json.loads(stdout)
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['blockers'], [])
+        self.assertEqual(report['revision_authority'], 'unknown')
+        for capture in report['captures'][2:]:
+            self.assertEqual(capture['pcb_evidence']['state'], 'candidate-checked')
+            self.assertEqual(capture['archive_pad_evidence']['state'], 'candidate-checked')
+            observed = capture['enet_pad_evidence']
+            self.assertEqual(observed['state'], 'partial')
+            self.assertEqual(observed['blockers'], [])
+            self.assertCountEqual(observed['scope_gaps'], ('enet_only_keys', 'typed_only_keys'))
+            self.assertEqual(observed['comparison']['observed_enet_keys'], 3)
+            self.assertEqual(observed['comparison']['eligible_enet_keys'], 3)
+            self.assertEqual(observed['comparison']['eligible_typed_keys'], 3)
+            self.assertEqual(observed['comparison']['typed_pad_entities'], 3)
+            self.assertEqual(observed['comparison']['equal_named_keys'], 1)
+            self.assertEqual(observed['comparison']['enet_only_keys'], 1)
+            self.assertEqual(observed['comparison']['typed_only_keys'], 1)
+            self.assertEqual(observed['comparison']['unresolved_net_keys'], 1)
+            self.assertCountEqual([item['state'] for item in observed['difference_samples']],
+                                  ('enet_only_keys', 'typed_only_keys', 'unresolved_net_keys'))
+            self.assertEqual(observed['physical_mapping'], 'not-verified')
 
     def test_cli_reports_typed_wrong_pcb_and_refuses_paths_reused_across_artifact_types(self):
         evidence = self.write_pcb_evidence()
