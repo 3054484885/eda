@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SHARED-ENET-IPC-VERIFIERS",
+  "title": "复用 ENET 图构建和双 IPC 原件校验",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4，基线 9084f653927fb66a0291da8f7bc8c1396bcce1f8。复算旧版和新版 ENET、网页版 IPC 回执、实地桌面回放及封存 PCB 来源。",
+  "work_completed": [
+    "旧版和新版 ENET 统一复用组件、引脚、网络、JSON 指针和排序校验。仍按各版本约束处理引脚属性、输入预算和输出 schema。",
+    "浏览器回执和 scoped IPC 共用两次原件解码、字节比较、非注释正文对照及配对阻断。保留两条入口各自的宿主、身份及复读证据。",
+    "原生 --archive 焊盘检查复用已完成的分段记录身份校验。正文的 JSON 规范化和旧单段的记录检查均继续执行。"
+  ],
+  "problems": [
+    "旧版和新版 ENET 归一化独立维护大段相同的器件、脚和网名逻辑。v2 引脚属性缺失可以观察，v1 要求存在，错误类型和报告字段须按原版保留。",
+    "浏览器和 scoped IPC 分别实现相同的双原件解析。原生 EPRO2 的分段 PCB 焊盘入口也重复检查已验证的记录身份。"
+  ],
+  "solutions": [
+    "在已有 v1 文件复用公共建图逻辑，通过明确的引脚属性模式选择报告字段和错误。保留双入口的 schema、版本和预算。",
+    "共用 IPC 双原件校验并保持每个报表当前键序及专有错误文字。仅将已严格分段投影的文档类型传给既有正文校验。"
+  ],
+  "validation": [
+    "从基线提交在内存加载旧实现。三份原始 ENET SHA-256 为 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300、985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03、5c5fb8423436d959a71a0fca71bb37481055227b9666645153d1c2c4b54c4d77。两版共六份归一化输出与基线逐字节一致。",
+    "用 108 组合的缺失或畸形引脚属性、前导零、错误脚号、脚名和网名，在两个版本分别核对 build_graph 与 normalize_source，共 432 组完整输出或异常类型与文字对照，全部一致。",
+    "用真实浏览器 IPC 回执、独立 IPC/typed、原生 EPRO2/typed 和封存 scoped IPC 复算，四条报表与基线逐字节一致。按 JSON ASCII 加 LF 的输出 SHA-256 依次为 93cc64113e86254829e7a6672655f282165cb1d7fc391cc68a335e05f257a643、1b0e91025579c2a364328efa7b24ebb8fb40861708670315dc0d3a147d4c1ef2、e490b94229de80bf5908daff1afae7a4ead8ce0c000b030c162bac37e665d1ab、a1f170c1ebe73e740561948a31f08daceb56843473be4196824fd24d7189fa82。",
+    "QA 子代理用公开 PCB1 原件计数，原生 --archive 入口在摘要校验阶段的重复 record_key 调用由 3815 降为 0。分段投影自身的身份校验仍执行。错板、错网、非有限正文和复读漂移仍走对应错误分支。"
+  ],
+  "remaining_limits": [
+    "三个 Python 生产文件净减 45 行。重复调用消除的证据限于 --archive 校验阶段，局部 record_key 调用从 3815 降到 0。完整 CLI 计时有波动，未宣称端到端提速。99% 源码削减、1000 倍端到端提速、全功能等价仍待验收。",
+    "A1 仍缺同一授权工程的真实双命名节点、独立重开及同期修订见证。LIMENGPC 现场复测仍缺可用会话。全量回归共 998 项，995 通过、3 跳过、0 失败，日志 SHA-256 657d760ac58f7456aa3f32f3eb036fe5daa44e5398cc17c5a3e545e30ebe1ce2。"
+  ],
+  "research_basis": [
+    "E06 的来源文档、器件与拓扑关系分层。通过冻结原件和反例对照核验实现复用。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/verify_jlceda_enet.py",
+    "scripts/verify_jlceda_enet_v2.py",
+    "scripts/ipc_pad_capture.py",
+    "docs/progress/2026-12-30-M4.1-N1-IPC-BOARD-EDGE.json",
+    "docs/progress/2026-12-30-M4.1-N1-SAVED-NODE-INTAKE-AUDIT.json",
+    ".runtime/m41-pway-live-20261230/public-p1.enet",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/m41-pway-live-20261230/public-pcb1-eext023-ipc-pad-capture.json",
+    ".runtime/tmp/m41-n1-enet-ipc-shared-verifiers-python.log"
+  ],
+  "next_goals": [
+    "在同一授权工程取得真实双命名版本和独立修订见证后，用现有 CLI 分别复算各节点原件。",
+    "恢复 LIMENGPC 的可用会话后，复取固定扩展及所需工具进行专业网页版验收。"
+  ]
+}

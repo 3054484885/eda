@@ -5,73 +5,13 @@ import hashlib
 import json
 from pathlib import Path
 from jsonschema import Draft202012Validator
+from verify_jlceda_enet import _build_graph, pointer, utf16, valid_unicode
 from verify_jlceda_probe import ROOT, require, same_json, strict_loads
 
 PROFILE = ROOT / 'knowledge/config/jlceda-enet-profile-v2.json'
 
-def utf16(value):
-    return value.encode('utf-16-be')
-
-def pointer(value):
-    return value.replace('~', '~0').replace('/', '~1')
-
-def valid_unicode(value):
-    if isinstance(value, str):
-        value.encode('utf-8')
-    elif isinstance(value, dict):
-        for key, child in value.items():
-            valid_unicode(key)
-            valid_unicode(child)
-    elif isinstance(value, list):
-        for child in value:
-            valid_unicode(child)
-
 def build_graph(value, profile):
-    valid_unicode(value)
-    for section in profile['required_sections']:
-        require(isinstance(value.get(section), dict), 'Required section must be object')
-    components, nets, unconnected = [], {}, []
-    count = 0
-    reported_count = absent_count = 0
-    for cid in sorted(value['components'], key=utf16):
-        component = value['components'][cid]
-        require(bool(cid) and isinstance(component, dict), 'Invalid component')
-        props, pins = component.get('props'), component.get('pinInfoMap')
-        require(isinstance(props, dict) and all(isinstance(v, str) for v in props.values()), 'Invalid component props')
-        require(isinstance(pins, dict), 'Missing pin map')
-        require('Unique ID' not in props or props['Unique ID'] == cid, 'Component identity mismatch')
-        cp = '/components/' + pointer(cid)
-        normalized = []
-        for pid in sorted(pins, key=utf16):
-            pin = pins[pid]
-            require(bool(pid) and isinstance(pin, dict), 'Invalid pin')
-            require(all(isinstance(pin.get(k), str) for k in ('name', 'number', 'net')), 'Missing pin string')
-            has_props = 'props' in pin
-            require(not has_props or isinstance(pin['props'], dict), 'Invalid reported pin props')
-            reported_count += int(has_props)
-            absent_count += int(not has_props)
-            require(pin['number'] == pid, 'Pin map identity mismatch')
-            require(not has_props or 'Pin Number' not in pin['props'] or pin['props']['Pin Number'] == pid, 'Pin props identity mismatch')
-            pp = cp + '/pinInfoMap/' + pointer(pid)
-            ref = dict(component_id=cid, pin_id=pid, source_pointer=pp)
-            net = pin['net']
-            if net:
-                nets.setdefault(net, []).append(ref)
-            else:
-                unconnected.append(ref)
-            normalized.append(dict(id=pid, source_pointer=pp, name=pin['name'], number=pid, net=net,
-                                   connection_state='net-reported' if net else 'unconnected-reported',
-                                   intentional_nc='unknown', props=pin['props'] if has_props else None,
-                                   props_state='object-reported' if has_props else 'absent-in-source',
-                                   props_source_pointer=pp+'/props' if has_props else None))
-            count += 1
-        components.append(dict(id=cid, source_pointer=cp, props=props, pins=normalized))
-    return dict(components=components, nets=[dict(name=n, pins=nets[n]) for n in sorted(nets, key=utf16)],
-                unconnected_pins=unconnected,
-                uninterpreted_top_level=sorted(set(value)-{'version', 'components'}, key=utf16),
-                summary=dict(component_count=len(components), pin_count=count, net_count=len(nets), unconnected_pin_count=len(unconnected),
-                             pin_props_reported_count=reported_count, pin_props_absent_count=absent_count),
-                scope='single-export-net-names', physical_pin_verification='not-run', electrical_verification='not-run', persistence_verification='not-run')
+    return _build_graph(value, profile, optional_pin_props=True)
 
 def check_depth(value):
     pending = [(value, 1)]

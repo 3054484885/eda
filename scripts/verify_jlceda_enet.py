@@ -27,11 +27,14 @@ def valid_unicode(value):
             valid_unicode(child)
 
 def build_graph(value, profile):
+    return _build_graph(value, profile, optional_pin_props=False)
+
+def _build_graph(value, profile, *, optional_pin_props):
     valid_unicode(value)
     for section in profile['required_sections']:
         require(isinstance(value.get(section), dict), 'Required section must be object')
     components, nets, unconnected = [], {}, []
-    count = 0
+    count = reported_count = 0
     for cid in sorted(value['components'], key=utf16):
         component = value['components'][cid]
         require(bool(cid) and isinstance(component, dict), 'Invalid component')
@@ -45,9 +48,14 @@ def build_graph(value, profile):
             pin = pins[pid]
             require(bool(pid) and isinstance(pin, dict), 'Invalid pin')
             require(all(isinstance(pin.get(k), str) for k in ('name', 'number', 'net')), 'Missing pin string')
-            require(isinstance(pin.get('props'), dict), 'Missing pin props')
+            has_props = 'props' in pin
+            if optional_pin_props:
+                require(not has_props or isinstance(pin['props'], dict), 'Invalid reported pin props')
+            else:
+                require(isinstance(pin.get('props'), dict), 'Missing pin props')
             require(pin['number'] == pid, 'Pin map identity mismatch')
-            require('Pin Number' not in pin['props'] or pin['props']['Pin Number'] == pid, 'Pin props identity mismatch')
+            pin_props = pin.get('props')
+            require(not has_props or pin_props.get('Pin Number', pid) == pid, 'Pin props identity mismatch')
             pp = cp + '/pinInfoMap/' + pointer(pid)
             ref = dict(component_id=cid, pin_id=pid, source_pointer=pp)
             net = pin['net']
@@ -55,15 +63,24 @@ def build_graph(value, profile):
                 nets.setdefault(net, []).append(ref)
             else:
                 unconnected.append(ref)
-            normalized.append(dict(id=pid, source_pointer=pp, name=pin['name'], number=pid, net=net,
-                                   connection_state='net-reported' if net else 'unconnected-reported',
-                                   intentional_nc='unknown', props=pin['props']))
+            pin_row = dict(id=pid, source_pointer=pp, name=pin['name'], number=pid, net=net,
+                           connection_state='net-reported' if net else 'unconnected-reported',
+                           intentional_nc='unknown', props=pin_props)
+            if optional_pin_props:
+                pin_row.update(props_state='object-reported' if has_props else 'absent-in-source',
+                               props_source_pointer=pp+'/props' if has_props else None)
+                reported_count += has_props
+            normalized.append(pin_row)
             count += 1
         components.append(dict(id=cid, source_pointer=cp, props=props, pins=normalized))
+    summary = dict(component_count=len(components), pin_count=count, net_count=len(nets),
+                   unconnected_pin_count=len(unconnected))
+    if optional_pin_props:
+        summary.update(pin_props_reported_count=reported_count, pin_props_absent_count=count-reported_count)
     return dict(components=components, nets=[dict(name=n, pins=nets[n]) for n in sorted(nets, key=utf16)],
                 unconnected_pins=unconnected,
                 uninterpreted_top_level=sorted(set(value)-{'version', 'components'}, key=utf16),
-                summary=dict(component_count=len(components), pin_count=count, net_count=len(nets), unconnected_pin_count=len(unconnected)),
+                summary=summary,
                 scope='single-export-net-names', physical_pin_verification='not-run', electrical_verification='not-run', persistence_verification='not-run')
 
 def normalize_source(source_text):

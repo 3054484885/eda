@@ -221,6 +221,21 @@ def _comparison_blockers(comparison, *exports):
     return blockers
 
 
+def _compare_ipc_pair(encoded, receipt, pads, byte_state_error):
+    a, b = decode_browser_artifact_pair(encoded, receipt, 'ipc_before', 'ipc_after', MAX_IPC_BYTES)
+    byte_state = 'same-bytes' if a == b else 'different-bytes'
+    if receipt.get('ipc_byte_state') != byte_state:
+        raise ValueError(byte_state_error)
+    before = parse_ipc356(a)
+    after = before if byte_state == 'same-bytes' else parse_ipc356(b)
+    same_body = before['body_sha256'] == after['body_sha256']
+    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body)
+    blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
+    observed = dict(ipc_byte_state=byte_state, ipc_noncomment_body='same' if same_body else 'different',
+                    ipc_coverage=before['coverage'], ipc_net_aliases_declared=before['has_net_aliases'])
+    return observed, comparison, blockers
+
+
 def inspect_ipc_pad_capture(raw):
     if not 1 <= len(raw) <= MAX_BROWSER_CAPTURE:
         raise ValueError('IPC capture byte budget exceeded')
@@ -260,21 +275,11 @@ def inspect_ipc_pad_capture(raw):
     pads = strict_metadata_json(pads_bytes)
     if not isinstance(pads, list) or type(stamp['count']) is not int or stamp['count'] != len(pads):
         raise ValueError('Pad observation count mismatch')
-    a, b = decode_browser_artifact_pair(packet, receipt, 'ipc_before', 'ipc_after', MAX_IPC_BYTES)
-    byte_state = 'same-bytes' if a == b else 'different-bytes'
-    if receipt['ipc_byte_state'] != byte_state:
-        raise ValueError('IPC byte state mismatch')
-    before = parse_ipc356(a)
-    after = before if byte_state == 'same-bytes' else parse_ipc356(b)
-    same_body = before['body_sha256'] == after['body_sha256']
-    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body)
-    blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
+    observation, comparison, blockers = _compare_ipc_pair(packet, receipt, pads, 'IPC byte state mismatch')
     return {
         'schema_version': 1, 'kind': 'jlceda-ipc-pad-capture-check',
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
-        'capture_sha256': sha256(raw).hexdigest(), 'ipc_byte_state': byte_state,
-        'ipc_noncomment_body': 'same' if same_body else 'different', 'ipc_coverage': before['coverage'],
-        'ipc_net_aliases_declared': before['has_net_aliases'],
+        'capture_sha256': sha256(raw).hexdigest(), **observation,
         'ipc_before': receipt['ipc_before'], 'ipc_after': receipt['ipc_after'],
         'pad_observation': stamp, 'comparison': comparison,
         'host_authenticated': False, 'common_revision': 'unknown', 'design_wide_coverage': 'unverified',
@@ -470,8 +475,10 @@ def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
     summary, source = inspect_bytes(archive_raw)
     if summary['project_metadata'].get('uuid') != project:
         raise ValueError('Unexpected archive project identity')
-    board, documents, _ = _native_archive_documents(source, page, pcb)
-    if not all(supported for _, supported in _checked_saved_bodies(documents, page, pcb, native=True)):
+    board, documents, projection = _native_archive_documents(source, page, pcb)
+    if not all(supported for _, supported in _checked_saved_bodies(
+        documents, page, pcb, native=True, projected=projection['documents'] if projection else (),
+    )):
         raise ValueError('Unsupported saved design records')
     declarations = _archive_pad_declarations(documents[('PCB', pcb)][0])
     typed = _typed_pad_rows(pads_raw, project, pcb)
@@ -612,23 +619,14 @@ def _inspect_scoped_ipc(run_file, expected_pcb):
         encoded[side] = capture[side]['base64']
         if not isinstance(observed.get(side), dict) or capture[side]['size'] != observed[side].get('bytes'):
             raise ValueError('Scoped PCB IPC file envelope mismatch')
-    before_raw, after_raw = decode_browser_artifact_pair(encoded, observed, 'ipc_before', 'ipc_after', MAX_IPC_BYTES)
-    same_bytes = before_raw == after_raw
-    if observed.get('ipc_byte_state') != ('same-bytes' if same_bytes else 'different-bytes'):
-        raise ValueError('Scoped PCB IPC byte equality mismatch')
-    before = parse_ipc356(before_raw)
-    after = before if same_bytes else parse_ipc356(after_raw)
-    same_body = before['body_sha256'] == after['body_sha256']
-    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body)
-    blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
+    observation, comparison, blockers = _compare_ipc_pair(encoded, observed, pads, 'Scoped PCB IPC byte equality mismatch')
     if read(path, MAX_BROWSER_CAPTURE) != raw or read(probe_path, limit) != probe_raw:
         raise ValueError('Scoped PCB IPC retained inputs changed during inspection')
     return {
         'schema_version': 1, 'kind': 'jlceda-scoped-pcb-ipc-check', 'state': 'blocked' if blockers else 'candidate-checked',
         'blockers': blockers, 'coordinator_sha256': sha256(raw).hexdigest(), 'host_receipt_sha256': probe_digest,
-        'ipc_before': observed['ipc_before'], 'ipc_after': observed['ipc_after'], 'ipc_byte_state': observed['ipc_byte_state'],
-        'ipc_noncomment_body': 'same' if same_body else 'different', 'ipc_coverage': before['coverage'],
-        'ipc_net_aliases_declared': before['has_net_aliases'], 'pad_count': len(pads), 'comparison': comparison,
+        'ipc_before': observed['ipc_before'], 'ipc_after': observed['ipc_after'], **observation,
+        'pad_count': len(pads), 'comparison': comparison,
         'host_authenticated': False, 'common_revision': 'unknown', 'physical_mapping': 'not-verified',
         'design_wide_coverage': 'unverified', 'engineering_verified': False,
     }
