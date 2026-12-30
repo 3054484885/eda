@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-P1-PROTEL2-H2-REPLAY",
+  "title": "封存网页版 P1 Protel2 网表并独立复算 PCB1 排针位置",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4，基线 67b56d5b7bf0a00cf335bc04b1dcab3dc195caaa。公开 RA6E2 的专业网页版 V4.1.148、P1 与 PCB1。冻结 PCB2 用于区别适用板修订。",
+  "work_completed": [
+    "从公开工程 P1 的官方 getNetlistFile(undefined, Protel2) 串行双读。同次采样前、中、后核对工程、页和活动标签，校验两份 File.arrayBuffer 逐字节一致。通过仅监听本机的接收页封存完整原件，在 D 盘核对 SHA-256。 [官方网表接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_manufacturedata.getnetlistfile.html)",
+    "从封存网表和既有 ENET 独立重算具名端点。QA 在公开 PCB1 的 IPC 和 typed 焊盘对照中先排除全部 H2，再用其他器件求坐标变换，主代理重算后回验 H2 两个同网焊盘。",
+    "宿主子代理追溯第三方公开装配项目及其实物照片。照片的蓝色开发板 V1.2 丝印和针序与现有 PCB1 观察交叉核对，并保留 C50981 采购物料的证据缺口。"
+  ],
+  "problems": [
+    "上轮只有 Protel2 现场字节长度、CRC-32 和统计结果。单凭这些无法离线检查每个网络和端点。",
+    "H2 的 1、2 号同为 GND。USB1 的 X 中心位于两焊盘之间，若按离 USB1 中心的距离排序，会把 2 号放在 1 号前。",
+    "独立经销商的 C50981 图纸链接仍返回此前的一页 BOOMELE 系列图。可见板端针序和具体购买或安装的排针型号需要不同的来源。"
+  ],
+  "solutions": [
+    "将 Protel2 原始字节编码为 Base64，从宿主可见回执通过本机回环表单接收。解码后复核文件头、39182 字节与 CRC-32 1dbe3951。接收端只创建新文件，完成后退出。恢复原始脚本草稿和 P1 活动页。",
+    "分别解析 Protel2 的器件声明段和网络段，以及 ENET 的 components 和 pinInfoMap，并核对网名、位号及脚号的集合。单列 ENET 空网项。两个文件的采集时间各自保留。",
+    "从非 H2 的唯一地址计算 IPC 到 typed 坐标变换。另用原始 POLY、闭合 BOARD_EDGE 及 H2 封装局部 PAD 分别读取板边及两个焊盘的位置。用沿排针轴顺序对照照片，区别蓝色开发板和有 H2 丝印的绿色载板。"
+  ],
+  "validation": [
+    "现场工程 24867d7866f84e988a2ea8d5c79413c9、P1 e6a2528e624140759706b28dea1a71e6。两次网页捕获都通过同标签双读和长度、CRC 门槛。最终封存 Protel2 为 39182 字节，SHA-256 95b93ae952227f13e15fc6624ed7364eb52b40300e4da75641bad3a820034e99。原脚本逐字恢复，临时接收页已关闭，对应端口无监听。",
+    "现有 ENET 为 127089 字节、SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300。主代理与审查子代理分别离线解析，两份文件均有 35 个位号、46 条具名网络和 170 个具名端点，双向差集为空。H2 全 20 脚归属一致，ENET UID 为 gge7，Protel2 端点位于第 2231–2470 行。ENET 的 USB1.3、USB1.9、LDO1.4 为空网，在 Protel2 无具名端点。",
+    "校准的 151 个非 H2 唯一配对仅支持两轴正向。以十分之一 mil 计，IPC 坐标减 typed 坐标的 X 平移区间为 −41547 至 −41546，Y 为 29499 至 29501。由原始 POLY 与 IPC BOARD_EDGE 得 X −41546.245、Y 29500，位于各自区间。IPC 板框在第 583–587 行，EPRU POLY 在第 4222 行。",
+    "PCB1 H2/e16 第 4740 行。H2.1 的 PAD_NET、模板 PAD 和 IPC 分别为 4760、6756、59 行，H2.2 分别为 4759、6755、58 行。typed 图元为 e16e25 和 e16e24，中心为 (4154.6, −2350) 与 (4254.6, −2350) mil。归档原中心 X 为 4154.6245 和 4254.6245 mil。由各自板框计算，两焊盘距左边分别 95 与 195 mil，距下边均 750 mil。两个点相距 100 mil，网名均为 GND。",
+    "独立公开项目的原始照片为 WebP，295028 字节，SHA-256 1683179d85d77063f48ef3e5a21ac729e0931979dd8afb51aa21af9cf4e59eb9。宿主子代理在独立项目实物照片看到蓝板的 [V1.2] 丝印及两排针脚标签。沿 USB-C 所在端排序，40 个标签与公开 PCB1 焊盘网名或既有丝印对应关系相容。H2 靠该端为矩形 GND 焊盘，对应 PCB1 的 1 号。冻结 PCB2 的对应端为 20 号。 [第三方装配项目](https://oshwhub.com/freebird2025/game-machine-based-on-lichuang-d) [原始照片](https://image.lceda.cn/oshwhub/pullImage/150e28f23c274518a415d3338e6e2e27.jpg)",
+    "经销商条目的数据手册下载返回 226007 字节，SHA-256 2ca0710c19e7b1a11c0062278895f29943cd72797456b1710cee49589bd29c0a，和已有 C50981 系列图字节相同。 [经销商条目](https://www.elektromall.com.tr/urun/2-54-1-20p-c50981) [C50981 图纸](https://datasheet.lcsc.com/datasheet/pdf/d52c83a07830c4e9e9a614accc55f5cd.pdf?productCode=C50981)",
+    "主代理回放的五份文件前后逐字节相同。新保留一份 39182 字节的原始 Protel2 文件。无新归档、扩展包、图片或脚本副本。"
+  ],
+  "remaining_limits": [
+    "本轮确认的是 P1 导出及 PCB1 焊盘位置。第三方照片支持 V1.2 实物的针序，照片未提供生产批次、C50981 本体标识、PCB1 与 PCB1_1 的区分或稳定 EDA 保存节点。冻结 PCB2 的实际装配仍待资料。",
+    "两种网表并非同次采集。同样的端点集不确定它们来自同一保存修订，也不确定全设计电气覆盖。A1 双命名节点、独立重开和同期原件的修订见证待取得。",
+    "本次只变更阶段文档，未重跑软件全量回归。LIMENGPC 在线验收、99% 源码删减、端到端提速 1000 倍及全功能等价仍待验证。"
+  ],
+  "research_basis": [
+    "对应 E06。按 DocEDA 在项目中的来源分层分别验证器件、图元、导出网络、板上坐标和外部图像。按各自原件和定位复算。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/research-and-validation.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-P1-CROSS-FORMAT-NETLIST.json",
+    "docs/progress/2026-12-30-M4.1-N1-IPC-BOARD-EDGE.json",
+    "docs/progress/2026-12-29-M4.1-N1-H2-V12-PINOUT.json",
+    "docs/progress/2026-12-27-M4.1-N1-H2-DRAWING.json",
+    "scripts/ipc_pad_capture.py",
+    "scripts/ipc356_source.py",
+    ".runtime/m41-pway-live-20261230/public-p1.protel2.net",
+    ".runtime/m41-pway-live-20261230/public-p1.enet",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/m41-pway-live-20261230/public-pcb1-pads.json",
+    ".runtime/m41-pway-live-20261230/public-pcb1.ipc"
+  ],
+  "next_goals": [
+    "取得可对应冻结 PCB2 修订与采购件的独立装配资料。对同一可导出工程的两个命名版本，分别采集首开与独立重开原件并核对同期文件修订。",
+    "恢复 LIMENGPC 可用的授权会话，在专业网页版复测固定扩展和原件接收流程。"
+  ]
+}
