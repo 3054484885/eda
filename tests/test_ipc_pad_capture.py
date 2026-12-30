@@ -13,8 +13,8 @@ sys.path.insert(0, str(ROOT/'scripts'))
 from ipc_pad_capture import inspect_ipc_pad_capture
 
 
-def _ipc(*, comment='sample A', third_x=100, net='N/C'):
-    locations = [('1', 'SIG', 100, 200), ('2', 'GND', 200, 200), ('3', net, third_x, 100)]
+def _ipc(*, comment='sample A', third_x=100, net='N/C', extra=()):
+    locations = [('1', 'SIG', 100, 200), ('2', 'GND', 200, 200), ('3', net, third_x, 100), *extra]
     rows = ['C  ' + comment, 'P  UNITS CUST 0']
     for pin, net_token, x, y in locations:
         rows.append(f'327{net_token:<14}   U1    -{pin:<4}       A01X{x:+07d}Y{y:+07d}')
@@ -98,6 +98,62 @@ class IpcPadCaptureTests(unittest.TestCase):
         self.assertEqual(report['comparison']['address_samples'], {
             'pcb_only_keys': [], 'ipc_only_keys': [{'ipc_lines': [4], 'occurrences': 1}],
             'duplicate_pcb_keys': [{'pad_rows': [1, 2], 'occurrences': 2}], 'duplicate_ipc_keys': [],
+        })
+
+    def test_repeat_positions_keep_unique_versus_ambiguous_two_by_two_matches(self):
+        pads = json.loads(_capture()['pads_json'])
+        pads.extend(dict(pads[0], primitive_id=f'p{i}', number='4', x=x)
+                    for i, x in ((4, 20), (5, 22)))
+        ipc = _ipc(extra=(('4', 'SIG', 320, 200), ('4', 'SIG', 300, 200)))
+        report = _inspect(_capture(ipc, ipc, pads=pads))
+        self.assertEqual(report['state'], 'blocked')
+        self.assertEqual(report['physical_mapping'], 'not-verified')
+        self.assertEqual(report['comparison']['unique_pairs'], 3)
+        self.assertIn('duplicate_pcb_keys', report['blockers'])
+        self.assertIn('duplicate_ipc_keys', report['blockers'])
+        self.assertEqual(report['comparison']['repeat_positions'], {
+            'state': 'position-candidates', 'groups': 1, 'state_counts': {'unique-position-candidate': 1},
+            'samples': [{'state': 'unique-position-candidate', 'pad_rows': [4, 5], 'ipc_lines': [6, 7],
+                         'pairs': [{'pad_row': 4, 'ipc_line': 7}, {'pad_row': 5, 'ipc_line': 6}]}],
+        })
+
+        pads[-1]['x'] = 20.1
+        ipc = _ipc(extra=(('4', 'SIG', 300, 200), ('4', 'SIG', 301, 200)))
+        repeat = _inspect(_capture(ipc, ipc, pads=pads))['comparison']['repeat_positions']
+        self.assertEqual(repeat['state'], 'incomplete')
+        self.assertEqual(repeat['state_counts'], {'ambiguous-position': 1})
+        self.assertEqual(repeat['samples'], [
+            {'state': 'ambiguous-position', 'pad_rows': [4, 5], 'ipc_lines': [6, 7]},
+        ])
+
+    def test_individually_unique_repeat_pairs_require_one_shared_translation(self):
+        pads = json.loads(_capture()['pads_json'])
+        pads.extend(dict(pads[0], primitive_id=f'p{i}', number=number, x=x)
+                    for i, number, x in ((4, '4', 20), (5, '4', 22), (6, '5', 20), (7, '5', 22)))
+        # Calibration admits [-1,+1] around the unique-pair X offset. The two
+        # duplicate groups can fit only opposite endpoints of that interval.
+        ipc = _ipc(extra=(('4', 'SIG', 298, 200), ('4', 'SIG', 318, 200),
+                          ('5', 'SIG', 302, 200), ('5', 'SIG', 322, 200)))
+        repeat = _inspect(_capture(ipc, ipc, pads=pads))['comparison']['repeat_positions']
+        self.assertEqual(repeat['state'], 'shared-translation-conflict')
+        self.assertEqual(repeat['state_counts'], {'unique-position-candidate': 2})
+        self.assertEqual(repeat['samples'], [
+            {'state': 'unique-position-candidate', 'pad_rows': [4, 5], 'ipc_lines': [6, 7]},
+            {'state': 'unique-position-candidate', 'pad_rows': [6, 7], 'ipc_lines': [8, 9]},
+        ])
+
+    def test_ipc_body_drift_suppresses_repeat_pairing_even_with_valid_calibration(self):
+        pads = json.loads(_capture()['pads_json'])
+        pads.extend(dict(pads[0], primitive_id=f'p{i}', number='4', x=x)
+                    for i, x in ((4, 20), (5, 22)))
+        before = _ipc(extra=(('4', 'SIG', 300, 200), ('4', 'SIG', 320, 200)))
+        after = before.replace(b'X+000320', b'X+000321')
+        self.assertNotEqual(before, after)
+        report = _inspect(_capture(before, after, pads=pads))
+        self.assertIn('ipc-noncomment-records-changed', report['blockers'])
+        self.assertEqual(report['comparison']['relative_positions']['state'], 'relative-position-candidate')
+        self.assertEqual(report['comparison']['repeat_positions'], {
+            'state': 'ipc-body-changed', 'groups': 1, 'state_counts': {}, 'samples': [],
         })
 
     def test_one_sided_and_repeat_locations_keep_raw_ordinals(self):
@@ -340,6 +396,22 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
         ])
         self.assertEqual(report['typed_pad_locators'], [
             {'pad_row': 1, 'component_index': 1, 'pad_index': 2},
+            {'pad_row': 4, 'component_index': 1, 'pad_index': 1},
+        ])
+
+    def test_native_cli_retains_typed_locator_for_one_to_two_repeat_group(self):
+        self.pads.insert(0, dict(self.pads[0], primitiveId='c1p4', padNumber='4', x=20))
+        ipc = _ipc(extra=(('4', 'SIG', 300, 200), ('4', 'SIG', 320, 200)))
+        result = self.check_pair(json.dumps(self.typed()).encode(), ipc)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['comparison']['unique_pairs'], 3)
+        self.assertIn('duplicate_ipc_keys', report['blockers'])
+        self.assertEqual(report['comparison']['repeat_positions'], {
+            'state': 'incomplete', 'groups': 1, 'state_counts': {'unsupported-group-size': 1},
+            'samples': [{'state': 'unsupported-group-size', 'pad_rows': [4], 'ipc_lines': [6, 7]}],
+        })
+        self.assertEqual(report['typed_pad_locators'], [
             {'pad_row': 4, 'component_index': 1, 'pad_index': 1},
         ])
 

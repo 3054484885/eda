@@ -93,6 +93,7 @@ python scripts/ipc_pad_capture.py --input D:/private/ipc-pad-capture.json
 - IPC 文本按固定列读取 CUST 0/1 的 317/327/367 坐标记录。比较两次非注释记录，换行或注释变化仍单列字节差异。拼板或多图像记录阻断单板推断，其他未解析的记录单列在 `ipc_coverage`。
 - 按大小写敏感的「位号、焊盘号」逐对核对。仅单边存在、重复编号、具名网冲突分别报告；未知、空值与 IPC `N/C` 保留未解析。过孔及不带完整位号和焊盘号的记录不参加器件配对。位号别名需要另有来源证据。`ipc_net_aliases_declared=true` 表示第一份 IPC 有网名别名声明，本轮所有配对网名保留未解析。
 - 坐标使用画布 mil 值，在至少三个不共线的唯一配对上检查四种轴符号和统一平移，每轴容许一个 IPC 量化单位。只有唯一拟合才给相对坐标候选。报告保留 `physical_mapping=not-verified`、`common_revision=unknown`、`design_wide_coverage=unverified`。正式物理脚焊盘确认仍需独立封装和保存修订证据。
+- `comparison.repeat_positions` 对重复地址单独试算。先由唯一地址固定方向与公共平移区间，再对两侧各两个实体的组分别试正序和交叉配对。只有每组均有唯一候选，且所有组与标定仍共享一个非空平移区间时，才在至多 12 组样本中给出 `pad_row` 和首份 IPC 的 `ipc_line`。不支持的重复组大小、量化歧义、坐标冲突、非主图像、多图像或双读正文变化会阻止输出配对。重复地址仍会阻断正式对照。候选只用于定位几何实体。
 
 ### 核对独立导出的 IPC 和 typed 焊盘
 

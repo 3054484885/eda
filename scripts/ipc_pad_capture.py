@@ -48,30 +48,84 @@ def _pad_index(rows):
     return by_address
 
 
-def _relative_positions(pairs, units):
-    # Quantized interchange coordinates are tenth-mil (CUST 0) or micrometre (CUST 1).
-    scale = Decimal('10') if units == 0 else Decimal('25.4')
-    points = [(Decimal(str(pad['x'])) * scale, Decimal(str(pad['y'])) * scale, ipc['x'], ipc['y'])
-              for pad, ipc in pairs]
+def _position(pad, ipc, scale):
+    return Decimal(str(pad['x'])) * scale, Decimal(str(pad['y'])) * scale, ipc['x'], ipc['y']
+
+
+def _translation_bounds(points, sx, sy):
+    offsets_x = [ix - sx * x for x, _, ix, _ in points]
+    offsets_y = [iy - sy * y for _, y, _, iy in points]
+    return ((max(offsets_x) - 1, min(offsets_x) + 1), (max(offsets_y) - 1, min(offsets_y) + 1))
+
+
+def _relative_positions(pairs, scale):
+    points = [_position(pad, ipc, scale) for pad, ipc in pairs]
     checks = dict(points=len(points), tolerance_ipc_units=1, matching_orientations=[])
     if len(points) < 3:
-        return dict(state='insufficient-coordinate-pairs', **checks)
+        return dict(state='insufficient-coordinate-pairs', **checks), None
     x0, y0, _, _ = points[0]
     direction = next(((x-x0, y-y0) for x, y, _, _ in points if (x, y) != (x0, y0)), None)
     if direction is None or not any(direction[0]*(y-y0) != direction[1]*(x-x0) for x, y, _, _ in points):
-        return dict(state='insufficient-coordinate-pairs', **checks)
+        return dict(state='insufficient-coordinate-pairs', **checks), None
     matching = checks['matching_orientations']
+    bounds = None
     for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-        offsets_x = [ix-sx*x for x, _, ix, _ in points]
-        offsets_y = [iy-sy*y for _, y, _, iy in points]
-        if max(offsets_x)-min(offsets_x) <= 2 and max(offsets_y)-min(offsets_y) <= 2:
+        candidate = _translation_bounds(points, sx, sy)
+        if all(lower <= upper for lower, upper in candidate):
             matching.append({'x_sign': sx, 'y_sign': sy})
+            bounds = candidate
     state = ('relative-position-candidate' if len(matching) == 1
              else 'ambiguous-orientation' if matching else 'position-conflict')
-    return dict(state=state, **checks)
+    return dict(state=state, **checks), bounds if len(matching) == 1 else None
 
 
-def compare_ipc_pads(pads, ipc):
+def _repeat_positions(observed, exported, relative, bounds, scale, unavailable):
+    addresses = [key for key in observed.keys() | exported.keys()
+                 if max(len(observed.get(key, ())), len(exported.get(key, ()))) > 1]
+    result = dict(state='calibration-unavailable', groups=len(addresses), state_counts={}, samples=[])
+    if unavailable:
+        result['state'] = unavailable
+        return result
+    if bounds is None:
+        return result
+    orientation, = relative['matching_orientations']
+    sx, sy = orientation['x_sign'], orientation['y_sign']
+    common = bounds
+    counts = Counter()
+    for address in sorted(addresses):
+        pads, rows = observed.get(address, ()), exported.get(address, ())
+        matches = []
+        if len(pads) == len(rows) == 2:
+            for order in (rows, rows[::-1]):
+                offsets = _translation_bounds([_position(pad, row, scale) for (_, pad), row in zip(pads, order)], sx, sy)
+                allowed = tuple((max(lo, low), min(hi, high)) for (lo, hi), (low, high) in zip(bounds, offsets))
+                if all(lo <= hi for lo, hi in allowed):
+                    matches.append((order, allowed))
+            state = ('unique-position-candidate' if len(matches) == 1 else
+                     'ambiguous-position' if matches else 'position-conflict')
+        else:
+            state = 'unsupported-group-size'
+        counts[state] += 1
+        sample = dict(state=state, pad_rows=[index for index, _ in pads[:MAX_REPORTED_LOCATORS]],
+                      ipc_lines=[row['line'] for row in rows[:MAX_REPORTED_LOCATORS]])
+        if len(matches) == 1:
+            order, allowed = matches[0]
+            common = tuple((max(lo, low), min(hi, high)) for (lo, hi), (low, high) in zip(common, allowed))
+            sample['pairs'] = [dict(pad_row=index, ipc_line=row['line']) for (index, _), row in zip(pads, order)]
+        if len(result['samples']) < MAX_REPORTED_LOCATORS:
+            result['samples'].append(sample)
+    if any(lo > hi for lo, hi in common):
+        result['state'] = 'shared-translation-conflict'
+    else:
+        result['state'] = 'position-candidates' if counts['unique-position-candidate'] == len(addresses) else 'incomplete'
+    if result['state'] != 'position-candidates':
+        for sample in result['samples']:
+            sample.pop('pairs', None)
+    result['state_counts'] = dict(counts)
+    return result
+
+
+def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
     observed, exported = _pad_index(pads), defaultdict(list)
     ignored = 0
     for row in ipc['records']:
@@ -115,8 +169,19 @@ def compare_ipc_pads(pads, ipc):
             counts['conflicting_named_nets'] += 1
             if len(samples) < MAX_REPORTED_LOCATORS:
                 samples.append({'pad_row': index, 'ipc_line': ipc_row['line']})
-    return {**counts, 'address_samples': address_samples, 'net_conflict_samples': samples,
-            'relative_positions': _relative_positions(pairs, ipc['units'])}
+    # Quantized interchange coordinates are tenth-mil (CUST 0) or micrometre (CUST 1).
+    scale = Decimal('10') if ipc['units'] == 0 else Decimal('25.4')
+    relative, bounds = _relative_positions(pairs, scale)
+    comparison = {**counts, 'address_samples': address_samples, 'net_conflict_samples': samples,
+                  'relative_positions': relative}
+    if counts['duplicate_pcb_keys'] or counts['duplicate_ipc_keys']:
+        unavailable = None
+        if not repeat_body_stable:
+            unavailable = 'ipc-body-changed'
+        elif ipc['coverage']['has_non_primary_images'] or ipc['coverage']['has_multiple_images']:
+            unavailable = 'ipc-image-scope-unsupported'
+        comparison['repeat_positions'] = _repeat_positions(observed, exported, relative, bounds, scale, unavailable)
+    return comparison
 
 
 def _comparison_blockers(comparison, *exports):
@@ -176,7 +241,7 @@ def inspect_ipc_pad_capture(raw):
     before = parse_ipc356(a)
     after = before if byte_state == 'same-bytes' else parse_ipc356(b)
     same_body = before['body_sha256'] == after['body_sha256']
-    comparison = compare_ipc_pads(pads, before)
+    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body)
     blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
     return {
         'schema_version': 1, 'kind': 'jlceda-ipc-pad-capture-check',
@@ -260,6 +325,8 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
     locations = {index for samples in comparison['address_samples'].values()
                  for sample in samples for index in sample.get('pad_rows', ())}
     locations.update(sample['pad_row'] for sample in comparison['net_conflict_samples'])
+    locations.update(index for sample in comparison.get('repeat_positions', {}).get('samples', ())
+                     for index in sample['pad_rows'])
     blockers = _comparison_blockers(comparison, ipc)
     if read(ipc_file, MAX_IPC_BYTES) != ipc_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
         raise ValueError('Native IPC or pad input changed during inspection')
@@ -417,7 +484,7 @@ def _inspect_scoped_ipc(run_file, expected_pcb):
     before = parse_ipc356(before_raw)
     after = before if same_bytes else parse_ipc356(after_raw)
     same_body = before['body_sha256'] == after['body_sha256']
-    comparison = compare_ipc_pads(pads, before)
+    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body)
     blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
     if read(path, MAX_BROWSER_CAPTURE) != raw or read(probe_path, limit) != probe_raw:
         raise ValueError('Scoped PCB IPC retained inputs changed during inspection')
