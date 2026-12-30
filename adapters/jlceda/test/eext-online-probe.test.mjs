@@ -32,8 +32,8 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.23.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,13);
+  assert.equal(manifest.version,'0.24.0');
+  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,14);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,7);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
@@ -714,7 +714,7 @@ test('packaged IPC menu brackets both PCB pad observations and exposes original 
     for(const key of ['project','document','pcb','browser'])assert.ok(checks.includes(key),key+' missing between observations');
   }
   const raw=JSON.stringify(positions);
-  assert.equal(receipt.extension_version,'0.23.0');
+  assert.equal(receipt.extension_version,manifest.version);
   assert.equal(receipt.state,'ipc-pad-candidate');
   assert.deepEqual({...receipt.context},{project_id:'cloud-1',pcb_id:'page-1',tab_id:'tab-1',document_type:3});
   assert.equal(receipt.project_modified_at,null);
@@ -1950,6 +1950,178 @@ function stagedFixture(){
   }
   return {...fx,tree,board,advance,netReads:()=>reads};
 }
+
+function serialFixture({wrongBoard=false,wrongTab=false,activationFails=false,
+  waitTimesOut=false,restoreFails=false,restoreLies=false}={}){
+  const fx=stagedFixture(),{host}=fx;
+  const calls=[];
+  let focus='tab-1';
+  host.dmt_SelectControl.getCurrentDocumentInfo=()=>{
+    calls.push(['context',focus]);
+    return focus==='tab-1'
+      ? {parentProjectUuid:'cloud-1',documentType:1,uuid:'page-1',tabId:focus}
+      : {parentProjectUuid:'cloud-1',documentType:3,uuid:wrongBoard?'other-pcb':'pcb',
+          tabId:wrongTab?'wrong-tab':focus};
+  };
+  host.dmt_EditorControl={
+    async openDocument(uuid){
+      calls.push(['open',uuid]);
+      focus='editor-pcb-tab';
+      return focus;
+    },
+    async activateDocument(tab){
+      calls.push(['activate',tab]);
+      if(tab==='tab-1'&&(restoreFails||restoreLies))return !restoreFails;
+      if(tab==='editor-pcb-tab'&&activationFails)return false;
+      focus=tab;
+      return true;
+    },
+    async waitForDocumentReady(tab,ms){
+      calls.push(['wait',tab,ms]);
+      if(tab==='editor-pcb-tab'&&waitTimesOut)fx.advance(120001);
+      return true;
+    },
+  };
+  host.dmt_Pcb={getCurrentPcbInfo:()=>({parentProjectUuid:'cloud-1',itemType:'PCB',uuid:wrongBoard?'other-pcb':'pcb'})};
+  host.pcb_PrimitiveComponent={getAll(){
+    calls.push(['parts',focus]);
+    return [boardPart(1,2)];
+  }};
+  host.sch_Netlist.getNetlist=format=>{
+    calls.push(['sch-enet',focus,format]);
+    return pcbText;
+  };
+  host.pcb_Net={getNetlist(format){
+    calls.push(['pcb-enet',focus,format]);
+    return pcbText.replace('X<&>','SecretNet');
+  }};
+  host.sys_Dialog={showInformationMessage(message){
+    calls.push(['dialog',focus]);
+    fx.messages.push(message);
+  }};
+  return {...fx,trace:calls,focus:()=>focus};
+}
+
+test('serial schematic menu captures both sides in order, restores focus and returns the existing strict summary',async()=>{
+  const menu=manifest.headerMenus.schematic[0].menuItems;
+  assert.equal(menu.filter(item=>item.registerFn==='probeOnlineSerialBoard').length,1);
+  for(const command of ['probeOnlineStagePage','probeOnlinePrivatePage','probeOnlinePairedPage'])
+    assert.ok(menu.some(item=>item.registerFn===command));
+  const fx=serialFixture();
+  const pending=fx.api.probeOnlineSerialBoard();
+  assert.equal((await fx.api.probeOnlineContext()).reason,'busy');
+  const result=await pending;
+  assert.equal(result.state,'candidate-checked');
+  assert.equal(result.kind,'page-board-summary');
+  assert.equal(result.focus_restored,true);
+  assert.equal(result.enets_checked,true);
+  assert.equal(result.common_revision,'unknown');
+  assert.equal(result.physical_mapping,'not-run');
+  assert.equal(result.engineering_verified,false);
+  const important=new Set(['sch-enet','open','activate','pcb-enet','parts','dialog']);
+  assert.deepEqual(fx.trace.filter(([step])=>important.has(step)),[
+    ['sch-enet','tab-1','JLCEDA'],['sch-enet','tab-1','JLCEDA'],['open','pcb'],
+    ['activate','editor-pcb-tab'],['pcb-enet','editor-pcb-tab','JLCEDA'],['parts','editor-pcb-tab'],
+    ['parts','editor-pcb-tab'],['pcb-enet','editor-pcb-tab','JLCEDA'],['activate','tab-1'],['dialog','tab-1'],
+  ]);
+  const activation=fx.trace.findIndex(row=>row[0]==='activate');
+  const firstRead=fx.trace.findIndex(row=>row[0]==='pcb-enet');
+  assert.ok(fx.trace.slice(activation+1,firstRead).some(row=>row[0]==='wait'&&row[1]==='editor-pcb-tab'&&row[2]===6000));
+  const restoration=fx.trace.findLastIndex(row=>row[0]==='activate');
+  assert.ok(fx.trace.slice(restoration+1,-1).some(row=>row[0]==='context'&&row[1]==='tab-1'));
+  assert.deepEqual(JSON.parse(fx.messages.at(-1)),JSON.parse(JSON.stringify(result)));
+  assert.doesNotMatch(JSON.stringify([result,fx.messages.at(-1)]),privateFields);
+
+  const copy=serialFixture();
+  await copy.api.probeOnlinePrivatePage();
+  await copy.host.dmt_EditorControl.openDocument('pcb');
+  await copy.api.probeOnlinePrivateBoard();
+  const cli=checkReceipt(copy.messages.join('\n'),'--require-page-board-lines','--summary');
+  assert.equal(cli.status,0,cli.stderr);
+  const {提示,focus_restored,...summary}=JSON.parse(JSON.stringify(result));
+  assert.deepEqual(summary,JSON.parse(cli.stdout));
+  const historical=copy.messages.map(message=>{
+    const envelope=JSON.parse(message);
+    assert.deepEqual(Object.keys(envelope).sort(),['enet','receipt']);
+    assert.equal(envelope.receipt.focus_restored,undefined);
+    envelope.receipt.extension_version='0.23.0';
+    return JSON.stringify(envelope);
+  });
+  const legacy=checkReceipt(historical.join('\n'),'--require-page-board-lines','--summary');
+  assert.equal(legacy.status,0,legacy.stderr);
+  const omitReceiptDigests=({page_sha256,board_sha256,...rest})=>rest;
+  assert.deepEqual(omitReceiptDigests(JSON.parse(legacy.stdout)),omitReceiptDigests(summary));
+});
+
+test('serial schematic menu rejects a wrong PCB or tab without sampling it or taking focus away',async()=>{
+  for(const fault of ['wrongBoard','wrongTab']){
+    const fx=serialFixture({[fault]:true});
+    const result=await fx.api.probeOnlineSerialBoard();
+    assert.equal(result.state,'incomplete',fault);
+    assert.equal(result.reason,'identity-conflict',fault);
+    assert.equal(result.focus_restored,false,fault);
+    assert.equal(fx.trace.some(([step])=>step==='activate'||step==='pcb-enet'||step==='parts'),false,fault);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields);
+  }
+});
+
+test('serial schematic menu restores focus after activation or readiness failure on the expected PCB',async()=>{
+  for(const [fault,reason] of [['activationFails','host-error'],['waitTimesOut','timeout']]){
+    const fx=serialFixture({[fault]:true});
+    const result=await fx.api.probeOnlineSerialBoard();
+    assert.equal(result.state,'incomplete',fault);
+    assert.equal(result.reason,reason,fault);
+    assert.equal(result.focus_restored,true,fault);
+    assert.equal(fx.focus(),'tab-1',fault);
+    assert.equal(fx.trace.some(([step])=>step==='pcb-enet'||step==='parts'),false,fault);
+    assert.ok(fx.trace.some(([step,tab])=>step==='activate'&&tab==='tab-1'),fault);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields);
+  }
+});
+
+test('serial schematic menu marks focus unknown after a timed-out activation still pending on the host',async()=>{
+  const fx=serialFixture();
+  const editor=fx.host.dmt_EditorControl;
+  const activate=editor.activateDocument;
+  let originalRestoreAttempts=0,releaseActivation;
+  editor.activateDocument=tab=>{
+    if(tab==='tab-1'){
+      originalRestoreAttempts++;
+      return activate(tab);
+    }
+    return new Promise(resolve=>{
+      releaseActivation=resolve;
+      queueMicrotask(()=>fx.advance(120001));
+    });
+  };
+  const result=await fx.api.probeOnlineSerialBoard();
+  assert.equal(result.state,'incomplete');
+  assert.equal(result.reason,'timeout');
+  assert.equal(result.focus_restored,null);
+  assert.equal(originalRestoreAttempts,0);
+  assert.equal(fx.trace.some(([step])=>step==='wait'||step==='pcb-enet'||step==='parts'),false);
+  assert.equal((await fx.api.probeOnlineSerialBoard()).reason,'busy');
+  assert.equal(fx.trace.filter(([step])=>step==='open').length,1);
+  assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields);
+  releaseActivation(true);
+  await new Promise(resolve=>setImmediate(resolve));
+  await activate('tab-1');
+  assert.equal((await fx.api.probeOnlineContext()).state,'context-candidate');
+});
+
+test('serial schematic menu suppresses a completed capture when restoration fails or its claimed focus does not read back',async()=>{
+  for(const fault of ['restoreFails','restoreLies']){
+    const fx=serialFixture({[fault]:true});
+    const result=await fx.api.probeOnlineSerialBoard();
+    assert.equal(fx.trace.filter(([step])=>step==='pcb-enet').length,2,fault);
+    assert.equal(result.state,'incomplete',fault);
+    assert.equal(result.reason,'focus-not-restored',fault);
+    assert.equal(result.focus_restored,false,fault);
+    assert.equal(result.matched_components,undefined,fault);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields);
+  }
+});
+
 test('page staging and board comparison yield only the strict CLI summary and consume the page once',async()=>{
   const stage=manifest.headerMenus.schematic[0].menuItems[7].registerFn;
   const compare=manifest.headerMenus.pcb[0].menuItems.find(item=>item.id==='edaProbeOnlineCompareBoard')?.registerFn;

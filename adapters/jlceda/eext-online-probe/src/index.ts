@@ -9,6 +9,8 @@ interface Host {
   pcb_PrimitiveComponent?: {get?(id:string): Promise<unknown>;getAll?():Promise<unknown>};
   pcb_SelectControl?: Host['sch_SelectControl'];
   dmt_Pcb?: {getCurrentPcbInfo?(): Promise<unknown>};
+  dmt_EditorControl?: {openDocument?(uuid:string):Promise<unknown>;
+    activateDocument?(tabId:string):Promise<unknown>;waitForDocumentReady?(tabId:string,timeoutMs:number):Promise<unknown>};
   sch_SelectControl?: {getAllSelectedPrimitives?(): Promise<unknown>};
   sys_Environment?: {isClient?(): unknown};
   dmt_Project?: {getCurrentProjectInfo?(): Promise<unknown>};
@@ -26,7 +28,7 @@ declare const sources: typeof import('../../src/browser-source.js');
 type Mode = 'context'|'digest'|'pins'|'bindings'|'pads'|'board'|'paired'|'page'|'archive-netlist'|'ipc-pads';
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict') =>
+const stop = (reason: Reason|'invalid-export'|'invalid-selection'|'selection-changed'|'page-unavailable'|'identity-conflict'|'focus-not-restored') =>
   ({...shared.header(), state: 'incomplete' as const, reason, context: null});
 const expired = Symbol('deadline');
 const identityChanged = Symbol('identity changed');
@@ -272,7 +274,7 @@ function until(deadline:number):Bounded {
 }
 type AttributeSample=ReturnType<typeof sources.attributeSample>;
 type PairedOriginals={text:string;before:ArrayBuffer;after:ArrayBuffer};
-type PairedReadOptions={deadline:number;capture:((value:PairedOriginals)=>void)|undefined};
+type PairedReadOptions={deadline:number;capture?:((value:PairedOriginals)=>void)|undefined;targetTab?:string};
 async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bounded:Bounded,deadline:number) {
   const items=await bounded(()=>api.getAll!());
   if(!Array.isArray(items))throw Error('Invalid attribute batch');
@@ -358,7 +360,9 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
     // Reject unrelated tabs before requesting PCB netlists or components.
     if(expected && (expected.state!=='page-candidate'||expected.context.project_id!==first.project_id||
       !observed||!('board_link' in expected)||JSON.stringify(observed)!==JSON.stringify(expected.board_link)||
-      (modified!=null && expected.project_modified_at!==null && modified!==expected.project_modified_at)))
+      (pairedOptions?.targetTab!==undefined
+        ? first.tab_id!==pairedOptions.targetTab||modified!==expected.project_modified_at
+        : modified!=null && expected.project_modified_at!==null && modified!==expected.project_modified_at)))
       return stop('identity-conflict');
     const stable=async()=>JSON.stringify(await sample())===JSON.stringify(first) && host.sys_Environment!.isClient!()===false;
     if(archiveNetlist){
@@ -543,6 +547,7 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
 }
 
 let active = false;
+let pendingFocus = false;
 export const observeBrowserContext=(host:Host|undefined,timeoutMs=5000)=>observe(host,timeoutMs,'context');
 export const probeOnlineContext=()=>menu('context');
 export const probeOnlineDigest=()=>menu('digest');
@@ -558,6 +563,7 @@ export const probeOnlinePrivateIpcPads=()=>menu('ipc-pads',true);
 export const probeOnlineCheckBoard=()=>menu('paired','local');
 export const probeOnlineStagePage=()=>menu('page','stage');
 export const probeOnlineCompareBoard=()=>menu('paired','join');
+export const probeOnlineSerialBoard=()=>menu('page','serial');
 export const probeOnlinePrivatePage=()=>menu('page',true);
 export const probeOnlinePrivateBoard=()=>menu('paired',true);
 export const probeOnlineBoard=()=>menu('board');
@@ -636,6 +642,103 @@ function rememberPage(side:Staged['side']){
   const timer=setTimeout(()=>{if(staged?.timer===timer)staged=undefined;},lifetime);
   staged={side,expires,timer};
 }
+async function readPairSide(host:Host, page:boolean, deadline:number, expected?:Staged['side']['receipt'], targetTab?:string){
+  const mode=page?'page':'paired';
+  const remaining=Math.min(timeoutFor(mode),Math.floor(deadline-performance.now()));
+  if(remaining<1)return stop('timeout');
+  let enet:string|undefined;
+  const result=await observe(host,remaining,mode,text=>{enet=text;},expected,
+    undefined,false,{deadline:Math.min(performance.now()+remaining,deadline),...(targetTab?{targetTab}:{})});
+  if(result.state==='incomplete')return result;
+  if(!enet||!('board_link' in result)||!result.board_link)return stop('identity-unavailable');
+  const {receipt,source}=localInput(result,enet);
+  const bounded=until(deadline);
+  const bytes=await bounded(()=>new Blob([JSON.stringify(receipt)]).arrayBuffer());
+  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength>shared.maxNetlistBytes)return stop('invalid-export');
+  const hash=await digestHex(bytes,bounded);
+  if(!hash)return stop('invalid-export');
+  return checks.pairSide(receipt,hash,source);
+}
+
+function summarizePair(page:Staged['side'],board:Staged['side']){
+  const pair=checks.joinSides(page,board);
+  if(pair.rejected)return stop('identity-conflict');
+  const summary=checks.summarize(pair.result);
+  return {提示:'仅原理图 '+summary.page_only_components+' 件，仅 PCB '+summary.board_only_components+
+    ' 件。匹配范围中缺同号焊盘 '+summary.without_pad+' 脚，同号多焊盘 '+summary.multiple_pads+
+    ' 脚。编号相同不能证明物理映射。空网不能认定为 NC。',...summary};
+}
+
+async function serialBoardMenu(host:Host){
+  const show=(result:ReturnType<typeof summarizePair>,focus_restored:boolean|null)=>{
+    const report={...result,focus_restored};
+    try{host.sys_Dialog!.showInformationMessage!(JSON.stringify(report),
+      result.state==='incomplete'?'同板核对未完成':'原理图与同板 PCB · 只读核对');}
+    catch{return {...stop('host-error'),focus_restored};}
+    return report;
+  };
+  const editor=host.dmt_EditorControl;
+  if(typeof editor?.openDocument!=='function'||typeof editor.activateDocument!=='function'||
+    typeof editor.waitForDocumentReady!=='function')return show(stop('api-unavailable'),null);
+  const deadline=performance.now()+60000;
+  const bounded=until(deadline);
+  let page:Awaited<ReturnType<typeof readPairSide>>|undefined;
+  let pcbId:string|undefined, pcbTab:string|undefined;
+  let attemptedSwitch=false;
+  const follow=async (bound:Bounded, action:()=>Promise<unknown>)=>bound(async()=>{
+    pendingFocus=true;
+    try{return await action();}finally{pendingFocus=false;}
+  });
+  async function focusIs(bound:Bounded, id:string, tab:string, type:1|3){
+    if(!page||'state' in page||page.receipt.state!=='page-candidate')return false;
+    const {context,project_modified_at}=page.receipt;
+    const info=record(await bound(()=>host.dmt_Project!.getCurrentProjectInfo!()));
+    const doc=record(await bound(()=>host.dmt_SelectControl!.getCurrentDocumentInfo!()));
+    return host.sys_Environment!.isClient!()===false&&info?.uuid===context.project_id&&
+      (info.lastModifiedAt??null)===project_modified_at&&doc?.parentProjectUuid===context.project_id&&
+      doc.uuid===id&&doc.tabId===tab&&doc.documentType===type;
+  }
+  const run=async()=>{
+    page=await readPairSide(host,true,deadline);
+    if('state' in page)return page;
+    const receipt=page.receipt;
+    if(receipt.state!=='page-candidate'||!('board_link' in receipt)||!receipt.board_link)return stop('identity-unavailable');
+    const {page_id,tab_id,project_id}=receipt.context;
+    if(!await focusIs(bounded,page_id,tab_id,1))return stop('identity-conflict');
+    const target=receipt.board_link.pcb_id;
+    pcbId=target;
+    attemptedSwitch=true;
+    const opened=shared.pcbContext(project_id,target,await follow(bounded,()=>editor.openDocument!(target)));
+    if(!opened||opened.tab_id===tab_id)return stop('identity-conflict');
+    pcbTab=opened.tab_id;
+    if(!await focusIs(bounded,target,opened.tab_id,3)&&!await focusIs(bounded,page_id,tab_id,1))return stop('identity-conflict');
+    if(await follow(bounded,()=>editor.activateDocument!(pcbTab!))!==true)return stop('host-error');
+    if(await bounded(()=>editor.waitForDocumentReady!(pcbTab!,6000))!==true)return stop('timeout');
+    if(!await focusIs(bounded,target,opened.tab_id,3))return stop('identity-conflict');
+    const board=await readPairSide(host,false,deadline,receipt,pcbTab);
+    return 'state' in board?board:summarizePair(page,board);
+  };
+  let result:Awaited<ReturnType<typeof run>>;
+  try{result=await run();}
+  catch(error){result=stop(error===expired?'timeout':'host-error');}
+
+  let focus_restored:boolean|null=null;
+  // A pending focus change may still complete. Do not send another one before it settles.
+  if(attemptedSwitch&&!pendingFocus&&page&&!('state' in page)&&page.receipt.state==='page-candidate'){
+    const restore=until(performance.now()+7000);
+    const {page_id,tab_id}=page.receipt.context;
+    try{
+      focus_restored=await focusIs(restore,page_id,tab_id,1);
+      if(!focus_restored&&pcbId&&pcbTab&&await focusIs(restore,pcbId,pcbTab,3)){
+        focus_restored=await follow(restore,()=>editor.activateDocument!(tab_id))===true&&
+          await restore(()=>editor.waitForDocumentReady!(tab_id,6000))===true&&await focusIs(restore,page_id,tab_id,1);
+      }
+    }catch{focus_restored=pendingFocus?null:false;}
+  }
+  if(result.state!=='incomplete'&&focus_restored!==true)result=stop('focus-not-restored');
+  return show(result,focus_restored);
+}
+
 async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
   const dialog=host.sys_Dialog!;
   const show=(report:object,title:string)=>dialog.showInformationMessage!(JSON.stringify(report),title);
@@ -648,19 +751,8 @@ async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
     if(!page && (!previous||performance.now()>=previous.expires))return fail(stop('page-unavailable'));
     const mode=page?'page':'paired';
     const deadline=Math.min(performance.now()+timeoutFor(mode),previous?.expires??Infinity);
-    const remaining=Math.floor(deadline-performance.now());
-    if(remaining<1)return fail(stop('timeout'));
-    let enet:string|undefined;
-    const result=await observe(host,remaining,mode,text=>{enet=text;},previous?.side.receipt);
-    if(result.state==='incomplete')return fail(result);
-    if(!enet||!('board_link' in result)||!result.board_link)return fail(stop('identity-unavailable'));
-    const {receipt,source}=localInput(result,enet);
-    const bounded=until(deadline);
-    const bytes=await bounded(()=>new Blob([JSON.stringify(receipt)]).arrayBuffer());
-    if(!(bytes instanceof ArrayBuffer)||bytes.byteLength>shared.maxNetlistBytes)return fail(stop('invalid-export'));
-    const hash=await digestHex(bytes,bounded);
-    if(!hash)return fail(stop('invalid-export'));
-    const side=checks.pairSide(receipt,hash,source);
+    const side=await readPairSide(host,page,deadline,previous?.side.receipt);
+    if('state' in side)return fail(side);
     if(page){
       const report={...shared.header(),state:'page-staged',expires_in_seconds:lifetime/1000,
         提示:'请在 120 秒内切到同板 PCB 并完成第②步。其他菜单或重载将清除暂存。'};
@@ -669,14 +761,10 @@ async function pairMenu(host:Host,step:'stage'|'join',previous?:Staged){
       show(report,'当前页已暂存 · 仅供本次核对');
       return report;
     }
-    const pair=checks.joinSides(previous!.side,side);
-    if(pair.rejected)return fail(stop('identity-conflict'));
-    const summary=checks.summarize(pair.result);
+    const report=summarizePair(previous!.side,side);
+    if('reason' in report)return fail(report);
     if(performance.now()>=deadline)return fail(stop('timeout'));
-    const report={提示:'仅原理图 '+summary.page_only_components+' 件，仅 PCB '+summary.board_only_components+
-      ' 件。匹配范围中缺同号焊盘 '+summary.without_pad+' 脚，同号多焊盘 '+summary.multiple_pads+
-      ' 脚。编号相同不能证明物理映射。空网不能认定为 NC。',...summary};
-    show(report,'原理图与 PCB · 匹配 '+summary.matched_components+' 件 · '+summary.matched_pins+' 脚');
+    show(report,'原理图与 PCB · 匹配 '+report.matched_components+' 件 · '+report.matched_pins+' 脚');
     return report;
   }catch(error){
     takePage();
@@ -722,14 +810,15 @@ async function pairedArtifactMenu(host:Host|undefined,mode:'archive-netlist'|'ip
     return receipt;
   }catch{return stop('host-error');}
 }
-async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'source'|'attributes'|'private-attributes'=false) {
-  if (active) return stop('busy');
+async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'serial'|'source'|'attributes'|'private-attributes'=false) {
+  if (active||pendingFocus) return stop('busy');
   active = true;
   try {
     const previous=takePage();
     const host = typeof eda === 'undefined' ? undefined : eda;
     if(mode==='archive-netlist'||mode==='ipc-pads')return await pairedArtifactMenu(host,mode,mode==='ipc-pads'||includeEnet===true);
     if(includeEnet && typeof host?.sys_Dialog?.showInformationMessage!=='function')return stop('api-unavailable');
+    if(includeEnet==='serial')return await serialBoardMenu(host!);
     if(includeEnet==='stage'||includeEnet==='join')
       return await pairMenu(host!,includeEnet,includeEnet==='join'?previous:undefined);
     let enet:string|undefined;
