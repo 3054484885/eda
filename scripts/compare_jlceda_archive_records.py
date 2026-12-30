@@ -287,7 +287,7 @@ def compare_document(before, after, budget):
             result['body_records'].append(entry)
         if comparison in ('ambiguous-history', 'unsupported', 'source-only', 'archive-only'):
             exact_fields = False
-    sequences = [[record_key(row)[0] for row in rows[1:] if record_key(row)[0] in eligible] for rows in (before, after)]
+    sequences = [[key for key in index if key in eligible] for index in indexes]
     changed = sequences[0] != sequences[1]
     complete = len(eligible) == len(before) - 1 == len(after) - 1
     result['relative_order'] = {'coverage': 'complete' if complete else 'partial',
@@ -359,6 +359,8 @@ def compare(archive, source_root, *, max_fields=30000, max_output_bytes=8 * 1024
                                                              for key in sorted(archived.keys() - sources.keys())]},
               'documents': []}
     budget = Budget(max_fields)
+    documents = []
+    document_bytes = 0
     try:
         for key, blocks in sorted(sources.items()):
             matches = archived.get(key, [])
@@ -371,10 +373,17 @@ def compare(archive, source_root, *, max_fields=30000, max_output_bytes=8 * 1024
                 row.update(comparison='compared', **compare_document(blocks[0], matches[0], budget))
                 if any(name in row['counts'] for name in ('ambiguous-history', 'unsupported', 'source-only', 'archive-only')):
                     report['blockers'].append('record-identity-or-replay-unsupported')
-            report['documents'].append(row)
-            if len(serialize_report(report)) > max_output_bytes:
-                report['documents'].pop()
+            # Replace the row's final LF with the array comma, except for its first member.
+            try:
+                row_bytes = len(serialize_report(row)) - (not documents)
+            except UnicodeEncodeError:
+                # Preserve the full report's character offset in the rejection.
+                serialize_report({**report, 'documents': [*documents, row]})
+                raise
+            if len(serialize_report(report)) + document_bytes + row_bytes > max_output_bytes:
                 raise BudgetExceeded('output-byte-budget-exceeded')
+            documents.append(row)
+            document_bytes += row_bytes
     except BudgetExceeded as error:
         report['coverage'] = 'partial'
         report['blockers'].append(str(error))
@@ -388,16 +397,17 @@ def compare(archive, source_root, *, max_fields=30000, max_output_bytes=8 * 1024
     report['field_differences_emitted'] = sum(
         len(document.get('head', {}).get(area + '_changes', [])) +
         sum(len(record.get(area + '_changes', [])) for record in document.get('body_records', []))
-        for document in report['documents'] for area in ('shell', 'payload'))
-    if len(serialize_report(report)) > max_output_bytes:
-        report['documents'] = []
+        for document in documents for area in ('shell', 'payload'))
+    if len(serialize_report(report)) + document_bytes > max_output_bytes:
+        documents = []
         report['field_differences_emitted'] = 0
         report['scope']['source_documents_outside_suffix_contract'] = []
         report['scope']['archive_without_supported_source'] = []
         report.update(state='blocked', coverage='partial')
         report['blockers'] = sorted(set(report['blockers'] + ['output-byte-budget-exceeded']))
-    if len(serialize_report(report)) > max_output_bytes:
-        raise BudgetExceeded('output-metadata-byte-budget-exceeded')
+        if len(serialize_report(report)) > max_output_bytes:
+            raise BudgetExceeded('output-metadata-byte-budget-exceeded')
+    report['documents'] = documents
     return report
 
 

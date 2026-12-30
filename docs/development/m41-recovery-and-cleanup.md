@@ -8,9 +8,9 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 
 ## LIMENGPC 只试用浏览器版时
 
-要验证 3D 模型关联菜单，按[0.26.0 子节点的版本与摘要](../progress/2026-12-30-M4.1-N1-MODEL-PADS-026.md)按需取一份扩展。只有在本机有完整回执并需离线复算时才取配套单文件核对器。按[新菜单说明](../../adapters/jlceda/eext-online-probe/README.md#核对选中器件的-3d-模型关联)在原件所在机器执行。下文的 0.25.0 链接固定的是已通过本机浏览器回读的版本。
+LIMENGPC 现场复测使用固定的 0.26.0 扩展。先检查 D 盘已有文件，摘要一致即可复用。按下方 PowerShell 核对后在获准网页版会话中启用。只有在原件所在机器需要离线复算时才取同一提交的单文件 CLI。硬件工程和私有回执留在取证机器。 [0.26.0 扩展](https://github.com/3054484885/eda/blob/24a1ec7a1e6f462691aa453e0b8bcfd7090f3215/distributions/eda-online-context-probe.eext) [配套核对器](https://github.com/3054484885/eda/blob/24a1ec7a1e6f462691aa453e0b8bcfd7090f3215/distributions/eda-online-check.mjs) [本机网页版实测](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-026.md)
 
-只在浏览器启用 0.25.0 并查看在线摘要时，只需扩展。先检查 D 盘已有文件，摘要一致即可复用。固定提交中的扩展为 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。 [0.25.0 扩展](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-context-probe.eext) [本机现场结果](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
+历史模板复算仍可按下面的固定提交按需取得 0.25.0。 [0.25.0 扩展](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-context-probe.eext) [本机现场结果](../progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
 
 需离线复算时，按需在 D 盘取 `b75a84a` 的单文件 CLI，121325 字节，SHA-256 为 `e48853983f68b1afe1f75a4b5d3812a66d8c0ccbe5f0dcf7b0a334c7004a1f71`。运行 `--require-project-templates` 需要本机已有的 P1 私有属性回执及其标题绑定摘要、原始严格两行原理图/PCB 回执、工程库模板 JSON，以及后两份原件各自的 SHA-256。只查结果时直接读阶段记录。 [固定版单文件核对器](https://github.com/3054484885/eda/blob/b75a84a6b85a0b6241b3544d73cca733570fafc9/distributions/eda-online-check.mjs) [模板回放步骤](../../adapters/jlceda/eext-online-probe/README.md#复算来源工程库模板) [模板回放记录](../progress/2026-12-30-M4.1-N1-PROJECT-TEMPLATE-CLI.md)
 
@@ -42,7 +42,7 @@ LIMENGPC 已核对旧 0.23.0 分发字节及离线合成输入。0.25.0 待获�
 
 需要独立复算时使用同提交的包和单文件核对器。在允许本地处理完整私有网表时，按[同次读取的私有输入](../../adapters/jlceda/eext-online-probe/README.md#同次读取的私有输入)操作。先原理图后 PCB，每侧保留一行，使用 `--require-page-board-lines`。未获完整文本时停止严格核对。先看[图页与板的归属检查](../progress/2026-12-27-M4.1-N1-BROWSER-BOARD-LINK.md)。两侧归属缺失或不一致时停止联合检查。两份带摘要回执交给[联合核对 CLI](../../adapters/jlceda/eext-online-probe/README.md#联合核对当前页与-pcb)，两份 ENET 原文齐备时可严格核对。仅查看已知冲突时打开[固定回放记录](https://github.com/3054484885/eda/blob/70072ffaea665028f4b9146f96a9f7fd17ab7af1/docs/progress/2026-12-27-M4.1-N2-BROWSER-PAGE-BOARD.json)。没有真实在线测试工程时只复核离线结果。
 
-用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。复核历史数据时可按需取回 [0.13.0](https://github.com/3054484885/eda/blob/6e07978ccf388d77b75eedce9c3df04fbec4b0f3/distributions/eda-online-context-probe.eext)、[0.12.0](https://github.com/3054484885/eda/blob/3464e734ae3ebed5da11863abea3eb464594c100/distributions/eda-online-context-probe.eext)、[0.11.0](https://github.com/3054484885/eda/blob/d7dd22c26e799b58d60f3af5e7707f9a1cf94654/distributions/eda-online-context-probe.eext)、 [0.10.0](https://github.com/3054484885/eda/blob/771a8f0c898a368e2a7fbc6799677fc6c8c0894e/distributions/eda-online-context-probe.eext)、[0.9.0](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/distributions/eda-online-context-probe.eext) 或 [0.8.0](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)，不要混用两种版本的回执。当前为只读候选版，真实在线安装与新会话核验尚未完成。
+用[专业版在线编辑器](https://pro.lceda.cn/editor)时，无需克隆仓库。复核历史数据时可按需取回 [0.13.0](https://github.com/3054484885/eda/blob/6e07978ccf388d77b75eedce9c3df04fbec4b0f3/distributions/eda-online-context-probe.eext)、[0.12.0](https://github.com/3054484885/eda/blob/3464e734ae3ebed5da11863abea3eb464594c100/distributions/eda-online-context-probe.eext)、[0.11.0](https://github.com/3054484885/eda/blob/d7dd22c26e799b58d60f3af5e7707f9a1cf94654/distributions/eda-online-context-probe.eext)、 [0.10.0](https://github.com/3054484885/eda/blob/771a8f0c898a368e2a7fbc6799677fc6c8c0894e/distributions/eda-online-context-probe.eext)、[0.9.0](https://github.com/3054484885/eda/blob/0039fa2cb38feafff021911abf082bcfa4ca3b6a/distributions/eda-online-context-probe.eext) 或 [0.8.0](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/distributions/eda-online-context-probe.eext)，不要混用两种版本的回执。旧版按对应阶段记录判读。0.26.0 本机已完成真实在线导入与同标签重载，独立会话和 LIMENGPC 待实测。
 
 - 只做人工查看无需安装 Skill。代理可按需查阅[器件、引脚和焊盘核对步骤](../../.agents/skills/jlceda-check-bindings/SKILL.md)。本地 CLI 对照需要真实输入。
 - 可直接查询[原理图当前页核对](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-SCH-PAGE.json)、[PCB 原文核对与已知限制](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-BROWSER-PCB-NETLIST.json)和[回放性能及输入摘要](https://github.com/3054484885/eda/blob/bb829db818d5c4329dda36383ccb34d4595de22b/docs/progress/2026-12-27-M4.1-N2-REPLAY-PERF.json)。完整回放另需私有工程和宿主回执。
@@ -57,7 +57,7 @@ LIMENGPC 已核对旧 0.23.0 分发字节及离线合成输入。0.25.0 待获�
 
 ```powershell
 $file = Get-Item -LiteralPath 'D:\eda-online-context-probe.eext'
-if ($file.Length -ne 28639 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne '426c7421a0030bb07076e540254df4f8630838e57d7aa107075069c7f491ca51') {
+if ($file.Length -ne 31229 -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne '6d35f8e1787c9e9190e179008be005d3d37ffbbd7a8572d8bb71528ed653870d') {
     throw '与指定提交的扩展不同，停止导入'
 }
 ```

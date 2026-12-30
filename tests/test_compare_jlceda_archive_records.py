@@ -125,7 +125,14 @@ class ArchiveRecordComparisonTests(unittest.TestCase):
         a, b = row('ATTR', {}, atom_id='a'), row('ATTR', {}, atom_id='b')
         tombstone = b'{"type":"ATTR","id":"t","ticket":1}|||\n'
         result = self.compare(head() + a + b + tombstone, head() + b + a)
-        self.assertFalse(result['documents'][0]['relative_order']['record_order_only_candidate'])
+        order = result['documents'][0]['relative_order']
+        self.assertEqual(order, {
+            'coverage': 'partial',
+            'source_record_keys': ['literal:a', 'literal:b'],
+            'archive_record_keys': ['literal:b', 'literal:a'],
+            'changed': True,
+            'record_order_only_candidate': False,
+        })
         entry = next(item for item in result['documents'][0]['body_records'] if item['comparison'] == 'unsupported')
         self.assertEqual(entry['presence'], 'source-only')
         self.assertIn('tombstone-replay-not-supported', entry['reasons'])
@@ -213,9 +220,11 @@ class ArchiveRecordComparisonTests(unittest.TestCase):
             self.compare(row('ATTR', {'x': 1}), head())
 
     def test_output_budget_exact_boundary_counts_all_final_fields_and_LF(self):
-        before = head() + row('ATTR', {'x': '保存前 Ω', 'y': 2})
-        after = head() + row('ATTR', {'x': '保存后 🙂', 'y': 3})
+        second = head(uuid='synthetic-page-2')
+        before = head() + row('ATTR', {'x': '保存前 Ω', 'y': 2}) + second + row('ATTR', {'x': 'A'})
+        after = head() + row('ATTR', {'x': '保存后 🙂', 'y': 3}) + second + row('ATTR', {'x': '北京'})
         seed = self.compare(before, after, max_output_bytes=100000)
+        self.assertEqual(len(seed['documents']), 2)
         exact_limit = len(tool.serialize_report(seed))
         for _ in range(5):
             seed['budgets']['max_output_bytes'] = exact_limit
@@ -239,6 +248,16 @@ class ArchiveRecordComparisonTests(unittest.TestCase):
             self.assertEqual(result.returncode, expected_exit, result.stdout + result.stderr)
             self.assertLessEqual(output.stat().st_size, limit)
             self.assertTrue(output.read_bytes().endswith(b'\n'))
+
+    def test_invalid_utf8_output_reports_position_in_complete_document_prefix(self):
+        second = head(uuid='synthetic-page-2')
+        before = head() + row('ATTR', {'x': '第一页'}) + second + row('ATTR', {'x': 'before'})
+        marker = 'surrogate-position-marker'
+        after = head() + row('ATTR', {'x': 'first page'}) + second + row('ATTR', {'x': marker})
+        expected = tool.serialize_report(self.compare(before, after)).decode('utf-8').index(marker)
+        with self.assertRaises(UnicodeEncodeError) as rejected:
+            self.compare(before, after.replace(marker.encode('ascii'), b'\\ud800'))
+        self.assertEqual(rejected.exception.start, expected)
 
     def test_hardlink_and_changed_input_cannot_form_a_diagnostic_success(self):
         raw = head() + row('ATTR', {'x': 1})
