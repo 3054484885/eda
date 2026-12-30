@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SAVED-NODE-INTAKE-AUDIT",
+  "title": "核对保存节点准入所缺的现场输入和既有原件",
+  "date": "2026-12-30",
+  "status": "blocked",
+  "scope": "M4.1 N1/A1.2，基线 3ab82d9d72542df6b3a61d5df08fb58f113d2775。本机嘉立创 EDA 专业网页版 V4.1.148，个人工作区项目过滤和公开 RA6E2 已封存原件只读复核。",
+  "work_completed": [
+    "在已登录的公开工程标签切到所有工程面板，分别按 RA6E2 和地奇星过滤个人工作区，读取可见结果。清空搜索并回到公开 P1 的工程设计面板。",
+    "QA 子代理与主代理复算归档、P1 活动页源码与 ENET、PCB1 活动页源码与 IPC。按原始身份、投影载荷、文件摘要和修订权威分别记录。",
+    "宿主子代理查到可用的正式协作入口。嘉立创工程观察者具有打开文档、导出工程到本地和导出 BOM 的权限。检查版本树与命名节点导出仍需在实际授权会话中验证。 [官方工程协作](https://prodocs.lceda.cn/cn/project/project-collaboration/#角色权限)"
+  ],
+  "problems": [
+    "当前个人工作区两种关键词都返回暂无数据。历史已检查两个测试副本各只有 main/start。公开 RA6E2 的版本控制按已有现场记录灰显，未取得同一可导出工程的两个真实命名版本。",
+    "封存归档包含已观察的 P1 与 PCB1，project2.json 只有工程身份及描述等元数据。官方 TDocHead 将 updateTime 定义为文档保存时间，version 缺省取该时间的字符串。归档文档头的时间值与其他同文档读取不同，无法替代稳定的工程保存节点。 [官方文档头字段](https://prodocs.lceda.cn/cn/format/schemas/t-doc-head/)",
+    "既有一次 EPRO2、ENET 交叉采样仅保存现场 CRC 等摘要。两份归档长度 1289400 和 1289456 字节，均不同于现有完整原件的 1289426 字节，无法补录为该次原件。"
+  ],
+  "solutions": [
+    "最少需要一条已授权、可导出的同一工程链接，指向两个内容已有差异的命名节点。所有者或已授权观察者先核对版本树和两个节点的只读新窗口，再验证各节点的工程另存为本地、P1 ENET 和活动 PCB IPC。观察者的实际节点权限由现场结果确定。 [官方版本控制](https://prodocs.lceda.cn/cn/project/file-version-control/#节点)",
+    "按 A 首次、A 独立重开、B 首次、B 独立重开分别保留完整原件及当时可独立回查的节点标识、工程/图页身份与文件清单。按来源闭包合同取得独立修订见证后再判定跨文件绑定。"
+  ],
+  "validation": [
+    "网页关键词 RA6E2、地奇星各显示暂无数据。此观察仅涵盖已登录个人工作区内的名称过滤。本轮未进入任意其他个人工程，未修改公开工程或新建副本。",
+    "EPRO2 SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5，明确项目 UUID 24867d7866f84e988a2ea8d5c79413c9。归档中各只有一个 BOARD、SCH、SCH_PAGE、PCB 身份。四类头中的 version/updateTime 均为 1798579429772，封存 Connector P1 与 PCB1 对应字段分别为 1798581703209、1798581709679。",
+    "0.25.0 P1 活动源回执内嵌 ENET 与独立封存的 127089 字节 ENET 原文逐字节相同，SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300。回执的活动源码及 Connector P1 源各 296606 字节，逐行比较 1040 行有 197 行不同，其中 196 条 LINE 仅外壳 id 不同，JSON 载荷原字节相同。余下一行是 DOCHEAD。",
+    "将归档原始 LINE JSON 载荷递归按键排序后，与 0.25.0 活动 P1 对照，两侧各 196 条，含重复数的载荷集合无差异。按完整 PAD_NET 记录 ID、partitionId、padNet、padLen 对照归档和 Connector PCB1，各 175 条，集合无差异。",
+    "0.23.0 回执前后两份 IPC 原件字节相同，SHA-256 d1bd43b09fa7ce1b434386fb1bdf3eee43d9533eada83d7c0c09dbf04095d036。与另一份独立 IPC 对照，两份各 38865 字节，按 splitlines 为 588 行，仅第 5 行工件时间注释不同。严格解析器对两者生成相同操作正文 SHA-256 9ed24c676775455736c3eac5f463faa2d940372e5c9d958491e8776ce0c81130。",
+    "读取的七份封存文件核对前后逐字节一致。本轮无新原件、下载、构建或临时副本，未变更程序行为。"
+  ],
+  "remaining_limits": [
+    "对照证明指定归档、宿主和导出的部分设计内容相容。两个真实命名节点、四路新鲜回读、完整 EPRJ3 及原件共同修订的独立绑定仍缺。A1 保持 blocked。",
+    "观察者未在有双节点的工程内实测。工程版本树、节点窗口和各制造导出的权限仍待核对。未执行 LIMENGPC 在线复测。99% 删码、1000 倍端到端提速及全功能等价未验收。"
+  ],
+  "research_basis": [
+    "E06 的原始文档、图元载荷、端点及版本权威分层。本轮将各原件的相符范围和未决项保留到固定阶段证据，便于后续直接回查。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-SAVED-NODE-RECHECK.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EPRO2-ORIGINAL-HANDOFF.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-IPC-ARCHIVE-REOPEN.json",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/m41-pway-live-20261230/public-p1.enet",
+    ".runtime/m41-pway-live-20261230/public-p1-eext025-source-attributes.json",
+    ".runtime/m41-pway-live-20261230/public-pcb1.ipc",
+    ".runtime/m41-pway-live-20261230/public-pcb1-eext023-ipc-pad-capture.json",
+    ".runtime/m41-pway-source-20261230/p1-source.json",
+    ".runtime/m41-pway-source-20261230/pcb1-source.json"
+  ],
+  "next_goals": [
+    "获得同一已有双命名节点工程的授权链接，或完成独立测试副本的授权后执行采样。优先保留每个已知节点与同期原件的独立修订见证。",
+    "恢复 LIMENGPC 的可用授权会话后按固定扩展复测。"
+  ]
+}
