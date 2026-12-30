@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-P1-SOURCE-DIAGNOSIS",
+  "title": "定位网页版 P1 源码联合采样的三处拒绝",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。基线 d3183575d4a0e933b27d5ee8265262f37ea88556。本机嘉立创 EDA 专业网页版 V4.1.148，固定 0.23.0 探针，公开只读 RA6E2 的 P1。",
+  "work_completed": [
+    "直接运行现有的源码摘要和属性源码摘要菜单。结合上一节点的私有属性菜单，三个入口均返回 incomplete、reason=invalid-export。",
+    "在 P1 的官方高级菜单运行独立只读脚本。先检查工程 UUID、活动图页 UUID、文档类型和标签，再分别调用 getDocumentSource 和 sch_PrimitiveAttribute.getAll。取三连读的源码行差异、属性双读的结构统计和末行 JSON 形态。脚本只显示摘要。 [官方独立脚本入口](https://prodocs.lceda.cn/cn/api/guide/invoke-apis.html#使用独立脚本功能调试) [官方源码接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getdocumentsource.html) [官方属性接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_primitiveattribute.getall.html)",
+    "QA 子代理用固定 0.23.0 CLI 源码检查器、原始 P1 网表回执和既有 Connector 源码复现离线拒绝。宿主子代理独立复算并核对官方接口形态。"
+  ],
+  "problems": [
+    "现场源码连续读取时原始字符串不相等。当前扩展要求 await readSource() 与第一次文本逐字相同，不匹配时先于源码解释器返回 invalid-export。",
+    "同格式的真实 Connector 活动页最后一条 POLY 行含完整 JSON，但缺尾部分隔符。现有属性解析模式仅允许最后一条完整 ATTR 省略分隔符，因而离线回放也被拒绝。",
+    "普通源码模式还会独立拒绝第 32 行的显式 Footprint=null。属性模式可以区分 null、空串和缺失，普通源码模式未采用同一判断。"
+  ],
+  "solutions": [
+    "用真实宿主连续读数分离原始字节差异和已观测正文差异。独立脚本对比首行记录的外壳字段、正文属性名、末行是否为完整 JSON 和其余正文逐字重复，保留三个菜单原有的拒绝结果。",
+    "只在内存做终止符反例。由真实旧源码构造不带真实宿主声明的回放输入，仅加入末行竖线作为单变量。对照 38 个单元与 72 个源码组件，既有文件保持逐字不变。",
+    "EasyEDA 格式 Skill 将 DOCHEAD client 用于一致性日志的同票号判优。后续兼容仅应针对已解析且图元唯一的单页活动快照，并保留第一、第二次原始摘要和独立修订未知。不得将 DOCHEAD 差异普遍从保存快照、日志重放或修订比较中删除。 [格式 Skill](../../.agents/skills/easyeda-format/SKILL.md)"
+  ],
+  "validation": [
+    "三次现场连续导出均为 UTF-8 296606 字节和 1040 行。两组相邻对比各只有首行 SCH_PAGE DOCHEAD 的载荷 client、updateTime、version 字段不同。外壳无差异，其余 1039 行逐字一致。第二组实验另取三次，正文再次逐字相同，耗时分别 6、5、4 毫秒，仅计 getDocumentSource。三个头均只有 client、docType、editVersion、updateTime、uuid、version 六字段，页 UUID 匹配，client 为 16 字符字符串，updateTime 为数值，version 为字符串且等于 updateTime 的字符串形式。",
+    "两个现场实验均确认末行类型为 POLY。第二组逐个解析末行载荷，均为完整 JSON 对象且尾端无竖线。工程 24867d7866f84e988a2ea8d5c79413c9，图页 e6a2528e624140759706b28dea1a71e6，全部取样前后保留同一 P1 标签和文档类型 1。",
+    "现场 sch_PrimitiveAttribute.getAll 两轮各 2239 项，按 ID 排序逐值一致，无重复 ID。PrimitiveId、ParentPrimitiveId、Key、Value 的 getter 均返回字符串，Value 有 282 个空串，无空 ID、空父 ID 和空键。本次计数不替代属性 ID 到源码的对账。",
+    "固定旧解析器对保留的 296606 字节 P1 Connector 原文 SHA-256 53726c26cea58a7dd8929e54009b0d48bd99a87d22d3cbca9a58615b1f67a93d。普通模式先在第 32 行的显式空封装失败，行 SHA-256 580051db3602b0d5c80392405f61dd772451b162be2959a69329607f4dd55325。带属性的解析分支首拒绝在第 1040 行，行 SHA-256 7572400ceb0b22bc3a9c7468f236bb7b7de4883c8df767da369b84220ceedcc6。只给末行在内存补一个竖线后，属性分支 candidate-checked，38 个已观察单元、72 个源码组件。623 个匹配属性来自源码派生的对照输入。",
+    "只修改本阶段反馈。浏览器脚本原草稿已恢复，脚本窗口已取消并回到原 P1。未写工程，未生成新源码、网表或多版本临时文件。未重跑整仓回归。"
+  ],
+  "remaining_limits": [
+    "现场源码只取形态摘要，没有新增现场原文或为现场文本计算 SHA-256。所保留 Connector 原件用于离线复现，不声称其全部原始字节等于本轮现场读数。",
+    "本轮诊断已定位当前探针拒绝条件，兼容改动和真实联合回执待验证。活动页内容稳定与 DOCHEAD 变化均不建立独立保存修订证据。",
+    "完整图页/封装定位、两个真实保存节点、有效独立重开和修订见证仍待 A1 验收。LIMENGPC、99% 删码、1000 倍端到端提速与全功能等价尚未验证。"
+  ],
+  "research_basis": [
+    "E06 证据工程。按 DocEDA 的来源分层分别保留反映编辑器快照的原文、可定位的正文和修订权威。现场接口语义及末行解析均属于工程验证范围。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-IPC-ARCHIVE-REOPEN.json",
+    "adapters/jlceda/eext-online-probe/src/index.ts",
+    "adapters/jlceda/src/browser-source.ts",
+    ".runtime/m41-pway-source-20261230/p1-source.json",
+    ".runtime/m41-pway-live-20261230/public-p1-pcb1-eext023.jsonl"
+  ],
+  "next_goals": [
+    "将严格兼容限定于现场已观察的活动单页源码。加入正文改变、UUID 改变、DOCHEAD 多段、重复图元、末行截断和显式空值的反例。新包回归后在获准的实际网页版验证三个菜单。",
+    "取得同一获准可导出工程的双命名节点并绑定独立修订见证。恢复 LIMENGPC 已授权会话后同包复测。"
+  ]
+}
