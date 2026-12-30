@@ -5,8 +5,8 @@ import {open,stat} from 'node:fs/promises';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
 import {parseFolderManifest} from './folder-manifest.js';
-import {projectReceipt,field,treeId,supportsCapture} from './browser-pins.js';
-import {attributeBinding,attributeSample,captureJson,sourceReport,maxSourceBytes,maxCaptureBytes} from './browser-source.js';
+import {projectReceipt,field,treeId,supportsCapture,supportsSourceReadback} from './browser-pins.js';
+import {attributeBinding,attributeSample,captureJson,sourceReadback,sourceReport,maxSourceBytes,maxCaptureBytes} from './browser-source.js';
 import {indexEnet,compare,pinIndex,pcbObservations,sum,pairSide,joinSides,summarize,type Joint} from './browser-compare.js';
 
 type Receipt=ReturnType<typeof projectReceipt>;
@@ -274,13 +274,14 @@ function readCapture(text:string,expected:string){
   const line=text.replace(/\r?\n$/u,'');
   if(/[\r\n]/u.test(line)||Buffer.byteLength(line)>maxCaptureBytes)throw Error();
   const data=parseStrictJson(line) as Record<string,unknown>;
+  const withReadback=data?.schema_version===2;
   if(!data||!isDeepStrictEqual(Object.keys(data).sort(),
-    ['attribute_binding_sha256','attributes','enet','kind','receipt','schema_version','source'])||
-    data.kind!=='page-attribute-capture'||data.schema_version!==1||data.attribute_binding_sha256!==expected||
+    ['attribute_binding_sha256','attributes','enet','kind','receipt','schema_version','source',...(withReadback?['source_readback']:[])])||
+    data.kind!=='page-attribute-capture'||(!withReadback&&data.schema_version!==1)||data.attribute_binding_sha256!==expected||
     typeof data.source!=='string'||!Array.isArray(data.attributes))throw Error();
   const page=checkedReceipt(data.receipt);
-  if(!supportsCapture(page.extension_version))throw Error();
-  return {page,enet:data.enet,raw:data.source,rows:data.attributes};
+  if(!supportsCapture(page.extension_version)||(withReadback&&!supportsSourceReadback(page.extension_version)))throw Error();
+  return {page,enet:data.enet,raw:data.source,rows:data.attributes,claimedReadback:data.source_readback};
 }
 
 function readSourceLines(text:string,attributes:boolean){
@@ -288,32 +289,34 @@ function readSourceLines(text:string,attributes:boolean){
   if(split<1||line.includes('\r')||Buffer.byteLength(line)>1024*1024)throw Error();
   const {receipt,enet}=envelopeOf(parseStrictJson(line));
   const page=checkedReceipt(receipt);
-  if(!attributes)return {page,enet,raw:text.slice(split+1),rows:undefined};
+  if(!attributes)return {page,enet,raw:text.slice(split+1),rows:undefined,claimedReadback:undefined};
   const end=text.indexOf('\n',split+1);
   if(end<0)throw Error();
   const data=text.slice(split+1,end).replace(/\r$/u,'');
   if(data.includes('\r')||Buffer.byteLength(data)>maxSourceBytes)throw Error();
-  return {page,enet,raw:text.slice(end+1),rows:parseStrictJson(data)};
+  return {page,enet,raw:text.slice(end+1),rows:parseStrictJson(data),claimedReadback:undefined};
 }
 
 function checkSource(text:string,expected:string,capture:boolean,mode?:string,expectedBinding?:string){
   const attributes=!capture&&mode==='--attributes';
   const pins=mode==='--trace-pins', trace=pins||mode==='--trace';
-  const {page,enet,raw,rows}=capture?readCapture(text,expected):readSourceLines(text,attributes);
+  const {page,enet,raw,rows,claimedReadback}=capture?readCapture(text,expected):readSourceLines(text,attributes);
   const digest=createHash('sha256').update(raw).digest('hex');
   if((!capture&&digest!==expected)||page.state!=='page-candidate')throw Error();
+  const readback=claimedReadback===undefined?undefined:sourceReadback(claimedReadback,raw,page.context.page_id,digest);
   let sample:ReturnType<typeof attributeSample>|undefined;
   let binding:string|undefined;
   if(capture||attributes){
     sample=attributeSample(rows);
     if(!Array.isArray(rows)||rows.some(row=>Object.keys(row).length!==4))throw Error();
-    binding=createHash('sha256').update(attributeBinding(page,digest,sample)).digest('hex');
+    binding=createHash('sha256').update(attributeBinding(page,digest,sample,readback)).digest('hex');
     if(binding!==(capture?expected:expectedBinding)||typeof enet!=='string')throw Error();
     // A compact reserialization must still fit the actual escaped dialog.
-    if(capture)captureJson(page,enet,raw,sample,binding);
+    if(capture)captureJson(page,enet,raw,sample,binding,readback);
   }
   const graph=readEnet(enet);
-  const report={...sourceReport(page,graph,raw,digest,trace,sample),attribute_binding_sha256:binding};
+  const report={...sourceReport(page,graph,raw,digest,trace,sample),...(readback?{source_readback:readback}:{}),
+    attribute_binding_sha256:binding};
   const output=trace?{...report,canonical_receipt_sha256:canonical(page),
     ...(pins?{kind:'page-source-pin-trace',pin_trace:tracePins(raw,page.items,report.locators!)}:{})}:report;
   return {page,graph,output};

@@ -5,14 +5,52 @@ import {parseStrictJson} from './strict-json.js';
 
 export const maxSourceBytes=2*1024*1024;
 export const maxCaptureBytes=4*1024*1024;
+export type SourceReadback={state:'same-page-records';repeat_sha256:string};
+
+function activePageHeader(outer:Record<string,unknown>,body:Record<string,unknown>,pageId:string){
+  return Object.keys(outer).length===1&&outer.type==='DOCHEAD'&&Object.keys(body).length===6&&
+    body.docType==='SCH_PAGE'&&body.uuid===pageId&&
+    typeof body.client==='string'&&/^[0-9a-f]{16}(?![\s\S])/u.test(body.client)&&
+    typeof body.updateTime==='number'&&Number.isSafeInteger(body.updateTime)&&body.updateTime>=0&&
+    body.version===String(body.updateTime)&&typeof body.editVersion==='string'&&
+    /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?![\s\S])/u.test(body.editVersion);
+}
+
+function activeSourceHeader(text:string,pageId:string){
+  const end=text.indexOf('\n');
+  if(end<0||end>1024)return;
+  const bodyEnd=text[end-1]==='\r'?end-1:end;
+  const line=text.slice(0,bodyEnd), split=line.indexOf('||');
+  if(split<1||!line.endsWith('|'))return;
+  const outer=line.slice(0,split);
+  const body=object(parseStrictJson(line.slice(split+2,-1)));
+  if(activePageHeader(object(parseStrictJson(outer)),body,pageId))
+    return {outer,editVersion:body.editVersion,bodyEnd};
+}
+
+/** Compare two in-memory active page exports. The caller still parses the full first snapshot. */
+export function sameActivePageRecords(first:string,second:string,pageId:string){
+  const a=activeSourceHeader(first,pageId), b=activeSourceHeader(second,pageId);
+  return !!a&&!!b&&a.outer===b.outer&&a.editVersion===b.editVersion&&
+    first.slice(a.bodyEnd)===second.slice(b.bodyEnd);
+}
+
+export function sourceReadback(raw:unknown,text:string,pageId:string,sourceSha256:string):SourceReadback{
+  const rec=object(raw);
+  if(Object.keys(rec).length!==2||rec.state!=='same-page-records'||
+    typeof rec.repeat_sha256!=='string'||!/^[0-9a-f]{64}(?![\s\S])/u.test(rec.repeat_sha256)||
+    rec.repeat_sha256===sourceSha256||!activeSourceHeader(text,pageId))throw Error();
+  return {state:'same-page-records',repeat_sha256:rec.repeat_sha256};
+}
+
 export function dialogJson(payload:object,indent=0){
   return JSON.stringify(payload,null,indent).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')
     .replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
 }
 export function captureJson(receipt:ReturnType<typeof projectReceipt>,enet:string,source:string,
-    attributes:Row[],attribute_binding_sha256:string){
-  const message=dialogJson({schema_version:1,kind:'page-attribute-capture',receipt,enet,
-    source,attributes,attribute_binding_sha256});
+    attributes:Row[],attribute_binding_sha256:string,source_readback?:SourceReadback){
+  const message=dialogJson({schema_version:source_readback?2:1,kind:'page-attribute-capture',receipt,enet,
+    source,attributes,attribute_binding_sha256,...(source_readback?{source_readback}:{})});
   if(new Blob([message]).size>maxCaptureBytes)throw Error();
   return message;
 }
@@ -50,11 +88,13 @@ export function attributeSample(raw:unknown){
   }
   return rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 }
-export function attributeBinding(receipt:ReturnType<typeof projectReceipt>,source_sha256:string,rows:Row[]){
+export function attributeBinding(receipt:ReturnType<typeof projectReceipt>,source_sha256:string,rows:Row[],
+    readback?:SourceReadback){
   if(receipt.state!=='page-candidate'||!supportsAttributes(receipt.extension_version))throw Error();
   const raw=JSON.stringify(rows);
   if(new Blob([raw]).size>maxSourceBytes)throw Error();
-  return JSON.stringify(receipt)+'\n'+source_sha256+'\n'+raw;
+  const binding=JSON.stringify(receipt)+'\n'+source_sha256+'\n'+raw;
+  return readback?binding+'\n'+JSON.stringify(readback):binding;
 }
 function compareAttributes(source:(Row&{line:number})[],host:Row[]){
   const remaining=new Map(host.map(row=>[row.id,row]));
@@ -105,7 +145,7 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
   const lines=text.replace(/^\uFEFF/u,'').split(/\r?\n/u,32770);
   if(lines.at(-1)==='')lines.pop();
   if(lines.length>32768||!id(pageId))throw Error();
-  let page=0, meta=false;
+  let page=0, meta=false, activeSnapshot=false;
   for(const [i,row] of lines.entries()){
     const line=i+1, split=row.indexOf('||');
     if(split<1||row.length>131072||row.includes('\r'))throw Error();
@@ -114,14 +154,17 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
     const key=page?treeId(h.id):'';
     if(page){
       if(!pageTypes.has(type)||ids.has(key))throw Error();
+      if(activeSnapshot&&(Object.keys(h).some(k=>k!=='type'&&k!=='id'&&k!=='ticket')||
+        ('ticket' in h&&(typeof h.ticket!=='number'||!Number.isSafeInteger(h.ticket)||h.ticket<0))))throw Error();
       ids.add(key);
       // Only geometry can have an empty body. Its ID still occupies the page namespace.
       if(type==='LINE'&&(body===''||body==='|'))continue;
     }
-    // The single-page host export can end immediately after the last complete ATTR object.
-    const finalAttr=all&&page===1&&type==='ATTR'&&line===lines.length&&body.endsWith('}');
-    if(!body.endsWith('|')&&!finalAttr)throw Error();
-    const b=object(parseStrictJson(finalAttr?body:body.slice(0,-1)));
+    // The active page export may omit the delimiter after its last complete object.
+    const completeTail=page===1&&line===lines.length&&body.endsWith('}')&&
+      ((type==='ATTR'&&all)||(type==='POLY'&&activeSnapshot));
+    if(!body.endsWith('|')&&!completeTail)throw Error();
+    const b=object(parseStrictJson(completeTail?body:body.slice(0,-1)));
     if(type==='DOCHEAD'){
       if(page)throw Error();
       const uuid=treeId(b.uuid);
@@ -129,6 +172,7 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
       if(b.docType==='SCH_PAGE'){
         if(uuid!==pageId)throw Error();
         page=line;
+        activeSnapshot=line===1&&activePageHeader(h,b,pageId);
       }else{
         const kind=field(b.docType);
         if(!templates.has(kind))throw Error();
@@ -164,7 +208,7 @@ function readPage(text:string,pageId:string,schematicId:string|undefined,invento
       if(!identity.has(name))continue;
       const parent=treeId(b.parentId), map=attrs.get(parent)??new Map<string,Attribute>();
       if(map.has(name))throw Error();
-      const value=all&&b.value===null?null:field(b.value,true);
+      const value=(all||activeSnapshot)&&b.value===null?null:field(b.value,true);
       if(name!=='Unique ID'&&name!=='Designator'&&value!==null&&value!==''&&!id(value))throw Error();
       map.set(name,{value,line});
       attrs.set(parent,map);

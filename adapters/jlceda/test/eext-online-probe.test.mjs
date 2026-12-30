@@ -34,7 +34,7 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
   assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
-  assert.equal(manifest.version,'0.24.0');
+  assert.equal(manifest.version,'0.25.0');
   assert.equal(manifest.headerMenus.schematic[0].menuItems.length,14);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,7);
   assert.deepEqual(manifest.activationEvents,{});
@@ -1506,6 +1506,115 @@ test('a complete single page ending in ATTR replays only with the bound sample a
     await attributeCheck(bad,'incomplete');
   }
 });
+
+function singlePageSource({head={},shell={type:'DOCHEAD'},ending}={}){
+  const header={docType:'SCH_PAGE',client:'0123456789abcdef',uuid:'page-1',updateTime:1760000000000,
+    version:'1760000000000',editVersion:'4.1.148',...head};
+  const tail=pageSource.split('\r\n').slice(3,-1);
+  const nullFootprint=JSON.stringify({type:'ATTR',id:'attr4'})+'||'+
+    JSON.stringify({parentId:'part-1',key:'Footprint',value:null})+'|';
+  const polygon=JSON.stringify({type:'POLY',id:'poly1'})+'||'+JSON.stringify({points:[[0,0],[1,1]]});
+  return [JSON.stringify(shell)+'||'+JSON.stringify(header)+'|',...tail,nullFootprint,ending??polygon].join('\r\n');
+}
+
+function sourceReadbackFixture(first,second){
+  const fx=attributeFixture();
+  let reads=0;
+  fx.rows.push(attribute('attr4','Footprint',null));
+  fx.host.sys_FileManager.getDocumentSource=()=>++reads%2?first:second;
+  return {...fx,sourceReads:()=>reads};
+}
+
+test('live single-page readback accepts only volatile DOCHEAD changes and binds both raw digests',async()=>{
+  const first=singlePageSource();
+  const second=singlePageSource({head:{client:'fedcba9876543210',updateTime:1760000000123,version:'1760000000123'}});
+  const digest=value=>createHash('sha256').update(value).digest('hex');
+  const readback={state:'same-page-records',repeat_sha256:digest(second)};
+  const fx=sourceReadbackFixture(first,second),titles=[];
+  fx.host.sys_Dialog.showInformationMessage=(message,title)=>{fx.messages.push(message);titles.push(title);};
+  const publicReport=await fx.api.probeOnlineSource();
+  assert.equal(publicReport.state,'candidate-checked');
+  assert.equal(publicReport.source_sha256,digest(first));
+  assert.deepEqual({...publicReport.source_readback},readback);
+  assert.deepEqual([publicReport.fields.footprint.null_value,publicReport.fields.footprint.empty,
+    publicReport.fields.footprint.absent],[1,0,0]);
+  assert.doesNotMatch(fx.messages.pop(),privateFields);
+  const counts=await attributeCheck(fx);
+  assert.deepEqual([counts.source_count,counts.host_count,counts.match],[5,5,5]);
+  const summary=fx.messages.pop();
+  const report=await fx.api.probeOnlinePrivateAttributes();
+  assert.equal(fx.sourceReads(),6);
+  assert.equal(JSON.stringify(report),summary);
+  const raw=fx.messages.pop(),capture=JSON.parse(raw),hash=report.attribute_binding_sha256;
+  assert.equal(capture.schema_version,2);
+  assert.deepEqual(capture.source_readback,readback);
+  assert.equal(capture.source,first);
+  assert.equal(capture.attribute_binding_sha256,hash);
+  assert.equal(hash,digest([JSON.stringify(capture.receipt),digest(first),JSON.stringify(capture.attributes),
+    JSON.stringify(readback)].join('\n')));
+  assert.ok(titles.at(-1).includes(hash));
+  const stable=sourceReadbackFixture(first,first);
+  const legacyReport=await stable.api.probeOnlinePrivateAttributes();
+  const legacy=JSON.parse(stable.messages[0]);
+  assert.equal(legacy.schema_version,1);
+  assert.equal(legacy.source_readback,undefined);
+  assert.equal(legacyReport.source_readback,undefined);
+  assert.notEqual(legacyReport.attribute_binding_sha256,hash);
+  const oldReceipt={...capture.receipt,extension_version:'0.24.0'};
+  const oldHash=digest([JSON.stringify(oldReceipt),digest(first),JSON.stringify(capture.attributes),
+    JSON.stringify(readback)].join('\n'));
+  for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+    const check=(input,expected=hash,...args)=>spawnSync(process.execPath,[cli,'--require-attribute-capture',expected,...args],
+      {cwd:root,input,encoding:'utf8',windowsHide:true,timeout:5000});
+    const ok=check(raw);
+    assert.deepEqual([ok.status,ok.stdout,ok.stderr],[0,summary+'\n','']);
+    const trace=check(raw,hash,'--trace-pins');
+    assert.equal(trace.status,0,trace.stderr);
+    assert.deepEqual(JSON.parse(trace.stdout).source_readback,readback);
+    for(const [changed,expected] of [[{...capture,source_readback:{...readback,repeat_sha256:'0'.repeat(64)}},hash],
+      [{...capture,receipt:oldReceipt,attribute_binding_sha256:oldHash},oldHash]]){
+      const tampered=check(JSON.stringify(changed),expected);
+      assert.deepEqual([tampered.status,tampered.stdout,JSON.parse(tampered.stderr)],
+        [1,'',{state:'rejected',engineering_verified:false}]);
+    }
+  }
+});
+
+test('live single-page readback rejects body changes and any unsupported DOCHEAD variation',async()=>{
+  const first=singlePageSource();
+  const variants={body:first.replace('[[0,0],[1,1]]','[[0,0],[2,2]]'),
+    uuid:singlePageSource({head:{uuid:'wrong-page'}}),
+    editorVersion:singlePageSource({head:{editVersion:'4.1.149'}}),
+    client:singlePageSource({head:{client:'FEDCBA9876543210'}}),
+    version:singlePageSource({head:{updateTime:1760000000123}}),
+    extraKey:singlePageSource({head:{extra:'Secret'}}),
+    shell:singlePageSource({shell:{type:'DOCHEAD',id:'header'}})};
+  for(const [label,second] of Object.entries(variants)){
+    assert.notEqual(second,first,label);
+    const fx=sourceReadbackFixture(first,second);
+    const result=await fx.api.probeOnlinePrivateAttributes();
+    assert.equal(fx.sourceReads(),2,label);
+    assert.equal(result.state,'incomplete',label);
+    assert.equal(result.source_readback,undefined,label);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields,label);
+  }
+});
+
+test('live single-page parsing rejects duplicate primitives, incomplete geometry and unsupported record metadata',async()=>{
+  const first=singlePageSource();
+  for(const [label,raw] of [['duplicate',first.replace('"id":"poly1"','"id":"part-1"')],
+    ['truncated',first.slice(0,-1)],['trailing',first+'junk'],['nonfinal',first+'\r\n'+
+      JSON.stringify({type:'POLY',id:'poly2'})+'||{}|'],
+    ['revoked',first.replace('"id":"poly1"','"id":"poly1","revoke":true')],
+    ['unknown-shell-field',first.replace('"id":"attr4"','"id":"attr4","unknown":"Secret"')]]){
+    const fx=sourceReadbackFixture(raw,raw);
+    const result=await fx.api.probeOnlineSource();
+    assert.equal(result.state,'incomplete',label);
+    assert.equal(result.source_readback,undefined,label);
+    assert.doesNotMatch(JSON.stringify([result,fx.messages]),privateFields,label);
+  }
+});
+
 test('only the private menu displays the bound capture, and both CLIs reproduce the summary and traces',async()=>{
   const entry=manifest.headerMenus.schematic[0].menuItems[10].registerFn;
   assert.equal(entry,'probeOnlinePrivateAttributes');

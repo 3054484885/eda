@@ -273,6 +273,8 @@ function until(deadline:number):Bounded {
   };
 }
 type AttributeSample=ReturnType<typeof sources.attributeSample>;
+type SourceReadback=import('../../src/browser-source.js').SourceReadback;
+type PageSourceCapture={text:string;hash:string;attributes?:AttributeSample;binding?:string;readback?:SourceReadback};
 type PairedOriginals={text:string;before:ArrayBuffer;after:ArrayBuffer};
 type PairedReadOptions={deadline:number;capture?:((value:PairedOriginals)=>void)|undefined;targetTab?:string};
 async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bounded:Bounded,deadline:number) {
@@ -293,7 +295,7 @@ async function readAttributes(api:NonNullable<Host['sch_PrimitiveAttribute']>,bo
   return sources.attributeSample(rows);
 }
 async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, capture?:(raw:string)=>void,
-    expected?:Staged['side']['receipt'], captureSource?:(text:string,hash:string,attributes?:AttributeSample,binding?:string)=>void,
+    expected?:Staged['side']['receipt'], captureSource?:(document:PageSourceCapture)=>void,
     collectAttributes=false,pairedOptions?:PairedReadOptions) {
   const digest=mode==='digest', archiveNetlist=mode==='archive-netlist', ipcPads=mode==='ipc-pads';
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > timeoutFor(mode)) throw Error('Invalid probe deadline');
@@ -483,21 +485,35 @@ async function observe(host: Host | undefined, timeoutMs: number, mode:Mode, cap
             ? {...shared.pageCandidate(first,modified!,a.items,bytes.byteLength,hash,
                 schematic!.api),board_link:observed}:undefined;
           if(captureSource&&document!==undefined){
-            if(await readSource()!==document)return stop('invalid-export');
+            const repeat=await readSource();
+            if(!candidate||typeof repeat!=='string')return stop('invalid-export');
+            let readback:SourceReadback|undefined;
+            if(repeat!==document){
+              let blob:Blob;
+              try{
+                blob=sources.sourceBlob(repeat);
+                if(!sources.sameActivePageRecords(document,repeat,candidate.context.page_id))return stop('invalid-export');
+              }catch{return stop('invalid-export');}
+              const repeatBytes=await bounded(()=>blob.arrayBuffer());
+              if(!(repeatBytes instanceof ArrayBuffer))return stop('invalid-export');
+              const repeatSha=await digestHex(repeatBytes,bounded);
+              if(!repeatSha)return stop('invalid-export');
+              readback={state:'same-page-records',repeat_sha256:repeatSha};
+            }
             const sourceBytes=await bounded(()=>new Blob([document!]).arrayBuffer());
             if(!(sourceBytes instanceof ArrayBuffer))return stop('invalid-export');
             const sha=await digestHex(sourceBytes,bounded);
-            if(!sha)return stop('invalid-export');
+            if(!sha||sha===readback?.repeat_sha256)return stop('invalid-export');
             let binding:string|undefined;
             if(before){
-              const text=sources.attributeBinding(shared.projectReceipt(candidate),sha,before);
+              const text=sources.attributeBinding(shared.projectReceipt(candidate),sha,before,readback);
               const data=await bounded(()=>new Blob([text]).arrayBuffer());
               if(!(data instanceof ArrayBuffer))return stop('invalid-export');
               binding=await digestHex(data,bounded)??undefined;
               if(!binding)return stop('invalid-export');
             }
             if(!await stable())return stop('identity-changed');
-            captureSource(document,sha,before,binding);
+            captureSource({text:document,hash:sha,attributes:before,binding,readback});
           }
           if(performance.now()>=deadline)return stop('timeout');
           capture?.(raw);
@@ -826,9 +842,9 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'seria
     const collectAttributes=includeEnet==='attributes'||privateAttributes;
     const sourceMode=includeEnet==='source'||collectAttributes;
     const deadline=includeEnet==='local'||sourceMode?performance.now()+timeoutFor(mode):0;
-    let document:{text:string;hash:string;attributes:AttributeSample|undefined;binding:string|undefined}|undefined;
+    let document:PageSourceCapture|undefined;
     let result = await observe(host,timeoutFor(mode),mode,includeEnet?raw=>{enet=raw;}:undefined,
-      undefined,sourceMode?(text,hash,attributes,binding)=>{document={text,hash,attributes,binding};}:undefined,collectAttributes);
+      undefined,sourceMode?value=>{document=value;}:undefined,collectAttributes);
     if(includeEnet==='local'||sourceMode){
       let capture:string|undefined;
       const report=(()=>{
@@ -838,12 +854,13 @@ async function menu(mode:Mode, includeEnet:boolean|'local'|'stage'|'join'|'seria
           if(sourceMode){
             if(!document||(collectAttributes&&(!document.attributes||!document.binding))) return stop('invalid-export');
             const {receipt,source}=localInput(result,enet);
-            const report=sources.sourceReport(receipt,source,document.text,document.hash,false,document.attributes);
+            const report={...sources.sourceReport(receipt,source,document.text,document.hash,false,document.attributes),
+              ...(document.readback?{source_readback:document.readback}:{})};
             if(privateAttributes){
               if(!report.attributes||report.state!=='candidate-checked'||report.engineering_gate!=='blocked')
                 return stop('invalid-export');
               if(performance.now()>=deadline)return stop('timeout');
-              capture=sources.captureJson(receipt,enet,document.text,document.attributes!,document.binding!);
+              capture=sources.captureJson(receipt,enet,document.text,document.attributes!,document.binding!,document.readback);
             }
             if(performance.now()>=deadline)return stop('timeout');
             return document.binding?{...report,attribute_binding_sha256:document.binding}:report;

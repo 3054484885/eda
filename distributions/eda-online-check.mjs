@@ -94,7 +94,7 @@ modules.set('./strict-json.js',exports);
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.supportsNestedDevice = exports.supportsCapture = exports.supportsAttributes = exports.supportsPageInventory = exports.maxTreeEntries = exports.maxNetlistBytes = exports.maxPagePins = exports.maxBoardPads = exports.maxComponents = exports.id = exports.maxPins = exports.version = void 0;
+exports.supportsNestedDevice = exports.supportsSourceReadback = exports.supportsCapture = exports.supportsAttributes = exports.supportsPageInventory = exports.maxTreeEntries = exports.maxNetlistBytes = exports.maxPagePins = exports.maxBoardPads = exports.maxComponents = exports.id = exports.maxPins = exports.version = void 0;
 exports.context = context;
 exports.field = field;
 exports.component = component;
@@ -111,7 +111,7 @@ exports.pageCandidate = pageCandidate;
 exports.treeId = treeId;
 exports.boardLink = boardLink;
 exports.projectReceipt = projectReceipt;
-exports.version = '0.24.0';
+exports.version = '0.25.0';
 exports.maxPins = 256;
 const id = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}(?![\s\S])/u.test(value) ? value : null;
 exports.id = id;
@@ -282,7 +282,7 @@ function boardLink(raw, scope) {
         throw Error('Invalid board membership');
     return { board_name: field(link.board_name), board_id, schematic_id, pcb_id, page_ids };
 }
-const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', exports.version];
+const releases = ['0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.11.0', '0.12.0', '0.13.0', '0.14.0', '0.15.0', '0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', exports.version];
 const feature = (first) => {
     const supported = new Set(releases.slice(releases.indexOf(first)));
     return (v) => supported.has(v);
@@ -290,6 +290,7 @@ const feature = (first) => {
 exports.supportsPageInventory = feature('0.16.0');
 exports.supportsAttributes = feature('0.17.0');
 exports.supportsCapture = feature('0.18.0');
+exports.supportsSourceReadback = feature('0.25.0');
 exports.supportsNestedDevice = feature('0.10.0');
 const supportsSchematicNetlistFile = feature('0.19.0');
 function projectReceipt(raw) {
@@ -884,6 +885,8 @@ const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.maxCaptureBytes = exports.maxSourceBytes = void 0;
+exports.sameActivePageRecords = sameActivePageRecords;
+exports.sourceReadback = sourceReadback;
 exports.dialogJson = dialogJson;
 exports.captureJson = captureJson;
 exports.sourceBlob = sourceBlob;
@@ -896,13 +899,47 @@ const browser_compare_js_1 = lookup("./browser-compare.js");
 const strict_json_js_1 = lookup("./strict-json.js");
 exports.maxSourceBytes = 2 * 1024 * 1024;
 exports.maxCaptureBytes = 4 * 1024 * 1024;
+function activePageHeader(outer, body, pageId) {
+    return Object.keys(outer).length === 1 && outer.type === 'DOCHEAD' && Object.keys(body).length === 6 &&
+        body.docType === 'SCH_PAGE' && body.uuid === pageId &&
+        typeof body.client === 'string' && /^[0-9a-f]{16}(?![\s\S])/u.test(body.client) &&
+        typeof body.updateTime === 'number' && Number.isSafeInteger(body.updateTime) && body.updateTime >= 0 &&
+        body.version === String(body.updateTime) && typeof body.editVersion === 'string' &&
+        /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?![\s\S])/u.test(body.editVersion);
+}
+function activeSourceHeader(text, pageId) {
+    const end = text.indexOf('\n');
+    if (end < 0 || end > 1024)
+        return;
+    const bodyEnd = text[end - 1] === '\r' ? end - 1 : end;
+    const line = text.slice(0, bodyEnd), split = line.indexOf('||');
+    if (split < 1 || !line.endsWith('|'))
+        return;
+    const outer = line.slice(0, split);
+    const body = object((0, strict_json_js_1.parseStrictJson)(line.slice(split + 2, -1)));
+    if (activePageHeader(object((0, strict_json_js_1.parseStrictJson)(outer)), body, pageId))
+        return { outer, editVersion: body.editVersion, bodyEnd };
+}
+function sameActivePageRecords(first, second, pageId) {
+    const a = activeSourceHeader(first, pageId), b = activeSourceHeader(second, pageId);
+    return !!a && !!b && a.outer === b.outer && a.editVersion === b.editVersion &&
+        first.slice(a.bodyEnd) === second.slice(b.bodyEnd);
+}
+function sourceReadback(raw, text, pageId, sourceSha256) {
+    const rec = object(raw);
+    if (Object.keys(rec).length !== 2 || rec.state !== 'same-page-records' ||
+        typeof rec.repeat_sha256 !== 'string' || !/^[0-9a-f]{64}(?![\s\S])/u.test(rec.repeat_sha256) ||
+        rec.repeat_sha256 === sourceSha256 || !activeSourceHeader(text, pageId))
+        throw Error();
+    return { state: 'same-page-records', repeat_sha256: rec.repeat_sha256 };
+}
 function dialogJson(payload, indent = 0) {
     return JSON.stringify(payload, null, indent).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
         .replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 }
-function captureJson(receipt, enet, source, attributes, attribute_binding_sha256) {
-    const message = dialogJson({ schema_version: 1, kind: 'page-attribute-capture', receipt, enet,
-        source, attributes, attribute_binding_sha256 });
+function captureJson(receipt, enet, source, attributes, attribute_binding_sha256, source_readback) {
+    const message = dialogJson({ schema_version: source_readback ? 2 : 1, kind: 'page-attribute-capture', receipt, enet,
+        source, attributes, attribute_binding_sha256, ...(source_readback ? { source_readback } : {}) });
     if (new Blob([message]).size > exports.maxCaptureBytes)
         throw Error();
     return message;
@@ -945,13 +982,14 @@ function attributeSample(raw) {
     }
     return rows.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
-function attributeBinding(receipt, source_sha256, rows) {
+function attributeBinding(receipt, source_sha256, rows, readback) {
     if (receipt.state !== 'page-candidate' || !(0, browser_pins_js_1.supportsAttributes)(receipt.extension_version))
         throw Error();
     const raw = JSON.stringify(rows);
     if (new Blob([raw]).size > exports.maxSourceBytes)
         throw Error();
-    return JSON.stringify(receipt) + '\n' + source_sha256 + '\n' + raw;
+    const binding = JSON.stringify(receipt) + '\n' + source_sha256 + '\n' + raw;
+    return readback ? binding + '\n' + JSON.stringify(readback) : binding;
 }
 function compareAttributes(source, host) {
     const remaining = new Map(host.map(row => [row.id, row]));
@@ -1020,7 +1058,7 @@ function readPage(text, pageId, schematicId, inventory, all) {
         lines.pop();
     if (lines.length > 32768 || !(0, browser_pins_js_1.id)(pageId))
         throw Error();
-    let page = 0, meta = false;
+    let page = 0, meta = false, activeSnapshot = false;
     for (const [i, row] of lines.entries()) {
         const line = i + 1, split = row.indexOf('||');
         if (split < 1 || row.length > 131072 || row.includes('\r'))
@@ -1031,14 +1069,18 @@ function readPage(text, pageId, schematicId, inventory, all) {
         if (page) {
             if (!pageTypes.has(type) || ids.has(key))
                 throw Error();
+            if (activeSnapshot && (Object.keys(h).some(k => k !== 'type' && k !== 'id' && k !== 'ticket') ||
+                ('ticket' in h && (typeof h.ticket !== 'number' || !Number.isSafeInteger(h.ticket) || h.ticket < 0))))
+                throw Error();
             ids.add(key);
             if (type === 'LINE' && (body === '' || body === '|'))
                 continue;
         }
-        const finalAttr = all && page === 1 && type === 'ATTR' && line === lines.length && body.endsWith('}');
-        if (!body.endsWith('|') && !finalAttr)
+        const completeTail = page === 1 && line === lines.length && body.endsWith('}') &&
+            ((type === 'ATTR' && all) || (type === 'POLY' && activeSnapshot));
+        if (!body.endsWith('|') && !completeTail)
             throw Error();
-        const b = object((0, strict_json_js_1.parseStrictJson)(finalAttr ? body : body.slice(0, -1)));
+        const b = object((0, strict_json_js_1.parseStrictJson)(completeTail ? body : body.slice(0, -1)));
         if (type === 'DOCHEAD') {
             if (page)
                 throw Error();
@@ -1049,6 +1091,7 @@ function readPage(text, pageId, schematicId, inventory, all) {
                 if (uuid !== pageId)
                     throw Error();
                 page = line;
+                activeSnapshot = line === 1 && activePageHeader(h, b, pageId);
             }
             else {
                 const kind = (0, browser_pins_js_1.field)(b.docType);
@@ -1096,7 +1139,7 @@ function readPage(text, pageId, schematicId, inventory, all) {
             const parent = (0, browser_pins_js_1.treeId)(b.parentId), map = attrs.get(parent) ?? new Map();
             if (map.has(name))
                 throw Error();
-            const value = all && b.value === null ? null : (0, browser_pins_js_1.field)(b.value, true);
+            const value = (all || activeSnapshot) && b.value === null ? null : (0, browser_pins_js_1.field)(b.value, true);
             if (name !== 'Unique ID' && name !== 'Designator' && value !== null && value !== '' && !(0, browser_pins_js_1.id)(value))
                 throw Error();
             map.set(name, { value, line });
@@ -1646,14 +1689,15 @@ function readCapture(text, expected) {
     if (/[\r\n]/u.test(line) || Buffer.byteLength(line) > browser_source_js_1.maxCaptureBytes)
         throw Error();
     const data = (0, strict_json_js_1.parseStrictJson)(line);
-    if (!data || !(0, node_util_1.isDeepStrictEqual)(Object.keys(data).sort(), ['attribute_binding_sha256', 'attributes', 'enet', 'kind', 'receipt', 'schema_version', 'source']) ||
-        data.kind !== 'page-attribute-capture' || data.schema_version !== 1 || data.attribute_binding_sha256 !== expected ||
+    const withReadback = data?.schema_version === 2;
+    if (!data || !(0, node_util_1.isDeepStrictEqual)(Object.keys(data).sort(), ['attribute_binding_sha256', 'attributes', 'enet', 'kind', 'receipt', 'schema_version', 'source', ...(withReadback ? ['source_readback'] : [])]) ||
+        data.kind !== 'page-attribute-capture' || (!withReadback && data.schema_version !== 1) || data.attribute_binding_sha256 !== expected ||
         typeof data.source !== 'string' || !Array.isArray(data.attributes))
         throw Error();
     const page = checkedReceipt(data.receipt);
-    if (!(0, browser_pins_js_1.supportsCapture)(page.extension_version))
+    if (!(0, browser_pins_js_1.supportsCapture)(page.extension_version) || (withReadback && !(0, browser_pins_js_1.supportsSourceReadback)(page.extension_version)))
         throw Error();
-    return { page, enet: data.enet, raw: data.source, rows: data.attributes };
+    return { page, enet: data.enet, raw: data.source, rows: data.attributes, claimedReadback: data.source_readback };
 }
 function readSourceLines(text, attributes) {
     const split = text.indexOf('\n'), line = text.slice(0, split).replace(/\r$/u, '');
@@ -1662,36 +1706,38 @@ function readSourceLines(text, attributes) {
     const { receipt, enet } = envelopeOf((0, strict_json_js_1.parseStrictJson)(line));
     const page = checkedReceipt(receipt);
     if (!attributes)
-        return { page, enet, raw: text.slice(split + 1), rows: undefined };
+        return { page, enet, raw: text.slice(split + 1), rows: undefined, claimedReadback: undefined };
     const end = text.indexOf('\n', split + 1);
     if (end < 0)
         throw Error();
     const data = text.slice(split + 1, end).replace(/\r$/u, '');
     if (data.includes('\r') || Buffer.byteLength(data) > browser_source_js_1.maxSourceBytes)
         throw Error();
-    return { page, enet, raw: text.slice(end + 1), rows: (0, strict_json_js_1.parseStrictJson)(data) };
+    return { page, enet, raw: text.slice(end + 1), rows: (0, strict_json_js_1.parseStrictJson)(data), claimedReadback: undefined };
 }
 function checkSource(text, expected, capture, mode, expectedBinding) {
     const attributes = !capture && mode === '--attributes';
     const pins = mode === '--trace-pins', trace = pins || mode === '--trace';
-    const { page, enet, raw, rows } = capture ? readCapture(text, expected) : readSourceLines(text, attributes);
+    const { page, enet, raw, rows, claimedReadback } = capture ? readCapture(text, expected) : readSourceLines(text, attributes);
     const digest = (0, node_crypto_1.createHash)('sha256').update(raw).digest('hex');
     if ((!capture && digest !== expected) || page.state !== 'page-candidate')
         throw Error();
+    const readback = claimedReadback === undefined ? undefined : (0, browser_source_js_1.sourceReadback)(claimedReadback, raw, page.context.page_id, digest);
     let sample;
     let binding;
     if (capture || attributes) {
         sample = (0, browser_source_js_1.attributeSample)(rows);
         if (!Array.isArray(rows) || rows.some(row => Object.keys(row).length !== 4))
             throw Error();
-        binding = (0, node_crypto_1.createHash)('sha256').update((0, browser_source_js_1.attributeBinding)(page, digest, sample)).digest('hex');
+        binding = (0, node_crypto_1.createHash)('sha256').update((0, browser_source_js_1.attributeBinding)(page, digest, sample, readback)).digest('hex');
         if (binding !== (capture ? expected : expectedBinding) || typeof enet !== 'string')
             throw Error();
         if (capture)
-            (0, browser_source_js_1.captureJson)(page, enet, raw, sample, binding);
+            (0, browser_source_js_1.captureJson)(page, enet, raw, sample, binding, readback);
     }
     const graph = readEnet(enet);
-    const report = { ...(0, browser_source_js_1.sourceReport)(page, graph, raw, digest, trace, sample), attribute_binding_sha256: binding };
+    const report = { ...(0, browser_source_js_1.sourceReport)(page, graph, raw, digest, trace, sample), ...(readback ? { source_readback: readback } : {}),
+        attribute_binding_sha256: binding };
     const output = trace ? { ...report, canonical_receipt_sha256: canonical(page),
         ...(pins ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report;
     return { page, graph, output };

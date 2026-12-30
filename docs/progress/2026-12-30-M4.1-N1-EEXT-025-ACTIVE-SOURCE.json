@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-EEXT-025-ACTIVE-SOURCE",
+  "title": "0.25.0 兼容真实活动页源码与同次属性回执",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。基线 27ec2acd9904cdd5b4cd98013a95585784d6f6df。以前一节点专业网页版 V4.1.148 的 P1 现场故障为输入，修复采样、解析和离线复算。",
+  "work_completed": [
+    "0.25.0 继续按原顺序读取活动身份、源码、网表和两轮器件/属性。两份源码字节不同时，只接受已观察的活动单页 DOCHEAD 元数据变化。保留第一次原始源码摘要及独立复读 SHA。",
+    "支持该活动单页格式末行完整 POLY 没有竖线，并将 JSON null 作为直接属性空值单列。继续拒绝空身份、重复图元、二次 DOCHEAD、正文变化、历史控制字段和不完整载荷。",
+    "私有属性包在首次与复读正文一致而 DOCHEAD 导出字段变化时使用 schema_version=2，把第二原件摘要声明加入独立标题绑定。逐字相同双读继续使用 v1。单文件与开发版 CLI 共用复算。EDA 子代理维护版本兼容，QA 子代理编写正反例，审查子代理复核编译与历史控制边界。"
+  ],
+  "problems": [
+    "同一 P1 的连续 getDocumentSource 会改变 client、updateTime 和 version。0.23.0 逐字比较全部源码会在解析前拒绝。",
+    "同一真实采样的末行是无竖线的完整 POLY。保留的活动页原件还含显式 JSON null 的封装属性。旧源码核对器会拒绝这些现场形态。",
+    "已观察到的 DOCHEAD 客户端标识可能参与一致性日志语义，不能推广任何放宽到日志重放、工程完整快照或独立修订校验。"
+  ],
+  "solutions": [
+    "先严格校验活动页首行外壳和六个字段、相同页 UUID、相同 editVersion，以及其余原始字节相同。随后对完整第一次快照应用现有严格 JSON、记录类型、ID 唯一性与器件关联检查。活动页外壳只接受 type、id 和可选安全整数 ticket。",
+    "保留未修整的第一份原文。首读和复读 SHA 分别记证。v2 规范化复读声明跟随既有回执、源码摘要和属性数组进入标题绑定，校验器拒绝旧扩展声明 v2、畸形回执或外部标题摘要不符。原有 v1 继续复算。",
+    "包与单文件核对器从源代码重建。历史 0.24.0 按固定 GitHub 提交取回，无需另留本地多版本副本。",
+    "已核对构建缓存中的扩展与分发包字节一致，移除 30673 字节的重复包。保留本机原始证据和测试日志，未将其加入 GitHub。"
+  ],
+  "validation": [
+    "0.25.0 扩展包 30673 字节，SHA-256 34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15。单文件核对器 102683 字节，SHA-256 3ddb2f7feed21d7438b6e0b64a69dbc0f7c30d23c10b33b4a4cb15562bf5fa3c。",
+    "使用真实保留的 P1 Connector 源码及原始 0.23.0 网表回执。固定旧单文件 --require-page-source 与 --trace-pins 退出 1。0.25.0 配套单文件退出 0，38 单元、72 源码实体，原文 SHA-256 53726c26cea58a7dd8929e54009b0d48bd99a87d22d3cbca9a58615b1f67a93d。45514 字节 stdout SHA-256 1553b1ea14908724cbc8bbb81ec596bc35c5ce881d72c8290350ea4290af8620。38 组脚追溯均无模板位置，保留 blocked 和修订未知。",
+    "在内存把同一真实输入变为末行截断、组件头加 revoke 或加未知字段，分别独立重算输入摘要后再次运行 CLI，三例仍退出 1。源码和双侧回执原件前后字节不变，旧版本临时复算副本已清理。",
+    "EDA 子代理对 Python EPRO2/IPC 合同运行 86 项专项，核对旧版兼容与未来未声明版本拒绝。",
+    "Node 全量 1845 项通过、0 跳过或失败，206.947 秒，日志 SHA-256 6099e7ae708ef02056e240ae3cb07bfee8e47307f950f4082e556c7dabbe600b。新增用例覆盖 v2 绑定、同字节 v1、旧版本拒绝、正文变化与多种形态反例。",
+    "新版 CLI 复算真实历史 0.23.0 双侧网表，退出 0，输出 SHA-256 04fab4c8da3a1846e42ba20c53a167a4405e659215b3893941fcc68c75774d69。历史 IPC/焊盘同次回执仍退出 3，stdout SHA-256 c13f6134935c98e23f2754c67d9983f32776cb78b9d94937da4107982cec2557。两份结果分别与各自已发布字节一致。",
+    "代码审查子代理用真实 P1 原件构造只改复读头的内存对照，623 条属性按源码派生。新版 v2 携带次读摘要，旧外部标题摘要拒绝改后的绑定。另用旧版可接受的单字节修整对照，v1 回执与报告分别同旧版逐字相同。该实验未仿冒真实网页原件。",
+    "Python 全量 975 项，972 通过、3 项跳过、0 失败，398.178 秒，日志 SHA-256 3d0f72b03728e85e6a559e4787ac8c2cf9cb8606339bf248d3a7292c1018c3dd。"
+  ],
+  "remaining_limits": [
+    "本节点真实数据来自已保留的既有原件。0.25.0 菜单现场执行、跨标签实际读回、窗口正文交接及第二次原文独立复算仍待验证。第二次 SHA 是经外部标题绑定的宿主声明。",
+    "A1 的双保存节点、完整工件、独立重开、独立修订及来源物理映射仍待闭合。LIMENGPC、99% 删码、1000 倍端到端提速和全功能等价仍未验收。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的来源分层。区分活动页导出原件、图元与字段、复读报告、模板声明及修订权威。现场格式修复属于工程兼容与验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-P1-SOURCE-DIAGNOSIS.json",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs",
+    ".runtime/m41-pway-source-20261230/p1-source.json",
+    ".runtime/tmp/m41-source025-node.log",
+    ".runtime/tmp/m41-source025-python.log"
+  ],
+  "next_goals": [
+    "在获准的本机网页版导入固定 0.25.0，复测 P1 三个采样入口和同板串行回调。将现场标题摘要用于独立 CLI 回读。",
+    "取得双保存节点及独立修订原件；在 LIMENGPC 恢复获准会话后按同版采样。"
+  ]
+}

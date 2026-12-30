@@ -2,7 +2,7 @@
 
 在无 profile PowerShell 中从仓库根加载 `scripts/project-env.ps1`，执行 `node adapters/jlceda/eext-online-probe/build.mjs`。产物固定为 `.runtime/eext-online-probe/eda-online-context-probe.eext`；ZIP 使用现有打包器，编译中间文件在结束后清除。
 
-在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.24.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 29789 字节，SHA-256 为 `ad47c87e1e6ed5edb664285d7babe5a85284188821b4806ad442ac5399aff918`。
+在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.25.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。
 
 1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.148 的专业网页版已实测识别该入口和 0.23.0 分发包。
 2. 选择上面的候选包，从「已安装」核对「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。V4.1.148 导入后可直接调用探针菜单，外部交互权限保持默认禁用。其他宿主版本按实际导入提示与命令回执判断。 [网页现场记录](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-023.md)
@@ -12,7 +12,7 @@
 
 在获准测试的原理图页选择「AI 在线上下文 → 核对工程归档与原理图网表（仅显示摘要）」。30 秒内顺序读取第一份 EPRO2、两次原理图 ENET、第二份 EPRO2。核对全过程的工程、图页、标签及可用的修改时间。ENET 原始字节须两次完全相同且工程标识相符。需要宿主授予工程下载权限，每份归档上限 16 MiB，网表上限 1 MiB。[官方工程归档接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfile.html)
 
-`archive_byte_state` 同时报告两份归档字节是否相同。ZIP 容器时间戳也会改变归档摘要。要区分容器与内容变化，在获准本地处理原文的环境中选择「显示私有工程归档与原理图网表（仅供本地核对）」。0.22.0 至 0.24.0 每份归档上限 768 KiB，弹窗全文上限 4 MiB。0.20.0 和 0.21.0 的私有回执仍按各自原有 512 KiB 上限复算。菜单不调用保存文件接口。只把完整正文保存到 D 盘私有文件，使用 UTF-8，切勿把正文上传或贴入 GitHub。复制被截断时保留摘要并停止复算。
+`archive_byte_state` 同时报告两份归档字节是否相同。ZIP 容器时间戳也会改变归档摘要。要区分容器与内容变化，在获准本地处理原文的环境中选择「显示私有工程归档与原理图网表（仅供本地核对）」。0.22.0 至 0.25.0 每份归档上限 768 KiB，弹窗全文上限 4 MiB。0.20.0 和 0.21.0 的私有回执仍按各自原有 512 KiB 上限复算。菜单不调用保存文件接口。只把完整正文保存到 D 盘私有文件，使用 UTF-8，切勿把正文上传或贴入 GitHub。复制被截断时保留摘要并停止复算。
 
 在 D 盘仓库根目录打开无配置 PowerShell，运行：
 
@@ -158,7 +158,7 @@ node adapters/jlceda/bench/replay-online-ipc-pads.mjs
 
 ## 核对当前页属性图元
 
-在获准读取的原理图中选择「AI 在线上下文 → 核对当前页属性图元与源码（仅显示摘要）」。保持当前页不动，菜单会清除跨页暂存。此菜单与下方私有属性菜单都在两次普通器件读取前后各调用一次 [sch_PrimitiveAttribute.getAll()](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_primitiveattribute.getall.html)。两轮属性按 ID 排序后必须完全相同。源码和网表也分别读两次。读数变化、页面身份变化、缺接口、属性为空、ID 重复或超过 30 秒都停止，不显示部分结果。
+在获准读取的原理图中选择「AI 在线上下文 → 核对当前页属性图元与源码（仅显示摘要）」。保持当前页不动，菜单会清除跨页暂存。此菜单与下方私有属性菜单都在两次普通器件读取前后各调用一次 [sch_PrimitiveAttribute.getAll()](https://prodocs.lceda.cn/cn/api/reference/pro-api.sch_primitiveattribute.getall.html)。两轮属性按 ID 排序后必须完全相同。源码和网表也分别读两次。遇到下述允许范围之外的读数变化、页面身份变化、缺接口、属性为空、ID 重复或超过 30 秒时停止。
 
 在 `attributes` 里看两侧总数。每个属性图元按 ID 配对，再逐项比较父图元、键和值。仅处理当前页的 ATTR，不合并模板。相同的空值只表示观察结果相同，不能证明来源身份。
 
@@ -166,7 +166,11 @@ node adapters/jlceda/bench/replay-online-ipc-pads.mjs
 - `sample` 至多列出 12 个差异。源码行从 1 起，仅宿主有时行号为 null。缺记录、值为 null、空串、有文本分别记为 `absent`、`null_value`、`empty`、`text`。只有 ID 配对后才比较父图元、键和值。仅显示状态和行号。官方[值接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.isch_primitiveattribute.getstate_value.html)标为字符串，遇到 null 单独报告，缺方法或 undefined 拒绝。
 - 源码使用下节的限制。属性模式还支持首行即 SCH_PAGE 且最后一个 ATTR 为完整 JSON、末尾无竖线的活动页文本。原样计算摘要。直接属性为 null 时 `fields` 单独统计，不从声明补写。没有模板的活动页无法逐脚追溯模板。
 
-**离线复算**仅适用于另有同次私有原件的情况。本摘要菜单不保存或显示属性数组，仅凭摘要无法复原。使用同版[单文件核对器](#单文件核对)，标准输入按顺序为一行原理图私有回执和网表（1 MiB 内）、一行属性数组（2 MiB 内）、源码原始字节（2 MiB 内）。前两行各以 LF 或 CRLF 结束。每条属性只含 `id`、`parentId`、`key`、`value`，最多 32768 条。属性顺序可变，源码末尾不能增删换行。用菜单返回的两个摘要替换以下参数。
+0.25.0 可比较实测的活动单页导出。首行须为固定外壳的 `SCH_PAGE DOCHEAD`，UUID 和 `editVersion` 经核对，`version` 等于本次 `updateTime` 的字符串。若两次只在该头的导出元数据中不同，其余记录和换行必须逐字一致。正文仍须通过唯一 ID 和严格 JSON 检查，活动单页记录外壳只接受 `type`、`id` 和可选整数 `ticket`。最后一条完整 `POLY` 可省略尾部分隔符，直接属性的 JSON null 单独计数。多段源码、正文变化、未知外壳字段和末行截断仍拒绝。
+
+当上述导出元数据变化时，`source_sha256` 为第一次原文摘要，`source_readback.state=same-page-records`，`source_readback.repeat_sha256` 为第二次原文摘要。这里只核对当前活动页记录，仍保留修订未知。
+
+**离线复算**需要另有同次私有原件。本摘要菜单只显示摘要。带 `source_readback` 的 v2 绑定使用下节的私有采样。复算旧版或双读逐字相同的 v1 绑定时，用同版[单文件核对器](#单文件核对)，标准输入按顺序为一行原理图私有回执和网表（1 MiB 内）、一行属性数组（2 MiB 内）、源码原始字节（2 MiB 内）。前两行各以 LF 或 CRLF 结束。每条属性只含 `id`、`parentId`、`key`、`value`，最多 32768 条。属性顺序可变，源码末尾不能增删换行。用菜单返回的两个摘要替换以下参数。
 
 ```text
 node D:\eda-online-check.mjs --require-page-source <source_sha256> --attributes <attribute_binding_sha256>
@@ -181,10 +185,12 @@ node D:\eda-online-check.mjs --require-page-source <source_sha256> --attributes 
 1. 单独记下窗口标题末尾的 64 位小写十六进制 `attribute_binding_sha256`。正文是同次回执、网表、源码和属性数组组成的 `page-attribute-capture`。将完整正文留在 D 盘私有目录，按 UTF-8 单行 JSON 保存，末尾可带一次 LF 或 CRLF。标题或正文被截断就停止。浏览器能否完整显示和复制尚待实测。
 2. 正文按窗口转义后的 UTF-8 字节计，最多 4 MiB。核对器也按此规则复算，压缩转义字符不能绕过上限。按[单文件核对](#单文件核对)验证工具后，在无配置 PowerShell 中操作。摘要来自标题，不从待检查文件提取。
 
+当 0.25.0 返回 `source_readback` 时，私有采样为 `schema_version=2`，沿用第一次源码原文，并把该声明加入标题绑定摘要。CLI 可复算标题绑定和第一份原文，第二次原文未附在包中。逐字相同的双读仍使用既有 v1。
+
 ```powershell
 $binding = Read-Host '输入窗口标题末尾的摘要'
 if ($binding -cnotmatch '\A[0-9a-f]{64}\z') { throw '标题摘要不完整' }
-cmd.exe /d /c "node D:\eda-online-check.mjs --require-attribute-capture $binding --trace-pins < D:\private\capture.json"
+node $file --input-file 'D:\private\capture.json' --require-attribute-capture $binding --trace-pins
 if ($LASTEXITCODE) { throw '核对失败，保留原件并停止' }
 ```
 
@@ -282,7 +288,7 @@ if ($LASTEXITCODE) { throw '无法复算源码摘要' }
 
 从 0.10.0 起，PCB 单选、批量与带摘要批量均可读取 Device 的两种编号格式。字符串沿用原结构。若 `getState_Component()` 返回的 uuid 是描述对象，仅取其自身的 uuid 字符串，并在 `bindings.device` 增加 `uuid_path="uuid.uuid"`。只保留外层显示名。原理图和 PCB 封装不接受嵌套编号。两次采样的路径不同也会拒绝。此兼容处理源于[桌面隔离副本观察](../../../docs/progress/2026-12-27-M4.1-N1-HOST-BINDINGS.md)，真实在线版返回类型待核实。
 
-0.10.0 至 0.24.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
+0.10.0 至 0.25.0 的 PCB 单侧与联合对照成功时，CLI 在 `pcb_binding_observations` 分列嵌套编号数、器件和封装库标识各自与当前工程标识相等的次数、各自未报告数。计数按 PCB 器件，包含未配对项。两个库标识即使都与工程标识相等，仍保留 `library_authority=unknown`。未报告项不计作编号不同。历史 0.9.0 回执只接受原格式，仍可使用同版本回执复核。
 
 成功返回 `pads-candidate`，含 `context.pcb_id`、`bindings.device`、`bindings.footprint` 与 `component.pads`。焊盘按图元 ID 排序，保留父器件 ID、原始编号和网名。同号焊盘分别保留。网名未报告记 null，空串原样保留。两者都不能解释为 NC。
 
@@ -320,7 +326,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'de423a0e6336e781efe7a0a165497fde3515dc786532db8a6da9cbedb210ea7c') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '3ddb2f7feed21d7438b6e0b64a69dbc0f7c30d23c10b33b4a4cb15562bf5fa3c') { throw '核对器与本版不符' }
 node $file --input-file 'D:\private\pair.jsonl' --require-page-board-lines --summary
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -480,7 +486,7 @@ $pcb = $utf8.GetString([IO.File]::ReadAllBytes('D:\private\pcb.enet'))
 if ($LASTEXITCODE) { throw '四份来源联合核对被拒绝' }
 ```
 
-前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 至 0.24.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
+前一条命令输入上限 2 MiB，未查原文。后一条上限 20 MiB，按各自接口核对原文、工程标识、字节数及摘要。两条都要求相同工程 ID 和带摘要的回执。双方均有修改时间时必须相同。缺时间保留 unknown。只比较观察值。0.9.0 至 0.25.0 各自的两份 board_link 必须非空且完全相同，当前页须在列表中，当前 PCB 须与记录一致。成功时 CLI 只显示 `board_link=matching-observations`，不输出板名和 ID。历史 0.8.0 双回执仍可复算旧结果，缺少这一项检查。不得混用版本或删除字段降级。这些版本的 `same_board` 和 `common_revision` 均为 unknown。
 
 退出 1 时停止。跨清单的 UID 与位号冲突会在标准错误输出 `identity-conflict`。按 positions 中的 first 和 other 查来源。page 和 board 用原回执 items 下标。两个 enet 来源用 components 键按 JavaScript 默认字符串排序后的下标。均从 0 开始。最多列 16 对。conflict_observations 统计与该键首次出现不符的观察次数，同一器件可能重复计入。其余拒绝仅返回通用错误。
 
