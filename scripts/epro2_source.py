@@ -825,7 +825,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
 
     @lru_cache(maxsize=1)
     def inspect_design(source):
-        # Key on exact EPRU bytes. Each ZIP still gets its own inventory and reread.
+        # Different ZIP containers can carry the same EPRU.
         board, digests, live, documents, projection = _native_archive_design(source, expected_page, expected_pcb)
         pad_declarations = None
         if pcb_evidence is not None and None not in live:
@@ -834,6 +834,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
 
     rows, live_payloads, reads = [], [], []
     board = None
+    previous_archive = previous_enet = None
     for slot in slots:
         originals = {}
         for artifact, (_, limit) in inputs.items():
@@ -841,10 +842,17 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
                 originals[artifact] = read(paths[slot, artifact], limit)
         archive, enet = (originals[k] for k in ('archive', 'enet'))
         with _native_input_location(slot, 'enet', 'validate'):
-            enet_document = _native_enet_document(enet, expected_project)
-            keys, uid_error = _enet_uid_keys(enet_document)
+            if enet != previous_enet:
+                enet_document = _native_enet_document(enet, expected_project)
+                keys, uid_error = _enet_uid_keys(enet_document)
+                enet_sha256 = hashlib.sha256(enet).hexdigest()
+            previous_enet = enet
         with _native_input_location(slot, 'archive', 'validate'):
-            report, source = inspect_bytes(archive)
+            # Reuse only a byte-identical prior slot. Repacked ZIPs still get
+            # independent inventories, and every input path is reread below.
+            if archive != previous_archive:
+                report, source = inspect_bytes(archive)
+            previous_archive = archive
             archive_board, digests, live, uid_index, projection, pad_declarations = inspect_design(source)
             _check_archive_project(report, expected_project, required=pcb_evidence is not None or bool(projection))
             if board is not None and archive_board != board:
@@ -852,7 +860,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         inventory = {entry['path']: entry for entry in report['entries']}
         board = archive_board
         archive_stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
-        enet_stamp = {'bytes': len(enet), 'sha256': hashlib.sha256(enet).hexdigest()}
+        enet_stamp = {'bytes': len(enet), 'sha256': enet_sha256}
         stamps = {'archive': archive_stamp, 'enet': enet_stamp}
         census = {'state': uid_error} if uid_error else _match_page_uids(uid_index, keys, expected_page)
         row = {

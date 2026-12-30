@@ -1172,6 +1172,74 @@ class NativeSavedNodeControlTests(unittest.TestCase):
             self.assertEqual(inspect_archive.call_args_list, [call(raw) for raw in archives] * 2)
             self.assertEqual(parse_documents.call_args_list, [call(self.node_a), call(self.node_b)] * 2)
 
+    def test_byte_identical_files_reuse_work_and_reread_each_path_per_call(self):
+        import compare_jlceda_archive_records as records
+
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        archives = (node_a, node_a, node_b, node_b)
+        self.write_pairs(archives)
+
+        reads_per_call = [call(path, limit) for path, limit in zip(
+            self.paths, (tool.MAX_ARCHIVE, tool.MAX_NATIVE_ENET) * 4, strict=True)] * 2
+        with (patch.object(records, 'read', wraps=records.read) as read,
+              patch.object(tool, 'inspect_bytes', wraps=tool.inspect_bytes) as inspect_archive,
+              patch.object(tool, '_native_enet_document', wraps=tool._native_enet_document) as parse_enet):
+            first = self.check_control()
+            self.assertEqual(first['state'], 'candidate-checked')
+            self.assertEqual(inspect_archive.call_args_list, [call(node_a), call(node_b)])
+            self.assertEqual(parse_enet.call_args_list, [call(self.enet, 'project-1')])
+            self.assertEqual(read.call_args_list, reads_per_call)
+
+            self.assertEqual(self.check_control(), first)
+            self.assertEqual(inspect_archive.call_args_list, [call(node_a), call(node_b)] * 2)
+            self.assertEqual(parse_enet.call_args_list, [call(self.enet, 'project-1')] * 2)
+            self.assertEqual(read.call_args_list, reads_per_call * 2)
+
+        for capture, archive_raw in zip(first['captures'], archives, strict=True):
+            for artifact, raw in (('archive', archive_raw), ('enet', self.enet)):
+                self.assertEqual(capture[artifact], dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()))
+
+    def test_byte_identical_reopen_reports_reread_io_failure_for_the_exact_slot(self):
+        import compare_jlceda_archive_records as records
+
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        read = records.read
+        for target in self.paths[2:4]:
+            with self.subTest(artifact=target.suffix):
+                reads = 0
+
+                def fail_reread(path, limit):
+                    nonlocal reads
+                    if path == target:
+                        reads += 1
+                        if reads == 2:
+                            raise OSError(f'Cannot reread {target}')
+                    return read(path, limit)
+
+                with patch.object(records, 'read', side_effect=fail_reread):
+                    result = self.run_control_cli()
+                self.assertEqual(reads, 2)
+                error = self.assert_control_cli_error(result, target, 'reread')
+                self.assertEqual(error['error'], 'Cannot access native input file')
+
+    def test_same_length_enet_with_different_bytes_is_parsed_separately(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        changed_enet = self.enet.replace(b'"GND"', b'"VCC"')
+        self.assertNotEqual(changed_enet, self.enet)
+        self.assertEqual(len(changed_enet), len(self.enet))
+        self.write_pairs((node_a, node_a, node_b, node_b), (self.enet, changed_enet, self.enet, self.enet))
+
+        with patch.object(tool, '_native_enet_document', wraps=tool._native_enet_document) as parse_enet:
+            result = self.check_control()
+        self.assertEqual(parse_enet.call_args_list,
+                         [call(raw, 'project-1') for raw in (self.enet, changed_enet, self.enet)])
+        self.assertEqual(result['state'], 'blocked')
+        self.assertEqual(result['blockers'], ['node-a-repeat-mismatch'])
+        self.assertIs(result['node_a']['enet_bytes_equal'], False)
+        for capture, raw in zip(result['captures'], (self.enet, changed_enet, self.enet, self.enet), strict=True):
+            self.assertEqual(capture['enet'], dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()))
+
     def test_cli_compares_large_originals_with_repacked_reopens(self):
         node_a, node_b = (self.large_archive(source) for source in (self.node_a, self.node_b))
         repack = BrowserSavedNodeControlTests.repack
