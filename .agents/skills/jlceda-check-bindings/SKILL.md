@@ -72,6 +72,14 @@ metadata:
 
 使用同版的两份带网表摘要批量回执，按[联合对照说明](../../../adapters/jlceda/eext-online-probe/README.md)运行 `--compare-page-board`。有各自的原始网表时执行 `--require-page-board-enets`，核对 enets_checked 和两侧 comparison。逐项检查 page_only、board_only、matched 下的单元、库和对象标识、同号焊盘、非连接标记与两份网表的网名差异。空值、未报告和缺号分开。严格模式的 membership 按两份网表 UID 和位号交集内的端点计数，单列同名异集合、异名同集合，不能据此认定整网等价。若遇 identity-conflict，按 positions 定位双方记录并停止。一次冲突可能在回执和网表中分别出现。禁止删项、改位号、改摘要或降级重试来获得通过。核对 board_link 为 matching-observations。任一侧为空时只做单侧诊断，回到工程树检查图页和 PCB 的父级。旧 0.8.0 仅复算历史候选，缺少归属核对。树观察相符也不能认证同板或共同修订。
 
+### 核对 PCB 运行时 3D 模型
+
+先核对活动 PCB 的工程、文档和标签 ID，再用已定位的 `primitiveId` 调用 `pcb_PrimitiveComponent.get()`。回读位号和图元 ID 后，记录 `getState_Model3D()` 与 `getState_Footprint()` 返回的 UUID、库 UUID 和名称。把原理图实例、DEVICE META、PCB 实例的 `attrs` 和两份已校验 ENET 分列，保留缺字段与明确空串。活页回读能补观察字段，不能改写归档。 [PCB 模型状态接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponent.getstate_model3d.html)
+
+对模型使用 `lib_3DModel.get(uuid, libraryUuid)`，同时检查返回的 UUID 与库 UUID。对封装用 `lib_Footprint.get(uuid, libraryUuid)` 后也核对返回库。若本样本的模型标识形如 `uuid|libraryUuid` 且尾段精确等于独立返回的库 UUID，可记录按原值查询的结果，再单独试取前段 UUID，保留两个结果和完整原值。查询命中仅支持本次库元数据，不能推断模型继承或库修订。 [模型属性接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.lib_3dmodel.get.html) [本机实测](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-MODEL3D.md)
+
+整板核对可在活动 PCB 使用 `pcb_ManufactureData.get3DFile(undefined, 'obj', ['Component Model'], 'Parts', false)`，返回文件保留在内存或已确认的 D 盘私有路径。本机实际返回 OBJ 和 MTL 的 ZIP，OBJ 未带器件对象或分组标识。将整板导出和单件模型源字节分开报告。 [整板 3D 导出接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_manufacturedata.get3dfile.html)
+
 ## 选做，核对 RA6E2 的 QFN48 手册
 
 仅适用于 `R7FA6E2BB3CNE#BA0` 及[本次双样本记录](../../../docs/progress/2026-12-27-M4.1-N1-RA6E2-QFN48.json)列出的两个 PDF 摘要。先核对文档实际来源和 SHA-256。在开发树使用已有 PyMuPDF 环境，传入本地 PDF 对象路径、原始 ENET v2 路径和器件 UID。不要自动访问工程里提供的网址。无需重新安装扩展。
