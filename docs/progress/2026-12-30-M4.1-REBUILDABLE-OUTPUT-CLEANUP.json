@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-REBUILDABLE-OUTPUT-CLEANUP",
+  "title": "本机清理可复取的扩展副本和编译中间文件",
+  "date": "2026-12-30",
+  "status": "completed",
+  "scope": "基线 5b8a832e87e92c19b4343798af97f5eb6390f3a0。本机当前 M4.1 工作树的生成产物清理。同步检查四个其他工作树的 Git 状态和原件依赖。",
+  "work_completed": [
+    "逐字核对 GitHub 固定提交 b3c7bb18bcb685c43504256a0a12fa5e9b84ec46 的来源扩展包和构建回执。解包只在内存读取 dist/index.js，和本机生成 JS 逐字核对。",
+    "删除当前工作树忽略目录里的三份扩展生成文件及一个 E5 编译 OBJ，共 554256 字节。检查各绝对路径和父项链接属性后逐文件操作，确认四项已移除。",
+    "QA 核对旧 LIMENGPC 传输目录，审查子代理核对其他工作树。确认本次可清理的范围，私有运行和原件继续按现有恢复手册管理。"
+  ],
+  "problems": [
+    "一次构建同时产生可下载的扩展包、回执和已经嵌入包中的宿主 JS。日常浏览器复测只需固定分发包。",
+    "旧 LIMENGPC 传输 bundle 包含已发布的提交历史，但没有查到逐字等同的远端 bundle 或两份历史脚本。其他工作树中仍有私有验收工件或本地独有的开发成果。"
+  ],
+  "solutions": [
+    "从固定 GitHub 提交按需复取扩展和回执。需要重新开发或跑测试时，先加载 D 盘项目环境并运行 node adapters/jlceda/eext-intake/build.mjs。包内的 dist/index.js 对应已清理的 host-bundle.js。 [固定发布目录](https://github.com/3054484885/eda/tree/b3c7bb18bcb685c43504256a0a12fa5e9b84ec46/distributions/eda-source-intake)",
+    "E5 运行继续使用 SHA-256 已核对的 EXE。再次编译时由已有 Visual Studio 包装器生成 OBJ。"
+  ],
+  "validation": [
+    ".runtime/eext-intake/eda-source-intake.eext 20087 字节，SHA-256 06b168c90e8316deb5b5cb55f22ca1e5fd4c5aa2d16203f39b7a4700ad1a89e0。host-bundle.js 76062 字节，SHA-256 88cb5b3448b5c02205e9bcc9d4132aa97c5ab9185fc0ef1e2e1ca08b0a4de61e。build-receipt.json 947 字节，SHA-256 a36669fc59d48805ec3612b494d22296da3772fb1977f020c7595aca169ff5e9。三项删除后该目录为空。",
+    "adapters/jlceda/build/e5_job_runner.obj 457160 字节，SHA-256 07c05cec87dc431bee5103c4296cd62e7dc873aad60b56ed77ba59bb3f79541d。删除前后 e5_job_runner.exe SHA-256 均等于 launcher 固定值 5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f。",
+    "D 盘封存的 P1 Protel2、PCB1 IPC、EPRO2 三项与此前记录摘要一致。实际生产代码无改动，本轮未重跑全量软件回归。",
+    "GitHub 实查有两个非当前工作树的同名分支，分别固定于 751b16c0c933587088ed9b999fc1e933dcda6068 和 7db07fa746f88b897a49dd8dfa244553df125603。前者仍留私有宿主和导出，后者另有未跟踪源码和报告。B 工作树的同名分支未在远端返回，另一工作树有未提交修改与阶段引用。四个工作树均继续留存。"
+  ],
+  "remaining_limits": [
+    "本机清理限实际核对过的生成文件。旧 LIMENGPC 传输三件共 4223704 字节仍保留，含无法从 GitHub 逐字复取的两份历史脚本。远端电脑清理与线上验收未执行。",
+    "清理磁盘副本不计入生产源码削减。A1 真实双命名节点和同期修订证据、99% 源码削减、1000 倍端到端提速及功能等价仍待验收。"
+  ],
+  "research_basis": [
+    "本次属于 E06 工件管理。以固定 GitHub 字节为可恢复来源，保留实际运行与来源原件。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/development/m41-recovery-and-cleanup.md"
+  ],
+  "evidence_refs": [
+    "distributions/eda-source-intake/eda-source-intake.eext",
+    "distributions/eda-source-intake/build-receipt.json",
+    "adapters/jlceda/eext-intake/build.mjs",
+    "adapters/jlceda/native/build-e5-job-runner.ps1",
+    "docs/progress/2026-12-30-M4.1-N1-SAVED-NODE-INTAKE-AUDIT.json"
+  ],
+  "next_goals": [
+    "在具备授权工程双节点或远端可用会话时恢复固定发布产物，按现有手册完成相应验收。"
+  ]
+}
