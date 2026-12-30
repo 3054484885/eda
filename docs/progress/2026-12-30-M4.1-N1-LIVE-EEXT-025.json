@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-EEXT-025",
+  "title": "专业网页版 0.25.0 现场回读与 P1 私有回执复算",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.2–A1.4。基线 5947e9e1344daa31ddb377c979902fd058268ba4。本机嘉立创 EDA 专业网页版 V4.1.148，用户明确授权导入并启用固定 0.25.0，只读公开 RA6E2 P1 与 PCB1。",
+  "work_completed": [
+    "核对并导入 GitHub 同版 .eext，扩展管理器提示「扩展 AI 在线上下文核对 v0.25.0 更新成功」。确认安全说明并保留外部交互禁用，恢复公开工程的 P1 焦点。",
+    "实际运行 0.25.0 的源码摘要、属性与源码摘要、同次私有采样三个入口。取得真实 v2 私有弹窗与独立标题绑定摘要，使用仅监听本机的一次性表单将完整原件落到 D 盘。",
+    "直接运行一次核对当前页与同板 PCB 的真实扩展菜单，从 P1 发起并回读恢复后的 P1 焦点。按两侧实际 ENET 摘要、回放原件及联合结果复核。",
+    "用固定单文件 CLI 分别以文件和 stdin 复核同一份私有回执。保留一份原始 JSON，点验逐脚和属性差异，再用仅在内存改写复读摘要的反例核对失败关闭。"
+  ],
+  "problems": [
+    "原编辑器会话打开扩展管理器时未显示窗口，并记录宿主界面读取 undefined.map 的错误。刷新同一公开只读标签后管理器恢复，随后仅通过官方界面导入。",
+    "首次用渲染 innerText 读取长弹窗时，浏览器折叠了原始空白。解析出的 JSON 外壳还可读取，但标题绑定复算拒绝，未落盘。",
+    "源码、内存属性和网表各自范围不同。现场出现 181 条同 ID 属性差异和 1619 条仅宿主属性，不能直接用宿主值补齐原理图中的来源定位。"
+  ],
+  "solutions": [
+    "对可见弹窗正文分段读取 textContent，检查总字符数与表单值相同。以当次弹窗标题末尾单独取得的 SHA 验证完整原件，CLI 成功后才建立唯一 D 盘文件。关闭临时浏览器标签和回环服务。",
+    "保留属性差异的键、值和原始行定位，分别核对源码直接属性、宿主属性及同次 ENET。复读摘要作为已绑定的宿主声明，共同修订与物理映射继续未知或未运行。",
+    "采样、转存及复算后关闭弹窗，恢复临时浏览器尺寸和 P1 活动焦点。没有写设计，没有运行网络外部交互。"
+  ],
+  "validation": [
+    "0.25.0 运行实际包为 30673 字节，SHA-256 34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15。源码摘要 candidate-checked，现场 38 单元、72 源码实体。第一次源码 SHA-256 b2136a2bfbfac293497aa9f2db8d93b0858e66b9a7f41ad32eb4646cc760e021，复读 SHA-256 052969218960e187f7e81e604eacd30be07cc2b3c959ce57e0d9dd332aa15984，same-page-records。",
+    "属性摘要和私有 v2 复算均为 623 源码属性、2239 宿主属性、439 相同、181 差异、3 仅源码、1619 仅宿主。181 条中仅键不同 121 条，仅值不同 60 条。值差异为 57 条 null 到文本、1 条 null 到空串和 2 条不同文本。3 条仅源码位于 871–873 行。",
+    "38 单元中直接 Device 匹配 38，直接 Symbol 匹配 30、缺失 8，直接 Footprint 匹配 15、缺失 23。宿主独有 56 个 Footprint 属性、8 个 Symbol 属性。属性总体计数含当前页其他图元，不能与普通单元计数相减得到继承规则。",
+    "私有回执 706238 字节，SHA-256 662c7bf63cc2076e82590d55300dab3835cf75d314a31b5ec2ac4acf9fe18fde。标题绑定 a67d477d7215d251ff1967c767e70516532f60a523145dc245248c56e4f1fe5a。首次源码 1d531d0694739d64e086814ca0b2a395f4abdc96cfeece215c37c30a1345dd74，复读声明 0b646a325a4b0780b2437db79ace854baa859536a3b944c649ab0b5f78eb9795。",
+    "配套 CLI --require-attribute-capture --trace-pins 文件与 stdin 均退出 0、同一份 47367 字节 stdout，SHA-256 d433dc1c57df855eed5efaf74da900d6b273ad507de3ac963f8d6c4591c49328。保留 38 组脚追溯，模板脚原文定位数为 0。内存篡改复读摘要后退出 1、无原始输出，落盘原件前后字节一致。",
+    "同板串行菜单返回 candidate-checked、focus_restored=true、enets_checked=true，实际焦点回到 P1。核对 35 器件、38 单元、173 匹配脚号、170 同名同成员、3 两侧空网、2 组多个焊盘、0 缺焊盘。原理图 ENET SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300，PCB1 ENET SHA-256 e09a2ab76d86e6b4d5333f45fc5239f4695829889d7e5111ab8ed6df73330448，两者均与先前原件相同。",
+    "QA 子代理独立以同一标题运行摘要、单元追溯和逐脚追溯各两次。均退出 0，分别得到 4807、26124、47367 字节，三组各自 stdout 逐字相同。输入未改，替换为错误标题时退出 1、stdout 为空。"
+  ],
+  "remaining_limits": [
+    "当前证据覆盖本机公开样板当前活动页。本节点发布现场反馈，新增原件只保留在 D 盘。生产代码测试见对应发行节点。",
+    "v2 私有包携带第一份源码原文与第二份摘要声明。离线不能仅凭该包重算未包含的第二份原文。属性差异、模板脚缺项、物理映射、全设计覆盖和独立共同修订仍待验收。",
+    "A1 仍缺同一可导出工程的两个真实命名节点、独立重开和修订见证。LIMENGPC、99% 删码、1000 倍端到端提速和全功能等价仍待验证。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的来源分层。现场直接属性、宿主枚举、原文摘要、配对端点和独立修订分开留证，候选结果仍待工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-EEXT-025-ACTIVE-SOURCE.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-P1-SOURCE-DIAGNOSIS.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-PAGE-BOARD-REPLAY.json",
+    "distributions/eda-online-check.mjs",
+    "distributions/eda-online-context-probe.eext",
+    ".runtime/m41-pway-live-20261230/public-p1-eext025-source-attributes.json"
+  ],
+  "next_goals": [
+    "用真实同次属性原件追溯缺失直接 Symbol、Footprint 与来源声明。保留候选关系，等待独立依赖与修订证据。",
+    "取得同一授权可导出工程两个已知不同的命名节点，完成首次与独立重开四路采样及修订见证。在 LIMENGPC 恢复授权接入后复测固定发行包。"
+  ]
+}

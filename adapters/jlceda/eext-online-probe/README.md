@@ -4,6 +4,8 @@
 
 在[专业版在线编辑器](https://pro.lceda.cn/editor)按[官方扩展指南](https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html)导入[候选包 0.25.0](../../../distributions/eda-online-context-probe.eext)，打开有权读取的测试工程原理图或 PCB。在「AI 在线上下文」中按需选择命令。分发包 30673 字节，SHA-256 为 `34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15`。
 
+本机 V4.1.148 已实测 0.25.0 的 P1 源码摘要、属性摘要、同次私有回执及一次菜单跨 PCB1 后恢复 P1。 [现场回读记录](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.md)
+
 1. 在编辑器打开「高级 → 扩展管理器 → 导入」。这是官方指南的 V3 路径，也是 [Run API Gateway V2 文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)推荐的扩展入口。官方指南另列出旧版路径「设置 → 扩展 → 扩展管理器」。V4.1.148 的专业网页版已实测识别该入口和 0.23.0 分发包。
 2. 选择上面的候选包，从「已安装」核对「AI 在线上下文核对」。包的 [`engines.eda` 声明](https://prodocs.lceda.cn/cn/api/guide/extension-json.html)为 `~3.2.0`。V4.1.148 导入后可直接调用探针菜单，外部交互权限保持默认禁用。其他宿主版本按实际导入提示与命令回执判断。 [网页现场记录](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-023.md)
 3. 未显示顶部菜单时从「高级」进入。打开测试原理图，先运行「核对当前工程与图页」。记录编辑器版本、导入结果、扩展启用状态，以及该菜单是否返回正确工程和图页的摘要，然后再核对属性。
