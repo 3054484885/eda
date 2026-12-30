@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-PAGE-BOARD-REPLAY",
+  "title": "专业网页版 P1 与 PCB1 严格原件的首次双侧复算",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1、A1.3/A1.4，基线 3c57cb723edc23a79229135b937def7258846134。本机 V4.1.148，已获授权导入的 0.23.0 探针，公开 RA6E2 的 P1 和 PCB1。",
+  "work_completed": [
+    "主代理直接操作网页版。P1 暂存返回 page-staged，随后在同一浏览器标签内切到 PCB1 并运行第二步。暂存联检返回 incomplete、reason=page-unavailable。",
+    "分别取两侧严格菜单的完整同次回执与 ENET 原文，通过临时回环表单保存为一份 D 盘 UTF-8 JSONL。核对器按原理图在前、PCB 在后复算。外部交互保持禁用。",
+    "EDA 子代理核对采样顺序与 API 来源。QA 子代理核对固定 CLI、摘要范围和拒绝回显原文的边界。"
+  ],
+  "problems": [
+    "同标签切换实际未使 0.23.0 的暂存页在第二步可用。这一结果不解释宿主实例生命周期，也不构成跨侧检查通过。",
+    "严格原件对话框有长行。可访问性摘要不能代替完整 DOM 文本，两侧也不能互换各自的 ENET 生产接口。"
+  ],
+  "solutions": [
+    "从实际对话框分段读取完整可见消息文本，在临时回环入口核对两侧接口回执、工程 UUID、字节数、摘要和输入顺序。只落一份含双侧原始消息的文件，已有文件拒绝覆盖。",
+    "用 node distributions/eda-online-check.mjs --require-page-board-lines --summary 读取两行原件，另按原始 UID 和脚号复算具名网端点。原文不进入 GitHub。"
+  ],
+  "validation": [
+    "P1 的 sch_Netlist.getNetlist 双读回执为 127089 字节，SHA-256 d754830d1d07f863ab856592f6be174bb411c0493583220988b01fd15bbc6300，与既有 P1 原件逐字节一致。PCB1 的 pcb_Net.getNetlist 双读回执为 85320 字节，SHA-256 e09a2ab76d86e6b4d5333f45fc5239f4695829889d7e5111ab8ed6df73330448，与上一节点的 PCB 摘要一致。",
+    "两行工件为 297713 字节，SHA-256 f8a71328e56cd2b2f369030990973dcb35e1ffc18528a3c4405ac575e3f1025f。CLI 退出 0，state=candidate-checked、board_link=matching-observations、enets_checked=true。35 个匹配器件、38 个子件、173 个匹配脚号、0 个缺焊盘、2 组多个焊盘、0 个额外焊盘。两侧页/板独有器件均 0。",
+    "两份 ENET 各有 46 条具名网，逐网端点集合相等。170 个同名同成员端点、3 个两侧空网。PCB ENET 的 173 个脚名和 35 个 Symbol 声明均无非空值。35 个原始 Device UUID 相等，四个 Footprint 原值差异为 H2、H3、X1、X2。跨侧回执的 Device 与 Footprint 在 38 个子件上均报告 different-library，库权威未知。设计规则、差分对及网络类对象也存在差异，未作规则等价验证。",
+    "摘要 stdout 的 SHA-256 04fab4c8da3a1846e42ba20c53a167a4405e659215b3893941fcc68c75774d69。2 次预热、7 次同机复算中位 115.981 ms，含 CLI 启动和读取。输出逐字节相同。内存追加 PCB ENET 尾部空格而保留源摘要，CLI 退出 1，stdout 为空。落盘原件前后字节一致。"
+  ],
+  "remaining_limits": [
+    "联检仅覆盖公开 P1 和 PCB1 的读数，物理映射为 not-run，库权威和共同修订为 unknown，全设计覆盖为 unverified。双侧回执来自不同的菜单调用，不构成同一保存节点的签发回执。",
+    "A1 仍待两个真实命名保存节点的完整原件与独立修订见证。LIMENGPC 未复测。1000 倍端到端提速、99% 删码及全功能等价仍待验证。",
+    "保留一份带两侧回执的原始 JSONL。回环服务退出、临时转存标签关闭。无生产代码改动，无额外拆分文件，未重跑整仓行为测试。"
+  ],
+  "research_basis": [
+    "E06 按 DocEDA 的来源分层记录逐脚、逐网、来源工件和库声明。双侧同名网及端点集合相等只支持本次候选，不提供物理映射或修订证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "distributions/eda-online-check.mjs",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-023.json",
+    "docs/progress/2026-12-30-M4.1-N1-P1-FOOTPRINT-AND-NC-LINEAGE.json",
+    ".runtime/m41-pway-live-20261230/public-p1-pcb1-eext023.jsonl"
+  ],
+  "next_goals": [
+    "在真实授权的双保存节点工程中使用严格双侧原件采集方式，按规划分别首先打开和独立重开，再与独立修订证据核对。",
+    "在 LIMENGPC 获准的网页版会话复测同一固定包、双侧回执和 CLI 结果。"
+  ]
+}
