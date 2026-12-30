@@ -686,11 +686,17 @@ class NativeSavedNodeControlTests(unittest.TestCase):
     def check_control(self, paths=None, project='project-1', page='page-1', pcb='pcb-1'):
         return tool._native_saved_node_control(self.paths if paths is None else paths, project, page, pcb)
 
-    def run_control_cli(self):
-        command = ['epro2_source.py', '--native-saved-node-control', *map(str, self.paths),
+    def control_cli_command(self, pcb_evidence=None):
+        command = [str(ROOT/'scripts/epro2_source.py'), '--native-saved-node-control', *map(str, self.paths),
                    '--expected-project', 'project-1', '--expected-page', 'page-1', '--expected-pcb', 'pcb-1']
+        if pcb_evidence is not None:
+            command.extend(['--pcb-evidence', *map(str, pcb_evidence)])
+        return command
+
+    def run_control_cli(self, pcb_evidence=None):
         stdout, stderr = io.StringIO(), io.StringIO()
-        with patch.object(sys, 'argv', command), redirect_stdout(stdout), redirect_stderr(stderr):
+        with (patch.object(sys, 'argv', self.control_cli_command(pcb_evidence)),
+              redirect_stdout(stdout), redirect_stderr(stderr)):
             result = tool.main()
         return result, stdout.getvalue(), stderr.getvalue()
 
@@ -702,11 +708,169 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertIsInstance(error['error'], str)
         self.assertTrue(error['error'])
         self.assertEqual(error['capture_slot'], path.stem)
-        self.assertEqual(error['artifact'], {'epro2': 'archive', 'enet': 'enet'}[path.suffix[1:]])
+        artifacts = {'.epro2': 'archive', '.enet': 'enet', '.ipc': 'ipc', '.json': 'typed-pads'}
+        self.assertEqual(error['artifact'], artifacts[path.suffix])
         self.assertEqual(error['phase'], phase)
         self.assertNotIn(str(self.root), str(error))
         self.assertNotIn('private-part', stderr)
         return error
+
+    def write_pcb_evidence(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        context = dict(documentType='pcb', documentUuid='pcb-1', projectUuid='project-1', tabId='pcb-1@project-1')
+        evidence = []
+        for slot, archive_path in enumerate(self.paths[::2]):
+            ipc_path, typed_path = (archive_path.with_suffix(suffix) for suffix in ('.ipc', '.json'))
+            coordinates = ((0, 0), (10, 0), (0, 10))
+            ipc_lines = [f'C  Sample {slot}', 'P  UNITS CUST 0']
+            pads = []
+            for pin, (x, y) in enumerate(coordinates, 1):
+                ix, iy = 100 + 10 * x, 200 + 10 * y
+                ipc_lines.append(f'327{"GND":<14}   {"R1":<6}-{pin:<4}       A01X{ix:+07d}Y{iy:+07d}')
+                pads.append(dict(primitiveId=f'pad-{pin}', padNumber=str(pin), net='GND', x=x, y=y))
+            ipc_path.write_bytes('\n'.join([*ipc_lines, '999', '']).encode())
+            coverage = dict(available=1, failed=0, geometryAvailable=len(pads), geometryUnavailable=0,
+                            notRequested=0, observed=len(pads), requested=True, serialized=len(pads), unavailable=0)
+            typed = dict(version='v1', type='response', ok=True, id=f'capture-{slot}', windowId=f'window-{slot}',
+                         seq=slot + 1, seqAbandoned=0, mutationContextAvailable=True, context=context,
+                         mutationContext=context, result=dict(count=1, partial=False, incomplete=False,
+                             coverage={'pads': coverage}, components=[dict(primitiveId='part-1', designator='R1',
+                                 padFailures=[], pads=pads[::-1] if slot % 2 else pads)]))
+            typed_path.write_bytes(json.dumps(typed).encode())
+            evidence.extend((ipc_path, typed_path))
+        return evidence
+
+    def test_cli_accepts_repeat_ipc_body_and_sorted_pad_observations_from_all_four_slots(self):
+        import compare_jlceda_archive_records as records
+
+        evidence = self.write_pcb_evidence()
+        originals = [*self.paths, *evidence]
+        before = [path.read_bytes() for path in originals]
+        with patch.object(records, 'read', wraps=records.read) as read:
+            code, stdout, stderr = self.run_control_cli(evidence)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(stderr, '')
+        report = json.loads(stdout)
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['blockers'], [])
+        self.assertEqual(report['input_binding'], 'caller-supplied-files')
+        self.assertEqual(report['revision_authority'], 'unknown')
+        self.assertEqual(report['fresh_readback'], 'not-verified')
+        self.assertIs(report['engineering_verified'], False)
+        for group in ('node_a', 'node_b', 'between_nodes'):
+            observed = report[group]
+            self.assertIs(observed['ipc_bytes_equal'], False)
+            self.assertIs(observed['ipc_body_equal'], True)
+            self.assertIs(observed['typed_pad_bytes_equal'], False)
+            self.assertIs(observed['typed_pad_observation_equal'], True)
+        self.assertIs(report['between_nodes']['pcb_payloads_equal'], False)
+        for capture, ipc_path, typed_path in zip(report['captures'], evidence[::2], evidence[1::2], strict=True):
+            evidence_report = capture['pcb_evidence']
+            self.assertEqual(evidence_report['state'], 'candidate-checked')
+            self.assertEqual(evidence_report['comparison']['unique_pairs'], 3)
+            self.assertEqual(evidence_report['ipc_document_binding'], 'unverified')
+            self.assertEqual(evidence_report['common_revision'], 'unknown')
+            for key, path in (('ipc', ipc_path), ('typed_pads', typed_path)):
+                self.assertEqual(evidence_report[key]['sha256'], hashlib.sha256(path.read_bytes()).hexdigest())
+        accessed = [args[0] for args, _ in read.call_args_list]
+        self.assertCountEqual(accessed, originals * 2)
+        separate_process = subprocess.run([sys.executable, *self.control_cli_command(evidence)],
+                                          capture_output=True, text=True, timeout=15)
+        self.assertEqual(separate_process.returncode, 0, separate_process.stderr)
+        self.assertEqual(separate_process.stderr, '')
+        self.assertEqual(json.loads(separate_process.stdout), report)
+        self.assertEqual([path.read_bytes() for path in originals], before)
+        self.assertCountEqual(self.root.iterdir(), originals)
+
+    def test_cli_blocks_valid_per_slot_evidence_when_ipc_body_or_typed_observation_drifts(self):
+        for artifact in ('ipc', 'typed-pads'):
+            with self.subTest(artifact=artifact):
+                evidence = self.write_pcb_evidence()
+                ipc, typed = evidence[2:4]
+                if artifact == 'ipc':
+                    original = ipc.read_bytes()
+                    changed = original.replace(b'X+000200', b'X+000201')
+                    self.assertNotEqual(changed, original)
+                    ipc.write_bytes(changed)
+                else:
+                    packet = json.loads(typed.read_bytes())
+                    packet['result']['components'][0]['pads'][0]['primitiveId'] = 'changed-pad'
+                    typed.write_bytes(json.dumps(packet).encode())
+                code, stdout, stderr = self.run_control_cli(evidence)
+                self.assertEqual(code, 3, stderr)
+                self.assertEqual(stderr, '')
+                report = json.loads(stdout)
+                self.assertEqual(report['state'], 'blocked')
+                self.assertEqual(report['blockers'], ['node-a-pcb-repeat-mismatch'])
+                self.assertIs(report['node_a']['ipc_body_equal'], artifact != 'ipc')
+                self.assertIs(report['node_a']['typed_pad_observation_equal'], artifact != 'typed-pads')
+                self.assertEqual(report['captures'][1]['pcb_evidence']['state'], 'candidate-checked')
+
+    def test_cli_blocks_each_ipc_typed_conflict_even_when_node_b_reopen_is_stable(self):
+        evidence = self.write_pcb_evidence()
+        for path in (evidence[4], evidence[6]):
+            raw = path.read_bytes()
+            changed = raw.replace(b'327GND', b'327VCC')
+            self.assertNotEqual(changed, raw)
+            path.write_bytes(changed)
+        code, stdout, stderr = self.run_control_cli(evidence)
+        self.assertEqual(code, 3, stderr)
+        self.assertEqual(stderr, '')
+        report = json.loads(stdout)
+        self.assertEqual(report['state'], 'blocked')
+        self.assertEqual(report['blockers'], ['b-first-ipc-pad-comparison-blocked', 'b-reopen-ipc-pad-comparison-blocked'])
+        self.assertIs(report['node_b']['ipc_body_equal'], True)
+        self.assertIs(report['node_b']['typed_pad_observation_equal'], True)
+        for capture in report['captures'][2:]:
+            self.assertEqual(capture['pcb_evidence']['blockers'], ['conflicting_named_nets'])
+
+    def test_cli_reports_typed_wrong_pcb_and_refuses_paths_reused_across_artifact_types(self):
+        evidence = self.write_pcb_evidence()
+        target = evidence[-1]
+        packet = json.loads(target.read_bytes())
+        for key in ('context', 'mutationContext'):
+            packet[key].update(documentUuid='unexpected-private-board', tabId='unexpected-private-board@project-1')
+        target.write_bytes(json.dumps(packet).encode())
+        result = self.run_control_cli(evidence)
+        self.assert_control_cli_error(result, target, 'validate')
+        self.assertNotIn('unexpected-private-board', result[2])
+
+        evidence = self.write_pcb_evidence()
+        for duplicate in (self.paths[0], evidence[0]):
+            with self.subTest(duplicate=duplicate.suffix):
+                code, stdout, stderr = self.run_control_cli([*evidence[:-1], duplicate])
+                self.assertEqual(code, 1)
+                self.assertEqual(stdout, '')
+                self.assertIn('Distinct native input files required', json.loads(stderr)['error'])
+                self.assertNotIn(str(self.root), stderr)
+
+    def test_cli_locates_reread_drift_for_each_of_the_eight_pcb_inputs(self):
+        import compare_jlceda_archive_records as records
+
+        evidence = self.write_pcb_evidence()
+        originals = [*self.paths, *evidence]
+        before = [path.read_bytes() for path in originals]
+        read = records.read
+        for target in evidence:
+            with self.subTest(slot=target.stem, artifact=target.suffix):
+                reads = 0
+
+                def read_with_drift(path, limit):
+                    nonlocal reads
+                    raw = read(path, limit)
+                    if path == target:
+                        reads += 1
+                        if reads == 2:
+                            return raw + b' '
+                    return raw
+
+                with patch.object(records, 'read', side_effect=read_with_drift):
+                    result = self.run_control_cli(evidence)
+                self.assertEqual(reads, 2)
+                self.assert_control_cli_error(result, target, 'reread')
+        self.assertEqual([path.read_bytes() for path in originals], before)
+        self.assertCountEqual(self.root.iterdir(), originals)
 
     @staticmethod
     def large_archive(source):

@@ -780,7 +780,7 @@ def _native_input_location(slot, artifact, phase):
         raise NativeSavedNodeInputError(message, slot, artifact, phase) from exc
 
 
-def _native_saved_node_control(files, expected_project, expected_page, expected_pcb):
+def _native_saved_node_control(files, expected_project, expected_page, expected_pcb, *, pcb_evidence=None):
     """Check supplied original bytes without assigning a producer or revision."""
     from compare_jlceda_archive_records import read, safe_path
 
@@ -788,12 +788,21 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
             or expected_page == expected_pcb):
         raise ValueError('Four archive/ENET pairs and explicit expected project, schematic and PCB IDs required')
     slots = ('a-first', 'a-reopen', 'b-first', 'b-reopen')
-    locations = [(slot, artifact) for slot in slots for artifact in ('archive', 'enet')]
-    paths = []
-    for path, (slot, artifact) in zip(files, locations, strict=True):
-        with _native_input_location(slot, artifact, 'read'):
-            paths.append(safe_path(path))
-    if len({str(path).casefold() for path in paths}) != len(paths):
+    inputs = {'archive': (files[::2], MAX_ARCHIVE), 'enet': (files[1::2], MAX_NATIVE_ENET)}
+    if pcb_evidence is not None:
+        from ipc356_source import parse_ipc356
+        from ipc_pad_capture import MAX_IPC_BYTES, _native_ipc_pad_report, _typed_pad_rows
+
+        if len(pcb_evidence) != 8:
+            raise ValueError('Four IPC/typed pad pairs required')
+        inputs.update({'ipc': (pcb_evidence[::2], MAX_IPC_BYTES),
+                       'typed-pads': (pcb_evidence[1::2], MAX_BROWSER_CAPTURE)})
+    paths = {}
+    for index, slot in enumerate(slots):
+        for artifact, (filenames, _) in inputs.items():
+            with _native_input_location(slot, artifact, 'read'):
+                paths[slot, artifact] = safe_path(filenames[index])
+    if len({str(path).casefold() for path in paths.values()}) != len(paths):
         raise ValueError('Distinct native input files required')
 
     @lru_cache(maxsize=1)
@@ -804,11 +813,12 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
 
     rows, live_payloads, reads = [], [], []
     board = None
-    for slot, archive_path, enet_path in zip(slots, paths[::2], paths[1::2], strict=True):
-        with _native_input_location(slot, 'archive', 'read'):
-            archive = read(archive_path, MAX_ARCHIVE)
-        with _native_input_location(slot, 'enet', 'read'):
-            enet = read(enet_path, MAX_NATIVE_ENET)
+    for slot in slots:
+        originals = {}
+        for artifact, (_, limit) in inputs.items():
+            with _native_input_location(slot, artifact, 'read'):
+                originals[artifact] = read(paths[slot, artifact], limit)
+        archive, enet = (originals[k] for k in ('archive', 'enet'))
         with _native_input_location(slot, 'enet', 'validate'):
             keys, uid_error = _check_native_enet(enet, expected_project)
         with _native_input_location(slot, 'archive', 'validate'):
@@ -823,16 +833,29 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         board = archive_board
         archive_stamp = {'bytes': report['archive_bytes'], 'sha256': report['archive_sha256']}
         enet_stamp = {'bytes': len(enet), 'sha256': hashlib.sha256(enet).hexdigest()}
-        reads.extend(((archive_path, MAX_ARCHIVE, archive_stamp), (enet_path, MAX_NATIVE_ENET, enet_stamp)))
+        stamps = {'archive': archive_stamp, 'enet': enet_stamp}
         census = {'state': uid_error} if uid_error else _match_page_uids(uid_index, keys, expected_page)
-        rows.append({
+        row = {
             'archive': archive_stamp, 'enet': enet_stamp, 'inventory': inventory,
             'archive_inventory_sha256': _archive_inventory_digest(inventory), **digests,
             'page_uid_observation': census,
             **({'archive_projection': projection} if projection else {}),
-        })
+        }
+        if pcb_evidence is not None:
+            ipc, pads = (originals[k] for k in ('ipc', 'typed-pads'))
+            with _native_input_location(slot, 'ipc', 'validate'):
+                ipc_records = parse_ipc356(ipc)
+            with _native_input_location(slot, 'typed-pads', 'validate'):
+                typed = _typed_pad_rows(pads, expected_project, expected_pcb)
+                pcb_report = _native_ipc_pad_report(ipc, pads, ipc_records, typed)
+            row['pcb_evidence'] = pcb_report
+            row['typed_observation'] = ([pad for pad, _ in typed[0]], typed[1])
+            stamps.update({'ipc': pcb_report['ipc'], 'typed-pads': pcb_report['typed_pads']})
+        rows.append(row)
+        reads.extend((slot, artifact, stamp) for artifact, stamp in stamps.items())
         live_payloads.append(live)
-    for (path, limit, stamp), (slot, artifact) in zip(reads, locations, strict=True):
+    for slot, artifact, stamp in reads:
+        path, (_, limit) = paths[slot, artifact], inputs[artifact]
         with _native_input_location(slot, artifact, 'reread'):
             if not _artifact_digest(read(path, limit), stamp, limit):
                 raise ValueError('Native input changed during inspection')
@@ -843,7 +866,7 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
     def compare(left, right):
         archive_keys = ('archive_before', 'archive_after') if browser else ('archive',)
         enet_key = 'enet_sha256' if browser else 'enet'
-        return {
+        comparison = {
             **({'capture_bytes_equal': left['capture_sha256'] == right['capture_sha256']} if browser else {}),
             'archive_container_bytes_equal': all(left[k] == right[k] for k in archive_keys),
             'archive_member_inventory_equal': left['inventory'] == right['inventory'],
@@ -852,6 +875,13 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
             'enet_bytes_equal': left[enet_key] == right[enet_key],
             **({'enet_api_equal': left['enet_api'] == right['enet_api']} if browser else {}),
         }
+        if 'pcb_evidence' in left:
+            one, two = left['pcb_evidence'], right['pcb_evidence']
+            comparison.update(ipc_bytes_equal=one['ipc']['sha256'] == two['ipc']['sha256'],
+                              ipc_body_equal=one['ipc']['body_sha256'] == two['ipc']['body_sha256'],
+                              typed_pad_bytes_equal=one['typed_pads']['sha256'] == two['typed_pads']['sha256'],
+                              typed_pad_observation_equal=left['typed_observation'] == right['typed_observation'])
+        return comparison
 
     node_a, node_b, between = compare(rows[0], rows[1]), compare(rows[2], rows[3]), compare(rows[0], rows[2])
     blockers = []
@@ -859,6 +889,11 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
         if not (repeated['archive_member_inventory_equal'] and repeated['enet_bytes_equal']
                 and repeated.get('enet_api_equal', True)):
             blockers.append(f'node-{label}-repeat-mismatch')
+        if not (repeated.get('ipc_body_equal', True) and repeated.get('typed_pad_observation_equal', True)):
+            blockers.append(f'node-{label}-pcb-repeat-mismatch')
+    for slot, row in zip(('a-first', 'a-reopen', 'b-first', 'b-reopen'), rows, strict=True):
+        if row.get('pcb_evidence', {}).get('blockers'):
+            blockers.append(f'{slot}-ipc-pad-comparison-blocked')
     if browser and not between['enet_api_equal']:
         blockers.append('inconsistent-enet-api')
     if any(None in pair for pair in live_payloads):
@@ -872,7 +907,8 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
         **({} if browser else {'input_binding': 'caller-supplied-files', 'archive_board_link': 'matching-declarations',
                                'archive_enet_binding': 'unverified'}),
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
-        'captures': [{key: value for key, value in row.items() if key != 'inventory'} for row in rows],
+        'captures': [{key: value for key, value in row.items() if key not in ('inventory', 'typed_observation')}
+                     for row in rows],
         'node_a': node_a, 'node_b': node_b, 'between_nodes': between,
         'revision_authority': 'unknown', 'fresh_readback': 'not-verified',
         'host_authenticated': False, 'design_wide_coverage': 'unverified', 'engineering_verified': False,
@@ -889,6 +925,9 @@ def main():
     mode.add_argument('--browser-saved-node-control', nargs=4, metavar=('A_FIRST', 'A_REOPEN', 'B_FIRST', 'B_REOPEN'))
     mode.add_argument('--native-saved-node-control', nargs=8, metavar=(
         'A_EPRO2', 'A_ENET', 'A_REOPEN_EPRO2', 'A_REOPEN_ENET', 'B_EPRO2', 'B_ENET', 'B_REOPEN_EPRO2', 'B_REOPEN_ENET'))
+    parser.add_argument('--pcb-evidence', nargs=8, metavar=(
+        'A_IPC', 'A_PADS', 'A_REOPEN_IPC', 'A_REOPEN_PADS', 'B_IPC', 'B_PADS', 'B_REOPEN_IPC', 'B_REOPEN_PADS'),
+        help='Optional IPC and typed pads for each native saved-node slot')
     parser.add_argument('--expected-project')
     parser.add_argument('--expected-page')
     parser.add_argument('--expected-pcb')
@@ -896,6 +935,8 @@ def main():
     args = parser.parse_args()
     if (args.input is None) != (args.output_directory is None):
         parser.error('--output-directory is required only with --input')
+    if args.pcb_evidence is not None and args.native_saved_node_control is None:
+        parser.error('--pcb-evidence requires --native-saved-node-control')
     expected = (args.expected_project, args.expected_page, args.expected_pcb)
     if args.browser_saved_node_control is not None:
         if not all(map(valid_browser_id, expected)):
@@ -912,7 +953,7 @@ def main():
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.native_saved_node_control is not None:
-            checked = _native_saved_node_control(args.native_saved_node_control, *expected)
+            checked = _native_saved_node_control(args.native_saved_node_control, *expected, pcb_evidence=args.pcb_evidence)
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.inspect_saved_archive is not None:

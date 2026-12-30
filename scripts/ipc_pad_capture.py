@@ -320,7 +320,15 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
     ipc_file, pads_file = safe_path(ipc_path), safe_path(pads_path)
     ipc_raw, pads_raw = read(ipc_file, MAX_IPC_BYTES), read(pads_file, MAX_BROWSER_CAPTURE)
     ipc = parse_ipc356(ipc_raw)
-    pad_rows, components = _typed_pad_rows(pads_raw, project, pcb)
+    typed = _typed_pad_rows(pads_raw, project, pcb)
+    report = _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed)
+    if read(ipc_file, MAX_IPC_BYTES) != ipc_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
+        raise ValueError('Native IPC or pad input changed during inspection')
+    return report
+
+
+def _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed):
+    pad_rows, components = typed
     comparison = compare_ipc_pads([row for row, _ in pad_rows], ipc)
     locations = {index for samples in comparison['address_samples'].values()
                  for sample in samples for index in sample.get('pad_rows', ())}
@@ -328,8 +336,6 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
     locations.update(index for sample in comparison.get('repeat_positions', {}).get('samples', ())
                      for index in sample['pad_rows'])
     blockers = _comparison_blockers(comparison, ipc)
-    if read(ipc_file, MAX_IPC_BYTES) != ipc_raw or read(pads_file, MAX_BROWSER_CAPTURE) != pads_raw:
-        raise ValueError('Native IPC or pad input changed during inspection')
     return {
         'schema_version': 1, 'kind': 'jlceda-native-ipc-pad-check', 'input_binding': 'caller-supplied-files',
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,

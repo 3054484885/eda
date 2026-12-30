@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-SAVED-NODE-PCB-EVIDENCE",
+  "title": "四路保存节点的 IPC 与 typed 焊盘原件核对",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1、A1.2 原件内容复算。基线 d88bbeb2798666b8ba382f6e948ae3d237ec4ade。四路检查为 CLI 合成回归，公开 P1/PCB1 原件另作单板分次采样回放。",
+  "work_completed": [
+    "给既有 --native-saved-node-control 增加可选 --pcb-evidence。A 首次、A 重开、B 首次、B 重开各接收一份 IPC 原件和一份 typed 焊盘 JSON，复用既有 IPC/typed 诊断报告，并按对应槽比较重开前后。",
+    "把选配的八份 PCB 工件纳入同一次路径检查和末次原件复读，输入错误继续定位到槽、工件种类和读取阶段。对照结果在同一个 JSON 输出，D 盘不生成原件副本。",
+    "EDA 子代理复核保留原件与公开 SDK 的节点字段，QA 编写反例并独立验证旧 CLI 输出，审查子代理复核实现和范围。审查时在 Edge 实际读取了嘉立创 Run API Gateway V2 文章。文章确认专业网页版、MCP/HTTP 和 Base64 导出能力。 [官方文章](https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q)"
+  ],
+  "problems": [
+    "四路原件对照原先只核对归档和 ENET。独立执行四次 PCB 检查会分散报告，且不能据此判断一个节点首次与重开之间的 IPC 正文或焊盘观测漂移。",
+    "IPC 注释和换行、typed 信封及数组排序可以改变原始摘要。按原始摘要拒绝全部变化会把这些差异与 PCB 数据漂移混在一起。",
+    "公开样本归档、源码与 typed 回执的字段能定位项目、板、文档和标签。以工程 UUID 取文件或引用工程更新时间仍不能绑定稳定的命名节点及其完整原件。"
+  ],
+  "solutions": [
+    "同槽先按现有合同校验 IPC 与 typed 的身份、覆盖和坐标候选。重开比较按 IPC 非注释正文、typed 器件声明及按实体身份排序的焊盘观测，另外保留原始字节差异。任何槽内对照阻断或重开正文和观测漂移均阻断新的组合结果。",
+    "16 个原件路径在一次调用中检查，工作结束时逐件按原字节长度和 SHA-256 核对。输入路径及原文不会进入结果。原先只核对八份原件的调用保持兼容。",
+    "报告沿用 caller-supplied-files 与独立修订未知状态。归档 PAD_NET 与 typed 声明仍可走复用的单件只读对照，窗口和保存节点绑定由对应的现场与权威证据核验。"
+  ],
+  "validation": [
+    "最终 EPRO2 专项 54 项通过，IPC 专项 26 项通过。新增五项验证注释和信封变动、重开正文及焊盘观测漂移、双槽独立网名冲突、错板和跨工件路径复用、八份新增工件各自的末次复读漂移。包含真实 Python 子进程入口，合成正例 16 份原件前后摘要一致，目录未新增文件。",
+    "QA 用旧八份原件入口对照 d88bbeb，覆盖成功、重开 ENET 漂移、归档无效和文件缺失。退出码、stdout、stderr 四例均逐字节相等。",
+    "主代理只读复算公开 P1/PCB1 四份保留原件。归档 SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5。归档与 typed 对照 172 个具名和 3 个空值声明相等，ENET 35 个直接 UID 定位 P1。IPC/typed 保留两侧重复键阻断，整个 PCB 子报告与独立入口及基线相等，UTF-8 LF 摘要 46f4a8007806fc5cf7cd7756bafeff24fbb9d97fda22294fc3ac3da89ace72e6。四份原件前后摘要一致。",
+    "固定 PCB1 样本单份报告在同一解释器内做 4 轮预热及 30 组交替测量，含输入读取、复读和解析。基线与当前分别为 16.902 和 16.959 ms，单份诊断未测得提速。",
+    "同一份 16 文件合成夹具做 2 轮预热和 8 组交替测量，包含 Python 子进程启动、文件读取复读和 JSON 解析。旧工作流启动 5 次（四路归档/ENET 一次及 IPC/typed 四次），中位耗时 2281.617 ms。合并入口启动 1 次，中位耗时 517.122 ms，局部快 4.412 倍。新旧共有结果相等，合并入口另做槽间 IPC/typed 比对。夹具退出后已回收。",
+    "Python 整仓 968 项，965 通过、3 跳过、0 失败，376.267 秒，日志 SHA-256 f494ff5a66703c5772f590851e05955629ac2b454a76b9e7ce8ad1b7438146fb。整仓启动后新增的稳定重开网名冲突反例由最终 54 项专项覆盖，运行中的生产实现未改。"
+  ],
+  "remaining_limits": [
+    "四路文件由调用方提供。各槽输入不携带可信的同窗口、独立重开或命名保存节点证明。仅凭组合结果不能确认归档、ENET、IPC 与 typed 观测来自同一保存修订。",
+    "IPC 候选仍可有 partial 和未解析网名。公开 PCB1/P1 的原件仅能复算一个已知板页的分次采样，未取得同工程两个节点的真实四路输入。LIMENGPC 在线复查和独立修订权威仍待取得。",
+    "99% 删码、1000 倍端到端提速和全功能等价待实测。D 盘保留本节点整仓测试日志，合成夹具已回收，原件留在原处。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的结构和来源分层，分别呈现归档、逻辑网表、制造文件、实例焊盘和修订。此轮对照验证原件内容行为，没有运行论文模型或执行工程签核。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "scripts/ipc_pad_capture.py",
+    "tests/test_epro2_source.py",
+    "adapters/jlceda/eext-online-probe/README.md",
+    "docs/progress/2026-12-30-M4.1-N1-IPC-REPEATED-PAD-POSITIONS.json",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-NATIVE-IPC-ENET.json",
+    ".runtime/tmp/m41-saved-node-pcb-evidence-python.log"
+  ],
+  "next_goals": [
+    "在同一可导出且授权的工程获取两个已有且内容不同的保存节点，依次首次打开及独立重开，按四槽核对完整原件及独立修订。",
+    "恢复 LIMENGPC 现有授权会话，在专业网页版按同一扩展和现场验收协议重新采集证据。"
+  ]
+}
