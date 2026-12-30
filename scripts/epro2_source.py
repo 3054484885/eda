@@ -506,13 +506,20 @@ def _unique_archive_document(documents, kind, uuid, error='Expected document mus
     return matches[0]
 
 
-def _checked_saved_bodies(documents, expected_page, expected_pcb, *, native=False):
+def _checked_saved_bodies(documents, expected_page, expected_pcb, *, native=False, projected=()):
     from audit_jlceda_archive_body import TOMBSTONE, _payload_rows
     from compare_jlceda_archive_records import record_key, unsupported_shell
 
-    def checked_body(document):
+    error = ('Expected schematic and PCB must each occur once in the native archive' if native
+             else 'Expected schematic and PCB must each occur once in the browser archive')
+
+    def checked_body(kind, uuid):
+        document = _unique_archive_document(documents, kind, uuid, error)
         # Canonicalization also rejects non-finite numbers in selected records.
         body = _payload_rows(document)
+        # Split projection has already checked the META and active body records.
+        if kind in projected:
+            return body, True
         record_ids = set()
         for _, shell, payload in document[1:]:
             record_id, issue = record_key({'shell': shell})
@@ -522,13 +529,10 @@ def _checked_saved_bodies(documents, expected_page, expected_pcb, *, native=Fals
             record_ids.add(record_id)
         return body, True
 
-    error = ('Expected schematic and PCB must each occur once in the native archive' if native
-             else 'Expected schematic and PCB must each occur once in the browser archive')
-    return (checked_body(_unique_archive_document(documents, 'SCH_PAGE', expected_page, error)),
-            checked_body(_unique_archive_document(documents, 'PCB', expected_pcb, error)))
+    return checked_body('SCH_PAGE', expected_page), checked_body('PCB', expected_pcb)
 
 
-def _saved_document_digests(documents, expected_page, expected_pcb, *, native=False):
+def _saved_document_digests(documents, expected_page, expected_pcb, *, native=False, projected=()):
     def payload_digest(rows):
         data = json.dumps(rows, ensure_ascii=True, separators=(',', ':')).encode('ascii')
         return hashlib.sha256(data).hexdigest()
@@ -543,7 +547,7 @@ def _saved_document_digests(documents, expected_page, expected_pcb, *, native=Fa
             return body_digest, payload_digest(sorted(live_body))
         return body_digest, body_digest if len(live_body) == len(body) else payload_digest(live_body)
 
-    schematic, pcb = _checked_saved_bodies(documents, expected_page, expected_pcb, native=native)
+    schematic, pcb = _checked_saved_bodies(documents, expected_page, expected_pcb, native=native, projected=projected)
     schematic_digest, schematic_live = document_digests(*schematic)
     pcb_digest, pcb_live = document_digests(*pcb)
     return ({'schematic_payload_sha256': schematic_digest, 'pcb_payload_sha256': pcb_digest},
@@ -723,7 +727,9 @@ def _native_archive_documents(source, page, pcb):
 
 def _native_archive_design(source, page, pcb):
     board, documents, projection = _native_archive_documents(source, page, pcb)
-    digests, live = _saved_document_digests(documents, page, pcb, native=True)
+    digests, live = _saved_document_digests(
+        documents, page, pcb, native=True, projected=projection['documents'] if projection else (),
+    )
     return board, digests, live, documents, projection
 
 

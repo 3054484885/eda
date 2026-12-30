@@ -1577,6 +1577,30 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unexpected archive project identity'):
             self.check_control()
 
+    def test_split_pcb_keeps_legacy_schematic_record_checks(self):
+        pcb_marker = b'"docType":"PCB"'
+        split = self.source()
+        pcb_start = split.rfind(b'\n', 0, split.index(pcb_marker)) + 1
+        legacy_prefix = self.node_a.split(BrowserSavedNodeControlTests.PCB, 1)[0]
+        pcb = split[pcb_start:]
+        good = self.inspect_archive(self.saved_archive(legacy_prefix + pcb))
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual(json.loads(good.stdout)['archive_projection']['documents'], {'PCB': 3})
+
+        duplicate = BrowserSavedNodeControlTests.WIRE
+        blocked = self.inspect_archive(self.saved_archive(legacy_prefix + duplicate + pcb))
+        self.assertEqual(blocked.returncode, 3, blocked.stderr)
+        self.assertEqual(json.loads(blocked.stdout)['state'], 'blocked')
+
+    def test_split_body_still_rejects_nonfinite_canonical_payload(self):
+        source = self.source()
+        malformed = source.replace(b'"layerId":1', b'"layerId":1e999')
+        self.assertNotEqual(source, malformed)
+        rejected = self.inspect_archive(self.saved_archive(malformed))
+        self.assertEqual(rejected.returncode, 1, rejected.stdout)
+        self.assertEqual(rejected.stdout, '')
+        self.assertIn('Out of range float values', json.loads(rejected.stderr)['error'])
+
 
 if __name__ == '__main__':
     unittest.main()
