@@ -14,7 +14,7 @@
 
 在获准的 PCB 中只选择一个器件，然后点「AI 在线上下文 → 核对选中器件的 3D 模型关联与焊盘（只读）」。菜单重复读取当前工程、PCB、标签、选中实例、焊盘以及关联模型。`model_3d` 保留宿主返回的 `library_uuid`、`uuid` 和 `name`。例如 `uuid|libraryUuid` 后缀须与单独返回的库标识一致，保留整个原始标识。`model_3d: null` 表示接口返回 `undefined`，`api-unavailable` 表示缺少接口。旧焊盘菜单不读取此字段。 [官方 PCB 模型状态接口](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_primitivecomponent.getstate_model3d.html)
 
-私有 JSON 回执只留 D 盘。`node $file --input-file $receipt` 校验结构。已有相应原始 PCB ENET 的 `{receipt, enet}` JSON 时加 `--compare-enet`。新回执要求 ENET 的工程 ID 相同，并沿用 UID 和位号校验。`comparison.model_3d` 分列网表字段缺失、空串与已报告，以及模型原始标识相等、不同或未知。该核对没有同次网表摘要、模型源文件或修订见证，库权威仍为 `unknown`。0.26.0 包的真实网页验收需单独记证。 [本机独立 API 实测](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-MODEL3D.md)
+私有 JSON 回执只留 D 盘。`node $file --input-file $receipt` 校验结构。已有相应原始 PCB ENET 的 `{receipt, enet}` JSON 时加 `--compare-enet`。新回执要求 ENET 的工程 ID 相同，并沿用 UID 和位号校验。`comparison.model_3d` 分列网表字段缺失、空串与已报告，以及模型原始标识相等、不同或未知。该核对没有同次网表摘要、模型源文件或修订见证，库权威仍为 `unknown`。调用者须确认 ENET 来自对应 PCB。CLI 无法独立确认导出侧或板归属。V4.1.148 的 0.26.0 真宿主复测涵盖 U1、H2、C1 单选、空选、多选、旧菜单和同标签重载。 [本机 0.26.0 菜单实测](../../../docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-026.md)
 
 ## 联合核对工程归档与原理图网表
 

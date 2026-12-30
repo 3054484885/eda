@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-LIVE-EEXT-026",
+  "title": "0.26.0 专业网页版导入及 PCB 单选模型和焊盘实测",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。固定实现基线 24a1ec7a1e6f462691aa453e0b8bcfd7090f3215。在本机 PWAY 的嘉立创 EDA 专业网页版 V4.1.148，对公开 RA6E2 的 PCB1 执行 0.26.0 只读菜单验收。",
+  "work_completed": [
+    "经用户授权，将 0.26.0 导入并启用。扩展外部交互保持关闭。通过宿主实际菜单读取 PCB1 的 U1/e32、H2/e16、C1/e0，并用旧焊盘菜单再次读取 U1。结束后恢复 P1 活动标签。",
+    "空选和四件多选都触发 invalid-selection。同一浏览器标签重载后重新打开 PCB1 并单选 U1，所得回执与首次解析结果一致。",
+    "将四次成功回执保存为单一 D 盘 JSONL。用固定提交的单文件 CLI 复算结构和既有 PCB ENET。关闭本机一次性接收页和监听进程，复算在内存传入 JSON，未新增网表副本、结果文件或构建包。"
+  ],
+  "problems": [
+    "现场保存的是四份解析后的 JSON 回执。空选、多选和重载是浏览器观察，未另存其回执。",
+    "用于对照的 PCB ENET 属于此前的 0.23.0 采样。保存节点、导出侧和同一物理 PCB 的独立证明仍缺。"
+  ],
+  "solutions": [
+    "按原始 UID、位号和工程标识核对新回执对应的 ENET 行。分开记录三件器件的模型原串相等和焊盘编号及网名观察；保留库、物理映射与修订的未知或未运行状态。",
+    "记录单文件复算输入和输出摘要。GitHub 保存本报告与使用说明，现场 JSONL 和完整网表仍在 D 盘。"
+  ],
+  "validation": [
+    "导入的 0.26.0 EEXT 为 31229 字节，SHA-256 6d35f8e1787c9e9190e179008be005d3d37ffbbd7a8572d8bb71528ed653870d。固定 CLI 为 122958 字节，SHA-256 82d179096a9957a1e69ae6167107045acfa016dfcddd0fc70b5726828c58d1c1。分别核对分发文件摘要。",
+    "JSONL 12551 字节，SHA-256 10f149f40b4504ccae899e28e3b1bf6cc71ee7a7ba7a9f6e7dccfab5edaa7480。行序 U1 新、H2 新、C1 新、U1 旧。PCB ENET 为既有 0.23.0 JSONL 第二行 enet 字段的 UTF-8 字节，85320 字节，SHA-256 e09a2ab76d86e6b4d5333f45fc5239f4695829889d7e5111ab8ed6df73330448。",
+    "每行分别以标准输入运行 node distributions/eda-online-check.mjs，及加 --compare-enet 并输入 {receipt, enet}。八次均退出 0 且 state=candidate-checked。新菜单三件的焊盘实例数、不同编号数及同名网条数分别为 49/49/49、20/20/20、2/2/2。三件均 enet_field=reported、comparison=equal-raw-id，双向无缺编号。",
+    "U1 新回执移除 model_3d 后与旧回执结构完全相等。旧回执及其对照摘要不含模型字段。四次 --compare-enet 标准输出 SHA-256 依次为 5a542900a058b02cd6e91e2feffd10e6c031bd6d739117eb27367af3e2f742c2、de37f97de87d0ed68aef5731d971374d2ab98f5f87b1df291bf2766f25ac8ec8、162da73b002d93783fa96ec8b9d939dab0b8a5ca956f95964bd8f8b77a63ec49、78d785b761f099ffe87cb09572291af6d0e138f0237e06babc762a73ffc3b315。",
+    "QA 子代理对固定 CLI 独立复算。两种模式各重复两遍，共 16 次退出 0，重复输出逐字节一致。只修改输入 ENET 的工程标识时，新菜单回执退出 1 且无标准输出，旧 U1 保持原有处理。三份输入文件复算前后字节一致。",
+    "本次提交只涉及报告和使用说明。相同分发的发布基线已通过 Node 1851 项和 Python 972 项（另有 3 项跳过）。现场复算与测试结果分别记录。"
+  ],
+  "remaining_limits": [
+    "同标签重载只覆盖菜单和回执可重复性。A1 仍待同一授权工程两个设计正文不同的命名保存节点，分别首开和独立会话重开，取得完整归档、清单、同期 ENET/IPC 和独立修订绑定。",
+    "CLI 的 host_authenticated=false、same_project=unknown、common_revision=unknown、physical_mapping=not-run、engineering_verified=false。输入须由操作者确认来自对应 PCB。模型源文件、库及保存修订、物理映射和全设计电气覆盖仍未取得通过证据。",
+    "本机另开专业版编辑器入口显示登录按钮，工程列表为空。已查公开工程版本控制灰显，两个有权副本只有 main/start；现有证据中未获双命名节点。",
+    "LIMENGPC 现场在线验收待恢复可用授权会话。99% 删码、1000 倍端到端提速与全功能等价仍待验证。"
+  ],
+  "research_basis": [
+    "对应 E06 来源关联回读。沿用 DocEDA 的来源分层，分别记录实例字段、ENET、模型资产和修订身份。本次是宿主接入现场验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/eext-online-probe/README.md",
+    "distributions/eda-online-context-probe.eext",
+    "distributions/eda-online-check.mjs",
+    "docs/progress/2026-12-30-M4.1-N1-MODEL-PADS-026.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-MODEL3D.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-SAVED-NODE-RECHECK.json",
+    "docs/progress/2026-12-30-M4.1-N1-SAVED-NODE-INPUT-LOCATION.json",
+    ".runtime/m41-pway-live-20261230/public-pcb1-eext026-model-pads.jsonl",
+    ".runtime/m41-pway-live-20261230/public-p1-pcb1-eext023.jsonl"
+  ],
+  "next_goals": [
+    "在有可导出权限的同一测试工程按 A1 完成双节点实采与独立重开。按既有准入顺序推进目标库核验和受控迁移。",
+    "恢复 LIMENGPC 授权网页版会话后，从固定提交取 0.26.0 及配套单文件 CLI 复测。"
+  ]
+}
