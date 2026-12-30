@@ -15,7 +15,7 @@ const attr = (id, parentId, key, value) => atom('ATTR', id, {parentId, key, valu
 const encode = rows => Buffer.from(rows.map(([shell, body]) => `${JSON.stringify(shell)}||${JSON.stringify(body)}|\n`).join(''));
 const pins = [{number:'01', name:'A', net:'GND'}, {number:'2', name:'B', net:'+5V'}];
 
-function fixture() {
+function fixture(pinTypes = []) {
   const profile = {
     boards:{[board]:{uuid:board}},
     schematics:{[schematic]:{uuid:schematic, name:'S', board}},
@@ -29,6 +29,7 @@ function fixture() {
       attr(`number${index}`, `p${index}`, 'Pin Number', number),
       attr(`name${index}`, `p${index}`, 'Pin Name', name)
     ]),
+    ...pinTypes.map((value, index) => attr(`type${index}`, 'p0', 'Pin Type', value)),
     head('SCH_PAGE', page), atom('COMPONENT', componentId, {partId:'P'}),
     attr('uid', componentId, 'Unique ID', uid),
     attr('ref', componentId, 'Designator', designator),
@@ -136,6 +137,8 @@ test('a suspect geometric or named-wire claim does not promote its pin or discar
     ['interior hit', f => { f.directPins[0].contacts[0].hits[0].kind = 'interior'; }],
     ['multiple hits', f => f.directPins[0].contacts[0].hits.push(f.directPins[0].contacts[0].hits[0])],
     ['wrong contact line', f => { f.directPins[0].contacts[0].hits[0].source.line++; }],
+    ['wrong contact page', f => { f.directPins[0].contacts[0].source.document_uuid = symbol; }],
+    ['wrong contact snapshot', f => { f.directPins[0].contacts[0].hits[0].source.sha256 = 'f'.repeat(64); }],
     ['unrelated name with same group', f => {
       const [wire] = f.wirePage.wires;
       wire.name = wire.claims[0].value = 'gnd';
@@ -149,6 +152,14 @@ test('a suspect geometric or named-wire claim does not promote its pin or discar
       assert.deepEqual(f.collect().map(row => row.enet.number), ['2']);
     });
   }
+});
+
+test('a contradictory Pin Type ATTR keeps the source pin out of candidates', () => {
+  const f = fixture(['NC', 'Passive']);
+  const claim = f.component.pins[0].pin_type;
+  assert.equal(claim.state, 'ambiguous');
+  assert.deepEqual(claim.claims.map(row => row.value), ['NC', 'Passive']);
+  assert.deepEqual(f.collect().map(row => row.enet.number), ['2']);
 });
 
 test('rejects a mismatched page or digest at the in-process entry', async t => {

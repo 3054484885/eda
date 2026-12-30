@@ -71,6 +71,8 @@ export function unmappedPinLocations(census:PageSelection['census'],projection:P
   const pending=new Map(unresolved.map(p=>[p.pointer,p]));
   const pins=new Map(directPins.map(p=>[p.id,p]));
   const wires=new Map(wirePage.wires.map(w=>[w.id,w]));
+  const onPage=(loc:TracePin['component_source'])=>loc.document_type==='SCH_PAGE'&&
+    loc.document_uuid===wirePage.uuid&&loc.path===wirePage.path&&loc.sha256===wirePage.sha256;
   if(pins.size!==directPins.length)throw Error('Duplicate direct pin location');
   if(owners.size!==census.components.length||pending.size!==unresolved.length)return [];
 
@@ -94,7 +96,9 @@ export function unmappedPinLocations(census:PageSelection['census'],projection:P
     return sourcePins.flatMap(({p,enet})=>{
       const pin=pins.get(JSON.stringify([c.source.atom_id,p.source.atom_id]));
       if(!pin||pin.exported||pin.state!=='single-wire-candidate'||pin.contacts.length!==1||
-         pin.issues.length||pin.nc_contact_observation!=='no-declaration'||p.pin_type.value==='NC'||
+         pin.issues.length||pin.nc_contact_observation!=='no-declaration'||
+         p.pin_type.state==='ambiguous'||p.pin_type.state==='invalid'||
+         p.pin_type.claims.some(({value})=>text(value)&&value.trim().toUpperCase()==='NC')||
          pin.no_connect.instance_claims.length||pin.no_connect.template_claims.length||
          !isDeepStrictEqual(pin.component_source,c.source)||!isDeepStrictEqual(pin.pin_source,p.source)||
          !isDeepStrictEqual(pin.number,p.number))return [];
@@ -102,7 +106,8 @@ export function unmappedPinLocations(census:PageSelection['census'],projection:P
       if(!wire||wire.state!=='named'||wire.claims.length!==1||!text(wire.name)||wire.name.trim().toUpperCase()==='N/C'||
          wire.name!==enet!.net||hit.hits.length!==1||endpoint?.kind!=='endpoint'||
          wire.claims[0]!.parent!==wire.id||wire.claims[0]!.value!==wire.name||
-         hit.source.atom_id!==wire.id||hit.source.line!==wire.line||
+         !onPage(hit.source)||!onPage(endpoint.source)||hit.source.atom_id!==wire.id||hit.source.line!==wire.line||
+         endpoint.geometry_id!==endpoint.source.atom_id||
          !wire.lines.some(l=>l.id===endpoint.geometry_id&&l.line===endpoint.source.line))return [];
       return [{uid,designator,component_source:c.source,symbol_pin:p.source,pin_number:p.number,pin_name:p.name,
         source_device:c.device,identity_issues:c.identity_issues,enet,wire:{source:hit.source,claim:wire.claims[0]},endpoint}];

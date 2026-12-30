@@ -663,7 +663,7 @@ $r.label_wires | Where-Object { $_.labels.Count -gt 1 }
 
 活动页按 `label_wires[].id` 查同页 `pages[].wires`。用 labels 和 endpoints 的 id 精确查 `pins[].pin.id`，回读 component_source、pin_source、contacts 的 hits、exported 的 pointer 和 net。一个标识触及同组两段只比较一次。两个标识共享一组时分别列出，统计普通脚需按脚 id 去重。多组命中、未知值或未匹配导出保留 unknown。无接触的脚仍在 pins，未定位的导出另见 unresolved_export_pins。没有按文字或位号跨组补端点。
 
-`unmapped_pin_location_candidates` 单列一种可追溯的未映射脚。参与实例须在封存全页普查中只有一个来源，保留唯一空字符串 Device 声明，并具有明确的 UID、位号和原始 Symbol。整个实例的原始脚号和脚名须与同一 ENET 逐项精确对应。只有活动页直接符号的单个导线端点命中且同组唯一具名 NET 与 ENET 原字符串一致时才列出。候选给出原始空 Device、模板 PIN、脚号、脚名、WIRE、NET、LINE 及 ENET 定位。出现不支持坐标、NC、重复声明或单点多线时省略该脚。`unresolved_export_pins` 中同一指针仍保持 `source_pin=null`，工程门禁、修订和电气覆盖沿用原状态。
+`unmapped_pin_location_candidates` 单列一种可追溯的未映射脚。参与实例须在封存全页普查中只有一个来源，保留唯一空字符串 Device 声明，并具有明确的 UID、位号和原始 Symbol。整个实例的原始脚号和脚名须与同一 ENET 逐项精确对应。只有活动页直接符号的单个导线端点命中且同组唯一具名 NET 与 ENET 原字符串一致时才列出。候选给出原始空 Device、模板 PIN、脚号、脚名、WIRE、NET、LINE 及 ENET 定位。出现不支持坐标、NC、重复声明、冲突 Pin Type 或单点多线时省略该脚。WIRE 和 LINE 的定位须来自同一活动页原件。`unresolved_export_pins` 中同一指针仍保持 `source_pin=null`，工程门禁、修订和电气覆盖沿用原状态。
 
 仅对活动页回放严格坐标与器件画布候选。未套用取整对照，未推断模板继承、层次路径、导通和物理映射。找不到 17 或 19 不能排除层次网络。完整 JSON 含私有定位，跨机交接只查 GitHub 脱敏统计。
 
