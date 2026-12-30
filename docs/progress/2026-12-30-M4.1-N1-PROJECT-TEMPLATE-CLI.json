@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-PROJECT-TEMPLATE-CLI",
+  "title": "三份原件直接复算来源模板与模块边界",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4 与 N2 候选复算。基线 e3e76bb91908234c7ff1d16c708f88cc3f8789bf。把此前网页版公开 RA6E2 的真实 P1 属性包、早先严格 P1/PCB1 双侧网表和工程库模板原件接入发布版离线 CLI。",
+  "work_completed": [
+    "在单文件与开发版 CLI 增加 --require-project-templates。直接读取三份现有输入，复用标题绑定、两侧严格校验、模块端点比较和符号脚读取。分别输出活动页、模板 PART/PIN/脚号/脚名、PCB PAD 的原始行号。",
+    "EDA 子代理实现模板合同检查与原始行解析，QA 子代理构造两种输入方式、行定位和失败反例。审查子代理独立验证真实输入与跨单元 ID 冲突，并复核两个 DOCHEAD 的元数据一致性。",
+    "验证公开 RA6E2 的实际五份模板，核对 GitHub 分发与文档。模板复算入口只在 CLI，已实测的 0.25.0 扩展仍可直接使用。"
+  ],
+  "problems": [
+    "真实模板取证的原始数据之前只能通过临时内存脚本对照。后续代理需要用原有工件和已知摘要直接复算，避免额外的拼接文件或解析器副本。",
+    "真实属性回执为 0.25.0，严格原理图与 PCB1 双侧原件为 0.23.0。现有双侧合同要求两边同版，不能用覆盖版本或放松双侧规则拼成同次证据。",
+    "同 UUID 模板内容可能冲突。完整实例 ID 由父 ID 和局部 ID 拼接，也可能与同侧其他图元碰撞。模板首段与正文段同 UUID 时仍需核对头字段。"
+  ],
+  "solutions": [
+    "先用原规则验证固定的两行回执。再精确比较较新活动页与旧原理图，唯一免比较的字段为扩展版本，两份原理图 ENET 原始摘要须相同。保留两个版本与独立时间范围。",
+    "以已观测工程、页、板、标签、修改标记和实际实例关联检验模板来源。只接受受限的同文件模板引用。在原始模板中分别核对两个 DOCHEAD、唯一 ID 与边界，模板末行完整对象可保留现场的无尾分隔符形态。",
+    "同类型同 UUID 的多份 project 库源码须相同；任一头存在除 user 外的元数据矛盾、未知历史控制、重复图元或同侧拼接完整 ID 冲突时拒绝。输出引用位置和摘要，保持工程准入受阻。",
+    "直接复用现有三个原件。原始输入只留 D 盘，测试夹具与临时旧核对器自清理，清除同字节构建包。历版公开工件可按 Git 固定提交复取。"
+  ],
+  "validation": [
+    "单文件 CLI 为 121325 字节，SHA-256 e48853983f68b1afe1f75a4b5d3812a66d8c0ccbe5f0dcf7b0a334c7004a1f71。0.25.0 .eext 仍为 30673 字节，SHA-256 34384753169c79629eb60a1e4cbe50041ce0367656aba246796ba9ae24240a15。",
+    "三份真实输入长度 706238、297713、420316 字节。P1 标题绑定 a67d477d7215d251ff1967c767e70516532f60a523145dc245248c56e4f1fe5a；双侧原件 SHA-256 f8a71328e56cd2b2f369030990973dcb35e1ffc18528a3c4405ac575e3f1025f；模板 SHA-256 dec7f9a08944a5c70bb151b2018c12173355c8110df095d3d58e175688a1c6f1。",
+    "配套单文件和开发版各以 --input-file 与 stdin 复算，四组均退出 0 且 stdout 逐字节一致。输出 24023 字节，SHA-256 e4ae4d557a926fd2ad0a1731861b58965260a1ee3cbe71a0470e9e6ee0e4d09c。匹配 69 个脚和 69 个焊盘，覆盖 U1 四单元及 H2，8 条内部网、32 条边界网，53 个选中与 83 个外部边界端点。原件前后相同。",
+    "对各预期摘要单独给错误值以及改模板正文头版本后用新文件摘要验证，均退出 1、stdout 为空。旧版与新 CLI 的真实双侧摘要、双侧模块及 0.25.0 私有逐脚三份结果逐字一致。另实测使用原件启动命令，2 次预热后 9 次中位 198.168 毫秒，含 Node 启动和三文件读取。",
+    "Python 全量 975 项，972 通过、3 跳过、0 失败，389.154 秒，日志 SHA-256 0f29ffff745ee23016b6eda4c07a4a055f004bfb257befd2c5a26f4c3ad0ca48。",
+    "Node 全量 1846 项通过、0 失败或跳过，215.427 秒，日志 SHA-256 74893d5b7b445d1bf0aa77ab827a6581229e6540666b46e8509b9ecc32c80202。新用例核对原始坐标、双输入通道及 23 个拒绝场景，同 UUID 不同原文和错误内引用均在内。"
+  ],
+  "remaining_limits": [
+    "新命令输出支持来源模板候选和 emitted-only 拓扑，两次来源的对象、位置和摘要可回读。共同保存修订仍未知，独立物理映射和完整电气范围都待取证。候选输出不能补写缺失的直接 Footprint 或假定库继承。",
+    "仍待同一可导出工程两个真实命名节点的首次与独立重开、稳定节点与原件的修订绑定，以及 LIMENGPC 现场验收。99% 删码、1000 倍端到端提速和全功能等价仍待验证。"
+  ],
+  "research_basis": [
+    "E06 沿用 DocEDA 的来源分层。相同 UID 的实例、库模板、脚与焊盘编号、导出端点及修订来源分别引用原始材料。此命令测试工程身份、结构和拓扑回放。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-PROJECT-TEMPLATES.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-025.json",
+    "adapters/jlceda/src/browser-project-templates.ts",
+    "adapters/jlceda/src/browser-pins-cli.ts",
+    "adapters/jlceda/test/eext-online-probe.test.mjs",
+    "distributions/eda-online-check.mjs",
+    ".runtime/tmp/m41-template-trace-node.log",
+    ".runtime/tmp/m41-template-trace-python.log"
+  ],
+  "next_goals": [
+    "在可导出的同一工程真实双命名版本中，重新获取对应页面、完整归档、同次网表和模板，并用独立修订见证核对。",
+    "在 LIMENGPC 的获准浏览器中验证固定扩展与此次 CLI，异机先按需复取两个公开发布文件。"
+  ]
+}

@@ -5,11 +5,14 @@ import {open,stat} from 'node:fs/promises';
 import {isDeepStrictEqual} from 'node:util';
 import {parseStrictJson} from './strict-json.js';
 import {parseFolderManifest} from './folder-manifest.js';
+import {projectTemplateSources} from './browser-project-templates.js';
 import {projectReceipt,field,treeId,supportsCapture,supportsSourceReadback} from './browser-pins.js';
 import {attributeBinding,attributeSample,captureJson,sourceReadback,sourceReport,maxSourceBytes,maxCaptureBytes} from './browser-source.js';
 import {indexEnet,compare,pinIndex,pcbObservations,sum,pairSide,joinSides,summarize,type Joint} from './browser-compare.js';
 
 type Receipt=ReturnType<typeof projectReceipt>;
+const sha256=(data:Buffer|string)=>createHash('sha256').update(data).digest('hex');
+const isDigest=(value:string|undefined)=>/^[0-9a-f]{64}(?![\s\S])/u.test(value??'');
 function readEnet(enet:unknown){
   if(typeof enet!=='string')throw Error();
   return indexEnet(enet,Buffer.byteLength(enet,'utf8'),createHash('sha256').update(enet,'utf8').digest('hex'));
@@ -209,7 +212,7 @@ type PinAttribute={line:number;value:string};
 type SymbolPart={line:number;pins:Map<string,{line:number;name?:PinAttribute;number?:PinAttribute}>};
 
 // Only called after sourceReport checks framing, duplicate JSON keys, limits and document identities.
-function symbolParts(rows:string[],start:number){
+function symbolParts(rows:string[],start:number,allowCompleteTail=false){
   const parts=new Map<string,SymbolPart>(),ids=new Set<string>();
   const attrs:{parent:string;part:string;key:'name'|'number';value:string;line:number}[]=[];
   const records=new Set(['META','PART','PIN','ATTR','CANVAS','ELE_PLACEHOLDER','POLY','RECT',
@@ -223,7 +226,8 @@ function symbolParts(rows:string[],start:number){
     ids.add(key);
     if(type==='PART')parts.set(key,{line,pins:new Map()});
     if(type!=='PIN'&&type!=='ATTR')continue;
-    const b=JSON.parse(row.slice(split+2,-1));
+    const b=JSON.parse(allowCompleteTail&&i===rows.length-1&&!row.endsWith('|')?
+      row.slice(split+2):row.slice(split+2,-1));
     if(type==='PIN'){
       const part=parts.get(field(b.partId));
       if(!part||'attrs' in b)throw Error();
@@ -322,7 +326,7 @@ function checkSource(text:string,expected:string,capture:boolean,mode?:string,ex
   return {page,graph,output};
 }
 
-async function readText(input:AsyncIterable<Buffer>,limit:number){
+async function readText(input:AsyncIterable<Buffer>,limit:number,expected?:string){
   const chunks:Buffer[]=[];
   let size=0;
   for await(const chunk of input){
@@ -330,20 +334,99 @@ async function readText(input:AsyncIterable<Buffer>,limit:number){
     if(size>limit)throw Error();
     chunks.push(chunk);
   }
-  return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size));
+  const bytes=Buffer.concat(chunks,size);
+  if(expected!==undefined&&sha256(bytes)!==expected)throw Error();
+  return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
 }
 
-async function readInput(path:string|undefined,limit:number){
-  if(path===undefined)return readText(process.stdin,limit);
+async function readInput(path:string|undefined,limit:number,expected?:string){
+  if(path===undefined)return readText(process.stdin,limit,expected);
   if(!(await stat(path)).isFile())throw Error();
   const file=await open(path,constants.O_RDONLY|constants.O_NONBLOCK);
   try {
     const info=await file.stat();
     if(!info.isFile()||info.size>limit)throw Error();
-    return await readText(file.createReadStream({autoClose:false}),limit);
+    return await readText(file.createReadStream({autoClose:false}),limit,expected);
   } finally {
     await file.close();
   }
+}
+
+function checkTemplateInstanceIds(receipt:Joint['page']|Joint['board']){
+  const ids=new Set<string>();
+  for(const {component} of receipt.items){
+    const terminals='pins' in component?component.pins:component.pads;
+    for(const {primitive_id:id} of [component,...terminals]){
+      if(ids.has(id))throw Error();
+      ids.add(id);
+    }
+  }
+}
+
+function matchProjectTemplates(data:unknown,pair:Joint,capture:ReturnType<typeof checkSource>,labels:string[]){
+  const {page,board,sch}=pair;
+  if(!sch||sch.report.source_sha256!==capture.graph.report.source_sha256)throw Error();
+  const {extension_version:archivedVersion,...archived}=page;
+  const {extension_version:captureVersion,...observed}=capture.page;
+  if(!isDeepStrictEqual(archived,observed))throw Error();
+  checkTemplateInstanceIds(page);
+  checkTemplateInstanceIds(board);
+  const report=moduleReport(pair,labels);
+  const sources=projectTemplateSources(data,capture.page,board,labels);
+  const symbols=new Map<string,ReturnType<typeof symbolParts>>();
+  const components=report.components.map(c=>{
+    const instance=board.items[c.board_index]!.component;
+    const templates=sources.schematic.get(instance.designator)!;
+    const footprint=sources.board.get(instance.designator)!;
+    const symbol=templates.symbol;
+    if(!symbols.has(symbol.sha256))symbols.set(symbol.sha256,symbolParts(symbol.lines,symbol.bodyHeaderLine,true));
+    const parts=symbols.get(symbol.sha256)!;
+    const units=c.units.map(({page_index})=>{
+      const unit=page.items[page_index]!.component, prefix=unit.primitive_id+'-';
+      const part=parts.get(unit.subpart_name!);
+      const source=capture.output.locators?.[page_index];
+      if(!part||part.pins.size!==unit.pins.length||source?.unit_index!==page_index+1)throw Error();
+      const pins=unit.pins.map(p=>{
+        const pin=p.primitive_id.startsWith(prefix)?part.pins.get(p.primitive_id.slice(prefix.length)):undefined;
+        if(!pin?.number||!pin.name||pin.number.value!==p.number||pin.name.value!==p.name)throw Error();
+        return {line:pin.line,number_line:pin.number.line,name_line:pin.name.line};
+      });
+      return {page_index,source,part_line:part.line,pins};
+    });
+    if(footprint.pads.size!==instance.pads.length)throw Error();
+    const pads=instance.pads.map(p=>{
+      const prefix=instance.primitive_id;
+      const match=p.primitive_id.startsWith(prefix)?footprint.pads.get(p.primitive_id.slice(prefix.length)):undefined;
+      if(!match||match.number!==p.number)throw Error();
+      return {line:match.line};
+    });
+    const schNumbers=new Set(Array.from(templates.footprint.pads.values(),p=>p.number));
+    const boardNumbers=new Set(instance.pads.map(p=>p.number));
+    const ref=(template:typeof symbol)=>({uuid:template.id,sha256:template.sha256});
+    return {board_index:c.board_index,symbol:ref(symbol),schematic_footprint:ref(templates.footprint),
+      pcb_footprint:ref(footprint),distinct_footprint_numbers_equal:isDeepStrictEqual(schNumbers,boardNumbers),units,pads};
+  });
+  const summary={matched_pins:sum(components.flatMap(c=>c.units.map(u=>u.pins.length))),
+    matched_pads:sum(components.map(c=>c.pads.length))};
+  return {...report,kind:'page-board-template-trace',capture_extension_version:captureVersion,
+    paired_extension_version:archivedVersion,source_sha256:capture.output.source_sha256,
+    templates:{scope:'project-library-observations',revision_authority:'unknown',summary,components}};
+}
+
+async function checkProjectTemplates(args:string[],inputPath:string|undefined){
+  const [binding,pairPath,pairSha,templatePath,templateSha,...labels]=args;
+  if(!isDigest(binding)||!isDigest(pairSha)||!isDigest(templateSha)||!pairPath||!templatePath||
+    labels.length<2||labels.length>256)throw Error();
+  const [captureText,pairText,templateText]=await Promise.all([
+    readInput(inputPath,maxCaptureBytes+2),
+    readInput(pairPath,2*1024*1024+7,pairSha),
+    readInput(templatePath,maxCaptureBytes,templateSha),
+  ]);
+  const {pair}=receiptLines(pairText,2);
+  if(pair.rejected)throw Error();
+  const capture=checkSource(captureText,binding!,true,'--trace');
+  return {...matchProjectTemplates(parseStrictJson(templateText),pair,capture,labels),
+    pair_sha256:pairSha,templates_sha256:templateSha,attribute_binding_sha256:binding};
 }
 
 async function main(){
@@ -352,6 +435,10 @@ async function main(){
   if(argv[2]==='--input-file'){
     [,inputPath]=argv.splice(2,2);
     if(!inputPath||inputPath.startsWith('--'))throw Error();
+  }
+  if(argv[2]==='--require-project-templates'){
+    console.log(JSON.stringify(await checkProjectTemplates(argv.slice(3),inputPath)));
+    return;
   }
   const capture=argv[2]==='--require-attribute-capture';
   const source=capture||argv[2]==='--require-page-source';
@@ -368,7 +455,7 @@ async function main(){
   const reference=bound||lines&&argv[refIndex]==='--module-reference';
   if(capturedModule&&(!manifest||!reference))throw Error();
   const hashes=[...(source?[3]:[]),...(capturedModule?[4]:[]),...(manifest?[manifestIndex+1]:[]),...(reference?[refIndex+1]:[])];
-  if(hashes.some(i=>!/^[0-9a-f]{64}(?![\s\S])/u.test(argv[i]!)))throw Error();
+  if(hashes.some(i=>!isDigest(argv[i])))throw Error();
   const lineCount=reference?3:2;
   const moduleOnly=reference || (lines && argv[3]==='--module');
   const labels=argv.slice(reference?refIndex+2:4);

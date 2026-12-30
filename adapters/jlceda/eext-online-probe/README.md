@@ -328,7 +328,7 @@ if ($LASTEXITCODE) { throw '联合核对失败，请保留原始输入' }
 
 ```powershell
 $file = 'D:\eda-online-check.mjs'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '3ddb2f7feed21d7438b6e0b64a69dbc0f7c30d23c10b33b4a4cb15562bf5fa3c') { throw '核对器与本版不符' }
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne 'e48853983f68b1afe1f75a4b5d3812a66d8c0ccbe5f0dcf7b0a334c7004a1f71') { throw '核对器与本版不符' }
 node $file --input-file 'D:\private\pair.jsonl' --require-page-board-lines --summary
 if ($LASTEXITCODE) { throw '停止核对，检查两份原始输入' }
 ```
@@ -367,6 +367,19 @@ if ($LASTEXITCODE) { throw '未取得模块结果，核对位号、板页关系�
 - `nets` 保留两侧位置，缺侧为 null。net_index 对应该侧全部非空网名按 JavaScript 默认字符串排序后的下标。inside 和 outside 每项依次给出该侧 components 键和该器件 pinInfoMap 键各自排序后的下标。均从 0 开始，保留前导零。只在对应摘要的原始输入中查找，不跨侧比较位置编号。
 
 返回 0 只表示生成了候选观察。结果限定在已导出的端点，保留 `engineering_gate=blocked`。不能据此推断完整单元集、共同修订、物理脚焊盘关系、宿主真实性或允许迁移。
+
+### 复算来源工程库模板
+
+有同一公开工程的 P1 私有属性采样、原始严格两行原理图/PCB 回执和工程库模板 JSON 时，可用下面的命令直接核对三份文件。输入位号须与模板文件覆盖的选区相同。标题绑定摘要来自 P1 原弹窗，另外两个 SHA-256 来自已固定的原件记录。
+
+```powershell
+node $file --input-file $capture --require-project-templates $binding $pair $pairSha $templates $templatesSha U1 H2
+if ($LASTEXITCODE) { throw '核对失败，保留三份原件' }
+```
+
+两行原件须按原版规则完成双侧核对。私有属性回执版本若与两行原件不同，活动原理图回执除版本字段之外须逐项相等，原理图 ENET 原始摘要也须相同。输出分别记录两个版本。模板以工程、活动页、PCB、标签和实际实例关联对照。只接收原始采样形状与受限的同文件引用。两个 DOCHEAD 的文档类型、UUID 和除 `user` 外的元数据须一致。同一库、类型与 UUID 的多个模板必须字节相同。
+
+`templates.components` 中的 UUID 与 SHA-256 用于定位模板正文。PART、PIN、脚号和脚名、PAD 的行号从各自原始模板的第 1 行起算。每个单元的 `source` 指向 P1 私有回执的活动页原文。`distinct_footprint_numbers_equal` 比较去重后的封装编号集合，PCB 焊盘实例仍逐项定位。结果保留直接来源缺项、工程准入受阻、物理映射未运行和修订未知。
 
 ### 逐单元核对来源记录
 

@@ -1858,6 +1858,203 @@ test('portable CLI file input preserves strict stdin results and rejects invalid
     rmdirSync(folder);
   }
 });
+
+const templateDigest=value=>createHash('sha256').update(value).digest('hex');
+const templateLine=(type,id,body,ticket)=>JSON.stringify({type,ticket,id})+'||'+JSON.stringify(body)+'|';
+
+function templateSource(docType,uuid,records,meta={}){
+  const head=ticket=>templateLine('DOCHEAD',undefined,{docType,uuid},ticket);
+  return [head(1),templateLine('META','META',meta,2),head(3),
+    ...records.map(([type,id,body],i)=>templateLine(type,id,body,i+4))].join('\n');
+}
+
+function templateStamp(uuid,docType,source,schematic){
+  const sizes={uuid,docType,bytes:Buffer.byteLength(source),lines:source.split('\n').length};
+  return schematic?{state:'returned',ms:1,type:'string',...sizes}:sizes;
+}
+
+async function projectTemplatesFixture(){
+  const system='system-library', project='cloud-1';
+  const parts=[{i:1,name:'U1',number:'01'},{i:2,name:'H2',number:'1'}].map(part=>({...part,
+    uid:'uid-'+part.i,instance:'part-'+part.i,pcbInstance:'pcb-part-'+part.i,subpart:'unit-'+part.i,
+    pinName:'SecretPin'+part.i,device:'dev-'+part.i,symbol:'sym-'+part.i,footprint:'template-footprint-'+part.i,
+    pcbFootprint:part.i===1?'template-footprint-1':'board-template-footprint-2'}));
+  const enet='\uFEFF'+JSON.stringify({...JSON.parse(pcbText.slice(1)),components:Object.fromEntries(parts.map(p=>[p.uid,{
+    props:{'Unique ID':p.uid,Designator:p.name,Device:p.device,Symbol:p.symbol,Footprint:p.footprint},
+    pinInfoMap:{[p.number]:{number:p.number,net:'SecretNet',name:p.pinName}},
+  }]))});
+  const page=withTree(null,boardTree), board=withTree('pcb',boardTree);
+  page.host.sch_Netlist.getNetlist=board.host.pcb_Net.getNetlist=()=>enet;
+  page.host.sch_PrimitiveComponent.getAll=()=>parts.map(p=>({...pageUnit(p.i),getState_Designator:()=>p.name,
+    getState_Component:()=>({libraryUuid:system,uuid:p.device}),
+    getState_Symbol:()=>({libraryUuid:system,uuid:p.symbol}),
+    getState_Footprint:()=>({libraryUuid:system,uuid:p.footprint}),
+    getAllPins:()=>[pin(p.instance+'-pin-1',p.number,p.pinName)]}));
+  board.host.pcb_PrimitiveComponent.getAll=()=>parts.map(p=>({...boardPart(p.i),
+    getState_Designator:()=>p.name,getState_PrimitiveId:()=>p.pcbInstance,
+    getState_Component:()=>({libraryUuid:project,uuid:p.device}),
+    getState_Footprint:()=>({libraryUuid:project,uuid:p.pcbFootprint}),
+    getAllPins:()=>[{...pad(p.pcbInstance+'pad-1',p.number,'SecretNet'),
+      getState_ParentComponentPrimitiveId:()=>p.pcbInstance}]}));
+  const sourceRows=[['DOCHEAD',undefined,{docType:'SCH_PAGE',uuid:'page-1'}],['META','META',{schematic:'sch'}]];
+  const attributes=[];
+  for(const p of parts){
+    sourceRows.push(['COMPONENT',p.instance,{partId:p.subpart}]);
+    for(const [key,value] of Object.entries({Designator:p.name,'Unique ID':p.uid,Device:p.device,Symbol:p.symbol,Footprint:p.footprint})){
+      const id='attr-'+attributes.length;
+      attributes.push(attribute(id,key,value,p.instance));
+      sourceRows.push(['ATTR',id,{parentId:p.instance,key,value}]);
+    }
+  }
+  page.host.sys_FileManager.getDocumentSource=()=>sourceRows.map(([type,id,body])=>templateLine(type,id,body)).join('\n');
+  page.host.sch_PrimitiveAttribute={getAll:()=>attributes};
+  assert.equal((await page.api.probeOnlinePrivateAttributes()).state,'candidate-checked');
+  const capture=page.messages[0], {receipt:pageReceipt,attribute_binding_sha256:binding}=JSON.parse(capture);
+  assert.equal((await board.api.probeOnlinePrivateBoard()).state,'board-candidate');
+  const archivedBoard=JSON.parse(board.messages[0]);
+  const boardReceipt=archivedBoard.receipt;
+  // The two strict pair rows belong to the same earlier extension version.
+  const pairRows=[{receipt:{...pageReceipt,extension_version:'0.23.0'},enet},
+    {...archivedBoard,receipt:{...boardReceipt,extension_version:'0.23.0'}}];
+  const observations=parts.flatMap(p=>{
+    const symbol=templateSource('SYMBOL',p.symbol,[['PART',p.subpart,{}],['PIN','pin-1',{partId:p.subpart}],
+      ['ATTR','name-1',{partId:p.subpart,parentId:'pin-1',key:'Pin Name',value:p.pinName}],
+      ['ATTR','number-1',{partId:p.subpart,parentId:'pin-1',key:'Pin Number',value:p.number}]]);
+    const footprint=templateSource('FOOTPRINT',p.footprint,[['PAD','pad-1',{num:p.number}]]);
+    return [['SYMBOL',p.symbol,symbol],['FOOTPRINT',p.footprint,footprint]].map(([kind,uuid,source])=>{
+      const first=templateStamp(uuid,kind,source,true);
+      return {designator:p.name,kind,uuid,libraryUuid:'project',first,repeat:{...first},exact:true,source};
+    });
+  });
+  const boardObservations=parts.map((p,i)=>{
+    const referenced=i===0;
+    const own=referenced?observations[1].source:templateSource('FOOTPRINT',p.pcbFootprint,
+      [['PAD','pad-1',{num:p.number}]],{source:p.footprint+'|derived'});
+    const first=templateStamp(p.pcbFootprint,'FOOTPRINT',own,false);
+    return {requested_uuid:p.pcbFootprint,first,repeat:{...first},exact:true,
+      ...(referenced?{source_ref:'/schematic/observations/1/source'}:{source:own})};
+  });
+  const templates={schema_version:1,kind:'m41-source-project-template-candidates',schematic:{
+    kind:'m41-p1-project-library-observation',initial:[project,'page-1',pageReceipt.context.tab_id,1,null],
+    before:parts.map(p=>({name:p.name,found:true,symbol:p.symbol,symbolLibrary:system,footprint:p.footprint,
+      footprintLibrary:system,expected:true})),
+    capabilities:{docFootprints:'function',docSymbols:'undefined',symbolSource:'function',footprintSource:'function'},
+    observations,libraries:{system,project:'project'},embedded:{state:'returned',count:0,matched:[]},
+    sameContext:true,sameAssociations:true},board:{context:[project,'pcb',boardReceipt.context.tab_id,3,null],
+    instances:parts.map(p=>({designator:p.name,found:true,uuid:p.pcbFootprint,libraryUuid:project,matched:true})),
+    same_context:true,same_associations:true,returned_records:[2,2],sampling_ms:[1,2],
+    api:'LIB_Footprint.getDocumentSource',library_uuid:'project',observations:boardObservations}};
+  return {capture,binding,pairRows,templates};
+}
+
+test('project template CLI binds two receipts and validates the selected pin and pad locators',async()=>{
+  const {capture,binding,pairRows,templates}=await projectTemplatesFixture();
+  const parent=resolve(tmpdir());
+  if(process.platform==='win32')assert.equal(parse(parent).root.toLowerCase(),'d:\\','project-env must keep test artifacts on D:');
+  const folder=mkdtempSync(join(parent,'online templates input '));
+  const capturePath=join(folder,'private capture.json'),pairPath=join(folder,'page and board.jsonl');
+  const templatePath=join(folder,'project library.json');
+  const pairText=rows=>rows.map(row=>JSON.stringify(row)).join('\r\n')+'\r\n';
+  const retell=(payload,from,to)=>{
+    assert.ok(payload.source.includes(from));
+    payload.source=payload.source.replace(from,to);
+    for(const observation of [payload.first,payload.repeat]){
+      observation.bytes=Buffer.byteLength(payload.source);
+      observation.lines=payload.source.split('\n').length;
+    }
+  };
+  const selected=['U1','H2'];
+  const mismatch='0'.repeat(64);
+  try {
+    writeFileSync(capturePath,capture);
+    const run=(cli,{pair=pairText(pairRows),template=JSON.stringify(templates),labels=selected,
+      expectedBinding=binding,pairSha=templateDigest(pair),templateSha=templateDigest(template),file=false,input=capture}={})=>{
+      writeFileSync(pairPath,pair);
+      writeFileSync(templatePath,template);
+      const args=file?['--input-file',capturePath]:[];
+      const result=spawnSync(process.execPath,[cli,...args,'--require-project-templates',expectedBinding,
+        pairPath,pairSha,templatePath,templateSha,...labels],{cwd:root,input:file?undefined:input,
+        encoding:'utf8',windowsHide:true,timeout:5000});
+      assert.ifError(result.error);
+      return {status:result.status,stdout:result.stdout,stderr:result.stderr};
+    };
+    let developerOutput;
+    for(const cli of ['adapters/jlceda/build/browser-pins-cli.js','distributions/eda-online-check.mjs']){
+      const accepted=run(cli,{file:true});
+      assert.equal(accepted.status,0,accepted.stderr);
+      assert.equal(accepted.stderr,'');
+      assert.deepEqual(run(cli),accepted);
+      if(developerOutput===undefined)developerOutput=accepted.stdout;
+      else assert.equal(accepted.stdout,developerOutput);
+      const result=JSON.parse(accepted.stdout);
+      assert.deepEqual([result.kind,result.engineering_gate,result.common_revision,result.physical_mapping,result.engineering_verified],
+        ['page-board-template-trace','blocked','unknown','not-run',false]);
+      assert.notEqual(result.capture_extension_version,result.paired_extension_version);
+      assert.deepEqual(result.templates.summary,{matched_pins:2,matched_pads:2});
+      for(const component of result.templates.components){
+        assert.deepEqual(component.pads,[{line:4}]);
+        assert.deepEqual(component.units.map(unit=>[unit.part_line,unit.pins]),
+          [[4,[{line:5,number_line:7,name_line:6}]]]);
+      }
+      assert.doesNotMatch(accepted.stdout,privateFields);
+      assert.doesNotMatch(accepted.stdout,/H2/);
+      const rejects=(label,options)=>{
+        const bad=run(cli,options);
+        assert.deepEqual([bad.status,bad.stdout,JSON.parse(bad.stderr)],
+          [1,'',{state:'rejected',engineering_verified:false}],label);
+      };
+      rejects('title binding',{expectedBinding:mismatch});
+      rejects('strict pair digest',{pairSha:mismatch});
+      rejects('template digest',{templateSha:mismatch});
+      rejects('single designator',{labels:['U1']});
+      rejects('duplicate designator',{labels:['U1','U1']});
+      rejects('unknown designator',{labels:['U1','H3']});
+      rejects('truncated capture',{input:capture.slice(0,-1)});
+      rejects('truncated strict pair',{pair:pairText(pairRows.slice(0,1))});
+      rejects('truncated template envelope',{template:JSON.stringify(templates).slice(0,-1)});
+      const otherPage=structuredClone(pairRows);
+      otherPage[0].receipt.context.tab_id='different-tab';
+      rejects('different archived page observation',{pair:pairText(otherPage)});
+      const otherEnet=structuredClone(pairRows);
+      otherEnet[0].enet+='\n';
+      Object.assign(otherEnet[0].receipt.schematic_netlist,{bytes:Buffer.byteLength(otherEnet[0].enet),
+        sha256:templateDigest(otherEnet[0].enet)});
+      rejects('different archived page ENET bytes',{pair:pairText(otherEnet)});
+      for(const [label,change] of [
+        ['wrong template node',t=>{t.board.context[1]='another-pcb';}],
+        ['wrong template designator',t=>{t.schematic.observations[0].designator='H2';}],
+        ['wrong pin owner',t=>retell(t.schematic.observations[0],'"parentId":"pin-1"','"parentId":"another-pin"')],
+        ['wrong part owner',t=>retell(t.schematic.observations[0],'"partId":"unit-1"','"partId":"unit-2"')],
+        ['wrong pin name',t=>retell(t.schematic.observations[0],'"value":"SecretPin1"','"value":"SecretPin2"')],
+        ['wrong pad owner',t=>retell(t.board.observations[1],'"id":"pad-1"','"id":"pad-2"')],
+        ['wrong pad number',t=>retell(t.board.observations[1],'"num":"1"','"num":"01"')],
+        ['wrong pointer target',t=>{t.board.observations[0].source_ref='/schematic/observations/3/source';}],
+        ['arbitrary pointer',t=>{t.board.observations[0].source_ref='/board/observations/1/source';}],
+        ['same footprint UUID with conflicting META',t=>{
+          const observation=t.board.observations[0];
+          delete observation.source_ref;
+          observation.source=t.schematic.observations[1].source;
+          retell(observation,'"id":"META"}||{}|','"id":"META"}||{"title":"conflicting"}|');
+        }],
+        ['changed second DOCHEAD',t=>retell(t.schematic.observations[0],
+          '"ticket":3}||{"docType":"SYMBOL","uuid":"sym-1"}',
+          '"ticket":3}||{"docType":"SYMBOL","uuid":"sym-2"}')],
+        ['truncated template row',t=>retell(t.schematic.observations[0],'"value":"01"}|','"value":"01"')],
+      ]){
+        const template=structuredClone(templates);
+        change(template);
+        rejects(label,{template:JSON.stringify(template)});
+      }
+    }
+    assert.equal(readFileSync(capturePath,'utf8'),capture);
+  } finally {
+    for(const path of [capturePath,pairPath,templatePath]){
+      try{unlinkSync(path);}catch(error){if(error.code!=='ENOENT')throw error;}
+    }
+    rmdirSync(folder);
+  }
+});
+
 test('local page summary distinguishes missing components, multi-unit numbers, pin names and marked connections',async()=>{
   const doc=JSON.parse(pcbText.slice(1)), item=doc.components['uid-1'];
   Object.assign(item.props,{Device:'dev-1',Footprint:'other'});

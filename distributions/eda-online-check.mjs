@@ -1407,15 +1407,238 @@ modules.set('./folder-manifest.js',exports);
 const exports={};
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.projectTemplateSources = projectTemplateSources;
+const node_crypto_1 = lookup("node:crypto");
+const node_util_1 = lookup("node:util");
+const browser_pins_js_1 = lookup("./browser-pins.js");
+const strict_json_js_1 = lookup("./strict-json.js");
+const maxTemplateBytes = 512 * 1024;
+const symbolBody = new Set(['PART', 'PIN', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'POLY', 'RECT',
+    'CIRCLE', 'ELLIPSE', 'TEXT', 'TABLE', 'OBJ', 'LINE', 'ARC']);
+const footprintBody = new Set(['LAYER', 'ACTIVE_LAYER', 'CANVAS', 'ELE_PLACEHOLDER', 'FILL', 'POLY', 'PAD',
+    'ATTR', 'NET', 'RULE_TEMPLATE', 'PRIMITIVE', 'SILK_OPTS', 'PREFERENCE', 'LAYER_PHYS', 'RULE', 'RULE_SELECTOR', 'PANELIZE',
+    'LINE', 'ARC', 'RECT', 'CIRCLE', 'TEXT', 'REGION', 'VIA', 'HOLE']);
+function object(value) {
+    if (value === null || typeof value !== 'object' || Array.isArray(value))
+        throw Error('Invalid template object');
+    return value;
+}
+function shape(value, keys, optional = []) {
+    const row = object(value), required = keys.split(' ');
+    if (required.some(key => !Object.hasOwn(row, key)) ||
+        Object.keys(row).some(key => !required.includes(key) && !optional.includes(key)))
+        throw Error('Invalid template capture fields');
+    return row;
+}
+function array(value, size) {
+    if (!Array.isArray(value) || value.length !== size)
+        throw Error('Invalid template capture count');
+    return value;
+}
+function count(value) {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+        throw Error('Invalid template count');
+    return value;
+}
+function idElement(value) {
+    return value === null || typeof value === 'string' || typeof value === 'boolean' ||
+        Number.isSafeInteger(value) || (Array.isArray(value) && value.every(idElement));
+}
+function rowId(value, type) {
+    const key = (0, browser_pins_js_1.field)(value);
+    if (!key.startsWith('['))
+        return key;
+    const decoded = (0, strict_json_js_1.parseStrictJson)(key);
+    if (!Array.isArray(decoded) || decoded[0] !== type || !decoded.every(idElement))
+        throw Error('Invalid array atom ID');
+    return JSON.stringify(decoded);
+}
+function template(source, id, kind) {
+    if (typeof source !== 'string' || !source.length || source.length > maxTemplateBytes || /\p{Cs}/u.test(source) ||
+        Buffer.byteLength(source) > maxTemplateBytes)
+        throw Error('Invalid template bytes');
+    const lines = source.split(/\r?\n/u, 32770);
+    if (lines.at(-1) === '')
+        lines.pop();
+    if (lines.length < 4 || lines.length > 32768)
+        throw Error('Invalid template line count');
+    const pads = new Map(), ids = new Set();
+    const allowed = kind === 'SYMBOL' ? symbolBody : footprintBody;
+    let declaration;
+    for (const [index, row] of lines.entries()) {
+        const split = row.indexOf('||'), trailer = row.endsWith('|');
+        if (split < 1 || row.includes('\r') || row.length > 131072 || (!trailer && index !== lines.length - 1))
+            throw Error('Invalid template framing');
+        const header = index === 0 || index === 2;
+        const shellText = row.slice(0, split);
+        const shell = shape((0, strict_json_js_1.parseStrictJson)(index === 0 ? shellText.replace(/^\uFEFF/u, '') : shellText), header ? 'type ticket' : 'type ticket id', header ? ['client'] : ['client', 'firstTicket']);
+        count(shell.ticket);
+        if (Object.hasOwn(shell, 'firstTicket'))
+            count(shell.firstTicket);
+        if (Object.hasOwn(shell, 'client'))
+            (0, browser_pins_js_1.field)(shell.client);
+        const body = object((0, strict_json_js_1.parseStrictJson)(trailer ? row.slice(split + 2, -1) : row.slice(split + 2)));
+        if (header) {
+            if (shell.type !== 'DOCHEAD' || body.docType !== kind || body.uuid !== id)
+                throw Error('Template DOCHEAD identity mismatch');
+            const { user: _user, ...metadata } = body;
+            if (index === 0)
+                declaration = metadata;
+            else if (!(0, node_util_1.isDeepStrictEqual)(metadata, declaration))
+                throw Error('Template DOCHEAD metadata differs');
+        }
+        else if (index === 1) {
+            if (shell.type !== 'META' || shell.id !== 'META')
+                throw Error('Template declaration missing');
+        }
+        else {
+            if (typeof shell.type !== 'string' || !allowed.has(shell.type))
+                throw Error('Invalid template body atom');
+            const key = rowId(shell.id, shell.type);
+            if (ids.has(key))
+                throw Error('Duplicate template atom');
+            ids.add(key);
+            if (shell.type === 'PAD')
+                pads.set((0, browser_pins_js_1.treeId)(shell.id), { line: index + 1, number: (0, browser_pins_js_1.field)(body.num) });
+        }
+    }
+    if (kind === 'FOOTPRINT' && !pads.size)
+        throw Error('Footprint pads missing');
+    return { id, sha256: (0, node_crypto_1.createHash)('sha256').update(source).digest('hex'), lines, bodyHeaderLine: 3, pads };
+}
+function stamp(value, source, expectedBytes, kind, schematic) {
+    const row = shape(value, schematic ? 'state ms type bytes lines docType uuid' : 'uuid docType bytes lines');
+    if (row.uuid !== source.id || row.docType !== kind || row.bytes !== expectedBytes || row.lines !== source.lines.length)
+        throw Error('Template readback metadata mismatch');
+    if (schematic) {
+        if (row.state !== 'returned' || row.type !== 'string')
+            throw Error('Template readback unavailable');
+        count(row.ms);
+    }
+}
+function checkObservation(row, source, bytes, kind, schematic) {
+    if (row.exact !== true)
+        throw Error('Template repeat differs');
+    stamp(row.first, source, bytes, kind, schematic);
+    stamp(row.repeat, source, bytes, kind, schematic);
+}
+function projectTemplateSources(raw, page, board, selected) {
+    const labels = new Set(selected.map(name => (0, browser_pins_js_1.field)(name)));
+    if (!labels.size || labels.size > 256 || labels.size !== selected.length)
+        throw Error('Invalid template selection');
+    const root = shape(raw, 'schema_version kind schematic board');
+    const sch = shape(root.schematic, 'kind initial before capabilities observations libraries embedded sameContext sameAssociations');
+    const pcb = shape(root.board, 'context instances same_context same_associations returned_records sampling_ms api library_uuid observations');
+    const { project_id, page_id, tab_id } = page.context;
+    const pcbId = board.context.pcb_id;
+    if (root.schema_version !== 1 || root.kind !== 'm41-source-project-template-candidates' ||
+        sch.kind !== 'm41-p1-project-library-observation' || sch.sameContext !== true || sch.sameAssociations !== true ||
+        pcb.same_context !== true || pcb.same_associations !== true || pcb.api !== 'LIB_Footprint.getDocumentSource' ||
+        pcb.library_uuid !== 'project' || board.context.project_id !== project_id ||
+        !(0, node_util_1.isDeepStrictEqual)(sch.initial, [project_id, page_id, tab_id, 1, page.project_modified_at]) ||
+        !(0, node_util_1.isDeepStrictEqual)(pcb.context, [project_id, pcbId, board.context.tab_id, 3, board.project_modified_at]))
+        throw Error('Project template context mismatch');
+    const libraries = shape(sch.libraries, 'system project');
+    if (libraries.project !== 'project')
+        throw Error('Project library unavailable');
+    const system = (0, browser_pins_js_1.treeId)(libraries.system);
+    const capabilities = shape(sch.capabilities, 'docFootprints docSymbols symbolSource footprintSource');
+    if (capabilities.symbolSource !== 'function' || capabilities.footprintSource !== 'function')
+        throw Error('Template API unavailable');
+    shape(sch.embedded, 'state count matched');
+    const expected = new Map();
+    for (const value of array(sch.before, labels.size)) {
+        const row = shape(value, 'name found symbol symbolLibrary footprint footprintLibrary expected');
+        const name = (0, browser_pins_js_1.field)(row.name), symbol = (0, browser_pins_js_1.treeId)(row.symbol), footprint = (0, browser_pins_js_1.treeId)(row.footprint);
+        const units = page.items.filter(item => item.component.designator === name);
+        if (!labels.has(name) || expected.has(name) || !units.length || row.found !== true || row.expected !== true ||
+            row.symbolLibrary !== system || row.footprintLibrary !== system || units.some(({ bindings }) => bindings.symbol?.uuid !== symbol || bindings.symbol.library_uuid !== system ||
+            bindings.footprint?.uuid !== footprint || bindings.footprint.library_uuid !== system))
+            throw Error('Schematic template association mismatch');
+        expected.set(name, { symbol, footprint });
+    }
+    const projectSources = new Map();
+    const checkSharedSource = (kind, source) => {
+        const key = kind + ':' + source.id, previous = projectSources.get(key);
+        if (previous !== undefined && previous !== source.sha256)
+            throw Error('Conflicting project template sources');
+        projectSources.set(key, source.sha256);
+    };
+    const found = new Map();
+    const byIndex = array(sch.observations, 2 * labels.size).map(value => {
+        const row = shape(value, 'designator kind uuid libraryUuid first repeat exact source');
+        const name = (0, browser_pins_js_1.field)(row.designator), kind = row.kind;
+        if (kind !== 'SYMBOL' && kind !== 'FOOTPRINT')
+            throw Error('Unexpected schematic template kind');
+        const id = expected.get(name)?.[kind === 'SYMBOL' ? 'symbol' : 'footprint'];
+        const group = found.get(name) ?? new Map();
+        if (!id || row.uuid !== id || row.libraryUuid !== 'project' || group.has(kind) || typeof row.source !== 'string')
+            throw Error('Schematic template observation mismatch');
+        const source = template(row.source, id, kind), bytes = Buffer.byteLength(row.source);
+        checkObservation(row, source, bytes, kind, true);
+        checkSharedSource(kind, source);
+        group.set(kind, source);
+        found.set(name, group);
+        return { kind, source, bytes };
+    });
+    const schematic = new Map();
+    for (const [name, group] of found) {
+        const symbol = group.get('SYMBOL'), footprint = group.get('FOOTPRINT');
+        if (!symbol || !footprint)
+            throw Error('Missing schematic template');
+        schematic.set(name, { symbol, footprint });
+    }
+    const boardBindings = new Map();
+    for (const value of array(pcb.instances, labels.size)) {
+        const row = shape(value, 'designator found uuid libraryUuid matched');
+        const name = (0, browser_pins_js_1.field)(row.designator), uuid = (0, browser_pins_js_1.treeId)(row.uuid);
+        const matches = board.items.filter(item => item.component.designator === name);
+        const binding = matches.length === 1 ? matches[0].bindings.footprint : null;
+        if (!labels.has(name) || boardBindings.has(name) || row.found !== true || row.matched !== true ||
+            binding?.uuid !== uuid || binding.library_uuid !== project_id || row.libraryUuid !== binding.library_uuid)
+            throw Error('PCB template association mismatch');
+        boardBindings.set(name, uuid);
+    }
+    const boardIds = new Set(boardBindings.values()), boardSources = new Map();
+    if (array(pcb.returned_records, 2).some(n => n !== boardIds.size))
+        throw Error('PCB template repeat count differs');
+    array(pcb.sampling_ms, 2).forEach(count);
+    for (const value of array(pcb.observations, boardIds.size)) {
+        const row = shape(value, 'requested_uuid first repeat exact', ['source', 'source_ref']);
+        const id = (0, browser_pins_js_1.treeId)(row.requested_uuid);
+        if (!boardIds.has(id) || boardSources.has(id) || Object.hasOwn(row, 'source') === Object.hasOwn(row, 'source_ref'))
+            throw Error('PCB template observation mismatch');
+        const referenced = typeof row.source_ref === 'string' &&
+            /^\/schematic\/observations\/(0|[1-9][0-9]{0,2})\/source(?![\s\S])/u.exec(row.source_ref);
+        const ref = referenced ? byIndex[Number(referenced[1])] : undefined;
+        if (typeof row.source !== 'string' && (!ref || ref.kind !== 'FOOTPRINT' || ref.source.id !== id))
+            throw Error('Invalid PCB template source reference');
+        const { source, bytes } = typeof row.source === 'string' ?
+            { source: template(row.source, id, 'FOOTPRINT'), bytes: Buffer.byteLength(row.source) } : ref;
+        checkObservation(row, source, bytes, 'FOOTPRINT', false);
+        checkSharedSource('FOOTPRINT', source);
+        boardSources.set(id, source);
+    }
+    return { schematic, board: new Map(Array.from(boardBindings, ([name, id]) => [name, boardSources.get(id)])) };
+}
+modules.set('./browser-project-templates.js',exports);
+})();
+(()=>{
+const exports={};
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 const node_crypto_1 = lookup("node:crypto");
 const node_fs_1 = lookup("node:fs");
 const promises_1 = lookup("node:fs/promises");
 const node_util_1 = lookup("node:util");
 const strict_json_js_1 = lookup("./strict-json.js");
 const folder_manifest_js_1 = lookup("./folder-manifest.js");
+const browser_project_templates_js_1 = lookup("./browser-project-templates.js");
 const browser_pins_js_1 = lookup("./browser-pins.js");
 const browser_source_js_1 = lookup("./browser-source.js");
 const browser_compare_js_1 = lookup("./browser-compare.js");
+const sha256 = (data) => (0, node_crypto_1.createHash)('sha256').update(data).digest('hex');
+const isDigest = (value) => /^[0-9a-f]{64}(?![\s\S])/u.test(value ?? '');
 function readEnet(enet) {
     if (typeof enet !== 'string')
         throw Error();
@@ -1619,7 +1842,7 @@ function checkReference(pair, report, line, sha256, bound) {
     return { ...report, reference: { sha256, state: 'matching-observations', producer_authenticated: false,
             ...(bound ? bindingEvidence(pair, report) : {}) } };
 }
-function symbolParts(rows, start) {
+function symbolParts(rows, start, allowCompleteTail = false) {
     const parts = new Map(), ids = new Set();
     const attrs = [];
     const records = new Set(['META', 'PART', 'PIN', 'ATTR', 'CANVAS', 'ELE_PLACEHOLDER', 'POLY', 'RECT',
@@ -1637,7 +1860,8 @@ function symbolParts(rows, start) {
             parts.set(key, { line, pins: new Map() });
         if (type !== 'PIN' && type !== 'ATTR')
             continue;
-        const b = JSON.parse(row.slice(split + 2, -1));
+        const b = JSON.parse(allowCompleteTail && i === rows.length - 1 && !row.endsWith('|') ?
+            row.slice(split + 2) : row.slice(split + 2, -1));
         if (type === 'PIN') {
             const part = parts.get((0, browser_pins_js_1.field)(b.partId));
             if (!part || 'attrs' in b)
@@ -1742,7 +1966,7 @@ function checkSource(text, expected, capture, mode, expectedBinding) {
         ...(pins ? { kind: 'page-source-pin-trace', pin_trace: tracePins(raw, page.items, report.locators) } : {}) } : report;
     return { page, graph, output };
 }
-async function readText(input, limit) {
+async function readText(input, limit, expected) {
     const chunks = [];
     let size = 0;
     for await (const chunk of input) {
@@ -1751,11 +1975,14 @@ async function readText(input, limit) {
             throw Error();
         chunks.push(chunk);
     }
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size));
+    const bytes = Buffer.concat(chunks, size);
+    if (expected !== undefined && sha256(bytes) !== expected)
+        throw Error();
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
-async function readInput(path, limit) {
+async function readInput(path, limit, expected) {
     if (path === undefined)
-        return readText(process.stdin, limit);
+        return readText(process.stdin, limit, expected);
     if (!(await (0, promises_1.stat)(path)).isFile())
         throw Error();
     const file = await (0, promises_1.open)(path, node_fs_1.constants.O_RDONLY | node_fs_1.constants.O_NONBLOCK);
@@ -1763,11 +1990,95 @@ async function readInput(path, limit) {
         const info = await file.stat();
         if (!info.isFile() || info.size > limit)
             throw Error();
-        return await readText(file.createReadStream({ autoClose: false }), limit);
+        return await readText(file.createReadStream({ autoClose: false }), limit, expected);
     }
     finally {
         await file.close();
     }
+}
+function checkTemplateInstanceIds(receipt) {
+    const ids = new Set();
+    for (const { component } of receipt.items) {
+        const terminals = 'pins' in component ? component.pins : component.pads;
+        for (const { primitive_id: id } of [component, ...terminals]) {
+            if (ids.has(id))
+                throw Error();
+            ids.add(id);
+        }
+    }
+}
+function matchProjectTemplates(data, pair, capture, labels) {
+    const { page, board, sch } = pair;
+    if (!sch || sch.report.source_sha256 !== capture.graph.report.source_sha256)
+        throw Error();
+    const { extension_version: archivedVersion, ...archived } = page;
+    const { extension_version: captureVersion, ...observed } = capture.page;
+    if (!(0, node_util_1.isDeepStrictEqual)(archived, observed))
+        throw Error();
+    checkTemplateInstanceIds(page);
+    checkTemplateInstanceIds(board);
+    const report = moduleReport(pair, labels);
+    const sources = (0, browser_project_templates_js_1.projectTemplateSources)(data, capture.page, board, labels);
+    const symbols = new Map();
+    const components = report.components.map(c => {
+        const instance = board.items[c.board_index].component;
+        const templates = sources.schematic.get(instance.designator);
+        const footprint = sources.board.get(instance.designator);
+        const symbol = templates.symbol;
+        if (!symbols.has(symbol.sha256))
+            symbols.set(symbol.sha256, symbolParts(symbol.lines, symbol.bodyHeaderLine, true));
+        const parts = symbols.get(symbol.sha256);
+        const units = c.units.map(({ page_index }) => {
+            const unit = page.items[page_index].component, prefix = unit.primitive_id + '-';
+            const part = parts.get(unit.subpart_name);
+            const source = capture.output.locators?.[page_index];
+            if (!part || part.pins.size !== unit.pins.length || source?.unit_index !== page_index + 1)
+                throw Error();
+            const pins = unit.pins.map(p => {
+                const pin = p.primitive_id.startsWith(prefix) ? part.pins.get(p.primitive_id.slice(prefix.length)) : undefined;
+                if (!pin?.number || !pin.name || pin.number.value !== p.number || pin.name.value !== p.name)
+                    throw Error();
+                return { line: pin.line, number_line: pin.number.line, name_line: pin.name.line };
+            });
+            return { page_index, source, part_line: part.line, pins };
+        });
+        if (footprint.pads.size !== instance.pads.length)
+            throw Error();
+        const pads = instance.pads.map(p => {
+            const prefix = instance.primitive_id;
+            const match = p.primitive_id.startsWith(prefix) ? footprint.pads.get(p.primitive_id.slice(prefix.length)) : undefined;
+            if (!match || match.number !== p.number)
+                throw Error();
+            return { line: match.line };
+        });
+        const schNumbers = new Set(Array.from(templates.footprint.pads.values(), p => p.number));
+        const boardNumbers = new Set(instance.pads.map(p => p.number));
+        const ref = (template) => ({ uuid: template.id, sha256: template.sha256 });
+        return { board_index: c.board_index, symbol: ref(symbol), schematic_footprint: ref(templates.footprint),
+            pcb_footprint: ref(footprint), distinct_footprint_numbers_equal: (0, node_util_1.isDeepStrictEqual)(schNumbers, boardNumbers), units, pads };
+    });
+    const summary = { matched_pins: (0, browser_compare_js_1.sum)(components.flatMap(c => c.units.map(u => u.pins.length))),
+        matched_pads: (0, browser_compare_js_1.sum)(components.map(c => c.pads.length)) };
+    return { ...report, kind: 'page-board-template-trace', capture_extension_version: captureVersion,
+        paired_extension_version: archivedVersion, source_sha256: capture.output.source_sha256,
+        templates: { scope: 'project-library-observations', revision_authority: 'unknown', summary, components } };
+}
+async function checkProjectTemplates(args, inputPath) {
+    const [binding, pairPath, pairSha, templatePath, templateSha, ...labels] = args;
+    if (!isDigest(binding) || !isDigest(pairSha) || !isDigest(templateSha) || !pairPath || !templatePath ||
+        labels.length < 2 || labels.length > 256)
+        throw Error();
+    const [captureText, pairText, templateText] = await Promise.all([
+        readInput(inputPath, browser_source_js_1.maxCaptureBytes + 2),
+        readInput(pairPath, 2 * 1024 * 1024 + 7, pairSha),
+        readInput(templatePath, browser_source_js_1.maxCaptureBytes, templateSha),
+    ]);
+    const { pair } = receiptLines(pairText, 2);
+    if (pair.rejected)
+        throw Error();
+    const capture = checkSource(captureText, binding, true, '--trace');
+    return { ...matchProjectTemplates((0, strict_json_js_1.parseStrictJson)(templateText), pair, capture, labels),
+        pair_sha256: pairSha, templates_sha256: templateSha, attribute_binding_sha256: binding };
 }
 async function main() {
     const argv = process.argv.slice();
@@ -1776,6 +2087,10 @@ async function main() {
         [, inputPath] = argv.splice(2, 2);
         if (!inputPath || inputPath.startsWith('--'))
             throw Error();
+    }
+    if (argv[2] === '--require-project-templates') {
+        console.log(JSON.stringify(await checkProjectTemplates(argv.slice(3), inputPath)));
+        return;
     }
     const capture = argv[2] === '--require-attribute-capture';
     const source = capture || argv[2] === '--require-page-source';
@@ -1793,7 +2108,7 @@ async function main() {
     if (capturedModule && (!manifest || !reference))
         throw Error();
     const hashes = [...(source ? [3] : []), ...(capturedModule ? [4] : []), ...(manifest ? [manifestIndex + 1] : []), ...(reference ? [refIndex + 1] : [])];
-    if (hashes.some(i => !/^[0-9a-f]{64}(?![\s\S])/u.test(argv[i])))
+    if (hashes.some(i => !isDigest(argv[i])))
         throw Error();
     const lineCount = reference ? 3 : 2;
     const moduleOnly = reference || (lines && argv[3] === '--module');
