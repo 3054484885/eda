@@ -493,37 +493,46 @@ def _unique_archive_document(documents, kind, uuid, error='Expected document mus
     return matches[0]
 
 
-def _saved_document_digests(documents, expected_page, expected_pcb, *, native=False):
+def _checked_saved_bodies(documents, expected_page, expected_pcb, *, native=False):
     from audit_jlceda_archive_body import TOMBSTONE, _payload_rows
     from compare_jlceda_archive_records import record_key, unsupported_shell
 
-    def payload_digest(rows):
-        data = json.dumps(rows, ensure_ascii=True, separators=(',', ':')).encode('ascii')
-        return hashlib.sha256(data).hexdigest()
-
-    def document_payloads(document):
+    def checked_body(document):
+        # Canonicalization also rejects non-finite numbers in selected records.
         body = _payload_rows(document)
-        live_body = [row for row in body if row[1] != '' and (not native or row[0] != 'META')]
-        body_digest = payload_digest(body)
         record_ids = set()
         for _, shell, payload in document[1:]:
             record_id, issue = record_key({'shell': shell})
             if (issue or record_id in record_ids or unsupported_shell(shell)
                     or (payload is not TOMBSTONE and not isinstance(payload, dict))):
-                return body_digest, None
+                return body, False
             record_ids.add(record_id)
-        if native:
-            # Preserve order in the diagnostic digest, but a reordering of
-            # existing objects alone does not distinguish native node content.
-            live_digest = payload_digest(sorted(live_body))
-        else:
-            live_digest = body_digest if len(live_body) == len(body) else payload_digest(live_body)
-        return body_digest, live_digest
+        return body, True
 
     error = ('Expected schematic and PCB must each occur once in the native archive' if native
              else 'Expected schematic and PCB must each occur once in the browser archive')
-    schematic_digest, schematic_live = document_payloads(_unique_archive_document(documents, 'SCH_PAGE', expected_page, error))
-    pcb_digest, pcb_live = document_payloads(_unique_archive_document(documents, 'PCB', expected_pcb, error))
+    return (checked_body(_unique_archive_document(documents, 'SCH_PAGE', expected_page, error)),
+            checked_body(_unique_archive_document(documents, 'PCB', expected_pcb, error)))
+
+
+def _saved_document_digests(documents, expected_page, expected_pcb, *, native=False):
+    def payload_digest(rows):
+        data = json.dumps(rows, ensure_ascii=True, separators=(',', ':')).encode('ascii')
+        return hashlib.sha256(data).hexdigest()
+
+    def document_digests(body, supported):
+        body_digest = payload_digest(body)
+        if not supported:
+            return body_digest, None
+        live_body = [row for row in body if row[1] != '' and (not native or row[0] != 'META')]
+        if native:
+            # Reordering existing objects alone does not distinguish native node content.
+            return body_digest, payload_digest(sorted(live_body))
+        return body_digest, body_digest if len(live_body) == len(body) else payload_digest(live_body)
+
+    schematic, pcb = _checked_saved_bodies(documents, expected_page, expected_pcb, native=native)
+    schematic_digest, schematic_live = document_digests(*schematic)
+    pcb_digest, pcb_live = document_digests(*pcb)
     return ({'schematic_payload_sha256': schematic_digest, 'pcb_payload_sha256': pcb_digest},
             (schematic_live, pcb_live))
 
@@ -678,7 +687,7 @@ def _split_archive_document(source, kind, groups):
     return [*declaration, *active], superseded
 
 
-def _native_archive_design(source, page, pcb):
+def _native_archive_documents(source, page, pcb):
     from audit_jlceda_archive_body import _documents
 
     documents = _documents(source)
@@ -695,8 +704,13 @@ def _native_archive_design(source, page, pcb):
         return selected
 
     board = _archive_board(documents, page, pcb, select=select)
-    digests, live = _saved_document_digests(documents, page, pcb, native=True)
     projection = {'documents': shapes, 'superseded_pcb_layers': superseded} if shapes else None
+    return board, documents, projection
+
+
+def _native_archive_design(source, page, pcb):
+    board, documents, projection = _native_archive_documents(source, page, pcb)
+    digests, live = _saved_document_digests(documents, page, pcb, native=True)
     return board, digests, live, documents, projection
 
 

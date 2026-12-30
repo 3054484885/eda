@@ -278,15 +278,15 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
 
 def _inspect_archive_pads(archive_path, pads_path, project, page, pcb):
     from compare_jlceda_archive_records import read, safe_path
-    from epro2_source import MAX_ARCHIVE, _native_archive_design, inspect_bytes
+    from epro2_source import MAX_ARCHIVE, _checked_saved_bodies, _native_archive_documents, inspect_bytes
 
     archive_file, pads_file = safe_path(archive_path), safe_path(pads_path)
     archive_raw, pads_raw = read(archive_file, MAX_ARCHIVE), read(pads_file, MAX_BROWSER_CAPTURE)
     summary, source = inspect_bytes(archive_raw)
     if summary['project_metadata'].get('uuid') != project:
         raise ValueError('Unexpected archive project identity')
-    board, _, live, documents, _ = _native_archive_design(source, page, pcb)
-    if None in live:
+    board, documents, _ = _native_archive_documents(source, page, pcb)
+    if not all(supported for _, supported in _checked_saved_bodies(documents, page, pcb, native=True)):
         raise ValueError('Unsupported saved design records')
     rows = documents[('PCB', pcb)][0]
     components = set()

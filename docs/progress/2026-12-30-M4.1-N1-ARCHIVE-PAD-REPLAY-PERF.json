@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-ARCHIVE-PAD-REPLAY-PERF",
+  "title": "网页版 PCB 焊盘离线回读省去未使用的正文摘要",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4。基线 47da20589f4763aabc80c69f12b84c27d9f27af1。优化已发布的 --archive 焊盘逐项核对，使用本机 D 盘的公开网页 RA6E2 PCB1 两份原件。",
+  "work_completed": [
+    "在现有 Python 归档解析器分出共用的归板投影与正文检查。--archive 仍检查工程身份、图页归板、分段记录、正文形状和重复图元。它省去没有进入焊盘报告的有序正文摘要和排序后摘要。",
+    "在真实 PCB1 EPRO2 和 typed 焊盘回执上对比基线和当前实现。沿用原文件大小、摘要、逐实体对照、结尾重新读取和返回码。",
+    "QA 子代理完成独立真实回放与两个 CLI 回归用例。审查子代理独立比较历史单段、分段和旧网页四路回执。EDA 子代理复核现有公开样板与网页保存节点入口。"
+  ],
+  "problems": [
+    "基线焊盘核对只消费已检查的文档和板标识，但还为两个文档计算四个不进入报告的正文摘要。已有性能取样显示 EPRU 投影占该离线入口时间的大部分。",
+    "正文 JSON 正规化还负责拒绝有效记录内的非有限数字。若直接省去正规化或在分段投影前统一拒绝数字，会改变溢出、墓碑及已被替代 LAYER 的现有行为。网页保存节点对照仍需要原来的摘要。"
+  ],
+  "solutions": [
+    "先沿用原有归板与分段投影，再按原顺序正规化和检查所选两文档。只有需要正文摘要的入口才对校验结果执行聚合序列化、排序与散列。",
+    "保留所选文档的原数字校验，并回归验证原理图结构不支持与 PCB 活跃 LINE 溢出同时出现时的错误优先级。让已被更高票据覆盖的旧 LAYER 按原分段规则处理。",
+    "按 Git 固定基线在同一 Python 进程内交替载入原实现和新实现。两侧直接读取同一对 D 盘原件，无需第二个检出、缓存索引或归档副本。"
+  ],
+  "validation": [
+    "真实网页归档 1289426 字节，SHA-256 7baa9c922e6b93b68e8f879160e353bd405d85017d6ab539a814d622d6e2b1f5；typed 回执 183954 字节，SHA-256 db6a902d1a00e5e1895ff8f9cbb87528c2836342582743e771785ca2f74d5fb5。两原件摘要在测量前后相同。结果仍为 175 对焊盘，其中 172 对具名网一致、3 对两端均空、2 组重复短地址。",
+    "主代理用 Python 3.14.6 在同进程各预热两次，交替先后测 11 对。含原件读取与验证的离线中位墙钟耗时 229.476→215.907 毫秒，约 1.063 倍，成对差值中位 −16.396 毫秒。比较每次完整序列化结果，含结束 LF 的 JSON SHA-256 为 e490b94229de80bf5908daff1afae7a4ead8ce0c000b030c162bac37e665d1ab。",
+    "QA 另在与回归并行的负载下各预热两次，交替测 13 对，中位数 584.304→535.349 毫秒，约 1.091 倍。13 个额外边界输入的输出或错误一致，包括非有限数字、票据跳号、普通记录重号、错误工程和末次读漂移。两个 CLI 新用例和 IPC 文件定向共 22 项通过，原 EPRO2 文件定向共 46 项通过。",
+    "另外六组兼容性对照的 JSON 逐字节一致，覆盖真实 --inspect-saved-archive、合成原生单段和分段四路、原生非法正文，以及浏览器四路正常和非法正文。非法正文仍报告 unsupported-selected-design-records。",
+    "Python 整仓回归 957 项，954 通过、3 跳过、0 失败，443.414 秒，日志 SHA-256 0dd37b77fbe62295ed82714f759993af93a0fef7ba1884a87e15d1eeb4e6b126。"
+  ],
+  "remaining_limits": [
+    "计时覆盖同一台本机的离线归档与 typed 对账。未测浏览器采样、联网、模型推理或全功能端到端。沿用生产源代码统计口径，本轮净增 14 行，累计 45291 行，原始交接基线 44377 行。99% 删码与 1000 倍整体提速未达验收。",
+    "现有网页版公开样板与既有四路离线内容回放仍缺两个可导出的实际命名节点。同期 ENET、IPC、独立修订与 LIMENGPC 在线验证待取证。A1 准入仍 blocked。",
+    "本次测试用例的私有临时输入由测试上下文清理。性能比较在内存中执行，整仓回归日志保留在 D 盘忽略目录。"
+  ],
+  "research_basis": [
+    "E06 归档、宿主字段和来源声明仍沿用 DocEDA 的分层取证思路。此节点测量工程回读实现，未做论文模型复现，也未改变物理映射或电气验证含义。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "scripts/ipc_pad_capture.py",
+    "tests/test_ipc_pad_capture.py",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-ARCHIVE-PADS.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-SAVED-NODE-RECHECK.json",
+    ".runtime/m41-pway-live-20261230/public-ra6e2-pcb1.epro2",
+    ".runtime/m41-pway-live-20261230/public-pcb1-pads.json",
+    ".runtime/tmp/m41-archive-pads-perf-python.log"
+  ],
+  "next_goals": [
+    "按 A1 计划在同一获准的网页工程取得两个已有保存节点，执行各自首次和独立重开的四路采样，并核对同期 ENET、IPC、焊盘与独立修订见证。",
+    "LIMENGPC 可继续通过固定 GitHub 提交按需复取扩展和 CLI。取得可用现场会话后再跑异机在线验收。"
+  ]
+}

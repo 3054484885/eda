@@ -198,19 +198,24 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
         self.assertCountEqual(self.root.iterdir(), (ipc_path, typed_path))
         return result
 
-    def check_archive(self, archive_pads, *, project='cloud', typed=None, extra=b''):
-        from test_epro2_source import PAGE, BrowserSavedNodeControlTests as fixture, archive
+    def check_archive(self, archive_pads, *, project='cloud', typed=None, extra=b'', schematic_extra=b''):
+        from test_epro2_source import PAGE, BrowserSavedNodeControlTests as fixture
 
         def atom(kind, identifier, value):
             shell = json.dumps(dict(type=kind, id=identifier))
             return f'{shell}||{json.dumps(value)}|\n'.encode()
 
-        source = (fixture.BOARD + fixture.SCH + fixture.BOARD_META + PAGE + fixture.PAGE_META
+        source = (fixture.BOARD + fixture.SCH + fixture.BOARD_META + PAGE + fixture.PAGE_META + schematic_extra
                   + fixture.PCB.replace(b'pcb-1', b'board') + fixture.BOARD_META
                   + atom('COMPONENT', 'c1', {})
                   + atom('ATTR', 'ref-c1', dict(parentId='c1', key='Designator', value='U1')) + extra)
         source += b''.join(atom('PAD_NET', json.dumps(['PAD_NET', 'c1', number, local]), dict(padNet=net))
                            for number, local, net in archive_pads)
+        return self.check_archive_source(source, project=project, typed=typed)
+
+    def check_archive_source(self, source, *, project='cloud', typed=None):
+        from test_epro2_source import archive
+
         archive_raw = archive(source=source, metadata=b'{"uuid":"cloud","title":"Example"}')
         typed_raw = json.dumps(self.typed() if typed is None else typed).encode()
         archive_path, typed_path = self.root/'project.epro2', self.root/'typed.json'
@@ -260,6 +265,41 @@ class NativeIpcPadCaptureTests(unittest.TestCase):
         result = self.check_archive([('1', 'p1', 'SIG'), ('2', 'p2', 'GND'), ('3', 'p3', 'N/C')])
         self.assertEqual(result.returncode, 3, result.stderr)
         self.assertEqual(json.loads(result.stdout)['comparison'], dict(equal_named=2, net_unresolved=1))
+
+    def test_archive_pad_checks_nonfinite_pcb_payload_even_when_schematic_is_unsupported(self):
+        bad_line = b'{"type":"LINE","id":"line-1"}||{"r":[{"x":1e999}]}|\n'
+        unsupported_body = b'{"type":"LINE","id":"schematic-line"}||[]|\n'
+        unsupported = self.check_archive([], schematic_extra=unsupported_body)
+        self.assertEqual(unsupported.returncode, 1)
+        self.assertEqual(json.loads(unsupported.stderr)['error'], 'Unsupported saved design records')
+        for schematic_extra in (b'', unsupported_body):
+            with self.subTest(schematic_unsupported=bool(schematic_extra)):
+                result = self.check_archive([], extra=bad_line, schematic_extra=schematic_extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('Out of range float', json.loads(result.stderr)['error'])
+
+    def test_archive_pad_keeps_superseded_split_layer_out_of_active_payload_validation(self):
+        from test_epro2_source import NativeSavedNodeControlTests
+
+        fixture = NativeSavedNodeControlTests()
+        row = fixture.row
+        lower_layer = row('LAYER', {'layerName': 'old-layer-name'}, id='["LAYER",1]', ticket=2)
+        invalid_lower_layer = lower_layer.replace(b'"old-layer-name"', b'1e999')
+        source = fixture.source().replace(b'"pcb-1"', b'"board"')
+        self.assertIn(lower_layer, source)
+        source = source.replace(lower_layer, invalid_lower_layer)
+        source += row('COMPONENT', {}, id='c1', ticket=5)
+        source += row('ATTR', {'parentId': 'c1', 'key': 'Designator', 'value': 'U1'}, id='ref-c1', ticket=6)
+        for ticket, pad in enumerate(self.pads, 7):
+            key = json.dumps(['PAD_NET', 'c1', pad['padNumber'], pad['primitiveId'][2:]])
+            source += row('PAD_NET', {'padNet': pad['net']}, id=key, ticket=ticket)
+
+        result = self.check_archive_source(source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['state'], 'candidate-checked')
+        self.assertEqual(report['comparison'], dict(equal_named=2, equal_empty=1))
 
     def test_native_cli_preserves_two_originals_and_reports_candidate(self):
         typed_raw = json.dumps(self.typed()).encode()
