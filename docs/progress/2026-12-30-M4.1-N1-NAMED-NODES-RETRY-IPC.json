@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-NAMED-NODES-RETRY-IPC",
+  "title": "命名节点重试与在线 PCB IPC 回执采证",
+  "date": "2026-12-30",
+  "status": "blocked",
+  "scope": "M4.1 N1/A1.2 重试。沿用 M4.1-RA6E2-A1-TEST、A-BASE-NOTE 与 B-UPDATED-NOTE 的网页现场，补采 0.26.0 在线 PCB IPC 与 typed 焊盘回执，严格判断四槽原生工件闭环是否形成。",
+  "work_completed": [
+    "在获准的嘉立创 EDA 专业网页版 PCB1 页面重新读取 0.26.0 扩展回执。回执绑定工程 UUID 9543b820d6c24aa6b4a2cf02492e9b06 与 PCB UUID dd88ba56c6a8406e84b9fe4562b25cde。",
+    "处理首次剪贴板复制为空的问题，改用可见回执文本的 AX 读取和本地 D 盘接收端保存。接收端确认保存 128775 字节，解析出 IPC-D-356A、typed pads、扩展版本和工程身份字段。",
+    "将当前回执的非原文摘要写入 D 盘私有运行目录，保留 IPC 38838 字节、typed pads 19872 字节、175 个 pad、engineering_verified=false 与 revision_authority=unknown。私有原文不进入 GitHub。",
+    "保留既有 A/B 命名节点首次打开、版本管理独立复开和正文差异事实，未把当前活动 PCB 回执冒充 A_FIRST、A_REOPEN、B_FIRST 或 B_REOPEN 原件。"
+  ],
+  "problems": [
+    "当前 PCB 回执来自活动工程页上下文，没有可信的命名保存节点字段，不能绑定到 A 或 B 的某一次首次打开或独立复开。",
+    "四个节点槽位仍缺各自的原生 EPRO2、同期 ENET、IPC-D-356A 和 typed pads 原件。现有单份 main 工件不能复制成四槽证据，也不能据此运行通过 --native-saved-node-control 的新工程内容对照。",
+    "工程与节点的共同修订权威仍为 unknown，回执 engineering_verified 仍为 false。网页读取、字节哈希和 pad 计数均不构成工程签核。"
+  ],
+  "solutions": [
+    "用本地接收页承接回执并只保存可复查的摘要，绕开浏览器焦点导致的空剪贴板问题，同时保留原始 IPC 与 typed pads 在 D 盘私有目录供后续按需复算。",
+    "把当前回执作为活动 PCB 的独立候选证据，继续维持四槽门禁的 fail-closed 约束，不用公开基线或当前 main 工件填充命名节点槽位。",
+    "保持本报告为 blocked，并把下一步收敛到可导出的同一工程节点上下文中分别取得四套原生工件和独立修订见证。"
+  ],
+  "validation": [
+    "私有回执摘要显示 extension_version=0.26.0、project_id=9543b820d6c24aa6b4a2cf02492e9b06、pcb_id=dd88ba56c6a8406e84b9fe4562b25cde、ipc_sha256=7479e9717d713fe3e79fb672bc64fcd91d51cfef0300c06bbe9247f835a29d40、typed_pads_sha256=0117f51c2b35f431c4af478b93d01b3f6dbff04d29da64ac91a6c10b5763c2cc。",
+    "当前回执的 IPC 前后字节状态为 same-bytes，pad count 为 175，位置单位为 mil。",
+    "对现有原生保存节点门禁运行 python -m unittest tests.test_epro2_source -v，67 项测试全部通过，耗时 17.610 秒。",
+    "运行 python scripts/stage_feedback.py check，结构检查通过，共 572 份阶段记录；该检查不证明网页工程签核或论文效果。"
+  ],
+  "remaining_limits": [
+    "A_FIRST、A_REOPEN、B_FIRST、B_REOPEN 四套原生 EPRO2、ENET、IPC 和 typed pads 仍未取得，因此 A1.2 内容对照和 M4.1 N1 退出条件未满足。",
+    "当前回执只覆盖活动 PCB 上下文，未证明命名节点保存修订、完整 EPRJ3 sibling source 或跨文件共同修订。",
+    "没有测量删掉 99% 代码、速度提高 1000 倍或全功能等价。该目标仍需独立输入、端到端基准和完整回归证据。"
+  ],
+  "research_basis": [
+    "本节点落实论文根与证据分层的工程边界，把身份、原始工件、读取回执和验证状态分别记录。在线 IPC/typed 回执是接入候选数据，不是论文效果或制造签核。",
+    "未知修订权威、未采集四槽原件和工程验证状态继续保留，不用模型置信度、哈希相等或单次网页读取替代独立修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "scripts/epro2_source.py",
+    "scripts/ipc_pad_capture.py",
+    "scripts/stage_feedback.py",
+    "docs/progress/2026-12-30-M4.1-N1-ONLINE-NAMED-NODES.json",
+    "docs/progress/2026-12-30-M4.1-N1-SAVED-NODE-PCB-EVIDENCE.json",
+    "docs/progress/2026-12-30-M4.1-N1-LIVE-EEXT-026.json",
+    ".runtime/m41-n1-retry-20261230/ipc-capture-summary.json"
+  ],
+  "next_goals": [
+    "在同一测试工程的可编辑或明确可导出的命名节点上下文中，按 A_FIRST、A_REOPEN、B_FIRST、B_REOPEN 顺序取得四套完整原生 EPRO2、同期 ENET、IPC-D-356A 和 typed pads 原件。",
+    "为每套原件绑定节点 UUID、工程/页/PCB UUID、文件大小与 SHA-256，再运行 --native-saved-node-control --pcb-evidence。",
+    "若四槽仍无法形成，继续发布新的 blocked 重试记录并保留真实阻塞，不修改历史阶段状态。"
+  ]
+}
