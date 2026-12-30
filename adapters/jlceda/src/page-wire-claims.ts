@@ -10,8 +10,11 @@ function claim(a:SourceAtom){
 
 // NET is a literal page-local ATTR declaration. Visibility only describes its text.
 export function observePageWireClaims(...args:Parameters<typeof observeEnetPages>){
-  const census=observeEnetPages(...args);
-  const bindings=new Map(args[0].bindings.filter(b=>b.doc_type==='SCH_PAGE').map(b=>[b.uuid,b]));
+  return pageWireClaims(args[0],observeEnetPages(...args));
+}
+
+export function pageWireClaims(project:Parameters<typeof observeEnetPages>[0],census:ReturnType<typeof observeEnetPages>){
+  const bindings=new Map(project.bindings.filter(b=>b.doc_type==='SCH_PAGE').map(b=>[b.uuid,b]));
   const byName=new Map<string,string[]>(),declared=new Map<string,Set<string>>();
   for(const pin of census.pins){
     if(!pin.net.trim())continue;

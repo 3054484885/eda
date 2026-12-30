@@ -14,7 +14,7 @@ LIMENGPC 或其他代理只查桌面实例与器件库差异时，在 GitHub 的
 2. 在测试原理图运行「核对当前工程与图页」及[归档与原理图网表摘要](../../adapters/jlceda/eext-online-probe/README.md#联合核对工程归档与原理图网表)。切到同一工程的对应 PCB，运行[IPC 与焊盘核对](../../adapters/jlceda/eext-online-probe/README.md#核对-ipc-d-356a-与-pcb-焊盘)。原文如需用于 CLI 复算，只保留在该机器的 D 盘。公开记录只列状态、错误、计数和摘要。
 3. 完全退出原浏览器会话，在新会话打开同一工程与图页，重复采样。分别记录两次运行和各入口的结果。仅刷新标签页时记为刷新；版本控制只读节点中的观察另列，保存修订仍需独立核验。
 
-核对 IPC 导出与当前 PCB 焊盘时，只需当前候选包和获准的测试 PCB。只查公开结果可打开[焊盘定位回放](../progress/2026-12-28-M4.1-N1-IPC-LOCATOR-REPLAY.md)。复算已有私有采样时，按[最小文件清单](../../adapters/jlceda/eext-online-probe/README.md#按需复取与公开样板回放)从同一提交在 D 盘取 5 份脚本。完成后可移除这 5 份临时副本及它们产生的空缓存目录。保留当前使用的一份扩展及需审计的原始回执，旧包按提交取回。
+核对 IPC 导出与当前 PCB 焊盘时，只需当前候选包和获准的测试 PCB。只查公开结果可打开[焊盘定位回放](../progress/2026-12-28-M4.1-N1-IPC-LOCATOR-REPLAY.md)。复算已有私有采样时，按[最小文件清单](../../adapters/jlceda/eext-online-probe/README.md#按需复取与公开样板回放)从同一提交在 D 盘取所需脚本。`--input` 需要 5 份，`--ipc`、`--scoped-run` 和 `--archive` 各需要 7 份。完成后可移除专用临时副本及其空缓存目录。保留当前使用的一份扩展及需审计的原始回执，旧包按提交取回。
 
 同时核对选区和来源行时，使用当前扩展和[单文件核对器](../../distributions/eda-online-check.mjs)。按[采样和模块联合核对](../../adapters/jlceda/eext-online-probe/README.md#用同一份属性采样追踪模块引脚)从本机四份原件直接读取，不生成拼接副本。没有原件时在 GitHub 搜索 `M4.1-N2-CAPTURE-MODULE`。
 

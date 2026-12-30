@@ -21,9 +21,9 @@ import {observeSourceCoverage} from './source-coverage.js';
 import {observeLayouts,observeLayoutChannels} from './source-layouts.js';
 import {bindSourceTree} from './source-tree-bindings.js';
 import {compileObservedPageClosure} from './source-closure-input.js';
-import {observeEnetPages} from './enet-page-census.js';
-import {observePageWireClaims,compareUnnamedWires} from './page-wire-claims.js';
-import {pageSymbolKinds,labelContacts} from './source-labels.js';
+import {observeEnetPages,observePageSelection} from './enet-page-census.js';
+import {pageWireClaims,compareUnnamedWires} from './page-wire-claims.js';
+import {pageSymbolKinds,labelContacts,unmappedPinLocations} from './source-labels.js';
 import {observeFootprintClaims,observeBoundaryClaims,observeSelectedClaims} from './source-footprint-claims.js';
 import {validateE5JobRunnerReceipt,validateE5HostReceiptAgainstJob,E5_JOB_RUNNER_SHA256} from './owned-e5-job-launcher.js';
 import {ENGINE_SHA256} from './owned-host-probe.cjs';
@@ -570,12 +570,15 @@ export async function observeNativeE5WireTrace(requestedRun:string,compareCanvas
         requireThat(ids.size===raw.summary.pins&&[...byPin.keys()].every(id=>ids.has(id)),'canvas export census mismatch');
         if(compareCanvas==='claims'||compareCanvas==='labels'){
           const source_tree=bindSourceTree(project,tree,context);
-          const report=observePageWireClaims(project,enet,projectId,binding.uuid);
+          const {census,projection}=observePageSelection(project,enet,projectId,binding.uuid);
+          const report=pageWireClaims(project,census);
           const adjusted=runEndpoints(kernel.path,relative.request);
           const relativePins=compare(relative,adjusted);
           if(compareCanvas==='labels'){
+            const labels=labelContacts(pageSymbolKinds(project),report,trace.pins,relativePins.pins);
+            const candidates=unmappedPinLocations(census,projection,report.pages.find(p=>p.uuid===binding.uuid)!,trace.pins);
             return {...report,kind:'native-e5-label-contacts',source_tree,scope:'all-page-symbols-active-page-geometry',
-              ...labelContacts(pageSymbolKinds(project),report,trace.pins,relativePins.pins),
+              ...labels,unmapped_pin_location_candidates:candidates,
               unresolved_export_pins:trace.unresolved_export_pins,unresolved,sources,
               producer_authenticated:false,atomic_snapshot:false,selected_interpretation:null,
               kernel:{sha256:hash(kernel.bytes),direct:digests,relative:adjusted.digests}};

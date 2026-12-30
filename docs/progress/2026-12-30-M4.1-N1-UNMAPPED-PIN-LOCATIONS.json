@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-UNMAPPED-PIN-LOCATIONS",
+  "title": "封存来源未映射引脚的独立定位候选与严格回读对照",
+  "date": "2026-12-30",
+  "status": "in_progress",
+  "scope": "M4.1 N1/A1.4，基线 84b3c13bd8c5e06f7e911e2e2e8f71e952e49388。复用 RA6E2 固定 PCB2 所属 P1 的原始 EPRJ3、封存 ENET 和端点回放。OpenBattery 为独立真实对照。没有新增宿主运行。",
+  "work_completed": [
+    "在现有 native-e5-coverage-cli --label-contacts 中增加 unmapped_pin_location_candidates。复用全页 ENET 普查、活动页直接符号与 C++ 端点接触。结果带源图元、原始 Device、模板 PIN、原样脚号与脚名、NET 属性、LINE 端点与 ENET 指针。",
+    "定位固定 P1 C1.1 的 GND 线组和 C1.2 的 +5V 线组，保留可复算的原始 locator。C1.1 正是 U1/H2 选区触及的 83 个外部端点中仍未定位的那一脚。",
+    "QA 子代理用独立几何方法对照两个冻结脚，后以真实封存和合成原件验证接入，并增补精确失败样例。修订异机恢复说明中 5 份和 7 份脚本的适用模式。"
+  ],
+  "problems": [
+    "固定 C1 e2075 的直接 Device 第 2911 行是空字符串。原严格检查因此保留 unknown-source-device 和 enet-device-mismatch，两脚的 ENET source_pin 为 null。归档网页 C1 的器件值或模板相近均不能回填固定原件。",
+    "同名 WIRE、重复 UID、同号变种、多个几何命中、空值和 NC 都可能制造伪关联。首次定向审查复现重号 UID 与重复 ENET 指针在临时映射中静默覆盖。",
+    "本机到 LIMENGPC 的既有 TCP 入口本轮在认证前未连接。只读核对没有发现另一个已授权路径。"
+  ],
+  "solutions": [
+    "要求全页 UID 唯一、所属实例定位一致、直接 Symbol、单个空字符串 Device 声明、匹配 ENET 的完整精确编号和脚名集合。只列当前页唯一真实线段端点，线组须只有一条非空 NET 且逐字等于该脚 ENET。把候选放在独立数组，既有严格引用和分母继续反映原状态。",
+    "对重复组件 UID、重复未解析 ENET 指针和重复直接针脚观察明确拒绝候选。覆盖另一来源页、跨工件、转义指针、编号前导零、异名、重复声明、NC、非端点和多命中等反例。",
+    "复算直接读取两份既有封存目录，输出只经标准输出比对。按需复用文档和当前发布包，保持 LIMENGPC 的在线验收为待实测。"
+  ],
+  "validation": [
+    "RA6E2 P1 原件 SHA-256 ecb4666f49c29286117ddb1d373ccae57e73bc3872a2a91a4a5236a2de0cce05，ENET 为 128243 字节、SHA-256 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。C1 e2075 在第 2905 行，直接 Symbol 第 2908 行、空 Device 第 2911 行、UID gge23 第 2915 行。",
+    "脚 1 为模板 e5 第 186 行，脚名和编号第 187/188 行。端点 (465,705) 在 LINE 903a60db1229943f 第 3299 行，所属 WIRE e2273 第 3298 行，隐藏 NET GND 第 3709 行。ENET 指针 /components/gge23/pinInfoMap/1。",
+    "脚 2 为模板 e9 第 191 行，脚名和编号第 192/193 行。端点 (465,735) 在线段 e260afb88aaff31e 第 3297 行，所属 WIRE e2272 第 3293 行，隐藏 NET +5V 第 3710 行。ENET 指针 /components/gge23/pinInfoMap/2。",
+    "真实标签回放各两次，输出逐字节稳定。RA6E2 产生 2 项候选，648813 字节、SHA-256 1e89595d88d9d8475006b9d0897bb64bba1a423ebaf533712196c4b4247ffff6。OpenBattery 产生 0 项，1076979 字节、SHA-256 f3c9ba984a2ec15188841730f19ebe533f97daa2ad9c84bc12e51451e91bf6fe。从两份结果仅移除新增数组并按原格式重编码，摘要各与历史输出一致。",
+    "RA6E2 --boundary-claims 复算仍得到 32 条边界网、83 个外部端点、1 个严格未定位原理图端点。--wire-trace、--wire-claims、--page-census 的摘要与既存记录一致。两脚仍在 unresolved_export_pins。",
+    "Node 整仓 1833 项全部通过，227.858 秒，日志 SHA-256 d51f078b692306959853a6ec92c4fb82a2b2d9c2e7cbb922ec61215848301793。QA 的三个相关测试文件共 69 项定向通过。Python 整仓共 955 项，952 通过、3 跳过、0 失败，411.822 秒，日志 SHA-256 3e274e4bb61c68ca0d2db40588d168b5e13e2c826674b80ee611ccd492bc0074。",
+    "QA 在 D 盘全新临时目录复验 --input 的 5 件最小脚本，合计 84173 字节。合成正例退出 0，非注释记录漂移退出 3。两个输入字节保持一致，专用临时目录已核实清除。7 件原件模式沿用既有实测。"
+  ],
+  "remaining_limits": [
+    "该输出补充端点回读线索。原始器件 Device、相同保存修订、独立物理引脚映射、导通和完整设计范围仍没有放行证据。A1 继续 blocked。",
+    "尚缺网页同一授权工程两条已有命名节点与四路回执、同期 ENET/IPC 原件和独立修订见证。未执行 LIMENGPC 在线部署。沿用 adapters、core、scripts 的生产源码物理行统计口径，本轮净增 61 行，累计 45272 行，交接基线 44377 行。99% 删码未达，1000 倍提速和全功能等价未验证。",
+    "未生成原件副本。本轮只留两份测试日志在 D 盘忽略目录。此前自动清理审批拒绝的 PCB2 隔离运行目录仍有 148231171 字节的项目副本及缓存。"
+  ],
+  "research_basis": [
+    "E06 来源证据实验。基于 DocEDA 的结构与拓扑分层要求，分别保留原始声明、图元坐标、ENET 指针和几何接触。没有运行模型或对工程正确性做统计推断。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/eda/native-e5-endpoint-readback-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/source-labels.ts",
+    "adapters/jlceda/test/source-unmapped-pin-locations.test.mjs",
+    "docs/progress/2026-12-28-M4.1-N1-LABEL-CONTACT.json",
+    "docs/progress/2026-12-30-M4.1-N1-BROWSER-FOOTPRINT-GEOMETRY.json",
+    ".runtime/e5-owned-lineage-d2368d65fb6c/coordinator-result.json",
+    ".runtime/m41-a1-20261226/openbattery-e5/coordinator-result.json",
+    ".runtime/tmp/m41-boundary-pin-locations-node.log",
+    ".runtime/tmp/m41-boundary-pin-locations-python.log"
+  ],
+  "next_goals": [
+    "沿 A1 计划取得桌面固定源缺失属性的独立权威证据及网页真实项目的命名节点和四路重开原件。继续在进度记录中分列来源定位、工程准入和异机运行结果。"
+  ]
+}

@@ -1,4 +1,6 @@
+import {isDeepStrictEqual} from 'node:util';
 import type {ScopedBoundProject} from './source-context.js';
+import type {observePageSelection} from './enet-page-census.js';
 import {componentClaim} from './source-correspondence.js';
 import {validatedWirePins, type TracePin, type observePageWireClaims} from './page-wire-claims.js';
 
@@ -49,10 +51,63 @@ export function pageSymbolKinds(project:ScopedBoundProject){
 
 type Pages=ReturnType<typeof pageSymbolKinds>;
 type Component=Pages[number]['components'][number];
+type PageSelection=ReturnType<typeof observePageSelection>;
+type WirePage=ReturnType<typeof observePageWireClaims>['pages'][number];
 const compare=(a:unknown,b:unknown)=>!text(a)||!text(b)?'unknown':a===b?'equal':'different';
 function comparisons(c:Component,value:unknown){
   return {global:compare(c.global.value,value),name:compare(c.name.value,value),
     device_global:compare(c.device_global?.value,value),device_name:compare(c.device_name?.value,value)};
+}
+
+/** Direct source and wire locators can support a candidate while Device identity stays unresolved. */
+export function unmappedPinLocations(census:PageSelection['census'],projection:PageSelection['projection'],
+  wirePage:WirePage,directPins:TracePin[]) {
+  const {source,export_source}=projection;
+  if(census.active_page!==wirePage.uuid||source.page_uuid!==wirePage.uuid||source.board_uuid!==wirePage.board||
+     source.path!==wirePage.path||source.sha256!==wirePage.sha256||export_source.sha256!==census.export_source.sha256)
+    throw Error('Unmapped pin page or export mismatch');
+  const owners=new Map(census.components.map(c=>[c.uid,c]));
+  const unresolved=census.pins.filter(p=>p.state==='unresolved'&&p.source===null);
+  const pending=new Map(unresolved.map(p=>[p.pointer,p]));
+  const pins=new Map(directPins.map(p=>[p.id,p]));
+  const wires=new Map(wirePage.wires.map(w=>[w.id,w]));
+  if(pins.size!==directPins.length)throw Error('Duplicate direct pin location');
+  if(owners.size!==census.components.length||pending.size!==unresolved.length)return [];
+
+  return projection.components.flatMap(c=>{
+    const uid=c.unique_id.value,designator=c.designator.value;
+    const owner=uid?owners.get(uid):undefined;
+    if(c.unique_id.state!=='explicit'||c.designator.state!=='explicit'||c.symbol.state!=='explicit'||
+       c.device.state!=='empty-reported'||c.device.claims.length!==1||c.device.claims[0]!.value!==''||
+       !c.source_part||!c.enet_component||owner?.state!=='unresolved'||owner.candidates.length!==1||
+       owner.name_conflicts.length||owner.footprint_conflict||!isDeepStrictEqual(owner.candidates[0]!.source,c.source)||
+       c.identity_issues.length!==2||!c.identity_issues.includes('unknown-source-device')||
+       !c.identity_issues.includes('enet-device-mismatch')||!c.pins.length||c.pins.length!==owner.pin_count||
+       new Set(c.pins.map(p=>p.number.value)).size!==c.pins.length) return [];
+
+    const sourcePins=c.pins.map(p=>({p,enet:p.enet_pin,entry:p.enet_pin?pending.get(p.enet_pin.pointer):undefined}));
+    if(sourcePins.some(({p,enet,entry})=>p.state!=='unmapped-identity'||p.number.state!=='explicit'||
+      p.name.state!=='explicit'||!enet||enet.sha256!==export_source.sha256||entry?.uid!==uid||
+      enet.number!==p.number.value||enet.name!==p.name.value||entry.number!==enet.number||
+      entry.name!==enet.name||entry.net!==enet.net||p.source.document_uuid!==c.symbol.value))return [];
+
+    return sourcePins.flatMap(({p,enet})=>{
+      const pin=pins.get(JSON.stringify([c.source.atom_id,p.source.atom_id]));
+      if(!pin||pin.exported||pin.state!=='single-wire-candidate'||pin.contacts.length!==1||
+         pin.issues.length||pin.nc_contact_observation!=='no-declaration'||p.pin_type.value==='NC'||
+         pin.no_connect.instance_claims.length||pin.no_connect.template_claims.length||
+         !isDeepStrictEqual(pin.component_source,c.source)||!isDeepStrictEqual(pin.pin_source,p.source)||
+         !isDeepStrictEqual(pin.number,p.number))return [];
+      const hit=pin.contacts[0]!,wire=wires.get(hit.group),endpoint=hit.hits[0];
+      if(!wire||wire.state!=='named'||wire.claims.length!==1||!text(wire.name)||wire.name.trim().toUpperCase()==='N/C'||
+         wire.name!==enet!.net||hit.hits.length!==1||endpoint?.kind!=='endpoint'||
+         wire.claims[0]!.parent!==wire.id||wire.claims[0]!.value!==wire.name||
+         hit.source.atom_id!==wire.id||hit.source.line!==wire.line||
+         !wire.lines.some(l=>l.id===endpoint.geometry_id&&l.line===endpoint.source.line))return [];
+      return [{uid,designator,component_source:c.source,symbol_pin:p.source,pin_number:p.number,pin_name:p.name,
+        source_device:c.device,identity_issues:c.identity_issues,enet,wire:{source:hit.source,claim:wire.claims[0]},endpoint}];
+    });
+  });
 }
 
 // Join on source locators and geometric incidences only. Same text on two WIREs gives no shared evidence.
