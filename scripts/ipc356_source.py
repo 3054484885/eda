@@ -6,8 +6,12 @@ import re
 MAX_IPC_BYTES = 512 * 1024
 MAX_IPC_LINES = 16_384
 MAX_IPC_COLUMNS = 80
+MAX_BOARD_EDGE_OBSERVATIONS = 12
 LOCATION_OPERATIONS = {b'317', b'327', b'367'}
 UNITS = re.compile(rb'P +UNITS +CUST +([01]) *')
+BOARD_EDGE = b'389' + b'BOARD_EDGE'.ljust(19)
+APERTURE = re.compile(rb'X[0-9]{1,6}(?:Y[0-9]{1,6})?')
+EDGE_POINT = re.compile(rb'(?:X([+-]?[0-9]{1,6}))?(?:Y([+-]?[0-9]{1,6}))?')
 
 
 def _coordinate(field, axis, line):
@@ -32,6 +36,59 @@ def _location(row, operation, line):
     }
 
 
+def _edge_vertices(tokens):
+    if not tokens or not APERTURE.fullmatch(tokens[0]):
+        return []
+    vertices = []
+    x = y = None
+    for token in tokens[1:]:
+        point = EDGE_POINT.fullmatch(token)
+        if point is None or (not vertices and None in point.groups()):
+            return []
+        if point[1] is not None:
+            x = int(point[1])
+        if point[2] is not None:
+            y = int(point[2])
+        vertices.append((x, y))
+    return vertices
+
+
+def _board_edges(lines, unsupported):
+    # PCB outlines are separate from electrical test-point coverage.
+    edges = []
+    count = 0
+    for record in unsupported:
+        first = record['line'] - 1
+        if not lines[first].startswith(BOARD_EDGE):
+            continue
+        last = first
+        tokens = lines[first][len(BOARD_EDGE):].split()
+        while last + 1 < len(lines) and lines[last + 1].startswith(b'089'):
+            last += 1
+            continuation = lines[last][3:]
+            if not continuation.startswith(b' ') or not continuation.strip():
+                tokens.clear()
+                break
+            tokens.extend(continuation.split())
+        vertices = _edge_vertices(tokens)
+        if len(vertices) < 4 or vertices[0] != vertices[-1] or len(set(vertices[:-1])) != len(vertices) - 1:
+            continue
+        doubled_area = sum(xa * yb - xb * ya for (xa, ya), (xb, yb) in zip(vertices, vertices[1:]))
+        if doubled_area == 0:
+            continue
+        count += 1
+        if len(edges) == MAX_BOARD_EDGE_OBSERVATIONS:
+            continue
+        xs, ys = zip(*vertices)
+        relative = ''.join(f'{x - xs[0]},{y - ys[0]}\n' for x, y in vertices).encode('ascii')
+        edges.append({
+            'first_line': first + 1, 'last_line': last + 1, 'vertices': len(vertices) - 1,
+            'bounds': dict(min_x=min(xs), max_x=max(xs), min_y=min(ys), max_y=max(ys)),
+            'relative_vertices_sha256': hashlib.sha256(relative).hexdigest(),
+        })
+    return edges, count
+
+
 def parse_ipc356(raw: bytes) -> dict:
     """Return raw declarations and coverage for one bounded IPC-D-356A file."""
     if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_IPC_BYTES:
@@ -47,7 +104,9 @@ def parse_ipc356(raw: bytes) -> dict:
     units, terminator = None, None
     has_net_aliases = has_non_primary_images = False
     image_count = 0
-    for line, row in enumerate(data.split(b'\n'), 1):
+    outline_scope_unsupported = False
+    lines = data.split(b'\n')
+    for line, row in enumerate(lines, 1):
         # Comments and parameter values can be UTF-8. Operational columns
         # always use printable ASCII so offsets are unambiguous.
         text = row.decode('utf-8')
@@ -69,9 +128,12 @@ def parse_ipc356(raw: bytes) -> dict:
                 if units is not None or matched is None:
                     raise ValueError(f'IPC-D-356A unsupported or repeated units at line {line}')
                 units = int(matched[1])
+            elif name == b'VER':
+                outline_scope_unsupported |= len(fields) < 3 or fields[2].rstrip(b' ') != b'IPC-D-356A'
             elif name.startswith(b'NNAME'):
                 has_net_aliases = True
             elif name == b'IMAGE':
+                outline_scope_unsupported |= bool(records or unsupported)
                 image_count += 1
                 has_non_primary_images |= len(fields) < 3 or fields[2].rstrip(b' ') != b'PRIMARY'
             elif name == b'FORM' and (len(fields) < 3 or fields[2].rstrip(b' ') != b'FIXED'):
@@ -91,11 +153,15 @@ def parse_ipc356(raw: bytes) -> dict:
         if operation in LOCATION_OPERATIONS:
             records.append(_location(row, operation, line))
         else:
+            outline_scope_unsupported |= operation == b'309'
             unsupported.append({'line': line, 'operation': operation.decode('ascii')})
     if units is None:
         raise ValueError('IPC-D-356A missing units')
     if terminator is None:
         raise ValueError('IPC-D-356A missing terminator')
+    board_edges, edge_count = [], 0
+    if not outline_scope_unsupported and not has_non_primary_images and image_count <= 1:
+        board_edges, edge_count = _board_edges(lines, unsupported)
     return {
         'units': units, 'records': records, 'unsupported_records': unsupported,
         'body_sha256': body.hexdigest(), 'has_net_aliases': has_net_aliases,
@@ -104,5 +170,8 @@ def parse_ipc356(raw: bytes) -> dict:
             'location_records': len(records), 'unsupported_records': len(unsupported),
             'terminator_line': terminator, 'has_non_primary_images': has_non_primary_images,
             'has_multiple_images': image_count > 1,
+            **({'board_edge_observations': board_edges,
+                'board_edge_units': 'tenth-mil' if units == 0 else 'micrometre'} if board_edges else {}),
+            **({'board_edge_observation_count': edge_count} if edge_count > len(board_edges) else {}),
         },
     }

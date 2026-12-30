@@ -17,6 +17,9 @@ def ipc(*rows, units=b'P  UNITS CUST 0', eol=b'\n'):
     return eol.join((units, *rows, b'999', b''))
 
 
+BOARD_EDGE_HEAD = b'389BOARD_EDGE         X100Y100 '
+
+
 class Ipc356Tests(unittest.TestCase):
     def test_fixed_point_operations_keep_original_identifiers_and_coordinates(self):
         declared = parse_ipc356(ipc(
@@ -67,6 +70,84 @@ class Ipc356Tests(unittest.TestCase):
         self.assertEqual(declared['unsupported_records'], [
             {'line': 5, 'operation': '307'}, {'line': 6, 'operation': '027'}, {'line': 7, 'operation': '089'},
         ])
+
+    def test_board_edge_observation_reconstructs_modal_points_without_changing_ipc_coverage(self):
+        expected_digest = hashlib.sha256(b'0,0\n30,0\n30,50\n0,50\n0,0\n').hexdigest()
+        for rows, bbox in (
+            ((BOARD_EDGE_HEAD + b'X-10Y-20 X20  Y30', b'089 X-10  Y-20'),
+             dict(min_x=-10, max_x=20, min_y=-20, max_y=30)),
+            ((BOARD_EDGE_HEAD + b'X40Y50 X70Y50 X70Y100 X40Y100 X40Y50',),
+             dict(min_x=40, max_x=70, min_y=50, max_y=100)),
+        ):
+            with self.subTest(records=len(rows)):
+                declared = parse_ipc356(ipc(point(), *rows, eol=b'\r\n'))
+                self.assertEqual(declared['coverage'], {
+                    'state': 'partial', 'location_records': 1, 'unsupported_records': len(rows),
+                    'terminator_line': 3 + len(rows), 'has_non_primary_images': False, 'has_multiple_images': False,
+                    'board_edge_units': 'tenth-mil',
+                    'board_edge_observations': [{
+                        'first_line': 3, 'last_line': 2 + len(rows), 'vertices': 4, 'bounds': bbox,
+                        'relative_vertices_sha256': expected_digest,
+                    }],
+                })
+                self.assertEqual(declared['unsupported_records'], [
+                    {'line': 3 + i, 'operation': row[:3].decode('ascii')} for i, row in enumerate(rows)
+                ])
+                self.assertEqual(declared['records'], parse_ipc356(ipc(point()))['records'])
+
+    def test_board_edge_observation_identifies_metric_units(self):
+        row = BOARD_EDGE_HEAD + b'X0Y0 X30Y0 Y50 X0 Y0'
+        report = parse_ipc356(ipc(row, units=b'P UNITS CUST 1'))
+        self.assertEqual(report['coverage']['board_edge_units'], 'micrometre')
+        self.assertEqual(report['coverage']['board_edge_observations'][0]['vertices'], 4)
+
+    def test_board_edge_invalid_or_unscoped_sequences_remain_uninterpreted(self):
+        start = BOARD_EDGE_HEAD + b'X0Y0 X30Y0 X30Y50'
+        close = b'089 X0  Y0'
+        for name, rows in (
+            ('orphan continuation', (close,)),
+            ('comment interrupts a continuation', (start, b'C separator', close)),
+            ('blank line interrupts a continuation', (start, b'', close)),
+            ('outline stays open', (start, b'089 X0 Y1')),
+            ('malformed coordinate', (start, b'089 Z0 Y0')),
+            ('first boundary vertex requires both axes', (BOARD_EDGE_HEAD + b'X0 X30Y0 X30Y50', close)),
+            ('negative aperture', (start.replace(b'X100Y100', b'X-1Y100'), close)),
+            ('closed with only two vertices', (BOARD_EDGE_HEAD + b'X0Y0 X30Y0 X0Y0',)),
+            ('closed collinear contour', (BOARD_EDGE_HEAD + b'X0Y0 X30Y0 X60Y0 X0Y0',)),
+            ('closed symmetric crossing with zero signed area',
+             (BOARD_EDGE_HEAD + b'X0Y0 X30Y50 X0Y50 X30Y0 X0Y0',)),
+            ('non-primary image', (b'P IMAGE PANEL', start, close)),
+            ('late primary image', (start, close, b'P IMAGE PRIMARY')),
+            ('image stepping', (start, close, b'309')),
+            ('declared different version', (b'P VER IPC-D-356B', start, close)),
+            ('missing explicit version value', (b'P VER', start, close)),
+            ('multiple images', (b'P IMAGE PRIMARY', start, close, b'P IMAGE PRIMARY')),
+        ):
+            with self.subTest(name=name):
+                declared = parse_ipc356(ipc(point(), *rows))
+                self.assertNotIn('board_edge_observations', declared['coverage'])
+                self.assertEqual(declared['coverage']['state'], 'partial')
+                self.assertEqual(declared['coverage']['location_records'], 1)
+
+    def test_board_edge_observation_detail_is_bounded_without_losing_total(self):
+        edges = [BOARD_EDGE_HEAD + f'X{x}Y0 X{x+10}Y0 X{x+10}Y10 X{x}Y10 X{x}Y0'.encode('ascii')
+                 for x in range(0, 260, 20)]
+        for total in (12, 13):
+            with self.subTest(total=total):
+                declared = parse_ipc356(ipc(point(), *edges[:total]))
+                coverage = declared['coverage']
+                self.assertEqual((coverage['state'], coverage['location_records'], coverage['unsupported_records']),
+                                 ('partial', 1, total))
+                self.assertEqual(declared['unsupported_records'], [
+                    {'line': line, 'operation': '389'} for line in range(3, 3 + total)
+                ])
+                self.assertEqual([(edge['first_line'], edge['last_line'], edge['bounds']['min_x'])
+                                  for edge in coverage['board_edge_observations']],
+                                 [(i + 3, i + 3, 20 * i) for i in range(12)])
+                if total == 12:
+                    self.assertNotIn('board_edge_observation_count', coverage)
+                else:
+                    self.assertEqual(coverage['board_edge_observation_count'], 13)
 
     def test_rejects_malformed_units_and_termination(self):
         for raw, reason in (

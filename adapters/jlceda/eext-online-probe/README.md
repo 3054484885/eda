@@ -114,6 +114,7 @@ python scripts/ipc_pad_capture.py --input D:/private/ipc-pad-capture.json
 
 - 退出 0 的 `candidate-checked` 表示本次诊断通过。退出 3 查看 `blockers`。退出 1 表示输入或支持范围校验失败。输出包括输入摘要和计数。`comparison.address_samples` 分列两侧缺项和重复键，各取最先遇到的 12 个键，每键最多 12 个定位。`occurrences` 是该键的总记录数。`pad_rows` 为 `pads_json` 数组序号，`ipc_lines` 为第一份 IPC 的原文行号，两者均从 1 开始。具名冲突样本则同时给出两侧位置。输出只包含位置和计数，定位原值仍需本机原文。
 - IPC 文本按固定列读取 CUST 0/1 的 317/327/367 坐标记录。比较两次非注释记录，换行或注释变化仍单列字节差异。拼板或多图像记录阻断单板推断，其他未解析的记录单列在 `ipc_coverage`。
+- 对单图像的 IPC-D-356A，`ipc_coverage.board_edge_observations` 另列可解释的闭合 `BOARD_EDGE` 段。`389` 起始行的首组字段是绘制尺寸，其后是实际首点。紧邻 `089` 续行可省略未变的一轴。每段保留首末原文行、顶点数和原始 IPC 单位的中心线边界。`board_edge_units` 区分十分之一 mil 和微米。带提笔、步进、多图像的记录保留在原覆盖范围。闭合段要求不同的顶点与非零有向面积，自交和制造有效性仍需验证。最多返回前 12 段明细，存在更多段时另报 `board_edge_observation_count`。相对顶点摘要按首点作原点、原序逐点编码为 ASCII `x,y` 与结尾 LF，包含闭合点。同一轮廓换起点或遍历方向可能改变摘要。电气覆盖计数和阻断状态按原规则报告。 [公开 IPC 格式指南](https://web.pa.msu.edu/hep/atlas/l1calo/hub/hardware/components/circuit_board/ipc_356a_net_list.pdf#page=12)
 - 按大小写敏感的「位号、焊盘号」逐对核对。仅单边存在、重复编号、具名网冲突分别报告；未知、空值与 IPC `N/C` 保留未解析。过孔及不带完整位号和焊盘号的记录不参加器件配对。位号别名需要另有来源证据。`ipc_net_aliases_declared=true` 表示第一份 IPC 有网名别名声明，本轮所有配对网名保留未解析。
 - 坐标使用画布 mil 值，在至少三个不共线的唯一配对上检查四种轴符号和统一平移，每轴容许一个 IPC 量化单位。只有唯一拟合才给相对坐标候选。报告保留 `physical_mapping=not-verified`、`common_revision=unknown`、`design_wide_coverage=unverified`。正式物理脚焊盘确认仍需独立封装和保存修订证据。
 - `comparison.repeat_positions` 对重复地址单独试算。先由唯一地址固定方向与公共平移区间，再对两侧各两个实体的组分别试正序和交叉配对。只有每组均有唯一候选，且所有组与标定仍共享一个非空平移区间时，才在至多 12 组样本中给出 `pad_row` 和首份 IPC 的 `ipc_line`。不支持的重复组大小、量化歧义、坐标冲突、非主图像、多图像或双读正文变化会阻止输出配对。重复地址仍会阻断正式对照。候选只用于定位几何实体。
