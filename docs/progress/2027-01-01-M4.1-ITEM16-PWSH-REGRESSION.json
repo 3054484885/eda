@@ -10,16 +10,19 @@
                            "仅为当前测试进程将 D:/Tools/PowerShell/7.4.22 加入 PATH；恢复后定向测试 6 passed / 0 failed / 0 skipped，退出码 0；无需修改源码或测试断言。",
                            "npm 全量 1873 passed / 0 failed / 0 skipped，退出码 0，包含 TypeScript 构建。",
                            "启动 Python 全量，但运行随后被中断；按后续明确指令不重跑整套测试，保留现有证据并据实标记 blocked。",
-                           "将任务原始日志逐文件校验 SHA-256 后归档到 .runtime/evidence/m41-item16-a4ef22b-20270101；原始日志属于未公开本地证据，不随 Git 发布。"
+                           "将任务原始日志逐文件校验 SHA-256 后归档到 .runtime/evidence/m41-item16-a4ef22b-20270101；原始日志属于未公开本地证据，不随 Git 发布。",
+                           "统一 Item 16 规范入口为 M4.1-ITEM16-PWSH-REGRESSION，保留完整 blocked 证据；删除并发产生的 M4.1-N1-ITEM-16-PWSH-REGRESSION-GATE 重复 JSON/Markdown，避免将离线测试环境恢复混同 N1 准入。"
                        ],
     "problems":  [
                      "父进程 PATH 未包含 pwsh，而 e5-writer-launcher.test.mjs 通过 spawnSync 使用可执行名 pwsh；既有 D: PowerShell 本体存在，属于进程依赖发现问题。",
-                     "Python 日志无 Ran/OK/FAILED 最终汇总，python-status.txt 未生成，原测试进程已退出；不能从部分日志推导全量总数、最终失败数或最终退出码。"
+                     "Python 日志无 Ran/OK/FAILED 最终汇总，python-status.txt 未生成，原测试进程已退出；不能从部分日志推导全量总数、最终失败数或最终退出码。",
+                     "并发报告曾将部分 Python 通过数量写为 741；该报告未绑定保留日志，且与最终保留日志的 761 个通过终止行不一致。"
                  ],
     "solutions":  [
                       "单变量恢复：同一无 profile PowerShell 进程先 dot-source scripts/project-env.ps1，再设置 $env:PATH = \u0027D:\\Tools\\PowerShell\\7.4.22;\u0027 + $env:PATH；全局 PATH 未修改。",
                       "使用既有真实测试断言完成恢复前后对照，未安装工具、未跳过断言、未修改业务或测试代码。",
-                      "将 Python 结果区分为部分观察和未知最终结果：日志中 761 个通过终止行、2 个 skipped 终止行、0 个显式 FAIL/ERROR 终止行；全量通过/失败/跳过与总数仍未知，不宣称全量通过。"
+                      "将 Python 结果区分为部分观察和未知最终结果：日志中 761 个通过终止行、2 个 skipped 终止行、0 个显式 FAIL/ERROR 终止行；全量通过/失败/跳过与总数仍未知，不宣称全量通过。",
+                      "重新只读统计保留 Python 日志，按终止行而非测试名开头计数，得到 761 个通过终止行、2 个 skip 终止行、0 个显式失败终止行；删除较早重复摘要，原提交历史及原始证据保留。"
                   ],
     "next_goals":  [
                        "由协调者重新授权一次完整 Python 全量运行并保留最终退出码和 unittest 汇总，满足后另立后续记录关闭 Item 16 回归证据 blocker；本报告保持 blocked。",
@@ -32,7 +35,8 @@
                        "node --test --test-concurrency=1 adapters/jlceda/test/e5-writer-launcher.test.mjs：恢复前退出码 1，0/6 通过；恢复后退出码 0，6/6 通过。",
                        "npm.cmd --prefix adapters/jlceda test：总计 1873，1873 passed / 0 failed / 0 skipped，退出码 0。",
                        "python -m unittest discover -s tests -v：被中断，无最终汇总、无最终退出码；部分日志观察为 761 个通过终止行、2 个跳过终止行、0 个显式失败终止行，不能当作完整测试结果。",
-                       "公开交付仅为本 JSON 与工具生成 Markdown；目标 render、stage_feedback check、git diff --check 和远端发布核验的实际输出另存本地 publication 日志并在交付回执报告。"
+                       "公开交付仅为本 JSON 与工具生成 Markdown；目标 render、stage_feedback check、git diff --check 和远端发布核验的实际输出另存本地 publication 日志并在交付回执报告。",
+                       "本次报告归并未重跑测试；通过终止行同时统计行尾 ... ok 和独立 ok 行，以覆盖 PowerShell 日志换行及夹具输出情况；精确正则与结果保存在本地 count-review.json，计数不等价于完整测试结论。"
                    ],
     "remaining_limits":  [
                              "Item 16 尚未满足完整 Python 回归门，故状态 blocked；npm 与定向通过仅证明这次离线环境恢复。",
@@ -63,6 +67,8 @@
                           ".runtime/evidence/m41-item16-a4ef22b-20270101/recovered-status.txt",
                           ".runtime/evidence/m41-item16-a4ef22b-20270101/environment.json",
                           ".runtime/evidence/m41-item16-a4ef22b-20270101/commands.txt",
-                          ".runtime/evidence/m41-item16-a4ef22b-20270101/result-summary.json"
+                          ".runtime/evidence/m41-item16-a4ef22b-20270101/result-summary.json",
+                          ".runtime/evidence/m41-item16-a4ef22b-20270101/count-review.json",
+                          ".runtime/evidence/m41-item16-a4ef22b-20270101/publication.log"
                       ]
 }
