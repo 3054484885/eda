@@ -18,7 +18,9 @@
                   ],
     "validation":  [
                        "使用 Get-Command、VersionInfo、Win32_Process、Orca host list 和 CUA getState 核对安装与宿主。读取官方导出接口正文 https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfilebyprojectuuid.html。",
-                       "在合成输入上使用 cProfile 运行现有 main 入口并成功退出。约 102 毫秒中原件读取 32 次累计约 54 毫秒，临时合成输入随测试上下文清理。该进程内测量与上轮独立进程基线不可直接比较。"
+                       "在合成输入上使用 cProfile 运行现有 main 入口并成功退出。约 102 毫秒中原件读取 32 次累计约 54 毫秒，临时合成输入随测试上下文清理。该进程内测量与上轮独立进程基线不可直接比较。",
+                       "协调侧 item 5 小样本试验中，gpt-5.2、gpt-5.4、gpt-5.6-sol 均返回 modelUnavailable，失败终端已关闭。gpt-6.1-sol low 成功，runtime admitted 确认实际模型，总派发周期约 25.3 秒，包含多余网页搜索。Haiku 配置返回结果，总周期约 31.1 秒，缺 runtime.model，输出有额外字段和代码围栏，随后报告 HTTP 502 重试并已请求释放。费用未知。这些周期为派发总耗时，样本仅支持把已核实的 gpt-6.1-sol low 用于简单、可复核的辅助核对，主采证和集成继续使用 gpt-6.2-sol。",
+                       "本机复查设置 EASYEDA_NO_AUTOSTART=1 后运行 easyeda health。退出码 0，daemon v1.18.0 在线，windows 为空且 connector 检查失败。CUA 仍报浏览器宿主不可用及原生管道 os error 2。"
                    ],
     "remaining_limits":  [
                              "A_FIRST、A_REOPEN、B_FIRST、B_REOPEN 各自原生 EPRO2、同期 ENET、IPC-D-356A、typed-pad JSON 和独立同修订见证仍缺。",
