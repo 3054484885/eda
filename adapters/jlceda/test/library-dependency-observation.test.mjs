@@ -39,7 +39,7 @@ const completeCoverage = overrides => ({
 });
 
 test('resolves one exact target candidate and preserves source/target locators', () => {
-  const result = compileLibraryDependencyObservation(base({target_candidates: [candidate()]}));
+  const result = compileLibraryDependencyObservation(base({coverage: completeCoverage(), target_candidates: [candidate()]}));
   assert.equal(result.observation_state, 'observed');
   assert.equal(result.resolution.state, 'resolved');
   assert.equal(result.resolution.target.target_identity.id, 'sym-1');
@@ -74,13 +74,31 @@ test('does not resolve an exact candidate from failed, unknown or truncated inve
   }
 });
 
+test('keeps matching candidates unknown unless inventory enumeration is complete', () => {
+  for (const coverage of [
+    {...completeCoverage(), enumeration_status: 'partial', complete: false},
+    {...completeCoverage(), enumeration_status: 'complete', complete: false},
+  ]) {
+    const row = candidate();
+    const result = compileLibraryDependencyObservation(base({coverage, target_candidates: [row]}));
+    assert.equal(result.resolution.state, 'unknown');
+    assert.equal(result.resolution.target, null);
+    assert.deepEqual(result.resolution.candidates, [row]);
+    assert.deepEqual(result.resolution.evidence, row.evidence);
+    assert.equal(result.coverage.absent_authorized, false);
+    assert.equal(result.verification.state, 'candidate-unreviewed');
+    assert.equal(result.verification.equivalence, 'not-verified');
+    assert.equal(result.verification.engineering_verified, false);
+  }
+});
+
 test('a document candidate must locate the same document ID and type', () => {
   for (const kind of ['DEVICE', 'SYMBOL', 'FOOTPRINT']) {
     const documentId = `document-${kind}`;
     const documentLocator = {document_id: documentId, document_type: kind};
     const input = base({
       dependency_kind: kind, raw_reference: documentId,
-      coverage: {...base().coverage, supported_dependency_kinds: [kind]},
+      coverage: completeCoverage({supported_dependency_kinds: [kind]}),
     });
     const resolve = target_locator => compileLibraryDependencyObservation({
       ...input,
@@ -119,7 +137,7 @@ test('a mapped subobject may retain a locator for its enclosing document', () =>
   });
   const result = compileLibraryDependencyObservation(base({
     dependency_kind: 'PIN', raw_reference: pin.source_reference, reference_mode: 'source_id_mapping',
-    coverage: {...base().coverage, supported_dependency_kinds: ['PIN']},
+    coverage: completeCoverage({supported_dependency_kinds: ['PIN']}),
     target_candidates: [pin],
   }));
   assert.equal(result.resolution.state, 'resolved');

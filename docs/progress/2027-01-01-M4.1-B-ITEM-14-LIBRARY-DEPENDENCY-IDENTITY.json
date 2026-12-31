@@ -1,0 +1,50 @@
+﻿{
+  "schema_version": 1,
+  "phase_id": "M4.1-B-ITEM-14-LIBRARY-DEPENDENCY-IDENTITY",
+  "title": "M4.1-B Item 14 library dependency per-row identity and fail-closed coverage audit",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "Implement and audit the pure JLCEda library dependency observation compiler for per-row identity, source and target snapshot binding, inventory coverage, conservative resolution states, and explicit candidate-only verification semantics.",
+  "work_completed": [
+    "Changed matching-candidate resolution to require enumeration_status=complete, complete=true, parser_status=success, and truncated=false.",
+    "Preserved matching candidate identity, target locator, and evidence while returning unknown for partial, failed, unknown, malformed, or truncated coverage.",
+    "Added regression coverage for partial enumeration and complete enumeration with complete=false, including fixed candidate-unreviewed, not-verified, and engineering_verified=false output.",
+    "Reviewed missing and invalid identity, snapshot/revision/root digest conflicts, kind and locator conflicts, ambiguity, complete-inventory absence, source_id_mapping misses, and distinct null/empty/missing/malformed references."
+  ],
+  "problems": [
+    "The prior implementation admitted partial enumeration as sufficient to resolve a matching candidate.",
+    "Existing positive tests used partial default coverage and therefore needed explicit complete inventory coverage to reflect the contract."
+  ],
+  "solutions": [
+    "Applied the smallest fail-closed source change by replacing the partial-or-complete enumeration check with strict complete-only and complete=true checks.",
+    "Updated only the affected positive fixtures and added focused regression assertions without changing the observation schema or verification claims."
+  ],
+  "next_goals": [
+    "Continue the next M4.1-B identity and publication audit item with the same candidate-only and fail-closed evidence boundary.",
+    "Retain this stage as source and test evidence; engineering verification and EDA host validation remain separate requirements."
+  ],
+  "validation": [
+    "npm --prefix adapters/jlceda run build passed under scripts/project-env.ps1.",
+    "node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs passed: 19 tests, 0 failures.",
+    "python -m unittest discover -s tests -v passed: 1011 tests, 0 failures, 3 skipped.",
+    "The focused output asserts candidate-unreviewed, not-verified, engineering_verified=false, null target on unresolved coverage, and preserved candidate evidence."
+  ],
+  "remaining_limits": [
+    "This compiler produces candidate observations only; it does not establish human review, equivalence, engineering verification, DRC, or EDA host authority.",
+    "The test suite uses controlled fixtures and does not validate a real EDA host or real engineering project.",
+    "Remote publication and branch state are validated separately after commit and push."
+  ],
+  "research_basis": [
+    "M4.1-B Item 14 input and output contract supplied for this audit.",
+    "Local contract-first and project evidence-boundary guidance."
+  ],
+  "architecture_refs": [
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs"
+  ]
+}

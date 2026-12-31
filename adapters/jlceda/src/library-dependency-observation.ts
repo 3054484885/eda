@@ -257,7 +257,7 @@ export function compileLibraryDependencyObservation(
         state = 'unknown';
         reason = 'A complete target document locator was not supplied.';
       } else if (coverage.parser_status !== 'success' || coverage.truncated !== false ||
-          (coverage.enumeration_status !== 'complete' && coverage.enumeration_status !== 'partial')) {
+          coverage.enumeration_status !== 'complete' || coverage.complete !== true) {
         state = 'unknown';
         reason = 'A matching row was observed without successful, untruncated target inventory coverage.';
       } else {
