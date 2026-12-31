@@ -319,3 +319,34 @@ test('rejects missing provenance identities rather than fabricating locators', (
   assert.throws(() => compileLibraryDependencyObservation(base({source_locator: {...locator, source_sha256: ''}})));
   assert.throws(() => compileLibraryDependencyObservation(base({owner: {id: '', kind: 'device'}})));
 });
+
+test('rejects unsupported input discriminators before compiling a v1 observation', () => {
+  for (const [field, values] of [
+    ['schema_version', [2, 0, '1', null, true, {}, []]],
+    ['kind', ['other-input', 'jlceda-library-dependency-observation', '', null, 1, {}, []]],
+  ]) {
+    for (const value of values) {
+      for (const target_candidates of [[], [candidate()]]) {
+        const input = base({coverage: completeCoverage(), target_candidates, [field]: value});
+        const before = structuredClone(input);
+        assert.throws(() => compileLibraryDependencyObservation(input),
+          /Unsupported dependency observation input schema version or kind/,
+          `${field}: ${JSON.stringify(value)}, candidates: ${target_candidates.length}`);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
+test('accepts v1 input discriminators and legacy omissions independently', () => {
+  for (const omitted of [[], ['schema_version'], ['kind'], ['schema_version', 'kind']]) {
+    const input = base({coverage: completeCoverage(), target_candidates: [candidate()]});
+    for (const field of omitted) delete input[field];
+    const result = compileLibraryDependencyObservation(input);
+    assert.equal(result.schema_version, 1);
+    assert.equal(result.kind, 'jlceda-library-dependency-observation');
+    assert.equal(result.resolution.state, 'resolved');
+    assert.equal(result.verification.state, 'candidate-unreviewed');
+    assert.equal(result.verification.engineering_verified, false);
+  }
+});

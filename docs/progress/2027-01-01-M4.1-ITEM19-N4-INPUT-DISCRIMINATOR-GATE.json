@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM19-N4-INPUT-DISCRIMINATOR-GATE",
+  "title": "Item 19：N4 离线依赖观察输入版本与类型门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅完成 N4 离线 compileLibraryDependencyObservation 输入判别门禁；基线 19dcb694e303a12b9a4b551998d4697b94d4950b，分支 agent/m4.1-strict-identity-20261222，派发 task_e1023e014f3c。completed 仅表示本软件子节点完成，不代表 N4/M4.1 或来源与迁移准入完成。",
+  "work_completed": [
+    "只读核对 HEAD、当前规划及 Item 13/14/16/17/18，确认已有 MODEL3D sidecar、partial coverage 拒绝、合同对齐、pwsh 恢复和 inventory_id 门禁；未重复这些实现。",
+    "在既有 coverage 合同明确：显式 schema_version 必须严格等于数字 1，显式 kind 必须等于 jlceda-library-dependency-observation-input；各自省略仍兼容 v1。",
+    "先添加运行时反例并观察失败，再以四行入口检查拒绝错误判别值，避免其被静默解释并重标记为 v1 输出。",
+    "新增两个测试：28 组无效判别值与空清单/单候选组合均须抛错且不改输入，四组正常 v1/字段省略调用保持 resolved 和候选验证状态。"
+  ],
+  "problems": [
+    "基线接口虽在 TypeScript 类型声明 v1 和输入 kind，但运行时没有校验；红测中 schema_version=2、候选数 0 未抛错，可被当前逻辑处理为 v1 absent 观察。",
+    "Item 16 的完整 Python 回归仍无最终结果，N1/A1.4 来源 locator、全工程覆盖和独立修订权威仍有 blocker。"
+  ],
+  "solutions": [
+    "沿用现有输入类型和合同，以 Object.hasOwn 区分字段省略与显式非法值；不新增 schema、依赖或迁移流程。",
+    "在身份解析及任何观察记录输出之前拒绝未知版本或错误 kind；保留既有合法输入的解析顺序、候选、证据和 candidate-unreviewed/engineering_verified=false 语义。",
+    "严格采用定向验证；按派发限制未重跑完整 Python，不以本项测试结果补写 Item 16 历史结论。"
+  ],
+  "next_goals": [
+    "由协调者继续选择独立的未完成离线合同节点；N1-N3 blocker 关闭前不读取真实目标库或解锁迁移。",
+    "完整 Python 回归仍需另立授权执行并保留最终退出码及汇总，Item 16 保持 blocked。"
+  ],
+  "validation": [
+    "所有构建、测试及 Python 工具均在同一无 profile PowerShell 进程先加载 scripts/project-env.ps1；未修改任何 PATH，D: 可用空间检查约 41.9 GiB。",
+    "红测：npm.cmd --prefix adapters/jlceda run build 成功；node --test --test-concurrency=1 --test-name-pattern='input discriminators' adapters/jlceda/test/library-dependency-observation.test.mjs，1 passed / 1 failed，退出码 1；Missing expected exception: schema_version: 2, candidates: 0。",
+    "绿测：npm.cmd --prefix adapters/jlceda run build，退出码 0；node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs，51 passed / 0 failed / 0 skipped，退出码 0。",
+    "本记录由 scripts/stage_feedback.py render 生成 Markdown；使用起始基线 19dcb694e303a12b9a4b551998d4697b94d4950b 进行 stage_feedback check，并在提交后复核 base..HEAD 实际范围；门禁输出、diff 检查及 push/ls-remote 回执保存在本地 publication.log，最终 SHA 由 worker_done 回执报告。"
+  ],
+  "remaining_limits": [
+    "此门禁仅拒绝不支持的输入判别，不是完整 JSON Schema 校验；省略判别字段是既有兼容行为，不证明未来版本可兼容。",
+    "仅合成离线夹具与 AI 自检，执行代理派发配置 gpt-6.1-sol / high；无独立人工工程验证，无真实目标库清单或修订权威认证。",
+    "没有运行完整 npm/Python 回归，没有访问 limengpc、浏览器、EDA 宿主或真实目标库，没有更改全局 PATH、HOME 或配置。",
+    "N4、M4.1-B、A1/N1-N3、save_authorized、DRC、宿主保存重开和工程适用均未因本项通过；Item 13 的 MODEL3D unsupported 与 revision_authority unknown、Item 16 blocked 保持。",
+    "公开范围仅为节点源码、定向测试、合同和本项唯一 JSON/Markdown；原始红绿日志留在 D: 私有 runtime，未发布到 GitHub，未声称 CI 通过。"
+  ],
+  "research_basis": [
+    "contract-first 使用 D:/eda agent/.agents/skills/contract-first/SKILL.md；先改现有版本化合同再加测试与入口校验，接口为共同构建的 TypeScript 类型。",
+    "repo-scan、diagnosing-bugs、karpathy-guidelines、delivery-gate 的 C: 预装 SKILL.md 只读使用；repo-scan 仅为安装指引，本项未安装扫描器，改用 Git/rg 盘点，未声称运行外部扫描器。",
+    "diagnosing-bugs 以实际红测验证入口缺校验、默认值覆盖、旧构建三项排查方向；原始输入和刚完成构建排除后两项，最小入口修复与相关回归支持根因。",
+    "karpathy-guidelines 限定四行实现和已有测试接缝；delivery-gate 使用 D: 空间、红绿日志、反馈检查及范围/发布核验，不安装全局 hook，不写 C: 记忆或缓存；本项为工程合同修订，无论文算法、准确率或认证主张。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-B-MODEL3D-ASSET-BINDING-OFFLINE.json",
+    "docs/progress/2027-01-01-M4.1-B-ITEM-14-LIBRARY-DEPENDENCY-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-B-N4-DEPENDENCY-COVERAGE-CONTRACT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM18-N4-INVENTORY-IDENTITY-GATE.json",
+    ".runtime/evidence/m41-item19-input-discriminator-20270101/build-red.log",
+    ".runtime/evidence/m41-item19-input-discriminator-20270101/red.log",
+    ".runtime/evidence/m41-item19-input-discriminator-20270101/build-green.log",
+    ".runtime/evidence/m41-item19-input-discriminator-20270101/green.log",
+    ".runtime/evidence/m41-item19-input-discriminator-20270101/publication.log"
+  ]
+}
