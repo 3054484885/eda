@@ -179,6 +179,44 @@ test('rejects identity accessors without invoking getters', () => {
   assert.equal(calls, 0);
 });
 
+test('rejects inherited identity properties without invoking getters', () => {
+  for (const [label, value] of [
+    ['source_snapshot', base().source_snapshot],
+    ['owner', base().owner],
+    ['raw_reference', 'sym-1'],
+    ['source_locator', locator],
+    ['target_namespace', targetNamespace],
+  ]) {
+    const calls = {value: 0};
+    const prototype = {};
+    Object.defineProperty(prototype, label, {
+      enumerable: true,
+      configurable: true,
+      get() { calls.value++; return value; },
+    });
+    const input = base();
+    delete input[label];
+    Object.setPrototypeOf(input, prototype);
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      /Dependency observation input must be JSON-serializable/, label);
+    assert.equal(calls.value, 0, label);
+  }
+
+  for (const [label, value] of [
+    ['source_snapshot', base().source_snapshot],
+    ['owner', base().owner],
+    ['raw_reference', 'sym-1'],
+    ['source_locator', locator],
+    ['target_namespace', targetNamespace],
+  ]) {
+    const input = base();
+    delete input[label];
+    Object.setPrototypeOf(input, {[label]: value});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      /Dependency observation input must be JSON-serializable/, `${label} data`);
+  }
+});
+
 for (const [shape, makeArray] of [
   ['all-hole', () => Array(1)], ['leading', () => [, 'sym-1']],
   ['middle', () => ['first', , 'last']], ['trailing', () => ['sym-1', ,]],

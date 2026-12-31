@@ -205,8 +205,14 @@ export function compileLibraryDependencyObservation(
   if (isObject(input)) {
     for (const key of ['source_snapshot', 'owner', 'raw_reference', 'source_locator', 'target_namespace']) {
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
-      if (descriptor !== undefined && !('value' in descriptor)) rejectNonJsonSerializable();
-      if (descriptor !== undefined) assertNoIdentityAccessors(descriptor.value);
+      if (descriptor === undefined) {
+        for (let prototype = Object.getPrototypeOf(input); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
+          if (Object.getOwnPropertyDescriptor(prototype, key) !== undefined) rejectNonJsonSerializable();
+        }
+      } else {
+        if (!('value' in descriptor)) rejectNonJsonSerializable();
+        assertNoIdentityAccessors(descriptor.value);
+      }
     }
   }
   if (!isObject(input) || !isObject(input.source_snapshot) || !isObject(input.owner) ||
