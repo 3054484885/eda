@@ -11,18 +11,21 @@
 - Recorded the official JLC factory-visit page dated 2026-12-09 as evidence for a CLI system, AI/Agent invocation, API ordering, and stated complexity boundaries.
 - Recorded the Xinhua Economic Information report dated 2026-12-28 as evidence for CLI, extension APIs, MCP, structured results, and a review loop covering netlists, object counts, and rendered screenshots.
 - Recorded the supplied WeChat URL and its current fetch failure as an unavailable source observation rather than an inferred claim.
+- Added task-supplied WeChat metadata for capture date 2026-12-31 and the reported V2/MCP/HTTP workflow, browser systemApi=false, and port range, pending direct retrieval.
 
 ## 遇到的问题
 
 - The supplied WeChat URL https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q was not reachable during the current fetch attempt, so its contents are not treated as verified.
 - Official media descriptions do not establish this machine's host identity, local installation version, authenticated session, project binding, or successful native execution.
 - No source in this record independently proves complete M4.1 engineering acceptance or repository-wide coverage.
+- The WeChat page remained unreachable on 2026-12-31, so title, publication date, workflow fields, and port range are not independently re-read from the page.
 
 ## 解决方式与结果
 
 - Use the two reachable official sources as provenance for capability descriptions only, with URL and publication date retained in the evidence text.
 - Keep host, local runtime, authentication, project, revision, and native readback claims outside the set of facts attributed to media sources.
 - Persist the unavailable WeChat fetch as a bounded negative observation so later work can retry without upgrading absence to evidence.
+- Keep the WeChat workflow fields marked unverified and scoped to a published workflow pattern, without treating them as proof of this repository host, browser, runtime, authentication, or native acceptance.
 
 ## 验证记录
 
@@ -30,6 +33,7 @@
 - Reachable source facts are limited to the supplied official JLC page and Xinhua Economic Information report, with dates stated as 2026-12-09 and 2026-12-28.
 - The WeChat URL fetch failure and the host/local acceptance boundary are explicitly recorded.
 - Temporary copies of .agents/team.json and docs/eda/development-readiness-20261208.md were present for stage_feedback checking and are excluded from the commit.
+- Capture date 2026-12-31, original URL, supplied workflow fields, applicability boundary, and unverified status are present in the rendered record.
 
 ## 未覆盖范围与限制
 
@@ -44,6 +48,7 @@
 - Official JLC factory-visit page: https://www.jlc.com/portal/factoryVisitDetails/65544, publication date 2026-12-09. It describes the CLI system, AI/Agent invocation, API ordering, and complexity boundaries.
 - Xinhua Economic Information: https://www.jjckb.cn/20261228/46f268b9f00b444885f41781a4a59232/c.html, publication date 2026-12-28. It describes CLI, extension APIs, MCP, structured results, and review of netlists, object counts, and rendered screenshots.
 - Supplied WeChat URL: https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q. Current fetch attempt was unreachable, so no content claim is derived from it.
+- WeChat metadata supplied for this record: capture date 2026-12-31; reported V2/MCP/HTTP, browser systemApi=false, and port-range fields remain unverified because direct fetch failed.
 
 ## 架构关联
 
