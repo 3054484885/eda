@@ -1072,3 +1072,22 @@ for (const property of ['data', 'getter']) {
     }
   });
 }
+
+for (const property of ['data', 'getter']) {
+  test(`rejects non-enumerable source locator binding ${property}`, () => {
+    const input = base();
+    assert.deepEqual(compileLibraryDependencyObservation(input).source_locator, input.source_locator);
+    for (const field of ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path']) {
+      const source_locator = {...input.source_locator};
+      const value = source_locator[field];
+      let reads = 0;
+      const descriptor = property === 'data' ? {value} : {
+        get() { reads++; return value; },
+      };
+      Object.defineProperty(source_locator, field, {...descriptor, enumerable: false});
+      assert.throws(() => compileLibraryDependencyObservation({...input, source_locator}),
+        {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'}, field);
+      assert.equal(reads, 0);
+    }
+  });
+}

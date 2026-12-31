@@ -237,6 +237,10 @@ export function compileLibraryDependencyObservation(
     const descriptor = Object.getOwnPropertyDescriptor(input.source_snapshot, field);
     if (descriptor?.enumerable === false) rejectNonJsonSerializable();
   }
+  for (const field of ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path']) {
+    const descriptor = Object.getOwnPropertyDescriptor(input.source_locator, field);
+    if (descriptor?.enumerable === false) rejectNonJsonSerializable();
+  }
   if (!nonEmptyString(input.owner.id) || !nonEmptyString(input.owner.kind) ||
       !nonEmptyString(input.source_snapshot.namespace_id) || !nonEmptyString(input.source_snapshot.snapshot_id) ||
       !nonEmptyString(input.source_snapshot.revision) || !nonEmptyString(input.source_snapshot.root_sha256) ||

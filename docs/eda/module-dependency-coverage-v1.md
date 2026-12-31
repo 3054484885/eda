@@ -79,3 +79,5 @@ JavaScript 内存调用中，每个候选 `evidence` 数组从索引 0 到 lengt
 - [目标库与依赖闭包 v1](module-library-closure-v1.md)：compiler 当前候选门禁、witness 范围和未解决能力。
 
 JavaScript 内存输入中，`source_snapshot` 的 `namespace_id`、`snapshot_id`、`revision` 和 `root_sha256` 必须可枚举。不可枚举的自身属性在取值前抛出既有 JSON 可序列化输入错误。合法 JSON 输入继续沿用 v1 身份编码；缺失字段沿用来源身份校验。
+
+JavaScript 内存输入中，`source_locator` 的 `source_path`、`source_sha256`、`document_id`、`document_type` 和 `field_path` 必须可枚举。不可枚举的自身属性在取值前抛出既有 JSON 可序列化输入错误。合法 JSON 定位器沿用 v1 身份编码，缺失字段沿用来源身份校验。
