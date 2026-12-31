@@ -1,13 +1,1 @@
-{
-  "stage": "M4.1",
-  "node": "N2",
-  "item": 6,
-  "change": "Tests synchronized with official extension menu key sch",
-  "root_cause": "Tests still indexed manifest.headerMenus.schematic after commit 1a4d591 switched the official key to sch",
-  "red": "TypeError reading menu index 0",
-  "green_targeted_exit": 0,
-  "full_npm_exit": 1,
-  "full_npm_blocker": "pre-existing e5-writer-launcher assert.ifError failure",
-  "review": "Independent normalized diff review confirmed 17 menu-key edits, UTF-8 and assertion strength",
-  "scope": "N2 remains blocked, candidate-null, emitted-only. Online browser and limengpc were not validated."
-}
+{"schema_version":1,"phase_id":"M4.1-N2-EEXT-ONLINE-PROBE-MENUKEY-20261231","title":"M4.1 N2 eext-online-probe sch menu key regression","date":"2026-12-31","status":"blocked","scope":"Item 6. Test fixture sync only. N2 remains blocked candidate-null emitted-only.","work_completed":["Fixed 17 stale schematic menu references including localCheck ternary to official sch key.","Reviewer normalized blob 111f69fb8c0df5c1e64db629b115ae5d1adcdbf8 confirmed UTF-8 and assertion preservation.","Claude request failed after HTTP 502 and Codex mini was unavailable. Final review used gpt-6.2-sol."],"problems":["Targeted npm tests exit 0. Full npm exits 1 at e5-writer-launcher assert.ifError. Root cause remains unconfirmed.","Initial stage check with positional argument exited 2. Correct invocation is check without report argument."],"solutions":["Test-only sch synchronization and complete schema report."],"validation":["Targeted node test exit 0.","npm full exit 1.","Python unittest was run, exit code pending log confirmation.","No online browser or limengpc validation."],"remaining_limits":["N2 blocked candidate-null emitted-only. Authority, coverage, pin-to-pad and prior cleanup refusal remain blockers."],"research_basis":["M4.1 plan and N2 contract"],"architecture_refs":["docs/architecture/m4.1-next-stage-execution-plan.md","docs/development/governance.md"],"evidence_refs":["adapters/jlceda/eext-online-probe/extension.json","adapters/jlceda/test/eext-online-probe.test.mjs"],"next_goals":["Establish e5-writer-launcher same-environment baseline and rerun npm gate."]}
