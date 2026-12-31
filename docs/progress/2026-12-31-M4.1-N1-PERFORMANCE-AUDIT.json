@@ -1,39 +1,40 @@
 ﻿{
     "schema_version":  1,
     "phase_id":  "M4.1-N1-PERFORMANCE-AUDIT-20261231",
-    "title":  "M4.1 N1离线归档与重复摘要性能审计",
+    "title":  "M4.1 N1绂荤嚎褰掓。涓庨噸澶嶆憳瑕佹€ц兘瀹¤",
     "date":  "2026-12-31",
     "status":  "blocked",
-    "scope":  "归档task_2b3bd111b0e/ctx_adcd9cab8404性能审计，限定N1 locator及coverage离线replay。评估_native_archive_design与_full_source_repeat_digest的重复遍历和序列化，不替代来源准入。",
+    "scope":  "褰掓。task_2b3bd111b0e/ctx_adcd9cab8404鎬ц兘瀹¤锛岄檺瀹歂1 locator鍙奵overage绂荤嚎replay銆傝瘎浼癬native_archive_design涓巁full_source_repeat_digest鐨勯噸澶嶉亶鍘嗗拰搴忓垪鍖栵紝涓嶆浛浠ｆ潵婧愬噯鍏ャ€?,
     "work_completed":  [
-                           "在干净checkout与远端5494b44cafd98451d974a17865524fabd340ba6d上归档审计环境，Ryzen 5700G、Windows PowerShell 5.1.26100.9168、Node 24.18.0、Git 2.55.0.windows.3，实际模型gpt-6.2-sol。",
-                           "记录git ls-tree总blob 2068/15318055字节，生产源码297/2893680，测试基准211/2686309，文档证据1485/7971818，分发5/176579，第三方5/958423，其他65/631246，并单列依赖、build、索引、runtime。",
-                           "复用既有16冻结输入五次交替新进程计时。基线6ecd19a8中位2408.082ms，候选1a4d591中位2116.946ms，stdout均28251字节且SHA一致。候选峰值内存和miss成本上升，且计时受并行全测干扰，不能形成性能放行。",
-                           "核对当前epro2_source.py中的_native_archive_design与_full_source_repeat_digest。既有精确行归一化缓存已保留严格解析、DOCHEAD校验、源文件重读、出现顺序、tombstone及缓存原子性，未发现可在当前证据下证明行为等价且收益稳定的更小优化。",
-                           "纳入npm1851通过绑定d59d6c9、Python1010含3skip绑定6d6fc4c，以及宿主2026-12-31T14:47:28Z回执。宿主AI在线上下文入口仍只读，详情再次map TypeError，版本/启用状态未知，五项生命周期和limengpc未验证。"
+                           "鍦ㄥ共鍑€checkout涓庤繙绔?494b44cafd98451d974a17865524fabd340ba6d涓婂綊妗ｅ璁＄幆澧冿紝Ryzen 5700G銆乄indows PowerShell 5.1.26100.9168銆丯ode 24.18.0銆丟it 2.55.0.windows.3锛屽疄闄呮ā鍨媑pt-6.2-sol銆?,
+                           "璁板綍git ls-tree鎬籦lob 2068/15318055瀛楄妭锛岀敓浜ф簮鐮?97/2893680锛屾祴璇曞熀鍑?11/2686309锛屾枃妗ｈ瘉鎹?485/7971818锛屽垎鍙?/176579锛岀涓夋柟5/958423锛屽叾浠?5/631246锛屽苟鍗曞垪渚濊禆銆乥uild銆佺储寮曘€乺untime銆?,
+                           "澶嶇敤鏃㈡湁16鍐荤粨杈撳叆浜旀浜ゆ浛鏂拌繘绋嬭鏃躲€傚熀绾?ecd19a8涓綅2408.082ms锛屽€欓€?a4d591涓綅2116.946ms锛宻tdout鍧?8251瀛楄妭涓擲HA涓€鑷淬€傚€欓€夊嘲鍊煎唴瀛樺拰miss鎴愭湰涓婂崌锛屼笖璁℃椂鍙楀苟琛屽叏娴嬪共鎵帮紝涓嶈兘褰㈡垚鎬ц兘鏀捐銆?,
+                           "鏍稿褰撳墠epro2_source.py涓殑_native_archive_design涓巁full_source_repeat_digest銆傛棦鏈夌簿纭褰掍竴鍖栫紦瀛樺凡淇濈暀涓ユ牸瑙ｆ瀽銆丏OCHEAD鏍￠獙銆佹簮鏂囦欢閲嶈銆佸嚭鐜伴『搴忋€乼ombstone鍙婄紦瀛樺師瀛愭€э紝鏈彂鐜板彲鍦ㄥ綋鍓嶈瘉鎹笅璇佹槑琛屼负绛変环涓旀敹鐩婄ǔ瀹氱殑鏇村皬浼樺寲銆?,
+                           "绾冲叆npm1851閫氳繃缁戝畾d59d6c9銆丳ython1010鍚?skip缁戝畾6d6fc4c锛屼互鍙婂涓?026-12-31T14:47:28Z鍥炴墽銆傚涓籄I鍦ㄧ嚎涓婁笅鏂囧叆鍙ｄ粛鍙锛岃鎯呭啀娆ap TypeError锛岀増鏈?鍚敤鐘舵€佹湭鐭ワ紝浜旈」鐢熷懡鍛ㄦ湡鍜宭imengpc鏈獙璇併€?
                        ],
     "problems":  [
-                     "99%源码缩减、1000倍加速及全项目功能等价均未证实。",
-                     "独立同修订生产者记录、完整项目覆盖、物理pin-to-pad及宿主激活链仍是N1/N2/N3准入依赖。"
+                     "99%婧愮爜缂╁噺銆?000鍊嶅姞閫熷強鍏ㄩ」鐩姛鑳界瓑浠峰潎鏈瘉瀹炪€?,
+                     "鐙珛鍚屼慨璁㈢敓浜ц€呰褰曘€佸畬鏁撮」鐩鐩栥€佺墿鐞唒in-to-pad鍙婂涓绘縺娲婚摼浠嶆槸N1/N2/N3鍑嗗叆渚濊禆銆?
                  ],
     "solutions":  [
-                      "本轮不修改生产源码，保留现有基线与候选测量，避免将受干扰的离线结果写成收益。",
-                      "将性能结果作为N1离线审计归档，保持N2/N3 blocked、candidate-null、emitted-only。"
+                      "鏈疆涓嶄慨鏀圭敓浜ф簮鐮侊紝淇濈暀鐜版湁鍩虹嚎涓庡€欓€夋祴閲忥紝閬垮厤灏嗗彈骞叉壈鐨勭绾跨粨鏋滃啓鎴愭敹鐩娿€?,
+                      "灏嗘€ц兘缁撴灉浣滀负N1绂荤嚎瀹¤褰掓。锛屼繚鎸丯2/N3 blocked銆乧andidate-null銆乪mitted-only銆?
                   ],
     "validation":  [
-                       "五次交替新进程计时：baseline 2575.488/2408.082/2595.263/2408.075/2377.758ms，中位2408.082ms；candidate 2308.386/2095.427/2116.946/2158.127/2103.031ms，中位2116.946ms。",
-                       "两版本stdout均28251字节，SHA-256 325177983e2fe19f3fe9a8b2b12dd5ee1476105f9a5428fceb8093ccca22292f。既有miss-heavy中位161.219/168.692ms，候选更慢。既有tracemalloc峰值baseline 93610127/92694732 bytes，candidate 103901154/103905860 bytes。",
-                       "npm1851/1851 pass、0 fail、0 skip exit0，日志.runtime/m41-20261231-npm-pwsh-r2.log。Python1010含3skip exit0，日志.runtime/m41-20261231-python-fresh.log。",
-                       "stage_feedback render与check须在本报告生成后执行，check无位置参数。"
+                       "浜旀浜ゆ浛鏂拌繘绋嬭鏃讹細baseline 2575.488/2408.082/2595.263/2408.075/2377.758ms锛屼腑浣?408.082ms锛沜andidate 2308.386/2095.427/2116.946/2158.127/2103.031ms锛屼腑浣?116.946ms銆?,
+                       "涓ょ増鏈瑂tdout鍧?8251瀛楄妭锛孲HA-256 325177983e2fe19f3fe9a8b2b12dd5ee1476105f9a5428fceb8093ccca22292f銆傛棦鏈塵iss-heavy涓綅161.219/168.692ms锛屽€欓€夋洿鎱€傛棦鏈塼racemalloc宄板€糱aseline 93610127/92694732 bytes锛宑andidate 103901154/103905860 bytes銆?,
+                       "npm1851/1851 pass銆? fail銆? skip exit0锛屾棩蹇?runtime/m41-20261231-npm-pwsh-r2.log銆侾ython1010鍚?skip exit0锛屾棩蹇?runtime/m41-20261231-python-fresh.log銆?,
+                       "2026-12-31鐩存帴鎵ц python scripts/stage_feedback.py check --base e03fe27830ef3a249326208fed611bdfbbdf1c37 澶辫触锛屾牴鍥犱负缂哄皯 docs/eda/development-readiness-20261208.md锛涘凡妫€鏌ユ湰鍦颁笌杩滅鍒嗘敮鏍戝潎鏈壘鍒拌鏂囦欢锛屾病鏈夊畨鍏ㄧ粫杩囪矾寰勩€?
                    ],
     "remaining_limits":  [
-                             "离线计时不能证明宿主功能、工程验收、来源权威或设计范围覆盖。",
-                             "宿主五项生命周期未执行，0.26.0启用未证实，limengpc未验证。N2/N3保持blocked candidate-null emitted-only。"
+                             "绂荤嚎璁℃椂涓嶈兘璇佹槑瀹夸富鍔熻兘銆佸伐绋嬮獙鏀躲€佹潵婧愭潈濞佹垨璁捐鑼冨洿瑕嗙洊銆?,
+        "stage_feedback check 鏃犳硶澶嶇幇锛屽洜涓哄綋鍓?checkout銆佹湰鍦?杩滅鍒嗘敮鏍戝潎缂哄皯 docs/eda/development-readiness-20261208.md锛涙湭浼€犳垨澶嶅埗鏃犲叧鏂囦欢銆?,
+                             "瀹夸富浜旈」鐢熷懡鍛ㄦ湡鏈墽琛岋紝0.26.0鍚敤鏈瘉瀹烇紝limengpc鏈獙璇併€侼2/N3淇濇寔blocked candidate-null emitted-only銆?
                          ],
     "research_basis":  [
                            "docs/architecture/m4.1-next-stage-execution-plan.md",
-                           "task_2b3bd111b0e/ctx_adcd9cab8404审计回执",
-                           "karpathy-guidelines最小改动与可验证成功标准"
+                           "task_2b3bd111b0e/ctx_adcd9cab8404瀹¤鍥炴墽",
+                           "karpathy-guidelines鏈€灏忔敼鍔ㄤ笌鍙獙璇佹垚鍔熸爣鍑?
                        ],
     "architecture_refs":  [
                               "docs/architecture/m4.1-next-stage-execution-plan.md",
@@ -48,8 +49,8 @@
                           ".runtime/m41-20261231-python-fresh.log"
                       ],
     "next_goals":  [
-                       "获取可独立查询且绑定revision/run/snapshot/project/root_sha256/inventory_sha256及完整artifact coverage的producer record",
-                       "在专用宿主会话完成五项生命周期、启用状态与limengpc验证",
-                       "若取得无干扰基准，再对16冻结输入复测时间、峰值内存、stdout字节和strict/miss-heavy语义"
+                       "鑾峰彇鍙嫭绔嬫煡璇笖缁戝畾revision/run/snapshot/project/root_sha256/inventory_sha256鍙婂畬鏁碼rtifact coverage鐨刾roducer record",
+                       "鍦ㄤ笓鐢ㄥ涓讳細璇濆畬鎴愪簲椤圭敓鍛藉懆鏈熴€佸惎鐢ㄧ姸鎬佷笌limengpc楠岃瘉",
+                       "鑻ュ彇寰楁棤骞叉壈鍩哄噯锛屽啀瀵?6鍐荤粨杈撳叆澶嶆祴鏃堕棿銆佸嘲鍊煎唴瀛樸€乻tdout瀛楄妭鍜宻trict/miss-heavy璇箟"
                    ]
 }
