@@ -1,0 +1,55 @@
+﻿{
+  "schema_version": 1,
+  "phase_id": "M4.1-N2-RA6E2-MINIMUM-EVIDENCE-20261231",
+  "title": "RA6E2 N2 固定多单元回放与六类反例核对",
+  "date": "2026-12-31",
+  "status": "blocked",
+  "scope": "Item 6。冻结现有 RA6E2 U1/H2 五单元、两器件、69 脚单一路径，验证候选状态和失败关闭边界，不进行在线浏览器、limengpc、EDA 写入或工程验收。",
+  "work_completed": [
+    "复用 .runtime/m41-pages-n1.json、.runtime/e5-owned-lineage-d2368d65fb6c、.runtime/real-enet-candidate-persistence/resolve.json 与 .runtime/m41-unit-pins-live 完成 module-reference 回放。",
+    "回放退出码为 0，输出保留项目、页面、PCB、双 ENET 摘要、五个单元、69 脚、内部和边界网络以及阻断相关字段；engineering_verified=false。",
+    "既有适配器反例覆盖 locator 缺失、scope/身份错配、重复 primitive 或逻辑器件、错网、unresolved、空网伪 NC、重复脚和 pin-net 冲突，未改动源代码或已有合同。",
+    "冻结输入文件的字节摘要在回放前后未发生变化。"
+  ],
+  "problems": [
+    "候选仍不能升级为工程可用结果。source locator、design-wide coverage、独立同修订权威和物理 pin-to-pad 仍未闭合。",
+    "npm test 退出码为 1。构建成功，但现有 eext-online-probe 测试有 TypeError 失败，属于当前分支既有回归，未在本任务修源。",
+    "Python unittest discover 退出码为 0。"
+  ],
+  "solutions": [
+    "固定样本继续保持 blocked、candidate=null、scope=emitted-only，保留 unknown 与 conflicts，不把空网解释为 NC。",
+    "保留回放长日志于 D 盘任务运行目录，仅公开阶段摘要与引用，不上传私有工程、回执或缓存。"
+  ],
+  "validation": [
+    "node adapters/jlceda/bench/replay-source-closure.mjs ... --module-reference ... 退出 0。",
+    "npm --prefix adapters/jlceda test 退出 1，TypeScript build 成功，失败集中在现有 eext-online-probe TypeError 测试。",
+    "python -m unittest discover -s tests -v 退出 0。",
+    "适配器已有六类失败关闭反例测试命中 locator、scope、duplicate、wrong-net、unresolved、empty-net/NC 及相关冲突路径。",
+    "未进行在线浏览器、limengpc、目标库、写入、保存回读、DRC 或人工工程签核。"
+  ],
+  "remaining_limits": [
+    "A1/N1 仍 blocked，N2 仅证明固定回放和候选失败关闭行为。",
+    "npm 全套测试仍有既有 TypeError 失败，需另立缺陷任务定位，不在本节点修改源代码。",
+    "远端分支核对为 agent/m4.1-strict-identity-20261222 与本地 HEAD 61b13b89a6c092a02a61d23b05bd5a4a015aa104；本记录尚未提交发布。"
+  ],
+  "research_basis": [
+    "沿用 E06 来源工件、图元、引脚和拓扑分层证据边界，不将固定回放视为工程验证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    ".runtime/m41-pages-n1.json",
+    ".runtime/m41-pages-n2.json",
+    ".runtime/real-enet-candidate-persistence/resolve.json",
+    ".runtime/n2-replay-output.txt",
+    "adapters/jlceda/test/source-closure-topology-adapter.test.mjs",
+    "docs/progress/2026-12-27-M4.1-N2-REPLAY-STORE.json"
+  ],
+  "next_goals": [
+    "另立任务修复并验证 eext-online-probe 现有 TypeError 回归，然后重新运行完整 npm test。",
+    "取得可独立查询且绑定同次运行、修订、项目、快照、清单和 ENET 的生产方权威记录后，再评估 A1/N1 放行。"
+  ]
+}
