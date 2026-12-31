@@ -1361,6 +1361,41 @@ class NativeSavedNodeControlTests(unittest.TestCase):
             digest(document('0123456789ABCDEZ'), cache)
         self.assertEqual(cache['rows'], cached_rows)
 
+    def test_observation_repeat_cache_preserves_order_occurrences_and_exact_payloads(self):
+        head = lambda kind, uuid: (b'{"type":"DOCHEAD"}||' +
+            json.dumps({'docType': kind, 'uuid': uuid, 'client': '0123456789abcdef'}).encode() + b'|\n')
+        rows = (b'{"type":"ROW","id":1}||{"n":0.10,"u":"x","nested":{"v":true}}|\n'
+                b'{"type":"ROW","id":1}|||\n'
+                b'{"type":"ROW","id":2}||{"n":-0.0,"u":"y"}|\n')
+        source = head('PCB', 'p') + rows + head('PCB', 'q') + rows
+        cache = {}
+        fresh = tool._full_source_repeat_digest(source)
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), fresh)
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), fresh)
+        self.assertEqual(len(cache['rows']), 5)
+
+    def test_observation_repeat_cache_late_multidocument_failure_is_atomic(self):
+        good = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
+                b'{"type":"ROW"}||{"v":1}|\n')
+        cache = {}
+        tool._full_source_repeat_digest(good, cache)
+        before = dict(cache['rows'])
+        bad = good + (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"q","client":"0123456789abcdef"}|\n'
+                      b'{"type":"ROW"}||\xef\xbb\xbf{}|\n')
+        with self.assertRaises(Exception):
+            tool._full_source_repeat_digest(bad, cache)
+        self.assertEqual(cache['rows'], before)
+
+    def test_observation_repeat_cache_isolated_between_control_invocations(self):
+        source = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
+                  b'{"type":"ROW"}||{"v":1}|\n')
+        first = {}
+        second = {}
+        self.assertEqual(tool._full_source_repeat_digest(source, first),
+                         tool._full_source_repeat_digest(source, second))
+        self.assertIsNot(first, second)
+        self.assertIsNot(first['rows'], second['rows'])
+
     def test_cli_observation_v1_exposes_normalized_repeat_without_changing_strict_default(self):
         node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
         repack = BrowserSavedNodeControlTests.repack
