@@ -1077,6 +1077,27 @@ class NativeSavedNodeControlTests(unittest.TestCase):
                     self.assertNotIn('enet', sample)
                 self.assertNotIn('private-part', stdout)
 
+    def test_cli_observation_v1_checks_sixteen_inputs_with_repeated_pads(self):
+        evidence = self.write_pcb_evidence(with_repeat=True)
+        code, stdout, stderr = self.run_control_cli(evidence)
+        self.assertEqual(code, 3, stderr)
+        self.assertIn('duplicate_pcb_keys', json.loads(stdout)['captures'][0]['pcb_evidence']['blockers'])
+        command = [sys.executable, str(ROOT/'scripts/epro2_source.py'), '--native-saved-node-control',
+                   *map(str, self.paths), '--pcb-evidence', *map(str, evidence),
+                   '--expected-project', 'project-1', '--expected-page', 'page-1',
+                   '--expected-pcb', 'pcb-1', '--observation-v1']
+        run = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report['revision_authority'], 'unknown')
+        self.assertFalse(report['host_authenticated'])
+        for capture in report['captures']:
+            ipc = capture['pcb_evidence']
+            self.assertEqual(ipc['blockers'], [])
+            self.assertEqual(ipc['comparison']['unique_pairs'], 3)
+            self.assertEqual(ipc['comparison']['matched_entity_pairs'], 5)
+            self.assertEqual(ipc['comparison']['resolved_repeat_pairs'], 2)
+
     def test_cli_keeps_empty_nc_and_repeated_pad_number_as_unverified_observations(self):
         evidence = self.write_pcb_evidence(with_repeat=True)
         for path in self.paths[1::2]:
@@ -1294,6 +1315,47 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertIs(result['node_a']['enet_bytes_equal'], False)
         for capture, raw in zip(result['captures'], (self.enet, changed_enet, self.enet, self.enet), strict=True):
             self.assertEqual(capture['enet'], dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()))
+
+    def test_observation_fingerprint_retains_exact_original_record_history(self):
+        def document(kind, uuid, body, client='0123456789abcdef'):
+            head = json.dumps(dict(docType=kind, uuid=uuid, client=client))
+            return ('{"type":"DOCHEAD"}||' + head + '|\n' + body).encode()
+
+        digest = tool._full_source_repeat_digest
+        old = document('PCB', 'p', '{"type":"LAYER","ticket":1}||{"unknown":0.10000000000000001}|\n')
+        new = document('PCB', 'p', '{"type":"LAYER","ticket":2}||{"unknown":0.2}|\n')
+        font = document('FONT', 'f', '{"type":"META"}||{}|\n')
+        blob = document('BLOB', 'b', '{"type":"META"}||{}|\n')
+        source = old + new + font + blob
+        drift = (blob + old + new + font).replace(b'0123456789abcdef', b'fedcba9876543210')
+        self.assertEqual(digest(source), digest(drift))
+        for change in (
+            new + old + font + blob,
+            source.replace(b'0.10000000000000001', b'0.1'),
+            source.replace(b'0.10000000000000001', b'"0.10000000000000001"'),
+            source.replace(b'0.10000000000000001', b'["number-token","0.10000000000000001"]'),
+            source.replace(b'"ticket":1', b'"ticket":3'),
+            source.replace(b'"unknown"', b'"changed"'),
+            source.replace(b'"uuid": "p"', b'"uuid": "q"'),
+            source.replace(b', "client": "0123456789abcdef"', b''),
+        ):
+            self.assertNotEqual(digest(source), digest(change))
+        with self.assertRaisesRegex(ValueError, 'Invalid DOCHEAD client'):
+            digest(source.replace(b'0123456789abcdef', b'0123456789ABCDEZ'))
+
+    def test_cli_observation_v1_exposes_normalized_repeat_without_changing_strict_default(self):
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        repack = BrowserSavedNodeControlTests.repack
+        self.write_pairs((node_a, repack(node_a), node_b, repack(node_b)))
+        command = [sys.executable, str(ROOT/'scripts/epro2_source.py'), '--native-saved-node-control',
+                   *map(str, self.paths), '--expected-project', 'project-1', '--expected-page', 'page-1',
+                   '--expected-pcb', 'pcb-1', '--observation-v1']
+        run = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual(result['observation_policy'], 'observation-v1')
+        self.assertTrue(result['node_a']['normalized_repeat_equal'])
+        self.assertTrue(result['node_b']['normalized_repeat_equal'])
 
     def test_cli_compares_large_originals_with_repacked_reopens(self):
         node_a, node_b = (self.large_archive(source) for source in (self.node_a, self.node_b))

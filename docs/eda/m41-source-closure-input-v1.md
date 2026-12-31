@@ -332,6 +332,8 @@ if ($LASTEXITCODE) { throw '封存或回读核对失败' }
 
 在 no-profile PowerShell 加载 `scripts/project-env.ps1`。运行 `python scripts/epro2_source.py --native-saved-node-control`，按槽位顺序传入四组 EPRO2、ENET。用 `--pcb-evidence` 传入四组 IPC、typed-pad。传入 `--expected-project`、`--expected-page`、`--expected-pcb` 和可选的 `--native-slot-manifest` 清单路径。
 
+默认按原始归档成员清单严格比较。原生回放可显式选择 `--observation-v1`，增加 `normalized_repeat_equal`。该比较按文档类型和 UUID 排列独立文档，保留同键出现顺序、文档内记录顺序、完整壳与负载、数字值精度，以及墓碑和历史。仅比较副本忽略有效的 16 位小写十六进制 `DOCHEAD.client` 值，保留字段是否存在。其余 ZIP 成员仍要求清单完全相同，原始文件摘要与清单复读继续校验。该选项还允许受支持的二对二重复焊盘组通过唯一几何匹配逐对核对网络。单例数 `unique_pairs` 的含义不变，新字段 `matched_entity_pairs` 记录实际参与网络比较的实体对。歧义、重复图元身份、重复组未知网络、网络冲突和 IPC 正文变化仍按原始诊断阻断。该结果限于观察一致性，独立同修订权威和 N1 验收条件继续单独核验。
+
 清单为最多 16 KiB 的严格 UTF-8 JSON。根对象包含 `schema_version`（整数 1）、`project_id`、`page_id`、`pcb_id` 和 `slots`。三个上下文 ID 须与命令行一致。槽位固定为 `a-first`、`a-reopen`、`b-first`、`b-reopen`。每槽包含 `node_id` 和 `artifacts`。同节点首开与重开 ID 相同，A 与 B 不同。每槽的工件键固定为 `archive`、`enet`、`ipc`、`typed-pads`，对应值为包含正整数字节数 `bytes` 及小写 SHA-256 `sha256` 的对象。CLI 校验显式传入的原件，清单无需包含路径。
 
 核对通过时报告附带清单字节数与摘要。节点 ID 由调用方声明，`revision_authority` 保持 `unknown`。节点归属、跨文件同修订、设计覆盖及工程验收仍需独立证据。

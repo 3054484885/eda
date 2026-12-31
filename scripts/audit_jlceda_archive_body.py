@@ -36,18 +36,19 @@ def _digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _documents(data, *, locations=None):
+def _documents(data, *, locations=None, parse_float=float):
     if not data or len(data) > LIMIT:
         raise ValueError('native input missing or exceeds byte budget')
     if locations is not None and not isinstance(locations, dict):
         raise ValueError('native row location sink must be a dictionary')
     # Reuse the strict decoder within this scan. Each shell and payload is
     # still a complete, independently validated JSON value.
-    decode = json.JSONDecoder(object_pairs_hook=_object, parse_constant=_invalid_constant).decode
+    decode = json.JSONDecoder(object_pairs_hook=_object, parse_constant=_invalid_constant,
+                              parse_float=parse_float).decode
 
     def parse(text):
         if text.startswith('\ufeff'):
-            return _parse_json(text)
+            raise json.JSONDecodeError('Unexpected UTF-8 BOM', text, 0)
         return decode(text)
 
     documents = defaultdict(list)

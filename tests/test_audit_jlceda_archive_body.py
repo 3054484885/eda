@@ -134,6 +134,8 @@ class ArchiveBodyAuditTest(unittest.TestCase):
         for tail, message in invalid:
             with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, message):
                 _documents(prefix + tail)
+        with self.assertRaisesRegex(ValueError, 'Unexpected UTF-8 BOM'):
+            _documents(prefix + invalid[-1][0], parse_float=str)
         last = b'{"type":"WIRE"}||{"x":2}|\r'
         locations = {}
         records = _documents(prefix + last, locations=locations)['SCH_PAGE', 'synthetic-page'][0]

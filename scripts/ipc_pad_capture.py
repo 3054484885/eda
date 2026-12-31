@@ -83,11 +83,12 @@ def _repeat_positions(observed, exported, relative, bounds, scale, unavailable):
     addresses = [key for key in observed.keys() | exported.keys()
                  if max(len(observed.get(key, ())), len(exported.get(key, ()))) > 1]
     result = dict(state='calibration-unavailable', groups=len(addresses), state_counts={}, samples=[])
+    resolved = []
     if unavailable:
         result['state'] = unavailable
-        return result
+        return result, []
     if bounds is None:
-        return result
+        return result, []
     orientation, = relative['matching_orientations']
     sx, sy = orientation['x_sign'], orientation['y_sign']
     common = bounds
@@ -111,6 +112,7 @@ def _repeat_positions(observed, exported, relative, bounds, scale, unavailable):
         if len(matches) == 1:
             order, allowed = matches[0]
             common = tuple((max(lo, low), min(hi, high)) for (lo, hi), (low, high) in zip(common, allowed))
+            resolved.extend((index, pad, row) for (index, pad), row in zip(pads, order))
             sample['pairs'] = [dict(pad_row=index, ipc_line=row['line']) for (index, _), row in zip(pads, order)]
         if len(result['samples']) < MAX_REPORTED_LOCATORS:
             result['samples'].append(sample)
@@ -122,10 +124,10 @@ def _repeat_positions(observed, exported, relative, bounds, scale, unavailable):
         for sample in result['samples']:
             sample.pop('pairs', None)
     result['state_counts'] = dict(counts)
-    return result
+    return result, resolved if result['state'] == 'position-candidates' else []
 
 
-def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
+def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True, observation_v1=False):
     observed, exported = _pad_index(pads), defaultdict(list)
     ignored = 0
     for row in ipc['records']:
@@ -152,19 +154,33 @@ def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
                             'occurrences': len(rows),
                             locator: [position(row) for row in rows[:MAX_REPORTED_LOCATORS]],
                         })
-    pairs, samples = [], []
+    samples = []
     unresolved_reasons, unresolved_samples = Counter(), []
-    for address, observed_rows in observed.items():
-        ipc_rows = exported.get(address, [])
-        if len(observed_rows) != 1 or len(ipc_rows) != 1:
-            continue
-        index, pad = observed_rows[0]
-        ipc_row = ipc_rows[0]
-        counts['unique_pairs'] += 1
-        pairs.append((pad, ipc_row))
+    singleton_pairs = [(rows[0][0], rows[0][1], exported[key][0])
+                       for key, rows in observed.items() if len(rows) == len(exported.get(key, ())) == 1]
+    pairs = [(pad, row) for _, pad, row in singleton_pairs]
+    # Quantized interchange coordinates are tenth-mil (CUST 0) or micrometre (CUST 1).
+    scale = Decimal('10') if ipc['units'] == 0 else Decimal('25.4')
+    relative, bounds = _relative_positions(pairs, scale)
+    repeated, resolved = None, []
+    if counts['duplicate_pcb_keys'] or counts['duplicate_ipc_keys']:
+        unavailable = None
+        if not repeat_body_stable:
+            unavailable = 'ipc-body-changed'
+        elif ipc['coverage']['has_non_primary_images'] or ipc['coverage']['has_multiple_images']:
+            unavailable = 'ipc-image-scope-unsupported'
+        repeated, resolved = _repeat_positions(observed, exported, relative, bounds, scale, unavailable)
+    counts['unique_pairs'] = len(singleton_pairs)
+    checked_pairs = singleton_pairs + (resolved if observation_v1 else [])
+    if observation_v1:
+        counts.update(resolved_repeat_pairs=len(resolved), matched_entity_pairs=len(checked_pairs),
+                      unresolved_repeat_nets=0)
+    for ordinal, (index, pad, ipc_row) in enumerate(checked_pairs):
         pcb_net, ipc_net = pad['net'], ipc_row['net']
         if ipc['has_net_aliases'] or pcb_net in (None, '', 'N/C') or ipc_net in ('', 'N/C'):
             counts['unresolved_nets'] += 1
+            if ordinal >= len(singleton_pairs):
+                counts['unresolved_repeat_nets'] += 1
             reasons = [reason for reason, applies in (
                 ('ipc-alias-table', ipc['has_net_aliases']),
                 ('ipc-empty', ipc_net == ''),
@@ -182,9 +198,6 @@ def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
             counts['conflicting_named_nets'] += 1
             if len(samples) < MAX_REPORTED_LOCATORS:
                 samples.append({'pad_row': index, 'ipc_line': ipc_row['line']})
-    # Quantized interchange coordinates are tenth-mil (CUST 0) or micrometre (CUST 1).
-    scale = Decimal('10') if ipc['units'] == 0 else Decimal('25.4')
-    relative, bounds = _relative_positions(pairs, scale)
     if counts['conflicting_named_nets']:
         named_net_state = 'named-conflict'
     elif not counts['unique_pairs']:
@@ -200,13 +213,10 @@ def compare_ipc_pads(pads, ipc, *, repeat_body_stable=True):
                       'state': named_net_state, 'unresolved_reasons': dict(sorted(unresolved_reasons.items())),
                       'unresolved_samples': unresolved_samples,
                   }}
-    if counts['duplicate_pcb_keys'] or counts['duplicate_ipc_keys']:
-        unavailable = None
-        if not repeat_body_stable:
-            unavailable = 'ipc-body-changed'
-        elif ipc['coverage']['has_non_primary_images'] or ipc['coverage']['has_multiple_images']:
-            unavailable = 'ipc-image-scope-unsupported'
-        comparison['repeat_positions'] = _repeat_positions(observed, exported, relative, bounds, scale, unavailable)
+    if repeated is not None:
+        comparison['repeat_positions'] = repeated
+    if observation_v1:
+        comparison['observation_policy'] = 'observation-v1'
     return comparison
 
 
@@ -214,14 +224,17 @@ def _comparison_blockers(comparison, *exports):
     blockers = [label for key, label in (('has_non_primary_images', 'non-primary-ipc-image'),
                                          ('has_multiple_images', 'multiple-ipc-images'))
                 if any(export['coverage'][key] for export in exports)]
-    blockers.extend(key for key in ('pcb_only_keys', 'ipc_only_keys', 'duplicate_pcb_keys',
-                                    'duplicate_ipc_keys', 'conflicting_named_nets') if comparison[key])
+    duplicate_keys = () if comparison.get('resolved_repeat_pairs') else ('duplicate_pcb_keys', 'duplicate_ipc_keys')
+    blockers.extend(key for key in ('pcb_only_keys', 'ipc_only_keys', *duplicate_keys,
+                                    'conflicting_named_nets') if comparison[key])
+    if comparison.get('unresolved_repeat_nets'):
+        blockers.append('unresolved_repeat_nets')
     if comparison['relative_positions']['state'] != 'relative-position-candidate':
         blockers.append(comparison['relative_positions']['state'])
     return blockers
 
 
-def _compare_ipc_pair(encoded, receipt, pads, byte_state_error):
+def _compare_ipc_pair(encoded, receipt, pads, byte_state_error, *, observation_v1=False):
     a, b = decode_browser_artifact_pair(encoded, receipt, 'ipc_before', 'ipc_after', MAX_IPC_BYTES)
     byte_state = 'same-bytes' if a == b else 'different-bytes'
     if receipt.get('ipc_byte_state') != byte_state:
@@ -229,7 +242,7 @@ def _compare_ipc_pair(encoded, receipt, pads, byte_state_error):
     before = parse_ipc356(a)
     after = before if byte_state == 'same-bytes' else parse_ipc356(b)
     same_body = before['body_sha256'] == after['body_sha256']
-    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body)
+    comparison = compare_ipc_pads(pads, before, repeat_body_stable=same_body, observation_v1=observation_v1)
     blockers = ([] if same_body else ['ipc-noncomment-records-changed']) + _comparison_blockers(comparison, before, after)
     observed = dict(ipc_byte_state=byte_state, ipc_noncomment_body='same' if same_body else 'different',
                     ipc_coverage=before['coverage'], ipc_net_aliases_declared=before['has_net_aliases'])
@@ -360,9 +373,9 @@ def _inspect_native_ipc_pads(ipc_path, pads_path, project, pcb):
     return report
 
 
-def _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed):
+def _native_ipc_pad_report(ipc_raw, pads_raw, ipc, typed, *, observation_v1=False):
     pad_rows, components, _ = typed
-    comparison = compare_ipc_pads([row for row, _ in pad_rows], ipc)
+    comparison = compare_ipc_pads([row for row, _ in pad_rows], ipc, observation_v1=observation_v1)
     for sample in comparison['named_net_evidence']['unresolved_samples']:
         sample['typed_locator'] = pad_rows[sample['pad_row'] - 1][1]
     locations = {index for samples in comparison['address_samples'].values()

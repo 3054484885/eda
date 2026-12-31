@@ -1,60 +1,65 @@
 {
-    "schema_version":  1,
-    "phase_id":  "M4.1-N1-HOST-AVAILABILITY",
-    "title":  "命名节点宿主通路复核",
-    "date":  "2026-12-31",
-    "status":  "blocked",
-    "scope":  "基于 10d6afe 检查真实四槽采证的宿主可达性，并定位离线回放的现有性能约束。",
-    "work_completed":  [
-                           "确认已安装官方桌面程序版本 4.1.117，Windows 进程列表显示三个该程序子进程的 user-data-dir 在 C 盘。",
-                           "核对官方按工程 UUID 导出接口形参为 projectUuid 与 fileType，缺少命名节点参数。Orca 主机列表仅显示 pway 和 Ubuntu (WSL)。",
-                           "本机登录和历史节点导出入口已实测可达；十二份原件、扩展回执范围及回放阻断见命名节点四槽清单记录。"
-                       ],
-    "problems":  [
-                     "CUA 原始回执为 Browsers: Error: The browser access host is unavailable。原生 UI 回执为 Computer Use native pipe is unavailable: failed to connect native pipe，os error 2。",
-                     "先前因桌面缓存位置暂停 CLI 诊断。复核 AGENTS 后确认 D 盘约束适用于项目文件和项目控制的写入，全局应用配置须保留原位。"
-                 ],
-    "solutions":  [
-                      "保留 10d6afe 清单回放入口与原件复读校验。待恢复可达且有授权的命名节点浏览器会话后，通过官方 UI 核对节点级导出能力。"
-                  ],
-    "validation":  [
-                       "Owner reauthentication restored the v1.18.0 connector route in the existing editor. A and B PCB reads succeeded after observed Version Manager selections. The URL-only B retry displayed A and was excluded. See the native slot manifest for capture observations and audit boundaries.",
-                       "使用 Get-Command、VersionInfo、Win32_Process、Orca host list 和 CUA getState 核对安装与宿主。读取官方导出接口正文 https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfilebyprojectuuid.html。",
-                       "在合成输入上使用 cProfile 运行现有 main 入口并成功退出。约 102 毫秒中原件读取 32 次累计约 54 毫秒，临时合成输入随测试上下文清理。该进程内测量与上轮独立进程基线不可直接比较。",
-                       "协调侧 item 5 小样本试验中，gpt-5.2、gpt-5.4、gpt-5.6-sol 均返回 modelUnavailable，失败终端已关闭。gpt-6.1-sol low 成功，runtime admitted 确认实际模型，总派发周期约 25.3 秒，包含多余网页搜索。Haiku 配置返回结果，总周期约 31.1 秒，缺 runtime.model，输出有额外字段和代码围栏，随后报告 HTTP 502 重试并已请求释放。费用未知。这些周期为派发总耗时，样本仅支持把已核实的 gpt-6.1-sol low 用于简单、可复核的辅助核对，主采证和集成继续使用 gpt-6.2-sol。",
-                       "本机复查设置 EASYEDA_NO_AUTOSTART=1 后运行 easyeda health。退出码 0，daemon v1.18.0 在线，windows 为空且 connector 检查失败。CUA 仍报浏览器宿主不可用及原生管道 os error 2。",
-                       "本机 4.1.117.3627a1cf 的 --help 显示 doctor 和 session list。doctor 退出码 0，ok、connected、versionMatch、resultChannel 均为 true。session list 退出码 0，ok 为 true，返回一个 alive、origin=user 的会话，路径为空，标题未匹配目标。两个命令均报告缓存创建失败，JSON 结果仍正常返回。",
-                       "官方 CLI invoke 使用 getCurrentProjectInfo 与 getCurrentDocumentInfo 成功读取既有用户会话，活动 PCB 所属工程与目标 UUID 不同。按目标 UUID 查询 getProjectInfo 返回空，getAllProjectsUuid 返回空列表。",
-                       "本机 doc api 确认 openProject(projectUuid) 可用且切换可能丢失未保存数据。使用 open --headless true 创建本轮独立空会话，以公开 API 尝试打开目标，命令退出码 0，业务字段 opened、matches、nameMatches 均为 false。随后 session close --destroy 成功，回执 status=closed。",
-                       "本机 doc api 搜索 versionControl、revision、history 各返回零条。协调侧复读 2026-12-22 17:09:43+08 发布的 Gateway V2 文章，记录 MCP/HTTP、浏览器 systemApi=false 及 base64 导出。现有受控目录、命令和进程检查未发现可用的该 Gateway 安装或运行端点。来源 https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q。",
-                       "Orca status 确认本机桌面窗口可用、运行时已连接。Orca computer capabilities 与 list-windows 可返回 Windows 原生 provider 和既有桌面窗口。orca browser tab list 则明确返回 Agent Browser Use is turned off in Settings \u003e Browser。orca computer permissions 查询返回两项 unsupported，未启动 helper 或打开设置。",
-                       "ctx_9d3a73e53e03 使用 --restore-window 将 Orca 置前，快捷键回执显示前台发送，复读界面未进入设置。应用菜单可见，点击菜单项两次返回 element_not_found，提示 stale element frame。",
-                       "ctx_1054e0ef76dc 查看 Orca 窗口原始比例截图后按窗口坐标点击应用菜单，回执为 actionUnsupported、unverified/synthetic_input，后续截图无可见菜单。orca browser tab list 退出码 1，返回 browser_use_disabled。已删除本轮 D 盘唯一临时截图。",
-                       "Orca \u5f00\u5173\u5f00\u542f\u540e\uff0cbrowser tab list --worktree all \u9000\u51fa 0\uff0c\u521d\u59cb\u65e0\u6807\u7b7e\u9875\u3002\u65b0\u5f00\u7684\u5b98\u65b9\u5728\u7ebf\u7f16\u8f91\u5668\u8fd4\u56de HTTP 200\uff0c\u754c\u9762\u663e\u793a V4.1.148 \u53ca\u767b\u5f55\u5165\u53e3\uff1b\u70b9\u51fb\u540e\u5230\u8fbe\u5609\u7acb\u521b\u96c6\u56e2\u7528\u6237\u767b\u5f55\u4e2d\u5fc3\uff0cOrca \u6807\u8bb0 auth: sign-in page (profile Default)\u3002",
-                       "ctx_04d5aac44afd \u5728\u7528\u6237\u62a5\u544a\u5df2\u767b\u5f55\u540e\u590d\u7528\u73b0\u6709\u6807\u7b7e\u9875\u3002\u7f16\u8f91\u5668 reload \u6210\u529f\u3001wait --load load \u8fd4\u56de load\uff0c\u590d\u8bfb\u4ecd\u663e\u793a\u767b\u5f55\u4e0e\u6ce8\u518c\u5165\u53e3\uff0c\u672a\u89c1\u76ee\u6807\u5de5\u7a0b\u3002\u539f\u767b\u5f55\u5f39\u7a97\u4ecd\u663e\u793a auth: sign-in page (profile Default) \u548c\u626b\u63cf\u4e0b\u65b9\u4e8c\u7ef4\u7801\u767b\u5f55\u3002Orca \u4ec5\u5217\u51fa Default \u6d4f\u89c8\u5668\u914d\u7f6e\u3002"
-                   ],
-    "remaining_limits":  [
-                             "The connector supplies later A/B native v1 PCB readbacks. Four-slot contemporaneous pairing and independent same-revision authority remain unverified. The eight-input replay remains blocked and the sixteen-input gate has not run.",
-                             "当前热点包含契约要求的首读和复读，尚未验证可保留漂移检测的精简。上轮合成独立进程中位数为 534.45 与 616.93 毫秒。99% 删减与 1000 倍提速需要固定源码及功能分母、真实任务端到端基准和逐功能回归。",
-                             "limengpc 未连接，浏览器扩展运行及真实导出未验证。",
-                             "现有桌面会话未确认目标命名节点。随附官方 easyeda-cli.md 说明在线浏览器版不支持桌面 CLI 会话和桥接。在线文档直连 DNS 解析失败，本轮未验证线上文档版本。",
-                             "官方 CLI 返回 opened=false，未给出明确登录错误。目标工程和命名节点在此会话路径下仍不可达。"
-                         ],
-    "research_basis":  [
-                           "沿用 E06 来源工件与验证证据分层，宿主可达性与文件摘要不填充独立同修订见证。"
-                       ],
-    "architecture_refs":  [
-                              "docs/architecture/m4.1-next-stage-execution-plan.md",
-                              "docs/architecture/m4.1-browser-online-adapter-adr.md",
-                              "docs/eda/host-transport-boundaries-v1.md"
-                          ],
-    "evidence_refs":  [
-                          "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json",
-                          "docs/eda/native-disk-isolation-result-v1.md",
-                          "scripts/epro2_source.py",
-                          "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json"
-                      ],
-    "next_goals":  [
-                       "Obtain contemporaneous four-artifact pairing and an independently authenticated binding for manifest, schematic page, PCB page and ENET. Resolve repeat and IPC pairing blockers before running the full gate."
-                   ]
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-HOST-AVAILABILITY",
+  "title": "命名节点宿主通路复核",
+  "date": "2026-12-31",
+  "status": "blocked",
+  "scope": "基于 10d6afe 检查真实四槽采证的宿主可达性，并定位离线回放的现有性能约束。",
+  "work_completed": [
+    "确认已安装官方桌面程序版本 4.1.117，Windows 进程列表显示三个该程序子进程的 user-data-dir 在 C 盘。",
+    "核对官方按工程 UUID 导出接口形参为 projectUuid 与 fileType，缺少命名节点参数。Orca 主机列表仅显示 pway 和 Ubuntu (WSL)。",
+    "本机登录和历史节点导出入口已实测可达；十二份原件、扩展回执范围及回放阻断见命名节点四槽清单记录。"
+  ],
+  "problems": [
+    "CUA 原始回执为 Browsers: Error: The browser access host is unavailable。原生 UI 回执为 Computer Use native pipe is unavailable: failed to connect native pipe，os error 2。",
+    "先前因桌面缓存位置暂停 CLI 诊断。复核 AGENTS 后确认 D 盘约束适用于项目文件和项目控制的写入，全局应用配置须保留原位。"
+  ],
+  "solutions": [
+    "保留 10d6afe 清单回放入口与原件复读校验。待恢复可达且有授权的命名节点浏览器会话后，通过官方 UI 核对节点级导出能力。",
+    "Added explicit observation-v1 replay for full-source EPRU repeat fingerprints and uniquely resolved repeated-pad geometry. Strict defaults, original file stamps, exact non-EPRU member checks, split occurrence order, revision fields, primitive identities and per-pair net checks remain enforced. Unresolved and conflicting nets retain their own blockers."
+  ],
+  "validation": [
+    "Historical revision labels and route identifiers were observed in Version Manager and the editor. The connector v1 envelopes identify project and PCB context and contain no schematic page or historical revision field. The earlier URL-only B retry displayed A and remains excluded.",
+    "使用 Get-Command、VersionInfo、Win32_Process、Orca host list 和 CUA getState 核对安装与宿主。读取官方导出接口正文 https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.getprojectfilebyprojectuuid.html。",
+    "在合成输入上使用 cProfile 运行现有 main 入口并成功退出。约 102 毫秒中原件读取 32 次累计约 54 毫秒，临时合成输入随测试上下文清理。该进程内测量与上轮独立进程基线不可直接比较。",
+    "协调侧 item 5 小样本试验中，gpt-5.2、gpt-5.4、gpt-5.6-sol 均返回 modelUnavailable，失败终端已关闭。gpt-6.1-sol low 成功，runtime admitted 确认实际模型，总派发周期约 25.3 秒，包含多余网页搜索。Haiku 配置返回结果，总周期约 31.1 秒，缺 runtime.model，输出有额外字段和代码围栏，随后报告 HTTP 502 重试并已请求释放。费用未知。这些周期为派发总耗时，样本仅支持把已核实的 gpt-6.1-sol low 用于简单、可复核的辅助核对，主采证和集成继续使用 gpt-6.2-sol。",
+    "本机复查设置 EASYEDA_NO_AUTOSTART=1 后运行 easyeda health。退出码 0，daemon v1.18.0 在线，windows 为空且 connector 检查失败。CUA 仍报浏览器宿主不可用及原生管道 os error 2。",
+    "本机 4.1.117.3627a1cf 的 --help 显示 doctor 和 session list。doctor 退出码 0，ok、connected、versionMatch、resultChannel 均为 true。session list 退出码 0，ok 为 true，返回一个 alive、origin=user 的会话，路径为空，标题未匹配目标。两个命令均报告缓存创建失败，JSON 结果仍正常返回。",
+    "官方 CLI invoke 使用 getCurrentProjectInfo 与 getCurrentDocumentInfo 成功读取既有用户会话，活动 PCB 所属工程与目标 UUID 不同。按目标 UUID 查询 getProjectInfo 返回空，getAllProjectsUuid 返回空列表。",
+    "本机 doc api 确认 openProject(projectUuid) 可用且切换可能丢失未保存数据。使用 open --headless true 创建本轮独立空会话，以公开 API 尝试打开目标，命令退出码 0，业务字段 opened、matches、nameMatches 均为 false。随后 session close --destroy 成功，回执 status=closed。",
+    "本机 doc api 搜索 versionControl、revision、history 各返回零条。协调侧复读 2026-12-22 17:09:43+08 发布的 Gateway V2 文章，记录 MCP/HTTP、浏览器 systemApi=false 及 base64 导出。现有受控目录、命令和进程检查未发现可用的该 Gateway 安装或运行端点。来源 https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q。",
+    "Orca status 确认本机桌面窗口可用、运行时已连接。Orca computer capabilities 与 list-windows 可返回 Windows 原生 provider 和既有桌面窗口。orca browser tab list 则明确返回 Agent Browser Use is turned off in Settings > Browser。orca computer permissions 查询返回两项 unsupported，未启动 helper 或打开设置。",
+    "ctx_9d3a73e53e03 使用 --restore-window 将 Orca 置前，快捷键回执显示前台发送，复读界面未进入设置。应用菜单可见，点击菜单项两次返回 element_not_found，提示 stale element frame。",
+    "ctx_1054e0ef76dc 查看 Orca 窗口原始比例截图后按窗口坐标点击应用菜单，回执为 actionUnsupported、unverified/synthetic_input，后续截图无可见菜单。orca browser tab list 退出码 1，返回 browser_use_disabled。已删除本轮 D 盘唯一临时截图。",
+    "Orca 开关开启后，browser tab list --worktree all 退出 0，初始无标签页。新开的官方在线编辑器返回 HTTP 200，界面显示 V4.1.148 及登录入口；点击后到达嘉立创集团用户登录中心，Orca 标记 auth: sign-in page (profile Default)。",
+    "ctx_04d5aac44afd 在用户报告已登录后复用现有标签页。编辑器 reload 成功、wait --load load 返回 load，复读仍显示登录与注册入口，未见目标工程。原登录弹窗仍显示 auth: sign-in page (profile Default) 和扫描下方二维码登录。Orca 仅列出 Default 浏览器配置。",
+    "A separate ordered run collected 16 originals in A_FIRST, A_REOPEN, B_FIRST and B_REOPEN. UTC file write windows on December 31, 2026 were 09:08:40-09:11:27, 09:12:56-09:13:14, 09:25:23-09:25:51 and 09:32:36-09:33:00. A_FIRST used observed browser and connector receipts; the remaining three slots have private capture journals. Both B slots followed explicit historical B selections. The 12 frozen originals and earlier typed readbacks are retained as separate evidence.",
+    "The new run's 16 original file stamps are recorded privately. Strict and observation-v1 replay both exited 1 at b-first/typed-pads/validate with Expected a complete v1 typed PCB response. The genuine B_FIRST envelope reports ok=true, 35 components, 175 observed/serialized pads and seqAbandoned=2. The other envelopes report seqAbandoned=0. The checker requires zero; the receipt was retained unmodified. The earlier frozen eight-input observation-v1 replay exited 0, candidate-checked, with both normalized repeats equal and raw archive member inventories unequal. Authority remained unknown.",
+    "The final python -m unittest discover -s tests -v log records 1004 tests in 343.671 seconds and OK (skipped=3), with command exit 0. SHA-256 8d55bd0608d72a7583b9c9ce1e3fef7be2dafa90c8c1cc04e4a13e572e246875. Independent stable review ctx_ccd6f0bf97b4 found no actionable correctness defect in the seven-file delta. The synthetic 16-input subprocess regression checks repeated pads, strict refusal, observation policy and unknown authority."
+  ],
+  "remaining_limits": [
+    "The connector supplies later A/B native v1 PCB readbacks. Four-slot contemporaneous pairing and independent same-revision authority remain unverified. The eight-input replay remains blocked and the sixteen-input gate has not run.",
+    "当前热点包含契约要求的首读和复读，尚未验证可保留漂移检测的精简。上轮合成独立进程中位数为 534.45 与 616.93 毫秒。99% 删减与 1000 倍提速需要固定源码及功能分母、真实任务端到端基准和逐功能回归。",
+    "limengpc 未连接，浏览器扩展运行及真实导出未验证。",
+    "现有桌面会话未确认目标命名节点。随附官方 easyeda-cli.md 说明在线浏览器版不支持桌面 CLI 会话和桥接。在线文档直连 DNS 解析失败，本轮未验证线上文档版本。",
+    "官方 CLI 返回 opened=false，未给出明确登录错误。目标工程和命名节点在此会话路径下仍不可达。",
+    "N1 remains blocked. The official project export takes a project UUID without a historical node argument; the ENET and IPC files and connector response supply no authenticated historical revision receipt. Admission requires an authorized independent same-revision binding for the archive inventory, schematic page, PCB page and same-run ENET. The new run also needs an admissible B_FIRST capture sequence. Engineering verification remains false."
+  ],
+  "research_basis": [
+    "沿用 E06 来源工件与验证证据分层，宿主可达性与文件摘要不填充独立同修订见证。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-browser-online-adapter-adr.md",
+    "docs/eda/host-transport-boundaries-v1.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json",
+    "docs/eda/native-disk-isolation-result-v1.md",
+    "scripts/epro2_source.py",
+    "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json"
+  ],
+  "next_goals": [
+    "Recover a zero-abandonment B_FIRST observation in a separately identified ordered run and obtain an independently authenticated saved-node receipt binding the required inventory and same-run ENET."
+  ]
 }

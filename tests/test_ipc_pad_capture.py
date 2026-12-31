@@ -107,6 +107,43 @@ class IpcPadCaptureTests(unittest.TestCase):
             'duplicate_pcb_keys': [{'pad_rows': [1, 2], 'occurrences': 2}], 'duplicate_ipc_keys': [],
         })
 
+    def test_observation_v1_checks_all_resolved_repeat_pairs(self):
+        from ipc_pad_capture import compare_ipc_pads, parse_ipc356
+        pads = json.loads(_capture()['pads_json'])
+        pads.extend(dict(pads[0], primitive_id=f'p{i}', number='4', x=x, net='SIG')
+                    for i, x in ((4, 20), (5, 22)))
+        raw = _ipc(extra=(('4', 'SIG', 320, 200), ('4', 'SIG', 300, 200)))
+        comparison = compare_ipc_pads(pads, parse_ipc356(raw), observation_v1=True)
+        self.assertEqual(comparison['resolved_repeat_pairs'], 2)
+        self.assertEqual(comparison['unique_pairs'], 3)
+        self.assertEqual(comparison['matched_entity_pairs'], 5)
+        self.assertEqual(comparison['conflicting_named_nets'], 0)
+
+    def test_observation_v1_retains_conflicts_beyond_reported_geometry_groups(self):
+        from ipc_pad_capture import _comparison_blockers, compare_ipc_pads, parse_ipc356
+
+        pads = json.loads(_capture()['pads_json'])
+        extra = []
+        for group in range(13):
+            number = str(10 + group)
+            for offset in (0, 2):
+                pads.append(dict(pads[0], primitive_id=f'group-{group}-{offset}', number=number, x=20 + offset))
+                net = 'OTHER' if group == 12 and offset == 2 else 'SIG'
+                extra.append((number, net, 300 + offset * 10, 200))
+        pads.sort(key=lambda row: (row['component_id'].encode('utf-16be'), row['primitive_id'].encode('utf-16be')))
+        ipc = parse_ipc356(_ipc(extra=extra))
+        comparison = compare_ipc_pads(pads, ipc, observation_v1=True)
+        self.assertEqual(comparison['resolved_repeat_pairs'], 26)
+        self.assertEqual(len(comparison['repeat_positions']['samples']), 12)
+        self.assertEqual(comparison['conflicting_named_nets'], 1)
+        self.assertEqual(_comparison_blockers(comparison, ipc), ['conflicting_named_nets'])
+
+        extra[-1] = (*extra[-1][:1], 'N/C', *extra[-1][2:])
+        ipc = parse_ipc356(_ipc(extra=extra))
+        comparison = compare_ipc_pads(pads, ipc, observation_v1=True)
+        self.assertEqual(comparison['unresolved_repeat_nets'], 1)
+        self.assertEqual(_comparison_blockers(comparison, ipc), ['unresolved_repeat_nets'])
+
     def test_repeat_positions_keep_unique_versus_ambiguous_two_by_two_matches(self):
         pads = json.loads(_capture()['pads_json'])
         pads.extend(dict(pads[0], primitive_id=f'p{i}', number='4', x=x)

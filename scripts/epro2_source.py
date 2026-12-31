@@ -833,8 +833,48 @@ def _native_slot_manifest(raw, expected, slots, inputs):
     return entries
 
 
+def _full_source_repeat_digest(source):
+    import re
+    from audit_jlceda_archive_body import TOMBSTONE, _documents
+
+    class FloatToken:
+        def __init__(self, text):
+            self.text = text
+
+    def exact(value):
+        if isinstance(value, FloatToken):
+            return ('number-token', value.text)
+        if isinstance(value, dict):
+            return ('object', sorted((key, exact(item)) for key, item in value.items()))
+        if isinstance(value, list):
+            return ('array', [exact(item) for item in value])
+        return ('scalar', value)
+
+    documents = _documents(source, parse_float=FloatToken)
+    ordered = []
+    for key, occurrences in sorted(documents.items()):
+        normalized = []
+        for records in occurrences:
+            rows = []
+            for _, shell, payload in records:
+                if shell['type'] == 'DOCHEAD' and 'client' in payload:
+                    client = payload['client']
+                    if type(client) is not str or not re.fullmatch(r'[0-9a-f]{16}', client):
+                        raise ValueError('Invalid DOCHEAD client for observation-v1')
+                    payload = dict(payload)
+                    del payload['client']
+                    rows.append((exact(shell), 'dochead-with-client', exact(payload)))
+                else:
+                    rows.append((exact(shell), 'tombstone' if payload is TOMBSTONE else 'payload',
+                                 None if payload is TOMBSTONE else exact(payload)))
+            normalized.append(rows)
+        ordered.append((key, normalized))
+    encoded = json.dumps(ordered, sort_keys=True, ensure_ascii=True, allow_nan=False, separators=(',', ':'))
+    return hashlib.sha256(encoded.encode('ascii')).hexdigest()
+
+
 def _native_saved_node_control(files, expected_project, expected_page, expected_pcb, *,
-                               pcb_evidence=None, native_slot_manifest=None):
+                               pcb_evidence=None, native_slot_manifest=None, observation_v1=False):
     """Check supplied original bytes without assigning a producer or revision."""
     from compare_jlceda_archive_records import read, safe_path
 
@@ -878,6 +918,8 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         pad_declarations = None
         if pcb_evidence is not None and None not in live:
             pad_declarations = _archive_pad_declarations(documents[('PCB', expected_pcb)][0])
+        if observation_v1:
+            digests = dict(digests, full_source_repeat_sha256=_full_source_repeat_digest(source))
         return board, digests, live, _archive_page_uids(documents), projection, pad_declarations
 
     rows, live_payloads, reads = [], [], []
@@ -917,13 +959,15 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
             'page_uid_observation': census,
             **({'archive_projection': projection} if projection else {}),
         }
+        if observation_v1:
+            row['source_entry'] = report['source_entry']
         if pcb_evidence is not None:
             ipc, pads = (originals[k] for k in ('ipc', 'typed-pads'))
             with _native_input_location(slot, 'ipc', 'validate'):
                 ipc_records = parse_ipc356(ipc)
             with _native_input_location(slot, 'typed-pads', 'validate'):
                 typed = _typed_pad_rows(pads, expected_project, expected_pcb)
-                pcb_report = _native_ipc_pad_report(ipc, pads, ipc_records, typed)
+                pcb_report = _native_ipc_pad_report(ipc, pads, ipc_records, typed, observation_v1=observation_v1)
             row['pcb_evidence'] = pcb_report
             pad_rows, designators, identities = typed
             row['typed_observation'] = ([pad for pad, _ in pad_rows], designators,
@@ -950,7 +994,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         with _native_input_location(slot, artifact, 'reread'):
             if not _artifact_digest(read(path, limit), stamp, limit):
                 raise ValueError('Native input changed during inspection')
-    result = _compare_saved_node_content(rows, live_payloads, browser=False)
+    result = _compare_saved_node_content(rows, live_payloads, browser=False, observation_v1=observation_v1)
     if manifest_slots is not None:
         with _native_input_location(None, 'manifest', 'reread'):
             if read(manifest_path, MAX_NATIVE_SLOT_MANIFEST) != manifest_raw:
@@ -961,7 +1005,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     return result
 
 
-def _compare_saved_node_content(rows, live_payloads, *, browser):
+def _compare_saved_node_content(rows, live_payloads, *, browser, observation_v1=False):
     def compare(left, right):
         archive_keys = ('archive_before', 'archive_after') if browser else ('archive',)
         enet_key = 'enet_sha256' if browser else 'enet'
@@ -974,6 +1018,14 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
             'enet_bytes_equal': left[enet_key] == right[enet_key],
             **({'enet_api_equal': left['enet_api'] == right['enet_api']} if browser else {}),
         }
+        if observation_v1:
+            source_entry = left['source_entry']
+            comparison['normalized_repeat_equal'] = (
+                source_entry == right['source_entry']
+                and left['full_source_repeat_sha256'] == right['full_source_repeat_sha256']
+                and {key: value for key, value in left['inventory'].items() if key != source_entry}
+                == {key: value for key, value in right['inventory'].items() if key != source_entry}
+            )
         if 'pcb_evidence' in left:
             one, two = left['pcb_evidence'], right['pcb_evidence']
             comparison.update(ipc_bytes_equal=one['ipc']['sha256'] == two['ipc']['sha256'],
@@ -985,7 +1037,8 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
     node_a, node_b, between = compare(rows[0], rows[1]), compare(rows[2], rows[3]), compare(rows[0], rows[2])
     blockers = []
     for label, repeated in (('a', node_a), ('b', node_b)):
-        if not (repeated['archive_member_inventory_equal'] and repeated['enet_bytes_equal']
+        if not (repeated.get('normalized_repeat_equal', repeated['archive_member_inventory_equal'])
+                and repeated['enet_bytes_equal']
                 and repeated.get('enet_api_equal', True)):
             blockers.append(f'node-{label}-repeat-mismatch')
         if not (repeated.get('ipc_body_equal', True) and repeated.get('typed_pad_observation_equal', True)):
@@ -1009,6 +1062,7 @@ def _compare_saved_node_content(rows, live_payloads, *, browser):
         'schema_version': 1, 'kind': 'jlceda-browser-saved-node-control' if browser else 'jlceda-native-saved-node-control',
         **({} if browser else {'input_binding': 'caller-supplied-files', 'archive_board_link': 'matching-declarations',
                                'archive_enet_binding': 'unverified'}),
+        **({'observation_policy': 'observation-v1'} if observation_v1 else {}),
         'state': 'blocked' if blockers else 'candidate-checked', 'blockers': blockers,
         'captures': [{key: value for key, value in row.items() if key not in ('inventory', 'typed_observation')}
                      for row in rows],
@@ -1031,6 +1085,8 @@ def main():
     parser.add_argument('--pcb-evidence', nargs=8, metavar=(
         'A_IPC', 'A_PADS', 'A_REOPEN_IPC', 'A_REOPEN_PADS', 'B_IPC', 'B_PADS', 'B_REOPEN_IPC', 'B_REOPEN_PADS'),
         help='Optional IPC and typed pads for each native saved-node slot')
+    parser.add_argument('--observation-v1', action='store_true',
+                        help='Opt in to bounded repeat and geometry consistency checks for native replay')
     parser.add_argument('--expected-project')
     parser.add_argument('--native-slot-manifest', metavar='JSON',
                         help='Verify a caller-supplied native slot manifest against the supplied original files')
@@ -1044,6 +1100,8 @@ def main():
         parser.error('--pcb-evidence requires --native-saved-node-control')
     if args.native_slot_manifest is not None and (args.native_saved_node_control is None or args.pcb_evidence is None):
         parser.error('--native-slot-manifest requires --native-saved-node-control and --pcb-evidence')
+    if args.observation_v1 and args.native_saved_node_control is None:
+        parser.error('--observation-v1 requires --native-saved-node-control')
     expected = (args.expected_project, args.expected_page, args.expected_pcb)
     if args.browser_saved_node_control is not None:
         if not all(map(valid_browser_id, expected)):
@@ -1062,7 +1120,7 @@ def main():
         if args.native_saved_node_control is not None:
             checked = _native_saved_node_control(
                 args.native_saved_node_control, *expected, pcb_evidence=args.pcb_evidence,
-                native_slot_manifest=args.native_slot_manifest,
+                native_slot_manifest=args.native_slot_manifest, observation_v1=args.observation_v1,
             )
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
