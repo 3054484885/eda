@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM33-N4-CYCLIC-IDENTITY-GATE",
+  "title": "Item 33｜N4 离线依赖观察循环身份校验",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "沿用 Item32 提交 e1d3c635d2375a0d4a0e73c31406930f2b1c476e 和 LibraryDependencyObservationInput v1。对参与观察身份的普通记录可枚举自身字段及密集数组元素，发现循环时抛出 Dependency observation input must be JSON-serializable.，不生成观察记录。无环共享引用按其 JSON 值编码，合法输入继续输出 LibraryDependencyObservation v1。completed 仅指本离线合同节点。",
+  "work_completed": [
+    "按执行规划和 Item32 证据选定 N4 身份材料循环校验，修改依赖观察编译器及其测试。",
+    "加入 raw_reference 自引用、source_locator 经数组形成间接循环，以及无环共享引用和等值展开 JSON 的观察 ID 对照。"
+  ],
+  "problems": [
+    "Item32 的访问器预检跳过所有已访问对象，循环输入随后在规范化编码中触发 RangeError: Maximum call stack size exceeded。",
+    "Item32 记录默认 PATH 下 6 项离线 E5 启动器测试均遇到 spawnSync pwsh ENOENT。Item32 的 Python 全量回归终止时没有 unittest 汇总。"
+  ],
+  "solutions": [
+    "在现有身份属性描述符预检中区分当前遍历路径和已完成节点。重遇当前路径节点时抛出既有契约错误，重遇已完成节点时复用预检结果。规范编码继续按 JSON 值处理共享引用。",
+    "Item32 曾在测试进程 PATH 加入已有的 D:/Tools/PowerShell/7.4.22，离线 E5 启动器测试 6 项通过。沿用该历史环境记录，Item33 验证依赖观察和阶段反馈工具。"
+  ],
+  "next_goals": [
+    "取得 N1–N3/A1.4 所需的来源覆盖、定位、独立引脚到焊盘映射和跨文件修订权威证据。",
+    "源侧准入条件满足后，验证真实目标库清单、命名空间、修订绑定和迁移准入。"
+  ],
+  "validation": [
+    "用 Item32 源码执行 npm.cmd --prefix adapters/jlceda run build，再运行三项新增测试。两个循环用例实际抛出 RangeError，断言失败且退出码为 1，无环共享引用用例通过。",
+    "实现后 TypeScript 构建通过，三项新增测试全部通过。library-dependency-observation、model-asset-binding、source-library-dependency-adapter、module-evidence-package 四个 Node 文件合计 154 项通过，0 失败，0 跳过。",
+    "python -m unittest discover -s tests -p test_stage_feedback.py -v 共 18 项通过。构建与测试进程使用无 profile PowerShell 并加载 scripts/project-env.ps1。"
+  ],
+  "remaining_limits": [
+    "本节点只验证观察身份预检实际遍历的记录字段和数组元素。候选证据、覆盖和调用者验证声明的对象图及极深输入超出本次测试范围。",
+    "全量 npm 和 Python 套件包含 EEXT，超出本次离线范围。默认 PATH 的 pwsh ENOENT 与局部 PATH 的 6 项通过均来自 Item32。GitHub CI 结果未验证。",
+    "真实来源覆盖、修订权威、独立引脚到焊盘映射、真实目标库清单、宿主保存重开及回读、DRC、工程验证和迁移准入仍待验证。"
+  ],
+  "research_basis": [
+    "此节点属于既有 JSON 合同的工程验证。用 contract-first 复用版本和错误语义，用 karpathy-guidelines 约束修改范围，用 delivery-gate 核验回归和发布证据。仓库扫描通过 Git 和 rg 完成。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/json-foundation.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "adapters/jlceda/test/module-evidence-package.test.mjs",
+    "tests/test_stage_feedback.py",
+    "docs/progress/2027-01-01-M4.1-ITEM32-N4-SCALAR-IDENTITY-GATE.json"
+  ]
+}

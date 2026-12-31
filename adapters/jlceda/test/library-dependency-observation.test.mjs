@@ -102,6 +102,32 @@ test('plain identity records preserve parent IDs and conservative states', () =>
   }
 });
 
+test('rejects a self-referencing identity record with the JSON contract error', () => {
+  const raw_reference = {};
+  raw_reference.self = raw_reference;
+  assert.throws(() => compileLibraryDependencyObservation(base({raw_reference})),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(raw_reference.self, raw_reference);
+});
+
+test('rejects an indirect identity cycle through an array with the JSON contract error', () => {
+  const coordinates = [];
+  const source_locator = {...locator, coordinates};
+  coordinates.push(source_locator);
+  assert.throws(() => compileLibraryDependencyObservation(base({source_locator})),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(coordinates[0], source_locator);
+});
+
+test('accepts shared acyclic identity values with the same ID as duplicated JSON values', () => {
+  const shared = [{id: 'sym-1'}];
+  const raw_reference = {first: shared, second: shared};
+  const result = compileLibraryDependencyObservation(base({raw_reference}));
+  const duplicated = compileLibraryDependencyObservation(base({raw_reference: JSON.parse(JSON.stringify(raw_reference))}));
+  assert.equal(result.observation_id, duplicated.observation_id);
+  assert.equal(raw_reference.first, raw_reference.second);
+});
+
 test('non-record candidate evidence remains outside the identity object gate', () => {
   const evidence = [new Date('2027-01-01T00:00:00Z'), new Map([['claim', 'unreviewed']])];
   for (const coverage of [completeCoverage(), base().coverage]) {

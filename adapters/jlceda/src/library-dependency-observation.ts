@@ -119,27 +119,31 @@ const rejectNonJsonSerializable = (): never => {
   throw new Error('Dependency observation input must be JSON-serializable.');
 };
 
-const assertNoIdentityAccessors = (value: unknown, seen = new Set<object>()): void => {
+const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting' | 'visited'>()): void => {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
-  if (seen.has(value)) return;
-  seen.add(value);
+  const state = visited.get(value);
+  if (state === 'visiting') rejectNonJsonSerializable();
+  if (state === 'visited') return;
+  visited.set(value, 'visiting');
   if (Array.isArray(value)) {
     for (let index = 0; index < value.length; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
       if (!('value' in descriptor)) rejectNonJsonSerializable();
-      assertNoIdentityAccessors(descriptor.value, seen);
+      assertIdentityData(descriptor.value, visited);
     }
-    return;
+  } else {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype === Object.prototype || prototype === null) {
+      for (const key of Object.keys(value)) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
+        if (!('value' in descriptor)) rejectNonJsonSerializable();
+        assertIdentityData(descriptor.value, visited);
+      }
+    }
   }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return;
-  for (const key of Object.keys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
-    if (!('value' in descriptor)) rejectNonJsonSerializable();
-    assertNoIdentityAccessors(descriptor.value, seen);
-  }
+  visited.set(value, 'visited');
 };
 
 const stableJson = (value: unknown): string => {
@@ -214,7 +218,7 @@ export function compileLibraryDependencyObservation(
         }
       } else {
         if (!('value' in descriptor)) rejectNonJsonSerializable();
-        assertNoIdentityAccessors(descriptor.value);
+        assertIdentityData(descriptor.value);
       }
     }
   }
