@@ -25,6 +25,7 @@ MAX_TOTAL = 128 * 1024 * 1024
 MAX_BROWSER_CAPTURE = 4 * 1024 * 1024
 MAX_BROWSER_ARCHIVE = 768 * 1024
 MAX_NATIVE_ENET = 4 * 1024 * 1024
+MAX_NATIVE_SLOT_MANIFEST = 16 * 1024
 LEGACY_BROWSER_ARCHIVE = 512 * 1024
 BROWSER_ARCHIVE_LIMITS = {'0.20.0': LEGACY_BROWSER_ARCHIVE, '0.21.0': LEGACY_BROWSER_ARCHIVE,
                           '0.22.0': MAX_BROWSER_ARCHIVE, '0.23.0': MAX_BROWSER_ARCHIVE,
@@ -797,7 +798,43 @@ def _native_input_location(slot, artifact, phase):
         raise NativeSavedNodeInputError(message, slot, artifact, phase) from exc
 
 
-def _native_saved_node_control(files, expected_project, expected_page, expected_pcb, *, pcb_evidence=None):
+def _native_slot_manifest(raw, expected, slots, inputs):
+    try:
+        manifest = strict_metadata_json(raw)
+    except ValueError as exc:
+        raise ValueError('Invalid native slot manifest JSON') from exc
+    fields = ('project_id', 'page_id', 'pcb_id')
+    if not isinstance(manifest, dict) or manifest.keys() != {*fields, 'schema_version', 'slots'}:
+        raise ValueError('Invalid native slot manifest fields')
+    if type(manifest['schema_version']) is not int or manifest['schema_version'] != 1:
+        raise ValueError('Unsupported native slot manifest schema version')
+    if tuple(manifest[field] for field in fields) != expected:
+        raise ValueError('Native slot manifest IDs differ from expected IDs')
+    entries = manifest['slots']
+    if not isinstance(entries, dict) or entries.keys() != set(slots):
+        raise ValueError('Invalid native slot manifest slots')
+    for slot, entry in entries.items():
+        with _native_input_location(slot, 'manifest', 'validate'):
+            if (not isinstance(entry, dict) or entry.keys() != {'node_id', 'artifacts'}
+                    or not valid_browser_id(entry['node_id'])):
+                raise ValueError('Invalid native manifest slot entry')
+            artifacts = entry['artifacts']
+            if not isinstance(artifacts, dict) or artifacts.keys() != inputs.keys():
+                raise ValueError('Invalid native manifest artifact set')
+        for artifact, stamp in artifacts.items():
+            with _native_input_location(slot, artifact, 'manifest'):
+                if (not isinstance(stamp, dict) or stamp.keys() != {'bytes', 'sha256'}
+                        or type(stamp['bytes']) is not int or not 0 < stamp['bytes'] <= inputs[artifact][1]
+                        or not isinstance(stamp['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', stamp['sha256'])):
+                    raise ValueError('Invalid native manifest artifact stamp')
+    a_first, a_reopen, b_first, b_reopen = (entries[slot]['node_id'] for slot in slots)
+    if a_first != a_reopen or b_first != b_reopen or a_first == b_first:
+        raise ValueError('Native manifest node IDs must match on reopen and differ between A and B')
+    return entries
+
+
+def _native_saved_node_control(files, expected_project, expected_page, expected_pcb, *,
+                               pcb_evidence=None, native_slot_manifest=None):
     """Check supplied original bytes without assigning a producer or revision."""
     from compare_jlceda_archive_records import read, safe_path
 
@@ -820,6 +857,17 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         for artifact, (filenames, _) in inputs.items():
             with _native_input_location(slot, artifact, 'read'):
                 paths[slot, artifact] = safe_path(filenames[index])
+    manifest_path = manifest_raw = manifest_slots = None
+    if native_slot_manifest is not None:
+        if pcb_evidence is None:
+            raise ValueError('Native slot manifest requires IPC and typed pad evidence')
+        with _native_input_location(None, 'manifest', 'read'):
+            manifest_path = safe_path(native_slot_manifest)
+            manifest_raw = read(manifest_path, MAX_NATIVE_SLOT_MANIFEST)
+        with _native_input_location(None, 'manifest', 'validate'):
+            manifest_slots = _native_slot_manifest(
+                manifest_raw, (expected_project, expected_page, expected_pcb), slots, inputs,
+            )
     if len({str(path).casefold() for path in paths.values()}) != len(paths):
         raise ValueError('Distinct native input files required')
 
@@ -888,6 +936,12 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
                     pad_declarations, typed, scope, archive_stamp, pcb_report['typed_pads'],
                     pcb_report['comparison']['duplicate_pcb_keys'],
                 )
+        if manifest_slots is not None:
+            for artifact, stamp in stamps.items():
+                with _native_input_location(slot, artifact, 'manifest'):
+                    declared = manifest_slots[slot]['artifacts'][artifact]
+                    if declared['bytes'] != stamp['bytes'] or declared['sha256'] != stamp['sha256']:
+                        raise ValueError('Native input differs from manifest artifact stamp')
         rows.append(row)
         reads.extend((slot, artifact, stamp) for artifact, stamp in stamps.items())
         live_payloads.append(live)
@@ -896,7 +950,15 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         with _native_input_location(slot, artifact, 'reread'):
             if not _artifact_digest(read(path, limit), stamp, limit):
                 raise ValueError('Native input changed during inspection')
-    return _compare_saved_node_content(rows, live_payloads, browser=False)
+    result = _compare_saved_node_content(rows, live_payloads, browser=False)
+    if manifest_slots is not None:
+        with _native_input_location(None, 'manifest', 'reread'):
+            if read(manifest_path, MAX_NATIVE_SLOT_MANIFEST) != manifest_raw:
+                raise ValueError('Native slot manifest changed during inspection')
+        result['native_slot_manifest'] = {
+            'schema_version': 1, 'bytes': len(manifest_raw), 'sha256': hashlib.sha256(manifest_raw).hexdigest(),
+        }
+    return result
 
 
 def _compare_saved_node_content(rows, live_payloads, *, browser):
@@ -970,6 +1032,8 @@ def main():
         'A_IPC', 'A_PADS', 'A_REOPEN_IPC', 'A_REOPEN_PADS', 'B_IPC', 'B_PADS', 'B_REOPEN_IPC', 'B_REOPEN_PADS'),
         help='Optional IPC and typed pads for each native saved-node slot')
     parser.add_argument('--expected-project')
+    parser.add_argument('--native-slot-manifest', metavar='JSON',
+                        help='Verify a caller-supplied native slot manifest against the supplied original files')
     parser.add_argument('--expected-page')
     parser.add_argument('--expected-pcb')
     parser.add_argument('--output-directory')
@@ -978,6 +1042,8 @@ def main():
         parser.error('--output-directory is required only with --input')
     if args.pcb_evidence is not None and args.native_saved_node_control is None:
         parser.error('--pcb-evidence requires --native-saved-node-control')
+    if args.native_slot_manifest is not None and (args.native_saved_node_control is None or args.pcb_evidence is None):
+        parser.error('--native-slot-manifest requires --native-saved-node-control and --pcb-evidence')
     expected = (args.expected_project, args.expected_page, args.expected_pcb)
     if args.browser_saved_node_control is not None:
         if not all(map(valid_browser_id, expected)):
@@ -994,7 +1060,10 @@ def main():
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.native_saved_node_control is not None:
-            checked = _native_saved_node_control(args.native_saved_node_control, *expected, pcb_evidence=args.pcb_evidence)
+            checked = _native_saved_node_control(
+                args.native_saved_node_control, *expected, pcb_evidence=args.pcb_evidence,
+                native_slot_manifest=args.native_slot_manifest,
+            )
             print(json.dumps(checked, ensure_ascii=False))
             return 0 if checked['state'] == 'candidate-checked' else 3
         if args.inspect_saved_archive is not None:

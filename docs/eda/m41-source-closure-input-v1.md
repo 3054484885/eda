@@ -325,3 +325,13 @@ if ($LASTEXITCODE) { throw '封存或回读核对失败' }
 ```
 
 恢复私有备份后按[恢复说明](../development/m41-recovery-and-cleanup.md)重建索引并检查资料库，再按 ID 读取。只恢复这五条记录可以回读派生结果。重新计算仍需完整来源目录与宿主回执。基准和扩展模拟共用桌面采样，不能据此认定真实在线工程也已通过。
+
+## N1 命名保存节点原件清单
+
+在同一已授权测试工程中按 A 首开、A 独立重开、B 首开、B 独立重开顺序采集。每槽保留原生 EPRO2、同期 ENET、IPC-D-356A 和 typed-pad JSON。独立修订见证随私有原件保存。
+
+在 no-profile PowerShell 加载 `scripts/project-env.ps1`。运行 `python scripts/epro2_source.py --native-saved-node-control`，按槽位顺序传入四组 EPRO2、ENET。用 `--pcb-evidence` 传入四组 IPC、typed-pad。传入 `--expected-project`、`--expected-page`、`--expected-pcb` 和可选的 `--native-slot-manifest` 清单路径。
+
+清单为最多 16 KiB 的严格 UTF-8 JSON。根对象包含 `schema_version`（整数 1）、`project_id`、`page_id`、`pcb_id` 和 `slots`。三个上下文 ID 须与命令行一致。槽位固定为 `a-first`、`a-reopen`、`b-first`、`b-reopen`。每槽包含 `node_id` 和 `artifacts`。同节点首开与重开 ID 相同，A 与 B 不同。每槽的工件键固定为 `archive`、`enet`、`ipc`、`typed-pads`，对应值为包含正整数字节数 `bytes` 及小写 SHA-256 `sha256` 的对象。CLI 校验显式传入的原件，清单无需包含路径。
+
+核对通过时报告附带清单字节数与摘要。节点 ID 由调用方声明，`revision_authority` 保持 `unknown`。节点归属、跨文件同修订、设计覆盖及工程验收仍需独立证据。

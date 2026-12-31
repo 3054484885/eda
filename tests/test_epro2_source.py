@@ -715,16 +715,18 @@ class NativeSavedNodeControlTests(unittest.TestCase):
     def check_control(self, paths=None, project='project-1', page='page-1', pcb='pcb-1'):
         return tool._native_saved_node_control(self.paths if paths is None else paths, project, page, pcb)
 
-    def control_cli_command(self, pcb_evidence=None):
+    def control_cli_command(self, pcb_evidence=None, manifest=None):
         command = [str(ROOT/'scripts/epro2_source.py'), '--native-saved-node-control', *map(str, self.paths),
                    '--expected-project', 'project-1', '--expected-page', 'page-1', '--expected-pcb', 'pcb-1']
         if pcb_evidence is not None:
             command.extend(['--pcb-evidence', *map(str, pcb_evidence)])
+        if manifest is not None:
+            command.extend(['--native-slot-manifest', str(manifest)])
         return command
 
-    def run_control_cli(self, pcb_evidence=None):
+    def run_control_cli(self, pcb_evidence=None, manifest=None):
         stdout, stderr = io.StringIO(), io.StringIO()
-        with (patch.object(sys, 'argv', self.control_cli_command(pcb_evidence)),
+        with (patch.object(sys, 'argv', self.control_cli_command(pcb_evidence, manifest)),
               redirect_stdout(stdout), redirect_stderr(stderr)):
             result = tool.main()
         return result, stdout.getvalue(), stderr.getvalue()
@@ -786,6 +788,59 @@ class NativeSavedNodeControlTests(unittest.TestCase):
             typed_path.write_bytes(json.dumps(typed).encode())
             evidence.extend((ipc_path, typed_path))
         return evidence
+
+    def test_cli_native_slot_manifest_binds_all_originals_and_preserves_authority(self):
+        evidence = self.write_pcb_evidence()
+        manifest_path = self.root / 'manifest.json'
+        entries = {}
+        for index, (archive_path, enet_path, ipc_path, pads_path) in enumerate(
+                zip(self.paths[::2], self.paths[1::2], evidence[::2], evidence[1::2])):
+            artifacts = {}
+            for kind, path in zip(('archive', 'enet', 'ipc', 'typed-pads'),
+                                  (archive_path, enet_path, ipc_path, pads_path)):
+                raw = path.read_bytes()
+                artifacts[kind] = dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+            entries[archive_path.stem] = dict(node_id='A' if index < 2 else 'B', artifacts=artifacts)
+        manifest = dict(schema_version=1, project_id='project-1', page_id='page-1', pcb_id='pcb-1', slots=entries)
+        raw = json.dumps(manifest).encode()
+        manifest_path.write_bytes(raw)
+        code, stdout, stderr = self.run_control_cli(evidence, manifest_path)
+        self.assertEqual(code, 0, stderr)
+        report = json.loads(stdout)
+        self.assertEqual(report.pop('native_slot_manifest'),
+                         dict(schema_version=1, bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()))
+        self.assertEqual(report, json.loads(self.run_control_cli(evidence)[1]))
+        self.assertEqual(report['revision_authority'], 'unknown')
+        self.assertEqual(report['input_binding'], 'caller-supplied-files')
+        for slot, entry in entries.items():
+            for artifact, stamp in entry['artifacts'].items():
+                with self.subTest(slot=slot, artifact=artifact):
+                    original = stamp['sha256']
+                    stamp['sha256'] = ('1' if original.startswith('0') else '0') + original[1:]
+                    manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+                    stamp['sha256'] = original
+                    code, stdout, stderr = self.run_control_cli(evidence, manifest_path)
+                    self.assertEqual((code, stdout), (1, ''))
+                    self.assertEqual(json.loads(stderr), dict(
+                        error='Native input differs from manifest artifact stamp',
+                        capture_slot=slot, artifact=artifact, phase='manifest'))
+        invalid_manifests = (
+            raw.replace(b'"schema_version": 1', b'"schema_version": true'),
+            raw.replace(b'"schema_version": 1', b'"schema_version": 1, "schema_version": 1'),
+            raw.replace(b'"page-1"', b'"page-2"'),
+            raw.replace(b'"node_id": "B"', b'"node_id": "A"'),
+            raw.replace(b'"b-reopen"', b'"extra-slot"'),
+            raw + b' ' * tool.MAX_NATIVE_SLOT_MANIFEST,
+        )
+        for invalid in invalid_manifests:
+            with self.subTest(prefix=invalid[:100]):
+                manifest_path.write_bytes(invalid)
+                code, stdout, stderr = self.run_control_cli(evidence, manifest_path)
+                self.assertEqual((code, stdout), (1, ''))
+                self.assertEqual(json.loads(stderr)['artifact'], 'manifest')
+        with self.assertRaises(SystemExit) as error:
+            self.run_control_cli(manifest=manifest_path)
+        self.assertEqual(error.exception.code, 2)
 
     def test_cli_accepts_repeat_ipc_body_and_sorted_pad_observations_from_all_four_slots(self):
         import compare_jlceda_archive_records as records
