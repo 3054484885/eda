@@ -1,0 +1,44 @@
+﻿{
+    "schema_version":  1,
+    "phase_id":  "M4.1-OFFICIAL-AI-WORKFLOW-SOURCES-20261231",
+    "title":  "Official OpenAI agent workflow sources",
+    "date":  "2026-12-31",
+    "status":  "blocked",
+    "scope":  "Archive concise, citable official OpenAI workflow sources and define their applicability boundaries for the EDA agent project.",
+    "work_completed":  [
+                           "Recorded official OpenAI Agents SDK source https://openai.github.io/openai-agents-python/ for agent, tool, handoff, guardrail, and tracing building blocks.",
+                           "Recorded official Running agents source https://openai.github.io/openai-agents-python/running_agents/ for execution, sessions, state, and resuming after interruptions.",
+                           "Recorded official Agent definitions source https://openai.github.io/openai-agents-python/agents/ for instructions, tools, handoffs, and scoped behavior.",
+                           "Recorded official Practical Guide source https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf for orchestration, tools, guardrails, and evaluation.",
+                           "Kept the record informational and separate from implementation or EDA host verification."
+                       ],
+    "problems":  [
+                     "These sources do not document lceda-pro, EasyEDA Pro, Gateway V2, native EDA persistence, ENET, or board-level electrical correctness.",
+                     "No project code, browser host, local client, online Gateway, or limengpc execution was performed."
+                 ],
+    "solutions":  [
+                      "Use the sources as general workflow design references only.",
+                      "Require project-specific contracts, schemas, host evidence, and independent verification before applying any workflow claim to EDA execution."
+                  ],
+    "validation":  [
+                       "Source URLs are official OpenAI documentation or an official OpenAI publication.",
+                       "stage_feedback render and check were run after writing the adjacent JSON and Markdown files.",
+                       "No code or existing audit conclusion was modified."
+                   ],
+    "remaining_limits":  [
+                             "The sources provide general agent workflow guidance, not evidence that this repository implements or passes those workflows.",
+                             "No claim is made about current model behavior, API availability, or EDA integration from these references alone."
+                         ],
+    "research_basis":  [
+                           "docs/architecture/language-stack.md"
+                       ],
+    "architecture_refs":  [
+                              "docs/architecture/language-stack.md"
+                          ],
+    "evidence_refs":  [
+                          "docs/architecture/language-stack.md"
+                      ],
+    "next_goals":  [
+                       "Map any adopted workflow pattern to a project-owned schema and verification contract before implementation."
+                   ]
+}
