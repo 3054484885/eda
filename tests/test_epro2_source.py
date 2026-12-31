@@ -1370,9 +1370,20 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         source = head('PCB', 'p') + rows + head('PCB', 'q') + rows
         cache = {}
         fresh = tool._full_source_repeat_digest(source)
-        self.assertEqual(tool._full_source_repeat_digest(source, cache), fresh)
+        cached = tool._full_source_repeat_digest(source, cache)
+        self.assertEqual(cached, fresh)
         self.assertEqual(tool._full_source_repeat_digest(source, cache), fresh)
         self.assertEqual(len(cache['rows']), 5)
+        self.assertEqual(list(cache['rows'].values())[1],
+                         (('object', [('id', ('scalar', 1)), ('type', ('scalar', 'ROW'))]),
+                          'payload', ('object', [('n', ('number-token', '0.10')),
+                                                 ('nested', ('object', [('v', ('scalar', True))])),
+                                                 ('u', ('scalar', 'x'))])))
+        self.assertEqual(list(cache['rows'].values())[2][1:], ('tombstone', None))
+        reordered_rows = rows.splitlines(keepends=True)[::-1]
+        reordered = head('PCB', 'p') + b''.join(reordered_rows) + head('PCB', 'q') + rows
+        self.assertNotEqual(fresh, tool._full_source_repeat_digest(reordered))
+        self.assertEqual(source.count(b'{"type":"ROW","id":1}||'), 4)
 
     def test_observation_repeat_cache_late_multidocument_failure_is_atomic(self):
         good = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
@@ -1385,6 +1396,29 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         with self.assertRaises(Exception):
             tool._full_source_repeat_digest(bad, cache)
         self.assertEqual(cache['rows'], before)
+
+    def test_observation_repeat_cache_late_normalization_failure_keeps_prior_rows_and_identity(self):
+        import audit_jlceda_archive_body as archive_body
+        good = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
+                b'{"type":"ROW","id":1}||{"v":1}|\n')
+        cache = {}
+        tool._full_source_repeat_digest(good, cache)
+        before = dict(cache['rows'])
+        original_documents = archive_body._documents
+
+        class LateFailureRecords(list):
+            def __iter__(self):
+                yield from super().__iter__()
+                raise ValueError('controlled late normalization failure')
+
+        float_token = type('FloatToken', (), {'__init__': lambda self, text: setattr(self, 'text', text)})
+        documents = original_documents(good, parse_float=float_token)
+        documents[('PCB', 'p')] = LateFailureRecords(documents[('PCB', 'p')])
+        with patch.object(archive_body, '_documents', return_value=documents):
+            with self.assertRaisesRegex(ValueError, 'controlled late normalization failure'):
+                tool._full_source_repeat_digest(good, cache)
+        self.assertEqual(cache['rows'], before)
+        self.assertIs(cache['rows'][next(iter(before))], before[next(iter(before))])
 
     def test_observation_repeat_cache_isolated_between_control_invocations(self):
         source = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
