@@ -50,6 +50,81 @@ test('resolves one exact target candidate and preserves source/target locators',
   assert.equal(result.verification.caller_claim.state, 'verified');
 });
 
+for (const [shape, evidence] of [
+  ['null', null], ['object', {evidence_id: 'evidence-1'}],
+  ['array-like object', {0: {evidence_id: 'evidence-1'}, length: 1}],
+  ['string', 'evidence-1'], ['number', 1], ['boolean', false],
+]) {
+  test(`rejects non-array candidate evidence: ${shape}`, () => {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        for (const matches of [true, false]) {
+          const row = candidate({evidence});
+          const input = base({
+            reference_mode, coverage, target_candidates: [row],
+            raw_reference: matches
+              ? (reference_mode === 'target_id' ? row.target_identity.id : row.source_reference)
+              : 'unmatched-reference',
+          });
+          const before = structuredClone(input);
+          assert.throws(() => compileLibraryDependencyObservation(input),
+            /Target candidate evidence must be an array when supplied/,
+            `${reference_mode}, ${coverage.enumeration_status}, matches=${matches}`);
+          assert.deepEqual(input, before);
+        }
+      }
+    }
+  });
+}
+
+test('omitted, undefined and empty candidate evidence preserve lookup and verification states', () => {
+  for (const evidence of ['omitted', undefined, []]) {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        const row = candidate({evidence});
+        if (evidence === 'omitted') delete row.evidence;
+        const input = base({
+          reference_mode, coverage, target_candidates: [row],
+          raw_reference: reference_mode === 'target_id' ? row.target_identity.id : row.source_reference,
+        });
+        const before = structuredClone(input);
+        const result = compileLibraryDependencyObservation(input);
+        assert.equal(result.resolution.state, coverage.complete ? 'resolved' : 'unknown');
+        assert.deepEqual(result.resolution.target, coverage.complete ? row : null);
+        assert.deepEqual(result.resolution.candidates, [row]);
+        assert.deepEqual(result.resolution.evidence, []);
+        assert.equal(result.coverage.absent_authorized, false);
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.equivalence, 'not-verified');
+        assert.equal(result.verification.engineering_verified, false);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
+test('candidate evidence arrays retain unknown entries, nesting and candidate order', () => {
+  const first = candidate({evidence: [null, 'raw-claim', 7, false, [{pages: [2, 1]}]]});
+  const second = candidate({evidence: [{evidence_id: 'second'}, ['nested', null]]});
+  for (const rows of [[first], [first, second]]) {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      const input = base({
+        reference_mode, coverage: completeCoverage(), target_candidates: rows,
+        raw_reference: reference_mode === 'target_id' ? first.target_identity.id : first.source_reference,
+      });
+      const before = structuredClone(input);
+      const result = compileLibraryDependencyObservation(input);
+      assert.equal(result.resolution.state, rows.length === 1 ? 'resolved' : 'ambiguous');
+      assert.deepEqual(result.resolution.target, rows.length === 1 ? first : null);
+      assert.deepEqual(result.resolution.candidates, rows);
+      assert.deepEqual(result.resolution.evidence,
+        rows.length === 1 ? first.evidence : [...first.evidence, ...second.evidence]);
+      assert.equal(result.verification.engineering_verified, false);
+      assert.deepEqual(input, before);
+    }
+  }
+});
+
 test('detaches compiled evidence from later caller edits', () => {
   const row = candidate({evidence: [
     {evidence_id: 'evidence-1', locator: {line: 17}, pages: [1, 2]},

@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM24-N4-CANDIDATE-EVIDENCE-GATE",
+  "title": "Item 24：N4 离线候选证据集合形状门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅关闭 compileLibraryDependencyObservation 接受非数组 candidate.evidence 的运行时合同缺口；省略及 undefined 继续兼容，合法数组条目仍为 unknown。起始 HEAD 及直接父提交检查 base 为 f6e12c6ec7408578cab20b47fbad8ba671b26db1，分支 agent/m4.1-strict-identity-20261222，派发 task_7d3b218f15da。completed 仅指本离线软件子节点，不表示 N4、M4.1-B、M4.1 或迁移准入完成。",
+  "work_completed": [
+    "重读当前 M4.1 规划及全部 592 份 progress JSON，其中 459 份文本含 M4.1；核对干净起始工作树，排除 Items 13/14/16/17/18/19/20/21/22/23 已有范围，并在编辑前向协调者报告所选节点，收到范围确认。",
+    "本节点检查每个传入候选的 evidence 集合形状，包括未匹配当前引用的候选；区别于 Item 20 的证据深复制、Item 21 的外层候选集合和 Item 23 的外层候选数组空洞。",
+    "先补既有 coverage 合同及 8 项测试；6 项拒绝测试在基线编译器上实际失败后，仅在现有候选身份检查后新增三行证据集合守卫。",
+    "非数组反例覆盖 null、对象、类数组对象、字符串、数字、布尔值，交叉两种引用模式、完整/部分清单、匹配/未匹配引用共 48 组输入；合法控制另检查省略、undefined、空数组、未知条目、嵌套数组、候选顺序和调用输入不变。"
+  ],
+  "problems": [
+    "基线 candidate.evidence 没有运行时数组检查；展平表达式中的 ?? [] 把 null 当作无证据，flatMap 又把其他非数组值保留为单个条目，导致 target/candidates 内的证据集合与声明类型不一致。",
+    "48 组基线纯内存探针均被接受，实际得到 resolved 12 组、absent 6 组、unknown 30 组；这些是畸形输入未被拒绝的不同路径，不证明真实目标不存在或解析正确。",
+    "本轮初次 Node 只读扫描直接 JSON.parse 历史报告时遇到 UTF-8 BOM 而失败；扫描器去除读取文本开头的 BOM 后，592 份 JSON 全部解析成功，历史文件未修改，失败日志保留且不计入产品测试。",
+    "N1-N3/A1.4 所需来源 locator、全工程覆盖、独立 pin-pad 权威和跨文件 revision lineage 仍缺少放行证据；本节点不获取或补造这些证据。"
+  ],
+  "solutions": [
+    "当任一候选的 evidence !== undefined 且不是数组时，在匹配和状态推导前抛出 Target candidate evidence must be an array when supplied；不默认为空、不包装为单条证据，也不返回观察记录。",
+    "合法数组沿用现有匹配、覆盖、展平和深复制语义；不新增 evidence_id 或条目 schema 要求，不把空数组或 caller claim 升级为已审查或工程验证。",
+    "公开变更限制为一个源码文件、一个测试文件、一个现有合同及唯一 JSON/生成 Markdown；本轮原始红绿测试、基线探针及发布日志留在 D: 私有 runtime，不随公开 Git 提交发布。"
+  ],
+  "next_goals": [
+    "由协调者按当前规划选择下一个独立节点；来源侧必要 blocker 全部关闭前，继续禁止真实目标库读取和迁移准入。",
+    "Item 16 的完整 Python 回归继续保持 blocked，需另行取得授权及真实最终退出码和汇总；本次定向 Node 回归不替代全量验证。"
+  ],
+  "validation": [
+    "构建、测试及 Python 工具均在无 profile PowerShell 的同一进程先加载 scripts/project-env.ps1；可控输出和缓存位于 D:，本轮空间检查约 41.9 GiB 可用，无全局 PATH、HOME 或配置修改。",
+    "红测前构建：npm.cmd --prefix adapters/jlceda run build 退出码 0；node --test --test-concurrency=1 --test-name-pattern='rejects non-array candidate evidence' adapters/jlceda/test/library-dependency-observation.test.mjs 为 0 passed / 6 failed / 0 skipped，退出码 1，六类输入均因 Missing expected exception 失败。",
+    "基线探针复用测试夹具及刚构建的真实 JS 编译器，48 组输入检查实际状态、展平证据、absent_authorized 和输入不变，退出码 0；结果为 resolved=12、absent=6、unknown=30，全部仍 engineering_verified=false，无真实目标工程、库、宿主或网络读取。",
+    "最小守卫后构建退出码 0；node --test --test-concurrency=1 --test-name-pattern='candidate evidence' adapters/jlceda/test/library-dependency-observation.test.mjs 为 8 passed / 0 failed / 0 skipped，退出码 0。",
+    "消费者回归：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs 为 77 passed / 0 failed / 0 skipped，退出码 0，覆盖既有 69 项及新增 8 项。",
+    "发布验证使用 scripts/stage_feedback.py render 生成 Markdown，check --base 固定为直接父提交 f6e12c6ec7408578cab20b47fbad8ba671b26db1，提交后再次检查 base..HEAD；diff 检查、精确文件范围、正常 push、git ls-remote 完整 SHA 及最终干净工作树回执见本地 publication.log，最终提交 SHA 见 worker_done。"
+  ],
+  "remaining_limits": [
+    "仅检查 evidence 的集合形状，不是完整运行时 schema、证据条目校验、内容真实性或独立权威认证；未扩展证据数组空洞、自定义迭代器、getter 或 Proxy 语义。",
+    "省略、undefined 和空数组仍可在既有完整覆盖条件下得到 resolved，仅表示 caller 提供的合同数据可解析，不代表附带了有效工程证据；candidate-unreviewed、not-verified、engineering_verified=false 保持。",
+    "仅合成夹具与执行代理自检，派发配置 gpt-6.1-sol / high；没有独立人工工程签核，没有真实目标身份、新鲜度或修订权威证据。",
+    "未运行完整 npm/Python 回归，Item 16 仍 blocked；未使用 limengpc、浏览器、原生 EDA 宿主、真实目标工程/库、Gateway、EEXT、无关 worktree 或其他实现 worker。",
+    "N1-N3/A1.4、N4/M4.1-B、迁移准入及模型支持/权威限制均未关闭；未取得 CI 结果，不声称宿主保存重开、DRC、工业验收、准确率或性能提升通过。",
+    "原始日志是未随仓库发布的本地证据指针，不表示 clean checkout 可取得运行日志；基线探针以内联管道执行，无临时脚本、下载件或调试源码遗留，保留原始失败/成功日志、构建输出和共享缓存。"
+  ],
+  "research_basis": [
+    "本项是基于现有 TypeScript 接口和 coverage 合同的工程输入约束修订，无新增论文算法、模型调用、检索实验或模型效果结论。",
+    "实际读取并沿用项目本地 contract-first，以及 C: 预装只读 diagnosing-bugs、karpathy-guidelines、delivery-gate；采用合同/反例优先、真实编译器探针、最小守卫及空间/证据/公开范围和发布回执门禁；未安装全局 hook 或写 C: 学习库。",
+    "repo-scan 的已安装 SKILL.md 仅为外部安装指引，本轮没有安装或运行其扫描器；实际使用 Git/rg 和全量 progress JSON 读取检查重复范围，不声称完成其外部结构审计。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-B-MODEL3D-ASSET-BINDING-OFFLINE.json",
+    "docs/progress/2027-01-01-M4.1-B-ITEM-14-LIBRARY-DEPENDENCY-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-B-N4-DEPENDENCY-COVERAGE-CONTRACT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM18-N4-INVENTORY-IDENTITY-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM19-N4-INPUT-DISCRIMINATOR-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM20-N4-EVIDENCE-DETACHMENT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM21-N4-CANDIDATE-COLLECTION-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM22-N4-REFERENCE-MODE-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM23-N4-CANDIDATE-ENTRY-GATE.json",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/progress-scan.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/progress-scan-bom-error.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/build-red.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/red.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/red-exit.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/evidence-baseline.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/build-green.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/focused-green.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/green.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/green-exit.log",
+    ".runtime/evidence/m41-item24-candidate-evidence-20270101/publication.log"
+  ]
+}

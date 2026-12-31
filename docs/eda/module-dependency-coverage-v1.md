@@ -33,6 +33,8 @@
 
 JavaScript 内存调用中，`target_candidates` 从索引 0 到 length−1 的每一项都必须存在并满足既有候选身份要求；稀疏数组的空洞必须抛出同一候选输入错误，不得跳过后推导 `absent`、`resolved` 或其他观察记录。该规则不改变稠密数组及省略/undefined 的兼容行为，也不声称 JSON 数组可编码空洞或已实现完整运行时 schema 校验。
 
+每个传入候选的 `evidence` 省略或为 JavaScript `undefined` 时兼容为无附带证据；显式提供时必须为数组，包括允许空数组。`null` 和其他非数组值必须抛出证据集合输入错误，不得默认为无证据或包装成一条证据；未匹配当前引用的候选也须接受同一检查。数组条目仍为 `unknown`，本规则仅检查集合形状，不新增条目字段要求、不认证证据内容或权威，也不单凭空数组建立解析或缺失结论。
+
 `compileLibraryDependencyObservation` 返回的 `resolution.evidence` 必须深复制匹配引用候选的证据，保持原有顺序与嵌套内容。编译后修改调用方证据不得改写观察结果，修改返回证据也不得改写调用方输入或同一结果中的 `target`/`candidates` 证据。此处要求对象引用分离，不保证返回对象不可修改，也不认证证据权威。
 
 `compileLibraryDependencyObservation` 的输入判别字段若出现，必须严格为数字 `schema_version=1` 和字符串 `kind=jlceda-library-dependency-observation-input`。未知版本、错误类型或显式 null 必须抛出错误，不能按 v1 解释并返回观察记录。为兼容已有调用，两个字段各自省略时仍按当前 v1 合同处理；这不授予未来版本兼容性。

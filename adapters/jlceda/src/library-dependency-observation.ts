@@ -194,6 +194,9 @@ export function compileLibraryDependencyObservation(
     !nonEmptyString(candidate.target_identity.id) || !nonEmptyString(candidate.target_identity.kind))) {
     throw new Error('Target candidates must carry explicit kind, namespace and identity.');
   }
+  if (candidates.some(candidate => candidate.evidence !== undefined && !Array.isArray(candidate.evidence))) {
+    throw new Error('Target candidate evidence must be an array when supplied.');
+  }
 
   const obsState = observationState(input);
   const reference = input.raw_reference;
