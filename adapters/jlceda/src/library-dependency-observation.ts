@@ -233,6 +233,10 @@ export function compileLibraryDependencyObservation(
       (Object.hasOwn(input, 'kind') && input.kind !== 'jlceda-library-dependency-observation-input')) {
     throw new Error('Unsupported dependency observation input schema version or kind.');
   }
+  for (const field of ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']) {
+    const descriptor = Object.getOwnPropertyDescriptor(input.source_snapshot, field);
+    if (descriptor?.enumerable === false) rejectNonJsonSerializable();
+  }
   if (!nonEmptyString(input.owner.id) || !nonEmptyString(input.owner.kind) ||
       !nonEmptyString(input.source_snapshot.namespace_id) || !nonEmptyString(input.source_snapshot.snapshot_id) ||
       !nonEmptyString(input.source_snapshot.revision) || !nonEmptyString(input.source_snapshot.root_sha256) ||

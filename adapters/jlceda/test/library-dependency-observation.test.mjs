@@ -1052,3 +1052,23 @@ test('accepts v1 input discriminators and legacy omissions independently', () =>
     assert.equal(result.verification.engineering_verified, false);
   }
 });
+
+for (const property of ['data', 'getter']) {
+  test(`rejects non-enumerable source snapshot binding ${property}`, () => {
+    const input = base();
+    const result = compileLibraryDependencyObservation(input);
+    assert.deepEqual(result.source_snapshot, input.source_snapshot);
+    for (const field of ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']) {
+      const source_snapshot = {...input.source_snapshot};
+      const value = source_snapshot[field];
+      let reads = 0;
+      const descriptor = property === 'data' ? {value} : {
+        get() { reads++; return value; },
+      };
+      Object.defineProperty(source_snapshot, field, {...descriptor, enumerable: false});
+      assert.throws(() => compileLibraryDependencyObservation({...input, source_snapshot}),
+        {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'}, field);
+      assert.equal(reads, 0);
+    }
+  });
+}
