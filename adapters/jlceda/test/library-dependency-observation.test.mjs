@@ -38,6 +38,45 @@ const completeCoverage = overrides => ({
   supported_dependency_kinds: ['SYMBOL'], ...overrides,
 });
 
+test('reference presence distinguishes omitted input from an explicit missing marker', () => {
+  for (const reference_mode of ['target_id', 'source_id_mapping']) {
+    for (const coverage of [completeCoverage(), base().coverage]) {
+      const omitted = base({reference_mode, coverage});
+      delete omitted.raw_reference;
+      const explicit = base({reference_mode, coverage, raw_reference: {missing: true}});
+      const before = structuredClone([omitted, explicit]);
+      const missing = compileLibraryDependencyObservation(omitted);
+      const malformed = compileLibraryDependencyObservation(explicit);
+      assert.equal(missing.observation_state, 'missing-reference');
+      assert.equal(malformed.observation_state, 'invalid-reference');
+      assert.equal(missing.raw_reference, null);
+      assert.deepEqual(malformed.raw_reference, {missing: true});
+      assert.notEqual(missing.observation_id, malformed.observation_id);
+      for (const [input, result] of [[omitted, missing], [explicit, malformed]]) {
+        assert.deepEqual(compileLibraryDependencyObservation(input), result);
+        assert.equal(result.resolution.state, 'unknown');
+        assert.equal(result.resolution.target, null);
+        assert.equal(result.coverage.absent_authorized, false);
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.equivalence, 'not-verified');
+        assert.equal(result.verification.engineering_verified, false);
+      }
+      assert.deepEqual([omitted, explicit], before);
+    }
+  }
+});
+
+test('reference presence correction preserves existing explicit reference IDs', () => {
+  // Captured from parent 40d8f82d2c07629533a3f32d5317489821916061 before the fix.
+  for (const [raw_reference, expected] of [
+    ['sym-1', 'depobs-2f02ff254830a92333cb93b88a631e2d6a3d1a8f663c99cf40704c8c31871c2b'],
+    [null, 'depobs-efdaa5f764ca26abd4c6062821879d750b50303846fe010615c33d3dadf98f90'],
+    [{missing: true}, 'depobs-a87b2230cf1d5e5632e2f4d88c72fad245439bdf29da773ac6fede4129e73cd1'],
+  ]) {
+    assert.equal(compileLibraryDependencyObservation(base({raw_reference})).observation_id, expected);
+  }
+});
+
 test('resolves one exact target candidate and preserves source/target locators', () => {
   const result = compileLibraryDependencyObservation(base({coverage: completeCoverage(), target_candidates: [candidate()]}));
   assert.equal(result.observation_state, 'observed');

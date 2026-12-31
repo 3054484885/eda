@@ -285,7 +285,7 @@ export function compileLibraryDependencyObservation(
     owner: input.owner,
     dependency_kind: input.dependency_kind,
     relation: input.relation,
-    raw_reference: Object.hasOwn(input, 'raw_reference') ? input.raw_reference : {missing: true},
+    ...(Object.hasOwn(input, 'raw_reference') ? {raw_reference: input.raw_reference} : {}),
     source_locator: input.source_locator,
     target_namespace: input.target_namespace ?? null,
     reference_mode: mode,
