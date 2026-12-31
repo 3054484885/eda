@@ -355,6 +355,43 @@ test('rejects missing provenance identities rather than fabricating locators', (
   assert.throws(() => compileLibraryDependencyObservation(base({owner: {id: '', kind: 'device'}})));
 });
 
+test('rejects non-array candidate collections instead of compiling an empty inventory', () => {
+  for (const target_candidates of [null, {}, '', 'not-an-array', false, 0]) {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        const input = base({coverage, target_candidates, reference_mode});
+        const before = structuredClone(input);
+        assert.throws(() => compileLibraryDependencyObservation(input),
+          /Target candidates must carry explicit kind, namespace and identity/,
+          `${JSON.stringify(target_candidates)}, ${reference_mode}, ${coverage.enumeration_status}`);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
+test('omitted, undefined and empty candidate collections retain conservative lookup states', () => {
+  for (const candidateInput of ['omitted', undefined, []]) {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        const input = base({coverage, reference_mode, target_candidates: candidateInput});
+        if (candidateInput === 'omitted') delete input.target_candidates;
+        const before = structuredClone(input);
+        const result = compileLibraryDependencyObservation(input);
+        const absent = reference_mode === 'target_id' && coverage.complete === true;
+        assert.equal(result.resolution.state, absent ? 'absent' : 'unknown');
+        assert.equal(result.coverage.absent_authorized, absent);
+        assert.equal(result.resolution.target, null);
+        assert.deepEqual(result.resolution.candidates, []);
+        assert.deepEqual(result.resolution.evidence, []);
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.engineering_verified, false);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
 test('rejects unsupported input discriminators before compiling a v1 observation', () => {
   for (const [field, values] of [
     ['schema_version', [2, 0, '1', null, true, {}, []]],

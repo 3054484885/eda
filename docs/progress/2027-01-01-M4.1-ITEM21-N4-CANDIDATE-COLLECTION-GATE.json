@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM21-N4-CANDIDATE-COLLECTION-GATE",
+  "title": "Item 21：N4 离线候选集合显式 null 拒绝门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅关闭 compileLibraryDependencyObservation 把显式 target_candidates=null 当成空数组的离线输入边界；起始 HEAD 838b77cd220425ec2695dbdfd834bfdd74fb73e9，分支 agent/m4.1-strict-identity-20261222，派发 task_afb03048c328。completed 只表示本软件子节点完成，不代表 N4、M4.1-B、M4.1 或来源/迁移准入通过。",
+  "work_completed": [
+    "核对起始 HEAD 和干净工作树，重读 M4.1 执行规划，并全量读取/解析 589 份进度 JSON（455 份涉及 M4.1）；按候选集合、输入 null 和编译器关键词筛查既有工作，确认本项不重复 Items 13/14/16/17/18/19/20。",
+    "先在现有 coverage 合同明确候选集合必须为数组，保留省略/undefined 兼容；再添加拒绝非数组与空集合兼容的两个测试，观察红测后才修改一行源码。",
+    "将空值合并默认改为仅 undefined 默认，使显式 null 进入已有 Array.isArray 拒绝路径；继续沿用原有候选错误、身份门禁、覆盖门禁和返回验证状态。",
+    "新增反例覆盖 null、对象、空字符串、其他字符串、布尔和数字在两种 reference_mode、完整/部分覆盖下的 24 组组合；兼容测试覆盖省略、undefined 和空数组的 12 组组合。"
+  ],
+  "problems": [
+    "基线 target_candidates ?? [] 抹除了 null 与空数组的区别；新构建的离线探针实际输出 target_candidates=null、state=absent、absent_authorized=true。已有数组校验位于默认处理之后，没有拒绝该输入。",
+    "Item 19 仅校验输入 schema_version/kind，Item 20 仅修复嵌套证据引用共享，均未覆盖候选集合 null；N1/A1.4 来源 locator、全工程覆盖、pin-pad 权威和跨文件修订仍未闭合。"
+  ],
+  "solutions": [
+    "以既有 TypeScript 可选数组类型和单一合同为边界，只区分 undefined 与显式非数组；不新增 schema、依赖、错误类型、库存读取或迁移功能。",
+    "通过红测和基线探针定位默认处理问题；已有 Array.isArray 检查可拒绝 null，最小修复让 null 到达该检查；合法空数组仍按覆盖与 reference_mode 决定 absent/unknown。",
+    "公开范围仅本节点源码、测试、合同和唯一 JSON/生成 Markdown；所有红绿与发布日志保留在 D: 私有 runtime，不发布原始工程、库或其他许可材料。"
+  ],
+  "next_goals": [
+    "由协调者继续选择尚未完成的独立节点；N1-N3 的来源 blocker 未关闭前，不读取真实目标库，不解锁迁移。",
+    "Item 16 的完整 Python 回归仍需另立授权执行并保留最终退出码与汇总，本项不补写该历史结果。"
+  ],
+  "validation": [
+    "每次构建、测试和 Python 反馈工具均先在同一无 profile PowerShell 进程加载 scripts/project-env.ps1；D: 空间检查保留约 41.9 GiB，未改全局 PATH、HOME 或配置。",
+    "红测：npm.cmd --prefix adapters/jlceda run build 退出码 0；node --test --test-concurrency=1 --test-name-pattern='candidate collections' adapters/jlceda/test/library-dependency-observation.test.mjs，1 passed / 1 failed，退出码 1，失败为 Missing expected exception: null, target_id, complete。",
+    "补充基线探针通过当前刚生成的 JS 调用真实编译器，以完整合成 inventory 和显式 null 候选集合记录 absent/absent_authorized=true；探针仅用内存合成数据，无文件/宿主/网络读取。",
+    "绿测：npm.cmd --prefix adapters/jlceda run build 退出码 0；node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs，55 passed / 0 failed / 0 skipped，退出码 0。",
+    "Markdown 由 scripts/stage_feedback.py render 生成；stage_feedback check 使用本次起始 base 838b77cd220425ec2695dbdfd834bfdd74fb73e9，提交后再次核对 base..HEAD；diff、文件范围、正常 push 与 ls-remote 回执保存在本地 publication.log，最终 SHA 由 worker_done 报告。"
+  ],
+  "remaining_limits": [
+    "本项只拒绝非数组候选集合，不是完整运行时 schema 校验；省略和 undefined 沿用既有兼容行为，真实 inventory 是否完整、正确或新鲜仍由独立证据决定。",
+    "仅合成离线夹具与 AI 自检，派发配置 gpt-6.1-sol / high；无独立人工工程签核或生产方修订认证。",
+    "未运行完整 npm/Python 回归，未使用 limengpc、浏览器、原生 EDA 宿主、真实目标工程/库、Gateway 或 EEXT 验证；相邻三文件回归覆盖编译器及其既有模型 sidecar 和来源适配边界。",
+    "Item 16 仍 blocked，N1-N3/A1.4、N4/M4.1-B 和迁移仍未获准入；candidate-unreviewed、equivalence=not-verified、engineering_verified=false 及 Item 13 的模型支持/权威限制保持。",
+    "未取得 CI 结果，不声称 DRC、宿主保存重开、工业验收或模型准确率通过；GitHub 报告不表示私有日志已公开。"
+  ],
+  "research_basis": [
+    "沿用本会话已读取的 D:/eda agent/.agents/skills/contract-first/SKILL.md，先修订单一 coverage 合同再写消费者可观测的拒绝/兼容测试；不另建重复类型或合同。",
+    "repo-scan、diagnosing-bugs、karpathy-guidelines、delivery-gate 的 C: 预装技能只读使用；repo-scan 仅为外部安装指引，未安装扫描器，以 Git/rg 和进度 JSON 盘点核对重复工作。",
+    "diagnosing-bugs 使用实际红测与返回状态探针隔离 null 默认处理缺口；karpathy-guidelines 采用一行源码修复；delivery-gate 应用 D: 空间、原始日志、反馈/范围/diff/远端核验，不安装全局 hook 或写 C: 学习库。",
+    "本项为工程输入合同修订，不引入论文算法或研究结果；合法空清单的声明门禁不构成真实库闭包或工程正确性证明。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-B-MODEL3D-ASSET-BINDING-OFFLINE.json",
+    "docs/progress/2027-01-01-M4.1-B-ITEM-14-LIBRARY-DEPENDENCY-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-B-N4-DEPENDENCY-COVERAGE-CONTRACT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM18-N4-INVENTORY-IDENTITY-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM19-N4-INPUT-DISCRIMINATOR-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM20-N4-EVIDENCE-DETACHMENT.json",
+    ".runtime/evidence/m41-item21-candidate-collection-20270101/build-red.log",
+    ".runtime/evidence/m41-item21-candidate-collection-20270101/red.log",
+    ".runtime/evidence/m41-item21-candidate-collection-20270101/null-baseline.log",
+    ".runtime/evidence/m41-item21-candidate-collection-20270101/build-green.log",
+    ".runtime/evidence/m41-item21-candidate-collection-20270101/green.log",
+    ".runtime/evidence/m41-item21-candidate-collection-20270101/publication.log"
+  ]
+}

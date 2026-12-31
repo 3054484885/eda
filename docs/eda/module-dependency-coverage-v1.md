@@ -27,6 +27,8 @@
 
 ## 状态及失败关闭规则
 
+`target_candidates` 省略或为 JavaScript `undefined` 时兼容为空数组；显式提供时必须为数组，`null` 和其他非数组值必须抛出候选输入错误，不得转换成空清单后产生 `absent` 或其他观察记录。显式空数组仍受既有 namespace、inventory 身份和完整覆盖门禁约束，不独立证明目标不存在。
+
 `compileLibraryDependencyObservation` 返回的 `resolution.evidence` 必须深复制匹配引用候选的证据，保持原有顺序与嵌套内容。编译后修改调用方证据不得改写观察结果，修改返回证据也不得改写调用方输入或同一结果中的 `target`/`candidates` 证据。此处要求对象引用分离，不保证返回对象不可修改，也不认证证据权威。
 
 `compileLibraryDependencyObservation` 的输入判别字段若出现，必须严格为数字 `schema_version=1` 和字符串 `kind=jlceda-library-dependency-observation-input`。未知版本、错误类型或显式 null 必须抛出错误，不能按 v1 解释并返回观察记录。为兼容已有调用，两个字段各自省略时仍按当前 v1 合同处理；这不授予未来版本兼容性。
