@@ -29,6 +29,8 @@
 
 `observation_id` 的身份材料必须区分缺失 `raw_reference` 键与任何显式 JSON 值，包括 `{ "missing": true }`；缺键不得用调用方可提供的值代替。缺键时身份材料省略该字段，显式值保持既有编码，重复编译仍须稳定。此修正会改变旧实现中缺键观察的 ID，显式引用值的 ID 保持不变；不会迁移或改写既有观察记录，使用旧缺键 ID 的调用方须从原输入重新编译并核对关联。输出仍以 `observation_state=missing-reference`、`raw_reference=null` 表示缺键，显式 null 仍为 `invalid-reference`，不因此改变解析或验证状态。
 
+观察身份材料中的数值（包括嵌套对象和数组内的数值）必须有限；JavaScript 内存输入中的 `NaN`、正 `Infinity` 和负 `Infinity` 必须抛出既有 JSON 可序列化输入错误，不得由 JSON 编码静默替换成 null 后返回观察记录。合法 JSON 数值和显式 null 保持既有编码、观察及解析状态；不迁移或改写历史记录。这是身份材料的数值边界，不是完整 JSON Schema 校验，也不改变候选 `evidence` 未知条目的合同。
+
 `reference_mode` 省略或为 JavaScript `undefined` 时兼容为 `target_id`；显式值只接受 `target_id` 或 `source_id_mapping`，`null`、其他类型和未知字符串必须抛出引用模式错误，不得默认成直接目标 ID 查询。仅 `target_id` 可在完整 inventory 下产生 `absent`；`source_id_mapping` 未命中仍为 `unknown`，不能用目标 ID 查询代替映射。
 
 `target_candidates` 省略或为 JavaScript `undefined` 时兼容为空数组；显式提供时必须为数组，`null` 和其他非数组值必须抛出候选输入错误，不得转换成空清单后产生 `absent` 或其他观察记录。显式空数组仍受既有 namespace、inventory 身份和完整覆盖门禁约束，不独立证明目标不存在。

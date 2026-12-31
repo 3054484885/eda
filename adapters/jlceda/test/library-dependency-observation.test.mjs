@@ -38,6 +38,49 @@ const completeCoverage = overrides => ({
   supported_dependency_kinds: ['SYMBOL'], ...overrides,
 });
 
+for (const [label, value] of [['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity]]) {
+  for (const [shape, raw_reference] of [
+    ['direct', value], ['object', {reference: {value}}], ['array', ['reference', [value]]],
+  ]) {
+    test(`rejects non-finite identity numbers: ${label}, ${shape}`, () => {
+      for (const reference_mode of ['target_id', 'source_id_mapping']) {
+        for (const coverage of [completeCoverage(), base().coverage]) {
+          const input = base({raw_reference, reference_mode, coverage});
+          const before = structuredClone(input);
+          assert.throws(() => compileLibraryDependencyObservation(input),
+            /Dependency observation input must be JSON-serializable/);
+          assert.deepEqual(input, before);
+        }
+      }
+    });
+  }
+}
+
+test('finite identity numbers and explicit null preserve conservative observations', () => {
+  for (const raw_reference of [null, 0, -1, 0.5, Number.MAX_VALUE, {reference: {value: 12}}, ['reference', [12]]]) {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      const input = base({
+        raw_reference, reference_mode, coverage: completeCoverage(),
+        source_locator: {...locator, coordinates: {x: 0.5, y: -1}},
+      });
+      const before = structuredClone(input);
+      const result = compileLibraryDependencyObservation(input);
+      assert.equal(result.observation_state, 'invalid-reference');
+      assert.deepEqual(result.raw_reference, raw_reference);
+      assert.deepEqual(JSON.parse(JSON.stringify(result)).raw_reference, raw_reference);
+      assert.deepEqual(result.source_locator, input.source_locator);
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.resolution.target, null);
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+      assert.deepEqual(compileLibraryDependencyObservation(input), result);
+      assert.deepEqual(input, before);
+    }
+  }
+});
+
 test('reference presence distinguishes omitted input from an explicit missing marker', () => {
   for (const reference_mode of ['target_id', 'source_id_mapping']) {
     for (const coverage of [completeCoverage(), base().coverage]) {

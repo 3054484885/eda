@@ -120,6 +120,9 @@ const stableJson = (value: unknown): string => {
   if (isObject(value)) {
     return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
   }
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new Error('Dependency observation input must be JSON-serializable.');
+  }
   const encoded = JSON.stringify(value);
   if (encoded === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
   return encoded;

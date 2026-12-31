@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM27-N4-FINITE-IDENTITY-GATE",
+  "title": "Item 27：N4 离线观察身份材料有限数门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅关闭 compileLibraryDependencyObservation 身份材料中的非有限数被 JSON 编码静默替换成 null 的离线合同缺口；执行规划 docs/architecture/m4.1-next-stage-execution-plan.md 第 46–48 行允许并行推进 N4 离线合同，ADR-003 要求非有限数失败反例。起始 HEAD 及直接父提交 base 为 4e2d72a74fda946b5d5997b729bb7ad0e4643f7e，分支 agent/m4.1-strict-identity-20261222，派发 task_d84711b9eb49。completed 只表示本软件子节点完成，N4、M4.1-B、M4.1 和迁移准入均未完成。",
+  "work_completed": [
+    "只读核对当前分支、干净起始工作树、执行规划及全部 595 份 progress JSON，其中 462 份含 M4.1；排除 Items13–26，在编辑前通过 task-update 报告唯一缺口、计划行号、输入输出和阻塞边界。",
+    "本节点只处理递归身份编码器的有限数边界，不重复 Item25 的缺键引用身份区别、Item26 的 evidence 顶层槽位或其他既有候选门禁。",
+    "先补既有合同和 9 个拒绝反例、1 个有限数/null 控制测试，实际复现失败后，在 stableJson 的原始值编码前增加三行有限数守卫；没有更换摘要算法或身份结构。",
+    "有效 JSON 输入沿用原编码与状态；不迁移或改写历史观察，不扩大未知 evidence 条目合同，不产生目标工程写入。"
+  ],
+  "problems": [
+    "JSON.stringify 会将 NaN、Infinity、-Infinity 编码为 null，而原观察的 raw_reference 仍保留非有限数；内存记录与 JSON 发布值不一致，原递归身份编码器未拒绝这种输入。",
+    "修复前真实构建 JS 的纯内存探针接受三种非有限 raw_reference，返回 unknown、engineering_verified=false，序列化后的 raw_reference 均变成 null；这是软件序列化缺口，不是目标存在性或工程正确性结论。",
+    "N1–N3/A1.4 的来源覆盖、locator、pin-pad、跨文件 revision lineage 与独立权威证据仍不足；Item16 完整 Python 回归仍 blocked。"
+  ],
+  "solutions": [
+    "在既有递归 stableJson 中对 number 使用 Number.isFinite；非有限值抛出既有 Dependency observation input must be JSON-serializable. 错误，不返回观察记录。嵌套对象和数组使用同一递归检查。",
+    "拒绝测试覆盖三种数值、直接/嵌套对象/嵌套数组形状，并交叉覆盖两种引用模式和完整/部分 coverage；输入保持不变。有限数/null 控制检查序列化往返、确定性、输入不变及保守状态。",
+    "公开范围精确限定 compiler、对应测试、既有合同、本 JSON 与生成 Markdown 五个文件；原始构建、红绿、探针、回归与发布回执保留在 D: 私有 runtime。"
+  ],
+  "next_goals": [
+    "由协调者根据最新规划选择后续独立节点；来源和目标准入 blocker 未关闭之前，不启动真实目标库查询或迁移。",
+    "单独处理 Item16 已记录的完整 Python 回归门禁；本次定向 Node 回归不替代它，也不关闭 M4.1 的工程验收。"
+  ],
+  "validation": [
+    "所有构建、测试与 Python 工具在无 profile PowerShell 同一进程先加载 scripts/project-env.ps1；所有任务输出位于 D:，起始空间约 41.9 GiB，未改全局 PATH、HOME 或配置。",
+    "基线与修复后 npm --prefix adapters/jlceda run build 均退出码 0。",
+    "红测：node --test --test-concurrency=1 --test-name-pattern='non-finite identity numbers|finite identity numbers and explicit null' adapters/jlceda/test/library-dependency-observation.test.mjs；10 tests，1 passed、9 failed、0 skipped，退出码 1，拒绝反例全部为 Missing expected exception。",
+    "最小守卫后同一定向测试 10 passed、0 failed、0 skipped，退出码 0；9 项拒绝测试交叉检查 36 组调用，控制覆盖有限数与显式 null、对象/数组嵌套值及有限 locator 坐标。",
+    "相关消费者回归：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs；94 passed、0 failed、0 skipped，退出码 0，含既有 84 项与新增 10 项，也覆盖既有显式引用 ID 稳定性。",
+    "发布流程执行 stage_feedback.py render、以直接父提交 4e2d72a74fda946b5d5997b729bb7ad0e4643f7e 为 base 的 check，提交后再次核对 base..HEAD，执行 diff check、五文件精确范围、push、git ls-remote 完整 SHA 和最终工作树/临时件检查；实际回执保留于 publication.log，最终 SHA 在 worker_done 回报。"
+  ],
+  "remaining_limits": [
+    "仅约束当前递归编码器遍历的身份材料数值，不是完整 runtime JSON Schema、任意对象/Proxy/getter/toJSON 防护或候选 evidence 内容校验；未编码进身份材料的未知 evidence 条目仍沿用既有合同。",
+    "合法 JSON 的数值和显式 null 编码保持；不重算历史记录，不宣称旧非有限输入记录已修复。候选缺失/未知时 target=null、unknown、candidate-unreviewed、not-verified、engineering_verified=false 保持，blocked 准入边界不变。",
+    "保留 Item13 model3d_resolution=unsupported、revision_authority=unknown，以及 N1–N3/A1.4、N4/M4.1-B、迁移准入的未完成状态。无独立人工工程签核，仅合成夹具与执行代理自检，派发配置 gpt-6.1-sol / high。",
+    "未使用 limengpc、浏览器、真实 EDA 宿主、Gateway、EEXT、在线目标工程/库、无关 worktree 或其他 worker；未运行完整 npm/Python 回归，Item16 仍 blocked，未取得 CI 结果。",
+    "未验证真实目标身份、新鲜度、revision 权威、宿主保存重开、DRC 或工业验收，不作代码删减比例、性能倍数、AI 准确率或全功能无回归声明。",
+    "保留原始证据和构建输出；本任务未创建临时脚本、下载件或调试源码，最终清理仅检查本任务临时件，不删除原始日志、共享缓存或他人文件；runtime 指针不表示日志已公开。"
+  ],
+  "research_basis": [
+    "本节点属于已有 TypeScript JSON 序列化边界的功能正确性修复，无新增论文算法、模型调用、效果实验或摘要算法变更。",
+    "使用已读取的项目本地 contract-first，以及预装只读 diagnosing-bugs、karpathy-guidelines、delivery-gate：合同与失败反例先行、实际探针、最小守卫、定向回归与发布证据核对；未安装全局 hook，未写 C: 学习库。",
+    "repo-scan 技能仅提供外部安装指引，本轮没有安装或运行该扫描器；实际范围核对使用 Git/rg 和全部 progress JSON 解析，不将其描述为外部扫描器结果。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-ITEM25-N4-REFERENCE-PRESENCE-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM26-N4-EVIDENCE-SLOT-GATE.json",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/baseline-scan.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/build-before.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/nonfinite-before.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/red.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/build-after.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/green.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/regression.log",
+    ".runtime/evidence/m41-item27-finite-identity-20270101/publication.log"
+  ]
+}
