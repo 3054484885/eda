@@ -1,55 +1,55 @@
-﻿{
-    "schema_version":  1,
-    "phase_id":  "M41-OFFICIAL-SOURCE",
-    "title":  "M4.1 official source evidence record",
-    "date":  "2026-12-31",
-    "status":  "completed",
-    "scope":  "Record only what the supplied official and official-media sources establish about CLI, AI/Agent calls, APIs, MCP, structured results, and review loops. Preserve the boundary between source claims and local host acceptance.",
-    "work_completed":  [
-                           "Recorded the official JLC factory-visit page dated 2026-12-09 as evidence for a CLI system, AI/Agent invocation, API ordering, and stated complexity boundaries.",
-                           "Recorded the Xinhua Economic Information report dated 2026-12-28 as evidence for CLI, extension APIs, MCP, structured results, and a review loop covering netlists, object counts, and rendered screenshots.",
-                           "Recorded the supplied WeChat URL and its current fetch failure as an unavailable source observation rather than an inferred claim."
-                       ],
-    "problems":  [
-                     "The supplied WeChat URL https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q was not reachable during the current fetch attempt, so its contents are not treated as verified.",
-                     "Official media descriptions do not establish this machine\u0027s host identity, local installation version, authenticated session, project binding, or successful native execution.",
-                     "No source in this record independently proves complete M4.1 engineering acceptance or repository-wide coverage."
-                 ],
-    "solutions":  [
-                      "Use the two reachable official sources as provenance for capability descriptions only, with URL and publication date retained in the evidence text.",
-                      "Keep host, local runtime, authentication, project, revision, and native readback claims outside the set of facts attributed to media sources.",
-                      "Persist the unavailable WeChat fetch as a bounded negative observation so later work can retry without upgrading absence to evidence."
-                  ],
-    "next_goals":  [
-                       "If needed, independently capture the cited pages again and record retrieval metadata without changing this source-boundary statement.",
-                       "Pair source claims with task-owned native evidence before making any M4.1 acceptance statement.",
-                       "Preserve this record alongside the strict-identity progress trail and review it when publication evidence is assembled."
-                   ],
-    "validation":  [
-                       "JSON conforms to the adjacent progress schema and the generated Markdown is rendered from that JSON.",
-                       "Reachable source facts are limited to the supplied official JLC page and Xinhua Economic Information report, with dates stated as 2026-12-09 and 2026-12-28.",
-                       "The WeChat URL fetch failure and the host/local acceptance boundary are explicitly recorded.",
-                       "Temporary copies of .agents/team.json and docs/eda/development-readiness-20261208.md were present for stage_feedback checking and are excluded from the commit."
-                   ],
-    "remaining_limits":  [
-                             "No local host, native application, authenticated account, project, revision, or browser state is proven by this record.",
-                             "No CLI/API/MCP call was executed as part of this documentation-only change.",
-                             "The unavailable WeChat page remains unverified until a later successful retrieval or user-supplied capture is recorded.",
-                             "This record does not substitute for independent revision authority, fresh readback, engineering signoff, or full M4.1 acceptance."
-                         ],
-    "research_basis":  [
-                           "Official JLC factory-visit page: https://www.jlc.com/portal/factoryVisitDetails/65544, publication date 2026-12-09. It describes the CLI system, AI/Agent invocation, API ordering, and complexity boundaries.",
-                           "Xinhua Economic Information: https://www.jjckb.cn/20261228/46f268b9f00b444885f41781a4a59232/c.html, publication date 2026-12-28. It describes CLI, extension APIs, MCP, structured results, and review of netlists, object counts, and rendered screenshots.",
-                           "Supplied WeChat URL: https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q. Current fetch attempt was unreachable, so no content claim is derived from it."
-                       ],
-    "architecture_refs":  [
-                              "docs/architecture/development-plan.md",
-                              "docs/development/governance.md",
-                              "docs/eda/development-readiness-20261208.md",
-                              ".agents/team.json"
-                          ],
-    "evidence_refs":  [
-                          "docs/progress/2026-12-31-M41-OFFICIAL-SOURCE.json",
-                          "docs/eda/development-readiness-20261208.md"
-                      ]
+{
+  "schema_version": 1,
+  "phase_id": "M41-OFFICIAL-SOURCE",
+  "title": "M4.1 official source evidence record",
+  "date": "2026-12-31",
+  "status": "completed",
+  "scope": "Record only what the supplied official and official-media sources establish about CLI, AI/Agent calls, APIs, MCP, structured results, and review loops. Preserve the boundary between source claims and local host acceptance.",
+  "work_completed": [
+    "Recorded the official JLC factory-visit page dated 2026-12-09 as evidence for a CLI system, AI/Agent invocation, API ordering, and stated complexity boundaries.",
+    "Recorded the Xinhua Economic Information report dated 2026-12-28 as evidence for CLI, extension APIs, MCP, structured results, and a review loop covering netlists, object counts, and rendered screenshots.",
+    "Recorded the supplied WeChat URL and its current fetch failure as an unavailable source observation rather than an inferred claim."
+  ],
+  "problems": [
+    "The supplied WeChat URL https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q was not reachable during the current fetch attempt, so its contents are not treated as verified.",
+    "Official media descriptions do not establish this machine's host identity, local installation version, authenticated session, project binding, or successful native execution.",
+    "No source in this record independently proves complete M4.1 engineering acceptance or repository-wide coverage."
+  ],
+  "solutions": [
+    "Use the two reachable official sources as provenance for capability descriptions only, with URL and publication date retained in the evidence text.",
+    "Keep host, local runtime, authentication, project, revision, and native readback claims outside the set of facts attributed to media sources.",
+    "Persist the unavailable WeChat fetch as a bounded negative observation so later work can retry without upgrading absence to evidence."
+  ],
+  "next_goals": [
+    "If needed, independently capture the cited pages again and record retrieval metadata without changing this source-boundary statement.",
+    "Pair source claims with task-owned native evidence before making any M4.1 acceptance statement.",
+    "Preserve this record alongside the strict-identity progress trail and review it when publication evidence is assembled."
+  ],
+  "validation": [
+    "JSON conforms to the adjacent progress schema and the generated Markdown is rendered from that JSON.",
+    "Reachable source facts are limited to the supplied official JLC page and Xinhua Economic Information report, with dates stated as 2026-12-09 and 2026-12-28.",
+    "The WeChat URL fetch failure and the host/local acceptance boundary are explicitly recorded.",
+    "Temporary copies of .agents/team.json and docs/eda/development-readiness-20261208.md were present for stage_feedback checking and are excluded from the commit."
+  ],
+  "remaining_limits": [
+    "No local host, native application, authenticated account, project, revision, or browser state is proven by this record.",
+    "No CLI/API/MCP call was executed as part of this documentation-only change.",
+    "The unavailable WeChat page remains unverified until a later successful retrieval or user-supplied capture is recorded.",
+    "This record does not substitute for independent revision authority, fresh readback, engineering signoff, or full M4.1 acceptance.",
+    "The historical development-readiness note is local background and was excluded from publication. The linked language-stack document records the architecture decision."
+  ],
+  "research_basis": [
+    "Official JLC factory-visit page: https://www.jlc.com/portal/factoryVisitDetails/65544, publication date 2026-12-09. It describes the CLI system, AI/Agent invocation, API ordering, and complexity boundaries.",
+    "Xinhua Economic Information: https://www.jjckb.cn/20261228/46f268b9f00b444885f41781a4a59232/c.html, publication date 2026-12-28. It describes CLI, extension APIs, MCP, structured results, and review of netlists, object counts, and rendered screenshots.",
+    "Supplied WeChat URL: https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q. Current fetch attempt was unreachable, so no content claim is derived from it."
+  ],
+  "architecture_refs": [
+    "docs/architecture/development-plan.md",
+    "docs/development/governance.md",
+    "docs/architecture/language-stack.md",
+    ".agents/team.json"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-31-M41-OFFICIAL-SOURCE.json"
+  ]
 }

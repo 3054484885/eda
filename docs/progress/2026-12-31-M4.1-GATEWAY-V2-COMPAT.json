@@ -1,1 +1,50 @@
-﻿{"schema_version":1,"phase_id":"M4.1-GATEWAY-V2-COMPAT-20261231","title":"M4.1 Gateway V2 compatibility assessment","date":"2026-12-31","status":"blocked","scope":"Assess current-source compatibility between the native lceda-pro contract and a proposed Gateway V2 adapter.","work_completed":["Inspected the target checkout at baseline ca8cda0a7c01fc1677019a1bed9a45ecd1f14071 on branch agent/m4.1-strict-identity-20261222.","Confirmed no current Gateway V2, GatewayV2, gateway-v2 adapter, or manifest exists in the checkout.","Reviewed official-cli-SKILL.md and official-cli-README.md snapshots and the language-stack, development-readiness, and REA targeted-check references.","Recorded principle-level compatibility for unified {ok,value,logs,durationMs} success responses, {ok:false,error:{code,message}} failures, business value, session/identity, and persist/readback barriers."],"problems":["No field-level executable mapping can be established from current source or official snapshots.","Local client, online Gateway, browser, and limengpc were not verified.","Historical .runtime gateway/adapter paths are not current source and cannot establish implementation evidence.","npm, tests, builds, and browser verification were not run."],"solutions":["Keep the assessment blocked and principle-compatible only.","Require a current Gateway V2 adapter or manifest plus field-level mapping and real host/readback evidence before claiming executable compatibility."],"validation":["Baseline verified with git rev-parse HEAD: ca8cda0a7c01fc1677019a1bed9a45ecd1f14071.","stage_feedback render and check were run in the isolated clone after copying the two existing protection references.","No npm, full test, build, browser, local client, online Gateway, or limengpc execution was performed."],"remaining_limits":["This report does not prove a Gateway V2 implementation, online availability, browser behavior, or native persistence/readback.","Only current repository references and official documentation snapshots support the principle-level assessment."],"research_basis":["research/01_sources/web/official-cli-SKILL.md","research/01_sources/web/official-cli-README.md","docs/architecture/language-stack.md","docs/eda/development-readiness-20261208.md","docs/eda/rea-targeted-check.md"],"architecture_refs":["docs/architecture/language-stack.md","docs/eda/development-readiness-20261208.md","docs/eda/rea-targeted-check.md"],"evidence_refs":["research/01_sources/web/official-cli-SKILL.md","research/01_sources/web/official-cli-README.md"],"next_goals":["Add a current Gateway V2 adapter or manifest with executable field mappings, then perform real client, online Gateway, browser, and persist/readback verification."]}
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-GATEWAY-V2-COMPAT-20261231",
+  "title": "M4.1 Gateway V2 compatibility assessment",
+  "date": "2026-12-31",
+  "status": "blocked",
+  "scope": "Assess current-source compatibility between the native lceda-pro contract and a proposed Gateway V2 adapter.",
+  "work_completed": [
+    "Inspected the target checkout at baseline ca8cda0a7c01fc1677019a1bed9a45ecd1f14071 on branch agent/m4.1-strict-identity-20261222.",
+    "Confirmed no current Gateway V2, GatewayV2, gateway-v2 adapter, or manifest exists in the checkout.",
+    "Reviewed official-cli-SKILL.md and official-cli-README.md snapshots and the language-stack, development-readiness, and REA targeted-check references.",
+    "Recorded principle-level compatibility for unified {ok,value,logs,durationMs} success responses, {ok:false,error:{code,message}} failures, business value, session/identity, and persist/readback barriers."
+  ],
+  "problems": [
+    "No field-level executable mapping can be established from current source or official snapshots.",
+    "Local client, online Gateway, browser, and limengpc were not verified.",
+    "Historical .runtime gateway/adapter paths are not current source and cannot establish implementation evidence.",
+    "npm, tests, builds, and browser verification were not run."
+  ],
+  "solutions": [
+    "Keep the assessment blocked and principle-compatible only.",
+    "Require a current Gateway V2 adapter or manifest plus field-level mapping and real host/readback evidence before claiming executable compatibility."
+  ],
+  "validation": [
+    "Baseline verified with git rev-parse HEAD: ca8cda0a7c01fc1677019a1bed9a45ecd1f14071.",
+    "stage_feedback render and check were run in the isolated clone after copying the two existing protection references.",
+    "No npm, full test, build, browser, local client, online Gateway, or limengpc execution was performed."
+  ],
+  "remaining_limits": [
+    "This report does not prove a Gateway V2 implementation, online availability, browser behavior, or native persistence/readback.",
+    "Only current repository references and official documentation snapshots support the principle-level assessment.",
+    "The official CLI snapshots, historical development-readiness note, and targeted REA note are local background listed under research basis. The repository links cover the published architecture and R1 native CLI diagnostic only."
+  ],
+  "research_basis": [
+    "research/01_sources/web/official-cli-SKILL.md",
+    "research/01_sources/web/official-cli-README.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/development-readiness-20261208.md",
+    "docs/eda/rea-targeted-check.md"
+  ],
+  "architecture_refs": [
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2026-12-08-EDA-R1.json"
+  ],
+  "next_goals": [
+    "Add a current Gateway V2 adapter or manifest with executable field mappings, then perform real client, online Gateway, browser, and persist/readback verification."
+  ]
+}

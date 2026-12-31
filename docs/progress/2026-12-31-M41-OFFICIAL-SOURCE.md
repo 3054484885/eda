@@ -37,6 +37,7 @@
 - No CLI/API/MCP call was executed as part of this documentation-only change.
 - The unavailable WeChat page remains unverified until a later successful retrieval or user-supplied capture is recorded.
 - This record does not substitute for independent revision authority, fresh readback, engineering signoff, or full M4.1 acceptance.
+- The historical development-readiness note is local background and was excluded from publication. The linked language-stack document records the architecture decision.
 
 ## 论文依据及方法边界
 
@@ -48,13 +49,12 @@
 
 - [docs/architecture/development-plan.md](../../docs/architecture/development-plan.md)
 - [docs/development/governance.md](../../docs/development/governance.md)
-- [docs/eda/development-readiness-20261208.md](../../docs/eda/development-readiness-20261208.md)
+- [docs/architecture/language-stack.md](../../docs/architecture/language-stack.md)
 - [.agents/team.json](../../.agents/team.json)
 
 ## 证据入口
 
 - [docs/progress/2026-12-31-M41-OFFICIAL-SOURCE.json](../../docs/progress/2026-12-31-M41-OFFICIAL-SOURCE.json)
-- [docs/eda/development-readiness-20261208.md](../../docs/eda/development-readiness-20261208.md)
 
 ## 下一目标
 
