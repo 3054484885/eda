@@ -414,6 +414,27 @@ test('rejects non-array candidate collections instead of compiling an empty inve
   }
 });
 
+for (const [shape, makeCandidates] of [
+  ['only hole', () => Array(1)],
+  ['trailing hole', () => Object.assign(Array(2), {0: candidate()})],
+  ['leading hole', () => Object.assign(Array(2), {1: candidate()})],
+]) {
+  for (const reference_mode of ['target_id', 'source_id_mapping']) {
+    for (const coverage of [completeCoverage(), base().coverage]) {
+      test(`rejects sparse candidate entries: ${shape}, ${reference_mode}, ${coverage.enumeration_status}`, () => {
+        const input = base({
+          coverage, reference_mode, target_candidates: makeCandidates(),
+          raw_reference: reference_mode === 'source_id_mapping' ? 'sym-source-1' : 'sym-1',
+        });
+        const before = structuredClone(input);
+        assert.throws(() => compileLibraryDependencyObservation(input),
+          /Target candidates must carry explicit kind, namespace and identity/);
+        assert.deepEqual(input, before);
+      });
+    }
+  }
+}
+
 test('omitted, undefined and empty candidate collections retain conservative lookup states', () => {
   for (const candidateInput of ['omitted', undefined, []]) {
     for (const reference_mode of ['target_id', 'source_id_mapping']) {

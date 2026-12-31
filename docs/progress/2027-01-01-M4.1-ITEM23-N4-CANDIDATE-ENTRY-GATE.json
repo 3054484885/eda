@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM23-N4-CANDIDATE-ENTRY-GATE",
+  "title": "Item 23：N4 离线候选数组空洞拒绝门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅关闭 compileLibraryDependencyObservation 在 JavaScript 内存调用中跳过 target_candidates 数组空洞的逐项身份校验缺口；本次直接父提交及发布检查 base 为 12c7d2792092cbf3bdebd6c393e9d9dd2f4a55e0，分支 agent/m4.1-strict-identity-20261222，派发 task_d74d99414c34。completed 仅指该离线软件子节点完成，不表示 N4、M4.1-B、M4.1 或迁移准入完成。",
+  "work_completed": [
+    "重读 M4.1 下一阶段规划及现有 progress 记录，591 份 JSON 全部解析成功，其中 458 份文本包含 M4.1；核对起始 HEAD、干净工作树和 Items 13/14/16/17/18/19/20/21/22，既有记录检索未发现数组空洞节点。",
+    "选择目标候选逐项存在性边界，与 Item 21 的非数组集合拒绝、Item 22 的引用模式拒绝及 Item 14 的现有候选身份检查区分；不新增目标库操作、迁移入口或外部 schema 机制。",
+    "先在现有 coverage 合同明确 JavaScript 数组每个索引均须有合法候选，再增加 12 个测试；基线编译器红测全部失败后，仅修改一行候选校验。",
+    "测试覆盖全空洞、尾部空洞、首部空洞三类数组，交叉 target_id/source_id_mapping 与完整/部分覆盖；每个反例检查既有候选错误及调用输入不变。"
+  ],
+  "problems": [
+    "基线候选校验的 Array.prototype.some 跳过空洞，后续 filter 也忽略空洞；12 组纯内存探针确认完整覆盖时，全空洞数组在 target_id 模式产生 absent/absent_authorized=true，夹有单个合法候选的两类数组在两种模式下均产生 resolved。",
+    "部分覆盖仍产生 unknown，source_id_mapping 的全空洞输入也保持 unknown，说明现有覆盖和模式规则没有补上逐项校验缺口；这些结果不构成真实目标库存完整性证据。",
+    "补存 progress 扫描日志时，PowerShell 默认管道编码把内联中文正则替换为问号，导致该次只读扫描脚本语法失败；改用 Unicode 转义后重新扫描成功，失败日志仍保留，不计为产品测试失败或成功。",
+    "N1/A1.4 的 source locator、全工程覆盖、独立 pin-pad 权威及跨文件 revision lineage 仍阻塞；该节点不获取缺失来源或目标证据。"
+  ],
+  "solutions": [
+    "用 Array.from(candidates).some 执行既有身份检查，使数组空洞以 undefined 进入既有 Target candidates must carry explicit kind, namespace and identity 错误分支；不改变后续候选匹配与覆盖决策。",
+    "稠密候选、空数组及省略/undefined 的兼容行为由既有测试继续验证；模型 sidecar 和来源投影消费者一并回归，candidate-unreviewed、not-verified 和 engineering_verified=false 边界保持。",
+    "公开修改仅本节点源码、测试、单一现有合同及唯一 JSON/生成 Markdown；构建、红绿测试、基线探针和发布回执保留于 D: 私有 runtime，不随公开提交发布。"
+  ],
+  "next_goals": [
+    "由协调者继续选择独立未完成节点；来源侧 N1-N3 必要 blocker 全部关闭前，不读取真实目标库、不解锁迁移。",
+    "Item 16 的完整 Python 回归保留 blocked 状态，另行获取授权与实际最终退出码/汇总证据；不把本次定向回归写为全量验证。"
+  ],
+  "validation": [
+    "构建、测试及 Python 反馈工具均在无 profile PowerShell 的同一进程先加载 scripts/project-env.ps1；可控写入和缓存位于 D:，空间检查约 41.9 GiB 可用，无全局 PATH、HOME 或配置修改。",
+    "红测：npm.cmd --prefix adapters/jlceda run build 退出码 0；node --test --test-concurrency=1 --test-name-pattern='sparse candidate entries' adapters/jlceda/test/library-dependency-observation.test.mjs 为 0 passed / 12 failed / 0 skipped，退出码 1，全部因 Missing expected exception 失败。",
+    "基线探针复用测试夹具和刚构建的真实 JS 编译器，运行 12 组纯内存输入并断言实际状态、引用模式和输入不变，退出码 0；观察到错误接受导致的 absent/resolved，以及既有保守 unknown，无真实目标工程、库、宿主或网络读取。",
+    "绿测：npm.cmd --prefix adapters/jlceda run build 退出码 0；node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs 为 69 passed / 0 failed / 0 skipped，退出码 0；覆盖原有 57 项与新增 12 项。",
+    "发布门禁：scripts/stage_feedback.py render 生成 Markdown，check --base 使用直接父提交 12c7d2792092cbf3bdebd6c393e9d9dd2f4a55e0，提交后再次检查 base..HEAD；git diff --check、精确文件范围、正常 push、ls-remote SHA 及最终工作树回执见本地 publication.log，最终完整提交 SHA 见 worker_done。"
+  ],
+  "remaining_limits": [
+    "仅处理普通 JavaScript 内存候选数组空洞，不是完整运行时 schema 校验、任意 Proxy/自定义迭代器防护或库存完整性认证；JSON 数组自身不能编码空洞，不声称 JSON 入口存在相同绕过。",
+    "仅合成夹具与 AI 自检，执行代理派发配置 gpt-6.1-sol / high；没有独立人工工程签核、真实目标身份或新鲜度与修订权威证据。",
+    "未运行完整 npm/Python 回归，Item 16 保持 blocked；未使用 limengpc、浏览器、原生 EDA 宿主、真实目标工程/库、Gateway、EEXT 或无关 worktree。",
+    "N1-N3/A1.4、N4/M4.1-B、迁移准入及模型支持/权威限制保持未关闭；未取得 CI 结果，不声称宿主保存重开、DRC、工程适用、工业验收、准确率或性能提升通过。",
+    "原始日志仅为未随仓库发布的本地证据指针，不能据此声称干净 checkout 可取得运行日志；探针以内联管道执行，未创建临时脚本，保留构建缓存和原始失败/成功证据。"
+  ],
+  "research_basis": [
+    "本项是工程输入合同修订，沿用既有 TypeScript 接口和 coverage 合同，无新增论文算法、检索实验或模型效果结论。",
+    "实际读取并应用项目本地 contract-first 及 C: 预装只读 diagnosing-bugs、karpathy-guidelines、delivery-gate；使用合同/反例优先、真实编译器探针、一行修复、空间/证据/公开范围与发布回执检查。未安装全局 hook，也未写 C: 学习库或配置。",
+    "repo-scan 的已安装 SKILL.md 仅是外部安装指引，本次没有安装或运行其扫描器；使用 Git/rg 和全量 progress JSON 读取检查重复范围，不冒称完成外部结构审计。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-B-MODEL3D-ASSET-BINDING-OFFLINE.json",
+    "docs/progress/2027-01-01-M4.1-B-ITEM-14-LIBRARY-DEPENDENCY-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-B-N4-DEPENDENCY-COVERAGE-CONTRACT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM18-N4-INVENTORY-IDENTITY-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM19-N4-INPUT-DISCRIMINATOR-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM20-N4-EVIDENCE-DETACHMENT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM21-N4-CANDIDATE-COLLECTION-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM22-N4-REFERENCE-MODE-GATE.json",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/progress-scan.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/progress-scan-invocation-error.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/build-red.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/red.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/red-exit.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/sparse-baseline.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/build-green.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/green.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/green-exit.log",
+    ".runtime/evidence/m41-item23-candidate-entry-20270101/publication.log"
+  ]
+}

@@ -188,7 +188,7 @@ export function compileLibraryDependencyObservation(
   const mode = input.reference_mode === undefined ? 'target_id' : input.reference_mode;
   if (mode !== 'target_id' && mode !== 'source_id_mapping') throw new Error('Unsupported dependency reference mode.');
   const candidates = input.target_candidates === undefined ? [] : input.target_candidates;
-  if (!Array.isArray(candidates) || candidates.some(candidate =>
+  if (!Array.isArray(candidates) || Array.from(candidates).some(candidate =>
     !isObject(candidate) || !nonEmptyString(candidate.dependency_kind) ||
     !nonEmptyString(candidate.namespace_id) || !isObject(candidate.target_identity) ||
     !nonEmptyString(candidate.target_identity.id) || !nonEmptyString(candidate.target_identity.kind))) {
