@@ -115,11 +115,38 @@ export interface LibraryDependencyObservation {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const rejectNonJsonSerializable = (): never => {
+  throw new Error('Dependency observation input must be JSON-serializable.');
+};
+
+const assertNoIdentityAccessors = (value: unknown, seen = new Set<object>()): void => {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index++) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
+      if (!('value' in descriptor)) rejectNonJsonSerializable();
+      assertNoIdentityAccessors(descriptor.value, seen);
+    }
+    return;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return;
+  for (const key of Object.keys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
+    if (!('value' in descriptor)) rejectNonJsonSerializable();
+    assertNoIdentityAccessors(descriptor.value, seen);
+  }
+};
+
 const stableJson = (value: unknown): string => {
   if (Array.isArray(value)) {
     for (let index = 0; index < value.length; index++) {
       if (!Object.hasOwn(value, index)) {
-        throw new Error('Dependency observation input must be JSON-serializable.');
+        rejectNonJsonSerializable();
       }
     }
     return `[${value.map(stableJson).join(',')}]`;
@@ -127,15 +154,15 @@ const stableJson = (value: unknown): string => {
   if (isObject(value)) {
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
-      throw new Error('Dependency observation input must be JSON-serializable.');
+      rejectNonJsonSerializable();
     }
     return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
   }
   if (typeof value === 'number' && !Number.isFinite(value)) {
-    throw new Error('Dependency observation input must be JSON-serializable.');
+    rejectNonJsonSerializable();
   }
   const encoded = JSON.stringify(value);
-  if (encoded === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
+  if (encoded === undefined) rejectNonJsonSerializable();
   return encoded;
 };
 
@@ -175,6 +202,13 @@ function inventoryIsCompleteFor(input: LibraryDependencyObservationInput): boole
 export function compileLibraryDependencyObservation(
   input: LibraryDependencyObservationInput
 ): LibraryDependencyObservation {
+  if (isObject(input)) {
+    for (const key of ['source_snapshot', 'owner', 'raw_reference', 'source_locator', 'target_namespace']) {
+      const descriptor = Object.getOwnPropertyDescriptor(input, key);
+      if (descriptor !== undefined && !('value' in descriptor)) rejectNonJsonSerializable();
+      if (descriptor !== undefined) assertNoIdentityAccessors(descriptor.value);
+    }
+  }
   if (!isObject(input) || !isObject(input.source_snapshot) || !isObject(input.owner) ||
       !isObject(input.source_locator) || !isObject(input.coverage) ||
       !nonEmptyString(input.dependency_kind) || !nonEmptyString(input.relation)) {

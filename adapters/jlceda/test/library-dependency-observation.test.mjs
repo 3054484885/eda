@@ -116,6 +116,69 @@ test('non-record candidate evidence remains outside the identity object gate', (
   }
 });
 
+test('rejects identity accessors without invoking getters', () => {
+  for (const [label, install] of [
+    ['source_snapshot', (input, calls) => Object.defineProperty(input, 'source_snapshot', {
+      enumerable: true, configurable: true, get() { calls.value++; return base().source_snapshot; },
+    })],
+    ['owner', (input, calls) => Object.defineProperty(input, 'owner', {
+      enumerable: true, configurable: true, get() { calls.value++; return base().owner; },
+    })],
+    ['raw_reference', (input, calls) => Object.defineProperty(input, 'raw_reference', {
+      enumerable: true, configurable: true, get() { calls.value++; return 'sym-1'; },
+    })],
+    ['source_locator', (input, calls) => Object.defineProperty(input, 'source_locator', {
+      enumerable: true, configurable: true, get() { calls.value++; return locator; },
+    })],
+    ['target_namespace', (input, calls) => Object.defineProperty(input, 'target_namespace', {
+      enumerable: true, configurable: true, get() { calls.value++; return targetNamespace; },
+    })],
+  ]) {
+    const calls = {value: 0};
+    const input = base();
+    install(input, calls);
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      /Dependency observation input must be JSON-serializable/, label);
+    assert.equal(calls.value, 0, label);
+  }
+
+  for (const [label, makeValue] of [
+    ['source_snapshot nested', () => base().source_snapshot],
+    ['owner nested', () => base().owner],
+    ['raw_reference nested', () => ({reference: 'sym-1'})],
+    ['source_locator coordinates nested', () => ({...locator, coordinates: {x: 1}})],
+    ['target_namespace nested', () => ({...targetNamespace, lineage: {revision: 'target-rev'}})],
+  ]) {
+    let calls = 0;
+    const value = makeValue();
+    const target = label === 'source_locator coordinates nested' ? value.coordinates : value;
+    Object.defineProperty(target, 'accessor', {
+      enumerable: true,
+      configurable: true,
+      get() { calls++; return 'must-not-be-read'; },
+    });
+    const input = label === 'source_snapshot nested' ? base({source_snapshot: value})
+      : label === 'owner nested' ? base({owner: value})
+        : label === 'raw_reference nested' ? base({raw_reference: value})
+          : label === 'source_locator coordinates nested' ? base({source_locator: value})
+            : base({target_namespace: value});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      /Dependency observation input must be JSON-serializable/, label);
+    assert.equal(calls, 0, label);
+  }
+
+  let calls = 0;
+  const rawReference = ['sym-1'];
+  Object.defineProperty(rawReference, 0, {
+    enumerable: true,
+    configurable: true,
+    get() { calls++; return 'must-not-be-read'; },
+  });
+  assert.throws(() => compileLibraryDependencyObservation(base({raw_reference: rawReference})),
+    /Dependency observation input must be JSON-serializable/, 'dense array index');
+  assert.equal(calls, 0);
+});
+
 for (const [shape, makeArray] of [
   ['all-hole', () => Array(1)], ['leading', () => [, 'sym-1']],
   ['middle', () => ['first', , 'last']], ['trailing', () => ['sym-1', ,]],
