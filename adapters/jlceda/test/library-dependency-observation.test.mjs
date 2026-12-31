@@ -1091,3 +1091,23 @@ for (const property of ['data', 'getter']) {
     }
   });
 }
+
+
+for (const property of ['data', 'getter']) {
+  test(`rejects non-enumerable owner binding ${property}`, () => {
+    const input = base();
+    assert.deepEqual(compileLibraryDependencyObservation(input).owner, input.owner);
+    for (const field of ['id', 'kind']) {
+      const owner = {...input.owner};
+      const value = owner[field];
+      let reads = 0;
+      const descriptor = property === 'data' ? {value} : {
+        get() { reads++; return value; },
+      };
+      Object.defineProperty(owner, field, {...descriptor, enumerable: false});
+      assert.throws(() => compileLibraryDependencyObservation({...input, owner}),
+        {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'}, field);
+      assert.equal(reads, 0);
+    }
+  });
+}
