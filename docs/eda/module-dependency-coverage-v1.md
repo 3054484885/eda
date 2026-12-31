@@ -33,6 +33,8 @@
 
 观察身份材料中的数组（包括嵌套对象/数组内的数组）从索引 0 到 length−1 必须具有自身槽位；缺槽必须抛出既有 JSON 可序列化输入错误，不得跳过后返回观察记录或把单空洞数组编码成空数组。空数组、稠密数组及显式 null 元素保持原编码；不填补空洞、不迁移历史观察，也不扩展候选 `evidence` 未知条目或完整运行时 schema 的边界。JSON 数组不能直接表达 JavaScript 数组空洞。
 
+观察身份材料中的非数组对象必须为原型等于当前 realm 的 `Object.prototype` 或 null 的记录对象；Date、Map、Set、RegExp、包装原始值及自定义原型/类实例必须抛出既有 JSON 可序列化输入错误，不得仅枚举自身键后返回观察记录。嵌套对象和数组内的对象适用同一规则，普通记录和 null 原型记录沿用既有编码；不自动转成字符串或记录，不迁移历史观察，不扩展未参与身份编码的候选 `evidence` 未知条目合同。这不构成 Proxy、getter、toJSON 或完整运行时 schema 防护，也不支持跨 realm 原型兼容。
+
 `reference_mode` 省略或为 JavaScript `undefined` 时兼容为 `target_id`；显式值只接受 `target_id` 或 `source_id_mapping`，`null`、其他类型和未知字符串必须抛出引用模式错误，不得默认成直接目标 ID 查询。仅 `target_id` 可在完整 inventory 下产生 `absent`；`source_id_mapping` 未命中仍为 `unknown`，不能用目标 ID 查询代替映射。
 
 `target_candidates` 省略或为 JavaScript `undefined` 时兼容为空数组；显式提供时必须为数组，`null` 和其他非数组值必须抛出候选输入错误，不得转换成空清单后产生 `absent` 或其他观察记录。显式空数组仍受既有 namespace、inventory 身份和完整覆盖门禁约束，不独立证明目标不存在。

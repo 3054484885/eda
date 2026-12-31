@@ -38,6 +38,84 @@ const completeCoverage = overrides => ({
   supported_dependency_kinds: ['SYMBOL'], ...overrides,
 });
 
+for (const [label, makeValue] of [
+  ['Date', () => new Date('2027-01-01T00:00:00Z')],
+  ['Map', () => new Map([['reference', 'sym-1']])],
+  ['Set', () => new Set(['sym-1'])], ['RegExp', () => /sym-1/],
+  ['boxed string', () => new String('sym-1')],
+  ['boxed number', () => new Number(1)], ['boxed boolean', () => new Boolean(false)],
+  ['class instance', () => new (class Reference {id = 'sym-1';})()],
+]) {
+  test(`rejects non-record identity objects: ${label}`, () => {
+    for (const overrides of [
+      value => ({raw_reference: value}),
+      value => ({raw_reference: {reference: value}}),
+      value => ({raw_reference: ['reference', value]}),
+      value => ({source_locator: {...locator, coordinates: {reference: value}}}),
+    ]) {
+      for (const reference_mode of ['target_id', 'source_id_mapping']) {
+        for (const coverage of [completeCoverage(), base().coverage]) {
+          const value = makeValue();
+          const prototype = Object.getPrototypeOf(value);
+          const input = base({...overrides(value), reference_mode, coverage});
+          const before = structuredClone(input);
+          assert.throws(() => compileLibraryDependencyObservation(input),
+            /Dependency observation input must be JSON-serializable/);
+          assert.deepEqual(structuredClone(input), before);
+          assert.equal(Object.getPrototypeOf(value), prototype);
+        }
+      }
+    }
+  });
+}
+
+test('plain identity records preserve parent IDs and conservative states', () => {
+  // Captured from parent f3d4d0a9285ea44794869853c3a731656d7abd0b before the prototype guard.
+  for (const [raw_reference, targetId, mappedId] of [
+    [{}, 'depobs-75b9bc5a53d8587f2070863042c453e3c7862d98ff894946a594b02089920da9',
+      'depobs-9e9934bd6909fba6c053a2da2f60e764a59fcf84dc324203b10a7a8b2b2d8e1c'],
+    [{reference: {id: 'sym-1'}},
+      'depobs-bc1a045c0a7715ba707c1174c3430304ae894c1e963d5f177cb513a490ae4519',
+      'depobs-b266a0e2bbf4a95bb0178e2329cad413e0dd1dc7471b5d660dcfa800064dcb28'],
+    [Object.assign(Object.create(null), {reference: Object.assign(Object.create(null), {id: 'sym-1'})}),
+      'depobs-bc1a045c0a7715ba707c1174c3430304ae894c1e963d5f177cb513a490ae4519',
+      'depobs-b266a0e2bbf4a95bb0178e2329cad413e0dd1dc7471b5d660dcfa800064dcb28'],
+  ]) {
+    for (const [reference_mode, expectedId] of [['target_id', targetId], ['source_id_mapping', mappedId]]) {
+      const input = base({raw_reference, reference_mode});
+      const before = JSON.stringify(input);
+      const prototype = Object.getPrototypeOf(raw_reference);
+      const result = compileLibraryDependencyObservation(input);
+      assert.equal(result.observation_id, expectedId);
+      assert.deepEqual(result.raw_reference, JSON.parse(JSON.stringify(raw_reference)));
+      assert.equal(result.observation_state, 'invalid-reference');
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.resolution.target, null);
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+      assert.deepEqual(compileLibraryDependencyObservation(input), result);
+      assert.equal(JSON.stringify(input), before);
+      assert.equal(Object.getPrototypeOf(raw_reference), prototype);
+    }
+  }
+});
+
+test('non-record candidate evidence remains outside the identity object gate', () => {
+  const evidence = [new Date('2027-01-01T00:00:00Z'), new Map([['claim', 'unreviewed']])];
+  for (const coverage of [completeCoverage(), base().coverage]) {
+    const input = base({coverage, target_candidates: [candidate({evidence})]});
+    const before = structuredClone(input);
+    const result = compileLibraryDependencyObservation(input);
+    assert.deepEqual(result.resolution.evidence, evidence);
+    assert.equal(result.resolution.state, coverage.complete ? 'resolved' : 'unknown');
+    assert.equal(result.resolution.target === null, !coverage.complete);
+    assert.equal(result.verification.engineering_verified, false);
+    assert.deepEqual(input, before);
+  }
+});
+
 for (const [shape, makeArray] of [
   ['all-hole', () => Array(1)], ['leading', () => [, 'sym-1']],
   ['middle', () => ['first', , 'last']], ['trailing', () => ['sym-1', ,]],

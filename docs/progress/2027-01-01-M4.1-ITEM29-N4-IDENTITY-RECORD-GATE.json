@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM29-N4-IDENTITY-RECORD-GATE",
+  "title": "Item 29：N4 离线观察身份材料普通记录门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅关闭 compileLibraryDependencyObservation 将 Date、Map 等非普通对象按记录枚举的离线合同缺口；规划 docs/architecture/m4.1-next-stage-execution-plan.md 第 46–48 行允许 N4 离线解析和合同测试并行开发，但不允许读取、写入目标工程或计作迁移准入。起始 HEAD 和直接父提交 base 为 f3d4d0a9285ea44794869853c3a731656d7abd0b，分支 agent/m4.1-strict-identity-20261222，派发 task_c00aa7fd4208。completed 仅表示该软件子节点完成，N4、M4.1-B、M4.1 和迁移准入均未完成。",
+  "work_completed": [
+    "只读核对起始分支、干净工作树、当前规划及全部 597 份 progress JSON，其中 464 份含 M4.1；排除 Items13–28 后在编辑前通过 task-update 报告本节点、计划行号、输入输出与非重叠边界。",
+    "输入契约：仅对现有身份编码器递归遍历的非数组对象，要求原型等于当前 realm 的 Object.prototype 或 null。输出契约：其他原型抛出既有 Dependency observation input must be JSON-serializable. 错误，不返回观察；普通/null 原型记录保持原编码和保守状态。",
+    "先补既有合同与八类非普通对象反例及两项兼容控制，实际记录红测，再仅在 stableJson 原对象分支增加四行原型守卫；未修改通用 isObject、摘要算法、身份结构或候选解析规则。",
+    "本项不重复 Item25 的缺键身份、Item27 的非有限数、Item28 的数组槽位，以及 Items21/23/24/26 的候选集合和 evidence 门禁；未参与身份编码的 evidence 未知条目保持既有语义。"
+  ],
+  "problems": [
+    "原对象分支仅使用 Object.keys，忽略 Date、Map、Set 等对象的内部值；Date 的身份逻辑表示是空记录，但输出 JSON 为日期字符串，Map/Set 的内部内容也不能作为记录字段保留。这是 JSON 交换的功能正确性缺口，不是摘要算法分析。",
+    "基线真实构建 JS 的纯内存探针接受 Date、Map、Set，并返回 unknown、target=null、engineering_verified=false；将内存对象自动当记录不能保证身份材料与发布表示一致。",
+    "N1–N3/A1.4 的来源覆盖、locator、pin-pad、跨文件 revision lineage 与独立权威证据仍不足；Item16 完整 Python 回归仍 blocked，不能由本项测试替代。"
+  ],
+  "solutions": [
+    "在非数组对象编码前检查 Object.getPrototypeOf，拒绝非普通对象而不转换其内容；既有递归自然覆盖对象及数组嵌套，数组分支和 primitive 分支保持不变。",
+    "八类反例为 Date、Map、Set、RegExp、String/Number/Boolean 包装对象和自定义类实例；交叉覆盖直接 raw_reference、对象嵌套、数组嵌套、locator 嵌套，两种引用模式及完整/部分 coverage，总计 128 组拒绝调用并检查输入内容和对象原型不变。",
+    "普通/null 原型记录控制核对六个父提交 ID、确定性、输入不变、JSON 值、unknown、target=null 和 engineering_verified=false；另以 Date/Map 候选 evidence 控制确认没有扩大未知证据内容门禁。",
+    "公开范围精确为 compiler、对应测试、既有合同、本 JSON 和生成 Markdown 五文件，原始日志留在 D: 私有 runtime。"
+  ],
+  "next_goals": [
+    "由协调者依据最新规划选择后续独立节点；来源和目标准入 blocker 未关闭前，不进行真实目标查询、迁移或宿主验证。",
+    "另行解决 Item16 的完整 Python 回归；本次定向 Node 消费者回归不关闭全阶段工程验收。"
+  ],
+  "validation": [
+    "所有构建、测试及 Python 工具在无 profile PowerShell 同一进程先加载 scripts/project-env.ps1；可控输出均在 D:，未修改全局 PATH、HOME 或配置，发布准备时 D: 可用空间约 41.9 GiB。",
+    "基线和修复后 npm --prefix adapters/jlceda run build 均退出码 0；基线探针使用真实构建 JS 与内存合成输入，不调用宿主或真实工程。",
+    "红测：node --test --test-concurrency=1 --test-name-pattern='non-record identity objects|plain identity records|non-record candidate evidence' adapters/jlceda/test/library-dependency-observation.test.mjs；10 tests，2 passed、8 failed、0 skipped，退出码 1，反例均为 Missing expected exception。",
+    "最小原型守卫后同一定向测试 10 passed、0 failed、0 skipped，退出码 0，128 组拒绝调用、六个普通记录父提交 ID 和未知证据兼容控制通过。",
+    "相关回归：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs；109 passed、0 failed、0 skipped，退出码 0，包括既有 99 项和本项新增 10 项。",
+    "发布门禁要求 render、以直接父提交 f3d4d0a9285ea44794869853c3a731656d7abd0b 为 base 的 stage_feedback check、提交后实际 base..HEAD 复核、git diff --check、五文件精确提交、push、git ls-remote 完整 SHA 比对及干净工作树/任务临时件检查；实际回执留于 publication.log，最终 SHA 和结果由 worker_done 回报。"
+  ],
+  "remaining_limits": [
+    "仅约束身份材料非数组对象的原型；不声称完整运行时 JSON Schema、Proxy、getter、toJSON、symbol/non-enumerable 属性、环引用、数组子类或跨 realm 兼容防护，未参与身份编码的 evidence 未知内容仍不认证。",
+    "普通记录和 null 原型记录的编码保留，非普通对象改为拒绝；依赖旧内存对象输入的调用方须先明确构造合同允许的 JSON 记录，本项不自动转换、不迁移或重写历史观察。",
+    "candidate-null、unknown、candidate-unreviewed、not-verified、engineering_verified=false、blocked 准入及 Item13 model3d_resolution=unsupported、revision_authority=unknown 均保留；N1–N3/A1.4、N4/M4.1-B 和迁移准入未完成。",
+    "未使用 limengpc、浏览器、Gateway、真实 EDA 宿主、在线工程/库、EEXT、无关 worktree 或其他 worker；未运行完整 npm/Python 回归，Item16 仍 blocked，未取得 CI 结果或独立人工工程签核，派发配置 gpt-6.1-sol / high。",
+    "未验证真实目标身份、新鲜度、修订权威、宿主保存重开、DRC 或工业验收，不作代码删减比例、性能倍数、AI 准确率或全功能无回归声明。",
+    "未创建临时脚本、下载件或调试源码，最终清理仅核对任务临时件；原始探针、红绿、构建、回归和发布日志及构建输出保留，不删除共享缓存或他人文件，runtime 指针不表示日志已公开。"
+  ],
+  "research_basis": [
+    "本节点是既有 TypeScript JSON 边界的软件正确性修复，无新增论文算法、模型调用、效果实验或摘要算法变更。",
+    "使用已读取的项目本地 contract-first，以及预装只读 diagnosing-bugs、karpathy-guidelines、delivery-gate：合同和反例先行、真实构建探针、最小守卫、定向回归及发布证据核对；不安装全局 hook 或写 C: 学习库。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/json-foundation.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-ITEM28-N4-IDENTITY-SLOT-GATE.json",
+    ".runtime/evidence/m41-item29-identity-records-20270101/baseline-scan.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/build-before.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/objects-before.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/red.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/build-after.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/green.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/regression.log",
+    ".runtime/evidence/m41-item29-identity-records-20270101/publication.log"
+  ]
+}

@@ -125,6 +125,10 @@ const stableJson = (value: unknown): string => {
     return `[${value.map(stableJson).join(',')}]`;
   }
   if (isObject(value)) {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new Error('Dependency observation input must be JSON-serializable.');
+    }
     return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
   }
   if (typeof value === 'number' && !Number.isFinite(value)) {
