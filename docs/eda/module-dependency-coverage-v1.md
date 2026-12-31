@@ -31,6 +31,8 @@
 
 观察身份材料中的数值（包括嵌套对象和数组内的数值）必须有限；JavaScript 内存输入中的 `NaN`、正 `Infinity` 和负 `Infinity` 必须抛出既有 JSON 可序列化输入错误，不得由 JSON 编码静默替换成 null 后返回观察记录。合法 JSON 数值和显式 null 保持既有编码、观察及解析状态；不迁移或改写历史记录。这是身份材料的数值边界，不是完整 JSON Schema 校验，也不改变候选 `evidence` 未知条目的合同。
 
+观察身份材料中的数组（包括嵌套对象/数组内的数组）从索引 0 到 length−1 必须具有自身槽位；缺槽必须抛出既有 JSON 可序列化输入错误，不得跳过后返回观察记录或把单空洞数组编码成空数组。空数组、稠密数组及显式 null 元素保持原编码；不填补空洞、不迁移历史观察，也不扩展候选 `evidence` 未知条目或完整运行时 schema 的边界。JSON 数组不能直接表达 JavaScript 数组空洞。
+
 `reference_mode` 省略或为 JavaScript `undefined` 时兼容为 `target_id`；显式值只接受 `target_id` 或 `source_id_mapping`，`null`、其他类型和未知字符串必须抛出引用模式错误，不得默认成直接目标 ID 查询。仅 `target_id` 可在完整 inventory 下产生 `absent`；`source_id_mapping` 未命中仍为 `unknown`，不能用目标 ID 查询代替映射。
 
 `target_candidates` 省略或为 JavaScript `undefined` 时兼容为空数组；显式提供时必须为数组，`null` 和其他非数组值必须抛出候选输入错误，不得转换成空清单后产生 `absent` 或其他观察记录。显式空数组仍受既有 namespace、inventory 身份和完整覆盖门禁约束，不独立证明目标不存在。

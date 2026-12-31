@@ -38,6 +38,61 @@ const completeCoverage = overrides => ({
   supported_dependency_kinds: ['SYMBOL'], ...overrides,
 });
 
+for (const [shape, makeArray] of [
+  ['all-hole', () => Array(1)], ['leading', () => [, 'sym-1']],
+  ['middle', () => ['first', , 'last']], ['trailing', () => ['sym-1', ,]],
+]) {
+  test(`rejects sparse identity arrays: ${shape}`, () => {
+    for (const overrides of [
+      value => ({raw_reference: value}),
+      value => ({raw_reference: {reference: value}}),
+      value => ({raw_reference: ['reference', value]}),
+      value => ({source_locator: {...locator, coordinates: {samples: value}}}),
+    ]) {
+      for (const reference_mode of ['target_id', 'source_id_mapping']) {
+        for (const coverage of [completeCoverage(), base().coverage]) {
+          const input = base({...overrides(makeArray()), reference_mode, coverage});
+          const before = structuredClone(input);
+          assert.throws(() => compileLibraryDependencyObservation(input),
+            /Dependency observation input must be JSON-serializable/);
+          assert.deepEqual(input, before);
+        }
+      }
+    }
+  });
+}
+
+test('dense identity arrays preserve parent IDs and conservative states', () => {
+  // Captured from parent e53962838a801920cfff968117be329d4d6a8d80 before the slot guard.
+  for (const [raw_reference, targetId, mappedId] of [
+    [[], 'depobs-db175cd49662a52276666590562a4576614ff29eb2e27faafe1e572f44620f7d',
+      'depobs-4c904b46b656eebec81ca0faa4d90ad212159d4bf311aa09ba0fc811025109fe'],
+    [[null], 'depobs-0fd7a946842f09e7e5cebed90082dee60d55e906085e40bd76d9af1970662d5e',
+      'depobs-2f20d3631478dfb496db7c03febb30a5127d90e7007ae03a8f2728ab2be4d118'],
+    [{reference: [null, [], ['sym-1']]},
+      'depobs-c4eef03004d18b0ede40ced4d98a9eee74e8d7090d13b42a74442b2e8006429e',
+      'depobs-7175f2785e8f15214a7b6976882f294951afc9bb45a052bf5f1ee21cb6e65402'],
+  ]) {
+    for (const [reference_mode, expectedId] of [['target_id', targetId], ['source_id_mapping', mappedId]]) {
+      const input = base({raw_reference, reference_mode});
+      const before = structuredClone(input);
+      const result = compileLibraryDependencyObservation(input);
+      assert.equal(result.observation_id, expectedId);
+      assert.deepEqual(result.raw_reference, raw_reference);
+      assert.deepEqual(JSON.parse(JSON.stringify(result)).raw_reference, raw_reference);
+      assert.equal(result.observation_state, 'invalid-reference');
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.resolution.target, null);
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+      assert.deepEqual(compileLibraryDependencyObservation(input), result);
+      assert.deepEqual(input, before);
+    }
+  }
+});
+
 for (const [label, value] of [['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity]]) {
   for (const [shape, raw_reference] of [
     ['direct', value], ['object', {reference: {value}}], ['array', ['reference', [value]]],
