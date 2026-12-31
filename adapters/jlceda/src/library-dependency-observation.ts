@@ -185,7 +185,7 @@ export function compileLibraryDependencyObservation(
       !nonEmptyString(input.target_namespace.namespace_id)) {
     throw new Error('Target namespace identity must be explicit when supplied.');
   }
-  const mode = input.reference_mode ?? 'target_id';
+  const mode = input.reference_mode === undefined ? 'target_id' : input.reference_mode;
   if (mode !== 'target_id' && mode !== 'source_id_mapping') throw new Error('Unsupported dependency reference mode.');
   const candidates = input.target_candidates === undefined ? [] : input.target_candidates;
   if (!Array.isArray(candidates) || candidates.some(candidate =>

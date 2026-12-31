@@ -355,6 +355,50 @@ test('rejects missing provenance identities rather than fabricating locators', (
   assert.throws(() => compileLibraryDependencyObservation(base({owner: {id: '', kind: 'device'}})));
 });
 
+test('rejects invalid reference modes instead of silently choosing target-id lookup', () => {
+  for (const reference_mode of [null, '', 'unknown', 'TARGET_ID', 0, false, {}, []]) {
+    for (const target_candidates of [[], [candidate()]]) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        const input = base({reference_mode, target_candidates, coverage});
+        const before = structuredClone(input);
+        assert.throws(() => compileLibraryDependencyObservation(input),
+          /Unsupported dependency reference mode/,
+          `${JSON.stringify(reference_mode)}, ${target_candidates.length}, ${coverage.enumeration_status}`);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
+test('omitted, undefined and explicit reference modes preserve lookup semantics', () => {
+  for (const modeInput of ['omitted', undefined, 'target_id', 'source_id_mapping']) {
+    for (const target_candidates of [[], [candidate()]]) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        const mapping = modeInput === 'source_id_mapping';
+        const input = base({
+          reference_mode: modeInput, target_candidates, coverage,
+          raw_reference: mapping ? 'sym-source-1' : 'sym-1',
+        });
+        if (modeInput === 'omitted') delete input.reference_mode;
+        const before = structuredClone(input);
+        const result = compileLibraryDependencyObservation(input);
+        const expectedState = coverage.complete === true
+          ? (target_candidates.length ? 'resolved' : mapping ? 'unknown' : 'absent')
+          : 'unknown';
+        assert.equal(result.resolution.reference_mode, mapping ? 'source_id_mapping' : 'target_id');
+        assert.equal(result.resolution.state, expectedState);
+        assert.equal(result.coverage.absent_authorized, expectedState === 'absent');
+        assert.deepEqual(result.resolution.target, expectedState === 'resolved' ? target_candidates[0] : null);
+        assert.deepEqual(result.resolution.candidates, target_candidates);
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.equivalence, 'not-verified');
+        assert.equal(result.verification.engineering_verified, false);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
 test('rejects non-array candidate collections instead of compiling an empty inventory', () => {
   for (const target_candidates of [null, {}, '', 'not-an-array', false, 0]) {
     for (const reference_mode of ['target_id', 'source_id_mapping']) {

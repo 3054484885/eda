@@ -27,6 +27,8 @@
 
 ## 状态及失败关闭规则
 
+`reference_mode` 省略或为 JavaScript `undefined` 时兼容为 `target_id`；显式值只接受 `target_id` 或 `source_id_mapping`，`null`、其他类型和未知字符串必须抛出引用模式错误，不得默认成直接目标 ID 查询。仅 `target_id` 可在完整 inventory 下产生 `absent`；`source_id_mapping` 未命中仍为 `unknown`，不能用目标 ID 查询代替映射。
+
 `target_candidates` 省略或为 JavaScript `undefined` 时兼容为空数组；显式提供时必须为数组，`null` 和其他非数组值必须抛出候选输入错误，不得转换成空清单后产生 `absent` 或其他观察记录。显式空数组仍受既有 namespace、inventory 身份和完整覆盖门禁约束，不独立证明目标不存在。
 
 `compileLibraryDependencyObservation` 返回的 `resolution.evidence` 必须深复制匹配引用候选的证据，保持原有顺序与嵌套内容。编译后修改调用方证据不得改写观察结果，修改返回证据也不得改写调用方输入或同一结果中的 `target`/`candidates` 证据。此处要求对象引用分离，不保证返回对象不可修改，也不认证证据权威。
