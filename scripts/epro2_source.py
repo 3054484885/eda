@@ -833,7 +833,7 @@ def _native_slot_manifest(raw, expected, slots, inputs):
     return entries
 
 
-def _full_source_repeat_digest(source):
+def _full_source_repeat_digest(source, replay_cache=None):
     import re
     from audit_jlceda_archive_body import TOMBSTONE, _documents
 
@@ -851,26 +851,39 @@ def _full_source_repeat_digest(source):
         return ('scalar', value)
 
     documents = _documents(source, parse_float=FloatToken)
+    previous = replay_cache.get('rows', {}) if replay_cache is not None else {}
+    current = {}
     ordered = []
     for key, occurrences in sorted(documents.items()):
         normalized = []
         for records in occurrences:
             rows = []
-            for _, shell, payload in records:
+            for line, shell, payload in records:
                 if shell['type'] == 'DOCHEAD' and 'client' in payload:
                     client = payload['client']
                     if type(client) is not str or not re.fullmatch(r'[0-9a-f]{16}', client):
                         raise ValueError('Invalid DOCHEAD client for observation-v1')
+                cached = previous.get(line)
+                if cached is not None:
+                    rows.append(cached)
+                    current[line] = cached
+                    continue
+                if shell['type'] == 'DOCHEAD' and 'client' in payload:
                     payload = dict(payload)
                     del payload['client']
-                    rows.append((exact(shell), 'dochead-with-client', exact(payload)))
+                    row_value = (exact(shell), 'dochead-with-client', exact(payload))
                 else:
-                    rows.append((exact(shell), 'tombstone' if payload is TOMBSTONE else 'payload',
-                                 None if payload is TOMBSTONE else exact(payload)))
+                    row_value = (exact(shell), 'tombstone' if payload is TOMBSTONE else 'payload',
+                                 None if payload is TOMBSTONE else exact(payload))
+                rows.append(row_value)
+                current[line] = row_value
             normalized.append(rows)
         ordered.append((key, normalized))
     encoded = json.dumps(ordered, sort_keys=True, ensure_ascii=True, allow_nan=False, separators=(',', ':'))
-    return hashlib.sha256(encoded.encode('ascii')).hexdigest()
+    digest = hashlib.sha256(encoded.encode('ascii')).hexdigest()
+    if replay_cache is not None:
+        replay_cache['rows'] = current
+    return digest
 
 
 def _native_saved_node_control(files, expected_project, expected_page, expected_pcb, *,
@@ -911,6 +924,8 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
     if len({str(path).casefold() for path in paths.values()}) != len(paths):
         raise ValueError('Distinct native input files required')
 
+    repeat_cache = {}
+
     @lru_cache(maxsize=1)
     def inspect_design(source):
         # Different ZIP containers can carry the same EPRU.
@@ -919,7 +934,7 @@ def _native_saved_node_control(files, expected_project, expected_page, expected_
         if pcb_evidence is not None and None not in live:
             pad_declarations = _archive_pad_declarations(documents[('PCB', expected_pcb)][0])
         if observation_v1:
-            digests = dict(digests, full_source_repeat_sha256=_full_source_repeat_digest(source))
+            digests = dict(digests, full_source_repeat_sha256=_full_source_repeat_digest(source, repeat_cache))
         return board, digests, live, _archive_page_uids(documents), projection, pad_declarations
 
     rows, live_payloads, reads = [], [], []

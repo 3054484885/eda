@@ -1343,6 +1343,24 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Invalid DOCHEAD client'):
             digest(source.replace(b'0123456789abcdef', b'0123456789ABCDEZ'))
 
+    def test_observation_repeat_cache_revalidates_client_and_commits_after_success(self):
+        def document(client):
+            return (json.dumps(dict(type='DOCHEAD')) + '||' +
+                    json.dumps(dict(docType='PCB', uuid='p', client=client)) + '|\n' +
+                    '{"type":"LAYER"}||{}|\n').encode()
+
+        cache = {}
+        digest = tool._full_source_repeat_digest
+        first = document('0123456789abcdef')
+        first_digest = digest(first, cache)
+        cached_rows = cache['rows']
+        self.assertTrue(cached_rows)
+        self.assertEqual(digest(first, cache), first_digest)
+        self.assertIs(cache['rows'][next(iter(cached_rows))], cached_rows[next(iter(cached_rows))])
+        with self.assertRaisesRegex(ValueError, 'Invalid DOCHEAD client'):
+            digest(document('0123456789ABCDEZ'), cache)
+        self.assertEqual(cache['rows'], cached_rows)
+
     def test_cli_observation_v1_exposes_normalized_repeat_without_changing_strict_default(self):
         node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
         repack = BrowserSavedNodeControlTests.repack
