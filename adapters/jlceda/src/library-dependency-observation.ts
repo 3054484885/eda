@@ -305,7 +305,7 @@ export function compileLibraryDependencyObservation(
       reference_mode: mode,
       target: state === 'resolved' && matchingReferences.length === 1 ? clone(matchingReferences[0]!) : null,
       candidates: clone(referenceCandidates),
-      evidence: referenceCandidates.flatMap(candidate => candidate.evidence ?? []),
+      evidence: clone(referenceCandidates.flatMap(candidate => candidate.evidence ?? [])),
       reason,
     },
     coverage: {...clone(input.coverage), absent_authorized: state === 'absent'},

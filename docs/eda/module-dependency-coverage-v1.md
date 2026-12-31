@@ -27,6 +27,8 @@
 
 ## 状态及失败关闭规则
 
+`compileLibraryDependencyObservation` 返回的 `resolution.evidence` 必须深复制匹配引用候选的证据，保持原有顺序与嵌套内容。编译后修改调用方证据不得改写观察结果，修改返回证据也不得改写调用方输入或同一结果中的 `target`/`candidates` 证据。此处要求对象引用分离，不保证返回对象不可修改，也不认证证据权威。
+
 `compileLibraryDependencyObservation` 的输入判别字段若出现，必须严格为数字 `schema_version=1` 和字符串 `kind=jlceda-library-dependency-observation-input`。未知版本、错误类型或显式 null 必须抛出错误，不能按 v1 解释并返回观察记录。为兼容已有调用，两个字段各自省略时仍按当前 v1 合同处理；这不授予未来版本兼容性。
 
 - `observed`：在 locator 处实际看见引用或声明。它证明该观察存在，不证明枚举完整、目标存在或可迁移。

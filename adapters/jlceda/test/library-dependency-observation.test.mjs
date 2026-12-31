@@ -50,6 +50,41 @@ test('resolves one exact target candidate and preserves source/target locators',
   assert.equal(result.verification.caller_claim.state, 'verified');
 });
 
+test('detaches compiled evidence from later caller edits', () => {
+  const row = candidate({evidence: [
+    {evidence_id: 'evidence-1', locator: {line: 17}, pages: [1, 2]},
+    {evidence_id: 'evidence-2'},
+  ]});
+  const expected = structuredClone(row.evidence);
+  const result = compileLibraryDependencyObservation(base({
+    coverage: completeCoverage(), target_candidates: [row],
+  }));
+  assert.equal(result.resolution.state, 'resolved');
+  row.evidence[0].locator.line = 99;
+  row.evidence[0].pages.push(3);
+  row.evidence.push({evidence_id: 'later'});
+  assert.deepEqual(result.resolution.evidence, expected);
+  assert.deepEqual(result.resolution.target.evidence, expected);
+  assert.deepEqual(result.resolution.candidates[0].evidence, expected);
+});
+
+test('detaches returned evidence edits from caller and sibling evidence', () => {
+  const row = candidate({evidence: [
+    {evidence_id: 'evidence-1', locator: {line: 17}, pages: [1, 2]},
+    {evidence_id: 'evidence-2'},
+  ]});
+  const input = base({coverage: completeCoverage(), target_candidates: [row]});
+  const original = structuredClone(input);
+  const result = compileLibraryDependencyObservation(input);
+  assert.equal(result.resolution.state, 'resolved');
+  result.resolution.evidence[0].locator.line = 99;
+  result.resolution.evidence[0].pages.push(3);
+  result.resolution.evidence.push({evidence_id: 'later'});
+  assert.deepEqual(input, original);
+  assert.deepEqual(result.resolution.target.evidence, original.target_candidates[0].evidence);
+  assert.deepEqual(result.resolution.candidates[0].evidence, original.target_candidates[0].evidence);
+});
+
 test('does not resolve an exact candidate from failed, unknown or truncated inventory', () => {
   const row = candidate();
   for (const [field, value] of [
