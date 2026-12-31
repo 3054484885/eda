@@ -1,0 +1,58 @@
+﻿{
+  "schema_version": 1,
+  "phase_id": "M4.1-N1-ITEM-16-PWSH-REGRESSION-GATE",
+  "title": "M4.1 Item 16 offline pwsh regression gate recovery",
+  "date": "2027-01-01",
+  "status": "blocked",
+  "scope": "Recover the offline pwsh-dependent regression gate using the existing D:/Tools/PowerShell/7.4.22 installation with process-local PATH changes only, then record focused and full regression evidence without changing source code.",
+  "work_completed": [
+    "Confirmed the original focused e5-writer-launcher failure was pwsh ENOENT when pwsh was absent from PATH.",
+    "Confirmed D:/Tools/PowerShell/7.4.22/pwsh.exe exists and was used only through a process-local PATH prepend.",
+    "Ran the six focused e5-writer-launcher checks before and after the process-local PATH recovery. The pre-recovery run failed on missing pwsh and the recovered run passed all six checks.",
+    "Completed the npm full regression and build with 1873 passed, 0 failed, 0 skipped.",
+    "Started the Python full regression and captured 741 completed passing tests and 2 skipped tests before the worker process exited without a unittest summary or status file.",
+    "No production source code was changed. A1, N1, N2, and N3 authority or host-validation boundaries remain unchanged."
+  ],
+  "problems": [
+    "The Python full regression process exited before writing python-status.txt or a final Ran/OK/FAILED summary.",
+    "The Python log therefore cannot support a full-suite pass claim, and the Item 16 gate remains blocked."
+  ],
+  "solutions": [
+    "Kept the process-local PowerShell recovery evidence and the incomplete Python log as task evidence while marking the report blocked.",
+    "Recorded exact observed counts rather than inferring the missing Python suite total or final outcome.",
+    "Restricted the public change to this JSON/Markdown report and removed the task-owned temporary log directory after capture."
+  ],
+  "next_goals": [
+    "Resume the Python full regression in a fresh bounded process and require a final status file plus unittest summary before changing this gate to completed.",
+    "Retain the process-local PATH rule and do not modify global PATH or source behavior.",
+    "Keep host lifecycle, EEXT enablement, engineering authority, and limengpc outside this offline gate."
+  ],
+  "validation": [
+    "Focused e5-writer-launcher regression: 6 checks passed after process-local PATH recovery; pre-recovery failure was pwsh ENOENT.",
+    "npm --prefix adapters/jlceda run build and npm full regression: 1873 passed, 0 failed, 0 skipped.",
+    "Python full regression log: 741 completed passing tests and 2 skipped tests observed before process exit; final suite summary unavailable.",
+    "scripts/stage_feedback.py render was run for this report.",
+    "git diff --check was run before publication."
+  ],
+  "remaining_limits": [
+    "The incomplete Python run prevents a completed full-regression claim.",
+    "The result is offline synthetic or fixture-based evidence and does not establish real EDA host behavior, independent revision authority, engineering verification, or human signoff.",
+    "No claim of deleting 99 percent of code or achieving a 1000x speedup is supported by this node.",
+    "limengpc was not used."
+  ],
+  "research_basis": [
+    "M4.1 execution plan and Item 16 acceptance contract.",
+    "Existing pwsh regression logs and project-local test commands.",
+    "Contract-first, diagnosing-bugs, and delivery-gate evidence boundaries."
+  ],
+  "architecture_refs": [
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/e5-writer-launcher.test.mjs",
+    "scripts/project-env.ps1",
+    "docs/progress/2026-12-31-M4.1-N1-PERFORMANCE-AUDIT.json"
+  ]
+}
