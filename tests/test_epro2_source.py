@@ -1398,37 +1398,51 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertEqual(cache['rows'], before)
 
     def test_observation_repeat_cache_late_normalization_failure_keeps_prior_rows_and_identity(self):
-        import audit_jlceda_archive_body as archive_body
-        good = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
-                b'{"type":"ROW","id":1}||{"v":1}|\n')
+        first = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
+                 b'{"type":"ROW","id":1}||{"v":1}|\n')
         cache = {}
-        tool._full_source_repeat_digest(good, cache)
-        before = dict(cache['rows'])
-        original_documents = archive_body._documents
-
-        class LateFailureRecords(list):
-            def __iter__(self):
-                yield from super().__iter__()
-                raise ValueError('controlled late normalization failure')
-
-        float_token = type('FloatToken', (), {'__init__': lambda self, text: setattr(self, 'text', text)})
-        documents = original_documents(good, parse_float=float_token)
-        documents[('PCB', 'p')] = LateFailureRecords(documents[('PCB', 'p')])
-        with patch.object(archive_body, '_documents', return_value=documents):
-            with self.assertRaisesRegex(ValueError, 'controlled late normalization failure'):
-                tool._full_source_repeat_digest(good, cache)
-        self.assertEqual(cache['rows'], before)
-        self.assertIs(cache['rows'][next(iter(before))], before[next(iter(before))])
+        tool._full_source_repeat_digest(first, cache)
+        before = cache['rows']
+        snapshot = dict(before)
+        new_row = b'{"type":"ROW","id":2}||{"v":2}|\n'
+        second = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"q","client":"INVALID"}|\n'
+                  b'{"type":"ROW","id":3}||{"v":3}|\n')
+        with self.assertRaisesRegex(ValueError, 'Invalid DOCHEAD client'):
+            tool._full_source_repeat_digest(first + new_row + second, cache)
+        self.assertIs(cache['rows'], before)
+        self.assertEqual(cache['rows'], snapshot)
+        for line, value in snapshot.items():
+            self.assertIs(cache['rows'][line], value)
+        repaired = first + new_row + second.replace(b'INVALID', b'fedcba9876543210')
+        self.assertEqual(tool._full_source_repeat_digest(repaired, cache),
+                         tool._full_source_repeat_digest(repaired))
+        self.assertEqual(len(cache['rows']), 5)
 
     def test_observation_repeat_cache_isolated_between_control_invocations(self):
-        source = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
-                  b'{"type":"ROW"}||{"v":1}|\n')
-        first = {}
-        second = {}
-        self.assertEqual(tool._full_source_repeat_digest(source, first),
-                         tool._full_source_repeat_digest(source, second))
-        self.assertIsNot(first, second)
-        self.assertIsNot(first['rows'], second['rows'])
+        node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
+        self.write_pairs((node_a, node_a, node_b, node_b))
+        calls = []
+        original_digest = tool._full_source_repeat_digest
+
+        def capture(source, cache):
+            calls.append((cache, len(cache.get('rows', {}))))
+            return original_digest(source, cache)
+
+        with patch.object(tool, '_full_source_repeat_digest', side_effect=capture):
+            first = tool._native_saved_node_control(self.paths, 'project-1', 'page-1', 'pcb-1',
+                                                    observation_v1=True)
+            split = len(calls)
+            second = tool._native_saved_node_control(self.paths, 'project-1', 'page-1', 'pcb-1',
+                                                     observation_v1=True)
+        self.assertEqual(first, second)
+        self.assertGreaterEqual(split, 2)
+        self.assertEqual(len(calls), split * 2)
+        first_cache, first_initial_size = calls[0]
+        second_cache, second_initial_size = calls[split]
+        self.assertEqual((first_initial_size, second_initial_size), (0, 0))
+        self.assertIsNot(first_cache, second_cache)
+        self.assertTrue(all(cache is first_cache and size > 0 for cache, size in calls[1:split]))
+        self.assertTrue(all(cache is second_cache and size > 0 for cache, size in calls[split + 1:]))
 
     def test_cli_observation_v1_exposes_normalized_repeat_without_changing_strict_default(self):
         node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))
