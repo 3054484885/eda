@@ -4,22 +4,29 @@
   "title": "M4.1 N1离线归档与重复摘要性能审计",
   "date": "2026-12-31",
   "status": "blocked",
-  "scope": "归档task_2b3bd111b0e/ctx_adcd9cab8404性能审计，限定N1 locator及coverage离线replay。评估_native_archive_design与_full_source_repeat_digest的重复遍历和序列化，不替代来源准入。",
+  "scope": "归档task_2b3bd111b0e/ctx_adcd9cab8404性能审计，限定N1 locator及coverage离线replay。评估_native_archive_design与_full_source_repeat_digest的重复遍历和序列化，不替代来源准入。 2027-01-01追加 task_8da0f56c617a/ctx_dc042e59b268 的N1离线重复指纹序列化优化；本子节点完成不改变N1/A1.4 blocked，也不覆盖独立生产者权威或宿主验收。",
   "work_completed": [
     "在干净checkout与远端5494b44cafd98451d974a17865524fabd340ba6d上归档审计环境，Ryzen 5700G、Windows PowerShell 5.1.26100.9168、Node 24.18.0、Git 2.55.0.windows.3，实际模型gpt-6.2-sol。",
     "记录git ls-tree总blob 2068/15318055字节，生产源码297/2893680，测试基准211/2686309，文档证据1485/7971818，分发5/176579，第三方5/958423，其他65/631246，并单列依赖、build、索引、runtime。",
     "复用既有16冻结输入五次交替新进程计时。基线6ecd19a8中位2408.082ms，候选1a4d591中位2116.946ms，stdout均28251字节且SHA一致。候选峰值内存和miss成本上升，且计时受并行全测干扰，不能形成性能放行。",
     "核对当前epro2_source.py中的_native_archive_design与_full_source_repeat_digest。既有精确行归一化缓存已保留严格解析、DOCHEAD校验、源文件重读、出现顺序、tombstone及缓存原子性，未发现可在当前证据下证明行为等价且收益稳定的更小优化。",
-    "纳入npm1851通过绑定d59d6c9、Python1010含3skip绑定6d6fc4c，以及宿主2026-12-31T14:47:28Z回执。宿主AI在线上下文入口仍只读，详情再次map TypeError，版本/启用状态未知，五项生命周期和limengpc未验证。"
+    "纳入npm1851通过绑定d59d6c9、Python1010含3skip绑定6d6fc4c，以及宿主2026-12-31T14:47:28Z回执。宿主AI在线上下文入口仍只读，详情再次map TypeError，版本/启用状态未知，五项生命周期和limengpc未验证。",
+    "2027-01-01在起始提交29c6d7a0a7e332f591725bb96ed2b902fd723a54上选定N1离线重复指纹序列化节点。先测量_native_archive_design、_full_source_repeat_digest及_native_saved_node_control，再仅在内部无环归一化数据的json.dumps调用关闭循环检测；没有改变合同或序列化格式。",
+    "新增固定摘要测试覆盖嵌套Unicode、数组/对象、多文档共享归一化行、缓存命中、数字词元精度和数组顺序；NaN失败保持缓存对象身份不变。严格JSON解析产生树，exact()仅建立无回指的新容器，私有缓存由每次control调用建立且只保存这些行；共享行不构成循环。现有缓存隔离、DOCHEAD重验、后置失败原子性和strict反例继续通过。",
+    "本轮仅使用D盘冻结文件离线读取与Python；未访问limengpc、浏览器或native host，未创建子代理。技能使用contract-first、diagnosing-bugs、karpathy-guidelines及delivery-gate原则；repo-scan实际为外部安装引导，本轮未安装或运行外部scanner，采用定向源码扫描。配置为gpt-6.1-sol effort=high，Python 3.14.6 Windows AMD64；模型未参与生产证据提取。"
   ],
   "problems": [
     "99%源码缩减、1000倍加速及全项目功能等价均未证实。",
-    "独立同修订生产者记录、完整项目覆盖、物理pin-to-pad及宿主激活链仍是N1/N2/N3准入依赖。"
+    "独立同修订生产者记录、完整项目覆盖、物理pin-to-pad及宿主激活链仍是N1/N2/N3准入依赖。",
+    "历史stdout为28251字节、末尾CRLF，本轮内存序列化为28250字节、末尾LF。原始字节和SHA不相同；首个差异位于28249，JSON相同且仅替换最终CRLF后逐字节一致。最初verifier对历史原始字节的断言失败，定位后只修正任务自有验证脚本，不改历史证据或生产输出。",
+    "本轮archive-design和strict路径中位耗时略升，且未修改这些路径，不能声称它们加速；tracemalloc单次峰值相差4527字节，不支持内存优化结论。"
   ],
   "solutions": [
-    "本轮不修改生产源码，保留现有基线与候选测量，避免将受干扰的离线结果写成收益。",
+    "2026-12-31历史审计未修改生产源码，保留现有基线与候选测量，避免将受干扰的离线结果写成收益。",
     "将性能结果作为N1离线审计归档，保持N2/N3 blocked、candidate-null、emitted-only。",
-    "Corrected two published reports that linked local-only references as repository files. Local background still provides context. Published links point to the tracked architecture and native CLI diagnostic reports."
+    "Corrected two published reports that linked local-only references as repository files. Local background still provides context. Published links point to the tracked architecture and native CLI diagnostic reports.",
+    "本轮与历史审计分开叙述：历史未改生产代码的结论保留，本轮以五轮AB/BA交替独立进程测量支持一个序列化参数变更；不扩大为全项目加速、99%删除或1000倍收益。",
+    "历史CRLF差异如实记录，同时验证基线与候选采用相同LF序列化、各自与历史仅最终换行不同；strict仍blocked，所有16份原件与manifest均未改变。"
   ],
   "validation": [
     "五次交替新进程计时：baseline 2575.488/2408.082/2595.263/2408.075/2377.758ms，中位2408.082ms；candidate 2308.386/2095.427/2116.946/2158.127/2103.031ms，中位2116.946ms。",
@@ -27,12 +34,27 @@
     "npm1851/1851 pass、0 fail、0 skip exit0，日志.runtime/m41-20261231-npm-pwsh-r2.log。Python1010含3skip exit0，日志.runtime/m41-20261231-python-fresh.log。",
     "stage_feedback render与check须在本报告生成后执行，check无位置参数。",
     "At HEAD 59c2a2bb67f3bc745d1ddf6c74c2c6386bbbcbd0, stage_feedback check failed for missing docs/eda/development-readiness-20261208.md. After correcting the links, targeted render exposed invalid JSON from the blocker update. Recovered the N1 payload from its valid original at ca8cda0 and retained the blocker observation here.",
-    "Rendered the three corrected reports. stage_feedback check against base 59c2a2b passed all 581 reports. All 18 tests in test_stage_feedback.py passed, including rejection of missing evidence references."
+    "Rendered the three corrected reports. stage_feedback check against base 59c2a2b passed all 581 reports. All 18 tests in test_stage_feedback.py passed, including rejection of missing evidence references.",
+    "本轮定向基线77 tests / 15.600s / OK；生产变更后python -m unittest discover -s tests -v：1011 tests / 356.949s / OK (skipped=3)，exit 0。日志中的ProviderTransportError属于成功通过的失败路径测试输出。",
+    "本轮五轮交替独立进程，未与本任务全测并行，系统层完全隔离未保证。四份archive_design中位470.441→482.819ms；四份repeat_digest 855.611→696.948ms（耗时下降18.54%）；完整observation（含PCB、不含manifest）1570.976→1446.381ms（下降7.93%）；strict 698.116→706.244ms。四路径所有轮次输出字节长度与SHA各自一致，原始计时与摘要列于下文。",
+    "本轮含manifest的baseline/production结果均28250字节，LF SHA-256 14d25c1eb8959a94e5328b00810c24e6cd6d296c1430e54988ce7a79ace970d0；历史28251字节CRLF SHA-256 325177983e2fe19f3fe9a8b2b12dd5ee1476105f9a5428fceb8093ccca22292f。历史原始字节不等，仅最终CRLF→LF后字节及JSON相等。",
+    "本轮strict反例baseline/production均27228字节，SHA-256 410217e35fa59015b4257813bd13afe76c4cb17b364aa15cba750c495c614c19，blocked：node-a-repeat-mismatch、node-b-repeat-mismatch及四槽ipc-pad-comparison-blocked，未放宽strict准入。",
+    "本轮miss-heavy为2000行×4份、共享cache但四份数据的行内容各不相同、每版本5轮（不是五个新进程），中位124.33889997191727→110.231600003317ms，四份摘要一致；顺序执行的辅助观察不作通用性能承诺。tracemalloc完整含manifest replay单次峰值baseline 104267624、production 104272151 bytes（+4527），没有内存改善结论。",
+    "本轮完整原始测量、测试日志及验证脚本先在D盘归档并通过ZIP CRC核验；按协调者后续明确要求，提交推送后清理任务拥有的benchmark与archive临时目录。本报告保留测量及测试摘要，原始日志不随GitHub发布且清理后不再保留。未改TypeScript，无本轮TS构建或npm测试主张。",
+    "本轮archive_design_4五轮原始计时ms：baseline [470.441400, 467.235700, 468.033800, 475.058800, 470.583500]；candidate [486.007300, 491.424900, 482.818500, 468.618700, 478.197900]；各轮结果1313 bytes，SHA-256 10c6be22ff60987773a4b0af72b460aeba9404694e1ada0257cef487126acbda。",
+    "本轮repeat_digest_4五轮原始计时ms：baseline [868.033600, 836.060900, 829.910500, 855.611300, 889.451400]；candidate [703.321900, 721.653700, 696.948400, 675.487000, 673.684100]；各轮结果273 bytes，SHA-256 b15b8ea512f23722ff7a428cca9ffd39c03d60203fd785c3a86eca894079fe36。",
+    "本轮control_observation五轮原始计时ms：baseline [1618.462300, 1575.100600, 1546.370600, 1555.092200, 1570.976000]；candidate [1525.425600, 1465.953400, 1428.197800, 1446.381100, 1386.494600]；各轮结果28110 bytes，SHA-256 17da3004a3c2c165080b90a7f604ab48a818dbaab3f5a511b0db681a6d288903。",
+    "本轮control_strict五轮原始计时ms：baseline [698.115800, 703.027900, 684.635500, 666.250800, 714.286700]；candidate [706.244300, 686.901300, 715.439400, 709.614600, 670.041100]；各轮结果27228 bytes，SHA-256 410217e35fa59015b4257813bd13afe76c4cb17b364aa15cba750c495c614c19。",
+    "本轮miss-heavy五轮ms：baseline [115.26200000662357, 124.33889997191727, 129.39080002252012, 122.5251000141725, 128.5329998936504]；production [103.62810001242906, 107.45090001728386, 113.98440005723387, 110.231600003317, 132.6874999795109]；四份固定摘要依次为 e33490872bc129b08cd06831c41517a9b08edb6f3fb1b821af8c0b0612da80fa, 8902aef52a584e59d34ea470eb47b1c367dc3991ea03bc25b152816852b0a33d, 90dce76a7423cce6713facc09c72e57fc32be82f63666720c9201d69f0322a18, 18dac729e36fc4e17035661aae3353cf6d7d5d41e3195a20bd894012e08565de。",
+    "本轮目标render第一次因非合同字段offline_optimization_20270101被拒绝；移除该额外字段，将测量写入已有validation字符串列表，保留阶段反馈schema不变。",
+    "本轮目标JSON单独render通过；python scripts/stage_feedback.py check --base 29c6d7a0a7e332f591725bb96ed2b902fd723a54通过582份报告；git diff --check通过。阶段反馈门禁只验证结构，不能证明性能或工程结论。"
   ],
   "remaining_limits": [
     "离线计时不能证明宿主功能、工程验收、来源权威或设计范围覆盖。",
     "宿主五项生命周期未执行，0.26.0启用未证实，limengpc未验证。N2/N3保持blocked candidate-null emitted-only。",
-    "This publication repair does not assess the separate host work or establish independent same-revision authority, complete source coverage, or physical pin-to-pad evidence. N1 admission remains blocked."
+    "This publication repair does not assess the separate host work or establish independent same-revision authority, complete source coverage, or physical pin-to-pad evidence. N1 admission remains blocked.",
+    "本轮只完成离线优化子节点。N1/A1.4仍缺独立同修订生产者权威、完整项目覆盖及物理pin-to-pad证据，工程验收未执行；候选观察不升级为validated。",
+    "用户要求永不使用limengpc；本轮与后续目标均遵守。历史提到该渠道的记录只是过去未验证状态，不构成继续访问授权。循环检测优化依赖内部无环缓存不变式，不支持调用方伪造/修改私有缓存或任意Python对象输入。"
   ],
   "research_basis": [
     "docs/architecture/m4.1-next-stage-execution-plan.md",
@@ -52,8 +74,8 @@
     ".runtime/m41-20261231-python-fresh.log"
   ],
   "next_goals": [
-    "获取可独立查询且绑定revision/run/snapshot/project/root_sha256/inventory_sha256及完整artifact coverage的producer record",
-    "在专用宿主会话完成五项生命周期、启用状态与limengpc验证",
-    "若取得无干扰基准，再对16冻结输入复测时间、峰值内存、stdout字节和strict/miss-heavy语义"
+    "仅在用户允许的离线输入范围，接收并核验可独立查询且绑定revision/run/snapshot/project/root_sha256/inventory_sha256及完整artifact coverage的producer record；未取得前保持N1 blocked。",
+    "用户永不使用limengpc的约束持续生效；本节点不访问浏览器或native host，宿主生命周期及工程验收仍未执行，不自动重试这些通道。",
+    "保留本轮固定摘要、strict失败原子性及缓存隔离回归；只有新增性能证据或真实失效再扩大优化，当前不另建重复blocked报告。"
   ]
 }

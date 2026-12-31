@@ -1385,6 +1385,28 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertNotEqual(fresh, tool._full_source_repeat_digest(reordered))
         self.assertEqual(source.count(b'{"type":"ROW","id":1}||'), 4)
 
+    def test_observation_repeat_nested_shared_rows_preserve_golden_digest_and_failure_atomicity(self):
+        def head(uid):
+            return ('{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"' + uid +
+                    '","client":"0123456789abcdef"}|\n').encode()
+
+        row = (b'{"type":"ROW","id":1}||{"nested":[{"unicode":"\\u4e2d\\u6587","n":0.10},'
+               b'[true,null,-0.0,1,1.0,"number-token"]]}|\n')
+        source = head('p') + row * 2 + head('q') + row
+        expected = '7cd97ef3ec093ad990d9c0ea598a127e3aa20f3b887985374e159b0f623a725c'
+        cache = {}
+        self.assertEqual(tool._full_source_repeat_digest(source), expected)
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+        before = cache['rows']
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+        self.assertIs(cache['rows'][row.rstrip(b'\n')], before[row.rstrip(b'\n')])
+        before = cache['rows']
+        with self.assertRaisesRegex(ValueError, 'nonfinite JSON constant'):
+            tool._full_source_repeat_digest(source + row.replace(b'0.10', b'NaN'), cache)
+        self.assertIs(cache['rows'], before)
+        for changed in (source.replace(b'0.10', b'0.1'), source.replace(b'[true,null', b'[null,true')):
+            self.assertNotEqual(tool._full_source_repeat_digest(changed, cache), expected)
+
     def test_observation_repeat_cache_late_multidocument_failure_is_atomic(self):
         good = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
                 b'{"type":"ROW"}||{"v":1}|\n')

@@ -879,7 +879,9 @@ def _full_source_repeat_digest(source, replay_cache=None):
                 current[line] = row_value
             normalized.append(rows)
         ordered.append((key, normalized))
-    encoded = json.dumps(ordered, sort_keys=True, ensure_ascii=True, allow_nan=False, separators=(',', ':'))
+    # Strict JSON and exact() build acyclic containers, including reused rows.
+    encoded = json.dumps(ordered, sort_keys=True, ensure_ascii=True, allow_nan=False,
+                         check_circular=False, separators=(',', ':'))
     digest = hashlib.sha256(encoded.encode('ascii')).hexdigest()
     if replay_cache is not None:
         replay_cache['rows'] = current
