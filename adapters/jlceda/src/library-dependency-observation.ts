@@ -244,9 +244,15 @@ export function compileLibraryDependencyObservation(
       !nonEmptyString(input.source_locator.field_path)) {
     throw new Error('Owner, source snapshot and source locator identities must be explicit.');
   }
-  if (input.target_namespace !== undefined && input.target_namespace !== null &&
-      !nonEmptyString(input.target_namespace.namespace_id)) {
-    throw new Error('Target namespace identity must be explicit when supplied.');
+  const targetNamespace = input.target_namespace;
+  if (targetNamespace !== undefined && targetNamespace !== null) {
+    for (const field of ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']) {
+      const descriptor = Object.getOwnPropertyDescriptor(targetNamespace, field);
+      if (descriptor?.enumerable === false) rejectNonJsonSerializable();
+    }
+    if (!nonEmptyString(targetNamespace.namespace_id)) {
+      throw new Error('Target namespace identity must be explicit when supplied.');
+    }
   }
   const mode = input.reference_mode === undefined ? 'target_id' : input.reference_mode;
   if (mode !== 'target_id' && mode !== 'source_id_mapping') throw new Error('Unsupported dependency reference mode.');

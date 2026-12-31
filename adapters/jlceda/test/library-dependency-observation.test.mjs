@@ -660,6 +660,38 @@ test('keeps matching candidates unknown unless inventory enumeration is complete
   }
 });
 
+for (const property of ['data', 'getter']) {
+  test(`rejects non-enumerable target namespace binding ${property}`, () => {
+    const coverage = completeCoverage();
+    const row = candidate();
+    const scenarios = [
+      {target_candidates: [], reference_mode: 'target_id', raw_reference: 'sym-1', state: 'absent'},
+      {target_candidates: [row], reference_mode: 'target_id', raw_reference: 'sym-1', state: 'resolved'},
+      {target_candidates: [row], reference_mode: 'source_id_mapping', raw_reference: row.source_reference, state: 'resolved'},
+    ];
+    for (const {state, ...overrides} of scenarios) {
+      const input = base({coverage, ...overrides});
+      const result = compileLibraryDependencyObservation(input);
+      assert.equal(result.resolution.state, state);
+      assert.deepEqual(result.target_namespace, targetNamespace);
+
+      for (const field of ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']) {
+        let reads = 0;
+        const target_namespace = {...targetNamespace};
+        const value = target_namespace[field];
+        const descriptor = property === 'data' ? {value} : {
+          get() { reads++; return value; },
+        };
+        Object.defineProperty(target_namespace, field, {...descriptor, enumerable: false});
+        assert.throws(() => compileLibraryDependencyObservation({...input, target_namespace}),
+          {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'},
+          `${state}, ${overrides.reference_mode}, ${field}`);
+        assert.equal(reads, 0);
+      }
+    }
+  });
+}
+
 test('resolved and absent require an explicit inventory identity', () => {
   for (const inventoryId of [undefined, null, '', '   ', 12]) {
     const coverage = completeCoverage({inventory_id: inventoryId});
