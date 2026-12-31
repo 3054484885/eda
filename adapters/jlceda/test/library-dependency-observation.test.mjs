@@ -217,6 +217,44 @@ test('rejects inherited identity properties without invoking getters', () => {
   }
 });
 
+const scalarIdentityFields = [
+  ['dependency_kind', 'SYMBOL'],
+  ['relation', 'DEVICE_META_SYMBOL'],
+  ['reference_mode', 'target_id'],
+];
+
+test('rejects scalar identity accessors without invoking getters', () => {
+  for (const [field, value] of scalarIdentityFields) {
+    for (const inherited of [false, true]) {
+      let calls = 0;
+      const input = base();
+      delete input[field];
+      const owner = inherited ? {} : input;
+      Object.defineProperty(owner, field, {
+        enumerable: true,
+        get() { calls++; return value; },
+      });
+      if (inherited) Object.setPrototypeOf(input, owner);
+
+      const label = `${field}, inherited=${inherited}`;
+      assert.throws(() => compileLibraryDependencyObservation(input),
+        /Dependency observation input must be JSON-serializable/, label);
+      assert.equal(calls, 0, label);
+    }
+  }
+});
+
+test('rejects inherited scalar identity data properties', () => {
+  for (const [field, value] of scalarIdentityFields) {
+    const input = base();
+    delete input[field];
+    Object.setPrototypeOf(input, {[field]: value});
+
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      /Dependency observation input must be JSON-serializable/, field);
+  }
+});
+
 for (const [shape, makeArray] of [
   ['all-hole', () => Array(1)], ['leading', () => [, 'sym-1']],
   ['middle', () => ['first', , 'last']], ['trailing', () => ['sym-1', ,]],

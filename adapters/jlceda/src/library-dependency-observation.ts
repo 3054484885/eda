@@ -203,7 +203,10 @@ export function compileLibraryDependencyObservation(
   input: LibraryDependencyObservationInput
 ): LibraryDependencyObservation {
   if (isObject(input)) {
-    for (const key of ['source_snapshot', 'owner', 'raw_reference', 'source_locator', 'target_namespace']) {
+    for (const key of [
+      'source_snapshot', 'owner', 'dependency_kind', 'relation', 'raw_reference',
+      'source_locator', 'target_namespace', 'reference_mode',
+    ]) {
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
       if (descriptor === undefined) {
         for (let prototype = Object.getPrototypeOf(input); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
