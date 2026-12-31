@@ -8,11 +8,11 @@
     "work_completed":  [
                            "新增 --native-slot-manifest 严格 JSON v1 清单入口，绑定四槽节点 ID、工程/页/PCB ID、四类原件字节数和 SHA-256。",
                            "清单核对后再次读取全部原件和清单，变更时失败关闭，既有无清单调用保持兼容。",
-                           "修复新增来源合同段的 UTF-8 问号损坏，并核对 JSON/Markdown 可解码。"
+                           "修复新增来源合同段的 UTF-8 问号损坏，并核对 JSON/Markdown 可解码。",
+                           "已登录的本机 Orca 在线编辑器 V4.1.148 确认目标工程 UUID。通过版本管理打开并独立复开 A-BASE-NOTE 与 B-UPDATED-NOTE，核对历史节点路由；四槽各导出一份原生 EPRO2、同期 ENET 和 PCB1 IPC-D-356A，共 12 份私有原件。"
                        ],
     "problems":  [
-                     "真实 A_FIRST、A_REOPEN、B_FIRST、B_REOPEN 原件和独立同修订权威仍缺失。",
-                     "在线编辑器本轮 CUA 访问返回 browser access host unavailable，无法取得新在线回执。"
+                     "当前缺四槽原生 v1 typed-pad 响应与独立同修订权威见证，完整十六输入回放未执行。八输入实证仍阻塞，revision_authority=unknown，N1 未完成。"
                  ],
     "solutions":  [
                       "离线清单校验仅作为输入绑定和完整性门禁，不提升 revision_authority 或 engineering_verified。",
@@ -25,11 +25,13 @@
                        "2026-12-31 核对官方快速入门与扩展安装说明。前者给出 https://pro.lceda.cn/editor，后者明确支持扩展管理器导入 .eext。来源 https://prodocs.lceda.cn/cn/quick-start.html 与 https://prodocs.lceda.cn/cn/api/user-guide/using-extension.html。",
                        "官方 CLI 页 https://prodocs.lceda.cn/cn/api/guide/cli.html 的检索索引注明 V4.1.70 及以上客户端内置 CLI，浏览器在线版不支持该页的会话和桥接功能。本轮 CLI 全文直开未取得。官方 API 调用说明与按工程 UUID 导出接口正文可读，未据此验证命名节点归属。",
                        "独立只读文档审查 ctx_92fbc7957f0c 核对本地与远端提交 4c96c8b8c60a3eedb7e5ca600dd63ef6d95519d7、三份文档的 UTF-8 中文、remaining_limits 渲染、全量日志和 N1 状态。审查确认文档中文与限制内容完整，N1 未宣称完成，并指出需补列跳过原因。Claude 配置 sonnet，运行回执为 claude-opus-4.5，HTTP 502 失败。CLI 拒绝 gpt-5.4-mini，最终由 gpt-6.2-sol 完成审查，成本未知。",
-                       "前轮发布核验后已删除临时草稿 .runtime/base.json。本轮检查 D 盘工作树的任务文件及临时和 Python 缓存目录，未发现其他可确认归属本任务且可重现的待清理文件，删除 0 项。"
+                       "前轮发布核验后已删除临时草稿 .runtime/base.json。本轮检查 D 盘工作树的任务文件及临时和 Python 缓存目录，未发现其他可确认归属本任务且可重现的待清理文件，删除 0 项。",
+                       "八输入回放退出 3，state=blocked，报告 node-a-repeat-mismatch 和 node-b-repeat-mismatch。节点内原理图和 PCB 投影及 ENET 相同，节点间原理图投影不同。独立复核 ctx_e695d003fb2c 与 ctx_36154325b74e 实际使用 gpt-6.1-sol low，费用未知。四份 ZIP CRC 通过；A_FIRST 归档工程、页和 PCB 匹配，其 ENET 不明示页、板或修订，A 节点 UUID 未写入 EPRU。",
+                       "独立差异核对发现，节点内重开 EPRU 仅 78 个 DOCHEAD.client 值及末尾 CONFIG、FONT、BLOB 文档顺序变化。A/B 另有原理图页 DOCHEAD 与一条 TEXT 的变化。IPC 只差导出时间注释，解析正文摘要一致，覆盖仍为 partial。规范化只用于诊断，原版门禁维持失败。",
+                       "核对分发 SHA 后导入 0.26.0 扩展，外部交互保持默认禁用。从历史 PCB 的折叠菜单获得一份额外 A 节点私有回执和 175 行焊盘观察，回放退出 3，duplicate_pcb_keys、duplicate_ipc_keys，common_revision=unknown。焊盘观察为数组，未提供原生门禁所需的完整 v1 typed PCB 响应。后续交互受 browser_user_composing 保护，扩展未卸载。"
                    ],
     "remaining_limits":  [
-                             "真实四槽各自的 EPRO2、ENET、IPC-D-356A 与 typed-pad 原件和独立同修订见证仍缺失，N1 仍阻塞。清单中的节点 ID 由调用方声明，revision_authority 保持 unknown。",
-                             "浏览器宿主不可用，未验证本轮在线运行。微信原文重定向至验证码入口，未读取正文或确认发布日期。客户端 online 模式与浏览器运行时各自需要验证。",
+                             "当前缺四槽原生 v1 typed-pad 响应与独立同修订权威见证，完整十六输入回放未执行。八输入实证仍阻塞，revision_authority=unknown，N1 未完成。",
                              "本机 Orca 仅列出 pway 和 Ubuntu (WSL)，未发现 limengpc。远端归档清理待核验。全功能等价与真实 EDA 验收待验证。",
                              "全量日志 613–614 行的 test_snapshot_link_or_reparse_entry_is_rejected 跳过原因为 creating a symlink is unavailable for this test account。1343–1344 行的 test_snapshot_verification_refuses_project_symlinks 跳过原因为 filesystem does not permit symlink creation。1748–1749 行的 test_real_solver_divider_and_rc_against_independent_analytic_values 跳过原因为 Real ngspice47 tool unavailable。"
                          ],
@@ -51,6 +53,6 @@
                           ".runtime/m41-native-manifest-npm.log"
                       ],
     "next_goals":  [
-                       "取得四槽原生工件与独立修订见证后，通过清单模式回放。"
+                       "获取历史节点可用的 v1 typed PCB 回执和独立同修订见证，核对重开归档差异并执行完整门禁。"
                    ]
 }

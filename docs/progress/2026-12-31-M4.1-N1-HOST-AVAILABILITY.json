@@ -7,7 +7,8 @@
     "scope":  "基于 10d6afe 检查真实四槽采证的宿主可达性，并定位离线回放的现有性能约束。",
     "work_completed":  [
                            "确认已安装官方桌面程序版本 4.1.117，Windows 进程列表显示三个该程序子进程的 user-data-dir 在 C 盘。",
-                           "核对官方按工程 UUID 导出接口形参为 projectUuid 与 fileType，缺少命名节点参数。Orca 主机列表仅显示 pway 和 Ubuntu (WSL)。"
+                           "核对官方按工程 UUID 导出接口形参为 projectUuid 与 fileType，缺少命名节点参数。Orca 主机列表仅显示 pway 和 Ubuntu (WSL)。",
+                           "本机登录和历史节点导出入口已实测可达；十二份原件、扩展回执范围及回放阻断见命名节点四槽清单记录。"
                        ],
     "problems":  [
                      "CUA 原始回执为 Browsers: Error: The browser access host is unavailable。原生 UI 回执为 Computer Use native pipe is unavailable: failed to connect native pipe，os error 2。",
@@ -32,12 +33,11 @@
                        "ctx_04d5aac44afd \u5728\u7528\u6237\u62a5\u544a\u5df2\u767b\u5f55\u540e\u590d\u7528\u73b0\u6709\u6807\u7b7e\u9875\u3002\u7f16\u8f91\u5668 reload \u6210\u529f\u3001wait --load load \u8fd4\u56de load\uff0c\u590d\u8bfb\u4ecd\u663e\u793a\u767b\u5f55\u4e0e\u6ce8\u518c\u5165\u53e3\uff0c\u672a\u89c1\u76ee\u6807\u5de5\u7a0b\u3002\u539f\u767b\u5f55\u5f39\u7a97\u4ecd\u663e\u793a auth: sign-in page (profile Default) \u548c\u626b\u63cf\u4e0b\u65b9\u4e8c\u7ef4\u7801\u767b\u5f55\u3002Orca \u4ec5\u5217\u51fa Default \u6d4f\u89c8\u5668\u914d\u7f6e\u3002"
                    ],
     "remaining_limits":  [
-                             "A_FIRST、A_REOPEN、B_FIRST、B_REOPEN 各自原生 EPRO2、同期 ENET、IPC-D-356A、typed-pad JSON 和独立同修订见证仍缺。",
+                             "当前缺四槽原生 v1 typed-pad 响应与独立同修订权威见证，完整十六输入回放未执行。八输入实证仍阻塞，revision_authority=unknown，N1 未完成。",
                              "当前热点包含契约要求的首读和复读，尚未验证可保留漂移检测的精简。上轮合成独立进程中位数为 534.45 与 616.93 毫秒。99% 删减与 1000 倍提速需要固定源码及功能分母、真实任务端到端基准和逐功能回归。",
                              "limengpc 未连接，浏览器扩展运行及真实导出未验证。",
                              "现有桌面会话未确认目标命名节点。随附官方 easyeda-cli.md 说明在线浏览器版不支持桌面 CLI 会话和桥接。在线文档直连 DNS 解析失败，本轮未验证线上文档版本。",
-                             "官方 CLI 返回 opened=false，未给出明确登录错误。目标工程和命名节点在此会话路径下仍不可达。",
-                             "已核对 D 盘历史节点身份回执。目标 UUID 有过去网页观察依据，当前桌面 API 返回空的原因仍未确定。\u6d4f\u89c8\u5668\u63a7\u5236\u5df2\u6062\u590d\u3002\u5f53\u524d Default \u6d4f\u89c8\u5668\u914d\u7f6e\u9700\u8981\u5b8c\u6210\u5609\u7acb\u521b\u767b\u5f55\uff0c\u76ee\u6807\u5de5\u7a0b\u3001\u547d\u540d\u8282\u70b9\u53ca\u771f\u5b9e\u5bfc\u51fa\u5c1a\u672a\u9a8c\u8bc1\u3002"
+                             "官方 CLI 返回 opened=false，未给出明确登录错误。目标工程和命名节点在此会话路径下仍不可达。"
                          ],
     "research_basis":  [
                            "沿用 E06 来源工件与验证证据分层，宿主可达性与文件摘要不填充独立同修订见证。"
@@ -50,9 +50,10 @@
     "evidence_refs":  [
                           "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json",
                           "docs/eda/native-disk-isolation-result-v1.md",
-                          "scripts/epro2_source.py"
+                          "scripts/epro2_source.py",
+                          "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json"
                       ],
     "next_goals":  [
-                       "\u5728\u5df2\u6253\u5f00\u7684 Orca \u5609\u7acb\u521b\u767b\u5f55\u7a97\u53e3\u5b8c\u6210\u767b\u5f55\uff0c\u7136\u540e\u9a8c\u8bc1\u76ee\u6807\u5de5\u7a0b\u53ef\u89c1\u5e76\u5b9a\u4f4d\u4e24\u4e2a\u547d\u540d\u8282\u70b9\uff0c\u7ee7\u7eed\u56db\u69fd\u91c7\u96c6\u4e0e\u72ec\u7acb\u89c1\u8bc1\u9a8c\u8bc1\u3002"
+                       "获取历史节点可用的 v1 typed PCB 回执和独立同修订见证，核对重开归档差异并执行完整门禁。"
                    ]
 }
