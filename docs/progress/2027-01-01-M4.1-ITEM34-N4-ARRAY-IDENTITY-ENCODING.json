@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM34-N4-ARRAY-IDENTITY-ENCODING",
+  "title": "Item 34｜N4 离线依赖观察身份数组编码",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "基线为 Item33 提交 be51f97ea5a8f3a79c6a09851604aa9bed953fe8。LibraryDependencyObservationInput v1 的数组身份按索引和元素值编码。编码不读取输入数组的 map 和 constructor。合法输入输出 LibraryDependencyObservation v1，普通稠密数组的观察 ID 保持兼容。completed 仅覆盖此离线合同节点。",
+  "work_completed": [
+    "核对执行规划、Item33 证据与 N4 依赖观察编译器，选定身份数组编码这一节点。",
+    "为附带 map 或 constructor getter 的稠密数组新增回归，比较两种引用模式的完整观察输出。"
+  ],
+  "problems": [
+    "身份预检按索引检查数组槽位，规范编码随后调用输入数组的 map。在两个基线反例中，编码读取了数组附带的非索引 getter，使观察编译依赖数组元素之外的行为。",
+    "Item32 曾在默认 PATH 下观察到 6 项离线 E5 启动器测试出现 spawnSync pwsh ENOENT。该轮 Python 全量回归终止时没有 unittest 汇总。"
+  ],
+  "solutions": [
+    "在既有索引循环中递归编码每个自身元素，再拼接内部字符串数组。缺槽继续触发既有 JSON 序列化错误，稠密数组继续按相同顺序编码。",
+    "Item32 曾在测试进程的 PATH 加入 D:/Tools/PowerShell/7.4.22 后通过 6 项 E5 启动器测试。保留该环境记录，Item34 验证依赖观察及阶段反馈工具。"
+  ],
+  "next_goals": [
+    "取得 N1–N3/A1.4 需要的来源定位、设计范围覆盖、独立引脚到焊盘映射和跨文件修订权威证据。",
+    "待源侧门禁满足后验证真实目标库清单、命名空间、修订绑定、新鲜度及迁移准入。"
+  ],
+  "validation": [
+    "在 Item33 源码构建后执行两项新增红测。两项均因 getter 读取计数为 2 而失败，预期为 0，进程退出码为 1。",
+    "实现后 npm.cmd --prefix adapters/jlceda run build 通过。两项 getter 回归、四项稀疏数组反例和一项既有稠密数组 ID 对照共 7 项通过。",
+    "library-dependency-observation、model-asset-binding、source-library-dependency-adapter 和 module-evidence-package 四个 Node 文件合计 156 项通过，0 失败，0 跳过。",
+    "python -m unittest discover -s tests -p test_stage_feedback.py -v 共 18 项通过。构建与测试在无 profile PowerShell 中加载 scripts/project-env.ps1。"
+  ],
+  "remaining_limits": [
+    "反例覆盖身份数组自身的非枚举 map 和 constructor getter。Proxy、全局原型修改、极深输入及候选证据、覆盖声明和验证声明的对象图超出本次验证范围。",
+    "全量 npm 和 Python 套件含 EEXT，未运行。默认 PATH 的 pwsh ENOENT 与进程局部 PATH 下 6 项通过均来自 Item32。GitHub CI 结果未验证。",
+    "真实来源定位及覆盖、修订权威、独立引脚到焊盘映射、目标库清单及新鲜度、宿主保存重开与回读、DRC、工程验证和迁移准入仍待验证。"
+  ],
+  "research_basis": [
+    "此节点属于既有 JSON 合同的工程验证。按 contract-first 复用版本、编码和缺槽错误，按 karpathy-guidelines 约束变更范围，按 delivery-gate 核验回归和发布证据。仓库扫描采用 Git 和 rg。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/json-foundation.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "adapters/jlceda/test/module-evidence-package.test.mjs",
+    "tests/test_stage_feedback.py",
+    "docs/progress/2027-01-01-M4.1-ITEM33-N4-CYCLIC-IDENTITY-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM32-N4-SCALAR-IDENTITY-GATE.json"
+  ]
+}

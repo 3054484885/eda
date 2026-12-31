@@ -148,12 +148,14 @@ const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting'
 
 const stableJson = (value: unknown): string => {
   if (Array.isArray(value)) {
+    const items: string[] = [];
     for (let index = 0; index < value.length; index++) {
       if (!Object.hasOwn(value, index)) {
         rejectNonJsonSerializable();
       }
+      items.push(stableJson(value[index]));
     }
-    return `[${value.map(stableJson).join(',')}]`;
+    return `[${items.join(',')}]`;
   }
   if (isObject(value)) {
     const prototype = Object.getPrototypeOf(value);

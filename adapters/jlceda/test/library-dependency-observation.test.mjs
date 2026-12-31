@@ -305,6 +305,27 @@ for (const [shape, makeArray] of [
   });
 }
 
+for (const key of ['map', 'constructor']) {
+  test(`canonical identity arrays ignore the ${key} property`, () => {
+    const values = ['sym-1', {id: 'sym-2'}, null];
+    const raw_reference = [...values];
+    let reads = 0;
+    Object.defineProperty(raw_reference, key, {
+      get() {
+        reads++;
+        return Array.prototype[key];
+      },
+    });
+
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      const expected = compileLibraryDependencyObservation(base({raw_reference: values, reference_mode}));
+      const actual = compileLibraryDependencyObservation(base({raw_reference, reference_mode}));
+      assert.deepEqual(actual, expected);
+    }
+    assert.equal(reads, 0);
+  });
+}
+
 test('dense identity arrays preserve parent IDs and conservative states', () => {
   // Captured from parent e53962838a801920cfff968117be329d4d6a8d80 before the slot guard.
   for (const [raw_reference, targetId, mappedId] of [
