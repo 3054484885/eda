@@ -116,6 +116,63 @@ for (const [shape, evidence] of [
   });
 }
 
+for (const [shape, makeEvidence] of [
+  ['all holes', () => new Array(2)],
+  ['leading hole', () => [, {evidence_id: 'last'}]],
+  ['interior hole', () => [{evidence_id: 'first'}, , {evidence_id: 'last'}]],
+  ['trailing hole', () => {const evidence = [{evidence_id: 'first'}]; evidence.length = 2; return evidence;}],
+]) {
+  test(`rejects sparse candidate evidence slots: ${shape}`, () => {
+    for (const reference_mode of ['target_id', 'source_id_mapping']) {
+      for (const coverage of [completeCoverage(), base().coverage]) {
+        for (const matches of [true, false]) {
+          const row = candidate({evidence: makeEvidence()});
+          const input = base({
+            reference_mode, coverage, target_candidates: [row],
+            raw_reference: matches
+              ? (reference_mode === 'target_id' ? row.target_identity.id : row.source_reference)
+              : 'unmatched-reference',
+          });
+          const before = structuredClone(input);
+          assert.throws(() => compileLibraryDependencyObservation(input),
+            /Target candidate evidence arrays must not contain missing slots/,
+            `${reference_mode}, ${coverage.enumeration_status}, matches=${matches}`);
+          assert.deepEqual(input, before);
+        }
+      }
+    }
+  });
+}
+
+test('dense candidate evidence slots preserve explicit unknown entries and nested arrays', () => {
+  const evidence = [undefined, null, false, 0, 'claim', {evidence_id: 'last'}, [, 'nested']];
+  for (const reference_mode of ['target_id', 'source_id_mapping']) {
+    for (const coverage of [completeCoverage(), base().coverage]) {
+      for (const matches of [true, false]) {
+        const row = candidate({evidence});
+        const input = base({
+          reference_mode, coverage, target_candidates: [row],
+          raw_reference: matches
+            ? (reference_mode === 'target_id' ? row.target_identity.id : row.source_reference)
+            : 'unmatched-reference',
+        });
+        const before = structuredClone(input);
+        const result = compileLibraryDependencyObservation(input);
+        const expectedState = matches ? (coverage.complete ? 'resolved' : 'unknown')
+          : (coverage.complete && reference_mode === 'target_id' ? 'absent' : 'unknown');
+        assert.equal(result.resolution.state, expectedState);
+        assert.deepEqual(result.resolution.candidates, matches ? [row] : []);
+        assert.deepEqual(result.resolution.evidence, matches ? evidence : []);
+        assert.equal(result.coverage.absent_authorized, expectedState === 'absent');
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.equivalence, 'not-verified');
+        assert.equal(result.verification.engineering_verified, false);
+        assert.deepEqual(input, before);
+      }
+    }
+  }
+});
+
 test('omitted, undefined and empty candidate evidence preserve lookup and verification states', () => {
   for (const evidence of ['omitted', undefined, []]) {
     for (const reference_mode of ['target_id', 'source_id_mapping']) {

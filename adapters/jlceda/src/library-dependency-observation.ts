@@ -197,6 +197,14 @@ export function compileLibraryDependencyObservation(
   if (candidates.some(candidate => candidate.evidence !== undefined && !Array.isArray(candidate.evidence))) {
     throw new Error('Target candidate evidence must be an array when supplied.');
   }
+  for (const {evidence} of candidates) {
+    if (evidence === undefined) continue;
+    for (let index = 0; index < evidence.length; index++) {
+      if (!Object.hasOwn(evidence, index)) {
+        throw new Error('Target candidate evidence arrays must not contain missing slots.');
+      }
+    }
+  }
 
   const obsState = observationState(input);
   const reference = input.raw_reference;

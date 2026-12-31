@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM26-N4-EVIDENCE-SLOT-GATE",
+  "title": "Item 26：N4 离线候选证据数组槽位存在性门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅关闭 compileLibraryDependencyObservation 静默展平删除 candidate.evidence 顶层数组空洞的离线合同缺口；规划依据 docs/architecture/m4.1-next-stage-execution-plan.md 第 46–48 行。起始 HEAD 与直接父提交检查 base 为 a8a6f49e71a432ff6a292aee4025564448786d8a，分支 agent/m4.1-strict-identity-20261222，派发 task_7e696421394f。completed 仅表示本离线软件子节点完成，不代表 N4、M4.1-B、M4.1 或迁移准入完成。",
+  "work_completed": [
+    "重读执行规划与全部 594 份 progress JSON，其中 461 份含 M4.1；核对干净起始工作树，排除 Items13–25，并在编辑前向协调者报告唯一节点、计划行号、输入输出契约及边界，取得范围确认。",
+    "Item23 仅覆盖外层 target_candidates 空洞，Item24 仅覆盖 evidence 集合形状并明确未覆盖证据数组空洞，Item20 仅覆盖证据深复制，Item25 仅覆盖 raw_reference 缺键身份；本节点只补 evidence 顶层索引槽位，不重做既有实现。",
+    "先修改既有合同并增加 4 项拒绝反例及 1 项稠密控制测试，基线构建后实际红测；随后在既有形状守卫之后、状态推导之前增加逐槽自身属性检查。",
+    "合法省略、undefined、空数组及稠密未知条目沿用原语义；不递归校验证据条目中的嵌套数组，不新增证据内容 schema 或权威认证。"
+  ],
+  "problems": [
+    "基线仅检查 evidence 是数组；flatMap 会跳过数组空洞，导致输入两槽全空数组被展平为空证据，或三槽中间空洞被展平为两条，原数组槽位信息丢失而 compiler 仍可返回 resolved。",
+    "基线纯内存探针覆盖全空洞、前导、中间、尾随空洞，两种引用模式、完整/部分覆盖和匹配/未匹配引用共 32 组；全部被接受，得到 resolved=8、absent=4、unknown=20，这些状态是软件路径观察，不是目标存在性或工程正确性证明。",
+    "来源 N1–N3/A1.4 的 locator、全工程覆盖、独立 pin-pad 权威与跨文件 revision lineage 仍缺少放行证据；Item16 完整 Python 回归仍 blocked。"
+  ],
+  "solutions": [
+    "对每个已通过数组形状检查的 candidate.evidence，逐一核对索引 0 到 length−1 的 Object.hasOwn；缺槽抛出 Target candidate evidence arrays must not contain missing slots，不返回观察记录，也不先筛掉未匹配候选。",
+    "稠密数组的显式 undefined/null、布尔、数字、字符串、对象及作为条目保存的嵌套稀疏数组保持既有顺序与内容；本节点只约束候选 evidence 顶层集合的槽位完整性。",
+    "公开变更仅为 compiler、对应测试、既有合同和本 JSON/生成 Markdown 五个文件；原始红绿、探针及发布回执保留在 D: 私有 runtime，不随公开 Git 发布。"
+  ],
+  "next_goals": [
+    "由协调者依据当前规划选择下一个独立节点；来源 blocker 全部关闭之前，不读取真实目标库或启动迁移。",
+    "Item16 完整 Python 回归仍需单独授权并取得真实最终退出码与汇总，本轮定向 Node 回归不替代该门禁。"
+  ],
+  "validation": [
+    "所有构建、测试及 Python 工具在无 profile PowerShell 同一进程先加载 scripts/project-env.ps1；项目输出、缓存与原始日志均位于 D:，空间检查约 41.9 GiB 可用，无全局 PATH、HOME 或配置修改。",
+    "基线及修复后 npm.cmd --prefix adapters/jlceda run build 均退出码 0。",
+    "红测：node --test --test-concurrency=1 --test-name-pattern='candidate evidence slots' adapters/jlceda/test/library-dependency-observation.test.mjs；1 passed / 4 failed / 0 skipped，退出码 1，四类拒绝反例均因 Missing expected exception 失败。",
+    "基线探针复用真实构建 JS 与测试夹具，32 组输入全部接受且输入不变，resolved=8、absent=4、unknown=20，全部 engineering_verified=false，退出码 0；不访问真实目标或网络。",
+    "最小守卫后的同一定向命令为 5 passed / 0 failed / 0 skipped，退出码 0；新增拒绝测试交叉覆盖 32 组输入，控制测试覆盖稠密未知条目和嵌套数组的既有行为。",
+    "相关消费者回归：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs；84 passed / 0 failed / 0 skipped，退出码 0，含原有 79 项与新增 5 项。",
+    "发布流程使用 stage_feedback.py render 生成 Markdown，以直接父提交 a8a6f49e71a432ff6a292aee4025564448786d8a 执行 check --base，提交后再次检查 base..HEAD；diff check、精确五文件范围、正常 push、git ls-remote 完整 SHA 和最终工作树检查的实际回执留于 publication.log，最终 SHA 见 worker_done。"
+  ],
+  "remaining_limits": [
+    "仅适用于普通 JavaScript 内存调用的 evidence 顶层槽位，不声称 JSON 数组可编码空洞，也不是全量 runtime schema、嵌套条目校验、Proxy/getter/自定义迭代器防护或证据真实性认证。",
+    "稠密显式 undefined 是已有内存接口行为，未扩大为 JSON 持久化保证；空数组或任何未知条目都不独立证明工程证据存在，既有覆盖和解析门禁仍适用。",
+    "未解析结果的 resolution.target=null、candidate-unreviewed、not-verified、engineering_verified=false 语义保持；仅合成夹具和执行代理自检，派发配置 gpt-6.1-sol / high，没有独立人工工程签核。",
+    "未使用 limengpc、浏览器、宿主、真实目标工程/库、Gateway、EEXT、无关 worktree 或其他 worker；未运行完整 npm/Python 回归，Item16 仍 blocked，未取得 CI 结果。",
+    "N1–N3/A1.4、N4/M4.1-B 及迁移准入仍 blocked；没有真实目标身份、新鲜度、revision 权威、保存重开、DRC、工业验收、准确率或性能提升结论。",
+    "保留本轮原始失败/成功日志与构建输出；本轮未创建临时脚本、下载件或调试源码，最终清理只处理本任务临时件，不删除原始证据、共享缓存或他人文件，runtime 指针不表示日志已公开。"
+  ],
+  "research_basis": [
+    "本项为现有 TypeScript 证据集合合同的软件正确性修订，无新增论文算法、模型调用或效果评测。",
+    "沿用已读取的项目本地 contract-first，以及预装只读 diagnosing-bugs、karpathy-guidelines、delivery-gate，采用合同/失败反例先行、真实编译器探针、最小守卫、证据/空间/公开范围与发布回执检查；未安装全局 hook，未写 C: 学习库。",
+    "repo-scan 已读技能仅为外部安装指引，本轮未安装或运行其扫描器；实际重复范围检查使用 Git/rg 和全部 progress JSON 读取，不声称外部结构审计已运行。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json",
+    "docs/progress/2027-01-01-M4.1-ITEM20-N4-EVIDENCE-DETACHMENT.json",
+    "docs/progress/2027-01-01-M4.1-ITEM23-N4-CANDIDATE-ENTRY-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM24-N4-CANDIDATE-EVIDENCE-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM25-N4-REFERENCE-PRESENCE-IDENTITY.json",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/progress-scan.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/build-red.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/red.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/red-exit.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/baseline-probe.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/build-green.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/focused-green.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/regression.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/green-exit.log",
+    ".runtime/evidence/m41-item26-evidence-slots-20270101/publication.log"
+  ]
+}
