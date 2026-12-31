@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-B-N4-DEPENDENCY-COVERAGE-CONTRACT",
+  "title": "M4.1-B N4-B 离线 dependency coverage 合同对齐",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅对齐 docs/eda/module-dependency-coverage-v1.md 与现有 JLCEda library dependency observation 实现和定向测试的 coverage/resolution 语义；不改 runtime/schema、Item 13 sidecar、Item 14 resolver 逻辑，不接触真实目标库、宿主、浏览器或 limengpc。",
+  "work_completed": [
+    "核对合同、adapters/jlceda/src/library-dependency-observation.ts 与 library-dependency-observation.test.mjs；确认实现已要求 enumeration_status=complete、complete=true、parser_status=success、truncated=false 才能将单个候选标记为 resolved。",
+    "修订合同 resolved 条款，明确成功的部分枚举（即使出现精确匹配）只能保留候选行和证据，返回 unknown 且 resolution.target=null，不得提供 resolved。",
+    "保留 complete inventory 才能支持 absent 的原有边界，并保留 partial、complete=false、unknown/target=null、失败、解析未成功和截断反例；未改 runtime、schema 或既有测试。"
+  ],
+  "problems": [
+    "合同原文同时写有成功的部分枚举可提供精确匹配和整库缺失仍须完整枚举，未明确 resolved 与候选证据保留之间的边界，可能被解释为 partial matching 可 resolved。",
+    "Item 14 的实现和测试已经是严格完整覆盖语义，因此本项发现是合同措辞漂移，不需要再次修改 resolver 或测试逻辑。"
+  ],
+  "solutions": [
+    "按 contract-first 规则以 module-dependency-coverage-v1.md 作为唯一可见合同，直接删除歧义并写出四项完整性条件及 partial 的 unknown/null 结果。",
+    "按最小变更原则只更新合同文档和本阶段 JSON/Markdown；没有触碰 Item 13 sidecar、Item 14 resolver、runtime/schema、真实库、宿主、浏览器或 limengpc。"
+  ],
+  "next_goals": [
+    "由协调者在同一受限证据边界下审阅并合并本合同对齐报告；不要将合同/定向测试结果升级为宿主验收、工程验证或迁移准入。",
+    "后续若扩展 coverage 语义，应先更新该合同并同步消费者/提供者验证，继续保持 partial 与 unknown 的反例。"
+  ],
+  "validation": [
+    "已核对实现 inventoryIsCompleteFor 及 resolved 分支：target namespace、snapshot、revision、root digest、inventory_id、supported kind 和四项完整性条件均为门槛。",
+    "已核对现有定向测试：19 个测试包含 partial、complete=false、parser/ enumeration failed 或 unknown、truncated、target=null 和 complete resolved/absent 反例；本项未重跑完整 Python 回归。",
+    "已执行 scripts/stage_feedback.py render 生成相邻 Markdown，并将以当前基线 SHA 运行 stage_feedback.py check、git diff --check 和范围审计。"
+  ],
+  "remaining_limits": [
+    "本项只证明合同文字与现有离线实现/测试的语义对齐，不证明真实目标库枚举、EDA 宿主 authority、fresh readback、DRC、工程验证或迁移安全。",
+    "未运行完整 Python 测试，未启动浏览器、limengpc 或 EDA 宿主，未访问或修改真实目标库。",
+    "Item 13 的 MODEL3D unsupported/revision_authority unknown/engineering_verified=false 和 Item 16 的 blocked Python 全量门保持不变。"
+  ],
+  "research_basis": [
+    "contract-first：以版本化合同为唯一边界，避免合同与 provider/consumer 语义漂移。",
+    "repo-scan：仅使用现有 Git/文本范围扫描；未安装外部扫描器或写入 C: 技能目录。",
+    "diagnosing-bugs、delivery-gate 与 karpathy-guidelines：用现有定向测试作为红/绿反馈信号，保留限制并执行最小、可核对的文档变更。"
+  ],
+  "architecture_refs": [
+    "docs/knowledge/README.md",
+    "docs/knowledge/architecture.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-B-ITEM-14-LIBRARY-DEPENDENCY-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-B-MODEL3D-ASSET-BINDING-OFFLINE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM16-PWSH-REGRESSION.json"
+  ]
+}
