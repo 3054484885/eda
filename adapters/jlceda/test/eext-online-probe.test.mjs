@@ -33,14 +33,14 @@ function fixture({client=false, moved=false, wrongParent=false, projectError=fal
   return {api:globals.edaEsbuildExportName,host,messages,globals,reads:()=>reads};
 }
 test('packaged schematic menu is explicit, samples stable identity and excludes account data', async()=>{
-  assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','schematic']);
+  assert.deepEqual(Object.keys(manifest.headerMenus).sort(),['pcb','sch']);
   assert.equal(manifest.version,'0.26.0');
-  assert.equal(manifest.headerMenus.schematic[0].menuItems.length,14);
+  assert.equal(manifest.headerMenus.sch[0].menuItems.length,14);
   assert.equal(manifest.headerMenus.pcb[0].menuItems.length,8);
   assert.deepEqual(manifest.activationEvents,{});
   const {api,messages,reads}=fixture();
   assert.equal(reads(),0);
-  const result=await api[manifest.headerMenus.schematic[0].menuItems[0].registerFn]();
+  const result=await api[manifest.headerMenus.sch[0].menuItems[0].registerFn]();
   assert.equal(reads(),2);
   assert.equal(result.state,'context-candidate');
   assert.equal(result.context.page_id,'page-1');
@@ -97,7 +97,7 @@ test('digest menu reads once without saveFile and keeps project bytes private',a
   assert.equal(calls,0);
   assert.equal(view.capabilities.read_project,true);
   assert.equal(view.capabilities.save_file,false);
-  const result=await api[manifest.headerMenus.schematic[0].menuItems[1].registerFn]();
+  const result=await api[manifest.headerMenus.sch[0].menuItems[1].registerFn]();
   assert.equal(result.state,'digest-candidate');
   assert.equal(result.artifact.sha256,createHash('sha256').update('private detail').digest('hex'));
   assert.equal(result.artifact.persisted,false);
@@ -161,7 +161,7 @@ test('third menu samples one instance twice, keeps distinct primitives and three
   const {api,host,messages,reads,selections}=selected(i=>[part(i===1?[...pins].reverse():pins)]);
   let exports=0;
   host.sys_FileManager.getProjectFile=host.sys_FileSystem.saveFile=()=>exports++;
-  const entry=manifest.headerMenus.schematic[0].menuItems[2].registerFn;
+  const entry=manifest.headerMenus.sch[0].menuItems[2].registerFn;
   assert.equal(entry,'probeOnlinePins');
   assert.equal(selections(),0);
   const result=await api[entry]();
@@ -248,7 +248,7 @@ function linkedPart(){
     getState_Symbol:()=>undefined,getState_Footprint:()=>({libraryUuid:'lib-2',uuid:'fp-1'})};
 }
 test('fourth menu reports scoped library references and exact UUID differences without raw objects',async()=>{
-  const entry=manifest.headerMenus.schematic[0].menuItems[3].registerFn;
+  const entry=manifest.headerMenus.sch[0].menuItems[3].registerFn;
   assert.equal(entry,'probeOnlineBindings');
   const fx=selected(()=>[linkedPart()]);
   let writes=0;
@@ -935,7 +935,7 @@ async function rejectPage(fx){
   return result.reason;
 }
 test('paired page samples require stable context, full API support and unchanged raw input',async()=>{
-  const entry=manifest.headerMenus.schematic[0].menuItems[4].registerFn;
+  const entry=manifest.headerMenus.sch[0].menuItems[4].registerFn;
   assert.equal(entry,'probeOnlinePairedPage');
   for(const key of ['sch_PrimitiveComponent','sch_Netlist']){
     const fx=pageFixture();
@@ -1064,7 +1064,7 @@ function assertArchiveSampling(trace) {
 }
 for (const file of [false,true]) {
   test(`packaged archive menu hashes stable original bytes with the ${file?'file':'legacy'} ENET API`,async()=>{
-    assert.equal(manifest.headerMenus.schematic[0].menuItems[11].registerFn,'probeOnlineArchiveNetlist');
+    assert.equal(manifest.headerMenus.sch[0].menuItems[11].registerFn,'probeOnlineArchiveNetlist');
     const fx=archiveFixture({file});
     if(!file)manufactureNetlist(fx,()=>{assert.fail('Legacy netlist read unexpectedly fell back');});
     const result=await fx.api.probeOnlineArchiveNetlist();
@@ -1090,7 +1090,7 @@ for (const file of [false,true]) {
   });
 }
 test('changed archive bytes remain an observation and raw captures are available only in the private dialog',async()=>{
-  assert.equal(manifest.headerMenus.schematic[0].menuItems[12].registerFn,'probeOnlinePrivateArchiveNetlist');
+  assert.equal(manifest.headerMenus.sch[0].menuItems[12].registerFn,'probeOnlinePrivateArchiveNetlist');
   const archivePair=JSON.parse(execFileSync('python',['-c',[
     'import base64,io,json,zipfile',
     'def archive(comment):',
@@ -1416,7 +1416,7 @@ test('page source is opt-in, brackets both netlists and reproduces on both offli
   await fx.api.probeOnlinePrivatePage();
   const line=fx.messages.pop();
   assert.deepEqual(calls.splice(0),['net','net']);
-  const entry=manifest.headerMenus.schematic[0].menuItems[8].registerFn;
+  const entry=manifest.headerMenus.sch[0].menuItems[8].registerFn;
   assert.equal(entry,'probeOnlineSource');
   const pending=fx.api[entry]();
   assert.equal((await fx.api[entry]()).reason,'busy');
@@ -1569,9 +1569,9 @@ async function attributeCheck(fx,expected='candidate-checked'){
   return JSON.parse(fx.messages[0]).attributes;
 }
 test('attribute summary reads twice around the parts, ignoring array order, without changing older menus',async()=>{
-  assert.equal(manifest.headerMenus.schematic[0].menuItems[9].registerFn,'probeOnlineAttributes');
+  assert.equal(manifest.headerMenus.sch[0].menuItems[9].registerFn,'probeOnlineAttributes');
   const fx=attributeFixture();
-  for(const {registerFn} of manifest.headerMenus.schematic[0].menuItems.slice(0,9))
+  for(const {registerFn} of manifest.headerMenus.sch[0].menuItems.slice(0,9))
     await fx.api[registerFn]();
   assert.ok(!fx.calls.includes('attrs'));
   fx.calls.length=fx.messages.length=0;
@@ -1760,7 +1760,7 @@ test('live single-page parsing rejects duplicate primitives, incomplete geometry
 });
 
 test('only the private menu displays the bound capture, and both CLIs reproduce the summary and traces',async()=>{
-  const entry=manifest.headerMenus.schematic[0].menuItems[10].registerFn;
+  const entry=manifest.headerMenus.sch[0].menuItems[10].registerFn;
   assert.equal(entry,'probeOnlinePrivateAttributes');
   const fx=attributeFixture(),titles=[];
   let saves=0;
@@ -1912,7 +1912,7 @@ test('attribute count and deadline guards stop before another host read',async()
 });
 async function localCheck(fx,pcb,expected='candidate-checked'){
   const name=pcb?'probeOnlineCheckBoard':'probeOnlineCheckPage';
-  const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.find(item=>item.registerFn===name);
+  const entry=manifest.headerMenus[pcb?'pcb':'sch'][0].menuItems.find(item=>item.registerFn===name);
   assert.ok(entry);
   const result=await fx.api[entry.registerFn]();
   assert.equal(result.state,expected);
@@ -2299,7 +2299,7 @@ for(const [pcb,fn,net,mode] of [
     }
   });
   test(fn+' shows one direct strict CLI input, keeps the return and subsequent summary free of raw text',async()=>{
-    const entry=manifest.headerMenus[pcb?'pcb':'schematic'][0].menuItems.find(item=>item.registerFn===fn);
+    const entry=manifest.headerMenus[pcb?'pcb':'sch'][0].menuItems.find(item=>item.registerFn===fn);
     assert.ok(entry);
     assert.match(entry.title,/私有网表/);
     const fx=withTree(pcb,boardTree);
@@ -2510,7 +2510,7 @@ function serialFixture({wrongBoard=false,wrongTab=false,activationFails=false,
 }
 
 test('serial schematic menu captures both sides in order, restores focus and returns the existing strict summary',async()=>{
-  const menu=manifest.headerMenus.schematic[0].menuItems;
+  const menu=manifest.headerMenus.sch[0].menuItems;
   assert.equal(menu.filter(item=>item.registerFn==='probeOnlineSerialBoard').length,1);
   for(const command of ['probeOnlineStagePage','probeOnlinePrivatePage','probeOnlinePairedPage'])
     assert.ok(menu.some(item=>item.registerFn===command));
@@ -2630,7 +2630,7 @@ test('serial schematic menu suppresses a completed capture when restoration fail
 });
 
 test('page staging and board comparison yield only the strict CLI summary and consume the page once',async()=>{
-  const stage=manifest.headerMenus.schematic[0].menuItems[7].registerFn;
+  const stage=manifest.headerMenus.sch[0].menuItems[7].registerFn;
   const compare=manifest.headerMenus.pcb[0].menuItems.find(item=>item.id==='edaProbeOnlineCompareBoard')?.registerFn;
   assert.equal(stage,'probeOnlineStagePage');
   assert.equal(compare,'probeOnlineCompareBoard');

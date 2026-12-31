@@ -1,0 +1,13 @@
+{
+  "stage": "M4.1",
+  "node": "N2",
+  "item": 6,
+  "change": "Tests synchronized with official extension menu key sch",
+  "root_cause": "Tests still indexed manifest.headerMenus.schematic after commit 1a4d591 switched the official key to sch",
+  "red": "TypeError reading menu index 0",
+  "green_targeted_exit": 0,
+  "full_npm_exit": 1,
+  "full_npm_blocker": "pre-existing e5-writer-launcher assert.ifError failure",
+  "review": "Independent normalized diff review confirmed 17 menu-key edits, UTF-8 and assertion strength",
+  "scope": "N2 remains blocked, candidate-null, emitted-only. Online browser and limengpc were not validated."
+}
