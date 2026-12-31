@@ -12,13 +12,16 @@
                            "已登录的本机 Orca 在线编辑器 V4.1.148 确认目标工程 UUID。通过版本管理打开并独立复开 A-BASE-NOTE 与 B-UPDATED-NOTE，核对历史节点路由；四槽各导出一份原生 EPRO2、同期 ENET 和 PCB1 IPC-D-356A，共 12 份私有原件。"
                        ],
     "problems":  [
-                     "A-BASE-NOTE native v1 readback is valid, but A_REOPEN, B_FIRST, and B_REOPEN could not be captured because the authenticated editor version route was lost after supported reload and the CLI has no revision-selection API. Independent same-revision authority is still missing. N1 remains blocked."
+                     "The restored connector returned later native PCB readbacks for A_REOPEN, B_FIRST and B_REOPEN. Frozen-slot pairing and independent same-revision authority remain unverified."
                  ],
     "solutions":  [
                       "离线清单校验仅作为输入绑定和完整性门禁，不提升 revision_authority 或 engineering_verified。",
                       "保留私有原件与日志在 D 盘，公开报告不包含许可原件。"
                   ],
     "validation":  [
+                       "After Version Manager selected A from B and PCB1 opened, A_REOPEN returned at 2026-12-31T08:11:41.5779737Z. After Version Manager selected B and the editor opened PCB1 on B-UPDATED-NOTE, B_FIRST returned at 08:20:09.0975044Z. The editor then displayed A after switching back, and a fresh Version Manager selection of B and PCB1 returned B_REOPEN at 08:28:37.9423658Z. Both B readbacks showed the expected B revision and PCB route. The earlier URL-only B_FIRST retry displayed A and is excluded from B evidence.",
+                       "All three receipts passed _typed_pad_rows with matching project and PCB in both contexts, 35 components and 175 pads each, with identical result objects. v1 identifies the protocol; the envelope lacks schematic page and historical revision fields. Revision context comes from Version Manager and the editor route; schematic page identity remains archive-derived.",
+                       "Independent read-only audit (gpt-6.1-sol low) observed unique primitive identities and an IPC pairing blocker with two duplicate logical groups per side, unique geometric candidates and three unresolved nets. The later A archive remains distinct from the frozen A_FIRST export. Two premature reads returned EDA_CALL_FAILED because map was read on null. Waiting for the active PCB resolved that error.",
                        "定向回归日志 m41-native-manifest-npm.log 记录 68 项通过，耗时 16.582 秒，SHA-256 为 1cf4303d0ca7c08b2b978819b6d5c4bb56eff3dd7a3a053eaa0eda47cd6c25ba。全量 python -m unittest discover -s tests -v 日志为 UTF-16LE，1963 和 1965 行分别为 Ran 999 tests in 354.252s 和 OK (skipped=3)，即 996 通过、0 失败。命令会话 85004 的 write_stdin 回执记录退出码 0。全量日志 SHA-256 为 55adf6501b2b94f3db23cd0c2d2e43845fecd5c7fb7b7c9df132ada2eea7dcc9。",
                        "独立代码审查 ctx_4e884ab72c5b 未发现具体正确性问题。Orca worker-read 回执记录 1 项清单测试通过，耗时 0.581 秒。实现与代码审查使用 Codex gpt-6.2-sol，实际成本未知。",
                        "同一合成输入、既有 CLI 路径各运行 9 次，修改前后中位数分别为 534.45 和 616.93 毫秒。本轮未观察到加速。生产脚本净增 69 行，未达到删减 99% 或加速 1000 倍目标。",
@@ -32,13 +35,13 @@
                        "复算历史 A 的浏览器探针原回执：pads_json 是 175 行观测数组；原生回放入口明确拒绝并返回 Expected a complete v1 typed PCB response。该响应需要上下文、分组器件及完整覆盖字段。分别用首次导出的 IPC 与探针同窗口导出的 IPC 对照，双方各有 2 个重复地址，2 个地址重合。每个 PCB 重复地址有两个不同图元 ID、两个不同坐标和同一网值；IPC 对应地址均为两条 317 记录，坐标不同且同一网值。保留各实体与重复地址阻断。",
                        "easyeda pcb list --include-pads 的帮助确认支持原生带焊盘读取。本机 health 显示两条已连接会话均为另一工程，按目标 UUID 调用退出 1，返回 NO_CONNECTOR。Orca 原工程扩展管理器的已安装列表只显示 0.26.0 只读探针，未发现 typed 连接器。探针保留，未更改外部交互权限。",
                        "2026-12-31 connector v1.18.0 restored through official .eext import. SHA-256 f6217982db07b9ddce1cb8d3353e58343453ab96797a54d353ba3113794772ee matched the release checksums.txt. After enabling Allow external interaction, the target project UUID 9543b820d6c24aa6b4a2cf02492e9b06 and historical A-BASE-NOTE URL version=c4da1ec8f06a43d2abbaffa0ad39cffa, PCB dd88ba56c6a8406e84b9fe4562b25cde, returned a complete v1 typed PCB response: 35 components, 175 pads, coverage pads available/observed/serialized 35/175/175, geometryAvailable 175, incomplete=false, partial=false. The response validated against ipc_pad_capture._typed_pad_rows and _inspect_native_ipc_pads with A_FIRST.ipc, but report state remains blocked, host_authenticated=false, common_revision=unknown, ipc_document_binding=unverified, and engineering_verified=false. It closes only a new A historical readback, not A_FIRST frozen typed-pad, the other three slots, or independent same-revision authority.",
-                       "After connector recovery, the only verified historical v1 typed response remains A-BASE-NOTE. Attempting to continue through the browser required the frozen version-manager route, but a supported browser reload returned the editor to a login/register view and removed the authenticated version context. The connector still answered target-project PCB reads with v1 and complete pad coverage, but no supported API exposed A_REOPEN, B_FIRST, or B_REOPEN revision selection without the authenticated editor route. No synthetic response was created and immutable originals were untouched."
+                       "Before owner reauthentication, the only verified historical v1 typed response remains A-BASE-NOTE. Attempting to continue through the browser required the frozen version-manager route, but a supported browser reload returned the editor to a login/register view and removed the authenticated version context. The connector still answered target-project PCB reads with v1 and complete pad coverage, but no supported API exposed A_REOPEN, B_FIRST, or B_REOPEN revision selection without the authenticated editor route. No synthetic response was created and immutable originals were untouched."
                    ],
     "remaining_limits":  [
                              "当前缺四槽原生 v1 typed-pad 响应与独立同修订权威见证，完整十六输入回放未执行。八输入实证仍阻塞，revision_authority=unknown，N1 未完成。",
                              "本机 Orca 仅列出 pway 和 Ubuntu (WSL)，未发现 limengpc。远端归档清理待核验。全功能等价与真实 EDA 验收待验证。",
                              "全量日志 613–614 行的 test_snapshot_link_or_reparse_entry_is_rejected 跳过原因为 creating a symlink is unavailable for this test account。1343–1344 行的 test_snapshot_verification_refuses_project_symlinks 跳过原因为 filesystem does not permit symlink creation。1748–1749 行的 test_real_solver_divider_and_rc_against_independent_analytic_values 跳过原因为 Real ngspice47 tool unavailable。",
-                             "A native v1 response was recovered from A-BASE-NOTE only. Its project and PCB context match the target and A_FIRST archive, but no revision field binds the response to the frozen A_FIRST capture. A_REOPEN, B_FIRST, B_REOPEN typed responses and independent same-revision authority remain missing."
+                             "Native PCB responses are available on A and B; none of the later reads proves contemporaneous pairing to the frozen originals. Independent authority remains missing."
                          ],
     "research_basis":  [
                            "本节点落实 E06 的原件与证据分层。采用确定性完整性检查，未运行论文效果或制造验证。"
@@ -58,6 +61,6 @@
                           ".runtime/m41-native-manifest-npm.log"
                       ],
     "next_goals":  [
-                       "Restore authenticated editor version-manager route, then capture A_REOPEN, B_FIRST, and B_REOPEN with project/page/PCB/revision binding and obtain independent same-revision authority."
+                       "Obtain contemporaneous four-artifact pairing and an independently authenticated binding for manifest, schematic page, PCB page and ENET. Resolve repeat and IPC pairing blockers before running the full gate."
                    ]
 }
