@@ -247,7 +247,6 @@ export function compileLibraryDependencyObservation(
       const locator = isObject(candidate.target_locator) ? candidate.target_locator : undefined;
       const locatedId = locator?.document_id;
       const locatedType = locator?.document_type;
-      const coverage = input.coverage;
       if (documentKind &&
           ((nonEmptyString(locatedId) && locatedId !== candidate.target_identity.id) ||
            (nonEmptyString(locatedType) && locatedType !== candidate.target_identity.kind))) {
@@ -256,10 +255,9 @@ export function compileLibraryDependencyObservation(
       } else if (documentKind && (!nonEmptyString(locatedId) || !nonEmptyString(locatedType))) {
         state = 'unknown';
         reason = 'A complete target document locator was not supplied.';
-      } else if (coverage.parser_status !== 'success' || coverage.truncated !== false ||
-          coverage.enumeration_status !== 'complete' || coverage.complete !== true) {
+      } else if (!inventoryIsCompleteFor(input)) {
         state = 'unknown';
-        reason = 'A matching row was observed without successful, untruncated target inventory coverage.';
+        reason = 'A matching row was observed without explicitly identified, complete, successful target inventory coverage.';
       } else {
         state = 'resolved';
         reason = 'One target candidate matches within the declared target namespace.';

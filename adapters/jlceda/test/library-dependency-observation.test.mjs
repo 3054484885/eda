@@ -92,6 +92,31 @@ test('keeps matching candidates unknown unless inventory enumeration is complete
   }
 });
 
+test('resolved and absent require an explicit inventory identity', () => {
+  for (const inventoryId of [undefined, null, '', '   ', 12]) {
+    const coverage = completeCoverage({inventory_id: inventoryId});
+    if (inventoryId === undefined) delete coverage.inventory_id;
+    const row = candidate();
+    for (const mode of ['target_id', 'source_id_mapping']) {
+      const result = compileLibraryDependencyObservation(base({
+        coverage, target_candidates: [row], reference_mode: mode,
+        raw_reference: mode === 'target_id' ? row.target_identity.id : row.source_reference,
+      }));
+      assert.equal(result.resolution.state, 'unknown', `${mode}: ${inventoryId}`);
+      assert.equal(result.resolution.target, null);
+      assert.deepEqual(result.resolution.candidates, [row]);
+      assert.deepEqual(result.resolution.evidence, row.evidence);
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.engineering_verified, false);
+    }
+    const absent = compileLibraryDependencyObservation(base({coverage}));
+    assert.equal(absent.resolution.state, 'unknown');
+    assert.equal(absent.resolution.target, null);
+    assert.equal(absent.coverage.absent_authorized, false);
+  }
+});
+
 test('a document candidate must locate the same document ID and type', () => {
   for (const kind of ['DEVICE', 'SYMBOL', 'FOOTPRINT']) {
     const documentId = `document-${kind}`;
