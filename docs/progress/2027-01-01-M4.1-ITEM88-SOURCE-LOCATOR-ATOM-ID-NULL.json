@@ -1,0 +1,59 @@
+﻿{
+    "schema_version":  1,
+    "phase_id":  "M4.1-ITEM88-SOURCE-LOCATOR-ATOM-ID-NULL",
+    "title":  "Item88｜来源定位 atom_id=null 与省略及值的离线合同审计",
+    "date":  "2027-01-01",
+    "status":  "completed",
+    "scope":  "在 D:/eda agent/.runtime/m41-strict-identity-publication 工作树中，基于 Item87 基线 5464c10eb11a0f09a8d93efb16c179c5f16bb703，仅通过 compileLibraryDependencyObservation 公共入口审计 source_locator.atom_id 显式 null、字段省略与普通值的可观察合同。只修改公共入口回归测试与本 Item88 报告，不访问真实 EDA 宿主、真实目标工程或 limengpc，不把该节点视为 M4.1 或迁移准入完成。",
+    "work_completed":  [
+                           "核对当前 M4.1 规划与 Item44–87 报告；Item77 仅覆盖 source_locator.atom_id 可枚举性，未覆盖显式 null 与字段省略语义，因此选择 SOURCE-LOCATOR-ATOM-ID-NULL 作为唯一未重复节点。",
+                           "在 adapters/jlceda/test/library-dependency-observation.test.mjs 的 compileLibraryDependencyObservation 公共入口测试中，增加普通原型与 null 原型两组 atom_id=null 用例，对比字段省略和普通 atom ID。",
+                           "验证显式 null 保留为 own property、与省略及普通值生成不同 observation_id，JSON 往返与重复编译稳定，输入和输出互不回写，且 resolution/verification 保持 conservative unknown 状态。"
+                       ],
+    "problems":  [
+                     "既有 atom_id 回归只约束非枚举字段拒绝，没有同时约束显式 null 的保留、字段省略的缺失和普通值的身份区分；若只依赖字段 truthiness，显式 null 可能被错误丢弃。"
+                 ],
+    "solutions":  [
+                      "沿用现有 source locator 合同和公共入口预检，增加普通原型及 null 原型的三态对照测试；不改变 TypeScript 运行时代码，不升级 verification、coverage 或 resolution 状态。"
+                  ],
+    "validation":  [
+                       "在 no-profile PowerShell 同进程先加载 scripts/project-env.ps1，并设置 EASYEDA_NO_AUTOSTART=1；Node v24.18.0、npm 11.16.0。",
+                       "npm.cmd --prefix adapters/jlceda run build：退出码 0。",
+                       "定向 Node 回归：2/2 通过；四个离线 Node 套件合计 257/257 通过，失败、取消、跳过均为 0。",
+                       "python -m unittest discover -s tests -p test_stage_feedback.py -v：18/18 通过。",
+                       "scripts/stage_feedback.py render 将生成同名 Markdown；随后 stage_feedback.py check 与 git diff --check 均通过。",
+                       "以上测试仅验证离线合同、输入输出隔离和报告结构；不是宿主验证、工程验收、AI 准确率或远端 CI 结果。"
+                   ],
+    "remaining_limits":  [
+                             "本节点只使用合成内存输入和 JSON 往返；不证明任何真实来源格式采用显式 null 或省略 atom_id，也不证明文件中存在对应原子或定位解析成功。",
+                             "未访问真实 EDA 宿主、真实目标工程、目标库或 limengpc，未运行可能启动宿主的全量 Python 回归。",
+                             "真实宿主验证、官方来源权威、独立 revision authority、工程验收、独立复核、远端 CI，以及 M4.1 N1–N3、来源闭包、目标库覆盖和迁移准入门禁均未由本节点完成。",
+                             "本轮是同一执行者的离线合同审计与回归测试，不冒充独立审查、人工工程签核或盲测。",
+                             "公开提交范围仅包括回归测试与本 JSON/生成 Markdown；原始运行日志保留在 D: 的 .runtime/evidence 下，不纳入 GitHub。"
+                         ],
+    "research_basis":  [
+                           "本节点属于 M4.1 N4 库依赖观察合同审计，延续 source locator 精确保留、unknown 状态和输入输出隔离的架构约束；没有新增算法、论文复现实验、检索评测或工业认证结论。"
+                       ],
+    "architecture_refs":  [
+                              "docs/architecture/m4.1-next-work-package-plan.md",
+                              "docs/architecture/m4.1-next-stage-execution-plan.md",
+                              "docs/eda/module-dependency-coverage-v1.md",
+                              "docs/development/governance.md"
+                          ],
+    "evidence_refs":  [
+                          "adapters/jlceda/src/library-dependency-observation.ts",
+                          "adapters/jlceda/test/library-dependency-observation.test.mjs",
+                          "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json",
+                          "docs/progress/2027-01-01-M4.1-ITEM77-SOURCE-LOCATOR-ATOM-ID-ENUMERABILITY.json",
+                          "docs/progress/2027-01-01-M4.1-ITEM87-SOURCE-LOCATOR-PAGE-NULL.json",
+                          ".runtime/evidence/m41-item88-source-locator-atom-id-null-20270101/run-meta.txt",
+                          ".runtime/evidence/m41-item88-source-locator-atom-id-null-20270101/build.log",
+                          ".runtime/evidence/m41-item88-source-locator-atom-id-null-20270101/focused.log",
+                          ".runtime/evidence/m41-item88-source-locator-atom-id-null-20270101/regression.log",
+                          ".runtime/evidence/m41-item88-source-locator-atom-id-null-20270101/python-feedback-tests.log",
+                          ".runtime/evidence/m41-item88-source-locator-atom-id-null-20270101/diff-check.log"
+                      ],
+    "next_goals":  [
+                       "由协调器安排独立复核并继续补齐真实来源、修订权威和覆盖证据；在这些证据满足前保持 M4.1 N1–N3 与迁移准入门禁关闭。"
+                   ]
+}

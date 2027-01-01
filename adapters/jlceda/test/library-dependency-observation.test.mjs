@@ -2115,3 +2115,41 @@ for (const nullPrototype of [false, true]) {
     assert.equal(sourceLocator.page, 7);
   });
 }
+
+for (const nullPrototype of [false, true]) {
+  test(`source locator preserves null atom ID separately from omission and value: null prototype=${nullPrototype}`, () => {
+    const prototype = nullPrototype ? null : Object.prototype;
+    const sourceLocator = Object.assign(Object.create(prototype), locator, {atom_id: null});
+    const input = base({source_locator: sourceLocator});
+    const before = Object.getOwnPropertyDescriptors(sourceLocator);
+    const explicitNull = compileLibraryDependencyObservation(input);
+    const omittedLocator = Object.assign(Object.create(prototype), sourceLocator);
+    delete omittedLocator.atom_id;
+    const omitted = compileLibraryDependencyObservation(base({source_locator: omittedLocator}));
+    const value = compileLibraryDependencyObservation(base({
+      source_locator: Object.assign(Object.create(prototype), sourceLocator, {atom_id: 'meta-2'}),
+    }));
+
+    assert.equal(Object.hasOwn(explicitNull.source_locator, 'atom_id'), true);
+    assert.equal(explicitNull.source_locator.atom_id, null);
+    assert.equal(Object.hasOwn(omitted.source_locator, 'atom_id'), false);
+    assert.equal(value.source_locator.atom_id, 'meta-2');
+    assert.equal(new Set([explicitNull.observation_id, omitted.observation_id, value.observation_id]).size, 3);
+    assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), explicitNull);
+    assert.deepEqual(compileLibraryDependencyObservation(input), explicitNull);
+    assert.deepEqual(Object.getOwnPropertyDescriptors(sourceLocator), before);
+    assert.equal(Object.getPrototypeOf(sourceLocator), prototype);
+    assert.equal(Object.hasOwn(omittedLocator, 'atom_id'), false);
+    for (const result of [explicitNull, omitted, value]) {
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+    }
+    sourceLocator.atom_id = 'meta-3';
+    assert.equal(explicitNull.source_locator.atom_id, null);
+    explicitNull.source_locator.atom_id = 'meta-4';
+    assert.equal(sourceLocator.atom_id, 'meta-3');
+  });
+}
