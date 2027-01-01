@@ -133,6 +133,27 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('source snapshot rejects an inherited revision before reading it', () => {
+  const input = base();
+  const expected = compileLibraryDependencyObservation(input);
+  const snapshot = {...input.source_snapshot};
+  assert.deepEqual(compileLibraryDependencyObservation({
+    ...input, source_snapshot: Object.assign(Object.create(null), snapshot),
+  }), expected);
+
+  delete snapshot.revision;
+  let calls = 0;
+  Object.setPrototypeOf(snapshot, {
+    get revision() {
+      calls++;
+      throw new Error('Inherited source revision getter executed.');
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation({...input, source_snapshot: snapshot}),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(calls, 0);
+});
+
 test('target namespace rejects inherited revision before reading it', () => {
   const namespace = {...targetNamespace};
   const expected = compileLibraryDependencyObservation(base({coverage: completeCoverage()}));
