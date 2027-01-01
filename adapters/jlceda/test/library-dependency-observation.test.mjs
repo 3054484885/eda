@@ -1986,3 +1986,16 @@ test('source snapshot rejects a non-enumerable identity scope', () => {
   delete input.source_snapshot.identity_scope;
   assert.equal(Object.hasOwn(compileLibraryDependencyObservation(input).source_snapshot, 'identity_scope'), false);
 });
+
+test('source locator distinguishes null coordinates from omitted coordinates', () => {
+  const input = base();
+  const omitted = compileLibraryDependencyObservation(input);
+  input.source_locator.coordinates = null;
+  const explicitNull = compileLibraryDependencyObservation(input);
+
+  assert.equal(Object.hasOwn(omitted.source_locator, 'coordinates'), false);
+  assert.equal(Object.hasOwn(explicitNull.source_locator, 'coordinates'), true);
+  assert.equal(explicitNull.source_locator.coordinates, null);
+  assert.notEqual(explicitNull.observation_id, omitted.observation_id);
+  assert.equal(compileLibraryDependencyObservation(input).observation_id, explicitNull.observation_id);
+});

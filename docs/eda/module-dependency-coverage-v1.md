@@ -156,3 +156,5 @@ When supplied, source_locator.coordinates must be an own enumerable data propert
 When supplied, target_namespace.identity_scope must be an own enumerable data property. Omission remains supported.
 
 When supplied, source_snapshot.identity_scope must be an own enumerable data property. Omission remains supported.
+
+An explicit null source_locator.coordinates is preserved in the observation and participates in its identity. Omitting coordinates leaves the field absent and yields a different observation ID.
