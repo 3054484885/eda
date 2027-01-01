@@ -1,0 +1,54 @@
+﻿{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM45-VERIFICATION-CALLER-CLAIM-GATE",
+  "title": "Item45 verification caller-claim accessor gate",
+  "date": "2027-01-01",
+  "status": "in_progress",
+  "scope": "Implement the Item44-planned compileLibraryDependencyObservation verification caller-claim boundary on baseline 1ac984e46879a66392261203c57bc871c75db1f0. The change is limited to descriptor preflight and detached caller-claim cloning. It does not establish caller authority, engineering verification, host evidence, or migration acceptance.",
+  "work_completed": [
+    "Used the clean real Git checkout D:/eda agent/.runtime/m41-strict-identity-publication on branch agent/m4.1-strict-identity-20261222 at baseline 1ac984e46879a66392261203c57bc871c75db1f0. The registered D:/eda agent workspace is a folder without a Git checkout, and the unrelated github-publish-review checkout was left untouched because it was dirty.",
+    "Added verification to compileLibraryDependencyObservation descriptor preflight. Own accessor, setter-only, inherited data and inherited accessor claims are rejected before reads. Direct and revoked Proxy claims are rejected before clone.",
+    "Added focused public-entry tests for own data-property detachment, conservative verification state, accessor and inherited-property rejection, and direct or revoked Proxy rejection."
+  ],
+  "problems": [
+    "No clean Orca-registered Git worktree existed at the project root. The implementation used the clean local checkout under D:/eda agent/.runtime, which is the only checkout found at the requested baseline.",
+    "The full repository regression suite was not run in this worker turn because the requested scope was the complete focused Node set for the boundary and publication checks."
+  ],
+  "solutions": [
+    "Kept all source and report writes inside the clean baseline checkout and did not modify unrelated dirty worktrees.",
+    "Used the existing JSON-contract error and structuredClone detachment boundary without changing observation identity, resolution, coverage, or verification status semantics."
+  ],
+  "next_goals": [
+    "Review the pushed commit and remote SHA, then obtain independent review if required by stage governance.",
+    "Keep Item41 review status and all N1-N3 host, source-revision, inventory, fresh-readback and engineering limits unchanged."
+  ],
+  "validation": [
+    "npm.cmd --prefix adapters/jlceda run build passed.",
+    "Focused public-entry Node tests across library-dependency-observation, source-library-dependency-adapter, model-asset-binding and module-evidence-package passed: 211 tests, 211 passed, 0 failed.",
+    "The library-dependency-observation file alone passed: 144 tests, 144 passed, 0 failed.",
+    "The generated Markdown was produced by scripts/stage_feedback.py render and stage_feedback.py check passed.",
+    "git diff --check passed before commit."
+  ],
+  "remaining_limits": [
+    "No real target project, EDA host, limengpc, host write, save/reopen, DRC/ERC, simulation, pin-pad, manufacturing or engineering verification was performed.",
+    "Caller claims remain opaque detached data and cannot promote candidate-unreviewed, not-verified or engineering_verified=false.",
+    "This report does not close Item41, M4.1, N1-N3, source revision authority, target inventory completeness or migration acceptance."
+  ],
+  "research_basis": [
+    "Item44 planning record identifies verification caller-claim accessor preflight as the unique next compileLibraryDependencyObservation boundary.",
+    "The implementation and tests use only the existing public compileLibraryDependencyObservation entry point."
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/test/source-library-dependency-adapter.test.mjs",
+    "adapters/jlceda/test/model-asset-binding.test.mjs",
+    "adapters/jlceda/test/module-evidence-package.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json"
+  ]
+}

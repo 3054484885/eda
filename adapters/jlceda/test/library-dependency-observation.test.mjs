@@ -640,6 +640,52 @@ test('resolves one exact target candidate and preserves source/target locators',
   assert.equal(result.verification.caller_claim.state, 'verified');
 });
 
+test('verification caller claim requires an own data property and remains detached', () => {
+  const input = base({verification: {state: 'verified', nested: {claim: 'caller'}}});
+  const result = compileLibraryDependencyObservation(input);
+  assert.deepEqual(result.verification.caller_claim, input.verification);
+  assert.notEqual(result.verification.caller_claim, input.verification);
+  input.verification.nested.claim = 'changed-input';
+  assert.equal(result.verification.caller_claim.nested.claim, 'caller');
+  result.verification.caller_claim.nested.claim = 'changed-output';
+  assert.equal(input.verification.nested.claim, 'changed-input');
+  assert.equal(result.verification.state, 'candidate-unreviewed');
+  assert.equal(result.verification.equivalence, 'not-verified');
+  assert.equal(result.verification.engineering_verified, false);
+});
+
+for (const kind of ['getter', 'setter', 'inherited getter', 'inherited data']) {
+  test(`verification caller claim rejects ${kind} without reading`, () => {
+    const input = base();
+    let calls = 0;
+    if (kind === 'getter' || kind === 'setter') {
+      Object.defineProperty(input, 'verification', kind === 'getter'
+        ? {enumerable: true, configurable: true, get() { calls++; throw new Error('verification getter executed'); }}
+        : {enumerable: true, configurable: true, set() { calls++; }});
+    } else {
+      const prototype = {};
+      Object.defineProperty(prototype, 'verification', kind === 'inherited getter'
+        ? {get() { calls++; throw new Error('inherited verification getter executed'); }}
+        : {value: {state: 'inherited'}});
+      Object.setPrototypeOf(input, prototype);
+      delete input.verification;
+    }
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    assert.equal(calls, 0);
+  });
+}
+
+test('verification caller claim rejects direct and revoked proxies', () => {
+  for (const revoked of [false, true]) {
+    const input = base();
+    const {proxy, revoke} = Proxy.revocable({state: 'verified'}, {});
+    input.verification = proxy;
+    if (revoked) revoke();
+    assert.throws(() => compileLibraryDependencyObservation(input), /DataCloneError|Dependency observation input must be JSON-serializable/);
+  }
+});
+
 for (const [shape, evidence] of [
   ['null', null], ['object', {evidence_id: 'evidence-1'}],
   ['array-like object', {0: {evidence_id: 'evidence-1'}, length: 1}],

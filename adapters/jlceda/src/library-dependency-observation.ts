@@ -242,6 +242,7 @@ export function compileLibraryDependencyObservation(
     for (const key of [
       'source_snapshot', 'owner', 'dependency_kind', 'relation', 'raw_reference',
       'source_locator', 'target_namespace', 'reference_mode', 'coverage', 'target_candidates',
+      'verification',
     ]) {
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
       if (descriptor === undefined) {
@@ -253,6 +254,8 @@ export function compileLibraryDependencyObservation(
         if (key === 'target_candidates') {
           if (!descriptor.enumerable) rejectNonJsonSerializable();
           assertCandidateData(descriptor.value);
+        } else if (key === 'verification') {
+          if (types.isProxy(descriptor.value)) rejectNonJsonSerializable();
         }
         else assertIdentityData(descriptor.value);
       }
@@ -266,6 +269,14 @@ export function compileLibraryDependencyObservation(
   for (const field of ['schema_version', 'kind']) {
     const descriptor = Object.getOwnPropertyDescriptor(input, field);
     if (descriptor !== undefined && !('value' in descriptor)) rejectNonJsonSerializable();
+  }
+  const verificationDescriptor = Object.getOwnPropertyDescriptor(input, 'verification');
+  if (verificationDescriptor === undefined) {
+    for (let prototype = Object.getPrototypeOf(input); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
+      if (Object.getOwnPropertyDescriptor(prototype, 'verification') !== undefined) rejectNonJsonSerializable();
+    }
+  } else if (!verificationDescriptor.enumerable || !('value' in verificationDescriptor)) {
+    rejectNonJsonSerializable();
   }
   if ((Object.hasOwn(input, 'schema_version') && input.schema_version !== 1) ||
       (Object.hasOwn(input, 'kind') && input.kind !== 'jlceda-library-dependency-observation-input')) {
