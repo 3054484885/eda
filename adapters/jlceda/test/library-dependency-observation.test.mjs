@@ -2000,6 +2000,41 @@ test('source locator distinguishes null coordinates from omitted coordinates', (
   assert.equal(compileLibraryDependencyObservation(input).observation_id, explicitNull.observation_id);
 });
 
+for (const [shape, coordinates] of [['empty object', {}], ['empty array', []]]) {
+  test(`source locator preserves ${shape} coordinates separately from omission and null`, () => {
+    const sourceLocator = {...locator, coordinates};
+    const input = base({source_locator: sourceLocator});
+    const before = structuredClone(input);
+    const explicitShape = compileLibraryDependencyObservation(input);
+    const omittedLocator = {...sourceLocator};
+    delete omittedLocator.coordinates;
+    const omitted = compileLibraryDependencyObservation(base({source_locator: omittedLocator}));
+    const explicitNull = compileLibraryDependencyObservation(base({
+      source_locator: {...sourceLocator, coordinates: null},
+    }));
+
+    assert.equal(Object.hasOwn(explicitShape.source_locator, 'coordinates'), true);
+    assert.deepEqual(explicitShape.source_locator.coordinates, coordinates);
+    assert.equal(Object.hasOwn(omitted.source_locator, 'coordinates'), false);
+    assert.equal(explicitNull.source_locator.coordinates, null);
+    assert.equal(new Set([
+      explicitShape.observation_id, omitted.observation_id, explicitNull.observation_id,
+    ]).size, 3);
+    assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), explicitShape);
+    assert.deepEqual(compileLibraryDependencyObservation(input), explicitShape);
+    assert.deepEqual(input, before);
+    for (const result of [explicitShape, omitted, explicitNull]) {
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+    }
+    explicitShape.source_locator.coordinates = shape === 'empty array' ? ['mutated'] : {mutated: true};
+    assert.deepEqual(sourceLocator.coordinates, coordinates);
+  });
+}
+
 test('source locator preserves zero line separately from omission', () => {
   const input = base();
   delete input.source_locator.line;
