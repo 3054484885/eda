@@ -133,6 +133,27 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('source locator rejects an inherited field path before reading it', () => {
+  const input = base();
+  const expected = compileLibraryDependencyObservation(input);
+  const sourceLocator = {...input.source_locator};
+  assert.deepEqual(compileLibraryDependencyObservation({
+    ...input, source_locator: Object.assign(Object.create(null), sourceLocator),
+  }), expected);
+
+  delete sourceLocator.field_path;
+  let calls = 0;
+  Object.setPrototypeOf(sourceLocator, {
+    get field_path() {
+      calls++;
+      throw new Error('Inherited source locator getter executed.');
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation({...input, source_locator: sourceLocator}),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(calls, 0);
+});
+
 test('source snapshot rejects an inherited revision before reading it', () => {
   const input = base();
   const expected = compileLibraryDependencyObservation(input);

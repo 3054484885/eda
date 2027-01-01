@@ -282,10 +282,7 @@ export function compileLibraryDependencyObservation(
     throw new Error('Unsupported dependency observation input schema version or kind.');
   }
   assertDataRecord(input.source_snapshot, ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']);
-  for (const field of ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path']) {
-    const descriptor = Object.getOwnPropertyDescriptor(input.source_locator, field);
-    if (descriptor?.enumerable === false) rejectNonJsonSerializable();
-  }
+  assertDataRecord(input.source_locator, ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path']);
   for (const field of ['id', 'kind']) {
     const descriptor = Object.getOwnPropertyDescriptor(input.owner, field);
     if (descriptor?.enumerable === false) rejectNonJsonSerializable();
