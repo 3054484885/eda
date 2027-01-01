@@ -1053,6 +1053,59 @@ test('accepts v1 input discriminators and legacy omissions independently', () =>
   }
 });
 
+for (const field of ['schema_version', 'kind']) {
+  for (const enumerable of [false, true]) {
+    for (const accessor of ['getter', 'throwing getter', 'setter']) {
+      test(`rejects input discriminator accessor before reads: ${field}, enumerable=${enumerable}, ${accessor}`, () => {
+        for (const target_candidates of [[], [candidate()]]) {
+          const input = base({coverage: completeCoverage(), target_candidates});
+          const value = input[field];
+          let calls = 0;
+          const descriptor = accessor === 'setter' ? {set() { calls++; }} : {
+            get() {
+              calls++;
+              if (accessor === 'throwing getter') throw new Error('Discriminator getter executed.');
+              return value;
+            },
+          };
+          Object.defineProperty(input, field, {...descriptor, enumerable, configurable: true});
+          const before = Object.getOwnPropertyDescriptors(input);
+          assert.throws(() => compileLibraryDependencyObservation(input),
+            {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+          assert.equal(calls, 0);
+          assert.deepEqual(Object.getOwnPropertyDescriptors(input), before);
+        }
+      });
+    }
+  }
+}
+
+test('input discriminator data properties and inherited omissions preserve v1 output', () => {
+  for (const [coverage, target_candidates] of [
+    [completeCoverage(), []], [completeCoverage(), [candidate()]],
+    [base().coverage, [candidate()]],
+    [completeCoverage({supported_dependency_kinds: []}), []],
+  ]) {
+    const expected = compileLibraryDependencyObservation(base({coverage, target_candidates}));
+    for (const field of ['schema_version', 'kind']) {
+      const input = base({coverage, target_candidates});
+      Object.defineProperty(input, field, {enumerable: false});
+      assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+      delete input[field];
+      let reads = 0;
+      const prototype = Object.create(null);
+      Object.defineProperty(prototype, field, {
+        get() { reads++; throw new Error('Inherited discriminator getter executed.'); },
+      });
+      Object.setPrototypeOf(input, prototype);
+      assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+      assert.equal(reads, 0);
+      assert.equal(Object.getPrototypeOf(input), prototype);
+    }
+    assert.equal(expected.verification.engineering_verified, false);
+  }
+});
+
 for (const property of ['data', 'getter']) {
   test(`rejects non-enumerable source snapshot binding ${property}`, () => {
     const input = base();

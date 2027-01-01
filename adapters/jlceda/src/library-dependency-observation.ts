@@ -229,6 +229,10 @@ export function compileLibraryDependencyObservation(
       !nonEmptyString(input.dependency_kind) || !nonEmptyString(input.relation)) {
     throw new Error('Source snapshot, owner, dependency kind, relation, locator and coverage are required.');
   }
+  for (const field of ['schema_version', 'kind']) {
+    const descriptor = Object.getOwnPropertyDescriptor(input, field);
+    if (descriptor !== undefined && !('value' in descriptor)) rejectNonJsonSerializable();
+  }
   if ((Object.hasOwn(input, 'schema_version') && input.schema_version !== 1) ||
       (Object.hasOwn(input, 'kind') && input.kind !== 'jlceda-library-dependency-observation-input')) {
     throw new Error('Unsupported dependency observation input schema version or kind.');

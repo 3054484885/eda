@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM41-N4-INPUT-DISCRIMINATOR-ACCESSOR-GATE",
+  "title": "Item41｜N4 离线输入判别字段访问器门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "基线 ad5be2598855990b01f2f7c6ec5379686eede7d4。核对执行规划、Item36–40 和干净 Git 状态后，选择尚未覆盖的 LibraryDependencyObservationInput v1 判别字段访问器节点。N4 仅进行规划允许的离线合同开发，不表示 N1–N3、M4.1-B 或 M4.1 完成；所有写入限于专用发布工作树。",
+  "work_completed": [
+    "先在既有 v1 合同定义自身 schema_version/kind 判别字段的数据属性要求，再添加反例并复现失败。",
+    "实现增加四行属性描述符检查，在判别值读取前拒绝自身访问器；复用既有 JSON 可序列化错误。",
+    "增加 13 项测试：两个判别字段各覆盖可枚举与不可枚举的普通 getter、抛错 getter 和 setter；同时核对空清单和单候选输入、零访问器调用及输入描述符不变。兼容对照覆盖隐藏数据属性、继承 getter 和四种解析状态。",
+    "本节点仅保留一组进度 JSON/生成 Markdown 和一份本地验证日志；未创建第二版报告或临时脚本，历史证据和其他人的文件保持不变。"
+  ],
+  "problems": [
+    "Item19 的判别值校验仍直接读取自身 schema_version/kind。可枚举和不可枚举 getter 均能执行，合法返回值可继续生成 v1 观察，抛错 getter 则泄漏调用方异常；这些字段不在 Item36–40 的数据属性预检范围。",
+    "Python 全量回归使用 PowerShell 重定向时在 UTF-8 验证日志尾部追加了 UTF-16LE 输出。"
+  ],
+  "solutions": [
+    "在现有判别值校验前检查自身属性描述符；访问器以统一合同错误拒绝，普通数据属性仍由原有版本/kind 规则校验。",
+    "沿用 Object.hasOwn 的兼容语义：继承判别字段按省略处理，不读取继承 getter；普通输入完整输出、观察身份和 candidate-unreviewed/engineering_verified=false 保持一致。",
+    "按已知重定向边界分别严格解码日志，并验证 UTF-16LE 段重新编码与原字节完全一致后，统一保存为一份 UTF-8 日志；未丢弃红测或全量回归输出。"
+  ],
+  "next_goals": [
+    "继续审查未覆盖的离线候选输入边界；真实来源闭包与目标库覆盖、新鲜度和权威证据齐备后，再评估迁移准入。"
+  ],
+  "validation": [
+    "Node v24.18.0、npm 11.16.0、Python 3.14.6；所有 Python、Node 测试和构建均在 no-profile PowerShell 同进程加载 scripts/project-env.ps1 后执行，项目输出与缓存留在专用工作树 D 盘。配置来自任务显式设置：model=gpt-6.1-sol、effort=high。",
+    "基线 npm.cmd --prefix adapters/jlceda run build 通过；node --test --test-reporter=tap --test-name-pattern='input discriminator (accessor|data properties)' adapters/jlceda/test/library-dependency-observation.test.mjs：13 项中 12 项失败、1 项兼容对照通过，复现缺少预期异常、getter 异常及错误类型不匹配。",
+    "修复后 npm.cmd --prefix adapters/jlceda run build 通过；node --test --test-reporter=tap --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs adapters/jlceda/test/module-evidence-package.test.mjs：192 项通过，0 失败、0 跳过。",
+    "python -m unittest discover -s tests -p test_stage_feedback.py -v：18 项反馈工具测试通过。",
+    "EASYEDA_NO_AUTOSTART=1 下执行 python -m unittest discover -s tests -v：运行 1011 项，1008 项通过、3 项跳过、0 失败，359.117 秒，退出 0；包含本机 CLI 的合成离线用例，不是宿主工程验收。",
+    "delivery-gate 钩子以验证日志为输入，进程内关闭默认 C 盘记忆查找并检查当前 D 盘，退出 0；空闲 41 GiB，仅触发小于 50 GiB 提醒。此调用不验证 Orca 编辑计数或学习记录。",
+    "最终 JSON 单独执行 stage_feedback.py render 通过；随后 stage_feedback.py check 的 610 份报告结构检查通过，git diff --check 退出 0。提交推送及远端 SHA 结果保留在同一本地验证日志，以实际发布记录为准。"
+  ],
+  "remaining_limits": [
+    "未访问真实目标工程或目标库，未使用 limengpc，未执行宿主工程写入、在线验收、DRC、fresh readback、工程签核或迁移验收。真实来源闭包、清单完整性、新鲜度及修订权威仍待验证。",
+    "本节点仅约束自身输入判别属性；候选集合及其内部访问器、Proxy、自定义原型字段和完整运行时 schema 不在新增检查范围。测试数量不证明模型准确率、工业能力或阶段总目标完成。",
+    "Python 全量回归的 3 项跳过分别为两项受当前账户/文件系统符号链接权限限制的检查和一项缺少真实 ngspice47 的检查；这些能力未由本次全量回归验证。",
+    "已读取 contract-first、repo-scan、diagnosing-bugs、karpathy-guidelines、delivery-gate。contract-first 使用现有版本化合同；diagnosing-bugs 使用确定性红绿测试定位；karpathy-guidelines 约束四行实现。repo-scan 可用副本为安装入口，未安装或运行外部扫描器，仅按其方法通过 Git/rg 分类检查项目源码、构建产物与重复报告；不额外生成 HTML 报告。delivery-gate 不使用默认 C 盘记忆路径。",
+    "本次没有独立 AI 或人工审查，GitHub CI 状态尚未核验。"
+  ],
+  "research_basis": [
+    "这是 Item19 版本判别合同和 Item36–40 数据属性边界的工程一致性修复，未新增论文算法、检索实验或模型能力结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/architecture/language-stack.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM19-N4-INPUT-DISCRIMINATOR-GATE.json",
+    "docs/progress/2027-01-01-M4.1-ITEM36-N4-SOURCE-SNAPSHOT-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM37-N4-SOURCE-LOCATOR-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM38-N4-OWNER-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM39-N4-INVENTORY-COVERAGE-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM40-N4-INVENTORY-COVERAGE-ACCESSOR-GATE.json",
+    ".runtime/item41-validation.log"
+  ]
+}

@@ -49,6 +49,8 @@ JavaScript 内存调用中，每个候选 `evidence` 数组从索引 0 到 lengt
 
 `compileLibraryDependencyObservation` 的输入判别字段若出现，必须严格为数字 `schema_version=1` 和字符串 `kind=jlceda-library-dependency-observation-input`。未知版本、错误类型或显式 null 必须抛出错误，不能按 v1 解释并返回观察记录。为兼容已有调用，两个字段各自省略时仍按当前 v1 合同处理；这不授予未来版本兼容性。
 
+JavaScript 内存调用中，自身 `schema_version` 和 `kind` 判别字段必须为数据属性。无论是否可枚举，访问器都必须在判别值读取前抛出既有 JSON 可序列化输入错误，getter/setter 不得执行。普通数据属性继续沿用既有判别值校验；继承字段仍按自身字段省略处理，不读取继承 getter。此项不改变 v1 观察身份、解析状态或验证级别，也不是完整运行时 schema 校验。
+
 - `observed`：在 locator 处实际看见引用或声明。它证明该观察存在，不证明枚举完整、目标存在或可迁移。
 - `resolved`：单个候选须与声明的目标命名空间、快照、修订、根摘要及类型相符；目标清单还必须具有显式非空字符串 `inventory_id`、覆盖当前 `dependency_kind`，并同时满足 `enumeration_status=complete`、`complete=true`、`parser_status=success`、`truncated=false`。部分枚举（即使其中出现精确匹配）只能保留候选行与证据，状态为 `unknown`，`resolution.target` 为 `null`，不得提供 `resolved`。器件、符号和封装的文档定位须给出与候选一致的 `document_id` 和 `document_type`。定位缺失、解析未成功、枚举失败或截断返回 `unknown`，显式定位矛盾返回 `conflict`。各类候选行与证据均保留。内容等价、器件适用与工程验证另行核对。
 - `ambiguous`：有多个可行目标或身份/优先级冲突；必须停止自动选择和迁移。
