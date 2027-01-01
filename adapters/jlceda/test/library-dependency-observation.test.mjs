@@ -1790,3 +1790,11 @@ test('source locator container must be enumerable', () => {
   assert.throws(() => compileLibraryDependencyObservation(input),
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
+
+test('target namespace container must be enumerable when supplied', () => {
+  const input = base();
+  assert.deepEqual(compileLibraryDependencyObservation(input).target_namespace, targetNamespace);
+  Object.defineProperty(input, 'target_namespace', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});

@@ -128,3 +128,5 @@ The top-level source_snapshot must be an own enumerable data property.
 The top-level owner must be an own enumerable data property.
 
 The top-level source_locator must be an own enumerable data property.
+
+When supplied, the top-level target_namespace must be an own enumerable data property.

@@ -261,7 +261,7 @@ export function compileLibraryDependencyObservation(
         if (!('value' in descriptor)) rejectNonJsonSerializable();
         if (!descriptor.enumerable && (key === 'raw_reference' || key === 'reference_mode' ||
             key === 'dependency_kind' || key === 'relation' || key === 'source_snapshot' ||
-            key === 'owner' || key === 'source_locator')) {
+            key === 'owner' || key === 'source_locator' || key === 'target_namespace')) {
           rejectNonJsonSerializable();
         }
         if (key === 'target_candidates') {
