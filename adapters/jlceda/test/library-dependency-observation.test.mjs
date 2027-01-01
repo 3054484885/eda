@@ -638,6 +638,15 @@ for (const key of ['map', 'constructor']) {
   });
 }
 
+test('raw reference identity rejects enumerable array metadata', () => {
+  const reference = ['sym-1'];
+  const input = base({raw_reference: {reference}});
+  assert.deepEqual(compileLibraryDependencyObservation(input).raw_reference, input.raw_reference);
+  reference.label = 'extra metadata';
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});
+
 test('raw reference identity rejects a non-enumerable array slot', () => {
   const raw_reference = {reference: ['sym-1']};
   const input = base({raw_reference});
