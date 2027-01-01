@@ -246,6 +246,7 @@ export function compileLibraryDependencyObservation(
 ): LibraryDependencyObservation {
   if (types.isProxy(input)) rejectNonJsonSerializable();
   if (isObject(input)) {
+    if (Object.getOwnPropertySymbols(input).length > 0) rejectNonJsonSerializable();
     for (const key of [
       'source_snapshot', 'owner', 'dependency_kind', 'relation', 'raw_reference',
       'source_locator', 'target_namespace', 'reference_mode', 'coverage', 'target_candidates',

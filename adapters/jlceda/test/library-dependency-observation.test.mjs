@@ -1806,3 +1806,16 @@ test('coverage container must be enumerable', () => {
   assert.throws(() => compileLibraryDependencyObservation(input),
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
+
+test('root input rejects own Symbol keys regardless of enumerability', () => {
+  const input = base();
+  const key = Symbol('metadata');
+  const expected = compileLibraryDependencyObservation(input);
+  for (const enumerable of [false, true]) {
+    Object.defineProperty(input, key, {value: 'synthetic', enumerable, configurable: true});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    delete input[key];
+  }
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+});

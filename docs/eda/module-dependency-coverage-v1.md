@@ -132,3 +132,5 @@ The top-level source_locator must be an own enumerable data property.
 When supplied, the top-level target_namespace must be an own enumerable data property.
 
 The top-level coverage must be an own enumerable data property.
+
+The top-level input must not contain own Symbol keys, regardless of enumerability.
