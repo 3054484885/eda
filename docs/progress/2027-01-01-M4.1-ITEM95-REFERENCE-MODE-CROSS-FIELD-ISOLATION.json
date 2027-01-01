@@ -1,0 +1,77 @@
+﻿{
+    "schema_version":  1,
+    "phase_id":  "M4.1-ITEM95-REFERENCE-MODE-CROSS-FIELD-ISOLATION",
+    "title":  "Item95｜目标 ID 与来源映射交叉引用字段隔离离线合同审计",
+    "date":  "2027-01-01",
+    "status":  "completed",
+    "scope":  "仅在 D:/eda agent/.runtime/m41-strict-identity-publication，基于 Item94 提交 6bb47fa2b06b5821c1c1b595ba0bee7132ab7056，通过 compileLibraryDependencyObservation 公共导出及合成内存输入审计 reference_mode 的候选选择字段隔离。只增加公共测试和本报告，不修改运行时、版本化合同或历史记录；本节点完成不代表 N4、M4.1 或迁移准入完成。",
+    "work_completed":  [
+                           "对照两份当前 M4.1 规划，并解析 Item44–94 全部51份报告的 scope/work_completed/problems/solutions，保存完整扫描。Item93 检查同引用候选顺序，Item94 检查其他 namespace；既有模式兼容测试没有让同 namespace 的两个候选分别以 target_identity.id 和 source_reference 交叉命中同一引用字面量。本节点锁定模式选择字段，避免把目标 ID 查询误当作来源映射；选择依据、范围及验收先记录于 selection-contract.txt。",
+                           "验收 A：两种 reference_mode × partial/完整 coverage × 未选中字段候选的 current/stale/unbound/wrong-kind 四种状态 × 未选中行单独/有效行在前/有效行在后三种布局。只有所选字段匹配的候选进入 resolution.candidates/evidence；其他字段的匹配不能阻断正确候选，不能制造映射成功。有正确行时 complete 为 resolved、partial 为 unknown；只有交叉匹配行时，完整 target_id 查询为 absent，其余为 unknown。此 absent 只在合成清单声明范围内成立。",
+                           "验收 B：对每组输入只切换 reference_mode，原未选中行必须被选中。current+完整为 resolved、current+partial 为 unknown、stale/wrong-kind 为 conflict、unbound 为 unknown，证明测试能响应查询字段而非忽略全部候选。",
+                           "验收 C：共48组主输入和48组模式切换对照，96组输入、2项新增测试、62行公共测试。断言候选/证据/目标、absent_authorized、模式变化后的不同 observation_id、固定模式内稳定身份、重复编译及 JSON 往返、输入不变，所有结果保持 candidate-unreviewed、not-verified 和 engineering_verified=false。",
+                           "保留四类证据：实现为现有版本化合同/公共 TypeScript 接口与测试 diff；测试为 build/focused/regression/Python 原始日志；审查为选择扫描和同一执行者 review.log；门禁为 render/check/diff/staged/publication 日志。原始日志位于 D: 忽略目录，不随 GitHub 自动公开。"
+                       ],
+    "problems":  [
+                     "未选中查询字段若被错误加入候选过滤，可能把同字面量的其他身份误报为歧义、错误冲突或成功映射。单行模式兼容测试无法锁定两个字段同时存在竞争候选时的行为；本轮未观察到运行时合同失败。",
+                     "工作树内四项主技能副本不可用；contract-first 采用 D:/eda agent/.agents/skills/contract-first/SKILL.md 项目副本，其余采用只读已安装主文件。repo-scan 主文件为安装引导、无可运行扫描器；delivery-gate Claude Stop hook 未运行，不把读取技能等同工具执行成功。"
+                 ],
+    "solutions":  [
+                      "先增加 target_id 切片，构建后定向1/1首次通过，再扩展 source_id_mapping，最终2/2首次通过。准确归类为首轮通过合同审计，无失败复现、无运行时修复，不声称红绿修复，不人为改坏正确实现。",
+                      "沿用现有 module-dependency-coverage-v1 与公开 TypeScript 输入/输出合同，不新增平行 schema；base/candidate/completeCoverage 仅构造合成输入，不导入私有生产 helper。用 Git 清单、rg、51份报告及定向源码/公共测试审查替代外部扫描器，用明确构建测试发布门禁替代 Claude Stop hook，不安装工具、不改全局配置。"
+                  ],
+    "next_goals":  [
+                       "本节点发布和远端 SHA 对照后停止，由协调者另行派发下一节点；M4.1 N1–N3、目标依赖真实闭包、fresh readback 和迁移准入继续各需相应证据。"
+                   ],
+    "validation":  [
+                       "构建、测试与 Python 命令均在 no-profile PowerShell 中同进程先加载 scripts/project-env.ps1，设置 EASYEDA_NO_AUTOSTART=1，项目可控写入留在 D:。配置标签 model=gpt-6.1-sol、effort=high，不等于宿主模型取证。",
+                       "构建命令：npm.cmd --prefix adapters/jlceda run build；实际执行 tsc -p tsconfig.json；退出码0，见 build.log。",
+                       "定向命令：node --test --test-concurrency=1 --test-name-pattern=\"reference mode isolates cross-field candidates\" adapters/jlceda/test/library-dependency-observation.test.mjs；首片1/1、最终2/2，退出码均0，最终覆盖96组输入；见 focused-first.log、focused.log。",
+                       "四套离线 Node 命令：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs adapters/jlceda/test/module-evidence-package.test.mjs；273/273通过，失败/取消/跳过均0，退出码0，见 regression.log；已含新增2项，不重复相加。",
+                       "stage_feedback 测试：python -m unittest discover -s tests -p test_stage_feedback.py -v；18/18通过，退出码0，见 python-feedback-tests.log。本轮只有测试/报告改动，无运行时行为变更，未运行可能访问真实宿主的全量 Python 测试。",
+                       "报告门禁命令：python scripts/stage_feedback.py render docs/progress/2027-01-01-M4.1-ITEM95-REFERENCE-MODE-CROSS-FIELD-ISOLATION.json；python scripts/stage_feedback.py check；git diff --check；git diff --cached --check。准确输出与退出码分别见 render.log、stage-feedback-check.log、diff-check.log、staged-diff-check.log 及 exit-codes.txt；发布前逐项核对，结构门禁不证明叙述。 本轮 render/check/git diff --check 已执行且均退出码0，共664份报告；最终稿重跑及 staged/提交后结果见对应原始日志。",
+                       "仅公开公共测试新增62行、本 JSON 及工具生成 Markdown。提交后执行 python scripts/stage_feedback.py check --base 6bb47fa2b06b5821c1c1b595ba0bee7132ab7056，推送现有 agent/m4.1-strict-identity-20261222，并用 git ls-remote origin refs/heads/agent/m4.1-strict-identity-20261222 对照完整 HEAD；实际命令/退出码/最终 SHA/清理状态留存 publication.log 和协调者回执。远端引用相同不证明远端 CI 通过。"
+                   ],
+    "remaining_limits":  [
+                             "结论只限实际运行的合成内存输入和公共导出入口离线软件合同，不证明真实候选清单、真实库状态、来源新鲜度或 revision 权威。",
+                             "未访问真实 EDA 宿主、真实目标工程、真实目标库或 limengpc。真实宿主与工程、官方来源权威、独立 revision authority、工程验收、独立复核、远端 CI、M4.1 N1–N3 和迁移准入均各需对应证据，本节点不宣称完成。",
+                             "同一执行者 AI 自查不等于独立复核、人工签核、盲测、AI 准确率或工业认证；首轮通过不等于红绿修复，报告结构门禁不证明叙述真实，远端 SHA 相等不证明 CI。",
+                             "repo-scan 外部扫描器不可用，采用 Git/rg/报告/定向审查；delivery-gate Claude Stop hook 未运行，采用显式项目门禁。只读 C: 预装技能和记忆，不写全局配置、记忆或缓存。",
+                             "原始日志保留于 D: 的 .runtime/evidence 忽略目录，不随 GitHub 发布。本地证据指针不表示公开可下载、独立复现或独立可信。只清理任务临时脚本与备份，保留必要证据、共享缓存和可复用构建输出。"
+                         ],
+    "research_basis":  [
+                           "contract-first：读取并应用 D:/eda agent/.agents/skills/contract-first/SKILL.md，沿用现有版本化合同及共享 TypeScript 接口，先记录唯一节点与可观察验收，再验证公共边界，不改变合同形状。工作树内副本不存在。",
+                           "repo-scan：读取 C:/Users/30544/.agents/skills/repo-scan/SKILL.md，为安装引导而非已执行扫描；外部扫描器不可用且未安装，采用 Git 清单、rg、全部51份报告及定向审查替代。",
+                           "tdd：读取并应用 C:/Users/30544/.agents/skills/tdd/SKILL.md、tests.md、mocking.md；工作树副本不存在，使用只读安装版。在任务授权的公共导出接缝逐片添加并执行测试，两轮首过按审计记录，不声明红绿修复。",
+                           "delivery-gate：读取 C:/Users/30544/.agents/skills/delivery-gate/SKILL.md，工作树副本不存在，Claude Stop hook 未运行；采用构建、定向/四套回归/Python、render/check、两种 diff、提交后基线及远端 SHA 核验。",
+                           "本项为 M4.1 N4 离线工程合同审计，不是论文复现、模型评测或来源权威认证；历史记忆仅提示报告治理和证据边界，当前节点与验证重新从工作树核对。"
+                       ],
+    "architecture_refs":  [
+                              "docs/architecture/m4.1-next-work-package-plan.md",
+                              "docs/architecture/m4.1-next-stage-execution-plan.md",
+                              "docs/eda/module-dependency-coverage-v1.md",
+                              "docs/development/governance.md"
+                          ],
+    "evidence_refs":  [
+                          "adapters/jlceda/src/library-dependency-observation.ts",
+                          "adapters/jlceda/test/library-dependency-observation.test.mjs",
+                          "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json",
+                          "docs/progress/2027-01-01-M4.1-ITEM94-FOREIGN-NAMESPACE-DECISION-ISOLATION.json",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/selection-contract.txt",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/selection-scan.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/tracked-scope.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/build.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/focused-first.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/focused.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/regression.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/python-feedback-tests.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/review.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/render.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/stage-feedback-check.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/diff-check.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/staged-diff-check.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/publication.log",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/exit-codes.txt",
+                          ".runtime/evidence/m41-item95-reference-mode-cross-field-isolation-20270101/python-exit-code.txt"
+                      ]
+}

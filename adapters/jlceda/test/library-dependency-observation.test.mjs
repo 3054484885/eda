@@ -1631,6 +1631,68 @@ test('omitted, undefined and explicit reference modes preserve lookup semantics'
   }
 });
 
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`reference mode isolates cross-field candidates and their defects: ${reference_mode}`, () => {
+    const raw_reference = 'lookup-key';
+    const ids = [];
+    for (const complete of [false, true]) {
+      for (const [label, defect, switchedState] of [
+        ['current', {}, complete ? 'resolved' : 'unknown'],
+        ['stale', {revision: 'other-revision'}, 'conflict'],
+        ['unbound', {revision: null}, 'unknown'],
+        ['wrong-kind', {dependency_kind: 'FOOTPRINT'}, 'conflict'],
+      ]) {
+        const activeId = reference_mode === 'target_id' ? raw_reference : 'mapped-symbol';
+        const inactiveId = reference_mode === 'target_id' ? 'other-symbol' : raw_reference;
+        const active = candidate({target_identity: {id: activeId, kind: 'SYMBOL'},
+          target_locator: {document_id: activeId, document_type: 'SYMBOL'},
+          source_reference: reference_mode === 'source_id_mapping' ? raw_reference : 'other-source',
+          evidence: [{evidence_id: 'active-field'}]});
+        const inactive = candidate({...defect, target_identity: {id: inactiveId, kind: 'SYMBOL'},
+          target_locator: {document_id: inactiveId, document_type: 'SYMBOL'},
+          source_reference: reference_mode === 'target_id' ? raw_reference : 'other-source',
+          evidence: [{evidence_id: `inactive-${label}`}]});
+        for (const [target_candidates, hasActive] of [
+          [[inactive], false], [[active, inactive], true], [[inactive, active], true],
+        ]) {
+          const input = base({reference_mode, raw_reference, target_candidates,
+            coverage: complete ? completeCoverage() : base().coverage});
+          const before = structuredClone(input);
+          const expectedState = !complete ? 'unknown' : hasActive ? 'resolved'
+            : reference_mode === 'target_id' ? 'absent' : 'unknown';
+          const result = compileLibraryDependencyObservation(input);
+          const switchedInput = {...input,
+            reference_mode: reference_mode === 'target_id' ? 'source_id_mapping' : 'target_id'};
+          const switchedBefore = structuredClone(switchedInput);
+          const switched = compileLibraryDependencyObservation(switchedInput);
+          for (const [observation, expected, row, sourceInput] of [
+            [result, expectedState, hasActive ? active : null, input],
+            [switched, switchedState, inactive, switchedInput],
+          ]) {
+            assert.equal(observation.resolution.state, expected, label);
+            assert.equal(observation.resolution.reference_mode, sourceInput.reference_mode);
+            assert.deepEqual(observation.resolution.candidates, row ? [row] : []);
+            assert.deepEqual(observation.resolution.evidence, row ? row.evidence : []);
+            assert.deepEqual(observation.resolution.target, expected === 'resolved' ? row : null);
+            assert.equal(observation.coverage.absent_authorized, expected === 'absent');
+            assert.equal(observation.verification.state, 'candidate-unreviewed');
+            assert.equal(observation.verification.equivalence, 'not-verified');
+            assert.equal(observation.verification.engineering_verified, false);
+            assert.deepEqual(compileLibraryDependencyObservation(sourceInput), observation);
+            assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(sourceInput))), observation);
+            assert.deepEqual(JSON.parse(JSON.stringify(observation)), observation);
+          }
+          assert.notEqual(result.observation_id, switched.observation_id);
+          assert.deepEqual(input, before);
+          assert.deepEqual(switchedInput, switchedBefore);
+          ids.push(result.observation_id);
+        }
+      }
+    }
+    assert.equal(new Set(ids).size, 1);
+  });
+}
+
 test('rejects non-array candidate collections instead of compiling an empty inventory', () => {
   for (const target_candidates of [null, {}, '', 'not-an-array', false, 0]) {
     for (const reference_mode of ['target_id', 'source_id_mapping']) {
