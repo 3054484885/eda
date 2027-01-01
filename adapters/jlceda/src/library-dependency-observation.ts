@@ -245,6 +245,14 @@ export function compileLibraryDependencyObservation(
     const descriptor = Object.getOwnPropertyDescriptor(input.owner, field);
     if (descriptor?.enumerable === false) rejectNonJsonSerializable();
   }
+  for (const field of [
+    'inventory_id', 'target_namespace_id', 'target_snapshot_id', 'target_revision',
+    'target_root_sha256', 'enumeration_status', 'complete', 'truncated',
+    'parser_status', 'supported_dependency_kinds',
+  ]) {
+    const descriptor = Object.getOwnPropertyDescriptor(input.coverage, field);
+    if (descriptor?.enumerable === false) rejectNonJsonSerializable();
+  }
   if (!nonEmptyString(input.owner.id) || !nonEmptyString(input.owner.kind) ||
       !nonEmptyString(input.source_snapshot.namespace_id) || !nonEmptyString(input.source_snapshot.snapshot_id) ||
       !nonEmptyString(input.source_snapshot.revision) || !nonEmptyString(input.source_snapshot.root_sha256) ||

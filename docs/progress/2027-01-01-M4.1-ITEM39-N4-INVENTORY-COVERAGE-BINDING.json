@@ -1,0 +1,17 @@
+﻿{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM39-N4-INVENTORY-COVERAGE-BINDING",
+  "title": "Item 39 N4 offline inventory coverage binding",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "Baseline 5c7ef7d. Require enumerable inventory coverage identity fields before dependency observation reads.",
+  "work_completed": ["Added enumerable-property guards for inventory coverage identity and status fields.", "Added data-property and getter regression coverage for all guarded fields."],
+  "problems": ["Non-enumerable coverage bindings could be read and omitted from the canonical identity material."],
+  "solutions": ["Reject non-enumerable own coverage bindings before value access using the existing JSON contract error."],
+  "next_goals": ["Obtain real source closure, target inventory coverage and freshness evidence before migration acceptance."],
+  "validation": ["TypeScript build passed with npm run build.", "Targeted library dependency observation test command completed with 99 passing tests and 0 failures; the Node filter placement did not narrow the file, so the full file ran.", "git diff --check passed before report generation."],
+  "remaining_limits": ["Python full regression was not run because this offline node task was limited to the adapter contract.", "EasyEDA CLI and host evidence remain outside this offline validation."],
+  "research_basis": ["Continues Item 36-38 identity binding and the v1 dependency observation contract."],
+  "architecture_refs": ["docs/architecture/m4.1-next-stage-execution-plan.md", "docs/eda/module-dependency-coverage-v1.md"],
+  "evidence_refs": ["adapters/jlceda/src/library-dependency-observation.ts", "adapters/jlceda/test/library-dependency-observation.test.mjs", "docs/progress/2027-01-01-M4.1-ITEM38-N4-OWNER-BINDING.json"]
+}

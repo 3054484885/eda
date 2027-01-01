@@ -83,3 +83,4 @@ JavaScript 内存输入中，`source_snapshot` 的 `namespace_id`、`snapshot_id
 JavaScript 内存输入中，`source_locator` 的 `source_path`、`source_sha256`、`document_id`、`document_type` 和 `field_path` 必须可枚举。不可枚举的自身属性在取值前抛出既有 JSON 可序列化输入错误。合法 JSON 定位器沿用 v1 身份编码，缺失字段沿用来源身份校验。
 
 JavaScript 内存输入中，`owner.id` 和 `owner.kind` 必须可枚举。不可枚举的自身属性在取值前抛出既有 JSON 可序列化输入错误。普通 JSON owner 沿用 v1 身份编码，缺失字段沿用来源身份校验。
+coverage identity fields are required to be enumerable before any read, preserving the JSON identity boundary for inventory binding.

@@ -1111,3 +1111,26 @@ for (const property of ['data', 'getter']) {
     }
   });
 }
+
+for (const property of ['data', 'getter']) {
+  test(`rejects non-enumerable inventory coverage binding ${property}`, () => {
+    const input = base({coverage: completeCoverage()});
+    const fields = [
+      'inventory_id', 'target_namespace_id', 'target_snapshot_id', 'target_revision',
+      'target_root_sha256', 'enumeration_status', 'complete', 'truncated',
+      'parser_status', 'supported_dependency_kinds',
+    ];
+    for (const field of fields) {
+      const coverage = {...input.coverage};
+      const value = coverage[field];
+      let reads = 0;
+      const descriptor = property === 'data' ? {value} : {
+        get() { reads++; return value; },
+      };
+      Object.defineProperty(coverage, field, {...descriptor, enumerable: false});
+      assert.throws(() => compileLibraryDependencyObservation({...input, coverage}),
+        {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'}, field);
+      assert.equal(reads, 0);
+    }
+  });
+}
