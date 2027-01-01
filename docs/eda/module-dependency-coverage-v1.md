@@ -116,3 +116,5 @@ Identity arrays must also reject own symbol keys, which cannot be represented as
 Identity preflight rejects own symbol keys on plain records, including null-prototype records, because JSON cannot represent them.
 
 When supplied, raw_reference must be an own enumerable data property. Omission continues to mean a missing reference.
+
+When supplied, reference_mode must be an own enumerable data property. Omission continues to select target_id.

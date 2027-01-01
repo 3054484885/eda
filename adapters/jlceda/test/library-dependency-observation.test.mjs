@@ -1740,3 +1740,13 @@ test('raw reference must be enumerable when present', () => {
   delete input.raw_reference;
   assert.equal(compileLibraryDependencyObservation(input).observation_state, 'missing-reference');
 });
+
+test('reference mode must be enumerable when present', () => {
+  const input = base({reference_mode: 'source_id_mapping'});
+  assert.equal(compileLibraryDependencyObservation(input).resolution.reference_mode, 'source_id_mapping');
+  Object.defineProperty(input, 'reference_mode', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  delete input.reference_mode;
+  assert.equal(compileLibraryDependencyObservation(input).resolution.reference_mode, 'target_id');
+});

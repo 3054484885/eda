@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM63-REFERENCE-MODE-ENUMERABILITY",
+  "title": "Item63｜引用模式字段的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共入口的顶层 reference_mode 属性。",
+  "work_completed": [
+    "核对 M4.1 规划和 Item44–62；Item62 处理 raw_reference，本节点处理解析模式字段。"
+  ],
+  "problems": [
+    "不可枚举的自有 reference_mode 能改变解析模式和观察身份，但 JSON 传递会丢弃该属性。"
+  ],
+  "solutions": [
+    "在既有描述符预检中拒绝不可枚举的 reference_mode，保留可枚举模式与省略字段时的 target_id 默认行为。"
+  ],
+  "validation": [
+    "新增公共入口回归在修复前缺少预期异常。修复后 TypeScript 构建与 228 项定向 Node 测试通过。",
+    "执行报告渲染、stage_feedback check 和 Git 空白检查。"
+  ],
+  "remaining_limits": [
+    "只使用离线合成证据，未访问真实宿主、真实目标工程或 limengpc。真实宿主验证、官方来源权威、独立 revision authority、工程验收和独立复核仍待完成。",
+    "可能启动宿主的 Python 全量测试未执行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划与依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核本节点，继续补齐 N1–N3 来源和修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM62-RAW-REFERENCE-ENUMERABILITY.json"
+  ]
+}
