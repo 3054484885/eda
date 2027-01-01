@@ -211,7 +211,7 @@ export function compileLibraryDependencyObservation(
   if (isObject(input)) {
     for (const key of [
       'source_snapshot', 'owner', 'dependency_kind', 'relation', 'raw_reference',
-      'source_locator', 'target_namespace', 'reference_mode',
+      'source_locator', 'target_namespace', 'reference_mode', 'coverage',
     ]) {
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
       if (descriptor === undefined) {

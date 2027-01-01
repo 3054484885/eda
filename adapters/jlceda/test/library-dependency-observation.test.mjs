@@ -1134,3 +1134,72 @@ for (const property of ['data', 'getter']) {
     }
   });
 }
+
+for (const field of [
+  'inventory_id', 'target_namespace_id', 'target_snapshot_id', 'target_revision',
+  'target_root_sha256', 'enumeration_status', 'complete', 'truncated',
+  'parser_status', 'supported_dependency_kinds',
+]) {
+  test(`rejects enumerable inventory coverage accessor before reads: ${field}`, () => {
+    for (const target_candidates of [[], [candidate()]]) {
+      const coverage = completeCoverage();
+      const value = coverage[field];
+      let reads = 0;
+      const get = () => { reads++; return value; };
+      Object.defineProperty(coverage, field, {enumerable: true, configurable: true, get});
+      assert.throws(() => compileLibraryDependencyObservation(base({coverage, target_candidates})),
+        {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+      assert.equal(reads, 0);
+      assert.equal(Object.getOwnPropertyDescriptor(coverage, field).get, get);
+    }
+  });
+}
+
+test('rejects inventory coverage container accessors before reads', () => {
+  for (const inherited of [false, true]) {
+    const input = base();
+    const coverage = completeCoverage();
+    const holder = inherited ? {} : input;
+    let reads = 0;
+    Object.defineProperty(holder, 'coverage', {
+      enumerable: true, get() { reads++; return coverage; },
+    });
+    if (inherited) {
+      delete input.coverage;
+      Object.setPrototypeOf(input, holder);
+    }
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    assert.equal(reads, 0);
+  }
+});
+
+test('rejects inventory coverage array accessors before reads', () => {
+  const coverage = completeCoverage();
+  let reads = 0;
+  Object.defineProperty(coverage.supported_dependency_kinds, '0', {
+    enumerable: true, get() { reads++; return 'SYMBOL'; },
+  });
+  assert.throws(() => compileLibraryDependencyObservation(base({coverage})),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(reads, 0);
+});
+
+test('plain inventory coverage preserves conservative states and observation identity', () => {
+  const expectedId = compileLibraryDependencyObservation(base()).observation_id;
+  for (const [coverage, target_candidates, expectedState] of [
+    [completeCoverage(), [], 'absent'],
+    [completeCoverage(), [candidate()], 'resolved'],
+    [base().coverage, [candidate()], 'unknown'],
+    [completeCoverage({supported_dependency_kinds: []}), [], 'unsupported'],
+  ]) {
+    const input = base({coverage, target_candidates});
+    const before = structuredClone(input);
+    const result = compileLibraryDependencyObservation(input);
+    assert.equal(result.observation_id, expectedId);
+    assert.equal(result.resolution.state, expectedState);
+    assert.deepEqual(result.coverage, {...coverage, absent_authorized: expectedState === 'absent'});
+    assert.equal(result.verification.engineering_verified, false);
+    assert.deepEqual(input, before);
+  }
+});

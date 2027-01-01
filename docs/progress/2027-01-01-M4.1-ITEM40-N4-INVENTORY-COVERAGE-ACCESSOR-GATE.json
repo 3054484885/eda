@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM40-N4-INVENTORY-COVERAGE-ACCESSOR-GATE",
+  "title": "Item40｜N4 离线清单覆盖访问器门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "基线 350794b617abcb930ecfbf66cb728d300eba0717。核对执行规划及 Item36–39 后，仅完成 LibraryDependencyObservationInput v1 的 coverage 访问器离线节点；不表示 N1–N3、M4.1-B 或 M4.1 完成。所有改动限于专用发布工作树。",
+  "work_completed": [
+    "合同先明确 coverage 容器、可枚举记录字段及嵌套数组槽位的数据属性要求；实现只将 coverage 加入已有预检列表，复用描述符检查和递归检查。",
+    "增加 13 项测试，覆盖 10 个清单覆盖字段的可枚举 getter、直接及继承的容器 getter、支持种类数组槽位 getter，以及普通 JSON 的 absent/resolved/unknown/unsupported 对照。",
+    "本节点只创建一对进度 JSON/生成 Markdown；保留一份本地验证日志，不删除历史证据、原件或其他人的产物。"
+  ],
+  "problems": [
+    "Item39 的枚举性检查仍允许可枚举 getter 执行；覆盖状态判断与克隆输出可能读取不同值。coverage 容器和支持种类数组槽位同样未接受已有访问器预检。",
+    "首次日志管道使用了当前 PowerShell 不支持的 Tee-Object 参数组合，随后重定向又产生混合编码；已重新执行基线并统一为 UTF-8 单份日志。"
+  ],
+  "solutions": [
+    "在读取 coverage 及判断完整性前进行既有数据属性预检，访问器使用原有 JSON 可序列化输入错误拒绝；测试要求 getter 调用次数为零，并保持输入属性描述符。",
+    "普通 JSON 输入保留观察身份及保守解析状态，verification.engineering_verified 继续为 false；未增加新的 schema 或身份编码。"
+  ],
+  "next_goals": [
+    "继续检查尚未覆盖的离线输入边界；真实来源闭包和目标清单覆盖、新鲜度及权威证据齐备后，才评估迁移准入。"
+  ],
+  "validation": [
+    "Node v24.18.0、npm 11.16.0；全部工具在 no-profile PowerShell 同进程加载 scripts/project-env.ps1 后执行，输出与缓存留在专用工作树 D 盘。",
+    "基线构建通过；node --test --test-reporter=tap --test-name-pattern='inventory coverage (accessor|container accessors|array accessors|preserves)' test/library-dependency-observation.test.mjs：13 项中 12 项因缺少预期异常失败，普通 JSON 对照通过。",
+    "修复后在 adapters/jlceda 运行 npm run build 通过；node --test --test-reporter=tap --test-concurrency=1 test/library-dependency-observation.test.mjs test/model-asset-binding.test.mjs test/source-library-dependency-adapter.test.mjs test/module-evidence-package.test.mjs：179 项通过，0 失败、0 跳过。",
+    "python -m unittest discover -s tests -p test_stage_feedback.py -v：18 项进度反馈工具测试通过。",
+    "单独运行 stage_feedback.py render 本节点 JSON 通过，随后 stage_feedback.py check 的 609 份报告结构检查通过；git diff --check 退出 0。",
+    "delivery-gate 钩子以验证日志为输入、进程内禁用默认 C 盘记忆查找并改查当前 D 盘，退出 0；实测空闲 41 GiB，仅触发小于 50 GiB 提醒。此调用不验证 Orca 编辑计数或学习记录。"
+  ],
+  "remaining_limits": [
+    "未运行 Python 全量回归。tests/test_circuit_connectivity.py 含实际启动已安装 EasyEDA CLI 的用例，本任务验证限定为离线合同及反馈工具。",
+    "未访问宿主、目标工程或真实目标库，未执行工程写入、DRC、fresh readback、工程签核或迁移验收；真实来源闭包、目标清单完整性与新鲜度仍待验证。",
+    "自定义原型内部字段、Proxy、候选 evidence 未知条目及完整运行时 schema 不是本节点覆盖范围；不以测试数证明模型准确率或工业能力，不作代码删减比例或加速声明。",
+    "已读取 contract-first、repo-scan、karpathy-guidelines、delivery-gate。repo-scan 可用副本为安装入口，未安装或执行外部完整扫描器；按其方法限定检查项目源码、构建产物和重复节点。delivery-gate 不使用默认 C 盘项目记忆路径。",
+    "配置记录为 model=gpt-6.1-sol、effort=high，来自任务显式设置；本次没有独立 AI 或人工审查，GitHub CI 状态未核验。"
+  ],
+  "research_basis": [
+    "工程合同边界修复，依据现有 v1 依赖观察类型及 Item36–39；不新增论文算法或模型效果结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM36-N4-SOURCE-SNAPSHOT-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM37-N4-SOURCE-LOCATOR-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM38-N4-OWNER-BINDING.json",
+    "docs/progress/2027-01-01-M4.1-ITEM39-N4-INVENTORY-COVERAGE-BINDING.json",
+    ".runtime/item40-validation.log"
+  ]
+}
