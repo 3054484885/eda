@@ -133,6 +133,20 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('coverage membership uses declared slots without invoking a caller includes method', () => {
+  for (const kinds of [['SYMBOL'], ['FOOTPRINT']]) {
+    const input = base({coverage: completeCoverage({supported_dependency_kinds: kinds})});
+    const expected = compileLibraryDependencyObservation(input);
+    let calls = 0;
+    Object.defineProperty(kinds, 'includes', {value() {
+      calls++;
+      return kinds[0] !== 'SYMBOL';
+    }});
+    assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+    assert.equal(calls, 0);
+  }
+});
+
 test('candidate data gate preserves JSON identity, conservative states and independent copies', () => {
   for (const reference_mode of ['target_id', 'source_id_mapping']) {
     for (const coverage of [completeCoverage(), base().coverage]) {

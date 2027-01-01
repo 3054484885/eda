@@ -228,7 +228,7 @@ function inventoryIsCompleteFor(input: LibraryDependencyObservationInput): boole
     coverage.enumeration_status === 'complete' && coverage.complete === true &&
     coverage.truncated === false && coverage.parser_status === 'success' &&
     Array.isArray(coverage.supported_dependency_kinds) &&
-    coverage.supported_dependency_kinds.includes(input.dependency_kind)
+    Array.prototype.includes.call(coverage.supported_dependency_kinds, input.dependency_kind)
   );
 }
 
@@ -362,7 +362,7 @@ export function compileLibraryDependencyObservation(
   const obsState = observationState(input);
   const reference = input.raw_reference;
   const supported = Array.isArray(input.coverage.supported_dependency_kinds) &&
-    input.coverage.supported_dependency_kinds.includes(input.dependency_kind);
+    Array.prototype.includes.call(input.coverage.supported_dependency_kinds, input.dependency_kind);
   const namespaceMatches = Boolean(input.target_namespace &&
     input.coverage.target_namespace_id === input.target_namespace.namespace_id);
   const referenceCandidates = candidates.filter(candidate => mode === 'target_id'
