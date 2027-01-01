@@ -1323,6 +1323,48 @@ test('mixed stale, unbound and current candidates retain evidence and conflict p
   assert.equal(withoutStale.resolution.target, null);
 });
 
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`candidate order preserves conflict priority and evidence order: ${reference_mode}`, () => {
+    const ids = [];
+    for (const complete of [false, true]) {
+      const current = candidate({evidence: [{evidence_id: 'current'}]});
+      const unbound = candidate({revision: null, evidence: [{evidence_id: 'unbound'}]});
+      const stale = candidate({revision: 'stale', evidence: [{evidence_id: 'stale'}]});
+      const permutations = [
+        [current, unbound, stale], [current, stale, unbound],
+        [unbound, current, stale], [unbound, stale, current],
+        [stale, current, unbound], [stale, unbound, current],
+      ];
+      const cases = [
+        ...permutations.map(rows => [rows, 'conflict']),
+        [[unbound, current], 'unknown'],
+        [[current], complete ? 'resolved' : 'unknown'],
+      ];
+      for (const [target_candidates, expectedState] of cases) {
+        const input = base({reference_mode,
+          raw_reference: reference_mode === 'target_id' ? 'sym-1' : 'sym-source-1',
+          target_candidates, coverage: complete ? completeCoverage() : base().coverage});
+        const before = structuredClone(input);
+        const result = compileLibraryDependencyObservation(input);
+        assert.equal(result.resolution.state, expectedState);
+        assert.deepEqual(result.resolution.target, expectedState === 'resolved' ? current : null);
+        assert.equal(result.coverage.absent_authorized, false);
+        assert.deepEqual(result.resolution.candidates, target_candidates);
+        assert.deepEqual(result.resolution.evidence, target_candidates.flatMap(row => row.evidence));
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.equivalence, 'not-verified');
+        assert.equal(result.verification.engineering_verified, false);
+        assert.deepEqual(compileLibraryDependencyObservation(input), result);
+        assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), result);
+        assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
+        assert.deepEqual(input, before);
+        ids.push(result.observation_id);
+      }
+    }
+    assert.equal(new Set(ids).size, 1);
+  });
+}
+
 test('marks a matching identity with the wrong kind as a conflict', () => {
   const result = compileLibraryDependencyObservation(base({target_candidates: [
     candidate({target_identity: {id: 'sym-1', kind: 'FOOTPRINT'}}),

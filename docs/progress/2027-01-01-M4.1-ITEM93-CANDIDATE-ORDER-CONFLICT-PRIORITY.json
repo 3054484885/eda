@@ -1,0 +1,80 @@
+{
+    "schema_version":  1,
+    "phase_id":  "M4.1-ITEM93-CANDIDATE-ORDER-CONFLICT-PRIORITY",
+    "title":  "Item93｜候选枚举顺序下的冲突优先级与证据顺序离线合同审计",
+    "date":  "2027-01-01",
+    "status":  "completed",
+    "scope":  "仅在 D:/eda agent/.runtime/m41-strict-identity-publication，基于 Item92 提交 cef081d601a47fb96aade6558abd31cb6c86d154，通过 compileLibraryDependencyObservation 公共导出和合成内存输入审计候选枚举顺序对冲突优先级的影响。仅新增必要公共入口测试及本报告，不改变运行时、版本化合同或既有记录；节点完成不代表 N4、M4.1 或迁移准入完成。",
+    "work_completed":  [
+                           "对照两份当前 M4.1 规划及 Item44–92 全部 49 份报告的节点、范围、工作、问题和方案，用 Git 清单、rg 与定向源码/公共测试检查重复。既有 mixed stale/unbound/current 测试只检查固定顺序及一次删减，另有顺序保留测试，均没有同时覆盖完整排列、两种引用模式与覆盖状态。因此选择 CANDIDATE-ORDER-CONFLICT-PRIORITY，先记录 selection-contract.txt 的选择、范围及验收条件，再添加测试。",
+                           "验收 A：target_id 与 source_id_mapping、partial 与完整成功 coverage 下，current/unbound/stale revision 三个精确匹配引用且同命名空间的候选，全部六种排列均为 conflict，target=null、absent_authorized=false；不能因 current 先出现而掩盖后续 revision 矛盾。",
+                           "验收 B：resolution.candidates 与展平的 resolution.evidence 继续保留各排列的输入顺序；固定引用模式下 observation_id 不因候选排列、候选删减或 coverage 状态变化而变化。重复调用、JSON 输入输出往返及输入不变均通过。观察 ID 不认证候选清单或 revision 权威。",
+                           "验收 C：移除 stale 后 unbound/current 为 unknown；只保留 current 时完整成功 coverage 为 resolved，partial 为 unknown。所有输出为 candidate-unreviewed、not-verified、engineering_verified=false。两模式 × 两 coverage × 六排列和两个删减对照，共 32 组基础输入、2 项新增公共测试。",
+                           "保留四类证据：实现依据为现有公开 TypeScript 接口、版本化合同和新增测试 diff；测试为 build/focused/regression/Python 日志；审查为选择扫描与同一执行者 review.log；门禁为 render/check/diff/publication 日志。本地原始证据不随 GitHub 自动公开。"
+                       ],
+    "problems":  [
+                     "既有固定顺序测试无法锁定候选排列的全部状态不变性，未来若提前选中 current，可能漏掉 stale revision 矛盾。本轮首片和完整矩阵均通过，没有观察到运行时合同失败。",
+                     "repo-scan 主技能仅为外部扫描器安装引导，当前扫描器不可用；delivery-gate 的 Claude Stop hook 未安装或运行。读取技能不等于执行对应工具。",
+                     "首次日志重定向混用了 PowerShell 编码；保留原始日志，并在添加第二模式前以统一 UTF-8 重跑构建和首片，退出码均为 0。该问题是证据可读性问题，不是运行时测试失败。"
+                 ],
+    "solutions":  [
+                      "沿任务授权的公共导出接缝，先添加 target_id 切片并实际运行 1/1 通过，再添加 source_id_mapping 后运行最终定向 2/2 通过。本轮属于首轮通过的合同审计，无失败复现、无运行时修复，不宣称红绿修复，也不为制造红测破坏正确实现。",
+                      "复用既有 module-dependency-coverage-v1 合同和公开 TypeScript 接口，不增加平行 schema。测试文件内 base/candidate/completeCoverage 仅构造合成数据；不导入私有 helper。扫描采用 Git 文件清单、rg、全部既有报告与定向审查；交付门禁采用明确项目命令，不安装扫描器或修改全局配置。"
+                  ],
+    "next_goals":  [
+                       "完成本节点发布和远端 SHA 对照后停止，由协调者派发后续节点；保留 M4.1 N1–N3、目标依赖闭包、fresh readback 与迁移准入的独立证据要求。"
+                   ],
+    "validation":  [
+                       "所有构建、测试与 Python 命令在 no-profile PowerShell 中同进程先加载 scripts/project-env.ps1，设置 EASYEDA_NO_AUTOSTART=1；项目可控输出均在 D:。任务配置标签 model=gpt-6.1-sol、effort=high，不作为宿主模型取证。",
+                       "构建命令：npm.cmd --prefix adapters/jlceda run build；退出码 0，实际执行 tsc -p tsconfig.json；准确命令、输出及退出码见 build.log，首轮混合编码原件另行保留。",
+                       "定向命令：node --test --test-concurrency=1 --test-name-pattern=\"candidate order preserves conflict priority\" adapters/jlceda/test/library-dependency-observation.test.mjs；首片 1/1、最终 2/2 通过，均退出码 0；最终 32 组基础输入，失败/取消/跳过均为 0；日志 focused-first.log、focused.log。",
+                       "四套离线 Node：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs adapters/jlceda/test/module-evidence-package.test.mjs；退出码 0，269/269 通过，失败/取消/跳过均为 0；见 regression.log。两项新增定向已含总数，不重复相加。",
+                       "stage_feedback 测试：python -m unittest discover -s tests -p test_stage_feedback.py -v；退出码 0，18/18 通过；见 python-feedback-tests.log。本轮只有测试和报告变化，未运行可能访问真实宿主的全量 Python 测试。",
+                       "报告门禁：python scripts/stage_feedback.py render docs/progress/2027-01-01-M4.1-ITEM93-CANDIDATE-ORDER-CONFLICT-PRIORITY.json 退出码 0；python scripts/stage_feedback.py check 退出码 0，662 份报告；git diff --check 退出码 0，无空白错误，只有 Git LF/CRLF 提示。首次见 render-first.log、stage-feedback-first-check.log、diff-first-check.log，终稿重跑见 render.log、stage-feedback-check.log、diff-check.log；staged diff check、提交后 check --base 及其退出码见 staged-diff-check.log、publication.log。该结构门禁不能证明主张。",
+                       "发布范围仅测试文件新增 42 行及 Item93 JSON/工具生成 Markdown。提交推送现有 agent/m4.1-strict-identity-20261222 分支后，以 git ls-remote origin refs/heads/agent/m4.1-strict-identity-20261222 对照完整 HEAD；最终 SHA、提交后基线检查及清理状态记录在 publication.log 与协调者回执，避免提交自引用。"
+                   ],
+    "remaining_limits":  [
+                             "结论仅限实际运行的合成内存输入和公共导出入口的离线软件合同，不证明真实候选清单、真实库状态、来源新鲜度或 revision 权威。",
+                             "未访问真实 EDA 宿主、真实目标工程、真实目标库或 limengpc。真实宿主与工程、官方来源权威、独立 revision authority、工程验收、独立复核、远端 CI、M4.1 N1–N3 和迁移准入均各需对应证据，本节点不宣称完成。",
+                             "同一执行者 AI 自查不是独立复核、人工签核、盲测、AI 准确率或工业认证；首轮通过不等于红绿修复。报告结构门禁不证明叙述真实性，远端引用相同不证明远端 CI 通过。",
+                             "repo-scan 外部扫描器不可用，使用 Git/rg/定向审查；delivery-gate Claude Stop hook 未运行，使用显式项目门禁。C: 技能及记忆只读，没有写全局配置、记忆或缓存。",
+                             "原始日志在 D: 忽略目录 .runtime/evidence 中保留，不随 GitHub 发布；本地证据指针不表示公开可下载、独立复现或独立可信。保留必要证据、共享缓存和可复用构建输出，只清理本任务临时脚本与备份。"
+                         ],
+    "research_basis":  [
+                           "contract-first：读取并应用 D:/eda agent/.agents/skills/contract-first/SKILL.md，以现有版本化合同及公开 TypeScript 接口为依据，先记录选择和验收条件，再验证公共消费者可见行为，不改合同形状。",
+                           "repo-scan：读取 C:/Users/30544/.agents/skills/repo-scan/SKILL.md；实际是安装引导，外部扫描器不可用且未安装，以 Git 清单、rg、49 份报告及定向源码/公共测试审查替代。",
+                           "tdd：读取并应用 C:/Users/30544/.agents/skills/tdd/SKILL.md 及 tests.md、mocking.md；在公开导出接缝逐片加入合成测试，每片执行。首轮均通过，准确记录为合同审计，无红绿修复声明。",
+                           "delivery-gate：读取 C:/Users/30544/.agents/skills/delivery-gate/SKILL.md；Claude Stop hook 未运行，采用明确构建、定向和四套回归、Python 测试、报告、diff、提交后基线检查及发布 SHA 门禁替代。",
+                           "本项是 M4.1 N4 离线工程合同审计，不是论文复现、模型评测或来源权威认证。历史记忆仅提示报告治理和证据边界，节点及验证均以当前工作树重新核验。"
+                       ],
+    "architecture_refs":  [
+                              "docs/architecture/m4.1-next-work-package-plan.md",
+                              "docs/architecture/m4.1-next-stage-execution-plan.md",
+                              "docs/eda/module-dependency-coverage-v1.md",
+                              "docs/development/governance.md"
+                          ],
+    "evidence_refs":  [
+                          "adapters/jlceda/src/library-dependency-observation.ts",
+                          "adapters/jlceda/test/library-dependency-observation.test.mjs",
+                          "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json",
+                          "docs/progress/2027-01-01-M4.1-ITEM92-TARGET-NAMESPACE-NULL-OMISSION-GATE.json",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/selection-contract.txt",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/selection-scan.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/tracked-scope.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/build.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/focused-first.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/focused.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/regression.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/python-feedback-tests.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/review.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/render.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/stage-feedback-check.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/diff-check.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/staged-diff-check.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/publication.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/exit-codes.txt",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/python-exit-code.txt",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/build.mixed-encoding-original.log",
+                          ".runtime/evidence/m41-item93-candidate-order-conflict-priority-20270101/focused-first.mixed-encoding-original.log"
+                      ]
+}
