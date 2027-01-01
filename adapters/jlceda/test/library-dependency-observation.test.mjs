@@ -1819,3 +1819,20 @@ test('root input rejects own Symbol keys regardless of enumerability', () => {
   }
   assert.deepEqual(compileLibraryDependencyObservation(input), expected);
 });
+
+test('root input rejects an own toJSON property without invoking it', () => {
+  const input = base();
+  const expected = compileLibraryDependencyObservation(input);
+  let calls = 0;
+  for (const descriptor of [
+    {value() { calls++; return {}; }},
+    {get() { calls++; return undefined; }},
+  ]) {
+    Object.defineProperty(input, 'toJSON', {...descriptor, configurable: true});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    assert.equal(calls, 0);
+    delete input.toJSON;
+  }
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+});

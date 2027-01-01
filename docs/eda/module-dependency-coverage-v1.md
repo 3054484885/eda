@@ -134,3 +134,5 @@ When supplied, the top-level target_namespace must be an own enumerable data pro
 The top-level coverage must be an own enumerable data property.
 
 The top-level input must not contain own Symbol keys, regardless of enumerability.
+
+The root input must not define an own toJSON property. The compiler rejects it before reading or invoking it.
