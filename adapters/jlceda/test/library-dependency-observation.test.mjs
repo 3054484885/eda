@@ -2011,3 +2011,31 @@ test('source locator preserves zero line separately from omission', () => {
   assert.equal(zero.source_locator.line, 0);
   assert.notEqual(zero.observation_id, omitted.observation_id);
 });
+
+for (const nullPrototype of [false, true]) {
+  test(`source locator preserves null line separately from omission and zero: null prototype=${nullPrototype}`, () => {
+    const sourceLocator = Object.assign(Object.create(nullPrototype ? null : Object.prototype), locator);
+    sourceLocator.line = null;
+    const input = base({source_locator: sourceLocator});
+    const before = Object.getOwnPropertyDescriptors(sourceLocator);
+    const explicitNull = compileLibraryDependencyObservation(input);
+    const omittedLocator = {...sourceLocator};
+    delete omittedLocator.line;
+    const omitted = compileLibraryDependencyObservation(base({source_locator: omittedLocator}));
+    const zero = compileLibraryDependencyObservation(base({source_locator: {...sourceLocator, line: 0}}));
+
+    assert.equal(Object.hasOwn(explicitNull.source_locator, 'line'), true);
+    assert.equal(explicitNull.source_locator.line, null);
+    assert.equal(Object.hasOwn(omitted.source_locator, 'line'), false);
+    assert.equal(zero.source_locator.line, 0);
+    assert.equal(new Set([explicitNull.observation_id, omitted.observation_id, zero.observation_id]).size, 3);
+    assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), explicitNull);
+    assert.deepEqual(compileLibraryDependencyObservation(input), explicitNull);
+    assert.deepEqual(Object.getOwnPropertyDescriptors(sourceLocator), before);
+    assert.equal(explicitNull.resolution.state, 'unknown');
+    assert.equal(explicitNull.coverage.absent_authorized, false);
+    assert.equal(explicitNull.verification.state, 'candidate-unreviewed');
+    assert.equal(explicitNull.verification.equivalence, 'not-verified');
+    assert.equal(explicitNull.verification.engineering_verified, false);
+  });
+}
