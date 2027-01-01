@@ -86,8 +86,16 @@ jobs:
           node --version
           npm.cmd --prefix adapters/jlceda ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm.cmd --prefix adapters/jlceda run build:e5-job-runner
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $runnerAsset = Join-Path $env:TEMP 'item101-e5-job-runner-windows-x64.exe'
+          $runnerUrl = 'https://github.com/3054484885/eda/releases/download/ci-e5-job-runner-v1/e5_job_runner-windows-x64.exe'
+          Invoke-WebRequest -Uri $runnerUrl -OutFile $runnerAsset -ErrorAction Stop
+          $expectedSha256 = '5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f'
+          $actualSha256 = (Get-FileHash -LiteralPath $runnerAsset -Algorithm SHA256 -ErrorAction Stop).Hash
+          if ($actualSha256 -ine $expectedSha256) {
+            throw "E5 CI runner SHA-256 mismatch: $actualSha256"
+          }
+          New-Item -ItemType Directory -Path adapters/jlceda/build -Force -ErrorAction Stop | Out-Null
+          Move-Item -LiteralPath $runnerAsset -Destination adapters/jlceda/build/e5_job_runner.exe -Force -ErrorAction Stop
           npm.cmd --prefix adapters/jlceda test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./.venv/Scripts/python.exe -O scripts/verify_jlceda_probe.py --report .runtime/jlceda-r1-ci/synthetic-report.json

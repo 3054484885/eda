@@ -26,6 +26,7 @@
     "Item101 初次 Python discovery 在 OpenBLAS 内存分配失败后终止，输出 437 行 ok、4 FAIL、5 ERROR，缺少这些失败的 traceback 及最终汇总，故原始异常原因无法确认。本次保留原日志，使用受限线程串行复测。"
   ],
   "solutions": [
+    "Item101 CI 使用固定版本 Release ci-e5-job-runner-v1 的 e5_job_runner-windows-x64.exe。下载暂存于项目 TEMP，固定 SHA-256 核验成功后才移入适配器 build；下载、核验或移入失败立即终止。产物以精确基线 1ae444e3e786d2c0d49d73a4f1eede8a50c11d47 的公开构建器与 C++ 源文件重建，逐字节等于本机已知固定产物。启动器生产 pin、测试断言和后续门禁均保留。",
     "Item101 在 Stage feedback 的适配器步骤中，于锁定依赖安装后、npm test 前调用已有 npm.cmd --prefix adapters/jlceda run build:e5-job-runner，并检查退出码。保留所有适配器测试和后续验证。",
     "Item101 为 E5 测试移除 18 处固定临时目录参数，通过 scripts/project-env.ps1 既有 TMP/TEMP 配置使用各 checkout 下的隔离临时目录。在现有 Stage feedback 的 Behavioral tests 步骤设置 PYTHONIOENCODING=utf-8，统一该步骤及子进程输出编码。保留全部断言、测试命令和失败门禁，绑定 CLI 与 EPRU 计时代码保持原样。",
     "2026-12-31历史审计未修改生产源码，保留现有基线与候选测量，避免将受干扰的离线结果写成收益。",
@@ -36,6 +37,7 @@
     "Item101 独立审查后用精确 Git 基线归档与候选各执行八个 unittest 方法，IPC 方法内含两个原始非有限数子用例，使用实盘 ZIP 和正式 CLI 子进程。两边均通过 missing loose blob、replace refs、确定性清单、submodule gitlink、外部 Git 环境隔离、错误子目录/提交及 IPC 两个子用例；symlink 因账户权限两边均跳过。七项 Git 用例均不进入变更生产路径，IPC 受测入口不使用 observation 缓存。现无复现的候选回归，本轮未再修改候选三文件。"
   ],
   "validation": [
+    "Item101 在独立 D 盘目录执行 workflow 原样暂存块，用本地替身响应固定 URL。匹配资产成功暂存并通过 fc /b，单字节篡改在暂存前抛出 SHA-256 错误。现有 owned-e5-job-launcher 测试 9 项通过、无跳过。独立复核 ctx_258947e4238c（回执 msg_b8d0096fad49）确认三文件候选、公开源码 blob、工具版本和固定产物一致。发布后核对 tag 指向精确基线，Release 506623722 的唯一资产 984503411 从实际公开 URL 无认证下载，309248 字节、SHA-256 5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f，fc /b 逐字节相同。精确 HEAD 的 Windows CI 回执见 PR #1。本轮实际使用 diagnosing-bugs、delivery-gate。",
     "Item101 第二次增量独立复核回执 msg_29306be99d26 核对 7f43e675 至 79a17671 的三文件差异并确认无新增代码阻塞。构建顺序、退出码、断言与门禁保留，两份计时生产源码 blob 不变。本机构建退出 0、启动器 9 项无跳过；667 项为结构报告检查，干净 Windows CI 仍需核验。",
     "Item101 本机用既有入口成功编译 E5 runner，随后 node --test --test-concurrency=1 adapters/jlceda/test/owned-e5-job-launcher.test.mjs 通过 9 项、无跳过。完整 Windows CI 与该增量独立复核另行在 PR #1 核验。",
     "Item101 增量独立复核 ctx_16ac5768b96a（回执 msg_868282989811）以只读方式核对 74727932 到 99753c27 的四文件差异、首次 CI 失败日志、精确基线 blob、本地 19 项 E5 结果和 CP1252/UTF-8 对照。确认 18 处临时目录替换保留隔离和断言，两份优化生产源码 blob 未变，增量复核无阻塞。干净 CI 作为独立门禁。",
@@ -82,6 +84,8 @@
     "Item101 构建包装器首跑在 Windows PowerShell 5.1 调用生成的 cmd 文件时失败，依赖尚未生成的核心 CLI 和五项链路也随之失败。复测直接调用同一生成的批处理，其中包含 CMake configure、build 和 CTest。适配器首跑六项因 spawnSync pwsh ENOENT 失败，复测在子进程 PATH 前置本机现有 PowerShell 7.4.22。第二轮有三项链路因验证驱动指定的路径不在脚本允许的目录内退出，第三轮改用各脚本要求的 .runtime 子树并使用 Item101 唯一子目录。原始失败与复测回执均保留，未修改构建或测试脚本。"
   ],
   "remaining_limits": [
+    "Item101 PR #1 的 run 53156591238 / job 164607470385（HEAD 5e3c5f213ebd799d8a517e26f4f8336a80a6cf27）通过 C++ 和 Behavioral 门禁。Windows 镜像 windows-2025-vs2026 上 E5 runner 构建成功，产物 SHA-256 为 cb79d26a977671398d76feac94203b65ad2d1f92abfbb96292d88ce716178d6e，与启动器固定值 5862ea16f4d3940dcf5bfa050a0f5665e37502cf3f3fda52c4fc5be16b0d753f 不同。适配器 2062 项中通过 2052、失败 6、跳过 4；六项均在固定身份比较处拒绝，篡改 runner 负例通过。报告门禁未运行。",
+    "Item101 精确 base 1ae444e3e786d2c0d49d73a4f1eede8a50c11d47 与上述 HEAD 的 runner 构建器、C++ 源码、启动器和测试 blob 一致。CI 镜像的 C++ 构建识别 MSVC 19.52.37032.0，本机使用 MSVC 19.51.36260.0、link 14.51.36260.0、SDK 10.0.26100.0，在独立 D 盘目录以现有构建器重建，退出 0 且产物等于原固定 SHA-256。CI 尚需可用的固定工具链或经授权、核验同一固定 SHA-256 的构建产物。生产身份校验与测试断言保留。",
     "离线计时不能证明宿主功能、工程验收、来源权威或设计范围覆盖。",
     "宿主五项生命周期未执行，0.26.0启用未证实，limengpc未验证。N2/N3保持blocked candidate-null emitted-only。",
     "This publication repair does not assess the separate host work or establish independent same-revision authority, complete source coverage, or physical pin-to-pad evidence. N1 admission remains blocked.",
