@@ -296,7 +296,7 @@ export function compileLibraryDependencyObservation(
     throw new Error('Unsupported dependency observation input schema version or kind.');
   }
   assertDataRecord(input.source_snapshot, ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']);
-  assertDataRecord(input.source_locator, ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path', 'atom_id', 'line']);
+  assertDataRecord(input.source_locator, ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path', 'atom_id', 'line', 'page']);
   assertDataRecord(input.owner, ['id', 'kind']);
   assertDataRecord(input.coverage, [
     'inventory_id', 'target_namespace_id', 'target_snapshot_id', 'target_revision',

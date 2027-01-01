@@ -1928,3 +1928,17 @@ test('source locator rejects a non-enumerable line', () => {
   delete input.source_locator.line;
   assert.equal(Object.hasOwn(compileLibraryDependencyObservation(input).source_locator, 'line'), false);
 });
+
+test('source locator rejects a non-enumerable page', () => {
+  const input = base();
+  input.source_locator.page = 2;
+  const expected = compileLibraryDependencyObservation(input);
+  assert.equal(expected.source_locator.page, 2);
+  Object.defineProperty(input.source_locator, 'page', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  Object.defineProperty(input.source_locator, 'page', {enumerable: true});
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+  delete input.source_locator.page;
+  assert.equal(Object.hasOwn(compileLibraryDependencyObservation(input).source_locator, 'page'), false);
+});

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM79-SOURCE-LOCATOR-PAGE-ENUMERABILITY",
+  "title": "Item79 来源定位页码的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 公共编译入口中可选的 source_locator.page。",
+  "work_completed": [
+    "核对 M4.1 N4 规划和 Item44–78 节点范围，确认页码合同区别于 Item77 的 atom_id 和 Item78 的 line。"
+  ],
+  "problems": [
+    "旧入口接受不可枚举的页码属性，输出静默丢失页码。"
+  ],
+  "solutions": [
+    "将 page 纳入既有来源定位预检，并通过公共入口验证正常页码和省略语义。"
+  ],
+  "validation": [
+    "修复前新增回归因缺少预期异常而失败。修复后 TypeScript 构建和四个定向 Node 套件共 244 项测试通过。"
+  ],
+  "remaining_limits": [
+    "证据来自合成离线输入。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "本轮未访问真实 EDA 宿主、目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。",
+    "repo-scan 技能提供外部安装入口，本轮使用 Git 和 rg 完成本地仓库扫描。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及模块依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核合同并补齐真实来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs"
+  ]
+}
