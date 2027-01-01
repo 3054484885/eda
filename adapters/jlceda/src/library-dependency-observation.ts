@@ -168,7 +168,7 @@ const assertCandidateData = (value: unknown, visited = new Set<object>()): void 
         (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || !descriptor.enumerable)) {
       rejectNonJsonSerializable();
     }
-    if (typeof key === 'symbol') rejectNonJsonSerializable();
+    if (typeof key === 'symbol' || key === 'toJSON') rejectNonJsonSerializable();
     assertCandidateData(descriptor.value, visited);
   }
 };

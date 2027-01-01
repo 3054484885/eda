@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM75-CANDIDATE-RECORD-OWN-TOJSON",
+  "title": "Item75 候选记录的自有 toJSON 属性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共入口的 target_candidates 预检。",
+  "work_completed": [
+    "核对 M4.1 规划及 Item44–74 报告。Item72–73 检查根输入的自有及继承 toJSON，Item74 检查候选自有 Symbol 键。本轮覆盖候选记录的自有 toJSON。"
+  ],
+  "problems": [
+    "公共入口接受带不可枚举自有 toJSON 方法的合成候选记录。"
+  ],
+  "solutions": [
+    "候选数据预检按自有键拒绝 toJSON，沿用 JSON 可序列化输入错误。公共测试覆盖方法、普通值和 getter，并验证零调用及普通候选输出。"
+  ],
+  "validation": [
+    "新增定向测试在修复前因缺少预期异常而失败。修复后 TypeScript 构建及四个定向 Node 套件共 240 项测试通过。"
+  ],
+  "remaining_limits": [
+    "本轮证据来自合成输入。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "本轮未访问真实 EDA 宿主、真实目标工程或 limengpc。可启动宿主的 Python 全量测试未运行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及模块依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核该节点并补齐来源及修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM74-CANDIDATE-RECORD-SYMBOL-KEYS.json"
+  ]
+}

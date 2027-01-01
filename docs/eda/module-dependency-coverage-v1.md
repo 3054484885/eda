@@ -140,3 +140,5 @@ The root input must not define an own toJSON property. The compiler rejects it b
 The root input must not inherit a toJSON property. The compiler checks prototype descriptors without reading or invoking the property.
 
 Records traversed under target_candidates must not contain own Symbol keys, regardless of enumerability.
+
+Records traversed under target_candidates must not define an own toJSON property. The compiler rejects it without reading or invoking it.

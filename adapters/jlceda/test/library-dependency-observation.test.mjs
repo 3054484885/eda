@@ -1868,3 +1868,22 @@ test('candidate records reject own Symbol keys regardless of enumerability', () 
   }
   assert.deepEqual(compileLibraryDependencyObservation(input), expected);
 });
+
+test('candidate records reject own toJSON without invoking it', () => {
+  const row = candidate();
+  const input = base({target_candidates: [row], coverage: completeCoverage()});
+  const expected = compileLibraryDependencyObservation(input);
+  let calls = 0;
+  for (const descriptor of [
+    {value() { calls++; return {}; }},
+    {value: 'synthetic', enumerable: true},
+    {get() { calls++; return undefined; }},
+  ]) {
+    Object.defineProperty(row, 'toJSON', {...descriptor, configurable: true});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    delete row.toJSON;
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+});
