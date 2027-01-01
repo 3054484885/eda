@@ -142,3 +142,5 @@ The root input must not inherit a toJSON property. The compiler checks prototype
 Records traversed under target_candidates must not contain own Symbol keys, regardless of enumerability.
 
 Records traversed under target_candidates must not define an own toJSON property. The compiler rejects it without reading or invoking it.
+
+Arrays traversed under target_candidates may only carry length and enumerable own element keys within the array length. Numeric-looking named keys outside that range are rejected.

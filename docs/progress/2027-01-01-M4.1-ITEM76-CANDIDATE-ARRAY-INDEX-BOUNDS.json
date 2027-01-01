@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM76-CANDIDATE-ARRAY-INDEX-BOUNDS",
+  "title": "Item76 候选数组索引范围",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 公共编译入口中 target_candidates 遍历所及数组的索引范围。",
+  "work_completed": [
+    "对照 M4.1 规划及 Item44–75 报告。Item58 检查身份数组字符串键，Item74–75 检查候选 Symbol 和 toJSON，本轮检查候选数组中超出长度的数字字符串键。"
+  ],
+  "problems": [
+    "旧检查接受 4294967295 等符合十进制格式却不对应数组元素的命名属性。"
+  ],
+  "solutions": [
+    "候选数组预检在既有格式检查中增加长度上界。公共入口回归覆盖两个超范围键及正常数组输出。"
+  ],
+  "validation": [
+    "修复前回归因缺少预期异常而失败。修复后 TypeScript 构建通过，四个定向 Node 套件共 241 项通过。"
+  ],
+  "remaining_limits": [
+    "本轮使用离线合成输入。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "未访问真实 EDA 宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。",
+    "安装型 repo-scan 技能仅提供外部安装入口，本轮使用 Git 与 rg 扫描仓库。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及模块依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核合同并补齐来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM75-CANDIDATE-RECORD-OWN-TOJSON.json"
+  ]
+}

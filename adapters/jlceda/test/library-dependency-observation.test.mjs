@@ -1887,3 +1887,17 @@ test('candidate records reject own toJSON without invoking it', () => {
   assert.equal(calls, 0);
   assert.deepEqual(compileLibraryDependencyObservation(input), expected);
 });
+
+test('candidate array rejects numeric-looking keys outside the array length', () => {
+  const candidates = [candidate()];
+  const input = base({target_candidates: candidates, coverage: completeCoverage()});
+  const expected = compileLibraryDependencyObservation(input);
+  for (const key of ['4294967295', '9007199254740993']) {
+    Object.defineProperty(candidates, key, {value: 'synthetic', enumerable: true, configurable: true});
+    assert.equal(candidates.length, 1);
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    delete candidates[key];
+  }
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+});
