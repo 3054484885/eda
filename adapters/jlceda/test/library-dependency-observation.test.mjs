@@ -1766,3 +1766,11 @@ test('dependency relation must be enumerable', () => {
   assert.throws(() => compileLibraryDependencyObservation(input),
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
+
+test('source snapshot container must be enumerable', () => {
+  const input = base();
+  assert.deepEqual(compileLibraryDependencyObservation(input).source_snapshot, input.source_snapshot);
+  Object.defineProperty(input, 'source_snapshot', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});

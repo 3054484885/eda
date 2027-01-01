@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM66-SOURCE-SNAPSHOT-ENUMERABILITY",
+  "title": "Item66｜顶层源快照容器的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共入口的顶层 source_snapshot 属性。",
+  "work_completed": [
+    "核对 M4.1 N4 规划与 Item44–65 报告。Item54 覆盖源快照记录原型，本轮覆盖顶层承载属性的可枚举性。"
+  ],
+  "problems": [
+    "不可枚举的自有 source_snapshot 仍参与观察身份，经过 JSON 传递时会丢失。"
+  ],
+  "solutions": [
+    "在既有描述符预检中拒绝不可枚举的 source_snapshot。公共入口回归验证普通可枚举容器。"
+  ],
+  "validation": [
+    "修复前新增公共入口测试缺少预期异常。修复后 TypeScript 构建和 231 项定向 Node 测试通过。",
+    "执行报告渲染、stage_feedback check 和 Git 空白检查。"
+  ],
+  "remaining_limits": [
+    "本轮仅使用离线合成证据。真实宿主验证、官方权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "未访问真实宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划与依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核本节点，补齐 N1–N3 来源和修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM65-RELATION-ENUMERABILITY.json"
+  ]
+}

@@ -122,3 +122,5 @@ When supplied, reference_mode must be an own enumerable data property. Omission 
 The top-level dependency_kind must be an own enumerable data property.
 
 The top-level relation must be an own enumerable data property.
+
+The top-level source_snapshot must be an own enumerable data property.
