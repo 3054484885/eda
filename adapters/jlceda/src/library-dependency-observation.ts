@@ -132,7 +132,9 @@ const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting'
   visited.set(value, 'visiting');
   if (Array.isArray(value)) {
     if (Object.getPrototypeOf(value) !== Array.prototype) rejectNonJsonSerializable();
-    if (Object.keys(value).length !== value.length) rejectNonJsonSerializable();
+    if (Object.keys(value).length !== value.length || Object.getOwnPropertySymbols(value).length > 0) {
+      rejectNonJsonSerializable();
+    }
     for (let index = 0; index < value.length; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');

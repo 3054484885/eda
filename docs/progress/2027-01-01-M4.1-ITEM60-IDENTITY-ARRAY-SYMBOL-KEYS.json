@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM60-IDENTITY-ARRAY-SYMBOL-KEYS",
+  "title": "Item60｜身份数组的自有 Symbol 键",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共入口合同。沿用 Item57 槽位、Item58 字符串键和 Item59 原型门禁，检查身份数组的自有 Symbol 键。",
+  "work_completed": [
+    "核对 M4.1 规划和 Item44–59 的节点，更新公共入口回归测试、身份数据预检和 v1 合同。"
+  ],
+  "problems": [
+    "原实现静默忽略身份数组的自有 Symbol 键，公开编译入口未抛出预期错误。"
+  ],
+  "solutions": [
+    "对预检遍历到的身份数组检查自有 Symbol 键并使用既有 JSON 可序列化错误拒绝。回归测试验证普通数组兼容以及 Symbol getter 未执行。"
+  ],
+  "validation": [
+    "先复现缺少预期异常，再运行 TypeScript 构建及四个定向 Node 测试文件，共 225 项通过。",
+    "执行报告 render、stage_feedback check 和 Git 空白检查。"
+  ],
+  "remaining_limits": [
+    "本轮证据来自合成输入。真实 EDA 宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "未访问真实目标工程或 limengpc。可能启动宿主的 Python 全量套件未执行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划与依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核本节点，继续获取 N1–N3 真实来源和修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM59-IDENTITY-ARRAY-PROTOTYPE.json"
+  ]
+}

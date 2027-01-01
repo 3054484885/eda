@@ -1704,3 +1704,15 @@ test('plain inventory coverage preserves conservative states and observation ide
     assert.deepEqual(input, before);
   }
 });
+
+test('raw reference identity rejects own symbol keys on arrays', () => {
+  const reference = ['sym-1'];
+  const input = base({raw_reference: {reference}});
+  assert.deepEqual(compileLibraryDependencyObservation(input).raw_reference, input.raw_reference);
+
+  let reads = 0;
+  Object.defineProperty(reference, Symbol('metadata'), {get() { reads++; return 'metadata'; }});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(reads, 0);
+});
