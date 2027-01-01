@@ -1836,3 +1836,21 @@ test('root input rejects an own toJSON property without invoking it', () => {
   }
   assert.deepEqual(compileLibraryDependencyObservation(input), expected);
 });
+
+test('root input rejects inherited toJSON without invoking it', () => {
+  const input = base();
+  const expected = compileLibraryDependencyObservation(input);
+  let calls = 0;
+  const prototype = {};
+  Object.setPrototypeOf(input, Object.create(prototype));
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+  for (const descriptor of [
+    {value() { calls++; return {}; }},
+    {get() { calls++; return undefined; }},
+  ]) {
+    Object.defineProperty(prototype, 'toJSON', {...descriptor, configurable: true});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    assert.equal(calls, 0);
+  }
+});

@@ -136,3 +136,5 @@ The top-level coverage must be an own enumerable data property.
 The top-level input must not contain own Symbol keys, regardless of enumerability.
 
 The root input must not define an own toJSON property. The compiler rejects it before reading or invoking it.
+
+The root input must not inherit a toJSON property. The compiler checks prototype descriptors without reading or invoking the property.
