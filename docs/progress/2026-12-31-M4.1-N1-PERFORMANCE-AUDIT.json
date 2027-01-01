@@ -25,7 +25,7 @@
     "Item101 初次 Python discovery 在 OpenBLAS 内存分配失败后终止，输出 437 行 ok、4 FAIL、5 ERROR，缺少这些失败的 traceback 及最终汇总，故原始异常原因无法确认。本次保留原日志，使用受限线程串行复测。"
   ],
   "solutions": [
-    "Item101 为 E5 测试移除 18 处固定临时目录参数，通过 scripts/project-env.ps1 既有 TMP/TEMP 配置使用各 checkout 下的隔离临时目录。保留全部断言，EPRU 计时代码保持原样。",
+    "Item101 为 E5 测试移除 18 处固定临时目录参数，通过 scripts/project-env.ps1 既有 TMP/TEMP 配置使用各 checkout 下的隔离临时目录。在现有 Stage feedback 的 Behavioral tests 步骤设置 PYTHONIOENCODING=utf-8，统一该步骤及子进程输出编码。保留全部断言、测试命令和失败门禁，绑定 CLI 与 EPRU 计时代码保持原样。",
     "2026-12-31历史审计未修改生产源码，保留现有基线与候选测量，避免将受干扰的离线结果写成收益。",
     "将性能结果作为N1离线审计归档，保持N2/N3 blocked、candidate-null、emitted-only。",
     "Corrected two published reports that linked local-only references as repository files. Local background still provides context. Published links point to the tracked architecture and native CLI diagnostic reports.",
