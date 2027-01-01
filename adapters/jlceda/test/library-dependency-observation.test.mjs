@@ -1716,3 +1716,17 @@ test('raw reference identity rejects own symbol keys on arrays', () => {
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
   assert.equal(reads, 0);
 });
+
+test('raw reference identity rejects own symbol keys on plain records', () => {
+  for (const prototype of [Object.prototype, null]) {
+    const reference = Object.assign(Object.create(prototype), {id: 'sym-1'});
+    const input = base({raw_reference: {reference}});
+    assert.deepEqual(compileLibraryDependencyObservation(input).raw_reference, {reference: {id: 'sym-1'}});
+
+    let reads = 0;
+    Object.defineProperty(reference, Symbol('metadata'), {get() { reads++; return 'metadata'; }});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    assert.equal(reads, 0);
+  }
+});
