@@ -2075,3 +2075,43 @@ for (const nullPrototype of [false, true]) {
     assert.equal(sourceLocator.page, 7);
   });
 }
+
+for (const nullPrototype of [false, true]) {
+  test(`source locator preserves null page separately from omission and zero: null prototype=${nullPrototype}`, () => {
+    const prototype = nullPrototype ? null : Object.prototype;
+    const sourceLocator = Object.assign(Object.create(prototype), locator, {page: null});
+    const input = base({source_locator: sourceLocator});
+    const before = Object.getOwnPropertyDescriptors(sourceLocator);
+    const explicitNull = compileLibraryDependencyObservation(input);
+    const omittedLocator = Object.assign(Object.create(prototype), sourceLocator);
+    delete omittedLocator.page;
+    const omitted = compileLibraryDependencyObservation(base({source_locator: omittedLocator}));
+    const zero = compileLibraryDependencyObservation(base({source_locator: {...sourceLocator, page: 0}}));
+
+    assert.equal(Object.hasOwn(explicitNull.source_locator, 'page'), true);
+    assert.equal(explicitNull.source_locator.page, null);
+    assert.equal(Object.hasOwn(omitted.source_locator, 'page'), false);
+    assert.equal(zero.source_locator.page, 0);
+    assert.equal(new Set([explicitNull.observation_id, omitted.observation_id, zero.observation_id]).size, 3);
+    assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), explicitNull);
+    assert.deepEqual(
+      compileLibraryDependencyObservation(base({source_locator: JSON.parse(JSON.stringify(omittedLocator))})),
+      omitted,
+    );
+    assert.deepEqual(compileLibraryDependencyObservation(input), explicitNull);
+    assert.deepEqual(Object.getOwnPropertyDescriptors(sourceLocator), before);
+    assert.equal(Object.getPrototypeOf(sourceLocator), prototype);
+    assert.equal(Object.hasOwn(omittedLocator, 'page'), false);
+    for (const result of [explicitNull, omitted, zero]) {
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+    }
+    sourceLocator.page = 7;
+    assert.equal(explicitNull.source_locator.page, null);
+    explicitNull.source_locator.page = 9;
+    assert.equal(sourceLocator.page, 7);
+  });
+}
