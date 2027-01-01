@@ -114,3 +114,5 @@ JavaScript 内存输入中，`coverage` 容器、其普通记录对象上的可�
 Identity arrays must also reject own symbol keys, which cannot be represented as JSON array slots.
 
 Identity preflight rejects own symbol keys on plain records, including null-prototype records, because JSON cannot represent them.
+
+When supplied, raw_reference must be an own enumerable data property. Omission continues to mean a missing reference.

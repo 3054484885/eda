@@ -1730,3 +1730,13 @@ test('raw reference identity rejects own symbol keys on plain records', () => {
     assert.equal(reads, 0);
   }
 });
+
+test('raw reference must be enumerable when present', () => {
+  const input = base({raw_reference: 'sym-1'});
+  assert.equal(compileLibraryDependencyObservation(input).observation_state, 'observed');
+  Object.defineProperty(input, 'raw_reference', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  delete input.raw_reference;
+  assert.equal(compileLibraryDependencyObservation(input).observation_state, 'missing-reference');
+});
