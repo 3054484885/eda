@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM68-SOURCE-LOCATOR-ENUMERABILITY",
+  "title": "Item68 顶层来源定位属性的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共编译入口的顶层 source_locator 属性。",
+  "work_completed": [
+    "核对 M4.1 规划与 Item44–67 记录。Item55 覆盖来源定位记录原型，Item68 检查顶层承载属性。"
+  ],
+  "problems": [
+    "不可枚举的自有 source_locator 仍可进入观察结果，但 JSON 序列化会省略该输入属性。"
+  ],
+  "solutions": [
+    "在既有描述符预检中拒绝不可枚举的 source_locator，并通过公共入口测试确认普通可枚举属性仍可使用。"
+  ],
+  "validation": [
+    "修复前回归复现 Missing expected exception。修复后 TypeScript 构建和 233 项定向 Node 测试通过。"
+  ],
+  "remaining_limits": [
+    "证据来自离线合成输入。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "本轮未访问真实宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划与依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核该合同节点，补齐真实来源及修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM67-OWNER-ENUMERABILITY.json"
+  ]
+}

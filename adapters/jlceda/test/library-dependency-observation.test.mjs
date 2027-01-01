@@ -1782,3 +1782,11 @@ test('owner container must be enumerable', () => {
   assert.throws(() => compileLibraryDependencyObservation(input),
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
+
+test('source locator container must be enumerable', () => {
+  const input = base();
+  assert.deepEqual(compileLibraryDependencyObservation(input).source_locator, input.source_locator);
+  Object.defineProperty(input, 'source_locator', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});
