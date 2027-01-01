@@ -10,45 +10,36 @@
 
 - Recorded the official JLC factory-visit page dated 2026-12-09 as evidence for a CLI system, AI/Agent invocation, API ordering, and stated complexity boundaries.
 - Recorded the Xinhua Economic Information report dated 2026-12-28 as evidence for CLI, extension APIs, MCP, structured results, and a review loop covering netlists, object counts, and rendered screenshots.
-- Recorded the supplied WeChat URL and its current fetch failure as an unavailable source observation rather than an inferred claim.
-- Added task-supplied WeChat metadata for capture date 2026-12-31 and the reported V2/MCP/HTTP workflow, browser systemApi=false, and port range, pending direct retrieval.
+- Item102 补录 Item100 评论 e767、e769。协调器于 2027-01-01 通过 Orca 浏览器读取立创开源硬件平台文章《7000+人用过的AI插件，突然「破坏性更新」了！》，页面发布时间为 2026-12-22 17:09。
+- 协调器于 2027-01-01 观察 https://pro.lceda.cn/editor 返回 HTTP 200，页面标题为嘉立创EDA专业版V4.1.148，已登录首页显示 M4.1-RA6E2-A1-TEST 入口。观察范围仅为首页。
 
 ## 遇到的问题
 
-- The supplied WeChat URL https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q was not reachable during the current fetch attempt, so its contents are not treated as verified.
-- Official media descriptions do not establish this machine's host identity, local installation version, authenticated session, project binding, or successful native execution.
-- No source in this record independently proves complete M4.1 engineering acceptance or repository-wide coverage.
-- The WeChat page remained unreachable on 2026-12-31, so title, publication date, workflow fields, and port range are not independently re-read from the page.
+- 2026-12-31 本记录抓取文章失败。2027-01-01 依据协调器的全文读取补录，保留两次记录的来源与日期。
+- N1/A1 仍有 16 项来源阻塞。Item100 仍需真实 RA6E2 工程及两个保存节点的证据。
 
 ## 解决方式与结果
 
-- Use the two reachable official sources as provenance for capability descriptions only, with URL and publication date retained in the evidence text.
-- Keep host, local runtime, authentication, project, revision, and native readback claims outside the set of facts attributed to media sources.
-- Persist the unavailable WeChat fetch as a bounded negative observation so later work can retry without upgrading absence to evidence.
-- Keep the WeChat workflow fields marked unverified and scoped to a published workflow pattern, without treating them as proof of this repository host, browser, runtime, authentication, or native acceptance.
+- 保留官方及媒体材料的能力描述，并将文章陈述和协调器首页观察分别归因。
+- 宿主身份、工程绑定、独立修订权威和新鲜回读仍需项目现场证据。
 
 ## 验证记录
 
-- JSON conforms to the adjacent progress schema and the generated Markdown is rendered from that JSON.
-- Reachable source facts are limited to the supplied official JLC page and Xinhua Economic Information report, with dates stated as 2026-12-09 and 2026-12-28.
-- The WeChat URL fetch failure and the host/local acceptance boundary are explicitly recorded.
-- Temporary copies of .agents/team.json and docs/eda/development-readiness-20261208.md were present for stage_feedback checking and are excluded from the commit.
-- Capture date 2026-12-31, original URL, supplied workflow fields, applicability boundary, and unverified status are present in the rendered record.
+- 沿用相邻 JSON 及既有 stage_feedback render/check。
+- 仅采用协调器转交的 Item100 浏览器观察，本项未重复操作浏览器。
 
 ## 未覆盖范围与限制
 
-- No local host, native application, authenticated account, project, revision, or browser state is proven by this record.
-- No CLI/API/MCP call was executed as part of this documentation-only change.
-- The unavailable WeChat page remains unverified until a later successful retrieval or user-supplied capture is recorded.
-- This record does not substitute for independent revision authority, fresh readback, engineering signoff, or full M4.1 acceptance.
-- The historical development-readiness note is local background and was excluded from publication. The linked language-stack document records the architecture decision.
+- 未验证 Gateway V2 安装、外部交互设置、MCP/HTTP 调用、端口占用、连接状态、认证、浏览器 API 返回值及导出文件的实际内容。
+- 首页观察未覆盖工程打开、板页绑定、保存、重开、导出或新鲜回读，也未提供两个保存节点。
+- N1/A1 的 16 项来源阻塞继续保留，工程验收仍需实际证据。
 
 ## 论文依据及方法边界
 
 - Official JLC factory-visit page: https://www.jlc.com/portal/factoryVisitDetails/65544, publication date 2026-12-09. It describes the CLI system, AI/Agent invocation, API ordering, and complexity boundaries.
 - Xinhua Economic Information: https://www.jjckb.cn/20261228/46f268b9f00b444885f41781a4a59232/c.html, publication date 2026-12-28. It describes CLI, extension APIs, MCP, structured results, and review of netlists, object counts, and rendered screenshots.
-- Supplied WeChat URL: https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q. Current fetch attempt was unreachable, so no content claim is derived from it.
-- WeChat metadata supplied for this record: capture date 2026-12-31; reported V2/MCP/HTTP, browser systemApi=false, and port-range fields remain unverified because direct fetch failed.
+- 立创开源硬件平台，2026-12-22 17:09 发布，协调器于 2027-01-01 读取。文章称 Run API Gateway V2 经 MCP/HTTP 及 easyeda-gateway 支持专业版桌面端和浏览器版，与 V1 脚本及 Skill 不兼容。eext 通过扩展管理导入并开启外部交互。浏览器 systemApi=false，不支持的接口返回 API_UNAVAILABLE_IN_BROWSER，导出的 base64 由 Agent 写盘。 <https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q>
+- 同篇文章称 MCP 使用 49800–49809，旧 WebSocket 使用 49620–49629。打开状态面板连接，关闭断开，最小化保持连接。BOM 和坐标导出为带 BOM 的 UTF-16 LE TSV。仅监听 127.0.0.1，使用 Bearer 认证。 <https://mp.weixin.qq.com/s/UudLqAQkZVPnwnU0jYSi9Q>
 
 ## 架构关联
 
@@ -63,6 +54,4 @@
 
 ## 下一目标
 
-- If needed, independently capture the cited pages again and record retrieval metadata without changing this source-boundary statement.
-- Pair source claims with task-owned native evidence before making any M4.1 acceptance statement.
-- Preserve this record alongside the strict-identity progress trail and review it when publication evidence is assembled.
+- 为 Item100 获取真实 RA6E2 工程及两个保存节点，并按 N1/A1 来源闭合要求采集证据。
