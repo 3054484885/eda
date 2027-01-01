@@ -1957,3 +1957,18 @@ test('source locator rejects non-enumerable coordinates', () => {
   delete input.source_locator.coordinates;
   assert.deepEqual(compileLibraryDependencyObservation(input), omitted);
 });
+
+test('target namespace rejects a non-enumerable identity scope', () => {
+  const input = base();
+  const omitted = compileLibraryDependencyObservation(input);
+  input.target_namespace.identity_scope = 'target-library';
+  const expected = compileLibraryDependencyObservation(input);
+  assert.equal(expected.target_namespace.identity_scope, 'target-library');
+  Object.defineProperty(input.target_namespace, 'identity_scope', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  Object.defineProperty(input.target_namespace, 'identity_scope', {enumerable: true});
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+  delete input.target_namespace.identity_scope;
+  assert.deepEqual(compileLibraryDependencyObservation(input), omitted);
+});
