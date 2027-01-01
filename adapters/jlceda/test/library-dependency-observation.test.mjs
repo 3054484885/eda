@@ -1266,6 +1266,58 @@ test('preserves same-reference candidates from other namespaces without resolvin
   assert.deepEqual(result.resolution.candidates, [outside], 'out-of-namespace candidate remains inspectable');
   assert.equal(result.resolution.evidence[0].evidence_id, 'evidence-1');
 });
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`foreign namespace candidates retain evidence without changing local decisions: ${reference_mode}`, () => {
+    const ids = [];
+    for (const complete of [false, true]) {
+      for (const [label, defect, reboundState] of [
+        ['stale', {revision: 'foreign-revision'}, 'conflict'],
+        ['unbound', {revision: null}, 'unknown'],
+        ['wrong-kind', {dependency_kind: 'FOOTPRINT',
+          target_identity: {id: 'sym-1', kind: 'FOOTPRINT'},
+          target_locator: {document_id: 'sym-1', document_type: 'FOOTPRINT'}}, 'conflict'],
+      ]) {
+        const current = candidate({evidence: [{evidence_id: 'current'}]});
+        const outside = candidate({...defect, namespace_id: 'other-library',
+          evidence: [{evidence_id: `foreign-${label}`}]});
+        for (const [rows, evidenceIds, hasCurrent] of [
+          [[outside], [`foreign-${label}`], false],
+          [[outside, current], [`foreign-${label}`, 'current'], true],
+          [[current, outside], ['current', `foreign-${label}`], true],
+        ]) {
+          const foreignState = !complete ? 'unknown' : hasCurrent ? 'resolved'
+            : reference_mode === 'target_id' ? 'absent' : 'unknown';
+          const reboundRows = rows.map(row => row === outside
+            ? {...row, namespace_id: targetNamespace.namespace_id} : row);
+          for (const [target_candidates, expectedState] of [
+            [rows, foreignState], [reboundRows, reboundState],
+          ]) {
+            const input = base({reference_mode,
+              raw_reference: reference_mode === 'target_id' ? 'sym-1' : 'sym-source-1',
+              coverage: complete ? completeCoverage() : base().coverage, target_candidates});
+            const before = structuredClone(input);
+            const result = compileLibraryDependencyObservation(input);
+            assert.equal(result.resolution.state, expectedState, label);
+            assert.deepEqual(result.resolution.target, expectedState === 'resolved' ? current : null);
+            assert.equal(result.coverage.absent_authorized, expectedState === 'absent');
+            assert.deepEqual(result.resolution.candidates, target_candidates);
+            assert.deepEqual(result.resolution.evidence.map(row => row.evidence_id), evidenceIds);
+            assert.equal(result.verification.state, 'candidate-unreviewed');
+            assert.equal(result.verification.equivalence, 'not-verified');
+            assert.equal(result.verification.engineering_verified, false);
+            assert.deepEqual(compileLibraryDependencyObservation(input), result);
+            assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), result);
+            assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
+            assert.deepEqual(input, before);
+            ids.push(result.observation_id);
+          }
+        }
+      }
+    }
+    assert.equal(new Set(ids).size, 1);
+  });
+}
+
 test('does not infer absent from an incomplete or unbound inventory', () => {
   const partial = compileLibraryDependencyObservation(base());
   assert.equal(partial.resolution.state, 'unknown');

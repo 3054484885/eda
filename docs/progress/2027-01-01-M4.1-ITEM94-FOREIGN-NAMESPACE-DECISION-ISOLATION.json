@@ -1,0 +1,77 @@
+{
+    "schema_version":  1,
+    "phase_id":  "M4.1-ITEM94-FOREIGN-NAMESPACE-DECISION-ISOLATION",
+    "title":  "Item94｜其他命名空间同引用候选的解析隔离与证据保留离线合同审计",
+    "date":  "2027-01-01",
+    "status":  "completed",
+    "scope":  "仅在 D:/eda agent/.runtime/m41-strict-identity-publication，基于 Item93 提交 115b1a8b356d06f0262b50334677fbabca0cf026，通过 compileLibraryDependencyObservation 公共导出和合成内存输入审计其他命名空间同引用候选对本地解析决策的隔离。仅新增必要公共测试及报告，不修改运行时、版本化合同或既有记录；本节点完成不代表 N4、M4.1 或迁移准入完成。",
+    "work_completed":  [
+                           "对照两份当前 M4.1 规划及 Item44–93 全部 50 份报告，解析其范围、工作、问题和方案并保存扫描，用 Git 文件清单、rg 和定向源码/公共测试排查重复。既有测试只检查单个外部候选；Item93 只检查同命名空间的候选顺序，不检查外部 stale/unbound/wrong-kind 与本地 current 混合时的决策隔离，因此选择 FOREIGN-NAMESPACE-DECISION-ISOLATION，先记录 selection-contract.txt 的选择依据、范围及验收条件。",
+                           "验收 A：两种 reference_mode 和 partial/完整成功 coverage 下，其他 namespace 内精确同引用的 stale revision、unbound revision、wrong-kind 候选不能改变本地决策。只有外部候选时，target_id 且完整覆盖为 absent，其余为 unknown；存在一个正常本地候选时，完整覆盖为 resolved，partial 为 unknown。该 absent 只是合成清单内部状态。",
+                           "验收 B：foreign-only、foreign-first、foreign-last 三种布局均保留候选和 evidence 输入顺序。仅将外部候选的 namespace_id 改为当前命名空间，stale/wrong-kind 对照必须 conflict，unbound 对照必须 unknown，以证明门禁会响应属于当前命名空间的矛盾或缺证，而不是忽略所有候选。",
+                           "验收 C：两模式 × 两 coverage × 三缺陷 × 三布局，共 36 组外部候选输入及 36 组命名空间重绑定对照，共 72 组输入、2 项新增测试。固定引用模式下 observation_id 保持不变，重复编译、JSON 输入输出往返、输入不变通过；所有输出保持 candidate-unreviewed、not-verified、engineering_verified=false。",
+                           "保留实现、测试、审查、门禁四类证据：实现依据是公开 TypeScript 接口、版本化合同与测试 diff；测试为 build/focused/regression/Python 原始日志；审查为选择扫描和同一执行者 review.log；门禁为 render/check/diff/publication 日志。本地原始证据不随 GitHub 自动公开。"
+                       ],
+    "problems":  [
+                     "单个外部候选对照无法锁定外部矛盾/缺证混入本地 current 时的隔离行为，未来逻辑若在 namespace 过滤前解释 revision/type，可能错误阻断本地解析或误报歧义。本轮首片与完整矩阵均通过，没有观察到运行时合同失败。",
+                     "工作树内 repo-scan、tdd、delivery-gate 主技能副本缺失，使用只读已安装主技能；repo-scan 主文件只是安装引导，未取得可运行外部扫描器；delivery-gate Claude Stop hook 未运行，不能将阅读主技能当作对应工具执行成功。"
+                 ],
+    "solutions":  [
+                      "沿任务已授权的公共导出接缝，先添加 target_id 切片并运行 1/1 通过，再加入 source_id_mapping 后最终定向 2/2 通过。属于首轮通过的合同审计，无失败复现、无运行时修复，不宣称红绿修复，不人为破坏正确实现制造红测。",
+                      "复用现有 module-dependency-coverage-v1 合同与公开 TypeScript 接口，不创建平行 schema。base/candidate/completeCoverage 仅构造合成输入；不导入私有实现 helper。用 Git/rg/50 份报告和定向审查替代外部扫描器，用明确项目构建、测试、报告及发布门禁替代 Claude Stop hook，不安装工具或改全局配置。"
+                  ],
+    "next_goals":  [
+                       "完成本节点发布和远端 SHA 对照后停止，由协调者派发后续节点；保留 M4.1 N1–N3、目标依赖闭包、fresh readback 与迁移准入的独立证据要求。"
+                   ],
+    "validation":  [
+                       "所有构建、测试及 Python 命令均在 no-profile PowerShell 中同进程先加载 scripts/project-env.ps1，设置 EASYEDA_NO_AUTOSTART=1；所有项目可控写入在 D:。配置标签 model=gpt-6.1-sol、effort=high，不等于宿主模型取证。",
+                       "构建命令：npm.cmd --prefix adapters/jlceda run build；退出码 0，实际执行 tsc -p tsconfig.json；准确命令、输出及退出码见 build.log。",
+                       "定向命令：node --test --test-concurrency=1 --test-name-pattern=\"foreign namespace candidates retain evidence\" adapters/jlceda/test/library-dependency-observation.test.mjs；首片 1/1、最终 2/2，均退出码 0；最终覆盖 72 组输入，失败/取消/跳过均为 0，见 focused-first.log、focused.log。",
+                       "四套离线 Node 命令：node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs adapters/jlceda/test/module-evidence-package.test.mjs；退出码 0，271/271 通过，失败/取消/跳过均为 0，见 regression.log；新增两项已包含，不重复相加。",
+                       "stage_feedback 测试：python -m unittest discover -s tests -p test_stage_feedback.py -v；退出码 0，18/18 通过，见 python-feedback-tests.log。本轮没有运行时行为变更，未执行可能访问真实宿主的全量 Python 测试。",
+                       "报告门禁：python scripts/stage_feedback.py render docs/progress/2027-01-01-M4.1-ITEM94-FOREIGN-NAMESPACE-DECISION-ISOLATION.json 退出码 0；python scripts/stage_feedback.py check 退出码 0，共 663 份报告；git diff --check 退出码 0，无空白错误，仅有 Git LF/CRLF 提示。初次结果见 render-first.log、stage-feedback-first-check.log、diff-first-check.log，终稿重跑见 render.log、stage-feedback-check.log、diff-check.log；staged diff check 和提交后基线检查及准确退出码见 staged-diff-check.log、publication.log。结构门禁不能证明叙述真实性。",
+                       "公开范围仅公共测试新增 52 行及本报告 JSON/工具生成 Markdown。提交推送现有 agent/m4.1-strict-identity-20261222 分支后，以 git ls-remote origin refs/heads/agent/m4.1-strict-identity-20261222 核对完整 HEAD；提交后 check --base 115b1a8b356d06f0262b50334677fbabca0cf026、最终 SHA 与清理状态见 publication.log 和协调者回执。远端引用相同不证明远端 CI 通过。"
+                   ],
+    "remaining_limits":  [
+                             "结论仅限实际运行的合成内存输入和公共导出入口的离线软件合同，不证明真实候选清单、真实库状态、来源新鲜度或 revision 权威。",
+                             "未访问真实 EDA 宿主、真实目标工程、真实目标库或 limengpc。真实宿主与工程、官方来源权威、独立 revision authority、工程验收、独立复核、远端 CI、M4.1 N1–N3 和迁移准入均各需对应证据，本节点不宣称完成。",
+                             "同一执行者 AI 自查不是独立复核、人工签核、盲测、AI 准确率或工业认证；首轮通过不等于红绿修复。报告结构门禁不证明叙述真实性，远端引用相同不证明远端 CI 通过。",
+                             "repo-scan 外部扫描器不可用，使用 Git/rg/定向审查；delivery-gate Claude Stop hook 未运行，使用显式项目门禁。C: 技能及记忆只读，没有写全局配置、记忆或缓存。",
+                             "原始日志在 D: 忽略目录 .runtime/evidence 中保留，不随 GitHub 发布；本地证据指针不表示公开可下载、独立复现或独立可信。保留必要证据、共享缓存和可复用构建输出，只清理本任务临时脚本与备份。"
+                         ],
+    "research_basis":  [
+                           "contract-first：读取并应用 D:/eda agent/.agents/skills/contract-first/SKILL.md，以现有版本化合同和公开 TypeScript 接口定义消费者可见隔离语义，先记录选择、范围和验收，再添加公共入口断言，不改合同形状。",
+                           "repo-scan：读取 C:/Users/30544/.agents/skills/repo-scan/SKILL.md，该文件是安装引导，工作树副本不存在，未取得可运行外部扫描器且不安装；以 Git 清单、rg、50 份报告与定向源码/公共测试审查替代。",
+                           "tdd：读取并应用 C:/Users/30544/.agents/skills/tdd/SKILL.md 及 tests.md、mocking.md；工作树副本不存在，使用只读已安装技能；通过已授权公共接缝逐片加入并运行合成输入测试，首轮通过准确记为审计，不声称红绿修复。",
+                           "delivery-gate：读取 C:/Users/30544/.agents/skills/delivery-gate/SKILL.md；工作树副本不存在，未运行 Claude Stop hook；用明确构建、定向/四套回归/Python 测试、render/check、两种 diff check、提交后基线及远端 SHA 核验替代。",
+                           "本项为 M4.1 N4 离线工程合同审计，不是论文复现、模型评测或来源权威认证；历史记忆仅用于治理与边界提示，当前节点及验证从工作树重新核验。"
+                       ],
+    "architecture_refs":  [
+                              "docs/architecture/m4.1-next-work-package-plan.md",
+                              "docs/architecture/m4.1-next-stage-execution-plan.md",
+                              "docs/eda/module-dependency-coverage-v1.md",
+                              "docs/development/governance.md"
+                          ],
+    "evidence_refs":  [
+                          "adapters/jlceda/src/library-dependency-observation.ts",
+                          "adapters/jlceda/test/library-dependency-observation.test.mjs",
+                          "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json",
+                          "docs/progress/2027-01-01-M4.1-ITEM93-CANDIDATE-ORDER-CONFLICT-PRIORITY.json",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/selection-contract.txt",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/selection-scan.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/tracked-scope.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/build.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/focused-first.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/focused.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/regression.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/python-feedback-tests.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/review.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/render.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/stage-feedback-check.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/diff-check.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/staged-diff-check.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/publication.log",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/exit-codes.txt",
+                          ".runtime/evidence/m41-item94-foreign-namespace-decision-isolation-20270101/python-exit-code.txt"
+                      ]
+}
