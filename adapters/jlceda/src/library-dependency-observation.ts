@@ -238,6 +238,7 @@ function inventoryIsCompleteFor(input: LibraryDependencyObservationInput): boole
 export function compileLibraryDependencyObservation(
   input: LibraryDependencyObservationInput
 ): LibraryDependencyObservation {
+  if (types.isProxy(input)) rejectNonJsonSerializable();
   if (isObject(input)) {
     for (const key of [
       'source_snapshot', 'owner', 'dependency_kind', 'relation', 'raw_reference',

@@ -88,3 +88,5 @@ JavaScript 内存输入中，`owner.id` 和 `owner.kind` 必须可枚举。不�
 coverage identity fields are required to be enumerable before any read, preserving the JSON identity boundary for inventory binding.
 
 JavaScript 内存输入中，`coverage` 容器、其普通记录对象上的可枚举字段及嵌套数组槽位必须为自身数据属性。访问器必须在任何 coverage 取值或完整性判断前抛出既有 JSON 可序列化输入错误，getter 不得执行；继承的 coverage 容器同样拒绝。沿用既有数据属性递归预检，不改变普通 JSON 覆盖声明、观察 ID 或解析状态，也不认证清单完整性。候选 evidence 未知条目、自定义原型内部字段、Proxy 和完整运行时 schema 校验不在此项范围。
+
+`compileLibraryDependencyObservation` 在检查输入形状、反射或读取属性前，以同一 JSON 可序列化输入错误拒绝根输入 Proxy（包括已撤销 Proxy）。该门禁仅适用于函数的根参数。

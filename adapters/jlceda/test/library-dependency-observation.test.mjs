@@ -676,6 +676,28 @@ for (const kind of ['getter', 'setter', 'inherited getter', 'inherited data']) {
   });
 }
 
+test('rejects a root input proxy before reflection or property access', () => {
+  const calls = [];
+  const input = new Proxy(base(), {
+    getOwnPropertyDescriptor(target, key) {
+      calls.push(['descriptor', key]);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+    get(target, key, receiver) {
+      calls.push(['get', key]);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.deepEqual(calls, []);
+
+  const {proxy, revoke} = Proxy.revocable(base(), {});
+  revoke();
+  assert.throws(() => compileLibraryDependencyObservation(proxy),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});
+
 test('verification caller claim rejects direct and revoked proxies', () => {
   for (const revoked of [false, true]) {
     const input = base();
