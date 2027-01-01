@@ -38,6 +38,195 @@ const completeCoverage = overrides => ({
   supported_dependency_kinds: ['SYMBOL'], ...overrides,
 });
 
+const candidateFields = [
+  'dependency_kind', 'namespace_id', 'snapshot_id', 'revision', 'root_sha256',
+  'source_reference', 'target_identity', 'target_locator', 'evidence',
+];
+const candidateDataSites = row => [
+  ...candidateFields.map(field => [field, row, field]),
+  ...['id', 'kind'].map(field => [`target_identity.${field}`, row.target_identity, field]),
+  ...['document_id', 'document_type'].map(field => [`target_locator.${field}`, row.target_locator, field]),
+  ['evidence[0]', row.evidence, '0'],
+  ['evidence[0].evidence_id', row.evidence[0], 'evidence_id'],
+  ['evidence nested record', row.evidence[0].nested ??= {claim: 'unreviewed'}, 'claim'],
+];
+
+for (const enumerable of [true, false]) {
+  for (const accessor of ['getter', 'throwing getter', 'setter']) {
+    test(`candidate data gate rejects accessors: enumerable=${enumerable}, ${accessor}`, () => {
+      for (let site = 0; site < candidateDataSites(candidate()).length; site++) {
+        for (const matches of [true, false]) {
+          const row = candidate();
+          const [label, object, field] = candidateDataSites(row)[site];
+          const value = object[field];
+          let calls = 0;
+          Object.defineProperty(object, field, {enumerable, configurable: true,
+            ...(accessor === 'setter' ? {set() { calls++; }} : {get() {
+              calls++;
+              if (accessor === 'throwing getter') throw new Error('Candidate getter executed.');
+              return value;
+            }}),
+          });
+          const before = Object.getOwnPropertyDescriptors(object);
+          assert.throws(() => compileLibraryDependencyObservation(base({
+            coverage: completeCoverage(), target_candidates: [row],
+            raw_reference: matches ? 'sym-1' : 'unmatched-reference',
+          })), {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'}, label);
+          assert.equal(calls, 0, label);
+          assert.deepEqual(Object.getOwnPropertyDescriptors(object), before, label);
+        }
+      }
+    });
+  }
+}
+
+test('candidate data gate rejects hidden fields that JSON would omit', () => {
+  for (let site = 0; site < candidateFields.length + 5; site++) {
+    const row = candidate();
+    const [label, object, field] = candidateDataSites(row)[site];
+    Object.defineProperty(object, field, {enumerable: false});
+    assert.throws(() => compileLibraryDependencyObservation(base({
+      coverage: completeCoverage(), target_candidates: [row],
+    })), /Dependency observation input must be JSON-serializable/, label);
+  }
+});
+
+test('candidate data gate rejects container and candidate slot accessors without reads', () => {
+  for (const container of [true, false]) {
+    for (const enumerable of [true, false]) {
+      for (const accessor of ['getter', 'throwing getter', 'setter']) {
+        const input = base({coverage: completeCoverage(), target_candidates: [candidate()]});
+        const object = container ? input : input.target_candidates;
+        const field = container ? 'target_candidates' : '0';
+        const value = object[field];
+        let calls = 0;
+        Object.defineProperty(object, field, {enumerable, configurable: true,
+          ...(accessor === 'setter' ? {set() { calls++; }} : {get() {
+            calls++;
+            if (accessor === 'throwing getter') throw new Error('Candidate container getter executed.');
+            return value;
+          }}),
+        });
+        assert.throws(() => compileLibraryDependencyObservation(input),
+          /Dependency observation input must be JSON-serializable/);
+        assert.equal(calls, 0);
+      }
+    }
+  }
+});
+
+test('candidate data gate rejects array hooks before they can execute', () => {
+  for (const part of ['collection', 'evidence']) {
+    for (const field of [Symbol.iterator, 'some', 'filter', 'flatMap']) {
+      for (const getter of [true, false]) {
+        const row = candidate();
+        const input = base({coverage: completeCoverage(), target_candidates: [row]});
+        const array = part === 'collection' ? input.target_candidates : row.evidence;
+        let calls = 0;
+        const hook = () => { calls++; throw new Error('Candidate array hook executed.'); };
+        Object.defineProperty(array, field, getter ? {get: hook} : {value: hook});
+        assert.throws(() => compileLibraryDependencyObservation(input),
+          {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+        assert.equal(calls, 0);
+      }
+    }
+  }
+});
+
+test('candidate data gate preserves JSON identity, conservative states and independent copies', () => {
+  for (const reference_mode of ['target_id', 'source_id_mapping']) {
+    for (const coverage of [completeCoverage(), base().coverage]) {
+      const row = candidate({evidence: [{claim: {pages: [2, 1]}}]});
+      const input = base({coverage, reference_mode, target_candidates: [row],
+        raw_reference: reference_mode === 'target_id' ? 'sym-1' : 'sym-source-1'});
+      const expected = compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input)));
+      for (const part of [row, row.target_identity, row.target_locator, row.evidence[0]]) {
+        Object.setPrototypeOf(part, null);
+      }
+      const result = compileLibraryDependencyObservation(input);
+      assert.deepEqual(result, expected);
+      assert.equal(result.resolution.state, coverage.complete ? 'resolved' : 'unknown');
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+      // Candidates are evidence about resolution, not observation-ID material.
+      assert.equal(compileLibraryDependencyObservation({...input, target_candidates: []}).observation_id,
+        result.observation_id);
+      row.target_identity.id = 'later-id';
+      row.target_locator.document_id = 'later-document';
+      row.evidence[0].claim.pages.push(9);
+      assert.deepEqual(result, expected);
+      result.resolution.candidates[0].evidence[0].claim.pages.push(8);
+      assert.deepEqual(result.resolution.evidence, expected.resolution.evidence);
+      if (result.resolution.target) {
+        assert.deepEqual(result.resolution.target, expected.resolution.target);
+        result.resolution.target.target_identity.id = 'returned-edit';
+        assert.equal(row.target_identity.id, 'later-id');
+        assert.equal(result.resolution.candidates[0].target_identity.id, 'sym-1');
+      }
+    }
+  }
+});
+
+test('candidate data gate preserves opaque unknown evidence and ignores inherited evidence getters', () => {
+  let calls = 0;
+  const prototype = {get inherited() { calls++; throw new Error('Inherited evidence getter executed.'); }};
+  const entry = Object.assign(Object.create(prototype), {claim: {state: 'unreviewed'}});
+  Object.defineProperty(entry, 'hidden', {value: 'not-serialized'});
+  const row = candidate({evidence: [entry, undefined, null, [, 'nested'], new Date(0), new Map([['claim', 1]])]});
+  const result = compileLibraryDependencyObservation(base({target_candidates: [row]}));
+  assert.equal(result.resolution.state, 'unknown');
+  assert.equal(result.verification.engineering_verified, false);
+  assert.deepEqual(result.resolution.evidence, structuredClone(row.evidence));
+  assert.equal(calls, 0);
+});
+
+test('candidate data gate rejects inherited fields and custom record prototypes without reads', () => {
+  for (const part of ['candidate', 'target_identity', 'target_locator']) {
+    for (const getter of [false, true]) {
+      const row = candidate();
+      const object = part === 'candidate' ? row : row[part];
+      const field = part === 'candidate' ? 'namespace_id' : part === 'target_identity' ? 'id' : 'document_id';
+      const value = object[field];
+      let calls = 0;
+      const prototype = {};
+      Object.defineProperty(prototype, field, getter
+        ? {get() { calls++; throw new Error('Inherited candidate getter executed.'); }} : {value});
+      Object.setPrototypeOf(object, prototype);
+      delete object[field];
+      assert.throws(() => compileLibraryDependencyObservation(base({
+        coverage: completeCoverage(), target_candidates: [row],
+      })), /Dependency observation input must be JSON-serializable/, part);
+      assert.equal(calls, 0, part);
+    }
+  }
+});
+
+test('candidate data gate rejects proxies without invoking traps', () => {
+  for (const part of ['collection', 'candidate', 'target_identity', 'target_locator', 'evidence', 'entry']) {
+    for (const revoked of [false, true]) {
+      const row = candidate();
+      const input = base({coverage: completeCoverage(), target_candidates: [row]});
+      const object = part === 'collection' ? input.target_candidates : part === 'candidate' ? row
+        : part === 'entry' ? row.evidence[0] : row[part];
+      let calls = 0;
+      const {proxy, revoke} = Proxy.revocable(object, Object.fromEntries(
+        ['get', 'getPrototypeOf', 'ownKeys', 'getOwnPropertyDescriptor', 'has'].map(trap => [trap, () => {
+          calls++;
+          throw new Error('Candidate proxy trap executed.');
+        }])));
+      if (part === 'collection') input.target_candidates = proxy;
+      else if (part === 'candidate') input.target_candidates[0] = proxy;
+      else if (part === 'entry') row.evidence[0] = proxy;
+      else row[part] = proxy;
+      if (revoked) revoke();
+      assert.throws(() => compileLibraryDependencyObservation(input),
+        {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'}, part);
+      assert.equal(calls, 0, part);
+    }
+  }
+});
+
 for (const [label, makeValue] of [
   ['Date', () => new Date('2027-01-01T00:00:00Z')],
   ['Map', () => new Map([['reference', 'sym-1']])],

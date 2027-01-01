@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM42-N4-TARGET-CANDIDATE-ACCESSOR-GATE",
+  "title": "Item42｜N4 离线目标候选访问器门禁",
+  "date": "2027-01-01",
+  "status": "in_progress",
+  "scope": "基线 c71d2c4a353ffc66bcc954a49d25e17e42a13a59。仅在专用发布工作树实现 compileLibraryDependencyObservation 的 target_candidates 内存输入门禁；既有 v1 类型接口为公共边界，候选及嵌套 identity/locator 的被消费字段要求可枚举自身数据属性。此节点不关闭 Item41 的独立审查阻塞，不代表 N1–N3、M4.1-B 或 M4.1 完成。",
+  "work_completed": [
+    "按 contract-first 读取现有 v1 接口、覆盖合同、来源适配器调用路径和测试，先在候选接口记录内存数据属性约束；协调器确认仅通过现有公共编译入口测试。repo-scan 仅有安装指针，按协调器授权用 Git/rg 定向扫描，不安装外部技能。",
+    "按 tdd 分三轮保留红测：候选字段访问器六项失败；隐藏字段、继承字段和 Proxy 三项失败；数组调用钩子一项失败。每轮随后最小实现并取得绿测。",
+    "候选容器及可达自身属性先作描述符预检，拒绝 getter/setter、直接 Proxy 和自定义数组原型/调用钩子；候选行、target_identity、target_locator 的语义字段拒绝隐藏或继承字段及自定义记录原型。预检先于候选解析和复制，也覆盖未匹配当前引用的候选。",
+    "保持 candidate-unreviewed、equivalence=not-verified、engineering_verified=false；覆盖普通与 null 原型记录、JSON 往返、候选不参与 observation_id 的既有身份边界、完整/部分清单、两种引用模式和输入/返回值间深复制。",
+    "未知 evidence 仍保留 Date、Map、显式 undefined、null 和条目内嵌套稀疏数组；不把未知证据内容升级为认证事实，不修改权威存储或真实工程。"
+  ],
+  "problems": [
+    "既有预检未包含 target_candidates，候选字段和证据条目的 getter 可在解析或 structuredClone 时执行；抛错 getter 可泄漏调用方异常，setter-only 字段可被误当缺失。",
+    "隐藏或继承的候选身份/定位字段可影响解析而不能按普通 JSON 保留；Array.from 和数组方法还可触发候选数组上的自定义钩子。",
+    "完整 Node 回归未全绿：6 项 E5 launcher 测试缺少 pwsh；2 项 CLI 已有输出拒绝测试的子进程返回 3221226505。独立复现记录 RAW Check new_pages != nullptr / VirtualAlloc failed，原有断言未捕获这两个子进程的具体崩溃 stderr；资源归因有环境佐证，不冒充逐子进程已证明。",
+    "完整 Python 回归有 1 失败、1 错误：字段绑定 CLI 成功用例返回 1 且 stderr 为空，原始原因未证明；rail 重算测试启动内核时明确 WinError 1455 分页文件不足。两者均为未改动的 Python/内核路径，不调用 target_candidates 或本次 TypeScript 门禁。"
+  ],
+  "solutions": [
+    "复用既有 JSON 可序列化错误，针对候选建立描述符递归预检；Node util.types.isProxy 在任何候选 Proxy trap 之前拒绝，包括 revoked Proxy。候选记录原型及已知字段的自身/可枚举检查与普通字段值验证分开，保留既有错误及保守状态。",
+    "候选数组保持自身稠密槽位检查，顶层 evidence 空洞保持既有证据槽位错误；嵌套未知条目空洞不补齐也不升级 schema。普通 evidence 自定义原型的继承 getter 不读取，仅复制自身数据。",
+    "保留完整回归和 VirtualAlloc 失败日志，不重复高内存全量 Node。串行复查 Python 字段绑定与 rail 两个模块，分别 22 和 17 项全部通过；原全量失败仍保留，未修改无关代码或安装 PowerShell 7。CLI 覆盖用例未提供候选，E5 launcher 使用既有独立请求验证器，均未进入候选门禁处理路径。"
+  ],
+  "next_goals": [
+    "取得本实现提交的独立审查并处理发现；在具备 PowerShell 7 和足够提交内存的环境另行完成全绿全量回归；真实来源闭包、目标清单完整性/新鲜度/修订权威及宿主 fresh readback 仍须另行取得实际证据。"
+  ],
+  "validation": [
+    "配置来自任务显式设置：model=gpt-6.1-sol、effort=high。所有构建、Node/Python 测试均在 no-profile PowerShell 同进程加载 scripts/project-env.ps1；缓存和输出留在专用 D 盘工作树。",
+    "三轮红测日志分别为 .runtime/item42-red-accessors.log、.runtime/item42-red-boundaries.log、.runtime/item42-red-array-hooks.log，失败数分别 6、3、1；红测均先于对应实现。",
+    "TypeScript 构建通过；四个相关 Node 测试文件 library-dependency-observation、model-asset-binding、source-library-dependency-adapter、module-evidence-package 共 205 项通过，0 失败、0 跳过；stage_feedback 工具测试 18 项通过。Node v24.18.0、npm 11.16.0、Python 3.14.6。",
+    "完整 Node：1992 项，1982 通过、8 失败、2 跳过，退出 1；6 失败为 e5-writer-launcher 缺少 pwsh，2 失败为 source-endpoints/source-snapshot CLI 子进程资源异常。两项跳过分别为 E1 capture 和 ENET preflight 缺少 PowerShell/PowerShell 7。单独环境复现于测试体前出现 VirtualAlloc failed，退出 3221226505。",
+    "完整 Python：1011 项，1006 通过、1 失败、1 错误、3 跳过，389.261 秒，退出 1；失败为 test_cli_machine_readable_success_and_failure，错误为 test_rehashed_total_or_list_tamper_rejected_by_recomputation。三项跳过为两项账户/文件系统不支持符号链接和缺少真实 ngspice47。",
+    "全量结束后串行模块复查：test_native_field_bindings.py 22 项通过（16.179 秒）；test_power_rails.py 17 项通过（32.230 秒），均退出 0。复查不覆盖或替换原始失败日志，不把全量结果改写为通过。",
+    "最终 Markdown 由唯一 JSON render 生成，并运行 stage_feedback check 与 git diff --check；实际输出及提交/push/git ls-remote 比对保存于本地 .runtime/item42-publication.log。仅发布源码、测试和本组报告；发布最终 SHA 以该日志和任务回执为准，报告保持 in_progress。"
+  ],
+  "remaining_limits": [
+    "未访问真实目标工程、目标库、真实宿主或 limengpc；未执行工程写入、在线验收、DRC、新进程回读、迁移或工程签核。离线测试不证明目标清单完整、来源/目标同修订或工业能力。",
+    "evidence 条目仍为 unknown；描述符预检不解释 Date/Map 等内建对象的内部槽位，不是完整 JSON schema 或任意恶意 JavaScript 沙箱，也不认证调用方证据、清单权威、人工身份或模型准确率。",
+    "本次自行实现和自测，没有独立 AI/人工审查结论；GitHub CI 未查询。Item41 的既有审查阻塞保持不变。完整回归仍有环境失败和跳过；字段绑定原始失败虽未在 22 项串行复查中复现，其当时的精确原因仍未知。",
+    "已实际读取并使用 contract-first、repo-scan、tdd、karpathy-guidelines；repo-scan 未安装或运行外部扫描器。仅改源码、测试及本组唯一进度 JSON/生成 Markdown，保留红测及历史私有证据，不发布原始工程、资料、运行日志或缓存。"
+  ],
+  "research_basis": [
+    "这是既有候选观察合同的工程输入边界修复，不新增论文算法、检索评测、模型能力或工业认证结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/language-stack.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "adapters/jlceda/src/source-library-dependency-adapter.ts",
+    ".runtime/item42-red-accessors.log",
+    ".runtime/item42-red-boundaries.log",
+    ".runtime/item42-red-array-hooks.log",
+    ".runtime/item42-node-focused.log",
+    ".runtime/item42-node-full.log",
+    ".runtime/item42-feedback-tests.log",
+    ".runtime/item42-python-full.log",
+    ".runtime/item42-python-native-recheck.log",
+    ".runtime/item42-python-rails-recheck.log",
+    ".runtime/item42-node-env-repro.log",
+    ".runtime/item42-regression-classification.log",
+    ".runtime/item42-publication.log"
+  ]
+}

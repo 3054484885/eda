@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {types} from 'node:util';
 
 export type DependencyResolutionState =
   | 'resolved'
@@ -38,6 +39,9 @@ export interface DependencyNamespace {
 }
 
 export interface DependencyTargetCandidate {
+  // In-memory candidates and their identity/locator records use enumerable own
+  // data fields; accessors and proxies are rejected before candidate reads.
+  // Evidence entries remain unknown, with descriptor-only preflight before cloning.
   dependency_kind: string;
   namespace_id: string;
   snapshot_id?: string | null;
@@ -146,6 +150,32 @@ const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting'
   visited.set(value, 'visited');
 };
 
+const assertCandidateData = (value: unknown, visited = new Set<object>()): void => {
+  if (typeof value !== 'object' || value === null || visited.has(value)) return;
+  if (types.isProxy(value)) rejectNonJsonSerializable();
+  visited.add(value);
+  if (Array.isArray(value) && Object.getPrototypeOf(value) !== Array.prototype) rejectNonJsonSerializable();
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+    if (!('value' in descriptor)) rejectNonJsonSerializable();
+    if (Array.isArray(value) && key !== 'length' &&
+        (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || !descriptor.enumerable)) {
+      rejectNonJsonSerializable();
+    }
+    assertCandidateData(descriptor.value, visited);
+  }
+};
+
+const assertCandidateRecord = (value: unknown, fields: string[]): void => {
+  if (!isObject(value)) return;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) rejectNonJsonSerializable();
+  for (const field of fields) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (descriptor === undefined ? field in value : !descriptor.enumerable) rejectNonJsonSerializable();
+  }
+};
+
 const stableJson = (value: unknown): string => {
   if (Array.isArray(value)) {
     const items: string[] = [];
@@ -211,7 +241,7 @@ export function compileLibraryDependencyObservation(
   if (isObject(input)) {
     for (const key of [
       'source_snapshot', 'owner', 'dependency_kind', 'relation', 'raw_reference',
-      'source_locator', 'target_namespace', 'reference_mode', 'coverage',
+      'source_locator', 'target_namespace', 'reference_mode', 'coverage', 'target_candidates',
     ]) {
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
       if (descriptor === undefined) {
@@ -220,7 +250,11 @@ export function compileLibraryDependencyObservation(
         }
       } else {
         if (!('value' in descriptor)) rejectNonJsonSerializable();
-        assertIdentityData(descriptor.value);
+        if (key === 'target_candidates') {
+          if (!descriptor.enumerable) rejectNonJsonSerializable();
+          assertCandidateData(descriptor.value);
+        }
+        else assertIdentityData(descriptor.value);
       }
     }
   }
@@ -281,6 +315,22 @@ export function compileLibraryDependencyObservation(
   const mode = input.reference_mode === undefined ? 'target_id' : input.reference_mode;
   if (mode !== 'target_id' && mode !== 'source_id_mapping') throw new Error('Unsupported dependency reference mode.');
   const candidates = input.target_candidates === undefined ? [] : input.target_candidates;
+  if (Array.isArray(candidates)) {
+    for (let index = 0; index < candidates.length; index++) {
+      if (!Object.hasOwn(candidates, index)) {
+        throw new Error('Target candidates must carry explicit kind, namespace and identity.');
+      }
+      const candidate = candidates[index];
+      assertCandidateRecord(candidate, [
+        'dependency_kind', 'namespace_id', 'snapshot_id', 'revision', 'root_sha256',
+        'source_reference', 'target_identity', 'target_locator', 'evidence',
+      ]);
+      if (isObject(candidate)) {
+        assertCandidateRecord(candidate.target_identity, ['id', 'kind']);
+        assertCandidateRecord(candidate.target_locator, ['document_id', 'document_type']);
+      }
+    }
+  }
   if (!Array.isArray(candidates) || Array.from(candidates).some(candidate =>
     !isObject(candidate) || !nonEmptyString(candidate.dependency_kind) ||
     !nonEmptyString(candidate.namespace_id) || !isObject(candidate.target_identity) ||
