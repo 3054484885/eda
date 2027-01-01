@@ -133,6 +133,16 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('coverage membership rejects non-enumerable dependency kind slots', () => {
+  const kinds = ['SYMBOL'];
+  const input = base({coverage: completeCoverage({supported_dependency_kinds: kinds})});
+  assert.equal(compileLibraryDependencyObservation(input).coverage.absent_authorized, true);
+
+  Object.defineProperty(kinds, '0', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});
+
 test('coverage membership uses declared slots without invoking a caller includes method', () => {
   for (const kinds of [['SYMBOL'], ['FOOTPRINT']]) {
     const input = base({coverage: completeCoverage({supported_dependency_kinds: kinds})});

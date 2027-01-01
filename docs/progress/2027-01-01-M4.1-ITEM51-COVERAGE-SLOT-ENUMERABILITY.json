@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM51-COVERAGE-SLOT-ENUMERABILITY",
+  "title": "Item51｜依赖覆盖数组槽位的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "基线 f8a0e2a173fdfe31beccda7f020eabfab6d47924。完成 N4 覆盖类型数组自有槽位的可枚举性合同。",
+  "work_completed": [
+    "核对 M4.1 规划和 Item44–50。Item50 已使类型匹配直接使用槽位，本轮处理槽位描述符。按 repo-scan 的本地安装指针范围，用 Git 和 rg 定向检查。",
+    "更新 coverage v1 合同。在既有 coverage 描述符预检后检查 supported_dependency_kinds 自有数组槽位。"
+  ],
+  "problems": [
+    "普通槽位标记为不可枚举后，原实现仍返回 absent_authorized=true。"
+  ],
+  "solutions": [
+    "在解析和缺失授权前用既有 JSON 输入错误拒绝不可枚举槽位。公共入口测试先确认普通槽位授权，再用同一夹具确认改变描述符后拒绝。"
+  ],
+  "validation": [
+    "新增用例原先以 Missing expected exception 失败。修复后 TypeScript 构建与四个定向 Node 文件的 216 项测试通过。",
+    "执行 stage_feedback render/check、Git diff 空白检查及远端分支 SHA 对比。"
+  ],
+  "remaining_limits": [
+    "本轮仅验证离线合成输入。Python 全量发现包含可能调用本机 EasyEDA 的用例，本轮限于定向 Node 测试和报告结构检查。",
+    "真实宿主、来源权威、独立 revision authority、目标清单和独立回读、工程验收及独立复核仍待完成。"
+  ],
+  "research_basis": [
+    "M4.1 规划允许离线合同测试。覆盖 v1 定义清单准入及缺失授权。"
+  ],
+  "next_goals": [
+    "独立复核本节点，按 N1–N3 门禁取得真实来源和修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM50-COVERAGE-MEMBERSHIP.json"
+  ]
+}

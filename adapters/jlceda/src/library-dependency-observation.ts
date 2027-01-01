@@ -301,6 +301,14 @@ export function compileLibraryDependencyObservation(
     const descriptor = Object.getOwnPropertyDescriptor(input.coverage, field);
     if (descriptor?.enumerable === false) rejectNonJsonSerializable();
   }
+  const declaredKinds = Object.getOwnPropertyDescriptor(input.coverage, 'supported_dependency_kinds')?.value;
+  if (Array.isArray(declaredKinds)) {
+    for (let index = 0; index < declaredKinds.length; index++) {
+      if (Object.getOwnPropertyDescriptor(declaredKinds, String(index))?.enumerable === false) {
+        rejectNonJsonSerializable();
+      }
+    }
+  }
   if (!nonEmptyString(input.owner.id) || !nonEmptyString(input.owner.kind) ||
       !nonEmptyString(input.source_snapshot.namespace_id) || !nonEmptyString(input.source_snapshot.snapshot_id) ||
       !nonEmptyString(input.source_snapshot.revision) || !nonEmptyString(input.source_snapshot.root_sha256) ||

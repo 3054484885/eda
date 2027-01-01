@@ -96,3 +96,5 @@ JavaScript 内存输入中，`coverage` 容器、其普通记录对象上的可�
 预检既有顶层字段的继承情况时，如果查找经过原型链上的 Proxy（包括已撤销 Proxy），应在反射该原型前以同一错误拒绝输入。
 
 覆盖清单的依赖类型匹配使用 `supported_dependency_kinds` 数组的槽位。解析状态和缺失授权的计算均不读取或调用该数组自带或继承的 `includes` 属性。
+
+`supported_dependency_kinds` 的自有数组槽位须可枚举。存在不可枚举槽位时，在解析状态和缺失授权计算前抛出既有 JSON 可序列化输入错误。
