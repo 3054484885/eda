@@ -283,10 +283,7 @@ export function compileLibraryDependencyObservation(
   }
   assertDataRecord(input.source_snapshot, ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']);
   assertDataRecord(input.source_locator, ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path']);
-  for (const field of ['id', 'kind']) {
-    const descriptor = Object.getOwnPropertyDescriptor(input.owner, field);
-    if (descriptor?.enumerable === false) rejectNonJsonSerializable();
-  }
+  assertDataRecord(input.owner, ['id', 'kind']);
   assertDataRecord(input.coverage, [
     'inventory_id', 'target_namespace_id', 'target_snapshot_id', 'target_revision',
     'target_root_sha256', 'enumeration_status', 'complete', 'truncated',

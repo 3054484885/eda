@@ -133,6 +133,27 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('owner rejects an inherited id before reading it', () => {
+  const input = base();
+  const expected = compileLibraryDependencyObservation(input);
+  const owner = {...input.owner};
+  assert.deepEqual(compileLibraryDependencyObservation({
+    ...input, owner: Object.assign(Object.create(null), owner),
+  }), expected);
+
+  delete owner.id;
+  let calls = 0;
+  Object.setPrototypeOf(owner, {
+    get id() {
+      calls++;
+      throw new Error('Inherited owner getter executed.');
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation({...input, owner}),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(calls, 0);
+});
+
 test('source locator rejects an inherited field path before reading it', () => {
   const input = base();
   const expected = compileLibraryDependencyObservation(input);

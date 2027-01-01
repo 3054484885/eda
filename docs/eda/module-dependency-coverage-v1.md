@@ -87,6 +87,8 @@ JavaScript 内存输入中，`source_locator` 的 `source_path`、`source_sha256
 JavaScript 内存输入中，`owner.id` 和 `owner.kind` 必须可枚举。不可枚举的自身属性在取值前抛出既有 JSON 可序列化输入错误。普通 JSON owner 沿用 v1 身份编码，缺失字段沿用来源身份校验。
 coverage identity fields are required to be enumerable before any read, preserving the JSON identity boundary for inventory binding.
 
+读取依赖归属字段前，owner 必须使用 Object.prototype 或 null 原型，id 和 kind 必须为自有、可枚举的数据属性。继承字段和自定义原型使用既有 JSON 可序列化输入错误拒绝。
+
 读取来源定位字段前，source_locator 必须使用 Object.prototype 或 null 原型。source_path、source_sha256、document_id、document_type 和 field_path 必须为自有、可枚举的数据属性。继承字段和自定义原型使用既有 JSON 可序列化输入错误拒绝。
 
 读取源快照身份字段前，source_snapshot 必须使用 Object.prototype 或 null 原型。namespace_id、snapshot_id、revision 和 root_sha256 必须为自有、可枚举的数据属性。继承字段和自定义原型使用既有 JSON 可序列化输入错误拒绝。
