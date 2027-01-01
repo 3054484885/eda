@@ -131,6 +131,7 @@ const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting'
   if (state === 'visited') return;
   visited.set(value, 'visiting');
   if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) rejectNonJsonSerializable();
     if (Object.keys(value).length !== value.length) rejectNonJsonSerializable();
     for (let index = 0; index < value.length; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
