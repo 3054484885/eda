@@ -134,7 +134,7 @@ const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting'
     for (let index = 0; index < value.length; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       if (descriptor === undefined) throw new Error('Dependency observation input must be JSON-serializable.');
-      if (!('value' in descriptor)) rejectNonJsonSerializable();
+      if (!descriptor.enumerable || !('value' in descriptor)) rejectNonJsonSerializable();
       assertIdentityData(descriptor.value, visited);
     }
   } else {
@@ -289,14 +289,6 @@ export function compileLibraryDependencyObservation(
     'target_root_sha256', 'enumeration_status', 'complete', 'truncated',
     'parser_status', 'supported_dependency_kinds',
   ]);
-  const declaredKinds = Object.getOwnPropertyDescriptor(input.coverage, 'supported_dependency_kinds')?.value;
-  if (Array.isArray(declaredKinds)) {
-    for (let index = 0; index < declaredKinds.length; index++) {
-      if (Object.getOwnPropertyDescriptor(declaredKinds, String(index))?.enumerable === false) {
-        rejectNonJsonSerializable();
-      }
-    }
-  }
   if (!nonEmptyString(input.owner.id) || !nonEmptyString(input.owner.kind) ||
       !nonEmptyString(input.source_snapshot.namespace_id) || !nonEmptyString(input.source_snapshot.snapshot_id) ||
       !nonEmptyString(input.source_snapshot.revision) || !nonEmptyString(input.source_snapshot.root_sha256) ||

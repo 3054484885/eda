@@ -1,0 +1,42 @@
+{
+    "schema_version":  1,
+    "phase_id":  "M4.1-ITEM57-IDENTITY-ARRAY-SLOT-ENUMERABILITY",
+    "title":  "Item57｜身份数组槽位的可枚举性",
+    "date":  "2027-01-01",
+    "status":  "completed",
+    "scope":  "基线 cefd1d4a1d393380dbe5c2ab3a0da94ff99cd216。完成 N4 身份预检遍历到的非覆盖专用数组槽位合同。",
+    "work_completed":  [
+                           "核对 M4.1 规划及 Item44–56 的范围。Item51 已覆盖依赖种类数组，本轮补齐身份数据中的其他数组。",
+                           "更新身份数组描述符预检、公共入口测试和覆盖 v1 合同。"
+                       ],
+    "problems":  [
+                     "raw_reference 嵌套数组中的不可枚举槽位可以进入身份编码，但输出复制会丢弃该槽位。"
+                 ],
+    "solutions":  [
+                      "在共用身份预检中拒绝不可枚举槽位，并用既有 Item51 测试确认覆盖声明仍受同一保护。"
+                  ],
+    "validation":  [
+                       "修复前新增回归测试因缺少预期异常而失败。修复后 TypeScript 构建和 222 项定向 Node 测试通过。",
+                       "执行报告 render/check 及 Git 差异空白检查。"
+                   ],
+    "remaining_limits":  [
+                             "本轮仅验证离线合成输入。Python 全量发现包含可能调用本机 EasyEDA 的用例，本轮限于定向 Node 测试和报告结构检查。",
+                             "真实宿主、来源权威、独立 revision authority、目标清单和独立回读、工程验收及独立复核仍待完成。"
+                         ],
+    "research_basis":  [
+                           "M4.1 规划允许离线合同测试。覆盖 v1 定义清单准入及缺失授权。"
+                       ],
+    "next_goals":  [
+                       "独立复核本节点，按 N1–N3 门禁取得真实来源和修订证据。"
+                   ],
+    "architecture_refs":  [
+                              "docs/architecture/m4.1-next-stage-execution-plan.md",
+                              "docs/eda/module-dependency-coverage-v1.md",
+                              "docs/development/governance.md"
+                          ],
+    "evidence_refs":  [
+                          "adapters/jlceda/src/library-dependency-observation.ts",
+                          "adapters/jlceda/test/library-dependency-observation.test.mjs",
+                          "docs/progress/2027-01-01-M4.1-ITEM56-OWNER-RECORD-PROTOTYPE.json"
+                      ]
+}

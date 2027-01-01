@@ -638,6 +638,15 @@ for (const key of ['map', 'constructor']) {
   });
 }
 
+test('raw reference identity rejects a non-enumerable array slot', () => {
+  const raw_reference = {reference: ['sym-1']};
+  const input = base({raw_reference});
+  assert.deepEqual(compileLibraryDependencyObservation(input).raw_reference, raw_reference);
+  Object.defineProperty(raw_reference.reference, '0', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});
+
 test('dense identity arrays preserve parent IDs and conservative states', () => {
   // Captured from parent e53962838a801920cfff968117be329d4d6a8d80 before the slot guard.
   for (const [raw_reference, targetId, mappedId] of [
