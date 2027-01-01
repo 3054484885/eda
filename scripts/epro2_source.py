@@ -26,6 +26,8 @@ MAX_BROWSER_CAPTURE = 4 * 1024 * 1024
 MAX_BROWSER_ARCHIVE = 768 * 1024
 MAX_NATIVE_ENET = 4 * 1024 * 1024
 MAX_NATIVE_SLOT_MANIFEST = 16 * 1024
+MAX_REPEAT_CACHE_BYTES = 4 * 1024 * 1024
+MAX_REPEAT_CACHE_ROWS = 8192
 LEGACY_BROWSER_ARCHIVE = 512 * 1024
 BROWSER_ARCHIVE_LIMITS = {'0.20.0': LEGACY_BROWSER_ARCHIVE, '0.21.0': LEGACY_BROWSER_ARCHIVE,
                           '0.22.0': MAX_BROWSER_ARCHIVE, '0.23.0': MAX_BROWSER_ARCHIVE,
@@ -850,8 +852,11 @@ def _full_source_repeat_digest(source, replay_cache=None):
             return ('array', [exact(item) for item in value])
         return ('scalar', value)
 
-    documents = _documents(source, parse_float=FloatToken)
     previous = replay_cache.get('rows', {}) if replay_cache is not None else {}
+    documents = _documents(source, parse_float=FloatToken, cached_body_rows=previous)
+    # Bound retained source bytes and per-row overhead. Only one successful
+    # source survives the call. Normalized values never escape the control.
+    retain = replay_cache is not None and len(source) <= MAX_REPEAT_CACHE_BYTES
     current = {}
     ordered = []
     for key, occurrences in sorted(documents.items()):
@@ -859,16 +864,12 @@ def _full_source_repeat_digest(source, replay_cache=None):
         for records in occurrences:
             rows = []
             for line, shell, payload in records:
-                if shell['type'] == 'DOCHEAD' and 'client' in payload:
+                if shell is None:
+                    row_value = previous[line]
+                elif shell['type'] == 'DOCHEAD' and 'client' in payload:
                     client = payload['client']
                     if type(client) is not str or not re.fullmatch(r'[0-9a-f]{16}', client):
                         raise ValueError('Invalid DOCHEAD client for observation-v1')
-                cached = previous.get(line)
-                if cached is not None:
-                    rows.append(cached)
-                    current[line] = cached
-                    continue
-                if shell['type'] == 'DOCHEAD' and 'client' in payload:
                     payload = dict(payload)
                     del payload['client']
                     row_value = (exact(shell), 'dochead-with-client', exact(payload))
@@ -876,7 +877,11 @@ def _full_source_repeat_digest(source, replay_cache=None):
                     row_value = (exact(shell), 'tombstone' if payload is TOMBSTONE else 'payload',
                                  None if payload is TOMBSTONE else exact(payload))
                 rows.append(row_value)
-                current[line] = row_value
+                if retain and (shell is None or shell['type'] != 'DOCHEAD'):
+                    current[line] = row_value
+                    if len(current) > MAX_REPEAT_CACHE_ROWS:
+                        retain = False
+                        current.clear()
             normalized.append(rows)
         ordered.append((key, normalized))
     # Strict JSON and exact() build acyclic containers, including reused rows.

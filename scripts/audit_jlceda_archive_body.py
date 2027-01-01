@@ -36,7 +36,7 @@ def _digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _documents(data, *, locations=None, parse_float=float):
+def _documents(data, *, locations=None, parse_float=float, cached_body_rows=()):
     if not data or len(data) > LIMIT:
         raise ValueError('native input missing or exceeds byte budget')
     if locations is not None and not isinstance(locations, dict):
@@ -62,6 +62,15 @@ def _documents(data, *, locations=None, parse_float=float):
         offset += len(line) + 1
         clean = line.removesuffix(b'\r').removeprefix(b'\xef\xbb\xbf')
         if not clean.strip():
+            continue
+        if cached_body_rows and locations is None and line in cached_body_rows:
+            # Exact, previously validated ordinary row. Position and document
+            # membership belong to this input. The caller owns its payload.
+            if not clean.endswith(b'|') and index != len(lines) - 1:
+                raise ValueError('missing native row terminator')
+            if active is None:
+                raise ValueError('native row preceding document header')
+            active.append((line, None, None))
             continue
         left, sep, right = clean.decode('utf-8').partition('||')
         if not sep:

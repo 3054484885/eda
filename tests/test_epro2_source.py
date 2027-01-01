@@ -1373,13 +1373,13 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         cached = tool._full_source_repeat_digest(source, cache)
         self.assertEqual(cached, fresh)
         self.assertEqual(tool._full_source_repeat_digest(source, cache), fresh)
-        self.assertEqual(len(cache['rows']), 5)
-        self.assertEqual(list(cache['rows'].values())[1],
+        self.assertEqual(len(cache['rows']), 3)
+        self.assertEqual(list(cache['rows'].values())[0],
                          (('object', [('id', ('scalar', 1)), ('type', ('scalar', 'ROW'))]),
                           'payload', ('object', [('n', ('number-token', '0.10')),
                                                  ('nested', ('object', [('v', ('scalar', True))])),
                                                  ('u', ('scalar', 'x'))])))
-        self.assertEqual(list(cache['rows'].values())[2][1:], ('tombstone', None))
+        self.assertEqual(list(cache['rows'].values())[1][1:], ('tombstone', None))
         reordered_rows = rows.splitlines(keepends=True)[::-1]
         reordered = head('PCB', 'p') + b''.join(reordered_rows) + head('PCB', 'q') + rows
         self.assertNotEqual(fresh, tool._full_source_repeat_digest(reordered))
@@ -1406,6 +1406,71 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         self.assertIs(cache['rows'], before)
         for changed in (source.replace(b'0.10', b'0.1'), source.replace(b'[true,null', b'[null,true')):
             self.assertNotEqual(tool._full_source_repeat_digest(changed, cache), expected)
+
+    def test_observation_repeat_cached_body_rechecks_position_and_strict_failures(self):
+        head = b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\r\n'
+        row = b'\xef\xbb\xbf{"type":"ROW"}||{"v":0.10}'
+        cache = {}
+        digest = tool._full_source_repeat_digest(head + row, cache)
+        self.assertEqual(tool._full_source_repeat_digest(head + row, cache), digest)
+        self.assertIn(row, cache['rows'])
+        before = cache['rows']
+        for source, message in (
+            (head + row + b'\n' + head, 'missing native row terminator'),
+            (row + b'|\n' + head, 'native row preceding document header'),
+            (head + row.replace(b'0.10', b'0.10,"v":1'), 'duplicate JSON key'),
+            (head + row.replace(b'0.10', b'NaN'), 'nonfinite JSON constant'),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                tool._full_source_repeat_digest(source, cache)
+            self.assertIs(cache['rows'], before)
+        terminated = row + b'|'
+        tool._full_source_repeat_digest(head + terminated, cache)
+        before = cache['rows']
+        self.assertIn(terminated, before)
+        with self.assertRaisesRegex(ValueError, 'native row preceding document header'):
+            tool._full_source_repeat_digest(terminated + b'\n' + head, cache)
+        self.assertIs(cache['rows'], before)
+
+    def test_observation_repeat_cache_omits_heads_and_respects_byte_budget(self):
+        head = b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p"}|\n'
+        row = b'{"type":"ROW"}||{"v":[0.10,{"x":true}]}|'
+        source = head + row
+        cache = {}
+        expected = tool._full_source_repeat_digest(source, cache)
+        self.assertEqual(list(cache['rows']), [row])
+        with patch.object(tool, 'MAX_REPEAT_CACHE_BYTES', len(source) - 1, create=True):
+            self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+        self.assertEqual(cache['rows'], {})
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+        with patch.object(tool, 'MAX_REPEAT_CACHE_ROWS', 0):
+            self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+        self.assertEqual(cache['rows'], {})
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+        before = cache['rows'][row]
+        self.assertNotEqual(tool._full_source_repeat_digest(source.replace(b'true', b'false'), cache), expected)
+        self.assertIsNot(cache['rows'].get(row), before)
+        self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+
+    def test_observation_repeat_cache_retention_at_budget_boundaries(self):
+        head = b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p"}|\n'
+        first = b'{"type":"ROW"}||{"v":1}|'
+        second = b'{"type":"ROW"}||{"v":2}|'
+        source = head + b'\n'.join((first, first, second))
+        expected = tool._full_source_repeat_digest(source)
+        for byte_limit, key_limit, retained in (
+            (len(source), 2, {first, second}),
+            (len(source) - 1, 2, set()),
+            (len(source), 1, set()),
+        ):
+            with self.subTest(byte_limit=byte_limit, key_limit=key_limit):
+                cache = {}
+                tool._full_source_repeat_digest(head + first, cache)
+                self.assertEqual(set(cache['rows']), {first})
+                with patch.object(tool, 'MAX_REPEAT_CACHE_BYTES', byte_limit):
+                    with patch.object(tool, 'MAX_REPEAT_CACHE_ROWS', key_limit):
+                        self.assertEqual(tool._full_source_repeat_digest(source, cache), expected)
+                self.assertEqual(set(cache['rows']), retained)
 
     def test_observation_repeat_cache_late_multidocument_failure_is_atomic(self):
         good = (b'{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"p","client":"0123456789abcdef"}|\n'
@@ -1438,7 +1503,7 @@ class NativeSavedNodeControlTests(unittest.TestCase):
         repaired = first + new_row + second.replace(b'INVALID', b'fedcba9876543210')
         self.assertEqual(tool._full_source_repeat_digest(repaired, cache),
                          tool._full_source_repeat_digest(repaired))
-        self.assertEqual(len(cache['rows']), 5)
+        self.assertEqual(len(cache['rows']), 3)
 
     def test_observation_repeat_cache_isolated_between_control_invocations(self):
         node_a, node_b = (archive(source=source) for source in (self.node_a, self.node_b))

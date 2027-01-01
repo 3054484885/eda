@@ -13,20 +13,23 @@
     "纳入npm1851通过绑定d59d6c9、Python1010含3skip绑定6d6fc4c，以及宿主2026-12-31T14:47:28Z回执。宿主AI在线上下文入口仍只读，详情再次map TypeError，版本/启用状态未知，五项生命周期和limengpc未验证。",
     "2027-01-01在起始提交29c6d7a0a7e332f591725bb96ed2b902fd723a54上选定N1离线重复指纹序列化节点。先测量_native_archive_design、_full_source_repeat_digest及_native_saved_node_control，再仅在内部无环归一化数据的json.dumps调用关闭循环检测；没有改变合同或序列化格式。",
     "新增固定摘要测试覆盖嵌套Unicode、数组/对象、多文档共享归一化行、缓存命中、数字词元精度和数组顺序；NaN失败保持缓存对象身份不变。严格JSON解析产生树，exact()仅建立无回指的新容器，私有缓存由每次control调用建立且只保存这些行；共享行不构成循环。现有缓存隔离、DOCHEAD重验、后置失败原子性和strict反例继续通过。",
-    "本轮仅使用D盘冻结文件离线读取与Python；未访问limengpc、浏览器或native host，未创建子代理。技能使用contract-first、diagnosing-bugs、karpathy-guidelines及delivery-gate原则；repo-scan实际为外部安装引导，本轮未安装或运行外部scanner，采用定向源码扫描。配置为gpt-6.1-sol effort=high，Python 3.14.6 Windows AMD64；模型未参与生产证据提取。"
+    "本轮仅使用D盘冻结文件离线读取与Python；未访问limengpc、浏览器或native host，未创建子代理。技能使用contract-first、diagnosing-bugs、karpathy-guidelines及delivery-gate原则；repo-scan实际为外部安装引导，本轮未安装或运行外部scanner，采用定向源码扫描。配置为gpt-6.1-sol effort=high，Python 3.14.6 Windows AMD64；模型未参与生产证据提取。",
+    "Item101 在 720e049dd42e15b902cb047fe1c016fab1169f1b 上优化 _documents 与 _full_source_repeat_digest。单次 observation control 只保留上一成功 EPRU 的普通行严格解析及归一化结果，按原始行字节命中。保留预算为源输入 4 MiB 和最多 8192 个不同原始普通行键，两个阈值均不是堆内存上限。每次重建顺序和 occurrence，DOCHEAD 仍严格解码并复核 client；请求偏移时走完整解析。ZIP、最终复读和失败原子性维持原行为。"
   ],
   "problems": [
     "99%源码缩减、1000倍加速及全项目功能等价均未证实。",
     "独立同修订生产者记录、完整项目覆盖、物理pin-to-pad及宿主激活链仍是N1/N2/N3准入依赖。",
     "历史stdout为28251字节、末尾CRLF，本轮内存序列化为28250字节、末尾LF。原始字节和SHA不相同；首个差异位于28249，JSON相同且仅替换最终CRLF后逐字节一致。最初verifier对历史原始字节的断言失败，定位后只修正任务自有验证脚本，不改历史证据或生产输出。",
-    "本轮archive-design和strict路径中位耗时略升，且未修改这些路径，不能声称它们加速；tracemalloc单次峰值相差4527字节，不支持内存优化结论。"
+    "本轮archive-design和strict路径中位耗时略升，且未修改这些路径，不能声称它们加速；tracemalloc单次峰值相差4527字节，不支持内存优化结论。",
+    "Item101 初次 Python discovery 在 OpenBLAS 内存分配失败后终止，输出 437 行 ok、4 FAIL、5 ERROR，缺少这些失败的 traceback 及最终汇总，故原始异常原因无法确认。本次保留原日志，使用受限线程串行复测。"
   ],
   "solutions": [
     "2026-12-31历史审计未修改生产源码，保留现有基线与候选测量，避免将受干扰的离线结果写成收益。",
     "将性能结果作为N1离线审计归档，保持N2/N3 blocked、candidate-null、emitted-only。",
     "Corrected two published reports that linked local-only references as repository files. Local background still provides context. Published links point to the tracked architecture and native CLI diagnostic reports.",
     "本轮与历史审计分开叙述：历史未改生产代码的结论保留，本轮以五轮AB/BA交替独立进程测量支持一个序列化参数变更；不扩大为全项目加速、99%删除或1000倍收益。",
-    "历史CRLF差异如实记录，同时验证基线与候选采用相同LF序列化、各自与历史仅最终换行不同；strict仍blocked，所有16份原件与manifest均未改变。"
+    "历史CRLF差异如实记录，同时验证基线与候选采用相同LF序列化、各自与历史仅最终换行不同；strict仍blocked，所有16份原件与manifest均未改变。",
+    "Item101 独立审查后用精确 Git 基线归档与候选各执行八个 unittest 方法，IPC 方法内含两个原始非有限数子用例，使用实盘 ZIP 和正式 CLI 子进程。两边均通过 missing loose blob、replace refs、确定性清单、submodule gitlink、外部 Git 环境隔离、错误子目录/提交及 IPC 两个子用例；symlink 因账户权限两边均跳过。七项 Git 用例均不进入变更生产路径，IPC 受测入口不使用 observation 缓存。现无复现的候选回归，本轮未再修改候选三文件。"
   ],
   "validation": [
     "五次交替新进程计时：baseline 2575.488/2408.082/2595.263/2408.075/2377.758ms，中位2408.082ms；candidate 2308.386/2095.427/2116.946/2158.127/2103.031ms，中位2116.946ms。",
@@ -47,14 +50,36 @@
     "本轮control_strict五轮原始计时ms：baseline [698.115800, 703.027900, 684.635500, 666.250800, 714.286700]；candidate [706.244300, 686.901300, 715.439400, 709.614600, 670.041100]；各轮结果27228 bytes，SHA-256 410217e35fa59015b4257813bd13afe76c4cb17b364aa15cba750c495c614c19。",
     "本轮miss-heavy五轮ms：baseline [115.26200000662357, 124.33889997191727, 129.39080002252012, 122.5251000141725, 128.5329998936504]；production [103.62810001242906, 107.45090001728386, 113.98440005723387, 110.231600003317, 132.6874999795109]；四份固定摘要依次为 e33490872bc129b08cd06831c41517a9b08edb6f3fb1b821af8c0b0612da80fa, 8902aef52a584e59d34ea470eb47b1c367dc3991ea03bc25b152816852b0a33d, 90dce76a7423cce6713facc09c72e57fc32be82f63666720c9201d69f0322a18, 18dac729e36fc4e17035661aae3353cf6d7d5d41e3195a20bd894012e08565de。",
     "本轮目标render第一次因非合同字段offline_optimization_20270101被拒绝；移除该额外字段，将测量写入已有validation字符串列表，保留阶段反馈schema不变。",
-    "本轮目标JSON单独render通过；python scripts/stage_feedback.py check --base 29c6d7a0a7e332f591725bb96ed2b902fd723a54通过582份报告；git diff --check通过。阶段反馈门禁只验证结构，不能证明性能或工程结论。"
+    "本轮目标JSON单独render通过；python scripts/stage_feedback.py check --base 29c6d7a0a7e332f591725bb96ed2b902fd723a54通过582份报告；git diff --check通过。阶段反馈门禁只验证结构，不能证明性能或工程结论。",
+    "Item101 miss，7 轮新进程 AB/BA。墙钟中位数 467.0374→469.9837 ms，阶段总耗时中位数 86.7904→85.2580 ms，Windows 子进程峰值工作集中位数 35426304→35258368 B，另轮解码次数 16008→16008。stdout 271 B，SHA-256 e07fab1015e20eeca381ae15dd3a3bcd9befc619a3f5cba4d7bd412ddf9815bc，两边逐字节一致，stderr 为空，退出 0。baseline 墙钟/阶段总耗时/峰值工作集逐轮 1490.6023/1090.0637/35086336 5540.2155/88.0989/35635200 458.8543/83.7284/35426304 459.7856/83.0774/35192832 460.2712/86.7904/35643392 467.0374/87.5935/35442688 482.8592/85.2756/35323904；candidate 墙钟/阶段总耗时/峰值工作集逐轮 494.4741/86.3689/35356672 466.4609/85.2580/35262464 451.2689/84.3228/35495936 480.2548/88.3104/35106816 471.5004/83.1746/35098624 463.9875/84.8058/35131392 469.9837/86.4902/35258368（ms/ms/B）。",
+    "Item101 strict，7 轮新进程 AB/BA。墙钟中位数 1189.2871→1206.9819 ms，阶段总耗时中位数 803.3741→809.6513 ms，Windows 子进程峰值工作集中位数 85307392→85479424 B，另轮解码次数 61387→61387。stdout 27369 B，SHA-256 b1bf8e62f859b1b9e5f3673f03b5f8a780cd323d5da143f8bffe9df25e1b8fc6，两边逐字节一致，stderr 为空，退出 3。baseline 墙钟/阶段总耗时/峰值工作集逐轮 1184.6041/809.5417/84713472 1208.6116/816.3363/85729280 1203.6296/799.2533/85110784 1189.2871/798.9937/85307392 1192.9852/808.1031/85606400 1187.1186/803.3741/85200896 1157.0166/784.4726/85327872；candidate 墙钟/阶段总耗时/峰值工作集逐轮 1212.4500/825.5270/84647936 2220.9351/809.6513/85237760 1178.1267/792.7412/85749760 1181.3200/794.3979/85155840 1276.6759/892.6210/85692416 1206.9819/822.8037/85536768 1169.1506/789.3134/85479424（ms/ms/B）。",
+    "Item101 observation，5 轮新进程 AB/BA。墙钟中位数 1930.9179→1645.1837 ms，阶段总耗时中位数 1639.5551→1353.2630 ms，Windows 子进程峰值工作集中位数 145989632→137261056 B，另轮解码次数 120179→76555。stdout 28251 B，SHA-256 325177983e2fe19f3fe9a8b2b12dd5ee1476105f9a5428fceb8093ccca22292f，两边逐字节一致，stderr 为空，退出 0。baseline 墙钟/阶段总耗时/峰值工作集逐轮 1930.9179/1639.5551/145989632 2001.3505/1693.3108/147857408 1988.9399/1659.4243/143818752 1926.5372/1633.8647/147927040 1922.1207/1619.2427/144953344；candidate 墙钟/阶段总耗时/峰值工作集逐轮 1678.9166/1387.7076/137019392 1659.6366/1358.1360/137261056 1613.4892/1320.5690/137474048 1615.2674/1319.7482/137273344 1645.1837/1353.2630/137158656（ms/ms/B）。",
+    "Item101 digest，5 轮新进程 AB/BA。墙钟中位数 1127.9036→839.1150 ms，阶段总耗时中位数 681.2255→384.1867 ms，Windows 子进程峰值工作集中位数 111304704→98947072 B，另轮解码次数 58792→15168。stdout 271 B，SHA-256 0c78c8905eaaf331b98124a94d6b50fcd79401c386e81f692403ba192bf9866a，两边逐字节一致，stderr 为空，退出 0。baseline 墙钟/阶段总耗时/峰值工作集逐轮 1127.9036/667.7820/111460352 1096.7362/670.7964/110612480 1237.1876/750.0572/111116288 1127.7034/681.2255/111304704 1152.5169/704.0529/111824896；candidate 墙钟/阶段总耗时/峰值工作集逐轮 842.1027/383.8906/98422784 818.4225/387.3382/98947072 944.6936/420.7227/98033664 793.6473/381.2777/98967552 839.1150/384.1867/99164160（ms/ms/B）。",
+    "Item101 Windows 11 AMD64，Python 3.14.6，Git 2.55.0.windows.3。独立审查核对 16 份冻结输入与 manifest；manifest SHA-256 为 6aa38b0e3c70f3c5775bbad70baac6eb911113f1b80c940f5bc8439319a04e69，预期项目/页面/PCB ID 依次为 9543b820d6c24aa6b4a2cf02492e9b06、e6a2528e624140759706b28dea1a71e6、dd88ba56c6a8406e84b9fe4562b25cde。基线与候选 strict、observation 各自与其保留的历史原始 stdout 逐字节相同。另一历史报告记录的 LF/CRLF 差异属于单独测量。复现用 powershell -NoProfile -File .runtime/item101-parser-benchmark/resume.ps1 .runtime/item101-parser-benchmark/benchmark.py，分别以 7 miss strict 和 5 observation digest 运行于具备原冻结输入的本机。",
+    "Item101 复测候选与计时版本的生产文件一致。scripts/epro2_source.py SHA-256 96719be05f13ab3c665fd31a2ea59f265fc979ca7d3f046f414c0a330c2acd67；scripts/audit_jlceda_archive_body.py SHA-256 f4acf765d11b3081cca31c7cd07da7fd2ff127c5c6a264b7b4ebe91b7f00fcf1。",
+    "Item101 python -B -m unittest discover -s tests -v，BLAS/OMP 等线程限制 1，正常统一入口，本次 79 项 EPRO2 测试通过；两个符号链接和一个实际 ngspice 用例因本机能力跳过：Ran 1013 tests in 364.959s；OK (skipped=3)；ITEM101_EXIT=0。",
+    "Item101 串行构建和测试命令、环境、首轮失败与复测退出码见本地 item101-gates.txt。最终复测退出：verify_public_baseline exit=0；verify_field_contract exit=0；verify_field_ui exit=0；verify_structure_contract exit=0；verify_field_semantics exit=0；verify_retrieval_evaluation exit=0；verify_retrieval_pool exit=0；verify_module_evidence_chain exit=0；recheck-build-range exit=0；recheck-build-change exit=0；recheck-build-power exit=0；recheck-build-rail exit=0；recheck-build-endpoint exit=0；recheck-build-pcb-transform exit=0；recheck-cli-range exit=0；recheck-cli-change exit=0；recheck-cli-power exit=0；recheck-cli-rail exit=0；recheck-adapter-npm exit=0；recheck-verify_range_constraint_chain exit=0；recheck-verify_component_screen_chain exit=0；recheck-verify_jlceda_probe exit=0；recheck-verify_jlceda_tree exit=0；recheck-verify_jlceda_tree_roundtrip exit=0；recheck-verify_jlceda_stackup exit=0；recheck-verify_jlceda_stackup_roundtrip exit=0；recheck-verify_jlceda_schematic exit=0；recheck-verify_jlceda_schematic_roundtrip exit=0；recheck-verify_jlceda_enet exit=0；recheck-verify_jlceda_enet_roundtrip exit=0；recheck-verify_enet_module_chain exit=0；fresh-verify_power_rail_chain exit=0；fresh-verify_power_connection_chain exit=0；fresh-verify_requirement_change_chain exit=0。",
+    "Item101 recheck-build-change：100% tests passed out of 1。",
+    "Item101 recheck-build-endpoint：100% tests passed out of 1。",
+    "Item101 recheck-build-pcb-transform：100% tests passed out of 2。",
+    "Item101 recheck-build-power：100% tests passed out of 1。",
+    "Item101 recheck-build-rail：100% tests passed out of 2。",
+    "Item101 recheck-build-range：100% tests passed out of 1。",
+    "Item101 recheck-cli-change：Ran 9 tests in 0.765s；OK。",
+    "Item101 recheck-cli-power：Ran 8 tests in 2.469s；OK。",
+    "Item101 recheck-cli-rail：Ran 10 tests in 1.702s；OK。",
+    "Item101 recheck-cli-range：Ran 7 tests in 2.291s；OK。",
+    "Item101 adapter-npm.log：ℹ tests 2062；ℹ pass 2054；ℹ fail 6；ℹ skipped 2。",
+    "Item101 recheck-adapter-npm.log：ℹ tests 2062；ℹ pass 2062；ℹ fail 0；ℹ skipped 0。",
+    "Item101 构建包装器首跑在 Windows PowerShell 5.1 调用生成的 cmd 文件时失败，依赖尚未生成的核心 CLI 和五项链路也随之失败。复测直接调用同一生成的批处理，其中包含 CMake configure、build 和 CTest。适配器首跑六项因 spawnSync pwsh ENOENT 失败，复测在子进程 PATH 前置本机现有 PowerShell 7.4.22。第二轮有三项链路因验证驱动指定的路径不在脚本允许的目录内退出，第三轮改用各脚本要求的 .runtime 子树并使用 Item101 唯一子目录。原始失败与复测回执均保留，未修改构建或测试脚本。"
   ],
   "remaining_limits": [
     "离线计时不能证明宿主功能、工程验收、来源权威或设计范围覆盖。",
     "宿主五项生命周期未执行，0.26.0启用未证实，limengpc未验证。N2/N3保持blocked candidate-null emitted-only。",
     "This publication repair does not assess the separate host work or establish independent same-revision authority, complete source coverage, or physical pin-to-pad evidence. N1 admission remains blocked.",
     "本轮只完成离线优化子节点。N1/A1.4仍缺独立同修订生产者权威、完整项目覆盖及物理pin-to-pad证据，工程验收未执行；候选观察不升级为validated。",
-    "用户要求永不使用limengpc；本轮与后续目标均遵守。历史提到该渠道的记录只是过去未验证状态，不构成继续访问授权。循环检测优化依赖内部无环缓存不变式，不支持调用方伪造/修改私有缓存或任意Python对象输入。"
+    "用户要求永不使用limengpc；本轮与后续目标均遵守。历史提到该渠道的记录只是过去未验证状态，不构成继续访问授权。循环检测优化依赖内部无环缓存不变式，不支持调用方伪造/修改私有缓存或任意Python对象输入。",
+    "Item101 原中断日志的九条异常缺少 traceback，根因未知。八条对应检查在精确基线与候选上通过复跑；原 symlink 用例在两版均因权限跳过，未验证该分支。仓库本机验证复用已安装的 Python 3.14.6 与锁定的 Node 依赖，干净 CI 使用 Python 3.12。N1/A1 的 16 项真实来源及 Item100 所有者工程和两个保存节点未齐；整体删减 99%、提速 1000 倍及全功能仍待验收。"
   ],
   "research_basis": [
     "docs/architecture/m4.1-next-stage-execution-plan.md",
@@ -71,11 +96,18 @@
     "tests/test_epro2_source.py",
     "docs/progress/2026-12-31-M4.1-N1-NATIVE-SLOT-MANIFEST.json",
     ".runtime/m41-20261231-npm-pwsh-r2.log",
-    ".runtime/m41-20261231-python-fresh.log"
+    ".runtime/m41-20261231-python-fresh.log",
+    ".runtime/item101-parser-benchmark/item101-results.json",
+    ".runtime/item101-parser-benchmark/independent-review.md",
+    ".runtime/item101-parser-benchmark/item101-focused.log",
+    ".runtime/item101-parser-benchmark/item101-discovery.log",
+    ".runtime/item101-parser-benchmark/item101-gates.txt",
+    "scripts/audit_jlceda_archive_body.py"
   ],
   "next_goals": [
     "仅在用户允许的离线输入范围，接收并核验可独立查询且绑定revision/run/snapshot/project/root_sha256/inventory_sha256及完整artifact coverage的producer record；未取得前保持N1 blocked。",
     "用户永不使用limengpc的约束持续生效；本节点不访问浏览器或native host，宿主生命周期及工程验收仍未执行，不自动重试这些通道。",
-    "保留本轮固定摘要、strict失败原子性及缓存隔离回归；只有新增性能证据或真实失效再扩大优化，当前不另建重复blocked报告。"
+    "保留本轮固定摘要、strict失败原子性及缓存隔离回归；只有新增性能证据或真实失效再扩大优化，当前不另建重复blocked报告。",
+    "Item101 原独立审查者已复核本机实盘复跑与门禁证据。发布准备轮按其意见补充测试，运行 python -B -m unittest discover -s tests -p test_epro2_source.py -v，80 项通过，覆盖源字节数与不同普通行键数等于预算时保留、任一超过时清空且摘要相同；生产源码与原计时字节一致。交 M4.1 目标分支的 PR 跑干净 CI。本轮配置 gpt-6.2-sol medium，实际使用 tdd、karpathy-guidelines、delivery-gate。"
   ]
 }
