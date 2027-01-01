@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM98",
+  "title": "RA6E2 真实来源采集与闭包核对",
+  "date": "2027-01-01",
+  "status": "blocked",
+  "scope": "N1/A1.4。继承 Item97 公布的 469e024f1fcd932c56f92da38802bd95f71b48be。对真实 RA6E2 封存来源做完整副本重开、既有 ENET/EPRO2 核对和 N2 阻塞回放，对在线测试副本单独核验宿主导出能力。运行于 Orca Codex，调度配置 gpt-6.2-sol / medium，模型身份无独立认证。",
+  "work_completed": [
+    "真实来源位于私有 E5 reader 封存树。21 个文件共 11,818,164 字节，含 RA6E2.eprj3 与 sibling source。采集身份 4ec281f52a708f94b69c6f71994ae49a6c25419ee8bd356ba337cf698aa4e89a，板 0d6fdceced7bb345，页 e6a2528e624140759706b28dea1a71e6。原始 EPRO2 746,541 字节、SHA-256 1723651194e943a79fc581bc2fc8a78d2b13fc54ca35918813b2d5e06ac11efa；ENET 128,243 字节、SHA-256 985b4db2b8ac1f9de03bd21b9c5532f35f81bd9c2af49dbe13580ab1d0e05c03。",
+    "官方桌面 4.1.117 CLI 对完整隔离副本尝试重开。在线 4.1.148 编辑器通过 Orca 页面实测 Schematic1/P1 和 PCB1；60832 的第三方 easyeda-agent Connector 1.18.0 健康回报两个 electron 窗口，4.1.117 窗口无活动工程，4.1.148 会话的项目、PCB UUID 与实际在线页面对应。文章所述 Gateway V2 的运行不在本次证据范围。",
+    "测试副本工程 9543b820d6c24aa6b4a2cf02492e9b06、原理图页 e6a2528e624140759706b28dea1a71e6、PCB dd88ba56c6a8406e84b9fe4562b25cde。测试 PCB UUID 在封存原件中也出现，但原件中为未分配 PCB，工程与板绑定不同。版本管理器显示 main、start、A-BASE-NOTE、B-UPDATED-NOTE，本次活跃输出没有 A/B 节点独立绑定。当前测试工程的 project export-source 取得 EPRO2 532,420 字节、SHA-256 3e0439d0da0e97f992614d214a3d242b3138f79d8de298c611ca8a777a528d2e。官方 UI 导出 Schematic1 ENET 127,089 字节、SHA-256 eed578b8874e96aef1fb12ea565f640edf72ce17f94fc97c25a99459b8f9e90d，和既有私档 frozen/A_FIRST.enet 逐字节一致。字节一致仅约束这份 ENET。"
+  ],
+  "problems": [
+    "原件全量重开返回 DUPLICATE_DOCUMENT_FILE，指向 sch/Simulation2/NGspice1.esch2、sch/Simulation1/Simulide1.esch2 与 sch/Schematic2/P1.esch2。原件、隔离树均保留原文件布局。云端按 RA6E2 查询返回 presence=unknown、empty_uuid_list、枚举不全，真实工程云端权限、保存节点和可用导出均未核实。",
+    "测试副本 sch netlist --type easyeda 返回 EDA_CALL_FAILED / Netlist export returned no file，改用官方 UI。PCB 切页一度超时且旧 window 失效。原始焊盘回执未请求 pads，重试明确请求后仍为零。本轮浏览器顶部导出被 window-mask 遮挡，完整快照底部和可见遮罩 DOM 均未定位可安全使用的关闭控件，Escape 后遮罩仍在。IPC-D-356A 导出及同范围 typed-pads 对照仍缺。"
+  ],
+  "solutions": [
+    "以最新 health 和 project doc 确认测试 PCB，使用 doc source get --window c0eeb530-a757-4ab8-b6ba-1fcc097cc506 --project-uuid 9543b820d6c24aa6b4a2cf02492e9b06 --document-uuid dd88ba56c6a8406e84b9fe4562b25cde --out <D盘私档>。req_147 取得原生文档源码 21,844 字节，源码 SHA-256 229d7deccdf75d27ac14f7be704ab139f6b940b6ea240b33b1a3c8794d20ce17；persistenceVerified=false、designVerified=false。pcb list --window <同窗口> --include-pads 的 req_148 返回 ok=true、pads.requested=true、组件及焊盘均零、seqAbandoned=1，无法核验物理脚焊盘。",
+    "既有 source-closure-input-cli.js 使用原件、实际板页、observed-v2-pcb 和 gge42/gge7，生成 blocked，闭包 ID sha256:b7ed05760c1edac675e1aec2819f50eb2b4c898525974d1b30244ecea7b92896。16 项阻塞含 e1135/e1173/e1286/e1348 缺 4 个直接 Symbol locator，以上 4 个及 e7442 缺 5 个直接 Footprint locator，余 7 项为 revision、导出 revision、未分配 PCB、未映射仿真、页映射不全、pin-pad 权威、仅 emitted scope。DEVICE META 与直接实例定位分别记录。",
+    "私有 GitHub 归档 main 经 ls-remote 核对为 68512e5a248c5002243da6c6c93ad4418e38b8ac。新增 M41-ITEM98-EVIDENCE.tar 和 M41-ITEM98-MANIFEST.json，65 个成员逐项核对长度与 SHA-256，TAR SHA-256 9d4efd4bdfb2c02d6b59d42c11baa81a58b737933effada8532cc6885fc780b6。沿用旧 TAR 内重复测试 ENET；旧清单不存在相同真实 ENET/EPRO2 摘要，新增真实树与必要 E5 sidecar。归档证明字节和继承链。原始运行的路径绑定须保留，任意解包路径不能直接充作同一运行。"
+  ],
+  "validation": [
+    "A1.1 输入盘点已取得封存树、捕获身份、页板和摘要，尚无真实新会话；A1.2 独立同修订绑定 unknown，原始 revision 为 null，测试节点标签及 GitHub SHA 的证据范围独立。",
+    "A1.3 实际回放 35 个 ENET 组件、173 个脚，171 个定位到活动页、2 个未解析；14 个组件有 footprint 声明冲突。U1/H2 共 5 个 primitive、2 个逻辑组件、69 条所选脚网络声明一致。A1.4 得到 8 内部网、32 边界网、83 个边界端点引用，其中 1 个外部端点 unresolved；空网字段不能解释为 NC。清点 2 板、2 原理图页、2 所属与 2 未分配 PCB、1 拼板、4 个树外仿真文件，电气范围仍为 emitted-only。",
+    "A1.5 既有 replay-source-closure.mjs 对同封存树、closure、resolve.json 退出 0，输出 source-closure-blocked、candidate=null。PCB 同板声明复核为 49+20 脚，pin_pad_mapping=unverified，revision_authority=unknown。audit_jlceda_archive_body.py 无配对回执模式比较 13 个文档，8 个有序正文载荷相等，revision_authority=unknown。早期带 ENET 缺 paired receipt 及测试归档缺 source_root 的拒绝回执保留。A1.6 Item98 独立复核由协调器安排。",
+    "实际读取使用项目 contract-first、easyeda-agent（含导出指引）和本机 delivery-gate。通过只读宿主查询、原件闭包及 N2 回放、私档成员复算以及公开 JSON 渲染和阶段门禁验证。交付范围为报告和私档证据。"
+  ],
+  "remaining_limits": [
+    "缺真实可重开的原样项目或其具有下载权限的准确宿主工程标识，缺可证明独立的同修订宿主回执、完整电气覆盖、物理 pin-pad 与新鲜重开回读。N2/N3 产品验收、后续迁移与 DRC 未完成。",
+    "本轮仅在本机执行。保留现有 Connector、桌面和 Orca 页面以及既有 E5 原始证据。隔离副本为本轮创建的可重建目录，递归清理命令被执行层策略拒绝，21 文件、11,818,164 字节仍留在 D 盘。没有取得 limengpc 本轮核验或清理结果。",
+    "整体目标继续沿用 Item97 的同功能与冻结基线口径，包括 .eext、Skill、CLI/JSON、来源闭包、恢复及计划内工程功能。唯一可引用的旧绩效观察为 16 工件五轮中位数 2408.082→2116.946 ms，约 1.14 倍，未重测。99% 删码、1000 倍端到端提速及全部功能正常仍待整体测量与验收。"
+  ],
+  "research_basis": [
+    "按 Item97 的 DocEDA 表征边界分别复核 locator、器件、脚、网络和拓扑。电气覆盖和物理权威由 RA6E2 宿主与实际工件决定。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/eda/m41-source-closure-input-v1.md",
+    "docs/development/m41-recovery-and-cleanup.md"
+  ],
+  "evidence_refs": [
+    "docs/progress/2027-01-01-M4.1-ITEM97-REQUIREMENT-COVERAGE.md",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/original-live-open.json",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/original-closure.json",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/original-replay.txt",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/original-archive-body.json",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/test-pcb-exact-receipt.txt",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/test-pcb-pads-final.json",
+    ".runtime/evidence/m41-item98-ra6e2-20270101/test-pcb-mask-recovery.txt"
+  ],
+  "next_goals": [
+    "先取得授权的真实 RA6E2 云工程 UUID、下载权限与可独立观察的两个不同正文保存节点，或由来源持有人提供能被宿主原样重开的全量原生工程和节点来源记录。按工程/板/页复核，在真实来源独立选择并重开取 EPRJ3/EPRO2、对应 ENET 及同板 IPC-D-356A/typed pads。对比封存树的重复文档 ID；任何获准的隔离副本转换须保留映射与差异，并按转换版证据记录。重跑现有闭包，提交原六项结果、未解析项和无重复 ID 的真实重开回执。"
+  ]
+}
