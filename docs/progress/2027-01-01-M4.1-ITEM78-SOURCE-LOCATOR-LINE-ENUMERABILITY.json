@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM78-SOURCE-LOCATOR-LINE-ENUMERABILITY",
+  "title": "Item78 来源定位行号的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 公共编译入口的可选 source_locator.line。",
+  "work_completed": [
+    "核对 M4.1 N4 规划和 Item44–77 的节点范围。Item77 覆盖 atom_id，本轮覆盖 line。"
+  ],
+  "problems": [
+    "不可枚举的行号被公共入口接受，并从输出定位中丢失。"
+  ],
+  "solutions": [
+    "将 line 纳入既有定位属性预检，保留正常行号及省略语义。"
+  ],
+  "validation": [
+    "修复前回归因缺少预期异常而失败。修复后 TypeScript 构建和 243 项定向 Node 测试通过。"
+  ],
+  "remaining_limits": [
+    "离线合成证据仅覆盖公共入口合同。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "本轮未访问真实 EDA 宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。",
+    "repo-scan 提供外部安装入口，本轮用 Git 与 rg 完成本地扫描。"
+  ],
+  "research_basis": ["M4.1 N4 规划及模块依赖覆盖 v1 合同。"],
+  "next_goals": [
+    "独立复核该合同并补齐来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/library-dependency-observation.test.mjs"
+  ]
+}

@@ -146,3 +146,5 @@ Records traversed under target_candidates must not define an own toJSON property
 Arrays traversed under target_candidates may only carry length and enumerable own element keys within the array length. Numeric-looking named keys outside that range are rejected.
 
 When supplied, source_locator.atom_id must be an own enumerable data property. Omission remains supported.
+
+When supplied, source_locator.line must be an own enumerable data property. Omission remains supported.
