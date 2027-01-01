@@ -295,7 +295,7 @@ export function compileLibraryDependencyObservation(
       (Object.hasOwn(input, 'kind') && input.kind !== 'jlceda-library-dependency-observation-input')) {
     throw new Error('Unsupported dependency observation input schema version or kind.');
   }
-  assertDataRecord(input.source_snapshot, ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']);
+  assertDataRecord(input.source_snapshot, ['namespace_id', 'identity_scope', 'snapshot_id', 'revision', 'root_sha256']);
   assertDataRecord(input.source_locator, ['source_path', 'source_sha256', 'document_id', 'document_type', 'field_path', 'atom_id', 'line', 'page', 'coordinates']);
   assertDataRecord(input.owner, ['id', 'kind']);
   assertDataRecord(input.coverage, [

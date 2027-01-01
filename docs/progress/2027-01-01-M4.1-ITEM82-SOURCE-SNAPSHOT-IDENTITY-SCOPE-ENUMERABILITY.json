@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM82-SOURCE-SNAPSHOT-IDENTITY-SCOPE-ENUMERABILITY",
+  "title": "Item82 源快照身份范围的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 公共编译入口的可选 source_snapshot.identity_scope。",
+  "work_completed": [
+    "核对 M4.1 N4 规划及 Item44–81 节点范围。Item54 涉及源快照原型，Item66 涉及顶层源快照属性，Item81 涉及目标命名空间的身份范围；本轮覆盖源快照内的身份范围。"
+  ],
+  "problems": [
+    "旧入口接受不可枚举的源快照身份范围，输出静默丢失其值。"
+  ],
+  "solutions": [
+    "将 identity_scope 纳入源快照既有属性预检，保留可枚举数据属性及省略行为。"
+  ],
+  "validation": [
+    "新增回归修复前因缺少预期异常而失败。修复后 TypeScript 构建及四个定向 Node 套件共 247 项通过。"
+  ],
+  "remaining_limits": [
+    "离线合成证据覆盖公共入口合同。真实宿主验证、官方来源权威、独立 revision authority、工程验收与独立复核仍待完成。",
+    "未访问真实 EDA 宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。",
+    "repo-scan 提供外部安装入口，本轮用 Git 和 rg 完成本地扫描。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及模块依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核该合同并补齐来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs"
+  ]
+}

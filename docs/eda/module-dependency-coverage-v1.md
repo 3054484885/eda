@@ -154,3 +154,5 @@ When supplied, source_locator.page must be an own enumerable data property. Omis
 When supplied, source_locator.coordinates must be an own enumerable data property. Omission remains supported.
 
 When supplied, target_namespace.identity_scope must be an own enumerable data property. Omission remains supported.
+
+When supplied, source_snapshot.identity_scope must be an own enumerable data property. Omission remains supported.

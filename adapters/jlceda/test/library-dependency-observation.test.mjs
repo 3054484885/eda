@@ -1972,3 +1972,17 @@ test('target namespace rejects a non-enumerable identity scope', () => {
   delete input.target_namespace.identity_scope;
   assert.deepEqual(compileLibraryDependencyObservation(input), omitted);
 });
+
+test('source snapshot rejects a non-enumerable identity scope', () => {
+  const input = base();
+  input.source_snapshot.identity_scope = 'single-source-document';
+  const expected = compileLibraryDependencyObservation(input);
+  assert.equal(expected.source_snapshot.identity_scope, 'single-source-document');
+  Object.defineProperty(input.source_snapshot, 'identity_scope', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  Object.defineProperty(input.source_snapshot, 'identity_scope', {enumerable: true});
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+  delete input.source_snapshot.identity_scope;
+  assert.equal(Object.hasOwn(compileLibraryDependencyObservation(input).source_snapshot, 'identity_scope'), false);
+});
