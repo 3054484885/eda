@@ -1798,3 +1798,11 @@ test('target namespace container must be enumerable when supplied', () => {
   assert.throws(() => compileLibraryDependencyObservation(input),
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
+
+test('coverage container must be enumerable', () => {
+  const input = base();
+  assert.doesNotThrow(() => compileLibraryDependencyObservation(input));
+  Object.defineProperty(input, 'coverage', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM70-COVERAGE-ENUMERABILITY",
+  "title": "Item70 顶层清单覆盖属性的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共编译入口的顶层 coverage 属性。",
+  "work_completed": [
+    "核对 M4.1 规划和 Item44–69。Item50–52 分别覆盖清单成员匹配、数组槽位及记录原型，本轮检查顶层承载属性。"
+  ],
+  "problems": [
+    "不可枚举的 coverage 仍参与编译，但 JSON 序列化会省略该属性。"
+  ],
+  "solutions": [
+    "在既有描述符预检中拒绝不可枚举的 coverage，并验证普通可枚举输入通过。"
+  ],
+  "validation": [
+    "修复前公共入口回归复现缺少预期异常。修复后 TypeScript 构建和 235 项定向 Node 测试通过。"
+  ],
+  "remaining_limits": [
+    "证据来自离线合成输入。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "本轮未访问真实宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核该节点并补齐来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM69-TARGET-NAMESPACE-ENUMERABILITY.json"
+  ]
+}
