@@ -2039,3 +2039,39 @@ for (const nullPrototype of [false, true]) {
     assert.equal(explicitNull.verification.engineering_verified, false);
   });
 }
+
+for (const nullPrototype of [false, true]) {
+  test(`source locator preserves zero page separately from omission: null prototype=${nullPrototype}`, () => {
+    const prototype = nullPrototype ? null : Object.prototype;
+    const sourceLocator = Object.assign(Object.create(prototype), locator, {page: 0});
+    const input = base({source_locator: sourceLocator});
+    const before = Object.getOwnPropertyDescriptors(sourceLocator);
+    const zero = compileLibraryDependencyObservation(input);
+    const omittedLocator = Object.assign(Object.create(prototype), sourceLocator);
+    delete omittedLocator.page;
+    const omittedInput = base({source_locator: omittedLocator});
+    const omitted = compileLibraryDependencyObservation(omittedInput);
+
+    assert.equal(Object.hasOwn(zero.source_locator, 'page'), true);
+    assert.equal(zero.source_locator.page, 0);
+    assert.equal(Object.hasOwn(omitted.source_locator, 'page'), false);
+    assert.notEqual(zero.observation_id, omitted.observation_id);
+    assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), zero);
+    assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(omittedInput))), omitted);
+    assert.deepEqual(compileLibraryDependencyObservation(input), zero);
+    assert.deepEqual(Object.getOwnPropertyDescriptors(sourceLocator), before);
+    assert.equal(Object.getPrototypeOf(sourceLocator), prototype);
+    assert.equal(Object.hasOwn(omittedLocator, 'page'), false);
+    for (const result of [zero, omitted]) {
+      assert.equal(result.resolution.state, 'unknown');
+      assert.equal(result.coverage.absent_authorized, false);
+      assert.equal(result.verification.state, 'candidate-unreviewed');
+      assert.equal(result.verification.equivalence, 'not-verified');
+      assert.equal(result.verification.engineering_verified, false);
+    }
+    sourceLocator.page = 7;
+    assert.equal(zero.source_locator.page, 0);
+    zero.source_locator.page = 9;
+    assert.equal(sourceLocator.page, 7);
+  });
+}
