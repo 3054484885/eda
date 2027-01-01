@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM48-IDENTITY-DATA-PROXY-GATE",
+  "title": "Item48｜库依赖观察数据属性遍历的 Proxy 门禁",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "基线 f2b93b4528bd2a75d2b372ae6e84d7ddbfd86ed8。完成 N4 单一离线合同节点，范围为公共入口既有数据属性预检遍历所到达的值。",
+  "work_completed": [
+    "核对 M4.1 规划及 Item44–47 的 JSON/Markdown。Item44/45 界定 verification 属性及其直接值，Item46 记录公开材料，Item47 拒绝根参数 Proxy。",
+    "用 Git 和 rg 作定向代码扫描。repo-scan 本地版本是安装指针，本轮使用现有工具。",
+    "在 coverage v1 定义预检行为，并复用 Node Proxy 判定和现有 JSON 输入错误。"
+  ],
+  "problems": [
+    "原实现会先对遍历到的普通 Proxy 反射，透明 source_snapshot Proxy 在克隆时才抛出 DataCloneError。已撤销的嵌套 Proxy 需要在数组检查前统一拒绝。"
+  ],
+  "solutions": [
+    "在既有遍历函数检查对象或函数后立即判定 Proxy，覆盖直接值和预检已到达的嵌套值。公共测试覆盖反射 trap 零调用和已撤销数组 Proxy。"
+  ],
+  "validation": [
+    "新增公共测试在基线上因 DataCloneError 与合同错误不一致而失败。TypeScript 编译后，库依赖观察、来源适配器、模型资产绑定和模块证据包共 213 项 Node 测试通过。",
+    "在 no-profile PowerShell 同进程加载 project-env.ps1 并设置 EASYEDA_NO_AUTOSTART=1。报告执行 render/check，并检查 Git diff 空白。"
+  ],
+  "remaining_limits": [
+    "仅验证合成输入和既有预检遍历范围。Python 全量发现包含可能调用本地 EasyEDA 的用例，本轮以定向 Node 与报告结构检查验证。",
+    "真实宿主、来源闭包与来源权威、独立 revision authority、真实目标清单、保存后独立回读及工程验收仍缺所需证据。Item48 完成状态仅指本离线节点。"
+  ],
+  "research_basis": [
+    "M4.1 规划允许 N4 离线合同验证，coverage v1 定义数据属性预检与统一输入错误。"
+  ],
+  "next_goals": [
+    "独立复核本节点和源码提交。获得独立来源和修订证据后，按 N1–N3 准入条件推进。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM47-ROOT-INPUT-PROXY-GATE.json"
+  ]
+}

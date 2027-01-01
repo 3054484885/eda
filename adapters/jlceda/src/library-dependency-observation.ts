@@ -125,6 +125,7 @@ const rejectNonJsonSerializable = (): never => {
 
 const assertIdentityData = (value: unknown, visited = new Map<object, 'visiting' | 'visited'>()): void => {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  if (types.isProxy(value)) rejectNonJsonSerializable();
   const state = visited.get(value);
   if (state === 'visiting') rejectNonJsonSerializable();
   if (state === 'visited') return;

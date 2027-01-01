@@ -698,6 +698,25 @@ test('rejects a root input proxy before reflection or property access', () => {
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
 
+test('rejects proxies during identity data traversal before reflecting on them', () => {
+  const calls = [];
+  const namespace = base().source_snapshot;
+  const source_snapshot = new Proxy(namespace, {
+    getPrototypeOf(target) {
+      calls.push('getPrototypeOf');
+      return Reflect.getPrototypeOf(target);
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation(base({source_snapshot})),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.deepEqual(calls, []);
+
+  const {proxy, revoke} = Proxy.revocable([], {});
+  revoke();
+  assert.throws(() => compileLibraryDependencyObservation(base({raw_reference: {nested: proxy}})),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});
+
 test('verification caller claim rejects direct and revoked proxies', () => {
   for (const revoked of [false, true]) {
     const input = base();
