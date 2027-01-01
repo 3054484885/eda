@@ -1901,3 +1901,17 @@ test('candidate array rejects numeric-looking keys outside the array length', ()
   }
   assert.deepEqual(compileLibraryDependencyObservation(input), expected);
 });
+
+test('source locator rejects a non-enumerable atom ID', () => {
+  const input = base();
+  const expected = compileLibraryDependencyObservation(input);
+  const descriptor = Object.getOwnPropertyDescriptor(input.source_locator, 'atom_id');
+  assert.equal(descriptor.enumerable, true);
+  Object.defineProperty(input.source_locator, 'atom_id', {...descriptor, enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  Object.defineProperty(input.source_locator, 'atom_id', descriptor);
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+  delete input.source_locator.atom_id;
+  assert.equal(Object.hasOwn(compileLibraryDependencyObservation(input).source_locator, 'atom_id'), false);
+});
