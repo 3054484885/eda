@@ -27,7 +27,7 @@
     "Focused public-entry Node tests across library-dependency-observation, source-library-dependency-adapter, model-asset-binding and module-evidence-package passed: 211 tests, 211 passed, 0 failed.",
     "The library-dependency-observation file alone passed: 144 tests, 144 passed, 0 failed.",
     "The generated Markdown was produced by scripts/stage_feedback.py render and stage_feedback.py check passed.",
-    "git diff --check passed before commit."
+    "git diff --check passed before commit.",`n    "Committed as e7854a5ac110638fa583a48b517a358a1bc02e9f and verified equal to git ls-remote origin refs/heads/agent/m4.1-strict-identity-20261222."
   ],
   "remaining_limits": [
     "No real target project, EDA host, limengpc, host write, save/reopen, DRC/ERC, simulation, pin-pad, manufacturing or engineering verification was performed.",
@@ -52,3 +52,4 @@
     "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json"
   ]
 }
+
