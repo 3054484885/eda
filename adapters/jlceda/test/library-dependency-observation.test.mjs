@@ -1090,6 +1090,60 @@ test('does not resolve an exact candidate from failed, unknown or truncated inve
   }
 });
 
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`inventory completeness gates independently block success: ${reference_mode}`, () => {
+    const row = candidate();
+    const baseline = base({
+      reference_mode, coverage: completeCoverage(),
+      raw_reference: reference_mode === 'target_id' ? row.target_identity.id : row.source_reference,
+    });
+    const invalidFields = [
+      ['enumeration_status', [undefined, null, 'partial', 'failed', 'unknown', 'COMPLETE', 'complete ', true, 1, {}]],
+      ['parser_status', [undefined, null, 'partial', 'failed', 'unknown', 'SUCCESS', 'success ', true, 1, {}]],
+      ['complete', [undefined, null, false, 'true', 1, [], {}]],
+      ['truncated', [undefined, null, true, 'false', 0, [], {}]],
+    ];
+    const ids = new Set();
+    for (const rows of [[row], []]) {
+      const positive = compileLibraryDependencyObservation({...baseline, target_candidates: rows});
+      const positiveState = rows.length === 1 ? 'resolved' : reference_mode === 'target_id' ? 'absent' : 'unknown';
+      assert.equal(positive.resolution.state, positiveState, 'all four valid gates allow the baseline decision');
+      assert.deepEqual(positive.resolution.target, rows.length === 1 ? row : null);
+      assert.equal(positive.coverage.absent_authorized, positiveState === 'absent');
+      ids.add(positive.observation_id);
+      for (const [field, values] of invalidFields) {
+        for (const value of values) {
+          const coverage = {...baseline.coverage, [field]: value};
+          if (value === undefined) delete coverage[field];
+          const input = {...baseline, coverage, target_candidates: rows};
+          const before = structuredClone(input);
+          const result = compileLibraryDependencyObservation(input);
+          const context = `${field}=${JSON.stringify(value)}, candidates=${rows.length}`;
+          assert.equal(result.resolution.state, 'unknown', context);
+          assert.equal(result.resolution.target, null, context);
+          assert.equal(result.coverage.absent_authorized, false, context);
+          assert.deepEqual(result.coverage, {...coverage, absent_authorized: false});
+          assert.deepEqual(result.resolution.candidates, rows);
+          assert.deepEqual(result.resolution.evidence, rows.length === 1 ? row.evidence : []);
+          assert.deepEqual(result.verification, positive.verification);
+          assert.equal(result.verification.state, 'candidate-unreviewed');
+          assert.equal(result.verification.equivalence, 'not-verified');
+          assert.equal(result.verification.engineering_verified, false);
+          assert.deepEqual(compileLibraryDependencyObservation(input), result);
+          assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), result);
+          assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
+          assert.deepEqual(input, before);
+          ids.add(result.observation_id);
+        }
+      }
+    }
+    assert.equal(ids.size, 1, 'inventory gates and candidate presence do not change the observation identity');
+    const otherMode = reference_mode === 'target_id' ? 'source_id_mapping' : 'target_id';
+    assert.notEqual(compileLibraryDependencyObservation({...baseline, reference_mode: otherMode}).observation_id,
+      [...ids][0], 'the mode remains part of the observation identity');
+  });
+}
+
 test('keeps matching candidates unknown unless inventory enumeration is complete', () => {
   for (const coverage of [
     {...completeCoverage(), enumeration_status: 'partial', complete: false},
