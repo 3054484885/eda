@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM84-SOURCE-LOCATOR-LINE-ZERO",
+  "title": "Item84 来源定位行号零值与省略",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "通过 M4.1 N4 公共编译入口离线审计 source_locator.line 的显式零值。",
+  "work_completed": [
+    "核对 M4.1 N4 规划和 Item44–83 范围。Item78 验证行号可枚举性，Item83 验证坐标 null 与省略。本项对照行号 0 与省略。"
+  ],
+  "problems": [
+    "既有行号测试缺少零值与省略的对照。"
+  ],
+  "solutions": [
+    "补充合同和公共入口测试。编译结果保留显式行号 0，省略时输出字段缺失，两者观察 ID 不同。"
+  ],
+  "validation": [
+    "既有实现通过新增审计。TypeScript 构建成功，四个定向 Node 套件 249 项通过。"
+  ],
+  "remaining_limits": [
+    "合成夹具仅验证离线表示合同。源格式行号约定、真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "未访问真实 EDA 宿主、真实目标工程或 limengpc，未运行可能启动宿主的 Python 全量回归。",
+    "repo-scan 提供外部安装指引，本项使用 Git 和 rg 扫描本地范围。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及模块依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核契约，并补齐来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/test/library-dependency-observation.test.mjs"
+  ]
+}

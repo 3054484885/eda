@@ -1999,3 +1999,15 @@ test('source locator distinguishes null coordinates from omitted coordinates', (
   assert.notEqual(explicitNull.observation_id, omitted.observation_id);
   assert.equal(compileLibraryDependencyObservation(input).observation_id, explicitNull.observation_id);
 });
+
+test('source locator preserves zero line separately from omission', () => {
+  const input = base();
+  delete input.source_locator.line;
+  const omitted = compileLibraryDependencyObservation(input);
+  input.source_locator.line = 0;
+  const zero = compileLibraryDependencyObservation(input);
+
+  assert.equal(Object.hasOwn(omitted.source_locator, 'line'), false);
+  assert.equal(zero.source_locator.line, 0);
+  assert.notEqual(zero.observation_id, omitted.observation_id);
+});
