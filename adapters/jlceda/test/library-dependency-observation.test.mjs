@@ -1355,6 +1355,43 @@ test('missing, empty, null and malformed source references remain distinguishabl
   }
 });
 
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`raw reference omission, explicit null and empty string retain distinct identity contracts: ${reference_mode}`, () => {
+    for (const coverage of [base().coverage, completeCoverage()]) {
+      for (const withCandidate of [false, true]) {
+        const results = [
+          ['omitted', 'missing-reference', null],
+          ['explicit null', 'invalid-reference', null],
+          ['empty string', 'empty-reference', ''],
+        ].map(([label, expectedState, expectedOutput]) => {
+          const input = base({
+            reference_mode, coverage, raw_reference: expectedOutput,
+            target_candidates: withCandidate ? [candidate({source_reference: expectedOutput})] : [],
+          });
+          if (label === 'omitted') delete input.raw_reference;
+          const before = structuredClone(input);
+          const result = compileLibraryDependencyObservation(input);
+          assert.equal(result.observation_state, expectedState, label);
+          assert.equal(result.raw_reference, expectedOutput, label);
+          assert.equal(Object.hasOwn(result, 'raw_reference'), true, label);
+          assert.equal(result.resolution.state, 'unknown', label);
+          assert.equal(result.resolution.target, null, label);
+          assert.equal(result.coverage.absent_authorized, false, label);
+          assert.equal(result.verification.state, 'candidate-unreviewed', label);
+          assert.equal(result.verification.equivalence, 'not-verified', label);
+          assert.equal(result.verification.engineering_verified, false, label);
+          assert.deepEqual(JSON.parse(JSON.stringify(result)), result, label);
+          assert.deepEqual(compileLibraryDependencyObservation(input), result, label);
+          assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), result, label);
+          assert.deepEqual(input, before, label);
+          return result;
+        });
+        assert.equal(new Set(results.map(result => result.observation_id)).size, 3);
+      }
+    }
+  });
+}
+
 test('compilation is deterministic for identical input and does not mutate input', () => {
   const input = base({target_candidates: [candidate()]});
   const before = structuredClone(input);

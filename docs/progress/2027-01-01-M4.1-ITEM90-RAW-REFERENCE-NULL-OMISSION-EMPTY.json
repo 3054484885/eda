@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM90-RAW-REFERENCE-NULL-OMISSION-EMPTY",
+  "title": "Item90｜原始引用省略、null 与空字符串的离线联合合同审计",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "仅在 D:/eda agent/.runtime/m41-strict-identity-publication，基于 Item89 提交 865e9f08833b710c0c51569d5e48a5f7b1e80b94，通过 compileLibraryDependencyObservation 公共入口和合成内存输入审计 raw_reference 的省略、显式 null、空字符串三态。交付只含必要回归测试及 Item90 JSON/生成 Markdown；不改变运行时代码、版本化合同或既有观察记录。completed 仅指此离线子节点，不表示 N4、M4.1 或迁移准入完成。",
+  "work_completed": [
+    "对照当前两份 M4.1 规划，扫描 Item44–89 全部 46 份报告的标题、范围、工作、问题与方案，并审查既有公共入口测试及合同；扫描记录见本地 selection-scan.log。Item25 已覆盖省略与显式哨兵对象的区分，Item62 已覆盖 raw_reference 可枚举性；既有三态状态表未联合约束身份、输出与 JSON 回放，因此选择 RAW-REFERENCE-NULL-OMISSION-EMPTY 为本次唯一节点。",
+    "验收条件：省略、null、空字符串分别得到 missing-reference、invalid-reference、empty-reference；输出 raw_reference 始终为自有属性且分别保留 null、null、空字符串；同组的三个 observation_id 必须不同；重复调用、输入 JSON 往返及输出 JSON 往返稳定，输入不被改写。",
+    "验收条件：两种引用模式 × 完整/部分 coverage × 有/无合成候选 × 三态，共 24 组基础输入；即使 source_id_mapping 的候选 source_reference 与 null 或空字符串相同，也必须保持 resolution=unknown、target=null、absent_authorized=false，且 verification 为 candidate-unreviewed/not-verified/engineering_verified=false。",
+    "在既有 library-dependency-observation.test.mjs 添加两项公共入口测试，每项覆盖一种引用模式；沿用文档和公开类型作为合同，不引入私有 helper、替代编译器或宿主访问。",
+    "保留实现、测试、同一执行者自查、发布门禁四类证据：既有编译器与版本化合同及新增测试；构建/定向/四套 Node/Python 日志；selection-scan.log 与 review.log；render/check/diff/发布回执日志。原始日志仅保留在 D: 的忽略目录。"
+  ],
+  "problems": [
+    "既有 missing/empty/null 状态测试只检查观察状态与保守解析，无法直接阻止三态的身份被折叠或 JSON 回放语义漂移；显式 null 与省略虽然输出 raw_reference 均为 null，仍必须由观察状态与身份共同保留区别。",
+    "repo-scan 主文件是外部扫描器安装引导，本工作树没有可运行扫描器；历史摘要提供的 .codex/skills/tdd 和 delivery-gate 路径也已不可读，不能据此宣称实际执行。"
+  ],
+  "solutions": [
+    "通过公共编译入口增加三态联合对照及 24 组基础输入矩阵，直接检查文档规定的状态、输出、三态身份区分、JSON 稳定性、输入不变和保守解析；首次新增断言已通过，未发现需要更改运行时的缺陷，不宣称红测或修复了新故障。",
+    "读取实际可用的 .agents/skills 下 tdd 与 delivery-gate 主文件；repo-scan 使用 D: 工作树内 Git 文件清单、rg 检索和定向源码审计替代，未下载或安装外部扫描器；delivery-gate 采用显式项目门禁，不宣称执行了 Claude 专用 Stop hook。"
+  ],
+  "validation": [
+    "所有本次 Python、构建和测试命令均在 no-profile PowerShell 中先加载 scripts/project-env.ps1，设置 EASYEDA_NO_AUTOSTART=1；测试/缓存/输出位于 D:。",
+    "构建命令 npm.cmd --prefix adapters/jlceda run build；退出码 0；实际执行 tsc -p tsconfig.json，日志 .runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/build.log，命令及退出码记录在 exit-codes.txt。",
+    "定向命令 node --test --test-concurrency=1 --test-name-pattern='raw reference omission, explicit null and empty string retain distinct identity contracts' adapters/jlceda/test/library-dependency-observation.test.mjs；退出码 0，2/2 通过，24 组基础输入；失败、取消、跳过均为 0。",
+    "四套离线 Node 命令 node --test --test-concurrency=1 adapters/jlceda/test/library-dependency-observation.test.mjs adapters/jlceda/test/model-asset-binding.test.mjs adapters/jlceda/test/source-library-dependency-adapter.test.mjs adapters/jlceda/test/module-evidence-package.test.mjs；退出码 0，261/261 通过，失败、取消、跳过均为 0。",
+    "python -m unittest discover -s tests -p test_stage_feedback.py -v；退出码 0，18/18 通过。定向测试已包含于四套 Node，总数不重复相加。",
+    "发布门禁：python scripts/stage_feedback.py render docs/progress/2027-01-01-M4.1-ITEM90-RAW-REFERENCE-NULL-OMISSION-EMPTY.json 退出 0，生成同名 Markdown；python scripts/stage_feedback.py check 退出 0，共 659 份报告；git diff --check 退出 0。实际结果保留在 render.log、stage-feedback-check.log、diff-check.log 和 exit-codes.txt；这些结构门禁不判断报告主张真伪。",
+    "公开范围仅为两项新增测试与本报告 JSON/生成 Markdown；提交后通过 git ls-remote origin refs/heads/agent/m4.1-strict-identity-20261222 比对本地 HEAD，发布及清理状态另保留在本地 publication.log。远端引用一致不证明远端 CI 通过。"
+  ],
+  "remaining_limits": [
+    "只证明当前合成内存输入经公共入口的离线软件合同；未证明任何真实来源格式采用这些三态，也未验证真实来源文件、解析覆盖或 EDA 宿主行为。",
+    "未访问真实 EDA 宿主、真实目标工程、目标库或 limengpc；未运行可能启动宿主的全量 Python 行为测试，本次无运行时代码变更，Python 范围限定于 stage_feedback 18 项。",
+    "真实宿主验证、真实工程及工程验收、官方来源权威、独立 revision authority、独立复核、远端 CI 和 M4.1 N1–N3/迁移准入仍各需对应实际证据；本节点均不作完成声明。",
+    "审查是同一执行者的 AI 自查，不是独立审查、人工工程签核、盲测、算法效果、AI 准确率或工业认证。",
+    "repo-scan 的外部扫描器不可用，仅使用 Git/rg/定向源码审计替代；delivery-gate 的 Claude Stop hook 未安装或运行，未触碰全局配置及 C: 记忆/缓存路径。读取技能与历史记忆为只读。",
+    "原始运行日志保留于本地 .runtime/evidence，未随 GitHub 发布；本地日志指针不代表公开可下载或独立复现证据。"
+  ],
+  "research_basis": [
+    "contract-first：实际读取 D:/eda agent/.agents/skills/contract-first/SKILL.md，以现有 docs/eda/module-dependency-coverage-v1.md 及公开 TypeScript 接口为合同，先明确缺失/空/null 的可观察含义与验收条件。",
+    "repo-scan：实际读取 C:/Users/30544/.agents/skills/repo-scan/SKILL.md；该文件仅为安装引导，未执行安装或外部扫描；采用工作树内 Git 文件清单、rg 及定向源码审查替代。",
+    "tdd：实际读取 C:/Users/30544/.agents/skills/tdd/SKILL.md 及 tests.md/mocking.md，测试接缝沿用派发明确授权的 compileLibraryDependencyObservation 公共入口；先补充合同断言再运行定向及回归。此为既有行为审计，首次通过，不冒充红绿修复过程。",
+    "delivery-gate：实际读取 C:/Users/30544/.agents/skills/delivery-gate/SKILL.md；本环境未运行 Claude Stop hook，采用项目构建、测试、render/check、diff、公开范围自查及提交/远端核验的显式证据门禁；不修改 C: 全局配置或记忆库。",
+    "本节点属于 M4.1 N4 离线合同治理与回归，不引入算法、论文复现实验、模型评测、来源权威或工业认证结论。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-work-package-plan.md",
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM25-N4-REFERENCE-PRESENCE-IDENTITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM44-NEXT-NODE-PLAN.json",
+    "docs/progress/2027-01-01-M4.1-ITEM62-RAW-REFERENCE-ENUMERABILITY.json",
+    "docs/progress/2027-01-01-M4.1-ITEM89-SOURCE-LOCATOR-COORDINATES-EMPTY-SHAPE.json",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/run-meta.txt",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/selection-scan.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/tracked-scope.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/build.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/focused.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/regression.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/python-feedback-tests.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/review.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/render.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/stage-feedback-check.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/diff-check.log",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/exit-codes.txt",
+    ".runtime/evidence/m41-item90-raw-reference-null-omission-empty-20270101/publication.log"
+  ],
+  "next_goals": [
+    "本次停止于 Item90 唯一节点完整发布与回执；后续节点由协调者派发。真实来源闭包、修订权威、工程验收和独立复核证据未齐全前，继续保持 M4.1 N1–N3 与迁移准入门禁关闭。"
+  ]
+}
