@@ -259,7 +259,8 @@ export function compileLibraryDependencyObservation(
         }
       } else {
         if (!('value' in descriptor)) rejectNonJsonSerializable();
-        if (!descriptor.enumerable && (key === 'raw_reference' || key === 'reference_mode' || key === 'dependency_kind')) {
+        if (!descriptor.enumerable && (key === 'raw_reference' || key === 'reference_mode' ||
+            key === 'dependency_kind' || key === 'relation')) {
           rejectNonJsonSerializable();
         }
         if (key === 'target_candidates') {

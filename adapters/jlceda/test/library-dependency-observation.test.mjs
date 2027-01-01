@@ -1758,3 +1758,11 @@ test('dependency kind must be enumerable', () => {
   assert.throws(() => compileLibraryDependencyObservation(input),
     {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
 });
+
+test('dependency relation must be enumerable', () => {
+  const input = base();
+  assert.equal(compileLibraryDependencyObservation(input).relation, input.relation);
+  Object.defineProperty(input, 'relation', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});

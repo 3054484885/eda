@@ -120,3 +120,5 @@ When supplied, raw_reference must be an own enumerable data property. Omission c
 When supplied, reference_mode must be an own enumerable data property. Omission continues to select target_id.
 
 The top-level dependency_kind must be an own enumerable data property.
+
+The top-level relation must be an own enumerable data property.
