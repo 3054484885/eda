@@ -34,6 +34,7 @@
     "Item101 独立审查后用精确 Git 基线归档与候选各执行八个 unittest 方法，IPC 方法内含两个原始非有限数子用例，使用实盘 ZIP 和正式 CLI 子进程。两边均通过 missing loose blob、replace refs、确定性清单、submodule gitlink、外部 Git 环境隔离、错误子目录/提交及 IPC 两个子用例；symlink 因账户权限两边均跳过。七项 Git 用例均不进入变更生产路径，IPC 受测入口不使用 observation 缓存。现无复现的候选回归，本轮未再修改候选三文件。"
   ],
   "validation": [
+    "Item101 增量独立复核 ctx_16ac5768b96a（回执 msg_868282989811）以只读方式核对 74727932 到 99753c27 的四文件差异、首次 CI 失败日志、精确基线 blob、本地 19 项 E5 结果和 CP1252/UTF-8 对照。确认 18 处临时目录替换保留隔离和断言，两份优化生产源码 blob 未变，增量复核无阻塞。干净 CI 作为独立门禁。",
     "Item101 以 python -B -m unittest discover -s tests -p test_audit_m41_e5.py -v 通过全部 19 项 E5 测试。对绑定 CLI 的 test_cli_refuses_existing_output 单独使用 PYTHONIOENCODING=cp1252 重现首次 CI 失败，同一用例使用 utf-8 退出 0。首次 CI 的 EPRU 预算边界用例通过。",
     "五次交替新进程计时：baseline 2575.488/2408.082/2595.263/2408.075/2377.758ms，中位2408.082ms；candidate 2308.386/2095.427/2116.946/2158.127/2103.031ms，中位2116.946ms。",
     "两版本stdout均28251字节，SHA-256 325177983e2fe19f3fe9a8b2b12dd5ee1476105f9a5428fceb8093ccca22292f。既有miss-heavy中位161.219/168.692ms，候选更慢。既有tracemalloc峰值baseline 93610127/92694732 bytes，candidate 103901154/103905860 bytes。",
