@@ -319,10 +319,7 @@ export function compileLibraryDependencyObservation(
   }
   const targetNamespace = input.target_namespace;
   if (targetNamespace !== undefined && targetNamespace !== null) {
-    for (const field of ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']) {
-      const descriptor = Object.getOwnPropertyDescriptor(targetNamespace, field);
-      if (descriptor?.enumerable === false) rejectNonJsonSerializable();
-    }
+    assertDataRecord(targetNamespace, ['namespace_id', 'snapshot_id', 'revision', 'root_sha256']);
     if (!nonEmptyString(targetNamespace.namespace_id)) {
       throw new Error('Target namespace identity must be explicit when supplied.');
     }

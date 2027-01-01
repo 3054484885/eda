@@ -133,6 +133,27 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('target namespace rejects inherited revision before reading it', () => {
+  const namespace = {...targetNamespace};
+  const expected = compileLibraryDependencyObservation(base({coverage: completeCoverage()}));
+  assert.equal(expected.coverage.absent_authorized, true);
+  assert.deepEqual(compileLibraryDependencyObservation(base({
+    target_namespace: Object.assign(Object.create(null), namespace), coverage: completeCoverage(),
+  })), expected);
+  delete namespace.revision;
+  let calls = 0;
+  Object.setPrototypeOf(namespace, {
+    get revision() {
+      calls++;
+      throw new Error('Inherited target revision getter executed.');
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation(base({
+    target_namespace: namespace, coverage: completeCoverage(),
+  })), {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(calls, 0);
+});
+
 test('coverage rejects inherited dependency kinds before reading them', () => {
   const coverage = completeCoverage();
   delete coverage.supported_dependency_kinds;
