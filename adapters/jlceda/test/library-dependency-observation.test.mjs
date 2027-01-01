@@ -1392,6 +1392,94 @@ for (const reference_mode of ['target_id', 'source_id_mapping']) {
   });
 }
 
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`raw reference whitespace-only literals remain invalid and distinct from empty: ${reference_mode}`, () => {
+    for (const coverage of [base().coverage, completeCoverage()]) {
+      for (const withCandidate of [false, true]) {
+        const ids = [];
+        for (const [raw_reference, expectedState] of [
+          ['', 'empty-reference'], [' ', 'invalid-reference'],
+          ['\t\r\n', 'invalid-reference'], ['\u00a0', 'invalid-reference'],
+        ]) {
+          const input = base({reference_mode, coverage, raw_reference,
+            target_candidates: withCandidate ? [candidate({source_reference: raw_reference})] : []});
+          const before = structuredClone(input);
+          const result = compileLibraryDependencyObservation(input);
+          assert.equal(result.observation_state, expectedState);
+          assert.equal(result.raw_reference, raw_reference);
+          assert.equal(result.resolution.state, 'unknown');
+          assert.equal(result.resolution.target, null);
+          assert.equal(result.coverage.absent_authorized, false);
+          assert.equal(result.verification.state, 'candidate-unreviewed');
+          assert.equal(result.verification.equivalence, 'not-verified');
+          assert.equal(result.verification.engineering_verified, false);
+          assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
+          assert.deepEqual(compileLibraryDependencyObservation(input), result);
+          assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), result);
+          assert.deepEqual(input, before);
+          ids.push(result.observation_id);
+        }
+        assert.equal(new Set(ids).size, 4);
+      }
+    }
+  });
+}
+
+for (const reference_mode of ['target_id', 'source_id_mapping']) {
+  test(`raw reference nonblank whitespace preserves exact lookup and identity: ${reference_mode}`, () => {
+    const cleanReference = reference_mode === 'target_id' ? 'sym-1' : 'sym-source-1';
+    for (const coverage of [base().coverage, completeCoverage()]) {
+      const clean = compileLibraryDependencyObservation(base({reference_mode, coverage,
+        raw_reference: cleanReference, target_candidates: [candidate()]}));
+      assert.equal(clean.observation_state, 'observed');
+      assert.equal(clean.resolution.state, coverage.complete ? 'resolved' : 'unknown');
+      const referenceIds = new Set([clean.observation_id]);
+      for (const raw_reference of [
+        ` ${cleanReference}`, `${cleanReference} `, `\t${cleanReference}\n`, `\u00a0${cleanReference}\u00a0`,
+      ]) {
+        const exact = candidate({
+          ...(reference_mode === 'target_id'
+            ? {target_identity: {id: raw_reference, kind: 'SYMBOL'},
+              target_locator: {document_id: raw_reference, document_type: 'SYMBOL'}}
+            : {source_reference: raw_reference}),
+          evidence: [{evidence_id: 'exact-padded-reference'}],
+        });
+        const ids = [];
+        for (const [label, rows, completeState, expectedCandidates] of [
+          ['normalized only', [candidate()], reference_mode === 'target_id' ? 'absent' : 'unknown', []],
+          ['exact only', [exact], 'resolved', [exact]],
+          ['normalized and exact', [candidate(), exact], 'resolved', [exact]],
+        ]) {
+          const input = base({reference_mode, coverage, raw_reference, target_candidates: rows});
+          const before = structuredClone(input);
+          const result = compileLibraryDependencyObservation(input);
+          const expectedState = coverage.complete ? completeState : 'unknown';
+          assert.equal(result.observation_state, 'observed', label);
+          assert.equal(result.raw_reference, raw_reference, label);
+          assert.equal(result.resolution.state, expectedState, label);
+          assert.equal(result.resolution.reference_mode, reference_mode, label);
+          assert.deepEqual(result.resolution.candidates, expectedCandidates, label);
+          assert.deepEqual(result.resolution.evidence,
+            label === 'normalized only' ? [] : [{evidence_id: 'exact-padded-reference'}], label);
+          assert.deepEqual(result.resolution.target, expectedState === 'resolved' ? exact : null, label);
+          assert.equal(result.coverage.absent_authorized, expectedState === 'absent', label);
+          assert.equal(result.verification.state, 'candidate-unreviewed', label);
+          assert.equal(result.verification.equivalence, 'not-verified', label);
+          assert.equal(result.verification.engineering_verified, false, label);
+          assert.deepEqual(JSON.parse(JSON.stringify(result)), result, label);
+          assert.deepEqual(compileLibraryDependencyObservation(input), result, label);
+          assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), result, label);
+          assert.deepEqual(input, before, label);
+          ids.push(result.observation_id);
+        }
+        assert.equal(new Set(ids).size, 1);
+        referenceIds.add(ids[0]);
+      }
+      assert.equal(referenceIds.size, 5);
+    }
+  });
+}
+
 test('compilation is deterministic for identical input and does not mutate input', () => {
   const input = base({target_candidates: [candidate()]});
   const before = structuredClone(input);
