@@ -1,0 +1,42 @@
+{
+    "schema_version":  1,
+    "phase_id":  "M4.1-ITEM52-COVERAGE-RECORD-PROTOTYPE",
+    "title":  "Item52｜依赖覆盖记录的原型预检",
+    "date":  "2027-01-01",
+    "status":  "completed",
+    "scope":  "基线 6b5c9d660cad75bed0e840b9cab5ad30e3ce814f。完成 N4 覆盖记录在清单字段读取前的原型预检。",
+    "work_completed":  [
+                           "核对 M4.1 规划与 Item44–51 的已完成门禁。Item51 处理依赖种类数组的自有槽位，本轮处理包含该数组的覆盖记录。",
+                           "在公共编译入口复用记录描述符预检，并更新覆盖 v1 合同。"
+                       ],
+    "problems":  [
+                     "覆盖记录的原型原先在读取清单字段之后才检查。公共入口的红测观测到继承的 supported_dependency_kinds getter 被执行。"
+                 ],
+    "solutions":  [
+                      "将普通记录或 null 原型记录的要求前移到清单字段读取前。声明的清单字段须为自有、可枚举的数据属性。回归测试断言既有 JSON 输入错误且 getter 调用次数为零。"
+                  ],
+    "validation":  [
+                       "红测返回继承 getter 自身抛出的错误。修复后 TypeScript 构建与四个定向 Node 测试文件共 217 项通过。",
+                       "报告通过 stage_feedback render 和 check，并检查 Git 差异空白。"
+                   ],
+    "remaining_limits":  [
+                             "本轮仅验证离线合成输入。Python 全量发现包含可能调用本机 EasyEDA 的用例，本轮限于定向 Node 测试和报告结构检查。",
+                             "真实宿主、来源权威、独立 revision authority、目标清单和独立回读、工程验收及独立复核仍待完成。"
+                         ],
+    "research_basis":  [
+                           "M4.1 规划允许离线合同测试。覆盖 v1 定义清单准入及缺失授权。"
+                       ],
+    "next_goals":  [
+                       "独立复核本节点，按 N1–N3 门禁取得真实来源和修订证据。"
+                   ],
+    "architecture_refs":  [
+                              "docs/architecture/m4.1-next-stage-execution-plan.md",
+                              "docs/eda/module-dependency-coverage-v1.md",
+                              "docs/development/governance.md"
+                          ],
+    "evidence_refs":  [
+                          "adapters/jlceda/src/library-dependency-observation.ts",
+                          "adapters/jlceda/test/library-dependency-observation.test.mjs",
+                          "docs/progress/2027-01-01-M4.1-ITEM51-COVERAGE-SLOT-ENUMERABILITY.json"
+                      ]
+}

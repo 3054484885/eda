@@ -133,6 +133,21 @@ test('candidate data gate rejects array hooks before they can execute', () => {
   }
 });
 
+test('coverage rejects inherited dependency kinds before reading them', () => {
+  const coverage = completeCoverage();
+  delete coverage.supported_dependency_kinds;
+  let calls = 0;
+  Object.setPrototypeOf(coverage, {
+    get supported_dependency_kinds() {
+      calls++;
+      throw new Error('Inherited coverage getter executed.');
+    },
+  });
+  assert.throws(() => compileLibraryDependencyObservation(base({coverage})),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  assert.equal(calls, 0);
+});
+
 test('coverage membership rejects non-enumerable dependency kind slots', () => {
   const kinds = ['SYMBOL'];
   const input = base({coverage: completeCoverage({supported_dependency_kinds: kinds})});

@@ -167,7 +167,7 @@ const assertCandidateData = (value: unknown, visited = new Set<object>()): void 
   }
 };
 
-const assertCandidateRecord = (value: unknown, fields: string[]): void => {
+const assertDataRecord = (value: unknown, fields: string[]): void => {
   if (!isObject(value)) return;
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) rejectNonJsonSerializable();
@@ -293,14 +293,11 @@ export function compileLibraryDependencyObservation(
     const descriptor = Object.getOwnPropertyDescriptor(input.owner, field);
     if (descriptor?.enumerable === false) rejectNonJsonSerializable();
   }
-  for (const field of [
+  assertDataRecord(input.coverage, [
     'inventory_id', 'target_namespace_id', 'target_snapshot_id', 'target_revision',
     'target_root_sha256', 'enumeration_status', 'complete', 'truncated',
     'parser_status', 'supported_dependency_kinds',
-  ]) {
-    const descriptor = Object.getOwnPropertyDescriptor(input.coverage, field);
-    if (descriptor?.enumerable === false) rejectNonJsonSerializable();
-  }
+  ]);
   const declaredKinds = Object.getOwnPropertyDescriptor(input.coverage, 'supported_dependency_kinds')?.value;
   if (Array.isArray(declaredKinds)) {
     for (let index = 0; index < declaredKinds.length; index++) {
@@ -339,13 +336,13 @@ export function compileLibraryDependencyObservation(
         throw new Error('Target candidates must carry explicit kind, namespace and identity.');
       }
       const candidate = candidates[index];
-      assertCandidateRecord(candidate, [
+      assertDataRecord(candidate, [
         'dependency_kind', 'namespace_id', 'snapshot_id', 'revision', 'root_sha256',
         'source_reference', 'target_identity', 'target_locator', 'evidence',
       ]);
       if (isObject(candidate)) {
-        assertCandidateRecord(candidate.target_identity, ['id', 'kind']);
-        assertCandidateRecord(candidate.target_locator, ['document_id', 'document_type']);
+        assertDataRecord(candidate.target_identity, ['id', 'kind']);
+        assertDataRecord(candidate.target_locator, ['document_id', 'document_type']);
       }
     }
   }
