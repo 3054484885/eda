@@ -150,3 +150,5 @@ When supplied, source_locator.atom_id must be an own enumerable data property. O
 When supplied, source_locator.line must be an own enumerable data property. Omission remains supported.
 
 When supplied, source_locator.page must be an own enumerable data property. Omission remains supported.
+
+When supplied, source_locator.coordinates must be an own enumerable data property. Omission remains supported.

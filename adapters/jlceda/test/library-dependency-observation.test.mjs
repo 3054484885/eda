@@ -1942,3 +1942,18 @@ test('source locator rejects a non-enumerable page', () => {
   delete input.source_locator.page;
   assert.equal(Object.hasOwn(compileLibraryDependencyObservation(input).source_locator, 'page'), false);
 });
+
+test('source locator rejects non-enumerable coordinates', () => {
+  const input = base();
+  const omitted = compileLibraryDependencyObservation(input);
+  input.source_locator.coordinates = {x: 2, y: 3};
+  const expected = compileLibraryDependencyObservation(input);
+  assert.deepEqual(expected.source_locator.coordinates, {x: 2, y: 3});
+  Object.defineProperty(input.source_locator, 'coordinates', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+  Object.defineProperty(input.source_locator, 'coordinates', {enumerable: true});
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+  delete input.source_locator.coordinates;
+  assert.deepEqual(compileLibraryDependencyObservation(input), omitted);
+});
