@@ -249,6 +249,7 @@ export function compileLibraryDependencyObservation(
       const descriptor = Object.getOwnPropertyDescriptor(input, key);
       if (descriptor === undefined) {
         for (let prototype = Object.getPrototypeOf(input); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
+          if (types.isProxy(prototype)) rejectNonJsonSerializable();
           if (Object.getOwnPropertyDescriptor(prototype, key) !== undefined) rejectNonJsonSerializable();
         }
       } else {
@@ -273,11 +274,7 @@ export function compileLibraryDependencyObservation(
     if (descriptor !== undefined && !('value' in descriptor)) rejectNonJsonSerializable();
   }
   const verificationDescriptor = Object.getOwnPropertyDescriptor(input, 'verification');
-  if (verificationDescriptor === undefined) {
-    for (let prototype = Object.getPrototypeOf(input); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
-      if (Object.getOwnPropertyDescriptor(prototype, 'verification') !== undefined) rejectNonJsonSerializable();
-    }
-  } else if (!verificationDescriptor.enumerable || !('value' in verificationDescriptor)) {
+  if (verificationDescriptor?.enumerable === false) {
     rejectNonJsonSerializable();
   }
   if ((Object.hasOwn(input, 'schema_version') && input.schema_version !== 1) ||
