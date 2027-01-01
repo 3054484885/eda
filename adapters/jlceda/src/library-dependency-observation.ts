@@ -259,7 +259,9 @@ export function compileLibraryDependencyObservation(
         }
       } else {
         if (!('value' in descriptor)) rejectNonJsonSerializable();
-        if ((key === 'raw_reference' || key === 'reference_mode') && !descriptor.enumerable) rejectNonJsonSerializable();
+        if (!descriptor.enumerable && (key === 'raw_reference' || key === 'reference_mode' || key === 'dependency_kind')) {
+          rejectNonJsonSerializable();
+        }
         if (key === 'target_candidates') {
           if (!descriptor.enumerable) rejectNonJsonSerializable();
           assertCandidateData(descriptor.value);

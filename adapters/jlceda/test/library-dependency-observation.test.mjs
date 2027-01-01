@@ -1750,3 +1750,11 @@ test('reference mode must be enumerable when present', () => {
   delete input.reference_mode;
   assert.equal(compileLibraryDependencyObservation(input).resolution.reference_mode, 'target_id');
 });
+
+test('dependency kind must be enumerable', () => {
+  const input = base();
+  assert.equal(compileLibraryDependencyObservation(input).dependency_kind, input.dependency_kind);
+  Object.defineProperty(input, 'dependency_kind', {enumerable: false});
+  assert.throws(() => compileLibraryDependencyObservation(input),
+    {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+});

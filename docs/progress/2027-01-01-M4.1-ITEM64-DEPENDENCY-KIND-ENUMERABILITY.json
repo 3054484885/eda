@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM64-DEPENDENCY-KIND-ENUMERABILITY",
+  "title": "Item64｜依赖类型字段的可枚举性",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共入口的顶层 dependency_kind 属性。",
+  "work_completed": [
+    "核对 M4.1 规划和 Item44–63；本节点覆盖顶层依赖类型字段。"
+  ],
+  "problems": [
+    "不可枚举的自有 dependency_kind 参与解析和观察身份，但在 JSON 传递时丢失。"
+  ],
+  "solutions": [
+    "在既有描述符预检中拒绝不可枚举的 dependency_kind。公共入口回归同时验证普通可枚举字段。"
+  ],
+  "validation": [
+    "新增公共入口回归在修复前缺少预期异常。修复后 TypeScript 构建和 229 项定向 Node 测试通过。",
+    "执行报告渲染、stage_feedback check 和 Git 空白检查。"
+  ],
+  "remaining_limits": [
+    "本轮仅使用离线合成输入，未访问真实宿主、目标工程或 limengpc。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "可能启动宿主的 Python 全量测试未执行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划与依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核本节点，继续补齐 N1–N3 来源和修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM63-REFERENCE-MODE-ENUMERABILITY.json"
+  ]
+}
