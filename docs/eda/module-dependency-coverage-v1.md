@@ -138,3 +138,5 @@ The top-level input must not contain own Symbol keys, regardless of enumerabilit
 The root input must not define an own toJSON property. The compiler rejects it before reading or invoking it.
 
 The root input must not inherit a toJSON property. The compiler checks prototype descriptors without reading or invoking the property.
+
+Records traversed under target_candidates must not contain own Symbol keys, regardless of enumerability.

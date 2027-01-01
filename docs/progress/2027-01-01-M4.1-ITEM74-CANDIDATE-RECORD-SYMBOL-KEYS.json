@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "phase_id": "M4.1-ITEM74-CANDIDATE-RECORD-SYMBOL-KEYS",
+  "title": "Item74 候选记录的自有 Symbol 键",
+  "date": "2027-01-01",
+  "status": "completed",
+  "scope": "M4.1 N4 离线公共编译入口遍历的候选记录自有 Symbol 键。",
+  "work_completed": [
+    "核对 M4.1 规划及 Item44–73。Item60–61 覆盖身份预检，Item71 覆盖根输入，本轮处理 target_candidates 的独立记录预检。"
+  ],
+  "problems": [
+    "候选记录接受自有 Symbol 键，该键会被 JSON 序列化省略。"
+  ],
+  "solutions": [
+    "在候选记录既有自有键遍历中拒绝 Symbol 键。通过公共入口检查可枚举与不可枚举两种情况，并对比普通候选输入的输出。"
+  ],
+  "validation": [
+    "修复前公共入口回归复现缺少预期异常。最终 TypeScript 构建与 239 项定向 Node 测试通过。"
+  ],
+  "remaining_limits": [
+    "证据来自离线合成输入。真实宿主验证、官方来源权威、独立 revision authority、工程验收及独立复核仍待完成。",
+    "本轮未访问真实宿主、真实目标工程或 limengpc。可能启动宿主的 Python 全量测试未运行。"
+  ],
+  "research_basis": [
+    "M4.1 N4 规划及依赖覆盖 v1 合同。"
+  ],
+  "next_goals": [
+    "独立复核该节点并补齐来源与修订证据。"
+  ],
+  "architecture_refs": [
+    "docs/architecture/m4.1-next-stage-execution-plan.md",
+    "docs/eda/module-dependency-coverage-v1.md",
+    "docs/development/governance.md"
+  ],
+  "evidence_refs": [
+    "adapters/jlceda/src/library-dependency-observation.ts",
+    "adapters/jlceda/test/library-dependency-observation.test.mjs",
+    "docs/progress/2027-01-01-M4.1-ITEM73-ROOT-INPUT-INHERITED-TOJSON.json"
+  ]
+}

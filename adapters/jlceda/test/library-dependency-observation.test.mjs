@@ -1854,3 +1854,17 @@ test('root input rejects inherited toJSON without invoking it', () => {
     assert.equal(calls, 0);
   }
 });
+
+test('candidate records reject own Symbol keys regardless of enumerability', () => {
+  const row = candidate();
+  const input = base({target_candidates: [row], coverage: completeCoverage()});
+  const key = Symbol('metadata');
+  const expected = compileLibraryDependencyObservation(input);
+  for (const enumerable of [false, true]) {
+    Object.defineProperty(row, key, {value: 'synthetic', enumerable, configurable: true});
+    assert.throws(() => compileLibraryDependencyObservation(input),
+      {name: 'Error', message: 'Dependency observation input must be JSON-serializable.'});
+    delete row[key];
+  }
+  assert.deepEqual(compileLibraryDependencyObservation(input), expected);
+});
