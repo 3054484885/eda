@@ -2313,3 +2313,60 @@ for (const nullPrototype of [false, true]) {
     assert.equal(sourceLocator.atom_id, 'meta-3');
   });
 }
+
+for (const referenceMode of ['target_id', 'source_id_mapping']) {
+  test(`missing target namespace normalizes absence without granting resolution: ${referenceMode}`, () => {
+    const rawReference = referenceMode === 'target_id' ? 'sym-1' : 'sym-source-1';
+    const scenarios = [
+      {complete: true, matched: true, expected: 'resolved'},
+      {complete: true, matched: false, expected: referenceMode === 'target_id' ? 'absent' : 'unknown'},
+      {complete: false, matched: true, expected: 'unknown'},
+      {complete: false, matched: false, expected: 'unknown'},
+    ];
+    for (const {complete, matched, expected} of scenarios) {
+      const input = base({
+        raw_reference: rawReference, reference_mode: referenceMode,
+        coverage: completeCoverage({enumeration_status: complete ? 'complete' : 'partial', complete}),
+        target_candidates: matched ? [candidate()] : [],
+      });
+      const before = structuredClone(input);
+      const explicit = compileLibraryDependencyObservation(input);
+      assert.equal(explicit.resolution.state, expected);
+      assert.deepEqual(explicit.target_namespace, targetNamespace);
+      assert.deepEqual(explicit.resolution.target, expected === 'resolved' ? input.target_candidates[0] : null);
+      assert.equal(explicit.coverage.absent_authorized, expected === 'absent');
+      const results = [explicit];
+      for (const representation of ['omitted', 'null', 'undefined']) {
+        const missingInput = structuredClone(input);
+        if (representation === 'omitted') delete missingInput.target_namespace;
+        else missingInput.target_namespace = representation === 'null' ? null : undefined;
+        const missingBefore = structuredClone(missingInput);
+        const result = compileLibraryDependencyObservation(missingInput);
+        assert.equal(result.target_namespace, null, representation);
+        assert.equal(result.resolution.state, 'unknown', representation);
+        assert.equal(result.resolution.target, null, representation);
+        assert.equal(result.coverage.absent_authorized, false, representation);
+        assert.notEqual(result.observation_id, explicit.observation_id, representation);
+        assert.deepEqual(compileLibraryDependencyObservation(missingInput), result, representation);
+        assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(missingInput))), result, representation);
+        assert.deepEqual(missingInput, missingBefore, representation);
+        results.push(result);
+      }
+      assert.equal(new Set(results.slice(1).map(result => result.observation_id)).size, 1);
+      for (const result of results) {
+        assert.equal(result.observation_state, 'observed');
+        assert.equal(result.raw_reference, rawReference);
+        assert.equal(result.resolution.reference_mode, referenceMode);
+        assert.deepEqual(result.resolution.candidates, input.target_candidates);
+        assert.deepEqual(result.resolution.evidence, matched ? [{evidence_id: 'evidence-1'}] : []);
+        assert.equal(result.verification.state, 'candidate-unreviewed');
+        assert.equal(result.verification.equivalence, 'not-verified');
+        assert.equal(result.verification.engineering_verified, false);
+        assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
+      }
+      assert.deepEqual(compileLibraryDependencyObservation(JSON.parse(JSON.stringify(input))), explicit);
+      assert.deepEqual(compileLibraryDependencyObservation(input), explicit);
+      assert.deepEqual(input, before);
+    }
+  });
+}
